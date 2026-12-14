@@ -38,7 +38,7 @@ import {
   type ArchiveControlsProps,
   archiveAction,
 } from "../components/ArchiveControls";
-import { attachmentsIn } from "../components/AttachmentChips";
+import { attachmentsIn, splitAttachments } from "../components/AttachmentChips";
 import {
   agentPresentation,
   waitSinceCaption,
@@ -126,6 +126,11 @@ import { useBrowserShell } from "./BrowserShell";
 import { toolStopped } from "./bashFailure";
 import { useConversationActions } from "./ConversationActions";
 import { ConversationGitStatus } from "./ConversationGitStatus";
+import {
+  HandoffCard,
+  HandoffLinks,
+  useConversationHandoff,
+} from "./ConversationHandoff";
 import { ConversationModelChip } from "./ConversationModelChip";
 import { compactionNotice } from "./compactionNotice";
 import { useCompaction } from "./compactionView";
@@ -392,6 +397,7 @@ function BrowserConversationContent({
   csrf,
   onLogin,
   onSessionCreated,
+  onHandoffStarted,
   onNativeHistory,
   github,
   nextWaiting,
@@ -449,6 +455,7 @@ function BrowserConversationContent({
   csrf?: string;
   onLogin: () => void;
   onSessionCreated: (session: Session) => void;
+  onHandoffStarted?: () => void;
   onNativeHistory?: (history?: string) => void;
 }) {
   const transientNotices = useAgentNotices(store, id ?? "");
@@ -1787,7 +1794,16 @@ function BrowserConversationContent({
   // A request during a turn waits as a follow-up; a steer would redirect
   // the turn the person started.
   const spinoffs = useContext(SpinoffContext);
-  const assets = useAssetsControl(id);
+  const handoff = useConversationHandoff(
+    id,
+    csrf,
+    `${current?.command_id ?? ""}:${current?.state ?? ""}:${current?.run_active ?? ""}`,
+  );
+  const assets = useAssetsControl(
+    id,
+    handoff.ancestors,
+    workspace.workspace_id,
+  );
   const workerAsk: WorkerAsk = {
     target: "here",
     blocked: tellBlocked,
@@ -4411,6 +4427,12 @@ function BrowserConversationContent({
             {view === "opened" ? (
               <SearchJumpBand jump={searchJump} state={jumpState} />
             ) : null}
+            {view === "opened" ? (
+              <HandoffLinks
+                handoff={handoff}
+                workspace={workspace.workspace_id}
+              />
+            ) : null}
             {view === "opened" && archive?.archive === "archived" ? (
               // Archived: read-only, and the composer's place says so.
               <ArchivedFoot
@@ -4463,6 +4485,40 @@ function BrowserConversationContent({
                       view === "opened" && controlled ? (
                         <>
                           {linkNotices}
+                          {id && csrf ? (
+                            <HandoffCard
+                              key={id}
+                              id={id}
+                              csrf={csrf}
+                              offer={handoff.offer}
+                              recheck={handoff.recheck}
+                              disabled={
+                                !!busy || statusStale || serverUnavailable
+                              }
+                              onStarted={(successor) => {
+                                if (viewId.current !== id) return;
+                                const { text } = splitAttachments(draftNow());
+                                const key = `nah:${identity}:draft:${successor}`;
+                                // Leave the original draft and uploads in place.
+                                // Copy only text, and never send it in the opening.
+                                try {
+                                  if (
+                                    text &&
+                                    !attachmentsIn(text).length &&
+                                    !sessionStorage.getItem(key)
+                                  ) {
+                                    sessionStorage.setItem(key, text);
+                                  }
+                                } catch {
+                                  // A storage error does not undo a successful start.
+                                }
+                                onHandoffStarted?.();
+                                navigate(
+                                  `/workspaces/${workspace.workspace_id}?conversation=${successor}`,
+                                );
+                              }}
+                            />
+                          ) : null}
                           <BackgroundStrip
                             reserveWorkerRow
                             agentIdle={

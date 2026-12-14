@@ -69,6 +69,7 @@ import { agentTitle } from "./agentTitle";
 import { refusedTurnLine } from "./aiSignIn";
 import { useBrowserShell } from "./BrowserShell";
 import { type BashFailure, toolStopped } from "./bashFailure";
+import { HandoffLinks, useConversationHandoff } from "./ConversationHandoff";
 import type { ToolTiming } from "./conversationEvents";
 import { type ConversationStore, useWindow } from "./conversationStore";
 import {
@@ -1379,7 +1380,8 @@ export function savedTimeline(
       reconciled ??= entries.slice();
       reconciled[i] = { ...entry, provider_limit: undefined };
     }
-    for (const key of entry.provider_limit_supersedes ?? []) superseded.add(key);
+    for (const key of entry.provider_limit_supersedes ?? [])
+      superseded.add(key);
   }
   entries = reconciled ?? entries;
   const cutByRestart = restartCutReplies(entries, restartCut);
@@ -1999,7 +2001,12 @@ function HistoryViewContent({
     csrf,
     onLogin,
   });
-  const assets = useAssetsControl(agent.agent_id);
+  const handoff = useConversationHandoff(agent.agent_id, csrf);
+  const assets = useAssetsControl(
+    agent.agent_id,
+    handoff.ancestors,
+    workspaceId,
+  );
   useEffect(() => {
     let controller = new AbortController();
     const probe = () => {
@@ -2545,6 +2552,7 @@ function HistoryViewContent({
           </LinkRow>
         </div>
       )}
+      <HandoffLinks handoff={handoff} workspace={workspaceId} />
       <BackgroundStrip ask={workerAsk} assets={assets} />
       {shell.panel}
     </ConversationFrame>

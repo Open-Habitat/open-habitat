@@ -602,7 +602,13 @@ func archiveFact(state workspaceVisibility, readErr error, id string) string {
 		return "unknown"
 	}
 	for field := range fields {
-		if field != "archived_at" && field != "title" && field != "parent" {
+		switch field {
+		case "archived_at", "title", "parent":
+		case handoffRecordKey:
+			if handoffAnnotation(state, strings.TrimPrefix(id, "pi:")).To == "" {
+				return "unknown"
+			}
+		default:
 			return "unknown"
 		}
 	}

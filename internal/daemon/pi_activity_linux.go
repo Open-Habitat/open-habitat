@@ -212,6 +212,8 @@ func (c *ConversationController) classify(ctx context.Context, match func(*conve
 		}
 		if activity := heldActivity(s); activity != "" {
 			busy = append(busy, busyConversation{"pi:" + id, activity})
+		} else if s.handoffOpening || s.handoff != nil && s.handoff.starting {
+			busy = append(busy, busyConversation{"pi:" + id, "turn"})
 		} else {
 			candidates = append(candidates, s)
 		}
@@ -249,6 +251,9 @@ func (c *ConversationController) stopIdleLocked(idle []*conversation, cause stri
 	var marked []*conversation
 	for _, s := range idle {
 		if c.closed || c.sessions[s.id] != s || !liveChild(s) || heldActivity(s) != "" {
+			continue
+		}
+		if cause != "person" && (s.handoffOpening || s.handoff != nil && s.handoff.starting) {
 			continue
 		}
 		s.startupCancelled = true

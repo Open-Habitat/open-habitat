@@ -187,6 +187,9 @@ func (s *conversation) inMemoryTitleInputs() (prompt, name string) {
 	if s.givenName != "" {
 		return "", s.givenName
 	}
+	if s.handoffTitle != "" {
+		return "", s.handoffTitle
+	}
 	return s.acceptedPromptTitle(), ""
 }
 

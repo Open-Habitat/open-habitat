@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Link } from "react-router";
 import type { FileOfferSummary, OfferState } from "../app/fileOffers";
 import { formatDate, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
@@ -333,11 +334,19 @@ function locateCard(id: string): boolean {
  * conversation has neither views nor files. */
 export function ConversationAssets({
   entries,
+  earlier = [],
   unavailable,
   controls,
   onOpen,
 }: {
   entries: AssetEntry[];
+  earlier?: {
+    id: string;
+    href: string;
+    entries: AssetEntry[];
+    unavailable: boolean;
+    position: number;
+  }[];
   /** The conversation's offers could not be read just now. */
   unavailable?: boolean;
   controls: AssetControls;
@@ -350,8 +359,9 @@ export function ConversationAssets({
   const [notice, setNotice] = useState("");
   const chip = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
-  const views = entries.filter((e) => e.kind === "view").length;
-  const files = entries.length - views;
+  const all = [...entries, ...earlier.flatMap((group) => group.entries)];
+  const views = all.filter((e) => e.kind === "view").length;
+  const files = all.length - views;
   // One floating panel at a time: the workers' panel takes the place.
   const workersPanel = process?.panel;
   useEffect(() => {
@@ -386,7 +396,7 @@ export function ConversationAssets({
       document.removeEventListener("keydown", key);
     };
   }, [open]);
-  if (!entries.length) return null;
+  if (!entries.length && !earlier.length) return null;
   const toggle = () => {
     const next = !open;
     if (next) {
@@ -423,7 +433,7 @@ export function ConversationAssets({
               <span className="ah-assets-count-view" aria-hidden="true">
                 {"</>"}
               </span>{" "}
-              {t.list} <span className="ah-bg-tab-n">{entries.length}</span>
+              {t.list} <span className="ah-bg-tab-n">{all.length}</span>
             </span>
             <ControlButton
               className="ah-bg-x"
@@ -450,6 +460,9 @@ export function ConversationAssets({
                 {t.unavailable}
               </p>
             ) : null}
+            {entries.length && earlier.length ? (
+              <p className="ah-assets-notice">{t.thisConversation}</p>
+            ) : null}
             <ul className="ah-assets" data-testid="assets-rows">
               {entries.map((entry) => (
                 <EntryRow
@@ -463,6 +476,34 @@ export function ConversationAssets({
                 />
               ))}
             </ul>
+            {earlier.map((group) => (
+              <details
+                key={group.id}
+                className="ah-asset-origin"
+                data-testid="asset-origin"
+              >
+                <summary>
+                  {t.earlierConversation(group.position)} ·{" "}
+                  {group.entries.length}
+                </summary>
+                <Link to={group.href}>{t.openConversation}</Link>
+                {group.unavailable ? (
+                  <p className="ah-assets-notice">{t.unavailable}</p>
+                ) : null}
+                <ul className="ah-assets">
+                  {group.entries.map((entry) => (
+                    <EntryRow
+                      key={entry.key}
+                      entry={entry}
+                      controls={rowControls}
+                      onLocate={() => {
+                        setNotice(t.locateInOrigin);
+                      }}
+                    />
+                  ))}
+                </ul>
+              </details>
+            ))}
           </div>
         </div>
       ) : null}

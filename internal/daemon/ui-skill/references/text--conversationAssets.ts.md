@@ -12,6 +12,12 @@ const fi = {
     `Näkymät ${views}, tiedostot ${files}`,
   title: "Keskustelun näkymät ja tiedostot",
   list: "Näkymät ja tiedostot",
+  thisConversation: "Tämä keskustelu",
+  earlierConversation: (position: number) =>
+    position === 1 ? "Edellinen keskustelu" : `Aiempi keskustelu ${position}`,
+  openConversation: "Avaa keskustelu",
+  locateInOrigin:
+    "Kortti on alkuperäisessä keskustelussa. Avaa se ryhmän linkistä.",
   close: "Sulje",
   versions: (n: number) => `${n} versiota`,
   showVersions: "Näytä aiemmat versiot",
@@ -28,6 +34,14 @@ export const conversationAssetsText = catalog(fi, {
   chip: (views, files) => `Views ${views}, files ${files}`,
   title: "The conversation's views and files",
   list: "Views and files",
+  thisConversation: "This conversation",
+  earlierConversation: (position) =>
+    position === 1
+      ? "Previous conversation"
+      : `Earlier conversation ${position}`,
+  openConversation: "Open conversation",
+  locateInOrigin:
+    "The card is in its original conversation. Open it using the link in the group.",
   close: "Close",
   versions: (n) => `${n} versions`,
   showVersions: "Show earlier versions",

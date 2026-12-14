@@ -83,6 +83,8 @@ type scheduledWake struct {
 	// MovedFrom is the time the agent set, once the person has moved it.
 	MovedFrom      string `json:"moved_from,omitempty"`
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
+	// The key stays scoped to the agent that set the wake after it moves.
+	OriginAgentID string `json:"origin_agent_id,omitempty"`
 	// CancelReason is agent, person or archived.
 	CancelReason string `json:"cancel_reason,omitempty"`
 	CancelledAt  string `json:"cancelled_at,omitempty"`
@@ -127,6 +129,9 @@ func (w scheduledWake) valid() bool {
 		if s != "" && !validStamp(s) {
 			return false
 		}
+	}
+	if w.OriginAgentID != "" && !validTurnMarkKey(w.OriginAgentID) {
+		return false
 	}
 	if w.IdempotencyKey != "" && !sessionIDPattern.MatchString(w.IdempotencyKey) {
 		return false
@@ -289,6 +294,50 @@ func changeWakes(home string, now time.Time, change func(*wakesFile) (bool, erro
 		return err
 	}
 	return saveWakes(home, value, now)
+}
+
+// Move only wakes that were unambiguously still in the future when the
+// switch began. An already due or attempted wake may have reached Pi even
+// though its receipt was lost; leave it for that Pi's native deduplication.
+func wakesCanFollow(value wakesFile, source string, began time.Time) bool {
+	for _, w := range value.Wakes {
+		if w.AgentID == source && w.Status == "pending" && (!w.at().After(began) || w.Attempts != 0 || w.LastAttempt != "") {
+			return false
+		}
+	}
+	return true
+}
+
+// The archive caller holds both wakesLock and the scheduler's wakeFire. A
+// crash on either side of this atomic wake-file write leaves one owner: the
+// original, or the successor whose opening is already in native history.
+func transferPendingWakes(home string, now time.Time, value wakesFile, from, to string) (func(), error) {
+	next := wakesFile{SchemaVersion: value.SchemaVersion, Wakes: append([]scheduledWake{}, value.Wakes...)}
+	moved := false
+	for i := range next.Wakes {
+		w := &next.Wakes[i]
+		if w.AgentID == from && w.Status == "pending" {
+			if w.OriginAgentID == "" {
+				w.OriginAgentID = from
+			}
+			w.AgentID = to
+			moved = true
+		}
+	}
+	if !moved {
+		return func() {}, nil
+	}
+	if err := saveWakes(home, next, now); err != nil {
+		return nil, err
+	}
+	return func() { _ = saveWakes(home, value, now) }, nil
+}
+
+func (c *ConversationController) handoffHoldsWake(w scheduledWake) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s := c.sessions[strings.TrimPrefix(w.AgentID, "pi:")]
+	return s != nil && s.handoff != nil && s.handoff.starting && s.handoff.current(c.home, s) && w.at().After(s.handoff.began) && w.Attempts == 0 && w.LastAttempt == ""
 }
 
 func pendingWakes(value wakesFile) []scheduledWake {
@@ -540,9 +589,20 @@ func (c *ConversationController) createWake(q agentConversationQuery, at, note, 
 	replayed := false
 	status, code := 0, ""
 	err = changeWakes(c.home, now, func(value *wakesFile) (bool, error) {
+		// Archive may have committed between the first observation and
+		// acquiring the wakes writer. Do not schedule behind that archive.
+		state, err := loadVisibility(c.home)
+		if archiveFact(state, err, q.id) != "active" {
+			status, code = 409, "conversation_archived"
+			return false, nil
+		}
 		if key != "" {
 			for _, w := range value.Wakes {
-				if w.IdempotencyKey == key && w.AgentID == q.id {
+				origin := w.OriginAgentID
+				if origin == "" {
+					origin = w.AgentID
+				}
+				if w.IdempotencyKey == key && origin == q.id {
 					if !w.at().Equal(when) || w.Note != note {
 						status, code = 409, "idempotency_conflict"
 						return false, nil
@@ -1054,6 +1114,9 @@ func (c *ConversationController) nextWakeOnly() time.Time {
 	}
 	for _, w := range pendingWakes(value) {
 		due := w.at()
+		if now := c.wakeNow(); !due.After(now) && c.handoffHoldsWake(w) {
+			due = now.Add(wakeRetryEvery) // handoffFinished also kicks the timer
+		}
 		if w.LastAttempt != "" {
 			if t, err := time.Parse(time.RFC3339Nano, w.LastAttempt); err == nil && t.Add(wakeRetryEvery).After(due) {
 				due = t.Add(wakeRetryEvery)
@@ -1113,6 +1176,9 @@ func (c *ConversationController) processDueWakes(ctx context.Context) (int, time
 				if t, e := time.Parse(time.RFC3339Nano, w.LastAttempt); e == nil && now.Sub(t) < wakeRetryEvery {
 					continue
 				}
+			}
+			if c.handoffHoldsWake(w) {
+				continue
 			}
 			if c.fireWake(ctx, w, now) {
 				fired++
@@ -1338,6 +1404,15 @@ func (c *ConversationController) deliverWake(ctx context.Context, w scheduledWak
 		release()
 	}
 	return "", false
+}
+
+// FixtureFireWakes runs a real scheduler pass on the synthetic host.
+func (c *ConversationController) FixtureFireWakes(ctx context.Context) int {
+	if !c.fixture {
+		return 0
+	}
+	fired, _ := c.processDueWakes(ctx)
+	return fired
 }
 
 // FixtureWake creates a wake for the conversation's live launch, as

@@ -327,6 +327,20 @@ export function useConversationOffers(
   return list.offers;
 }
 
+/** Ancestors are still read by their own original conversation IDs. */
+export function useEarlierConversationOffers(ids: readonly string[]) {
+  useSyncExternalStore(subscribe, () => version);
+  const current = useEpoch();
+  const key = ids.join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: key represents the ordered ids and current represents the epoch.
+  useEffect(() => {
+    for (const id of ids) {
+      if (!lists.has(id)) void fetchList(id);
+    }
+  }, [key, current]);
+  return ids.map((id) => lists.get(id));
+}
+
 /** Read a conversation's list again (its file panel opened). */
 export function refreshOffers(conversationId: string) {
   void fetchList(conversationId);

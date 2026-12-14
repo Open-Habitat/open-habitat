@@ -176,6 +176,12 @@ type piStartupChoice struct {
 type conversation struct {
 	// Native startup/first-message settings until Pi persists its history. This is
 	// per-child, in-memory control state, never a second default or history store.
+	handoff      *handoffOffer
+	handoffKeys  map[string]struct{}
+	handoffTitle string
+	// The successor has no person-authored opening message. Reserve its first
+	// turn for the handoff, even if another tab visits it during startup.
+	handoffOpening                                          bool
 	startupChoice                                           *piStartupChoice
 	goalModelUnavailable                                    bool // one startup notice, independent of the selected fallback
 	id, workspace, cwd                                      string
@@ -588,6 +594,8 @@ func (c *ConversationController) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	switch {
+	case parts[1] == "handoff" && (r.Method == http.MethodGet || r.Method == http.MethodPost):
+		c.browserHandoff(w, r, parts[0])
 	case r.Method == http.MethodGet && parts[1] == "receipt":
 		c.readReceipt(w, r, parts[0])
 	case r.Method == http.MethodGet && parts[1] == "status":
@@ -712,23 +720,33 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 	c.createConversation(w, r, nil)
 }
 
-// A scheduled start supplies a concrete, already validated pair from the
-// daemon's resolver. The browser and agent create routes never set scheduled.
-func (c *ConversationController) createConversation(w http.ResponseWriter, r *http.Request, scheduled *scheduleModelChoice) {
-	var body struct {
-		WorkspaceID string          `json:"workspace_id"`
-		Multiplayer *bool           `json:"multiplayer"`
-		Provider    string          `json:"provider"`
-		Model       string          `json:"model"`
-		GoalModel   json.RawMessage `json:"goal_model"`
-		Thinking    string          `json:"thinking"`
-		NewWorktree *struct {
-			Name string `json:"name"`
-		} `json:"new_worktree"`
-		// The conversation's name from the start, such as a start-page goal's.
+type conversationCreateBody struct {
+	WorkspaceID string          `json:"workspace_id"`
+	Multiplayer *bool           `json:"multiplayer"`
+	Provider    string          `json:"provider"`
+	Model       string          `json:"model"`
+	GoalModel   json.RawMessage `json:"goal_model"`
+	Thinking    string          `json:"thinking"`
+	NewWorktree *struct {
 		Name string `json:"name"`
+	} `json:"new_worktree"`
+	// The conversation's name from the start, such as a start-page goal's.
+	Name string `json:"name"`
+}
+
+func (c *ConversationController) createConversation(w http.ResponseWriter, r *http.Request, scheduled *scheduleModelChoice) {
+	var body conversationCreateBody
+	if decodeControl(r, &body, 1024) != nil {
+		snapshotError(w, 400, "invalid_request")
+		return
 	}
-	if decodeControl(r, &body, 1024) != nil || !idPattern.MatchString(body.WorkspaceID) || len(body.Model) > 160 || (body.Thinking != "" && (!validThinking(body.Thinking) || body.Model == "" && body.GoalModel == nil)) || body.NewWorktree != nil && !worktreeNameHint.MatchString(body.NewWorktree.Name) || body.Name != "" && !validTitle(body.Name) {
+	c.createInput(w, r.Context(), body, scheduled, "")
+}
+
+// Scheduled and handoff starts supply a concrete observed model, never a
+// default that might have changed. Only handoff reserves a specific new ID.
+func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.Context, body conversationCreateBody, scheduled *scheduleModelChoice, handoffID string) {
+	if !idPattern.MatchString(body.WorkspaceID) || len(body.Model) > 160 || (body.Thinking != "" && (!validThinking(body.Thinking) || body.Model == "" && body.GoalModel == nil)) || body.NewWorktree != nil && !worktreeNameHint.MatchString(body.NewWorktree.Name) || body.Name != "" && !validTitle(body.Name) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -766,7 +784,7 @@ func (c *ConversationController) createConversation(w http.ResponseWriter, r *ht
 	var multiplayerSelected multiplayerLaunch
 	if multiplayer {
 		var problem string
-		multiplayerSelected, problem = c.multiplayerPolicy(r.Context(), body.Model)
+		multiplayerSelected, problem = c.multiplayerPolicy(ctx, body.Model)
 		if problem != "" {
 			snapshotError(w, 503, problem)
 			return
@@ -789,7 +807,7 @@ func (c *ConversationController) createConversation(w http.ResponseWriter, r *ht
 		} else if body.Model != "" {
 			requested = &piStartupChoice{Provider: body.Provider, Model: body.Model, Thinking: body.Thinking}
 		}
-		choice, missedGoal, code := resolveConversationModel(r.Context(), requested, func() (*piStartupChoice, error) {
+		choice, missedGoal, code := resolveConversationModel(ctx, requested, func() (*piStartupChoice, error) {
 			return c.workspaceModel(body.WorkspaceID)
 		}, c.conversationModelAvailable)
 		if code != "" {
@@ -810,7 +828,7 @@ func (c *ConversationController) createConversation(w http.ResponseWriter, r *ht
 	// the workspace's current branch; Pi then starts there like anywhere.
 	worktreeOf := ""
 	if body.NewWorktree != nil {
-		place, status, code := c.createWorktree(r.Context(), w, body.WorkspaceID, body.NewWorktree.Name)
+		place, status, code := c.createWorktree(ctx, w, body.WorkspaceID, body.NewWorktree.Name)
 		if code != "" {
 			snapshotError(w, status, code)
 			return
@@ -825,10 +843,14 @@ func (c *ConversationController) createConversation(w http.ResponseWriter, r *ht
 		return
 	}
 	defer ws.Close()
-	id, ok := uuid()
-	if !ok {
-		snapshotError(w, 503, "daemon_unavailable")
-		return
+	id := handoffID
+	if id == "" {
+		var ok bool
+		id, ok = uuid()
+		if !ok {
+			snapshotError(w, 503, "daemon_unavailable")
+			return
+		}
 	}
 	owner, err := acquirePiOwnership(c.home, id)
 	if err != nil {
@@ -850,7 +872,7 @@ func (c *ConversationController) createConversation(w http.ResponseWriter, r *ht
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
-	c.makeRoom(r.Context())
+	c.makeRoom(ctx)
 	c.mu.Lock()
 	if problem := c.admissionProblem(); problem != "" {
 		c.mu.Unlock()
@@ -884,8 +906,9 @@ func (c *ConversationController) createConversation(w http.ResponseWriter, r *ht
 	if !multiplayer && body.Model != "" {
 		s.startupChoice = &piStartupChoice{Provider: body.Provider, Model: body.Model, Thinking: body.Thinking, Source: source}
 		s.launchChoice = s.startupChoice
-		s.scheduledModel = scheduled != nil
+		s.scheduledModel = scheduled != nil && handoffID == ""
 	}
+	s.handoffOpening = handoffID != ""
 	c.sessions[id] = s
 	releaseOwner = false
 	if c.journal != nil {
@@ -1186,6 +1209,13 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		agent.replay = &agentReplay{commandID: body.CommandID, state: "pending", outcome: "accepted", quote: agent.history.Quote}
 		agent.text = body.Message
 		diagnostic.New(os.Stderr, "daemon").Info("conversation_message_repeated", "agent_id", "pi:"+id, "kind", kind, "command_id", body.CommandID, "receipt", "history", "request_id", diagnostic.RequestID(r.Context()))
+		return
+	}
+	if s.handoffOpening || s.handoff != nil && s.handoff.claimed {
+		// Once the click owns dispatch, neither conversation can take an
+		// overlapping prompt until the handoff's relevant fence is released.
+		c.mu.Unlock()
+		snapshotError(w, 409, "message_not_admitted")
 		return
 	}
 	// A spent command ID is this message arriving again, as a resend of a

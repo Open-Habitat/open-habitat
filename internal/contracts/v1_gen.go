@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "164b54986a566bd93ed176ab414b652aa8f23bb3b79495223290d0f9da27eb82"
+const V1SchemaFingerprint = "675f63ea404132eab6119f1305a66a9230a8515d04f8be89012a9bb6a94a1b8f"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -16,6 +16,7 @@ var V1SchemaFiles = []string{
 	"agent-conversation-list.schema.json",
 	"agent-conversation.schema.json",
 	"agent-environment.schema.json",
+	"agent-handoff.schema.json",
 	"agent-history-list.schema.json",
 	"agent-instructions.schema.json",
 	"agent-message-sent.schema.json",
@@ -39,6 +40,7 @@ var V1SchemaFiles = []string{
 	"context-detail.schema.json",
 	"conversation-capacity.schema.json",
 	"conversation-guest.schema.json",
+	"conversation-handoff.schema.json",
 	"conversation-members.schema.json",
 	"conversation-shares.schema.json",
 	"device-link.schema.json",
@@ -155,6 +157,7 @@ type ActiveDevice = json.RawMessage
 type AgentConversationList = json.RawMessage
 type AgentConversation = json.RawMessage
 type AgentEnvironment = json.RawMessage
+type AgentHandoff = json.RawMessage
 type AgentHistoryList = json.RawMessage
 type AgentInstructions = json.RawMessage
 type AgentMessageSent = json.RawMessage
@@ -178,6 +181,7 @@ type Composer = json.RawMessage
 type ContextDetail = json.RawMessage
 type ConversationCapacity = json.RawMessage
 type ConversationGuest = json.RawMessage
+type ConversationHandoff = json.RawMessage
 type ConversationMembers = json.RawMessage
 type ConversationShares = json.RawMessage
 type DeviceLink = json.RawMessage

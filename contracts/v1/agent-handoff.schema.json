@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent-handoff.schema.json",
+  "title": "AgentHandoff",
+  "description": "POST /agent/v1/handoff in a verified current personal launch. The prompt stays in the request body; this command only offers a next conversation.",
+  "oneOf": [
+    { "$ref": "conversation-handoff.schema.json#/$defs/offer" },
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "offer_id"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "offer_id": { "$ref": "conversation-handoff.schema.json#/$defs/uuid" }
+      }
+    }
+  ]
+}

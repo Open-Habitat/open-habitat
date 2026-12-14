@@ -1374,6 +1374,19 @@ const fi = {
       name: "Peruuta kysymys",
       lead: "Sulkee kysymyksen lähettämättä kentän tekstiä agentille.",
     },
+    V49: {
+      name: "Jatka uudessa keskustelussa",
+      lead: "Avaa uuden keskustelun samassa työtilassa. Agentin kirjoittama aloitusviesti käynnistää jatkon.",
+      know: "Vanha keskustelu arkistoidaan vasta, kun jatko on varmistunut. Luonnosta ei lähetetä.",
+    },
+    V50: {
+      name: "Näytä aloitusviesti",
+      lead: "Näyttää agentin valmisteleman tekstin. Katsominen ei avaa uutta keskustelua.",
+    },
+    V51: {
+      name: "Jatka tässä",
+      lead: "Piilottaa ehdotuksen. Keskustelu ja luonnos pysyvät ennallaan.",
+    },
     V40: {
       name: "Salli",
       lead: "Antaa agentin tehdä kysytyn toimen.",
@@ -4036,6 +4049,19 @@ export const explainModeText = catalog(
       V48: {
         name: "Cancel the question",
         lead: "Closes the question without sending the text to the agent.",
+      },
+      V49: {
+        name: "Continue in a new conversation",
+        lead: "Opens a fresh conversation in the same workspace. The agent's prepared prompt starts it.",
+        know: "The previous conversation is archived only once the continuation is confirmed. Your draft is not sent.",
+      },
+      V50: {
+        name: "Show opening prompt",
+        lead: "Shows what the agent prepared. Reading it does not start a conversation.",
+      },
+      V51: {
+        name: "Continue here",
+        lead: "Dismisses the offer and leaves this conversation and your draft as they are.",
       },
       V40: {
         name: "Allow",

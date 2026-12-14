@@ -619,6 +619,9 @@ func applyPreferences(home string, change preferencesWrite) (accountPreferences,
 		value.GitHubWorkflow = *change.GitHubWorkflow
 	}
 	for id, on := range change.Experimental {
+		if id == HandoffFeature && !on && value.Experimental[id] {
+			invalidateHandoffOffers(home)
+		}
 		if on {
 			value.Experimental[id] = true
 		} else {

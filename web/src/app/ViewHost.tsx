@@ -50,6 +50,7 @@ import {
   refreshOffers,
   resetFileOffers,
   useConversationOffers,
+  useEarlierConversationOffers,
   useFileOffer,
   useFileOffers,
 } from "./fileOffers";
@@ -1233,23 +1234,56 @@ function FileOfferEntry({
 /** The conversation's views and files: the chip beside the workers above
  * the message field, and its list. Nothing (null) while there are none, so
  * the strip that holds it is not drawn empty. */
-export function useAssetsControl(conversationId?: string): ReactNode {
+export function useAssetsControl(
+  conversationId?: string,
+  ancestors: readonly string[] = [],
+  workspace?: string,
+): ReactNode {
   const controls = useContext(OfferContext);
   const list = useConversationOffers(conversationId);
+  const earlier = useEarlierConversationOffers(ancestors);
   const offers = Array.isArray(list) ? list : [];
-  const states = useFileOffers(offers.map((o) => o.offer_id));
+  const earlierOffers = earlier.flatMap((group) =>
+    typeof group === "object" ? group.offers : [],
+  );
+  const allOffers = [...offers, ...earlierOffers];
+  const states = useFileOffers(allOffers.map((o) => o.offer_id));
+  const byId = new Map(
+    allOffers.map((offer, i) => [offer.offer_id, states[i]]),
+  );
   const links = useViewLinks();
   const readViewsOf = controls?.readViewsOf;
+  const ancestorKey = ancestors.join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: ancestorKey represents the ids.
   useEffect(() => {
-    if (readViewsOf && conversationId) readViewsOf(conversationId);
-  }, [readViewsOf, conversationId]);
+    if (readViewsOf && conversationId) {
+      readViewsOf(conversationId);
+      ancestors.forEach(readViewsOf);
+    }
+  }, [readViewsOf, conversationId, ancestorKey]);
   if (!controls || !conversationId) return null;
-  const views = controls.viewsOf(conversationId);
-  const entries = assetEntries(
-    views,
-    offers.map((offer, i) => ({ offer, state: states[i] })),
-  );
-  if (!entries.length) return null;
+  const entriesOf = (id: string, files: FileOfferSummary[]) =>
+    assetEntries(
+      controls.viewsOf(id),
+      files.map((offer) => ({
+        offer,
+        state: byId.get(offer.offer_id) ?? { state: "loading" },
+      })),
+    );
+  const entries = entriesOf(conversationId, offers);
+  const groups = ancestors
+    .map((id, i) => {
+      const group = earlier[i];
+      return {
+        id,
+        href: `/workspaces/${workspace}?conversation=${id}`,
+        entries: entriesOf(id, typeof group === "object" ? group.offers : []),
+        unavailable: group === "unavailable",
+        position: i + 1,
+      };
+    })
+    .filter((group) => group.entries.length || group.unavailable);
+  if (!entries.length && !groups.length) return null;
   const assetControls: AssetControls = {
     openedId: controls.openedId,
     toggle: controls.toggle,
@@ -1274,11 +1308,14 @@ export function useAssetsControl(conversationId?: string): ReactNode {
   return (
     <ConversationAssets
       entries={entries}
+      earlier={groups}
       unavailable={list === "unavailable"}
       controls={assetControls}
       onOpen={() => {
-        refreshOffers(conversationId);
-        controls.readViewsOf(conversationId);
+        for (const id of [conversationId, ...ancestors]) {
+          refreshOffers(id);
+          controls.readViewsOf(id);
+        }
       }}
     />
   );

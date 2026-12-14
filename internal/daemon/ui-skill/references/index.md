@@ -121,6 +121,7 @@ A label alone does not establish that a control is available to this person.
 - [text/conversationEvents.ts](text--conversationEvents.ts.md)
 - [text/conversationFrame.ts](text--conversationFrame.ts.md)
 - [text/conversationGitStatus.ts](text--conversationGitStatus.ts.md)
+- [text/conversationHandoff.ts](text--conversationHandoff.ts.md)
 - [text/conversationJournal.ts](text--conversationJournal.ts.md)
 - [text/conversationLink.tsx](text--conversationLink.tsx.md)
 - [text/conversationModelDetails.ts](text--conversationModelDetails.ts.md)

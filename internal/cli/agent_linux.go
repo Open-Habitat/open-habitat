@@ -53,7 +53,7 @@ func agentCommand(args []string) (any, error) {
 		return agentWorkspaceCommand(args)
 	}
 
-	if len(args) > 0 && (args[0] == "conversation" || args[0] == "message" || args[0] == "queue" || args[0] == "turn" || args[0] == "title" || args[0] == "recap" || args[0] == "archive" || args[0] == "continuation") {
+	if len(args) > 0 && (args[0] == "conversation" || args[0] == "message" || args[0] == "queue" || args[0] == "turn" || args[0] == "title" || args[0] == "recap" || args[0] == "archive" || args[0] == "continuation" || args[0] == "handoff") {
 		// Preserve the original positional/current read surface.
 		if !(len(args) == 3 && args[0] == "conversation" && args[1] == "show" && (args[2] == "--current" || agentIDPattern.MatchString(args[2]))) {
 			return agentConversationCommand(args)
@@ -311,6 +311,14 @@ func agentResponseError(method, path string, status int, code string) error {
 			action = "remove"
 		}
 		return &cliError{code: code, message: "this installation keeps provider API keys behind its key proxy, so nothing was written; ask the person to " + action + " the key in " + where + "; do not ask them to paste it into the conversation", exit: 1}
+	}
+	if route, _, _ := strings.Cut(path, "?"); route == daemon.AgentHandoffPath {
+		switch code {
+		case "handoff_unavailable":
+			return &cliError{code: code, message: "handoff is available only in the current personal conversation with Conversation handoff enabled; continue here", exit: 1}
+		case "handoff_stale", "handoff_already_offered":
+			return &cliError{code: code, message: "this turn's offer is no longer current or already exists; continue here rather than presenting it again", exit: 1}
+		}
 	}
 	if code == "title_unavailable" {
 		message := "agent titles are not available in this launch; use only in an ordinary conversation with agent titles enabled"

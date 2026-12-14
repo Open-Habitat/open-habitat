@@ -3,7 +3,8 @@
     { "id": "multiplayer", "landed": true },
     { "id": "workspace-header-c2a", "landed": true },
     { "id": "iprally-connect", "landed": true },
-    { "id": "agent-titles", "landed": true }
+    { "id": "agent-titles", "landed": true },
+    { "id": "conversation-handoff", "landed": true }
   ],
   "fi": {
     "features": {
@@ -38,6 +39,14 @@
         "shows": "Ennen otsikkoa näkyy ensimmäisen viestin alku. Itse antamasi nimi säilyy, ja voit vaihtaa sen kuten ennenkin.",
         "needs": "Ohje tulee agentille, kun aloitat uuden keskustelun tai pysäytät ja käynnistät nykyisen uudelleen. Valinnan vaihtaminen ei nimeä vanhoja keskusteluja uudelleen.",
         "caption": "Viikkoraportti"
+      },
+      "conversation-handoff": {
+        "name": "Jatkumo",
+        "desc": "Agentti voi ehdottaa seuraavaa työvaihetta uudessa keskustelussa samassa työtilassa. Sinä päätät, avaatko jatkon.",
+        "where": "Agentin ehdotus näkyy kirjoituskentän yläpuolella.",
+        "shows": "Voit lukea aloitusviestin ennen vaihtoa. Aiemmat keskustelut ja niiden aineisto jäävät löydettäviksi.",
+        "needs": "Ohje tulee henkilökohtaisen keskustelun agentille sen käynnistyessä.",
+        "caption": "Jatka uudessa keskustelussa"
       }
     },
     "picture": {
@@ -96,6 +105,14 @@
         "shows": "Until there is a title, you see the start of the first message. Names you give stay in place, and you can still rename a conversation yourself.",
         "needs": "The agent gets the instruction when you start a new conversation or stop and resume the current one. Changing the setting doesn't rename past conversations.",
         "caption": "Weekly report"
+      },
+      "conversation-handoff": {
+        "name": "Conversation handoff",
+        "desc": "Your agent can prepare the next phase in a fresh conversation in the same workspace. You decide whether to open it.",
+        "where": "The agent's offer appears above the message field.",
+        "shows": "Read the opening prompt before switching. Earlier conversations and their material remain accessible.",
+        "needs": "Your personal conversation's agent gets the instructions when it starts.",
+        "caption": "Continue in a new conversation"
       }
     },
     "picture": {

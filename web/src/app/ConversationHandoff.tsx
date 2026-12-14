@@ -1,0 +1,288 @@
+import "./ConversationHandoff.css";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { ControlButton } from "../components/ControlElements";
+import { useText } from "../i18n";
+import { conversationHandoffText as copy } from "../text/conversationHandoff";
+import { useExperimentalFeature } from "./accountPreferences";
+import { mutationFetch } from "./mutations";
+import { readJSON } from "./readJSON";
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const isConversation = (v: unknown): v is string =>
+  typeof v === "string" && v.startsWith("pi:") && uuid.test(v.slice(3));
+const record = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : {};
+type Phase = "opening" | "archived" | "source_kept";
+const phase = (v: unknown): Phase | undefined =>
+  v === "opening" || v === "archived" || v === "source_kept" ? v : undefined;
+
+type Offer = {
+  idempotency_key: string;
+  title: string;
+  preview: string;
+  prompt: string;
+};
+type Read = {
+  offer?: Offer;
+  previous?: string;
+  previousState?: Phase;
+  next?: string;
+  nextState?: Phase;
+  ancestors: string[];
+};
+const empty: Read = { ancestors: [] };
+const endpoint = (id: string) => `/api/v1/conversations/${id.slice(3)}/handoff`;
+const href = (workspace: string, id: string) =>
+  `/workspaces/${workspace}?conversation=${id}`;
+
+function decodeRead(value: unknown, id: string): Read {
+  const body = record(value);
+  if (body.schema_version !== 1) return empty;
+  const parsed = record(body.offer);
+  const { idempotency_key, title, preview, prompt } = parsed;
+  const transition = record(body.transition);
+  const to = `pi:${transition.to}`;
+  return {
+    offer:
+      typeof idempotency_key === "string" &&
+      uuid.test(idempotency_key) &&
+      typeof title === "string" &&
+      typeof preview === "string" &&
+      typeof prompt === "string"
+        ? { idempotency_key, title, preview, prompt }
+        : undefined,
+    ancestors: Array.isArray(body.ancestors)
+      ? body.ancestors.filter(isConversation)
+      : [],
+    previous: isConversation(body.previous) ? body.previous : undefined,
+    previousState: phase(body.previous_state),
+    next:
+      `pi:${transition.from}` === id &&
+      isConversation(to) &&
+      body.next_available === true
+        ? to
+        : undefined,
+    nextState: phase(body.transition_state),
+  };
+}
+
+export function useConversationHandoff(
+  id: string | undefined,
+  csrf: string | undefined,
+  observation?: string,
+) {
+  const enabled = useExperimentalFeature("conversation-handoff");
+  const [read, setRead] = useState<{
+    id: string;
+    csrf: string;
+    observation?: string;
+    data: Read;
+  }>();
+  const [revision, setRevision] = useState(0);
+  const current =
+    read && read.id === id && read.csrf === csrf ? read.data : empty;
+  const watching =
+    enabled ||
+    current.nextState === "opening" ||
+    current.previousState === "opening";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly requests a new observation after a browser action.
+  useEffect(() => {
+    if (!isConversation(id) || !csrf) return;
+    const controller = new AbortController();
+    let next: ReturnType<typeof setTimeout>;
+    async function probe(agent: string, binding: string) {
+      try {
+        const response = await fetch(endpoint(agent), {
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const value = decodeRead(await readJSON(response, 100000), agent);
+        if (!controller.signal.aborted)
+          setRead({ id: agent, csrf: binding, observation, data: value });
+      } catch {
+        // The last successful observation remains, but start rechecks it.
+      } finally {
+        if (watching && !controller.signal.aborted)
+          next = setTimeout(() => void probe(agent, binding), 1800);
+      }
+    }
+    void probe(id, csrf);
+    return () => {
+      controller.abort();
+      clearTimeout(next);
+    };
+    // revision triggers an immediate read after an action.
+  }, [id, csrf, watching, revision, observation]);
+  return {
+    ...current,
+    offer:
+      enabled && read?.observation === observation ? current.offer : undefined,
+    recheck: () => setRevision((n) => n + 1),
+  };
+}
+
+export function HandoffLinks({
+  handoff,
+  workspace,
+}: {
+  handoff: Read;
+  workspace: string;
+}) {
+  const t = useText(copy);
+  const state = handoff.nextState ?? handoff.previousState;
+  if (!handoff.previous && !handoff.next && !state) return null;
+  return (
+    <div className="ah-handoff-links" data-testid="handoff-links">
+      {handoff.previous ? (
+        <Link to={href(workspace, handoff.previous)}>{t.previous}</Link>
+      ) : null}
+      {handoff.next ? (
+        <Link to={href(workspace, handoff.next)}>{t.next}</Link>
+      ) : null}
+      {state === "opening" || state === "source_kept" ? (
+        <span role="status">
+          {state === "opening" ? t.opening : t.sourceKept}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export function HandoffCard({
+  id,
+  csrf,
+  offer,
+  recheck,
+  onStarted,
+  disabled,
+}: {
+  id: string;
+  csrf: string;
+  offer?: Offer;
+  recheck: () => void;
+  onStarted: (id: string) => void;
+  disabled?: boolean;
+}) {
+  const t = useText(copy);
+  const enabled = useExperimentalFeature("conversation-handoff");
+  const [pending, setPending] = useState(false);
+  const [dismissed, setDismissed] = useState<string>();
+  const [problem, setProblem] = useState<keyof typeof copy.en>();
+  const last = useRef({ id, csrf, onStarted });
+  last.current = { id, csrf, onStarted };
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  async function act(action: "start" | "dismiss", key: string) {
+    setPending(true);
+    setProblem(undefined);
+    try {
+      const response = await mutationFetch(
+        "conversation.handoff",
+        endpoint(id),
+        {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Agent-Host-CSRF": csrf,
+          },
+          body: JSON.stringify({ action, offer_id: key }),
+        },
+      );
+      const body = record(await readJSON(response, 10000));
+      if (
+        !mounted.current ||
+        last.current.id !== id ||
+        last.current.csrf !== csrf
+      )
+        return;
+      if (!response.ok) {
+        const code = record(body.error).code;
+        setProblem(
+          typeof code === "string" && Object.hasOwn(copy.en, code)
+            ? (code as keyof typeof copy.en)
+            : "unknown",
+        );
+        return;
+      }
+      if (body.state === "dismissed") {
+        setDismissed(key);
+        return;
+      }
+      const link = record(body.transition);
+      const to = `pi:${link.to}`;
+      if (
+        `pi:${link.from}` !== id ||
+        link.key !== key ||
+        !isConversation(to) ||
+        (body.state !== "opening" && body.state !== "archived")
+      ) {
+        setProblem("unknown");
+        return;
+      }
+      last.current.onStarted(to);
+    } catch {
+      if (mounted.current) setProblem("unknown");
+    } finally {
+      if (mounted.current) {
+        setPending(false);
+        recheck();
+      }
+    }
+  }
+  const visible = offer && dismissed !== offer.idempotency_key;
+  if (!enabled || (!visible && !pending && !problem)) return null;
+  return (
+    <section
+      className="ah-handoff-card"
+      aria-label={t.label}
+      data-testid="handoff-card"
+      data-offer-id={offer?.idempotency_key}
+    >
+      {visible ? (
+        <>
+          <p className="ah-handoff-label">{t.label}</p>
+          <p className="ah-handoff-title">{offer.title}</p>
+          <p>{offer.preview}</p>
+          <details key={offer.idempotency_key}>
+            <summary data-testid="handoff-inspect">{t.inspect}</summary>
+            <p className="ah-handoff-prompt">{offer.prompt}</p>
+          </details>
+          <div className="ah-handoff-actions">
+            <ControlButton
+              variant="primary"
+              size="inline"
+              isDisabled={pending || disabled}
+              data-testid="handoff-start"
+              onPress={() => void act("start", offer.idempotency_key)}
+            >
+              {t.start}
+            </ControlButton>
+            <ControlButton
+              variant="quiet"
+              size="inline"
+              isDisabled={pending || disabled}
+              data-testid="handoff-dismiss"
+              onPress={() => void act("dismiss", offer.idempotency_key)}
+            >
+              {t.stay}
+            </ControlButton>
+          </div>
+        </>
+      ) : null}
+      {pending ? <p role="status">{t.starting}</p> : null}
+      {problem ? <p role="status">{t[problem]}</p> : null}
+    </section>
+  );
+}

@@ -33,6 +33,12 @@ const AgentConversationPath = "/agent/v1/conversation"
 
 // No fall-through to the browser mux. Unknown paths, methods and query fields
 // are rejected before any native read; identity hints have no authority.
+// FixtureAgentHandler attaches the ordinary agent routes to a synthetic
+// host's disposable own-UID listener.
+func (c *ConversationController) FixtureAgentHandler(cfg transport.Config) http.Handler {
+	return agentHandler(cfg, c, "fixture", "", nil)
+}
+
 func agentHandler(cfg transport.Config, controller *ConversationController, version, commit string, pi *PiDevice, cloneSets ...*CloneJobs) http.Handler {
 	return agentHandlerWithIntegrations(cfg, controller, version, commit, pi, nil, cloneSets...)
 }
@@ -121,7 +127,7 @@ func agentHandlerWithLogins(cfg transport.Config, controller *ConversationContro
 			controller.agentConversations(w, r)
 			return
 		}
-		if (r.Method != "GET" && !(r.Method == "POST" && (r.URL.Path == AgentNoticesPath || r.URL.Path == AgentModelsPath || r.URL.Path == AgentSectionPath || r.URL.Path == AgentTitlePath || r.URL.Path == AgentRunsPath))) || r.URL.RawPath != "" || r.RequestURI != r.URL.RequestURI() {
+		if (r.Method != "GET" && !(r.Method == "POST" && (r.URL.Path == AgentNoticesPath || r.URL.Path == AgentModelsPath || r.URL.Path == AgentSectionPath || r.URL.Path == AgentTitlePath || r.URL.Path == AgentHandoffPath || r.URL.Path == AgentRunsPath))) || r.URL.RawPath != "" || r.RequestURI != r.URL.RequestURI() {
 			snapshotError(w, 404, "route_not_found")
 			return
 		}
@@ -134,6 +140,12 @@ func agentHandlerWithLogins(cfg transport.Config, controller *ConversationContro
 			servePiModels(w, r, pi)
 		case AgentNoticesPath:
 			controller.agentNotices(w, r)
+		case AgentHandoffPath:
+			if r.Method != http.MethodPost || controller == nil {
+				snapshotError(w, 404, "resource_not_found")
+				return
+			}
+			controller.offerHandoff(w, r)
 		case AgentTitlePath:
 			if r.Method != "POST" || controller == nil {
 				snapshotError(w, 404, "route_not_found")

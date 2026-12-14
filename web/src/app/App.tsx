@@ -3737,6 +3737,7 @@ export function App() {
                       return open && agentTitle(open.title);
                     })()}
                     nextWaiting={{ yours: now.yours }}
+                    onHandoffStarted={refresh}
                     onSessionCreated={(session) => {
                       setDaemonSessions((old) => [...old, session]);
                       refresh(); // The new agent must be in the snapshot before its live turn is seeded.

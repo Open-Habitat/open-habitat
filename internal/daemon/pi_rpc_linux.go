@@ -42,6 +42,17 @@ var multiplayerContext string
 //go:embed agent-title-context.md
 var agentTitleContext string
 
+//go:embed handoff-context.md
+var handoffContext string
+
+func personalHandoffContext(home string, launchWorkspace string, multiplayer bool) string {
+	text := launchContext(home, launchWorkspace)
+	if launchWorkspace != "" && !multiplayer && handoffEnabled(home) {
+		text += handoffContext
+	}
+	return text
+}
+
 // launchContext is the Open Habitat prompt section for a launch. Only a
 // conversation launch (create, resume, held) gets the helper recipe.
 func launchContext(home, launchWorkspace string) string {
@@ -298,7 +309,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	// Use Pi's native prompt-section hook. --append-system-prompt would
 	// suppress the person's discovered APPEND_SYSTEM.md. This child-lifetime
 	// artifact always comes from the release, never from a home/settings copy.
-	contextJSON, err := json.Marshal(launchContext(home, launchWorkspace))
+	contextJSON, err := json.Marshal(personalHandoffContext(home, launchWorkspace, model != ""))
 	if err != nil {
 		return nil, err
 	}

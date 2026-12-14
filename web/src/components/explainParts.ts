@@ -577,6 +577,9 @@ export const parts: Record<CardId, Part> = {
     kind: "once",
     sel: '[data-question-kind="editor"] [data-testid="question-cancel"]',
   },
+  V49: { kind: "once", sel: '[data-testid="handoff-start"]' },
+  V50: { kind: "panel", sel: '[data-testid="handoff-inspect"]', opens: true },
+  V51: { kind: "once", sel: '[data-testid="handoff-dismiss"]' },
   B01: { kind: "panel", sel: '[data-testid="browser-card"]', opens: true },
   B02: { kind: "info", sel: '[data-testid="row-browser"]' },
   B03: {
@@ -1135,6 +1138,8 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "V37",
   "V47",
   "V48",
+  "V49",
+  "V51",
   "S31",
   "S32",
   "S33",

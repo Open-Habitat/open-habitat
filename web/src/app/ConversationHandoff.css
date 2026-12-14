@@ -1,0 +1,53 @@
+.ah-handoff-card {
+  display: grid;
+  gap: var(--ah-s2, 8px);
+  padding: 12px 16px;
+  margin-block: 4px 8px;
+  border: 1px solid var(--ah-line);
+  border-radius: 12px;
+  background: var(--ah-surface);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.ah-handoff-card p {
+  margin: 0;
+}
+.ah-handoff-card .ah-handoff-label {
+  font-size: var(--ah-size-meta);
+}
+.ah-handoff-title {
+  font-weight: 650;
+}
+.ah-handoff-card summary {
+  cursor: pointer;
+}
+.ah-handoff-card .ah-handoff-prompt {
+  margin-block: 6px;
+  max-block-size: min(220px, 30dvh);
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.ah-handoff-actions,
+.ah-handoff-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+.ah-handoff-links {
+  padding-block: 6px;
+  padding-inline: var(--ah-column-pad-inline, 12px);
+}
+.ah-handoff-links [role="status"] {
+  flex-basis: 100%;
+}
+.ah-asset-origin {
+  padding: 8px 12px;
+}
+.ah-asset-origin > summary {
+  cursor: pointer;
+}
+.ah-asset-origin a {
+  display: inline-block;
+  margin-block: 6px;
+}

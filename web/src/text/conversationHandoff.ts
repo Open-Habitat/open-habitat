@@ -1,0 +1,78 @@
+import { catalog } from "../i18n";
+
+export const conversationHandoffText = catalog(
+  {
+    label: "Ehdotus seuraavaksi",
+    inspect: "Näytä aloitusviesti",
+    start: "Jatka uudessa keskustelussa",
+    stay: "Jatka tässä",
+    starting: "Avataan jatkoa…",
+    previous: "Edellinen keskustelu",
+    next: "Avaa jatkokeskustelu",
+    opening:
+      "Tarkistetaan, että aloitusviesti tallentui ennen edellisen keskustelun arkistointia.",
+    sourceKept:
+      "Edellistä keskustelua ei arkistoitu. Jatko voi olla jo käynnissä; aloitusviestiä ei lähetetä uudelleen.",
+    handoff_start_failed:
+      "Jatko ei käynnistynyt. Tämä keskustelu ja luonnos ovat ennallaan. Voit yrittää uudelleen.",
+    handoff_capacity:
+      "Uudelle keskustelulle ei ole nyt tilaa. Pysäytä toinen keskustelu tai jatka tässä.",
+    handoff_history_unavailable:
+      "Tämän keskustelun historiaa ei voitu varmistaa. Jatkoa ei aloitettu.",
+    handoff_busy:
+      "Keskustelu ei ole vielä vapaa. Odota vuoron päättymistä ja yritä uudelleen.",
+    handoff_process_active:
+      "Odota taustaprosessin valmistumista ja yritä uudelleen. Prosessia ei pysäytetty.",
+    handoff_worker_active:
+      "Jatka tässä, kunnes työntekijä on valmis. Sen työtä tai odotusta ei siirretty.",
+    handoff_wake_pending:
+      "Aiemman herätyksen toimitusta ei voitu varmistaa. Anna sen toteutua tai peru se ennen vaihtoa.",
+    handoff_work_unknown:
+      "Käynnissä olevaa työtä ei voitu tarkistaa. Jatka tässä tai yritä myöhemmin uudelleen.",
+    handoff_model_unavailable:
+      "Samaa mallia ei voitu varmistaa. Jatkoa ei aloitettu.",
+    handoff_stale: "Ehdotus ei ole enää ajantasainen. Jatka tässä.",
+    handoff_unavailable: "Jatkumo ei ole käytössä tässä keskustelussa.",
+    handoff_in_progress:
+      "Toinen välilehti avaa jo jatkoa. Odota hetki; älä lähetä aloitusviestiä uudelleen.",
+    unknown:
+      "Vaihtoa ei voitu vahvistaa. Tarkista keskustelun tila ennen kuin jatkat.",
+  },
+  {
+    label: "Suggested next step",
+    inspect: "Show opening prompt",
+    start: "Continue in a new conversation",
+    stay: "Continue here",
+    starting: "Opening the continuation…",
+    previous: "Previous conversation",
+    next: "Open the continuation",
+    opening:
+      "Checking that the opening prompt was saved before archiving the previous conversation.",
+    sourceKept:
+      "The previous conversation was not archived. The continuation may already have started; the opening prompt won't be sent again.",
+    handoff_start_failed:
+      "The continuation didn't start. This conversation and your draft are unchanged. You can try again.",
+    handoff_capacity:
+      "There is no room for another conversation right now. Stop a different conversation or continue here.",
+    handoff_history_unavailable:
+      "This conversation's history couldn't be verified. No continuation was started.",
+    handoff_busy:
+      "This conversation is still busy. Wait for the turn to finish, then try again.",
+    handoff_process_active:
+      "Wait for the background process to finish, then try again. It was not stopped.",
+    handoff_worker_active:
+      "Continue here until the worker finishes. Its work and wait were not moved.",
+    handoff_wake_pending:
+      "An earlier wake may already have fired here. Let it finish or cancel it before switching.",
+    handoff_work_unknown:
+      "Active work couldn't be checked. Continue here or try again later.",
+    handoff_model_unavailable:
+      "The same model couldn't be verified. No continuation was started.",
+    handoff_stale: "The offer is no longer current. Continue here.",
+    handoff_unavailable: "Conversation handoff is not available here.",
+    handoff_in_progress:
+      "Another tab is already opening the continuation. Wait; don't resend the opening prompt.",
+    unknown:
+      "The switch couldn't be confirmed. Check the conversation before continuing.",
+  },
+);

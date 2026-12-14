@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -90,7 +91,11 @@ func (c *ConversationController) closeEmpty(w http.ResponseWriter, r *http.Reque
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
-	release, ok := c.proofPermit(r.Context())
+	c.closeEmptyInput(w, r.Context(), id)
+}
+
+func (c *ConversationController) closeEmptyInput(w http.ResponseWriter, ctx context.Context, id string) {
+	release, ok := c.proofPermit(ctx)
 	if !ok {
 		snapshotError(w, 503, "native_source_unavailable")
 		return

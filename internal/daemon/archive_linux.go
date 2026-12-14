@@ -21,7 +21,8 @@ type archiveRequest struct {
 	ClientCommandID  string `json:"client_command_id,omitempty"`
 	// RestoreWakes is the archive notice's undo: a restore that also brings
 	// back the scheduled wakes the archive cancelled.
-	RestoreWakes bool `json:"restore_wakes,omitempty"`
+	RestoreWakes bool         `json:"restore_wakes,omitempty"`
+	handoff      *handoffLink // internal only, commits the link and archive together
 }
 
 // Archive changes presentation, not history content. A completed turn or stop
@@ -160,6 +161,10 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		snapshotError(w, 409, "control_uncertain")
 		return
 	}
+	if in.handoff == nil && in.Archived && session != nil && session.handoff != nil && session.handoff.starting {
+		snapshotError(w, 409, "writer_conflict")
+		return
+	}
 	if in.Archived && session != nil && (session.workspace != in.WorkspaceID || session.cwd != cwd) {
 		snapshotError(w, 409, "control_uncertain")
 		return
@@ -191,6 +196,30 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	if actual == "unknown" {
 		snapshotError(w, 503, "native_source_unavailable")
 		return
+	}
+	var handoffWakes wakesFile
+	if in.handoff != nil {
+		link := handoffAnnotation(state, id)
+		c.memberMu.Lock()
+		defer c.memberMu.Unlock()
+		if link != *in.handoff || session == nil || !session.handoff.current(c.home, session) || session.handoff.Key != link.Key || !handoffIdle(session) || !handoffPersonal(c.home, id) || !handoffPersonal(c.home, link.To) {
+			snapshotError(w, 409, "handoff_stale")
+			return
+		}
+		// The scheduler is fenced by this internal caller. Do not copy,
+		// cancel or replay a wake whose delivery might already have begun.
+		wakesLock.Lock()
+		defer wakesLock.Unlock()
+		handoffWakes, err = readWakes(c.home)
+		if err != nil || !wakesCanFollow(handoffWakes, "pi:"+id, session.handoff.began) {
+			snapshotError(w, 409, "handoff_wake_pending")
+			return
+		}
+		link.Archived = true
+		if putHandoff(state, link) != nil {
+			snapshotError(w, 503, "native_source_unavailable")
+			return
+		}
 	}
 	if actual != in.PreviousArchive {
 		snapshotError(w, 409, "control_uncertain")
@@ -233,12 +262,18 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	// restore cannot bring them back (ADR 0038 section 7). A record that
 	// cannot be written refuses the archive; memberships it already ended
 	// stay ended.
-	if in.Archived && c.endConversationMemberships(key) != nil {
+	if in.handoff == nil && in.Archived && c.endConversationMemberships(key) != nil {
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
 	undoWakes := func() {}
-	if in.Archived {
+	if in.handoff != nil {
+		undoWakes, err = transferPendingWakes(c.home, c.wakeNow(), handoffWakes, key, "pi:"+in.handoff.To)
+		if err != nil {
+			snapshotError(w, 503, "native_source_unavailable")
+			return
+		}
+	} else if in.Archived {
 		if err := c.archiveCancelsWakes(key, archivedAt); err != nil && !errors.Is(err, errWakesUnreadable) {
 			snapshotError(w, 503, "native_source_unavailable")
 			return
@@ -253,9 +288,22 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		undoWakes = undo
 	}
 	if saveVisibility(c.home, state) != nil {
-		undoWakes()
-		snapshotError(w, 503, "native_source_unavailable")
-		return
+		if in.handoff == nil {
+			undoWakes()
+			snapshotError(w, 503, "native_source_unavailable")
+			return
+		}
+		// A failed directory sync does not undo a rename. Roll back only
+		// when the source is provably still active; an unreadable annotation
+		// must not strand wakes on a possibly archived source.
+		observed, readErr := loadVisibility(c.home)
+		if archiveFact(observed, readErr, key) == "active" {
+			undoWakes()
+		}
+		if readErr != nil || !handoffAnnotation(observed, id).Archived {
+			snapshotError(w, 503, "native_source_unavailable")
+			return
+		}
 	}
 	if in.Archived {
 		// An archived conversation is put away: it neither waits raised nor

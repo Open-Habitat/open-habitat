@@ -31,6 +31,17 @@ func agentConversationCommand(args []string) (any, error) {
 	return runConversationRequest(req, exchangeAgentBody)
 }
 
+// FixtureHandoffOffer runs the production CLI command with the synthetic
+// host's own-UID socket exchange instead of the installed systemd listener.
+func FixtureHandoffOffer(args []string, exchange func(string, string, []byte) (json.RawMessage, error)) error {
+	req, err := parseConversationRequest(append([]string{"handoff", "create"}, args...))
+	if err != nil {
+		return err
+	}
+	_, err = runConversationRequest(req, exchange)
+	return err
+}
+
 func runConversationRequest(req conversationRequest, exchange func(string, string, []byte) (json.RawMessage, error)) (any, error) {
 	data, err := exchange(req.method, req.path, req.body)
 	if err != nil {
@@ -49,7 +60,9 @@ func runConversationRequest(req conversationRequest, exchange func(string, strin
 		return writeRowsOutput(req.output, wire.Sessions)
 	}
 	result := envelope(map[string]any{"cli_version": version, "result": data})
-	if strings.HasPrefix(req.path, daemon.AgentTitlePath+"?") {
+	if strings.HasPrefix(req.path, daemon.AgentHandoffPath+"?") {
+		result["warnings"] = []string{"Only the person can start this conversation. Retry a lost offer reply with the same key and content in this launch."}
+	} else if strings.HasPrefix(req.path, daemon.AgentTitlePath+"?") {
 		result["warnings"] = []string{"If the reply is lost, retry the same title with the same key in this launch. On title_given, leave the title alone."}
 	} else if req.method == "POST" && (strings.HasSuffix(req.path, "/send") || strings.HasSuffix(req.path, "/steer") || strings.HasSuffix(req.path, "/follow_up")) {
 		result["warnings"] = []string{"After a missing reply, run the same command with the same key and text: it answers with the message's outcome and never sends it twice; a new key sends a second message."}
@@ -123,6 +136,8 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		req.method = "GET"
 		action = "archive"
 		allowed = "--conversation"
+	case "handoff create":
+		allowed = "--current --title --preview --text-file --idempotency-key"
 	case "continuation show":
 		req.method = "GET"
 		action = "eligibility"
@@ -207,6 +222,35 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		}
 		req.path = daemon.AgentTitlePath + "?" + query
 		body = map[string]any{"title": values["--title"], "idempotency_key": values["--idempotency-key"]}
+	}
+	if key == "handoff create" {
+		if values["--current"] == "" || values["--title"] == "" || values["--preview"] == "" || values["--text-file"] == "" || !launchPattern.MatchString(values["--idempotency-key"]) {
+			return req, usage("handoff create requires --current, --title, --preview, --text-file FILE|- and a UUID --idempotency-key")
+		}
+		if os.Getenv("TASKFLEET_RUN_ID") != "" {
+			return req, &cliError{code: "handoff_unavailable", message: "a Taskfleet worker cannot offer a handoff for its conductor", exit: 1}
+		}
+		query, err := currentQuery()
+		if err != nil {
+			return req, err
+		}
+		reader := os.Stdin
+		if file := values["--text-file"]; file != "-" {
+			reader, err = os.Open(file)
+			if err != nil {
+				return req, system("io_input", "handoff prompt could not be opened")
+			}
+			defer reader.Close()
+		}
+		text, err := io.ReadAll(io.LimitReader(reader, daemon.MaxHandoffPrompt+1))
+		if err != nil {
+			return req, system("io_input", "handoff prompt could not be read")
+		}
+		if !daemon.ValidHandoffText(values["--preview"], string(text)) {
+			return req, usage("expected a one-line UTF-8 preview (up to 360 bytes) and a nonempty UTF-8 prompt (up to 12000 bytes)")
+		}
+		req.path = daemon.AgentHandoffPath + "?" + query
+		body = map[string]any{"title": values["--title"], "preview": values["--preview"], "prompt": string(text), "idempotency_key": values["--idempotency-key"]}
 	}
 	if action != "" {
 		id := values["--conversation"]
