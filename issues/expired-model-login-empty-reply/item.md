@@ -2,12 +2,16 @@
 created: 2026-12-13
 updated: 2026-12-14
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: chat
 source_ref: chat:expired-model-login-empty-reply
 lane: provider-recovery
 preparation: ready
+closed: 2026-12-14
+commits:
+- hash: 5e1640bcd
+  summary: recognize status-free model token expiry
 ---
 
 # Expired model sign-in leaves an empty failed reply without recovery guidance
