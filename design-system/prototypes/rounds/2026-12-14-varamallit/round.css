@@ -1,0 +1,198 @@
+html,
+body,
+#root {
+  height: auto;
+  overflow: visible;
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+  margin: 0;
+}
+.fallback {
+  max-width: var(--ah-app-max);
+  margin: auto;
+  padding: var(--ah-s7) var(--ah-s5) 120px;
+  font: var(--ah-size-body)/1.5 var(--ah-font);
+  overflow-wrap: anywhere;
+}
+.fallback * {
+  box-sizing: border-box;
+  min-width: 0;
+  scroll-margin-block: 90px;
+}
+.fallback
+  :is(section, .terms, .pair, .setup, .work, .editor, .outcome, .mapping) {
+  display: grid;
+  align-content: start;
+  gap: var(--ah-s4);
+}
+.fallback .setup {
+  margin: 0 auto var(--ah-s6);
+  gap: var(--ah-s3);
+}
+.fallback .split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ah-s6);
+  align-items: start;
+}
+.fallback .single {
+  max-width: 600px;
+  margin: auto;
+}
+.fallback:has(.single) {
+  max-width: 630px;
+}
+.fallback section {
+  background: var(--ah-surface);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-xl);
+  padding: var(--ah-s7);
+  gap: var(--ah-s5);
+}
+.fallback :is(h1, h2, p, fieldset) {
+  margin: 0;
+}
+.fallback h1 {
+  font-size: var(--ah-size-h1);
+  line-height: 1.2;
+  margin-top: calc(-1 * var(--ah-s2));
+}
+.fallback h2 {
+  font-size: var(--ah-size-h2);
+  line-height: 1.35;
+}
+.fallback code {
+  font: var(--ah-size-meta) var(--ah-mono);
+}
+.fallback small {
+  display: block;
+  font-size: var(--ah-size-ui);
+  color: var(--ah-muted);
+}
+.fallback p {
+  color: var(--ah-ink-2);
+}
+.fallback .line,
+.fallback .source,
+.fallback label {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s3);
+}
+.fallback .line {
+  flex-wrap: wrap;
+}
+.fallback .spread {
+  justify-content: space-between;
+}
+.fallback .mapping,
+.fallback .editor {
+  border-top: 1px solid var(--ah-line);
+  padding-top: var(--ah-s5);
+}
+.fallback .mapping span {
+  flex: 1 1 180px;
+}
+.fallback .pair,
+.fallback .work,
+.fallback .terms,
+.fallback .outcome {
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-bg);
+  padding: var(--ah-s5);
+  gap: var(--ah-s3);
+}
+.fallback .pair {
+  justify-items: start;
+  gap: var(--ah-s5);
+}
+.fallback .to {
+  color: var(--ah-muted);
+}
+.fallback .outcome {
+  background: var(--ah-accent-soft);
+  border: 1px solid var(--ah-accent-line);
+}
+.fallback .blocked {
+  background: var(--ah-warn-soft);
+  border-color: var(--ah-warn-line);
+}
+.fallback .outcome small {
+  color: var(--ah-ink-2);
+}
+.fallback fieldset {
+  border: 0;
+  padding: 0;
+}
+.fallback legend {
+  padding: 0;
+  font-weight: 600;
+  margin-bottom: var(--ah-s2);
+}
+.fallback label {
+  padding: var(--ah-s2) 0;
+  cursor: pointer;
+}
+.fallback input {
+  accent-color: var(--ah-accent);
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.fallback select {
+  flex: 1;
+  padding: var(--ah-s3);
+  font: inherit;
+  color: inherit;
+  background: var(--ah-surface);
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-md);
+}
+.fallback .choice {
+  display: grid;
+  gap: var(--ah-s1);
+  font-size: var(--ah-size-ui);
+}
+.fallback .terms {
+  background: var(--ah-sunken);
+  font-size: var(--ah-size-ui);
+}
+.fallback details {
+  margin-top: var(--ah-s6);
+  color: var(--ah-muted);
+  font-size: var(--ah-size-ui);
+}
+.fallback summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.fallback details p {
+  margin-top: var(--ah-s3);
+  max-width: 75ch;
+}
+@media (max-width: 780px) {
+  .fallback .split {
+    grid-template-columns: 1fr;
+  }
+  .fallback section {
+    padding: var(--ah-s5);
+  }
+  .fallback {
+    padding-top: var(--ah-s5);
+  }
+  .fallback label {
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fallback .editor {
+    animation: appear 140ms ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+  }
+}
