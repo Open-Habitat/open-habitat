@@ -657,6 +657,14 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	// The controller passes a deliberately minimal environment to Pi. The lab
 	// host writes this switch in its disposable root, not the real user's home.
 	mode, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
+	// The typing probe needs a writable chat, not a read-only discovered
+	// history. Seed the native chain in a real controller-created session.
+	if !s.started && strings.TrimSpace(string(mode)) == "pi-deltas" && prompt == "synthetic composer typing probe: seed heavy history" {
+		_ = writeToolHeavyTurns(func(_ string, body map[string]any) error {
+			s.append(map[string]any{"type": "message", "message": body})
+			return nil
+		}, "Synthetic prompt", 150)
+	}
 	visualHold := strings.TrimSpace(string(mode)) == "pi-visual-hold"
 	firstWriteHold := !s.started && visualHold && prompt == "Tarkista retkireitin opasteet"
 	if !firstWriteHold {

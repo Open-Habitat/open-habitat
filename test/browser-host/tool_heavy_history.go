@@ -33,6 +33,13 @@ func seedToolHeavySession(path, cwd, id, prompt string, turns int) error {
 		parent = id
 		return e
 	}
+	if err := writeToolHeavyTurns(write, prompt, turns); err != nil {
+		return err
+	}
+	return f.Sync()
+}
+
+func writeToolHeavyTurns(write func(string, map[string]any) error, prompt string, turns int) error {
 	output := strings.Repeat("-rw-r--r-- 1 alice alice 4096 Nov  2 09:00 synthetic-file.txt\n", 24)
 	thinking := strings.Repeat("Synthetic reasoning about which file to read next. ", 6)
 	for turn := 0; turn < turns; turn++ {
@@ -60,5 +67,5 @@ func seedToolHeavySession(path, cwd, id, prompt string, turns int) error {
 			return e
 		}
 	}
-	return f.Sync()
+	return nil
 }
