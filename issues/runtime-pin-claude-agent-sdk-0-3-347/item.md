@@ -3,7 +3,7 @@ created: 2026-12-15
 updated: 2026-12-15
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels:
 - runtime-pin
@@ -11,6 +11,9 @@ labels:
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:@anthropic-ai/claude-agent-sdk@0.3.347
+lane: runtime-pins
+lane_seq: 83
+preparation: pending
 ---
 
 # Runtime pin: @anthropic-ai/claude-agent-sdk 0.3.347 is available (pinned 0.3.321)
