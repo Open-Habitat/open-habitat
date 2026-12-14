@@ -117,6 +117,7 @@ import {
   useReturnToPlace,
   visibleEntryKeys,
 } from "./useReadingPosition";
+import { useTranscriptOpening } from "./useTranscriptOpening";
 import { NoticeEntry, useAssetsControl } from "./ViewHost";
 import { EditorHeaderControls } from "./WorkspaceEditor";
 
@@ -2099,9 +2100,12 @@ function HistoryViewContent({
   const shownRecap = recap
     ? currentRecap(recap.recap, recap.latest_message)
     : null;
-  const recapAfter = recapDismissed ? undefined : recap?.latest_message;
-  const entries = window?.entries ?? [];
-  const settings = latestSettings(entries);
+  const retained = window?.entries ?? [];
+  const presentTranscript = useTranscriptOpening(retained.length > 0);
+  const recapAfter =
+    presentTranscript && !recapDismissed ? recap?.latest_message : undefined;
+  const entries = presentTranscript ? retained : [];
+  const settings = latestSettings(retained);
   const stream = useRef<HTMLElement>(null);
   const anchor = useRef<{ key: string; offset: number } | undefined>(undefined);
   // The scroll offset at which the anchor last held. A different offset is
@@ -2264,7 +2268,7 @@ function HistoryViewContent({
     [store, agent.agent_id, hold],
   );
   const jumpState = useJumpToHit({
-    jump: searchJump,
+    jump: presentTranscript ? searchJump : undefined,
     entries,
     next: window?.next,
     older: olderForJump,
@@ -2286,7 +2290,7 @@ function HistoryViewContent({
   );
   const sinceAway = useNewSinceAway({
     scope:
-      state === "ready"
+      presentTranscript && state === "ready"
         ? JSON.stringify([store.identity, agent.agent_id])
         : undefined,
     entries,
@@ -2296,7 +2300,7 @@ function HistoryViewContent({
     hold: () => capture(true),
     skip: !!searchJump,
   });
-  const historyReady = state !== "loading";
+  const historyReady = presentTranscript && state !== "loading";
   const returning = useReturnToPlace({
     id: agent.agent_id,
     store,
@@ -2421,7 +2425,7 @@ function HistoryViewContent({
         archive={{
           state: agent.archive ?? "unknown",
           empty:
-            state === "empty" || (state === "ready" && entries.length === 0),
+            state === "empty" || (state === "ready" && retained.length === 0),
           eligible: agent.archive === "archived" || mayWrite,
           busy: archiveBusy,
           blockedReason:
@@ -2442,7 +2446,7 @@ function HistoryViewContent({
         onToggleDetails={() => setDetails(!details)}
       />
       <ConversationStream streamRef={stream} onScroll={() => capture()}>
-        {window?.next && state !== "error" ? (
+        {presentTranscript && window?.next && state !== "error" ? (
           <div className="ah-history-pager">
             <Button
               data-testid="older-history"
@@ -2465,12 +2469,14 @@ function HistoryViewContent({
           <AgentMessageContext.Provider value={agentMessageControls}>
             <ConversationTimeline
               state={
-                storagePressure.full &&
-                ["stale", "error", "unavailable"].includes(state)
-                  ? entries.length
-                    ? "ready"
-                    : "loading"
-                  : state
+                !presentTranscript
+                  ? "loading"
+                  : storagePressure.full &&
+                      ["stale", "error", "unavailable"].includes(state)
+                    ? entries.length
+                      ? "ready"
+                      : "loading"
+                    : state
               }
               items={timeline}
               recap={

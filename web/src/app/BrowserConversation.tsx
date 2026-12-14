@@ -283,6 +283,7 @@ import {
   useReturnToPlace,
 } from "./useReadingPosition";
 import { useSettledWarning } from "./useSettledWarning";
+import { useTranscriptOpening } from "./useTranscriptOpening";
 import { GuideHeaderControl, NoticeEntry, useAssetsControl } from "./ViewHost";
 import { WakeDock } from "./WakeDock";
 import {
@@ -531,6 +532,7 @@ function BrowserConversationContent({
     onStatusEvent,
     onLogin,
   });
+  const presentTranscript = useTranscriptOpening(entries.length > 0);
   const storagePressure = useStoragePressure();
   // One object per page, so the composer keeps its dictation engine.
   const speech = useMemo(
@@ -796,7 +798,7 @@ function BrowserConversationContent({
     ],
   );
   const jumpState = useJumpToHit({
-    jump: searchJump,
+    jump: presentTranscript ? searchJump : undefined,
     entries,
     next,
     older: olderForJump,
@@ -814,7 +816,7 @@ function BrowserConversationContent({
     feed,
     id,
     opened,
-    rows: entries.length,
+    rows: presentTranscript ? entries.length : 0,
     opening: positioningHistory,
     wasAtBottom,
     setAwayFromLatest,
@@ -2771,7 +2773,7 @@ function BrowserConversationContent({
   for (const item of liveItems)
     if (item.kind === "tool" && item.callId) liveTools.set(item.callId, item);
   const { items: savedTimeline, lastDay } = savedTimelineOf(
-    entries,
+    presentTranscript ? entries : [],
     onLogin,
     id,
     historyRevision,
@@ -2792,18 +2794,20 @@ function BrowserConversationContent({
   );
   const liveMerged = savedTimeline.some((item) => item.live);
   const liveRow =
+    presentTranscript &&
     !!liveTurn &&
     !liveMerged &&
     (provisional.length > 0 || waitingWindow.direct);
   // Committed, not written during a speculative render.
   useLayoutEffect(() => {
-    runningTurn.current = liveWorking
-      ? {
-          id: savedTimeline.find((item) => item.live)?.id,
-          liveRow: liveRow && turnsKnown,
-          known: new Set(savedTimeline.map((item) => item.id)),
-        }
-      : undefined;
+    runningTurn.current =
+      presentTranscript && liveWorking
+        ? {
+            id: savedTimeline.find((item) => item.live)?.id,
+            liveRow: liveRow && turnsKnown,
+            known: new Set(savedTimeline.map((item) => item.id)),
+          }
+        : undefined;
   });
   // The first provisional block may be retired when native history catches
   // up; it is not the identity of the turn.
@@ -2841,7 +2845,8 @@ function BrowserConversationContent({
   // separator from the start when the saved history does not end today, so
   // a message does not move down when its saved time arrives. Before the
   // history is read the last day is not known and nothing is reserved.
-  const unsavedDay = turnsKnown ? unsavedDayItem(lastDay) : undefined;
+  const unsavedDay =
+    presentTranscript && turnsKnown ? unsavedDayItem(lastDay) : undefined;
   const withUnsavedDay = <T extends { id: string; kind: string }>(
     tail: T[],
   ) => {
@@ -2903,7 +2908,7 @@ function BrowserConversationContent({
       : undefined;
   const sinceAway = useNewSinceAway({
     scope:
-      id && opened && !historyError
+      presentTranscript && id && opened && !historyError
         ? JSON.stringify([identity, id])
         : undefined,
     entries,
@@ -2924,7 +2929,11 @@ function BrowserConversationContent({
     next,
     feed,
     skip: !!searchJump,
-    ready: opened && (!historyError || entries.length > 0) && sinceAway.ready,
+    ready:
+      presentTranscript &&
+      opened &&
+      (!historyError || entries.length > 0) &&
+      sinceAway.ready,
     adopt: adoptPlace,
     onCancel: (viewport) => {
       giveOpeningToReader(viewport, positioningHistory, wasAtBottom);
@@ -2935,7 +2944,7 @@ function BrowserConversationContent({
     feed,
     opening: positioningHistory,
     following: wasAtBottom,
-    historyReady: opened || !!historyError,
+    historyReady: presentTranscript && (opened || !!historyError),
     returning,
     findingHit:
       !!searchJump &&
@@ -3192,6 +3201,24 @@ function BrowserConversationContent({
                 : undefined
             : undefined,
         };
+  // A live turn ends the start page even before its native history is read.
+  const hasTimeline = !!(
+    entries.length ||
+    held.waiting.length ||
+    keptItems.length ||
+    outbox.length ||
+    liveRow ||
+    ownMessage
+  );
+  const timelineState = !presentTranscript
+    ? "loading"
+    : visibleHistoryError
+      ? entries.length
+        ? "stale"
+        : "error"
+      : hasTimeline
+        ? "ready"
+        : "empty";
   // Creation, loading and the opened conversation are one view: the frame,
   // the top bar and the composer stay the same elements through them, so
   // what the person is typing, its focus and caret, an open list or a
@@ -3640,7 +3667,7 @@ function BrowserConversationContent({
               }
             }}
           >
-            {next ? (
+            {presentTranscript && next ? (
               <div className="ah-history-pager">
                 <Button
                   data-testid="older-history"
@@ -3692,7 +3719,7 @@ function BrowserConversationContent({
                 <ReplyContext.Provider value={replyControls}>
                   <AgentMessageContext.Provider value={agentMessageControls}>
                     <ConversationTimeline
-                      recap={recapCard}
+                      recap={presentTranscript ? recapCard : undefined}
                       suppressProblem
                       problem={{
                         title: txt.historyUnavailable,
@@ -3771,23 +3798,7 @@ function BrowserConversationContent({
                           />
                         ) : undefined
                       }
-                      state={
-                        visibleHistoryError
-                          ? entries.length
-                            ? "stale"
-                            : "error"
-                          : // A live turn ends the start page even before its
-                            // native history is read; otherwise the intro would stay
-                            // above it and keep the view from following the work.
-                            entries.length ||
-                              held.waiting.length ||
-                              keptItems.length ||
-                              outbox.length ||
-                              liveRow ||
-                              ownMessage
-                            ? "ready"
-                            : "empty"
-                      }
+                      state={timelineState}
                       items={[
                         ...(sharedOwner.facts && id
                           ? withWaitingCards(
