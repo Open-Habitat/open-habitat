@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { showMissedEvents } from "./BrowserConversation";
@@ -510,7 +510,7 @@ it("keeps a reading place across a reload in the same tab, not across identities
   ).toBeUndefined();
 });
 
-it("returns to a stored place on a read-only history return", () => {
+it("returns to a stored place on a read-only history return", async () => {
   const restore = geometry();
   try {
     const store = new ConversationStore("reader-archive");
@@ -548,6 +548,10 @@ it("returns to a stored place on a read-only history return", () => {
       ".ah-conversation-stream",
     );
     if (!viewport) throw new Error("missing read-only stream");
+    await waitFor(() => {
+      expect(viewport.querySelectorAll(".ah-feed > li")).toHaveLength(40);
+      expect(viewport.hasAttribute("data-positioning-history")).toBe(false);
+    });
     fireEvent.wheel(viewport, { deltaY: -100 });
     viewport.scrollTop = 47;
     fireEvent.scroll(viewport);
@@ -560,14 +564,14 @@ it("returns to a stored place on a read-only history return", () => {
     const feed = returned.container.querySelector<HTMLElement>(
       ".ah-conversation-stream",
     );
-    expect(feed?.scrollTop).toBe(47);
+    await waitFor(() => expect(feed?.scrollTop).toBe(47));
     returned.unmount();
   } finally {
     restore();
   }
 });
 
-it("holds a read-only reader's row when rows finish rendering later", () => {
+it("holds a read-only reader's row when rows finish rendering later", async () => {
   const resizes: (() => void)[] = [];
   const restore = geometry(resizes);
   const laidOut = HTMLElement.prototype.getBoundingClientRect;
@@ -605,6 +609,10 @@ it("holds a read-only reader's row when rows finish rendering later", () => {
       ".ah-conversation-stream",
     );
     if (!viewport) throw new Error("missing read-only stream");
+    await waitFor(() => {
+      expect(viewport.querySelectorAll(".ah-feed > li")).toHaveLength(40);
+      expect(viewport.hasAttribute("data-positioning-history")).toBe(false);
+    });
     fireEvent.wheel(viewport, { deltaY: -100 });
     viewport.scrollTop = 147;
     fireEvent.scroll(viewport);
