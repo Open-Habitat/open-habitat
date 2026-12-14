@@ -26,3 +26,7 @@ Measure first load and concurrent refreshes with synthetic workspaces, linked wo
 ### 2026-12-14T09:13:17Z · @maintainer
 
 Investigation and measurements only. No production changes.
+
+### 2026-12-14T10:26:57Z · @maintainer
+
+Measurements completed. Approved for implementation: group observed runs once by owning conversation and correct concurrent Git watch cache eviction, in separate commits. Check cold and warm latency, concurrent reads and unchanged snapshot semantics. No change to Taskfleet, its pin or the API.
