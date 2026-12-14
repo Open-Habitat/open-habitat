@@ -224,13 +224,11 @@ func TestGitWatchAnswersUnchangedWorkspaceFromMemory(t *testing.T) {
 	f.git(repo, "init", "-q")
 	f.git(repo, "add", ".")
 	f.git(repo, "commit", "-qm", "first")
-	var entry Workspace
-	for _, e := range scan(f.home, os.Geteuid(), unix.Openat2, false).Entries {
-		if e.Name == "repo" {
-			entry = e
-		}
-	}
+	discovery := scan(f.home, os.Geteuid(), unix.Openat2, false)
+	entry := discovery.Entries[0]
 	w := newGitWatch(t.Context())
+	scanID := w.beginScan()
+	w.reconcile(scanID, discovery)
 	observed := 0
 	observe := func() (gitFacts, bool) {
 		observed++
@@ -238,7 +236,7 @@ func TestGitWatchAnswersUnchangedWorkspaceFromMemory(t *testing.T) {
 		return gitFacts{summary: summary, summaryOK: ok}, true
 	}
 	ask := func() int {
-		facts := w.facts(context.Background(), f.home, entry, gitGlobalStamp(f.home), observe)
+		facts := w.facts(t.Context(), scanID, f.home, entry, gitGlobalStamp(f.home), observe)
 		return facts.summary["dirty_count"].(int)
 	}
 	if ask() != 0 || ask() != 0 || observed != 1 {

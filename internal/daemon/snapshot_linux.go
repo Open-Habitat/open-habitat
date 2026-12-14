@@ -128,9 +128,20 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			// state is captured only after native observation, with its cursor.
 			beforeNative = journal.nativeGeneration()
 		}
+		var facts *snapshotFacts
+		var gitScan uint64
+		if controller != nil {
+			facts = controller.facts
+			if facts != nil {
+				gitScan = facts.git.beginScan()
+			}
+		}
 		// Phase durations are measured side by side; they overlap, not add up.
 		started := time.Now()
 		observation := discover(cfg)
+		if facts != nil {
+			facts.git.reconcile(gitScan, observation)
+		}
 		diagnostic.Phase(r.Context(), "discovery", started)
 		if observation.State == "error" {
 			// Discovery.Error is not logged: even native diagnostics must use
@@ -159,10 +170,6 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		}
 		fact := func(source, value string) map[string]string {
 			return map[string]string{"source": source, "state": value, "observed_at": at}
-		}
-		var facts *snapshotFacts
-		if controller != nil {
-			facts = controller.facts
 		}
 		// The parts below are independent native observations: run them side
 		// by side rather than adding up their latencies.
@@ -332,7 +339,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				}
 				var f gitFacts
 				if facts != nil {
-					f = facts.git.facts(summaryCtx, nativeHome, entry, global, observe)
+					f = facts.git.facts(summaryCtx, gitScan, nativeHome, entry, global, observe)
 				} else {
 					f, _ = observe()
 				}
@@ -354,9 +361,6 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		}
 		gitWork.Wait()
 		diagnostic.Phase(r.Context(), "git", started)
-		if facts != nil {
-			facts.git.sweep()
-		}
 		// Associate only the native header's exact cwd with a freshly confirmed
 		// immediate workspace. History is independent of process observation.
 		agents := make([]any, 0)

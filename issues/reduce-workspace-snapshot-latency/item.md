@@ -2,7 +2,7 @@
 created: 2026-12-13
 updated: 2026-12-14
 type: improvement
-status: open
+status: done
 priority: normal
 provenance: other
 provenance_detail: Operational observation during workspace-load triage
@@ -11,6 +11,7 @@ originating_run: 01m9q3hta7cd3kxvyfk8ktwjgk
 originating_run_kind: spinoff
 lane: snapshot-performance
 preparation: ready
+closed: 2026-12-14
 ---
 
 # Reduce the time to read the workspace snapshot on a busy installation
@@ -30,3 +31,9 @@ Investigation and measurements only. No production changes.
 ### 2026-12-14T10:26:57Z · @maintainer
 
 Measurements completed. Approved for implementation: group observed runs once by owning conversation and correct concurrent Git watch cache eviction, in separate commits. Check cold and warm latency, concurrent reads and unchanged snapshot semantics. No change to Taskfleet, its pin or the API.
+
+## Acceptance Criteria
+
+- [x] Group runs without changing attribution, failure freshness or worktree discovery.
+- [x] Preserve unchanged Git watches across concurrent snapshots without retaining removed workspace identities.
+- [x] Compare complete cold and warm snapshots at both inventory sizes and request widths; verify the partial fallback on a Taskfleet deadline.

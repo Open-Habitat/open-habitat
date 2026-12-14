@@ -43,7 +43,6 @@ type gitRepo struct {
 	facts    *gitFacts
 	factsGen uint64
 	global   string
-	seen     bool
 }
 
 const (
@@ -66,6 +65,8 @@ type gitWatch struct {
 	ctx   context.Context
 	once  sync.Once
 	buf   [64 << 10]byte // read under mu
+
+	nextScan, catalogScan uint64 // discovery order, under mu
 }
 
 // The inotify instance is created by the first snapshot, not with the
@@ -188,20 +189,72 @@ func (w *gitWatch) applyLocked(buf []byte) {
 	}
 }
 
+func gitKey(entry Workspace) gitRepoKey {
+	return gitRepoKey{entry.Name, entry.Kind, entry.dev, entry.ino}
+}
+
+// beginScan orders discoveries before any of them can block on filesystem I/O.
+func (w *gitWatch) beginScan() uint64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.nextScan++
+	return w.nextScan
+}
+
+// reconcile drops registrations only on a complete workspace discovery.
+// This catalog is independent of Taskfleet filtering and Git subprocess
+// budgets: neither a failed inventory nor an unobserved Git fact is removal.
+func (w *gitWatch) reconcile(scan uint64, discovery Discovery) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if scan <= w.catalogScan {
+		return
+	}
+	w.catalogScan = scan
+	switch discovery.State {
+	case "present", "empty", "missing":
+	default:
+		return // also fence off older discoveries when the latest is uncertain
+	}
+	keep := make(map[gitRepoKey]bool, len(discovery.Entries))
+	for _, entry := range discovery.Entries {
+		if entry.Kind == "git_main_worktree" || entry.Kind == "git_linked_worktree" {
+			keep[gitKey(entry)] = true
+		}
+	}
+	w.drainLocked()
+	for key, repo := range w.repos {
+		if !keep[key] {
+			w.unwatch(repo)
+			delete(w.repos, key)
+		}
+	}
+}
+
 // facts answers one Git workspace for this snapshot. global covers Git's
 // own configuration files, which every repository reads.
-func (w *gitWatch) facts(ctx context.Context, home string, entry Workspace, global string, observe func() (gitFacts, bool)) gitFacts {
+func (w *gitWatch) facts(ctx context.Context, scan uint64, home string, entry Workspace, global string, observe func() (gitFacts, bool)) gitFacts {
 	w.start()
-	key := gitRepoKey{entry.Name, entry.Kind, entry.dev, entry.ino}
+	key := gitKey(entry)
 	w.mu.Lock()
-	w.drainLocked()
+	if !w.drainLocked() {
+		w.mu.Unlock()
+		facts, _ := observe()
+		return facts
+	}
 	repo := w.repos[key]
 	if repo == nil {
+		// An older request must not resurrect a swept identity. Cap even
+		// unwatched entries: discovery may stay partial indefinitely.
+		if scan != w.catalogScan || len(w.repos) >= gitWatchTotalDirs {
+			w.mu.Unlock()
+			facts, _ := observe()
+			return facts
+		}
 		repo = &gitRepo{stale: true, wds: map[int]bool{}}
 		w.repos[key] = repo
 	}
-	repo.seen = true
-	if w.fd >= 0 && repo.facts != nil && !repo.stale && repo.factsGen == repo.gen && repo.global == global {
+	if repo.facts != nil && !repo.stale && repo.factsGen == repo.gen && repo.global == global {
 		facts := *repo.facts
 		w.mu.Unlock()
 		return facts
@@ -222,6 +275,8 @@ func (w *gitWatch) facts(ctx context.Context, home string, entry Workspace, glob
 		}
 	}
 	w.mu.Lock()
+	// Reconciliation can detach repo while Git is resolving its roots.
+	watchable = watchable && w.fd >= 0 && w.repos[key] == repo
 	if needsWatch && watchable {
 		watchable = w.rewatch(repo, home, entry, roots)
 	}
@@ -235,27 +290,12 @@ func (w *gitWatch) facts(ctx context.Context, home string, entry Workspace, glob
 	w.mu.Lock()
 	w.drainLocked()
 	// An event during the observation moved gen: the facts may predate it.
-	if w.fd >= 0 && !repo.stale && repo.gen == gen && repo.global == global {
+	if w.fd >= 0 && w.repos[key] == repo && !repo.stale && repo.gen == gen && repo.global == global {
 		stored := facts
 		repo.facts, repo.factsGen = &stored, gen
 	}
 	w.mu.Unlock()
 	return facts
-}
-
-// sweep drops workspaces no snapshot has asked about since the last sweep:
-// renamed, removed, or no longer Git repositories.
-func (w *gitWatch) sweep() {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	for key, repo := range w.repos {
-		if !repo.seen {
-			w.unwatch(repo)
-			delete(w.repos, key)
-			continue
-		}
-		repo.seen = false
-	}
 }
 
 func (w *gitWatch) unwatch(repo *gitRepo) {
