@@ -418,6 +418,9 @@ func runFakePi(args []string) {
 				} else {
 					s.turn(message, run, emit)
 				}
+				if strings.Contains(message, "fixture jatkumo") {
+					syntheticHandoffOffer(args, home)
+				}
 				// Deliver steering at a turn boundary, then follow-ups after completion.
 				// Keep the synthetic work slow enough to exercise queue clear races.
 				for {

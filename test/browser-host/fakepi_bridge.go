@@ -73,13 +73,19 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		return
 	}
 	var q struct {
-		Op      string         `json:"op"`
-		Message map[string]any `json:"message"`
-		Line    map[string]any `json:"line"`
-		ID      string         `json:"id"`
-		Token   string         `json:"token"`
-		Notice  map[string]any `json:"notice"`
-		Change  map[string]any `json:"change"`
+		Op         string         `json:"op"`
+		Message    map[string]any `json:"message"`
+		Line       map[string]any `json:"line"`
+		ID         string         `json:"id"`
+		Token      string         `json:"token"`
+		Notice     map[string]any `json:"notice"`
+		Change     map[string]any `json:"change"`
+		Session    string         `json:"session_id"`
+		Generation string         `json:"generation"`
+		Handoff    string         `json:"handoff_id"`
+		Title      string         `json:"title"`
+		Prompt     string         `json:"prompt"`
+		Wake       map[string]any `json:"wake"`
 	}
 	if json.Unmarshal(scanner.Bytes(), &q) != nil {
 		return
@@ -97,6 +103,37 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		}
 	case "grant":
 		data = map[string]any{"told": true}
+	case "conversation_handoff":
+		delivered := q.Session == b.s.id && q.Generation == os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") && q.Handoff != "" && b.once(q.Handoff) && b.start(func(run chan struct{}) {
+			b.emit(map[string]any{"type": "agent_start"})
+			hold := filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-handoff-hold")
+			for i := 0; i < 120; i++ {
+				if _, err := os.Stat(hold); os.IsNotExist(err) {
+					break
+				}
+				select {
+				case <-run:
+					return
+				case <-time.After(100 * time.Millisecond):
+				}
+			}
+			b.s.append(map[string]any{"type": "session_info", "name": q.Title})
+			b.custom("Agentin valmistelema aloitusviesti:\n\n"+q.Prompt, map[string]any{"customType": "oh-conversation-handoff", "id": q.Handoff})
+			b.s.reply(b.emit, "Sain jatkoehdotuksen. En julkaise mitään.")
+		})
+		data = map[string]any{"delivered": delivered}
+	case "scheduled_wake":
+		id := bridgeText(q.Wake, "id")
+		woken := q.Session == b.s.id && q.Generation == os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") && b.idle() && id != ""
+		if woken && b.once(id) {
+			woken = b.start(func(_ chan struct{}) {
+				b.emit(map[string]any{"type": "agent_start"})
+				q.Wake["customType"] = "oh-scheduled-wake"
+				b.custom("Synteettinen herätys: "+bridgeText(q.Wake, "note"), q.Wake)
+				b.s.reply(b.emit, "Herätys käsitelty.")
+			})
+		}
+		data = map[string]any{"woken": woken}
 	case "conversation_line":
 		data = b.memberLine(q.Line)
 	case "participant_message":

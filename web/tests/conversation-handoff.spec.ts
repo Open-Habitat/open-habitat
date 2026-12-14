@@ -1,0 +1,396 @@
+import { mkdirSync } from "node:fs";
+import { workerHostPort } from "../test-ports.mjs";
+import { createHostTest, expect, type Page } from "./worker-host";
+
+const test = createHostTest(false, { BROWSER_HOST_VIEWS: "1" });
+const port = workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
+const hostOrigin = `https://app.oh.localhost:${port}`;
+test.use({
+  baseURL: hostOrigin,
+  ignoreHTTPSErrors: true,
+  launchOptions: {
+    args: [`--host-resolver-rules=MAP *.oh.localhost:443 127.0.0.1:${port}`],
+  },
+});
+const prompt = "Tarkista Kalliojärven puhelinnäkymä.";
+const draft = "Tämä luonnos ei lähde agentille.";
+const capture = process.env.OH_HANDOFF_EVIDENCE;
+const input = (page: Page) => page.getByTestId("message-input");
+const card = (page: Page) => page.getByTestId("handoff-card");
+const start = (page: Page) => page.getByTestId("handoff-start");
+const idOf = (page: Page) =>
+  new URL(page.url()).searchParams.get("conversation") ?? "";
+const endpoint = (id: string) => `/api/v1/conversations/${id.slice(3)}/handoff`;
+
+async function headers(page: Page) {
+  const session = await (await page.request.get("/auth/session")).json();
+  return { Origin: hostOrigin, "X-Agent-Host-CSRF": session.csrf as string };
+}
+async function setup(page: Page, enabled = true) {
+  expect((await page.request.get("/fixture/taskfleet?status=empty")).ok()).toBe(
+    true,
+  );
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
+  const model = await page.request.post("/api/v1/pi/models", {
+    headers: await headers(page),
+    data: { provider: "openai-codex", model: "gpt-6.1-sol", thinking: "high" },
+  });
+  expect(model.ok()).toBe(true);
+  await page.goto("/settings/experimental");
+  const setting = page.getByTestId("experimental-conversation-handoff-choice");
+  await expect(setting.getByTestId("segment-off")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  if (enabled) {
+    await setting.getByTestId("segment-on").click();
+    await expect(setting.getByTestId("segment-on")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  }
+  await page.goto("/workspaces");
+  await page
+    .getByRole(
+      (page.viewportSize()?.width ?? 1440) < 400 ? "region" : "navigation",
+    )
+    .getByTestId("workspace-ordinary-dir")
+    .click();
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await expect(page).toHaveURL(/conversation=pi:/);
+  return idOf(page);
+}
+async function send(page: Page, message: string) {
+  await input(page).fill(message);
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect(page.locator("main")).toContainText(`Kysyit: "${message}"`);
+}
+async function state(page: Page, id: string) {
+  const response = await page.request.get(endpoint(id));
+  expect(response.ok(), await response.text()).toBe(true);
+  return response.json();
+}
+async function shot(page: Page, name: string) {
+  if (!capture) return;
+  mkdirSync(capture, { recursive: true, mode: 0o700 });
+  await page.screenshot({ path: `${capture}/${name}.png` });
+}
+
+for (const width of [1440, 390]) {
+  test(`@handoff agent offer starts one fresh conversation and keeps origin material (${width}px)`, async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width, height: 900 });
+    const source = await setup(page);
+    const workspace = new URL(page.url()).pathname;
+    await send(page, "fixture jatkumo");
+    await expect(start(page)).toBeEnabled();
+    await input(page).fill(draft);
+    const offered = (await state(page, source)).offer;
+    expect(offered.prompt).toContain(prompt);
+    await expect(card(page)).not.toContainText(prompt, { useInnerText: true });
+    await page.getByTestId("handoff-inspect").click();
+    await expect(card(page)).toContainText(prompt, { useInnerText: true });
+    const view = await (
+      await page.request.get(
+        `/fixture/view?target=${encodeURIComponent(source)}&page=large`,
+      )
+    ).json();
+    const files = await (
+      await page.request.get(
+        `/fixture/files?target=${encodeURIComponent(source)}&set=types`,
+      )
+    ).json();
+    expect(files.offer_ids.length).toBeGreaterThan(0);
+    if (width > 400) {
+      await page
+        .getByTestId("view-offer")
+        .and(page.locator(`[data-view-id="${view.view_id}"]`))
+        .getByTestId("offer-open")
+        .click();
+      await expect(page.getByTestId("view-panel")).toBeVisible();
+      await page.getByTestId("view-frame").evaluate((frame) => {
+        frame.dataset.handoffMounted = "yes";
+      });
+    }
+    await shot(page, `offer-${width}`);
+    // Another tab may try the same offer. Neither a simultaneous nor a
+    // later retry may make a second destination or send the prompt again.
+    const post = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(endpoint(source)) &&
+        response.request().method() === "POST",
+    );
+    await start(page).click();
+    const racing = page.request.post(endpoint(source), {
+      headers: await headers(page),
+      data: { action: "start", offer_id: offered.idempotency_key },
+    });
+    expect((await post).ok()).toBe(true);
+    await expect.poll(() => idOf(page)).not.toBe(source);
+    const dest = idOf(page);
+    expect(dest).toMatch(/^pi:/);
+    expect(new URL(page.url()).pathname).toBe(workspace);
+    const collision = await racing;
+    expect([200, 409]).toContain(collision.status());
+    await expect(
+      page.getByText("Sain jatkoehdotuksen. En julkaise mitään."),
+    ).toBeVisible();
+    await expect(input(page)).toHaveValue(draft);
+    await expect
+      .poll(async () => (await state(page, source)).transition_state)
+      .toBe("archived");
+    if (width > 400) {
+      await expect(page.getByTestId("view-frame")).toHaveAttribute(
+        "data-handoff-mounted",
+        "yes",
+      );
+    }
+    await shot(page, `after-${width}`);
+    const again = await page.request.post(endpoint(source), {
+      headers: await headers(page),
+      data: { action: "start", offer_id: offered.idempotency_key },
+    });
+    expect((await again.json()).transition.to).toBe(dest.slice(3));
+    const history = await (
+      await page.request.get(`/api/v1/agents/${dest}/history`)
+    ).text();
+    expect(history.split(prompt)).toHaveLength(2);
+    expect(history).not.toContain(draft);
+    expect(history).not.toContain("Kysyit");
+    await page.reload();
+    await expect(
+      page.getByTestId("handoff-links").getByRole("link"),
+    ).toHaveAttribute("href", new RegExp(source));
+    await page.getByTestId("assets-chip").click();
+    const group = page.getByTestId("asset-origin");
+    await expect(group).toBeVisible();
+    await expect(group).not.toHaveAttribute("open", "");
+    await group.locator("summary").click();
+    await expect(group.getByTestId("asset-open").first()).toBeVisible();
+    await group
+      .getByRole("link", { name: "Avaa keskustelu", exact: true })
+      .click();
+    await expect(page).toHaveURL(new RegExp(source));
+    await expect(page.getByTestId("archived-foot")).toBeVisible();
+    const forward = page.getByTestId("handoff-links").getByRole("link");
+    await expect(forward).toHaveAttribute("href", new RegExp(dest));
+    if (width > 400) {
+      await forward.click();
+      await page.request.get(
+        `/fixture/view?target=${encodeURIComponent(dest)}`,
+      );
+      await send(page, "fixture jatkumo seuraava vaihe");
+      await start(page).click();
+      await expect.poll(() => idOf(page)).not.toBe(dest);
+      const third = idOf(page);
+      await expect
+        .poll(async () => (await state(page, third)).ancestors)
+        .toEqual([dest, source]);
+      await page.reload();
+      await page.getByTestId("assets-chip").click();
+      const earlier = page.getByTestId("asset-origin");
+      await expect(earlier).toHaveCount(2);
+      await expect(
+        page.locator('[data-testid="asset-origin"][open]'),
+      ).toHaveCount(0);
+    }
+  });
+}
+
+test("@handoff stale/off actions are refused and a failed native start can be retried", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const source = await setup(page);
+  await send(page, "fixture jatkumo");
+  await expect(start(page)).toBeEnabled();
+  const first = (await state(page, source)).offer.idempotency_key;
+  await send(page, "Muutos seuraavaan vaiheeseen");
+  await expect(start(page)).toHaveCount(0);
+  const post = async (offer_id: string) =>
+    page.request.post(endpoint(source), {
+      headers: await headers(page),
+      data: { action: "start", offer_id },
+    });
+  expect((await (await post(first)).json()).error.code).toBe("handoff_stale");
+  await send(page, "fixture jatkumo toisella vuorolla");
+  await expect(start(page)).toBeEnabled();
+  const second = (await state(page, source)).offer.idempotency_key;
+  const change = async (value: boolean) =>
+    page.request.put("/api/v1/account/preferences", {
+      headers: await headers(page),
+      data: { experimental: { "conversation-handoff": value } },
+    });
+  expect((await change(false)).ok()).toBe(true);
+  expect((await (await post(second)).json()).error.code).toBe(
+    "handoff_unavailable",
+  );
+  expect((await state(page, source)).offer).toBeUndefined();
+  expect((await change(true)).ok()).toBe(true);
+  expect((await (await post(second)).json()).error.code).toBe("handoff_stale");
+  await send(page, "fixture jatkumo kolmannella vuorolla");
+  await expect(start(page)).toBeEnabled();
+  await input(page).fill(draft);
+  const third = (await state(page, source)).offer.idempotency_key;
+  await expect(card(page)).toHaveAttribute("data-offer-id", third);
+  expect((await page.request.get("/fixture/pi-start-fail?on=1")).ok()).toBe(
+    true,
+  );
+  await start(page).click();
+  await expect(card(page)).toContainText("Jatko ei käynnistynyt");
+  await expect(input(page)).toHaveValue(draft);
+  expect(idOf(page)).toBe(source);
+  expect((await state(page, source)).transition).toBeUndefined();
+  await page.request.get("/fixture/pi-start-fail?on=0");
+  await expect(start(page)).toBeEnabled();
+  await start(page).click();
+  await expect.poll(() => idOf(page)).not.toBe(source);
+  await expect
+    .poll(async () => (await state(page, source)).transition_state)
+    .toBe("archived");
+});
+
+test("@handoff leaves the source usable when the experiment is disabled during an opening", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const source = await setup(page);
+  const from = page.url();
+  await send(page, "fixture jatkumo");
+  await expect(start(page)).toBeEnabled();
+  const offered = (await state(page, source)).offer;
+  await page.request.get("/fixture/handoff-hold?on=1");
+  await start(page).click();
+  await expect.poll(() => idOf(page)).not.toBe(source);
+  const dest = idOf(page);
+  const off = await page.request.put("/api/v1/account/preferences", {
+    headers: await headers(page),
+    data: { experimental: { "conversation-handoff": false } },
+  });
+  expect(off.ok()).toBe(true);
+  await expect
+    .poll(async () => (await state(page, source)).transition_state)
+    .toBe("source_kept");
+  await page.request.get("/fixture/handoff-hold?on=0");
+  await expect(
+    page.getByText("Sain jatkoehdotuksen. En julkaise mitään."),
+  ).toBeVisible();
+  await page.goto(from);
+  await expect(input(page)).toBeVisible();
+  await expect(page.getByTestId("handoff-links")).toContainText(
+    "Edellistä keskustelua ei arkistoitu",
+  );
+  await expect(start(page)).toHaveCount(0);
+  const retry = await page.request.post(endpoint(source), {
+    headers: await headers(page),
+    data: { action: "start", offer_id: offered.idempotency_key },
+  });
+  expect((await retry.json()).transition.to).toBe(dest.slice(3));
+  const history = await (
+    await page.request.get(`/api/v1/agents/${dest}/history`)
+  ).text();
+  expect(history.split(prompt)).toHaveLength(2);
+});
+
+test("@handoff holds a due wake through the switch, then delivers it once to the successor", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const source = await setup(page);
+  await send(page, "fixture jatkumo");
+  await expect(start(page)).toBeEnabled();
+  const note = "Kertaherätys toisessa vaiheessa";
+  const due = Date.now() + 4500;
+  const at = new Date(due).toISOString();
+  const wake = new URLSearchParams({ id: source, at, note });
+  expect((await page.request.get(`/fixture/wake?${wake}`)).ok()).toBe(true);
+  expect((await page.request.get("/fixture/handoff-hold?on=1")).ok()).toBe(
+    true,
+  );
+  await start(page).click();
+  await expect.poll(() => idOf(page)).not.toBe(source);
+  const dest = idOf(page);
+  await expect.poll(() => Date.now()).toBeGreaterThan(due);
+  const fire = async () =>
+    (await (await page.request.get("/fixture/due-wakes")).json()).fired;
+  expect(await fire()).toBe(0);
+  expect((await state(page, source)).transition_state).toBe("opening");
+  expect((await page.request.get("/fixture/handoff-hold?on=0")).ok()).toBe(
+    true,
+  );
+  await expect
+    .poll(async () => (await state(page, source)).transition_state)
+    .toBe("archived");
+  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+  const successor = snapshot.agents.find(
+    (row: { agent_id: string }) => row.agent_id === dest,
+  );
+  expect(successor.wakes).toHaveLength(1);
+  expect(Date.parse(successor.wakes[0].at)).toBe(due);
+  expect(await fire()).toBe(1);
+  expect(await fire()).toBe(0);
+  const history = async (id: string) =>
+    (await page.request.get(`/api/v1/agents/${id}/history`)).text();
+  await expect
+    .poll(async () => (await history(dest)).split(note).length)
+    .toBe(2);
+  expect(await history(source)).not.toContain(note);
+});
+
+test("@handoff leaves a bound background process and an active worker under the original conversation", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const source = await setup(page);
+  await send(page, "fixture jatkumo");
+  await expect(start(page)).toBeEnabled();
+  await page.request.get(
+    `/fixture/taskfleet?parent=${source.slice(3)}&workspace=ordinary-dir&status=running`,
+  );
+  await start(page).click();
+  await expect(card(page)).toContainText(
+    "Jatka tässä, kunnes työntekijä on valmis",
+  );
+  const list = await (
+    await page.request.get(`/api/v1/agents/${source}/spinoffs`)
+  ).json();
+  expect(list.runs.map((r: { run_id: string }) => r.run_id)).toEqual([
+    "01m53wnktnxb4w2xgdd79a66de",
+  ]);
+  expect((await state(page, source)).transition).toBeUndefined();
+  await page.request.get("/fixture/taskfleet?status=empty");
+  await input(page).fill("fixture rail wake wait");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect(page.getByText("Fixture progress reply")).toBeVisible();
+  await send(page, "fixture jatkumo prosessin aikana");
+  await expect(start(page)).toBeEnabled();
+  await start(page).click();
+  await expect(card(page)).toContainText("Odota taustaprosessin valmistumista");
+  const processes = await (
+    await page.request.get(`/api/v1/conversations/${source.slice(3)}/processes`)
+  ).json();
+  expect(processes.processes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: "proc_a11a", status: "running" }),
+    ]),
+  );
+  expect((await state(page, source)).transition).toBeUndefined();
+  await page.getByTestId("handoff-dismiss").click();
+  await expect(start(page)).toHaveCount(0);
+  expect(idOf(page)).toBe(source);
+});

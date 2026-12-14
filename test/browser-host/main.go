@@ -682,7 +682,10 @@ esac
 		mux.Handle(daemon.AccountPreferencesPath, daemon.AccountPreferencesHandler(fixtureWorkspaceCfg, trusted))
 		if m.Username == "alice" {
 			var err error
-			experimentalAgent, err = experimentalAgentClient(home, fixtureWorkspaceCfg)
+			agentRoutes := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				current.Load().(*daemon.ConversationController).FixtureAgentHandler(fixtureWorkspaceCfg).ServeHTTP(w, r)
+			})
+			experimentalAgent, err = experimentalAgentClient(home, fixtureWorkspaceCfg, agentRoutes)
 			if err != nil {
 				log.Fatal(err)
 			}
@@ -1407,6 +1410,25 @@ esac
 					return
 				}
 				w.WriteHeader(204)
+				return
+			case "/fixture/handoff-hold":
+				flag := filepath.Join(tmp, "fakepi-handoff-hold")
+				var err error
+				if r.URL.Query().Get("on") == "1" {
+					err = os.WriteFile(flag, nil, 0600)
+				} else {
+					err = os.Remove(flag)
+				}
+				if err != nil && !os.IsNotExist(err) {
+					http.Error(w, "fixture failed", 500)
+					return
+				}
+				w.WriteHeader(204)
+				return
+			case "/fixture/due-wakes":
+				fired := conversationHandlers[0].Load().(*daemon.ConversationController).FixtureFireWakes(r.Context())
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprintf(w, `{"fired":%d}`, fired)
 				return
 			case "/fixture/wake":
 				// As the conversation's Pi running open-habitat agent wake
