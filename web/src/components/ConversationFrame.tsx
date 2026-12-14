@@ -9,6 +9,7 @@ import {
 import { createPortal } from "react-dom";
 import { textNow } from "../i18n";
 import { conversationFrameText } from "../text/conversationFrame";
+import { ConversationTimeFormats } from "./ConversationTimes";
 
 const FloatingControls = createContext<HTMLElement | null>(null);
 const ConversationPane = createContext<{
@@ -141,7 +142,7 @@ export function ConversationStream({
       ref={streamRef}
       onScroll={onScroll}
     >
-      {children}
+      <ConversationTimeFormats>{children}</ConversationTimeFormats>
     </section>
   );
 }

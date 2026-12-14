@@ -356,13 +356,21 @@ export function formatNumber(
   return new Intl.NumberFormat(localeOf(language), options).format(n);
 }
 
+/** Reuse the formatter when many dates share a notation. */
+export function dateFormatter(
+  options: Intl.DateTimeFormatOptions,
+  language: Language = current,
+) {
+  return new Intl.DateTimeFormat(localeOf(language), options);
+}
+
 /** A date or time in the current language's notation. */
 export function formatDate(
   date: Date | number,
   options: Intl.DateTimeFormatOptions,
   language: Language = current,
 ): string {
-  return new Intl.DateTimeFormat(localeOf(language), options).format(date);
+  return dateFormatter(options, language).format(date);
 }
 
 /** Resets the module's state between tests. */

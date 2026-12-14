@@ -4,7 +4,7 @@
 // row already says it. Every time is native history's own entry timestamp
 // in the browser's time zone; nothing is guessed from neighbours.
 
-import { formatDate, liveText } from "../i18n";
+import { dateFormatter, formatDate, type Language, liveText } from "../i18n";
 import { conversationTimesText } from "../text/conversationTimes";
 
 const txt = liveText(conversationTimesText);
@@ -12,14 +12,24 @@ const txt = liveText(conversationTimesText);
 /** A turn shorter than this shows no duration, however it ended. */
 export const LONG_TURN_SECONDS = 300;
 
+const clockOptions = { hour: "numeric", minute: "2-digit" } as const;
+const momentOptions = { dateStyle: "short", timeStyle: "medium" } as const;
+
 /** "16.40" in Finnish, "16:40" in English, in the browser's zone. */
 export function messageClock(ms: number, timeZone?: string): string {
-  return formatDate(ms, { hour: "numeric", minute: "2-digit", timeZone });
+  return formatDate(ms, { ...clockOptions, timeZone });
 }
 
 /** The full moment, for a time's title. */
 export function messageMoment(ms: number, timeZone?: string): string {
-  return formatDate(ms, { dateStyle: "short", timeStyle: "medium", timeZone });
+  return formatDate(ms, { ...momentOptions, timeZone });
+}
+
+export function messageTimeFormatters(language: Language, timeZone: string) {
+  return {
+    clock: dateFormatter({ ...clockOptions, timeZone }, language).format,
+    moment: dateFormatter({ ...momentOptions, timeZone }, language).format,
+  };
 }
 
 /** The calendar day of a moment in the zone, as a day count. Two moments

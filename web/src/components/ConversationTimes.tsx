@@ -1,6 +1,28 @@
+import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { useLanguage } from "../i18n";
-import { dayLabel, messageClock, messageMoment } from "./conversationTimes";
+import {
+  dayLabel,
+  messageClock,
+  messageMoment,
+  messageTimeFormatters,
+} from "./conversationTimes";
 import "./ConversationTimes.css";
+
+const formats = createContext<
+  ReturnType<typeof messageTimeFormatters> | undefined
+>(undefined);
+
+export function ConversationTimeFormats({ children }: { children: ReactNode }) {
+  const language = useLanguage();
+  // Native timestamps use the browser's current zone. Resolve it once per
+  // stream render, not twice per message on opening a long transcript.
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const value = useMemo(
+    () => messageTimeFormatters(language, zone),
+    [language, zone],
+  );
+  return <formats.Provider value={value}>{children}</formats.Provider>;
+}
 
 /**
  * A message's saved time right after its name ("Sinä 16.40", "✓ Vastaus
@@ -10,11 +32,15 @@ import "./ConversationTimes.css";
  */
 export function MessageTime({ at, took }: { at: number; took?: string }) {
   useLanguage();
+  const format = useContext(formats);
   const time = new Date(at);
   return (
     <span className="ah-message-when" data-testid="message-time">
-      <time dateTime={time.toISOString()} title={messageMoment(at)}>
-        {messageClock(at)}
+      <time
+        dateTime={time.toISOString()}
+        title={format ? format.moment(at) : messageMoment(at)}
+      >
+        {format ? format.clock(at) : messageClock(at)}
       </time>
       {took ? (
         <span className="ah-message-took" data-testid="turn-took">
