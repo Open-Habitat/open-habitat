@@ -294,6 +294,7 @@ type Auth struct {
 	githubExpiryMu   sync.Mutex
 	version          string
 	commit           string
+	serverReleases   serverReleaseCache
 	cfg              OAuthConfig
 	provider         Provider
 	sink             TokenSink

@@ -131,6 +131,7 @@ checks = {
     "account-sessions.json": "device-link.schema.json",
     "device-link-status.json": "device-link.schema.json",
     "server-storage.json": "server-storage.schema.json",
+    "server-release.json": "server-release.schema.json",
     "server-storage-not-in-use.json": "server-storage.schema.json",
     "server-conversations.json": "server-conversations.schema.json",
     "conversation-capacity.json": "conversation-capacity.schema.json",
@@ -734,6 +735,15 @@ must_reject("integration-login-control.schema.json", {"action": "start", "provid
 must_reject("integration-account.schema.json", {"action": "remove", "provider": "microsoft", "address": "person@example.test", "tenant_id": "contoso.onmicrosoft.com", "delete_directories": False})
 must_reject("server-administration-change.schema.json", {"subject": "43", "administrator": True})
 must_reject("server-administration-change.schema.json", {"default_language": "sv"})
+release_schema = "server-release.schema.json"
+release_reply = json.loads((BASE / "examples" / "server-release.json").read_text())
+release = release_reply["release"]
+must_reject(release_schema, {**release_reply, "release": {**release, "url": "https://example.invalid/"}})
+must_reject(release_schema, {**release_reply, "release": {**release, "tag": "v9.8.4/.."}})
+must_reject(release_schema, {**release_reply, "release": {**release, "published_at": "yesterday"}})
+must_reject(release_schema, {**release_reply, "status": "unavailable"})
+must_reject(release_schema, {"schema_version": 1, "status": "no_newer"})
+must_reject(release_schema, {"schema_version": 1, "status": "newer", "checked_at": release_reply["checked_at"]})
 must_reject("server-administration-change.schema.json", {"default_language": "fi", "name": "Example"})
 must_reject("site-onboarding.schema.json", {**site_onboarding, "repositories": {"mode": "auto", "imports": [f"example-org/r{i}" for i in range(21)]}})
 onboarding_change = json.loads((BASE / "examples" / "server-onboarding-change.json").read_text())

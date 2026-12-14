@@ -44,6 +44,7 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc(clientLoadFailurePath, s.auth.clientLoadFailureHTTP)
 		mux.HandleFunc("/api/v1/server", s.auth.adminHTTP)
 		mux.HandleFunc("/api/v1/server/administration", s.auth.adminHTTP)
+		mux.HandleFunc(serverReleasePath, s.auth.serverReleaseHTTP)
 		mux.HandleFunc("/api/v1/site/language", s.auth.siteLanguageHTTP)
 		mux.HandleFunc(siteSignInPath, s.auth.siteSignInHTTP)
 		mux.HandleFunc(serverAIPath, s.auth.serverAIHTTP)

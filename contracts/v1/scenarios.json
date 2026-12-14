@@ -963,5 +963,17 @@
       "connecting a second Qwen plan in the same region is refused until the first is removed"
     ],
     "fixtures": ["examples/pi-models-registered-routes.json", "examples/pi-credentials-registered-routes.json"]
+  },
+  {
+    "id": "CT-049",
+    "covers": ["administrator release notice", "unavailable release comparison"],
+    "given": ["a running server and a catalog of public releases including prereleases"],
+    "when": ["a signed-in person reads the server release notice"],
+    "then": [
+      "only a current administrator with a confirmed opt-in may receive release information or cause an external check",
+      "a successful check distinguishes a newer publication from a comparison with no newer version; an unrecognized running version or an incomplete check makes neither claim",
+      "a published tag never implies a verified predecessor, host preflight, or approved maintenance"
+    ],
+    "fixtures": ["examples/server-release.json"]
   }
 ]
