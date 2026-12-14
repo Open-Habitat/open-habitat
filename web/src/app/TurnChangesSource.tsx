@@ -230,6 +230,7 @@ export function TurnChangesSource({
   revision,
   startedAt,
   userKey,
+  reserveRow = false,
 }: {
   entries: HistoryEntry[];
   results: Map<string, HistoryEntry>;
@@ -238,6 +239,8 @@ export function TurnChangesSource({
   startedAt?: number;
   /** The person's message the turn answers: the key its snapshots carry. */
   userKey?: string;
+  /** Keep a collapsed row's place under the last settled reply during its first read. */
+  reserveRow?: boolean;
 }) {
   const root = useContext(TurnChangesRoot);
   const links = useContext(FileLinkContext);
@@ -347,8 +350,18 @@ export function TurnChangesSource({
   }, [near, agentId, key, retry]);
   if (!key) return null;
   // A newer revision is read in place; the earlier result stays meanwhile.
+  // Older cards can use the normal reading anchor. Only a card at the end
+  // would otherwise lift a reply even when the stream is correctly following.
   if (!read)
-    return <span ref={ref} className="ah-tc-sentinel" aria-hidden="true" />;
+    return reserveRow && agentId ? (
+      <span
+        ref={ref}
+        className="ah-turn-changes ah-tc-reserved"
+        aria-hidden="true"
+      />
+    ) : (
+      <span ref={ref} className="ah-tc-sentinel" aria-hidden="true" />
+    );
   if (!read.files)
     // Only a turn that edited or wrote a file says it could not be read: a
     // turn of reads and commands most likely changed nothing.

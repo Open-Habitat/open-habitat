@@ -255,7 +255,10 @@ export function BackgroundStrip({
   piNotRunning,
   ask,
   assets,
+  reserveWorkerRow = false,
 }: {
+  /** Keep the composer's badge row steady while the first worker read runs. */
+  reserveWorkerRow?: boolean;
   /** The conversation's views and files chip, beside the workers; the strip
    * stays for it when nothing runs in the background. */
   assets?: ReactNode;
@@ -462,6 +465,12 @@ export function BackgroundStrip({
           </div>
         </div>
       </section>
+    ) : reserveWorkerRow && spinoffs && !data && !spinoffs.stale ? (
+      <div className="ah-bg-strip" aria-hidden="true">
+        <div className="ah-bg-wrap">
+          <div className="ah-bg-badges" />
+        </div>
+      </div>
     ) : null;
   const reason = inventory?.unavailable_reason;
   const unavailable =

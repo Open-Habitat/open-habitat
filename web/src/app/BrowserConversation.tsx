@@ -4464,6 +4464,7 @@ function BrowserConversationContent({
                         <>
                           {linkNotices}
                           <BackgroundStrip
+                            reserveWorkerRow
                             agentIdle={
                               presentation.activity === "waiting_background" ||
                               presentation.activity === "waiting"

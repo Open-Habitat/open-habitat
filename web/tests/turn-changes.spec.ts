@@ -1,4 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
+import processInventory from "../../contracts/v1/examples/process-inventory.json" with {
+  type: "json",
+};
+import workers from "../../contracts/v1/examples/spinoffs.json" with {
+  type: "json",
+};
 import { hostOrigin } from "../test-ports.mjs";
 import { editorFile } from "./editor-path";
 import { expect, type Locator, type Page, test } from "./worker-host";
@@ -513,3 +519,121 @@ test("@turn-changes every live turn that changed files keeps its card", async ({
   await send(prompts[4]);
   for (const prompt of prompts.toReversed()) await check(prompt);
 });
+
+for (const width of [1440, 390]) {
+  test(`@turn-changes delayed turn actions keep the open reply in place (${width}px)`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.request.get("/fixture/scenario?value=ready");
+    await page.goto("/workspaces");
+    await page.getByTestId("github-sign-in").click();
+    await page
+      .getByRole("link")
+      .and(page.locator('a[href*="code=42"]'))
+      .click();
+    await page
+      .getByRole("navigation")
+      .getByTestId("workspace-ordinary-dir")
+      .click();
+    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    const prompt = "kirjoita tiedosto geometria pitkä";
+    await page.getByTestId("message-input").fill(prompt);
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    const card = page.getByTestId("turn-changes");
+    await expect(card).toHaveCount(1, { timeout: 30_000 });
+    const id = new URL(page.url()).searchParams.get("conversation");
+    if (!id) throw new Error("Missing conversation id");
+    let releaseChanges!: () => void;
+    let releaseWorkers!: () => void;
+    const readChanges = new Promise<void>((resolve) => {
+      releaseChanges = resolve;
+    });
+    const readWorkers = new Promise<void>((resolve) => {
+      releaseWorkers = resolve;
+    });
+    await page.route(
+      `**/api/v1/conversations/${id.slice(3)}/rewind?turn=*`,
+      async (route) => {
+        await readChanges;
+        await route.continue();
+      },
+    );
+    await page.route(
+      `**/api/v1/conversations/${id.slice(3)}/processes`,
+      (route) =>
+        route.fulfill({
+          json: { ...processInventory, processes: [], interrupted: [] },
+        }),
+    );
+    await page.route(`**/api/v1/agents/${id}/spinoffs`, async (route) => {
+      await readWorkers;
+      await route.fulfill({
+        json: {
+          ...workers,
+          parent_id: id,
+          runs: [workers.runs[0]],
+          transcripts: [],
+          model_refusals: [],
+        },
+      });
+    });
+    try {
+      await page.setViewportSize({ width, height: 900 });
+      await page.reload();
+      const feed = page.getByTestId("conversation-stream");
+      const reply = feed
+        .locator('[data-testid="stage-reply"][data-reply-role="final"]')
+        .last();
+      const branch = page.getByTestId("background-spinoffs");
+      await expect(reply).toContainText(prompt);
+      await expect(card).toHaveCount(0);
+      await expect(branch).toHaveCount(0);
+      const geometry = () =>
+        feed.evaluate((el) => {
+          const reply = el.querySelector(
+            '[data-testid="stage-reply"][data-reply-role="final"]',
+          );
+          return {
+            y: reply?.getBoundingClientRect().bottom,
+            gap: el.scrollHeight - el.scrollTop - el.clientHeight,
+            hold:
+              Number.parseFloat(
+                el.style.getPropertyValue("--ah-stream-hold"),
+              ) || 0,
+          };
+        });
+      // Let the existing live-tail hold clear on opening, independently of
+      // the two reads. The regression is a shift of an already settled reply.
+      await expect
+        .poll(async () => {
+          const { gap, hold } = await geometry();
+          return Math.max(gap, hold);
+        })
+        .toBeLessThan(2);
+      const before = await geometry();
+      const stable = async () => {
+        await expect
+          .poll(async () =>
+            Math.abs(((await geometry()).y ?? 0) - (before.y ?? 0)),
+          )
+          .toBeLessThan(1);
+        expect((await geometry()).gap).toBeLessThan(2);
+      };
+      releaseChanges();
+      await expect(card).toBeInViewport();
+      await stable();
+      releaseWorkers();
+      await expect(branch).toBeInViewport();
+      await stable();
+      await branch.click();
+      await expect(page.getByRole("tabpanel")).toBeVisible();
+    } finally {
+      releaseChanges();
+      releaseWorkers();
+    }
+  });
+}

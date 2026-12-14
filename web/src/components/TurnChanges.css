@@ -10,9 +10,14 @@
 }
 /* A Surface (card, pad none); the head row brings its own padding. */
 .ah-turn-changes {
+  --ah-tc-row: 36px;
   grid-column: 2;
   min-width: 0;
   overflow: hidden;
+}
+.ah-tc-reserved {
+  /* The collapsed head and the Surface's two borders. */
+  min-height: calc(var(--ah-tc-row) + 2px);
 }
 /* A card (Muutokset or the server browser) is a separate object below the
    turn's rows, so it keeps the feed's gap from the reply above it rather
@@ -65,7 +70,7 @@
   grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
   column-gap: var(--ah-s2);
-  min-height: 36px;
+  min-height: var(--ah-tc-row);
   padding: 6px var(--ah-s3);
   border: 0;
   background: none;

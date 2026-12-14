@@ -18,6 +18,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: var(--ah-control-inline);
 }
 .ah-bg-kind-ic {
   flex: none;

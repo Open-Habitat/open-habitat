@@ -1663,6 +1663,7 @@ export function savedTimeline(
               revision={revision}
               startedAt={startedAt}
               userKey={userKey}
+              reserveRow={last && ended}
             />
           }
           browser={
