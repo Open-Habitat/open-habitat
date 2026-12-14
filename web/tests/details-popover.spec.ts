@@ -85,24 +85,30 @@ for (const phone of [false, true]) {
       await openConversation(page);
       if (phone) await page.setViewportSize({ width: 390, height: 844 });
 
+      const conversation = new URL(page.url()).searchParams.get("conversation");
+      if (!conversation?.startsWith("pi:"))
+        throw new Error("missing conversation");
+      const statusPath = `/api/v1/conversations/${conversation.slice(3)}/status`;
       const draft = page.getByTestId("message-input");
       const timeline = page.getByTestId("conversation-timeline");
+      const send = page
+        .getByTestId("send")
+        .and(page.locator('[data-mode="send"]'));
+      const draftText = "Unsaved Details test draft";
       // Fake Pi echoes the paragraphs, leaving enough real history to scroll.
       await draft.fill(
         Array.from({ length: 60 }, (_, i) => `Test paragraph ${i + 1}.`).join(
           "\n\n",
         ),
       );
-      await page
-        .getByTestId("send")
-        .and(page.locator('[data-mode="send"]'))
-        .click();
+      await send.click();
       await expect(
         timeline
           .getByTestId("stage-reply")
           .and(page.locator('[data-reply-kind="final"]')),
       ).toContainText("Test paragraph 60.");
-      await draft.fill("Unsaved Details test draft");
+      await draft.fill(draftText);
+      await expect(send).toBeEnabled();
 
       const stream = page.locator(".ah-conversation-stream");
       const details = page.locator(".ah-details-popover");
@@ -114,19 +120,38 @@ for (const phone of [false, true]) {
             requestAnimationFrame(() => requestAnimationFrame(() => ready())),
           );
           const box = node.getBoundingClientRect();
-          const message = node.querySelector(".ah-feed > li:last-child");
+          const reply = node.querySelector(
+            '[data-testid="stage-reply"][data-reply-kind="final"]',
+          );
+          if (!reply) throw new Error("missing final reply to measure");
           return {
             top: box.top,
             bottom: box.bottom,
-            messageTop: message?.getBoundingClientRect().top,
+            replyTop: reply.getBoundingClientRect().top,
             scrollTop: node.scrollTop,
-            tailGap: node.scrollHeight - node.clientHeight - node.scrollTop,
+            scrollHeight: node.scrollHeight,
+            hold: getComputedStyle(node, "::after").height,
+            changesReserved: !!node.querySelector(".ah-tc-reserved"),
+            atTail: node.scrollHeight - node.clientHeight - node.scrollTop < 2,
           };
         });
-      await expect.poll(async () => (await geometry()).tailGap).toBeLessThan(2);
+      // Fake Pi's directory listing leaves an empty Changes read. When its
+      // reserved row disappears, following briefly retains those 46 px in the
+      // tail spacer, then releases them even without a Details interaction.
+      // Measure the settled thread, including the end of the spacer transition.
+      await expect.poll(geometry).toMatchObject({
+        changesReserved: false,
+        hold: "0px",
+        atTail: true,
+      });
+      const opener = headerMenuButton(page)
+        .filter({ visible: true })
+        .or(page.getByTestId("header-details").filter({ visible: true }));
 
       for (const following of [true, false]) {
         if (!following) {
+          const atTail = await geometry();
+          expect(atTail.atTail).toBe(true);
           await stream.evaluate((node) => {
             node.dispatchEvent(
               new WheelEvent("wheel", { deltaY: -350, bubbles: true }),
@@ -134,35 +159,37 @@ for (const phone of [false, true]) {
             node.scrollTop -= 350;
           });
           await expect(jumpLatest).toBeVisible();
+          // Positive control: this intentional scroll moves both the stream
+          // offset and the actual reply, not the empty receipt after it.
+          const reading = await geometry();
+          expect(atTail.scrollTop - reading.scrollTop).toBeGreaterThan(300);
+          expect(reading.replyTop - atTail.replyTop).toBeGreaterThan(300);
         }
         await expect(page.getByTestId("conversation-recheck")).toHaveCount(0);
         const before = await geometry();
-        expect(before.messageTop).toBeDefined();
-        if (!following) expect(before.tailGap).toBeGreaterThan(300);
+        expect(before.atTail).toBe(following);
         const composerBefore = await draft.boundingBox();
         const expectUnmoved = async () => {
           expect(await geometry()).toEqual(before);
           expect(await draft.boundingBox()).toEqual(composerBefore);
-          await expect(draft).toHaveValue("Unsaved Details test draft");
+          await expect(draft).toHaveValue(draftText);
           await expect(jumpLatest).toHaveCount(following ? 0 : 1);
         };
 
         await pressHeaderRow(page, "details", "keyboard");
         await expect(check).toBeVisible();
         await expectUnmoved();
-        if (following) {
-          // Tab from the opener without assigning focus in JS.
-          for (let i = 0; i < 20; i++) {
-            if (await check.evaluate((el) => el === document.activeElement))
-              break;
-            await page.keyboard.press("Tab");
-          }
-          await expect(check).toBeFocused();
+        // Tab from the opener without assigning focus in JS, in both modes.
+        for (let i = 0; i < 20; i++) {
+          if (await check.evaluate((el) => el === document.activeElement))
+            break;
+          await page.keyboard.press("Tab");
         }
-        const status = page.waitForResponse((response) =>
-          /\/api\/v1\/conversations\/[^/]+\/status$/.test(
-            new URL(response.url()).pathname,
-          ),
+        await expect(check).toBeFocused();
+        const status = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === statusPath &&
+            response.request().method() === "GET",
         );
         if (following) await page.keyboard.press("Enter");
         else if (phone) await check.tap();
@@ -170,10 +197,11 @@ for (const phone of [false, true]) {
         expect((await status).ok()).toBe(true);
         await expect(check).not.toHaveAttribute("data-pending");
         await expect(details).toBeVisible();
-        if (following) await expect(check).toBeFocused();
+        await expect(check).toBeFocused();
         await expectUnmoved();
         await page.keyboard.press("Escape");
         await expect(details).toHaveCount(0);
+        await expect(opener).toBeFocused();
         await expectUnmoved();
       }
     });
