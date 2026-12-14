@@ -1,14 +1,15 @@
 ---
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: observed while verifying release browser-gate fixes
 source_ref: taskfleet:01m9q3mqwskqhmftz25294bpap/observed:snapshot-transport-retry-pending
 originating_run: 01m9q3mqwskqhmftz25294bpap
 originating_run_kind: spinoff
+preparation: ready
 ---
 
 # Snapshot transport retry case can wait on a pending retry button until timeout
