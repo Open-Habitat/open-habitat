@@ -1715,7 +1715,10 @@ test("@browser-conversation warm controlled return reads neither status nor hist
         return url.pathname === path && url.search.includes(query);
       })
       .then((request) => request.response());
+  const handoffPath = (id: string) =>
+    `/api/v1/conversations/${id.slice(3)}/handoff`;
   const secondReads = Promise.all([
+    mounted(handoffPath(secondId)),
     mounted("/api/v1/file-offers", secondId.slice(3)),
     mounted("/api/v1/workspaces/start_page"),
     catalogReady(secondId),
@@ -1745,6 +1748,11 @@ test("@browser-conversation warm controlled return reads neither status nor hist
     }
   });
   expect(streams).toEqual([]); // The initial connection predates the measurement.
+  const firstHandoff = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === handoffPath(firstId) &&
+      response.request().method() === "GET",
+  );
   const start = await page.evaluate(() => performance.now());
   await page.goBack(); // workspace
   await page.goBack(); // first controlled window
@@ -1758,6 +1766,18 @@ test("@browser-conversation warm controlled return reads neither status nor hist
         ),
       ),
   );
+  // Existing handoff links and an in-progress transition remain readable
+  // with the experiment off. This return observes them once; with no open
+  // transition it must not start the 1.8 s handoff poll.
+  const handoff = await firstHandoff;
+  expect(handoff.ok()).toBe(true);
+  expect(await handoff.finished()).toBeNull();
+  await expect(
+    page.waitForRequest(
+      (request) => new URL(request.url()).pathname.endsWith("/handoff"),
+      { timeout: 2300 },
+    ),
+  ).rejects.toThrow(/Timeout 2300ms exceeded/);
   // Native default/refusal discovery is new and intentionally fresh when the
   // empty composer mounts (and when crossing the pre-start workspace view).
   // Status, timeline and recap must still stay warm; discovery cannot loop.
@@ -1781,7 +1801,7 @@ test("@browser-conversation warm controlled return reads neither status nor hist
         // The workspace page shows the authored start page (file-only read).
         path !== "/api/v1/workspaces/start_page",
     ),
-  ).toEqual([]);
+  ).toEqual([handoffPath(firstId)]);
   expect(controlledRecapReads).toEqual([]);
   const cardReads = requests.filter((path) => path.endsWith("/recap"));
   expect(new Set(cardReads).size).toBe(cardReads.length);
