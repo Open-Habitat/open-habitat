@@ -1658,7 +1658,7 @@ export function savedTimeline(
           activity={merged ? live?.activity : undefined}
           workPreview={merged ? live?.workPreview : undefined}
           duration={merged ? live?.duration : undefined}
-          changes={
+          changes={(reserve) => (
             <TurnChangesSource
               entries={group}
               results={results}
@@ -1666,9 +1666,9 @@ export function savedTimeline(
               revision={revision}
               startedAt={startedAt}
               userKey={userKey}
-              reserveRow={last && ended}
+              reserveRow={reserve && last && ended}
             />
-          }
+          )}
           browser={
             <TurnBrowserSource
               entries={group}

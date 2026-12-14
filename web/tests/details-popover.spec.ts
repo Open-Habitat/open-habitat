@@ -135,10 +135,8 @@ for (const phone of [false, true]) {
             atTail: node.scrollHeight - node.clientHeight - node.scrollTop < 2,
           };
         });
-      // Fake Pi's directory listing leaves an empty Changes read. When its
-      // reserved row disappears, following briefly retains those 46 px in the
-      // tail spacer, then releases them even without a Details interaction.
-      // Measure the settled thread, including the end of the spacer transition.
+      // A shrinking tail can leave a temporary spacer while following. Let
+      // the turn's own layout settle before measuring what Details moves.
       await expect.poll(geometry).toMatchObject({
         changesReserved: false,
         hold: "0px",

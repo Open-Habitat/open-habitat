@@ -239,7 +239,7 @@ export function TurnChangesSource({
   startedAt?: number;
   /** The person's message the turn answers: the key its snapshots carry. */
   userKey?: string;
-  /** Keep a collapsed row's place under the last settled reply during its first read. */
+  /** Keep a collapsed row's place when opening on an already settled reply. */
   reserveRow?: boolean;
 }) {
   const root = useContext(TurnChangesRoot);

@@ -413,8 +413,8 @@ export function AgentTurn({
   activity?: string;
   workPreview?: WorkPreview;
   duration?: string;
-  /** What the turn changed, under its reply once it has finished. */
-  changes?: ReactNode;
+  /** What the turn changed. Only an already ended turn may reserve an empty row while loading. */
+  changes?: (reserve: boolean) => ReactNode;
   /** The Selain card: the browser the turn used, under its working row
    * while it runs and beside Muutokset once it has finished. */
   browser?: ReactNode;
@@ -434,6 +434,8 @@ export function AgentTurn({
   // A stage that was open while it ran stays open when it closes, so the
   // reader's view does not jump when Pi moves on or the turn settles.
   const [wasCurrent, setWasCurrent] = useState(current);
+  const [hasWorked, setHasWorked] = useState(working);
+  if (working && !hasWorked) setHasWorked(true);
   if (wasCurrent !== current) {
     if (wasCurrent >= 0 && live && opened[wasCurrent] === undefined)
       setOpened({ ...opened, [wasCurrent]: true });
@@ -611,7 +613,9 @@ export function AgentTurn({
           </div>
         ) : null,
       )}
-      {!working ? changes : null}
+      {/* Opening a saved turn can reserve its Changes row before positioning.
+          Adding an empty row when a live reply settles would move that reply. */}
+      {!working ? changes?.(!hasWorked) : null}
       {browser}
       {stopped && !working ? (
         <StoppedRow at={stopped.at} by={stopped.by} took={took} />
