@@ -20,3 +20,9 @@ preparation: ready
 Opening the app waits for the full workspace snapshot. On an installation with dozens of workspaces and active conversations, successful `/api/v1/snapshot` requests averaged about 2.3 seconds in the daemon, with almost all of the wait before response headers. Taskfleet observation averaged about 0.5 seconds and Git observation about 0.45 seconds, reaching around a second on some reads; process observation averaged about 0.2 seconds. Phases can overlap and do not account for the whole request. Concurrent browser refreshes can rebuild the snapshot repeatedly even when the response is valid.
 
 Measure first load and concurrent refreshes with synthetic workspaces, linked worktrees and native runs. Account for the server time outside the named phases before choosing what to optimize; keep freshness and the distinction between absent and unknown observations. Report cold/warm latency before and after. This is separate from rejecting a schema-invalid HTTP 200 response.
+
+## Decisions
+
+### 2026-12-14T09:13:17Z · @maintainer
+
+Investigation and measurements only. No production changes.
