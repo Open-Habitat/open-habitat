@@ -1,6 +1,6 @@
 ---
 created: 2026-11-23
-updated: 2026-12-09
+updated: 2026-12-14
 type: feature
 reporter: jari
 status: done
@@ -8,7 +8,6 @@ priority: normal
 lane: web-search-key
 lane_seq: 2
 preparation: ready
-blocked_by: ['@web-search-key-extension-backend']
 closed: 2026-12-09
 ---
 

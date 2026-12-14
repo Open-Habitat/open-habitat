@@ -1,3 +1,0 @@
-The browser test pauses automatic reconnect and keeps both transport faults in place until the Retry click is dispatched. It requires successful responses for the snapshot and event stream before letting the recovery hold elapse. The draft must have the same value before and after the retry. No production code, sleeps, or timeout increases.
-
-The targeted Chromium case passed four repeats per seed with two workers and 0–60 ms fixture reply jitter (`OH_REPLY_SEED=1201`, `1202`, `1203`; `OH_REPLY_DELAY_MS=60`), under the browser suite lock. Scoped Biome checks and web TypeScript checking passed. This is host-backed synthetic evidence, not a full gate or a live outage test.

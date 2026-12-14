@@ -1,13 +1,12 @@
 ---
 created: 2026-10-31
-updated: 2026-12-12
+updated: 2026-12-14
 type: feature
 reporter: jari
 status: wontfix
 priority: normal
-related: ['@remove-web-push']
-closed: 2026-12-12
 closed_by: conductor
+closed: 2026-12-12
 ---
 
 # Notifications when a conversation waits for you, in a native app
