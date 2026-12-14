@@ -4,6 +4,15 @@
    stripe anywhere (design.md, Ilme ja luettavuus): a surface has a full
    1 px border or none. The current schedule uses the neutral current
    surface, not the accent. */
+/* The list and the timeline need the full place, not the reading column
+   used by a conversation or a workspace summary. */
+.ah-app-shell > .ah-shell-body > main:has(.sc-page),
+.ah-place-layer:has(> .sc-page) {
+  padding: 0;
+}
+.ah-app-shell .ah-shell-body > main > .ah-state:has(.sc-page) {
+  max-width: none;
+}
 .sc-page {
   display: grid;
   gap: var(--ah-s4);
@@ -32,7 +41,7 @@
 }
 .sc-layout {
   display: grid;
-  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, min(34%, 360px)) minmax(0, 1fr);
   align-items: start;
   gap: var(--ah-s5);
 }
@@ -53,6 +62,7 @@
 
 /* ---- The list ---- */
 .sc-list {
+  container-type: inline-size;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -97,6 +107,14 @@
 }
 .sc-row-state {
   justify-self: end;
+}
+@container (max-width: 325px) {
+  .sc-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sc-row-state {
+    justify-self: start;
+  }
 }
 .sc-row-meta {
   grid-column: 1 / -1;
@@ -263,9 +281,6 @@ section.sc-model-setting {
   font-weight: 400;
   font-size: var(--ah-size-meta);
 }
-.sc-item[data-tone="failed"] > summary small {
-  color: var(--ah-err);
-}
 .sc-panel {
   padding: var(--ah-s1, 4px) 0 var(--ah-s4) calc(6px + 11px);
 }
@@ -340,9 +355,6 @@ button.sc-run:focus-visible {
 .sc-runs li[data-state="asks"] :is(.sc-run-icon, .sc-run-state) {
   color: var(--ah-accent-ink);
 }
-.sc-runs li[data-state="failed"] :is(.sc-run-icon, .sc-run-state) {
-  color: var(--ah-err);
-}
 .sc-runs li[data-state="skipped"] .sc-run {
   color: var(--ah-ink-2);
 }
@@ -370,6 +382,48 @@ button.sc-run:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .sc-pulse {
     animation: none;
+  }
+}
+.sc-failure {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.sc-failure .ah-callout-mark {
+  color: var(--ah-warn);
+}
+.sc-failure .sc-ack-note {
+  margin-top: var(--ah-s2);
+  font-size: var(--ah-size-meta);
+}
+.sc-failure .sc-failure-timeline {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  list-style: none;
+  margin: 0;
+  padding: var(--ah-s2) 0;
+  gap: var(--ah-s2);
+}
+.sc-failure-timeline li {
+  display: grid;
+  align-content: start;
+  border-top: 1px solid var(--ah-line);
+  padding-top: var(--ah-s1);
+}
+.sc-failure-timeline time {
+  color: var(--ah-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 540px) {
+  .sc-failure .sc-failure-timeline {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: var(--ah-s1);
+  }
+  .sc-failure-timeline li {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+    column-gap: var(--ah-s2);
   }
 }
 .sc-fail,

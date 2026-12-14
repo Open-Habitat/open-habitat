@@ -38,7 +38,7 @@ export const parts: Record<CardId, Part> = {
   SR02: { kind: "nav", sel: '[data-testid^="schedule-open-"]', opens: true },
   SR03: {
     kind: "once",
-    sel: '[data-testid="schedule-run-now"], [data-testid="schedule-run-retry"]',
+    sel: '[data-testid="schedule-run-now"]',
   },
   SR04: {
     kind: "once",
@@ -76,6 +76,8 @@ export const parts: Record<CardId, Part> = {
   SR15: { kind: "info", sel: '[data-testid="schedule-model-choice"]' },
   SR16: { kind: "nav", sel: '[data-testid="schedule-model-close"]' },
   SR17: { kind: "nav", sel: '[data-testid="schedule-model-ai"]', opens: true },
+  SR18: { kind: "info", sel: '[data-testid="schedule-run-failed"]' },
+  SR19: { kind: "once", sel: '[data-testid="schedule-acknowledge"]' },
   WK01: { kind: "panel", sel: '[data-testid="wake-chip"]', opens: true },
   WK02: { kind: "info", sel: '[data-testid="wake-list"]' },
   WK03: { kind: "panel", sel: '[data-testid="wake-change"]', opens: true },
@@ -1071,6 +1073,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "SR04",
   "SR12",
   "SR14",
+  "SR19",
   "WK04",
   "WK05",
   "RK02",

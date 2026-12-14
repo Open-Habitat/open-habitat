@@ -105,9 +105,8 @@ const fi = {
       "Habitat ei voinut aloittaa ajoa ajallaan: palvelin ei ollut käynnissä tai ajot olivat pois päältä",
     previous_running: "Edellinen ajo oli vielä käynnissä",
     start_failed: "Agentti ei käynnistynyt",
-    turn_error:
-      "Malli tai sen palvelu palautti virheen, esimerkiksi täynnä olevan kiintiön",
-    interrupted: "Ajo katkesi, kun palvelin tai agentti pysähtyi",
+    turn_error: "Epäonnistumisen syy ei ole tiedossa",
+    interrupted: "Ajo jäi kesken",
     workspace_missing: "Työtilaa ei löytynyt",
     model_unavailable: "Ajastuksen mallia tai sen tunnusta ei voi käyttää",
     schedule_model_required:
@@ -119,8 +118,49 @@ const fi = {
   noConversation: "ei keskustelua",
   catchUp: (n: number) => `tilalle tehtiin ${n}. ajo`,
   minutes: (m: number) => (m < 1 ? "alle minuutin" : `${m} min`),
-  retryRun: "Aja nyt uudelleen",
-  failedNote: (reason: string) => `${reason}. Ajoa ei yritetty uudelleen.`,
+  failure: {
+    provider_usage_limit: "Mallipalvelun käyttökiintiö on käytetty loppuun",
+    provider_rate_limit: "Mallipalvelu rajoitti pyyntöjä",
+    provider_access_denied: "Mallipalvelu ei sallinut mallin käyttöä",
+    window: {
+      five_hour: "Mallipalvelun viiden tunnin kiintiö on käytetty loppuun",
+      seven_day: "Mallipalvelun viikkokiintiö on käytetty loppuun",
+    },
+    event: {
+      failed: "Ajo epäonnistui",
+      next: "Seuraava ajo",
+      reset: "Kiintiön uusiutuminen",
+    },
+    timeUnknown: "Epäonnistumisen aika ei ole tiedossa.",
+    beforeReset:
+      "Seuraava ajo on ennen kiintiön uusiutumista. Jos tarvitset seuraavan ajon, valitse malli, jolla on kiintiötä jäljellä.",
+    afterReset:
+      "Kiintiö uusiutuu ennen seuraavaa ajoa. Voit odottaa seuraavaa ajoa.",
+    usageAdvice:
+      "Voit odottaa kiintiön uusiutumista tai valita ajastukselle toisen mallin.",
+    rateAdvice:
+      "Jos rajoitus jatkuu, tarkista mallipalvelun käyttörajat tai valitse ajastukselle toinen malli.",
+    accessAdvice:
+      "Tarkista mallipalvelun kirjautuminen ja se, että tililläsi on oikeus käyttää mallia.",
+    runAdvice:
+      "Katso Ajot-kohdasta ajon keskustelu ja tarkista, mitä agentti ehti tehdä.",
+    noRunAdvice: "Tarkista ajastuksen asetukset ennen seuraavaa ajoa.",
+    advice: {
+      workspace_missing: "Tarkista, että ajastuksen työtila on käytettävissä.",
+      model_unavailable:
+        "Tarkista mallipalvelun kirjautuminen tai valitse ajastukselle toinen malli.",
+      schedule_model_required: "Valitse ajastukselle oma malli.",
+      model_interactive_only:
+        "Valitse ajastukselle malli, joka käy ajastettuihin ajoihin.",
+      capacity: "Odota, että tilaa vapautuu käynnissä olevilta keskusteluilta.",
+    },
+    acknowledge: "Kuittaa",
+    note: "Kuittaus vain poistaa huomautuksen. Ajo jää historiaan.",
+    acknowledged:
+      "Epäonnistunut ajo kuitattu. Ajo näkyy edelleen Ajot-kohdassa.",
+    gone: "Tätä ajoa ei enää löydy ajohistoriasta.",
+    saveFailed: "Kuittausta ei voitu varmistaa.",
+  },
   runsNote:
     "Jokainen ajo on oma keskustelunsa. Ajastuksen poistaminen ei poista niitä.",
   runName: (n: number) => `${n}. ajo`,
@@ -325,9 +365,8 @@ export const schedulesText = catalog(
         "Habitat could not start the run on time: the server was not running or runs were off",
       previous_running: "The previous run was still going",
       start_failed: "The agent did not start",
-      turn_error:
-        "The model or its service returned an error, such as a full quota",
-      interrupted: "The run was cut off when the server or the agent stopped",
+      turn_error: "The reason for the failure is unknown",
+      interrupted: "The run was interrupted",
       workspace_missing: "The workspace was not found",
       model_unavailable: "The schedule's model or credential is unavailable",
       schedule_model_required:
@@ -340,8 +379,48 @@ export const schedulesText = catalog(
     noConversation: "no conversation",
     catchUp: (n) => `run ${n} was made instead`,
     minutes: (m) => (m < 1 ? "under a minute" : `${m} min`),
-    retryRun: "Run now again",
-    failedNote: (reason) => `${reason}. The run was not retried.`,
+    failure: {
+      provider_usage_limit: "The model provider’s usage quota was exhausted",
+      provider_rate_limit: "The model provider limited requests",
+      provider_access_denied: "The model provider denied access to the model",
+      window: {
+        five_hour: "The model provider’s five-hour quota was exhausted",
+        seven_day: "The model provider’s weekly quota was exhausted",
+      },
+      event: {
+        failed: "Run failed",
+        next: "Next run",
+        reset: "Quota reset",
+      },
+      timeUnknown: "The time of the failure is unknown.",
+      beforeReset:
+        "The next run is before the quota resets. If you need that run, choose a model with quota left.",
+      afterReset:
+        "The quota resets before the next run. You can wait for that run.",
+      usageAdvice:
+        "You can wait for the quota to reset or choose another model for the schedule.",
+      rateAdvice:
+        "If the limit persists, check the provider’s usage limits or choose another model for the schedule.",
+      accessAdvice:
+        "Check that you’re signed in to the model provider and your account has access to the model.",
+      runAdvice:
+        "Open the run’s conversation under Runs to see what the agent did before the error.",
+      noRunAdvice: "Check the schedule settings before the next run.",
+      advice: {
+        workspace_missing: "Check that the schedule’s workspace is available.",
+        model_unavailable:
+          "Check your sign-in with the provider or choose another model for the schedule.",
+        schedule_model_required: "Choose a model for the schedule.",
+        model_interactive_only: "Choose a model that supports scheduled runs.",
+        capacity: "Wait for some of the running conversations to finish.",
+      },
+      acknowledge: "Acknowledge",
+      note: "Acknowledging only removes this notice. The run stays in history.",
+      acknowledged:
+        "Failed run acknowledged. The run is still listed under Runs.",
+      gone: "This run is no longer in the run history.",
+      saveFailed: "Could not confirm acknowledgment.",
+    },
     runsNote:
       "Every run is a conversation of its own. Deleting the schedule does not delete them.",
     runName: (n) => `Run ${n}`,

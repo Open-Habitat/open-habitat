@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Callout } from "../components/Callout";
 import { ControlButton, LinkRow } from "../components/ControlElements";
 import { UserMessage } from "../components/Conversation";
 import { Icon } from "../components/Icon";
@@ -7,12 +8,14 @@ import { Menu } from "../components/Overlays";
 import { PlaceHeader } from "../components/PlaceHeader";
 import { Badge } from "../components/Status";
 import { formatNumber, useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { schedulesText } from "../text/schedules";
 import { agentTitle } from "./agentTitle";
 import { usePlaceNavigation, usePlaceSearchParams } from "./placeNavigation";
 import { ScheduleDeleteDialog } from "./ScheduleLines";
 import { ScheduleModelSetting } from "./ScheduleModelSetting";
 import {
+  failedRunNeedingAttention,
   needsYou,
   refreshSchedules,
   runningRun,
@@ -28,6 +31,8 @@ import {
   cadenceText,
   clockOf,
   duration,
+  failureTimeline,
+  failureTitle,
   fullTime,
   health,
   noRunsText,
@@ -225,7 +230,13 @@ export function SchedulesPage({
   );
 }
 
-function StateBadges({ s }: { s: Schedule }) {
+function StateBadges({
+  s,
+  inDetail = false,
+}: {
+  s: Schedule;
+  inDetail?: boolean;
+}) {
   const t = useText(schedulesText);
   const h = health(s);
   const tone =
@@ -236,6 +247,7 @@ function StateBadges({ s }: { s: Schedule }) {
         : h === "pausedModel"
           ? "warning"
           : "danger";
+  const running = !!runningRun(s);
   return (
     <span className="sc-badges" data-testid="schedule-state" data-state={h}>
       {s.new ? (
@@ -243,11 +255,13 @@ function StateBadges({ s }: { s: Schedule }) {
           <Badge label={t.isNew} tone="info" />
         </span>
       ) : null}
-      {runningRun(s) ? (
-        <Badge label={t.runningBadge} tone="info" />
-      ) : (
+      {running ? <Badge label={t.runningBadge} tone="info" /> : null}
+      {(!running || h !== "ok") && !(inDetail && h === "failed") ? (
         <Badge label={t.health[h]} tone={tone} />
-      )}
+      ) : null}
+      {!inDetail && h !== "failed" && failedRunNeedingAttention(s) ? (
+        <Badge label={t.health.failed} tone="danger" />
+      ) : null}
     </span>
   );
 }
@@ -330,6 +344,8 @@ function Detail({
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [editingModel, setEditingModel] = useState(false);
+  const [acknowledged, setAcknowledged] = useState<number>();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const modelButton = useRef<HTMLButtonElement>(null);
   const closeModel = () => {
     setEditingModel(false);
@@ -337,12 +353,27 @@ function Detail({
     requestAnimationFrame(() => modelButton.current?.focus());
   };
   const running = runningRun(s);
+  const failure = failedRunNeedingAttention(s);
+  const failedN = s.attention_run?.n;
   const workspace = workspaceName(places, s.workspace_id);
-  const act = async (action: ScheduleAction | { setModel: string }) => {
+  const act = async (action: ScheduleAction) => {
     if (!csrf || busy) return;
     setBusy(true);
     const outcome = await scheduleAction(csrf, s.id, action);
     setBusy(false);
+    if (typeof action === "object" && "acknowledgeRun" in action) {
+      if (outcome.kind === "ok") {
+        setAcknowledged(action.acknowledgeRun);
+        titleRef.current?.focus();
+      } else if (outcome.kind !== "login") {
+        onSaid(
+          outcome.kind === "refused" && outcome.code === "run_not_found"
+            ? t.failure.gone
+            : t.failure.saveFailed,
+        );
+      }
+      return;
+    }
     if (outcome.kind === "ok") {
       if (typeof action === "object") {
         onSaid(t.modelSaved);
@@ -425,8 +456,10 @@ function Detail({
       ) : null}
       <header className="sc-detail-head">
         <div className="sc-detail-title">
-          <h2 id={`sc-t-${s.id}`}>{s.name}</h2>
-          <StateBadges s={s} />
+          <h2 id={`sc-t-${s.id}`} ref={titleRef} tabIndex={-1}>
+            {s.name}
+          </h2>
+          <StateBadges s={s} inDetail />
         </div>
         <div className="sc-actions" data-testid="schedule-actions">
           <ControlButton
@@ -488,6 +521,22 @@ function Detail({
           />
         </div>
       </header>
+      <span className="ah-visually-hidden" role="status">
+        {acknowledged ? (
+          <span key={acknowledged}>{t.failure.acknowledged}</span>
+        ) : null}
+      </span>
+      {failure ? (
+        <FailureNotice
+          s={s}
+          run={failure}
+          enabled={list.enabled}
+          busy={busy || !csrf}
+          onAcknowledge={
+            failedN ? () => void act({ acknowledgeRun: failedN }) : undefined
+          }
+        />
+      ) : null}
       <div className="sc-model-setting">
         {s.model_refusal ? (
           <div className="sc-fail" data-testid="schedule-model-refusal">
@@ -576,7 +625,6 @@ function Detail({
             key={`${p}-${pane === p}`}
             className="sc-item"
             data-testid={`schedule-pane-${p}`}
-            data-tone={p === "runs" ? s.runs?.[0]?.state : undefined}
             open={pane === p}
             onToggle={(e) => {
               const open = (e.currentTarget as HTMLDetailsElement).open;
@@ -591,8 +639,6 @@ function Detail({
               {p === "runs" ? (
                 <RunsPane
                   s={s}
-                  busy={busy || !list.enabled}
-                  onRetry={() => void act("run_now")}
                   onOpen={(r) =>
                     r.agent_id && onOpenConversation(r.agent_id, s.workspace_id)
                   }
@@ -626,15 +672,102 @@ function Detail({
   );
 }
 
+function FailureNotice({
+  s,
+  run,
+  enabled,
+  busy,
+  onAcknowledge,
+}: {
+  s: Schedule;
+  run: ScheduleRun;
+  enabled: boolean;
+  busy: boolean;
+  onAcknowledge?: () => void;
+}) {
+  const t = useText(schedulesText);
+  const f = t.failure;
+  const { events, order } = failureTimeline(
+    run,
+    enabled && s.state === "active" ? s.next_run_at : undefined,
+  );
+  const evidence = run.failure_evidence;
+  const advice =
+    evidence?.cause === "provider_usage_limit"
+      ? order === -1
+        ? f.beforeReset
+        : order === 1
+          ? f.afterReset
+          : f.usageAdvice
+      : evidence?.cause === "provider_rate_limit"
+        ? f.rateAdvice
+        : evidence?.cause === "provider_access_denied"
+          ? f.accessAdvice
+          : (run.reason && f.advice[run.reason as keyof typeof f.advice]) ||
+            (run.agent_id ? f.runAdvice : f.noRunAdvice);
+  const headingId = `sc-failure-${s.id}`;
+  const noteId = `${headingId}-note`;
+  return (
+    <Callout
+      className="sc-failure"
+      tone="neutral"
+      icon="warning"
+      heading="h3"
+      role="note"
+      titleId={headingId}
+      data-testid="schedule-run-failed"
+      title={
+        <>
+          {evidence?.model && (
+            <>
+              <code>{evidence.model}</code>
+              {factSeparator()}
+            </>
+          )}
+          {failureTitle(run)}
+        </>
+      }
+      action={
+        onAcknowledge ? (
+          <ControlButton
+            variant="secondary"
+            size="row"
+            data-testid="schedule-acknowledge"
+            aria-describedby={`${headingId} ${noteId}`}
+            isDisabled={busy}
+            onPress={onAcknowledge}
+          >
+            {f.acknowledge}
+          </ControlButton>
+        ) : undefined
+      }
+    >
+      {!run.ended_at && <p>{f.timeUnknown}</p>}
+      {events.length ? (
+        <ol className="sc-failure-timeline">
+          {events.map(({ kind, at }) => (
+            <li key={kind} data-event={kind}>
+              <time dateTime={at}>{fullTime(at)}</time>
+              <span>{f.event[kind]}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <p>{advice}</p>
+      {onAcknowledge ? (
+        <p className="sc-ack-note" id={noteId}>
+          {f.note}
+        </p>
+      ) : null}
+    </Callout>
+  );
+}
+
 function RunsPane({
   s,
-  busy,
-  onRetry,
   onOpen,
 }: {
   s: Schedule;
-  busy: boolean;
-  onRetry: () => void;
   onOpen: (r: ScheduleRun) => void;
 }) {
   const t = useText(schedulesText);
@@ -647,29 +780,8 @@ function RunsPane({
         </p>
       </div>
     );
-  const latest = runs[0];
   return (
     <div className="sc-pane" data-testid="schedule-runs">
-      {latest.state === "failed" ? (
-        <p className="sc-fail" data-testid="schedule-run-failed">
-          <Icon name="warning" aria-hidden="true" />
-          <span>
-            {latest.refusal?.message ??
-              t.failedNote(
-                latest.reason ? t.reason[latest.reason] : t.state.failed,
-              )}{" "}
-            <ControlButton
-              size="inline"
-              variant="quiet"
-              data-testid="schedule-run-retry"
-              isDisabled={busy}
-              onPress={onRetry}
-            >
-              {t.retryRun}
-            </ControlButton>
-          </span>
-        </p>
-      ) : null}
       <ol className="sc-runs" data-testid="schedule-run-list">
         {runs.map((r, i) => {
           const showModel =
@@ -679,8 +791,8 @@ function RunsPane({
             r.refusal?.message ??
             (r.state === "skipped"
               ? `${r.reason ? t.reason[r.reason] : t.state.skipped}; ${r.catch_up_run ? t.catchUp(r.catch_up_run) : t.noConversation}`
-              : r.state === "failed" && r.reason
-                ? `${t.reason[r.reason]}${duration(r) ? ` · ${duration(r)}` : ""}`
+              : r.state === "failed"
+                ? `${failureTitle(r)}${duration(r) ? `${factSeparator()}${duration(r)}` : ""}`
                 : duration(r));
           const body = (
             <>

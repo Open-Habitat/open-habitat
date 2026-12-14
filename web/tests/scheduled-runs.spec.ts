@@ -1,4 +1,6 @@
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
+import type { Schedule } from "../src/app/schedules";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
@@ -26,13 +28,13 @@ const schedule = {
   model: "openai-codex/schedule-fixture",
 };
 
-async function signIn(page: Page) {
+async function signIn(page: Page, language = "fi") {
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto(`${hostOrigin}/workspaces`);
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const session = await (await page.request.get("/auth/session")).json();
-  for (const data of [{ language: "fi" }]) {
+  for (const data of [{ language }]) {
     expect(
       (
         await page.request.put("/api/v1/account/preferences", {
@@ -359,6 +361,264 @@ test("@scheduled-runs on a phone the list opens one schedule with a way back", a
   await expect(page.getByTestId("schedule-prompt")).toContainText("Ajastin");
   await page.getByTestId("schedule-back").click();
   await expect(page.getByTestId("schedule-list")).toBeVisible();
+});
+
+for (const phone of [false, true]) {
+  test(`@schedule-acknowledgment ${phone ? "phone: reset before next run" : "desktop: next run before reset and stale acknowledgment"}`, async ({
+    page,
+  }) => {
+    const language = phone ? "en-GB" : "fi";
+    await signIn(page, language);
+    // The next occurrence is a few days away regardless of when this runs.
+    const weekdays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+    const id = await agentMakes(page, {
+      ...schedule,
+      name: "Inventory check",
+      zone: "UTC",
+      on: [weekdays[(new Date().getUTCDay() + 3) % 7]],
+      prompt: phone
+        ? "synthetic-schedule-quota-soon"
+        : "synthetic-schedule-quota-late",
+    });
+    const read = scheduleReader(page, id);
+    const headers = await scheduleWriteHeaders(page);
+    const path = `/api/v1/schedules/${id}`;
+    await page.request.put("/api/v1/account/preferences", {
+      headers,
+      data: { experimental: { "explain-mode": true } },
+    });
+    const fire = async (n: number) => {
+      const response = await page.request.post(path, {
+        headers,
+        data: { action: "run_now" },
+      });
+      expect(response.ok(), await response.text()).toBe(true);
+      await expect.poll(async () => (await read()).attention_run?.n).toBe(n);
+    };
+    await fire(1);
+    expect((await read(false)).attention_run).toBeUndefined();
+    expect((await read(false)).runs?.[0].failure_evidence).toBeUndefined();
+    const before = await read();
+    expect(before.attention_run).toMatchObject({
+      n: 1,
+      failure_evidence: {
+        cause: "provider_usage_limit",
+        model: phone
+          ? "openai-codex/actual-run-model"
+          : "claude-bridge/actual-run-model",
+        ...(phone ? {} : { window: "seven_day" }),
+        resets_at: expect.any(String),
+      },
+    });
+    expect(JSON.stringify(before)).not.toContain("synthetic-private-payload");
+    await page.setViewportSize(
+      phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    const row = page.getByTestId(`schedule-open-${id}`);
+    const rail = page.getByTestId("rail-schedules");
+    await page.goto("/schedules");
+    if (phone) {
+      await expect(row).toHaveAttribute("data-state", "failed");
+      await row.click();
+    } else {
+      await expect(rail).toHaveAccessibleName(/1 vaatii huomiota/);
+    }
+    const notice = page.getByTestId("schedule-run-failed");
+    const ack = page.getByTestId("schedule-acknowledge");
+    await expect(notice.getByRole("heading")).toHaveText(
+      phone
+        ? /openai-codex\/actual-run-model.*usage quota was exhausted/
+        : /claude-bridge\/actual-run-model.*viikkokiintiö on käytetty loppuun/,
+    );
+    await expect(notice.locator("li")).toHaveText(
+      phone
+        ? [/Run failed/, /Quota reset/, /Next run/]
+        : [/Ajo epäonnistui/, /Seuraava ajo/, /Kiintiön uusiutuminen/],
+    );
+    await expect(
+      notice.locator('li[data-event="failed"] time'),
+    ).toHaveAttribute("datetime", before.attention_run?.ended_at ?? "");
+    if (process.env.OH_SCHEDULE_ACK_CAPTURES)
+      await page.screenshot({
+        path: join(
+          process.env.OH_SCHEDULE_ACK_CAPTURES,
+          `schedule-${language}.png`,
+        ),
+      });
+    // The chosen timeline reads down on a phone and across on a desktop.
+    const first = await notice.locator("li").first().boundingBox();
+    const last = await notice.locator("li").last().boundingBox();
+    expect(first).not.toBeNull();
+    expect(last).not.toBeNull();
+    if (first && last) {
+      if (phone) {
+        expect(last.x).toBe(first.x);
+        expect(last.y).toBeGreaterThan(first.y);
+      } else {
+        expect(
+          last.x,
+          `at notice width ${(await notice.boundingBox())?.width}`,
+        ).toBeGreaterThan(first.x);
+        expect(last.y).toBe(first.y);
+      }
+    }
+    await expect(notice).toContainText(
+      phone
+        ? "You can wait for that run"
+        : "Seuraava ajo on ennen kiintiön uusiutumista",
+    );
+    await expect(page.getByTestId("schedule-new")).toHaveCount(0);
+    expect((await read()).attention_run?.n).toBe(1); // Opening is not acknowledgment.
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('[data-testid="schedule-run-failed"]')
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+
+    if (phone) await page.getByTestId("navigation-open").click();
+    await page.getByTestId("account-menu-trigger").click();
+    await page.getByTestId("menu-explain").click();
+    if (phone)
+      await page
+        .getByRole("button", { name: "Close navigation" })
+        .and(page.getByTestId("close-navigation"))
+        .click();
+    const card = page.getByTestId("explain-card");
+    await notice.getByRole("heading").hover();
+    await expect(card).toHaveAttribute("data-card", "SR18");
+    await ack.hover();
+    await expect(card).toHaveAttribute("data-card", "SR19");
+    await expect(card).toContainText(
+      phone ? "does not start another run" : "ei käynnistä uutta ajoa",
+    );
+    await expect(card).toBeInViewport();
+    if (process.env.OH_SCHEDULE_ACK_CAPTURES)
+      await page.screenshot({
+        path: join(
+          process.env.OH_SCHEDULE_ACK_CAPTURES,
+          `explain-${language}.png`,
+        ),
+      });
+    await ack.click();
+    expect((await read()).attention_run?.n).toBe(1);
+    await page.getByTestId("explain-stop").click();
+
+    if (!phone) {
+      // Hold the real acknowledgment request until another run has failed.
+      // Let both writes reach the real gateway/daemon; mock no read or reply.
+      await page.route(
+        `**${path}`,
+        async (route) => {
+          if (route.request().method() === "POST") {
+            expect(route.request().postDataJSON()).toEqual({
+              action: "acknowledge_run",
+              run: 1,
+            });
+            await fire(2);
+          }
+          await route.continue();
+        },
+        { times: 1 },
+      );
+      await ack.click();
+      await expect.poll(async () => (await read()).attention_run?.n).toBe(2);
+      await expect(notice).toBeVisible();
+      await expect(rail).toHaveAccessibleName(/1 vaatii huomiota/);
+      await expect(ack).toBeEnabled();
+    }
+    await ack.click();
+    await expect(notice).toHaveCount(0);
+    await expect(
+      page
+        .getByTestId("schedule-detail")
+        .getByRole("heading", { name: "Inventory check" }),
+    ).toBeFocused();
+    const after = await read();
+    expect(after.attention_run).toBeNull();
+    expect(after).toMatchObject({
+      state: before.state,
+      next_run_at: before.next_run_at,
+      model: before.model,
+      run_count: phone ? 1 : 2,
+    });
+    expect(after.runs?.map((r) => r.state)).toEqual(
+      phone ? ["failed"] : ["failed", "failed"],
+    );
+    expect(after.runs?.at(-1)).toEqual(before.runs?.[0]);
+    await page.reload();
+    await expect(notice).toHaveCount(0);
+    await page.getByTestId("schedule-pane-runs").locator("summary").click();
+    await expect(page.getByTestId("schedule-run-1")).toContainText(
+      phone ? "Failed" : "Epäonnistui",
+    );
+    await expect(page.getByTestId("schedule-run-1")).not.toContainText(
+      phone ? /seen|acknowledged/i : /nähty|kuitattu/i,
+    );
+    if (phone) await page.getByTestId("schedule-back").click();
+    await expect(row).toHaveAttribute("data-state", "ok");
+    if (!phone) await expect(rail).toHaveAccessibleName("Ajastukset");
+  });
+}
+
+async function scheduleWriteHeaders(page: Page) {
+  const session = await (await page.request.get("/auth/session")).json();
+  return {
+    Origin: new URL(page.url()).origin,
+    "X-Agent-Host-CSRF": session.csrf,
+  };
+}
+
+function scheduleReader(page: Page, id: string) {
+  return async (attention = true): Promise<Schedule> => {
+    const response = await page.request.get("/api/v1/schedules", {
+      headers: attention ? { "X-Open-Habitat-Schedule-Attention": "1" } : {},
+    });
+    expect(response.ok()).toBe(true);
+    const body = await response.json();
+    const match = body.schedules.find((s: Schedule) => s.id === id);
+    expect(match).toBeDefined();
+    return match;
+  };
+}
+
+test("@schedule-acknowledgment an unknown failure gives a path to the exact conversation", async ({
+  page,
+}) => {
+  await signIn(page);
+  const id = await agentMakes(page, {
+    ...schedule,
+    prompt: "synthetic-schedule-unknown",
+  });
+  const headers = await scheduleWriteHeaders(page);
+  const response = await page.request.post(`/api/v1/schedules/${id}`, {
+    headers,
+    data: { action: "run_now" },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  const read = scheduleReader(page, id);
+  await expect
+    .poll(async () => (await read()).attention_run?.reason)
+    .toBe("turn_error");
+  const run = (await read()).attention_run;
+  expect(run?.failure_evidence).toBeUndefined();
+  expect(run?.agent_id).toMatch(/^pi:/);
+  await page.goto(`/schedules?schedule=${id}`);
+  const notice = page.getByTestId("schedule-run-failed");
+  await expect(notice.getByRole("heading")).toHaveText(
+    "Epäonnistumisen syy ei ole tiedossa",
+  );
+  await expect(notice.locator('li[data-event="reset"]')).toHaveCount(0);
+  await expect(notice).toContainText("Katso Ajot-kohdasta ajon keskustelu");
+  await expect(notice).not.toContainText("synthetic-private-payload");
+  await page.getByTestId("schedule-acknowledge").click();
+  await expect(notice).toHaveCount(0);
+  await page.getByTestId("schedule-pane-runs").locator("summary").click();
+  await page.getByTestId("schedule-run-1").click();
+  await expect
+    .poll(() => decodeURIComponent(page.url()))
+    .toContain(run?.agent_id);
 });
 
 test("@scheduled-runs the conversation that made a schedule shows Habitat's line with its controls", async ({

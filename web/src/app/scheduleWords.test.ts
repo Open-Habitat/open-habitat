@@ -1,7 +1,19 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { resetLanguageForTests } from "../i18n";
-import { needsYou, type Schedule } from "./schedules";
-import { cadenceText, health, runsSummary, wallClock } from "./scheduleWords";
+import {
+  failedRunNeedingAttention,
+  needsYou,
+  type Schedule,
+  type ScheduleRun,
+} from "./schedules";
+import {
+  cadenceText,
+  failureTimeline,
+  failureTitle,
+  health,
+  runsSummary,
+  wallClock,
+} from "./scheduleWords";
 
 const base: Schedule = {
   id: "sch_0123456789abcdef",
@@ -79,5 +91,35 @@ describe("a schedule in words", () => {
     expect(runsSummary(base)).toMatch(
       /^Ei vielä ajoja; ensimmäinen ma 7\.12\. klo/,
     );
+  });
+
+  it("keeps a legacy failure honest and distinguishes dismissal from an independent pause", () => {
+    resetLanguageForTests("fi");
+    const run: ScheduleRun = {
+      n: 1,
+      state: "failed",
+      reason: "turn_error",
+      due_at: "2026-12-01T04:00:00Z",
+    };
+    const legacy = { ...base, model: "openai-codex/changed", runs: [run] };
+    expect(failedRunNeedingAttention(legacy)).toBe(run);
+    expect(failureTitle(run)).toBe("Epäonnistumisen syy ei ole tiedossa");
+    expect(failureTimeline(run, base.next_run_at)).toEqual({
+      events: [{ kind: "next", at: base.next_run_at }],
+      order: undefined,
+    });
+    expect(failureTitle({ ...run, reason: "workspace_missing" })).toBe(
+      "Työtilaa ei löytynyt",
+    );
+    const dismissed = { ...legacy, attention_run: null };
+    expect(health(dismissed)).toBe("ok");
+    expect(needsYou(dismissed)).toBe(false);
+    const blocked = {
+      ...dismissed,
+      state: "paused_after_failures",
+      paused_by: "workspace",
+    } as const;
+    expect(needsYou(blocked)).toBe(true);
+    expect(failedRunNeedingAttention(blocked)).toBeUndefined();
   });
 });

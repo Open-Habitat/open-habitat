@@ -44,6 +44,15 @@ export type ScheduleRun = {
     | "capacity"
     | "start_unavailable";
   refusal?: ScheduleModelRefusal;
+  failure_evidence?: {
+    cause:
+      | "provider_usage_limit"
+      | "provider_rate_limit"
+      | "provider_access_denied";
+    model?: string;
+    window?: "five_hour" | "seven_day";
+    resets_at?: string;
+  };
   agent_id?: string;
   trigger?: "schedule" | "person" | "agent";
   catch_up_run?: number;
@@ -80,6 +89,8 @@ export type Schedule = Cadence & {
   created_by: ScheduleChange;
   changed_by?: ScheduleChange;
   last_run?: ScheduleRun;
+  /** Null is an authoritative absence; undefined is an older list reply. */
+  attention_run?: ScheduleRun | null;
   runs?: ScheduleRun[];
 };
 export type ScheduleList = {
@@ -130,6 +141,7 @@ export function refreshSchedules(): Promise<void> {
       const response = await fetch(url, {
         credentials: "same-origin",
         cache: "no-store",
+        headers: { "X-Open-Habitat-Schedule-Attention": "1" },
       });
       if (response.status === 401) {
         if (mine === generation) set({ kind: "failed", code: "login" });
@@ -202,15 +214,17 @@ export function needsYou(s: Schedule): boolean {
     s.new ||
     s.state === "paused_after_failures" ||
     s.paused_by === "model" ||
-    latestFailed(s)
+    !!failedRunNeedingAttention(s)
   );
 }
-export function latestFailed(s: Schedule): boolean {
+export function failedRunNeedingAttention(
+  s: Schedule,
+): ScheduleRun | undefined {
+  if (s.attention_run !== undefined) return s.attention_run ?? undefined;
   const latest =
-    (s.runs ?? []).find((r) => r.state !== "skipped") ?? s.last_run;
-  return (
-    latest?.state === "failed" && latest.reason !== "model_interactive_only"
-  );
+    s.runs?.find((r) => r.state !== "skipped" && r.state !== "running") ??
+    s.last_run;
+  return latest?.state === "failed" && !latest.refusal ? latest : undefined;
 }
 export function runningRun(s: Schedule): ScheduleRun | undefined {
   return (
@@ -219,7 +233,14 @@ export function runningRun(s: Schedule): ScheduleRun | undefined {
   );
 }
 
-export type ScheduleAction = "run_now" | "pause" | "resume" | "delete" | "seen";
+export type ScheduleAction =
+  | "run_now"
+  | "pause"
+  | "resume"
+  | "delete"
+  | "seen"
+  | { setModel: string }
+  | { acknowledgeRun: number };
 export type ActionOutcome =
   | { kind: "ok"; run?: ScheduleRun }
   | { kind: "refused"; code: string; message?: string }
@@ -230,7 +251,7 @@ export type ActionOutcome =
 export async function scheduleAction(
   csrf: string,
   id: string,
-  action: ScheduleAction | { setModel: string },
+  action: ScheduleAction,
 ): Promise<ActionOutcome> {
   let response: Response | undefined;
   try {
@@ -239,7 +260,9 @@ export async function scheduleAction(
       `${url}/${id}`,
       typeof action === "string"
         ? { action }
-        : { action: "set_model", model: action.setModel },
+        : "setModel" in action
+          ? { action: "set_model", model: action.setModel }
+          : { action: "acknowledge_run", run: action.acknowledgeRun },
       csrf,
     );
   } catch {
@@ -249,7 +272,8 @@ export async function scheduleAction(
   const outcome = await writeOutcome(response);
   // Even a refused or uncertain write may have changed the list.
   writes++;
-  void refreshSchedules();
+  const refresh = refreshSchedules();
+  if (typeof action === "object" && "acknowledgeRun" in action) await refresh;
   if (
     outcome.kind === "refused" &&
     outcome.code === "model_interactive_only" &&

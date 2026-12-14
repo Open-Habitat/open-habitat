@@ -1,7 +1,12 @@
 import { wakeFull } from "../components/wakeTime";
 import { formatDate, liveText } from "../i18n";
 import { schedulesText } from "../text/schedules";
-import type { Cadence, Schedule, ScheduleRun } from "./schedules";
+import {
+  type Cadence,
+  failedRunNeedingAttention,
+  type Schedule,
+  type ScheduleRun,
+} from "./schedules";
 
 // What a schedule and its runs say in words, shared by the Ajastukset page
 // and Habitat's lines in conversations. The cadence is the schedule's own
@@ -74,11 +79,29 @@ export function health(
   if (s.paused_by === "model") return "pausedModel";
   if (s.state === "paused_after_failures") return "pausedFailures";
   if (s.state === "paused") return "paused";
-  const latest =
-    (s.runs ?? []).find(
-      (r) => r.state !== "skipped" && r.state !== "running",
-    ) ?? (s.last_run?.state !== "running" ? s.last_run : undefined);
-  return latest?.state === "failed" && !latest.refusal ? "failed" : "ok";
+  return failedRunNeedingAttention(s) ? "failed" : "ok";
+}
+
+export function failureTitle(r: ScheduleRun): string {
+  const evidence = r.failure_evidence;
+  if (evidence?.window) return txt.failure.window[evidence.window];
+  if (evidence) return txt.failure[evidence.cause];
+  return r.reason && r.reason !== "missed" && r.reason !== "previous_running"
+    ? txt.reason[r.reason]
+    : txt.reason.turn_error;
+}
+
+export function failureTimeline(r: ScheduleRun, next?: string) {
+  const reset = r.failure_evidence?.resets_at;
+  const times = { failed: r.ended_at, next, reset };
+  const events = (Object.keys(times) as (keyof typeof times)[])
+    .flatMap((kind) => {
+      const at = times[kind];
+      return at ? [{ kind, at }] : [];
+    })
+    .sort((a, b) => ms(a.at) - ms(b.at));
+  const order = next && reset ? Math.sign(ms(next) - ms(reset)) : undefined;
+  return { events, order };
 }
 
 /** What the hero says under the cadence when no run is coming. */

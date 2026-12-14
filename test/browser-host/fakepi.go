@@ -878,6 +878,27 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "agent_settled", "aborted": false})
 		return
 	}
+	// Scheduled-run evidence comes from the fake provider's native error,
+	// not from a schedule endpoint mock or the schedule's selected model.
+	if strings.HasSuffix(prompt, "synthetic-schedule-quota-late") || strings.HasSuffix(prompt, "synthetic-schedule-quota-soon") || strings.HasSuffix(prompt, "synthetic-schedule-unknown") {
+		provider, text := "openai-codex", "529 overloaded: synthetic-private-payload"
+		switch {
+		case strings.HasSuffix(prompt, "synthetic-schedule-quota-late"):
+			provider = "claude-bridge"
+			text = fmt.Sprintf("Claude quota exceeded — rate limit (seven_day) — resets %s: synthetic-private-payload", time.Now().Add(6*24*time.Hour).UTC().Format(time.RFC3339))
+		case strings.HasSuffix(prompt, "synthetic-schedule-quota-soon"):
+			text = fmt.Sprintf(`429 {"error":{"type":"usage_limit_reached","resets_at":%d,"detail":"synthetic-private-payload"}}`, time.Now().Add(3*time.Hour).Unix())
+		}
+		entry := message("assistant", []map[string]any{}, map[string]any{
+			"provider": provider, "model": "actual-run-model", "stopReason": "error", "errorMessage": text,
+		})
+		s.append(entry)
+		emit(map[string]any{"type": "message_end", "message": entry["message"]})
+		emit(map[string]any{"type": "turn_end", "message": entry["message"]})
+		emit(map[string]any{"type": "agent_end", "willRetry": false})
+		emit(map[string]any{"type": "agent_settled", "aborted": false})
+		return
+	}
 	// A provider that fails the turn: Pi saves the empty reply with
 	// stopReason "error" and the provider's message.
 	if strings.Contains(prompt, "virhevuoro") {

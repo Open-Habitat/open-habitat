@@ -213,6 +213,16 @@ const fi = {
       lead: "Avaa asetukset, joissa voit kytkeä ajastettuihin ajoihin sopivan mallin.",
       try: "Avaa Tekoäly-asetukset",
     },
+    SR18: {
+      name: "Epäonnistunut ajo",
+      lead: "Näyttää syyn ja ajankohdat, jotka Habitat tietää tästä ajosta.",
+      know: "Jos syytä ei saatu selville, ajon keskustelusta näet, mihin työ jäi.",
+    },
+    SR19: {
+      name: "Kuittaa",
+      lead: "Poistaa tämän ajon huomautuksen. Ajo näkyy edelleen Ajot-kohdassa epäonnistuneena.",
+      know: "Kuittaus ei käynnistä uutta ajoa eikä muuta ajastusta.",
+    },
     WK01: {
       name: "Herätykset",
       lead: "Näyttää seuraavan herätyksen ajan. +N laskee muut odottavat herätykset.",
@@ -2868,6 +2878,16 @@ export const explainModeText = catalog(
         name: "Open AI Settings",
         lead: "Opens the settings where you can connect a model that supports scheduled runs.",
         try: "Open AI Settings",
+      },
+      SR18: {
+        name: "Failed run",
+        lead: "Shows what Habitat knows about why the run failed and when it happened.",
+        know: "If the reason is unknown, the run’s conversation may show how far it got.",
+      },
+      SR19: {
+        name: "Acknowledge",
+        lead: "Removes this run’s notice. The run is still listed as failed under Runs.",
+        know: "Acknowledging does not start another run or change the schedule.",
       },
       WK01: {
         name: "Wakes",
