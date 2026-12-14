@@ -353,6 +353,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "IPRally",
         desc: "Patent search with your own IPRally account in Integrations.",
       },
+      "agent-titles": {
+        label: "Let the agent title the conversation",
+        desc: "The agent titles the conversation without a separate model call.",
+      },
     },
   },
   palvelin: {

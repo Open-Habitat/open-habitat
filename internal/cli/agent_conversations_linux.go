@@ -49,7 +49,9 @@ func runConversationRequest(req conversationRequest, exchange func(string, strin
 		return writeRowsOutput(req.output, wire.Sessions)
 	}
 	result := envelope(map[string]any{"cli_version": version, "result": data})
-	if req.method == "POST" && (strings.HasSuffix(req.path, "/send") || strings.HasSuffix(req.path, "/steer") || strings.HasSuffix(req.path, "/follow_up")) {
+	if strings.HasPrefix(req.path, daemon.AgentTitlePath+"?") {
+		result["warnings"] = []string{"If the reply is lost, retry the same title with the same key in this launch. On title_given, leave the title alone."}
+	} else if req.method == "POST" && (strings.HasSuffix(req.path, "/send") || strings.HasSuffix(req.path, "/steer") || strings.HasSuffix(req.path, "/follow_up")) {
 		result["warnings"] = []string{"After a missing reply, run the same command with the same key and text: it answers with the message's outcome and never sends it twice; a new key sends a second message."}
 	} else if req.method == "POST" {
 		result["warnings"] = []string{"Do not automatically replay writes after a missing reply or 503; inspect conversation state. A missing receipt is not rejection."}
@@ -86,7 +88,7 @@ func conversationOperationError(path string, data json.RawMessage) error {
 }
 
 // The per-command allowlist prevents ignored flags and implicit cross-conversation
-// targets. Only the original read-only show supports inherited --current.
+// targets. Only operations with a separate native launch proof accept --current.
 func parseConversationRequest(args []string) (conversationRequest, error) {
 	req := conversationRequest{method: "POST"}
 	if len(args) < 2 {
@@ -138,6 +140,8 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 	case "turn interrupt":
 		action = "abort"
 		allowed = "--conversation --idempotency-key --dry-run"
+	case "title set":
+		allowed = "--current --title --idempotency-key --dry-run"
 	case "title create":
 		action = "regenerate_title"
 		allowed = "--conversation --workspace --dry-run"
@@ -161,7 +165,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 			return req, usage("duplicate " + flag)
 		}
 		switch flag {
-		case "--dry-run", "--empty-only", "--held":
+		case "--dry-run", "--empty-only", "--held", "--current":
 			values[flag] = "true"
 			continue
 		}
@@ -188,6 +192,22 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		}
 	}
 	req.path = daemon.AgentConversationsPath
+	if key == "title set" {
+		if values["--current"] == "" || values["--title"] == "" || !launchPattern.MatchString(values["--idempotency-key"]) {
+			return req, usage("title set requires --current, --title and a UUID --idempotency-key")
+		}
+		// Taskfleet workers can inherit the conductor's launch tuple. It is
+		// not their conversation to title.
+		if os.Getenv("TASKFLEET_RUN_ID") != "" {
+			return req, &cliError{code: "title_unavailable", message: "a Taskfleet worker must not title its conductor's conversation", exit: 1}
+		}
+		query, err := currentQuery()
+		if err != nil {
+			return req, err
+		}
+		req.path = daemon.AgentTitlePath + "?" + query
+		body = map[string]any{"title": values["--title"], "idempotency_key": values["--idempotency-key"]}
+	}
 	if action != "" {
 		id := values["--conversation"]
 		if !agentIDPattern.MatchString(id) {

@@ -7,7 +7,7 @@ test.use({
   ignoreHTTPSErrors: true,
   viewport: { width: 1280, height: 900 },
 });
-const features = ["multiplayer", "iprally-connect"];
+const features = ["multiplayer", "iprally-connect", "agent-titles"];
 const retired = [
   "new-since-away",
   "rewind-conversation",
@@ -89,6 +89,18 @@ test("@settings-experimental only remaining experiments have switches; saved ret
     );
   }
   for (const id of retired) await expect(card(page, id)).toHaveCount(0);
+  for (const value of ["on", "off"] as const) {
+    await segment(page, "agent-titles", value).click();
+    await expect(segment(page, "agent-titles", value)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.reload();
+    await expect(segment(page, "agent-titles", value)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  }
   await expect(
     page.getByTestId("experimental-features").getByRole("region"),
   ).toHaveCount(features.length);

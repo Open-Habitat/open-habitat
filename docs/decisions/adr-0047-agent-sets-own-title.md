@@ -1,6 +1,26 @@
 # ADR 0047: The agent titles its own conversation
 
-**Status:** Accepted. **Date:** 2026-12-13. **Decider:** Jari.
+**Status:** Accepted for a per-person, default-off experiment. **Date:** 2026-12-13. **Decider:** Jari.
+
+## Experiment, not cutover
+
+The December 14 rollout decision supersedes the global removal below.
+Enable **Let the agent title the conversation** in **Settings › Experimental
+features**. Legacy automatic generation and explicit generation routes stop
+for that account as soon as the choice is saved, including jobs in flight.
+New or resumed Pi processes receive the title instruction at launch; stop
+and resume an already running conversation to give it the instruction.
+Switching off restores the legacy generator. Neither switch direction changes
+existing names or starts a title job. The header shortcut was already removed
+by the header redesign; it is not restored for either setting.
+
+The native source records point to the exact `session_info` entry ID, not
+the title text. A terminal rename to the same words still counts as a person's
+rename. Legacy automatic and other unattributed names are protected from
+agent naming. The old helper, retries, model-route checks and legacy routes
+remain until graduation, when the removal described below can happen.
+Recaps and icons are unchanged. Trial the new prompt with real conversation
+models before deciding whether to graduate.
 
 ## What it has to achieve
 

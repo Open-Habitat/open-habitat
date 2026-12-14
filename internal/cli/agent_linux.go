@@ -237,6 +237,9 @@ func agentRequestTimeout(path string) time.Duration {
 	if strings.HasPrefix(path, daemon.AgentAttachmentsPath) || strings.HasPrefix(path, daemon.AgentHistoryPath) || strings.HasPrefix(path, daemon.AgentConversationsPath) || path == daemon.AgentViewsPath {
 		timeout = 65 * time.Second // Explicit native control/model calls; never replay.
 	}
+	if strings.HasPrefix(path, daemon.AgentTitlePath+"?") {
+		timeout = 22 * time.Second
+	}
 	if path == daemon.AgentFileOffersPath {
 		timeout = 4*time.Minute + 10*time.Second // Freezing up to 512 MiB of files.
 	}
@@ -308,6 +311,16 @@ func agentResponseError(method, path string, status int, code string) error {
 			action = "remove"
 		}
 		return &cliError{code: code, message: "this installation keeps provider API keys behind its key proxy, so nothing was written; ask the person to " + action + " the key in " + where + "; do not ask them to paste it into the conversation", exit: 1}
+	}
+	if code == "title_unavailable" {
+		message := "agent titles are not available in this launch; use only in an ordinary conversation with agent titles enabled"
+		if path != daemon.AgentTitlePath {
+			message = "legacy title generation is unavailable while agent titles are enabled; use an explicit rename if the person wants a specific title"
+		}
+		return &cliError{code: code, message: message, exit: 1}
+	}
+	if path == daemon.AgentTitlePath && status >= 500 {
+		return system("agent_unavailable", "native title result is unavailable; to retry, use the same title and key in this launch")
 	}
 	if strings.HasPrefix(path, daemon.AgentConversationsPath) && (strings.HasSuffix(path, "/send") || strings.HasSuffix(path, "/steer") || strings.HasSuffix(path, "/follow_up")) {
 		if e := messageRefusal(code); e != nil {

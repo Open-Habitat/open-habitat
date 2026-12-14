@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -20,7 +21,7 @@ func TestTitleHelperSkipsChatOnlyBeforeOpeningRegistry(t *testing.T) {
 	// The runtime entry does not exist: a known refusal needs neither a
 	// credential lookup nor a working alternative provider.
 	c := &ConversationController{home: home, runtime: &core.PiRuntimeConfig{Node: nativeNodePath(t), Entry: filepath.Join(home, "entry.js")}}
-	name, err := c.generateTitle("A plain title", &piStartupChoice{Provider: "kimi-coding", Model: "fixture-medium"})
+	name, err := c.generateTitle(context.Background(), "A plain title", &piStartupChoice{Provider: "kimi-coding", Model: "fixture-medium"})
 	if name != "" || titleReason(err) != titleModelInteractiveOnly {
 		t.Fatalf("title = %q, err = %v", name, err)
 	}

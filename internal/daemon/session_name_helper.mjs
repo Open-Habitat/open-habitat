@@ -12,7 +12,8 @@ try {
   const name = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   const session = SessionManager.open(path);
   if (session.getSessionId() !== id || session.getCwd() !== cwd) throw Error('session');
-  session.appendSessionInfo(name);
+  const nameId = session.appendSessionInfo(name);
+  session.appendCustomEntry('habitat-title-source', { by: 'person', nameId });
 } catch {
   process.exitCode = 1;
 }

@@ -31,6 +31,7 @@ type titleFailure string
 const (
 	titleModelInteractiveOnly  titleFailure = providerregistry.ModelInteractiveOnly
 	titleModelUnavailable      titleFailure = "model_unavailable"
+	titleUnavailable           titleFailure = "title_unavailable"
 	titleModelTimeout          titleFailure = "model_timeout"
 	titleModelInvalid          titleFailure = "model_invalid_response"
 	titleNativeUnavailable     titleFailure = "native_name_unavailable"
@@ -55,12 +56,12 @@ func titleReason(err error) titleFailure {
 // model is the conversation's own model, nil when unknown: the background
 // policy (background-model.mjs) prefers its provider's small model and falls
 // back to it.
-func (c *ConversationController) generateTitle(text string, model *piStartupChoice) (string, error) {
+func (c *ConversationController) generateTitle(ctx context.Context, text string, model *piStartupChoice) (string, error) {
 	if c.runtime == nil || !utf8.ValidString(text) {
 		return "", titleModelUnavailable
 	}
 	text = prefixBytes(text, 4096)
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	bridge := filepath.Join(filepath.Dir(filepath.Dir(c.runtime.Node)), "node_modules/pi-claude-bridge/src/index.ts")
 	if info, err := os.Stat(bridge); err != nil || !info.Mode().IsRegular() {
@@ -301,7 +302,7 @@ func (c *ConversationController) sessionName(s *conversation) (string, bool) {
 // Caller holds c.mu. Pi does not persist a fresh session until an assistant
 // message exists, so the first attempt starts only after native settlement.
 func (c *ConversationController) startAutomaticTitle(s *conversation) {
-	if c.closed || s.dead || c.sessions[s.id] != s {
+	if c.closed || s.dead || c.sessions[s.id] != s || !legacyTitlesEnabled(c.home) {
 		return
 	}
 	// Latch the third settlement even while the first model call is running.
@@ -354,7 +355,7 @@ func (c *ConversationController) beginNaming(s *conversation) {
 // of the model call. The controller lock never spans filesystem or RPC I/O.
 func (c *ConversationController) nameConversation(s *conversation, text string, explicit bool) (failure titleFailure) {
 	defer func() {
-		if failure != "" && failure != titleModelInteractiveOnly {
+		if failure != "" && failure != titleModelInteractiveOnly && failure != titleUnavailable {
 			operation := "automatic"
 			if explicit {
 				operation = "manual"
@@ -369,8 +370,23 @@ func (c *ConversationController) nameConversation(s *conversation, text string, 
 		c.startAutomaticTitle(s)
 		c.mu.Unlock()
 	}()
+	ctx, end, ok := beginGeneratedTitle(c.home)
+	if !ok {
+		return titleUnavailable
+	}
+	defer end()
 	if model, err := readMultiplayerModel(c.home, s.id); err != nil || model != "" {
 		return titleNativeUnavailable
+	}
+	var expected string
+	if !c.fixture && s.rpc.titleCommand != "" {
+		c.nameMu.Lock()
+		observed := s.rpc.writeTitle(s.id, "", "observe", "", "")
+		c.nameMu.Unlock()
+		if observed.Outcome != "observed" {
+			return titleNativeUnavailable
+		}
+		expected = observed.NameID
 	}
 	before, ok := c.sessionName(s)
 	if !ok {
@@ -391,11 +407,17 @@ func (c *ConversationController) nameConversation(s *conversation, text string, 
 	if path != "" {
 		model = titleConversationModel(model, latestNativeModel(path, c.cfg.UID, s.id, s.cwd))
 	}
-	generate := func(text string) (string, error) { return c.generateTitle(text, model) }
+	generate := func(text string) (string, error) { return c.generateTitle(ctx, text, model) }
 	if c.fixture && c.titleGenerator != nil {
 		generate = c.titleGenerator
 	}
+	if ctx.Err() != nil {
+		return titleUnavailable
+	}
 	name, err := generate(text)
+	if ctx.Err() != nil {
+		return titleUnavailable
+	}
 	if err != nil {
 		// A later settled turn gets one new chance, not an immediate retry
 		// loop. Existing and explicitly chosen names are left alone.
@@ -416,6 +438,11 @@ func (c *ConversationController) nameConversation(s *conversation, text string, 
 	// below sees it before this write could replace it.
 	c.nameMu.Lock()
 	defer c.nameMu.Unlock()
+	preferencesLock.Lock()
+	defer preferencesLock.Unlock()
+	if ctx.Err() != nil || !legacyTitlesEnabled(c.home) {
+		return titleUnavailable
+	}
 	c.mu.Lock()
 	given := !explicit && s.automaticName != ours
 	c.mu.Unlock()
@@ -429,8 +456,19 @@ func (c *ConversationController) nameConversation(s *conversation, text string, 
 	if current != before {
 		return titleNativeChanged
 	}
-	accepted, err := s.rpc.request("set_session_name", name, 4*time.Second)
-	if err != nil || !accepted {
+	if !c.fixture && s.rpc.titleCommand != "" {
+		mode := "legacy"
+		if explicit {
+			mode = "legacy_explicit"
+		}
+		switch s.rpc.writeTitle(s.id, name, mode, "", expected).Outcome {
+		case "superseded":
+			return titleNativeChanged
+		case "set":
+		default:
+			return titleNameWriteFailed
+		}
+	} else if accepted, err := s.rpc.request("set_session_name", name, 4*time.Second); err != nil || !accepted {
 		return titleNameWriteFailed
 	}
 	c.mu.Lock()

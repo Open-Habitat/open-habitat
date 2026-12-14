@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/agent-title-set.schema.json",
+  "title": "agent-title-set",
+  "description": "POST /agent/v1/title for the verified current launch, when the agent-titles experiment is enabled. The native session name is unchanged on title_given.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "title", "outcome", "set_by", "idempotency_key"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "title": { "type": "string" },
+    "outcome": { "enum": ["set", "title_given"] },
+    "set_by": { "enum": ["agent", "person"], "description": "Unattributed native names are treated as the person's." },
+    "idempotency_key": { "$ref": "common.schema.json#/$defs/uuid" }
+  },
+  "if": { "properties": { "outcome": { "const": "set" } } },
+  "then": { "properties": { "set_by": { "const": "agent" }, "title": { "$ref": "#/$defs/title" } } },
+  "else": { "properties": { "set_by": { "const": "person" } } },
+  "$defs": {
+    "title": {
+      "type": "string", "minLength": 1, "maxLength": 160,
+      "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]*[^\\s\\u0000-\\u001f\\u007f])?$",
+      "description": "The daemon also enforces the 160 UTF-8 byte limit."
+    },
+    "request": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "idempotency_key"],
+      "properties": {
+        "title": { "$ref": "#/$defs/title" },
+        "idempotency_key": { "$ref": "common.schema.json#/$defs/uuid" }
+      }
+    }
+  }
+}

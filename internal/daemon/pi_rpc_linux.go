@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -38,6 +39,9 @@ var helpersContext string
 //go:embed multiplayer-context.md
 var multiplayerContext string
 
+//go:embed agent-title-context.md
+var agentTitleContext string
+
 // launchContext is the Open Habitat prompt section for a launch. Only a
 // conversation launch (create, resume, held) gets the helper recipe.
 func launchContext(home, launchWorkspace string) string {
@@ -45,8 +49,13 @@ func launchContext(home, launchWorkspace string) string {
 		return hostContext
 	}
 	text := hostContext + helpersContext
-	if p, err := readPreferences(home); err == nil && p.Experimental[MultiplayerFeature] {
-		text += multiplayerContext
+	if p, err := readPreferences(home); err == nil {
+		if p.Experimental[MultiplayerFeature] {
+			text += multiplayerContext
+		}
+		if p.Experimental[AgentTitlesFeature] {
+			text += agentTitleContext
+		}
 	}
 	return text
 }
@@ -98,7 +107,9 @@ type piRPC struct {
 	recapMu   sync.Mutex
 	recapNote *recapExtensionOutcome
 	// The rewind extension's answer (rewind-extension.mjs), the same way.
-	rewindNote *rewindOutcome
+	rewindNote   *rewindOutcome
+	titleCommand string
+	titleNote    nativeTitleOutcome // protected by recapMu, like the other extension results
 	// Why this daemon itself ended Pi's input, if it did: closing stdin
 	// makes Pi shut down, which the exit watcher otherwise only sees as an
 	// unasked end. The first cause wins (endInput).
@@ -302,6 +313,21 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	if !ok {
 		return nil, errors.New("process generation unavailable")
 	}
+	var titleCommand string
+	if launchWorkspace != "" {
+		// Use a per-launch command name so a typed slash command cannot
+		// accidentally take the daemon's native title path.
+		privateID, ok := uuid()
+		if !ok {
+			return nil, errors.New("title command unavailable")
+		}
+		titleCommand = nativeTitleCommandPrefix + privateID
+		titlePath := filepath.Join(processDir, "title-extension.mjs")
+		if err := os.WriteFile(titlePath, []byte("const titleCommand = "+strconv.Quote(titleCommand)+";\n"+titleExtension), 0400); err != nil {
+			return nil, err
+		}
+		cmd.Args = append(cmd.Args, "--extension", titlePath)
+	}
 	// Auxiliary native title workers hold ownership but are not controller
 	// launches. Only create/resume/held supply an explicit workspace context.
 	if launchWorkspace != "" {
@@ -348,6 +374,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	}
 	cmd.Stdout, cmd.Stdin = outW, inR
 	p := &piRPC{reloadManaged: managed != "", stderrDiagnostics: stderrDiagnostics, launched: time.Now().UnixMilli(), processWorkspace: cwd, processSocket: processSocket, processDir: processDir, processGeneration: generation, cmd: cmd, in: inW, out: outR, frames: make(chan json.RawMessage, 8), events: make(chan json.RawMessage, 128), eventsDrained: make(chan struct{}), done: make(chan struct{}), exited: make(chan struct{})}
+	p.titleCommand = titleCommand
 	if owner != nil {
 		p.processParentID = owner.id
 	}
@@ -459,7 +486,7 @@ func (p *piRPC) read() {
 			}
 		}
 		if envelope.Type == "extension_ui_request" {
-			if p.noteRecapOutcome(frame) || p.noteRewindOutcome(frame) {
+			if p.noteRecapOutcome(frame) || p.noteRewindOutcome(frame) || p.noteTitleOutcome(frame) {
 				continue
 			}
 			p.noteReceiptDialog(frame)

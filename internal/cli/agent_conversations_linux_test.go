@@ -173,6 +173,43 @@ func TestAgentConversationTitleRequest(t *testing.T) {
 	}
 }
 
+func TestAgentTitleSetCurrent(t *testing.T) {
+	const id = "00000000-0000-4000-8000-000000000001"
+	const key = "00000000-0000-4000-8000-000000000003"
+	args := []string{"title", "set", "--current", "--title", "Katsaus", "--idempotency-key", key}
+	t.Setenv("TASKFLEET_RUN_ID", "")
+	t.Setenv("OPEN_HABITAT_CONVERSATION_ID", "")
+	if _, err := parseConversationRequest(args); err == nil {
+		t.Fatal("title set without native launch context")
+	}
+	t.Setenv("OPEN_HABITAT_CONVERSATION_ID", "pi:"+id)
+	t.Setenv("OPEN_HABITAT_WORKSPACE_ID", "ws_example123")
+	t.Setenv("OPEN_HABITAT_LAUNCH_GENERATION", "00000000-0000-4000-8000-000000000002")
+	req, err := parseConversationRequest(args)
+	if err != nil || req.method != "POST" || !strings.HasPrefix(req.path, "/agent/v1/title?current=true&generation=") || !strings.Contains(req.path, "id=pi%3A"+id) || !strings.Contains(req.path, "workspace_id=ws_example123") || string(req.body) != `{"idempotency_key":"`+key+`","title":"Katsaus"}` {
+		t.Fatalf("current title request: %+v, %v", req, err)
+	}
+	if _, err := runConversationRequest(req, func(string, string, []byte) (json.RawMessage, error) {
+		return json.RawMessage(`{"schema_version":1,"title":"Oma otsikko","outcome":"title_given","set_by":"person","idempotency_key":"` + key + `"}`), nil
+	}); err != nil {
+		t.Fatalf("title_given should succeed: %v", err)
+	}
+	for _, bad := range [][]string{
+		append([]string{"title", "set"}, args[3:]...),
+		append(append([]string{}, args...), "--conversation", "pi:"+id),
+		{"title", "set", "--current", "--title", "Katsaus", "--idempotency-key", "wrong"},
+		{"title", "set", "--current", "--title", strings.Repeat("ä", 81), "--idempotency-key", key},
+	} {
+		if _, err := parseConversationRequest(bad); err == nil {
+			t.Fatalf("accepted %q", bad)
+		}
+	}
+	t.Setenv("TASKFLEET_RUN_ID", "01h00000000000000000000000")
+	if _, err := parseConversationRequest(args); err == nil {
+		t.Fatal("worker was allowed to use its conductor's launch tuple")
+	}
+}
+
 func TestAgentConversationNativeOperationFailure(t *testing.T) {
 	for _, action := range []string{"recap", "regenerate_title", "history_title", "name"} {
 		path := "/agent/v1/conversations/00000000-0000-4000-8000-000000000001/" + action

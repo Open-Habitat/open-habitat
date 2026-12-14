@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -133,7 +134,7 @@ func TestTitleModelUsesPinnedPiRuntimeWithSyntheticProvider(t *testing.T) {
 			answer.Store(tc.raw)
 			retryAnswer.Store(tc.retry)
 			attempt.Store(0)
-			title, err := c.generateTitle(tc.input, conversation)
+			title, err := c.generateTitle(context.Background(), tc.input, conversation)
 			if title != tc.want || (err != nil) != (tc.want == "") {
 				t.Fatalf("title %q, want %q: %v", title, tc.want, err)
 			}
@@ -150,7 +151,7 @@ func TestTitleModelUsesPinnedPiRuntimeWithSyntheticProvider(t *testing.T) {
 	answer.Store("Repository review")
 	retryAnswer.Store("Repository review")
 	attempt.Store(0)
-	if title, err := c.generateTitle("Review synthetic repository", conversation); title != "" || err != titleModelInvalid {
+	if title, err := c.generateTitle(context.Background(), "Review synthetic repository", conversation); title != "" || err != titleModelInvalid {
 		t.Fatalf("thinking-only output accepted: %q %v", title, err)
 	}
 	thinkingOnly.Store(false)
@@ -161,7 +162,7 @@ func TestTitleModelUsesPinnedPiRuntimeWithSyntheticProvider(t *testing.T) {
 	answer.Store(`{"title":"Repository review","fallback":"Code review"}`)
 	retryAnswer.Store(`{"title":"Repository review","fallback":"Code review"}`)
 	attempt.Store(0)
-	if title, err := c.generateTitle("Review synthetic repository", conversation); title != "" || err != titleModelInvalid || attempt.Load() != 2 {
+	if title, err := c.generateTitle(context.Background(), "Review synthetic repository", conversation); title != "" || err != titleModelInvalid || attempt.Load() != 2 {
 		t.Fatalf("token-limited answer accepted or misclassified: %q %v; calls=%d", title, err, attempt.Load())
 	}
 	// Keep an already generated complete phrase when the rewrite stalls. The
@@ -171,7 +172,7 @@ func TestTitleModelUsesPinnedPiRuntimeWithSyntheticProvider(t *testing.T) {
 	answer.Store(`{"title":"!!!","fallback":"Repositorion tarkistus"}`)
 	attempt.Store(0)
 	start := time.Now()
-	if title, err := c.generateTitle("Review synthetic repository", conversation); err != nil || title != "Repositorion tarkistus" || attempt.Load() != 2 {
+	if title, err := c.generateTitle(context.Background(), "Review synthetic repository", conversation); err != nil || title != "Repositorion tarkistus" || attempt.Load() != 2 {
 		t.Fatalf("lost complete fallback during stalled rewrite: %q %v; calls=%d", title, err, attempt.Load())
 	}
 	if time.Since(start) >= 15*time.Second {

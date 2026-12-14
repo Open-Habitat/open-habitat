@@ -740,6 +740,12 @@ export const settingsSections = [
         kw: ["iprally", "patentti", "patent", "prior art"],
         desc: "Patenttihaku omalla IPRally-tililläsi Integraatiot-sivulla.",
       },
+      {
+        id: "agent-titles",
+        label: "Agentti nimeää keskustelun",
+        kw: ["otsikko", "nimi", "nimeäminen", "title", "name", "rename"],
+        desc: "Keskustelun agentti antaa sille otsikon ilman erillistä mallikutsua.",
+      },
     ],
   },
   {

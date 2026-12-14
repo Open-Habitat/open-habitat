@@ -702,7 +702,12 @@ func applyPreferences(home string, change preferencesWrite) (accountPreferences,
 		}
 		value.Sound = &sound
 	}
-	return value, savePreferences(home, value)
+	err = savePreferences(home, value)
+	if change.Experimental[AgentTitlesFeature] {
+		// A failed directory sync does not undo a successful rename.
+		cancelGeneratedTitles(home)
+	}
+	return value, err
 }
 
 // rememberGitHubWorkflow records the opt-in when the person's explicit

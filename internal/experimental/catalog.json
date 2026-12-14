@@ -2,7 +2,8 @@
   "features": [
     { "id": "multiplayer", "landed": true },
     { "id": "workspace-header-c2a", "landed": true },
-    { "id": "iprally-connect", "landed": true }
+    { "id": "iprally-connect", "landed": true },
+    { "id": "agent-titles", "landed": true }
   ],
   "fi": {
     "features": {
@@ -29,6 +30,14 @@
         "shows": "IPRally-yhteyden tilan ja sen, mihin asti kirjautuminen on voimassa ja uusiutuuko se itsestään.",
         "needs": "IPRallyn Professional- tai Lite-lisenssi ja yrityksesi myöntämä MCP-käyttöoikeus. Tulokset ovat tutkimusaineistoa, eivät oikeudellinen arvio.",
         "caption": "IPRally"
+      },
+      "agent-titles": {
+        "name": "Agentti nimeää keskustelun",
+        "desc": "Keskustelun oma agentti antaa sille otsikon. Erillistä otsikkoa tekevää mallikutsua ei tehdä.",
+        "where": "Keskustelun yläosassa ja sivupalkissa.",
+        "shows": "Ennen otsikkoa näkyy ensimmäisen viestin alku. Itse antamasi nimi säilyy, ja voit vaihtaa sen kuten ennenkin.",
+        "needs": "Ohje tulee agentille, kun aloitat uuden keskustelun tai pysäytät ja käynnistät nykyisen uudelleen. Valinnan vaihtaminen ei nimeä vanhoja keskusteluja uudelleen.",
+        "caption": "Viikkoraportti"
       }
     },
     "picture": {
@@ -79,6 +88,14 @@
         "shows": "The IPRally connection's state, until when its sign-in lasts and whether it renews by itself.",
         "needs": "An IPRally Professional or Lite licence and MCP access granted by your company. Results are research material, not a legal opinion.",
         "caption": "IPRally"
+      },
+      "agent-titles": {
+        "name": "Let the agent title the conversation",
+        "desc": "The agent in the conversation gives it a title. No separate model call generates it.",
+        "where": "In the conversation header and sidebar.",
+        "shows": "Until there is a title, you see the start of the first message. Names you give stay in place, and you can still rename a conversation yourself.",
+        "needs": "The agent gets the instruction when you start a new conversation or stop and resume the current one. Changing the setting doesn't rename past conversations.",
+        "caption": "Weekly report"
       }
     },
     "picture": {

@@ -325,8 +325,17 @@ and pending question. Sessions started in a terminal can be read through
   is delivered or taken back with `queue delete --held`; `conversation
   show` lists it under `held` (the person's) or `held_others` (an agent's
   or a scheduled run's) and says why Pi did not start in `start_problem`.
-- `title create` and `recap create`/`recap show` may make model calls;
-  `state: failed` in a reply is not completion.
+- When your launch prompt says the agent-titles experiment is enabled, use
+  `title set --current --title 'A few words' --idempotency-key UUID --json`
+  once the first request makes sense, usually with the first reply. Use the
+  person's language; retitle only on a clear topic shift. `title_given` means
+  leave it alone. Do not name scheduled runs or workers. If the person asks
+  for a specific rename, use `conversation update --title` with the explicit
+  conversation and workspace IDs instead. `title set` calls no extra model;
+  retry a missing reply only with the same title and key in this launch.
+- `recap create`/`recap show` may make model calls; `state: failed` in a reply
+  is not completion. The legacy `title create` is only available outside the
+  agent-titles experiment; do not use it as a fallback for `title set`.
 - A `pending_question` is answered with `question answer --input-file -` and
   JSON `{"request_id":"…","value":…}` (true/false for a confirm, a string for
   input, one of the offered choices for a select), or dismissed with

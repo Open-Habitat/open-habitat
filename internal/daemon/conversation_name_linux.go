@@ -18,9 +18,8 @@ import (
 
 // nameByHand gives a conversation the person's own name. Pi writes it as its
 // session_info, the same native name a generated title or Pi's own /name
-// writes, so it shows wherever a title does. It wins over automatic titles
-// because those never replace a name this handle did not generate
-// (nameConversation); no record says who chose a name.
+// writes, so it shows wherever a title does. Tag the exact native name
+// entry as the person's; an unattributed name is also protected.
 //
 // A running Pi is told directly; one still starting writes it the moment it
 // is ready; a settled history uses Pi's SessionManager without starting an agent.
@@ -118,8 +117,11 @@ func (c *ConversationController) writeGivenName(s *conversation, name string) (t
 	if !live {
 		return titleControllerUnavailable, ""
 	}
-	accepted, err := s.rpc.request("set_session_name", name, 4*time.Second)
-	if err != nil || !accepted {
+	if !c.fixture && s.rpc.titleCommand != "" {
+		if s.rpc.writeTitle(s.id, name, "person", "", "").Outcome != "set" {
+			return titleNameWriteFailed, ""
+		}
+	} else if accepted, err := s.rpc.request("set_session_name", name, 4*time.Second); err != nil || !accepted {
 		return titleNameWriteFailed, ""
 	}
 	c.mu.Lock()

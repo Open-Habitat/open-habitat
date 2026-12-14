@@ -73,6 +73,20 @@ func TestAgentCurrentFencesAndDefaultDeny(t *testing.T) {
 	}
 	get("GET", current+"&uid=0", 400)
 	get("GET", current+"&id=pi:"+id, 400)
+	get("GET", AgentTitlePath, 404)
+	// Use the real own-UID listener. An inherited context from a replaced
+	// launch is not a title capability, even over that socket.
+	badTitle := titleSetRequest(id, "ws_example123", "00000000-0000-4000-8000-000000000003", "Example title", generation)
+	badTitle.URL.Scheme, badTitle.URL.Host, badTitle.RequestURI = "http", "unix", ""
+	res, err := client.Do(badTitle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 409 || !strings.Contains(string(body), "current_context_stale") {
+		t.Fatalf("title set with stale launch: %d %s", res.StatusCode, body)
+	}
 	close(exited)
 	get("GET", current, 409)
 	get("GET", AgentConversationPath+"?id=pi:"+id, 200)

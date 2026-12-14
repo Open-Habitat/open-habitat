@@ -3,20 +3,24 @@
 package daemon
 
 import (
+	"context"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
-	"time"
 )
 
 // Retitle a settled native history without granting terminal sessions browser
-// control. Pi alone appends the name; this temporary RPC child is never exposed
-// as a controllable conversation.
+// control. Only Pi's native writer appends a name.
 func (c *ConversationController) historyTitle(w http.ResponseWriter, r *http.Request, id string) {
 	// Model generation and the temporary Pi child can exceed the ordinary
 	// transport deadline; losing this reply would hide the native outcome.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
+	if !legacyTitlesEnabled(c.home) {
+		snapshotError(w, 409, "title_unavailable")
+		return
+	}
 	var in struct {
 		WorkspaceID string `json:"workspace_id"`
 	}
@@ -39,9 +43,17 @@ func (c *ConversationController) historyTitle(w http.ResponseWriter, r *http.Req
 }
 
 // nameHistory proves a settled history has no writer before naming it. A
-// manual name needs only Pi's session writer; generation keeps its RPC path.
+// legacy generation must re-establish that proof after the model returns.
 func (c *ConversationController) nameHistory(w http.ResponseWriter, r *http.Request, id, workspaceID, given string) {
+	var generation context.Context
 	if given == "" {
+		ctx, end, ok := beginGeneratedTitle(c.home)
+		if !ok {
+			snapshotError(w, 409, "title_unavailable")
+			return
+		}
+		defer end()
+		generation = ctx
 		if model, err := readMultiplayerModel(c.home, id); err != nil || model != "" {
 			snapshotError(w, 409, "title_unavailable")
 			return
@@ -131,7 +143,7 @@ func (c *ConversationController) nameHistory(w http.ResponseWriter, r *http.Requ
 			return
 		}
 		model := latestNativeModel(path, c.cfg.UID, id, cwd)
-		generate := func(text string) (string, error) { return c.generateTitle(text, model) }
+		generate := func(text string) (string, error) { return c.generateTitle(generation, text, model) }
 		if c.fixture {
 			if c.titleGenerator != nil {
 				generate = c.titleGenerator
@@ -141,7 +153,15 @@ func (c *ConversationController) nameHistory(w http.ResponseWriter, r *http.Requ
 		}
 		// Model generation does not write native state. Do it outside the global
 		// admission permit, then re-establish every precondition before Pi starts.
+		if generation.Err() != nil {
+			snapshotError(w, 409, "title_unavailable")
+			return
+		}
 		generated, err := generate(text)
+		if generation.Err() != nil {
+			snapshotError(w, 409, "title_unavailable")
+			return
+		}
 		if err != nil || !validTitle(generated) {
 			reason := titleModelInvalid
 			if err != nil {
@@ -199,7 +219,7 @@ func (c *ConversationController) nameHistory(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	var prefix []string
-	if given == "" || c.fixture {
+	if c.fixture {
 		prefix, err = c.piArgs()
 		if err != nil {
 			snapshotError(w, 503, "native_source_unavailable")
@@ -213,10 +233,18 @@ func (c *ConversationController) nameHistory(w http.ResponseWriter, r *http.Requ
 		snapshotError(w, 409, "control_uncertain")
 		return
 	}
-	if given != "" && !c.fixture {
-		c.mu.Unlock()
+	c.mu.Unlock()
+	if generation != nil {
+		preferencesLock.Lock()
+		defer preferencesLock.Unlock()
+		if generation.Err() != nil || !legacyTitlesEnabled(c.home) {
+			snapshotError(w, 409, "title_unavailable")
+			return
+		}
+	}
+	if !c.fixture {
 		if err := c.nameSettled(path, id, cwd, name, owner, ws); err != nil {
-			diagnostic.New(os.Stderr, "daemon").Warn("conversation_title", "outcome", "failed", "operation", "given", "reason", "name_write_failed")
+			diagnostic.New(os.Stderr, "daemon").Warn("conversation_title", "outcome", "failed", "operation", operation, "reason", "name_write_failed")
 			historyJSON(w, map[string]any{"schema_version": 1, "state": "failed", "reason": "name_write_failed"})
 			return
 		}
@@ -225,6 +253,12 @@ func (c *ConversationController) nameHistory(w http.ResponseWriter, r *http.Requ
 			cursor = c.journal.appendInvalidation("pi:" + id)
 		}
 		historyJSON(w, map[string]any{"schema_version": 1, "state": "done", "event_cursor": cursor})
+		return
+	}
+	c.mu.Lock()
+	if !c.admits(ws, cwd) {
+		c.mu.Unlock()
+		snapshotError(w, 409, "control_uncertain")
 		return
 	}
 	p, err := launchPiRPCSession(c.runtime.Node, prefix, c.home, cwd, []string{agentPath(c.home), "USER=" + c.cfg.Username}, owner, ws, path, "")

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -39,7 +40,7 @@ var terminalOnlyCommands = map[string]bool{"llama": true}
 func commandListView(source string, commands []piCommand) map[string]any {
 	list := make([]map[string]any, 0, len(commands))
 	for _, command := range commands {
-		if command.Source == "extension" && (command.Name == "oh-conversation-recap" || command.Name == piReloadCommand) {
+		if command.Source == "extension" && (command.Name == "oh-conversation-recap" || command.Name == piReloadCommand || strings.HasPrefix(command.Name, nativeTitleCommandPrefix)) {
 			continue // internal daemon commands are not composer entries
 		}
 		if len(list) >= maxPiCommands {

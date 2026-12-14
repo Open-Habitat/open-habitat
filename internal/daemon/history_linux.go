@@ -1065,51 +1065,56 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 // Snapshot discovery reads headers only. Read a bounded prefix for the first
 // prompt so navigation does not label every untitled native session alike.
 func firstPrompt(s nativeSession, uid int) string {
+	entry, text := firstNativeUser(s, uid)
+	text = scheduleblock.Strip(agentblock.Strip(replyblock.Strip(text)))
+	if skill, ok := projectUserSkill(entry.Message); ok {
+		text = skill.name
+		if skill.arguments != "" {
+			text += " · " + skill.arguments
+		}
+	}
+	return fallbackTitle(text)
+}
+
+func firstNativeUser(s nativeSession, uid int) (nativeEntry, string) {
 	if s.state != "readable" {
-		return ""
+		return nativeEntry{}, ""
 	}
 	before, err := os.Lstat(s.path)
 	if err != nil || !before.Mode().IsRegular() {
-		return ""
+		return nativeEntry{}, ""
 	}
 	if uid >= 0 {
 		owner, ok := fileOwner(before)
 		if !ok || owner != uid {
-			return ""
+			return nativeEntry{}, ""
 		}
 	}
 	f, err := os.Open(s.path)
 	if err != nil {
-		return ""
+		return nativeEntry{}, ""
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil || !os.SameFile(before, info) {
-		return ""
+		return nativeEntry{}, ""
 	}
 	scanner := bufio.NewScanner(io.LimitReader(f, 128<<10))
 	scanner.Buffer(make([]byte, 4096), 128<<10)
 	if !scanner.Scan() {
-		return ""
+		return nativeEntry{}, ""
 	} // header
 	for scanner.Scan() {
 		var entry nativeEntry
 		if json.Unmarshal(scanner.Bytes(), &entry) != nil {
-			return ""
+			return nativeEntry{}, ""
 		}
 		kind, text := nativeText(entry)
 		if kind == "user" && strings.TrimSpace(text) != "" {
-			text = scheduleblock.Strip(agentblock.Strip(replyblock.Strip(text)))
-			if skill, ok := projectUserSkill(entry.Message); ok {
-				text = skill.name
-				if skill.arguments != "" {
-					text += " · " + skill.arguments
-				}
-			}
-			return fallbackTitle(text)
+			return entry, text
 		}
 	}
-	return ""
+	return nativeEntry{}, ""
 }
 
 // nativeName reads Pi's latest session_info, including explicit empty names.

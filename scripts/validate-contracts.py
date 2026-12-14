@@ -87,6 +87,7 @@ checks = {
     "agent-conversation-list.json": "agent-conversation-list.schema.json",
     "agent-work.json": "agent-work.schema.json",
     "agent-message-sent.json": "agent-message-sent.schema.json",
+    "agent-title-set.json": "agent-title-set.schema.json",
 
     "workspace-git.json": "workspace-git.schema.json",
     "workspace-icon-suggestions.json": "workspace-icon-suggestions.schema.json",

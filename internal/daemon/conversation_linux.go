@@ -1566,6 +1566,10 @@ func (c *ConversationController) regenerateTitle(w http.ResponseWriter, r *http.
 	// The bounded model call (15s) and Pi write (4s) outlive the transport's
 	// ordinary 5s deadline. Keep the reply deliverable after native work.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
+	if !legacyTitlesEnabled(c.home) {
+		snapshotError(w, 409, "title_unavailable")
+		return
+	}
 	if r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
 		snapshotError(w, 400, "invalid_request")
 		return
@@ -1589,6 +1593,10 @@ func (c *ConversationController) regenerateTitle(w http.ResponseWriter, r *http.
 
 // titleLive generates a title through the conversation's running Pi.
 func (c *ConversationController) titleLive(w http.ResponseWriter, id string) {
+	if !legacyTitlesEnabled(c.home) {
+		snapshotError(w, 409, "title_unavailable")
+		return
+	}
 	c.mu.Lock()
 	s := c.sessions[id]
 	if s == nil {

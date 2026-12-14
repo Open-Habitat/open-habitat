@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -70,7 +71,7 @@ func TestTitleModelUsesShippedExtensionProvider(t *testing.T) {
 	home := t.TempDir()
 	c := &ConversationController{home: home, cfg: transport.Config{Username: "synthetic"}, runtime: &core.PiRuntimeConfig{Node: node, Entry: entry}}
 	for _, model := range []*piStartupChoice{nil, {Provider: "claude-bridge", Model: "fixture-opus"}} {
-		title, err := c.generateTitle("Review repository", model)
+		title, err := c.generateTitle(context.Background(), "Review repository", model)
 		if err != nil || title != "Repository review" {
 			t.Fatalf("extension-only title: %q %v", title, err)
 		}
@@ -91,7 +92,7 @@ func TestTitleModelUsesShippedExtensionProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, model := range []*piStartupChoice{nil, {Provider: "claude-bridge", Model: "fixture-opus"}} {
-		if title, err := c.generateTitle("Review repository", model); err != nil || title != "Repository review" {
+		if title, err := c.generateTitle(context.Background(), "Review repository", model); err != nil || title != "Repository review" {
 			t.Fatalf("native fallback: %q %v", title, err)
 		}
 	}
@@ -101,7 +102,7 @@ func TestTitleModelUsesShippedExtensionProvider(t *testing.T) {
 	if err := os.Remove(bridge); err != nil {
 		t.Fatal(err)
 	}
-	if title, err := c.generateTitle("Review repository", nil); title != "" || err != titleModelUnavailable {
+	if title, err := c.generateTitle(context.Background(), "Review repository", nil); title != "" || err != titleModelUnavailable {
 		t.Fatalf("missing bridge: %q %v", title, err)
 	}
 }

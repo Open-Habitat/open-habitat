@@ -121,7 +121,7 @@ func agentHandlerWithLogins(cfg transport.Config, controller *ConversationContro
 			controller.agentConversations(w, r)
 			return
 		}
-		if (r.Method != "GET" && !(r.Method == "POST" && (r.URL.Path == AgentNoticesPath || r.URL.Path == AgentModelsPath || r.URL.Path == AgentSectionPath || r.URL.Path == AgentRunsPath))) || r.URL.RawPath != "" || r.RequestURI != r.URL.RequestURI() {
+		if (r.Method != "GET" && !(r.Method == "POST" && (r.URL.Path == AgentNoticesPath || r.URL.Path == AgentModelsPath || r.URL.Path == AgentSectionPath || r.URL.Path == AgentTitlePath || r.URL.Path == AgentRunsPath))) || r.URL.RawPath != "" || r.RequestURI != r.URL.RequestURI() {
 			snapshotError(w, 404, "route_not_found")
 			return
 		}
@@ -134,6 +134,12 @@ func agentHandlerWithLogins(cfg transport.Config, controller *ConversationContro
 			servePiModels(w, r, pi)
 		case AgentNoticesPath:
 			controller.agentNotices(w, r)
+		case AgentTitlePath:
+			if r.Method != "POST" || controller == nil {
+				snapshotError(w, 404, "route_not_found")
+				return
+			}
+			controller.agentTitleSet(w, r)
 		case AgentSectionPath:
 			if r.Method != "POST" {
 				snapshotError(w, 404, "route_not_found")
