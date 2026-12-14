@@ -17,9 +17,24 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- Schedules show a timeline for a failed run. Acknowledge the notice without rerunning the task, changing its schedule or hiding a later failure. The failed run stays in the history.
+- **Experiment: Let the agent title the conversation.** The conversation's own agent can name it without a separate model call. Names you set yourself take precedence.
+- **Experiment: Conversation handoff.** An agent can offer a fresh conversation in the same workspace. Review the opening or continue in one click. The old conversation is archived after confirmation; earlier views and files remain accessible, and your draft stays unsent. Active workers and processes can prevent a handoff.
+- **Experiment for administrators: New server releases.** The notification bell can show newer published versions. View release details, snooze a notice until tomorrow or hide it for that release. This does not check host compatibility or install updates.
+
 ### Changed
 
+- Workspaces load faster on servers with many worker runs. Simultaneous refreshes no longer discard each other's cached Git information.
+- When you return to a long conversation, the sidebar selection, title and message field can appear before the transcript finishes rendering.
+- The integrations runtime now includes Tailscale 1.106.5.
+
 ### Fixed
+
+- New IPRally connections use dynamic client registration. If sign-in failed with “Unknown client” on the default connection, retry without removing it first.
+- An expired model sign-in now prompts you to reconnect instead of leaving an empty reply. Successful automatic retries clear stale usage-limit notices. If the limit still applies, the notice keeps the provider's reset time when available, including for Claude.
+- Opening a single-line reference in the editor highlights the line without interfering with the first drag to select text. Explicit multi-line selections still work.
+- The unread divider and jump target stay in sync when older history loads and messages regroup. The Finnish divider uses the singular for one read message.
+- The wait indicator no longer touches Explain. Restore stays in place during archiving, and late-arriving change summaries and worker buttons no longer shift the latest reply when you reopen a conversation.
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.18] - 2026-12-13
