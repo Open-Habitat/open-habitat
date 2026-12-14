@@ -82,7 +82,9 @@ export function ArchivedHelpers({
       });
     return () => controller.abort();
   }, [agent]);
-  if (result?.agent !== agent) return <p role="status">{t.loading}</p>;
+  // Do not insert a loading row and then remove it from under the stream.
+  // The inventory is supplementary; only render when it has rows to show.
+  if (result?.agent !== agent) return null;
   // A read that names no helper has nothing to show, whether or not it was
   // complete: a lone "could not be read" beside an ordinary conversation is
   // a question nobody can answer.

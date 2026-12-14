@@ -1616,9 +1616,25 @@ export function App() {
       archiveFocusPending.current = undefined;
     }
   }, [selectedId, location.search]);
-  const selectedAgent = snapshot?.agents.find(
-    (a) => a.agent_id === selectedAgentId,
-  );
+  const archiveCommand = (id?: string) =>
+    id ? mutations?.get<Agent["archive"]>(archiveKey(id)) : undefined;
+  const conversationAgent = (id?: string) => {
+    if (!id) return undefined;
+    const shown = snapshot?.agents.find((a) => a.agent_id === id);
+    // Undo still returns the rail row immediately. In the open conversation
+    // keep the read-only view until restore is known, so a refused write
+    // does not briefly replace the footer with a composer.
+    if (shown && archiveCommand(id)?.value === "active")
+      return { ...shown, archive: "archived" as const };
+    return shown;
+  };
+  const restoreBlock = (agent?: Agent) =>
+    agent?.history !== "readable" || !agent.observation_token
+      ? t.app.historyUnconfirmed
+      : !csrf || phase !== "authenticated"
+        ? t.app.restoreNeedsConnection
+        : undefined;
+  const selectedAgent = conversationAgent(selectedAgentId);
   const agentWorkspace = snapshot?.workspaces.find(
     (w) =>
       w.workspace_id === selectedAgent?.workspace_id &&
@@ -3093,8 +3109,15 @@ export function App() {
         notice?.seq === undoneSeq ? undefined : notice,
       );
   }, [undoneSeq, restoredElsewhere]);
+  // The departure notice (and its Undo) belongs outside the archived
+  // conversation. Reopening it should show only its own Restore controls,
+  // not a second action and a header that resizes as helper details arrive.
+  const viewingArchive =
+    archiveNotice?.id === activeId.current &&
+    (!!archiveWrite || archivedAgent?.archive === "archived");
   const archiveFeedback =
     archiveNotice &&
+    (!viewingArchive || !!archiveProblem) &&
     (!archiveNotice.problem ||
       archiveNotice.scopeRoute === `${location.pathname}${location.search}`) ? (
       <ArchiveNotice
@@ -3341,12 +3364,9 @@ export function App() {
         onLogin={onCurrentLogin}
         store={conversationStore}
         agent={selectedAgent}
-        restoreAvailable={
-          !!csrf &&
-          phase === "authenticated" &&
-          selectedAgent.history === "readable" &&
-          !!selectedAgent.observation_token
-        }
+        restoreBlockedReason={restoreBlock(selectedAgent)}
+        archiveBusy={!!archiveCommand(selectedAgentId)}
+        archiving={archiveCommand(selectedAgentId)?.value === "archived"}
         archiveNotice={
           archiveNotice?.placement === "foot" ? archiveFeedback : null
         }
@@ -3529,6 +3549,8 @@ export function App() {
                 : /^pi:[0-9a-fA-F-]{36}$/.test(route)
                   ? route
                   : undefined;
+              const archive = conversationAgent(id);
+              const pendingArchive = archiveCommand(id);
               // The view a conversation is created in stays its view once it
               // has an ID, so the field the person types in is not replaced.
               let viewKey: string | undefined;
@@ -3687,11 +3709,10 @@ export function App() {
                     }
                     onLogin={onCurrentLogin}
                     store={conversationStore}
-                    archive={
-                      id
-                        ? snapshot?.agents.find((a) => a.agent_id === id)
-                        : undefined
-                    }
+                    archive={archive}
+                    restoreBlockedReason={restoreBlock(archive)}
+                    archiveBusy={!!pendingArchive}
+                    archiving={pendingArchive?.value === "archived"}
                     onArchive={changeArchive}
                     archiveNotice={
                       archiveNotice?.placement === "foot"

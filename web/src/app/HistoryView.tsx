@@ -1951,8 +1951,9 @@ function HistoryViewContent({
   onTitleComplete,
   onRename,
   csrf,
-  restoreAvailable = false,
+  restoreBlockedReason,
   archiveBusy = false,
+  archiving = false,
 }: {
   agent: Agent;
   workspaceName: string;
@@ -1966,8 +1967,9 @@ function HistoryViewContent({
   onTitleComplete?: () => void;
   onRename?: (id: string, name: string) => Promise<void>;
   csrf?: string;
-  restoreAvailable?: boolean;
+  restoreBlockedReason?: string;
   archiveBusy?: boolean;
+  archiving?: boolean;
 }) {
   const openMachines = useOpenMachines();
   const agentMessageControls = useAgentMessageControls(store, agent.agent_id);
@@ -2412,16 +2414,12 @@ function HistoryViewContent({
           state: agent.archive ?? "unknown",
           empty:
             state === "empty" || (state === "ready" && entries.length === 0),
-          eligible:
-            agent.archive === "archived"
-              ? restoreAvailable
-              : mayWrite && !archiveBusy,
+          eligible: agent.archive === "archived" || mayWrite,
           busy: archiveBusy,
           blockedReason:
             agent.archive === "archived"
-              ? !restoreAvailable
-                ? txt.restoreUnavailable
-                : undefined
+              ? (restoreBlockedReason ??
+                (!onRestore ? txt.restoreUnavailable : undefined))
               : mayWrite
                 ? undefined
                 : blockedReason,
@@ -2507,11 +2505,11 @@ function HistoryViewContent({
           restoreReason={
             archiveAction({
               state: "archived",
-              eligible: restoreAvailable,
+              eligible: true,
               busy: archiveBusy,
-              blockedReason: restoreAvailable
-                ? undefined
-                : txt.restoreUnavailable,
+              blockedReason:
+                restoreBlockedReason ??
+                (!onRestore ? txt.restoreUnavailable : undefined),
               onArchive: () => {},
               onRestore: () => {},
             }).reason || undefined
@@ -2519,7 +2517,7 @@ function HistoryViewContent({
           onRestore={() => onRestore?.("foot")}
           notice={archiveNotice}
         >
-          <ArchivedHelpers agent={agent.agent_id} />
+          {archiving ? null : <ArchivedHelpers agent={agent.agent_id} />}
         </ArchivedFoot>
       ) : (
         <div className="ah-read-only-footer">

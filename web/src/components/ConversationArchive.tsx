@@ -4,7 +4,8 @@ import { formatDate, useLanguage, useText } from "../i18n";
 import { conversationArchiveText } from "../text/conversationArchive";
 import { ControlButton, LinkRow } from "./ControlElements";
 import { Icon } from "./Icon";
-import { Button, TextField } from "./Primitives";
+import { TextField } from "./Primitives";
+import { DisabledTooltipTrigger, QuickTooltip } from "./QuickTooltip";
 import { WorkerMark, type WorkerMarkKind } from "./WorkerMark";
 import "./ConversationArchive.css";
 import { factSeparator } from "../i18n/facts";
@@ -284,6 +285,18 @@ export function ArchivedFoot({
   const t = useText(conversationArchiveText);
   useLanguage();
   const at = archivedAt ? Date.parse(archivedAt) : Number.NaN;
+  const restore = (
+    <ControlButton
+      data-testid="archived-foot-restore"
+      size="row"
+      variant="primary"
+      isDisabled={!!restoreReason}
+      aria-description={restoreReason}
+      onPress={onRestore}
+    >
+      {t.foot.restore}
+    </ControlButton>
+  );
   return (
     <footer className="ah-archived-foot" data-testid="archived-foot">
       {notice}
@@ -306,18 +319,17 @@ export function ArchivedFoot({
       {children ? (
         <div className="ah-archived-foot-traces">{children}</div>
       ) : null}
-      <Button
-        data-testid="archived-foot-restore"
-        size="row"
-        variant="primary"
-        label={t.foot.restore}
-        onPress={onRestore}
-        availability={
-          restoreReason
-            ? { state: "disabled", reason: restoreReason }
-            : { state: "enabled" }
-        }
-      />
+      <div className="ah-archived-foot-action">
+        {restoreReason ? (
+          <QuickTooltip label={restoreReason}>
+            <DisabledTooltipTrigger label={t.foot.restore}>
+              {restore}
+            </DisabledTooltipTrigger>
+          </QuickTooltip>
+        ) : (
+          restore
+        )}
+      </div>
     </footer>
   );
 }

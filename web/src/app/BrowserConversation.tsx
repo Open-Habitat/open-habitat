@@ -378,7 +378,8 @@ function BrowserConversationContent({
   onRename,
   archiveBusy,
   closeBusy,
-  archiveAwaitingSnapshot,
+  archiving,
+  restoreBlockedReason,
   id,
   title,
   identity,
@@ -424,7 +425,8 @@ function BrowserConversationContent({
   onRename?: (id: string, name: string, workspaceId: string) => Promise<void>;
   archiveBusy?: boolean;
   closeBusy?: boolean;
-  archiveAwaitingSnapshot?: boolean;
+  archiving?: boolean;
+  restoreBlockedReason?: string;
   id?: string;
   title?: string;
   identity: string;
@@ -3195,20 +3197,23 @@ function BrowserConversationContent({
       !next &&
       !!current &&
       current.native_history !== "unavailable",
-    blockedReason: archiveAwaitingSnapshot
-      ? txt.awaitingArchive
-      : !archive
-        ? txt.loadingArchive
+    blockedReason: !archive
+      ? txt.loadingArchive
+      : archive.archive === "archived"
+        ? restoreBlockedReason
         : undelivered && current?.native_history === "missing"
           ? refusalReason("undelivered_messages")
           : undefined,
+    // Restoring only changes the archive mark. A late Pi status cannot
+    // disallow it; the host still checks the native history and observation.
     eligible:
-      !busy &&
-      !statusStale &&
-      !serverUnavailable &&
-      (current?.state === "idle" ||
-        (notRunningNow && !undelivered) ||
-        current?.continuation === "eligible"),
+      archive?.archive === "archived" ||
+      (!busy &&
+        !statusStale &&
+        !serverUnavailable &&
+        (current?.state === "idle" ||
+          (notRunningNow && !undelivered) ||
+          current?.continuation === "eligible")),
     busy: !!archiveBusy || !!closeBusy,
     onArchive: () => {
       if (archive) void onArchive?.(archive, true);
@@ -4414,7 +4419,7 @@ function BrowserConversationContent({
                 onRestore={() => void onArchive?.(archive, false, "foot")}
                 notice={archiveNotice}
               >
-                {id ? <ArchivedHelpers agent={id} /> : null}
+                {id && !archiving ? <ArchivedHelpers agent={id} /> : null}
               </ArchivedFoot>
             ) : view !== "opened" || controlled ? (
               <>
