@@ -1,0 +1,130 @@
+main {
+  max-width: 1004px;
+  margin: auto;
+  padding: 54px 36px 110px;
+}
+.phone-heading {
+  display: none;
+}
+/* The catalog compares metered prices, but neither synthetic route uses a key. */
+.subscriptions-only .md-desc {
+  display: none;
+}
+.s-page .subscription {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--ah-s4);
+  flex-wrap: wrap;
+}
+.subscription .ig-mark {
+  width: 36px;
+  height: 36px;
+  font-size: var(--ah-size-body);
+}
+.connected,
+.pair-summary button,
+.phone-heading {
+  align-items: center;
+  gap: var(--ah-s2);
+  font: 600 var(--ah-size-ui) var(--ah-font);
+  color: var(--ah-accent-ink);
+}
+.connected {
+  display: inline-flex;
+  margin-left: auto;
+  font-size: var(--ah-size-meta);
+}
+.connected svg,
+.pair-summary svg,
+.phone-heading svg {
+  width: 16px;
+  height: 16px;
+}
+.s-row.inline-pair {
+  align-items: start;
+}
+.inline-pair .md-row:has(.ig-mark) {
+  grid-template-columns: 18px auto 1fr;
+}
+.inline-pair .md-row:not(:has(.ig-mark)) span {
+  grid-column: 2 / -1;
+}
+.inline-pair .md-row {
+  min-width: 0;
+}
+.inline-pair .md-rows {
+  min-width: min(100%, 274px);
+}
+.inline-pair .s-desc {
+  display: block;
+}
+.pair-summary {
+  padding: 0 14px 12px;
+  display: grid;
+  justify-items: start;
+  gap: var(--ah-s1);
+}
+.pair-summary button {
+  display: inline-flex;
+  cursor: pointer;
+  background: none;
+  padding: 0;
+  border: 0;
+  min-height: var(--ah-control-row);
+}
+.pair-summary button:hover {
+  text-decoration: underline;
+}
+.dm-pop [data-ah-primitive="segmented"] {
+  margin-bottom: var(--ah-s4);
+}
+.clear {
+  margin-top: var(--ah-s2);
+}
+.dm-pop.md-pop {
+  max-height: min(65vh, 570px);
+  overflow: auto;
+}
+@media (max-width: 800px) {
+  main {
+    padding: 18px 18px 104px;
+  }
+  .phone-heading {
+    display: flex;
+    max-width: 400px;
+    margin: auto;
+    height: 44px;
+    padding-inline: 20px;
+    gap: var(--ah-s5);
+    border-bottom: 1px solid var(--ah-line);
+    color: var(--ah-ink);
+  }
+  .phone-heading svg:last-child {
+    margin-left: auto;
+  }
+  .s-page .s-back {
+    font: 600 var(--ah-size-ui) var(--ah-font);
+    color: var(--ah-muted);
+    min-height: var(--ah-control-row);
+  }
+}
+@media (max-width: 760px) {
+  .dm-pop.md-pop {
+    max-height: min(82dvh, calc(100dvh - 78px));
+  }
+}
+@container settings-main (max-width: 520px) {
+  .s-row.inline-pair {
+    grid-template-columns: 1fr;
+  }
+  .s-page .subscription {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--ah-s2) var(--ah-s4);
+  }
+  .subscription .connected {
+    grid-column: 2;
+    margin-left: 0;
+  }
+}
