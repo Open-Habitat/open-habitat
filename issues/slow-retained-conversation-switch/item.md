@@ -2,13 +2,21 @@
 created: 2026-12-14
 updated: 2026-12-14
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: chat
 source_ref: chat:rail-switch-latency
 lane: conversation-switch
 lane_seq: 1
 preparation: ready
+closed: 2026-12-14
+commits:
+- hash: 8b3a83b2e
+  summary: show retained selection before mounting history
+- hash: 58ecb5c64
+  summary: reuse saved-message time formatters
+- hash: 85743e79b
+  summary: verify reading position after the transcript commits
 ---
 
 # Selecting a retained tool-heavy conversation delays even the rail and header feedback
