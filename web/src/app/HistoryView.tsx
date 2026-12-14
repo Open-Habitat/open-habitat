@@ -91,6 +91,7 @@ import { nameRefused } from "./namingRefusal";
 import { useNewConversationAsk } from "./newConversationAsk";
 import { sshTarget } from "./ownMachines";
 import { OwnMachineUseProvider, useOpenMachines } from "./ownMachineUse";
+import { providerLimitResetDescription } from "./providerLimitReset";
 import { RewindContext, RewindEntryRow } from "./rewindView";
 import { ScheduleChangeLine, ScheduledRunLine } from "./ScheduleLines";
 import { SpinoffProvider } from "./SpinoffConversation";
@@ -140,11 +141,6 @@ export function ProviderLimitNotice({
     provider && Object.hasOwn(modelTxt.routes, provider)
       ? modelTxt.routes[provider as keyof typeof modelTxt.routes]
       : provider;
-  const at = limit.resets_at ? new Date(limit.resets_at) : undefined;
-  const reset =
-    at && !Number.isNaN(at.valueOf())
-      ? formatDate(at, { dateStyle: "medium", timeStyle: "short" })
-      : limit.reset_clock;
   if (limit.warning) {
     const { percent, window } = limit.warning;
     return (
@@ -163,7 +159,7 @@ export function ProviderLimitNotice({
     <InlineNotice
       data-testid="provider-limit"
       title={route ? txt.providerLimit(route) : txt.unknownProviderLimit}
-      description={reset ? txt.providerLimitReset(reset) : undefined}
+      description={providerLimitResetDescription(limit)}
       tone="warning"
     />
   );

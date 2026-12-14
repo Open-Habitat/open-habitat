@@ -26,6 +26,12 @@ const mcp = (method, params, id) => control({ subtype: 'mcp_message', server_nam
 const stream = event => send({ type: 'stream_event', event, parent_tool_use_id: null, uuid: randomUUID(), session_id: session });
 
 async function turn() {
+  if (process.env.FAKE_CLAUDE_REJECTION) {
+    const resetsAt = process.env.FAKE_CLAUDE_RESET ? Number(process.env.FAKE_CLAUDE_RESET) : undefined;
+    send({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour', resetsAt }, uuid: randomUUID(), session_id: session });
+    send({ type: 'result', subtype: 'success', is_error: true, duration_ms: 1, duration_api_ms: 1, num_turns: 1, result: 'Synthetic quota error', session_id: session, total_cost_usd: 0, usage: { input_tokens: 0, output_tokens: 0 }, uuid: randomUUID() });
+    return;
+  }
   if (process.env.FAKE_CLAUDE_WARNING_RESET) {
     send({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed_warning', utilization: 0.84, rateLimitType: 'seven_day', resetsAt: Number(process.env.FAKE_CLAUDE_WARNING_RESET) }, uuid: randomUUID(), session_id: session });
   }

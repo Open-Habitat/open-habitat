@@ -94,7 +94,9 @@ const usageWarningFrame = (fragment: {
   kind: string;
   payload?: Record<string, unknown>;
 }) =>
-  fragment.kind === "extension.visible" && !!fragment.payload?.provider_limit;
+  fragment.kind === "extension.visible" &&
+  !!(fragment.payload?.provider_limit as HistoryEntry["provider_limit"])
+    ?.warning;
 
 export function parseConversationEvent(raw: string): ConversationEvent {
   // SSE is bounded by bytes, not UTF-16 code units. A non-ASCII frame can
@@ -542,23 +544,16 @@ export function provisionalItems(turn: LiveTurn) {
       extensions.delete(key);
       if (!event.payload.clear) {
         extensions.set(key, items.length);
+        const providerLimit = event.payload
+          .provider_limit as HistoryEntry["provider_limit"];
         items.push({
           id: `live-extension-${key}`,
-          // The Claude bridge warns through Pi's UI before Pi saves its
-          // failed assistant message. This is a notice about the turn,
-          // not agent work. The native projection replaces it at settlement.
-          kind:
-            usageWarningFrame(event) ||
-            (event.payload.method === "notify" &&
-              /^Claude subscription rate limit reached \([a-z0-9_]+\) — resets at /i.test(
-                event.payload.text as string,
-              ))
-              ? "provider-limit"
-              : "extension",
+          // A terminal notice can arrive before Pi saves the failed reply.
+          // The saved assistant entry supersedes the live notice.
+          kind: providerLimit ? "provider-limit" : "extension",
           name: key,
           text: (event.payload.text as string | undefined) ?? "",
-          providerLimit: event.payload
-            .provider_limit as HistoryEntry["provider_limit"],
+          providerLimit,
           entryKey: usageWarningFrame(event)
             ? (event.payload.key as string)
             : undefined,

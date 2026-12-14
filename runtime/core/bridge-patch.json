@@ -23,5 +23,20 @@
     "path": "pi-claude-bridge/src/index.ts",
     "old": "\t\t\t\tif (rose || info.surpassedThreshold !== queryCtx.lastRateLimitWarnThreshold) {",
     "new": "\t\t\t\tconst recorded = globalThis[Symbol.for(\"open-habitat.usage-warning\")]?.(\"claude-bridge\", info.rateLimitType, Number.isFinite(info.utilization) && info.utilization >= 0 && info.utilization <= 1 ? percent : undefined, info.resetsAt);\n\t\t\t\tif (!recorded && (rose || info.surpassedThreshold !== queryCtx.lastRateLimitWarnThreshold)) {"
+  },
+  {
+    "path": "pi-claude-bridge/src/index.ts",
+    "old": "/** Name a failure as a rate limit when a rejection preceded it.",
+    "new": "function rateLimitResetInstant(seconds?: number): string | undefined {\n\t// Keep the SDK's Unix timestamp intact until the reader can localize it.\n\treturn seconds !== undefined && Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 253402300799\n\t\t? new Date(seconds * 1000).toISOString()\n\t\t: undefined;\n}\n\n/** Name a failure as a rate limit when a rejection preceded it."
+  },
+  {
+    "path": "pi-claude-bridge/src/index.ts",
+    "old": "\tconst resets = rejection.resetsAt ? ` — resets ${new Date(rejection.resetsAt * 1000).toLocaleTimeString()}` : \"\"; // resetsAt: Unix seconds (unit undocumented in the SDK; observed)",
+    "new": "\tconst instant = rateLimitResetInstant(rejection.resetsAt);\n\tconst resets = instant ? ` — resets ${instant}` : \"\";"
+  },
+  {
+    "path": "pi-claude-bridge/src/index.ts",
+    "old": "const resetsAt = info.resetsAt ? new Date(info.resetsAt * 1000).toLocaleTimeString() : undefined;",
+    "new": "const resetsAt = rateLimitResetInstant(info.resetsAt);"
   }
 ]

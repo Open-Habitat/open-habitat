@@ -15,6 +15,8 @@ func TestNativeProviderLimit(t *testing.T) {
 	}{
 		{"bridge thinking", `"provider":"claude-bridge","stopReason":"stop","content":[{"type":"thinking","thinking":"You've hit your limit · resets 4pm (America/Los_Angeles)"}]`, &providerLimit{Provider: "claude-bridge", ResetClock: "4pm (America/Los_Angeles)"}},
 		{"bridge terminal error", `"provider":"claude-bridge","stopReason":"error","errorMessage":"Claude quota exceeded — rate limit (five_hour) — resets 4:00:00 PM: synthetic-secret"`, &providerLimit{Provider: "claude-bridge", ResetClock: "4:00:00 PM"}},
+		{"bridge terminal instant", `"provider":"claude-bridge","stopReason":"error","errorMessage":"Claude quota exceeded — rate limit (five_hour) — resets 2026-12-13T23:15:00.000Z: synthetic-secret"`, &providerLimit{Provider: "claude-bridge", ResetsAt: "2026-12-13T23:15:00Z"}},
+		{"absolute block reset supersedes clock-only error", `"provider":"claude-bridge","stopReason":"error","errorMessage":"Claude quota exceeded — rate limit (five_hour) — resets 12:15:00 AM: synthetic-secret","content":[{"type":"text","text":"You've hit your limit · resets 2026-12-14T00:15:00.125+14:00"}]`, &providerLimit{Provider: "claude-bridge", ResetsAt: "2026-12-14T00:15:00.125+14:00"}},
 		{"synthetic text adds reset missing from error", `"provider":"claude-bridge","stopReason":"error","errorMessage":"rate_limit_error synthetic-secret","content":[{"type":"text","text":"You're out of extra usage · resets 6:30pm"}]`, &providerLimit{Provider: "claude-bridge", ResetClock: "6:30pm"}},
 		{"codex relative reset", `"provider":"openai-codex","stopReason":"error","errorMessage":"You have hit your ChatGPT usage limit (plus plan). Try again in ~403 min.","content":[]`, &providerLimit{Provider: "openai-codex", ResetsAt: "2026-09-22T20:43:00Z"}},
 		{"codex structured reset", `"provider":"openai-codex","stopReason":"error","errorMessage":"429 {\"error\":{\"type\":\"usage_limit_reached\",\"resets_at\":1790096400,\"detail\":\"synthetic-secret\"}}"`, &providerLimit{Provider: "openai-codex", ResetsAt: "2026-09-22T17:00:00Z"}},
@@ -41,6 +43,29 @@ func TestNativeProviderLimit(t *testing.T) {
 				if strings.Contains(string(b), "synthetic-secret") {
 					t.Fatal("raw provider error reached browser")
 				}
+			}
+		})
+	}
+}
+
+func TestBridgeProviderLimitNotification(t *testing.T) {
+	const prefix = "Claude subscription rate limit reached (five_hour) — "
+	for _, tc := range []struct {
+		message string
+		want    *providerLimit
+	}{
+		{"resets at 2026-12-13T23:15:00.000Z", &providerLimit{Provider: "claude-bridge", ResetsAt: "2026-12-13T23:15:00Z"}},
+		{"resets at 12:00:00\u202fAM (Etc/GMT+8)", &providerLimit{Provider: "claude-bridge", ResetClock: "12:00:00 AM (Etc/GMT+8)"}},
+		{"resets at 12:00 PM (UTC+05:30)", &providerLimit{Provider: "claude-bridge", ResetClock: "12:00 PM (UTC+05:30)"}},
+		{"resets at 7:00:00 AM (Invalid/Zone)", &providerLimit{Provider: "claude-bridge", ResetClock: "7:00:00 AM"}},
+		{"resets at unknown", &providerLimit{Provider: "claude-bridge"}},
+		{"resets at 2026-02-29T01:15:00Z", &providerLimit{Provider: "claude-bridge"}},
+		{"requests are now billed to Extra Usage until 2026-12-13T23:15:00Z", nil},
+	} {
+		t.Run(tc.message, func(t *testing.T) {
+			got := bridgeProviderLimitNotification(prefix + tc.message)
+			if (got == nil) != (tc.want == nil) || got != nil && *got != *tc.want {
+				t.Fatalf("provider limit = %+v, want %+v", got, tc.want)
 			}
 		})
 	}

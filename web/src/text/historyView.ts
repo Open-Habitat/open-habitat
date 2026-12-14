@@ -15,6 +15,10 @@ const fi = {
   providerLimit: (route: string) => `Käyttöraja täyttyi: ${route}`,
   unknownProviderLimit: "Tekoälypalvelun käyttöraja täyttyi",
   providerLimitReset: (at: string) => `Käyttöraja nollautuu: ${at}`,
+  providerLimitClockReset: (time: string, zone?: string) =>
+    zone
+      ? `Käyttöraja nollautuu klo ${time} (${zone}). Päivämäärä ei ole tiedossa.`
+      : `Käyttöraja nollautuu klo ${time}. Päivämäärä ja aikavyöhyke eivät ole tiedossa.`,
   providerUsageWarning: (route: string, window: string, percent: number) =>
     `${route} · ${window} · ${percent} % käyttörajasta käytetty`,
   usageWindow: (window: string) =>
@@ -113,6 +117,10 @@ export const historyViewText = catalog(fi, {
   providerLimit: (route) => `Usage limit reached: ${route}`,
   unknownProviderLimit: "The AI provider’s usage limit was reached",
   providerLimitReset: (at) => `Usage limit resets: ${at}`,
+  providerLimitClockReset: (time, zone) =>
+    zone
+      ? `Usage limit resets at ${time} (${zone}). The date is unknown.`
+      : `Usage limit resets at ${time}. The date and time zone are unknown.`,
   providerUsageWarning: (route, window, percent) =>
     `${route} · ${window} · ${percent}% of usage limit used`,
   usageWindow: (window) =>

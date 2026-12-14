@@ -523,10 +523,14 @@ describe("typed live Pi projection", () => {
     expect(turn.finishedTools?.get("call1")).toEqual(timing);
   });
   it("promotes a Claude quota notification, but retires it at the saved reply", () => {
+    const limit = {
+      provider: "claude-bridge",
+      resets_at: "2026-12-13T23:15:00Z",
+    };
     const notice = {
       method: "notify",
       key: "quota-reached",
-      text: "Claude subscription rate limit reached (five_hour) — resets at 4:00:00 PM",
+      provider_limit: limit,
       clear: false,
     };
     const live = applyTurnEvent(
@@ -534,8 +538,8 @@ describe("typed live Pi projection", () => {
       parse(1, "extension.visible", notice),
       agent,
     ).turn;
-    expect(provisionalItems(live).map((item) => item.kind)).toEqual([
-      "provider-limit",
+    expect(provisionalItems(live)).toMatchObject([
+      { kind: "provider-limit", providerLimit: limit },
     ]);
     const saved = applyTurnEvent(
       live,
@@ -543,19 +547,13 @@ describe("typed live Pi projection", () => {
         entry_key: "native-1",
         entry_kind: "assistant",
         stop_reason: "error",
-        provider_limit: {
-          provider: "claude-bridge",
-          reset_clock: "4:00:00 PM",
-        },
+        provider_limit: limit,
         content: { media_type: "text/plain", text: "", complete: true },
       }),
       agent,
     );
     expect(provisionalItems(saved.turn)).toEqual([]);
-    expect(saved.entry?.provider_limit).toEqual({
-      provider: "claude-bridge",
-      reset_clock: "4:00:00 PM",
-    });
+    expect(saved.entry?.provider_limit).toEqual(limit);
   });
   it("joins a usage warning only to its own native entry, not an earlier assistant entry", () => {
     const limit = {

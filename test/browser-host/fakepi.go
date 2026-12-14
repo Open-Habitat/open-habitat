@@ -821,12 +821,7 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "agent_settled", "aborted": false})
 		return
 	}
-	if prompt == "synthetic-usage-warning" {
-		emit(map[string]any{"type": "turn_start"})
-		emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "thinking_delta", "contentIndex": 0, "delta": "Synthetic reasoning"}})
-		warning := map[string]any{"type": "custom", "customType": "oh-provider-usage-warning", "data": map[string]any{"provider": "claude-bridge", "window": "seven_day", "percent": 84}}
-		s.append(warning)
-		emit(map[string]any{"type": "entry_appended", "entry": warning})
+	holdProviderNotice := func() {
 		if visualHold {
 			deadline := time.Now().Add(30 * time.Second)
 			for time.Now().Before(deadline) {
@@ -836,6 +831,14 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 				}
 			}
 		}
+	}
+	if prompt == "synthetic-usage-warning" {
+		emit(map[string]any{"type": "turn_start"})
+		emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "thinking_delta", "contentIndex": 0, "delta": "Synthetic reasoning"}})
+		warning := map[string]any{"type": "custom", "customType": "oh-provider-usage-warning", "data": map[string]any{"provider": "claude-bridge", "window": "seven_day", "percent": 84}}
+		s.append(warning)
+		emit(map[string]any{"type": "entry_appended", "entry": warning})
+		holdProviderNotice()
 		entry := message("assistant", []map[string]any{{"type": "thinking", "thinking": "Synthetic reasoning"}, {"type": "text", "text": "Synthetic answer"}}, map[string]any{"provider": "claude-bridge", "model": "synthetic", "stopReason": "stop"})
 		s.append(entry)
 		emit(map[string]any{"type": "message_end", "message": entry["message"]})
@@ -856,10 +859,17 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "agent_settled", "aborted": false})
 		return
 	}
-	if prompt == "synthetic-provider-limit-error" {
+	if prompt == "synthetic-provider-limit-error" || prompt == "synthetic-provider-limit-instant" {
+		reset := "4:00:00 PM"
+		if prompt == "synthetic-provider-limit-instant" {
+			reset = "2026-12-13T23:15:00.000Z"
+		}
+		emit(map[string]any{"type": "turn_start"})
+		emit(map[string]any{"type": "extension_ui_request", "id": "quota-notify", "method": "notify", "notifyType": "warning", "message": "Claude subscription rate limit reached (five_hour) — resets at " + reset})
+		holdProviderNotice()
 		entry := message("assistant", []map[string]any{}, map[string]any{
 			"provider": "claude-bridge", "model": "synthetic", "stopReason": "error",
-			"errorMessage": "Claude quota exceeded — rate limit (five_hour) — resets 4:00:00 PM: synthetic quota error",
+			"errorMessage": "Claude quota exceeded — rate limit (five_hour) — resets " + reset + ": synthetic quota error",
 		})
 		s.append(entry)
 		emit(map[string]any{"type": "message_end", "message": entry["message"]})

@@ -64,8 +64,10 @@ var (
 	// first-party wording that can also appear in saved assistant content.
 	limitNotice       = regexp.MustCompile(`(?i)^(?:(?:you(?:'ve| have) (?:hit|reached) your (?:usage )?limit|you're out of extra usage|(?:usage|rate) limit (?:reached|exceeded)|claude subscription rate limit reached \([a-z0-9_]{1,32}\)|quota exceeded)(?:[.!]|\s*[·—-]\s*resets?\s+(?:at\s+)?(?:\d.+|unknown))?|you have hit your chatgpt usage limit(?: \([a-z0-9 _-]{1,24} plan\))?\.(?: try again in ~\d{1,6} min\.)?)$`)
 	limitResetUnix    = regexp.MustCompile(`"resets_at"\s*:\s*([1-9][0-9]{9})\s*[,}]`)
-	limitResetISO     = regexp.MustCompile(`(?i)\bresets?(?: at)?\s+(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d))`)
-	limitResetClock   = regexp.MustCompile(`(?i)\bresets?(?: at)?\s+((?:[01]?\d|2[0-3])(?:[:.][0-5]\d(?:[:.][0-5]\d)?)?[ \t]?(?:am|pm)\b|(?:[01]?\d|2[0-3])[:.][0-5]\d(?:[:.][0-5]\d)?\b)(?:\s*\(([A-Za-z][A-Za-z_+-]*(?:/[A-Za-z][A-Za-z_+-]*){0,2})\))?`)
+	limitResetISO     = regexp.MustCompile(`(?i:\bresets?(?: at)?)\s+(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))\b`)
+	limitResetClock   = regexp.MustCompile(`(?i)\bresets?(?: at)?\s+((?:0?[1-9]|1[0-2])(?:[:.][0-5]\d(?:[:.][0-5]\d)?)?[ \t]?(?:am|pm)\b|(?:[01]?\d|2[0-3])[:.][0-5]\d(?:[:.][0-5]\d)?\b)(?:\s*\(([A-Za-z0-9_+:/-]{1,40})\))?`)
+	limitClockOffset  = regexp.MustCompile(`^(?:UTC|GMT)?[+-](?:[01]\d|2[0-3]):[0-5]\d$`)
+	bridgeLimitNotify = regexp.MustCompile(`(?i)^Claude subscription rate limit reached \([a-z0-9_]{1,32}\) — resets at `)
 	limitClockSpacing = strings.NewReplacer("\u00a0", " ", "\u202f", " ")
 	limitRetryMinutes = regexp.MustCompile(`(?i)\btry again in ~(\d{1,6}) min\.`)
 	limitUltraReset   = regexp.MustCompile(`(?i)\bresets in (?:(\d{1,4})d (\d{1,2})h|(\d{1,4})h (\d{1,2})m|(\d{1,4})m)\b`)
@@ -75,6 +77,14 @@ func providerLimitNotice(text string) bool {
 	text = strings.TrimSpace(text)
 	return len(text) <= 256 && !strings.ContainsAny(text, "\r\n") &&
 		limitNotice.MatchString(strings.ReplaceAll(strings.Trim(text, "*"), "’", "'"))
+}
+
+// Extra Usage notifications are not terminal notices: the turn can proceed.
+func bridgeProviderLimitNotification(text string) *providerLimit {
+	if !bridgeLimitNotify.MatchString(text) {
+		return nil
+	}
+	return parseProviderLimit("claude-bridge", text, "", false)
 }
 
 func parseProviderLimit(provider, text, timestamp string, failure bool) *providerLimit {
@@ -90,13 +100,13 @@ func parseProviderLimit(provider, text, timestamp string, failure bool) *provide
 		seconds, _ := strconv.ParseInt(m[1], 10, 64)
 		out.ResetsAt = time.Unix(seconds, 0).UTC().Format(time.RFC3339)
 	} else if m := limitResetISO.FindStringSubmatch(text); m != nil {
-		if at, err := time.Parse(time.RFC3339, m[1]); err == nil {
-			out.ResetsAt = at.UTC().Format(time.RFC3339)
+		if at, err := time.Parse(time.RFC3339, m[1]); err == nil && at.Year() > 0 {
+			out.ResetsAt = at.Format(time.RFC3339Nano)
 		}
 	} else if m := limitResetClock.FindStringSubmatch(limitClockSpacing.Replace(text)); m != nil {
 		out.ResetClock = strings.Join(strings.Fields(m[1]), " ")
-		if zone := m[2]; zone != "" && len(zone) <= 40 {
-			if _, err := time.LoadLocation(zone); err == nil {
+		if zone := m[2]; zone != "" && zone != "Local" {
+			if _, err := time.LoadLocation(zone); err == nil || limitClockOffset.MatchString(zone) {
 				out.ResetClock += " (" + zone + ")"
 			}
 		}

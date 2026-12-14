@@ -1,7 +1,11 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
 
-test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
+test.use({
+  baseURL: hostOrigin,
+  ignoreHTTPSErrors: true,
+  timezoneId: "Europe/Helsinki",
+});
 
 test.beforeEach(async ({ page }) => {
   await page.request.get("/fixture/conversations-reset");
@@ -24,7 +28,7 @@ test("a provider limit in thinking is visible from the live journal and after re
     const turn = page.getByTestId("agent-turn").last();
     await expect(turn.getByTestId("provider-limit")).toBeVisible();
     await expect(turn.getByTestId("provider-limit")).toContainText(
-      "4pm (America/Los_Angeles)",
+      "klo 16.00 (America/Los_Angeles). Päivämäärä ei ole tiedossa.",
     );
     await expect(turn.getByTestId("history-stage-toggle")).toHaveAttribute(
       "aria-expanded",
@@ -75,7 +79,9 @@ for (const width of [1440, 320]) {
       const warning = turn.getByTestId("provider-limit");
       await expect(reply).toBeVisible();
       await expect(warning).toContainText("Käyttöraja täyttyi: Claude-tilaus");
-      await expect(warning).toContainText("4:00:00 PM");
+      await expect(warning).toContainText(
+        "klo 16.00. Päivämäärä ja aikavyöhyke eivät ole tiedossa.",
+      );
       const card = await reply.boundingBox();
       const notice = await warning.boundingBox();
       if (!card || !notice) throw new Error("Missing failed turn geometry");
@@ -103,6 +109,34 @@ for (const width of [1440, 320]) {
     await expect(send).toBeEnabled();
   });
 }
+
+test("the absolute reset survives the live notice, failed reply and reload", async ({
+  page,
+}) => {
+  await page.request.get("/fixture/scenario?value=pi-visual-hold");
+  await page
+    .getByTestId("message-input")
+    .fill("synthetic-provider-limit-instant");
+  const turn = page.getByTestId("agent-turn").last();
+  const warning = turn.getByTestId("provider-limit");
+  const failed = turn.locator('[data-reply-role="failed"]');
+  const expected = "Käyttöraja nollautuu: 14.12.2026 klo 1.15 UTC+2";
+  try {
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    await expect(warning).toContainText(expected);
+    await expect(failed).toHaveCount(0);
+  } finally {
+    await page.request.get("/fixture/scenario?value=ready");
+  }
+  await expect(failed).toBeVisible();
+  await expect(warning).toHaveCount(1);
+  await expect(warning).toContainText(expected);
+  await page.reload();
+  await expect(warning).toContainText(expected);
+});
 
 test("an approaching limit is visible on the running turn and stays visible after reload", async ({
   page,

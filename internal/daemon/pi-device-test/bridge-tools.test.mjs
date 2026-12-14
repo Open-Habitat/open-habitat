@@ -61,7 +61,8 @@ async function launch(t, f, sessionId = randomUUID()) {
     env: { HOME: f.root, PATH: process.env.PATH, PI_CODING_AGENT_DIR: f.agent, CLAUDE_CONFIG_DIR: join(f.root, 'claude-config'), PI_OFFLINE: '1',
       FIXTURE_URL: 'http://127.0.0.1:9/v1', MARK_FILE: f.marks, HOSTILE_LOG: f.hostile, FAKE_CLAUDE_LOG: f.log, OH_PROCESS_SOCKET: socket,
       OPEN_HABITAT_CONVERSATION_ID: `pi:${sessionId}`, OPEN_HABITAT_LAUNCH_GENERATION: generation,
-      ...(f.warningReset ? { FAKE_CLAUDE_WARNING_RESET: String(f.warningReset) } : {}) },
+      ...(f.warningReset ? { FAKE_CLAUDE_WARNING_RESET: String(f.warningReset) } : {}),
+      ...(f.rejection ? { FAKE_CLAUDE_REJECTION: '1', FAKE_CLAUDE_RESET: f.rejection.reset ?? '' } : {}) },
   });
   const closed = new Promise(r => child.on('close', r));
   t.after(async () => { child.kill('SIGKILL'); await closed; });
@@ -156,6 +157,20 @@ test('Claude warning is appended before the reply, and not repeated after restar
   await turn(pi);
   assert.deepEqual(pi.events.filter(warning), []);
 });
+
+for (const reset of ['1797203700', '', '1797203700000']) {
+  test(`Claude rejection preserves valid SDK reset seconds (${reset || 'missing'}) in both native paths`, async t => {
+    const f = await setup(t);
+    f.rejection = { reset };
+    const pi = await launch(t, f);
+    pi.child.stdin.write(JSON.stringify({ type: 'prompt', message: 'Synthetic rejection.' }) + '\n');
+    const notice = await pi.until(e => e.type === 'extension_ui_request' && e.message?.startsWith('Claude subscription rate limit reached'), 'rejection notice');
+    const error = await pi.until(e => e.type === 'message_end' && e.message?.stopReason === 'error', 'failed assistant reply');
+    const instant = reset === '1797203700' ? new Date(Number(reset) * 1000).toISOString() : undefined;
+    assert.equal(notice.message, `Claude subscription rate limit reached (five_hour) — resets at ${instant ?? 'unknown'}`);
+    assert.equal(error.message.errorMessage, `Claude quota exceeded — rate limit (five_hour)${instant ? ` — resets ${instant}` : ''}: Synthetic quota error`);
+  });
+}
 
 function checkPrompt(log, model) {
   const prompt = log.filter(l => l.prompt).at(-1)?.prompt;

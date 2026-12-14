@@ -410,7 +410,13 @@ func (c *ConversationController) drain(s *conversation) {
 									if q.Method == "setWidget" {
 										text = strings.Join(q.WidgetLines, "\n")
 									}
-									c.journal.progress("pi:"+s.id, "extension.visible", map[string]any{"method": q.Method, "key": key, "text": liveText(text), "clear": text == ""})
+									payload := map[string]any{"method": q.Method, "key": key, "clear": text == ""}
+									if limit := bridgeProviderLimitNotification(text); q.Method == "notify" && limit != nil {
+										payload["provider_limit"] = limit
+									} else {
+										payload["text"] = liveText(text)
+									}
+									c.journal.progress("pi:"+s.id, "extension.visible", payload)
 								}
 							}
 						}
