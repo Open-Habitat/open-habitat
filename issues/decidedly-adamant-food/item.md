@@ -1,8 +1,8 @@
 ---
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m9ptgzpbn227xnrpkzc899pb/review-finding:since-away-frozen-row-keys
@@ -15,6 +15,7 @@ assessment_classification: CONFIRMED
 assessment_outcome: SPIN_OFF
 review_severity: P2
 review_target: web/src/app/useNewSinceAway.ts
+preparation: ready
 ---
 
 # Loading older history can strand the unread divider and jump
