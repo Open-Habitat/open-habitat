@@ -80,6 +80,32 @@ func TestCustomMessageEmptyContentIsNotAVisibleCard(t *testing.T) {
 	}
 }
 
+func TestExpiredProviderTokenInHistoryPageAndJournal(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "session.jsonl")
+	data := `{"type":"session","version":3,"id":"11111111-1111-4111-8111-111111111111","cwd":"/synthetic"}
+{"type":"message","id":"expired","parentId":null,"message":{"role":"assistant","provider":"openai-codex","stopReason":"error","content":[],"errorMessage":"Your authentication token has expired. Please try refreshing it."}}
+`
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	j := newEventJournal()
+	const agent = "pi:11111111-1111-4111-8111-111111111111"
+	page := readNativeWindow(path, -1, "", 1)
+	if page.state != "readable" || len(page.entries) != 1 {
+		t.Fatalf("history page: %+v", page)
+	}
+	j.nativeEntry(agent, page.entries[0])
+	pageWire, err := json.Marshal(page.entries[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, wire := range [][]byte{pageWire, j.frames[0]} {
+		if !strings.Contains(string(wire), `"refused_by":"openai-codex"`) || strings.Contains(string(wire), "authentication token") {
+			t.Fatalf("expected only typed sign-in refusal: %s", wire)
+		}
+	}
+}
+
 // A stopped turn is marked from its native record. Only the AbortError of a
 // cancelled request turns Pi's "error" into an abort; any other model error
 // stays a failure, and its text never reaches the entry.

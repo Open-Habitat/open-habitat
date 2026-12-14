@@ -2114,6 +2114,12 @@ func modelAuthFailure(text string) bool {
 			return reply.Error.Code == 401 || reply.Error.Code == 403
 		}
 	}
+	// Some providers report expiry without an HTTP status. Match an
+	// authentication-token diagnostic, not expiry of arbitrary resources.
+	switch strings.ToLower(body) {
+	case "your authentication token has expired.", "your authentication token has expired. please try refreshing it.":
+		return true
+	}
 	lower := strings.ToLower(text)
 	status := providerHTTPStatus(text)
 	return status == "401" || status == "403" || strings.Contains(lower, "unauthorized") || strings.Contains(lower, "authentication failed") || strings.Contains(lower, "failed to authenticate") || strings.Contains(lower, "sign-in is no longer valid") || strings.Contains(lower, "invalid api key") || strings.Contains(lower, "invalid_api_key")

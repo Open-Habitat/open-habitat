@@ -30,6 +30,11 @@ func TestModelAuthFailureIsFixedAndNativeReadsDoNotProbeStatus(t *testing.T) {
 		{`got status: RESOURCE_EXHAUSTED. {"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"retry in 38.403s"}}`, false},
 		{`got status: UNAUTHENTICATED. {"error":{"code":401,"status":"UNAUTHENTICATED"}}`, true},
 		{"network timeout", false},
+		{"Your authentication token has expired. Please try refreshing it.", true},
+		{" Your authentication token has expired. ", true},
+		{"Your request has expired. Please try refreshing it.", false},
+		{"The tool's authentication token has expired.", false},
+		{"Your token limit has expired.", false},
 		{"Failed to authenticate: OAuth session expired and could not be refreshed", true}, {"Invalid API key · Fix external API key", true},
 		{`529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`, false},
 	} {
@@ -69,10 +74,10 @@ func TestPiAuthErrorScrubsNativeFrame(t *testing.T) {
 	rpc := &piRPC{events: make(chan json.RawMessage, 2)}
 	s := &conversation{id: id, rpc: rpc, state: "idle", events: []json.RawMessage{}}
 	c := &ConversationController{sessions: map[string]*conversation{id: s}, journal: newEventJournal()}
-	rpc.events <- []byte(`{"type":"message_end","message":{"role":"assistant","stopReason":"error","errorMessage":"401 Unauthorized token=synthetic-secret"}}`)
+	rpc.events <- []byte(`{"type":"message_end","message":{"role":"assistant","provider":"openai-codex","stopReason":"error","content":[],"errorMessage":"Your authentication token has expired. Please try refreshing it.","diagnostic":"synthetic-secret"}}`)
 	close(rpc.events)
 	c.drain(s)
-	if s.authError != "pi_auth_failed" || len(s.events) != 1 || strings.Contains(string(s.events[0]), "synthetic-secret") {
+	if s.authError != "pi_auth_failed" || len(s.events) != 1 || strings.Contains(string(s.events[0]), "synthetic-secret") || strings.Contains(string(s.events[0]), "authentication token") {
 		t.Fatalf("model failure leaked native error or lost fixed code: %q", s.authError)
 	}
 }

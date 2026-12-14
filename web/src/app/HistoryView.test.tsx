@@ -1306,6 +1306,25 @@ it("says a refused sign-in in one short row, without the provider's words", () =
   expect(view.container.textContent).not.toContain("OAuth session");
 });
 
+it("shows sign-in guidance even for an empty ChatGPT reply", () => {
+  const failed: HistoryEntry = {
+    ...entry,
+    kind: "assistant",
+    stop_reason: "error",
+    refused_by: "openai-codex",
+    content: { media_type: "text/plain", text: "", complete: true },
+    blocks: [],
+  };
+  render(
+    timelineItems([failed]).map((item) => (
+      <div key={item.id}>{item.content}</div>
+    )),
+  );
+  expect(screen.getByTestId("turn-short").textContent).toBe(
+    "ChatGPT-kirjautuminen on vanhentunut. Viestiäsi ei käsitelty.",
+  );
+});
+
 it("names a damaged bridge transcript in a failed turn instead of an empty failure", () => {
   const failed: HistoryEntry = {
     ...entry,
