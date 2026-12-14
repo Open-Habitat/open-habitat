@@ -12,7 +12,14 @@ Suosittelen **Ohjetta**. Kiintiön kohdalla näkee heti, kannattaako vaihtaa mal
 
 Vaihda suuntaa painikkeilla, numeroilla 1–3 tai nuolilla. Esimerkki aloittaa valitun tilanteen alusta. Uusi epäonnistuminen siirtää ajan tiistaiaamuun: kiintiö on vielä lopussa, mutta seuraava ajo on nyt keskiviikkona, uusiutumisen jälkeen. Kuittaa poistaa huomautuksen ja vähentää huomiolukua, ei korjaa virhettä eikä käynnistä ajoa. Ajot säilyttää molemmat virheet. Kun syy on tuntematon, avaa sieltä Ajon keskustelu. Alusta palauttaa maanantain kiintiötilanteen. Kaikki tiedot ovat esimerkkejä, kaikki muutokset paikallisia.
 
-## Mikä tiedetään nyt?
+## Tuotantoon valittu suunta
+
+**2 Aikajana.** Huomautus tulee ajastuksen tietoihin ennen mallivalintaa ja
+ajastuksen ohjetta. Syy näkyy otsikossa ja tunnetut ajankohdat aikajärjestyksessä.
+Kuittaus poistaa ajon huomautuksen, mutta Ajot näyttää tuloksen edelleen
+epäonnistuneena ilman erillistä kuittausmerkintää.
+
+## Mitä prototyyppi tiesi ennen toteutusta?
 
 - `contracts/v1/agent-schedule.schema.json`: ajon tila ja aika, mahdollinen syykoodi, keskustelutunniste ja ajolle ratkaistu mallipari sekä ajastuksen aikavyöhyke ja seuraava ajo. Ajastuksen tämänhetkinen mallivalinta ei todista aiemman ajon mallia. Joillakin koodeilla (esimerkiksi `workspace_missing`) on täsmällinen selitys jo nyt.
 - `internal/daemon/schedule_runs_linux.go`: `runOutcome` palauttaa vuoron virheestä `turn_error`. Se ei kerro, että kiintiö loppui. `web/src/text/schedules.ts` mainitsee kiintiön vain esimerkkinä. Keskusteluun voi ohjata, kun ajolla on `agent_id`.
