@@ -2,13 +2,17 @@
 created: 2026-12-14
 updated: 2026-12-14
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9sn7dnnqsczb7mh1wxy8ben/report:editor-text-selection
 originating_run: 01m9sn7dnnqsczb7mh1wxy8ben
 originating_run_kind: spinoff
 preparation: ready
+closed: 2026-12-14
+commits:
+- hash: 89d639bcc
+  summary: leave single-line link targets unselected
 ---
 
 # First drag after following an editor line link drags the whole line instead of selecting characters
@@ -32,8 +36,13 @@ Plain paragraphs in Markdown Preview selected characters by mouse drag and words
 
 The most useful detail to ask for is **the action immediately before the failed selection**: was the text opened via a line link and already highlighted, or did the first selection drag start in unselected text? If it was unselected, ask for the view and the browser/device and gesture used.
 
-## Expected behavior and regression check
+## Acceptance Criteria
 
-In editable source, an ordinary drag should select arbitrary characters and a double-click should select a word. Opening a line link should still reveal and identify its target without making the first drag over that target behave as a drag of preselected text. A narrow fix would be to put the caret at the linked line rather than creating a nonempty selection for a single-line reference. Keep scrolling and focus behavior, use a non-selection marker if needed, and check explicit range links separately rather than disabling drag-and-drop globally.
+- [x] A single-line link brings the target into view and identifies it without selecting text; explicit multi-line range links still select their range.
+- [x] In the preview-first browser regression, the first drag without a clearing click selects exact characters on both a multi-sentence line and a wrapped line without changing the buffer. Word double-click, Shift-arrow selection and the ordinary click-to-source path still work.
 
-Extend the existing preview-first line-link browser check in `web/tests/browser-editor.spec.ts`. Use multiple sentences on one logical line and a long wrapped sentence. After following each link, assert that the target is visible, then drag inside a word **without an intervening click**. Check exact selected text after mouseup and confirm the source buffer did not change. Check double-click and Shift+arrows in source, and retain the ordinary click-to-source path.
+## Resolution
+
+### 2026-12-14T09:04:42Z · @issuectl
+
+The regression reproduced before the change and passed afterward in Chromium and WebKit. See result.md for verification and scope.
