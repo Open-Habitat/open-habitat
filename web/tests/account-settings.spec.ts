@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { Request, Response } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
@@ -688,7 +689,7 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
 });
 
 /** Tekoäly's quick choice opens the key dialog for that provider. */
-async function addKey(page: Page, provider: string, key: string) {
+async function openKey(page: Page, provider: string) {
   await page
     .getByRole("button")
     .and(
@@ -697,6 +698,12 @@ async function addKey(page: Page, provider: string, key: string) {
       ),
     )
     .click();
+}
+async function addKey(page: Page, provider: string, key: string) {
+  await openKey(page, provider);
+  return saveKey(page, provider, key);
+}
+async function saveKey(page: Page, provider: string, key: string) {
   const dialog = page
     .getByRole("dialog")
     .and(page.getByTestId("api-key-dialog"));
@@ -711,6 +718,112 @@ async function addKey(page: Page, provider: string, key: string) {
   );
   return row;
 }
+// The gate retains reporter output, not page captures. Inspect only the
+// pre-save view on failure; never collect a body, URL, or credential value.
+const geminiTest = test.extend<{ geminiQuickClicked: () => void }>({
+  geminiQuickClicked: async ({ page }, use, testInfo) => {
+    const reads = new Map<
+      Request,
+      {
+        read: "serverAI" | "credentials";
+        status?: number;
+        end?: "finished" | "cancelled" | "failed";
+      }
+    >();
+    const start = (req: Request) => {
+      if (req.method() !== "GET" || reads.size >= 8) return;
+      const url = new URL(req.url());
+      if (url.origin !== host) return;
+      const read =
+        url.pathname === "/api/v1/server/ai-settings"
+          ? "serverAI"
+          : url.pathname === "/api/v1/pi/credentials"
+            ? "credentials"
+            : undefined;
+      if (read) reads.set(req, { read });
+    };
+    const response = (res: Response) => {
+      const entry = reads.get(res.request());
+      if (entry) entry.status = res.status();
+    };
+    const finish = (req: Request) => {
+      const entry = reads.get(req);
+      if (entry) entry.end = "finished";
+    };
+    const fail = (req: Request) => {
+      const entry = reads.get(req);
+      if (entry)
+        entry.end =
+          req.failure()?.errorText === "net::ERR_ABORTED"
+            ? "cancelled"
+            : "failed";
+    };
+    const stop = () => {
+      page.off("request", start);
+      page.off("response", response);
+      page.off("requestfinished", finish);
+      page.off("requestfailed", fail);
+    };
+    page.on("request", start);
+    page.on("response", response);
+    page.on("requestfinished", finish);
+    page.on("requestfailed", fail);
+    let clicked = false;
+    await use(() => {
+      clicked = true;
+      stop();
+    });
+    stop();
+    if (clicked || testInfo.status === testInfo.expectedStatus) return;
+    const path = new URL(page.url()).pathname;
+    const route =
+      path === "/settings/ai"
+        ? "ai"
+        : path === "/settings"
+          ? "settings"
+          : path.startsWith("/settings/")
+            ? "other-settings"
+            : "outside-settings";
+    const view = await page
+      .locator("body")
+      .evaluate(
+        (body) => {
+          const has = (id: string) =>
+            !!body.querySelector(`[data-testid="${id}"]`);
+          const quick = body.querySelector<HTMLButtonElement>(
+            'button[data-testid="ai-quick-gemini"]',
+          );
+          return {
+            signedInMenu: has("account-menu-trigger"),
+            settingsMenuOpen: has("menu-settings"),
+            aiSection: has("settings-section-tekoaly"),
+            keysRendered: has("ai-offers-key"),
+            readRetry: has("ai-connections-retry"),
+            googleKeyRow: has("api-key-row-google"),
+            quick: !!quick,
+            quickHidden:
+              !!quick &&
+              (!!quick.closest(
+                '[aria-hidden="true"], [inert], details:not([open])',
+              ) ||
+                !quick.getClientRects().length ||
+                getComputedStyle(quick).visibility !== "visible"),
+            quickDisabled: !!(
+              quick?.matches(":disabled") ||
+              quick?.closest('[aria-disabled="true"]')
+            ),
+          };
+        },
+        undefined,
+        { timeout: 1000 },
+      )
+      .catch(() => null);
+    console.error(
+      `Gemini pre-save: ${JSON.stringify({ route, reads: [...reads.values()], view })}`,
+    );
+  },
+});
+
 test.describe("credential settings", () => {
   // Request bodies must not enter trace artifacts, even with synthetic keys.
   test("@account-settings native key add, suffix, provider switch and confirmed removal", async ({
@@ -779,25 +892,28 @@ test.describe("credential settings", () => {
     await expect(page.getByTestId("ai-quick-openai")).toBeVisible();
   });
 
-  test("@account-settings saving a Google key enables Gemini models", async ({
-    page,
-  }) => {
-    await login(page);
-    await settings(page);
-    const key = `AQ.${"synthetic".repeat(4)}gem1`;
-    await addKey(page, "google", key);
-    const credentials = await (
-      await page.request.get("/api/v1/pi/credentials")
-    ).json();
-    expect(credentials.google).toEqual({ present: true, suffix: "gem1" });
-    expect(JSON.stringify(credentials).includes(key)).toBe(false);
-    await openDefaultModel(page);
-    await expect(
-      page
-        .getByRole("radio")
-        .and(page.getByTestId("model-google-gemini-4-argon")),
-    ).toBeVisible();
-  });
+  geminiTest(
+    "@account-settings saving a Google key enables Gemini models",
+    async ({ page, geminiQuickClicked }) => {
+      await login(page);
+      await settings(page);
+      await openKey(page, "google");
+      geminiQuickClicked();
+      const key = `AQ.${"synthetic".repeat(4)}gem1`;
+      await saveKey(page, "google", key);
+      const credentials = await (
+        await page.request.get("/api/v1/pi/credentials")
+      ).json();
+      expect(credentials.google).toEqual({ present: true, suffix: "gem1" });
+      expect(JSON.stringify(credentials).includes(key)).toBe(false);
+      await openDefaultModel(page);
+      await expect(
+        page
+          .getByRole("radio")
+          .and(page.getByTestId("model-google-gemini-4-argon")),
+      ).toBeVisible();
+    },
+  );
 
   test("@account-settings an existing Google AI Ultra sign-in can finish and brings the Gemini models", async ({
     page,
