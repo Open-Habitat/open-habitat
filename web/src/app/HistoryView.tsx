@@ -1430,10 +1430,12 @@ export function savedTimeline(
     id: string;
     kind: string;
     content: React.ReactNode;
-    /** Stable native key for the return divider. */
+    /** Native key of the rendered timeline row. */
     awayEntry?: string;
     /** Latest history entry represented by a grouped row. */
     awayThrough?: string;
+    /** Native entries owned by the row, not a contiguous history range. */
+    awayMembers?: readonly string[];
     /** The last message in a turn, distinct from its trailing tool results. */
     messageThrough?: string;
     /** This turn carries the live part of the running turn. */
@@ -1592,17 +1594,20 @@ export function savedTimeline(
     // A turn counts once, but results and outgoing letters sit at their
     // call, not at their later native position. Include them in its extent.
     let through = lastEntry;
+    const members = group.map((entry) => entry.entry_key);
     for (const entry of drawn) {
       for (const block of entry.blocks ?? []) {
         const result =
           block.type === "toolCall" && block.tool_call_id
             ? results.get(block.tool_call_id)
             : undefined;
-        if (
-          result &&
-          (nativeOrder.get(result) ?? -1) > (nativeOrder.get(through) ?? -1)
-        )
-          through = result;
+        if (result) {
+          members.push(result.entry_key);
+          if (
+            (nativeOrder.get(result) ?? -1) > (nativeOrder.get(through) ?? -1)
+          )
+            through = result;
+        }
       }
     }
     items.push({
@@ -1610,6 +1615,7 @@ export function savedTimeline(
       kind: "assistant",
       awayEntry: group[0].entry_key,
       awayThrough: through.entry_key,
+      awayMembers: members,
       messageThrough: group.findLast((entry) => entry.kind === "assistant")
         ?.entry_key,
       live: merged || undefined,

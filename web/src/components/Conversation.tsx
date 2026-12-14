@@ -51,7 +51,8 @@ export function ConversationTimeline({
   sinceAway?: {
     first?: string;
     total: number;
-    remaining: string[];
+    remaining: number;
+    unreadRows: ReadonlySet<string>;
     dividerSeen: boolean;
     belowCount: number;
     jump: () => void;
@@ -123,14 +124,14 @@ export function ConversationTimeline({
                 data-kind="since-away"
                 data-testid="new-since-away-divider"
               >
-                {txt.sinceAway(sinceAway.total, sinceAway.remaining.length)}
+                {txt.sinceAway(sinceAway.total, sinceAway.remaining)}
               </li>
             ) : null}
             <li
               data-kind={item.kind}
               data-away-entry={sinceAway ? item.awayEntry : undefined}
               data-away-unread={
-                item.awayEntry && sinceAway?.remaining.includes(item.awayEntry)
+                item.awayEntry && sinceAway?.unreadRows.has(item.awayEntry)
                   ? ""
                   : undefined
               }

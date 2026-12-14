@@ -111,7 +111,8 @@ describe("conversation v2 presentation", () => {
           sinceAway={{
             first: "old",
             total: 1,
-            remaining: ["old"],
+            remaining: 1,
+            unreadRows: new Set(["old"]),
             dividerSeen: true,
             belowCount: 0,
             jump: noop,

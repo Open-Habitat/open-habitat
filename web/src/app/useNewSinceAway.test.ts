@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { timelineItems } from "./HistoryView";
 import type { HistoryEntry } from "./history";
-import { advanceProgress, unreadAfter } from "./useNewSinceAway";
+import { advanceProgress, projectVisit, unreadAfter } from "./useNewSinceAway";
 
 const before = "2026-01-01T10:00:00Z";
 const after = "2026-01-01T10:01:00Z";
@@ -125,6 +125,50 @@ describe("return unread checkpoint", () => {
         entries,
       ),
     ).toEqual({ checkpoint: "hidden", seen: [] });
+  });
+
+  it("projects opening rows onto their native owners without absorbing live arrivals", () => {
+    const call: HistoryEntry = {
+      ...entry("call"),
+      blocks: ["first", "second", "live"].map((id) => ({
+        type: "toolCall",
+        tool_call_id: id,
+      })),
+    };
+    const result = (id: string) => ({ ...entry(id, "tool"), tool_call_id: id });
+    const opening = [
+      mark,
+      result("first"),
+      entry("prompt", "user"),
+      result("second"),
+    ];
+    const batch = new Map(
+      unreadAfter(opening, mark.entry_key, timelineItems(opening)).map(
+        ({ key, through }) => [key, through],
+      ),
+    );
+    const current = [call, ...opening, result("live"), entry("new-reply")];
+    expect([...projectVisit(batch, timelineItems(current))]).toEqual([
+      ["call", ["first", "second"]],
+      ["prompt", ["prompt"]],
+    ]);
+  });
+
+  it("keeps the opening mark on its turn when a refresh omits the last result", () => {
+    const call: HistoryEntry = {
+      ...entry("call"),
+      blocks: [{ type: "toolCall", tool_call_id: "send" }],
+    };
+    const result = { ...entry("result", "tool"), tool_call_id: "send" };
+    const opening = [mark, call, result];
+    const batch = new Map(
+      unreadAfter(opening, mark.entry_key, timelineItems(opening)).map(
+        ({ key, through }) => [key, through],
+      ),
+    );
+    expect([...projectVisit(batch, timelineItems([mark, call]))]).toEqual([
+      ["call", ["call"]],
+    ]);
   });
 
   it("does not mark a regrouped turn from its already seen last result alone", () => {

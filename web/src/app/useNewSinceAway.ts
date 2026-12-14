@@ -9,7 +9,11 @@ import type { HistoryEntry } from "./history";
 import { isReadingIntro } from "./useReadingPosition";
 import { useViewOfferAvailability } from "./ViewHost";
 
-type TimelineRow = { awayEntry?: string; awayThrough?: string };
+type TimelineRow = {
+  awayEntry?: string;
+  awayThrough?: string;
+  awayMembers?: readonly string[];
+};
 type UnreadRow = { key: string; through: string; index: number };
 
 /** Use native history order, not creation timestamps: the checkpoint names
@@ -48,10 +52,34 @@ type Progress = { checkpoint: string; seen: RowVersion[]; end?: string };
 type Visit = {
   scope: string;
   visibility: number;
-  rows: UnreadRow[];
+  batch: ReadonlyMap<string, string>;
   read: ReadonlySet<string>;
-  openingRow?: string;
+  openingEntry?: string;
 };
+
+// Several opening rows can now belong to one turn. Match actual members,
+// not the native range between the turn's first and last entries.
+export function projectVisit(
+  batch: ReadonlyMap<string, string> | undefined,
+  timeline: readonly TimelineRow[],
+) {
+  const projected = new Map<string, string[]>();
+  if (!batch?.size) return projected;
+  const owners = new Map<string, string>();
+  for (const { awayEntry, awayMembers } of timeline) {
+    if (!awayEntry) continue;
+    for (const key of awayMembers ?? [awayEntry]) owners.set(key, awayEntry);
+  }
+  for (const [key, through] of batch) {
+    // Keep the row's start when a live refresh drops its trailing result.
+    const owner = owners.get(key) ?? owners.get(through);
+    if (!owner) continue;
+    const members = projected.get(owner);
+    if (members) members.push(key);
+    else projected.set(owner, [key]);
+  }
+  return projected;
+}
 
 // Both boundaries matter: an older page can regroup an orphan result
 // into a turn, and new results can extend a turn without changing its key.
@@ -173,23 +201,32 @@ export function useNewSinceAway({
   const progress = useRef<Progress | undefined>(undefined);
   // Live rerenders rebuild the timeline array; they should not restart dwell.
   const committedTimeline = useRef(timeline);
-  useLayoutEffect(() => {
-    committedTimeline.current = timeline;
-  });
+  const committedVisit = useRef<ReturnType<typeof projectVisit>>(new Map());
   const [dividerSeen, setDividerSeen] = useState(false);
   const [placed, setPlaced] = useState(false);
   const [belowCount, setBelowCount] = useState(0);
   const viewsAvailable = useViewOfferAvailability();
   const storageKey = scope && `nah:since-away:${scope}`;
+  const oldest = entries[0]?.entry_key;
   const tail = entries.at(-1)?.entry_key;
   const visit =
     opened?.scope === scope && opened?.visibility === visibility
       ? opened
       : undefined;
-  const batch = visit?.rows;
-  const first = batch?.[0]?.key;
-  const remaining =
-    visit?.rows.flatMap(({ key }) => (visit.read.has(key) ? [] : [key])) ?? [];
+  const batch = visit?.batch;
+  const projected = projectVisit(batch, timeline);
+  const first = projected.size
+    ? timeline.find(({ awayEntry }) => awayEntry && projected.has(awayEntry))
+        ?.awayEntry
+    : undefined;
+  const unreadRows = new Set<string>();
+  if (visit)
+    for (const [key, members] of projected)
+      if (members.some((entry) => !visit.read.has(entry))) unreadRows.add(key);
+  useLayoutEffect(() => {
+    committedTimeline.current = timeline;
+    committedVisit.current = projected;
+  });
   // Synchronously establish the checkpoint before any scrolling can mark
   // the newest rows as visited. On a first visit, nothing is marked new.
   useLayoutEffect(() => {
@@ -235,9 +272,9 @@ export function useNewSinceAway({
     setOpened({
       scope,
       visibility,
-      rows,
+      batch: new Map(rows.map(({ key, through }) => [key, through])),
       read: new Set(),
-      openingRow: fresh?.key,
+      openingEntry: fresh?.key,
     });
   });
 
@@ -258,12 +295,15 @@ export function useNewSinceAway({
     if (!visit || placed || skip || document.hidden) return;
     const viewport = feed.current;
     if (!viewport) return;
+    const openingRow = Array.from(projected).find(([, members]) =>
+      members.includes(visit.openingEntry ?? ""),
+    )?.[0];
     const target =
-      visit.openingRow && visit.openingRow === first
+      openingRow && openingRow === first
         ? viewport.querySelector<HTMLElement>(
             '[data-testid="new-since-away-divider"]',
           )
-        : visit.openingRow && rowFor(visit.openingRow);
+        : openingRow && rowFor(openingRow);
     if (following.current && target) {
       const top =
         viewport.scrollTop +
@@ -277,10 +317,11 @@ export function useNewSinceAway({
 
   // Use the row's end, as dwell does: a tall row can start above the
   // viewport and still have unread content below it. Gaps above keep their
-  // unread marks without contributing to the downward action.
+  // unread marks without contributing to the downward action. Remeasure
+  // after older paging even if regrouping didn't resize the feed.
   useLayoutEffect(() => {
     const viewport = feed.current;
-    if (!viewport || !visit?.rows.length || !placed || skip) return;
+    if (!viewport || !oldest || !visit?.batch.size || !placed || skip) return;
     const measure = () =>
       setBelowCount(
         unreadBelow(viewport, viewport.getBoundingClientRect().bottom).length,
@@ -295,7 +336,7 @@ export function useNewSinceAway({
       observer.disconnect();
       viewport.removeEventListener("scroll", measure);
     };
-  }, [feed, placed, skip, visit]);
+  }, [feed, oldest, placed, skip, visit]);
 
   // A renewed visible visit can discover native rows that arrived while the
   // page was hidden. A hidden tab cannot advance its checkpoint.
@@ -408,10 +449,13 @@ export function useNewSinceAway({
           viewsAvailable,
         );
         indexUnread(next);
-        if (batch.some(({ key }) => read.includes(key)))
+        const acknowledged = read.flatMap(
+          (key) => committedVisit.current.get(key) ?? [],
+        );
+        if (acknowledged.length)
           setOpened((value) =>
-            value?.rows === batch
-              ? { ...value, read: new Set([...value.read, ...read]) }
+            value?.batch === batch
+              ? { ...value, read: new Set([...value.read, ...acknowledged]) }
               : value,
           );
       } else if (end !== current.end) {
@@ -455,8 +499,9 @@ export function useNewSinceAway({
       !!visit || !tail || !scope || skip || document.hidden || waitingForViews,
     place,
     first,
-    total: visit?.rows.length ?? 0,
-    remaining,
+    total: batch?.size ?? 0,
+    remaining: visit ? visit.batch.size - visit.read.size : 0,
+    unreadRows,
     dividerSeen,
     belowCount: first && placed && !skip ? belowCount : 0,
     jump: () => {

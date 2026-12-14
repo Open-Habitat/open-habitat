@@ -322,6 +322,87 @@ test("@since-away counts and jumps only to unread row ends below the viewport", 
   await expect(jump).toHaveCount(0);
 });
 
+test("@since-away keeps a return batch reachable when older history groups orphan results", async ({
+  page,
+}) => {
+  const seed = async (mode: string) => {
+    expect(
+      (await page.request.get(`/fixture/history?mode=${mode}`)).status(),
+    ).toBe(204);
+  };
+  const progress = () =>
+    page.evaluate((id) => {
+      const key = Object.keys(sessionStorage).find(
+        (key) =>
+          key.startsWith("nah:since-away:") &&
+          key.endsWith(`${JSON.stringify(id)}]`),
+      );
+      return key ? JSON.parse(sessionStorage.getItem(key) ?? "{}") : undefined;
+    }, long);
+  const row = (key: string) => page.locator(`[data-away-entry="${key}"]`);
+  const unread = page.locator("[data-away-unread]");
+  const divider = page.getByTestId("new-since-away-divider");
+  const jump = page.getByTestId("jump-new-since-away");
+  const top = () => stream(page).evaluate((el) => el.scrollTop);
+
+  await signIn(page);
+  await seed("regroup-before");
+  await page.goto(`/agents/${long}`);
+  await expect
+    .poll(async () => (await progress())?.checkpoint)
+    .toBe("result-checkpoint");
+  await page.goto(`/agents/${other}`);
+  await seed("regroup-return");
+  const clockStart = Date.now();
+  await page.clock.install({ time: clockStart - 1000 });
+  await page.clock.pauseAt(clockStart);
+  await page.goto(`/agents/${long}`);
+  await expect(row("result-first")).toHaveAttribute("data-away-unread", "");
+  await expect(row("result-second")).toHaveAttribute("data-away-unread", "");
+  await expect(divider).toHaveText("Uutta, kun olit poissa · 5/5 lukematta");
+  await expect(jump).toBeVisible();
+  await page.getByTestId("older-history").click();
+  await expect(row("result-first")).toHaveCount(0);
+  await expect(row("result-second")).toHaveCount(0);
+  const turn = row("return-call");
+  await expect(turn).toHaveAttribute("data-away-unread", "");
+  await expect(divider.locator("+ li")).toHaveAttribute(
+    "data-away-entry",
+    "return-call",
+  );
+
+  await stream(page).evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await expect(turn).not.toBeInViewport();
+  await expect(jump).toHaveAccessibleName(/ · 4$/);
+  await expect(divider).toHaveText("Uutta, kun olit poissa · 5/5 lukematta");
+  await page.clock.runFor(1100);
+  await expect(unread).toHaveCount(4);
+  expect(await progress()).toMatchObject({
+    checkpoint: "result-checkpoint",
+    seen: [],
+  });
+
+  const before = await top();
+  await jump.click();
+  await expect.poll(top).toBeGreaterThan(before);
+  await expect(turn).toBeInViewport();
+  await turn.evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await page.clock.runFor(250);
+  await expect(turn).toHaveAttribute("data-away-unread", "");
+  await page.clock.runFor(1000);
+  await expect(turn).not.toHaveAttribute("data-away-unread", "");
+  await expect(row("interleaved")).toHaveAttribute("data-away-unread", "");
+  await expect(unread).toHaveCount(3);
+  await expect(divider).toHaveText("Uutta, kun olit poissa · 3/5 lukematta");
+  await expect(jump).toHaveAccessibleName(/ · 3$/);
+  expect(await progress()).toMatchObject({
+    checkpoint: "result-checkpoint",
+    seen: [["return-call", "result-second"]],
+  });
+});
+
 test("@since-away forms the return batch after history loaded in a hidden tab", async ({
   page,
 }) => {

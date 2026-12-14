@@ -1532,6 +1532,11 @@ esac
 						http.Error(w, "fixture failed", 500)
 						return
 					}
+				} else if mode == "regroup-before" || mode == "regroup-return" {
+					if e := seedRegroupedReturn(path, filepath.Join(tmp, "alice", "src", "ordinary-dir"), mode == "regroup-return"); e != nil {
+						http.Error(w, "fixture failed", 500)
+						return
+					}
 				} else if mode == "search" || mode == "search-return" {
 					cwd := filepath.Join(tmp, "alice", "src", "ordinary-dir")
 					if e := seedSearchHistory(path, cwd, mode == "search-return"); e != nil {
