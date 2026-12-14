@@ -2,7 +2,7 @@
 created: 2026-12-14
 updated: 2026-12-14
 type: bug
-status: open
+status: fixed
 priority: low
 provenance: chat
 source_ref: taskfleet:01m9skrr04jtjb8p1vw9w4k2fn/bug-report:finnish-read-divider-singular
@@ -10,6 +10,7 @@ originating_run: 01m9skrr04jtjb8p1vw9w4k2fn
 originating_run_kind: spinoff
 preparation: ready
 lane: unread-navigation
+closed: 2026-12-14
 ---
 
 # Finnish read divider uses the plural for one message
@@ -17,6 +18,10 @@ lane: unread-navigation
 ## Description
 
 In the Finnish interface, return to a conversation with exactly one new message and leave the end of that message visible until its unread mark clears. The divider remains visible and says “Uutta, kun olit poissa · 1 viestiä, luettu”. It should say “Uutta, kun olit poissa · 1 viesti, luettu”.
+
+## Acceptance Criteria
+
+- [x] The Finnish read divider says `1 viesti, luettu` for one read message, with plural and unread wording unchanged.
 
 ## Triage analysis
 

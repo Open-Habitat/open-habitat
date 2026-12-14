@@ -2,7 +2,7 @@
 created: 2026-12-13
 updated: 2026-12-14
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m9ptgzpbn227xnrpkzc899pb/review-finding:since-away-frozen-row-keys
@@ -17,6 +17,7 @@ review_severity: P2
 review_target: web/src/app/useNewSinceAway.ts
 preparation: ready
 lane: unread-navigation
+closed: 2026-12-14
 ---
 
 # Loading older history can strand the unread divider and jump
@@ -39,6 +40,10 @@ the turn now owns both results, but the batch still targets the first orphan.
 Expected: after paging, keep the divider and jump reachable and acknowledge the
 unread batch item when the turn that now contains it has been seen. The batch
 need not absorb new live arrivals.
+
+## Acceptance Criteria
+
+- [x] After older paging, the divider and downward jump follow the newly grouped turn; the turn's dwell acknowledges both results without reading the unrelated message.
 
 ## Triage analysis
 
