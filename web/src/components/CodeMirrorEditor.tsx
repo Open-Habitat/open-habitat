@@ -572,8 +572,13 @@ export default function CodeMirrorEditor({
         Math.min(selection.end ?? start.number, editor.state.doc.lines),
       ),
     );
+    // The caret's active-line tint identifies a single line without making
+    // the first drag move preselected text. Explicit multi-line ranges still select.
     editor.dispatch({
-      selection: { anchor: start.from, head: end.to },
+      selection: {
+        anchor: start.from,
+        head: end.number > start.number ? end.to : start.from,
+      },
       scrollIntoView: true,
     });
     // This lazily loaded view can mount well after the file was read. By

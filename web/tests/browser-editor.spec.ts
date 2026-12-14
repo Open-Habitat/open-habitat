@@ -291,10 +291,9 @@ test("@browser-editor @file-link-names links to names with spaces and non-ASCII 
 
   await link("docs/Kokous muistio.md:2").click();
   const doc = page.getByTestId("editor-document");
-  await expect(doc).toContainText("kokouksen toinen rivi");
-  await expect
-    .poll(() => page.evaluate(() => window.getSelection()?.toString()))
-    .toBe("kokouksen toinen rivi");
+  await expect(doc.locator(".cm-activeLine")).toHaveText(
+    "kokouksen toinen rivi",
+  );
 
   await link("~/src/ordinary-dir/Kevät 2026/Pöytäkirja.md:2-3").click();
   await expect(doc).toContainText("päätös yksi");
@@ -1219,30 +1218,72 @@ for (const width of [1366, 390])
       const root = state.workspaces.find(
         (w: { name: string }) => w.name === "git-project",
       ).path;
-      await writeFile(
-        join(root, "cmd/notes.md"),
-        [
-          "`cmd/notes.md:42`",
-          "",
-          ...Array.from({ length: 60 }, (_, i) => `source line ${i + 3}`),
-        ].join("\n"),
+      const sentences = "Äänetön yö. Sataa lunta. Tänään tuulee.";
+      const wrapped = `Äänetön yö${" jatkuu hiljaisena metsän yllä".repeat(16)}.`;
+      const source = Array.from(
+        { length: 62 },
+        (_, i) => `source line ${i + 1}`,
       );
+      source.splice(0, 4, "`cmd/notes.md:42`", "", "`cmd/notes.md:57`", "");
+      source[41] = sentences;
+      source[56] = wrapped;
+      await writeFile(join(root, "cmd/notes.md"), source.join("\n"));
       await openEntry(page, "cmd/notes.md");
       const preview = page.getByTestId("editor-preview");
-      await expect(preview).toBeVisible();
-      // Uses the same FileRef route as a line link in an agent answer.
-      await preview.locator('a[href="#cmd%2Fnotes.md%3A42"]').click();
       const doc = page.getByTestId("editor-document");
-      await expect(doc).toBeVisible();
-      await expect(doc).toBeFocused();
-      await expect
-        .poll(() => page.evaluate(() => window.getSelection()?.toString()))
-        .toBe("source line 42");
-      await expect(
-        doc.locator(".cm-line").filter({ hasText: /^source line 42$/ }),
-      ).toBeInViewport();
+      const selectedText = () =>
+        page.evaluate(() => window.getSelection()?.toString());
+      for (const [number, text] of [
+        [42, sentences],
+        [57, wrapped],
+      ] as const) {
+        await expect(preview).toBeVisible();
+        // Uses the same FileRef route as a line link in an agent answer.
+        await preview.locator(`a[href="#cmd%2Fnotes.md%3A${number}"]`).click();
+        await expect(doc).toBeFocused();
+        const line = doc.locator(".cm-line").filter({ hasText: text });
+        await expect(line).toBeInViewport();
+        await expect(line).toHaveClass(/\bcm-activeLine\b/);
+        const { start, end, wraps } = await line.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const rows = [...range.getClientRects()];
+          const wraps = rows.some((row) => row.top > rows[0].top);
+          const first = el.firstChild;
+          if (!first) throw new Error("Missing text in linked line");
+          const point = (offset: number) => {
+            range.setStart(first, offset);
+            range.setEnd(first, offset + 1);
+            const { x, y, width, height } = range.getBoundingClientRect();
+            return { x: x + width / 4, y: y + height / 2 };
+          };
+          return { start: point(1), end: point(4), wraps };
+        });
+        if (number === 57) expect(wraps).toBe(true);
+        const arrival = await selectedText();
+        // No click to clear an arrival selection before the first drag.
+        await page.mouse.move(start.x, start.y);
+        await page.mouse.down();
+        await page.mouse.move(end.x, end.y, { steps: 5 });
+        await page.mouse.up();
+        await expect.poll(selectedText).toBe("äne");
+        expect(arrival).toBe("");
+        await expect(line).toHaveText(text);
+        await expect(page.getByTestId("editor-dirty")).toBeEmpty();
+
+        await page.mouse.dblclick(start.x, start.y);
+        await expect.poll(selectedText).toBe("Äänetön");
+        // Go to the word's start and move one character into it.
+        await page.keyboard.press("ArrowLeft");
+        await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("Shift+ArrowRight");
+        await page.keyboard.press("Shift+ArrowRight");
+        await expect.poll(selectedText).toBe("än");
+        await page.keyboard.press("Shift+ArrowLeft");
+        await expect.poll(selectedText).toBe("ä");
+        await page.getByTestId("editor-preview-toggle").click();
+      }
       // An explicit choice wins over the opening line once it has been handled.
-      await page.getByTestId("editor-preview-toggle").click();
       await page.getByTestId("editor-picker").click();
       await page.getByTestId("editor-picker").click();
       await expect(preview).toBeVisible();
