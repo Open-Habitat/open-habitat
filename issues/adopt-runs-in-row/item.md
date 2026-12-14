@@ -26,3 +26,7 @@ Wanted: an explicit adoption that moves (or additionally links) a run to the cur
 ### 2026-12-14T09:13:17Z · @maintainer
 
 Plan only. Describe attribution, handover, visibility and pending questions before any implementation.
+
+### 2026-12-14T11:57:09Z · @maintainer
+
+Implement the selected Suoraan / Jatkumo (round 2, variant 3) as a default-off per-account experiment. The agent offers a prepared continuation at a natural boundary; the person starts it with one click. Continue in the same workspace with a fresh context. Keep the open panel, prior views and file offers grouped by origin, draft unsent and predecessor history accessible. Transfer active work and one-shot wakes safely before archive; never kill or replay a bound process. This replaces the original planning-only scope, not the policy against building general live-to-live Taskfleet ownership. Verify agent initiative separately from button behavior.
