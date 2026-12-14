@@ -31,10 +31,15 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - New IPRally connections use dynamic client registration. If sign-in failed with “Unknown client” on the default connection, retry without removing it first.
-- An expired model sign-in now prompts you to reconnect instead of leaving an empty reply. Successful automatic retries clear stale usage-limit notices. If the limit still applies, the notice keeps the provider's reset time when available, including for Claude.
+- An unsent conversation keeps your selected model and thinking level when you leave and return. The first message uses that choice without changing your defaults.
+- An expired model sign-in now prompts you to reconnect instead of leaving an empty reply.
+- Successful automatic retries clear stale usage-limit notices. If the limit still applies, the notice keeps the provider's reset time when available, including for Claude.
 - Opening a single-line reference in the editor highlights the line without interfering with the first drag to select text. Explicit multi-line selections still work.
-- The unread divider and jump target stay in sync when older history loads and messages regroup. The Finnish divider uses the singular for one read message.
-- The wait indicator no longer touches Explain. Restore stays in place during archiving, and late-arriving change summaries and worker buttons no longer shift the latest reply when you reopen a conversation.
+- The unread divider and jump target stay in sync when older history loads and messages regroup.
+- The Finnish divider uses the singular for one read message.
+- The wait indicator no longer touches Explain.
+- Restore stays in place during archiving.
+- Late-arriving change summaries and worker buttons no longer shift the latest reply when you reopen a conversation.
 - Fixed a delay that could make typed text appear seconds late in long conversations in Chrome, even when the conversation was already open.
 <!-- oss-changelog:unreleased-end -->
 
