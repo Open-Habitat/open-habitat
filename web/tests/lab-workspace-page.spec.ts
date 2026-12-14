@@ -183,6 +183,21 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
   page,
 }) => {
   await openWorkspace(page);
+  const grid = page.locator("main").getByTestId("open-conversations");
+  const cardIds = () =>
+    grid
+      .getByTestId(/^conversation-card-/)
+      .evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute("data-testid")).sort(),
+      );
+  // Take the baseline before any write, while the initial workspace settles.
+  let originalIds: Awaited<ReturnType<typeof cardIds>> = [];
+  await expect
+    .poll(async () => {
+      originalIds = await cardIds();
+      return originalIds.length;
+    })
+    .toBeGreaterThan(0);
   const created = page
     .waitForResponse(
       (r) =>
@@ -224,21 +239,29 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
   // The new name shows at once (ADR 0023); the observations below are taken
   // after the host confirmed it and the page followed the workspace's ID.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Uusi nimi");
-  const { workspace_id } = await (await renamed).json();
+  const renameResponse = await renamed;
+  expect(renameResponse.ok()).toBe(true);
+  const { workspace_id } = await renameResponse.json();
   await expect(page).toHaveURL(new RegExp(`/workspaces/${workspace_id}$`));
   const workspaceURL = page.url();
-  // Creation can outlive the placeholder composer. Include its confirmed
-  // card before taking the list whose persistence this test checks.
-  await expect(
-    page.getByTestId(`conversation-card-${creation.agent_id}`),
-  ).toBeVisible();
-  const titles = await page.locator(".ah-home-card-title").allTextContents();
-  expect(titles.length).toBeGreaterThan(0);
+  const createdCard = `conversation-card-${creation.agent_id}`;
+  const expectedIds = [...originalIds, createdCard].sort();
+  const expectSameCards = () => expect.poll(cardIds).toEqual(expectedIds);
+  await expect(grid.getByTestId(createdCard)).toBeVisible();
+  await expectSameCards();
+  const visibilityWrite = (hidden: boolean) =>
+    page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === "/api/v1/workspaces" &&
+        !!r.request().postData()?.includes(`"hidden":${hidden}`),
+    );
+  const firstHide = visibilityWrite(true);
   await page
     .locator("main")
     .getByRole("button")
     .and(page.getByTestId(/^workspace-(archive|restore)$/))
     .click();
+  expect((await firstHide).ok()).toBe(true);
   await expect(page).toHaveURL(workspaceURL);
   // Hidden, the same button offers to restore it.
   await expect(
@@ -264,33 +287,30 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
   await expect(
     hiddenGroup.getByRole("link").and(page.getByTestId("workspace-Uusi nimi")),
   ).toBeVisible();
-  await expect(page.locator(".ah-home-card-title")).toHaveText(titles);
+  await expectSameCards();
+  const undoHide = visibilityWrite(false);
   await page
     .getByRole("button")
     .and(page.getByTestId("restore-notice"))
     .click();
+  expect((await undoHide).ok()).toBe(true);
   await expect(
     page
       .locator(".ah-workspace")
       .getByRole("link")
       .and(page.getByTestId("workspace-Uusi nimi")),
   ).toBeVisible();
-  const hidden = page
-    .waitForResponse(
-      (r) =>
-        new URL(r.url()).pathname === "/api/v1/workspaces" &&
-        !!r.request().postData()?.includes('"hidden":true'),
-    )
-    .then((response) => response.json());
+  await expectSameCards();
+  const hidden = visibilityWrite(true);
   await page
     .getByRole("button")
     .and(page.getByTestId(/^workspace-(archive|restore)$/))
     .click();
   // Optimistic visibility is not evidence that a queued write reached disk.
-  await hidden;
+  expect((await hidden).ok()).toBe(true);
   await page.reload();
   await expect(page.locator(".ah-workspace-hidden")).toBeVisible();
-  await expect(page.locator(".ah-home-card-title")).toHaveText(titles);
+  await expectSameCards();
   await page.goto("/workspaces");
   await expect(
     page
@@ -299,17 +319,23 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
       .and(page.getByTestId("workspace-Uusi nimi")),
   ).toHaveCount(0);
   await page.goto(workspaceURL);
-  await expect(page.locator(".ah-home-card-title")).toHaveText(titles);
+  await expectSameCards();
+  const restored = visibilityWrite(false);
   await page
     .getByRole("button")
     .and(page.getByTestId(/^workspace-(archive|restore)$/))
     .click();
+  expect((await restored).ok()).toBe(true);
   await expect(
     page
       .locator(".ah-workspace")
       .getByRole("link")
       .and(page.getByTestId("workspace-Uusi nimi")),
   ).toBeVisible();
+  await expectSameCards();
+  await page.reload();
+  await expect(page.locator(".ah-workspace-hidden")).toHaveCount(0);
+  await expectSameCards();
 });
 
 test("@workspace-page archive stays at the card's top right on home and workspace, including narrow/zoom-equivalent views", async ({
