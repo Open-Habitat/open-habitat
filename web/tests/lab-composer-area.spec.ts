@@ -184,17 +184,43 @@ test("@lab composer: Esc in the field stops Pi and puts the queue back into the 
 }) => {
   const field = await newConversation(page);
   await startWork(page);
-  await field.fill("Tarkista myös README.");
+  const queuedText = "Tarkista myös README.";
+  const queue = page.getByTestId("composer-queue");
+  const stop = page
+    .getByTestId("composer-stop")
+    .and(page.locator('[data-stop-target="agent"]'));
+  await field.fill(queuedText);
   await field.press("Alt+Enter");
-  await expect(page.getByTestId("composer-queue")).toContainText(
-    "Tarkista myös README.",
-  );
-  // The card shows it before the command's reply; Stop waits for that.
-  await expect(page.getByTestId("attach-file")).toBeEnabled();
+  await expect(queue).toContainText(queuedText);
+  // The optimistic queue and enabled paperclip can both precede the write's
+  // outcome. Wait until the queue can be restored and Stop is actionable.
+  await expect(queue.getByTestId("composer-restore-queue")).toBeEnabled({
+    timeout: 15000,
+  });
+  await expect(stop).toBeEnabled();
   await field.focus();
-  await field.press("Escape");
-  await expect(field).toHaveValue("Tarkista myös README.");
-  await expect(page.getByTestId("composer-queue")).toHaveCount(0);
+  const replyTo = (command: "clear_queue" | "abort") =>
+    page.waitForResponse((response) => {
+      const path = new URL(response.url()).pathname;
+      return (
+        response.request().method() === "POST" &&
+        path.startsWith("/api/v1/conversations/") &&
+        path.endsWith(`/${command}`)
+      );
+    });
+  const [cleared, aborted] = await Promise.all([
+    replyTo("clear_queue"),
+    replyTo("abort"),
+    field.press("Escape").then(() => expect(field).toHaveValue(queuedText)),
+  ]);
+  expect(cleared.status()).toBe(200);
+  expect(await cleared.json()).toMatchObject({
+    state: "accepted",
+    removed_queue: { follow_up: [queuedText] },
+  });
+  expect(aborted.status()).toBe(200);
+  expect(await aborted.json()).toMatchObject({ state: "pending" });
+  await expect(queue).toHaveCount(0);
   // The turn ends; a successful stop leaves no message behind.
   await expect(
     page.getByTestId("send").and(page.locator('[data-mode="send"]')),
