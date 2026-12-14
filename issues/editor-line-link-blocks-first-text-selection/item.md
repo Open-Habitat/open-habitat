@@ -2,12 +2,13 @@
 created: 2026-12-14
 updated: 2026-12-14
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9sn7dnnqsczb7mh1wxy8ben/report:editor-text-selection
 originating_run: 01m9sn7dnnqsczb7mh1wxy8ben
 originating_run_kind: spinoff
+preparation: ready
 ---
 
 # First drag after following an editor line link drags the whole line instead of selecting characters
