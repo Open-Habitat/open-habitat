@@ -58,7 +58,7 @@ func TestLiveWorkerStateReadsPiOwnSession(t *testing.T) {
 		if got, _ := liveWorkerState(home, cfg.UID, r, now); got != c.want {
 			t.Fatalf("%s: state = %s, want %s", c.name, got, c.want)
 		}
-		working, idle := workingSpinoffs(home, cfg.UID, []nativeSpinoff{r}, parent, now)
+		working, idle := workingSpinoffs(home, cfg.UID, groupAdoptableRuns([]nativeSpinoff{r})[parent.id], now)
 		if c.want == "idle" && (working != 0 || idle != 1) || c.want == "working" && (working != 1 || idle != 0) {
 			t.Fatalf("%s: working %d idle %d", c.name, working, idle)
 		}

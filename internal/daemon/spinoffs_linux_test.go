@@ -448,7 +448,7 @@ func TestSpinoffAskingParentWaitsForParent(t *testing.T) {
 	if !belongsSpinoff(open, parent) {
 		t.Fatal("fixture run does not belong to its parent")
 	}
-	if working, idle := workingSpinoffs(nil, os.Getuid(), []nativeSpinoff{open}, parent, time.Now()); working != 1 || idle != 0 {
+	if working, idle := workingSpinoffs(nil, os.Getuid(), []nativeSpinoff{open}, time.Now()); working != 1 || idle != 0 {
 		t.Fatalf("asking worker counted working=%d idle=%d", working, idle)
 	}
 }
@@ -519,8 +519,8 @@ func TestSpinoffWorktreeContainersAreNotOrdinaryWorkspaces(t *testing.T) {
 }
 
 // The sidebar's working mark follows the parent's own working runs, not its
-// wait process: a sibling checkout, another session, a settled or stalled
-// run and a caller-owned run do not count.
+// wait process. A sibling checkout counts, but another session's run, a
+// settled or stalled run and a caller-owned run do not.
 func TestWorkingSpinoffsCountsOnlyTheParentsWorkingRuns(t *testing.T) {
 	creator := func(id string) *struct {
 		Harness   string `json:"harness"`
@@ -546,10 +546,10 @@ func TestWorkingSpinoffsCountsOnlyTheParentsWorkingRuns(t *testing.T) {
 		run(func(r *nativeSpinoff) { r.Stalled = true }),
 		run(func(r *nativeSpinoff) { r.AgentOwner = "caller" }),
 	}
-	if got, _ := workingSpinoffs(nil, 0, runs, parent, time.Now()); got != 3 {
+	if got, _ := workingSpinoffs(nil, 0, groupAdoptableRuns(runs)[parent.id], time.Now()); got != 3 {
 		t.Fatalf("working spinoffs = %d, want 3", got)
 	}
-	if got, _ := workingSpinoffs(nil, 0, nil, parent, time.Now()); got != 0 {
+	if got, _ := workingSpinoffs(nil, 0, nil, time.Now()); got != 0 {
 		t.Fatalf("no runs = %d", got)
 	}
 }
@@ -579,7 +579,7 @@ func TestCrossRepositoryRunWithDoubtedSupervisorStaysTheConversations(t *testing
 		t.Fatalf("state = %s, want unknown", got)
 	}
 	r.Supervisor.State = "alive"
-	if got, _ := workingSpinoffs(nil, 0, []nativeSpinoff{r}, parent, time.Now()); got != 1 {
+	if got, _ := workingSpinoffs(nil, 0, groupAdoptableRuns([]nativeSpinoff{r})[parent.id], time.Now()); got != 1 {
 		t.Fatalf("working = %d, want 1", got)
 	}
 }

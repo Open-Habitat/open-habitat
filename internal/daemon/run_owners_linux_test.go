@@ -52,6 +52,29 @@ func takeoverFixture(t *testing.T) (*ConversationController, string) {
 	return c, home
 }
 
+func TestGroupAdoptableRunsKeepsInventoryOrder(t *testing.T) {
+	_, home := takeoverFixture(t)
+	runs, ok := listTaskfleetRuns(t.Context(), home)
+	if !ok || len(runs) != 4 {
+		t.Fatalf("inventory: %d rows, available=%v", len(runs), ok)
+	}
+	// Move one worker to another conversation, and interleave an adopted
+	// cross-repository worker with the creator's own workers in list order.
+	adopted := runs[0]
+	adopted.ID = takeoverUnknownID
+	adopted.SourceRepo += "-sibling"
+	adopted.adoptedBy = takeoverOld
+	runs[0].adoptedBy = turnTestID
+	runs = append([]nativeSpinoff{runs[0], adopted}, runs[1:]...)
+	groups := groupAdoptableRuns(runs)
+	if old, current := groups[takeoverOld], groups[turnTestID]; len(old) != 2 || old[0].ID != adopted.ID || old[1].ID != takeoverSecond || len(current) != 1 || current[0].ID != takeoverWorker {
+		t.Fatalf("wrong owner, eligibility or order: %+v", groups)
+	}
+	if len(runs) != 5 || runs[3].ID != takeoverUnit || runs[4].ID != takeoverCaller {
+		t.Fatal("grouping modified the full inventory")
+	}
+}
+
 func postRuns(c *ConversationController, id, generation, body string) *httptest.ResponseRecorder {
 	query := "current=true&id=pi:" + id + "&workspace_id=ws_example123&generation=" + generation
 	r := httptest.NewRequest("POST", AgentRunsPath+"?"+query, strings.NewReader(body))

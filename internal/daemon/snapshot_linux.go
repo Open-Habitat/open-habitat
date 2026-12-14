@@ -366,6 +366,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		}
 		<-sessionsDone
 		if historyErr == nil {
+			runsByOwner := groupAdoptableRuns(taskRuns)
 			var ownPIDs map[int]bool
 			if controller != nil {
 				ownPIDs = controller.ownPiPIDs()
@@ -411,14 +412,15 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 						agent["worktree_id"] = worktree
 					}
 					if session.state == "readable" {
-						working, idle := workingSpinoffs(homeDir, cfg.UID, taskRuns, session, now)
+						owned := runsByOwner[session.id]
+						working, idle := workingSpinoffs(homeDir, cfg.UID, owned, now)
 						if working > 0 {
 							agent["spinoffs_working"] = working
 						}
 						if idle > 0 {
 							agent["spinoffs_idle"] = idle
 						}
-						if workerFailedUnseen(failureCtx, nativeHome, cfg.UID, taskRuns, session) {
+						if workerFailedUnseen(failureCtx, nativeHome, cfg.UID, owned, session) {
 							agent["failure"] = "worker_failed"
 						}
 						switch processes[session.path] {

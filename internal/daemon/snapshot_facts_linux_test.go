@@ -435,9 +435,41 @@ func TestSnapshotFailureFollowsAFailedWorker(t *testing.T) {
 	if got := agentFailure(f.snapshot(), id); got != "" {
 		t.Fatalf("acted on: failure %q", got)
 	}
-	// A failure older than the conversation's last change is not news either.
+	// A cross-repository adoption moves the indicator, not the native creator.
+	other := "66666666-6666-4666-8666-666666666666"
+	otherWork := filepath.Join(f.src, "other")
+	if err := os.Mkdir(otherWork, 0700); err != nil {
+		t.Fatal(err)
+	}
+	otherPath := writeSession(t, f.home, other, otherWork)
+	earlier := time.Date(2026, 10, 16, 10, 0, 0, 0, time.UTC)
+	for _, p := range []string{path, otherPath} {
+		if err := os.Chtimes(p, earlier, earlier); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := saveRunOwners(f.home, runOwners{SchemaVersion: 1, Runs: map[string]runOwnerRecord{
+		run: {Conversation: "pi:" + other, Previous: "pi:" + id, At: "2026-10-16T10:06:00Z"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	doc := f.snapshot()
+	if old, newOwner := agentFailure(doc, id), agentFailure(doc, other); old != "" || newOwner != "worker_failed" {
+		t.Fatalf("after takeover: creator %q, taker %q", old, newOwner)
+	}
+	show(`[]`)
+	if got := agentFailure(f.snapshot(), other); got != "" {
+		t.Fatalf("adopted run with no retained work: failure %q", got)
+	}
+	if err := os.Remove(filepath.Join(f.home, "taskfleet-show.json")); err != nil {
+		t.Fatal(err)
+	}
+	if got := agentFailure(f.snapshot(), other); got != "worker_failed" {
+		t.Fatalf("unavailable show is not proof of discarded work: failure %q", got)
+	}
+	// A failure older than the new owner's conversation is not news either.
 	runs("failed", "2026-10-16T09:00:00Z")
-	if got := agentFailure(f.snapshot(), id); got != "" {
+	if got := agentFailure(f.snapshot(), other); got != "" {
 		t.Fatalf("old failure: failure %q", got)
 	}
 }

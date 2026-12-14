@@ -812,15 +812,23 @@ func filterTaskfleetWorkspaces(home string, entries []Workspace, runs []nativeSp
 	return result
 }
 
-// workingSpinoffs counts the parent's own runs at work and those whose Pi
-// waits at its prompt. It also includes runs in sibling repositories,
-// regardless of whether this daemon still holds the parent's wait after a
-// restart.
-func workingSpinoffs(home *os.File, uid int, runs []nativeSpinoff, parent nativeSession, now time.Time) (working, idle int) {
+// groupAdoptableRuns indexes conversation indicators without narrowing the
+// inventory used for worktree discovery. Ownership spans repositories; keep
+// list order because the optional failure checks share a time budget.
+func groupAdoptableRuns(runs []nativeSpinoff) map[string][]nativeSpinoff {
+	byOwner := make(map[string][]nativeSpinoff)
 	for _, r := range runs {
-		if !belongsSpinoff(r, parent) {
-			continue
+		if owner := r.ownerSession(); owner != "" && adoptableRun(r) {
+			byOwner[owner] = append(byOwner[owner], r)
 		}
+	}
+	return byOwner
+}
+
+// workingSpinoffs counts already attributed runs at work and those whose Pi
+// waits at its prompt, even after a daemon restart.
+func workingSpinoffs(home *os.File, uid int, owned []nativeSpinoff, now time.Time) (working, idle int) {
+	for _, r := range owned {
 		state, _ := liveWorkerState(home, uid, r, now)
 		// A worker asking its parent still has its work under way: the
 		// conversation's agent owes it an answer, so it is not at rest.
@@ -839,14 +847,14 @@ func workingSpinoffs(home *os.File, uid int, runs []nativeSpinoff, parent native
 
 // workerFailedUnseen checks the manifest timestamp first, then asks Taskfleet
 // about retained work only for a failure newer than the conversation.
-func workerFailedUnseen(ctx context.Context, home string, uid int, runs []nativeSpinoff, parent nativeSession) bool {
+func workerFailedUnseen(ctx context.Context, home string, uid int, owned []nativeSpinoff, parent nativeSession) bool {
 	changed, err := time.Parse(time.RFC3339Nano, parent.changedAt)
 	if err != nil {
 		return false
 	}
 	var dir *os.File
-	for _, r := range runs {
-		if !belongsSpinoff(r, parent) || spinoffState(r) != "failed" {
+	for _, r := range owned {
+		if spinoffState(r) != "failed" {
 			continue
 		}
 		if dir == nil {
