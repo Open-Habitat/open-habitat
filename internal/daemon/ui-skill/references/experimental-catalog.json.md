@@ -9,7 +9,8 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "workspace-header-c2a", "landed": true },
     { "id": "iprally-connect", "landed": true },
     { "id": "agent-titles", "landed": true },
-    { "id": "conversation-handoff", "landed": true }
+    { "id": "conversation-handoff", "landed": true },
+    { "id": "server-update-bell", "landed": true }
   ],
   "fi": {
     "features": {
@@ -52,6 +53,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Voit lukea aloitusviestin ennen vaihtoa. Aiemmat keskustelut ja niiden aineisto jäävät löydettäviksi.",
         "needs": "Ohje tulee henkilökohtaisen keskustelun agentille sen käynnistyessä.",
         "caption": "Jatka uudessa keskustelussa"
+      },
+      "server-update-bell": {
+        "name": "Palvelimen uudet julkaisut",
+        "desc": "Ilmoitus, kun palvelimella käytössä olevaa versiota uudempi Open Habitat -julkaisu löytyy.",
+        "where": "Ilmoituskellossa ja Palvelimen ylläpidon Yleiset-sivulla.",
+        "shows": "Julkaisun, ei tietoa siitä, voiko palvelimen päivittää siihen suoraan.",
+        "needs": "Ylläpitäjäroolin ja palvelimelta yhteyden GitHubiin. Mitään ei asenneta.",
+        "caption": "Uusi julkaisu kellossa"
       }
     },
     "picture": {
@@ -118,6 +127,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Read the opening prompt before switching. Earlier conversations and their material remain accessible.",
         "needs": "Your personal conversation's agent gets the instructions when it starts.",
         "caption": "Continue in a new conversation"
+      },
+      "server-update-bell": {
+        "name": "New server releases",
+        "desc": "Get a notice when a newer Open Habitat release is found.",
+        "where": "In the notification bell and under Server administration › General.",
+        "shows": "The published release, not whether the server can upgrade straight to it.",
+        "needs": "An administrator role and a server connection to GitHub. Nothing is installed.",
+        "caption": "New release in the bell"
       }
     },
     "picture": {

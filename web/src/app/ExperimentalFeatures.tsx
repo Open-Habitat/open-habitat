@@ -1,4 +1,9 @@
-import { ExperimentalFeaturesControl } from "../components/ExperimentalFeatures";
+import {
+  ExperimentalFeaturesControl,
+  experimentalFeatureCards,
+} from "../components/ExperimentalFeatures";
+import { useText } from "../i18n";
+import { experimentalFeaturesText } from "../text/experimentalFeatures";
 import {
   type ExperimentalFeatureId,
   experimentalFeatureIds,
@@ -13,13 +18,20 @@ const known = (id: string): id is ExperimentalFeatureId =>
 export function ExperimentalFeatures({
   identity,
   csrf,
+  administrator = false,
 }: {
   identity?: string;
   csrf?: string;
+  administrator?: boolean;
 }) {
   const state = useAccountPreferences(identity, csrf);
+  useText(experimentalFeaturesText);
+  const features = experimentalFeatureCards().filter(
+    ({ id }) => administrator || id !== "server-update-bell",
+  );
   return (
     <ExperimentalFeaturesControl
+      features={features}
       enabled={(id) => !!state.experimental[id]}
       disabled={!identity || !csrf || !state.loaded || !!state.busy}
       busy={state.busy}

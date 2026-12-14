@@ -16,9 +16,9 @@ import { statusText } from "../text/status";
 const txt = liveText(statusText);
 
 // The top bar's bell (proto-notification-bell, direction Tila): it is there
-// only while an account- or server-wide condition holds, and it says what
-// holds now. Nothing is stored, seen or dismissed; an item leaves when its
-// condition clears on the host. Conversation events stay in the conversation.
+// only while an account- or server-wide condition holds. The bell does not
+// store items or remember what was seen; an item source owns any snooze or
+// dismissal. Conversation events stay in the conversation.
 
 export type StatusTone = "danger" | "warning" | "info";
 

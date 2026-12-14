@@ -232,6 +232,7 @@ A label alone does not establish that a control is available to this person.
 - [text/serverConversations.ts](text--serverConversations.ts.md)
 - [text/serverIntegrations.tsx](text--serverIntegrations.tsx.md)
 - [text/serverInvites.ts](text--serverInvites.ts.md)
+- [text/serverRelease.ts](text--serverRelease.ts.md)
 - [text/serverSettings.ts](text--serverSettings.ts.md)
 - [text/serverStorage.ts](text--serverStorage.ts.md)
 - [text/serverVersion.tsx](text--serverVersion.tsx.md)

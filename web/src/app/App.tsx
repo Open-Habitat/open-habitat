@@ -212,6 +212,7 @@ import {
 import { SharesPage, SharesRail } from "./SharesPage";
 import { SwitcherHost } from "./SwitcherHost";
 import { resetSchedules } from "./schedules";
+import { clearReleaseQuiet } from "./serverRelease";
 import {
   isSettingsRoute,
   settingsHref,
@@ -657,6 +658,8 @@ export function App() {
     // The unsent messages are the person's, kept in local storage so that a
     // closed tab does not lose them; the next person never sees them.
     clearOutboxes(person);
+    const noticeOwner = person ?? lastSeenIdentity();
+    if (noticeOwner) clearReleaseQuiet(noticeOwner);
     forgetIdentity();
     setJournalOffline(false);
     setRecoveredUpdate(false);
@@ -3987,6 +3990,11 @@ export function App() {
           >
             <StatusSource
               enabled={!!identity}
+              identity={
+                phase === "authenticated" && !syntheticDemo
+                  ? identity
+                  : undefined
+              }
               pathname={location.pathname}
               github={
                 (phase === "authenticated" || phase === "stale") &&

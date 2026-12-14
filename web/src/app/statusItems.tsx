@@ -10,8 +10,16 @@ import {
   useBundleState,
 } from "./bundleRelease";
 import type { GitHubWarning } from "./githubConnection";
+import {
+  ServerReleaseProvider,
+  useServerReleaseItem,
+} from "./ServerReleaseNotice";
 import { StoragePressureProvider, useStorageStatus } from "./StoragePressure";
-import { serverInfo, serverInformationChanges } from "./serverAdministration";
+import {
+  type ServerInfo,
+  serverInfo,
+  serverInformationChanges,
+} from "./serverAdministration";
 import { settingsHref } from "./settingsRoute";
 import {
   bytes,
@@ -24,19 +32,18 @@ const txt = liveText(statusText);
 
 // What the bell says, each from a fact the browser already reads: the own
 // storage poll, the served bundle, the snapshot's native_github, and for an
-// administrator the server's storage read. Nothing here is stored; an item
-// is there exactly while its fact says so.
+// administrator the server's storage read and opt-in release comparison.
 
 const OVERCOMMIT_INTERVAL_MS = 60_000;
 
 /** The person's role, read again on navigation and after an
  * administration write, as the rail does; nothing before sign-in. */
 function useAdministrator(enabled: boolean, pathname: string) {
-  const [administrator, setAdministrator] = useState(false);
+  const [info, setInfo] = useState<ServerInfo>();
   // biome-ignore lint/correctness/useExhaustiveDependencies: Re-read the role on navigation, including after a role removal.
   useEffect(() => {
     if (!enabled) {
-      setAdministrator(false);
+      setInfo(undefined);
       return;
     }
     let controller = new AbortController();
@@ -46,9 +53,11 @@ function useAdministrator(enabled: boolean, pathname: string) {
       const { signal } = controller;
       void serverInfo(signal)
         .then((next) => {
-          if (!signal.aborted) setAdministrator(next.administrator);
+          if (!signal.aborted) setInfo(next);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!signal.aborted) setInfo(undefined);
+        });
     };
     serverInformationChanges.addEventListener("change", refresh);
     refresh();
@@ -57,7 +66,7 @@ function useAdministrator(enabled: boolean, pathname: string) {
       serverInformationChanges.removeEventListener("change", refresh);
     };
   }, [enabled, pathname]);
-  return enabled && administrator;
+  return enabled ? info : undefined;
 }
 
 /** The server's storage for an administrator, reread every minute and after
@@ -161,15 +170,12 @@ function githubItem(
 }
 
 /** Everything the bell holds now, most serious first. */
-export function useStatusItems({
-  enabled,
-  pathname,
+function useStatusItems({
+  administrator,
   github,
   onReconnect,
 }: {
-  /** Signed in: before that there is nothing to read. */
-  enabled: boolean;
-  pathname: string;
+  administrator: boolean;
   /** The settled fault that concerns this person, if any. */
   github?: GitHubWarning;
   onReconnect?: () => void;
@@ -177,7 +183,8 @@ export function useStatusItems({
   const navigate = useNavigate();
   const storage = useStorageStatus();
   const bundle = useBundleState();
-  const serverStorage = useServerStorage(useAdministrator(enabled, pathname));
+  const serverStorage = useServerStorage(administrator);
+  const release = useServerReleaseItem();
   const aiSignIn = useAISignIn();
   const version: StatusItem | undefined =
     bundle.status === "newer" && !bundle.dismissed
@@ -212,6 +219,7 @@ export function useStatusItems({
     githubItem(github, onReconnect),
     version,
     overcommitItem(serverStorage, () => navigate(settingsHref("levy"))),
+    release,
   ].filter((i): i is StatusItem => !!i);
 }
 
@@ -219,6 +227,7 @@ export function useStatusItems({
  * below it. Mounted inside the identity-keyed subtree. */
 export function StatusSource({
   enabled,
+  identity,
   pathname,
   github,
   onReconnect,
@@ -226,21 +235,29 @@ export function StatusSource({
 }: {
   /** Signed in: before that there is nothing to read. */
   enabled: boolean;
+  identity?: string;
   pathname: string;
   github?: GitHubWarning;
   onReconnect?: () => void;
   children: ReactNode;
 }) {
+  const info = useAdministrator(enabled, pathname);
+  const administrator = info?.administrator === true;
   return (
     <StoragePressureProvider enabled={enabled}>
-      <Items
-        enabled={enabled}
-        pathname={pathname}
-        github={github}
-        onReconnect={onReconnect}
+      <ServerReleaseProvider
+        identity={identity}
+        administrator={administrator}
+        version={info?.version}
       >
-        {children}
-      </Items>
+        <Items
+          administrator={administrator}
+          github={github}
+          onReconnect={onReconnect}
+        >
+          {children}
+        </Items>
+      </ServerReleaseProvider>
     </StoragePressureProvider>
   );
 }

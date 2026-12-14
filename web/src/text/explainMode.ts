@@ -544,6 +544,33 @@ const fi = {
       lead: "Kertoo päätteen tapahtumasta tai toiminnosta, joka ei onnistunut. Epävarma tulos ei tarkoita, että toiminto jäi tekemättä.",
       know: "Ilmoitus ei katoa ajastimella. × sulkee sen muuttamatta päätteen tilaa.",
     },
+    Y26: {
+      name: "Ilmoitukset",
+      lead: "Avaa tilin ja palvelimen ajankohtaiset ilmoitukset. Numero kertoo, montako niitä on.",
+      know: "Uusi palvelinjulkaisu näkyy vain ylläpitäjälle, joka on ottanut kokeilun käyttöön.",
+    },
+    Y27: {
+      name: "Katso julkaisutiedot",
+      lead: "Näyttää julkaistun version ja sen, mitä päivityksestä ei ole vielä varmistettu.",
+    },
+    Y28: {
+      name: "Muistuta huomenna",
+      lead: "Siirtää tämän julkaisun ilmoituksen huomiseen tässä selaimessa.",
+      know: "Voit palauttaa ilmoituksen heti palvelimen ylläpidosta.",
+    },
+    Y29: {
+      name: "Piilota tämä julkaisu",
+      lead: "Poistaa tämän julkaisun kellosta tässä selaimessa, ei myöhempiä julkaisuja.",
+      know: "Löydät sen edelleen palvelimen ylläpidosta, josta voit palauttaa ilmoituksen.",
+    },
+    Y30: {
+      name: "Palauta ilmoitus",
+      lead: "Peruu tämän julkaisun piilotuksen tai muistutuksen siirron tässä selaimessa.",
+    },
+    Y31: {
+      name: "Valmistele päivitys",
+      lead: "Avaa ohjeen siitä, mitä ylläpitäjän pitää tarkistaa. Ei käynnistä päivitystä.",
+    },
     S01: {
       name: "Palvelimen nimi",
       lead: "Tämän Habitatin nimi; napsautus vie etusivulle.",
@@ -3222,6 +3249,33 @@ export const explainModeText = catalog(
         name: "Terminal notice",
         lead: "Reports a terminal event or an action that did not succeed. An uncertain result does not mean nothing happened.",
         know: "The notice does not expire on a timer. × dismisses it without changing the terminal's state.",
+      },
+      Y26: {
+        name: "Notifications",
+        lead: "Opens active account and server notices. The number tells you how many there are.",
+        know: "A new server release only appears for administrators who turned on the experiment.",
+      },
+      Y27: {
+        name: "See release details",
+        lead: "Shows the published version and what has not yet been verified about upgrading.",
+      },
+      Y28: {
+        name: "Remind me tomorrow",
+        lead: "Puts off the notice for this release until tomorrow in this browser.",
+        know: "You can restore the notice immediately in Server administration.",
+      },
+      Y29: {
+        name: "Dismiss this release",
+        lead: "Hides this release from the bell in this browser, but not later releases.",
+        know: "You can still find the release and restore the notice in Server administration.",
+      },
+      Y30: {
+        name: "Restore notice",
+        lead: "Undoes hiding or postponing the notice for this release in this browser.",
+      },
+      Y31: {
+        name: "Prepare update",
+        lead: "Shows what the operator needs to check. Does not start an update.",
       },
       S01: {
         name: "Server name",

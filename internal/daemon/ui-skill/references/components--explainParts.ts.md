@@ -207,6 +207,20 @@ export const parts: Record<CardId, Part> = {
   Y23: { kind: "once", sel: '[data-testid="connection-retry"]' },
   Y24: { kind: "once", sel: '[data-testid="connection-reload"]' },
   Y25: { kind: "info", sel: '[data-testid="terminal-event-notice"]' },
+  Y26: { kind: "menu", sel: '[data-testid="status-bell"]', opens: true },
+  Y27: {
+    kind: "nav",
+    sel: '[data-testid="server-release-details"], [data-testid="server-release-admin-details"]',
+    opens: true,
+  },
+  Y28: { kind: "once", sel: '[data-testid="server-release-snooze"]' },
+  Y29: { kind: "once", sel: '[data-testid="server-release-dismiss"]' },
+  Y30: { kind: "once", sel: '[data-testid="server-release-restore"]' },
+  Y31: {
+    kind: "nav",
+    sel: '[data-testid="server-release-prepare"]',
+    opens: true,
+  },
   S01: { kind: "nav", sel: '[data-testid="server-home"]', opens: true },
   S02: {
     kind: "info",
@@ -1066,6 +1080,9 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "Y28",
+  "Y29",
+  "Y30",
   "M55",
   "M56",
   "WM02",

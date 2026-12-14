@@ -12,6 +12,7 @@ const features = [
   "iprally-connect",
   "agent-titles",
   "conversation-handoff",
+  "server-update-bell",
 ];
 const retired = [
   "new-since-away",

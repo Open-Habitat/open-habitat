@@ -1,0 +1,15 @@
+.ah-release-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2);
+}
+
+.ah-release-dialog .ah-release-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--ah-control-row);
+}
+
+.ah-release-dialog .ah-release-actions {
+  margin-top: var(--ah-s4);
+}

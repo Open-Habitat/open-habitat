@@ -1169,7 +1169,11 @@ export function AccountSettings({
           <EditorSettings identity={editorIdentity} csrf={csrf} />
         )}
         {section === "kokeelliset" && (
-          <ExperimentalFeatures identity={editorIdentity} csrf={csrf} />
+          <ExperimentalFeatures
+            identity={editorIdentity}
+            csrf={csrf}
+            administrator={admin === true}
+          />
         )}
         {section === "aanet" && (
           <SoundSettings

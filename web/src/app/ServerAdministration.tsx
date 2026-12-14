@@ -11,6 +11,7 @@ import { type LanguageChoice, textNow, useText } from "../i18n";
 import { serverAdministrationText } from "../text/serverAdministration";
 import { ServerAccessSettings } from "./ServerAccessSettings";
 import { ServerAISettingsCard } from "./ServerAISettings";
+import { ServerReleaseRow } from "./ServerReleaseNotice";
 import { ServerStorage } from "./ServerStorage";
 import { ServerVersionRow } from "./ServerVersion";
 import {
@@ -136,6 +137,7 @@ function GeneralSettings({
         ) : (
           !error && <p className="s-row">{t.loading}</p>
         )}
+        <ServerReleaseRow />
       </SectionCard>
       <ServerAISettingsCard csrf={csrf} />
     </ServerSection>
