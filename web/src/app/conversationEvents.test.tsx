@@ -32,6 +32,27 @@ function frame(
 const parse = (n: number, kind: string, payload: Record<string, unknown>) =>
   parseConversationEvent(frame(n, kind, payload));
 describe("published conversation stream", () => {
+  it("carries the native keys a proven retry supersedes to an already open window", () => {
+    const result = applyTurnEvent(
+      initialTurn(cursor(0)),
+      parse(1, "history.entry", {
+        entry_key: "native-1",
+        entry_kind: "assistant",
+        stop_reason: "stop",
+        provider_limit_supersedes: ["attempt-1", "attempt-2"],
+        content: {
+          media_type: "text/plain",
+          text: "Recovered.",
+          complete: true,
+        },
+      }),
+      agent,
+    );
+    expect(result.entry?.provider_limit_supersedes).toEqual([
+      "attempt-1",
+      "attempt-2",
+    ]);
+  });
   it("keeps completion, stop and metadata frames out of the answer, but retains failures and retries", () => {
     let turn = initialTurn(cursor(0));
     const frames: [string, Record<string, unknown>][] = [

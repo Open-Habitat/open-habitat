@@ -1273,7 +1273,55 @@ export function recordUsageWarning(pi, ctx, provider, window, percent, reset, no
   return true;
 }
 
+// Pi omits a retryable failure after agent_end, then starts another low-level
+// run before agent_settled. The null context edit survives in JSONL, but by
+// itself cannot distinguish a retry from Escape followed by a later run.
+function trackProviderRetries(pi) {
+  let last, failed, attempts = [];
+  const clear = () => { last = failed = undefined; attempts = []; };
+  pi.on('session_start', clear);
+  pi.on('session_tree', clear);
+  pi.on('before_agent_start', clear);
+  pi.on('agent_settled', clear);
+  pi.on('agent_before_settle', clear);
+  pi.on('message_end', ({ message }) => {
+    if (message.role === 'user' || message.role === 'custom') clear();
+  });
+  pi.on('agent_end', (_event, ctx) => {
+    const leaf = last && ctx.sessionManager.getLeafEntry();
+    failed = leaf ? { ...last, tail: leaf.id } : undefined;
+    last = undefined;
+  });
+  pi.on('agent_start', (_event, ctx) => {
+    const prior = failed;
+    failed = undefined;
+    if (!prior || prior.attempts.length === 64) { clear(); return; }
+    const sm = ctx.sessionManager;
+    let entry = sm.getLeafEntry(), first;
+    // Pi first omits the assistant, then any tool results from that attempt.
+    // The turn snapshot's agent_end hook can append after ours.
+    for (let n = 0; entry && entry.id !== prior.tail && n < 128; n++) {
+      if (entry.type === 'context_edit' && entry.replacement === null) first = entry;
+      else if (entry.type !== 'custom' || entry.customType !== 'turn-snapshot' || entry.data?.phase !== 'end') break;
+      entry = sm.getEntry(entry.parentId);
+    }
+    if (entry?.id !== prior.tail || first?.targetId !== prior.reply) { clear(); return; }
+    attempts = [...prior.attempts, prior.reply];
+  });
+  pi.on('turn_end', (event) => {
+    const { message, messageEntryId: reply } = event;
+    const earlier = attempts;
+    attempts = [];
+    last = reply && message.stopReason === 'error' ? { reply, attempts: earlier } : undefined;
+    if (!earlier.length || !reply || !['stop', 'toolUse', 'error'].includes(message.stopReason)) return;
+    return { entries: [...(event.entries ?? []), {
+      type: 'custom', customType: 'oh-provider-retry', data: { reply, attempts: earlier },
+    }] };
+  });
+}
+
 export default function (pi) {
+  trackProviderRetries(pi);
   const launchFacts = globalThis[launchFactsKey] ??= Object.freeze({
     at: Date.now(), membersRecord: process.env.OPEN_HABITAT_MEMBERS_RECORD || null,
   });

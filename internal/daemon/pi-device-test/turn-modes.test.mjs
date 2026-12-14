@@ -181,6 +181,44 @@ const record = async (f, role, generation) => {
   return path;
 };
 
+test('provider retry evidence binds the pinned Pi retry, not a later prompt', async t => {
+  const f = await fixture(t);
+  await writeFile(join(f.root, 'agent', 'settings.json'), JSON.stringify({ retry: { maxRetries: 2, baseDelayMs: 750 } }));
+  const pi = await launch(t, f, { checkpoints: true });
+  const run = async (replies) => {
+    f.provider.queue.push(...replies);
+    const before = pi.settledCount();
+    assert.equal((await pi.rpc({ type: 'prompt', message: 'Synthetic request' })).success, true);
+    await pi.waitSettled(before);
+  };
+  const throttled = { error: 429 };
+  const records = () => branchOf(f, pi.sessionId);
+  const proofs = () => records().filter(e => e.customType === 'oh-provider-retry');
+  await run([throttled, throttled, { text: 'Recovered.' }]);
+  const native = records();
+  const replies = native.filter(e => e.type === 'message' && e.message.role === 'assistant');
+  assert.deepEqual(replies.map(e => e.message.stopReason), ['error', 'error', 'stop']);
+  assert.deepEqual(proofs().map(e => e.data), [
+    { reply: replies[1].id, attempts: [replies[0].id] },
+    { reply: replies[2].id, attempts: [replies[0].id, replies[1].id] },
+  ]);
+  assert.deepEqual(native.filter(e => e.type === 'context_edit' && e.replacement === null).map(e => e.targetId), [replies[0].id, replies[1].id]);
+
+  await run([throttled, throttled, throttled]);
+  const exhausted = records().filter(e => e.type === 'message' && e.message.role === 'assistant').slice(-3);
+  assert.deepEqual(exhausted.map(e => e.message.stopReason), ['error', 'error', 'error']);
+  assert.deepEqual(proofs().at(-1).data, { reply: exhausted[2].id, attempts: exhausted.slice(0, 2).map(e => e.id) });
+
+  const cut = pi.events.length, before = pi.settledCount();
+  f.provider.queue.push(throttled);
+  assert.equal((await pi.rpc({ type: 'prompt', message: 'Another synthetic request' })).success, true);
+  await pi.until(e => pi.events.indexOf(e) >= cut && e.type === 'entry_appended' && e.entry?.type === 'context_edit', 'persisted retry omission');
+  assert.equal((await pi.rpc({ type: 'abort' })).success, true);
+  await pi.waitSettled(before);
+  await run([{ text: 'Unrelated reply.' }]);
+  assert.equal(proofs().length, 4);
+});
+
 test('Pi RPC keeps a stale skill catalog; full reload discovers and invokes the skill but stops background work', async t => {
   const f = await fixture(t);
   const p = await launch(t, f, { reloadProbe: true });

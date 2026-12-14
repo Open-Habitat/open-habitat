@@ -1306,6 +1306,40 @@ it("says a refused sign-in in one short row, without the provider's words", () =
   expect(view.container.textContent).not.toContain("OAuth session");
 });
 
+it("reconciles an older quota notice when the retry reply arrives separately", () => {
+  const failed: HistoryEntry = {
+    entry_key: "attempt",
+    kind: "assistant",
+    stop_reason: "error",
+    content: { media_type: "text/plain", text: "", complete: true },
+    provider_limit: { provider: "anthropic" },
+  };
+  const unrelated = { ...failed, entry_key: "unrelated" };
+  const reply: HistoryEntry = {
+    entry_key: "reply",
+    kind: "assistant",
+    stop_reason: "stop",
+    content: { media_type: "text/plain", text: "Recovered.", complete: true },
+    blocks: [{ type: "text", text: "Recovered." }],
+  };
+  const show = (rows: HistoryEntry[]) =>
+    timelineItems(rows).map((item) => <div key={item.id}>{item.content}</div>);
+  const view = render(show([unrelated, failed, reply]));
+  expect(screen.getAllByTestId("provider-limit")).toHaveLength(2);
+  view.rerender(
+    show([
+      unrelated,
+      failed,
+      { ...reply, provider_limit_supersedes: ["attempt"] },
+    ]),
+  );
+  expect(screen.getAllByTestId("provider-limit")).toHaveLength(1);
+  expect(screen.getByText("Recovered.")).toBeTruthy();
+  // Rewinding off the recovery (or viewing an unrelated branch) restores it.
+  view.rerender(show([unrelated, failed]));
+  expect(screen.getAllByTestId("provider-limit")).toHaveLength(2);
+});
+
 it("shows sign-in guidance even for an empty ChatGPT reply", () => {
   const failed: HistoryEntry = {
     ...entry,

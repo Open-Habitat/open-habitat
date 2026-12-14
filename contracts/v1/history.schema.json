@@ -11,6 +11,13 @@
     }
   ],
   "$defs": {
+    "providerLimitSupersedes": {
+      "description": "On the result of a proven automatic retry: earlier native assistant entry keys whose limit notices this result replaces. The earlier attempts remain in history.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}(?![\\s\\S])" }
+    },
     "providerLimit": {
       "description": "A provider usage limit reached on an assistant reply, or a non-terminal usage warning associated with the turn. A reset is either an absolute instant (possibly estimated from the provider's retry delay) or the clock time reported by the provider without a date. Raw provider errors never appear here.",
       "type": "object",
@@ -273,6 +280,7 @@
           "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}(?![\\s\\S])"
         },
         "provider_limit": { "$ref": "#/$defs/providerLimit" },
+        "provider_limit_supersedes": { "$ref": "#/$defs/providerLimitSupersedes" },
         "turn_failure": {
           "description": "On a failed assistant reply: why it failed, when the daemon can name it from Pi's error. provider_transcript_damaged: the Claude bridge could not read its own copy of the conversation (a write cut short, for example by a full disk); sending again rebuilds it from the native history. key_proxy_down: the installation's key proxy was not running, so the account's AI key could not be used; sending again works once an operator has started it. server_model_key_refused: the provider refused a server-held key that needs a workspace; contact the administrator. The provider's own text stays in native history.",
           "enum": ["provider_transcript_damaged", "key_proxy_down", "server_model_key_refused"]

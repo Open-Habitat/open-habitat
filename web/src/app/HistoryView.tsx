@@ -1364,6 +1364,24 @@ export function savedTimeline(
   /** Whether the last commit drew this turn as the running turn. */
   wasRunning?: (id: string) => boolean,
 ) {
+  // An older page can arrive before recovery, and the resolving reply can
+  // arrive separately through the journal. Reconcile only the named attempts.
+  const superseded = new Set<string>();
+  let reconciled: HistoryEntry[] | undefined;
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i];
+    if (entry.kind !== "assistant") continue;
+    if (
+      entry.provider_limit &&
+      !entry.provider_limit.warning &&
+      superseded.has(entry.entry_key)
+    ) {
+      reconciled ??= entries.slice();
+      reconciled[i] = { ...entry, provider_limit: undefined };
+    }
+    for (const key of entry.provider_limit_supersedes ?? []) superseded.add(key);
+  }
+  entries = reconciled ?? entries;
   const cutByRestart = restartCutReplies(entries, restartCut);
   const results = new Map<string, HistoryEntry>();
   const nativeOrder = new Map(entries.map((entry, index) => [entry, index]));

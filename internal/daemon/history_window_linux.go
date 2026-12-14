@@ -178,6 +178,8 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		size = end
 		result.cutOff = true
 	}
+	var retries providerRetryLimits
+	var retryProof providerRetryProof
 	var silentMark silentNative
 	var pending []silentNative
 	var pendingHistory []historyEntry
@@ -265,6 +267,19 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 			return false
 		}
 		full.Raw, full.slim = record, slim
+		// Read retry proof even above a before-page boundary. An old
+		// attempt's notice does not depend on loading its newer reply.
+		var retryReply historyEntry
+		if proof := nativeProviderRetry(full); proof.Reply != "" {
+			retryProof = proof
+		}
+		if retryProof.Reply == e.ID {
+			retryReply = nativeBlocks(full)
+			if resolvesProviderLimit(retryReply) {
+				retries.record(retryProof)
+			}
+			retryProof = providerRetryProof{}
+		}
 		fact := silentFact(full)
 		if silentMark.id == "" && fact.kind == "mark" {
 			silentMark = fact
@@ -278,7 +293,11 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		}
 		var entry historyEntry
 		if result.boundaryFound && (contentKey == "" || e.ID == contentKey) {
-			entry = nativeBlocks(full)
+			entry = retryReply
+			if entry.Key == "" {
+				entry = nativeBlocks(full)
+			}
+			retries.apply(&entry)
 			if contentKey != "" {
 				entry.raw = append([]byte(nil), line...)
 			}

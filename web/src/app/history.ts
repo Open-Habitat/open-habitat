@@ -119,6 +119,7 @@ export interface HistoryEntry {
     reset_clock?: string;
     warning?: { window: string; percent: number };
   };
+  provider_limit_supersedes?: string[];
   model?: string;
   /** Context size Pi recorded with this assistant reply. */
   context_tokens?: number;

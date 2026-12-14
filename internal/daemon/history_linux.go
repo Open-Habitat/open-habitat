@@ -138,6 +138,9 @@ type historyEntry struct {
 	NativeRevision     string                  `json:"native_revision,omitempty"`
 	Timestamp          string                  `json:"timestamp,omitempty"`
 	full               string
+
+	// A retry result can arrive separately from the page with its attempts.
+	ProviderLimitSupersedes []string `json:"provider_limit_supersedes,omitempty"`
 	// The route that actually answered, only for native background selection.
 	modelProvider string
 	skillLocation string
@@ -395,6 +398,8 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 	var leaf string
 	silentFacts := map[string]silentNative{}
 	var silentMarks []silentNative
+	var lastAssistant nativeEntry
+	retryProofs := map[string]providerRetryProof{}
 	tail, err := eachNativeLine(r, func(line []byte) bool {
 		if !utf8.Valid(line) {
 			invalid = true
@@ -436,7 +441,19 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 		if tree.Type == "message" || tree.Type == "custom_message" || tree.Type == "custom" {
 			var e nativeEntry
 			if json.Unmarshal(record, &e) == nil {
-				e.Raw = record
+				e.Raw, e.slim = record, slim
+				if e.Type == "message" {
+					var m struct{ Role string }
+					if json.Unmarshal(e.Message, &m) == nil && m.Role == "assistant" {
+						lastAssistant = e
+					} else if m.Role != "toolResult" {
+						lastAssistant = nativeEntry{}
+					}
+				} else if proof := nativeProviderRetry(e); proof.Reply != "" && proof.Reply == lastAssistant.ID && resolvesProviderLimit(nativeBlocks(lastAssistant)) {
+					// Only marks on the eventual active branch count. At this
+					// point the complete file still holds the other branches.
+					retryProofs[e.ID] = proof
+				}
 				f := silentFact(e)
 				if f.kind != "" {
 					silentFacts[f.id] = f
@@ -532,6 +549,15 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 		result.entries = filtered
 	}
 	if result.state == "readable" {
+		var retries providerRetryLimits
+		for id, proof := range retryProofs {
+			if result.active == nil || result.active[id] && result.active[proof.Reply] {
+				retries.record(proof)
+			}
+		}
+		for i := range result.entries {
+			retries.apply(&result.entries[i])
+		}
 		// The settle snapshot may follow the mark; the mark still ends the
 		// branch.
 		for i := 0; i < 8 && silentFacts[leaf].kind == "bookkeeping"; i++ {

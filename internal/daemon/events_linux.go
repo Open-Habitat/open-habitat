@@ -837,6 +837,9 @@ func nativeEntryPayload(entry historyEntry) map[string]any {
 	if entry.ProviderLimit != nil {
 		payload["provider_limit"] = entry.ProviderLimit
 	}
+	if len(entry.ProviderLimitSupersedes) > 0 {
+		payload["provider_limit_supersedes"] = entry.ProviderLimitSupersedes
+	}
 	if entry.Model != "" {
 		payload["model"] = entry.Model
 	}
