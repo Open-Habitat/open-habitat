@@ -353,10 +353,26 @@ test("@since-away keeps a return batch reachable when older history groups orpha
     .toBe("result-checkpoint");
   await page.goto(`/agents/${other}`);
   await seed("regroup-return");
-  const clockStart = Date.now();
-  await page.clock.install({ time: clockStart - 1000 });
-  await page.clock.pauseAt(clockStart);
+  // A shown startup splash has a minimum display timer. Let startup and
+  // history load on real time, but keep the tab logically hidden so the
+  // return batch doesn't start its reading dwell before we pause the clock.
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true,
+    });
+  });
   await page.goto(`/agents/${long}`);
+  await expect(page.locator(".ah-feed")).toContainText(
+    "Synthetic last message.",
+  );
+  await expect(divider).toHaveCount(0);
+  await page.clock.install();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
   await expect(row("result-first")).toHaveAttribute("data-away-unread", "");
   await expect(row("result-second")).toHaveAttribute("data-away-unread", "");
   await expect(divider).toHaveText("Uutta, kun olit poissa · 5/5 lukematta");
