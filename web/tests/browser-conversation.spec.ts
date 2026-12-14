@@ -2683,23 +2683,66 @@ test("@browser-conversation snapshot transport failure leaves editor mounted and
   const editor = page.getByTestId("message-input");
   await expect(editor).toBeVisible();
   await editor.fill("säilyvä luonnos");
-  // The host is down for both reads; with the event stream open a failed
-  // snapshot read alone is not an outage. Refresh reopens the stream.
-  await page.route("**/api/v1/events*", (route) => route.abort());
-  await page.route("**/api/v1/snapshot", (route) =>
-    route.fulfill({ status: 503, body: "offline" }),
-  );
+  await page.clock.install();
+  await page.clock.pauseAt(new Date());
+  // Freeze backoff and keep both reads failing until the actual retry click.
+  // Unrouting while Playwright waits to click lets automatic recovery win.
+  await page.route(/\/api\/v1\/(events|snapshot)(\?|$)/, async (route) => {
+    if (
+      await page.evaluate(() =>
+        document.documentElement.hasAttribute("data-fixture-retry-clicked"),
+      )
+    ) {
+      await route.continue();
+    } else if (new URL(route.request().url()).pathname === "/api/v1/events") {
+      await route.abort();
+    } else {
+      await route.fulfill({ status: 503, body: "offline" });
+    }
+  });
   await page.getByTestId("snapshot-refresh").click();
-  await expect(
-    page.locator('[data-testid^="connection-"][data-state]'),
-  ).toBeVisible();
+  const notice = page.locator('[data-testid^="connection-"][data-state]');
+  const retry = page.getByTestId("connection-retry");
+  // Step through banner grace without running the clock during the click.
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(100);
+        return retry.isVisible();
+      },
+      { intervals: [50] },
+    )
+    .toBe(true);
+  await expect(retry).toBeEnabled();
   await expect(editor).toHaveValue("säilyvä luonnos");
-  await page.unroute("**/api/v1/events*");
-  await page.unroute("**/api/v1/snapshot");
-  await page.getByTestId("connection-retry").click();
-  await expect(
-    page.locator('[data-testid^="connection-"][data-state]'),
-  ).toHaveCount(0);
+  await page.evaluate(() => {
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (
+          (event.target as Element).closest('[data-testid="connection-retry"]')
+        ) {
+          document.documentElement.setAttribute(
+            "data-fixture-retry-clicked",
+            "",
+          );
+        }
+      },
+      { capture: true },
+    );
+  });
+  const successfulRead = (path: string) =>
+    page.waitForResponse(
+      (response) => new URL(response.url()).pathname === path && response.ok(),
+    );
+  await Promise.all([
+    successfulRead("/api/v1/snapshot"),
+    successfulRead("/api/v1/events"),
+    retry.click(),
+  ]);
+  await page.unrouteAll({ behavior: "wait" });
+  await page.clock.resume(); // Let the recovery hold elapse after both reads.
+  await expect(notice).toHaveCount(0);
   await expect(editor).toHaveValue("säilyvä luonnos");
 });
 
