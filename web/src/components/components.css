@@ -3750,6 +3750,14 @@ details[open] > summary:not([class])::before {
     align-content: flex-start;
     row-gap: 0;
   }
+  /* Separate the two rows without growing the header, even after a wait
+     ends. The menu layout can have other wrapped rows; leave those alone. */
+  .ah-conversation-frame > .ah-agent-header[data-header-actions] {
+    padding-block-end: calc(var(--ah-topbar-pad-block) - var(--ah-s1));
+  }
+  .ah-agent-header[data-header-actions] .ah-agent-topline {
+    row-gap: var(--ah-s1);
+  }
   .ah-agent-topline > * {
     order: 1;
   }

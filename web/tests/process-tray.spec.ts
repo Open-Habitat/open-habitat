@@ -348,10 +348,12 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   await expect(window).toHaveCount(0);
   phase = "spinoff";
   record.run_ids = [runId];
+  const workerTitle =
+    "Synteettinen taustatyö: tarkista esimerkkiraportin kaikki pitkät otsikot";
   record.spinoff = [
     {
       run_id: runId,
-      title: "README",
+      title: workerTitle,
       status: "running",
       landed: false,
       commit: null,
@@ -360,11 +362,54 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   await page.getByRole("navigation").getByTestId("snapshot-refresh").click();
   const worker = header.getByTestId("spinoff-waiting");
   await expect(worker).toBeVisible();
-  await expectNativeContent(worker, "README", {});
+  await expectNativeContent(worker, workerTitle, {});
   await expect(worker.locator("time")).toHaveAttribute("datetime", started);
-  await expect(runningRow).toHaveAttribute("title", /README/);
+  await expect(runningRow).toHaveAttribute("title", new RegExp(workerTitle));
   const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const explain = header.getByTestId("header-explain");
+  const width = (px: number) =>
+    header.evaluate((el, px) => {
+      el.style.width = `${px}px`;
+    }, px);
+  const geometry = () =>
+    header.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const action = el
+        .querySelector('[data-testid="header-explain"]')
+        ?.getBoundingClientRect();
+      const pill = el
+        .querySelector('[data-testid="spinoff-waiting"]')
+        ?.getBoundingClientRect();
+      return {
+        height: rect.height,
+        explainY: (action?.top ?? 0) - rect.top,
+        gap: action && pill ? action.top - pill.bottom : null,
+        overlap:
+          action && pill
+            ? Math.min(action.right, pill.right) -
+              Math.max(action.left, pill.left)
+            : null,
+      };
+    });
+  const waitingGeometry = [];
+  for (const [px, mode] of [
+    [1043, "words"],
+    [600, "icons"],
+  ] as const) {
+    await width(px);
+    await expect(header).toHaveAttribute("data-header-actions", mode);
+    const bounds = await geometry();
+    expect(bounds.height).toBeCloseTo(85, 0);
+    expect(bounds.gap).toBeCloseTo(4, 0);
+    if (mode === "words") expect(bounds.overlap).toBeGreaterThan(0);
+    waitingGeometry.push({ px, mode, bounds });
+  }
+  await width(519);
+  await expect(explain).toHaveCount(0);
+  await header.evaluate((el) => el.style.removeProperty("width"));
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(explain).toHaveCount(0);
   await expect(worker).toBeVisible();
   expect(
     await worker.evaluate((el) => {
@@ -408,6 +453,16 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   await refresh();
   await expect(worker).toHaveCount(0);
   await expect(runningRow).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const { px, mode, bounds } of waitingGeometry) {
+    await width(px);
+    await expect(header).toHaveAttribute("data-header-actions", mode);
+    const ended = await geometry();
+    expect(ended.height).toBeCloseTo(bounds.height, 0);
+    expect(ended.explainY).toBeCloseTo(bounds.explainY, 0);
+  }
+  await header.evaluate((el) => el.style.removeProperty("width"));
+  if (desktop) await page.setViewportSize(desktop);
   phase = "wake";
   await refresh();
   await expect(quietRow.getByTestId("rail-wake-time")).toHaveAttribute(
