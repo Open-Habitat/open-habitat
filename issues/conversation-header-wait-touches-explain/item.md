@@ -2,7 +2,7 @@
 created: 2026-12-14
 updated: 2026-12-14
 type: bug
-status: open
+status: fixed
 priority: low
 provenance: chat
 source_ref: taskfleet:01m9sdv3b9wxqk4mttprzmvddb/report:conversation-header-wait-touches-explain
@@ -10,6 +10,7 @@ originating_run: 01m9sdv3b9wxqk4mttprzmvddb
 originating_run_kind: spinoff
 preparation: ready
 lane: conversation-geometry
+closed: 2026-12-14
 ---
 
 # Waiting pill touches Explain in the desktop conversation header
@@ -30,3 +31,9 @@ On a desktop conversation with a long background-wait label, the waiting pill ca
 **Smallest fix:** Under the desktop media rule, give `.ah-agent-header[data-header-actions] .ah-agent-topline` a `row-gap` of `var(--ah-s1)` (4 px), for both word and icon actions. Move that same 4 px from the header's block-end padding to the inter-row gap (`calc(var(--ah-topbar-pad-block) - var(--ah-s1))`, 13 → 9 px), scoped to the same direct-action header. Keep both declarations independent of status; a rule keyed to the presence of the wait pill would move the reading row when the wait ends. A temporary browser override produced a 4 px pill-to-Explain gap and kept the header height at 85 px and the reading row at the same offset across process wait, worker wait, idle after completion, and working, at all tested direct-action widths. No product files were changed.
 
 **Regression check:** Extend the waiting-state browser fixture. At 1,043 CSS px column width, first assert horizontal overlap so the case exercises the reported geometry, then require `explain.top - pill.bottom >= 4` CSS px. Check the same vertical separation in icon mode (e.g. 600 px), and confirm the direct button is absent at 519 px and at the phone breakpoint. With the viewport and column fixed, remove the wait via the fixture refresh and assert that neither the Explain button's y-position nor the header's bottom moves (allow subpixel tolerance). This catches a fix that only adds spacing while the pill is visible.
+
+## Resolution
+
+### 2026-12-14T09:37:37Z · @issuectl
+
+Host-backed synthetic Chromium, repeated three times: Explain had a 4 CSS px vertical gap and the header stayed 85 px high at 1,043 px and 600 px conversation columns. The word layout overlapped horizontally. Ending the wait preserved Explain’s vertical offset and header height. At 519 px and at the 390 px phone viewport the direct action was absent as expected.
