@@ -1,4 +1,4 @@
-import type { Page, Request, Response } from "@playwright/test";
+import type { APIResponse, Page, Request, Response } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { expectHeaderRow, pressHeaderRow } from "./conversation-view";
@@ -27,21 +27,33 @@ const isArchive = (response: Response) => {
 async function trackSnapshotReads(page: Page) {
   const fixture = "/fixture/snapshot-hold";
   const inFlight = new Set<Request>();
-  let hold: { armed: Promise<void>; read?: Request } | undefined;
+  let hold:
+    | {
+        armed: Promise<void>;
+        read?: Promise<{ request: Request; response: APIResponse }>;
+      }
+    | undefined;
   const finished = (request: Request) => inFlight.delete(request);
   page.on("requestfinished", finished);
   page.on("requestfailed", finished);
   await page.route("**/api/v1/snapshot", async (route) => {
-    const request = route.request();
-    if (hold) {
-      // Only this request can enter the host's read gate. Other reads
-      // cannot take its place or satisfy the assertions on its response.
-      hold.read ??= request;
-      const selected = hold.read;
-      await hold.armed;
-      if (request !== selected) await selected.response();
+    const current = hold;
+    if (current && !current.read) {
+      // Only this request can enter the host's read gate. Keep its real
+      // response in the API context, where header archive navigation cannot
+      // invalidate the body, and forward that same response to the page.
+      current.read = (async () => {
+        await current.armed;
+        const response = await route.fetch({ maxRedirects: 0 });
+        await route.fulfill({ response });
+        return { request: route.request(), response };
+      })();
+      await current.read;
+      return;
     }
-    inFlight.add(request);
+    // Competing reads cannot take the selected read's place in the gate.
+    await current?.read;
+    inFlight.add(route.request());
     await route.fallback();
   });
 
@@ -69,9 +81,8 @@ async function trackSnapshotReads(page: Page) {
     return async (archived: string[]) => {
       const release = await page.request.get(`${fixture}?action=release`);
       expect(release.status(), await release.text()).toBe(204);
+      const { request, response } = await read;
       hold = undefined;
-      const response = await read.response();
-      if (!response) throw new Error("Held snapshot request failed");
       expect(response.status(), "held snapshot response").toBe(200);
       const body = (await response.json()) as {
         agents: { agent_id: string; archive: string }[];
@@ -82,7 +93,9 @@ async function trackSnapshotReads(page: Page) {
           "archived",
         );
       }
-      // Let the page render the response it received before driving it again.
+      // Let the browser settle the original request and render; its body is
+      // not the evidence above, and navigation may cancel its delivery.
+      await (await request.response())?.finished();
       await page.evaluate(() => new Promise(requestAnimationFrame));
     };
   };
