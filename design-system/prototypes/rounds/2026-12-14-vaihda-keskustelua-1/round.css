@@ -1,0 +1,118 @@
+#root {
+	--bar: 48px;
+	background: var(--ah-bg);
+	height: 100dvh;
+}
+.lab {
+	position: fixed;
+	inset: 0 0 auto;
+	height: var(--bar);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	font: var(--ah-size-ui) system-ui;
+	color: var(--ah-ink);
+	border-bottom: 1px solid var(--ah-line);
+}
+.lab button,
+.lab select {
+	background: var(--ah-bg);
+	color: inherit;
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-md);
+	padding: 5px;
+	font: inherit;
+	cursor: pointer;
+}
+.lab select {
+	max-width: min(44vw, 220px);
+}
+#root .ah-app-shell {
+	top: var(--bar);
+	height: calc(100dvh - var(--bar) - 74px);
+	border-bottom: 1px solid var(--ah-line);
+}
+.story {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	height: 100%;
+}
+.story .ah-conversation-frame {
+	flex: 1;
+	min-height: 0;
+	position: relative;
+}
+.rail-list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+.copy-text {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.inside {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--ah-s2);
+	color: var(--ah-ink-2);
+	font-size: var(--ah-size-ui);
+	line-height: 1.45;
+}
+.inside strong {
+	color: var(--ah-ink);
+	font-size: var(--ah-size-body);
+}
+.inside small {
+	font-size: var(--ah-size-meta);
+}
+.actions,
+.choices,
+.choices label {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ah-control-gap);
+}
+.choices label {
+	min-height: var(--ah-control-row);
+	cursor: pointer;
+}
+.choices input {
+	accent-color: var(--ah-accent);
+	width: 16px;
+	height: 16px;
+}
+#prompt {
+	width: 100%;
+	resize: vertical;
+	min-height: 110px;
+	max-height: 36dvh;
+	background: var(--ah-bg);
+	font: inherit;
+	font-size: var(--ah-size-body);
+	color: var(--ah-ink);
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-md);
+	padding: var(--ah-s2);
+}
+.story .ah-bg-pop-body {
+	padding: var(--ah-s3);
+}
+.story .ah-bg-pop-body p {
+	margin: var(--ah-s2) 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.story:not([data-phase="offer"]) .inside {
+		animation: appear 160ms ease-out;
+	}
+}
+@keyframes appear {
+	from {
+		opacity: 0;
+		transform: translateY(3px);
+	}
+}
