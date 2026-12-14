@@ -111,6 +111,32 @@ describe("settings search", () => {
     );
   });
 
+  it.each([
+    ["fi", "Jatkumo", "Palvelimen uudet julkaisut"],
+    ["en-US", "Conversation handoff", "New server releases"],
+  ] as const)(
+    "indexes personal experiments in %s without exposing admin-only rows",
+    (language, handoff, releases) => {
+      const hits = (query: string, admin: boolean) =>
+        searchSettings(query, { admin, personalOnly: true, language });
+      expect(hits(handoff, false)).toContainEqual(
+        expect.objectContaining({
+          row: "conversation-handoff",
+          label: handoff,
+        }),
+      );
+      expect(hits(releases, false).map((hit) => hit.row)).not.toContain(
+        "server-update-bell",
+      );
+      expect(hits(releases, true)).toContainEqual(
+        expect.objectContaining({ row: "server-update-bell", label: releases }),
+      );
+      expect(hits("soniox", true).map((hit) => hit.row)).not.toContain(
+        "site-speech-key",
+      );
+    },
+  );
+
   it("marks what the query matched in the original text", () => {
     expect(highlight("Sanelu ääni", "aani")).toEqual([
       { text: "Sanelu ", hit: false },

@@ -12,14 +12,14 @@ test.use({
   viewport: { width: 1600, height: 800 },
 });
 
-/** Signs in the first identity, who administers the synthetic server. */
-async function signIn(page: Page) {
+/** The first identity administers the synthetic server; the second does not. */
+async function signIn(page: Page, who: 0 | 1 = 0) {
   await page.goto("/workspaces");
   await page
     .getByRole("button")
     .and(page.getByTestId("github-sign-in"))
     .click();
-  await page.getByRole("link").nth(0).click();
+  await page.getByRole("link").nth(who).click();
   await expect(
     page.getByRole("button").and(page.getByTestId("account-menu-trigger")),
   ).toBeAttached();
@@ -179,6 +179,37 @@ test("@settings-search / finds a setting, arrows preview results beside the list
   await page.keyboard.press("Escape");
   await expect(page.locator(".ah-account-settings")).toHaveCount(0);
 });
+
+for (const administrator of [true, false]) {
+  test(`@settings-search experiment results respect the role (administrator: ${administrator})`, async ({
+    page,
+  }) => {
+    await signIn(page, administrator ? 0 : 1);
+    const server = page.waitForResponse("**/api/v1/server");
+    await page.goto("/settings");
+    expect(await (await server).json()).toMatchObject({ administrator });
+
+    await field(page).fill("handoff");
+    await expect(option(page, "row-conversation-handoff")).toBeVisible();
+    await expect(page).toHaveURL("/settings/experimental#conversation-handoff");
+    await field(page).press("Enter");
+    await expect(row(page, "conversation-handoff")).toBeFocused();
+
+    if (administrator) {
+      await expect(row(page, "server-update-bell")).toBeVisible();
+      await field(page).fill("uudet julkaisut");
+      await expect(option(page, "row-server-update-bell")).toBeVisible();
+      await expect(page).toHaveURL("/settings/experimental#server-update-bell");
+      await field(page).press("Enter");
+      await expect(row(page, "server-update-bell")).toBeFocused();
+    } else {
+      await field(page).fill("uudet julkaisut");
+      await expect(page.getByTestId("settings-search-none")).toBeVisible();
+      await expect(option(page, "row-server-update-bell")).toHaveCount(0);
+      await expect(row(page, "server-update-bell")).toHaveCount(0);
+    }
+  });
+}
 
 test("@settings-search Esc in the field clears then closes; a folded row lands on the row that holds it; no match says so", async ({
   page,

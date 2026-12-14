@@ -22,6 +22,8 @@ type RowEntry = {
   /** The row shown in its place while this one is folded away (Oma's
    * number rows appear only when Oma is the chosen level). */
   readonly within?: string;
+  /** The row is visible only to a server administrator. */
+  readonly admin?: boolean;
   /** Why the row is not always on the page; absent means it always is once
    * its section has read its data. */
   readonly when?: string;
@@ -741,6 +743,31 @@ export const settingsSections = [
         kw: ["otsikko", "nimi", "nimeäminen", "title", "name", "rename"],
         desc: "Keskustelun agentti antaa sille otsikon ilman erillistä mallikutsua.",
       },
+      {
+        id: "conversation-handoff",
+        label: "Jatkumo",
+        kw: [
+          "jatka",
+          "uusi keskustelu",
+          "handoff",
+          "continue",
+          "new conversation",
+        ],
+        desc: "Agentti voi ehdottaa seuraavaa työvaihetta uudessa keskustelussa samassa työtilassa.",
+      },
+      {
+        id: "server-update-bell",
+        label: "Palvelimen uudet julkaisut",
+        kw: [
+          "päivitys",
+          "ilmoituskello",
+          "update",
+          "release",
+          "notification bell",
+        ],
+        desc: "Ilmoitus, kun palvelimella käytössä olevaa versiota uudempi Open Habitat -julkaisu löytyy.",
+        admin: true,
+      },
     ],
   },
   {
@@ -1110,20 +1137,23 @@ export type SettingsHit = {
 };
 
 /** Sections and rows whose name, synonyms or description hold every typed
- * word, best first. Server sections are left out unless `admin`. */
+ * word, best first. The ordinary Settings search is `personalOnly`: it
+ * excludes server sections even for administrators, but includes their own
+ * administrator-only preferences. */
 export function searchSettings(
   query: string,
   {
     admin,
+    personalOnly = false,
     language = currentLanguage(),
-  }: { admin: boolean; language?: Language },
+  }: { admin: boolean; personalOnly?: boolean; language?: Language },
 ): SettingsHit[] {
   const ts = terms(query);
   if (!ts.length) return [];
   const hits: SettingsHit[] = [];
   const where = settingsSearchText[language];
   for (const section of shownSettingsSections(language)) {
-    if (section.admin && !admin) continue;
+    if (section.admin && (!admin || personalOnly)) continue;
     const entries = [
       {
         kind: "section" as const,
@@ -1133,20 +1163,22 @@ export function searchSettings(
         desc: section.intro ?? "",
         row: undefined,
       },
-      ...section.rows.map((row) => ({
-        kind: "row" as const,
-        label: row.label,
-        path: [
-          section.admin ? where.administrationShort : "",
-          section.label,
-          row.group,
-        ]
-          .filter(Boolean)
-          .join(" › "),
-        kw: row.kw,
-        desc: row.desc,
-        row: row.id,
-      })),
+      ...section.rows
+        .filter((row) => !row.admin || admin)
+        .map((row) => ({
+          kind: "row" as const,
+          label: row.label,
+          path: [
+            section.admin ? where.administrationShort : "",
+            section.label,
+            row.group,
+          ]
+            .filter(Boolean)
+            .join(" › "),
+          kw: row.kw,
+          desc: row.desc,
+          row: row.id,
+        })),
     ];
     for (const e of entries) {
       let score = 0;

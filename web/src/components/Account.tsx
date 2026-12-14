@@ -624,11 +624,12 @@ export function AccountSettings({
   // IPRally's row is on Integraatiot only while its experimental switch is
   // on; until then the search offers the switch, not a row that is absent.
   const iprally = useExperimentalFeature("iprally-connect");
-  const listed = (hit: SettingsHit) =>
-    hit.section !== "keskustelut" && (hit.row !== "iprally" || iprally);
-  const hits = searching
-    ? searchSettings(query, { admin: false }).filter(listed)
-    : [];
+  const findHits = (text: string) =>
+    searchSettings(text, { admin: admin === true, personalOnly: true }).filter(
+      (hit) =>
+        hit.section !== "keskustelut" && (hit.row !== "iprally" || iprally),
+    );
+  const hits = searching ? findHits(query) : [];
   // The list can shrink under the selection (the administrator check).
   const selected = Math.max(0, Math.min(chosen, hits.length - 1));
   const queryRef = useRef(query);
@@ -657,12 +658,7 @@ export function AccountSettings({
     setQuery(next);
     setSelected(0);
     if (!next.trim()) steering.current = false;
-    else
-      preview(
-        searchSettings(next, {
-          admin: false,
-        }).filter(listed)[0],
-      );
+    else preview(findHits(next)[0]);
   };
   const choose = (index: number) => {
     const hit = hits[index];
