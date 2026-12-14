@@ -169,9 +169,11 @@ export function ServerReleaseProvider({
   }, [active, mark, refresh, release]);
 
   const change = (next: ReleaseQuiet | undefined) => {
-    if (!active || !release) return;
-    setSaveError(!writeReleaseQuiet(active, release.tag, next));
+    if (!active || !release) return false;
+    const saved = writeReleaseQuiet(active, release.tag, next);
+    setSaveError(!saved);
     updateClock((n) => n + 1);
+    return saved;
   };
   const details = () => setView("details");
   const status = typeof check === "object" ? check.status : check;
@@ -331,7 +333,7 @@ function ReleaseDialog({
   view: "details" | "prepare";
   mayDismiss: boolean;
   saveError: boolean;
-  onDismiss: () => void;
+  onDismiss: () => boolean;
   onPrepare: () => void;
   onBack: () => void;
   onClose: () => void;
@@ -339,6 +341,7 @@ function ReleaseDialog({
   const t = useText(serverReleaseText);
   const links = releaseLinks(release);
   const heading = useRef<HTMLHeadingElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Moving between details and advice removes the button that held focus.
   useEffect(() => {
     heading.current?.focus();
@@ -393,13 +396,22 @@ function ReleaseDialog({
                 {mayDismiss && (
                   <ControlButton
                     size="row"
-                    onPress={onDismiss}
+                    onPress={({ target }) => {
+                      // Hand off focus before Hide unmounts. Escape can arrive
+                      // before the focus trap recovers on the next frame.
+                      if (
+                        onDismiss() &&
+                        target.ownerDocument.activeElement === target
+                      ) {
+                        closeButton.current?.focus();
+                      }
+                    }}
                     data-testid="server-release-dismiss"
                   >
                     {t.dismiss}
                   </ControlButton>
                 )}
-                <ControlButton size="row" onPress={onClose}>
+                <ControlButton ref={closeButton} size="row" onPress={onClose}>
                   {t.close}
                 </ControlButton>
               </div>

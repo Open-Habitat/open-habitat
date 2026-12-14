@@ -160,16 +160,45 @@ test("@server-release the opt-in bell preserves a draft, wakes tomorrow, and hid
   await page.screenshot({
     path: testInfo.outputPath("release-details-fi-phone.png"),
   });
-  await page.getByTestId("server-release-dismiss").click();
+  const hide = dialog.getByTestId("server-release-dismiss");
+  await hide.click();
   await expect(dialog.getByRole("status")).toContainText("piilotettu");
   await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
   await page.reload();
   await expect(row(page)).toContainText("piilotettu");
   await page.getByTestId("server-release-restore").click();
   await expect(row(page)).not.toContainText("piilotettu");
   await page.getByTestId("server-release-admin-details").click();
-  await page.getByTestId("server-release-dismiss").click();
+  await hide.focus();
+  await expect(hide).toBeFocused();
+  // Capture the removal itself, before the focus trap can recover on the next
+  // frame. Escape can arrive while focus is temporarily outside the dialog.
+  const removal = await dialog.evaluateHandle((element) => ({
+    focus: new Promise<{ inside: boolean; active?: string }>((resolve) => {
+      const hideButton = element.querySelector(
+        '[data-testid="server-release-dismiss"]',
+      );
+      const observer = new MutationObserver(() => {
+        if (hideButton?.isConnected) return;
+        observer.disconnect();
+        const active = element.ownerDocument.activeElement;
+        resolve({ inside: element.contains(active), active: active?.tagName });
+      });
+      observer.observe(element, { childList: true, subtree: true });
+    }),
+  }));
+  await page.keyboard.press("Enter");
+  await expect(hide).toHaveCount(0);
+  await expect(dialog.getByRole("status")).toContainText("piilotettu");
+  const focusAtRemoval = await removal.evaluate(({ focus }) => focus);
+  await removal.dispose();
+  expect(
+    focusAtRemoval.inside,
+    `Focus when Hide was removed: ${focusAtRemoval.active}`,
+  ).toBe(true);
   await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
   tag = "v9.9.0";
   await page.getByTestId("server-release-retry").click();
   await expect(row(page)).toContainText(tag);

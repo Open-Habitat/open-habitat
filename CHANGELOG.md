@@ -40,6 +40,7 @@ it carries. To upgrade, deliver the successor release and change only
 - The wait indicator no longer touches Explain.
 - Restore stays in place during archiving.
 - Late-arriving change summaries and worker buttons no longer shift the latest reply when you reopen a conversation.
+- After hiding a server release notice, keyboard focus stays in Release details so Escape still closes it.
 - Fixed a delay that could make typed text appear seconds late in long conversations in Chrome, even when the conversation was already open.
 <!-- oss-changelog:unreleased-end -->
 
