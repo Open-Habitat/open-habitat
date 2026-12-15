@@ -800,6 +800,23 @@ test("@panel-memory leaving a conversation gives the browser back and returning 
     "data-mode",
     "view",
   );
+
+  // A direct context link must not start a hidden browser viewer on a phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const context = new URL(conversation);
+  context.searchParams.set("context", "1");
+  await page.goto(context.toString());
+  await expect(page.getByTestId("context-view")).toBeVisible();
+  await page.getByTestId("navigation-open").click();
+  await expect(button(page, "browser-rail-row")).toBeVisible();
+  await expect(viewer).toHaveCount(0);
+  await openView(page);
+  await button(page, "close-navigation").click();
+  await expect(viewer).toBeVisible();
+  await expect(page.getByTestId("browser-view")).toHaveAttribute(
+    "data-mode",
+    "view",
+  );
 });
 
 for (const phone of [false, true]) {

@@ -313,7 +313,6 @@ export function ViewHost({
   const [total, setTotal] = useState(() => window.innerWidth);
   const contextInFront =
     !!contextPage && !panelOverContext && total < minPanel + minConversation;
-  const panelHidden = concealed || contextInFront;
   // Until the person drags the divider the panel takes half the room.
   const [width, setWidth] = useState<number>();
   const [guideFor, setGuideFor] = useState<string>();
@@ -334,6 +333,8 @@ export function ViewHost({
   const browserShown =
     !!browser.sheet && !!csrf && browser.key === `${identity}\u0000${csrf}`;
   const browserDrives = browserShown && browser.status?.control === "person";
+  // A live browser must remain reachable, including its give-back controls.
+  const panelHidden = concealed || (contextInFront && !browserShown);
   const mintSeq = useRef(0);
   const leavingBrowser = useRef<Promise<boolean> | undefined>(undefined);
   const viewSeq = useRef(0);
@@ -715,7 +716,8 @@ export function ViewHost({
     const live = readServerBrowser();
     const bound = live.key === `${identity}\u0000${csrf}`;
     if (restoringBrowser.current && !live.sheet) {
-      if (!bound || !live.status || live.busy) return;
+      // Do not open a remembered live sheet behind the addressed page.
+      if (contextInFront || !bound || !live.status || live.busy) return;
       restoringBrowser.current = false;
       if (live.status.state === "running") {
         updateResident({ kind: "browser", mode: "view" });
@@ -724,6 +726,7 @@ export function ViewHost({
       return;
     }
     if (live.sheet && bound) {
+      restoringBrowser.current = false;
       const current = residentRef.current;
       if (current?.kind !== "browser") {
         setPanelOverContext(true);
@@ -742,6 +745,7 @@ export function ViewHost({
     browser.key,
     browser.status?.state,
     browser.busy,
+    contextInFront,
     identity,
     csrf,
     key,
