@@ -21,3 +21,9 @@ offline-fast or with tools that need real files). A separate feature, to be
 prototyped and thought through on its own: where pinning happens, what it
 costs against the home quota (size shown at the moment of pinning), how
 unpinning works, and how it relates to fetched files.
+
+## Decisions
+
+### 2026-12-15T08:17:00Z · @maintainer
+
+Use Asetukset from 2026-12-15-kansion-kiinnitys-3mv2f3 as the base. Next prototype round: riff on placement and interaction inside the actual Tiedot agenteille settings screen with the existing Microsoft connection. Do not revisit the file-browser or conversation entry points. No production change.
