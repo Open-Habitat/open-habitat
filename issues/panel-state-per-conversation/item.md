@@ -3,7 +3,7 @@ created: 2026-12-15
 updated: 2026-12-15
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: chat
 preparation: ready
@@ -27,3 +27,9 @@ Expected:
 - Phone follows the same rule: the panel covering the conversation does not follow to another conversation.
 - Exception: a Jatkumo successor opened from a conversation inherits the source's open panel (the selected Jatkumo design keeps the panel open across the handoff).
 - Workspace-level panels that are not tied to a conversation (if any, such as the workspace editor opened from the workspace home) keep their current behaviour; decide and state which panels are per-conversation in the result.
+
+## Comments
+
+### 2026-12-15T15:46:18Z · @agent
+
+Result: Offered views and files (including the selected file in a folder offer), the guide, the editor pane and the server-browser pane remember their selection and split width per conversation in the same tab, including after reload. Missing offers close quietly. Jatkumo keeps the live pane when starting a successor. Outside conversations, the browser pane retains its own state; the running browser stays account-wide and editor documents stay workspace-bound. Workspace home does not mount the editor, and the terminal is not part of this slot.
