@@ -2527,10 +2527,12 @@ root folders and children, find messages in a folder, and read a selected
 message. These reads do not mark messages read. No shared-mail attachments
 as separate tools, drafts, changes, or sending are offered. Files-only guest
 connections remain files-only for Outlook. Root or parent folder listings may
-be denied if Exchange shared only a specific folder; use a known folder ID
-(for example `inbox` if that folder was shared). On denial, check the address,
-folder and Exchange access in Outlook; Habitat does not search personal mail
-instead. To remove the capability, remove the delegated consent in Entra and
+be denied if Exchange shared only a specific folder. A known folder ID
+(for example `inbox`) can be used to list its messages directly. The pinned
+message-read tool uses the mailbox-level message-by-ID endpoint; do not assume
+folder-only delegation is sufficient for that endpoint. On denial, check the
+address, folder and Exchange access in Outlook; Habitat does not search
+personal mail instead. To remove the capability, remove the delegated consent in Entra and
 reconnect with the reduced grant.
 
 #### Microsoft account levels
