@@ -416,6 +416,20 @@ posting, one-click OAuth, and the live workspace check are not implemented here.
   sentinel-only daemon read surface and fixed Slack Web API routes; no new
   service or systemd unit is required.
 
+### Verification and what remains
+
+Focused Go race checks passed with the pinned iron binary and synthetic Slack,
+including separate subject routes, scope refusal and disconnect/retry. Six
+focused browser cases passed at desktop and phone widths, including Explain
+mode in Finnish and English. Contract generation/validation and the web static,
+unit and component checks passed. No real Slack workspace was touched.
+
+The mandatory independent credential review did not return usable findings:
+both primary reviewer calls timed out, and their fallback calls failed at the
+providers. The review remains open; these checks do not replace it. The CLI and
+browser require no new service or unit. After the review passes, the live
+check below is still needed before treating Slack as validated on a real host.
+
 ### What to try on a host with iron
 
 1. Install the internal app from `docs/slack-app-manifest.json`. Copy the
