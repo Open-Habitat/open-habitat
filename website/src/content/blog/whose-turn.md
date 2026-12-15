@@ -7,21 +7,18 @@ video:
   live: /blog/whose-turn/whose-turn-live.html
   poster: /blog/whose-turn/whose-turn-poster.webp
   posterDark: /blog/whose-turn/whose-turn-poster-dark.webp
-  alt: An agent conversation in Open Habitat moving between Running and Your turn in the sidebar while three workers run.
-  length: 36.5
+  alt: "An Open Habitat conversation stays in Running while its workers run, rises to Your turn when the agent asks, and again when the work is done."
+  length: 35
+  placement: end
   chapters:
-    - label: The rail
+    - label: Running while work runs
       start: 0
-    - label: A progress reply
-      start: 5.5
-    - label: A question
-      start: 12.55
-    - label: You answer
-      start: 19.65
-    - label: The report
-      start: 25.4
-    - label: Not now
-      start: 30.15
+    - label: The agent asks for you
+      start: 11.5
+    - label: Back to Running
+      start: 20
+    - label: "Done: your turn"
+      start: 27
 ---
 
 The core problem that a good agent runtime environment should help to solve is

@@ -27,8 +27,9 @@ const { Content } = await render(post);
   <article>
     <h1>{title}</h1>
     <p class="byline">{author} · <time datetime={dateValue(date)}>{dateLabel(date)}</time></p>
-    <Fragment set:html={demo(video)} />
+    {video.placement === 'top' && <Fragment set:html={demo(video)} />}
     <div class="prose"><Content /></div>
+    {video.placement === 'end' && <div class="demo-end"><Fragment set:html={demo(video)} /></div>}
   </article>
   <script is:inline set:html={demoClient}></script>
 </BlogLayout>
@@ -39,6 +40,7 @@ const { Content } = await render(post);
   article { max-width: 42rem; margin-inline: auto; }
   .byline { margin-block: 10px 24px; color: var(--ah-ink-2); }
   .prose { margin-top: 28px; overflow-wrap: anywhere; }
+  .demo-end { margin-top: 32px; }
   .prose :global(img) { max-width: 100%; height: auto; }
   .prose :global(pre) { overflow-x: auto; padding: 14px; border-radius: var(--ah-r-lg); background: var(--ah-surface); }
   .prose :global(code) { font-family: var(--ah-mono); }

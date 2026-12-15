@@ -160,6 +160,9 @@ URL, but production emits neither the page nor an entry in `/blog/` or
 `/blog/rss.xml`. The index and feed share one newest-first list so readers
 and subscribers see the same posts.
 
+`video.placement` is `top` (default: the post opens with the demo) or `end`
+(the text sets up the point and the demo follows it).
+
 `video.live`, `video.poster` and `video.posterDark` are root-relative URLs
 for reviewed files in `public/`; `video.alt` describes the poster and
 `video.length` is the duration in seconds. Use the same self-contained,

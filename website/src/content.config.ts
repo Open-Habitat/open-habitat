@@ -27,6 +27,8 @@ export const collections = {
         posterDark: publicFile(/\.(webp|avif|png|jpe?g)$/),
         alt: z.string().trim().min(1),
         length: z.number().positive(),
+        // top: the post opens with the demo; end: the text sets it up and the demo follows.
+        placement: z.enum(['top', 'end']).default('top'),
         chapters: z.array(z.object({
           label: z.string().trim().min(1),
           start: z.number().nonnegative(),
