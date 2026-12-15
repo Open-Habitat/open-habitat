@@ -30,6 +30,8 @@ type microsoftPinRefresh struct {
 	Entry                     microsoftPinCopyEntry
 	Digest                    string
 	Exchange, LocalEdit       bool
+	Vacated                   bool `json:",omitempty"` // a confirmed old path, not a local common version
+	VerifiedCreate            bool `json:",omitempty"` // read-back later witnessed in the cloud inventory
 	ParentInode, PayloadInode uint64
 	BeforeSize                uint64
 	BeforeDigest              string
@@ -61,10 +63,13 @@ func microsoftPinReadRefresh(dir int, name, pin string) (microsoftPinRefresh, er
 		return r, err
 	}
 	if len(data) > limit || decodeStrict(data, &r) != nil || r.Pin != pin || !microsoftPinHex(r.Transaction, 16) ||
-		!microsoftPinHex(r.Digest, sha256.Size) || r.ParentInode == 0 || r.PayloadInode == 0 ||
+		!microsoftPinHex(r.Digest, sha256.Size) || (!r.Vacated && !r.VerifiedCreate && (r.ParentInode == 0 || r.PayloadInode == 0)) ||
+		(r.VerifiedCreate && (r.Vacated || r.Exchange || name != r.commonName())) ||
+		(r.Vacated && (r.Exchange || name == microsoftPinRefreshIntent || !microsoftPinHex(r.BeforeDigest, sha256.Size))) ||
+		(name == microsoftPinVacating && !r.Vacated) ||
 		(r.Exchange && (!microsoftPinHex(r.BeforeDigest, sha256.Size) || r.BeforeSize > microsoftPinTreeLimit)) || !microsoftDriveID.MatchString(r.Entry.ID) ||
 		!microsoftDriveID.MatchString(r.Entry.Parent) || len(r.Entry.Path) > 1024 ||
-		!microsoftPinDownloadable(r.Entry.fileItem()) || (name != microsoftPinRefreshIntent && name != r.commonName() && name != r.retainedName()+".json") {
+		!microsoftPinDownloadable(r.Entry.fileItem()) || (name != microsoftPinRefreshIntent && !(r.Vacated && name == microsoftPinVacating) && name != r.commonName() && name != r.retainedName()+".json") {
 		return microsoftPinRefresh{}, errMicrosoftPinLocal
 	}
 	for _, part := range strings.Split(r.Entry.Path, "/") {

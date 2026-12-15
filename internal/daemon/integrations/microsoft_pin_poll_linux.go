@@ -243,7 +243,8 @@ func microsoftPinObserveDelay(err error, retry time.Duration) (delay, nextRetry 
 		return microsoftPinObserveInterval, microsoftPinObserveInterval
 	case errors.Is(err, errMicrosoftPinIncomplete), errors.Is(err, context.DeadlineExceeded),
 		errors.Is(err, errMicrosoftPinRoom), errors.Is(err, errMicrosoftPinRetainedFull), errors.Is(err, errMicrosoftPinScanLimit),
-		errors.Is(err, errMicrosoftPinCreateUncertain), errors.Is(err, unix.EDQUOT), errors.Is(err, unix.ENOSPC):
+		errors.Is(err, errMicrosoftPinCreateUncertain), errors.Is(err, errMicrosoftPinStructurePending),
+		errors.Is(err, unix.EDQUOT), errors.Is(err, unix.ENOSPC):
 		return microsoftPinDelayAtLeast(err, retry), min(2*retry, 30*time.Minute)
 	default:
 		return 0, 0

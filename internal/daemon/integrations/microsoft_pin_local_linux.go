@@ -191,13 +191,9 @@ type microsoftPinRetained struct {
 // is independently checked by home quota. The owner can recover the copy
 // by moving it out, which preserves outstanding writes to that inode.
 func microsoftPinRetainedCopies(ctx context.Context, state int, pin string, inspect bool) ([]microsoftPinRetained, error) {
-	const limit = 2*microsoftPinLocalEntries + 2*microsoftPinRetainedLimit + 32
-	entries, err := microsoftPinDirEntries(state, limit+1)
+	entries, err := microsoftPinStateEntries(state)
 	if err != nil {
 		return nil, err
-	}
-	if len(entries) > limit {
-		return nil, errMicrosoftPinScanLimit
 	}
 	var result []microsoftPinRetained
 	budget := uint64(microsoftPinRetainedLimit) * microsoftPinDownloadLimit

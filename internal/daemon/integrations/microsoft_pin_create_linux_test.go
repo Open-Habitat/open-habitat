@@ -16,7 +16,7 @@ import (
 func TestMicrosoftPinCreateRecoversLostReplyAndPreservesLaterEdit(t *testing.T) {
 	f, live, state, j, next := microsoftPinTestRefresh(t)
 	next.Entries[1] = j.Entries[1]
-	p := "Sub/New.txt"
+	p := "New.txt"
 	local := filepath.Join(f.dest, p)
 	if err := os.WriteFile(local, []byte("new"), 0o644); err != nil {
 		t.Fatal(err)
@@ -24,7 +24,7 @@ func TestMicrosoftPinCreateRecoversLostReplyAndPreservesLaterEdit(t *testing.T) 
 	calls := 0
 	sent := func(_ context.Context, c microsoftPinCreation, r io.Reader, beforeSend func() error) (microsoftPinCopyEntry, error) {
 		calls++
-		if c.Path != p || c.Parent != next.Entries[1].Parent {
+		if c.Path != p || c.Parent != j.Folder {
 			t.Fatal(c)
 		}
 		if err := beforeSend(); err != nil {
@@ -56,7 +56,7 @@ func TestMicrosoftPinCreateRecoversLostReplyAndPreservesLaterEdit(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	added := microsoftPinCopyEntry{Path: p, ID: "created", Parent: next.Entries[1].Parent, Version: `"v1"`, Size: 3}
+	added := microsoftPinCopyEntry{Path: p, ID: "created", Parent: j.Folder, Version: `"v1"`, Size: 3}
 	next.Entries = append(next.Entries, added)
 	remote = "bad" // same size and name, wrong contents
 	if err := pass(); !errors.Is(err, errMicrosoftPinCreateUncertain) {
@@ -136,7 +136,7 @@ func TestMicrosoftPinCreateRejectsUnknownParentAndNameCollision(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(f.dest, "UserFolder"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"remote.txt", "UserFolder/New.txt", "Clash.txt", "clash.txt"} {
+	for _, p := range []string{"remote.txt", "UserFolder/New.txt", "Sub/Nested.txt", "~$OfficeLock.docx", "Clash.txt", "clash.txt"} {
 		if err := os.WriteFile(filepath.Join(f.dest, p), []byte("new"), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -164,7 +164,7 @@ func TestMicrosoftPinCreateRacingSourceRetriesWithoutSending(t *testing.T) {
 	for _, change := range []string{"unlink", "edit"} {
 		t.Run(change, func(t *testing.T) {
 			f, live, state, j, next := microsoftPinTestRefresh(t)
-			name := filepath.Join(f.dest, "Sub/New.txt")
+			name := filepath.Join(f.dest, "New.txt")
 			if err := os.WriteFile(name, []byte("old"), 0o600); err != nil {
 				t.Fatal(err)
 			}

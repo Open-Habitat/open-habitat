@@ -159,10 +159,8 @@ func microsoftPinResolveCreation(ctx context.Context, state int, pin string, obs
 }
 
 func microsoftPinCreateCandidates(state int, j microsoftPinCopyJournal, obs microsoftPinObservation, local microsoftPinLocalTree) ([]microsoftPinCreation, error) {
-	seen := make(map[string]microsoftPinCopyEntry, len(obs.Entries))
 	occupied := make(map[string]bool, len(j.Entries)+len(obs.Entries)+len(local.Blocked))
 	for _, e := range obs.Entries {
-		seen[e.ID] = e
 		occupied[microsoftPinPathKey(e.Path)] = true
 	}
 	for _, e := range j.Entries {
@@ -173,15 +171,15 @@ func microsoftPinCreateCandidates(state int, j microsoftPinCopyJournal, obs micr
 	}
 	// A cloud-only addition can gain a common version in the read pass,
 	// then disappear from Graph. Never upload that path as a new local file.
-	const limit = 2*microsoftPinLocalEntries + 2*microsoftPinRetainedLimit + 32
-	entries, err := microsoftPinDirEntries(state, limit+1)
+	entries, err := microsoftPinStateEntries(state)
 	if err != nil {
 		return nil, err
 	}
-	if len(entries) > limit {
-		return nil, errMicrosoftPinScanLimit
-	}
+	vacated := make(map[string]bool)
 	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), "vacated-") {
+			vacated[e.Name()] = true
+		}
 		if !strings.HasPrefix(e.Name(), "common-") {
 			continue
 		}
@@ -191,17 +189,12 @@ func microsoftPinCreateCandidates(state int, j microsoftPinCopyJournal, obs micr
 		}
 		occupied[microsoftPinPathKey(r.Entry.Path)] = true
 	}
-	// For now only original in-place cloud folders are eligible. A locally
-	// created directory or an unprocessed folder move is not a Graph parent.
-	parents := map[string]string{".": j.Folder}
-	for _, e := range j.Entries {
-		if e.Version == "" && e == seen[e.ID] {
-			parents[e.Path] = e.ID
-		}
-	}
+	// Graph cannot couple the descendant ancestry check to the committing
+	// range. Only the selected root's identity is safe as a create parent.
 	var paths []string
 	for p, f := range local.Files {
-		if f.Size != 0 && !occupied[microsoftPinPathKey(p)] && parents[path.Dir(p)] != "" {
+		if f.Size != 0 && path.Dir(p) == "." && !strings.HasPrefix(p, "~$") &&
+			!occupied[microsoftPinPathKey(p)] && !vacated[microsoftPinVacatedName(p)] {
 			paths = append(paths, p)
 		}
 	}
@@ -214,7 +207,7 @@ func microsoftPinCreateCandidates(state int, j microsoftPinCopyJournal, obs micr
 		} else if !errors.Is(err, unix.ENOENT) {
 			return nil, err
 		}
-		out = append(out, microsoftPinCreation{Pin: j.Nonce, Path: p, Parent: parents[path.Dir(p)], File: local.Files[p]})
+		out = append(out, microsoftPinCreation{Pin: j.Nonce, Path: p, Parent: j.Folder, File: local.Files[p]})
 		if len(out) == attemptLimit {
 			break
 		}
@@ -308,13 +301,12 @@ func microsoftPinStageCreation(ctx context.Context, live, state int, c microsoft
 
 func (m *microsoft) microsoftPinSendCreate(ctx context.Context, env Env, key string, b microsoftPinBinding,
 	c microsoftPinCreation, r io.Reader, beforeSend func() error) (microsoftPinCopyEntry, error) {
-	prefix := path.Dir(c.Path)
-	if prefix == "." {
-		prefix = ""
+	if path.Dir(c.Path) != "." || c.Parent != b.folder {
+		return microsoftPinCopyEntry{}, errMicrosoftPinBinding
 	}
 	var created microsoftPinCopyEntry
 	err := m.microsoftPinTransfer(ctx, env, key, b, "pin-create", map[string]string{
-		"folder_id": b.folder, "parent_id": c.Parent, "parent_path": prefix, "name": path.Base(c.Path),
+		"folder_id": b.folder, "parent_id": c.Parent, "parent_path": "", "name": c.Path,
 		"size": strconv.FormatUint(c.File.Size, 10), "digest": c.File.Digest,
 	}, func(in io.WriteCloser, out *bufio.Reader) error {
 		if err := microsoftPinExpect(out, "INPUT\n"); err != nil {

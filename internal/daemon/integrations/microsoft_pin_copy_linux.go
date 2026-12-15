@@ -270,18 +270,18 @@ func microsoftPinCopyLocked(ctx context.Context, home, state int, q microsoftPin
 	})
 }
 
-func microsoftPinStageEntry(stage int, nonce string, e microsoftPinCopyEntry, download func(microsoftPinItem, io.Writer) ([sha256.Size]byte, error)) (string, error) {
+func microsoftPinStageEntry(state, stage int, nonce string, e microsoftPinCopyEntry, download func(microsoftPinItem, io.Writer) ([sha256.Size]byte, error)) (string, error) {
 	parent, name, closeParent, err := microsoftPinParent(stage, e.Path)
 	if err != nil {
 		return "", err
 	}
 	defer closeParent()
 	if e.Version == "" {
-		d, err := microsoftPinMkdir(parent, name, false, 0o077)
-		if err != nil {
-			return "", err
-		}
-		return "", errors.Join(unix.Fsync(d), unix.Close(d))
+		_, err := microsoftPinPublishFolder(state, parent, name, nonce, e.ID, func() bool {
+			return microsoftPinAtSameDir(state, microsoftPinStageName(nonce), stage, 0o077) &&
+				microsoftPinAtSameDir(stage, path.Dir(e.Path), parent, 0o077)
+		})
+		return "", err
 	}
 	var sum string
 	err = microsoftPinLinkComplete(parent, name, func(f *os.File) error {
@@ -338,12 +338,14 @@ func microsoftPinWriteJournal(state int, j microsoftPinCopyJournal) error {
 
 func microsoftPinVerifyStage(ctx context.Context, stage int, j microsoftPinCopyJournal) error {
 	counts := map[string]int{".": 0}
+	folders := make(map[string]string)
 	for i, e := range j.Entries {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		counts[path.Dir(e.Path)]++
 		if e.Version == "" {
+			folders[e.Path] = e.ID
 			if _, ok := counts[e.Path]; !ok {
 				counts[e.Path] = 0
 			}
@@ -360,6 +362,10 @@ func microsoftPinVerifyStage(ctx context.Context, stage int, j microsoftPinCopyJ
 		fd, err := microsoftPinDir(stage, p, 0o077)
 		if err != nil {
 			return err
+		}
+		if id := folders[p]; id != "" && !microsoftPinManagedFolder(fd, j.Nonce, id) {
+			unix.Close(fd)
+			return errMicrosoftPinLocal
 		}
 		dir := os.NewFile(uintptr(fd), p)
 		names, readErr := dir.Readdirnames(count + 1)

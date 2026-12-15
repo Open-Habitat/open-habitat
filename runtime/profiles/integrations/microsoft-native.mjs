@@ -324,40 +324,31 @@ export async function pinInventory(request, system = {}, graph = fetch) {
 
 export class PinCreateCollision extends Error {}
 
-// Create only by parent and filename. Do not retry any fragment in this
-// adapter: a lost final response is settled by the daemon's durable read-back.
+// Create only in the selected folder itself. Graph cannot make a descendant
+// ancestry check a precondition on the final range. Do not retry fragments:
+// a lost final response is settled by the daemon's durable read-back.
 export async function pinCreate(request, {handoff, input, commit}, system = {}, graph = fetch) {
   const {drive_id, folder_id, parent_id, parent_path, local_account_id, name, size, digest} = request;
   const component = value => typeof value === 'string' && value.length > 0 && value.length <= 255 &&
     value !== '.' && value !== '..' && value.trim() === value && !value.endsWith('.') &&
     !/[\\/:*?"<>|\x00-\x1f\x7f]/.test(value);
-  if (!pinID(folder_id) || !pinID(parent_id) || typeof local_account_id !== 'string' ||
-      !component(name) || typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest) || typeof parent_path !== 'string' || parent_path.length > 1024 ||
+  if (!pinID(folder_id) || parent_id !== folder_id || parent_path !== '' || typeof local_account_id !== 'string' ||
+      !component(name) || typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest) ||
       typeof size !== 'string' || !/^[1-9][0-9]{0,8}$/.test(size) || Number(size) > (64 << 20)) throw Error('invalid_input');
-  const parents = parent_path ? parent_path.split('/') : [];
-  if (parents.length > 31 || !parents.every(component)) throw Error('invalid_input');
   const access = await pinAccess(request, system);
   if (access.state !== 'ok') throw Error('not_ready');
   await handoff();
   const signal = AbortSignal.timeout(45000);
   const drive = `${graphOrigin}/v1.0/drives/${drive_id}`;
   const get = pinGraphReader(graph, access.token, signal);
-  async function checkParent() {
-    let id = parent_id;
-    for (let i = parents.length - 1; i >= 0; i--) {
-      if (id === folder_id) throw Error('changed');
-      const item = pinRecord(await get(`${drive}/items/${id}?$select=${pinSelect}`), drive_id);
-      if (item.kind !== 2 || item.id !== id || item.name !== parents[i]) throw Error('changed');
-      id = item.parent_id;
-    }
-    if (id !== folder_id) throw Error('changed');
-    const selected = await get(`${drive}/items/${id}?$select=${pinSelect}`);
-    const record = pinRecord(selected, drive_id, selected?.root ? id : undefined);
-    if (record.id !== id || record.kind !== 2) throw Error('changed');
+  async function checkFolder() {
+    const selected = await get(`${drive}/items/${folder_id}?$select=${pinSelect}`);
+    const record = pinRecord(selected, drive_id, selected?.root ? folder_id : undefined);
+    if (record.id !== folder_id || record.kind !== 2) throw Error('changed');
   }
-  await checkParent();
+  await checkFolder();
   const encoded = encodeURIComponent(name).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16));
-  const session = await graph(`${drive}/items/${parent_id}:/${encoded}:/createUploadSession`, {
+  const session = await graph(`${drive}/items/${folder_id}:/${encoded}:/createUploadSession`, {
     method: 'POST', redirect: 'error', signal,
     headers: {Authorization: `Bearer ${access.token}`, 'Content-Type': 'application/json'},
     body: JSON.stringify({item: {name, '@microsoft.graph.conflictBehavior': 'fail'}}),
@@ -371,11 +362,10 @@ export async function pinCreate(request, {handoff, input, commit}, system = {}, 
   const fragment = 10 << 20; // a multiple of Graph's 320 KiB fragment unit
   for (let begin = 0; begin < bytes.length; begin += fragment) {
     const end = Math.min(begin + fragment, bytes.length);
-    // Session creation came before accepting the local snapshot. Check
-    // membership again before the final (committing) range. This narrows
-    // the race with a cloud move; it is not an atomic Graph precondition.
+    // The chosen parent is bound by ID, never by its display location.
+    // Check it is still an accessible ordinary folder before committing.
     if (end === bytes.length) {
-      await checkParent();
+      await checkFolder();
       signal.throwIfAborted();
       await commit(); // daemon durably records that this range may be sent
     }
@@ -394,7 +384,7 @@ export async function pinCreate(request, {handoff, input, commit}, system = {}, 
       const completed = await pinJSONResponse(reply, 8192, reply.status === 200 ? 200 : 201);
       if (!pinID(completed?.id)) throw Error('incomplete');
       const created = pinRecord(await get(`${drive}/items/${completed.id}?$select=${pinSelect}`), drive_id);
-      if (created.id !== completed.id || created.kind !== 1 || created.name !== name || created.size !== bytes.length || created.parent_id !== parent_id ||
+      if (created.id !== completed.id || created.kind !== 1 || created.name !== name || created.size !== bytes.length || created.parent_id !== folder_id ||
           (completed.eTag != null && completed.eTag !== created.etag) || typeof created.etag !== 'string' ||
           !/^[\x21-\x7e]{1,512}$/.test(created.etag)) throw Error('incomplete');
       return {id: created.id, etag: created.etag};

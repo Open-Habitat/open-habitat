@@ -165,7 +165,7 @@ func microsoftPinFillStage(ctx context.Context, home, state int, q microsoftPinQ
 			return j, err
 		}
 		e := j.Entries[i]
-		if j.Digests[i], err = microsoftPinStageEntry(stage, j.Nonce, e, download); err != nil {
+		if j.Digests[i], err = microsoftPinStageEntry(state, stage, j.Nonce, e, download); err != nil {
 			return j, err
 		}
 		remaining -= e.allocation(block)
@@ -191,10 +191,14 @@ func microsoftPinEntryBinding(nonce string, e microsoftPinCopyEntry) [sha256.Siz
 func microsoftPinStagedDigest(stage int, nonce string, e microsoftPinCopyEntry) (string, error) {
 	if e.Version == "" {
 		fd, err := microsoftPinDir(stage, e.Path, 0o077)
-		if err == nil {
-			err = unix.Close(fd)
+		if err != nil {
+			return "", err
 		}
-		return "", err
+		defer unix.Close(fd)
+		if !microsoftPinManagedFolder(fd, nonce, e.ID) {
+			return "", errMicrosoftPinLocal
+		}
+		return "", nil
 	}
 	f, err := microsoftPinReadAt(stage, e.Path)
 	if err != nil {
