@@ -3,7 +3,7 @@ created: 2026-12-09
 updated: 2026-12-16
 type: improvement
 reporter: conductor
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/service-unavailable-uniform
@@ -169,3 +169,21 @@ This table supersedes part 5. The pass changes presentation and copy, not comman
 | No inline row by design | The 47 `habitat-frame`, `keep-existing`, `no-row`, and `not-yet-observable` cases stay as marked in `row-cases.json`. |
 
 Keep the issue open for the tool-result pass.
+
+### 2026-12-15T23:24:32Z · @sana-worker
+
+#### Sana migration, part 7: tool results and final inventory
+
+| Status | Inventory scope |
+| --- | --- |
+| Migrated — conversations and models | Conversation, transcript and recap failures; credentials in the composer, history, settings and bell; model availability, scheduled runs and icon suggestions. The rail retains its summary label and historical key observations remain separate. |
+| Migrated — integrations, code hosts and workspace Git | Account and provider variants, folder reads, writes, GitHub status and bell, forge checks and lists, repository and membership reads, publish, fetch, Trash's remote check and settled clone failures. Queued clone-start recovery keeps its existing presentation until `clone-start-readback-before-retry` can change the retry rule. |
+| Migrated — browser, workers and own machines | Viewer reconnect and browser control outcomes; worker reads, deletion guard and PR note; unreachable machines and unconfirmed machine changes. |
+| Migrated — dictation, search, messaging settings and release information | All cases in the part 6 table; active reconnects and polls stay distinct from failed reads and unconfirmed writes. |
+| Migrated — Microsoft MCP results | `microsoft-mcp-unknown-write`, `microsoft-mcp-failed-read`, `microsoft-mcp-start`, `microsoft-mcp-queue`. The relay identifies the failure, and a lost reply uses the dispatched tool's read/write annotation. No reply is treated as proof a change failed. Discovery errors without a tool result retain their existing handling; so do refusals, unsent calls and old untyped output. |
+| Migrated — messaging sends | `messaging-send-unknown`: typed Signal and WhatsApp outcomes, distinct from a request that was not sent. Pi registration remains with `messaging-pi-entry`. |
+| No inline row by design | All 47 `habitat-frame`, `keep-existing`, `no-row`, and `not-yet-observable` cases stay as marked in `row-cases.json`. No remaining inventory migration. |
+
+Tool outcome rows appear at the tool card live and in history. If Pi runs the calls within a script, the rows stay on the script's result, even if the script caught the errors and completed. Original tool output remains expandable. No approval, retry, or readback action was added or changed.
+
+**What to try:** In a synthetic conversation, compare a Microsoft read with an unconfirmed change. A Signal or WhatsApp send with unknown delivery should ask you to check the chat, without a resend button. Reload at desktop and phone width: the rows should stay with their tool; an old result with the same error text should not acquire one.
