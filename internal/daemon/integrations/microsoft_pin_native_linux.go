@@ -14,8 +14,9 @@ import (
 )
 
 var (
-	errMicrosoftPinBinding = errors.New("Microsoft folder connection is not eligible")
-	errMicrosoftPinLegacy  = errors.New("Microsoft drive already has a legacy sync")
+	errMicrosoftPinBinding       = errors.New("Microsoft folder connection is not eligible")
+	errMicrosoftPinLegacy        = errors.New("Microsoft drive already has a legacy sync")
+	errMicrosoftPinCursorExpired = errors.New("Microsoft drive delta cursor expired")
 )
 
 var microsoftPinLocalID = regexp.MustCompile("^" + microsoftSiteGUID + "$")
@@ -38,33 +39,61 @@ type microsoftPinNativeRecord struct {
 	Size   *uint64              `json:"size"`
 }
 
-// microsoftPinInventory is a private metadata read, not an admission or a
-// membership proof for writes. Callers must resolve the folder choice on the
-// server before reaching here. No HTTP, agent-tool or job entry calls it yet.
-// A later lifecycle also has to cancel and join transfers before changing the
-// native registration; the lock below protects only this bounded cache user.
+type microsoftPinCursor struct{ root, link string }
+
+type microsoftPinDeltaBatch struct {
+	binding microsoftPinBinding
+	cursor  microsoftPinCursor
+	items   []microsoftPinItem
+}
+
+const microsoftPinDeltaLimit = 12000 // same private batch budget as the adapter
+const microsoftPinCursorLimit = 8192
+
+// Full inventory proves ancestry from the completed drive-root read. It is
+// never a proof of write safety, and an incremental batch cannot substitute.
 func (m *microsoft) microsoftPinInventory(ctx context.Context, env Env, key, drive, folder string, previous *microsoftPinBinding) (microsoftPinBinding, map[string]microsoftPinItem, error) {
-	var empty microsoftPinBinding
-	if !validMicrosoftName(key) || !microsoftDriveID.MatchString(drive) || !microsoftDriveID.MatchString(folder) {
-		return empty, nil, errMicrosoftPinBinding
+	batch, err := m.microsoftPinReadDelta(ctx, env, key, drive, folder, previous, nil)
+	if err != nil {
+		return microsoftPinBinding{}, nil, err
+	}
+	members, err := microsoftPinSnapshot(ctx, batch.cursor.root, folder, 1, microsoftPinDeltaLimit, func(context.Context) (microsoftPinPage, error) {
+		return microsoftPinPage{terminal: true, items: batch.items}, nil
+	})
+	if err != nil {
+		return microsoftPinBinding{}, nil, err
+	}
+	return batch.binding, members, nil
+}
+
+// Only a previously verified binding may use an opaque continuation. The
+// consumer must reconcile the completed batch before committing its cursor.
+func (m *microsoft) microsoftPinReadDelta(ctx context.Context, env Env, key, drive, folder string, previous *microsoftPinBinding, cursor *microsoftPinCursor) (microsoftPinDeltaBatch, error) {
+	var empty microsoftPinDeltaBatch
+	if cursor != nil && (previous == nil || !microsoftDriveID.MatchString(cursor.root) || cursor.link == "" || len(cursor.link) > microsoftPinCursorLimit) {
+		return empty, errMicrosoftPinIncomplete
 	}
 	if err := ctx.Err(); err != nil {
-		return empty, nil, err
+		return empty, err
 	}
 	// An interrupted legacy first pass can hold native for a long time.
 	// An inventory request should retry rather than queue without a deadline.
 	if !m.native.TryLock() {
-		return empty, nil, errMicrosoftPinIncomplete
+		return empty, errMicrosoftPinIncomplete
 	}
 	defer m.native.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	binding, cmd, err := microsoftPinPrepare(ctx, env, key, drive, folder, previous)
 	if err != nil {
-		return empty, nil, err
+		return empty, err
 	}
 	cmd.Args = []string{"pin-inventory"}
-	input, _ := json.Marshal(binding.selectors())
+	request := binding.selectors()
+	if cursor != nil {
+		request["delta_link"], request["root_id"] = cursor.link, cursor.root
+	}
+	input, _ := json.Marshal(request)
 	data, err := func() ([]byte, error) {
 		resume, err := m.pauseMicrosoftPinSlot(ctx)
 		if err != nil {
@@ -74,58 +103,57 @@ func (m *microsoft) microsoftPinInventory(ctx context.Context, env Env, key, dri
 		return env.runBounded(ctx, cmd, bytes.NewReader(input), 20<<20)
 	}()
 	if ctx.Err() != nil {
-		return empty, nil, ctx.Err()
+		return empty, ctx.Err()
 	}
 	if err != nil {
-		return empty, nil, errMicrosoftPinIncomplete
+		return empty, errMicrosoftPinIncomplete
 	}
 	var reply struct {
 		State   string                     `json:"state"`
 		Local   string                     `json:"local_account_id"`
 		Root    string                     `json:"root_id"`
+		Link    string                     `json:"delta_link"`
 		Records []microsoftPinNativeRecord `json:"records"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&reply) != nil || decoder.Decode(new(any)) != io.EOF {
-		return empty, nil, errMicrosoftPinIncomplete
+		return empty, errMicrosoftPinIncomplete
 	}
 	switch reply.State {
 	case "ok":
 	case "refused", "outside_tenant", "read_only":
-		return empty, nil, errMicrosoftPinBinding
+		return empty, errMicrosoftPinBinding
 	case "limit":
-		return empty, nil, errMicrosoftPinScanLimit
+		return empty, errMicrosoftPinScanLimit
+	case "expired":
+		if cursor != nil {
+			return empty, errMicrosoftPinCursorExpired
+		}
+		return empty, errMicrosoftPinIncomplete
 	default:
-		// These may be transient; never return partial results or infer a
-		// removal. Cursor recovery and Retry-After belong to the polling cut.
-		return empty, nil, errMicrosoftPinIncomplete
+		return empty, errMicrosoftPinIncomplete
 	}
-	if !microsoftPinLocalID.MatchString(reply.Local) || (binding.local != "" && binding.local != reply.Local) || !microsoftDriveID.MatchString(reply.Root) {
-		return empty, nil, errMicrosoftPinBinding
+	if !microsoftPinLocalID.MatchString(reply.Local) || (binding.local != "" && binding.local != reply.Local) || !microsoftDriveID.MatchString(reply.Root) ||
+		(cursor != nil && cursor.root != reply.Root) {
+		return empty, errMicrosoftPinBinding
+	}
+	if reply.Link == "" || len(reply.Link) > microsoftPinCursorLimit || reply.Records == nil {
+		return empty, errMicrosoftPinIncomplete
+	}
+	if len(reply.Records) > microsoftPinDeltaLimit {
+		return empty, errMicrosoftPinScanLimit
 	}
 	binding.local = reply.Local
-	const maxRecords = 12000 // same private batch budget as the adapter
-	if len(reply.Records) > maxRecords {
-		return empty, nil, errMicrosoftPinScanLimit
-	}
-	members, err := microsoftPinSnapshot(ctx, reply.Root, folder, 1, maxRecords, func(context.Context) (microsoftPinPage, error) {
-		// The adapter emits one bounded sequence only after validating its
-		// terminal delta link; repeated IDs still cross the wire in order.
-		batch := microsoftPinPage{terminal: true, items: make([]microsoftPinItem, 0, len(reply.Records))}
-		for _, r := range reply.Records {
-			if !microsoftDriveID.MatchString(r.ID) || (r.Parent != "" && !microsoftDriveID.MatchString(r.Parent)) ||
-				r.Kind < microsoftPinFile || r.Kind > microsoftPinUnsupported {
-				return microsoftPinPage{}, errMicrosoftPinIncomplete
-			}
-			batch.items = append(batch.items, microsoftPinItem{id: r.ID, parentID: r.Parent, kind: r.Kind, name: r.Name, etag: r.ETag, size: r.Size})
+	batch := microsoftPinDeltaBatch{binding: binding, cursor: microsoftPinCursor{reply.Root, reply.Link}, items: make([]microsoftPinItem, 0, len(reply.Records))}
+	for _, r := range reply.Records {
+		if !microsoftDriveID.MatchString(r.ID) || (r.Parent != "" && !microsoftDriveID.MatchString(r.Parent)) ||
+			r.Kind < microsoftPinFile || r.Kind > microsoftPinUnsupported {
+			return empty, errMicrosoftPinIncomplete
 		}
-		return batch, nil
-	})
-	if err != nil {
-		return empty, nil, err
+		batch.items = append(batch.items, microsoftPinItem{id: r.ID, parentID: r.Parent, kind: r.Kind, name: r.Name, etag: r.ETag, size: r.Size})
 	}
-	return binding, members, nil
+	return batch, nil
 }
 
 // Caller holds the native lock across binding validation and cache access.

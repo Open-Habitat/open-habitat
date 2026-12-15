@@ -271,17 +271,26 @@ function pinGraphReader(graph, token, signal) {
 export async function pinInventory(request, system = {}, graph = fetch) {
   const access = await pinAccess(request, system);
   if (access.state !== 'ok') return {state: access.state};
-  const {drive_id} = request;
+  const {drive_id, root_id, delta_link, local_account_id} = request;
   const get = pinGraphReader(graph, access.token, AbortSignal.timeout(12000));
   const drive = `/v1.0/drives/${drive_id}`;
   try {
-    const root = await get(`${graphOrigin}${drive}/root?$select=${pinSelect}`);
-    const rootRecord = pinRecord(root, drive_id, root?.id);
-    if (rootRecord.kind !== 2) throw Error('incomplete');
-    // Delta can omit the root itself; the separate read supplies it. Do not
-    // mask a later tombstone or contradictory root record in the feed.
-    const records = [rootRecord];
-    let url = `${graphOrigin}${drive}/root/delta?$select=${pinSelect}`;
+    const records = [];
+    let rootID, url;
+    if (delta_link !== undefined || root_id !== undefined) {
+      if (!pinID(root_id) || local_account_id === undefined) throw Error('incomplete');
+      rootID = root_id;
+      url = pinDeltaLink(delta_link, drive, rootID);
+    } else {
+      const root = await get(`${graphOrigin}${drive}/root?$select=${pinSelect}`);
+      const rootRecord = pinRecord(root, drive_id, root?.id);
+      if (rootRecord.kind !== 2) throw Error('incomplete');
+      // Delta can omit the root itself; the separate read supplies it. Do
+      // not mask a later tombstone or contradictory root record in the feed.
+      rootID = rootRecord.id;
+      records.push(rootRecord);
+      url = `${graphOrigin}${drive}/root/delta?$select=${pinSelect}`;
+    }
     const seen = new Set();
     for (let page = 0; page < 64; page++) {
       if (seen.has(url)) throw Error('incomplete');
@@ -289,12 +298,12 @@ export async function pinInventory(request, system = {}, graph = fetch) {
       const answer = await get(url);
       if (!object(answer) || !Array.isArray(answer.value)) throw Error('incomplete');
       if (records.length + answer.value.length > 12000) throw Error('limit');
-      for (const item of answer.value) records.push(pinRecord(item, drive_id, root.id));
+      for (const item of answer.value) records.push(pinRecord(item, drive_id, rootID));
       const next = Object.hasOwn(answer, '@odata.nextLink');
       const done = Object.hasOwn(answer, '@odata.deltaLink');
       if (next === done) throw Error('incomplete');
-      url = pinDeltaLink(answer[next ? '@odata.nextLink' : '@odata.deltaLink'], drive, root.id);
-      if (done) return {state: 'ok', local_account_id: access.localID, root_id: root.id, records};
+      url = pinDeltaLink(answer[next ? '@odata.nextLink' : '@odata.deltaLink'], drive, rootID);
+      if (done) return {state: 'ok', local_account_id: access.localID, root_id: rootID, records, delta_link: url};
     }
     throw Error('limit');
   } catch (error) {

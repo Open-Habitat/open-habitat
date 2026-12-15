@@ -79,7 +79,7 @@ func microsoftPinStateRel(key string) string {
 	return microsoftPinStateBase + "/" + microsoftPinDestination(key)
 }
 
-func microsoftPinState(home int, key string, create bool) (int, error) {
+func microsoftPinStateDir(home int, key string, create bool) (int, error) {
 	open := microsoftPinDir
 	if create {
 		open = func(fd int, name string, forbidden uint32) (int, error) {
@@ -100,6 +100,14 @@ func microsoftPinState(home int, key string, create bool) (int, error) {
 			return -1, err
 		}
 		fd = next
+	}
+	return fd, nil
+}
+
+func microsoftPinState(home int, key string, create bool) (int, error) {
+	fd, err := microsoftPinStateDir(home, key, create)
+	if err != nil {
+		return -1, err
 	}
 	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		unix.Close(fd)

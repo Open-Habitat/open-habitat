@@ -700,7 +700,19 @@ func (c *Catalog) driveLogin(ctx context.Context, e LoginEntry, a *attempt) {
 			// failure included) must rederive retained sync from native state.
 			defer func() { c.write.Lock(); c.reconcile(); c.write.Unlock() }()
 		}
-		err := store.Commit(ctx, address)
+		var err error
+		if m, ok := e.(*microsoft); ok {
+			var release func()
+			release, err = c.fenceMicrosoftPin(address, false)
+			if err == nil {
+				err = store.Commit(ctx, address)
+				release()
+				// The job can resume only against its original binding.
+				c.resumeMicrosoftPin(m, address)
+			}
+		} else {
+			err = store.Commit(ctx, address)
+		}
 		if err != nil {
 			c.reconcile()
 		}

@@ -28,9 +28,9 @@ func microsoftPinDownloadable(item microsoftPinItem) bool {
 // microsoftPinDownload stages one file from a complete inventory. The caller
 // owns private staging, admission and publication; bytes in staging are not
 // verified on any error. The digest is evidence for later reconciliation, not
-// a receipt until the staged bytes have been safely published. No lifecycle
-// calls this yet: activation must cancel and join reads before changing the
-// account registration, including after this method releases the native lock.
+// a receipt until the staged bytes have been safely published. The catalog
+// must join the transfer before changing registration: the native cache lock
+// is released before the file bytes are read.
 func (m *microsoft) microsoftPinDownload(ctx context.Context, env Env, key string, b microsoftPinBinding, item microsoftPinItem, stage io.Writer) ([sha256.Size]byte, error) {
 	var digest [sha256.Size]byte
 	if !microsoftPinLocalID.MatchString(b.local) || !microsoftPinDownloadable(item) || stage == nil {

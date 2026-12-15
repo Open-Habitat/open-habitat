@@ -1,0 +1,374 @@
+package integrations
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+const (
+	microsoftPinConfirmed = "confirmed.json"
+	microsoftPinRetired   = "retired.json"
+)
+
+// A confirmation authorizes exactly one snapshot. Neither free-space figures
+// nor a potentially large plan need to survive the request: the copy verifies
+// the binding and reconstructs the plan before resuming the private stage.
+type microsoftPinConfirmation struct {
+	App                                      MicrosoftApp
+	Level                                    Level
+	HomeAccount, LocalAccount, Drive, Folder string
+	Fingerprint                              [sha256.Size]byte
+}
+
+func microsoftPinConfirm(q microsoftPinQuote) microsoftPinConfirmation {
+	b := q.binding
+	return microsoftPinConfirmation{b.app, b.level, b.home, b.local, b.drive, b.folder, q.plan.fingerprint}
+}
+
+func (p microsoftPinConfirmation) binding() microsoftPinBinding {
+	return microsoftPinBinding{app: p.App, level: p.Level, home: p.HomeAccount, local: p.LocalAccount, drive: p.Drive, folder: p.Folder}
+}
+
+func microsoftPinReadConfirmation(state int) (microsoftPinConfirmation, error) {
+	var p microsoftPinConfirmation
+	f, err := microsoftPinReadAt(state, microsoftPinConfirmed)
+	if err != nil {
+		return p, err
+	}
+	defer f.Close()
+	const limit = 8192
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return p, err
+	}
+	if len(data) > limit || decodeStrict(data, &p) != nil || p.Fingerprint == [sha256.Size]byte{} {
+		return microsoftPinConfirmation{}, errMicrosoftPinLocal
+	}
+	return p, nil
+}
+
+func microsoftPinRecoverPublication(ctx context.Context, home, state int, key string, confirmed microsoftPinConfirmation) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	j, err := microsoftPinReadJournal(state)
+	if errors.Is(err, unix.ENOENT) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	p := microsoftPinCopyPlan{entries: j.Entries}
+	if err := p.seal(); err != nil || p.fingerprint != confirmed.Fingerprint || !j.matches(microsoftPinQuote{binding: confirmed.binding(), plan: p}) {
+		return false, errMicrosoftPinLocal
+	}
+	stage, err := microsoftPinDir(state, microsoftPinStageName(j.Nonce), 0o077)
+	if err == nil {
+		unix.Close(stage)
+		return false, nil
+	}
+	if !errors.Is(err, unix.ENOENT) {
+		return false, err
+	}
+	// After the rename there is nothing to download, even if the cloud
+	// snapshot has since changed or Microsoft cannot be reached at all.
+	cloud, err := microsoftPinDir(home, "cloud", 0o022)
+	if err != nil {
+		return false, err
+	}
+	defer unix.Close(cloud)
+	err = microsoftPinConfirmPublication(cloud, state, microsoftPinDestination(key), j.Nonce)
+	return err == nil, err
+}
+
+func microsoftPinConfirmPublication(cloud, state int, target, nonce string) error {
+	published, err := microsoftPinDir(cloud, target, 0o077)
+	if err != nil {
+		return errMicrosoftPinLocal
+	}
+	defer unix.Close(published)
+	if !microsoftPinHasNonce(published, nonce) {
+		return errMicrosoftPinLocal
+	}
+	return errors.Join(unix.Fsync(cloud), unix.Fsync(state))
+}
+
+// pinJobs and their leases are managed under Catalog.write. A worker never
+// enters that mutex, so the catalog can join it while fencing native writes.
+// Result is published by closing done, after the cross-daemon lease is released.
+type microsoftPinJob struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+	err    error
+}
+
+// startMicrosoftPin accepts only a previously resolved, server-owned quote.
+// The catalog has no public caller until the complete experiment is ready.
+func (c *Catalog) startMicrosoftPin(ctx context.Context, q microsoftPinQuote) error {
+	c.write.Lock()
+	defer c.write.Unlock()
+	m, ok := c.entry(Microsoft).(*microsoft)
+	if !ok || c.stopping || c.pinContext == nil || c.pinContext.Err() != nil || !validMicrosoftName(q.key) || !c.pinPolicy.configured() {
+		return errMicrosoftPinBinding
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if q.additional > q.room {
+		return errMicrosoftPinRoom
+	}
+	if q.plan.fingerprint == [sha256.Size]byte{} || c.microsoftPinLoginRunning() || !m.native.TryLock() {
+		return errMicrosoftPinIncomplete
+	}
+	// A quote can outlive removal or a level change. Check the installed
+	// binding under the same catalog mutex as those mutations before saving
+	// consent that could otherwise start at a later login.
+	b := q.binding
+	_, _, err := microsoftPinPrepare(ctx, c.env, q.key, b.drive, b.folder, &b)
+	m.native.Unlock()
+	if err != nil {
+		return err
+	}
+	home, err := microsoftPinOpenHome(c.env.Home)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if home >= 0 {
+			unix.Close(home)
+		}
+	}()
+	if _, err := microsoftPinAdmit(ctx, home, q, func(fd int) (uint64, uint64, error) { return microsoftPinHomeSpace(fd, c.pinPolicy) }); err != nil {
+		return err
+	}
+	state, err := microsoftPinState(home, q.key, true)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if state >= 0 {
+			unix.Close(state)
+		}
+	}()
+	for _, name := range []string{microsoftPinRetired, microsoftPinConfirmed, microsoftPinReady, microsoftPinIntent} {
+		var st unix.Stat_t
+		if err := unix.Fstatat(state, name, &st, unix.AT_SYMLINK_NOFOLLOW); !errors.Is(err, unix.ENOENT) {
+			return errMicrosoftPinLocal
+		}
+	}
+	cloud, err := microsoftPinDir(home, "cloud", 0o022)
+	if err == nil {
+		var st unix.Stat_t
+		err = unix.Fstatat(cloud, microsoftPinDestination(q.key), &st, unix.AT_SYMLINK_NOFOLLOW)
+		unix.Close(cloud)
+		if err == nil {
+			return errMicrosoftPinLocal
+		}
+	}
+	if !errors.Is(err, unix.ENOENT) {
+		return err
+	}
+	// Make the boot signal durable before admitting work that must resume.
+	parent, err := microsoftPinDir(home, path.Dir(BootSignal), 0o022)
+	if err != nil {
+		return err
+	}
+	signal, err := microsoftPinMkdir(parent, path.Base(BootSignal), true, 0o022)
+	unix.Close(parent)
+	if err != nil {
+		return err
+	}
+	unix.Close(signal)
+	confirmed := microsoftPinConfirm(q)
+	if err := microsoftPinLinkComplete(state, microsoftPinConfirmed, func(f *os.File) error {
+		return json.NewEncoder(f).Encode(confirmed)
+	}); err != nil {
+		return err
+	}
+	c.launchMicrosoftPin(m, q.key, confirmed, home, state)
+	home, state = -1, -1 // job owns both descriptors
+	return nil
+}
+
+func (p microsoftPinQuotaPolicy) configured() bool {
+	return p == microsoftPinSharedDisk || p == microsoftPinQuotaRequired
+}
+
+func (c *Catalog) microsoftPinLoginRunning() bool {
+	c.relay.mu.Lock()
+	defer c.relay.mu.Unlock()
+	a := c.relay.attempts[Microsoft]
+	if a == nil {
+		return false
+	}
+	select {
+	case <-a.done:
+		return false
+	default:
+		return true
+	}
+}
+
+func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed microsoftPinConfirmation, home, state int) {
+	ctx, cancel := context.WithCancel(c.pinContext)
+	job := &microsoftPinJob{cancel: cancel, done: make(chan struct{})}
+	if c.pinJobs == nil {
+		c.pinJobs = make(map[string]*microsoftPinJob)
+	}
+	c.pinJobs[account] = job
+	go func() {
+		defer close(job.done)
+		defer cancel()
+		defer unix.Close(home)
+		defer unix.Close(state)
+		// An interrupted read can be retried without a new confirmation.
+		// A changed snapshot, invalid grant or insufficient space needs a
+		// decision; never loop over those or discard the private stage.
+		for wait := time.Minute; ; wait = min(2*wait, 30*time.Minute) {
+			job.err = m.microsoftPinInitialCopy(ctx, c.env, account, confirmed, c.pinPolicy, home, state)
+			if ctx.Err() != nil || (!errors.Is(job.err, errMicrosoftPinIncomplete) && !errors.Is(job.err, context.DeadlineExceeded)) {
+				return
+			}
+			timer := time.NewTimer(wait)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				job.err = ctx.Err()
+				return
+			case <-timer.C:
+			}
+		}
+	}()
+}
+
+func (c *Catalog) resumeMicrosoftPins(ctx context.Context, serving <-chan struct{}) {
+	if !c.pinPolicy.configured() || serving == nil {
+		return
+	}
+	select {
+	case <-ctx.Done():
+		return
+	case <-serving:
+	}
+	c.write.Lock()
+	defer c.write.Unlock()
+	m, ok := c.entry(Microsoft).(*microsoft)
+	if !ok || ctx.Err() != nil || c.stopping {
+		return
+	}
+	accounts, err := m.Accounts(c.env)
+	if err != nil {
+		return
+	}
+	for _, account := range accounts {
+		c.resumeMicrosoftPin(m, account)
+	}
+}
+
+// Caller holds c.write. Take the same lease used by start so a previous
+// daemon's interrupted job, or a concurrent credential change, wins safely.
+func (c *Catalog) resumeMicrosoftPin(m *microsoft, account string) {
+	if !c.pinPolicy.configured() || !validMicrosoftName(account) || c.stopping || c.pinContext == nil || c.pinContext.Err() != nil || c.pinJobs[account] != nil {
+		return
+	}
+	home, err := microsoftPinOpenHome(c.env.Home)
+	if err != nil {
+		return
+	}
+	state, err := microsoftPinState(home, account, false)
+	if err != nil {
+		unix.Close(home)
+		return
+	}
+	var retired unix.Stat_t
+	p, err := microsoftPinReadConfirmation(state)
+	if err != nil || !errors.Is(unix.Fstatat(state, microsoftPinRetired, &retired, unix.AT_SYMLINK_NOFOLLOW), unix.ENOENT) || unix.Fsync(state) != nil {
+		unix.Close(state)
+		unix.Close(home)
+		return
+	}
+	c.launchMicrosoftPin(m, account, p, home, state)
+}
+
+func (c *Catalog) cancelMicrosoftPin(account string) {
+	if job := c.pinJobs[account]; job != nil {
+		job.cancel()
+		<-job.done
+		delete(c.pinJobs, account)
+	}
+}
+
+// The caller holds c.write and keeps the returned lease through its native
+// mutation. Removal retires consent without deleting a copy or its journal.
+func (c *Catalog) fenceMicrosoftPin(account string, retire bool) (func(), error) {
+	noop := func() {}
+	if !c.pinPolicy.configured() || !validMicrosoftName(account) {
+		return noop, nil
+	}
+	c.cancelMicrosoftPin(account)
+	home, err := microsoftPinOpenHome(c.env.Home)
+	if err != nil {
+		return noop, err
+	}
+	defer unix.Close(home)
+	state, err := microsoftPinState(home, account, false)
+	if errors.Is(err, unix.ENOENT) {
+		return noop, nil
+	}
+	if err != nil {
+		return noop, err
+	}
+	if retire {
+		err = unix.Renameat2(state, microsoftPinConfirmed, state, microsoftPinRetired, unix.RENAME_NOREPLACE)
+		if errors.Is(err, unix.ENOENT) || err == nil {
+			// Also flush a retirement whose previous fsync failed.
+			err = unix.Fsync(state)
+		}
+		if err != nil {
+			unix.Close(state)
+			return noop, err
+		}
+	}
+	return func() { unix.Close(state) }, nil
+}
+
+func (c *Catalog) microsoftPinsNeedBoot(accounts []listed, unread map[Provider]bool) bool {
+	if !c.pinPolicy.configured() {
+		return false
+	}
+	if unread[Microsoft] {
+		return true
+	}
+	for _, a := range accounts {
+		if a.entry.Provider() != Microsoft || !validMicrosoftName(a.address) {
+			continue
+		}
+		home, err := microsoftPinOpenHome(c.env.Home)
+		if err != nil {
+			return true // Cannot prove there is no work; preserve boot coverage.
+		}
+		state, err := microsoftPinStateDir(home, a.address, false)
+		unix.Close(home)
+		if errors.Is(err, unix.ENOENT) {
+			continue
+		}
+		if err != nil {
+			return true
+		}
+		var st unix.Stat_t
+		err = unix.Fstatat(state, microsoftPinConfirmed, &st, unix.AT_SYMLINK_NOFOLLOW)
+		unix.Close(state)
+		if !errors.Is(err, unix.ENOENT) {
+			return true
+		}
+	}
+	return false
+}

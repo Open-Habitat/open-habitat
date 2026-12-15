@@ -83,22 +83,29 @@ func (p microsoftPinCopyPlan) fittingChildren(ctx context.Context, room, block u
 		if root.Version != "" {
 			continue
 		}
-		prefix := root.Path + "/"
-		child := microsoftPinCopyPlan{}
-		for i < len(p.entries) && strings.HasPrefix(p.entries[i].Path, prefix) {
-			e := p.entries[i]
-			i++
-			e.Path = strings.TrimPrefix(e.Path, prefix)
-			child.add(e)
-		}
-		if err := child.seal(); err != nil {
+		end, child, err := p.childPlan(i, root.Path)
+		if err != nil {
 			return nil, err
 		}
+		i = end
 		if additional := child.allocation(block); additional <= room {
 			offers = append(offers, microsoftPinChildQuote{root.ID, root.Path, child.files, child.bytes, additional})
 		}
 	}
 	return offers, nil
+}
+
+func (p microsoftPinCopyPlan) childPlan(start int, name string) (int, microsoftPinCopyPlan, error) {
+	prefix := name + "/"
+	child := microsoftPinCopyPlan{}
+	i := start
+	for ; i < len(p.entries) && strings.HasPrefix(p.entries[i].Path, prefix); i++ {
+		e := p.entries[i]
+		e.Path = strings.TrimPrefix(e.Path, prefix)
+		child.add(e)
+	}
+	err := child.seal()
+	return i, child, err
 }
 
 func microsoftPinQuotePlan(ctx context.Context, selected string, items map[string]microsoftPinItem) (microsoftPinCopyPlan, error) {

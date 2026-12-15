@@ -60,7 +60,8 @@ try {
   if (!request || typeof request !== 'object' || Array.isArray(request)) throw Error('invalid_input');
   const keys = Object.keys(request).filter(key => !(verify && key === 'tool_options')).sort().join(',');
   const shapes = inventory
-    ? ['client_id,drive_id,home_account_id,tenant_id', 'client_id,drive_id,home_account_id,local_account_id,tenant_id']
+    ? ['client_id,drive_id,home_account_id,tenant_id', 'client_id,drive_id,home_account_id,local_account_id,tenant_id',
+       'client_id,delta_link,drive_id,home_account_id,local_account_id,root_id,tenant_id']
     : verify ? ['address,client_id,tenant_id', 'client_id,home_account_id,tenant_id'] : ['client_id,refresh_token,tenant_id'];
   if (!shapes.includes(keys)) throw Error('invalid_input');
   if (verify && request.tool_options !== undefined) {

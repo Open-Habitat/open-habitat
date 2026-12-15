@@ -70,7 +70,41 @@ func (m *microsoft) microsoftPinQuote(ctx context.Context, env Env, key, drive, 
 	if err != nil {
 		return microsoftPinQuote{}, err
 	}
-	home, err := microsoftPinOpenHome(env.Home)
+	return microsoftPinQuoteRoom(ctx, env.Home, key, b, plan, policy)
+}
+
+// The choice indexes an earlier server-owned quote, never a browser-supplied
+// Graph ID. Re-enumerate the parent and confirm the claimed child's place in
+// it before generating a new independently confirmable quote.
+func (m *microsoft) microsoftPinQuoteChild(ctx context.Context, env Env, parent microsoftPinQuote, choice int, policy microsoftPinQuotaPolicy) (microsoftPinQuote, error) {
+	if choice < 0 || choice >= len(parent.fitting) {
+		return microsoftPinQuote{}, errMicrosoftPinChanged
+	}
+	offer := parent.fitting[choice]
+	b := parent.binding
+	_, members, err := m.microsoftPinInventory(ctx, env, parent.key, b.drive, b.folder, &b)
+	if err != nil {
+		return microsoftPinQuote{}, err
+	}
+	p, err := microsoftPinQuotePlan(ctx, b.folder, members)
+	if err != nil {
+		return microsoftPinQuote{}, err
+	}
+	for i, entry := range p.entries {
+		if entry.ID == offer.folder && entry.Parent == b.folder && entry.Path == offer.name && entry.Version == "" {
+			_, child, err := p.childPlan(i+1, entry.Path)
+			if err != nil {
+				return microsoftPinQuote{}, err
+			}
+			b.folder = entry.ID
+			return microsoftPinQuoteRoom(ctx, env.Home, parent.key, b, child, policy)
+		}
+	}
+	return microsoftPinQuote{}, errMicrosoftPinChanged
+}
+
+func microsoftPinQuoteRoom(ctx context.Context, homePath, key string, b microsoftPinBinding, plan microsoftPinCopyPlan, policy microsoftPinQuotaPolicy) (microsoftPinQuote, error) {
+	home, err := microsoftPinOpenHome(homePath)
 	if err != nil {
 		return microsoftPinQuote{}, err
 	}
@@ -86,16 +120,19 @@ func (m *microsoft) microsoftPinQuote(ctx context.Context, env Env, key, drive, 
 	return q, err
 }
 
-// Private only. Before exposing this entry point the catalog must cancel and
-// join copies before credential mutation, not just exclude other cache writers.
+// Caller holds the pin state lock and joins the job before mutating credentials.
 // This is an initial copy, not a sync pass, and never writes to Microsoft.
-func (m *microsoft) microsoftPinInitialCopy(ctx context.Context, env Env, confirmed microsoftPinQuote, policy microsoftPinQuotaPolicy) error {
+func (m *microsoft) microsoftPinInitialCopy(ctx context.Context, env Env, key string, confirmed microsoftPinConfirmation, policy microsoftPinQuotaPolicy, home, state int) error {
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Minute)
 	defer cancel()
-	b, key := confirmed.binding, confirmed.key
+	if published, err := microsoftPinRecoverPublication(ctx, home, state, key, confirmed); published || err != nil {
+		return err
+	}
+	b := confirmed.binding()
+	fingerprint := confirmed.Fingerprint
 	refresh := func() (microsoftPinQuote, error) {
 		q, err := m.microsoftPinQuote(ctx, env, key, b.drive, b.folder, &b, policy)
-		if err == nil && (q.binding != b || q.plan.fingerprint != confirmed.plan.fingerprint) {
+		if err == nil && (q.binding != b || q.plan.fingerprint != fingerprint) {
 			return microsoftPinQuote{}, errMicrosoftPinChanged
 		}
 		return q, err
@@ -104,7 +141,7 @@ func (m *microsoft) microsoftPinInitialCopy(ctx context.Context, env Env, confir
 	if err != nil {
 		return err
 	}
-	return microsoftPinCopy(ctx, env.Home, q, func(fd int) (uint64, uint64, error) { return microsoftPinHomeSpace(fd, policy) }, func(item microsoftPinItem, w io.Writer) ([sha256.Size]byte, error) {
+	return microsoftPinCopyLocked(ctx, home, state, q, func(fd int) (uint64, uint64, error) { return microsoftPinHomeSpace(fd, policy) }, func(item microsoftPinItem, w io.Writer) ([sha256.Size]byte, error) {
 		return m.microsoftPinDownload(ctx, env, key, b, item, w)
 	}, func(publish func() error) error {
 		if _, err := refresh(); err != nil {
@@ -131,24 +168,11 @@ func microsoftPinCopy(ctx context.Context, homePath string, q microsoftPinQuote,
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	admit := func() (uint64, error) {
-		if err := ctx.Err(); err != nil {
-			return 0, err
-		}
-		room, block, err := space(home)
-		if err != nil {
-			return 0, err
-		}
-		if room < q.plan.allocation(block) {
-			return 0, errMicrosoftPinRoom
-		}
-		return block, nil
-	}
 	// Recovery starts with read-only opens. Discovering that a rename
 	// already landed should not require space for another allocation.
 	state, err := microsoftPinState(home, q.key, false)
 	if errors.Is(err, unix.ENOENT) {
-		if _, err := admit(); err != nil {
+		if _, err := microsoftPinAdmit(ctx, home, q, space); err != nil {
 			return err
 		}
 		state, err = microsoftPinState(home, q.key, true)
@@ -157,6 +181,25 @@ func microsoftPinCopy(ctx context.Context, homePath string, q microsoftPinQuote,
 		return err
 	}
 	defer unix.Close(state)
+	return microsoftPinCopyLocked(ctx, home, state, q, space, download, commit)
+}
+
+func microsoftPinAdmit(ctx context.Context, home int, q microsoftPinQuote, space func(int) (uint64, uint64, error)) (uint64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	room, block, err := space(home)
+	if err != nil {
+		return 0, err
+	}
+	if room < q.plan.allocation(block) {
+		return 0, errMicrosoftPinRoom
+	}
+	return block, nil
+}
+
+func microsoftPinCopyLocked(ctx context.Context, home, state int, q microsoftPinQuote, space func(int) (uint64, uint64, error),
+	download func(microsoftPinItem, io.Writer) ([sha256.Size]byte, error), commit func(func() error) error) error {
 	j, err := microsoftPinReadJournal(state)
 	if err != nil && !errors.Is(err, unix.ENOENT) {
 		return err
@@ -166,7 +209,7 @@ func microsoftPinCopy(ctx context.Context, homePath string, q microsoftPinQuote,
 		return errMicrosoftPinChanged
 	}
 	if !ready {
-		j, err = microsoftPinFillStage(ctx, home, state, q, space, admit, download)
+		j, err = microsoftPinFillStage(ctx, home, state, q, space, func() (uint64, error) { return microsoftPinAdmit(ctx, home, q, space) }, download)
 		if err != nil {
 			return err
 		}
@@ -184,15 +227,7 @@ func microsoftPinCopy(ctx context.Context, homePath string, q microsoftPinQuote,
 		// Crash after rename: claim completion only at the exact destination
 		// and only after flushing both sides again. Live local edits are not
 		// grounds to discard a successful publication or to copy over it.
-		published, err := microsoftPinDir(cloud, target, 0o077)
-		if err != nil {
-			return errMicrosoftPinLocal
-		}
-		defer unix.Close(published)
-		if !microsoftPinHasNonce(published, j.Nonce) {
-			return errMicrosoftPinLocal
-		}
-		return errors.Join(unix.Fsync(cloud), unix.Fsync(state))
+		return microsoftPinConfirmPublication(cloud, state, target, j.Nonce)
 	}
 	if err != nil {
 		return err

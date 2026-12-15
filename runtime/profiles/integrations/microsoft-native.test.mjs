@@ -331,12 +331,23 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   const answer = await pinInventory(request, system, reader(
     [`${endpoint}/root/delta`, Response.json(first)], [next, Response.json(last)],
   ));
-  assert.deepEqual(answer, {state: 'ok', local_account_id: oid, root_id: 'root', records: [
+  assert.deepEqual(answer, {state: 'ok', local_account_id: oid, root_id: 'root', delta_link: checkpoint, records: [
     {id: 'root', kind: 2}, {id: 'pin', parent_id: 'root', kind: 2, name: undefined, etag: undefined, size: undefined},
     {id: 'file', parent_id: 'pin', kind: 1, name: 'Report.txt', etag: 'version-1', size: 2},
     {id: 'file', parent_id: 'pin', kind: 1, name: 'Report.txt', etag: 'version-2', size: 0},
   ]});
   assert.notEqual(await fs.readFile(process.env.MS365_MCP_TOKEN_CACHE_PATH, 'utf8'), before);
+  const incremental = {...request, root_id: 'root', delta_link: checkpoint, local_account_id: oid};
+  const tail = `${endpoint}/root/delta?token=synthetic_next`;
+  assert.deepEqual(await pinInventory(incremental, system, fetchPages(
+    [checkpoint, Response.json({value: [], '@odata.deltaLink': tail})],
+  )), {state: 'ok', local_account_id: oid, root_id: 'root', delta_link: tail, records: []});
+  assert.deepEqual(await pinInventory(incremental, system, fetchPages(
+    [checkpoint, Response.json(first)], [next, new Response(null, {status: 410, headers: {Location: tail}})],
+  )), {state: 'expired'}, 'expiry must not publish the prefix or follow a replacement cursor');
+  let unsafe = 0;
+  assert.deepEqual(await pinInventory({...incremental, delta_link: `${endpoint}/items/pin/delta?token=x`}, system, () => { unsafe++; }), {state: 'incomplete'});
+  assert.equal(unsafe, 0, 'persisted cursors still need validation before Graph I/O');
   for (const bad of [
     'https://outside.example.test/v1.0/drives/b!test_drive/root/delta?token=x',
     `${endpoint.replace('b!test_drive', 'other-drive')}/root/delta?token=x`,
@@ -373,6 +384,8 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
     input: JSON.stringify(input), env: {...process.env, MS365_MCP_TOKEN_CACHE_PATH: path.join(root, 'missing-pins', 'cache')}, encoding: 'utf8', timeout: 15000,
   });
   assert.deepEqual(JSON.parse(cli({...request, local_account_id: oid}).stdout), {state: 'refused'});
+  assert.deepEqual(JSON.parse(cli(incremental).stdout), {state: 'refused'});
+  assert.equal(cli({...request, root_id: 'root', delta_link: checkpoint}).status, 1);
   for (const bad of [{...request, address: 'person@example.test'}, {...request, drive_id: 'a/b'}, {...request, local_account_id: null}]) {
     assert.equal(cli(bad).status, 1);
   }

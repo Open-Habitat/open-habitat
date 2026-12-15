@@ -97,6 +97,15 @@ func (c *Catalog) DisconnectAll(ctx context.Context) []DisconnectCount {
 			t.add(string(p), DisconnectFailed)
 			continue
 		}
+		release := func() {}
+		if p == Microsoft {
+			var err error
+			release, err = c.fenceMicrosoftPin(a.address, true)
+			if err != nil {
+				t.add(string(p), DisconnectFailed)
+				continue
+			}
+		}
 		c.sync.stop(key{p, a.address})
 		outcome := DisconnectLocalOnly
 		if r, ok := a.entry.(grantRevoker); ok {
@@ -113,6 +122,7 @@ func (c *Catalog) DisconnectAll(ctx context.Context) []DisconnectCount {
 		} else {
 			c.forgetRefusal(key{p, a.address})
 		}
+		release()
 		t.add(string(p), outcome)
 	}
 	c.reconcile()

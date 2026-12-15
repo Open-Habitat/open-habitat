@@ -415,6 +415,14 @@ func (c *Catalog) remove(w http.ResponseWriter, r *http.Request, e Entry, addres
 		fail(w, 503, "native_unavailable")
 		return
 	}
+	if e.Provider() == Microsoft {
+		release, err := c.fenceMicrosoftPin(address, true)
+		if err != nil {
+			fail(w, 503, "native_unavailable")
+			return
+		}
+		defer release()
+	}
 	var dirs []SyncDirectory
 	if s, ok := e.(SyncEntry); ok {
 		dirs = s.Directories(c.env, address)

@@ -659,6 +659,12 @@ type Catalog struct {
 	// microsoftAsks is msmcp.Options.Asks: which Pi processes put every
 	// guarded Microsoft call to the person. Nil refuses every guarded call.
 	microsoftAsks func(pid int) bool
+
+	// Zero until the operator's installation policy is wired. The browser
+	// will not get to choose a quota policy or start a job by toggling UI.
+	pinPolicy  microsoftPinQuotaPolicy
+	pinContext context.Context // guarded by write
+	pinJobs    map[string]*microsoftPinJob
 }
 
 type Option func(*Catalog)
@@ -736,7 +742,10 @@ func kernelQuota() Room {
 const startServeWait = 15 * time.Second
 
 func (c *Catalog) Start(ctx context.Context) {
+	ctx, cancel := context.WithCancel(ctx)
+	c.cancelStart = cancel
 	c.write.Lock()
+	c.pinContext = ctx
 	// Connections from before names get theirs before any sync client or
 	// the Microsoft child starts with the old paths. While a previous
 	// daemon still serves the endpoint its child may hold a cache, so the
@@ -761,8 +770,6 @@ func (c *Catalog) Start(ctx context.Context) {
 	c.reconcile()
 	queue := c.interruptedQueue()
 	c.write.Unlock()
-	ctx, cancel := context.WithCancel(ctx)
-	c.cancelStart = cancel
 	var serving <-chan struct{}
 	// The person's one Microsoft process and its private endpoint (ADR
 	// 0039) live as long as the catalog: every conversation's area relays
@@ -790,6 +797,13 @@ func (c *Catalog) Start(ctx context.Context) {
 				c.background.Wait()
 				stopMux()
 			}()
+		}()
+	}
+	if c.pinPolicy.configured() {
+		c.background.Add(1)
+		go func() {
+			defer c.background.Done()
+			c.resumeMicrosoftPins(ctx, serving)
 		}()
 	}
 	c.background.Add(2)
@@ -838,6 +852,12 @@ func (c *Catalog) shutdown() {
 	c.relay.cancelAll()
 	c.write.Lock()
 	c.stopping = true
+	for _, job := range c.pinJobs {
+		job.cancel()
+	}
+	for account := range c.pinJobs {
+		c.cancelMicrosoftPin(account)
+	}
 	c.sync.stopAll()
 	c.write.Unlock()
 }
@@ -960,6 +980,16 @@ func (c *Catalog) align(ctx context.Context, e AlignEntry, address string) {
 	}
 	k := key{e.Provider(), address}
 	stopped := false
+	if m, ok := e.(*microsoft); ok && c.pinPolicy.configured() {
+		release, err := c.fenceMicrosoftPin(address, false)
+		if err != nil {
+			return
+		}
+		defer func() {
+			release()
+			c.resumeMicrosoftPin(m, address)
+		}()
+	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	err := e.Align(ctx, c.env, address, func() { c.sync.stop(k); stopped = true })
 	cancel()
@@ -1208,7 +1238,7 @@ func (c *Catalog) reconcile() SkillState {
 		}
 	}
 	c.sync.reconcile(desired)
-	if err := setBootSignal(c.env.Home, len(desired) > 0); err != nil {
+	if err := setBootSignal(c.env.Home, len(desired) > 0 || c.microsoftPinsNeedBoot(accounts, unread)); err != nil {
 		c.log.Warn("integration_boot_signal", "outcome", "failed", "reason", "home_unwritable")
 	}
 	if len(unread) > 0 {

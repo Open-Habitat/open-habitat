@@ -80,7 +80,8 @@ cat "$HOME/pin-answer"
 {"id":"outside","parent_id":"root","kind":2}, {"id":"outside-file","parent_id":"outside","kind":1},
 {"id":"file","parent_id":"selected","kind":1,"name":"File.txt","etag":"old","size":3},
 {"id":"file","parent_id":"selected","kind":1,"name":"File.txt","etag":"new","size":0}]`
-	const answer = `{"state":"ok","local_account_id":"` + testObjectID + `","root_id":"root","records":` + records + `}`
+	const link = `https://graph.microsoft.com/v1.0/drives/drive-0/root/delta?token=finished`
+	const answer = `{"state":"ok","local_account_id":"` + testObjectID + `","root_id":"root","delta_link":"` + link + `","records":` + records + `}`
 	put("pin-answer", answer)
 	binding, members, err := read(t.Context(), nil)
 	file := members["file"]
@@ -98,6 +99,23 @@ cat "$HOME/pin-answer"
 		input["local_account_id"] != testObjectID || input["tenant_id"] != testTenant || input["drive_id"] != drive ||
 		input["client_id"] != binding.app.ClientID {
 		t.Fatal("unexpected private selector")
+	}
+	batch, err := m.microsoftPinReadDelta(t.Context(), env, key, drive, folder, &binding, nil)
+	if err != nil || batch.cursor != (microsoftPinCursor{"root", link}) {
+		t.Fatalf("initial delta cursor: %v", err)
+	}
+	const nextLink = `https://graph.microsoft.com/v1.0/drives/drive-0/root/delta?token=next`
+	put("pin-answer", `{"state":"ok","local_account_id":"`+testObjectID+`","root_id":"root","delta_link":"`+nextLink+`","records":[]}`)
+	if next, err := m.microsoftPinReadDelta(t.Context(), env, key, drive, folder, &binding, &batch.cursor); err != nil || next.cursor.link != nextLink || len(next.items) != 0 {
+		t.Fatal("empty incremental batch did not deliver the next cursor", err)
+	}
+	data, err = os.ReadFile(filepath.Join(env.Home, "pin-request"))
+	if err != nil || json.Unmarshal(data, &input) != nil || input["delta_link"] != link || input["root_id"] != "root" {
+		t.Fatal("cursor not sent to native reader")
+	}
+	put("pin-answer", `{"state":"expired"}`)
+	if next, err := m.microsoftPinReadDelta(t.Context(), env, key, drive, folder, &binding, &batch.cursor); !errors.Is(err, errMicrosoftPinCursorExpired) || next.items != nil || next.cursor.link != "" {
+		t.Fatal("expired cursor yielded usable state", err)
 	}
 	changed := binding
 	changed.app.TenantID = "00000000-0000-4000-8000-0000000000bb"
@@ -119,6 +137,28 @@ cat "$HOME/pin-answer"
 			t.Fatalf("failed batch returned a result or wrong error: %v, %v", got, err)
 		}
 		assertResume()
+	}
+	const child = `, {"id":"child","parent_id":"selected","kind":2,"name":"Subfolder"}, {"id":"nested","parent_id":"child","kind":1,"name":"Nested.txt","etag":"new","size":3}`
+	childAnswer := strings.Replace(answer, `]}`, child+`]}`, 1)
+	put("pin-answer", childAnswer)
+	parent, err := m.microsoftPinQuote(t.Context(), env, key, drive, folder, &binding, microsoftPinSharedDisk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The same helper that produces a short-room offer identifies the child
+	// from the server-owned plan. The native re-quote reads current metadata.
+	parent.fitting, err = parent.plan.fittingChildren(t.Context(), parent.room, 4096)
+	if err != nil || len(parent.fitting) != 1 {
+		t.Fatal("expected one child", err)
+	}
+	put("pin-answer", strings.Replace(childAnswer, `"size":3}]}`, `"size":5}]}`, 1))
+	q, err := m.microsoftPinQuoteChild(t.Context(), env, parent, 0, microsoftPinSharedDisk)
+	if err != nil || q.binding.folder != "child" || q.plan.files != 1 || q.plan.bytes != 5 || q.plan.entries[0].Path != "Nested.txt" {
+		t.Fatalf("did not freshly quote child: %v, %v", q.plan.entries, err)
+	}
+	put("pin-answer", strings.Replace(childAnswer, `"id":"child","parent_id":"selected"`, `"id":"child","parent_id":"outside"`, 1))
+	if _, err := m.microsoftPinQuoteChild(t.Context(), env, parent, 0, microsoftPinSharedDisk); !errors.Is(err, errMicrosoftPinChanged) {
+		t.Fatal("stale child offer accepted", err)
 	}
 	put("pin-answer", answer)
 	// The scan cannot prove legacy exclusion when it reaches its read limit.
@@ -189,7 +229,7 @@ pin-inventory)
   cat >/dev/null
   version=v1
   if [ -e "$HOME/changed" ]; then version=v2; fi
-  printf '{"state":"ok","local_account_id":"` + testObjectID + `","root_id":"root","records":[{"id":"root","kind":2},{"id":"selected","parent_id":"root","kind":2},{"id":"file","parent_id":"selected","kind":1,"name":"File.txt","etag":"%s","size":3}]}\n' "$version" ;;
+  printf '{"state":"ok","local_account_id":"` + testObjectID + `","root_id":"root","delta_link":"https://graph.microsoft.com/v1.0/drives/drive/root/delta?token=finished","records":[{"id":"root","kind":2},{"id":"selected","parent_id":"root","kind":2},{"id":"file","parent_id":"selected","kind":1,"name":"File.txt","etag":"%s","size":3}]}\n' "$version" ;;
 pin-download)
   IFS= read -r request
   case "$request" in *'"item_id":"file"'*'"size":"3"'*) ;; *) exit 1 ;; esac
@@ -209,7 +249,19 @@ esac
 			if err != nil || q.plan.files != 1 || q.plan.bytes != 3 || q.additional < q.plan.bytes || q.room < q.additional {
 				t.Fatalf("bad quote: %+v, %v", q, err)
 			}
-			err = m.microsoftPinInitialCopy(ctx, env, q, microsoftPinSharedDisk)
+			c := New(env, []Entry{m}, nil)
+			c.pinPolicy, c.pinContext = microsoftPinSharedDisk, ctx
+			t.Cleanup(c.Stop)
+			if err := c.startMicrosoftPin(ctx, q); err != nil {
+				t.Fatal(err)
+			}
+			job := c.pinJobs[key]
+			select {
+			case <-job.done:
+				err = job.err
+			case <-time.After(5 * time.Second):
+				t.Fatal("catalog pin job did not finish")
+			}
 			dest := filepath.Join(env.Home, "cloud", q.destination)
 			if change {
 				if !errors.Is(err, errMicrosoftPinChanged) {
