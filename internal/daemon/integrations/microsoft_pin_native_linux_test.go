@@ -288,7 +288,7 @@ set -eu
 case "$1" in
 pin-libraries)
   cat >/dev/null
-  echo '{"state":"ok","local_account_id":"` + testObjectID + `","choices":[{"id":"primary-drive","name":"OneDrive","service":"onedrive"},{"id":"library-drive","name":"Team / Documents","service":"sharepoint"}]}' ;;
+  echo '{"state":"ok","local_account_id":"` + testObjectID + `","choices":[{"id":"primary-drive","name":"OneDrive","service":"onedrive"},{"id":"library-drive","name":"Team / Documents","service":"sharepoint"}],"limited":true}' ;;
 pin-browse)
   request=$(cat)
   case "$request" in
@@ -329,7 +329,7 @@ esac
 			c.pinPolicy, c.pinContext = microsoftPinSharedDisk, ctx
 			t.Cleanup(c.Stop)
 			roots, err := c.browseMicrosoftPin(ctx, key, "")
-			if err != nil || len(roots.Folders) != 2 || roots.Selected != nil {
+			if err != nil || len(roots.Folders) != 2 || roots.Selected != nil || !roots.Limited {
 				t.Fatalf("root choices: %+v, %v", roots, err)
 			}
 			var oneDrive string
@@ -343,6 +343,12 @@ esac
 			}
 			if _, err := c.browseMicrosoftPin(ctx, key, "primary-drive"); !errors.Is(err, errMicrosoftPinChanged) {
 				t.Fatal("accepted a raw Graph ID", err)
+			}
+			m.native.Lock()
+			_, busy := c.browseMicrosoftPin(ctx, key, oneDrive)
+			m.native.Unlock()
+			if !errors.Is(busy, errMicrosoftPinIncomplete) {
+				t.Fatal("expected native contention", busy)
 			}
 			page, err := c.browseMicrosoftPin(ctx, key, oneDrive)
 			if err != nil || len(page.Folders) != 1 || page.Folders[0].Name != "Projects" || page.Folders[0].Choice == "selected" {

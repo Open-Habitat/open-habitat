@@ -8,8 +8,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// A status read never acquires the worker's lease, opens the cloud or
-// infers convergence from a running job. Actions recheck under the lease.
+// A status read never acquires the worker's lease, calls Graph or infers
+// convergence from a running job. Actions recheck under the lease.
 type microsoftPinLifecycleView struct {
 	Phase       string
 	Destination string
@@ -70,10 +70,10 @@ func (c *Catalog) microsoftPinLifecycle(key string) (microsoftPinLifecycleView, 
 		return microsoftPinLifecycleView{}, err
 	}
 	defer unix.Close(state)
-	return microsoftPinReadLifecycle(key, state, c.pinJobs[key])
+	return microsoftPinReadLifecycle(key, home, state, c.pinJobs[key])
 }
 
-func microsoftPinReadLifecycle(key string, state int, job *microsoftPinJob) (microsoftPinLifecycleView, error) {
+func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob) (microsoftPinLifecycleView, error) {
 	var view microsoftPinLifecycleView
 	p, err := microsoftPinReadConfirmationAt(state, microsoftPinRetired)
 	if err == nil {
@@ -132,8 +132,29 @@ func microsoftPinReadLifecycle(key string, state int, job *microsoftPinJob) (mic
 		view.Destination = "~/cloud/" + target
 	}
 	jobErr, terminal := microsoftPinTerminalJob(job)
-	if view.Phase == "copying" && errors.Is(jobErr, errMicrosoftPinChanged) {
-		view.Phase, view.Archive = "invalidated", true
+	if view.Phase == "copying" && (job == nil || terminal) {
+		private, nonce, err := microsoftPinPrivateCopy(state)
+		if err != nil {
+			return view, err
+		}
+		switch {
+		case !private:
+			cloud, err := microsoftPinDir(home, "cloud", 0o022)
+			if err != nil {
+				return view, err
+			}
+			published, err := microsoftPinOpenPublished(cloud, target, nonce)
+			unix.Close(cloud)
+			if err != nil {
+				return view, err
+			}
+			unix.Close(published)
+			view.Phase = "published"
+		case errors.Is(jobErr, errMicrosoftPinChanged):
+			view.Phase, view.Archive = "invalidated", true
+		default:
+			view.Phase = "waiting"
+		}
 	}
 	if job != nil && !view.Archive {
 		if health := job.health.Load(); health != nil {
@@ -171,12 +192,15 @@ func (c *Catalog) archiveMicrosoftPin(ctx context.Context, key string) (string, 
 	}
 	defer unix.Close(home)
 	state, err := microsoftPinState(home, key, false)
+	if errors.Is(err, unix.EWOULDBLOCK) {
+		return "", errMicrosoftPinStopPending
+	}
 	if err != nil {
 		return "", err
 	}
 	defer unix.Close(state)
 	job := c.pinJobs[key]
-	view, err := microsoftPinReadLifecycle(key, state, job)
+	view, err := microsoftPinReadLifecycle(key, home, state, job)
 	if err != nil {
 		return "", err
 	}
@@ -214,8 +238,30 @@ func (c *Catalog) archiveMicrosoftPin(ctx context.Context, key string) (string, 
 	c.cancelMicrosoftPin(key)
 	delete(c.pinNavigation, key)
 	delete(c.pinChoices, key)
-	if err := unix.Fsync(base); err != nil {
-		return "", err
+	return "~/" + microsoftPinStateBase + "/" + archive, unix.Fsync(base)
+}
+
+// The journal is durable before publication. If it exists but its stage
+// does not, never retire the copy as unpublished on the strength of a
+// terminal in-memory job; another owner of the lease may have published it.
+func microsoftPinPrivateCopy(state int) (bool, string, error) {
+	j, err := microsoftPinReadJournal(state)
+	if errors.Is(err, unix.ENOENT) {
+		return true, "", nil
 	}
-	return "~/" + microsoftPinStateBase + "/" + archive, nil
+	if err != nil {
+		return false, "", err
+	}
+	stage, err := microsoftPinDir(state, microsoftPinStageName(j.Nonce), 0o077)
+	if errors.Is(err, unix.ENOENT) {
+		return false, j.Nonce, nil
+	}
+	if err != nil {
+		return false, "", err
+	}
+	defer unix.Close(stage)
+	if !microsoftPinHasNonce(stage, j.Nonce) {
+		return false, "", errMicrosoftPinLocal
+	}
+	return true, j.Nonce, nil
 }

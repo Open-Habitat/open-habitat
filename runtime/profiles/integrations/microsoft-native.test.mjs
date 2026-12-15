@@ -404,12 +404,24 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   )), {state: 'ok', local_account_id: oid, choices: [
     {id: 'business', name: 'OneDrive', service: 'onedrive'}, {id: 'library', name: 'Team / Documents', service: 'sharepoint'},
   ]});
+  const personal = {id: 'business', driveType: 'business', name: 'OneDrive'};
+  const oneDriveOnly = {state: 'ok', local_account_id: oid, choices: [{id: 'business', name: 'OneDrive', service: 'onedrive'}], limited: true};
+  assert.deepEqual(await pinLibraries(discovery, system, fetchPages(
+    [`${graph}/me/drives`, Response.json({value: [personal]})],
+    [`${graph}/me/followedSites`, Response.json({value: [{id: site, displayName: 'Old Team'}]})],
+    [`${graph}/sites/${site}/drives`, new Response(null, {status: 403})],
+  )), oneDriveOnly);
+  assert.deepEqual(await pinLibraries(discovery, system, fetchPages(
+    [`${graph}/me/drives`, Response.json({value: [personal]})],
+    [`${graph}/me/followedSites`, Response.json({value: Array(33).fill({id: site, displayName: 'Team'})})],
+    [`${graph}/sites/${site}/drives`, Response.json({value: []})],
+  )), oneDriveOnly, 'site budget must not hide a verified OneDrive choice');
   const children = `${endpoint}/items/root/children`;
   const childNext = `${children}?$skiptoken=next`;
   const child = {id: 'pin', name: 'Projects', folder: {}, parentReference: {id: 'root', driveId: request.drive_id}};
   const nav = {...request, local_account_id: oid};
   assert.deepEqual(await pinBrowse(nav, system, reader(
-    [children, Response.json({value: [file, {...child, remoteItem: {id: 'remote'}}], '@odata.nextLink': childNext})],
+    [children, Response.json({value: [file, {...child, remoteItem: {id: 'remote'}}], '@odata.nextLink': childNext.replace('b!', 'b%21')})],
     [childNext, Response.json({value: [child]})],
   )), {state: 'ok', local_account_id: oid, choices: [{id: 'pin', name: 'Projects'}]});
   assert.deepEqual(await pinBrowse({...nav, folder_id: 'pin'}, system, fetchPages(

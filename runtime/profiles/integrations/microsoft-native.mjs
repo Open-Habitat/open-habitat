@@ -327,8 +327,9 @@ function pinNext(answer, collection) {
   const raw = answer['@odata.nextLink'];
   if (typeof raw !== 'string' || raw.length > 8192) throw Error('incomplete');
   const next = new URL(raw);
-  if (next.username || next.password || next.hash || `${next.origin}${next.pathname}` !== collection) throw Error('incomplete');
-  return next.href;
+  if (next.origin !== graphOrigin || next.username || next.password || next.hash ||
+      decodeURIComponent(next.pathname) !== collection.slice(graphOrigin.length)) throw Error('incomplete');
+  return collection + next.search;
 }
 
 async function* pinList(get, collection, select, maxItems) {
@@ -340,9 +341,10 @@ async function* pinList(get, collection, select, maxItems) {
     seen.add(url);
     const answer = await get(url);
     if (!object(answer) || !Array.isArray(answer.value)) throw Error('incomplete');
-    count += answer.value.length;
-    if (count > maxItems) throw Error('limit');
-    yield* answer.value;
+    for (const item of answer.value) {
+      if (++count > maxItems) throw Error('limit');
+      yield item;
+    }
     url = pinNext(answer, collection);
   }
 }
@@ -360,24 +362,38 @@ export async function pinLibraries(request, system = {}, graph = fetch) {
     for await (const d of pinList(get, base + endpoint, 'id,name,driveType', 256)) {
       if (d?.driveType !== kind) continue;
       if (!pinID(d.id) || !text(d.name)) throw Error('incomplete');
+      if (!choices.has(d.id) && choices.size >= 256) throw Error('limit');
       choices.set(d.id, {id: d.id, name: site ? `${site} / ${d.name}` : d.name, service: site ? 'sharepoint' : 'onedrive'});
-      if (choices.size > 256) throw Error('limit');
+    }
+  };
+  let failure;
+  const attempt = async work => {
+    try { await work(); }
+    catch (error) {
+      failure ??= error;
+      if (['throttled', 'unreachable', 'limit'].includes(error?.message)) throw error;
     }
   };
   try {
-    await drives('/me/drives', 'business', '');
+    await attempt(() => drives('/me/drives', 'business', ''));
     if (access.scopes.some(scope => /^sites\.read(?:write)?\.all$/i.test(graphName(scope)))) {
-      for await (const site of pinList(get, `${base}/me/followedSites`, 'id,displayName', 32)) {
-        const parts = typeof site?.id === 'string' ? site.id.split(',') : [];
-        if (parts.length !== 3 || !/^[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]$/i.test(parts[0]) ||
-            !parts.slice(1).every(part => guid.test(part)) || !text(site.displayName)) throw Error('incomplete');
-        if (sites.has(site.id)) continue;
-        sites.add(site.id);
-        await drives(`/sites/${site.id}/drives`, 'documentLibrary', site.displayName);
-      }
+      await attempt(async () => {
+        for await (const site of pinList(get, `${base}/me/followedSites`, 'id,displayName', 32)) {
+          const parts = typeof site?.id === 'string' ? site.id.split(',') : [];
+          if (parts.length !== 3 || !/^[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]$/i.test(parts[0]) ||
+              !parts.slice(1).every(part => guid.test(part)) || !text(site.displayName)) {
+            failure ??= Error('incomplete');
+            continue;
+          }
+          if (sites.has(site.id)) continue;
+          sites.add(site.id);
+          await attempt(() => drives(`/sites/${site.id}/drives`, 'documentLibrary', site.displayName));
+        }
+      });
     }
-    return {state: 'ok', local_account_id: access.localID, choices: [...choices.values()]};
-  } catch (error) { return pinBrowseError(error); }
+  } catch (error) { failure = error; }
+  if (failure && choices.size === 0) return pinBrowseError(failure);
+  return {state: 'ok', local_account_id: access.localID, choices: [...choices.values()], ...(failure && {limited: true})};
 }
 
 function pinBrowseError(error) {

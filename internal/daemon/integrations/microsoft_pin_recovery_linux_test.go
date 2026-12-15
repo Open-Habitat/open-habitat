@@ -23,7 +23,7 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.archiveMicrosoftPin(t.Context(), key); !errors.Is(err, unix.EWOULDBLOCK) {
+	if _, err := c.archiveMicrosoftPin(t.Context(), key); !errors.Is(err, errMicrosoftPinStopPending) {
 		t.Fatal("archive bypassed a held lease", err)
 	}
 	if err := unix.Flock(state, unix.LOCK_UN); err != nil {
@@ -32,6 +32,23 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 	if _, err := c.archiveMicrosoftPin(t.Context(), key); !errors.Is(err, errMicrosoftPinStopPending) {
 		t.Fatal("an active pin was archivable", err)
 	}
+	for _, staleJob := range []bool{false, true} {
+		if staleJob {
+			// An earlier copy job was recorded as invalidated, but disk
+			// now proves the copy was published by the lease holder.
+			job := &microsoftPinJob{done: make(chan struct{}), copied: make(chan struct{}), err: errMicrosoftPinChanged}
+			close(job.done)
+			c.pinJobs = map[string]*microsoftPinJob{key: job}
+		}
+		status, err := c.microsoftPinLifecycle(key)
+		if err != nil || status.Phase != "published" || status.Archive {
+			t.Fatalf("published without a live worker: %+v, %v", status, err)
+		}
+		if _, err := c.archiveMicrosoftPin(t.Context(), key); !errors.Is(err, errMicrosoftPinStopPending) {
+			t.Fatal("archived a published folder", err)
+		}
+	}
+	delete(c.pinJobs, key)
 	if err := unix.Renameat(state, microsoftPinConfirmed, state, microsoftPinDetached); err != nil {
 		t.Fatal(err)
 	}
