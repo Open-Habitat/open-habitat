@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "build:blog-check": "astro build --mode blog-check --outDir dist-blog-check",
     "preview": "astro preview"
   },
   "dependencies": {
@@ -15,5 +16,8 @@
     "@astrojs/starlight": "0.42.10",
     "astro": "7.4.1",
     "starlight-links-validator": "0.27.0"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
   }
 }

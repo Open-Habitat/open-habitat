@@ -141,11 +141,36 @@ on a console error or warning, a failed request, a request to another origin,
 a broken image or sideways scrolling. The script's header has the full list;
 `<shots>` receives screenshots and belongs outside the repository.
 
+## Blog
+
+Add `src/content/blog/<slug>.md` with `title`, `description`, `date`
+(`YYYY-MM-DD`), `draft`, and optionally `author` (defaults to Jari
+Mustonen). Keep the Markdown short and let the scene show the work. Set
+`draft: true` until the post is approved: the dev server can preview its
+URL, but production emits neither the page nor an entry in `/blog/` or
+`/blog/rss.xml`. The index and feed share one newest-first list so readers
+and subscribers see the same posts.
+
+`video.live`, `video.poster` and `video.posterDark` are root-relative URLs
+for reviewed files in `public/`; `video.alt` describes the poster and
+`video.length` is the duration in seconds. Use the same self-contained,
+script-sandboxed scenes as the front page. The shared frame uses chapters
+when the scene reports them with seek/follow support. With such a scene,
+`video.chapters` can list `{ label, start }` entries (seconds, starting at
+zero) so readers can skip to a chapter before loading it. Older scenes
+without seek support should omit this field.
+
+The publish job runs `check-landing.mjs` against the production blog and
+against `npm run build:blog-check` (`dist-blog-check/`, never published),
+which enables the one draft fixture so playback is tested even before the
+first post. Each built post is checked for off-origin requests and working
+playback. `npx playwright install chromium` supplies the browser locally.
+
 ## Share image
 
 What a shared link shows is in `src/share.ts`: the site's description and one
-share image for every page, used by both the front page's head and the
-documentation's route middleware (`src/routeData.ts`); Starlight writes the
+share image for every page, used by the front page and blog's shared head (`src/components/SiteHead.astro`)
+and the documentation's route middleware (`src/routeData.ts`); Starlight writes the
 rest of the documentation's tags. `public/og.png` and
 `public/apple-touch-icon.png` are rendered by `node scripts/og-image.mjs` from
 the hero's headline and eyebrow (the round's `content.mjs`) and the hero

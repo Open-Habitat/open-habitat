@@ -60,6 +60,13 @@ jobs:
         working-directory: website
       - run: npm run build
         working-directory: website
+      - name: verify the blog before publishing
+        working-directory: website
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/check-landing.mjs dist "$RUNNER_TEMP/blog-shots" --blog-only
+          npm run build:blog-check
+          node scripts/check-landing.mjs dist-blog-check "$RUNNER_TEMP/fixture-shots" --blog-fixture
       - uses: actions/upload-pages-artifact@v3
         with:
           path: website/dist

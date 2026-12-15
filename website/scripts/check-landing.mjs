@@ -1,4 +1,7 @@
-// node scripts/check-landing.mjs <site-dir> <shots-dir> [<path>...]
+// node scripts/check-landing.mjs <site-dir> <shots-dir> [--blog-only|--blog-fixture] [<landing-path>...]
+// Checks the blog index, feed and every built post as well as the landing page.
+// --blog-only skips the landing checks; --blog-fixture expects the draft page
+// in a separate test build, but never in the index or feed.
 // Serves a built site (dist/) on 127.0.0.1 and opens each path (default /)
 // in Chromium at 1440 and 390 px, once with the system asking for Päivä
 // (light) and once for Yö (dark); the page must follow it. In each theme the
@@ -25,21 +28,24 @@
 // blank frame, and the frame's transitions are off. It fails on a console error or warning, an
 // uncaught exception, a failed or 4xx/5xx request, any request to another
 // origin, a broken image or sideways scrolling. Screenshots go down the page
-// and of each demo. Playwright comes from web/node_modules, or
-// PROTO_WEB=<dir with package.json and node_modules>. Exits 1 with the list
-// of failures.
-import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+// and of each demo. Playwright comes from website/node_modules (overridable
+// with PROTO_WEB=<dir with package.json and node_modules>). Exits 1 with
+// the list of failures.
+import { createReadStream, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const repo = fileURLToPath(new URL('../..', import.meta.url));
-const require = createRequire(path.join(process.env.PROTO_WEB || path.join(repo, 'web'), 'package.json'));
+const website = fileURLToPath(new URL('..', import.meta.url));
+const require = createRequire(path.join(process.env.PROTO_WEB || website, 'package.json'));
 const { chromium } = require('playwright');
-const [dir, shots, ...paths] = process.argv.slice(2);
-if (!dir || !shots) {
-  console.error('usage: node scripts/check-landing.mjs <site-dir> <shots-dir> [<path>...]');
+const [dir, shots, ...args] = process.argv.slice(2);
+const fixtureBuild = args.includes('--blog-fixture');
+const blogOnly = fixtureBuild || args.includes('--blog-only');
+const paths = args.filter((arg) => arg !== '--blog-only' && arg !== '--blog-fixture');
+if (!dir || !shots || paths.some((p) => !p.startsWith('/')) || (blogOnly && paths.length)) {
+  console.error('usage: node scripts/check-landing.mjs <site-dir> <shots-dir> [--blog-only|--blog-fixture] [<landing-path>...]');
   process.exit(2);
 }
 mkdirSync(shots, { recursive: true });
@@ -65,7 +71,7 @@ const fail = (m) => {
 const watch = (page, tag) => {
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && fail(`${tag}: console ${m.type()}: ${m.text()}`));
   page.on('pageerror', (e) => fail(`${tag}: exception: ${e.message}`));
-  page.on('request', (r) => !r.url().startsWith(origin) && !r.url().startsWith('data:') && fail(`${tag}: request to another origin: ${r.url()}`));
+  page.on('request', (r) => new URL(r.url()).origin !== origin && !r.url().startsWith('data:') && fail(`${tag}: request to another origin: ${r.url()}`));
   page.on('requestfailed', (r) => fail(`${tag}: request failed: ${r.url()} (${r.failure()?.errorText})`));
   page.on('response', (r) => r.status() >= 400 && fail(`${tag}: ${r.status()} ${r.url()}`));
 };
@@ -241,7 +247,87 @@ for (const width of [1440, 390])
     await ctx.close();
   }
 
-for (const p of paths.length ? paths : ['/']) {
+async function checkBlog(browser) {
+  const fixture = '/blog/demo-fixture/';
+  const posts = readdirSync(path.join(root, 'blog'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(path.join(root, 'blog', entry.name, 'index.html')))
+    .map(({ name }) => `/blog/${name}/`);
+  if (posts.includes(fixture) !== fixtureBuild) fail('blog: draft fixture is missing from the test build or leaked into production');
+  const expected = posts.filter((post) => post !== fixture).sort();
+  for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: theme });
+    // Record attempts but never send a test visit to an external server.
+    await ctx.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    try {
+      for (const url of ['/blog/', ...posts]) {
+        const page = await ctx.newPage();
+        const tag = `${url} ${theme} ${width}px`;
+        watch(page, tag);
+        const scenes = [];
+        page.on('request', (r) => { if (r.isNavigationRequest() && r.url() !== origin + url) scenes.push(r.url()); });
+        try {
+          await page.goto(origin + url, { timeout: 10000 });
+          await page.locator(`html[data-theme="${theme}"]`).waitFor({ state: 'attached', timeout: 5000 });
+          const alternate = await page.locator('head link[rel=alternate][type="application/rss+xml"]').getAttribute('href', { timeout: 5000 });
+          if (alternate !== '/blog/rss.xml') fail(`${tag}: no RSS autodiscovery`);
+          const canonical = await page.locator('head link[rel=canonical]').getAttribute('href', { timeout: 5000 });
+          if (new URL(canonical).pathname !== url) fail(`${tag}: wrong canonical URL`);
+          // Visit off-screen media as well; lazy images must not evade the network check.
+          await page.locator('img[loading=lazy], iframe[loading=lazy]').evaluateAll((nodes) => {
+            for (const node of nodes) node.loading = 'eager';
+          });
+          await page.locator('img').evaluateAll((images) => Promise.all(images.map((img) => img.decode())));
+          if (url === '/blog/') {
+            const links = await page.locator('main li h2 a').evaluateAll((nodes) => nodes.map((a) => a.pathname));
+            const dates = await page.locator('main li time').evaluateAll((nodes) => nodes.map((t) => t.dateTime));
+            if (JSON.stringify([...links].sort()) !== JSON.stringify(expected) || dates.some((date, i) => i > 0 && date > dates[i - 1])) {
+              fail(`${tag}: index must list the published pages newest first`);
+            }
+            const feed = await page.evaluate(async () => {
+              const response = await fetch('/blog/rss.xml');
+              const doc = new DOMParser().parseFromString(await response.text(), 'application/xml');
+              return response.ok && doc.documentElement.tagName === 'rss' && [...doc.querySelectorAll('item > link')].map((link) => new URL(link.textContent).pathname);
+            });
+            if (JSON.stringify(feed) !== JSON.stringify(links)) fail(`${tag}: feed and index disagree`);
+          } else {
+            if (scenes.length || await page.locator('.demo-frame').count()) fail(`${tag}: a scene loaded before play`);
+            if (url === fixture && await page.locator('head meta[name=robots]').getAttribute('content', { timeout: 5000 }) !== 'noindex, nofollow') {
+              fail(`${tag}: the draft fixture can be indexed`);
+            }
+            await page.locator('.demo-big').click({ timeout: 5000 });
+            // data-duration comes from the scene's own reply, not the optimistic play UI.
+            const playing = page.locator('.demo-box[data-state=playing][data-duration]:not([data-loading])');
+            await playing.waitFor({ timeout: 5000 });
+            if (scenes.length !== 1) fail(`${tag}: play must load exactly one scene`);
+            const chapters = page.locator('.demo-chapters button');
+            if (await chapters.count() > 1) {
+              const chapter = chapters.nth(1);
+              const start = Number(await chapter.getAttribute('data-start'));
+              await chapter.click({ timeout: 5000 });
+              await page.waitForFunction((start) => {
+                const t = Number(document.querySelector('.demo-box').dataset.t);
+                return t >= start && t <= start + 0.5;
+              }, start, { timeout: 5000 });
+            }
+            await page.locator('.demo-toggle').click({ timeout: 5000 });
+            await page.locator('.demo-box[data-state=paused]').waitFor({ timeout: 5000 });
+          }
+          if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) fail(`${tag}: sideways scrolling`);
+          await page.screenshot({ path: path.join(shots, `blog-${url.split('/')[2] || 'index'}-${theme}.png`) });
+        } catch (error) {
+          fail(`${tag}: ${error.message}`);
+        } finally {
+          await page.close();
+        }
+      }
+    } finally {
+      await ctx.close();
+    }
+  }
+}
+
+await checkBlog(browser);
+for (const p of blogOnly ? [] : paths.length ? paths : ['/']) {
   for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
     const tag = `${theme}-${width}${p.replace(/\//g, '-').replace(/-$/, '')}`;
     const vh = width > 600 ? 900 : 844;
@@ -503,4 +589,4 @@ if (fails.length) {
   console.log(`${fails.length} failure(s)`);
   process.exit(1);
 }
-console.log(`ok: ${(paths.length ? paths : ['/']).join(' ')} in Päivä and Yö at 1440 and 390 px; screenshots in ${shots}`);
+console.log(`ok: blog${fixtureBuild ? ' (including draft fixture)' : ''}${blogOnly ? '' : ` and ${(paths.length ? paths : ['/']).join(' ')}`} in Day and Night; screenshots in ${shots}`);
