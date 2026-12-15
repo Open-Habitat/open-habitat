@@ -83,6 +83,7 @@ export const mutationClasses = {
   "pi.google_login": "confirmed",
   "integrations.account": "confirmed",
   "integrations.messaging": "confirmed",
+  "integrations.slack": "confirmed",
   "integrations.login": "confirmed",
   "integrations.github_disconnect": "confirmed",
   "integrations.gitea": "confirmed",

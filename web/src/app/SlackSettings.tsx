@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import manifestURL from "../../../docs/slack-app-manifest.json?url&no-inline";
+import manifest from "../../../docs/slack-app-manifest.json";
 import { ControlButton } from "../components/ControlElements";
 import { Surface } from "../components/Surface";
 import { useText } from "../i18n";
 import { slackText } from "../text/slack";
+import { mutationFetch } from "./mutations";
 import "./SlackSettings.css";
 
 interface Identity {
@@ -19,6 +20,7 @@ interface SlackState {
   workspaces: Workspace[];
 }
 const route = "/api/v1/slack";
+const manifestURL = `data:application/json,${encodeURIComponent(`${JSON.stringify(manifest, null, 2)}\n`)}`;
 
 function identity(value: unknown): value is Identity {
   if (!value || typeof value !== "object") return false;
@@ -49,26 +51,27 @@ function state(value: Record<string, unknown>): SlackState {
 
 async function request(
   csrf: string,
-  method: string,
+  method: "GET" | "POST" | "DELETE",
   input: unknown,
   signal: AbortSignal,
 ) {
-  const reply = await fetch(route, {
-    method,
+  const options = {
     signal,
     redirect: "error",
     cache: "no-store",
     credentials: "same-origin",
-    ...(input === undefined
-      ? {}
-      : {
-          headers: {
-            "Content-Type": "application/json",
-            "X-Agent-Host-CSRF": csrf,
-          },
-          body: JSON.stringify(input),
-        }),
-  });
+  } as const;
+  const reply = await (method === "GET"
+    ? fetch(route, options)
+    : mutationFetch("integrations.slack", route, {
+        ...options,
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "X-Agent-Host-CSRF": csrf,
+        },
+        body: JSON.stringify(input),
+      }));
   const value = await reply.json();
   if (!reply.ok)
     throw new Error(

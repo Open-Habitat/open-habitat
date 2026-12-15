@@ -57,6 +57,13 @@ for (const viewport of [
     const card = page.getByTestId("slack-settings");
     const token = card.getByTestId("slack-token");
     await expect(token).toHaveAttribute("type", "password");
+    if (viewport.width === 1440) {
+      const download = page.waitForEvent("download");
+      await card.locator('a[download="slack-app-manifest.json"]').click();
+      expect((await download).suggestedFilename()).toBe(
+        "slack-app-manifest.json",
+      );
+    }
     await token.scrollIntoViewIfNeeded();
     const bounds = await token.boundingBox();
     expect(bounds?.x).toBeGreaterThanOrEqual(0);
@@ -138,6 +145,10 @@ for (const viewport of [
       await page.getByTestId("settings-tiedot").click();
       const card = page.getByTestId("slack-settings");
       const explanation = page.getByTestId("explain-card");
+      // Scroll before moving the pointer so the compact Settings panel has
+      // settled; the settings-navigation click can leave it on this heading.
+      await card.getByRole("heading").scrollIntoViewIfNeeded();
+      await page.mouse.move(1, 150);
       await card.getByRole("heading").hover();
       await expect(explanation).toHaveAttribute("data-card", "SL01");
       await card.getByTestId("slack-remove").click();

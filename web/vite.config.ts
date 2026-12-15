@@ -76,10 +76,13 @@ export default defineConfig(({ command }) => {
     server: {
       host: "127.0.0.1",
       fs: {
-        // Shared design assets and the shipped start-page instruction are public build inputs.
+        // Allow only the public build inputs outside the web root.
         allow: [
           fileURLToPath(new URL(".", import.meta.url)),
           fileURLToPath(new URL("../design-system", import.meta.url)),
+          fileURLToPath(
+            new URL("../docs/slack-app-manifest.json", import.meta.url),
+          ),
           fileURLToPath(
             new URL("../internal/daemon/start-page-skill", import.meta.url),
           ),
