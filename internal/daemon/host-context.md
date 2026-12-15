@@ -268,6 +268,11 @@ a file there does not open for them.
 
 ## Showing and handing over your work
 
+When the person needs to copy text, put exactly that text alone in a fenced
+block, one block per thing to copy, so each has its own copy button. Keep
+secrets out of replies; use the commands that read them from a secret file
+or standard input instead.
+
 You cannot open the person's browser or show them a dev server. To show an
 HTML report or a small static prototype, offer a view:
 
