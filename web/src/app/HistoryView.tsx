@@ -2345,7 +2345,7 @@ function HistoryViewContent({
     }
   };
   return (
-    <ConversationFrame>
+    <ConversationFrame terminalDock={shell.dock}>
       <AgentHeader
         openMachines={openMachines}
         terminal={shell.toggle}

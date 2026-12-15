@@ -139,7 +139,11 @@ export function useBrowserShell({
   onPanelOpen?: () => void;
   /** Absent when the conversation takes no input. */
   onSendToConversation?: (text: string) => void;
-}): { toggle: ReactNode; panel: ReactNode } {
+}): {
+  toggle: ReactNode;
+  panel: ReactNode;
+  dock: "open" | "maximized" | undefined;
+} {
   // Opening is an explicit intent in this view, not a cross-workspace preference.
   // Restoring a bare open flag used to mount an empty dock without opening a shell.
   const [open, setOpenState] = useState(false);
@@ -836,6 +840,7 @@ export function useBrowserShell({
   );
   return {
     toggle,
+    dock: open ? (maximized ? "maximized" : "open") : undefined,
     panel: (
       <>
         {panel}

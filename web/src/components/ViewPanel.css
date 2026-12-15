@@ -55,7 +55,11 @@
 .ah-view-open > .ah-view-conversation {
   overflow: hidden;
 }
-.ah-view-open > .ah-view-conversation > * {
+/* The page gets a box only when it needs a reading width beside the browser. */
+.ah-view-page {
+  display: contents;
+}
+.ah-view-open > .ah-view-conversation > :where(.ah-view-page) > * {
   flex: 1;
   min-height: 0;
 }

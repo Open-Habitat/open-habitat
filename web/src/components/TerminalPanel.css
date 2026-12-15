@@ -14,12 +14,12 @@
   background: var(--ah-bg);
 }
 /* The open panel leaves the composer's field a smaller share of the room. */
-.ah-conversation-frame:has(> .ah-terminal-dock) {
+.ah-conversation-frame[data-terminal-dock] {
   --ah-composer-share: 4;
 }
 /* Maximised, the panel takes the column; the conversation stays mounted. */
-.ah-conversation-frame:has(> .ah-terminal-dock[data-max])
-> :not(.ah-agent-header):not(.ah-terminal-dock):not(.ah-floating-controls) {
+.ah-conversation-frame[data-terminal-dock="maximized"]
+  > :not(.ah-agent-header, .ah-terminal-dock) {
   display: none;
 }
 .ah-conversation-frame > .ah-terminal-dock[data-max] {
@@ -578,8 +578,8 @@
 
 /* Phone: the panel covers the conversation under the top bar; ‹ returns. */
 @media (max-width: 760px) {
-  .ah-conversation-frame:has(> .ah-terminal-dock)
-    > :not(.ah-agent-header):not(.ah-terminal-dock):not(.ah-floating-controls) {
+  .ah-conversation-frame[data-terminal-dock]
+    > :not(.ah-agent-header, .ah-terminal-dock) {
     display: none;
   }
   .ah-conversation-frame > .ah-terminal-dock {
@@ -622,16 +622,5 @@
     left: 8px;
     right: 8px;
     bottom: 8px;
-  }
-}
-
-/* No conversation is visible behind a maximised/phone terminal. */
-.ah-conversation-frame:has(> .ah-terminal-dock[data-max])
-> .ah-floating-controls {
-  display: none;
-}
-@media (max-width: 760px) {
-  .ah-conversation-frame:has(> .ah-terminal-dock) > .ah-floating-controls {
-    display: none;
   }
 }

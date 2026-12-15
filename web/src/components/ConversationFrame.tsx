@@ -28,9 +28,11 @@ export function ConversationFrame({
   children,
   className,
   view,
+  terminalDock,
 }: {
   children: ReactNode;
   className?: string;
+  terminalDock?: "open" | "maximized";
   /** Which state of the conversation the frame shows (creation, loading,
    * opened); the frame itself stays through them. */
   view?: string;
@@ -99,6 +101,7 @@ export function ConversationFrame({
     <section
       className={`ah-conversation-frame ah-reading-view${className ? ` ${className}` : ""}`}
       data-view={view}
+      data-terminal-dock={terminalDock}
       ref={setRoot}
     >
       <ConversationPane.Provider value={pane}>

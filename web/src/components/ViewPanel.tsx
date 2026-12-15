@@ -355,7 +355,7 @@ export function ViewSplit({
         className="ah-view-conversation"
         inert={open && expanded}
       >
-        {children}
+        <div className="ah-view-page">{children}</div>
       </div>
       {open && expanded ? (
         <button

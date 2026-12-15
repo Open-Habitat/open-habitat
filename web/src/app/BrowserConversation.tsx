@@ -3399,6 +3399,7 @@ function BrowserConversationContent({
       ) : (
         <ConversationFrame
           view={view}
+          terminalDock={view === "opened" ? shell.dock : undefined}
           className={
             view === "opened" && contextOpen ? "ah-frame-context" : undefined
           }

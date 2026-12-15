@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
+import { openHeaderPanel } from "./conversation-view";
 import { createHostTest, expect, type Page, test } from "./worker-host";
 
 // The person's server browser (experimental) through the real gateway and
@@ -767,6 +768,81 @@ async function converse(page: Page, words: string) {
   await expect(page.getByText(`Selvä. Kysyit: "${words}".`).last()).toBeVisible(
     { timeout: 20000 },
   );
+}
+
+for (const phone of [false, true]) {
+  test(`@browser-split-layout keeps the page layout and conversation draft (${phone ? "phone" : "desktop"})`, async ({
+    page,
+  }) => {
+    const desktop = { width: 2560, height: 900 };
+    await page.setViewportSize(desktop);
+    await signIn(page, true);
+    const home = page.locator(".ah-home");
+    const column = page.locator(".ah-view-conversation");
+    const panel = page.getByTestId("browser-view");
+    const openBrowser = async () => {
+      if (phone) {
+        await page.setViewportSize({ width: 390, height: 900 });
+        await button(page, "navigation-open").click();
+      }
+      await openView(page);
+      if (phone) await page.keyboard.press("Escape");
+    };
+    await expect(home).toBeVisible();
+    await openBrowser();
+    if (phone) await expect(home).toBeHidden();
+    else {
+      await expect(home).toBeVisible();
+      await expect(column).toHaveCSS("overflow-y", "auto");
+      await expect
+        .poll(async () => (await home.boundingBox())?.width)
+        .toBe(720);
+      const pageBox = await home.boundingBox();
+      const columnBox = await column.boundingBox();
+      if (!pageBox || !columnBox) throw new Error("Missing page layout");
+      expect(pageBox.x + pageBox.width / 2).toBeCloseTo(
+        columnBox.x + columnBox.width / 2,
+        0,
+      );
+    }
+    await button(page, "browser-close").click();
+    await expect(panel).toBeHidden();
+    await expect(home).toBeVisible();
+
+    await page.setViewportSize(desktop);
+    await converse(page, "Begin a conversation beside the browser");
+    const draft = page.getByTestId("message-input");
+    const words = "Keep this unsent draft when returning";
+    await draft.fill(words);
+    await openBrowser();
+    if (phone) await expect(draft).toBeHidden();
+    else {
+      await expect(draft).toBeVisible();
+      await expect(column).toHaveCSS("overflow-y", "hidden");
+    }
+    await button(page, "browser-close").click();
+    await expect(draft).toBeVisible();
+    await expect(draft).toHaveValue(words);
+
+    await openHeaderPanel(page, "toggle-terminal");
+    const terminal = page.getByTestId("terminal-panel");
+    await expect(terminal).toBeVisible();
+    if (!phone) {
+      await expect(draft).toBeVisible();
+      await button(page, "maximize-terminal").click();
+    }
+    await expect(draft).toBeHidden();
+    if (phone) await button(page, "terminal-back").click();
+    else {
+      await button(page, "maximize-terminal").click();
+      await expect(terminal).toBeVisible();
+      await expect(draft).toHaveValue(words);
+      await button(page, "toggle-terminal").click();
+    }
+    await expect(terminal).toBeHidden();
+    await expect(draft).toBeVisible();
+    await expect(draft).toHaveValue(words);
+  });
 }
 
 // server-browser-entry-points round 3 (2 Kortti): the agent's request shows

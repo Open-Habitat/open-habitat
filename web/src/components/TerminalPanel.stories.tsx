@@ -39,6 +39,7 @@ const meta = {
   render: (args) => (
     <section
       className="ah-conversation-frame"
+      data-terminal-dock={args.maximized ? "maximized" : "open"}
       style={{ height: 520, display: "flex", flexDirection: "column" }}
     >
       <div style={{ flex: 1 }} />
