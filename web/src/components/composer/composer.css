@@ -746,6 +746,12 @@
   padding: 10px 14px;
   border-left: 1px solid var(--ah-line-soft);
 }
+.ah-choice-in[data-kind="file"] .ah-pal-prev {
+  /* The rows size the picker; changing a preview must not move their hit
+     targets. Leave room for a heading and snippet even with one match. */
+  contain: size;
+  contain-intrinsic-block-size: 4lh;
+}
 .ah-choice-in .ah-pal-prev pre {
   font-size: var(--ah-size-meta);
   white-space: pre-wrap;

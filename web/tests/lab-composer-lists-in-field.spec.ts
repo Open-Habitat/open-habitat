@@ -201,6 +201,119 @@ test("@lab composer lists in the field: browse the tree, search by name, show in
   await expect(field).toBeFocused();
 });
 
+test("@lab file preview updates keep the picker rows under a stationary pointer", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const paths = ["a-short.txt", "b-long.txt", "c-missing.txt", "d-last.txt"];
+  await page.route("**/api/v1/workspaces/file_tree?*", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        workspace_id: new URL(route.request().url()).searchParams.get(
+          "workspace_id",
+        ),
+        folders: [
+          {
+            path: "",
+            entries: paths.map((path) => ({ kind: "file", path })),
+            truncated: false,
+          },
+        ],
+        changed: 0,
+        truncated: false,
+      },
+    }),
+  );
+  let release: (() => void) | undefined;
+  await page.route("**/api/v1/workspaces/file_preview?*", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const path = params.get("path");
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    if (path === paths[2]) return route.fulfill({ status: 404 });
+    return route.fulfill({
+      json: {
+        schema_version: 1,
+        workspace_id: params.get("workspace_id"),
+        path,
+        kind: "text",
+        text:
+          path === paths[1]
+            ? "A long synthetic preview line.\n".repeat(80)
+            : "Short.",
+        truncated: false,
+      },
+    });
+  });
+  async function reply() {
+    await expect.poll(() => typeof release).toBe("function");
+    release?.();
+    release = undefined;
+  }
+  const field = await newConversation(page, 1440);
+  await page.clock.install();
+  const preview = list(page).locator(".ah-pal-prev");
+  await page.getByTestId("file-picker").click();
+  await expect(selectedPath(page)).toHaveAttribute("data-path", paths[0]);
+  await page.clock.runFor(200);
+  const option = row(page, paths[0]);
+  const rect = await option.boundingBox();
+  if (!rect) throw new Error("missing pointer target");
+  const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  await page.mouse.move(point.x, point.y);
+  const geometry = () =>
+    list(page).evaluate((picker, { x, y }) => {
+      const nodes = [picker, ...picker.querySelectorAll('[role="option"]')];
+      return {
+        boxes: nodes.map((node) => {
+          const box = node.getBoundingClientRect();
+          return [box.x, box.y, box.width, box.height];
+        }),
+        hit: document
+          .elementFromPoint(x, y)
+          ?.closest('[role="option"]')
+          ?.getAttribute("data-path"),
+      };
+    }, point);
+  const baseline = await geometry();
+  expect(baseline.hit).toBe(paths[0]);
+  async function stable(stage: string) {
+    expect(await geometry(), stage).toEqual(baseline);
+  }
+  await reply();
+  await expect(preview.locator("pre")).toBeVisible();
+  await stable("short loaded");
+
+  const next = async (path: string) => {
+    await field.press("ArrowDown");
+    await expect(selectedPath(page)).toHaveAttribute("data-path", path);
+    await page.clock.runFor(200);
+    await expect(preview.locator("pre")).toHaveCount(0);
+  };
+  await next(paths[1]);
+  await stable("long loading");
+  await reply();
+  await expect(preview.locator("pre")).toBeVisible();
+  await stable("long loaded");
+  expect(
+    await preview.evaluate((el) => el.scrollHeight > el.clientHeight),
+  ).toBe(true);
+
+  await next(paths[2]);
+  await stable("missing loading");
+  const status = preview.locator(".ah-pal-none");
+  const loading = await status.innerText();
+  await reply();
+  // Wait for the failed preview to replace loading without pinning its copy.
+  await expect(status).not.toHaveText(loading);
+  await stable("missing failed");
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(field).toHaveValue(`@${paths[0]} `);
+});
+
 test("@lab command preview starts at the top for each selection", async ({
   page,
 }) => {
