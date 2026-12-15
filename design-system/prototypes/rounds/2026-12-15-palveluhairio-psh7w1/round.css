@@ -1,0 +1,306 @@
+/* Prototype frame: lab bar on top, the picker below, Habitat in between. */
+#root {
+	height: 100dvh;
+	background: var(--ah-bg);
+}
+:root {
+	--bar: 64px;
+}
+#root .ah-app-shell {
+	top: var(--bar);
+	height: calc(100dvh - var(--bar) - 76px);
+	border-bottom: 1px solid var(--ah-line);
+}
+.lab {
+	position: fixed;
+	inset: 0 0 auto;
+	z-index: 6;
+	display: grid;
+	gap: 4px;
+	padding: 6px var(--ah-s3);
+	background: var(--ah-surface);
+	border-bottom: 1px solid var(--ah-line);
+	font-size: var(--ah-size-meta);
+	color: var(--ah-ink-2);
+}
+.lead {
+	margin: 0;
+	color: var(--ah-ink);
+	line-height: 1.35;
+}
+.lab-controls,
+.pane-switch {
+	display: flex;
+	align-items: center;
+	gap: var(--ah-s2);
+	flex-wrap: wrap;
+}
+.lab-state {
+	color: var(--ah-muted);
+	flex: 1;
+	min-width: 0;
+}
+.lab button,
+.lab select {
+	border: 1px solid var(--ah-line-strong);
+	padding: 4px 8px;
+	min-height: 30px;
+	border-radius: var(--ah-r-md);
+	font: inherit;
+	color: var(--ah-ink);
+	background: var(--ah-bg);
+	cursor: pointer;
+	white-space: nowrap;
+}
+.lab button[aria-pressed="true"] {
+	background: var(--ah-accent-soft);
+	border-color: var(--ah-accent);
+}
+.lab button:disabled {
+	color: var(--ah-muted);
+	opacity: 0.6;
+	cursor: default;
+}
+.lab button:focus-visible,
+.lab select:focus-visible,
+.rn-more:focus-visible {
+	outline: 2px solid var(--ah-accent);
+	outline-offset: 2px;
+}
+.sim {
+	position: absolute;
+	top: 100%;
+	inset-inline: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ah-s3);
+	padding: var(--ah-s3);
+	background: var(--ah-surface);
+	border-bottom: 1px solid var(--ah-line-strong);
+	box-shadow: 0 8px 20px color-mix(in srgb, var(--ah-ink) 12%, transparent);
+	animation: sim-in 140ms ease-out both;
+}
+@keyframes sim-in {
+	from {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.sim {
+		animation: none;
+	}
+}
+.sim fieldset {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.sim legend {
+	width: 100%;
+	padding: 0 0 4px;
+	color: var(--ah-muted);
+	float: left;
+}
+/* Desktop shows both panes; phone width switches between them. */
+.pane-switch {
+	display: none;
+}
+.work {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+}
+.work-grid {
+	flex: 1;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+}
+.work-grid > .int {
+	border-left: 1px solid var(--ah-line);
+	overflow: auto;
+	padding: var(--ah-s4);
+	background: var(--ah-bg);
+}
+@media (max-width: 1100px) {
+	.pane-switch {
+		display: flex;
+	}
+	.work-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.pane-chat .work-grid > .int,
+	.pane-int .work-grid > :not(.int) {
+		display: none;
+	}
+	.work-grid > .int {
+		border-left: 0;
+	}
+}
+.int h2 {
+	margin: 2px 0 var(--ah-s3);
+	font-size: var(--ah-size-h2);
+}
+.int small {
+	color: var(--ah-muted);
+}
+.svc {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.svc svg {
+	width: 16px;
+	height: 16px;
+}
+.ok-text {
+	color: var(--ah-ink-2);
+	font-size: var(--ah-size-meta);
+	white-space: nowrap;
+}
+.int-notice {
+	padding: 0 var(--ah-s3) var(--ah-s3);
+}
+.int-foot {
+	color: var(--ah-muted);
+	font-size: var(--ah-size-meta);
+	margin-top: var(--ah-s3);
+}
+.turn-tool,
+.turn-notice {
+	display: grid;
+	gap: 6px;
+}
+.memo {
+	margin: 0;
+	padding-left: 20px;
+}
+/* Compact row: mark, one sentence, details on demand, quiet action. */
+.rn {
+	font-size: var(--ah-size-meta);
+	color: var(--ah-ink-2);
+	line-height: 1.4;
+}
+.rn {
+	container-type: inline-size;
+}
+.rn-line {
+	display: grid;
+	grid-template-columns: 18px minmax(0, max-content) auto 1fr;
+	align-items: center;
+	column-gap: 6px;
+	min-height: 30px;
+}
+.rn-line > :last-child:not(.rn-more) {
+	justify-self: start;
+}
+/* Narrow: the sentence keeps its mark; the action drops under the text. */
+@container (max-width: 520px) {
+	.rn-line {
+		grid-template-columns: 18px minmax(0, 1fr) auto;
+		align-items: start;
+	}
+	.rn-mark {
+		margin-top: 1px;
+	}
+	.rn-more {
+		margin-top: -4px;
+	}
+	.rn-line > :last-child:not(.rn-more) {
+		grid-column: 2 / -1;
+		margin-top: 2px;
+	}
+}
+.rn-mark {
+	display: inline-grid;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	flex: none;
+}
+.rn-mark svg {
+	width: 16px;
+	height: 16px;
+}
+.rn-warning .rn-mark {
+	color: var(--ah-warn);
+}
+.rn-danger .rn-mark {
+	color: var(--ah-err);
+}
+.rn-success .rn-mark {
+	color: var(--ah-ok);
+}
+.rn-neutral .rn-mark {
+	color: var(--ah-muted);
+}
+.rn-danger .rn-text,
+.rn-warning .rn-text {
+	color: var(--ah-ink);
+}
+.rn-text {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.rn-pointer {
+	color: var(--ah-muted);
+}
+.rn-more {
+	display: inline-grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border: 0;
+	border-radius: var(--ah-r-md);
+	background: none;
+	color: var(--ah-muted);
+	cursor: pointer;
+	flex: none;
+}
+.rn-more:hover {
+	background: var(--ah-surface-hover);
+	color: var(--ah-ink);
+}
+.rn-more svg {
+	width: 14px;
+	height: 14px;
+	transition: transform 160ms ease-out;
+}
+.rn-more .rn-open {
+	transform: rotate(180deg);
+}
+.rn-body {
+	margin: 2px 0 4px 24px;
+	max-width: 60ch;
+}
+.rn-body b {
+	font-weight: 550;
+	color: var(--ah-ink);
+}
+.nc .ah-callout p {
+	margin: 0;
+}
+.above {
+	display: grid;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+/* The conversation's phone toolbar floats over the frame's top edge. */
+@media (max-width: 800px) {
+	.work > .ah-warning-page {
+		margin-top: var(--ah-touch);
+	}
+}
