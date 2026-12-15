@@ -975,5 +975,18 @@
       "a published tag never implies a verified predecessor, host preflight, or approved maintenance"
     ],
     "fixtures": ["examples/server-release.json"]
+  },
+  {
+    "id": "CT-050",
+    "covers": ["Slack workspace confirmation", "Slack local cutoff"],
+    "given": ["a signed-in person has a User OAuth Token for a non-distributed Slack app"],
+    "when": ["the person verifies, confirms or disconnects a Slack workspace"],
+    "then": [
+      "verification returns only workspace and user IDs, without saving a token",
+      "save independently verifies the same workspace and user, and refuses any scope outside the read-only ceiling",
+      "disconnect confirms local cutoff only after iron reloads and the daemon clears the workspace sentinel; unconfirmed cutoff remains retryable",
+      "no response contains a token or sentinel"
+    ],
+    "fixtures": ["examples/slack-settings.json"]
   }
 ]

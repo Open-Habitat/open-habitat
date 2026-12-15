@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "available": true,
+  "workspaces": [{"team_id": "TDEMO", "user_id": "UDEMO", "disconnect_pending": false}]
+}

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/daemon"
+	"github.com/open-habitat/open-habitat/internal/slackread"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 	"golang.org/x/sys/unix"
 )
@@ -40,6 +41,14 @@ func personalSocket() (string, error) {
 	return "/run/open-habitat/users/" + u.Username + "/agent.sock", nil
 }
 func agentCommand(args []string) (any, error) {
+	if len(args) > 0 {
+		switch args[0] {
+		case "slack-key":
+			return agentSlackKeyCommand(args[1:])
+		case "slack":
+			return agentSlackRead(args[1:])
+		}
+	}
 	if len(args) > 0 && strings.Contains(" question integration-login pi-login claude-login google-login ", " "+args[0]+" ") {
 		return agentLoginCommand(args)
 	}
@@ -223,6 +232,11 @@ func exchangeAgentPayload(method, path string, input []byte, binary bool) (json.
 		return nil, system("invalid_agent_response", "unsupported daemon schema")
 	}
 	if res.StatusCode != 200 {
+		if path == slackread.AgentPath && res.StatusCode == 429 {
+			seconds, _ := strconv.Atoi(res.Header.Get("Retry-After"))
+			details, _ := json.Marshal(map[string]int{"retry_after_seconds": max(0, seconds)})
+			return nil, &cliError{code: "slack_rate_limited", message: "Slack limited reads; wait and tell the person, do not poll", details: details, exit: 1}
+		}
 		if route, _, _ := strings.Cut(path, "?"); scheduleAgentPath(route) && wire.Error.Code == daemon.ScheduleModelInteractiveOnly && wire.Error.Message != "" {
 			return nil, &cliError{code: wire.Error.Code, message: wire.Error.Message, details: wire.Error.Details, exit: 1}
 		}
@@ -268,6 +282,9 @@ func agentRequestTimeout(path string) time.Duration {
 	if path == daemon.AgentSpeechKeyPath {
 		timeout = 25 * time.Second // Soniox is asked in up to two regions, 10s each.
 	}
+	if path == slackread.AgentPath {
+		timeout = 20 * time.Second
+	}
 	if path == daemon.AgentPiLoginPath {
 		timeout = 25 * time.Second // Pi terminal refresh (15s) plus optional Claude presence (5s).
 	}
@@ -297,6 +314,16 @@ func scheduleAgentPath(path string) bool {
 }
 
 func agentResponseError(method, path string, status int, code string) error {
+	if path == slackread.AgentPath {
+		switch code {
+		case "slack_missing_scope":
+			return &cliError{code: code, message: "the connected Slack token lacks the read scope for this operation", exit: 1}
+		case "invalid_request":
+			return usage("invalid Slack read arguments")
+		default:
+			return system("slack_unavailable", "Slack read unavailable; check the workspace in Integration Settings and that iron is running")
+		}
+	}
 	path, _, _ = strings.Cut(path, "?")
 	if path == daemon.AgentWakesPath || strings.HasPrefix(path, daemon.AgentWakesPath+"/") {
 		if e := wakeError(code); e != nil {

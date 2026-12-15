@@ -511,6 +511,12 @@ export const settingsSections = [
         desc: "Yhteystiedot muualta, esimerkiksi Fastmail tai Nextcloud.",
       },
       {
+        id: "slack",
+        label: "Slack",
+        kw: ["slack", "viestit", "messages", "kanavat", "channels"],
+        desc: "Slackin kanavat ja viestit agentin luettavaksi.",
+      },
+      {
         id: "web-search",
         label: "Verkkohaku (Brave)",
         kw: [

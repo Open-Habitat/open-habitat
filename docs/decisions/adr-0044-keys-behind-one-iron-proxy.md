@@ -45,9 +45,14 @@ model is not ours, and the code built for it is removed.
    the gateway into iron's key file and asks iron to reload; there is no
    read-back. Removing it deletes the file and the token's route. A site-wide
    key is one key file whose route every admitted person's token reaches.
-5. **Scope: static API keys.** First the web search key, then model-provider
-   API keys. OAuth sign-ins (Microsoft, Google, subscription model logins,
-   code hosts) stay as they are today and are decided separately if needed.
+5. **Scope: static keys.** Web search, model API keys, and non-rotating Slack
+   User OAuth Tokens that a person pastes. Slack is not a Habitat OAuth
+   sign-in: the Settings gateway verifies the pasted key against Slack and
+   refuses any scope outside the read ceiling. A fresh sentinel binds one
+   person to one workspace and generation, with no site fallback. Iron swaps
+   it only on the approved Slack read routes. Disconnect confirms local
+   cutoff; the person revokes the token at Slack. OAuth sign-ins (Microsoft,
+   Google, subscription model logins, code hosts) stay as they are.
 
 ## What is removed
 

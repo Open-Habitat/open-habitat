@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/slackread"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
@@ -129,6 +130,7 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc(speechKeyPath, s.auth.speechRoute)
 		mux.HandleFunc(speechSessionPath, s.auth.speechRoute)
 		mux.HandleFunc(webSearchKeyPath, s.auth.webSearchRoute)
+		mux.HandleFunc(slackread.SettingsPath, s.auth.slackRoute)
 		mux.HandleFunc("/api/v1/pi/claude-login", s.auth.claudeLogin)
 		mux.HandleFunc(googleLoginPath, s.auth.googleLogin)
 		mux.HandleFunc("/api/v1/onboarding/github/repos", s.auth.githubRepos)

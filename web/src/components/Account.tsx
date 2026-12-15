@@ -59,6 +59,7 @@ import { ServerConversations } from "../app/ServerConversations";
 import { ServerIntegrationsSettings } from "../app/ServerIntegrationsSettings";
 import { ServerVersionLine } from "../app/ServerVersion";
 import { SiteKeyAdministration } from "../app/SiteKeyAdministration";
+import { SlackSettings } from "../app/SlackSettings";
 import { SoundSettings } from "../app/SoundSettings";
 import { SpeechKeyAdministration, SpeechSettings } from "../app/SpeechSettings";
 import { type ServerInfo, serverInfo } from "../app/serverAdministration";
@@ -1151,6 +1152,7 @@ export function AccountSettings({
         {section === "tiedot" && (
           <>
             <IntegrationsSettings csrf={csrf} except={codeHosts} webSearch />
+            {csrf && <SlackSettings key={`slack-${csrf}`} csrf={csrf} />}
             {csrf && <MessagingSettings key={csrf} csrf={csrf} />}
           </>
         )}

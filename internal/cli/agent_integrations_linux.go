@@ -24,7 +24,7 @@ func protectedAgentArgs(args []string) bool {
 			clean = append(clean, a)
 		}
 	}
-	return len(clean) > 1 && clean[0] == "agent" && (clean[1] == "integration" || clean[1] == "integration-account" || clean[1] == "credential" || clean[1] == "code-host" || clean[1] == "speech-key" || clean[1] == "question" || clean[1] == "integration-login" || clean[1] == "pi-login" || clean[1] == "claude-login" || clean[1] == "google-login")
+	return len(clean) > 1 && clean[0] == "agent" && (clean[1] == "integration" || clean[1] == "integration-account" || clean[1] == "credential" || clean[1] == "code-host" || clean[1] == "speech-key" || clean[1] == "slack-key" || clean[1] == "slack" || clean[1] == "question" || clean[1] == "integration-login" || clean[1] == "pi-login" || clean[1] == "claude-login" || clean[1] == "google-login")
 }
 
 // Providers whose API keys the daemon stores in Pi's auth.json.

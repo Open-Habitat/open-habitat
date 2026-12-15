@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/open-habitat/open-habitat/internal/daemon/integrations"
+	"github.com/open-habitat/open-habitat/internal/slackread"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
@@ -23,7 +24,7 @@ const AgentSpeechKeyPath = "/agent/v1/speech/key"
 const AgentRecapSettingsPath = "/agent/v1/settings/recap"
 
 func agentIntegrationRoutes(cfg transport.Config, pi *PiDevice, catalog *integrations.Catalog, claude *claudeLogin, google *googleLogin, speech *Speech, onAuthenticated func()) map[string]http.Handler {
-	routes := map[string]http.Handler{}
+	routes := map[string]http.Handler{slackread.AgentPath: slackAgentRoute(cfg)}
 	// The browser's own key and recap handlers; one dictation's temporary
 	// key is the browser's alone and is not routed here.
 	if speech != nil {

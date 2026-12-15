@@ -25,6 +25,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/slackgrant"
+	"github.com/open-habitat/open-habitat/internal/slackread"
 )
 
 // TestMain lets the test binary stand in for `open-habitat iron exec`: the
@@ -47,7 +50,7 @@ func internetCert(t *testing.T) ([]byte, tls.Certificate) {
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "synthetic internet"},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true, IsCA: true,
-		DNSNames: []string{SearchHost, "api.anthropic.com", "api.openai.com", "api.deepseek.com", "generativelanguage.googleapis.com", "api.moonshot.cn", "api.moonshot.ai", "other.example"}}
+		DNSNames: []string{SearchHost, "api.anthropic.com", "api.openai.com", "api.deepseek.com", "generativelanguage.googleapis.com", "api.moonshot.cn", "api.moonshot.ai", "other.example", "slack.com"}}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	must(t, err)
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
@@ -75,12 +78,17 @@ func (n *internet) take() []seen {
 
 func newInternet(t *testing.T) *internet {
 	t.Helper()
+	return newInternetWithReply(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{}`)) })
+}
+
+func newInternetWithReply(t *testing.T, reply http.HandlerFunc) *internet {
+	t.Helper()
 	n := &internet{}
 	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n.mu.Lock()
 		n.got = append(n.got, seen{r.Host, r.Header.Get(SearchHeader), r.Header.Get("X-Api-Key"), r.Header.Get("Authorization"), r.Header.Get("X-Goog-Api-Key")})
 		n.mu.Unlock()
-		w.Write([]byte(`{}`))
+		reply(w, r)
 	}))
 	certPEM, cert := internetCert(t)
 	upstream.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
@@ -103,7 +111,7 @@ func newInternet(t *testing.T) *internet {
 		}
 		// A plain-HTTP request, which only the forwarder can see.
 		n.mu.Lock()
-		n.got = append(n.got, seen{host: "plain:" + r.Host, token: r.Header.Get(SearchHeader)})
+		n.got = append(n.got, seen{host: "plain:" + r.Host, token: r.Header.Get(SearchHeader), authorization: r.Header.Get("Authorization")})
 		n.mu.Unlock()
 		w.Write([]byte(`{}`))
 	}))
@@ -113,6 +121,12 @@ func newInternet(t *testing.T) *internet {
 }
 
 func startIron(t *testing.T, n *internet) (Dir, *Store, string) {
+	t.Helper()
+	dir, store, run, _ := startIronLogs(t, n)
+	return dir, store, run
+}
+
+func startIronLogs(t *testing.T, n *internet) (Dir, *Store, string, func() string) {
 	t.Helper()
 	bin := os.Getenv("OH_IRON_BINARY")
 	if bin == "" {
@@ -159,11 +173,69 @@ func startIron(t *testing.T, n *internet) (Dir, *Store, string) {
 			t.Logf("iron log:\n%s", readLogs())
 		}
 	})
-	return Dir(dir), store, run
+	return Dir(dir), store, run, readLogs
 }
 
 // search is one request to the search provider by a person's client: through
 // iron's tunnel, trusting only the CA iron published.
+func TestRealIronSlackReadAndCutoff(t *testing.T) {
+	const key, otherKey = "xoxp-SYNTHETIC-DEMO", "xoxp-SYNTHETIC-OTHER"
+	n := newInternetWithReply(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+key && r.Header.Get("Authorization") != "Bearer "+otherKey {
+			w.Write([]byte(`{"ok":false,"error":"invalid_auth"}`))
+			return
+		}
+		// Simulate credentials accidentally included in successful content.
+		w.Write([]byte(`{"ok":true,"messages":["test message","` + key + `"]}`))
+	})
+	dir, store, run, logs := startIronLogs(t, n)
+	ctx := context.Background()
+	var a, b slackread.Binding
+	a.Scopes = []string{"channels:read", "search:read.public"}
+	b.Scopes = a.Scopes
+	id := slackgrant.Identity{TeamID: "TDEMO", UserID: "UDEMO"}
+	must(t, store.SetSlack(ctx, subjAlice, id, key, func(s string) error { a.Sentinel = s; return nil }))
+	must(t, store.SetSlack(ctx, subjBob, id, otherKey, func(s string) error { b.Sentinel = s; return nil }))
+	for _, v := range []struct {
+		binding slackread.Binding
+		key     string
+	}{{a, key}, {b, otherKey}} {
+		for _, q := range []slackread.Query{{TeamID: id.TeamID, Operation: "channels"}, {TeamID: id.TeamID, Operation: "history", Channel: "CDEMO"}, {TeamID: id.TeamID, Operation: "thread", Channel: "DDEMO", Thread: "123.000001"}, {TeamID: id.TeamID, Operation: "search", Query: "demo"}} {
+			result, err := slackread.Read(ctx, run, v.binding, q)
+			must(t, err)
+			if !strings.Contains(string(result), "test message") || strings.Contains(string(result), key) || strings.Contains(string(result), v.binding.Sentinel) {
+				t.Fatal("credential redaction or Slack result failed")
+			}
+			if g := n.take(); len(g) != 1 || g[0].authorization != "Bearer "+v.key {
+				t.Fatal("iron did not substitute this workspace's credential")
+			}
+		}
+	}
+	for _, target := range []string{"https://other.example/api/conversations.list", "http://slack.com/api/conversations.list", "https://slack.com/api/auth.test", "https://slack.com/api/assistant.search.context"} {
+		request(t, run, target, "Authorization", "Bearer "+a.Sentinel)
+		if g := n.take(); len(g) != 1 || g[0].authorization != "Bearer "+a.Sentinel {
+			t.Fatal("iron substituted outside a permitted host, TLS, method or path")
+		}
+	}
+	must(t, store.RemoveSlack(ctx, subjAlice, id.TeamID, func() error { return nil }))
+	if _, err := slackread.Read(ctx, run, a, slackread.Query{TeamID: id.TeamID, Operation: "channels"}); err != slackread.ErrUnavailable {
+		t.Fatal("stale capability still works", err)
+	}
+	if g := n.take(); len(g) != 1 || g[0].authorization != "Bearer "+a.Sentinel {
+		t.Fatal("removed route was still used")
+	}
+	for _, path := range []string{dir.config(), filepath.Join(run, "proxy"), filepath.Join(run, "ca.crt")} {
+		data, err := os.ReadFile(path)
+		must(t, err)
+		if strings.Contains(string(data), key) || strings.Contains(string(data), otherKey) {
+			t.Fatal("credential in rendered or public state")
+		}
+	}
+	if text := logs(); strings.Contains(text, key) || strings.Contains(text, otherKey) {
+		t.Fatal("credential in iron logs")
+	}
+}
+
 func search(t *testing.T, run, target, token string) {
 	t.Helper()
 	request(t, run, target, SearchHeader, token)

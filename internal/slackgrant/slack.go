@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/integrationapps"
 )
@@ -63,6 +64,65 @@ var (
 	slackUserID    = regexp.MustCompile(`^[UW][A-Z0-9]{1,63}$`)
 	slackUserToken = regexp.MustCompile(`^xoxp-[A-Za-z0-9-]{1,1000}$`)
 )
+
+// Identity is the safe subset of auth.test used for workspace confirmation.
+type Identity struct {
+	TeamID string `json:"team_id"`
+	UserID string `json:"user_id"`
+}
+
+func ValidUserToken(token string) bool { return slackUserToken.MatchString(token) }
+func (i Identity) Valid() bool {
+	return integrationapps.ValidSlackWorkspaceID(i.TeamID) && slackUserID.MatchString(i.UserID)
+}
+
+type PastedGrant struct {
+	Identity
+	Scopes []string
+}
+
+// VerifyPasted accepts a nonempty subset of the read scopes. Unlike an OAuth
+// flow, the app may have been intentionally installed with fewer permissions.
+// Transport is injected only by synthetic tests; production uses direct TLS.
+func VerifyPasted(ctx context.Context, token string, transport http.RoundTripper) (PastedGrant, string) {
+	if !ValidUserToken(token) {
+		return PastedGrant{}, "slack_token_invalid"
+	}
+	if transport == nil {
+		// A proxy environment inherited by the service must not select who
+		// receives the plaintext token during the trusted-side probe.
+		t := &http.Transport{DisableKeepAlives: true, MaxResponseHeaderBytes: 16 << 10}
+		defer t.CloseIdleConnections()
+		transport = t
+	}
+	m := Manager{client: &http.Client{Transport: transport, Timeout: 10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	var p probeReply
+	h, ok := m.call(ctx, http.MethodPost, "/api/auth.test", nil, bearer(token), &p)
+	if !ok || !p.reply.coherent() {
+		return PastedGrant{}, "slack_unavailable"
+	}
+	if !*p.OK {
+		switch p.Error {
+		case "invalid_auth", "not_authed", "token_revoked", "token_expired", "account_inactive":
+			return PastedGrant{}, "slack_token_invalid"
+		default:
+			return PastedGrant{}, "slack_unavailable"
+		}
+	}
+	i := Identity{TeamID: p.Team, UserID: p.User}
+	if p.Enterprise || p.Bot != "" || !i.Valid() {
+		return PastedGrant{}, "slack_identity_invalid"
+	}
+	out, scopes := observedScopes(h.Values("X-OAuth-Scopes"))
+	if out == Refused {
+		return PastedGrant{}, "slack_excess_scopes"
+	}
+	if len(scopes) == 0 {
+		return PastedGrant{}, "slack_missing_scopes"
+	}
+	return PastedGrant{Identity: i, Scopes: scopes}, ""
+}
 
 func (m *Manager) exchange(ctx context.Context, app integrationapps.SlackApp, code string) (user, token string, out Outcome) {
 	var e exchangeReply
@@ -126,28 +186,36 @@ func (m *Manager) probe(ctx context.Context, workspace, user, token string) Outc
 }
 
 func checkScopes(headers []string) Outcome {
+	out, _ := observedScopes(headers)
+	return out
+}
+
+func observedScopes(headers []string) (Outcome, []string) {
 	missing := make(map[string]bool)
 	for _, scope := range integrationapps.SlackReadScopes() {
 		missing[scope] = true
 	}
+	var have []string
 	for _, values := range headers {
 		for scope := range strings.SplitSeq(values, ",") {
 			scope = strings.TrimSpace(scope)
 			if scope == "" {
 				continue
 			}
-			if _, ok := missing[scope]; !ok {
-				return Refused
+			absent, ok := missing[scope]
+			if !ok {
+				return Refused, nil
 			}
-			missing[scope] = false
+			if absent {
+				have = append(have, scope)
+				missing[scope] = false
+			}
 		}
 	}
-	for _, absent := range missing {
-		if absent {
-			return Incomplete
-		}
+	if len(have) != len(missing) {
+		return Incomplete, have
 	}
-	return Connected
+	return Connected, have
 }
 
 func (m *Manager) revoke(ctx context.Context, token string) bool {

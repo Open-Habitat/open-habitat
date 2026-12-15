@@ -2511,6 +2511,26 @@ const fi = {
       lead: "Kertoo, mihin asti pääsy on voimassa ja uusiutuuko se itsestään.",
       know: "Uusiutuva pääsy uusitaan, kun agentti seuraavaksi käyttää yhteyttä. Jos palvelu ei enää hyväksy sitä, kortti pyytää kirjautumaan uudelleen.",
     },
+    SL01: {
+      name: "Slack",
+      lead: "Anna agentin lukea valitsemasi Slack-työtilan kanavia ja viestejä.",
+      know: "Agentti näkee sen, minkä antamasi lukuoikeudet sallivat, myös yksityisviestejä. Se ei voi lähettää viestejä.",
+    },
+    SL02: {
+      name: "Tarkista tunniste",
+      lead: "Näet, mihin Slack-työtilaan ja käyttäjään tunniste kuuluu.",
+      know: "Tarkistus ei vielä yhdistä työtilaa. Muita kuin sallittuja lukuoikeuksia sisältävä tunniste ei käy.",
+    },
+    SL03: {
+      name: "Yhdistä työtila",
+      lead: "Yhdistää tarkistetun Slack-työtilan lukemista varten.",
+      know: "Käytä Slackin työkaluja uudessa keskustelussa.",
+    },
+    SL04: {
+      name: "Katkaise yhteys",
+      lead: "Estää agenttia lukemasta tätä työtilaa Habitatissa.",
+      know: "Jos haluat mitätöidä tunnisteen, tee se erikseen Slackissa.",
+    },
     MG01: {
       name: "Viestisovellus",
       lead: "Signal tai WhatsApp linkitettynä laitteena: agentti voi lukea valitsemiasi keskusteluja ja lähettää niihin viestejä nimissäsi.",
@@ -5245,6 +5265,26 @@ export const explainModeText = catalog(
         name: "Sign-in validity",
         lead: "Shows until when access lasts and whether it renews by itself.",
         know: "Renewable access is renewed the next time an agent uses the connection. If the service no longer accepts it, the card asks you to sign in again.",
+      },
+      SL01: {
+        name: "Slack",
+        lead: "Let your agent read channels and messages in the Slack workspace you connect.",
+        know: "Your agent can see what the read permissions allow, including direct messages. It can’t send messages.",
+      },
+      SL02: {
+        name: "Verify token",
+        lead: "Shows which Slack workspace and user the token belongs to.",
+        know: "Verification doesn’t connect the workspace yet. Tokens with permissions beyond the allowed read scopes are refused.",
+      },
+      SL03: {
+        name: "Connect workspace",
+        lead: "Connects the verified Slack workspace for reading.",
+        know: "Start a new conversation to use the Slack tools.",
+      },
+      SL04: {
+        name: "Disconnect",
+        lead: "Stops your agent from reading this workspace through Habitat.",
+        know: "To revoke the token itself, do that separately in Slack.",
       },
       MG01: {
         name: "Messaging app",

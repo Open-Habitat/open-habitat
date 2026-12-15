@@ -257,6 +257,7 @@ checks = {
     "speech-error.json": "error.schema.json",
     "server-speech-key.json": "server-speech-key.schema.json",
     "server-speech-key-set.json": "server-speech-key.schema.json",
+    "slack-settings.json": "slack-settings.schema.json",
     "web-search-key.json": "web-search-key.schema.json",
     "web-search-key-refused.json": "web-search-key.schema.json",
     "web-search-key-update.json": "web-search-key.schema.json",
@@ -782,6 +783,9 @@ must_reject("server-speech-key.schema.json", {**server_speech, "site_key": {**se
 must_reject("server-speech-key.schema.json", {**server_speech, "given": {"seeded": 1, "people": ["43"]}})
 must_reject("server-speech-key.schema.json", {**server_speech, "given": {"own": 1}})
 must_reject("server-speech-key.schema.json", {"region": "eu", "key": "example0000000000000000000000Kq7Z"})
+slack = json.loads((BASE / "examples" / "slack-settings.json").read_text())
+must_reject("slack-settings.schema.json", {**slack, "token": "xoxp-SYNTHETIC"})
+must_reject("slack-settings.schema.json", {"action": "save", "team_id": "TDEMO", "token": "xoxp-SYNTHETIC"})
 web_search_key = json.loads((BASE / "examples" / "web-search-key.json").read_text())
 must_reject("web-search-key.schema.json", {**web_search_key, "key": "example0000000000000000000000Ab12"})
 must_reject("web-search-key.schema.json", {**web_search_key, "suffix": "example0000000000000000000000Ab12"})

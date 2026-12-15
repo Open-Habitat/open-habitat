@@ -1,0 +1,32 @@
+.slack-card,
+.slack-paste,
+.slack-paste label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: var(--ah-s2);
+}
+.slack-card :is(h3, p) {
+  margin: 0;
+}
+.slack-workspace {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2) var(--ah-s4);
+  align-items: center;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.slack-paste label {
+  justify-self: start;
+  width: min(100%, 30rem);
+}
+.slack-paste input {
+  min-width: 0;
+  padding: var(--ah-s2) var(--ah-s3);
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+}

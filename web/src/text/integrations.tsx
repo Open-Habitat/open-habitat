@@ -368,7 +368,7 @@ const fi = {
   otherServices: "Muut palvelut",
   othersNote:
     "Posti, kalenteri tai yhteystiedot muualta, esimerkiksi Fastmail tai Nextcloud.",
-  foot: "Tila luetaan suoraan työkaluilta sinun käyttäjänäsi. Kirjautumistiedot ovat vain kotihakemistossasi; palvelin ei tallenna niitä eikä listaa liitoksiasi muualle. Uudet keskustelut näkevät liitoksen heti; käynnissä oleva keskustelu näkee sen, kun lataat sen uudelleen.",
+  foot: "Yhteyksien tila luetaan suoraan työkaluista. Uusi keskustelu näkee yhteyden heti. Käynnissä oleva keskustelu näkee sen, kun lataat sen uudelleen.",
 
   stepLogin: (name: string) => `Kirjaudu: ${name}`,
   stepFolders: (service: string) => `Valitse kansiot: ${service}`,
@@ -1045,7 +1045,7 @@ export const integrationsText = catalog(
     otherServices: "Other services",
     othersNote:
       "Mail, calendar or contacts from elsewhere, for example Fastmail or Nextcloud.",
-    foot: "The state is read straight from the tools as your user. The sign-in details are only in your home directory; the server does not store them or list your connections anywhere else. New conversations see a connection at once; a running conversation sees it when you reload it.",
+    foot: "This list reflects the tools’ connection status. New conversations see a connection at once; a running conversation sees it when you reload it.",
 
     stepLogin: (name) => `Sign in: ${name}`,
     stepFolders: (service) => `Choose folders: ${service}`,

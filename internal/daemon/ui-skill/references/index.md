@@ -243,6 +243,7 @@ A label alone does not establish that a control is available to this person.
 - [text/signIn.ts](text--signIn.ts.md)
 - [text/siteKey.ts](text--siteKey.ts.md)
 - [text/skillInvocation.ts](text--skillInvocation.ts.md)
+- [text/slack.tsx](text--slack.tsx.md)
 - [text/speechSettings.tsx](text--speechSettings.tsx.md)
 - [text/spinoffConversation.ts](text--spinoffConversation.ts.md)
 - [text/spinoffState.ts](text--spinoffState.ts.md)

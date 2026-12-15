@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/slack-settings.schema.json",
+  "title": "A person's pasted, read-only Slack workspace connections",
+  "$defs": {
+    "team": {"type": "string", "pattern": "^T[A-Z0-9]{1,63}$"},
+    "user": {"type": "string", "pattern": "^[UW][A-Z0-9]{1,63}$"},
+    "token": {"type": "string", "pattern": "^xoxp-[A-Za-z0-9-]{1,1000}$", "writeOnly": true},
+    "verify": {
+      "type": "object", "additionalProperties": false,
+      "required": ["action", "token"],
+      "properties": {"action": {"const": "verify"}, "token": {"$ref": "#/$defs/token"}}
+    },
+    "save": {
+      "type": "object", "additionalProperties": false,
+      "required": ["action", "token", "team_id", "user_id"],
+      "properties": {
+        "action": {"const": "save"}, "token": {"$ref": "#/$defs/token"},
+        "team_id": {"$ref": "#/$defs/team"}, "user_id": {"$ref": "#/$defs/user"}
+      }
+    },
+    "delete": {
+      "type": "object", "additionalProperties": false,
+      "required": ["team_id"], "properties": {"team_id": {"$ref": "#/$defs/team"}}
+    },
+    "verification": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "verified"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "verified": {
+          "type": "object", "additionalProperties": false,
+          "required": ["team_id", "user_id"],
+          "properties": {"team_id": {"$ref": "#/$defs/team"}, "user_id": {"$ref": "#/$defs/user"}}
+        }
+      }
+    },
+    "state": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "available", "workspaces"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "available": {"type": "boolean"},
+        "workspaces": {
+          "type": "array", "maxItems": 8,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["team_id", "user_id", "disconnect_pending"],
+            "properties": {
+              "team_id": {"$ref": "#/$defs/team"}, "user_id": {"$ref": "#/$defs/user"},
+              "disconnect_pending": {"type": "boolean"},
+              "handoff_pending": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {"$ref": "#/$defs/verify"}, {"$ref": "#/$defs/save"}, {"$ref": "#/$defs/delete"},
+    {"$ref": "#/$defs/verification"}, {"$ref": "#/$defs/state"}
+  ]
+}

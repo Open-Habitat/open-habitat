@@ -145,6 +145,13 @@ The packages divide the work as follows.
   gateway's site AI key record is read by iron in place, and the site key is
   given to people as their token (`keyForPerson`), so a key rotation moves
   nobody.
+  Slack's pasted read-only workspace keys are static keys too. They have a
+  separate sentinel per subject, workspace and generation, no site fallback,
+  and an explicit TLS method/path allowlist. The gateway probes Slack directly
+  before it writes anything; the mapped daemon receives only the sentinel and
+  safe scope names and has no credential-write route for agent callers. A save
+  takes acknowledgement from both iron and the daemon; a failed disconnect
+  keeps only retry metadata, not the credential for a restart to republish.
   Iron ships unpatched and is configured, never carried changes for. No
   per-person account, peer check or approval flow belongs here (ADR 0044).
 - `msgmcp/`: the agent's messaging tools, an MCP stdio server run as the

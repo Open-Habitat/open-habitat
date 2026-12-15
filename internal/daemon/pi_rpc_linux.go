@@ -319,6 +319,15 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		return nil, err
 	}
 	cmd.Args = append(cmd.Args, "--extension", contextPath)
+	if launchWorkspace != "" && model == "" {
+		slackPath, err := installSlackExtension(home, processDir)
+		if err != nil {
+			return nil, err
+		}
+		if slackPath != "" {
+			cmd.Args = append(cmd.Args, "--extension", slackPath)
+		}
+	}
 	processSocket := filepath.Join(processDir, "bridge.sock")
 	generation, ok := uuid()
 	if !ok {

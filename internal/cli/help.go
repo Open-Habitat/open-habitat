@@ -67,6 +67,13 @@ var helpSpecs = []helpSpec{
 	{"agent speech-key show", "Read whether the person has a dictation (Soniox) key: presence, region, source (own or site) and at most its last four characters", "agent speech-key show --json", nil},
 	{"agent speech-key update", "Save the person's own Soniox key from protected raw input, as Settings → dictation does; stored only after Soniox takes it, under the region it answered in", "agent speech-key update --secret-file - --json", []string{"--secret-file", "--dry-run"}},
 	{"agent speech-key delete", "Remove the dictation key file; dictation stops until a key is saved again", "agent speech-key delete --json", []string{"--dry-run"}},
+	{"agent slack-key list", "List verified Slack workspace and user IDs through HTTPS Settings, from a trusted client outside the agent account; never returns a token", "agent slack-key list --origin https://app.example.org --session-file SESSION.json --json", []string{"--origin", "--session-file"}},
+	{"agent slack-key update", "Verify and save a read-only Slack User OAuth Token behind iron; run only from a trusted client outside the agent account", "agent slack-key update --origin https://app.example.org --session-file SESSION.json --workspace TDEMO --user UDEMO --secret-file - --json", []string{"--origin", "--session-file", "--workspace", "--user", "--secret-file", "--dry-run"}},
+	{"agent slack-key delete", "Disconnect a Slack workspace locally; revocation at Slack remains manual", "agent slack-key delete --origin https://app.example.org --session-file SESSION.json --workspace TDEMO --json", []string{"--origin", "--session-file", "--workspace", "--dry-run"}},
+	{"agent slack channels", "List public and private channels, DMs and group DMs visible to the connected Slack user", "agent slack channels --workspace TDEMO --json", []string{"--workspace", "--cursor"}},
+	{"agent slack history", "Read a page of history from a visible Slack channel or DM", "agent slack history --workspace TDEMO --channel CDEMO --json", []string{"--workspace", "--channel", "--cursor"}},
+	{"agent slack thread", "Read replies to a Slack message by timestamp", "agent slack thread --workspace TDEMO --channel CDEMO --thread 123.000001 --json", []string{"--workspace", "--channel", "--thread", "--cursor"}},
+	{"agent slack search", "Search Slack messages, channels and people as the connected Slack user", "agent slack search --workspace TDEMO --query project --json", []string{"--workspace", "--query", "--cursor"}},
 	{"agent experimental list", "List this release's experimental features and your saved switches", "agent experimental list --json", nil},
 	{"agent experimental update", "Change your own experimental switch; use an id from list and exactly one of --on or --off", "agent experimental update multiplayer --on --json", []string{"--on", "--off", "--dry-run"}},
 	{"agent recap-settings show", "Read the conversation recap settings Pi keeps in its settings.json", "agent recap-settings show --json", nil},
@@ -310,6 +317,12 @@ func commandHelp(args []string) (any, error) {
 			}
 			if f == "--secret-file" && key == "agent speech-key update" {
 				flag["description"] = "The person's own Soniox API key, 16–256 bytes and one trailing newline; regular own-UID mode 0600 file or - for redirected stdin; never argv/environment"
+			}
+			if f == "--secret-file" && key == "agent slack-key update" {
+				flag["description"] = "Slack User OAuth Token (xoxp-…), in an own-UID mode 0600 file or - for redirected stdin; never argv, agent chat, or environment"
+			}
+			if f == "--session-file" && strings.HasPrefix(key, "agent slack-key ") {
+				flag["description"] = "Own-UID mode 0600 JSON with the trusted client's session and csrf; do not copy it to the agent account"
 			}
 			if f == "--input-file" && key == "agent recap-settings update" {
 				flag["description"] = "Complete recap settings JSON (level short|standard|thorough|custom, delay_seconds 60–540, model provider/id or null for automatic, words 10–80, next_words 4–25, messages 4–128, history_tokens 2000–32000, message_tokens 250–4000, response_tokens 128–2048, first_after_turns 1–10), at most 1024 bytes; own-UID mode 0600 file or - for stdin"

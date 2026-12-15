@@ -236,6 +236,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Contacts (CardDAV)",
         desc: "Contacts from elsewhere, for example Fastmail or Nextcloud.",
       },
+      slack: {
+        label: "Slack",
+        desc: "Read-only access to Slack channels and messages.",
+      },
       "web-search": {
         label: "Web search (Brave)",
         desc: "A search key for models without web search of their own.",

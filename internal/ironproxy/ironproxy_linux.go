@@ -178,7 +178,11 @@ func (d Dir) Render() ([]byte, error) {
 			fmt.Fprintf(&b, "\n        - source: %s\n          replace:\n            proxy_value: %s\n            match_headers: [%s]\n          rules:\n            - host: %s\n              require_tls: true", source, q(tokens[u]), q(svc.Header), q(svc.Host))
 		}
 	}
-	if routes == 0 {
+	slackRoutes, err := d.renderSlack(&b, q)
+	if err != nil {
+		return nil, err
+	}
+	if routes+slackRoutes == 0 {
 		b.WriteString(" []")
 	}
 	b.WriteString("\n")
@@ -479,6 +483,9 @@ func (s *Store) Revoke(ctx context.Context, who string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := os.RemoveAll(s.dir.slackPerson(who)); err != nil {
+		return err
+	}
 	for _, svc := range Services {
 		if err := os.Remove(s.dir.own(svc, who)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
