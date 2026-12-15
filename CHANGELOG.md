@@ -30,7 +30,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - Typing stays responsive in long conversations, including during a streamed reply. Keystrokes no longer redraw settled messages or trigger unnecessary layout work across the conversation.
-- Each conversation remembers its own side panel instead of inheriting the last panel from another conversation.
+- Each conversation remembers its own side panel instead of inheriting the last panel from another conversation. The remembered panel no longer hides a context page you open on a phone or the warning shown when an editor's workspace is temporarily unavailable.
 - File-picker results in the message field stay in place as previews load.
 - **Experiment: Conversation handoff.** An offer survives an idle Pi stop and cannot be reused with changed content. A confirmed handoff shows the opening as a readable message with a link back, and archives the source only after the new conversation is ready. `open-habitat agent handoff show` reads back the offer's status.
 <!-- oss-changelog:unreleased-end -->
