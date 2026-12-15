@@ -1,0 +1,610 @@
+/* A long review page: production locks html/body for the app shell. */
+html,
+body {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+  font-family: var(--ah-font);
+}
+.kk {
+  min-height: 100dvh;
+}
+.kk-spacer {
+  display: block;
+  height: 96px;
+}
+.kk-mono {
+  font-family: var(--ah-mono);
+  font-size: var(--ah-size-code);
+  overflow-wrap: anywhere;
+}
+.kk-meta,
+.kk-desc {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+  line-height: var(--ah-lh-ui);
+}
+.kk-desc {
+  display: block;
+}
+.ka .kk-meter svg,
+.ka .kk-note svg,
+.ka .kk-status svg,
+.ka .kk-fetched svg,
+.ka .kk-safe svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* ---------- simulation ---------- */
+.kk-sim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2);
+  padding: var(--ah-s1) var(--ah-s3);
+  border: 1px dashed var(--ah-line-strong);
+  border-radius: var(--ah-r-md);
+  justify-self: start;
+}
+.kk-sim .kk-desc {
+  display: inline;
+}
+.kk-sim-tag {
+  font-size: var(--ah-size-label);
+  letter-spacing: var(--ah-tracking-caps);
+  text-transform: uppercase;
+  color: var(--ah-muted);
+  font-weight: 600;
+}
+
+/* ---------- shared pieces ---------- */
+.kk-meter {
+  display: grid;
+  gap: var(--ah-s1);
+  min-width: min(100%, 260px);
+}
+.kk-bar {
+  display: flex;
+  height: 10px;
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-ok-soft);
+  border: 1px solid var(--ah-line);
+  overflow: hidden;
+}
+.kk-bar span {
+  display: block;
+  height: 100%;
+  transition: width var(--ah-transition, 180ms) ease-out;
+}
+.kk-bar .taken {
+  background: var(--ah-line-strong);
+}
+.kk-bar .add {
+  background: var(--ah-accent);
+}
+.kk-bar .add.over {
+  background: var(--ah-err);
+}
+.kk-bar .release {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--ah-line-strong) 0 4px,
+    transparent 4px 8px
+  );
+}
+.kk-meter-text {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-muted);
+}
+.kk-meter-text strong {
+  color: var(--ah-ink);
+}
+.kk-meter.compact {
+  max-width: 320px;
+}
+.kk-cost,
+.kk-stop {
+  display: grid;
+  gap: var(--ah-s3);
+}
+.kk-size {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ah-s2);
+}
+.kk-size strong {
+  font-size: var(--ah-size-title);
+}
+.kk-size span {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-ui);
+}
+.kk-note {
+  display: flex;
+  gap: var(--ah-s2);
+  align-items: flex-start;
+  padding: var(--ah-s3);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-sunken);
+  border: 1px solid var(--ah-line);
+  font-size: var(--ah-size-ui);
+}
+.kk-note.warn {
+  background: var(--ah-warn-soft);
+  border-color: var(--ah-warn-line);
+}
+.kk-note.warn > svg {
+  color: var(--ah-warn);
+}
+.kk-note p {
+  margin: 0 0 var(--ah-s1);
+}
+.kk-children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2);
+}
+.kk-fetched {
+  display: grid;
+  gap: var(--ah-s2);
+  font-size: var(--ah-size-ui);
+}
+.kk-fetched > p {
+  margin: 0;
+}
+.kk-fetched > p svg {
+  vertical-align: -3px;
+}
+.kk-where,
+.kk-safe {
+  margin: 0;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-muted);
+}
+.kk-safe {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s1);
+}
+.kk-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s1) var(--ah-s2);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.kk-status.synced svg {
+  color: var(--ah-ok);
+}
+.kk-spin {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--ah-line-strong);
+  border-top-color: var(--ah-accent);
+  animation: kk-spin 0.9s linear infinite;
+}
+@keyframes kk-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kk-spin {
+    animation: none;
+  }
+  .kk-bar span,
+  .kk-progress span {
+    transition: none;
+  }
+}
+.kk-progress {
+  display: inline-block;
+  width: 96px;
+  height: 4px;
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-line);
+  overflow: hidden;
+}
+.kk-progress span {
+  display: block;
+  height: 100%;
+  background: var(--ah-accent);
+  transition: width 150ms ease-out;
+}
+.kk-path {
+  display: block;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+/* ---------- review band (harness chrome, not a direction) ---------- */
+.ka-band {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2) var(--ah-s4);
+  padding: var(--ah-s2) var(--ah-s5);
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line);
+  box-shadow: var(--ah-shadow-card, none);
+}
+.ka-dirs {
+  flex: 1 1 520px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  font-size: var(--ah-size-meta);
+  line-height: var(--ah-lh-ui);
+  color: var(--ah-muted);
+}
+.ka-dirs li[aria-current] {
+  color: var(--ah-ink);
+}
+.ka-dirs li[aria-current] strong {
+  color: var(--ah-accent-ink);
+}
+.ka-dirs li[aria-current]::before {
+  content: "▸ ";
+  color: var(--ah-accent-ink);
+}
+/* The page is a long review page: the settings and its slot scroll past
+   the sticky band, and the Microsoft account lands right under it. */
+/* The app's settings layer is an absolute scroll box over the shell; here
+   it keeps its padding but flows in the document, so one page scroll moves
+   the settings under the sticky review band. */
+.ka .ah-settings-layer {
+  position: static;
+  overflow: visible;
+}
+/* Settings.css widens .ah-state to 1100px inside the app shell with its
+   rail; the rail is not rendered here, so the same rule is applied. */
+.ka .ah-state:has(.s-page) {
+  max-width: 1100px;
+}
+/* Production's sticky settings list and close button stay below the band. */
+.ka .s-nav,
+.ka .s-close,
+.ka .s-bell {
+  top: var(--ka-band, 0px);
+}
+section.ig-provider[data-settings-row="microsoft"],
+.ka-d2 {
+  scroll-margin-top: calc(var(--ka-band, 0px) + var(--ah-s3));
+}
+.ka {
+  padding-bottom: 96px;
+}
+.ka svg {
+  flex: none;
+}
+
+/* ---------- shared rows ---------- */
+.ka-pins {
+  margin: var(--ah-s2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--ah-s2);
+}
+.ka-pin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ah-s2) var(--ah-s3);
+}
+.ka-pin > svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--ah-muted);
+}
+.ka-pin-body {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.ka-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s1);
+  margin: 0;
+}
+.ka-crumb svg,
+.ka-summary svg {
+  width: 14px;
+  height: 14px;
+}
+.ka-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ah-s2);
+}
+.ka-dialog {
+  display: grid;
+  gap: var(--ah-s4);
+}
+.ka-dialog h2 {
+  margin: 0;
+}
+.ka-edited {
+  display: grid;
+  gap: var(--ah-s1);
+}
+
+/* ---------- 1 Kortissa ---------- */
+.ka-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--ah-s2) var(--ah-s4);
+  margin-top: var(--ah-s3);
+}
+.ka-d1 .ka-pins {
+  padding: var(--ah-s3);
+  border: 1px solid var(--ah-line-soft);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-sunken);
+}
+
+/* ---------- 2 Omana osiona ---------- */
+.ka-d2 {
+  display: grid;
+  gap: var(--ah-s2);
+}
+.ka-d2 .ig-h3 {
+  margin-bottom: 0;
+}
+.ka-lead {
+  margin: 0;
+  max-width: 68ch;
+}
+.ka-card > .ka-pins {
+  margin: 0;
+  gap: 0;
+}
+.ka-card > .ka-pins > .ka-pin,
+.ka-empty {
+  padding: var(--ah-s3) var(--ah-s5);
+  border-bottom: 1px solid var(--ah-line-soft);
+}
+.ka-pin > .ka-inline {
+  flex-basis: 100%;
+  margin-top: var(--ah-s1);
+}
+.ka-addrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s2) var(--ah-s4);
+  padding: var(--ah-s3) var(--ah-s5);
+}
+.ka-inline {
+  display: grid;
+  gap: var(--ah-s3);
+  margin: var(--ah-s3) 0 0;
+  padding: var(--ah-s4);
+  border: 1px solid var(--ah-accent-line, var(--ah-line-strong));
+  border-radius: var(--ah-r-md);
+  background: var(--ah-sunken);
+}
+.ka-card > .ka-inline {
+  margin: 0 var(--ah-s5) var(--ah-s4);
+}
+.ka-inline-h {
+  margin: 0;
+  font-size: var(--ah-size-ui);
+  font-weight: 600;
+}
+.ka-inline-h:focus-visible {
+  outline: 2px solid var(--ah-focus, var(--ah-accent));
+  outline-offset: 2px;
+}
+
+/* ---------- 3 Paneelissa ---------- */
+.ka-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2) var(--ah-s3);
+  margin-top: var(--ah-s2);
+  padding: var(--ah-s2) var(--ah-s3);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-sunken);
+  border: 1px solid var(--ah-line-soft);
+}
+.ka-summary-text {
+  flex: 1 1 220px;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  line-height: var(--ah-lh-ui);
+  gap: var(--ah-s2);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.ka-summary-text > svg {
+  align-self: flex-start;
+  margin-top: 3px;
+}
+.ka-summary-text > span {
+  min-width: 0;
+}
+.ka-panel-overlay {
+  place-items: stretch end;
+  padding: 0;
+}
+.ah-modal.ka-panel {
+  width: min(520px, 100%);
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: auto;
+}
+.ka-panel > .ka-dialog {
+  min-height: 100%;
+  border-radius: var(--ah-r-xl) 0 0 var(--ah-r-xl);
+  padding: 0;
+  gap: 0;
+  align-content: start;
+}
+.ka-panel[data-entering] {
+  animation: ka-panel-in 180ms ease-out;
+}
+@keyframes ka-panel-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ka-panel[data-entering] {
+    animation: none;
+  }
+}
+.ka-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ah-s3);
+  padding: var(--ah-s5) var(--ah-s5) var(--ah-s3);
+}
+.ka-panel-head h2 {
+  margin: 0 0 var(--ah-s1);
+  font-size: var(--ah-size-title);
+}
+.ka-panel-head p {
+  margin: 0;
+}
+.ka-panel-meter {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--ah-s3) var(--ah-s5);
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line);
+}
+.ka-frows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ka-frow {
+  padding: var(--ah-s3) var(--ah-s5);
+  border-bottom: 1px solid var(--ah-line-soft);
+}
+.ka-frow.child {
+  padding-left: calc(var(--ah-s5) + var(--ah-s6));
+}
+.ka-frow.open {
+  background: var(--ah-sunken);
+}
+.ka-frow-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2) var(--ah-s3);
+}
+.ka-frow-head > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--ah-muted);
+}
+.ka-frow-detail {
+  display: grid;
+  gap: var(--ah-s3);
+  margin-top: var(--ah-s3);
+}
+.ka-panel-foot {
+  padding: var(--ah-s4) var(--ah-s5) var(--ah-s6);
+}
+
+@media (max-width: 800px) {
+  .ka-band {
+    padding: var(--ah-s2) var(--ah-s3);
+    gap: var(--ah-s1);
+  }
+  .ka-band .kk-sim {
+    padding: 0;
+    border: 0;
+    gap: var(--ah-s1) var(--ah-s2);
+  }
+  .ka-band .kk-sim .kk-desc {
+    font-size: var(--ah-size-label);
+  }
+  .ka-dirs li:not([aria-current]) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ka-panel-overlay {
+    place-items: end stretch;
+    padding: var(--ah-s6) 0 0;
+  }
+  .ah-modal.ka-panel {
+    width: 100%;
+    height: auto;
+    max-height: calc(100dvh - var(--ah-s6));
+  }
+  .ka-panel > .ka-dialog {
+    border-radius: var(--ah-r-xl) var(--ah-r-xl) 0 0;
+  }
+  .ka-panel[data-entering] {
+    animation-name: ka-sheet-in;
+  }
+  @keyframes ka-sheet-in {
+    from {
+      transform: translateY(32px);
+      opacity: 0;
+    }
+  }
+  .ka-card > .ka-pins > .ka-pin,
+  .ka-empty,
+  .ka-addrow,
+  .ka-frow {
+    padding-inline: var(--ah-s3);
+  }
+  .ka-card > .ka-inline {
+    margin-inline: var(--ah-s3);
+  }
+  .ka-frow.child {
+    padding-left: calc(var(--ah-s3) + var(--ah-s5));
+  }
+  .ka-d1 .ig-sv {
+    display: none;
+  }
+}
+/* The panel's sticky meter previews every change; no second meter inside. */
+.ka-panel .kk-cost > .kk-meter,
+.ka-panel .kk-stop > .kk-meter {
+  display: none;
+}
+.ka-panel-head svg {
+  width: 16px;
+  height: 16px;
+}
+.ka-frow .ka-pin-body {
+  flex-basis: 120px;
+}
