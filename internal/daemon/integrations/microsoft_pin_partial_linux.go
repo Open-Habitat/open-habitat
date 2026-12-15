@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"sort"
 	"strconv"
 
 	"golang.org/x/sys/unix"
@@ -77,7 +78,14 @@ func microsoftPinFillStage(ctx context.Context, home, state int, q microsoftPinQ
 	space func(int) (uint64, uint64, error), admit func() (uint64, error),
 	download func(microsoftPinItem, io.Writer) ([32]byte, error), progress func(int, int)) (microsoftPinCopyJournal, error) {
 	j := microsoftPinNewJournal(q)
-	data, err := json.Marshal(j)
+	var identity any = j
+	if len(q.reuse) != 0 {
+		identity = struct {
+			Journal microsoftPinCopyJournal
+			Reuse   map[string]microsoftFetchReceipt
+		}{j, q.reuse}
+	}
+	data, err := json.Marshal(identity)
 	if err != nil {
 		return j, err
 	}
@@ -133,7 +141,14 @@ func microsoftPinFillStage(ctx context.Context, home, state int, q microsoftPinQ
 		return j, err
 	}
 	defer unix.Close(stage)
-	remaining := q.plan.allocation(block)
+	remaining, _ := q.plan.reuseAllocation(block, nil)
+	for _, e := range q.plan.entries {
+		if q.reuse[e.ID].Path != "" {
+			remaining += ((4096 + block - 1) / block) * block
+		}
+	}
+	budget := uint64(microsoftFetchHashLimit)
+	credited := make(map[int]uint64, len(q.reuse))
 	staged := 0
 	mark := func(e microsoftPinCopyEntry) {
 		if e.Version != "" {
@@ -147,12 +162,30 @@ func microsoftPinFillStage(ctx context.Context, home, state int, q microsoftPinQ
 			return j, err
 		}
 		digest, err := microsoftPinStagedDigest(stage, j.Nonce, e)
+		if errors.Is(err, errMicrosoftPinLocal) && q.reuse[e.ID].matches(q.key, q.binding, e) {
+			returned, restoreErr := microsoftPinReturnMoved(home, stage, q.reuse[e.ID], e)
+			if restoreErr != nil {
+				return j, errors.Join(err, restoreErr)
+			}
+			if returned {
+				err = unix.ENOENT
+			}
+		}
 		if errors.Is(err, unix.ENOENT) {
+			if microsoftFetchVerified(ctx, home, q, e, &budget) {
+				credited[i] = microsoftFetchCredit(e, block)
+				remaining -= credited[i]
+			}
 			missing = append(missing, i)
 			continue
 		}
 		if err != nil {
 			return j, err
+		}
+		if receipt := q.reuse[e.ID]; receipt.matches(q.key, q.binding, e) && digest == receipt.Digest {
+			if err := microsoftPinFlushMove(home, stage, receipt, e); err != nil {
+				return j, err
+			}
 		}
 		j.Digests[i] = digest
 		mark(e)
@@ -168,11 +201,37 @@ func microsoftPinFillStage(ctx context.Context, home, state int, q microsoftPinQ
 		}
 		return err
 	}
+	// Keep fetched names available while slow cloud transfers run. Directory
+	// order is preserved and only files credited for reuse move to the end.
+	sort.SliceStable(missing, func(i, j int) bool {
+		_, left := credited[missing[i]]
+		_, right := credited[missing[j]]
+		return !left && right
+	})
 	for _, i := range missing {
 		if err := requireRoom(); err != nil {
 			return j, err
 		}
 		e := j.Entries[i]
+		credit, reuse := credited[i]
+		if reuse {
+			moved, err := microsoftPinReuseFile(ctx, home, stage, q, j.Nonce, e)
+			if err != nil {
+				return j, err
+			}
+			if moved {
+				j.Digests[i] = q.reuse[e.ID].Digest
+				mark(e)
+				remaining -= e.allocation(block) - credit
+				continue
+			}
+			// The quoted source changed. Leave it where it is and make
+			// room for a fresh verified copy before starting that download.
+			remaining += credit
+			if err := requireRoom(); err != nil {
+				return j, err
+			}
+		}
 		if j.Digests[i], err = microsoftPinStageEntry(state, stage, j.Nonce, e, download); err != nil {
 			return j, err
 		}

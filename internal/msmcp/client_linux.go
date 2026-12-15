@@ -33,6 +33,7 @@ type client struct {
 	// those the client withdrew, whose late answers are dropped.
 	outstanding map[string]bool
 	withdrawn   map[string]bool
+	downloads   map[string]context.CancelFunc
 }
 
 // maxClientLine bounds one request from Pi; tool arguments are small.
@@ -207,6 +208,9 @@ func (c *client) handle(line []byte) {
 				known := c.outstanding[string(id)]
 				if known {
 					c.withdrawn[string(id)] = true
+					if cancel := c.downloads[string(id)]; cancel != nil {
+						cancel()
+					}
 				}
 				c.mu.Unlock()
 				if known {
@@ -309,6 +313,21 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 			c.errorReply(id, errNotAsked)
 			return
 		}
+		if name == "download-bytes-to-file" && c.hello.Area == "files" && c.s.opt.Download != nil {
+			result := c.download(id, b, p["arguments"])
+			if c.cancelled(id) {
+				c.finish(id)
+				return
+			}
+			if result != nil {
+				c.reply(id, result)
+				return
+			}
+			if fresh, err := c.s.resolve(c.hello.Account); err != nil || fresh.Key != b.Key {
+				c.errorReply(id, errChanged)
+				return
+			}
+		}
 		p["name"], _ = json.Marshal(name)
 		checked, err := json.Marshal(p)
 		if err != nil {
@@ -350,6 +369,28 @@ func microsoftToolOutcome(e *rpcError) string {
 	default:
 		return ""
 	}
+}
+
+func (c *client) download(id json.RawMessage, b Binding, args json.RawMessage) any {
+	ctx, cancel := context.WithCancel(c.ctx)
+	defer cancel()
+	key := string(id)
+	c.mu.Lock()
+	if c.closed || c.withdrawn[key] {
+		c.mu.Unlock()
+		return nil
+	}
+	if c.downloads == nil {
+		c.downloads = make(map[string]context.CancelFunc)
+	}
+	c.downloads[key] = cancel
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		delete(c.downloads, key)
+		c.mu.Unlock()
+	}()
+	return c.s.opt.Download(ctx, b, args)
 }
 
 // filter is the area's part of the listing: the server already left out

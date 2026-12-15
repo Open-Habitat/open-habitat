@@ -665,6 +665,7 @@ type Catalog struct {
 	pinPolicy     microsoftPinQuotaPolicy
 	pinContext    context.Context
 	pinJobs       map[string]*microsoftPinJob
+	pinFetches    map[string]*microsoftFetchJob
 	pinChoices    map[string]*microsoftPinChoices
 	pinNavigation map[string]*microsoftPinNavigation
 }
@@ -793,7 +794,9 @@ func (c *Catalog) Start(ctx context.Context) {
 	// reach it, and Stop waits until the process is reaped.
 	if m, ok := c.entry(Microsoft).(*microsoft); ok && c.env.Relay != "" {
 		env := c.env
-		srv := msmcp.NewServer(func(account string) (msmcp.Binding, error) { return microsoftBinding(env, account) }, msmcp.Options{Log: c.log, Asks: c.microsoftAsks})
+		srv := msmcp.NewServer(func(account string) (msmcp.Binding, error) { return microsoftBinding(env, account) }, msmcp.Options{Log: c.log, Asks: c.microsoftAsks, Download: func(ctx context.Context, b msmcp.Binding, raw json.RawMessage) any {
+			return c.microsoftFetch(m, ctx, b, raw)
+		}})
 		m.muxMu.Lock()
 		m.mux = srv
 		m.muxMu.Unlock()
@@ -869,6 +872,12 @@ func (c *Catalog) shutdown() {
 	c.relay.cancelAll()
 	c.write.Lock()
 	c.stopping = true
+	for _, job := range c.pinFetches {
+		job.cancel()
+	}
+	for account := range c.pinFetches {
+		c.fenceMicrosoftFetch(account)
+	}
 	for _, job := range c.pinJobs {
 		job.cancel()
 	}

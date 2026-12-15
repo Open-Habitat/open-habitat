@@ -174,9 +174,12 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 			view.Phase, view.Archive = "invalidated", true
 		default:
 			view.Phase = "waiting"
+			// If this copy can hold earlier downloads, an unrecoverable
+			// move must not make those files or the slot inaccessible.
+			view.Archive = len(p.Reuse) != 0
 		}
 	}
-	if job != nil && !view.Archive {
+	if job != nil && (!view.Archive || view.Phase == "waiting") {
 		if health := job.health.Load(); health != nil {
 			view.Issue = health.issue
 			view.useStatusRecord(health.record)
@@ -321,7 +324,7 @@ func (c *Catalog) retryMicrosoftPinCopy(ctx context.Context, key, expected strin
 	return nil
 }
 
-// Archive only a detached, retired or invalidated transaction. A rename of
+// Archive only detached, retired or proven unpublished work. A rename of
 // its entire private state preserves every stage, read-back intent and copy;
 // it never resumes a stale job or touches the visible folder. The returned
 // path is for recovering local work, not a new pin source.
@@ -373,7 +376,7 @@ func (c *Catalog) archiveMicrosoftPin(ctx context.Context, key, expected string)
 	}
 	// Persist retirement first. If a crash loses the parent rename, the
 	// source must still contain only retired consent, not a resumable copy.
-	if view.Phase == "invalidated" {
+	if view.Phase == "invalidated" || view.Phase == "waiting" {
 		if err := unix.Renameat2(state, microsoftPinConfirmed, state, microsoftPinRetired, unix.RENAME_NOREPLACE); err != nil {
 			return "", err
 		}

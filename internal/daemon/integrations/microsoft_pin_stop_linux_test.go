@@ -126,7 +126,7 @@ func TestMicrosoftPinStopCompletion(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if got, err := microsoftPinWorkConfirmation(state); err != nil || got != p {
+			if got, err := microsoftPinWorkConfirmation(state); err != nil || !got.same(p) {
 				t.Fatalf("could not resume detached stop: %v", err)
 			}
 			m := &microsoft{} // No adapter or credentials: completion is local only.

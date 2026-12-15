@@ -52,7 +52,7 @@
       "type": "object", "additionalProperties": false, "required": ["destination", "files", "bytes", "additional", "room"],
       "properties": {
         "confirm": {"$ref": "#/$defs/token"}, "destination": {"$ref": "#/$defs/path"}, "files": {"$ref": "#/$defs/count"},
-        "bytes": {"$ref": "#/$defs/count"}, "additional": {"$ref": "#/$defs/count"}, "room": {"$ref": "#/$defs/count"},
+        "bytes": {"$ref": "#/$defs/count"}, "additional": {"$ref": "#/$defs/count"}, "reusable": {"$ref": "#/$defs/count"}, "room": {"$ref": "#/$defs/count"},
         "children": {"type": "array", "items": {"$ref": "#/$defs/child"}}
       }
     },

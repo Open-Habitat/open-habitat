@@ -196,7 +196,7 @@ func (m *microsoft) microsoftPinFinishStop(ctx context.Context, env Env, key str
 	}
 	detached, err := microsoftPinReadConfirmationAt(state, microsoftPinDetached)
 	if !errors.Is(err, unix.ENOENT) {
-		if err != nil || detached != p {
+		if err != nil || !detached.same(p) {
 			return errMicrosoftPinLocal
 		}
 		// A lost reply after detachment is a local-only operation. No

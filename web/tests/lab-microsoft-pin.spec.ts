@@ -83,6 +83,19 @@ for (const width of [1440, 390]) {
       .click();
     await library.click();
     await dialog.getByRole("button", { name: "Project files" }).click();
+    // The host fixture exercises the copy/resume path. Add quoted reuse to
+    // its reply to exercise the bilingual cost wording in the same journey.
+    await page.route("**/api/v1/integrations/microsoft-pin", async (route) => {
+      if (route.request().postDataJSON()?.action !== "quote") {
+        return route.continue();
+      }
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({
+        response,
+        json: { ...body, result: { ...body.result, reusable: 3 } },
+      });
+    });
     await dialog
       .getByRole("button", {
         name: fi ? "Tarkista tilantarve" : "Check space needed",
@@ -90,6 +103,9 @@ for (const width of [1440, 390]) {
       .click();
     await expect(dialog.getByTestId("microsoft-pin-cost")).toContainText(
       fi ? "Vapaana" : "needed",
+    );
+    await expect(dialog.getByTestId("microsoft-pin-cost")).toContainText(
+      fi ? "aiemmin ladatuista tiedostoista" : "of unchanged downloads",
     );
     await expect(dialog).toContainText(
       fi

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	stdmaps "maps"
 	"os"
 	"path"
 	"sync/atomic"
@@ -27,8 +28,9 @@ type microsoftPinConfirmation struct {
 	Level                                    Level
 	HomeAccount, LocalAccount, Drive, Folder string
 	Fingerprint                              [sha256.Size]byte
-	Destination                              string `json:",omitempty"`
-	Label                                    string `json:",omitempty"`
+	Destination                              string                           `json:",omitempty"`
+	Label                                    string                           `json:",omitempty"`
+	Reuse                                    map[string]microsoftFetchReceipt `json:",omitempty"`
 	// Keep consent tied to this confirmation even if a later pin uses the
 	// same account, cloud folder and local destination.
 	Transaction string
@@ -39,8 +41,13 @@ func microsoftPinConfirm(q microsoftPinQuote) microsoftPinConfirmation {
 	return microsoftPinConfirmation{
 		App: b.app, Level: b.level, HomeAccount: b.home, LocalAccount: b.local,
 		Drive: b.drive, Folder: b.folder, Fingerprint: q.plan.fingerprint,
-		Destination: q.destination, Label: q.label, Transaction: microsoftPinChoiceToken(),
+		Destination: q.destination, Label: q.label, Reuse: q.reuse, Transaction: microsoftPinChoiceToken(),
 	}
+}
+
+func (p microsoftPinConfirmation) same(other microsoftPinConfirmation) bool {
+	return p.binding() == other.binding() && p.Fingerprint == other.Fingerprint && p.Destination == other.Destination &&
+		p.Label == other.Label && p.Transaction == other.Transaction && stdmaps.Equal(p.Reuse, other.Reuse)
 }
 
 func (p microsoftPinConfirmation) binding() microsoftPinBinding {
@@ -58,12 +65,12 @@ func microsoftPinReadConfirmationAt(state int, name string) (microsoftPinConfirm
 		return p, err
 	}
 	defer f.Close()
-	const limit = 8192
+	const limit = 8192 + microsoftFetchReuseLimit*4096
 	data, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil {
 		return p, err
 	}
-	if len(data) > limit || decodeStrict(data, &p) != nil || p.Fingerprint == [sha256.Size]byte{} || !microsoftPinToken.MatchString(p.Transaction) {
+	if len(data) > limit || decodeStrict(data, &p) != nil || p.Fingerprint == [sha256.Size]byte{} || !microsoftPinToken.MatchString(p.Transaction) || len(p.Reuse) > microsoftFetchReuseLimit {
 		return microsoftPinConfirmation{}, errMicrosoftPinLocal
 	}
 	return p, nil
@@ -234,6 +241,7 @@ func (c *Catalog) startMicrosoftPinLocked(ctx context.Context, q microsoftPinQuo
 			unix.Close(home)
 		}
 	}()
+	q.reuse = microsoftPinVerifiedReuse(ctx, home, q)
 	if _, err := microsoftPinAdmit(ctx, home, q, func(fd int) (uint64, uint64, error) { return microsoftPinHomeSpace(fd, c.pinPolicy) }); err != nil {
 		return err
 	}
@@ -452,6 +460,7 @@ func (c *Catalog) fenceMicrosoftPin(account string, retire bool) (func(), error)
 	}
 	delete(c.pinNavigation, account)
 	delete(c.pinChoices, account)
+	c.fenceMicrosoftFetch(account)
 	c.cancelMicrosoftPin(account)
 	home, err := microsoftPinOpenHome(c.env.Home)
 	if err != nil {

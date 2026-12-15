@@ -68,6 +68,8 @@ type microsoftPinQuote struct {
 	destination      string // single component relative to ~/cloud
 	label            string // display only; never used to bind or locate the folder
 	room, additional uint64
+	reuse            map[string]microsoftFetchReceipt // by item ID, only within the selected snapshot
+	reusableBytes    uint64
 	fitting          []microsoftPinChildQuote // private IDs; browser choices must be resolved server-side
 }
 
@@ -81,7 +83,7 @@ type microsoftPinChildQuote struct {
 // root plan has already validated names, ancestry and traversal budgets. Its
 // pre-order entries let us visit each subtree once without another Graph read
 // or repeatedly scanning the drive for each child.
-func (p microsoftPinCopyPlan) fittingChildren(ctx context.Context, room, block uint64) ([]microsoftPinChildQuote, error) {
+func (p microsoftPinCopyPlan) fittingChildren(ctx context.Context, room, block uint64, reuse map[string]microsoftFetchReceipt) ([]microsoftPinChildQuote, error) {
 	const maxOffers = 12
 	var offers []microsoftPinChildQuote
 	for i := 0; i < len(p.entries) && len(offers) < maxOffers; {
@@ -98,7 +100,8 @@ func (p microsoftPinCopyPlan) fittingChildren(ctx context.Context, room, block u
 			return nil, err
 		}
 		i = end
-		if additional := child.allocation(block); additional <= room {
+		additional, _ := child.reuseAllocation(block, reuse)
+		if additional <= room {
 			offers = append(offers, microsoftPinChildQuote{root.ID, root.Path, child.files, child.bytes, additional})
 		}
 	}
@@ -224,6 +227,22 @@ func (p microsoftPinCopyPlan) allocation(block uint64) uint64 {
 		estimate += e.allocation(block)
 	}
 	return estimate
+}
+
+func (p microsoftPinCopyPlan) reuseAllocation(block uint64, reuse map[string]microsoftFetchReceipt) (additional, reused uint64) {
+	additional = p.allocation(block)
+	if len(reuse) != 0 {
+		// Account for the saved move sources in the confirmation, and keep
+		// the per-file metadata allocation even when the payload moves.
+		for _, e := range p.entries {
+			if _, ok := reuse[e.ID]; ok && e.Version != "" {
+				additional += ((4096 + block - 1) / block) * block
+				additional -= microsoftFetchCredit(e, block)
+				reused += e.Size
+			}
+		}
+	}
+	return additional, reused
 }
 
 func (e microsoftPinCopyEntry) allocation(block uint64) uint64 {

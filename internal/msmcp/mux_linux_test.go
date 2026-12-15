@@ -52,7 +52,7 @@ func appendLine(path, line string) {
 	}
 }
 
-var fakeTools = slices.Concat([]string{"list-folder-files", "search-query", "delete-mail-folder", "send-mail", "list-mail-folders", "send-chat-message", "login", "list-accounts", "send-shared-mailbox-mail"}, SharedMailTools)
+var fakeTools = slices.Concat([]string{"list-folder-files", "search-query", "download-bytes-to-file", "delete-mail-folder", "send-mail", "list-mail-folders", "send-chat-message", "login", "list-accounts", "send-shared-mailbox-mail"}, SharedMailTools)
 
 func fakeServer(dir string) {
 	account := os.Getenv("FAKE_ACCOUNT")
@@ -354,6 +354,55 @@ func assertToolOutcome(t *testing.T, m map[string]json.RawMessage, want, message
 	}
 }
 
+func TestFilesDownloadHookScopeAndCancellation(t *testing.T) {
+	const tool = "download-bytes-to-file"
+	entered := make(chan string, 1)
+	cancelled := make(chan struct{})
+	h := newHarness(t, Options{Download: func(ctx context.Context, b Binding, raw json.RawMessage) any {
+		var args map[string]string
+		_ = json.Unmarshal(raw, &args)
+		switch args["tag"] {
+		case "cancel":
+			entered <- b.Account
+			<-ctx.Done()
+			close(cancelled)
+		case "verified":
+			return map[string]any{"content": []map[string]string{{"type": "text", "text": b.Account + ":verified"}}}
+		}
+		return nil
+	}})
+	files := h.dial("a@example.test", "files")
+	mail := h.dial("a@example.test", "mail")
+	if got := text(t, files.call(1, tool, map[string]any{"tag": "verified"})); got != "a@example.test:verified" {
+		t.Fatal(got)
+	}
+	if got := text(t, mail.call(1, tool, map[string]any{"tag": "verified"})); got != "a@example.test:"+tool+":verified" {
+		t.Fatal("mail must use the native byte tool", got)
+	}
+	if got := text(t, files.call(2, tool, map[string]any{"tag": "ordinary"})); got != "a@example.test:"+tool+":ordinary" {
+		t.Fatal("ineligible files downloads must use the native byte tool", got)
+	}
+	files.request(3, "tools/call", map[string]any{"name": tool, "arguments": map[string]any{"tag": "cancel"}})
+	select {
+	case account := <-entered:
+		if account != "a@example.test" {
+			t.Fatal("incorrect account", account)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("local download did not start")
+	}
+	files.send(map[string]any{"jsonrpc": "2.0", "method": "notifications/cancelled", "params": map[string]any{"requestId": 3}})
+	select {
+	case <-cancelled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("cancellation did not reach local download")
+	}
+	files.none(50 * time.Millisecond)
+	if got := h.lines("calls"); len(got) != 2 {
+		t.Fatal("cancelled or eligible request reached native server", got)
+	}
+}
+
 func errMessage(m map[string]json.RawMessage) string {
 	var e rpcError
 	json.Unmarshal(m["error"], &e)
@@ -411,7 +460,7 @@ func TestOneChildFilteredAreas(t *testing.T) {
 		}
 	}
 	wg.Wait()
-	want := map[string][]string{"files": {"list-folder-files", "search-query"}, "mail": {"send-mail", "list-mail-folders"}, "admin": {"delete-mail-folder", "list-mail-folders"}, "teams": {"search-query", "send-chat-message"}, "calendar": nil, "contacts": nil}
+	want := map[string][]string{"files": {"list-folder-files", "search-query", "download-bytes-to-file"}, "mail": {"download-bytes-to-file", "send-mail", "list-mail-folders"}, "admin": {"delete-mail-folder", "list-mail-folders"}, "teams": {"search-query", "download-bytes-to-file", "send-chat-message"}, "calendar": nil, "contacts": nil}
 	for area, names := range want {
 		slices.Sort(names)
 		if !slices.Equal(listings[area], names) {

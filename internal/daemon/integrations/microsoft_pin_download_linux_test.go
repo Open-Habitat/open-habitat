@@ -3,6 +3,8 @@ package integrations
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -124,6 +126,51 @@ if IFS= read -r extra; then exit 1; fi
 		return len(p), nil
 	})); digest != ([sha256.Size]byte{}) || !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled transfer %x, %v", digest, err)
+	}
+	assertResume()
+	const fetchPrelude = `#!/bin/sh
+set -eu
+[ "$*" = pin-fetch ]
+IFS= read -r request
+case "$request" in *'"item_id":"file"'*) ;; *) exit 1 ;; esac
+` + accepted + `printf '%s\nDATA\nxyz' '{"local_account_id":"` + testObjectID + `","etag":"v1","size":3}'
+`
+	catalog := &Catalog{env: env, pinPolicy: microsoftPinSharedDisk}
+	binding, err := microsoftBinding(env, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := filepath.Join(env.Home, microsoftFetchRoot(key), "site")
+	if err := os.MkdirAll(parent, 0755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(parent, "alternate.txt")
+	args, _ := json.Marshal(map[string]string{"target": "/drives/drive/items/file/content", "outputPath": file})
+	if err := os.WriteFile(adapter, []byte(fetchPrelude), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if got := catalog.microsoftFetch(m, t.Context(), binding, args); got != nil {
+		t.Fatal("incomplete fetch produced a result", got)
+	}
+	if _, err := os.Lstat(file); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("incomplete fetch published a name", err)
+	}
+	if err := os.WriteFile(adapter, []byte(fetchPrelude+`printf 'OK\n'`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if got := catalog.microsoftFetch(m, t.Context(), binding, args); got == nil || got.(map[string]any)["isError"] != false {
+		t.Fatal("verified fetch failed", got)
+	}
+	fd, err := unix.Open(parent, unix.O_DIRECTORY|unix.O_RDONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(fd)
+	receipt, err := microsoftReadFetchReceipt(fd, "alternate.txt", true)
+	digest = sha256.Sum256([]byte("xyz"))
+	if err != nil || receipt.Digest != hex.EncodeToString(digest[:]) || receipt.ETag != "v1" || receipt.Item != "file" ||
+		receipt.Identity != microsoftFetchIdentity(key, b) || receipt.Path != microsoftFetchRoot(key)+"/site/alternate.txt" {
+		t.Fatal("incorrect fetch receipt", receipt, err)
 	}
 	assertResume()
 	const createPrelude = `#!/bin/sh

@@ -14,11 +14,15 @@ import (
 const microsoftPinDownloadLimit = 64 << 20 // private one-file batch, also enforced by the adapter
 
 func microsoftPinDownloadable(item microsoftPinItem) bool {
-	if item.kind != microsoftPinFile || !microsoftDriveID.MatchString(item.id) || !microsoftDriveID.MatchString(item.parentID) ||
-		item.size == nil || *item.size > microsoftPinDownloadLimit || len(item.etag) == 0 || len(item.etag) > 512 {
+	return item.kind == microsoftPinFile && microsoftDriveID.MatchString(item.id) && microsoftDriveID.MatchString(item.parentID) &&
+		microsoftPinDownloadVersion(item.etag, item.size)
+}
+
+func microsoftPinDownloadVersion(etag string, size *uint64) bool {
+	if size == nil || *size > microsoftPinDownloadLimit || len(etag) == 0 || len(etag) > 512 {
 		return false
 	}
-	for _, c := range item.etag {
+	for _, c := range etag {
 		if c < '!' || c > '~' {
 			return false
 		}
@@ -35,7 +39,7 @@ func (m *microsoft) microsoftPinDownload(ctx context.Context, env Env, key strin
 	}
 	err := m.microsoftPinTransfer(ctx, env, key, b, "pin-download", map[string]string{
 		"item_id": item.id, "parent_id": item.parentID, "etag": item.etag, "size": strconv.FormatUint(*item.size, 10),
-	}, func(in io.WriteCloser, reader *bufio.Reader) error {
+	}, func(_ microsoftPinBinding, in io.WriteCloser, reader *bufio.Reader) error {
 		if in.Close() != nil {
 			return errMicrosoftPinIncomplete
 		}
@@ -66,7 +70,7 @@ func (m *microsoft) microsoftPinDownload(ctx context.Context, env Env, key strin
 // File transfers share the native cache handshake and cancellation fence.
 // Exchange runs only after cache ownership is released and MCP has resumed.
 func (m *microsoft) microsoftPinTransfer(ctx context.Context, env Env, key string, b microsoftPinBinding,
-	operation string, fields map[string]string, exchange func(io.WriteCloser, *bufio.Reader) error) error {
+	operation string, fields map[string]string, exchange func(microsoftPinBinding, io.WriteCloser, *bufio.Reader) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -77,9 +81,17 @@ func (m *microsoft) microsoftPinTransfer(ctx context.Context, env Env, key strin
 	defer func() { release() }()
 	ctx, cancel := context.WithTimeout(ctx, 70*time.Second)
 	defer cancel()
-	cacheCtx, cacheCancel := context.WithTimeout(ctx, 20*time.Second)
+	cacheBudget := 20 * time.Second
+	previous := &b
+	if operation == "pin-fetch" {
+		previous = nil // an on-demand fetch is not bound to a folder selection
+		// An optional receipt must not make unrelated tools wait through
+		// the longer cache budget used by background sync.
+		cacheBudget = 3 * time.Second
+	}
+	cacheCtx, cacheCancel := context.WithTimeout(ctx, cacheBudget)
 	defer cacheCancel()
-	binding, command, err := microsoftPinPrepare(cacheCtx, env, key, b.drive, b.folder, &b)
+	binding, command, err := microsoftPinPrepare(cacheCtx, env, key, b.drive, b.folder, previous)
 	if err != nil {
 		return err
 	}
@@ -140,7 +152,7 @@ func (m *microsoft) microsoftPinTransfer(ctx context.Context, env Env, key strin
 	if _, err := io.WriteString(in, "GO\n"); err != nil {
 		return fail()
 	}
-	if err := exchange(in, reader); err != nil {
+	if err := exchange(binding, in, reader); err != nil {
 		if ctx.Err() != nil {
 			return fail()
 		}

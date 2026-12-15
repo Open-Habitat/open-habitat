@@ -141,6 +141,67 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 	}
 }
 
+func TestMicrosoftPinArchiveWaitingReusePreservesMovedEdit(t *testing.T) {
+	f := microsoftPinTestCopy(t)
+	source, receipt := microsoftPinTestFetched(t, f, "abc")
+	f.quote.reuse = map[string]microsoftFetchReceipt{"file": receipt}
+	editor, err := os.OpenFile(source, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer editor.Close()
+	if err := f.run(t.Context(), microsoftPinTestDownload, func(func() error) error {
+		if _, err := editor.WriteString("edit"); err != nil {
+			t.Fatal(err)
+		}
+		return errMicrosoftPinLocal
+	}); !errors.Is(err, errMicrosoftPinLocal) {
+		t.Fatal(err)
+	}
+	stage := filepath.Base(f.stage(t))
+	// The original name was reused by another editor. Archiving must not
+	// overwrite it, and the moved inode still needs to be discoverable.
+	if err := os.WriteFile(source, []byte("new"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	home, err := microsoftPinOpenHome(f.home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(home)
+	state, err := microsoftPinStateDir(home, f.quote.key, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(state)
+	if err := microsoftPinLinkComplete(state, microsoftPinConfirmed, func(fw *os.File) error {
+		return json.NewEncoder(fw).Encode(microsoftPinConfirm(f.quote))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := microsoftPinSaveCopyIssue(state, "attention"); err != nil {
+		t.Fatal(err)
+	}
+	c := New(Env{Home: f.home}, nil, nil)
+	c.pinPolicy = microsoftPinSharedDisk
+	view, err := c.microsoftPinLifecycle(f.quote.key)
+	if err != nil || view.Phase != "waiting" || view.Issue != "attention" || !view.Archive {
+		t.Fatalf("waiting reuse has no recovery route: %+v, %v", view, err)
+	}
+	archive, err := c.archiveMicrosoftPin(t.Context(), f.quote.key, view.Transaction)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{
+		source: "new",
+		filepath.Join(f.home, strings.TrimPrefix(archive, "~/"), stage, "Sub", "Work.txt"): "edit",
+	} {
+		if data, err := os.ReadFile(path); err != nil || string(data) != want {
+			t.Fatalf("recovery changed a local version: %q, %v", data, err)
+		}
+	}
+}
+
 func TestMicrosoftPinArchiveInvalidatedStage(t *testing.T) {
 	f := microsoftPinTestCopy(t)
 	// The staged bytes reached disk, but the final cloud recheck refused

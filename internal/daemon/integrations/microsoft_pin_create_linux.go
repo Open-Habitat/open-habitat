@@ -311,7 +311,7 @@ func (m *microsoft) microsoftPinSendCreate(ctx context.Context, env Env, key str
 	err := m.microsoftPinTransfer(ctx, env, key, b, "pin-create", map[string]string{
 		"folder_id": b.folder, "parent_id": c.Parent, "parent_path": "", "name": c.Path,
 		"size": strconv.FormatUint(c.File.Size, 10), "digest": c.File.Digest,
-	}, func(in io.WriteCloser, out *bufio.Reader) error {
+	}, func(_ microsoftPinBinding, in io.WriteCloser, out *bufio.Reader) error {
 		if err := microsoftPinExpect(out, "INPUT\n"); err != nil {
 			return err
 		}

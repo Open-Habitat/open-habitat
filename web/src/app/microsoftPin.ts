@@ -67,6 +67,7 @@ export type PinOffer = {
   files: number;
   bytes: number;
   additional: number;
+  reusable?: number;
   room: number;
   children?: {
     choice: string;

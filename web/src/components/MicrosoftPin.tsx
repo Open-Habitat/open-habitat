@@ -851,6 +851,7 @@ function PinCost({
       <p>
         {space}{" "}
         {fits && words.after(bytes(Math.max(0, offer.room - offer.additional)))}
+        {offer.reusable ? ` ${words.reusable(bytes(offer.reusable))}` : ""}
       </p>
       {fits ? (
         <>

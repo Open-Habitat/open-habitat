@@ -68,6 +68,10 @@ type Options struct {
 	// hook. A Guarded call is made only through a relay whose parent it
 	// accepts; nil accepts none, so every Guarded call is refused.
 	Asks func(pid int) bool
+	// Download handles eligible files-area downloads in the same-UID adapter
+	// after the native tool's availability and area checks. A nil result
+	// leaves the ordinary native download unchanged.
+	Download func(context.Context, Binding, json.RawMessage) any
 	// started, when set, observes every child start (tests).
 	started func(Binding)
 }

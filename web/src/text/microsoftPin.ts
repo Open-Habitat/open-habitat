@@ -24,6 +24,8 @@ export const microsoftPinText = catalog(
     space: (room: string, need: string) =>
       `Vapaana ${room}, tarvitaan ${need}.`,
     after: (room: string) => `Kopioinnin jälkeen vapaana noin ${room}.`,
+    reusable: (size: string) =>
+      `Siirretään ${size} aiemmin ladatuista tiedostoista, jos ne eivät ole muuttuneet.`,
     noFit: "Koko kansio ei mahdu. Mitään ei kopioida.",
     fitting: "Nämä alikansiot mahtuvat erikseen:",
     pin: "Pidä kansio palvelimella",
@@ -133,6 +135,8 @@ export const microsoftPinText = catalog(
     size: (size: string) => `File size: ${size}`,
     space: (room: string, need: string) => `${room} free, ${need} needed.`,
     after: (room: string) => `About ${room} free after copying.`,
+    reusable: (size: string) =>
+      `Move ${size} of unchanged downloads instead of downloading them again.`,
     noFit: "The whole folder won’t fit. Nothing will be copied.",
     fitting: "These subfolders fit on their own:",
     pin: "Keep folder on the server",

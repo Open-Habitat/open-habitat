@@ -126,6 +126,8 @@ func TestMicrosoftSearchSkill(t *testing.T) {
 				"every SharePoint site and team, followed or not, and files shared with the person",
 				"`download-bytes-to-file` (path `/drives/{driveId}/items/{itemId}/content`) to `~/cloud/microsoft-fetched/person@example.test/`",
 				"A recursive grep or find over `~/cloud/` as a whole is the thing to avoid",
+				"use its exact active path from Settings › Data for agents",
+				"A stopped or archived folder is no longer synced",
 			} {
 				if strings.Contains(body, want) != tc.search {
 					t.Errorf("search %v, but %q in body:\n%s", tc.search, want, body)
@@ -138,9 +140,8 @@ func TestMicrosoftSearchSkill(t *testing.T) {
 					t.Errorf("%s: wrong write guidance for %s", tc.name, tool)
 				}
 			}
-			// No library is synced here: nothing is said of synced folders,
-			// and an account with the file tools is told none are copied.
-			if strings.Contains(body, "None of this account's files are copied to this machine") != tc.search || strings.Contains(body, "synced") || strings.Contains(body, "~/cloud/onedrive") {
+			// Conditional pin guidance does not imply a legacy library is synced.
+			if strings.Contains(body, "Synced directories:") || strings.Contains(body, "~/cloud/onedrive") {
 				t.Error(body)
 			}
 			if !tc.search && !strings.Contains(body, "Outlook mail, calendars and contacts are reached") {

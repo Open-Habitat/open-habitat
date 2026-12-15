@@ -533,23 +533,25 @@ function pinTransferURL(location) {
 
 // A download stages one already inventoried file, without publishing it.
 // This is a bounded read, not a write authorization or a membership proof.
-export async function pinDownload(request, {handoff, data, write}, system = {}, graph = fetch) {
+export async function pinDownload(request, {handoff, data, write, fetched}, system = {}, graph = fetch) {
   const {drive_id, item_id, parent_id, local_account_id, etag, size} = request;
-  if (!pinID(item_id) || !pinID(parent_id) || typeof local_account_id !== 'string' ||
-      typeof etag !== 'string' || !/^[\x21-\x7e]{1,512}$/.test(etag) ||
-      typeof size !== 'string' || !/^(?:0|[1-9][0-9]{0,8})$/.test(size) || Number(size) > (64 << 20)) throw Error('invalid_input');
+  const validVersion = version => typeof version === 'string' && /^[\x21-\x7e]{1,512}$/.test(version);
+  if (!pinID(item_id) || (!fetched && (!pinID(parent_id) || typeof local_account_id !== 'string' ||
+      !validVersion(etag) || typeof size !== 'string' || !/^(?:0|[1-9][0-9]{0,8})$/.test(size) || Number(size) > (64 << 20)))) throw Error('invalid_input');
   const access = await pinAccess(request, system);
   if (access.state !== 'ok') throw Error('not_ready');
   await handoff();
   const signal = AbortSignal.timeout(45000);
   const url = `${graphOrigin}/v1.0/drives/${drive_id}/items/${item_id}`;
   const get = pinGraphReader(graph, access.token, signal);
-  async function checkVersion() {
+  async function readVersion() {
     const item = pinRecord(await get(`${url}?$select=${pinSelect}`), drive_id);
-    if (item.kind !== 1 || item.id !== item_id || item.parent_id !== parent_id ||
-        item.etag !== etag || item.size !== Number(size)) throw Error('changed');
+    if (item.kind !== 1 || item.id !== item_id || !pinID(item.parent_id) || !validVersion(item.etag) ||
+        item.size === undefined || item.size > (64 << 20)) throw Error('changed');
+    return item;
   }
-  await checkVersion();
+  const version = await readVersion();
+  if (!fetched && (version.parent_id !== parent_id || version.etag !== etag || version.size !== Number(size))) throw Error('changed');
   // Graph's /content returns a preauthenticated URL. Never follow it with
   // the Graph bearer, and never expose the URL to the caller or diagnostics.
   const redirect = await graph(`${url}/content`, {redirect: 'manual', signal,
@@ -566,8 +568,13 @@ export async function pinDownload(request, {handoff, data, write}, system = {}, 
   }
   const reader = answer.body.getReader();
   try {
+    if (fetched) {
+      const contentType = answer.headers.get('content-type');
+      await fetched({local_account_id: access.localID, etag: version.etag, size: version.size,
+        content_type: contentType && contentType.length <= 256 ? contentType : undefined});
+    }
     await data();
-    let left = Number(size);
+    let left = version.size;
     for (;;) {
       const chunk = await reader.read();
       if (chunk.done) break;
@@ -579,5 +586,6 @@ export async function pinDownload(request, {handoff, data, write}, system = {}, 
   } finally {
     await reader.cancel();
   }
-  await checkVersion();
+  const after = await readVersion();
+  if (after.parent_id !== version.parent_id || after.etag !== version.etag || after.size !== version.size) throw Error('changed');
 }

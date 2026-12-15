@@ -23,6 +23,7 @@ type microsoftPinOffer struct {
 	Files       int                      `json:"files"`
 	Bytes       uint64                   `json:"bytes"`
 	Additional  uint64                   `json:"additional"`
+	Reusable    uint64                   `json:"reusable,omitempty"`
 	Room        uint64                   `json:"room"`
 	Children    []microsoftPinChildOffer `json:"children,omitempty"`
 }
@@ -166,7 +167,7 @@ func (c *Catalog) finishMicrosoftPinChoice(ctx context.Context, key string, p *m
 		delete(c.pinChoices, key)
 		return microsoftPinOffer{}, quoteErr
 	}
-	o := microsoftPinOffer{Destination: "~/cloud/" + q.destination, Files: q.plan.files, Bytes: q.plan.bytes, Additional: q.additional, Room: q.room}
+	o := microsoftPinOffer{Destination: "~/cloud/" + q.destination, Files: q.plan.files, Bytes: q.plan.bytes, Additional: q.additional, Reusable: q.reusableBytes, Room: q.room}
 	if q.additional <= q.room {
 		o.Confirm = microsoftPinChoiceToken()
 	}

@@ -8,7 +8,8 @@ import { PinCreateCollision, PinThrottled, importGrant, pinBrowse, pinCreate, pi
 // child do Graph I/O. DATA precedes exactly the requested number of bytes;
 // only OK and clean exit after those bytes attest that the recheck passed.
 const create = process.argv[2] === 'pin-create';
-if (process.argv.length === 3 && (create || process.argv[2] === 'pin-download')) {
+const fetchFile = process.argv[2] === 'pin-fetch';
+if (process.argv.length === 3 && (create || fetchFile || process.argv[2] === 'pin-download')) {
   const input = process.stdin[Symbol.asyncIterator]();
   const write = bytes => new Promise((resolve, reject) => {
     process.stdout.write(bytes, error => error ? reject(error) : resolve());
@@ -33,6 +34,7 @@ if (process.argv.length === 3 && (create || process.argv[2] === 'pin-download'))
     const request = JSON.parse(await read(4096, true));
     const shape = create
       ? 'client_id,digest,drive_id,folder_id,home_account_id,local_account_id,name,parent_id,parent_path,size,tenant_id'
+      : fetchFile ? 'client_id,drive_id,home_account_id,item_id,tenant_id'
       : 'client_id,drive_id,etag,home_account_id,item_id,local_account_id,parent_id,size,tenant_id';
     if (!request || Object.keys(request).sort().join(',') !== shape) throw Error('invalid_input');
     const handoff = async () => {
@@ -56,7 +58,8 @@ if (process.argv.length === 3 && (create || process.argv[2] === 'pin-download'))
       }});
       await write(JSON.stringify(created) + '\n');
     } else {
-      await pinDownload(request, {handoff, data: () => write('DATA\n'), write});
+      await pinDownload(request, {handoff, data: () => write('DATA\n'), write,
+        fetched: fetchFile ? metadata => write(JSON.stringify(metadata) + '\n') : undefined});
     }
     await write('OK\n');
     process.exit(0);

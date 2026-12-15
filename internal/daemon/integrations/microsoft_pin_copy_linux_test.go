@@ -78,11 +78,11 @@ func TestMicrosoftPinOffersFittingImmediateChildren(t *testing.T) {
 	}
 	const block = 4096
 	room := child.allocation(block)
-	got, err := plan.fittingChildren(ctx, room, block)
+	got, err := plan.fittingChildren(ctx, room, block, nil)
 	if err != nil || len(got) != 1 || got[0] != (microsoftPinChildQuote{"sub", "Sub", 1, 3, room}) {
 		t.Fatalf("fitting = %+v, %v", got, err)
 	}
-	if got, err := plan.fittingChildren(ctx, room-1, block); err != nil || len(got) != 0 {
+	if got, err := plan.fittingChildren(ctx, room-1, block, nil); err != nil || len(got) != 0 {
 		t.Fatalf("over-budget offer: %+v, %v", got, err)
 	}
 }

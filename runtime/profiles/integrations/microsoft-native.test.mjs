@@ -437,13 +437,17 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   const content = {...request, local_account_id: oid, item_id: 'file', parent_id: 'pin', etag: file.eTag, size: '2'};
   const url = `${endpoint}/items/file`;
   const signed = 'https://tenant.sharepoint.com/download?sig=private-test';
-  async function download({before = file, after = file, bytes = 'hi', location = signed, grant = true, readOnly = false} = {}) {
+  async function download({before = file, after = file, bytes = 'hi', location = signed, grant = true, readOnly = false, onDemand = false} = {}) {
     const cache = await fs.readFile(process.env.MS365_MCP_TOKEN_CACHE_PATH, 'utf8');
     const calls = [];
     const chunks = [];
     let permitted = false, started = false, failure;
     try {
-      await pinDownload({...content, ...(readOnly && {local_account_id: otherTenant})}, {
+      await pinDownload(onDemand ? {...request, item_id: 'file'} : {...content, ...(readOnly && {local_account_id: otherTenant})}, {
+        fetched: onDemand ? async metadata => {
+          assert.ok(permitted && !started);
+          assert.deepEqual(metadata, {local_account_id: oid, etag: before.eTag, size: before.size, content_type: 'text/plain;charset=UTF-8'});
+        } : undefined,
         handoff: async () => {
           assert.notEqual(await fs.readFile(process.env.MS365_MCP_TOKEN_CACHE_PATH, 'utf8'), cache, 'rotation persisted before handoff');
           assert.equal(calls.length, 0);
@@ -485,7 +489,10 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
     assert.deepEqual(await download({location}), {calls: [url, `${url}/content`], bytes: '', failure: 'incomplete'});
   }
   for (const bytes of ['h', 'hii']) assert.equal((await download({bytes})).failure, 'incomplete');
-  console.log('PASS pin download handoff, Graph-only bearer, bounded chunks and version recheck');
+  assert.deepEqual(await download({onDemand: true, before: {...file, eTag: 'new'}, after: {...file, eTag: 'new'}}),
+    {calls: [url, `${url}/content`, signed, url], bytes: 'hi', failure: undefined});
+  assert.equal((await download({onDemand: true, after: {...file, eTag: 'changed'}})).failure, 'changed');
+  console.log('PASS pin download and on-demand receipt handoff, bounded chunks and version recheck');
   console.log('PASS pin metadata pages, cache rotation, fixed Graph origin, response budgets and refusal');
   const uploadURL = 'https://tenant.sharepoint.com/upload?sig=private-test';
   const createRequest = {...request, local_account_id: oid, folder_id: 'pin', parent_id: 'pin', parent_path: '', name: 'New % #.txt',

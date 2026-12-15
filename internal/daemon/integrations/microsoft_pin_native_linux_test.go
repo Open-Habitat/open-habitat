@@ -152,7 +152,7 @@ fi
 	}
 	// The same helper that produces a short-room offer identifies the child
 	// from the server-owned plan. The native re-quote reads current metadata.
-	parent.fitting, err = parent.plan.fittingChildren(t.Context(), parent.room, 4096)
+	parent.fitting, err = parent.plan.fittingChildren(t.Context(), parent.room, 4096, nil)
 	if err != nil || len(parent.fitting) != 1 {
 		t.Fatal("expected one child", err)
 	}

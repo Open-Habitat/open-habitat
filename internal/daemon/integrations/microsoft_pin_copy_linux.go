@@ -117,9 +117,14 @@ func microsoftPinQuoteRoom(ctx context.Context, homePath, key string, b microsof
 	if err != nil {
 		return microsoftPinQuote{}, err
 	}
-	q := microsoftPinQuote{key: key, binding: b, plan: plan, destination: destination, room: room, additional: plan.allocation(block)}
+	q := microsoftPinQuote{key: key, binding: b, plan: plan, destination: destination, room: room}
+	q.reuse = microsoftPinFindReuse(ctx, home, q)
+	if err := ctx.Err(); err != nil {
+		return microsoftPinQuote{}, err
+	}
+	q.additional, q.reusableBytes = plan.reuseAllocation(block, q.reuse)
 	if q.additional > room {
-		q.fitting, err = plan.fittingChildren(ctx, room, block)
+		q.fitting, err = plan.fittingChildren(ctx, room, block, q.reuse)
 	}
 	return q, err
 }
@@ -135,12 +140,18 @@ func (m *microsoft) microsoftPinInitialCopy(ctx context.Context, env Env, key st
 	b := confirmed.binding()
 	fingerprint := confirmed.Fingerprint
 	refresh := func() (microsoftPinQuote, error) {
-		q, err := m.microsoftPinQuote(ctx, env, key, b.drive, b.folder, &b, policy)
-		if err == nil && (q.binding != b || q.plan.fingerprint != fingerprint) {
+		binding, members, err := m.microsoftPinInventory(ctx, env, key, b.drive, b.folder, &b)
+		if err != nil {
+			return microsoftPinQuote{}, err
+		}
+		plan, err := microsoftPinQuotePlan(ctx, b.folder, members)
+		if err != nil {
+			return microsoftPinQuote{}, err
+		}
+		if binding != b || plan.fingerprint != fingerprint {
 			return microsoftPinQuote{}, errMicrosoftPinChanged
 		}
-		q.destination = confirmed.destination(key)
-		return q, err
+		return microsoftPinQuote{key: key, binding: b, plan: plan, destination: confirmed.destination(key), reuse: confirmed.Reuse}, nil
 	}
 	q, err := refresh()
 	if err != nil {
@@ -197,7 +208,11 @@ func microsoftPinAdmit(ctx context.Context, home int, q microsoftPinQuote, space
 	if err != nil {
 		return 0, err
 	}
-	if room < q.plan.allocation(block) {
+	additional, _ := q.plan.reuseAllocation(block, microsoftPinVerifiedReuse(ctx, home, q))
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if room < additional {
 		return 0, errMicrosoftPinRoom
 	}
 	return block, nil
