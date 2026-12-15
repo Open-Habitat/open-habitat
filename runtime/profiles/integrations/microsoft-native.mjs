@@ -196,9 +196,9 @@ function pinRecord(item, driveID, rootID) {
 
 // Once this returns, the native cache is no longer accessed. The transfer
 // adapter must wait for the daemon to resume MCP before it uses the token.
-async function pinAccess({client_id, tenant_id, home_account_id, local_account_id, drive_id}, system) {
+async function pinAccess({client_id, tenant_id, home_account_id, local_account_id, drive_id}, system, discovering = false) {
   validate({client_id, tenant_id});
-  if (!home_account_id || !pinID(drive_id) ||
+  if (!home_account_id || (!discovering && !pinID(drive_id)) ||
       (local_account_id !== undefined && (typeof local_account_id !== 'string' || local_account_id.length !== 36 || !guid.test(local_account_id)))) throw Error('invalid_input');
   const pin = pinOf({home_account_id});
   const storage = new DefaultTokenCacheStorage();
@@ -229,7 +229,7 @@ async function pinAccess({client_id, tenant_id, home_account_id, local_account_i
       result.account?.localAccountId?.toLowerCase() !== localID) return {state: 'refused'};
   if (!(result.scopes ?? []).some(scope => pinWriteScopes.has(graphName(scope).toLowerCase()))) return {state: 'read_only'};
 
-  return {state: 'ok', localID, token: result.accessToken};
+  return {state: 'ok', localID, token: result.accessToken, scopes: result.scopes};
 }
 
 export class PinThrottled extends Error {
@@ -320,6 +320,97 @@ export async function pinInventory(request, system = {}, graph = fetch) {
     if (error instanceof PinThrottled && error.seconds) return {state, retry_after_seconds: error.seconds};
     return {state: ['unreachable', 'refused', 'throttled', 'expired', 'limit'].includes(state) ? state : 'incomplete'};
   }
+}
+
+function pinNext(answer, collection) {
+  if (!Object.hasOwn(answer, '@odata.nextLink')) return '';
+  const raw = answer['@odata.nextLink'];
+  if (typeof raw !== 'string' || raw.length > 8192) throw Error('incomplete');
+  const next = new URL(raw);
+  if (next.username || next.password || next.hash || `${next.origin}${next.pathname}` !== collection) throw Error('incomplete');
+  return next.href;
+}
+
+async function* pinList(get, collection, select, maxItems) {
+  const seen = new Set();
+  let url = `${collection}?$select=${select}`;
+  for (let count = 0; url;) {
+    if (seen.has(url)) throw Error('incomplete');
+    if (seen.size >= 16) throw Error('limit');
+    seen.add(url);
+    const answer = await get(url);
+    if (!object(answer) || !Array.isArray(answer.value)) throw Error('incomplete');
+    count += answer.value.length;
+    if (count > maxItems) throw Error('limit');
+    yield* answer.value;
+    url = pinNext(answer, collection);
+  }
+}
+
+// A fresh connection does not install rclone aliases. Use the same signed-in
+// account for discovery; do not enable legacy sync to obtain a picker list.
+export async function pinLibraries(request, system = {}, graph = fetch) {
+  const access = await pinAccess(request, system, true);
+  if (access.state !== 'ok') return {state: access.state};
+  const get = pinGraphReader(graph, access.token, AbortSignal.timeout(12000));
+  const base = `${graphOrigin}/v1.0`;
+  const choices = new Map(), sites = new Set();
+  const text = value => typeof value === 'string' && value.length > 0 && value.length <= 512;
+  const drives = async (endpoint, kind, site) => {
+    for await (const d of pinList(get, base + endpoint, 'id,name,driveType', 256)) {
+      if (d?.driveType !== kind) continue;
+      if (!pinID(d.id) || !text(d.name)) throw Error('incomplete');
+      choices.set(d.id, {id: d.id, name: site ? `${site} / ${d.name}` : d.name, service: site ? 'sharepoint' : 'onedrive'});
+      if (choices.size > 256) throw Error('limit');
+    }
+  };
+  try {
+    await drives('/me/drives', 'business', '');
+    if (access.scopes.some(scope => /^sites\.read(?:write)?\.all$/i.test(graphName(scope)))) {
+      for await (const site of pinList(get, `${base}/me/followedSites`, 'id,displayName', 32)) {
+        const parts = typeof site?.id === 'string' ? site.id.split(',') : [];
+        if (parts.length !== 3 || !/^[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]$/i.test(parts[0]) ||
+            !parts.slice(1).every(part => guid.test(part)) || !text(site.displayName)) throw Error('incomplete');
+        if (sites.has(site.id)) continue;
+        sites.add(site.id);
+        await drives(`/sites/${site.id}/drives`, 'documentLibrary', site.displayName);
+      }
+    }
+    return {state: 'ok', local_account_id: access.localID, choices: [...choices.values()]};
+  } catch (error) { return pinBrowseError(error); }
+}
+
+function pinBrowseError(error) {
+  if (error instanceof PinThrottled && error.seconds) return {state: 'throttled', retry_after_seconds: error.seconds};
+  const state = error?.message;
+  return {state: ['unreachable', 'refused', 'throttled', 'limit'].includes(state) ? state : 'incomplete'};
+}
+
+// Browsing never supplies the snapshot for a quote. Bound the full browse
+// result and follow continuations only for this exact children collection.
+export async function pinBrowse(request, system = {}, graph = fetch) {
+  const {drive_id, folder_id} = request;
+  if (folder_id !== undefined && !pinID(folder_id)) return {state: 'refused'};
+  const access = await pinAccess(request, system);
+  if (access.state !== 'ok') return {state: access.state};
+  const get = pinGraphReader(graph, access.token, AbortSignal.timeout(12000));
+  const drive = `${graphOrigin}/v1.0/drives/${drive_id}`;
+  try {
+    const selected = await get(`${drive}/${folder_id ? `items/${folder_id}` : 'root'}?$select=${pinSelect}`);
+    const folder = pinRecord(selected, drive_id, selected?.root ? selected.id : undefined);
+    if (folder.kind !== 2 || (folder_id ? folder.id !== folder_id || selected.root : !selected.root)) throw Error('incomplete');
+    const collection = `${drive}/items/${folder.id}/children`;
+    const choices = new Map();
+    for await (const item of pinList(get, collection, pinSelect, 3000)) {
+      // Ignore shortcuts, nonfolders and packages; never traverse them.
+      if (!item?.folder || item.remoteItem || item.package || item.deleted) continue;
+      const record = pinRecord(item, drive_id);
+      if (record.kind !== 2 || record.parent_id !== folder.id || !record.name) throw Error('incomplete');
+      choices.set(record.id, {id: record.id, name: record.name});
+      if (choices.size > 256) throw Error('limit');
+    }
+    return {state: 'ok', local_account_id: access.localID, choices: [...choices.values()]};
+  } catch (error) { return pinBrowseError(error); }
 }
 
 export class PinCreateCollision extends Error {}

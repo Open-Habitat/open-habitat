@@ -95,7 +95,7 @@ type microsoftPinCopyFixture struct {
 func microsoftPinTestCopy(t *testing.T) microsoftPinCopyFixture {
 	t.Helper()
 	home := t.TempDir()
-	key := "person@example.test"
+	key := testName
 	plan, err := microsoftPinQuotePlan(t.Context(), "selected", microsoftPinCopyItems())
 	if err != nil {
 		t.Fatal(err)

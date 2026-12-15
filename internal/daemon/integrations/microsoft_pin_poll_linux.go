@@ -161,7 +161,7 @@ func (m *microsoft) microsoftPinObserve(ctx context.Context, env Env, key string
 
 // Called after atomic publication with the same lease and cancellation fence
 // as the initial copy. A checkpoint is pending work, not a caught-up claim.
-func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p microsoftPinConfirmation, policy microsoftPinQuotaPolicy, home, state int) error {
+func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p microsoftPinConfirmation, policy microsoftPinQuotaPolicy, home, state int, report func(error)) error {
 	j, err := microsoftPinReadJournal(state)
 	if err != nil {
 		return err
@@ -173,6 +173,7 @@ func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p
 	retry := microsoftPinObserveInterval
 	for {
 		err := m.microsoftPinReadPass(ctx, env, key, p, policy, home, state, j, &previous)
+		report(err)
 		delay, nextRetry := microsoftPinObserveDelay(err, retry)
 		if delay == 0 {
 			return err
@@ -198,7 +199,10 @@ func (m *microsoft) microsoftPinReadPass(ctx context.Context, env Env, key strin
 		return err
 	}
 	defer unix.Close(cloud)
-	destination := microsoftPinDestination(key)
+	destination := p.destination(key)
+	if !microsoftPinValidDestination(key, destination) {
+		return errMicrosoftPinLocal
+	}
 	published, err := microsoftPinOpenPublished(cloud, destination, j.Nonce)
 	if err != nil {
 		return err

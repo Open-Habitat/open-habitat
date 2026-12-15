@@ -286,11 +286,23 @@ func TestMicrosoftPinInitialCopyNativeHandoff(t *testing.T) {
 set -eu
 [ -f "$MS365_MCP_TOKEN_CACHE_PATH" ]
 case "$1" in
+pin-libraries)
+  cat >/dev/null
+  echo '{"state":"ok","local_account_id":"` + testObjectID + `","choices":[{"id":"primary-drive","name":"OneDrive","service":"onedrive"},{"id":"library-drive","name":"Team / Documents","service":"sharepoint"}]}' ;;
+pin-browse)
+  request=$(cat)
+  case "$request" in
+    *'"drive_id":"primary-drive"'*'"folder_id":"selected"'*)
+      echo '{"state":"ok","local_account_id":"` + testObjectID + `","choices":[]}' ;;
+    *'"drive_id":"primary-drive"'*)
+      echo '{"state":"ok","local_account_id":"` + testObjectID + `","choices":[{"id":"selected","name":"Projects"}]}' ;;
+    *) exit 1 ;;
+  esac ;;
 pin-inventory)
   cat >/dev/null
   version=v1
   if [ -e "$HOME/changed" ]; then version=v2; fi
-  printf '{"state":"ok","local_account_id":"` + testObjectID + `","root_id":"root","delta_link":"https://graph.microsoft.com/v1.0/drives/drive/root/delta?token=finished","records":[{"id":"root","kind":2},{"id":"selected","parent_id":"root","kind":2},{"id":"file","parent_id":"selected","kind":1,"name":"File.txt","etag":"%s","size":3}]}\n' "$version" ;;
+  printf '{"state":"ok","local_account_id":"` + testObjectID + `","root_id":"root","delta_link":"https://graph.microsoft.com/v1.0/drives/primary-drive/root/delta?token=finished","records":[{"id":"root","kind":2},{"id":"selected","parent_id":"root","kind":2},{"id":"file","parent_id":"selected","kind":1,"name":"File.txt","etag":"%s","size":3}]}\n' "$version" ;;
 pin-download)
   IFS= read -r request
   case "$request" in *'"item_id":"file"'*'"size":"3"'*) ;; *) exit 1 ;; esac
@@ -309,14 +321,44 @@ esac
 				t.Fatal(err)
 			}
 			env.Config.Tools["microsoft-native"] = adapter
-			q, err := m.microsoftPinQuote(ctx, env, key, "drive", "selected", nil, microsoftPinSharedDisk)
+			q, err := m.microsoftPinQuote(ctx, env, key, "primary-drive", "selected", nil, microsoftPinSharedDisk)
 			if err != nil || q.plan.files != 1 || q.plan.bytes != 3 || q.additional < q.plan.bytes || q.room < q.additional {
 				t.Fatalf("bad quote: %+v, %v", q, err)
 			}
 			c := New(env, []Entry{m}, nil)
 			c.pinPolicy, c.pinContext = microsoftPinSharedDisk, ctx
 			t.Cleanup(c.Stop)
-			offer, err := c.quoteMicrosoftPin(ctx, key, "drive", "selected")
+			roots, err := c.browseMicrosoftPin(ctx, key, "")
+			if err != nil || len(roots.Folders) != 2 || roots.Selected != nil {
+				t.Fatalf("root choices: %+v, %v", roots, err)
+			}
+			var oneDrive string
+			for _, root := range roots.Folders {
+				if root.Service == "onedrive" {
+					oneDrive = root.Choice
+				}
+			}
+			if _, err := c.quoteMicrosoftPin(ctx, key, oneDrive); !errors.Is(err, errMicrosoftPinChanged) {
+				t.Fatal("accepted a library root instead of an ordinary folder", err)
+			}
+			if _, err := c.browseMicrosoftPin(ctx, key, "primary-drive"); !errors.Is(err, errMicrosoftPinChanged) {
+				t.Fatal("accepted a raw Graph ID", err)
+			}
+			page, err := c.browseMicrosoftPin(ctx, key, oneDrive)
+			if err != nil || len(page.Folders) != 1 || page.Folders[0].Name != "Projects" || page.Folders[0].Choice == "selected" {
+				t.Fatalf("folder choices: %+v, %v", page, err)
+			}
+			opened, err := c.browseMicrosoftPin(ctx, key, page.Folders[0].Choice)
+			if err != nil || opened.Selected == nil || opened.Selected.Name != "Projects" || len(opened.Folders) != 0 {
+				t.Fatalf("selected folder: %+v, %v", opened, err)
+			}
+			if _, err := c.quoteMicrosoftPin(ctx, key, page.Folders[0].Choice); !errors.Is(err, errMicrosoftPinChanged) {
+				t.Fatal("accepted a choice from a stale page", err)
+			}
+			if _, err := c.quoteMicrosoftPin(ctx, microsoftName("other@example.test", testTenant), opened.Selected.Choice); !errors.Is(err, errMicrosoftPinChanged) {
+				t.Fatal("accepted a choice for a different connection", err)
+			}
+			offer, err := c.quoteMicrosoftPin(ctx, key, opened.Selected.Choice)
 			if err != nil || offer.Confirm == "" || offer.Files != 1 || offer.Bytes != 3 {
 				t.Fatalf("catalog offer: %+v, %v", offer, err)
 			}

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -26,11 +27,12 @@ type microsoftPinConfirmation struct {
 	Level                                    Level
 	HomeAccount, LocalAccount, Drive, Folder string
 	Fingerprint                              [sha256.Size]byte
+	Destination                              string `json:",omitempty"`
 }
 
 func microsoftPinConfirm(q microsoftPinQuote) microsoftPinConfirmation {
 	b := q.binding
-	return microsoftPinConfirmation{b.app, b.level, b.home, b.local, b.drive, b.folder, q.plan.fingerprint}
+	return microsoftPinConfirmation{b.app, b.level, b.home, b.local, b.drive, b.folder, q.plan.fingerprint, q.destination}
 }
 
 func (p microsoftPinConfirmation) binding() microsoftPinBinding {
@@ -60,6 +62,10 @@ func microsoftPinReadConfirmationAt(state int, name string) (microsoftPinConfirm
 }
 
 func microsoftPinRecoverPublication(ctx context.Context, home, state int, key string, confirmed microsoftPinConfirmation) (bool, error) {
+	target := confirmed.destination(key)
+	if !microsoftPinValidDestination(key, target) {
+		return false, errMicrosoftPinLocal
+	}
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
@@ -89,7 +95,7 @@ func microsoftPinRecoverPublication(ctx context.Context, home, state int, key st
 		return false, err
 	}
 	defer unix.Close(cloud)
-	err = microsoftPinConfirmPublication(cloud, state, microsoftPinDestination(key), j.Nonce)
+	err = microsoftPinConfirmPublication(cloud, state, target, j.Nonce)
 	return err == nil, err
 }
 
@@ -122,6 +128,25 @@ type microsoftPinJob struct {
 	done   chan struct{}
 	copied chan struct{} // closed after publication, before the first poll
 	err    error
+	health atomic.Pointer[microsoftPinHealth]
+}
+
+type microsoftPinHealth struct {
+	// A completed pass can still have local differences. This timestamp
+	// must not be used as evidence that the files are all up to date.
+	lastPass time.Time
+	issue    string
+}
+
+func (job *microsoftPinJob) recordPass(err error) {
+	health := microsoftPinHealth{issue: microsoftPinStatusIssue(err)}
+	if prior := job.health.Load(); prior != nil {
+		health.lastPass = prior.lastPass
+	}
+	if err == nil {
+		health.lastPass = time.Now()
+	}
+	job.health.Store(&health)
 }
 
 // startMicrosoftPin accepts only a previously resolved, server-owned quote.
@@ -143,7 +168,7 @@ func (c *Catalog) startMicrosoftPinLocked(ctx context.Context, q microsoftPinQuo
 	if q.additional > q.room {
 		return errMicrosoftPinRoom
 	}
-	if q.plan.fingerprint == [sha256.Size]byte{} || c.microsoftPinLoginRunning() || !m.native.TryLock() {
+	if q.plan.fingerprint == [sha256.Size]byte{} || !microsoftPinValidDestination(q.key, q.destination) || c.microsoftPinLoginRunning() || !m.native.TryLock() {
 		return errMicrosoftPinIncomplete
 	}
 	// A quote can outlive removal or a level change. Check the installed
@@ -185,7 +210,7 @@ func (c *Catalog) startMicrosoftPinLocked(ctx context.Context, q microsoftPinQuo
 	cloud, err := microsoftPinDir(home, "cloud", 0o022)
 	if err == nil {
 		var st unix.Stat_t
-		err = unix.Fstatat(cloud, microsoftPinDestination(q.key), &st, unix.AT_SYMLINK_NOFOLLOW)
+		err = unix.Fstatat(cloud, q.destination, &st, unix.AT_SYMLINK_NOFOLLOW)
 		unix.Close(cloud)
 		if err == nil {
 			return errMicrosoftPinLocal
@@ -262,9 +287,12 @@ func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed mic
 				job.err = m.microsoftPinInitialCopy(ctx, c.env, account, confirmed, c.pinPolicy, home, state)
 				if job.err == nil {
 					close(job.copied)
-					job.err = m.microsoftPinPoll(ctx, c.env, account, confirmed, c.pinPolicy, home, state)
+					job.err = m.microsoftPinPoll(ctx, c.env, account, confirmed, c.pinPolicy, home, state, job.recordPass)
 					return
 				}
+			}
+			if job.err != nil {
+				job.recordPass(job.err)
 			}
 			if job.err == nil || ctx.Err() != nil || errors.Is(job.err, errMicrosoftPinCreateUncertain) ||
 				(!errors.Is(job.err, errMicrosoftPinIncomplete) && !errors.Is(job.err, context.DeadlineExceeded)) {
@@ -345,6 +373,7 @@ func (c *Catalog) fenceMicrosoftPin(account string, retire bool) (func(), error)
 	if !c.pinPolicy.configured() || !validMicrosoftName(account) {
 		return noop, nil
 	}
+	delete(c.pinNavigation, account)
 	delete(c.pinChoices, account)
 	c.cancelMicrosoftPin(account)
 	home, err := microsoftPinOpenHome(c.env.Home)

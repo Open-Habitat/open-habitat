@@ -116,7 +116,7 @@ func TestMicrosoftPinStopCompletion(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer opened.Close()
-			recovery := filepath.Join(f.home, "cloud", microsoftPinStoppedCopy(f.quote.key, j.Nonce))
+			recovery := filepath.Join(f.home, "cloud", microsoftPinStoppedCopy(f.quote.destination, j.Nonce))
 			if test.isolated {
 				if err := os.Rename(f.dest, recovery); err != nil {
 					t.Fatal(err)

@@ -113,6 +113,12 @@ func microsoftPinState(home int, key string, create bool) (int, error) {
 		unix.Close(fd)
 		return -1, err
 	}
+	// The slot may have been archived after open and before flock. Never
+	// resume consent from the archived inode, even if its lease is free.
+	if !microsoftPinAtSameDir(home, microsoftPinStateRel(key), fd, 0o077) {
+		unix.Close(fd)
+		return -1, errMicrosoftPinLocal
+	}
 	return fd, nil
 }
 

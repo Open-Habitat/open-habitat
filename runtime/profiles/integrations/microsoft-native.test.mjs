@@ -13,7 +13,7 @@ const root = await fs.mkdtemp(path.join(process.env.TMPDIR || '/var/tmp', 'oh-ms
 process.env.HOME = root;
 process.env.MS365_MCP_LOG_DIR = path.join(root, 'logs');
 process.env.MS365_MCP_USE_KEYTAR = 'false';
-const { importGrant, pinCreate, pinDownload, pinInventory, verifyGrant, scopes } = await import('./microsoft-native.mjs');
+const { importGrant, pinBrowse, pinCreate, pinDownload, pinInventory, pinLibraries, verifyGrant, scopes } = await import('./microsoft-native.mjs');
 const { default: AuthManager } = await import('@softeria/ms-365-mcp-server/dist/auth.js');
 const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softeria/ms-365-mcp-server/dist/token-cache-storage.js');
 
@@ -392,6 +392,34 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   assert.equal(cli({...request, root_id: 'root', delta_link: checkpoint}).status, 1);
   for (const bad of [{...request, address: 'person@example.test'}, {...request, drive_id: 'a/b'}, {...request, local_account_id: null}]) {
     assert.equal(cli(bad).status, 1);
+  }
+  state.scopes = ['User.Read', 'Files.ReadWrite.All', 'Sites.ReadWrite.All'];
+  const graph = 'https://graph.microsoft.com/v1.0';
+  const site = `tenant.example.test,${tenant},${oid}`;
+  const {drive_id: _drive, ...discovery} = request;
+  assert.deepEqual(await pinLibraries(discovery, system, fetchPages(
+    [`${graph}/me/drives`, Response.json({value: [{id: 'business', driveType: 'business', name: 'OneDrive'}, {id: 'personal', driveType: 'personal', name: 'Personal'}]})],
+    [`${graph}/me/followedSites`, Response.json({value: [{id: site, displayName: 'Team'}]})],
+    [`${graph}/sites/${site}/drives`, Response.json({value: [{id: 'library', driveType: 'documentLibrary', name: 'Documents'}]})],
+  )), {state: 'ok', local_account_id: oid, choices: [
+    {id: 'business', name: 'OneDrive', service: 'onedrive'}, {id: 'library', name: 'Team / Documents', service: 'sharepoint'},
+  ]});
+  const children = `${endpoint}/items/root/children`;
+  const childNext = `${children}?$skiptoken=next`;
+  const child = {id: 'pin', name: 'Projects', folder: {}, parentReference: {id: 'root', driveId: request.drive_id}};
+  const nav = {...request, local_account_id: oid};
+  assert.deepEqual(await pinBrowse(nav, system, reader(
+    [children, Response.json({value: [file, {...child, remoteItem: {id: 'remote'}}], '@odata.nextLink': childNext})],
+    [childNext, Response.json({value: [child]})],
+  )), {state: 'ok', local_account_id: oid, choices: [{id: 'pin', name: 'Projects'}]});
+  assert.deepEqual(await pinBrowse({...nav, folder_id: 'pin'}, system, fetchPages(
+    [`${endpoint}/items/pin`, Response.json(child)], [`${endpoint}/items/pin/children`, Response.json({value: []})],
+  )), {state: 'ok', local_account_id: oid, choices: []});
+  for (const bad of [childNext.replace('graph.microsoft.com', 'other.example.test'), childNext.replace('/root/', '/other/'), `${childNext}#bad`]) {
+    let calls = 0;
+    const fetch = reader([children, Response.json({value: [child], '@odata.nextLink': bad})]);
+    assert.deepEqual(await pinBrowse(nav, system, (...args) => { calls++; return fetch(...args); }), {state: 'incomplete'});
+    assert.equal(calls, 2, 'invalid browse continuation was fetched');
   }
   state.scopes = ['User.Read', 'Files.ReadWrite.All'];
   const content = {...request, local_account_id: oid, item_id: 'file', parent_id: 'pin', etag: file.eTag, size: '2'};

@@ -87,6 +87,9 @@ func (b microsoftPinDeltaBatch) fullSnapshot(ctx context.Context) (map[string]mi
 // consumer must reconcile the completed batch before committing its cursor.
 func (m *microsoft) microsoftPinReadDelta(ctx context.Context, env Env, key, drive, folder string, previous *microsoftPinBinding, cursor *microsoftPinCursor) (microsoftPinDeltaBatch, error) {
 	var empty microsoftPinDeltaBatch
+	if !microsoftDriveID.MatchString(drive) || !microsoftDriveID.MatchString(folder) {
+		return empty, errMicrosoftPinBinding
+	}
 	if cursor != nil && (previous == nil || !microsoftDriveID.MatchString(cursor.root) || cursor.link == "" || len(cursor.link) > microsoftPinCursorLimit) {
 		return empty, errMicrosoftPinIncomplete
 	}
@@ -178,7 +181,8 @@ func (m *microsoft) microsoftPinReadDelta(ctx context.Context, env Env, key, dri
 
 // Caller holds the native lock across binding validation and cache access.
 func microsoftPinPrepare(ctx context.Context, env Env, key, drive, folder string, previous *microsoftPinBinding) (microsoftPinBinding, Command, error) {
-	if !validMicrosoftName(key) || !microsoftDriveID.MatchString(drive) || !microsoftDriveID.MatchString(folder) {
+	if !validMicrosoftName(key) || (drive != "" && !microsoftDriveID.MatchString(drive)) ||
+		(folder != "" && (drive == "" || !microsoftDriveID.MatchString(folder))) {
 		return microsoftPinBinding{}, Command{}, errMicrosoftPinBinding
 	}
 	n, err := microsoftReadNative(env, key)
@@ -198,8 +202,10 @@ func microsoftPinPrepare(ctx context.Context, env Env, key, drive, folder string
 			return microsoftPinBinding{}, Command{}, errMicrosoftPinBinding
 		}
 	}
-	if err := microsoftPinCheckLegacy(ctx, env, drive); err != nil {
-		return microsoftPinBinding{}, Command{}, err
+	if drive != "" {
+		if err := microsoftPinCheckLegacy(ctx, env, drive); err != nil {
+			return microsoftPinBinding{}, Command{}, err
+		}
 	}
 	cmd, ok := microsoftMCPCommand(env, app, microsoftMCPDir+"/"+key, n.mcpAllowed, pin)
 	adapter, found := env.Tool("microsoft-native")

@@ -31,7 +31,11 @@ func (mode microsoftPinStopMode) valid() bool {
 }
 
 func microsoftPinReadStop(state int) (microsoftPinStopMode, error) {
-	f, err := microsoftPinReadAt(state, microsoftPinStopping)
+	return microsoftPinReadStopAt(state, microsoftPinStopping)
+}
+
+func microsoftPinReadStopAt(state int, name string) (microsoftPinStopMode, error) {
+	f, err := microsoftPinReadAt(state, name)
 	if errors.Is(err, unix.ENOENT) {
 		return "", nil
 	}
@@ -184,7 +188,7 @@ func (m *microsoft) microsoftPinFinishStop(ctx context.Context, env Env, key str
 		}
 		// A lost reply after detachment is a local-only operation. No
 		// further Graph operation (even a read) is authorized here.
-		return microsoftPinCompleteStop(ctx, key, j.Nonce, mode, home, state)
+		return microsoftPinCompleteStop(ctx, key, p.destination(key), j.Nonce, mode, home, state)
 	}
 	published, err := microsoftPinRecoverPublication(ctx, home, state, key, p)
 	if err != nil || !published {
@@ -195,7 +199,7 @@ func (m *microsoft) microsoftPinFinishStop(ctx context.Context, env Env, key str
 		return err
 	}
 	defer unix.Close(cloud)
-	target := microsoftPinDestination(key)
+	target := p.destination(key) // validated during publication recovery
 	live, err := microsoftPinOpenPublished(cloud, target, j.Nonce)
 	if err != nil {
 		return err
@@ -238,7 +242,7 @@ func (m *microsoft) microsoftPinFinishStop(ctx context.Context, env Env, key str
 	if err := unix.Renameat2(state, microsoftPinConfirmed, state, microsoftPinDetached, unix.RENAME_NOREPLACE); err != nil {
 		return err
 	}
-	return microsoftPinCompleteStop(ctx, key, j.Nonce, mode, home, state)
+	return microsoftPinCompleteStop(ctx, key, target, j.Nonce, mode, home, state)
 }
 
 func microsoftPinDrainStop(ctx context.Context, state, live int, j microsoftPinCopyJournal, obs microsoftPinObservation,
@@ -340,13 +344,13 @@ func microsoftPinVerifyStop(ctx context.Context, state, live int, j microsoftPin
 	return nil
 }
 
-func microsoftPinStoppedCopy(key, nonce string) string {
-	return microsoftPinDestination(key) + "-stopped-" + nonce
+func microsoftPinStoppedCopy(target, nonce string) string {
+	return target + "-stopped-" + nonce
 }
 
-func microsoftPinCompleteStop(ctx context.Context, key, nonce string, mode microsoftPinStopMode, home, state int) error {
+func microsoftPinCompleteStop(ctx context.Context, key, target, nonce string, mode microsoftPinStopMode, home, state int) error {
 	// Detach durably before any change to the live directory name.
-	if !mode.valid() || !microsoftPinAtSameDir(home, microsoftPinStateRel(key), state, 0o077) {
+	if !mode.valid() || !microsoftPinValidDestination(key, target) || !microsoftPinAtSameDir(home, microsoftPinStateRel(key), state, 0o077) {
 		return errMicrosoftPinLocal
 	}
 	if err := unix.Fsync(state); err != nil {
@@ -360,7 +364,6 @@ func microsoftPinCompleteStop(ctx context.Context, key, nonce string, mode micro
 		return err
 	}
 	defer unix.Close(cloud)
-	target := microsoftPinDestination(key)
 	if mode == microsoftPinStopKeep {
 		live, err := microsoftPinOpenPublished(cloud, target, nonce)
 		if err != nil {
@@ -371,7 +374,7 @@ func microsoftPinCompleteStop(ctx context.Context, key, nonce string, mode micro
 		// A process may hold any of these inodes open for writing, even
 		// after a clean scan. Remove the managed path, not the only copy
 		// of a possible late edit. The retired tree still counts against quota.
-		recovery := microsoftPinStoppedCopy(key, nonce)
+		recovery := microsoftPinStoppedCopy(target, nonce)
 		if prior, err := microsoftPinDir(cloud, recovery, 0o077); err == nil {
 			match := microsoftPinHasNonce(prior, nonce)
 			unix.Close(prior)

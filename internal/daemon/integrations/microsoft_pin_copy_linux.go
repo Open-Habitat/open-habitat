@@ -113,7 +113,11 @@ func microsoftPinQuoteRoom(ctx context.Context, homePath, key string, b microsof
 	if err != nil {
 		return microsoftPinQuote{}, err
 	}
-	q := microsoftPinQuote{key: key, binding: b, plan: plan, destination: microsoftPinDestination(key), room: room, additional: plan.allocation(block)}
+	destination, err := microsoftPinAvailableDestination(home, key)
+	if err != nil {
+		return microsoftPinQuote{}, err
+	}
+	q := microsoftPinQuote{key: key, binding: b, plan: plan, destination: destination, room: room, additional: plan.allocation(block)}
 	if q.additional > room {
 		q.fitting, err = plan.fittingChildren(ctx, room, block)
 	}
@@ -135,6 +139,7 @@ func (m *microsoft) microsoftPinInitialCopy(ctx context.Context, env Env, key st
 		if err == nil && (q.binding != b || q.plan.fingerprint != fingerprint) {
 			return microsoftPinQuote{}, errMicrosoftPinChanged
 		}
+		q.destination = confirmed.destination(key)
 		return q, err
 	}
 	q, err := refresh()
@@ -200,6 +205,9 @@ func microsoftPinAdmit(ctx context.Context, home int, q microsoftPinQuote, space
 
 func microsoftPinCopyLocked(ctx context.Context, home, state int, q microsoftPinQuote, space func(int) (uint64, uint64, error),
 	download func(microsoftPinItem, io.Writer) ([sha256.Size]byte, error), commit func(func() error) error) error {
+	if !microsoftPinValidDestination(q.key, q.destination) {
+		return errMicrosoftPinLocal
+	}
 	j, err := microsoftPinReadJournal(state)
 	if err != nil && !errors.Is(err, unix.ENOENT) {
 		return err
@@ -219,8 +227,7 @@ func microsoftPinCopyLocked(ctx context.Context, home, state int, q microsoftPin
 		return err
 	}
 	defer unix.Close(cloud)
-	// Derive the target locally even if the quote is retained by a caller.
-	target := microsoftPinDestination(q.key)
+	target := q.destination
 	stageName := microsoftPinStageName(j.Nonce)
 	stage, err := microsoftPinDir(state, stageName, 0o077)
 	if ready && errors.Is(err, unix.ENOENT) {

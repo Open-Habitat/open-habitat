@@ -662,10 +662,11 @@ type Catalog struct {
 
 	// The browser never supplies quota policy. Pin state and choices are
 	// guarded by write; only policy is immutable once the catalog starts.
-	pinPolicy  microsoftPinQuotaPolicy
-	pinContext context.Context
-	pinJobs    map[string]*microsoftPinJob
-	pinChoices map[string]*microsoftPinChoices
+	pinPolicy     microsoftPinQuotaPolicy
+	pinContext    context.Context
+	pinJobs       map[string]*microsoftPinJob
+	pinChoices    map[string]*microsoftPinChoices
+	pinNavigation map[string]*microsoftPinNavigation
 }
 
 type Option func(*Catalog)

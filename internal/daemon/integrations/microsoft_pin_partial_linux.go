@@ -121,7 +121,7 @@ func microsoftPinFillStage(ctx context.Context, home, state int, q microsoftPinQ
 	}
 	defer unix.Close(cloud)
 	var dest unix.Stat_t
-	if err := unix.Fstatat(cloud, microsoftPinDestination(q.key), &dest, unix.AT_SYMLINK_NOFOLLOW); !errors.Is(err, unix.ENOENT) {
+	if err := unix.Fstatat(cloud, q.destination, &dest, unix.AT_SYMLINK_NOFOLLOW); !errors.Is(err, unix.ENOENT) {
 		if err == nil {
 			return j, unix.EEXIST
 		}

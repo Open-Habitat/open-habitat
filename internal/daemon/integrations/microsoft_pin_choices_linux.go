@@ -35,22 +35,28 @@ type microsoftPinChoices struct {
 	offer   microsoftPinOffer
 }
 
-// drive and folder must come from server-side folder navigation, not a
-// browser request. Only the resulting opaque choices are given to the caller.
-func (c *Catalog) quoteMicrosoftPin(ctx context.Context, key, drive, folder string) (microsoftPinOffer, error) {
+// Resolve an opaque navigation choice and reserve its quote under one lock.
+// A credential mutation then invalidates both the page and the in-flight quote.
+func (c *Catalog) quoteMicrosoftPin(ctx context.Context, key, choice string) (microsoftPinOffer, error) {
 	c.write.Lock()
 	m, ok := c.entry(Microsoft).(*microsoft)
 	if !ok || !validMicrosoftName(key) || !c.pinPolicy.configured() || c.stopping {
 		c.write.Unlock()
 		return microsoftPinOffer{}, errMicrosoftPinBinding
 	}
+	page := c.pinNavigation[key]
+	if page == nil || !c.now().Before(page.expires) || page.targets[choice].binding.folder == "" {
+		c.write.Unlock()
+		return microsoftPinOffer{}, errMicrosoftPinChanged
+	}
+	b := page.targets[choice].binding
 	reservation, scan, done, err := c.beginMicrosoftPinQuote(ctx, key)
 	c.write.Unlock()
 	if err != nil {
 		return microsoftPinOffer{}, err
 	}
 	defer done()
-	q, err := m.microsoftPinQuote(scan, c.env, key, drive, folder, nil, c.pinPolicy)
+	q, err := m.microsoftPinQuote(scan, c.env, key, b.drive, b.folder, &b, c.pinPolicy)
 	return c.finishMicrosoftPinChoice(ctx, key, reservation, q, err)
 }
 
