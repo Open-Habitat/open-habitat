@@ -42,6 +42,10 @@ Start implementation now without waiting for the remaining live MCP spike. Use t
 
 Do not extend the per-person secrets companion to Slack. Use the common iron-proxy and sentinel-token direction instead. Check the actual Microsoft OAuth path and qualify what the pinned proxy supports for the app secret and delegated user token separately. The earlier companion recommendation is declined. No plaintext fallback.
 
+### 2026-12-15T15:22:01Z · @jari
+
+15.12.2026 (via conductor): simpler credential route chosen. No OAuth authorization-code flow and no new gateway lifecycle for now. The person pastes the Slack app's User OAuth Token (shown on the app's OAuth & Permissions page after installing it to the workspace) into Habitat settings, like a model or search API key. Habitat stores it as a static iron-proxy key per person and workspace; the agent only gets a sentinel. Read-only user scopes (SlackReadScopes) only; no posting in this step. Removing the connection removes the key from Habitat; revoking at Slack is manual and the UI says so. The existing app-registration validation and manifest are reused. The OAuth flow can be added later if other users need one-click connect.
+
 ## Investigation
 
 Result, recommendation, sources and a proposed cut into issues: [result.md](result.md).
