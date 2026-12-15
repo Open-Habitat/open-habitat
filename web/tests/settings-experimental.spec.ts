@@ -13,6 +13,7 @@ const features = [
   "agent-titles",
   "conversation-handoff",
   "server-update-bell",
+  "microsoft-folder-pin",
 ];
 const retired = [
   "new-since-away",

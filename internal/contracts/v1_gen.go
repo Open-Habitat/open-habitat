@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "5d96b50b34d5081bcf21d0ad3c2c3c241a754ac0b1cd5d7b9c4b78fb362b52c4"
+const V1SchemaFingerprint = "d1dae309fd4590f2c9984f7e145bd980d0c0eaf39560bee2209148df8acdaf6a"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -77,6 +77,7 @@ var V1SchemaFiles = []string{
 	"integration-login.schema.json",
 	"integrations.schema.json",
 	"messaging-settings.schema.json",
+	"microsoft-pin.schema.json",
 	"notice.schema.json",
 	"operation.schema.json",
 	"own-machines.schema.json",
@@ -220,6 +221,7 @@ type IntegrationLoginControl = json.RawMessage
 type IntegrationLogin = json.RawMessage
 type Integrations = json.RawMessage
 type MessagingSettings = json.RawMessage
+type MicrosoftPin = json.RawMessage
 type Notice = json.RawMessage
 type Operation = json.RawMessage
 type OwnMachines = json.RawMessage

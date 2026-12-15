@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import {
   Dialog as AriaDialog,
   RadioGroup as AriaRadioGroup,
@@ -65,6 +65,7 @@ import {
   googleStopText,
 } from "./GoogleConnectHelp";
 import { Icon, type IconName } from "./Icon";
+import { MicrosoftPin } from "./MicrosoftPin";
 import { Checkbox, TextField } from "./Primitives";
 
 const txt = liveText(integrationsText);
@@ -761,8 +762,10 @@ export function AccountCard({
   onRemove,
   unavailable,
   organisation,
+  pinCSRF,
 }: {
   account: Account;
+  pinCSRF?: string;
   /** The connection's organisation, where the server serves several. */
   organisation?: string;
   /** Signs the account in again at another level. */
@@ -777,6 +780,12 @@ export function AccountCard({
   onRemove: () => void;
 }) {
   const copy = providerCopy[account.provider];
+  const pin =
+    pinCSRF && account.provider === "microsoft" && account.tenant_id
+      ? account.services.some((s) => s.id === "sharepoint")
+        ? "sharepoint"
+        : "onedrive"
+      : undefined;
   return (
     <Surface
       as="article"
@@ -885,87 +894,107 @@ export function AccountCard({
       <GrantNotice account={account} />
       <SignInLine account={account} />
       {account.services.map((s) => (
-        <div
-          data-testid={`integration-service-${s.id}`}
-          data-access={s.access}
-          className={
-            serviceFailureStatus(s, checking)
-              ? "ig-svc ig-svc-failure"
-              : "ig-svc"
-          }
-          key={s.id}
-        >
-          <span className="ig-ic sm">
-            <Icon name={serviceIcons[s.id]} />
-          </span>
-          <div>
-            <span className="ig-rn">{serviceName(account.provider, s.id)}</span>
-            <span className="ig-meta">
-              {gets(account.provider, s, account.grant)}
+        <Fragment key={s.id}>
+          <div
+            data-testid={`integration-service-${s.id}`}
+            data-access={s.access}
+            className={
+              serviceFailureStatus(s, checking)
+                ? "ig-svc ig-svc-failure"
+                : "ig-svc"
+            }
+          >
+            <span className="ig-ic sm">
+              <Icon name={serviceIcons[s.id]} />
             </span>
-            {s.progress &&
-              !(
-                s.state === "sync_failed" && s.progress.phase === "inventory"
-              ) && <SyncProgressStatus progress={s.progress} />}
-            {s.state === "syncing" && onStopSync && (
-              <ControlButton
-                data-testid="integration-sync-stop"
-                size="row"
-                variant="quiet"
-                onPress={onStopSync}
-              >
-                {txt.stopSync}
-              </ControlButton>
-            )}
-            {!serviceFailureStatus(s, checking) &&
-              (s.state === "sync_restarting" || s.state === "sync_failed") &&
-              s.failure &&
-              failureHelp[s.failure] && (
-                <span className="ig-meta">{failureHelp[s.failure]}</span>
+            <div>
+              <span className="ig-rn">
+                {serviceName(account.provider, s.id)}
+              </span>
+              <span className="ig-meta">
+                {gets(account.provider, s, account.grant)}
+              </span>
+              {s.progress &&
+                !(
+                  s.state === "sync_failed" && s.progress.phase === "inventory"
+                ) && <SyncProgressStatus progress={s.progress} />}
+              {s.state === "syncing" && onStopSync && (
+                <ControlButton
+                  data-testid="integration-sync-stop"
+                  size="row"
+                  variant="quiet"
+                  onPress={onStopSync}
+                >
+                  {txt.stopSync}
+                </ControlButton>
               )}
-            {!serviceFailureStatus(s, checking) &&
-              s.state === "sync_failed" &&
-              !failureHelp[s.failure ?? "pass_failed"] && (
-                <span className="ig-meta">
-                  {s.failure === "initial_sync_incomplete" ||
-                  s.failure === "initial_sync_resume_failed"
-                    ? txt.initialHelp
-                    : s.failure
-                      ? txt.quotaHelp
-                      : txt.retryHelp}
-                </span>
-              )}
-          </div>
-          <div className="ig-sv">
-            <ServiceStatus
-              service={s}
-              checking={checking}
-              renewsOnUse={renewsOnUse(account)}
-            />
-            {checking || s.access === "none" ? null : s.directory ? (
-              // A file service's moving clock is its last successful pass,
-              // not the status check: only that says the files sync.
-              <span data-testid="integration-last-synced" className="ig-meta">
-                {s.last_synced_at && syncedTime(s.last_synced_at) ? (
-                  <>
-                    {txt.synced}{" "}
-                    <time dateTime={s.last_synced_at}>
-                      {syncedTime(s.last_synced_at)}
-                    </time>
-                  </>
-                ) : (
-                  txt.notSynced
+              {!serviceFailureStatus(s, checking) &&
+                (s.state === "sync_restarting" || s.state === "sync_failed") &&
+                s.failure &&
+                failureHelp[s.failure] && (
+                  <span className="ig-meta">{failureHelp[s.failure]}</span>
                 )}
-              </span>
-            ) : // Not checked now: a check time would say it was.
-            s.state !== "pending_first_sync" &&
-              clockTime(account.checked_at) ? (
-              <span data-testid="integration-checked-at" className="ig-meta">
-                {txt.checkedAt(clockTime(account.checked_at) ?? "")}
-              </span>
-            ) : null}
+              {!serviceFailureStatus(s, checking) &&
+                s.state === "sync_failed" &&
+                !failureHelp[s.failure ?? "pass_failed"] && (
+                  <span className="ig-meta">
+                    {s.failure === "initial_sync_incomplete" ||
+                    s.failure === "initial_sync_resume_failed"
+                      ? txt.initialHelp
+                      : s.failure
+                        ? txt.quotaHelp
+                        : txt.retryHelp}
+                  </span>
+                )}
+            </div>
+            <div className="ig-sv">
+              <ServiceStatus
+                service={s}
+                checking={checking}
+                renewsOnUse={renewsOnUse(account)}
+              />
+              {checking || s.access === "none" ? null : s.directory ? (
+                // A file service's moving clock is its last successful pass,
+                // not the status check: only that says the files sync.
+                <span data-testid="integration-last-synced" className="ig-meta">
+                  {s.last_synced_at && syncedTime(s.last_synced_at) ? (
+                    <>
+                      {txt.synced}{" "}
+                      <time dateTime={s.last_synced_at}>
+                        {syncedTime(s.last_synced_at)}
+                      </time>
+                    </>
+                  ) : (
+                    txt.notSynced
+                  )}
+                </span>
+              ) : // Not checked now: a check time would say it was.
+              s.state !== "pending_first_sync" &&
+                clockTime(account.checked_at) ? (
+                <span data-testid="integration-checked-at" className="ig-meta">
+                  {txt.checkedAt(clockTime(account.checked_at) ?? "")}
+                </span>
+              ) : null}
+            </div>
           </div>
-        </div>
+          {pin === s.id && pinCSRF && (
+            <MicrosoftPin
+              key={pinCSRF}
+              account={`${account.address}~${account.tenant_id}`}
+              csrf={pinCSRF}
+              canAdd={
+                !unavailable &&
+                !needsSignIn(account) &&
+                account.services.some(
+                  (service) =>
+                    (service.id === "onedrive" ||
+                      service.id === "sharepoint") &&
+                    service.access !== "none",
+                )
+              }
+            />
+          )}
+        </Fragment>
       ))}
       {filesOnly(account) ? (
         <p className="ig-meta ig-offnote" data-testid="integration-files-only">
@@ -1184,8 +1213,10 @@ export function IntegrationsOverview({
   now = Date.now(),
   compact = false,
   webSearch,
+  pinCSRF,
 }: {
   list: IntegrationList;
+  pinCSRF?: string;
   /** The web search key, drawn by the app: its card goes after the
    * connected accounts and its tiles among those to add, as a newly
    * connected service would; extra (its dialog or a problem) after them. */
@@ -1438,6 +1469,7 @@ export function IntegrationsOverview({
                   <AccountCard
                     key={key(a)}
                     account={a}
+                    pinCSRF={pinCSRF}
                     organisation={
                       several && a.tenant_id
                         ? organisationLabel(a.tenant_id, p, a.organisation)

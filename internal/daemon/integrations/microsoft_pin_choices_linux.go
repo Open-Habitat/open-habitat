@@ -15,16 +15,21 @@ const (
 // Only the presentation value may cross the browser boundary. Neither a
 // child's drive/item ID nor the private snapshot is a browser choice.
 type microsoftPinOffer struct {
-	Confirm, Destination    string
-	Files                   int
-	Bytes, Additional, Room uint64
-	Children                []microsoftPinChildOffer
+	Confirm     string                   `json:"confirm,omitempty"`
+	Destination string                   `json:"destination"`
+	Files       int                      `json:"files"`
+	Bytes       uint64                   `json:"bytes"`
+	Additional  uint64                   `json:"additional"`
+	Room        uint64                   `json:"room"`
+	Children    []microsoftPinChildOffer `json:"children,omitempty"`
 }
 
 type microsoftPinChildOffer struct {
-	Choice, Name      string
-	Files             int
-	Bytes, Additional uint64
+	Choice     string `json:"choice"`
+	Name       string `json:"name"`
+	Files      int    `json:"files"`
+	Bytes      uint64 `json:"bytes"`
+	Additional uint64 `json:"additional"`
 }
 
 // A reservation has no offer until the Graph read completes. Replacing it

@@ -25,13 +25,15 @@ type microsoftPinTarget struct {
 }
 
 type microsoftPinFolderChoice struct {
-	Choice, Name, Service string
+	Choice  string `json:"choice"`
+	Name    string `json:"name"`
+	Service string `json:"service"`
 }
 
 type microsoftPinPageView struct {
-	Selected *microsoftPinFolderChoice
-	Folders  []microsoftPinFolderChoice
-	Limited  bool // Library discovery did not reach every followed site.
+	Selected *microsoftPinFolderChoice  `json:"selected,omitempty"`
+	Folders  []microsoftPinFolderChoice `json:"folders"`
+	Limited  bool                       `json:"limited"` // Library discovery did not reach every followed site.
 }
 
 func (c *Catalog) browseMicrosoftPin(ctx context.Context, key, choice string) (microsoftPinPageView, error) {

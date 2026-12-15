@@ -23,13 +23,17 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.archiveMicrosoftPin(t.Context(), key); !errors.Is(err, errMicrosoftPinStopPending) {
+	transaction, err := microsoftPinTransaction(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.archiveMicrosoftPin(t.Context(), key, transaction); !errors.Is(err, errMicrosoftPinStopPending) {
 		t.Fatal("archive bypassed a held lease", err)
 	}
 	if err := unix.Flock(state, unix.LOCK_UN); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.archiveMicrosoftPin(t.Context(), key); !errors.Is(err, errMicrosoftPinStopPending) {
+	if _, err := c.archiveMicrosoftPin(t.Context(), key, transaction); !errors.Is(err, errMicrosoftPinStopPending) {
 		t.Fatal("an active pin was archivable", err)
 	}
 	for _, staleJob := range []bool{false, true} {
@@ -44,7 +48,7 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 		if err != nil || status.Phase != "published" || status.Archive {
 			t.Fatalf("published without a live worker: %+v, %v", status, err)
 		}
-		if _, err := c.archiveMicrosoftPin(t.Context(), key); !errors.Is(err, errMicrosoftPinStopPending) {
+		if _, err := c.archiveMicrosoftPin(t.Context(), key, status.Transaction); !errors.Is(err, errMicrosoftPinStopPending) {
 			t.Fatal("archived a published folder", err)
 		}
 	}
@@ -59,7 +63,10 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 	if err != nil || view.Phase != "stopped" || !view.Archive || view.Destination != "~/cloud/"+f.quote.destination {
 		t.Fatalf("stopped view: %+v, %v", view, err)
 	}
-	archive, err := c.archiveMicrosoftPin(t.Context(), key)
+	if _, err := c.archiveMicrosoftPin(t.Context(), key, "stale"); !errors.Is(err, errMicrosoftPinChanged) {
+		t.Fatal("an earlier dialog archived this transaction", err)
+	}
+	archive, err := c.archiveMicrosoftPin(t.Context(), key, view.Transaction)
 	if err != nil || !strings.HasPrefix(archive, "~/"+microsoftPinStateBase+"/archive-") {
 		t.Fatalf("archive: %q, %v", archive, err)
 	}
@@ -120,7 +127,7 @@ func TestMicrosoftPinArchiveInvalidatedStage(t *testing.T) {
 	if err != nil || view.Phase != "invalidated" || !view.Archive {
 		t.Fatalf("invalidated view: %+v, %v", view, err)
 	}
-	archive, err := c.archiveMicrosoftPin(t.Context(), f.quote.key)
+	archive, err := c.archiveMicrosoftPin(t.Context(), f.quote.key, view.Transaction)
 	if err != nil {
 		t.Fatal(err)
 	}

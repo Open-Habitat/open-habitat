@@ -420,6 +420,7 @@ esac
 	if e := os.WriteFile(gitProgram, []byte(strings.ReplaceAll(gitScript, "__CTL__", tmp)), 0700); e != nil {
 		log.Fatal(e)
 	}
+	var pinCatalog *integrations.Catalog
 	for _, m := range identities {
 		home := filepath.Join(tmp, m.Username)
 		if e := os.MkdirAll(filepath.Join(home, "src"), 0700); e != nil {
@@ -581,7 +582,8 @@ esac
 			}
 		}
 		catalogOptions := []integrations.Option{integrations.WithGitHubCodeHost(githubHost)}
-		catalog, forges := fixtureIntegrations(home, repoRoot, self, giteaServer, gitlabServer, catalogOptions...)
+		nativePin := m.Subject == identities[0].Subject && microsoftPinFixtureEnabled()
+		catalog, forges := fixtureIntegrations(home, repoRoot, self, giteaServer, gitlabServer, nativePin, catalogOptions...)
 		handler := daemon.SnapshotHandlerWithNativeRootAndForges(cfg, func(r *http.Request) bool { return r.Context().Value("peer") == uid }, discover, home, forges)
 		cloneJobs := daemon.NewCloneJobsWithFixturePrograms(context.Background(), cfg, trusted, home, ghProgram, gitProgram).WithForges(forges).WithLocalGitHub(githubHost)
 		planTargets[m.Subject] = cloneJobs
@@ -770,10 +772,17 @@ esac
 		mux.Handle(daemon.SearchPath, daemon.SearchHandlerWithNativeRoot(cfg, trusted, home))
 		mux.Handle(daemon.ContextDetailPattern, daemon.ContextDetailHandlerWithNativeRoot(cfg, trusted, credentialDevice, home))
 		mux.Handle("/api/v1/content/", daemon.HistoryHandlerWithNativeRoot(cfg, trusted, home))
-		catalog.Start(context.Background())
+		if nativePin {
+			// The native socket bind briefly changes the process umask.
+			// Start only one real slot, after creating both fixture homes.
+			pinCatalog = catalog
+		} else {
+			catalog.Start(context.Background())
+		}
 		integrationRoutes := catalog.Handler(func(r *http.Request) bool {
 			return trusted(r) && r.Host == "unix" && r.ProtoMajor == 1 && r.ProtoMinor == 1
 		})
+		mux.Handle(integrations.MicrosoftPinPath, daemon.MicrosoftPinHandler(fixtureWorkspaceCfg, trusted, catalog))
 		for _, path := range []string{integrations.ListPath, integrations.AccountsPath, integrations.LoginPath, integrations.GiteaPath, integrations.GiteaReposPath, integrations.GitLabPath, integrations.GitLabReposPath, integrations.GitLabTokensPath, integrations.FilesPath, integrations.GitHubPath} {
 			mux.Handle(path, integrationRoutes)
 		}
@@ -2055,6 +2064,10 @@ esac
 	})
 	ts.Config.Handler = handler
 	ts.TLS = &tls.Config{MinVersion: tls.VersionTLS12}
+	if pinCatalog != nil {
+		pinCatalog.Start(context.Background())
+		defer pinCatalog.Stop()
+	}
 	ts.StartTLS()
 	defer func() { ts.CloseClientConnections(); ts.Close() }()
 	fmt.Println("BROWSER_HOST_READY " + ts.URL)

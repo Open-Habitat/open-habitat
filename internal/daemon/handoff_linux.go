@@ -185,6 +185,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	for _, path := range []string{integrations.ListPath, integrations.AccountsPath, integrations.LoginPath, integrations.GiteaPath, integrations.GiteaReposPath, integrations.GitLabPath, integrations.GitLabReposPath, integrations.GitLabTokensPath, integrations.FilesPath, integrations.GitHubPath} {
 		mux.Handle(path, integrationRoutes)
 	}
+	mux.Handle(integrations.MicrosoftPinPath, MicrosoftPinHandler(cfg, server.TrustedPeer, catalog))
 	mux.Handle(DisconnectAllPath, DisconnectAllHandler(cfg, server.TrustedPeer, catalog, ownMachines))
 	mux.Handle("/api/v1/conversations", controller)
 	mux.Handle("/api/v1/conversations/", controller)
@@ -262,7 +263,7 @@ func listenerRefusal(refused, ended string, err error) error {
 // leaves every entry unavailable rather than stopping the daemon.
 func newIntegrations(ctx context.Context, cfg transport.Config, env integrations.Env, forges Forges, asks func(pid int) bool, githubHost *nativegh.CodeHost) *integrations.Catalog {
 	log := diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username, "component", "integrations")
-	opts := []integrations.Option{integrations.WithTrash(func(rel string) error { return TrashCloudDirectory(cfg.Home, rel) }), integrations.WithMicrosoftAsks(asks)}
+	opts := []integrations.Option{integrations.WithTrash(func(rel string) error { return TrashCloudDirectory(cfg.Home, rel) }), integrations.WithMicrosoftAsks(asks), integrations.WithMicrosoftPinStorage()}
 	if forges.Gitea != nil {
 		opts = append(opts, integrations.WithGitea(forges.Gitea))
 	}

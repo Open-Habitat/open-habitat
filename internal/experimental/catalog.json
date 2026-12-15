@@ -5,10 +5,19 @@
     { "id": "iprally-connect", "landed": true },
     { "id": "agent-titles", "landed": true },
     { "id": "conversation-handoff", "landed": true },
-    { "id": "server-update-bell", "landed": true }
+    { "id": "server-update-bell", "landed": true },
+    { "id": "microsoft-folder-pin", "landed": true }
   ],
   "fi": {
     "features": {
+      "microsoft-folder-pin": {
+        "name": "Microsoft-kansio palvelimella",
+        "desc": "Pidä yksi OneDrive- tai SharePoint-kansio palvelimella Microsoft-yhteyttä kohden.",
+        "where": "Asetukset › Tiedot agenteille › Microsoft-tilin kortti.",
+        "shows": "Valitse kansio, tarkista tilantarve ja seuraa kopiointia. Voit lopettaa ja jättää kopion palvelimelle.",
+        "needs": "Microsoft-työtilin tiedostojen käyttöoikeus ja tilaa palvelimella. Kokeilun piilottaminen ei lopeta jo käynnissä olevaa synkronointia.",
+        "caption": "Kansio palvelimella"
+      },
       "multiplayer": {
         "name": "Muut ihmiset keskustelussa",
         "desc": "Keskustele agentin kanssa yhdessä muiden palvelimen käyttäjien kanssa. Agentti toimii omistajan työtilassa, mutta vastaukset käyttävät palvelimen mallia ja kiintiötä.",
@@ -83,6 +92,14 @@
   },
   "en": {
     "features": {
+      "microsoft-folder-pin": {
+        "name": "Microsoft folder on the server",
+        "desc": "Keep one OneDrive or SharePoint folder on the server per Microsoft connection.",
+        "where": "Settings › Data for agents › Microsoft account card.",
+        "shows": "Choose a folder, check the space it needs, and follow the copy. You can stop syncing and keep the server copy.",
+        "needs": "File access for a Microsoft work account and room on the server. Hiding the experiment does not stop a folder already syncing.",
+        "caption": "Folder on the server"
+      },
       "multiplayer": {
         "name": "Other people in a conversation",
         "desc": "Talk with the agent together with other users of this server. The agent works in the owner's workspace, but its replies use the server's model and quota.",

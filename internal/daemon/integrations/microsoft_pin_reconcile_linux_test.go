@@ -76,11 +76,12 @@ func TestMicrosoftPinReconcileReadsCleanAndDivergent(t *testing.T) {
 	}
 	calls := map[string]int{}
 	pass := func() error {
-		return microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+		return microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) { return next, nil },
 			microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
 				calls[item.id]++
 				return microsoftPinTestBytes("xyz", w)
 			}, nil)
+
 	}
 	if err := pass(); err != nil {
 		t.Fatal(err)
@@ -143,8 +144,9 @@ func TestMicrosoftPinRefreshAdmissionAndEditDuringDownload(t *testing.T) {
 	entry := next.Entries[1]
 	local := filepath.Join(f.dest, entry.Path)
 	pass := func(space func() (uint64, uint64, error), dl func(microsoftPinItem, io.Writer) ([32]byte, error)) error {
-		return microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+		return microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) { return next, nil },
 			microsoftPinTestAnchored, space, func(_ context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) { return dl(item, w) }, nil)
+
 	}
 	orphan := filepath.Join(f.state, microsoftPinRefreshPayload)
 	if err := os.WriteFile(orphan, []byte("unpublished"), 0o600); err != nil {
@@ -247,7 +249,7 @@ func TestMicrosoftPinRefreshRecovery(t *testing.T) {
 				t.Fatal(err)
 			}
 			if point == "unpublished" {
-				if err := microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) {
+				if err := microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) {
 					return microsoftPinObservation{}, errMicrosoftPinIncomplete
 				}, microsoftPinTestAnchored, nil, nil, nil); !errors.Is(err, errMicrosoftPinIncomplete) {
 					t.Fatal(err)
@@ -260,7 +262,7 @@ func TestMicrosoftPinRefreshRecovery(t *testing.T) {
 			if point == "exchange" || point == "retained" || point == "no-replace" || point == "parent-moved-after" {
 				// Crash recovery must close the landed rename before a failed
 				// observation and without admission or another transfer.
-				if err := microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) {
+				if err := microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) {
 					return microsoftPinObservation{}, errMicrosoftPinRoom
 				}, microsoftPinTestAnchored, nil, nil, nil); !errors.Is(err, errMicrosoftPinRoom) {
 					t.Fatal(err)

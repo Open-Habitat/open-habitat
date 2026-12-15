@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/microsoft-pin.schema.json",
+  "title": "Microsoft folder pin",
+  "description": "GET /api/v1/integrations/microsoft-pin?account=<connection> reads one lifecycle. POST on the same path browses, quotes, confirms, stops or archives it. Choices are short-lived and opaque. Counts describe the last successful reconciliation before any work it performed, not live progress.",
+  "oneOf": [{"$ref": "#/$defs/request"}, {"$ref": "#/$defs/response"}],
+  "$defs": {
+    "token": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "account": {"type": "string", "maxLength": 291, "pattern": "^[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(\\.[a-z0-9-]{1,63})+~[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "count": {"type": "integer", "minimum": 0},
+    "path": {"type": "string", "pattern": "^~/"},
+    "issue": {"enum": ["uncertain", "changed", "connection", "space", "pending", "retry", "attention"]},
+    "request": {
+      "type": "object", "additionalProperties": false,
+      "required": ["account", "action"],
+      "properties": {
+        "account": {"$ref": "#/$defs/account"},
+        "action": {"enum": ["browse", "quote", "quote_child", "confirm", "stop", "archive"]},
+        "choice": {"$ref": "#/$defs/token"},
+        "transaction": {"$ref": "#/$defs/token"},
+        "mode": {"enum": ["keep", "remove"]}
+      },
+      "allOf": [
+        {"if": {"properties": {"action": {"enum": ["quote", "quote_child", "confirm"]}}}, "then": {"required": ["choice"]}},
+        {"if": {"properties": {"action": {"enum": ["stop", "archive"]}}}, "then": {"required": ["transaction"], "not": {"required": ["choice"]}}, "else": {"not": {"required": ["transaction"]}}},
+        {"if": {"properties": {"action": {"const": "stop"}}}, "then": {"required": ["mode"]}, "else": {"not": {"required": ["mode"]}}}
+      ]
+    },
+    "folder": {
+      "type": "object", "additionalProperties": false,
+      "required": ["choice", "name", "service"],
+      "properties": {
+        "choice": {"$ref": "#/$defs/token"}, "name": {"type": "string"}, "service": {"enum": ["onedrive", "sharepoint"]}
+      }
+    },
+    "page": {
+      "type": "object", "additionalProperties": false, "required": ["folders", "limited"],
+      "properties": {
+        "folders": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/folder"}},
+        "selected": {"$ref": "#/$defs/folder"}, "limited": {"type": "boolean"}
+      }
+    },
+    "child": {
+      "type": "object", "additionalProperties": false, "required": ["choice", "name", "files", "bytes", "additional"],
+      "properties": {
+        "choice": {"$ref": "#/$defs/token"}, "name": {"type": "string"}, "files": {"$ref": "#/$defs/count"},
+        "bytes": {"$ref": "#/$defs/count"}, "additional": {"$ref": "#/$defs/count"}
+      }
+    },
+    "offer": {
+      "type": "object", "additionalProperties": false, "required": ["destination", "files", "bytes", "additional", "room"],
+      "properties": {
+        "confirm": {"$ref": "#/$defs/token"}, "destination": {"$ref": "#/$defs/path"}, "files": {"$ref": "#/$defs/count"},
+        "bytes": {"$ref": "#/$defs/count"}, "additional": {"$ref": "#/$defs/count"}, "room": {"$ref": "#/$defs/count"},
+        "children": {"type": "array", "items": {"$ref": "#/$defs/child"}}
+      }
+    },
+    "status": {
+      "type": "object", "additionalProperties": false, "required": ["phase", "archive", "uncertain"],
+      "properties": {
+        "phase": {"enum": ["none", "copying", "published", "waiting", "stopping", "retired", "stopped", "invalidated"]},
+        "archive": {"type": "boolean"}, "uncertain": {"type": "boolean"}, "destination": {"$ref": "#/$defs/path"},
+        "transaction": {"$ref": "#/$defs/token"},
+        "issue": {"$ref": "#/$defs/issue"}, "last_pass": {"type": "string", "format": "date-time"},
+        "pending": {"$ref": "#/$defs/count"}, "separate": {"$ref": "#/$defs/count"}
+      },
+      "dependentRequired": {"pending": ["separate", "last_pass"], "separate": ["pending"]},
+      "if": {"anyOf": [{"properties": {"phase": {"enum": ["published", "stopping"]}}}, {"properties": {"archive": {"const": true}}}]},
+      "then": {"required": ["transaction"]}, "else": {"not": {"required": ["transaction"]}}
+    },
+    "response": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "action"],
+      "properties": {
+        "schema_version": {"const": 1}, "action": {"enum": ["status", "browse", "quote", "quote_child", "confirm", "stop", "archive"]}, "result": {}
+      },
+      "oneOf": [
+        {"properties": {"action": {"const": "status"}, "result": {"$ref": "#/$defs/status"}}, "required": ["result"]},
+        {"properties": {"action": {"const": "browse"}, "result": {"$ref": "#/$defs/page"}}, "required": ["result"]},
+        {"properties": {"action": {"enum": ["quote", "quote_child"]}, "result": {"$ref": "#/$defs/offer"}}, "required": ["result"]},
+        {"properties": {"action": {"const": "archive"}, "result": {"$ref": "#/$defs/path"}}, "required": ["result"]},
+        {"properties": {"action": {"enum": ["confirm", "stop"]}}, "not": {"required": ["result"]}}
+      ]
+    }
+  }
+}

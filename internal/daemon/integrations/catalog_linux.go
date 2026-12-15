@@ -678,10 +678,19 @@ func WithMicrosoftAsks(asks func(pid int) bool) Option {
 	return func(c *Catalog) { c.microsoftAsks = asks }
 }
 
-// WithMicrosoftPinStorage enables installed quota policy for private pin jobs.
+// WithMicrosoftPinStorage uses the installation's quota policy for pin jobs.
 // This does not register a browser route or enable an experiment.
 func WithMicrosoftPinStorage() Option {
 	return func(c *Catalog) { c.pinPolicy = microsoftPinInstalledPolicy }
+}
+
+// WithMicrosoftPinFixtureStorage uses free disk space in disposable browser homes.
+func WithMicrosoftPinFixtureStorage() Option {
+	return func(c *Catalog) {
+		if c.env.FixtureTools {
+			c.pinPolicy = microsoftPinSharedDisk
+		}
+	}
 }
 
 // WithTrash supplies the daemon's freedesktop Trash for removed directories.

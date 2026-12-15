@@ -30,11 +30,12 @@ func TestMicrosoftPinCloudFolderMoveAndRemoval(t *testing.T) {
 		microsoftPinCopyEntry{Path: "New/Nested/File.txt", ID: "added", Parent: "nested", Version: `"v1"`, Size: 3})
 	calls := map[string]int{}
 	pass := func() error {
-		return microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+		return microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) { return next, nil },
 			microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
 				calls[item.id]++
 				return microsoftPinTestBytes("new", w)
 			}, nil)
+
 	}
 	if err := pass(); err != nil {
 		t.Fatal(err)
@@ -74,10 +75,11 @@ func TestMicrosoftPinCloudMoveWaitsForLocalDestination(t *testing.T) {
 		t.Fatal(err)
 	}
 	pass := func() error {
-		return microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+		return microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) { return next, nil },
 			microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, _ microsoftPinItem, w io.Writer) ([32]byte, error) {
 				return microsoftPinTestBytes("new", w)
 			}, nil)
+
 	}
 	if err := pass(); !errors.Is(err, errMicrosoftPinStructurePending) {
 		t.Fatal(err)
@@ -108,8 +110,9 @@ func TestMicrosoftPinRetirementRefusesAReplacementDirectory(t *testing.T) {
 	}
 	// The complete cloud observation confirms removal of the old folder.
 	next.Entries = nil
-	err := microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+	err := microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) { return next, nil },
 		microsoftPinTestAnchored, microsoftPinTestRoom, nil, nil)
+
 	if !errors.Is(err, errMicrosoftPinStructurePending) {
 		t.Fatal(err)
 	}
@@ -127,7 +130,7 @@ func TestMicrosoftPinVacateRecoversLandedRenameOffline(t *testing.T) {
 		return err == nil
 	}
 	pass := func(anchored func() bool, observe func(context.Context) (microsoftPinObservation, error)) error {
-		return microsoftPinReconcile(t.Context(), live, state, j, observe, anchored, microsoftPinTestRoom, nil, nil)
+		return microsoftPinReconcile(t.Context(), live, state, j, nil, observe, anchored, microsoftPinTestRoom, nil, nil)
 	}
 	if err := pass(fence, func(context.Context) (microsoftPinObservation, error) { return next, nil }); !errors.Is(err, errMicrosoftPinLocal) {
 		t.Fatal(err)
@@ -160,13 +163,14 @@ func TestMicrosoftPinDoesNotRecreateRetiredCloudAddition(t *testing.T) {
 	e := microsoftPinCopyEntry{Path: "Added.txt", ID: "added", Parent: j.Folder, Version: `"v1"`, Size: 3}
 	next.Entries = append(next.Entries, e)
 	pass := func() error {
-		return microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+		return microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) { return next, nil },
 			microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, _ microsoftPinItem, w io.Writer) ([32]byte, error) {
 				return microsoftPinTestBytes("new", w)
 			}, func(context.Context, microsoftPinCreation, io.Reader, func() error) (microsoftPinCopyEntry, error) {
 				t.Fatal("resending an old, moved cloud path as a new cloud file")
 				return microsoftPinCopyEntry{}, nil
 			})
+
 	}
 	if err := pass(); err != nil {
 		t.Fatal(err)
@@ -194,7 +198,7 @@ func TestMicrosoftPinDoesNotRetireCreateBeforeInventoryWitness(t *testing.T) {
 	}
 	var entry microsoftPinCopyEntry
 	pass := func() error {
-		return microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+		return microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) { return next, nil },
 			microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, _ microsoftPinItem, w io.Writer) ([32]byte, error) {
 				return microsoftPinTestBytes("new", w)
 			}, func(_ context.Context, c microsoftPinCreation, _ io.Reader, commit func() error) (microsoftPinCopyEntry, error) {
@@ -205,6 +209,7 @@ func TestMicrosoftPinDoesNotRetireCreateBeforeInventoryWitness(t *testing.T) {
 				entry.ID, entry.Version = "created", `"v1"`
 				return entry, commit()
 			})
+
 	}
 	if err := pass(); err != nil {
 		t.Fatal(err)

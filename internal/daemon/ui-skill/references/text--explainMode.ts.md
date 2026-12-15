@@ -2468,6 +2468,21 @@ const fi = {
       name: "Pysäytä vuoro",
       lead: "Pysäyttää agentin käynnissä olevan vuoron, kenen tahansa aloittaman.",
     },
+    FP01: {
+      name: "Kansio palvelimella",
+      lead: "Näet Microsoft-tilin kiinnitetyn kansion ja sen tilan.",
+      know: "Lisää kansio tai avaa lopetusvalinta. Kokeilun piilottaminen ei lopeta synkronointia.",
+    },
+    FP02: {
+      name: "Kansion valinta",
+      lead: "Selaa kirjastoja ja kansioita tai tarkista paljonko valittu kansio vie tilaa.",
+      know: "Valinnan selaaminen ei aloita kopiointia.",
+    },
+    FP03: {
+      name: "Vahvista kansion toiminto",
+      lead: "Painike aloittaa, lopettaa tai arkistoi synkronoinnin ikkunassa näkyvän valinnan mukaan.",
+      know: "Pilvessä olevia tiedostoja ei poisteta eikä korvata.",
+    },
     M80: {
       name: "Kirjautuminen Trelloon",
       lead: "Aloittaa kirjautumisen tai viimeistelee sen liittämälläsi paluuosoitteella.",
@@ -5222,6 +5237,21 @@ export const explainModeText = catalog(
       MP12: {
         name: "Stop the turn",
         lead: "Stops the agent's turn in progress, whoever started it.",
+      },
+      FP01: {
+        name: "Folder on the server",
+        lead: "See this Microsoft account’s pinned folder and its status.",
+        know: "Add a folder or open the stop options. Hiding the experiment does not stop syncing.",
+      },
+      FP02: {
+        name: "Choose a folder",
+        lead: "Browse libraries and folders or check how much room the selected folder needs.",
+        know: "Browsing does not start the copy.",
+      },
+      FP03: {
+        name: "Confirm the folder action",
+        lead: "The button starts, stops, or archives this folder’s sync, as shown in the dialog.",
+        know: "Existing cloud files are not deleted or replaced.",
       },
       M80: {
         name: "Trello sign-in",

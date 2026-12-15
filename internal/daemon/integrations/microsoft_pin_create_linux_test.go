@@ -42,7 +42,7 @@ func TestMicrosoftPinCreateRecoversLostReplyAndPreservesLaterEdit(t *testing.T) 
 	remote := "other"
 	reads := 0
 	pass := func() error {
-		return microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+		return microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) { return next, nil },
 			microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
 				if item.id != "created" {
 					t.Fatal(item)
@@ -50,6 +50,7 @@ func TestMicrosoftPinCreateRecoversLostReplyAndPreservesLaterEdit(t *testing.T) 
 				reads++
 				return microsoftPinTestBytes(remote, w)
 			}, sent)
+
 	}
 	for range 2 {
 		if err := pass(); !errors.Is(err, errMicrosoftPinCreateUncertain) {
@@ -100,7 +101,7 @@ func TestMicrosoftPinCreateSkipsPreCommitFailureAndReadsBackSuccess(t *testing.T
 		}
 	}
 	var sent []string
-	err := microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+	err := microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) { return next, nil },
 		microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
 			if item.id != "B" {
 				t.Fatal(item)
@@ -118,6 +119,7 @@ func TestMicrosoftPinCreateSkipsPreCommitFailureAndReadsBackSuccess(t *testing.T
 			e.ID, e.Version = "B", `"current"`
 			return e, nil
 		})
+
 	if !errors.Is(err, errMicrosoftPinIncomplete) || strings.Join(sent, ",") != "A.txt,B.txt" {
 		t.Fatal(err, sent)
 	}
@@ -210,10 +212,11 @@ func TestMicrosoftPinRetentionLimitDoesNotDiscardOpenFile(t *testing.T) {
 	defer opened.Close()
 	value := "abc"
 	pass := func() error {
-		return microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+		return microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) { return next, nil },
 			microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, _ microsoftPinItem, w io.Writer) ([32]byte, error) {
 				return microsoftPinTestBytes(value, w)
 			}, nil)
+
 	}
 	for i := range microsoftPinRetainedLimit {
 		next.Entries[1].Version = strings.Repeat("v", i+2)

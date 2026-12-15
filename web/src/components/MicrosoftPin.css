@@ -1,0 +1,54 @@
+.ig-svc.ig-pin {
+  align-items: start;
+}
+.ig-pin-main,
+.ig-pin-browser,
+.ig-pin-cost {
+  display: grid;
+  min-width: 0;
+  gap: var(--sp-1, 4px);
+}
+.ig-pin-path {
+  overflow-wrap: anywhere;
+}
+.ig-pin-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.ig-pin-browser ul,
+.ig-pin-cost ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ig-pin-flow button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ig-pin-progress > span {
+  width: 35%;
+  animation: ig-pin-copy 1.6s ease-in-out infinite alternate;
+}
+@keyframes ig-pin-copy {
+  to {
+    transform: translateX(185%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ig-pin-progress > span {
+    animation: none;
+  }
+}
+@media (max-width: 560px) {
+  .ig-pin-actions {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
+  .ig-pin-main {
+    grid-column: 2 / -1;
+  }
+}

@@ -84,7 +84,7 @@ func microsoftPinWorkConfirmation(state int) (microsoftPinConfirmation, error) {
 // only once the initial copy has been published. A failed stop never restarts
 // ordinary polling: the next attempt or daemon restart follows the recorded
 // choice. Only a new request before detachment can change that choice.
-func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode microsoftPinStopMode) error {
+func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode microsoftPinStopMode, expected string) error {
 	c.write.Lock()
 	defer c.write.Unlock()
 	m, ok := c.entry(Microsoft).(*microsoft)
@@ -96,6 +96,10 @@ func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode mic
 	}
 	home, err := microsoftPinOpenHome(c.env.Home)
 	if err != nil {
+		return err
+	}
+	if err := microsoftPinCheckTransaction(home, -1, account, expected); err != nil {
+		unix.Close(home)
 		return err
 	}
 	state := -1
@@ -114,6 +118,9 @@ func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode mic
 	c.cancelMicrosoftPin(account)
 	state, err = microsoftPinState(home, account, false)
 	if err != nil {
+		return err
+	}
+	if err := microsoftPinCheckTransaction(home, state, account, expected); err != nil {
 		return err
 	}
 	var retired unix.Stat_t

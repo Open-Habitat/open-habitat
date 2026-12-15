@@ -181,6 +181,7 @@ A label alone does not establish that a control is available to this person.
 - [text/messagingSettings.ts](text--messagingSettings.ts.md)
 - [text/microsoftLevels.tsx](text--microsoftLevels.tsx.md)
 - [text/microsoftOrganisations.ts](text--microsoftOrganisations.ts.md)
+- [text/microsoftPin.ts](text--microsoftPin.ts.md)
 - [text/modelListPicker.ts](text--modelListPicker.ts.md)
 - [text/models.tsx](text--models.tsx.md)
 - [text/multiplayer.ts](text--multiplayer.ts.md)

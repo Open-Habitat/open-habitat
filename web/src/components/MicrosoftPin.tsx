@@ -1,0 +1,638 @@
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  Dialog,
+  Heading,
+  Modal,
+  ModalOverlay,
+  ProgressBar,
+} from "react-aria-components";
+import { Refused, syncedTime } from "../app/integrations";
+import {
+  type PinIssue,
+  type PinOffer,
+  type PinPage,
+  type PinStatus,
+  readPin,
+  type StopMode,
+  writePin,
+} from "../app/microsoftPin";
+import { bytes } from "../app/storageQuota";
+import { formatNumber, useText } from "../i18n";
+import { microsoftPinText } from "../text/microsoftPin";
+import { ControlButton } from "./ControlElements";
+import { Icon } from "./Icon";
+import { RadioGroup } from "./Primitives";
+import { ServiceFailureRow } from "./ServiceFailureRow";
+import "./MicrosoftPin.css";
+
+type PinDialogIntent =
+  | { kind: "add" }
+  | { kind: "stop" | "archive"; transaction: string; destination?: string };
+type Words = typeof microsoftPinText.fi;
+
+function pinError(error: unknown): PinIssue {
+  if (error instanceof Refused) {
+    switch (error.code) {
+      case "pin_uncertain":
+        return "uncertain";
+      case "pin_changed":
+        return "changed";
+      case "pin_connection":
+        return "connection";
+      case "pin_space":
+        return "space";
+      case "pin_pending":
+        return "pending";
+      case "pin_retry":
+        return "retry";
+    }
+  }
+  return "attention";
+}
+
+function PinFailure({ issue, words }: { issue: PinIssue; words: Words }) {
+  return (
+    <ServiceFailureRow
+      announce="status"
+      status={
+        issue === "uncertain" || issue === "attention" ? "uncertain" : "waiting"
+      }
+      message={words.faults[issue]}
+    />
+  );
+}
+
+function pinState(words: Words, view?: PinStatus): string {
+  if (!view) return words.loading;
+  if (view.phase === "published") {
+    return view.last_pass &&
+      view.pending === 0 &&
+      !view.issue &&
+      !view.uncertain
+      ? words.current
+      : words.published;
+  }
+  return words[view.phase];
+}
+
+export function MicrosoftPin({
+  account,
+  csrf,
+  canAdd,
+}: {
+  account: string;
+  csrf: string;
+  canAdd: boolean;
+}) {
+  const words = useText(microsoftPinText);
+  const [view, setView] = useState<PinStatus>();
+  const [readError, setReadError] = useState<PinIssue>();
+  const [readAgain, setReadAgain] = useState(0);
+  const [recovery, setRecovery] = useState<string>();
+  const [dialog, setDialog] = useState<PinDialogIntent>();
+  const refresh = () => setReadAgain((n) => n + 1);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh cancels the old read and starts a fresh one.
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let next: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      let delay = 15_000;
+      try {
+        const status = await readPin(account, signal);
+        if (signal.aborted) return;
+        setView(status);
+        setReadError(undefined);
+        if (
+          ["copying", "published", "stopping", "waiting"].includes(status.phase)
+        )
+          delay = 2500;
+      } catch (error) {
+        if (signal.aborted) return;
+        setReadError(pinError(error));
+      }
+      next = setTimeout(poll, delay);
+    };
+    void poll();
+    return () => {
+      controller.abort();
+      clearTimeout(next);
+    };
+  }, [account, readAgain]);
+
+  const issue = readError ?? (view?.uncertain ? "uncertain" : view?.issue);
+  const last = view?.last_pass ? syncedTime(view.last_pass) : undefined;
+  const active = view?.phase === "published" || view?.phase === "waiting";
+  return (
+    <div
+      className="ig-svc ig-pin"
+      data-testid="microsoft-pin"
+      data-explain="microsoft-pin"
+    >
+      <span className="ig-ic sm">
+        <Icon name="folder" />
+      </span>
+      <div className="ig-pin-main">
+        <span className="ig-rn">{words.row}</span>
+        <span
+          className="ig-meta"
+          role="status"
+          data-testid="microsoft-pin-status"
+        >
+          {!readError && pinState(words, view)}
+        </span>
+        {view?.destination && (
+          <code className="ig-meta ig-pin-path">{view.destination}</code>
+        )}
+        {!readError && view?.phase === "copying" && (
+          <ProgressBar
+            className="ig-bar ig-pin-progress"
+            aria-label={words.copying}
+            isIndeterminate
+          >
+            <span />
+          </ProgressBar>
+        )}
+        {!readError && active && (
+          <div className="ig-meta">
+            {last && view?.last_pass && (
+              <time dateTime={view.last_pass}>{words.lastPass(last)}</time>
+            )}
+            {view?.pending === undefined || view?.separate === undefined ? (
+              <div>{words.countsUnknown}</div>
+            ) : (
+              <>
+                <div>{words.pending(formatNumber(view.pending))}</div>
+                <div>{words.separate(formatNumber(view.separate))}</div>
+                {view.separate > 0 && <div>{words.noReplace}</div>}
+              </>
+            )}
+          </div>
+        )}
+        {issue && <PinFailure issue={issue} words={words} />}
+        {!readError && view?.phase === "waiting" && (
+          <p className="ig-meta">{words.waitingHelp}</p>
+        )}
+        {!readError &&
+          ((view?.separate ?? 0) > 0 ||
+            (view?.phase === "stopping" && issue === "pending")) && (
+            <p className="ig-meta">{words.recoveryUnavailable}</p>
+          )}
+        {recovery && (
+          <p className="ig-meta">
+            {words.archived}: <code className="ig-pin-path">{recovery}</code>
+          </p>
+        )}
+      </div>
+      <div className="ig-pin-actions">
+        {readError ? (
+          <ControlButton
+            size="row"
+            variant="quiet"
+            onPress={refresh}
+            data-explain="microsoft-pin"
+          >
+            {words.retry}
+          </ControlButton>
+        ) : (
+          <>
+            {view?.phase === "none" && canAdd && (
+              <ControlButton
+                size="row"
+                variant="secondary"
+                onPress={() => setDialog({ kind: "add" })}
+                data-explain="microsoft-pin"
+              >
+                {words.add}
+              </ControlButton>
+            )}
+            {view?.transaction &&
+              (view.phase === "published" ||
+                (view.phase === "stopping" && issue)) && (
+                <ControlButton
+                  size="row"
+                  variant="quiet"
+                  onPress={() => {
+                    if (view.transaction)
+                      setDialog({
+                        kind: "stop",
+                        transaction: view.transaction,
+                        destination: view.destination,
+                      });
+                  }}
+                  data-explain="microsoft-pin"
+                >
+                  {view.phase === "stopping" ? words.retryStop : words.stop}
+                </ControlButton>
+              )}
+            {view?.archive && (
+              <ControlButton
+                size="row"
+                variant="secondary"
+                onPress={() => {
+                  if (view.transaction)
+                    setDialog({
+                      kind: "archive",
+                      transaction: view.transaction,
+                      destination: view.destination,
+                    });
+                }}
+                data-explain="microsoft-pin"
+              >
+                {words.archive}
+              </ControlButton>
+            )}
+          </>
+        )}
+      </div>
+      {dialog && (
+        <PinDialog
+          intent={dialog}
+          words={words}
+          account={account}
+          csrf={csrf}
+          onClose={() => setDialog(undefined)}
+          onChanged={(path) => {
+            if (path) setRecovery(path);
+            setDialog(undefined);
+            refresh();
+          }}
+          onCheck={refresh}
+        />
+      )}
+    </div>
+  );
+}
+
+function PinDialog({
+  intent,
+  words,
+  account,
+  csrf,
+  onClose,
+  onChanged,
+  onCheck,
+}: {
+  intent: PinDialogIntent;
+  words: Words;
+  account: string;
+  csrf: string;
+  onClose: () => void;
+  onChanged: (path?: string) => void;
+  onCheck: () => void;
+}) {
+  const { kind } = intent;
+  const [page, setPage] = useState<PinPage>();
+  const [offer, setOffer] = useState<{ name: string; quote: PinOffer }>();
+  const [mode, setMode] = useState<StopMode>("keep");
+  const [busy, setBusy] = useState(false);
+  const [committing, setCommitting] = useState(false);
+  const [error, setError] = useState<PinIssue>();
+  const [checkRequired, setCheckRequired] = useState(false);
+  const request = useRef<AbortController | null>(null);
+
+  const send = async (
+    work: (signal: AbortSignal) => Promise<void>,
+    commit = false,
+  ) => {
+    if (request.current) return;
+    const run = new AbortController();
+    request.current = run;
+    setBusy(true);
+    setCommitting(commit);
+    setError(undefined);
+    try {
+      await work(run.signal);
+    } catch (err) {
+      if (!run.signal.aborted) {
+        setError(pinError(err));
+        if (commit) {
+          setCheckRequired(true);
+          onCheck();
+        }
+      }
+    } finally {
+      if (!run.signal.aborted) {
+        request.current = null;
+        setBusy(false);
+        setCommitting(false);
+      }
+    }
+  };
+  const browse = (choice?: string) =>
+    void send(async (signal) => {
+      const next = await writePin(account, csrf, signal, {
+        action: "browse",
+        choice,
+      });
+      if (!signal.aborted) {
+        setPage(next);
+        setOffer(undefined);
+      }
+    });
+  // Initial discovery is explicit (opening this dialog), never a page-level
+  // inventory scan. Abort on unmount or a session change.
+  const initial = useRef(browse);
+  useEffect(() => {
+    let start: ReturnType<typeof setTimeout> | undefined;
+    if (kind === "add") start = setTimeout(() => initial.current(), 0);
+    return () => {
+      clearTimeout(start);
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [kind]);
+
+  const quote = (choice: string, name: string, child = false) =>
+    void send(async (signal) => {
+      const next = await writePin(account, csrf, signal, {
+        action: child ? "quote_child" : "quote",
+        choice,
+      });
+      if (!signal.aborted) setOffer({ name, quote: next });
+    });
+  const finish = (work: (signal: AbortSignal) => Promise<string | undefined>) =>
+    void send(async (signal) => {
+      const path = await work(signal);
+      if (!signal.aborted) onChanged(path);
+    }, true);
+
+  const title =
+    kind === "add"
+      ? words.add
+      : kind === "stop"
+        ? words.stopConfirm
+        : words.archiveConfirm;
+  let content: ReactNode;
+  let submit: ReactNode;
+  if (kind === "add") {
+    const selected = page?.selected;
+    content = offer ? (
+      <>
+        <h3>{offer.name}</h3>
+        <PinCost
+          words={words}
+          offer={offer.quote}
+          disabled={busy || checkRequired}
+          onChild={(choice, name) => quote(choice, name, true)}
+        />
+        <ControlButton
+          size="row"
+          variant="quiet"
+          isDisabled={busy || checkRequired}
+          onPress={() => browse()}
+          data-explain="microsoft-pin-browse"
+        >
+          {words.change}
+        </ControlButton>
+      </>
+    ) : (
+      <section
+        className="ig-pin-browser"
+        aria-label={words.folder}
+        aria-busy={busy}
+      >
+        {selected && <h3>{selected.name}</h3>}
+        {page?.limited && (
+          <ServiceFailureRow status="info" message={words.limited} />
+        )}
+        {page?.folders.length ? (
+          <ul>
+            {page.folders.map((folder) => (
+              <li key={folder.choice}>
+                <ControlButton
+                  size="row"
+                  variant="secondary"
+                  isDisabled={busy}
+                  onPress={() => browse(folder.choice)}
+                  data-explain="microsoft-pin-browse"
+                >
+                  <Icon name="folder" /> {folder.name}
+                </ControlButton>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          page && <p>{words.empty}</p>
+        )}
+        {(selected || !page || error === "changed") && (
+          <ControlButton
+            size="row"
+            variant="quiet"
+            isDisabled={busy}
+            onPress={() => browse()}
+            data-explain="microsoft-pin-browse"
+          >
+            {page ? words.libraries : words.retry}
+          </ControlButton>
+        )}
+      </section>
+    );
+    submit = offer
+      ? offer.quote.confirm && (
+          <ControlButton
+            size="page"
+            variant="primary"
+            isDisabled={busy || checkRequired}
+            onPress={() => {
+              const choice = offer.quote.confirm;
+              if (choice)
+                finish((signal) =>
+                  writePin(account, csrf, signal, {
+                    action: "confirm",
+                    choice,
+                  }),
+                );
+            }}
+            data-explain="microsoft-pin-confirm"
+          >
+            {words.pin}
+          </ControlButton>
+        )
+      : selected && (
+          <ControlButton
+            size="page"
+            variant="primary"
+            isDisabled={busy}
+            onPress={() => quote(selected.choice, selected.name)}
+            data-explain="microsoft-pin-browse"
+          >
+            {words.estimate}
+          </ControlButton>
+        );
+  } else if (kind === "stop") {
+    content = (
+      <>
+        <RadioGroup
+          label={words.row}
+          value={mode}
+          onChange={(v) => setMode(v === "remove" ? "remove" : "keep")}
+          disabled={busy || checkRequired}
+          options={[
+            { value: "keep", label: words.keep, description: words.keepHint },
+            {
+              value: "remove",
+              label: words.remove,
+              description: words.removeHint,
+            },
+          ]}
+        />
+        <p>{words.stopHelp}</p>
+      </>
+    );
+    submit = (
+      <ControlButton
+        size="page"
+        variant="danger"
+        isDisabled={busy || checkRequired}
+        onPress={() =>
+          finish((signal) =>
+            writePin(account, csrf, signal, {
+              action: "stop",
+              mode,
+              transaction: intent.transaction,
+            }),
+          )
+        }
+        data-explain="microsoft-pin-confirm"
+      >
+        {words.stopConfirm}
+      </ControlButton>
+    );
+  } else {
+    content = <p>{words.archiveHelp}</p>;
+    submit = (
+      <ControlButton
+        size="page"
+        variant="primary"
+        isDisabled={busy || checkRequired}
+        onPress={() =>
+          finish((signal) =>
+            writePin(account, csrf, signal, {
+              action: "archive",
+              transaction: intent.transaction,
+            }),
+          )
+        }
+        data-explain="microsoft-pin-confirm"
+      >
+        {words.archiveConfirm}
+      </ControlButton>
+    );
+  }
+  return (
+    <ModalOverlay
+      className="ah-overlay"
+      isOpen
+      isDismissable={!committing}
+      isKeyboardDismissDisabled={committing}
+      onOpenChange={(open) => {
+        if (!open && !committing) onClose();
+      }}
+    >
+      <Modal className="ah-modal ig-dlg">
+        <Dialog
+          className="ah-dialog"
+          data-testid={`microsoft-pin-${kind}-dialog`}
+        >
+          <div className="ig-flow ig-pin-flow">
+            <Heading slot="title">{title}</Heading>
+            {intent.kind !== "add" && intent.destination && (
+              <code className="ig-pin-path">{intent.destination}</code>
+            )}
+            {content}
+            {busy && (
+              <p role="status">
+                {kind === "add" && page?.selected && !committing
+                  ? words.counting
+                  : words.loading}
+              </p>
+            )}
+            {error && <PinFailure issue={error} words={words} />}
+            <div className="ah-dialog-actions">
+              <ControlButton
+                size="page"
+                variant="secondary"
+                isDisabled={committing}
+                onPress={onClose}
+                data-explain="microsoft-pin-browse"
+              >
+                {words.cancel}
+              </ControlButton>
+              {submit}
+            </div>
+          </div>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
+  );
+}
+
+function PinCost({
+  offer,
+  words,
+  disabled,
+  onChild,
+}: {
+  offer: PinOffer;
+  words: Words;
+  disabled: boolean;
+  onChild: (choice: string, name: string) => void;
+}) {
+  const fits = !!offer.confirm;
+  const space = words.space(bytes(offer.room), bytes(offer.additional));
+  return (
+    <div className="ig-pin-cost" data-testid="microsoft-pin-cost">
+      <p>
+        <strong>{words.size(bytes(offer.bytes))}</strong> ·{" "}
+        {words.files(formatNumber(offer.files))}
+      </p>
+      <div className="ig-bar" role="img" aria-label={space}>
+        <span
+          style={{
+            width: `${100 * Math.min(1, offer.additional / Math.max(offer.room, 1))}%`,
+          }}
+        />
+      </div>
+      <p>
+        {space}{" "}
+        {fits && words.after(bytes(Math.max(0, offer.room - offer.additional)))}
+      </p>
+      {fits ? (
+        <>
+          <code className="ig-pin-path">{offer.destination}</code>
+          <p>{words.runs}</p>
+          <p>{words.noReplace}</p>
+        </>
+      ) : (
+        <>
+          <ServiceFailureRow status="waiting" message={words.noFit} />
+          {!!offer.children?.length && (
+            <>
+              <p>{words.fitting}</p>
+              <ul>
+                {offer.children.map((child) => (
+                  <li key={child.choice}>
+                    <ControlButton
+                      size="row"
+                      variant="secondary"
+                      isDisabled={disabled}
+                      onPress={() => onChild(child.choice, child.name)}
+                      data-explain="microsoft-pin-browse"
+                    >
+                      {child.name}
+                    </ControlButton>
+                    <span className="ig-meta">
+                      {words.size(bytes(child.bytes))} ·{" "}
+                      {words.files(formatNumber(child.files))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

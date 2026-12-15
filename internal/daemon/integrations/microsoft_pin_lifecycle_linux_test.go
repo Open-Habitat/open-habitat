@@ -205,9 +205,16 @@ esac
 				observed, err = os.ReadFile(filepath.Join(state, microsoftPinObserved))
 				return err == nil
 			})
+			view, err := c.microsoftPinLifecycle(key)
+			if err != nil || view.Transaction == "" {
+				t.Fatalf("no stop transaction: %+v, %v", view, err)
+			}
+			if err := c.stopMicrosoftPin(t.Context(), key, microsoftPinStopRemove, "stale"); !errors.Is(err, errMicrosoftPinChanged) {
+				t.Fatalf("stale stop changed the pin: %v", err)
+			}
 			if name == "stop-restart" || name == "stop-disconnect" {
 				put("stop-offline", "", 0600)
-				if err := c.stopMicrosoftPin(t.Context(), key, microsoftPinStopRemove); err != nil {
+				if err := c.stopMicrosoftPin(t.Context(), key, microsoftPinStopRemove, view.Transaction); err != nil {
 					t.Fatal(err)
 				}
 				c.write.Lock()
@@ -260,7 +267,7 @@ esac
 				}
 				finish := func(mode microsoftPinStopMode) error {
 					t.Helper()
-					if err := c.stopMicrosoftPin(t.Context(), key, mode); err != nil {
+					if err := c.stopMicrosoftPin(t.Context(), key, mode, view.Transaction); err != nil {
 						t.Fatal(err)
 					}
 					c.write.Lock()

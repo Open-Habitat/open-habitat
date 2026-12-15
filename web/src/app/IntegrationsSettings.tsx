@@ -160,6 +160,7 @@ export function IntegrationsSettings({
   onNewWorkspace?: () => void;
 }) {
   const iprallyEnabled = useExperimentalFeature("iprally-connect");
+  const pinEnabled = useExperimentalFeature("microsoft-folder-pin");
   // An experimental provider stays out of sight, sign-in included, until
   // the person turns it on.
   const hidden = useCallback(
@@ -974,6 +975,7 @@ export function IntegrationsSettings({
       <IntegrationsOverview
         compact={compact}
         webSearch={search}
+        pinCSRF={webSearch && pinEnabled ? csrf : undefined}
         list={
           only || except || !iprallyEnabled
             ? {

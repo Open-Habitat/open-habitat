@@ -19,6 +19,7 @@ const (
 	integrationGitLabRepos  = "/api/v1/integrations/gitlab/repos"
 	integrationGitLabTokens = "/api/v1/integrations/gitlab/tokens"
 	integrationFiles        = "/api/v1/integrations/files"
+	integrationMicrosoftPin = "/api/v1/integrations/microsoft-pin"
 	// A Gitea or GitLab write carries at most an address and a token; its
 	// reply and the repository list are bounded far below the general proxy
 	// cap. GitLab's bounds are Gitea's.
@@ -44,6 +45,7 @@ func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 		integrationGitLabRepos:  {http.MethodGet: true},
 		integrationGitLabTokens: {http.MethodGet: true},
 		integrationFiles:        {http.MethodGet: true},
+		integrationMicrosoftPin: {http.MethodGet: true, http.MethodPost: true},
 	}
 	// The folder read takes a query: no parameters for the roots, a
 	// directory, or a directory and a folder in it. The daemon decides
@@ -56,6 +58,9 @@ func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == integrationLoginPath && r.Method == http.MethodGet {
 		query = query || a.exact(r, r.URL.Path, "provider")
 	}
+	if r.URL.Path == integrationMicrosoftPin && r.Method == http.MethodGet {
+		query = a.exact(r, r.URL.Path, "account")
+	}
 	if !allowed[r.URL.Path][r.Method] || !query {
 		safe(w, 400, "invalid_request")
 		return
@@ -64,6 +69,15 @@ func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 	// the framing, never parses, logs or keeps the body, and never calls the
 	// code host.
 	switch r.URL.Path {
+	case integrationMicrosoftPin:
+		if r.Method == http.MethodGet {
+			if r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
+				safe(w, 400, "invalid_request")
+				return
+			}
+			break
+		}
+		fallthrough
 	case integrationGiteaPath, integrationGitLabPath:
 		if r.ContentLength < 1 || r.ContentLength > giteaRequestLimit || len(r.TransferEncoding) != 0 || r.Header.Get("Content-Type") != "application/json" || len(r.Header.Values("Content-Type")) != 1 {
 			safe(w, 400, "invalid_request")

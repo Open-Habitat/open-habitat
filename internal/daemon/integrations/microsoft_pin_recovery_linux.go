@@ -11,12 +11,14 @@ import (
 // A status read never acquires the worker's lease, calls Graph or infers
 // convergence from a running job. Actions recheck under the lease.
 type microsoftPinLifecycleView struct {
-	Phase       string
-	Destination string
-	Archive     bool
-	Uncertain   bool
-	Issue       string
-	LastPass    time.Time
+	Phase       string    `json:"phase"`
+	Destination string    `json:"destination,omitempty"`
+	Archive     bool      `json:"archive"`
+	Uncertain   bool      `json:"uncertain"`
+	Issue       string    `json:"issue,omitempty"`
+	LastPass    time.Time `json:"last_pass,omitzero"`
+	Transaction string    `json:"transaction,omitempty"`
+	*microsoftPinPassSummary
 }
 
 func microsoftPinTerminalJob(job *microsoftPinJob) (error, bool) {
@@ -40,9 +42,9 @@ func microsoftPinStatusIssue(err error) string {
 		return "changed"
 	case errors.Is(err, errMicrosoftPinBinding):
 		return "connection"
-	case errors.Is(err, errMicrosoftPinRoom), errors.Is(err, unix.EDQUOT), errors.Is(err, unix.ENOSPC):
+	case errors.Is(err, errMicrosoftPinRoom), errors.Is(err, errMicrosoftPinRoomUnknown), errors.Is(err, unix.EDQUOT), errors.Is(err, unix.ENOSPC):
 		return "space"
-	case errors.Is(err, errMicrosoftPinStopPending):
+	case errors.Is(err, errMicrosoftPinStopPending), errors.Is(err, errMicrosoftPinStructurePending):
 		return "pending"
 	case errors.Is(err, errMicrosoftPinIncomplete), errors.Is(err, context.DeadlineExceeded):
 		return "retry"
@@ -158,7 +160,7 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 	}
 	if job != nil && !view.Archive {
 		if health := job.health.Load(); health != nil {
-			view.LastPass, view.Issue = health.lastPass, health.issue
+			view.LastPass, view.Issue, view.microsoftPinPassSummary = health.lastPass, health.issue, health.summary
 		}
 		if terminal {
 			view.Issue = microsoftPinStatusIssue(jobErr)
@@ -170,6 +172,12 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 	if !view.Uncertain && !errors.Is(err, unix.ENOENT) {
 		return view, err
 	}
+	if view.Archive || view.Phase == "published" || view.Phase == "stopping" {
+		view.Transaction, err = microsoftPinTransaction(state)
+		if err != nil {
+			return view, err
+		}
+	}
 	return view, nil
 }
 
@@ -177,7 +185,7 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 // its entire private state preserves every stage, read-back intent and copy;
 // it never resumes a stale job or touches the visible folder. The returned
 // path is for recovering local work, not a new pin source.
-func (c *Catalog) archiveMicrosoftPin(ctx context.Context, key string) (string, error) {
+func (c *Catalog) archiveMicrosoftPin(ctx context.Context, key, expected string) (string, error) {
 	c.write.Lock()
 	defer c.write.Unlock()
 	if c.stopping || !validMicrosoftName(key) || !c.pinPolicy.configured() {
@@ -199,6 +207,9 @@ func (c *Catalog) archiveMicrosoftPin(ctx context.Context, key string) (string, 
 		return "", err
 	}
 	defer unix.Close(state)
+	if err := microsoftPinCheckTransaction(home, state, key, expected); err != nil {
+		return "", err
+	}
 	job := c.pinJobs[key]
 	view, err := microsoftPinReadLifecycle(key, home, state, job)
 	if err != nil {

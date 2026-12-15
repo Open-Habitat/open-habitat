@@ -151,6 +151,7 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc(integrationGitLabRepos, s.auth.integrations)
 		mux.HandleFunc(integrationGitLabTokens, s.auth.integrations)
 		mux.HandleFunc(integrationFiles, s.auth.integrations)
+		mux.HandleFunc(integrationMicrosoftPin, s.auth.integrations)
 		mux.HandleFunc(editorPath, s.auth.editorStatus)
 		mux.HandleFunc(editorOpenPath, s.auth.editorOpen)
 		mux.HandleFunc(editorStopPath, s.auth.editorStop)

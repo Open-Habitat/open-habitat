@@ -161,7 +161,7 @@ func (m *microsoft) microsoftPinObserve(ctx context.Context, env Env, key string
 
 // Called after atomic publication with the same lease and cancellation fence
 // as the initial copy. A checkpoint is pending work, not a caught-up claim.
-func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p microsoftPinConfirmation, policy microsoftPinQuotaPolicy, home, state int, report func(error)) error {
+func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p microsoftPinConfirmation, policy microsoftPinQuotaPolicy, home, state int, report func(error, *microsoftPinPassSummary)) error {
 	j, err := microsoftPinReadJournal(state)
 	if err != nil {
 		return err
@@ -172,8 +172,9 @@ func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p
 	}
 	retry := microsoftPinObserveInterval
 	for {
-		err := m.microsoftPinReadPass(ctx, env, key, p, policy, home, state, j, &previous)
-		report(err)
+		var summary microsoftPinPassSummary
+		err := m.microsoftPinReadPass(ctx, env, key, p, policy, home, state, j, &previous, &summary)
+		report(err, &summary)
 		delay, nextRetry := microsoftPinObserveDelay(err, retry)
 		if delay == 0 {
 			return err
@@ -190,7 +191,7 @@ func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p
 }
 
 func (m *microsoft) microsoftPinReadPass(ctx context.Context, env Env, key string, p microsoftPinConfirmation,
-	policy microsoftPinQuotaPolicy, home, state int, j microsoftPinCopyJournal, previous *microsoftPinObservation) error {
+	policy microsoftPinQuotaPolicy, home, state int, j microsoftPinCopyJournal, previous *microsoftPinObservation, summary *microsoftPinPassSummary) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -226,7 +227,7 @@ func (m *microsoft) microsoftPinReadPass(ctx context.Context, env Env, key strin
 		return microsoftPinAtSameDir(home, "cloud", cloud, 0o022) && microsoftPinAtSameDir(cloud, destination, published, 0o077) &&
 			microsoftPinAtSameDir(home, microsoftPinStateRel(key), state, 0o077) && microsoftPinHasNonce(published, j.Nonce)
 	}
-	return microsoftPinReconcile(ctx, published, state, j, observe, anchored, space, func(ctx context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
+	return microsoftPinReconcile(ctx, published, state, j, summary, observe, anchored, space, func(ctx context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
 		return m.microsoftPinDownload(ctx, env, key, p.binding(), item, w)
 	}, func(ctx context.Context, c microsoftPinCreation, r io.Reader, beforeSend func() error) (microsoftPinCopyEntry, error) {
 		return m.microsoftPinSendCreate(ctx, env, key, p.binding(), c, r, beforeSend)

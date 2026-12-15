@@ -361,6 +361,18 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Let the agent title the conversation",
         desc: "The agent titles the conversation without a separate model call.",
       },
+      "conversation-handoff": {
+        label: "Conversation handoff",
+        desc: "Your agent can prepare the next phase in a fresh conversation in the same workspace.",
+      },
+      "microsoft-folder-pin": {
+        label: "Microsoft folder on the server",
+        desc: "Keep one OneDrive or SharePoint folder on the server.",
+      },
+      "server-update-bell": {
+        label: "New server releases",
+        desc: "Get a notice when a newer Open Habitat release is found.",
+      },
     },
   },
   palvelin: {

@@ -1,0 +1,147 @@
+# text/microsoftPin.ts
+
+Generated from web/src/text/microsoftPin.ts; do not edit.
+
+```tsx
+import { catalog } from "../i18n";
+
+export const microsoftPinText = catalog(
+  {
+    row: "Kansio palvelimella",
+    none: "Ei kiinnitettyä kansiota",
+    add: "Lisää kansio…",
+    stop: "Lopeta…",
+    retryStop: "Yritä lopettaa uudelleen…",
+    archive: "Arkistoi…",
+    close: "Sulje",
+    cancel: "Peruuta",
+    folder: "Kansio",
+    libraries: "Takaisin kirjastoihin",
+    change: "Valitse toinen kansio",
+    empty: "Ei alikansioita.",
+    limited: "Kaikkia SharePoint-kirjastoja ei voitu näyttää.",
+    counting: "Lasketaan tilantarvetta…",
+    estimate: "Tarkista tilantarve",
+    files: (n: string) => `${n} tiedostoa`,
+    size: (size: string) => `Tiedostojen koko: ${size}`,
+    space: (room: string, need: string) =>
+      `Vapaana ${room}, tarvitaan ${need}.`,
+    after: (room: string) => `Kopioinnin jälkeen vapaana noin ${room}.`,
+    noFit: "Koko kansio ei mahdu. Mitään ei kopioida.",
+    fitting: "Nämä alikansiot mahtuvat erikseen:",
+    pin: "Pidä kansio palvelimella",
+    runs: "Kansio päivittyy myös selaimen ollessa kiinni. Suoraan tähän kansioon palvelimella luodut uudet tiedostot viedään automaattisesti Microsoftiin. Paikallinen poisto ei poista pilven tiedostoa.",
+    noReplace:
+      "Muokattu kopio pidetään erillään. Pilvessä olevaa tiedostoa ei korvata tässä kokeilussa.",
+    keep: "Jätä tiedostot palvelimelle",
+    keepHint: "Kopio jää nykyiseen paikkaansa eikä enää päivity.",
+    remove: "Siirrä paikallinen kopio sivuun",
+    removeHint:
+      "Kopio poistuu käytöstä, mutta säilyy palautusta varten ja vie edelleen tilaa.",
+    stopConfirm: "Lopeta synkronointi",
+    stopHelp:
+      "Uudet tiedostot yritetään viedä ensin. Pilvestä ei poisteta eikä korvata mitään.",
+    archiveHelp:
+      "Arkistoi synkronoinnin tiedot ja palautettavat kopiot. Voit sen jälkeen valita uuden kansion.",
+    archiveConfirm: "Arkistoi synkronoinnin tiedot",
+    archived: "Arkisto palvelimella",
+    loading: "Tarkistetaan…",
+    copying: "Kopioidaan…",
+    waiting: "Kopiointi odottaa",
+    waitingHelp: "Kesken jääneen kopioinnin jatkaminen ei vielä onnistu tästä.",
+    recoveryUnavailable:
+      "Erillisten kopioiden palautus ei vielä onnistu tästä.",
+    retry: "Tarkista uudelleen",
+    published: "Kopio palvelimella",
+    current: "Ajan tasalla",
+    stopping: "Lopetetaan…",
+    stopped: "Synkronointi lopetettu",
+    retired: "Synkronointi ei ole enää käytössä",
+    invalidated: "Kansio muuttui ennen kopiointia",
+    pending: (n: string) => `Viime tarkistuksessa kesken: ${n}`,
+    separate: (n: string) => `Havaitut erilleen tallennetut muokkaukset: ${n}`,
+    countsUnknown:
+      "Keskeneräisten ja erillisten tiedostojen määrää ei vielä tiedetä.",
+    lastPass: (at: string) => `Viime tarkistus: ${at}`,
+    faults: {
+      uncertain: "Ei vielä tiedetä, tallentuiko uusi tiedosto pilveen.",
+      changed: "Kansio tai valinta muuttui. Aloita valinta uudelleen.",
+      connection:
+        "Microsoft-yhteys tai tiedostojen käyttöoikeus ei ole käytettävissä.",
+      space: "Tilaa ei ole riittävästi tai vapaata tilaa ei voitu tarkistaa.",
+      pending: "Muutoksia jäi odottamaan.",
+      retry: "Tarkistus ei valmistunut. Yritä uudelleen myöhemmin.",
+      attention:
+        "Toiminto ei valmistunut. Tarkista kansion tila ennen uutta yritystä.",
+    },
+  },
+  {
+    row: "Folder on the server",
+    none: "No pinned folder",
+    add: "Add folder…",
+    stop: "Stop…",
+    retryStop: "Try stopping again…",
+    archive: "Archive…",
+    close: "Close",
+    cancel: "Cancel",
+    folder: "Folder",
+    libraries: "Back to libraries",
+    change: "Choose another folder",
+    empty: "No subfolders.",
+    limited: "Some SharePoint libraries could not be shown.",
+    counting: "Calculating space needed…",
+    estimate: "Check space needed",
+    files: (n: string) => `${n} files`,
+    size: (size: string) => `File size: ${size}`,
+    space: (room: string, need: string) => `${room} free, ${need} needed.`,
+    after: (room: string) => `About ${room} free after copying.`,
+    noFit: "The whole folder won’t fit. Nothing will be copied.",
+    fitting: "These subfolders fit on their own:",
+    pin: "Keep folder on the server",
+    runs: "The folder stays in sync even when the browser is closed. New files created directly in this server folder are uploaded to Microsoft automatically. Deleting a local file does not delete the cloud copy.",
+    noReplace:
+      "The edited copy is kept separate. This experiment does not replace existing cloud files.",
+    keep: "Keep the files on the server",
+    keepHint: "The copy stays where it is and stops syncing.",
+    remove: "Move the local copy out of use",
+    removeHint: "The copy is set aside for recovery and still takes up space.",
+    stopConfirm: "Stop syncing",
+    stopHelp:
+      "Sync tries to upload new files first. It won’t delete or replace anything in the cloud.",
+    archiveHelp:
+      "Archive the sync records and recoverable copies. You can then choose a new folder.",
+    archiveConfirm: "Archive sync records",
+    archived: "Archive on the server",
+    loading: "Checking…",
+    copying: "Copying…",
+    waiting: "Copy waiting",
+    waitingHelp: "Resuming an interrupted copy is not available here yet.",
+    recoveryUnavailable:
+      "Recovering separate copies is not available here yet.",
+    retry: "Check again",
+    published: "Copy on the server",
+    current: "Up to date",
+    stopping: "Stopping…",
+    stopped: "Sync stopped",
+    retired: "No longer syncing",
+    invalidated: "Folder changed before copying",
+    pending: (n: string) => `Pending at last check: ${n}`,
+    separate: (n: string) => `Known edits saved separately: ${n}`,
+    countsUnknown: "Pending and separate file counts are not available yet.",
+    lastPass: (at: string) => `Last checked: ${at}`,
+    faults: {
+      uncertain:
+        "It’s not yet clear whether the new file was saved to the cloud.",
+      changed: "The folder or selection changed. Start the selection again.",
+      connection: "The Microsoft connection or file access is unavailable.",
+      space:
+        "There isn’t enough room or the available space couldn’t be checked.",
+      pending: "Some changes are still pending.",
+      retry: "The check didn’t finish. Try again later.",
+      attention:
+        "The action didn’t finish. Check the folder status before trying again.",
+    },
+  },
+);
+
+```

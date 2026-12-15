@@ -136,21 +136,21 @@ type microsoftPinHealth struct {
 	// must not be used as evidence that the files are all up to date.
 	lastPass time.Time
 	issue    string
+	summary  *microsoftPinPassSummary
 }
 
-func (job *microsoftPinJob) recordPass(err error) {
+func (job *microsoftPinJob) recordPass(err error, summary *microsoftPinPassSummary) {
 	health := microsoftPinHealth{issue: microsoftPinStatusIssue(err)}
 	if prior := job.health.Load(); prior != nil {
 		health.lastPass = prior.lastPass
 	}
-	if err == nil {
-		health.lastPass = time.Now()
+	if err == nil && summary != nil {
+		health.lastPass, health.summary = time.Now(), summary
 	}
 	job.health.Store(&health)
 }
 
 // startMicrosoftPin accepts only a previously resolved, server-owned quote.
-// The catalog has no public caller until the complete experiment is ready.
 func (c *Catalog) startMicrosoftPin(ctx context.Context, q microsoftPinQuote) error {
 	c.write.Lock()
 	defer c.write.Unlock()
@@ -292,7 +292,7 @@ func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed mic
 				}
 			}
 			if job.err != nil {
-				job.recordPass(job.err)
+				job.recordPass(job.err, nil)
 			}
 			if job.err == nil || ctx.Err() != nil || errors.Is(job.err, errMicrosoftPinCreateUncertain) ||
 				(!errors.Is(job.err, errMicrosoftPinIncomplete) && !errors.Is(job.err, context.DeadlineExceeded)) {

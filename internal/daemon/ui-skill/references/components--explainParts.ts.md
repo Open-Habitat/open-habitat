@@ -455,7 +455,10 @@ export const parts: Record<CardId, Part> = {
   K16: { kind: "once", sel: '[data-testid="output-wrap"]' },
   K17: { kind: "info", sel: '[data-testid="turn-progress"]' },
   K18: { kind: "once", sel: '[data-testid="turn-work-toggle"]' },
-  K19: { kind: "once", sel: '[data-testid="conversation-recheck"]' },
+  K19: {
+    kind: "once",
+    sel: '[data-testid="conversation-recheck"], [data-testid="details-recheck"]',
+  },
   K26: { kind: "info", sel: '[data-testid="conversation-weight"]' },
   K27: { kind: "nav", sel: '[data-testid="conversation-weight-new"]' },
   K28: { kind: "once", sel: '[data-testid="conversation-weight-dismiss"]' },
@@ -1079,6 +1082,9 @@ export const parts: Record<CardId, Part> = {
   MP10: { kind: "info", sel: '[data-testid="shared-strip"]' },
   MP11: { kind: "once", sel: '[data-testid="shared-join"]' },
   MP12: { kind: "once", sel: '[data-testid="shared-stop"]' },
+  FP01: { kind: "panel", sel: '[data-explain="microsoft-pin"]', opens: true },
+  FP02: { kind: "nav", sel: '[data-explain="microsoft-pin-browse"]' },
+  FP03: { kind: "once", sel: '[data-explain="microsoft-pin-confirm"]' },
   M25: {
     kind: "info",
     sel: '[data-testid="version-value"], [data-testid="bundle-state"]',
@@ -1091,6 +1097,7 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "FP03",
   "Y28",
   "Y29",
   "Y30",

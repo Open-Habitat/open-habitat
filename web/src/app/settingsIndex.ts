@@ -762,6 +762,12 @@ export const settingsSections = [
         desc: "Agentti voi ehdottaa seuraavaa työvaihetta uudessa keskustelussa samassa työtilassa.",
       },
       {
+        id: "microsoft-folder-pin",
+        label: "Microsoft-kansio palvelimella",
+        kw: ["onedrive", "sharepoint", "kansio", "folder", "pin"],
+        desc: "Pidä yksi OneDrive- tai SharePoint-kansio palvelimella.",
+      },
+      {
         id: "server-update-bell",
         label: "Palvelimen uudet julkaisut",
         kw: [

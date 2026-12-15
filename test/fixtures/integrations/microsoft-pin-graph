@@ -1,0 +1,38 @@
+#!/bin/sh
+# Synthetic Graph replies at the native adapter boundary. No network.
+set -eu
+local_id=00000000-0000-4000-8000-0000000000f1
+[ -f "$MS365_MCP_TOKEN_CACHE_PATH" ]
+[ "$MS365_MCP_EXPECTED_HOME_ACCOUNT_ID" = "$local_id.$MS365_MCP_TENANT_ID" ]
+case "$1" in
+verify)
+  cat >/dev/null
+  printf '%s\n' '{"state":"ok","scopes":["User.Read","Files.ReadWrite.All","Sites.ReadWrite.All"]}' ;;
+pin-libraries)
+  cat >/dev/null
+  printf '{"state":"ok","local_account_id":"%s","choices":[{"id":"drive","name":"Documents","service":"sharepoint"}]}\n' "$local_id" ;;
+pin-browse)
+  request=$(cat)
+  case "$request" in
+    *'"folder_id":"selected"'*) choices='[]' ;;
+    *'"drive_id":"drive"'*) choices='[{"id":"selected","name":"Project files"}]' ;;
+    *) exit 1 ;;
+  esac
+  printf '{"state":"ok","local_account_id":"%s","choices":%s}\n' "$local_id" "$choices" ;;
+pin-inventory)
+  request=$(cat)
+  case "$request" in *'"drive_id":"drive"'*) ;; *) exit 1 ;; esac
+  case "$request" in
+    *'"delta_link"'*) records='[]' ;;
+    *) records='[{"id":"root","kind":2},{"id":"selected","parent_id":"root","kind":2},{"id":"file","parent_id":"selected","kind":1,"name":"Example.txt","etag":"v1","size":3}]' ;;
+  esac
+  printf '{"state":"ok","local_account_id":"%s","root_id":"root","delta_link":"https://graph.microsoft.com/v1.0/drives/drive/root/delta?token=finished","records":%s}\n' "$local_id" "$records" ;;
+pin-download)
+  IFS= read -r request
+  case "$request" in *'"item_id":"file"'*) ;; *) exit 1 ;; esac
+  printf 'READY\n'
+  IFS= read -r response
+  [ "$response" = GO ]
+  printf 'DATA\nxyzOK\n' ;;
+*) exit 1 ;;
+esac

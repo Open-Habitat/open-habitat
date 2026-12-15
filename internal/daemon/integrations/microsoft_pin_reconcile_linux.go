@@ -13,7 +13,7 @@ import (
 
 // Apply complete cloud observations without adopting unknown local files.
 // Displaced inodes stay in recovery; local unlinks never become cloud writes.
-func microsoftPinReconcile(ctx context.Context, live, state int, j microsoftPinCopyJournal,
+func microsoftPinReconcile(ctx context.Context, live, state int, j microsoftPinCopyJournal, summary *microsoftPinPassSummary,
 	observe func(context.Context) (microsoftPinObservation, error), anchored func() bool,
 	space func() (uint64, uint64, error), download microsoftPinReadFile, create microsoftPinSendCreation) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
@@ -97,6 +97,9 @@ func microsoftPinReconcile(ctx context.Context, live, state int, j microsoftPinC
 	commonFiles, err := microsoftPinCommonFiles(state, j, stateEntries)
 	if err != nil {
 		return err
+	}
+	if summary != nil {
+		*summary = microsoftPinSummarize(obs, local, commonFiles, retained)
 	}
 	var root unix.Stat_t
 	if err := unix.Fstat(live, &root); err != nil {

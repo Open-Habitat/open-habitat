@@ -337,15 +337,18 @@ export function RadioGroup<T extends string>({
   value,
   options,
   onChange,
+  disabled,
 }: {
   label: string;
   value: T;
   options: Option<T>[];
   onChange: (value: T) => void;
+  disabled?: boolean;
 }) {
   return (
     <AriaRadioGroup
       className="ah-radio-group"
+      isDisabled={disabled}
       aria-label={label}
       value={value}
       onChange={(next) => onChange(next as T)}

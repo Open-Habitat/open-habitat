@@ -423,7 +423,7 @@ esac
 				t.Fatal(err)
 			}
 			var obs microsoftPinObservation
-			if err := m.microsoftPinReadPass(ctx, env, key, microsoftPinConfirm(q), microsoftPinSharedDisk, home, state, j, &obs); err != nil {
+			if err := m.microsoftPinReadPass(ctx, env, key, microsoftPinConfirm(q), microsoftPinSharedDisk, home, state, j, &obs, nil); err != nil {
 				t.Fatal(err)
 			}
 			common, err := microsoftPinReadRefresh(state, microsoftPinCommonName("file"), j.Nonce)

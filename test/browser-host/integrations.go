@@ -89,7 +89,7 @@ func (c *integrationControl) set(q url.Values) bool {
 	return true
 }
 
-func fixtureIntegrations(home, repoRoot, self string, gitea *giteafake.Server, gitlab *gitlabfake.Server, extra ...integrations.Option) (*integrations.Catalog, daemon.Forges) {
+func fixtureIntegrations(home, repoRoot, self string, gitea *giteafake.Server, gitlab *gitlabfake.Server, nativePin bool, extra ...integrations.Option) (*integrations.Catalog, daemon.Forges) {
 	tools := map[string]string{"himalaya": filepath.Join(repoRoot, "test/fixtures/integrations/himalaya"), "curl": filepath.Join(repoRoot, "test/fixtures/integrations/curl"), "pi": filepath.Join(repoRoot, "test/fixtures/integrations/pi-mcp")}
 	rclone := filepath.Join(repoRoot, "test/fixtures/integrations/rclone")
 	env := integrations.Env{Home: home, FixtureTools: true,
@@ -104,6 +104,9 @@ func fixtureIntegrations(home, repoRoot, self string, gitea *giteafake.Server, g
 			// glab likewise while /fixture/gitlab has enabled it.
 			if gitlabEnabled.Load() {
 				c.Tools["glab"] = "/usr/bin/true"
+			}
+			if nativePin {
+				c = microsoftPinFixtureConfig(c, repoRoot)
 			}
 			return c, nil
 		},
@@ -135,6 +138,19 @@ func fixtureIntegrations(home, repoRoot, self string, gitea *giteafake.Server, g
 	opts := []integrations.Option{integrations.WithQuota(room), integrations.WithTrash(func(rel string) error {
 		return daemon.TrashCloudDirectory(home, rel)
 	})}
+	if nativePin {
+		if err := seedMicrosoftPinFixture(home, self); err != nil {
+			panic(err)
+		}
+		env.Relay = self
+		entries = slices.DeleteFunc(entries, func(e integrations.Entry) bool { return e.Provider() == integrations.Microsoft })
+		for _, entry := range integrations.Production() {
+			if entry.Provider() == integrations.Microsoft {
+				entries = append(entries, entry)
+			}
+		}
+		opts = append(opts, integrations.WithMicrosoftPinFixtureStorage())
+	}
 	if adapter != nil {
 		opts = append(opts, integrations.WithGitea(adapter))
 	}
