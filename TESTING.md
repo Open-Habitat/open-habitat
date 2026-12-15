@@ -1001,8 +1001,11 @@ refreshes under the home-account pin, and a store holding a second account
 fails closed. It also runs the
 adapter's `verify` over the same store: a working grant, asked of the tenant
 even with a cached access token, reads `ok` and persists its rotation, tenant refusals by error code read `refused` or `outside_tenant`,
-and an outage, a 503 or a failing Graph read `unreachable`. No fixture endpoint
-override exists in the production helper.
+and an outage, a 503 or a failing Graph read `unreachable`. The same test exercises optional `Mail.Read.Shared` through
+synthetic Entra and the pinned Graph client: the grant is required only for
+shared reads, the four named operations are GETs, and a denied mailbox never
+falls back to `/me`. No fixture endpoint override exists in the production
+helper.
 
 Set `OH_TEST_MICROSOFT_RUNTIME` to that disposable `payload/runtime` directory and
 `OH_TEST_RCLONE` to the pinned **1.76.0** executable, then run
@@ -1019,14 +1022,18 @@ starts the pinned server with each level's registration arguments and checks
 that it offers the file search and read tools and none that write, requests
 only permissions the level's application holds (the build's scope patch), and
 keeps the Outlook tool set of the earlier presets, and that every tool a
-level offers sits in one of the five Microsoft areas. It needs no network and
-proves nothing about Microsoft's answers.
+level offers sits in a Microsoft area. It checks that only the four reviewed
+shared-mail reads are offered with `Mail.Read.Shared`, and none otherwise. It
+needs no network and proves nothing about Microsoft's answers.
 
 The one Microsoft process per person (`internal/msmcp`) is tested through the
 production socket with the test binary standing in for the native server:
 one start under twenty concurrent connections, area filtering, per-client ids,
 progress and cancellation, account switches that drain and reap with no
 overlap, no replay after a crash, spoofed hellos and the endpoint's privacy.
+Shared-mail reads are tested through that socket for area, grant and explicit
+mailbox checks on discovery and dispatch, including a second account with no
+shared grant.
 Guarded calls (sends, deletes, sharing) run only for a relay whose parent the
 daemon accepts as a conversation's Pi: a real child relay is accepted, the same
 relay under a shell and a worker-like peer are refused before the native

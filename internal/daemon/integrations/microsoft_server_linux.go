@@ -440,6 +440,9 @@ func writePiServers(ctx context.Context, env Env, kind string, root, servers map
 // all six, so the connection gains its other areas under the same names
 // once a sign-in finds a mailbox, or a grant Teams.
 func microsoftRegister(ctx context.Context, env Env, app MicrosoftApp, address, allowed string, pin microsoftPin, filesOnly, guestTeams bool) error {
+	if filesOnly {
+		allowed = microsoftWithoutSharedMail(allowed)
+	}
 	if env.Relay == "" || !filepath.IsAbs(env.Relay) || !validMicrosoftAccount(address) || !pin.valid() {
 		return ToolFailed
 	}
@@ -556,13 +559,17 @@ func microsoftBinding(env Env, account string) (msmcp.Binding, error) {
 	if _, _, reason, ok := microsoftAccountApp(env, account, microsoftNative{mcpClient: app.ClientID, mcpTenant: app.TenantID}); !ok || reason != "" {
 		return msmcp.Binding{}, AccountMismatch
 	}
+	if s.areas["mail"] == "" {
+		allowed = microsoftWithoutSharedMail(allowed)
+	}
+	sharedMail := microsoftGranted(strings.Fields(allowed))[msmcp.SharedMailScope]
 	cmd, ok := microsoftMCPCommand(env, app, rel, allowed, pin)
 	if !ok {
 		return msmcp.Binding{}, ToolFailed
 	}
 	full := append(append([]string{"HOME=" + env.Home, "PATH=/usr/bin:/bin", "LANG=C.UTF-8"}, cmd.Env...), extraToolEnv...)
 	key, _ := json.Marshal([]any{account, cmd.Path, cmd.Args, cmd.Env})
-	return msmcp.Binding{Account: account, Key: string(key), Path: cmd.Path, Args: cmd.Args, Env: full, Dir: env.Home}, nil
+	return msmcp.Binding{Account: account, Key: string(key), Path: cmd.Path, Args: cmd.Args, Env: full, Dir: env.Home, SharedMail: sharedMail}, nil
 }
 
 // microsoftNamedOf are the named connections with entries whose address is
@@ -647,9 +654,13 @@ func sameEnv(a, b map[string]string) bool {
 	return true
 }
 
+func microsoftWithoutSharedMail(allowed string) string {
+	return strings.Join(slices.DeleteFunc(strings.Fields(allowed), func(scope string) bool { return scope == msmcp.SharedMailScope }), " ")
+}
+
 // microsoftAllowedValid admits only the scopes microsoftAllowed writes.
 func microsoftAllowedValid(allowed string) bool {
-	known := map[string]bool{"User.Read": true}
+	known := map[string]bool{"User.Read": true, msmcp.SharedMailScope: true}
 	for _, s := range []string{"Mail.ReadWrite", "Mail.Read", "Mail.Send", "Calendars.ReadWrite", "Calendars.Read", "Contacts.ReadWrite", "Contacts.Read", "Files.ReadWrite.All", "Files.Read.All", "Sites.ReadWrite.All", "Sites.Read.All"} {
 		known[s] = true
 	}

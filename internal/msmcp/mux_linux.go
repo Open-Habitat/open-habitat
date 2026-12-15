@@ -33,6 +33,8 @@ type Binding struct {
 	Args    []string
 	Env     []string // the child's whole environment
 	Dir     string
+	// SharedMail requires the mail area and an explicit delegated read grant.
+	SharedMail bool
 }
 
 // Resolver turns an account into its binding, or refuses it. It is

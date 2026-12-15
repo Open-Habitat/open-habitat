@@ -271,7 +271,7 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 		}
 		c.reply(id, result)
 	case "tools/list":
-		c.reply(id, map[string]any{"tools": c.filter(m)})
+		c.reply(id, map[string]any{"tools": c.filter(m, b)})
 	case "tools/call":
 		// Keys are matched exactly and the native server gets the object
 		// re-encoded from what was checked: a struct would also take "Name"
@@ -279,7 +279,21 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 		// the filter judge one tool while the server runs another.
 		var p map[string]json.RawMessage
 		var name string
-		if json.Unmarshal(params, &p) != nil || p == nil || json.Unmarshal(p["name"], &name) != nil || !c.area[name] || !m.offers(name) {
+		if json.Unmarshal(params, &p) != nil || p == nil || json.Unmarshal(p["name"], &name) != nil || !c.area[name] {
+			c.errorReply(id, errUnknownTool)
+			return
+		}
+		if slices.Contains(SharedMailTools, name) {
+			if !b.SharedMail {
+				c.errorReply(id, &rpcError{-32000, "Shared mailbox reads require a mail-enabled Microsoft connection with delegated Mail.Read.Shared. Ask the organisation administrator about consent, then reconnect. Do not substitute personal mail."})
+				return
+			}
+			if !validSharedMailTarget(name, p["arguments"]) {
+				c.errorReply(id, &rpcError{-32602, "Name the shared mailbox by its Microsoft 365 address or object ID (userId) and supply the folder or message ID where required."})
+				return
+			}
+		}
+		if !m.offers(name) {
 			c.errorReply(id, errUnknownTool)
 			return
 		}
@@ -310,10 +324,10 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 
 // filter is the area's part of the listing: the server already left out
 // what the account's level cannot run, and no area holds a sign-in tool.
-func (c *client) filter(m *meta) []json.RawMessage {
+func (c *client) filter(m *meta, b Binding) []json.RawMessage {
 	out := []json.RawMessage{}
 	for i, name := range m.names {
-		if c.area[name] {
+		if c.area[name] && (b.SharedMail || !slices.Contains(SharedMailTools, name)) {
 			out = append(out, m.tools[i])
 		}
 	}

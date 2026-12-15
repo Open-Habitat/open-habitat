@@ -384,7 +384,13 @@ func (m *microsoft) Align(ctx context.Context, env Env, key string, stop func())
 	switch state, scopes := microsoftVerify(ctx, env, key, false); state {
 	case "ok":
 		if len(scopes) > 0 {
-			allowed = microsoftAllowed(microsoftGranted(scopes))
+			granted := microsoftGranted(scopes)
+			// An upgrade may align an old tool list, but only a sign-in
+			// opts an existing connection into shared mail.
+			if !microsoftGranted(strings.Fields(n.mcpAllowed))[msmcp.SharedMailScope] {
+				delete(granted, msmcp.SharedMailScope)
+			}
+			allowed = microsoftAllowed(granted)
 		}
 	case "refused", "outside_tenant":
 	default:

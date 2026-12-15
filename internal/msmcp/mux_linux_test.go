@@ -49,7 +49,7 @@ func appendLine(path, line string) {
 	}
 }
 
-var fakeTools = []string{"list-folder-files", "search-query", "delete-mail-folder", "send-mail", "list-mail-folders", "send-chat-message", "login", "list-accounts"}
+var fakeTools = slices.Concat([]string{"list-folder-files", "search-query", "delete-mail-folder", "send-mail", "list-mail-folders", "send-chat-message", "login", "list-accounts", "send-shared-mailbox-mail"}, SharedMailTools)
 
 func fakeServer(dir string) {
 	account := os.Getenv("FAKE_ACCOUNT")
@@ -192,7 +192,7 @@ func startHarness(t *testing.T, opt Options) *harness {
 		if !ok {
 			return Binding{}, errors.New("unknown account")
 		}
-		return Binding{Account: account, Key: account + "\x00" + extra, Path: exe, Env: []string{"FAKE_MCP_DIR=" + dir, "FAKE_ACCOUNT=" + account + extra, "PATH=/usr/bin:/bin"}, Dir: dir}, nil
+		return Binding{Account: account, Key: account + "\x00" + extra, Path: exe, Env: []string{"FAKE_MCP_DIR=" + dir, "FAKE_ACCOUNT=" + account + extra, "PATH=/usr/bin:/bin"}, Dir: dir, SharedMail: extra == "-shared"}, nil
 	}
 	if opt.Stop == 0 {
 		opt.Stop = 300 * time.Millisecond
@@ -408,6 +408,69 @@ func TestOneChildFilteredAreas(t *testing.T) {
 	admin := h.dial("a@example.test", "admin")
 	if got := text(t, admin.call("s", "delete-mail-folder", map[string]any{})); got != "a@example.test:delete-mail-folder:" {
 		t.Fatalf("admin call: %q", got)
+	}
+}
+
+func TestSharedMailboxRequiresGrantAreaAndTarget(t *testing.T) {
+	h := newHarness(t, Options{})
+	const account = "a@example.test"
+	const folders = "list-shared-mailbox-folders"
+	mail := h.dial(account, "mail")
+	mail.request(1, "tools/list", nil)
+	if names := toolNames(t, mail.next(5*time.Second)); slices.Contains(names, folders) || !slices.Contains(names, "list-mail-folders") {
+		t.Fatalf("personal-only surface: %v", names)
+	}
+	target := map[string]any{"userId": "dispatch@example.test"}
+	if got := errMessage(mail.call(2, folders, target)); !strings.Contains(got, SharedMailScope) {
+		t.Fatalf("missing grant: %q", got)
+	}
+	h.mu.Lock()
+	h.accounts[account] = "-shared"
+	h.mu.Unlock()
+	mail.request(3, "tools/list", nil)
+	names := toolNames(t, mail.next(5*time.Second))
+	for _, name := range SharedMailTools {
+		if !slices.Contains(names, name) {
+			t.Errorf("shared mail surface missing %s: %v", name, names)
+		}
+	}
+	if slices.Contains(names, "send-shared-mailbox-mail") {
+		t.Fatal("shared send appeared")
+	}
+	admin := h.dial(account, "admin")
+	admin.request(1, "tools/list", nil)
+	if slices.Contains(toolNames(t, admin.next(5*time.Second)), folders) {
+		t.Fatal("shared read listed in admin area")
+	}
+	for _, response := range []map[string]json.RawMessage{
+		admin.call(2, folders, target),
+		mail.call(4, "send-shared-mailbox-mail", target),
+	} {
+		if errMessage(response) != errUnknownTool.Message {
+			t.Fatalf("wrong area or shared send dispatched: %v", response)
+		}
+	}
+	for i, args := range []map[string]any{
+		{}, {"userId": "me"}, {"userId": []string{"dispatch@example.test"}},
+		{"userId": "dispatch@example.test", "user-id": "other@example.test"},
+		{"userId": "dispatch@example.test", "mailFolderId": ".."},
+	} {
+		if got := errMessage(mail.call(10+i, folders, args)); !strings.Contains(got, "Name the shared mailbox") {
+			t.Fatalf("invalid target accepted: %v: %q", args, got)
+		}
+	}
+	if got := errMessage(mail.call(20, "list-shared-mailbox-folder-messages", target)); !strings.Contains(got, "folder or message ID") {
+		t.Fatalf("missing folder accepted: %q", got)
+	}
+	if got := text(t, mail.call(21, folders, target)); got != "a@example.test-shared:"+folders+":" {
+		t.Fatalf("shared read: %q", got)
+	}
+	other := h.dial("b@example.test", "mail")
+	if got := errMessage(other.call(1, folders, target)); !strings.Contains(got, SharedMailScope) {
+		t.Fatalf("second account inherited the grant: %q", got)
+	}
+	if got := h.lines("calls"); len(got) != 1 {
+		t.Fatalf("unexpected dispatch: %v", got)
 	}
 }
 

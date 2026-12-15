@@ -2506,6 +2506,33 @@ verify the consent-required link before admin consent and any applicable
 device policy. Synthetic tests cannot establish real tenant consent or token
 refresh.
 
+#### Optional shared Outlook mailbox reads
+
+Leave `Mail.Read.Shared` off applications intended for personal-mail access
+only. The standard setup and consent links do not request it. To enable it,
+add **Microsoft Graph → Delegated permissions → `Mail.Read.Shared`** to the
+Entra app used by the connection's level. Grant consent in the organisation
+where the person connects (for a shared multitenant app, each organisation
+that wants this feature must consent separately). Do not add a Graph
+application permission, `Mail.ReadWrite.Shared`, or `Mail.Send.Shared`.
+The delegated grant is attached to the app's consent, not to one mailbox;
+Exchange still decides which mailboxes and folders each signed-in person can
+open. The person must already have the appropriate Exchange access.
+
+Reconnect the Microsoft account under **Settings → Integrations** to use the
+new grant, and start a fresh conversation if the current one still shows the
+old tool list. Ask for the mailbox by its Microsoft 365 address, for example
+`dispatch@example.test`, and name the folder if known. The mail area can list
+root folders and children, find messages in a folder, and read a selected
+message. These reads do not mark messages read. No shared-mail attachments
+as separate tools, drafts, changes, or sending are offered. Files-only guest
+connections remain files-only for Outlook. Root or parent folder listings may
+be denied if Exchange shared only a specific folder; use a known folder ID
+(for example `inbox` if that folder was shared). On denial, check the address,
+folder and Exchange access in Outlook; Habitat does not search personal mail
+instead. To remove the capability, remove the delegated consent in Entra and
+reconnect with the reduced grant.
+
 #### Microsoft account levels
 
 A person chooses a level when connecting, and *Vaihda taso…* changes it later

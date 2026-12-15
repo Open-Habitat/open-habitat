@@ -166,6 +166,7 @@ func TestMicrosoftOutdatedRegistrationAligns(t *testing.T) {
 	}{
 		{"granted", `{"state":"ok","scopes":["openid","User.Read","Mail.ReadWrite","Mail.Send","Calendars.ReadWrite","Contacts.ReadWrite","Files.ReadWrite.All","Sites.ReadWrite.All"]}`, outlook + " Files.ReadWrite.All Sites.ReadWrite.All", testTenant, nil},
 		{"read files", `{"state":"ok","scopes":["User.Read","Mail.Read","Files.Read.All","Sites.Read.All"]}`, "User.Read Mail.Read Files.Read.All Sites.Read.All", testTenant, nil},
+		{"shared reads require reconnect", `{"state":"ok","scopes":["User.Read","Mail.Read","Mail.Read.Shared","Files.Read.All"]}`, "User.Read Mail.Read Files.Read.All", testTenant, nil},
 		{"refused", `{"state":"refused"}`, outlook, testTenant, nil},
 		{"unreachable", `{"state":"unreachable"}`, "", testTenant, ServerUnreachable},
 	} {
@@ -318,6 +319,30 @@ func TestMicrosoftMCPToolsPinnedServer(t *testing.T) {
 		t.Fatal("no tools/list reply", args)
 		return nil
 	}
+	// The native server and the daemon both have an exact shared-mail
+	// surface. Even a full personal grant must not expose shared tools.
+	for _, scopes := range []string{microsoftLevelScopes[LevelFull], "User.Read Mail.Read Mail.Read.Shared", "User.Read Mail.Read.Shared"} {
+		want := strings.Contains(scopes, msmcp.SharedMailScope)
+		refused := []string{"send-shared-mailbox-mail", "update-shared-mailbox-message", "create-shared-mailbox-draft"}
+		if !want {
+			refused = append(refused, msmcp.SharedMailTools...)
+		}
+		offered := tools(microsoftMCPArgs(scopes), refused...)
+		for _, name := range offered {
+			if strings.Contains(name, "shared-mailbox") && !slices.Contains(msmcp.SharedMailTools, name) {
+				t.Errorf("unapproved shared-mail tool %s", name)
+			}
+		}
+		for _, name := range msmcp.SharedMailTools {
+			if slices.Contains(offered, name) != want {
+				t.Errorf("%s: unexpected availability of %s", scopes, name)
+			}
+		}
+		if slices.Contains(offered, "list-mail-folders") != (scopes != "User.Read Mail.Read.Shared") {
+			t.Errorf("%s: shared scope changed personal mail availability", scopes)
+		}
+	}
+
 	// Teams: a grant of one read scope offers that half's reads and search,
 	// sending needs its send scope, and an organisation that consented
 	// before Teams messages (the names of teams alone) gets none of the

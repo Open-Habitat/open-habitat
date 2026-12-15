@@ -24,18 +24,28 @@ type Area struct {
 	Tools []string
 }
 
+// SharedMailScope is the exact optional delegated grant for shared reads.
+const SharedMailScope = "Mail.Read.Shared"
+
+// SharedMailTools is the complete shared-mail surface. Do not use the
+// upstream work preset: it also includes shared mutation and send tools.
+var SharedMailTools = []string{
+	"list-shared-mailbox-folders", "list-shared-mailbox-child-folders",
+	"list-shared-mailbox-folder-messages", "get-shared-mailbox-message",
+}
+
 // Areas in the order the agent's text names them. A version bump of the
 // pinned server that offers a tool in no area fails
 // TestMicrosoftMCPToolsPinnedServer, so a new tool is placed deliberately.
 var Areas = []Area{
-	{"mail", []string{
+	{"mail", slices.Concat([]string{
 		"list-mail-messages", "list-mail-folders", "list-mail-child-folders", "list-mail-folder-messages", "get-mail-message",
 		"read-mail-text", "list-mail-attachments", "get-mail-attachment-content", "download-bytes-to-file", "create-draft-email",
 		"create-reply-draft", "create-reply-all-draft", "create-forward-draft", "update-mail-message", "move-mail-message",
 		"copy-mail-message", "delete-mail-message", "add-mail-attachment", "delete-mail-attachment",
 		"create-mail-attachment-upload-session", "get-upload-url", "send-draft-message", "send-mail", "reply-mail-message",
 		"reply-all-mail-message", "forward-mail-message", "get-mail-message-mime", "get-mail-tips", "list-mail-folder-messages-delta",
-	}},
+	}, SharedMailTools)},
 	{"calendar", []string{
 		"list-calendars", "list-calendar-events", "get-calendar-event", "get-calendar-view", "list-specific-calendar-events",
 		"get-specific-calendar-event", "get-specific-calendar-view", "list-calendar-event-instances", "get-schedule",

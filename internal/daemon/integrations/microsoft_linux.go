@@ -181,6 +181,9 @@ func microsoftAllowed(granted map[string]bool) string {
 			out = append(out, s[1])
 		}
 	}
+	if granted[msmcp.SharedMailScope] {
+		out = append(out, msmcp.SharedMailScope)
+	}
 	return strings.Join(append(out, microsoftTeamsAllowed(granted)...), " ")
 }
 
@@ -464,7 +467,7 @@ func microsoftMCPCommand(env Env, app MicrosoftApp, rel, allowed string, pin mic
 // cannot run. Organisation mode is needed for search-query and the
 // SharePoint site tools; the rest of the list runs the same without it.
 func microsoftMCPArgs(allowed string) []string {
-	return []string{"--org-mode", "--enabled-tools", microsoftMCPTools, "--allowed-scopes", allowed}
+	return []string{"--org-mode", "--enabled-tools", microsoftMCPEnabledTools(allowed), "--allowed-scopes", allowed}
 }
 
 // microsoftTeamsTools are the teams area's tools (msmcp.Areas), less the two
@@ -536,6 +539,13 @@ var microsoftFileWriteTools = []string{
 }
 
 var microsoftMCPTools = "^(?:" + strings.Join(slices.Concat(microsoftOutlookTools, microsoftFileTools, microsoftFileWriteTools, microsoftTeamsTools, microsoftTeamsSendTools), "|") + ")$"
+
+func microsoftMCPEnabledTools(allowed string) string {
+	if slices.Contains(strings.Fields(allowed), msmcp.SharedMailScope) {
+		return strings.TrimSuffix(microsoftMCPTools, ")$") + "|" + strings.Join(msmcp.SharedMailTools, "|") + ")$"
+	}
+	return microsoftMCPTools
+}
 
 type microsoftHTTPStatus int
 
@@ -951,7 +961,9 @@ func (l *microsoftLogin) WaitWithPrompt(ctx context.Context, show func(Prompt) e
 	if !scopes["User.Read"] {
 		return "", ToolFailed
 	}
-	reaches := false
+	// Shared read is useful in its own right; it does not count as a
+	// personal mail grant or raise any of the account's levels.
+	reaches := scopes[msmcp.SharedMailScope]
 	for _, id := range l.entry.Services() {
 		reaches = reaches || microsoftRules.access(id, scopes) != AccessNone
 	}
@@ -1694,7 +1706,7 @@ func microsoftVerify(ctx context.Context, env Env, address string, checkTools bo
 		request["address"] = pin.username
 	}
 	if checkTools {
-		request["tool_options"] = map[string]any{"orgMode": true, "enabledTools": microsoftMCPTools, "allowedScopes": allowed}
+		request["tool_options"] = map[string]any{"orgMode": true, "enabledTools": microsoftMCPEnabledTools(allowed), "allowedScopes": allowed}
 	}
 	payload, _ := json.Marshal(request)
 	data, err := env.run(ctx, cmd, bytes.NewReader(payload))
@@ -1776,16 +1788,20 @@ func (m *microsoft) Skill(env Env, key string) SkillAccount {
 			search = "\n\n" + microsoftSearchSkill(address, syncs, microsoftWritable("sharepoint", allowed))
 		}
 	}
-	index, teams := 1, false
+	index, teams, mailArea := 1, false, false
 	if server, _, err := microsoftServerOf(env, key); err == nil {
 		if server.index > 0 {
 			index = server.index
 		}
 		teams = server.areas["teams"] != ""
+		mailArea = server.areas["mail"] != ""
 	}
 	areas, kinds := microsoftAreasSkill(uses, index), []string{"mail", "calendar", "contacts", "files"}
 	if filesOnly {
 		areas, kinds = microsoftFilesAreaSkill(index), []string{"files"}
+	}
+	if mailArea && nerr == nil {
+		search += "\n\n" + microsoftSharedMailSkill(index, microsoftGranted(strings.Fields(n.mcpAllowed))[msmcp.SharedMailScope])
 	}
 	if teams && nerr == nil {
 		allowed := microsoftGranted(strings.Fields(n.mcpAllowed))
@@ -1826,6 +1842,16 @@ func microsoftAreasSkill(uses string, index int) string {
 		fmt.Sprintf("Pick the area first: `describeNamespace(%q)` lists its tools and `searchTools(query, {namespace: %q})` searches only that area; a mail folder is not a file folder. Their tool descriptions carry the syntax. ", microsoftAreaEntryName(index, "files"), microsoftAreaEntryName(index, "files")) +
 		"For mail, `create-draft-email`, `create-reply-draft`, `create-reply-all-draft` and `create-forward-draft` prepare a draft; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. " +
 		"Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Integrations. Connecting an account from another organisation may first need that organisation's administrator to approve the app."
+}
+
+func microsoftSharedMailSkill(index int, granted bool) string {
+	if !granted {
+		return "This connection cannot read shared mailboxes. If asked for shared mail, explain that the organisation must grant delegated `Mail.Read.Shared` and the person must reconnect in Settings → Integrations. Do not search personal mail instead."
+	}
+	return fmt.Sprintf("For shared Outlook mail, use only the shared-mailbox tools in `%s`. ", microsoftAreaEntryName(index, "mail")) +
+		"Ask for the mailbox's Microsoft 365 address if the person has not named it; pass it as `userId` on every call. " +
+		"List root folders with `list-shared-mailbox-folders`, traverse with `list-shared-mailbox-child-folders`, find messages with `list-shared-mailbox-folder-messages`, and read a selected ID with `get-shared-mailbox-message`. " +
+		"If Microsoft denies access or cannot find the mailbox or folder, check the address and whether the signed-in person can open it in Outlook. Never substitute personal mail. Shared reads do not mark messages read; shared changes and sending are unavailable."
 }
 
 // microsoftTeamsSkill tells an agent about the person's Teams chats and

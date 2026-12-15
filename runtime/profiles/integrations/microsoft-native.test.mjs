@@ -218,4 +218,83 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   assert.equal((await verifyGrant(pinned, {networkClient}, ok)).state, 'refused');
   console.log('PASS guest import, home-account pin and a second account failing closed');
 }
+{
+  const directory = path.join(root, 'shared-mail');
+  await fs.mkdir(directory, {mode: 0o700});
+  process.env.MS365_MCP_TOKEN_CACHE_PATH = path.join(directory, '.token-cache.json');
+  process.env.MS365_MCP_SELECTED_ACCOUNT_PATH = path.join(directory, '.selected-account.json');
+  resetCacheKeyForTests();
+  const { resolveAuthScopes } = await import('@softeria/ms-365-mcp-server/dist/auth.js');
+  const { default: GraphClient } = await import('@softeria/ms-365-mcp-server/dist/graph-client.js');
+  const { registerGraphTools } = await import('@softeria/ms-365-mcp-server/dist/graph-tools.js');
+  const readScopes = ['User.Read', 'Mail.Read', 'Mail.Read.Shared'];
+  const state = {polls: 0, scopes: readScopes};
+  const networkClient = network(tenant, state);
+  const request = {client_id: client, tenant_id: tenant, refresh_token: 'synthetic-refresh-original'};
+  const imported = await importGrant(request, {networkClient});
+  const toolOptions = {orgMode: true, enabledTools: '^(list-mail-folders|list-shared-mailbox-folders|list-shared-mailbox-child-folders|list-shared-mailbox-folder-messages|get-shared-mailbox-message)$', allowedScopes: readScopes.join(' ')};
+  const pinned = {client_id: client, tenant_id: tenant, home_account_id: imported.home_account_id};
+  const graphProbe = async () => Response.json({id: oid});
+  state.omitScope = 'Mail.Read.Shared';
+  assert.equal((await verifyGrant({...pinned, tool_options: {...toolOptions, allowedScopes: 'User.Read Mail.Read'}}, {networkClient}, graphProbe)).state, 'ok');
+  assert.equal((await verifyGrant({...pinned, tool_options: toolOptions}, {networkClient}, graphProbe)).state, 'refused');
+  delete state.omitScope;
+  assert.ok((await verifyGrant({...pinned, tool_options: toolOptions}, {networkClient}, graphProbe)).scopes.includes('Mail.Read.Shared'));
+  const manager = new AuthManager({auth: {clientId: client, authority: `https://login.microsoftonline.com/${tenant}`}, system: {networkClient, loggerOptions: {loggerCallback() {}}}}, resolveAuthScopes(toolOptions), {expectedHomeAccountId: pinned.home_account_id}, new DefaultTokenCacheStorage());
+  await manager.loadTokenCache();
+  assert.match(await manager.getToken(true), /^synthetic-access-/);
+  assert.match(state.lastScope, /\bMail\.Read\.Shared\b/);
+
+  const tools = new Map();
+  registerGraphTools({
+    server: { _requestHandlers: new Map([['tools/call', async () => ({})]]), setRequestHandler() {} },
+    registerTool(name, config, run) { tools.set(name, {config, run}); },
+  }, new GraphClient(manager, {}, 'json', {orgMode: true}), toolOptions);
+  const mailbox = 'dispatch@example.test';
+  const userPath = `/v1.0/users/${mailbox}`;
+  const queue = [
+    ['list-shared-mailbox-folders', {}, `${userPath}/mailFolders`, {value: [{id: 'root', childFolderCount: 1}]}],
+    ['list-shared-mailbox-child-folders', {mailFolderId: 'root'}, `${userPath}/mailFolders/root/childFolders`, {value: [{id: 'replies'}]}],
+    ['list-shared-mailbox-folder-messages', {mailFolderId: 'replies', search: '"subject:status"', select: ['id', 'subject']}, `${userPath}/mailFolders/replies/messages`, {value: [{id: 'message', subject: 'Status'}]}],
+    ['get-shared-mailbox-message', {messageId: 'message'}, `${userPath}/messages/message`, {id: 'message', isRead: false, body: {contentType: 'text', content: 'Synthetic status'}}],
+    ['list-shared-mailbox-folders', {}, '/v1.0/users/denied@example.test/mailFolders', {error: {code: 'ErrorAccessDenied'}}, 403],
+    ['list-mail-folders', {}, '/v1.0/me/mailFolders', {value: [{id: 'personal-only'}]}],
+  ];
+  const originalFetch = globalThis.fetch;
+  let received = 0;
+  globalThis.fetch = async (input, options) => {
+    const [name, , expected, payload, status = 200] = queue[received++];
+    const url = new URL(input);
+    assert.equal(url.origin, 'https://graph.microsoft.com');
+    assert.equal(decodeURIComponent(url.pathname), expected);
+    if (name === 'list-shared-mailbox-folder-messages') {
+      assert.equal(url.searchParams.get('$search'), '"subject:status"');
+      assert.equal(url.searchParams.get('$select'), 'id,subject');
+    }
+    assert.equal(options.method, 'GET');
+    assert.equal(options.body, undefined);
+    assert.match(options.headers.Authorization, /^Bearer synthetic-access-/);
+    return Response.json(payload, {status});
+  };
+  try {
+    for (const [name, args, , payload, status] of queue) {
+      const tool = tools.get(name);
+      assert.ok(tool, name);
+      const target = name.includes('shared-mailbox') ? {userId: status ? 'denied@example.test' : mailbox} : {};
+      const reply = await tool.run(tool.config.inputSchema.parse({...target, ...args}));
+      const body = JSON.parse(reply.content[0].text);
+      if (status) {
+        assert.equal(reply.isError, true);
+        assert.match(body.error, /403/);
+      } else {
+        assert.ok(!reply.isError, JSON.stringify(reply));
+        assert.deepEqual(body, payload);
+      }
+    }
+    assert.equal(received, queue.length, 'shared denial must not retry against personal mail');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  console.log('PASS optional shared-mail consent, named GETs and denied mailbox without fallback');
+}
 await fs.rm(root, {recursive: true});
