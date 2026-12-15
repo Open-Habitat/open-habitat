@@ -3,7 +3,6 @@ package integrations
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -17,7 +16,6 @@ import (
 )
 
 const (
-	microsoftPinStage = "copying"
 	microsoftPinReady = "ready.json"
 	microsoftPinNonce = "user.open-habitat-pin-copy"
 )
@@ -81,7 +79,11 @@ func (m *microsoft) microsoftPinQuote(ctx context.Context, env Env, key, drive, 
 	if err != nil {
 		return microsoftPinQuote{}, err
 	}
-	return microsoftPinQuote{key: key, binding: b, plan: plan, destination: microsoftPinDestination(key), room: room, additional: plan.allocation(block)}, nil
+	q := microsoftPinQuote{key: key, binding: b, plan: plan, destination: microsoftPinDestination(key), room: room, additional: plan.allocation(block)}
+	if q.additional > room {
+		q.fitting, err = plan.fittingChildren(ctx, room, block)
+	}
+	return q, err
 }
 
 // Private only. Before exposing this entry point the catalog must cancel and
@@ -163,24 +165,21 @@ func microsoftPinCopy(ctx context.Context, homePath string, q microsoftPinQuote,
 	if ready && !j.matches(q) {
 		return errMicrosoftPinChanged
 	}
-	var block uint64
-	var cloud int
-	if ready {
-		cloud, err = microsoftPinDir(home, "cloud", 0o022)
-	} else {
-		block, err = admit()
+	if !ready {
+		j, err = microsoftPinFillStage(ctx, home, state, q, space, admit, download)
 		if err != nil {
 			return err
 		}
-		cloud, err = microsoftPinMkdir(home, "cloud", true, 0o022)
 	}
+	cloud, err := microsoftPinDir(home, "cloud", 0o022)
 	if err != nil {
 		return err
 	}
 	defer unix.Close(cloud)
 	// Derive the target locally even if the quote is retained by a caller.
 	target := microsoftPinDestination(q.key)
-	stage, err := microsoftPinDir(state, microsoftPinStage, 0o077)
+	stageName := microsoftPinStageName(j.Nonce)
+	stage, err := microsoftPinDir(state, stageName, 0o077)
 	if ready && errors.Is(err, unix.ENOENT) {
 		// Crash after rename: claim completion only at the exact destination
 		// and only after flushing both sides again. Live local edits are not
@@ -195,78 +194,20 @@ func microsoftPinCopy(ctx context.Context, homePath string, q microsoftPinQuote,
 		}
 		return errors.Join(unix.Fsync(cloud), unix.Fsync(state))
 	}
-	if !ready && !errors.Is(err, unix.ENOENT) {
-		if err == nil {
-			unix.Close(stage)
-		}
-		// A failed transfer can leave partial files. Preserve them in private
-		// state without adopting them, restarting over them, or exposing them.
-		return errMicrosoftPinLocal
-	}
-	if ready && err != nil {
+	if err != nil {
 		return err
 	}
-	if !ready {
-		var dest unix.Stat_t
-		if err := unix.Fstatat(cloud, target, &dest, unix.AT_SYMLINK_NOFOLLOW); !errors.Is(err, unix.ENOENT) {
-			if err == nil {
-				return unix.EEXIST
-			}
-			return err
-		}
-		stage, err = microsoftPinMkdir(state, microsoftPinStage, false, 0o077)
-		if err != nil {
-			return err
-		}
-	}
 	defer unix.Close(stage)
-	if !ready {
-		j = microsoftPinNewJournal(q)
-		var nonce [16]byte
-		if _, err := rand.Read(nonce[:]); err != nil {
-			return err
-		}
-		j.Nonce = hex.EncodeToString(nonce[:])
-		if err := unix.Fsetxattr(stage, microsoftPinNonce, []byte(j.Nonce), unix.XATTR_CREATE); err != nil {
-			return err
-		}
-		// Check remaining peak before each allocation, with credit only for
-		// staged work already paid for and no credit for future deletions.
-		remaining := q.plan.allocation(block)
-		requireRoom := func() error {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			room, _, err := space(home)
-			if err == nil && remaining > room {
-				return errMicrosoftPinRoom
-			}
-			return err
-		}
-		for i, e := range q.plan.entries {
-			if err := requireRoom(); err != nil {
-				return err
-			}
-			if j.Digests[i], err = microsoftPinStageEntry(stage, e, download); err != nil {
-				return err
-			}
-			remaining -= e.allocation(block)
-		}
-		if err := unix.Fsync(stage); err != nil {
-			return err
-		}
-		if err := requireRoom(); err != nil {
-			return err
-		}
-		if err := microsoftPinWriteJournal(state, j); err != nil {
-			return err
-		}
-	}
 	if !microsoftPinHasNonce(stage, j.Nonce) {
 		return errMicrosoftPinLocal
 	}
 	if err := microsoftPinVerifyStage(ctx, stage, j); err != nil {
 		return err
+	}
+	if !ready {
+		if err := microsoftPinWriteJournal(state, j); err != nil {
+			return err
+		}
 	}
 	return commit(func() error {
 		if err := ctx.Err(); err != nil {
@@ -274,14 +215,14 @@ func microsoftPinCopy(ctx context.Context, homePath string, q microsoftPinQuote,
 		}
 		if !microsoftPinAtSameDir(home, "cloud", cloud, 0o022) ||
 			!microsoftPinAtSameDir(home, microsoftPinStateRel(q.key), state, 0o077) ||
-			!microsoftPinAtSameDir(state, microsoftPinStage, stage, 0o077) {
+			!microsoftPinAtSameDir(state, stageName, stage, 0o077) {
 			return errMicrosoftPinLocal
 		}
-		// Recovery can have observed a journal whose rename was never flushed.
+		// Recovery can have observed a journal whose link was never flushed.
 		if err := unix.Fsync(state); err != nil {
 			return err
 		}
-		if err := unix.Renameat2(state, microsoftPinStage, cloud, target, unix.RENAME_NOREPLACE); err != nil {
+		if err := unix.Renameat2(state, stageName, cloud, target, unix.RENAME_NOREPLACE); err != nil {
 			return err
 		}
 		if err := errors.Join(unix.Fsync(cloud), unix.Fsync(state)); err != nil {
@@ -294,7 +235,7 @@ func microsoftPinCopy(ctx context.Context, homePath string, q microsoftPinQuote,
 	})
 }
 
-func microsoftPinStageEntry(stage int, e microsoftPinCopyEntry, download func(microsoftPinItem, io.Writer) ([sha256.Size]byte, error)) (string, error) {
+func microsoftPinStageEntry(stage int, nonce string, e microsoftPinCopyEntry, download func(microsoftPinItem, io.Writer) ([sha256.Size]byte, error)) (string, error) {
 	parent, name, closeParent, err := microsoftPinParent(stage, e.Path)
 	if err != nil {
 		return "", err
@@ -307,20 +248,21 @@ func microsoftPinStageEntry(stage int, e microsoftPinCopyEntry, download func(mi
 		}
 		return "", errors.Join(unix.Fsync(d), unix.Close(d))
 	}
-	f, err := microsoftPinFileAt(parent, name, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL, 0o600)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	item := microsoftPinItem{id: e.ID, parentID: e.Parent, kind: microsoftPinFile, name: name, etag: e.Version, size: &e.Size}
-	digest, err := download(item, f)
-	if err != nil {
-		return "", err
-	}
-	if err := errors.Join(f.Sync(), f.Close()); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(digest[:]), unix.Fsync(parent)
+	var sum string
+	err = microsoftPinLinkComplete(parent, name, func(f *os.File) error {
+		item := microsoftPinItem{id: e.ID, parentID: e.Parent, kind: microsoftPinFile, name: name, etag: e.Version, size: &e.Size}
+		digest, err := download(item, f)
+		if err != nil {
+			return err
+		}
+		sum = hex.EncodeToString(digest[:])
+		binding := microsoftPinEntryBinding(nonce, e)
+		var receipt [sha256.Size * 2]byte
+		copy(receipt[:sha256.Size], binding[:])
+		copy(receipt[sha256.Size:], digest[:])
+		return unix.Fsetxattr(int(f.Fd()), microsoftPinReceipt, receipt[:], unix.XATTR_CREATE)
+	})
+	return sum, err
 }
 
 func microsoftPinHasNonce(dir int, want string) bool {
@@ -353,22 +295,10 @@ func microsoftPinWriteJournal(state int, j microsoftPinCopyJournal) error {
 	if err != nil || len(data) > microsoftPinJournalLimit {
 		return errMicrosoftPinScanLimit
 	}
-	const temp = "ready.next"
-	f, err := microsoftPinFileAt(state, temp, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL, 0o600)
-	if err != nil {
+	return microsoftPinLinkComplete(state, microsoftPinReady, func(f *os.File) error {
+		_, err := f.Write(data)
 		return err
-	}
-	if _, err := f.Write(data); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := errors.Join(f.Sync(), f.Close()); err != nil {
-		return err
-	}
-	if err := unix.Renameat2(state, temp, state, microsoftPinReady, unix.RENAME_NOREPLACE); err != nil {
-		return err
-	}
-	return unix.Fsync(state)
+	})
 }
 
 func microsoftPinVerifyStage(ctx context.Context, stage int, j microsoftPinCopyJournal) error {
@@ -398,9 +328,13 @@ func microsoftPinVerifyStage(ctx context.Context, stage int, j microsoftPinCopyJ
 		}
 		dir := os.NewFile(uintptr(fd), p)
 		names, readErr := dir.Readdirnames(count + 1)
+		syncErr := dir.Sync()
 		closeErr := dir.Close()
-		if (readErr != nil && readErr != io.EOF) || closeErr != nil || len(names) != count {
+		if (readErr != nil && readErr != io.EOF) || len(names) != count {
 			return errMicrosoftPinLocal
+		}
+		if err := errors.Join(syncErr, closeErr); err != nil {
+			return err
 		}
 	}
 	return nil

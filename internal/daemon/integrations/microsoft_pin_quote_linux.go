@@ -58,6 +58,47 @@ type microsoftPinQuote struct {
 	plan             microsoftPinCopyPlan
 	destination      string // single component relative to ~/cloud
 	room, additional uint64
+	fitting          []microsoftPinChildQuote // private IDs; browser choices must be resolved server-side
+}
+
+type microsoftPinChildQuote struct {
+	folder, name      string
+	files             int
+	bytes, additional uint64
+}
+
+// Offer only whole immediate subtrees from the same complete snapshot. The
+// root plan has already validated names, ancestry and traversal budgets. Its
+// pre-order entries let us visit each subtree once without another Graph read
+// or repeatedly scanning the drive for each child.
+func (p microsoftPinCopyPlan) fittingChildren(ctx context.Context, room, block uint64) ([]microsoftPinChildQuote, error) {
+	const maxOffers = 12
+	var offers []microsoftPinChildQuote
+	for i := 0; i < len(p.entries) && len(offers) < maxOffers; {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		root := p.entries[i]
+		i++
+		if root.Version != "" {
+			continue
+		}
+		prefix := root.Path + "/"
+		child := microsoftPinCopyPlan{}
+		for i < len(p.entries) && strings.HasPrefix(p.entries[i].Path, prefix) {
+			e := p.entries[i]
+			i++
+			e.Path = strings.TrimPrefix(e.Path, prefix)
+			child.add(e)
+		}
+		if err := child.seal(); err != nil {
+			return nil, err
+		}
+		if additional := child.allocation(block); additional <= room {
+			offers = append(offers, microsoftPinChildQuote{root.ID, root.Path, child.files, child.bytes, additional})
+		}
+	}
+	return offers, nil
 }
 
 func microsoftPinQuotePlan(ctx context.Context, selected string, items map[string]microsoftPinItem) (microsoftPinCopyPlan, error) {
@@ -96,7 +137,7 @@ func microsoftPinQuotePlan(ctx context.Context, selected string, items map[strin
 			e := microsoftPinCopyEntry{Path: prefix + item.name, ID: item.id, Parent: parent}
 			switch item.kind {
 			case microsoftPinFolder:
-				plan.entries = append(plan.entries, e)
+				plan.add(e)
 				if err := walk(item.id, e.Path+"/", depth+1); err != nil {
 					return err
 				}
@@ -108,9 +149,7 @@ func microsoftPinQuotePlan(ctx context.Context, selected string, items map[strin
 				if e.Size > microsoftPinTreeLimit-plan.bytes {
 					return errMicrosoftPinScanLimit
 				}
-				plan.files++
-				plan.bytes += e.Size
-				plan.entries = append(plan.entries, e)
+				plan.add(e)
 			default:
 				return errMicrosoftPinIncomplete
 			}
@@ -123,15 +162,30 @@ func microsoftPinQuotePlan(ctx context.Context, selected string, items map[strin
 	if len(plan.entries)+1 != len(items) {
 		return microsoftPinCopyPlan{}, errMicrosoftPinIncomplete
 	}
-	data, err := json.Marshal(plan.entries)
-	if err != nil || len(data) > microsoftPinJournalLimit/2 {
-		return microsoftPinCopyPlan{}, errMicrosoftPinScanLimit
+	if err := plan.seal(); err != nil {
+		return microsoftPinCopyPlan{}, err
 	}
-	plan.fingerprint = sha256.Sum256(data)
+	return plan, nil
+}
+
+func (p *microsoftPinCopyPlan) add(e microsoftPinCopyEntry) {
+	if e.Version != "" {
+		p.files++
+		p.bytes += e.Size
+	}
+	p.entries = append(p.entries, e)
+}
+
+func (p *microsoftPinCopyPlan) seal() error {
+	data, err := json.Marshal(p.entries)
+	if err != nil || len(data) > microsoftPinJournalLimit/2 {
+		return errMicrosoftPinScanLimit
+	}
+	p.fingerprint = sha256.Sum256(data)
 	// Include the quoted paths/versions, JSON digest elements and space
 	// for the bounded connection identifiers and transaction nonce.
-	plan.journalBytes = uint64(len(data) + plan.files*2*sha256.Size + len(plan.entries)*3 + 4096)
-	return plan, nil
+	p.journalBytes = uint64(len(data) + p.files*2*sha256.Size + len(p.entries)*3 + 4096)
+	return nil
 }
 
 func microsoftPinComponent(name string) bool {

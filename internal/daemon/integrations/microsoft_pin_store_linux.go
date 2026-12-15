@@ -108,18 +108,6 @@ func microsoftPinState(home int, key string, create bool) (int, error) {
 	return fd, nil
 }
 
-func microsoftPinFileAt(dir int, name string, flags uint64, mode uint64) (*os.File, error) {
-	fd, err := microsoftPinOpen(dir, name, flags|unix.O_NONBLOCK|unix.O_NOCTTY, mode)
-	if err != nil {
-		return nil, err
-	}
-	fd, err = microsoftPinOwned(fd, 0o077, true)
-	if err != nil {
-		return nil, err
-	}
-	return os.NewFile(uintptr(fd), name), nil
-}
-
 // Holding an O_PATH descriptor lets us prove the type before opening for
 // read, without racing a replacement with a FIFO or device.
 func microsoftPinReadAt(dir int, name string) (*os.File, error) {

@@ -59,6 +59,34 @@ func TestMicrosoftPinQuotePlan(t *testing.T) {
 	}
 }
 
+func TestMicrosoftPinOffersFittingImmediateChildren(t *testing.T) {
+	ctx := t.Context()
+	items := microsoftPinCopyItems()
+	items["large"] = microsoftPinItem{id: "large", parentID: "selected", kind: microsoftPinFolder, name: "Sub Extra"}
+	large := uint64(64 << 10)
+	items["large-file"] = microsoftPinItem{id: "large-file", parentID: "large", kind: microsoftPinFile, name: "Large.txt", etag: `"v1"`, size: &large}
+	plan, err := microsoftPinQuotePlan(ctx, "selected", items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(items, "selected")
+	delete(items, "large")
+	delete(items, "large-file")
+	child, err := microsoftPinQuotePlan(ctx, "sub", items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const block = 4096
+	room := child.allocation(block)
+	got, err := plan.fittingChildren(ctx, room, block)
+	if err != nil || len(got) != 1 || got[0] != (microsoftPinChildQuote{"sub", "Sub", 1, 3, room}) {
+		t.Fatalf("fitting = %+v, %v", got, err)
+	}
+	if got, err := plan.fittingChildren(ctx, room-1, block); err != nil || len(got) != 0 {
+		t.Fatalf("over-budget offer: %+v, %v", got, err)
+	}
+}
+
 type microsoftPinCopyFixture struct {
 	quote             microsoftPinQuote
 	home, dest, state string
@@ -78,6 +106,20 @@ func microsoftPinTestCopy(t *testing.T) microsoftPinCopyFixture {
 			level: LevelFull, home: "home-account", local: "local-account", drive: "drive", folder: "selected"}, plan: plan, destination: name},
 		home: home, dest: filepath.Join(home, "cloud", name), state: filepath.Join(home, ".local/state/open-habitat/microsoft-pins", name),
 	}
+}
+
+func (f microsoftPinCopyFixture) stage(t *testing.T) string {
+	t.Helper()
+	fd, err := unix.Open(f.state, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(fd)
+	i, err := microsoftPinReadIntent(fd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(f.state, microsoftPinStageName(i.Nonce))
 }
 
 func (f microsoftPinCopyFixture) run(ctx context.Context, dl func(microsoftPinItem, io.Writer) ([32]byte, error), commit func(func() error) error) error {
@@ -119,7 +161,7 @@ func TestMicrosoftPinReadyPublicationAndRestart(t *testing.T) {
 	if got, err := os.ReadFile(file); err != nil || string(got) != "abc" {
 		t.Fatalf("published bytes: %q, %v", got, err)
 	}
-	if _, err := os.Stat(filepath.Join(f.state, microsoftPinStage)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(f.stage(t)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("publication did not move stage", err)
 	}
 	if err := os.WriteFile(file, []byte("edited"), 0600); err != nil {
@@ -161,7 +203,7 @@ func TestMicrosoftPinPublicationDoesNotOverwriteRacingDestination(t *testing.T) 
 	if b, err := os.ReadFile(concurrent); err != nil || string(b) != "local" {
 		t.Fatalf("destination clobbered: %q, %v", b, err)
 	}
-	if b, err := os.ReadFile(filepath.Join(f.state, microsoftPinStage, "Sub", "Work.txt")); err != nil || string(b) != "abc" {
+	if b, err := os.ReadFile(filepath.Join(f.stage(t), "Sub", "Work.txt")); err != nil || string(b) != "abc" {
 		t.Fatalf("stage lost: %q, %v", b, err)
 	}
 }
@@ -174,7 +216,7 @@ func TestMicrosoftPinResumeRejectsModifiedStage(t *testing.T) {
 			if err := f.run(t.Context(), microsoftPinTestDownload, func(func() error) error { return stopped }); !errors.Is(err, stopped) {
 				t.Fatal(err)
 			}
-			file := filepath.Join(f.state, microsoftPinStage, "Sub", "Work.txt")
+			file := filepath.Join(f.stage(t), "Sub", "Work.txt")
 			outside := filepath.Join(f.home, "elsewhere")
 			if err := os.WriteFile(outside, []byte("abc"), 0600); err != nil {
 				t.Fatal(err)
@@ -234,11 +276,14 @@ func TestMicrosoftPinCopyExclusiveAndQuotaFailurePreservesStage(t *testing.T) {
 	if !errors.Is(err, unix.EWOULDBLOCK) || !errors.Is(<-result, unix.EDQUOT) {
 		t.Fatal("expected exclusive lock and a surfaced quota failure", err)
 	}
-	if err := f.run(t.Context(), nil, nil); !errors.Is(err, errMicrosoftPinLocal) {
-		t.Fatal("partial tree must not be adopted", err)
+	if _, err := os.Lstat(filepath.Join(f.stage(t), "Sub", "Work.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("quota failure left a named partial file", err)
 	}
 	if _, err := os.Lstat(f.dest); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("failed transfer published", err)
+	}
+	if err := f.run(t.Context(), microsoftPinTestDownload, func(publish func() error) error { return publish() }); err != nil {
+		t.Fatal("cannot recover quota failure", err)
 	}
 }
 
