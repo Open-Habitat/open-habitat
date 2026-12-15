@@ -120,3 +120,11 @@ admit HTTP loopback only; do not broaden them for existing providers. Add a
 Slack-specific HTTPS path with precise origin/path checks and generate any
 contract changes from `contracts/v1`. Keep agent tools, posting/`chat:write`,
 Settings and Explain cards for their respective slices.
+
+## Comments
+
+### 2026-12-15T08:48:26Z · @implementation
+
+The in-memory `internal/slackgrant` core now exercises the standard v2 user-grant flow with validated registrations and a synthetic transport. Focused Go and race checks pass for both grant and registration packages. The synthetic journeys cover exact callback and session/person/workspace binding, state replay and expiry, token type and scope refusals, same-user reconnect, and lost or ambiguous revocation responses. The OpenAI review caught an ambiguous `invalid_auth` status; both probe and revoke now keep it separate from confirmed invalidation.
+
+Once the authority is approved, supply this core with person-assigned registrations and a live authenticated browser-session lease. Keep the pasted HTTPS callback Slack-specific; the existing loopback relay is unchanged. The live OAuth round trip and production credential isolation were not tested. No loader, listener, storage, or UI was added.

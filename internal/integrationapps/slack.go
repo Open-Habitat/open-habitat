@@ -60,6 +60,15 @@ func validSlackRedirect(s string) bool {
 	return u.Host == u.Hostname()
 }
 
+// Valid reports whether the registration still satisfies the loader's rules.
+// A consumer can recheck registrations passed by value because their public
+// fields are mutable after loading.
+func (a SlackApp) Valid() bool {
+	return ValidSlackWorkspaceID(a.WorkspaceID) && ValidLabel(a.Label) &&
+		slackClientID.MatchString(a.ClientID) && slackSecret.MatchString(a.clientSecret) &&
+		validSlackRedirect(a.RedirectURI)
+}
+
 // ReadSlackApps decodes a bounded workspace-ID map. A malformed registration
 // refuses the Slack file as a whole; errors never include configuration bytes.
 func ReadSlackApps(raw []byte) ([]SlackApp, error) {
@@ -75,14 +84,13 @@ func ReadSlackApps(raw []byte) ([]SlackApp, error) {
 	clients := make(map[string]bool, len(members))
 	for _, m := range members {
 		f, ok := ReadSection(m.Value)
-		if !ok || len(f) != 4 || !ValidSlackWorkspaceID(m.Key) || !ValidLabel(f["label"]) ||
-			!slackClientID.MatchString(f["client_id"]) || !slackSecret.MatchString(f["client_secret"]) ||
-			!validSlackRedirect(f["redirect_uri"]) || clients[f["client_id"]] {
+		app := SlackApp{WorkspaceID: m.Key, Label: f["label"], ClientID: f["client_id"],
+			clientSecret: f["client_secret"], RedirectURI: f["redirect_uri"]}
+		if !ok || len(f) != 4 || !app.Valid() || clients[app.ClientID] {
 			return nil, invalid
 		}
-		clients[f["client_id"]] = true
-		out = append(out, SlackApp{WorkspaceID: m.Key, Label: f["label"], ClientID: f["client_id"],
-			clientSecret: f["client_secret"], RedirectURI: f["redirect_uri"]})
+		clients[app.ClientID] = true
+		out = append(out, app)
 	}
 	return out, nil
 }
