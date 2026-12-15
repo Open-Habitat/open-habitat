@@ -277,6 +277,7 @@ export function ViewSplit({
   editorActivity,
   children,
   onMeasure,
+  measureWhenClosed,
   onResize,
   onReset,
   onShowConversation,
@@ -296,6 +297,7 @@ export function ViewSplit({
   /** The room the split has, in pixels: the window less the rail, which is
    * what the panel and the conversation share. */
   onMeasure?: (total: number) => void;
+  measureWhenClosed?: boolean;
   onResize: (width: number, commit: boolean) => void;
   onReset: () => void;
   onShowConversation: () => void;
@@ -306,13 +308,26 @@ export function ViewSplit({
   const drag = useRef<{ x: number; width: number; next?: number } | null>(null);
   useEffect(() => {
     const element = root.current;
-    if (!element || !onMeasure || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (element.clientWidth) onMeasure(element.clientWidth);
+    const parent = element?.parentElement;
+    if (
+      !element ||
+      !parent ||
+      !onMeasure ||
+      typeof ResizeObserver === "undefined"
+    )
+      return;
+    // The closed split uses display: contents. Its parent still reports the
+    // available width, so a foreground page can reveal the split on resize.
+    const observer = new ResizeObserver((entries) => {
+      const width =
+        element.clientWidth ||
+        entries.find((entry) => entry.target === parent)?.contentRect.width;
+      if (width) onMeasure(width);
     });
     observer.observe(element);
+    if (measureWhenClosed) observer.observe(parent);
     return () => observer.disconnect();
-  }, [onMeasure]);
+  }, [measureWhenClosed, onMeasure]);
   const pointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();

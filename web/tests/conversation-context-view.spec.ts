@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
+import { openHeaderPanel } from "./conversation-view";
 import { editorFile } from "./editor-path";
 import { expect, type Page, test } from "./worker-host";
 
@@ -170,4 +171,24 @@ test("@context-view lists what fills the context, opens a file by its name and c
   expect(
     await view.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   ).toBe(true);
+  const picker = page.getByTestId("editor-picker");
+  await expect(picker).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(picker).toBeVisible();
+  await expect(view).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(picker).toBeHidden();
+  await expect(view).toBeVisible();
+  // The addressed page wins over the remembered overlay, but does not
+  // discard it. It is still the conversation's panel after Back.
+  await page.goBack();
+  await expect(picker).toBeVisible();
+  await page.goForward();
+  await expect(view).toBeVisible();
+  await expect(picker).toBeHidden();
+  // A deliberate open from the context page can still take the slot.
+  await openHeaderPanel(page, "toggle-editor");
+  await expect(picker).toBeVisible();
+  await page.getByTestId("slot-conversation").click();
+  await expect(view).toBeVisible();
 });

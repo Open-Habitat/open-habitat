@@ -1485,9 +1485,8 @@ export function App() {
     : [];
   // A conversation in a worktree runs in its place, not in the workspace's
   // main checkout (ADR 0025): its top bar reads the worktree's Git status.
-  const conversationRoute = new URLSearchParams(location.search).get(
-    "conversation",
-  );
+  const conversationQuery = new URLSearchParams(location.search);
+  const conversationRoute = conversationQuery.get("conversation");
   // A conversation this tab created is shown at once, in the view it was
   // created in, while the address moves to it.
   const createdConversation =
@@ -3960,17 +3959,23 @@ export function App() {
     );
   // The workspace editor sits beside a workspace's conversation; the wrapper
   // is there on every conversation route, so opening it remounts nothing.
+  // A refresh can lose the workspace observation without changing the route.
+  // In that case the panel still belongs to this conversation's dirty editor.
   const panelScope =
     selectedAgentId ??
-    (selected &&
+    (selectedId &&
     openConversation &&
     /^pi:[0-9a-fA-F-]{36}$/.test(openConversation)
       ? openConversation
-      : selected &&
+      : selectedId &&
           (conversationRoute === "new" || conversationRoute === "new-worktree")
-        ? `new:${selected.workspace_id}`
+        ? `new:${selectedId}`
         : "workspace");
   const editorRoute = conversationLocation(location);
+  const contextPage =
+    panelScope.startsWith("pi:") && conversationQuery.get("context") === "1"
+      ? location.key
+      : undefined;
   // A conversation's top bar carries the bell; elsewhere, and while Settings
   // lies over the conversation, the rail or the phone's toolbar does. One
   // bell per screen.
@@ -4379,6 +4384,7 @@ export function App() {
                             <ViewHost
                               identity={identity}
                               scope={panelScope}
+                              contextPage={contextPage}
                               csrf={
                                 phase === "authenticated" || phase === "stale"
                                   ? csrf

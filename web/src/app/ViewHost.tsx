@@ -260,10 +260,13 @@ export function ViewHost({
   identity,
   csrf,
   scope,
+  contextPage,
   children,
 }: {
   /** The conversation or workspace surface behind the right-hand slot. */
   scope?: string;
+  /** Location key of an explicitly addressed context page. */
+  contextPage?: string;
   /** A new person drops the previous person's open item. The children are
    * never remounted for it: they own their own state. */
   identity?: string;
@@ -289,6 +292,12 @@ export function ViewHost({
   const residentRef = useRef<Resident | undefined>(undefined);
   const [previous, setPrevious] = useState<Resident>();
   const [concealed, setConcealed] = useState(false);
+  // In a narrow split the addressed page takes precedence over a remembered
+  // overlay. An explicit open from that page can cover it again, without
+  // changing what is remembered just because the page was visited.
+  const [panelOverContext, setPanelOverContext] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each context route entry starts with the page in front.
+  useLayoutEffect(() => setPanelOverContext(false), [contextPage]);
   const [editorHost, setEditorHost] = useState<HTMLElement | null>(null);
   const [editorPresent, setEditorPresent] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -302,6 +311,9 @@ export function ViewHost({
   // The room the split has to share, not the window's: the rail takes its
   // part of the window first, and the conversation keeps its own minimum.
   const [total, setTotal] = useState(() => window.innerWidth);
+  const contextInFront =
+    !!contextPage && !panelOverContext && total < minPanel + minConversation;
+  const panelHidden = concealed || contextInFront;
   // Until the person drags the divider the panel takes half the room.
   const [width, setWidth] = useState<number>();
   const [guideFor, setGuideFor] = useState<string>();
@@ -349,6 +361,7 @@ export function ViewHost({
     }
   }, []);
   const conceal = useCallback((hidden: boolean) => {
+    if (!hidden) setPanelOverContext(true);
     setConcealed(hidden);
     patchPanel(binding.current.key, { concealed: hidden });
   }, []);
@@ -445,7 +458,15 @@ export function ViewHost({
     [displaceGuide, setState, updateResident],
   );
   const activate = useCallback(
-    (next: Resident, stillWanted?: () => boolean) => {
+    (
+      next: Resident,
+      stillWanted?: () => boolean,
+      source: "action" | "guide-state" = "action",
+    ) => {
+      const show = () => {
+        if (source === "action") setPanelOverContext(true);
+        transition(next);
+      };
       // Do not hide a browser the person still controls if give-back fails.
       const browser = readServerBrowser();
       const { identity, csrf } = binding.current;
@@ -476,11 +497,11 @@ export function ViewHost({
             transition(undefined);
             return false;
           }
-          transition(next);
+          show();
           return true;
         });
       }
-      transition(next);
+      show();
       return true;
     },
     [transition],
@@ -636,7 +657,7 @@ export function ViewHost({
     resident?.kind === "view" || resident?.kind === "file"
       ? resident
       : undefined;
-  const current = opened && !concealed ? openedId(opened) : undefined;
+  const current = opened && !panelHidden ? openedId(opened) : undefined;
   const toggle = useCallback(
     (item: AssetItem, opener: HTMLElement | null) => {
       if (assetId(item) === current) close();
@@ -704,10 +725,13 @@ export function ViewHost({
     }
     if (live.sheet && bound) {
       const current = residentRef.current;
-      if (current?.kind !== "browser")
+      if (current?.kind !== "browser") {
+        setPanelOverContext(true);
         transition({ kind: "browser", mode: live.sheet });
-      else if (current.mode !== live.sheet)
+      } else if (current.mode !== live.sheet) {
+        setPanelOverContext(true);
         updateResident({ kind: "browser", mode: live.sheet });
+      }
     } else if (residentRef.current?.kind === "browser") {
       // Give-back can publish a closed sheet before the waiting replacement
       // resumes. Keep the resident as the Back target in that case.
@@ -741,6 +765,7 @@ export function ViewHost({
         const ready = activate(
           { kind: "guide", owner: guideFor, guide },
           stillWanted,
+          "guide-state",
         );
         if (ready !== true)
           void ready.then((ok) => {
@@ -768,7 +793,7 @@ export function ViewHost({
     resident?.kind === "guide" && resident.owner === guideFor && guideOpen
       ? guide
       : undefined;
-  const guideVisible = !!guideShown && !concealed;
+  const guideVisible = !!guideShown && !panelHidden;
   useEffect(() => {
     if (
       guideVisible &&
@@ -960,7 +985,7 @@ export function ViewHost({
     [expanded],
   );
   const editorActive =
-    resident?.kind === "editor" && editorPresent && !concealed;
+    resident?.kind === "editor" && editorPresent && !panelHidden;
   const editorSlot = useMemo<EditorSlot>(
     () => ({
       scope,
@@ -1041,7 +1066,7 @@ export function ViewHost({
         <EditorSlotContext.Provider value={editorSlot}>
           <ViewSplit
             open={
-              !concealed &&
+              !panelHidden &&
               (!!opened || !!guideShown || editorActive || browserShown)
             }
             residentBar={
@@ -1079,6 +1104,7 @@ export function ViewHost({
             min={bounds.min}
             max={bounds.max}
             onMeasure={setTotal}
+            measureWhenClosed={!!contextPage}
             onResize={(next, commit) => {
               const clamped = Math.min(Math.max(next, bounds.min), bounds.max);
               if (guideShown) {
