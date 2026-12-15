@@ -149,3 +149,23 @@ This table supersedes part 4. A lost viewer offers the existing viewer reconnect
 | No inline row by design | The 47 `habitat-frame`, `keep-existing`, `no-row`, and `not-yet-observable` cases stay as marked in `row-cases.json`. |
 
 Next pass: speech, search, messaging and releases. Keep the issue open.
+
+### 2026-12-15T22:57:57Z · @sana-worker
+
+#### Sana migration, part 6: dictation, search, messaging and releases
+
+This table supersedes part 5. The pass changes presentation and copy, not commands, retries, polling or access checks. An unconfirmed change is not a failed probe. Only the active dictation reconnect and the existing pairing poll say Habitat will try again on its own.
+
+| Status | Inventory IDs and scope |
+| --- | --- |
+| Migrated — conversations and models | Conversation, transcript and recap failures; model credentials in the composer, saved history, settings and bell; model availability, scheduled runs and icon suggestions. The rail retains its summary label and historical key observations remain separate. |
+| Migrated — integrations, code hosts and workspace Git | Integration account and provider variants, folder reads, writes, GitHub status and bell, forge checks and lists, repository and membership reads, publish, fetch, Trash remote check and settled clone failures. Queued clone-start recovery remains with `clone-start-readback-before-retry`. |
+| Migrated — browser, workers and own machines | Viewer reconnect and browser control outcomes; worker reads, deletion guard and PR note; unreachable machines and unconfirmed machine changes. |
+| Migrated — dictation and Soniox settings | `speech-soniox-start`, `speech-soniox-stream`, `speech-soniox-credential-limit`, `speech-key-probe`. Active reconnect, ended dictation, key refusal, limit and balance stay distinct. Personal and shared key probes and reads use the row; uncertain writes retain the existing reread. Microphone and local setup notices stay as they were. |
+| Migrated — search key settings | `search-key-probe`. Personal and shared key reads, distinct test refusals and unconfirmed changes. The previous observation of a key refusal during an agent search is not a new tool-result diagnosis. |
+| Migrated — messaging settings | `messaging-status-runtime`, `messaging-unavailable`, `messaging-link-unknown`. An unreadable status, an unavailable connection, operator intervention, expired pairing and an unconfirmed change stay distinct. Disconnect remains available where it was before; an unconfirmed write does not introduce a replay action. |
+| Migrated — release information | `release-metadata`. Unavailable, stale and not comparable use the row; the persistent recheck still reads release metadata, not the person's GitHub connection. |
+| Remaining — tool results, typed evidence required | `microsoft-mcp-unknown-write`, `microsoft-mcp-failed-read`, `microsoft-mcp-start`, `microsoft-mcp-queue`, `messaging-send-unknown`. The Microsoft relay currently uses one RPC code for several errors and the history projection does not expose a typed provider outcome. Messaging has a `delivery_unknown` outcome at the relay, but history does not project it as trusted typed evidence. Carry it across the relevant tool boundary; do not infer either from output prose, and leave old untyped results alone. |
+| No inline row by design | The 47 `habitat-frame`, `keep-existing`, `no-row`, and `not-yet-observable` cases stay as marked in `row-cases.json`. |
+
+Keep the issue open for the tool-result pass.
