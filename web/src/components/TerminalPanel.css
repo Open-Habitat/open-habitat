@@ -19,7 +19,7 @@
 }
 /* Maximised, the panel takes the column; the conversation stays mounted. */
 .ah-conversation-frame[data-terminal-dock="maximized"]
-  > :not(.ah-agent-header, .ah-terminal-dock) {
+> :not(.ah-agent-header, .ah-terminal-dock) {
   display: none;
 }
 .ah-conversation-frame > .ah-terminal-dock[data-max] {
