@@ -418,17 +418,27 @@ posting, one-click OAuth, and the live workspace check are not implemented here.
 
 ### Verification and what remains
 
-Focused Go race checks passed with the pinned iron binary and synthetic Slack,
-including separate subject routes, scope refusal and disconnect/retry. Six
-focused browser cases passed at desktop and phone widths, including Explain
-mode in Finnish and English. Contract generation/validation and the web static,
-unit and component checks passed. No real Slack workspace was touched.
+The four preserved commits cherry-picked cleanly onto current `main` without
+changes to the reviewed credential path. On that base, Go race checks passed
+for all of `internal/ironproxy`, `internal/gateway`, `internal/slackgrant` and
+`internal/slackread`, and the focused Slack daemon, CLI and app registration
+tests. With the pinned iron binary and synthetic Slack, these checks covered
+separate subject routes, scope refusal and disconnect/retry. Contract
+regeneration and validation passed, as did web fast checks, lint and typecheck.
+All six cases in the focused Slack Playwright spec passed at 1440px and 390px,
+including Explain mode in Finnish and English.
 
-The mandatory independent credential review did not return usable findings:
-both primary reviewer calls timed out, and their fallback calls failed at the
-providers. The review remains open; these checks do not replace it. The CLI and
-browser require no new service or unit. After the review passes, the live
-check below is still needed before treating Slack as validated on a real host.
+The conductor satisfied the independent credential review gate. GPT-6.1 Sol
+reviewed the Go/mjs diff (consult call `8f902101e1824d75b3926d07093c258a`)
+and reported no defects. The conductor also checked the per-person,
+generation-specific sentinel, the enumerated TLS read routes on `slack.com`,
+credential withdrawal before reload on disconnect and restoration on failed
+apply, `slackread.Routes()`, and the `X-OAuth-Scopes` ceiling in `slackgrant`.
+The earlier worker's reviewer timeouts and provider failures did not count
+as a review.
+
+No real Slack workspace was touched. The issue stays open with preparation
+pending; the live check below and posting remain outstanding.
 
 ### What to try on a host with iron
 
