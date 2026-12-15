@@ -103,3 +103,25 @@ The table supersedes part 2. Rows reuse the same four status labels. No writes, 
 | No inline row by design | The 47 `habitat-frame`, `keep-existing`, `no-row`, and `not-yet-observable` cases stay as marked in `row-cases.json`. |
 
 Next pass: browser, workers and own machines are a coherent group. Keep the issue open.
+
+### 2026-12-15T22:23:59Z · @sana-worker
+
+#### Sana migration, part 4: model settings, notifications and scheduled runs
+
+This table supersedes part 3. The settings and bell now use the same presentation as conversations for confirmed model sign-in and key refusals. An unreadable sign-in or model list does not count as a refusal. A finished scheduled run is reported as history, not as evidence that the next run is blocked. Reads, writes, retries, focus targets for dialog return and ownership of actions did not change.
+
+| Status | Inventory IDs and scope |
+| --- | --- |
+| Migrated — conversations and recap | `model-native-retry`, `model-limit-chat`, `model-key-proxy`, `model-server-key-refused`, `model-recap-failure`. `model-turn-unclassified`: transcript done; the rail retains its short activity label. |
+| Migrated — model credentials | `model-auth-claude-bridge`, `model-auth-openai-codex`, `model-auth-google-ai-ultra`, `model-auth-openai`, `model-auth-anthropic`, `model-auth-deepseek`, `model-auth-google`: composer, saved failure, credential settings and the bell. Last observations that a model failed on a key (without a current credential refusal) keep their separate presentation. |
+| Migrated — other model surfaces | `model-catalog-unread`, `model-offer-read`, `model-schedule-throttle`, `model-schedule-access`, `model-icon-failure`: model pickers, the workspace start blocker, AI settings reads, schedule quota and access notices, and workspace icon suggestions. Failed AI settings or credential saves that already require rereading show an uncertain outcome. Local image validation is not a model failure. |
+| Migrated — integrations | `sync-pass-remote`, `sync-pass-generic`, `sync-service-unreachable`, `sync-service-login`, `sync-supervisor-restart`, `sync-first-incomplete`, `integration-oauth-page`, `integration-level-sync`, `integration-level-revoke`, `integration-password-probe`, `integration-runtime-config`, `integration-list-read`, `integration-folder-list`. |
+| Migrated — integration and code-host writes | `integration-write-unknown` in integration sign-in/password/iCloud and remove/cancel/stop notices, and Gitea/GitLab connect, replace, repair and disconnect. Other write surfaces are listed with their own cases below. |
+| Migrated — GitHub status and repair | `github-check-outage`, `github-check-timeout`, `github-check-error`, `github-auth-verifying`, `github-auth-expired`. Outage and expiry now also use the row in the bell. Imported-workspace summaries still show consequences without duplicating a connection row on every clone. |
+| Migrated — forge checks, GitHub reads and Git operations | `forge-api-unreachable`, `forge-api-access`, `forge-push-check-unproven`, `forge-repo-list`, `github-repo-read`, `github-member-lookup`, `github-publish-unknown`, `git-fetch-read`, `git-trash-remote-read`. `git-clone-job`: settled failures done; the queued-start exception stays with `clone-start-readback-before-retry`. |
+| Remaining — browser, workers, own machines | `browser-viewer-lost`, `browser-control-unknown`, `browser-control-not-sent`, `worker-taskfleet-read`, `worker-taskfleet-guard-read`, `worker-pr-read`, `own-machine-offline`, `own-machine-unknown-write`. |
+| Remaining — speech, search, messaging, releases | `speech-soniox-start`, `speech-soniox-stream`, `speech-soniox-credential-limit`, `speech-key-probe`, `search-key-probe`, `messaging-status-runtime`, `messaging-unavailable`, `messaging-link-unknown`, `release-metadata`. |
+| Remaining — tool results | `microsoft-mcp-unknown-write`, `microsoft-mcp-failed-read`, `microsoft-mcp-start`, `microsoft-mcp-queue`, `messaging-send-unknown`. Use typed operation evidence, not prose matching. |
+| No inline row by design | The 47 `habitat-frame`, `keep-existing`, `no-row`, and `not-yet-observable` cases stay as marked in `row-cases.json`. |
+
+Next pass: browser, workers and own machines. Keep the issue open.
