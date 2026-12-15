@@ -11,9 +11,6 @@ preparation: ready
 lane: signal-picker
 lane_seq: 1
 collision: [web/src/components/MessagingSettings.tsx, web/src/app/messagingSettings.ts]
-commits:
-- hash: c295748ac
-  summary: Disambiguate Signal chats and select the current matches
 ---
 
 # Signal chat picker: Rivillä disambiguation and select all matches

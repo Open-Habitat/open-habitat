@@ -18,7 +18,10 @@ sama valintapolku 1440 ja 390 pikselin leveydellä, samannimisten valintamerkit,
 valinnan säilyminen nimisynkronoinnissa ja tarkistus siitä, ettei agentin oikeus
 muutu ennen tallennusta. Webin lint, tyyppitarkistus ja yksikkö- sekä
 komponenttitestit, Go-testit (`internal/secrets`, `internal/gateway`,
-`internal/daemon`) ja rajapintasopimusten tarkistus menivät läpi.
+`internal/daemon`) ja rajapintasopimusten tarkistus menivät läpi. Selitystilan
+kortit tarkistettiin synteettisellä tilillä suomeksi ja englanniksi 1440 ja
+390 pikselin leveydellä. Kuvat ja katselmoinnin arvio ovat koneella hakemistossa
+`/var/tmp/agent-keep/signal-picker-rivilla-all-matches/`.
 
 Koodikatselmointi ja riippumaton varmistus eivät löytäneet muutosta
 käyttöoikeuksien myöntämiseen. Katselmoinnissa korjattiin kolme tapausta:
