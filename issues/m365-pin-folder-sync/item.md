@@ -32,7 +32,7 @@ Wait for Jari’s approval of [ADR 0048](../../docs/decisions/adr-0048-microsoft
 
 ### 2026-12-15T16:22:59Z · @jari
 
-15.12.2026 (via conductor): ADR 0048 approved. Implement in the ADR's order. The two-writer conditional-write proof may run in disposable folders on VensumTest (Tero's approved test site for write and edit tests); nothing outside a disposable test folder is touched. If commit-time protection cannot be shown, bring the evidence back before enabling replacement.
+15.12.2026 (via conductor): ADR 0048 approved. Implement in the ADR's order. The two-writer conditional-write proof may run in disposable folders on the maintainers' approved Microsoft test site for write and edit tests; nothing outside a disposable test folder is touched. If commit-time protection cannot be shown, bring the evidence back before enabling replacement.
 
 ## Comments
 
