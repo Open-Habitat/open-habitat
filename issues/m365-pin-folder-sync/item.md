@@ -43,6 +43,8 @@ A person who works repeatedly on a Microsoft folder needs real files even with t
 - Safely clean up obsolete empty directories, compact stale common versions and retired-path guards, and handle editor temporary files other than Office lock files.
 - Keep existing cloud-file replacement disabled until the separate final-commit proof on both services.
 
+Synthetic lab captures of the resume Explain card (desktop English, phone Finnish; PNG and offline HTML) are kept outside git in `/var/tmp/agent-keep/microsoft-pin-round-14`.
+
 ## Decisions
 
 ### 2026-12-15T16:22:59Z · @jari
