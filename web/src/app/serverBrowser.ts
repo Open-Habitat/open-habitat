@@ -54,6 +54,7 @@ export type SheetMode = "view" | "control";
 export type BrowserNotice =
   | "back"
   | "backCleared"
+  | "backFailed"
   | "stopped"
   | "lastTab"
   | "exited";
@@ -208,7 +209,27 @@ function observe(status: BrowserStatus) {
 }
 let stopping = false;
 
+let sheetVersion = 0;
+let panelScopeVersion = 0;
+
+// A start or take-control that answers after navigation must not open the
+// viewer in the destination conversation.
+export function browserViewIntent() {
+  const at = panelScopeVersion;
+  const key = state.key;
+  return () => at === panelScopeVersion && key === state.key;
+}
+
+export function browserSheetIntent() {
+  const at = sheetVersion;
+  const key = state.key;
+  const sheet = state.sheet;
+  return () =>
+    at === sheetVersion && key === state.key && sheet === state.sheet;
+}
+
 export function openBrowserView(mode: SheetMode) {
+  sheetVersion++;
   set({ sheet: mode, notice: undefined });
   void read().then(schedule);
 }
@@ -216,6 +237,7 @@ export function openBrowserView(mode: SheetMode) {
 /** Closes the panel. Use leaveBrowserView for the person's own close, which
  * gives the browser back first when they drive. */
 export function closeBrowserView(notice?: BrowserNotice) {
+  sheetVersion++;
   set({
     sheet: undefined,
     ...(notice
@@ -235,18 +257,60 @@ export function setBrowserRelease(f: (() => Promise<boolean>) | undefined) {
   release = f;
 }
 
-/** Closing the view while the person drives gives the browser back (Jari,
- * round 1): the agent would otherwise wait for someone who left. The panel
- * stays open when the give-back fails, so the person still sees who
- * drives. */
+let givingBack: { key?: string; done: Promise<boolean> } | undefined;
+
+export function giveBrowserBack() {
+  const key = state.key;
+  if (givingBack && givingBack.key === key) return givingBack.done;
+  const done = setBrowserControl("agent").finally(() => {
+    if (givingBack?.done === done) givingBack = undefined;
+  });
+  givingBack = { key, done };
+  return done;
+}
+
+function releaseControl() {
+  if (state.status?.control !== "person") return Promise.resolve(true);
+  return release ? release() : giveBrowserBack();
+}
+
+/** An explicit close stays open if give-back fails, so the person can retry. */
 export async function leaveBrowserView() {
   if (!state.sheet) return true;
-  if (state.status?.control === "person") {
-    const ok = release ? await release() : await setBrowserControl("agent");
-    if (!ok) return false;
-  }
+  const stillOpen = browserSheetIntent();
+  if (!(await releaseControl()) || !stillOpen()) return false;
   closeBrowserView();
   return true;
+}
+
+function reportFailedReturn(key: string | undefined) {
+  if (state.key === key && state.status?.control === "person")
+    set({ notice: { kind: "backFailed", n: (state.notice?.n ?? 0) + 1 } });
+}
+
+export async function takeBrowserControl(
+  window?: string,
+  stillShown = browserViewIntent(),
+) {
+  const key = state.key;
+  if (!(await setBrowserControl("person", window)) || state.key !== key)
+    return false;
+  if (stillShown()) return true;
+  // The host can grant control after the initiating viewer has gone away.
+  if (!(await giveBrowserBack())) reportFailedReturn(key);
+  return false;
+}
+
+/** Navigation hides the sheet, not the underlying browser. Release before
+ * disconnecting the viewer so it can clear the remote clipboard as usual. */
+export function suspendBrowserView() {
+  panelScopeVersion++;
+  if (!state.sheet) return;
+  const key = state.key;
+  void releaseControl().then((ok) => {
+    if (!ok) reportFailedReturn(key);
+  });
+  closeBrowserView();
 }
 
 async function write(

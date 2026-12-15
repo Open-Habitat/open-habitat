@@ -100,6 +100,7 @@ function WorkspaceEditorInner({
   onLeaveSaved?: (save: LeaveSave) => void;
 }) {
   const slot = useEditorSlot();
+  const scope = slot?.scope;
   const active = !!slot?.active;
   const expanded = !!slot?.expanded;
   const showSlot = slot?.show;
@@ -371,9 +372,8 @@ function WorkspaceEditorInner({
       mounted.current = false;
       startAttempt.current++;
       openGeneration.current++;
-      closeSlot?.();
     };
-  }, [closeSlot]);
+  }, []);
 
   const focusEditor = useCallback(() => {
     if (browser) {
@@ -438,6 +438,11 @@ function WorkspaceEditorInner({
     }
     setOpen(true);
   }, [open, preference, engine]);
+  const requested = slot?.requested;
+  useLayoutEffect(() => {
+    // Restoring visibility reuses a retained editor, or mounts it on reload.
+    if (requested && available && !open) mountEditor();
+  }, [requested, available, open, mountEditor]);
   const show = useCallback(
     (next: boolean) => {
       if (!next) {
@@ -518,6 +523,13 @@ function WorkspaceEditorInner({
   const [opened, setOpened] = useState<string>();
   // A linked file in none of the person's workspaces, shown read-only.
   const [viewing, setViewing] = useState<FileRef>();
+  // Read-only links outside the workspace are an overlay, not a resident of
+  // the editor slot. Don't let that overlay cover the next conversation.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scope is the navigation trigger.
+  useLayoutEffect(() => {
+    openGeneration.current++;
+    setViewing(undefined);
+  }, [scope]);
   const openFile = useCallback(
     (link: FileRef, text: string): void => {
       if (!workspaceId) return;

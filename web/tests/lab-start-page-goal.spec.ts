@@ -5,8 +5,8 @@ import { openHeaderPanel } from "./conversation-view";
 import { expect, test } from "./lab-host";
 
 // Choosing a goal puts the goal's own skill call in the draft as a chip, the guide
-// stays beside the conversation, and after a reload Pi's recorded skill call
-// brings the guide back (proto-start-page-goal, direction A).
+// stays beside the conversation across reloads. A closed guide stays closed;
+// Pi's recorded skill call still lets the person open it again.
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 for (const [width, theme] of [
   [1440, "light"],
@@ -111,13 +111,17 @@ for (const [width, theme] of [
       labOrigin,
     });
 
-    // A reload forgets the tab; Pi's recorded skill call names the goal.
+    // Reload keeps the desktop's open guide and the phone's closed guide.
     await page.reload();
     await setTheme();
     await expect(recorded).toBeVisible({ timeout: 20000 });
-    if (!phone) await expect(toggle).toBeVisible();
-    await expect(panel).toHaveCount(0);
-    await openHeaderPanel(page, "guide-toggle");
+    if (phone) {
+      await expect(panel).toHaveCount(0);
+      await openHeaderPanel(page, "guide-toggle");
+      await expect(panel).toBeVisible();
+      await page.reload();
+      await setTheme();
+    } else await expect(toggle).toBeVisible();
     await expect(panel).toBeVisible();
     await expect(
       panel.getByTestId("guide-panel-steps").locator("li"),
@@ -125,7 +129,7 @@ for (const [width, theme] of [
     await snapshot(page, testInfo.outputPath(`reloaded-${width}-${theme}`), {
       labOrigin,
     });
-    await panel.press("Escape");
+    await panel.getByRole("heading", { level: 2 }).press("Escape");
     await expect(panel).toHaveCount(0);
 
     if (!phone) {

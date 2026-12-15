@@ -770,6 +770,38 @@ async function converse(page: Page, words: string) {
   );
 }
 
+test("@panel-memory leaving a conversation gives the browser back and returning only looks", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, true);
+  await converse(page, "Open the browser in this conversation");
+  const conversation = page.url();
+  const viewer = await openView(page);
+  await takeFromMenu(page);
+  await page.getByRole("navigation").getByTestId("home-link").click();
+  await expect(page.getByTestId("browser-view")).toHaveCount(0);
+  await expect
+    .poll(
+      async () =>
+        (await (await page.request.get("/api/v1/browser")).json()).control,
+    )
+    .toBe("agent");
+  await page.goBack();
+  await expect(page).toHaveURL(conversation);
+  await expect(viewer).toHaveAttribute("data-phase", "connected");
+  await expect(page.getByTestId("browser-view")).toHaveAttribute(
+    "data-mode",
+    "view",
+  );
+  await page.reload();
+  await expect(viewer).toHaveAttribute("data-phase", "connected");
+  await expect(page.getByTestId("browser-view")).toHaveAttribute(
+    "data-mode",
+    "view",
+  );
+});
+
 for (const phone of [false, true]) {
   test(`@browser-split-layout keeps the page layout and conversation draft (${phone ? "phone" : "desktop"})`, async ({
     page,

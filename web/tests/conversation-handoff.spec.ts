@@ -113,17 +113,16 @@ for (const width of [1440, 390]) {
       )
     ).json();
     expect(files.offer_ids.length).toBeGreaterThan(0);
-    if (width > 400) {
-      await page
-        .getByTestId("view-offer")
-        .and(page.locator(`[data-view-id="${view.view_id}"]`))
-        .getByTestId("offer-open")
-        .click();
-      await expect(page.getByTestId("view-panel")).toBeVisible();
-      await page.getByTestId("view-frame").evaluate((frame) => {
-        frame.dataset.handoffMounted = "yes";
-      });
-    }
+    await page
+      .getByTestId("view-offer")
+      .and(page.locator(`[data-view-id="${view.view_id}"]`))
+      .getByTestId("offer-open")
+      .click();
+    await expect(page.getByTestId("view-panel")).toBeVisible();
+    await page.getByTestId("view-frame").evaluate((frame) => {
+      frame.dataset.handoffMounted = "yes";
+    });
+    if (width < 400) await page.getByTestId("slot-conversation").click();
     await shot(page, `offer-${width}`);
     // Another tab can retry the same offer while the first opening is still
     // unconfirmed. Keep the fixture there so the requests cannot swap roles.
@@ -174,12 +173,11 @@ for (const width of [1440, 390]) {
     await expect
       .poll(async () => (await state(page, source)).transition_state)
       .toBe("archived");
-    if (width > 400) {
-      await expect(page.getByTestId("view-frame")).toHaveAttribute(
-        "data-handoff-mounted",
-        "yes",
-      );
-    }
+    await expect(page.getByTestId("view-frame")).toHaveAttribute(
+      "data-handoff-mounted",
+      "yes",
+    );
+    if (width < 400) await expect(page.getByTestId("view-panel")).toBeHidden();
     await shot(page, `after-${width}`);
     const again = await page.request.post(endpoint(source), {
       headers: await headers(page),
@@ -193,6 +191,8 @@ for (const width of [1440, 390]) {
     expect(history).not.toContain(draft);
     expect(history).not.toContain("Kysyit");
     await page.reload();
+    await expect(page.getByTestId("view-frame")).toBeAttached();
+    if (width < 400) await expect(page.getByTestId("view-panel")).toBeHidden();
     await expect(opening.getByTestId("handoff-previous")).toHaveAttribute(
       "href",
       new RegExp(source),

@@ -143,6 +143,8 @@ const fi = {
     tookAfter: "Agentin toiminto päättyi. Sinä ohjaat.",
     back: "Agentti jatkaa.",
     backCleared: "Agentti jatkaa. Etäkoneen leikepöytä tyhjennettiin.",
+    backFailed:
+      "Selain jäi ohjaukseesi. Avaa Oma selain ja palauta ohjaus agentille.",
     idleBack: "Selain palautui agentille tauon jälkeen.",
     typed: (n: number) => `Kirjoitettiin sivulle näppäilyinä · ${n} merkkiä`,
     pastedClipboard: (n: number) =>
@@ -317,6 +319,8 @@ export const serverBrowserText = catalog(fi, {
     tookAfter: "The agent’s step finished. You are in control.",
     back: "The agent continues.",
     backCleared: "The agent continues. The remote clipboard was cleared.",
+    backFailed:
+      "You still control the browser. Open Your browser and give control back to the agent.",
     idleBack: "The browser went back to the agent after a pause.",
     typed: (n: number) => `Typed into the page as keystrokes · ${n} characters`,
     pastedClipboard: (n: number) =>

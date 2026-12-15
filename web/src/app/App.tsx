@@ -3960,6 +3960,16 @@ export function App() {
     );
   // The workspace editor sits beside a workspace's conversation; the wrapper
   // is there on every conversation route, so opening it remounts nothing.
+  const panelScope =
+    selectedAgentId ??
+    (selected &&
+    openConversation &&
+    /^pi:[0-9a-fA-F-]{36}$/.test(openConversation)
+      ? openConversation
+      : selected &&
+          (conversationRoute === "new" || conversationRoute === "new-worktree")
+        ? `new:${selected.workspace_id}`
+        : "workspace");
   const editorRoute = conversationLocation(location);
   // A conversation's top bar carries the bell; elsewhere, and while Settings
   // lies over the conversation, the rail or the phone's toolbar does. One
@@ -4368,6 +4378,7 @@ export function App() {
                             ) : null}
                             <ViewHost
                               identity={identity}
+                              scope={panelScope}
                               csrf={
                                 phase === "authenticated" || phase === "stale"
                                   ? csrf

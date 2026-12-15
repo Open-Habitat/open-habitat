@@ -24,15 +24,18 @@ import {
 } from "./browserConversations";
 import type { ToolReport } from "./editorChanges";
 import {
+  browserSheetIntent,
+  browserViewIntent,
   clearBrowserNotice,
   closeBrowserView,
   closeBrowserWindow,
+  giveBrowserBack,
   leaveBrowserView,
   openBrowserView,
-  setBrowserControl,
   startBrowser,
   stopBrowser,
   summarize,
+  takeBrowserControl,
   useServerBrowser,
   useServerBrowserState,
 } from "./serverBrowser";
@@ -103,7 +106,9 @@ export function useServerBrowserRail({
     busy: browser.busy,
     conversation: owner ? titleOf?.(owner) : undefined,
     onOpen: async () => {
+      const stillHere = browserViewIntent();
       if (summary.kind === "stopped" && !(await startBrowser())) return;
+      if (!stillHere()) return;
       openBrowserView(
         browser.status?.control === "person" ? "control" : "view",
       );
@@ -225,8 +230,8 @@ export function ServerBrowserPanel({
           titleRef={titleRef}
           status={browser.status}
           busy={!!browser.busy}
-          onTake={() => setBrowserControl("person")}
-          onGiveBack={() => setBrowserControl("agent")}
+          onTake={() => takeBrowserControl(undefined, browserSheetIntent())}
+          onGiveBack={giveBrowserBack}
           onDone={(cleared) =>
             closeBrowserView(cleared ? "backCleared" : "back")
           }

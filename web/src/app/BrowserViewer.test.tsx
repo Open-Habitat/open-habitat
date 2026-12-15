@@ -1,7 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import BrowserViewer from "./BrowserViewer";
-import type { BrowserStatus } from "./serverBrowser";
+import {
+  type BrowserStatus,
+  closeBrowserView,
+  openBrowserView,
+  suspendBrowserView,
+} from "./serverBrowser";
 
 const mocks = vi.hoisted(() => ({
   clients: [] as Array<{
@@ -126,6 +131,34 @@ it("Valmis empties the remote clipboard before giving the browser back, then clo
     fireEvent.click(screen.getByTestId("browser-done"));
   });
   expect(order).toEqual(["clipboard:", "give-back", "done:false"]);
+});
+
+it("Done from a departed pane cannot close a new sheet", async () => {
+  vi.stubGlobal("WebSocket", Socket);
+  let resolveBack!: (value: boolean) => void;
+  const back = new Promise<boolean>((resolve) => {
+    resolveBack = resolve;
+  });
+  const onDone = vi.fn();
+  openBrowserView("control");
+  render(
+    <BrowserViewer
+      csrf="first"
+      status={{ ...status, control: "person" }}
+      busy={false}
+      onTake={async () => true}
+      onGiveBack={() => back}
+      {...handlers}
+      onDone={onDone}
+    />,
+  );
+  connect();
+  fireEvent.click(screen.getByTestId("browser-done"));
+  suspendBrowserView();
+  openBrowserView("view");
+  await act(async () => resolveBack(true));
+  expect(onDone).not.toHaveBeenCalled();
+  closeBrowserView();
 });
 
 it("× only closes while the agent drives", () => {

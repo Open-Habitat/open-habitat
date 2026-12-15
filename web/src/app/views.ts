@@ -82,11 +82,12 @@ export async function conversationViews(
 export async function findView(
   viewId: string,
   signal?: AbortSignal,
+  conversationId?: string,
 ): Promise<ViewSummary | undefined> {
   const seen = new Set<string>();
   let cursor: string | undefined;
   do {
-    const page = await listViews(signal, { cursor });
+    const page = await listViews(signal, { cursor, conversationId });
     const found = page?.views.find((v) => v.view_id === viewId);
     if (found || !page) return found;
     cursor = page.next;

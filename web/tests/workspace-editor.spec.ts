@@ -416,14 +416,16 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
   await expect(
     page.getByRole("textbox").and(page.getByTestId("message-input")),
   ).toBeFocused();
-  // The width is this browser's preference and survives a reload.
+  // Reload restores this conversation's editor and its divider.
   await page.reload();
-  await page
-    .locator(".ah-agent-header")
-    .getByRole("button")
-    .and(page.getByTestId("toggle-editor"))
-    .click();
+  await expect(page.getByTestId("workspace-editor")).toBeVisible();
   await expect.poll(() => columnWidth(page)).toBe(adjustedColumn);
+  const conversation = page.url();
+  await rail.getByTestId("home-link").click();
+  await expect(page.getByTestId("workspace-editor")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(conversation);
+  await expect(page.getByTestId("workspace-editor")).toBeVisible();
   await openHeaderPanel(page, "toggle-editor");
   // Closing the editor returns the rail to the person's own, wide choice.
   await expect(rail).toBeVisible();

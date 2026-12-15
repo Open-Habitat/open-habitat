@@ -34,6 +34,7 @@ import {
 } from "./browserInput";
 import {
   type BrowserStatus,
+  browserSheetIntent,
   browserViewURL,
   setBrowserRelease,
 } from "./serverBrowser";
@@ -714,8 +715,9 @@ export default function BrowserViewer({
           onClosePopup={() => void closePopup()}
           onStop={onStop}
           onDone={async () => {
+            const stillOpen = browserSheetIntent();
             const r = await giveBack(false, true);
-            if (r.ok) onDone(r.hadPaste);
+            if (r.ok && stillOpen()) onDone(r.hadPaste);
           }}
           onClose={onClose}
           onCancelWait={() => setWaiting(false)}

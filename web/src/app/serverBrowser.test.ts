@@ -6,6 +6,8 @@ import {
   openBrowserView,
   readServerBrowser,
   setBrowserRelease,
+  suspendBrowserView,
+  takeBrowserControl,
   useServerBrowser,
 } from "./serverBrowser";
 
@@ -89,6 +91,53 @@ it("closing the view while the person drives gives the browser back first, and s
     expect(await leaveBrowserView()).toBe(true);
   });
   expect(release).toHaveBeenCalledTimes(2);
+  expect(readServerBrowser().sheet).toBeUndefined();
+  hook.unmount();
+});
+
+it("navigation hides the old viewer and says how to recover if give-back fails", async () => {
+  answer = running(2, "person");
+  const hook = await mounted("nav-refused");
+  act(() => openBrowserView("control"));
+  const release = vi.fn(async () => false);
+  setBrowserRelease(release);
+  await act(async () => suspendBrowserView());
+  expect(release).toHaveBeenCalledOnce();
+  expect(readServerBrowser().sheet).toBeUndefined();
+  expect(readServerBrowser().notice?.kind).toBe("backFailed");
+  hook.unmount();
+});
+
+it("returns a control grant that arrives after navigation", async () => {
+  answer = running(2);
+  const hook = await mounted("late-grant");
+  let resolveGrant!: () => void;
+  const grant = new Promise<void>((resolve) => {
+    resolveGrant = resolve;
+  });
+  const control = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/control")) {
+      const { control } = JSON.parse(String(init?.body));
+      if (control === "person") await grant;
+      answer = running(2, control);
+    }
+    return new Response(JSON.stringify(answer));
+  });
+  vi.stubGlobal("fetch", control);
+  await act(async () => {
+    openBrowserView("view");
+    const taking = takeBrowserControl();
+    suspendBrowserView();
+    resolveGrant();
+    expect(await taking).toBe(false);
+  });
+  expect(readServerBrowser().status?.control).toBe("agent");
+  expect(
+    control.mock.calls.map(([, init]) => init?.body).filter(Boolean),
+  ).toEqual([
+    JSON.stringify({ control: "person" }),
+    JSON.stringify({ control: "agent" }),
+  ]);
   expect(readServerBrowser().sheet).toBeUndefined();
   hook.unmount();
 });

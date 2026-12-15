@@ -13,8 +13,10 @@ import {
 } from "./browserConversations";
 import type { HistoryEntry } from "./history";
 import {
+  browserViewIntent,
+  giveBrowserBack,
   openBrowserView,
-  setBrowserControl,
+  takeBrowserControl,
   useServerBrowserState,
 } from "./serverBrowser";
 import {
@@ -231,10 +233,11 @@ function LiveBrowserCard({
           openBrowserView(status?.control === "person" ? "control" : "view")
         }
         onTake={async () => {
-          if (asking && (await setBrowserControl("person", asking.window)))
+          const stillHere = browserViewIntent();
+          if (asking && (await takeBrowserControl(asking.window, stillHere)))
             openBrowserView("control");
         }}
-        onGiveBack={() => void setBrowserControl("agent")}
+        onGiveBack={() => void giveBrowserBack()}
       />
       {state === "done" && span?.to !== undefined ? (
         <BrowserGaveBackLine at={span.to} />

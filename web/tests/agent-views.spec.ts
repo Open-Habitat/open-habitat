@@ -88,6 +88,99 @@ async function offer(
 }
 
 for (const width of [1366, 390]) {
+  test(`@panel-memory each conversation restores its own panel (${width})`, async ({
+    page,
+  }) => {
+    const phone = width === 390;
+    await page.setViewportSize({ width, height: 844 });
+    const a = await conversation(page, "ordinary-dir", phone);
+    const workspace = new URL(page.url()).pathname;
+    await page.goto(workspace);
+    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await expect(page).toHaveURL(/conversation=pi:/);
+    const b = new URL(page.url()).searchParams.get("conversation") ?? "";
+    expect(b).not.toBe(a);
+    const viewId = await offer(page, a);
+    const files = await (
+      await page.request.get(
+        `/fixture/files?target=${encodeURIComponent(b)}&set=types`,
+      )
+    ).json();
+    const csv = files.offer_ids[3];
+    const view = page.getByTestId("view-panel");
+    const file = page.getByTestId("offer-panel");
+    const frame = page
+      .frameLocator('[data-testid="view-frame"]')
+      .locator("body");
+    const readView = () => expect(frame).toHaveAttribute("data-script", "yes");
+    const go = async (id: string) => {
+      if (phone) await page.getByTestId("navigation-open").click();
+      await page
+        .getByRole("navigation")
+        .getByTestId(`agent-item-${id}`)
+        .getByRole("link")
+        .click();
+      await expect(page).toHaveURL(new RegExp(id));
+    };
+    await go(a);
+    await page
+      .locator(`[data-testid="view-offer"][data-view-id="${viewId}"]`)
+      .getByTestId("offer-open")
+      .click();
+    await readView();
+    if (!phone) await page.getByTestId("resize-view").press("ArrowLeft");
+    const viewWidth = (await view.boundingBox())?.width;
+    if (phone) await expect(page.locator(".ah-view-conversation")).toBeHidden();
+
+    // The full-screen phone panel covers the navigation button. Browser
+    // history still switches conversations without closing either pane first.
+    const switchTo = async (id: string) => {
+      if (phone)
+        await page.evaluate((back) => history.go(back ? -1 : 1), id === b);
+      else await go(id);
+      await expect(page).toHaveURL(new RegExp(id));
+    };
+    await switchTo(b);
+    await expect(view).toHaveCount(0);
+    await expect(file).toHaveCount(0);
+    await page
+      .locator(`[data-testid="file-offer"][data-offer-id="${csv}"]`)
+      .getByTestId("offer-open")
+      .click();
+    await expect(file).toHaveAttribute("data-offer-id", csv);
+
+    await switchTo(a);
+    await expect(file).toHaveCount(0);
+    await readView();
+    expect((await view.boundingBox())?.width).toBe(viewWidth);
+    await page.reload();
+    await readView();
+    expect((await view.boundingBox())?.width).toBe(viewWidth);
+    await switchTo(b);
+    await expect(file).toHaveAttribute("data-offer-id", csv);
+
+    // The host no longer lists the saved view, as when it has been deleted.
+    // Wait for that reply before asserting the return did not open a frame.
+    await page.route(
+      (url) =>
+        url.pathname === "/api/v1/views" &&
+        url.searchParams.get("conversation_id") === a,
+      (route) => route.fulfill({ json: { schema_version: 1, views: [] } }),
+    );
+    const read = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === "/api/v1/views" &&
+        url.searchParams.get("conversation_id") === a
+      );
+    });
+    await switchTo(a);
+    expect((await read).ok()).toBe(true);
+    await expect(view).toHaveCount(0);
+    await expect(file).toHaveCount(0);
+    await expect(page.getByTestId("message-input")).toBeVisible();
+  });
+
   test(`@editor-slot a conversation file replaces a view and Back restores either resident (${width})`, async ({
     page,
   }) => {

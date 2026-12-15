@@ -42,9 +42,10 @@ import { useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { guideText } from "../text/guide";
 import { viewPanelText } from "../text/viewPanel";
-import type { StartGoal } from "./composerReads";
+import { readCommands, type StartGoal } from "./composerReads";
 import {
   type FileOfferSummary,
+  fetchOffer,
   noteOffer,
   offerTabPath,
   refreshOffers,
@@ -54,14 +55,27 @@ import {
   useFileOffer,
   useFileOffers,
 } from "./fileOffers";
-import { type Guide, readGuide, setGuide, useGuide } from "./goalGuide";
+import {
+  type Guide,
+  guideOwner as guideKey,
+  readGuide,
+  setGuide,
+  useGuide,
+} from "./goalGuide";
 import { offerReplyActive, useOfferReply } from "./offerReply";
+import {
+  type PanelSelection,
+  panelKey,
+  patchPanel,
+  readPanel,
+} from "./panelMemory";
 import { ServerBrowserPanel } from "./ServerBrowser";
 import {
   leaveBrowserView,
   openBrowserView,
   readServerBrowser,
   type SheetMode,
+  suspendBrowserView,
   useServerBrowserState,
 } from "./serverBrowser";
 import {
@@ -78,6 +92,7 @@ import {
 } from "./viewLinks";
 import {
   conversationViews,
+  findView,
   listViews,
   mintViewURL,
   viewTabPath,
@@ -98,6 +113,7 @@ import {
 // which gives the browser back when the person drives.
 
 type OfferControls = {
+  inheritPanel: (successor: string) => void;
   /** The installation offers views; undefined until its availability is read. */
   views: boolean | undefined;
   /** The item open in the panel. */
@@ -141,6 +157,8 @@ type GuideControls = {
 
 const GuideContext = createContext<GuideControls | null>(null);
 
+export const usePanelInheritance = () => useContext(OfferContext)?.inheritPanel;
+
 type Opened =
   | {
       kind: "view";
@@ -164,6 +182,8 @@ type Resident =
   | { kind: "browser"; mode: SheetMode };
 
 type EditorSlot = {
+  scope?: string;
+  requested: boolean;
   host: HTMLElement | null;
   active: boolean;
   expanded: boolean;
@@ -181,27 +201,31 @@ export const useEditorSlot = () => useContext(EditorSlotContext);
 const openedId = (o: Opened) =>
   o.kind === "view" ? o.view.view_id : o.offer.offer_id;
 
+function selectionOf(resident?: Resident): PanelSelection | undefined {
+  switch (resident?.kind) {
+    case "view":
+      return {
+        kind: "view",
+        id: resident.view.view_id,
+        conversation: resident.view.conversation_id,
+      };
+    case "file":
+      return { kind: "file", id: resident.offer.offer_id, path: resident.path };
+    case "editor":
+    case "browser":
+      return { kind: resident.kind };
+    case "guide":
+      return { kind: "guide", title: resident.guide.goal.title };
+    default:
+      return undefined;
+  }
+}
+
 // Below their sum the panel covers the conversation (ViewPanel.css).
 const minPanel = 320;
 // The guide is a narrow reading column, not a view.
 const guidePanel = 400;
 const minConversation = 360;
-const editorWidthKey = "oh-editor-slot-width";
-
-function readEditorWidth() {
-  try {
-    const width = Number(localStorage.getItem(editorWidthKey));
-    if (Number.isFinite(width) && width >= minPanel) return width;
-  } catch {}
-}
-
-function writeEditorWidth(width?: number) {
-  try {
-    if (width === undefined) localStorage.removeItem(editorWidthKey);
-    else localStorage.setItem(editorWidthKey, String(Math.round(width)));
-  } catch {}
-}
-
 function panelBounds(total: number) {
   return { min: minPanel, max: Math.max(minPanel, total - minConversation) };
 }
@@ -235,8 +259,11 @@ function useItemVisibility(
 export function ViewHost({
   identity,
   csrf,
+  scope,
   children,
 }: {
+  /** The conversation or workspace surface behind the right-hand slot. */
+  scope?: string;
   /** A new person drops the previous person's open item. The children are
    * never remounted for it: they own their own state. */
   identity?: string;
@@ -265,7 +292,7 @@ export function ViewHost({
   const [editorHost, setEditorHost] = useState<HTMLElement | null>(null);
   const [editorPresent, setEditorPresent] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [editorWidth, setEditorWidth] = useState(readEditorWidth);
+  const [editorWidth, setEditorWidth] = useState<number>();
   const [editorActivity, setEditorActivity] = useState<{
     working: boolean;
     unread: boolean;
@@ -279,7 +306,8 @@ export function ViewHost({
   const [width, setWidth] = useState<number>();
   const [guideFor, setGuideFor] = useState<string>();
   const guide = useGuide(guideFor);
-  const guideOpen = !!guide?.open;
+  const guideOpen =
+    !!guide?.open && (!scope || guideFor === guideKey(identity ?? "", scope));
   const [guideWidth, setGuideWidth] = useState(guidePanel);
   const guideFocus = useRef<HTMLElement | null | undefined>(undefined);
   const guideOwner = useRef(guideFor);
@@ -302,20 +330,28 @@ export function ViewHost({
   // A refusal that answers after another person signed in is not theirs.
   const person = useRef(0);
 
-  const binding = useRef({ identity, csrf });
-  useLayoutEffect(() => {
-    const before = binding.current;
-    if (before.identity === identity && before.csrf === csrf) return;
-    binding.current = { identity, csrf };
-    mintSeq.current++;
-    leavingBrowser.current = undefined;
-    residentRef.current = undefined;
-    setResident(undefined);
-    setPrevious(undefined);
-    setConcealed(false);
-    setExpanded(false);
-    setStates({});
-  }, [identity, csrf]);
+  const key = csrf ? panelKey(identity, scope) : undefined;
+  const binding = useRef({ identity, csrf, key });
+  const restored = useRef(false);
+  const inheritTo = useRef<string | undefined>(undefined);
+  const restoreAbort = useRef<AbortController | undefined>(undefined);
+  const restoringBrowser = useRef(false);
+  const inheritPanel = useCallback((successor: string) => {
+    const { identity, key } = binding.current;
+    if (!identity || !key) return;
+    const target = panelKey(identity, successor);
+    inheritTo.current = target;
+    patchPanel(target, readPanel(key));
+    const current = residentRef.current;
+    if (current?.kind === "guide") {
+      const guide = readGuide(current.owner);
+      if (guide?.open) setGuide(guideKey(identity, successor), guide);
+    }
+  }, []);
+  const conceal = useCallback((hidden: boolean) => {
+    setConcealed(hidden);
+    patchPanel(binding.current.key, { concealed: hidden });
+  }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: identity is the trigger, not an input.
   useEffect(() => {
@@ -326,15 +362,6 @@ export function ViewHost({
     setNoted([]);
     listSeq.current = {};
     setProblems({});
-  }, [identity]);
-
-  // Another person's offers are forgotten. The first identity is not a
-  // change: a reset then would only discard what its cards just asked for.
-  const offersOf = useRef(identity);
-  useEffect(() => {
-    if (offersOf.current === identity) return;
-    offersOf.current = identity;
-    resetFileOffers();
   }, [identity]);
 
   // The first page of the person's views says whether the installation
@@ -384,7 +411,15 @@ export function ViewHost({
   const transition = useCallback(
     (next: Resident | undefined) => {
       const before = residentRef.current;
-      setConcealed(false);
+      restoreAbort.current?.abort();
+      restoringBrowser.current = false;
+      const key = binding.current.key;
+      // A reopened goal is activated by its header, after the route commit.
+      const saved = next?.kind === "guide" ? readPanel(key) : undefined;
+      const hidden =
+        saved?.selection?.kind === "guide" && saved.concealed === true;
+      setConcealed(hidden);
+      patchPanel(key, { selection: selectionOf(next), concealed: hidden });
       if (before?.kind === "editor" && next?.kind === "editor") return;
       mintSeq.current++;
       if (before?.kind === "view") setState(before.view.view_id, "idle");
@@ -451,7 +486,11 @@ export function ViewHost({
     [transition],
   );
   const openView = useCallback(
-    (view: ViewSummary, opener: HTMLElement | null, retry = false) => {
+    (
+      view: ViewSummary,
+      opener: HTMLElement | null,
+      alreadyResident = false,
+    ) => {
       if (!csrf) return;
       const next = { kind: "view", view, opener } as const;
       const load = () => {
@@ -470,7 +509,7 @@ export function ViewHost({
           },
         );
       };
-      if (retry) {
+      if (alreadyResident) {
         updateResident(next);
         load();
       } else {
@@ -490,6 +529,100 @@ export function ViewHost({
     [activate],
   );
 
+  useLayoutEffect(() => {
+    const before = binding.current;
+    const sameSession = before.identity === identity && before.csrf === csrf;
+    if (restored.current && sameSession && before.key === key) return;
+    restored.current = true;
+    binding.current = { identity, csrf, key };
+    const inherit = sameSession && key && inheritTo.current === key;
+    inheritTo.current = undefined;
+    // A handoff keeps the actual pane (including a live frame), not just its ID.
+    if (inherit && residentRef.current) return;
+
+    restoreAbort.current?.abort();
+    restoringBrowser.current = false;
+    mintSeq.current++;
+    leavingBrowser.current = undefined;
+    const old = residentRef.current;
+    if (!sameSession || before.key !== key) suspendBrowserView();
+    if (old?.kind === "view") setState(old.view.view_id, "idle");
+    if (!sameSession) setStates({});
+    if (before.identity !== identity) resetFileOffers();
+    updateResident(undefined);
+    setPrevious(undefined);
+    setExpanded(false);
+    const saved = readPanel(key);
+    setWidth(saved.width);
+    setEditorWidth(saved.editorWidth);
+    setGuideWidth(saved.guideWidth ?? guidePanel);
+    setConcealed(!!saved.concealed);
+    const item = saved.selection;
+    if (!csrf || !item) return;
+    if (item.kind === "editor") {
+      updateResident({ kind: "editor" });
+      return;
+    }
+    if (item.kind === "browser") {
+      restoringBrowser.current = true;
+      return;
+    }
+    const abort = new AbortController();
+    restoreAbort.current = abort;
+    const missing = () => {
+      if (abort.signal.aborted) return;
+      patchPanel(key, { selection: undefined, concealed: false });
+      setConcealed(false);
+    };
+    if (item.kind === "guide") {
+      if (!identity || !scope?.startsWith("pi:")) return;
+      const owner = guideKey(identity, scope);
+      if (readGuide(owner)) return;
+      // Only a reference survives reload. The start page is still the source
+      // of the goal's instructions, and we never replay its action or draft.
+      void readCommands({ agentId: scope }, abort.signal).then(
+        ({ start_page: page }) => {
+          if (abort.signal.aborted || readGuide(owner)) return;
+          const goals =
+            page && "goals" in page
+              ? page.goals.filter(
+                  (goal) => goal.title === item.title && goal.guide !== "none",
+                )
+              : [];
+          if (page && "title" in page && goals.length === 1)
+            setGuide(owner, { goal: goals[0], page: page.title, open: true });
+          else missing();
+        },
+        () => {
+          // If the start page cannot be read, keep the reference for later.
+        },
+      );
+    } else if (item.kind === "view") {
+      void findView(item.id, abort.signal, item.conversation).then(
+        (view) => {
+          if (abort.signal.aborted) return;
+          if (view) openView(view, null, true);
+          else missing();
+        },
+        () => {
+          // A transport failure is not proof the view was removed.
+        },
+      );
+    } else {
+      void fetchOffer(item.id).then((offer) => {
+        if (abort.signal.aborted) return;
+        if (offer.state === "ready")
+          updateResident({
+            kind: "file",
+            offer: offer.manifest.offer,
+            path: item.path,
+            opener: null,
+          });
+        else if (offer.state === "removed") missing();
+      });
+    }
+  }, [identity, csrf, key, scope, openView, setState, updateResident]);
+
   const close = useCallback(() => {
     const before = residentRef.current;
     transition(undefined);
@@ -507,12 +640,11 @@ export function ViewHost({
   const toggle = useCallback(
     (item: AssetItem, opener: HTMLElement | null) => {
       if (assetId(item) === current) close();
-      else if (opened && assetId(item) === openedId(opened))
-        setConcealed(false);
+      else if (opened && assetId(item) === openedId(opened)) conceal(false);
       else if (item.kind === "view") openView(item.view, opener);
       else openFile(item.offer, opener);
     },
-    [current, opened, close, openView, openFile],
+    [current, opened, close, conceal, openView, openFile],
   );
 
   // Resolve a view's address on the host in the new tab. Another tab may
@@ -555,19 +687,43 @@ export function ViewHost({
     [],
   );
   // The browser owns control and exit; the slot only observes its sheet.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The observed sheet and binding trigger a fresh read at commit.
   useLayoutEffect(() => {
-    if (browserShown && browser.sheet) {
+    // A preceding layout effect can have switched scopes and closed this
+    // render's sheet. Observe the current sheet, not that stale snapshot.
+    const live = readServerBrowser();
+    const bound = live.key === `${identity}\u0000${csrf}`;
+    if (restoringBrowser.current && !live.sheet) {
+      if (!bound || !live.status || live.busy) return;
+      restoringBrowser.current = false;
+      if (live.status.state === "running") {
+        updateResident({ kind: "browser", mode: "view" });
+        openBrowserView("view");
+      } else transition(undefined);
+      return;
+    }
+    if (live.sheet && bound) {
       const current = residentRef.current;
       if (current?.kind !== "browser")
-        transition({ kind: "browser", mode: browser.sheet });
-      else if (current.mode !== browser.sheet)
-        updateResident({ kind: "browser", mode: browser.sheet });
+        transition({ kind: "browser", mode: live.sheet });
+      else if (current.mode !== live.sheet)
+        updateResident({ kind: "browser", mode: live.sheet });
     } else if (residentRef.current?.kind === "browser") {
       // Give-back can publish a closed sheet before the waiting replacement
       // resumes. Keep the resident as the Back target in that case.
       if (!leavingBrowser.current) transition(undefined);
     }
-  }, [browserShown, browser.sheet, transition, updateResident]);
+  }, [
+    browser.sheet,
+    browser.key,
+    browser.status?.state,
+    browser.busy,
+    identity,
+    csrf,
+    key,
+    transition,
+    updateResident,
+  ]);
   useLayoutEffect(() => {
     if (resident?.kind === "browser") title.current?.focus();
   }, [resident]);
@@ -614,9 +770,12 @@ export function ViewHost({
       : undefined;
   const guideVisible = !!guideShown && !concealed;
   useEffect(() => {
-    if (guideVisible && guideFocus.current !== undefined)
+    if (
+      guideVisible &&
+      (guideFocus.current !== undefined || total < minPanel + minConversation)
+    )
       title.current?.focus();
-  }, [guideVisible]);
+  }, [guideVisible, total]);
 
   const guideControls = useMemo<GuideControls>(
     () => ({
@@ -628,12 +787,12 @@ export function ViewHost({
           document.activeElement instanceof HTMLElement
             ? document.activeElement
             : null;
+        conceal(false);
         if (
-          residentRef.current?.kind === "guide" &&
-          residentRef.current.owner === owner
+          residentRef.current?.kind !== "guide" ||
+          residentRef.current.owner !== owner
         )
-          setConcealed(false);
-        else setGuide(owner, { goal, page, open: true });
+          setGuide(owner, { goal, page, open: true });
       },
       close: () => {
         const owner = guideOwner.current;
@@ -644,7 +803,7 @@ export function ViewHost({
         if (opener) window.setTimeout(() => opener.focus(), 0);
       },
     }),
-    [guideFor, guideVisible, deactivateGuide],
+    [guideFor, guideVisible, deactivateGuide, conceal],
   );
 
   const linkList = typeof links === "object" ? links : undefined;
@@ -728,6 +887,7 @@ export function ViewHost({
   );
   const controls = useMemo<OfferControls>(
     () => ({
+      inheritPanel,
       views: viewsAvailable,
       openedId: current,
       state: (id) => states[id] ?? "idle",
@@ -742,6 +902,7 @@ export function ViewHost({
       readViewsOf,
     }),
     [
+      inheritPanel,
       viewsAvailable,
       current,
       states,
@@ -771,9 +932,9 @@ export function ViewHost({
   const revealConversation = useCallback(() => {
     const coversConversation = total < minPanel + minConversation;
     focusConversation.current = coversConversation || expanded;
-    if (coversConversation) setConcealed(true);
+    if (coversConversation) conceal(true);
     setExpanded(false);
-  }, [expanded, total]);
+  }, [conceal, expanded, total]);
   // Either narrowing the split or concealing its overlay can reveal the field.
   // biome-ignore lint/correctness/useExhaustiveDependencies: concealed is a commit trigger.
   useLayoutEffect(() => {
@@ -802,6 +963,8 @@ export function ViewHost({
     resident?.kind === "editor" && editorPresent && !concealed;
   const editorSlot = useMemo<EditorSlot>(
     () => ({
+      scope,
+      requested: resident?.kind === "editor",
       host: editorHost,
       active: editorActive,
       expanded,
@@ -813,6 +976,8 @@ export function ViewHost({
       reportActivity,
     }),
     [
+      scope,
+      resident?.kind,
       editorHost,
       editorActive,
       expanded,
@@ -916,17 +1081,28 @@ export function ViewHost({
             onMeasure={setTotal}
             onResize={(next, commit) => {
               const clamped = Math.min(Math.max(next, bounds.min), bounds.max);
-              if (editorActive) {
+              if (guideShown) {
+                setGuideWidth(clamped);
+                if (commit) patchPanel(key, { guideWidth: clamped });
+              } else if (editorActive) {
                 setEditorWidth(clamped);
-                if (commit) writeEditorWidth(clamped);
-              } else (guideShown ? setGuideWidth : setWidth)(clamped);
+                if (commit) patchPanel(key, { editorWidth: clamped });
+              } else {
+                setWidth(clamped);
+                if (commit) patchPanel(key, { width: clamped });
+              }
             }}
             onReset={() => {
-              if (editorActive) {
+              if (guideShown) {
+                setGuideWidth(guidePanel);
+                patchPanel(key, { guideWidth: undefined });
+              } else if (editorActive) {
                 setEditorWidth(undefined);
-                writeEditorWidth();
-              } else if (guideShown) setGuideWidth(guidePanel);
-              else setWidth(undefined);
+                patchPanel(key, { editorWidth: undefined });
+              } else {
+                setWidth(undefined);
+                patchPanel(key, { width: undefined });
+              }
             }}
             onShowConversation={
               editorActive ? revealConversation : () => setExpanded(false)
@@ -951,7 +1127,11 @@ export function ViewHost({
                   expanded={expanded}
                   titleRef={title}
                   onToggleExpanded={() => setExpanded(!expanded)}
-                  onSub={(path) => updateResident({ ...opened, path })}
+                  onSub={(path) => {
+                    const next = { ...opened, path };
+                    updateResident(next);
+                    patchPanel(key, { selection: selectionOf(next) });
+                  }}
                   onClose={close}
                 />
               ) : guideShown ? (

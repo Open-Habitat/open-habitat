@@ -125,7 +125,7 @@ export function zipName(offer: FileOfferSummary): string {
 // subscription. A reset (another person signed in) starts a new epoch: the
 // answers of the old one are dropped and every subscriber asks again.
 const offers = new Map<string, OfferState>();
-const pending = new Map<string, number>();
+const pending = new Map<string, Promise<OfferState>>();
 const listeners = new Set<() => void>();
 let epoch = 0;
 let version = 0;
@@ -141,34 +141,42 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-async function fetchOffer(id: string) {
-  if (pending.get(id) === epoch) return;
-  const asked = epoch;
-  pending.set(id, asked);
-  let next: OfferState;
+async function readManifest(id: string): Promise<OfferState> {
+  if (!fileOfferIdPattern.test(id)) return { state: "removed" };
   try {
     const response = await fetch(`${base}/${id}`, {
       credentials: "same-origin",
       cache: "no-store",
     });
-    if (response.status === 404) next = { state: "removed" };
-    else if (!response.ok) next = { state: "unavailable" };
-    else {
-      const value = await boundedJSON(response, 4 << 20);
-      if (!validManifest(value)) throw new Error("unexpected reply");
-      const manifest = value as FileOfferManifest;
-      next =
-        manifest.offer.offer_id === id
-          ? { state: "ready", manifest }
-          : { state: "unavailable" };
-    }
+    if (response.status === 404) return { state: "removed" };
+    if (!response.ok) return { state: "unavailable" };
+    const value = await boundedJSON(response, 4 << 20);
+    if (!validManifest(value)) return { state: "unavailable" };
+    const manifest = value as FileOfferManifest;
+    return manifest.offer.offer_id === id
+      ? { state: "ready", manifest }
+      : { state: "unavailable" };
   } catch {
-    next = { state: "unavailable" };
+    return { state: "unavailable" };
   }
-  if (asked !== epoch) return;
-  pending.delete(id);
-  offers.set(id, next);
-  emit();
+}
+
+// Restore asks afresh (an offer may have disappeared while away), but shares
+// the read and its result with any cards and the panel on the same page.
+export function fetchOffer(id: string): Promise<OfferState> {
+  const inFlight = pending.get(id);
+  if (inFlight) return inFlight;
+  const asked = epoch;
+  const result = readManifest(id).then((next) => {
+    if (asked === epoch) {
+      pending.delete(id);
+      offers.set(id, next);
+      emit();
+    }
+    return next;
+  });
+  pending.set(id, result);
+  return result;
 }
 
 /** Forget every offer: another person signed in. */

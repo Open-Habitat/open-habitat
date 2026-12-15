@@ -292,7 +292,12 @@ import {
 } from "./useReadingPosition";
 import { useSettledWarning } from "./useSettledWarning";
 import { useTranscriptOpening } from "./useTranscriptOpening";
-import { GuideHeaderControl, NoticeEntry, useAssetsControl } from "./ViewHost";
+import {
+  GuideHeaderControl,
+  NoticeEntry,
+  useAssetsControl,
+  usePanelInheritance,
+} from "./ViewHost";
 import { WakeDock } from "./WakeDock";
 import {
   EditorHeaderControls,
@@ -1540,6 +1545,7 @@ function BrowserConversationContent({
       : undefined);
   const waiting = useWaiting(identity, id);
   // The refused message comes back into the field once per failed reply.
+  const inheritPanel = usePanelInheritance();
   const viewId = useRef(id);
   viewId.current = id;
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per failed reply.
@@ -4654,6 +4660,7 @@ function BrowserConversationContent({
                                 } catch {
                                   // A storage error does not undo a successful start.
                                 }
+                                inheritPanel?.(successor);
                                 onHandoffStarted?.();
                                 navigate(
                                   `/workspaces/${workspace.workspace_id}?conversation=${successor}`,
