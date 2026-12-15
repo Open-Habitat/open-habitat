@@ -1,6 +1,6 @@
 ---
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 type: feature
 status: open
 priority: normal
@@ -35,10 +35,10 @@ A person who works repeatedly on a Microsoft folder needs real files even with t
 3. If an upload outcome is unknown and **Check the cloud…** is offered, choose it to compare the cloud bytes with the version sent. This neither resends the file nor continues a paused stop. If it cannot verify the bytes, the outcome stays unknown.
 4. Under **Files at the last check**, open **Recover edits…** for the separate copies’ paths and instructions. A paused stop also lists local edits it found during verification. The last successful check and the latest complete observation survive a restart; neither a failed check nor a report restored from disk means **Up to date**.
 5. **Stop…** lets you keep the server copy or set it aside for recovery. Neither choice deletes or replaces files in Microsoft. Archiving preserves private state and frees the connection's slot. Open **Archives…** to find the recovery paths, even if the archive reply was lost.
+6. To try reuse on a fresh pin, first have the agent download a file from that Microsoft connection into the account’s usual `~/cloud/microsoft-fetched/` directory using the files area's `download-bytes-to-file` tool. Look for `verifiedForPin` in its result. Add the enclosing folder and check the amount the quote can move. A current, unchanged download moves into the pin; a stale, edited or unverified download stays where it is. Ask the agent to read the same file from the active pin’s path instead of fetching it again. If a copy that could have moved downloads is waiting and cannot resume, use **Archive…** to preserve its staged files and reopen the connection’s slot.
 
 ## Remaining
 
-- Add verified on-demand fetch receipts and crash-safe reuse. Teach the agent when to use the pinned local path instead of fetching a second copy.
 - Finish the remaining Sana actions for connection, space and background retries. The interrupted-copy reason survives restart when the daemon can write it to disk; verify this and both stop outcomes beyond synthetic Graph, including a real quota-exhaustion probe.
 - Prove fail-on-conflict empty-file creation before allowing it. New-file uploads remain limited to the selected root, where they do not depend on a non-atomic descendant ancestry check.
 - Safely clean up obsolete empty directories, compact stale common versions and retired-path guards, and handle editor temporary files other than Office lock files.
