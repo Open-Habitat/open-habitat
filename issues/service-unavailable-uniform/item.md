@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/service-unavailable-uniform
 lane: service-unavailable-uniform
-preparation: ready
+preparation: pending
 ---
 
 # One way to show that an external service is not answering
@@ -26,3 +26,7 @@ Maintainer 9.12.: when an external service (GitHub, Microsoft, Google, any integ
 ### 2026-12-15T08:18:57Z · @maintainer
 
 Use Rivi from 2026-12-15-palveluhairio-psh7w1, not Kiire or Kortti. First map all actual service failure cases and their messages in the current product. Then refine the compact row against that inventory in an interactive prototype. No production changes.
+
+### 2026-12-15T09:10:35Z · @maintainer
+
+Preferred direction: Sana (2) in 2026-12-15-hairiorivi-dxwfq1. Keep the compact row with a leading status column (Habitat hoitaa, Odottaa sinua, Tulos epävarma, Tiedoksi) and the action at the right edge. This selects the presentation, not blanket approval of all proposed copy or new retry behavior.
