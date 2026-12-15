@@ -4,7 +4,7 @@ updated: 2026-12-15
 type: feature
 status: open
 priority: normal
-preparation: ready
+preparation: pending
 lane: m365-connect
 lane_seq: 2
 ---
@@ -27,3 +27,7 @@ unpinning works, and how it relates to fetched files.
 ### 2026-12-15T08:17:00Z · @maintainer
 
 Use Asetukset from 2026-12-15-kansion-kiinnitys-3mv2f3 as the base. Next prototype round: riff on placement and interaction inside the actual Tiedot agenteille settings screen with the existing Microsoft connection. Do not revisit the file-browser or conversation entry points. No production change.
+
+### 2026-12-15T09:08:30Z · @maintainer
+
+Selected the common placement of Kortissa (ap9tpt) and Palvelurivillä (wjfaay): inside the existing Microsoft account card at the relevant service row on Tiedot agenteille. Use Kortissa as the reference for add/stop dialogs. This selects the placement, not a new sync or deletion policy.
