@@ -1,6 +1,6 @@
 ---
 created: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 type: bug
 status: untriaged
 priority: high
@@ -26,3 +26,9 @@ Chromium did not resolve the Gemini add-key button in the third clean 0.1.19 gat
 ## Next evidence
 
 Keep the original gate result red. On the next authorized clean gate, use the `Gemini pre-save` line in `browser-ordinary.log` or `.json` if it fails at this step again. The test-only probe was verified with both intentional faults, stayed silent on success and records only route class, view booleans and status/completion of the two GETs. If the view stayed in AI settings and a GET failed, follow that read; if the route changed and reads were cancelled, follow navigation or identity teardown; if both GETs completed but no control appeared, distinguish retry, offer placement and credential presence. Fix the evidenced cause and require a clean gate before releasing. The diagnostic is not a product fix.
+
+## Comments
+
+### 2026-12-15T05:06:14Z · @conductor
+
+The Gemini save case passed in all three subsequent v0.1.19 gate runs with a86534b1f included. The first two reports mark it expected; the final clean gate ran the case and passed. No pre-save failure diagnostic was emitted. This does not identify the original cause. Keep open for the next occurrence in a regular gate; inspect the route and GET outcomes before choosing a fix. No additional release run needed for this observation alone.
