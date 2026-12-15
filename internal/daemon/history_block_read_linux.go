@@ -58,6 +58,9 @@ func nativeBlockChunk(raw json.RawMessage, index, offset, limit int) (map[string
 		}
 		return textChunk(processToolResult(probe.Message), offset, limit)
 	}
+	if recognized, _ := handoffOpeningText(nativeEntry{Type: entry.Type, Raw: raw}); recognized {
+		return nil, false
+	}
 	if entry.Type == "custom_message" && !entry.Display {
 		return nil, false
 	}

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agent-handoff.schema.json",
   "title": "AgentHandoff",
-  "description": "POST /agent/v1/handoff in a verified current personal launch. The prompt stays in the request body; this command only offers a next conversation.",
+  "description": "GET or POST /agent/v1/handoff in a verified current launch. GET observes the card the person can see without changing it. POST offers, but never starts, a next conversation.",
   "oneOf": [
     { "$ref": "conversation-handoff.schema.json#/$defs/offer" },
     {
@@ -12,6 +12,18 @@
         "schema_version": { "const": 1 },
         "offer_id": { "$ref": "conversation-handoff.schema.json#/$defs/uuid" }
       }
+    },
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "reason"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "reason": { "enum": ["visible", "busy", "not_offered", "new_turn", "dismissed", "started", "disabled", "experiment_reset", "unavailable"] },
+        "offer": { "$ref": "conversation-handoff.schema.json#/$defs/offer" }
+      },
+      "if": { "properties": { "reason": { "const": "visible" } } },
+      "then": { "required": ["offer"] },
+      "else": { "not": { "required": ["offer"] } }
     }
   ]
 }

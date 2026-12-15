@@ -337,7 +337,7 @@ func (c *ConversationController) handoffHoldsWake(w scheduledWake) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := c.sessions[strings.TrimPrefix(w.AgentID, "pi:")]
-	return s != nil && s.handoff != nil && s.handoff.starting && s.handoff.current(c.home, s) && w.at().After(s.handoff.began) && w.Attempts == 0 && w.LastAttempt == ""
+	return s != nil && s.handoff != nil && s.handoff.starting && s.handoff.current(s) && w.at().After(s.handoff.began) && w.Attempts == 0 && w.LastAttempt == ""
 }
 
 func pendingWakes(value wakesFile) []scheduledWake {

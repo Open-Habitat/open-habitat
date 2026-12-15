@@ -499,6 +499,7 @@ func (c *ConversationController) drain(s *conversation) {
 			// Native wake-ups have no browser receipt. They still own an active run
 			// and sends must steer instead of prompting a streaming Pi.
 			if s.state == "idle" || s.state == "rejected" {
+				s.handoffTurnUnknown = c.retireHandoffLocked(s.id) != nil
 				s.state = "accepted"
 				s.turnGeneration++
 			}

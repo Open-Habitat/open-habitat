@@ -1723,7 +1723,9 @@ export default function (pi) {
       if (manager.getSessionId?.() !== q.session_id || process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${q.session_id}` || process.env.OPEN_HABITAT_LAUNCH_GENERATION !== q.generation) return { delivered: false };
       const branch = manager.getBranch();
       if (branch.some(e => customOf(e)?.customType === 'oh-conversation-handoff' && customOf(e)?.details?.id === q.handoff_id)) return { delivered: true };
-      if (!context.isIdle() || branch.some(e => e?.type === 'message' || e?.type === 'custom_message')) return { delivered: false };
+      // Pi can persist provider system sections before the opening. They
+      // don't make a fresh destination a conversation that already started.
+      if (!context.isIdle() || branch.some(e => (e?.type === 'message' && e.message?.role !== 'system') || e?.type === 'custom_message')) return { delivered: false };
       pi.setSessionName(q.title);
       pi.sendMessage({
         customType: 'oh-conversation-handoff', display: true,

@@ -1419,6 +1419,10 @@ const fi = {
       name: "Jatka tässä",
       lead: "Piilottaa ehdotuksen. Keskustelu ja luonnos pysyvät ennallaan.",
     },
+    V52: {
+      name: "Edellinen keskustelu",
+      lead: "Avaa keskustelun, jossa agentti kirjoitti tämän jatkon aloitusviestin.",
+    },
     V40: {
       name: "Salli",
       lead: "Antaa agentin tehdä kysytyn toimen.",
@@ -4121,6 +4125,10 @@ export const explainModeText = catalog(
       V51: {
         name: "Continue here",
         lead: "Dismisses the offer and leaves this conversation and your draft as they are.",
+      },
+      V52: {
+        name: "Previous conversation",
+        lead: "Opens the conversation where the agent wrote this opening message.",
       },
       V40: {
         name: "Allow",

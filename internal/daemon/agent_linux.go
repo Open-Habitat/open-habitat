@@ -141,7 +141,7 @@ func agentHandlerWithLogins(cfg transport.Config, controller *ConversationContro
 		case AgentNoticesPath:
 			controller.agentNotices(w, r)
 		case AgentHandoffPath:
-			if r.Method != http.MethodPost || controller == nil {
+			if controller == nil {
 				snapshotError(w, 404, "resource_not_found")
 				return
 			}

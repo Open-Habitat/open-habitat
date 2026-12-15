@@ -92,11 +92,15 @@ for (const width of [1440, 390]) {
     const workspace = new URL(page.url()).pathname;
     await send(page, "fixture jatkumo");
     await expect(start(page)).toBeEnabled();
+    const inspect = page.getByTestId("handoff-inspect");
+    await expect(inspect).not.toBeFocused();
+    await expect(inspect).toHaveCSS("outline-style", "none");
     await input(page).fill(draft);
     const offered = (await state(page, source)).offer;
     expect(offered.prompt).toContain(prompt);
     await expect(card(page)).not.toContainText(prompt, { useInnerText: true });
-    await page.getByTestId("handoff-inspect").click();
+    await inspect.click();
+    await expect(inspect).toHaveCSS("outline-style", "none");
     await expect(card(page)).toContainText(prompt, { useInnerText: true });
     const view = await (
       await page.request.get(
@@ -121,28 +125,51 @@ for (const width of [1440, 390]) {
       });
     }
     await shot(page, `offer-${width}`);
-    // Another tab may try the same offer. Neither a simultaneous nor a
-    // later retry may make a second destination or send the prompt again.
+    // Another tab can retry the same offer while the first opening is still
+    // unconfirmed. Keep the fixture there so the requests cannot swap roles.
+    expect((await page.request.get("/fixture/handoff-hold?on=1")).ok()).toBe(
+      true,
+    );
     const post = page.waitForResponse(
       (response) =>
         response.url().endsWith(endpoint(source)) &&
         response.request().method() === "POST",
     );
     await start(page).click();
+    expect((await post).status()).toBe(200);
     const racing = page.request.post(endpoint(source), {
       headers: await headers(page),
       data: { action: "start", offer_id: offered.idempotency_key },
     });
-    expect((await post).ok()).toBe(true);
     await expect.poll(() => idOf(page)).not.toBe(source);
     const dest = idOf(page);
     expect(dest).toMatch(/^pi:/);
     expect(new URL(page.url()).pathname).toBe(workspace);
     const collision = await racing;
-    expect([200, 409]).toContain(collision.status());
+    expect(collision.status()).toBe(409);
+    expect((await collision.json()).error.code).toBe("handoff_in_progress");
+    const checking = page.getByText(
+      /^Tarkistetaan, että aloitusviesti tallentui/,
+    );
+    await expect(checking).toBeVisible();
+    expect((await page.request.get("/fixture/handoff-hold?on=0")).ok()).toBe(
+      true,
+    );
     await expect(
       page.getByText("Sain jatkoehdotuksen. En julkaise mitään."),
     ).toBeVisible();
+    const opening = page.getByTestId("handoff-opening");
+    await expect(opening).toContainText(prompt);
+    await expect(opening).toContainText(
+      "Edellisen keskustelun agentin aloitusviesti",
+    );
+    await expect(
+      opening.getByRole("link", { name: "Edellinen keskustelu" }),
+    ).toHaveAttribute("href", new RegExp(source));
+    await expect(page.locator("main")).not.toContainText(
+      "The person chose to open a fresh conversation",
+    );
+    await expect(checking).toHaveCount(0);
     await expect(input(page)).toHaveValue(draft);
     await expect
       .poll(async () => (await state(page, source)).transition_state)
@@ -166,9 +193,10 @@ for (const width of [1440, 390]) {
     expect(history).not.toContain(draft);
     expect(history).not.toContain("Kysyit");
     await page.reload();
-    await expect(
-      page.getByTestId("handoff-links").getByRole("link"),
-    ).toHaveAttribute("href", new RegExp(source));
+    await expect(opening.getByTestId("handoff-previous")).toHaveAttribute(
+      "href",
+      new RegExp(source),
+    );
     await page.getByTestId("assets-chip").click();
     const group = page.getByTestId("asset-origin");
     await expect(group).toBeVisible();
@@ -204,6 +232,36 @@ for (const width of [1440, 390]) {
     }
   });
 }
+
+test("@handoff a stopped source still offers and starts the same continuation", async ({
+  page,
+}) => {
+  const source = await setup(page);
+  await send(page, "fixture jatkumo");
+  await expect(start(page)).toBeEnabled();
+  const offered = (await state(page, source)).offer;
+  expect((await page.request.get("/fixture/idle-stop")).ok()).toBe(true);
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(
+        `/api/v1/conversations/${source.slice(3)}/status`,
+      );
+      return (await response.json()).state;
+    })
+    .toBe("stopped");
+  expect((await state(page, source)).offer).toEqual(offered);
+  await page.reload();
+  await expect(card(page)).toHaveAttribute(
+    "data-offer-id",
+    offered.idempotency_key,
+  );
+  await start(page).click();
+  await expect.poll(() => idOf(page)).not.toBe(source);
+  await expect(page.getByTestId("handoff-opening")).toContainText(prompt);
+  await expect
+    .poll(async () => (await state(page, source)).transition_state)
+    .toBe("archived");
+});
 
 test("@handoff stale/off actions are refused and a failed native start can be retried", async ({
   page,
@@ -288,7 +346,7 @@ test("@handoff leaves the source usable when the experiment is disabled during a
   await page.goto(from);
   await expect(input(page)).toBeVisible();
   await expect(page.getByTestId("handoff-links")).toContainText(
-    "Edellistä keskustelua ei arkistoitu",
+    "Edellinen keskustelu on avoinna",
   );
   await expect(start(page)).toHaveCount(0);
   const retry = await page.request.post(endpoint(source), {
@@ -301,6 +359,76 @@ test("@handoff leaves the source usable when the experiment is disabled during a
   ).text();
   expect(history.split(prompt)).toHaveLength(2);
 });
+
+for (const width of [1440, 390]) {
+  test(`@handoff confirmation timeout and later manual archive settle the successor (${width}px)`, async ({
+    page,
+  }) => {
+    test.setTimeout(110000);
+    await page.setViewportSize({ width, height: 900 });
+    const source = await setup(page);
+    await send(page, "fixture jatkumo");
+    await expect(start(page)).toBeEnabled();
+    expect((await page.request.get("/fixture/handoff-hold?on=1")).ok()).toBe(
+      true,
+    );
+    await start(page).click();
+    await expect.poll(() => idOf(page)).not.toBe(source);
+    const dest = idOf(page);
+    const checking = page.getByText(
+      /^Tarkistetaan, että aloitusviesti tallentui/,
+    );
+    const kept = page.getByText(/^Edellinen keskustelu on avoinna/);
+    await expect(checking).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => (await state(page, source)).transition_state, {
+        timeout: 55000,
+      })
+      .toBe("source_kept");
+    await expect(checking).toHaveCount(0);
+    await expect(kept).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByTestId("handoff-links").getByRole("link"),
+    ).toHaveAttribute("href", new RegExp(source));
+    expect((await state(page, source)).next_available).toBe(true);
+    expect((await page.request.get("/fixture/handoff-hold?on=0")).ok()).toBe(
+      true,
+    );
+    const opening = page.getByTestId("handoff-opening");
+    await expect(opening).toContainText(prompt);
+    await expect(opening.getByTestId("handoff-previous")).toHaveAttribute(
+      "href",
+      new RegExp(source),
+    );
+    await expect(
+      page.getByTestId("handoff-links").getByRole("link"),
+    ).toHaveCount(0);
+    await expect(page.getByTestId("handoff-links")).toBeInViewport({
+      ratio: 1,
+    });
+    const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+    const previous = snapshot.agents.find(
+      (agent: { agent_id: string }) => agent.agent_id === source,
+    );
+    const archived = await page.request.post("/api/v1/workspaces", {
+      headers: await headers(page),
+      data: {
+        action: "conversation_archive",
+        agent_id: source,
+        workspace_id: previous.workspace_id,
+        observation_token: previous.observation_token,
+        archived: true,
+        previous_archive: "active",
+        client_command_id: "44444444-4444-4444-8444-444444444444",
+      },
+    });
+    expect(archived.ok(), await archived.text()).toBe(true);
+    expect((await state(page, dest)).previous_state).toBe("archived");
+    await expect(kept).toHaveCount(0);
+    await expect(page.getByTestId("handoff-links")).toHaveCount(0);
+    await expect(opening.getByTestId("handoff-previous")).toBeVisible();
+  });
+}
 
 test("@handoff holds a due wake through the switch, then delivers it once to the successor", async ({
   page,

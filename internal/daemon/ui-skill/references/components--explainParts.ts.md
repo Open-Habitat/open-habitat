@@ -596,6 +596,7 @@ export const parts: Record<CardId, Part> = {
   V49: { kind: "once", sel: '[data-testid="handoff-start"]' },
   V50: { kind: "panel", sel: '[data-testid="handoff-inspect"]', opens: true },
   V51: { kind: "once", sel: '[data-testid="handoff-dismiss"]' },
+  V52: { kind: "nav", sel: '[data-testid="handoff-previous"]', opens: true },
   B01: { kind: "panel", sel: '[data-testid="browser-card"]', opens: true },
   B02: { kind: "info", sel: '[data-testid="row-browser"]' },
   B03: {

@@ -131,6 +131,7 @@ export interface HistoryEntry {
     | "model_change"
     | "thinking_level_change"
     | "session_info"
+    | "handoff_opening"
     | "label"
     | "compaction"
     | "branch_summary"

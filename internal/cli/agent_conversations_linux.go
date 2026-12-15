@@ -60,8 +60,8 @@ func runConversationRequest(req conversationRequest, exchange func(string, strin
 		return writeRowsOutput(req.output, wire.Sessions)
 	}
 	result := envelope(map[string]any{"cli_version": version, "result": data})
-	if strings.HasPrefix(req.path, daemon.AgentHandoffPath+"?") {
-		result["warnings"] = []string{"Only the person can start this conversation. Retry a lost offer reply with the same key and content in this launch."}
+	if req.method == "POST" && strings.HasPrefix(req.path, daemon.AgentHandoffPath+"?") {
+		result["warnings"] = []string{"Only the person can start this conversation. Inspect with agent handoff show --current --json; retry a lost offer reply with the same key and content."}
 	} else if strings.HasPrefix(req.path, daemon.AgentTitlePath+"?") {
 		result["warnings"] = []string{"If the reply is lost, retry the same title with the same key in this launch. On title_given, leave the title alone."}
 	} else if req.method == "POST" && (strings.HasSuffix(req.path, "/send") || strings.HasSuffix(req.path, "/steer") || strings.HasSuffix(req.path, "/follow_up")) {
@@ -138,6 +138,9 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		allowed = "--conversation"
 	case "handoff create":
 		allowed = "--current --title --preview --text-file --idempotency-key"
+	case "handoff show":
+		req.method = "GET"
+		allowed = "--current"
 	case "continuation show":
 		req.method = "GET"
 		action = "eligibility"
@@ -222,6 +225,19 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		}
 		req.path = daemon.AgentTitlePath + "?" + query
 		body = map[string]any{"title": values["--title"], "idempotency_key": values["--idempotency-key"]}
+	}
+	if key == "handoff show" {
+		if values["--current"] == "" {
+			return req, usage("handoff show requires --current")
+		}
+		if os.Getenv("TASKFLEET_RUN_ID") != "" {
+			return req, &cliError{code: "handoff_unavailable", message: "a Taskfleet worker cannot inspect its conductor's handoff", exit: 1}
+		}
+		query, err := currentQuery()
+		if err != nil {
+			return req, err
+		}
+		req.path = daemon.AgentHandoffPath + "?" + query
 	}
 	if key == "handoff create" {
 		if values["--current"] == "" || values["--title"] == "" || values["--preview"] == "" || values["--text-file"] == "" || !launchPattern.MatchString(values["--idempotency-key"]) {

@@ -226,6 +226,19 @@ func exchangeAgentPayload(method, path string, input []byte, binary bool) (json.
 		if route, _, _ := strings.Cut(path, "?"); scheduleAgentPath(route) && wire.Error.Code == daemon.ScheduleModelInteractiveOnly && wire.Error.Message != "" {
 			return nil, &cliError{code: wire.Error.Code, message: wire.Error.Message, details: wire.Error.Details, exit: 1}
 		}
+		if route, _, _ := strings.Cut(path, "?"); route == daemon.AgentHandoffPath && (wire.Error.Code == "handoff_stale" || wire.Error.Code == "handoff_already_offered") {
+			var details struct {
+				Reason string `json:"reason"`
+				Title  string `json:"title"`
+			}
+			if json.Unmarshal(wire.Error.Details, &details) == nil {
+				message := "the person does not currently see a handoff card"
+				if details.Reason == "visible" {
+					message = fmt.Sprintf("the person currently sees the handoff card %q", details.Title)
+				}
+				return nil, &cliError{code: wire.Error.Code, message: message + "; inspect with agent handoff show --current --json", details: wire.Error.Details, exit: 1}
+			}
+		}
 		return nil, agentResponseError(method, path, res.StatusCode, wire.Error.Code)
 	}
 	return json.RawMessage(body), nil
@@ -317,7 +330,7 @@ func agentResponseError(method, path string, status int, code string) error {
 		case "handoff_unavailable":
 			return &cliError{code: code, message: "handoff is available only in the current personal conversation with Conversation handoff enabled; continue here", exit: 1}
 		case "handoff_stale", "handoff_already_offered":
-			return &cliError{code: code, message: "this turn's offer is no longer current or already exists; continue here rather than presenting it again", exit: 1}
+			return &cliError{code: code, message: "inspect what the person currently sees with agent handoff show --current --json; do not make a probe offer", exit: 1}
 		}
 	}
 	if code == "title_unavailable" {

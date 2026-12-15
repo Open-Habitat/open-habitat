@@ -2863,9 +2863,14 @@ function BrowserConversationContent({
         id ? (callId) => store.toolExpansion(id, callId) : undefined,
         rewind.target,
         restartCut,
+        handoff.previous
+          ? { workspace: workspace.workspace_id, previous: handoff.previous }
+          : undefined,
       ),
     [
       entries,
+      handoff.previous,
+      workspace.workspace_id,
       historyRevision,
       id,
       language,
@@ -3766,6 +3771,18 @@ function BrowserConversationContent({
               }
             }}
           >
+            {view === "opened" ? (
+              <HandoffLinks
+                handoff={handoff}
+                workspace={workspace.workspace_id}
+                openingShown={
+                  presentTranscript &&
+                  entries.some(
+                    (entry) => entry.entry_type === "handoff_opening",
+                  )
+                }
+              />
+            ) : null}
             {presentTranscript && next ? (
               <div className="ah-history-pager">
                 <Button
@@ -4545,12 +4562,6 @@ function BrowserConversationContent({
             {view === "opened" ? reload.dialog : null}
             {view === "opened" ? (
               <SearchJumpBand jump={searchJump} state={jumpState} />
-            ) : null}
-            {view === "opened" ? (
-              <HandoffLinks
-                handoff={handoff}
-                workspace={workspace.workspace_id}
-              />
             ) : null}
             {view === "opened" && archive?.archive === "archived" ? (
               // Archived: read-only, and the composer's place says so.

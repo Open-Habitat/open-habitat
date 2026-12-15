@@ -71,7 +71,11 @@ import { agentTitle } from "./agentTitle";
 import { refusedTurnLine } from "./aiSignIn";
 import { useBrowserShell } from "./BrowserShell";
 import { type BashFailure, toolStopped } from "./bashFailure";
-import { HandoffLinks, useConversationHandoff } from "./ConversationHandoff";
+import {
+  HandoffLinks,
+  HandoffOpening,
+  useConversationHandoff,
+} from "./ConversationHandoff";
 import type { ToolTiming } from "./conversationEvents";
 import { type ConversationStore, useWindow } from "./conversationStore";
 import {
@@ -1417,6 +1421,7 @@ export function savedTimeline(
   restartCut?: boolean,
   /** Whether the last commit drew this turn as the running turn. */
   wasRunning?: (id: string) => boolean,
+  handoffFrom?: { workspace: string; previous: string },
 ) {
   return prepareSavedTimeline(
     entries,
@@ -1427,6 +1432,7 @@ export function savedTimeline(
     toolExpansion,
     dimFrom,
     restartCut,
+    handoffFrom,
   ).withLiveTail(live, wasRunning);
 }
 
@@ -1441,6 +1447,7 @@ export function prepareSavedTimeline(
   toolExpansion?: Parameters<typeof savedTimeline>[5],
   dimFrom?: string,
   restartCut?: boolean,
+  handoffFrom?: { workspace: string; previous: string },
 ) {
   // An older page can arrive before recovery, and the resolving reply can
   // arrive separately through the journal. Reconcile only the named attempts.
@@ -1783,6 +1790,22 @@ export function prepareSavedTimeline(
     if (entry.schedule_change) {
       scheduleChanges.push(entry);
       if (!turn.length) flushScheduleChanges();
+      continue;
+    }
+    if (entry.entry_type === "handoff_opening") {
+      flush();
+      daySeparator(entry);
+      turnId = `turn:${entry.entry_key}`;
+      turnStart = savedAt(entry);
+      items.push({
+        id: entry.entry_key,
+        kind: "user",
+        awayEntry: entry.entry_key,
+        content: (
+          <HandoffOpening text={entry.content.text} from={handoffFrom} />
+        ),
+      });
+      lastDay = dayOf(entry) ?? lastDay;
       continue;
     }
     // A shared conversation's participant message starts a turn as the
@@ -2387,6 +2410,10 @@ function HistoryViewContent({
     undefined,
     undefined,
     agent.rest?.cause === "restart" && !!agent.interrupted_turn,
+    undefined,
+    handoff.previous
+      ? { workspace: workspaceId, previous: handoff.previous }
+      : undefined,
   );
   const sinceAway = useNewSinceAway({
     scope:
@@ -2546,6 +2573,14 @@ function HistoryViewContent({
         onToggleDetails={() => setDetails(!details)}
       />
       <ConversationStream streamRef={stream} onScroll={() => capture()}>
+        <HandoffLinks
+          handoff={handoff}
+          workspace={workspaceId}
+          openingShown={
+            presentTranscript &&
+            entries.some((entry) => entry.entry_type === "handoff_opening")
+          }
+        />
         {presentTranscript && window?.next && state !== "error" ? (
           <div className="ah-history-pager">
             <Button
@@ -2658,7 +2693,6 @@ function HistoryViewContent({
           </LinkRow>
         </div>
       )}
-      <HandoffLinks handoff={handoff} workspace={workspaceId} />
       <BackgroundStrip ask={workerAsk} assets={assets} />
       {shell.panel}
     </ConversationFrame>

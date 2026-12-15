@@ -143,6 +143,17 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		out.Blocks = []historyBlock{{Type: "text", Text: out.full}}
 		return
 	}
+	if recognized, prompt := handoffOpeningText(e); recognized {
+		if prompt == "" {
+			// Never fall through to a generic extension box with model context.
+			out.Kind, out.full = "", ""
+			return
+		}
+		out.Kind, out.EntryType, out.full = "unknown", "handoff_opening", prompt
+		// The complete, bounded prompt is the row's content, not an expandable
+		// block backed by the model-facing native message.
+		return
+	}
 	if e.Type == "custom_message" || e.Type == "compaction" || e.Type == "branch_summary" {
 		var top struct {
 			Display bool            `json:"display"`

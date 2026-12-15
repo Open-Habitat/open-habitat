@@ -173,6 +173,22 @@ func TestAgentConversationTitleRequest(t *testing.T) {
 	}
 }
 
+func TestAgentHandoffShowCurrent(t *testing.T) {
+	t.Setenv("TASKFLEET_RUN_ID", "")
+	t.Setenv("OPEN_HABITAT_CONVERSATION_ID", "pi:00000000-0000-4000-8000-000000000001")
+	t.Setenv("OPEN_HABITAT_WORKSPACE_ID", "ws_example123")
+	t.Setenv("OPEN_HABITAT_LAUNCH_GENERATION", "00000000-0000-4000-8000-000000000002")
+	req, err := parseConversationRequest([]string{"handoff", "show", "--current"})
+	if err != nil || req.method != "GET" || len(req.body) != 0 || !strings.HasPrefix(req.path, "/agent/v1/handoff?current=true&generation=") {
+		t.Fatalf("current handoff read: %+v, %v", req, err)
+	}
+	for _, flags := range [][]string{nil, {"--current", "--title", "X"}, {"--current", "--current"}} {
+		if _, err := parseConversationRequest(append([]string{"handoff", "show"}, flags...)); err == nil {
+			t.Fatalf("accepted %q", flags)
+		}
+	}
+}
+
 func TestAgentTitleSetCurrent(t *testing.T) {
 	const id = "00000000-0000-4000-8000-000000000001"
 	const key = "00000000-0000-4000-8000-000000000003"

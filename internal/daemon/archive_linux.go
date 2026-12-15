@@ -187,6 +187,8 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			}
 		}
 	}
+	visibilityWriter.Lock()
+	defer visibilityWriter.Unlock()
 	state, err := loadVisibility(c.home)
 	if err != nil {
 		snapshotError(w, 503, "native_source_unavailable")
@@ -202,7 +204,8 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		link := handoffAnnotation(state, id)
 		c.memberMu.Lock()
 		defer c.memberMu.Unlock()
-		if link != *in.handoff || session == nil || !session.handoff.current(c.home, session) || session.handoff.Key != link.Key || !handoffIdle(session) || !handoffPersonal(c.home, id) || !handoffPersonal(c.home, link.To) {
+		stored, err := readHandoffOffers(state, id)
+		if err != nil || stored.Offer == nil || stored.Offer.Key != link.Key || link != *in.handoff || session == nil || !session.handoff.current(session) || session.handoff.Key != link.Key || !handoffIdle(session) || !handoffPersonal(c.home, id) || !handoffPersonal(c.home, link.To) {
 			snapshotError(w, 409, "handoff_stale")
 			return
 		}
@@ -216,7 +219,8 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			return
 		}
 		link.Archived = true
-		if putHandoff(state, link) != nil {
+		stored.Offer, stored.Reason = nil, "started"
+		if putHandoff(state, link) != nil || putHandoffOffers(state, id, stored) != nil {
 			snapshotError(w, 503, "native_source_unavailable")
 			return
 		}

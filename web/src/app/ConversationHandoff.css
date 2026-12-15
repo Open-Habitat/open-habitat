@@ -12,14 +12,47 @@
 .ah-handoff-card p {
   margin: 0;
 }
-.ah-handoff-card .ah-handoff-label {
+.ah-handoff-card .ah-handoff-label,
+.ah-handoff-opening header {
+  color: var(--ah-ink-2);
   font-size: var(--ah-size-meta);
 }
+.ah-handoff-summary {
+  display: grid;
+  gap: 4px;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-ui);
+}
 .ah-handoff-title {
+  margin: 0;
+  color: var(--ah-ink);
+  font-size: var(--ah-size-body);
   font-weight: 650;
 }
 .ah-handoff-card summary {
   cursor: pointer;
+}
+.ah-handoff-card summary:not(:focus-visible) {
+  outline: none;
+}
+.ah-handoff-opening {
+  font-size: var(--ah-size-body);
+  overflow-wrap: anywhere;
+}
+.ah-handoff-opening header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.ah-handoff-opening p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+}
+/* An opening is the top of a fresh conversation, not an isolated reply
+   pinned to the bottom of an otherwise empty stream. */
+.ah-conversation-stream:has(.ah-handoff-opening, .ah-handoff-links)
+> :first-child {
+  margin-top: 0;
 }
 .ah-handoff-card .ah-handoff-prompt {
   margin-block: 6px;
@@ -40,6 +73,7 @@
 }
 .ah-handoff-links [role="status"] {
   flex-basis: 100%;
+  overflow-wrap: anywhere;
 }
 .ah-asset-origin {
   padding: 8px 12px;

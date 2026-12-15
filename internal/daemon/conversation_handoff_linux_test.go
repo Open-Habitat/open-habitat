@@ -4,11 +4,15 @@ package daemon
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
 func TestHandoffLaunchGuidance(t *testing.T) {
@@ -28,13 +32,86 @@ func TestHandoffLaunchGuidance(t *testing.T) {
 	if strings.Contains(personalHandoffContext(home, "", false), guidance) || strings.Contains(personalHandoffContext(home, workspace, true), guidance) {
 		t.Fatal("auxiliary or multiplayer launch was taught to offer handoffs")
 	}
-	before := handoffEpoch(home)
 	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: false}}); err != nil {
 		t.Fatal(err)
 	}
-	if handoffEpoch(home) == before || strings.Contains(personalHandoffContext(home, workspace, false), guidance) {
-		t.Fatal("disable did not invalidate offers and remove the guidance")
+	if strings.Contains(personalHandoffContext(home, workspace, false), guidance) {
+		t.Fatal("disable did not remove the guidance")
 	}
+}
+
+func TestHandoffOfferSurvivesPiRestart(t *testing.T) {
+	const id = "11111111-1111-4111-8111-111111111111"
+	const key = "22222222-2222-4222-8222-222222222222"
+	const nextKey = "33333333-3333-4333-8333-333333333333"
+	const workspace = "ws_example123"
+	home := t.TempDir()
+	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+		t.Fatal(err)
+	}
+	controller := func(generation string) *ConversationController {
+		s := &conversation{id: id, workspace: workspace, state: "idle", rpc: &piRPC{processGeneration: generation, exited: make(chan struct{})}}
+		return &ConversationController{home: home, sessions: map[string]*conversation{id: s}}
+	}
+	const first = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	const second = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	call := func(c *ConversationController, generation, method, body string, status int, contains string) {
+		t.Helper()
+		r := httptest.NewRequest(method, fmt.Sprintf("%s?current=true&id=pi:%s&workspace_id=%s&generation=%s", AgentHandoffPath, id, workspace, generation), strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		c.offerHandoff(w, r)
+		if w.Code != status || !strings.Contains(w.Body.String(), contains) {
+			t.Fatalf("%s: %d %s; want %d containing %q", method, w.Code, w.Body, status, contains)
+		}
+	}
+	body := func(k, title string) string {
+		return fmt.Sprintf(`{"idempotency_key":%q,"title":%q,"preview":"Review the draft","prompt":"Synthetic opening"}`, k, title)
+	}
+	c := controller(first)
+	call(c, first, "GET", "", 200, `"reason":"not_offered"`)
+	call(c, first, "POST", body(key, "Next"), 200, key)
+	s := c.sessions[id]
+	close(s.rpc.exited)
+	s.state, s.dead = "stopped", true
+	w := httptest.NewRecorder()
+	c.readHandoff(w, id)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Synthetic opening") {
+		t.Fatalf("stopped Pi lost its card: %d %s", w.Code, w.Body)
+	}
+	// No runtime offer state is carried into this process generation.
+	c = controller(second)
+	call(c, first, "GET", "", 409, `"current_context_stale"`)
+	call(c, second, "GET", "", 200, `"reason":"visible"`)
+	call(c, second, "POST", body(key, "Different"), 409, `"idempotency_conflict"`)
+	call(c, second, "POST", body(key, "Next"), 200, key)
+	call(c, second, "POST", body(nextKey, "Second"), 409, `"code":"handoff_already_offered"`)
+	w = httptest.NewRecorder()
+	r := httptest.NewRequest("POST", "/", strings.NewReader(fmt.Sprintf(`{"action":"dismiss","offer_id":%q}`, key)))
+	r.Header.Set("Content-Type", "application/json")
+	c.browserHandoff(w, r, id)
+	if w.Code != 200 {
+		t.Fatalf("dismiss: %d %s", w.Code, w.Body)
+	}
+	call(c, second, "GET", "", 200, `"reason":"dismissed"`)
+	call(c, second, "POST", body(nextKey, "Second"), 409, `"reason":"dismissed"`)
+	c.mu.Lock()
+	c.sessions[id].handoffTurnUnknown = true // a previous automatic retirement could not write
+	err := c.retireHandoffLocked(id)
+	unknown := c.sessions[id].handoffTurnUnknown
+	c.mu.Unlock()
+	if err != nil || unknown {
+		t.Fatalf("durable retirement did not recover the turn fence: %v", err)
+	}
+	call(c, second, "POST", body(nextKey, "Second"), 200, nextKey)
+	call(c, second, "POST", body(key, "Next"), 409, `"code":"handoff_stale"`)
+	for _, enabled := range []bool{false, true} {
+		if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: enabled}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	call(c, second, "GET", "", 200, `"reason":"experiment_reset"`)
+	call(c, second, "POST", body(nextKey, "Changed"), 409, `"idempotency_conflict"`)
 }
 
 func TestHandoffLinkCanShareArchiveAnnotation(t *testing.T) {
@@ -69,6 +146,56 @@ func TestHandoffLinkCanShareArchiveAnnotation(t *testing.T) {
 	}
 }
 
+func TestDetachedHandoffRejectsLaterNativePrompt(t *testing.T) {
+	const id = "11111111-1111-4111-8111-111111111111"
+	home := t.TempDir()
+	path := filepath.Join(home, "synthetic.jsonl")
+	now := time.Now().UTC()
+	line := func(id, role string, when time.Time) string {
+		return fmt.Sprintf(`{"type":"message","id":%q,"timestamp":%q,"message":{"role":%q,"content":"Synthetic"}}`+"\n", id, when.Format(time.RFC3339Nano), role)
+	}
+	header := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"cwd":%q}`+"\n", id, home)
+	base := header + line("first", "user", now.Add(-time.Minute)) + line("reply", "assistant", now.Add(time.Second))
+	if err := os.WriteFile(path, []byte(base), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if newer, proved := handoffNativeTurnAfter(path, os.Geteuid(), id, now, time.Time{}); newer || !proved {
+		t.Fatal("the offering turn's answer is not a new input")
+	}
+	if err := os.WriteFile(path, []byte(base+line("terminal", "user", now.Add(time.Minute))), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if newer, proved := handoffNativeTurnAfter(path, os.Geteuid(), id, now, time.Time{}); !newer || !proved {
+		t.Fatal("a later native Pi prompt did not retire the offer")
+	}
+}
+
+func TestHandoffOpeningProjection(t *testing.T) {
+	const prompt = "The prepared opening.\n\nSecond paragraph."
+	const preamble = "[Open Habitat] The person chose to open a fresh conversation. Model-only context."
+	for _, tc := range []struct {
+		content string
+		display bool
+		want    string
+	}{
+		{preamble + "\n\n" + prompt, true, prompt},
+		{preamble + "\n\n" + prompt, false, ""},
+		{preamble, true, ""},
+	} {
+		raw, _ := json.Marshal(map[string]any{"type": "custom_message", "customType": "oh-conversation-handoff", "display": tc.display, "content": tc.content})
+		e := nativeBlocks(nativeEntry{ID: "opening", Type: "custom_message", Raw: raw})
+		inline(nil, &e)
+		chunk, ok := nativeBlockChunk(raw, 0, 0, 16384)
+		if tc.want == "" {
+			if e.Kind != "" || ok {
+				t.Fatalf("unprojectable opening was exposed: %+v, %v", e, chunk)
+			}
+		} else if e.EntryType != "handoff_opening" || e.Content.Text != prompt || len(e.Blocks) != 0 || ok {
+			t.Fatalf("opening must expose only the prompt: %+v, %v", e, chunk)
+		}
+	}
+}
+
 func TestHandoffNativeProofNamesFirstMessage(t *testing.T) {
 	id := "11111111-1111-4111-8111-111111111111"
 	key := "22222222-2222-4222-8222-222222222222"
@@ -77,10 +204,16 @@ func TestHandoffNativeProofNamesFirstMessage(t *testing.T) {
 	header, _ := json.Marshal(map[string]any{"type": "session", "version": 3, "id": id, "cwd": dir})
 	custom := `{"type":"custom_message","id":"input","parentId":null,"customType":"oh-conversation-handoff","display":true,"content":"Synthetic handoff","details":{"id":"` + key + `"}}` + "\n"
 	first := `{"type":"message","id":"other","parentId":null,"message":{"role":"user","content":"Different opening"}}` + "\n"
+	providerPrefix := `{"type":"model_change","id":"model","parentId":null,"provider":"claude-bridge","modelId":"synthetic"}
+{"type":"thinking_level_change","id":"thinking","parentId":"model","thinkingLevel":"high"}
+{"type":"session_info","id":"name","parentId":"thinking","name":"Synthetic successor"}
+{"type":"message","id":"system","parentId":"name","message":{"role":"system","content":"Synthetic provider section"}}
+`
+	opening := strings.Replace(custom, `"parentId":null`, `"parentId":"system"`, 1)
 	for _, item := range []struct {
 		records string
 		want    bool
-	}{{custom, true}, {first + custom, false}, {first, false}} {
+	}{{custom, true}, {providerPrefix + opening, true}, {providerPrefix + first + opening, false}, {strings.Replace(first, `"user"`, `"assistant"`, 1) + custom, false}, {first, false}} {
 		if err := os.WriteFile(path, append(append([]byte{}, header...), []byte("\n"+item.records)...), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -91,6 +224,52 @@ func TestHandoffNativeProofNamesFirstMessage(t *testing.T) {
 			t.Fatal("accepted the wrong native session")
 		}
 	}
+}
+
+func TestHandoffClaimAfterDaemonRestartKeepsSourceUntilArchive(t *testing.T) {
+	home := t.TempDir()
+	const from = "11111111-1111-4111-8111-111111111111"
+	const to = "22222222-2222-4222-8222-222222222222"
+	const key = "33333333-3333-4333-8333-333333333333"
+	state, err := loadVisibility(home)
+	link := handoffLink{From: from, To: to, Key: key}
+	if err != nil || putHandoff(state, link) != nil || saveVisibility(home, state) != nil {
+		t.Fatalf("persist claim: %v", err)
+	}
+	root := filepath.Join(home, historyRoot, "workspace")
+	if err := os.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "2026-01-01T10-00-00-000Z_"+to+".jsonl")
+	header := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"cwd":%q}`+"\n", to, home)
+	if err := os.WriteFile(path, []byte(header), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// No runtime handoff attempt survives a daemon restart; the native file
+	// gives a link, not proof it is safe to replay or archive the source.
+	c := &ConversationController{home: home, cfg: transport.Config{UID: os.Geteuid()}}
+	read := func(id string, want ...string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		c.readHandoff(w, id)
+		for _, field := range want {
+			if w.Code != 200 || !strings.Contains(w.Body.String(), field) {
+				t.Fatalf("want %s in %d %s", field, w.Code, w.Body)
+			}
+		}
+	}
+	read(from, `"transition_state":"source_kept"`, `"next_available":true`)
+	read(to, `"previous_state":"source_kept"`, `"previous":"pi:`+from+`"`, `"ancestors":[]`)
+	w := httptest.NewRecorder()
+	c.startHandoff(w, t.Context(), from, key)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"source_kept"`) {
+		t.Fatalf("claim did not replay safely: %d %s", w.Code, w.Body)
+	}
+	if putHandoffField(state, from, "archived_at", json.RawMessage(`"2026-01-01T12:00:00Z"`)) != nil || saveVisibility(home, state) != nil {
+		t.Fatal("save archive annotation")
+	}
+	read(from, `"transition_state":"archived"`)
+	read(to, `"previous_state":"archived"`, `"ancestors":[]`)
 }
 
 func TestHandoffWakeTransferKeepsOneOwnerAndOriginalTime(t *testing.T) {

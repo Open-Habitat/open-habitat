@@ -152,6 +152,11 @@ func (c *ConversationController) holdLocked(w http.ResponseWriter, s *conversati
 		snapshotError(w, 409, "control_uncertain")
 		return
 	}
+	if c.retireHandoffLocked(s.id) != nil {
+		c.mu.Unlock()
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
 	s.commands[commandID] = true
 	s.recapOnly, s.autoWake = false, false
 	s.held = append(s.held, heldMessage{id: commandID, text: message, seq: s.nextHeldSeq()})

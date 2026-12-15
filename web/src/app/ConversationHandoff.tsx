@@ -87,7 +87,9 @@ export function useConversationHandoff(
   const watching =
     enabled ||
     current.nextState === "opening" ||
-    current.previousState === "opening";
+    current.previousState === "opening" ||
+    current.nextState === "source_kept" ||
+    current.previousState === "source_kept";
   // Native turn state can invalidate an offer, not an existing link. When
   // opted out, a status read must not restart this read (or a transition poll).
   const offerObservation = enabled ? observation : undefined;
@@ -137,27 +139,66 @@ export function useConversationHandoff(
 export function HandoffLinks({
   handoff,
   workspace,
+  openingShown = false,
 }: {
   handoff: Read;
   workspace: string;
+  openingShown?: boolean;
 }) {
   const t = useText(copy);
   const state = handoff.nextState ?? handoff.previousState;
-  if (!handoff.previous && !handoff.next && !state) return null;
+  // Once there is a saved opening, its attribution owns the back link.
+  // Before that, a link is useful with the pending or source-kept status.
+  const previous =
+    !openingShown && (state === "opening" || state === "source_kept")
+      ? handoff.previous
+      : undefined;
+  const checking =
+    state === "opening" && (!openingShown || !!handoff.nextState);
+  if (!previous && !handoff.next && !checking && state !== "source_kept")
+    return null;
   return (
     <div className="ah-handoff-links" data-testid="handoff-links">
-      {handoff.previous ? (
-        <Link to={href(workspace, handoff.previous)}>{t.previous}</Link>
+      {previous ? (
+        <Link data-testid="handoff-previous" to={href(workspace, previous)}>
+          {t.previous}
+        </Link>
       ) : null}
       {handoff.next ? (
         <Link to={href(workspace, handoff.next)}>{t.next}</Link>
       ) : null}
-      {state === "opening" || state === "source_kept" ? (
+      {checking || state === "source_kept" ? (
         <span role="status">
           {state === "opening" ? t.opening : t.sourceKept}
         </span>
       ) : null}
     </div>
+  );
+}
+
+export function HandoffOpening({
+  text,
+  from,
+}: {
+  text: string;
+  from?: { workspace: string; previous: string };
+}) {
+  const t = useText(copy);
+  return (
+    <article className="ah-handoff-opening" data-testid="handoff-opening">
+      <header>
+        <span>{t.openingAuthor}</span>
+        {from ? (
+          <Link
+            data-testid="handoff-previous"
+            to={href(from.workspace, from.previous)}
+          >
+            {t.previous}
+          </Link>
+        ) : null}
+      </header>
+      <p>{text}</p>
+    </article>
   );
 }
 
@@ -228,6 +269,9 @@ export function HandoffCard({
         setDismissed(key);
         return;
       }
+      // A claim without a confirmed dispatch is not a failure to retry.
+      // Stay here; the observation below shows the links and eventual outcome.
+      if (body.state === "unconfirmed" || body.state === "source_kept") return;
       const link = record(body.transition);
       const to = `pi:${link.to}`;
       if (
@@ -261,8 +305,10 @@ export function HandoffCard({
       {visible ? (
         <>
           <p className="ah-handoff-label">{t.label}</p>
-          <p className="ah-handoff-title">{offer.title}</p>
-          <p>{offer.preview}</p>
+          <div className="ah-handoff-summary">
+            <h3 className="ah-handoff-title">{offer.title}</h3>
+            <p>{offer.preview}</p>
+          </div>
           <details key={offer.idempotency_key}>
             <summary data-testid="handoff-inspect">{t.inspect}</summary>
             <p className="ah-handoff-prompt">{offer.prompt}</p>

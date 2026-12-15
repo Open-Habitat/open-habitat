@@ -11,7 +11,7 @@
   "$defs": {
     "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
     "conversation": { "type": "string", "pattern": "^pi:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
-    "phase": { "enum": ["opening", "archived", "source_kept"] },
+    "phase": { "description": "Observed transition phase; an independently archived source also counts as archived.", "enum": ["opening", "archived", "source_kept"] },
     "offer": {
       "type": "object", "additionalProperties": false,
       "required": ["idempotency_key", "title", "preview", "prompt"],
@@ -29,7 +29,7 @@
         "from": { "$ref": "#/$defs/uuid" },
         "to": { "$ref": "#/$defs/uuid" },
         "key": { "$ref": "#/$defs/uuid" },
-        "archived": { "type": "boolean" }
+        "archived": { "type": "boolean", "description": "The handoff itself completed the source archive; this is not the current archive observation." }
       }
     },
     "read": {

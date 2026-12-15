@@ -5,12 +5,12 @@ package daemon
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -21,17 +21,116 @@ const HandoffFeature = "conversation-handoff"
 const MaxHandoffPrompt = 12000
 const handoffRecordKey = "conversation_handoff"
 
-// The offer is valid only for this launch and turn. The visibility annotation
-// holds just the transition identities, never a second copy of the prompt.
+const handoffOfferKey = "conversation_handoff_offer"
+
 type handoffOffer struct {
-	Key                          string `json:"idempotency_key"`
-	Title                        string `json:"title"`
-	Preview                      string `json:"preview"`
-	Prompt                       string `json:"prompt"`
-	generation, preference       uint64
-	commands                     int
-	dismissed, starting, claimed bool
-	began                        time.Time // existing wake delivery and transfer use this fence
+	Key     string `json:"idempotency_key"`
+	Title   string `json:"title"`
+	Preview string `json:"preview"`
+	Prompt  string `json:"prompt"`
+}
+
+type handoffAttempt struct {
+	handoffOffer
+	generation        uint64
+	commands          int
+	starting, claimed bool
+	began             time.Time // existing wake delivery and transfer use this fence
+}
+
+// Keep only the current prompt. A digest makes a spent key comparable even
+// after dismissal, a subsequent turn, or an idle stop has dropped the prompt.
+type handoffOffers struct {
+	Offer     *handoffOffer     `json:"offer,omitempty"`
+	OfferedAt time.Time         `json:"offered_at,omitzero"`
+	Reason    string            `json:"reason,omitempty"`
+	Spent     map[string]string `json:"spent"`
+}
+
+func offerDigest(o handoffOffer) string {
+	b, _ := json.Marshal(o)
+	digest := sha256.Sum256(b)
+	return hex.EncodeToString(digest[:])
+}
+
+func readHandoffOffers(state workspaceVisibility, id string) (handoffOffers, error) {
+	var a struct {
+		Offers handoffOffers `json:"conversation_handoff_offer"`
+	}
+	raw := state.Conversations["pi:"+id]
+	if raw == nil {
+		return a.Offers, nil
+	}
+	err := json.Unmarshal(raw, &a)
+	return a.Offers, err
+}
+
+func putHandoffOffers(state workspaceVisibility, id string, value handoffOffers) error {
+	b, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	return putHandoffField(state, id, handoffOfferKey, b)
+}
+
+func invalidateHandoffOffers(home string) error {
+	visibilityWriter.Lock()
+	defer visibilityWriter.Unlock()
+	state, err := loadVisibility(home)
+	if err != nil {
+		return err
+	}
+	changed := false
+	for key := range state.Conversations {
+		id := strings.TrimPrefix(key, "pi:")
+		o, err := readHandoffOffers(state, id)
+		if err != nil {
+			return err
+		}
+		if o.Offer != nil || o.Reason == "dismissed" {
+			o.Offer, o.Reason = nil, "experiment_reset"
+			if err := putHandoffOffers(state, id, o); err != nil {
+				return err
+			}
+			changed = true
+		}
+	}
+	if changed {
+		return saveVisibility(home, state)
+	}
+	return nil
+}
+
+// The caller holds c.mu. A person prompt retires the offer before admission,
+// including a held message sent while Pi is stopped. Idempotency survives it.
+func (c *ConversationController) retireHandoffLocked(id string) (err error) {
+	defer func() {
+		if s := c.sessions[id]; s != nil && err == nil {
+			s.handoffTurnUnknown = false
+		}
+	}()
+	if !handoffEnabled(c.home) {
+		return nil
+	}
+	visibilityWriter.Lock()
+	defer visibilityWriter.Unlock()
+	state, err := loadVisibility(c.home)
+	if err != nil {
+		return err
+	}
+	o, err := readHandoffOffers(state, id)
+	if err != nil || o.Offer == nil && o.Reason != "dismissed" {
+		return err
+	}
+	o.Offer, o.Reason = nil, "new_turn"
+	if err = putHandoffOffers(state, id, o); err != nil {
+		return err
+	}
+	if err = saveVisibility(c.home, state); err != nil {
+		return err
+	}
+	c.handoffChanged(id)
+	return nil
 }
 
 type handoffLink struct {
@@ -39,22 +138,6 @@ type handoffLink struct {
 	To       string `json:"to"`
 	Key      string `json:"key"`
 	Archived bool   `json:"archived"`
-}
-
-// A fast off/on cycle must not revive offers from before the disable.
-// This is an in-memory fence like offers themselves, not a preference store.
-var handoffEpochs sync.Map
-
-func handoffEpoch(home string) uint64 {
-	if epoch, ok := handoffEpochs.Load(home); ok {
-		return epoch.(*atomic.Uint64).Load()
-	}
-	return 0
-}
-
-func invalidateHandoffOffers(home string) {
-	epoch, _ := handoffEpochs.LoadOrStore(home, new(atomic.Uint64))
-	epoch.(*atomic.Uint64).Add(1)
 }
 
 func ValidHandoffText(preview, prompt string) bool {
@@ -79,14 +162,62 @@ func handoffPersonal(home, id string) bool {
 	return !shared
 }
 
-func (o *handoffOffer) current(home string, s *conversation) bool {
-	return o != nil && o.preference == handoffEpoch(home) && s != nil && s.handoff == o && !o.dismissed && !s.dead && liveChild(s) && !s.rpc.closing.Load() && !s.rpc.overflow.Load() && s.turnGeneration == o.generation && len(s.commands) == o.commands
+func (o *handoffAttempt) current(s *conversation) bool {
+	return o != nil && s != nil && s.handoff == o && !s.handoffTurnUnknown && !s.dead && liveChild(s) && !s.rpc.closing.Load() && !s.rpc.overflow.Load() && s.turnGeneration == o.generation && len(s.commands) == o.commands
+}
+
+func (c *ConversationController) handoffViewLocked(state workspaceVisibility, id string) (*handoffOffer, string) {
+	s := c.sessions[id]
+	if !handoffEnabled(c.home) {
+		return nil, "disabled"
+	}
+	if !handoffPersonal(c.home, id) || archiveFact(state, nil, "pi:"+id) != "active" ||
+		s != nil && (s.scheduledModel || s.recapOnly || s.handoffOpening) {
+		return nil, "unavailable"
+	}
+	if handoffAnnotation(state, id).To != "" {
+		return nil, "started"
+	}
+	o, err := readHandoffOffers(state, id)
+	if err != nil || s != nil && s.handoffTurnUnknown {
+		return nil, "unavailable"
+	}
+	if o.Offer == nil {
+		if o.Reason != "" {
+			return nil, o.Reason
+		}
+		return nil, "not_offered"
+	}
+	if s != nil && (s.handoff != nil && s.handoff.starting || s.state != "stopped" && !handoffIdle(s)) {
+		return nil, "busy"
+	}
+	return o.Offer, "visible"
+}
+
+func handoffObservation(w http.ResponseWriter, status int, code string, offer *handoffOffer, reason string) {
+	if code != "" {
+		details := map[string]any{"reason": reason}
+		message := "No handoff card is currently visible"
+		if offer != nil {
+			details["offer_id"], details["title"] = offer.Key, offer.Title
+			message = "A handoff card is currently visible"
+		}
+		writeSnapshotProblem(w, status, code, message, details)
+		return
+	}
+	view := map[string]any{"schema_version": 1, "reason": reason}
+	if offer != nil {
+		view["offer"] = offer
+	}
+	historyJSON(w, view)
 }
 
 func (c *ConversationController) offerHandoff(w http.ResponseWriter, r *http.Request) {
 	q, invalid := parseAgentConversation(r)
 	var in handoffOffer
-	if invalid || !q.current || decodeControl(r, &in, 76000) != nil || !attachmentID.MatchString(in.Key) || !validTitle(in.Title) || !ValidHandoffText(in.Preview, in.Prompt) {
+	show := r.Method == http.MethodGet
+	if invalid || !q.current || show && (r.ContentLength > 0 || len(r.TransferEncoding) != 0) ||
+		!show && (decodeControl(r, &in, 76000) != nil || !attachmentID.MatchString(in.Key) || !validTitle(in.Title) || !ValidHandoffText(in.Preview, in.Prompt)) {
 		snapshotError(w, 400, "invalid_arguments")
 		return
 	}
@@ -96,48 +227,63 @@ func (c *ConversationController) offerHandoff(w http.ResponseWriter, r *http.Req
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := c.sessions[id]
-	if c.closed || s == nil || !liveChild(s) || s.dead || s.rpc.processGeneration != q.generation || s.workspace != q.workspace || s.state == "starting" || s.state == "stopping" {
+	if c.closed || s == nil || !liveChild(s) || s.dead || s.rpc.closing.Load() || s.rpc.processGeneration != q.generation || s.workspace != q.workspace || s.state == "starting" || s.state == "stopping" {
 		snapshotError(w, 409, "current_context_stale")
 		return
 	}
+	if !show {
+		visibilityWriter.Lock()
+		defer visibilityWriter.Unlock()
+	}
 	state, err := loadVisibility(c.home)
-	if !handoffEnabled(c.home) || !handoffPersonal(c.home, id) || s.scheduledModel || s.recapOnly || s.handoffOpening || archiveFact(state, err, q.id) != "active" || handoffAnnotation(state, id).To != "" {
+	if err != nil {
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
+	visible, reason := c.handoffViewLocked(state, id)
+	if show {
+		handoffObservation(w, 200, "", visible, reason)
+		return
+	}
+	if reason == "disabled" || reason == "unavailable" {
 		snapshotError(w, 409, "handoff_unavailable")
 		return
 	}
-	if old := s.handoff; old != nil {
-		if old.Key == in.Key {
-			if old.Title != in.Title || old.Preview != in.Preview || old.Prompt != in.Prompt {
-				snapshotError(w, 409, "idempotency_conflict")
-				return
-			}
-			if !old.current(c.home, s) {
-				snapshotError(w, 409, "handoff_stale")
-				return
-			}
-			historyJSON(w, map[string]any{"schema_version": 1, "offer_id": in.Key})
-			return
-		}
-		// One proposal per turn. An old key cannot be revived by alternating keys.
-		if old.starting || old.preference == handoffEpoch(c.home) && s.turnGeneration == old.generation && len(s.commands) == old.commands {
-			snapshotError(w, 409, "handoff_already_offered")
-			return
-		}
-	}
-	if _, spent := s.handoffKeys[in.Key]; spent {
-		snapshotError(w, 409, "handoff_stale")
+	o, err := readHandoffOffers(state, id)
+	if err != nil {
+		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
-	if len(s.handoffKeys) >= 128 {
+	digest := offerDigest(in)
+	if prior, spent := o.Spent[in.Key]; spent {
+		if prior != digest {
+			snapshotError(w, 409, "idempotency_conflict")
+			return
+		}
+		if o.Offer == nil || o.Offer.Key != in.Key || reason == "started" {
+			handoffObservation(w, 409, "handoff_stale", visible, reason)
+			return
+		}
+		historyJSON(w, map[string]any{"schema_version": 1, "offer_id": in.Key})
+		return
+	}
+	if reason == "started" || len(o.Spent) >= 128 {
 		snapshotError(w, 409, "handoff_unavailable")
 		return
 	}
-	if s.handoffKeys == nil {
-		s.handoffKeys = make(map[string]struct{})
+	// Dismissing a proposal hides it, but does not permit another in that turn.
+	if o.Offer != nil || o.Reason == "dismissed" || s.handoff != nil && s.handoff.starting {
+		handoffObservation(w, 409, "handoff_already_offered", visible, reason)
+		return
 	}
-	s.handoffKeys[in.Key] = struct{}{}
-	in.generation, in.commands, in.preference = s.turnGeneration, len(s.commands), handoffEpoch(c.home)
-	s.handoff = &in
+	if o.Spent == nil {
+		o.Spent = make(map[string]string)
+	}
+	o.Spent[in.Key], o.Offer, o.OfferedAt, o.Reason = digest, &in, time.Now().UTC(), ""
+	if putHandoffOffers(state, id, o) != nil || saveVisibility(c.home, state) != nil {
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
 	c.handoffChanged(id)
 	historyJSON(w, map[string]any{"schema_version": 1, "offer_id": in.Key})
 }
@@ -153,17 +299,25 @@ func handoffAnnotation(state workspaceVisibility, id string) handoffLink {
 }
 
 func putHandoff(state workspaceVisibility, link handoffLink) error {
-	key := "pi:" + link.From
+	var b []byte
+	if link.To != "" {
+		b, _ = json.Marshal(link)
+	}
+	return putHandoffField(state, link.From, handoffRecordKey, b)
+}
+
+func putHandoffField(state workspaceVisibility, id, field string, value json.RawMessage) error {
+	key := "pi:" + id
 	annotation := map[string]json.RawMessage{}
 	if raw, ok := state.Conversations[key]; ok {
 		if err := json.Unmarshal(raw, &annotation); err != nil {
 			return err
 		}
 	}
-	if link.To == "" {
-		delete(annotation, handoffRecordKey)
+	if value == nil {
+		delete(annotation, field)
 	} else {
-		annotation[handoffRecordKey], _ = json.Marshal(link)
+		annotation[field] = value
 	}
 	if len(annotation) == 0 {
 		delete(state.Conversations, key)
@@ -200,8 +354,24 @@ func (c *ConversationController) browserHandoff(w http.ResponseWriter, r *http.R
 	if in.Action == "dismiss" {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		if s := c.sessions[id]; s != nil && s.handoff != nil && s.handoff.Key == in.Key && !s.handoff.starting && handoffEnabled(c.home) {
-			s.handoff.dismissed = true
+		visibilityWriter.Lock()
+		defer visibilityWriter.Unlock()
+		state, err := loadVisibility(c.home)
+		o, readErr := readHandoffOffers(state, id)
+		if err != nil || readErr != nil {
+			snapshotError(w, 503, "native_source_unavailable")
+			return
+		}
+		if s := c.sessions[id]; s != nil && s.handoff != nil && s.handoff.starting {
+			snapshotError(w, 409, "handoff_in_progress")
+			return
+		}
+		if o.Offer != nil && o.Offer.Key == in.Key && handoffEnabled(c.home) && handoffAnnotation(state, id).To == "" {
+			o.Offer, o.Reason = nil, "dismissed"
+			if putHandoffOffers(state, id, o) != nil || saveVisibility(c.home, state) != nil {
+				snapshotError(w, 503, "native_source_unavailable")
+				return
+			}
 			c.handoffChanged(id)
 		}
 		historyJSON(w, map[string]any{"schema_version": 1, "state": "dismissed"})
@@ -216,14 +386,51 @@ func (c *ConversationController) browserHandoff(w http.ResponseWriter, r *http.R
 
 func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
 	view := map[string]any{"schema_version": 1}
+	// Read the card and live state under the same lock as turn admission.
+	c.mu.Lock()
 	state, err := loadVisibility(c.home)
+	s := c.sessions[id]
+	var path string
+	var stoppedAt time.Time
+	if s != nil {
+		path, stoppedAt = s.historyPath, s.stoppedAt
+	}
+	detached := s == nil || !liveChild(s)
+	var visible *handoffOffer
+	if err == nil {
+		visible, _ = c.handoffViewLocked(state, id)
+	}
+	c.mu.Unlock()
 	if err != nil {
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
+	if visible != nil {
+		// The stopped child is not the only possible Pi writer. Normally its
+		// file has not changed since reap, so this is just a header read.
+		if detached {
+			if path == "" {
+				if rows, readErr := nativeSessions(c.nativeCfg()); readErr == nil {
+					for _, row := range rows {
+						if row.id == id {
+							path = row.path
+							break
+						}
+					}
+				}
+			}
+			stored, _ := readHandoffOffers(state, id)
+			if newer, _ := handoffNativeTurnAfter(path, c.cfg.UID, id, stored.OfferedAt, stoppedAt); newer {
+				visible = nil
+			}
+		}
+		if visible != nil {
+			view["offer"] = visible
+		}
+	}
 	if link := handoffAnnotation(state, id); link.To != "" {
 		view["transition"] = link
-		phase := c.handoffStatus(link)
+		phase := c.handoffStatus(state, link)
 		view["transition_state"] = phase
 		view["next_available"] = phase != "source_kept" || c.handoffDestinationExists(link)
 	}
@@ -251,7 +458,7 @@ func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
 		}
 		if current == id {
 			view["previous"] = "pi:" + found.From
-			view["previous_state"] = c.handoffStatus(found)
+			view["previous_state"] = c.handoffStatus(state, found)
 		}
 		if !found.Archived {
 			break
@@ -261,14 +468,40 @@ func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
 		current = found.From
 	}
 	view["ancestors"] = ancestors
-	if handoffEnabled(c.home) && archiveFact(state, nil, "pi:"+id) == "active" {
-		c.mu.Lock()
-		if s := c.sessions[id]; s != nil && s.handoff.current(c.home, s) && !s.handoff.starting && heldActivity(s) == "" && s.state == "idle" && handoffPersonal(c.home, id) {
-			view["offer"] = *s.handoff
-		}
-		c.mu.Unlock()
-	}
 	historyJSON(w, view)
+}
+
+// An unmanaged terminal Pi can add a prompt while the daemon has no child.
+// Compare input timestamps, not the file revision: the offering turn may
+// append its answer, and renaming the conversation is not a new turn.
+func handoffNativeTurnAfter(path string, uid int, id string, offeredAt, stoppedAt time.Time) (newer, proved bool) {
+	native := readNativeHeader(path, uid)
+	if native.id != id || native.state != "readable" || offeredAt.IsZero() {
+		return false, false
+	}
+	changed, _ := time.Parse(time.RFC3339Nano, native.changedAt)
+	if !changed.After(stoppedAt) {
+		return false, true
+	}
+	complete := false
+	_, stable := readNativeStream(path, uid, func(r io.Reader) {
+		tail, err := eachNativeLine(r, func(line []byte) bool {
+			var entry struct {
+				Type, Timestamp, CustomType string
+				Message                     struct{ Role, CustomType string }
+			}
+			if json.Unmarshal(line, &entry) == nil && (entry.Type == "message" && (entry.Message.Role == "user" || entry.Message.Role == "custom" && entry.Message.CustomType == scheduledWakeMessageType) || entry.Type == "custom_message" && entry.CustomType == scheduledWakeMessageType) {
+				at, err := time.Parse(time.RFC3339Nano, entry.Timestamp)
+				if err == nil && at.After(offeredAt) {
+					newer = true
+					return false
+				}
+			}
+			return true
+		})
+		complete = err == nil && len(tail) == 0
+	})
+	return newer && stable, stable && (complete || newer)
 }
 
 func handoffIdle(s *conversation) bool {
@@ -317,6 +550,10 @@ func (c *ConversationController) handoffWork(ctx context.Context, s *conversatio
 }
 
 func (c *ConversationController) startHandoff(w http.ResponseWriter, ctx context.Context, id, key string) {
+	c.startHandoffFrom(w, ctx, id, key, true)
+}
+
+func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx context.Context, id, key string, mayResume bool) {
 	// Do not start the switch while a scheduler delivery is in flight.
 	// It may have already sent a wake but not saved its receipt.
 	if !c.wakeFire.TryLock() {
@@ -353,25 +590,63 @@ func (c *ConversationController) startHandoff(w http.ResponseWriter, ctx context
 		snapshotError(w, 409, "handoff_unavailable")
 		return
 	}
-	if s == nil || !s.handoff.current(c.home, s) || s.handoff.Key != key || archiveFact(state, nil, "pi:"+id) != "active" || link.To != "" {
+	current, reason := c.handoffViewLocked(state, id)
+	stored, readErr := readHandoffOffers(state, id)
+	if readErr != nil || link.To != "" || stored.Offer == nil || stored.Offer.Key != key || reason == "unavailable" || reason == "disabled" {
 		c.mu.Unlock()
-		snapshotError(w, 409, "handoff_stale")
+		handoffObservation(w, 409, "handoff_stale", current, reason)
 		return
 	}
-	offer := s.handoff
-	if offer.starting {
+	if s != nil && s.handoff != nil && s.handoff.starting {
 		c.mu.Unlock()
 		snapshotError(w, 409, "handoff_in_progress")
 		return
 	}
-	if !handoffIdle(s) {
+	if mayResume && current != nil && (s == nil || s.state == "stopped") {
+		c.mu.Unlock()
+		deferWake = false
+		c.wakeFire.Unlock()
+		// Use the ordinary continuation ownership proof and startup path. An
+		// inventory and the current model still have to come from a live Pi.
+		release, ok := c.proofPermit(ctx)
+		if !ok {
+			snapshotError(w, 409, "handoff_busy")
+			return
+		}
+		started, problem := c.resume(id, s, startWake)
+		release()
+		if started != nil {
+			for {
+				c.mu.Lock()
+				starting := c.sessions[id] == started && started.state == "starting" && !started.dead
+				c.mu.Unlock()
+				if !starting {
+					break
+				}
+				if !handoffPause(ctx) {
+					break
+				}
+			}
+			c.startHandoffFrom(w, ctx, id, key, false)
+			return
+		}
+		code := "handoff_history_unavailable"
+		if problem == "capacity_exceeded" || problem == "session_records_exhausted" {
+			code = "handoff_capacity"
+		} else if problem == "writer_present" {
+			code = "handoff_busy"
+		}
+		snapshotError(w, 409, code)
+		return
+	}
+	if current == nil || s == nil || !liveChild(s) || s.dead || !handoffIdle(s) {
 		c.mu.Unlock()
 		snapshotError(w, 409, "handoff_busy")
 		return
 	}
-	offer.starting = true
 	began := c.wakeNow()
-	offer.began = began
+	offer := &handoffAttempt{handoffOffer: *current, generation: s.turnGeneration, commands: len(s.commands), starting: true, began: began}
+	s.handoff = offer
 	path := s.historyPath
 	c.mu.Unlock()
 	c.wakeFire.Unlock()
@@ -394,9 +669,9 @@ func (c *ConversationController) startHandoff(w http.ResponseWriter, ctx context
 		snapshotError(w, 409, code)
 		return
 	}
-	current, err := s.rpc.requestQueue("get_state", "", 3*time.Second)
-	model := current.Choice
-	if err != nil || !current.Accepted || model == nil || !piConversationProvider(model.Provider) || model.Model == "" || !validThinking(model.Thinking) {
+	modelState, err := s.rpc.requestQueue("get_state", "", 3*time.Second)
+	model := modelState.Choice
+	if err != nil || !modelState.Accepted || model == nil || !piConversationProvider(model.Provider) || model.Model == "" || !validThinking(model.Thinking) {
 		snapshotError(w, 409, "handoff_model_unavailable")
 		return
 	}
@@ -502,13 +777,15 @@ func handoffPause(ctx context.Context) bool {
 
 // The caller holds preferencesLock through dispatch, so a successful disable
 // never races a newly submitted opening turn.
-func (c *ConversationController) claimHandoff(ctx context.Context, source, dest *conversation, o *handoffOffer, link handoffLink) string {
+func (c *ConversationController) claimHandoff(ctx context.Context, source, dest *conversation, o *handoffAttempt, link handoffLink) string {
 	if code := cloneWriter.waitBriefly(ctx, "handoff_busy"); code != "" {
 		return code
 	}
 	defer cloneWriter.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	visibilityWriter.Lock()
+	defer visibilityWriter.Unlock()
 	state, err := loadVisibility(c.home)
 	if err != nil {
 		return "native_source_unavailable"
@@ -518,7 +795,8 @@ func (c *ConversationController) claimHandoff(ctx context.Context, source, dest 
 	if !handoffEnabled(c.home) || !handoffPersonal(c.home, source.id) || !handoffPersonal(c.home, dest.id) {
 		return "handoff_unavailable"
 	}
-	if !o.current(c.home, source) || !handoffIdle(source) || c.sessions[source.id] != source || archiveFact(state, nil, "pi:"+source.id) != "active" || handoffAnnotation(state, source.id).To != "" {
+	stored, err := readHandoffOffers(state, source.id)
+	if err != nil || stored.Offer == nil || *stored.Offer != o.handoffOffer || !o.current(source) || !handoffIdle(source) || c.sessions[source.id] != source || archiveFact(state, nil, "pi:"+source.id) != "active" || handoffAnnotation(state, source.id).To != "" {
 		return "handoff_stale"
 	}
 	if c.sessions[dest.id] != dest || !liveChild(dest) || !handoffIdle(dest) || dest.dead || !dest.handoffOpening || dest.cwd != source.cwd || dest.workspace != source.workspace {
@@ -554,9 +832,11 @@ func (c *ConversationController) handoffNativePath(s *conversation) string {
 	return ""
 }
 
-func (c *ConversationController) handoffFinished(s *conversation, o *handoffOffer, to string) {
+func (c *ConversationController) handoffFinished(s *conversation, o *handoffAttempt, to string) {
 	c.mu.Lock()
-	o.starting, o.claimed = false, false
+	if s.handoff == o {
+		s.handoff = nil
+	}
 	c.mu.Unlock()
 	c.handoffChanged(s.id)
 	if to != "" {
@@ -567,7 +847,7 @@ func (c *ConversationController) handoffFinished(s *conversation, o *handoffOffe
 	c.scheduleWakes()
 }
 
-func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoffOffer, link handoffLink, native nativeSession, began time.Time) {
+func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoffAttempt, link handoffLink, native nativeSession, began time.Time) {
 	defer c.handoffFinished(s, o, link.To)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
@@ -575,7 +855,7 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 	defer ticker.Stop()
 	for {
 		c.mu.Lock()
-		stop := c.closed || !o.current(c.home, s) || dest.dead || dest.authError != ""
+		stop := c.closed || !o.current(s) || dest.dead || dest.authError != ""
 		c.mu.Unlock()
 		if stop || !handoffEnabled(c.home) {
 			return
@@ -600,6 +880,8 @@ func (c *ConversationController) unclaimHandoff(ctx context.Context, link handof
 		return false
 	}
 	defer cloneWriter.Unlock()
+	visibilityWriter.Lock()
+	defer visibilityWriter.Unlock()
 	state, err := loadVisibility(c.home)
 	if err != nil || handoffAnnotation(state, link.From) != link {
 		return false
@@ -627,8 +909,10 @@ func (c *ConversationController) handoffDestinationExists(link handoffLink) bool
 	return false
 }
 
-func (c *ConversationController) handoffStatus(link handoffLink) string {
-	if link.Archived {
+func (c *ConversationController) handoffStatus(state workspaceVisibility, link handoffLink) string {
+	// The archive annotation also reflects operations outside handoff. The
+	// link's Archived bit is only proof that the handoff itself completed.
+	if archiveFact(state, nil, "pi:"+link.From) == "archived" {
 		return "archived"
 	}
 	c.mu.Lock()
@@ -640,7 +924,12 @@ func (c *ConversationController) handoffStatus(link handoffLink) string {
 }
 
 func (c *ConversationController) handoffResult(w http.ResponseWriter, link handoffLink) {
-	historyJSON(w, map[string]any{"schema_version": 1, "state": c.handoffStatus(link), "transition": link})
+	state, err := loadVisibility(c.home)
+	if err != nil {
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
+	historyJSON(w, map[string]any{"schema_version": 1, "state": c.handoffStatus(state, link), "transition": link})
 }
 
 // Internal uses of existing control paths keep the status, not another
@@ -666,8 +955,34 @@ func (r *handoffResponse) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// Read a small native prefix. The opening must be the first message; a
-// positive bridge reply alone doesn't prove Pi persisted the branch.
+// Pi persists the model-facing wrapper and prompt together. Project just the
+// prompt in both history transport paths, including existing native entries.
+func handoffOpeningText(e nativeEntry) (bool, string) {
+	if e.Type != "custom_message" {
+		return false, ""
+	}
+	var entry struct {
+		Custom  string          `json:"customType"`
+		Display bool            `json:"display"`
+		Content json.RawMessage `json:"content"`
+	}
+	if json.Unmarshal(e.Raw, &entry) != nil || entry.Custom != "oh-conversation-handoff" {
+		return false, ""
+	}
+	var content string
+	if !entry.Display || json.Unmarshal(entry.Content, &content) != nil {
+		return true, ""
+	}
+	preamble, prompt, ok := strings.Cut(content, "\n\n")
+	if !ok || !strings.HasPrefix(preamble, "[Open Habitat] The person chose to open a fresh conversation.") || !ValidHandoffText("Opening", prompt) {
+		return true, ""
+	}
+	return true, prompt
+}
+
+// Read a small native prefix. The opening must precede any user or assistant
+// message. Pi can persist system prompt sections before it; a positive bridge
+// reply alone doesn't prove Pi persisted the opening.
 func confirmedHandoff(path string, uid int, id, key string) bool {
 	if path == "" {
 		return false
@@ -684,6 +999,9 @@ func confirmedHandoff(path string, uid int, id, key string) bool {
 			var e struct {
 				Type    string `json:"type"`
 				Custom  string `json:"customType"`
+				Message struct {
+					Role string `json:"role"`
+				} `json:"message"`
 				Details struct {
 					ID string `json:"id"`
 				} `json:"details"`
@@ -691,11 +1009,11 @@ func confirmedHandoff(path string, uid int, id, key string) bool {
 			if json.Unmarshal(scanner.Bytes(), &e) != nil {
 				return
 			}
-			if e.Type == "custom_message" {
-				present = e.Custom == "oh-conversation-handoff" && e.Details.ID == key
+			if e.Type == "custom_message" && e.Custom == "oh-conversation-handoff" {
+				present = e.Details.ID == key
 				return
 			}
-			if e.Type == "message" {
+			if e.Type == "message" && (e.Message.Role == "user" || e.Message.Role == "assistant") {
 				return
 			}
 		}

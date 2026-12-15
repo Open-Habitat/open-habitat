@@ -620,7 +620,9 @@ func applyPreferences(home string, change preferencesWrite) (accountPreferences,
 	}
 	for id, on := range change.Experimental {
 		if id == HandoffFeature && !on && value.Experimental[id] {
-			invalidateHandoffOffers(home)
+			if err := invalidateHandoffOffers(home); err != nil {
+				return value, err
+			}
 		}
 		if on {
 			value.Experimental[id] = true

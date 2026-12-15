@@ -176,9 +176,9 @@ type piStartupChoice struct {
 type conversation struct {
 	// Native startup/first-message settings until Pi persists its history. This is
 	// per-child, in-memory control state, never a second default or history store.
-	handoff      *handoffOffer
-	handoffKeys  map[string]struct{}
-	handoffTitle string
+	handoff            *handoffAttempt
+	handoffTurnUnknown bool // a native turn began but its durable offer retirement failed
+	handoffTitle       string
 	// The successor has no person-authored opening message. Reserve its first
 	// turn for the handoff, even if another tab visits it during startup.
 	handoffOpening                                          bool
@@ -1396,6 +1396,13 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		}
 		if choice == nil {
 			choice = s.heldChoice
+		}
+	}
+	if kind == "send" {
+		if c.retireHandoffLocked(s.id) != nil {
+			c.mu.Unlock()
+			snapshotError(w, 503, "native_source_unavailable")
+			return
 		}
 		s.held, s.heldChoice, s.lazy = nil, nil, false
 	}

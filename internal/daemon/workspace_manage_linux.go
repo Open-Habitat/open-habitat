@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -96,6 +97,11 @@ func stateDir(home string, create bool) (int, error) {
 	}
 	return parent, nil
 }
+
+// Serializes read-modify-write transactions on user-state.json. Conversation
+// paths take it after c.mu; never wait for the workspace writer while holding it.
+var visibilityWriter sync.Mutex
+
 func loadVisibility(home string) (workspaceVisibility, error) {
 	state := workspaceVisibility{SchemaVersion: 1, Workspaces: map[string]struct {
 		Hidden    bool   `json:"hidden"`
@@ -420,6 +426,8 @@ func workspaceHandlerAt(cfg transport.Config, trusted func(*http.Request) bool, 
 			// visibility annotation moves with it rather than being lost. An
 			// unreadable annotation file does not undo the rename: the reply
 			// then carries no change and the next snapshot shows the facts.
+			visibilityWriter.Lock()
+			defer visibilityWriter.Unlock()
 			state, err := loadVisibility(cfg.Home)
 			if err != nil {
 				changeKnown = false
@@ -438,6 +446,8 @@ func workspaceHandlerAt(cfg transport.Config, trusted func(*http.Request) bool, 
 			}
 			hidden = prior.Hidden
 		case "visibility":
+			visibilityWriter.Lock()
+			defer visibilityWriter.Unlock()
 			var state workspaceVisibility
 			state, e = loadVisibility(cfg.Home)
 			if e == nil {
@@ -603,7 +613,7 @@ func archiveFact(state workspaceVisibility, readErr error, id string) string {
 	}
 	for field := range fields {
 		switch field {
-		case "archived_at", "title", "parent":
+		case "archived_at", "title", "parent", handoffOfferKey:
 		case handoffRecordKey:
 			if handoffAnnotation(state, strings.TrimPrefix(id, "pi:")).To == "" {
 				return "unknown"

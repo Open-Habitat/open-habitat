@@ -303,6 +303,25 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 	if err != nil {
 		return nil, "unproven"
 	}
+	// A native writer could have continued this same history while Pi was
+	// stopped. Reconcile under its ownership fence, before starting our child.
+	if handoffEnabled(c.home) {
+		state, stateErr := loadVisibility(c.home)
+		if stateErr == nil {
+			stored, offerErr := readHandoffOffers(state, id)
+			if offerErr == nil && stored.Offer != nil && handoffAnnotation(state, id).To == "" {
+				newer, proved := handoffNativeTurnAfter(path, c.cfg.UID, id, stored.OfferedAt, time.Time{})
+				if newer || !proved {
+					c.mu.Lock()
+					retireErr := c.retireHandoffLocked(id)
+					c.mu.Unlock()
+					if retireErr != nil {
+						return nil, "source_unavailable"
+					}
+				}
+			}
+		}
+	}
 	// A recap the person did not ask for never stops another Pi for room:
 	// it takes the reserved background place (background_linux.go).
 	if kind != startRecap {
@@ -363,6 +382,7 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 	s := &conversation{id: id, workspace: origin.Workspace, cwd: cwd, rpc: p, owner: owner, state: "starting", ack: "uncertain", lastUsed: time.Now(), events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), publishedHistory: published, historyPath: path, acceptedMessages: 4, firstText: firstPrompt(readNativeHeader(path, c.cfg.UID), c.cfg.UID)}
 	if old != nil {
 		s.commands, s.agentSent = old.commands, old.agentSent
+		s.handoffTurnUnknown = old.handoffTurnUnknown
 		s.receipts = old.receipts
 		s.command = old.command
 		s.held, s.heldChoice, s.lazy, s.interrupted = old.held, old.heldChoice, old.lazy, old.interrupted

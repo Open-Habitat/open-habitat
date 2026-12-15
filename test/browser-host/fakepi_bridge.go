@@ -107,7 +107,7 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		delivered := q.Session == b.s.id && q.Generation == os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") && q.Handoff != "" && b.once(q.Handoff) && b.start(func(run chan struct{}) {
 			b.emit(map[string]any{"type": "agent_start"})
 			hold := filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-handoff-hold")
-			for i := 0; i < 120; i++ {
+			for i := 0; i < 600; i++ { // can outlast the daemon's confirmation deadline
 				if _, err := os.Stat(hold); os.IsNotExist(err) {
 					break
 				}
@@ -117,8 +117,12 @@ func (b *fakeBridge) handle(conn net.Conn) {
 				case <-time.After(100 * time.Millisecond):
 				}
 			}
+			// Provider system sections can precede the opening in real Pi history.
+			b.s.append(map[string]any{"type": "model_change", "provider": "openai-codex", "modelId": "gpt-6.1-sol"})
+			b.s.append(map[string]any{"type": "thinking_level_change", "thinkingLevel": "high"})
 			b.s.append(map[string]any{"type": "session_info", "name": q.Title})
-			b.custom("Agentin valmistelema aloitusviesti:\n\n"+q.Prompt, map[string]any{"customType": "oh-conversation-handoff", "id": q.Handoff})
+			b.s.append(map[string]any{"type": "message", "message": map[string]any{"role": "system", "content": "Synthetic provider system section"}})
+			b.custom("[Open Habitat] The person chose to open a fresh conversation. The following handoff was written by the previous agent, not by the person.\n\n"+q.Prompt, map[string]any{"customType": "oh-conversation-handoff", "id": q.Handoff})
 			b.s.reply(b.emit, "Sain jatkoehdotuksen. En julkaise mitään.")
 		})
 		data = map[string]any{"delivered": delivered}
