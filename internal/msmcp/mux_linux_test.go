@@ -21,6 +21,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // The test binary doubles as a fake native server when FAKE_MCP_DIR is set.
@@ -900,7 +902,14 @@ func TestForeignPeerUIDIsDropped(t *testing.T) {
 	foreign := os.Geteuid() + 1
 	peerUIDOverride.Store(&foreign)
 	defer peerUIDOverride.Store(nil)
-	conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: SocketPath(h.home), Net: "unix"})
+	// Keep the socket path within sockaddr_un even with a long test TMPDIR,
+	// but don't use dialOnce: here only the server must check the peer UID.
+	dir, err := openStateDir(h.home, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(dir)
+	conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: fdPath(dir, socketName), Net: "unix"})
 	if err != nil {
 		t.Fatal(err)
 	}
