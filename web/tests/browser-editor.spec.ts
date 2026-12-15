@@ -1091,9 +1091,17 @@ for (const width of [1366, 390])
     await expect(page.getByTestId("editor-dirty")).toBeEmpty();
     await page.goBack();
     await expect(page).not.toHaveURL(conversationURL);
+    await expect(page.getByTestId("editor-picker")).toBeHidden();
     await page.goForward();
     await expect(page).toHaveURL(conversationURL);
+    await expect(page.getByTestId("editor-picker")).toBeVisible();
+    if (width === 390) {
+      await expect(page.getByTestId("message-input")).toBeHidden();
+      await page.getByTestId("slot-conversation").click();
+    }
     await expect(page.getByTestId("message-input")).toBeVisible();
+    await expect(page).toHaveURL(conversationURL);
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
   });
 
 // Committed issue evidence is refreshed only on request.

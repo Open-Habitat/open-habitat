@@ -107,6 +107,9 @@ for (const width of [1366, 390]) {
       )
     ).json();
     const csv = files.offer_ids[3];
+    const csvCard = page.locator(
+      `[data-testid="file-offer"][data-offer-id="${csv}"]`,
+    );
     const view = page.getByTestId("view-panel");
     const file = page.getByTestId("offer-panel");
     const frame = page
@@ -114,7 +117,11 @@ for (const width of [1366, 390]) {
       .locator("body");
     const readView = () => expect(frame).toHaveAttribute("data-script", "yes");
     const go = async (id: string) => {
-      if (phone) await page.getByTestId("navigation-open").click();
+      if (phone) {
+        const drawer = page.getByTestId("navigation-open");
+        await drawer.click();
+        await expect(drawer).toHaveAttribute("aria-expanded", "true");
+      }
       await page
         .getByRole("navigation")
         .getByTestId(`agent-item-${id}`)
@@ -122,6 +129,9 @@ for (const width of [1366, 390]) {
         .click();
       await expect(page).toHaveURL(new RegExp(id));
     };
+    // The address can change before B renders. Don't open its route-bound
+    // phone drawer while the previous conversation is still on screen.
+    await expect(csvCard).toBeVisible();
     await go(a);
     await page
       .locator(`[data-testid="view-offer"][data-view-id="${viewId}"]`)
@@ -143,10 +153,7 @@ for (const width of [1366, 390]) {
     await switchTo(b);
     await expect(view).toHaveCount(0);
     await expect(file).toHaveCount(0);
-    await page
-      .locator(`[data-testid="file-offer"][data-offer-id="${csv}"]`)
-      .getByTestId("offer-open")
-      .click();
+    await csvCard.getByTestId("offer-open").click();
     await expect(file).toHaveAttribute("data-offer-id", csv);
 
     await switchTo(a);
@@ -155,7 +162,9 @@ for (const width of [1366, 390]) {
     expect((await view.boundingBox())?.width).toBe(viewWidth);
     await page.reload();
     await readView();
-    expect((await view.boundingBox())?.width).toBe(viewWidth);
+    await expect
+      .poll(async () => (await view.boundingBox())?.width)
+      .toBe(viewWidth);
     await switchTo(b);
     await expect(file).toHaveAttribute("data-offer-id", csv);
 

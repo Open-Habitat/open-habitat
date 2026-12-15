@@ -15,7 +15,8 @@ test("@lab editor opening measurement", async ({ page }, testInfo) => {
   const mountTimings: number[] = [];
   for (let i = 0; i < 7; i++) {
     await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
-    await page.getByTestId("toggle-editor").click();
+    await openHeaderPanel(page, "toggle-editor");
+    await expect(page.getByTestId("editor-document")).toHaveCount(0);
     await page.getByTestId("editor-picker").click();
     await page
       .getByTestId("editor-file-entry")
@@ -68,6 +69,10 @@ test("@lab editor opening measurement", async ({ page }, testInfo) => {
         .locator("span")
         .filter({ hasText: /^package$/ }),
     ).toHaveCount(1);
+    // Each sample measures a fresh open, not a restored panel. Close it
+    // explicitly so loading this conversation again starts with it closed.
+    await page.getByTestId("close-editor").click();
+    await expect(page.getByTestId("editor-picker")).toBeHidden();
   }
   await testInfo.attach("opening-ms", {
     body: JSON.stringify(timings),
