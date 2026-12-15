@@ -1,6 +1,6 @@
 ---
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-15
 type: bug
 reporter: jari
 status: testing
@@ -25,3 +25,7 @@ Maintainer 11.12.2026, live Signal smoke on the test installation: linking worke
 ### 2026-12-11T06:56:17Z · @jari
 
 (via conductor) Jari 11.12.2026, chat picker round 1: direction 1 Viimeisimmät (ten most recent conversations with a search above, 'show all' A–Ö, selected as chips, one-line privacy note with details on demand). This is the implementation spec.
+
+### 2026-12-15T08:20:04Z · @maintainer
+
+Select Rivillä from 2026-12-15-signal-nimihaku-snt8gg. Prototype only: compare selecting all, filtering by most recent message and selecting all matching conversations. Keep the scope and count explicit, including when a timestamp is unavailable. This is not a request for automatic access to future conversations or a change to the live account. The separate real-device sync check remains open.
