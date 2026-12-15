@@ -2112,6 +2112,33 @@ written. A self-hosted GitLab whose `external_url` names another address than
 the one people connect to has its projects left out of the list (the token is
 never sent elsewhere); fix `external_url` on the GitLab server.
 
+### Slack app manifest
+
+The [Slack app manifest](slack-app-manifest.json) is a setup template, not an
+installation switch. Do not put Slack client secrets in
+`/opt/open-habitat/integrations.json`, a browser form, shell arguments or git.
+The current host does not load Slack registrations or accept Slack sign-ins.
+
+Each Slack workspace owner or administrator creates their own internal app
+using **Create from a manifest** in Slack's app dashboard. Keep it
+non-distributed and create it for the intended workspace, not the Enterprise
+organization. Replace the example redirect URI with the installation's exact
+HTTPS callback URI before importing the template. The callback is a static
+page on an installation-controlled HTTPS origin. It tells the person to copy
+the final address back to Habitat; it does not exchange the code, send it
+anywhere, or render values from its query string. Serve it without third-party
+assets, analytics or scripts; set `Cache-Control: no-store` and
+`Referrer-Policy: no-referrer`. Omit the query string from access, error and
+request logs at every layer that terminates TLS or serves the page. A callback
+URL contains a short-lived sign-in code: do not copy it into chat or a ticket.
+
+Confirm the **Agents** setting for Slack MCP access is on; the template sets
+`is_mcp_enabled`. Keep token rotation off for this template. It requests only
+user scopes for searching and reading conversations and people: no bot token,
+posting, files, canvases or creation of channels and DMs. Slack's workspace
+approval controls still apply. Follow the organization's rules for approving
+apps and sharing conversation data before installing the app.
+
 ### Dropbox app registration
 
 Create a **Scoped access → Full Dropbox** application in the Dropbox App
