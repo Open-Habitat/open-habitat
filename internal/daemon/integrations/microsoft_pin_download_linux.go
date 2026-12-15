@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"io"
 	"strconv"
 	"time"
@@ -108,13 +107,15 @@ func (m *microsoft) microsoftPinDownload(ctx context.Context, env Env, key strin
 		return digest, fail()
 	}
 	hash := sha256.New()
-	if _, err := io.CopyN(io.MultiWriter(stage, hash), reader, int64(*item.size)); err != nil {
-		if errors.Is(err, io.EOF) || ctx.Err() != nil {
+	// CopyN would discard a staging error on a full-length final write.
+	written, err := io.Copy(io.MultiWriter(stage, hash), io.LimitReader(reader, int64(*item.size)))
+	if err != nil {
+		if ctx.Err() != nil {
 			return digest, fail()
 		}
 		return digest, err // e.g. quota exhaustion from the staging writer
 	}
-	if !microsoftPinMarker(reader, "OK\n") {
+	if written != int64(*item.size) || !microsoftPinMarker(reader, "OK\n") {
 		return digest, fail()
 	}
 	if _, err := reader.ReadByte(); err != io.EOF {

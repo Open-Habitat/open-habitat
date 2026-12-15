@@ -108,12 +108,15 @@ if IFS= read -r extra; then exit 1; fi
 		}
 		assertResume()
 	}
-	put(accepted + `printf 'DATA\nxyz'; exec sleep 60`)
-	if digest, err := m.microsoftPinDownload(t.Context(), env, key, b, item, microsoftPinTestWriter(func([]byte) (int, error) {
-		return 0, unix.EDQUOT
-	})); digest != ([sha256.Size]byte{}) || !errors.Is(err, unix.EDQUOT) {
-		t.Fatalf("quota failure %x, %v", digest, err)
+	put(accepted + `printf 'DATA\nxyzOK\n'`)
+	for _, written := range []int{0, 3} {
+		if digest, err := m.microsoftPinDownload(t.Context(), env, key, b, item, microsoftPinTestWriter(func(p []byte) (int, error) {
+			return min(written, len(p)), unix.EDQUOT
+		})); digest != ([sha256.Size]byte{}) || !errors.Is(err, unix.EDQUOT) {
+			t.Fatalf("quota failure after %d bytes: %x, %v", written, digest, err)
+		}
 	}
+	put(accepted + `printf 'DATA\nxyz'; exec sleep 60`)
 	transfer, stopTransfer := context.WithCancel(t.Context())
 	defer stopTransfer()
 	if digest, err := m.microsoftPinDownload(transfer, env, key, b, item, microsoftPinTestWriter(func(p []byte) (int, error) {
