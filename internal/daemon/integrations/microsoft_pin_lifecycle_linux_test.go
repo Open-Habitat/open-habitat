@@ -254,11 +254,11 @@ esac
 				return
 			}
 			if name == "stop-keep" || name == "stop-remove" {
-				mode := microsoftPinStopKeep
+				mode, firstMode := microsoftPinStopKeep, microsoftPinStopRemove
 				if name == "stop-remove" {
-					mode = microsoftPinStopRemove
+					mode, firstMode = microsoftPinStopRemove, microsoftPinStopKeep
 				}
-				finish := func() error {
+				finish := func(mode microsoftPinStopMode) error {
 					t.Helper()
 					if err := c.stopMicrosoftPin(t.Context(), key, mode); err != nil {
 						t.Fatal(err)
@@ -280,7 +280,7 @@ esac
 				put(filepath.Join("cloud", q.destination, "Held.txt"), "", 0600)
 				put(filepath.Join("cloud", q.destination, "A.txt"), "local edits", 0600)
 				put(filepath.Join("cloud", q.destination, "New.txt"), "xyz", 0600)
-				if err := finish(); !errors.Is(err, errMicrosoftPinStopPending) {
+				if err := finish(firstMode); !errors.Is(err, errMicrosoftPinStopPending) {
 					t.Fatal("stopped without verifying the held file", err)
 				}
 				if _, err := os.Stat(filepath.Join(state, microsoftPinConfirmed)); err != nil {
@@ -296,7 +296,7 @@ esac
 				if err := os.Rename(held, filepath.Join(env.Home, "Held.txt")); err != nil {
 					t.Fatal(err)
 				}
-				if err := finish(); err != nil {
+				if err := finish(mode); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := os.Stat(filepath.Join(state, microsoftPinStopped)); err != nil {

@@ -12,6 +12,7 @@ import (
 
 const (
 	microsoftPinStopping = "stopping"
+	microsoftPinStopNext = "stopping-next"
 	microsoftPinDetached = "detached.json"
 	microsoftPinStopped  = "stopped"
 )
@@ -77,7 +78,8 @@ func microsoftPinWorkConfirmation(state int) (microsoftPinConfirmation, error) {
 
 // Stop uses the ordinary job's cancellation fence and lease, but takes over
 // only once the initial copy has been published. A failed stop never restarts
-// ordinary polling: the next attempt or daemon restart resumes the same choice.
+// ordinary polling: the next attempt or daemon restart follows the recorded
+// choice. Only a new request before detachment can change that choice.
 func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode microsoftPinStopMode) error {
 	c.write.Lock()
 	defer c.write.Unlock()
@@ -88,24 +90,28 @@ func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode mic
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	c.cancelMicrosoftPin(account)
 	home, err := microsoftPinOpenHome(c.env.Home)
 	if err != nil {
 		return err
 	}
-	state, err := microsoftPinState(home, account, false)
-	if err != nil {
-		unix.Close(home)
-		return err
-	}
-	launched := false
+	state := -1
+	restore := true
 	defer func() {
-		if !launched {
-			unix.Close(state)
+		if home >= 0 {
+			if state >= 0 {
+				unix.Close(state)
+			}
 			unix.Close(home)
-			c.resumeMicrosoftPin(m, account)
+			if restore {
+				c.resumeMicrosoftPin(m, account)
+			}
 		}
 	}()
+	c.cancelMicrosoftPin(account)
+	state, err = microsoftPinState(home, account, false)
+	if err != nil {
+		return err
+	}
 	var retired unix.Stat_t
 	if !errors.Is(unix.Fstatat(state, microsoftPinRetired, &retired, unix.AT_SYMLINK_NOFOLLOW), unix.ENOENT) {
 		return errMicrosoftPinBinding
@@ -119,7 +125,21 @@ func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode mic
 		return err
 	}
 	if prior != "" && prior != mode {
-		return errMicrosoftPinStopPending
+		// The previous choice may already have detached. A conflicting
+		// request must not execute that choice as a side effect of refusal.
+		restore = false
+		if _, err := microsoftPinReadConfirmation(state); err != nil {
+			return errors.Join(err, errMicrosoftPinStopPending)
+		}
+		if err := microsoftPinUnlinkPrivate(state, microsoftPinStopNext); err != nil {
+			return err
+		}
+		if err := microsoftPinWriteStop(state, microsoftPinStopNext, mode); err != nil {
+			return err
+		}
+		if err := unix.Renameat(state, microsoftPinStopNext, state, microsoftPinStopping); err != nil {
+			return err
+		}
 	}
 	if prior == "" {
 		published, err := microsoftPinRecoverPublication(ctx, home, state, account, p)
@@ -129,10 +149,7 @@ func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode mic
 		if !published {
 			return errMicrosoftPinStopPending
 		}
-		if err := microsoftPinLinkComplete(state, microsoftPinStopping, func(f *os.File) error {
-			_, err := f.WriteString(string(mode))
-			return err
-		}); err != nil {
+		if err := microsoftPinWriteStop(state, microsoftPinStopping, mode); err != nil {
 			return err
 		}
 	}
@@ -141,8 +158,15 @@ func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode mic
 	}
 	delete(c.pinChoices, account)
 	c.launchMicrosoftPin(m, account, p, home, state)
-	launched = true
+	home, state = -1, -1 // job owns both descriptors
 	return nil
+}
+
+func microsoftPinWriteStop(state int, name string, mode microsoftPinStopMode) error {
+	return microsoftPinLinkComplete(state, name, func(f *os.File) error {
+		_, err := f.WriteString(string(mode))
+		return err
+	})
 }
 
 func (m *microsoft) microsoftPinFinishStop(ctx context.Context, env Env, key string, p microsoftPinConfirmation,
@@ -195,15 +219,11 @@ func (m *microsoft) microsoftPinFinishStop(ctx context.Context, env Env, key str
 	if err := microsoftPinResolveCreation(ctx, state, j.Nonce, obs, download); err != nil {
 		return err
 	}
-	local, err := microsoftPinScanLocal(ctx, live)
-	if err != nil {
-		return err
-	}
 	space := func() (uint64, uint64, error) { return microsoftPinHomeSpace(home, policy) }
 	create := func(ctx context.Context, c microsoftPinCreation, r io.Reader, beforeSend func() error) (microsoftPinCopyEntry, error) {
 		return m.microsoftPinSendCreate(ctx, env, key, b, c, r, beforeSend)
 	}
-	if err := microsoftPinSendCandidates(ctx, live, state, j, obs, local, anchored, space, create, download); err != nil {
+	if err := microsoftPinDrainStop(ctx, state, live, j, obs, anchored, space, create, download); err != nil {
 		return err
 	}
 	if err := microsoftPinVerifyStop(ctx, state, live, j); err != nil {
@@ -219,6 +239,20 @@ func (m *microsoft) microsoftPinFinishStop(ctx context.Context, env Env, key str
 		return err
 	}
 	return microsoftPinCompleteStop(ctx, key, j.Nonce, mode, home, state)
+}
+
+func microsoftPinDrainStop(ctx context.Context, state, live int, j microsoftPinCopyJournal, obs microsoftPinObservation,
+	anchored func() bool, space func() (uint64, uint64, error), create microsoftPinSendCreation, download microsoftPinReadFile) error {
+	for {
+		local, err := microsoftPinScanLocal(ctx, live)
+		if err != nil {
+			return err
+		}
+		created, err := microsoftPinSendCandidates(ctx, live, state, j, obs, local, anchored, space, create, download)
+		if err != nil || created < microsoftPinCreateLimit {
+			return err
+		}
+	}
 }
 
 // Settle landed transactions, but do not publish downloads or initiate cloud

@@ -252,21 +252,22 @@ func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed mic
 			job.err = err
 			return
 		}
-		if mode != "" {
-			job.err = m.microsoftPinFinishStop(ctx, c.env, account, confirmed, mode, c.pinPolicy, home, state)
-			return
-		}
-		// An interrupted read can be retried without a new confirmation.
-		// A changed snapshot, invalid grant or insufficient space needs a
-		// decision; never loop over those or discard the private stage.
+		// Interrupted reads can be retried without a new confirmation.
+		// A changed snapshot, invalid grant, uncertain write or insufficient
+		// space needs attention; never loop over those or discard local work.
 		for wait := time.Minute; ; wait = min(2*wait, 30*time.Minute) {
-			job.err = m.microsoftPinInitialCopy(ctx, c.env, account, confirmed, c.pinPolicy, home, state)
-			if job.err == nil {
-				close(job.copied)
-				job.err = m.microsoftPinPoll(ctx, c.env, account, confirmed, c.pinPolicy, home, state)
-				return
+			if mode != "" {
+				job.err = m.microsoftPinFinishStop(ctx, c.env, account, confirmed, mode, c.pinPolicy, home, state)
+			} else {
+				job.err = m.microsoftPinInitialCopy(ctx, c.env, account, confirmed, c.pinPolicy, home, state)
+				if job.err == nil {
+					close(job.copied)
+					job.err = m.microsoftPinPoll(ctx, c.env, account, confirmed, c.pinPolicy, home, state)
+					return
+				}
 			}
-			if ctx.Err() != nil || (!errors.Is(job.err, errMicrosoftPinIncomplete) && !errors.Is(job.err, context.DeadlineExceeded)) {
+			if job.err == nil || ctx.Err() != nil || errors.Is(job.err, errMicrosoftPinCreateUncertain) ||
+				(!errors.Is(job.err, errMicrosoftPinIncomplete) && !errors.Is(job.err, context.DeadlineExceeded)) {
 				return
 			}
 			timer := time.NewTimer(microsoftPinDelayAtLeast(job.err, wait))

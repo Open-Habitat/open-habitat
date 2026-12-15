@@ -246,14 +246,15 @@ func microsoftPinReconcile(ctx context.Context, live, state int, j microsoftPinC
 	if create == nil || unresolved != nil {
 		return errors.Join(unresolved, retainedFull, structural)
 	}
-	return errors.Join(retainedFull, structural, microsoftPinSendCandidates(ctx, live, state, j, obs, local, anchored, space, create, download))
+	_, err = microsoftPinSendCandidates(ctx, live, state, j, obs, local, anchored, space, create, download)
+	return errors.Join(retainedFull, structural, err)
 }
 
 func microsoftPinSendCandidates(ctx context.Context, live, state int, j microsoftPinCopyJournal, obs microsoftPinObservation,
-	local microsoftPinLocalTree, anchored func() bool, space func() (uint64, uint64, error), create microsoftPinSendCreation, download microsoftPinReadFile) error {
+	local microsoftPinLocalTree, anchored func() bool, space func() (uint64, uint64, error), create microsoftPinSendCreation, download microsoftPinReadFile) (int, error) {
 	candidates, err := microsoftPinCreateCandidates(state, j, obs, local)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	var skipped error
 	created := 0
@@ -268,16 +269,16 @@ func microsoftPinSendCandidates(ctx context.Context, live, state int, j microsof
 		}
 		var retryAfter microsoftPinRetryAfter
 		if !errors.Is(err, errMicrosoftPinIncomplete) || errors.Is(err, errMicrosoftPinCreateUncertain) || errors.As(err, &retryAfter) {
-			return err
+			return created, err
 		}
 		// A pre-send failure belongs to this candidate; leave other names
 		// eligible. No bytes can have committed without the sent marker.
 		if err := microsoftPinResolveCreation(ctx, state, j.Nonce, obs, download); err != nil {
-			return err
+			return created, err
 		}
 		skipped = err
 	}
-	return skipped
+	return created, skipped
 }
 
 func microsoftPinRefreshTarget(live int, r *microsoftPinRefresh, common microsoftPinCopyEntry, digest string, file microsoftPinLocalFile, exists bool) (bool, error) {

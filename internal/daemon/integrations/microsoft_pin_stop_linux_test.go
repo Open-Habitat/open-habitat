@@ -1,8 +1,11 @@
 package integrations
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -47,6 +50,37 @@ func TestMicrosoftPinStopVerification(t *testing.T) {
 				t.Fatalf("verification: %v, want %v", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestMicrosoftPinStopDrainsMoreThanOneBatch(t *testing.T) {
+	f, live, state, j, _ := microsoftPinTestRefresh(t)
+	const files = 2*microsoftPinCreateLimit + 1
+	for i := range files {
+		name := fmt.Sprintf("new-%d.txt", i)
+		if err := os.WriteFile(filepath.Join(f.dest, name), []byte("xyz"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	created := 0
+	obs := microsoftPinObservation{Nonce: j.Nonce, Entries: j.Entries}
+	err := microsoftPinDrainStop(t.Context(), state, live, j, obs, microsoftPinTestAnchored, microsoftPinTestRoom,
+		func(_ context.Context, c microsoftPinCreation, _ io.Reader, commit func() error) (microsoftPinCopyEntry, error) {
+			if err := commit(); err != nil {
+				return microsoftPinCopyEntry{}, err
+			}
+			created++
+			e := c.entry()
+			e.ID, e.Version = fmt.Sprintf("created-%d", created), "v1"
+			return e, nil
+		}, func(_ context.Context, _ microsoftPinItem, w io.Writer) ([32]byte, error) {
+			return microsoftPinTestBytes("xyz", w)
+		})
+	if err != nil || created != files {
+		t.Fatalf("verified creates: %d of %d (%v)", created, files, err)
+	}
+	if err := microsoftPinVerifyStop(t.Context(), state, live, j); err != nil {
+		t.Fatal("stop remained pending after all creates were verified", err)
 	}
 }
 

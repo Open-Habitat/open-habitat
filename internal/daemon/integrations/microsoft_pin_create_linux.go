@@ -207,6 +207,9 @@ func microsoftPinCreateCandidates(state int, j microsoftPinCopyJournal, obs micr
 		} else if !errors.Is(err, unix.ENOENT) {
 			return nil, err
 		}
+		if len(entries) > microsoftPinStateLimit-microsoftPinStateReserve {
+			return nil, errMicrosoftPinScanLimit
+		}
 		out = append(out, microsoftPinCreation{Pin: j.Nonce, Path: p, Parent: j.Folder, File: local.Files[p]})
 		if len(out) == attemptLimit {
 			break
