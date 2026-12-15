@@ -11,8 +11,8 @@
 <p>Blog playback fixture</p>
 <output></output>
 <script>
-  // The landing scene predates seek/follow. Exercise those messages with
-  // a real clock in a separate sandbox, without altering the shipped scene.
+  // Exercise playback, seek and follow in a sandbox without depending on
+  // a particular shipped animation or publishing a draft post.
   const duration = 32.8;
   let t = 0, from = 0, playing = false, frame;
   let follow = false;

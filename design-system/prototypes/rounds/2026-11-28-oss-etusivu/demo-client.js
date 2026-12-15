@@ -27,7 +27,10 @@ const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
   const send = (m, fields) => d.frame?.contentWindow?.postMessage({ scenecast: m, ...fields }, '*');
   d.syncTheme = () => send('theme', { theme: currentTheme() });
   d.show = () => {
-    box.dataset.state = d.playing ? 'playing' : d.frame ? 'paused' : 'idle';
+    const state = d.playing ? 'playing' : d.frame ? 'paused' : 'idle';
+    // While following, the scene answers on every frame, not just on pause/play.
+    if (box.dataset.state === state) return;
+    box.dataset.state = state;
     toggle.setAttribute('aria-label', d.playing ? 'Pause the demo' : 'Play the demo');
   };
   d.play = (start) => {
@@ -66,8 +69,6 @@ const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
     const r = fsElement() === box ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (box.requestFullscreen || box.webkitRequestFullscreen).call(box);
     r?.catch?.(() => {}); // refused: the frame stays in the page
   };
-  const list = fig.nextElementSibling?.matches('[data-demo-chapter-list]') ? fig.nextElementSibling : null;
-  const listButtons = new Map(Array.from(list?.querySelectorAll('button[data-start]') ?? [], (button) => [Number(button.dataset.start), button]));
   // Newer packed scenes report chapters and support seek/follow. Explicit
   // chapter metadata lets a reader pick a chapter without loading the scene.
   const addChapters = (chapters, length) => {
@@ -76,33 +77,70 @@ const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
       c.start < length && (i === 0 ? c.start === 0 : c.start > chapters[i - 1].start))) return;
     const bar = document.createElement('div');
     bar.className = 'demo-chapters';
-    bar.setAttribute('role', 'group');
-    bar.setAttribute('aria-label', 'Demo chapters');
+    bar.innerHTML = `<div class="demo-track" role="group" aria-label="Demo chapters"></div>
+      <div class="demo-meta"><span class="demo-now"><strong></strong><span> · <span class="demo-start"></span></span></span><span class="demo-duration"></span></div>`;
+    const track = bar.querySelector('.demo-track');
+    const name = bar.querySelector('strong'), startTime = bar.querySelector('.demo-start');
+    const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    const total = clock(Math.round(length));
+    const duration = bar.querySelector('.demo-duration');
+    duration.textContent = total;
+    duration.title = 'Total duration';
+    let hovered, focused;
+    const showChapter = () => {
+      const chapter = hovered ?? focused ?? d.currentChapter;
+      name.textContent = chapter.label;
+      startTime.textContent = chapter.time;
+    };
     d.chapters = chapters.map(({ label, start }, i) => {
       const button = document.createElement('button');
+      const end = chapters[i + 1]?.start ?? length;
+      const time = clock(Math.floor(start));
+      const chapter = { button, label, time, start, end };
       button.type = 'button';
       button.dataset.start = start;
-      button.textContent = label;
-      const time = document.createElement('span');
-      const seconds = Math.floor(start);
-      time.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-      button.prepend(time, ' ');
-      const end = chapters[i + 1]?.start ?? length;
+      button.setAttribute('aria-label', `${label}, ${time}`);
       button.style.setProperty('--chapter-length', end - start);
-      button.addEventListener('click', () => d.play(start));
-      bar.append(button);
-      const listButton = listButtons.get(start);
-      if (listButton) {
-        listButton.disabled = false;
-        listButton.addEventListener('click', () => {
-          // On a narrow screen the list can still be visible after the video has scrolled away.
-          const { top, bottom, height } = box.getBoundingClientRect();
-          if (Math.min(bottom, innerHeight) - Math.max(top, 0) < height * minVisible) box.scrollIntoView({ block: 'nearest' });
-          d.play(start);
-        });
-      }
-      return { button, listButton, start, end };
+      button.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'touch') return;
+        hovered = chapter;
+        showChapter();
+      });
+      button.addEventListener('pointerleave', () => { hovered = undefined; showChapter(); });
+      button.addEventListener('focus', () => {
+        if (!button.matches(':focus-visible')) return;
+        focused = chapter;
+        hovered = undefined;
+        showChapter();
+      });
+      button.addEventListener('blur', () => { focused = undefined; showChapter(); });
+      button.addEventListener('click', () => {
+        // Tab or a click at the viewport edge can leave the video off screen.
+        const { top, bottom, height } = box.getBoundingClientRect();
+        if (Math.min(bottom, innerHeight) - Math.max(top, 0) < height * minVisible) box.scrollIntoView({ block: 'nearest' });
+        d.play(start);
+      });
+      track.append(button);
+      return chapter;
     });
+    d.progress = (t) => {
+      let current = d.chapters[0];
+      for (const chapter of d.chapters) {
+        const { button, start, end } = chapter;
+        const progress = (Math.min(1, Math.max(0, (t - start) / (end - start))) * 100).toFixed(2) + '%';
+        if (chapter.progress !== progress) {
+          button.style.setProperty('--chapter-progress', progress);
+          chapter.progress = progress;
+        }
+        if (start <= t) current = chapter;
+      }
+      if (current === d.currentChapter) return;
+      d.currentChapter?.button.removeAttribute('aria-current');
+      current.button.setAttribute('aria-current', 'true');
+      d.currentChapter = current;
+      showChapter();
+    };
+    d.progress(0);
     box.after(bar);
     if (d.loaded) send('follow');
   };
@@ -113,17 +151,7 @@ const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
     box.dataset.t = String(t);
     if (data.duration) box.dataset.duration = String(+data.duration);
     addChapters(data.chapters, data.duration);
-    let current;
-    for (const chapter of d.chapters || []) {
-      const { button, start, end } = chapter;
-      button.style.setProperty('--chapter-progress', `${Math.min(1, Math.max(0, (t - start) / (end - start))) * 100}%`);
-      if (start <= t) current = chapter;
-    }
-    if (current !== d.currentChapter) {
-      for (const button of [d.currentChapter?.button, d.currentChapter?.listButton]) button?.removeAttribute('aria-current');
-      for (const button of [current?.button, current?.listButton]) button?.setAttribute('aria-current', 'true');
-      d.currentChapter = current;
-    }
+    d.progress?.(t);
     d.show();
     if (data.theme === currentTheme()) d.reveal();
   };

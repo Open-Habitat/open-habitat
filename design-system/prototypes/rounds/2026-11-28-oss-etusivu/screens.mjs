@@ -100,30 +100,39 @@ export function programCloud() {
   return `<ul class="pc" aria-label="Some of the open-source programs in Ubuntu 24.04">${PROGRAMS.map(([slug, name, pkg], i) => `<li class="pc-i" style="--c:#${META[slug].hex};--cd:${onNight(`#${META[slug].hex}`)};--x:${wide[i].x.toFixed(2)}%;--y:${wide[i].y.toFixed(2)}%;--s:${wide[i].s}px;--mx:${narrow[i].x.toFixed(2)}%;--my:${narrow[i].y.toFixed(2)}%;--ms:${narrow[i].s}px" title="apt install ${esc(pkg)}"><span class="pc-l">${logo(slug)}</span><b>${esc(name)}</b></li>`).join('')}</ul>`;
 }
 
-// [scene file, poster, the poster's description, caption, the scene's length in seconds]
+// [scene file, poster, alt, caption, duration in seconds, [chapter label, start][]]
+// Copy chapter starts from the scene's SEGMENTS so the poster can be seekable
+// without loading the scene. The browser check compares the two.
 export const DEMOS = {
   workers: ['01-parallel-agents-live.html', '01-parallel-agents-poster.webp',
     'Demo: the agent splits a change across many pages between workers in their own Git worktrees, and the person keeps working while they run',
-    'The agent splits one request between workers, each in its own Git worktree, and reviews each result as it lands.', 32.8],
+    'The agent splits one request between workers, each in its own Git worktree, and reviews each result as it lands.', 32.8,
+    [['Ask', 0], ['Workers', 5.7], ['Keep working', 13.3], ['They land', 19.1], ['Review', 26.2]]],
   linux: ['02-real-computer-live.html', '02-real-computer-poster.webp',
     'Demo: the agent installs ffmpeg in the person’s own account and cuts market clips into a 30-second video',
-    'There is no ffmpeg on the server, so the agent installs it in its own account and cuts the video.', 26.5],
+    'There is no ffmpeg on the server, so the agent installs it in its own account and cuts the video.', 26.5,
+    [['Ask', 0], ['Install ffmpeg', 3.7], ['Cut', 12.5], ['The file', 18.3]]],
   browser: ['05-server-browser-live.html', '05-server-browser-poster.webp',
     'Demo: the agent opens a service with no API in the server browser, and the person signs in there',
-    'The agent opens a service that has no API in the server browser, and the person signs in there.', 51],
+    'The agent opens a service that has no API in the server browser, and the person signs in there.', 51,
+    [['Ask', 0], ['Sign-in needed', 3.2], ['You sign in', 11], ['Gives it back', 20.5],
+      ['Agent works', 23.7], ['Files and question', 27.9], ['You check the form', 35.2], ['Submit, carry on', 39.6]]],
   server: ['03-while-away-live.html', '03-while-away-poster.webp',
     'Demo: the agent sorts October’s receipts on the server while the laptop is closed, and the person picks the conversation up on a phone',
-    'The agent keeps working with the laptop closed, and the conversation continues on the phone.', 24.5],
+    'The agent keeps working with the laptop closed, and the conversation continues on the phone.', 24.5,
+    [['Ask', 0], ['Starts', 3.7], ['Away', 6.2], ['Your turn', 13.2], ['Phone', 18.9]]],
   history: ['04-every-step-live.html', '04-every-step-poster.webp',
     'Demo: the agent undoes one page of an earlier change, and the undo appears in the page’s Git history',
-    'The agent undoes one page of an earlier change. Every command shows, and the undo is its own entry in the history.', 26.0],
+    'The agent undoes one page of an earlier change. Every command shows, and the undo is its own entry in the history.', 26.0,
+    [['Ask', 0], ['Undo', 4], ['The work', 10], ['History', 18.6]]],
 };
 const darkPoster = (poster) => poster.replace('-poster.webp', '-poster-dark.webp');
 export const demoAssets = () => Object.values(DEMOS).flatMap(([src, poster]) => [src, poster, darkPoster(poster)].map((name) => `assets/demo/${name}`));
 const landingDemo = (key) => {
-  const [live, poster, alt, caption, length] = DEMOS[key];
+  const [live, poster, alt, caption, length, chapters] = DEMOS[key];
   const url = (file) => `assets/demo/${file}`;
-  return demo({ live: url(live), poster: url(poster), posterDark: url(darkPoster(poster)), alt, caption, length });
+  return demo({ live: url(live), poster: url(poster), posterDark: url(darkPoster(poster)), alt, caption, length,
+    chapters: chapters.map(([label, start]) => ({ label, start })) });
 };
 
 export const OWN = { connectors, ...Object.fromEntries(Object.keys(DEMOS).map((k) => [`demo-${k}`, () => landingDemo(k)])) };

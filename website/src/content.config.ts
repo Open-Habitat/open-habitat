@@ -30,7 +30,6 @@ export const collections = {
         chapters: z.array(z.object({
           label: z.string().trim().min(1),
           start: z.number().nonnegative(),
-          desc: z.string().trim().min(1).optional(),
         })).min(2).optional(),
       }).refine(({ length, chapters }) => !chapters || chapters.every(({ start }, i) =>
         start < length && (i === 0 ? start === 0 : start > chapters[i - 1].start)), {

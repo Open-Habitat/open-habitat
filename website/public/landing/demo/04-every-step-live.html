@@ -2759,13 +2759,18 @@ addEventListener('resize', fitStage); fitStage();
 //   {scenecast: 'play'}   continues from that frame (also after reduced
 //                         motion's poster: the person asked for it)
 //   {scenecast: 'state'}  asks for the state
+//   {scenecast: 'seek', t: <seconds>}
+//                         draws that moment; a playing scene plays on from it
+//   {scenecast: 'follow'} the sender wants a state on every frame while the
+//                         scene plays (a host with its own progress bar)
 //   {scenecast: 'theme', theme: <name>}
 //                         redraws the moment shown in that theme, playing or
 //                         not, without reloading (a file packed with --themes)
 // After each of these the scene answers the sender with
 //   {scenecast: 'state', playing: <boolean>, t: <seconds>, duration: <seconds>,
-//    theme: <name>, themes: [<names>]}
-// (theme and themes only in a file packed with --themes). A hosted scene
+//    chapters: [{label, start, end}], theme: <name>, themes: [<names>]}
+// (chapters only when the scene defines SEGMENTS, theme and themes only in a
+// file packed with --themes). A hosted scene
 // (taken over as above) ignores pause and play and answers playing: false; it
 // still changes theme. ?theme=<name> in the address picks the first theme.
 (() => {
@@ -2789,18 +2794,28 @@ addEventListener('resize', fitStage); fitStage();
   // Before the first frame, so a reader of the other theme sees no flash of this one.
   if (THEMES.length) setTheme(new URLSearchParams(location.search).get('theme') || THEMES[0]);
   let playing = false, t = 0, from = 0, frame = 0;
+  // Chapters for a host's progress bar: the scene's SEGMENTS, if it has them.
+  const CHAPTERS = typeof SEGMENTS !== 'undefined' && Array.isArray(SEGMENTS)
+    ? SEGMENTS.filter((c) => c.start < DURATION).map((c) => ({ label: c.label, start: c.start, end: Math.min(c.end, DURATION) })) : null;
+  let follower = null;
   const tick = (now) => {
     if (!playing || hosted) { playing = false; return; }
     t = Math.max(0, (now - from) / 1000) % DURATION;
     draw(t);
+    if (follower) tell(follower);
     frame = requestAnimationFrame(tick);
   };
   const play = () => { if (playing || hosted) return; playing = true; from = performance.now() - t * 1000; frame = requestAnimationFrame(tick); };
   const pause = () => { playing = false; cancelAnimationFrame(frame); };
-  const tell = (to) => to && to.postMessage({ scenecast: 'state', playing: playing && !hosted, t: Math.round((hosted ? shown : t) * 1000) / 1000, duration: DURATION, ...(THEMES.length ? { theme, themes: THEMES } : {}) }, '*');
+  const tell = (to) => to && to.postMessage({ scenecast: 'state', playing: playing && !hosted, t: Math.round((hosted ? shown : t) * 1000) / 1000, duration: DURATION, ...(CHAPTERS ? { chapters: CHAPTERS } : {}), ...(THEMES.length ? { theme, themes: THEMES } : {}) }, '*');
   const act = (m, data) => {
     if (m === 'pause') pause();
     if (m === 'play') play();
+    if (m === 'seek' && Number.isFinite(+data.t)) {
+      t = Math.min(Math.max(0, +data.t), DURATION - 0.001);
+      from = performance.now() - t * 1000;
+      draw(t);
+    }
     // The moment on screen is drawn again in the new theme; a playing scene
     // draws its next frame in it anyway.
     if (m === 'theme' && setTheme(data.theme) && !playing) draw(shown);
@@ -2809,7 +2824,8 @@ addEventListener('resize', fitStage); fitStage();
   addEventListener('message', (e) => {
     const m = e.data && e.data.scenecast;
     if (m === 'host') { hosted = true; pause(); return; }
-    if (m !== 'pause' && m !== 'play' && m !== 'state' && !(m === 'theme' && THEMES.length)) return;
+    if (m === 'follow') follower = e.source;
+    if (m !== 'pause' && m !== 'play' && m !== 'state' && m !== 'seek' && m !== 'follow' && !(m === 'theme' && THEMES.length)) return;
     if (!armed) { queue.push([m, e.data, e.source]); return; }
     act(m, e.data);
     tell(e.source);

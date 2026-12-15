@@ -47,12 +47,19 @@
 .demo-box[data-fs] .demo-poster { object-fit: contain; }
 .demo-box[data-fs] .demo-btn { width: 48px; height: 48px; }
 .demo-box[data-fs] .demo-big-i { width: 96px; height: 96px; }
-.demo-chapters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.demo-chapters button { flex: var(--chapter-length) 0 auto; padding: 5px 8px; border: 0; border-top: 3px solid var(--ah-control-line); border-radius: 0 0 var(--ah-r-sm) var(--ah-r-sm); background: linear-gradient(var(--ah-accent), var(--ah-accent)) top left / var(--chapter-progress, 0%) 2px no-repeat, var(--ah-surface); color: var(--ah-ink); text-align: left; font: 500 13px var(--ah-font); cursor: pointer; }
-.demo-chapters button:hover { background-color: var(--ah-hover); }
-.demo-chapters button[aria-current] { border-top-color: var(--ah-accent); background-color: var(--ah-accent-soft); }
-.demo-chapters button:focus-visible { outline: 2px solid var(--ah-focus); }
-.demo-chapters span { color: var(--ah-ink-2); font-family: var(--ah-mono); }
+/* The line is thin, but the whole button above and below it is clickable. */
+.demo-chapters { margin-top: var(--ah-s2); }
+.demo-track { display: flex; gap: var(--ah-s1); }
+.demo-track button { flex: var(--chapter-length) 1 0; min-width: 0; height: 24px; padding: 0; border: 0; border-radius: var(--ah-r-sm); background: transparent; cursor: pointer; }
+.demo-track button::before { content: ''; display: block; height: 4px; border-radius: var(--ah-r-sm); background: linear-gradient(var(--ah-accent), var(--ah-accent)) left / var(--chapter-progress, 0%) 100% no-repeat, color-mix(in srgb, var(--ah-muted) 80%, transparent); }
+.demo-track button:focus-visible { outline: var(--ah-focus-width) solid var(--ah-focus); outline-offset: var(--ah-focus-inset); }
+.demo-track button:focus-visible::before { height: 8px; }
+@media (hover: hover) { .demo-track button:hover::before { height: 8px; } }
+.demo-meta, .demo-now { display: flex; }
+.demo-meta { justify-content: space-between; gap: var(--ah-s2); color: var(--ah-ink-2); font-size: var(--ah-size-ui); }
+.demo-now { min-width: 0; gap: var(--ah-s1); white-space: nowrap; }
+.demo-now strong { overflow: hidden; text-overflow: ellipsis; color: var(--ah-ink); }
+.demo-start, .demo-duration { font-family: var(--ah-mono); }
 .demo figcaption { margin-top: 10px; font-size: 13.5px; color: var(--ah-ink-2); }
 @media (max-width: 640px) { .demo-btn { width: 34px; height: 34px; } .demo-corner { right: 8px; bottom: 8px; } }
 @media (prefers-reduced-motion: reduce) {

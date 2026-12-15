@@ -12,22 +12,16 @@ video:
   chapters:
     - label: The rail
       start: 0
-      desc: See what needs you and what’s still running.
     - label: A progress reply
       start: 5.5
-      desc: The agent gives you an update and stays in Running.
     - label: A question
       start: 12.55
-      desc: Returns moves to Your turn when the agent needs an answer.
     - label: You answer
       start: 19.65
-      desc: You reply, and Returns moves back to Running.
     - label: The report
       start: 25.4
-      desc: The report is ready for you to review in Your turn.
     - label: Not now
       start: 30.15
-      desc: Move the receipts conversation to Quiet when it can wait.
 ---
 
 The core problem that a good agent runtime environment should help to solve is

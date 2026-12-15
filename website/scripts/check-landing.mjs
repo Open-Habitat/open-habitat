@@ -17,8 +17,10 @@
 // the frame and play continues from it in the same iframe; playing another
 // demo pauses the one that played; a demo that leaves the screen pauses;
 // never more than one plays; full screen opens and closes (button and F);
-// Space/K play and pause from the keyboard; every button has a label; the
-// wheel over a demo scrolls the page; on a touch screen the corner buttons
+// Space/K play and pause from the keyboard; every button has a label. The
+// chapter bar is proportional and on one row; chapter hover/focus previews
+// the shared readout and activating a segment starts playback at its start.
+// The wheel over a demo scrolls the page; on a touch screen the corner buttons
 // show without hover. Pressing play must not flash: the frames painted in
 // the first 700 ms (the screencast) show no blank frame and no change from
 // one frame to the next larger than a fade's step. Then it opens Show work in a screen, presses Copy on
@@ -198,6 +200,32 @@ const stored = (page) => page.evaluate(() => localStorage.getItem('starlight-the
 const imageIs = (img, suffix) => img.evaluate((el, end) => el.complete && el.naturalWidth > 0 && el.currentSrc.endsWith(end), suffix);
 const sceneRoot = (fig) => fig.frameLocator('.demo-frame').locator('html');
 
+async function checkChapterLayout(fig, tag) {
+  const valid = await fig.evaluate((f) => {
+    const buttons = [...f.querySelectorAll('.demo-track button')];
+    const starts = buttons.map((b) => Number(b.dataset.start));
+    const remaining = starts.slice(1).concat(Number(f.dataset.dur));
+    const rects = buttons.map((b) => b.getBoundingClientRect());
+    const totalWidth = rects.reduce((sum, r) => sum + r.width, 0);
+    const meta = f.querySelector('.demo-meta');
+    return buttons.length >= 2 && starts[0] === 0 && buttons.every((b, i) =>
+      !b.textContent.trim() && b.getAttribute('aria-label') && rects[i].y === rects[0].y &&
+      Math.abs(rects[i].width - totalWidth * (remaining[i] - starts[i]) / Number(f.dataset.dur)) < 1) &&
+      meta.getBoundingClientRect().top >= rects[0].bottom &&
+      meta.querySelector('.demo-now').getBoundingClientRect().top === meta.querySelector('.demo-duration').getBoundingClientRect().top;
+  });
+  if (!valid) fail(`${tag}: expected one row of unlabelled, proportional segments above the readout`);
+}
+
+async function seekChapter(page, fig, button, activate = () => button.click({ timeout: 5000 })) {
+  const start = Number(await button.getAttribute('data-start'));
+  await activate();
+  await page.waitForFunction(({ box, start }) => {
+    const t = Number(box.dataset.t);
+    return box.dataset.state === 'playing' && t >= start && t <= start + 0.6;
+  }, { box: await fig.locator('.demo-box').elementHandle(), start }, { timeout: 5000 });
+}
+
 const browser = await chromium.launch();
 
 // The theme is set in the head, before the page's styles, so the first paint is already in it.
@@ -295,49 +323,49 @@ async function checkBlog(browser) {
             if (url === fixture && await page.locator('head meta[name=robots]').getAttribute('content', { timeout: 5000 }) !== 'noindex, nofollow') {
               fail(`${tag}: the draft fixture can be indexed`);
             }
-            const chapters = page.locator('.demo-chapters button');
-            const list = page.getByRole('region', { name: 'In this video' });
-            const entries = list.getByRole('button');
-            const seek = async (control) => {
-              const start = Number(await control.getAttribute('data-start'));
-              await control.click({ timeout: 5000 });
-              await page.waitForFunction((start) => {
-                const box = document.querySelector('.demo-box');
-                const t = Number(box.dataset.t);
-                return box.dataset.state === 'playing' && t >= start && t <= start + 0.5;
-              }, start, { timeout: 5000 });
-            };
-            const expectCurrent = async (index, timeout = 5000) => {
-              await Promise.all([chapters, entries].map(async (controls) => {
-                const current = controls.and(page.locator('[aria-current=true]'));
-                await current.and(controls.nth(index)).waitFor({ timeout });
-                if (await current.count() !== 1) fail(`${tag}: expected only one current chapter per control`);
-              }));
-            };
+            const fig = page.locator('.demo');
+            const chapters = fig.getByRole('group', { name: 'Demo chapters' }).getByRole('button');
+            const now = () => fig.locator('.demo-now').textContent();
+            if (await page.getByRole('heading', { name: 'In this video', exact: true }).count()) fail(`${tag}: duplicate chapter list beside the demo`);
+            if (await fig.getAttribute('data-chapters')) await checkChapterLayout(fig, tag);
             if (url === fixture) {
-              const rows = await entries.evaluateAll((buttons) => buttons.map((button) =>
-                ['.chapter-time', '.chapter-label', '.chapter-desc'].map((selector) => button.querySelector(selector)?.textContent.trim())));
-              if (rows.length !== 5 || rows.some((row) => row.some((field) => !field)) ||
-                  rows[1][0] !== '0:05' || rows[1][1] !== 'Workers') fail(`${tag}: missing chapter contents on the poster`);
-              const videoBox = await page.locator('.demo').boundingBox();
-              const listBox = await list.boundingBox();
-              if (!videoBox || !listBox || (width > 768 ? listBox.x < videoBox.x + videoBox.width || listBox.width >= videoBox.width
-                : listBox.y < videoBox.y + videoBox.height)) fail(`${tag}: chapter list is not beside or below the video as expected`);
+              const second = chapters.nth(1);
+              const initial = 'Ask · 0:00', preview = 'Workers · 0:05';
+              if (await chapters.count() !== 5 || (await now()) !== initial || (await fig.locator('.demo-duration').textContent()) !== '0:33') {
+                fail(`${tag}: wrong readout on the poster`);
+              }
               await page.screenshot({ path: path.join(shots, `blog-demo-fixture-poster-${theme}.png`) });
-              await seek(entries.nth(1)); // Start from the poster, not from an already running scene.
-              await expectCurrent(1);
+              await second.hover({ timeout: 5000 });
+              if ((await now()) !== preview || (await second.getAttribute('aria-current')) !== null) fail(`${tag}: hover did not preview the chapter start`);
+              await page.mouse.move(0, 0);
+              if ((await now()) !== initial) fail(`${tag}: the readout did not return after hover`);
+              await fig.locator('.demo-big').focus();
+              await page.keyboard.press('Tab');
+              await page.keyboard.press('Tab');
+              if (!(await second.evaluate((b) => document.activeElement === b && b.matches(':focus-visible'))) || (await now()) !== preview) {
+                fail(`${tag}: tabbing to the chapter did not show its focus and preview`);
+              }
+              if (scenes.length) fail(`${tag}: preview loaded the scene`);
+              await seekChapter(page, fig, second, () => page.keyboard.press('Enter'));
+              await second.evaluate((b) => b.blur());
+              await second.and(page.locator('[aria-current=true]')).waitFor({ timeout: 5000 });
+              if ((await now()) !== preview) fail(`${tag}: the active chapter did not appear after seek`);
             } else {
-              await page.locator('.demo-big').click({ timeout: 5000 });
+              await fig.locator('.demo-big').click({ timeout: 5000 });
             }
             // data-duration comes from the scene's own reply, not the optimistic play UI.
             const playing = page.locator('.demo-box[data-state=playing][data-duration]:not([data-loading])');
             await playing.waitFor({ timeout: 5000 });
             if (scenes.length !== 1) fail(`${tag}: play must load exactly one scene`);
-            if (url === fixture) await expectCurrent(2, 12000); // Both controls follow playback without another click.
-            if (await chapters.count() > 1) {
-              await seek(chapters.nth(1));
-              if (url === fixture) await expectCurrent(1);
+            if (url === fixture) {
+              const current = chapters.and(page.locator('[aria-current=true]'));
+              await current.and(chapters.nth(2)).waitFor({ timeout: 12000 });
+              if ((await now()) !== 'Keep working · 0:13' || await current.count() !== 1 ||
+                  (await chapters.nth(1).evaluate((b) => parseFloat(b.style.getPropertyValue('--chapter-progress')))) !== 100) {
+                fail(`${tag}: the readout and fill did not follow playback to the next chapter`);
+              }
             }
+            if (await chapters.count() > 1) await seekChapter(page, fig, chapters.nth(1));
             await page.locator('.demo-toggle').click({ timeout: 5000 });
             await page.locator('.demo-box[data-state=paused]').waitFor({ timeout: 5000 });
           }
@@ -385,6 +413,7 @@ for (const p of blogOnly ? [] : paths.length ? paths : ['/']) {
       await page.waitForTimeout(300);
       if (!(await fig.locator('.demo-big').isVisible()) || !/^\d+:\d\d$/.test((await fig.locator('.demo-len').textContent()) || '')) fail(`${tag} demo ${k + 1}: no play button with its length on the poster`);
       if (!(await fig.locator('.demo-poster').isVisible()) || !(await posterIs(fig, theme))) fail(`${tag} demo ${k + 1}: missing ${theme} poster`);
+      await checkChapterLayout(fig, `${tag} demo ${k + 1}`);
     }
     if ((await page.locator('.demo-frame').count()) !== 0) fail(`${tag}: a demo scene loaded before play`);
     await page.screenshot({ path: path.join(shots, `${tag}-demo-poster.png`) });
@@ -408,6 +437,9 @@ for (const p of blogOnly ? [] : paths.length ? paths : ['/']) {
       if (new URL(await fr.getAttribute('src'), origin).searchParams.get('theme') !== theme || (await sceneRoot(fig).getAttribute('data-theme')) !== theme) fail(`${dt}: scene did not start in ${theme}`);
       const said = Number(await box.getAttribute('data-duration')), shown = Number(await fig.getAttribute('data-dur'));
       if (Math.abs(said - shown) > 0.05) fail(`${dt}: the poster says ${shown} s, the scene ${said} s (DEMOS in screens.mjs)`);
+      const posterChapters = JSON.parse(await fig.getAttribute('data-chapters'));
+      const sceneChapters = await sceneRoot(fig).evaluate(() => window.SEGMENTS.map(({ label, start }) => ({ label, start })));
+      if (JSON.stringify(sceneChapters) !== JSON.stringify(posterChapters)) fail(`${dt}: the chapter labels or starts differ from the scene`);
       if (await fig.locator('.demo-big').isVisible()) fail(`${dt}: the play button stays over a playing demo`);
       const others = st.map((d, i) => (i !== k && d.playing ? i + 1 : 0)).filter(Boolean);
       if (others.length) fail(`${dt}: demo(s) ${others.join(', ')} play at the same time`);
@@ -451,6 +483,7 @@ for (const p of blogOnly ? [] : paths.length ? paths : ['/']) {
         await switchTo(theme);
         await session.dispose();
       }
+      await seekChapter(page, fig, fig.locator('.demo-track button').nth(1));
       if (!(await wheelScrolls(page, box))) fail(`${dt}: the wheel over it did not scroll the page`);
     }
 

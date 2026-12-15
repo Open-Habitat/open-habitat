@@ -12,19 +12,14 @@ video:
   chapters:
     - label: Ask
       start: 0
-      desc: Give your agent one task that spans several pages.
     - label: Workers
       start: 5.7
-      desc: See the agent split the work across Git worktrees.
     - label: Keep working
       start: 13.3
-      desc: Close the worker list and give your agent another task.
     - label: They land
       start: 19.1
-      desc: See how finished work returns to the conversation.
     - label: Review
       start: 26.2
-      desc: Read your agent’s summary of the changes.
 ---
 
 Browser-check fixture; not a published post.

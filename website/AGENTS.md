@@ -99,6 +99,13 @@ reader who came to read:
   (`DEMOS` in `screens.mjs` carries the length, so the page needs no scene to
   show it). The iframe is made only when the reader presses play, so a reader
   who never plays loads no scene.
+- A seekable demo has a single row of thin, proportional chapter segments
+  under its poster. The readout shows the current chapter and its start time
+  on the left and the full duration on the right. Hovering or keyboard focus
+  previews a chapter, and activating its button starts the demo there. Keep
+  the buttons named so the bare segments can be read with a screen reader.
+  Copy the scene's chapter labels and starts into `DEMOS` for the poster;
+  the scene stays unloaded until a play or chapter button is pressed.
 - Only one demo plays: playing one pauses the one that played, and a demo
   that leaves the screen pauses. Several scenes running at once would put the
   whole page's worth of animation on every reader.
@@ -112,9 +119,11 @@ reader who came to read:
 
 A scene starts with `?theme=light` or `?theme=dark`. The page uses
 `postMessage` to play or pause (`{scenecast:'pause'|'play'}`), and to switch
-an open scene in place (`{scenecast:'theme', theme}`). The scene answers
-with `{scenecast:'state', playing, t, duration, theme}`; the page accepts
-state only from that iframe's window.
+an open scene in place (`{scenecast:'theme', theme}`). With chapters it
+sends `seek` with a time and subscribes with `follow` so the segments fill
+as playback advances. The scene answers with
+`{scenecast:'state', playing, t, duration, theme}`; the page accepts state
+only from that iframe's window.
 
 ### Binary assets
 
@@ -156,20 +165,18 @@ for reviewed files in `public/`; `video.alt` describes the poster and
 `video.length` is the duration in seconds. Use the same self-contained,
 script-sandboxed scenes as the front page. The shared frame uses chapters
 when the scene reports them with seek/follow support. With such a scene,
-list `{ label, start, desc? }` entries in `video.chapters` (seconds,
-starting at zero). Use a short label and, when it adds information, a
-one-line description of what the reader will see. The list sits beside the
-video or below it on narrow screens so readers can scan the contents before
-loading the scene. The list and the timeline use the same seek and current
-chapter so readers can pick a step and follow along in either place. Older
-scenes without seek support should omit this field.
+list `{ label, start }` entries in `video.chapters` (seconds, starting at
+zero) so the shared chapter bar works before play. Keep labels short enough
+for the readout on a phone. Show the contents in the scene itself rather
+than repeating them beside the video. Scenes without seek support should
+omit this field.
 
 The publish job runs `check-landing.mjs` against the production blog and
 against `npm run build:blog-check` (`dist-blog-check/`, never published),
 which enables the one draft fixture so playback is tested even before the
 first post. Each built post is checked for off-origin requests and working
-playback; the fixture also checks that the chapter list can start the scene
-and that both controls follow it. `npx playwright install chromium` supplies
+playback; the fixture also checks that the chapter bar can start the scene
+by keyboard and follows playback. `npx playwright install chromium` supplies
 the browser locally.
 
 ## Share image
