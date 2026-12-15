@@ -5,7 +5,7 @@ description: What an Open Habitat installation needs and how it goes today.
 
 ## Give your coding agent this prompt
 
-```text
+```text wrap
 Please install Open Habitat for me on my server. Follow this guide: https://raw.githubusercontent.com/Open-Habitat/open-habitat/main/docs/operations.md
 ```
 
