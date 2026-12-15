@@ -1,0 +1,203 @@
+package integrations
+
+import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+func TestMicrosoftPinCreateRecoversLostReplyAndPreservesLaterEdit(t *testing.T) {
+	f, live, state, j, next := microsoftPinTestRefresh(t)
+	next.Entries[1] = j.Entries[1]
+	p := "Sub/New.txt"
+	local := filepath.Join(f.dest, p)
+	if err := os.WriteFile(local, []byte("new"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	sent := func(_ context.Context, c microsoftPinCreation, r io.Reader, beforeSend func() error) error {
+		calls++
+		if c.Path != p || c.Parent != next.Entries[1].Parent {
+			t.Fatal(c)
+		}
+		if err := beforeSend(); err != nil {
+			return err
+		}
+		data, err := io.ReadAll(r)
+		if err != nil || string(data) != "new" {
+			t.Fatal(string(data), err)
+		}
+		if err := os.WriteFile(local, []byte("more edits"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return errors.New("reply lost")
+	}
+	remote := "other"
+	pass := func() error {
+		return microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+			microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
+				if item.id != "created" {
+					t.Fatal(item)
+				}
+				return microsoftPinTestBytes(remote, w)
+			}, sent)
+	}
+	for range 2 {
+		if err := pass(); !errors.Is(err, errMicrosoftPinCreateUncertain) {
+			t.Fatal(err)
+		}
+	}
+	added := microsoftPinCopyEntry{Path: p, ID: "created", Parent: next.Entries[1].Parent, Version: `"v1"`, Size: 3}
+	next.Entries = append(next.Entries, added)
+	remote = "bad" // same size and name, wrong contents
+	if err := pass(); !errors.Is(err, errMicrosoftPinCreateUncertain) {
+		t.Fatal(err)
+	}
+	microsoftPinTestAssertBytes(t, local, "more edits")
+	remote = "new"
+	if err := pass(); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 1 {
+		t.Fatal("resent an uncertain create", calls)
+	}
+	saved, err := microsoftPinReadCreation(state, microsoftPinCreatedName(p), j.Nonce)
+	if err != nil || saved.entry() != added {
+		t.Fatal(saved, err)
+	}
+	microsoftPinTestAssertBytes(t, local, "new")
+	copies, err := microsoftPinRetainedCopies(t.Context(), state, j.Nonce, true)
+	if err != nil || len(copies) != 1 || !copies[0].Changed {
+		t.Fatal(copies, err)
+	}
+	microsoftPinTestAssertBytes(t, filepath.Join(f.state, copies[0].Name), "more edits")
+	next.Entries = next.Entries[:len(next.Entries)-1]
+	if err := pass(); err != nil || calls != 1 {
+		t.Fatal("recreated a removed cloud item", calls, err)
+	}
+}
+
+func TestMicrosoftPinCreateRejectsUnknownParentAndNameCollision(t *testing.T) {
+	f, live, state, j, next := microsoftPinTestRefresh(t)
+	next.Entries[1] = j.Entries[1]
+	next.Entries = append(next.Entries, microsoftPinCopyEntry{Path: "Remote.txt", ID: "remote", Parent: j.Folder, Version: `"v1"`, Size: 3})
+	if err := os.Mkdir(filepath.Join(f.dest, "UserFolder"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"remote.txt", "UserFolder/New.txt", "Clash.txt", "clash.txt"} {
+		if err := os.WriteFile(filepath.Join(f.dest, p), []byte("new"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(f.dest, "Sub"), filepath.Join(f.dest, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if err := unix.Mkfifo(filepath.Join(f.dest, "pipe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	local, err := microsoftPinScanLocal(t.Context(), live)
+	if err != nil || len(local.Blocked) != 4 {
+		t.Fatal(local, err)
+	}
+	candidate, err := microsoftPinCreateCandidate(state, j, next, local)
+	if err != nil || candidate.Path != "" {
+		t.Fatal(candidate, err)
+	}
+	if _, err := microsoftPinHashLocal(t.Context(), live, "remote.txt", new(uint64), nil); !errors.Is(err, errMicrosoftPinScanLimit) {
+		t.Fatal(err)
+	}
+}
+
+func TestMicrosoftPinCreateRacingSourceRetriesWithoutSending(t *testing.T) {
+	for _, change := range []string{"unlink", "edit"} {
+		t.Run(change, func(t *testing.T) {
+			f, live, state, j, next := microsoftPinTestRefresh(t)
+			name := filepath.Join(f.dest, "Sub/New.txt")
+			if err := os.WriteFile(name, []byte("old"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			local, err := microsoftPinScanLocal(t.Context(), live)
+			if err != nil {
+				t.Fatal(err)
+			}
+			candidate, err := microsoftPinCreateCandidate(state, j, next, local)
+			if err != nil || candidate.Path == "" {
+				t.Fatal(candidate, err)
+			}
+			err = microsoftPinStageCreation(t.Context(), live, state, candidate, microsoftPinTestAnchored, func() (uint64, uint64, error) {
+				if change == "unlink" {
+					err = os.Remove(name)
+				} else {
+					err = os.WriteFile(name, []byte("edit"), 0o600)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				return microsoftPinTestRoom()
+			}, func(context.Context, microsoftPinCreation, io.Reader, func() error) error {
+				t.Fatal("an invalid snapshot reached the native sender")
+				return nil
+			})
+			if delay, _ := microsoftPinObserveDelay(err, time.Minute); !errors.Is(err, errMicrosoftPinIncomplete) || delay == 0 {
+				t.Fatal(err, delay)
+			}
+			if _, err := os.Stat(filepath.Join(f.state, microsoftPinCreateIntent)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestMicrosoftPinRetentionLimitDoesNotDiscardOpenFile(t *testing.T) {
+	f, live, state, j, next := microsoftPinTestRefresh(t)
+	local := filepath.Join(f.dest, next.Entries[1].Path)
+	opened, err := os.OpenFile(local, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer opened.Close()
+	value := "abc"
+	pass := func() error {
+		return microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+			microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, _ microsoftPinItem, w io.Writer) ([32]byte, error) {
+				return microsoftPinTestBytes(value, w)
+			}, nil)
+	}
+	for i := range microsoftPinRetainedLimit {
+		next.Entries[1].Version = strings.Repeat("v", i+2)
+		if err := pass(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := opened.WriteString("late edit at capacity"); err != nil {
+		t.Fatal(err)
+	}
+	next.Entries[1].Version = `"overflow"`
+	if err := pass(); !errors.Is(err, errMicrosoftPinRetainedFull) {
+		t.Fatal(err)
+	}
+	copies, err := microsoftPinRetainedCopies(t.Context(), state, j.Nonce, true)
+	if err != nil || len(copies) != microsoftPinRetainedLimit {
+		t.Fatal(len(copies), err)
+	}
+	for _, c := range copies {
+		if c.Changed {
+			microsoftPinTestAssertBytes(t, filepath.Join(f.state, c.Name), "late edit at capacity")
+			if err := os.Rename(filepath.Join(f.state, c.Name), filepath.Join(f.home, "Recovered.txt")); err != nil {
+				t.Fatal(err)
+			}
+			if err := pass(); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+	}
+	t.Fatal("late edit not reported")
+}

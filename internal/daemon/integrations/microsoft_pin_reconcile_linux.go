@@ -10,12 +10,13 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// This read-side pass refreshes ordinary files only under original, still
-// in-place cloud folders. It never interprets a move, an unknown local file,
-// or a divergent local copy as permission to transfer or delete it.
-func microsoftPinReconcileReads(ctx context.Context, live, state int, j microsoftPinCopyJournal,
+// Refresh ordinary files only under original, still in-place cloud folders.
+// Local edits to a known file are exchanged out to recovery; a collision
+// with an unknown local file stays in place. Only a genuinely new local
+// path can start a create, and only if a sender is configured.
+func microsoftPinReconcile(ctx context.Context, live, state int, j microsoftPinCopyJournal,
 	observe func(context.Context) (microsoftPinObservation, error), anchored func() bool,
-	space func() (uint64, uint64, error), download func(context.Context, microsoftPinItem, io.Writer) ([32]byte, error)) error {
+	space func() (uint64, uint64, error), download microsoftPinReadFile, create microsoftPinSendCreation) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	if err := ctx.Err(); err != nil {
@@ -53,13 +54,47 @@ func microsoftPinReconcileReads(ctx context.Context, live, state int, j microsof
 		original[e.ID] = i
 		originalPath[e.Path] = e.ID
 	}
+	var unresolved error
+	if create != nil {
+		unresolved = microsoftPinResolveCreation(ctx, state, j.Nonce, obs, download)
+		if unresolved != nil && !errors.Is(unresolved, errMicrosoftPinCreateUncertain) {
+			return unresolved
+		}
+	}
+	local, err := microsoftPinScanLocal(ctx, live)
+	if err != nil {
+		return err
+	}
+	retained, err := microsoftPinRetainedCopies(ctx, state, j.Nonce, false)
+	if err != nil {
+		return err
+	}
+	blockedPaths := make(map[string]bool, len(local.Blocked))
+	for _, p := range local.Blocked {
+		blockedPaths[microsoftPinPathKey(p)] = true
+	}
 	const transferLimit = 12
-	transfers := 0
+	transfers, used := 0, len(retained)
 	for _, e := range obs.Entries {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if e.Version == "" {
+			continue
+		}
+		// Linux can hold sibling names Graph would treat as equivalent.
+		// Don't add another spelling or operate below an ambiguous parent.
+		if occupied := local.Names[microsoftPinPathKey(e.Path)]; occupied != "" && occupied != e.Path {
+			continue
+		}
+		blocked := false
+		for p := e.Path; p != "."; p = path.Dir(p) {
+			if blockedPaths[microsoftPinPathKey(p)] {
+				blocked = true
+				break
+			}
+		}
+		if blocked {
 			continue
 		}
 		if occupied := originalPath[e.Path]; occupied != "" && occupied != e.ID {
@@ -81,17 +116,31 @@ func microsoftPinReconcileReads(ctx context.Context, live, state int, j microsof
 			common, digest = r.Entry, r.Digest
 		} else if !errors.Is(err, unix.ENOENT) {
 			return err
+		} else if common.ID == "" {
+			created, err := microsoftPinReadCreation(state, microsoftPinCreatedName(e.Path), j.Nonce)
+			if err == nil {
+				if created.ID != e.ID {
+					continue
+				}
+				common, digest = created.entry(), created.File.Digest
+			} else if !errors.Is(err, unix.ENOENT) {
+				return err
+			}
 		}
 		if common.ID != "" && (common.Path != e.Path || common.Parent != e.Parent || common.Version == "") {
 			continue
 		}
-		refresh := microsoftPinRefresh{Pin: j.Nonce, Entry: e, BeforeDigest: digest, BeforeSize: common.Size}
-		ok, err := microsoftPinRefreshTarget(live, &refresh, common)
+		refresh := microsoftPinRefresh{Pin: j.Nonce, Entry: e}
+		file, exists := local.Files[e.Path]
+		ok, err := microsoftPinRefreshTarget(live, &refresh, common, digest, file, exists)
 		if err != nil {
 			return err
 		}
 		if !ok {
 			continue
+		}
+		if refresh.Exchange && used >= microsoftPinRetainedLimit {
+			return errMicrosoftPinRetainedFull
 		}
 		room, block, err := space()
 		if err != nil {
@@ -109,15 +158,25 @@ func microsoftPinReconcileReads(ctx context.Context, live, state int, j microsof
 		if err := microsoftPinFinishRefresh(ctx, live, state, r, true, anchored); err != nil {
 			return err
 		}
+		if refresh.Exchange {
+			used++
+		}
 		transfers++
 		if transfers == transferLimit {
 			break
 		}
 	}
-	return nil
+	if create == nil || unresolved != nil {
+		return unresolved
+	}
+	candidate, err := microsoftPinCreateCandidate(state, j, obs, local)
+	if err != nil || candidate.Path == "" {
+		return err
+	}
+	return microsoftPinStageCreation(ctx, live, state, candidate, anchored, space, create)
 }
 
-func microsoftPinRefreshTarget(live int, r *microsoftPinRefresh, common microsoftPinCopyEntry) (bool, error) {
+func microsoftPinRefreshTarget(live int, r *microsoftPinRefresh, common microsoftPinCopyEntry, digest string, file microsoftPinLocalFile, exists bool) (bool, error) {
 	parent, name, closeParent, err := microsoftPinParent(live, r.Entry.Path)
 	if errors.Is(err, unix.ENOENT) || errors.Is(err, unix.ELOOP) || errors.Is(err, unix.ENOTDIR) || errors.Is(err, errMicrosoftPinLocal) {
 		return false, nil
@@ -138,16 +197,14 @@ func microsoftPinRefreshTarget(live int, r *microsoftPinRefresh, common microsof
 	if err != nil {
 		return false, err
 	}
-	if st.Mode&unix.S_IFMT != unix.S_IFREG || common.ID == "" || common == r.Entry {
+	if st.Mode&unix.S_IFMT != unix.S_IFREG || common.ID == "" || !exists {
 		return false, nil
 	}
-	common.Path = name
-	if err := microsoftPinVerifyFile(parent, common, r.BeforeDigest); err != nil {
-		if errors.Is(err, errMicrosoftPinLocal) || errors.Is(err, unix.ENOENT) || errors.Is(err, unix.ELOOP) {
-			return false, nil
-		}
-		return false, err
+	r.LocalEdit = file.Digest != digest
+	if common == r.Entry && !r.LocalEdit {
+		return false, nil
 	}
+	r.BeforeDigest, r.BeforeSize = file.Digest, file.Size
 	r.Exchange = true
 	return true, nil
 }

@@ -19,6 +19,18 @@ var (
 	errMicrosoftPinCursorExpired = errors.New("Microsoft drive delta cursor expired")
 )
 
+type microsoftPinRetryAfter time.Duration
+
+func (microsoftPinRetryAfter) Error() string { return "Microsoft Graph is throttling folder sync" }
+func (microsoftPinRetryAfter) Unwrap() error { return errMicrosoftPinIncomplete }
+
+func microsoftPinRetrySeconds(seconds int64) error {
+	if seconds < 1 || seconds > 999999999 {
+		return errMicrosoftPinIncomplete
+	}
+	return microsoftPinRetryAfter(time.Duration(seconds) * time.Second)
+}
+
 var microsoftPinLocalID = regexp.MustCompile("^" + microsoftSiteGUID + "$")
 
 // A display address is not a pin identity. A subsequent inventory must match
@@ -114,11 +126,12 @@ func (m *microsoft) microsoftPinReadDelta(ctx context.Context, env Env, key, dri
 		return empty, errMicrosoftPinIncomplete
 	}
 	var reply struct {
-		State   string                     `json:"state"`
-		Local   string                     `json:"local_account_id"`
-		Root    string                     `json:"root_id"`
-		Link    string                     `json:"delta_link"`
-		Records []microsoftPinNativeRecord `json:"records"`
+		State      string                     `json:"state"`
+		Local      string                     `json:"local_account_id"`
+		Root       string                     `json:"root_id"`
+		Link       string                     `json:"delta_link"`
+		Records    []microsoftPinNativeRecord `json:"records"`
+		RetryAfter int64                      `json:"retry_after_seconds"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
@@ -129,6 +142,8 @@ func (m *microsoft) microsoftPinReadDelta(ctx context.Context, env Env, key, dri
 	case "ok":
 	case "refused", "outside_tenant", "read_only":
 		return empty, errMicrosoftPinBinding
+	case "throttled":
+		return empty, microsoftPinRetrySeconds(reply.RetryAfter)
 	case "limit":
 		return empty, errMicrosoftPinScanLimit
 	case "expired":

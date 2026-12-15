@@ -1,5 +1,6 @@
 // Same-UID private protocol adapter, not a credential broker. The caller owns
 // staging/publication; only the pinned tool's native encrypted stores are written.
+import { createHash } from 'node:crypto';
 import { AuthError, PublicClientApplication } from '@azure/msal-node';
 import AuthManager, { resolveAuthScopes } from '@softeria/ms-365-mcp-server/dist/auth.js';
 import { DefaultTokenCacheStorage, wrapCache, unwrapCache } from '@softeria/ms-365-mcp-server/dist/token-cache-storage.js';
@@ -231,6 +232,14 @@ async function pinAccess({client_id, tenant_id, home_account_id, local_account_i
   return {state: 'ok', localID, token: result.accessToken};
 }
 
+export class PinThrottled extends Error {
+  constructor(headers) {
+    super('throttled');
+    const value = headers.get('retry-after');
+    if (/^[1-9][0-9]{0,8}$/.test(value ?? '')) this.seconds = Number(value);
+  }
+}
+
 function pinGraphReader(graph, token, signal) {
   let bytesLeft = 16 << 20;
   return async function get(url) {
@@ -242,7 +251,7 @@ function pinGraphReader(graph, token, signal) {
     if (answer.status !== 200 || !answer.body) {
       await answer.body?.cancel();
       if (answer.status === 401 || answer.status === 403) throw Error('refused');
-      if (answer.status === 429) throw Error('throttled');
+      if (answer.status === 429) throw new PinThrottled(answer.headers);
       if (answer.status === 410) throw Error('expired');
       if (answer.status === 404) throw Error('incomplete');
       throw Error('unreachable');
@@ -308,8 +317,98 @@ export async function pinInventory(request, system = {}, graph = fetch) {
     throw Error('limit');
   } catch (error) {
     const state = error?.message;
+    if (error instanceof PinThrottled && error.seconds) return {state, retry_after_seconds: error.seconds};
     return {state: ['unreachable', 'refused', 'throttled', 'expired', 'limit'].includes(state) ? state : 'incomplete'};
   }
+}
+
+// Create only by parent and filename. Do not retry any fragment in this
+// adapter: a lost final response is settled by the daemon's durable read-back.
+export async function pinCreate(request, {handoff, input}, system = {}, graph = fetch) {
+  const {drive_id, folder_id, parent_id, parent_path, local_account_id, name, size, digest} = request;
+  const component = value => typeof value === 'string' && value.length > 0 && value.length <= 255 &&
+    value !== '.' && value !== '..' && value.trim() === value && !value.endsWith('.') &&
+    !/[\\/:*?"<>|\x00-\x1f\x7f]/.test(value);
+  if (!pinID(folder_id) || !pinID(parent_id) || typeof local_account_id !== 'string' ||
+      !component(name) || typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest) || typeof parent_path !== 'string' || parent_path.length > 1024 ||
+      typeof size !== 'string' || !/^[1-9][0-9]{0,8}$/.test(size) || Number(size) > (64 << 20)) throw Error('invalid_input');
+  const parents = parent_path ? parent_path.split('/') : [];
+  if (parents.length > 31 || !parents.every(component)) throw Error('invalid_input');
+  const access = await pinAccess(request, system);
+  if (access.state !== 'ok') throw Error('not_ready');
+  await handoff();
+  const signal = AbortSignal.timeout(45000);
+  const drive = `${graphOrigin}/v1.0/drives/${drive_id}`;
+  const get = pinGraphReader(graph, access.token, signal);
+  async function checkParent() {
+    let id = parent_id;
+    for (let i = parents.length - 1; i >= 0; i--) {
+      if (id === folder_id) throw Error('changed');
+      const item = pinRecord(await get(`${drive}/items/${id}?$select=${pinSelect}`), drive_id);
+      if (item.kind !== 2 || item.id !== id || item.name !== parents[i]) throw Error('changed');
+      id = item.parent_id;
+    }
+    if (id !== folder_id) throw Error('changed');
+    const selected = await get(`${drive}/items/${id}?$select=${pinSelect}`);
+    const record = pinRecord(selected, drive_id, selected?.root ? id : undefined);
+    if (record.id !== id || record.kind !== 2) throw Error('changed');
+  }
+  await checkParent();
+  const encoded = encodeURIComponent(name).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16));
+  const session = await graph(`${drive}/items/${parent_id}:/${encoded}:/createUploadSession`, {
+    method: 'POST', redirect: 'error', signal,
+    headers: {Authorization: `Bearer ${access.token}`, 'Content-Type': 'application/json'},
+    body: JSON.stringify({item: {name, '@microsoft.graph.conflictBehavior': 'fail'}}),
+  });
+  const answer = await pinJSONResponse(session, 8192);
+  const uploadURL = pinTransferURL(answer?.uploadUrl);
+  // The caller records its send intent before supplying any bytes.
+  const bytes = await input(Number(size));
+  if (bytes.byteLength !== Number(size) || createHash('sha256').update(bytes).digest('hex') !== digest) throw Error('incomplete');
+  const fragment = 10 << 20; // a multiple of Graph's 320 KiB fragment unit
+  for (let begin = 0; begin < bytes.length; begin += fragment) {
+    const end = Math.min(begin + fragment, bytes.length);
+    // Session creation came before accepting the local snapshot. Check
+    // membership again before the final (committing) range. This narrows
+    // the race with a cloud move; it is not an atomic Graph precondition.
+    if (end === bytes.length) await checkParent();
+    const reply = await graph(uploadURL, {method: 'PUT', redirect: 'error', signal,
+      headers: {'Content-Length': String(end - begin), 'Content-Range': `bytes ${begin}-${end-1}/${bytes.length}`},
+      body: bytes.subarray(begin, end),
+    });
+    await reply.body?.cancel();
+    if (reply.status === 429) throw new PinThrottled(reply.headers);
+    if (end === bytes.length ? reply.status !== 201 : reply.status !== 202) throw Error('incomplete');
+  }
+}
+
+async function pinJSONResponse(response, limit) {
+  if (response.status !== 200 || !response.body) {
+    await response.body?.cancel();
+    if (response.status === 429) throw new PinThrottled(response.headers);
+    throw Error('incomplete');
+  }
+  const reader = response.body.getReader();
+  let size = 0;
+  const chunks = [];
+  try {
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > limit) throw Error('incomplete');
+      chunks.push(part.value);
+    }
+    return JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(Buffer.concat(chunks, size)));
+  } finally { await reader.cancel(); }
+}
+
+function pinTransferURL(location) {
+  if (typeof location !== 'string' || !location || location.length > 8192) throw Error('incomplete');
+  const target = new URL(location);
+  if (target.protocol !== 'https:' || target.port || target.username || target.password || target.hash ||
+      !['.sharepoint.com', '.1drv.com'].some(suffix => target.hostname.endsWith(suffix))) throw Error('incomplete');
+  return target.href;
 }
 
 // A download stages one already inventoried file, without publishing it.
@@ -336,15 +435,13 @@ export async function pinDownload(request, {handoff, data, write}, system = {}, 
   const redirect = await graph(`${url}/content`, {redirect: 'manual', signal,
     headers: {Authorization: `Bearer ${access.token}`}});
   await redirect.body?.cancel();
+  if (redirect.status === 429) throw new PinThrottled(redirect.headers);
   if (redirect.status !== 302) throw Error('incomplete');
-  const location = redirect.headers.get('location');
-  if (!location || location.length > 8192) throw Error('incomplete');
-  const target = new URL(location);
-  if (target.protocol !== 'https:' || target.port || target.username || target.password || target.hash ||
-      !['.sharepoint.com', '.1drv.com'].some(suffix => target.hostname.endsWith(suffix))) throw Error('incomplete');
-  const answer = await graph(target.href, {redirect: 'error', signal});
+  const target = pinTransferURL(redirect.headers.get('location'));
+  const answer = await graph(target, {redirect: 'error', signal});
   if (answer.status !== 200 || !answer.body || answer.headers.has('content-range')) {
     await answer.body?.cancel();
+    if (answer.status === 429) throw new PinThrottled(answer.headers);
     throw Error('incomplete');
   }
   const reader = answer.body.getReader();

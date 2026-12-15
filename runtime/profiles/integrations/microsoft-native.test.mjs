@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 // All transport is synthetic; the pinned MSAL and MCP AuthManager/storage are
 // real. Never accept a provider endpoint override in the production helper.
@@ -12,7 +13,7 @@ const root = await fs.mkdtemp(path.join(process.env.TMPDIR || '/var/tmp', 'oh-ms
 process.env.HOME = root;
 process.env.MS365_MCP_LOG_DIR = path.join(root, 'logs');
 process.env.MS365_MCP_USE_KEYTAR = 'false';
-const { importGrant, pinDownload, pinInventory, verifyGrant, scopes } = await import('./microsoft-native.mjs');
+const { importGrant, pinCreate, pinDownload, pinInventory, verifyGrant, scopes } = await import('./microsoft-native.mjs');
 const { default: AuthManager } = await import('@softeria/ms-365-mcp-server/dist/auth.js');
 const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softeria/ms-365-mcp-server/dist/token-cache-storage.js');
 
@@ -358,6 +359,9 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
     assert.deepEqual(await pinInventory(request, system, (...args) => { calls++; return fetch(...args); }), {state: 'incomplete'});
     assert.equal(calls, 2, 'invalid continuation was fetched');
   }
+  assert.deepEqual(await pinInventory(incremental, system, fetchPages(
+    [checkpoint, new Response(null, {status: 429, headers: {'Retry-After':'345'}})],
+  )), {state: 'throttled', retry_after_seconds: 345});
   for (const [response, expected] of [
     [new Response(null, {status: 410}), 'expired'], [new Response(null, {status: 429}), 'throttled'],
     [Response.json({...first, '@odata.deltaLink': checkpoint}), 'incomplete'],
@@ -443,5 +447,56 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   for (const bytes of ['h', 'hii']) assert.equal((await download({bytes})).failure, 'incomplete');
   console.log('PASS pin download handoff, Graph-only bearer, bounded chunks and version recheck');
   console.log('PASS pin metadata pages, cache rotation, fixed Graph origin, response budgets and refusal');
+  const uploadURL = 'https://tenant.sharepoint.com/upload?sig=private-test';
+  const createRequest = {...request, local_account_id: oid, folder_id: 'pin', parent_id: 'sub', parent_path: 'Sub', name: 'New % #.txt',
+    size: '2', digest: createHash('sha256').update('hi').digest('hex')};
+  async function create({parent = 'pin', finalParent = parent, data = 'hi', status = 201, target = uploadURL, lost = false, go = true} = {}) {
+    const calls = [];
+    let handed = false, input = false;
+    const invoke = () => pinCreate(createRequest, {
+      handoff: async () => { if (!go) throw Error('no_go'); handed = true; },
+      input: async size => { assert.equal(size, 2); input = true; return Buffer.from(data); },
+    }, system, async (href, options) => {
+      assert.ok(handed);
+      assert.equal(options.redirect, 'error');
+      calls.push(options.method);
+      if (options.method === 'GET') {
+        assert.equal(options.headers.Authorization, `Bearer synthetic-access-${state.polls}`);
+        if (href.startsWith(`${endpoint}/items/sub?`)) return Response.json({id:'sub', name:'Sub', folder:{}, parentReference:{id:input ? finalParent : parent}});
+        assert.ok(href.startsWith(`${endpoint}/items/pin?`));
+        return Response.json({id:'pin', folder:{}, parentReference:{id:'root'}});
+      }
+      if (options.method === 'POST') {
+        assert.equal(href, `${endpoint}/items/sub:/New%20%25%20%23.txt:/createUploadSession`);
+        assert.deepEqual(JSON.parse(options.body), {item: {name: createRequest.name, '@microsoft.graph.conflictBehavior': 'fail'}});
+        assert.equal(options.headers.Authorization, `Bearer synthetic-access-${state.polls}`);
+        return Response.json({uploadUrl: target});
+      }
+      assert.ok(input);
+      assert.equal(href, uploadURL);
+      assert.equal(options.method, 'PUT');
+      assert.deepEqual(options.headers, {'Content-Length':'2', 'Content-Range':'bytes 0-1/2'});
+      assert.equal(options.body.toString(), 'hi');
+      if (lost) throw Error('reply_lost');
+      return new Response(null, {status});
+    });
+    return {calls, invoke};
+  }
+  for (const [options, error, calls] of [
+    [{}, null, ['GET','GET','POST','GET','GET','PUT']],
+    [{status:409}, 'incomplete', ['GET','GET','POST','GET','GET','PUT']],
+    [{lost:true}, 'reply_lost', ['GET','GET','POST','GET','GET','PUT']],
+    [{parent:'outside'}, 'changed', ['GET']],
+    [{finalParent:'outside'}, 'changed', ['GET','GET','POST','GET']],
+    [{data:'no'}, 'incomplete', ['GET','GET','POST']],
+    [{target:'https://outside.example.test/receive'}, 'incomplete', ['GET','GET','POST']],
+    [{go:false}, 'no_go', []],
+  ]) {
+    const test = await create(options);
+    if (error) await assert.rejects(test.invoke, {message: error});
+    else await test.invoke();
+    assert.deepEqual(test.calls, calls);
+  }
+  console.log('PASS pin create-only session, parent recheck, digest, collision and lost reply');
 }
 await fs.rm(root, {recursive: true});

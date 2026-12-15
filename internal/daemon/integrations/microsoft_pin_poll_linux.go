@@ -222,9 +222,19 @@ func (m *microsoft) microsoftPinReadPass(ctx context.Context, env Env, key strin
 		return microsoftPinAtSameDir(home, "cloud", cloud, 0o022) && microsoftPinAtSameDir(cloud, destination, published, 0o077) &&
 			microsoftPinAtSameDir(home, microsoftPinStateRel(key), state, 0o077) && microsoftPinHasNonce(published, j.Nonce)
 	}
-	return microsoftPinReconcileReads(ctx, published, state, j, observe, anchored, space, func(ctx context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
+	return microsoftPinReconcile(ctx, published, state, j, observe, anchored, space, func(ctx context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
 		return m.microsoftPinDownload(ctx, env, key, p.binding(), item, w)
+	}, func(ctx context.Context, c microsoftPinCreation, r io.Reader, beforeSend func() error) error {
+		return m.microsoftPinSendCreate(ctx, env, key, p.binding(), c, r, beforeSend)
 	})
+}
+
+func microsoftPinDelayAtLeast(err error, base time.Duration) time.Duration {
+	var after microsoftPinRetryAfter
+	if errors.As(err, &after) {
+		return max(base, time.Duration(after))
+	}
+	return base
 }
 
 func microsoftPinObserveDelay(err error, retry time.Duration) (delay, nextRetry time.Duration) {
@@ -232,8 +242,9 @@ func microsoftPinObserveDelay(err error, retry time.Duration) (delay, nextRetry 
 	case err == nil:
 		return microsoftPinObserveInterval, microsoftPinObserveInterval
 	case errors.Is(err, errMicrosoftPinIncomplete), errors.Is(err, context.DeadlineExceeded),
-		errors.Is(err, errMicrosoftPinRoom), errors.Is(err, unix.EDQUOT), errors.Is(err, unix.ENOSPC):
-		return retry, min(2*retry, 30*time.Minute)
+		errors.Is(err, errMicrosoftPinRoom), errors.Is(err, errMicrosoftPinRetainedFull),
+		errors.Is(err, errMicrosoftPinCreateUncertain), errors.Is(err, unix.EDQUOT), errors.Is(err, unix.ENOSPC):
+		return microsoftPinDelayAtLeast(err, retry), min(2*retry, 30*time.Minute)
 	default:
 		return 0, 0
 	}

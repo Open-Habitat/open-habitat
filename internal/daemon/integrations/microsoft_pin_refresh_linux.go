@@ -29,7 +29,7 @@ type microsoftPinRefresh struct {
 	Pin, Transaction          string
 	Entry                     microsoftPinCopyEntry
 	Digest                    string
-	Exchange                  bool
+	Exchange, LocalEdit       bool
 	ParentInode, PayloadInode uint64
 	BeforeSize                uint64
 	BeforeDigest              string
@@ -189,11 +189,12 @@ func microsoftPinFinishRefresh(ctx context.Context, live, state int, r microsoft
 		flags := uint(unix.RENAME_NOREPLACE)
 		if r.Exchange {
 			flags = unix.RENAME_EXCHANGE
-			before := microsoftPinCopyEntry{Path: name, Size: r.BeforeSize}
-			if err := microsoftPinVerifyFile(parent, before, r.BeforeDigest); err != nil {
-				if !errors.Is(err, errMicrosoftPinLocal) && !errors.Is(err, unix.ENOENT) && !errors.Is(err, unix.ELOOP) {
-					return err
-				}
+			budget := uint64(64 << 20)
+			current, err := microsoftPinHashLocal(ctx, parent, name, &budget, nil)
+			if err != nil && !microsoftPinUnscannable(err) {
+				return err
+			}
+			if err != nil || current != (microsoftPinLocalFile{r.BeforeSize, r.BeforeDigest}) {
 				return microsoftPinAbandonRefresh(state, r)
 			}
 			// Keep the original path and old digest recoverable even after

@@ -256,7 +256,7 @@ func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed mic
 			if ctx.Err() != nil || (!errors.Is(job.err, errMicrosoftPinIncomplete) && !errors.Is(job.err, context.DeadlineExceeded)) {
 				return
 			}
-			timer := time.NewTimer(wait)
+			timer := time.NewTimer(microsoftPinDelayAtLeast(job.err, wait))
 			select {
 			case <-ctx.Done():
 				timer.Stop()

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -25,56 +26,84 @@ func microsoftPinDownloadable(item microsoftPinItem) bool {
 	return true
 }
 
-// microsoftPinDownload stages one file from a complete inventory. The caller
-// owns private staging, admission and publication; bytes in staging are not
-// verified on any error. The digest is evidence for later reconciliation, not
-// a receipt until the staged bytes have been safely published. The catalog
-// must join the transfer before changing registration: the native cache lock
-// is released before the file bytes are read.
+// The caller owns private staging and publication; bytes in staging are
+// unverified on any error. The catalog must join before changing credentials.
 func (m *microsoft) microsoftPinDownload(ctx context.Context, env Env, key string, b microsoftPinBinding, item microsoftPinItem, stage io.Writer) ([sha256.Size]byte, error) {
 	var digest [sha256.Size]byte
 	if !microsoftPinLocalID.MatchString(b.local) || !microsoftPinDownloadable(item) || stage == nil {
 		return digest, errMicrosoftPinBinding
 	}
+	err := m.microsoftPinTransfer(ctx, env, key, b, "pin-download", map[string]string{
+		"item_id": item.id, "parent_id": item.parentID, "etag": item.etag, "size": strconv.FormatUint(*item.size, 10),
+	}, func(in io.WriteCloser, reader *bufio.Reader) error {
+		if in.Close() != nil {
+			return errMicrosoftPinIncomplete
+		}
+		if err := microsoftPinExpect(reader, "DATA\n"); err != nil {
+			return err
+		}
+		hash := sha256.New()
+		// CopyN would discard a staging error on a full-length final write.
+		written, err := io.Copy(io.MultiWriter(stage, hash), io.LimitReader(reader, int64(*item.size)))
+		if err != nil {
+			return err
+		}
+		if written != int64(*item.size) {
+			return errMicrosoftPinIncomplete
+		}
+		if err := microsoftPinExpect(reader, "OK\n"); err != nil {
+			return err
+		}
+		copy(digest[:], hash.Sum(nil))
+		return nil
+	})
+	if err != nil {
+		return [sha256.Size]byte{}, err
+	}
+	return digest, nil
+}
+
+// File transfers share the native cache handshake and cancellation fence.
+// Exchange runs only after cache ownership is released and MCP has resumed.
+func (m *microsoft) microsoftPinTransfer(ctx context.Context, env Env, key string, b microsoftPinBinding,
+	operation string, fields map[string]string, exchange func(io.WriteCloser, *bufio.Reader) error) error {
 	if err := ctx.Err(); err != nil {
-		return digest, err
+		return err
 	}
 	if !m.native.TryLock() {
-		return digest, errMicrosoftPinIncomplete
+		return errMicrosoftPinIncomplete
 	}
 	release := m.native.Unlock
 	defer func() { release() }()
-
 	ctx, cancel := context.WithTimeout(ctx, 70*time.Second)
 	defer cancel()
 	cacheCtx, cacheCancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cacheCancel()
 	binding, command, err := microsoftPinPrepare(cacheCtx, env, key, b.drive, b.folder, &b)
 	if err != nil {
-		return digest, err
+		return err
 	}
 	resume, err := m.pauseMicrosoftPinSlot(cacheCtx)
 	if err != nil {
-		return digest, err
+		return err
 	}
 	release = func() { resume(); m.native.Unlock() }
 
-	// Kill and reap before releasing the slot on pre-handoff failures: the
-	// child could still be writing the native cache until it acknowledges READY.
-	command.Args = []string{"pin-download"}
+	// Reap before releasing the slot if the child has not acknowledged READY.
+	command.Args = []string{operation}
 	cmd := env.command(ctx, command)
 	in, err := cmd.StdinPipe()
 	if err != nil {
-		return digest, errMicrosoftPinIncomplete
+		return errMicrosoftPinIncomplete
 	}
 	defer in.Close()
 	out, err := cmd.StdoutPipe()
 	if err != nil {
-		return digest, errMicrosoftPinIncomplete
+		return errMicrosoftPinIncomplete
 	}
 	defer out.Close()
 	if err := cmd.Start(); err != nil {
-		return digest, errMicrosoftPinIncomplete
+		return errMicrosoftPinIncomplete
 	}
 	waited := false
 	defer func() {
@@ -83,16 +112,15 @@ func (m *microsoft) microsoftPinDownload(ctx context.Context, env Env, key strin
 			_ = cmd.Wait()
 		}
 	}()
-	// Close the pipes on cancellation even if a descendant holds them open.
 	closePipes := func() { _ = in.Close(); _ = out.Close() }
 	stopClose := context.AfterFunc(ctx, closePipes)
 	defer stopClose()
 	stopCacheClose := context.AfterFunc(cacheCtx, closePipes)
 	defer stopCacheClose()
-
 	req := binding.selectors()
-	req["item_id"], req["parent_id"], req["etag"] = item.id, item.parentID, item.etag
-	req["size"] = strconv.FormatUint(*item.size, 10)
+	for name, value := range fields {
+		req[name] = value
+	}
 	reader := bufio.NewReader(out)
 	fail := func() error {
 		if err := ctx.Err(); err != nil {
@@ -101,40 +129,52 @@ func (m *microsoft) microsoftPinDownload(ctx context.Context, env Env, key strin
 		return errMicrosoftPinIncomplete
 	}
 	if json.NewEncoder(in).Encode(req) != nil || !microsoftPinMarker(reader, "READY\n") {
-		return digest, fail()
+		return fail()
 	}
 	if !stopCacheClose() || cacheCtx.Err() != nil {
-		return digest, fail()
+		return fail()
 	}
 	cacheCancel()
 	release()
 	release = func() {}
-	if _, err := io.WriteString(in, "GO\n"); err != nil || in.Close() != nil || !microsoftPinMarker(reader, "DATA\n") {
-		return digest, fail()
+	if _, err := io.WriteString(in, "GO\n"); err != nil {
+		return fail()
 	}
-	hash := sha256.New()
-	// CopyN would discard a staging error on a full-length final write.
-	written, err := io.Copy(io.MultiWriter(stage, hash), io.LimitReader(reader, int64(*item.size)))
-	if err != nil {
+	if err := exchange(in, reader); err != nil {
 		if ctx.Err() != nil {
-			return digest, fail()
+			return fail()
 		}
-		return digest, err // e.g. quota exhaustion from the staging writer
-	}
-	if written != int64(*item.size) || !microsoftPinMarker(reader, "OK\n") {
-		return digest, fail()
+		return err
 	}
 	if _, err := reader.ReadByte(); err != io.EOF {
-		return digest, fail()
+		return fail()
 	}
 	err = cmd.Wait()
 	waited = true
 	killGroup(cmd)
 	if err != nil || ctx.Err() != nil {
-		return digest, fail()
+		return fail()
 	}
-	copy(digest[:], hash.Sum(nil))
-	return digest, nil
+	return nil
+}
+
+func microsoftPinExpect(reader *bufio.Reader, marker string) error {
+	line, err := reader.ReadSlice('\n')
+	if err != nil {
+		return errMicrosoftPinIncomplete
+	}
+	if string(line) == marker {
+		return nil
+	}
+	value, ok := strings.CutPrefix(string(line), "RETRY ")
+	if !ok {
+		return errMicrosoftPinIncomplete
+	}
+	seconds, err := strconv.ParseInt(strings.TrimSuffix(value, "\n"), 10, 64)
+	if err != nil {
+		return errMicrosoftPinIncomplete
+	}
+	return microsoftPinRetrySeconds(seconds)
 }
 
 func microsoftPinMarker(reader *bufio.Reader, marker string) bool {

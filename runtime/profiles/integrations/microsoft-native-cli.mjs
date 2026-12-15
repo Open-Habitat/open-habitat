@@ -2,12 +2,13 @@
 // on argv and no native exceptions on stdout/stderr. `verify` answers a fixed
 // state, and with ok the granted scopes, for the stored grant; without arguments a grant is imported
 // and the account MSAL recorded for it is answered by its immutable identifiers.
-import { importGrant, pinDownload, pinInventory, verifyGrant } from './microsoft-native.mjs';
+import { PinThrottled, importGrant, pinCreate, pinDownload, pinInventory, verifyGrant } from './microsoft-native.mjs';
 
 // Request line, READY, then GO and EOF from the daemon. Only then may the
 // child do Graph I/O. DATA precedes exactly the requested number of bytes;
 // only OK and clean exit after those bytes attest that the recheck passed.
-if (process.argv.length === 3 && process.argv[2] === 'pin-download') {
+const create = process.argv[2] === 'pin-create';
+if (process.argv.length === 3 && (create || process.argv[2] === 'pin-download')) {
   const input = process.stdin[Symbol.asyncIterator]();
   const write = bytes => new Promise((resolve, reject) => {
     process.stdout.write(bytes, error => error ? reject(error) : resolve());
@@ -30,19 +31,35 @@ if (process.argv.length === 3 && process.argv[2] === 'pin-download') {
   }
   try {
     const request = JSON.parse(await read(4096, true));
-    if (!request || Object.keys(request).sort().join(',') !==
-        'client_id,drive_id,etag,home_account_id,item_id,local_account_id,parent_id,size,tenant_id') throw Error('invalid_input');
-    await pinDownload(request, {
-      handoff: async () => {
-        await write('READY\n');
-        if (await read(3, false) !== 'GO\n') throw Error('invalid_input');
-      },
-      data: () => write('DATA\n'),
-      write,
-    });
+    const shape = create
+      ? 'client_id,digest,drive_id,folder_id,home_account_id,local_account_id,name,parent_id,parent_path,size,tenant_id'
+      : 'client_id,drive_id,etag,home_account_id,item_id,local_account_id,parent_id,size,tenant_id';
+    if (!request || Object.keys(request).sort().join(',') !== shape) throw Error('invalid_input');
+    const handoff = async () => {
+      await write('READY\n');
+      if (await read(3, true) !== 'GO') throw Error('invalid_input');
+    };
+    if (create) {
+      await pinCreate(request, {handoff, input: async size => {
+        const bytes = Buffer.alloc(size);
+        let count = 0;
+        await write('INPUT\n');
+        for (;;) {
+          const {done, value} = await input.next();
+          if (done) break;
+          if (count + value.length > size) throw Error('invalid_input');
+          count += value.copy(bytes, count);
+        }
+        if (count !== size) throw Error('invalid_input');
+        return bytes;
+      }});
+    } else {
+      await pinDownload(request, {handoff, data: () => write('DATA\n'), write});
+    }
     await write('OK\n');
     process.exit(0);
-  } catch {
+  } catch (error) {
+    if (error instanceof PinThrottled && error.seconds) await write(`RETRY ${error.seconds}\n`);
     process.exit(1);
   }
 }
