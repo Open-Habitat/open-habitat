@@ -1,0 +1,299 @@
+@import "../../../tokens/colors.css";
+@import "../../../tokens/typography.css";
+@import "../../../tokens/spacing.css";
+@import "../../../tokens/motion.css";
+* {
+	box-sizing: border-box;
+}
+html {
+	scroll-padding: 16px 0 100px;
+	accent-color: var(--ah-accent);
+}
+body {
+	margin: 0;
+	background: var(--ah-bg);
+	color: var(--ah-ink);
+	font: var(--ah-size-body) / var(--ah-lh-body) var(--ah-font);
+}
+.view {
+	padding: 0 18px 125px;
+	margin: auto;
+	max-width: 970px;
+}
+header,
+.actions,
+.line,
+.file,
+.choice,
+.available,
+.meter,
+.status strong {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+header {
+	justify-content: space-between;
+	border-bottom: 1px solid var(--ah-line);
+	padding: 16px 0;
+	font-size: var(--ah-size-ui);
+}
+header button,
+.line button {
+	flex: none;
+}
+article {
+	max-width: 690px;
+	margin: 40px auto;
+}
+.v1 article {
+	max-width: 850px;
+}
+h1,
+h2,
+p {
+	margin: 0;
+}
+h1 {
+	font-size: var(--ah-size-h1);
+	line-height: 1.3;
+	margin: 4px 0 16px;
+}
+h2 {
+	font-size: var(--ah-size-h2);
+}
+p {
+	color: var(--ah-ink-2);
+}
+article p {
+	margin-top: 5px;
+}
+.origin,
+.crumb,
+small,
+.available,
+.meter,
+.file,
+.numbers span {
+	font-size: var(--ah-size-ui);
+	color: var(--ah-muted);
+}
+.origin {
+	font-weight: 600;
+	margin: 8px 0 14px;
+	color: var(--ah-ink-2);
+}
+.origin span {
+	margin: 0 4px;
+	color: var(--ah-muted);
+}
+.view svg {
+	width: 18px;
+	height: 18px;
+	flex: none;
+}
+.directory,
+.plan,
+.reply,
+.question {
+	border-radius: var(--ah-r-lg);
+	border: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+}
+.directory {
+	margin: 20px 0 12px;
+}
+.row {
+	padding: 14px 18px;
+}
+.row + .row,
+.choice + .choice,
+.proposal {
+	border-top: 1px solid var(--ah-line);
+}
+.line > svg,
+.choice > svg {
+	width: 23px;
+	height: 23px;
+	color: var(--ah-accent);
+}
+.line span,
+.choice span {
+	flex: 1;
+}
+small {
+	display: block;
+}
+.file {
+	align-items: flex-start;
+	margin: 22px 0 0;
+	padding: 14px;
+	background: var(--ah-sunken);
+	border-radius: var(--ah-r-md);
+}
+.file svg {
+	margin-top: 2px;
+}
+.file p {
+	margin: 1px 0 0;
+}
+.file strong,
+.available b {
+	color: var(--ah-ink);
+}
+.available {
+	gap: 6px;
+	flex-wrap: wrap;
+}
+.status:not(:empty) {
+	margin-top: 15px;
+}
+.status:focus {
+	outline: none;
+}
+.status .actions:empty {
+	display: none;
+}
+.actions {
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 12px;
+}
+progress {
+	accent-color: var(--ah-accent);
+	display: block;
+	width: 100%;
+	margin-top: 6px;
+}
+.ok {
+	color: var(--ah-ok);
+}
+.warning {
+	color: var(--ah-err);
+}
+.review {
+	margin-top: 14px;
+	padding: 14px;
+	border: 1px solid var(--ah-accent-line);
+	background: var(--ah-accent-soft);
+	border-radius: var(--ah-r-md);
+}
+.review:has(.warning) {
+	background: var(--ah-err-soft);
+	border-color: var(--ah-err-line);
+}
+.plan {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	overflow: hidden;
+}
+.plan section,
+aside {
+	padding: 22px;
+}
+aside {
+	background: var(--ah-rail);
+}
+.choice {
+	padding: 10px 6px;
+	cursor: pointer;
+}
+.choice:hover {
+	background: var(--ah-hover);
+}
+.choice input {
+	width: 18px;
+	height: 18px;
+	margin: 0 5px 0 0;
+}
+.choice:has(:focus-visible) {
+	outline: 2px solid var(--ah-accent);
+}
+.plan section p {
+	margin-top: 15px;
+}
+.numbers {
+	font-size: var(--ah-size-h1);
+	font-weight: 650;
+	margin-top: 10px;
+	font-variant-numeric: tabular-nums;
+}
+.track {
+	height: 12px;
+	border: 1px solid var(--ah-control-line);
+	background: var(--ah-surface);
+	border-radius: 10px;
+	overflow: hidden;
+	margin: 6px 0 10px;
+}
+.track div {
+	height: 100%;
+	background: var(--ah-accent);
+	transition: width 180ms ease-out;
+}
+.track .over {
+	background: var(--ah-err);
+}
+.question {
+	padding: 12px;
+	max-width: 560px;
+	background: var(--ah-surface-2);
+	margin-bottom: 14px;
+}
+.reply {
+	padding: 18px;
+}
+.reply > b {
+	font-size: var(--ah-size-ui);
+	color: var(--ah-accent);
+}
+.reply .file {
+	margin-top: 10px;
+}
+.proposal {
+	margin-top: 16px;
+	padding-top: 16px;
+}
+.proposal .origin {
+	margin-top: 16px;
+}
+.proposal .available {
+	margin-top: 14px;
+}
+@media (max-width: 700px) {
+	.view {
+		padding-inline: 12px;
+	}
+	header {
+		align-items: start;
+		padding: 12px 0;
+	}
+	article {
+		margin: 20px auto;
+	}
+	.plan {
+		display: block;
+	}
+	.plan section,
+	aside,
+	.row,
+	.reply,
+	.review {
+		padding: 12px;
+	}
+	.line,
+	.choice {
+		gap: 7px;
+	}
+	.origin span {
+		margin: 0;
+	}
+	.actions {
+		gap: 7px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.track div {
+		transition: none;
+	}
+}
