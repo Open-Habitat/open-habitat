@@ -3,7 +3,7 @@ created: 2026-12-15
 updated: 2026-12-15
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: chat
 preparation: ready
@@ -26,3 +26,9 @@ Jari tried Jatkumo (conversation handoff experiment, v0.1.19 on Trude) in a real
 4. **Successor opening.** The new conversation shows the opening as "Laajennuksen viesti" in a monospace box, including the English model-only preamble from `process-extension.mjs` ("[Open Habitat] The person chose to open a fresh conversation…"). In the prototype the opening is a readable start message, marked as written by the previous agent. Expected: the person sees the prepared opening text (prompt) in normal message typography with a Finnish/English label such as "Edellisen keskustelun agentin aloitusviesti" and the link to the previous conversation. The preamble still reaches the model but is not shown. Also: a large empty area above the opening; the status line "Tarkistetaan, että aloitusviesti tallentui ennen edellisen keskustelun arkistointia." stays visible after the successor is already working; and a stray "═ Joni" row under "Näytä työ" (identify what it is: it may be an unrelated process/rail label leaking).
 
 Screenshots: Jari's attachments 631b8b6c (card) and 726d8348 (successor), not in the repository.
+
+## Comments
+
+### 2026-12-15T15:10:38Z · @taskfleet
+
+Synthetic regression checks cover Pi stop/restart and durable key conflicts, provider system entries before the opening, timeout and daemon restart without a second dispatch, and a manual source archive clearing the successor status. All nine targeted Chromium journeys, focused Go race tests, contract checks, web typecheck and lint passed.
