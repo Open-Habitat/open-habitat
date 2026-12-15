@@ -7,9 +7,9 @@ const fi = {
   connectedDesc: "Git ja gh toimivat työtiloissa.",
   disconnected: "Ei yhdistetty",
   disconnectedDesc: "Agentit eivät voi pushata GitHubiin eikä gh toimi.",
-  expired: "Ei toimi",
+  expired: "GitHub ei enää hyväksy valtuutusta",
   expiredDesc:
-    "GitHub ei enää hyväksy palvelimen valtuutusta. Agentit eivät voi pushata eikä gh toimi.",
+    "Yhdistä uudelleen, jotta GitHub-toiminnot toimivat työtiloissa.",
   pending: "Yhdistäminen kesken",
   pendingDesc:
     "GitHub-yhteyttä valmistellaan. Odota ennen Git-toimintojen käyttöä.",
@@ -21,23 +21,22 @@ const fi = {
   checking: "Tarkistetaan",
   checkingDesc:
     "Palvelin kysyy parhaillaan GitHubilta yhteyden tilaa. Tila päivittyy tähän itsestään.",
-  timeoutDesc:
-    "GitHub tai palvelimen gh ei vastannut ajoissa, joten yhteyttä ei voitu vahvistaa. Palvelin kysyy pian uudelleen.",
+  timedOut: "GitHub-yhteyden tarkistus ei valmistunut ajoissa",
+  timeoutDesc: "Habitat tarkistaa yhteyden uudelleen.",
   githubErrorDesc:
-    "GitHub vastasi tarkistukseen virheellä, esimerkiksi pyyntörajoituksella, joten yhteyttä ei voitu vahvistaa. Palvelin kysyy pian uudelleen.",
+    "GitHub palautti virheen. Habitat tarkistaa yhteyden uudelleen.",
   unrecognizedDesc:
     "Palvelimen gh ei antanut vastausta, jonka palvelin tunnistaa, joten yhteyttä ei voitu vahvistaa. Päätteen gh auth status kertoo tarkemmin.",
   unreachable: "GitHub ei vastaa",
   unreachableDesc:
-    "Palvelin ei saanut GitHubiin yhteyttä. Valtuutus on tallessa; palvelin yrittää itse uudelleen.",
-  verifying: "Tarkistetaan",
-  verifyingDesc:
-    "GitHub hylkäsi valtuutuksen kerran. Palvelin tarkistaa sen vielä uudelleen.",
+    "Valtuutus on tallessa. Habitat tarkistaa yhteyden uudelleen.",
+  verifying: "GitHub hylkäsi valtuutuksen kerran",
+  verifyingDesc: "Habitat tarkistaa valtuutuksen uudelleen.",
   pushBroken:
     "Push ei onnistu ennen kuin GitHub-yhteys on korjattu. Paikallinen työ jatkuu.",
   pushPartial:
     "Push ei välttämättä onnistu ennen kuin GitHub-yhteys on valmis. Paikallinen työ jatkuu.",
-  pushWaits: "Push odottaa, kunnes GitHub vastaa taas. Paikallinen työ jatkuu.",
+  pushWaits: "Push ei onnistu nyt. Voit jatkaa paikallista työtä.",
   giteaTrouble: (host: string) =>
     `Pull ja push eivät onnistu ennen kuin ${host}-yhteys on kunnossa. Paikallinen työ jatkuu.`,
   gitlabTrouble: (host: string) =>
@@ -99,9 +98,8 @@ export const codeHostsText = catalog(
     connectedDesc: "Git and gh work in the workspaces.",
     disconnected: "Not connected",
     disconnectedDesc: "Agents cannot push to GitHub and gh does not work.",
-    expired: "Not working",
-    expiredDesc:
-      "GitHub no longer accepts the server’s authorization. Agents cannot push and gh does not work.",
+    expired: "GitHub no longer accepts your authorization",
+    expiredDesc: "Reconnect to use GitHub from your workspaces.",
     pending: "Connecting",
     pendingDesc:
       "The GitHub connection is being prepared. Wait before using Git actions.",
@@ -114,23 +112,22 @@ export const codeHostsText = catalog(
     checking: "Checking",
     checkingDesc:
       "The server is asking GitHub for the connection's state right now. The state updates here by itself.",
-    timeoutDesc:
-      "GitHub or the server's gh did not answer in time, so the connection could not be confirmed. The server asks again soon.",
+    timedOut: "The GitHub connection check did not finish in time",
+    timeoutDesc: "Habitat will check the connection again.",
     githubErrorDesc:
-      "GitHub answered the check with an error, such as a rate limit, so the connection could not be confirmed. The server asks again soon.",
+      "GitHub returned an error. Habitat will check the connection again.",
     unrecognizedDesc:
       "The server's gh gave an answer the server does not recognize, so the connection could not be confirmed. gh auth status in a terminal tells more.",
     unreachable: "GitHub not answering",
     unreachableDesc:
-      "The server could not reach GitHub. The authorization is kept; the server tries again by itself.",
-    verifying: "Checking",
-    verifyingDesc:
-      "GitHub refused the authorization once. The server checks it again.",
+      "Your authorization is still saved. Habitat will check the connection again.",
+    verifying: "GitHub rejected your authorization once",
+    verifyingDesc: "Habitat will check your authorization again.",
     pushBroken:
       "Push does not work until the GitHub connection is fixed. Local work continues.",
     pushPartial:
       "Push may not work until the GitHub connection is ready. Local work continues.",
-    pushWaits: "Push waits until GitHub answers again. Local work continues.",
+    pushWaits: "Push is not available right now. You can keep working locally.",
     giteaTrouble: (host) =>
       `Pull and push do not work until the ${host} connection is in order. Local work continues.`,
     gitlabTrouble: (host) =>
@@ -186,12 +183,11 @@ export const codeHostsText = catalog(
     wfSaveFailed: "The choice could not be saved. Try again.",
   },
   {
-    expiredDesc:
-      "GitHub no longer accepts the server’s authorisation. Agents cannot push and gh does not work.",
+    expired: "GitHub no longer accepts your authorisation",
     unreachableDesc:
-      "The server could not reach GitHub. The authorisation is kept; the server tries again by itself.",
-    verifyingDesc:
-      "GitHub refused the authorisation once. The server checks it again.",
+      "Your authorisation is still saved. Habitat will check the connection again.",
+    verifying: "GitHub rejected your authorisation once",
+    verifyingDesc: "Habitat will check your authorisation again.",
     logoutKeeps:
       "Signing out of the browser does not remove the server's authorisation.",
     scopeNames: {

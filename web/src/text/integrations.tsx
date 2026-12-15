@@ -310,6 +310,7 @@ const fi = {
     "Kirjaudu uudelleen ja valitse synkronointi, niin ensimmäinen synkronointi tehdään loppuun. Jo kopioidut tiedostot säilyvät.",
   quotaHelp:
     "Mitään ei kopioitu. Kirjaudu uudelleen ja valitse vähemmän kansioita, tai vapauta tilaa tai pyydä ylläpitäjältä lisää ja yritä uudelleen.",
+  quotaRetry: "Kirjaudu uudelleen ja valitse synkronoitavat kansiot.",
   quotaNeeded: (needed: string, free: string) =>
     `Valitut tiedostot eivät mahdu tilaasi: tarvitaan ${needed}, vapaana ${free}`,
   retryHelp:
@@ -336,8 +337,8 @@ const fi = {
   skillFailed:
     "Agenttien tietokarttaa (~/.agents/skills/personal-data) ei saatu ajan tasalle. Se korjautuu, kun lisäät tai poistat tilin.",
 
-  waitingAdmin: "Odottaa palvelimen ylläpitäjän sovellusasetuksia",
-  unavailableHere: "Ei käytettävissä tällä palvelimella",
+  waitingAdmin: "Yhdistämiseen tarvitaan ylläpitäjän sovellusasetukset.",
+  unavailableHere: "Tähän palveluun ei voi yhdistää tältä palvelimelta.",
   connect: "Yhdistä…",
   intro:
     "Liitä muiden palvelujen tilisi, niin agenttisi voivat käyttää niiden tiedostoja, postia ja kalentereita.",
@@ -462,7 +463,11 @@ const fi = {
   close: "Sulje",
   restart: "Aloita alusta",
   quotaInsufficient: "Valitut tiedostot eivät mahdu kotihakemistosi kiintiöön.",
-  quotaUnknown: "Kotihakemiston vapaata tilaa ei voitu tarkistaa.",
+  quotaUnknown: "Vapaata tilaa ei saatu tarkistettua.",
+  quotaCheckFailed: (others: boolean): string =>
+    others
+      ? "Mitään ei kopioitu. Kirjautuminen säilyi: voit jatkaa ilman tiedostoja tai aloittaa valinnan alusta."
+      : "Mitään ei kopioitu. Kirjautuminen säilyi. Aloita alusta ja valitse kansiot uudelleen.",
   nothingCopied: "Mitään ei kopioitu.",
   keptOthers:
     "Kirjautuminen säilyi, joten tilin muut palvelut toimivat jo. Voit sulkea tämän ja jatkaa ilman tiedostoja, tai aloittaa alusta ja valita vähemmän kansioita.",
@@ -988,6 +993,7 @@ export const integrationsText = catalog(
       "Sign in again and choose synchronization, and the first synchronization is completed. Files already copied stay.",
     quotaHelp:
       "Nothing was copied. Sign in again and choose fewer folders, or free some space or ask the administrator for more and try again.",
+    quotaRetry: "Sign in again and choose the folders to sync.",
     quotaNeeded: (needed, free) =>
       `The chosen files do not fit in your space: ${needed} needed, ${free} free`,
     retryHelp:
@@ -1013,8 +1019,9 @@ export const integrationsText = catalog(
     skillFailed:
       "The agents' data map (~/.agents/skills/personal-data) could not be brought up to date. It is fixed when you add or remove an account.",
 
-    waitingAdmin: "Waiting for the server administrator's app settings",
-    unavailableHere: "Not available on this server",
+    waitingAdmin:
+      "The administrator needs to configure the app before you can connect.",
+    unavailableHere: "You can't connect to this service from this server.",
     connect: "Connect…",
     intro:
       "Connect your accounts on other services, and your agents can use their files, mail and calendars.",
@@ -1135,7 +1142,11 @@ export const integrationsText = catalog(
     restart: "Start over",
     quotaInsufficient:
       "The chosen files do not fit in your home directory's quota.",
-    quotaUnknown: "The home directory's free space could not be checked.",
+    quotaUnknown: "We couldn't check how much space is available.",
+    quotaCheckFailed: (others) =>
+      others
+        ? "Nothing was copied. You're still signed in: you can continue without files or start the selection over."
+        : "Nothing was copied. You're still signed in. Start over to choose folders again.",
     nothingCopied: "Nothing was copied.",
     keptOthers:
       "The sign-in was kept, so the account's other services already work. You can close this and continue without files, or start over and choose fewer folders.",

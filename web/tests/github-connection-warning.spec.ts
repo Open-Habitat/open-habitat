@@ -108,16 +108,15 @@ async function signIn(page: Page) {
 }
 /** The warning above the composer lines up with the composer's field. */
 async function alignedWithComposer(page: Page) {
-  const [warning, field] = await page.evaluate(() =>
-    [
-      ".ah-notice-stack .ah-warning",
-      ".ah-conversation-frame .ah-composer-stack > .ah-composer-hold > .ah-composer .ah-cbox",
-    ].map((selector) => {
-      const box = document.querySelector(selector)?.getBoundingClientRect();
-      return box ? [Math.round(box.left), Math.round(box.right)] : [];
-    }),
-  );
-  expect(warning).toEqual(field);
+  const warning = page
+    .getByTestId("notice-stack")
+    .getByTestId(/^github-connection-(warning|progress)$/);
+  const field = page.locator(".ah-conversation-frame .ah-composer .ah-cbox");
+  const edges = (el: Element) => {
+    const box = el.getBoundingClientRect();
+    return [Math.round(box.left), Math.round(box.right)];
+  };
+  expect(await warning.evaluate(edges)).toEqual(await field.evaluate(edges));
 }
 // The repair leaves for GitHub; the case stops it there. A 204 cancels that
 // navigation, where an aborted one commits an error page that can interrupt
@@ -175,11 +174,12 @@ test("@github-connection an expired login is said above the composer and app-wid
     .getByTestId("notice-stack")
     .getByTestId("github-connection-warning");
   await expect(notice).toHaveAttribute("data-state", "expired");
+  await expect(notice).toHaveAttribute("data-service-status", "waiting");
   await expect(page.getByTestId("github-connection-warning")).toHaveCount(1);
   await alignedWithComposer(page);
   await evidence(page, "conversation", ".ah-notice-stack");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(notice).toBeVisible();
+  await expect(notice.getByTestId("github-connection-fix")).toBeInViewport();
   // The composer stays on screen under the warning.
   await expect(page.getByTestId("message-input")).toBeInViewport();
   await alignedWithComposer(page);
@@ -325,6 +325,7 @@ test("@github-connection an outage is the host's own retry, then a warning with 
   await page.reload();
   const warning = notices.getByTestId("github-connection-warning");
   await expect(warning).toHaveAttribute("data-state", "unreachable");
+  await expect(warning).toHaveAttribute("data-service-status", "handling");
   await expect(page.getByTestId("github-connection-progress")).toHaveCount(0);
   await expect(page.getByTestId("github-connection-fix")).toHaveCount(0);
   // The bell has it too, quiet and with nothing to press.

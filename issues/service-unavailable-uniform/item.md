@@ -57,3 +57,25 @@ The shared row is in the web client. The rows below describe what landed and wha
 | Remaining — browser, workers, own machines | `browser-viewer-lost`, `browser-control-unknown`, `browser-control-not-sent`, `worker-taskfleet-read`, `worker-taskfleet-guard-read`, `worker-pr-read`, `own-machine-offline`, `own-machine-unknown-write`. |
 | Remaining — speech, search, messaging, releases | `speech-soniox-start`, `speech-soniox-stream`, `speech-soniox-credential-limit`, `speech-key-probe`, `search-key-probe`, `messaging-status-runtime`, `messaging-unavailable`, `messaging-link-unknown`, `release-metadata`. |
 | No inline row by design | All 47 `habitat-frame`, `keep-existing`, `no-row`, and `not-yet-observable` cases stay as marked in `row-cases.json`. The Habitat connection banner remains the app frame’s notice. |
+
+### 2026-12-15T21:37:28Z · @sana-worker
+
+#### Sana migration, part 2: integration inventory and GitHub connection checks
+
+The table below supersedes the part 1 progress table. No retry, reconnect, check, route, or write changed. Explicit service checks are not retries of a Git operation. A failed quota read is distinct from a confirmed shortage; only the former uses Sana.
+
+| Status | Inventory IDs and scope |
+| --- | --- |
+| Migrated — conversation, transcript, recap | `model-native-retry`, `model-limit-chat`, `model-key-proxy`, `model-server-key-refused`, `model-recap-failure`. `model-turn-unclassified`: transcript row done; rail activity label unchanged. |
+| Migrated in conversation; settings and bell remain | `model-auth-claude-bridge`, `model-auth-openai-codex`, `model-auth-google-ai-ultra`, `model-auth-openai`, `model-auth-anthropic`, `model-auth-deepseek`, `model-auth-google`: composer repair and saved failure done. |
+| Migrated — integrations | `sync-pass-remote`, `sync-pass-generic`, `sync-service-unreachable`, `sync-service-login`, `sync-supervisor-restart`, `sync-first-incomplete`, `integration-oauth-page`, `integration-level-sync`, `integration-level-revoke`, `integration-password-probe`, `integration-runtime-config`, `integration-list-read`, `integration-folder-list`. Part 2 adds unavailable provider tiles, partial or unreadable account inventories, first-sync quota-read failures in the dialog and account card, and failed reads in the synced-folder browser. The folder browser keeps its existing retry; integration-wide controls still belong to the account. |
+| Migrated in integrations; other writes remain | `integration-write-unknown`: integration sign-in/password/iCloud dialogs and account remove/cancel/stop notices done; code-host dialogs and other write surfaces remain. |
+| Migrated — GitHub connection checks and repair, with bell exception | `github-check-outage`, `github-check-timeout`, `github-check-error`, `github-auth-verifying`, `github-auth-expired`: native connection settings and applicable inline notices in conversations and repository finders. The bell still uses its existing aggregate item layout for outage and expiry; imported-workspace summaries remain consequence text rather than repeating the same connection row on every clone. |
+| Remaining — code-host operations and workspace Git | `github-repo-read`, `github-member-lookup`, `github-publish-unknown`, `forge-api-unreachable`, `forge-api-access`, `forge-push-check-unproven`, `forge-repo-list`, `git-fetch-read`, `git-clone-job`, `git-trash-remote-read`. An unreadable local forge login inventory is already migrated under `integration-list-read`; forge API checks and token dialogs are not. |
+| Remaining — other model surfaces | `model-catalog-unread`, `model-schedule-throttle`, `model-schedule-access`, `model-icon-failure`, `model-offer-read`. |
+| Remaining — tool results | `microsoft-mcp-unknown-write`, `microsoft-mcp-failed-read`, `microsoft-mcp-start`, `microsoft-mcp-queue`, `messaging-send-unknown`. Use typed operation evidence; do not infer an outcome by matching prose in tool output. |
+| Remaining — browser, workers, own machines | `browser-viewer-lost`, `browser-control-unknown`, `browser-control-not-sent`, `worker-taskfleet-read`, `worker-taskfleet-guard-read`, `worker-pr-read`, `own-machine-offline`, `own-machine-unknown-write`. |
+| Remaining — speech, search, messaging, releases | `speech-soniox-start`, `speech-soniox-stream`, `speech-soniox-credential-limit`, `speech-key-probe`, `search-key-probe`, `messaging-status-runtime`, `messaging-unavailable`, `messaging-link-unknown`, `release-metadata`. |
+| No inline row by design | The 47 `habitat-frame`, `keep-existing`, `no-row`, and `not-yet-observable` cases stay as marked in `row-cases.json`. The Habitat connection banner remains the app frame’s notice. |
+
+Next pass: finish forge cards/dialogs and repository/workspace Git operations before taking on another group. Keep the issue open.

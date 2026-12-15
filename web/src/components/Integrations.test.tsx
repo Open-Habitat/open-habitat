@@ -474,9 +474,11 @@ describe("Integraatiot overview", () => {
         ) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
-    expect(view.getByTestId("integration-tile-imap").textContent).toContain(
-      "Ei käytettävissä tällä palvelimella",
-    );
+    expect(
+      within(view.getByTestId("integration-tile-imap")).getByTestId(
+        "integration-provider-unavailable",
+      ).dataset.serviceStatus,
+    ).toBe("info");
   });
 
   it("says an installed provider waits for the administrator's app settings", () => {
@@ -502,9 +504,10 @@ describe("Integraatiot overview", () => {
     );
     const tile = view.getByTestId("integration-tile-google");
 
-    expect(tile.textContent).toContain(
-      "Odottaa palvelimen ylläpitäjän sovellusasetuksia",
-    );
+    expect(
+      within(tile).getByTestId("integration-provider-unavailable").dataset
+        .serviceStatus,
+    ).toBe("info");
     expect(
       (
         within(tile).getByTestId(

@@ -266,6 +266,12 @@
   flex: 1;
   min-width: 0;
 }
+.ig-tile:has(> .ig-tile-failure) {
+  flex-wrap: wrap;
+}
+.ig-tile > .ig-tile-failure {
+  flex-basis: 100%;
+}
 /* Account levels: the card's pill, the dialog's level cards and what a
  * change does. A full grant takes the warning tone, a narrower one the
  * accent. */

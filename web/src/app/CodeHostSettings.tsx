@@ -4,6 +4,10 @@ import { Icon } from "../components/Icon";
 import { LetterMark } from "../components/Integrations";
 import { NativeDisconnect } from "../components/NativeDisconnect";
 import { Button } from "../components/Primitives";
+import {
+  ServiceFailureRow,
+  type ServiceFailureStatus,
+} from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
 import { liveText } from "../i18n";
@@ -27,10 +31,13 @@ export type NativeState =
   | "unknown"
   | "unreachable"
   | "verifying";
-const states = (): Record<
-  NativeState,
-  { label: string; description: string }
-> => ({
+type StateCopy = {
+  label: string;
+  description: string;
+  serviceStatus?: ServiceFailureStatus;
+};
+
+const states = (): Record<NativeState, StateCopy> => ({
   connected: {
     label: txt.connected,
     description: txt.connectedDesc,
@@ -42,6 +49,7 @@ const states = (): Record<
   expired: {
     label: txt.expired,
     description: txt.expiredDesc,
+    serviceStatus: "waiting",
   },
   pending: {
     label: txt.pending,
@@ -58,10 +66,12 @@ const states = (): Record<
   unreachable: {
     label: txt.unreachable,
     description: txt.unreachableDesc,
+    serviceStatus: "handling",
   },
   verifying: {
     label: txt.verifying,
     description: txt.verifyingDesc,
+    serviceStatus: "handling",
   },
 });
 /** Why the host could not settle the state: the snapshot's
@@ -71,14 +81,23 @@ export type NativeUnknownReason =
   | "timeout"
   | "github_error"
   | "unrecognized";
-const unknownReasons = (): Record<
-  NativeUnknownReason,
-  { label: string; description: string }
-> => ({
+const unknownReasons = (): Record<NativeUnknownReason, StateCopy> => ({
   checking: { label: txt.checking, description: txt.checkingDesc },
-  timeout: { label: txt.unknown, description: txt.timeoutDesc },
-  github_error: { label: txt.unknown, description: txt.githubErrorDesc },
-  unrecognized: { label: txt.unknown, description: txt.unrecognizedDesc },
+  timeout: {
+    label: txt.timedOut,
+    description: txt.timeoutDesc,
+    serviceStatus: "handling",
+  },
+  github_error: {
+    label: txt.unknown,
+    description: txt.githubErrorDesc,
+    serviceStatus: "handling",
+  },
+  unrecognized: {
+    label: txt.unknown,
+    description: txt.unrecognizedDesc,
+    serviceStatus: "info",
+  },
 });
 const codeHosts: ProviderId[] = ["gitea", "gitlab"];
 type Hosted = {
@@ -428,6 +447,23 @@ export function CodeHostSettings({
       : gitlab
         ? txt.gitlabTrouble(host(base))
         : "";
+  const nativeAttributes = {
+    "data-testid": "github-native-state",
+    "data-state": nativeState ?? "unknown",
+    "data-reason": nativeState === "unknown" ? nativeReason : undefined,
+  };
+  // Signing in with GitHub also gives the person's gh its authorization.
+  const connectAction = (nativeState === "expired" ||
+    nativeState === "disconnected") &&
+    onReconnect && (
+      <Button
+        size="row"
+        variant="primary"
+        data-testid="github-reconnect"
+        label={nativeState === "disconnected" ? txt.connect : txt.reconnect}
+        onPress={() => onReconnect()}
+      />
+    );
   return (
     <div className="s-stack">
       <p className="s-intro">{txt.intro}</p>
@@ -444,56 +480,33 @@ export function CodeHostSettings({
             <LetterMark mark="GH" tone={0} />
             <div className="s-lbl">
               <strong>GitHub</strong>
-              <span
-                className={`s-desc${nativeState === "expired" ? " s-bad" : ""}`}
-              >
-                {nativeState === "connected"
-                  ? nativeLogin && txt.signedInAs(nativeLogin)
-                  : state.description}
-              </span>
+              {!state.serviceStatus && (
+                <span className="s-desc">
+                  {nativeState === "connected"
+                    ? nativeLogin && txt.signedInAs(nativeLogin)
+                    : state.description}
+                </span>
+              )}
             </div>
-            <div
-              className="s-val"
-              data-testid="github-native-state"
-              data-state={nativeState ?? "unknown"}
-              data-reason={nativeState === "unknown" ? nativeReason : undefined}
-            >
-              <StatusMark
-                label={state.label}
-                kind={
-                  nativeState === "connected"
-                    ? "success"
-                    : nativeState === "expired"
-                      ? "error"
-                      : "unknown"
-                }
-                tone={
-                  nativeState === "connected"
-                    ? "success"
-                    : nativeState === "expired"
-                      ? "danger"
-                      : "warning"
-                }
+            {state.serviceStatus ? (
+              <ServiceFailureRow
+                {...nativeAttributes}
+                className="s-editor"
+                status={state.serviceStatus}
+                message={state.label}
+                detail={state.description}
+                action={connectAction}
               />
-              {/* Every GitHub sign-in hands its token to the person's gh, so
-                the same sign-in also connects a missing login. A working
-                login is replaced only by this explicit reconnect, for
-                example to swap an expiring token for a lasting one. */}
-              {(nativeState === "expired" || nativeState === "disconnected") &&
-                onReconnect && (
-                  <Button
-                    size="row"
-                    variant="primary"
-                    data-testid="github-reconnect"
-                    label={
-                      nativeState === "disconnected"
-                        ? txt.connect
-                        : txt.reconnect
-                    }
-                    onPress={() => onReconnect()}
-                  />
-                )}
-            </div>
+            ) : (
+              <div className="s-val" {...nativeAttributes}>
+                <StatusMark
+                  label={state.label}
+                  kind={nativeState === "connected" ? "success" : "unknown"}
+                  tone={nativeState === "connected" ? "success" : "warning"}
+                />
+                {connectAction}
+              </div>
+            )}
             {disconnectNotice && (
               <p className="s-editor" role="status">
                 {txt.disconnectedNotice}

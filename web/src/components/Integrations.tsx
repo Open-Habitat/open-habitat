@@ -564,7 +564,6 @@ function serviceFailureStatus(
     (alignmentHelp[service.failure] ||
       failureHelp[service.failure] ||
       service.failure === "quota_insufficient" ||
-      service.failure === "quota_unavailable" ||
       service.failure === "all_changed")
   )
     return;
@@ -580,7 +579,8 @@ function serviceFailureStatus(
       if (
         !service.failure ||
         service.failure === "initial_sync_incomplete" ||
-        service.failure === "initial_sync_resume_failed"
+        service.failure === "initial_sync_resume_failed" ||
+        service.failure === "quota_unavailable"
       )
         return "waiting";
       return;
@@ -667,9 +667,11 @@ function ServiceStatus({
             ? service.failure === "initial_sync_incomplete" ||
               service.failure === "initial_sync_resume_failed"
               ? txt.initialHelp
-              : !service.failure
-                ? txt.retryHelp
-                : failureHelp[service.failure]
+              : service.failure === "quota_unavailable"
+                ? txt.quotaRetry
+                : !service.failure
+                  ? txt.retryHelp
+                  : failureHelp[service.failure]
             : undefined
         }
       />
@@ -1253,13 +1255,11 @@ export function IntegrationsOverview({
       <ProviderMark provider={p.id} />
       <div>
         <span className="ig-rn">{providerCopy[p.id].name}</span>
-        <span className="ig-meta">
-          {p.available
-            ? p.services.map((s) => serviceName(p.id, s)).join(factSeparator())
-            : p.unavailable_reason === "app_credentials_required"
-              ? txt.waitingAdmin
-              : txt.unavailableHere}
-        </span>
+        {p.available ? (
+          <span className="ig-meta">
+            {p.services.map((s) => serviceName(p.id, s)).join(factSeparator())}
+          </span>
+        ) : null}
       </div>
       <ControlButton
         data-testid="integration-connect-open"
@@ -1270,6 +1270,18 @@ export function IntegrationsOverview({
       >
         {txt.connect}
       </ControlButton>
+      {!p.available ? (
+        <ServiceFailureRow
+          className="ig-tile-failure"
+          status="info"
+          data-testid="integration-provider-unavailable"
+          message={
+            p.unavailable_reason === "app_credentials_required"
+              ? txt.waitingAdmin
+              : txt.unavailableHere
+          }
+        />
+      ) : null}
     </div>
   );
   return (
@@ -1341,31 +1353,25 @@ export function IntegrationsOverview({
                   ))
                 : null}
               {p.accounts_unreadable ? (
-                <p
-                  className="ig-notice"
-                  role="status"
+                <ServiceFailureRow
+                  status="info"
+                  announce="status"
                   data-testid={`integration-unreadable-${p.id}`}
-                >
-                  <Icon name="warning" />
-                  <span>
-                    {txt.unreadable(
-                      providerCopy[p.id].gen,
-                      unreadableDirectory[p.id],
-                    )}
-                  </span>
-                </p>
+                  message={txt.unreadable(
+                    providerCopy[p.id].gen,
+                    unreadableDirectory[p.id],
+                  )}
+                />
               ) : null}
               {p.id === "gitea" ? (
                 <>
                   {list.gitea?.state === "unavailable" ? (
-                    <p
-                      className="ig-notice"
-                      role="status"
+                    <ServiceFailureRow
+                      status="info"
+                      announce="status"
                       data-testid="gitea-unavailable"
-                    >
-                      <Icon name="warning" />
-                      <span>{txt.teaUnreadable}</span>
-                    </p>
+                      message={txt.teaUnreadable}
+                    />
                   ) : null}
                   {giteaConnections.map((c) => (
                     <GiteaCard
@@ -1392,14 +1398,12 @@ export function IntegrationsOverview({
               {p.id === "gitlab" ? (
                 <>
                   {list.gitlab?.state === "unavailable" ? (
-                    <p
-                      className="ig-notice"
-                      role="status"
+                    <ServiceFailureRow
+                      status="info"
+                      announce="status"
                       data-testid="gitlab-unavailable"
-                    >
-                      <Icon name="warning" />
-                      <span>{txt.glabUnreadable}</span>
-                    </p>
+                      message={txt.glabUnreadable}
+                    />
                   ) : null}
                   {gitlabConnections.map((c) => (
                     <GitLabCard
@@ -2492,8 +2496,18 @@ function FailedStep({
           {restart}
         </>
       );
-    case "quota_insufficient":
     case "quota_unavailable":
+      return (
+        <ServiceFailureRow
+          status="waiting"
+          announce="alert"
+          data-testid="integration-quota-refusal"
+          message={txt.quotaUnknown}
+          detail={txt.quotaCheckFailed(others)}
+          action={restart}
+        />
+      );
+    case "quota_insufficient":
       return (
         <>
           <p
@@ -2503,10 +2517,7 @@ function FailedStep({
           >
             <Icon name="warning" />
             <span>
-              {view.failure === "quota_insufficient"
-                ? txt.quotaInsufficient
-                : txt.quotaUnknown}{" "}
-              {txt.nothingCopied}
+              {txt.quotaInsufficient} {txt.nothingCopied}
             </span>
           </p>
           <p className="ig-p">

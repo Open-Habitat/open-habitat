@@ -21,8 +21,16 @@ for (const width of [1440, 360]) {
             {
               id: "microsoft",
               available: true,
+              accounts_unreadable: true,
               login: "device_code",
               services: ["onedrive", "mail", "calendar"],
+            },
+            {
+              id: "google",
+              available: false,
+              unavailable_reason: "app_credentials_required",
+              login: "pasted_redirect",
+              services: ["drive"],
             },
           ],
           skill: "current",
@@ -65,23 +73,27 @@ for (const width of [1440, 360]) {
       "data-service-status",
       "handling",
     );
-    await expect(state("onedrive")).toContainText("Habitat hoitaa");
     await expect(state("mail")).toHaveAttribute(
       "data-service-status",
       "waiting",
     );
-    await expect(state("mail")).toContainText("Odottaa sinua");
     await expect(card.getByTestId("integration-reauth")).toBeEnabled();
     await expect(state("calendar")).toHaveAttribute(
       "data-service-status",
       "info",
     );
-    await expect(state("calendar")).toContainText("Tiedoksi");
+    const partial = page.getByTestId("integration-unreadable-microsoft");
+    await expect(partial).toHaveAttribute("data-service-status", "info");
+    await expect(partial.getByRole("button")).toHaveCount(0);
+    const tile = page.getByTestId("integration-tile-google");
+    await expect(
+      tile.getByTestId("integration-provider-unavailable"),
+    ).toHaveAttribute("data-service-status", "info");
+    await expect(tile.getByTestId("integration-connect-open")).toBeDisabled();
     await card.getByTestId("integration-remove-open").click();
     await page.getByTestId("integration-remove-confirm").click();
     const uncertain = page.getByTestId("integration-removal-result");
     await expect(uncertain).toHaveAttribute("data-service-status", "uncertain");
-    await expect(uncertain).toContainText("Tulos epävarma");
     await expect(uncertain.getByRole("button")).toHaveCount(0);
     await expect(card).toBeVisible();
     recovered = true;

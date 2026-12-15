@@ -392,6 +392,20 @@ export type FolderState =
       unlisted?: number;
     };
 
+function FolderRetry({ onRetry }: { onRetry: () => void }) {
+  const t = useText(agentResourcesText);
+  return (
+    <ControlButton
+      size="row"
+      variant="secondary"
+      onPress={onRetry}
+      data-testid="resource-files-retry"
+    >
+      {t.retry}
+    </ControlButton>
+  );
+}
+
 /** A synced folder as the person and the agent see it: folders first, each
  * opened in place; names, sizes and times only, never content. */
 export function FolderBrowser({
@@ -456,20 +470,21 @@ export function FolderBrowser({
               {t.files.loading}
             </p>
           ) : folder.state === "failed" || folder.state === "missing" ? (
-            <div className="ar-pad" role="alert">
-              <p className="ar-meta">
-                {folder.state === "missing" ? t.files.missing : t.files.failed}
-              </p>
-              {onRetry ? (
-                <ControlButton
-                  size="row"
-                  variant="secondary"
-                  onPress={onRetry}
-                  data-testid="resource-files-retry"
-                >
-                  {t.retry}
-                </ControlButton>
-              ) : null}
+            <div className="ar-pad">
+              {folder.state === "failed" ? (
+                <ServiceFailureRow
+                  status={onRetry ? "waiting" : "info"}
+                  announce="alert"
+                  data-testid="resource-files-read-failed"
+                  message={t.files.failed}
+                  action={onRetry && <FolderRetry onRetry={onRetry} />}
+                />
+              ) : (
+                <div role="alert">
+                  <p className="ar-meta">{t.files.missing}</p>
+                  {onRetry && <FolderRetry onRetry={onRetry} />}
+                </div>
+              )}
             </div>
           ) : ready?.entries.length ? (
             <ul className="ar-rows" data-testid="resource-entries">

@@ -11,6 +11,12 @@ import type {
 
 const txt = liveText(githubConnectionNoticeText);
 
+function connectionRowStatus(fault: GitHubWarning["fault"] | undefined) {
+  // Missing connections and organisation permissions keep their own notices.
+  if (fault === "expired") return "waiting";
+  if (fault === "unreachable") return "handling";
+}
+
 function repairable(warning: GitHubWarning, onReconnect?: () => void) {
   return !!warning.fix && (!!warning.href || !!onReconnect);
 }
@@ -92,17 +98,20 @@ export function GitHubConnectionNotice({
         data-testid="github-connection-progress"
         data-state={progress.kind}
         tone="progress"
-      >
-        {progress.kind === "verifying"
-          ? txt.verifying
-          : txt.retrying(progress.attempt, progress.attempts)}
-      </WarningBanner>
+        serviceStatus="handling"
+        title={
+          progress.kind === "verifying"
+            ? txt.verifying
+            : txt.retrying(progress.attempt, progress.attempts)
+        }
+      />
     );
   if (!warning) return null;
   return (
     <WarningBanner
       data-testid="github-connection-warning"
       data-state={warning.fault}
+      serviceStatus={connectionRowStatus(warning.fault)}
       tone={warning.tone}
       icon="warning"
       title={warning.title}
@@ -139,6 +148,7 @@ export function GitHubPlaceNotice({
     <WarningBanner
       data-testid="github-place-warning"
       data-state={warning?.fault ?? "unavailable"}
+      serviceStatus={connectionRowStatus(warning?.fault)}
       tone={warning?.tone ?? "neutral"}
       icon={warning ? "warning" : "info"}
       title={warning?.title ?? txt.placeTitle}

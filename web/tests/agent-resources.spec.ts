@@ -126,10 +126,20 @@ test("@agent-resources lists the agent's sources by kind and browses the synced 
   expect(a11y.violations).toEqual([]);
   await shoot(page, "desktop-files");
 
-  // A folder opens in place and the route records it; the agent's own file
-  // is there like any other.
+  // A transient folder read failure leaves the route and retry in place.
+  await page.route(
+    (url) =>
+      url.pathname === "/api/v1/integrations/files" &&
+      url.searchParams.get("folder") === "Raportit",
+    (route) => route.abort(),
+    { times: 1 },
+  );
   await entries.nth(0).click();
   await expect(page).toHaveURL(/folder=Raportit/);
+  const failure = detail.getByTestId("resource-files-read-failed");
+  await expect(failure).toHaveAttribute("data-service-status", "waiting");
+  await failure.getByTestId("resource-files-retry").click();
+  await expect(failure).toHaveCount(0);
   await expect(page.locator(".ah-place-layer")).toBeVisible();
   await expect(detail.getByTestId("resource-crumbs")).toContainText(
     "OneDrive›Raportit",

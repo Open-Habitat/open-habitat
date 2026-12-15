@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getThemeChoice, setThemeChoice } from "../theme";
@@ -344,8 +345,9 @@ describe("account presentation", () => {
     fireEvent.click(screen.getByTestId("settings-koodipalvelut"));
     const row = screen.getByTestId("github-native-state");
     expect(row.dataset.state).toBe("expired");
+    expect(row.dataset.serviceStatus).toBe("waiting");
     expect(screen.queryByTestId("github-disconnect-inspect")).toBeNull();
-    fireEvent.click(screen.getByTestId("github-reconnect"));
+    fireEvent.click(within(row).getByTestId("github-reconnect"));
     expect(onReconnect).toHaveBeenCalledOnce();
     rerender(show("disconnected"));
     fireEvent.click(screen.getByTestId("github-reconnect"));
@@ -357,7 +359,7 @@ describe("account presentation", () => {
     rerender(show("partial"));
     expect(screen.queryByTestId("github-reconnect")).toBeNull();
   });
-  it("says why the GitHub state is unknown", () => {
+  it("distinguishes a failed GitHub check from an initial or unspecific read", () => {
     const show = (
       nativeReason?: "checking" | "timeout" | "github_error" | "unrecognized",
     ) => (
@@ -370,22 +372,20 @@ describe("account presentation", () => {
     const { rerender } = render(show("checking"));
     fireEvent.click(screen.getByTestId("settings-koodipalvelut"));
     const row = () => screen.getByTestId("github-native-state");
-    const card = () =>
-      screen.getByTestId("github-native-state").closest("[data-settings-row]")
-        ?.textContent ?? "";
     expect(row().dataset.reason).toBe("checking");
-    expect(row().textContent).toContain("Tarkistetaan");
-    expect(card()).toContain("kysyy parhaillaan GitHubilta");
-    rerender(show("timeout"));
-    expect(card()).toContain("ei vastannut ajoissa");
-    rerender(show("github_error"));
-    expect(card()).toContain("GitHub vastasi tarkistukseen virheellä");
+    expect(row().dataset.serviceStatus).toBeUndefined();
+    for (const reason of ["timeout", "github_error"] as const) {
+      rerender(show(reason));
+      expect(row().dataset.reason).toBe(reason);
+      expect(row().dataset.serviceStatus).toBe("handling");
+      expect(within(row()).queryByTestId("github-reconnect")).toBeNull();
+    }
     rerender(show("unrecognized"));
-    expect(card()).toContain("gh auth status");
-    // An older host without a reason keeps the plain wording.
+    expect(row().dataset.reason).toBe("unrecognized");
+    expect(row().dataset.serviceStatus).toBe("info");
     rerender(show());
     expect(row().dataset.reason).toBeUndefined();
-    expect(card()).toContain("ei juuri nyt voitu vahvistaa");
+    expect(row().dataset.serviceStatus).toBeUndefined();
   });
   describe("GitHub workflow permission", () => {
     const reply = (identity: string, workflow: boolean) =>

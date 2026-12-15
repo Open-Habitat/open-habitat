@@ -8,6 +8,10 @@ import { expect, test } from "./lab-host";
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 for (const width of [1280, 390]) {
   for (const theme of ["light", "dark"]) {
+    const quotaFailure =
+      (width === 390) === (theme === "dark")
+        ? "quota_unavailable"
+        : "quota_insufficient";
     test(`@a11y unknown sizes and background admission ${width} ${theme}`, async ({
       page,
     }, testInfo) => {
@@ -50,7 +54,7 @@ for (const width of [1280, 390]) {
                   total_files: 0,
                 },
               }
-            : { failure: "quota_insufficient" }),
+            : { failure: quotaFailure }),
       });
       await page.route("**/api/v1/integrations", (route) =>
         route.fulfill({
@@ -77,9 +81,11 @@ for (const width of [1280, 390]) {
                         {
                           id: "drive",
                           state: "sync_failed",
-                          failure: "quota_insufficient",
-                          needed_bytes: 220396051998,
-                          free_bytes: 42409644032,
+                          failure: quotaFailure,
+                          ...(quotaFailure === "quota_insufficient" && {
+                            needed_bytes: 220396051998,
+                            free_bytes: 42409644032,
+                          }),
                           directory: "~/cloud/google-drive/person@example.test",
                           progress: {
                             service: "drive",
@@ -144,9 +150,20 @@ for (const width of [1280, 390]) {
           expect(choices).toEqual([["shared"]]);
         } else if (stage === "quota") {
           phase = "failed";
-          await expect(
-            dialog.getByTestId("integration-quota-refusal"),
-          ).toBeVisible({ timeout: 10000 });
+          const refusal = dialog.getByTestId("integration-quota-refusal");
+          await expect(refusal).toBeVisible({ timeout: 10000 });
+          if (quotaFailure === "quota_unavailable") {
+            await expect(refusal).toHaveAttribute(
+              "data-service-status",
+              "waiting",
+            );
+            await expect(refusal.getByTestId("dialog-close")).toBeEnabled();
+          } else {
+            await expect(refusal).not.toHaveAttribute(
+              "data-service-status",
+              /.+/,
+            );
+          }
           await expect(
             dialog.getByTestId("integration-sync-progress"),
           ).toHaveCount(0);
@@ -169,11 +186,14 @@ for (const width of [1280, 390]) {
       await dialog.getByTestId("dialog-close").first().click();
       await page.reload();
       const card = page.getByTestId("integration-account-google");
-      await expect(
-        card
-          .getByTestId("integration-service-drive")
-          .getByTestId("integration-service-state"),
-      ).toHaveAttribute("data-failure", "quota_insufficient");
+      const state = card
+        .getByTestId("integration-service-drive")
+        .getByTestId("integration-service-state");
+      await expect(state).toHaveAttribute("data-failure", quotaFailure);
+      if (quotaFailure === "quota_unavailable") {
+        await expect(state).toHaveAttribute("data-service-status", "waiting");
+        await expect(state.getByRole("button")).toHaveCount(0);
+      }
       await expect(card.getByTestId("integration-sync-progress")).toHaveCount(
         0,
       );
