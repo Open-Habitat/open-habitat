@@ -51,7 +51,7 @@ func TestHandoffOfferSurvivesPiRestart(t *testing.T) {
 	}
 	controller := func(generation string) *ConversationController {
 		s := &conversation{id: id, workspace: workspace, state: "idle", rpc: &piRPC{processGeneration: generation, exited: make(chan struct{})}}
-		return &ConversationController{home: home, sessions: map[string]*conversation{id: s}}
+		return &ConversationController{home: home, cfg: transport.Config{UID: os.Geteuid()}, sessions: map[string]*conversation{id: s}}
 	}
 	const first = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const second = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
@@ -74,7 +74,22 @@ func TestHandoffOfferSurvivesPiRestart(t *testing.T) {
 	s := c.sessions[id]
 	close(s.rpc.exited)
 	s.state, s.dead = "stopped", true
+	s.historyPath = filepath.Join(home, "synthetic.jsonl")
 	w := httptest.NewRecorder()
+	c.readHandoff(w, id)
+	if w.Code != 200 || strings.Contains(w.Body.String(), `"offer"`) {
+		t.Fatalf("detached offer shown without readable native proof: %d %s", w.Code, w.Body)
+	}
+	w = httptest.NewRecorder()
+	c.startHandoff(w, t.Context(), id, key)
+	if w.Code != 409 || strings.Contains(w.Body.String(), `"transition"`) {
+		t.Fatalf("detached offer start without readable native proof: %d %s", w.Code, w.Body)
+	}
+	header := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"cwd":%q}`+"\n", id, home)
+	if err := os.WriteFile(s.historyPath, []byte(header), 0600); err != nil {
+		t.Fatal(err)
+	}
+	w = httptest.NewRecorder()
 	c.readHandoff(w, id)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "Synthetic opening") {
 		t.Fatalf("stopped Pi lost its card: %d %s", w.Code, w.Body)

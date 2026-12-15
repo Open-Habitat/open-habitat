@@ -346,7 +346,7 @@ test("@handoff leaves the source usable when the experiment is disabled during a
   await page.goto(from);
   await expect(input(page)).toBeVisible();
   await expect(page.getByTestId("handoff-links")).toContainText(
-    "Edellinen keskustelu on avoinna",
+    "Tämä keskustelu on avoinna",
   );
   await expect(start(page)).toHaveCount(0);
   const retry = await page.request.post(endpoint(source), {

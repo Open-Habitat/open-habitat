@@ -19,6 +19,8 @@ export const conversationHandoffText = catalog(
       "Tarkistetaan, että aloitusviesti tallentui ennen edellisen keskustelun arkistointia.",
     sourceKept:
       "Edellinen keskustelu on avoinna. Voit jatkaa siellä tai katsoa, käynnistyikö uusi keskustelu. Aloitusviestiä ei lähetetä uudelleen.",
+    sourceKeptHere:
+      "Tämä keskustelu on avoinna. Aloitusviestiä ei lähetetä uudelleen.",
     handoff_start_failed:
       "Jatko ei käynnistynyt. Tämä keskustelu ja luonnos ovat ennallaan. Voit yrittää uudelleen.",
     handoff_capacity:
@@ -57,6 +59,8 @@ export const conversationHandoffText = catalog(
       "Checking that the opening prompt was saved before archiving the previous conversation.",
     sourceKept:
       "The previous conversation is still open. You can continue there or check whether the new conversation started. The opening prompt won't be sent again.",
+    sourceKeptHere:
+      "This conversation is still open. The opening prompt won't be sent again.",
     handoff_start_failed:
       "The continuation didn't start. This conversation and your draft are unchanged. You can try again.",
     handoff_capacity:

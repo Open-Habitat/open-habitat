@@ -150,7 +150,9 @@ export function HandoffLinks({
   // Once there is a saved opening, its attribution owns the back link.
   // Before that, a link is useful with the pending or source-kept status.
   const previous =
-    !openingShown && (state === "opening" || state === "source_kept")
+    !openingShown &&
+    (handoff.previousState === "opening" ||
+      handoff.previousState === "source_kept")
       ? handoff.previous
       : undefined;
   const checking =
@@ -169,7 +171,11 @@ export function HandoffLinks({
       ) : null}
       {checking || state === "source_kept" ? (
         <span role="status">
-          {state === "opening" ? t.opening : t.sourceKept}
+          {state === "opening"
+            ? t.opening
+            : handoff.nextState === "source_kept"
+              ? t.sourceKeptHere
+              : t.sourceKept}
         </span>
       ) : null}
     </div>

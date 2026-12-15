@@ -256,6 +256,7 @@ const (
 	startWake
 	startRecap
 	startAutoWake // Habitat's own wake (wake_linux.go)
+	startHandoffSource
 )
 
 // resume proves that the browser may own this native session again and starts
@@ -303,24 +304,26 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 	if err != nil {
 		return nil, "unproven"
 	}
-	// A native writer could have continued this same history while Pi was
-	// stopped. Reconcile under its ownership fence, before starting our child.
+	// A native writer could have continued this history while Pi was stopped.
+	// Reconcile under the ownership fence. Unknown offer state blocks handoff,
+	// not an ordinary continuation that does not act on the offer.
+	handoffUnknown := false
 	if handoffEnabled(c.home) {
 		state, stateErr := loadVisibility(c.home)
-		if stateErr == nil {
-			stored, offerErr := readHandoffOffers(state, id)
-			if offerErr == nil && stored.Offer != nil && handoffAnnotation(state, id).To == "" {
-				newer, proved := handoffNativeTurnAfter(path, c.cfg.UID, id, stored.OfferedAt, time.Time{})
-				if newer || !proved {
-					c.mu.Lock()
-					retireErr := c.retireHandoffLocked(id)
-					c.mu.Unlock()
-					if retireErr != nil {
-						return nil, "source_unavailable"
-					}
-				}
+		stored, offerErr := readHandoffOffers(state, id)
+		handoffUnknown = stateErr != nil || offerErr != nil
+		if !handoffUnknown && stored.Offer != nil && handoffAnnotation(state, id).To == "" {
+			newer, proved := handoffNativeTurnAfter(path, c.cfg.UID, id, stored.OfferedAt, time.Time{})
+			handoffUnknown = !proved
+			if newer {
+				c.mu.Lock()
+				handoffUnknown = c.retireHandoffLocked(id) != nil
+				c.mu.Unlock()
 			}
 		}
+	}
+	if kind == startHandoffSource && handoffUnknown {
+		return nil, "source_unavailable"
 	}
 	// A recap the person did not ask for never stops another Pi for room:
 	// it takes the reserved background place (background_linux.go).
@@ -380,9 +383,10 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 	// explicit regeneration, but never restart the first/third auto schedule.
 	// A history still without a name is owed its first title (titleOwed).
 	s := &conversation{id: id, workspace: origin.Workspace, cwd: cwd, rpc: p, owner: owner, state: "starting", ack: "uncertain", lastUsed: time.Now(), events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), publishedHistory: published, historyPath: path, acceptedMessages: 4, firstText: firstPrompt(readNativeHeader(path, c.cfg.UID), c.cfg.UID)}
+	s.handoffTurnUnknown = handoffUnknown
 	if old != nil {
 		s.commands, s.agentSent = old.commands, old.agentSent
-		s.handoffTurnUnknown = old.handoffTurnUnknown
+		s.handoffTurnUnknown = s.handoffTurnUnknown || old.handoffTurnUnknown
 		s.receipts = old.receipts
 		s.command = old.command
 		s.held, s.heldChoice, s.lazy, s.interrupted = old.held, old.heldChoice, old.lazy, old.interrupted

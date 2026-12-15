@@ -419,8 +419,9 @@ func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
 					}
 				}
 			}
-			stored, _ := readHandoffOffers(state, id)
-			if newer, _ := handoffNativeTurnAfter(path, c.cfg.UID, id, stored.OfferedAt, stoppedAt); newer {
+			stored, readErr := readHandoffOffers(state, id)
+			newer, proved := handoffNativeTurnAfter(path, c.cfg.UID, id, stored.OfferedAt, stoppedAt)
+			if readErr != nil || newer || !proved {
 				visible = nil
 			}
 		}
@@ -613,7 +614,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 			snapshotError(w, 409, "handoff_busy")
 			return
 		}
-		started, problem := c.resume(id, s, startWake)
+		started, problem := c.resume(id, s, startHandoffSource)
 		release()
 		if started != nil {
 			for {
