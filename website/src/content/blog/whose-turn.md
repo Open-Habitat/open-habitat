@@ -1,5 +1,5 @@
 ---
-title: "Whose turn is it? Let the agent say"
+title: "Knowing which of your agents needs you"
 description: "With agents running workers and background jobs, a finished reply no longer means it is your turn. In Open Habitat the agent decides whether it needs you."
 date: 2026-12-15
 draft: true
@@ -68,5 +68,5 @@ important thing to get it to work. If the defaults were in any way or form
 unintuitive to the agents, they just forgot to call the right operation from
 time to time.
 
-Open Habitat is open source and runs on your own Linux server.
+Open Habitat is an open-source managed environment for your agents, and it runs on your own Linux server.
 [Try it](/docs/try/) or [read the source on GitHub](https://github.com/Open-Habitat/open-habitat).
