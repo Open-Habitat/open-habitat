@@ -1,6 +1,6 @@
 # ADR 0048: Keep a Microsoft folder locally with Graph delta
 
-Proposed 2026-12-15 · Decision pending Jari Mustonen’s approval
+Accepted 2026-12-15 by Jari Mustonen
 
 ## Decision
 
