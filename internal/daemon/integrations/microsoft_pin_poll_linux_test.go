@@ -6,9 +6,28 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
+
+func TestMicrosoftPinObservationRetry(t *testing.T) {
+	for _, err := range []error{errMicrosoftPinRoom, unix.EDQUOT, unix.ENOSPC, errMicrosoftPinIncomplete} {
+		delay, retry := microsoftPinObserveDelay(err, microsoftPinObserveInterval)
+		if delay != microsoftPinObserveInterval || retry != 30*time.Minute {
+			t.Errorf("unexpected delay after %v: %s, %s", err, delay, retry)
+		}
+		if delay, retry = microsoftPinObserveDelay(err, retry); delay != 30*time.Minute || retry != delay {
+			t.Errorf("retry didn't stay bounded after %v: %s, %s", err, delay, retry)
+		}
+	}
+	if delay, retry := microsoftPinObserveDelay(nil, 30*time.Minute); delay != microsoftPinObserveInterval || retry != delay {
+		t.Fatal("success did not restore the normal cadence")
+	}
+	if delay, _ := microsoftPinObserveDelay(errMicrosoftPinBinding, microsoftPinObserveInterval); delay != 0 {
+		t.Fatal("an ineligible binding should not retry")
+	}
+}
 
 func TestMicrosoftPinObservationReclaimsUnpublishedSpace(t *testing.T) {
 	home := t.TempDir()

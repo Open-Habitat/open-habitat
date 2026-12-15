@@ -15,6 +15,10 @@ import (
 
 const microsoftPinObserved = "observed.json"
 
+// Even a no-change inventory drains the shared MCP slot and refreshes the
+// grant. Give the usual idle child time to exit on its own between reads.
+const microsoftPinObserveInterval = 15 * time.Minute
+
 // A cloud observation is deliberately separate from the last common bytes
 // in the copy journal. The pair retains pending cloud work across restart;
 // advancing this cursor does not mark a local file current or acknowledge a
@@ -167,7 +171,7 @@ func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p
 	if err != nil && !errors.Is(err, unix.ENOENT) {
 		return err
 	}
-	wait := time.Minute
+	retry := microsoftPinObserveInterval
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -190,21 +194,32 @@ func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p
 				})
 			}
 			if err == nil {
-				previous, wait = next, time.Minute
+				previous = next
 			}
 		}
-		if err != nil && !errors.Is(err, errMicrosoftPinIncomplete) && !errors.Is(err, context.DeadlineExceeded) {
+		delay, nextRetry := microsoftPinObserveDelay(err, retry)
+		if delay == 0 {
 			return err
 		}
-		timer := time.NewTimer(wait)
+		retry = nextRetry
+		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
 			return ctx.Err()
 		case <-timer.C:
 		}
-		if err != nil {
-			wait = min(2*wait, 30*time.Minute)
-		}
+	}
+}
+
+func microsoftPinObserveDelay(err error, retry time.Duration) (delay, nextRetry time.Duration) {
+	switch {
+	case err == nil:
+		return microsoftPinObserveInterval, microsoftPinObserveInterval
+	case errors.Is(err, errMicrosoftPinIncomplete), errors.Is(err, context.DeadlineExceeded),
+		errors.Is(err, errMicrosoftPinRoom), errors.Is(err, unix.EDQUOT), errors.Is(err, unix.ENOSPC):
+		return retry, min(2*retry, 30*time.Minute)
+	default:
+		return 0, 0
 	}
 }
