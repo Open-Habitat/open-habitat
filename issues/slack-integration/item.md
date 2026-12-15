@@ -7,7 +7,7 @@ status: open
 priority: normal
 provenance: chat
 source_ref: chat:open-habitat-dev/2026-12-11/slack
-preparation: ready
+preparation: pending
 lane: slack
 ---
 

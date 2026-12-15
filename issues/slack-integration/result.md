@@ -392,6 +392,40 @@ on the host that ran it; nothing from there is in the repository.
 8. **No extra seed channels**: not possible within the plan's scopes, and the
    scope set was not widened for a spike.
 
+## Implementation: pasted read-only token (15 December 2026 decision)
+
+Settings → Data for agents → Slack verifies a pasted User OAuth Token, shows
+its workspace and Slack user IDs, and saves only after confirmation and another
+verification. The agent can list channels and DMs, read history and threads,
+and search using the token's supported read scopes. Disconnect confirms local
+cutoff; the person revokes the token separately at Slack. This issue stays open:
+posting, one-click OAuth, and the live workspace check are not implemented here.
+
+### Decisions for later review
+
+- Use the existing Settings gateway and iron static-key boundary, not the
+  earlier OAuth manager lifecycle. Reuse the manifest, workspace-ID validation
+  and `SlackReadScopes()`; registering an app secret with Habitat is unnecessary.
+- Use one generation-specific sentinel per subject and workspace. A confirmed
+  reload and daemon handoff are separate steps. An uncertain handoff is shown
+  as unconfirmed; a failed disconnect retains nonsecret retry metadata without
+  restoring the credential on restart.
+- The credential CLI is for a trusted client outside the agent account. It
+  writes through the existing authenticated Settings endpoint with protected
+  input, not through the agent's same-UID socket. Native Pi tools use the
+  sentinel-only daemon read surface and fixed Slack Web API routes; no new
+  service or systemd unit is required.
+
+### What to try on a host with iron
+
+1. Install the internal app from `docs/slack-app-manifest.json`. Copy the
+   **User OAuth Token** from **OAuth & Permissions** into Habitat's Slack card;
+   verify and confirm the workspace and Slack user IDs.
+2. In a new conversation, ask the agent to list channels and DMs, find a known
+   message, and read its thread. Disconnect and repeat a read in that same
+   conversation; it should be unavailable. Revoke the token in Slack separately
+   if it should stop working at Slack too.
+
 ## Sources
 
 - Slack MCP server overview: https://docs.slack.dev/ai/slack-mcp-server/
