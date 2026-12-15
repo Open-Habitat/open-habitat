@@ -28,12 +28,14 @@ A person who works repeatedly on a Microsoft folder needs real files even with t
 - Show copying, pending work, truthful two-way status and Sana recovery actions. Stop only after pending writes are verified, then keep or remove the local copy as chosen. Never delete in Microsoft.
 - Deliver schema and generated bindings, the service-row UI and agent guidance. Run the ADR’s first-cut test plan, including concurrent edits, offline restart, quota failure and both stop outcomes. If commit-time protection fails, bring the evidence back before shipping.
 
-## Remaining after the private catalog lifecycle
+## Remaining after the private quote and observation cut
 
-- Use the installed quota policy and a server-owned browser choice store. A fitting child gets a fresh quote and its own confirmation; a retired or invalidated private stage still needs an explicit recovery action before a new pin can take its place. Keep the experiment hidden until the service row and its recovery paths are complete.
-- Build the supervised polling loop on the private delta batch reader. Persist the cursor only with durable outcomes or pending work; rescan against saved common versions on expiry or uncertain ancestry. Apply cloud changes only to clean copies, preserve edits to existing items separately, and upload only new local files with fail-on-conflict creation and durable read-back. Add bounded retry timing and truthful status.
+The private catalog can read installed quota policy without falling back to filesystem space after a failed required-quota read. Fitting-child choices are opaque, expiring and connection-scoped; selecting a child re-reads its metadata and yields a separate confirmation. After a private copy publishes, the supervised job can checkpoint a bounded cloud observation with its cursor, independently of the copy journal's common versions. Cursor expiry and uncertain ancestry trigger a full read; neither a failed poll nor a successful observation acknowledges a file transfer. There is still no production activation or settings control.
+
+- Wire server-owned folder navigation, the quota policy and quote lifecycle when the full experiment is ready. Give retired or invalidated stages an explicit recovery action before a new pin can start for the same connection.
+- Reconcile cloud observations and a bounded local scan against saved common versions. Add crash-safe downloads for clean copies, preserve edits to existing items separately, and upload only new local files with fail-on-conflict creation and durable read-back. Handle Graph retry timing and surface pending work and recovery accurately.
 - Implement stop-keep and stop-remove with final verification and no cloud delete. Add contracts and generated bindings, the default-off Kortissa switch and Finnish/English Sana states, agent guidance, and the on/off desktop and phone journeys.
-- Verified on-demand fetch receipts and reuse, plus a real quota-exhaustion probe, remain outstanding. Keep existing cloud-file replacement disabled until the separate final-commit proof on both services; this round uses no live Microsoft account.
+- Verified on-demand fetch receipts and reuse, plus a real quota-exhaustion probe, remain outstanding. Keep existing cloud-file replacement disabled until the separate final-commit proof on both services. The private quote and observation cut used synthetic Graph only.
 
 ## Decisions
 
