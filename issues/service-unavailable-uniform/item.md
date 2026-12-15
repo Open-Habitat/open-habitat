@@ -1,14 +1,14 @@
 ---
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-15
 type: improvement
 reporter: conductor
 status: open
 priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/service-unavailable-uniform
-lane: unlaned
-preparation: pending
+lane: service-unavailable-uniform
+preparation: ready
 ---
 
 # One way to show that an external service is not answering

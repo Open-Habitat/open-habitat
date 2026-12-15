@@ -1,12 +1,12 @@
 ---
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-15
 type: task
 reporter: jari
 status: open
 priority: normal
-lane: unlaned
-preparation: pending
+lane: proto-copy-to-clipboard
+preparation: ready
 ---
 
 # Prototype: the agent hands the person text to copy
