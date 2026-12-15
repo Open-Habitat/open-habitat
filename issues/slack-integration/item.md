@@ -1,14 +1,14 @@
 ---
 created: 2026-12-11
-updated: 2026-12-12
+updated: 2026-12-15
 type: feature
 reporter: jari
 status: open
 priority: normal
 provenance: chat
 source_ref: chat:open-habitat-dev/2026-12-11/slack
-preparation: pending
-lane: unlaned
+preparation: ready
+lane: slack
 ---
 
 # Slack integration: the agent reads the person's Slack and posts in their name
@@ -33,6 +33,10 @@ Open before scheduling:
 ### 2026-12-12T09:12:01Z · @jari
 
 (via conductor) 12.12.2026 triage: accepted for implementation; the first part (spike on the lab workspace) starts once the maintainer has changed the Slack workspace settings, so preparation stays pending until then.
+
+### 2026-12-15T08:20:41Z · @maintainer
+
+Start implementation now without waiting for the remaining live MCP spike. Use the verified Web API route where needed. First deliver operator configuration and connection/grant handling, then the read tools, guarded posting and settings experience. No real workspace changes or live posts.
 
 ## Investigation
 
