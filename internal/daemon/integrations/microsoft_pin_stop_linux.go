@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -186,7 +187,7 @@ func microsoftPinWriteStop(state int, name string, mode microsoftPinStopMode) er
 }
 
 func (m *microsoft) microsoftPinFinishStop(ctx context.Context, env Env, key string, p microsoftPinConfirmation,
-	mode microsoftPinStopMode, policy microsoftPinQuotaPolicy, home, state int) error {
+	mode microsoftPinStopMode, policy microsoftPinQuotaPolicy, home, state int, report func(error, *microsoftPinPassSummary)) error {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
 	j, err := microsoftPinReadJournal(state)
@@ -242,7 +243,9 @@ func (m *microsoft) microsoftPinFinishStop(ctx context.Context, env Env, key str
 	if err := microsoftPinDrainStop(ctx, state, live, j, obs, anchored, space, create, download); err != nil {
 		return err
 	}
-	if err := microsoftPinVerifyStop(ctx, state, live, j); err != nil {
+	var summary microsoftPinPassSummary
+	if err := microsoftPinVerifyStop(ctx, state, live, j, &summary); err != nil {
+		report(err, &summary)
 		return err
 	}
 	if err := ctx.Err(); err != nil {
@@ -303,7 +306,7 @@ func microsoftPinSettleStop(ctx context.Context, state, live int, j microsoftPin
 	return err
 }
 
-func microsoftPinVerifyStop(ctx context.Context, state, live int, j microsoftPinCopyJournal) error {
+func microsoftPinVerifyStop(ctx context.Context, state, live int, j microsoftPinCopyJournal, summary *microsoftPinPassSummary) error {
 	if len(j.Entries) != len(j.Digests) {
 		return errMicrosoftPinLocal
 	}
@@ -323,11 +326,6 @@ func microsoftPinVerifyStop(ctx context.Context, state, live int, j microsoftPin
 	if err != nil {
 		return err
 	}
-	for _, copy := range retained {
-		if copy.Changed {
-			return errMicrosoftPinStopPending
-		}
-	}
 	common, err := microsoftPinCommonFiles(state, j, entries)
 	if err != nil {
 		return err
@@ -336,21 +334,31 @@ func microsoftPinVerifyStop(ctx context.Context, state, live int, j microsoftPin
 	if err != nil {
 		return err
 	}
-	if len(local.Blocked) != 0 {
-		return errMicrosoftPinStopPending
+	pending := make(map[string]string)
+	for _, p := range local.Blocked {
+		pending[p] = "blocked"
 	}
 	// A cloud-only change is not a pending local upload, nor is a local
 	// unlink. The question is whether every remaining local file is still
 	// the last common bytes or the exact bytes accepted in a create receipt.
 	for _, c := range common {
 		if file, exists := local.Files[c.entry.Path]; exists {
-			if file != (microsoftPinLocalFile{c.entry.Size, c.digest}) {
-				return errMicrosoftPinStopPending
+			if file != (microsoftPinLocalFile{c.entry.Size, c.digest}) && pending[c.entry.Path] == "" {
+				pending[c.entry.Path] = "local_edit"
 			}
 			delete(local.Files, c.entry.Path)
 		}
 	}
-	if len(local.Files) != 0 {
+	for p := range local.Files {
+		if pending[p] == "" {
+			pending[p] = "local_only"
+			if path.Dir(p) != "." {
+				pending[p] = "local_only_tree"
+			}
+		}
+	}
+	*summary = microsoftPinSummarizePending(pending, retained)
+	if summary.Pending != 0 || summary.Separate != 0 {
 		return errMicrosoftPinStopPending
 	}
 	return nil

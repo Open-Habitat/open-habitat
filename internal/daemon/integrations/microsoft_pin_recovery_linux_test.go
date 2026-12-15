@@ -107,6 +107,22 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 	if view, err := c.microsoftPinLifecycle(key); err != nil || view.Phase != "none" {
 		t.Fatalf("slot not released: %+v, %v", view, err)
 	}
+	// The next daemon has never seen the archive response.
+	restarted := New(Env{Home: f.home}, nil, nil)
+	restarted.pinPolicy = microsoftPinSharedDisk
+	if archives, err := restarted.listMicrosoftPinArchives(key); err != nil || archives.More || len(archives.Items) != 1 || archives.Items[0].Directory != archive {
+		t.Fatalf("archive not rediscovered: %+v, %v", archives, err)
+	}
+	if err := os.WriteFile(filepath.Join(f.home, strings.TrimPrefix(archive, "~/"), microsoftPinDetached), []byte("unreadable confirmation"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if archives, err := restarted.listMicrosoftPinArchives(key); err != nil || len(archives.Items) != 1 || archives.Items[0] != (microsoftPinArchiveView{Directory: archive}) {
+		t.Fatalf("unreadable metadata hid the recovery directory: %+v, %v", archives, err)
+	}
+	other := "other@example.test~00000000-0000-4000-8000-0000000000bb"
+	if archives, err := restarted.listMicrosoftPinArchives(other); err != nil || len(archives.Items) != 0 {
+		t.Fatalf("archive listed under another connection: %+v, %v", archives, err)
+	}
 	live := filepath.Join(f.dest, j.Entries[1].Path)
 	if err := os.WriteFile(live, []byte("kept edit"), 0600); err != nil {
 		t.Fatal(err)
@@ -149,13 +165,20 @@ func TestMicrosoftPinArchiveInvalidatedStage(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	job := &microsoftPinJob{cancel: func() {}, done: make(chan struct{}), copied: make(chan struct{}), err: errMicrosoftPinChanged}
-	close(job.done)
+	if err := microsoftPinSaveCopyIssue(state, "space"); err != nil {
+		t.Fatal(err)
+	}
 	c := New(Env{Home: f.home}, nil, nil)
 	c.pinPolicy = microsoftPinSharedDisk
-	c.pinJobs = map[string]*microsoftPinJob{f.quote.key: job}
 	view, err := c.microsoftPinLifecycle(f.quote.key)
-	if err != nil || view.Phase != "invalidated" || !view.Archive {
+	if err != nil || view.Phase != "waiting" || view.Issue != "space" {
+		t.Fatalf("copy issue lost after restart: %+v, %v", view, err)
+	}
+	if err := microsoftPinSaveCopyIssue(state, "changed"); err != nil {
+		t.Fatal(err)
+	}
+	view, err = c.microsoftPinLifecycle(f.quote.key)
+	if err != nil || view.Phase != "invalidated" || view.Issue != "changed" || !view.Archive {
 		t.Fatalf("invalidated view: %+v, %v", view, err)
 	}
 	archive, err := c.archiveMicrosoftPin(t.Context(), f.quote.key, view.Transaction)

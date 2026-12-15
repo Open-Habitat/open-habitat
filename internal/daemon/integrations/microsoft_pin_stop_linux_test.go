@@ -46,7 +46,7 @@ func TestMicrosoftPinStopVerification(t *testing.T) {
 			if tc.edit != nil {
 				tc.edit(t, f, j.Entries[1].Path)
 			}
-			if err := microsoftPinVerifyStop(t.Context(), state, live, j); !errors.Is(err, tc.want) {
+			if err := microsoftPinVerifyStop(t.Context(), state, live, j, &microsoftPinPassSummary{}); !errors.Is(err, tc.want) {
 				t.Fatalf("verification: %v, want %v", err, tc.want)
 			}
 		})
@@ -79,7 +79,7 @@ func TestMicrosoftPinStopDrainsMoreThanOneBatch(t *testing.T) {
 	if err != nil || created != files {
 		t.Fatalf("verified creates: %d of %d (%v)", created, files, err)
 	}
-	if err := microsoftPinVerifyStop(t.Context(), state, live, j); err != nil {
+	if err := microsoftPinVerifyStop(t.Context(), state, live, j, &microsoftPinPassSummary{}); err != nil {
 		t.Fatal("stop remained pending after all creates were verified", err)
 	}
 }
@@ -130,7 +130,7 @@ func TestMicrosoftPinStopCompletion(t *testing.T) {
 				t.Fatalf("could not resume detached stop: %v", err)
 			}
 			m := &microsoft{} // No adapter or credentials: completion is local only.
-			if err := m.microsoftPinFinishStop(t.Context(), Env{}, f.quote.key, p, test.mode, microsoftPinSharedDisk, home, state); err != nil {
+			if err := m.microsoftPinFinishStop(t.Context(), Env{}, f.quote.key, p, test.mode, microsoftPinSharedDisk, home, state, func(error, *microsoftPinPassSummary) {}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := opened.WriteString("late edit"); err != nil {

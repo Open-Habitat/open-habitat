@@ -15,7 +15,7 @@ import (
 )
 
 func TestMicrosoftPinCatalogRestartAndRemoval(t *testing.T) {
-	for _, name := range []string{"restart", "remove-account", "stop-keep", "stop-remove", "stop-restart", "stop-disconnect"} {
+	for _, name := range []string{"restart", "remove-account", "stop-keep", "stop-remove", "stop-restart", "stop-disconnect", "stop-readback", "poll-readback"} {
 		remove := name == "remove-account"
 		t.Run(name, func(t *testing.T) {
 			env := microsoftEnv(t)
@@ -47,7 +47,11 @@ pin-inventory)
     echo "$$" > "$HOME/stop-blocked"
     exec sleep 300
   fi
-  printf '%s\n' '{"state":"ok","local_account_id":"`+testObjectID+`","root_id":"root","delta_link":"https://graph.microsoft.com/v1.0/drives/drive/root/delta?token=finished","records":[{"id":"root","kind":2},{"id":"selected","parent_id":"root","kind":2},{"id":"first","parent_id":"selected","kind":1,"name":"A.txt","etag":"v1","size":3},{"id":"second","parent_id":"selected","kind":1,"name":"B.txt","etag":"v1","size":3}]}' ;;
+  extra=''
+  if [ -e "$HOME/visible-in-inventory" ]; then
+    extra=',{"id":"created","parent_id":"selected","kind":1,"name":"New.txt","etag":"v1","size":3}'
+  fi
+  printf '%s\n' '{"state":"ok","local_account_id":"`+testObjectID+`","root_id":"root","delta_link":"https://graph.microsoft.com/v1.0/drives/drive/root/delta?token=finished","records":[{"id":"root","kind":2},{"id":"selected","parent_id":"root","kind":2},{"id":"first","parent_id":"selected","kind":1,"name":"A.txt","etag":"v1","size":3},{"id":"second","parent_id":"selected","kind":1,"name":"B.txt","etag":"v1","size":3}'"$extra"']}' ;;
 pin-download)
   IFS= read -r request
   printf 'READY\n'
@@ -76,7 +80,12 @@ pin-create)
   printf 'COMMIT\n'
   IFS= read -r go
   [ "$go" = GO ]
+  if [ -e "$HOME/block-create" ]; then
+    : > "$HOME/create-blocked"
+    while [ -e "$HOME/block-create" ]; do sleep 0.1; done
+  fi
   (set -C; : > "$HOME/created")
+  [ ! -e "$HOME/drop-create-reply" ] || exit 1
   printf '%s\nOK\n' '{"id":"created","etag":"v1"}' ;;
 *) exit 1 ;;
 esac
@@ -260,7 +269,45 @@ esac
 				}
 				return
 			}
-			if name == "stop-keep" || name == "stop-remove" {
+			if name == "poll-readback" {
+				stop()
+				put(filepath.Join("cloud", q.destination, "New.txt"), "xyz", 0600)
+				put("block-create", "", 0600)
+				put("drop-create-reply", "", 0600)
+				c, _ = start(syntheticMicrosoft(t, address, ""), microsoftPinSharedDisk)
+				microsoftPinEventually(t, func() bool {
+					_, err := os.Stat(filepath.Join(env.Home, "create-blocked"))
+					return err == nil
+				})
+				inFlight, err := c.microsoftPinLifecycle(key)
+				if err != nil || !inFlight.Uncertain || inFlight.CanCheck {
+					t.Fatalf("normal upload offered read-back: %+v, %v", inFlight, err)
+				}
+				if err := c.checkMicrosoftPinWrite(t.Context(), key, view.Transaction); !errors.Is(err, errMicrosoftPinIncomplete) {
+					t.Fatal("read-back interrupted a running upload", err)
+				}
+				if err := os.Remove(filepath.Join(env.Home, "block-create")); err != nil {
+					t.Fatal(err)
+				}
+				microsoftPinEventually(t, func() bool {
+					v, err := c.microsoftPinLifecycle(key)
+					return err == nil && v.CanCheck
+				})
+				put("visible-in-inventory", "", 0600)
+				if err := c.checkMicrosoftPinWrite(t.Context(), key, view.Transaction); err != nil {
+					t.Fatal(err)
+				}
+				microsoftPinEventually(t, func() bool {
+					v, err := c.microsoftPinLifecycle(key)
+					return err == nil && v.Phase == "published" && !v.Uncertain && !v.Checking
+				})
+				ops, err := os.ReadFile(filepath.Join(env.Home, "pin-ops"))
+				if err != nil || strings.Count(string(ops), "pin-create\n") != 1 {
+					t.Fatalf("expected the original create only: %s (%v)", ops, err)
+				}
+				return
+			}
+			if name == "stop-keep" || name == "stop-remove" || name == "stop-readback" {
 				mode, firstMode := microsoftPinStopKeep, microsoftPinStopRemove
 				if name == "stop-remove" {
 					mode, firstMode = microsoftPinStopRemove, microsoftPinStopKeep
@@ -281,6 +328,52 @@ esac
 						return nil
 					}
 				}
+				if name == "stop-readback" {
+					put("drop-create-reply", "", 0600)
+					put(filepath.Join("cloud", q.destination, "New.txt"), "xyz", 0600)
+					if err := finish(mode); !errors.Is(err, errMicrosoftPinCreateUncertain) {
+						t.Fatal("lost reply did not pause stopping", err)
+					}
+					check := func(want error) {
+						t.Helper()
+						if err := c.checkMicrosoftPinWrite(t.Context(), key, view.Transaction); err != nil {
+							t.Fatal(err)
+						}
+						c.write.Lock()
+						checkJob := c.pinJobs[key]
+						c.write.Unlock()
+						select {
+						case <-checkJob.done:
+							if !errors.Is(checkJob.err, want) {
+								t.Fatalf("read-back: %v, want %v", checkJob.err, want)
+							}
+						case <-time.After(5 * time.Second):
+							t.Fatal("read-back did not return")
+						}
+					}
+					if err := c.checkMicrosoftPinWrite(t.Context(), key, microsoftPinChoiceToken()); !errors.Is(err, errMicrosoftPinChanged) {
+						t.Fatal("stale read-back command was not refused", err)
+					}
+					check(errMicrosoftPinCreateUncertain) // not yet visible
+					put("visible-in-inventory", "", 0600)
+					check(nil)
+					if err := c.checkMicrosoftPinWrite(t.Context(), key, view.Transaction); err != nil {
+						t.Fatal("retry after the check already finished", err)
+					}
+					paused, err := c.microsoftPinLifecycle(key)
+					if err != nil || paused.Uncertain || paused.CanCheck || paused.Phase != "stopping" || paused.Issue != "pending" {
+						t.Fatalf("verified check did not leave stop paused: %+v, %v", paused, err)
+					}
+					microsoftPinTestAssertBytes(t, filepath.Join(dest, "New.txt"), "xyz")
+					if err := finish(mode); err != nil {
+						t.Fatal("verified stop could not finish", err)
+					}
+					ops, err := os.ReadFile(filepath.Join(env.Home, "pin-ops"))
+					if err != nil || strings.Count(string(ops), "pin-create\n") != 1 {
+						t.Fatalf("read-back replayed a write: %s (%v)", ops, err)
+					}
+					return
+				}
 				// Empty local uploads are deliberately held. Stop cannot
 				// report success or remove the tree while one is pending.
 				held := filepath.Join(dest, "Held.txt")
@@ -289,6 +382,17 @@ esac
 				put(filepath.Join("cloud", q.destination, "New.txt"), "xyz", 0600)
 				if err := finish(firstMode); !errors.Is(err, errMicrosoftPinStopPending) {
 					t.Fatal("stopped without verifying the held file", err)
+				}
+				saved, err := c.microsoftPinLifecycle(key)
+				if err != nil || saved.Phase != "stopping" || saved.ObservedAt.IsZero() || !saved.ObservedAt.After(saved.LastPass) {
+					t.Fatalf("missing paused stop observation: %+v, %v", saved, err)
+				}
+				var pendingEdit bool
+				for _, file := range saved.PendingFiles {
+					pendingEdit = pendingEdit || file.Path == "A.txt" && file.Reason == "local_edit"
+				}
+				if !pendingEdit {
+					t.Fatalf("stop-only edit was not reported: %+v", saved.PendingFiles)
 				}
 				if _, err := os.Stat(filepath.Join(state, microsoftPinConfirmed)); err != nil {
 					t.Fatal("pending stop detached", err)

@@ -14,7 +14,7 @@ const target =
   "/api/v1/integrations/microsoft-pin?account=person%40work.example.test~00000000-0000-4000-8000-0000000000aa";
 
 for (const width of [1440, 390]) {
-  test(`@a11y Microsoft folder pin is opt-in and can stop with keep at ${width}px`, async ({
+  test(`@a11y Microsoft folder pin is opt-in and recovers at ${width}px`, async ({
     page,
   }, testInfo) => {
     test.setTimeout(60_000);
@@ -132,11 +132,14 @@ for (const width of [1440, 390]) {
       name: fi ? "Jatka kopiointia…" : "Resume copy…",
     });
     await expect(resume).toBeVisible();
-    if (fi) await page.getByTestId("navigation-open").click();
-    await page.getByTestId("account-menu-trigger").click();
-    await page.getByTestId("menu-explain").click();
-    if (fi)
-      await page.locator('[data-testid="close-navigation"]:visible').click();
+    const enterExplain = async () => {
+      if (fi) await page.getByTestId("navigation-open").click();
+      await page.getByTestId("account-menu-trigger").click();
+      await page.getByTestId("menu-explain").click();
+      if (fi)
+        await page.locator('[data-testid="close-navigation"]:visible').click();
+    };
+    await enterExplain();
     const explain = page.getByTestId("explain-card");
     await resume.hover();
     await expect(explain).toHaveAttribute("data-card", "FP04");
@@ -165,16 +168,97 @@ for (const width of [1440, 390]) {
       .destination;
     expect(path).toMatch(/^~\/cloud\//);
 
+    // Exercise the UI states separately from the native lost-write test.
+    // The intercepted response supplies synthetic pending details only.
+    const pinAPI = "**/api/v1/integrations/microsoft-pin*";
+    let checked = false;
+    await page.route(pinAPI, async (route) => {
+      if (route.request().method() === "POST") {
+        expect(route.request().postDataJSON()).toMatchObject({
+          action: "check_write",
+          transaction: expect.stringMatching(/^[0-9a-f]{32}$/),
+        });
+        checked = true;
+        await route.fulfill({
+          json: { schema_version: 1, action: "check_write" },
+        });
+        return;
+      }
+      const response = await route.fetch();
+      const body = await response.json();
+      Object.assign(body.result, {
+        uncertain: true,
+        can_check: !checked,
+        checking: checked,
+        separate: 1,
+        separate_files: [{ path: "Draft.txt", name: "retained-example" }],
+        recovery_directory: "~/.example-recovery",
+      });
+      await route.fulfill({ response, json: body });
+    });
+    await pin
+      .getByText(
+        fi ? "Tiedostot viime tarkistuksessa" : "Files at the last check",
+        { exact: true },
+      )
+      .click();
+    const recover = pin.getByText(
+      fi ? "Ota muokkaukset talteen…" : "Recover edits…",
+      { exact: true },
+    );
+    await recover.click();
+    await expect(
+      pin.getByText("~/.example-recovery/retained-example", { exact: true }),
+    ).toBeVisible();
+    const check = pin.getByRole("button", {
+      name: fi ? "Tarkista pilvestä…" : "Check the cloud…",
+    });
+    await enterExplain();
+    await recover.hover();
+    await expect(explain).toHaveAttribute("data-card", "FP07");
+    await capture("explain-recover", '[data-testid="explain-card"]');
+    await check.hover();
+    await expect(explain).toHaveAttribute("data-card", "FP05");
+    await capture("explain-check", '[data-testid="explain-card"]');
+    await check.click();
+    const checkDialog = page.getByTestId("microsoft-pin-check-dialog");
+    const confirmCheck = checkDialog.getByRole("button", {
+      name: fi ? "Tarkista pilvestä" : "Check the cloud",
+      exact: true,
+    });
+    await confirmCheck.click();
+    await expect(checkDialog).toBeVisible();
+    expect(checked).toBe(false);
+    await expect(explain).toHaveAttribute("data-card", "FP08");
+    await capture("explain-check-confirm", '[data-testid="explain-card"]');
+    await page.keyboard.press("Escape");
+    await expect(checkDialog).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("explain-bar")).toHaveCount(0);
+    await check.click();
+    await capture("check-write", '[data-testid="microsoft-pin-check-dialog"]');
+    await confirmCheck.click();
+    await expect.poll(() => checked).toBe(true);
+    await expect(checkDialog).toHaveCount(0);
+    await expect(pin.locator('[data-service-status="handling"]')).toBeVisible();
+    await page.unroute(pinAPI);
+
     await pin.getByRole("button", { name: fi ? "Lopeta…" : "Stop…" }).click();
     const stop = page.getByTestId("microsoft-pin-stop-dialog");
     await expect(
       stop.getByRole("heading", { name: "Project files" }),
     ).toBeVisible();
-    await expect(
-      stop.getByRole("radio", {
-        name: fi ? /Jätä tiedostot/ : /Keep the files/,
-      }),
-    ).toBeChecked();
+    const keep = stop.getByRole("radio", {
+      name: fi ? /Jätä tiedostot/ : /Keep the files/,
+    });
+    await expect(keep).toBeChecked();
+    if (fi) {
+      await keep.focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(
+        stop.getByRole("radio", { name: /Siirrä paikallinen kopio sivuun/ }),
+      ).toBeChecked();
+    }
     await capture("stop", '[data-testid="microsoft-pin-stop-dialog"]');
     await stop
       .getByRole("button", {
@@ -185,6 +269,60 @@ for (const width of [1440, 390]) {
       fi ? "Synkronointi lopetettu" : "Sync stopped",
       { timeout: 20_000 },
     );
-    await expect(pin.getByText(path, { exact: true })).toBeVisible();
+    const stoppedPath = (await (await page.request.get(target)).json()).result
+      .destination as string;
+    if (fi) expect(stoppedPath).toMatch(/-stopped-[a-f0-9]+$/);
+    else expect(stoppedPath).toBe(path);
+    await expect(pin.getByText(stoppedPath, { exact: true })).toBeVisible();
+    // Commit the real archive, but lose the browser reply. Reloading must
+    // discover the path without replaying the archive request.
+    let archivedPath: string | undefined;
+    await page.route(pinAPI, async (route) => {
+      if (
+        route.request().method() !== "POST" ||
+        route.request().postDataJSON().action !== "archive"
+      ) {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      archivedPath = (await response.json()).result;
+      await route.abort();
+    });
+    await pin
+      .getByRole("button", { name: fi ? "Arkistoi…" : "Archive…" })
+      .click();
+    await page
+      .getByRole("button", {
+        name: fi ? "Arkistoi synkronoinnin tiedot" : "Archive sync records",
+      })
+      .click();
+    await expect.poll(() => archivedPath).toMatch(/^~\/.+\/archive-/);
+    await page.reload();
+    const archives = pin.getByRole("button", {
+      name: fi ? "Arkistot…" : "Archives…",
+    });
+    await enterExplain();
+    await archives.hover();
+    await expect(explain).toHaveAttribute("data-card", "FP06");
+    await capture("explain-archives", '[data-testid="explain-card"]');
+    await archives.click();
+    const list = page.getByTestId("microsoft-pin-archives-dialog");
+    await expect(list).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(list).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("explain-bar")).toHaveCount(0);
+    await archives.click();
+    if (!archivedPath) throw new Error("Archive was not committed");
+    await expect(list.getByText(archivedPath, { exact: true })).toBeVisible();
+    if (fi)
+      await expect(list.getByText(stoppedPath, { exact: true })).toBeVisible();
+    const archiveAccess = await new AxeBuilder({ page })
+      .include('[data-testid="microsoft-pin-archives-dialog"]')
+      .analyze();
+    expect(archiveAccess.violations).toEqual([]);
+    await capture("archives", '[data-testid="microsoft-pin-archives-dialog"]');
   });
 }

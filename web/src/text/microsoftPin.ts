@@ -42,6 +42,23 @@ export const microsoftPinText = catalog(
       "Arkistoi synkronoinnin tiedot ja palautettavat kopiot. Voit sen jälkeen valita uuden kansion.",
     archiveConfirm: "Arkistoi synkronoinnin tiedot",
     archived: "Arkisto palvelimella",
+    archives: "Arkistot…",
+    archivesTitle: "Arkistoidut kansiot",
+    archivesEmpty: "Tälle yhteydelle ei löytynyt arkistoituja kansioita.",
+    archivesMore: "Kaikkia arkistoja ei näytetä tässä.",
+    stoppedCopy: "Sivuun siirretty kansio",
+    checkWrite: "Tarkista pilvestä…",
+    checkWriteConfirm: "Tarkista pilvestä",
+    checkWriteHelp:
+      "Habitat lukee pilvessä olevan tiedoston ja vertaa sisältöä lähetettyyn versioon. Tarkistus ei lähetä tiedostoa uudelleen eikä jatka keskeytynyttä lopetusta.",
+    checkingWrite: "Tarkistetaan, tallentuiko tiedosto pilveen…",
+    recover: "Ota muokkaukset talteen…",
+    recoverSteps:
+      "Sulje tiedostoa muokkaavat ohjelmat. Siirrä alla oleva erillinen tiedosto palvelimella kansioon, jota ei synkronoida. Nimeä se siellä niin, että tunnistat sen. Älä siirrä sitä takaisin synkronoitavaan kansioon.",
+    recoverStop:
+      "Jos lopetus jäi kesken, yritä sitä uudelleen siirtämisen jälkeen.",
+    recoverLocal:
+      "Ota muokkauksesi talteen siirtämällä tiedosto kansioon, jota ei synkronoida. Yritä sitten lopetusta uudelleen.",
     loading: "Tarkistetaan…",
     copying: "Kopioidaan…",
     waiting: "Kopiointi odottaa",
@@ -52,8 +69,6 @@ export const microsoftPinText = catalog(
     resumeHelp:
       "Jo kopioidut tiedostot tarkistetaan ja käytetään uudelleen. Jos kansio on muuttunut Microsoftissa, valitse se uudelleen.",
     fileDetails: "Tiedostot viime tarkistuksessa",
-    separateHelp:
-      "Voit ottaa erillisen version talteen kopioimalla sen toiseen kansioon palvelimella.",
     moreFiles: (n: string) => `Muita tiedostoja, joita ei näytetä tässä: ${n}`,
     reasons: {
       blocked: "Nimi tai tiedostotyyppi estää käsittelyn.",
@@ -135,6 +150,22 @@ export const microsoftPinText = catalog(
       "Archive the sync records and recoverable copies. You can then choose a new folder.",
     archiveConfirm: "Archive sync records",
     archived: "Archive on the server",
+    archives: "Archives…",
+    archivesTitle: "Archived folders",
+    archivesEmpty: "No archived folders were found for this connection.",
+    archivesMore: "Not all archives are shown here.",
+    stoppedCopy: "Folder moved out of use",
+    checkWrite: "Check the cloud…",
+    checkWriteConfirm: "Check the cloud",
+    checkWriteHelp:
+      "Habitat reads the cloud file and compares its contents with the version it sent. This check won’t resend the file or resume a paused stop.",
+    checkingWrite: "Checking whether the file was saved to the cloud…",
+    recover: "Recover edits…",
+    recoverSteps:
+      "Close any apps editing the file. Move the separate file below to a folder on the server that isn’t synced. Give it a name you’ll recognize. Don’t move it back into the synced folder.",
+    recoverStop: "If stopping was paused, try stopping again after the move.",
+    recoverLocal:
+      "Keep your edits by moving the file to a folder that isn’t synced. Then try stopping again.",
     loading: "Checking…",
     copying: "Copying…",
     waiting: "Copy waiting",
@@ -145,8 +176,6 @@ export const microsoftPinText = catalog(
     resumeHelp:
       "Files already copied are checked and reused. If the folder has changed in Microsoft, you’ll need to select it again.",
     fileDetails: "Files at the last check",
-    separateHelp:
-      "To recover a separate version, copy it to another folder on the server.",
     moreFiles: (n: string) => `Other files not shown here: ${n}`,
     reasons: {
       blocked: "The name or file type prevents syncing.",

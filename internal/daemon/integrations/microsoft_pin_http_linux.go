@@ -105,8 +105,10 @@ func (in microsoftPinRequest) validAction() bool {
 		return in.Mode == nil && in.Transaction == nil && token
 	case "stop":
 		return in.Choice == nil && transaction && in.Mode != nil && in.Mode.valid()
-	case "archive", "resume_copy":
+	case "archive", "resume_copy", "check_write":
 		return in.Mode == nil && in.Choice == nil && transaction
+	case "archives":
+		return in.Mode == nil && in.Choice == nil && in.Transaction == nil
 	}
 	return false
 }
@@ -134,6 +136,10 @@ func (c *Catalog) microsoftPinReply(w http.ResponseWriter, r *http.Request, in m
 		out, err = c.archiveMicrosoftPin(ctx, key, *in.Transaction)
 	case "resume_copy":
 		err = c.retryMicrosoftPinCopy(ctx, key, *in.Transaction)
+	case "check_write":
+		err = c.checkMicrosoftPinWrite(ctx, key, *in.Transaction)
+	case "archives":
+		out, err = c.listMicrosoftPinArchives(key)
 	case "status":
 		out, err = c.microsoftPinLifecycle(key)
 	}

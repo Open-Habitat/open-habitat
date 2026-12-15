@@ -3,6 +3,8 @@ package integrations
 import (
 	"context"
 	"errors"
+	"io"
+	"os"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -16,6 +18,8 @@ type microsoftPinLifecycleView struct {
 	Folder      string                    `json:"folder,omitempty"`
 	Archive     bool                      `json:"archive"`
 	Uncertain   bool                      `json:"uncertain"`
+	Checking    bool                      `json:"checking,omitempty"`
+	CanCheck    bool                      `json:"can_check,omitempty"`
 	Issue       string                    `json:"issue,omitempty"`
 	LastPass    time.Time                 `json:"last_pass,omitzero"`
 	ObservedAt  time.Time                 `json:"observed_at,omitzero"`
@@ -166,7 +170,7 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 			}
 			unix.Close(published)
 			view.Phase = "published"
-		case errors.Is(jobErr, errMicrosoftPinChanged):
+		case errors.Is(jobErr, errMicrosoftPinChanged) || microsoftPinSavedCopyIssue(state) == "changed":
 			view.Phase, view.Archive = "invalidated", true
 		default:
 			view.Phase = "waiting"
@@ -180,6 +184,9 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 		if terminal {
 			view.Issue = microsoftPinStatusIssue(jobErr)
 		}
+	}
+	if (view.Phase == "waiting" || view.Phase == "invalidated") && view.Issue == "" {
+		view.Issue = microsoftPinSavedCopyIssue(state)
 	}
 	if (view.Phase == "published" || view.Phase == "stopping") && view.microsoftPinPassSummary == nil {
 		record, err := microsoftPinReadStatus(state, p.Transaction)
@@ -199,7 +206,10 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 	if !view.Uncertain && !errors.Is(err, unix.ENOENT) {
 		return view, err
 	}
-	if view.Phase == "stopping" && job == nil {
+	view.Checking = job != nil && job.checking.Load()
+	view.CanCheck = view.Uncertain && !view.Checking && (view.Phase == "published" || view.Phase == "stopping") &&
+		(job == nil || terminal || !job.busy.Load())
+	if view.Phase == "stopping" && view.Issue == "" && (job == nil || terminal) {
 		// A refused conflicting stop leaves the saved choice intact but
 		// deliberately does not execute it. The browser can retry it.
 		view.Issue = "pending"
@@ -211,6 +221,41 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 		view.Transaction = p.Transaction
 	}
 	return view, nil
+}
+
+const microsoftPinCopyIssueFile = "copy-issue"
+
+func microsoftPinSavedCopyIssue(state int) string {
+	f, err := microsoftPinReadAt(state, microsoftPinCopyIssueFile)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, 32))
+	if err == nil {
+		switch issue := string(b); issue {
+		case "changed", "connection", "space", "pending", "retry", "attention":
+			return issue
+		}
+	}
+	return ""
+}
+
+func microsoftPinSaveCopyIssue(state int, issue string) error {
+	const next = "copy-issue-next"
+	if err := microsoftPinUnlinkPrivate(state, next); err != nil {
+		return err
+	}
+	if err := microsoftPinLinkComplete(state, next, func(f *os.File) error {
+		_, err := f.WriteString(issue)
+		return err
+	}); err != nil {
+		return err
+	}
+	if err := unix.Renameat(state, next, state, microsoftPinCopyIssueFile); err != nil {
+		return err
+	}
+	return unix.Fsync(state)
 }
 
 func (v *microsoftPinLifecycleView) useStatusRecord(record microsoftPinStatusRecord) {

@@ -138,6 +138,8 @@ type microsoftPinJob struct {
 	err      error
 	health   atomic.Pointer[microsoftPinHealth]
 	progress atomic.Pointer[microsoftPinCopyProgress]
+	checking atomic.Bool
+	busy     atomic.Bool // a pass and an explicit check cannot both claim the next turn
 }
 
 // A file counts only after staging has verified it. The entire folder
@@ -150,6 +152,23 @@ type microsoftPinCopyProgress struct {
 type microsoftPinHealth struct {
 	issue  string
 	record microsoftPinStatusRecord
+}
+
+// Give an explicit check a chance to take over only between passes. Both
+// the timer and the browser claim this exact idle turn before proceeding.
+func (job *microsoftPinJob) waitPoll(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	job.busy.Store(false)
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		if !job.busy.CompareAndSwap(false, true) {
+			return context.Canceled // a check is taking over the lease
+		}
+		return ctx.Err()
+	}
 }
 
 func (job *microsoftPinJob) recordPass(state int, transaction string, err error, summary *microsoftPinPassSummary) {
@@ -287,14 +306,21 @@ func (c *Catalog) microsoftPinLoginRunning() bool {
 }
 
 func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed microsoftPinConfirmation, home, state int) {
+	c.launchMicrosoftPinJob(m, account, confirmed, home, state, false)
+}
+
+func (c *Catalog) launchMicrosoftPinJob(m *microsoft, account string, confirmed microsoftPinConfirmation, home, state int, readBack bool) {
 	ctx, cancel := context.WithCancel(c.pinContext)
 	job := &microsoftPinJob{cancel: cancel, done: make(chan struct{}), copied: make(chan struct{})}
 	if c.pinJobs == nil {
 		c.pinJobs = make(map[string]*microsoftPinJob)
 	}
+	job.busy.Store(true)
+	job.checking.Store(readBack)
 	c.pinJobs[account] = job
 	go func() {
 		defer close(job.done)
+		defer job.checking.Store(false)
 		defer cancel()
 		defer unix.Close(home)
 		defer unix.Close(state)
@@ -303,12 +329,31 @@ func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed mic
 			job.err = err
 			return
 		}
+		report := func(passErr error, summary *microsoftPinPassSummary) {
+			job.recordPass(state, confirmed.Transaction, passErr, summary)
+		}
+		if readBack {
+			close(job.copied)
+			job.err = m.microsoftPinReadBack(ctx, c.env, account, confirmed, home, state)
+			report(job.err, nil)
+			job.checking.Store(false)
+			// Checking a write is not consent to retry a paused stop or
+			// begin a new upload. Restore the ordinary poll cadence only.
+			if mode == "" {
+				delay := microsoftPinDelayAtLeast(job.err, microsoftPinObserveInterval)
+				job.err = job.waitPoll(ctx, delay)
+				if job.err == nil {
+					job.err = m.microsoftPinPoll(ctx, c.env, account, confirmed, c.pinPolicy, home, state, job)
+				}
+			}
+			return
+		}
 		// Interrupted reads can be retried without a new confirmation.
 		// A changed snapshot, invalid grant, uncertain write or insufficient
 		// space needs attention; never loop over those or discard local work.
 		for wait := time.Minute; ; wait = min(2*wait, 30*time.Minute) {
 			if mode != "" {
-				job.err = m.microsoftPinFinishStop(ctx, c.env, account, confirmed, mode, c.pinPolicy, home, state)
+				job.err = m.microsoftPinFinishStop(ctx, c.env, account, confirmed, mode, c.pinPolicy, home, state, report)
 			} else {
 				job.progress.Store(nil)
 				job.err = m.microsoftPinInitialCopy(ctx, c.env, account, confirmed, c.pinPolicy, home, state, func(staged, total int) {
@@ -316,17 +361,18 @@ func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed mic
 				})
 				if job.err == nil {
 					close(job.copied)
-					job.err = m.microsoftPinPoll(ctx, c.env, account, confirmed, c.pinPolicy, home, state, func(passErr error, summary *microsoftPinPassSummary) {
-						job.recordPass(state, confirmed.Transaction, passErr, summary)
-					})
+					job.err = m.microsoftPinPoll(ctx, c.env, account, confirmed, c.pinPolicy, home, state, job)
 					return
 				}
 			}
 			if job.err != nil {
-				job.health.Store(&microsoftPinHealth{issue: microsoftPinStatusIssue(job.err)})
+				report(job.err, nil)
 			}
 			if job.err == nil || ctx.Err() != nil || errors.Is(job.err, errMicrosoftPinCreateUncertain) ||
 				(!errors.Is(job.err, errMicrosoftPinIncomplete) && !errors.Is(job.err, context.DeadlineExceeded)) {
+				if mode == "" && job.err != nil && ctx.Err() == nil {
+					job.err = errors.Join(job.err, microsoftPinSaveCopyIssue(state, microsoftPinStatusIssue(job.err)))
+				}
 				return
 			}
 			timer := time.NewTimer(microsoftPinDelayAtLeast(job.err, wait))
@@ -381,7 +427,7 @@ func (c *Catalog) resumeMicrosoftPin(m *microsoft, account string) {
 		return
 	}
 	p, err := microsoftPinWorkConfirmation(state)
-	if err != nil || unix.Fsync(state) != nil {
+	if err != nil || microsoftPinSavedCopyIssue(state) == "changed" || unix.Fsync(state) != nil {
 		unix.Close(state)
 		unix.Close(home)
 		return

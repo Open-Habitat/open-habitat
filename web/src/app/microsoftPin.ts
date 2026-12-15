@@ -38,6 +38,8 @@ export type PinStatus = {
   stop_mode?: StopMode;
   archive: boolean;
   uncertain: boolean;
+  can_check?: boolean;
+  checking?: boolean;
   issue?: PinIssue;
   last_pass?: string;
   observed_at?: string;
@@ -76,11 +78,17 @@ export type PinOffer = {
 };
 export type StopMode = "keep" | "remove";
 
+export type PinArchives = {
+  items: { directory: string; folder?: string; stopped_copy?: string }[];
+  more: boolean;
+};
+
 type PinWrite =
   | { action: "browse"; choice?: string }
   | { action: "quote" | "quote_child" | "confirm"; choice: string }
   | { action: "stop"; mode: StopMode; transaction: string }
-  | { action: "archive" | "resume_copy"; transaction: string };
+  | { action: "archive" | "resume_copy" | "check_write"; transaction: string }
+  | { action: "archives" };
 type Results = {
   status: PinStatus;
   browse: PinPage;
@@ -90,6 +98,8 @@ type Results = {
   resume_copy: undefined;
   stop: undefined;
   archive: string;
+  archives: PinArchives;
+  check_write: undefined;
 };
 
 async function pinRequest<A extends keyof Results>(

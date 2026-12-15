@@ -2488,6 +2488,26 @@ const fi = {
       lead: "Avaa kesken jääneen kopioinnin jatkamisvalinnan.",
       know: "Valmiit tiedostot tarkistetaan, eikä niitä tarvitse ladata uudelleen.",
     },
+    FP05: {
+      name: "Tarkista pilvestä…",
+      lead: "Avaa epävarman lähetyksen tarkistus.",
+      know: "Tarkistus vertaa pilvitiedostoa lähetettyyn versioon. Se ei lähetä tiedostoa uudelleen.",
+    },
+    FP06: {
+      name: "Arkistot…",
+      lead: "Näe tämän yhteyden arkistoidut kansiot palvelimella.",
+      know: "Näet polut myös silloin, kun arkistoinnin kuittaus ei tullut perille.",
+    },
+    FP07: {
+      name: "Ota muokkaukset talteen…",
+      lead: "Näyttää erillisten tiedostojen polut ja ohjeen niiden siirtämiseen talteen.",
+      know: "Ohjeen avaaminen ei siirrä tiedostoja.",
+    },
+    FP08: {
+      name: "Tarkista pilvestä",
+      lead: "Tarkista, löytyykö lähetetty versio pilvestä.",
+      know: "Jos sisältöä ei voida vahvistaa, lähetyksen tulos jää epävarmaksi.",
+    },
     M80: {
       name: "Kirjautuminen Trelloon",
       lead: "Aloittaa kirjautumisen tai viimeistelee sen liittämälläsi paluuosoitteella.",
@@ -5262,6 +5282,26 @@ export const explainModeText = catalog(
         name: "Resume copy…",
         lead: "Open the option to resume the interrupted copy.",
         know: "Files already copied are checked instead of downloaded again.",
+      },
+      FP05: {
+        name: "Check the cloud…",
+        lead: "Open the check for an upload with an unknown outcome.",
+        know: "The check compares the cloud file with the version sent. It won’t resend the file.",
+      },
+      FP06: {
+        name: "Archives…",
+        lead: "Find this connection’s archived folders on the server.",
+        know: "The paths are shown even if you didn’t get a reply when you archived the folder.",
+      },
+      FP07: {
+        name: "Recover edits…",
+        lead: "See the paths to separate files and how to move them somewhere safe.",
+        know: "Opening the instructions doesn’t move any files.",
+      },
+      FP08: {
+        name: "Check the cloud",
+        lead: "Check whether the version sent is in the cloud.",
+        know: "If the content can’t be verified, the upload outcome stays unknown.",
       },
       M80: {
         name: "Trello sign-in",

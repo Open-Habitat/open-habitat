@@ -17,12 +17,16 @@
   flex-wrap: wrap;
 }
 .ig-pin-browser ul,
-.ig-pin-cost ul {
+.ig-pin-cost ul,
+.ig-pin-archives {
   display: grid;
   gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.ig-pin-archives h3 {
+  margin: 0;
 }
 .ig-pin-flow button {
   max-width: 100%;

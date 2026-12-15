@@ -8,6 +8,7 @@ import {
 } from "react-aria-components";
 import { Refused, syncedTime } from "../app/integrations";
 import {
+  type PinArchives,
   type PinIssue,
   type PinOffer,
   type PinPage,
@@ -26,8 +27,11 @@ import { ServiceFailureRow } from "./ServiceFailureRow";
 import "./MicrosoftPin.css";
 
 type PinDialogIntent =
-  | { kind: "add" }
-  | (({ kind: "stop"; mode?: StopMode } | { kind: "archive" | "resume" }) & {
+  | { kind: "add" | "archives" }
+  | ((
+      | { kind: "stop"; mode?: StopMode }
+      | { kind: "archive" | "resume" | "check" }
+    ) & {
       transaction: string;
       destination?: string;
       folder?: string;
@@ -54,12 +58,24 @@ function pinError(error: unknown): PinIssue {
   return "attention";
 }
 
-function PinFailure({ issue, words }: { issue: PinIssue; words: Words }) {
+function PinFailure({
+  issue,
+  words,
+  detail,
+  action,
+}: {
+  issue: PinIssue;
+  words: Words;
+  detail?: PinIssue;
+  action?: ReactNode;
+}) {
   return (
     <ServiceFailureRow
       announce="status"
       status={issue === "uncertain" ? "uncertain" : "waiting"}
       message={words.faults[issue]}
+      detail={detail && words.faults[detail]}
+      action={action}
     />
   );
 }
@@ -77,7 +93,8 @@ function pinState(words: Words, view?: PinStatus): string {
       ? words.current
       : words.published;
   }
-  if (view.phase === "stopping" && view.issue) return words.stopPaused;
+  if (view.phase === "stopping" && (view.issue || view.checking))
+    return words.stopPaused;
   return words[view.phase];
 }
 
@@ -206,7 +223,46 @@ export function MicrosoftPin({
             )}
           </div>
         )}
-        {issue && <PinFailure issue={issue} words={words} />}
+        {!readError && view?.checking ? (
+          <ServiceFailureRow
+            status="handling"
+            announce="status"
+            message={words.checkingWrite}
+          />
+        ) : (
+          issue && (
+            <PinFailure
+              issue={issue}
+              words={words}
+              detail={
+                issue === "uncertain" && view?.issue !== issue
+                  ? view?.issue
+                  : undefined
+              }
+              action={
+                !readError &&
+                view?.can_check &&
+                view.transaction && (
+                  <ControlButton
+                    size="row"
+                    variant="quiet"
+                    data-explain="microsoft-pin-check"
+                    onPress={() => {
+                      if (view.transaction)
+                        setDialog({
+                          kind: "check",
+                          transaction: view.transaction,
+                          folder: view.folder,
+                        });
+                    }}
+                  >
+                    {words.checkWrite}
+                  </ControlButton>
+                )
+              }
+            />
+          )
+        )}
         {recovery && (
           <p className="ig-meta">
             {words.archived}: <code className="ig-pin-path">{recovery}</code>
@@ -254,6 +310,7 @@ export function MicrosoftPin({
               </ControlButton>
             )}
             {view?.transaction &&
+              !view.checking &&
               (view.phase === "published" ||
                 (view.phase === "stopping" && issue)) && (
                 <ControlButton
@@ -290,6 +347,16 @@ export function MicrosoftPin({
                 data-explain="microsoft-pin"
               >
                 {words.archive}
+              </ControlButton>
+            )}
+            {view && (
+              <ControlButton
+                size="row"
+                variant="quiet"
+                onPress={() => setDialog({ kind: "archives" })}
+                data-explain="microsoft-pin-archives"
+              >
+                {words.archives}
               </ControlButton>
             )}
           </>
@@ -332,6 +399,9 @@ function PinDetails({ view, words }: { view: PinStatus; words: Words }) {
             <li key={file.path}>
               <code className="ig-pin-path">{file.path}</code>
               <div>{words.reasons[file.reason]}</div>
+              {view.phase === "stopping" && file.reason === "local_edit" && (
+                <div>{words.recoverLocal}</div>
+              )}
             </li>
           ))}
         </ul>
@@ -341,8 +411,9 @@ function PinDetails({ view, words }: { view: PinStatus; words: Words }) {
           status="info"
           message={words.noReplace}
           detail={
-            <>
-              <div>{words.separateHelp}</div>
+            <details data-explain="microsoft-pin-recover">
+              <summary>{words.recover}</summary>
+              <p>{words.recoverSteps}</p>
               <ul>
                 {separate.map((file) => (
                   <li key={file.name}>
@@ -353,7 +424,8 @@ function PinDetails({ view, words }: { view: PinStatus; words: Words }) {
                   </li>
                 ))}
               </ul>
-            </>
+              {view.phase === "stopping" && <p>{words.recoverStop}</p>}
+            </details>
           }
         />
       )}
@@ -381,6 +453,7 @@ function PinDialog({
 }) {
   const { kind } = intent;
   const [page, setPage] = useState<PinPage>();
+  const [archives, setArchives] = useState<PinArchives>();
   const [trail, setTrail] = useState<string[]>([]);
   const [offer, setOffer] = useState<{ name: string; quote: PinOffer }>();
   const [mode, setMode] = useState<StopMode>(
@@ -434,10 +507,20 @@ function PinDialog({
     });
   // Initial discovery is explicit (opening this dialog), never a page-level
   // inventory scan. Abort on unmount or a session change.
-  const initial = useRef(browse);
+  const listArchives = () =>
+    void send(async (signal) => {
+      const next = await writePin(account, csrf, signal, {
+        action: "archives",
+      });
+      if (!signal.aborted) setArchives(next);
+    });
+  const initial = useRef(() =>
+    kind === "archives" ? listArchives() : browse(),
+  );
   useEffect(() => {
     let start: ReturnType<typeof setTimeout> | undefined;
-    if (kind === "add") start = setTimeout(() => initial.current(), 0);
+    if (kind === "add" || kind === "archives")
+      start = setTimeout(() => initial.current(), 0);
     return () => {
       clearTimeout(start);
       request.current?.abort();
@@ -466,7 +549,11 @@ function PinDialog({
         ? words.stopConfirm
         : kind === "resume"
           ? words.resume
-          : words.archiveConfirm;
+          : kind === "archives"
+            ? words.archivesTitle
+            : kind === "check"
+              ? words.checkWriteConfirm
+              : words.archiveConfirm;
   let content: ReactNode;
   let submit: ReactNode;
   if (kind === "add") {
@@ -603,8 +690,55 @@ function PinDialog({
         {words.stopConfirm}
       </ControlButton>
     );
-  } else {
-    content = <p>{kind === "resume" ? words.resumeHelp : words.archiveHelp}</p>;
+  } else if (kind === "archives") {
+    content = archives && (
+      <>
+        {archives.items.length ? (
+          <ul className="ig-pin-archives">
+            {archives.items.map((item) => (
+              <li key={item.directory}>
+                {item.folder && <h3 className="ig-pin-path">{item.folder}</h3>}
+                <div>
+                  {words.archived}:{" "}
+                  <code className="ig-pin-path">{item.directory}</code>
+                </div>
+                {item.stopped_copy && (
+                  <div>
+                    {words.stoppedCopy}:{" "}
+                    <code className="ig-pin-path">{item.stopped_copy}</code>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          !archives.more && <p>{words.archivesEmpty}</p>
+        )}
+        {archives.more && <p>{words.archivesMore}</p>}
+      </>
+    );
+    if (error)
+      submit = (
+        <ControlButton
+          size="page"
+          variant="quiet"
+          isDisabled={busy}
+          onPress={listArchives}
+          data-explain="microsoft-pin-archives"
+        >
+          {words.retry}
+        </ControlButton>
+      );
+  } else if (kind === "check" || kind === "resume" || kind === "archive") {
+    content = (
+      <p>
+        {kind === "resume"
+          ? words.resumeHelp
+          : kind === "check"
+            ? words.checkWriteHelp
+            : words.archiveHelp}
+      </p>
+    );
     submit = (
       <ControlButton
         size="page"
@@ -613,14 +747,27 @@ function PinDialog({
         onPress={() =>
           finish((signal) =>
             writePin(account, csrf, signal, {
-              action: kind === "resume" ? "resume_copy" : "archive",
+              action:
+                kind === "resume"
+                  ? "resume_copy"
+                  : kind === "check"
+                    ? "check_write"
+                    : "archive",
               transaction: intent.transaction,
             }),
           )
         }
-        data-explain="microsoft-pin-confirm"
+        data-explain={
+          kind === "check"
+            ? "microsoft-pin-check-confirm"
+            : "microsoft-pin-confirm"
+        }
       >
-        {kind === "resume" ? words.resume : words.archiveConfirm}
+        {kind === "resume"
+          ? words.resume
+          : kind === "check"
+            ? words.checkWriteConfirm
+            : words.archiveConfirm}
       </ControlButton>
     );
   }
@@ -641,10 +788,10 @@ function PinDialog({
         >
           <div className="ig-flow ig-pin-flow">
             <Heading slot="title">{title}</Heading>
-            {intent.kind !== "add" && intent.folder && (
+            {"folder" in intent && intent.folder && (
               <h3 className="ig-pin-path">{intent.folder}</h3>
             )}
-            {intent.kind !== "add" && intent.destination && (
+            {"destination" in intent && intent.destination && (
               <code className="ig-pin-path">{intent.destination}</code>
             )}
             {content}
@@ -664,7 +811,7 @@ function PinDialog({
                 onPress={onClose}
                 data-explain="microsoft-pin-browse"
               >
-                {words.cancel}
+                {kind === "archives" ? words.close : words.cancel}
               </ControlButton>
               {submit}
             </div>

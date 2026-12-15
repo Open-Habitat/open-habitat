@@ -40,7 +40,6 @@ type microsoftPinSeparateFile struct {
 }
 
 func microsoftPinSummarize(observed microsoftPinObservation, local microsoftPinLocalTree, common map[string]microsoftPinCommonFile, retained []microsoftPinRetained) microsoftPinPassSummary {
-	summary := microsoftPinPassSummary{complete: true}
 	pending := make(map[string]string)
 	for _, p := range local.Blocked {
 		pending[p] = "blocked"
@@ -82,7 +81,11 @@ func microsoftPinSummarize(observed microsoftPinObservation, local microsoftPinL
 			pending[p] = "local_only"
 		}
 	}
-	summary.Pending = len(pending)
+	return microsoftPinSummarizePending(pending, retained)
+}
+
+func microsoftPinSummarizePending(pending map[string]string, retained []microsoftPinRetained) microsoftPinPassSummary {
+	summary := microsoftPinPassSummary{complete: true, Pending: len(pending)}
 	paths := make([]string, 0, len(pending))
 	for p := range pending {
 		if len(p) <= 1024 && utf8.ValidString(p) {

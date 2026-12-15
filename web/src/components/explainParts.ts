@@ -1085,6 +1085,22 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-explain="microsoft-pin-resume"]',
     opens: true,
   },
+  FP05: {
+    kind: "nav",
+    sel: '[data-explain="microsoft-pin-check"]',
+    opens: true,
+  },
+  FP06: {
+    kind: "nav",
+    sel: '[data-explain="microsoft-pin-archives"]',
+    opens: true,
+  },
+  FP07: {
+    kind: "nav",
+    sel: '[data-explain="microsoft-pin-recover"] > summary',
+    opens: true,
+  },
+  FP08: { kind: "once", sel: '[data-explain="microsoft-pin-check-confirm"]' },
   M25: {
     kind: "info",
     sel: '[data-testid="version-value"], [data-testid="bundle-state"]',
@@ -1098,6 +1114,7 @@ export const parts: Record<CardId, Part> = {
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "FP03",
+  "FP08",
   "Y28",
   "Y29",
   "Y30",
