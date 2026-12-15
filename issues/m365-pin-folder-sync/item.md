@@ -21,12 +21,19 @@ collision: [internal/daemon/integrations/microsoft_linux.go, runtime/profiles/in
 
 A person who works repeatedly on a Microsoft folder needs real files even with the browser closed. Today edits to on-demand downloads stay local, and a path alone cannot tell an agent which version is safe to upload.
 
-Wait for Jari’s approval of [ADR 0048](../../docs/decisions/adr-0048-microsoft-folder-pinning.md) before implementation. This follows `m365-pin-folders`. Use [Kortissa, direction 1](../../design-system/prototypes/rounds/2026-12-15-kiinnitys-asetuksissa-ap9tpt/NOTES.md) and its add and stop dialogs, not a new sign-in step.
+[ADR 0048](../../docs/decisions/adr-0048-microsoft-folder-pinning.md) is accepted. This follows `m365-pin-folders`. Use [Kortissa, direction 1](../../design-system/prototypes/rounds/2026-12-15-kiinnitys-asetuksissa-ap9tpt/NOTES.md) and its add and stop dialogs, not a new sign-in step.
 
 - Prove conditional writes at commit on both services before enabling replacements. Implement the approved same-UID adapter and catalog lifecycle, fetch receipts and crash-safe reconciliation for one folder per connection. Never sync a legacy root twice.
 - Show size, reuse, destination and home room before confirmation. Offer fitting subfolders. Move verified downloads without refetching; let the person keep edits separate or push against the reviewed cloud version.
 - Show copying, pending work, truthful two-way status and Sana recovery actions. Stop only after pending writes are verified, then keep or remove the local copy as chosen. Never delete in Microsoft.
 - Deliver schema and generated bindings, the service-row UI and agent guidance. Run the ADR’s first-cut test plan, including concurrent edits, offline restart, quota failure and both stop outcomes. If commit-time protection fails, bring the evidence back before shipping.
+
+## Remaining after the private catalog lifecycle
+
+- Use the installed quota policy and a server-owned browser choice store. A fitting child gets a fresh quote and its own confirmation; a retired or invalidated private stage still needs an explicit recovery action before a new pin can take its place. Keep the experiment hidden until the service row and its recovery paths are complete.
+- Build the supervised polling loop on the private delta batch reader. Persist the cursor only with durable outcomes or pending work; rescan against saved common versions on expiry or uncertain ancestry. Apply cloud changes only to clean copies, preserve edits to existing items separately, and upload only new local files with fail-on-conflict creation and durable read-back. Add bounded retry timing and truthful status.
+- Implement stop-keep and stop-remove with final verification and no cloud delete. Add contracts and generated bindings, the default-off Kortissa switch and Finnish/English Sana states, agent guidance, and the on/off desktop and phone journeys.
+- Verified on-demand fetch receipts and reuse, plus a real quota-exhaustion probe, remain outstanding. Keep existing cloud-file replacement disabled until the separate final-commit proof on both services; this round uses no live Microsoft account.
 
 ## Decisions
 
