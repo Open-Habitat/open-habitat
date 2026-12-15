@@ -123,6 +123,9 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+.ah-trash-blocks .ah-service-failure {
+  align-self: stretch;
+}
 .ah-trash-how {
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);

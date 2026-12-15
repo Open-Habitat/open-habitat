@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AddMachineDialog,
+  type MachineProblem,
   OwnMachinesPage,
   type Wizard,
   type WizardStep,
 } from "../components/OwnMachines";
 import { Button } from "../components/Primitives";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import type { SSHConfigState } from "../components/SSHConfigMachines";
 import { liveText } from "../i18n";
 import { ownMachinesText } from "../text/ownMachines";
@@ -39,7 +41,7 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
   const [checks, setChecks] = useState<Record<string, Check>>({});
   const [checking, setChecking] = useState<string>();
   const [removed, setRemoved] = useState<{ name: string; os?: string }>();
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<MachineProblem>();
   const [busy, setBusy] = useState(false);
   const [configChecks, setConfigChecks] = useState<
     Record<string, ConfigCheckResult>
@@ -95,8 +97,12 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
   /** One request; the reply is the whole page again. A lost reply is never
    * sent again: the page reads what is on the account instead. */
   const send = useCallback(
-    async (body: OwnMachinesRequest) => {
-      if (!csrf) return { ok: false as const, message: txt.signInAgain };
+    async (
+      body: OwnMachinesRequest,
+    ): Promise<
+      { ok: true; reply: Data } | { ok: false; problem: MachineProblem }
+    > => {
+      if (!csrf) return { ok: false, problem: { message: txt.signInAgain } };
       // An opening/poll read made before this write cannot replace its reply.
       pendingRead.current?.abort();
       let response: Response | undefined;
@@ -115,14 +121,19 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
         setRefresh((n) => n + 1);
         if (outcome.kind === "refused")
           return {
-            ok: false as const,
-            message: ownMachinesRefusal(outcome.code),
+            ok: false,
+            problem: { message: ownMachinesRefusal(outcome.code) },
           };
         if (outcome.kind === "login")
-          return { ok: false as const, message: txt.signInAgain };
+          return { ok: false, problem: { message: txt.signInAgain } };
+        const check = ["check", "recheck", "config_check"].includes(
+          body.action,
+        );
         return {
-          ok: false as const,
-          message: txt.uncertain,
+          ok: false,
+          problem: check
+            ? { status: "info", message: txt.checkUnread }
+            : { status: "uncertain", message: txt.uncertain },
         };
       }
     },
@@ -137,11 +148,11 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
     after?: (reply: Data) => void,
   ) => {
     setBusy(true);
-    setNotice("");
+    setNotice(undefined);
     const r = await send(body);
     setBusy(false);
     if (r.ok) after?.(r.reply);
-    else setNotice(r.message);
+    else setNotice(r.problem);
   };
 
   const wizardActions = {
@@ -150,7 +161,7 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
       const r = await send({ action: "connect" });
       patch({
         busy: undefined,
-        error: r.ok ? undefined : r.message,
+        error: r.ok ? undefined : r.problem,
         ...(r.ok && r.reply.tailscale.state === "on" ? { step: 2 } : {}),
       });
     },
@@ -173,7 +184,7 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
         patch(
           r.ok
             ? { busy: undefined, grant: r.reply.grant }
-            : { busy: undefined, error: r.message, step: 3 },
+            : { busy: undefined, error: r.problem, step: 3 },
         );
         return;
       }
@@ -192,7 +203,7 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
         patch(
           r.ok
             ? { busy: undefined, grant: r.reply.grant }
-            : { busy: undefined, error: r.message },
+            : { busy: undefined, error: r.problem },
         );
       }
     },
@@ -211,7 +222,7 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
       patch(
         r.ok
           ? { busy: undefined, check: r.reply.check }
-          : { busy: undefined, error: r.message },
+          : { busy: undefined, error: r.problem },
       );
     },
     save: async () => {
@@ -241,7 +252,7 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
       patch(
         r.ok
           ? { busy: undefined, check: r.reply.check, step: 4 }
-          : { busy: undefined, error: r.message },
+          : { busy: undefined, error: r.problem },
       );
     },
     mismatch: () => patch({ mismatch: true }),
@@ -275,19 +286,19 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
         w
           ? r.ok
             ? { ...w, busy: undefined, grant: r.reply.grant }
-            : { ...w, busy: undefined, error: r.message }
+            : { ...w, busy: undefined, error: r.problem }
           : w,
       );
     },
     recheck: async (machine: string) => {
       setChecking(machine);
-      setNotice("");
+      setNotice(undefined);
       const r = await send({ action: "recheck", machine });
       setChecking(undefined);
       if (r.ok && r.reply.check) {
         const c = r.reply.check;
         setChecks((now) => ({ ...now, [machine]: c }));
-      } else if (!r.ok) setNotice(r.message);
+      } else if (!r.ok) setNotice(r.problem);
     },
     remove: (machine: string) => {
       // The machine leaves the page with the reply; its line's command
@@ -321,13 +332,13 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
     unhide: (alias: string) => void page({ action: "config_unhide", alias }),
     check: async (alias: string) => {
       setConfigChecking(alias);
-      setNotice("");
+      setNotice(undefined);
       const r = await send({ action: "config_check", alias });
       setConfigChecking(undefined);
       if (r.ok && r.reply.config_check) {
         const c = r.reply.config_check;
         setConfigChecks((now) => ({ ...now, [alias]: c.result }));
-      } else if (!r.ok) setNotice(r.message);
+      } else if (!r.ok) setNotice(r.problem);
     },
   };
   const config: SSHConfigState | undefined = data?.ssh_config
@@ -342,11 +353,12 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
 
   if (!data)
     return error ? (
-      <div className="s-stack">
-        <p role="alert" data-testid="own-machines-error">
-          {txt.readFailed}
-        </p>
-        <span>
+      <ServiceFailureRow
+        status="waiting"
+        announce="alert"
+        data-testid="own-machines-error"
+        message={txt.readFailed}
+        action={
           <Button
             data-testid="own-machines-retry"
             size="row"
@@ -354,8 +366,8 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
             variant="secondary"
             onPress={() => setRefresh((n) => n + 1)}
           />
-        </span>
-      </div>
+        }
+      />
     ) : (
       <p className="s-desc" data-testid="own-machines-loading">
         {txt.reading}

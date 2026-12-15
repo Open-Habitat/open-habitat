@@ -344,24 +344,6 @@
 .ah-bg-check[data-tone="run"] {
   color: var(--ah-accent-ink);
 }
-.ah-bg-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  margin: 4px 4px 6px;
-  padding: 6px 10px;
-  border-radius: var(--ah-r-md);
-  background: var(--ah-surface-2);
-  font-size: var(--ah-size-meta);
-  line-height: 1.45;
-  color: var(--ah-ink-2);
-}
-.ah-bg-note svg {
-  width: 14px;
-  height: 14px;
-  flex: none;
-}
 .ah-bg-repo {
   display: inline-flex;
   align-items: center;

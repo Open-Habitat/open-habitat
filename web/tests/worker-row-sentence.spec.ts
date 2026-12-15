@@ -217,7 +217,10 @@ test("@worker-row-sentence @a11y each row says its work by default and the worke
     row(page, "Vanhan rajapinnan poisto").getByTestId("spinoff-pr"),
   ).toHaveCount(0);
   // gh said nothing for one worker Git answered for: one panel note.
-  await expect(strip(page).getByTestId("spinoff-work-note")).toHaveCount(1);
+  const prNote = strip(page).getByTestId("spinoff-work-note");
+  await expect(prNote).toHaveCount(1);
+  await expect(prNote).toHaveAttribute("data-service-status", "info");
+  await expect(prNote).toContainText("Tiedoksi");
   // A landed worker's work is in its source branch: no facts.
   const fold = strip(page)
     .getByRole("button")
@@ -238,6 +241,8 @@ test("@worker-row-sentence @a11y each row says its work by default and the worke
   // The sentence wraps on a phone instead of pushing the panel sideways.
   await page.setViewportSize({ width: 390, height: 844 });
   const panel = strip(page).getByRole("tabpanel");
+  await expect(prNote).toBeVisible();
+  await expect(prNote).toHaveAttribute("data-service-status", "info");
   expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   );

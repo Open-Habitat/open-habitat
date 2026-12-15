@@ -147,11 +147,23 @@ test("@workspace-trash delete, undo, restore, purge and empty from the UI", asyn
   ).toBe(204);
   await page.reload();
   await openWorkspace(page, "kokeilu-wasm");
+  expect(
+    (await page.request.get("/fixture/taskfleet?status=none")).status(),
+  ).toBe(204);
   await page
     .getByRole("button")
     .and(page.getByTestId("delete-workspace"))
     .click();
   await expect(dialog(page).getByRole("heading")).toBeVisible();
+  const guard = dialog(page).locator("[data-service-status=waiting]");
+  await expect(guard).toContainText("Taskfleetin ajoja ei voitu lukea.");
+  expect((await guard.boundingBox())?.width).toBeGreaterThan(200);
+  await expect(dialog(page).getByTestId("purge-workspace")).toHaveCount(0);
+  expect(
+    (await page.request.get("/fixture/taskfleet?status=empty")).status(),
+  ).toBe(204);
+  await dialog(page).getByTestId("recheck").click();
+  await expect(guard).toHaveCount(0);
   await expect(dialog(page)).toContainText(".env");
   await expect(
     dialog(page).getByRole("button").and(page.getByTestId("trash-workspace")),

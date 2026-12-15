@@ -16,6 +16,7 @@ import {
   BrowserPhoneKeys,
   type FrameToast,
 } from "../components/ServerBrowser";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { useText } from "../i18n";
 import { serverBrowserText } from "../text/serverBrowser";
 import {
@@ -155,9 +156,12 @@ export default function BrowserViewer({
   const turn = useRef(0);
   const returning = useRef(false);
 
-  const say = useCallback((t: string, action?: FrameToast["action"]) => {
-    setToast((old) => ({ text: t, action, n: (old?.n ?? 0) + 1 }));
-  }, []);
+  const say = useCallback(
+    (text: string, action?: FrameToast["action"], notSent?: boolean) => {
+      setToast((old) => ({ text, action, notSent, n: (old?.n ?? 0) + 1 }));
+    },
+    [],
+  );
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(
@@ -426,7 +430,7 @@ export default function BrowserViewer({
       const epoch = connection.current;
       const client = rfb.current;
       if (!connected.current || !client) {
-        say(txt.toast.shortcutRefused.unavailable);
+        say(txt.toast.shortcutRefused.unavailable, undefined, true);
         return;
       }
       const send = async () => {
@@ -771,16 +775,21 @@ export default function BrowserViewer({
           <p className="sb-viewer-note">{txt.sheet.connecting}</p>
         ) : null}
         {phase === "lost" ? (
-          <div className="sb-viewer-note" role="alert">
-            <p>{txt.sheet.lost}</p>
-            <ControlButton
-              size="row"
-              data-testid="browser-viewer-retry"
-              onPress={() => setAttempt((n) => n + 1)}
-            >
-              {txt.sheet.retry}
-            </ControlButton>
-          </div>
+          <ServiceFailureRow
+            className="sb-viewer-failure"
+            status="waiting"
+            announce="alert"
+            message={txt.sheet.lost}
+            action={
+              <ControlButton
+                size="row"
+                data-testid="browser-viewer-retry"
+                onPress={() => setAttempt((n) => n + 1)}
+              >
+                {txt.sheet.retry}
+              </ControlButton>
+            }
+          />
         ) : null}
       </BrowserFrame>
     </BrowserPanel>

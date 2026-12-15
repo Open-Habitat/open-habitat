@@ -25,6 +25,7 @@ import type {
 import { ControlButton, LinkRow } from "./ControlElements";
 import { Icon } from "./Icon";
 import { relativeRecapAge } from "./RecapCard";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import "./WorkspaceTrash.css";
 import { liveText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
@@ -103,12 +104,22 @@ export function BlockerList<B extends { agent_id?: string } = DeletionBlocker>({
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: blockers have no identity of their own; the list is replaced whole.
           <li key={i} data-testid="workspace-blocker">
-            <Icon name="warning" />
+            {!text.taskfleetUnread && <Icon name="warning" />}
             <div>
-              <span>
-                <Segments parts={text.what} />
-              </span>
-              <span className="ah-trash-how">{text.how}</span>
+              {text.taskfleetUnread ? (
+                <ServiceFailureRow
+                  status="waiting"
+                  message={<Segments parts={text.what} />}
+                  detail={text.how}
+                />
+              ) : (
+                <>
+                  <span>
+                    <Segments parts={text.what} />
+                  </span>
+                  <span className="ah-trash-how">{text.how}</span>
+                </>
+              )}
               {text.command ? <CopyCommand command={text.command} /> : null}
               {action?.(b)}
               {link ? (

@@ -1,4 +1,5 @@
 import { HabitatMark } from "./HabitatMark";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { useOpenSpinoff } from "./Spinoffs";
 import "./ProcessTray.css";
 import {
@@ -688,7 +689,7 @@ export function ProcessCompletion({ event }: { event: ProcessEvent }) {
               ))}
             </ul>
           ) : event.run_ids.length ? (
-            <p>{txt.runsUnknown}</p>
+            <ServiceFailureRow status="info" message={txt.runsUnknown} />
           ) : null}
           {event.run_ids.length && event.exit_code === 2 ? (
             <p>{txt.waitTimedOut}</p>

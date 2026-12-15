@@ -89,7 +89,8 @@ const fi = {
   stopTitle: (name: string) =>
     `Pysäytä prosessi ${name}. Agentti ei saa tästä ilmoitusta.`,
   connectGitHub: "Yhdistä GitHub",
-  stale: "Tila voi olla vanhentunut.",
+  taskfleetRead:
+    "Workerien tilaa ei saatu luettua. Habitat tarkistaa sen uudelleen.",
   workersRunning: "Workerit: käynnissä",
   noWorkers: "Ei työskenteleviä workereita.",
   unavailableNote: (why: string) =>
@@ -205,7 +206,8 @@ export const backgroundStripText = catalog(fi, {
   stopTitle: (name) =>
     `Stop the process ${name}. The agent gets no notification of it.`,
   connectGitHub: "Connect GitHub",
-  stale: "The state may be out of date.",
+  taskfleetRead:
+    "Worker status could not be read. Habitat will check it again.",
   workersRunning: "Workers: running",
   noWorkers: "No workers at work.",
   unavailableNote: (why) =>

@@ -17,6 +17,7 @@ export type BlockerText = {
   what: Segment[];
   how: string;
   command?: string;
+  taskfleetUnread?: boolean;
 };
 
 const unknownChecks = new Proxy(
@@ -141,6 +142,7 @@ export function blockerText(b: DeletionBlocker): BlockerText {
       return {
         what: [b.check ? unknownChecks[b.check] : txt.checkFailed],
         how: txt.unknownHow,
+        taskfleetUnread: b.check === "taskfleet",
       };
   }
 }

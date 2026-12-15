@@ -112,12 +112,10 @@ const fi = {
       Muuten osoitteessa vastaa jokin muu kuin koneesi.
     </>
   ),
-  asleep: (name: string): ReactNode => (
-    <>
-      <b>{name} ei vastaa.</b> Kone on luultavasti unessa tai Tailscale on
-      suljettu. Agentti yrittää uudelleen, kun pyydät.
-    </>
-  ),
+  machineUnreachable: (name: string) => `Koneeseen ${name} ei saatu yhteyttä.`,
+  sshUnreachable: (name: string) => `${name} on verkossa, mutta SSH ei vastaa.`,
+  asleep:
+    "Kone voi olla unessa tai Tailscale suljettuna. Agentti yrittää uudelleen, kun pyydät.",
   gone: (name: string): ReactNode => (
     <>
       <b>{name} ei ole enää Tailscale-verkossasi.</b> Agentti ei pääse siihen,
@@ -349,8 +347,9 @@ const fi = {
   matches: "Täsmää, tallenna",
   next: "Seuraava",
   signInAgain: "Kirjaudu uudelleen.",
-  uncertain: "Tulosta ei saatu varmistettua. Tiedot luettiin uudelleen.",
-  readFailed: "Koneiden tietoja ei voitu lukea. Yritä uudelleen.",
+  uncertain: "Muutoksen tulosta ei saatu. Tarkista koneen tiedot.",
+  checkUnread: "Yhteyden tarkistuksen tulosta ei saatu.",
+  readFailed: "Koneiden tietoja ei voitu lukea.",
   retry: "Yritä uudelleen",
   reading: "Luetaan koneita…",
   unknown: "ei tiedossa",
@@ -480,12 +479,10 @@ export const ownMachinesText = catalog(fi, {
       again. Otherwise something other than your machine answers at the address.
     </>
   ),
-  asleep: (name) => (
-    <>
-      <b>{name} does not answer.</b> The machine is probably asleep or Tailscale
-      is closed. The agent tries again when you ask.
-    </>
-  ),
+  machineUnreachable: (name) => `Could not connect to ${name}.`,
+  sshUnreachable: (name) => `${name} is online, but SSH did not answer.`,
+  asleep:
+    "The machine may be asleep or Tailscale may be closed. The agent tries again when you ask.",
   gone: (name) => (
     <>
       <b>{name} is no longer in your Tailscale network.</b> The agent cannot
@@ -720,9 +717,9 @@ export const ownMachinesText = catalog(fi, {
   matches: "Matches, save",
   next: "Next",
   signInAgain: "Sign in again.",
-  uncertain:
-    "The result could not be confirmed. The information was read again.",
-  readFailed: "The machines could not be read. Try again.",
+  uncertain: "Could not confirm the change. Check the machine’s details.",
+  checkUnread: "Could not read the result of the connection check.",
+  readFailed: "Could not read the machine list.",
   retry: "Try again",
   reading: "Reading machines…",
   unknown: "unknown",

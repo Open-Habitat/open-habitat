@@ -3,12 +3,6 @@
    (server-browser-entry-points round 3, 2 Kortti) and the sheet with the
    live view (control round 1, Kehys). */
 
-.sb-error {
-  margin: 0;
-  color: var(--ah-err);
-  font-size: var(--ah-size-meta);
-}
-
 /* ---- The rail's Oma selain: a plain row like Tuotokset ---- */
 button.sb-rail-item {
   width: 100%;
@@ -490,6 +484,14 @@ button.sb-rail-item:focus-visible {
 .sb-idle span {
   flex: 1 1 14rem;
 }
+.sb-failure-toast {
+  width: min(100%, 32rem);
+  padding-inline: var(--ah-s3);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  box-shadow: var(--ah-shadow-float);
+}
 .sb-toast {
   margin: 0;
   padding: var(--ah-s1) var(--ah-s3);
@@ -568,6 +570,11 @@ button.sb-rail-item:focus-visible {
 p.sb-ime-note svg {
   width: 14px;
   height: 14px;
+}
+.sb-viewer-failure {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 32rem);
 }
 .sb-viewer-note {
   position: relative;

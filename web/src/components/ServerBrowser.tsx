@@ -19,6 +19,7 @@ import controls from "./Controls.module.css";
 import { Icon } from "./Icon";
 import { Surface } from "./Surface";
 import "./Multiplayer.css";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import "./ServerBrowser.css";
 import "./TurnChanges.css";
 import { factSeparator } from "../i18n/facts";
@@ -525,6 +526,7 @@ export type FrameAgent = "idle" | "busy" | "waits";
  * that could not be typed, or a copy the browser did not let through). */
 export type FrameToast = {
   text: string;
+  notSent?: boolean;
   action?: { label: string; run: () => void };
 };
 
@@ -924,24 +926,34 @@ export function BrowserFrame({
               </ControlButton>
             </div>
           ) : null}
-          <p
-            className="sb-toast"
-            role="status"
-            aria-live="polite"
-            data-testid="browser-toast"
-          >
-            {toast?.text ?? ""}
-            {toast?.action ? (
-              <button
-                type="button"
-                className="sb-toast-action"
-                data-testid="browser-toast-action"
-                onClick={toast.action.run}
-              >
-                {toast.action.label}
-              </button>
-            ) : null}
-          </p>
+          {toast?.notSent ? (
+            <ServiceFailureRow
+              className="sb-failure-toast"
+              status="info"
+              announce="status"
+              data-testid="browser-toast"
+              message={toast.text}
+            />
+          ) : (
+            <p
+              className="sb-toast"
+              role="status"
+              aria-live="polite"
+              data-testid="browser-toast"
+            >
+              {toast?.text ?? ""}
+              {toast?.action ? (
+                <button
+                  type="button"
+                  className="sb-toast-action"
+                  data-testid="browser-toast-action"
+                  onClick={toast.action.run}
+                >
+                  {toast.action.label}
+                </button>
+              ) : null}
+            </p>
+          )}
         </div>
       </div>
     </div>

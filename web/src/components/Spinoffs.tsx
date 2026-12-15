@@ -31,7 +31,8 @@ import { workerMark } from "./markState";
 import { AgentHeader } from "./Navigation";
 import { PiBoundary } from "./PiBlocks";
 import { Button } from "./Primitives";
-import { InlineNotice, type StatusKind } from "./Status";
+import { ServiceFailureRow } from "./ServiceFailureRow";
+import type { StatusKind } from "./Status";
 import { Surface } from "./Surface";
 import type { TimelineItem } from "./types";
 import {
@@ -548,10 +549,12 @@ export function WorkerView({
         }
       />
       {stale ? (
-        <InlineNotice
+        <ServiceFailureRow
           data-testid="worker-stale"
-          tone="warning"
-          title={txt.stale}
+          status="handling"
+          announce="status"
+          message={txt.stale}
+          detail={run ? txt.lastKnown : undefined}
         />
       ) : null}
       {full && terminal ? (
@@ -589,24 +592,16 @@ export function WorkerView({
           }}
         >
           <WorkerVoice>
-            <ConversationTimeline
-              state={
-                loading
-                  ? "loading"
-                  : feed.length || run
-                    ? "ready"
-                    : stale
-                      ? "error"
-                      : "empty"
-              }
-              items={feed}
-              emptyLabel={txt.empty}
-              onJumpToLatest={() => {}}
-              problem={{
-                title: txt.problemTitle,
-                description: txt.problem,
-              }}
-            />
+            {loading || feed.length || run || !stale ? (
+              <ConversationTimeline
+                state={
+                  loading ? "loading" : feed.length || run ? "ready" : "empty"
+                }
+                items={feed}
+                emptyLabel={txt.empty}
+                onJumpToLatest={() => {}}
+              />
+            ) : null}
           </WorkerVoice>
         </ConversationStream>
       )}

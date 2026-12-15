@@ -107,6 +107,78 @@ async function takeFromMenu(page: Page) {
   );
 }
 
+for (const width of [1280, 390]) {
+  test(`@server-browser Sana separates an unconfirmed stop from a lost viewer at ${width}px`, async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    await page.addInitScript(() => {
+      window.WebSocket = new Proxy(window.WebSocket, {
+        construct(target, args: [string | URL, string | string[] | undefined]) {
+          const socket = new target(...args);
+          if (String(args[0]).endsWith("/api/v1/browser/view"))
+            window.addEventListener(
+              "test-drop-browser-view",
+              () => socket.close(),
+              { once: true },
+            );
+          return socket;
+        },
+      });
+    });
+    await signIn(page, true);
+    await openView(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("test-drop-browser-view"));
+    });
+    const retry = button(page, "browser-viewer-retry");
+    const lost = page
+      .locator("[data-service-status=waiting]")
+      .filter({ has: retry });
+    await expect(lost).toContainText("Odottaa sinua");
+    await expect(lost).toContainText(
+      "Katseluyhteys palvelinselaimeen katkesi.",
+    );
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.evaluate(() => navigator.clipboard.writeText("example"));
+    const before = await input(page);
+    await menu(page, "browser-menu-paste");
+    const notice = page.getByTestId("browser-toast");
+    await expect(notice).toHaveAttribute("data-service-status", "info");
+    await expect(notice).toContainText("Mitään ei lähetetty");
+    expect((await notice.boundingBox())?.width).toBeGreaterThan(200);
+    expect(await input(page)).toEqual(before);
+    await retry.click();
+    await expect(page.getByTestId("browser-viewer")).toHaveAttribute(
+      "data-phase",
+      "connected",
+      { timeout: 20000 },
+    );
+    await expect(lost).toHaveCount(0);
+
+    let stops = 0;
+    await page.route("**/api/v1/browser/stop", (route) => {
+      stops++;
+      return route.abort();
+    });
+    await menu(page, "browser-stop");
+    const error = page.getByTestId("browser-error");
+    await expect(error).toHaveAttribute("data-service-status", "uncertain");
+    await expect(error).toContainText(
+      "Selaimen sulkemista ei voitu vahvistaa.",
+    );
+    await expect(error.getByRole("button")).toHaveCount(0);
+    await expect(page.getByTestId("browser-viewer")).toHaveAttribute(
+      "data-phase",
+      "connected",
+    );
+    expect(stops).toBe(1);
+  });
+}
+
 test("@server-browser is available despite a retired off choice", async ({
   page,
 }) => {

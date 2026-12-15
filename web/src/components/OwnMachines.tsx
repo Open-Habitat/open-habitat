@@ -31,6 +31,10 @@ import { factSeparator } from "../i18n/facts";
 import { ownMachinesText } from "../text/ownMachines";
 import { sshConfigMachinesText } from "../text/sshConfigMachines";
 import {
+  ServiceFailureRow,
+  type ServiceFailureStatus,
+} from "./ServiceFailureRow";
+import {
   ConfigGroup,
   ConfigMachineCards,
   type SSHConfigState,
@@ -62,7 +66,7 @@ export type Wizard = {
   busy?: "connect" | "grant" | "check" | "save";
   /** The person said the fingerprints differ. */
   mismatch?: boolean;
-  error?: string;
+  error?: MachineProblem;
 };
 
 export type OwnMachineActions = {
@@ -363,6 +367,7 @@ function MachineCard({
   busy: boolean;
 }) {
   const state = machineState(machine, check?.result);
+  const sshUnanswered = machine.online && check?.result === "no_ssh";
   const label = txt.pill[state];
   const tone = machineTone[state];
   const os = osFamily(machine.os);
@@ -414,9 +419,16 @@ function MachineCard({
           </p>
         )}
         {state === "asleep" && (
-          <p className="om-note" data-testid="own-machine-asleep">
-            {txt.asleep(machine.name)}
-          </p>
+          <ServiceFailureRow
+            data-testid="own-machine-asleep"
+            status="info"
+            message={
+              sshUnanswered
+                ? txt.sshUnreachable(machine.name)
+                : txt.machineUnreachable(machine.name)
+            }
+            detail={sshUnanswered ? undefined : txt.asleep}
+          />
         )}
         {state === "gone" && (
           <p className="om-note" data-testid="own-machine-gone">
@@ -540,6 +552,36 @@ function MachineCard({
   );
 }
 
+export type MachineProblem = {
+  message: string;
+  status?: ServiceFailureStatus;
+};
+
+function MachineProblemNotice({
+  problem,
+  announce,
+  testId,
+  className,
+}: {
+  problem: MachineProblem;
+  announce: "status" | "alert";
+  testId: string;
+  className: string;
+}) {
+  return problem.status ? (
+    <ServiceFailureRow
+      status={problem.status}
+      message={problem.message}
+      announce={announce}
+      data-testid={testId}
+    />
+  ) : (
+    <p className={className} role={announce} data-testid={testId}>
+      {problem.message}
+    </p>
+  );
+}
+
 /** The settings section: Tailscale, then the machines. */
 export function OwnMachinesPage({
   data,
@@ -559,7 +601,7 @@ export function OwnMachinesPage({
   checking?: string;
   /** The machine just removed, whose line is still on the machine. */
   removed?: { name: string; os?: string };
-  notice?: string;
+  notice?: MachineProblem;
   busy?: boolean;
   actions: OwnMachineActions;
 }) {
@@ -578,13 +620,12 @@ export function OwnMachinesPage({
     <div className="s-stack om" data-testid="own-machines">
       <p className="s-intro">{config ? configTxt.intro : txt.intro}</p>
       {notice && (
-        <p
+        <MachineProblemNotice
+          problem={notice}
+          announce="status"
+          testId="own-machines-notice"
           className="om-notice"
-          role="status"
-          data-testid="own-machines-notice"
-        >
-          {notice}
-        </p>
+        />
       )}
       <TailscaleCard
         data={data}
@@ -717,6 +758,16 @@ function CheckNote({
     host_key_changed: txt.checkChanged(),
     failed: txt.checkFailed(),
   };
+  if (["offline", "no_ssh", "failed"].includes(check.result))
+    return (
+      <ServiceFailureRow
+        status="info"
+        announce="status"
+        data-testid="own-machines-check-result"
+        data-result={check.result}
+        message={notes[check.result]}
+      />
+    );
   return (
     <p
       className={`om-note ${check.result === "ok" ? "om-ok" : "om-err"}`}
@@ -1115,13 +1166,12 @@ export function AddMachineDialog({
           </ol>
           <div className="om-wz-body">{body}</div>
           {wizard.error && (
-            <p
+            <MachineProblemNotice
+              problem={wizard.error}
+              announce="alert"
+              testId="own-machines-wizard-error"
               className="om-note om-err"
-              role="alert"
-              data-testid="own-machines-wizard-error"
-            >
-              {wizard.error}
-            </p>
+            />
           )}
           <div className="ah-dialog-actions">
             {step > 1 && !(renewing && step === 4) && !wizard.mismatch && (

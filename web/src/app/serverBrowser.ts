@@ -66,7 +66,10 @@ type State = {
   /** The last read failed; the previous status stays shown. */
   failed: boolean;
   busy?: "start" | "stop" | "control" | "closeWindow";
-  error?: "start" | "stop" | "control" | "closeWindow";
+  error?: {
+    operation: "start" | "stop" | "control" | "closeWindow";
+    uncertain: boolean;
+  };
   /** The live view is open in the right-hand panel. */
   sheet?: SheetMode;
   notice?: { kind: BrowserNotice; n: number };
@@ -339,7 +342,10 @@ async function write(
   if (state.key !== key) return false;
   set({
     busy: undefined,
-    error: outcome.kind === "ok" ? undefined : kind,
+    error:
+      outcome.kind === "ok"
+        ? undefined
+        : { operation: kind, uncertain: outcome.kind === "uncertain" },
     ...(status ? { status } : {}),
   });
   if (!status) void read();

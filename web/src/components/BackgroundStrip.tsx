@@ -24,6 +24,7 @@ import {
   ProcessMark,
   useProcessView,
 } from "./ProcessTray";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { SpinoffContext } from "./Spinoffs";
 import { WarningBanner } from "./WarningBanner";
 import { WorkerMark } from "./WorkerMark";
@@ -905,9 +906,11 @@ export function BackgroundStrip({
   const helpPanel = (
     <>
       {facts.spin.stale ? (
-        <p className="ah-bg-unavail" role="status">
-          {txt.stale}
-        </p>
+        <ServiceFailureRow
+          status="handling"
+          announce="status"
+          message={txt.taskfleetRead}
+        />
       ) : null}
       {/* biome-ignore lint/a11y/useSemanticElements: A labelled group of rows, not a form fieldset. */}
       <div className="ah-bg-group" role="group" aria-label={txt.help.running}>
@@ -995,24 +998,26 @@ export function BackgroundStrip({
   const spinPanel = (
     <>
       {spinoffs?.workNote ? (
-        <p data-testid="spinoff-work-note" className="ah-bg-note">
-          <Icon name="info" />
-          <span>{spinoffs.workNote.text}</span>
-          {spinoffs.workNote.href ? (
-            <LinkRow kind="inline" href={spinoffs.workNote.href}>
-              {txt.connectGitHub}
-            </LinkRow>
-          ) : null}
-        </p>
+        <ServiceFailureRow
+          data-testid="spinoff-work-note"
+          status={spinoffs.workNote.href ? "waiting" : "info"}
+          message={spinoffs.workNote.text}
+          action={
+            spinoffs.workNote.href ? (
+              <LinkRow kind="inline" href={spinoffs.workNote.href}>
+                {txt.connectGitHub}
+              </LinkRow>
+            ) : undefined
+          }
+        />
       ) : null}
       {facts.spin.stale ? (
-        <p
+        <ServiceFailureRow
           data-testid="background-stale"
-          className="ah-bg-unavail"
-          role="status"
-        >
-          {txt.stale}
-        </p>
+          status="handling"
+          announce="status"
+          message={txt.taskfleetRead}
+        />
       ) : null}
       {facts.spin.live.length ? (
         // biome-ignore lint/a11y/useSemanticElements: A labelled group of rows, not a form fieldset.

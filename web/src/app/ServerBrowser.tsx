@@ -12,6 +12,7 @@ import {
   BrowserRailRow,
   BrowserRowMarks,
 } from "../components/ServerBrowser";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { useText } from "../i18n";
 import { serverBrowserText } from "../text/serverBrowser";
 import {
@@ -173,19 +174,17 @@ export function ServerBrowserPanel({
   const browser = useServerBrowserState();
   const running = browser.status?.state === "running";
   const error = browser.error ? (
-    <p
-      role="alert"
-      className="sb-error sb-pane-error"
+    <ServiceFailureRow
+      announce="alert"
+      status={browser.error.uncertain ? "uncertain" : "info"}
+      className="sb-pane-error"
       data-testid="browser-error"
-    >
-      {browser.error === "closeWindow"
-        ? txt.errors.closeWindow
-        : browser.error === "control"
-          ? txt.errors.control
-          : browser.error === "stop"
-            ? txt.errors.stop
-            : txt.errors.start}
-    </p>
+      message={
+        (browser.error.uncertain ? txt.uncertain : txt.errors)[
+          browser.error.operation
+        ]
+      }
+    />
   ) : null;
   const stop = async () => {
     if (await stopBrowser()) closeBrowserView("stopped");

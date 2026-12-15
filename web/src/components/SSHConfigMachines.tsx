@@ -7,6 +7,7 @@ import {
 } from "../app/ownMachines";
 import { ControlButton } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { Badge } from "./Status";
 import { Surface } from "./Surface";
 import type { Tone } from "./types";
@@ -194,16 +195,24 @@ export function ConfigMachineCard({
       </div>
       <div className="om-blk">
         <Tags h={host} />
-        {r && (
+        {r === "offline" || r === "failed" ? (
+          <ServiceFailureRow
+            status="info"
+            announce="status"
+            data-testid="config-check-result"
+            data-result={r}
+            message={resultNote(host, r)}
+          />
+        ) : r ? (
           <p
-            className={`om-note ${r === "ok" ? "om-ok" : r === "offline" ? "" : "om-err"}`}
+            className={`om-note ${r === "ok" ? "om-ok" : "om-err"}`}
             role="status"
             data-testid="config-check-result"
             data-result={r}
           >
             {resultNote(host, r)}
           </p>
-        )}
+        ) : null}
         <Facts h={host} />
         {match && <p className="s-desc">{txt.matchNote}</p>}
         <details className="om-more">

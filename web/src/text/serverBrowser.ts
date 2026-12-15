@@ -82,7 +82,7 @@ const fi = {
   },
   sheet: {
     connecting: "Yhdistetään…",
-    lost: "Yhteys selaimeen katkesi.",
+    lost: "Katseluyhteys palvelinselaimeen katkesi.",
     retry: "Yritä uudelleen",
     notRunning: "Selain ei ole käynnissä.",
   },
@@ -181,12 +181,17 @@ const fi = {
   truth:
     "Agentti saa käyttää kaikkea, mihin tämä selain on kirjautunut, sinun nimissäsi.",
   errors: {
-    closeWindow:
-      "Ponnahdusikkunan sulkemista ei voitu vahvistaa. Yritä uudelleen.",
-    start: "Selain ei käynnistynyt. Yritä hetken päästä uudelleen.",
-    stop: "Selain ei sulkeutunut. Yritä uudelleen.",
-    control: "Ohjauksen vaihto ei onnistunut. Yritä uudelleen.",
+    closeWindow: "Ponnahdusikkunan sulkeminen ei onnistunut.",
+    start: "Selain ei käynnistynyt.",
+    stop: "Selain ei sulkeutunut.",
+    control: "Ohjauksen vaihto ei onnistunut.",
     read: "Selaimen tilaa ei saatu luettua.",
+  },
+  uncertain: {
+    closeWindow: "Ponnahdusikkunan sulkemista ei voitu vahvistaa.",
+    start: "Selaimen käynnistymistä ei voitu vahvistaa.",
+    stop: "Selaimen sulkemista ei voitu vahvistaa.",
+    control: "Selaimen ohjauksen vaihtoa ei voitu vahvistaa.",
   },
 };
 
@@ -264,7 +269,7 @@ export const serverBrowserText = catalog(fi, {
   },
   sheet: {
     connecting: "Connecting…",
-    lost: "The connection to the browser was lost.",
+    lost: "The connection to the server browser viewer was lost.",
     retry: "Try again",
     notRunning: "The browser is not running.",
   },
@@ -358,10 +363,16 @@ export const serverBrowserText = catalog(fi, {
   truth:
     "The agent may use everything this browser is signed in to, in your name.",
   errors: {
-    closeWindow: "Could not confirm the popup closed. Try again.",
-    start: "The browser did not start. Try again in a moment.",
-    stop: "The browser did not close. Try again.",
-    control: "Control could not be changed. Try again.",
+    closeWindow: "The pop-up did not close.",
+    start: "The browser did not start.",
+    stop: "The browser did not close.",
+    control: "Control could not be changed.",
     read: "The browser's state could not be read.",
+  },
+  uncertain: {
+    closeWindow: "Could not confirm that the pop-up closed.",
+    start: "Could not confirm that the browser started.",
+    stop: "Could not confirm that the browser closed.",
+    control: "Could not confirm the change of browser control.",
   },
 });

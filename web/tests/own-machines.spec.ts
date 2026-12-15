@@ -82,6 +82,37 @@ async function chooseAndAccept(
   );
 }
 
+for (const width of [1280, 390]) {
+  test(`@own-machines Sana retries the list read, not an unconfirmed change at ${width}px`, async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.setViewportSize({ width, height: 800 });
+    let reads = 0;
+    let writes = 0;
+    await page.route("**/api/v1/own-machines", (route) => {
+      if (route.request().method() === "POST") {
+        writes++;
+        return route.abort();
+      }
+      return ++reads === 1 ? route.abort() : route.continue();
+    });
+    await page.goto("/settings/machines");
+    const readError = page.getByTestId("own-machines-error");
+    await expect(readError).toHaveAttribute("data-service-status", "waiting");
+    await readError.getByTestId("own-machines-retry").click();
+    await expect(readError).toHaveCount(0);
+    await button(page, "own-machines-add").click();
+    await button(page, "own-machines-connect").click();
+    const problem = page.getByTestId("own-machines-wizard-error");
+    await expect(problem).toHaveAttribute("data-service-status", "uncertain");
+    await expect(problem).toContainText("Muutoksen tulosta ei saatu.");
+    await expect(problem.getByRole("button")).toHaveCount(0);
+    await expect.poll(() => reads).toBeGreaterThanOrEqual(3);
+    expect(writes).toBe(1);
+  });
+}
+
 test("@own-machines join the tailnet, add two machines, renew, remove and leave", async ({
   page,
 }, testInfo) => {

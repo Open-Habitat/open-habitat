@@ -111,12 +111,11 @@ const fi = {
     pullRequestUrl: "Pull requestin osoite",
     unknown: "Ei tiedossa",
   },
-  stale: "Workerin ajantasaista tilaa ei saada.",
+  stale: "Workerin tilaa ei saatu luettua. Habitat tarkistaa sen uudelleen.",
+  lastKnown: "Näet viimeksi luetun tilan.",
   back: "Takaisin keskusteluun",
   conversation: "Workerin keskustelu",
   empty: "Workerin tietoja ei ole vielä.",
-  problemTitle: "Workeria ei saada",
-  problem: "Taskfleet ei vastannut. Yritetään uudelleen.",
   runContext: "Taskfleetin ajo-ohje workerille",
 };
 
@@ -222,11 +221,10 @@ export const spinoffsText = catalog(fi, {
     pullRequestUrl: "Pull request address",
     unknown: "Unknown",
   },
-  stale: "The worker's current state is not available.",
+  stale: "The worker's status could not be read. Habitat will check it again.",
+  lastKnown: "You're seeing the last known status.",
   back: "Back to the conversation",
   conversation: "Worker's conversation",
   empty: "No worker details yet.",
-  problemTitle: "The worker is not available",
-  problem: "Taskfleet did not answer. Trying again.",
   runContext: "Taskfleet's run instructions for the worker",
 });

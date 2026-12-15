@@ -123,6 +123,26 @@ test("@worker-view @a11y a Claude worker's conversation replaces its terminal ca
   await expect(page.getByRole("navigation")).not.toContainText("ui-test-ok");
   await shot(page, "claude-ei-viela-historiaa");
 
+  // A missed Taskfleet read keeps the last known worker and retries the read.
+  let missed = 0;
+  const spinoffReads = "**/api/v1/agents/pi:*/spinoffs**";
+  await page.route(spinoffReads, (route) => {
+    missed++;
+    return route.fulfill({ status: 503, json: {} });
+  });
+  const stale = page.getByTestId("worker-stale");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(stale).toHaveAttribute("data-service-status", "handling");
+    await expect(stale).toContainText("Habitat hoitaa");
+    await expect(stale).toContainText("Näet viimeksi luetun tilan.");
+    await expect(card).toBeVisible();
+  }
+  await expect.poll(() => missed, { timeout: 8000 }).toBeGreaterThan(1);
+  await page.unroute(spinoffReads);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(stale).toHaveCount(0, { timeout: 8000 });
+
   await fixture(page, `${worker}&status=running&history=ready`);
   await expect(page.locator("main")).toContainText(
     "Kesäajan vaihde puuttuu testeistä.",
