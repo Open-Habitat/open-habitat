@@ -4,7 +4,7 @@ updated: 2026-12-15
 type: feature
 status: open
 priority: normal
-preparation: pending
+preparation: ready
 lane: m365-connect
 lane_seq: 2
 ---
@@ -31,3 +31,7 @@ Use Asetukset from 2026-12-15-kansion-kiinnitys-3mv2f3 as the base. Next prototy
 ### 2026-12-15T09:08:30Z · @maintainer
 
 Selected the common placement of Kortissa (ap9tpt) and Palvelurivillä (wjfaay): inside the existing Microsoft account card at the relevant service row on Tiedot agenteille. Use Kortissa as the reference for add/stop dialogs. This selects the placement, not a new sync or deletion policy.
+
+### 2026-12-15T15:24:36Z · @jari
+
+15.12.2026 (via conductor): Kortissa confirmed (Jari). Build the feature. Because the product has no local-copy sync for Microsoft folders yet, first an ADR on the sync mechanism (Graph delta vs. a pinned sync tool, where it runs and under which UID, quota check before pinning, conflict rule 'keep separate or push to cloud', stop = push pending changes then remove local copy, never delete in the cloud), then implementation with the Kortissa UI. The prototype's flows are the behaviour spec; no other new consent or deletion rule.
