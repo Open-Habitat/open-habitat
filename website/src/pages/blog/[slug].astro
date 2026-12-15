@@ -34,8 +34,11 @@ const { Content } = await render(post);
 </BlogLayout>
 
 <style>
+  /* One column: title, video and text share the reading width, so the video
+     sits on the text's axis and its explanation lives inside the scene. */
+  article { max-width: 42rem; margin-inline: auto; }
   .byline { margin-block: 10px 24px; color: var(--ah-ink-2); }
-  .prose { max-width: 42rem; margin: 28px auto 0; overflow-wrap: anywhere; }
+  .prose { margin-top: 28px; overflow-wrap: anywhere; }
   .prose :global(img) { max-width: 100%; height: auto; }
   .prose :global(pre) { overflow-x: auto; padding: 14px; border-radius: var(--ah-r-lg); background: var(--ah-surface); }
   .prose :global(code) { font-family: var(--ah-mono); }
