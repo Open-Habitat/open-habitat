@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ControlButton } from "../components/ControlElements";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { useText } from "../i18n";
 import { schedulesText } from "../text/schedules";
 import { usePiModels } from "./PiModels";
@@ -123,10 +124,14 @@ export function ScheduleModelSetting({
             ))}
           </select>
         </label>
+      ) : error || data ? (
+        <ServiceFailureRow
+          status="info"
+          announce="status"
+          message={t.modelLoadFailed}
+        />
       ) : (
-        <p role="status">
-          {error || data ? t.modelLoadFailed : t.modelLoading}
-        </p>
+        <p role="status">{t.modelLoading}</p>
       )}
       {ready && !models.some((model) => !model.reason) ? (
         <p>

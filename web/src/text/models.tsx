@@ -41,12 +41,8 @@ const fi = {
   older: (n: number) => `Vanhemmat mallit (${n})`,
   thinking: "Ajattelutaso",
   supportedLevel: (level: string) => `Mallin tukema taso: ${level}`,
-  catalogUnavailable: (link: ReactNode): ReactNode => (
-    <>
-      Agentin malliluetteloa ei saatu. Alla ovat vain keskusteluista tutut
-      mallit. Tarkista kirjautumiset kohdassa {link}.
-    </>
-  ),
+  catalogUnavailable:
+    "Agentin malliluetteloa ei saatu. Alla ovat vain keskusteluista tutut mallit. Tarkista kirjautumiset asetuksista.",
   ai: "Tekoäly",
   provider: "Palveluntarjoaja",
   claudeUnavailable:
@@ -71,7 +67,7 @@ const fi = {
   startWith: (model: string) => `Aloita uusi keskustelu mallilla ${model}`,
   savedToPi:
     "Tallentuu Pi:n omaan oletukseen (~/.pi/agent/settings.json), joten sama malli on käytössä myös SSH:lla. Avoimet keskustelut eivät vaihdu.",
-  noModels: "Agentin malleja ei saada. Tarkista kirjautuminen.",
+  noModels: "Agentin malliluetteloa ei saatu. Tarkista kirjautuminen.",
   loadingModels: "Ladataan agentin malleja…",
   saving: "Tallennetaan valintaa…",
   confirming: "Agentti vahvistaa valintaa…",
@@ -137,12 +133,8 @@ export const modelsText = catalog(fi, {
   older: (n) => `Older models (${n})`,
   thinking: "Thinking level",
   supportedLevel: (level) => `Level the model supports: ${level}`,
-  catalogUnavailable: (link) => (
-    <>
-      The agent's model list did not arrive. Below are only the models known
-      from conversations. Check the sign-ins under {link}.
-    </>
-  ),
+  catalogUnavailable:
+    "The agent’s model list could not be read. Only models known from conversations are shown. Check your sign-ins in Settings.",
   ai: "AI",
   provider: "Provider",
   claudeUnavailable:
@@ -167,7 +159,7 @@ export const modelsText = catalog(fi, {
   startWith: (model) => `Start a new conversation with ${model}`,
   savedToPi:
     "Saved to Pi's own default (~/.pi/agent/settings.json), so the same model is used over SSH too. Open conversations do not change.",
-  noModels: "The agent's models cannot be fetched. Check the sign-in.",
+  noModels: "The agent’s model list could not be read. Check your sign-in.",
   loadingModels: "Loading the agent's models…",
   saving: "Saving the choice…",
   confirming: "The agent is confirming the choice…",

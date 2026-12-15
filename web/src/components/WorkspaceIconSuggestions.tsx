@@ -6,6 +6,7 @@ import { ControlButton } from "./ControlElements";
 import { Composer } from "./composer/Composer";
 import type { ComposerSpeech } from "./composer/Dictation";
 import { Icon } from "./Icon";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { WorkspaceIcon, type WorkspaceIconModel } from "./WorkspaceIcon";
 import "./WorkspaceIconSuggestions.css";
 
@@ -95,6 +96,18 @@ export function WorkspaceIconSuggestions({
     model.status === "failed"
       ? t.failure[model.reason ?? "request_failed"]
       : null;
+  const localProblem =
+    model.status === "failed" && model.reason === "image_not_usable";
+  const retry = (
+    <AriaButton
+      className="ah-wsis-link"
+      data-testid="workspace-icon-suggestions-retry"
+      onPress={() => onAsk("")}
+    >
+      {t.retry}
+    </AriaButton>
+  );
+  const fallback = model.round.count ? t.earlierKept : t.withoutModel;
   return (
     <section
       className="ah-wsis"
@@ -117,31 +130,13 @@ export function WorkspaceIconSuggestions({
             {model.wishing ? t.thinking : t.reading}{" "}
             <Elapsed since={model.startedAt} />
           </span>
-        ) : problem ? (
-          <span className="ah-wsis-cap ah-wsis-problem" role="status">
-            <b>{problem[0]}</b> {problem[1]}{" "}
-            {model.round.count ? t.earlierKept : t.withoutModel}{" "}
-            {noModel ? (
-              <AriaButton
-                className="ah-wsis-link"
-                data-testid="workspace-icon-suggestions-settings"
-                onPress={onOpenSettings}
-              >
-                {t.openSettings}
-              </AriaButton>
-            ) : (
-              <AriaButton
-                className="ah-wsis-link"
-                data-testid="workspace-icon-suggestions-retry"
-                onPress={() => onAsk("")}
-              >
-                {t.retry}
-              </AriaButton>
-            )}
-          </span>
-        ) : (
+        ) : !problem ? (
           <span className="ah-wsis-cap">{model.reply ?? t.suggestions}</span>
-        )}
+        ) : localProblem ? (
+          <span className="ah-wsis-cap ah-wsis-problem" role="status">
+            <b>{problem[0]}</b> {problem[1]} {fallback} {retry}
+          </span>
+        ) : null}
         <ControlButton
           data-testid="workspace-icon-suggestions-dismiss"
           size="row"
@@ -151,6 +146,31 @@ export function WorkspaceIconSuggestions({
           {t.notNow}
         </ControlButton>
       </div>
+      {problem && !localProblem && (
+        <ServiceFailureRow
+          status={noModel ? "waiting" : "info"}
+          announce="status"
+          message={problem[0]}
+          detail={
+            <>
+              {problem[1]} {fallback}
+            </>
+          }
+          action={
+            noModel ? (
+              <AriaButton
+                className="ah-wsis-link"
+                data-testid="workspace-icon-suggestions-settings"
+                onPress={onOpenSettings}
+              >
+                {t.openSettings}
+              </AriaButton>
+            ) : (
+              retry
+            )
+          }
+        />
+      )}
       {model.items ? (
         <ul className="ah-wsis-items" data-stale={loading || undefined}>
           {model.items.map((item) => (

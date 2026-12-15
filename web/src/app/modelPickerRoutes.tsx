@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import { routePresentation } from "../components/aiRoutePresentation";
 import { ControlButton } from "../components/ControlElements";
 import { legacyRoute, type ModelRoute } from "../components/modelRoutes";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { useText } from "../i18n";
+import { modelsText } from "../text/models";
 import { serverAIText } from "../text/serverAI";
 import { connectionPriority, groupOf, placement } from "./aiConnectionRoutes";
 import { readServerAI, type ServerAIView } from "./serverAI";
+import { settingsHref } from "./settingsRoute";
 
 export function pickerRoutes(
   server: ServerAIView,
@@ -72,18 +75,43 @@ export function useModelPickerServer() {
   };
 }
 
+export function ModelCatalogFailure({
+  familiarModels = false,
+}: {
+  familiarModels?: boolean;
+}) {
+  const t = useText(modelsText);
+  return (
+    <ServiceFailureRow
+      data-testid="model-catalog-unavailable"
+      status="info"
+      announce="alert"
+      message={familiarModels ? t.catalogUnavailable : t.noModels}
+      action={
+        familiarModels ? (
+          <a href={settingsHref("tekoaly")}>{t.ai}</a>
+        ) : undefined
+      }
+    />
+  );
+}
+
 export function ModelPickerSettingsError({ retry }: { retry: () => void }) {
   const t = useText(serverAIText);
   return (
-    <div role="alert" className="md-note">
-      <p>{t.unavailable}</p>
-      <ControlButton
-        size="row"
-        data-testid="model-picker-retry-settings"
-        onPress={retry}
-      >
-        {t.retry}
-      </ControlButton>
-    </div>
+    <ServiceFailureRow
+      status="info"
+      announce="alert"
+      message={t.unavailable}
+      action={
+        <ControlButton
+          size="row"
+          data-testid="model-picker-retry-settings"
+          onPress={retry}
+        >
+          {t.retry}
+        </ControlButton>
+      }
+    />
   );
 }

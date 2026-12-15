@@ -106,8 +106,32 @@ it("does not call a refused stored sign-in signed in", async () => {
     reply("completed"),
   );
   render(<GoogleSignIn csrf="csrf" refused />);
-  expect(await screen.findByTestId("google-refused")).toBeTruthy();
+  const row = await screen.findByTestId("google-refused");
+  expect(row.getAttribute("data-service-status")).toBe("waiting");
   expect(screen.queryByText("Kirjautunut")).toBeNull();
+});
+
+it("distinguishes an unreadable stored sign-in from a refusal or a lost write", async () => {
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () => reply("unknown"));
+  render(<GoogleSignIn csrf="csrf" existingOnly />);
+  const message = await screen.findByText(
+    "Google-kirjautumisen tilaa ei saatu varmistettua.",
+  );
+  expect(
+    message
+      .closest("[data-service-status]")
+      ?.getAttribute("data-service-status"),
+  ).toBe("info");
+  expect(screen.queryByTestId("google-refused")).toBeNull();
+  expect(screen.getByTestId("google-sign-in-start")).not.toHaveProperty(
+    "disabled",
+    true,
+  );
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(
+    false,
+  );
 });
 
 it("brings the field back when the host says the address is not this attempt's", async () => {

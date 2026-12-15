@@ -18,6 +18,7 @@ import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
 import { DefaultModelImpact } from "./DefaultModelImpact";
 import {
+  ModelCatalogFailure,
   ModelPickerSettingsError,
   pickerRoutes,
   useModelPickerServer,
@@ -214,13 +215,7 @@ export function PiModelSelector({
     >
       {data && server ? (
         <>
-          {unavailable && (
-            <p role="alert" data-testid="model-catalog-unavailable">
-              {txt.catalogUnavailable(
-                <a href={settingsHref("tekoaly")}>{txt.ai}</a>,
-              )}
-            </p>
-          )}
+          {unavailable && <ModelCatalogFailure familiarModels />}
           {data.default_model &&
             !findListModel(data.models, {
               provider: routeOf(data.default_provider ?? undefined),
@@ -330,10 +325,10 @@ export function PiModelSelector({
         </>
       ) : server === null ? (
         <ModelPickerSettingsError retry={retry} />
+      ) : error || loadError ? (
+        <ModelCatalogFailure />
       ) : (
-        <p className="md-note">
-          {error || loadError ? txt.noModels : txt.loadingModels}
-        </p>
+        <p className="md-note">{txt.loadingModels}</p>
       )}
       <p
         role="status"

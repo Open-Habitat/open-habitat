@@ -3,6 +3,7 @@ import schema from "../../../contracts/v1/google-login.schema.json";
 import { ControlButton, ExternalLink } from "../components/ControlElements";
 import { LetterMark } from "../components/Integrations";
 import { SignInStep, SignInSteps } from "../components/PiDeviceSignIn";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { liveText } from "../i18n";
 import { googleSignInText } from "../text/googleSignIn";
@@ -326,6 +327,25 @@ export function GoogleSignIn({
   const existing = login?.state === "completed" || login?.state === "unknown";
   if (existingOnly && !existing && !active && !refused && !failed)
     return login ? (missingNotice ?? null) : null;
+  const signInUnknown = login?.state === "unknown";
+  const needsSignIn = refused || signInUnknown;
+  const start = (
+    <ControlButton
+      size="row"
+      type="button"
+      isDisabled={
+        busy ||
+        !csrf ||
+        !login ||
+        login.state === "unavailable" ||
+        (existingOnly && !existing && !refused)
+      }
+      data-testid="google-sign-in-start"
+      onPress={() => void action("POST")}
+    >
+      {existing || refused ? txt.signInAgain : txt.signIn}
+    </ControlButton>
+  );
   return (
     <section
       data-testid="google-sign-in"
@@ -343,8 +363,8 @@ export function GoogleSignIn({
           data-testid="google-login-state"
           data-state={login?.state}
         >
-          {refused || login?.state === "unknown"
-            ? txt.refusedRow
+          {needsSignIn
+            ? null
             : login?.state === "completed"
               ? txt.signedInModels(models)
               : login?.state === "unavailable"
@@ -357,14 +377,7 @@ export function GoogleSignIn({
         {settingsDetails}
       </div>
       <div className="s-val">
-        {login?.state === "completed" && refused ? (
-          <StatusMark
-            data-testid="google-refused"
-            kind="error"
-            tone="danger"
-            label={txt.refused}
-          />
-        ) : login?.state === "completed" ? (
+        {!needsSignIn && login?.state === "completed" ? (
           <StatusMark kind="success" tone="success" label={txt.signedIn} />
         ) : login?.state === "unavailable" ? (
           <StatusMark kind="error" tone="danger" label={txt.notAvailable} />
@@ -378,22 +391,8 @@ export function GoogleSignIn({
           >
             {txt.interrupt}
           </ControlButton>
-        ) : (
-          <ControlButton
-            size="row"
-            type="button"
-            isDisabled={
-              busy ||
-              !csrf ||
-              !login ||
-              login.state === "unavailable" ||
-              (existingOnly && !existing && !refused)
-            }
-            data-testid="google-sign-in-start"
-            onPress={() => void action("POST")}
-          >
-            {existing || refused ? txt.signInAgain : txt.signIn}
-          </ControlButton>
+        ) : needsSignIn ? null : (
+          start
         )}
         {failed ? (
           <ControlButton
@@ -406,6 +405,16 @@ export function GoogleSignIn({
           </ControlButton>
         ) : null}
       </div>
+      {needsSignIn && (
+        <ServiceFailureRow
+          className="s-service-failure"
+          data-testid={refused ? "google-refused" : undefined}
+          status={refused ? "waiting" : "info"}
+          announce="status"
+          message={refused ? txt.refusedRow : txt.signInUnknown}
+          action={active ? undefined : start}
+        />
+      )}
       {login?.state === "code" && login.verification_uri ? (
         <div className="s-editor">
           <p>{txt.step1}</p>

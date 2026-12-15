@@ -16,13 +16,13 @@ import { liveText } from "../i18n";
 import { chatOnlyText } from "../text/chatOnly";
 import { modelsText } from "../text/models";
 import {
+  ModelCatalogFailure,
   ModelPickerSettingsError,
   pickerRoutes,
   useModelPickerServer,
 } from "./modelPickerRoutes";
 import type { Choice } from "./PiModelSelector";
 import { usePiModels } from "./PiModels";
-import { settingsHref } from "./settingsRoute";
 import { useClaudeReady } from "./useClaudeReady";
 
 const txt = liveText(modelsText);
@@ -121,8 +121,10 @@ export function PiModelList({
     !server ||
     (claudeReady === undefined && chosenProvider === "claude-bridge")
   )
-    return (
-      <p className="md-note">{error ? txt.noModels : txt.loadingModels}</p>
+    return error ? (
+      <ModelCatalogFailure />
+    ) : (
+      <p className="md-note">{txt.loadingModels}</p>
     );
   return (
     <div className="ah-pi-model-selector" data-testid="model-list-picker">
@@ -131,13 +133,7 @@ export function PiModelList({
           {sourceLabel}
         </p>
       )}
-      {unavailable ? (
-        <p role="alert" data-testid="model-catalog-unavailable">
-          {txt.catalogUnavailable(
-            <a href={settingsHref("tekoaly")}>{txt.ai}</a>,
-          )}
-        </p>
-      ) : null}
+      {unavailable && <ModelCatalogFailure familiarModels />}
       {data.default_model &&
       !data.models.some(
         (m) =>

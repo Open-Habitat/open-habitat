@@ -16,6 +16,7 @@ import {
 import { Icon } from "../components/Icon";
 import { Dialog } from "../components/Overlays";
 import { PendingNote } from "../components/PendingNote";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import {
   WorkspaceActions,
   WorkspacePathCopy,
@@ -135,6 +136,7 @@ export function WorkspacePage({
   archiveReason,
   onNewChoice,
   startReason,
+  startCatalogUnavailable,
   onRecheckCreation,
   defaultRefused,
   defaultUnavailable,
@@ -167,6 +169,7 @@ export function WorkspacePage({
   archiveReason?: (conversation: HomeConversation) => string;
   onNewChoice?: (id: string, choice: Choice) => void;
   startReason?: string;
+  startCatalogUnavailable?: boolean;
   onRecheckCreation?: () => void;
   defaultRefused?: boolean;
   defaultUnavailable?: boolean;
@@ -386,6 +389,11 @@ export function WorkspacePage({
       }
     />
   );
+  const refreshDefault = onRefreshDefault ? (
+    <ControlButton size="row" variant="quiet" onPress={onRefreshDefault}>
+      {txt.refreshDefault}
+    </ControlButton>
+  ) : undefined;
   return (
     <div className="ah-workspace-page">
       <WorkspaceStrip
@@ -554,7 +562,16 @@ export function WorkspacePage({
           ) : null}
         </p>
       ) : null}
-      {startReason ? <p role="status">{startReason}</p> : null}
+      {startCatalogUnavailable ? (
+        <ServiceFailureRow
+          status="info"
+          announce="status"
+          message={startReason}
+          action={refreshDefault}
+        />
+      ) : startReason ? (
+        <p role="status">{startReason}</p>
+      ) : null}
       {onRecheckCreation ? (
         <ControlButton
           data-testid="creation-recheck"
@@ -565,11 +582,7 @@ export function WorkspacePage({
           {txt.recheckCreation}
         </ControlButton>
       ) : null}
-      {defaultUnavailable && onRefreshDefault ? (
-        <ControlButton size="row" variant="quiet" onPress={onRefreshDefault}>
-          {txt.refreshDefault}
-        </ControlButton>
-      ) : null}
+      {defaultUnavailable && !startCatalogUnavailable ? refreshDefault : null}
       {defaultRefused && onNewChoice ? (
         <Dialog
           data-testid="model-picker-open"

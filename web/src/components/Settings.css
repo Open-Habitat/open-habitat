@@ -502,7 +502,8 @@
   grid-template-columns: auto minmax(160px, 1fr) minmax(0, auto);
   column-gap: var(--ah-s4);
 }
-.s-row.s-marked > .s-editor {
+.s-row.s-marked > .s-editor,
+.s-row.s-marked > .s-service-failure {
   grid-column: 2 / -1;
 }
 .s-key-name {

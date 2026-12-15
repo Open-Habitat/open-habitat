@@ -18,7 +18,7 @@ const fi = {
     "Google-kirjautuminen ei ole käytettävissä. Tarkista palvelimen runtime ja oman ~/.pi-hakemiston oikeudet.",
   refusedRow:
     "Google hylkäsi tallennetun kirjautumisen, eikä palvelin voi uusia sitä itse. Kirjaudu uudelleen.",
-  refused: "Hylätty",
+  signInUnknown: "Google-kirjautumisen tilaa ei saatu varmistettua.",
   signedIn: "Kirjautunut",
   notAvailable: "Ei käytettävissä",
   signIn: "Kirjaudu Googlella",
@@ -62,7 +62,7 @@ export const googleSignInText = catalog(fi, {
     "Google sign-in is not available. Check the server's runtime and the permissions of your own ~/.pi directory.",
   refusedRow:
     "Google refused the stored sign-in, and the server cannot renew it by itself. Sign in again.",
-  refused: "Refused",
+  signInUnknown: "The Google sign-in could not be verified.",
   signedIn: "Signed in",
   notAvailable: "Not available",
   signIn: "Sign in with Google",

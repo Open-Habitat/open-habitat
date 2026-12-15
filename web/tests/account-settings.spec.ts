@@ -685,7 +685,23 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
       .getByRole("radio")
       .and(page.getByTestId("model-openai-codex-gpt-6-astra")),
   ).toBeDisabled();
-  await expect(page.getByTestId("model-catalog-unavailable")).toBeVisible();
+  const catalogFailure = page.getByTestId("model-catalog-unavailable");
+  await expect(catalogFailure).toHaveAttribute("data-service-status", "info");
+  await expect(
+    catalogFailure.getByRole("link", { name: "Tekoäly" }),
+  ).toBeVisible();
+  await page.goto(href ?? "/workspaces");
+  const blockedStart = page.locator('[data-service-status="info"]').filter({
+    has: page.getByRole("button", { name: "Päivitä oletusagentin tiedot" }),
+  });
+  await expect(blockedStart).toContainText(
+    "Agentin malliluetteloa ei voitu vahvistaa",
+  );
+  await expect(page.getByTestId("conversation-start")).toBeDisabled();
+  await page.unroute("**/api/v1/pi/models");
+  await blockedStart.getByRole("button").click();
+  await expect(blockedStart).toHaveCount(0);
+  await expect(page.getByTestId("conversation-start")).toBeEnabled();
 });
 
 /** Tekoäly's quick choice opens the key dialog for that provider. */

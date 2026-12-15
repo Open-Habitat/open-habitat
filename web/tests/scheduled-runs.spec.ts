@@ -273,9 +273,9 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   const row = page.getByTestId(`schedule-open-${id}`);
   await expect(row).toContainText("Odottaa mallia");
   await expect(row).toContainText(sentence);
-  await expect(page.getByTestId("schedule-model-refusal")).toContainText(
-    sentence,
-  );
+  const refusal = page.getByTestId("schedule-model-refusal");
+  await expect(refusal).toHaveAttribute("data-service-status", "waiting");
+  await expect(refusal).toContainText(sentence);
   await page.getByTestId("schedule-pane-runs").locator("summary").click();
   const attempt = page.getByTestId("schedule-run-1");
   await expect(attempt).toContainText("Ei aloitettu · Aja nyt");
@@ -425,6 +425,9 @@ for (const phone of [false, true]) {
     }
     const notice = page.getByTestId("schedule-run-failed");
     const ack = page.getByTestId("schedule-acknowledge");
+    await expect(notice.locator('[data-service-status="info"]')).toContainText(
+      phone ? "For your information" : "Tiedoksi",
+    );
     await expect(notice.getByRole("heading")).toHaveText(
       phone
         ? /openai-codex\/actual-run-model.*usage quota was exhausted/

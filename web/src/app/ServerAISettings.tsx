@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ControlButton } from "../components/ControlElements";
 import { SectionCard } from "../components/ServerSection";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { useText } from "../i18n";
 import { serverAIText } from "../text/serverAI";
 import { readServerAI, type ServerAISettings, saveServerAI } from "./serverAI";
@@ -16,6 +17,7 @@ export function ServerAISettingsCard({ csrf }: { csrf?: string }) {
     | "saving"
     | "saved"
     | "unavailable"
+    | "saveUnknown"
     | "refused"
     | "conflict"
   >("loading");
@@ -39,9 +41,9 @@ export function ServerAISettingsCard({ csrf }: { csrf?: string }) {
     setDraft(value);
     setStatus("editing");
   };
+  const needsRead = status === "unavailable" || status === "saveUnknown";
   const save = async () => {
-    if (!csrf || !draft || status === "saving" || status === "unavailable")
-      return;
+    if (!csrf || !draft || status === "saving" || needsRead) return;
     setStatus("saving");
     try {
       const answer = await saveServerAI(csrf, draft);
@@ -55,14 +57,11 @@ export function ServerAISettingsCard({ csrf }: { csrf?: string }) {
         setStatus("saved");
       }
     } catch {
-      setStatus("unavailable");
+      setStatus("saveUnknown");
     }
   };
   const blocked =
-    !csrf ||
-    status === "saving" ||
-    status === "loading" ||
-    status === "unavailable";
+    !csrf || status === "saving" || status === "loading" || needsRead;
   return (
     <SectionCard>
       <section
@@ -148,22 +147,27 @@ export function ServerAISettingsCard({ csrf }: { csrf?: string }) {
         {status === "loading" || status === "saved" ? (
           <p role="status">{t[status]}</p>
         ) : null}
-        {status === "unavailable" ||
-        status === "conflict" ||
-        status === "refused" ? (
+        {status === "conflict" || status === "refused" ? (
           <p role="alert">{t[status]}</p>
         ) : null}
-        {status === "unavailable" && (
-          <ControlButton
-            data-testid="server-ai-reload"
-            size="row"
-            onPress={() => {
-              setStatus("loading");
-              setRead((n) => n + 1);
-            }}
-          >
-            {t.retry}
-          </ControlButton>
+        {needsRead && (
+          <ServiceFailureRow
+            status={status === "saveUnknown" ? "uncertain" : "info"}
+            announce="alert"
+            message={status === "saveUnknown" ? t.saveUnknown : t.unavailable}
+            action={
+              <ControlButton
+                data-testid="server-ai-reload"
+                size="row"
+                onPress={() => {
+                  setStatus("loading");
+                  setRead((n) => n + 1);
+                }}
+              >
+                {t.retry}
+              </ControlButton>
+            }
+          />
         )}
       </section>
     </SectionCard>

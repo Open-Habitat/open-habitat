@@ -18,6 +18,9 @@
   gap: 4px 10px;
   min-width: 0;
 }
+.ah-wsis-top > :last-child {
+  margin-inline-start: auto;
+}
 .ah-wsis-label {
   display: inline-flex;
   flex: none;

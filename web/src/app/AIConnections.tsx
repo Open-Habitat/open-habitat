@@ -15,11 +15,13 @@ import type {
   RegisteredModelRoute,
   RouteGroup,
 } from "../components/modelRoutes";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
 import { formatDate, liveText } from "../i18n";
 import { accountText } from "../text/account";
 import { aiConnectionsText } from "../text/aiConnections";
+import { aiSignInText } from "../text/aiSignIn";
 import { piCredentialsText } from "../text/piCredentials";
 import { serverAIText } from "../text/serverAI";
 import { useAISignIn } from "./AISignIn";
@@ -51,6 +53,7 @@ const t = liveText(aiConnectionsText);
 const txt = liveText(piCredentialsText);
 const account = liveText(accountText);
 const aiText = liveText(serverAIText);
+const repairText = liveText(aiSignInText);
 const unavailable = (server: ServerAIView, route: RegisteredModelRoute) =>
   placement(server, route) === "unavailable";
 const conflictReason = (route: RegisteredModelRoute) =>
@@ -268,6 +271,7 @@ export function AIConnections({
       setBusy(false);
     }
   };
+  const aiRefused = useAISignIn().refused;
   const loading = (
     <section
       className="s-ai-connections"
@@ -275,26 +279,30 @@ export function AIConnections({
       tabIndex={server ? -1 : undefined}
     >
       {catalogFailed || credentialError ? (
-        <div className="s-row" role="alert">
-          <span>
-            {credentialError === "write"
+        <ServiceFailureRow
+          status={credentialError === "write" ? "uncertain" : "info"}
+          announce="alert"
+          message={
+            credentialError === "write"
               ? txt.uncertain
               : catalogFailed
                 ? t.catalogFailed
-                : txt.readFailed}
-          </span>
-          <ControlButton
-            size="row"
-            data-testid="ai-connections-retry"
-            onPress={() => {
-              setCatalogFailed(false);
-              setCredentialError(undefined);
-              retry((value) => value + 1);
-            }}
-          >
-            {t.retry}
-          </ControlButton>
-        </div>
+                : txt.readFailed
+          }
+          action={
+            <ControlButton
+              size="row"
+              data-testid="ai-connections-retry"
+              onPress={() => {
+                setCatalogFailed(false);
+                setCredentialError(undefined);
+                retry((value) => value + 1);
+              }}
+            >
+              {t.retry}
+            </ControlButton>
+          }
+        />
       ) : (
         <p className="s-desc" role="status">
           {t.loading}
@@ -370,6 +378,23 @@ export function AIConnections({
           ) ?? [];
         const refusedAll = models.length > 0 && models.every((m) => refused(m));
         const away = unavailable(server, route);
+        const provider = aiProvider(route.provider);
+        const repair =
+          provider && aiRefused.includes(provider)
+            ? repairText.services[provider]
+            : undefined;
+        const changeKey =
+          !away && canOffer(route) ? (
+            <ControlButton
+              size="row"
+              variant={refusedAll ? "primary" : "secondary"}
+              isDisabled={busy || !csrf}
+              onPress={() => open(route, [route])}
+              data-testid="api-key-add"
+            >
+              {site ? txt.changeToOwn : txt.change}
+            </ControlButton>
+          ) : undefined;
         return (
           <div
             className="s-row s-marked"
@@ -406,12 +431,12 @@ export function AIConnections({
               </strong>
               <span className="s-desc">{accountRegionAndPlan(route)}</span>
               <span
-                className={`s-desc${away || refusedAll ? " s-bad" : ""}`}
+                className={`s-desc${away || (refusedAll && !repair) ? " s-bad" : ""}`}
                 data-testid="api-key-desc"
               >
                 {away
                   ? t.unavailableRow
-                  : refusedAll
+                  : refusedAll && !repair
                     ? txt.refusedAll(name)
                     : null}
                 {site &&
@@ -432,24 +457,14 @@ export function AIConnections({
               data-testid="api-key-state"
               data-present="true"
             >
-              {!away && refusedAll && (
+              {!away && refusedAll && !repair && (
                 <StatusMark
                   tone="danger"
                   kind="error"
                   label={txt.notAnswering}
                 />
               )}
-              {!away && canOffer(route) && (
-                <ControlButton
-                  size="row"
-                  variant={refusedAll ? "primary" : "secondary"}
-                  isDisabled={busy || !csrf}
-                  onPress={() => open(route, [route])}
-                  data-testid="api-key-add"
-                >
-                  {site ? txt.changeToOwn : txt.change}
-                </ControlButton>
-              )}
+              {!repair && changeKey}
               <ControlButton
                 data-testid="api-key-remove-open"
                 size="row"
@@ -460,6 +475,14 @@ export function AIConnections({
                 {txt.remove}
               </ControlButton>
             </div>
+            {repair && (
+              <ServiceFailureRow
+                className="s-service-failure"
+                status="waiting"
+                message={repair.title}
+                action={changeKey}
+              />
+            )}
             {models.length > 0 && (
               <div className="s-key-models">
                 <span className="s-desc">{txt.opens}</span>
@@ -592,6 +615,12 @@ function Subscriptions({
   const google = nativeRoute("google-ai-ultra");
   const chatgptConnected = credentials?.subscription.present;
   const chatgptRefused = chatgptConnected && aiRefused.includes("openai-codex");
+  const chatgptSignIn =
+    chatgpt && !unavailable(server, chatgpt) && onPiSignIn ? (
+      <ControlButton size="row" data-testid="pi-sign-in" onPress={onPiSignIn}>
+        {account.signInAgain}
+      </ControlButton>
+    ) : undefined;
   const signIn = (provider: "claude-bridge" | "google-ai-ultra") => {
     refreshModels();
     announceSignedIn(provider);
@@ -662,39 +691,31 @@ function Subscriptions({
                 >
                   {unavailable(server, chatgpt)
                     ? t.unavailableRow
-                    : chatgptRefused
-                      ? account.chatgptRefused
-                      : account.chatgptSignedIn(
-                          modelsLine(catalog?.models, "openai-codex"),
-                        )}
+                    : !chatgptRefused &&
+                      account.chatgptSignedIn(
+                        modelsLine(catalog?.models, "openai-codex"),
+                      )}
                 </span>
                 <Billing route={chatgpt} />
               </div>
-              <div className="s-val">
-                {chatgptRefused ? (
-                  <StatusMark
-                    data-testid="chatgpt-refused"
-                    kind="error"
-                    tone="danger"
-                    label={account.refused}
-                  />
-                ) : (
+              {chatgptRefused ? (
+                <ServiceFailureRow
+                  className="s-service-failure"
+                  data-testid="chatgpt-refused"
+                  status="waiting"
+                  message={repairText.services["openai-codex"].title}
+                  action={chatgptSignIn}
+                />
+              ) : (
+                <div className="s-val">
                   <StatusMark
                     kind="success"
                     tone="success"
                     label={account.signedIn}
                   />
-                )}
-                {!unavailable(server, chatgpt) && onPiSignIn && (
-                  <ControlButton
-                    size="row"
-                    data-testid="pi-sign-in"
-                    onPress={onPiSignIn}
-                  >
-                    {account.signInAgain}
-                  </ControlButton>
-                )}
-              </div>
+                  {chatgptSignIn}
+                </div>
+              )}
             </div>
           )}
           {claudeConnected && claudeContent}

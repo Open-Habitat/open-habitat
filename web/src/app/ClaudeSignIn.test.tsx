@@ -81,9 +81,9 @@ it("does not call a refused stored sign-in signed in", async () => {
     reply("completed"),
   );
   render(<ClaudeSignIn csrf="csrf" refused />);
-  expect(await screen.findByTestId("claude-refused")).toBeTruthy();
-  expect(screen.getByTestId("claude-login-state").textContent).toContain(
-    "hylkäsi",
-  );
+  const row = await screen.findByTestId("claude-refused");
+  expect(row.getAttribute("data-service-status")).toBe("waiting");
+  expect(row.textContent).toContain("Claude hylkäsi tallennetun kirjautumisen");
+  expect(row.contains(screen.getByTestId("claude-sign-in-start"))).toBe(true);
   expect(screen.queryByText("Kirjautunut")).toBeNull();
 });

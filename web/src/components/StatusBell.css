@@ -144,6 +144,14 @@
   gap: 6px;
   margin-top: 8px;
 }
+.ah-bell-item.ah-bell-service-item {
+  display: block;
+  padding: 0;
+  background: none;
+}
+.ah-bell-service-item .ah-bell-item-actions {
+  margin-top: 0;
+}
 .ah-bell-empty {
   margin: 4px 14px 10px;
   color: var(--ah-muted);

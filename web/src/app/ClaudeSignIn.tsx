@@ -3,6 +3,7 @@ import schema from "../../../contracts/v1/claude-login.schema.json";
 import { ControlButton, ExternalLink } from "../components/ControlElements";
 import { LetterMark } from "../components/Integrations";
 import { SignInStep, SignInSteps } from "../components/PiDeviceSignIn";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { liveText } from "../i18n";
 import { claudeSignInText } from "../text/claudeSignIn";
@@ -460,6 +461,18 @@ export function ClaudeSignIn({
       </ControlButton>,
     );
   }
+  const needsSignIn = login?.state === "completed" && refused;
+  const start = (
+    <ControlButton
+      size="row"
+      type="button"
+      isDisabled={busy || !csrf || !login || login.state === "unavailable"}
+      data-testid="claude-sign-in-start"
+      onPress={() => void action("POST")}
+    >
+      {login?.state === "completed" ? txt.signInAgain : txt.signIn}
+    </ControlButton>
+  );
   const row = (
     <section
       ref={settingsRow}
@@ -479,8 +492,8 @@ export function ClaudeSignIn({
           data-testid="claude-login-state"
           data-state={login?.state}
         >
-          {login?.state === "completed" && refused
-            ? txt.refusedRow
+          {needsSignIn
+            ? null
             : login?.state === "completed"
               ? txt.signedInModels(models)
               : login?.state === "unavailable"
@@ -492,14 +505,7 @@ export function ClaudeSignIn({
         {settingsDetails}
       </div>
       <div className="s-val">
-        {login?.state === "completed" && refused ? (
-          <StatusMark
-            data-testid="claude-refused"
-            kind="error"
-            tone="danger"
-            label={txt.refused}
-          />
-        ) : login?.state === "completed" ? (
+        {!needsSignIn && login?.state === "completed" ? (
           <StatusMark kind="success" tone="success" label={txt.signedIn} />
         ) : login?.state === "unavailable" ? (
           <StatusMark kind="error" tone="danger" label={txt.notAvailable} />
@@ -513,18 +519,8 @@ export function ClaudeSignIn({
           >
             {txt.interrupt}
           </ControlButton>
-        ) : (
-          <ControlButton
-            size="row"
-            type="button"
-            isDisabled={
-              busy || !csrf || !login || login.state === "unavailable"
-            }
-            data-testid="claude-sign-in-start"
-            onPress={() => void action("POST")}
-          >
-            {login?.state === "completed" ? txt.signInAgain : txt.signIn}
-          </ControlButton>
+        ) : needsSignIn ? null : (
+          start
         )}
         {failed ? (
           <ControlButton
@@ -537,6 +533,16 @@ export function ClaudeSignIn({
           </ControlButton>
         ) : null}
       </div>
+      {needsSignIn && (
+        <ServiceFailureRow
+          className="s-service-failure"
+          data-testid="claude-refused"
+          status="waiting"
+          announce="status"
+          message={txt.refusedRow}
+          action={start}
+        />
+      )}
       {login?.state === "code" && login.verification_uri ? (
         <div className="s-editor">
           <p>{txt.settingsStep1}</p>

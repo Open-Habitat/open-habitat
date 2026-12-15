@@ -165,6 +165,12 @@ function githubItem(
     meta: warning.short,
     body: warning.text,
     data: { state: warning.fault },
+    serviceStatus:
+      warning.fault === "expired"
+        ? "waiting"
+        : warning.fault === "unreachable"
+          ? "handling"
+          : undefined,
     actions: repair,
   };
 }

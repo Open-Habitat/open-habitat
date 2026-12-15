@@ -157,6 +157,9 @@ test("@github-connection an expired login is said above the composer and app-wid
   await expect(page.locator(".ah-warning-page")).toHaveCount(0);
   await bell(page).click();
   await expect(bellGitHub(page)).toHaveAttribute("data-state", "expired");
+  await expect(
+    bellGitHub(page).locator("[data-service-status]"),
+  ).toHaveAttribute("data-service-status", "waiting");
   await expect(bellGitHub(page).getByTestId("status-github-fix")).toBeVisible();
   await evidence(page, "workspace", "[data-testid=status-panel]");
   await page.keyboard.press("Escape");
@@ -331,6 +334,9 @@ test("@github-connection an outage is the host's own retry, then a warning with 
   // The bell has it too, quiet and with nothing to press.
   await bell(page).click();
   await expect(bellGitHub(page)).toHaveAttribute("data-state", "unreachable");
+  await expect(
+    bellGitHub(page).locator("[data-service-status]"),
+  ).toHaveAttribute("data-service-status", "handling");
   await expect(bellGitHub(page).getByRole("button")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await alignedWithComposer(page);

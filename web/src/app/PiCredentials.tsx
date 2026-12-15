@@ -9,6 +9,7 @@ import { ControlButton } from "../components/ControlElements";
 import { type ModelChoice, refused } from "../components/ModelPicker";
 import { modelDisplayName } from "../components/modelPresentation";
 import type { RegisteredModelRoute } from "../components/modelRoutes";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { liveText } from "../i18n";
 import { piCredentialsText } from "../text/piCredentials";
@@ -54,7 +55,7 @@ export function PiCredentials({
   const [data, setData] = useState<Credentials>();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"read" | "write">();
   const [revision, setRevision] = useState(0);
   const reading = useRef<AbortController>(null);
   useEffect(() => {
@@ -68,7 +69,7 @@ export function PiCredentials({
         if (!controller.signal.aborted) setData(value);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError(txt.readFailed);
+        if (!controller.signal.aborted) setError("read");
       });
     return () => controller.abort();
   }, [revision]);
@@ -77,7 +78,7 @@ export function PiCredentials({
     // The initial read can still be in flight; it predates the save receipt.
     reading.current?.abort();
     setBusy(true);
-    setError("");
+    setError(undefined);
     setKey("");
     try {
       setData(
@@ -88,7 +89,7 @@ export function PiCredentials({
       onSaved?.();
     } catch {
       setData(undefined);
-      setError(txt.uncertain);
+      setError("write");
     } finally {
       setBusy(false);
     }
@@ -168,18 +169,22 @@ export function PiCredentials({
               )}
             </p>
             {error && (
-              <div className="ah-sign-in-actions" role="alert">
-                <span>{error}</span>
-                <ControlButton
-                  size="row"
-                  onPress={() => {
-                    setError("");
-                    setRevision((r) => r + 1);
-                  }}
-                >
-                  {txt.checkCredentials}
-                </ControlButton>
-              </div>
+              <ServiceFailureRow
+                status={error === "write" ? "uncertain" : "info"}
+                announce="alert"
+                message={error === "write" ? txt.uncertain : txt.readFailed}
+                action={
+                  <ControlButton
+                    size="row"
+                    onPress={() => {
+                      setError(undefined);
+                      setRevision((r) => r + 1);
+                    }}
+                  >
+                    {txt.checkCredentials}
+                  </ControlButton>
+                }
+              />
             )}
           </form>
         );

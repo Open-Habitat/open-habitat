@@ -270,8 +270,13 @@ test("@workspace-icons the model's suggestions under the heading, validated by t
   await shot(page, "lataa");
   release();
   await expect(row).toHaveAttribute("data-state", "failed");
+  await expect(row.locator('[data-service-status="info"]')).toContainText(
+    "Malli ei vastannut ajoissa",
+  );
   await expect(
-    row.getByTestId("workspace-icon-suggestions-retry"),
+    row
+      .locator('[data-service-status="info"]')
+      .getByTestId("workspace-icon-suggestions-retry"),
   ).toBeVisible();
   await expect(
     row.getByTestId("workspace-icon-suggestion").first(),

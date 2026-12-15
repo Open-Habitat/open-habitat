@@ -6,6 +6,7 @@ import { Icon } from "../components/Icon";
 import { Markdown } from "../components/Markdown";
 import { Menu } from "../components/Overlays";
 import { PlaceHeader } from "../components/PlaceHeader";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { Badge } from "../components/Status";
 import { formatNumber, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
@@ -539,13 +540,12 @@ function Detail({
       ) : null}
       <div className="sc-model-setting">
         {s.model_refusal ? (
-          <div className="sc-fail" data-testid="schedule-model-refusal">
-            <Icon name="warning" aria-hidden="true" />
-            <div>
-              <p>{s.model_refusal.message}</p>
-              <p>{t.modelPaused}</p>
-            </div>
-          </div>
+          <ServiceFailureRow
+            data-testid="schedule-model-refusal"
+            status="waiting"
+            message={s.model_refusal.message}
+            detail={t.modelPaused}
+          />
         ) : null}
         <ControlButton
           ref={modelButton}
@@ -707,41 +707,31 @@ function FailureNotice({
             (run.agent_id ? f.runAdvice : f.noRunAdvice);
   const headingId = `sc-failure-${s.id}`;
   const noteId = `${headingId}-note`;
-  return (
-    <Callout
-      className="sc-failure"
-      tone="neutral"
-      icon="warning"
-      heading="h3"
-      role="note"
-      titleId={headingId}
-      data-testid="schedule-run-failed"
-      title={
+  const title = (
+    <>
+      {evidence?.model && (
         <>
-          {evidence?.model && (
-            <>
-              <code>{evidence.model}</code>
-              {factSeparator()}
-            </>
-          )}
-          {failureTitle(run)}
+          <code>{evidence.model}</code>
+          {factSeparator()}
         </>
-      }
-      action={
-        onAcknowledge ? (
-          <ControlButton
-            variant="secondary"
-            size="row"
-            data-testid="schedule-acknowledge"
-            aria-describedby={`${headingId} ${noteId}`}
-            isDisabled={busy}
-            onPress={onAcknowledge}
-          >
-            {f.acknowledge}
-          </ControlButton>
-        ) : undefined
-      }
+      )}
+      {failureTitle(run)}
+    </>
+  );
+  const action = onAcknowledge ? (
+    <ControlButton
+      variant="secondary"
+      size="row"
+      data-testid="schedule-acknowledge"
+      aria-describedby={`${headingId} ${noteId}`}
+      isDisabled={busy}
+      onPress={onAcknowledge}
     >
+      {f.acknowledge}
+    </ControlButton>
+  ) : undefined;
+  const detail = (
+    <>
       {!run.ended_at && <p>{f.timeUnknown}</p>}
       {events.length ? (
         <ol className="sc-failure-timeline">
@@ -759,6 +749,38 @@ function FailureNotice({
           {f.note}
         </p>
       ) : null}
+    </>
+  );
+  const modelSelectionFailed =
+    run.reason === "model_unavailable" ||
+    run.reason === "schedule_model_required" ||
+    run.reason === "model_interactive_only";
+  // This is a finished run, not evidence that the next run is blocked.
+  if (evidence || modelSelectionFailed)
+    return (
+      <div role="note" data-testid="schedule-run-failed">
+        <ServiceFailureRow
+          className="sc-failure"
+          status="info"
+          message={<h3 id={headingId}>{title}</h3>}
+          detail={detail}
+          action={action}
+        />
+      </div>
+    );
+  return (
+    <Callout
+      className="sc-failure"
+      tone="neutral"
+      icon="warning"
+      heading="h3"
+      role="note"
+      titleId={headingId}
+      data-testid="schedule-run-failed"
+      title={title}
+      action={action}
+    >
+      {detail}
     </Callout>
   );
 }

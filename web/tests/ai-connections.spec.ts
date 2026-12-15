@@ -123,6 +123,48 @@ test("a direct link waits to focus the API key group until the registry is known
   await expect(keys.getByTestId("ai-offers-key")).toBeVisible();
 });
 
+for (const width of [1440, 360]) {
+  test(`AI connection failures reread rather than repeat a key write at ${width}px`, async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.setViewportSize({ width, height: 900 });
+    let readFails = true;
+    await page.route("**/api/v1/server/ai-settings", (route) =>
+      readFails ? route.abort() : route.continue(),
+    );
+    let writes = 0;
+    await page.route("**/api/v1/pi/credentials", (route) => {
+      if (route.request().method() === "GET") return route.continue();
+      writes++;
+      return route.abort();
+    });
+    await page.goto("/settings/ai");
+    const retry = page.getByTestId("ai-connections-retry");
+    const failure = page
+      .locator("[data-service-status]")
+      .filter({ has: retry });
+    await expect(failure).toHaveAttribute("data-service-status", "info");
+    readFails = false;
+    await retry.click();
+    await quick(page, "openai").click();
+    await dialog(page)
+      .getByTestId("api-key-input")
+      .fill(`sk-${"a".repeat(24)}demo`);
+    await dialog(page).getByTestId("api-key-save").click();
+    await expect(failure).toHaveAttribute("data-service-status", "uncertain");
+    await expect(failure).toContainText("Tulos epävarma");
+    await expect(dialog(page)).toHaveCount(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await retry.click();
+    await expect(quick(page, "openai")).toBeVisible();
+    await expect(failure).toHaveCount(0);
+    expect(writes).toBe(1);
+  });
+}
+
 test("connect Kimi Code and Qwen plans, one per region", async ({ page }) => {
   const headers = await signIn(page);
   const add = (provider: string) =>

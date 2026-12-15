@@ -9,6 +9,10 @@ import {
 import { Dialog, DialogTrigger, Heading, Popover } from "react-aria-components";
 import { ControlButton, controlClassName } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
+import {
+  ServiceFailureRow,
+  type ServiceFailureStatus,
+} from "./ServiceFailureRow";
 import "./StatusBell.css";
 import { liveText } from "../i18n";
 import { statusText } from "../text/status";
@@ -47,6 +51,7 @@ export type StatusItem = {
   meta?: string;
   body: string;
   actions: StatusAction[];
+  serviceStatus?: ServiceFailureStatus;
   /** Facts the item carries as data attributes, for tests and styling. */
   data?: Record<string, string>;
 };
@@ -119,34 +124,53 @@ function Item({ item, close }: { item: StatusItem; close: () => void }) {
   const data = Object.fromEntries(
     Object.entries(item.data ?? {}).map(([k, v]) => [`data-${k}`, v]),
   );
+  const actions = item.actions.length ? (
+    <div className="ah-bell-item-actions">
+      {item.actions.map((action) => (
+        <ItemAction
+          key={action.label}
+          action={action}
+          danger={item.tone === "danger"}
+          close={close}
+        />
+      ))}
+    </div>
+  ) : undefined;
   return (
     <article
       {...data}
-      className="ah-bell-item"
+      className={
+        item.serviceStatus
+          ? "ah-bell-item ah-bell-service-item"
+          : "ah-bell-item"
+      }
       data-testid="status-item"
       data-key={item.key}
       data-tone={item.tone}
     >
-      <span className="ah-bell-item-icon">
-        <Icon name={item.icon} />
-      </span>
-      <h3>{item.title}</h3>
-      {item.meta ? (
-        <span className="ah-bell-item-meta">{item.meta}</span>
-      ) : null}
-      <p>{item.body}</p>
-      {item.actions.length ? (
-        <div className="ah-bell-item-actions">
-          {item.actions.map((action) => (
-            <ItemAction
-              key={action.label}
-              action={action}
-              danger={item.tone === "danger"}
-              close={close}
-            />
-          ))}
-        </div>
-      ) : null}
+      {item.serviceStatus ? (
+        <ServiceFailureRow
+          status={item.serviceStatus}
+          message={<h3>{item.title}</h3>}
+          detail={
+            <>
+              {item.body}
+              {item.meta && <p>{item.meta}</p>}
+            </>
+          }
+          action={actions}
+        />
+      ) : (
+        <>
+          <span className="ah-bell-item-icon">
+            <Icon name={item.icon} />
+          </span>
+          <h3>{item.title}</h3>
+          {item.meta && <span className="ah-bell-item-meta">{item.meta}</span>}
+          <p>{item.body}</p>
+          {actions}
+        </>
+      )}
     </article>
   );
 }

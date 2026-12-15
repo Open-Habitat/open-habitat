@@ -174,12 +174,23 @@ test("@ai-sign-in Settings does not call a refused Claude sign-in signed in", as
   );
   await page.goto("/settings/ai");
   const row = page.getByTestId("claude-sign-in");
-  await expect(row.getByTestId("claude-refused")).toHaveText("Hylätty");
-  await expect(row.getByTestId("claude-login-state")).toContainText("hylkäsi");
+  const refusal = row.getByTestId("claude-refused");
+  await expect(refusal).toHaveAttribute("data-service-status", "waiting");
+  await expect(refusal).toContainText(
+    "Claude hylkäsi tallennetun kirjautumisen",
+  );
+  await expect(refusal.getByTestId("claude-sign-in-start")).toBeEnabled();
   // The bell says it too, with the same repair. Settings carries it while
   // the app rail gives Settings its room.
   await page.locator('[data-testid="status-bell"]:visible').click();
-  await page.getByTestId("status-ai-fix").click();
+  const bellRow = page
+    .getByTestId("status-item")
+    .filter({ has: page.getByTestId("status-ai-fix") });
+  await expect(bellRow.locator("[data-service-status]")).toHaveAttribute(
+    "data-service-status",
+    "waiting",
+  );
+  await bellRow.getByTestId("status-ai-fix").click();
   await expect(page.getByTestId("sign-in-window")).toHaveAttribute(
     "data-state",
     "claude-bridge",

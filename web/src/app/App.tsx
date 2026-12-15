@@ -2196,22 +2196,25 @@ export function App() {
       });
     return () => controller.abort();
   }, [identity, phase, defaultRefresh, defaultStart]);
-  const createReason = (workspaceId: string) => {
+  const createBlock = (workspaceId: string) => {
     if (
       !csrf ||
       phase !== "authenticated" ||
       snapshot?.write_state === "read_only"
     )
-      return t.app.createNeedsConnection;
-    if (createPending.has(workspaceId)) return t.app.createPending;
+      return "createNeedsConnection";
+    if (createPending.has(workspaceId)) return "createPending";
     if (
       identity &&
       sessionStorage.getItem(`nah:${identity}:uncertain:${workspaceId}`)
     )
-      return t.app.createUncertain;
-    if (defaultStart?.identity !== identity) return t.app.loadingDefaultAgent;
-    if (defaultStart?.unavailable) return t.app.modelsUnconfirmed;
-    return "";
+      return "createUncertain";
+    if (defaultStart?.identity !== identity) return "loadingDefaultAgent";
+    if (defaultStart?.unavailable) return "modelsUnconfirmed";
+  };
+  const createReason = (workspaceId: string) => {
+    const block = createBlock(workspaceId);
+    return block ? t.app[block] : "";
   };
   // A worktree agent (ADR 0025) starts like any conversation, except that
   // its first message names the branch and the daemon makes the worktree.
@@ -2817,6 +2820,9 @@ export function App() {
         }
         identity={identity}
         startReason={createReason(ws.workspace_id)}
+        startCatalogUnavailable={
+          createBlock(ws.workspace_id) === "modelsUnconfirmed"
+        }
         onRecheckCreation={
           identity &&
           canRecheckCreation(`nah:${identity}:uncertain:${ws.workspace_id}`)

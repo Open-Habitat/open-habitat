@@ -239,6 +239,7 @@ export function aiBellItem(provider: AIProvider, onFix: () => void) {
     title: s.title,
     meta: s.short,
     body: s.cause,
+    serviceStatus: "waiting" as const,
     data: { state: provider },
     actions: [
       {
