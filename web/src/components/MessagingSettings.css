@@ -50,17 +50,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--ah-control-gap);
 }
 
 .messaging-time {
-  margin-block: var(--space-3);
+  margin-block: var(--ah-control-page-gap);
 }
 
 .messaging-time-option {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--ah-control-row);
   border: 1px solid var(--ah-control-line);
   border-radius: 999px;
-  padding: var(--space-2);
+  padding-inline: var(--ah-control-inline-pad);
+  font-size: var(--ah-control-row-font);
   cursor: pointer;
 }
 
@@ -72,19 +76,19 @@
 }
 
 .messaging-time-option[data-focus-visible] {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
+  outline: var(--ah-focus-width) solid currentColor;
+  outline-offset: var(--ah-focus-offset);
 }
 
 .messaging-picker-line,
 .messaging-picks {
-  margin-block: var(--space-2);
+  margin-block: var(--ah-control-page-gap);
 }
 
 .messaging-picks {
   max-block-size: 7rem;
   overflow: auto;
-  padding: 2px;
+  padding: var(--ah-focus-room);
 }
 
 .messaging-picks > *,
@@ -96,7 +100,7 @@
 }
 
 .messaging-new-name {
-  margin-inline-start: var(--space-2);
+  margin-inline-start: var(--ah-control-row-gap);
   color: var(--ah-accent-ink);
   font-weight: 650;
 }

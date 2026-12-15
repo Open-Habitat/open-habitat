@@ -3,7 +3,7 @@ created: 2026-12-15
 updated: 2026-12-15
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@signal-chat-picker-numbers-no-names']
 provenance: chat
@@ -11,6 +11,9 @@ preparation: ready
 lane: signal-picker
 lane_seq: 1
 collision: [web/src/components/MessagingSettings.tsx, web/src/app/messagingSettings.ts]
+commits:
+- hash: c295748ac
+  summary: Disambiguate Signal chats and select the current matches
 ---
 
 # Signal chat picker: Rivillä disambiguation and select all matches
