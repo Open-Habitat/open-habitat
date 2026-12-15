@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -24,6 +25,14 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	transaction := p.Transaction
+	last := time.Now().UTC().Truncate(time.Second)
+	summary := microsoftPinPassSummary{Pending: 1, PendingFiles: []microsoftPinPendingFile{{Path: "Example.txt", Reason: "local_only"}}}
+	if err := microsoftPinWriteStatus(state, microsoftPinStatusRecord{transaction, last, last, summary}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := microsoftPinReadStatus(state, microsoftPinChoiceToken()); !errors.Is(err, errMicrosoftPinLocal) {
+		t.Fatal("accepted status from another transaction", err)
+	}
 	if transaction == microsoftPinConfirm(f.quote).Transaction {
 		t.Fatal("the same quote creates a fresh transaction")
 	}
@@ -48,11 +57,26 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 		if err != nil || status.Phase != "published" || status.Archive {
 			t.Fatalf("published without a live worker: %+v, %v", status, err)
 		}
+		if !status.Historical || !status.LastPass.Equal(last) || status.microsoftPinPassSummary == nil || status.Pending != 1 || len(status.PendingFiles) != 1 || status.PendingFiles[0] != summary.PendingFiles[0] {
+			t.Fatalf("last check did not survive worker loss: %+v", status)
+		}
 		if _, err := c.archiveMicrosoftPin(t.Context(), key, status.Transaction); !errors.Is(err, errMicrosoftPinStopPending) {
 			t.Fatal("archived a published folder", err)
 		}
 	}
 	delete(c.pinJobs, key)
+	failedObservation := microsoftPinPassSummary{complete: true, Pending: 1, PendingFiles: []microsoftPinPendingFile{{Path: "Reports", Reason: "blocked"}}}
+	job := &microsoftPinJob{}
+	job.recordPass(state, transaction, errMicrosoftPinStructurePending, &failedObservation)
+	// An incomplete scan cannot replace usable details with a false zero.
+	job.recordPass(state, transaction, errMicrosoftPinIncomplete, &microsoftPinPassSummary{})
+	if got := job.health.Load(); got.issue != "retry" || got.record.Pending != 1 || got.record.PendingFiles[0].Path != "Reports" {
+		t.Fatalf("failed scan erased completed observation: %+v", got)
+	}
+	fresh, err := c.microsoftPinLifecycle(key)
+	if err != nil || !fresh.Historical || !fresh.LastPass.Equal(last) || !fresh.ObservedAt.After(last) || fresh.PendingFiles[0].Path != "Reports" {
+		t.Fatalf("failed pass lost completed observation or last success: %+v, %v", fresh, err)
+	}
 	if err := unix.Renameat(state, microsoftPinConfirmed, state, microsoftPinDetached); err != nil {
 		t.Fatal(err)
 	}

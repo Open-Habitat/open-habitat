@@ -2475,8 +2475,13 @@ const fi = {
     },
     FP03: {
       name: "Vahvista kansion toiminto",
-      lead: "Painike aloittaa, lopettaa tai arkistoi synkronoinnin ikkunassa näkyvän valinnan mukaan.",
+      lead: "Painike vahvistaa ikkunassa näkyvän toiminnon: kopioinnin aloituksen tai jatkamisen, synkronoinnin lopetuksen tai arkistoinnin.",
       know: "Pilvessä olevia tiedostoja ei poisteta eikä korvata.",
+    },
+    FP04: {
+      name: "Jatka kopiointia…",
+      lead: "Avaa kesken jääneen kopioinnin jatkamisvalinnan.",
+      know: "Valmiit tiedostot tarkistetaan, eikä niitä tarvitse ladata uudelleen.",
     },
     M80: {
       name: "Kirjautuminen Trelloon",
@@ -5245,8 +5250,13 @@ export const explainModeText = catalog(
       },
       FP03: {
         name: "Confirm the folder action",
-        lead: "The button starts, stops, or archives this folder’s sync, as shown in the dialog.",
+        lead: "The button confirms what the dialog shows: start or resume copying, stop syncing, or archive.",
         know: "Existing cloud files are not deleted or replaced.",
+      },
+      FP04: {
+        name: "Resume copy…",
+        lead: "Open the option to resume the interrupted copy.",
+        know: "Files already copied are checked instead of downloaded again.",
       },
       M80: {
         name: "Trello sign-in",

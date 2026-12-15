@@ -210,6 +210,7 @@ checks = {
     "integration-files-roots.json": "integration-files.schema.json",
     "integration-files-folder.json": "integration-files.schema.json",
     "microsoft-pin-quote.json": "microsoft-pin.schema.json",
+    "microsoft-pin-resume.json": "microsoft-pin.schema.json",
     "microsoft-pin-status.json": "microsoft-pin.schema.json",
     "microsoft-pin-stop.json": "microsoft-pin.schema.json",
     "gitlab-repos.json": "gitlab-repos.schema.json",

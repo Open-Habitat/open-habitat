@@ -1080,6 +1080,11 @@ export const parts: Record<CardId, Part> = {
   FP01: { kind: "panel", sel: '[data-explain="microsoft-pin"]', opens: true },
   FP02: { kind: "nav", sel: '[data-explain="microsoft-pin-browse"]' },
   FP03: { kind: "once", sel: '[data-explain="microsoft-pin-confirm"]' },
+  FP04: {
+    kind: "nav",
+    sel: '[data-explain="microsoft-pin-resume"]',
+    opens: true,
+  },
   M25: {
     kind: "info",
     sel: '[data-testid="version-value"], [data-testid="bundle-state"]',

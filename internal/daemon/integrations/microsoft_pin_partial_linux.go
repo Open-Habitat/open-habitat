@@ -75,7 +75,7 @@ func microsoftPinLinkComplete(dir int, name string, write func(*os.File) error) 
 
 func microsoftPinFillStage(ctx context.Context, home, state int, q microsoftPinQuote,
 	space func(int) (uint64, uint64, error), admit func() (uint64, error),
-	download func(microsoftPinItem, io.Writer) ([32]byte, error)) (microsoftPinCopyJournal, error) {
+	download func(microsoftPinItem, io.Writer) ([32]byte, error), progress func(int, int)) (microsoftPinCopyJournal, error) {
 	j := microsoftPinNewJournal(q)
 	data, err := json.Marshal(j)
 	if err != nil {
@@ -134,6 +134,13 @@ func microsoftPinFillStage(ctx context.Context, home, state int, q microsoftPinQ
 	}
 	defer unix.Close(stage)
 	remaining := q.plan.allocation(block)
+	staged := 0
+	mark := func(e microsoftPinCopyEntry) {
+		if e.Version != "" {
+			staged++
+			progress(staged, q.plan.files)
+		}
+	}
 	missing := make([]int, 0, len(j.Entries))
 	for i, e := range j.Entries {
 		if err := ctx.Err(); err != nil {
@@ -148,6 +155,7 @@ func microsoftPinFillStage(ctx context.Context, home, state int, q microsoftPinQ
 			return j, err
 		}
 		j.Digests[i] = digest
+		mark(e)
 		remaining -= e.allocation(block)
 	}
 	requireRoom := func() error {
@@ -168,6 +176,7 @@ func microsoftPinFillStage(ctx context.Context, home, state int, q microsoftPinQ
 		if j.Digests[i], err = microsoftPinStageEntry(state, stage, j.Nonce, e, download); err != nil {
 			return j, err
 		}
+		mark(e)
 		remaining -= e.allocation(block)
 	}
 	if err := requireRoom(); err != nil {

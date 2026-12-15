@@ -14,6 +14,14 @@ export type PinIssue =
   | "pending"
   | "retry"
   | "attention";
+export type PinPendingReason =
+  | "blocked"
+  | "missing_local"
+  | "unverified_upload"
+  | "cloud_changed"
+  | "local_edit"
+  | "local_only_tree"
+  | "local_only";
 export type PinStatus = {
   phase:
     | "none"
@@ -32,8 +40,14 @@ export type PinStatus = {
   uncertain: boolean;
   issue?: PinIssue;
   last_pass?: string;
+  observed_at?: string;
+  copy?: { staged: number; total: number };
   pending?: number;
   separate?: number;
+  historical?: boolean;
+  recovery_directory?: string;
+  pending_files?: { path: string; reason: PinPendingReason }[];
+  separate_files?: { path: string; name: string }[];
 };
 type PinFolder = {
   choice: string;
@@ -66,13 +80,14 @@ type PinWrite =
   | { action: "browse"; choice?: string }
   | { action: "quote" | "quote_child" | "confirm"; choice: string }
   | { action: "stop"; mode: StopMode; transaction: string }
-  | { action: "archive"; transaction: string };
+  | { action: "archive" | "resume_copy"; transaction: string };
 type Results = {
   status: PinStatus;
   browse: PinPage;
   quote: PinOffer;
   quote_child: PinOffer;
   confirm: undefined;
+  resume_copy: undefined;
   stop: undefined;
   archive: string;
 };

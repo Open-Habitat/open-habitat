@@ -11,15 +11,19 @@ import (
 // A status read never acquires the worker's lease, calls Graph or infers
 // convergence from a running job. Actions recheck under the lease.
 type microsoftPinLifecycleView struct {
-	Phase       string               `json:"phase"`
-	Destination string               `json:"destination,omitempty"`
-	Folder      string               `json:"folder,omitempty"`
-	Archive     bool                 `json:"archive"`
-	Uncertain   bool                 `json:"uncertain"`
-	Issue       string               `json:"issue,omitempty"`
-	LastPass    time.Time            `json:"last_pass,omitzero"`
-	Transaction string               `json:"transaction,omitempty"`
-	StopMode    microsoftPinStopMode `json:"stop_mode,omitempty"`
+	Phase       string                    `json:"phase"`
+	Destination string                    `json:"destination,omitempty"`
+	Folder      string                    `json:"folder,omitempty"`
+	Archive     bool                      `json:"archive"`
+	Uncertain   bool                      `json:"uncertain"`
+	Issue       string                    `json:"issue,omitempty"`
+	LastPass    time.Time                 `json:"last_pass,omitzero"`
+	ObservedAt  time.Time                 `json:"observed_at,omitzero"`
+	Transaction string                    `json:"transaction,omitempty"`
+	StopMode    microsoftPinStopMode      `json:"stop_mode,omitempty"`
+	Copy        *microsoftPinCopyProgress `json:"copy,omitempty"`
+	Historical  bool                      `json:"historical,omitempty"`
+	RecoveryDir string                    `json:"recovery_directory,omitempty"`
 	*microsoftPinPassSummary
 }
 
@@ -170,11 +174,24 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 	}
 	if job != nil && !view.Archive {
 		if health := job.health.Load(); health != nil {
-			view.LastPass, view.Issue, view.microsoftPinPassSummary = health.lastPass, health.issue, health.summary
+			view.Issue = health.issue
+			view.useStatusRecord(health.record)
 		}
 		if terminal {
 			view.Issue = microsoftPinStatusIssue(jobErr)
 		}
+	}
+	if (view.Phase == "published" || view.Phase == "stopping") && view.microsoftPinPassSummary == nil {
+		record, err := microsoftPinReadStatus(state, p.Transaction)
+		if err == nil {
+			view.useStatusRecord(record)
+			view.Historical = true
+		} else if !errors.Is(err, unix.ENOENT) && view.Issue == "" {
+			view.Issue = microsoftPinStatusIssue(err)
+		}
+	}
+	if view.microsoftPinPassSummary != nil && len(view.SeparateFiles) > 0 {
+		view.RecoveryDir = "~/" + microsoftPinStateRel(key)
 	}
 	var sent unix.Stat_t
 	err = unix.Fstatat(state, microsoftPinCreateSent, &sent, unix.AT_SYMLINK_NOFOLLOW)
@@ -187,10 +204,76 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 		// deliberately does not execute it. The browser can retry it.
 		view.Issue = "pending"
 	}
-	if view.Archive || view.Phase == "published" || view.Phase == "stopping" {
+	if view.Phase == "copying" && job != nil {
+		view.Copy = job.progress.Load()
+	}
+	if view.Archive || view.Phase == "published" || view.Phase == "stopping" || view.Phase == "waiting" {
 		view.Transaction = p.Transaction
 	}
 	return view, nil
+}
+
+func (v *microsoftPinLifecycleView) useStatusRecord(record microsoftPinStatusRecord) {
+	if !record.ObservedAt.IsZero() {
+		v.LastPass, v.ObservedAt, v.microsoftPinPassSummary = record.LastPass, record.ObservedAt, &record.microsoftPinPassSummary
+	}
+}
+
+// Resume only the same private copy. The worker checks the original grant
+// and snapshot again before reusing bytes or publishing; it never re-quotes
+// for a different version on behalf of the person.
+func (c *Catalog) retryMicrosoftPinCopy(ctx context.Context, key, expected string) error {
+	c.write.Lock()
+	defer c.write.Unlock()
+	m, ok := c.entry(Microsoft).(*microsoft)
+	if !ok || c.stopping || c.pinContext == nil || c.pinContext.Err() != nil || !validMicrosoftName(key) || !c.pinPolicy.configured() {
+		return errMicrosoftPinBinding
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if c.microsoftPinLoginRunning() {
+		return errMicrosoftPinIncomplete
+	}
+	home, err := microsoftPinOpenHome(c.env.Home)
+	if err != nil {
+		return err
+	}
+	state, err := microsoftPinState(home, key, false)
+	if err != nil {
+		unix.Close(home)
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return errMicrosoftPinIncomplete
+		}
+		return err
+	}
+	launched := false
+	defer func() {
+		if !launched {
+			unix.Close(state)
+			unix.Close(home)
+		}
+	}()
+	view, err := microsoftPinReadLifecycle(key, home, state, c.pinJobs[key])
+	if err != nil {
+		return err
+	}
+	if view.Transaction != expected {
+		return errMicrosoftPinChanged
+	}
+	if view.Phase != "waiting" {
+		return errMicrosoftPinIncomplete
+	}
+	p, err := microsoftPinReadConfirmation(state)
+	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	c.launchMicrosoftPin(m, key, p, home, state)
+	launched = true
+	return nil
 }
 
 // Archive only a detached, retired or invalidated transaction. A rename of

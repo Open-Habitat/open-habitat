@@ -29,7 +29,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.ig-pin-progress > span {
+.ig-pin-progress[data-indeterminate] > span {
   width: 35%;
   animation: ig-pin-copy 1.6s ease-in-out infinite alternate;
 }
@@ -39,7 +39,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ig-pin-progress > span {
+  .ig-pin-progress[data-indeterminate] > span {
     animation: none;
   }
 }

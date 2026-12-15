@@ -22,6 +22,11 @@ pin-browse)
 pin-inventory)
   request=$(cat)
   case "$request" in *'"drive_id":"drive"'*) ;; *) exit 1 ;; esac
+  # Interrupt the final verification once, after bytes have been staged.
+  if [ -f "$HOME/.pin-fail-final-verification" ]; then
+    rm "$HOME/.pin-fail-final-verification"
+    local_id=00000000-0000-4000-8000-0000000000f9
+  fi
   case "$request" in
     *'"delta_link"'*) records='[]' ;;
     *) records='[{"id":"root","kind":2},{"id":"selected","parent_id":"root","kind":2},{"id":"file","parent_id":"selected","kind":1,"name":"Example.txt","etag":"v1","size":3}]' ;;
@@ -33,6 +38,11 @@ pin-download)
   printf 'READY\n'
   IFS= read -r response
   [ "$response" = GO ]
+  # Let the browser observe at least one poll before the copy publishes.
+  sleep 4
+  # A resumed copy must use the verified stage, not download again.
+  [ ! -e "$HOME/.pin-downloaded" ]
+  touch "$HOME/.pin-downloaded" "$HOME/.pin-fail-final-verification"
   printf 'DATA\nxyzOK\n' ;;
 *) exit 1 ;;
 esac

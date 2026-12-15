@@ -27,7 +27,7 @@ import "./MicrosoftPin.css";
 
 type PinDialogIntent =
   | { kind: "add" }
-  | (({ kind: "stop"; mode?: StopMode } | { kind: "archive" }) & {
+  | (({ kind: "stop"; mode?: StopMode } | { kind: "archive" | "resume" }) & {
       transaction: string;
       destination?: string;
       folder?: string;
@@ -58,9 +58,7 @@ function PinFailure({ issue, words }: { issue: PinIssue; words: Words }) {
   return (
     <ServiceFailureRow
       announce="status"
-      status={
-        issue === "uncertain" || issue === "attention" ? "uncertain" : "waiting"
-      }
+      status={issue === "uncertain" ? "uncertain" : "waiting"}
       message={words.faults[issue]}
     />
   );
@@ -70,8 +68,10 @@ function pinState(words: Words, view?: PinStatus): string {
   if (!view) return words.loading;
   if (view.phase === "published") {
     return view.last_pass &&
+      view.last_pass === view.observed_at &&
       view.pending === 0 &&
       view.separate === 0 &&
+      !view.historical &&
       !view.issue &&
       !view.uncertain
       ? words.current
@@ -128,7 +128,21 @@ export function MicrosoftPin({
 
   const issue = readError ?? (view?.uncertain ? "uncertain" : view?.issue);
   const last = view?.last_pass ? syncedTime(view.last_pass) : undefined;
-  const active = view?.phase === "published" || view?.phase === "waiting";
+  const observed =
+    view?.observed_at && view.observed_at !== view.last_pass
+      ? syncedTime(view.observed_at)
+      : undefined;
+  const active = view?.phase === "published" || view?.phase === "stopping";
+  const progress = view?.copy;
+  const percent = progress?.total
+    ? Math.min(100, (100 * progress.staged) / progress.total)
+    : undefined;
+  const copyCount = progress?.total
+    ? words.copyCount(
+        formatNumber(progress.staged),
+        formatNumber(progress.total),
+      )
+    : undefined;
   return (
     <div
       className="ig-svc ig-pin"
@@ -152,18 +166,34 @@ export function MicrosoftPin({
           <code className="ig-meta ig-pin-path">{view.destination}</code>
         )}
         {!readError && view?.phase === "copying" && (
-          <ProgressBar
-            className="ig-bar ig-pin-progress"
-            aria-label={words.copying}
-            isIndeterminate
-          >
-            <span />
-          </ProgressBar>
+          <>
+            <ProgressBar
+              className="ig-bar ig-pin-progress"
+              aria-label={words.copying}
+              aria-valuetext={copyCount}
+              isIndeterminate={percent === undefined}
+              value={percent}
+            >
+              <span
+                style={
+                  percent === undefined ? undefined : { width: `${percent}%` }
+                }
+              />
+            </ProgressBar>
+            {copyCount && <span className="ig-meta">{copyCount}</span>}
+          </>
         )}
         {!readError && active && (
           <div className="ig-meta">
             {last && view?.last_pass && (
               <time dateTime={view.last_pass}>{words.lastPass(last)}</time>
+            )}
+            {observed && view?.observed_at && (
+              <div>
+                <time dateTime={view.observed_at}>
+                  {words.observed(observed)}
+                </time>
+              </div>
             )}
             {view?.pending === undefined || view?.separate === undefined ? (
               <div>{words.countsUnknown}</div>
@@ -171,20 +201,12 @@ export function MicrosoftPin({
               <>
                 <div>{words.pending(formatNumber(view.pending))}</div>
                 <div>{words.separate(formatNumber(view.separate))}</div>
-                {view.separate > 0 && <div>{words.noReplace}</div>}
+                <PinDetails view={view} words={words} />
               </>
             )}
           </div>
         )}
         {issue && <PinFailure issue={issue} words={words} />}
-        {!readError && view?.phase === "waiting" && (
-          <p className="ig-meta">{words.waitingHelp}</p>
-        )}
-        {!readError &&
-          ((view?.separate ?? 0) > 0 ||
-            (view?.phase === "stopping" && issue === "pending")) && (
-            <p className="ig-meta">{words.recoveryUnavailable}</p>
-          )}
         {recovery && (
           <p className="ig-meta">
             {words.archived}: <code className="ig-pin-path">{recovery}</code>
@@ -211,6 +233,24 @@ export function MicrosoftPin({
                 data-explain="microsoft-pin"
               >
                 {words.add}
+              </ControlButton>
+            )}
+            {view?.phase === "waiting" && view.transaction && (
+              <ControlButton
+                size="row"
+                variant="secondary"
+                data-explain="microsoft-pin-resume"
+                onPress={() => {
+                  if (view.transaction)
+                    setDialog({
+                      kind: "resume",
+                      transaction: view.transaction,
+                      destination: view.destination,
+                      folder: view.folder,
+                    });
+                }}
+              >
+                {words.resumeOpen}
               </ControlButton>
             )}
             {view?.transaction &&
@@ -271,6 +311,54 @@ export function MicrosoftPin({
         />
       )}
     </div>
+  );
+}
+
+function PinDetails({ view, words }: { view: PinStatus; words: Words }) {
+  const pending = view.pending_files ?? [];
+  const separate = view.separate_files ?? [];
+  const hidden =
+    (view.pending ?? 0) +
+    (view.separate ?? 0) -
+    pending.length -
+    separate.length;
+  if ((view.pending ?? 0) + (view.separate ?? 0) === 0) return null;
+  return (
+    <details className="ig-pin-details" data-explain="microsoft-pin">
+      <summary>{words.fileDetails}</summary>
+      {pending.length > 0 && (
+        <ul>
+          {pending.map((file) => (
+            <li key={file.path}>
+              <code className="ig-pin-path">{file.path}</code>
+              <div>{words.reasons[file.reason]}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {separate.length > 0 && view.recovery_directory && (
+        <ServiceFailureRow
+          status="info"
+          message={words.noReplace}
+          detail={
+            <>
+              <div>{words.separateHelp}</div>
+              <ul>
+                {separate.map((file) => (
+                  <li key={file.name}>
+                    <div className="ig-pin-path">{file.path}</div>
+                    <code className="ig-pin-path">
+                      {view.recovery_directory}/{file.name}
+                    </code>
+                  </li>
+                ))}
+              </ul>
+            </>
+          }
+        />
+      )}
+      {hidden > 0 && <div>{words.moreFiles(formatNumber(hidden))}</div>}
+    </details>
   );
 }
 
@@ -376,7 +464,9 @@ function PinDialog({
       ? words.add
       : kind === "stop"
         ? words.stopConfirm
-        : words.archiveConfirm;
+        : kind === "resume"
+          ? words.resume
+          : words.archiveConfirm;
   let content: ReactNode;
   let submit: ReactNode;
   if (kind === "add") {
@@ -514,7 +604,7 @@ function PinDialog({
       </ControlButton>
     );
   } else {
-    content = <p>{words.archiveHelp}</p>;
+    content = <p>{kind === "resume" ? words.resumeHelp : words.archiveHelp}</p>;
     submit = (
       <ControlButton
         size="page"
@@ -523,14 +613,14 @@ function PinDialog({
         onPress={() =>
           finish((signal) =>
             writePin(account, csrf, signal, {
-              action: "archive",
+              action: kind === "resume" ? "resume_copy" : "archive",
               transaction: intent.transaction,
             }),
           )
         }
         data-explain="microsoft-pin-confirm"
       >
-        {words.archiveConfirm}
+        {kind === "resume" ? words.resume : words.archiveConfirm}
       </ControlButton>
     );
   }

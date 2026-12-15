@@ -126,7 +126,7 @@ func microsoftPinQuoteRoom(ctx context.Context, homePath, key string, b microsof
 
 // Caller holds the pin state lock and joins the job before mutating credentials.
 // This is an initial copy, not a sync pass, and never writes to Microsoft.
-func (m *microsoft) microsoftPinInitialCopy(ctx context.Context, env Env, key string, confirmed microsoftPinConfirmation, policy microsoftPinQuotaPolicy, home, state int) error {
+func (m *microsoft) microsoftPinInitialCopy(ctx context.Context, env Env, key string, confirmed microsoftPinConfirmation, policy microsoftPinQuotaPolicy, home, state int, progress func(int, int)) error {
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Minute)
 	defer cancel()
 	if published, err := microsoftPinRecoverPublication(ctx, home, state, key, confirmed); published || err != nil {
@@ -160,7 +160,7 @@ func (m *microsoft) microsoftPinInitialCopy(ctx context.Context, env Env, key st
 			return err
 		}
 		return publish()
-	})
+	}, progress)
 }
 
 func microsoftPinCopy(ctx context.Context, homePath string, q microsoftPinQuote, space func(int) (room, block uint64, err error),
@@ -186,7 +186,7 @@ func microsoftPinCopy(ctx context.Context, homePath string, q microsoftPinQuote,
 		return err
 	}
 	defer unix.Close(state)
-	return microsoftPinCopyLocked(ctx, home, state, q, space, download, commit)
+	return microsoftPinCopyLocked(ctx, home, state, q, space, download, commit, nil)
 }
 
 func microsoftPinAdmit(ctx context.Context, home int, q microsoftPinQuote, space func(int) (uint64, uint64, error)) (uint64, error) {
@@ -204,7 +204,11 @@ func microsoftPinAdmit(ctx context.Context, home int, q microsoftPinQuote, space
 }
 
 func microsoftPinCopyLocked(ctx context.Context, home, state int, q microsoftPinQuote, space func(int) (uint64, uint64, error),
-	download func(microsoftPinItem, io.Writer) ([sha256.Size]byte, error), commit func(func() error) error) error {
+	download func(microsoftPinItem, io.Writer) ([sha256.Size]byte, error), commit func(func() error) error, progress func(int, int)) error {
+	if progress == nil {
+		progress = func(int, int) {}
+	}
+	progress(0, q.plan.files)
 	if !microsoftPinValidDestination(q.key, q.destination) {
 		return errMicrosoftPinLocal
 	}
@@ -217,7 +221,7 @@ func microsoftPinCopyLocked(ctx context.Context, home, state int, q microsoftPin
 		return errMicrosoftPinChanged
 	}
 	if !ready {
-		j, err = microsoftPinFillStage(ctx, home, state, q, space, func() (uint64, error) { return microsoftPinAdmit(ctx, home, q, space) }, download)
+		j, err = microsoftPinFillStage(ctx, home, state, q, space, func() (uint64, error) { return microsoftPinAdmit(ctx, home, q, space) }, download, progress)
 		if err != nil {
 			return err
 		}
@@ -245,6 +249,9 @@ func microsoftPinCopyLocked(ctx context.Context, home, state int, q microsoftPin
 	}
 	if err := microsoftPinVerifyStage(ctx, stage, j); err != nil {
 		return err
+	}
+	if ready {
+		progress(q.plan.files, q.plan.files)
 	}
 	if !ready {
 		if err := microsoftPinWriteJournal(state, j); err != nil {

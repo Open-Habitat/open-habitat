@@ -75,8 +75,9 @@ func TestMicrosoftPinReconcileReadsCleanAndDivergent(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := map[string]int{}
+	var summary microsoftPinPassSummary
 	pass := func() error {
-		return microsoftPinReconcile(t.Context(), live, state, j, nil, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+		return microsoftPinReconcile(t.Context(), live, state, j, &summary, func(context.Context) (microsoftPinObservation, error) { return next, nil },
 			microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
 				calls[item.id]++
 				return microsoftPinTestBytes("xyz", w)
@@ -110,6 +111,9 @@ func TestMicrosoftPinReconcileReadsCleanAndDivergent(t *testing.T) {
 	if err != nil || len(recovery) != 2 {
 		t.Fatal(recovery, err)
 	}
+	if summary.Separate != 1 || len(summary.SeparateFiles) != 1 || summary.SeparateFiles[0].Name != common.retainedName() {
+		t.Fatalf("pass did not disclose the late edit to the retained inode: %+v", summary)
+	}
 	got := map[string]bool{}
 	for _, copy := range recovery {
 		if copy.Path != entry.Path || !copy.Changed {
@@ -136,6 +140,22 @@ func TestMicrosoftPinReconcileReadsCleanAndDivergent(t *testing.T) {
 	microsoftPinTestAssertBytes(t, local, "xyz")
 	if calls[entry.ID] != 3 {
 		t.Fatal(calls)
+	}
+}
+
+func TestMicrosoftPinReportsCompletedObservationWhenStructureBlocksPass(t *testing.T) {
+	f, live, state, j, next := microsoftPinTestRefresh(t)
+	next.Entries = append(next.Entries, microsoftPinCopyEntry{Path: "Reports", ID: "reports", Parent: j.Folder})
+	if err := os.WriteFile(filepath.Join(f.dest, "Reports"), []byte("local"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var summary microsoftPinPassSummary
+	err := microsoftPinReconcile(t.Context(), live, state, j, &summary, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+		microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, _ microsoftPinItem, w io.Writer) ([32]byte, error) {
+			return microsoftPinTestBytes("xyz", w)
+		}, nil)
+	if !errors.Is(err, errMicrosoftPinStructurePending) || !summary.complete || len(summary.PendingFiles) < 1 || summary.PendingFiles[0] != (microsoftPinPendingFile{"Reports", "blocked"}) {
+		t.Fatalf("completed observation did not identify structural blocker: %+v, %v", summary, err)
 	}
 }
 

@@ -132,28 +132,46 @@ func microsoftPinOpenPublished(cloud int, target, nonce string) (int, error) {
 // enters that mutex, so the catalog can join it while fencing native writes.
 // Result is published by closing done, after the cross-daemon lease is released.
 type microsoftPinJob struct {
-	cancel context.CancelFunc
-	done   chan struct{}
-	copied chan struct{} // closed after publication, before the first poll
-	err    error
-	health atomic.Pointer[microsoftPinHealth]
+	cancel   context.CancelFunc
+	done     chan struct{}
+	copied   chan struct{} // closed after publication, before the first poll
+	err      error
+	health   atomic.Pointer[microsoftPinHealth]
+	progress atomic.Pointer[microsoftPinCopyProgress]
+}
+
+// A file counts only after staging has verified it. The entire folder
+// remains private until verification and publication complete.
+type microsoftPinCopyProgress struct {
+	Staged int `json:"staged"`
+	Total  int `json:"total"`
 }
 
 type microsoftPinHealth struct {
-	// A completed pass can still have local differences. This timestamp
-	// must not be used as evidence that the files are all up to date.
-	lastPass time.Time
-	issue    string
-	summary  *microsoftPinPassSummary
+	issue  string
+	record microsoftPinStatusRecord
 }
 
-func (job *microsoftPinJob) recordPass(err error, summary *microsoftPinPassSummary) {
+func (job *microsoftPinJob) recordPass(state int, transaction string, err error, summary *microsoftPinPassSummary) {
 	health := microsoftPinHealth{issue: microsoftPinStatusIssue(err)}
 	if prior := job.health.Load(); prior != nil {
-		health.lastPass = prior.lastPass
+		health.record = prior.record
 	}
-	if err == nil && summary != nil {
-		health.lastPass, health.summary = time.Now(), summary
+	if summary != nil && summary.complete {
+		last := health.record.LastPass
+		if last.IsZero() && err != nil {
+			if saved, readErr := microsoftPinReadStatus(state, transaction); readErr == nil {
+				last = saved.LastPass
+			}
+		}
+		at := time.Now().UTC()
+		if err == nil {
+			last = at
+		}
+		health.record = microsoftPinStatusRecord{transaction, last, at, *summary}
+		if saveErr := microsoftPinWriteStatus(state, health.record); saveErr != nil && err == nil {
+			health.issue = microsoftPinStatusIssue(saveErr)
+		}
 	}
 	job.health.Store(&health)
 }
@@ -292,15 +310,20 @@ func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed mic
 			if mode != "" {
 				job.err = m.microsoftPinFinishStop(ctx, c.env, account, confirmed, mode, c.pinPolicy, home, state)
 			} else {
-				job.err = m.microsoftPinInitialCopy(ctx, c.env, account, confirmed, c.pinPolicy, home, state)
+				job.progress.Store(nil)
+				job.err = m.microsoftPinInitialCopy(ctx, c.env, account, confirmed, c.pinPolicy, home, state, func(staged, total int) {
+					job.progress.Store(&microsoftPinCopyProgress{Staged: staged, Total: total})
+				})
 				if job.err == nil {
 					close(job.copied)
-					job.err = m.microsoftPinPoll(ctx, c.env, account, confirmed, c.pinPolicy, home, state, job.recordPass)
+					job.err = m.microsoftPinPoll(ctx, c.env, account, confirmed, c.pinPolicy, home, state, func(passErr error, summary *microsoftPinPassSummary) {
+						job.recordPass(state, confirmed.Transaction, passErr, summary)
+					})
 					return
 				}
 			}
 			if job.err != nil {
-				job.recordPass(job.err, nil)
+				job.health.Store(&microsoftPinHealth{issue: microsoftPinStatusIssue(job.err)})
 			}
 			if job.err == nil || ctx.Err() != nil || errors.Is(job.err, errMicrosoftPinCreateUncertain) ||
 				(!errors.Is(job.err, errMicrosoftPinIncomplete) && !errors.Is(job.err, context.DeadlineExceeded)) {

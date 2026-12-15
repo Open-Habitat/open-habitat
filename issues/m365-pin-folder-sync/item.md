@@ -28,13 +28,20 @@ A person who works repeatedly on a Microsoft folder needs real files even with t
 - Show copying, pending work, truthful two-way status and Sana recovery actions. Stop only after pending writes are verified, then keep or remove the local copy as chosen. Never delete in Microsoft.
 - Deliver schema and generated bindings, the service-row UI and agent guidance. Run the ADR’s first-cut test plan, including concurrent edits, offline restart, quota failure and both stop outcomes. If commit-time protection fails, bring the evidence back before shipping.
 
-## Remaining after the Kortissa experiment
+## What to try
 
-The bilingual folder row and dialogs are behind **Settings › Experimental features › Microsoft folder on the server** (**Asetukset › Kokeelliset ominaisuudet › Microsoft-kansio palvelimella**), off by default. In **Settings › Data for agents**, use **Add folder…** on the Microsoft account card, open an eligible library and folder, and check its size and the room available before confirming. The initial copy shows indeterminate progress. **Up to date** means the last successful check observed no pending differences; a successful pass alone does not establish that. **Stop…** offers keeping the server copy or setting it aside for recovery. Neither choice deletes or replaces files in Microsoft. Explicit archival preserves private state and frees the connection's slot for another folder.
+1. Turn on **Settings › Experimental features › Microsoft folder on the server** (**Asetukset › Kokeelliset ominaisuudet › Microsoft-kansio palvelimella**). In **Settings › Data for agents**, choose **Add folder…** on the Microsoft account card and check the room before confirming.
+2. Watch the file count while the folder copies. If a copy stops with **Copy waiting**, fix the access or space problem and choose **Resume copy…**. The server verifies staged files and resumes only the original selection. If Microsoft changed the selected snapshot, archive the interrupted copy and make a fresh selection.
+3. Open **Files at the last check** when differences are reported. It shows a bounded list of pending paths and where separate edits were saved, including edits detected in displaced copies at that check. The last successful check and the most recent complete observation survive a restart. A failed or restored check alone does not show **Up to date**.
+4. **Stop…** lets you keep the server copy or set it aside for recovery. Neither choice deletes or replaces files in Microsoft. Archiving preserves private state and frees the connection's slot for another folder.
 
-- Finish detailed status and recovery: persisted status across restarts, live copy progress, explicit resume for a terminal copy failure, reasons and paths for individual pending and separate files, explicit read-back and recovery actions, and a way to find an archive when the response is lost. The first UI counts differences seen before the last successful pass and edits already marked as separate; it does not count unverified late writes as separate. Teach the agent when to use the pinned local path rather than fetch a second copy, and verify the full ADR journey beyond the synthetic browser cut.
-- Defer empty-file creation, safe cleanup of obsolete empty directories, compaction of stale common versions and retired-path guards, and the handling of editor temporary files other than Office lock files. Prove that any empty-file path is fail-on-conflict before enabling it. New-file uploads remain limited to the selected root, where they do not depend on a non-atomic descendant ancestry check.
-- Verified on-demand fetch receipts and reuse and a real quota-exhaustion probe are still outstanding. Keep cloud-file replacement disabled until the separate final-commit proof on both services; this cut used synthetic Graph only.
+## Remaining
+
+- Add an explicit read-back action for uncertain writes, guided recovery for separate edits, and archive discovery when the response is lost. Finish Sana actions and state coverage; the saved report does not include work found only during stop verification or the durable reason an initial copy stopped.
+- Add verified on-demand fetch receipts and reuse. Teach the agent when to use the pinned local path instead of fetching a second copy. Verify the full ADR journey beyond synthetic Graph, including a real quota-exhaustion probe.
+- Prove fail-on-conflict empty-file creation before allowing it. New-file uploads remain limited to the selected root, where they do not depend on a non-atomic descendant ancestry check.
+- Safely clean up obsolete empty directories, compact stale common versions and retired-path guards, and handle editor temporary files other than Office lock files.
+- Keep existing cloud-file replacement disabled until the separate final-commit proof on both services.
 
 ## Decisions
 

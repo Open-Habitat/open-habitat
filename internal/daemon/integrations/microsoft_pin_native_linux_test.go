@@ -250,12 +250,9 @@ fi
 }
 
 func TestMicrosoftPinInitialCopyNativeHandoff(t *testing.T) {
-	for _, change := range []bool{false, true} {
-		name := "stable"
-		if change {
-			name = "changed-after-transfer"
-		}
-		t.Run(name, func(t *testing.T) {
+	for _, scenario := range []string{"stable", "changed-after-transfer", "interrupted-publication"} {
+		t.Run(scenario, func(t *testing.T) {
+			change, retry := scenario == "changed-after-transfer", scenario == "interrupted-publication"
 			env := microsoftEnv(t)
 			m := syntheticMicrosoft(t, "person@example.test", "")
 			login := msLogin(t, m, env, "")
@@ -281,6 +278,13 @@ func TestMicrosoftPinInitialCopyNativeHandoff(t *testing.T) {
 			mutate := ":"
 			if change {
 				mutate = `touch "$HOME/changed"`
+			}
+			if retry {
+				mutate = `
+[ ! -e "$HOME/download-started" ]
+touch "$HOME/download-started"
+while [ ! -e "$HOME/download-go" ]; do sleep 0.02; done
+`
 			}
 			script := `#!/bin/sh
 set -eu
@@ -375,6 +379,52 @@ esac
 				t.Fatal("confirmation was not consumed", err)
 			}
 			job := c.pinJobs[key]
+			dest := filepath.Join(env.Home, "cloud", q.destination)
+			if retry {
+				deadline := time.Now().Add(5 * time.Second)
+				for {
+					_, err := os.Stat(filepath.Join(env.Home, "download-started"))
+					if err == nil {
+						break
+					}
+					if time.Now().After(deadline) {
+						t.Fatal("download did not start", err)
+					}
+					time.Sleep(10 * time.Millisecond)
+				}
+				view, err := c.microsoftPinLifecycle(key)
+				if err != nil || view.Phase != "copying" || view.Copy == nil || *view.Copy != (microsoftPinCopyProgress{Total: 1}) || view.Transaction != "" {
+					t.Fatalf("copy in flight: %+v, %v", view, err)
+				}
+				if err := os.Mkdir(dest, 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(env.Home, "download-go"), nil, 0600); err != nil {
+					t.Fatal(err)
+				}
+				select {
+				case <-job.done:
+					if !errors.Is(job.err, unix.EEXIST) {
+						t.Fatal("publication did not stop at the occupied name", job.err)
+					}
+				case <-time.After(5 * time.Second):
+					t.Fatal("copy did not stop")
+				}
+				view, err = c.microsoftPinLifecycle(key)
+				if err != nil || view.Phase != "waiting" || view.Transaction == "" {
+					t.Fatalf("paused copy: %+v, %v", view, err)
+				}
+				if err := c.retryMicrosoftPinCopy(ctx, key, microsoftPinChoiceToken()); !errors.Is(err, errMicrosoftPinChanged) {
+					t.Fatal("stale transaction resumed", err)
+				}
+				if err := os.Remove(dest); err != nil {
+					t.Fatal(err)
+				}
+				if err := c.retryMicrosoftPinCopy(ctx, key, view.Transaction); err != nil {
+					t.Fatal(err)
+				}
+				job = c.pinJobs[key]
+			}
 			select {
 			case <-job.copied:
 				if change {
@@ -385,7 +435,6 @@ esac
 			case <-time.After(5 * time.Second):
 				t.Fatal("catalog pin copy did not settle")
 			}
-			dest := filepath.Join(env.Home, "cloud", q.destination)
 			if change {
 				if !errors.Is(err, errMicrosoftPinChanged) {
 					t.Fatal("metadata changed but copy did not fail", err)
@@ -400,6 +449,13 @@ esac
 			}
 			local := filepath.Join(dest, "File.txt")
 			microsoftPinTestAssertBytes(t, local, "xyz")
+			if retry {
+				progress := job.progress.Load()
+				if progress == nil || *progress != (microsoftPinCopyProgress{Staged: 1, Total: 1}) {
+					t.Fatal("verified stage was not counted on resume", progress)
+				}
+				return
+			}
 			// Run the next read pass under a fresh lease without waiting for
 			// the periodic timer. The real Go/native handoff sees v2, and the
 			// observations, live bytes and common version must agree.

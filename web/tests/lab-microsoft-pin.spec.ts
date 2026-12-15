@@ -24,14 +24,19 @@ for (const width of [1440, 390]) {
     await page.locator('a[href*="code=42"]').click();
     const session = await (await page.request.get("/auth/session")).json();
     const fi = width === 390;
-    const response = await page.request.put("/api/v1/account/preferences", {
-      headers: {
-        Origin: new URL(page.url()).origin,
-        "X-Agent-Host-CSRF": session.csrf,
-      },
-      data: { language: fi ? "fi" : "en" },
-    });
-    expect(response.status()).toBe(200);
+    for (const data of [
+      { language: fi ? "fi" : "en" },
+      { experimental: { "explain-mode": true } },
+    ]) {
+      const response = await page.request.put("/api/v1/account/preferences", {
+        headers: {
+          Origin: new URL(page.url()).origin,
+          "X-Agent-Host-CSRF": session.csrf,
+        },
+        data,
+      });
+      expect(response.status()).toBe(200);
+    }
     await page.reload();
     const card = page.getByTestId("integration-account-microsoft");
     const pin = card.getByTestId("microsoft-pin");
@@ -110,6 +115,47 @@ for (const width of [1440, 390]) {
       })
       .click();
     const state = pin.getByTestId("microsoft-pin-status");
+    await expect(pin.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "0",
+    );
+    await expect(pin).toContainText(
+      fi ? "Valmiina 0 / 1 tiedostoa" : "0 of 1 files ready",
+    );
+    await expect
+      .poll(
+        async () => (await (await page.request.get(target)).json()).result,
+        { timeout: 15_000 },
+      )
+      .toMatchObject({ phase: "waiting" });
+    const resume = pin.getByRole("button", {
+      name: fi ? "Jatka kopiointia…" : "Resume copy…",
+    });
+    await expect(resume).toBeVisible();
+    if (fi) await page.getByTestId("navigation-open").click();
+    await page.getByTestId("account-menu-trigger").click();
+    await page.getByTestId("menu-explain").click();
+    if (fi)
+      await page.locator('[data-testid="close-navigation"]:visible').click();
+    const explain = page.getByTestId("explain-card");
+    await resume.hover();
+    await expect(explain).toHaveAttribute("data-card", "FP04");
+    await capture("explain-resume", '[data-testid="explain-card"]');
+    await resume.click();
+    const resumeDialog = page.getByTestId("microsoft-pin-resume-dialog");
+    const submit = resumeDialog.getByRole("button", {
+      name: fi ? "Jatka kopiointia" : "Resume copy",
+    });
+    await submit.click();
+    await expect(resumeDialog).toBeVisible();
+    await expect(state).toHaveText(fi ? "Kopiointi odottaa" : "Copy waiting");
+    await expect(explain).toHaveAttribute("data-card", "FP03");
+    await page.keyboard.press("Escape");
+    await expect(resumeDialog).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("explain-bar")).toHaveCount(0);
+    await resume.click();
+    await submit.click();
     await expect(state).toHaveText(fi ? "Ajan tasalla" : "Up to date", {
       timeout: 20_000,
     });

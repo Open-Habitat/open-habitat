@@ -45,9 +45,30 @@ export const microsoftPinText = catalog(
     loading: "Tarkistetaan…",
     copying: "Kopioidaan…",
     waiting: "Kopiointi odottaa",
-    waitingHelp: "Kesken jääneen kopioinnin jatkaminen ei vielä onnistu tästä.",
-    recoveryUnavailable:
-      "Erillisten kopioiden palautus ei vielä onnistu tästä.",
+    copyCount: (staged: string, total: string) =>
+      `Valmiina ${staged} / ${total} tiedostoa`,
+    resumeOpen: "Jatka kopiointia…",
+    resume: "Jatka kopiointia",
+    resumeHelp:
+      "Jo kopioidut tiedostot tarkistetaan ja käytetään uudelleen. Jos kansio on muuttunut Microsoftissa, valitse se uudelleen.",
+    fileDetails: "Tiedostot viime tarkistuksessa",
+    separateHelp:
+      "Voit ottaa erillisen version talteen kopioimalla sen toiseen kansioon palvelimella.",
+    moreFiles: (n: string) => `Muita tiedostoja, joita ei näytetä tässä: ${n}`,
+    reasons: {
+      blocked: "Nimi tai tiedostotyyppi estää käsittelyn.",
+      missing_local: "Puuttui palvelimelta.",
+      unverified_upload:
+        "Uutta pilvitiedostoa ei ollut vielä havaittu synkronoinnissa.",
+      cloud_changed:
+        "Pilvessä on versio, jota ei vielä ole sovitettu palvelimen kopioon.",
+      local_edit:
+        "Palvelimen tiedostoa on muokattu. Pilvitiedostoa ei korvata.",
+      local_only_tree:
+        "Vain palvelimella. Alikansioita ja niiden uusia tiedostoja ei viedä pilveen.",
+      local_only:
+        "Vain palvelimella. Pilvessä ei vielä havaittu vastaavaa tiedostoa.",
+    },
     retry: "Tarkista uudelleen",
     published: "Kopio palvelimella",
     current: "Ajan tasalla",
@@ -60,7 +81,9 @@ export const microsoftPinText = catalog(
     separate: (n: string) => `Havaitut erilleen tallennetut muokkaukset: ${n}`,
     countsUnknown:
       "Keskeneräisten ja erillisten tiedostojen määrää ei vielä tiedetä.",
-    lastPass: (at: string) => `Viime tarkistus: ${at}`,
+    lastPass: (at: string) => `Viimeisin onnistunut tarkistus: ${at}`,
+    observed: (at: string) =>
+      `Tiedostot tarkistettu ${at}, synkronointi jäi kesken.`,
     faults: {
       uncertain: "Ei vielä tiedetä, tallentuiko uusi tiedosto pilveen.",
       changed: "Kansio tai valinta muuttui. Aloita valinta uudelleen.",
@@ -115,9 +138,27 @@ export const microsoftPinText = catalog(
     loading: "Checking…",
     copying: "Copying…",
     waiting: "Copy waiting",
-    waitingHelp: "Resuming an interrupted copy is not available here yet.",
-    recoveryUnavailable:
-      "Recovering separate copies is not available here yet.",
+    copyCount: (staged: string, total: string) =>
+      `${staged} of ${total} files ready`,
+    resumeOpen: "Resume copy…",
+    resume: "Resume copy",
+    resumeHelp:
+      "Files already copied are checked and reused. If the folder has changed in Microsoft, you’ll need to select it again.",
+    fileDetails: "Files at the last check",
+    separateHelp:
+      "To recover a separate version, copy it to another folder on the server.",
+    moreFiles: (n: string) => `Other files not shown here: ${n}`,
+    reasons: {
+      blocked: "The name or file type prevents syncing.",
+      missing_local: "Was missing from the server.",
+      unverified_upload: "The new cloud file had not yet been seen by sync.",
+      cloud_changed:
+        "The cloud version had not yet been reconciled with the server copy.",
+      local_edit: "Edited on the server. The cloud file won’t be replaced.",
+      local_only_tree:
+        "Only on the server. Subfolders and new files in them aren’t uploaded.",
+      local_only: "Only on the server. No matching cloud file was seen yet.",
+    },
     retry: "Check again",
     published: "Copy on the server",
     current: "Up to date",
@@ -129,7 +170,8 @@ export const microsoftPinText = catalog(
     pending: (n: string) => `Pending at last check: ${n}`,
     separate: (n: string) => `Known edits saved separately: ${n}`,
     countsUnknown: "Pending and separate file counts are not available yet.",
-    lastPass: (at: string) => `Last checked ${at}`,
+    lastPass: (at: string) => `Last successful check: ${at}`,
+    observed: (at: string) => `Files checked ${at}, but sync did not finish.`,
     faults: {
       uncertain:
         "It’s not yet clear whether the new file was saved to the cloud.",

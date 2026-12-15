@@ -56,6 +56,8 @@ func TestMicrosoftPinHTTPRequiresOwnBrowserAndOptIn(t *testing.T) {
 		`"action":"stop","mode":"erase"`,
 		`"action":"stop","mode":"remove","mode":"keep"`,
 		`"action":"archive","mode":"keep"`,
+		`"action":"resume_copy"`,
+		`"action":"resume_copy","transaction":"00000000000000000000000000000001","choice":"00000000000000000000000000000001"`,
 	} {
 		request("POST", MicrosoftPinPath, `{"account":"`+testName+`",`+fields+`}`, 400)
 	}
@@ -67,17 +69,17 @@ func TestMicrosoftPinSummaryRequiresMatchingCloudAndLocalBytes(t *testing.T) {
 	cloud := microsoftPinObservation{Entries: []microsoftPinCopyEntry{e}}
 	common := map[string]microsoftPinCommonFile{e.ID: {entry: e, digest: "original"}}
 	local := microsoftPinLocalTree{Names: map[string]string{microsoftPinPathKey(e.Path): e.Path}, Files: map[string]microsoftPinLocalFile{e.Path: {Size: 3, Digest: "original"}}}
-	retained := []microsoftPinRetained{{Path: e.Path, Changed: true}}
-	if got := microsoftPinSummarize(cloud, local, common, retained); got != (microsoftPinPassSummary{Separate: 1}) {
+	retained := []microsoftPinRetained{{Path: e.Path, Name: "retained-xyz", Changed: true}}
+	if got := microsoftPinSummarize(cloud, local, common, retained); got.Pending != 0 || got.Separate != 1 || len(got.SeparateFiles) != 1 || got.SeparateFiles[0].Name != "retained-xyz" {
 		t.Fatalf("quiet pass with separate copy: %+v", got)
 	}
 	cloud.Entries[0].Version = "v2"
-	if got := microsoftPinSummarize(cloud, local, common, nil); got.Pending != 1 {
+	if got := microsoftPinSummarize(cloud, local, common, nil); got.Pending != 1 || len(got.PendingFiles) != 1 || got.PendingFiles[0].Reason != "cloud_changed" {
 		t.Fatalf("a new cloud version was counted as current: %+v", got)
 	}
 	cloud.Entries[0] = e
 	local.Files[e.Path] = microsoftPinLocalFile{Size: 3, Digest: "edited"}
-	if got := microsoftPinSummarize(cloud, local, common, nil); got.Pending != 1 {
+	if got := microsoftPinSummarize(cloud, local, common, nil); got.Pending != 1 || len(got.PendingFiles) != 1 || got.PendingFiles[0].Reason != "local_edit" {
 		t.Fatalf("a local edit was counted as current: %+v", got)
 	}
 }

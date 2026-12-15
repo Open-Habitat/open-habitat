@@ -190,7 +190,7 @@ type microsoftPinRetained struct {
 // based on its digest. Bound new retention by the number of records; space
 // is independently checked by home quota. The owner can recover the copy
 // by moving it out, which preserves outstanding writes to that inode.
-func microsoftPinRetainedCopies(ctx context.Context, state int, pin string, inspect bool) ([]microsoftPinRetained, error) {
+func microsoftPinRetainedCopies(ctx context.Context, state int, pin string, inspectOnly bool) ([]microsoftPinRetained, error) {
 	entries, err := microsoftPinStateEntries(state)
 	if err != nil {
 		return nil, err
@@ -207,7 +207,7 @@ func microsoftPinRetainedCopies(ctx context.Context, state int, pin string, insp
 		if fileErr != nil && !errors.Is(fileErr, unix.ENOENT) {
 			return nil, fileErr
 		}
-		if fileErr != nil && inspect {
+		if fileErr != nil && inspectOnly {
 			continue
 		}
 		r, err := microsoftPinReadRefresh(state, e.Name(), pin)
@@ -223,7 +223,9 @@ func microsoftPinRetainedCopies(ctx context.Context, state int, pin string, insp
 			continue
 		}
 		changed := r.LocalEdit
-		if inspect && !changed {
+		// A writer can keep the displaced inode open after publication.
+		// Recheck its bytes before reporting a clean observation.
+		if !changed {
 			f, err := microsoftPinHashLocal(ctx, state, name, &budget, nil)
 			if err != nil && !microsoftPinUnscannable(err) {
 				return nil, err
