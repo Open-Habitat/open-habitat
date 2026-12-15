@@ -152,6 +152,19 @@ func Read(uid uint32) (Quota, error) {
 	return readFD(fd, uid)
 }
 
+// ReadFD reads the enforced quota on the caller's pinned home filesystem.
+// This avoids using quota from /home to admit allocations on a different mount.
+func ReadFD(fd int, uid uint32) (Quota, error) {
+	if uid < 1000 || uid > 60000 {
+		return Quota{}, ErrUnavailable
+	}
+	var fs unix.Statfs_t
+	if unix.Fstatfs(fd, &fs) != nil || fs.Type != unix.EXT4_SUPER_MAGIC {
+		return Quota{}, ErrUnavailable
+	}
+	return readFD(fd, uid)
+}
+
 // Set changes the block hard limit. It preserves any existing soft limit
 // unless the new hard limit is lower, in which case it clamps the soft limit
 // to the hard limit. Inode limits remain untouched. Readback uses the same

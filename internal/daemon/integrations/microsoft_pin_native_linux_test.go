@@ -148,6 +148,88 @@ cat "$HOME/pin-answer"
 	}
 }
 
+func TestMicrosoftPinInitialCopyNativeHandoff(t *testing.T) {
+	for _, change := range []bool{false, true} {
+		name := "stable"
+		if change {
+			name = "changed-after-transfer"
+		}
+		t.Run(name, func(t *testing.T) {
+			env := microsoftEnv(t)
+			m := syntheticMicrosoft(t, "person@example.test", "")
+			login := msLogin(t, m, env, "")
+			key, err := login.Wait(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := login.Commit(t.Context(), key); err != nil {
+				t.Fatal(err)
+			}
+			slot := msmcp.NewServer(nil, msmcp.Options{})
+			m.mux = slot
+			ctx, cancel := context.WithCancel(t.Context())
+			done := make(chan error, 1)
+			go func() { done <- slot.Serve(ctx, env.Home) }()
+			t.Cleanup(func() { cancel(); <-done })
+			select {
+			case <-slot.Serving():
+			case <-time.After(5 * time.Second):
+				t.Fatal("MCP slot did not start")
+			}
+			adapter := filepath.Join(env.Home, "pin-adapter")
+			mutate := ":"
+			if change {
+				mutate = `touch "$HOME/changed"`
+			}
+			script := `#!/bin/sh
+set -eu
+[ -f "$MS365_MCP_TOKEN_CACHE_PATH" ]
+case "$1" in
+pin-inventory)
+  cat >/dev/null
+  version=v1
+  if [ -e "$HOME/changed" ]; then version=v2; fi
+  printf '{"state":"ok","local_account_id":"` + testObjectID + `","root_id":"root","records":[{"id":"root","kind":2},{"id":"selected","parent_id":"root","kind":2},{"id":"file","parent_id":"selected","kind":1,"name":"File.txt","etag":"%s","size":3}]}\n' "$version" ;;
+pin-download)
+  IFS= read -r request
+  case "$request" in *'"item_id":"file"'*'"size":"3"'*) ;; *) exit 1 ;; esac
+  printf 'READY\n'
+  IFS= read -r go
+  [ "$go" = GO ]
+  ` + mutate + `
+  printf 'DATA\nxyzOK\n' ;;
+*) exit 1 ;;
+esac
+`
+			if err := os.WriteFile(adapter, []byte(script), 0700); err != nil {
+				t.Fatal(err)
+			}
+			env.Config.Tools["microsoft-native"] = adapter
+			q, err := m.microsoftPinQuote(ctx, env, key, "drive", "selected", nil, microsoftPinSharedDisk)
+			if err != nil || q.plan.files != 1 || q.plan.bytes != 3 || q.additional < q.plan.bytes || q.room < q.additional {
+				t.Fatalf("bad quote: %+v, %v", q, err)
+			}
+			err = m.microsoftPinInitialCopy(ctx, env, q, microsoftPinSharedDisk)
+			dest := filepath.Join(env.Home, "cloud", q.destination)
+			if change {
+				if !errors.Is(err, errMicrosoftPinChanged) {
+					t.Fatal("metadata changed but copy did not fail", err)
+				}
+				if _, err := os.Lstat(dest); !errors.Is(err, os.ErrNotExist) {
+					t.Fatal("stale snapshot published", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err := os.ReadFile(filepath.Join(dest, "File.txt")); err != nil || string(got) != "xyz" {
+				t.Fatalf("published bytes: %q, %v", got, err)
+			}
+		})
+	}
+}
+
 func TestMicrosoftPinInventoryDoesNotWaitBehindNativeWriter(t *testing.T) {
 	m := &microsoft{}
 	m.native.Lock()

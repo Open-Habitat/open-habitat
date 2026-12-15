@@ -12,6 +12,19 @@ import (
 
 const microsoftPinDownloadLimit = 64 << 20 // private one-file batch, also enforced by the adapter
 
+func microsoftPinDownloadable(item microsoftPinItem) bool {
+	if item.kind != microsoftPinFile || !microsoftDriveID.MatchString(item.id) || !microsoftDriveID.MatchString(item.parentID) ||
+		item.size == nil || *item.size > microsoftPinDownloadLimit || len(item.etag) == 0 || len(item.etag) > 512 {
+		return false
+	}
+	for _, c := range item.etag {
+		if c < '!' || c > '~' {
+			return false
+		}
+	}
+	return true
+}
+
 // microsoftPinDownload stages one file from a complete inventory. The caller
 // owns private staging, admission and publication; bytes in staging are not
 // verified on any error. The digest is evidence for later reconciliation, not
@@ -20,15 +33,8 @@ const microsoftPinDownloadLimit = 64 << 20 // private one-file batch, also enfor
 // account registration, including after this method releases the native lock.
 func (m *microsoft) microsoftPinDownload(ctx context.Context, env Env, key string, b microsoftPinBinding, item microsoftPinItem, stage io.Writer) ([sha256.Size]byte, error) {
 	var digest [sha256.Size]byte
-	if !microsoftPinLocalID.MatchString(b.local) || item.kind != microsoftPinFile ||
-		!microsoftDriveID.MatchString(item.id) || !microsoftDriveID.MatchString(item.parentID) ||
-		item.size == nil || *item.size > microsoftPinDownloadLimit || len(item.etag) == 0 || len(item.etag) > 512 || stage == nil {
+	if !microsoftPinLocalID.MatchString(b.local) || !microsoftPinDownloadable(item) || stage == nil {
 		return digest, errMicrosoftPinBinding
-	}
-	for _, c := range item.etag {
-		if c < '!' || c > '~' {
-			return digest, errMicrosoftPinBinding
-		}
 	}
 	if err := ctx.Err(); err != nil {
 		return digest, err
