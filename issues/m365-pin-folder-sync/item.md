@@ -32,18 +32,19 @@ A person who works repeatedly on a Microsoft folder needs real files even with t
 
 1. Turn on **Settings › Experimental features › Microsoft folder on the server** (**Asetukset › Kokeelliset ominaisuudet › Microsoft-kansio palvelimella**). In **Settings › Data for agents**, choose **Add folder…** on the Microsoft account card and check the room before confirming.
 2. Watch the file count while the folder copies. If a copy stops with **Copy waiting**, fix the access or space problem and choose **Resume copy…**. The server verifies staged files and resumes only the original selection. If Microsoft changed the selected snapshot, archive the interrupted copy and make a fresh selection.
-3. Open **Files at the last check** when differences are reported. It shows a bounded list of pending paths and where separate edits were saved, including edits detected in displaced copies at that check. The last successful check and the most recent complete observation survive a restart. A failed or restored check alone does not show **Up to date**.
-4. **Stop…** lets you keep the server copy or set it aside for recovery. Neither choice deletes or replaces files in Microsoft. Archiving preserves private state and frees the connection's slot for another folder.
+3. If an upload outcome is unknown and **Check the cloud…** is offered, choose it to compare the cloud bytes with the version sent. This neither resends the file nor continues a paused stop. If it cannot verify the bytes, the outcome stays unknown.
+4. Under **Files at the last check**, open **Recover edits…** for the separate copies’ paths and instructions. A paused stop also lists local edits it found during verification. The last successful check and the latest complete observation survive a restart; neither a failed check nor a report restored from disk means **Up to date**.
+5. **Stop…** lets you keep the server copy or set it aside for recovery. Neither choice deletes or replaces files in Microsoft. Archiving preserves private state and frees the connection's slot. Open **Archives…** to find the recovery paths, even if the archive reply was lost.
 
 ## Remaining
 
-- Add an explicit read-back action for uncertain writes, guided recovery for separate edits, and archive discovery when the response is lost. Finish Sana actions and state coverage; the saved report does not include work found only during stop verification or the durable reason an initial copy stopped.
-- Add verified on-demand fetch receipts and reuse. Teach the agent when to use the pinned local path instead of fetching a second copy. Verify the full ADR journey beyond synthetic Graph, including a real quota-exhaustion probe.
+- Add verified on-demand fetch receipts and crash-safe reuse. Teach the agent when to use the pinned local path instead of fetching a second copy.
+- Finish the remaining Sana actions for connection, space and background retries. The interrupted-copy reason survives restart when the daemon can write it to disk; verify this and both stop outcomes beyond synthetic Graph, including a real quota-exhaustion probe.
 - Prove fail-on-conflict empty-file creation before allowing it. New-file uploads remain limited to the selected root, where they do not depend on a non-atomic descendant ancestry check.
 - Safely clean up obsolete empty directories, compact stale common versions and retired-path guards, and handle editor temporary files other than Office lock files.
 - Keep existing cloud-file replacement disabled until the separate final-commit proof on both services.
 
-Synthetic lab captures of the resume Explain card (desktop English, phone Finnish; PNG and offline HTML) are kept outside git in `/var/tmp/agent-keep/microsoft-pin-round-14`.
+Synthetic lab captures (desktop English and phone Finnish, PNG and offline HTML) are kept outside git: `/var/tmp/agent-keep/microsoft-pin-round-14` for the resume Explain card and `/var/tmp/agent-keep/microsoft-pin-round-15` for read-back, edit recovery and archive discovery.
 
 ## Decisions
 
