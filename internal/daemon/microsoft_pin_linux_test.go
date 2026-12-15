@@ -28,6 +28,7 @@ func TestMicrosoftPinBrowserPreferenceOwnSession(t *testing.T) {
 		c := integrations.New(integrations.Env{Home: tc.home}, nil, nil, integrations.WithMicrosoftPinStorage())
 		handler := MicrosoftPinHandler(transport.Config{Home: tc.home}, func(*http.Request) bool { return tc.trusted }, c)
 		r := httptest.NewRequest("GET", "http://"+tc.host+integrations.MicrosoftPinPath+"?account=person%40example.test~00000000-0000-4000-8000-000000000001", nil)
+		r.RequestURI = r.URL.RequestURI()
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		if w.Code != tc.want {

@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
 
@@ -15,7 +16,7 @@ const target =
 for (const width of [1440, 390]) {
   test(`@a11y Microsoft folder pin is opt-in and can stop with keep at ${width}px`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/settings/agent-data");
@@ -68,7 +69,14 @@ for (const width of [1440, 390]) {
     ).toBe(403);
     await add.click();
     const dialog = page.getByTestId("microsoft-pin-add-dialog");
-    await dialog.getByRole("button", { name: "Documents" }).click();
+    const library = dialog.getByRole("button", { name: "Documents" });
+    await library.click();
+    await dialog
+      .getByRole("button", {
+        name: fi ? "Takaisin kirjastoihin" : "Back to libraries",
+      })
+      .click();
+    await library.click();
     await dialog.getByRole("button", { name: "Project files" }).click();
     await dialog
       .getByRole("button", {
@@ -78,6 +86,20 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByTestId("microsoft-pin-cost")).toContainText(
       fi ? "Vapaana" : "needed",
     );
+    await expect(dialog).toContainText(
+      fi
+        ? "viedään automaattisesti"
+        : "are uploaded to Microsoft automatically",
+    );
+    const capture = async (label: string, region: string) => {
+      if (process.env.OH_VISUAL_CAPTURE === "1") {
+        await snapshot(page, testInfo.outputPath(label), {
+          labOrigin: new URL(page.url()).origin,
+          region,
+        });
+      }
+    };
+    await capture("quote", '[data-testid="microsoft-pin-add-dialog"]');
     const a11y = await new AxeBuilder({ page })
       .include('[data-testid="microsoft-pin-add-dialog"]')
       .analyze();
@@ -91,6 +113,7 @@ for (const width of [1440, 390]) {
     await expect(state).toHaveText(fi ? "Ajan tasalla" : "Up to date", {
       timeout: 20_000,
     });
+    await capture("status", '[data-testid="microsoft-pin"]');
     const path = (await (await page.request.get(target)).json()).result
       .destination;
     expect(path).toMatch(/^~\/cloud\//);
@@ -102,6 +125,7 @@ for (const width of [1440, 390]) {
         name: fi ? /Jätä tiedostot/ : /Keep the files/,
       }),
     ).toBeChecked();
+    await capture("stop", '[data-testid="microsoft-pin-stop-dialog"]');
     await stop
       .getByRole("button", {
         name: fi ? "Lopeta synkronointi" : "Stop syncing",

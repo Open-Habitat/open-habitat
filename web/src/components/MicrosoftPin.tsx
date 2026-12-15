@@ -283,6 +283,7 @@ function PinDialog({
 }) {
   const { kind } = intent;
   const [page, setPage] = useState<PinPage>();
+  const [trail, setTrail] = useState<string[]>([]);
   const [offer, setOffer] = useState<{ name: string; quote: PinOffer }>();
   const [mode, setMode] = useState<StopMode>("keep");
   const [busy, setBusy] = useState(false);
@@ -319,13 +320,14 @@ function PinDialog({
       }
     }
   };
-  const browse = (choice?: string) =>
+  const browse = (folder?: { choice: string; name: string }) =>
     void send(async (signal) => {
       const next = await writePin(account, csrf, signal, {
         action: "browse",
-        choice,
+        choice: folder?.choice,
       });
       if (!signal.aborted) {
+        setTrail((names) => (folder ? [...names, folder.name] : []));
         setPage(next);
         setOffer(undefined);
       }
@@ -392,7 +394,7 @@ function PinDialog({
         aria-label={words.folder}
         aria-busy={busy}
       >
-        {selected && <h3>{selected.name}</h3>}
+        {!!trail.length && <h3>{trail.join(" › ")}</h3>}
         {page?.limited && (
           <ServiceFailureRow status="info" message={words.limited} />
         )}
@@ -404,7 +406,7 @@ function PinDialog({
                   size="row"
                   variant="secondary"
                   isDisabled={busy}
-                  onPress={() => browse(folder.choice)}
+                  onPress={() => browse(folder)}
                   data-explain="microsoft-pin-browse"
                 >
                   <Icon name="folder" /> {folder.name}
@@ -413,9 +415,9 @@ function PinDialog({
             ))}
           </ul>
         ) : (
-          page && <p>{words.empty}</p>
+          page && <p>{trail.length ? words.empty : words.noLibraries}</p>
         )}
-        {(selected || !page || error === "changed") && (
+        {(trail.length > 0 || !page || error === "changed") && (
           <ControlButton
             size="row"
             variant="quiet"
