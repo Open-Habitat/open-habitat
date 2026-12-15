@@ -30,9 +30,11 @@ export const check = {
 // proto-copy-to-clipboard, kopiointi round. The agent hands the person text to
 // paste elsewhere. The axis: how much of that text the conversation shows
 // before the press.
-//   1 · Auki      the whole text is a titled block; Copy sits on it.
-//   2 · Kahva     one row (title, size, Copy); the text opens on request.
-//   3 · Tarkista  the start and Copy…; a review dialog shows every space.
+//   1 · Auki      the whole text is a titled block; the copy icon sits on it.
+//   2 · Kahva     one row (title, size, copy icon); the text opens on request.
+//   3 · Tarkista  the start and a copy icon; a review dialog shows every space.
+// Every copy button is the icon alone (check on success); its name is the
+// aria-label and tooltip.
 // A secret is never the copied text: the agent hands over a command that asks
 // for it in the person's own terminal, so no direction stores or carries one.
 // The clipboard is simulated: the Leikepöytä control decides whether a press
@@ -162,16 +164,21 @@ function Confirm({item}: {item: Item}) {
   );
 }
 
-function CopyButton({state, onPress, label = T.copy, primary = true}: {state: CopyState; onPress: () => void; label?: string; primary?: boolean}) {
+/** Icon alone: the name lives in aria-label and the hover/focus tooltip, and
+ *  the card's own live region (or Kahva's meta line) speaks the outcome. */
+function CopyButton({state, onPress, item, label = T.copy, primary = true}: {state: CopyState; onPress: () => void; item: Item; label?: string; primary?: boolean}) {
+  const name = state === 'copied' ? T.copied : label;
   return (
     <ControlButton
       size="row"
       variant={primary ? 'primary' : 'secondary'}
       data-testid="kp-copy"
       data-state={state}
+      aria-label={T.copyName(name, item.title)}
+      tooltip={name}
       onPress={onPress}
     >
-      <Icon name={state === 'copied' ? 'check' : 'copy'} /> {state === 'copied' ? T.copied : label}
+      <Icon name={state === 'copied' ? 'check' : 'copy'} />
     </ControlButton>
   );
 }
@@ -207,7 +214,7 @@ function Open({item}: {item: Item}) {
               <Icon name="eye" />
             </ControlButton>
           ) : null}
-          <CopyButton state={state} onPress={copy} />
+          <CopyButton state={state} onPress={copy} item={item} />
         </span>
       </header>
       <pre ref={pre} className="kp-text" tabIndex={0} data-ws={ws || undefined} data-failed={state === 'failed' || undefined} aria-label={item.title}>
@@ -251,7 +258,7 @@ function Handle({item}: {item: Item}) {
           >
             {shown ? T.hide : T.show}
           </ControlButton>
-          <CopyButton state={state} onPress={copy} />
+          <CopyButton state={state} onPress={copy} item={item} />
         </span>
       </div>
       {shown ? (
@@ -303,7 +310,7 @@ function Review({item}: {item: Item}) {
           {item.secret ? <SecretBadge /> : null}
         </span>
         <span className="kp-actions" ref={(el) => { opener.current = el?.querySelector('button') ?? null; }}>
-          <CopyButton state={state} onPress={start} label={T.copyEllipsis} primary={false} />
+          <CopyButton state={state} onPress={start} item={item} label={T.copyEllipsis} primary={false} />
         </span>
       </header>
       <pre className="kp-text kp-peek" data-more={lines > 3 || undefined}>
@@ -336,8 +343,8 @@ function Review({item}: {item: Item}) {
             {item.secret ? <p className="kp-note kp-safe"><Icon name="shield" /> {T.reviewSecret} {T.secretNote}</p> : null}
             <footer className="kp-dialog-foot">
               <ControlButton size="row" variant="secondary" onPress={() => setOpen(false)}>{T.close}</ControlButton>
-              <ControlButton size="row" variant="primary" data-testid="kp-confirm" onPress={copy}>
-                <Icon name="copy" /> {T.reviewConfirm}
+              <ControlButton size="row" variant="primary" data-testid="kp-confirm" aria-label={T.reviewConfirm} tooltip={T.reviewConfirm} onPress={copy}>
+                <Icon name="copy" />
               </ControlButton>
             </footer>
           </>

@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 lane: proto-copy-to-clipboard
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: the agent hands the person text to copy

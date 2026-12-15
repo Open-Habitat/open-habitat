@@ -5,9 +5,9 @@ export const AXIS = 'Akseli: kuinka paljon kopioitavasta näkyy ennen painallust
 
 // One short line per direction: what the default view visibly is.
 export const LINE = [
-  'Oletuksena koko teksti näkyy keskustelussa otsikoituna lohkona; Kopioi on lohkon yläreunassa ja välilyönnit saa näkyviin.',
-  'Oletuksena näkyy vain yksi rivi: otsikko, koko ja Kopioi. Teksti avautuu vasta pyydettäessä tai jos kopiointi epäonnistuu.',
-  'Oletuksena näkyy alku ja Kopioi…; painallus avaa tarkistuksen, jossa jokainen välilyönti ja rivinvaihto näkyy ennen kuin mitään kopioidaan.',
+  'Oletuksena koko teksti näkyy keskustelussa otsikoituna lohkona; kopiointikuvake on lohkon yläreunassa ja välilyönnit saa näkyviin.',
+  'Oletuksena näkyy vain yksi rivi: otsikko, koko ja kopiointikuvake. Teksti avautuu vasta pyydettäessä tai jos kopiointi epäonnistuu.',
+  'Oletuksena näkyy alku ja kopiointikuvake; painallus avaa tarkistuksen, jossa jokainen välilyönti ja rivinvaihto näkyy ennen kuin mitään kopioidaan.',
 ];
 
 export const RECOMMEND =
@@ -95,6 +95,7 @@ export const T = {
   copy: 'Kopioi',
   copyEllipsis: 'Kopioi…',
   copied: 'Kopioitu',
+  copyName: (action: string, title: string) => `${action}: ${title}`,
   retry: 'Yritä uudelleen',
   close: 'Sulje',
   show: 'Näytä',
