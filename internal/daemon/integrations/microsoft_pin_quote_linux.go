@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/open-habitat/open-habitat/internal/storagebaseline"
 	"github.com/open-habitat/open-habitat/internal/storagequota"
 	"golang.org/x/sys/unix"
 	"golang.org/x/text/cases"
@@ -32,7 +33,15 @@ type microsoftPinQuotaPolicy uint8
 const (
 	microsoftPinQuotaRequired microsoftPinQuotaPolicy = iota + 1
 	microsoftPinSharedDisk
+	microsoftPinInstalledPolicy
 )
+
+func microsoftPinStorageMode(p storagebaseline.Policy, err error) microsoftPinQuotaPolicy {
+	if err == nil && !p.UserQuota {
+		return microsoftPinSharedDisk
+	}
+	return microsoftPinQuotaRequired
+}
 
 const microsoftPinJournalLimit = 24 << 20
 const microsoftPinTreeLimit = 4 << 30
@@ -227,6 +236,10 @@ func microsoftPinHomeSpace(fd int, policy microsoftPinQuotaPolicy) (room, block 
 	}
 	block = uint64(fs.Frsize)
 	room = fs.Bavail * block
+	if policy == microsoftPinInstalledPolicy {
+		// Check again at allocation time, not just when a quote was shown.
+		policy = microsoftPinStorageMode(storagebaseline.Installed())
+	}
 	switch policy {
 	case microsoftPinSharedDisk:
 	case microsoftPinQuotaRequired:

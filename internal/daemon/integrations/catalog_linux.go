@@ -660,11 +660,12 @@ type Catalog struct {
 	// guarded Microsoft call to the person. Nil refuses every guarded call.
 	microsoftAsks func(pid int) bool
 
-	// Zero until the operator's installation policy is wired. The browser
-	// will not get to choose a quota policy or start a job by toggling UI.
+	// The browser never supplies quota policy. Pin state and choices are
+	// guarded by write; only policy is immutable once the catalog starts.
 	pinPolicy  microsoftPinQuotaPolicy
-	pinContext context.Context // guarded by write
+	pinContext context.Context
 	pinJobs    map[string]*microsoftPinJob
+	pinChoices map[string]*microsoftPinChoices
 }
 
 type Option func(*Catalog)
@@ -674,6 +675,12 @@ type Option func(*Catalog)
 // Microsoft slot refuses a guarded call from any other relay.
 func WithMicrosoftAsks(asks func(pid int) bool) Option {
 	return func(c *Catalog) { c.microsoftAsks = asks }
+}
+
+// WithMicrosoftPinStorage enables installed quota policy for private pin jobs.
+// This does not register a browser route or enable an experiment.
+func WithMicrosoftPinStorage() Option {
+	return func(c *Catalog) { c.pinPolicy = microsoftPinInstalledPolicy }
 }
 
 // WithTrash supplies the daemon's freedesktop Trash for removed directories.

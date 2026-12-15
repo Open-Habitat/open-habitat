@@ -90,15 +90,24 @@ func microsoftPinRecoverPublication(ctx context.Context, home, state int, key st
 }
 
 func microsoftPinConfirmPublication(cloud, state int, target, nonce string) error {
-	published, err := microsoftPinDir(cloud, target, 0o077)
+	published, err := microsoftPinOpenPublished(cloud, target, nonce)
 	if err != nil {
-		return errMicrosoftPinLocal
+		return err
 	}
 	defer unix.Close(published)
-	if !microsoftPinHasNonce(published, nonce) {
-		return errMicrosoftPinLocal
-	}
 	return errors.Join(unix.Fsync(cloud), unix.Fsync(state))
+}
+
+func microsoftPinOpenPublished(cloud int, target, nonce string) (int, error) {
+	published, err := microsoftPinDir(cloud, target, 0o077)
+	if err != nil {
+		return -1, errMicrosoftPinLocal
+	}
+	if !microsoftPinHasNonce(published, nonce) {
+		unix.Close(published)
+		return -1, errMicrosoftPinLocal
+	}
+	return published, nil
 }
 
 // pinJobs and their leases are managed under Catalog.write. A worker never
@@ -107,6 +116,7 @@ func microsoftPinConfirmPublication(cloud, state int, target, nonce string) erro
 type microsoftPinJob struct {
 	cancel context.CancelFunc
 	done   chan struct{}
+	copied chan struct{} // closed after publication, before the first poll
 	err    error
 }
 
@@ -115,6 +125,10 @@ type microsoftPinJob struct {
 func (c *Catalog) startMicrosoftPin(ctx context.Context, q microsoftPinQuote) error {
 	c.write.Lock()
 	defer c.write.Unlock()
+	return c.startMicrosoftPinLocked(ctx, q)
+}
+
+func (c *Catalog) startMicrosoftPinLocked(ctx context.Context, q microsoftPinQuote) error {
 	m, ok := c.entry(Microsoft).(*microsoft)
 	if !ok || c.stopping || c.pinContext == nil || c.pinContext.Err() != nil || !validMicrosoftName(q.key) || !c.pinPolicy.configured() {
 		return errMicrosoftPinBinding
@@ -199,7 +213,7 @@ func (c *Catalog) startMicrosoftPin(ctx context.Context, q microsoftPinQuote) er
 }
 
 func (p microsoftPinQuotaPolicy) configured() bool {
-	return p == microsoftPinSharedDisk || p == microsoftPinQuotaRequired
+	return p == microsoftPinSharedDisk || p == microsoftPinQuotaRequired || p == microsoftPinInstalledPolicy
 }
 
 func (c *Catalog) microsoftPinLoginRunning() bool {
@@ -219,7 +233,7 @@ func (c *Catalog) microsoftPinLoginRunning() bool {
 
 func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed microsoftPinConfirmation, home, state int) {
 	ctx, cancel := context.WithCancel(c.pinContext)
-	job := &microsoftPinJob{cancel: cancel, done: make(chan struct{})}
+	job := &microsoftPinJob{cancel: cancel, done: make(chan struct{}), copied: make(chan struct{})}
 	if c.pinJobs == nil {
 		c.pinJobs = make(map[string]*microsoftPinJob)
 	}
@@ -234,6 +248,11 @@ func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed mic
 		// decision; never loop over those or discard the private stage.
 		for wait := time.Minute; ; wait = min(2*wait, 30*time.Minute) {
 			job.err = m.microsoftPinInitialCopy(ctx, c.env, account, confirmed, c.pinPolicy, home, state)
+			if job.err == nil {
+				close(job.copied)
+				job.err = m.microsoftPinPoll(ctx, c.env, account, confirmed, c.pinPolicy, home, state)
+				return
+			}
 			if ctx.Err() != nil || (!errors.Is(job.err, errMicrosoftPinIncomplete) && !errors.Is(job.err, context.DeadlineExceeded)) {
 				return
 			}
@@ -313,6 +332,7 @@ func (c *Catalog) fenceMicrosoftPin(account string, retire bool) (func(), error)
 	if !c.pinPolicy.configured() || !validMicrosoftName(account) {
 		return noop, nil
 	}
+	delete(c.pinChoices, account)
 	c.cancelMicrosoftPin(account)
 	home, err := microsoftPinOpenHome(c.env.Home)
 	if err != nil {

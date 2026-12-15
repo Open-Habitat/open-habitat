@@ -166,10 +166,9 @@ esac
 					return job != nil
 				})
 				select {
+				case <-job.copied:
 				case <-job.done:
-					if job.err != nil {
-						t.Fatal(job.err)
-					}
+					t.Fatalf("copy did not publish: %v", job.err)
 				case <-time.After(5 * time.Second):
 					t.Fatal("boot did not finish interrupted pin")
 				}
@@ -185,11 +184,23 @@ esac
 			if err != nil || strings.TrimSpace(string(data)) != "first\nsecond\nsecond" {
 				t.Fatalf("verified stage was not reused: %q, %v", data, err)
 			}
+			var observed []byte
+			microsoftPinEventually(t, func() bool {
+				observed, err = os.ReadFile(filepath.Join(state, microsoftPinObserved))
+				return err == nil
+			})
 			stop()
-			put("pin-adapter", "#!/bin/sh\nexit 1\n", 0700)
+			put("pin-adapter", "#!/bin/sh\ncat > \"$HOME/restarted-request\"\nexit 1\n", 0700)
 			put(filepath.Join("cloud", q.destination, "A.txt"), "local edits", 0600)
 			c, _ = start(syntheticMicrosoft(t, address, ""), microsoftPinSharedDisk)
 			waitBootJob(c) // a completed rename needs no Graph, even offline
+			microsoftPinEventually(t, func() bool {
+				request, err := os.ReadFile(filepath.Join(env.Home, "restarted-request"))
+				return err == nil && strings.Contains(string(request), `"delta_link":"https://graph.microsoft.com/v1.0/drives/drive/root/delta?token=finished"`)
+			})
+			if data, err := os.ReadFile(filepath.Join(state, microsoftPinObserved)); err != nil || string(data) != string(observed) {
+				t.Fatal("an offline poll advanced the checkpoint", err)
+			}
 			if data, err := os.ReadFile(filepath.Join(dest, "A.txt")); err != nil || string(data) != "local edits" {
 				t.Fatalf("publication recovery touched edits: %q, %v", data, err)
 			}

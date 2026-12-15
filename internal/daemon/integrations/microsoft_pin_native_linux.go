@@ -57,13 +57,18 @@ func (m *microsoft) microsoftPinInventory(ctx context.Context, env Env, key, dri
 	if err != nil {
 		return microsoftPinBinding{}, nil, err
 	}
-	members, err := microsoftPinSnapshot(ctx, batch.cursor.root, folder, 1, microsoftPinDeltaLimit, func(context.Context) (microsoftPinPage, error) {
-		return microsoftPinPage{terminal: true, items: batch.items}, nil
-	})
+	members, err := batch.fullSnapshot(ctx)
 	if err != nil {
 		return microsoftPinBinding{}, nil, err
 	}
 	return batch.binding, members, nil
+}
+
+// Only a batch read without a continuation represents a complete inventory.
+func (b microsoftPinDeltaBatch) fullSnapshot(ctx context.Context) (map[string]microsoftPinItem, error) {
+	return microsoftPinSnapshot(ctx, b.cursor.root, b.binding.folder, 1, microsoftPinDeltaLimit, func(context.Context) (microsoftPinPage, error) {
+		return microsoftPinPage{terminal: true, items: b.items}, nil
+	})
 }
 
 // Only a previously verified binding may use an opaque continuation. The

@@ -1,0 +1,210 @@
+package integrations
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path"
+	"slices"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+const microsoftPinObserved = "observed.json"
+
+// A cloud observation is deliberately separate from the last common bytes
+// in the copy journal. The pair retains pending cloud work across restart;
+// advancing this cursor does not mark a local file current or acknowledge a
+// transfer. Retain the selected tree only, never the whole drive inventory.
+type microsoftPinObservation struct {
+	Nonce, Root, Link string
+	Entries           []microsoftPinCopyEntry
+}
+
+func microsoftPinObservationMembers(selected string, entries []microsoftPinCopyEntry) map[string]microsoftPinItem {
+	members := make(map[string]microsoftPinItem, len(entries)+1)
+	members[selected] = microsoftPinItem{id: selected, kind: microsoftPinFolder}
+	for _, e := range entries {
+		if !microsoftDriveID.MatchString(e.ID) || e.ID == selected {
+			return nil
+		}
+		item := microsoftPinItem{id: e.ID, parentID: e.Parent, name: path.Base(e.Path), kind: microsoftPinFolder}
+		if e.Version != "" {
+			item.kind, item.etag, item.size = microsoftPinFile, e.Version, &e.Size
+		}
+		members[item.id] = item
+	}
+	return members
+}
+
+func microsoftPinReadObservation(ctx context.Context, state int, j microsoftPinCopyJournal) (microsoftPinObservation, error) {
+	var obs microsoftPinObservation
+	f, err := microsoftPinReadAt(state, microsoftPinObserved)
+	if err != nil {
+		return obs, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, microsoftPinJournalLimit+1))
+	if err != nil {
+		return obs, err
+	}
+	if len(data) > microsoftPinJournalLimit || decodeStrict(data, &obs) != nil || obs.Nonce != j.Nonce || !microsoftDriveID.MatchString(obs.Root) || obs.Root == j.Folder || obs.Link == "" || len(obs.Link) > microsoftPinCursorLimit || len(obs.Entries) >= microsoftPinDeltaLimit {
+		return microsoftPinObservation{}, errMicrosoftPinLocal
+	}
+	p, err := microsoftPinQuotePlan(ctx, j.Folder, microsoftPinObservationMembers(j.Folder, obs.Entries))
+	if err != nil || !slices.Equal(p.entries, obs.Entries) {
+		return microsoftPinObservation{}, errMicrosoftPinLocal
+	}
+	return obs, nil
+}
+
+func microsoftPinWriteObservation(ctx context.Context, state int, obs microsoftPinObservation, space func() (uint64, uint64, error)) error {
+	data, err := json.Marshal(obs)
+	if err != nil || len(data) > microsoftPinJournalLimit {
+		return errMicrosoftPinScanLimit
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Discard an unpublished observation from a prior attempt under the
+	// state lease before asking how much room is left for its replacement.
+	const pending = "observing.json"
+	if err := unix.Unlinkat(state, pending, 0); err != nil && !errors.Is(err, unix.ENOENT) {
+		return err
+	}
+	room, block, err := space()
+	if err != nil {
+		return err
+	}
+	if (microsoftPinCopyEntry{Size: uint64(len(data))}).allocation(block) > room {
+		return errMicrosoftPinRoom
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := microsoftPinLinkComplete(state, pending, func(f *os.File) error {
+		_, err := f.Write(data)
+		return err
+	}); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := unix.Renameat(state, pending, state, microsoftPinObserved); err != nil {
+		return err
+	}
+	return unix.Fsync(state)
+}
+
+// We only know ancestry inside the selected tree. A last-seen ordinary file
+// update at the same parent and name can be folded in. Any structural change
+// or unknown ID requires a full read: a moved folder can bring descendants
+// that have no records at all in the continuation.
+func microsoftPinFoldDelta(selected string, entries []microsoftPinCopyEntry, batch []microsoftPinItem) (map[string]microsoftPinItem, bool) {
+	members := microsoftPinObservationMembers(selected, entries)
+	last := make(map[string]microsoftPinItem, len(batch))
+	for _, item := range batch {
+		last[item.id] = item
+	}
+	for id, item := range last {
+		before := members[id]
+		if before.kind != microsoftPinFile || item.kind != microsoftPinFile || before.parentID != item.parentID || before.name != item.name || !microsoftPinDownloadable(item) {
+			return nil, false
+		}
+		members[id] = item
+	}
+	return members, true
+}
+
+func (m *microsoft) microsoftPinObserve(ctx context.Context, env Env, key string, b microsoftPinBinding, j microsoftPinCopyJournal, previous microsoftPinObservation) (microsoftPinObservation, error) {
+	var read microsoftPinDeltaBatch
+	var members map[string]microsoftPinItem
+	var err error
+	if previous.Link != "" {
+		cursor := microsoftPinCursor{previous.Root, previous.Link}
+		read, err = m.microsoftPinReadDelta(ctx, env, key, b.drive, b.folder, &b, &cursor)
+		if err != nil && !errors.Is(err, errMicrosoftPinCursorExpired) {
+			return microsoftPinObservation{}, err
+		}
+		if err == nil {
+			if len(read.items) == 0 {
+				previous.Link = read.cursor.link
+				return previous, nil
+			}
+			members, _ = microsoftPinFoldDelta(b.folder, previous.Entries, read.items)
+		}
+	}
+	if members == nil {
+		read, err = m.microsoftPinReadDelta(ctx, env, key, b.drive, b.folder, &b, nil)
+		if err != nil {
+			return microsoftPinObservation{}, err
+		}
+		members, err = read.fullSnapshot(ctx)
+		if err != nil {
+			return microsoftPinObservation{}, err
+		}
+	}
+	p, err := microsoftPinQuotePlan(ctx, b.folder, members)
+	if err != nil {
+		return microsoftPinObservation{}, err
+	}
+	return microsoftPinObservation{Nonce: j.Nonce, Root: read.cursor.root, Link: read.cursor.link, Entries: p.entries}, nil
+}
+
+// Called after atomic publication with the same lease and cancellation fence
+// as the initial copy. This cut observes changes only; there are no transfers
+// or user-facing caught-up claims until the transfer journal is in place.
+func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p microsoftPinConfirmation, policy microsoftPinQuotaPolicy, home, state int) error {
+	j, err := microsoftPinReadJournal(state)
+	if err != nil {
+		return err
+	}
+	previous, err := microsoftPinReadObservation(ctx, state, j)
+	if err != nil && !errors.Is(err, unix.ENOENT) {
+		return err
+	}
+	wait := time.Minute
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		cloud, err := microsoftPinDir(home, "cloud", 0o022)
+		if err != nil {
+			return err
+		}
+		published, err := microsoftPinOpenPublished(cloud, microsoftPinDestination(key), j.Nonce)
+		unix.Close(cloud)
+		if err != nil {
+			return err
+		}
+		unix.Close(published)
+		next, err := m.microsoftPinObserve(ctx, env, key, p.binding(), j, previous)
+		if err == nil {
+			if next.Link != previous.Link || next.Root != previous.Root || !slices.Equal(next.Entries, previous.Entries) {
+				err = microsoftPinWriteObservation(ctx, state, next, func() (uint64, uint64, error) {
+					return microsoftPinHomeSpace(home, policy)
+				})
+			}
+			if err == nil {
+				previous, wait = next, time.Minute
+			}
+		}
+		if err != nil && !errors.Is(err, errMicrosoftPinIncomplete) && !errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+		if err != nil {
+			wait = min(2*wait, 30*time.Minute)
+		}
+	}
+}

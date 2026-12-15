@@ -41,7 +41,11 @@ set -eu
 [ -f "$MS365_MCP_TOKEN_CACHE_PATH" ]
 [ "$MS365_MCP_EXPECTED_HOME_ACCOUNT_ID" = '`+testHome+`' ]
 cat > "$HOME/pin-request"
-cat "$HOME/pin-answer"
+if [ -e "$HOME/expire-cursor" ] && grep -q '"delta_link":' "$HOME/pin-request"; then
+  echo '{"state":"expired"}'
+else
+  cat "$HOME/pin-answer"
+fi
 `)
 	env.Config.Tools["microsoft-native"] = filepath.Join(env.Home, "pin-adapter")
 	const drive, folder = "drive-0", "selected"
@@ -151,16 +155,72 @@ cat "$HOME/pin-answer"
 	if err != nil || len(parent.fitting) != 1 {
 		t.Fatal("expected one child", err)
 	}
+	c := New(env, []Entry{m}, nil)
+	c.pinPolicy, c.pinContext = microsoftPinSharedDisk, ctx
+	parent.additional = parent.room + 1
+	offerParent := func() microsoftPinOffer {
+		t.Helper()
+		p, err := c.reserveMicrosoftPinChoice(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		offer, err := c.finishMicrosoftPinChoice(ctx, key, p, parent, nil)
+		if err != nil || offer.Confirm != "" || len(offer.Children) != 1 || offer.Children[0].Choice == "child" {
+			t.Fatalf("oversize parent choice: %+v, %v", offer, err)
+		}
+		return offer
+	}
+	offer := offerParent()
+	if _, err := c.quoteMicrosoftPinChild(ctx, key, "child"); !errors.Is(err, errMicrosoftPinChanged) {
+		t.Fatal("raw Graph ID was accepted", err)
+	}
+	if _, err := c.quoteMicrosoftPinChild(ctx, microsoftName("other@example.test", testTenant), offer.Children[0].Choice); !errors.Is(err, errMicrosoftPinChanged) {
+		t.Fatal("choice worked for a different connection", err)
+	}
 	put("pin-answer", strings.Replace(childAnswer, `"size":3}]}`, `"size":5}]}`, 1))
-	q, err := m.microsoftPinQuoteChild(t.Context(), env, parent, 0, microsoftPinSharedDisk)
-	if err != nil || q.binding.folder != "child" || q.plan.files != 1 || q.plan.bytes != 5 || q.plan.entries[0].Path != "Nested.txt" {
-		t.Fatalf("did not freshly quote child: %v, %v", q.plan.entries, err)
+	fresh, err := c.quoteMicrosoftPinChild(ctx, key, offer.Children[0].Choice)
+	if err != nil || fresh.Confirm == "" || fresh.Confirm == offer.Children[0].Choice || fresh.Files != 1 || fresh.Bytes != 5 {
+		t.Fatalf("did not freshly quote child: %+v, %v", fresh, err)
+	}
+	q := c.pinChoices[key].quote
+	if q.binding.folder != "child" || q.plan.entries[0].Path != "Nested.txt" {
+		t.Fatal("choice confirmed the wrong subtree")
+	}
+	if _, err := c.quoteMicrosoftPinChild(ctx, key, offer.Children[0].Choice); !errors.Is(err, errMicrosoftPinChanged) {
+		t.Fatal("parent child choice could be replayed", err)
 	}
 	put("pin-answer", strings.Replace(childAnswer, `"id":"child","parent_id":"selected"`, `"id":"child","parent_id":"outside"`, 1))
-	if _, err := m.microsoftPinQuoteChild(t.Context(), env, parent, 0, microsoftPinSharedDisk); !errors.Is(err, errMicrosoftPinChanged) {
+	offer = offerParent()
+	if _, err := c.quoteMicrosoftPinChild(ctx, key, offer.Children[0].Choice); !errors.Is(err, errMicrosoftPinChanged) {
 		t.Fatal("stale child offer accepted", err)
 	}
 	put("pin-answer", answer)
+	t.Run("observation", func(t *testing.T) {
+		p, err := microsoftPinQuotePlan(ctx, folder, members)
+		if err != nil {
+			t.Fatal(err)
+		}
+		j := microsoftPinNewJournal(microsoftPinQuote{binding: binding, plan: p})
+		first, err := m.microsoftPinObserve(ctx, env, key, binding, j, microsoftPinObservation{})
+		if err != nil || first.Link != link || len(first.Entries) != 1 || first.Entries[0].ID != "file" {
+			t.Fatalf("initial observation: %+v, %v", first, err)
+		}
+		put("pin-answer", `{"state":"ok","local_account_id":"`+testObjectID+`","root_id":"root","delta_link":"`+nextLink+`","records":[{"id":"file","parent_id":"selected","kind":1,"name":"File.txt","etag":"v2","size":3},{"id":"file","parent_id":"selected","kind":1,"name":"File.txt","etag":"v3","size":4}]}`)
+		next, err := m.microsoftPinObserve(ctx, env, key, binding, j, first)
+		if err != nil || next.Link != nextLink || len(next.Entries) != 1 || next.Entries[0].Version != "v3" || first.Entries[0].Version != "new" {
+			t.Fatalf("incremental observation: %+v, %v", next, err)
+		}
+		put("expire-cursor", "")
+		put("pin-answer", childAnswer)
+		rescan, err := m.microsoftPinObserve(ctx, env, key, binding, j, next)
+		if err != nil || rescan.Link != link || len(rescan.Entries) != 3 || len(j.Entries) != 1 || j.Entries[0].Version != "new" {
+			t.Fatalf("full observation after expiry: %+v, %v", rescan, err)
+		}
+		if err := os.Remove(filepath.Join(env.Home, "expire-cursor")); err != nil {
+			t.Fatal(err)
+		}
+		put("pin-answer", answer)
+	})
 	// The scan cannot prove legacy exclusion when it reaches its read limit.
 	initial, err := os.ReadDir(filepath.Join(env.Home, microsoftDir))
 	if err != nil {
@@ -252,15 +312,26 @@ esac
 			c := New(env, []Entry{m}, nil)
 			c.pinPolicy, c.pinContext = microsoftPinSharedDisk, ctx
 			t.Cleanup(c.Stop)
-			if err := c.startMicrosoftPin(ctx, q); err != nil {
+			offer, err := c.quoteMicrosoftPin(ctx, key, "drive", "selected")
+			if err != nil || offer.Confirm == "" || offer.Files != 1 || offer.Bytes != 3 {
+				t.Fatalf("catalog offer: %+v, %v", offer, err)
+			}
+			if err := c.confirmMicrosoftPinChoice(ctx, key, offer.Confirm); err != nil {
 				t.Fatal(err)
+			}
+			if err := c.confirmMicrosoftPinChoice(ctx, key, offer.Confirm); !errors.Is(err, errMicrosoftPinChanged) {
+				t.Fatal("confirmation was not consumed", err)
 			}
 			job := c.pinJobs[key]
 			select {
+			case <-job.copied:
+				if change {
+					t.Fatal("changed snapshot published")
+				}
 			case <-job.done:
 				err = job.err
 			case <-time.After(5 * time.Second):
-				t.Fatal("catalog pin job did not finish")
+				t.Fatal("catalog pin copy did not settle")
 			}
 			dest := filepath.Join(env.Home, "cloud", q.destination)
 			if change {
