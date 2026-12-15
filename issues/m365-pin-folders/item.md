@@ -1,10 +1,10 @@
 ---
 created: 2026-11-14
-updated: 2026-11-14
+updated: 2026-12-15
 type: feature
 status: open
 priority: normal
-preparation: pending
+preparation: ready
 lane: m365-connect
 lane_seq: 2
 ---
