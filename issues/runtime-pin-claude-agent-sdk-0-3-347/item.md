@@ -3,7 +3,7 @@ created: 2026-12-15
 updated: 2026-12-15
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,8 @@ source_ref: runtime-pin:@anthropic-ai/claude-agent-sdk@0.3.347
 lane: runtime-pins
 lane_seq: 83
 preparation: pending
+closed: 2026-12-15
+closed_by: runtime-pin-watch
 ---
 
 # Runtime pin: @anthropic-ai/claude-agent-sdk 0.3.347 is available (pinned 0.3.321)
@@ -38,3 +40,9 @@ else stays here for the conductor.
 ### 2026-12-14T23:16:22Z · @runtime-pin-watch
 
 Research verdict: needs-work; this release stays for the conductor.
+
+## Resolution
+
+### 2026-12-15T21:16:32Z · @runtime-pin-watch
+
+Runtime pin watch: superseded.
