@@ -30,6 +30,9 @@
               "label": {"type": "string", "minLength": 1, "maxLength": 256},
               "selected": {"type": "boolean"},
               "group": {"const": true},
+              "number": {"description": "Known Signal phone number, for display and search only.", "type": "string", "pattern": "^\\+[0-9]{3,19}$"},
+              "profile_name": {"type": "string", "minLength": 1, "maxLength": 256},
+              "shared_group": {"description": "One known shared Signal group name, for disambiguation only.", "type": "string", "minLength": 1, "maxLength": 256},
               "last_activity": {"description": "Last observed chat activity in Unix milliseconds; omitted when unknown.", "type": "integer", "minimum": 1, "maximum": 9007199254740991}
             },
             "if": {"required": ["group"]},

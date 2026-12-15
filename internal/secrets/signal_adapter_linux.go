@@ -444,10 +444,14 @@ func (a *signalAdapter) chats(c *signalRPC, self string) ([]adapterRow, error) {
 		return nil, err
 	}
 	var groups []struct {
-		ID        string `json:"id"`
-		Name      string `json:"name"`
-		IsMember  bool   `json:"isMember"`
-		IsBlocked bool   `json:"isBlocked"`
+		ID           string `json:"id"`
+		Name         string `json:"name"`
+		IsMember     bool   `json:"isMember"`
+		IsBlocked    bool   `json:"isBlocked"`
+		IsTerminated bool   `json:"isTerminated"`
+		Members      []struct {
+			UUID string `json:"uuid"`
+		} `json:"members"`
 	}
 	if err := c.callInto(signalCallTimeout, "listGroups", nil, &groups); err != nil {
 		return nil, err
@@ -464,17 +468,32 @@ func (a *signalAdapter) chats(c *signalRPC, self string) ([]adapterRow, error) {
 			continue
 		}
 		if label := ct.label(); label != "" {
-			direct = append(direct, adapterRow{Peer: aci, Label: label})
+			direct = append(direct, adapterRow{Peer: aci, Label: label, ChatHints: ct.hints()})
 		}
 	}
 	// Two records for one ACI are ambiguous; neither is offered.
 	direct = slices.DeleteFunc(direct, func(r adapterRow) bool { return seen[r.Peer] > 1 })
+	directIndex := make(map[string]int, len(direct))
+	for i, row := range direct {
+		directIndex[row.Peer] = i
+	}
 	var group []adapterRow
 	for _, g := range groups {
 		if !g.IsMember || g.IsBlocked || !validText(g.ID, 128) {
 			continue
 		}
 		label := cleanLabel(g.Name)
+		// Use only current membership of the verified ACI. A phone number
+		// can be reassigned, and pending members are not in the group.
+		if label != "" && !g.IsTerminated {
+			for _, member := range g.Members {
+				if aci, ok := canonicalACI(member.UUID); ok {
+					if i, known := directIndex[aci]; known && (direct[i].SharedGroup == "" || label < direct[i].SharedGroup) {
+						direct[i].SharedGroup = label
+					}
+				}
+			}
+		}
 		if label == "" {
 			label = "Signal group"
 		}
@@ -520,6 +539,17 @@ type signalContact struct {
 		GivenName  string `json:"givenName"`
 		FamilyName string `json:"familyName"`
 	} `json:"profile"`
+}
+
+func (c signalContact) hints() ChatHints {
+	var hints ChatHints
+	if validNumber(c.Number) {
+		hints.Number = c.Number
+	}
+	if c.Profile != nil {
+		hints.ProfileName = cleanLabel(c.Profile.GivenName + " " + c.Profile.FamilyName)
+	}
+	return hints
 }
 
 // label is never a routing identity. Prefer the name from the person's own

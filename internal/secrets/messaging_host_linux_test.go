@@ -586,8 +586,8 @@ func TestMessagingControlRoutes(t *testing.T) {
 
 func TestDecodeMessagingReplyIsClosed(t *testing.T) {
 	soon := time.Now().Add(time.Minute).UTC().Format(time.RFC3339Nano)
-	good := `{"version":1,"app":"signal","state":"available","generation":"0123456789abcdef0123456789abcdef","chats":[{"id":"00000000000000000000000000000001","label":"A","selected":true,"last_activity":1767268800000}]}`
-	if r, err := DecodeMessagingReply(strings.NewReader(good), Signal); err != nil || len(r.Chats) != 1 || r.Chats[0].LastActivity != 1767268800000 {
+	good := `{"version":1,"app":"signal","state":"available","generation":"0123456789abcdef0123456789abcdef","chats":[{"id":"00000000000000000000000000000001","label":"A","selected":true,"number":"+15550122","profile_name":"A. Example","shared_group":"Fixture group","last_activity":1767268800000}]}`
+	if r, err := DecodeMessagingReply(strings.NewReader(good), Signal); err != nil || len(r.Chats) != 1 || r.Chats[0].LastActivity != 1767268800000 || r.Chats[0].ChatHints != (ChatHints{Number: "+15550122", ProfileName: "A. Example", SharedGroup: "Fixture group"}) {
 		t.Fatal(r, err)
 	}
 	for _, bad := range []string{
@@ -596,6 +596,9 @@ func TestDecodeMessagingReplyIsClosed(t *testing.T) {
 		strings.Replace(good, `"00000000000000000000000000000001"`, `"+15550100"`, 1),
 		strings.Replace(good, `"generation":"0123456789abcdef0123456789abcdef",`, ``, 1),
 		strings.Replace(good, `"version":1`, `"version":1,"peer":"x"`, 1),
+		strings.Replace(good, `"+15550122"`, `"not a number"`, 1),
+		strings.Replace(good, `"number":`, `"group":true,"number":`, 1),
+		strings.Replace(good, `"A. Example"`, `"A\u202e"`, 1),
 		strings.Replace(good, `1767268800000`, `-1`, 1),
 		strings.Replace(good, `1767268800000`, `9007199254740992`, 1),
 		`{"version":1,"app":"signal","state":"available","pairing":"sgnl://x","expires_at":"` + soon + `"}`,

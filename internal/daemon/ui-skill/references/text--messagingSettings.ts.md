@@ -3,7 +3,7 @@
 Generated from web/src/text/messagingSettings.ts; do not edit.
 
 ```tsx
-import { catalog } from "../i18n";
+import { catalog, formatNumber, plural } from "../i18n";
 
 const fi = {
   title: "Viestisovellukset",
@@ -11,6 +11,49 @@ const fi = {
   relink: "Yhdistä uudelleen",
   choose: "Valitse keskustelut",
   searchChats: "Hae keskusteluja",
+  signalSearch: "Nimi, Signal-nimi tai numeron osa",
+  activity: "Havaittu viestiaika",
+  time: {
+    all: "Kaikki",
+    "7": "7 päivää",
+    "30": "30 päivää",
+    unknown: "Ei havaittua aikaa",
+  },
+  noMatches: "Ei osumia tällä rajauksella.",
+  matchCount: (n: number) =>
+    plural("fi", n, {
+      one: `${formatNumber(n)} valittava keskustelu`,
+      other: `${formatNumber(n)} valittavaa keskustelua`,
+    }),
+  selectMatches: "Valitse kaikki osumat",
+  bulkAdded: (n: number) =>
+    plural("fi", n, {
+      one: "Valitsit kerralla yhden keskustelun.",
+      other: `Valitsit kerralla ${formatNumber(n)} keskustelua.`,
+    }),
+  undoBulk: "Kumoa",
+  bulkUndone: "Kerralla tehty valinta kumottu. Muut valinnat pysyivät.",
+  picked: "Valitut keskustelut",
+  removePick: (name: string) => `Poista valinta: ${name}`,
+  hiddenPicks: (n: number) =>
+    plural("fi", n, {
+      one: "Yksi valittu keskustelu ei näy listassa. Se pysyy valittuna.",
+      other: `${formatNumber(n)} valittua keskustelua ei näy listassa. Ne pysyvät valittuina.`,
+    }),
+  missingPick: "Keskustelu ei ole enää listassa",
+  unsavablePicks:
+    "Osa valinnoista ei ole nyt käytettävissä. Odota tai poista ne valinnoista ennen tallentamista.",
+  profileName: (name: string) => `Signalissa ”${name}”`,
+  sharedGroup: (name: string) => `Myös ryhmässä ${name}`,
+  recognizeNumber: "Tunnista numerosta",
+  noDistinction: "Ei tunnistetietoja",
+  numberTail: (name: string, tail: string) => `${name} ·${tail}`,
+  newName: "Uusi nimi",
+  formerName: (name: string) => `Ennen ${name}`,
+  renamedPick: (before: string, after: string) =>
+    `Valitsemasi ${before} on nyt ${after}. Valintasi pysyi.`,
+  savedChats: (chats: string) => `Valitut: ${chats}`,
+  moreSaved: (count: string) => `${count} muuta`,
   disconnect: "Katkaise yhteys",
   cancel: "Peruuta",
   close: "Sulje",
@@ -66,6 +109,49 @@ export const messagingSettingsText = catalog(
     relink: "Reconnect",
     choose: "Choose chats",
     searchChats: "Search chats",
+    signalSearch: "Name, Signal name, or part of a number",
+    activity: "Observed message time",
+    time: {
+      all: "All",
+      "7": "7 days",
+      "30": "30 days",
+      unknown: "No observed time",
+    },
+    noMatches: "No matches for these filters.",
+    matchCount: (n: number) =>
+      plural("en", n, {
+        one: `${formatNumber(n)} selectable chat`,
+        other: `${formatNumber(n)} selectable chats`,
+      }),
+    selectMatches: "Select all matches",
+    bulkAdded: (n: number) =>
+      plural("en", n, {
+        one: "You selected one chat in bulk.",
+        other: `You selected ${formatNumber(n)} chats in bulk.`,
+      }),
+    undoBulk: "Undo",
+    bulkUndone: "Bulk selection undone. Other selections stayed selected.",
+    picked: "Selected chats",
+    removePick: (name: string) => `Deselect: ${name}`,
+    hiddenPicks: (n: number) =>
+      plural("en", n, {
+        one: "One selected chat isn't shown in the list. It stays selected.",
+        other: `${formatNumber(n)} selected chats aren't shown in the list. They stay selected.`,
+      }),
+    missingPick: "Chat no longer listed",
+    unsavablePicks:
+      "Some selected chats aren't available right now. Wait or deselect them before saving.",
+    profileName: (name: string) => `In Signal: “${name}”`,
+    sharedGroup: (name: string) => `Also in ${name}`,
+    recognizeNumber: "Check the number to identify this chat",
+    noDistinction: "No identifying details",
+    numberTail: (name: string, tail: string) => `${name} ·${tail}`,
+    newName: "New name",
+    formerName: (name: string) => `Previously ${name}`,
+    renamedPick: (before: string, after: string) =>
+      `The chat you selected as ${before} is now ${after}. It stays selected.`,
+    savedChats: (chats: string) => `Selected: ${chats}`,
+    moreSaved: (count: string) => `${count} more`,
     disconnect: "Disconnect",
     cancel: "Cancel",
     close: "Close",

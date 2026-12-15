@@ -80,6 +80,23 @@ type DirectChat struct {
 	Label        string
 	Group        bool
 	LastActivity int64 // Unix milliseconds; zero means unknown.
+	ChatHints
+}
+
+// ChatHints are settings-only display facts, never routing or grant keys.
+type ChatHints struct {
+	Number      string `json:"number,omitempty"`
+	ProfileName string `json:"profile_name,omitempty"`
+	SharedGroup string `json:"shared_group,omitempty"`
+}
+
+func (h ChatHints) valid(group bool) bool {
+	if group {
+		return h == (ChatHints{})
+	}
+	return (h.Number == "" || validNumber(h.Number)) &&
+		(h.ProfileName == "" || h.ProfileName == cleanLabel(h.ProfileName)) &&
+		(h.SharedGroup == "" || h.SharedGroup == cleanLabel(h.SharedGroup))
 }
 
 type SelectedChat struct {
@@ -238,7 +255,7 @@ func chatMap(chats []DirectChat) (map[string]DirectChat, bool) {
 	}
 	result := make(map[string]DirectChat, len(chats))
 	for _, c := range chats {
-		if !validText(c.Peer, 256) || !validText(c.Label, 256) || !validChatActivity(c.LastActivity) {
+		if !validText(c.Peer, 256) || !validText(c.Label, 256) || !validChatActivity(c.LastActivity) || !c.ChatHints.valid(c.Group) {
 			return nil, false
 		}
 		if _, ok := result[c.Peer]; ok {
@@ -588,13 +605,14 @@ func (m *Messaging) Ingest(link *MessagingLink, account, peer, text string, obse
 }
 
 // SettingsChat is control-plane metadata: an opaque id, the adapter's label
-// and whether the person picked it. It never carries a provider identity.
+// and whether the person picked it. It never carries a provider routing key.
 type SettingsChat struct {
 	ID           string `json:"id"`
 	Label        string `json:"label"`
 	Selected     bool   `json:"selected"`
 	Group        bool   `json:"group,omitempty"`
 	LastActivity int64  `json:"last_activity,omitempty"`
+	ChatHints
 }
 
 func validChatActivity(at int64) bool {
@@ -641,7 +659,7 @@ func (m *Messaging) Settings(app MessagingApp) MessagingSettings {
 	view.Generation = s.link.origin.generation
 	for peer, row := range s.known {
 		_, selected := s.chosen[peer]
-		view.Chats = append(view.Chats, SettingsChat{ID: s.link.chatID(peer), Label: row.Label, Selected: selected, Group: row.Group, LastActivity: row.LastActivity})
+		view.Chats = append(view.Chats, SettingsChat{ID: s.link.chatID(peer), Label: row.Label, Selected: selected, Group: row.Group, LastActivity: row.LastActivity, ChatHints: row.ChatHints})
 	}
 	slices.SortFunc(view.Chats, func(a, b SettingsChat) int {
 		c := strings.Compare(a.Label, b.Label)

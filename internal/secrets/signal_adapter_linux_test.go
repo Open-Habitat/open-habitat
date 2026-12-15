@@ -515,12 +515,19 @@ func contactsFixture() []any {
 
 func groupsFixture() []any {
 	return []any{
-		map[string]any{"id": "Z3JvdXAtYQ==", "name": "Family", "isMember": true, "isBlocked": false},
-		map[string]any{"id": "Z3JvdXAtYg==", "name": "Left", "isMember": false, "isBlocked": false},
+		map[string]any{"id": "Z3JvdXAtYQ==", "name": "Family", "isMember": true, "isBlocked": false,
+			"members":        []any{map[string]any{"uuid": strings.ToUpper(aliceACI)}, map[string]any{"number": "+15550101"}},
+			"pendingMembers": []any{map[string]any{"uuid": bobACI}}},
+		map[string]any{"id": "Z3JvdXAtYg==", "name": "Left", "isMember": false, "isBlocked": false,
+			"members": []any{map[string]any{"uuid": bobACI}}},
 	}
 }
 
-var wantChats = []adapterRow{{Peer: aliceACI, Label: "Alice"}, {Peer: bobACI, Label: "Bob B"}, {Peer: "group:Z3JvdXAtYQ==", Label: "Family", Group: true}}
+var wantChats = []adapterRow{
+	{Peer: aliceACI, Label: "Alice", ChatHints: ChatHints{Number: "+15550101", ProfileName: "Profile Name", SharedGroup: "Family"}},
+	{Peer: bobACI, Label: "Bob B", ChatHints: ChatHints{ProfileName: "Bob B"}},
+	{Peer: "group:Z3JvdXAtYQ==", Label: "Family", Group: true},
+}
 
 // openSession drives an adapter from run to a subscribed session.
 func openSession(t *testing.T, fs *fakeSignal, dir string, refresh time.Duration) (*adapterHarness, *fakeProc, int) {

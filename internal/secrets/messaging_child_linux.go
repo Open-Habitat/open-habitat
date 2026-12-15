@@ -25,7 +25,8 @@ type MessagingRuntime struct {
 	Args []string
 }
 
-const maxFrame = 64 << 10
+// A full chat window with JSON-escaped labels and display hints must fit.
+const maxFrame = 1 << 20
 
 // adapterFrame is the whole pipe vocabulary in both directions. Unknown
 // fields or operations end the child: the adapter speaks this protocol or
@@ -52,6 +53,7 @@ type adapterRow struct {
 	Label        string `json:"label"`
 	Group        bool   `json:"group,omitempty"`
 	LastActivity int64  `json:"last_activity,omitempty"`
+	ChatHints
 }
 
 func rows(r []adapterRow) []DirectChat {

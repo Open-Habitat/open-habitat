@@ -44,6 +44,63 @@
   display: block;
 }
 
+.messaging-time,
+.messaging-picker-line,
+.messaging-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.messaging-time {
+  margin-block: var(--space-3);
+}
+
+.messaging-time-option {
+  border: 1px solid var(--ah-control-line);
+  border-radius: 999px;
+  padding: var(--space-2);
+  cursor: pointer;
+}
+
+.messaging-time-option[data-selected] {
+  border-color: var(--ah-accent-line);
+  background: var(--ah-accent-soft);
+  color: var(--ah-accent-ink);
+  font-weight: 650;
+}
+
+.messaging-time-option[data-focus-visible] {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.messaging-picker-line,
+.messaging-picks {
+  margin-block: var(--space-2);
+}
+
+.messaging-picks {
+  max-block-size: 7rem;
+  overflow: auto;
+  padding: 2px;
+}
+
+.messaging-picks > *,
+.messaging-saved {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.messaging-new-name {
+  margin-inline-start: var(--space-2);
+  color: var(--ah-accent-ink);
+  font-weight: 650;
+}
+
 .messaging-actions {
   display: flex;
   flex-wrap: wrap;

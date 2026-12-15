@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Checkbox,
-  Dialog,
-  Heading,
-  Modal,
-  ModalOverlay,
-} from "react-aria-components";
+import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import {
   type MessagingApp,
   type MessagingView,
@@ -14,12 +8,17 @@ import {
   offeredApps,
   rememberOffered,
 } from "../app/messagingSettings";
+import {
+  type ChatDraft,
+  hasUnsavablePicks,
+  refreshSignalChats,
+} from "../app/signalPicker";
 import { formatNumber, useText } from "../i18n";
 import { messagingSettingsText } from "../text/messagingSettings";
 import { ControlButton } from "./ControlElements";
 import { QrCode } from "./DeviceLink";
 import { LetterMark } from "./Integrations";
-import { isImeKey } from "./ime";
+import { MessagingChatPicker, SavedSignalChats } from "./MessagingChatPicker";
 import "./Integrations.css";
 import "./MessagingSettings.css";
 
@@ -121,6 +120,9 @@ export function MessagingSettings({ csrf }: { csrf: string }) {
                 <p className="ig-meta" data-testid={`messaging-state-${app}`}>
                   {unreadable || !v ? t.statusFailed : t.state[v.state]}
                 </p>
+                {app === "signal" && v && !unreadable && (
+                  <SavedSignalChats chats={v.chats} />
+                )}
               </div>
               {unreadable || !v ? (
                 // Revocation must not depend on reading the status first.
@@ -200,9 +202,13 @@ function MessagingDialog({
 }) {
   const t = useText(messagingSettingsText);
   const [page, setPage] = useState(initialPage);
-  const [view, setView] = useState(initial);
-  const [picks, setPicks] = useState(() => selected(initial));
-  const [search, setSearch] = useState("");
+  const [{ view, renamed }, setDisplay] = useState(() => ({
+    view: initial,
+    renamed: new Map<string, string>(),
+  }));
+  const [draft, setDraft] = useState<ChatDraft>(() => ({
+    picks: selected(initial),
+  }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   // The countdown runs on the monotonic clock from the server's remaining
@@ -241,14 +247,15 @@ function MessagingDialog({
             : until;
         code.current = next.pairing.uri;
       }
-      setView((previous) =>
-        keepChatOrder
-          ? {
-              ...next,
-              chats: keepPickerOrder(previous.chats, next.chats),
-            }
-          : next,
-      );
+      setDisplay((previous) => {
+        if (!keepChatOrder) return { view: next, renamed: new Map() };
+        const { chats, renamed } = refreshSignalChats(
+          previous.view.chats,
+          next.chats,
+          previous.renamed,
+        );
+        return { view: { ...next, chats }, renamed };
+      });
       publish.current(next);
       setNow(at);
     },
@@ -256,7 +263,7 @@ function MessagingDialog({
   );
   const choices = useCallback((next: MessagingView) => {
     owned.current = false;
-    setPicks(selected(next));
+    setDraft({ picks: selected(next) });
     setPage("chats");
   }, []);
   const leave = useRef(close);
@@ -289,12 +296,7 @@ function MessagingDialog({
     if (page !== "chats" || app !== "signal") return;
     const controller = new AbortController();
     let polling = false;
-    const until = performance.now() + 45_000;
     const timer = window.setInterval(async () => {
-      if (performance.now() >= until) {
-        window.clearInterval(timer);
-        return;
-      }
       if (polling || work.current || document.hidden) return;
       polling = true;
       const sent = revision.current;
@@ -353,7 +355,10 @@ function MessagingDialog({
         }
       } catch {
         if (!controller.signal.aborted && sent === revision.current) {
-          setView((v) => ({ ...v, pairing: undefined }));
+          setDisplay((d) => ({
+            ...d,
+            view: { ...d.view, pairing: undefined },
+          }));
           setError(true);
         }
       } finally {
@@ -376,7 +381,7 @@ function MessagingDialog({
     revision.current++;
     setBusy(true);
     setError(false);
-    setView((v) => ({ ...v, pairing: undefined }));
+    setDisplay((d) => ({ ...d, view: { ...d.view, pairing: undefined } }));
     void (async () => {
       try {
         const started = performance.now();
@@ -440,7 +445,10 @@ function MessagingDialog({
     ? Math.max(0, Math.ceil((deadline.current - now) / 1000))
     : undefined;
   const expired = page === "expired" || remaining === 0;
-  const query = chatSearchKey(search.trim());
+  const blockedSave =
+    page === "chats" &&
+    app === "signal" &&
+    hasUnsavablePicks(view, draft.picks);
   return (
     <ModalOverlay
       isOpen
@@ -478,54 +486,13 @@ function MessagingDialog({
               <p>{t.delegation}</p>
               <p>{t.history}</p>
               <p>{app === "signal" ? t.signalChats : t.noChats}</p>
-              <input
-                type="search"
-                aria-label={t.searchChats}
-                placeholder={t.searchChats}
-                value={search}
-                onChange={(event) => setSearch(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== "Escape") return;
-                  if (isImeKey(event)) event.stopPropagation();
-                  else if (search) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setSearch("");
-                  }
-                }}
+              <MessagingChatPicker
+                view={view}
+                draft={draft}
+                setDraft={setDraft}
+                renamed={renamed}
+                busy={busy}
               />
-              <fieldset aria-label={t.choose} className="messaging-chat-list">
-                {view.chats
-                  .filter((chat) => chatSearchKey(chat.label).includes(query))
-                  .map((chat) => (
-                    <Checkbox
-                      key={chat.id}
-                      data-testid={`messaging-chat-${chat.id}`}
-                      className="messaging-chat"
-                      isDisabled={
-                        busy ||
-                        chat.group ||
-                        (view.state === "unavailable" && !chat.selected)
-                      }
-                      isSelected={picks.includes(chat.id)}
-                      onChange={(checked) =>
-                        setPicks((p) =>
-                          checked
-                            ? [...p, chat.id]
-                            : p.filter((id) => id !== chat.id),
-                        )
-                      }
-                    >
-                      <span aria-hidden="true" className="messaging-chat-check">
-                        {picks.includes(chat.id) ? "✓" : ""}
-                      </span>
-                      <span>
-                        {chat.label}
-                        {chat.group && <small>{t.group}</small>}
-                      </span>
-                    </Checkbox>
-                  ))}
-              </fieldset>
             </>
           )}
           {page === "disconnect" && <p>{t.confirm}</p>}
@@ -533,6 +500,7 @@ function MessagingDialog({
             <p>{t.removeOnPhone}</p>
           )}
           {error && <p role="alert">{t.failed}</p>}
+          {blockedSave && <p role="status">{t.unsavablePicks}</p>}
           <div className="messaging-actions">
             <ControlButton
               size="page"
@@ -570,15 +538,15 @@ function MessagingDialog({
                 size="page"
                 variant="primary"
                 data-testid="messaging-save"
-                isDisabled={busy || !view.generation}
+                isDisabled={busy || !view.generation || blockedSave}
                 onPress={() => {
-                  if (view.generation)
+                  if (view.generation && !blockedSave)
                     run(
                       {
                         op: "select",
                         selection: {
                           generation: view.generation,
-                          chats: picks,
+                          chats: draft.picks,
                         },
                       },
                       close,
@@ -604,26 +572,6 @@ function MessagingDialog({
       </Modal>
     </ModalOverlay>
   );
-}
-
-function keepPickerOrder(
-  previous: MessagingView["chats"],
-  next: MessagingView["chats"],
-) {
-  const remaining = new Map(next.map((chat) => [chat.id, chat]));
-  const ordered: MessagingView["chats"] = [];
-  for (const chat of previous) {
-    const updated = remaining.get(chat.id);
-    if (updated) {
-      ordered.push(updated);
-      remaining.delete(chat.id);
-    }
-  }
-  return [...ordered, ...remaining.values()];
-}
-
-function chatSearchKey(value: string) {
-  return value.normalize("NFC").toLowerCase();
 }
 
 function selected(view: MessagingView) {

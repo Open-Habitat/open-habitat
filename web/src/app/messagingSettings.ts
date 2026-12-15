@@ -19,14 +19,19 @@ export type MessagingView = {
   app: MessagingApp;
   state: MessagingState;
   generation?: string;
-  chats: {
-    id: string;
-    label: string;
-    selected: boolean;
-    group?: boolean;
-    last_activity?: number;
-  }[];
+  chats: MessagingChat[];
   pairing?: { uri: string; expires_in: number };
+};
+
+export type MessagingChat = {
+  id: string;
+  label: string;
+  selected: boolean;
+  group?: boolean;
+  last_activity?: number;
+  number?: string;
+  profile_name?: string;
+  shared_group?: string;
 };
 
 type Selection = { generation: string; chats: string[] };
@@ -57,7 +62,7 @@ export async function messagingSettings(
     },
   );
   if (!response.ok) throw new MessagingError(response.status);
-  const value = await boundedJSON(response, 256 << 10);
+  const value = await boundedJSON(response, 1 << 20);
   if (
     !validView(value) ||
     value.app !== app ||

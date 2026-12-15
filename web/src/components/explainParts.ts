@@ -970,6 +970,12 @@ export const parts: Record<CardId, Part> = {
   MG07: { kind: "once", sel: '[data-testid="messaging-confirm-disconnect"]' },
   MG08: { kind: "once", sel: '[data-testid^="messaging-retry-"]' },
   MG09: { kind: "panel", sel: '[data-testid="messaging-dialog"]' },
+  MG10: { kind: "input", sel: '[data-testid="messaging-search"]' },
+  MG11: { kind: "once", sel: ".messaging-time-option" },
+  MG12: { kind: "once", sel: '[data-testid="messaging-select-matches"]' },
+  MG13: { kind: "once", sel: '[data-testid="messaging-undo-matches"]' },
+  MG14: { kind: "once", sel: '[data-testid^="messaging-pick-"]' },
+  MG15: { kind: "info", sel: '[data-testid="messaging-saved-signal"]' },
   MS01: {
     kind: "panel",
     sel: '[data-testid="si-orgs-microsoft"]',

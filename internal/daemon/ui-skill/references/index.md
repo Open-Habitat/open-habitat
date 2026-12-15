@@ -42,7 +42,7 @@ A label alone does not establish that a control is available to this person.
 - [components/GuidePanel.tsx](components--GuidePanel.tsx.md)
 - [components/HeaderLayout.tsx](components--HeaderLayout.tsx.md)
 - [components/InlineTextSetting.tsx](components--InlineTextSetting.tsx.md)
-- [components/MessagingSettings.tsx](components--MessagingSettings.tsx.md)
+- [components/MessagingChatPicker.tsx](components--MessagingChatPicker.tsx.md)
 - [components/ModelField.tsx](components--ModelField.tsx.md)
 - [components/NameEditor.tsx](components--NameEditor.tsx.md)
 - [components/Navigation.tsx](components--Navigation.tsx.md)

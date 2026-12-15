@@ -2556,6 +2556,34 @@ const fi = {
       name: "Viestisovelluksen ikkuna",
       lead: "Yhdistäminen, keskustelujen valinta tai yhteyden katkaisu. Peruuta sulkee ikkunan ja peruu kesken olevan koodin.",
     },
+    MG10: {
+      name: "Hae keskusteluja",
+      lead: "Rajaa listaa. Signalissa voit hakea nimellä, Signal-nimellä tai vähintään kolmella numerolla.",
+      know: "Haku ei poista valintoja, vaikka ne eivät näkyisi tuloksissa.",
+    },
+    MG11: {
+      name: "Havaittu viestiaika",
+      lead: "Rajaa listan keskusteluihin, joissa on nähty viesti viimeisten 7 tai 30 päivän aikana.",
+      know: "Jos aikaa ei ole havaittu, keskustelu voi silti olla aktiivinen. Näet nämä kohdasta Ei havaittua aikaa.",
+    },
+    MG12: {
+      name: "Valitse kaikki osumat",
+      lead: "Valitsee tämän rajauksen keskustelut. Aiemmat valinnat pysyvät, eikä uusia osumia lisätä itsestään.",
+      know: "Voit poistaa yksittäisiä valintoja ennen tallentamista.",
+    },
+    MG13: {
+      name: "Kumoa",
+      lead: "Peruu viimeksi kerralla tehdyt valinnat. Muut valinnat pysyvät.",
+    },
+    MG14: {
+      name: "Poista keskustelun valinta",
+      lead: "× poistaa tämän keskustelun valinnan. Muutos tulee voimaan vasta, kun tallennat.",
+      know: "Samannimisen keskustelun erottaa numeron lopusta, jos numero on tiedossa.",
+    },
+    MG15: {
+      name: "Tallennetut keskustelut",
+      lead: "Näyttää tallennetut valinnat. Samannimisen keskustelun erottaa numeron lopusta, jos numero on tiedossa.",
+    },
     MS01: {
       name: "Organisaatiot",
       lead: "Näyttää organisaatiot, joiden ihmiset voivat yhdistää Microsoft 365:n tällä palvelimella.",
@@ -5262,6 +5290,34 @@ export const explainModeText = catalog(
       MG09: {
         name: "Messaging app dialog",
         lead: "Connecting, choosing chats or disconnecting. Cancel closes the dialog and cancels a pending code.",
+      },
+      MG10: {
+        name: "Search chats",
+        lead: "Narrows the list. In Signal, search by contact name, Signal profile name, or at least three digits.",
+        know: "Searching doesn't change choices, even if they aren't in the results.",
+      },
+      MG11: {
+        name: "Observed message time",
+        lead: "Show chats with a message seen in the last 7 or 30 days.",
+        know: "Chats with no observed time can still be active. Find them under No observed time.",
+      },
+      MG12: {
+        name: "Select all matches",
+        lead: "Selects the chats that match now. Earlier choices stay selected, and new matches aren't added automatically.",
+        know: "You can deselect individual chats before saving.",
+      },
+      MG13: {
+        name: "Undo",
+        lead: "Reverses the last bulk selection. Other choices stay selected.",
+      },
+      MG14: {
+        name: "Deselect chat",
+        lead: "× deselects this chat. The change only takes effect when you save.",
+        know: "When two chats have the same name, look for the last digits of the number, if known.",
+      },
+      MG15: {
+        name: "Saved chats",
+        lead: "Shows saved choices. When two chats have the same name, look for the last digits of the number, if known.",
       },
       MS01: {
         name: "Organizations",

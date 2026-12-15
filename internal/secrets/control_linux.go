@@ -137,8 +137,8 @@ func CallMessagingControl(ctx context.Context, person string, personUID int, c M
 // DecodeMessagingReply bounds and validates a companion reply so only the
 // closed vocabulary reaches the browser.
 func DecodeMessagingReply(r io.Reader, app MessagingApp) (MessagingControlReply, error) {
-	// 128 bounded labels can triple (or more) when JSON escapes them.
-	const limit = 256 << 10
+	// Allow a full window even when every label and display hint is escaped.
+	const limit = 1 << 20
 	b, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if err != nil || len(b) > limit {
 		return MessagingControlReply{}, ErrRefused
@@ -161,7 +161,7 @@ func DecodeMessagingReply(r io.Reader, app MessagingApp) (MessagingControlReply,
 		return MessagingControlReply{}, ErrRefused
 	}
 	for _, c := range reply.Chats {
-		if !hexID(c.ID) || !validText(c.Label, 256) || !validChatActivity(c.LastActivity) || reply.Generation == "" {
+		if !hexID(c.ID) || !validText(c.Label, 256) || !validChatActivity(c.LastActivity) || !c.ChatHints.valid(c.Group) || reply.Generation == "" {
 			return MessagingControlReply{}, ErrRefused
 		}
 	}
