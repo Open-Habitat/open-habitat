@@ -68,6 +68,10 @@ func openHomeDir(home string, create bool, components ...string) (int, error) {
 // removed while it is read, is an empty list with dir -1; otherwise the caller
 // closes dir.
 func listHomeDir(home, rel string) ([]string, int, error) {
+	return listHomeDirN(home, rel, 256)
+}
+
+func listHomeDirN(home, rel string, limit int) ([]string, int, error) {
 	dir, err := openHomeDir(home, false, splitPath(rel)...)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, -1, nil
@@ -83,7 +87,7 @@ func listHomeDir(home, rel string) ([]string, int, error) {
 	}
 	f := os.NewFile(uintptr(fd), rel)
 	defer f.Close()
-	names, err := f.Readdirnames(256)
+	names, err := f.Readdirnames(limit)
 	// Linux reads a directory removed after it was opened as ENOENT; it is
 	// missing like one never there (an abandoned login's Cancel removes its
 	// staging while a removal lists it).

@@ -12,7 +12,7 @@ const root = await fs.mkdtemp(path.join(process.env.TMPDIR || '/var/tmp', 'oh-ms
 process.env.HOME = root;
 process.env.MS365_MCP_LOG_DIR = path.join(root, 'logs');
 process.env.MS365_MCP_USE_KEYTAR = 'false';
-const { importGrant, verifyGrant, scopes } = await import('./microsoft-native.mjs');
+const { importGrant, pinInventory, verifyGrant, scopes } = await import('./microsoft-native.mjs');
 const { default: AuthManager } = await import('@softeria/ms-365-mcp-server/dist/auth.js');
 const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softeria/ms-365-mcp-server/dist/token-cache-storage.js');
 
@@ -296,5 +296,86 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
     globalThis.fetch = originalFetch;
   }
   console.log('PASS optional shared-mail consent, named GETs and denied mailbox without fallback');
+}
+{
+  const directory = path.join(root, 'pin-inventory');
+  await fs.mkdir(directory, {mode: 0o700});
+  process.env.MS365_MCP_TOKEN_CACHE_PATH = path.join(directory, '.token-cache.json');
+  process.env.MS365_MCP_SELECTED_ACCOUNT_PATH = path.join(directory, '.selected-account.json');
+  resetCacheKeyForTests();
+  const state = {polls: 0, scopes: ['User.Read', 'Files.ReadWrite.All'], expiresIn: 3600};
+  const system = {networkClient: network(tenant, state)};
+  const grant = {client_id: client, tenant_id: tenant, refresh_token: 'synthetic-refresh-original'};
+  const imported = await importGrant(grant, system);
+  const request = {client_id: client, tenant_id: tenant, home_account_id: imported.home_account_id, drive_id: 'b!test_drive'};
+  const endpoint = 'https://graph.microsoft.com/v1.0/drives/b!test_drive';
+  const next = `${endpoint}/delta(token='synthetic%2Fpage')`;
+  const checkpoint = `${endpoint}/root/delta?token=synthetic_checkpoint`;
+  const rootItem = {id: 'root', root: {}, folder: {}, parentReference: {driveId: request.drive_id}};
+  const file = {id: 'file', name: 'Report.txt', size: 2, eTag: 'version-1', file: {}, parentReference: {id: 'pin', driveId: request.drive_id},
+    '@microsoft.graph.downloadUrl': 'https://example.test/do-not-return'};
+  const first = {value: [{id: 'pin', folder: {}, parentReference: {id: 'root'}}, file], '@odata.nextLink': next};
+  const last = {value: [{...file, eTag: 'version-2', size: 0}], '@odata.deltaLink': checkpoint};
+  const fetchPages = (...pages) => async (url, options) => {
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers.Authorization, `Bearer synthetic-access-${state.polls}`);
+    assert.ok(options.signal instanceof AbortSignal);
+    const [expected, response] = pages.shift() ?? [];
+    assert.equal(url.split('?$select=')[0], expected);
+    return response;
+  };
+  const reader = (...pages) => fetchPages([`${endpoint}/root`, Response.json(rootItem)], ...pages);
+  const before = await fs.readFile(process.env.MS365_MCP_TOKEN_CACHE_PATH, 'utf8');
+  state.expectedRefresh = 'synthetic-refresh-1';
+  const answer = await pinInventory(request, system, reader(
+    [`${endpoint}/root/delta`, Response.json(first)], [next, Response.json(last)],
+  ));
+  assert.deepEqual(answer, {state: 'ok', local_account_id: oid, root_id: 'root', records: [
+    {id: 'root', kind: 2}, {id: 'pin', parent_id: 'root', kind: 2, name: undefined, etag: undefined, size: undefined},
+    {id: 'file', parent_id: 'pin', kind: 1, name: 'Report.txt', etag: 'version-1', size: 2},
+    {id: 'file', parent_id: 'pin', kind: 1, name: 'Report.txt', etag: 'version-2', size: 0},
+  ]});
+  assert.notEqual(await fs.readFile(process.env.MS365_MCP_TOKEN_CACHE_PATH, 'utf8'), before);
+  for (const bad of [
+    'https://outside.example.test/v1.0/drives/b!test_drive/root/delta?token=x',
+    `${endpoint.replace('b!test_drive', 'other-drive')}/root/delta?token=x`,
+    `${endpoint}/items/pin/delta?token=x`, `${next}#fragment`, `${endpoint}/root/delta?$select=${'x'.repeat(8192)}`,
+  ]) {
+    let calls = 0;
+    const fetch = reader([`${endpoint}/root/delta`, Response.json({...first, '@odata.nextLink': bad})]);
+    assert.deepEqual(await pinInventory(request, system, (...args) => { calls++; return fetch(...args); }), {state: 'incomplete'});
+    assert.equal(calls, 2, 'invalid continuation was fetched');
+  }
+  for (const [response, expected] of [
+    [new Response(null, {status: 410}), 'expired'], [new Response(null, {status: 429}), 'throttled'],
+    [Response.json({...first, '@odata.deltaLink': checkpoint}), 'incomplete'],
+    [Response.json({value: [{...file, parentReference: {id: 'pin', driveId: 'other-drive'}}], '@odata.deltaLink': checkpoint}), 'incomplete'],
+    [Response.json({value: Array(12000).fill(file), '@odata.deltaLink': checkpoint}), 'limit'],
+    [new Response('x'.repeat((2 << 20) + 1)), 'limit'],
+  ]) {
+    assert.deepEqual(await pinInventory(request, system, reader([`${endpoint}/root/delta`, response])), {state: expected});
+  }
+  assert.deepEqual(await pinInventory(request, system, reader(
+    [`${endpoint}/root/delta`, Response.json(first)], [next, Response.json(first)],
+  )), {state: 'incomplete'}, 'looped continuation must not return partial data');
+  let attempted = 0;
+  const noGraph = async () => { attempted++; return Response.json({}); };
+  const otherTenant = '00000000-0000-0000-0000-0000000000cc';
+  assert.deepEqual(await pinInventory({...request, tenant_id: otherTenant}, system, noGraph), {state: 'refused'});
+  assert.deepEqual(await pinInventory({...request, local_account_id: otherTenant}, system, noGraph), {state: 'refused'});
+  state.scopes = ['User.Read', 'Files.Read.All'];
+  assert.deepEqual(await pinInventory(request, system, noGraph), {state: 'read_only'});
+  assert.equal(attempted, 0);
+  // The actual CLI must accept only immutable selectors. A missing cache
+  // refuses before requesting anything from either Entra or Graph.
+  const cli = input => spawnSync(process.execPath, [new URL('./microsoft-native-cli.mjs', import.meta.url).pathname, 'pin-inventory'], {
+    input: JSON.stringify(input), env: {...process.env, MS365_MCP_TOKEN_CACHE_PATH: path.join(root, 'missing-pins', 'cache')}, encoding: 'utf8', timeout: 15000,
+  });
+  assert.deepEqual(JSON.parse(cli({...request, local_account_id: oid}).stdout), {state: 'refused'});
+  for (const bad of [{...request, address: 'person@example.test'}, {...request, drive_id: 'a/b'}, {...request, local_account_id: null}]) {
+    assert.equal(cli(bad).status, 1);
+  }
+  console.log('PASS pin metadata pages, cache rotation, fixed Graph origin, response budgets and refusal');
 }
 await fs.rm(root, {recursive: true});

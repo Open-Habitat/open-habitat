@@ -57,8 +57,12 @@ func (b *boundedOutput) Write(p []byte) (int, error) {
 // run executes a tool to completion and returns its bounded stdout. Stderr is
 // discarded: native error text never leaves the daemon.
 func (env Env) run(ctx context.Context, c Command, stdin io.Reader) ([]byte, error) {
+	return env.runBounded(ctx, c, stdin, 64<<10)
+}
+
+func (env Env) runBounded(ctx context.Context, c Command, stdin io.Reader, limit int) ([]byte, error) {
 	cmd := env.command(ctx, c)
-	out := &boundedOutput{limit: 64 << 10}
+	out := &boundedOutput{limit: limit}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, out, io.Discard
 	err := cmd.Run()
 	killGroup(cmd)

@@ -10,10 +10,14 @@ import (
 )
 
 var (
-	pinTestDrive   = microsoftPinItem{"root", "", microsoftPinFolder}
-	pinTestFolder  = microsoftPinItem{"pin", "root", microsoftPinFolder}
-	pinTestOutside = microsoftPinItem{"outside", "root", microsoftPinFolder}
+	pinTestDrive   = pinTestItem("root", "", microsoftPinFolder)
+	pinTestFolder  = pinTestItem("pin", "root", microsoftPinFolder)
+	pinTestOutside = pinTestItem("outside", "root", microsoftPinFolder)
 )
+
+func pinTestItem(id, parent string, kind microsoftPinItemKind) microsoftPinItem {
+	return microsoftPinItem{id: id, parentID: parent, kind: kind}
+}
 
 func pinTestPages(pages ...microsoftPinPage) func(context.Context) (microsoftPinPage, error) {
 	return func(context.Context) (microsoftPinPage, error) {
@@ -29,19 +33,19 @@ func pinTestPages(pages ...microsoftPinPage) func(context.Context) (microsoftPin
 func TestMicrosoftPinSnapshotFoldsFullDriveBeforeResolvingAncestry(t *testing.T) {
 	got, err := microsoftPinSnapshot(t.Context(), "root", "pin", 3, 12, pinTestPages(
 		microsoftPinPage{items: []microsoftPinItem{
-			{"child", "moved-in", microsoftPinFile},
-			{"moved-in", "outside", microsoftPinFolder},
-			{"moved-out", "pin", microsoftPinFolder},
-			{"other-child", "moved-out", microsoftPinFile},
-			{"deleted", "pin", microsoftPinFile},
+			pinTestItem("child", "moved-in", microsoftPinFile),
+			pinTestItem("moved-in", "outside", microsoftPinFolder),
+			pinTestItem("moved-out", "pin", microsoftPinFolder),
+			pinTestItem("other-child", "moved-out", microsoftPinFile),
+			pinTestItem("deleted", "pin", microsoftPinFile),
 		}},
 		microsoftPinPage{}, // an empty intermediate page still has a next page
 		microsoftPinPage{terminal: true, items: []microsoftPinItem{
 			pinTestDrive, pinTestFolder, pinTestOutside,
-			{"outside-shortcut", "outside", microsoftPinUnsupported},
-			{"moved-in", "pin", microsoftPinFolder},
-			{"moved-out", "outside", microsoftPinFolder},
-			{"deleted", "", microsoftPinDeleted},
+			pinTestItem("outside-shortcut", "outside", microsoftPinUnsupported),
+			pinTestItem("moved-in", "pin", microsoftPinFolder),
+			pinTestItem("moved-out", "outside", microsoftPinFolder),
+			pinTestItem("deleted", "", microsoftPinDeleted),
 		}},
 	))
 	if err != nil {
@@ -60,18 +64,18 @@ func TestMicrosoftPinSnapshotRefusesAmbiguousAncestry(t *testing.T) {
 		name string
 		more []microsoftPinItem
 	}{
-		{"pin disappeared", []microsoftPinItem{{"pin", "", microsoftPinDeleted}}},
-		{"root disappeared", []microsoftPinItem{{"root", "", microsoftPinDeleted}}},
-		{"pin beneath missing parent", []microsoftPinItem{{"pin", "missing", microsoftPinFolder}}},
-		{"pin beneath deleted parent", []microsoftPinItem{{"pin", "outside", microsoftPinFolder}, {"outside", "", microsoftPinDeleted}}},
-		{"live orphan could be in pin", []microsoftPinItem{{"orphan", "missing", microsoftPinFile}}},
-		{"cycle includes selected", []microsoftPinItem{{"pin", "cycle", microsoftPinFolder}, {"cycle", "pin", microsoftPinFolder}}},
-		{"shortcut in pin", []microsoftPinItem{{"shortcut", "pin", microsoftPinUnsupported}}},
-		{"file used as parent", []microsoftPinItem{{"file", "pin", microsoftPinFile}, {"child", "file", microsoftPinFile}}},
-		{"empty item id", []microsoftPinItem{{"", "pin", microsoftPinFile}}},
-		{"unknown item kind", []microsoftPinItem{{"odd", "pin", 0}}},
-		{"second parentless item", []microsoftPinItem{{"stray", "", microsoftPinFolder}}},
-		{"self parent", []microsoftPinItem{{"loop", "loop", microsoftPinFolder}}},
+		{"pin disappeared", []microsoftPinItem{pinTestItem("pin", "", microsoftPinDeleted)}},
+		{"root disappeared", []microsoftPinItem{pinTestItem("root", "", microsoftPinDeleted)}},
+		{"pin beneath missing parent", []microsoftPinItem{pinTestItem("pin", "missing", microsoftPinFolder)}},
+		{"pin beneath deleted parent", []microsoftPinItem{pinTestItem("pin", "outside", microsoftPinFolder), pinTestItem("outside", "", microsoftPinDeleted)}},
+		{"live orphan could be in pin", []microsoftPinItem{pinTestItem("orphan", "missing", microsoftPinFile)}},
+		{"cycle includes selected", []microsoftPinItem{pinTestItem("pin", "cycle", microsoftPinFolder), pinTestItem("cycle", "pin", microsoftPinFolder)}},
+		{"shortcut in pin", []microsoftPinItem{pinTestItem("shortcut", "pin", microsoftPinUnsupported)}},
+		{"file used as parent", []microsoftPinItem{pinTestItem("file", "pin", microsoftPinFile), pinTestItem("child", "file", microsoftPinFile)}},
+		{"empty item id", []microsoftPinItem{pinTestItem("", "pin", microsoftPinFile)}},
+		{"unknown item kind", []microsoftPinItem{pinTestItem("odd", "pin", 0)}},
+		{"second parentless item", []microsoftPinItem{pinTestItem("stray", "", microsoftPinFolder)}},
+		{"self parent", []microsoftPinItem{pinTestItem("loop", "loop", microsoftPinFolder)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			items := append([]microsoftPinItem{pinTestDrive, pinTestFolder, pinTestOutside}, tc.more...)
@@ -121,7 +125,7 @@ func TestMicrosoftPinSnapshotDeepTree(t *testing.T) {
 	parent := "pin"
 	for i := range 10_000 {
 		id := fmt.Sprintf("folder-%d", i)
-		items = append(items, microsoftPinItem{id, parent, microsoftPinFolder})
+		items = append(items, pinTestItem(id, parent, microsoftPinFolder))
 		parent = id
 	}
 	got, err := microsoftPinSnapshot(t.Context(), "root", "pin", 1, len(items), pinTestPages(microsoftPinPage{items: items, terminal: true}))

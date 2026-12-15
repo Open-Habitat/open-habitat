@@ -147,3 +147,145 @@ export async function verifyGrant({client_id, tenant_id, home_account_id, addres
   const names = (result.scopes ?? []).map(graphName).filter(scope => /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(scope)).slice(0, 64);
   return {state: 'ok', scopes: names};
 }
+
+const graphOrigin = 'https://graph.microsoft.com';
+const pinID = value => typeof value === 'string' && /^[A-Za-z0-9!_-]{1,256}$/.test(value);
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const pinWriteScopes = new Set(['files.readwrite.all', 'sites.readwrite.all']);
+const pinSelect = 'id,name,size,eTag,parentReference,root,folder,file,deleted,remoteItem,package';
+
+// A continuation is private, but not trusted to name another Graph API or
+// drive. Graph uses both query-string and OData function forms for delta.
+function pinDeltaLink(raw, drive, root) {
+  if (typeof raw !== 'string' || raw.length > 8192) throw Error('incomplete');
+  const url = new URL(raw);
+  if (url.origin !== graphOrigin || url.username || url.password || url.hash) throw Error('incomplete');
+  const bases = [`${drive}/root/delta`, `${drive}/delta`, `${drive}/items/${root}/delta`];
+  if (!bases.some(base => url.pathname === base ||
+      (url.pathname.startsWith(base) && /^\(token=(?:[A-Za-z0-9._~%+=-]+|'[A-Za-z0-9._~%+=-]+')\)$/.test(url.pathname.slice(base.length))))) {
+    throw Error('incomplete');
+  }
+  return url.href;
+}
+
+function pinRecord(item, driveID, rootID) {
+  if (!object(item) || !pinID(item.id)) throw Error('incomplete');
+  for (const facet of ['root', 'folder', 'file', 'deleted', 'remoteItem', 'package', 'parentReference']) {
+    if (item[facet] != null && !object(item[facet])) throw Error('incomplete');
+  }
+  const parent = item.parentReference;
+  if (parent?.driveId != null && parent.driveId !== driveID) throw Error('incomplete');
+  if (item.deleted) return {id: item.id, kind: 3};
+  if (item.id === rootID) {
+    if (!item.root || !item.folder || item.file || item.remoteItem || item.package || parent?.id != null) throw Error('incomplete');
+    return {id: rootID, kind: 2};
+  }
+  if (item.root || !pinID(parent?.id)) throw Error('incomplete');
+  if (item.remoteItem || item.package || Boolean(item.folder) === Boolean(item.file)) {
+    return {id: item.id, parent_id: parent.id, kind: 4};
+  }
+  // These values are metadata, not approved filesystem components. Size and
+  // version may be unknown; a consumer must not quote or copy such a file.
+  const {name, size, eTag} = item;
+  return {id: item.id, parent_id: parent.id, kind: item.folder ? 2 : 1,
+    name: typeof name === 'string' && name.length <= 512 ? name : undefined,
+    size: Number.isSafeInteger(size) && size >= 0 ? size : undefined,
+    etag: typeof eTag === 'string' && eTag.length <= 512 ? eTag : undefined};
+}
+
+// Inventory only: no content, upload sessions, writes or cursor persistence.
+// The daemon holds the native lock and MCP pause until this child is reaped.
+// A later transfer protocol must release the cache before moving any bytes.
+export async function pinInventory({client_id, tenant_id, home_account_id, local_account_id, drive_id}, system = {}, graph = fetch) {
+  validate({client_id, tenant_id});
+  if (!home_account_id || !pinID(drive_id) ||
+      (local_account_id !== undefined && (typeof local_account_id !== 'string' || local_account_id.length !== 36 || !guid.test(local_account_id)))) throw Error('invalid_input');
+  const pin = pinOf({home_account_id});
+  const manager = new AuthManager({
+    auth: {clientId: client_id, authority: `https://login.microsoftonline.com/${tenant_id}`},
+    system: {...system, loggerOptions: {loggerCallback() {}, piiLoggingEnabled: false}},
+  }, scopes, pin, new DefaultTokenCacheStorage());
+  let account;
+  try {
+    await manager.loadTokenCache();
+    const accounts = await manager.msalApp.getTokenCache().getAllAccounts();
+    if (accounts.length === 1) account = pinned(accounts, pin, tenant_id);
+  } catch {
+    return {state: 'refused'};
+  }
+  const localID = account?.localAccountId?.toLowerCase();
+  if (!guid.test(localID ?? '') || (local_account_id !== undefined && localID !== local_account_id.toLowerCase())) return {state: 'refused'};
+  let result;
+  try {
+    result = await manager.msalApp.acquireTokenSilent({account, scopes: granted, forceRefresh: true});
+  } catch (error) {
+    return {state: classify(error)};
+  }
+  if (!result.accessToken || result.account?.homeAccountId !== home_account_id ||
+      result.account?.tenantId?.toLowerCase() !== tenant_id.toLowerCase() ||
+      result.account?.localAccountId?.toLowerCase() !== localID) return {state: 'refused'};
+  if (!(result.scopes ?? []).some(scope => pinWriteScopes.has(graphName(scope).toLowerCase()))) return {state: 'read_only'};
+
+  const signal = AbortSignal.timeout(12000);
+  const drive = `/v1.0/drives/${drive_id}`;
+  let bytesLeft = 16 << 20;
+  async function get(url) {
+    let answer;
+    try {
+      answer = await graph(url, {method: 'GET', redirect: 'error', signal,
+        headers: {Authorization: `Bearer ${result.accessToken}`, Accept: 'application/json'}});
+    } catch { throw Error('unreachable'); }
+    if (answer.status !== 200 || !answer.body) {
+      await answer.body?.cancel();
+      if (answer.status === 401 || answer.status === 403) throw Error('refused');
+      if (answer.status === 429) throw Error('throttled');
+      if (answer.status === 410) throw Error('expired');
+      if (answer.status === 404) throw Error('incomplete');
+      throw Error('unreachable');
+    }
+    const reader = answer.body.getReader();
+    const chunks = [];
+    let size = 0;
+    try {
+      for (;;) {
+        let chunk;
+        try { chunk = await reader.read(); } catch { throw Error('unreachable'); }
+        if (chunk.done) break;
+        size += chunk.value.byteLength;
+        bytesLeft -= chunk.value.byteLength;
+        if (size > (2 << 20) || bytesLeft < 0) throw Error('limit');
+        chunks.push(chunk.value);
+      }
+      return JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(Buffer.concat(chunks, size)));
+    } finally {
+      await reader.cancel();
+    }
+  }
+  try {
+    const root = await get(`${graphOrigin}${drive}/root?$select=${pinSelect}`);
+    const rootRecord = pinRecord(root, drive_id, root?.id);
+    if (rootRecord.kind !== 2) throw Error('incomplete');
+    // Delta can omit the root itself; the separate read supplies it. Do not
+    // mask a later tombstone or contradictory root record in the feed.
+    const records = [rootRecord];
+    let url = `${graphOrigin}${drive}/root/delta?$select=${pinSelect}`;
+    const seen = new Set();
+    for (let page = 0; page < 64; page++) {
+      if (seen.has(url)) throw Error('incomplete');
+      seen.add(url);
+      const answer = await get(url);
+      if (!object(answer) || !Array.isArray(answer.value)) throw Error('incomplete');
+      if (records.length + answer.value.length > 12000) throw Error('limit');
+      for (const item of answer.value) records.push(pinRecord(item, drive_id, root.id));
+      const next = Object.hasOwn(answer, '@odata.nextLink');
+      const done = Object.hasOwn(answer, '@odata.deltaLink');
+      if (next === done) throw Error('incomplete');
+      url = pinDeltaLink(answer[next ? '@odata.nextLink' : '@odata.deltaLink'], drive, root.id);
+      if (done) return {state: 'ok', local_account_id: localID, root_id: root.id, records};
+    }
+    throw Error('limit');
+  } catch (error) {
+    const state = error?.message;
+    return {state: ['unreachable', 'refused', 'throttled', 'expired', 'limit'].includes(state) ? state : 'incomplete'};
+  }
+}

@@ -25,6 +25,8 @@ const (
 type microsoftPinItem struct {
 	id, parentID string
 	kind         microsoftPinItemKind
+	name, etag   string  // metadata, not approved filesystem components
+	size         *uint64 // nil means unknown, not zero bytes
 }
 
 type microsoftPinPage struct {
