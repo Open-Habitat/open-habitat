@@ -22,3 +22,7 @@ Maintainer 9.12.: when an external service (GitHub, Microsoft, Google, any integ
 ### 2026-12-09T20:39:34Z · @jari
 
 (via conductor) Jari 9.12.: plan how to do this: first general ideation, then prototype rounds based on it.
+
+### 2026-12-15T08:18:57Z · @maintainer
+
+Use Rivi from 2026-12-15-palveluhairio-psh7w1, not Kiire or Kortti. First map all actual service failure cases and their messages in the current product. Then refine the compact row against that inventory in an interactive prototype. No production changes.
