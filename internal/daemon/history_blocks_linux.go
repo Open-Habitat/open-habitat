@@ -270,6 +270,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		out.ToolCallID = m.ToolCallID
 		out.IsError = &m.IsError
 		out.FailureCause = nativeBashFailure(m.ToolName, m.IsError, m.Content)
+		out.ToolOutcomes = projectedToolOutcomes(e.Message, m.ToolName, m.IsError)
 	}
 	if m.Role == "assistant" {
 		if len(m.StopReason) <= 40 {

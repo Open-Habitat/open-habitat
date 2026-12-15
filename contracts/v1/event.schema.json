@@ -306,6 +306,9 @@
               "failure_cause": {
                 "$ref": "history.schema.json#/$defs/bashFailure"
               },
+              "tool_outcomes": {
+                "$ref": "history.schema.json#/$defs/toolOutcomes"
+              },
               "notice": {
                 "$ref": "notice.schema.json#/$defs/notice"
               },
@@ -426,6 +429,9 @@
               },
               "failure_cause": {
                 "$ref": "history.schema.json#/$defs/bashFailure"
+              },
+              "tool_outcomes": {
+                "$ref": "history.schema.json#/$defs/toolOutcomes"
               }
             }
           }

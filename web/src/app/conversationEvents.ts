@@ -278,6 +278,7 @@ export function applyTurnEvent(
       tool_call_id: payload.tool_call_id as string | undefined,
       is_error: payload.is_error as boolean | undefined,
       failure_cause: payload.failure_cause as BashFailure | undefined,
+      tool_outcomes: payload.tool_outcomes as HistoryEntry["tool_outcomes"],
       stop_reason: payload.stop_reason as string | undefined,
       refused_by: payload.refused_by as HistoryEntry["refused_by"],
       turn_failure: payload.turn_failure as HistoryEntry["turn_failure"],
@@ -468,6 +469,7 @@ export function provisionalItems(turn: LiveTurn) {
     lastOutputAt?: number;
     startedSequence?: number;
     failureCause?: BashFailure;
+    serviceOutcomes?: HistoryEntry["tool_outcomes"];
     timing?: ToolTiming;
     providerLimit?: HistoryEntry["provider_limit"];
     entryKey?: string;
@@ -614,6 +616,8 @@ export function provisionalItems(turn: LiveTurn) {
           arguments: event.payload.arguments as string | undefined,
           output: event.payload.text as string | undefined,
           failureCause: event.payload.failure_cause as BashFailure | undefined,
+          serviceOutcomes: event.payload
+            .tool_outcomes as HistoryEntry["tool_outcomes"],
         });
       } else {
         items[position].text = text;
@@ -621,6 +625,8 @@ export function provisionalItems(turn: LiveTurn) {
         items[position].failureCause = event.payload.failure_cause as
           | BashFailure
           | undefined;
+        items[position].serviceOutcomes = event.payload
+          .tool_outcomes as HistoryEntry["tool_outcomes"];
         items[position].name = event.payload.tool_name as string;
         if (event.payload.arguments)
           items[position].arguments = event.payload.arguments as string;

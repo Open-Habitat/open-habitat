@@ -164,14 +164,22 @@ func TestSendOutcomeIsNeverGuessed(t *testing.T) {
 	f := &fakeUse{hangup: true}
 	serveFake(t, f)
 	send := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send_message","arguments":{"handle":"00000000000000000000000000000001","text":"hello"}}}`
-	if bad, v := toolText(t, rpc(t, "whatsapp", send)[0]); !bad || v["outcome"] != "delivery_unknown" || len(f.seen()) != 1 {
+	unknown := rpc(t, "whatsapp", send)[0]
+	if bad, v := toolText(t, unknown); !bad || v["outcome"] != "delivery_unknown" || len(f.seen()) != 1 {
 		t.Fatal("hangup after dispatch", v, f.seen())
+	}
+	if encoded, _ := json.Marshal(unknown); !bytes.Contains(encoded, []byte(`"structuredContent":{"open-habitat/tool-outcome":"whatsapp_delivery_unknown"}`)) {
+		t.Fatalf("no typed outcome in %s", encoded)
 	}
 	Resolve = func() (Endpoint, error) {
 		return Endpoint{Socket: filepath.Join(t.TempDir(), "absent"), CompanionUID: os.Geteuid()}, nil
 	}
-	if bad, v := toolText(t, rpc(t, "whatsapp", send)[0]); !bad || v["outcome"] != "not_sent" {
+	notSent := rpc(t, "whatsapp", send)[0]
+	if bad, v := toolText(t, notSent); !bad || v["outcome"] != "not_sent" {
 		t.Fatal("unreachable companion", v)
+	}
+	if encoded, _ := json.Marshal(notSent); bytes.Contains(encoded, []byte(`"structuredContent"`)) {
+		t.Fatalf("a request never sent acquired a typed outcome: %s", encoded)
 	}
 	// A socket owned by anyone but the companion is never spoken to.
 	serveFake(t, &fakeUse{reply: func(useRequest) (int, string) { return 200, `{"outcome":"accepted"}` }})

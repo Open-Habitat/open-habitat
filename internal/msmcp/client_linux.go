@@ -11,6 +11,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/tooloutcome"
 )
 
 // client is one relay connection: one Pi entry of one conversation.
@@ -36,8 +38,7 @@ type client struct {
 // maxClientLine bounds one request from Pi; tool arguments are small.
 const maxClientLine = 4 << 20
 
-// supportedProtocols are MCP revisions whose tool messages this bridge
-// carries unchanged. A client asking for one of them gets it back.
+// A client asking for one of these MCP revisions gets it back.
 var supportedProtocols = []string{"2024-11-05", "2025-03-26", "2025-06-18"}
 
 func (s *Server) serveConn(conn *net.UnixConn) {
@@ -217,7 +218,14 @@ func (c *client) handle(line []byte) {
 	}
 	id := compact(msg.ID)
 	if e := c.begin(id); e != nil {
-		out, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "error": e})
+		// No request was admitted, so do not finish an outstanding ID.
+		response := map[string]any{"jsonrpc": "2.0", "id": id}
+		if c.asked && msg.Method == "tools/call" && e == errTooMany {
+			response["result"] = tooloutcome.MCP(tooloutcome.MicrosoftQueue, e.Message)
+		} else {
+			response["error"] = e
+		}
+		out, _ := json.Marshal(response)
 		c.send(out)
 		return
 	}
@@ -244,9 +252,9 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 		c.errorReply(id, errAccount)
 		return
 	}
-	m, e := c.s.metaFor(c.ctx, c, b)
+	m, e, outcome := c.s.metaFor(c.ctx, c, b)
 	if e != nil {
-		c.errorReply(id, e)
+		c.toolOrError(id, method, e, outcome)
 		return
 	}
 	// Starting the child may have taken a while: the call runs only under
@@ -307,7 +315,7 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 			c.errorReply(id, errUnknownTool)
 			return
 		}
-		call := &call{c: c, id: id, method: method, params: checked, binding: b}
+		call := &call{c: c, id: id, method: method, params: checked, binding: b, lostOutcome: m.lostOutcome(name)}
 		var meta struct {
 			Token json.RawMessage `json:"progressToken"`
 		}
@@ -319,6 +327,28 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 			return
 		}
 		c.s.submit(call)
+	}
+}
+
+// Pi preserves structured data on MCP tool errors, not JSON-RPC errors.
+// Only Habitat's managed Pi has the adapter hook. Keep discovery,
+// unclassified failures and other clients in their original form.
+func (c *client) toolOrError(id json.RawMessage, method string, e *rpcError, outcome string) {
+	if c.asked && method == "tools/call" && outcome != "" {
+		c.reply(id, tooloutcome.MCP(outcome, e.Message))
+	} else {
+		c.errorReply(id, e)
+	}
+}
+
+func microsoftToolOutcome(e *rpcError) string {
+	switch e {
+	case errStart:
+		return tooloutcome.MicrosoftStart
+	case errBusyQueue, errTooMany:
+		return tooloutcome.MicrosoftQueue
+	default:
+		return ""
 	}
 }
 

@@ -798,6 +798,11 @@ function OrderedBlocks({
               results?.get(block.tool_call_id)?.failure_cause ??
               liveTools?.get(block.tool_call_id)?.failureCause
             }
+            serviceOutcomes={
+              results?.has(block.tool_call_id)
+                ? results.get(block.tool_call_id)?.tool_outcomes
+                : liveTools?.get(block.tool_call_id)?.serviceOutcomes
+            }
             keepMounted={block.tool_name === "bash"}
             timing={liveTools?.get(block.tool_call_id)?.timing}
             expansion={toolExpansion?.(block.tool_call_id)}
@@ -1116,6 +1121,7 @@ export function Entry({
         <PiToolUse
           name={entry.content.text.split("\n", 1)[0] || txt.tool}
           state={toolOutcome(entry)}
+          serviceOutcomes={entry.tool_outcomes}
           timing={
             entry.tool_call_id
               ? liveTools?.get(entry.tool_call_id)?.timing
@@ -1317,6 +1323,7 @@ export type LiveTool = {
   state?: string;
   output?: string;
   failureCause?: BashFailure;
+  serviceOutcomes?: HistoryEntry["tool_outcomes"];
 };
 
 export function useHistoryLiveTools(
@@ -1337,9 +1344,23 @@ export function useHistoryLiveTools(
   const next = new Map<string, LiveTool>();
   for (const [id, timing] of finished ?? [])
     if (calls.has(id)) next.set(id, { timing });
-  for (const { kind, callId, timing, state, output, failureCause } of liveItems)
+  for (const {
+    kind,
+    callId,
+    timing,
+    state,
+    output,
+    failureCause,
+    serviceOutcomes,
+  } of liveItems)
     if (kind === "tool" && callId && calls.has(callId))
-      next.set(callId, { timing, state, output, failureCause });
+      next.set(callId, {
+        timing,
+        state,
+        output,
+        failureCause,
+        serviceOutcomes,
+      });
   const [tools, setTools] = useState(next);
   // Text deltas rebuild the provisional items too. Only tool facts displayed
   // in native history can invalidate the saved projection.
@@ -1351,6 +1372,7 @@ export function useHistoryLiveTools(
         !old ||
         old.state !== tool.state ||
         old.output !== tool.output ||
+        old.serviceOutcomes?.join() !== tool.serviceOutcomes?.join() ||
         old.timing?.startedAt !== tool.timing?.startedAt ||
         old.timing?.finishedAt !== tool.timing?.finishedAt ||
         old.failureCause?.kind !== tool.failureCause?.kind ||

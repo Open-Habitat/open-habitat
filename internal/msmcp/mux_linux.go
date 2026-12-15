@@ -17,6 +17,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/tooloutcome"
 )
 
 // Binding is the native configuration one account's calls run under. Equal
@@ -333,33 +335,66 @@ func (m *meta) offers(name string) bool {
 	return false
 }
 
+// lostOutcome uses the pinned native catalog's annotation for the exact
+// accepted tool. Missing evidence does not turn an error into a failed read.
+func (m *meta) lostOutcome(name string) string {
+	for i, offered := range m.names {
+		if offered != name {
+			continue
+		}
+		var tool struct {
+			Annotations struct {
+				ReadOnly *bool `json:"readOnlyHint"`
+			} `json:"annotations"`
+		}
+		if json.Unmarshal(m.tools[i], &tool) != nil || tool.Annotations.ReadOnly == nil {
+			return ""
+		}
+		if *tool.Annotations.ReadOnly {
+			return tooloutcome.MicrosoftRead
+		}
+		return tooloutcome.MicrosoftWrite
+	}
+	return ""
+}
+
 // call is one client request waiting for, or being answered by, the child.
 // An internal call (initialize, tools/list) has result set instead of a
 // client.
 type call struct {
-	c        *client
-	id       json.RawMessage
-	method   string
-	params   json.RawMessage
-	binding  Binding
-	progress json.RawMessage // the client's own progress token, nil if none
-	token    string          // the token the child sees in its place
-	upID     int64
-	sent     bool
-	finished bool
-	ch       *child
-	result   chan json.RawMessage // internal: the whole response
-	ready    chan *meta           // a wait for the binding's meta
+	c           *client
+	id          json.RawMessage
+	method      string
+	params      json.RawMessage
+	lostOutcome string // derived from the exact offered tool, not its output
+	binding     Binding
+	progress    json.RawMessage // the client's own progress token, nil if none
+	token       string          // the token the child sees in its place
+	upID        int64
+	sent        bool
+	finished    bool
+	ch          *child
+	result      chan json.RawMessage // internal: the whole response
+	ready       chan metaResult      // a wait for the binding's meta
+}
+
+type metaResult struct {
+	meta *meta
+	err  *rpcError
 }
 
 func (c *call) fail(e *rpcError) {
 	switch {
 	case c.ready != nil:
-		close(c.ready)
+		c.ready <- metaResult{err: e}
 	case c.result != nil:
 		close(c.result)
 	case c.c != nil:
-		c.c.errorReply(c.id, e)
+		outcome := microsoftToolOutcome(e)
+		if e == errUpstream && c.sent {
+			outcome = c.lostOutcome
+		}
+		c.c.toolOrError(c.id, c.method, e, outcome)
 	}
 }
 
@@ -704,7 +739,7 @@ func (s *Server) failKey(key string, e *rpcError) {
 // dispatchLocked sends c to ch. A meta wait completes at once.
 func (s *Server) dispatchLocked(ch *child, c *call) {
 	if c.ready != nil {
-		c.ready <- s.meta[ch.binding.Key]
+		c.ready <- metaResult{meta: s.meta[ch.binding.Key]}
 		return
 	}
 	s.nextID++
@@ -831,8 +866,25 @@ func (s *Server) routeResponse(ch *child, rawID json.RawMessage, line []byte) {
 	}
 	var resp map[string]json.RawMessage
 	if json.Unmarshal(line, &resp) != nil {
-		c.c.errorReply(c.id, errUpstream)
+		c.fail(errUpstream)
 		return
+	}
+	// Only this relay can attest to an outcome it observed. Upstream
+	// structured results, including tool errors, are not that evidence.
+	var evidence struct {
+		Structured struct {
+			Marker json.RawMessage `json:"open-habitat/tool-outcome"`
+		} `json:"structuredContent"`
+	}
+	_ = json.Unmarshal(resp["result"], &evidence)
+	if evidence.Structured.Marker != nil {
+		var result, structured map[string]json.RawMessage
+		if json.Unmarshal(resp["result"], &result) == nil &&
+			json.Unmarshal(result["structuredContent"], &structured) == nil && structured[tooloutcome.Key] != nil {
+			delete(structured, tooloutcome.Key)
+			result["structuredContent"], _ = json.Marshal(structured)
+			resp["result"], _ = json.Marshal(result)
+		}
 	}
 	resp["id"] = c.id
 	resp["jsonrpc"] = json.RawMessage(`"2.0"`)
@@ -977,24 +1029,26 @@ func (s *Server) cancel(cl *client, id json.RawMessage, reason string) {
 
 // meta returns what the server offers under b, starting the slot for b when
 // nothing is known about it yet.
-func (s *Server) metaFor(ctx context.Context, cl *client, b Binding) (*meta, *rpcError) {
+func (s *Server) metaFor(ctx context.Context, cl *client, b Binding) (*meta, *rpcError, string) {
 	s.mu.Lock()
 	m := s.meta[b.Key]
 	s.mu.Unlock()
 	if m != nil {
-		return m, nil
+		return m, nil, ""
 	}
-	c := &call{c: cl, binding: b, ready: make(chan *meta, 1)}
+	c := &call{c: cl, binding: b, ready: make(chan metaResult, 1)}
 	s.submit(c)
 	select {
-	case m, ok := <-c.ready:
-		if !ok || m == nil {
-			return nil, errStart
+	case result := <-c.ready:
+		if result.meta == nil {
+			// Preserve the existing agent-facing error while keeping the
+			// actual cause distinct from a start failure in the transcript.
+			return nil, errStart, microsoftToolOutcome(result.err)
 		}
-		return m, nil
+		return result.meta, nil, ""
 	case <-ctx.Done():
 		s.cancelWait(c)
-		return nil, errShutdown
+		return nil, errShutdown, ""
 	}
 }
 

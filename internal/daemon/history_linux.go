@@ -107,6 +107,7 @@ type historyEntry struct {
 	ScheduleChange *scheduleChangeFact `json:"schedule_change,omitempty"`
 	Notice         *agentNotice        `json:"notice,omitempty"`
 	FailureCause   *bashFailure        `json:"failure_cause,omitempty"`
+	ToolOutcomes   []string            `json:"tool_outcomes,omitempty"`
 	Recap          *recapData          `json:"recap,omitempty"`
 	Rewind         *rewindMarker       `json:"rewind,omitempty"`
 	Restart        *restartNotice      `json:"restart,omitempty"`

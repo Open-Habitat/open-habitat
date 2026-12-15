@@ -5,7 +5,9 @@ import { useOwnMachine } from "../app/ownMachineUse";
 import { useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { piBlocksText } from "../text/piBlocks";
+import { type ToolOutcome, toolOutcomeText } from "../text/toolOutcome";
 import { ToolRow } from "./Conversation";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 
 export function toolDuration(seconds: number): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -45,6 +47,7 @@ function ToolElapsed({ startedAt, finishedAt }: ToolTiming) {
 export function PiToolUse({
   name,
   failureCause,
+  serviceOutcomes,
   state,
   statusLabel,
   targetText,
@@ -58,6 +61,7 @@ export function PiToolUse({
   statusLabel?: string;
   name: string;
   failureCause?: BashFailure;
+  serviceOutcomes?: ToolOutcome[];
   keepMounted?: boolean;
   expansion?: { get: () => boolean | undefined; set: (value: boolean) => void };
   targetText?: string;
@@ -83,6 +87,7 @@ export function PiToolUse({
   // is the reader's choice, including as the live call joins saved history.
   const [expanded, setExpanded] = useState(() => expansion?.get() ?? false);
   const txt = useText(piBlocksText);
+  const outcomes = useText(toolOutcomeText);
   const label =
     statusLabel ??
     (state === "failed" ? failureLabel(failureCause) : txt.states[state]);
@@ -149,6 +154,15 @@ export function PiToolUse({
       >
         {children}
       </ToolRow>
+      {serviceOutcomes?.map((outcome) =>
+        Object.hasOwn(outcomes, outcome) ? (
+          <ServiceFailureRow
+            key={outcome}
+            status={outcome.endsWith("_unknown") ? "uncertain" : "info"}
+            message={outcomes[outcome]}
+          />
+        ) : null,
+      )}
       {elapsed || announcement ? (
         <span
           className="ah-sr-only"

@@ -159,6 +159,9 @@ func (c *ConversationController) publishDelta(agent string, raw json.RawMessage)
 			if cause := liveBashFailure(e.ToolName, e.IsError, result); cause != nil {
 				payload["failure_cause"] = cause
 			}
+			if outcomes := projectedToolOutcomes(result, e.ToolName, e.IsError); len(outcomes) > 0 {
+				payload["tool_outcomes"] = outcomes
+			}
 		}
 		if e.Type == "tool_execution_update" {
 			c.journal.toolUpdate(agent, e.ToolCallID, payload)

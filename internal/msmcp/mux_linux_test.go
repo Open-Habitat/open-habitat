@@ -22,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/tooloutcome"
 	"golang.org/x/sys/unix"
 )
 
@@ -84,11 +85,21 @@ func fakeServer(dir string) {
 		}
 		switch msg.Method {
 		case "initialize":
+			if strings.HasSuffix(account, "-start-failure") {
+				os.Exit(3)
+			}
 			write(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": "fake", "version": "1"}, "instructions": "fake instructions"}})
 		case "tools/list":
 			var tools []any
 			for _, t := range fakeTools {
-				tools = append(tools, map[string]any{"name": t, "inputSchema": map[string]any{"type": "object"}})
+				tool := map[string]any{"name": t, "inputSchema": map[string]any{"type": "object"}}
+				switch t {
+				case "search-query", "get-shared-mailbox-message":
+					tool["annotations"] = map[string]bool{"readOnlyHint": true}
+				case "send-mail":
+					tool["annotations"] = map[string]bool{"readOnlyHint": false}
+				}
+				tools = append(tools, tool)
 			}
 			write(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": map[string]any{"tools": tools}})
 		case "notifications/cancelled":
@@ -147,7 +158,12 @@ func fakeServer(dir string) {
 					return // a cancelled request is not answered
 				case <-time.After(wait):
 				}
-				write(map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{"content": []any{map[string]any{"type": "text", "text": account + ":" + p.Name + ":" + p.Arguments.Tag}}}})
+				result := map[string]any{"content": []any{map[string]any{"type": "text", "text": account + ":" + p.Name + ":" + p.Arguments.Tag}}}
+				if p.Arguments.Tag == "reserved-outcome" {
+					result["isError"] = true
+					result["structuredContent"] = map[string]string{tooloutcome.Key: tooloutcome.MicrosoftWrite, "other": "kept"}
+				}
+				write(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
 			}()
 		}
 	}
@@ -325,6 +341,17 @@ func text(t *testing.T, m map[string]json.RawMessage) string {
 		t.Fatalf("no result: %s %s", m["result"], m["error"])
 	}
 	return r.Content[0].Text
+}
+
+func assertToolOutcome(t *testing.T, m map[string]json.RawMessage, want, message string) {
+	t.Helper()
+	var result struct {
+		IsError    bool              `json:"isError"`
+		Structured map[string]string `json:"structuredContent"`
+	}
+	if len(m["error"]) != 0 || json.Unmarshal(m["result"], &result) != nil || !result.IsError || result.Structured[tooloutcome.Key] != want || text(t, m) != message {
+		t.Fatalf("tool result: %s; want error outcome %q and text %q", m, want, message)
+	}
 }
 
 func errMessage(m map[string]json.RawMessage) string {
@@ -745,9 +772,7 @@ func TestCrashIsNotReplayed(t *testing.T) {
 	h := newHarness(t, Options{})
 	c := h.dial("a@example.test", "mail")
 	m := c.call(1, "send-mail", map[string]any{"crash": true, "tag": "once"})
-	if errMessage(m) != errUpstream.Message {
-		t.Fatalf("crash answer: %s", m)
-	}
+	assertToolOutcome(t, m, tooloutcome.MicrosoftWrite, errUpstream.Message)
 	time.Sleep(200 * time.Millisecond)
 	if calls := h.lines("calls"); !slices.Equal(calls, []string{"a@example.test send-mail once"}) {
 		t.Fatalf("calls after crash: %v", calls)
@@ -757,6 +782,40 @@ func TestCrashIsNotReplayed(t *testing.T) {
 	}
 	if calls := h.lines("calls"); len(calls) != 2 {
 		t.Fatalf("calls: %v", calls)
+	}
+}
+
+func TestToolStartAndQueueOutcomesDoNotDispatch(t *testing.T) {
+	h := newHarness(t, Options{PerClient: 1})
+	h.mu.Lock()
+	h.accounts["b@example.test"] = "-start-failure"
+	h.mu.Unlock()
+	b := h.dial("b@example.test", "mail")
+	assertToolOutcome(t, b.call(1, "list-mail-messages", nil), tooloutcome.MicrosoftStart, errStart.Message)
+	b.request(2, "initialize", nil)
+	if got := errMessage(b.next(5 * time.Second)); got != errStart.Message {
+		t.Fatalf("discovery failure should remain an RPC error, got %q", got)
+	}
+
+	a := h.dial("a@example.test", "mail")
+	a.request(1, "tools/call", map[string]any{"name": "send-mail", "arguments": map[string]any{"hang": true, "tag": "first"}})
+	deadline := time.Now().Add(5 * time.Second)
+	for len(h.lines("calls")) == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	assertToolOutcome(t, a.call(2, "send-mail", nil), tooloutcome.MicrosoftQueue, errTooMany.Message)
+	if calls := h.lines("calls"); !slices.Equal(calls, []string{"a@example.test send-mail first"}) {
+		t.Fatalf("only the admitted call should be dispatched, got %v", calls)
+	}
+}
+
+func TestToolOutcomeNamespaceIsRelayOwned(t *testing.T) {
+	h := newHarness(t, Options{})
+	c := h.dial("a@example.test", "files")
+	m := c.call(1, "search-query", map[string]any{"tag": "reserved-outcome"})
+	assertToolOutcome(t, m, "", "a@example.test:search-query:reserved-outcome")
+	if !strings.Contains(string(m["result"]), `"other":"kept"`) {
+		t.Fatalf("unrelated upstream fields were lost: %s", m)
 	}
 }
 
@@ -996,9 +1055,8 @@ func TestShutdownReaps(t *testing.T) {
 func TestOversizedAnswerDoesNotWedgeTheSlot(t *testing.T) {
 	h := newHarness(t, Options{MaxLine: 256 << 10})
 	c := h.dial("a@example.test", "files")
-	if m := c.call(1, "search-query", map[string]any{"huge": 1 << 20}); errMessage(m) != errUpstream.Message {
-		t.Fatalf("oversized answer: %s", m)
-	}
+	m := c.call(1, "search-query", map[string]any{"huge": 1 << 20})
+	assertToolOutcome(t, m, tooloutcome.MicrosoftRead, errUpstream.Message)
 	if got := text(t, c.call(2, "search-query", map[string]any{"tag": "after"})); got != "a@example.test:search-query:after" {
 		t.Fatalf("after: %q", got)
 	}

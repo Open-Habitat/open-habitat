@@ -10,6 +10,7 @@ import type { RestartNotice } from "../components/RestartNotice";
 import type { WakeLine } from "../components/ScheduledWake";
 import type { UpgradeNoticeLineModel } from "../components/UpgradeNotice";
 import type { WaitReminder } from "../components/WaitReminder";
+import type { ToolOutcome } from "../text/toolOutcome";
 import type { AIProvider } from "./aiSignIn";
 import type { BashFailure } from "./bashFailure";
 import { LazyAjv } from "./lazyAjv";
@@ -105,6 +106,7 @@ export interface HistoryEntry {
   tool_call_id?: string;
   is_error?: boolean;
   failure_cause?: BashFailure;
+  tool_outcomes?: ToolOutcome[];
   stop_reason?: string;
   /** On a failed reply: the AI provider that refused the sign-in. */
   refused_by?: AIProvider;

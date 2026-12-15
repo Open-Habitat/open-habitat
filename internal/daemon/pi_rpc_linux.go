@@ -216,7 +216,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 			}
 			ext := prefix[i+1]
 			switch filepath.Base(ext) {
-			case "process-extension.mjs", "microsoft-permission.mjs", "tool-order-extension.mjs":
+			case "process-extension.mjs", "microsoft-permission.mjs", "tool-order-extension.mjs", "tool-outcome-extension.mjs":
 				args = append(args, "--extension", ext)
 			}
 			if strings.HasSuffix(ext, "/@aliou/pi-processes/extensions/processes/index.ts") {

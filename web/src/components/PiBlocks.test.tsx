@@ -67,6 +67,22 @@ it("keeps the failed status and output without a duplicate notice", () => {
   expect(view.getByText("Permission denied")).toBeTruthy();
 });
 
+it("shows nested outcomes even when the script itself succeeded", () => {
+  const view = render(
+    <PiToolUse
+      name="codemode"
+      state="succeeded"
+      serviceOutcomes={["microsoft_write_unknown", "signal_delivery_unknown"]}
+    >
+      <pre>Script completed</pre>
+    </PiToolUse>,
+  );
+  expect(view.getByText(/Microsoft ei vahvistanut muutosta/)).toBeTruthy();
+  expect(view.getByText(/Signal ei vahvistanut lähetystä/)).toBeTruthy();
+  expect(view.getAllByRole("button")).toHaveLength(1);
+  expect(view.queryByText("Script completed")).toBeNull();
+});
+
 it("starts saved bash closed and restores a person's expansion choice", () => {
   const choices = new Map<string, boolean>();
   const expansion = {

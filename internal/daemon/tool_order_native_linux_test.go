@@ -21,10 +21,11 @@ const toolOrderPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42m
 type toolOrderCall struct{ id, name, args string }
 
 type toolOrderResult struct {
-	name    string
-	isError bool
-	text    string
-	images  []string
+	name     string
+	isError  bool
+	text     string
+	images   []string
+	outcomes []string
 }
 
 // runToolOrderTurn runs one native Pi turn in which the fixture model sends
@@ -95,6 +96,7 @@ func runToolOrderTurn(t *testing.T, home, cwd string, extensions []string, calls
 			var e struct {
 				Type       string `json:"type"`
 				ToolCallID string `json:"toolCallId"`
+				ParentID   string `json:"parentToolCallId"`
 				ToolName   string `json:"toolName"`
 				IsError    bool   `json:"isError"`
 				Result     struct {
@@ -103,12 +105,17 @@ func runToolOrderTurn(t *testing.T, home, cwd string, extensions []string, calls
 						Text     string `json:"text"`
 						MimeType string `json:"mimeType"`
 					} `json:"content"`
-				} `json:"result"`
+				} `json:"-"`
+				RawResult json.RawMessage `json:"result"`
 			}
 			json.Unmarshal(event, &e)
 			switch e.Type {
 			case "tool_execution_end":
-				r := toolOrderResult{name: e.ToolName, isError: e.IsError}
+				if e.ParentID != "" {
+					continue
+				}
+				_ = json.Unmarshal(e.RawResult, &e.Result)
+				r := toolOrderResult{name: e.ToolName, isError: e.IsError, outcomes: projectedToolOutcomes(e.RawResult, e.ToolName, e.IsError)}
 				for _, block := range e.Result.Content {
 					if block.Type == "text" {
 						r.text += block.Text

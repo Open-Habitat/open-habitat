@@ -822,6 +822,9 @@ func nativeEntryPayload(entry historyEntry) map[string]any {
 	if entry.FailureCause != nil {
 		payload["failure_cause"] = entry.FailureCause
 	}
+	if len(entry.ToolOutcomes) > 0 {
+		payload["tool_outcomes"] = entry.ToolOutcomes
+	}
 	if entry.IsError != nil {
 		payload["is_error"] = *entry.IsError
 	}

@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/tooloutcome"
 	"golang.org/x/sys/unix"
 )
 
@@ -193,6 +194,18 @@ func toolResult(isError bool, v any) map[string]any {
 	return map[string]any{"content": []map[string]any{{"type": "text", "text": string(b)}}, "isError": isError}
 }
 
+func deliveryUnknown(app string) map[string]any {
+	const text = `{"outcome":"delivery_unknown"}`
+	switch app {
+	case "signal":
+		return tooloutcome.MCP(tooloutcome.SignalDelivery, text)
+	case "whatsapp":
+		return tooloutcome.MCP(tooloutcome.WhatsAppDelivery, text)
+	default:
+		return toolResult(true, map[string]string{"outcome": "delivery_unknown"})
+	}
+}
+
 func call(app string, params json.RawMessage) map[string]any {
 	var p struct {
 		Name      string          `json:"name"`
@@ -229,7 +242,7 @@ func call(app string, params json.RawMessage) map[string]any {
 			return toolResult(true, map[string]string{"outcome": "not_sent", "error": "messaging_unavailable"})
 		}
 		// The request may have reached the companion.
-		return toolResult(true, map[string]string{"outcome": "delivery_unknown"})
+		return deliveryUnknown(app)
 	case err != nil:
 		return toolResult(true, map[string]string{"error": "messaging_unavailable"})
 	case status == http.StatusNotFound:
@@ -244,7 +257,7 @@ func call(app string, params json.RawMessage) map[string]any {
 	}
 	if json.Unmarshal(body, &reply) != nil {
 		if p.Name == "send_message" {
-			return toolResult(true, map[string]string{"outcome": "delivery_unknown"})
+			return deliveryUnknown(app)
 		}
 		return toolResult(true, map[string]string{"error": "messaging_unavailable"})
 	}
@@ -266,7 +279,7 @@ func call(app string, params json.RawMessage) map[string]any {
 		case "not_sent":
 			return toolResult(true, map[string]string{"outcome": "not_sent"})
 		default:
-			return toolResult(true, map[string]string{"outcome": "delivery_unknown"})
+			return deliveryUnknown(app)
 		}
 	}
 }

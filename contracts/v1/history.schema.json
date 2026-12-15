@@ -328,6 +328,9 @@
         "failure_cause": {
           "$ref": "history.schema.json#/$defs/bashFailure"
         },
+        "tool_outcomes": {
+          "$ref": "#/$defs/toolOutcomes"
+        },
         "notice": {
           "$ref": "notice.schema.json#/$defs/notice"
         },
@@ -352,6 +355,23 @@
         "rewind": {
           "$ref": "#/$defs/rewind"
         }
+      }
+    },
+    "toolOutcomes": {
+      "description": "Distinct typed failure outcomes observed by Habitat relays for this tool call or calls nested under it. Absent for unclassified or older results; carries no retry authority.",
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "enum": [
+          "microsoft_write_unknown",
+          "microsoft_read_failed",
+          "microsoft_start_failed",
+          "microsoft_queue_full",
+          "signal_delivery_unknown",
+          "whatsapp_delivery_unknown"
+        ]
       }
     },
     "rewind": {

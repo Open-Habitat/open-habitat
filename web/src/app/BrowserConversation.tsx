@@ -2545,6 +2545,7 @@ function BrowserConversationContent({
             argumentsText={item.arguments}
             result={item.output}
             failureCause={item.failureCause}
+            serviceOutcomes={item.serviceOutcomes}
             timing={item.timing}
             name={item.name ?? txt.tool}
             stat={fileStat(
