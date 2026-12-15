@@ -7,11 +7,13 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { chromium } from "@playwright/test";
+import { chromium, errors } from "@playwright/test";
 
 const [origin, output] = process.argv.slice(2);
 assert(
-  origin && /^https:\/\/127\.0\.0\.1:\d+$/.test(origin) && output,
+  origin &&
+    /^https:\/\/(127\.0\.0\.1|app\.oh\.localhost):\d+$/.test(origin) &&
+    output,
   "Pass a loopback lab origin and an ignored output directory",
 );
 const cpuRate = Number(process.env.CPU_RATE || 1);
@@ -126,10 +128,17 @@ const stats = (values) => {
   };
 };
 
-const caseName = (heavy, streaming) =>
-  `${heavy ? "heavy" : "short"}-${streaming ? "streaming" : "idle"}`;
+const profiles = { "profile-a": 40, "profile-b": 5, "profile-c": 11 };
+const caseName = (history, streaming) =>
+  `${history}-${streaming ? "streaming" : "idle"}`;
+const runs = ["short", "heavy", ...Object.keys(profiles)].flatMap((history) =>
+  [false, true].map((streaming) => [history, streaming]),
+);
 
-async function run(heavy, streaming) {
+async function run(history, streaming) {
+  const heavy = history === "heavy";
+  const turns = profiles[history];
+  const profile = history.at(-1);
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
     viewport: { width: 1440, height: 900 },
@@ -162,9 +171,10 @@ async function run(heavy, streaming) {
       .getByTestId("workspace-aurinkokello")
       .click();
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-    const seed = heavy
-      ? "synthetic composer typing probe: seed heavy history"
-      : "synthetic first turn";
+    const seed =
+      heavy || turns
+        ? `synthetic composer typing probe: seed ${heavy ? "heavy history" : history}`
+        : "synthetic first turn";
     await field.fill(seed);
     await send.click();
     await feed.getByText(seed, { exact: true }).first().waitFor();
@@ -181,6 +191,59 @@ async function run(heavy, streaming) {
         .waitFor();
       await feed.getByText("Synthetic prompt 125", { exact: true }).waitFor();
     }
+    const profileReplies = feed.getByText(
+      new RegExp(`^Profile ${profile} sample reply \\d+\\.$`),
+    );
+    if (turns) {
+      await feed
+        .getByText(
+          `Profile ${profile} sample reply ${String(turns).padStart(2, "0")}.`,
+          { exact: true },
+        )
+        .waitFor();
+      const older = page.getByTestId("older-history");
+      // System records and metadata use bytes but are not visible messages.
+      // Load all native pages so the probe actually types under this history.
+      for (let i = 0; i < 10 && (await older.count()); i++) {
+        const previous = await profileReplies.count();
+        await older.click();
+        // A concurrent tail refresh can supersede an older-page read.
+        try {
+          await page.waitForFunction(
+            ({ profile, previous }) => {
+              const replies = [
+                ...document.querySelectorAll(".ah-feed p"),
+              ].filter((p) =>
+                p.textContent.startsWith(`Profile ${profile} sample reply `),
+              );
+              return (
+                replies.length > previous ||
+                !document.querySelector('[data-testid="older-history"]')
+              );
+            },
+            { profile, previous },
+            { timeout: 2500 },
+          );
+        } catch (error) {
+          if (!(error instanceof errors.TimeoutError)) throw error;
+        }
+      }
+      assert.equal(
+        await older.count(),
+        0,
+        `${history}: history not fully paged in`,
+      );
+      if (profile === "a") {
+        await feed
+          .getByTestId("agent-notice")
+          .getByText("Sample worksheet checked")
+          .waitFor();
+        await feed.getByTestId("file-offer").waitFor();
+        if (new URL(origin).hostname === "app.oh.localhost") {
+          await feed.getByTestId("view-offer").waitFor();
+        }
+      }
+    }
     const cdp = await context.newCDPSession(page);
     if (cpuRate !== 1)
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
@@ -194,6 +257,17 @@ async function run(heavy, streaming) {
     assert.equal(await field.getAttribute("data-working"), String(streaming));
     const nodes = await feed.locator("*").count();
     if (heavy) assert(nodes >= 2000, "heavy transcript is not mounted");
+    const renderedReplies = turns ? await profileReplies.count() : undefined;
+    if (turns)
+      assert.equal(
+        renderedReplies,
+        turns,
+        `${history}: missing rendered replies`,
+      );
+    const viewOfferCards =
+      profile === "a"
+        ? await feed.getByTestId("view-offer").count()
+        : undefined;
     if (process.env.PROFILE) {
       await cdp.send("Profiler.enable");
       await cdp.send("Profiler.start");
@@ -231,7 +305,7 @@ async function run(heavy, streaming) {
     await Promise.all(submissions);
     await sleep(250);
     const data = await page.evaluate(() => window.stopTypingProbe());
-    const name = caseName(heavy, streaming);
+    const name = caseName(history, streaming);
     if (process.env.PROFILE) {
       const { profile } = await cdp.send("Profiler.stop");
       await writeFile(
@@ -247,6 +321,8 @@ async function run(heavy, streaming) {
       cpuRate,
       block,
       nodes,
+      renderedReplies,
+      viewOfferCards,
       stillStreaming: (await field.getAttribute("data-working")) === "true",
       producerJitter: stats(
         relative.slice(1).map((t, i) => Math.abs(t - relative[i] - msPerKey)),
@@ -303,15 +379,16 @@ async function run(heavy, streaming) {
 }
 
 try {
-  for (const [heavy, streaming] of [
-    [false, false],
-    [false, true],
-    [true, false],
-    [true, true],
-  ]) {
-    if (process.env.CASE && process.env.CASE !== caseName(heavy, streaming))
+  if (process.env.CASE) {
+    assert(
+      runs.some((args) => caseName(...args) === process.env.CASE),
+      "unknown CASE",
+    );
+  }
+  for (const [history, streaming] of runs) {
+    if (process.env.CASE && process.env.CASE !== caseName(history, streaming))
       continue;
-    await run(heavy, streaming);
+    await run(history, streaming);
     if (block) break;
   }
 } finally {

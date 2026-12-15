@@ -562,16 +562,19 @@ func (s *fakeSession) append(v map[string]any) {
 
 // write appends one entry after the session header; the caller holds appendMu.
 func (s *fakeSession) write(v map[string]any) {
-	var raw [4]byte
-	_, _ = rand.Read(raw[:])
-	entry := hex.EncodeToString(raw[:])
-	v["id"] = entry
+	entry, recorded := v["id"].(string)
+	if !recorded {
+		var raw [4]byte
+		_, _ = rand.Read(raw[:])
+		entry = hex.EncodeToString(raw[:])
+		v["id"] = entry
+		v["timestamp"] = time.Now().UTC().Format(time.RFC3339Nano)
+	}
 	if s.parent == "" {
 		v["parentId"] = nil
 	} else {
 		v["parentId"] = s.parent
 	}
-	v["timestamp"] = time.Now().UTC().Format(time.RFC3339Nano)
 	s.parent = entry
 	role := ""
 	if v["type"] == "message" {
@@ -659,11 +662,19 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	mode, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
 	// The typing probe needs a writable chat, not a read-only discovered
 	// history. Seed the native chain in a real controller-created session.
-	if !s.started && strings.TrimSpace(string(mode)) == "pi-deltas" && prompt == "synthetic composer typing probe: seed heavy history" {
-		_ = writeToolHeavyTurns(func(_ string, body map[string]any) error {
-			s.append(map[string]any{"type": "message", "message": body})
-			return nil
-		}, "Synthetic prompt", 150)
+	if !s.started && strings.TrimSpace(string(mode)) == "pi-deltas" {
+		if profile, ok := strings.CutPrefix(prompt, composerSeed); ok {
+			if p, found := composerProfiles[profile]; found {
+				for _, row := range composerRows(profile, p, s.cwd, s.id) {
+					s.append(row)
+				}
+			}
+		} else if prompt == "synthetic composer typing probe: seed heavy history" {
+			_ = writeToolHeavyTurns(func(_ string, body map[string]any) error {
+				s.append(map[string]any{"type": "message", "message": body})
+				return nil
+			}, "Synthetic prompt", 150)
+		}
 	}
 	visualHold := strings.TrimSpace(string(mode)) == "pi-visual-hold"
 	firstWriteHold := !s.started && visualHold && prompt == "Tarkista retkireitin opasteet"

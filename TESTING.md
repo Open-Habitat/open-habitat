@@ -340,6 +340,54 @@ during the run; ignored build caches may remain.
 
 The clean gate also runs the synthetic lab create→send→answer browser test against the real controller and fake Pi; `scripts/lab.sh` provides manual exploration.
 
+### Composer typing probe (Chromium, opt-in)
+
+From the repository root with the usual web dependencies and Playwright Chromium installed:
+
+```sh
+umask 077
+export TMPDIR=$(mktemp -d /var/tmp/agent-scratch/composer.XXXXXX)
+export OH_SCRATCH_ROOT=$TMPDIR BROWSER_HOST_VIEWS=1
+timeout 480 bash -c '
+  set -e
+  trap "timeout 15 ./scripts/lab.sh stop" EXIT
+  ./scripts/lab.sh start
+  origin=$(./scripts/lab.sh url)
+  timeout 240 node web/lab/measure-composer-typing.mjs \
+    "https://app.oh.localhost:${origin##*:}" "$TMPDIR/typing"
+'
+```
+
+Run against a fresh disposable lab in the same shell as its owner; do not use a
+shared lab (the probe changes the fake-Pi scenario). The views-enabled origin
+makes the probe verify both the historical view and file offer cards in A.
+On an ordinary lab origin, without `BROWSER_HOST_VIEWS`, only the file offer
+is shown. The default matrix runs
+`short`, `heavy`, `profile-a`, `profile-b` and `profile-c`, each `-idle` and
+`-streaming`; set `CASE=profile-a-streaming`, for example, to select one.
+Compare `producerToValueFrame` (p95 and max milliseconds) alongside event
+queue, producer jitter, and mounted feed nodes. The probe types trusted CDP
+keystrokes at a fixed cadence and verifies the draft, active/idle state, and
+that the expected seeded replies are mounted. The frame sample observes the
+textarea value, not physical display latency. Headless results on one host do
+not quantify production latency or prove a reported lag is gone. Work stages
+stay in their default collapsed state; the probe does not open offers or scroll
+through their contents while typing.
+
+`go test ./test/browser-host` checks the generator and host package (the focused
+Go wrapper accepts only `./internal/...` and `./cmd/...`). For the actual seeded
+JSONL byte and count breakdown, run
+`go test ./test/browser-host -run '^TestComposerHistoryProfiles$' -v`. It excludes
+the runtime session header and the probe's own live turns. A is output-heavy
+(~1.15 MB); B and C are ~271 kB each, but B concentrates tool calls in a few
+turns whereas C has fewer, longer results. Native bytes include system records,
+thinking, tool outputs, and extension metadata; they are not visible chat bytes.
+All three have zero Pi compactions; the lab does not run an upstream bridge.
+A and B pair every call with a result (one
+more result than their approximate targets); C uses 22 assistant records,
+22 snapshots and 11 checkpoints, one call/result exchange and one final reply
+per user turn. Snapshot/checkpoint metadata is synthetic, not a restore fixture.
+
 Browser listeners default to lab 4175, Vite 4183 and demo 4184. The
 parallel browser suite starts a fresh synthetic host for each case at its
 worker's `OH_PORT_BASE + 20 + parallelIndex` (4194–4201 by default for eight
