@@ -125,3 +125,27 @@ This table supersedes part 3. The settings and bell now use the same presentatio
 | No inline row by design | The 47 `habitat-frame`, `keep-existing`, `no-row`, and `not-yet-observable` cases stay as marked in `row-cases.json`. |
 
 Next pass: browser, workers and own machines. Keep the issue open.
+
+### 2026-12-15T22:44:54Z · @sana-worker
+
+#### Sana migration, part 5: server browser, workers and own machines
+
+This table supersedes part 4. A lost viewer offers the existing viewer reconnect; it says nothing about the remote page. An unconfirmed browser or machine command does not offer replay. A stale worker keeps its last known state; only the status read repeats. The storage guard still blocks deletion until its existing checks pass. No request, retry, or access rule changed.
+
+| Status | Inventory IDs and scope |
+| --- | --- |
+| Migrated — conversations and recap | `model-native-retry`, `model-limit-chat`, `model-key-proxy`, `model-server-key-refused`, `model-recap-failure`. `model-turn-unclassified`: transcript done; the rail retains its short activity label. |
+| Migrated — model credentials | `model-auth-claude-bridge`, `model-auth-openai-codex`, `model-auth-google-ai-ultra`, `model-auth-openai`, `model-auth-anthropic`, `model-auth-deepseek`, `model-auth-google`: composer, saved failure, settings and bell. Last observations that a model failed on a key without a current credential refusal keep their separate presentation. |
+| Migrated — other model surfaces | `model-catalog-unread`, `model-offer-read`, `model-schedule-throttle`, `model-schedule-access`, `model-icon-failure`. |
+| Migrated — integrations | `sync-pass-remote`, `sync-pass-generic`, `sync-service-unreachable`, `sync-service-login`, `sync-supervisor-restart`, `sync-first-incomplete`, `integration-oauth-page`, `integration-level-sync`, `integration-level-revoke`, `integration-password-probe`, `integration-runtime-config`, `integration-list-read`, `integration-folder-list`. |
+| Migrated — integration and code-host writes | `integration-write-unknown` in integration sign-in/password/iCloud and remove/cancel/stop notices, and Gitea/GitLab connect, replace, repair and disconnect. Other write surfaces are listed with their own cases. |
+| Migrated — GitHub status and repair | `github-check-outage`, `github-check-timeout`, `github-check-error`, `github-auth-verifying`, `github-auth-expired`, including the applicable bell notices. Imported-workspace summaries show consequences without duplicating connection rows. |
+| Migrated — forge checks, GitHub reads and Git operations | `forge-api-unreachable`, `forge-api-access`, `forge-push-check-unproven`, `forge-repo-list`, `github-repo-read`, `github-member-lookup`, `github-publish-unknown`, `git-fetch-read`, `git-trash-remote-read`. `git-clone-job`: settled failures done; the queued-start exception stays with `clone-start-readback-before-retry`. |
+| Migrated — server browser | `browser-viewer-lost`, `browser-control-unknown`, `browser-control-not-sent`. Viewer loss, unconfirmed commands, and paste that did not leave the browser are separate. Normal stopped state, site errors and local clipboard permissions are unchanged. |
+| Migrated — workers and storage guard | `worker-taskfleet-read`, `worker-taskfleet-guard-read`, `worker-pr-read`: stale worker conversation and panels, unreadable run status in the process result, workspace deletion guard, and the worker panel's PR note. Ordinary wait outcomes and worker history or terminal notices keep their roles. |
+| Migrated — own machines | `own-machine-offline`, `own-machine-unknown-write`: initial list read, unreachable machines and SSH checks, and unconfirmed changes in the page and wizard. Host-key, local setup and login refusals remain distinct. |
+| Remaining — speech, search, messaging, releases | `speech-soniox-start`, `speech-soniox-stream`, `speech-soniox-credential-limit`, `speech-key-probe`, `search-key-probe`, `messaging-status-runtime`, `messaging-unavailable`, `messaging-link-unknown`, `release-metadata`. |
+| Remaining — tool results | `microsoft-mcp-unknown-write`, `microsoft-mcp-failed-read`, `microsoft-mcp-start`, `microsoft-mcp-queue`, `messaging-send-unknown`. Use typed operation evidence, not prose matching. |
+| No inline row by design | The 47 `habitat-frame`, `keep-existing`, `no-row`, and `not-yet-observable` cases stay as marked in `row-cases.json`. |
+
+Next pass: speech, search, messaging and releases. Keep the issue open.
