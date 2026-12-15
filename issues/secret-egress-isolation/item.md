@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-updated: 2026-12-11
+updated: 2026-12-15
 type: task
 reporter: jari
 status: testing
@@ -64,6 +64,10 @@ decisions.
 ### 2026-12-11T08:45:01Z · @jari
 
 11.12.: ADR 0044 replaces ADR 0042. One upstream iron-proxy per installation, agents hold proxy tokens, best effort against ordinary visibility, not a hostile agent. Work: @iron-remove-egress-slice, @iron-web-search-token, @iron-model-keys.
+
+### 2026-12-15T09:05:16Z · @maintainer
+
+Use the shared iron-proxy and sentinel-token approach rather than adding provider-specific companion credential handling. Investigate the gap between this intent and ADR 0044 for Microsoft and Slack OAuth, and the implications for existing Signal linked-device keys. Do not remove existing protection or migrate live credentials as part of this investigation.
 
 ## Comments
 

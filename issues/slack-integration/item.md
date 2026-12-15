@@ -38,6 +38,10 @@ Open before scheduling:
 
 Start implementation now without waiting for the remaining live MCP spike. Use the verified Web API route where needed. First deliver operator configuration and connection/grant handling, then the read tools, guarded posting and settings experience. No real workspace changes or live posts.
 
+### 2026-12-15T09:05:16Z · @maintainer
+
+Do not extend the per-person secrets companion to Slack. Use the common iron-proxy and sentinel-token direction instead. Check the actual Microsoft OAuth path and qualify what the pinned proxy supports for the app secret and delegated user token separately. The earlier companion recommendation is declined. No plaintext fallback.
+
 ## Investigation
 
 Result, recommendation, sources and a proposed cut into issues: [result.md](result.md).
