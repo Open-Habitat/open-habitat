@@ -33,3 +33,11 @@ Wait for Jari’s approval of [ADR 0048](../../docs/decisions/adr-0048-microsoft
 ### 2026-12-15T16:22:59Z · @jari
 
 15.12.2026 (via conductor): ADR 0048 approved. Implement in the ADR's order. The two-writer conditional-write proof may run in disposable folders on VensumTest (Tero's approved test site for write and edit tests); nothing outside a disposable test folder is touched. If commit-time protection cannot be shown, bring the evidence back before enabling replacement.
+
+## Comments
+
+### 2026-12-15T16:35:07Z · @agent
+
+ADR 0048 is marked accepted. The approved Microsoft files relay returned no callable tools or schemas on this run, so no disposable folder or upload session was created, no cloud data changed, and no other credentials were used. This is a route limitation, not evidence that Microsoft accepts a stale commit. The remaining replacement gate is a real two-writer final-commit rejection on both OneDrive for Business and SharePoint, including verifying the winning bytes, create collisions, and read-back after a lost final reply. Do not enable replacement on the strength of a session-creation check.
+
+This cut delivers only the bounded drive-root inventory primitive: last ID occurrence wins, folder membership follows parent IDs, and missing, ambiguous, expired, cancelled or over-budget scans expose no partial result. Synthetic fixtures passed the integration package race tests; independent review found no behavior defect. Nothing calls the primitive in production, so the feature remains hidden and neither downloads nor writes are enabled. The native Graph/cache handoff, receipts and journal, quota and local reconciliation, create-only uploads, both stop paths, contracts, Kortissa and the bilingual browser journeys remain open.
