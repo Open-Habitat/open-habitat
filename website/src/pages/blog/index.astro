@@ -1,0 +1,29 @@
+---
+import BlogLayout from '../../components/BlogLayout.astro';
+import { blogDescription, blogTitle, dateLabel, dateValue, postPath, publishedPosts } from '../../blog';
+
+const posts = await publishedPosts();
+---
+<BlogLayout title={blogTitle} description={blogDescription} pathname="/blog/">
+  <h1>Blog</h1>
+  <p>{blogDescription}</p>
+  {posts.length ? (
+    <ul class="posts" aria-label="Posts">
+      {posts.map(({ id, data }) => (
+        <li>
+          <h2><a href={postPath(id)}>{data.title}</a></h2>
+          <time datetime={dateValue(data.date)}>{dateLabel(data.date)}</time>
+          <p>{data.description}</p>
+        </li>
+      ))}
+    </ul>
+  ) : <p>No posts yet.</p>}
+</BlogLayout>
+
+<style>
+  .posts { max-width: 42rem; list-style: none; padding: 0; margin: 32px 0 0; }
+  li { border-top: 1px solid var(--ah-line); padding: 20px 0; }
+  h2 { margin: 0; font-size: 1.4rem; overflow-wrap: anywhere; }
+  time { color: var(--ah-ink-2); font-size: .9rem; }
+  li p { margin: .4em 0 0; overflow-wrap: anywhere; }
+</style>

@@ -7,19 +7,6 @@
 /* ===================== Page ===================== */
 .j-page { padding-bottom: 96px; }
 .j-top nav { flex-wrap: wrap; justify-content: flex-end; align-items: center; }
-/* Day and Night: two icon segments of one track, drawn as the product's
-   Segmented (web/src/components/Controls.module.css). Left out without
-   JavaScript, which could not keep the choice. */
-.j-theme { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--ah-control-line); border-radius: var(--ah-r-md); }
-.no-js .j-theme { display: none; }
-.j-theme button { display: grid; place-items: center; width: 34px; height: 28px; padding: 0; border: 0; border-radius: calc(var(--ah-r-md) - 2px); background: transparent; color: var(--ah-muted); cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
-.j-theme button:hover { background: var(--ah-control-hover); color: var(--ah-ink); }
-.j-theme button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: 0 0 0 1px var(--ah-control-line); }
-.j-theme button:focus-visible { outline: 2px solid var(--ah-focus); outline-offset: 2px; }
-.j-theme svg { width: 18px; height: 18px; }
-@media (prefers-reduced-motion: reduce) { .j-theme button { transition: none; } }
-/* Yö tells the browser, so scrollbars and form controls are dark too. */
-:root[data-theme="dark"] { color-scheme: dark; }
 .j-sec { max-width: 1240px; margin: 0 auto; padding: clamp(72px, 10vw, 120px) clamp(20px, 4vw, 40px) 0; }
 .j-head { max-width: 800px; margin: 0 auto clamp(32px, 5vw, 52px); text-align: center; }
 .pg .j-head h2 { font-size: clamp(30px, 4.4vw, 52px); line-height: 1.06; letter-spacing: -0.03em; font-weight: 600; margin-bottom: 18px; }
@@ -33,9 +20,9 @@
 .j-copy:focus-visible { outline: 2px solid var(--ah-focus); outline-offset: 2px; }
 .pg .foot.j-foot { margin-top: clamp(72px, 10vw, 120px); }
 @media (max-width: 900px) {
-  .j-top nav a:not(:last-of-type) { display: none; }
-  /* The v1 page hides every link but the last child, which is now the theme choice. */
-  .j-top nav a:last-of-type { display: inline; }
+  .j-top nav a:not(:last-of-type, .j-blog-link) { display: none; }
+  /* The v1 page hides links before the theme choice; keep Blog and GitHub. */
+  .j-top nav a:is(:last-of-type, .j-blog-link) { display: inline; }
 }
 
 /* ===================== Feature rows ===================== */
@@ -153,62 +140,6 @@
 .m-still { display: block; width: 100%; height: auto; }
 /* The phone screen's feed keeps its newest messages in view without scrolling on its own. */
 .j-page [data-block="alice-07-lunch-phone"] .lp-feed { overflow: hidden; }
-
-/* ===================== The feature rows' live demos (screens.mjs demo) =====================
-   The poster with a frosted glass play button and the scene's length; once it
-   plays, a pause/play and a full-screen button in the corner that show on
-   hover, focus and pause (always on touch and in full screen). The circle
-   scales with the frame (a container unit), and its SVG covers the circle, so
-   the triangle keeps its 40 %. */
-.demo { margin: 0; }
-.demo-box { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--ah-line); border-radius: 14px; overflow: hidden; background: #0d1210; box-shadow: var(--ah-shadow-app); color: var(--ah-ink); isolation: isolate; container-type: inline-size; }
-.demo-poster, .demo-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-/* The iframe goes under the poster; the poster leaves once the scene has
-   drawn its first frame (client.js removes data-loading), and the play
-   button as soon as it is pressed. */
-/* A light third-party screen can be the poster for a dark scene. A linear
-   fade keeps that large brightness change from landing in the first frame. */
-.demo-poster { object-fit: cover; transition: opacity 440ms linear; }
-.demo-box:not([data-state="idle"]):not([data-loading]) .demo-poster { opacity: 0; }
-.demo-frame { pointer-events: none; background: transparent; }
-.demo-hit { position: absolute; inset: 0; z-index: 1; cursor: pointer; }
-.demo-box[data-state="idle"] :is(.demo-hit, .demo-corner) { display: none; }
-.demo-box button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px var(--ah-accent); }
-
-.demo-big { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: var(--ah-ink); cursor: pointer; }
-.demo-big[hidden] { display: none; }
-.demo-big { transition: opacity 150ms ease-out, visibility 0s; }
-.demo-box:not([data-state="idle"]) .demo-big { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 150ms ease-out, visibility 0s 150ms; }
-.demo-big-i { display: grid; place-items: center; width: clamp(56px, 12cqi, 88px); height: clamp(56px, 12cqi, 88px); border-radius: 50%; background: rgba(255, 255, 255, .78); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 8px 28px rgba(8, 14, 10, .22), 0 1px 3px rgba(8, 14, 10, .16); transition: transform 180ms cubic-bezier(.23, 1, .32, 1), background-color 180ms ease-out, box-shadow 180ms ease-out; }
-.demo-big-i svg { display: block; width: 100%; height: 100%; }
-.demo-big:hover .demo-big-i { transform: scale(1.04); background: rgba(255, 255, 255, .9); box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 10px 32px rgba(8, 14, 10, .26), 0 1px 3px rgba(8, 14, 10, .16); }
-.demo-big:active .demo-big-i { transform: scale(.97); }
-.demo-big:focus-visible { outline: none; box-shadow: none; }
-.demo-big:focus-visible .demo-big-i { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px var(--ah-accent); }
-.demo-len { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .78); color: var(--ah-ink); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font: 500 13px var(--ah-mono); font-variant-numeric: tabular-nums; }
-
-.demo-corner { position: absolute; z-index: 2; right: 12px; bottom: 12px; display: flex; gap: 8px; opacity: 0; transform: translateY(4px); transition: opacity 180ms ease-out, transform 180ms ease-out; }
-.demo-box:is(:hover, :focus-within, [data-fs], [data-state="paused"]) .demo-corner { opacity: 1; transform: none; }
-@media (hover: none) { .demo-corner { opacity: 1; transform: none; } }
-.demo-btn { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .78); color: var(--ah-ink); cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: background-color 150ms ease-out, transform 120ms ease-out; }
-.demo-btn:hover { background: rgba(255, 255, 255, .92); }
-.demo-btn:active { transform: scale(.95); }
-.demo-btn svg { display: block; width: 100%; height: 100%; }
-.demo-btn[hidden] { display: none; }
-.demo-box[data-state="playing"] .demo-i-play, .demo-box:not([data-state="playing"]) .demo-i-pause, .demo-box[data-fs] .demo-i-fs, .demo-box:not([data-fs]) .demo-i-fs-exit { display: none; }
-
-/* Full screen: the box fills the screen, letterboxed; the scene scales itself. */
-.demo-box:fullscreen { box-sizing: border-box; aspect-ratio: auto; width: 100vw; height: 100vh; border: 0; border-radius: 0; background: #000; }
-.demo-box:-webkit-full-screen { aspect-ratio: auto; width: 100vw; height: 100vh; border: 0; border-radius: 0; background: #000; }
-.demo-box[data-fs] .demo-poster { object-fit: contain; }
-.demo-box[data-fs] .demo-btn { width: 48px; height: 48px; }
-.demo-box[data-fs] .demo-big-i { width: 96px; height: 96px; }
-.demo figcaption { margin-top: 10px; font-size: 13.5px; color: var(--ah-ink-2); }
-@media (max-width: 640px) { .demo-btn { width: 34px; height: 34px; } .demo-corner { right: 8px; bottom: 8px; } }
-@media (prefers-reduced-motion: reduce) {
-  .demo-box *, .demo-box *::before { transition: none !important; }
-  .demo-big:is(:hover, :active) .demo-big-i, .demo-btn:active { transform: none; }
-}
 
 /* The release line's caveat under the hero's buttons. */
 .pg .j-hero .j-release { margin: 16px auto 0; max-width: 640px; font-size: 14px; color: var(--ah-muted); }

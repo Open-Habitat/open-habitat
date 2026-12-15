@@ -1,0 +1,41 @@
+---
+import { indexable } from '../../launch.mjs';
+import { shareTags, siteName } from '../share';
+
+interface Props {
+  title: string;
+  description: string;
+  pathname: string;
+  type?: 'website' | 'article';
+  rss?: boolean;
+  noindex?: boolean;
+}
+const { title, description, pathname, type = 'website', rss, noindex } = Astro.props;
+const canonical = new URL(pathname, Astro.site);
+---
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{title}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={canonical} />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<meta property="og:type" content={type} />
+<meta property="og:site_name" content={siteName} />
+<meta property="og:locale" content="en" />
+<meta property="og:url" content={canonical.href} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta name="twitter:card" content="summary_large_image" />
+{shareTags(Astro.site!, title, description).map(({ attrs }) => <meta {...attrs} />)}
+{(!indexable || noindex) && <meta name="robots" content="noindex, nofollow" />}
+{rss && <link rel="alternate" type="application/rss+xml" title={`${siteName} Blog`} href="/blog/rss.xml" />}
+<script is:inline>
+  (() => {
+    const root = document.documentElement;
+    root.classList.replace('no-js', 'js');
+    let t = '';
+    try { t = localStorage.getItem('starlight-theme') || ''; } catch {}
+    root.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  })();
+</script>

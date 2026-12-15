@@ -1,0 +1,64 @@
+---
+import '../../../design-system/styles.css';
+import '@landing-round/theme.css';
+import themeClient from '@landing-round/theme-client.js?raw';
+import { themeChoice } from '@landing-round/theme.mjs';
+import '../styles/brand.css';
+import SiteHead from './SiteHead.astro';
+import { mark } from './mark';
+
+interface Props {
+  title: string;
+  description: string;
+  pathname: string;
+  type?: 'website' | 'article';
+  noindex?: boolean;
+}
+const { pathname } = Astro.props;
+---
+<!doctype html>
+<html lang="en" dir="ltr" class="no-js">
+  <head>
+    <SiteHead {...Astro.props} rss />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/"><Fragment set:html={mark('idle', 24)} /> Open Habitat</a>
+      <nav aria-label="Site">
+        <a href="/blog/" aria-current={pathname === '/blog/' ? 'page' : undefined}>Blog</a>
+        <a href="/docs/">Docs</a>
+        <Fragment set:html={themeChoice()} />
+      </nav>
+    </header>
+    <main><slot /></main>
+    <script is:inline set:html={themeClient}></script>
+  </body>
+</html>
+
+<style>
+  :global(body) {
+    margin: 0;
+    background: var(--ah-bg);
+    color: var(--ah-ink);
+    font: 16px/1.6 var(--ah-font);
+  }
+  .top {
+    max-width: 1240px;
+    margin-inline: auto;
+    padding: 14px clamp(16px, 4vw, 40px);
+    border-bottom: 1px solid var(--ah-line);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 20px;
+  }
+  .brand { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; }
+  .brand :global(svg) { color: var(--ah-accent); }
+  nav { display: flex; gap: clamp(8px, 3vw, 20px); align-items: center; font-size: 15px; }
+  .top a { color: var(--ah-ink); text-decoration: none; }
+  .top a:hover, .top a[aria-current] { text-decoration: underline; text-underline-offset: .2em; }
+  main { max-width: 920px; margin-inline: auto; padding: clamp(32px, 6vw, 64px) clamp(16px, 4vw, 40px) 96px; }
+  main :global(h1) { margin: 0; font-size: clamp(32px, 5vw, 54px); line-height: 1.1; letter-spacing: -.03em; overflow-wrap: anywhere; }
+  main :global(a) { color: var(--ah-accent-ink); }
+</style>

@@ -11,47 +11,17 @@
 import '../../../design-system/styles.css';
 import '../styles/brand.css';
 import landing from 'virtual:landing';
-import { indexable } from '../../launch.mjs';
-import { shareTags, siteDescription, siteName } from '../share';
+import SiteHead from '../components/SiteHead.astro';
+import { siteDescription } from '../share';
 
 const title = 'Open Habitat · Coding agents on a server for everyone on your team';
-const description = siteDescription;
-const canonical = new URL('/', Astro.site);
-// Starlight writes these on the docs; the front page has its own head.
-const share = [
-  { property: 'og:type', content: 'website' },
-  { property: 'og:site_name', content: siteName },
-  { property: 'og:locale', content: 'en' },
-  { property: 'og:url', content: canonical.href },
-  { property: 'og:title', content: title },
-  { property: 'og:description', content: description },
-  { name: 'twitter:card', content: 'summary_large_image' },
-  ...shareTags(Astro.site!, title, description).map((t) => t.attrs),
-];
-// Starlight's Auto shows light only when the system asks for light.
-const themeScript = `(() => {
-  const root = document.documentElement;
-  root.classList.replace('no-js', 'js');
-  let t = '';
-  try { t = localStorage.getItem('starlight-theme') || ''; } catch {}
-  root.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-})();`;
 const script = landing.js.replace(/<\/script/gi, '<\\/script');
 ---
 
 <!doctype html>
 <html lang="en" dir="ltr" class="no-js">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}</title>
-    <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    {share.map((attrs) => <meta {...attrs} />)}
-    {!indexable && <meta name="robots" content="noindex, nofollow" />}
-    <script is:inline set:html={themeScript}></script>
+    <SiteHead {title} description={siteDescription} pathname="/" />
     <style is:inline set:html={landing.css}></style>
   </head>
   <body>

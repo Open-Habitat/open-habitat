@@ -1,0 +1,13 @@
+/* Day and Night: two icon segments of one track, drawn as the product's
+   Segmented (web/src/components/Controls.module.css). Left out without
+   JavaScript, which could not keep the choice. */
+.j-theme { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--ah-control-line); border-radius: var(--ah-r-md); }
+.no-js .j-theme { display: none; }
+.j-theme button { display: grid; place-items: center; width: 34px; height: 28px; padding: 0; border: 0; border-radius: calc(var(--ah-r-md) - 2px); background: transparent; color: var(--ah-muted); cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.j-theme button:hover { background: var(--ah-control-hover); color: var(--ah-ink); }
+.j-theme button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: 0 0 0 1px var(--ah-control-line); }
+.j-theme button:focus-visible { outline: 2px solid var(--ah-focus); outline-offset: 2px; }
+.j-theme svg { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) { .j-theme button { transition: none; } }
+/* Yö tells the browser, so scrollbars and form controls are dark too. */
+:root[data-theme="dark"] { color-scheme: dark; }

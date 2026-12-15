@@ -6,7 +6,7 @@ import starlightLinksValidator from 'starlight-links-validator';
 import { repoDocsDir, repoDocsMarkdown } from './docs.mjs';
 import { indexable } from './launch.mjs';
 import { contrastScript } from './contrast.mjs';
-import { landingPlugin } from './landing.mjs';
+import { landingPlugin, landingRound } from './landing.mjs';
 import { siteDescription } from './src/share.ts';
 
 export default defineConfig({
@@ -15,7 +15,10 @@ export default defineConfig({
     processor: satteri({ mdastPlugins: [repoDocsMarkdown] }),
   },
   // The English front page's blocks (landing.mjs).
-  vite: { plugins: [landingPlugin()] },
+  vite: {
+    plugins: [landingPlugin()],
+    resolve: { alias: { '@landing-round': landingRound } },
+  },
   integrations: [
     starlight({
       title: 'Open Habitat',
@@ -37,6 +40,7 @@ export default defineConfig({
       customCss: ['../design-system/styles.css', './src/styles/brand.css', './src/styles/habitat.css'],
       components: {
         SiteTitle: './src/components/SiteTitle.astro',
+        SocialIcons: './src/components/SocialIcons.astro',
         Hero: './src/components/Hero.astro',
       },
       expressiveCode: {

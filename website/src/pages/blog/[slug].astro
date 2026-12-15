@@ -1,0 +1,42 @@
+---
+import { getCollection, getEntry, render, type CollectionEntry } from 'astro:content';
+import '@landing-round/demo.css';
+import { demo } from '@landing-round/demo.mjs';
+import demoClient from '@landing-round/demo-client.js?raw';
+import BlogLayout from '../../components/BlogLayout.astro';
+import { blogTitle, dateLabel, dateValue, fixtureSlug, postPath, publishedPosts } from '../../blog';
+
+export async function getStaticPaths() {
+  const posts = await publishedPosts();
+  // Preview drafts locally; the isolated browser-check build gets only its fixture.
+  if (import.meta.env.DEV) {
+    posts.push(...await getCollection('blog', ({ data }) => data.draft));
+  } else if (import.meta.env.MODE === 'blog-check') {
+    const fixture = await getEntry('blog', fixtureSlug);
+    if (!fixture?.data.draft) throw new Error('The blog browser-test fixture must be a draft');
+    posts.push(fixture);
+  }
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props as { post: CollectionEntry<'blog'> };
+const { title, description, date, author, draft, video } = post.data;
+const { Content } = await render(post);
+---
+<BlogLayout title={`${title} · ${blogTitle}`} {description} pathname={postPath(post.id)} type="article" noindex={draft}>
+  <article>
+    <h1>{title}</h1>
+    <p class="byline">{author} · <time datetime={dateValue(date)}>{dateLabel(date)}</time></p>
+    <Fragment set:html={demo(video)} />
+    <div class="prose"><Content /></div>
+  </article>
+  <script is:inline set:html={demoClient}></script>
+</BlogLayout>
+
+<style>
+  .byline { margin-block: 10px 24px; color: var(--ah-ink-2); }
+  .prose { max-width: 42rem; margin: 28px auto 0; overflow-wrap: anywhere; }
+  .prose :global(img) { max-width: 100%; height: auto; }
+  .prose :global(pre) { overflow-x: auto; padding: 14px; border-radius: var(--ah-r-lg); background: var(--ah-surface); }
+  .prose :global(code) { font-family: var(--ah-mono); }
+</style>
