@@ -3,7 +3,7 @@
 Generated from web/src/text/microsoftPin.ts; do not edit.
 
 ```tsx
-import { catalog } from "../i18n";
+import { catalog, formatNumber, plural } from "../i18n";
 
 export const microsoftPinText = catalog(
   {
@@ -23,7 +23,8 @@ export const microsoftPinText = catalog(
     limited: "Kaikkia SharePoint-kirjastoja ei voitu näyttää.",
     counting: "Lasketaan tilantarvetta…",
     estimate: "Tarkista tilantarve",
-    files: (n: string) => `${n} tiedostoa`,
+    files: (n: number) =>
+      `${formatNumber(n)} ${plural("fi", n, { one: "tiedosto", other: "tiedostoa" })}`,
     size: (size: string) => `Tiedostojen koko: ${size}`,
     space: (room: string, need: string) =>
       `Vapaana ${room}, tarvitaan ${need}.`,
@@ -56,6 +57,7 @@ export const microsoftPinText = catalog(
     published: "Kopio palvelimella",
     current: "Ajan tasalla",
     stopping: "Lopetetaan…",
+    stopPaused: "Lopetus kesken",
     stopped: "Synkronointi lopetettu",
     retired: "Synkronointi ei ole enää käytössä",
     invalidated: "Kansio muuttui ennen kopiointia",
@@ -93,7 +95,8 @@ export const microsoftPinText = catalog(
     limited: "Some SharePoint libraries could not be shown.",
     counting: "Calculating space needed…",
     estimate: "Check space needed",
-    files: (n: string) => `${n} files`,
+    files: (n: number) =>
+      `${formatNumber(n)} ${plural("en", n, { one: "file", other: "files" })}`,
     size: (size: string) => `File size: ${size}`,
     space: (room: string, need: string) => `${room} free, ${need} needed.`,
     after: (room: string) => `About ${room} free after copying.`,
@@ -124,13 +127,14 @@ export const microsoftPinText = catalog(
     published: "Copy on the server",
     current: "Up to date",
     stopping: "Stopping…",
+    stopPaused: "Stop paused",
     stopped: "Sync stopped",
     retired: "No longer syncing",
     invalidated: "Folder changed before copying",
     pending: (n: string) => `Pending at last check: ${n}`,
     separate: (n: string) => `Known edits saved separately: ${n}`,
     countsUnknown: "Pending and separate file counts are not available yet.",
-    lastPass: (at: string) => `Last checked: ${at}`,
+    lastPass: (at: string) => `Last checked ${at}`,
     faults: {
       uncertain:
         "It’s not yet clear whether the new file was saved to the cloud.",

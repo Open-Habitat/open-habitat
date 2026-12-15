@@ -11,13 +11,15 @@ import (
 // A status read never acquires the worker's lease, calls Graph or infers
 // convergence from a running job. Actions recheck under the lease.
 type microsoftPinLifecycleView struct {
-	Phase       string    `json:"phase"`
-	Destination string    `json:"destination,omitempty"`
-	Archive     bool      `json:"archive"`
-	Uncertain   bool      `json:"uncertain"`
-	Issue       string    `json:"issue,omitempty"`
-	LastPass    time.Time `json:"last_pass,omitzero"`
-	Transaction string    `json:"transaction,omitempty"`
+	Phase       string               `json:"phase"`
+	Destination string               `json:"destination,omitempty"`
+	Folder      string               `json:"folder,omitempty"`
+	Archive     bool                 `json:"archive"`
+	Uncertain   bool                 `json:"uncertain"`
+	Issue       string               `json:"issue,omitempty"`
+	LastPass    time.Time            `json:"last_pass,omitzero"`
+	Transaction string               `json:"transaction,omitempty"`
+	StopMode    microsoftPinStopMode `json:"stop_mode,omitempty"`
 	*microsoftPinPassSummary
 }
 
@@ -88,7 +90,7 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 				return view, readErr
 			}
 			if mode != "" {
-				view.Phase = "stopping"
+				view.Phase, view.StopMode = "stopping", mode
 			} else {
 				view.Phase = "copying"
 				if job != nil {
@@ -110,7 +112,12 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 					return view, modeErr
 				}
 				view.Phase = "stopping"
-				if mode != "" {
+				if mode == "" {
+					view.StopMode, modeErr = microsoftPinReadStop(state)
+					if modeErr != nil {
+						return view, modeErr
+					}
+				} else {
 					view.Phase, view.Archive = "stopped", true
 					if mode == microsoftPinStopRemove {
 						j, readErr := microsoftPinReadJournal(state)
@@ -132,6 +139,9 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 	}
 	if view.Destination == "" {
 		view.Destination = "~/cloud/" + target
+	}
+	if microsoftPinComponent(p.Label) {
+		view.Folder = p.Label
 	}
 	jobErr, terminal := microsoftPinTerminalJob(job)
 	if view.Phase == "copying" && (job == nil || terminal) {
@@ -172,11 +182,13 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 	if !view.Uncertain && !errors.Is(err, unix.ENOENT) {
 		return view, err
 	}
+	if view.Phase == "stopping" && job == nil {
+		// A refused conflicting stop leaves the saved choice intact but
+		// deliberately does not execute it. The browser can retry it.
+		view.Issue = "pending"
+	}
 	if view.Archive || view.Phase == "published" || view.Phase == "stopping" {
-		view.Transaction, err = microsoftPinTransaction(state)
-		if err != nil {
-			return view, err
-		}
+		view.Transaction = p.Transaction
 	}
 	return view, nil
 }
@@ -207,9 +219,6 @@ func (c *Catalog) archiveMicrosoftPin(ctx context.Context, key, expected string)
 		return "", err
 	}
 	defer unix.Close(state)
-	if err := microsoftPinCheckTransaction(home, state, key, expected); err != nil {
-		return "", err
-	}
 	job := c.pinJobs[key]
 	view, err := microsoftPinReadLifecycle(key, home, state, job)
 	if err != nil {
@@ -217,6 +226,9 @@ func (c *Catalog) archiveMicrosoftPin(ctx context.Context, key, expected string)
 	}
 	if !view.Archive {
 		return "", errMicrosoftPinStopPending
+	}
+	if view.Transaction != expected {
+		return "", errMicrosoftPinChanged
 	}
 	base, err := microsoftPinDir(home, microsoftPinStateBase, 0o077)
 	if err != nil {

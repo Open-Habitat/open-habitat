@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"regexp"
 	"time"
 )
 
@@ -11,6 +12,8 @@ const (
 	microsoftPinChoiceTTL      = 5 * time.Minute
 	microsoftPinChoiceAccounts = 8
 )
+
+var microsoftPinToken = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // Only the presentation value may cross the browser boundary. Neither a
 // child's drive/item ID nor the private snapshot is a browser choice.
@@ -54,7 +57,8 @@ func (c *Catalog) quoteMicrosoftPin(ctx context.Context, key, choice string) (mi
 		c.write.Unlock()
 		return microsoftPinOffer{}, errMicrosoftPinChanged
 	}
-	b := page.targets[choice].binding
+	target := page.targets[choice]
+	b := target.binding
 	reservation, scan, done, err := c.beginMicrosoftPinQuote(ctx, key)
 	c.write.Unlock()
 	if err != nil {
@@ -62,6 +66,9 @@ func (c *Catalog) quoteMicrosoftPin(ctx context.Context, key, choice string) (mi
 	}
 	defer done()
 	q, err := m.microsoftPinQuote(scan, c.env, key, b.drive, b.folder, &b, c.pinPolicy)
+	if microsoftPinComponent(target.name) {
+		q.label = target.name
+	}
 	return c.finishMicrosoftPinChoice(ctx, key, reservation, q, err)
 }
 
@@ -82,6 +89,7 @@ func (c *Catalog) quoteMicrosoftPinChild(ctx context.Context, key, choice string
 			}
 			defer done()
 			q, err := m.microsoftPinQuoteChild(scan, c.env, current.quote, i, c.pinPolicy)
+			q.label = child.Name // a validated component from the quoted plan
 			return c.finishMicrosoftPinChoice(ctx, key, reservation, q, err)
 		}
 	}

@@ -28,11 +28,19 @@ type microsoftPinConfirmation struct {
 	HomeAccount, LocalAccount, Drive, Folder string
 	Fingerprint                              [sha256.Size]byte
 	Destination                              string `json:",omitempty"`
+	Label                                    string `json:",omitempty"`
+	// Keep consent tied to this confirmation even if a later pin uses the
+	// same account, cloud folder and local destination.
+	Transaction string
 }
 
 func microsoftPinConfirm(q microsoftPinQuote) microsoftPinConfirmation {
 	b := q.binding
-	return microsoftPinConfirmation{b.app, b.level, b.home, b.local, b.drive, b.folder, q.plan.fingerprint, q.destination}
+	return microsoftPinConfirmation{
+		App: b.app, Level: b.level, HomeAccount: b.home, LocalAccount: b.local,
+		Drive: b.drive, Folder: b.folder, Fingerprint: q.plan.fingerprint,
+		Destination: q.destination, Label: q.label, Transaction: microsoftPinChoiceToken(),
+	}
 }
 
 func (p microsoftPinConfirmation) binding() microsoftPinBinding {
@@ -55,7 +63,7 @@ func microsoftPinReadConfirmationAt(state int, name string) (microsoftPinConfirm
 	if err != nil {
 		return p, err
 	}
-	if len(data) > limit || decodeStrict(data, &p) != nil || p.Fingerprint == [sha256.Size]byte{} {
+	if len(data) > limit || decodeStrict(data, &p) != nil || p.Fingerprint == [sha256.Size]byte{} || !microsoftPinToken.MatchString(p.Transaction) {
 		return microsoftPinConfirmation{}, errMicrosoftPinLocal
 	}
 	return p, nil

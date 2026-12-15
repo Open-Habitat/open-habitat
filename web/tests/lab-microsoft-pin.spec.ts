@@ -113,6 +113,7 @@ for (const width of [1440, 390]) {
     await expect(state).toHaveText(fi ? "Ajan tasalla" : "Up to date", {
       timeout: 20_000,
     });
+    await expect(pin.getByText("Project files", { exact: true })).toBeVisible();
     await capture("status", '[data-testid="microsoft-pin"]');
     const path = (await (await page.request.get(target)).json()).result
       .destination;
@@ -120,6 +121,9 @@ for (const width of [1440, 390]) {
 
     await pin.getByRole("button", { name: fi ? "Lopeta…" : "Stop…" }).click();
     const stop = page.getByTestId("microsoft-pin-stop-dialog");
+    await expect(
+      stop.getByRole("heading", { name: "Project files" }),
+    ).toBeVisible();
     await expect(
       stop.getByRole("radio", {
         name: fi ? /Jätä tiedostot/ : /Keep the files/,

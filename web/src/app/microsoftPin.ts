@@ -25,7 +25,9 @@ export type PinStatus = {
     | "stopped"
     | "invalidated";
   destination?: string;
+  folder?: string;
   transaction?: string;
+  stop_mode?: StopMode;
   archive: boolean;
   uncertain: boolean;
   issue?: PinIssue;

@@ -61,6 +61,7 @@
         "phase": {"enum": ["none", "copying", "published", "waiting", "stopping", "retired", "stopped", "invalidated"]},
         "archive": {"type": "boolean"}, "uncertain": {"type": "boolean"}, "destination": {"$ref": "#/$defs/path"},
         "transaction": {"$ref": "#/$defs/token"},
+        "stop_mode": {"enum": ["keep", "remove"]}, "folder": {"type": "string", "minLength": 1, "maxLength": 255},
         "issue": {"$ref": "#/$defs/issue"}, "last_pass": {"type": "string", "format": "date-time"},
         "pending": {"$ref": "#/$defs/count"}, "separate": {"$ref": "#/$defs/count"}
       },

@@ -66,6 +66,7 @@ type microsoftPinQuote struct {
 	binding          microsoftPinBinding
 	plan             microsoftPinCopyPlan
 	destination      string // single component relative to ~/cloud
+	label            string // display only; never used to bind or locate the folder
 	room, additional uint64
 	fitting          []microsoftPinChildQuote // private IDs; browser choices must be resolved server-side
 }

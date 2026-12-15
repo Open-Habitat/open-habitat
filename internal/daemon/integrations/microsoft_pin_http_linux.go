@@ -5,13 +5,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"time"
 )
 
 const MicrosoftPinPath = "/api/v1/integrations/microsoft-pin"
-
-var microsoftPinToken = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 type microsoftPinRequest struct {
 	Account     string

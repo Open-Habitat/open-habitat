@@ -80,6 +80,17 @@ func microsoftPinWorkConfirmation(state int) (microsoftPinConfirmation, error) {
 	return p, err
 }
 
+// A stale browser command must not cancel the current job before the lease
+// changes hands. Recheck the confirmation again once the lease is ours.
+func microsoftPinStopTransaction(home int, key string) (microsoftPinConfirmation, error) {
+	state, err := microsoftPinStateDir(home, key, false)
+	if err != nil {
+		return microsoftPinConfirmation{}, err
+	}
+	defer unix.Close(state)
+	return microsoftPinWorkConfirmation(state)
+}
+
 // Stop uses the ordinary job's cancellation fence and lease, but takes over
 // only once the initial copy has been published. A failed stop never restarts
 // ordinary polling: the next attempt or daemon restart follows the recorded
@@ -98,9 +109,10 @@ func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode mic
 	if err != nil {
 		return err
 	}
-	if err := microsoftPinCheckTransaction(home, -1, account, expected); err != nil {
+	p, err := microsoftPinStopTransaction(home, account)
+	if err != nil || p.Transaction != expected {
 		unix.Close(home)
-		return err
+		return errMicrosoftPinChanged
 	}
 	state := -1
 	restore := true
@@ -120,16 +132,9 @@ func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode mic
 	if err != nil {
 		return err
 	}
-	if err := microsoftPinCheckTransaction(home, state, account, expected); err != nil {
-		return err
-	}
-	var retired unix.Stat_t
-	if !errors.Is(unix.Fstatat(state, microsoftPinRetired, &retired, unix.AT_SYMLINK_NOFOLLOW), unix.ENOENT) {
-		return errMicrosoftPinBinding
-	}
-	p, err := microsoftPinWorkConfirmation(state)
-	if err != nil {
-		return err
+	p, err = microsoftPinWorkConfirmation(state)
+	if err != nil || p.Transaction != expected {
+		return errMicrosoftPinChanged
 	}
 	prior, err := microsoftPinReadStop(state)
 	if err != nil {

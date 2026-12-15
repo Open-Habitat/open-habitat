@@ -23,9 +23,9 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	transaction, err := microsoftPinTransaction(state)
-	if err != nil {
-		t.Fatal(err)
+	transaction := p.Transaction
+	if transaction == microsoftPinConfirm(f.quote).Transaction {
+		t.Fatal("the same quote creates a fresh transaction")
 	}
 	if _, err := c.archiveMicrosoftPin(t.Context(), key, transaction); !errors.Is(err, errMicrosoftPinStopPending) {
 		t.Fatal("archive bypassed a held lease", err)
@@ -56,7 +56,14 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 	if err := unix.Renameat(state, microsoftPinConfirmed, state, microsoftPinDetached); err != nil {
 		t.Fatal(err)
 	}
-	if err := microsoftPinWriteStop(state, microsoftPinStopped, microsoftPinStopKeep); err != nil {
+	if err := microsoftPinWriteStop(state, microsoftPinStopping, microsoftPinStopKeep); err != nil {
+		t.Fatal(err)
+	}
+	paused, err := c.microsoftPinLifecycle(key)
+	if err != nil || paused.Phase != "stopping" || paused.Issue != "pending" || paused.StopMode != microsoftPinStopKeep || paused.Transaction != transaction {
+		t.Fatalf("detached stop without a worker: %+v, %v", paused, err)
+	}
+	if err := unix.Renameat(state, microsoftPinStopping, state, microsoftPinStopped); err != nil {
 		t.Fatal(err)
 	}
 	view, err := c.microsoftPinLifecycle(key)

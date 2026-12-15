@@ -16,10 +16,10 @@ import {
   type StopMode,
   writePin,
 } from "../app/microsoftPin";
-import { bytes } from "../app/storageQuota";
 import { formatNumber, useText } from "../i18n";
 import { microsoftPinText } from "../text/microsoftPin";
 import { ControlButton } from "./ControlElements";
+import { formatOfferSize as bytes } from "./FileOffer";
 import { Icon } from "./Icon";
 import { RadioGroup } from "./Primitives";
 import { ServiceFailureRow } from "./ServiceFailureRow";
@@ -27,7 +27,11 @@ import "./MicrosoftPin.css";
 
 type PinDialogIntent =
   | { kind: "add" }
-  | { kind: "stop" | "archive"; transaction: string; destination?: string };
+  | (({ kind: "stop"; mode?: StopMode } | { kind: "archive" }) & {
+      transaction: string;
+      destination?: string;
+      folder?: string;
+    });
 type Words = typeof microsoftPinText.fi;
 
 function pinError(error: unknown): PinIssue {
@@ -67,11 +71,13 @@ function pinState(words: Words, view?: PinStatus): string {
   if (view.phase === "published") {
     return view.last_pass &&
       view.pending === 0 &&
+      view.separate === 0 &&
       !view.issue &&
       !view.uncertain
       ? words.current
       : words.published;
   }
+  if (view.phase === "stopping" && view.issue) return words.stopPaused;
   return words[view.phase];
 }
 
@@ -134,6 +140,7 @@ export function MicrosoftPin({
       </span>
       <div className="ig-pin-main">
         <span className="ig-rn">{words.row}</span>
+        {view?.folder && <span className="ig-pin-path">{view.folder}</span>}
         <span
           className="ig-meta"
           role="status"
@@ -218,6 +225,8 @@ export function MicrosoftPin({
                         kind: "stop",
                         transaction: view.transaction,
                         destination: view.destination,
+                        folder: view.folder,
+                        mode: view.stop_mode,
                       });
                   }}
                   data-explain="microsoft-pin"
@@ -235,6 +244,7 @@ export function MicrosoftPin({
                       kind: "archive",
                       transaction: view.transaction,
                       destination: view.destination,
+                      folder: view.folder,
                     });
                 }}
                 data-explain="microsoft-pin"
@@ -285,7 +295,9 @@ function PinDialog({
   const [page, setPage] = useState<PinPage>();
   const [trail, setTrail] = useState<string[]>([]);
   const [offer, setOffer] = useState<{ name: string; quote: PinOffer }>();
-  const [mode, setMode] = useState<StopMode>("keep");
+  const [mode, setMode] = useState<StopMode>(
+    intent.kind === "stop" ? (intent.mode ?? "keep") : "keep",
+  );
   const [busy, setBusy] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [error, setError] = useState<PinIssue>();
@@ -539,6 +551,9 @@ function PinDialog({
         >
           <div className="ig-flow ig-pin-flow">
             <Heading slot="title">{title}</Heading>
+            {intent.kind !== "add" && intent.folder && (
+              <h3 className="ig-pin-path">{intent.folder}</h3>
+            )}
             {intent.kind !== "add" && intent.destination && (
               <code className="ig-pin-path">{intent.destination}</code>
             )}
@@ -587,7 +602,7 @@ function PinCost({
     <div className="ig-pin-cost" data-testid="microsoft-pin-cost">
       <p>
         <strong>{words.size(bytes(offer.bytes))}</strong> ·{" "}
-        {words.files(formatNumber(offer.files))}
+        {words.files(offer.files)}
       </p>
       <div className="ig-bar" role="img" aria-label={space}>
         <span
@@ -626,7 +641,7 @@ function PinCost({
                     </ControlButton>
                     <span className="ig-meta">
                       {words.size(bytes(child.bytes))} ·{" "}
-                      {words.files(formatNumber(child.files))}
+                      {words.files(child.files)}
                     </span>
                   </li>
                 ))}
