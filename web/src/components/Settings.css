@@ -67,6 +67,9 @@
   align-items: center;
   padding: var(--ah-s4) var(--ah-s5);
 }
+.s-row.ah-service-failure {
+  grid-template-columns: minmax(0, 1fr);
+}
 .s-lbl {
   display: flex;
   flex-direction: column;

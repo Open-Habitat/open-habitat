@@ -85,7 +85,40 @@ describe("published conversation stream", () => {
       provisionalItems(turn).flatMap((item) =>
         item.kind === "signal" ? [item.text] : [],
       ),
-    ).toEqual(["message_error", "auto_retry_start"]);
+    ).toEqual(["message_error"]);
+    expect(
+      provisionalItems(turn).filter((item) => item.kind === "model-retry"),
+    ).toHaveLength(1);
+    turn = applyTurnEvent(
+      turn,
+      parse(10, "pi.retry", { signal: "auto_retry_start" }),
+      agent,
+    ).turn;
+    expect(
+      provisionalItems(turn).filter((item) => item.kind === "model-retry"),
+    ).toHaveLength(1);
+    for (const [index, signal] of [
+      "agent_start",
+      "turn_start",
+      "agent_end",
+    ].entries()) {
+      turn = applyTurnEvent(
+        turn,
+        parse(11 + index, "pi.lifecycle", { signal }),
+        agent,
+      ).turn;
+      expect(
+        provisionalItems(turn).filter((item) => item.kind === "model-retry"),
+      ).toHaveLength(1);
+    }
+    turn = applyTurnEvent(
+      turn,
+      parse(14, "pi.retry", { signal: "auto_retry_end" }),
+      agent,
+    ).turn;
+    expect(
+      provisionalItems(turn).some((item) => item.kind === "model-retry"),
+    ).toBe(false);
   });
   it("keeps a compaction's markers when the answer before it is saved, and says them only as the compaction notice", () => {
     let turn = initialTurn(cursor(0));

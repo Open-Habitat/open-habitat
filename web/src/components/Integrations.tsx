@@ -8,6 +8,10 @@ import {
   Radio,
 } from "react-aria-components";
 import { Callout } from "./Callout";
+import {
+  ServiceFailureRow,
+  type ServiceFailureStatus,
+} from "./ServiceFailureRow";
 import { Surface } from "./Surface";
 import "./Integrations.css";
 import type { GiteaCheck, GiteaConnection } from "../app/gitea";
@@ -550,6 +554,44 @@ function SyncProgressStatus({ progress: p }: { progress: SyncProgress }) {
   );
 }
 
+function serviceFailureStatus(
+  service: Service,
+  checking: boolean,
+): ServiceFailureStatus | undefined {
+  if (checking || service.access === "none") return;
+  if (
+    service.failure &&
+    (alignmentHelp[service.failure] ||
+      failureHelp[service.failure] ||
+      service.failure === "quota_insufficient" ||
+      service.failure === "quota_unavailable" ||
+      service.failure === "all_changed")
+  )
+    return;
+  switch (service.state) {
+    case "sync_restarting":
+      return "handling";
+    case "sync_failed":
+      if (
+        service.failure === "remote_unreachable" ||
+        service.failure === "pass_failed"
+      )
+        return "handling";
+      if (
+        !service.failure ||
+        service.failure === "initial_sync_incomplete" ||
+        service.failure === "initial_sync_resume_failed"
+      )
+        return "waiting";
+      return;
+    case "login_expired":
+    case "credentials_rejected":
+      return "waiting";
+    case "unreachable":
+      return "info";
+  }
+}
+
 function ServiceStatus({
   service,
   checking,
@@ -611,6 +653,28 @@ function ServiceStatus({
             : renewing
               ? txt.signIn.renewsState
               : stateText[service.state];
+  const status = serviceFailureStatus(service, checking);
+  if (status) {
+    return (
+      <ServiceFailureRow
+        data-testid="integration-service-state"
+        data-state={service.state}
+        data-failure={service.failure}
+        status={status}
+        message={text}
+        detail={
+          service.state === "sync_failed"
+            ? service.failure === "initial_sync_incomplete" ||
+              service.failure === "initial_sync_resume_failed"
+              ? txt.initialHelp
+              : !service.failure
+                ? txt.retryHelp
+                : failureHelp[service.failure]
+            : undefined
+        }
+      />
+    );
+  }
   return (
     <span
       data-testid="integration-service-state"
@@ -785,18 +849,17 @@ export function AccountCard({
         </ControlButton>
       </div>
       {unavailable ? (
-        <p
-          className="ig-notice"
-          role="status"
+        <ServiceFailureRow
+          className="ig-service-notice"
+          announce="status"
           data-testid="integration-account-unavailable"
-        >
-          <Icon name="warning" />
-          <span>
-            {unavailable === "app_credentials_required"
+          status="info"
+          message={
+            unavailable === "app_credentials_required"
               ? txt.appCredentialsMissing(copy.name)
-              : txt.toolMissing(copy.name)}
-          </span>
-        </p>
+              : txt.toolMissing(copy.name)
+          }
+        />
       ) : null}
       {(() => {
         const reason = account.services.find(
@@ -823,7 +886,11 @@ export function AccountCard({
         <div
           data-testid={`integration-service-${s.id}`}
           data-access={s.access}
-          className="ig-svc"
+          className={
+            serviceFailureStatus(s, checking)
+              ? "ig-svc ig-svc-failure"
+              : "ig-svc"
+          }
           key={s.id}
         >
           <span className="ig-ic sm">
@@ -848,12 +915,14 @@ export function AccountCard({
                 {txt.stopSync}
               </ControlButton>
             )}
-            {(s.state === "sync_restarting" || s.state === "sync_failed") &&
+            {!serviceFailureStatus(s, checking) &&
+              (s.state === "sync_restarting" || s.state === "sync_failed") &&
               s.failure &&
               failureHelp[s.failure] && (
                 <span className="ig-meta">{failureHelp[s.failure]}</span>
               )}
-            {s.state === "sync_failed" &&
+            {!serviceFailureStatus(s, checking) &&
+              s.state === "sync_failed" &&
               !failureHelp[s.failure ?? "pass_failed"] && (
                 <span className="ig-meta">
                   {s.failure === "initial_sync_incomplete" ||
@@ -987,7 +1056,11 @@ export function AppleCard({
         return (
           <div
             data-testid={`integration-service-${service}`}
-            className="ig-svc"
+            className={
+              serviceFailureStatus(s, checking)
+                ? "ig-svc ig-svc-failure"
+                : "ig-svc"
+            }
             key={`${a.provider}:${a.address}`}
           >
             <span className="ig-ic sm">
@@ -1498,7 +1571,13 @@ export type ConnectStage =
   | { stage: "organisation" }
   /** account is set when the person changes an existing account's level. */
   | { stage: "intro"; account?: Account }
-  | { stage: "password"; relogin?: string; error?: string; busy?: boolean }
+  | {
+      stage: "password";
+      relogin?: string;
+      error?: string;
+      unreachable?: boolean;
+      busy?: boolean;
+    }
   | {
       stage: "login";
       view: LoginView;
@@ -2479,21 +2558,18 @@ function FailedStep({
       );
     case "final_sync_failed":
       return (
-        <>
-          <p
-            className="ig-result bad"
-            role="alert"
-            data-testid="integration-final-sync-failed"
-          >
-            <Icon name="warning" />
-            <span>
-              <b>{txt.levelNotChanged}</b>{" "}
-              {txt.finalSyncFailed(view.provider === "google")}
-            </span>
-          </p>
-          <p className="ig-p">{txt.checkFiles}</p>
-          {restart}
-        </>
+        <ServiceFailureRow
+          announce="alert"
+          data-testid="integration-final-sync-failed"
+          status="info"
+          message={txt.levelNotChanged}
+          detail={
+            <>
+              {txt.finalSyncFailed(view.provider === "google")} {txt.checkFiles}
+            </>
+          }
+          action={restart}
+        />
       );
     case "permission_refused":
       if (hasApprovalHelp(view.provider))
@@ -2532,18 +2608,14 @@ function FailedStep({
       );
     case "revoke_failed":
       return (
-        <>
-          <p
-            className="ig-result bad"
-            role="alert"
-            data-testid="integration-revoke-failed"
-          >
-            <Icon name="warning" />
-            <span>{txt.revokeFailed(copy.gen)}</span>
-          </p>
-          <p className="ig-p">{txt.tryLater}</p>
-          {restart}
-        </>
+        <ServiceFailureRow
+          announce="alert"
+          data-testid="integration-revoke-failed"
+          status="info"
+          message={txt.revokeFailed(copy.gen)}
+          detail={txt.tryLater}
+          action={restart}
+        />
       );
     case "device_code_blocked":
       return (
@@ -2577,17 +2649,13 @@ function FailedStep({
       );
     case "authorization_unavailable":
       return (
-        <>
-          <p
-            className="ig-result bad"
-            role="alert"
-            data-testid="integration-authorization-unavailable"
-          >
-            <Icon name="warning" />
-            <span>{txt.authorizationUnavailable(copy.gen)}</span>
-          </p>
-          {restart}
-        </>
+        <ServiceFailureRow
+          announce="alert"
+          data-testid="integration-authorization-unavailable"
+          status="waiting"
+          message={txt.authorizationUnavailable(copy.gen)}
+          action={restart}
+        />
       );
     case "redirect_rejected":
       return (
@@ -2649,6 +2717,7 @@ function PasswordForm({
   provider,
   relogin,
   error,
+  unreachable,
   busy,
   onSubmit,
   onCancel,
@@ -2656,6 +2725,7 @@ function PasswordForm({
   provider: ProviderId;
   relogin?: string;
   error?: string;
+  unreachable?: boolean;
   busy?: boolean;
   onSubmit: (account: PasswordAccount) => void;
   onCancel: () => void;
@@ -2825,7 +2895,9 @@ function PasswordForm({
         value={a.password}
         onChange={(v) => set({ password: v })}
       />
-      {error ? (
+      {error && unreachable ? (
+        <ServiceFailureRow status="waiting" announce="alert" message={error} />
+      ) : error ? (
         <p className="ig-err" role="alert">
           <Icon name="warning" />
           <span>{error}</span>
@@ -3399,6 +3471,7 @@ export function ConnectDialog({
           provider={provider.id}
           relogin={stage.relogin}
           error={stage.error}
+          unreachable={stage.unreachable}
           busy={stage.busy}
           onSubmit={onPassword}
           onCancel={onClose}
@@ -3407,12 +3480,11 @@ export function ConnectDialog({
       break;
     case "uncertain":
       body = (
-        <>
-          <p className="ig-result bad" role="alert">
-            <Icon name="warning" />
-            <span>{txt.uncertain}</span>
-          </p>
-          <div className="ig-row">
+        <ServiceFailureRow
+          status="uncertain"
+          announce="alert"
+          message={txt.uncertain}
+          action={
             <ControlButton
               data-testid="dialog-close"
               size="page"
@@ -3421,8 +3493,8 @@ export function ConnectDialog({
             >
               {txt.close}
             </ControlButton>
-          </div>
-        </>
+          }
+        />
       );
       break;
     case "connected": {

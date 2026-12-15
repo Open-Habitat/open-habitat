@@ -233,6 +233,18 @@
   gap: 2px;
   text-align: right;
 }
+.ig-svc-failure {
+  flex-wrap: wrap;
+}
+.ig-svc-failure .ig-sv {
+  flex-basis: 100%;
+  align-items: stretch;
+  margin-inline-start: 0;
+  text-align: start;
+}
+.ig-service-notice {
+  padding-inline: var(--ah-s5);
+}
 .ig-another {
   display: flex;
 }

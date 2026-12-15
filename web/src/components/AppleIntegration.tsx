@@ -17,6 +17,7 @@ import { ControlButton, ExternalLink } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
 import { ProviderMark, serviceName } from "./Integrations";
 import { Checkbox, TextField } from "./Primitives";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 
 const txt = liveText(appleText);
 
@@ -42,6 +43,7 @@ export type AppleStage =
       stage: "steps";
       busy?: boolean;
       error?: string;
+      unreachable?: boolean;
       /** Adding services: the stored password did not work, so ask. */
       askPassword?: boolean;
     }
@@ -314,10 +316,19 @@ export function AppleGuide({
           )}
         </p>
         {stage.stage === "steps" && stage.error ? (
-          <p className="ig-err" role="alert" data-testid="apple-error">
-            <Icon name="warning" />
-            <span>{stage.error}</span>
-          </p>
+          stage.unreachable ? (
+            <ServiceFailureRow
+              status="info"
+              announce="alert"
+              data-testid="apple-error"
+              message={stage.error}
+            />
+          ) : (
+            <p className="ig-err" role="alert" data-testid="apple-error">
+              <Icon name="warning" />
+              <span>{stage.error}</span>
+            </p>
+          )
         ) : null}
         <button type="submit" hidden />
       </form>
@@ -327,10 +338,11 @@ export function AppleGuide({
   let foot: ReactNode;
   if (stage.stage === "uncertain") {
     content = (
-      <p className="ig-result bad" role="alert">
-        <Icon name="warning" />
-        <span>{txt.uncertain}</span>
-      </p>
+      <ServiceFailureRow
+        status="uncertain"
+        announce="alert"
+        message={txt.uncertain}
+      />
     );
     foot = (
       <ControlButton
@@ -365,16 +377,24 @@ export function AppleGuide({
                 </span>
                 <div>
                   <b>{serviceName("apple", s)}</b>
-                  {ok ? null : (
+                  {ok ? null : failure === "server_unreachable" ? (
+                    <ServiceFailureRow
+                      status="info"
+                      message={failureText[failure]}
+                      detail={txt.notConnected}
+                    />
+                  ) : (
                     <span className="ig-meta">
                       {failureText[failure ?? ""] ?? txt.notConnectedRetry}
                     </span>
                   )}
                 </div>
-                <span className={`ig-st ${ok ? "ok" : "warn"}`}>
-                  <Icon name={ok ? "check" : "warning"} />
-                  {ok ? txt.works : txt.notConnected}
-                </span>
+                {failure !== "server_unreachable" || ok ? (
+                  <span className={`ig-st ${ok ? "ok" : "warn"}`}>
+                    <Icon name={ok ? "check" : "warning"} />
+                    {ok ? txt.works : txt.notConnected}
+                  </span>
+                ) : null}
               </li>
             );
           })}

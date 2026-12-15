@@ -195,7 +195,7 @@ export function AISignInProvider({
   );
 }
 
-/** The warning above the composer: the GitHub warning's shape. */
+/** The repair stays in the composer notice stack until this route works again. */
 export function AISignInWarning({
   provider,
   onFix,
@@ -209,9 +209,8 @@ export function AISignInWarning({
       data-testid="ai-sign-in-warning"
       data-state={provider}
       tone="danger"
-      icon="warning"
+      serviceStatus="waiting"
       title={s.title}
-      short={s.short}
       actions={
         <ControlButton
           data-testid="ai-sign-in-fix"

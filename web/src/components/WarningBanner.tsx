@@ -2,6 +2,10 @@ import type { ReactNode } from "react";
 import { Callout, type CalloutTone } from "./Callout";
 import type { IconName } from "./Icon";
 import { type NoticeLifetime, NoticePlacement } from "./NoticeStack";
+import {
+  ServiceFailureRow,
+  type ServiceFailureStatus,
+} from "./ServiceFailureRow";
 import "./WarningBanner.css";
 
 /** The common warning (Jari 28.10.2026, proto-github-connection-warning
@@ -45,6 +49,7 @@ export function WarningBanner({
   placement = "inline",
   subject,
   lifetime,
+  serviceStatus,
 }: WarningBannerProps) {
   const banner = {
     "data-testid": testId,
@@ -57,6 +62,7 @@ export function WarningBanner({
     actions,
     icon,
     placement,
+    serviceStatus,
   };
   return (
     <NoticePlacement
@@ -86,6 +92,7 @@ export type WarningBannerProps = {
   placement?: "inline" | "page";
   subject?: string;
   lifetime?: NoticeLifetime;
+  serviceStatus?: ServiceFailureStatus;
 };
 
 export function WarningBannerView({
@@ -99,7 +106,22 @@ export function WarningBannerView({
   actions,
   icon,
   placement = "inline",
+  serviceStatus,
 }: WarningBannerProps) {
+  if (serviceStatus) {
+    return (
+      <ServiceFailureRow
+        data-testid={testId}
+        data-state={state}
+        data-reason={reason}
+        status={serviceStatus}
+        announce={tone === "danger" ? "alert" : "status"}
+        message={title}
+        detail={children}
+        action={actions}
+      />
+    );
+  }
   return (
     <Callout
       data-testid={testId}

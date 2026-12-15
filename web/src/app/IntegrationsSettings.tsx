@@ -22,6 +22,7 @@ import {
   RemoveDialog,
   severalOrganisations,
 } from "../components/Integrations";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { liveText } from "../i18n";
 import { integrationsSettingsText } from "../text/integrationsSettings";
 import { useExperimentalFeature } from "./accountPreferences";
@@ -182,7 +183,12 @@ export function IntegrationsSettings({
     busy?: boolean;
     error?: string;
   }>();
-  const [notice, setNotice] = useState("");
+  const [notice, updateNotice] = useState<{
+    message: string;
+    uncertain?: boolean;
+  }>({ message: "" });
+  const setNotice = (message: string, uncertain = false) =>
+    updateNotice({ message, uncertain });
   const [apple, setApple] = useState<{ mode: AppleMode; stage: AppleStage }>();
   const [appleRemoving, setAppleRemoving] = useState<{
     appleId: string;
@@ -547,7 +553,13 @@ export function IntegrationsSettings({
       });
     } catch (e) {
       const text = refusalText(e);
-      if (text) setStage({ stage: "password", relogin, error: text });
+      if (text)
+        setStage({
+          stage: "password",
+          relogin,
+          error: text,
+          unreachable: e instanceof Refused && e.code === "server_unreachable",
+        });
       else setStage({ stage: "uncertain" });
     }
   };
@@ -647,6 +659,7 @@ export function IntegrationsSettings({
           stage: "steps",
           askPassword: askPassword || reuse !== undefined,
           error: reuse ?? appleRefusals[e.code] ?? refusalText(e),
+          unreachable: e.code === "server_unreachable",
         },
       });
     }
@@ -676,7 +689,7 @@ export function IntegrationsSettings({
         if (e instanceof Refused && e.code === "account_missing") void load();
       } else {
         setAppleRemoving(undefined);
-        setNotice(txt.removeUncertain);
+        setNotice(txt.removeUncertain, true);
         void load();
       }
     }
@@ -727,7 +740,7 @@ export function IntegrationsSettings({
       void controlLogin(csrf, { action: "cancel", attempt_id: v.attempt_id })
         .catch((e) => {
           if (!(e instanceof Refused) && alive.current)
-            setNotice(txt.cancelUncertain);
+            setNotice(txt.cancelUncertain, true);
         })
         .finally(() => void load());
       return;
@@ -755,7 +768,7 @@ export function IntegrationsSettings({
       });
       setNotice(txt.stopping);
     } catch {
-      setNotice(txt.stopUncertain);
+      setNotice(txt.stopUncertain, true);
     }
     void load();
   };
@@ -798,7 +811,7 @@ export function IntegrationsSettings({
         if (e instanceof Refused && e.code === "account_missing") void load();
       } else {
         setRemoving(undefined);
-        setNotice(txt.removeUncertain);
+        setNotice(txt.removeUncertain, true);
         void load();
       }
     }
@@ -930,7 +943,11 @@ export function IntegrationsSettings({
     !hidden(id) && (!only || only.includes(id)) && !except?.includes(id);
   if (!list)
     return failed ? (
-      <p role="alert">{txt.listFailed}</p>
+      <ServiceFailureRow
+        status="info"
+        announce="alert"
+        message={txt.listFailed}
+      />
     ) : (
       <p data-testid="integrations-loading" className="ig-wait" role="status">
         <span className="ig-spin" aria-hidden="true" />
@@ -939,12 +956,21 @@ export function IntegrationsSettings({
     );
   return (
     <>
-      {notice ? (
+      {notice.uncertain ? (
+        <ServiceFailureRow
+          status="uncertain"
+          announce="status"
+          data-testid="integration-removal-result"
+          message={notice.message}
+        />
+      ) : notice.message ? (
         <p data-testid="integration-removal-result" role="status">
-          {notice}
+          {notice.message}
         </p>
       ) : null}
-      {failed ? <p role="alert">{txt.stale}</p> : null}
+      {failed ? (
+        <ServiceFailureRow status="info" announce="alert" message={txt.stale} />
+      ) : null}
       <IntegrationsOverview
         compact={compact}
         webSearch={search}

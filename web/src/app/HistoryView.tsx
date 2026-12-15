@@ -57,6 +57,7 @@ import { SentQuote } from "../components/ReplyQuote";
 import { RestartNoticeMarker } from "../components/RestartNotice";
 import { RewindMenu } from "../components/Rewind";
 import { WakeLineMarker } from "../components/ScheduledWake";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { SessionSettingsRow } from "../components/SessionSettingsRow";
 import { SkillInvocation } from "../components/SkillInvocation";
 import { UpgradeNoticeLine } from "../components/UpgradeNotice";
@@ -137,6 +138,20 @@ export function failedTurnLine(entry: HistoryEntry): string | undefined {
   if (entry.refused_by) return refusedTurnLine(entry.refused_by);
   return entry.turn_failure ? txt.turnFailures[entry.turn_failure] : undefined;
 }
+function TurnFailureLine({
+  entry,
+  message,
+}: {
+  entry: HistoryEntry;
+  message: string;
+}) {
+  const line = <span data-testid="turn-short">{message}</span>;
+  return entry.turn_failure === "provider_transcript_damaged" ? (
+    <div className="ah-turn-short">{line}</div>
+  ) : (
+    <ServiceFailureRow status="info" message={line} />
+  );
+}
 const modelTxt = liveText(modelsText);
 
 export function ProviderLimitNotice({
@@ -164,11 +179,11 @@ export function ProviderLimitNotice({
     );
   }
   return (
-    <InlineNotice
+    <ServiceFailureRow
       data-testid="provider-limit"
-      title={route ? txt.providerLimit(route) : txt.unknownProviderLimit}
-      description={providerLimitResetDescription(limit)}
-      tone="warning"
+      status="info"
+      message={route ? txt.providerLimit(route) : txt.unknownProviderLimit}
+      detail={providerLimitResetDescription(limit)}
     />
   );
 }
@@ -1068,9 +1083,10 @@ export function Entry({
         >
           {entry.stop_reason === "error" &&
           (entry.refused_by || entry.turn_failure) ? (
-            <p className="ah-turn-short" data-testid="turn-short">
-              {failedTurnLine(entry)}
-            </p>
+            <TurnFailureLine
+              entry={entry}
+              message={failedTurnLine(entry) ?? ""}
+            />
           ) : entry.blocks ? (
             <OrderedBlocks
               blocks={entry.blocks}
@@ -1086,6 +1102,12 @@ export function Entry({
             <Markdown text={content.text} />
           )}
         </AssistantMessage>
+      ) : null}
+      {entry.kind === "assistant" &&
+      entry.stop_reason === "error" &&
+      !failedTurnLine(entry) &&
+      (!entry.provider_limit || entry.provider_limit.warning) ? (
+        <ServiceFailureRow status="info" message={txt.unclassifiedFailure} />
       ) : null}
       {entry.provider_limit ? (
         <ProviderLimitNotice limit={entry.provider_limit} />
@@ -1701,6 +1723,23 @@ export function prepareSavedTimeline(
           ]
         : [],
     );
+    if (
+      lastEntry.stop_reason === "error" &&
+      !failure &&
+      // A limit retired by a successful retry is not an unclassified error.
+      !superseded.has(lastEntry.entry_key) &&
+      !group.some(
+        (entry) => entry.provider_limit && !entry.provider_limit.warning,
+      )
+    ) {
+      notices.push({
+        kind: "notice",
+        key: `${lastEntry.entry_key}:failure`,
+        node: (
+          <ServiceFailureRow status="info" message={txt.unclassifiedFailure} />
+        ),
+      });
+    }
     const row = (live?: LiveTurnInput): (typeof items)[number] => ({
       id,
       kind: "assistant",
@@ -1714,7 +1753,11 @@ export function prepareSavedTimeline(
         <AgentTurn
           startedAt={startedAt}
           failed={group.at(-1)?.stop_reason === "error"}
-          failure={failure}
+          failure={
+            failure ? (
+              <TurnFailureLine entry={lastEntry} message={failure} />
+            ) : undefined
+          }
           stopped={
             group.at(-1)?.stop_reason === "aborted"
               ? {

@@ -378,12 +378,6 @@
 }
 
 /* ---- The synced folder ---- */
-.ar-files-failed {
-  display: grid;
-  justify-items: start;
-  gap: var(--ah-s1);
-  margin-bottom: var(--ah-s1);
-}
 .ar-files {
   display: grid;
   gap: var(--ah-s1);

@@ -6,6 +6,7 @@ import { recapCardText } from "../text/recapCard";
 import { ControlButton, controlClassName } from "./ControlElements";
 import { Icon } from "./Icon";
 import { TooltipLink } from "./QuickTooltip";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { Surface } from "./Surface";
 
 const txt = liveText(recapCardText);
@@ -181,22 +182,35 @@ export function RecapCard({
         </p>
       )}
       {failed ? (
-        <p
-          className="ah-inline-error"
-          role="alert"
+        <ServiceFailureRow
+          announce="alert"
           data-testid="recap-failure"
           data-reason={
             error && !unverifiable && !uncertain ? failure : undefined
           }
-        >
-          {unverifiable
-            ? txt.unverifiable
-            : uncertain
-              ? txt.uncertain
-              : failure === "model_interactive_only"
-                ? txt.failures[failure]
-                : `${txt.failed}${failure ? ` ${txt.failures[failure]}` : ""} ${failure === "model_timeout" ? txt.timeoutAction : txt.retry}`}
-        </p>
+          status={
+            uncertain || failure === "outcome_unknown" ? "uncertain" : "info"
+          }
+          message={
+            unverifiable
+              ? txt.unverifiable
+              : uncertain
+                ? txt.uncertain
+                : failure
+                  ? txt.failures[failure]
+                  : txt.failed
+          }
+          detail={
+            unverifiable ||
+            uncertain ||
+            failure === "model_interactive_only" ||
+            failure === "outcome_unknown"
+              ? undefined
+              : failure === "model_timeout"
+                ? txt.timeoutAction
+                : txt.retry
+          }
+        />
       ) : null}
     </Surface>
   );

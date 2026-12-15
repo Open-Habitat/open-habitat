@@ -584,6 +584,9 @@ export function provisionalItems(turn: LiveTurn) {
           "compaction_end",
           // A stop is not a failure; the stopped turn's own mark says it.
           "message_aborted",
+          // Only the active retry has a user-facing row; these are not history.
+          "auto_retry_start",
+          "auto_retry_end",
         ].includes(signal)
       )
         items.push({
@@ -635,6 +638,24 @@ export function provisionalItems(turn: LiveTurn) {
         item.timing = turn.finishedTools?.get(key);
       }
     }
+  }
+  // A retry starts a new native agent/turn inside the same unsettled run.
+  // Neither that start nor an agent_end that will retry ends the episode.
+  const retryBoundary = turn.fragments.findLast(
+    (event) =>
+      (event.kind === "pi.lifecycle" &&
+        (event.payload.signal === "agent_settled" ||
+          event.payload.signal === "message_aborted")) ||
+      (event.kind === "pi.retry" &&
+        ["auto_retry_start", "auto_retry_end"].includes(
+          event.payload.signal as string,
+        )),
+  );
+  if (
+    retryBoundary?.kind === "pi.retry" &&
+    retryBoundary.payload.signal === "auto_retry_start"
+  ) {
+    items.push({ id: "live-model-retry", kind: "model-retry", text: "" });
   }
   return items.filter((item) => item.kind !== "hidden");
 }

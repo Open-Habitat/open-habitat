@@ -6,6 +6,7 @@ import {
   ServerIntegrations,
 } from "../components/ServerIntegrations";
 import { SectionCard } from "../components/ServerSection";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { liveText } from "../i18n";
 import { serverIntegrationsText } from "../text/serverIntegrations";
 import {
@@ -162,12 +163,17 @@ export function ServerIntegrationsSettings({ csrf }: { csrf?: string }) {
     return (
       <SectionCard>
         {failed ? (
-          <div className="s-row" role="alert">
-            {txt.loadFailed}
-            <ControlButton size="row" onPress={() => void reload()}>
-              {txt.reload}
-            </ControlButton>
-          </div>
+          <ServiceFailureRow
+            className="s-row"
+            status="info"
+            announce="alert"
+            message={txt.loadFailed}
+            action={
+              <ControlButton size="row" onPress={() => void reload()}>
+                {txt.reload}
+              </ControlButton>
+            }
+          />
         ) : (
           <p className="s-row">{txt.loading}</p>
         )}
@@ -192,17 +198,26 @@ export function ServerIntegrationsSettings({ csrf }: { csrf?: string }) {
       searchRows={<SiteSearchRows csrf={csrf} />}
     >
       {failed && (
-        <div className="s-row" role="alert">
-          {txt.refreshFailed}
-          <ControlButton size="row" onPress={() => void reload()}>
-            {txt.reload}
-          </ControlButton>
-        </div>
+        <ServiceFailureRow
+          className="s-row"
+          status="info"
+          announce="alert"
+          message={txt.refreshFailed}
+          action={
+            <ControlButton size="row" onPress={() => void reload()}>
+              {txt.reload}
+            </ControlButton>
+          }
+        />
       )}
       {catalogFailed && (
-        <p className="s-row" role="status" data-testid="si-catalog-unknown">
-          {txt.catalogFailed}
-        </p>
+        <ServiceFailureRow
+          className="s-row"
+          status="info"
+          announce="status"
+          data-testid="si-catalog-unknown"
+          message={txt.catalogFailed}
+        />
       )}
     </ServerIntegrations>
   );

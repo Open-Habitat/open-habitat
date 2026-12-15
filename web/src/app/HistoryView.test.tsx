@@ -1339,14 +1339,37 @@ it("reconciles an older quota notice when the retry reply arrives separately", (
     show([
       unrelated,
       failed,
+      { ...entry, entry_key: "next-prompt", kind: "user" },
       { ...reply, provider_limit_supersedes: ["attempt"] },
     ]),
   );
   expect(screen.getAllByTestId("provider-limit")).toHaveLength(1);
+  expect(screen.queryByText("Vuoro päättyi virheeseen.")).toBeNull();
   expect(screen.getByText("Recovered.")).toBeTruthy();
   // Rewinding off the recovery (or viewing an unrelated branch) restores it.
   view.rerender(show([unrelated, failed]));
   expect(screen.getAllByTestId("provider-limit")).toHaveLength(2);
+});
+
+it("describes an unclassified failure without hiding the partial reply or offering replay", () => {
+  const failed: HistoryEntry = {
+    ...entry,
+    kind: "assistant",
+    stop_reason: "error",
+    content: {
+      media_type: "text/plain",
+      text: "A partial answer.",
+      complete: true,
+    },
+  };
+  render(
+    timelineItems([failed]).map((item) => (
+      <div key={item.id}>{item.content}</div>
+    )),
+  );
+  expect(screen.getByText("A partial answer.")).toBeTruthy();
+  expect(screen.getByText("Vuoro päättyi virheeseen.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Yritä uudelleen/ })).toBeNull();
 });
 
 it("shows sign-in guidance even for an empty ChatGPT reply", () => {

@@ -598,11 +598,7 @@ export function AgentTurn({
           className="ah-turn-reply"
         >
           <AssistantMessage streamState="failed" onCopy={() => {}}>
-            {failure ? (
-              <p className="ah-turn-short" data-testid="turn-short">
-                {failure}
-              </p>
-            ) : null}
+            {failure}
           </AssistantMessage>
         </div>
       ) : null}

@@ -94,7 +94,13 @@ test("@ai-sign-in an expired Claude sign-in is repaired in the window and the wa
   );
   await expect(page.locator("main")).not.toContainText("OAuth session");
   const warning = page.getByTestId("ai-sign-in-warning");
+  await expect(warning).toHaveAttribute("data-service-status", "waiting");
+  await expect(warning).toContainText("Odottaa sinua");
   await expect(warning).toContainText("Claude-kirjautuminen on vanhentunut");
+  const rowBox = await warning.boundingBox();
+  const buttonBox = await warning.getByTestId("ai-sign-in-fix").boundingBox();
+  if (!rowBox || !buttonBox) throw new Error("Missing sign-in action geometry");
+  expect(buttonBox.x + buttonBox.width).toBeCloseTo(rowBox.x + rowBox.width, 0);
   await expect(page.getByTestId("message-input")).toHaveValue("Kirjaa tunnit.");
   await expect(page.getByTestId("composer-waiting")).toContainText(
     "lähtee itse heti, kun olet kirjautunut",

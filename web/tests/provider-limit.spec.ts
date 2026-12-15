@@ -78,6 +78,8 @@ for (const width of [1440, 320]) {
       const reply = turn.locator('[data-reply-role="failed"] > .ah-message');
       const warning = turn.getByTestId("provider-limit");
       await expect(reply).toBeVisible();
+      await expect(warning).toHaveAttribute("data-service-status", "info");
+      await expect(warning).toContainText("Tiedoksi");
       await expect(warning).toContainText("Käyttöraja täyttyi: Claude-tilaus");
       await expect(warning).toContainText(
         "klo 16.00. Päivämäärä ja aikavyöhyke eivät ole tiedossa.",
@@ -95,12 +97,14 @@ for (const width of [1440, 320]) {
       expect(
         await warning.evaluate((element) => element.scrollWidth),
       ).toBeLessThanOrEqual(Math.ceil(notice.width));
-      const titleLines = await warning.locator("strong").evaluate((title) => {
-        const range = document.createRange();
-        range.selectNodeContents(title);
-        return range.getClientRects().length;
-      });
-      expect(titleLines).toBeLessThanOrEqual(width === 320 ? 3 : 1);
+      const word = await warning.getByText("Tiedoksi").boundingBox();
+      const message = await warning
+        .locator(".ah-service-failure-text")
+        .boundingBox();
+      if (!word || !message)
+        throw new Error("Missing status or message geometry");
+      if (width === 320) expect(message.y).toBeGreaterThan(word.y);
+      else expect(message.x).toBeGreaterThan(word.x + word.width);
     };
     await verify();
     await page.reload();

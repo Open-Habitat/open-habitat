@@ -84,6 +84,7 @@ import {
   type ReplyOffer,
 } from "../components/ReplyQuote";
 import { RestCard } from "../components/RestartNotice";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { SpinoffContext } from "../components/Spinoffs";
 import { goalRequest } from "../components/StartHere";
 import { WarningBanner } from "../components/WarningBanner";
@@ -2405,6 +2406,10 @@ function BrowserConversationContent({
       bash.state === "running" ||
       (bashOutput !== "" &&
         (bash.state === "finished" || bash.state === "cancelled")));
+  const liveWorking = !!(
+    current?.run_active ??
+    (current?.state === "working" || current?.state === "accepted")
+  );
   // A message whose tool call was saved was saved whole. Don't show its
   // streamed text and reasoning again while the native turn is still live.
   const provisional = useMemo(() => {
@@ -2423,6 +2428,7 @@ function BrowserConversationContent({
     );
     return liveItems.filter(
       (item, index) =>
+        !(item.kind === "model-retry" && (!liveWorking || statusStale)) &&
         !(item.entryKey && savedWarnings.has(item.entryKey)) &&
         !(showRun && item.kind === "bash") &&
         !(item.kind === "tool" && item.callId && savedCalls.has(item.callId)) &&
@@ -2431,7 +2437,7 @@ function BrowserConversationContent({
           (item.kind === "assistant" || item.kind === "thinking")
         ),
     );
-  }, [entries, liveItems, showRun]);
+  }, [entries, liveItems, showRun, liveWorking, statusStale]);
   const [clockNow, setClockNow] = useState(() => Date.now());
   useEffect(() => {
     if (
@@ -2453,10 +2459,6 @@ function BrowserConversationContent({
   if (fallbackClock.current.key !== turnClockKey)
     fallbackClock.current = { key: turnClockKey, at: Date.now() };
   const nativeStart = started ? Date.parse(started.emitted_at) : NaN;
-  const liveWorking = !!(
-    current?.run_active ??
-    (current?.state === "working" || current?.state === "accepted")
-  );
   const elapsed =
     provisional.length || liveWorking
       ? Math.max(
@@ -2609,6 +2611,12 @@ function BrowserConversationContent({
             <summary>{txt.bashRunning}</summary>
             <pre>{item.text}</pre>
           </details>
+        ) : item.kind === "model-retry" ? (
+          <ServiceFailureRow
+            status="handling"
+            message={txt.modelRetry}
+            announce="status"
+          />
         ) : item.kind === "provider-limit" ? (
           item.providerLimit ? (
             <ProviderLimitNotice limit={item.providerLimit} />
@@ -2671,7 +2679,10 @@ function BrowserConversationContent({
                         }
                       : {
                           kind:
-                            item.kind === "provider-limit" ? "notice" : "other",
+                            item.kind === "provider-limit" ||
+                            item.kind === "model-retry"
+                              ? "notice"
+                              : "other",
                           key: item.id,
                           node: liveNode(item),
                         },

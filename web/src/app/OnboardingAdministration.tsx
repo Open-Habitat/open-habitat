@@ -19,6 +19,7 @@ import {
   exactName,
   type Since,
 } from "../components/repoCatalog";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { Surface } from "../components/Surface";
 import { liveText } from "../i18n";
 import { onboardingSettingsText } from "../text/onboardingSettings";
@@ -426,15 +427,20 @@ export function OnboardingAdministration({
   if (loadError)
     return (
       <Surface pad="none" divided className="s-card">
-        <div className="s-row" role="alert">
-          {txt.loadFailed}
-          <ControlButton
-            size="row"
-            onPress={() => void load().catch(() => setLoadError(true))}
-          >
-            {txt.reload}
-          </ControlButton>
-        </div>
+        <ServiceFailureRow
+          className="s-row"
+          status="info"
+          announce="alert"
+          message={txt.loadFailed}
+          action={
+            <ControlButton
+              size="row"
+              onPress={() => void load().catch(() => setLoadError(true))}
+            >
+              {txt.reload}
+            </ControlButton>
+          }
+        />
       </Surface>
     );
   if (!doc) return <p role="status">{txt.loading}</p>;

@@ -1,0 +1,59 @@
+.ah-service-failure {
+  container: service-failure / inline-size;
+  min-width: 0;
+  color: var(--ah-ink);
+  font-size: var(--ah-size-ui);
+}
+
+.ah-service-failure-line,
+.ah-service-failure-copy {
+  display: grid;
+  align-items: start;
+  gap: var(--ah-s2);
+}
+
+.ah-service-failure-line {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-block: var(--ah-s2);
+}
+
+.ah-service-failure-copy {
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.ah-service-failure-word {
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+}
+
+.ah-service-failure[data-service-status="waiting"] .ah-service-failure-word,
+.ah-service-failure[data-service-status="uncertain"] .ah-service-failure-word {
+  color: var(--ah-err);
+}
+
+.ah-service-failure[data-service-status="info"] .ah-service-failure-word,
+.ah-service-failure-detail {
+  color: var(--ah-muted);
+}
+
+.ah-service-failure-text {
+  overflow-wrap: anywhere;
+}
+
+.ah-service-failure-action {
+  justify-self: end;
+}
+
+@container service-failure (max-width: 32rem) {
+  .ah-service-failure-line,
+  .ah-service-failure-copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ah-service-failure-copy {
+    row-gap: 0;
+  }
+}

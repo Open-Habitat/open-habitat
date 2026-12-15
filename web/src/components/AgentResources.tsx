@@ -19,7 +19,7 @@ import { ControlButton, ExternalLink, LinkRow } from "./ControlElements";
 import { Icon } from "./Icon";
 import { LetterMark } from "./Integrations";
 import { PlaceHeader } from "./PlaceHeader";
-import { InlineNotice } from "./Status";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 
 // Agentin käytössä in the accepted directions of proto-agent-resources-view:
 // round 1's B (a list by kind, every account's sources under each kind, the
@@ -127,19 +127,24 @@ export function ResourceList({
               {t.kinds[k.id]}
             </h2>
             {k.id === "files" && filesFailed ? (
-              <div className="ar-pad ar-files-failed" role="alert">
-                <p className="ar-meta">{t.filesFailed}</p>
-                {onRetry ? (
-                  <ControlButton
-                    size="row"
-                    variant="secondary"
-                    onPress={onRetry}
-                    data-testid="resource-files-reload"
-                  >
-                    {t.retry}
-                  </ControlButton>
-                ) : null}
-              </div>
+              <ServiceFailureRow
+                className="ar-pad"
+                status="info"
+                announce="alert"
+                message={t.filesFailed}
+                action={
+                  onRetry ? (
+                    <ControlButton
+                      size="row"
+                      variant="secondary"
+                      onPress={onRetry}
+                      data-testid="resource-files-reload"
+                    >
+                      {t.retry}
+                    </ControlButton>
+                  ) : null
+                }
+              />
             ) : null}
             {k.id === "machines" && machinesFailed ? (
               <p className="ar-meta ar-pad" role="status">
@@ -587,12 +592,17 @@ export function AgentResourcesFrame({
 export function AgentResourcesFailed({ onRetry }: { onRetry: () => void }) {
   const t = useText(agentResourcesText);
   return (
-    <InlineNotice
+    <ServiceFailureRow
       data-testid="resource-failed"
-      title={t.readFailed}
-      description={t.readFailedDetail}
-      tone="warning"
-      actions={[{ label: t.retry, onPress: onRetry }]}
+      status="info"
+      announce="status"
+      message={t.readFailed}
+      detail={t.readFailedDetail}
+      action={
+        <ControlButton size="row" variant="secondary" onPress={onRetry}>
+          {t.retry}
+        </ControlButton>
+      }
     />
   );
 }
