@@ -15,11 +15,8 @@ import (
 )
 
 func TestMicrosoftPinCatalogRestartAndRemoval(t *testing.T) {
-	for _, remove := range []bool{false, true} {
-		name := "restart"
-		if remove {
-			name = "remove"
-		}
+	for _, name := range []string{"restart", "remove-account", "stop-keep", "stop-remove", "stop-restart", "stop-disconnect"} {
+		remove := name == "remove-account"
 		t.Run(name, func(t *testing.T) {
 			env := microsoftEnv(t)
 			const address = "person@example.test"
@@ -42,9 +39,14 @@ func TestMicrosoftPinCatalogRestartAndRemoval(t *testing.T) {
 			put("pin-adapter", `#!/bin/sh
 set -eu
 [ -f "$MS365_MCP_TOKEN_CACHE_PATH" ]
+printf '%s\n' "$1" >> "$HOME/pin-ops"
 case "$1" in
 pin-inventory)
   cat >/dev/null
+  if [ -e "$HOME/stop-offline" ]; then
+    echo "$$" > "$HOME/stop-blocked"
+    exec sleep 300
+  fi
   printf '%s\n' '{"state":"ok","local_account_id":"`+testObjectID+`","root_id":"root","delta_link":"https://graph.microsoft.com/v1.0/drives/drive/root/delta?token=finished","records":[{"id":"root","kind":2},{"id":"selected","parent_id":"root","kind":2},{"id":"first","parent_id":"selected","kind":1,"name":"A.txt","etag":"v1","size":3},{"id":"second","parent_id":"selected","kind":1,"name":"B.txt","etag":"v1","size":3}]}' ;;
 pin-download)
   IFS= read -r request
@@ -53,6 +55,7 @@ pin-download)
   [ "$go" = GO ]
   case "$request" in
     *'"item_id":"first"'*) echo first >> "$HOME/downloads" ;;
+    *'"item_id":"created"'*) [ -e "$HOME/created" ] ;;
     *'"item_id":"second"'*)
       echo second >> "$HOME/downloads"
       if [ -e "$HOME/offline" ]; then
@@ -62,6 +65,19 @@ pin-download)
     *) exit 1 ;;
   esac
   printf 'DATA\nxyzOK\n' ;;
+pin-create)
+  IFS= read -r request
+  case "$request" in *'"name":"New.txt"'*'"size":"3"'*) ;; *) exit 1 ;; esac
+  printf 'READY\n'
+  IFS= read -r go
+  [ "$go" = GO ]
+  printf 'INPUT\n'
+  [ "$(dd bs=1 count=3 2>/dev/null)" = xyz ]
+  printf 'COMMIT\n'
+  IFS= read -r go
+  [ "$go" = GO ]
+  (set -C; : > "$HOME/created")
+  printf '%s\nOK\n' '{"id":"created","etag":"v1"}' ;;
 *) exit 1 ;;
 esac
 `, 0700)
@@ -189,6 +205,119 @@ esac
 				observed, err = os.ReadFile(filepath.Join(state, microsoftPinObserved))
 				return err == nil
 			})
+			if name == "stop-restart" || name == "stop-disconnect" {
+				put("stop-offline", "", 0600)
+				if err := c.stopMicrosoftPin(t.Context(), key, microsoftPinStopRemove); err != nil {
+					t.Fatal(err)
+				}
+				c.write.Lock()
+				job := c.pinJobs[key]
+				c.write.Unlock()
+				microsoftPinEventually(t, func() bool {
+					_, err := os.Stat(filepath.Join(env.Home, "stop-blocked"))
+					return err == nil
+				})
+				if name == "stop-disconnect" {
+					reply := httptest.NewRecorder()
+					c.remove(reply, httptest.NewRequest("DELETE", "/", nil), m, key, true)
+					if reply.Code != 200 {
+						t.Fatalf("removal failed: %d %s", reply.Code, reply.Body.String())
+					}
+					select {
+					case <-job.done:
+					default:
+						t.Fatal("credential removal did not join the stop worker")
+					}
+					if _, err := os.Stat(filepath.Join(state, microsoftPinRetired)); err != nil {
+						t.Fatal("stop retained authority after credential removal", err)
+					}
+					microsoftPinTestAssertBytes(t, filepath.Join(dest, "A.txt"), "xyz")
+					return
+				}
+				stop()
+				if !errors.Is(job.err, context.Canceled) {
+					t.Fatal("offline stop cancellation", job.err)
+				}
+				microsoftPinTestAssertBytes(t, filepath.Join(state, microsoftPinStopping), "remove")
+				microsoftPinTestAssertBytes(t, filepath.Join(dest, "A.txt"), "xyz")
+				if err := os.Remove(filepath.Join(env.Home, "stop-offline")); err != nil {
+					t.Fatal(err)
+				}
+				c, _ = start(syntheticMicrosoft(t, address, ""), microsoftPinSharedDisk)
+				microsoftPinEventually(t, func() bool {
+					_, err := os.Stat(filepath.Join(state, microsoftPinStopped))
+					return err == nil
+				})
+				if _, err := os.Stat(dest); !errors.Is(err, os.ErrNotExist) {
+					t.Fatal("restart did not resume the saved remove choice", err)
+				}
+				return
+			}
+			if name == "stop-keep" || name == "stop-remove" {
+				mode := microsoftPinStopKeep
+				if name == "stop-remove" {
+					mode = microsoftPinStopRemove
+				}
+				finish := func() error {
+					t.Helper()
+					if err := c.stopMicrosoftPin(t.Context(), key, mode); err != nil {
+						t.Fatal(err)
+					}
+					c.write.Lock()
+					job := c.pinJobs[key]
+					c.write.Unlock()
+					select {
+					case <-job.done:
+						return job.err
+					case <-time.After(5 * time.Second):
+						t.Fatal("stop did not finish")
+						return nil
+					}
+				}
+				// Empty local uploads are deliberately held. Stop cannot
+				// report success or remove the tree while one is pending.
+				held := filepath.Join(dest, "Held.txt")
+				put(filepath.Join("cloud", q.destination, "Held.txt"), "", 0600)
+				put(filepath.Join("cloud", q.destination, "A.txt"), "local edits", 0600)
+				put(filepath.Join("cloud", q.destination, "New.txt"), "xyz", 0600)
+				if err := finish(); !errors.Is(err, errMicrosoftPinStopPending) {
+					t.Fatal("stopped without verifying the held file", err)
+				}
+				if _, err := os.Stat(filepath.Join(state, microsoftPinConfirmed)); err != nil {
+					t.Fatal("pending stop detached", err)
+				}
+				microsoftPinTestAssertBytes(t, filepath.Join(dest, "A.txt"), "local edits")
+				microsoftPinTestAssertBytes(t, filepath.Join(env.Home, "created"), "")
+				microsoftPinTestAssertBytes(t, filepath.Join(dest, "New.txt"), "xyz")
+				if err := os.Rename(filepath.Join(dest, "A.txt"), filepath.Join(env.Home, "A-edited.txt")); err != nil {
+					t.Fatal(err)
+				}
+				put(filepath.Join("cloud", q.destination, "A.txt"), "xyz", 0600)
+				if err := os.Rename(held, filepath.Join(env.Home, "Held.txt")); err != nil {
+					t.Fatal(err)
+				}
+				if err := finish(); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := os.Stat(filepath.Join(state, microsoftPinStopped)); err != nil {
+					t.Fatal("missing stop outcome", err)
+				}
+				ops, err := os.ReadFile(filepath.Join(env.Home, "pin-ops"))
+				if err != nil || strings.Count(string(ops), "pin-create\n") != 1 {
+					t.Fatalf("expected one verified create across both stop attempts: %s (%v)", ops, err)
+				}
+				for _, op := range strings.Fields(string(ops)) {
+					if op != "pin-inventory" && op != "pin-create" && op != "pin-download" {
+						t.Fatalf("unexpected operation during pin lifecycle: %s", op)
+					}
+				}
+				if mode == microsoftPinStopKeep {
+					microsoftPinTestAssertBytes(t, filepath.Join(dest, "A.txt"), "xyz")
+				} else if _, err := os.Stat(dest); !errors.Is(err, os.ErrNotExist) {
+					t.Fatal("managed directory not retired", err)
+				}
+				return
+			}
 			stop()
 			put("pin-adapter", "#!/bin/sh\ncat > \"$HOME/restarted-request\"\nexit 1\n", 0700)
 			put(filepath.Join("cloud", q.destination, "A.txt"), "local edits", 0600)

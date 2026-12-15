@@ -1,0 +1,373 @@
+package integrations
+
+import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+const (
+	microsoftPinStopping = "stopping"
+	microsoftPinDetached = "detached.json"
+	microsoftPinStopped  = "stopped"
+)
+
+type microsoftPinStopMode string
+
+const (
+	microsoftPinStopKeep   microsoftPinStopMode = "keep"
+	microsoftPinStopRemove microsoftPinStopMode = "remove"
+)
+
+var errMicrosoftPinStopPending = errors.New("Microsoft folder cannot stop until local work is resolved and cloud files are verified")
+
+func (mode microsoftPinStopMode) valid() bool {
+	return mode == microsoftPinStopKeep || mode == microsoftPinStopRemove
+}
+
+func microsoftPinReadStop(state int) (microsoftPinStopMode, error) {
+	f, err := microsoftPinReadAt(state, microsoftPinStopping)
+	if errors.Is(err, unix.ENOENT) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, 7))
+	if err != nil {
+		return "", err
+	}
+	mode := microsoftPinStopMode(b)
+	if !mode.valid() {
+		return "", errMicrosoftPinLocal
+	}
+	return mode, nil
+}
+
+func microsoftPinWorkConfirmation(state int) (microsoftPinConfirmation, error) {
+	var retired unix.Stat_t
+	if err := unix.Fstatat(state, microsoftPinRetired, &retired, unix.AT_SYMLINK_NOFOLLOW); err == nil {
+		return microsoftPinConfirmation{}, unix.ENOENT
+	} else if !errors.Is(err, unix.ENOENT) {
+		return microsoftPinConfirmation{}, err
+	}
+	p, err := microsoftPinReadConfirmation(state)
+	if !errors.Is(err, unix.ENOENT) {
+		return p, err
+	}
+	mode, err := microsoftPinReadStop(state)
+	if err != nil {
+		return p, err
+	}
+	if mode == "" {
+		return p, unix.ENOENT // no work, including a completed stop
+	}
+	p, err = microsoftPinReadConfirmationAt(state, microsoftPinDetached)
+	if errors.Is(err, unix.ENOENT) {
+		// A request without either confirmation is not authority to act.
+		return p, errMicrosoftPinLocal
+	}
+	return p, err
+}
+
+// Stop uses the ordinary job's cancellation fence and lease, but takes over
+// only once the initial copy has been published. A failed stop never restarts
+// ordinary polling: the next attempt or daemon restart resumes the same choice.
+func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode microsoftPinStopMode) error {
+	c.write.Lock()
+	defer c.write.Unlock()
+	m, ok := c.entry(Microsoft).(*microsoft)
+	if !ok || !mode.valid() || !validMicrosoftName(account) || !c.pinPolicy.configured() || c.stopping || c.pinContext == nil || c.pinContext.Err() != nil {
+		return errMicrosoftPinBinding
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	c.cancelMicrosoftPin(account)
+	home, err := microsoftPinOpenHome(c.env.Home)
+	if err != nil {
+		return err
+	}
+	state, err := microsoftPinState(home, account, false)
+	if err != nil {
+		unix.Close(home)
+		return err
+	}
+	launched := false
+	defer func() {
+		if !launched {
+			unix.Close(state)
+			unix.Close(home)
+			c.resumeMicrosoftPin(m, account)
+		}
+	}()
+	var retired unix.Stat_t
+	if !errors.Is(unix.Fstatat(state, microsoftPinRetired, &retired, unix.AT_SYMLINK_NOFOLLOW), unix.ENOENT) {
+		return errMicrosoftPinBinding
+	}
+	p, err := microsoftPinWorkConfirmation(state)
+	if err != nil {
+		return err
+	}
+	prior, err := microsoftPinReadStop(state)
+	if err != nil {
+		return err
+	}
+	if prior != "" && prior != mode {
+		return errMicrosoftPinStopPending
+	}
+	if prior == "" {
+		published, err := microsoftPinRecoverPublication(ctx, home, state, account, p)
+		if err != nil {
+			return err
+		}
+		if !published {
+			return errMicrosoftPinStopPending
+		}
+		if err := microsoftPinLinkComplete(state, microsoftPinStopping, func(f *os.File) error {
+			_, err := f.WriteString(string(mode))
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	if err := unix.Fsync(state); err != nil {
+		return err
+	}
+	delete(c.pinChoices, account)
+	c.launchMicrosoftPin(m, account, p, home, state)
+	launched = true
+	return nil
+}
+
+func (m *microsoft) microsoftPinFinishStop(ctx context.Context, env Env, key string, p microsoftPinConfirmation,
+	mode microsoftPinStopMode, policy microsoftPinQuotaPolicy, home, state int) error {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	defer cancel()
+	j, err := microsoftPinReadJournal(state)
+	if err != nil {
+		return err
+	}
+	detached, err := microsoftPinReadConfirmationAt(state, microsoftPinDetached)
+	if !errors.Is(err, unix.ENOENT) {
+		if err != nil || detached != p {
+			return errMicrosoftPinLocal
+		}
+		// A lost reply after detachment is a local-only operation. No
+		// further Graph operation (even a read) is authorized here.
+		return microsoftPinCompleteStop(ctx, key, j.Nonce, mode, home, state)
+	}
+	published, err := microsoftPinRecoverPublication(ctx, home, state, key, p)
+	if err != nil || !published {
+		return errors.Join(err, errMicrosoftPinStopPending)
+	}
+	cloud, err := microsoftPinDir(home, "cloud", 0o022)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(cloud)
+	target := microsoftPinDestination(key)
+	live, err := microsoftPinOpenPublished(cloud, target, j.Nonce)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(live)
+	anchored := func() bool {
+		return microsoftPinAtSameDir(home, "cloud", cloud, 0o022) && microsoftPinAtSameDir(cloud, target, live, 0o077) &&
+			microsoftPinHasNonce(live, j.Nonce) && microsoftPinAtSameDir(home, microsoftPinStateRel(key), state, 0o077)
+	}
+	if err := microsoftPinSettleStop(ctx, state, live, j, anchored); err != nil {
+		return err
+	}
+	b := p.binding()
+	obs, err := m.microsoftPinObserve(ctx, env, key, b, j, microsoftPinObservation{})
+	if err != nil {
+		return err
+	}
+	download := func(ctx context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
+		return m.microsoftPinDownload(ctx, env, key, b, item, w)
+	}
+	if err := microsoftPinResolveCreation(ctx, state, j.Nonce, obs, download); err != nil {
+		return err
+	}
+	local, err := microsoftPinScanLocal(ctx, live)
+	if err != nil {
+		return err
+	}
+	space := func() (uint64, uint64, error) { return microsoftPinHomeSpace(home, policy) }
+	create := func(ctx context.Context, c microsoftPinCreation, r io.Reader, beforeSend func() error) (microsoftPinCopyEntry, error) {
+		return m.microsoftPinSendCreate(ctx, env, key, b, c, r, beforeSend)
+	}
+	if err := microsoftPinSendCandidates(ctx, live, state, j, obs, local, anchored, space, create, download); err != nil {
+		return err
+	}
+	if err := microsoftPinVerifyStop(ctx, state, live, j); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !anchored() {
+		return errMicrosoftPinLocal
+	}
+	if err := unix.Renameat2(state, microsoftPinConfirmed, state, microsoftPinDetached, unix.RENAME_NOREPLACE); err != nil {
+		return err
+	}
+	return microsoftPinCompleteStop(ctx, key, j.Nonce, mode, home, state)
+}
+
+// Settle landed transactions, but do not publish downloads or initiate cloud
+// moves/removals while stopping. A failed stop must not reshuffle live files.
+func microsoftPinSettleStop(ctx context.Context, state, live int, j microsoftPinCopyJournal, anchored func() bool) error {
+	if !anchored() {
+		return errMicrosoftPinLocal
+	}
+	if err := unix.Fsync(state); err != nil {
+		return err
+	}
+	pending, err := microsoftPinRecoverLandedRefresh(ctx, live, state, j.Nonce, anchored)
+	if err != nil {
+		return err
+	}
+	if pending != nil {
+		if err := microsoftPinFinishRefresh(ctx, live, state, *pending, false, anchored); err != nil {
+			return err
+		}
+	}
+	vacating, err := microsoftPinReadRefresh(state, microsoftPinVacating, j.Nonce)
+	if errors.Is(err, unix.ENOENT) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	err = microsoftPinFinishVacate(ctx, live, state, vacating, false, anchored)
+	if errors.Is(err, errMicrosoftPinStructurePending) {
+		return nil // An unlanded retirement was abandoned.
+	}
+	return err
+}
+
+func microsoftPinVerifyStop(ctx context.Context, state, live int, j microsoftPinCopyJournal) error {
+	if len(j.Entries) != len(j.Digests) {
+		return errMicrosoftPinLocal
+	}
+	entries, err := microsoftPinStateEntries(state)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		switch entry.Name() {
+		case microsoftPinCreateIntent, microsoftPinCreateSent:
+			return errMicrosoftPinCreateUncertain
+		case microsoftPinRefreshIntent, microsoftPinVacating:
+			return errMicrosoftPinStopPending
+		}
+	}
+	retained, err := microsoftPinRetainedCopies(ctx, state, j.Nonce, true)
+	if err != nil {
+		return err
+	}
+	for _, copy := range retained {
+		if copy.Changed {
+			return errMicrosoftPinStopPending
+		}
+	}
+	common, err := microsoftPinCommonFiles(state, j, entries)
+	if err != nil {
+		return err
+	}
+	local, err := microsoftPinScanLocal(ctx, live)
+	if err != nil {
+		return err
+	}
+	if len(local.Blocked) != 0 {
+		return errMicrosoftPinStopPending
+	}
+	// A cloud-only change is not a pending local upload, nor is a local
+	// unlink. The question is whether every remaining local file is still
+	// the last common bytes or the exact bytes accepted in a create receipt.
+	for _, c := range common {
+		if file, exists := local.Files[c.entry.Path]; exists {
+			if file != (microsoftPinLocalFile{c.entry.Size, c.digest}) {
+				return errMicrosoftPinStopPending
+			}
+			delete(local.Files, c.entry.Path)
+		}
+	}
+	if len(local.Files) != 0 {
+		return errMicrosoftPinStopPending
+	}
+	return nil
+}
+
+func microsoftPinStoppedCopy(key, nonce string) string {
+	return microsoftPinDestination(key) + "-stopped-" + nonce
+}
+
+func microsoftPinCompleteStop(ctx context.Context, key, nonce string, mode microsoftPinStopMode, home, state int) error {
+	// Detach durably before any change to the live directory name.
+	if !mode.valid() || !microsoftPinAtSameDir(home, microsoftPinStateRel(key), state, 0o077) {
+		return errMicrosoftPinLocal
+	}
+	if err := unix.Fsync(state); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	cloud, err := microsoftPinDir(home, "cloud", 0o022)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(cloud)
+	target := microsoftPinDestination(key)
+	if mode == microsoftPinStopKeep {
+		live, err := microsoftPinOpenPublished(cloud, target, nonce)
+		if err != nil {
+			return err
+		}
+		unix.Close(live)
+	} else {
+		// A process may hold any of these inodes open for writing, even
+		// after a clean scan. Remove the managed path, not the only copy
+		// of a possible late edit. The retired tree still counts against quota.
+		recovery := microsoftPinStoppedCopy(key, nonce)
+		if prior, err := microsoftPinDir(cloud, recovery, 0o077); err == nil {
+			match := microsoftPinHasNonce(prior, nonce)
+			unix.Close(prior)
+			if !match {
+				return errMicrosoftPinLocal
+			}
+		} else if !errors.Is(err, unix.ENOENT) {
+			return err
+		} else {
+			live, err := microsoftPinOpenPublished(cloud, target, nonce)
+			if err != nil {
+				return err
+			}
+			defer unix.Close(live)
+			if !microsoftPinAtSameDir(home, "cloud", cloud, 0o022) || !microsoftPinAtSameDir(cloud, target, live, 0o077) {
+				return errMicrosoftPinLocal
+			}
+			if err := unix.Renameat2(cloud, target, cloud, recovery, unix.RENAME_NOREPLACE); err != nil {
+				return err
+			}
+			if !microsoftPinAtSameDir(cloud, recovery, live, 0o077) {
+				return errMicrosoftPinLocal
+			}
+		}
+		if err := unix.Fsync(cloud); err != nil {
+			return err
+		}
+	}
+	if err := unix.Renameat2(state, microsoftPinStopping, state, microsoftPinStopped, unix.RENAME_NOREPLACE); err != nil {
+		return err
+	}
+	return unix.Fsync(state)
+}

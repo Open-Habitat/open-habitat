@@ -38,8 +38,12 @@ func (p microsoftPinConfirmation) binding() microsoftPinBinding {
 }
 
 func microsoftPinReadConfirmation(state int) (microsoftPinConfirmation, error) {
+	return microsoftPinReadConfirmationAt(state, microsoftPinConfirmed)
+}
+
+func microsoftPinReadConfirmationAt(state int, name string) (microsoftPinConfirmation, error) {
 	var p microsoftPinConfirmation
-	f, err := microsoftPinReadAt(state, microsoftPinConfirmed)
+	f, err := microsoftPinReadAt(state, name)
 	if err != nil {
 		return p, err
 	}
@@ -172,7 +176,7 @@ func (c *Catalog) startMicrosoftPinLocked(ctx context.Context, q microsoftPinQuo
 			unix.Close(state)
 		}
 	}()
-	for _, name := range []string{microsoftPinRetired, microsoftPinConfirmed, microsoftPinReady, microsoftPinIntent} {
+	for _, name := range []string{microsoftPinRetired, microsoftPinConfirmed, microsoftPinReady, microsoftPinIntent, microsoftPinStopping, microsoftPinDetached, microsoftPinStopped} {
 		var st unix.Stat_t
 		if err := unix.Fstatat(state, name, &st, unix.AT_SYMLINK_NOFOLLOW); !errors.Is(err, unix.ENOENT) {
 			return errMicrosoftPinLocal
@@ -243,6 +247,15 @@ func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed mic
 		defer cancel()
 		defer unix.Close(home)
 		defer unix.Close(state)
+		mode, err := microsoftPinReadStop(state)
+		if err != nil {
+			job.err = err
+			return
+		}
+		if mode != "" {
+			job.err = m.microsoftPinFinishStop(ctx, c.env, account, confirmed, mode, c.pinPolicy, home, state)
+			return
+		}
 		// An interrupted read can be retried without a new confirmation.
 		// A changed snapshot, invalid grant or insufficient space needs a
 		// decision; never loop over those or discard the private stage.
@@ -307,9 +320,8 @@ func (c *Catalog) resumeMicrosoftPin(m *microsoft, account string) {
 		unix.Close(home)
 		return
 	}
-	var retired unix.Stat_t
-	p, err := microsoftPinReadConfirmation(state)
-	if err != nil || !errors.Is(unix.Fstatat(state, microsoftPinRetired, &retired, unix.AT_SYMLINK_NOFOLLOW), unix.ENOENT) || unix.Fsync(state) != nil {
+	p, err := microsoftPinWorkConfirmation(state)
+	if err != nil || unix.Fsync(state) != nil {
 		unix.Close(state)
 		unix.Close(home)
 		return
@@ -348,6 +360,16 @@ func (c *Catalog) fenceMicrosoftPin(account string, retire bool) (func(), error)
 	}
 	if retire {
 		err = unix.Renameat2(state, microsoftPinConfirmed, state, microsoftPinRetired, unix.RENAME_NOREPLACE)
+		if errors.Is(err, unix.ENOENT) {
+			// A detached remove can still have local work to finish. Do not
+			// replay that work under a newly connected account either.
+			mode, readErr := microsoftPinReadStop(state)
+			if readErr != nil {
+				err = readErr
+			} else if mode != "" {
+				err = unix.Renameat2(state, microsoftPinDetached, state, microsoftPinRetired, unix.RENAME_NOREPLACE)
+			}
+		}
 		if errors.Is(err, unix.ENOENT) || err == nil {
 			// Also flush a retirement whose previous fsync failed.
 			err = unix.Fsync(state)
@@ -383,8 +405,7 @@ func (c *Catalog) microsoftPinsNeedBoot(accounts []listed, unread map[Provider]b
 		if err != nil {
 			return true
 		}
-		var st unix.Stat_t
-		err = unix.Fstatat(state, microsoftPinConfirmed, &st, unix.AT_SYMLINK_NOFOLLOW)
+		_, err = microsoftPinWorkConfirmation(state)
 		unix.Close(state)
 		if !errors.Is(err, unix.ENOENT) {
 			return true
