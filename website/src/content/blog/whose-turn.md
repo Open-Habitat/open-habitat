@@ -2,7 +2,7 @@
 title: "Knowing which of your agents needs you"
 description: "With agents running workers and background jobs, a finished reply no longer means it is your turn. In Open Habitat the agent decides whether it needs you."
 date: 2026-12-15
-draft: true
+draft: false
 video:
   live: /blog/whose-turn/whose-turn-live.html
   poster: /blog/whose-turn/whose-turn-poster.webp
