@@ -17,6 +17,28 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- **Experiment: Read-only Slack access.** On hosts with iron-proxy configured, connect a workspace by pasting a User OAuth Token for an internal Slack app and confirming the workspace and account. Agents can list channels and direct messages, read history and threads, and search within the granted scopes. Posting is not supported.
+- Agents can read explicitly named shared Microsoft mailboxes when you grant the optional delegated `Mail.Read.Shared` permission and reconnect. This does not grant sending or writing access.
+- The Signal chat picker makes it easier to tell chats with similar names apart and lets you select all matches for the current search and activity filter.
+
+### Changed
+
+- Conversations and the main integration views show service failures beside the affected work, with the reason and a next step when one is available.
+- Agents are guided to put text meant for copying in its own fenced block so you can copy it without the surrounding reply.
+- The project website has a blog with a feed, chaptered demos, and a copyable prompt for trying Open Habitat with a coding agent.
+
+### Fixed
+
+- Typing stays responsive in long conversations, including during a streamed reply. Keystrokes no longer redraw settled messages or trigger unnecessary layout work across the conversation.
+- Each conversation remembers its own side panel instead of inheriting the last panel from another conversation.
+- File-picker results in the message field stay in place as previews load.
+- **Experiment: Conversation handoff.** An offer survives an idle Pi stop and cannot be reused with changed content. A confirmed handoff shows the opening as a readable message with a link back, and archives the source only after the new conversation is ready. `open-habitat agent handoff show` reads back the offer's status.
+<!-- oss-changelog:unreleased-end -->
+
+## [0.1.19] - 2026-12-15
+
+### Added
+
 - Schedules show a timeline for a failed run. Acknowledge the notice without rerunning the task, changing its schedule or hiding a later failure. The failed run stays in the history.
 - **Experiment: Let the agent title the conversation.** The conversation's own agent can name it without a separate model call. Names you set yourself take precedence.
 - **Experiment: Conversation handoff.** An agent can offer a fresh conversation in the same workspace. Review the opening or continue in one click. The old conversation is archived after confirmation; earlier views and files remain accessible, and your draft stays unsent. Active workers and processes can prevent a handoff.
@@ -42,7 +64,6 @@ it carries. To upgrade, deliver the successor release and change only
 - Late-arriving change summaries and worker buttons no longer shift the latest reply when you reopen a conversation.
 - After hiding a server release notice, keyboard focus stays in Release details so Escape still closes it.
 - Fixed a delay that could make typed text appear seconds late in long conversations in Chrome, even when the conversation was already open.
-<!-- oss-changelog:unreleased-end -->
 
 ## [0.1.18] - 2026-12-13
 
