@@ -2,9 +2,12 @@
 created: 2026-12-15
 updated: 2026-12-15
 type: improvement
-status: untriaged
+status: open
 priority: normal
 provenance: chat
+lane: composer-typing
+lane_seq: 1
+collision: [web/src/components/ServerBrowser.css, web/src/components/TerminalPanel.css]
 ---
 
 # Reduce style recalculation while typing during a streaming reply
