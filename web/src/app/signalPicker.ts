@@ -57,29 +57,48 @@ export function twinNames(chats: MessagingChat[]) {
   return twins;
 }
 
-export function twinNumberTail(chat: MessagingChat, chats: MessagingChat[]) {
-  const number = chatNumber(chat)?.replace(/\D/g, "");
-  if (!number) return undefined;
+export function twinDiscriminator(chat: MessagingChat, chats: MessagingChat[]) {
   const name = chatSearchKey(chat.label);
-  const peers = chats
-    .filter(
-      (other) =>
-        other.id !== chat.id &&
-        !other.group &&
-        !unnamed(other) &&
-        chatSearchKey(other.label) === name,
-    )
-    .map((other) => chatNumber(other)?.replace(/\D/g, ""));
-  // The number cannot distinguish these contacts; use the other display hints.
-  if (peers.includes(number)) return undefined;
-  let length = 4;
-  while (
-    length < number.length &&
-    peers.some((other) => other?.slice(-length) === number.slice(-length))
-  ) {
-    length++;
+  const peers = chats.filter(
+    (other) =>
+      other.id !== chat.id &&
+      !other.group &&
+      !unnamed(other) &&
+      chatSearchKey(other.label) === name,
+  );
+  const digits = (row: MessagingChat) => chatNumber(row)?.replace(/\D/g, "");
+  const number = digits(chat);
+  const otherNumbers = peers.map(digits);
+  // Use as much of the number as needed. If the whole number coincides,
+  // or no number is known, look for a distinguishing profile or group.
+  if (number && !otherNumbers.includes(number)) {
+    let length = 4;
+    while (
+      length < number.length &&
+      otherNumbers.some(
+        (other) => other?.slice(-length) === number.slice(-length),
+      )
+    ) {
+      length++;
+    }
+    return { kind: "tail", value: number.slice(-length) } as const;
   }
-  return number.slice(-length);
+  const profile = chatSearchKey(chat.profile_name ?? "");
+  if (
+    chat.profile_name &&
+    profile !== name &&
+    peers.every((other) => chatSearchKey(other.profile_name ?? "") !== profile)
+  ) {
+    return { kind: "profile", value: chat.profile_name } as const;
+  }
+  const group = chatSearchKey(chat.shared_group ?? "");
+  if (
+    chat.shared_group &&
+    peers.every((other) => chatSearchKey(other.shared_group ?? "") !== group)
+  ) {
+    return { kind: "group", value: chat.shared_group } as const;
+  }
+  return undefined;
 }
 
 export function hasUnsavablePicks(view: MessagingView, picks: string[]) {

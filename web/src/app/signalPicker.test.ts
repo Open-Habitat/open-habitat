@@ -7,8 +7,8 @@ import {
   refreshSignalChats,
   signalMatches,
   togglePick,
+  twinDiscriminator,
   twinNames,
-  twinNumberTail,
   undoBulk,
 } from "./signalPicker";
 
@@ -85,8 +85,33 @@ describe("Signal picker", () => {
   it("lengthens matching number tails so two choices don't look alike", () => {
     const one = chat("one", "Alex Example", { number: "+15550100122" });
     const two = chat("two", "alex example", { number: "+15550200122" });
-    expect(twinNumberTail(one, [one, two])).toBe("100122");
-    expect(twinNumberTail(two, [one, two])).toBe("200122");
+    expect(twinDiscriminator(one, [one, two])).toEqual({
+      kind: "tail",
+      value: "100122",
+    });
+    expect(twinDiscriminator(two, [one, two])).toEqual({
+      kind: "tail",
+      value: "200122",
+    });
+  });
+
+  it("uses distinct shared groups when numberless twins share a profile name", () => {
+    const one = chat("one", "Alex", {
+      profile_name: "Alexander",
+      shared_group: "Work",
+    });
+    const two = chat("two", "Alex", {
+      profile_name: "alexander",
+      shared_group: "Friends",
+    });
+    expect(twinDiscriminator(one, [one, two])).toEqual({
+      kind: "group",
+      value: "Work",
+    });
+    expect(twinDiscriminator(two, [one, two])).toEqual({
+      kind: "group",
+      value: "Friends",
+    });
   });
 
   it("blocks known-invalid saves without removing pending choices", () => {

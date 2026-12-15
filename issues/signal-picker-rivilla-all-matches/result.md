@@ -16,13 +16,14 @@ vaikuttavat agentin oikeuksiin vasta tallennettaessa.
 Kohdennettu selainajo läpäisi kaikki 10 viestisovellusten testiä. Mukana olivat
 sama valintapolku 1440 ja 390 pikselin leveydellä, samannimisten valintamerkit,
 valinnan säilyminen nimisynkronoinnissa ja tarkistus siitä, ettei agentin oikeus
-muutu ennen tallennusta. Webin lint, tyyppitarkistus ja 2 647 testiä sekä
-viestiyhteyden Go-testit (`internal/secrets`, `internal/gateway`) ja
-rajapintasopimusten tarkistus menivät läpi.
+muutu ennen tallennusta. Webin lint, tyyppitarkistus ja yksikkö- sekä
+komponenttitestit, Go-testit (`internal/secrets`, `internal/gateway`,
+`internal/daemon`) ja rajapintasopimusten tarkistus menivät läpi.
 
-Koodikatselmoinnissa löytyi kaksi korjattua tapausta: samat numeron loput ja
-vanhentuneen valinnan tallennus. Korjatun muutoksen riippumaton varmistus jäi
-kesken, kun sekä varsinainen tarkistaja että varareitti aikakatkaistiin.
+Koodikatselmointi ja riippumaton varmistus eivät löytäneet muutosta
+käyttöoikeuksien myöntämiseen. Katselmoinnissa korjattiin kolme tapausta:
+samat numeron loput, vanhentuneen valinnan tallennus ja erottavan ryhmänimen
+puuttuminen, kun samannimisillä on myös sama profiilinimi.
 
 ## Vielä kokeiltava oikealla puhelimella
 

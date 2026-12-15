@@ -10,8 +10,8 @@ import {
   chatSearchKey,
   signalMatches,
   togglePick,
+  twinDiscriminator,
   twinNames,
-  twinNumberTail,
   undoBulk,
   unnamed,
 } from "../app/signalPicker";
@@ -31,13 +31,14 @@ function shortName(
   t: Text,
 ) {
   if (chat.group || !twins.has(chatSearchKey(chat.label))) return chat.label;
-  const tail = twinNumberTail(chat, chats);
-  if (tail) return t.numberTail(chat.label, tail);
+  const hint = twinDiscriminator(chat, chats);
+  if (!hint) return chat.label;
+  if (hint.kind === "tail") return t.numberTail(chat.label, hint.value);
   const detail =
-    chat.profile_name !== chat.label && chat.profile_name
-      ? t.profileName(chat.profile_name)
-      : chat.shared_group && t.sharedGroup(chat.shared_group);
-  return detail ? [chat.label, detail].join(factSeparator()) : chat.label;
+    hint.kind === "profile"
+      ? t.profileName(hint.value)
+      : t.sharedGroup(hint.value);
+  return [chat.label, detail].join(factSeparator());
 }
 
 export function SavedSignalChats({ chats }: { chats: MessagingChat[] }) {
