@@ -111,8 +111,8 @@ function useView(id: string | undefined) {
     entries: view.entries,
     queue: view.current?.queue,
     sendObservation: view.sendObservation,
-    draft: view.draft,
-    changeDraft: view.changeDraft,
+    draftNow: view.draftSource.get,
+    changeDraft: view.draftSource.change,
   });
   const actions = useConversationActions({
     workspace,
@@ -122,7 +122,7 @@ function useView(id: string | undefined) {
     busy: view.busy,
     current: view.current,
     entries: view.entries,
-    draft: view.draft,
+    draftNow: view.draftSource.get,
     receipt: view.receipt,
     sendObservation: view.sendObservation,
     problem: view.problem,
@@ -140,7 +140,7 @@ function useView(id: string | undefined) {
     setReceipt: view.setReceipt,
     setSendObservation: view.setSendObservation,
     setConfirmStop: view.setConfirmStop,
-    changeDraft: view.changeDraft,
+    changeDraft: view.draftSource.change,
     onSent: sent.onSent,
     onQueued: sent.onQueued,
     refresh: view.refresh,
@@ -180,7 +180,7 @@ describe("the person's own command over a slow link", () => {
     );
     expect(result.current.view.current?.state).toBe("accepted");
 
-    act(() => result.current.view.changeDraft("ohjaus"));
+    act(() => result.current.view.draftSource.change("ohjaus"));
     let sending!: Promise<unknown>;
     act(() => {
       sending = result.current.actions.submitQueue("steer");
@@ -190,7 +190,7 @@ describe("the person's own command over a slow link", () => {
     await event("process.progress");
     await answer(status(6));
     expect(result.current.view.sendObservation?.state).toBe("pending");
-    expect(result.current.view.draft).toBe("");
+    expect(result.current.view.draftSource.get()).toBe("");
     expect(result.current.sent.queued.map((m) => m.text)).toEqual(["ohjaus"]);
 
     // Stop now would clear Pi's queue before the message is in it.
@@ -208,7 +208,9 @@ describe("the person's own command over a slow link", () => {
     );
     await act(() => sending);
     await waitFor(() => expect(clear).toHaveBeenCalledOnce());
-    await waitFor(() => expect(result.current.view.draft).toBe("ohjaus"));
+    await waitFor(() =>
+      expect(result.current.view.draftSource.get()).toBe("ohjaus"),
+    );
   });
 
   it("resumes a send answered while the person was away as pending, keeping their new draft", async () => {
@@ -216,7 +218,9 @@ describe("the person's own command over a slow link", () => {
     vi.spyOn(conversations, "send").mockReturnValue(sent.promise);
     const first = renderHook(() => useView(agent), { wrapper });
     await answer(status(5, { state: "idle", run_active: false }));
-    act(() => first.result.current.view.changeDraft("hidas ensimmäinen vuoro"));
+    act(() =>
+      first.result.current.view.draftSource.change("hidas ensimmäinen vuoro"),
+    );
     let sending!: Promise<unknown>;
     act(() => {
       sending = first.result.current.actions.submit();
@@ -224,7 +228,7 @@ describe("the person's own command over a slow link", () => {
     const { sendKey } = first.result.current.view;
     const command = sessionStorage.getItem(sendKey);
     expect(command).toBeTruthy();
-    act(() => first.result.current.view.changeDraft("oma luonnos"));
+    act(() => first.result.current.view.draftSource.change("oma luonnos"));
     // The person opens another view; the send's reply arrives meanwhile.
     first.unmount();
     await act(async () => sent.release("pending"));
@@ -232,7 +236,7 @@ describe("the person's own command over a slow link", () => {
     const { result } = renderHook(() => useView(agent), { wrapper });
     // Not an unknown outcome: the host has the message.
     expect(result.current.view.sendObservation?.state).toBe("pending");
-    expect(result.current.view.draft).toBe("oma luonnos");
+    expect(result.current.view.draftSource.get()).toBe("oma luonnos");
     // The return reads its outcome from the record of its command.
     await answer(
       status(9, {
@@ -246,7 +250,7 @@ describe("the person's own command over a slow link", () => {
     await waitFor(() =>
       expect(result.current.view.sendObservation?.state).toBe("accepted"),
     );
-    expect(result.current.view.draft).toBe("oma luonnos");
+    expect(result.current.view.draftSource.get()).toBe("oma luonnos");
     expect(sessionStorage.getItem(sendKey)).toBeNull();
   });
 });

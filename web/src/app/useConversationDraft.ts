@@ -1,5 +1,77 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { adoptCreation } from "./heldMessages";
+
+type Origin = { identity: string; workspaceId: string };
+
+function createDraft(key: string, value: string, origin?: Origin) {
+  const listeners = new Set<() => void>();
+  let written = false;
+  return {
+    key,
+    origin,
+    wasWritten: () => written,
+    get: () => value,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    change: (next: string) => {
+      written = true;
+      const changed = value !== next;
+      value = next;
+      try {
+        sessionStorage.setItem(key, next);
+      } finally {
+        // A storage error must not roll back text already entered in the field.
+        if (changed) for (const listener of listeners) listener();
+      }
+    },
+  };
+}
+
+export type ConversationDraft = ReturnType<typeof createDraft>;
+
+// A confirmed rewind can finish after its view unmounts. Route the returned
+// text into the current field if the conversation has since reopened; otherwise
+// merge it into the saved draft. This holds only mounted sources, not another
+// copy of any draft.
+const mountedDrafts = new Map<string, ConversationDraft>();
+export function mergeReturnedDraft(
+  key: string,
+  merge: (value: string) => string,
+) {
+  const saved = sessionStorage.getItem(key);
+  // Sign-out clears storage before React necessarily unmounts the old field.
+  if (saved === null) return;
+  const mounted = mountedDrafts.get(key);
+  if (mounted) mounted.change(merge(mounted.get()));
+  else sessionStorage.setItem(key, merge(saved));
+}
+
+export function useDraftValue<T>(
+  source: ConversationDraft,
+  select: (value: string) => T,
+): T {
+  return useSyncExternalStore(source.subscribe, () => select(source.get()));
+}
+
+export function DraftValue({
+  source,
+  children,
+}: {
+  source: ConversationDraft;
+  children: (value: string) => ReactNode;
+}) {
+  return children(useDraftValue(source, (value) => value));
+}
 
 /** The mounted creation view keeps its draft when it receives its ID. Storage
  * adoption can happen before that render commits; it is not newer than input
@@ -11,28 +83,26 @@ export function useConversationDraft(
   workspaceId: string,
   id?: string,
 ) {
-  const creationKey = `nah:${identity}:draft:new:${workspaceId}`;
-  const key = id ? `nah:${identity}:draft:${id}` : creationKey;
+  const key = id
+    ? `nah:${identity}:draft:${id}`
+    : `nah:${identity}:draft:new:${workspaceId}`;
   const origin = id ? undefined : { identity, workspaceId };
-  const [draft, setDraft] = useState(() => ({
-    key,
-    value: sessionStorage.getItem(key) ?? "",
-    origin,
-    written: false,
-  }));
+  const [draft, setDraft] = useState(() =>
+    createDraft(key, sessionStorage.getItem(key) ?? "", origin),
+  );
   if (draft.key !== key) {
     const stored = sessionStorage.getItem(key);
-    setDraft({
-      key,
-      value:
+    setDraft(
+      createDraft(
+        key,
         id && draft.origin?.identity === identity
-          ? draft.written
-            ? draft.value
-            : (stored ?? draft.value)
+          ? draft.wasWritten()
+            ? draft.get()
+            : (stored ?? draft.get())
           : (stored ?? ""),
-      origin,
-      written: false,
-    });
+        origin,
+      ),
+    );
   }
   const committed = useRef(draft);
   useLayoutEffect(() => {
@@ -42,19 +112,11 @@ export function useConversationDraft(
     if (id && from?.identity === identity && committed.current.key !== key)
       adoptCreation(identity, from.workspaceId, id);
     committed.current = draft;
-    sessionStorage.setItem(draft.key, draft.value);
+    sessionStorage.setItem(draft.key, draft.get());
+    mountedDrafts.set(key, draft);
+    return () => {
+      if (mountedDrafts.get(key) === draft) mountedDrafts.delete(key);
+    };
   }, [draft, key, identity, id]);
-  const changeDraft = useCallback(
-    (value: string) => {
-      setDraft({
-        key,
-        value,
-        origin: id ? undefined : { identity, workspaceId },
-        written: true,
-      });
-      sessionStorage.setItem(key, value);
-    },
-    [key, id, identity, workspaceId],
-  );
-  return { draft: draft.value, changeDraft };
+  return draft;
 }

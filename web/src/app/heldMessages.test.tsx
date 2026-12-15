@@ -83,7 +83,7 @@ describe("a delivered message's grace", () => {
         workspaceId: "ws",
         current: undefined,
         entries: [] as never[],
-        draft: "",
+        draftNow: () => "",
         changeDraft: () => {},
         refresh: async () => {},
         onLogin: () => {},
@@ -126,7 +126,7 @@ describe("an outcome learnt from the receipt", () => {
         held: [],
       } as unknown as conversations.Status,
       entries: [] as HistoryEntry[],
-      draft,
+      draftNow: () => draft,
       changeDraft,
       refresh: async () => {},
       onLogin: () => {},
@@ -158,7 +158,7 @@ describe("an outcome learnt from the receipt", () => {
     changeDraft.mockClear();
     rerender({
       ...props,
-      draft: "isot liitteet",
+      draftNow: () => "isot liitteet",
       entries: [
         {
           entry_key: "u1",

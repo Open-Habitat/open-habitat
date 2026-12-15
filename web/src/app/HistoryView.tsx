@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -54,6 +55,7 @@ import {
 import { RecapCard, useMinuteNow } from "../components/RecapCard";
 import { SentQuote } from "../components/ReplyQuote";
 import { RestartNoticeMarker } from "../components/RestartNotice";
+import { RewindMenu } from "../components/Rewind";
 import { WakeLineMarker } from "../components/ScheduledWake";
 import { SessionSettingsRow } from "../components/SessionSettingsRow";
 import { SkillInvocation } from "../components/SkillInvocation";
@@ -93,7 +95,7 @@ import { useNewConversationAsk } from "./newConversationAsk";
 import { sshTarget } from "./ownMachines";
 import { OwnMachineUseProvider, useOpenMachines } from "./ownMachineUse";
 import { providerLimitResetDescription } from "./providerLimitReset";
-import { RewindContext, RewindEntryRow } from "./rewindView";
+import { ChooseRewindContext, RewindEntryRow } from "./rewindView";
 import { ScheduleChangeLine, ScheduledRunLine } from "./ScheduleLines";
 import { SpinoffProvider } from "./SpinoffConversation";
 import { useStoragePressure } from "./StoragePressure";
@@ -929,7 +931,7 @@ export function Entry({
   agentId?: string;
   revision?: string;
 }) {
-  const rewind = useContext(RewindContext);
+  const chooseRewind = useContext(ChooseRewindContext);
   if (entry.notice) return <NoticeEntry notice={entry.notice} />;
   if (entry.restart)
     return (
@@ -974,7 +976,14 @@ export function Entry({
           speaker={entry.scheduled_run ? scheduler() : undefined}
           at={!pending ? atOf(entry) : undefined}
           onCopy={copy}
-          actions={pending ? undefined : rewind?.menu(entry)}
+          actions={
+            !pending && chooseRewind ? (
+              <RewindMenu
+                testId={`message-menu-${entry.entry_key}`}
+                onChoose={() => chooseRewind(entry)}
+              />
+            ) : undefined
+          }
           quote={
             entry.reply_to ? (
               <SentQuote
@@ -1279,13 +1288,56 @@ function toolState(
 }
 export type LiveTool = {
   timing?: ToolTiming;
-  callId?: string;
-  name?: string;
   state?: string;
-  arguments?: string;
   output?: string;
   failureCause?: BashFailure;
 };
+
+export function useHistoryLiveTools(
+  entries: HistoryEntry[],
+  finished: ReadonlyMap<string, ToolTiming> | undefined,
+  liveItems: readonly (LiveTool & { kind: string; callId?: string })[],
+) {
+  const calls = useMemo(
+    () =>
+      new Set(
+        entries.flatMap((entry) => [
+          entry.tool_call_id,
+          ...(entry.blocks ?? []).map((block) => block.tool_call_id),
+        ]),
+      ),
+    [entries],
+  );
+  const next = new Map<string, LiveTool>();
+  for (const [id, timing] of finished ?? [])
+    if (calls.has(id)) next.set(id, { timing });
+  for (const { kind, callId, timing, state, output, failureCause } of liveItems)
+    if (kind === "tool" && callId && calls.has(callId))
+      next.set(callId, { timing, state, output, failureCause });
+  const [tools, setTools] = useState(next);
+  // Text deltas rebuild the provisional items too. Only tool facts displayed
+  // in native history can invalidate the saved projection.
+  if (
+    tools.size !== next.size ||
+    [...next].some(([id, tool]) => {
+      const old = tools.get(id);
+      return (
+        !old ||
+        old.state !== tool.state ||
+        old.output !== tool.output ||
+        old.timing?.startedAt !== tool.timing?.startedAt ||
+        old.timing?.finishedAt !== tool.timing?.finishedAt ||
+        old.failureCause?.kind !== tool.failureCause?.kind ||
+        old.failureCause?.amount !== tool.failureCause?.amount ||
+        old.failureCause?.status_line !== tool.failureCause?.status_line
+      );
+    })
+  ) {
+    setTools(next);
+    return next;
+  }
+  return tools;
+}
 
 /**
  * The aborted replies a server restart cut rather than the person. Pi saves
@@ -1365,6 +1417,30 @@ export function savedTimeline(
   restartCut?: boolean,
   /** Whether the last commit drew this turn as the running turn. */
   wasRunning?: (id: string) => boolean,
+) {
+  return prepareSavedTimeline(
+    entries,
+    onLogin,
+    agentId,
+    revision,
+    liveTools,
+    toolExpansion,
+    dimFrom,
+    restartCut,
+  ).withLiveTail(live, wasRunning);
+}
+
+/** Prepare from the current native history, then replace only the row that
+ * actually carries the unsaved tail. A new history read always projects anew. */
+export function prepareSavedTimeline(
+  entries: HistoryEntry[],
+  onLogin?: () => void,
+  agentId?: string,
+  revision?: string,
+  liveTools?: Map<string, LiveTool>,
+  toolExpansion?: Parameters<typeof savedTimeline>[5],
+  dimFrom?: string,
+  restartCut?: boolean,
 ) {
   // An older page can arrive before recovery, and the resolving reply can
   // arrive separately through the journal. Reconcile only the named attempts.
@@ -1564,6 +1640,12 @@ export function savedTimeline(
   const endsTurn = (entry: HistoryEntry | undefined) =>
     entry?.blocks?.at(-1)?.type === "text" ||
     (!!entry && !entry.blocks?.length && !!entry.content.text);
+  let replaceTail:
+    | ((
+        live: LiveTurnInput,
+        wasRunning?: (id: string) => boolean,
+      ) => typeof items)
+    | undefined;
   const flush = (last = false) => {
     if (!turn.length) return;
     const group = turn;
@@ -1574,19 +1656,6 @@ export function savedTimeline(
     const startedAt = turnStart;
     turnId = turnStart = undefined;
     const ended = endsTurn(group.at(-1));
-    // Pi saves the final reply before its run settles, and the browser may
-    // read it before the status that says so. The turn drawn as running
-    // stays running until the run's status ends it, so the reply, the turn's
-    // working row and the composer's Stop change in one commit instead of
-    // a status read apart (turn end jolt). Its streamed text is the saved
-    // reply now, so only the saved steps are drawn.
-    const holding = ended && !!live?.working && !!wasRunning?.(id);
-    // The saved part of the running turn and its live tail are one turn.
-    const merged =
-      last &&
-      !!live &&
-      group.at(-1)?.stop_reason !== "error" &&
-      (!ended || holding);
     // A refused sign-in is one short row: the warning above the field says
     // the rest, and the provider's own words stay in native history. A
     // failure the host could name otherwise says what it was and what to do.
@@ -1613,7 +1682,19 @@ export function savedTimeline(
         }
       }
     }
-    items.push({
+    const savedSteps = drawn.flatMap(steps);
+    const notices = group.flatMap((entry): TurnStep[] =>
+      entry.provider_limit
+        ? [
+            {
+              kind: "notice",
+              key: `${entry.entry_key}:limit`,
+              node: <ProviderLimitNotice limit={entry.provider_limit} />,
+            },
+          ]
+        : [],
+    );
+    const row = (live?: LiveTurnInput): (typeof items)[number] => ({
       id,
       kind: "assistant",
       awayEntry: group[0].entry_key,
@@ -1621,7 +1702,7 @@ export function savedTimeline(
       awayMembers: members,
       messageThrough: group.findLast((entry) => entry.kind === "assistant")
         ?.entry_key,
-      live: merged || undefined,
+      live: !!live || undefined,
       content: (
         <AgentTurn
           startedAt={startedAt}
@@ -1638,26 +1719,14 @@ export function savedTimeline(
               : undefined
           }
           steps={[
-            ...drawn.flatMap(steps),
-            ...(merged && live && !ended ? live.steps : []),
-            ...group.flatMap((entry): TurnStep[] =>
-              entry.provider_limit
-                ? [
-                    {
-                      kind: "notice",
-                      key: `${entry.entry_key}:limit`,
-                      node: (
-                        <ProviderLimitNotice limit={entry.provider_limit} />
-                      ),
-                    },
-                  ]
-                : [],
-            ),
+            ...savedSteps,
+            ...(live && !ended ? live.steps : []),
+            ...notices,
           ]}
-          working={merged && live?.working}
-          activity={merged ? live?.activity : undefined}
-          workPreview={merged ? live?.workPreview : undefined}
-          duration={merged ? live?.duration : undefined}
+          working={live?.working ?? false}
+          activity={live?.activity}
+          workPreview={live?.workPreview}
+          duration={live?.duration}
           changes={(reserve) => (
             <TurnChangesSource
               entries={group}
@@ -1675,12 +1744,22 @@ export function savedTimeline(
               results={results}
               agentId={agentId}
               revision={revision}
-              working={merged && !!live?.working}
+              working={!!live?.working}
             />
           }
         />
       ),
     });
+    const index = items.length;
+    items.push(row());
+    if (last && lastEntry.stop_reason !== "error") {
+      replaceTail = (live, wasRunning) => {
+        // The last saved reply can arrive before the idle status. Keep the
+        // running row until the run ends, without repeating its live text.
+        if (ended && !(live.working && wasRunning?.(id))) return items;
+        return items.with(index, dim(row(live), index));
+      };
+    }
     flushScheduleChanges();
   };
   // conversation-times: the day of the last saved entry drawn. A turn
@@ -1852,40 +1931,61 @@ export function savedTimeline(
   }
   if (turn.length) flush(true);
   else if (
-    live &&
-    (items.at(-1)?.kind === "user" || items.at(-1)?.kind === "participant") &&
-    turnId
-  )
+    turnId &&
+    (items.at(-1)?.kind === "user" || items.at(-1)?.kind === "participant")
+  ) {
     // Pi has saved the person's message but nothing of its answer yet.
-    items.push({
-      id: turnId,
-      kind: "assistant",
-      live: true,
-      content: (
-        <AgentTurn
-          steps={live.steps}
-          working={live.working}
-          activity={live.activity}
-          workPreview={live.workPreview}
-          duration={live.duration}
-        />
+    const id = turnId;
+    replaceTail = (live) => [
+      ...items,
+      dim(
+        {
+          id,
+          kind: "assistant",
+          live: true,
+          content: (
+            <AgentTurn
+              steps={live.steps}
+              working={live.working}
+              activity={live.activity}
+              workPreview={live.workPreview}
+              duration={live.duration}
+            />
+          ),
+        },
+        items.length,
       ),
-    });
+    ];
+  }
   const from = dimFrom ? items.findIndex((i) => i.id === dimFrom) : -1;
+  function dim(item: (typeof items)[number], index: number) {
+    return from < 0 || index < from
+      ? item
+      : {
+          ...item,
+          content: (
+            <div
+              className="ah-rewind-left"
+              data-rewind-target={index === from || undefined}
+            >
+              {item.content}
+            </div>
+          ),
+        };
+  }
   if (from >= 0)
-    for (let i = from; i < items.length; i++)
-      items[i] = {
-        ...items[i],
-        content: (
-          <div
-            className="ah-rewind-left"
-            data-rewind-target={i === from || undefined}
-          >
-            {items[i].content}
-          </div>
-        ),
-      };
-  return { items, lastDay };
+    for (let i = from; i < items.length; i++) items[i] = dim(items[i], i);
+  return {
+    items,
+    lastDay,
+    withLiveTail: (
+      live?: LiveTurnInput,
+      wasRunning?: (id: string) => boolean,
+    ) => ({
+      items: live && replaceTail ? replaceTail(live, wasRunning) : items,
+      lastDay,
+    }),
+  };
 }
 
 /** When Pi saved a native entry; history without a timestamp has no time. */

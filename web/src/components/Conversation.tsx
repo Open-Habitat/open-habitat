@@ -1,6 +1,6 @@
 import {
   createContext,
-  Fragment,
+  memo,
   type ReactNode,
   useContext,
   useLayoutEffect,
@@ -26,6 +26,43 @@ import { SyntaxCode } from "./SyntaxCode";
 import type { Availability, ProblemView, TimelineItem, Tone } from "./types";
 
 const txt = liveText(conversationText);
+
+// The stream can update the live row while preserving settled content. Keep
+// unread and separator changes as explicit props so they still update a row.
+const TimelineRow = memo(function TimelineRow({
+  kind,
+  entry,
+  unread,
+  divider,
+  children,
+}: {
+  kind?: string;
+  entry?: string;
+  unread?: boolean;
+  divider?: string;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      {divider ? (
+        <li
+          className="ah-since-away-divider"
+          data-kind="since-away"
+          data-testid="new-since-away-divider"
+        >
+          {divider}
+        </li>
+      ) : null}
+      <li
+        data-kind={kind}
+        data-away-entry={entry}
+        data-away-unread={unread ? "" : undefined}
+      >
+        {children}
+      </li>
+    </>
+  );
+});
 
 export function ConversationTimeline({
   state,
@@ -117,28 +154,21 @@ export function ConversationTimeline({
       </p>
       <ol className="ah-feed">
         {rows.map((item) => (
-          <Fragment key={item.id}>
-            {item.awayEntry && sinceAway?.first === item.awayEntry ? (
-              <li
-                className="ah-since-away-divider"
-                data-kind="since-away"
-                data-testid="new-since-away-divider"
-              >
-                {txt.sinceAway(sinceAway.total, sinceAway.remaining)}
-              </li>
-            ) : null}
-            <li
-              data-kind={item.kind}
-              data-away-entry={sinceAway ? item.awayEntry : undefined}
-              data-away-unread={
-                item.awayEntry && sinceAway?.unreadRows.has(item.awayEntry)
-                  ? ""
-                  : undefined
-              }
-            >
-              {item.content}
-            </li>
-          </Fragment>
+          <TimelineRow
+            key={item.id}
+            kind={item.kind}
+            entry={sinceAway ? item.awayEntry : undefined}
+            unread={
+              !!item.awayEntry && sinceAway?.unreadRows.has(item.awayEntry)
+            }
+            divider={
+              item.awayEntry && sinceAway?.first === item.awayEntry
+                ? txt.sinceAway(sinceAway.total, sinceAway.remaining)
+                : undefined
+            }
+          >
+            {item.content}
+          </TimelineRow>
         ))}
       </ol>
       {sinceAway && sinceAway.belowCount > 0 ? (

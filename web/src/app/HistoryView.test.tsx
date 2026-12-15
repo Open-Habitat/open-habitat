@@ -8,6 +8,7 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import {
   Entry,
+  prepareSavedTimeline,
   savedTimeline,
   TurnText,
   timelineItems,
@@ -1002,15 +1003,8 @@ it("continues the saved part of a running turn with its live tail", () => {
       },
     ],
   };
-  const items = timelineItems(
-    [user, saved],
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    live,
-  );
+  const timeline = prepareSavedTimeline([user, saved]);
+  const { items } = timeline.withLiveTail(live);
   expect(items.map((item) => [item.id, !!item.live])).toEqual([
     ["u", false],
     ["turn:u", true],
@@ -1031,6 +1025,21 @@ it("continues the saved part of a running turn with its live tail", () => {
     view.getByTestId("turn-work-toggle").getAttribute("aria-expanded"),
   ).toBe("false");
   expect(view.getByText("Kirjoitan")).toBeTruthy();
+  const updated = timeline.withLiveTail({
+    ...live,
+    steps: [
+      {
+        ...live.steps[0],
+        text: "Kirjoitan lisää.",
+        node: <p>Kirjoitan lisää.</p>,
+      },
+    ],
+  }).items;
+  expect(updated[0].content).toBe(items[0].content);
+  expect(updated[1].id).toBe(items[1].id);
+  view.rerender(updated[1].content);
+  expect(view.getByText("Kirjoitan lisää.")).toBeTruthy();
+  expect(view.queryByText("Kirjoitan", { exact: true })).toBeNull();
   // Before any answer is saved the live turn follows the person's message
   // under the same identity; a closed turn is not continued.
   expect(

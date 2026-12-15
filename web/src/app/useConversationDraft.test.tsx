@@ -10,7 +10,12 @@ import {
   readHeld,
   useHeldMessages,
 } from "./heldMessages";
-import { useConversationDraft } from "./useConversationDraft";
+import {
+  DraftValue,
+  mergeReturnedDraft,
+  useConversationDraft,
+  useDraftValue,
+} from "./useConversationDraft";
 
 vi.mock("./attachments", async (actual) => ({
   ...(await actual<typeof import("./attachments")>()),
@@ -22,6 +27,33 @@ vi.mock("./conversations", async (actual) => ({
 }));
 const noop = () => {};
 afterEach(() => sessionStorage.clear());
+
+it("publishes text edits only to the field when the parent's draft predicate does not change", () => {
+  const rendered = vi.fn();
+  function View() {
+    const source = useConversationDraft("person", "workspace", "existing");
+    const nonempty = useDraftValue(source, (value) => !!value.trim());
+    rendered(nonempty);
+    return (
+      <DraftValue source={source}>
+        {(value) => (
+          <textarea
+            value={value}
+            onChange={(event) => source.change(event.target.value)}
+          />
+        )}
+      </DraftValue>
+    );
+  }
+  const field = render(<View />).getByRole("textbox") as HTMLTextAreaElement;
+  fireEvent.change(field, { target: { value: "a" } });
+  rendered.mockClear();
+  fireEvent.change(field, { target: { value: "ab" } });
+  expect(field.value).toBe("ab");
+  expect(rendered).not.toHaveBeenCalled();
+  fireEvent.change(field, { target: { value: "" } });
+  expect(rendered).toHaveBeenLastCalledWith(false);
+});
 
 it("does not carry a draft to another workspace, identity or existing conversation", () => {
   const { result, rerender } = renderHook(
@@ -35,18 +67,38 @@ it("does not carry a draft to another workspace, identity or existing conversati
       },
     },
   );
-  act(() => result.current.changeDraft("private creation"));
+  act(() => result.current.change("private creation"));
   rerender({ identity: "other", workspace: "one", id: "created" });
-  expect(result.current.draft).toBe("");
+  expect(result.current.get()).toBe("");
   rerender({ identity: "person", workspace: "two", id: undefined });
-  expect(result.current.draft).toBe("");
+  expect(result.current.get()).toBe("");
   rerender({ identity: "person", workspace: "one", id: undefined });
-  expect(result.current.draft).toBe("private creation");
+  expect(result.current.get()).toBe("private creation");
   rerender({ identity: "person", workspace: "one", id: "created" });
-  expect(result.current.draft).toBe("private creation");
+  expect(result.current.get()).toBe("private creation");
   sessionStorage.setItem("nah:person:draft:existing", "existing draft");
   rerender({ identity: "person", workspace: "one", id: "existing" });
-  expect(result.current.draft).toBe("existing draft");
+  expect(result.current.get()).toBe("existing draft");
+});
+
+it("puts a late return into the saved draft off-screen, but not after identity storage was cleared", () => {
+  const { result, unmount } = renderHook(() =>
+    useConversationDraft("person", "workspace", "existing"),
+  );
+  const { key, change } = result.current;
+  act(() => change("unsent"));
+  unmount();
+  const restore = (draft: string) => `returned\n\n${draft}`;
+  mergeReturnedDraft(key, restore);
+  expect(sessionStorage.getItem(key)).toBe("returned\n\nunsent");
+  const reopened = renderHook(() =>
+    useConversationDraft("person", "workspace", "existing"),
+  );
+  sessionStorage.clear();
+  // The old field can still be mounted when sign-out clears its storage.
+  mergeReturnedDraft(key, restore);
+  expect(sessionStorage.getItem(key)).toBeNull();
+  expect(reopened.result.current.get()).toBe("returned\n\nunsent");
 });
 
 it("keeps a prepared draft adopted before the creation view first renders", () => {
@@ -62,9 +114,9 @@ it("keeps a prepared draft adopted before the creation view first renders", () =
     ({ id }) => useConversationDraft("person", "workspace", id),
     { initialProps: { id: undefined as string | undefined } },
   );
-  expect(result.current.draft).toBe("");
+  expect(result.current.get()).toBe("");
   rerender({ id });
-  expect(result.current.draft).toBe("/skill:korjaa-ongelma [kuvaile havainto]");
+  expect(result.current.get()).toBe("/skill:korjaa-ongelma [kuvaile havainto]");
   expect(sessionStorage.getItem(`nah:person:draft:${id}`)).toBe(
     "/skill:korjaa-ongelma [kuvaile havainto]",
   );
@@ -119,16 +171,17 @@ it.each([
       return children;
     }
     function View({ agent }: { agent?: string }) {
-      const { draft, changeDraft } = useConversationDraft(
+      const source = useConversationDraft(
         "person",
         agent ? destination : "workspace",
         agent,
       );
+      const draft = useDraftValue(source, (value) => value);
       return (
         <Gate agent={agent}>
           <Composer
             value={draft}
-            onChange={changeDraft}
+            onChange={source.change}
             csrf="csrf"
             activity="idle"
             selectedWorkingMode="steer"
@@ -209,19 +262,16 @@ it("waits for committed worktree handover before posting held messages and retur
   }
   function View({ agent }: { agent?: string }) {
     const workspaceId = agent ? "worktree" : "workspace";
-    const { draft, changeDraft } = useConversationDraft(
-      "person",
-      workspaceId,
-      agent,
-    );
+    const source = useConversationDraft("person", workspaceId, agent);
+    const draft = useDraftValue(source, (value) => value);
     const held = useHeldMessages({
       identity: "person",
       workspaceId,
       id: agent,
       csrf: "csrf",
       entries,
-      draft,
-      changeDraft,
+      draftNow: source.get,
+      changeDraft: source.change,
       refresh,
       onLogin: noop,
     });

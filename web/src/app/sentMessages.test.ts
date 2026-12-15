@@ -245,7 +245,7 @@ describe("this tab's sent message", () => {
       scope: "person:pi:1",
       queue: undefined,
       sendObservation: undefined,
-      draft: "",
+      draftNow: () => "",
       changeDraft: () => {},
     };
     const { result, rerender } = renderHook(
@@ -276,7 +276,7 @@ describe("a text given back as unknown", () => {
     const changes: string[] = [];
     let field = "";
     const { rerender } = renderHook(
-      (props: { sendObservation: SendObservationValue; draft: string }) =>
+      (props: { sendObservation: SendObservationValue }) =>
         useSentMessages({
           scope: "person:pi:1",
           entries: [],
@@ -295,7 +295,6 @@ describe("a text given back as unknown", () => {
             state: "uncertain",
             text: "toinen",
           },
-          draft: "",
         },
       },
     );
@@ -303,7 +302,6 @@ describe("a text given back as unknown", () => {
     field = fieldNow;
     rerender({
       sendObservation: { command: "c1", state: "accepted", text: "toinen" },
-      draft: "toinen",
     });
     return changes.slice(1);
   };

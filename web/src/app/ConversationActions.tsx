@@ -99,7 +99,7 @@ export function useConversationActions({
   busy,
   current,
   entries,
-  draft,
+  draftNow,
   receipt,
   sendObservation,
   problem,
@@ -137,7 +137,7 @@ export function useConversationActions({
   current?: Status;
   /** Native history as this page shows it. */
   entries: HistoryEntry[];
-  draft: string;
+  draftNow: () => string;
   receipt: string;
   sendObservation?: Observation;
   problem: string;
@@ -421,7 +421,7 @@ export function useConversationActions({
   // (aiSignIn.ts). Resolves false when the view could not send it now.
   // replyTo: the agent message or offer this one answers (reply-to-message).
   const submit = async (
-    text = draft,
+    text = draftNow(),
     keepDraft = false,
     commandId?: string,
     replyTo?: ReplyTo,
@@ -463,7 +463,7 @@ export function useConversationActions({
   };
   const submitQueue = async (
     kind: "steer" | "follow_up",
-    text = draft,
+    text = draftNow(),
     keepDraft = false,
     replyTo?: ReplyTo,
     commandId?: string,
@@ -579,7 +579,10 @@ export function useConversationActions({
         ...removed.steering,
         ...removed.follow_up,
       ].join("\n\n");
-      if (restored) changeDraft(draft ? `${draft}\n\n${restored}` : restored);
+      if (restored) {
+        const draft = draftNow();
+        changeDraft(draft ? `${draft}\n\n${restored}` : restored);
+      }
       // Pi's answer is the whole truth about its queue now; a delivered
       // message this tab still drew is in native history or soon will be.
       onQueued("clear");

@@ -187,13 +187,13 @@ import {
 import { ArchivedHelpers, HelperRestoreNote } from "./HelperArchiveFlow";
 import {
   Entry,
-  type LiveTool,
   type LiveTurnInput,
   ProviderLimitNotice,
-  savedTimeline as savedTimelineOf,
+  prepareSavedTimeline,
   TurnText,
   timelineItems,
   unsavedDayItem,
+  useHistoryLiveTools,
 } from "./HistoryView";
 import {
   piNotRunning,
@@ -201,6 +201,7 @@ import {
   restoreToDraft,
   useHeldMessages,
 } from "./heldMessages";
+import type { HistoryEntry } from "./history";
 import { latestOutput, latestThought, useLiveWork } from "./liveWork";
 import {
   ApprovalCard,
@@ -255,7 +256,7 @@ import { useRecapHold, useRecapPresentationHold } from "./recapHold";
 import { useReload } from "./reloadView";
 import { replyExcerpt, replyText } from "./replyExcerpt";
 import { useRest } from "./rest";
-import { RewindContext, useRewind } from "./rewindView";
+import { RewindProvider, useRewind } from "./rewindView";
 import { SpinoffProvider } from "./SpinoffConversation";
 import { StartPageRead } from "./StartPageRead";
 import { useStoragePressure } from "./StoragePressure";
@@ -273,6 +274,12 @@ import type { Agent, Snapshot, Workspace } from "./snapshot";
 import { TurnChangesRoot } from "./TurnChangesSource";
 import { useTurnIdentity } from "./turnIdentity";
 import { historyCardDelay, useConversation } from "./useConversation";
+import {
+  type ConversationDraft,
+  DraftValue,
+  mergeReturnedDraft,
+  useDraftValue,
+} from "./useConversationDraft";
 import { draftModelKey, useDraftModelChoice } from "./useDraftModelChoice";
 import { useNewSinceAway } from "./useNewSinceAway";
 import {
@@ -328,6 +335,60 @@ export function showMissedEvents(liveMissed: boolean, current?: Status) {
     !!live &&
     (liveMissed ||
       !!(current?.event_loss && current.native_history !== "present"))
+  );
+}
+
+function renderReplacedBranch(entries: HistoryEntry[]) {
+  return (
+    <ol className="ah-feed">
+      {timelineItems(entries).map((item) => (
+        <li key={item.id} data-kind={item.kind}>
+          {item.content}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function DraftComposer({
+  source,
+  getWaiting,
+  outboxAccepts,
+  ...props
+}: Omit<ComponentProps<typeof Composer>, "value"> & {
+  source: ConversationDraft;
+  getWaiting?: (value: string) => ComponentProps<typeof Composer>["waiting"];
+  outboxAccepts: boolean;
+}) {
+  const value = useDraftValue(source, (text) => text);
+  return (
+    <Composer
+      {...props}
+      value={value}
+      sendWhenReady={
+        props.sendWhenReady || (outboxAccepts && !attachmentsIn(value).length)
+      }
+      waiting={getWaiting?.(value)}
+    />
+  );
+}
+
+function DraftWaitingDock({
+  source,
+  open,
+  reserve,
+  ...props
+}: ComponentProps<typeof NextWaitingDock> & { source: ConversationDraft }) {
+  const empty = useDraftValue(
+    source,
+    (text) => !!(open || reserve) && text.length === 0,
+  );
+  return (
+    <NextWaitingDock
+      {...props}
+      open={open && empty}
+      reserve={reserve && empty}
+    />
   );
 }
 
@@ -473,7 +534,7 @@ function BrowserConversationContent({
     entries,
     next,
     historyRevision,
-    draft,
+    draftSource,
     receipt,
     sendObservation,
     problem,
@@ -513,7 +574,6 @@ function BrowserConversationContent({
     lostSend,
     endUnknown,
     releaseUnknown,
-    changeDraft,
     refresh,
     setBusy,
     setReceipt,
@@ -738,11 +798,9 @@ function BrowserConversationContent({
     setModelBlocked(false);
     setModelExpanded(false);
   }, [workspace.workspace_id, id]);
-  // The field as it is now. An effect sees the draft of the render it was
-  // committed with; typing that has not rendered yet is only here (the
-  // draft is stored as it changes).
-  const draftNow = () =>
-    (id && sessionStorage.getItem(`nah:${identity}:draft:${id}`)) ?? draft;
+  const { get: draftNow, change: changeDraft } = draftSource;
+  // Recap and waiting states need to know whether a draft exists, not its text.
+  const drafting = useDraftValue(draftSource, (text) => !!text.trim());
   const {
     own: ownMessage,
     onSent,
@@ -753,7 +811,6 @@ function BrowserConversationContent({
     entries,
     queue: current?.queue,
     sendObservation,
-    draft,
     draftNow,
     changeDraft,
   });
@@ -854,6 +911,7 @@ function BrowserConversationContent({
       ? (text) => {
           const fence = text.includes("```") ? "````" : "```";
           const block = `${fence}\n${text}\n${fence}\n`;
+          const draft = draftNow();
           changeDraft(
             draft.trim() ? `${draft.replace(/\s*$/, "\n\n")}${block}` : block,
           );
@@ -973,7 +1031,7 @@ function BrowserConversationContent({
     id,
     csrf,
     controlled,
-    draft,
+    drafting,
     feed,
     opened,
   });
@@ -1147,7 +1205,7 @@ function BrowserConversationContent({
     busy,
     current,
     entries,
-    draft,
+    draftNow,
     receipt,
     sendObservation,
     problem,
@@ -1183,7 +1241,7 @@ function BrowserConversationContent({
     csrf,
     current,
     entries,
-    draft,
+    draftNow,
     changeDraft,
     refresh: () => refresh(false, true),
     onLogin,
@@ -1194,7 +1252,7 @@ function BrowserConversationContent({
   // no warning claims the text is still in the field and nothing gives it
   // back or sends it a second time.
   const submit = async (
-    text = draft,
+    text = draftNow(),
     keepDraft = false,
     commandId?: string,
     replyTo?: ReplyTo,
@@ -1230,9 +1288,12 @@ function BrowserConversationContent({
   // text is in the field only while the field holds it.
   const unknownSend =
     sendUncertain ?? (held.uncertain.length ? ("held" as const) : undefined);
-  const unknownInField = (
-    sendUncertain && sendObservation ? [sendObservation.text] : held.uncertain
-  ).every((text) => draft.includes(text.trim()));
+  const unknownInField = useDraftValue(draftSource, (value) =>
+    (sendUncertain && sendObservation
+      ? [sendObservation.text]
+      : held.uncertain
+    ).every((text) => value.includes(text.trim())),
+  );
   const creationView = useCreation(
     creating ? creation : undefined,
     held.takeBack,
@@ -1514,8 +1575,8 @@ function BrowserConversationContent({
   };
   // An emptied field stops the wait.
   useEffect(() => {
-    if (id && waiting && !draft.trim()) clearWaiting(identity, id);
-  }, [id, identity, waiting, draft]);
+    if (id && waiting && !drafting) clearWaiting(identity, id);
+  }, [id, identity, waiting, drafting]);
   // Once the provider takes the person back the waiting message goes, as
   // the field holds it then. The host must have been heard from: a view
   // still opening does not know yet whether the refusal is over.
@@ -1534,17 +1595,19 @@ function BrowserConversationContent({
   const resendNow =
     !!id &&
     !!waiting &&
-    !!draft.trim() &&
     !refusedHere &&
     !!recoverySnapshot &&
     !statusStale &&
     canSend &&
     current?.run_active !== true &&
     (notStarted || current?.state === "idle" || current?.state === "rejected");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: when it becomes possible, as the field holds it then.
+  const resendDraft = useDraftValue(draftSource, (text) =>
+    resendNow && text.trim() ? text : "",
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a waiting draft becoming sendable (or changing while sendable) retries the send.
   useEffect(() => {
-    if (!resendNow || !id || !waiting) return;
-    const text = draft;
+    if (!resendDraft || !id || !waiting) return;
+    const text = resendDraft;
     const done = () => {
       clearWaiting(identity, id);
       setSignedInNotice({ id, provider: waiting.provider, went: true });
@@ -1556,7 +1619,7 @@ function BrowserConversationContent({
         done();
       } else if (await submit(text, false, command)) done();
     });
-  }, [resendNow, draft]);
+  }, [id, resendDraft, waiting?.command]);
   // A lost send proven never to have reached a stopped Pi goes again by
   // itself, once, under its own command ID, held as the composer would send
   // it now: the held message owns it from then on (one bubble, its own
@@ -1604,7 +1667,6 @@ function BrowserConversationContent({
   const keptKey = `${identity}:${id ?? ""}`;
   // Stored as they are kept, so a reload or a closed tab loses none of them.
   const keptStorage = id ? `nah:${identity}:kept:${id}` : "";
-  const draftStorage = id ? `nah:${identity}:draft:${id}` : "";
   type Kept = {
     id: string;
     text: string;
@@ -1636,12 +1698,7 @@ function BrowserConversationContent({
   const keeps = keptItems.length > 0 || (!canSend && sendWhenReady);
   // Into the field as it is now: another restore may have just changed it.
   const restoreKept = (texts: string[]) =>
-    changeDraft(
-      restoreToDraft(
-        texts,
-        (draftStorage && sessionStorage.getItem(draftStorage)) ?? draft,
-      ),
-    );
+    changeDraft(restoreToDraft(texts, draftNow()));
   const giveBackKept = (reason?: string) => {
     setKept(() => []);
     restoreKept(keptItems.map((k) => k.text));
@@ -1725,8 +1782,7 @@ function BrowserConversationContent({
     archive?.archive !== "unknown" &&
     !modelBlocked &&
     !statusLost &&
-    current?.auth_error !== "pi_model_unsupported" &&
-    !attachmentsIn(draft).length;
+    current?.auth_error !== "pi_model_unsupported";
   /** Puts a message into the outbox. False leaves it where it is (storage
    * refused it, or it carries an attachment, which is not queued). */
   const queueOut = (text: string, replyTo?: ReplyTo) => {
@@ -1958,10 +2014,11 @@ function BrowserConversationContent({
     page: StartPage | null;
   }>();
   const page = startPage?.key === pageKey ? startPage.page : undefined;
+  const draftCallsSkill = useDraftValue(draftSource, (text) =>
+    text.startsWith("/skill:"),
+  );
   const pageWanted =
-    entries.some((entry) => entry.skill) ||
-    draft.startsWith("/skill:") ||
-    !!next;
+    entries.some((entry) => entry.skill) || draftCallsSkill || !!next;
   useEffect(() => {
     const agentId = current?.agent_id;
     if (!agentId || !controlled || !pageWanted || startPage?.key === pageKey)
@@ -2029,7 +2086,7 @@ function BrowserConversationContent({
         changeDraft(link.text);
         setLinkArrival(guide, { ...arrival, link: { state: "mark" } });
       }
-    } else if (link?.state === "mark" && !draft.trim())
+    } else if (link?.state === "mark" && !draftNow().trim())
       // Sent, or emptied by the person: the text is no longer the link's.
       setLinkArrival(guide, { ...arrival, link: undefined });
     else if (
@@ -2039,7 +2096,7 @@ function BrowserConversationContent({
       setLinkArrival(guide, {
         link: link?.state === "dropped" ? undefined : link,
       });
-  }, [guide, arrival, draft, entries.length]);
+  }, [guide, arrival, drafting, entries.length]);
   const linkNotices = arrival ? (
     <>
       {arrival.link?.state === "held" ? (
@@ -2090,7 +2147,18 @@ function BrowserConversationContent({
         }}
       />
     ) : undefined;
-  const loadedGoal = conversationGoal(page, startedGoal, entries, draft);
+  const savedGoal = useMemo(
+    () => conversationGoal(page, startedGoal, entries, ""),
+    [page, startedGoal, entries],
+  );
+  const loadedGoal = useDraftValue(
+    draftSource,
+    (value) =>
+      savedGoal ??
+      (page && value.startsWith("/skill:")
+        ? conversationGoal(page, undefined, [], value)
+        : undefined),
+  );
   // Older history holds the first message: read just its start, once.
   const [first, setFirst] = useState<{ key: string; skill?: string }>();
   const firstWanted =
@@ -2743,6 +2811,9 @@ function BrowserConversationContent({
     current?.run_active,
   );
   const takeBackOffers = useTakeBackOffers(sharedOwner, id, entries);
+  const refreshRewind = useCallback(() => {
+    if (id) void store.reconnect(id);
+  }, [id, store]);
   const rewind = useRewind({
     id,
     csrf,
@@ -2752,24 +2823,11 @@ function BrowserConversationContent({
     workspaceId: runWorkspace,
     onLogin,
     onDraft: (text) =>
-      changeDraft(
-        restoreToDraft(
-          [text],
-          (draftStorage && sessionStorage.getItem(draftStorage)) ?? draft,
-        ),
+      mergeReturnedDraft(draftSource.key, (value) =>
+        restoreToDraft([text], value),
       ),
-    onChanged: () => {
-      if (id) void store.reconnect(id);
-    },
-    renderEntries: (list) => (
-      <ol className="ah-feed">
-        {timelineItems(list).map((item) => (
-          <li key={item.id} data-kind={item.kind}>
-            {item.content}
-          </li>
-        ))}
-      </ol>
-    ),
+    onChanged: refreshRewind,
+    renderEntries: renderReplacedBranch,
   });
   // A history window that can be compared with: a new conversation's, or
   // the latest page of one read without error.
@@ -2788,50 +2846,53 @@ function BrowserConversationContent({
   >(undefined);
   const restartCut =
     archive?.rest?.cause === "restart" && !!archive.interrupted_turn;
-  // A draft edit is not a transcript change. Reuse the saved row elements
-  // until history or the live tail actually changes, preserving their DOM.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: savedTimelineOf uses live catalog labels directly.
-  const { items: savedTimeline, lastDay } = useMemo(() => {
-    const liveTools = new Map<string, LiveTool>();
-    for (const [callId, timing] of live?.finishedTools ?? [])
-      liveTools.set(callId, { timing });
-    for (const item of liveItems)
-      if (item.kind === "tool" && item.callId) liveTools.set(item.callId, item);
-    return savedTimelineOf(
-      presentTranscript ? entries : [],
-      onLogin,
-      id,
-      historyRevision,
-      liveTools,
-      id ? (callId) => store.toolExpansion(id, callId) : undefined,
-      liveTurn,
-      rewind.target,
-      restartCut,
-      liveWorking
-        ? (turn) => {
-            const drawn = runningTurn.current;
-            return (
-              !!drawn &&
-              (drawn.id === turn || (drawn.liveRow && !drawn.known.has(turn)))
-            );
-          }
-        : undefined,
-    );
-  }, [
+  const liveTools = useHistoryLiveTools(
     entries,
-    historyRevision,
-    id,
-    language,
     live?.finishedTools,
     liveItems,
-    liveTurn,
-    liveWorking,
-    onLogin,
-    presentTranscript,
-    restartCut,
-    rewind.target,
-    store,
-  ]);
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: prepareSavedTimeline uses live catalog labels directly.
+  const saved = useMemo(
+    () =>
+      prepareSavedTimeline(
+        presentTranscript ? entries : [],
+        onLogin,
+        id,
+        historyRevision,
+        liveTools,
+        id ? (callId) => store.toolExpansion(id, callId) : undefined,
+        rewind.target,
+        restartCut,
+      ),
+    [
+      entries,
+      historyRevision,
+      id,
+      language,
+      liveTools,
+      onLogin,
+      presentTranscript,
+      restartCut,
+      rewind.target,
+      store,
+    ],
+  );
+  const { items: savedTimeline, lastDay } = useMemo(
+    () =>
+      saved.withLiveTail(
+        liveTurn,
+        liveWorking
+          ? (turn) => {
+              const drawn = runningTurn.current;
+              return (
+                !!drawn &&
+                (drawn.id === turn || (drawn.liveRow && !drawn.known.has(turn)))
+              );
+            }
+          : undefined,
+      ),
+    [saved, liveTurn, liveWorking],
+  );
   const liveMerged = savedTimeline.some((item) => item.live);
   const liveRow =
     presentTranscript &&
@@ -3045,208 +3106,199 @@ function BrowserConversationContent({
     creation &&
     (creationBlock(creation) ||
       (modelBlocked ? txt.chooseOtherModel : undefined));
-  const composer: ComponentProps<typeof Composer> =
-    creating && creation
-      ? {
-          csrf,
-          speech,
-          onDictating: creation.onDictating,
-          modelPicker:
-            creation.worktree?.onFirstMessage && csrf ? (
-              modelPicker
-            ) : (
-              <span
-                className={`md-pill ${controlClassName({ size: "inline", presentation: "pill" })}`}
-                aria-disabled="true"
-              >
-                {displayModel}
-                {factSeparator()}
-                {selectedThinking ?? txt.agent}
-              </span>
-            ),
-          value: draft,
-          goals,
-          preparedPlaceholder,
-          sources: composerSources,
-          onChange: changeDraft,
-          activity: "idle",
-          selectedWorkingMode: "follow_up",
-          editorAvailability: { state: "enabled" },
-          availability: creationBlocked
-            ? { state: "disabled", reason: creationBlocked }
-            : { state: "enabled" },
-          onSendNow: (text = draft) => {
-            if (!text.trim() || creationBlocked) return;
-            const first = !held.waiting.length;
-            sendHeld(text);
-            creationView.setNotice("");
-            if (first) creation.worktree?.onFirstMessage?.(text, modelChoice);
-          },
-          onSteer: () => {},
-          onFollowUp: () => {},
-          onModeChange: () => {},
-          onStopWaiting:
-            held.waiting.length && !creation.problem
-              ? creationView.giveBack
-              : undefined,
-        }
-      : {
-          csrf,
-          speech,
-          modelPicker:
-            canChooseFirstModel && controlled ? (
-              modelPicker
-            ) : !controlled ? (
-              <span
-                className={`md-pill ${controlClassName({ size: "inline", presentation: "pill" })}`}
-                aria-disabled="true"
-              >
-                {txt.agent}
-              </span>
-            ) : undefined,
-          value: draft,
-          goals,
-          preparedPlaceholder,
-          onChange: (value) => {
-            changeDraft(value);
-            typed(value);
-          },
-          idlePlaceholder:
-            restCard && rest.wake !== "awake" ? txt.wakePlaceholder : undefined,
-          onActivity: recapHold.note,
-          activity:
-            !notStarted &&
-            (current?.run_active ?? current?.state === "accepted")
-              ? "working"
-              : "idle",
-          selectedWorkingMode: workingMode,
-          queue: shownQueue
-            ? {
-                steering: shownQueue.steering,
-                followUp: shownQueue.follow_up,
-              }
+  const composer: Omit<ComponentProps<typeof Composer>, "value"> = creating &&
+  creation
+    ? {
+        csrf,
+        speech,
+        onDictating: creation.onDictating,
+        modelPicker:
+          creation.worktree?.onFirstMessage && csrf ? (
+            modelPicker
+          ) : (
+            <span
+              className={`md-pill ${controlClassName({ size: "inline", presentation: "pill" })}`}
+              aria-disabled="true"
+            >
+              {displayModel}
+              {factSeparator()}
+              {selectedThinking ?? txt.agent}
+            </span>
+          ),
+        goals,
+        preparedPlaceholder,
+        sources: composerSources,
+        onChange: changeDraft,
+        activity: "idle",
+        selectedWorkingMode: "follow_up",
+        editorAvailability: { state: "enabled" },
+        availability: creationBlocked
+          ? { state: "disabled", reason: creationBlocked }
+          : { state: "enabled" },
+        onSendNow: (text = draftNow()) => {
+          if (!text.trim() || creationBlocked) return;
+          const first = !held.waiting.length;
+          sendHeld(text);
+          creationView.setNotice("");
+          if (first) creation.worktree?.onFirstMessage?.(text, modelChoice);
+        },
+        onSteer: () => {},
+        onFollowUp: () => {},
+        onModeChange: () => {},
+        onStopWaiting:
+          held.waiting.length && !creation.problem
+            ? creationView.giveBack
             : undefined,
-          queueKnown: !!current?.queue,
-          onRestoreQueue: () => void clearNativeQueue(),
-          restoreAvailability: queueRestoreAvailability,
-          shell: composerShell,
-          stopState:
-            current?.state === "stopping"
-              ? "pending"
-              : current?.state === "uncertain"
-                ? "uncertain"
-                : stopPhase,
-          sources: composerSources,
-          sendState: busy
+      }
+    : {
+        csrf,
+        speech,
+        modelPicker:
+          canChooseFirstModel && controlled ? (
+            modelPicker
+          ) : !controlled ? (
+            <span
+              className={`md-pill ${controlClassName({ size: "inline", presentation: "pill" })}`}
+              aria-disabled="true"
+            >
+              {txt.agent}
+            </span>
+          ) : undefined,
+        goals,
+        preparedPlaceholder,
+        onChange: (value) => {
+          changeDraft(value);
+          typed(value);
+        },
+        idlePlaceholder:
+          restCard && rest.wake !== "awake" ? txt.wakePlaceholder : undefined,
+        onActivity: recapHold.note,
+        activity:
+          !notStarted && (current?.run_active ?? current?.state === "accepted")
+            ? "working"
+            : "idle",
+        selectedWorkingMode: workingMode,
+        queue: shownQueue
+          ? {
+              steering: shownQueue.steering,
+              followUp: shownQueue.follow_up,
+            }
+          : undefined,
+        queueKnown: !!current?.queue,
+        onRestoreQueue: () => void clearNativeQueue(),
+        restoreAvailability: queueRestoreAvailability,
+        shell: composerShell,
+        stopState:
+          current?.state === "stopping"
             ? "pending"
-            : ambiguous && !notStarted
+            : current?.state === "uncertain"
               ? "uncertain"
-              : "idle",
-          // The outage/status notice already explains the block and its remedy.
-          // Keep the control's reason accessible, but do not show a second warning.
-          refusalSubject: unknownSend ? "send" : undefined,
-          suppressAvailabilityReason:
-            archive?.archive !== "archived" &&
-            archive?.archive !== "unknown" &&
-            (serverUnavailable ||
-              statusStale ||
-              journalOffline ||
-              missedEvents ||
-              Boolean(ambiguous && sendObservation?.state === "uncertain")),
-          // Status refreshes (including turn completion) guard host writes,
-          // not the local draft. Disabling the textarea here drops focus
-          // and the caret even if the next status read succeeds.
-          editorAvailability: { state: "enabled" },
-          availability: canSend
-            ? { state: "enabled" }
-            : {
-                state: "unknown",
-                reason:
-                  controlled || sendRefused
-                    ? sendBlocked
-                    : problem || txt.loading,
-              },
-          sendWhenReady: sendWhenReady || outboxAccepts,
-          waiting:
-            waiting && refusedHere
-              ? waitingLine(waiting.provider, draft !== waiting.text)
-              : undefined,
-          onSendNow: (text = draft) => {
-            if (holdForSignIn(text)) return;
-            setSignedInNotice(undefined);
-            const direct = () => {
-              if (keeps) return keep(text);
-              if (text !== draft) changeDraft(text);
-              if (text.trim() && canSend) {
-                dismissRecap();
-                rest.onSend();
-              }
-              if (notStarted) {
-                // A new conversation's first message carries the model
-                // chosen in its field, as a direct first send does.
-                if (canSend)
-                  sendHeld(
-                    text,
-                    canChooseFirstModel ? modelChoice : undefined,
-                    false,
-                    undefined,
-                    takeReply(text),
-                  );
-              } else void submit(text, false, undefined, takeReply(text));
-            };
-            if (!viaOutbox(text)) {
-              // Nothing goes past the messages that wait, in order.
-              if (outbox.length) return held.setNotice(txt.outboxFirst);
-              direct();
+              : stopPhase,
+        sources: composerSources,
+        sendState: busy
+          ? "pending"
+          : ambiguous && !notStarted
+            ? "uncertain"
+            : "idle",
+        // The outage/status notice already explains the block and its remedy.
+        // Keep the control's reason accessible, but do not show a second warning.
+        refusalSubject: unknownSend ? "send" : undefined,
+        suppressAvailabilityReason:
+          archive?.archive !== "archived" &&
+          archive?.archive !== "unknown" &&
+          (serverUnavailable ||
+            statusStale ||
+            journalOffline ||
+            missedEvents ||
+            Boolean(ambiguous && sendObservation?.state === "uncertain")),
+        // Status refreshes (including turn completion) guard host writes,
+        // not the local draft. Disabling the textarea here drops focus
+        // and the caret even if the next status read succeeds.
+        editorAvailability: { state: "enabled" },
+        availability: canSend
+          ? { state: "enabled" }
+          : {
+              state: "unknown",
+              reason:
+                controlled || sendRefused
+                  ? sendBlocked
+                  : problem || txt.loading,
+            },
+        onSendNow: (text = draftNow()) => {
+          if (holdForSignIn(text)) return;
+          setSignedInNotice(undefined);
+          const direct = () => {
+            if (keeps) return keep(text);
+            if (text !== draftNow()) changeDraft(text);
+            if (text.trim() && canSend) {
+              dismissRecap();
+              rest.onSend();
             }
-          },
-          onSteer: (text = draft) => {
-            const direct = () => {
-              if (keeps) return keep(text, "steer");
-              if (text !== draft) changeDraft(text);
-              if (text.trim()) dismissRecap();
-              void submitQueue("steer", text, false, takeReply(text));
-            };
-            if (!viaOutbox(text)) {
-              // Nothing goes past the messages that wait, in order.
-              if (outbox.length) return held.setNotice(txt.outboxFirst);
-              direct();
-            }
-          },
-          onFollowUp: (text = draft) => {
-            const direct = () => {
-              if (keeps) return keep(text, "follow_up");
-              if (text !== draft) changeDraft(text);
-              if (text.trim()) dismissRecap();
-              void submitQueue("follow_up", text, false, takeReply(text));
-            };
-            if (!viaOutbox(text)) {
-              // Nothing goes past the messages that wait, in order.
-              if (outbox.length) return held.setNotice(txt.outboxFirst);
-              direct();
-            }
-          },
-          onModeChange: setWorkingMode,
-          onInterrupt:
-            (current?.run_active ?? current?.state === "accepted") &&
-            !statusStale
-              ? () => void stopNow()
-              : undefined,
-          onStopWaiting: keptItems.length
-            ? () => giveBackKept()
-            : waitingForPi && current?.state === "starting" && !statusStale
-              ? () => void held.cancel()
-              : undefined,
-          // Refreshing status suspends host actions, not the controls' place
-          // in the composer. Pending sends can invalidate status in bursts.
-          recheckingStop: statusStale
-            ? (current?.run_active ?? current?.state === "accepted")
-              ? "agent"
-              : waitingForPi && current?.state === "starting"
-                ? "unsent"
-                : undefined
+            if (notStarted) {
+              // A new conversation's first message carries the model
+              // chosen in its field, as a direct first send does.
+              if (canSend)
+                sendHeld(
+                  text,
+                  canChooseFirstModel ? modelChoice : undefined,
+                  false,
+                  undefined,
+                  takeReply(text),
+                );
+            } else void submit(text, false, undefined, takeReply(text));
+          };
+          if (!viaOutbox(text)) {
+            // Nothing goes past the messages that wait, in order.
+            if (outbox.length) return held.setNotice(txt.outboxFirst);
+            direct();
+          }
+        },
+        onSteer: (text = draftNow()) => {
+          const direct = () => {
+            if (keeps) return keep(text, "steer");
+            if (text !== draftNow()) changeDraft(text);
+            if (text.trim()) dismissRecap();
+            void submitQueue("steer", text, false, takeReply(text));
+          };
+          if (!viaOutbox(text)) {
+            // Nothing goes past the messages that wait, in order.
+            if (outbox.length) return held.setNotice(txt.outboxFirst);
+            direct();
+          }
+        },
+        onFollowUp: (text = draftNow()) => {
+          const direct = () => {
+            if (keeps) return keep(text, "follow_up");
+            if (text !== draftNow()) changeDraft(text);
+            if (text.trim()) dismissRecap();
+            void submitQueue("follow_up", text, false, takeReply(text));
+          };
+          if (!viaOutbox(text)) {
+            // Nothing goes past the messages that wait, in order.
+            if (outbox.length) return held.setNotice(txt.outboxFirst);
+            direct();
+          }
+        },
+        onModeChange: setWorkingMode,
+        onInterrupt:
+          (current?.run_active ?? current?.state === "accepted") && !statusStale
+            ? () => void stopNow()
             : undefined,
-        };
+        onStopWaiting: keptItems.length
+          ? () => giveBackKept()
+          : waitingForPi && current?.state === "starting" && !statusStale
+            ? () => void held.cancel()
+            : undefined,
+        // Refreshing status suspends host actions, not the controls' place
+        // in the composer. Pending sends can invalidate status in bursts.
+        recheckingStop: statusStale
+          ? (current?.run_active ?? current?.state === "accepted")
+            ? "agent"
+            : waitingForPi && current?.state === "starting"
+              ? "unsent"
+              : undefined
+          : undefined,
+      };
   // A live turn ends the start page even before its native history is read.
   const hasTimeline = !!(
     entries.length ||
@@ -3762,7 +3814,7 @@ function BrowserConversationContent({
               </WarningBanner>
             )}
             <TurnChangesRoot.Provider value={workspace.path}>
-              <RewindContext.Provider value={rewind.controls}>
+              <RewindProvider choose={rewind.choose} controls={rewind.controls}>
                 <ReplyContext.Provider value={replyControls}>
                   <AgentMessageContext.Provider value={agentMessageControls}>
                     <ConversationTimeline
@@ -3774,75 +3826,84 @@ function BrowserConversationContent({
                       }}
                       emptyLabel={
                         creating && creation ? (
-                          <CreationEmpty
-                            workspace={workspace}
-                            creation={creation}
-                            waiting={held.waiting}
-                            draft={draft}
-                            guide={guide ?? ""}
-                            snapshot={recoverySnapshot}
-                            csrf={csrf}
-                            onChange={changeDraft}
-                            onPage={(read) =>
-                              setStartPage({ key: pageKey, page: read })
-                            }
-                            onGiveBack={creationView.giveBack}
-                            onSend={(text) => {
-                              if (creationBlocked) return false;
-                              composer.onSendNow?.(text);
-                              return true;
-                            }}
-                          />
+                          <DraftValue source={draftSource}>
+                            {(draft) => (
+                              <CreationEmpty
+                                workspace={workspace}
+                                creation={creation}
+                                waiting={held.waiting}
+                                draft={draft}
+                                guide={guide ?? ""}
+                                snapshot={recoverySnapshot}
+                                csrf={csrf}
+                                onChange={changeDraft}
+                                onPage={(read) =>
+                                  setStartPage({ key: pageKey, page: read })
+                                }
+                                onGiveBack={creationView.giveBack}
+                                onSend={(text) => {
+                                  if (creationBlocked) return false;
+                                  composer.onSendNow?.(text);
+                                  return true;
+                                }}
+                              />
+                            )}
+                          </DraftValue>
                         ) : view === "loading" ? (
                           problem ? null : (
                             <LoadingNotice />
                           )
                         ) : controlled ? (
-                          <StartPageRead
-                            key={`${identity}:${runWorkspace}:${current?.agent_id ?? ""}`}
-                            workspaceId={runWorkspace}
-                            agentId={current?.agent_id}
-                            store={store}
-                            draft={draft}
-                            onChange={changeDraft}
-                            onPage={(read) =>
-                              setStartPage({ key: pageKey, page: read })
-                            }
-                            onStarted={(
-                              started,
-                              title,
-                              prepared,
-                              immediate,
-                            ) => {
-                              // A goal names the conversation it starts, until the
-                              // person renames it.
-                              const name = goalConversationName(started);
-                              if (current?.agent_id && csrf && name)
-                                void renameConversation(
-                                  current.agent_id,
-                                  workspace.workspace_id,
-                                  name,
-                                  csrf,
-                                ).catch(() => {
-                                  /* The automatic title then stands. */
-                                });
-                              const sending =
-                                immediate && (canSend || sendWhenReady);
-                              if (sending) composer.onSendNow?.(prepared.text);
-                              if (!guide) return sending;
-                              prepareField(guide, {
-                                text: prepared.text,
-                                start: prepared.selectionStart,
-                                end: prepared.selectionEnd,
-                              });
-                              setGuide(guide, {
-                                goal: started,
-                                page: title,
-                                open: guideOpensItself(),
-                              });
-                              return sending;
-                            }}
-                          />
+                          <DraftValue source={draftSource}>
+                            {(draft) => (
+                              <StartPageRead
+                                key={`${identity}:${runWorkspace}:${current?.agent_id ?? ""}`}
+                                workspaceId={runWorkspace}
+                                agentId={current?.agent_id}
+                                store={store}
+                                draft={draft}
+                                onChange={changeDraft}
+                                onPage={(read) =>
+                                  setStartPage({ key: pageKey, page: read })
+                                }
+                                onStarted={(
+                                  started,
+                                  title,
+                                  prepared,
+                                  immediate,
+                                ) => {
+                                  // A goal names the conversation it starts, until the
+                                  // person renames it.
+                                  const name = goalConversationName(started);
+                                  if (current?.agent_id && csrf && name)
+                                    void renameConversation(
+                                      current.agent_id,
+                                      workspace.workspace_id,
+                                      name,
+                                      csrf,
+                                    ).catch(() => {
+                                      /* The automatic title then stands. */
+                                    });
+                                  const sending =
+                                    immediate && (canSend || sendWhenReady);
+                                  if (sending)
+                                    composer.onSendNow?.(prepared.text);
+                                  if (!guide) return sending;
+                                  prepareField(guide, {
+                                    text: prepared.text,
+                                    start: prepared.selectionStart,
+                                    end: prepared.selectionEnd,
+                                  });
+                                  setGuide(guide, {
+                                    goal: started,
+                                    page: title,
+                                    open: guideOpensItself(),
+                                  });
+                                  return sending;
+                                }}
+                              />
+                            )}
+                          </DraftValue>
                         ) : undefined
                       }
                       state={timelineState}
@@ -4161,7 +4222,7 @@ function BrowserConversationContent({
                     />
                   </AgentMessageContext.Provider>
                 </ReplyContext.Provider>
-              </RewindContext.Provider>
+              </RewindProvider>
             </TurnChangesRoot.Provider>
             {reload.notice}
             {compactionState ? (
@@ -4522,9 +4583,21 @@ function BrowserConversationContent({
                   className="ah-composer-hold"
                   hidden={view === "opened" && !!permission.open}
                 >
-                  <Composer
+                  <DraftComposer
                     readPrompt={loadedPrompts(entries)}
                     {...composer}
+                    source={draftSource}
+                    sendWhenReady={!creating && sendWhenReady}
+                    outboxAccepts={!creating && outboxAccepts}
+                    getWaiting={
+                      !creating && waiting && refusedHere
+                        ? (draft) =>
+                            waitingLine(
+                              waiting.provider,
+                              draft !== waiting.text,
+                            )
+                        : undefined
+                    }
                     fieldQuote={
                       linkMark ??
                       (view === "opened" && controlled && replyNow ? (
@@ -4601,13 +4674,12 @@ function BrowserConversationContent({
                             }
                           />
                           {id ? (
-                            <NextWaitingDock
+                            <DraftWaitingDock
+                              source={draftSource}
                               next={nextWaiting}
                               agentId={id}
-                              open={waitingWindow.open && draft.length === 0}
-                              reserve={
-                                waitingWindow.reserved && draft.length === 0
-                              }
+                              open={waitingWindow.open}
+                              reserve={waitingWindow.reserved}
                             />
                           ) : null}
                         </>

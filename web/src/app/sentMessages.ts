@@ -291,8 +291,7 @@ export function useSentMessages({
   entries,
   queue,
   sendObservation,
-  draft,
-  draftNow = () => draft,
+  draftNow,
   changeDraft,
 }: {
   /** The person and conversation; another scope starts empty. */
@@ -300,10 +299,9 @@ export function useSentMessages({
   entries: HistoryEntry[];
   queue: Queue | undefined;
   sendObservation: SendObservationValue | undefined;
-  draft: string;
   /** The field as it is now, including typing not yet rendered: an outcome
    * effect must not clear or replace text the person typed meanwhile. */
-  draftNow?: () => string;
+  draftNow: () => string;
   changeDraft: (value: string) => void;
 }) {
   const [state, setState] = useState<{

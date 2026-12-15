@@ -18,7 +18,7 @@ const hold = () =>
       id: "pi:11111111-1111-4111-8111-111111111111",
       csrf: "c",
       controlled: true,
-      draft: "",
+      drafting: false,
       feed: { current: null },
       opened: true,
     }),
@@ -32,7 +32,7 @@ describe("automatic recap delivery", () => {
           id: "pi:11111111-1111-4111-8111-111111111111",
           csrf: "c",
           controlled: true,
-          draft: props.draft,
+          drafting: !!props.draft.trim(),
           feed: { current: null },
           opened: true,
         });

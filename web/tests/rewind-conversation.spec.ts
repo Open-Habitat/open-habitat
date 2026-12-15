@@ -131,11 +131,25 @@ for (const width of [1440, 390]) {
           path: `../issues/rewind-conversation/evidence/sheet-${width}.png`,
         });
 
-      await page.getByTestId("rewind-go").click();
+      const go = page.getByTestId("rewind-go");
+      await page.getByTestId("rewind-files").click();
+      await page.getByTestId("rewind-conversation").click();
+      await expect(go).toBeDisabled();
+      await page.getByTestId("rewind-conversation").click();
+      await page.getByTestId("rewind-files").click();
+      await expect(go).toBeEnabled();
+      // Type after choosing the message. Confirmation must prepend the
+      // selected message to the current field, not the draft at menu open.
+      await field.fill("Uusi luonnos");
+      await field.press("End");
+      await field.pressSequentially(" säilyy");
+      await go.click();
       await expect(sheet).toHaveCount(0, { timeout: 20000 });
       // The message is back in the field, the conversation continues from
       // before it, and what it replaced is one row.
-      await expect(field).toHaveValue("Kirjoita tiedosto taulukolle");
+      await expect(field).toHaveValue(
+        "Kirjoita tiedosto taulukolle\n\nUusi luonnos säilyy",
+      );
       const row = page.getByTestId("rewind-branch");
       await expect(row).toContainText(
         "Aiempi jatko · 1 viestisi ja 1 vastaus · 1 tiedosto palautettu",
@@ -143,9 +157,9 @@ for (const width of [1440, 390]) {
       );
       await expect(second).toHaveCount(0);
       await row.getByTestId("rewind-branch-toggle").click();
-      await expect(page.getByTestId("rewind-branch-body")).toContainText(
-        "Kirjoita tiedosto taulukolle",
-      );
+      const branch = page.getByTestId("rewind-branch-body");
+      await expect(branch).toContainText("Kirjoita tiedosto taulukolle");
+      await expect(branch.getByTestId(/^message-menu-/)).toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath("result.png") });
       if (process.env.OH_VISUAL_CAPTURE === "1")
         await page.screenshot({
@@ -165,6 +179,96 @@ for (const width of [1440, 390]) {
       );
     } finally {
       await page.request.get("/fixture/scenario?value=ready");
+    }
+  });
+
+  test(`@lab a rewind finishing after a rail switch merges into the reopened field ${width}`, async ({
+    page,
+  }) => {
+    test.setTimeout(75_000);
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      (await page.request.get("/fixture/scenario?value=pi-rewind")).status(),
+    ).toBe(204);
+    await page.goto("/workspaces");
+    await page.getByTestId("github-sign-in").click();
+    await page
+      .getByRole("link")
+      .and(page.locator('a[href*="code=42"]'))
+      .click();
+    const navigation = async () => {
+      if (width === 390) await page.getByTestId("navigation-open").click();
+      return page.getByRole("navigation");
+    };
+    const field = page.getByTestId("message-input");
+    const create = async (text: string) => {
+      await (await navigation()).getByTestId("workspace-aurinkokello").click();
+      await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+      await field.fill(text);
+      await page
+        .getByTestId("send")
+        .and(page.locator('[data-mode="send"]'))
+        .click();
+      await expect(
+        page.getByText(`Selvä. Kysyit: "${text}".`, { exact: true }),
+      ).toBeVisible({ timeout: 20_000 });
+      await expect(field).toHaveAttribute("data-working", "false");
+      const id = new URL(page.url()).searchParams.get("conversation");
+      expect(id).toMatch(/^pi:/);
+      return id;
+    };
+    const selected = "Synthetic rewind target";
+    const first = await create(selected);
+    const second = await create("Synthetic other conversation");
+    const open = async (id: string | null) => {
+      await (await navigation())
+        .locator(`a[data-testid="agent-link"][href$="${id}"]`)
+        .click();
+    };
+    await open(first);
+    await page
+      .getByTestId("message")
+      .filter({
+        has: page
+          .getByTestId("user-content")
+          .getByText(selected, { exact: true }),
+      })
+      .getByTestId(/^message-menu-/)
+      .click();
+    await page.getByRole("menuitem", { name: /Palaa tähän/ }).click();
+    // Wait for the preview before holding only the subsequent write.
+    await expect(page.getByTestId("rewind-conversation")).toContainText(
+      "1 viestisi ja 1 vastaus sivuun",
+    );
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/conversations/*/rewind", async (route) => {
+      if (route.request().method() === "POST") await held;
+      await route.continue();
+    });
+    try {
+      await field.fill("Earlier draft");
+      await Promise.all([
+        page.waitForRequest(
+          (request) =>
+            request.method() === "POST" && request.url().endsWith("/rewind"),
+        ),
+        page.getByTestId("rewind-go").click(),
+      ]);
+      await open(second);
+      await expect(field).toHaveValue("");
+      await open(first);
+      await expect(field).toHaveValue("Earlier draft");
+      await field.fill("Draft from the reopened view");
+      release();
+      await expect(field).toHaveValue(
+        `${selected}\n\nDraft from the reopened view`,
+        { timeout: 20_000 },
+      );
+    } finally {
+      release();
     }
   });
 }

@@ -123,7 +123,7 @@ export function useHeldMessages({
   csrf,
   current,
   entries,
-  draft,
+  draftNow,
   changeDraft,
   refresh,
   onLogin,
@@ -135,7 +135,7 @@ export function useHeldMessages({
   csrf?: string;
   current?: Status;
   entries: HistoryEntry[];
-  draft: string;
+  draftNow: () => string;
   changeDraft: (value: string) => void;
   refresh: () => Promise<void>;
   onLogin: () => void;
@@ -163,7 +163,7 @@ export function useHeldMessages({
   const inFlight = useRef(new Set<string>());
   const latest = useRef({
     key,
-    draft,
+    draftNow,
     changeDraft,
     csrf,
     id,
@@ -173,8 +173,8 @@ export function useHeldMessages({
   // The still-mounted creation view must not post through an ID that only
   // exists in a speculative render. Adoption commits before the passive flush.
   useLayoutEffect(() => {
-    latest.current = { key, draft, changeDraft, csrf, id, refresh, entries };
-  }, [key, draft, changeDraft, csrf, id, refresh, entries]);
+    latest.current = { key, draftNow, changeDraft, csrf, id, refresh, entries };
+  }, [key, draftNow, changeDraft, csrf, id, refresh, entries]);
   useEffect(() => {
     setLocalState(readHeld(key));
     setNotice("");
@@ -190,8 +190,8 @@ export function useHeldMessages({
   );
   const giveBack = useCallback((texts: string[]) => {
     if (!texts.length) return;
-    const { draft: field, changeDraft: set } = latest.current;
-    set(restoreToDraft(texts, field));
+    const { draftNow, changeDraft: set } = latest.current;
+    set(restoreToDraft(texts, draftNow()));
   }, []);
   /** A message carrying the text of one whose outcome is unknown is that one
    * sent again by the person: its record ends, so no warning claims its text
@@ -370,7 +370,7 @@ export function useHeldMessages({
           );
           if (
             key === latest.current.key &&
-            !latest.current.draft.includes(entry.text.trim())
+            !latest.current.draftNow().includes(entry.text.trim())
           )
             giveBack([entry.text]);
         }
@@ -405,7 +405,8 @@ export function useHeldMessages({
       );
     // An unknown message that arrived after all leaves the field again,
     // unless the person has changed what it gave back.
-    const { draft: field, changeDraft: set } = latest.current;
+    const { draftNow, changeDraft: set } = latest.current;
+    const field = draftNow();
     if (gone.some((l) => l.uncertain && shown(l) && field === l.text)) set("");
     // The grace ends at an absolute deadline: re-renders do not extend it.
     const due = Math.min(

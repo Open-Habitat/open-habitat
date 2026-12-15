@@ -127,6 +127,40 @@ describe("conversation v2 presentation", () => {
     fireEvent.click(view.getByTestId("jump-latest"));
     expect(jump).toHaveBeenCalledTimes(1);
   });
+  it("updates the divider and unread state without replacing a row's identity", () => {
+    const node = (unread: boolean, content: string) => (
+      <MemoryRouter>
+        <ConversationTimeline
+          state="ready"
+          items={[{ id: "old", awayEntry: "old", content }]}
+          sinceAway={
+            unread
+              ? {
+                  first: "old",
+                  total: 1,
+                  remaining: 1,
+                  unreadRows: new Set(["old"]),
+                  dividerSeen: false,
+                  belowCount: 0,
+                  jump: noop,
+                }
+              : undefined
+          }
+          onJumpToLatest={noop}
+        />
+      </MemoryRouter>
+    );
+    const view = render(node(false, "Original"));
+    const row = view.getByText("Original");
+    view.rerender(node(true, "Edited"));
+    expect(view.getByText("Edited")).toBe(row);
+    expect(row.hasAttribute("data-away-unread")).toBe(true);
+    expect(view.queryByTestId("new-since-away-divider")).not.toBeNull();
+    view.rerender(node(false, "Edited"));
+    expect(view.getByText("Edited")).toBe(row);
+    expect(row.hasAttribute("data-away-unread")).toBe(false);
+    expect(view.queryByTestId("new-since-away-divider")).toBeNull();
+  });
   it("keeps the latest pill stable as working changes to two unseen replies", () => {
     const jump = vi.fn();
     const node = (working: boolean, count: number) => (

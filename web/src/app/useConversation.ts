@@ -72,7 +72,7 @@ export function useConversation({
   const [openAttempt, setOpenAttempt] = useState(0);
   const entries = windowView?.entries ?? [];
   const next = windowView?.next;
-  const { draft, changeDraft } = useConversationDraft(
+  const draftSource = useConversationDraft(
     identity,
     workspace.workspace_id,
     id,
@@ -797,7 +797,7 @@ export function useConversation({
     entries,
     next,
     historyRevision: windowView?.revision,
-    draft,
+    draftSource,
     receipt: localReady ? receipt : "",
     sendObservation: localReady ? sendObservation : undefined,
     problem: localReady ? problem : "",
@@ -840,7 +840,6 @@ export function useConversation({
     lostSend: lostSend?.verdict === "resend" ? lostSend : undefined,
     endUnknown,
     releaseUnknown,
-    changeDraft,
     refresh,
     setBusy,
     setReceipt,
