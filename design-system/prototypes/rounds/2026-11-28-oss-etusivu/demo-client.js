@@ -16,6 +16,7 @@
 // (Esc is the browser's way out), offered only where the page may go full
 // screen. While focus is in a frame, Space or K plays and pauses and F toggles
 // full screen.
+const minVisible = 0.2;
 const pageRoot = document.documentElement;
 const currentTheme = () => pageRoot.dataset.theme === 'dark' ? 'dark' : 'light';
 const canFs = () => !!(document.fullscreenEnabled ?? document.webkitFullscreenEnabled) && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -65,6 +66,8 @@ const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
     const r = fsElement() === box ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (box.requestFullscreen || box.webkitRequestFullscreen).call(box);
     r?.catch?.(() => {}); // refused: the frame stays in the page
   };
+  const list = fig.nextElementSibling?.matches('[data-demo-chapter-list]') ? fig.nextElementSibling : null;
+  const listButtons = new Map(Array.from(list?.querySelectorAll('button[data-start]') ?? [], (button) => [Number(button.dataset.start), button]));
   // Newer packed scenes report chapters and support seek/follow. Explicit
   // chapter metadata lets a reader pick a chapter without loading the scene.
   const addChapters = (chapters, length) => {
@@ -88,7 +91,17 @@ const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
       button.style.setProperty('--chapter-length', end - start);
       button.addEventListener('click', () => d.play(start));
       bar.append(button);
-      return { button, start, end };
+      const listButton = listButtons.get(start);
+      if (listButton) {
+        listButton.disabled = false;
+        listButton.addEventListener('click', () => {
+          // On a narrow screen the list can still be visible after the video has scrolled away.
+          const { top, bottom, height } = box.getBoundingClientRect();
+          if (Math.min(bottom, innerHeight) - Math.max(top, 0) < height * minVisible) box.scrollIntoView({ block: 'nearest' });
+          d.play(start);
+        });
+      }
+      return { button, listButton, start, end };
     });
     box.after(bar);
     if (d.loaded) send('follow');
@@ -100,8 +113,16 @@ const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
     box.dataset.t = String(t);
     if (data.duration) box.dataset.duration = String(+data.duration);
     addChapters(data.chapters, data.duration);
-    for (const { button, start, end } of d.chapters || []) {
+    let current;
+    for (const chapter of d.chapters || []) {
+      const { button, start, end } = chapter;
       button.style.setProperty('--chapter-progress', `${Math.min(1, Math.max(0, (t - start) / (end - start))) * 100}%`);
+      if (start <= t) current = chapter;
+    }
+    if (current !== d.currentChapter) {
+      for (const button of [d.currentChapter?.button, d.currentChapter?.listButton]) button?.removeAttribute('aria-current');
+      for (const button of [current?.button, current?.listButton]) button?.setAttribute('aria-current', 'true');
+      d.currentChapter = current;
     }
     d.show();
     if (data.theme === currentTheme()) d.reveal();
@@ -162,8 +183,8 @@ if (demos.length) {
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       const d = demos.find((x) => x.box === e.target);
-      if (d.want && e.intersectionRatio < 0.2 && !fsElement()) d.pause();
+      if (d.want && e.intersectionRatio < minVisible && !fsElement()) d.pause();
     }
-  }, { threshold: [0, 0.2] });
+  }, { threshold: [0, minVisible] });
   for (const d of demos) io.observe(d.box);
 }

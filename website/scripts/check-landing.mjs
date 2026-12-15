@@ -252,7 +252,8 @@ async function checkBlog(browser) {
   const posts = readdirSync(path.join(root, 'blog'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && existsSync(path.join(root, 'blog', entry.name, 'index.html')))
     .map(({ name }) => `/blog/${name}/`);
-  if (posts.includes(fixture) !== fixtureBuild) fail('blog: draft fixture is missing from the test build or leaked into production');
+  const fixtureScene = existsSync(path.join(root, 'blog', 'fixtures', 'playback.html'));
+  if (posts.includes(fixture) !== fixtureBuild || fixtureScene !== fixtureBuild) fail('blog: draft fixture or its scene is missing from the test build or leaked into production');
   const expected = posts.filter((post) => post !== fixture).sort();
   for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: theme });
@@ -294,20 +295,48 @@ async function checkBlog(browser) {
             if (url === fixture && await page.locator('head meta[name=robots]').getAttribute('content', { timeout: 5000 }) !== 'noindex, nofollow') {
               fail(`${tag}: the draft fixture can be indexed`);
             }
-            await page.locator('.demo-big').click({ timeout: 5000 });
+            const chapters = page.locator('.demo-chapters button');
+            const list = page.getByRole('region', { name: 'In this video' });
+            const entries = list.getByRole('button');
+            const seek = async (control) => {
+              const start = Number(await control.getAttribute('data-start'));
+              await control.click({ timeout: 5000 });
+              await page.waitForFunction((start) => {
+                const box = document.querySelector('.demo-box');
+                const t = Number(box.dataset.t);
+                return box.dataset.state === 'playing' && t >= start && t <= start + 0.5;
+              }, start, { timeout: 5000 });
+            };
+            const expectCurrent = async (index, timeout = 5000) => {
+              await Promise.all([chapters, entries].map(async (controls) => {
+                const current = controls.and(page.locator('[aria-current=true]'));
+                await current.and(controls.nth(index)).waitFor({ timeout });
+                if (await current.count() !== 1) fail(`${tag}: expected only one current chapter per control`);
+              }));
+            };
+            if (url === fixture) {
+              const rows = await entries.evaluateAll((buttons) => buttons.map((button) =>
+                ['.chapter-time', '.chapter-label', '.chapter-desc'].map((selector) => button.querySelector(selector)?.textContent.trim())));
+              if (rows.length !== 5 || rows.some((row) => row.some((field) => !field)) ||
+                  rows[1][0] !== '0:05' || rows[1][1] !== 'Workers') fail(`${tag}: missing chapter contents on the poster`);
+              const videoBox = await page.locator('.demo').boundingBox();
+              const listBox = await list.boundingBox();
+              if (!videoBox || !listBox || (width > 768 ? listBox.x < videoBox.x + videoBox.width || listBox.width >= videoBox.width
+                : listBox.y < videoBox.y + videoBox.height)) fail(`${tag}: chapter list is not beside or below the video as expected`);
+              await page.screenshot({ path: path.join(shots, `blog-demo-fixture-poster-${theme}.png`) });
+              await seek(entries.nth(1)); // Start from the poster, not from an already running scene.
+              await expectCurrent(1);
+            } else {
+              await page.locator('.demo-big').click({ timeout: 5000 });
+            }
             // data-duration comes from the scene's own reply, not the optimistic play UI.
             const playing = page.locator('.demo-box[data-state=playing][data-duration]:not([data-loading])');
             await playing.waitFor({ timeout: 5000 });
             if (scenes.length !== 1) fail(`${tag}: play must load exactly one scene`);
-            const chapters = page.locator('.demo-chapters button');
+            if (url === fixture) await expectCurrent(2, 12000); // Both controls follow playback without another click.
             if (await chapters.count() > 1) {
-              const chapter = chapters.nth(1);
-              const start = Number(await chapter.getAttribute('data-start'));
-              await chapter.click({ timeout: 5000 });
-              await page.waitForFunction((start) => {
-                const t = Number(document.querySelector('.demo-box').dataset.t);
-                return t >= start && t <= start + 0.5;
-              }, start, { timeout: 5000 });
+              await seek(chapters.nth(1));
+              if (url === fixture) await expectCurrent(1);
             }
             await page.locator('.demo-toggle').click({ timeout: 5000 });
             await page.locator('.demo-box[data-state=paused]').waitFor({ timeout: 5000 });

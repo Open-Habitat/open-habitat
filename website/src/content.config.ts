@@ -27,7 +27,11 @@ export const collections = {
         posterDark: publicFile(/\.(webp|avif|png|jpe?g)$/),
         alt: z.string().trim().min(1),
         length: z.number().positive(),
-        chapters: z.array(z.object({ label: z.string().trim().min(1), start: z.number().nonnegative() })).min(2).optional(),
+        chapters: z.array(z.object({
+          label: z.string().trim().min(1),
+          start: z.number().nonnegative(),
+          desc: z.string().trim().min(1).optional(),
+        })).min(2).optional(),
       }).refine(({ length, chapters }) => !chapters || chapters.every(({ start }, i) =>
         start < length && (i === 0 ? start === 0 : start > chapters[i - 1].start)), {
         path: ['chapters'], message: 'Chapters must start at zero and increase to less than the video length',

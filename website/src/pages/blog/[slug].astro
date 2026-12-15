@@ -1,7 +1,7 @@
 ---
 import { getCollection, getEntry, render, type CollectionEntry } from 'astro:content';
 import '@landing-round/demo.css';
-import { demo } from '@landing-round/demo.mjs';
+import { clock, demo } from '@landing-round/demo.mjs';
 import demoClient from '@landing-round/demo-client.js?raw';
 import BlogLayout from '../../components/BlogLayout.astro';
 import { blogTitle, dateLabel, dateValue, fixtureSlug, postPath, publishedPosts } from '../../blog';
@@ -27,7 +27,27 @@ const { Content } = await render(post);
   <article>
     <h1>{title}</h1>
     <p class="byline">{author} · <time datetime={dateValue(date)}>{dateLabel(date)}</time></p>
-    <Fragment set:html={demo(video)} />
+    <div class:list={['blog-demo', { 'with-chapters': video.chapters }]}>
+      <Fragment set:html={demo(video)} />
+      {video.chapters && (
+        <section class="chapter-list" data-demo-chapter-list aria-labelledby="video-contents">
+          <h2 id="video-contents">In this video</h2>
+          <ol role="list">
+            {video.chapters.map(({ label, start, desc }) => (
+              <li>
+                <button type="button" data-start={start} disabled>
+                  <span class="chapter-time">{clock(Math.floor(start))}</span>
+                  <span>
+                    <span class="chapter-label">{label}</span>
+                    {desc && <span class="chapter-desc">{desc}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </div>
     <div class="prose"><Content /></div>
   </article>
   <script is:inline set:html={demoClient}></script>
@@ -35,6 +55,41 @@ const { Content } = await render(post);
 
 <style>
   .byline { margin-block: 10px 24px; color: var(--ah-ink-2); }
+  .with-chapters { display: grid; gap: var(--ah-s6); align-items: start; }
+  @media (min-width: 48rem) {
+    .with-chapters { grid-template-columns: minmax(0, 1fr) clamp(13rem, 26%, 15rem); }
+  }
+  .chapter-list h2 { margin: 0 0 var(--ah-s2); font-size: var(--ah-size-h2); }
+  .chapter-list ol { margin: 0; padding: 0; list-style: none; }
+  .chapter-list button {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--ah-s3);
+    width: 100%;
+    min-height: var(--ah-touch);
+    padding: var(--ah-s3);
+    border: 0;
+    border-inline-start: 3px solid transparent;
+    border-radius: var(--ah-r-sm);
+    background: transparent;
+    color: var(--ah-ink);
+    font: inherit;
+    font-size: var(--ah-size-ui);
+    line-height: 1.4;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .chapter-list button:enabled { cursor: pointer; }
+  .chapter-list button:enabled:hover:not([aria-current]) { background: var(--ah-hover); }
+  .chapter-list button[aria-current] {
+    border-inline-start-color: var(--ah-accent);
+    background: var(--ah-accent-soft);
+  }
+  .chapter-list button:focus-visible { outline: var(--ah-focus-width) solid var(--ah-focus); }
+  .chapter-time { color: var(--ah-ink-2); font-family: var(--ah-mono); }
+  .chapter-label { display: block; font-weight: 600; }
+  .chapter-desc { display: block; color: var(--ah-ink-2); }
   .prose { max-width: 42rem; margin: 28px auto 0; overflow-wrap: anywhere; }
   .prose :global(img) { max-width: 100%; height: auto; }
   .prose :global(pre) { overflow-x: auto; padding: 14px; border-radius: var(--ah-r-lg); background: var(--ah-surface); }

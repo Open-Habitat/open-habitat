@@ -50,6 +50,7 @@
 .demo-chapters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .demo-chapters button { flex: var(--chapter-length) 0 auto; padding: 5px 8px; border: 0; border-top: 3px solid var(--ah-control-line); border-radius: 0 0 var(--ah-r-sm) var(--ah-r-sm); background: linear-gradient(var(--ah-accent), var(--ah-accent)) top left / var(--chapter-progress, 0%) 2px no-repeat, var(--ah-surface); color: var(--ah-ink); text-align: left; font: 500 13px var(--ah-font); cursor: pointer; }
 .demo-chapters button:hover { background-color: var(--ah-hover); }
+.demo-chapters button[aria-current] { border-top-color: var(--ah-accent); background-color: var(--ah-accent-soft); }
 .demo-chapters button:focus-visible { outline: 2px solid var(--ah-focus); }
 .demo-chapters span { color: var(--ah-ink-2); font-family: var(--ah-mono); }
 .demo figcaption { margin-top: 10px; font-size: 13.5px; color: var(--ah-ink-2); }

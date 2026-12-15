@@ -156,15 +156,21 @@ for reviewed files in `public/`; `video.alt` describes the poster and
 `video.length` is the duration in seconds. Use the same self-contained,
 script-sandboxed scenes as the front page. The shared frame uses chapters
 when the scene reports them with seek/follow support. With such a scene,
-`video.chapters` can list `{ label, start }` entries (seconds, starting at
-zero) so readers can skip to a chapter before loading it. Older scenes
-without seek support should omit this field.
+list `{ label, start, desc? }` entries in `video.chapters` (seconds,
+starting at zero). Use a short label and, when it adds information, a
+one-line description of what the reader will see. The list sits beside the
+video or below it on narrow screens so readers can scan the contents before
+loading the scene. The list and the timeline use the same seek and current
+chapter so readers can pick a step and follow along in either place. Older
+scenes without seek support should omit this field.
 
 The publish job runs `check-landing.mjs` against the production blog and
 against `npm run build:blog-check` (`dist-blog-check/`, never published),
 which enables the one draft fixture so playback is tested even before the
 first post. Each built post is checked for off-origin requests and working
-playback. `npx playwright install chromium` supplies the browser locally.
+playback; the fixture also checks that the chapter list can start the scene
+and that both controls follow it. `npx playwright install chromium` supplies
+the browser locally.
 
 ## Share image
 

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Blog chapter test scene</title>
+<style>
+  :root { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  body { min-height: 100vh; margin: 0; display: grid; place-content: center; background: Canvas; color: CanvasText; text-align: center; font: 1.5rem system-ui; }
+  output { font-variant-numeric: tabular-nums; }
+</style>
+<p>Blog playback fixture</p>
+<output></output>
+<script>
+  // The landing scene predates seek/follow. Exercise those messages with
+  // a real clock in a separate sandbox, without altering the shipped scene.
+  const duration = 32.8;
+  let t = 0, from = 0, playing = false, frame;
+  let follow = false;
+  const root = document.documentElement;
+  const output = document.querySelector('output');
+  root.dataset.theme = new URLSearchParams(location.search).get('theme') || 'light';
+  function tell() {
+    output.value = `${t.toFixed(2)} s`;
+    parent.postMessage({ scenecast: 'state', playing, t, duration, theme: root.dataset.theme }, '*');
+  }
+  function tick(now) {
+    t = ((now - from) / 1000) % duration;
+    if (follow) tell();
+    frame = requestAnimationFrame(tick);
+  }
+  addEventListener('message', ({ data, source }) => {
+    if (source !== parent) return;
+    switch (data.scenecast) {
+      case 'theme': root.dataset.theme = data.theme; break;
+      case 'follow': follow = true; break;
+      case 'seek':
+        t = data.t;
+        from = performance.now() - t * 1000;
+        break;
+      case 'play':
+        if (!playing) {
+          playing = true;
+          from = performance.now() - t * 1000;
+          frame = requestAnimationFrame(tick);
+        }
+        break;
+      case 'pause': playing = false; cancelAnimationFrame(frame); break;
+      default: return;
+    }
+    tell();
+  });
+</script>
+</html>
