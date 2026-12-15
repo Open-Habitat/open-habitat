@@ -27,7 +27,7 @@ func pinTestPages(pages ...microsoftPinPage) func(context.Context) (microsoftPin
 }
 
 func TestMicrosoftPinSnapshotFoldsFullDriveBeforeResolvingAncestry(t *testing.T) {
-	got, err := microsoftPinSnapshot(t.Context(), "root", "pin", 3, 11, pinTestPages(
+	got, err := microsoftPinSnapshot(t.Context(), "root", "pin", 3, 12, pinTestPages(
 		microsoftPinPage{items: []microsoftPinItem{
 			{"child", "moved-in", microsoftPinFile},
 			{"moved-in", "outside", microsoftPinFolder},
@@ -38,6 +38,7 @@ func TestMicrosoftPinSnapshotFoldsFullDriveBeforeResolvingAncestry(t *testing.T)
 		microsoftPinPage{}, // an empty intermediate page still has a next page
 		microsoftPinPage{terminal: true, items: []microsoftPinItem{
 			pinTestDrive, pinTestFolder, pinTestOutside,
+			{"outside-shortcut", "outside", microsoftPinUnsupported},
 			{"moved-in", "pin", microsoftPinFolder},
 			{"moved-out", "outside", microsoftPinFolder},
 			{"deleted", "", microsoftPinDeleted},
@@ -67,6 +68,10 @@ func TestMicrosoftPinSnapshotRefusesAmbiguousAncestry(t *testing.T) {
 		{"cycle includes selected", []microsoftPinItem{{"pin", "cycle", microsoftPinFolder}, {"cycle", "pin", microsoftPinFolder}}},
 		{"shortcut in pin", []microsoftPinItem{{"shortcut", "pin", microsoftPinUnsupported}}},
 		{"file used as parent", []microsoftPinItem{{"file", "pin", microsoftPinFile}, {"child", "file", microsoftPinFile}}},
+		{"empty item id", []microsoftPinItem{{"", "pin", microsoftPinFile}}},
+		{"unknown item kind", []microsoftPinItem{{"odd", "pin", 0}}},
+		{"second parentless item", []microsoftPinItem{{"stray", "", microsoftPinFolder}}},
+		{"self parent", []microsoftPinItem{{"loop", "loop", microsoftPinFolder}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			items := append([]microsoftPinItem{pinTestDrive, pinTestFolder, pinTestOutside}, tc.more...)

@@ -34,8 +34,10 @@ type microsoftPinPage struct {
 
 // microsoftPinSnapshot enumerates a full drive-root delta sequence, not an
 // incremental response. next owns bounded network I/O and cursor validation;
-// it starts without a saved cursor. Return no membership at all on failure.
-// A successful result is for inventory, not authorization for a later write.
+// it must start without a saved cursor, because an incremental response can
+// pass the structural checks below. Callers must bound retries: a structural
+// error may recur on every scan. The result includes the selected folder; its
+// parent is outside the result. Membership is not authorization for a later write.
 func microsoftPinSnapshot(ctx context.Context, driveRoot, selected string, maxPages, maxRecords int, next func(context.Context) (microsoftPinPage, error)) (map[string]microsoftPinItem, error) {
 	if driveRoot == "" || selected == "" || selected == driveRoot {
 		return nil, errMicrosoftPinIncomplete
