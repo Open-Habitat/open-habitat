@@ -6,7 +6,7 @@ const posts = await publishedPosts();
 ---
 <BlogLayout title={blogTitle} description={blogDescription} pathname="/blog/">
   <h1>Blog</h1>
-  <p>{blogDescription}</p>
+  <p>{blogDescription} New posts on Tuesdays. <a href="/blog/rss.xml">Subscribe with RSS</a>.</p>
   {posts.length ? (
     <ul class="posts" aria-label="Posts">
       {posts.map(({ id, data }) => (

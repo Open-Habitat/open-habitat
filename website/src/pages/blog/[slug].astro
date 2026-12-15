@@ -30,6 +30,7 @@ const { Content } = await render(post);
     {video.placement === 'top' && <Fragment set:html={demo(video)} />}
     <div class="prose"><Content /></div>
     {video.placement === 'end' && <div class="demo-end"><Fragment set:html={demo(video)} /></div>}
+    <p class="follow">New posts on Tuesdays. <a href="/blog/rss.xml">Subscribe with RSS</a> or see <a href="/blog/">all posts</a>.</p>
   </article>
   <script is:inline set:html={demoClient}></script>
 </BlogLayout>
@@ -41,6 +42,7 @@ const { Content } = await render(post);
   .byline { margin-block: 10px 24px; color: var(--ah-ink-2); }
   .prose { margin-top: 28px; overflow-wrap: anywhere; }
   .demo-end { margin-top: 32px; }
+  .follow { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--ah-line); color: var(--ah-ink-2); }
   .prose :global(img) { max-width: 100%; height: auto; }
   .prose :global(pre) { overflow-x: auto; padding: 14px; border-radius: var(--ah-r-lg); background: var(--ah-surface); }
   .prose :global(code) { font-family: var(--ah-mono); }
