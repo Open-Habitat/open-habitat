@@ -86,13 +86,18 @@ export function TrashNotice({
   // Something did not go as asked: the notice stays until closed.
   const sticky =
     result.state !== "trashed" || !!result.kept_reason || !!result.restore;
+  const serviceFailure =
+    result.state === "trashed" && result.kept_reason === "fetch_failed"
+      ? detail
+      : undefined;
   return (
     <ArchiveNotice
       kind="trash"
       message={result.state === "trashed" ? txt.trashed : txt.notDeleted}
       title={name}
       busy={busy}
-      problem={problem || (sticky ? detail : undefined)}
+      problem={problem || (sticky && !serviceFailure ? detail : undefined)}
+      serviceFailure={serviceFailure}
       detail={sticky ? undefined : detail}
       onRestore={restore}
       link={place}

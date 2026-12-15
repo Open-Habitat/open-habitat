@@ -9,6 +9,7 @@ import {
   type RepoChoice,
   RepoDetails,
   RepoFinder,
+  type RepoSourceNote,
 } from "../components/ClonePage";
 import { ControlButton, Segmented } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
@@ -19,6 +20,7 @@ import {
   largeKiB,
   type Since,
 } from "../components/repoCatalog";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { liveText } from "../i18n";
 import { newWorkspacePageText } from "../text/newWorkspacePage";
 import { type CloneJobs, cloneLabel, useCloneView } from "./cloneJobs";
@@ -564,7 +566,7 @@ export function NewWorkspacePage({
       return txt.codeHosts;
     },
   };
-  const sourceNotes =
+  const giteaNotes: RepoSourceNote[] =
     gitea.state === "failed"
       ? [
           {
@@ -574,86 +576,87 @@ export function NewWorkspacePage({
             fix: giteaFix,
           },
         ]
-      : gitea.sources
-          .flatMap((s) =>
-            s.state === "failed"
-              ? [
+      : gitea.sources.flatMap<RepoSourceNote>((s) =>
+          s.state === "failed"
+            ? [
+                {
+                  key: s.connection_id,
+                  text: txt.giteaSourceFailed(
+                    host(s.base_url),
+                    s.user,
+                    reason(txt.giteaFailure, s.failure),
+                  ),
+                  failed: true,
+                  fix: giteaFix,
+                },
+              ]
+            : s.complete
+              ? []
+              : [
                   {
                     key: s.connection_id,
-                    text: txt.giteaSourceFailed(
+                    text: txt.giteaIncomplete(
                       host(s.base_url),
                       s.user,
-                      reason(txt.giteaFailure, s.failure),
+                      reason(txt.incomplete, s.incomplete),
                     ),
-                    failed: true,
-                    fix: giteaFix,
+                    failed: false,
+                    incomplete: true,
                   },
-                ]
-              : s.complete
-                ? []
-                : [
-                    {
-                      key: s.connection_id,
-                      text: txt.giteaIncomplete(
-                        host(s.base_url),
-                        s.user,
-                        reason(txt.incomplete, s.incomplete),
-                      ),
-                      failed: false,
-                    },
-                  ],
-          )
-          .concat(
-            gitlab.state === "failed"
-              ? [
-                  {
-                    key: "gitlab",
-                    text: txt.gitlabFailed,
-                    failed: true,
-                    fix: gitlabFix,
-                  },
-                ]
-              : gitlab.sources.flatMap((s) => [
-                  ...(s.state === "failed"
-                    ? [
-                        {
-                          key: s.connection_id,
-                          text: txt.gitlabSourceFailed(
-                            host(s.base_url),
-                            reason(txt.gitlabFailure, s.failure),
-                          ),
-                          failed: true,
-                          fix: gitlabFix,
-                        },
-                      ]
-                    : []),
-                  ...(s.elsewhere
-                    ? [
-                        {
-                          key: `${s.connection_id}:elsewhere`,
-                          text: txt.gitlabElsewhere(
-                            host(s.base_url),
-                            s.elsewhere.count,
-                            s.elsewhere.origin,
-                          ),
-                          failed: false,
-                        },
-                      ]
-                    : []),
-                  ...(s.state === "ok" && !s.complete
-                    ? [
-                        {
-                          key: `${s.connection_id}:incomplete`,
-                          text: txt.gitlabIncomplete(
-                            host(s.base_url),
-                            reason(txt.incomplete, s.incomplete),
-                          ),
-                          failed: false,
-                        },
-                      ]
-                    : []),
-                ]),
-          );
+                ],
+        );
+  const sourceNotes = giteaNotes.concat(
+    gitlab.state === "failed"
+      ? [
+          {
+            key: "gitlab",
+            text: txt.gitlabFailed,
+            failed: true,
+            fix: gitlabFix,
+          },
+        ]
+      : gitlab.sources.flatMap((s) => [
+          ...(s.state === "failed"
+            ? [
+                {
+                  key: s.connection_id,
+                  text: txt.gitlabSourceFailed(
+                    host(s.base_url),
+                    reason(txt.gitlabFailure, s.failure),
+                  ),
+                  failed: true,
+                  fix: gitlabFix,
+                },
+              ]
+            : []),
+          ...(s.elsewhere
+            ? [
+                {
+                  key: `${s.connection_id}:elsewhere`,
+                  text: txt.gitlabElsewhere(
+                    host(s.base_url),
+                    s.elsewhere.count,
+                    s.elsewhere.origin,
+                  ),
+                  failed: false,
+                },
+              ]
+            : []),
+          ...(s.state === "ok" && !s.complete
+            ? [
+                {
+                  key: `${s.connection_id}:incomplete`,
+                  text: txt.gitlabIncomplete(
+                    host(s.base_url),
+                    reason(txt.incomplete, s.incomplete),
+                  ),
+                  failed: false,
+                  incomplete: true,
+                },
+              ]
+            : []),
+        ]),
+  );
 
   // What the top of the page holds: the newest job the daemon remembers for
   // each repository, and each interrupted directory. A job whose directory is
@@ -859,9 +862,11 @@ export function NewWorkspacePage({
             );
           })}
           {clones.failed ? (
-            <p className="ah-clone-hint" role="status">
-              {txt.clonesFailed}
-            </p>
+            <ServiceFailureRow
+              status="info"
+              announce="status"
+              message={txt.clonesFailed}
+            />
           ) : null}
         </section>
       ) : null}
@@ -924,7 +929,11 @@ export function NewWorkspacePage({
               state={repos.state}
               failure={
                 localSignIn && repos.state === "failed" && !repos.auth ? (
-                  <p role="status">{txt.localGitHubFailure}</p>
+                  <ServiceFailureRow
+                    status="info"
+                    announce="status"
+                    message={txt.localGitHubFailure}
+                  />
                 ) : github || repos.auth ? (
                   <GitHubPlaceNotice
                     warning={github}
@@ -949,21 +958,32 @@ export function NewWorkspacePage({
               </aside>
             ) : selectedName && !selected ? (
               <aside className="ah-clone-detail" aria-label={txt.details}>
-                <p className="ah-clone-empty" role="status">
-                  {repos.state === "loading" ||
-                  !looked[selectedName] ||
-                  looked[selectedName].state === "searching"
-                    ? txt.searching(selectedName)
-                    : looked[selectedName].state === "not_found"
-                      ? txt.notFound(selectedName)
-                      : looked[selectedName].state === "restricted"
-                        ? looked[selectedName].reason
-                        : localSignIn
-                          ? txt.localGitHubFailure
-                          : github?.fix
-                            ? txt.needsGitHub(github.fix)
-                            : txt.unreachable}
-                </p>
+                {repos.state !== "loading" &&
+                looked[selectedName]?.state === "failed" ? (
+                  <ServiceFailureRow
+                    status="info"
+                    announce="status"
+                    message={
+                      localSignIn
+                        ? txt.localGitHubFailure
+                        : github?.fix
+                          ? txt.needsGitHub(github.fix)
+                          : txt.unreachable
+                    }
+                  />
+                ) : (
+                  <p className="ah-clone-empty" role="status">
+                    {repos.state === "loading" ||
+                    !looked[selectedName] ||
+                    looked[selectedName].state === "searching"
+                      ? txt.searching(selectedName)
+                      : looked[selectedName].state === "not_found"
+                        ? txt.notFound(selectedName)
+                        : looked[selectedName].state === "restricted"
+                          ? looked[selectedName].reason
+                          : txt.unreachable}
+                  </p>
+                )}
               </aside>
             ) : (
               <RepoDetails

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
@@ -31,6 +32,73 @@ async function openForm(page: Page) {
     .and(tile.getByTestId("integration-connect-open"))
     .click();
   return page.getByRole("dialog").and(page.getByTestId("gitlab-dialog"));
+}
+
+for (const width of [1440, 360]) {
+  test(`@lab @a11y GitLab failures distinguish checks, refused credentials and a lost write at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const fixture = await (
+      await page.request.get("/fixture/gitlab?action=enable")
+    ).json();
+    await signIn(page);
+    await page.goto("/settings/code-hosts");
+    const dialog = await openForm(page);
+    await dialog.getByTestId("gitlab-address").fill(fixture.url);
+    await dialog.getByTestId("gitlab-token-input").fill(fixture.token);
+    await dialog.getByTestId("gitlab-submit").click();
+    await dialog.getByTestId("gitlab-done").click();
+
+    const inventory = await (
+      await page.request.get("/api/v1/integrations")
+    ).json();
+    const [connection] = inventory.gitlab.connections;
+    const actions: string[] = [];
+    await page.route("**/api/v1/integrations/gitlab", (route) => {
+      const { action } = route.request().postDataJSON();
+      actions.push(action);
+      if (action === "replace") return route.abort();
+      return route.fulfill({
+        json: {
+          schema_version: 1,
+          outcome: "checked",
+          connection,
+          api: actions.length === 1 ? "unreachable" : "token_expired",
+        },
+      });
+    });
+    const card = page.getByTestId("gitlab-connection");
+    const result = card.getByTestId("gitlab-check-result");
+    await card.getByTestId("gitlab-check").click();
+    await expect(result).toHaveAttribute("data-service-status", "info");
+    await expect(result).toContainText("Tiedoksi");
+    await card.getByTestId("gitlab-check").click();
+    await expect(result).toHaveAttribute("data-service-status", "waiting");
+    await expect(result).toContainText("Odottaa sinua");
+    expect(
+      (await new AxeBuilder({ page }).include(".ah-service-failure").analyze())
+        .violations,
+    ).toEqual([]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+
+    await card.getByTestId("gitlab-replace").click();
+    const replace = page.getByTestId("gitlab-dialog");
+    await replace
+      .getByTestId("gitlab-token-input")
+      .fill("example-replacement-token");
+    await replace.getByTestId("gitlab-submit").click();
+    const uncertain = replace.getByTestId("gitlab-uncertain");
+    await expect(uncertain).toHaveAttribute("data-service-status", "uncertain");
+    await expect(uncertain).toContainText("Tulos epävarma");
+    await expect(uncertain.getByRole("button")).toHaveCount(0);
+    await expect(replace.getByTestId("gitlab-submit")).toHaveCount(0);
+    await replace.getByTestId("dialog-close").last().click();
+    await expect(card.getByTestId("gitlab-replace")).toBeFocused();
+    expect(actions).toEqual(["check", "check", "replace"]);
+  });
 }
 
 test("@lab a GitLab connection is made from Koodipalvelut, its nested projects are cloned and it is disconnected", async ({
@@ -69,9 +137,8 @@ test("@lab a GitLab connection is made from Koodipalvelut, its nested projects a
     .getByRole("button")
     .and(dialog.getByTestId("gitlab-submit"))
     .click();
-  const error = dialog
-    .getByRole("alert")
-    .and(dialog.getByTestId("gitlab-error"));
+  const error = dialog.getByTestId("gitlab-error");
+  await expect(error.getByRole("alert")).toContainText("Odottaa sinua");
   await expect(error).toHaveAttribute("data-field", "token");
   await expect(error).toContainText("vanhentunut");
   await expect(error).toBeFocused();

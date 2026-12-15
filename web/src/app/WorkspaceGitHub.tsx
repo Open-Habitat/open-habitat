@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ControlButton, controlStyles } from "../components/ControlElements";
 import { TextField } from "../components/Primitives";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { useText } from "../i18n";
 import { workspaceGitHubText } from "../text/workspaceGitHub";
 import { catalog, cloneStream, observe, type Repo } from "./github";
@@ -18,6 +19,7 @@ type Challenge = {
   local_head?: string;
 };
 const endpoint = "/api/v1/workspaces/github/publish";
+class PublishObservationError extends Error {}
 function validChallenge(
   value: unknown,
   name: string,
@@ -55,7 +57,12 @@ export function WorkspaceGitHub({
   const [challenge, setChallenge] = useState<Challenge>();
   const selectionRevision = useRef(0);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, updateNotice] = useState<{
+    message: string;
+    status?: "info" | "uncertain";
+  }>({ message: "" });
+  const setNotice = (message: string, status?: typeof notice.status) =>
+    updateNotice({ message, status });
   const [filter, setFilter] = useState("");
   const importAbort = useRef<AbortController | null>(null);
   const mounted = useRef(false);
@@ -87,7 +94,7 @@ export function WorkspaceGitHub({
         error && typeof error === "object" && "code" in error
           ? error.code
           : null;
-      throw new Error(
+      throw new PublishObservationError(
         (typeof code === "string" &&
           Object.hasOwn(t.reasons, code) &&
           t.reasons[code]) ||
@@ -96,7 +103,7 @@ export function WorkspaceGitHub({
     }
     const value: unknown = await r.json();
     if (!validChallenge(value, name, id, vis))
-      throw new Error(t.invalidObservation);
+      throw new PublishObservationError(t.invalidObservation);
     return value;
   };
   const load = async () => {
@@ -106,7 +113,7 @@ export function WorkspaceGitHub({
     try {
       setRepos((await catalog()).repositories);
     } catch {
-      setNotice(t.catalogFailed);
+      setNotice(t.catalogFailed, "info");
     } finally {
       setBusy(false);
     }
@@ -117,9 +124,16 @@ export function WorkspaceGitHub({
     setNotice(t.importing);
     const controller = new AbortController();
     importAbort.current = controller;
+    let cloneRequested = false;
     try {
       const before = await observe(choice, controller.signal);
-      if (before.state !== "absent") throw new Error(t.notFree);
+      if (!mounted.current) return;
+      if (before.state !== "absent") {
+        setNotice(t.notFree);
+        refresh();
+        return;
+      }
+      cloneRequested = true;
       await cloneStream(
         choice,
         csrf,
@@ -132,13 +146,14 @@ export function WorkspaceGitHub({
         controller.signal,
       );
       const after = await observe(choice, controller.signal);
-      if (after.state !== "confirmed") throw new Error(t.importUncertain);
+      if (after.state !== "confirmed") throw new Error();
       if (!mounted.current) return;
       setNotice(t.imported);
       refresh();
-    } catch (e) {
+    } catch {
       if (!mounted.current) return;
-      setNotice(e instanceof Error ? e.message : t.importUncertain);
+      if (cloneRequested) setNotice(t.importUncertain, "uncertain");
+      else setNotice(t.observationFailed, "info");
       refresh();
     } finally {
       if (importAbort.current === controller) importAbort.current = null;
@@ -161,7 +176,12 @@ export function WorkspaceGitHub({
       if (revision === selectionRevision.current) setChallenge(observed);
     } catch (e) {
       if (revision === selectionRevision.current)
-        setNotice(e instanceof Error ? e.message : t.observationFailed);
+        setNotice(
+          e instanceof PublishObservationError
+            ? e.message
+            : t.observationFailed,
+          "info",
+        );
     } finally {
       setBusy(false);
     }
@@ -198,7 +218,7 @@ export function WorkspaceGitHub({
           observation_token: current.observation_token,
         }),
       });
-      if (!r.ok) throw new Error(t.stageUncertain);
+      if (!r.ok) throw new Error();
       const reply: unknown = await r.json();
       if (
         !reply ||
@@ -206,11 +226,11 @@ export function WorkspaceGitHub({
         (reply as Record<string, unknown>).state !== "confirmed" ||
         (reply as Record<string, unknown>).stage !== current.stage
       )
-        throw new Error(t.replyUnconfirmed);
+        throw new Error();
       setNotice(t.stageDone[current.stage]);
       refresh();
-    } catch (e) {
-      setNotice(e instanceof Error ? e.message : t.uncertain);
+    } catch {
+      setNotice(t.stageUncertain, "uncertain");
       refresh();
     } finally {
       setBusy(false);
@@ -363,11 +383,25 @@ export function WorkspaceGitHub({
         </>
       ) : workspace.kind === "git_main_worktree" &&
         workspace.git_remote !== "github" ? (
-        <p role="status">
-          {workspace.git_remote === "other" ? t.otherRemote : t.remoteUnknown}
-        </p>
+        workspace.git_remote === "other" ? (
+          <p role="status">{t.otherRemote}</p>
+        ) : (
+          <ServiceFailureRow
+            status="info"
+            announce="status"
+            message={t.remoteUnknown}
+          />
+        )
       ) : null}
-      {notice && <p role="status">{notice}</p>}
+      {notice.status ? (
+        <ServiceFailureRow
+          status={notice.status}
+          announce="status"
+          message={notice.message}
+        />
+      ) : notice.message ? (
+        <p role="status">{notice.message}</p>
+      ) : null}
     </section>
   );
 }

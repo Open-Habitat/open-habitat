@@ -6,6 +6,7 @@ import { ControlButton } from "./ControlElements";
 import type { IconName } from "./Icon";
 import { isImeKey } from "./ime";
 import { type NoticeKind, returnFocusToWork, useNotice } from "./NoticeArea";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { WarningBanner } from "./WarningBanner";
 
 /** How long an untouched notice stays: long enough to read the title and
@@ -32,6 +33,7 @@ export function ArchiveNotice({
   busy,
   hold = false,
   problem,
+  serviceFailure,
   onRestore,
   onClose,
   message,
@@ -55,6 +57,8 @@ export function ArchiveNotice({
   hold?: boolean;
   /** Something did not go as asked: the notice stays until closed. */
   problem?: string;
+  /** Why the original operation could not finish; a later undo error is separate. */
+  serviceFailure?: string;
   /** Absent when there is nothing to undo. */
   onRestore?: () => void;
   onClose: () => void;
@@ -68,7 +72,13 @@ export function ArchiveNotice({
   useEffect(() => {
     if (problem) remaining.current = NOTICE_LIFETIME_MS;
   }, [problem]);
-  const held = notice.paused || notice.folded || busy || hold || !!problem;
+  const held =
+    notice.paused ||
+    notice.folded ||
+    busy ||
+    hold ||
+    !!problem ||
+    !!serviceFailure;
   useEffect(() => {
     void problem;
     if (held) return;
@@ -91,6 +101,52 @@ export function ArchiveNotice({
     dismiss();
   };
   const more = notice.index === 0 && notice.count > 1 ? notice.count - 1 : 0;
+  const actions = (
+    <>
+      {more && notice.setOpen ? (
+        <ControlButton
+          data-testid="notice-more"
+          size="inline"
+          variant="quiet"
+          aria-expanded={notice.open}
+          aria-label={notice.open ? t.hideOthers : t.showOthers(more)}
+          onPress={() => notice.setOpen?.(!notice.open)}
+        >
+          {notice.open ? t.hide : `+${more}`}
+        </ControlButton>
+      ) : null}
+      {link ? (
+        <ControlButton
+          data-testid="notice-link"
+          size="row"
+          variant="quiet"
+          onPress={link.onPress}
+        >
+          {link.label}
+        </ControlButton>
+      ) : null}
+      {onRestore ? (
+        <ControlButton
+          data-testid="restore-notice"
+          size="row"
+          variant="quiet"
+          isDisabled={busy}
+          onPress={onRestore}
+        >
+          {restoreLabel ?? t.restore}
+        </ControlButton>
+      ) : null}
+      <ControlButton
+        data-testid="notice-close"
+        size="row"
+        variant="quiet"
+        aria-label={t.close}
+        onPress={dismiss}
+      >
+        ×
+      </ControlButton>
+    </>
+  );
   const content = (
     // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions: Esc bubbles from the row's native buttons; the container is not an interactive control.
     <section
@@ -101,68 +157,42 @@ export function ArchiveNotice({
       hidden={notice.folded}
       onKeyDown={onKeyDown}
     >
-      <WarningBanner
-        tone={problem ? "danger" : busy ? "progress" : "success"}
-        icon={problem ? undefined : icons[kind]}
-        actions={
-          <>
-            {more && notice.setOpen ? (
-              <ControlButton
-                data-testid="notice-more"
-                size="inline"
-                variant="quiet"
-                aria-expanded={notice.open}
-                aria-label={notice.open ? t.hideOthers : t.showOthers(more)}
-                onPress={() => notice.setOpen?.(!notice.open)}
-              >
-                {notice.open ? t.hide : `+${more}`}
-              </ControlButton>
-            ) : null}
-            {link ? (
-              <ControlButton
-                data-testid="notice-link"
-                size="row"
-                variant="quiet"
-                onPress={link.onPress}
-              >
-                {link.label}
-              </ControlButton>
-            ) : null}
-            {onRestore ? (
-              <ControlButton
-                data-testid="restore-notice"
-                size="row"
-                variant="quiet"
-                isDisabled={busy}
-                onPress={onRestore}
-              >
-                {restoreLabel ?? t.restore}
-              </ControlButton>
-            ) : null}
-            <ControlButton
-              data-testid="notice-close"
-              size="row"
-              variant="quiet"
-              aria-label={t.close}
-              onPress={dismiss}
-            >
-              ×
-            </ControlButton>
-          </>
-        }
-      >
-        {message ?? t.archived}
-        {title ? (
-          <>
-            {" "}
-            <b>{title}</b>
-          </>
-        ) : null}
-        {detail ? (
-          <span data-testid="archive-notice-detail"> · {detail}</span>
-        ) : null}
-        {problem ? <span data-testid="archive-error"> · {problem}</span> : null}
-      </WarningBanner>
+      {serviceFailure ? (
+        <>
+          <ServiceFailureRow
+            status="info"
+            announce="alert"
+            message={serviceFailure}
+            detail={title}
+            action={actions}
+          />
+          {problem ? (
+            <p data-testid="archive-error" role="alert">
+              {problem}
+            </p>
+          ) : null}
+        </>
+      ) : (
+        <WarningBanner
+          tone={problem ? "danger" : busy ? "progress" : "success"}
+          icon={problem ? undefined : icons[kind]}
+          actions={actions}
+        >
+          {message ?? t.archived}
+          {title ? (
+            <>
+              {" "}
+              <b>{title}</b>
+            </>
+          ) : null}
+          {detail ? (
+            <span data-testid="archive-notice-detail"> · {detail}</span>
+          ) : null}
+          {problem ? (
+            <span data-testid="archive-error"> · {problem}</span>
+          ) : null}
+        </WarningBanner>
+      )}
     </section>
   );
   return notice.element ? createPortal(content, notice.element) : content;

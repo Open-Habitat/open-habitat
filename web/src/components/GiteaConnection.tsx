@@ -16,7 +16,9 @@ import {
   usable,
 } from "../app/gitea";
 import { ControlButton } from "./ControlElements";
+import { forgeFailureStatus } from "./forgeFailure";
 import { Icon } from "./Icon";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { Surface } from "./Surface";
 import "./Integrations.css";
 import { liveText } from "../i18n";
@@ -37,7 +39,7 @@ export type GiteaField = "server" | "token" | "form";
 export type GiteaStage =
   | {
       stage: "form";
-      error?: { field: GiteaField; text: string };
+      error?: { field: GiteaField; text: string; code?: string };
       busy?: boolean;
     }
   | {
@@ -79,6 +81,31 @@ export function GiteaCard({
 }) {
   const ok = usable(c);
   const name = c.user && c.base_url ? `${c.user} · ${host(c.base_url)}` : "";
+  const status = forgeFailureStatus(check?.api);
+  const pushUnknown = check?.api === "ok" && check.push === "unknown";
+  const checkAction = (
+    <ControlButton
+      data-testid="gitea-check"
+      size="row"
+      variant="quiet"
+      isDisabled={busy}
+      onPress={onCheck}
+    >
+      <Icon name="refresh" />
+      {txt.check}
+    </ControlButton>
+  );
+  const replaceAction = (
+    <ControlButton
+      data-testid="gitea-replace"
+      size="row"
+      variant="quiet"
+      isDisabled={busy}
+      onPress={onReplace}
+    >
+      {txt.replace}
+    </ControlButton>
+  );
   return (
     <Surface
       as="article"
@@ -100,25 +127,8 @@ export function GiteaCard({
         </div>
         {ok ? (
           <>
-            <ControlButton
-              data-testid="gitea-check"
-              size="row"
-              variant="quiet"
-              isDisabled={busy}
-              onPress={onCheck}
-            >
-              <Icon name="refresh" />
-              {txt.check}
-            </ControlButton>
-            <ControlButton
-              data-testid="gitea-replace"
-              size="row"
-              variant="quiet"
-              isDisabled={busy}
-              onPress={onReplace}
-            >
-              {txt.replace}
-            </ControlButton>
+            {checkAction}
+            {replaceAction}
             <ControlButton
               data-testid="gitea-disconnect-open"
               size="row"
@@ -165,7 +175,7 @@ export function GiteaCard({
             ) : null}
           </div>
           <div className="ig-sv">
-            {check ? (
+            {check && !status ? (
               <span
                 data-testid="gitea-check-result"
                 data-api={check.api}
@@ -183,10 +193,22 @@ export function GiteaCard({
           <span>{readOnlyText()}</span>
         </p>
       ) : null}
-      {ok && check?.api === "ok" && check.push === "unknown" ? (
-        <p className="ig-p" data-testid="gitea-push">
-          {txt.pushUnknown}
-        </p>
+      {ok && check && status ? (
+        <ServiceFailureRow
+          status={status}
+          announce="status"
+          data-testid="gitea-check-result"
+          data-api={check.api}
+          message={apiText(check.api)}
+        />
+      ) : null}
+      {ok && pushUnknown ? (
+        <ServiceFailureRow
+          status="info"
+          announce="status"
+          data-testid="gitea-push"
+          message={txt.pushUnknown}
+        />
       ) : null}
     </Surface>
   );
@@ -228,12 +250,17 @@ export function GiteaDialog({
   const [token, setToken] = useState("");
   const [reveal, setReveal] = useState(false);
   const [help, setHelp] = useState(false);
-  const [local, setLocal] = useState<{ field: GiteaField; text: string }>();
+  const [local, setLocal] = useState<{
+    field: GiteaField;
+    text: string;
+    code?: string;
+  }>();
   const heading = useRef<HTMLHeadingElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const errorId = useId();
   const busy = stage.stage === "form" && !!stage.busy;
   const error = local ?? (stage.stage === "form" ? stage.error : undefined);
+  const errorStatus = forgeFailureStatus(error?.code);
   // The token leaves the form's memory once the write has an answer other
   // than a refusal the person can correct.
   useEffect(() => {
@@ -280,10 +307,12 @@ export function GiteaDialog({
   let foot: ReactNode;
   if (stage.stage === "uncertain") {
     body = (
-      <p className="ig-result bad" role="alert" data-testid="gitea-uncertain">
-        <Icon name="warning" />
-        <span>{txt.uncertain}</span>
-      </p>
+      <ServiceFailureRow
+        status="uncertain"
+        announce="alert"
+        data-testid="gitea-uncertain"
+        message={txt.uncertain}
+      />
     );
     foot = (
       <ControlButton
@@ -523,12 +552,22 @@ export function GiteaDialog({
                 ref={errorRef}
                 data-testid="gitea-error"
                 data-field={error.field}
-                className="ig-gitea-error"
-                role="alert"
+                className={errorStatus ? undefined : "ig-gitea-error"}
+                role={errorStatus ? undefined : "alert"}
                 tabIndex={-1}
               >
-                <Icon name="warning" />
-                <p>{error.text}</p>
+                {errorStatus ? (
+                  <ServiceFailureRow
+                    status={errorStatus}
+                    announce="alert"
+                    message={error.text}
+                  />
+                ) : (
+                  <>
+                    <Icon name="warning" />
+                    <p>{error.text}</p>
+                  </>
+                )}
               </div>
             ) : null}
           </div>

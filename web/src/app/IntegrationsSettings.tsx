@@ -88,9 +88,9 @@ const giteaRefusals = new Proxy({} as Record<string, [GiteaField, string]>, {
   get: (_target, code: string) =>
     giteaFields[code] && [giteaFields[code], txt.gitea[code]],
 });
-const giteaRefusal = (code: string): { field: GiteaField; text: string } => {
+const giteaRefusal = (code: string) => {
   const [field, text] = giteaRefusals[code] ?? ["form", txt.refused];
-  return { field, text };
+  return { field, text, code };
 };
 const giteaActionRefusals = new Proxy({} as Record<string, string>, {
   get: (_target, code: string) => txt.giteaAction[code],
@@ -186,10 +186,10 @@ export function IntegrationsSettings({
   }>();
   const [notice, updateNotice] = useState<{
     message: string;
-    uncertain?: boolean;
+    status?: "uncertain" | "info";
   }>({ message: "" });
-  const setNotice = (message: string, uncertain = false) =>
-    updateNotice({ message, uncertain });
+  const setNotice = (message: string, status?: "uncertain" | "info") =>
+    updateNotice({ message, status });
   const [apple, setApple] = useState<{ mode: AppleMode; stage: AppleStage }>();
   const [appleRemoving, setAppleRemoving] = useState<{
     appleId: string;
@@ -690,7 +690,7 @@ export function IntegrationsSettings({
         if (e instanceof Refused && e.code === "account_missing") void load();
       } else {
         setAppleRemoving(undefined);
-        setNotice(txt.removeUncertain, true);
+        setNotice(txt.removeUncertain, "uncertain");
         void load();
       }
     }
@@ -741,7 +741,7 @@ export function IntegrationsSettings({
       void controlLogin(csrf, { action: "cancel", attempt_id: v.attempt_id })
         .catch((e) => {
           if (!(e instanceof Refused) && alive.current)
-            setNotice(txt.cancelUncertain, true);
+            setNotice(txt.cancelUncertain, "uncertain");
         })
         .finally(() => void load());
       return;
@@ -769,7 +769,7 @@ export function IntegrationsSettings({
       });
       setNotice(txt.stopping);
     } catch {
-      setNotice(txt.stopUncertain, true);
+      setNotice(txt.stopUncertain, "uncertain");
     }
     void load();
   };
@@ -812,7 +812,7 @@ export function IntegrationsSettings({
         if (e instanceof Refused && e.code === "account_missing") void load();
       } else {
         setRemoving(undefined);
-        setNotice(txt.removeUncertain, true);
+        setNotice(txt.removeUncertain, "uncertain");
         void load();
       }
     }
@@ -903,11 +903,10 @@ export function IntegrationsSettings({
       }
     } catch (e) {
       if (!current(sent)) return;
-      setNotice(
-        e instanceof Refused
-          ? (giteaActionRefusals[e.code] ?? txt.refused)
-          : txt.noReply,
-      );
+      if (e instanceof Refused)
+        setNotice(giteaActionRefusals[e.code] ?? txt.refused);
+      else if (kind === "check") setNotice(txt.giteaCheckUnread, "info");
+      else setNotice(txt.noReply, "uncertain");
     } finally {
       if (alive.current) setGiteaBusy(false);
       void load();
@@ -933,7 +932,7 @@ export function IntegrationsSettings({
         });
       else {
         setGiteaRemoving(undefined);
-        setNotice(txt.disconnectUncertain);
+        setNotice(txt.disconnectUncertain, "uncertain");
       }
     } finally {
       void load();
@@ -957,9 +956,9 @@ export function IntegrationsSettings({
     );
   return (
     <>
-      {notice.uncertain ? (
+      {notice.status ? (
         <ServiceFailureRow
-          status="uncertain"
+          status={notice.status}
           announce="status"
           data-testid="integration-removal-result"
           message={notice.message}

@@ -74,7 +74,7 @@ const fi = {
   grantNamed: (who: string) => `Tee ${who} ylläpitäjäksi`,
   grant: "Tee ylläpitäjäksi",
   shapeHint: "Kirjaimia, numeroita ja yksittäisiä yhdysmerkkejä, enintään 39.",
-  githubUnreachable: "GitHubiin ei saatu yhteyttä.",
+  githubUnreachable: "GitHub-käyttäjää ei saatu tarkistettua.",
   batch: {
     checking: "Tarkistetaan…",
     invalid: "Ei kelpaa GitHub-tunnukseksi.",
@@ -339,7 +339,7 @@ export const serverAccessText = catalog(
     grantNamed: (who) => `Make ${who} an administrator`,
     grant: "Make administrator",
     shapeHint: "Letters, digits and single hyphens, at most 39.",
-    githubUnreachable: "GitHub could not be reached.",
+    githubUnreachable: "The GitHub account could not be checked.",
     batch: {
       checking: "Checking…",
       invalid: "Not a valid GitHub username.",

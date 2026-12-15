@@ -1,6 +1,7 @@
 import common from "../../../contracts/v1/common.schema.json";
 import schema from "../../../contracts/v1/workspace-git.schema.json";
 import type { GitDetailFacts } from "../components/GitStatus";
+import type { ServiceFailureStatus } from "../components/ServiceFailureRow";
 import { liveText } from "../i18n";
 import { workspaceGitText } from "../text/workspaceGit";
 import { LazyAjv } from "./lazyAjv";
@@ -45,8 +46,32 @@ export async function fetchWorkspaceGit(
   return readGit(outcome.response, id);
 }
 
-/** Why Päivitä tila did not fetch, in words the person can act on. */
-export function fetchFailureReason(error: unknown): string {
+/** Why Päivitä tila did not fetch, and whether it is an external-service failure. */
+export function fetchFailureNotice(error: unknown): {
+  text: string;
+  status?: ServiceFailureStatus;
+} {
+  const text = fetchFailureReason(error);
+  if (!(error instanceof WriteRefused)) {
+    return error instanceof Error && error.message === "login"
+      ? { text }
+      : { text, status: "uncertain" };
+  }
+  switch (error.code) {
+    case "remote_unreachable":
+    case "fetch_timeout":
+    case "fetch_failed":
+    case "remote_not_found":
+      return { text, status: "info" };
+    case "remote_ssh_unavailable":
+    case "remote_auth_unavailable":
+      return { text, status: "waiting" };
+    default:
+      return { text };
+  }
+}
+
+function fetchFailureReason(error: unknown): string {
   const code = error instanceof WriteRefused ? error.code : "";
   const known =
     code === "workspace_unavailable"

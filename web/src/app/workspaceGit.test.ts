@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
-  fetchFailureReason,
+  fetchFailureNotice,
   fetchWorkspaceGit,
   workspaceGit,
 } from "./workspaceGit";
@@ -97,8 +97,14 @@ it("reads the fetch reply as the new state and says plainly why a fetch failed",
     ),
   );
   const failure = await fetchWorkspaceGit(id, "csrf-token").catch((e) => e);
-  expect(fetchFailureReason(failure)).toMatch(/SSH/);
+  expect(fetchFailureNotice(failure)).toEqual({
+    text: expect.stringMatching(/SSH/),
+    status: "waiting",
+  });
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
   const lost = await fetchWorkspaceGit(id, "csrf-token").catch((e) => e);
-  expect(fetchFailureReason(lost)).toMatch(/epävarmaksi/);
+  expect(fetchFailureNotice(lost)).toEqual({
+    text: expect.stringMatching(/epävarmaksi/),
+    status: "uncertain",
+  });
 });

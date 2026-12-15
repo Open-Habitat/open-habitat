@@ -1012,9 +1012,8 @@ test("a Gitea connection is made from the form, refusals stay in view, and it is
     .getByRole("button")
     .and(dialog.getByTestId("gitea-submit"))
     .click();
-  const error = dialog
-    .getByRole("alert")
-    .and(dialog.getByTestId("gitea-error"));
+  const error = dialog.getByTestId("gitea-error");
+  await expect(error.getByRole("alert")).toContainText("Odottaa sinua");
   await expect(error).toHaveAttribute("data-field", "token");
   await expect(error).toBeFocused();
   // The whole message is seen without scrolling: nothing clips or covers it.
@@ -1141,7 +1140,10 @@ test("an uncertain Gitea connect is observed from tea's state and never resent",
     .and(dialog.getByTestId("gitea-submit"))
     .click();
   await expect(dialog).toHaveAttribute("data-stage", "uncertain");
-  await expect(dialog.getByRole("alert")).toBeVisible();
+  const row = dialog.getByTestId("gitea-uncertain");
+  await expect(row.getByRole("alert")).toBeVisible();
+  await expect(row).toHaveAttribute("data-service-status", "uncertain");
+  await expect(row.getByRole("button")).toHaveCount(0);
   await expect(dialog.getByTestId("gitea-token")).toHaveCount(0);
   await dialog
     .getByRole("button")
@@ -1193,9 +1195,8 @@ test("@a11y the Gitea form works by keyboard in dark with reduced motion and pas
   await expect(address).toBeFocused();
   await page.keyboard.type(url.replace(/^https:\/\//, ""));
   await page.keyboard.press("Enter");
-  const error = dialog
-    .getByRole("alert")
-    .and(dialog.getByTestId("gitea-error"));
+  const error = dialog.getByTestId("gitea-error");
+  await expect(error).toHaveAttribute("role", "alert");
   await expect(error).toHaveAttribute("data-field", "token");
   await expect(error).toBeFocused();
   await expect(address).toHaveValue(url);
@@ -1210,6 +1211,7 @@ test("@a11y the Gitea form works by keyboard in dark with reduced motion and pas
   await expect(error).toHaveAttribute("data-field", "token");
   await expect(error).toBeFocused();
   await expect(pat).toHaveValue("not-the-token");
+  await expect(error.getByRole("alert")).toContainText("Odottaa sinua");
   expect(await unseen(error)).toEqual([]);
   // Literal characters wherever an address, token or code is drawn.
   for (const literal of [

@@ -5,6 +5,7 @@ import styles from "./GitHubRepoChooser.module.css";
 import { Icon } from "./Icon";
 import { OnboardingFrame } from "./OnboardingFrame";
 import { Button } from "./Primitives";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { Badge, InlineNotice } from "./Status";
 
 /** Display model only. The parent owns the catalog, the selection and the clones. */
@@ -112,13 +113,21 @@ export function GitHubRepoChooser({
           />
         ) : null}
         {view.phase === "unavailable" ? (
-          <InlineNotice
+          <ServiceFailureRow
             data-testid="repository-unavailable"
-            title={t.unavailableTitle}
-            description={t.unavailable}
-            tone="danger"
-            actions={
-              onRefresh ? [{ label: t.recheck, onPress: onRefresh }] : []
+            status="info"
+            announce="alert"
+            message={t.unavailableTitle}
+            detail={t.unavailable}
+            action={
+              onRefresh ? (
+                <Button
+                  data-testid="notice-action"
+                  size="row"
+                  label={t.recheck}
+                  onPress={onRefresh}
+                />
+              ) : null
             }
           />
         ) : null}

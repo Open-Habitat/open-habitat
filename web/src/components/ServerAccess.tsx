@@ -17,6 +17,7 @@ import { ControlButton, Segmented } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
 import { RadioGroup, TextField } from "./Primitives";
 import { SectionCard, SectionSubhead } from "./ServerSection";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { InlineNotice, StatusMark } from "./Status";
 import "./ServerAccess.css";
 import { formatDate, liveText } from "../i18n";
@@ -630,7 +631,7 @@ type Check =
   | { kind: "idle" }
   | { kind: "checking" }
   | { kind: "invalid"; text: string }
-  | { kind: "problem"; text: string }
+  | LookupProblem
   | {
       kind: "found" | "restore" | "duplicate";
       user: GitHubAccount;
@@ -649,7 +650,7 @@ export type AddOutcome =
 /** One name of a several-name addition and where it stands. */
 type BatchItem = { login: string } & (
   | { kind: "checking" | "invalid" }
-  | { kind: "problem"; text: string }
+  | LookupProblem
   | {
       kind:
         | "found"
@@ -670,10 +671,23 @@ type BatchItem = { login: string } & (
 const maxBatch = 100;
 
 const shapeHint = () => txt.shapeHint;
-const lookupProblem = (result: Exclude<LookupResult, { kind: "found" }>) =>
-  result.kind === "refused"
-    ? accessRefusal(result.code)
-    : txt.githubUnreachable;
+type LookupProblem = {
+  kind: "problem";
+  text: string;
+  serviceFailure?: boolean;
+};
+const lookupProblem = (
+  result: Exclude<LookupResult, { kind: "found" }>,
+): LookupProblem => ({
+  kind: "problem",
+  text:
+    result.kind === "refused"
+      ? accessRefusal(result.code)
+      : txt.githubUnreachable,
+  serviceFailure:
+    result.kind === "unavailable" ||
+    result.code === "github_lookup_unavailable",
+});
 
 function BatchLine({ item }: { item: BatchItem }) {
   const user = "user" in item ? item.user : undefined;
@@ -700,15 +714,19 @@ function BatchLine({ item }: { item: BatchItem }) {
           </span>
         )}
       </span>
-      <span
-        className={
-          bad ? "sa-bad" : item.kind === "duplicate" ? "sa-dup" : "sa-muted"
-        }
-      >
-        {bad && <Icon name="warning" />}
-        {item.kind === "duplicate" && <Icon name="info" />}
-        {("text" in item && item.text) || words[item.kind]}
-      </span>
+      {item.kind === "problem" && item.serviceFailure ? (
+        <ServiceFailureRow status="info" message={item.text} />
+      ) : (
+        <span
+          className={
+            bad ? "sa-bad" : item.kind === "duplicate" ? "sa-dup" : "sa-muted"
+          }
+        >
+          {bad && <Icon name="warning" />}
+          {item.kind === "duplicate" && <Icon name="info" />}
+          {("text" in item && item.text) || words[item.kind]}
+        </span>
+      )}
     </li>
   );
 }
@@ -783,8 +801,7 @@ function AddLogin({
       if (result.kind !== "found")
         items[i] = {
           login: item.login,
-          kind: "problem",
-          text: lookupProblem(result),
+          ...lookupProblem(result),
         };
       else {
         const earlier = items.find(
@@ -885,9 +902,7 @@ function AddLogin({
     const result = await lookup(login);
     if (n !== asked.current) return;
     setCheck(
-      result.kind === "found"
-        ? judge(result.user)
-        : { kind: "problem", text: lookupProblem(result) },
+      result.kind === "found" ? judge(result.user) : lookupProblem(result),
     );
   };
   const ready =
@@ -993,6 +1008,8 @@ function AddLogin({
             </span>
             <span className="sa-muted">{txt.teamFound(check.name)}</span>
           </span>
+        ) : check.kind === "problem" && check.serviceFailure ? (
+          <ServiceFailureRow status="info" message={check.text} />
         ) : check.kind === "invalid" || check.kind === "problem" ? (
           <span className="sa-bad">
             <Icon name="warning" />

@@ -11,7 +11,7 @@ const fi = {
     token_expired: "Tunnus on vanhentunut",
     insufficient_scope: "Tunnukselta puuttuu read_api",
     account_mismatch: "Tunnus kuuluu toiselle tilille",
-    unreachable: "Palvelin ei vastaa",
+    unreachable: "GitLab-palvelimeen ei saatu yhteyttä.",
     tls_untrusted: "Palvelimen varmennetta ei voitu tarkistaa",
     redirect_refused: "Palvelin ohjasi toiseen osoitteeseen",
     forbidden_destination: "Osoitteeseen ei voi yhdistää",
@@ -175,6 +175,7 @@ const fi = {
     "Git-asetuksissasi on tälle palvelimelle jo toinen tunnusapuri. Habitat ei kirjoita sen päälle.",
   e_busy: "Toinen muutos on kesken. Yritä hetken päästä uudelleen.",
   e_glabOnly: "Tätä glab-kirjautumista ei voi muuttaa täältä.",
+  e_checkUnread: "GitLab-yhteyden tarkistuksesta ei saatu tulosta.",
   e_noReply:
     "Vastausta ei saatu. Sivu päivitetään; tarkista tila ennen kuin yrität uudelleen.",
   e_noDisconnectReply:
@@ -190,7 +191,7 @@ export const gitlabText = catalog(fi, {
     token_expired: "The token has expired",
     insufficient_scope: "The token lacks read_api",
     account_mismatch: "The token belongs to another account",
-    unreachable: "The server does not answer",
+    unreachable: "The GitLab server could not be reached.",
     tls_untrusted: "The server's certificate could not be verified",
     redirect_refused: "The server redirected to another address",
     forbidden_destination: "The address cannot be connected to",
@@ -354,6 +355,7 @@ export const gitlabText = catalog(fi, {
     "Your Git settings already have another credential helper for this server. Habitat does not write over it.",
   e_busy: "Another change is under way. Try again in a moment.",
   e_glabOnly: "This glab login cannot be changed from here.",
+  e_checkUnread: "No result came back from the GitLab connection check.",
   e_noReply:
     "No reply arrived. The page is refreshed; check the state before you try again.",
   e_noDisconnectReply:

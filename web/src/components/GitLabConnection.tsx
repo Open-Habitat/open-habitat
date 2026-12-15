@@ -18,7 +18,9 @@ import {
   usableGitLab,
 } from "../app/gitlab";
 import { ControlButton, ExternalLink } from "./ControlElements";
+import { forgeFailureStatus } from "./forgeFailure";
 import { Icon } from "./Icon";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { StatusMark } from "./Status";
 import { Surface } from "./Surface";
 import "./Integrations.css";
@@ -40,7 +42,7 @@ export type GitLabField = "server" | "token" | "form";
 export type GitLabStage =
   | {
       stage: "form";
-      error?: { field: GitLabField; text: string };
+      error?: { field: GitLabField; text: string; code?: string };
       busy?: boolean;
     }
   | {
@@ -100,6 +102,34 @@ export function GitLabCard({
   const soon = !expired && left !== undefined && left <= expirySoonDays;
   const lapsed = expired || (left !== undefined && left <= 0);
   const gitReady = c.git === "registered";
+  const apiFailure =
+    check ?? (token?.state === "failed" ? token.api : undefined);
+  const apiStatus = forgeFailureStatus(apiFailure);
+  const noTokenDetails =
+    token?.state === "failed" && (!token.api || token.api === "ok");
+  const checkAction = (
+    <ControlButton
+      data-testid="gitlab-check"
+      size="row"
+      variant="quiet"
+      isDisabled={busy}
+      onPress={onCheck}
+    >
+      <Icon name="refresh" />
+      {txt.check}
+    </ControlButton>
+  );
+  const replaceAction = (
+    <ControlButton
+      data-testid="gitlab-replace"
+      size="row"
+      variant="quiet"
+      isDisabled={busy}
+      onPress={onReplace}
+    >
+      {txt.replace}
+    </ControlButton>
+  );
   return (
     <Surface
       as="article"
@@ -122,25 +152,8 @@ export function GitLabCard({
         </div>
         {ok ? (
           <>
-            <ControlButton
-              data-testid="gitlab-check"
-              size="row"
-              variant="quiet"
-              isDisabled={busy}
-              onPress={onCheck}
-            >
-              <Icon name="refresh" />
-              {txt.check}
-            </ControlButton>
-            <ControlButton
-              data-testid="gitlab-replace"
-              size="row"
-              variant="quiet"
-              isDisabled={busy}
-              onPress={onReplace}
-            >
-              {txt.replace}
-            </ControlButton>
+            {checkAction}
+            {replaceAction}
             <ControlButton
               data-testid="gitlab-disconnect-open"
               size="row"
@@ -221,7 +234,7 @@ export function GitLabCard({
                   tone="warning"
                 />
               ) : null}
-              {check ? (
+              {check && !apiStatus ? (
                 <span
                   data-testid="gitlab-check-result"
                   data-api={check}
@@ -232,6 +245,21 @@ export function GitLabCard({
               ) : null}
             </div>
           </div>
+          {apiFailure && apiStatus ? (
+            <ServiceFailureRow
+              status={apiStatus}
+              announce="status"
+              data-testid={check ? "gitlab-check-result" : undefined}
+              data-api={apiFailure}
+              message={apiText(apiFailure)}
+            />
+          ) : noTokenDetails ? (
+            <ServiceFailureRow
+              status="info"
+              announce="status"
+              message={txt.noDetails}
+            />
+          ) : null}
           <div
             className="ig-svc"
             data-testid="gitlab-token"
@@ -247,7 +275,8 @@ export function GitLabCard({
                   txt.reading
                 ) : expired ? (
                   txt.rejected
-                ) : token?.state === "failed" || !token ? (
+                ) : noTokenDetails ? null : token?.state === "failed" ||
+                  !token ? (
                   txt.noDetails
                 ) : !known?.scopes ? (
                   txt.noScopes
@@ -352,6 +381,9 @@ export function GitLabDialog({
   const errorId = useId();
   const busy = stage.stage === "form" && !!stage.busy;
   const error = local ?? (stage.stage === "form" ? stage.error : undefined);
+  const errorStatus = forgeFailureStatus(
+    !local && stage.stage === "form" ? stage.error?.code : undefined,
+  );
   // The token leaves the form's memory once the write has an answer other
   // than a refusal the person can correct.
   useEffect(() => {
@@ -411,10 +443,12 @@ export function GitLabDialog({
   let foot: ReactNode;
   if (stage.stage === "uncertain") {
     body = (
-      <p className="ig-result bad" role="alert" data-testid="gitlab-uncertain">
-        <Icon name="warning" />
-        <span>{txt.uncertain}</span>
-      </p>
+      <ServiceFailureRow
+        status="uncertain"
+        announce="alert"
+        data-testid="gitlab-uncertain"
+        message={txt.uncertain}
+      />
     );
     foot = (
       <ControlButton
@@ -701,12 +735,22 @@ export function GitLabDialog({
                 ref={errorRef}
                 data-testid="gitlab-error"
                 data-field={error.field}
-                className="ig-gitea-error"
-                role="alert"
+                className={errorStatus ? undefined : "ig-gitea-error"}
+                role={errorStatus ? undefined : "alert"}
                 tabIndex={-1}
               >
-                <Icon name="warning" />
-                <p>{error.text}</p>
+                {errorStatus ? (
+                  <ServiceFailureRow
+                    status={errorStatus}
+                    announce="alert"
+                    message={error.text}
+                  />
+                ) : (
+                  <>
+                    <Icon name="warning" />
+                    <p>{error.text}</p>
+                  </>
+                )}
               </div>
             ) : null}
           </div>

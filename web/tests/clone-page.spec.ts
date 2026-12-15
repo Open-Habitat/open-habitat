@@ -197,8 +197,10 @@ test("@lab a failed clone leaves nothing and its retry succeeds", async ({
   await expect(job).toHaveAttribute("data-state", "failed", { timeout: 15000 });
   await expect(job).toBeVisible();
   await expect(railBlock(page)).toBeVisible();
+  const failed = job.getByTestId("clone-failed");
+  await expect(failed).toHaveAttribute("data-service-status", "info");
   const before = await posts(page);
-  await job.getByRole("button").and(page.getByTestId("retry")).click();
+  await failed.getByTestId("retry").click();
   await expect(job).toHaveAttribute("data-state", "confirmed", {
     timeout: 15000,
   });
@@ -723,6 +725,8 @@ test("@lab namesakes stay apart by route and by workspace, and a failing Gitea h
   await page.goto("/workspaces/new");
   const note = page.getByTestId("repository-source-note");
   await expect(note).toHaveAttribute("data-failed", "");
+  await expect(note).toHaveAttribute("data-service-status", "info");
+  await expect(note.getByTestId("repository-source-fix")).toBeVisible();
   await search(page, "fixture/first");
   await expect(githubRow(page, "fixture/first")).toBeVisible();
   await expect(giteaRow(page, "fixture/first")).toHaveCount(0);

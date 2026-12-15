@@ -4,7 +4,7 @@ import { textNow } from "../i18n";
 import { conversationGitStatusText } from "../text/conversationGitStatus";
 import type { Workspace } from "./snapshot";
 import {
-  fetchFailureReason,
+  fetchFailureNotice,
   fetchWorkspaceGit,
   type WorkspaceGit,
   workspaceGit,
@@ -50,6 +50,7 @@ export function useGitStatus(
   const [fetchMessage, setFetchMessage] = useState<{
     text: string;
     failed: boolean;
+    status?: ReturnType<typeof fetchFailureNotice>["status"];
   }>();
   const [now, setNow] = useState(() => Date.now());
   const generation = useRef(0);
@@ -154,7 +155,7 @@ export function useGitStatus(
       })
       .catch((error: unknown) => {
         if (mine !== fetchSeq.current) return;
-        setFetchMessage({ text: fetchFailureReason(error), failed: true });
+        setFetchMessage({ ...fetchFailureNotice(error), failed: true });
       })
       .finally(() => {
         if (mine === fetchSeq.current) setFetching(false);
@@ -182,6 +183,7 @@ export function useGitStatus(
       fetching,
       fetchMessage: fetchMessage?.text,
       fetchFailed: fetchMessage?.failed,
+      fetchFailureStatus: fetchMessage?.status,
       fetchUnavailable: csrf
         ? undefined
         : textNow(conversationGitStatusText).loadingSession,

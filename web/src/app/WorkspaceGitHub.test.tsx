@@ -201,7 +201,8 @@ it("does not retry an uncertain create automatically", async () => {
   fireEvent.change(screen.getByTestId("publish-repository"), {
     target: { value: "repo" },
   });
-  fireEvent.click(screen.getByTestId("publish-inspect"));
+  const inspect = screen.getByTestId("publish-inspect");
+  fireEvent.click(inspect);
   await waitFor(() =>
     expect(screen.getByTestId("publish-commit")).toBeTruthy(),
   );
@@ -216,6 +217,18 @@ it("does not retry an uncertain create automatically", async () => {
     ),
   );
   expect(fetch).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole("status")).toBeTruthy();
+  expect(
+    screen
+      .getByRole("status")
+      .closest("[data-service-status]")
+      ?.getAttribute("data-service-status"),
+  ).toBe("uncertain");
   expect(screen.queryByTestId("publish-commit")).toBeNull();
+  expect(screen.getByTestId("publish-inspect")).toBe(inspect);
+  fireEvent.click(inspect);
+  const commit = await screen.findByTestId("publish-commit");
+  expect(commit).toHaveProperty("disabled", true);
+  expect(
+    fetch.mock.calls.filter(([, init]) => init?.method === "POST"),
+  ).toHaveLength(1);
 });

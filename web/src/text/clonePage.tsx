@@ -25,7 +25,7 @@ const fi = {
   unchecked: "ei tarkistettu",
   searching: "Haetaan GitHubista…",
   notFound: "Repoa ei ole, tai sinulla ei ole siihen pääsyä.",
-  lookupFailed: "GitHubiin ei saatu yhteyttä. Yritä hetken päästä uudelleen.",
+  lookupFailed: "Repoa ei saatu luettua GitHubista.",
   results: "Hakutulokset",
   noHits: (query: ReactNode, hidden: number): ReactNode => (
     <>
@@ -151,6 +151,8 @@ const fi = {
   waitingList: "Odotetaan työtilalistaa…",
   cancelled: "Kloonaus keskeytettiin",
   failed: "Kloonaus epäonnistui",
+  failureDetail: (reason: string | undefined, directory: string) =>
+    reason ? `${reason} ${directory}` : directory,
   kept: (dest: string) => `Hakemisto ${dest} jäi levylle.`,
   removed:
     "Keskeneräinen hakemisto poistettiin, joten levylle ei jäänyt mitään ja uusi yritys alkaa puhtaalta pöydältä.",
@@ -217,7 +219,7 @@ export const clonePageText = catalog(
     unchecked: "not checked",
     searching: "Searching GitHub…",
     notFound: "The repository does not exist, or you have no access to it.",
-    lookupFailed: "GitHub could not be reached. Try again in a moment.",
+    lookupFailed: "The repository could not be read from GitHub.",
     results: "Search results",
     noHits: (query, hidden) => (
       <>
@@ -339,6 +341,8 @@ export const clonePageText = catalog(
     waitingList: "Waiting for the workspace list…",
     cancelled: "The clone was canceled",
     failed: "The clone failed",
+    failureDetail: (reason, directory) =>
+      reason ? `${reason} ${directory}` : directory,
     kept: (dest) => `The directory ${dest} was left on disk.`,
     removed:
       "The unfinished directory was removed, so nothing was left on disk and a new attempt starts from a clean slate.",

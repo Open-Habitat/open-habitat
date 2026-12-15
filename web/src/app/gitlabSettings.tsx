@@ -48,9 +48,9 @@ const refusals = (): Record<string, [GitLabField, string]> => ({
   connection_changed: ["form", txt.e_changed],
   provider_unavailable: ["form", txt.e_unavailable],
 });
-const refusal = (code: string): { field: GitLabField; text: string } => {
+const refusal = (code: string) => {
   const [field, text] = refusals()[code] ?? ["form", txt.e_refused];
-  return { field, text };
+  return { field, text, code };
 };
 const actionRefusals = (): Record<string, string> => ({
   clone_running: txt.e_cloning,
@@ -90,7 +90,7 @@ export function useGitLabSettings({
   current: (sent: string) => boolean;
   alive: { current: boolean };
   load: () => Promise<void> | void;
-  setNotice: (text: string) => void;
+  setNotice: (text: string, status?: "uncertain" | "info") => void;
   onNewWorkspace?: () => void;
 }): GitLabSettings {
   const [dialog, setDialog] = useState<{
@@ -251,11 +251,10 @@ export function useGitLabSettings({
       }
     } catch (e) {
       if (!current(sent)) return;
-      setNotice(
-        e instanceof Refused
-          ? (actionRefusals()[e.code] ?? txt.e_refused)
-          : txt.e_noReply,
-      );
+      if (e instanceof Refused)
+        setNotice(actionRefusals()[e.code] ?? txt.e_refused);
+      else if (intent.kind === "check") setNotice(txt.e_checkUnread, "info");
+      else setNotice(txt.e_noReply, "uncertain");
     } finally {
       if (alive.current) setBusy(false);
       void load();
@@ -283,7 +282,7 @@ export function useGitLabSettings({
         });
       else {
         setRemoving(undefined);
-        setNotice(txt.e_noDisconnectReply);
+        setNotice(txt.e_noDisconnectReply, "uncertain");
       }
     } finally {
       void load();

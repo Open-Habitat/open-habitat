@@ -3,6 +3,7 @@ import { useLanguage, useText } from "../i18n";
 import { signInText } from "../text/signIn";
 import { OnboardingFrame } from "./OnboardingFrame";
 import { Button } from "./Primitives";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { InlineNotice } from "./Status";
 
 export function LoginCard({
@@ -68,20 +69,30 @@ export function LoginCard({
  * names the account whose name is taken. */
 export function LoginErrorNotice({ code }: { code?: string | null }) {
   const t = useText(signInText);
+  if (code === "membership_unavailable") {
+    return (
+      <ServiceFailureRow
+        status="info"
+        announce="alert"
+        data-testid="login-error"
+        data-state={code}
+        message={t.membershipTitle}
+        detail={t.membershipDetail}
+      />
+    );
+  }
   // Only a denial is about access: a taken account name or a full server is
   // the administrator's to fix, and an outage asks for another try.
   const [title, description] =
-    code === "membership_unavailable"
-      ? [t.membershipTitle, t.membershipDetail]
-      : code === "identity_mapping_denied"
-        ? [t.deniedTitle, t.deniedDetail]
-        : code === "account_name_unavailable"
-          ? [t.nameTakenTitle, t.nameTakenDetail]
-          : code === "account_unavailable"
-            ? [t.accountTitle, t.accountDetail]
-            : code === "temporarily_unavailable"
-              ? [t.unavailableTitle, t.unavailableDetail]
-              : [t.errorTitle, t.errorDetail];
+    code === "identity_mapping_denied"
+      ? [t.deniedTitle, t.deniedDetail]
+      : code === "account_name_unavailable"
+        ? [t.nameTakenTitle, t.nameTakenDetail]
+        : code === "account_unavailable"
+          ? [t.accountTitle, t.accountDetail]
+          : code === "temporarily_unavailable"
+            ? [t.unavailableTitle, t.unavailableDetail]
+            : [t.errorTitle, t.errorDetail];
   return (
     <InlineNotice
       data-testid="login-error"

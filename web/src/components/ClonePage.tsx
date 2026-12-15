@@ -16,6 +16,7 @@ import {
   size,
   when,
 } from "./repoCatalog";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import "./ClonePage.css";
 import { factSeparator } from "../i18n/facts";
 
@@ -142,6 +143,15 @@ function RepoRow({
   );
 }
 
+export type RepoSourceNote = {
+  key: string;
+  text: string;
+  failed: boolean;
+  incomplete?: boolean;
+  /** Where the source's connection is checked (Asetukset › Koodipalvelut). */
+  fix?: { href: string; label: string };
+};
+
 export function RepoFinder({
   arrangement,
   query,
@@ -173,13 +183,7 @@ export function RepoFinder({
   failure?: ReactNode;
   /** What each connected Gitea's own list says beside GitHub's: a failed or
    * incomplete source, already in words. */
-  sourceNotes?: {
-    key: string;
-    text: string;
-    failed: boolean;
-    /** Where the source's connection is checked (Asetukset › Koodipalvelut). */
-    fix?: { href: string; label: string };
-  }[];
+  sourceNotes?: RepoSourceNote[];
   /** A Gitea is connected: GitHub's rows name their source too. */
   mixed?: boolean;
 }) {
@@ -219,29 +223,39 @@ export function RepoFinder({
       ) : state === "failed" && failure ? (
         failure
       ) : state === "failed" ? (
-        <p className="ah-clone-empty" role="alert">
-          {txt.listFailed}
-        </p>
+        <ServiceFailureRow
+          status="info"
+          announce="alert"
+          message={txt.listFailed}
+        />
       ) : null}
-      {sourceNotes.map((n) => (
-        <p
-          key={n.key}
-          data-testid="repository-source-note"
-          data-failed={n.failed ? "" : undefined}
-          className={n.failed ? "ah-clone-empty" : "ah-clone-hint"}
-          role={n.failed ? "alert" : undefined}
-        >
-          {n.text}
-          {n.fix ? (
-            <>
-              {" "}
-              <a data-testid="repository-source-fix" href={n.fix.href}>
-                {n.fix.label}
-              </a>
-            </>
-          ) : null}
-        </p>
-      ))}
+      {sourceNotes.map((n) =>
+        n.failed || n.incomplete ? (
+          <ServiceFailureRow
+            key={n.key}
+            status="info"
+            announce={n.failed ? "alert" : undefined}
+            data-testid="repository-source-note"
+            data-failed={n.failed ? "" : undefined}
+            message={n.text}
+            action={
+              n.fix ? (
+                <a data-testid="repository-source-fix" href={n.fix.href}>
+                  {n.fix.label}
+                </a>
+              ) : null
+            }
+          />
+        ) : (
+          <p
+            key={n.key}
+            data-testid="repository-source-note"
+            className="ah-clone-hint"
+          >
+            {n.text}
+          </p>
+        ),
+      )}
       {lookup ? (
         <section
           data-testid="repository-lookup"
@@ -289,6 +303,13 @@ export function RepoFinder({
                 </LinkRow>
               </li>
             </ul>
+          ) : lookup.state === "failed" ? (
+            <ServiceFailureRow
+              status="info"
+              data-testid="repo-lookup"
+              data-state={lookup.state}
+              message={lookup.reason ?? txt.lookupFailed}
+            />
           ) : (
             <p
               data-testid="repo-lookup"
@@ -300,7 +321,7 @@ export function RepoFinder({
                 ? txt.searching
                 : lookup.state === "not_found"
                   ? txt.notFound
-                  : (lookup.reason ?? txt.lookupFailed)}
+                  : lookup.reason}
             </p>
           )}
         </section>
@@ -925,23 +946,43 @@ export function CloneCard({
     );
   } else if (view.kind === "job") {
     const kept = view.leftover === "kept";
-    body = (
-      <>
-        <p data-testid="clone-failed" className="ah-clone-title">
-          {view.state === "cancelled"
-            ? txt.cancelled
-            : (transferFailure ?? txt.failed)}
-        </p>
-        {(!transferFailure || view.state === "cancelled") && (
-          <p>
-            {view.state === "cancelled"
-              ? ""
-              : `${reasonText(view.reason) ?? ""} `}
-            {kept ? txt.kept(dest) : txt.removed}
-          </p>
-        )}
-      </>
+    const retry = kept ? null : (
+      <ControlButton
+        data-testid="retry"
+        size="row"
+        variant="primary"
+        isDisabled={off}
+        title={writeReason}
+        onPress={() => onRetry?.(view.mode)}
+      >
+        <Icon name="refresh" />
+        {txt.retry}
+      </ControlButton>
     );
+    body =
+      view.state === "failed" ? (
+        <ServiceFailureRow
+          status="info"
+          data-testid="clone-failed"
+          message={transferFailure ?? txt.failed}
+          detail={
+            transferFailure
+              ? undefined
+              : txt.failureDetail(
+                  reasonText(view.reason),
+                  kept ? txt.kept(dest) : txt.removed,
+                )
+          }
+          action={retry}
+        />
+      ) : (
+        <>
+          <p data-testid="clone-failed" className="ah-clone-title">
+            {txt.cancelled}
+          </p>
+          <p>{kept ? txt.kept(dest) : txt.removed}</p>
+        </>
+      );
     actions = (
       <div className="ah-clone-actions">
         <ControlButton
@@ -952,19 +993,7 @@ export function CloneCard({
         >
           {txt.dismiss}
         </ControlButton>
-        {kept ? null : (
-          <ControlButton
-            data-testid="retry"
-            size="row"
-            variant="primary"
-            isDisabled={off}
-            title={writeReason}
-            onPress={() => onRetry?.(view.mode)}
-          >
-            <Icon name="refresh" />
-            {txt.retry}
-          </ControlButton>
-        )}
+        {view.state === "cancelled" ? retry : null}
       </div>
     );
   } else if (view.kind === "queued") {
@@ -1155,6 +1184,8 @@ export type CloneRowView = {
   reason?: string;
   /** Why a start was refused, already in words. */
   problem?: string;
+  /** A queued start lost its reply; its existing recovery controls are not Sana actions. */
+  unsettled?: boolean;
   retryable: boolean;
 };
 
@@ -1249,37 +1280,47 @@ export function OnboardingCloneProblems({
         {txt.problemsTitle(failed.length)}
       </h3>
       <ul>
-        {failed.map((r) => (
-          <li
-            key={r.full_name}
-            data-testid="onboarding-clone-problem"
-            data-name={r.full_name}
-          >
-            <span className="ah-mono">{r.full_name}</span>
-            <span className="ah-onboarding-clone-fail">
-              <span>
-                {r.problem ??
-                  (r.reason === "interrupted"
-                    ? txt.fetchInterrupted
-                    : `${reasonText(r.reason) ?? txt.fetchFailed}${
-                        r.retryable ? txt.leftNothing : txt.leftDirectory
-                      }`)}
-              </span>
-              {r.retryable && onRetry ? (
-                <ControlButton
-                  data-testid="onboarding-clone-retry"
-                  size="row"
-                  isDisabled={!!retryReason}
-                  title={retryReason}
-                  onPress={() => onRetry(r.full_name)}
-                >
-                  <Icon name="refresh" />
-                  {txt.retry}
-                </ControlButton>
-              ) : null}
-            </span>
-          </li>
-        ))}
+        {failed.map((r) => {
+          const message =
+            r.problem ??
+            (r.reason === "interrupted"
+              ? txt.fetchInterrupted
+              : `${reasonText(r.reason) ?? txt.fetchFailed}${r.retryable ? txt.leftNothing : txt.leftDirectory}`);
+          const retry =
+            r.retryable && onRetry ? (
+              <ControlButton
+                data-testid="onboarding-clone-retry"
+                size="row"
+                isDisabled={!!retryReason}
+                title={retryReason}
+                onPress={() => onRetry(r.full_name)}
+              >
+                <Icon name="refresh" />
+                {txt.retry}
+              </ControlButton>
+            ) : null;
+          return (
+            <li
+              key={r.full_name}
+              data-testid="onboarding-clone-problem"
+              data-name={r.full_name}
+            >
+              <span className="ah-mono">{r.full_name}</span>
+              {r.unsettled ? (
+                <span className="ah-onboarding-clone-fail">
+                  <span>{message}</span>
+                  {retry}
+                </span>
+              ) : (
+                <ServiceFailureRow
+                  status="info"
+                  message={message}
+                  action={retry}
+                />
+              )}
+            </li>
+          );
+        })}
       </ul>
       <p className="ah-clone-hint">{txt.othersBackground}</p>
     </section>

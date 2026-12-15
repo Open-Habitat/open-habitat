@@ -100,6 +100,26 @@ for (const width of [1440, 390]) {
     );
     await expect(details).toBeVisible();
     await expect(chip).toHaveAttribute("data-base-behind", "4");
+
+    let attempts = 0;
+    await page.route("**/api/v1/workspaces/git/fetch", (route) => {
+      attempts++;
+      return attempts === 1
+        ? route.fulfill({
+            status: 409,
+            json: { error: { code: "remote_unreachable" } },
+          })
+        : route.abort();
+    });
+    await fetch.click();
+    await expect(details.getByRole("alert")).toContainText("Tiedoksi");
+    await expect(fetch).toBeFocused();
+    await fetch.click();
+    await expect(details.getByRole("alert")).toContainText("Tulos epävarma");
+    await expect(
+      details.locator('[data-service-status="uncertain"]').getByRole("button"),
+    ).toHaveCount(0);
+    expect(attempts).toBe(2);
     await page.keyboard.press("Escape");
     await expect(details).toHaveCount(0);
     await expect(phone ? facts : chip).toBeFocused();

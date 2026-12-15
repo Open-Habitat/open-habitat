@@ -530,6 +530,7 @@ export type CloneRow = {
   /** The job's reason, or the refusal of a start that never became a job. */
   reason?: string;
   problem?: GitHubError["code"];
+  unsettled?: boolean;
   /** Nothing of the failed attempt is left on disk, so another starts clean. */
   retryable: boolean;
 };
@@ -599,6 +600,7 @@ export function cloneRows(view: CloneView): CloneRow[] {
             full_name: q.full_name,
             state: "failed",
             problem: q.problem,
+            ...(q.before ? { unsettled: true } : {}),
             retryable: true,
           }
         : {

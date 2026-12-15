@@ -99,6 +99,7 @@ const fi = {
   removedTrashed: (dirs: string[]) =>
     `Poistettu. ${dirs.join(" ja ")} siirrettiin roskakoriin.`,
   removed: "Poistettu.",
+  giteaCheckUnread: "Gitea-yhteyden tarkistuksesta ei saatu tulosta.",
   noReply:
     "Vastausta ei saatu. Sivu päivitetään; tarkista tila ennen kuin yrität uudelleen.",
   giteaDisconnected:
@@ -209,6 +210,7 @@ export const integrationsSettingsText = catalog(
     removedTrashed: (dirs) =>
       `Removed. ${dirs.join(" and ")} moved to the Trash.`,
     removed: "Removed.",
+    giteaCheckUnread: "No result came back from the Gitea connection check.",
     noReply:
       "No reply arrived. The page is refreshed; check the state before you try again.",
     giteaDisconnected:

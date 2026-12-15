@@ -12,6 +12,10 @@ import { gitStatusText } from "../text/gitStatus";
 import { ControlButton } from "./ControlElements";
 import { useConversationPane } from "./ConversationFrame";
 import { Icon } from "./Icon";
+import {
+  ServiceFailureRow,
+  type ServiceFailureStatus,
+} from "./ServiceFailureRow";
 import "./GitStatus.css";
 
 // Git status of the conversation's workspace (Yläpalkissa, Jari 18.10.2026,
@@ -437,6 +441,7 @@ export function GitStatusDetails({
   fetching,
   fetchMessage,
   fetchFailed,
+  fetchFailureStatus,
   onFetch,
   fetchUnavailable,
   filesNote,
@@ -452,6 +457,7 @@ export function GitStatusDetails({
   fetching: boolean;
   fetchMessage?: string;
   fetchFailed?: boolean;
+  fetchFailureStatus?: ServiceFailureStatus;
   onFetch: () => void;
   fetchUnavailable?: string;
   /** Why no file list will come, when no reading can give one (a worker
@@ -640,7 +646,13 @@ export function GitStatusDetails({
               : null}
           {txt.incomingNote(readAt ? clock(readAt / 1000) : undefined)}
         </p>
-        {fetchMessage ? (
+        {fetchMessage && fetchFailureStatus ? (
+          <ServiceFailureRow
+            status={fetchFailureStatus}
+            announce="alert"
+            message={fetchMessage}
+          />
+        ) : fetchMessage ? (
           <p
             className={`ah-gs-note${fetchFailed ? " ah-gs-error" : ""}`}
             role={fetchFailed ? "alert" : "status"}

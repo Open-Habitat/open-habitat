@@ -50,6 +50,13 @@ test("@a11y login error stays aligned with the login card on desktop and phone",
       (await new AxeBuilder({ page }).include(".ah-notice").analyze())
         .violations,
     ).toEqual([]);
+    await page.goto("/workspaces?auth_error=membership_unavailable");
+    const membership = page.getByTestId("login-error");
+    await expect(membership).toHaveAttribute("data-service-status", "info");
+    await expect(membership.getByRole("alert")).toContainText(
+      "Jäsenyyttäsi ei voitu tarkistaa",
+    );
+    await aligned(page, "login-error");
   }
 });
 
@@ -109,7 +116,10 @@ test("catalog notice retries a read, not a clone", async ({ page }) => {
     const before = await (
       await page.request.get("/fixture/clone-count")
     ).text();
-    await expect(page.getByTestId("repository-unavailable")).toBeVisible();
+    await expect(page.getByTestId("repository-unavailable")).toHaveAttribute(
+      "data-service-status",
+      "info",
+    );
     await page.unrouteAll();
     await page
       .getByRole("button")
