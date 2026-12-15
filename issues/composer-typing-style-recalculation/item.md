@@ -8,6 +8,7 @@ provenance: chat
 lane: composer-typing
 lane_seq: 1
 collision: [web/src/components/ServerBrowser.css, web/src/components/TerminalPanel.css]
+preparation: ready
 ---
 
 # Reduce style recalculation while typing during a streaming reply
