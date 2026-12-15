@@ -41,3 +41,82 @@ Start implementation now without waiting for the remaining live MCP spike. Use t
 ## Investigation
 
 Result, recommendation, sources and a proposed cut into issues: [result.md](result.md).
+
+## Backend handoff: validated app registrations, not yet enabled
+
+- `internal/integrationapps/slack.go`: `ReadSlackApps` validates bytes supplied
+  by the future credential holder, never reads a file, and rejects the whole
+  map when any entry is invalid. Keys are Slack workspace IDs (`T…`, not
+  Enterprise organization IDs). Each value has exactly `label`, `client_id`,
+  `client_secret`, and `redirect_uri`. Client IDs cannot be reused across
+  entries. `{}` configures no workspaces. `SlackReadScopes()` is the exact
+  read-only user scope ceiling; `SlackApp.ClientSecret()` is for exchange
+  code only. Neither `/opt/open-habitat/integrations.json` nor the operator
+  browser form has a Slack field.
+- `docs/slack-app-manifest.json` and the **Slack app manifest** section of
+  `docs/operations.md`: vendor setup template for one internal app per
+  workspace. It includes the MCP switch, disables token rotation and has
+  only read user scopes. The proposed callback is static HTTPS on an
+  installation-controlled origin, without query logging or forwarding.
+  Nothing has been deployed or changed in Slack.
+
+### Credential authority decision needed before production wiring
+
+Do not put a shared app secret on the mapped daemon UID, even via
+systemd credentials. `LoadCredential=` gives the unit's UID readable
+plaintext, including to child processes in the unit; removing the environment
+variable that points to the directory is not an isolation boundary. Putting
+only the assigned workspace's app in each daemon limits what one UID receives
+but still exposes that workspace's app secret to code run by any assigned
+person, including agent tools. A `0600` file in the home has the same problem.
+See [systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Credentials).
+
+Recommend evaluating an explicit Slack adapter in the existing isolated
+`internal/secrets` companion (`systemd/open-habitat-secrets@.service`), not
+adding Slack exchange authority to the gateway or distributing the secret to
+mapped UIDs. Give each companion only the workspace registrations that the
+operator assigned to that person. Keep authorization, exchange and revoke on
+its gateway-authenticated control side; keep the secret and delegated token
+inside the separate UID. Any later use socket should allow only typed,
+workspace-bound operations and must never return credentials. This would
+extend the companion beyond messaging and depart from the earlier plan for
+home-stored OAuth tokens. It needs an explicit authority decision before
+changing peer rules, service credentials, or contracts. If home-stored grants
+are retained instead, decide separately which isolated component can exchange
+and hand off a delegated user token without ever exposing the app secret.
+
+### Next slice: synthetic grant lifecycle
+
+Implement the grant core against injected registrations from `ReadSlackApps`
+and a synthetic Slack HTTP transport, without a production loader or new
+listener while the authority is undecided. No registration means no attempt.
+Use a matched Slack authorize/exchange pair; for the Web API route, the
+[standard v2 flow](https://docs.slack.dev/authentication/installing-with-oauth/)
+uses `/oauth/v2/authorize` with `user_scope` and `/api/oauth.v2.access` with
+the confidential client credential and exact redirect URI. Parse only the
+`authed_user` grant, not any bot token. Keep the upstream origin fixed and
+never follow redirects on a credential-bearing request. The prior MCP spike
+verified API operations, not the browser OAuth round trip.
+
+Bind one short-lived, single-use state to the initiating browser session,
+its mapped person and selected configured workspace. Parse the pasted URL
+against the exact HTTPS callback, including on an OAuth denial; refuse
+ambiguous `code`/`state` parameters before any exchange. Read the observed
+scopes from `auth.test`'s `x-oauth-scopes` header. Verify the workspace and Slack
+user match across exchange and probe, retain the Slack user ID with the grant,
+and do not replace it on reconnect with a different user. Refuse bot,
+organization-wide, rotated grants and scopes outside `SlackReadScopes()`;
+missing scopes must not imply read access. Retain the credential only after
+all binding checks, and return no token or raw upstream response. Model
+revoked/expired, authorization refusal, incomplete grant and transient
+failure separately; disconnect must confirm `auth.revoke` (or an already
+invalid grant) before forgetting the credential, with a retryable failure if
+revocation is unconfirmed. Exercise these cases using synthetic Slack.
+
+Once an authority is approved, inspect `internal/daemon/integrations/relay_linux.go`
+and `handler_linux.go` before wiring the browser session lease. The shared
+pasted-redirect path and `contracts/v1/integration-login.schema.json` currently
+admit HTTP loopback only; do not broaden them for existing providers. Add a
+Slack-specific HTTPS path with precise origin/path checks and generate any
+contract changes from `contracts/v1`. Keep agent tools, posting/`chat:write`,
+Settings and Explain cards for their respective slices.
