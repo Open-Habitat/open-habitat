@@ -1,0 +1,270 @@
+package integrations
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"golang.org/x/sys/unix"
+)
+
+func microsoftPinTestRefresh(t *testing.T) (microsoftPinCopyFixture, int, int, microsoftPinCopyJournal, microsoftPinObservation) {
+	t.Helper()
+	f := microsoftPinTestCopy(t)
+	if err := f.run(t.Context(), microsoftPinTestDownload, func(publish func() error) error { return publish() }); err != nil {
+		t.Fatal(err)
+	}
+	home, err := microsoftPinOpenHome(f.home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { unix.Close(home) })
+	state, err := microsoftPinState(home, f.quote.key, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { unix.Close(state) })
+	live, err := microsoftPinDir(home, "cloud/"+f.quote.destination, 0o077)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { unix.Close(live) })
+	j, err := microsoftPinReadJournal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := microsoftPinObservation{Nonce: j.Nonce, Entries: append([]microsoftPinCopyEntry(nil), j.Entries...)}
+	next.Entries[1].Version = `"v2"`
+	return f, live, state, j, next
+}
+
+func microsoftPinTestBytes(content string, w io.Writer) ([32]byte, error) {
+	_, err := io.WriteString(w, content)
+	return sha256.Sum256([]byte(content)), err
+}
+
+func microsoftPinTestAssertBytes(t *testing.T, path, want string) {
+	t.Helper()
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != want {
+		t.Fatalf("%s: %q, want %q (%v)", filepath.Base(path), got, want, err)
+	}
+}
+
+func microsoftPinTestRoom() (uint64, uint64, error) { return 64 << 20, 4096, nil }
+func microsoftPinTestAnchored() bool                { return true }
+
+func TestMicrosoftPinReconcileReadsCleanAndDivergent(t *testing.T) {
+	f, live, state, j, next := microsoftPinTestRefresh(t)
+	entry := next.Entries[1]
+	local := filepath.Join(f.dest, entry.Path)
+	opened, err := os.OpenFile(local, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer opened.Close()
+	added := microsoftPinCopyEntry{Path: "Sub/Added.txt", ID: "added", Parent: entry.Parent, Version: `"v1"`, Size: 3}
+	collision := microsoftPinCopyEntry{Path: "Sub/Local.txt", ID: "collision", Parent: entry.Parent, Version: `"v1"`, Size: 3}
+	next.Entries = append(next.Entries, added, collision)
+	if err := os.WriteFile(filepath.Join(f.dest, collision.Path), []byte("new local work"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	calls := map[string]int{}
+	pass := func() error {
+		return microsoftPinReconcileReads(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+			microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
+				calls[item.id]++
+				return microsoftPinTestBytes("xyz", w)
+			})
+	}
+	if err := pass(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := opened.WriteString("late edit through the old inode"); err != nil {
+		t.Fatal(err)
+	}
+	common, err := microsoftPinReadRefresh(state, microsoftPinCommonName(entry.ID), j.Nonce)
+	if err != nil || common.Entry != entry {
+		t.Fatal(common, err)
+	}
+	microsoftPinTestAssertBytes(t, filepath.Join(f.state, common.retainedName()), "late edit through the old inode")
+	microsoftPinTestAssertBytes(t, local, "xyz")
+	microsoftPinTestAssertBytes(t, filepath.Join(f.dest, added.Path), "xyz")
+	microsoftPinTestAssertBytes(t, filepath.Join(f.dest, collision.Path), "new local work")
+	if err := os.WriteFile(local, []byte("independent edit"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	next.Entries[1].Version = `"v3"`
+	if err := pass(); err != nil {
+		t.Fatal(err)
+	}
+	microsoftPinTestAssertBytes(t, local, "independent edit")
+	if calls[entry.ID] != 1 || calls[added.ID] != 1 || calls[collision.ID] != 0 {
+		t.Fatal(calls)
+	}
+	if err := os.Remove(local); err != nil {
+		t.Fatal(err)
+	}
+	if err := pass(); err != nil {
+		t.Fatal(err)
+	}
+	microsoftPinTestAssertBytes(t, local, "xyz")
+	if calls[entry.ID] != 2 {
+		t.Fatal(calls)
+	}
+}
+
+func TestMicrosoftPinRefreshAdmissionAndEditDuringDownload(t *testing.T) {
+	f, live, state, j, next := microsoftPinTestRefresh(t)
+	entry := next.Entries[1]
+	local := filepath.Join(f.dest, entry.Path)
+	pass := func(space func() (uint64, uint64, error), dl func(microsoftPinItem, io.Writer) ([32]byte, error)) error {
+		return microsoftPinReconcileReads(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+			microsoftPinTestAnchored, space, func(_ context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) { return dl(item, w) })
+	}
+	orphan := filepath.Join(f.state, microsoftPinRefreshPayload)
+	if err := os.WriteFile(orphan, []byte("unpublished"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := pass(func() (uint64, uint64, error) {
+		if _, err := os.Lstat(orphan); !errors.Is(err, os.ErrNotExist) {
+			t.Fatal("space read before reclaiming unpublished payload", err)
+		}
+		return 4096, 4096, nil
+	}, func(_ microsoftPinItem, _ io.Writer) ([32]byte, error) {
+		t.Fatal("download attempted with insufficient room")
+		return [32]byte{}, nil
+	}); !errors.Is(err, errMicrosoftPinRoom) {
+		t.Fatal(err)
+	}
+	if err := pass(microsoftPinTestRoom, func(_ microsoftPinItem, w io.Writer) ([32]byte, error) {
+		_, _ = io.WriteString(w, "x")
+		return [32]byte{}, unix.EDQUOT
+	}); !errors.Is(err, unix.EDQUOT) {
+		t.Fatal(err)
+	}
+	microsoftPinTestAssertBytes(t, local, "abc")
+	if _, err := os.Lstat(filepath.Join(f.state, microsoftPinRefreshPayload)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("partial file left a name", err)
+	}
+	if err := pass(microsoftPinTestRoom, func(_ microsoftPinItem, w io.Writer) ([32]byte, error) {
+		if err := os.WriteFile(local, []byte("edited while downloading"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return microsoftPinTestBytes("xyz", w)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	microsoftPinTestAssertBytes(t, local, "edited while downloading")
+	if _, err := microsoftPinReadRefresh(state, microsoftPinCommonName(entry.ID), j.Nonce); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("racing edit advanced common version", err)
+	}
+}
+
+func TestMicrosoftPinRefreshRecovery(t *testing.T) {
+	for _, point := range []string{"unpublished", "newer-observation", "local-edit", "exchange", "retained", "no-replace", "name-collision"} {
+		t.Run(point, func(t *testing.T) {
+			f, live, state, j, next := microsoftPinTestRefresh(t)
+			entry := next.Entries[1]
+			local := filepath.Join(f.dest, entry.Path)
+			create := point == "no-replace" || point == "name-collision"
+			if create {
+				if err := os.Remove(local); err != nil {
+					t.Fatal(err)
+				}
+			}
+			parent, name, closeParent, err := microsoftPinParent(live, entry.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer closeParent()
+			var st unix.Stat_t
+			if err := unix.Fstat(parent, &st); err != nil {
+				t.Fatal(err)
+			}
+			digest := sha256.Sum256([]byte("abc"))
+			r, err := microsoftPinRefreshStage(t.Context(), state, microsoftPinRefresh{Pin: j.Nonce, Entry: entry, Exchange: !create,
+				BeforeSize: 3, BeforeDigest: hex.EncodeToString(digest[:]), ParentInode: st.Ino}, func(_ microsoftPinItem, w io.Writer) ([32]byte, error) {
+				return microsoftPinTestBytes("xyz", w)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch point {
+			case "exchange", "retained", "no-replace":
+				flags := uint(unix.RENAME_EXCHANGE)
+				if create {
+					flags = unix.RENAME_NOREPLACE
+				} else if err := microsoftPinIndexRetained(state, r); err != nil {
+					t.Fatal(err)
+				}
+				if err := unix.Renameat2(state, microsoftPinRefreshPayload, parent, name, flags); err != nil {
+					t.Fatal(err)
+				}
+				if point == "retained" {
+					if err := unix.Renameat(state, microsoftPinRefreshPayload, state, r.retainedName()); err != nil {
+						t.Fatal(err)
+					}
+				}
+			case "local-edit", "name-collision":
+				if err := os.WriteFile(local, []byte("local edit"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r, err = microsoftPinReadRefresh(state, microsoftPinRefreshIntent, j.Nonce)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if point == "unpublished" {
+				if err := microsoftPinReconcileReads(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) {
+					return microsoftPinObservation{}, errMicrosoftPinIncomplete
+				}, microsoftPinTestAnchored, nil, nil); !errors.Is(err, errMicrosoftPinIncomplete) {
+					t.Fatal(err)
+				}
+				microsoftPinTestAssertBytes(t, local, "abc")
+				if pending, err := microsoftPinReadRefresh(state, microsoftPinRefreshIntent, j.Nonce); err != nil || pending != r {
+					t.Fatal("unavailable observation lost pending work", err)
+				}
+			}
+			if point == "exchange" || point == "retained" || point == "no-replace" {
+				// Crash recovery must close the landed rename before a failed
+				// observation and without admission or another transfer.
+				if err := microsoftPinReconcileReads(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) {
+					return microsoftPinObservation{}, errMicrosoftPinRoom
+				}, microsoftPinTestAnchored, nil, nil); !errors.Is(err, errMicrosoftPinRoom) {
+					t.Fatal(err)
+				}
+			} else if err := microsoftPinFinishRefresh(t.Context(), live, state, r, point != "newer-observation", microsoftPinTestAnchored); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := microsoftPinReadRefresh(state, microsoftPinRefreshIntent, j.Nonce); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("intent still present", err)
+			}
+			common, err := microsoftPinReadRefresh(state, r.commonName(), j.Nonce)
+			switch point {
+			case "local-edit", "name-collision", "newer-observation":
+				if !errors.Is(err, os.ErrNotExist) {
+					t.Fatal("abandoned publication advanced common version", err)
+				}
+				want := "local edit"
+				if point == "newer-observation" {
+					want = "abc"
+				}
+				microsoftPinTestAssertBytes(t, local, want)
+			default:
+				if err != nil || common != r {
+					t.Fatal(common, err)
+				}
+				microsoftPinTestAssertBytes(t, local, "xyz")
+				if !create {
+					microsoftPinTestAssertBytes(t, filepath.Join(f.state, r.retainedName()), "abc")
+				}
+			}
+		})
+	}
+}

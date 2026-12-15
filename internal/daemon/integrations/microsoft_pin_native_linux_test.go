@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/msmcp"
+	"golang.org/x/sys/unix"
 )
 
 func TestMicrosoftPinNativeInventory(t *testing.T) {
@@ -297,7 +298,10 @@ pin-download)
   IFS= read -r go
   [ "$go" = GO ]
   ` + mutate + `
-  printf 'DATA\nxyzOK\n' ;;
+  case "$request" in
+    *'"etag":"v2"'*) printf 'DATA\nnewOK\n' ;;
+    *) printf 'DATA\nxyzOK\n' ;;
+  esac ;;
 *) exit 1 ;;
 esac
 `
@@ -346,9 +350,40 @@ esac
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, err := os.ReadFile(filepath.Join(dest, "File.txt")); err != nil || string(got) != "xyz" {
-				t.Fatalf("published bytes: %q, %v", got, err)
+			local := filepath.Join(dest, "File.txt")
+			microsoftPinTestAssertBytes(t, local, "xyz")
+			// Run the next read pass under a fresh lease without waiting for
+			// the periodic timer. The real Go/native handoff sees v2, and the
+			// observations, live bytes and common version must agree.
+			job.cancel()
+			<-job.done
+			if err := os.WriteFile(filepath.Join(env.Home, "changed"), nil, 0o600); err != nil {
+				t.Fatal(err)
 			}
+			home, err := microsoftPinOpenHome(env.Home)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer unix.Close(home)
+			state, err := microsoftPinState(home, key, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer unix.Close(state)
+			j, err := microsoftPinReadJournal(state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var obs microsoftPinObservation
+			if err := m.microsoftPinReadPass(ctx, env, key, microsoftPinConfirm(q), microsoftPinSharedDisk, home, state, j, &obs); err != nil {
+				t.Fatal(err)
+			}
+			common, err := microsoftPinReadRefresh(state, microsoftPinCommonName("file"), j.Nonce)
+			if err != nil || len(obs.Entries) != 1 || common.Entry != obs.Entries[0] || common.Entry.Version != "v2" {
+				t.Fatal("read pass did not checkpoint v2", common, err)
+			}
+			microsoftPinTestAssertBytes(t, local, "new")
+			microsoftPinTestAssertBytes(t, filepath.Join(env.Home, microsoftPinStateRel(key), common.retainedName()), "xyz")
 		})
 	}
 }

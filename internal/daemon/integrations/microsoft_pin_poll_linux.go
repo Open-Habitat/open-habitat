@@ -160,8 +160,7 @@ func (m *microsoft) microsoftPinObserve(ctx context.Context, env Env, key string
 }
 
 // Called after atomic publication with the same lease and cancellation fence
-// as the initial copy. This cut observes changes only; there are no transfers
-// or user-facing caught-up claims until the transfer journal is in place.
+// as the initial copy. A checkpoint is pending work, not a caught-up claim.
 func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p microsoftPinConfirmation, policy microsoftPinQuotaPolicy, home, state int) error {
 	j, err := microsoftPinReadJournal(state)
 	if err != nil {
@@ -173,30 +172,7 @@ func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p
 	}
 	retry := microsoftPinObserveInterval
 	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		cloud, err := microsoftPinDir(home, "cloud", 0o022)
-		if err != nil {
-			return err
-		}
-		published, err := microsoftPinOpenPublished(cloud, microsoftPinDestination(key), j.Nonce)
-		unix.Close(cloud)
-		if err != nil {
-			return err
-		}
-		unix.Close(published)
-		next, err := m.microsoftPinObserve(ctx, env, key, p.binding(), j, previous)
-		if err == nil {
-			if next.Link != previous.Link || next.Root != previous.Root || !slices.Equal(next.Entries, previous.Entries) {
-				err = microsoftPinWriteObservation(ctx, state, next, func() (uint64, uint64, error) {
-					return microsoftPinHomeSpace(home, policy)
-				})
-			}
-			if err == nil {
-				previous = next
-			}
-		}
+		err := m.microsoftPinReadPass(ctx, env, key, p, policy, home, state, j, &previous)
 		delay, nextRetry := microsoftPinObserveDelay(err, retry)
 		if delay == 0 {
 			return err
@@ -210,6 +186,45 @@ func (m *microsoft) microsoftPinPoll(ctx context.Context, env Env, key string, p
 		case <-timer.C:
 		}
 	}
+}
+
+func (m *microsoft) microsoftPinReadPass(ctx context.Context, env Env, key string, p microsoftPinConfirmation,
+	policy microsoftPinQuotaPolicy, home, state int, j microsoftPinCopyJournal, previous *microsoftPinObservation) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	cloud, err := microsoftPinDir(home, "cloud", 0o022)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(cloud)
+	destination := microsoftPinDestination(key)
+	published, err := microsoftPinOpenPublished(cloud, destination, j.Nonce)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(published)
+	space := func() (uint64, uint64, error) { return microsoftPinHomeSpace(home, policy) }
+	observe := func(ctx context.Context) (microsoftPinObservation, error) {
+		next, err := m.microsoftPinObserve(ctx, env, key, p.binding(), j, *previous)
+		if err != nil {
+			return microsoftPinObservation{}, err
+		}
+		if next.Link != previous.Link || next.Root != previous.Root || !slices.Equal(next.Entries, previous.Entries) {
+			if err := microsoftPinWriteObservation(ctx, state, next, space); err != nil {
+				return microsoftPinObservation{}, err
+			}
+		}
+		*previous = next
+		return next, nil
+	}
+	anchored := func() bool {
+		return microsoftPinAtSameDir(home, "cloud", cloud, 0o022) && microsoftPinAtSameDir(cloud, destination, published, 0o077) &&
+			microsoftPinAtSameDir(home, microsoftPinStateRel(key), state, 0o077) && microsoftPinHasNonce(published, j.Nonce)
+	}
+	return microsoftPinReconcileReads(ctx, published, state, j, observe, anchored, space, func(ctx context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
+		return m.microsoftPinDownload(ctx, env, key, p.binding(), item, w)
+	})
 }
 
 func microsoftPinObserveDelay(err error, retry time.Duration) (delay, nextRetry time.Duration) {
