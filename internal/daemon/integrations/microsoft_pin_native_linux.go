@@ -59,47 +59,14 @@ func (m *microsoft) microsoftPinInventory(ctx context.Context, env Env, key, dri
 	defer m.native.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	n, err := microsoftReadNative(env, key)
+	binding, cmd, err := microsoftPinPrepare(ctx, env, key, drive, folder, previous)
 	if err != nil {
-		return empty, nil, errMicrosoftPinBinding
-	}
-	app, level, reason, ok := microsoftAccountApp(env, key, n)
-	pin := n.pin(key)
-	if !ok || reason != "" || pin.home == "" || n.mcpClient == "" || !strings.EqualFold(n.mcpTenant, app.TenantID) ||
-		(level != LevelFull && level != LevelNoSend) || !microsoftWritable("onedrive", microsoftGranted(strings.Fields(n.mcpAllowed))) {
-		return empty, nil, errMicrosoftPinBinding
-	}
-	binding := microsoftPinBinding{app: app, level: level, home: pin.home, drive: drive, folder: folder}
-	if previous != nil {
-		binding.local = previous.local
-		if !microsoftPinLocalID.MatchString(binding.local) || *previous != binding {
-			return empty, nil, errMicrosoftPinBinding
-		}
-	}
-	if err := microsoftPinCheckLegacy(ctx, env, drive); err != nil {
 		return empty, nil, err
 	}
-	cmd, ok := microsoftMCPCommand(env, app, microsoftMCPDir+"/"+key, n.mcpAllowed, pin)
-	adapter, found := env.Tool("microsoft-native")
-	if !ok || !found {
-		return empty, nil, errMicrosoftPinBinding
-	}
-	cmd.Path, cmd.Args = adapter, []string{"pin-inventory"}
-	request := map[string]string{"client_id": app.ClientID, "tenant_id": app.TenantID, "home_account_id": pin.home, "drive_id": drive}
-	if binding.local != "" {
-		request["local_account_id"] = binding.local
-	}
-	input, _ := json.Marshal(request)
+	cmd.Args = []string{"pin-inventory"}
+	input, _ := json.Marshal(binding.selectors())
 	data, err := func() ([]byte, error) {
-		m.muxMu.Lock()
-		slot := m.mux
-		m.muxMu.Unlock()
-		// Unlike a sign-in probe, a background job must not operate before
-		// this daemon owns the MCP slot (including during daemon overlap).
-		if slot == nil {
-			return nil, errMicrosoftPinBinding
-		}
-		resume, err := slot.Pause(ctx)
+		resume, err := m.pauseMicrosoftPinSlot(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -159,6 +126,59 @@ func (m *microsoft) microsoftPinInventory(ctx context.Context, env Env, key, dri
 		return empty, nil, err
 	}
 	return binding, members, nil
+}
+
+// Caller holds the native lock across binding validation and cache access.
+func microsoftPinPrepare(ctx context.Context, env Env, key, drive, folder string, previous *microsoftPinBinding) (microsoftPinBinding, Command, error) {
+	if !validMicrosoftName(key) || !microsoftDriveID.MatchString(drive) || !microsoftDriveID.MatchString(folder) {
+		return microsoftPinBinding{}, Command{}, errMicrosoftPinBinding
+	}
+	n, err := microsoftReadNative(env, key)
+	if err != nil {
+		return microsoftPinBinding{}, Command{}, errMicrosoftPinBinding
+	}
+	app, level, reason, ok := microsoftAccountApp(env, key, n)
+	pin := n.pin(key)
+	if !ok || reason != "" || pin.home == "" || n.mcpClient == "" || !strings.EqualFold(n.mcpTenant, app.TenantID) ||
+		(level != LevelFull && level != LevelNoSend) || !microsoftWritable("onedrive", microsoftGranted(strings.Fields(n.mcpAllowed))) {
+		return microsoftPinBinding{}, Command{}, errMicrosoftPinBinding
+	}
+	binding := microsoftPinBinding{app: app, level: level, home: pin.home, drive: drive, folder: folder}
+	if previous != nil {
+		binding.local = previous.local
+		if !microsoftPinLocalID.MatchString(binding.local) || *previous != binding {
+			return microsoftPinBinding{}, Command{}, errMicrosoftPinBinding
+		}
+	}
+	if err := microsoftPinCheckLegacy(ctx, env, drive); err != nil {
+		return microsoftPinBinding{}, Command{}, err
+	}
+	cmd, ok := microsoftMCPCommand(env, app, microsoftMCPDir+"/"+key, n.mcpAllowed, pin)
+	adapter, found := env.Tool("microsoft-native")
+	if !ok || !found {
+		return microsoftPinBinding{}, Command{}, errMicrosoftPinBinding
+	}
+	cmd.Path = adapter
+	return binding, cmd, nil
+}
+
+func (b microsoftPinBinding) selectors() map[string]string {
+	req := map[string]string{"client_id": b.app.ClientID, "tenant_id": b.app.TenantID, "home_account_id": b.home, "drive_id": b.drive}
+	if b.local != "" {
+		req["local_account_id"] = b.local
+	}
+	return req
+}
+
+func (m *microsoft) pauseMicrosoftPinSlot(ctx context.Context) (func(), error) {
+	m.muxMu.Lock()
+	slot := m.mux
+	m.muxMu.Unlock()
+	// Only the daemon that owns the endpoint can exclude MCP cache writers.
+	if slot == nil {
+		return nil, errMicrosoftPinBinding
+	}
+	return slot.Pause(ctx)
 }
 
 // Read the actual legacy configs, not the presentation account list (which

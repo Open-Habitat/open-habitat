@@ -12,7 +12,7 @@ const root = await fs.mkdtemp(path.join(process.env.TMPDIR || '/var/tmp', 'oh-ms
 process.env.HOME = root;
 process.env.MS365_MCP_LOG_DIR = path.join(root, 'logs');
 process.env.MS365_MCP_USE_KEYTAR = 'false';
-const { importGrant, pinInventory, verifyGrant, scopes } = await import('./microsoft-native.mjs');
+const { importGrant, pinDownload, pinInventory, verifyGrant, scopes } = await import('./microsoft-native.mjs');
 const { default: AuthManager } = await import('@softeria/ms-365-mcp-server/dist/auth.js');
 const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softeria/ms-365-mcp-server/dist/token-cache-storage.js');
 
@@ -376,6 +376,59 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   for (const bad of [{...request, address: 'person@example.test'}, {...request, drive_id: 'a/b'}, {...request, local_account_id: null}]) {
     assert.equal(cli(bad).status, 1);
   }
+  state.scopes = ['User.Read', 'Files.ReadWrite.All'];
+  const content = {...request, local_account_id: oid, item_id: 'file', parent_id: 'pin', etag: file.eTag, size: '2'};
+  const url = `${endpoint}/items/file`;
+  const signed = 'https://tenant.sharepoint.com/download?sig=private-test';
+  async function download({before = file, after = file, bytes = 'hi', location = signed, grant = true, readOnly = false} = {}) {
+    const cache = await fs.readFile(process.env.MS365_MCP_TOKEN_CACHE_PATH, 'utf8');
+    const calls = [];
+    const chunks = [];
+    let permitted = false, started = false, failure;
+    try {
+      await pinDownload({...content, ...(readOnly && {local_account_id: otherTenant})}, {
+        handoff: async () => {
+          assert.notEqual(await fs.readFile(process.env.MS365_MCP_TOKEN_CACHE_PATH, 'utf8'), cache, 'rotation persisted before handoff');
+          assert.equal(calls.length, 0);
+          if (!grant) throw Error('no_go');
+          permitted = true;
+        },
+        data: async () => { assert.ok(permitted); started = true; },
+        write: async chunk => { assert.ok(started); chunks.push(chunk); },
+      }, system, async (href, options) => {
+        assert.ok(permitted);
+        assert.equal(options.method ?? 'GET', 'GET');
+        calls.push(href.split('?$select=')[0]);
+        if (href === signed) {
+          assert.equal(options.headers, undefined);
+          assert.equal(options.redirect, 'error');
+          return new Response(bytes);
+        }
+        assert.equal(options.headers.Authorization, `Bearer synthetic-access-${state.polls}`);
+        if (href === `${url}/content`) {
+          assert.equal(options.redirect, 'manual');
+          return Response.redirect(location, 302);
+        }
+        assert.ok(href.startsWith(`${url}?$select=`));
+        assert.equal(options.redirect, 'error');
+        return Response.json(calls.length === 1 ? before : after);
+      });
+    } catch (error) {
+      if (error.code === 'ERR_ASSERTION') throw error;
+      failure = error.message;
+    }
+    return {calls, bytes: Buffer.concat(chunks).toString(), failure};
+  }
+  assert.deepEqual(await download(), {calls: [url, `${url}/content`, signed, url], bytes: 'hi', failure: undefined});
+  assert.deepEqual(await download({grant: false}), {calls: [], bytes: '', failure: 'no_go'});
+  assert.deepEqual(await download({readOnly: true}), {calls: [], bytes: '', failure: 'not_ready'});
+  assert.deepEqual(await download({before: {...file, eTag: 'changed'}}), {calls: [url], bytes: '', failure: 'changed'});
+  assert.deepEqual(await download({after: {...file, parentReference: {id: 'moved'}}}), {calls: [url, `${url}/content`, signed, url], bytes: 'hi', failure: 'changed'});
+  for (const location of ['https://outside.example.test/file', 'https://tenant.sharepoint.com.example.test/file', 'http://tenant.sharepoint.com/file']) {
+    assert.deepEqual(await download({location}), {calls: [url, `${url}/content`], bytes: '', failure: 'incomplete'});
+  }
+  for (const bytes of ['h', 'hii']) assert.equal((await download({bytes})).failure, 'incomplete');
+  console.log('PASS pin download handoff, Graph-only bearer, bounded chunks and version recheck');
   console.log('PASS pin metadata pages, cache rotation, fixed Graph origin, response budgets and refusal');
 }
 await fs.rm(root, {recursive: true});

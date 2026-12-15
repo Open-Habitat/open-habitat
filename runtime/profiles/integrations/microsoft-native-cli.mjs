@@ -2,7 +2,51 @@
 // on argv and no native exceptions on stdout/stderr. `verify` answers a fixed
 // state, and with ok the granted scopes, for the stored grant; without arguments a grant is imported
 // and the account MSAL recorded for it is answered by its immutable identifiers.
-import { importGrant, pinInventory, verifyGrant } from './microsoft-native.mjs';
+import { importGrant, pinDownload, pinInventory, verifyGrant } from './microsoft-native.mjs';
+
+// Request line, READY, then GO and EOF from the daemon. Only then may the
+// child do Graph I/O. DATA precedes exactly the requested number of bytes;
+// only OK and clean exit after those bytes attest that the recheck passed.
+if (process.argv.length === 3 && process.argv[2] === 'pin-download') {
+  const input = process.stdin[Symbol.asyncIterator]();
+  const write = bytes => new Promise((resolve, reject) => {
+    process.stdout.write(bytes, error => error ? reject(error) : resolve());
+  });
+  async function read(limit, delimiter) {
+    let buffer = Buffer.alloc(0);
+    for (;;) {
+      const {done, value} = await input.next();
+      if (done) {
+        if (delimiter) throw Error('invalid_input');
+        return buffer.toString('utf8');
+      }
+      if (buffer.length + value.length > limit) throw Error('invalid_input');
+      buffer = Buffer.concat([buffer, value]);
+      if (delimiter && buffer.includes(10)) {
+        if (buffer.indexOf(10) !== buffer.length - 1) throw Error('invalid_input');
+        return new TextDecoder('utf-8', {fatal: true}).decode(buffer.subarray(0, -1));
+      }
+    }
+  }
+  try {
+    const request = JSON.parse(await read(4096, true));
+    if (!request || Object.keys(request).sort().join(',') !==
+        'client_id,drive_id,etag,home_account_id,item_id,local_account_id,parent_id,size,tenant_id') throw Error('invalid_input');
+    await pinDownload(request, {
+      handoff: async () => {
+        await write('READY\n');
+        if (await read(3, false) !== 'GO\n') throw Error('invalid_input');
+      },
+      data: () => write('DATA\n'),
+      write,
+    });
+    await write('OK\n');
+    process.exit(0);
+  } catch {
+    process.exit(1);
+  }
+}
+
 const verify = process.argv.length === 3 && process.argv[2] === 'verify';
 const inventory = process.argv.length === 3 && process.argv[2] === 'pin-inventory';
 let input = '';

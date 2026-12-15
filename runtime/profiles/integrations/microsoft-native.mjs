@@ -193,18 +193,20 @@ function pinRecord(item, driveID, rootID) {
     etag: typeof eTag === 'string' && eTag.length <= 512 ? eTag : undefined};
 }
 
-// Inventory only: no content, upload sessions, writes or cursor persistence.
-// The daemon holds the native lock and MCP pause until this child is reaped.
-// A later transfer protocol must release the cache before moving any bytes.
-export async function pinInventory({client_id, tenant_id, home_account_id, local_account_id, drive_id}, system = {}, graph = fetch) {
+// Once this returns, the native cache is no longer accessed. The transfer
+// adapter must wait for the daemon to resume MCP before it uses the token.
+async function pinAccess({client_id, tenant_id, home_account_id, local_account_id, drive_id}, system) {
   validate({client_id, tenant_id});
   if (!home_account_id || !pinID(drive_id) ||
       (local_account_id !== undefined && (typeof local_account_id !== 'string' || local_account_id.length !== 36 || !guid.test(local_account_id)))) throw Error('invalid_input');
   const pin = pinOf({home_account_id});
+  const storage = new DefaultTokenCacheStorage();
+  // Don't hand off if the native cache plugin couldn't persist rotation.
+  storage.failClosed = true;
   const manager = new AuthManager({
     auth: {clientId: client_id, authority: `https://login.microsoftonline.com/${tenant_id}`},
     system: {...system, loggerOptions: {loggerCallback() {}, piiLoggingEnabled: false}},
-  }, scopes, pin, new DefaultTokenCacheStorage());
+  }, scopes, pin, storage);
   let account;
   try {
     await manager.loadTokenCache();
@@ -226,14 +228,16 @@ export async function pinInventory({client_id, tenant_id, home_account_id, local
       result.account?.localAccountId?.toLowerCase() !== localID) return {state: 'refused'};
   if (!(result.scopes ?? []).some(scope => pinWriteScopes.has(graphName(scope).toLowerCase()))) return {state: 'read_only'};
 
-  const signal = AbortSignal.timeout(12000);
-  const drive = `/v1.0/drives/${drive_id}`;
+  return {state: 'ok', localID, token: result.accessToken};
+}
+
+function pinGraphReader(graph, token, signal) {
   let bytesLeft = 16 << 20;
-  async function get(url) {
+  return async function get(url) {
     let answer;
     try {
       answer = await graph(url, {method: 'GET', redirect: 'error', signal,
-        headers: {Authorization: `Bearer ${result.accessToken}`, Accept: 'application/json'}});
+        headers: {Authorization: `Bearer ${token}`, Accept: 'application/json'}});
     } catch { throw Error('unreachable'); }
     if (answer.status !== 200 || !answer.body) {
       await answer.body?.cancel();
@@ -260,7 +264,16 @@ export async function pinInventory({client_id, tenant_id, home_account_id, local
     } finally {
       await reader.cancel();
     }
-  }
+  };
+}
+
+// Inventory holds the native lock and MCP pause until the child is reaped.
+export async function pinInventory(request, system = {}, graph = fetch) {
+  const access = await pinAccess(request, system);
+  if (access.state !== 'ok') return {state: access.state};
+  const {drive_id} = request;
+  const get = pinGraphReader(graph, access.token, AbortSignal.timeout(12000));
+  const drive = `/v1.0/drives/${drive_id}`;
   try {
     const root = await get(`${graphOrigin}${drive}/root?$select=${pinSelect}`);
     const rootRecord = pinRecord(root, drive_id, root?.id);
@@ -281,11 +294,64 @@ export async function pinInventory({client_id, tenant_id, home_account_id, local
       const done = Object.hasOwn(answer, '@odata.deltaLink');
       if (next === done) throw Error('incomplete');
       url = pinDeltaLink(answer[next ? '@odata.nextLink' : '@odata.deltaLink'], drive, root.id);
-      if (done) return {state: 'ok', local_account_id: localID, root_id: root.id, records};
+      if (done) return {state: 'ok', local_account_id: access.localID, root_id: root.id, records};
     }
     throw Error('limit');
   } catch (error) {
     const state = error?.message;
     return {state: ['unreachable', 'refused', 'throttled', 'expired', 'limit'].includes(state) ? state : 'incomplete'};
   }
+}
+
+// A download stages one already inventoried file, without publishing it.
+// This is a bounded read, not a write authorization or a membership proof.
+export async function pinDownload(request, {handoff, data, write}, system = {}, graph = fetch) {
+  const {drive_id, item_id, parent_id, local_account_id, etag, size} = request;
+  if (!pinID(item_id) || !pinID(parent_id) || typeof local_account_id !== 'string' ||
+      typeof etag !== 'string' || !/^[\x21-\x7e]{1,512}$/.test(etag) ||
+      typeof size !== 'string' || !/^(?:0|[1-9][0-9]{0,8})$/.test(size) || Number(size) > (64 << 20)) throw Error('invalid_input');
+  const access = await pinAccess(request, system);
+  if (access.state !== 'ok') throw Error('not_ready');
+  await handoff();
+  const signal = AbortSignal.timeout(45000);
+  const url = `${graphOrigin}/v1.0/drives/${drive_id}/items/${item_id}`;
+  const get = pinGraphReader(graph, access.token, signal);
+  async function checkVersion() {
+    const item = pinRecord(await get(`${url}?$select=${pinSelect}`), drive_id);
+    if (item.kind !== 1 || item.id !== item_id || item.parent_id !== parent_id ||
+        item.etag !== etag || item.size !== Number(size)) throw Error('changed');
+  }
+  await checkVersion();
+  // Graph's /content returns a preauthenticated URL. Never follow it with
+  // the Graph bearer, and never expose the URL to the caller or diagnostics.
+  const redirect = await graph(`${url}/content`, {redirect: 'manual', signal,
+    headers: {Authorization: `Bearer ${access.token}`}});
+  await redirect.body?.cancel();
+  if (redirect.status !== 302) throw Error('incomplete');
+  const location = redirect.headers.get('location');
+  if (!location || location.length > 8192) throw Error('incomplete');
+  const target = new URL(location);
+  if (target.protocol !== 'https:' || target.port || target.username || target.password || target.hash ||
+      !['.sharepoint.com', '.1drv.com'].some(suffix => target.hostname.endsWith(suffix))) throw Error('incomplete');
+  const answer = await graph(target.href, {redirect: 'error', signal});
+  if (answer.status !== 200 || !answer.body || answer.headers.has('content-range')) {
+    await answer.body?.cancel();
+    throw Error('incomplete');
+  }
+  const reader = answer.body.getReader();
+  try {
+    await data();
+    let left = Number(size);
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      left -= chunk.value.byteLength;
+      if (left < 0) throw Error('incomplete');
+      await write(chunk.value);
+    }
+    if (left !== 0) throw Error('incomplete');
+  } finally {
+    await reader.cancel();
+  }
+  await checkVersion();
 }

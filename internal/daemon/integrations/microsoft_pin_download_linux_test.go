@@ -1,0 +1,130 @@
+package integrations
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/open-habitat/open-habitat/internal/msmcp"
+	"golang.org/x/sys/unix"
+)
+
+func TestMicrosoftPinDownloadHandoff(t *testing.T) {
+	env := microsoftEnv(t)
+	m := syntheticMicrosoft(t, "person@example.test", "")
+	login := msLogin(t, m, env, "")
+	key, err := login.Wait(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := login.Commit(t.Context(), key); err != nil {
+		t.Fatal(err)
+	}
+	n, err := microsoftReadNative(env, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, level, reason, ok := microsoftAccountApp(env, key, n)
+	if !ok || reason != "" {
+		t.Fatal("synthetic registration is not ready")
+	}
+	b := microsoftPinBinding{app: app, level: level, home: testHome, local: testObjectID, drive: "drive", folder: "folder"}
+	size := uint64(3)
+	item := microsoftPinItem{id: "file", parentID: "folder", kind: microsoftPinFile, size: &size, etag: `"version"`}
+	adapter := filepath.Join(env.Home, "pin-download")
+	env.Config.Tools["microsoft-native"] = adapter
+	put := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(adapter, []byte(`#!/bin/sh
+set -eu
+[ "$*" = pin-download ]
+[ -f "$MS365_MCP_TOKEN_CACHE_PATH" ]
+IFS= read -r request
+case "$request" in *'"item_id":"file"'*'"size":"3"'*) ;; *) exit 1 ;; esac
+`+body), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const accepted = `printf 'READY\n'
+IFS= read -r go
+[ "$go" = GO ]
+if IFS= read -r extra; then exit 1; fi
+`
+	put(accepted + `printf 'DATA\nxyzOK\n'`)
+	if _, err := m.microsoftPinDownload(t.Context(), env, key, b, item, io.Discard); !errors.Is(err, errMicrosoftPinBinding) {
+		t.Fatal("download without slot ownership", err)
+	}
+	slot := msmcp.NewServer(nil, msmcp.Options{})
+	m.mux = slot
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- slot.Serve(ctx, env.Home) }()
+	t.Cleanup(func() { cancel(); <-done })
+	select {
+	case <-slot.Serving():
+	case <-time.After(5 * time.Second):
+		t.Fatal("MCP slot did not start")
+	}
+	assertResume := func() {
+		t.Helper()
+		if !m.native.TryLock() {
+			t.Fatal("native mutex still held")
+		}
+		m.native.Unlock()
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		resume, err := slot.Pause(ctx)
+		if err != nil {
+			t.Fatal("MCP slot still paused", err)
+		}
+		resume()
+	}
+	var stage strings.Builder
+	digest, err := m.microsoftPinDownload(t.Context(), env, key, b, item, microsoftPinTestWriter(func(p []byte) (int, error) {
+		assertResume()
+		return stage.Write(p)
+	}))
+	if want := sha256.Sum256([]byte("xyz")); err != nil || digest != want || stage.String() != "xyz" {
+		t.Fatalf("stage %q, digest %x, error %v", stage.String(), digest, err)
+	}
+	for _, tc := range []struct{ child, staged string }{
+		{`printf 'DATA\nxyzOK\n'`, ""},
+		{accepted + `printf 'DATA\nxy'`, "xy"},
+		{accepted + `printf 'DATA\nxyz'`, "xyz"},
+		{accepted + `printf 'DATA\nxyzOK\nextra'`, "xyz"},
+		{accepted + `printf 'DATA\nxyzOK\n'; exit 1`, "xyz"},
+	} {
+		put(tc.child)
+		stage.Reset()
+		digest, err := m.microsoftPinDownload(t.Context(), env, key, b, item, &stage)
+		if digest != ([sha256.Size]byte{}) || !errors.Is(err, errMicrosoftPinIncomplete) || stage.String() != tc.staged {
+			t.Fatalf("failed batch staged %q, %x, %v", stage.String(), digest, err)
+		}
+		assertResume()
+	}
+	put(accepted + `printf 'DATA\nxyz'; exec sleep 60`)
+	if digest, err := m.microsoftPinDownload(t.Context(), env, key, b, item, microsoftPinTestWriter(func([]byte) (int, error) {
+		return 0, unix.EDQUOT
+	})); digest != ([sha256.Size]byte{}) || !errors.Is(err, unix.EDQUOT) {
+		t.Fatalf("quota failure %x, %v", digest, err)
+	}
+	transfer, stopTransfer := context.WithCancel(t.Context())
+	defer stopTransfer()
+	if digest, err := m.microsoftPinDownload(transfer, env, key, b, item, microsoftPinTestWriter(func(p []byte) (int, error) {
+		stopTransfer()
+		return len(p), nil
+	})); digest != ([sha256.Size]byte{}) || !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled transfer %x, %v", digest, err)
+	}
+	assertResume()
+}
+
+type microsoftPinTestWriter func([]byte) (int, error)
+
+func (w microsoftPinTestWriter) Write(p []byte) (int, error) { return w(p) }
