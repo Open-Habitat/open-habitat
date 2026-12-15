@@ -24,6 +24,10 @@ import { Icon } from "../Icon";
 import { isImeKey } from "../ime";
 import { TooltipButton } from "../QuickTooltip";
 import {
+  ServiceFailureRow,
+  type ServiceFailureStatus,
+} from "../ServiceFailureRow";
+import {
   type DictationShortcut,
   dictationShortcutFor,
   type KeyboardLayout,
@@ -847,7 +851,21 @@ export function DictationCeiling({ view }: { view: DictationView | null }) {
   );
 }
 
-/** Below the field: why a dictation ended or could not start. */
+function dictationFailureStatus(
+  n: DictationNotice,
+): ServiceFailureStatus | undefined {
+  const failure = n.id === "dropped" ? n.failure : n.id;
+  if (failure === "speech_key_rejected" || failure === "speech_out_of_credit")
+    return "waiting";
+  if (
+    n.id === "dropped" ||
+    failure === "speech_unavailable" ||
+    failure === "speech_limit_reached"
+  )
+    return "info";
+}
+
+/** Below the field: whether a dictation can continue and why it stopped. */
 export function DictationNoticeView({
   dictation,
   text,
@@ -860,10 +878,79 @@ export function DictationNoticeView({
   onOpenSettings: () => void;
 }) {
   const t = useText(dictationText);
+  if (dictation.view?.phase === "reconnecting") {
+    return (
+      <ServiceFailureRow
+        status="handling"
+        announce="status"
+        data-testid="dictation-reconnecting"
+        message={t.reconnectingStream}
+      />
+    );
+  }
   const n = dictation.notice;
   if (!n) return null;
   const labels = t.actions;
   const words = noticeWords(n, t);
+  const actions = n.actions.map((action, i) =>
+    action === "console" ? (
+      <a
+        key={action}
+        data-testid="dictation-console"
+        className={`ah-dictation-act${i === 0 ? " primary" : ""}`}
+        href={sonioxConsole}
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerPolicy="no-referrer"
+      >
+        {labels[action]}
+      </a>
+    ) : (
+      <button
+        key={action}
+        type="button"
+        data-testid={`dictation-${action}`}
+        className={`ah-dictation-act${i === 0 ? " primary" : ""}`}
+        onClick={() => {
+          if (action === "settings") {
+            dictation.dismiss();
+            onOpenSettings();
+          } else dictation.start(text, caret());
+        }}
+      >
+        {labels[action]}
+      </button>
+    ),
+  );
+  const dismiss = (
+    <button
+      type="button"
+      data-testid="dictation-dismiss"
+      className="ah-dictation-x"
+      aria-label={t.closeNotice}
+      onClick={dictation.dismiss}
+    >
+      <Icon name="cross" />
+    </button>
+  );
+  const status = dictationFailureStatus(n);
+  if (status)
+    return (
+      <ServiceFailureRow
+        status={status}
+        announce="alert"
+        data-testid="dictation-notice"
+        data-notice={n.id}
+        message={words.title}
+        detail={words.text}
+        action={
+          <div className="ah-dictation-notice-acts">
+            {actions}
+            {dismiss}
+          </div>
+        }
+      />
+    );
   return (
     <div
       data-testid="dictation-notice"
@@ -890,49 +977,10 @@ export function DictationNoticeView({
         <strong>{words.title}</strong>
         {words.text ? <p>{words.text}</p> : null}
         {n.actions.length ? (
-          <div className="ah-dictation-notice-acts">
-            {n.actions.map((action, i) =>
-              action === "console" ? (
-                <a
-                  key={action}
-                  data-testid="dictation-console"
-                  className={`ah-dictation-act${i === 0 ? " primary" : ""}`}
-                  href={sonioxConsole}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  referrerPolicy="no-referrer"
-                >
-                  {labels[action]}
-                </a>
-              ) : (
-                <button
-                  key={action}
-                  type="button"
-                  data-testid={`dictation-${action}`}
-                  className={`ah-dictation-act${i === 0 ? " primary" : ""}`}
-                  onClick={() => {
-                    if (action === "settings") {
-                      dictation.dismiss();
-                      onOpenSettings();
-                    } else dictation.start(text, caret());
-                  }}
-                >
-                  {labels[action]}
-                </button>
-              ),
-            )}
-          </div>
+          <div className="ah-dictation-notice-acts">{actions}</div>
         ) : null}
       </div>
-      <button
-        type="button"
-        data-testid="dictation-dismiss"
-        className="ah-dictation-x"
-        aria-label={t.closeNotice}
-        onClick={dictation.dismiss}
-      >
-        <Icon name="cross" />
-      </button>
+      {dismiss}
     </div>
   );
 }

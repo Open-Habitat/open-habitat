@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { ControlButton } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
 import { SectionLead, ServerSection } from "../components/ServerSection";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { Surface } from "../components/Surface";
 import { formatDate, liveText } from "../i18n";
 import { speechSettingsText } from "../text/speechSettings";
@@ -40,19 +41,49 @@ const sonioxConsole = () => (
 
 /** Why a key was not saved, by the code its save answered. Nothing was
  * stored, so the form stays as it was. */
-const refusals = new Proxy({} as Record<string, ReactNode>, {
-  get: (_target, code: string) =>
-    code === "speech_key_rejected"
-      ? txt.rejected(sonioxConsole())
-      : code === "speech_unavailable"
-        ? txt.unavailable
-        : code === "speech_limit_reached"
-          ? txt.limit
-          : undefined,
-});
+function refusal(error: unknown) {
+  const code = error instanceof Error ? error.message : "";
+  switch (code) {
+    case "speech_key_rejected":
+    case "speech_unavailable":
+    case "speech_limit_reached":
+      return code;
+  }
+}
 
-const refusal = (error: unknown): ReactNode =>
-  error instanceof Error ? refusals[error.message] : undefined;
+type SpeechKeyProblem = NonNullable<ReturnType<typeof refusal>> | "uncertain";
+
+function SpeechKeyFailure({
+  problem,
+  testId,
+}: {
+  problem: SpeechKeyProblem;
+  testId: string;
+}) {
+  return (
+    <ServiceFailureRow
+      className="s-editor"
+      announce="alert"
+      data-testid={testId}
+      status={
+        problem === "uncertain"
+          ? "uncertain"
+          : problem === "speech_key_rejected"
+            ? "waiting"
+            : "info"
+      }
+      message={
+        problem === "speech_key_rejected"
+          ? txt.rejected(sonioxConsole())
+          : problem === "speech_unavailable"
+            ? txt.unavailable
+            : problem === "speech_limit_reached"
+              ? txt.limit
+              : txt.uncertain
+      }
+    />
+  );
+}
 
 /** A Soniox key, sent once and never shown again. Its region is not asked:
  * a key works only in its Soniox project's region, which the save finds. */
@@ -141,7 +172,7 @@ export function SpeechSettings({ csrf }: { csrf?: string }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [refused, setRefused] = useState<ReactNode>(null);
+  const [refused, setRefused] = useState<ReturnType<typeof refusal>>();
   const [saved, setSaved] = useState("");
   const load = useCallback((signal?: AbortSignal) => {
     readSpeechKey(signal)
@@ -160,7 +191,7 @@ export function SpeechSettings({ csrf }: { csrf?: string }) {
   const write = async (run: () => Promise<SpeechKeyState>, save = false) => {
     setBusy(true);
     setFailed(false);
-    setRefused(null);
+    setRefused(undefined);
     setSaved("");
     try {
       const next = await run();
@@ -183,16 +214,18 @@ export function SpeechSettings({ csrf }: { csrf?: string }) {
   if (state === "unavailable")
     return (
       <Surface pad="none" divided className="s-card">
-        <div
+        <ServiceFailureRow
           className="s-row"
-          role="alert"
+          status="info"
+          announce="alert"
           data-testid="speech-key-unavailable"
-        >
-          {txt.readFailed}
-          <ControlButton size="row" onPress={() => load()}>
-            {txt.reload}
-          </ControlButton>
-        </div>
+          message={txt.readFailed}
+          action={
+            <ControlButton size="row" onPress={() => load()}>
+              {txt.reload}
+            </ControlButton>
+          }
+        />
       </Surface>
     );
   const site = state.source === "site";
@@ -269,22 +302,10 @@ export function SpeechSettings({ csrf }: { csrf?: string }) {
             </p>
           ) : null}
           {refused ? (
-            <p
-              className="s-editor s-desc s-bad"
-              role="alert"
-              data-testid="speech-key-refused"
-            >
-              {refused}
-            </p>
+            <SpeechKeyFailure problem={refused} testId="speech-key-refused" />
           ) : null}
           {failed ? (
-            <p
-              className="s-editor s-desc s-bad"
-              role="alert"
-              data-testid="speech-key-failed"
-            >
-              {txt.uncertain}
-            </p>
+            <SpeechKeyFailure problem="uncertain" testId="speech-key-failed" />
           ) : null}
           <SpeechKeyMore>
             <li>{txt.stored(<code>~/.config/soniox/key.json</code>)}</li>
@@ -305,7 +326,7 @@ export function SpeechKeyAdministration({ csrf }: { csrf?: string }) {
   const [state, setState] = useState<SiteSpeechKey | "unavailable">();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [problem, setProblem] = useState<ReactNode>(null);
+  const [problem, setProblem] = useState<SpeechKeyProblem>();
   const [saved, setSaved] = useState("");
   const load = useCallback((signal?: AbortSignal) => {
     readSiteSpeechKey(signal)
@@ -323,7 +344,7 @@ export function SpeechKeyAdministration({ csrf }: { csrf?: string }) {
   }, [load]);
   const write = async (run: () => Promise<SiteSpeechKey>, save = false) => {
     setBusy(true);
-    setProblem(null);
+    setProblem(undefined);
     setSaved("");
     try {
       const next = await run();
@@ -334,7 +355,7 @@ export function SpeechKeyAdministration({ csrf }: { csrf?: string }) {
       const why = refusal(error);
       if (why) setProblem(why);
       else {
-        setProblem(txt.uncertain);
+        setProblem("uncertain");
         load();
       }
     } finally {
@@ -345,12 +366,17 @@ export function SpeechKeyAdministration({ csrf }: { csrf?: string }) {
   if (state === "unavailable")
     return (
       <Surface pad="none" divided className="s-card">
-        <div className="s-row" role="alert">
-          {txt.siteReadFailed}
-          <ControlButton size="row" onPress={() => load()}>
-            {txt.reload}
-          </ControlButton>
-        </div>
+        <ServiceFailureRow
+          className="s-row"
+          status="info"
+          announce="alert"
+          message={txt.siteReadFailed}
+          action={
+            <ControlButton size="row" onPress={() => load()}>
+              {txt.reload}
+            </ControlButton>
+          }
+        />
       </Surface>
     );
   const key = state.site_key;
@@ -443,13 +469,10 @@ export function SpeechKeyAdministration({ csrf }: { csrf?: string }) {
             </p>
           ) : null}
           {problem ? (
-            <p
-              role="alert"
-              className="s-editor s-desc s-bad"
-              data-testid="site-speech-key-problem"
-            >
-              {problem}
-            </p>
+            <SpeechKeyFailure
+              problem={problem}
+              testId="site-speech-key-problem"
+            />
           ) : null}
           <SpeechKeyMore>
             <li>{txt.siteCopy}</li>

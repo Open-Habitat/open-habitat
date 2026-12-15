@@ -19,6 +19,7 @@ import { ControlButton } from "./ControlElements";
 import { QrCode } from "./DeviceLink";
 import { LetterMark } from "./Integrations";
 import { MessagingChatPicker, SavedSignalChats } from "./MessagingChatPicker";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import "./Integrations.css";
 import "./MessagingSettings.css";
 
@@ -105,6 +106,31 @@ export function MessagingSettings({ csrf }: { csrf: string }) {
               {t.disconnect}
             </ControlButton>
           );
+          const state = unreadable ? undefined : v?.state;
+          const relink =
+            state === "relink_required" || state === "conflicting_session";
+          const connect = (
+            <ControlButton
+              size="row"
+              data-testid={`messaging-connect-${app}`}
+              onPress={() => setOpen({ app, page: "intro" })}
+            >
+              {relink ? t.relink : t.connect}
+            </ControlButton>
+          );
+          const failure = !state
+            ? ({ status: "info", message: t.statusFailed(names[app]) } as const)
+            : state === "unavailable"
+              ? ({
+                  status: "info",
+                  message: t.unavailable(names[app]),
+                } as const)
+              : state === "runtime_unavailable" || relink
+                ? ({
+                    status: relink ? "waiting" : "info",
+                    message: t.state[state],
+                  } as const)
+                : undefined;
           return (
             <div
               className="ig-tile"
@@ -117,25 +143,18 @@ export function MessagingSettings({ csrf }: { csrf: string }) {
               />
               <div>
                 <strong>{names[app]}</strong>
-                <p className="ig-meta" data-testid={`messaging-state-${app}`}>
-                  {unreadable || !v ? t.statusFailed : t.state[v.state]}
-                </p>
+                {!failure && state && (
+                  <p className="ig-meta" data-testid={`messaging-state-${app}`}>
+                    {t.state[state]}
+                  </p>
+                )}
                 {app === "signal" && v && !unreadable && (
                   <SavedSignalChats chats={v.chats} />
                 )}
               </div>
               {unreadable || !v ? (
                 // Revocation must not depend on reading the status first.
-                <div className="messaging-actions">
-                  <ControlButton
-                    size="row"
-                    data-testid={`messaging-retry-${app}`}
-                    onPress={() => read([app])}
-                  >
-                    {t.retry}
-                  </ControlButton>
-                  {disconnect}
-                </div>
+                <div className="messaging-actions">{disconnect}</div>
               ) : linked(v) || v.state === "unavailable" ? (
                 // An unavailable device may still be restoring with no
                 // chats to show; it can always be disconnected.
@@ -152,18 +171,28 @@ export function MessagingSettings({ csrf }: { csrf: string }) {
                   {disconnect}
                 </div>
               ) : (
-                v.state !== "runtime_unavailable" && (
-                  <ControlButton
-                    size="row"
-                    data-testid={`messaging-connect-${app}`}
-                    onPress={() => setOpen({ app, page: "intro" })}
-                  >
-                    {v.state === "relink_required" ||
-                    v.state === "conflicting_session"
-                      ? t.relink
-                      : t.connect}
-                  </ControlButton>
-                )
+                !failure && connect
+              )}
+              {failure && (
+                <ServiceFailureRow
+                  className="ig-tile-failure"
+                  {...failure}
+                  announce="status"
+                  data-testid={`messaging-state-${app}`}
+                  action={
+                    !state ? (
+                      <ControlButton
+                        size="row"
+                        data-testid={`messaging-retry-${app}`}
+                        onPress={() => read([app])}
+                      >
+                        {t.retry}
+                      </ControlButton>
+                    ) : relink && v && !linked(v) ? (
+                      connect
+                    ) : undefined
+                  }
+                />
               )}
             </div>
           );
@@ -210,7 +239,7 @@ function MessagingDialog({
     picks: selected(initial),
   }));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"read" | "pairing" | "write">();
   // The countdown runs on the monotonic clock from the server's remaining
   // lifetime, so a skewed or changed wall clock cannot shorten or extend it.
   const [now, setNow] = useState(() => performance.now());
@@ -283,7 +312,7 @@ function MessagingDialog({
         else leave.current();
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError(true);
+        if (!controller.signal.aborted) setError("read");
       })
       .finally(() => {
         if (controller.signal.aborted) return;
@@ -347,7 +376,7 @@ function MessagingDialog({
         );
         if (controller.signal.aborted || sent !== revision.current) return;
         accept(next, started);
-        setError(false);
+        setError(undefined);
         if (linked(next)) choices(next);
         else if (next.state !== "linking") {
           owned.current = false;
@@ -359,7 +388,7 @@ function MessagingDialog({
             ...d,
             view: { ...d.view, pairing: undefined },
           }));
-          setError(true);
+          setError("pairing");
         }
       } finally {
         polling = false;
@@ -380,7 +409,7 @@ function MessagingDialog({
     work.current = true;
     revision.current++;
     setBusy(true);
-    setError(false);
+    setError(undefined);
     setDisplay((d) => ({ ...d, view: { ...d.view, pairing: undefined } }));
     void (async () => {
       try {
@@ -391,7 +420,7 @@ function MessagingDialog({
         done(next);
       } catch {
         if (signal.aborted) return;
-        setError(true);
+        setError("write");
         if (action.op === "cancel") {
           owned.current = false;
           setPage("done");
@@ -472,13 +501,20 @@ function MessagingDialog({
               <p>{t.device}</p>
               <p>{t.secondScreen}</p>
               {pairing && !expired && !busy && <QrCode value={pairing.uri} />}
-              <p data-testid="messaging-expiry">
-                {expired
-                  ? t.expired
-                  : remaining === undefined
+              {expired ? (
+                <ServiceFailureRow
+                  status="info"
+                  announce="status"
+                  data-testid="messaging-expiry"
+                  message={t.expired}
+                />
+              ) : (
+                <p data-testid="messaging-expiry">
+                  {remaining === undefined
                     ? t.waiting
                     : t.expires(formatNumber(remaining))}
-              </p>
+                </p>
+              )}
             </>
           )}
           {page === "chats" && (
@@ -499,7 +535,26 @@ function MessagingDialog({
           {(page === "done" || page === "disconnect" || page === "expired") && (
             <p>{t.removeOnPhone}</p>
           )}
-          {error && <p role="alert">{t.failed}</p>}
+          {error && (
+            <ServiceFailureRow
+              status={
+                error === "write"
+                  ? "uncertain"
+                  : error === "pairing"
+                    ? "handling"
+                    : "info"
+              }
+              announce={error === "pairing" ? "status" : "alert"}
+              data-testid="messaging-dialog-failure"
+              message={
+                error === "write"
+                  ? t.failed
+                  : error === "pairing"
+                    ? t.pairingReadFailed
+                    : t.statusFailed(names[app])
+              }
+            />
+          )}
           {blockedSave && <p role="status">{t.unsavablePicks}</p>}
           <div className="messaging-actions">
             <ControlButton

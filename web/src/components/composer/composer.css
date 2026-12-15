@@ -1287,6 +1287,14 @@
   color: var(--ah-muted);
   cursor: pointer;
 }
+.ah-service-failure .ah-dictation-notice-acts {
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 0;
+}
+.ah-service-failure .ah-dictation-x {
+  position: static;
+}
 .ah-dictation-x:hover {
   background: var(--ah-hover);
   color: var(--ah-ink);

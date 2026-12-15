@@ -62,6 +62,10 @@ test("the administrator's Brave key is tried, stored and given; removing it reca
   // A refused key is not stored and keeps the dialog open with the reason.
   await page.getByTestId("search-key-input").fill(badKey);
   await page.getByTestId("search-key-save").click();
+  await expect(page.getByTestId("search-key-rejected")).toHaveAttribute(
+    "data-service-status",
+    "waiting",
+  );
   await expect(page.getByTestId("search-key-rejected")).toContainText(
     "Brave ei hyväksynyt",
   );
@@ -104,6 +108,50 @@ test("the administrator's Brave key is tried, stored and given; removing it reca
   );
 });
 
+test("Brave probe refusal and an unconfirmed save are different at phone width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signIn(page);
+  let writes = 0;
+  let reads = 0;
+  await page.route("**/api/v1/web-search/key", (route) => {
+    if (route.request().method() === "GET") {
+      reads++;
+      return route.continue();
+    }
+    writes++;
+    if (writes === 1)
+      return route.fulfill({
+        status: 503,
+        json: {
+          schema_version: 1,
+          error: { code: "search_unavailable", message: "", retryable: true },
+        },
+      });
+    return route.abort();
+  });
+  await page.goto("/settings/agent-data");
+  await page.getByTestId("search-add-brave").click();
+  await page.getByTestId("search-key-input").fill(ownKey);
+  await page.getByTestId("search-key-save").click();
+  const refused = page.getByTestId("search-key-rejected");
+  await expect(refused).toHaveAttribute("data-service-status", "info");
+  await expect(refused).toContainText("Brave");
+  await expect(page.getByTestId("search-key-dialog")).toBeVisible();
+  const readsBeforeSave = reads;
+  await page.getByTestId("search-key-save").click();
+  const uncertain = page.getByTestId("search-key-failed");
+  await expect(uncertain).toHaveAttribute("data-service-status", "uncertain");
+  await expect(uncertain.getByRole("button")).toHaveCount(0);
+  await expect(page.getByTestId("search-key-dialog")).toHaveCount(0);
+  await expect.poll(() => reads).toBeGreaterThan(readsBeforeSave);
+  expect(writes).toBe(2);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+});
+
 test("the person's own Brave key: a tile to add, a card once saved, the extension's refusal and removal", async ({
   page,
 }) => {
@@ -122,7 +170,10 @@ test("the person's own Brave key: a tile to add, a card once saved, the extensio
   await expect(page.getByTestId("search-key-save")).toBeDisabled();
   await page.getByTestId("search-key-input").fill(badKey);
   await page.getByTestId("search-key-save").click();
-  await expect(page.getByTestId("search-key-rejected")).toBeVisible();
+  await expect(page.getByTestId("search-key-rejected")).toHaveAttribute(
+    "data-service-status",
+    "waiting",
+  );
   await page.getByTestId("search-key-input").fill(ownKey);
   await page.getByTestId("search-key-save").click();
   await expect(page.getByTestId("search-key-dialog")).toHaveCount(0);

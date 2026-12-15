@@ -466,7 +466,12 @@ test("@speech the administrator's key reaches the person; a dropped stream recon
     { text: " osa", is_final: false },
   ]);
   await expect(page.getByTestId("dictation-final")).toHaveText("Ensimmäinen");
+  await control(page, "mint-delay&value=1500");
   await control(page, "drop");
+  await expect(page.getByTestId("dictation-reconnecting")).toHaveAttribute(
+    "data-service-status",
+    "handling",
+  );
   // One reconnect with a new single-use key; the unconfirmed words stay.
   // The first key minted was the save's check of the administrator's key.
   await expect.poll(async () => (await soniox(page)).minted).toBe(3);
@@ -480,7 +485,10 @@ test("@speech the administrator's key reaches the person; a dropped stream recon
   );
   await control(page, "drop");
   await expect(notice(page)).toHaveAttribute("data-notice", "dropped");
+  await expect(notice(page)).toHaveAttribute("data-service-status", "info");
+  await expect(page.getByTestId("dictation-reconnecting")).toHaveCount(0);
   expect((await soniox(page)).minted).toBe(3);
+  await control(page, "mint-delay&value=0");
   await expect(page.getByTestId("message-input")).toHaveValue(
     "Ensimmäinen osa toinen",
   );
@@ -507,6 +515,8 @@ test("@speech a refused key, a reached limit, a spent balance and a refused micr
     "data-notice",
     "speech_key_rejected",
   );
+  await expect(notice(page)).toHaveAttribute("data-service-status", "waiting");
+  await expect(notice(page).getByTestId("dictation-settings")).toBeVisible();
   // Soniox's own words never reach the page.
   await expect(notice(page)).not.toContainText("synthetic detail");
 
@@ -547,6 +557,7 @@ test("@speech a refused key, a reached limit, a spent balance and a refused micr
     "data-notice",
     "microphone_denied",
   );
+  await expect(notice(page)).not.toHaveAttribute("data-service-status", /.+/);
   await expect(page.getByTestId("message-input")).toBeEditable();
 });
 
@@ -572,6 +583,10 @@ test("@speech a key is saved in the region Soniox takes it in, refused when none
   await page.goto("/settings/speech");
   await page.getByTestId("speech-key-input").fill(refusedKey);
   await page.getByTestId("speech-key-save").click();
+  await expect(page.getByTestId("speech-key-refused")).toHaveAttribute(
+    "data-service-status",
+    "waiting",
+  );
   await expect(page.getByTestId("speech-key-refused")).toContainText(
     "Avainta ei tallennettu: Soniox ei tunne sitä EU- eikä USA-alueella",
   );

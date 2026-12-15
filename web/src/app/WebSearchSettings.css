@@ -1,6 +1,9 @@
 /* The web search key's dialog and rows (WebSearchSettings.tsx). The rows
    and cards are the integration pages' own classes; only the key form, as
    in the AI key dialog, needs its layout here. */
+.ws-site-failure > .ah-service-failure {
+  grid-column: 1 / -1;
+}
 .ws-key-form {
   display: flex;
   flex-direction: column;

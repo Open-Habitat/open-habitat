@@ -5,6 +5,7 @@ import { Icon } from "../components/Icon";
 import { LetterMark } from "../components/Integrations";
 import { Menu } from "../components/Overlays";
 import { PeopleRow } from "../components/ServerSection";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
 import { formatDate, liveText } from "../i18n";
@@ -69,16 +70,11 @@ export function BackendMark({
 
 /** Why a key was not saved, by the code its save answered; undefined when
  * the outcome is not a refusal and the state must be read again. */
-function refusal(error: unknown, backend: SearchBackend): string | undefined {
+type SearchRefusal = (typeof refusalCodes)[number];
+
+function refusal(error: unknown): SearchRefusal | undefined {
   const code = error instanceof Error ? error.message : "";
-  if (!refusalCodes.includes(code as (typeof refusalCodes)[number]))
-    return undefined;
-  const name = backendName[backend];
-  return code === "search_key_rejected"
-    ? txt.rejected(name)
-    : code === "search_limit_reached"
-      ? txt.limit(name)
-      : txt.unavailable(name);
+  return refusalCodes.find((known) => known === code);
 }
 
 /** The key's dialog, a sister of the services' Aseta tunnukset… dialog.
@@ -96,19 +92,19 @@ function KeyDialog({
   /** The other service whose key this one would replace. */
   replaces?: SearchBackend;
   /** Resolves with a refusal to show, or undefined when the dialog closes. */
-  onSave: (key: string) => Promise<string | undefined>;
+  onSave: (key: string) => Promise<SearchRefusal | undefined>;
   onClose: () => void;
 }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState("");
+  const [refused, setRefused] = useState<SearchRefusal>();
   const name = backendName[backend];
   const trimmed = key.trim();
   const wrong = key.length > 0 && !validSearchKey(trimmed);
   const save = async () => {
     if (!validSearchKey(trimmed) || busy) return;
     setBusy(true);
-    setRefused("");
+    setRefused(undefined);
     const why = await onSave(trimmed);
     setBusy(false);
     if (why) setRefused(why);
@@ -153,7 +149,7 @@ function KeyDialog({
             aria-invalid={wrong || undefined}
             onChange={(event) => {
               setKey(event.target.value);
-              setRefused("");
+              setRefused(undefined);
             }}
           />
         </label>
@@ -205,13 +201,19 @@ function KeyDialog({
         </p>
       ) : null}
       {refused ? (
-        <p
-          className="s-desc s-bad ws-line"
-          role="alert"
+        <ServiceFailureRow
+          className="ws-line"
+          status={refused === "search_key_rejected" ? "waiting" : "info"}
+          announce="alert"
           data-testid="search-key-rejected"
-        >
-          {refused}
-        </p>
+          message={
+            refused === "search_key_rejected"
+              ? txt.rejected(name)
+              : refused === "search_limit_reached"
+                ? txt.limit(name)
+                : txt.unavailable(name)
+          }
+        />
       ) : null}
       <details className="s-more ws-more" data-testid="search-key-more">
         <summary>{txt.more}</summary>
@@ -249,7 +251,7 @@ export function SiteSearchRows({ csrf }: { csrf?: string }) {
   const [state, setState] = useState<SiteSearchKey | "unavailable">();
   const [open, setOpen] = useState<SearchBackend>();
   const [note, setNote] = useState("");
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState<"notGiven" | "uncertain">();
   const load = useCallback((signal?: AbortSignal) => {
     readSiteSearchKey(signal)
       .then((s) => {
@@ -267,40 +269,37 @@ export function SiteSearchRows({ csrf }: { csrf?: string }) {
   if (state === undefined) return null;
   if (state === "unavailable")
     return (
-      <PeopleRow
-        className="si-row"
-        testId="site-search-unavailable"
-        mark={<BackendMark backend="brave" small />}
-        name={<span className="si-name">{backendName.brave}</span>}
-        detail={
-          <span className="si-bad" role="alert">
-            <Icon name="warning" />
-            {txt.siteReadFailed}
-          </span>
-        }
-        cells={[<StatusMark key="state" label="—" />]}
-        end={
-          <ControlButton size="row" onPress={() => load()}>
-            {txt.reload}
-          </ControlButton>
-        }
-      />
+      <li
+        className="s-row ws-site-failure"
+        data-testid="site-search-unavailable"
+      >
+        <ServiceFailureRow
+          status="info"
+          announce="alert"
+          message={txt.siteReadFailed}
+          action={
+            <ControlButton size="row" onPress={() => load()}>
+              {txt.reload}
+            </ControlButton>
+          }
+        />
+      </li>
     );
   const site = state.site_key;
   const save = async (backend: SearchBackend, key: string) => {
     if (!csrf) return undefined;
     setNote("");
-    setProblem("");
+    setProblem(undefined);
     try {
       const next = await setSiteSearchKey(csrf, backend, key);
       setState(next);
       // A stored key whose giving could not start comes back without given.
-      if (next.site_key && !next.given) setProblem(txt.notGiven);
+      if (next.site_key && !next.given) setProblem("notGiven");
       return undefined;
     } catch (error) {
-      const why = refusal(error, backend);
+      const why = refusal(error);
       if (why) return why;
-      setProblem(txt.uncertain);
+      setProblem("uncertain");
       load();
       return undefined;
     }
@@ -308,12 +307,12 @@ export function SiteSearchRows({ csrf }: { csrf?: string }) {
   const remove = async () => {
     if (!csrf) return;
     setNote("");
-    setProblem("");
+    setProblem(undefined);
     try {
       setState(await deleteSiteSearchKey(csrf));
       setNote(txt.siteRemoved);
     } catch {
-      setProblem(txt.uncertain);
+      setProblem("uncertain");
       load();
     }
   };
@@ -363,16 +362,6 @@ export function SiteSearchRows({ csrf }: { csrf?: string }) {
                     data-testid="site-search-removed"
                   >
                     {note}
-                  </span>
-                ) : null}
-                {problem && i === 0 ? (
-                  <span
-                    className="si-bad"
-                    role="alert"
-                    data-testid="site-search-problem"
-                  >
-                    <Icon name="warning" />
-                    {problem}
                   </span>
                 ) : null}
               </>
@@ -446,6 +435,16 @@ export function SiteSearchRows({ csrf }: { csrf?: string }) {
           />
         );
       })}
+      {problem && (
+        <li className="s-row ws-site-failure">
+          <ServiceFailureRow
+            status={problem === "uncertain" ? "uncertain" : "info"}
+            announce="alert"
+            data-testid="site-search-problem"
+            message={txt[problem]}
+          />
+        </li>
+      )}
       {open ? (
         <KeyDialog
           admin
@@ -479,7 +478,7 @@ export function useWebSearchPerson(
   const [state, setState] = useState<WebSearchKeyState | "unavailable">();
   const [open, setOpen] = useState<SearchBackend>();
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState(false);
   const load = useCallback((signal?: AbortSignal) => {
     readWebSearchKey(signal)
       .then((s) => {
@@ -499,19 +498,19 @@ export function useWebSearchPerson(
   if (state === "unavailable")
     return {
       card: (
-        <p
-          className="ig-notice"
-          role="alert"
+        <ServiceFailureRow
+          status="info"
+          announce="alert"
           data-testid="search-key-unavailable"
           data-settings-row="web-search"
           tabIndex={-1}
-        >
-          <Icon name="warning" />
-          <span>{txt.readFailed}</span>
-          <ControlButton size="row" onPress={() => load()}>
-            {txt.reload}
-          </ControlButton>
-        </p>
+          message={txt.readFailed}
+          action={
+            <ControlButton size="row" onPress={() => load()}>
+              {txt.reload}
+            </ControlButton>
+          }
+        />
       ),
     };
   const providers = models?.data
@@ -528,14 +527,14 @@ export function useWebSearchPerson(
       : undefined;
   const save = async (backend: SearchBackend, k: string) => {
     if (!csrf) return undefined;
-    setProblem("");
+    setProblem(false);
     try {
       setState(await saveWebSearchKey(csrf, backend, k));
       return undefined;
     } catch (error) {
-      const why = refusal(error, backend);
+      const why = refusal(error);
       if (why) return why;
-      setProblem(txt.uncertain);
+      setProblem(true);
       load();
       return undefined;
     }
@@ -543,21 +542,23 @@ export function useWebSearchPerson(
   const remove = async () => {
     if (!csrf) return;
     setBusy(true);
-    setProblem("");
+    setProblem(false);
     try {
       setState(await removeWebSearchKey(csrf));
     } catch {
-      setProblem(txt.uncertain);
+      setProblem(true);
       load();
     } finally {
       setBusy(false);
     }
   };
   const problemLine = problem ? (
-    <p className="ig-notice" role="alert" data-testid="search-key-failed">
-      <Icon name="warning" />
-      <span>{problem}</span>
-    </p>
+    <ServiceFailureRow
+      status="uncertain"
+      announce="alert"
+      data-testid="search-key-failed"
+      message={txt.uncertain}
+    />
   ) : null;
   const dialog = open ? (
     <KeyDialog

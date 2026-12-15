@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { ControlButton, ExternalLink } from "../components/ControlElements";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import type { StatusItem } from "../components/StatusBell";
 import { formatDate, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
@@ -34,6 +35,7 @@ const dateTime = (value: string) =>
 type View = {
   item?: StatusItem;
   message: string;
+  failed: boolean;
   checked?: string;
   quiet?: string;
   error?: string;
@@ -231,6 +233,10 @@ export function ServerReleaseProvider({
           : {
               item,
               message,
+              failed:
+                expired ||
+                status === "unknown_version" ||
+                status === "unavailable",
               checked,
               quiet,
               error: saveError ? t.saveError : undefined,
@@ -272,9 +278,17 @@ export function ServerReleaseRow() {
     >
       <div className="s-lbl">
         <strong>{t.update}</strong>
-        <span className="s-desc" aria-live="polite">
-          {notice.message}
-        </span>
+        {notice.failed ? (
+          <ServiceFailureRow
+            status="info"
+            announce="status"
+            message={notice.message}
+          />
+        ) : (
+          <span className="s-desc" aria-live="polite">
+            {notice.message}
+          </span>
+        )}
         {notice.checked && <span className="s-desc">{notice.checked}</span>}
         {notice.quiet && <span className="s-desc">{notice.quiet}</span>}
         {notice.error && (

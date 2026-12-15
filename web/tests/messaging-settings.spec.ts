@@ -424,7 +424,16 @@ test("disconnect stays reachable when status cannot be read; unseen and disabled
     });
   await page.route("**/api/v1/account/messaging/*/status", fail);
   await page.reload();
-  await expect(id(page, "state-signal")).toHaveText(/luettua|read the status/);
+  await expect(id(page, "state-signal")).toContainText(
+    /luettua|read the Signal connection status/,
+  );
+  await expect(id(page, "state-signal")).toHaveAttribute(
+    "data-service-status",
+    "info",
+  );
+  await expect(
+    id(page, "state-signal").getByTestId("messaging-retry-signal"),
+  ).toBeEnabled();
   await expect(id(page, "edit-signal")).toHaveCount(0);
   await expect(id(page, "tile-whatsapp")).toHaveCount(0);
   await id(page, "disconnect-signal").click();
@@ -454,7 +463,11 @@ test("an offered app whose runtime is unusable asks for the operator", async ({
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await page.goto("/settings/agent-data");
-  await expect(id(page, "state-signal")).toHaveText(/ylläpitäjän|Operator/);
+  await expect(id(page, "state-signal")).toContainText(/ylläpitäjän|Operator/);
+  await expect(id(page, "state-signal")).toHaveAttribute(
+    "data-service-status",
+    "info",
+  );
   await expect(id(page, "connect-signal")).toHaveCount(0);
   await expect(id(page, "tile-whatsapp")).toHaveCount(0);
 });
@@ -462,6 +475,7 @@ test("an offered app whose runtime is unusable asks for the operator", async ({
 test("a device still restoring keeps Disconnect and a refused disconnect is not shown as done", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
   const restoring = {
     schema_version: 1,
     app: "signal",
@@ -471,15 +485,17 @@ test("a device still restoring keeps Disconnect and a refused disconnect is not 
   await page.route(`**${api}status`, (route) =>
     route.fulfill({ json: restoring }),
   );
-  await page.route(`**${api}disconnect`, (route) =>
-    route.fulfill({
+  let disconnects = 0;
+  await page.route(`**${api}disconnect`, (route) => {
+    disconnects++;
+    return route.fulfill({
       status: 503,
       json: {
         schema_version: 1,
         error: { code: "companion_unavailable", message: "", retryable: true },
       },
-    }),
-  );
+    });
+  });
   await page.goto("/settings");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
@@ -487,6 +503,13 @@ test("a device still restoring keeps Disconnect and a refused disconnect is not 
   await expect(id(page, "edit-signal")).toHaveCount(0);
   await id(page, "disconnect-signal").click();
   await id(page, "confirm-disconnect").click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  const failure = id(page, "dialog-failure");
+  await expect(failure).toHaveAttribute("data-service-status", "uncertain");
+  await expect(failure.getByRole("alert")).toBeVisible();
+  await expect(failure.getByRole("button")).toHaveCount(0);
   await expect(id(page, "confirm-disconnect")).toBeVisible();
+  expect(disconnects).toBe(1);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
 });

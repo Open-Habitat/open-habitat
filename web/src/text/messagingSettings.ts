@@ -79,8 +79,13 @@ const fi = {
   confirm:
     "Katkaiseminen poistaa valinnat ja estää uudet luku- ja lähetyspyynnöt.",
   failed:
-    "Toimintoa ei voitu vahvistaa. Tarkista yhteyden tila ja yritä uudelleen.",
-  statusFailed: "Tilaa ei saatu luettua",
+    "Viestiyhteyden muutosta ei vahvistettu. Tarkista yhteyden tila ennen uutta yritystä.",
+  statusFailed: (service: string) =>
+    `Palvelun ${service} yhteyden tilaa ei saatu luettua.`,
+  unavailable: (service: string) =>
+    `${service}-yhteys ei ole nyt käytettävissä.`,
+  pairingReadFailed:
+    "Yhdistämisen tilaa ei saatu luettua. Habitat tarkistaa sen uudelleen.",
   retry: "Yritä uudelleen",
   state: {
     disabled: "Ei käytössä tällä palvelimella",
@@ -177,8 +182,13 @@ export const messagingSettingsText = catalog(
     confirm:
       "Disconnecting clears your choices and stops new read and send requests.",
     failed:
-      "Couldn't confirm the action. Check the connection status and try again.",
-    statusFailed: "Couldn't read the status",
+      "The messaging change wasn't confirmed. Check the connection status before trying again.",
+    statusFailed: (service) =>
+      `Couldn't read the ${service} connection status.`,
+    unavailable: (service) =>
+      `The ${service} connection is unavailable right now.`,
+    pairingReadFailed:
+      "Couldn't read the linking status. Habitat will check it again.",
     retry: "Try again",
     state: {
       disabled: "Not offered on this server",

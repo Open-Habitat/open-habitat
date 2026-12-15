@@ -105,7 +105,7 @@ const fi = {
     `Avainta ei tallennettu, koska palveluun ${service} ei saatu yhteyttä. Yritä hetken päästä uudelleen.`,
   limit: (service: string) =>
     `Avainta ei tallennettu, koska palvelun ${service} käyttöraja tuli vastaan. Yritä hetken päästä uudelleen.`,
-  uncertain: "Muutoksen tulos ei varmistunut. Tila luettiin uudelleen.",
+  uncertain: "Hakuavaimen muutosta ei vahvistettu. Tarkista avaimen tila.",
   cancel: "Peruuta",
   save: "Tallenna",
   more: "Käyttö ja säilytys",
@@ -201,7 +201,7 @@ export const webSearchText = catalog(fi, {
   limit: (service) =>
     `The key was not saved because ${service}'s usage limit was reached. Try again in a moment.`,
   uncertain:
-    "The result of the change was not confirmed. The state was read again.",
+    "The change to the search key wasn't confirmed. Check the key's status.",
   cancel: "Cancel",
   save: "Save",
   more: "Use and storage",
