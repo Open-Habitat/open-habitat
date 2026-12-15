@@ -29,3 +29,7 @@ Maintainer 11.12.2026, live Signal smoke on the test installation: linking worke
 ### 2026-12-15T08:20:04Z · @maintainer
 
 Select Rivillä from 2026-12-15-signal-nimihaku-snt8gg. Prototype only: compare selecting all, filtering by most recent message and selecting all matching conversations. Keep the scope and count explicit, including when a timestamp is unavailable. This is not a request for automatic access to future conversations or a change to the live account. The separate real-device sync check remains open.
+
+### 2026-12-15T09:04:01Z · @maintainer
+
+Selected direction 3, Kaikki osumat, from 2026-12-15-signal-valinnat-m8kh66 on top of Rivillä. Show a count and bulk action only for a search or time filter. Select exactly the current matches, never future matches. Retain hidden and prior selections, allow exceptions and undo, and grant only on explicit save. Unknown activity is not inactivity. This is the design choice, not a live-device verification.
