@@ -166,9 +166,16 @@ func microsoftPinExpect(reader *bufio.Reader, marker string) error {
 	if string(line) == marker {
 		return nil
 	}
-	value, ok := strings.CutPrefix(string(line), "RETRY ")
+	if retry := microsoftPinRetryLine(string(line)); retry != nil {
+		return retry
+	}
+	return errMicrosoftPinIncomplete
+}
+
+func microsoftPinRetryLine(line string) error {
+	value, ok := strings.CutPrefix(line, "RETRY ")
 	if !ok {
-		return errMicrosoftPinIncomplete
+		return nil
 	}
 	seconds, err := strconv.ParseInt(strings.TrimSuffix(value, "\n"), 10, 64)
 	if err != nil {

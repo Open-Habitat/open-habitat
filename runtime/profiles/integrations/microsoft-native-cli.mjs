@@ -2,7 +2,7 @@
 // on argv and no native exceptions on stdout/stderr. `verify` answers a fixed
 // state, and with ok the granted scopes, for the stored grant; without arguments a grant is imported
 // and the account MSAL recorded for it is answered by its immutable identifiers.
-import { PinThrottled, importGrant, pinCreate, pinDownload, pinInventory, verifyGrant } from './microsoft-native.mjs';
+import { PinCreateCollision, PinThrottled, importGrant, pinCreate, pinDownload, pinInventory, verifyGrant } from './microsoft-native.mjs';
 
 // Request line, READY, then GO and EOF from the daemon. Only then may the
 // child do Graph I/O. DATA precedes exactly the requested number of bytes;
@@ -40,19 +40,21 @@ if (process.argv.length === 3 && (create || process.argv[2] === 'pin-download'))
       if (await read(3, true) !== 'GO') throw Error('invalid_input');
     };
     if (create) {
-      await pinCreate(request, {handoff, input: async size => {
+      const created = await pinCreate(request, {handoff, commit: async () => {
+        await write('COMMIT\n');
+        if (await read(3, true) !== 'GO') throw Error('invalid_input');
+      }, input: async size => {
         const bytes = Buffer.alloc(size);
         let count = 0;
         await write('INPUT\n');
-        for (;;) {
+        while (count < size) {
           const {done, value} = await input.next();
-          if (done) break;
-          if (count + value.length > size) throw Error('invalid_input');
+          if (done || count + value.length > size) throw Error('invalid_input');
           count += value.copy(bytes, count);
         }
-        if (count !== size) throw Error('invalid_input');
         return bytes;
       }});
+      await write(JSON.stringify(created) + '\n');
     } else {
       await pinDownload(request, {handoff, data: () => write('DATA\n'), write});
     }
@@ -60,6 +62,7 @@ if (process.argv.length === 3 && (create || process.argv[2] === 'pin-download'))
     process.exit(0);
   } catch (error) {
     if (error instanceof PinThrottled && error.seconds) await write(`RETRY ${error.seconds}\n`);
+    if (create && error instanceof PinCreateCollision) await write('COLLISION\n');
     process.exit(1);
   }
 }

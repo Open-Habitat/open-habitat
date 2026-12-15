@@ -126,6 +126,41 @@ if IFS= read -r extra; then exit 1; fi
 		t.Fatalf("cancelled transfer %x, %v", digest, err)
 	}
 	assertResume()
+	const createPrelude = `#!/bin/sh
+set -eu
+[ "$*" = pin-create ]
+IFS= read -r request
+case "$request" in *'"name":"New.txt"'*'"size":"3"'*) ;; *) exit 1 ;; esac
+printf 'READY\n'
+IFS= read -r go
+[ "$go" = GO ]
+printf 'INPUT\n'
+[ "$(dd bs=1 count=3 2>/dev/null)" = xyz ]
+`
+	for _, tc := range []struct {
+		child     string
+		committed bool
+		failure   error
+	}{
+		{"exit 1\n", false, errMicrosoftPinIncomplete},
+		{`printf 'COMMIT\n'
+IFS= read -r ack
+[ "$ack" = GO ]
+printf '%s\nOK\n' '{"id":"new","etag":"v1"}'`, true, nil},
+	} {
+		if err := os.WriteFile(adapter, []byte(createPrelude+tc.child), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		marked := false
+		entry, err := m.microsoftPinSendCreate(t.Context(), env, key, b, microsoftPinCreation{Path: "New.txt", Parent: "folder", File: microsoftPinLocalFile{3, strings.Repeat("a", 64)}}, strings.NewReader("xyz"), func() error {
+			assertResume()
+			marked = true
+			return nil
+		})
+		if marked != tc.committed || !errors.Is(err, tc.failure) || (err == nil && (entry.ID != "new" || entry.Version != "v1")) {
+			t.Fatal(marked, entry, err)
+		}
+	}
 }
 
 type microsoftPinTestWriter func([]byte) (int, error)

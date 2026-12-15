@@ -186,7 +186,7 @@ func TestMicrosoftPinRefreshAdmissionAndEditDuringDownload(t *testing.T) {
 }
 
 func TestMicrosoftPinRefreshRecovery(t *testing.T) {
-	for _, point := range []string{"unpublished", "newer-observation", "local-edit", "exchange", "retained", "no-replace", "name-collision"} {
+	for _, point := range []string{"unpublished", "newer-observation", "local-edit", "exchange", "retained", "no-replace", "name-collision", "parent-moved-before", "parent-moved-after"} {
 		t.Run(point, func(t *testing.T) {
 			f, live, state, j, next := microsoftPinTestRefresh(t)
 			entry := next.Entries[1]
@@ -215,7 +215,7 @@ func TestMicrosoftPinRefreshRecovery(t *testing.T) {
 				t.Fatal(err)
 			}
 			switch point {
-			case "exchange", "retained", "no-replace":
+			case "exchange", "retained", "no-replace", "parent-moved-after":
 				flags := uint(unix.RENAME_EXCHANGE)
 				if create {
 					flags = unix.RENAME_NOREPLACE
@@ -235,6 +235,13 @@ func TestMicrosoftPinRefreshRecovery(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			if point == "parent-moved-before" || point == "parent-moved-after" {
+				moved := filepath.Join(f.dest, "Renamed")
+				if err := os.Rename(filepath.Dir(local), moved); err != nil {
+					t.Fatal(err)
+				}
+				local = filepath.Join(moved, name)
+			}
 			r, err = microsoftPinReadRefresh(state, microsoftPinRefreshIntent, j.Nonce)
 			if err != nil {
 				t.Fatal(err)
@@ -250,7 +257,7 @@ func TestMicrosoftPinRefreshRecovery(t *testing.T) {
 					t.Fatal("unavailable observation lost pending work", err)
 				}
 			}
-			if point == "exchange" || point == "retained" || point == "no-replace" {
+			if point == "exchange" || point == "retained" || point == "no-replace" || point == "parent-moved-after" {
 				// Crash recovery must close the landed rename before a failed
 				// observation and without admission or another transfer.
 				if err := microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) {
@@ -266,12 +273,12 @@ func TestMicrosoftPinRefreshRecovery(t *testing.T) {
 			}
 			common, err := microsoftPinReadRefresh(state, r.commonName(), j.Nonce)
 			switch point {
-			case "local-edit", "name-collision", "newer-observation":
+			case "local-edit", "name-collision", "newer-observation", "parent-moved-before":
 				if !errors.Is(err, os.ErrNotExist) {
 					t.Fatal("abandoned publication advanced common version", err)
 				}
 				want := "local edit"
-				if point == "newer-observation" {
+				if point == "newer-observation" || point == "parent-moved-before" {
 					want = "abc"
 				}
 				microsoftPinTestAssertBytes(t, local, want)

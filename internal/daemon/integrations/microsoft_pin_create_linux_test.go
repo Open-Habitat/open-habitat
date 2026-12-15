@@ -22,13 +22,13 @@ func TestMicrosoftPinCreateRecoversLostReplyAndPreservesLaterEdit(t *testing.T) 
 		t.Fatal(err)
 	}
 	calls := 0
-	sent := func(_ context.Context, c microsoftPinCreation, r io.Reader, beforeSend func() error) error {
+	sent := func(_ context.Context, c microsoftPinCreation, r io.Reader, beforeSend func() error) (microsoftPinCopyEntry, error) {
 		calls++
 		if c.Path != p || c.Parent != next.Entries[1].Parent {
 			t.Fatal(c)
 		}
 		if err := beforeSend(); err != nil {
-			return err
+			return microsoftPinCopyEntry{}, err
 		}
 		data, err := io.ReadAll(r)
 		if err != nil || string(data) != "new" {
@@ -37,15 +37,17 @@ func TestMicrosoftPinCreateRecoversLostReplyAndPreservesLaterEdit(t *testing.T) 
 		if err := os.WriteFile(local, []byte("more edits"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		return errors.New("reply lost")
+		return microsoftPinCopyEntry{}, errors.New("reply lost")
 	}
 	remote := "other"
+	reads := 0
 	pass := func() error {
 		return microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
 			microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
 				if item.id != "created" {
 					t.Fatal(item)
 				}
+				reads++
 				return microsoftPinTestBytes(remote, w)
 			}, sent)
 	}
@@ -61,7 +63,12 @@ func TestMicrosoftPinCreateRecoversLostReplyAndPreservesLaterEdit(t *testing.T) 
 		t.Fatal(err)
 	}
 	microsoftPinTestAssertBytes(t, local, "more edits")
+	if err := pass(); !errors.Is(err, errMicrosoftPinCreateUncertain) || reads != 1 {
+		t.Fatal(err, reads)
+	}
 	remote = "new"
+	added.Version = `"v2"`
+	next.Entries[len(next.Entries)-1] = added
 	if err := pass(); err != nil {
 		t.Fatal(err)
 	}
@@ -81,6 +88,44 @@ func TestMicrosoftPinCreateRecoversLostReplyAndPreservesLaterEdit(t *testing.T) 
 	next.Entries = next.Entries[:len(next.Entries)-1]
 	if err := pass(); err != nil || calls != 1 {
 		t.Fatal("recreated a removed cloud item", calls, err)
+	}
+}
+
+func TestMicrosoftPinCreateSkipsPreCommitFailureAndReadsBackSuccess(t *testing.T) {
+	f, live, state, j, next := microsoftPinTestRefresh(t)
+	next.Entries[1] = j.Entries[1]
+	for _, name := range []string{"A.txt", "B.txt"} {
+		if err := os.WriteFile(filepath.Join(f.dest, name), []byte("new"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sent []string
+	err := microsoftPinReconcile(t.Context(), live, state, j, func(context.Context) (microsoftPinObservation, error) { return next, nil },
+		microsoftPinTestAnchored, microsoftPinTestRoom, func(_ context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
+			if item.id != "B" {
+				t.Fatal(item)
+			}
+			return microsoftPinTestBytes("new", w)
+		}, func(_ context.Context, c microsoftPinCreation, _ io.Reader, commit func() error) (microsoftPinCopyEntry, error) {
+			sent = append(sent, c.Path)
+			if c.Path == "A.txt" {
+				return microsoftPinCopyEntry{}, errMicrosoftPinIncomplete
+			}
+			if err := commit(); err != nil {
+				return microsoftPinCopyEntry{}, err
+			}
+			e := c.entry()
+			e.ID, e.Version = "B", `"current"`
+			return e, nil
+		})
+	if !errors.Is(err, errMicrosoftPinIncomplete) || strings.Join(sent, ",") != "A.txt,B.txt" {
+		t.Fatal(err, sent)
+	}
+	if c, err := microsoftPinReadCreation(state, microsoftPinCreatedName("B.txt"), j.Nonce); err != nil || c.ID != "B" {
+		t.Fatal(c, err)
+	}
+	if _, err := microsoftPinReadAt(state, microsoftPinCreateIntent); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
 	}
 }
 
@@ -106,9 +151,9 @@ func TestMicrosoftPinCreateRejectsUnknownParentAndNameCollision(t *testing.T) {
 	if err != nil || len(local.Blocked) != 4 {
 		t.Fatal(local, err)
 	}
-	candidate, err := microsoftPinCreateCandidate(state, j, next, local)
-	if err != nil || candidate.Path != "" {
-		t.Fatal(candidate, err)
+	candidates, err := microsoftPinCreateCandidates(state, j, next, local)
+	if err != nil || len(candidates) != 0 {
+		t.Fatal(candidates, err)
 	}
 	if _, err := microsoftPinHashLocal(t.Context(), live, "remote.txt", new(uint64), nil); !errors.Is(err, errMicrosoftPinScanLimit) {
 		t.Fatal(err)
@@ -127,11 +172,11 @@ func TestMicrosoftPinCreateRacingSourceRetriesWithoutSending(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			candidate, err := microsoftPinCreateCandidate(state, j, next, local)
-			if err != nil || candidate.Path == "" {
-				t.Fatal(candidate, err)
+			candidates, err := microsoftPinCreateCandidates(state, j, next, local)
+			if err != nil || len(candidates) != 1 {
+				t.Fatal(candidates, err)
 			}
-			err = microsoftPinStageCreation(t.Context(), live, state, candidate, microsoftPinTestAnchored, func() (uint64, uint64, error) {
+			err = microsoftPinStageCreation(t.Context(), live, state, candidates[0], microsoftPinTestAnchored, func() (uint64, uint64, error) {
 				if change == "unlink" {
 					err = os.Remove(name)
 				} else {
@@ -141,10 +186,10 @@ func TestMicrosoftPinCreateRacingSourceRetriesWithoutSending(t *testing.T) {
 					t.Fatal(err)
 				}
 				return microsoftPinTestRoom()
-			}, func(context.Context, microsoftPinCreation, io.Reader, func() error) error {
+			}, func(context.Context, microsoftPinCreation, io.Reader, func() error) (microsoftPinCopyEntry, error) {
 				t.Fatal("an invalid snapshot reached the native sender")
-				return nil
-			})
+				return microsoftPinCopyEntry{}, nil
+			}, nil)
 			if delay, _ := microsoftPinObserveDelay(err, time.Minute); !errors.Is(err, errMicrosoftPinIncomplete) || delay == 0 {
 				t.Fatal(err, delay)
 			}
@@ -180,9 +225,11 @@ func TestMicrosoftPinRetentionLimitDoesNotDiscardOpenFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	next.Entries[1].Version = `"overflow"`
+	next.Entries = append(next.Entries, microsoftPinCopyEntry{Path: "Remote.txt", ID: "new", Parent: j.Folder, Version: `"v1"`, Size: 3})
 	if err := pass(); !errors.Is(err, errMicrosoftPinRetainedFull) {
 		t.Fatal(err)
 	}
+	microsoftPinTestAssertBytes(t, filepath.Join(f.dest, "Remote.txt"), "abc")
 	copies, err := microsoftPinRetainedCopies(t.Context(), state, j.Nonce, true)
 	if err != nil || len(copies) != microsoftPinRetainedLimit {
 		t.Fatal(len(copies), err)

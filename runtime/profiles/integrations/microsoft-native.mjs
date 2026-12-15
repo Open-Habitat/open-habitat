@@ -322,9 +322,11 @@ export async function pinInventory(request, system = {}, graph = fetch) {
   }
 }
 
+export class PinCreateCollision extends Error {}
+
 // Create only by parent and filename. Do not retry any fragment in this
 // adapter: a lost final response is settled by the daemon's durable read-back.
-export async function pinCreate(request, {handoff, input}, system = {}, graph = fetch) {
+export async function pinCreate(request, {handoff, input, commit}, system = {}, graph = fetch) {
   const {drive_id, folder_id, parent_id, parent_path, local_account_id, name, size, digest} = request;
   const component = value => typeof value === 'string' && value.length > 0 && value.length <= 255 &&
     value !== '.' && value !== '..' && value.trim() === value && !value.endsWith('.') &&
@@ -362,7 +364,8 @@ export async function pinCreate(request, {handoff, input}, system = {}, graph = 
   });
   const answer = await pinJSONResponse(session, 8192);
   const uploadURL = pinTransferURL(answer?.uploadUrl);
-  // The caller records its send intent before supplying any bytes.
+  // The caller already staged these bytes; no request can publish them
+  // before the separate committing-range handshake.
   const bytes = await input(Number(size));
   if (bytes.byteLength !== Number(size) || createHash('sha256').update(bytes).digest('hex') !== digest) throw Error('incomplete');
   const fragment = 10 << 20; // a multiple of Graph's 320 KiB fragment unit
@@ -371,19 +374,39 @@ export async function pinCreate(request, {handoff, input}, system = {}, graph = 
     // Session creation came before accepting the local snapshot. Check
     // membership again before the final (committing) range. This narrows
     // the race with a cloud move; it is not an atomic Graph precondition.
-    if (end === bytes.length) await checkParent();
+    if (end === bytes.length) {
+      await checkParent();
+      signal.throwIfAborted();
+      await commit(); // daemon durably records that this range may be sent
+    }
     const reply = await graph(uploadURL, {method: 'PUT', redirect: 'error', signal,
       headers: {'Content-Length': String(end - begin), 'Content-Range': `bytes ${begin}-${end-1}/${bytes.length}`},
       body: bytes.subarray(begin, end),
     });
+    if (end === bytes.length) {
+      if (reply.status === 409) {
+        const rejected = await pinJSONResponse(reply, 8192, 409);
+        if (rejected?.error?.code === 'nameAlreadyExists') throw new PinCreateCollision('name collision');
+        throw Error('incomplete');
+      }
+      // The final response may carry only default driveItem fields. Read
+      // its ID on Graph for the parent and version (never use a reply URL).
+      const completed = await pinJSONResponse(reply, 8192, reply.status === 200 ? 200 : 201);
+      if (!pinID(completed?.id)) throw Error('incomplete');
+      const created = pinRecord(await get(`${drive}/items/${completed.id}?$select=${pinSelect}`), drive_id);
+      if (created.id !== completed.id || created.kind !== 1 || created.name !== name || created.size !== bytes.length || created.parent_id !== parent_id ||
+          (completed.eTag != null && completed.eTag !== created.etag) || typeof created.etag !== 'string' ||
+          !/^[\x21-\x7e]{1,512}$/.test(created.etag)) throw Error('incomplete');
+      return {id: created.id, etag: created.etag};
+    }
     await reply.body?.cancel();
     if (reply.status === 429) throw new PinThrottled(reply.headers);
-    if (end === bytes.length ? reply.status !== 201 : reply.status !== 202) throw Error('incomplete');
+    if (reply.status !== 202) throw Error('incomplete');
   }
 }
 
-async function pinJSONResponse(response, limit) {
-  if (response.status !== 200 || !response.body) {
+async function pinJSONResponse(response, limit, status = 200) {
+  if (response.status !== status || !response.body) {
     await response.body?.cancel();
     if (response.status === 429) throw new PinThrottled(response.headers);
     throw Error('incomplete');

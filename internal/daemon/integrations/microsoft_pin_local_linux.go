@@ -67,7 +67,7 @@ func microsoftPinScanLocal(ctx context.Context, live int) (microsoftPinLocalTree
 				continue
 			}
 			if e.IsDir() {
-				child, err := microsoftPinDir(dir, name, 0o022)
+				child, err := microsoftPinDir(dir, name, 0o077)
 				if microsoftPinUnscannable(err) {
 					tree.Blocked = append(tree.Blocked, rel)
 					continue
@@ -207,14 +207,24 @@ func microsoftPinRetainedCopies(ctx context.Context, state int, pin string, insp
 			continue
 		}
 		var st unix.Stat_t
-		if err := unix.Fstatat(state, name, &st, unix.AT_SYMLINK_NOFOLLOW); errors.Is(err, unix.ENOENT) {
+		fileErr := unix.Fstatat(state, name, &st, unix.AT_SYMLINK_NOFOLLOW)
+		if fileErr != nil && !errors.Is(fileErr, unix.ENOENT) {
+			return nil, fileErr
+		}
+		if fileErr != nil && inspect {
 			continue
-		} else if err != nil {
-			return nil, err
 		}
 		r, err := microsoftPinReadRefresh(state, e.Name(), pin)
 		if err != nil {
 			return nil, err
+		}
+		if fileErr != nil {
+			// The reconciler has already settled its active refresh. The
+			// owner moved this copy out; retire only the metadata index.
+			if err := microsoftPinUnlinkPrivate(state, e.Name()); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		changed := r.LocalEdit
 		if inspect && !changed {

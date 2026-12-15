@@ -450,12 +450,13 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   const uploadURL = 'https://tenant.sharepoint.com/upload?sig=private-test';
   const createRequest = {...request, local_account_id: oid, folder_id: 'pin', parent_id: 'sub', parent_path: 'Sub', name: 'New % #.txt',
     size: '2', digest: createHash('sha256').update('hi').digest('hex')};
-  async function create({parent = 'pin', finalParent = parent, data = 'hi', status = 201, target = uploadURL, lost = false, go = true} = {}) {
+  async function create({parent = 'pin', finalParent = parent, data = 'hi', status = 201, conflict = false, target = uploadURL, lost = false, go = true} = {}) {
     const calls = [];
-    let handed = false, input = false;
+    let handed = false, input = false, committing = false;
     const invoke = () => pinCreate(createRequest, {
       handoff: async () => { if (!go) throw Error('no_go'); handed = true; },
       input: async size => { assert.equal(size, 2); input = true; return Buffer.from(data); },
+      commit: async () => { assert.ok(input); committing = true; },
     }, system, async (href, options) => {
       assert.ok(handed);
       assert.equal(options.redirect, 'error');
@@ -463,6 +464,7 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
       if (options.method === 'GET') {
         assert.equal(options.headers.Authorization, `Bearer synthetic-access-${state.polls}`);
         if (href.startsWith(`${endpoint}/items/sub?`)) return Response.json({id:'sub', name:'Sub', folder:{}, parentReference:{id:input ? finalParent : parent}});
+        if (href.startsWith(`${endpoint}/items/new?`)) return Response.json({id:'new', name:createRequest.name, file:{}, parentReference:{id:'sub'}, size:2, eTag:'v1'});
         assert.ok(href.startsWith(`${endpoint}/items/pin?`));
         return Response.json({id:'pin', folder:{}, parentReference:{id:'root'}});
       }
@@ -472,19 +474,23 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
         assert.equal(options.headers.Authorization, `Bearer synthetic-access-${state.polls}`);
         return Response.json({uploadUrl: target});
       }
-      assert.ok(input);
+      assert.ok(committing);
       assert.equal(href, uploadURL);
       assert.equal(options.method, 'PUT');
       assert.deepEqual(options.headers, {'Content-Length':'2', 'Content-Range':'bytes 0-1/2'});
       assert.equal(options.body.toString(), 'hi');
       if (lost) throw Error('reply_lost');
-      return new Response(null, {status});
+      if (conflict) return Response.json({error:{code:'nameAlreadyExists'}}, {status:409});
+      return status === 201 || status === 200 ? Response.json({id:'new'}, {status})
+        : new Response(null, {status});
     });
     return {calls, invoke};
   }
   for (const [options, error, calls] of [
-    [{}, null, ['GET','GET','POST','GET','GET','PUT']],
+    [{}, null, ['GET','GET','POST','GET','GET','PUT','GET']],
+    [{status:200}, null, ['GET','GET','POST','GET','GET','PUT','GET']],
     [{status:409}, 'incomplete', ['GET','GET','POST','GET','GET','PUT']],
+    [{conflict:true}, 'name collision', ['GET','GET','POST','GET','GET','PUT']],
     [{lost:true}, 'reply_lost', ['GET','GET','POST','GET','GET','PUT']],
     [{parent:'outside'}, 'changed', ['GET']],
     [{finalParent:'outside'}, 'changed', ['GET','GET','POST','GET']],
@@ -494,7 +500,7 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   ]) {
     const test = await create(options);
     if (error) await assert.rejects(test.invoke, {message: error});
-    else await test.invoke();
+    else assert.deepEqual(await test.invoke(), {id:'new', etag:'v1'});
     assert.deepEqual(test.calls, calls);
   }
   console.log('PASS pin create-only session, parent recheck, digest, collision and lost reply');

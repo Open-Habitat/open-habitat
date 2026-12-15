@@ -20,12 +20,16 @@ import (
 )
 
 const (
-	microsoftPinCreateIntent  = "create.json"
-	microsoftPinCreatePayload = "create-file"
-	microsoftPinCreateSent    = "create-sent"
+	microsoftPinCreateIntent   = "create.json"
+	microsoftPinCreatePayload  = "create-file"
+	microsoftPinCreateSent     = "create-sent"
+	microsoftPinCreateMismatch = "create-mismatch.json"
 )
 
-var errMicrosoftPinCreateUncertain = errors.New("Microsoft folder creation awaits read-back")
+var (
+	errMicrosoftPinCreateUncertain = errors.New("Microsoft folder creation awaits read-back")
+	errMicrosoftPinCreateCollision = errors.New("Microsoft Graph refused a create because the name exists")
+)
 
 type microsoftPinCreation struct {
 	Pin, Path, Parent string
@@ -65,7 +69,7 @@ func microsoftPinReadCreation(state int, name, pin string) (microsoftPinCreation
 		if c.ID != "" || c.Version != "" {
 			return microsoftPinCreation{}, errMicrosoftPinLocal
 		}
-	} else if name != microsoftPinCreatedName(c.Path) || !microsoftPinDownloadable(c.entry().fileItem()) {
+	} else if (name != microsoftPinCreateMismatch && name != microsoftPinCreatedName(c.Path)) || !microsoftPinDownloadable(c.entry().fileItem()) {
 		return microsoftPinCreation{}, errMicrosoftPinLocal
 	}
 	return c, nil
@@ -81,11 +85,12 @@ func microsoftPinForgetCreation(state int) error {
 	if err := microsoftPinUnlinkPrivate(state, microsoftPinCreateIntent); err != nil {
 		return err
 	}
-	return errors.Join(microsoftPinUnlinkPrivate(state, microsoftPinCreateSent), microsoftPinUnlinkPrivate(state, microsoftPinCreatePayload))
+	return errors.Join(microsoftPinUnlinkPrivate(state, microsoftPinCreateSent), microsoftPinUnlinkPrivate(state, microsoftPinCreatePayload),
+		microsoftPinUnlinkPrivate(state, microsoftPinCreateMismatch))
 }
 
 type microsoftPinReadFile func(context.Context, microsoftPinItem, io.Writer) ([32]byte, error)
-type microsoftPinSendCreation func(context.Context, microsoftPinCreation, io.Reader, func() error) error
+type microsoftPinSendCreation func(context.Context, microsoftPinCreation, io.Reader, func() error) (microsoftPinCopyEntry, error)
 
 func microsoftPinResolveCreation(ctx context.Context, state int, pin string, obs microsoftPinObservation, download microsoftPinReadFile) error {
 	c, err := microsoftPinReadCreation(state, microsoftPinCreateIntent, pin)
@@ -121,11 +126,26 @@ func microsoftPinResolveCreation(ctx context.Context, state int, pin string, obs
 			continue
 		}
 		c.ID, c.Version = e.ID, e.Version
+		lastMismatch, err := microsoftPinReadCreation(state, microsoftPinCreateMismatch, pin)
+		if err == nil && c == lastMismatch {
+			return errMicrosoftPinCreateUncertain
+		}
+		if err != nil && !errors.Is(err, unix.ENOENT) {
+			return err
+		}
 		digest, err := download(ctx, e.fileItem(), io.Discard)
 		if err != nil {
 			return err
 		}
 		if hex.EncodeToString(digest[:]) != c.File.Digest {
+			// A stable mismatch does not justify replaying a write, nor
+			// downloading the same version on every offline-recovery pass.
+			if err := microsoftPinUnlinkPrivate(state, microsoftPinCreateMismatch); err != nil {
+				return err
+			}
+			if err := microsoftPinLinkComplete(state, microsoftPinCreateMismatch, func(f *os.File) error { return json.NewEncoder(f).Encode(c) }); err != nil {
+				return err
+			}
 			break
 		}
 		if err := microsoftPinLinkComplete(state, name, func(f *os.File) error { return json.NewEncoder(f).Encode(c) }); err != nil {
@@ -138,7 +158,7 @@ func microsoftPinResolveCreation(ctx context.Context, state int, pin string, obs
 	return errMicrosoftPinCreateUncertain
 }
 
-func microsoftPinCreateCandidate(state int, j microsoftPinCopyJournal, obs microsoftPinObservation, local microsoftPinLocalTree) (microsoftPinCreation, error) {
+func microsoftPinCreateCandidates(state int, j microsoftPinCopyJournal, obs microsoftPinObservation, local microsoftPinLocalTree) ([]microsoftPinCreation, error) {
 	seen := make(map[string]microsoftPinCopyEntry, len(obs.Entries))
 	occupied := make(map[string]bool, len(j.Entries)+len(obs.Entries)+len(local.Blocked))
 	for _, e := range obs.Entries {
@@ -156,10 +176,10 @@ func microsoftPinCreateCandidate(state int, j microsoftPinCopyJournal, obs micro
 	const limit = 2*microsoftPinLocalEntries + 2*microsoftPinRetainedLimit + 32
 	entries, err := microsoftPinDirEntries(state, limit+1)
 	if err != nil {
-		return microsoftPinCreation{}, err
+		return nil, err
 	}
 	if len(entries) > limit {
-		return microsoftPinCreation{}, errMicrosoftPinScanLimit
+		return nil, errMicrosoftPinScanLimit
 	}
 	for _, e := range entries {
 		if !strings.HasPrefix(e.Name(), "common-") {
@@ -167,7 +187,7 @@ func microsoftPinCreateCandidate(state int, j microsoftPinCopyJournal, obs micro
 		}
 		r, err := microsoftPinReadRefresh(state, e.Name(), j.Nonce)
 		if err != nil {
-			return microsoftPinCreation{}, err
+			return nil, err
 		}
 		occupied[microsoftPinPathKey(r.Entry.Path)] = true
 	}
@@ -186,19 +206,24 @@ func microsoftPinCreateCandidate(state int, j microsoftPinCopyJournal, obs micro
 		}
 	}
 	sort.Strings(paths)
+	const attemptLimit = 12
+	out := make([]microsoftPinCreation, 0, min(len(paths), attemptLimit))
 	for _, p := range paths {
 		if _, err := microsoftPinReadCreation(state, microsoftPinCreatedName(p), j.Nonce); err == nil {
 			continue
 		} else if !errors.Is(err, unix.ENOENT) {
-			return microsoftPinCreation{}, err
+			return nil, err
 		}
-		return microsoftPinCreation{Pin: j.Nonce, Path: p, Parent: parents[path.Dir(p)], File: local.Files[p]}, nil
+		out = append(out, microsoftPinCreation{Pin: j.Nonce, Path: p, Parent: parents[path.Dir(p)], File: local.Files[p]})
+		if len(out) == attemptLimit {
+			break
+		}
 	}
-	return microsoftPinCreation{}, nil
+	return out, nil
 }
 
 func microsoftPinStageCreation(ctx context.Context, live, state int, c microsoftPinCreation, anchored func() bool,
-	space func() (uint64, uint64, error), send microsoftPinSendCreation) error {
+	space func() (uint64, uint64, error), send microsoftPinSendCreation, download microsoftPinReadFile) error {
 	if !anchored() {
 		return errMicrosoftPinLocal
 	}
@@ -244,7 +269,7 @@ func microsoftPinStageCreation(ctx context.Context, live, state int, c microsoft
 	}
 	defer f.Close()
 	attempted := false
-	err = send(ctx, c, f, func() error {
+	entry, err := send(ctx, c, f, func() error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -261,7 +286,19 @@ func microsoftPinStageCreation(ctx context.Context, live, state int, c microsoft
 		return nil
 	})
 	if attempted {
-		return errors.Join(errMicrosoftPinCreateUncertain, err)
+		if errors.Is(err, errMicrosoftPinCreateCollision) {
+			if err := microsoftPinForgetCreation(state); err != nil {
+				return err
+			}
+			return errMicrosoftPinIncomplete
+		}
+		if err != nil {
+			return errors.Join(errMicrosoftPinCreateUncertain, err)
+		}
+		if err := microsoftPinResolveCreation(ctx, state, c.Pin, microsoftPinObservation{Entries: []microsoftPinCopyEntry{entry}}, download); err != nil {
+			return errors.Join(errMicrosoftPinCreateUncertain, err)
+		}
+		return nil
 	}
 	if err == nil {
 		return errMicrosoftPinLocal
@@ -270,26 +307,56 @@ func microsoftPinStageCreation(ctx context.Context, live, state int, c microsoft
 }
 
 func (m *microsoft) microsoftPinSendCreate(ctx context.Context, env Env, key string, b microsoftPinBinding,
-	c microsoftPinCreation, r io.Reader, beforeSend func() error) error {
+	c microsoftPinCreation, r io.Reader, beforeSend func() error) (microsoftPinCopyEntry, error) {
 	prefix := path.Dir(c.Path)
 	if prefix == "." {
 		prefix = ""
 	}
-	return m.microsoftPinTransfer(ctx, env, key, b, "pin-create", map[string]string{
+	var created microsoftPinCopyEntry
+	err := m.microsoftPinTransfer(ctx, env, key, b, "pin-create", map[string]string{
 		"folder_id": b.folder, "parent_id": c.Parent, "parent_path": prefix, "name": path.Base(c.Path),
 		"size": strconv.FormatUint(c.File.Size, 10), "digest": c.File.Digest,
 	}, func(in io.WriteCloser, out *bufio.Reader) error {
 		if err := microsoftPinExpect(out, "INPUT\n"); err != nil {
 			return err
 		}
+		// The adapter cannot commit until the separate COMMIT/GO handshake.
+		n, err := io.Copy(in, io.LimitReader(r, int64(c.File.Size)+1))
+		if err != nil || n != int64(c.File.Size) {
+			return errMicrosoftPinIncomplete
+		}
+		if err := microsoftPinExpect(out, "COMMIT\n"); err != nil {
+			return err
+		}
 		if err := beforeSend(); err != nil {
 			return err
 		}
-		// Limit both endpoints; a changed snapshot cannot cause an oversized read.
-		n, err := io.Copy(in, io.LimitReader(r, int64(c.File.Size)+1))
-		if err != nil || n != int64(c.File.Size) || in.Close() != nil {
+		if _, err := io.WriteString(in, "GO\n"); err != nil || in.Close() != nil {
+			return errMicrosoftPinIncomplete
+		}
+		line, err := out.ReadSlice('\n')
+		if err != nil {
+			return errMicrosoftPinIncomplete
+		}
+		if string(line) == "COLLISION\n" {
+			return errMicrosoftPinCreateCollision
+		}
+		if retry := microsoftPinRetryLine(string(line)); retry != nil {
+			return retry
+		}
+		var reply struct {
+			ID   string `json:"id"`
+			ETag string `json:"etag"`
+		}
+		if decodeStrict(line, &reply) != nil {
+			return errMicrosoftPinIncomplete
+		}
+		created = c.entry()
+		created.ID, created.Version = reply.ID, reply.ETag
+		if !microsoftPinDownloadable(created.fileItem()) {
 			return errMicrosoftPinIncomplete
 		}
 		return microsoftPinExpect(out, "OK\n")
 	})
+	return created, err
 }

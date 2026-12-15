@@ -75,6 +75,7 @@ func microsoftPinReconcile(ctx context.Context, live, state int, j microsoftPinC
 	}
 	const transferLimit = 12
 	transfers, used := 0, len(retained)
+	var retainedFull error
 	for _, e := range obs.Entries {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -140,7 +141,8 @@ func microsoftPinReconcile(ctx context.Context, live, state int, j microsoftPinC
 			continue
 		}
 		if refresh.Exchange && used >= microsoftPinRetainedLimit {
-			return errMicrosoftPinRetainedFull
+			retainedFull = errMicrosoftPinRetainedFull
+			continue
 		}
 		room, block, err := space()
 		if err != nil {
@@ -167,13 +169,35 @@ func microsoftPinReconcile(ctx context.Context, live, state int, j microsoftPinC
 		}
 	}
 	if create == nil || unresolved != nil {
-		return unresolved
+		return errors.Join(unresolved, retainedFull)
 	}
-	candidate, err := microsoftPinCreateCandidate(state, j, obs, local)
-	if err != nil || candidate.Path == "" {
+	candidates, err := microsoftPinCreateCandidates(state, j, obs, local)
+	if err != nil {
 		return err
 	}
-	return microsoftPinStageCreation(ctx, live, state, candidate, anchored, space, create)
+	var skipped error
+	created := 0
+	for _, candidate := range candidates {
+		err := microsoftPinStageCreation(ctx, live, state, candidate, anchored, space, create, download)
+		if err == nil {
+			created++
+			if created == 4 {
+				break
+			}
+			continue
+		}
+		var retryAfter microsoftPinRetryAfter
+		if !errors.Is(err, errMicrosoftPinIncomplete) || errors.Is(err, errMicrosoftPinCreateUncertain) || errors.As(err, &retryAfter) {
+			return errors.Join(retainedFull, err)
+		}
+		// A pre-send failure belongs to this candidate; leave other names
+		// eligible. No bytes can have committed without the sent marker.
+		if err := microsoftPinResolveCreation(ctx, state, j.Nonce, obs, download); err != nil {
+			return err
+		}
+		skipped = err
+	}
+	return errors.Join(retainedFull, skipped)
 }
 
 func microsoftPinRefreshTarget(live int, r *microsoftPinRefresh, common microsoftPinCopyEntry, digest string, file microsoftPinLocalFile, exists bool) (bool, error) {

@@ -152,25 +152,33 @@ func (r microsoftPinRefresh) payload(state int) (staged, present bool, err error
 // distinguish the staged download from the displaced inode without trusting
 // the current live path, which an editor may already have changed again.
 func microsoftPinFinishRefresh(ctx context.Context, live, state int, r microsoftPinRefresh, stillCurrent bool, anchored func() bool) error {
-	parent, name, closeParent, err := microsoftPinParent(live, r.Entry.Path)
-	if err != nil {
-		return err
-	}
-	defer closeParent()
-	bound := func() bool {
-		var st unix.Stat_t
-		return anchored() && unix.Fstat(parent, &st) == nil && st.Ino == r.ParentInode &&
-			microsoftPinAtSameDir(live, path.Dir(r.Entry.Path), parent, 0o077)
-	}
-	if !bound() {
+	if !anchored() {
 		return errMicrosoftPinLocal
 	}
 	staged, present, err := r.payload(state)
 	if err != nil {
 		return err
 	}
+	parent, name, closeParent, parentErr := microsoftPinParent(live, r.Entry.Path)
+	if parentErr == nil {
+		defer closeParent()
+	} else if !microsoftPinUnscannable(parentErr) {
+		return parentErr
+	}
+	sameInode := func() bool {
+		var st unix.Stat_t
+		return parentErr == nil && unix.Fstat(parent, &st) == nil && st.Ino == r.ParentInode
+	}
+	bound := func() bool {
+		return anchored() && sameInode() && microsoftPinAtSameDir(live, path.Dir(r.Entry.Path), parent, 0o077)
+	}
 	if staged {
-		if !stillCurrent {
+		if !stillCurrent || !bound() {
+			// Without a matching live parent there is no publication to
+			// finish: this payload is still the downloaded inode.
+			if !anchored() {
+				return errMicrosoftPinLocal
+			}
 			return microsoftPinAbandonRefresh(state, r)
 		}
 		entry := r.Entry
@@ -218,7 +226,15 @@ func microsoftPinFinishRefresh(ctx context.Context, live, state int, r microsoft
 	} else if present && !r.Exchange {
 		return errMicrosoftPinLocal
 	}
-	if err := errors.Join(unix.Fsync(parent), unix.Fsync(state)); err != nil {
+	// A landed exchange may be recovered after the parent was moved or
+	// removed. Finish retaining the displaced inode even if its old
+	// parent no longer resolves. Never fsync a replacement as evidence.
+	if sameInode() {
+		if err := unix.Fsync(parent); err != nil {
+			return err
+		}
+	}
+	if err := unix.Fsync(state); err != nil {
 		return err
 	}
 	if r.Exchange {
@@ -236,7 +252,7 @@ func microsoftPinFinishRefresh(ctx context.Context, live, state int, r microsoft
 			return err
 		}
 	}
-	if !bound() {
+	if !anchored() {
 		return errMicrosoftPinLocal
 	}
 	// The intent already contains the checkpoint; atomically promote it

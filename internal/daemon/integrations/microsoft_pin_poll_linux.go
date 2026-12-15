@@ -224,7 +224,7 @@ func (m *microsoft) microsoftPinReadPass(ctx context.Context, env Env, key strin
 	}
 	return microsoftPinReconcile(ctx, published, state, j, observe, anchored, space, func(ctx context.Context, item microsoftPinItem, w io.Writer) ([32]byte, error) {
 		return m.microsoftPinDownload(ctx, env, key, p.binding(), item, w)
-	}, func(ctx context.Context, c microsoftPinCreation, r io.Reader, beforeSend func() error) error {
+	}, func(ctx context.Context, c microsoftPinCreation, r io.Reader, beforeSend func() error) (microsoftPinCopyEntry, error) {
 		return m.microsoftPinSendCreate(ctx, env, key, p.binding(), c, r, beforeSend)
 	})
 }
@@ -242,7 +242,7 @@ func microsoftPinObserveDelay(err error, retry time.Duration) (delay, nextRetry 
 	case err == nil:
 		return microsoftPinObserveInterval, microsoftPinObserveInterval
 	case errors.Is(err, errMicrosoftPinIncomplete), errors.Is(err, context.DeadlineExceeded),
-		errors.Is(err, errMicrosoftPinRoom), errors.Is(err, errMicrosoftPinRetainedFull),
+		errors.Is(err, errMicrosoftPinRoom), errors.Is(err, errMicrosoftPinRetainedFull), errors.Is(err, errMicrosoftPinScanLimit),
 		errors.Is(err, errMicrosoftPinCreateUncertain), errors.Is(err, unix.EDQUOT), errors.Is(err, unix.ENOSPC):
 		return microsoftPinDelayAtLeast(err, retry), min(2*retry, 30*time.Minute)
 	default:
