@@ -2,6 +2,7 @@ package integrations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -10,6 +11,72 @@ import (
 
 	"golang.org/x/sys/unix"
 )
+
+func TestMicrosoftPinCompactionPreservesRetirement(t *testing.T) {
+	f, live, state, j, _ := microsoftPinTestRefresh(t)
+	base := j.Entries[1]
+	digest := j.Digests[1]
+	created := microsoftPinCreation{Pin: j.Nonce, Path: "Created.txt", Parent: j.Folder,
+		File: microsoftPinLocalFile{Digest: digest, Size: 3}, ID: "created", Version: `"v1"`}
+	if err := microsoftPinLinkComplete(state, microsoftPinCreatedName(created.Path), func(f *os.File) error {
+		return json.NewEncoder(f).Encode(created)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	oldCloud := microsoftPinCopyEntry{Path: "Old.txt", ID: "old", Parent: j.Folder, Version: `"v1"`, Size: 3}
+	unguarded := microsoftPinCopyEntry{Path: "Unguarded.txt", ID: "unguarded", Parent: j.Folder, Version: `"v1"`, Size: 3}
+	for _, e := range []microsoftPinCopyEntry{base, created.entry(), oldCloud, unguarded} {
+		r := microsoftPinRefresh{Pin: j.Nonce, Transaction: microsoftPinChoiceToken(), Entry: e, Digest: digest, BeforeDigest: digest, Vacated: true}
+		if err := microsoftPinLinkComplete(state, r.commonName(), func(f *os.File) error { return json.NewEncoder(f).Encode(r) }); err != nil {
+			t.Fatal(err)
+		}
+		if e == unguarded {
+			continue
+		}
+		if err := microsoftPinWriteVacated(state, e.Path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(f.dest, "old.TXT"), []byte("new"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := microsoftPinStateEntries(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	left, err := microsoftPinCompactRecords(t.Context(), state, j, entries, microsoftPinTestAnchored)
+	if err != nil || len(entries)-len(left) != 2 {
+		t.Fatalf("expected only the initial path guard and a superseded tombstone to be removed: %v", err)
+	}
+	for name, removed := range map[string]bool{
+		microsoftPinCommonName(base.ID):        false,
+		microsoftPinCommonName(created.ID):     false,
+		microsoftPinCommonName(oldCloud.ID):    true,
+		microsoftPinCommonName(unguarded.ID):   false,
+		microsoftPinVacatedName(base.Path):     true,
+		microsoftPinVacatedName(oldCloud.Path): false,
+	} {
+		err := unix.Faccessat(state, name, unix.F_OK, 0)
+		if (removed && !errors.Is(err, unix.ENOENT)) || (!removed && err != nil) {
+			t.Errorf("record %s: removed=%v, got %v", name, removed, err)
+		}
+	}
+	// Re-open the on-disk view rather than trusting the returned slice.
+	entries, err = microsoftPinStateEntries(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if common, err := microsoftPinCommonFiles(state, j, entries); err != nil || len(common) != 0 {
+		t.Fatalf("compaction revived a retired common version: %v, %v", common, err)
+	}
+	local, err := microsoftPinScanLocal(t.Context(), live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if candidates, err := microsoftPinCreateCandidates(state, j, microsoftPinObservation{}, local); err != nil || len(candidates) != 0 {
+		t.Fatalf("compaction revived a retired cloud name: %v, %v", candidates, err)
+	}
+}
 
 func TestMicrosoftPinCloudFolderMoveAndRemoval(t *testing.T) {
 	f, live, state, j, next := microsoftPinTestRefresh(t)

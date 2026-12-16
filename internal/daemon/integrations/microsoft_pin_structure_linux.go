@@ -42,6 +42,65 @@ func microsoftPinStateEntries(state int) ([]os.DirEntry, error) {
 	return entries, err
 }
 
+// Compact only records whose safety decision has another durable proof.
+// A tombstone still suppresses any common version from the initial journal
+// or a create receipt; a guard still prevents resurrection at a reused name.
+func microsoftPinCompactRecords(ctx context.Context, state int, j microsoftPinCopyJournal, entries []os.DirEntry, anchored func() bool) ([]os.DirEntry, error) {
+	baseIDs := make(map[string]bool)
+	basePaths := make(map[string]bool)
+	guards := make(map[string]bool)
+	for _, e := range j.Entries {
+		baseIDs[e.ID] = true
+		basePaths[microsoftPinVacatedName(e.Path)] = true
+	}
+	for _, e := range entries {
+		switch {
+		case strings.HasPrefix(e.Name(), "created-"):
+			c, err := microsoftPinReadCreation(state, e.Name(), j.Nonce)
+			if err != nil {
+				return nil, err
+			}
+			baseIDs[c.ID] = true
+		case strings.HasPrefix(e.Name(), "vacated-"):
+			guards[e.Name()] = true
+		}
+	}
+	left := make([]os.DirEntry, 0, len(entries))
+	removed := 0
+	for _, e := range entries {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		name := e.Name()
+		drop := false
+		if removed < microsoftPinPassLimit {
+			switch {
+			case basePaths[name]:
+				drop = true // the initial path is always excluded from creates
+			case strings.HasPrefix(name, "common-"):
+				r, err := microsoftPinReadRefresh(state, name, j.Nonce)
+				if err != nil {
+					return nil, err
+				}
+				guard := microsoftPinVacatedName(r.Entry.Path)
+				drop = r.Vacated && !baseIDs[r.Entry.ID] && (guards[guard] || basePaths[guard])
+			}
+		}
+		if !drop {
+			left = append(left, e)
+			continue
+		}
+		if !anchored() {
+			return nil, errMicrosoftPinLocal
+		}
+		if err := microsoftPinUnlinkPrivate(state, name); err != nil {
+			return nil, err
+		}
+		removed++
+	}
+	return left, nil
+}
+
 func microsoftPinCommonFiles(state int, j microsoftPinCopyJournal, entries []os.DirEntry) (map[string]microsoftPinCommonFile, error) {
 	common := make(map[string]microsoftPinCommonFile)
 	for i, e := range j.Entries {

@@ -92,7 +92,13 @@ func microsoftPinReconcile(ctx context.Context, live, state int, j microsoftPinC
 	}
 	// Leave enough entries to finish bounded batches and crash recovery.
 	if len(stateEntries) > microsoftPinStateLimit-microsoftPinStateReserve {
-		return errMicrosoftPinScanLimit
+		stateEntries, err = microsoftPinCompactRecords(ctx, state, j, stateEntries, anchored)
+		if err != nil {
+			return err
+		}
+		if len(stateEntries) > microsoftPinStateLimit-microsoftPinStateReserve {
+			return errMicrosoftPinScanLimit
+		}
 	}
 	commonFiles, err := microsoftPinCommonFiles(state, j, stateEntries)
 	if err != nil {
