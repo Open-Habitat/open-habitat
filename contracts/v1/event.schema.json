@@ -265,6 +265,7 @@
                 "type": "string",
                 "maxLength": 200
               },
+              "model_provider": {"$ref": "history.schema.json#/$defs/entry/properties/model_provider"},
               "context_tokens": {
                 "description": "Context size Pi recorded with this assistant reply (usage.totalTokens, else the sum of its input, output and cache counters), as Pi's own context-usage reading counts it. Omitted for an aborted or failed reply and for zero usage.",
                 "type": "integer",

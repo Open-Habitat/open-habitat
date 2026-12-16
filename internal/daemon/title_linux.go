@@ -265,7 +265,7 @@ func latestNativeEntry(path string, uid int, id, cwd string, matches func(histor
 func latestNativeModel(path string, uid int, id, cwd string) *piStartupChoice {
 	var choice *piStartupChoice
 	latestNativeEntry(path, uid, id, cwd, func(e historyEntry) bool {
-		provider, model := e.modelProvider, e.Model
+		provider, model := e.ModelProvider, e.Model
 		if e.Kind == "model_change" {
 			provider, model, _ = strings.Cut(e.full, "/")
 		}

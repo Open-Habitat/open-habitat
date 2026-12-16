@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/agentblock"
@@ -11,6 +12,8 @@ import (
 	"github.com/open-habitat/open-habitat/internal/replyblock"
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
+
+var historyModelProvider = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
 // A bounded, explicitly selected projection of native message structure. Raw
 // provider metadata and extension details never enter the browser contract.
@@ -293,8 +296,9 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		}
 		if len(m.Model) <= 200 {
 			out.Model = m.Model
-			if m.API != "pi-virtual" && len(m.Provider) <= 64 {
-				out.modelProvider = m.Provider
+			// Virtual replies do not identify a physical model route.
+			if m.Model != "" && m.API != "pi-virtual" && historyModelProvider.MatchString(m.Provider) {
+				out.ModelProvider = m.Provider
 			}
 		}
 		if out.StopReason != "aborted" && out.StopReason != "error" {

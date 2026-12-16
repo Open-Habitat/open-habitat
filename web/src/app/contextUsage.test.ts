@@ -3,6 +3,7 @@ import { contextUsage } from "./contextUsage";
 import type { ConversationEvent } from "./conversationEvents";
 import type { HistoryEntry } from "./history";
 import type { Models } from "./PiModels";
+import { latestSettings } from "./sessionSettings";
 
 const text = { media_type: "text/plain" as const, text: "", complete: true };
 const user = (key: string): HistoryEntry => ({
@@ -97,6 +98,25 @@ describe("contextUsage", () => {
         fragments: [marker("compaction_start"), marker("compaction_end")],
       })?.phase,
     ).toBe("known");
+  });
+
+  it("uses the physical reply's provider when a resumed model ID is shared", () => {
+    const earlierChoice = modelChange("m1", "openai/gpt-5.5");
+    const savedReply = {
+      ...reply("a1", 205300),
+      model_provider: "openai-codex",
+    };
+    for (const entries of [[savedReply], [earlierChoice, savedReply]]) {
+      expect(
+        contextUsage({
+          entries,
+          catalog,
+          model: latestSettings(entries).model,
+        }),
+      ).toMatchObject({ window: 272000, tokens: 205300 });
+    }
+    const entries = [savedReply, earlierChoice];
+    expect(latestSettings(entries).model).toBe("openai/gpt-5.5");
   });
 
   it("takes the window of the conversation's provider, not a namesake", () => {

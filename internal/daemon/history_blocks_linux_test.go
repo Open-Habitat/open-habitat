@@ -165,6 +165,34 @@ func TestAssistantContextTokensFollowPi(t *testing.T) {
 	}
 }
 
+func TestAssistantModelProviderProjection(t *testing.T) {
+	for _, c := range []struct{ role, api, provider, want string }{
+		{"assistant", "claude-bridge", "claude-bridge", "claude-bridge"},
+		{"assistant", "pi-virtual", "claude-bridge", ""},
+		{"assistant", "claude-bridge", "malformed/provider", ""},
+		{"assistant", "claude-bridge", "", ""},
+		{"user", "claude-bridge", "claude-bridge", ""},
+	} {
+		message, err := json.Marshal(map[string]string{
+			"role": c.role, "api": c.api, "provider": c.provider, "model": "synthetic-model", "content": "Hi",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entry := nativeBlocks(nativeEntry{ID: "entry_1", Type: "message", Message: message})
+		wire, _ := json.Marshal(entry)
+		event := nativeEntryPayload(entry)
+		wantWire := `"model_provider":"` + c.want + `"`
+		if got, present := event["model_provider"]; c.want == "" {
+			if present || strings.Contains(string(wire), `"model_provider"`) {
+				t.Errorf("unexpected provider in history or event: %s %v", wire, event)
+			}
+		} else if got != c.want || !strings.Contains(string(wire), wantWire) {
+			t.Errorf("missing provider in history or event: %s %v", wire, event)
+		}
+	}
+}
+
 // An image's size reaches the browser without its payload, so a message of
 // many large pictures can show collapsed; a malformed payload counts as none.
 func TestNativeImageBlockSize(t *testing.T) {

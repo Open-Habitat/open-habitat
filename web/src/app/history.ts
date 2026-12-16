@@ -123,6 +123,7 @@ export interface HistoryEntry {
   };
   provider_limit_supersedes?: string[];
   model?: string;
+  model_provider?: string;
   /** Context size Pi recorded with this assistant reply. */
   context_tokens?: number;
   exit_code?: number;

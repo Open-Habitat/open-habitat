@@ -129,6 +129,7 @@ type historyEntry struct {
 	TurnFailure        string                  `json:"turn_failure,omitempty"`
 	ProviderLimit      *providerLimit          `json:"provider_limit,omitempty"`
 	Model              string                  `json:"model,omitempty"`
+	ModelProvider      string                  `json:"model_provider,omitempty"`
 	ContextTokens      int64                   `json:"context_tokens,omitempty"`
 	EntryType          string                  `json:"entry_type,omitempty"`
 	ExitCode           *int                    `json:"exit_code,omitempty"`
@@ -142,9 +143,7 @@ type historyEntry struct {
 
 	// A retry result can arrive separately from the page with its attempts.
 	ProviderLimitSupersedes []string `json:"provider_limit_supersedes,omitempty"`
-	// The route that actually answered, only for native background selection.
-	modelProvider string
-	skillLocation string
+	skillLocation           string
 	// The companion's hidden turn-mode and approval records: never shown,
 	// read only for a shared conversation's facts (shared_facts_linux.go).
 	turnMark     *turnModeMark

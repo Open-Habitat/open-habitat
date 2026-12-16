@@ -82,26 +82,80 @@ test("the ring reads the native catalog for the current conversation's model", a
 
   // The same daemon response enables starting a conversation and choosing
   // its model. Nothing intercepts or replaces the browser's catalog request.
-  await page.goto(workspacePath);
-  const newConversation = page.getByTestId(
-    /^(new-conversation|conversation-start)$/,
-  );
-  await expect(newConversation).toBeEnabled();
-  await newConversation.click();
-  const picker = page.locator(".md-empty-picker");
-  await picker.locator(":scope > summary").click();
-  await picker
-    .getByTestId("model-openai-codex-context-fixture-alternate")
-    .check();
-  await picker.getByTestId(/^(model-commit|conversation-model-start)$/).click();
-  await page.getByTestId("message-input").fill("konteksti 100000");
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(workspacePath);
+    const newConversation = page.getByTestId(
+      /^(new-conversation|conversation-start)$/,
+    );
+    await expect(newConversation).toBeEnabled();
+    await newConversation.click();
+    const picker = page.locator(".md-empty-picker");
+    await picker.locator(":scope > summary").click();
+    await picker
+      .getByTestId("model-openai-codex-context-fixture-alternate")
+      .check();
+    await picker
+      .getByTestId(/^(model-commit|conversation-model-start)$/)
+      .click();
+    await page.getByTestId("message-input").fill("konteksti 100000");
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    await expect(modelChip).toHaveAttribute(
+      "data-model",
+      /context-fixture-alternate$/,
+    );
+    await expect(ring).toHaveText(/^25\s*%$/);
+  }
+});
+
+test("a resumed conversation keeps its provider when the model ID is shared", async ({
+  page,
+}) => {
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await page
+    .getByRole("navigation")
+    .getByTestId("workspace-ordinary-dir")
+    .click();
+  await expect(page).toHaveURL(/\/workspaces\/ws_/);
+  const workspacePath = new URL(page.url()).pathname;
+  const { csrf } = await (await page.request.get("/auth/session")).json();
+  const response = await page.request.post("/api/v1/conversations", {
+    headers: { "X-Agent-Host-CSRF": csrf, Origin: hostOrigin },
+    data: {
+      workspace_id: workspacePath.split("/").at(-1),
+      provider: "claude-bridge",
+      model: "claude-opus-5-5",
+    },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  const { agent_id } = await response.json();
+  await page.goto(`${workspacePath}?conversation=${agent_id}`);
+  await page.getByTestId("message-input").fill("konteksti 810000");
   await page
     .getByTestId("send")
     .and(page.locator('[data-mode="send"]'))
     .click();
-  await expect(modelChip).toHaveAttribute(
-    "data-model",
-    /context-fixture-alternate$/,
+  const ring = page.locator(".ah-agent-header").getByTestId("context-ring");
+  await expect(ring).toHaveAttribute("data-tokens", "810000");
+
+  // On reload after a restart the native reply is all the browser has: the
+  // history it sees has no model-change marker and no live launch choice.
+  expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
+    204,
   );
-  await expect(ring).toHaveText(/^25\s*%$/);
+  await page.reload();
+  await expect(ring).toHaveAttribute("data-tokens", "810000");
+  await expect(ring).toHaveAttribute("data-window", "1000000");
+  await expect(ring).toHaveText(/^81\s*%$/);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const facts = page.getByTestId("phone-header-facts");
+  await expect(facts.locator(".ah-ctx-ring")).toBeVisible();
+  await facts.click();
+  await expect(page.getByRole("menu")).toContainText(/81\s*%/);
 });

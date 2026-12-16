@@ -286,6 +286,7 @@ export function applyTurnEvent(
       provider_limit_supersedes:
         payload.provider_limit_supersedes as HistoryEntry["provider_limit_supersedes"],
       model: payload.model as string | undefined,
+      model_provider: payload.model_provider as string | undefined,
       context_tokens: payload.context_tokens as number | undefined,
       entry_type: payload.entry_type as HistoryEntry["entry_type"],
       exit_code: payload.exit_code as number | undefined,

@@ -53,7 +53,13 @@ export function latestSettings(entries: HistoryEntry[]) {
   let thinking: string | undefined;
   for (const entry of entries) {
     if (entry.kind === "model_change") model = entry.content.text;
-    else if (entry.kind === "assistant" && entry.model) model = entry.model;
+    else if (entry.kind === "assistant" && entry.model) {
+      // A history tail can contain the reply but not the model selection, and
+      // a reply after resume may have used a different route than that selection.
+      model = entry.model_provider
+        ? `${entry.model_provider}/${entry.model}`
+        : entry.model;
+    }
     if (entry.entry_type === "thinking_level_change")
       thinking = entry.content.text;
   }
