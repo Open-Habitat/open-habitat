@@ -230,7 +230,9 @@ export type LoginFailure =
   | "revoke_failed"
   | "already_connected"
   | "authorization_unavailable"
-  | "not_in_organisation";
+  | "not_in_organisation"
+  | "microsoft_setup_failed"
+  | "microsoft_identity_permission_missing";
 export type LoginView<P extends ProviderId | "github" = ProviderId> = {
   schema_version: 1;
   state:

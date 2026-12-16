@@ -45,6 +45,14 @@ function pinned(accounts, pin, tenant_id) {
   return inTenant.find(a => a.username?.toLowerCase() === pin.expectedUsername.toLowerCase());
 }
 
+export class MicrosoftImportError extends Error {
+  constructor(reason, entraCode) {
+    super(reason);
+    this.reason = reason;
+    this.entraCode = entraCode;
+  }
+}
+
 // Imports the grant and answers who MSAL recorded for it: the tenant, the
 // tenant-local object id and the homeAccountId. Names are not compared;
 // the daemon decides identity from these against Graph's answer.
@@ -53,25 +61,36 @@ export async function importGrant({client_id, tenant_id, refresh_token}, system 
   if (typeof refresh_token !== 'string' || !refresh_token) throw Error('invalid_input');
   const app = application(client_id, tenant_id, system);
   // MSAL, not host code, creates the account/refresh records and owns rotation.
-  const result = await app.acquireTokenByRefreshToken({ refreshToken: refresh_token, scopes: granted, forceCache: true });
+  let result;
+  try {
+    result = await app.acquireTokenByRefreshToken({ refreshToken: refresh_token, scopes: granted, forceCache: true });
+  } catch (error) {
+    // MSAL carries the first structured Entra number separately from the
+    // exception text. Only numbers the daemon can act on cross the adapter.
+    const code = error instanceof AuthError ? Number(error.errorNo) : 0;
+    throw new MicrosoftImportError('refresh_failed', [65001, 65004, 90094, 50020, 50034, 90072].includes(code) ? code : undefined);
+  }
   const account = result?.account;
   if (!account || account.tenantId?.toLowerCase() !== tenant_id.toLowerCase() || !guid.test(account.localAccountId ?? '') ||
       typeof account.homeAccountId !== 'string' || !/^[A-Za-z0-9._-]{1,160}$/.test(account.homeAccountId)) throw Error('account_mismatch');
   // The tool needs the identity read; any other scope may be missing.
-  if (!result.scopes.some(scope => graphName(scope).toLowerCase() === 'user.read')) throw Error('missing_scopes');
+  if (!result.scopes.some(scope => graphName(scope).toLowerCase() === 'user.read')) throw new MicrosoftImportError('missing_scopes');
   // One account per cache: MSAL lists one per tenant profile.
   const accounts = await app.getTokenCache().getAllAccounts();
   if (accounts.length !== 1 || accounts[0].homeAccountId !== account.homeAccountId) throw Error('account_mismatch');
-  const storage = new DefaultTokenCacheStorage();
-  await storage.save('token-cache', wrapCache(app.getTokenCache().serialize()));
-  await storage.save('selected-account', wrapCache(JSON.stringify({accountId: result.account.homeAccountId})));
-  // Fail closed if the encrypted native store cannot be loaded by a fresh MSAL
-  // instance. The daemon publishes this directory only after its own checks.
-  const reloaded = application(client_id, tenant_id, system);
-  const raw = await storage.load('token-cache');
-  reloaded.getTokenCache().deserialize(unwrapCache(raw).data);
-  const loaded = await reloaded.getTokenCache().getAllAccounts();
-  if (loaded.length !== 1 || loaded[0].homeAccountId !== account.homeAccountId) throw Error('native_reload_failed');
+  try {
+    const storage = new DefaultTokenCacheStorage();
+    await storage.save('token-cache', wrapCache(app.getTokenCache().serialize()));
+    await storage.save('selected-account', wrapCache(JSON.stringify({accountId: result.account.homeAccountId})));
+    // The daemon publishes only after a fresh MSAL instance reads the cache.
+    const reloaded = application(client_id, tenant_id, system);
+    const raw = await storage.load('token-cache');
+    reloaded.getTokenCache().deserialize(unwrapCache(raw).data);
+    const loaded = await reloaded.getTokenCache().getAllAccounts();
+    if (loaded.length !== 1 || loaded[0].homeAccountId !== account.homeAccountId) throw Error('native_reload_failed');
+  } catch {
+    throw new MicrosoftImportError('cache_failed');
+  }
   return {tenant_id: account.tenantId.toLowerCase(), local_account_id: account.localAccountId.toLowerCase(), home_account_id: account.homeAccountId};
 }
 

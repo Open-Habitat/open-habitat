@@ -227,7 +227,7 @@ func TestMicrosoftNarrowerGrantConnectsAndLimitsOutlook(t *testing.T) {
 // nothing.
 func TestMicrosoftGrantWithoutServices(t *testing.T) {
 	for scope, want := range map[string]error{
-		"https://graph.microsoft.com/Mail.ReadWrite": ToolFailed,
+		"https://graph.microsoft.com/Mail.ReadWrite": MicrosoftIdentityPermissionMissing,
 		"https://graph.microsoft.com/User.Read":      NothingGranted,
 	} {
 		t.Run(scope, func(t *testing.T) {

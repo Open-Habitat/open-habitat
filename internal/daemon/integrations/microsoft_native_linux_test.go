@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"golang.org/x/sys/unix"
 	"io"
@@ -19,6 +20,43 @@ import (
 	"testing"
 	"time"
 )
+
+func TestMicrosoftNativeSetupFailure(t *testing.T) {
+	for _, tc := range []struct{ name, reply, phase, failure string }{
+		{"old helper", `{"success":false,"reason":"native_failed"}`, "outlook_adapter", "microsoft_setup_failed"},
+		{"consent", `{"success":false,"reason":"refresh_failed","entra_code":65001}`, "outlook_refresh", "consent_required"},
+		{"wrong organisation", `{"success":false,"reason":"refresh_failed","entra_code":50020}`, "outlook_refresh", "not_in_organisation"},
+		{"unknown refusal", `{"success":false,"reason":"refresh_failed","entra_code":12345}`, "outlook_refresh", "microsoft_setup_failed"},
+		{"identity scope", `{"success":false,"reason":"missing_scopes"}`, "outlook_refresh_scope", "microsoft_identity_permission_missing"},
+		{"cache", `{"success":false,"reason":"cache_failed"}`, "outlook_cache", "microsoft_setup_failed"},
+		{"arbitrary output", `synthetic-private-output`, "outlook_adapter", "microsoft_setup_failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := microsoftEnv(t)
+			adapter := filepath.Join(t.TempDir(), "adapter")
+			if err := os.WriteFile(adapter, []byte("#!/bin/sh\ncat >/dev/null\nprintf '%s' '"+tc.reply+"'\nexit 1\n"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			env.Config.Tools["microsoft-native"] = adapter
+			m := syntheticMicrosoft(t, "person@example.test", "")
+			l := msLogin(t, m, env, "")
+			name, err := l.Wait(context.Background())
+			var phase loginPhaseError
+			if name != "" || !errors.As(err, &phase) || phase.phase != tc.phase || loginFailure(err) != tc.failure {
+				t.Fatalf("got name %q, phase %q and failure %q", name, phase.phase, loginFailure(err))
+			}
+			if tc.failure == "consent_required" {
+				var consent ConsentRequired
+				if !errors.As(err, &consent) || consent.URL != microsoftConsent(l.app, l.level).URL {
+					t.Fatal("missing consent link for the selected organisation and level")
+				}
+			}
+			if accounts, err := m.Accounts(env); err != nil || len(accounts) != 0 {
+				t.Fatal("failed setup published a connection", err)
+			}
+		})
+	}
+}
 
 // Real sealed interpreter/modules and pinned rclone, synthetic Entra/Graph only.
 // The fixture shim injects MSAL's network seam; production has no endpoint knob.

@@ -244,12 +244,10 @@ func (r *relay) view(owner string, provider Provider) LoginView {
 		}
 		v.Folders = &folders
 	case "failed":
+		v.Failure = loginFailure(a.failure)
 		var consent ConsentRequired
-		switch {
-		case errors.As(a.failure, &consent):
-			v.Failure, v.ConsentURL = "consent_required", consent.URL
-		default:
-			v.Failure = loginFailure(a.failure)
+		if errors.As(a.failure, &consent) {
+			v.ConsentURL = consent.URL
 		}
 	}
 	return v
@@ -257,6 +255,10 @@ func (r *relay) view(owner string, provider Provider) LoginView {
 
 // loginFailure maps an entry's error to the fixed codes of the contract.
 func loginFailure(err error) string {
+	var consent ConsentRequired
+	if errors.As(err, &consent) {
+		return "consent_required"
+	}
 	if errors.Is(err, errQuota) {
 		return "quota_insufficient"
 	}
@@ -266,7 +268,7 @@ func loginFailure(err error) string {
 	var f Failure
 	if errors.As(err, &f) {
 		switch f {
-		case Expired, PermissionRefused, RedirectRejected, DeviceCodeBlocked, AccountMismatch, Cancelled, NothingGranted, FinalSyncFailed, RevokeFailed, AlreadyConnected, AuthorizationUnavailable, NotInOrganisation:
+		case Expired, PermissionRefused, RedirectRejected, DeviceCodeBlocked, AccountMismatch, Cancelled, NothingGranted, FinalSyncFailed, RevokeFailed, AlreadyConnected, AuthorizationUnavailable, NotInOrganisation, MicrosoftSetupFailed, MicrosoftIdentityPermissionMissing:
 			return string(f)
 		}
 	}

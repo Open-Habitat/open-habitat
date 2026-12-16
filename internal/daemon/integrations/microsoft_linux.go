@@ -959,7 +959,7 @@ func (l *microsoftLogin) WaitWithPrompt(ctx context.Context, show func(Prompt) e
 	// connects with what it granted; only the identity read is required.
 	scopes := microsoftGranted(strings.Fields(token.Scope))
 	if !scopes["User.Read"] {
-		return "", ToolFailed
+		return "", MicrosoftIdentityPermissionMissing
 	}
 	// Shared read is useful in its own right; it does not count as a
 	// personal mail grant or raise any of the account's levels.
@@ -1084,21 +1084,22 @@ func (l *microsoftLogin) WaitWithPrompt(ctx context.Context, show func(Prompt) e
 	// own account/refresh records, and the MCP library encrypts its native cache.
 	// Only stdin carries the refresh token. Existing published stores are untouched
 	// until Commit's replacement/rollback protocol succeeds.
-	phase = "outlook_login"
+	phase = "outlook_cache_prepare"
 	l.staging = microsoftMCPDir + "/.pending/" + name
 	fd, err := openHomeDir(l.env.Home, true, splitPath(l.staging)...)
 	if err != nil {
-		return "", err
+		return "", MicrosoftSetupFailed
 	}
 	unix.Close(fd)
+	phase = "outlook_adapter"
 	adapter, ok := l.env.Tool("microsoft-native")
 	if !ok {
-		return "", ToolFailed
+		return "", MicrosoftSetupFailed
 	}
 	// The adapter runs with the staging cache's environment; it reads no pin.
 	cmd, ok := microsoftMCPCommand(l.env, l.app, l.staging, l.allowed, microsoftPin{username: address})
 	if !ok {
-		return "", ToolFailed
+		return "", MicrosoftSetupFailed
 	}
 	cmd.Path, cmd.Args = adapter, nil
 	payload, _ := json.Marshal(map[string]string{"client_id": l.app.ClientID, "tenant_id": l.app.TenantID, "refresh_token": token.Refresh})
@@ -1107,22 +1108,39 @@ func (l *microsoftLogin) WaitWithPrompt(ctx context.Context, show func(Prompt) e
 		return "", ctx.Err()
 	}
 	var result struct {
-		Success bool   `json:"success"`
-		Reason  string `json:"reason"`
-		Account struct {
+		Success   bool   `json:"success"`
+		Reason    string `json:"reason"`
+		EntraCode int    `json:"entra_code"`
+		Account   struct {
 			TenantID       string `json:"tenant_id"`
 			LocalAccountID string `json:"local_account_id"`
 			HomeAccountID  string `json:"home_account_id"`
 		} `json:"account"`
 	}
 	if json.Unmarshal(data, &result) != nil {
-		return "", ToolFailed
-	}
-	if result.Reason == "account_mismatch" {
-		return "", AccountMismatch
+		return "", MicrosoftSetupFailed
 	}
 	if err != nil || !result.Success {
-		return "", ToolFailed
+		// The helper's private protocol carries only fixed diagnostics. In
+		// particular a refresh refusal does not mean device-code login failed.
+		switch result.Reason {
+		case "account_mismatch":
+			return "", AccountMismatch
+		case "refresh_failed":
+			phase = "outlook_refresh"
+			switch result.EntraCode {
+			case 65001, 65004, 90094:
+				return "", microsoftConsent(l.app, l.level)
+			case 50020, 50034, 90072:
+				return "", NotInOrganisation
+			}
+		case "missing_scopes":
+			phase = "outlook_refresh_scope"
+			return "", MicrosoftIdentityPermissionMissing
+		case "cache_failed":
+			phase = "outlook_cache"
+		}
+		return "", MicrosoftSetupFailed
 	}
 	// Who signed in is decided by immutable identifiers from the tenant's own
 	// answers: MSAL's account is in the chosen tenant and is the object
@@ -1147,7 +1165,13 @@ func (l *microsoftLogin) WaitWithPrompt(ctx context.Context, show func(Prompt) e
 			ID string `json:"id"`
 		} `json:"accounts"`
 	}
-	if err != nil || json.Unmarshal(data, &accounts) != nil || len(accounts.Accounts) != 1 || accounts.Accounts[0].ID != l.home {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if err != nil || json.Unmarshal(data, &accounts) != nil {
+		return "", MicrosoftSetupFailed
+	}
+	if len(accounts.Accounts) != 1 || accounts.Accounts[0].ID != l.home {
 		return "", AccountMismatch
 	}
 	l.transition("native_cache_ready", pending, slow)

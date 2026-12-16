@@ -49,7 +49,13 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   await assert.rejects(importGrant(request, {networkClient}), /account_mismatch/);
   delete state.tid;
   state.refuse = true;
-  await assert.rejects(importGrant(request, {networkClient}));
+  state.codes = [65001];
+  await assert.rejects(importGrant(request, {networkClient}), {message: 'refresh_failed', reason: 'refresh_failed', entraCode: 65001});
+  // Unrecognized codes and provider error descriptions do not cross the adapter.
+  state.codes = [70008];
+  await assert.rejects(importGrant(request, {networkClient}), error =>
+    error.message === 'refresh_failed' && error.entraCode === undefined);
+  delete state.codes;
   state.refuse = false;
   // The identity read is required; any other permission may be missing.
   state.omitScope = 'User.Read';
@@ -59,6 +65,12 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   await assert.rejects(importGrant(request, {networkClient}));
   state.cancelled = false;
   for (const [name, bytes] of before) assert.equal(await fs.readFile(path.join(directory, name), 'utf8'), bytes, 'failed replacement altered native credentials');
+  const cachePath = process.env.MS365_MCP_TOKEN_CACHE_PATH;
+  const blocked = path.join(root, 'not-a-directory');
+  await fs.writeFile(blocked, 'synthetic file');
+  process.env.MS365_MCP_TOKEN_CACHE_PATH = path.join(blocked, '.token-cache.json');
+  await assert.rejects(importGrant(request, {networkClient}), {message: 'cache_failed', reason: 'cache_failed'});
+  process.env.MS365_MCP_TOKEN_CACHE_PATH = cachePath;
   const manager = new AuthManager({auth: {clientId: client, authority: `https://login.microsoftonline.com/${request.tenant_id}`}, system: {networkClient, loggerOptions: {loggerCallback() {}}}}, scopes, {expectedUsername: request.address}, new DefaultTokenCacheStorage());
   await manager.loadTokenCache();
   state.expectedRefresh = storedRefresh;

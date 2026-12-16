@@ -2,7 +2,7 @@
 // on argv and no native exceptions on stdout/stderr. `verify` answers a fixed
 // state, and with ok the granted scopes, for the stored grant; without arguments a grant is imported
 // and the account MSAL recorded for it is answered by its immutable identifiers.
-import { PinCreateCollision, PinThrottled, importGrant, pinBrowse, pinCreate, pinDownload, pinInventory, pinLibraries, verifyGrant } from './microsoft-native.mjs';
+import { MicrosoftImportError, PinCreateCollision, PinThrottled, importGrant, pinBrowse, pinCreate, pinDownload, pinInventory, pinLibraries, verifyGrant } from './microsoft-native.mjs';
 
 // Request line, READY, then GO and EOF from the daemon. Only then may the
 // child do Graph I/O. DATA precedes exactly the requested number of bytes;
@@ -105,6 +105,9 @@ try {
   const account = await importGrant(request);
   process.stdout.write(JSON.stringify({success: true, account}) + '\n');
 } catch (error) {
-  process.stdout.write(JSON.stringify({success: false, reason: error?.message === 'account_mismatch' ? 'account_mismatch' : 'native_failed'}) + '\n');
+  const reason = error instanceof MicrosoftImportError ? error.reason
+    : error?.message === 'account_mismatch' ? 'account_mismatch' : 'native_failed';
+  const entra_code = error instanceof MicrosoftImportError ? error.entraCode : undefined;
+  process.stdout.write(JSON.stringify({success: false, reason, entra_code}) + '\n');
   process.exitCode = 1;
 }

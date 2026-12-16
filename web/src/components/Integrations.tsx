@@ -2701,6 +2701,29 @@ function FailedStep({
           {restart}
         </>
       );
+    case "microsoft_setup_failed":
+    case "microsoft_identity_permission_missing": {
+      const permission =
+        view.failure === "microsoft_identity_permission_missing";
+      return (
+        <ServiceFailureRow
+          announce="alert"
+          data-testid="integration-microsoft-setup-failed"
+          status="waiting"
+          message={
+            permission
+              ? txt.microsoftIdentityPermissionMissing
+              : txt.microsoftSetupFailed
+          }
+          detail={
+            permission
+              ? txt.microsoftIdentityPermissionNext
+              : txt.microsoftSetupNext
+          }
+          action={restart}
+        />
+      );
+    }
     case "authorization_unavailable":
       return (
         <ServiceFailureRow

@@ -286,6 +286,42 @@ test("DAV endpoints connect independently and renew the right provider without r
   expect(JSON.stringify(list)).not.toContain("dav-password");
 });
 
+test("Microsoft reports that setup failed after sign-in approval", async ({
+  page,
+}) => {
+  await signIn(page);
+  await fixture(page, "action=reset");
+  await tile(page, "microsoft").getByTestId("integration-connect-open").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByTestId("integration-continue").click();
+  await expect(dialog.getByTestId("integration-device-code")).toBeVisible();
+  await page.route("**/api/v1/integrations/login*", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const view = await response.json();
+    if (view.state === "device_code") {
+      view.state = "failed";
+      view.failure = "microsoft_setup_failed";
+      delete view.login_phase;
+      delete view.user_code;
+      delete view.verification_uri;
+      delete view.expires_at;
+    }
+    await route.fulfill({ response, json: view });
+  });
+  const failure = dialog.getByTestId("integration-microsoft-setup-failed");
+  await expect(failure.getByRole("alert")).toContainText(
+    "Microsoft hyväksyi kirjautumisen",
+  );
+  await expect(failure.getByRole("alert")).toContainText(
+    "pyydä Habitatin ylläpitäjää tarkistamaan palvelimen loki",
+  );
+  await expect(
+    failure.getByRole("button", { name: "Aloita alusta" }),
+  ).toBeVisible();
+  await expect(dialog.getByTestId("integration-device-code")).toHaveCount(0);
+});
+
 test("a device code relays to the browser and Microsoft connects with no folder step", async ({
   page,
 }) => {

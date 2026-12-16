@@ -387,6 +387,9 @@ const (
 	// NotInOrganisation is a sign-in by someone without an account in the
 	// chosen organisation, or a guest who has not accepted the invitation.
 	NotInOrganisation Failure = "not_in_organisation"
+	// MicrosoftSetupFailed follows approval but precedes publishing the native account.
+	MicrosoftSetupFailed               Failure = "microsoft_setup_failed"
+	MicrosoftIdentityPermissionMissing Failure = "microsoft_identity_permission_missing"
 )
 
 // ConsentRequired is a tenant that needs its administrator to approve the

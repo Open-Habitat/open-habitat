@@ -520,6 +520,14 @@ const fi = {
     "Kirjautuminen vanheni ennen kuin se valmistui. Mitään ei yhdistetty.",
   authorizationUnavailable: (gen: string) =>
     `${gen} kirjautumissivua ei saatu näkyviin, joten kirjautuminen keskeytettiin. Mitään ei yhdistetty. Yritä hetken päästä uudelleen. Jos sama toistuu, palvelimen ylläpitäjä näkee syyn palvelimen lokista.`,
+  microsoftSetupFailed:
+    "Microsoft hyväksyi kirjautumisen, mutta Habitat ei saanut uutta yhteyttä käyttöön.",
+  microsoftSetupNext:
+    "Yritä uudelleen. Jos sama toistuu, pyydä Habitatin ylläpitäjää tarkistamaan palvelimen loki.",
+  microsoftIdentityPermissionMissing:
+    "Microsoft ei antanut Habitatille lupaa tunnistaa kirjautunutta tiliä. Uutta yhteyttä ei otettu käyttöön.",
+  microsoftIdentityPermissionNext:
+    "Pyydä organisaatiosi Microsoft 365 -ylläpitäjää tarkistamaan, että sovelluksella on lupa lukea kirjautuneen käyttäjän profiili. Kirjaudu sitten uudelleen.",
   redirectRejected: (site: string) =>
     `${site} ei hyväksynyt liitettyä osoitetta. Se voi olla vanhan kirjautumisen osoite. Mitään ei yhdistetty.`,
   accountMismatch: (address: string): ReactNode => (
@@ -1191,6 +1199,14 @@ export const integrationsText = catalog(
     expired: "The sign-in expired before it finished. Nothing was connected.",
     authorizationUnavailable: (gen) =>
       `The ${gen} sign-in page could not be prepared, so the sign-in stopped. Nothing was connected. Try again in a moment. If it happens again, the server's administrator can see the reason in the server log.`,
+    microsoftSetupFailed:
+      "Microsoft approved the sign-in, but Habitat couldn't set up the new connection.",
+    microsoftSetupNext:
+      "Try again. If it happens again, ask your Habitat administrator to check the server log.",
+    microsoftIdentityPermissionMissing:
+      "Microsoft didn't give Habitat permission to identify the signed-in account. The new connection was not activated.",
+    microsoftIdentityPermissionNext:
+      "Ask your Microsoft 365 administrator to check that the app can read the signed-in user's profile, then sign in again.",
     redirectRejected: (site) =>
       `${site} did not accept the pasted address. It may be an old sign-in's address. Nothing was connected.`,
     accountMismatch: (address) => (
