@@ -300,7 +300,8 @@ export function HandoffCard({
           body: JSON.stringify({ action, offer_id: key }),
         },
       );
-      const body = record(await readJSON(response, 10000));
+      // The start reply carries the opening prompt (12000 characters, escaped).
+      const body = record(await readJSON(response, 100000));
       if (
         !mounted.current ||
         last.current.id !== id ||

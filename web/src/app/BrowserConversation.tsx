@@ -1888,6 +1888,12 @@ function BrowserConversationContent({
   // the conversation's end as usual.
   const openedAtOpening = useRef<string>(undefined);
   if (handoffPending && id) openedAtOpening.current = id;
+  // Its opening turn began before this view's first snapshot, so the live
+  // tail is marked as missed until a later native read joins it. That is the
+  // ordinary wait for stored history, not a gap to warn about.
+  const handoffQuiet =
+    handoffPending ||
+    (!!id && openedAtOpening.current === id && !!current?.run_active);
   const handoffIntro =
     !!id &&
     openedAtOpening.current === id &&
@@ -4377,7 +4383,7 @@ function BrowserConversationContent({
             ) : null}
             {!statusStale &&
             !serverUnavailable &&
-            !handoffPending &&
+            !handoffQuiet &&
             visibleMissedEvents ? (
               <WarningBanner
                 data-testid="event-gap"
@@ -4388,7 +4394,7 @@ function BrowserConversationContent({
               </WarningBanner>
             ) : null}
             {events.length &&
-            !handoffPending &&
+            !handoffQuiet &&
             current?.native_history !== "present" ? (
               <p role="status">{txt.eventsBeforeHistory}</p>
             ) : null}

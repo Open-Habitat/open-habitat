@@ -3,7 +3,7 @@ created: 2026-12-16
 updated: 2026-12-16
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@handoff-offer-lifetime-and-opening', '@conversation-switch-visible-flash']
 lane: handoff-opening
@@ -70,7 +70,10 @@ for about 2.8 s; with a slow start the successor was listed under Sinun vuorosi.
   first timeline row under today's separator, the opening with its author line
   and back link, until stored history carries it; no start page, loading notice,
   "Tarkistetaan…" line, event-gap warning or events-before-history line in that
-  state. In the view that opened with it, the opening is a reading intro until
+  state. The event-gap warning also stays quiet through the successor's
+  opening turn in that view: the turn began before the view's first snapshot,
+  so the live tail is marked missed until a later native read joins it. In the
+  view that opened with it, the opening is a reading intro until
   the person writes, so the view stays at its first line instead of following
   the reply; a later visit follows the end as usual.
 - Test: `conversation-handoff.spec.ts` samples every frame from the press to
@@ -78,6 +81,10 @@ for about 2.8 s; with a slow start the successor was listed under Sinun vuorosi.
   title, the opening text and back link, a constant opening position, the card
   height and that the successor was listed under Käynnissä, never Sinun vuorosi.
   Reverting the daemon's running state makes it fail on the rail.
+- Review (Astra, finder) found two defects, both fixed: the start reply was read
+  with a 10 KB cap although it now carries a prompt of up to 12 000 characters,
+  and a claimed but undelivered dispatch left the successor shown as working
+  (now cleared when the switch stops being awaited; Go test added).
 
 ### Decisions for later review
 

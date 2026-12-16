@@ -863,6 +863,13 @@ func (c *ConversationController) handoffFinished(s *conversation, o *handoffAtte
 
 func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoffAttempt, link handoffLink, native nativeSession, began time.Time) {
 	defer c.handoffFinished(s, o, link.To)
+	// The opening's turn either began (agent_start cleared this) or will not
+	// be awaited any longer: an undelivered dispatch must not stay working.
+	defer func() {
+		c.mu.Lock()
+		dest.handoffStarting = false // handoffFinished republishes it
+		c.mu.Unlock()
+	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	ticker := time.NewTicker(700 * time.Millisecond)

@@ -336,3 +336,22 @@ func TestHandoffWakeTransferKeepsOneOwnerAndOriginalTime(t *testing.T) {
 		t.Fatalf("rollback changed the wake: %v", err)
 	}
 }
+
+// A claimed opening whose turn never began (an undelivered or lost dispatch)
+// stops being shown as working once the switch is no longer awaited.
+func TestHandoffUndeliveredSuccessorStopsWorking(t *testing.T) {
+	const from = "11111111-1111-4111-8111-111111111111"
+	const to = "22222222-2222-4222-8222-222222222222"
+	c := &ConversationController{home: t.TempDir(), closed: true}
+	o := &handoffAttempt{handoffOffer: handoffOffer{Key: "33333333-3333-4333-8333-333333333333"}, starting: true, claimed: true}
+	source := &conversation{id: from, handoff: o}
+	dest := &conversation{id: to, handoffStarting: true}
+	c.sessions = map[string]*conversation{from: source, to: dest}
+	if !dest.shownActive() {
+		t.Fatal("a successor waiting for its opening is shown working")
+	}
+	c.finishHandoff(source, dest, o, handoffLink{From: from, To: to, Key: o.Key}, nativeSession{}, time.Now())
+	if dest.shownActive() || source.handoff != nil {
+		t.Fatalf("still working after the switch ended: starting=%v", dest.handoffStarting)
+	}
+}
