@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 lane: agent-read-state
-preparation: pending
+preparation: ready
 ---
 
 # Let the agent know what the person has read
