@@ -1,0 +1,40 @@
+---
+created: 2026-12-16
+updated: 2026-12-16
+type: improvement
+reporter: jari
+status: open
+priority: normal
+lane: rail-open-questions
+preparation: ready
+---
+
+# Open questions should keep a conversation in Sinun vuorosi
+
+_Source: chat_
+
+## Description
+
+The agent guide shipped to every Habitat agent (`internal/daemon/host-context.md`, section "The rail") says:
+
+> When you ask, offer or report something for the person to read, raise it before your final reply … Reminding about an older open question is not a new ask. Don't repeat open questions in every update.
+
+In practice this leaves a conversation in **Käynnissä** (workers running) or **Hiljaiset** while the person is the one holding things up. A maintainer's conductor conversation had several decisions waiting for him. The agent kept reporting progress and correctly followed the guide, so the conversation stayed in Käynnissä, and he only noticed when he opened it by chance. His comment: it should have been raised to Sinun vuorosi, since there are open questions it wants answered.
+
+The rule exists to stop an agent from raising the conversation on every turn just because it repeats an old question. Both concerns are real.
+
+Expected: a conversation goes to **Sinun vuorosi** whenever something waits for the person, including a question asked earlier and still unanswered. This also holds while workers run. It does not bounce back up after the person has deliberately set it aside (Ei nyt), and it does not rise on a turn where nothing waits for them.
+
+## Corner cases to settle
+
+- Workers run, and an older question is still unanswered.
+- The person answered only part of the questions.
+- The person pressed **Ei nyt** and the agent then reports again with the same open question.
+- A wake or scheduled turn reports back while a question is still pending.
+- The question was implicit ("Teenkö?") versus explicit.
+- The person moves on to another topic without answering. Is the old question still waiting?
+- A multiplayer conversation where a participant, not the person, has an open question.
+- An agent that repeats the question list every turn: is the rise noise?
+- Quiet by request ("Hiljaiset"): the person asked to be left alone.
+
+Decide whether this is guide text only, or needs a durable "waiting for the person" marker that the agent sets and clears, so that the rail does not rely on each turn's judgement.
