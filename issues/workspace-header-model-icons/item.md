@@ -1,6 +1,6 @@
 ---
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-16
 type: feature
 reporter: jari
 status: testing
@@ -19,3 +19,9 @@ Build the workspace header actions and the model icons Jari chose in `proto-work
 - The model tile, the conversation's model chip, the model picker rows and the New conversation button show the Kehys icon for every model in the catalog, with the tier polygon and thinking stroke derived from catalog data (no per-model hand table where the catalog can say it); a model without a tier gets the round's circle. Icons are original glyphs, not provider logos; colours from tokens.
 - The Moninpeli button is placed as in Sarake; until `multiplayer-own-conversation-kind` lands it does what today's multiplayer entry does (or is hidden where multiplayer is off).
 - Storybook stories for the icon matrix and the header; touched browser specs green; full web unit suite green.
+
+## Comments
+
+### 2026-12-16T06:16:04Z · @agent-4gb1nn
+
+Jari's request to use the providers' real logos (provider-logos-in-model-icons) revisits this issue's done criterion 'original glyphs, not provider logos'. The tier frame and thinking stroke are not affected in the recommended direction (Rinnalla). The provider picture is what would change, and the providers' brand terms require permission first.
