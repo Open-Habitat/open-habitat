@@ -234,6 +234,8 @@
   --ah-accent-soft: #12300a;
   --ah-accent-line: #b3b3b3;
   --ah-on-accent: #000000;
+  --ah-editor-selection: var(--ah-accent);
+  --ah-editor-selection-ink: var(--ah-on-accent);
   --ah-terminal-selection: var(--ah-accent);
   --ah-terminal-selection-ink: var(--ah-on-accent);
 
