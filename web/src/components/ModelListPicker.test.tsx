@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ModelListPicker } from "./ModelListPicker";
 import type { ModelChoice } from "./ModelPicker";
+import { modelRoutes } from "./modelRoutes";
 
 // The catalog's order is Pi's, not the settings order the list follows.
 const models: ModelChoice[] = [
@@ -130,7 +131,7 @@ describe("one-list model picker", () => {
     },
   );
 
-  it("offers new connections but not existing-only routes when nothing is connected", () => {
+  it("offers the Google AI Ultra connection when nothing is connected", () => {
     picker({
       models: models.filter((m) => m.provider === "claude-bridge"),
     });
@@ -142,10 +143,21 @@ describe("one-list model picker", () => {
     expect(links).toEqual([
       "model-connect-openai-codex",
       "model-connect-claude-bridge",
+      "model-connect-google-ai-ultra",
       "model-connect-openai",
       "model-connect-anthropic",
       "model-connect-deepseek",
       "model-connect-google",
     ]);
+  });
+
+  it("does not offer an existing-only route as a new connection", () => {
+    picker({
+      models: [],
+      routes: modelRoutes.map((r) =>
+        r.provider === "google-ai-ultra" ? { ...r, existingOnly: true } : r,
+      ),
+    });
+    expect(screen.queryByTestId("model-connect-google-ai-ultra")).toBeNull();
   });
 });

@@ -183,6 +183,7 @@ import { clearOutboxes } from "./outbox";
 import type { Creation } from "./PendingConversation";
 import { type Choice, loadPiModels, PiModelSelector } from "./PiModelSelector";
 import { PiModelsProvider } from "./PiModels";
+import type { PiOnboardingSignIn } from "./PiOnboarding";
 import {
   type AccountProfile,
   accountSession,
@@ -727,16 +728,19 @@ export function App() {
     dispatch(authenticationRequired());
   }, [clearPerson, dispatch]);
   // Settings focuses its heading on mount; a return from its Pi sign-in puts
-  // focus on the row that now shows the result: Claude's row when Claude
-  // signed in, otherwise the OpenAI row's button that opened the flow.
-  // Claude's own button stays disabled until its state is read, so its row
-  // takes the focus.
-  const piSignInFocus = useRef<"openai" | "claude">(undefined);
+  // focus on the row that now shows the result, or the ChatGPT button
+  // that opened the flow. A provider's own button can still be disabled
+  // while Settings reads its sign-in state, so focus its row instead.
+  const piSignInFocus = useRef<"openai" | PiOnboardingSignIn>(undefined);
   useEffect(() => {
     if (!piSignInFocus.current || piSignInOpen) return;
     const row = piSignInFocus.current;
     piSignInFocus.current = undefined;
-    const target = row === "claude" ? "claude-sign-in" : "pi-sign-in";
+    const target = {
+      openai: "pi-sign-in",
+      claude: "claude-sign-in",
+      "google-ai": "google-sign-in",
+    }[row];
     const focus = () => {
       const control = document.querySelector<HTMLElement>(
         `[data-settings-page="tekoaly"] [data-testid="${target}"]`,
@@ -2875,7 +2879,7 @@ export function App() {
   // A forced Pi sign-in returns to the view that opened it, whether it
   // finished or the person went back: the settings section with focus on the
   // signed-in provider's row, or the conversation whose model sign-in failed.
-  const returnFromPiSignIn = (signedIn?: "claude") => {
+  const returnFromPiSignIn = (signedIn?: PiOnboardingSignIn) => {
     const conversation = new URLSearchParams(location.search).get(
       "conversation",
     );
@@ -2883,7 +2887,7 @@ export function App() {
       isSettingsRoute(location.pathname) &&
       settingsSection(location.pathname) !== undefined
     ) {
-      piSignInFocus.current = signedIn === "claude" ? "claude" : "openai";
+      piSignInFocus.current = signedIn ?? "openai";
       navigate(location.pathname, { replace: true });
     } else
       navigate(

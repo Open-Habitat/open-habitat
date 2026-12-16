@@ -57,7 +57,6 @@ export const modelRoutes: readonly LegacyRoute[] = [
     mark: "Gu",
     tone: 3,
     settingsRow: "google-ai",
-    existingOnly: true,
   },
   {
     provider: "openai",

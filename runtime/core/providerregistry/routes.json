@@ -1,7 +1,7 @@
 [
   {"provider":"openai-codex","service":"chatgpt","payment":"subscription","region":"world","us_service":true},
   {"provider":"claude-bridge","service":"claude","payment":"subscription","region":"world","us_service":true},
-  {"provider":"google-ai-ultra","service":"gemini","payment":"subscription","region":"world","us_service":true,"existing_only":true},
+  {"provider":"google-ai-ultra","service":"gemini","payment":"subscription","region":"world","us_service":true},
   {"provider":"kimi-coding","service":"kimi-code","payment":"subscription_key","region":"mainland-china","key_shape":"kimi-code","host":"api.kimi.com","header":"Authorization","interactive_only":true},
   {"provider":"zai","service":"glm-coding-plan","payment":"subscription_key","region":"world","key_shape":"glm","host":"api.z.ai","header":"Authorization"},
   {"provider":"zai-coding-cn","service":"glm-coding-plan","payment":"subscription_key","region":"mainland-china","key_shape":"glm","host":"open.bigmodel.cn","header":"Authorization"},

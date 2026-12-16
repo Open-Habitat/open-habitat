@@ -931,26 +931,18 @@ test.describe("credential settings", () => {
     },
   );
 
-  test("@account-settings an existing Google AI Ultra sign-in can finish and brings the Gemini models", async ({
+  test("@account-settings a new Google AI Ultra sign-in brings the Gemini models", async ({
     page,
   }) => {
     await login(page);
     await settings(page);
     await expect(page.getByTestId("ai-quick-gemini")).toBeVisible();
-    await expect(page.getByTestId("google-sign-in")).toHaveCount(0);
     await page.goto("/settings/ai#google-ai");
-    await expect(page.getByTestId("ai-google-not-offered")).toBeFocused();
-    await expect(page.getByTestId("google-sign-in-start")).toHaveCount(0);
-    // Start through the existing native endpoint, as a session already
-    // signing in before the new Settings layout would have done.
-    const { csrf } = await (await page.request.get("/auth/session")).json();
-    const started = await page.request.post("/api/v1/pi/google-login", {
-      headers: { Origin: hostOrigin, "X-Agent-Host-CSRF": csrf },
-    });
-    expect(started.ok()).toBeTruthy();
-    await page.reload();
     const row = page.getByTestId("google-sign-in");
-    await expect(row).toBeVisible();
+    await expect(row).toBeFocused();
+    await expect(row).toContainText("Googlen kokeilu kestää 9.1.2027 asti.");
+    await expect(row).toContainText("maksuttomien palvelujen dataehtoihin");
+    await row.getByTestId("google-sign-in-start").click();
     const link = page
       .getByRole("link")
       .and(page.getByTestId("google-sign-in-link"));

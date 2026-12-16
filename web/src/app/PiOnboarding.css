@@ -12,6 +12,7 @@
   gap: var(--ah-s4);
 }
 .ah-claude-onboarding,
+.ah-google-onboarding,
 .ah-key-embedded {
   display: grid;
   gap: var(--ah-s3);

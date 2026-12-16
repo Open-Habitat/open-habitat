@@ -41,13 +41,14 @@ const path = "/api/v1/pi/google-login";
 const redirected =
   /^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/oauth2callback\?\S{8,2000}$/;
 
-/** Settings › Tekoäly: sign in with a Google AI Ultra plan through Pi's own
+/** Sign in with a Google AI Ultra plan through Pi's own
  * sign-in. The server cannot receive Google's redirect in the person's
  * browser, so they paste the address it ends on. */
 export function GoogleSignIn({
   csrf,
   onSignedIn,
   window: inWindow,
+  onboarding = false,
   refused = false,
   existingOnly = false,
   settingsDetails,
@@ -59,6 +60,7 @@ export function GoogleSignIn({
    * asked to sign in again by opening it, so the attempt starts at once,
    * and Peruuta ends it and closes the window. */
   window?: { onCancel: () => void };
+  onboarding?: boolean;
   /** Google refused the stored sign-in (the snapshot's ai_refused). */
   refused?: boolean;
   existingOnly?: boolean;
@@ -307,7 +309,7 @@ export function GoogleSignIn({
           </p>
         ) : null}
         <div className="ah-sign-in-window-foot">
-          <p className="ah-sign-in-hint">{txt.terms}</p>
+          <p className="ah-sign-in-hint">{txt.terms()}</p>
           <ControlButton
             data-testid="sign-in-cancel"
             size="row"
@@ -350,13 +352,13 @@ export function GoogleSignIn({
     <section
       data-testid="google-sign-in"
       aria-label={txt.subscription}
-      className="s-row s-marked"
-      data-settings-row="google-ai"
-      tabIndex={-1}
+      className={onboarding ? "ah-google-onboarding" : "s-row s-marked"}
+      data-settings-row={onboarding ? undefined : "google-ai"}
+      tabIndex={onboarding ? undefined : -1}
     >
-      <ProviderMark provider="google" size={36} />
+      {!onboarding && <ProviderMark provider="google" size={36} />}
       <div className="s-lbl">
-        <strong>{txt.subscription}</strong>
+        {!onboarding && <strong>{txt.subscription}</strong>}
         <span
           className="s-desc"
           role="status"
@@ -373,7 +375,7 @@ export function GoogleSignIn({
                   ? txt.pending
                   : txt.signedOut}
         </span>
-        <span className="s-desc">{txt.terms}</span>
+        <span className="s-desc">{txt.terms()}</span>
         {settingsDetails}
       </div>
       <div className="s-val">

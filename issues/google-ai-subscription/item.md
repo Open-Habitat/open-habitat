@@ -1,6 +1,6 @@
 ---
 created: 2026-12-05
-updated: 2026-12-10
+updated: 2026-12-16
 type: feature
 status: done
 priority: normal
@@ -36,3 +36,7 @@ Support using personal Google AI subscriptions in Habitat, with Ultra as the fir
 ### 2026-12-10T10:42:53Z · @agent
 
 Implemented in the series ending with the Google plan sign-in review fixes; result.md has the verification, what was not verified and the decisions. Waiting for the maintainer's own real Ultra sign-in.
+
+### 2026-12-16T10:53:59Z · @agent
+
+The provider registry now offers new connections via Pi’s built-in Google AI Ultra sign-in again. See `ai-provider-registry` for the official pilot terms, remote sign-in evidence and the January 9, 2027 deadline. No live Google account was connected in automated checks.

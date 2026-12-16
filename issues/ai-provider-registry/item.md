@@ -1,6 +1,6 @@
 ---
 created: 2026-11-24
-updated: 2026-12-12
+updated: 2026-12-16
 type: feature
 reporter: Jari
 status: done
@@ -104,3 +104,17 @@ Jari 29.11.2026 (2): he did not like round 1. Redo as separate prototypes, one s
 ### 2026-12-12T07:48:37Z · @jari
 
 (via conductor) 12.12.2026: build the registry now, alongside the onboarding prototype (proto-onboarding-model-world). Cut into landings: (1) registry and daemon/CLI/contract credentials for every registered key route with its region, (2) Settings › Tekoäly as Pikavalinnat, (3) the model picker's routes, (4) onboarding once the prototype direction is chosen.
+
+## Comments
+
+### 2026-12-16T10:53:59Z · @agent
+
+Google's [9 December 2026 announcement](https://blog.google/innovation-and-ai/technology/developers-tools/google-ai-ultra-eligible-coding-agents/) lists “Amp, fx from Vercel, Hermes Agent, omp, OpenClaw, OpenCode, and Pi”, with a “separate monthly allowance” and a pilot “through January 9, 2027”. This is for the personal Gmail account of the individual subscriber or paying family plan manager, not shared family access, Pro/Plus or Workspace. It does not authorize Gemini CLI or Antigravity credential reuse.
+
+The [Google AI Studio guide](https://aistudio.google.com/docs/google-ai-plan-in-other-apps) applies the “Gemini API Additional Terms of Service for Unpaid Services”: prompts, code context, tool calls and responses may be logged and used to improve Google's products and models. For SSH hosts, cloud devboxes and containers, “Google binds each connection session to the machine where you start setup”. The guide permits starting on that remote machine and pasting the final loopback callback into the remote tool. Habitat starts Pi's built-in `google-ai-ultra` flow as the person on that host; it does not share a subscription between users, move credential files, or proxy inference.
+
+This supersedes the earlier existing-only decision for Pi's official route during the pilot. The registry now offers it in AI settings, onboarding and the empty model picker. The sign-in describes the pilot deadline and the data terms before the person connects. Google has not promised an extension.
+
+### 2026-12-16T10:57:59Z · @agent
+
+The pilot guide points to the Unpaid Services data terms; the [linked Gemini API terms](https://aistudio.google.com/docs/terms#data-use-unpaid) also say the Paid Services data-use provisions apply in the EEA, Switzerland and the UK. Habitat attributes the disclosure to the pilot guide rather than claiming the same data treatment in every region.

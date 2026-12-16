@@ -311,6 +311,7 @@ test("@model-picker-one-list one list with nothing connected offers the ways to 
     [
       "openai-codex",
       "claude-bridge",
+      "google-ai-ultra",
       "kimi-coding",
       "zai",
       "minimax",
@@ -336,8 +337,9 @@ test("@model-picker-one-list one list with nothing connected offers the ways to 
     "href",
     "/settings/ai#api-keys",
   );
-  await menu.getByTestId("model-connect-claude-bridge").click();
-  await expect(page).toHaveURL(/\/settings\/ai#claude$/);
+  await menu.getByTestId("model-connect-google-ai-ultra").click();
+  await expect(page).toHaveURL(/\/settings\/ai#google-ai$/);
+  await expect(page.getByTestId("google-sign-in")).toBeFocused();
 });
 
 test("@model-picker-one-list a retired off choice still uses one model list", async ({

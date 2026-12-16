@@ -24,6 +24,7 @@ import {
 } from "../components/PiDeviceSignIn";
 import { Button } from "../components/Primitives";
 import { ClaudeSignIn } from "./ClaudeSignIn";
+import { GoogleSignIn } from "./GoogleSignIn";
 import type { AIOffer } from "./onboardingConfig";
 import { type KeyProvider, PiCredentials } from "./PiCredentials";
 import { type Attempt, piAttempt, piStatus, sessionCSRF } from "./pi";
@@ -57,6 +58,8 @@ const keyProvider: Partial<Record<AIOption, KeyProvider>> = {
   deepseek: "deepseek",
 };
 
+export type PiOnboardingSignIn = "claude" | "google-ai";
+
 export function PiOnboarding({
   offer = "all",
   aiSettings,
@@ -74,9 +77,8 @@ export function PiOnboarding({
   offer?: AIOffer | null;
   aiSettings?: ServerAIView;
   onRetryOffer?: () => void;
-  /** `claude` when the Claude row signed in; otherwise the ChatGPT sign-in
-   * or a status read made Pi usable. */
-  onUsable: (signedIn?: "claude") => void;
+  /** The Settings row to return to when a provider other than ChatGPT signed in. */
+  onUsable: (signedIn?: PiOnboardingSignIn) => void;
   onLogin: () => void;
   onLogout: () => Promise<void>;
   onBack?: () => void;
@@ -491,6 +493,14 @@ export function PiOnboarding({
                     <ClaudeSignIn
                       csrf={bound.current}
                       onSignedIn={() => onUsable("claude")}
+                      onboarding
+                    />
+                  );
+                if (o.id === "google-ai-ultra")
+                  return (
+                    <GoogleSignIn
+                      csrf={bound.current}
+                      onSignedIn={() => onUsable("google-ai")}
                       onboarding
                     />
                   );

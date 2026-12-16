@@ -744,7 +744,7 @@ function Subscriptions({
           {google && (
             <GoogleSignIn
               csrf={unavailable(server, google) ? undefined : csrf}
-              existingOnly
+              existingOnly={!canOffer(google)}
               missingNotice={
                 showMissingGoogle && (
                   <p

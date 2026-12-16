@@ -56,7 +56,7 @@
       }
     },
     "offer": {"anyOf": [{"enum": ["all", "site_key"]}, {"$ref": "#/$defs/suggested_route"}]},
-    "suggested_route": {"enum": ["openai-codex", "claude-bridge", "zai", "zai-coding-cn", "minimax", "minimax-cn", "openai", "anthropic", "deepseek", "google", "xai", "moonshotai", "moonshotai-cn"]},
+    "suggested_route": {"enum": ["openai-codex", "claude-bridge", "google-ai-ultra", "zai", "zai-coding-cn", "minimax", "minimax-cn", "openai", "anthropic", "deepseek", "google", "xai", "moonshotai", "moonshotai-cn"]},
     "key_provider": {"description": "API-key route ID. Regional variants have their own ID, not an independently settable region.", "enum": ["openai", "anthropic", "deepseek", "google", "xai", "moonshotai", "moonshotai-cn"]},
     "site_key": {
       "description": "The stored site AI key as it is ever read back; present exactly while one is stored.",

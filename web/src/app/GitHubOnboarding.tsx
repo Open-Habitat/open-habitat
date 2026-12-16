@@ -42,7 +42,7 @@ import {
   routeIntegrations,
   type SiteOnboarding,
 } from "./onboardingConfig";
-import { PiOnboarding } from "./PiOnboarding";
+import { PiOnboarding, type PiOnboardingSignIn } from "./PiOnboarding";
 import { accountSession, piStatus, sessionCSRF } from "./pi";
 
 const txt = liveText(githubOnboardingText);
@@ -88,8 +88,7 @@ export function GitHubOnboarding({
   clones,
   onNoteConversation,
 }: {
-  /** `claude` when Pi's Claude row signed in (see PiOnboarding). */
-  onUsable: (signedIn?: "claude") => void;
+  onUsable: (signedIn?: PiOnboardingSignIn) => void;
   /** A forced sign-in's way back to the view that opened it. */
   onReturn?: () => void;
   /** The route's last step asked for the note conversation: the app opens
@@ -143,10 +142,10 @@ export function GitHubOnboarding({
   // Wait for the language choice before opening the note.
   const instructionsKnown =
     skipChooser || prefsSession === null || (!!prefsSession && prefs.loaded);
-  const pendingFinish = useRef<{ signedIn?: "claude" }>(undefined);
+  const pendingFinish = useRef<{ signedIn?: PiOnboardingSignIn }>(undefined);
   const [instructionsOutcome, setInstructionsOutcome] =
     useState<InstructionsOutcome>();
-  const signedInWith = useRef<"claude">(undefined);
+  const signedInWith = useRef<PiOnboardingSignIn>(undefined);
   // This session's integration catalog: undefined until read, null when it
   // could not be read. The site's integrations whose provider it has ready
   // are steps; without it, none is.
@@ -496,7 +495,7 @@ export function GitHubOnboarding({
   // person's own state, so later loads go straight to the workspaces.
   const seeded = !skipChooser && site?.ai_key_seeded === true;
   // Usable Pi ends the AI step; the note follows it when it is on the route.
-  const finish = (signedIn?: "claude") => {
+  const finish = (signedIn?: PiOnboardingSignIn) => {
     if (!instructionsKnown) {
       pendingFinish.current = { signedIn };
       return;
@@ -508,7 +507,7 @@ export function GitHubOnboarding({
     }
     finishRoute(signedIn);
   };
-  const finishRoute = (signedIn?: "claude") => {
+  const finishRoute = (signedIn?: PiOnboardingSignIn) => {
     const csrf = bound.current;
     if (!seeded || !csrf) return onUsable(signedIn);
     // A lost or refused mark shows the route again on the next load. A

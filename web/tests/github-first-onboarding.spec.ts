@@ -44,6 +44,25 @@ async function login(page: import("@playwright/test").Page) {
     page.getByRole("heading").and(page.getByTestId("repository-chooser-title")),
   ).toBeVisible();
 }
+test("@github-first Google AI Ultra opens Pi's Google sign-in in the AI step", async ({
+  page,
+}) => {
+  await page.request.get("/fixture/scenario?value=pi-onboarding");
+  await page.request.get("/fixture/pi-state?value=missing");
+  await login(page);
+  await page.getByTestId("repository-proceed").click();
+  const option = page.getByTestId("ai-option-google-ai-ultra");
+  const choose = option.getByTestId("ai-option-google-ai-ultra-choose");
+  await expect(choose).toContainText("Google AI Ultra");
+  await choose.click();
+  await expect(option).toContainText("Googlen kokeilu kestää 9.1.2027 asti.");
+  await option.getByTestId("google-sign-in-start").click();
+  await expect(option.getByTestId("google-sign-in-link")).toHaveAttribute(
+    "href",
+    /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/,
+  );
+});
+
 test("@github-first empty repository survives reload as a workspace", async ({
   page,
 }) => {

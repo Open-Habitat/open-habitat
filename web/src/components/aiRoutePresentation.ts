@@ -20,7 +20,9 @@ const services: Record<string, [string, string, string]> = {
 };
 
 export const routePresentation = (r: RegisteredModelRoute) =>
-  services[r.service] ?? [r.service, r.service.slice(0, 2), r.service];
+  r.provider === "google-ai-ultra"
+    ? ["Google AI Ultra", "G", "Google"]
+    : (services[r.service] ?? [r.service, r.service.slice(0, 2), r.service]);
 export const accountRegion = (r: RegisteredModelRoute) => t.endpoints[r.region];
 const connectionText = liveText(aiConnectionsText);
 export const accountRegionAndPlan = (r: RegisteredModelRoute) =>
