@@ -222,7 +222,8 @@ describe("agent resources", () => {
         accounts: [
           {
             provider: "dropbox",
-            address: ms,
+            address: "dbid:Synthetic_Account",
+            email: ms,
             level: "app_folder",
             checked_at: checked,
             services: [{ id: "dropbox", state: "ok", access: "full" }],
@@ -232,7 +233,7 @@ describe("agent resources", () => {
       [
         {
           provider: "dropbox",
-          address: ms,
+          address: "dbid:Synthetic_Account",
           service: "dropbox",
           directory: `~/cloud/dropbox-app-folder/${ms}`,
         },
@@ -241,6 +242,7 @@ describe("agent resources", () => {
       undefined,
     );
     const dropbox = r.sources[0];
+    expect(dropbox.who).toBe(ms);
     expect(dropbox.hidden.map((h) => h.id)).toEqual(["dropbox"]);
     expect(dropbox.verbs[0]).toMatchObject({
       yes: true,

@@ -435,7 +435,7 @@ it("polls only its own provider's sign-in while another first sync runs", async 
           expires_at: "2099-01-01T00:00:00Z",
         }
       : state === "completed"
-        ? { address: "person@example.test" }
+        ? { address: "dbid:Synthetic_Account", email: "person@example.test" }
         : {}),
   });
   vi.stubGlobal(
@@ -489,6 +489,7 @@ it("polls only its own provider's sign-in while another first sync runs", async 
     { timeout: 4000 },
   );
   expect(done.textContent).toContain("person@example.test");
+  expect(done.textContent).not.toContain("dbid:Synthetic_Account");
   // The page's one unscoped read resumes a sign-in after a reload; every
   // poll of the open dialog names its provider.
   expect(reads.slice(1).length).toBeGreaterThan(0);

@@ -113,10 +113,13 @@ type Service struct {
 }
 
 type Account struct {
-	Provider  Provider  `json:"provider"`
-	Address   string    `json:"address"`
-	Services  []Service `json:"services"`
-	CheckedAt string    `json:"checked_at"`
+	Provider Provider `json:"provider"`
+	Address  string   `json:"address"`
+	// Email labels a Dropbox connection; Address is its stable account ID.
+	Email           string    `json:"email,omitempty"`
+	IdentityPending bool      `json:"identity_pending,omitempty"`
+	Services        []Service `json:"services"`
+	CheckedAt       string    `json:"checked_at"`
 	// AppleID is set when the account's stored server is Apple's
 	// (apple_linux.go): the page shows it in that Apple ID's card.
 	AppleID string `json:"apple_id,omitempty"`
@@ -785,6 +788,7 @@ func (c *Catalog) Start(ctx context.Context) {
 			c.log.Info("integration_config_migration", "provider", string(Microsoft), "outcome", "deferred", "change", "connection_name", "reason", reason)
 		}
 	}
+	c.migrateDropbox(ctx)
 	c.reconcile()
 	queue := c.interruptedQueue()
 	c.write.Unlock()
@@ -1212,6 +1216,10 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 		}
 	}
 	out := Account{Provider: e.Provider(), Address: catalogAddress(e.Provider(), address), Services: services, CheckedAt: c.now().UTC().Format(time.RFC3339), Grant: grant}
+	if _, ok := e.(*dropbox); ok {
+		out.Email = dropboxDisplayEmail(c.env, address)
+		out.IdentityPending = !validDropboxID(address)
+	}
 	if e.Provider() == Microsoft {
 		if out.TenantID = microsoftTenantOf(address); out.TenantID != "" {
 			out.Organisation = c.env.microsoftTable().label(out.TenantID)
@@ -1285,6 +1293,11 @@ func skillAccounts(env Env, accounts []listed) []SkillAccount {
 	for _, a := range accounts {
 		s := a.entry.Skill(env, a.address)
 		s.Provider, s.Address = a.entry.Provider(), catalogAddress(a.entry.Provider(), a.address)
+		if a.entry.Provider() == Dropbox {
+			if email := dropboxDisplayEmail(env, a.address); email != "" {
+				s.Address = email
+			}
+		}
 		out = append(out, s)
 	}
 	return out

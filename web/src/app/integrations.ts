@@ -158,6 +158,10 @@ export type SyncFailure =
 export type Account = {
   provider: ProviderId;
   address: string;
+  /** Dropbox's display email. The address is its stable connection key. */
+  email?: string;
+  /** Dropbox's legacy grant has not yet been bound to an account ID. */
+  identity_pending?: true;
   services: Service[];
   checked_at: string;
   /** Set when the account's stored server is Apple's iCloud: the Apple ID
@@ -241,6 +245,7 @@ export type LoginView<P extends ProviderId | "github" = ProviderId> = {
   attempt_id?: string;
   provider?: P;
   address?: string;
+  email?: string;
   /** Microsoft: the organisation the attempt signs in at. */
   tenant_id?: string;
   relogin?: boolean;

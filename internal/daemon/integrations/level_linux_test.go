@@ -118,23 +118,23 @@ func TestDropboxReadLevelMirrorsOneWay(t *testing.T) {
 	waitLoginWorker(t, c)
 
 	mirrors, _ := os.ReadFile(filepath.Join(env.Home, "mirrors"))
-	if !strings.Contains(string(mirrors), "dropbox: "+filepath.Join(env.Home, "cloud/dropbox", email)) {
+	if !strings.Contains(string(mirrors), "dropbox: "+filepath.Join(env.Home, "cloud/dropbox", testDropboxID)) {
 		t.Fatalf("no initial mirror: %q", mirrors)
 	}
 	if _, err := os.Stat(filepath.Join(env.Home, "resyncs")); err == nil {
 		t.Fatal("a read grant ran bisync")
 	}
-	cmd, ok := d.SyncCommand(env, email)
-	if script := strings.Join(cmd.Args, " "); !ok || strings.Contains(script, "'bisync'") || !strings.Contains(script, "'sync' 'dropbox:'") || !c.sync.supervised(key{Dropbox, email}) {
+	cmd, ok := d.SyncCommand(env, testDropboxID)
+	if script := strings.Join(cmd.Args, " "); !ok || strings.Contains(script, "'bisync'") || !strings.Contains(script, "'sync' 'dropbox:'") || !c.sync.supervised(key{Dropbox, testDropboxID}) {
 		t.Fatal("mirror not supervised:", script)
 	}
 	_, list, _ = call(t, h, "GET", ListPath, "", nil)
 	account := list["accounts"].([]any)[0].(map[string]any)
 	service := account["services"].([]any)[0].(map[string]any)
-	if account["level"] != "read" || service["access"] != "read" || service["directory"] != "~/cloud/dropbox/"+email || service["last_synced_at"] == nil {
+	if account["level"] != "read" || service["access"] != "read" || service["directory"] != "~/cloud/dropbox/"+testDropboxID || service["last_synced_at"] == nil {
 		t.Fatal(account)
 	}
-	if s := d.Skill(env, email); !s.Mirrored || s.Synced || !strings.Contains(s.Body, "one-way mirror") {
+	if s := d.Skill(env, testDropboxID); !s.Mirrored || s.Synced || !strings.Contains(s.Body, "one-way mirror") {
 		t.Fatal(s.Body)
 	}
 }
@@ -153,27 +153,27 @@ func TestDropboxLevelChangeSyncsBothWaysOnceAndRevokes(t *testing.T) {
 	if _, err := dropboxSignIn(t, d, env, "", LevelFull); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.ChooseFolders(context.Background(), env, email, []string{"all"}); err != nil {
+	if err := d.ChooseFolders(context.Background(), env, testDropboxID, []string{"all"}); err != nil {
 		t.Fatal(err)
 	}
-	work := filepath.Join(env.Home, dropboxWork(email))
-	full := dropboxConfig(t, env, email)
+	work := filepath.Join(env.Home, dropboxWork(testDropboxID))
+	full := dropboxConfig(t, env, testDropboxID)
 
 	scope = dropboxReadScopes
 	os.WriteFile(filepath.Join(env.Home, "pass-fail"), nil, 0600)
 	dropboxRevoked.Store("")
-	if _, err := dropboxSignIn(t, d, env, email, LevelRead); !errors.Is(err, FinalSyncFailed) {
+	if _, err := dropboxSignIn(t, d, env, testDropboxID, LevelRead); !errors.Is(err, FinalSyncFailed) {
 		t.Fatal(err)
 	}
-	if dropboxConfig(t, env, email) != full || dropboxRevoked.Load() != "refresh-2" {
+	if dropboxConfig(t, env, testDropboxID) != full || dropboxRevoked.Load() != "refresh-2" {
 		t.Fatal("refused change kept the new grant or lost the old", dropboxRevoked.Load())
 	}
-	if _, ok := d.SyncCommand(env, email); !ok {
+	if _, ok := d.SyncCommand(env, testDropboxID); !ok {
 		t.Fatal("refused change stopped the two-way sync")
 	}
 
 	os.Remove(filepath.Join(env.Home, "pass-fail"))
-	if _, err := dropboxSignIn(t, d, env, email, LevelRead); err != nil {
+	if _, err := dropboxSignIn(t, d, env, testDropboxID, LevelRead); err != nil {
 		t.Fatal(err)
 	}
 	passes, _ := os.ReadFile(filepath.Join(env.Home, "passes"))
@@ -183,20 +183,20 @@ func TestDropboxLevelChangeSyncsBothWaysOnceAndRevokes(t *testing.T) {
 	if names, _ := os.ReadDir(work); len(names) != 0 {
 		t.Fatal("two-way listings outlived the change", names)
 	}
-	if config := dropboxConfig(t, env, email); !strings.Contains(config, `"refresh_token":"refresh-3"`) || !strings.Contains(config, grantKey+" = "+dropboxReadScopes+"\n") {
+	if config := dropboxConfig(t, env, testDropboxID); !strings.Contains(config, `"refresh_token":"refresh-3"`) || !strings.Contains(config, grantKey+" = "+dropboxReadScopes+"\n") {
 		t.Fatal(config)
 	}
-	if _, ok := d.SyncCommand(env, email); ok {
+	if _, ok := d.SyncCommand(env, testDropboxID); ok {
 		t.Fatal("the mirror started before the person chose it")
 	}
-	if err := d.ChooseFolders(context.Background(), env, email, []string{"all"}); err != nil {
+	if err := d.ChooseFolders(context.Background(), env, testDropboxID, []string{"all"}); err != nil {
 		t.Fatal(err)
 	}
-	if cmd, ok := d.SyncCommand(env, email); !ok || strings.Contains(strings.Join(cmd.Args, " "), "'bisync'") {
+	if cmd, ok := d.SyncCommand(env, testDropboxID); !ok || strings.Contains(strings.Join(cmd.Args, " "), "'bisync'") {
 		t.Fatal("read level kept syncing both ways")
 	}
 	// A renewal without a level keeps the account's own.
-	l, err := dropboxSignIn(t, d, env, email, "")
+	l, err := dropboxSignIn(t, d, env, testDropboxID, "")
 	if err != nil || l.level != LevelRead {
 		t.Fatal(l.level, err)
 	}
@@ -215,65 +215,65 @@ func TestDropboxAppFolderLevelHasItsOwnRoot(t *testing.T) {
 	if _, err := dropboxSignIn(t, d, env, "", LevelFull); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.ChooseFolders(context.Background(), env, email, []string{"all"}); err != nil {
+	if err := d.ChooseFolders(context.Background(), env, testDropboxID, []string{"all"}); err != nil {
 		t.Fatal(err)
 	}
-	login, err := d.StartLevelLogin(context.Background(), env, email, LevelAppFolder)
+	login, err := d.StartLevelLogin(context.Background(), env, testDropboxID, LevelAppFolder)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if auth, _ := url.Parse(login.(*dropboxLogin).auth); auth.Query().Get("client_id") != "folder-key" || auth.Query().Get("scope") != dropboxScopes {
 		t.Fatal(auth)
 	}
-	if _, err := dropboxSignIn(t, d, env, email, LevelAppFolder); err != nil {
+	if _, err := dropboxSignIn(t, d, env, testDropboxID, LevelAppFolder); err != nil {
 		t.Fatal(err)
 	}
 	if passes, _ := os.ReadFile(filepath.Join(env.Home, "passes")); string(passes) != "pass\n" {
 		t.Fatal("old root not synced once more", string(passes))
 	}
-	config := dropboxConfig(t, env, email)
-	if !strings.Contains(config, "client_id = folder-key\n") || !strings.Contains(config, "description = cloud/dropbox-app-folder/"+email+"\n") {
+	config := dropboxConfig(t, env, testDropboxID)
+	if !strings.Contains(config, "client_id = folder-key\n") || !strings.Contains(config, "description = cloud/dropbox-app-folder/"+testDropboxID+"\n") {
 		t.Fatal(config)
 	}
-	if dirs := d.Directories(env, email); len(dirs) != 1 || dirs[0].Path != "cloud/dropbox-app-folder/"+email {
+	if dirs := d.Directories(env, testDropboxID); len(dirs) != 1 || dirs[0].Path != "cloud/dropbox-app-folder/"+testDropboxID {
 		t.Fatal(dirs)
 	}
-	if err := d.ChooseFolders(context.Background(), env, email, []string{"all"}); err != nil {
+	if err := d.ChooseFolders(context.Background(), env, testDropboxID, []string{"all"}); err != nil {
 		t.Fatal(err)
 	}
 	resyncs, _ := os.ReadFile(filepath.Join(env.Home, "resyncs"))
 	if strings.Count(string(resyncs), "\n") != 2 {
 		t.Fatal("app folder root not chosen afresh", string(resyncs))
 	}
-	services, grant := d.CheckGrant(context.Background(), env, email)
-	if services[0].Access != AccessFull || grant == nil || d.Level(env, email, services) != LevelAppFolder {
+	services, grant := d.CheckGrant(context.Background(), env, testDropboxID)
+	if services[0].Access != AccessFull || grant == nil || d.Level(env, testDropboxID, services) != LevelAppFolder {
 		t.Fatal(services, grant)
 	}
-	if body := d.Skill(env, email).Body; !strings.Contains(body, "~/cloud/dropbox-app-folder/"+email+"/") || !strings.Contains(body, "own folder") {
+	if body := d.Skill(env, testDropboxID).Body; !strings.Contains(body, "~/cloud/dropbox-app-folder/"+testDropboxID+"/") || !strings.Contains(body, "own folder") {
 		t.Fatal(body)
 	}
 	// The operator replaces the App folder application: its folder is another
 	// root, so the account gets a directory of its own and starts afresh,
 	// and the old one stays as it is.
-	os.WriteFile(filepath.Join(env.Home, "cloud/dropbox-app-folder", email, "kept.txt"), []byte("mine"), 0600)
+	os.WriteFile(filepath.Join(env.Home, "cloud/dropbox-app-folder", testDropboxID, "kept.txt"), []byte("mine"), 0600)
 	env.Config.DropboxAppFolder = &DropboxApp{ClientID: "folder-key-2", ClientSecret: "folder-secret-2"}
-	if _, err := dropboxSignIn(t, d, env, email, ""); err != nil {
+	if _, err := dropboxSignIn(t, d, env, testDropboxID, ""); err != nil {
 		t.Fatal(err)
 	}
-	dirs := d.Directories(env, email)
-	if len(dirs) != 1 || dirs[0].Path != dropboxAppFolderDirOf(email, "folder-key-2") {
+	dirs := d.Directories(env, testDropboxID)
+	if len(dirs) != 1 || dirs[0].Path != dropboxAppFolderDirOf(testDropboxID, "folder-key-2") {
 		t.Fatal(dirs)
 	}
-	if _, ok := d.SyncCommand(env, email); ok {
+	if _, ok := d.SyncCommand(env, testDropboxID); ok {
 		t.Fatal("the new application's folder synced against the old one's listings")
 	}
-	if _, err := os.Stat(filepath.Join(env.Home, "cloud/dropbox-app-folder", email, "kept.txt")); err != nil {
+	if _, err := os.Stat(filepath.Join(env.Home, "cloud/dropbox-app-folder", testDropboxID, "kept.txt")); err != nil {
 		t.Fatal("old application's directory touched", err)
 	}
-	config = dropboxConfig(t, env, email)
+	config = dropboxConfig(t, env, testDropboxID)
 	// A root the daemon never writes is not synced.
-	os.WriteFile(filepath.Join(env.Home, dropboxDir, email+".conf"), []byte(strings.Replace(config, "description = cloud/dropbox-app-folder", "description = cloud/elsewhere", 1)), 0600)
-	if _, ok := d.SyncCommand(env, email); ok || d.Directories(env, email) != nil {
+	os.WriteFile(filepath.Join(env.Home, dropboxDir, testDropboxID+".conf"), []byte(strings.Replace(config, "description = cloud/dropbox-app-folder", "description = cloud/elsewhere", 1)), 0600)
+	if _, ok := d.SyncCommand(env, testDropboxID); ok || d.Directories(env, testDropboxID) != nil {
 		t.Fatal("foreign root synced")
 	}
 }
@@ -519,20 +519,20 @@ func TestDropboxLevelChangeRefusesAnAbortedPair(t *testing.T) {
 	if _, err := dropboxSignIn(t, d, env, "", LevelFull); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.ChooseFolders(context.Background(), env, email, []string{"all"}); err != nil {
+	if err := d.ChooseFolders(context.Background(), env, testDropboxID, []string{"all"}); err != nil {
 		t.Fatal(err)
 	}
-	work := filepath.Join(env.Home, dropboxWork(email))
+	work := filepath.Join(env.Home, dropboxWork(testDropboxID))
 	for _, side := range []string{"path1", "path2"} {
 		if err := os.Rename(filepath.Join(work, "local..dropbox."+side+".lst"), filepath.Join(work, "local..dropbox."+side+".lst-err")); err != nil {
 			t.Fatal(err)
 		}
 	}
 	scope = dropboxReadScopes
-	if _, err := dropboxSignIn(t, d, env, email, LevelRead); !errors.Is(err, FinalSyncFailed) {
+	if _, err := dropboxSignIn(t, d, env, testDropboxID, LevelRead); !errors.Is(err, FinalSyncFailed) {
 		t.Fatal(err)
 	}
-	if !listingsFailed(env.Home, dropboxWork(email)) {
+	if !listingsFailed(env.Home, dropboxWork(testDropboxID)) {
 		t.Fatal("the aborted pair's evidence was removed")
 	}
 }
@@ -549,7 +549,7 @@ func TestDropboxFinalPassOutlastsTheExchangeTimeout(t *testing.T) {
 	if _, err := dropboxSignIn(t, d, env, "", LevelFull); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.ChooseFolders(context.Background(), env, email, []string{"all"}); err != nil {
+	if err := d.ChooseFolders(context.Background(), env, testDropboxID, []string{"all"}); err != nil {
 		t.Fatal(err)
 	}
 	scope = dropboxReadScopes
@@ -561,7 +561,7 @@ func TestDropboxFinalPassOutlastsTheExchangeTimeout(t *testing.T) {
 	defer c.Stop()
 	h := c.Handler(allow)
 	os.WriteFile(filepath.Join(env.Home, "hold-pass"), nil, 0600)
-	call(t, h, "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "dropbox", "address": email, "level": "read"})
+	call(t, h, "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "dropbox", "address": testDropboxID, "level": "read"})
 	view := waitState(t, h, ownerA, "open_url")
 	call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "redirect", "attempt_id": view["attempt_id"], "redirect_url": dropboxPaste(t, view)})
 	time.Sleep(500 * time.Millisecond)

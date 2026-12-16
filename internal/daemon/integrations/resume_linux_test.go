@@ -25,7 +25,7 @@ func interruptedDropbox(t *testing.T, env Env, address, lock string) string {
 	if err := os.MkdirAll(work, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = dropbox\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = dropbox\n"+dropboxIdentityKey+" = "+address+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"pair.path1.lst-new", "pair.path2.lst-new"} {
@@ -112,7 +112,7 @@ func TestInterruptedResyncEvidence(t *testing.T) {
 // with the same direction once the daemon starts, and steady sync follows.
 func TestDaemonStartResumesInterruptedFirstPass(t *testing.T) {
 	env := dropboxEnv(t)
-	address := "p@example.test"
+	address := testDropboxID
 	os.MkdirAll(filepath.Join(env.Home, dropboxDir), 0700)
 	work := interruptedDropbox(t, env, address, lockJSON(filepath.Join(env.Home, dropboxWork(address)), deadPID(t)))
 	os.WriteFile(filepath.Join(env.Home, "hold-resync"), nil, 0600)
@@ -153,7 +153,7 @@ func TestResumeRunsTheChosenCommand(t *testing.T) {
 	tool := filepath.Join(t.TempDir(), "rclone")
 	os.WriteFile(tool, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > "+log+"\n"), 0700)
 	env.Config.Tools["rclone"] = tool
-	address := "p@example.test"
+	address := testDropboxID
 	os.MkdirAll(filepath.Join(env.Home, dropboxDir), 0700)
 	interruptedDropbox(t, env, address, "")
 	works := (&dropbox{}).interruptedPasses(env, address)
@@ -178,7 +178,7 @@ func TestResumeNeverRemovesALiveLock(t *testing.T) {
 	for _, tc := range []string{"names the work directory", "is an rclone process"} {
 		t.Run(tc, func(t *testing.T) {
 			env := dropboxEnv(t)
-			address := "p@example.test"
+			address := testDropboxID
 			os.MkdirAll(filepath.Join(env.Home, dropboxDir), 0700)
 			abs := filepath.Join(env.Home, dropboxWork(address))
 			var holder *exec.Cmd
@@ -223,7 +223,7 @@ func TestResumeNeverRemovesALiveLock(t *testing.T) {
 // retried; a pass that then fails on its own is named as a failed resume.
 func TestResumeRetriesUnreachableAndNamesItsFailure(t *testing.T) {
 	env := dropboxEnv(t)
-	address := "p@example.test"
+	address := testDropboxID
 	os.MkdirAll(filepath.Join(env.Home, dropboxDir), 0700)
 	interruptedDropbox(t, env, address, "")
 	status := filepath.Join(env.Home, "status-error")
@@ -262,7 +262,7 @@ func TestResumeRetriesUnreachableAndNamesItsFailure(t *testing.T) {
 // directory go, so nothing keeps writing into a removed account.
 func TestRemovalStopsTheResumedPass(t *testing.T) {
 	env := dropboxEnv(t)
-	address := "p@example.test"
+	address := testDropboxID
 	os.MkdirAll(filepath.Join(env.Home, dropboxDir), 0700)
 	work := interruptedDropbox(t, env, address, "")
 	os.WriteFile(filepath.Join(env.Home, "hold-resync"), nil, 0600)
@@ -306,7 +306,7 @@ func TestResumeWithNativeRclone(t *testing.T) {
 func resumeWithNativeRclone(t *testing.T, rclone string, expired bool) {
 	env := dropboxEnv(t)
 	env.Config.Tools["rclone"] = rclone
-	address := "p@example.test"
+	address := testDropboxID
 	remote := t.TempDir()
 	for i := range 20 {
 		data := []byte(strings.Repeat(fmt.Sprint(i), 100000))
@@ -314,7 +314,7 @@ func resumeWithNativeRclone(t *testing.T, rclone string, expired bool) {
 	}
 	os.MkdirAll(filepath.Join(env.Home, dropboxDir), 0700)
 	// The remote named dropbox is a local directory: no network.
-	os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = alias\nremote = "+remote+"\n"), 0600)
+	os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = alias\nremote = "+remote+"\n"+dropboxIdentityKey+" = "+address+"\n"), 0600)
 	local := filepath.Join(env.Home, "cloud/dropbox", address)
 	os.MkdirAll(local, 0700)
 	os.WriteFile(filepath.Join(local, "local-only"), []byte("kept"), 0600)
@@ -475,7 +475,7 @@ func TestStoppedFirstPassIsNotResumed(t *testing.T) {
 			id := view["attempt_id"].(string)
 			call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "redirect", "attempt_id": id, "redirect_url": dropboxPaste(t, view)})
 			waitState(t, h, ownerA, "choose_folders")
-			work := filepath.Join(env.Home, dropboxWork(email))
+			work := filepath.Join(env.Home, dropboxWork(testDropboxID))
 			// The pass has listed both sides when it stops, as a real one has.
 			os.MkdirAll(work, 0700)
 			for _, name := range []string{"pair.path1.lst-new", "pair.path2.lst-new"} {
@@ -498,7 +498,7 @@ func TestStoppedFirstPassIsNotResumed(t *testing.T) {
 			<-done
 			cancel()
 			c.sync.stopAll()
-			if interruptedResync(env, dropboxWork(email)) {
+			if interruptedResync(env, dropboxWork(testDropboxID)) {
 				t.Fatal("a stopped pass was left resumable")
 			}
 			os.Remove(filepath.Join(env.Home, "hold-resync"))
@@ -526,14 +526,14 @@ func TestStoppedFirstPassIsNotResumed(t *testing.T) {
 func TestWaitingAccountDoesNotBlockOthers(t *testing.T) {
 	env := dropboxEnv(t)
 	os.MkdirAll(filepath.Join(env.Home, dropboxDir), 0700)
-	held := filepath.Join(env.Home, dropboxWork("a@example.test"))
+	held := filepath.Join(env.Home, dropboxWork("dbid:First"))
 	holder := exec.Command("/bin/sh", "-c", "sleep 600; :", "holder", "--workdir", held)
 	if err := holder.Start(); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { holder.Process.Kill(); holder.Wait() }()
-	interruptedDropbox(t, env, "a@example.test", lockJSON(held, holder.Process.Pid))
-	interruptedDropbox(t, env, "b@example.test", "")
+	interruptedDropbox(t, env, "dbid:First", lockJSON(held, holder.Process.Pid))
+	interruptedDropbox(t, env, "dbid:Second", "")
 	c := New(env, []Entry{&dropbox{}}, nil, WithQuota(func() Room { return Room{Free: 2048, OK: true} }), WithResumeTiming(20*time.Millisecond, 20*time.Millisecond, 80*time.Millisecond))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -542,10 +542,10 @@ func TestWaitingAccountDoesNotBlockOthers(t *testing.T) {
 	// still write into the home while TempDir removes it.
 	defer c.Stop()
 	waitFor(t, "the free account's resume", func() bool {
-		_, ready := (&dropbox{}).SyncCommand(env, "b@example.test")
+		_, ready := (&dropbox{}).SyncCommand(env, "dbid:Second")
 		return ready
 	})
-	if _, ready := (&dropbox{}).SyncCommand(env, "a@example.test"); ready {
+	if _, ready := (&dropbox{}).SyncCommand(env, "dbid:First"); ready {
 		t.Fatal("held pair resumed")
 	}
 }

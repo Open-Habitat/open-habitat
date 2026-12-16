@@ -271,21 +271,33 @@ func (c *Catalog) interruptedQueue() []*pendingResume {
 		if a.entry.Provider() == Microsoft && !microsoftServed(c.env, a.address) {
 			continue
 		}
-		if e, ok := a.entry.(resumableEntry); ok && e.Available(c.env) && len(e.interruptedPasses(c.env, a.address)) > 0 {
-			queue = append(queue, &pendingResume{entry: e, address: a.address, delay: c.resumeFirst})
-			services := map[string]bool{}
-			for _, w := range e.interruptedPasses(c.env, a.address) {
-				services[e.passService(w)] = true
-			}
-			c.relay.mu.Lock()
-			if c.relay.resume == nil {
-				c.relay.resume = map[key]resumeNote{}
-			}
-			c.relay.resume[key{e.Provider(), a.address}] = resumeNote{resumeQueued, services}
-			c.relay.mu.Unlock()
+		if e, ok := a.entry.(resumableEntry); ok {
+			queue = c.queueInterrupted(queue, e, a.address)
 		}
 	}
 	return queue
+}
+
+// queueInterrupted also admits a Dropbox account identified after startup.
+// The caller holds c.write.
+func (c *Catalog) queueInterrupted(queue []*pendingResume, e resumableEntry, address string) []*pendingResume {
+	if !e.Available(c.env) {
+		return queue
+	}
+	services := map[string]bool{}
+	for _, w := range e.interruptedPasses(c.env, address) {
+		services[e.passService(w)] = true
+	}
+	if len(services) == 0 {
+		return queue
+	}
+	c.relay.mu.Lock()
+	defer c.relay.mu.Unlock()
+	if c.relay.resume == nil {
+		c.relay.resume = map[key]resumeNote{}
+	}
+	c.relay.resume[key{e.Provider(), address}] = resumeNote{resumeQueued, services}
+	return append(queue, &pendingResume{entry: e, address: address, delay: c.resumeFirst})
 }
 
 // resumeInterrupted resumes the queued first passes, one pass at a time. An

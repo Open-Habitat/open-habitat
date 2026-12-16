@@ -31,7 +31,8 @@ for (const width of [1280, 390]) {
         state: "completing",
         attempt_id: "20261022T120000.000000001",
         provider: "dropbox",
-        address: "person@example.test",
+        address: "dbid:Synthetic_Account",
+        email: "person@example.test",
         relogin: false,
         progress,
       };
@@ -53,7 +54,8 @@ for (const width of [1280, 390]) {
               ? [
                   {
                     provider: "dropbox",
-                    address: "person@example.test",
+                    address: login.address,
+                    email: login.email,
                     checked_at: "2026-10-22T12:00:00Z",
                     services: [
                       {
@@ -104,6 +106,8 @@ for (const width of [1280, 390]) {
       await dialog.getByTestId("dialog-close").click();
       await expect(dialog).toHaveCount(0);
       const card = page.getByTestId("integration-account-dropbox");
+      await expect(card.getByText(login.email, { exact: true })).toBeVisible();
+      await expect(card).not.toContainText(login.address);
       await expect(card.getByTestId("integration-sync-progress")).toBeVisible();
       expect(cancellations).toEqual([]);
       // Counters must not squeeze the directory to a character-wide column.

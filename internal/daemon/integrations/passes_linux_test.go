@@ -60,12 +60,12 @@ func TestSteadySyncPassesReachTheCard(t *testing.T) {
 	t.Cleanup(func() { syncInterval = interval })
 	home := newHome(t)
 	env := Env{Home: home, FixtureTools: true, Config: Config{Tools: map[string]string{"rclone": passRclone(t)}, Dropbox: &DropboxApp{ClientID: "app-key", ClientSecret: "app-secret"}}}
-	address := "p@example.test"
+	address := testDropboxID
 	work := filepath.Join(home, dropboxWork(address))
 	if err := os.MkdirAll(work, 0700); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = dropbox\n"), 0600)
+	os.WriteFile(filepath.Join(home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = dropbox\n"+dropboxIdentityKey+" = "+address+"\n"), 0600)
 	earlier := time.Date(2026, 10, 23, 4, 20, 0, 0, time.UTC)
 	for _, side := range []string{"1", "2"} {
 		p := filepath.Join(work, "pair.path"+side+".lst")
@@ -213,12 +213,12 @@ func TestPassOutputClassifiesOnlyItsOwnPass(t *testing.T) {
 // resync and could bring back files deleted meanwhile.
 func TestCriticalAbortIsNotAnUnfinishedFirstSync(t *testing.T) {
 	env := dropboxEnv(t)
-	address := "p@example.test"
+	address := testDropboxID
 	work := filepath.Join(env.Home, dropboxWork(address))
 	if err := os.MkdirAll(work, 0700); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = dropbox\n"), 0600)
+	os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = dropbox\n"+dropboxIdentityKey+" = "+address+"\n"), 0600)
 	for _, side := range []string{"1", "2"} {
 		os.WriteFile(filepath.Join(work, "pair.path"+side+".lst-err"), nil, 0600)
 	}

@@ -23,7 +23,7 @@ func realBisyncPair(t *testing.T, files map[string]string) (env Env, address, lo
 	}
 	env = dropboxEnv(t)
 	env.Config.Tools["rclone"] = tool
-	address = "p@example.test"
+	address = testDropboxID
 	local = filepath.Join(env.Home, "cloud/dropbox", address)
 	remote = filepath.Join(env.Home, "synthetic-provider")
 	for _, p := range []string{local, remote, filepath.Join(env.Home, dropboxDir)} {
@@ -31,7 +31,7 @@ func realBisyncPair(t *testing.T, files map[string]string) (env Env, address, lo
 			t.Fatal(err)
 		}
 	}
-	writeFile(t, filepath.Join(env.Home, dropboxDir, address+".conf"), "[dropbox]\ntype = alias\nremote = "+remote+"\n")
+	writeFile(t, filepath.Join(env.Home, dropboxDir, address+".conf"), "[dropbox]\ntype = alias\nremote = "+remote+"\n"+dropboxIdentityKey+" = "+address+"\n")
 	for name, content := range files {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(remote, name)), 0700); err != nil {
 			t.Fatal(err)

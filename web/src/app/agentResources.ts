@@ -375,7 +375,7 @@ function accountSources(
       mark: copy.mark,
       tone: copy.tone,
       account: copy.name,
-      who: account.address,
+      who: account.email ?? account.address,
       pill: pillOf(account, access),
       can: canOf(access),
       settings,

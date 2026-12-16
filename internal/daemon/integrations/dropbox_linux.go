@@ -56,6 +56,7 @@ func dropboxAppFolderDirOf(address, clientID string) string {
 // grant (grantKey).
 type dropboxNative struct {
 	clientID, clientSecret, token string
+	accountID, email, slot        string
 	directory                     string
 	granted                       []string
 	hasGrant                      bool
@@ -70,27 +71,14 @@ func (n dropboxNative) access() Access {
 	return dropboxRules.access("dropbox", scopeSet(n.granted, func(s string) string { return s }))
 }
 
-func (n dropboxNative) appFolder(address string) bool {
-	return n.directory != dropboxFullDir(address)
-}
+func (n dropboxNative) work() string    { return dropboxWork(n.slot) }
+func (n dropboxNative) backups() string { return ".local/share/rclone/dropbox-backups/" + n.slot }
+func (n dropboxNative) appFolder() bool { return n.directory != dropboxFullDir(n.slot) }
 
-// dropboxReadNative reads the account's rclone config. A root other than the
-// two the daemon writes is refused rather than synced.
-func dropboxReadNative(env Env, address string) (dropboxNative, error) {
-	var n dropboxNative
-	if !ValidAddress(address) {
-		return n, ToolFailed
-	}
-	fd, err := openHomeDir(env.Home, false, splitPath(dropboxDir)...)
-	if err != nil {
-		return n, err
-	}
-	data, err := readFileAt(fd, address+".conf", 64<<10)
-	unix.Close(fd)
-	if err != nil {
-		return n, err
-	}
-	n.directory = dropboxFullDir(address)
+// A migrated config keeps its old slot: native bisync listings depend on the
+// path of the existing local root. The slot is not the connection's identity.
+func dropboxParse(slot string, data []byte) (dropboxNative, error) {
+	n := dropboxNative{slot: slot, directory: dropboxFullDir(slot)}
 	for _, line := range strings.Split(string(data), "\n") {
 		key, value, ok := strings.Cut(line, "=")
 		if !ok {
@@ -106,11 +94,24 @@ func dropboxReadNative(env Env, address string) (dropboxNative, error) {
 			n.token = value
 		case "description":
 			n.directory = value
+		case dropboxIdentityKey:
+			if n.accountID != "" || !validDropboxID(value) {
+				return n, ToolFailed
+			}
+			n.accountID = value
+		case dropboxEmailKey:
+			if !ValidAddress(value) {
+				return n, ToolFailed
+			}
+			n.email = value
 		case grantKey:
 			n.granted, n.hasGrant = strings.Fields(value), true
 		}
 	}
-	if d := n.directory; d != dropboxFullDir(address) && d != dropboxAppFolderDir(address) && d != dropboxAppFolderDirOf(address, n.clientID) {
+	if validDropboxID(slot) && n.accountID != slot {
+		return n, AccountMismatch
+	}
+	if d := n.directory; d != dropboxFullDir(slot) && d != dropboxAppFolderDir(slot) && d != dropboxAppFolderDirOf(slot, n.clientID) {
 		return n, ToolFailed
 	}
 	return n, nil
@@ -144,7 +145,7 @@ func (*dropbox) Level(env Env, address string, services []Service) Level {
 		return ""
 	}
 	switch {
-	case n.appFolder(address):
+	case n.appFolder():
 		return LevelAppFolder
 	case services[0].Access == AccessFull:
 		return LevelFull
@@ -159,43 +160,23 @@ func (*dropbox) Directories(env Env, address string) []SyncDirectory {
 	if err != nil {
 		return nil
 	}
-	return []SyncDirectory{{Service: "dropbox", Path: n.directory, Work: dropboxWork(address)}}
+	return []SyncDirectory{{Service: "dropbox", Path: n.directory, Work: n.work()}}
 }
 func (*dropbox) Accounts(env Env) ([]string, error) {
-	names, fd, err := listHomeDir(env.Home, dropboxDir)
-	if err != nil || fd < 0 {
-		return nil, err
-	}
-	defer unix.Close(fd)
+	native, err := dropboxInventory(env)
 	var accounts []string
-	for _, name := range names {
-		address, ok := strings.CutSuffix(name, ".conf")
-		if !ok || !ValidAddress(address) {
-			continue
-		}
-		if _, err := readFileAt(fd, name, 64<<10); err != nil {
-			return nil, err
-		}
-		accounts = append(accounts, address)
+	for id := range native {
+		accounts = append(accounts, id)
 	}
-	return accounts, nil
+	return accounts, err
 }
-func dropboxWork(address string) string { return dropboxDir + "/bisync/" + address }
-func dropboxCommand(env Env, address string, args ...string) (Command, bool) {
+func dropboxWork(slot string) string { return dropboxDir + "/bisync/" + slot }
+func (n dropboxNative) command(env Env, args ...string) (Command, bool) {
 	tool, ok := env.Tool("rclone")
-	if !ok || !ValidAddress(address) {
+	if !ok {
 		return Command{}, false
 	}
-	fd, err := openHomeDir(env.Home, false, splitPath(dropboxDir)...)
-	if err != nil {
-		return Command{}, false
-	}
-	_, err = readFileAt(fd, address+".conf", 64<<10)
-	unix.Close(fd)
-	if err != nil {
-		return Command{}, false
-	}
-	return Command{Path: tool, Args: append([]string{"--config", filepath.Join(env.Home, dropboxDir, address+".conf")}, args...)}, true
+	return Command{Path: tool, Args: append([]string{"--config", filepath.Join(env.Home, dropboxDir, n.slot+".conf")}, args...)}, true
 }
 func (d *dropbox) Check(ctx context.Context, env Env, address string) []Service {
 	out, _ := d.CheckGrant(ctx, env, address)
@@ -210,7 +191,7 @@ func (d *dropbox) Check(ctx context.Context, env Env, address string) []Service 
 func (d *dropbox) CheckGrant(ctx context.Context, env Env, address string) ([]Service, *Grant) {
 	services := d.check(ctx, env, address)
 	n, err := dropboxReadNative(env, address)
-	if _, ok := dropboxCommand(env, address); !ok || err != nil {
+	if err != nil || !d.ToolsInstalled(env) {
 		return services, nil
 	}
 	granted := scopeSet(strings.Fields(dropboxScopes), func(s string) string { return s })
@@ -232,8 +213,16 @@ func (d *dropbox) check(ctx context.Context, env Env, address string) []Service 
 	d.native.Lock()
 	defer d.native.Unlock()
 	service := Service{ID: "dropbox", State: StateUnknown}
-	if cmd, ok := dropboxCommand(env, address, "about", "dropbox:", "--json"); ok {
+	n, err := dropboxReadNative(env, address)
+	if err != nil {
+		return []Service{service}
+	}
+	if cmd, ok := n.command(env, "about", "dropbox:", "--json"); ok {
 		if err, expired := dropboxStatus(ctx, env, cmd); err == nil {
+			if n.accountID == "" {
+				service.State = StateUnreachable
+				return []Service{service}
+			}
 			// A saved login without initial bisync listings is not a
 			// healthy sync (e.g. daemon stopped at the folder choice).
 			_, ready := d.SyncCommand(env, address)
@@ -286,10 +275,10 @@ func (d *dropbox) Skill(env Env, address string) SkillAccount {
 		return SkillAccount{Label: "Dropbox", Kinds: []string{"files"}, Body: fmt.Sprintf("Dropbox is signed in, but its initial sync is not ready, so files under `~/%s/` may be missing or partial. The person finishes it in Settings → Integrations by signing in again and making the sync choice.", dir)}
 	}
 	scope := ""
-	if n.appFolder(address) {
+	if n.appFolder() {
 		scope = " The account reaches only this application's own folder in Dropbox (`Apps/<application>`), not the rest of the person's Dropbox."
 	}
-	backups := fmt.Sprintf(" Local files that the first sync replaced or removed are kept under `~/.local/share/rclone/dropbox-backups/%s/`.", address)
+	backups := fmt.Sprintf(" Local files that the first sync replaced or removed are kept under `~/%s/`.", n.backups())
 	if n.access() != AccessFull {
 		return SkillAccount{Label: "Dropbox", Kinds: []string{"files"}, Mirrored: true, Body: fmt.Sprintf("Dropbox files are ordinary files under `~/%s/`, a one-way mirror of Dropbox because the account is read-only.%s%s", dir, scope, backups)}
 	}
@@ -298,6 +287,10 @@ func (d *dropbox) Skill(env Env, address string) SkillAccount {
 func (d *dropbox) Remove(_ context.Context, env Env, address string) error {
 	d.native.Lock()
 	defer d.native.Unlock()
+	n, err := dropboxReadNative(env, address)
+	if err != nil {
+		return err
+	}
 	fd, err := openHomeDir(env.Home, false, splitPath(dropboxDir)...)
 	if err != nil {
 		return err
@@ -305,10 +298,10 @@ func (d *dropbox) Remove(_ context.Context, env Env, address string) error {
 	defer unix.Close(fd)
 	// The catalog stops the client before removal: a refresh cannot recreate
 	// the native config, and the local data can subsequently be trashed safely.
-	if err := unix.Unlinkat(fd, address+".conf", 0); err != nil {
+	if err := unix.Unlinkat(fd, n.slot+".conf", 0); err != nil {
 		return err
 	}
-	names, work, err := listHomeDir(env.Home, dropboxWork(address))
+	names, work, err := listHomeDir(env.Home, n.work())
 	if err != nil {
 		return err
 	}
@@ -327,7 +320,7 @@ func (d *dropbox) Remove(_ context.Context, env Env, address string) error {
 func (d *dropbox) Folders(_ context.Context, env Env, address string) ([]Folder, error) {
 	// The existing choice is the drive root, not its recursive contents.
 	name := "Dropbox"
-	if n, err := dropboxReadNative(env, address); err == nil && n.appFolder(address) {
+	if n, err := dropboxReadNative(env, address); err == nil && n.appFolder() {
 		name = "Dropbox › Apps"
 	}
 	return []Folder{{ID: "all", Name: name, UnknownSize: true, Suggested: true}}, nil
@@ -338,7 +331,11 @@ func (d *dropbox) MeasureFolders(ctx context.Context, env Env, address string, i
 	if len(ids) != 1 || ids[0] != "all" {
 		return 0, ToolFailed
 	}
-	c, ok := dropboxCommand(env, address, "size", "dropbox:", "--json")
+	n, err := dropboxReadNative(env, address)
+	if err != nil || n.accountID == "" {
+		return 0, ToolFailed
+	}
+	c, ok := n.command(env, "size", "dropbox:", "--json")
 	if !ok {
 		return 0, ToolFailed
 	}
@@ -349,11 +346,15 @@ func dropboxBisync(env Env, address string) (Command, bool) {
 	if err != nil {
 		return Command{}, false
 	}
-	c, ok := dropboxCommand(env, address)
+	return n.bisync(env)
+}
+
+func (n dropboxNative) bisync(env Env) (Command, bool) {
+	c, ok := n.command(env)
 	if !ok {
 		return Command{}, false
 	}
-	return bisyncCommand(c, env, n.directory, "dropbox:", dropboxWork(address)), true
+	return bisyncCommand(c, env, n.directory, "dropbox:", n.work()), true
 }
 func (d *dropbox) ChooseFolders(ctx context.Context, env Env, address string, ids []string) error {
 	if len(ids) != 1 || ids[0] != "all" {
@@ -363,32 +364,35 @@ func (d *dropbox) ChooseFolders(ctx context.Context, env Env, address string, id
 	if err != nil {
 		return err
 	}
+	if n.accountID == "" {
+		return AccountMismatch
+	}
 	if n.access() == AccessRead {
 		fd, err := openHomeDir(env.Home, true, splitPath(n.directory)...)
 		if err != nil {
 			return err
 		}
 		unix.Close(fd)
-		cmd, ok := dropboxCommand(env, address)
+		cmd, ok := n.command(env)
 		if !ok {
 			return ToolFailed
 		}
-		return initialMirror(ctx, env, mirrorCommand(cmd, env, "dropbox:", n.directory), dropboxWork(address), ".local/share/rclone/dropbox-backups/"+address, "dropbox")
+		return initialMirror(ctx, env, mirrorCommand(cmd, env, "dropbox:", n.directory), n.work(), n.backups(), "dropbox")
 	}
 	if n.access() != AccessFull {
 		return ToolFailed
 	}
-	for _, rel := range []string{n.directory, dropboxWork(address), ".local/share/rclone/dropbox-backups/" + address} {
+	for _, rel := range []string{n.directory, n.work(), n.backups()} {
 		fd, err := openHomeDir(env.Home, true, splitPath(rel)...)
 		if err != nil {
 			return err
 		}
 		unix.Close(fd)
 	}
-	if err := unmarkMirrored(env, dropboxWork(address)); err != nil {
+	if err := unmarkMirrored(env, n.work()); err != nil {
 		return err
 	}
-	cmd, ok := dropboxBisync(env, address)
+	cmd, ok := n.bisync(env)
 	if !ok {
 		return ToolFailed
 	}
@@ -398,20 +402,21 @@ func (d *dropbox) ChooseFolders(ctx context.Context, env Env, address string, id
 	// Initial copies can have equal size/time but different contents. Compare
 	// their hashes once; steady passes use native size/time change detection
 	// with rclone's default transfer verification, not a full local rehash each minute.
-	cmd.Args = append(cmd.Args, "--resync", "--resync-mode", "path2", "--compare", "size,modtime,checksum", "--backup-dir1", filepath.Join(env.Home, ".local/share/rclone/dropbox-backups", address))
+	cmd.Args = append(cmd.Args, "--resync", "--resync-mode", "path2", "--compare", "size,modtime,checksum", "--backup-dir1", filepath.Join(env.Home, n.backups()))
 	return env.runInitialSync(ctx, cmd, "dropbox")
 }
 
 // interruptedPasses names the work directory of a chosen first pass that a
 // stop interrupted; resumeInitial runs that same choice again.
 func (*dropbox) interruptedPasses(env Env, address string) []string {
-	if work := dropboxWork(address); interruptedResync(env, work) {
-		return []string{work}
+	n, err := dropboxReadNative(env, address)
+	if err == nil && n.accountID != "" && interruptedResync(env, n.work()) {
+		return []string{n.work()}
 	}
 	return nil
 }
 func (d *dropbox) resumeInitial(ctx context.Context, env Env, address string, _ []string) error {
-	if !interruptedResync(env, dropboxWork(address)) {
+	if len(d.interruptedPasses(env, address)) == 0 {
 		return nil
 	}
 	return d.ChooseFolders(ctx, env, address, []string{"all"})
@@ -419,21 +424,21 @@ func (d *dropbox) resumeInitial(ctx context.Context, env Env, address string, _ 
 func (*dropbox) passService(string) string { return "dropbox" }
 func (d *dropbox) SyncCommand(env Env, address string) (Command, bool) {
 	n, err := dropboxReadNative(env, address)
-	if err != nil {
+	if err != nil || n.accountID == "" {
 		return Command{}, false
 	}
 	switch n.access() {
 	case AccessRead:
-		cmd, ok := dropboxCommand(env, address)
-		if !ok || !mirrorReady(env.Home, dropboxWork(address)) {
+		cmd, ok := n.command(env)
+		if !ok || !mirrorReady(env.Home, n.work()) {
 			return Command{}, false
 		}
-		return syncLoop([]syncPass{{Work: dropboxWork(address), Cmd: mirrorCommand(cmd, env, "dropbox:", n.directory), Done: filepath.Join(env.Home, dropboxWork(address), mirrorDone)}}), true
+		return syncLoop([]syncPass{{Work: n.work(), Cmd: mirrorCommand(cmd, env, "dropbox:", n.directory), Done: filepath.Join(env.Home, n.work(), mirrorDone)}}), true
 	case AccessFull:
 	default:
 		return Command{}, false
 	}
-	names, fd, err := listHomeDir(env.Home, dropboxWork(address))
+	names, fd, err := listHomeDir(env.Home, n.work())
 	if err != nil || fd < 0 {
 		return Command{}, false
 	}
@@ -446,11 +451,11 @@ func (d *dropbox) SyncCommand(env Env, address string) (Command, bool) {
 	if !one || !two {
 		return Command{}, false
 	}
-	cmd, ok := dropboxBisync(env, address)
+	cmd, ok := n.bisync(env)
 	if !ok {
 		return Command{}, false
 	}
-	return syncLoop([]syncPass{{Work: dropboxWork(address), Cmd: cmd}}), true
+	return syncLoop([]syncPass{{Work: n.work(), Cmd: cmd}}), true
 }
 
 func (d *dropbox) StartLogin(ctx context.Context, env Env, address string) (Login, error) {
@@ -460,13 +465,18 @@ func (d *dropbox) StartLogin(ctx context.Context, env Env, address string) (Logi
 // StartLevelLogin asks the level's application for the level's scopes. A
 // renewal without a level keeps the account's own: its root and its grant.
 func (d *dropbox) StartLevelLogin(ctx context.Context, env Env, address string, level Level) (Login, error) {
+	if address != "" && !validDropboxID(address) {
+		// An unbound legacy grant cannot be renewed safely: entering the
+		// same email wouldn't prove it is the same account.
+		return nil, ToolFailed
+	}
 	if level == "" && address != "" {
 		n, err := dropboxReadNative(env, address)
 		switch {
 		case err != nil:
 			// A config the daemon cannot read is renewed as a new one.
 			level = firstLevel(d.Levels(env))
-		case n.appFolder(address):
+		case n.appFolder():
 			level = LevelAppFolder
 		case n.access() == AccessRead:
 			level = LevelRead
@@ -511,6 +521,7 @@ type dropboxLogin struct {
 	expected, state, verifier, auth string
 	redirect                        chan string
 	token                           []byte // transient exchange result, written only into rclone's own store
+	identity                        dropboxIdentity
 	// refresh is the new grant's refresh token, kept only to revoke the
 	// grant when the commit refuses it.
 	refresh string
@@ -618,6 +629,7 @@ func (l *dropboxLogin) Wait(ctx context.Context) (string, error) {
 		TokenType    string `json:"token_type"`
 		ExpiresIn    int64  `json:"expires_in"`
 		Scope        string `json:"scope"`
+		AccountID    string `json:"account_id"`
 	}
 	err := l.entry.request(ctx, "https://api.dropboxapi.com/oauth2/token", url.Values{"grant_type": {"authorization_code"}, "code": {code}, "client_id": {l.app.ClientID}, "client_secret": {l.app.ClientSecret}, "redirect_uri": {dropboxRedirect}, "code_verifier": {l.verifier}}, "", &token)
 	if err != nil || token.AccessToken == "" || token.RefreshToken == "" || token.ExpiresIn <= 0 || token.ExpiresIn > 86400 {
@@ -634,22 +646,16 @@ func (l *dropboxLogin) Wait(ctx context.Context) (string, error) {
 		l.revokeNew(ctx)
 		return "", NothingGranted
 	}
-	var account struct {
-		Email         string `json:"email"`
-		EmailVerified bool   `json:"email_verified"`
+	account, err := l.entry.identity(ctx, token.AccessToken)
+	if err != nil {
+		return "", err
 	}
-	if l.entry.request(ctx, "https://api.dropboxapi.com/2/users/get_current_account", nil, token.AccessToken, &account) != nil {
-		return "", ToolFailed
-	}
-	address := strings.ToLower(account.Email)
-	if !account.EmailVerified || !ValidAddress(address) {
-		return "", ToolFailed
-	}
-	if l.expected != "" && l.expected != address {
+	if (token.AccountID != "" && token.AccountID != account.ID) || (l.expected != "" && l.expected != account.ID) {
 		return "", AccountMismatch
 	}
+	l.identity = account
 	l.token, _ = json.Marshal(map[string]any{"access_token": token.AccessToken, "refresh_token": token.RefreshToken, "token_type": "bearer", "expiry": time.Now().Add(time.Duration(token.ExpiresIn) * time.Second).UTC().Format(time.RFC3339)})
-	return address, nil
+	return account.ID, nil
 }
 
 // Commit runs under the catalog's write lock with this account's sync stopped.
@@ -669,7 +675,7 @@ func (l *dropboxLogin) Commit(ctx context.Context, address string) (result error
 			l.revokeNew(ctx)
 		}
 	}()
-	if len(l.token) == 0 || !ValidAddress(address) {
+	if len(l.token) == 0 || !validDropboxID(address) || address != l.identity.ID {
 		return ToolFailed
 	}
 	if err := ctx.Err(); err != nil {
@@ -681,27 +687,34 @@ func (l *dropboxLogin) Commit(ctx context.Context, address string) (result error
 	writable := dropboxRules.access("dropbox", scopeSet(l.granted, func(s string) string { return s })) == AccessFull
 	old, oldErr := dropboxReadNative(l.env, address)
 	replaced := oldErr == nil
-	directory := dropboxFullDir(address)
+	if !replaced && (!errors.Is(oldErr, unix.ENOENT) || l.expected != "") {
+		return oldErr
+	}
+	slot := address
+	if replaced {
+		slot = old.slot
+	}
+	directory := dropboxFullDir(slot)
 	// The operator replaced the App folder application: the new one's
 	// folder is another root, and the old one may no longer exist.
 	appReplaced := false
 	if l.level == LevelAppFolder {
-		directory = dropboxAppFolderDir(address)
+		directory = dropboxAppFolderDir(slot)
 		switch {
-		case replaced && old.appFolder(address) && strings.EqualFold(old.clientID, l.app.ClientID):
+		case replaced && old.appFolder() && strings.EqualFold(old.clientID, l.app.ClientID):
 			directory = old.directory
-		case replaced && old.appFolder(address):
-			directory, appReplaced = dropboxAppFolderDirOf(address, l.app.ClientID), true
+		case replaced && old.appFolder():
+			directory, appReplaced = dropboxAppFolderDirOf(slot, l.app.ClientID), true
 		}
 	}
 	changed := replaced && (old.directory != directory || (old.access() == AccessFull) != writable)
-	if changed && !appReplaced && old.access() == AccessFull && listingsFailed(l.env.Home, dropboxWork(address)) {
+	if changed && !appReplaced && old.access() == AccessFull && listingsFailed(l.env.Home, old.work()) {
 		// A critical abort set the pair aside; no pass can run without an
 		// explicit resync, and changing now would skip the last two-way one.
 		return FinalSyncFailed
 	}
 	if _, syncing := l.entry.SyncCommand(l.env, address); changed && syncing && old.access() == AccessFull {
-		cmd, ok := dropboxBisync(l.env, address)
+		cmd, ok := old.bisync(l.env)
 		// A replaced application's last pass is attempted, not required: its
 		// directory stays as it is, and the application may be gone.
 		if (!ok || l.env.runInitialSync(ctx, cmd, "dropbox") != nil) && !appReplaced {
@@ -716,18 +729,19 @@ func (l *dropboxLogin) Commit(ctx context.Context, address string) (result error
 	}
 	defer unix.Close(fd)
 	config := fmt.Sprintf("[dropbox]\ntype = dropbox\nclient_id = %s\nclient_secret = %s\ntoken = %s\n", l.app.ClientID, l.app.ClientSecret, l.token)
-	if directory != dropboxFullDir(address) {
+	if directory != dropboxFullDir(slot) {
 		config += "description = " + directory + "\n"
 	}
-	config += grantLine(l.granted)
-	if err := writeFileAt(fd, address+".conf", []byte(config), 0600); err != nil {
+	config += grantLine(l.granted) + l.identity.config()
+	if err := writeFileAt(fd, slot+".conf", []byte(config), 0600); err != nil {
 		return err
 	}
+	newRefresh := l.refresh
 	l.refresh = ""
 	if changed {
 		// The pair's listings, or the mirror's marker, describe the old
 		// direction and root; the person's next choice starts the new one.
-		if err := clearWork(l.env, dropboxWork(address)); err != nil {
+		if err := clearWork(l.env, old.work()); err != nil {
 			return err
 		}
 	}
@@ -736,7 +750,7 @@ func (l *dropboxLogin) Commit(ctx context.Context, address string) (result error
 			Refresh string `json:"refresh_token"`
 		}
 		_ = json.Unmarshal([]byte(old.token), &t)
-		if l.entry.revoke(ctx, DropboxApp{ClientID: old.clientID, ClientSecret: old.clientSecret}, t.Refresh) != nil {
+		if t.Refresh != newRefresh && l.entry.revoke(ctx, DropboxApp{ClientID: old.clientID, ClientSecret: old.clientSecret}, t.Refresh) != nil {
 			l.revokeFailed = true
 		}
 	}

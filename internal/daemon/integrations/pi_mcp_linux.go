@@ -73,6 +73,9 @@ func validCatalogAddress(provider Provider, address string) bool {
 	if provider == Microsoft {
 		return validMicrosoftAccount(address)
 	}
+	if provider == Dropbox && validDropboxID(address) {
+		return true
+	}
 	return ValidAddress(address)
 }
 

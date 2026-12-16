@@ -38,13 +38,13 @@ func fullSkill(t *testing.T) string {
 		if err := os.MkdirAll(work, 0700); err != nil {
 			t.Fatal(err)
 		}
-		files := map[string]string{filepath.Join(env.Home, dropboxDir, address+".conf"): "[dropbox]\ntype = dropbox\n", filepath.Join(work, "pair.path1.lst"): "", filepath.Join(work, "pair.path2.lst"): ""}
+		files := map[string]string{filepath.Join(env.Home, dropboxDir, address+".conf"): "[dropbox]\ntype = dropbox\n" + (dropboxIdentity{ID: testDropboxID, Email: address}).config(), filepath.Join(work, "pair.path1.lst"): "", filepath.Join(work, "pair.path2.lst"): ""}
 		for path, content := range files {
 			if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 				t.Fatal(err)
 			}
 		}
-		add(&dropbox{}, env, address)
+		accounts = append(accounts, skillAccounts(env, []listed{{&dropbox{}, testDropboxID}})...)
 	}
 	{
 		env := googleEnv(t)

@@ -103,6 +103,7 @@ type LoginView struct {
 	AttemptID        string        `json:"attempt_id,omitempty"`
 	Provider         Provider      `json:"provider,omitempty"`
 	Address          string        `json:"address,omitempty"`
+	Email            string        `json:"email,omitempty"`
 	TenantID         string        `json:"tenant_id,omitempty"`
 	Relogin          *bool         `json:"relogin,omitempty"`
 	ExpiresAt        string        `json:"expires_at,omitempty"`
@@ -173,6 +174,14 @@ func (a *attempt) stop() {
 	if a.cancel != nil {
 		a.cancel()
 	}
+}
+
+func (c *Catalog) integrationLoginView(owner string, provider Provider) LoginView {
+	v := c.relay.view(owner, provider)
+	if v.Provider == Dropbox && v.Address != "" {
+		v.Email = dropboxDisplayEmail(c.env, v.Address)
+	}
+	return v
 }
 
 // view is owner's attempt for provider, or with no provider owner's latest
@@ -690,6 +699,13 @@ func (c *Catalog) driveLogin(ctx context.Context, e LoginEntry, a *attempt) {
 			c.write.Unlock()
 			c.failAttempt(a, Cancelled)
 			return
+		}
+		if e.Provider() == Dropbox {
+			// A legacy connection may have acquired its stable key since
+			// this attempt took its inventory snapshot.
+			if exists, _ := c.has(e, address); exists {
+				a.existing[address] = true
+			}
 		}
 		c.sync.stop(key{e.Provider(), address})
 		if replaced != "" {

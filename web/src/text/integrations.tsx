@@ -301,6 +301,8 @@ const fi = {
   changeLevel: "Vaihda taso…",
   check: "Tarkista",
   remove: "Poista…",
+  dropboxIdentityPending:
+    "Habitat ei vielä pystynyt tunnistamaan aiemmin yhdistettyä Dropbox-tiliä. Kokeile Tarkista-painiketta. Jos kirjautuminen on vanhentunut, poista yhteys, valitse tiedostojen säilytys ja yhdistä tili uudelleen.",
   appCredentialsMissing: (name: string) =>
     `Palvelimen ${name}-sovellusasetukset puuttuvat tai eivät enää kelpaa, joten agentit eivät nyt pääse tähän tiliin eikä synkronointi etene. Kirjautumisesi on tallessa. Pyydä palvelimen ylläpitäjää asettamaan tunnukset (Asetukset › Palvelimen ylläpito › Palvelinintegraatiot); sen jälkeen tili jatkaa.`,
   toolMissing: (name: string) =>
@@ -984,6 +986,8 @@ export const integrationsText = catalog(
     changeLevel: "Change level…",
     check: "Check",
     remove: "Remove…",
+    dropboxIdentityPending:
+      "Habitat could not identify this existing Dropbox account yet. Try Check again. If the sign-in has expired, remove the connection, choose to keep its files, and connect the account again.",
     appCredentialsMissing: (name) =>
       `The server's ${name} app settings are missing or no longer valid, so agents cannot reach this account now and synchronization does not proceed. Your sign-in is kept. Ask the server's administrator to set the credentials (Settings › Server administration › Server integrations); after that the account continues.`,
     toolMissing: (name) =>

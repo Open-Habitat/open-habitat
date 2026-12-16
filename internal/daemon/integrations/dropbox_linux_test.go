@@ -89,7 +89,16 @@ esac
 func dropboxEnv(t *testing.T) Env {
 	return Env{Home: newHome(t), FixtureTools: true, Config: Config{Tools: map[string]string{"rclone": fakeRclone(t)}, Dropbox: &DropboxApp{ClientID: "app-key", ClientSecret: "app-secret"}}}
 }
+
+const testDropboxID = "dbid:Synthetic_Account"
+
 func syntheticDropbox(t *testing.T, email *string, exchanges *atomic.Int32) *dropbox {
+	t.Helper()
+	id := testDropboxID
+	return syntheticDropboxIdentity(t, email, &id, exchanges)
+}
+
+func syntheticDropboxIdentity(t *testing.T, email, id *string, exchanges *atomic.Int32) *dropbox {
 	t.Helper()
 	return &dropbox{client: &http.Client{Transport: dropboxTransport(func(r *http.Request) (*http.Response, error) {
 		t.Helper()
@@ -113,10 +122,10 @@ func syntheticDropbox(t *testing.T, email *string, exchanges *atomic.Int32) *dro
 			}
 			body = `{"access_token":"access-secret","refresh_token":"refresh-secret","token_type":"bearer","expires_in":14400}`
 		case "https://api.dropboxapi.com/2/users/get_current_account":
-			if r.Header.Get("Authorization") != "Bearer access-secret" {
+			if bearer := r.Header.Get("Authorization"); bearer != "Bearer access-secret" && bearer != "Bearer revoking-legacy-refresh" {
 				t.Error("missing bearer")
 			}
-			body = fmt.Sprintf(`{"email":%q,"email_verified":true}`, *email)
+			body = fmt.Sprintf(`{"email":%q,"account_id":%q}`, *email, *id)
 		case "https://api.dropboxapi.com/2/auth/token/revoke":
 			dropboxRevoked.Store(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer revoking-"))
 			body = "null"
@@ -165,10 +174,10 @@ func TestDropboxConnectSyncRestartAndRemove(t *testing.T) {
 	}
 	call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "redirect", "attempt_id": id, "redirect_url": paste})
 	view = waitState(t, h, ownerA, "choose_folders")
-	if view["directory"] != "~/cloud/dropbox/person@example.test" {
+	if view["directory"] != "~/cloud/dropbox/"+testDropboxID || view["address"] != testDropboxID || view["email"] != "person@example.test" {
 		t.Fatal(view)
 	}
-	config := filepath.Join(env.Home, dropboxDir, "person@example.test.conf")
+	config := filepath.Join(env.Home, dropboxDir, testDropboxID+".conf")
 	data, err := os.ReadFile(config)
 	if err != nil || !bytes.Contains(data, []byte(`"refresh_token":"refresh-secret"`)) || !bytes.Contains(data, []byte("client_secret = app-secret\n")) {
 		t.Fatalf("native config: %v", err)
@@ -186,7 +195,7 @@ func TestDropboxConnectSyncRestartAndRemove(t *testing.T) {
 	call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "folders", "attempt_id": id, "folders": []string{"all"}})
 	waitState(t, h, ownerA, "completed")
 	waitLoginWorker(t, c)
-	k := key{Dropbox, "person@example.test"}
+	k := key{Dropbox, testDropboxID}
 	if !c.sync.supervised(k) {
 		t.Fatal("not supervised")
 	}
@@ -194,7 +203,7 @@ func TestDropboxConnectSyncRestartAndRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	skill, err := os.ReadFile(filepath.Join(env.Home, SkillDir, "SKILL.md"))
-	if err != nil || !bytes.Contains(skill, []byte("~/cloud/dropbox/person@example.test/")) || !bytes.Contains(skill, []byte("In a folder that syncs both ways")) {
+	if err != nil || !bytes.Contains(skill, []byte("~/cloud/dropbox/"+testDropboxID+"/")) || !bytes.Contains(skill, []byte("In a folder that syncs both ways")) {
 		t.Fatalf("skill: %v", err)
 	}
 	cmd, ok := d.SyncCommand(env, k.address)
@@ -245,10 +254,10 @@ func TestDropboxConnectSyncRestartAndRemove(t *testing.T) {
 
 func TestDropboxPKCEStateAndAccountMismatch(t *testing.T) {
 	env := dropboxEnv(t)
-	email := "another@example.test"
+	email := "same@example.test"
 	var exchanges atomic.Int32
 	d := syntheticDropbox(t, &email, &exchanges)
-	login, err := d.StartLogin(context.Background(), env, "original@example.test")
+	login, err := d.StartLogin(context.Background(), env, "dbid:Different_Account")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,8 +311,8 @@ func TestDropboxAvailabilityAndUnsafeHomes(t *testing.T) {
 	if _, err := d.Accounts(env); err == nil {
 		t.Fatal("symlinked config trusted")
 	}
-	l := &dropboxLogin{entry: d, env: env, app: *env.Config.Dropbox, token: []byte(`{"access_token":"secret"}`)}
-	if err := l.Commit(context.Background(), "p@example.test"); err == nil {
+	l := &dropboxLogin{entry: d, env: env, app: *env.Config.Dropbox, identity: dropboxIdentity{ID: testDropboxID}, token: []byte(`{"access_token":"secret"}`)}
+	if err := l.Commit(context.Background(), testDropboxID); err == nil {
 		t.Fatal("wrote through config symlink")
 	}
 	entries, _ := os.ReadDir(outside)
@@ -322,7 +331,7 @@ func TestDropboxNativeBisync(t *testing.T) {
 	env := dropboxEnv(t)
 	env.Config.Tools["rclone"] = tool
 	d := &dropbox{}
-	address := "p@example.test"
+	address := testDropboxID
 	local := filepath.Join(env.Home, "cloud/dropbox", address)
 	remote := filepath.Join(env.Home, "synthetic-provider")
 	for _, p := range []string{local, remote, filepath.Join(env.Home, dropboxDir)} {
@@ -344,7 +353,7 @@ func TestDropboxNativeBisync(t *testing.T) {
 		}
 		return string(b)
 	}
-	write(filepath.Join(env.Home, dropboxDir, address+".conf"), "[dropbox]\ntype = alias\nremote = "+remote+"\n")
+	write(filepath.Join(env.Home, dropboxDir, address+".conf"), "[dropbox]\ntype = alias\nremote = "+remote+"\n"+dropboxIdentityKey+" = "+address+"\n")
 	write(filepath.Join(local, "collision.txt"), "original local")
 	write(filepath.Join(remote, "collision.txt"), "original cloud")
 	write(filepath.Join(remote, "download.txt"), "cloud file")
@@ -448,8 +457,8 @@ func TestDropboxInterruptedFirstChoiceCanBeRetried(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(env.Home, dropboxDir), 0700); err != nil {
 		t.Fatal(err)
 	}
-	config := filepath.Join(env.Home, dropboxDir, email+".conf")
-	if err := os.WriteFile(config, []byte("[dropbox]\ntype = dropbox\ntoken = {}\n"), 0600); err != nil {
+	config := filepath.Join(env.Home, dropboxDir, testDropboxID+".conf")
+	if err := os.WriteFile(config, []byte("[dropbox]\ntype = dropbox\ntoken = {}\n"+dropboxIdentityKey+" = "+testDropboxID+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	c := New(env, []Entry{d}, nil, WithQuota(func() Room { return Room{Free: 2048, OK: true} }))
@@ -457,16 +466,16 @@ func TestDropboxInterruptedFirstChoiceCanBeRetried(t *testing.T) {
 	defer cancel()
 	c.Start(ctx)
 	defer c.sync.stopAll()
-	if c.sync.supervised(key{Dropbox, email}) {
+	if c.sync.supervised(key{Dropbox, testDropboxID}) {
 		t.Fatal("uninitialized bisync started")
 	}
-	if d.Check(ctx, env, email)[0].State == StateOK {
+	if d.Check(ctx, env, testDropboxID)[0].State == StateOK {
 		t.Fatal("uninitialized sync presented as healthy")
 	}
 	h := c.Handler(allow)
 	retry := func() string {
 		t.Helper()
-		code, _, _ := call(t, h, "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "dropbox", "address": email})
+		code, _, _ := call(t, h, "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "dropbox", "address": testDropboxID})
 		if code != 200 {
 			t.Fatal(code)
 		}
@@ -486,7 +495,7 @@ func TestDropboxInterruptedFirstChoiceCanBeRetried(t *testing.T) {
 	call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "folders", "attempt_id": id, "folders": []string{"all"}})
 	waitState(t, h, ownerA, "completed")
 	waitLoginWorker(t, c)
-	if !c.sync.supervised(key{Dropbox, email}) {
+	if !c.sync.supervised(key{Dropbox, testDropboxID}) {
 		t.Fatal("retry did not initialize sync")
 	}
 }
@@ -499,8 +508,8 @@ func TestDropboxNativeOAuthSecret(t *testing.T) {
 	env := dropboxEnv(t)
 	env.Config.Tools["rclone"] = tool
 	d := &dropbox{}
-	address := "p@example.test"
-	l := &dropboxLogin{entry: d, env: env, app: *env.Config.Dropbox, token: []byte(`{"access_token":"expired-synthetic","refresh_token":"synthetic-refresh","expiry":"2000-01-01T00:00:00Z","token_type":"bearer"}`)}
+	address := testDropboxID
+	l := &dropboxLogin{entry: d, env: env, app: *env.Config.Dropbox, identity: dropboxIdentity{ID: address}, token: []byte(`{"access_token":"expired-synthetic","refresh_token":"synthetic-refresh","expiry":"2000-01-01T00:00:00Z","token_type":"bearer"}`)}
 	if err := l.Commit(context.Background(), address); err != nil {
 		t.Fatal(err)
 	}
@@ -530,7 +539,11 @@ func TestDropboxNativeOAuthSecret(t *testing.T) {
 	f.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	cmd, ok := dropboxCommand(env, address, "about", "dropbox:", "--json")
+	n, err := dropboxReadNative(env, address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd, ok := n.command(env, "about", "dropbox:", "--json")
 	if !ok {
 		t.Fatal("missing config")
 	}
@@ -547,11 +560,11 @@ func TestDropboxInitialSyncRefusesSymlinkedDataAndBackup(t *testing.T) {
 		t.Run(rel, func(t *testing.T) {
 			env := dropboxEnv(t)
 			d := &dropbox{}
-			address := "p@example.test"
+			address := testDropboxID
 			if err := os.MkdirAll(filepath.Join(env.Home, dropboxDir), 0700); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype=dropbox\n"), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype=dropbox\n"+dropboxIdentityKey+" = "+address+"\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
 			outside := t.TempDir()
@@ -576,12 +589,12 @@ func TestDropboxInitialSyncRefusesSymlinkedDataAndBackup(t *testing.T) {
 func TestDropboxPartialListingsAreNotInitializedSync(t *testing.T) {
 	env := dropboxEnv(t)
 	d := &dropbox{}
-	address := "p@example.test"
+	address := testDropboxID
 	work := filepath.Join(env.Home, dropboxWork(address))
 	if err := os.MkdirAll(work, 0700); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = dropbox\n"), 0600)
+	os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = dropbox\n"+dropboxIdentityKey+" = "+address+"\n"), 0600)
 	for _, suffix := range []string{"-new", "-old", "-err"} {
 		for _, side := range []string{"1", "2"} {
 			os.WriteFile(filepath.Join(work, "pair.path"+side+".lst"+suffix), nil, 0600)
@@ -612,12 +625,12 @@ func TestDropboxPartialListingsAreNotInitializedSync(t *testing.T) {
 func TestDropboxInterruptedInitialSyncIsNamed(t *testing.T) {
 	env := dropboxEnv(t)
 	d := &dropbox{}
-	address := "p@example.test"
+	address := testDropboxID
 	work := filepath.Join(env.Home, dropboxWork(address))
 	if err := os.MkdirAll(work, 0700); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = dropbox\n"), 0600)
+	os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = dropbox\n"+dropboxIdentityKey+" = "+address+"\n"), 0600)
 	for _, name := range []string{"pair.path1.lst-new", "pair.path2.lst-new", "pair.lck"} {
 		os.WriteFile(filepath.Join(work, name), nil, 0600)
 	}
@@ -641,9 +654,9 @@ func TestDropboxInterruptedInitialSyncIsNamed(t *testing.T) {
 func TestDropboxRejectedGrantIsNotANetworkOutage(t *testing.T) {
 	env := dropboxEnv(t)
 	d := &dropbox{}
-	address := "p@example.test"
+	address := testDropboxID
 	os.MkdirAll(filepath.Join(env.Home, dropboxDir), 0700)
-	os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = dropbox\n"), 0600)
+	os.WriteFile(filepath.Join(env.Home, dropboxDir, address+".conf"), []byte("[dropbox]\ntype = dropbox\n"+dropboxIdentityKey+" = "+address+"\n"), 0600)
 	for _, tc := range []struct {
 		reason string
 		want   ServiceState

@@ -158,15 +158,15 @@ type listView struct {
 }
 
 // list reads the catalog and asks every tool for its accounts' state now. A
-// read writes nothing of the host's in the home, not even a stale skill; the
-// one native write is an account's config following the operator's current
-// application (AlignEntry), since its state is only true after that.
+// read can finish a deferred native-config alignment or Dropbox identity
+// migration before reporting the resulting state.
 //
 // Each tool's files are read on their own: one that cannot be read marks its
 // provider unreadable and the rest of the page, including the forms that add
 // a connection, still answers.
 func (c *Catalog) list(w http.ResponseWriter, r *http.Request) {
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
+	c.retryDropboxMigration(r.Context())
 	view := listView{SchemaVersion: 1, Providers: []providerView{}, Accounts: []Account{}}
 	accounts, unread := c.accounts()
 	for _, p := range providerOrder {
@@ -517,7 +517,7 @@ func (c *Catalog) loginRequestOwned(w http.ResponseWriter, r *http.Request, owne
 			fail(w, 400, "invalid_request")
 			return
 		}
-		reply(w, c.relay.view(owner, provider))
+		reply(w, c.integrationLoginView(owner, provider))
 		return
 	}
 	var in loginRequest
@@ -635,7 +635,7 @@ func (c *Catalog) loginRequestOwned(w http.ResponseWriter, r *http.Request, owne
 		if r.Method == http.MethodPost || r.Method == http.MethodPut {
 			c.settle(r.Context(), owner, target, 1500*time.Millisecond)
 		}
-		reply(w, c.relay.view(owner, target))
+		reply(w, c.integrationLoginView(owner, target))
 	}
 }
 

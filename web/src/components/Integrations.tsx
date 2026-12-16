@@ -793,7 +793,7 @@ export function AccountCard({
       data-testid={`integration-account-${account.provider}`}
       className="ig-card"
       data-tenant={account.tenant_id}
-      aria-label={[copy.name, account.address, organisation]
+      aria-label={[copy.name, account.email ?? account.address, organisation]
         .filter(Boolean)
         .join(factSeparator())}
     >
@@ -801,7 +801,7 @@ export function AccountCard({
         <ProviderMark provider={account.provider} />
         <div>
           <span className="ig-rn">{copy.name}</span>
-          <span className="ig-meta">{account.address}</span>
+          <span className="ig-meta">{account.email ?? account.address}</span>
           {organisation ? (
             <span
               className="ig-meta ig-cardorg"
@@ -820,7 +820,8 @@ export function AccountCard({
           // Google lets the person grant what was left out by signing in again.
           (account.provider === "google" &&
             !!account.grant?.not_granted.length)) &&
-        onSignInAgain ? (
+        onSignInAgain &&
+        !account.identity_pending ? (
           <ControlButton
             data-testid="integration-reauth"
             size="row"
@@ -830,7 +831,7 @@ export function AccountCard({
             {txt.signInAgain}
           </ControlButton>
         ) : null}
-        {onChangeLevel ? (
+        {onChangeLevel && !account.identity_pending ? (
           <ControlButton
             data-testid="integration-change-level"
             size="row"
@@ -891,6 +892,15 @@ export function AccountCard({
           </p>
         ) : null;
       })()}
+      {account.identity_pending && (
+        <p
+          className="ig-notice"
+          role="status"
+          data-testid="integration-identity-pending"
+        >
+          {txt.dropboxIdentityPending}
+        </p>
+      )}
       <GrantNotice account={account} />
       <SignInLine account={account} />
       {account.services.map((s) => (
@@ -2716,7 +2726,7 @@ function FailedStep({
         <>
           <p className="ig-result bad" role="alert">
             <Icon name="warning" />
-            <span>{txt.accountMismatch(view.address ?? "")}</span>
+            <span>{txt.accountMismatch(view.email ?? view.address ?? "")}</span>
           </p>
           {restart}
         </>
@@ -3699,8 +3709,8 @@ export function ConnectDialog({
               <Icon name="check" />
               <span>
                 {v.relogin
-                  ? txt.reloggedIn(v.address ?? "")
-                  : txt.connectedTo(v.address ?? "")}
+                  ? txt.reloggedIn(v.email ?? v.address ?? "")
+                  : txt.connectedTo(v.email ?? v.address ?? "")}
               </span>
             </p>
             {granted(v.address)}
@@ -3843,10 +3853,10 @@ export function RemoveDialog({
           className="ah-dialog"
           role="alertdialog"
           data-provider={account.provider}
-          aria-label={txt.removeQuestion(account.address)}
+          aria-label={txt.removeQuestion(account.email ?? account.address)}
         >
           <Heading slot="title">
-            {txt.removeTitle(copy.name, account.address)}
+            {txt.removeTitle(copy.name, account.email ?? account.address)}
           </Heading>
           <p>
             {lost} {txt.signInRemoved}{" "}

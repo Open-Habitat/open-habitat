@@ -18,6 +18,8 @@
     "address": {"type": "string", "minLength": 3, "maxLength": 254, "pattern": "^(open_habitat_atlassian|open_habitat_iprally|open_habitat_trello(_[2-9])?|[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(\\.[a-z0-9-]{1,63})+)$"},
     "home_directory": {"type": "string", "maxLength": 512, "pattern": "^~/cloud/[a-z0-9][a-z0-9-]*(/(?!\\.\\.?(/|$))[^/\\u0000-\\u001f]+)+$"},
     "level": {"description": "An account level: a boundary the provider itself enforces, so it holds against an agent running as the person. full is everything the catalog asks; nosend (Microsoft) is everything but sending messages: mail is read, organised and drafted, Teams chats and channels are read, and calendars, contacts and files are changed, though a calendar change still sends invitations and a file grant can create a sharing link; drafts (Microsoft) reads and drafts mail but never sends, and reads Teams, calendars, contacts and files, so the account sends nothing; read reads only, and its files are a one-way mirror; app_folder (Dropbox) is full access to the application's own folder (Apps/<application>) alone. A Microsoft level is one of the operator's Entra applications, a Dropbox level the App folder application or the Full Dropbox one asked for reading only, and a Google level the scope set the one application asks for (Google has no drafts level: its drafts scope sends too).", "enum": ["full", "nosend", "drafts", "read", "app_folder"]},
+    "connection_key": {"description": "A Dropbox connection uses its stable account_id; a legacy connection not yet identified can still be listed and removed by its old address. Other providers use their address or native name.", "anyOf": [{"$ref": "#/$defs/address"}, {"type": "string", "pattern": "^dbid:[A-Za-z0-9_-]{1,123}$"}]},
+    "dropbox_email": {"description": "Dropbox only: the account's email, for display only; never used to select the connection.", "type": "string", "maxLength": 254, "pattern": "^[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(\\.[a-z0-9-]{1,63})+$"},
     "tenant_id": {"description": "A Microsoft organisation's Directory (tenant) ID, lowercase. With the address it names a Microsoft connection: the same address may be connected in several organisations.", "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
     "organisation_label": {"description": "The organisation's name on the server's allowed list, as its administrator wrote it.", "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$"},
     "organisation": {
@@ -149,7 +151,9 @@
       "required": ["provider", "address", "services", "checked_at"],
       "properties": {
         "provider": {"$ref": "#/$defs/provider_id"},
-        "address": {"$ref": "#/$defs/address"},
+        "address": {"$ref": "#/$defs/connection_key"},
+        "email": {"$ref": "#/$defs/dropbox_email"},
+        "identity_pending": {"description": "Dropbox only: the legacy grant's account ID has not been established. The connection can be checked or removed but cannot be renewed in place.", "const": true},
         "services": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/service"}},
         "checked_at": {"type": "string", "format": "date-time"},
         "apple_id": {"description": "Present when the account's stored server is Apple's iCloud: the Apple ID whose card shows it. A mail account's address is its iCloud Mail address, which may differ.", "$ref": "#/$defs/address"},

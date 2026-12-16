@@ -8,6 +8,7 @@ import type {
   Provider,
 } from "../app/integrations";
 import {
+  AccountCard,
   ConnectDialog,
   IntegrationsOverview,
   RemoveDialog,
@@ -41,6 +42,32 @@ const list: IntegrationList = {
 const noop = () => {};
 
 describe("Integraatiot overview", () => {
+  it("offers check and removal, not renewal, for an unbound Dropbox connection", () => {
+    const view = render(
+      <AccountCard
+        account={{
+          provider: "dropbox",
+          address: "person@example.test",
+          identity_pending: true,
+          checked_at: "2026-10-19T06:38:00Z",
+          services: [{ id: "dropbox", state: "login_expired" }],
+        }}
+        checking={false}
+        onCheck={noop}
+        onSignInAgain={noop}
+        onChangeLevel={noop}
+        onRemove={noop}
+      />,
+    );
+    expect(
+      view.getByTestId("integration-identity-pending").textContent,
+    ).toContain("tiedostojen säilytys");
+    expect(view.getByTestId("integration-recheck")).toBeTruthy();
+    expect(view.getByTestId("integration-remove-open")).toBeTruthy();
+    expect(view.queryByTestId("integration-reauth")).toBeNull();
+    expect(view.queryByTestId("integration-change-level")).toBeNull();
+  });
+
   it("shows a narrower grant: what is missing, who narrowed it and the grant in the provider's names", async () => {
     const onSignInAgain = vi.fn();
     const account = (provider: "microsoft" | "google") => ({

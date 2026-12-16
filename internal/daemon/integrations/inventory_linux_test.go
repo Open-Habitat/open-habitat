@@ -14,13 +14,14 @@ func TestNativeFileChoicesDoNotEnumerateAndMeasureOnlyApprovedRoots(t *testing.T
 	for _, provider := range []string{"dropbox", "google"} {
 		t.Run(provider, func(t *testing.T) {
 			env := dropboxEnv(t)
-			address := "person@example.test"
-			dir, config, id := dropboxDir, "[dropbox]\ntype = dropbox\n", "all"
+			address := testDropboxID
+			dir, config, id := dropboxDir, "[dropbox]\ntype = dropbox\n"+(dropboxIdentity{ID: address}).config(), "all"
 			var entry interface {
 				Folders(context.Context, Env, string) ([]Folder, error)
 				MeasureFolders(context.Context, Env, string, []string) (uint64, error)
 			} = &dropbox{}
 			if provider == "google" {
+				address = "person@example.test"
 				dir = googleDir
 				config = "[google]\ntype = drive\n"
 				entry = &google{}
