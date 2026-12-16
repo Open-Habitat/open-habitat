@@ -5,7 +5,7 @@ type: feature
 reporter: jari
 status: open
 priority: normal
-preparation: ready
+preparation: pending
 lane: quota-visibility
 ---
 
@@ -28,3 +28,7 @@ Maintainer decision 16.12.2026: bring subscription quota visibility into the pro
 ### 2026-12-16T10:33:30Z · @conductor
 
 Research 16.12.2026 (native agent runtimes): Claude's /usage is available as a structured report from the official Agent SDK already shipped with claude-bridge (SDK >= 0.3.273 usage_report.rate_limits, experimental); prefer it over reading the undocumented OAuth usage endpoint. Codex app-server exposes account/rateLimits/read without starting a thread; OpenCode Go has GET /inference/go/v1/usage; Antigravity has agy usage --json; Gemini CLI consumer quota has no supported external read. Terms: Anthropic's SDK guidance restricts offering claude.ai login or usage limits in a third-party product without prior approval; OpenAI's Sign in with ChatGPT terms restrict remote token storage. Settle these before implementing the chosen prototype.
+
+### 2026-12-16T10:38:19Z · @conductor
+
+Prototype round 1 done: design-system/prototypes/rounds/2026-12-16-kiintio-9q0a3y/, directions Valitsin, Mittari and Asetukset. Recommendation and questions in result.md; Jari chooses the direction and the next round.
