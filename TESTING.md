@@ -1055,6 +1055,18 @@ shared reads, the four named operations are GETs, and a denied mailbox never
 falls back to `/me`. No fixture endpoint override exists in the production
 helper.
 
+To verify the Microsoft folder copy against a real kernel quota, compile
+`go test -race -c -o "$scratch/integrations.test" ./internal/daemon/integrations`.
+In a private mount namespace, mount a disposable ext4 image with the `quota`
+feature and `usrquota` enabled, and set a 1 MiB hard block limit on **that
+mount only** for a test UID in the range 1000–60000. As that UID, set `TMPDIR`
+to a private directory on the mount and run
+`OH_TEST_MICROSOFT_PIN_KERNEL_QUOTA=1 "$scratch/integrations.test" -test.run '^TestMicrosoftPinKernelQuota$'`.
+This checks actual EDQUOT between admission and payload write, no publication
+of the incomplete tree, a too-large quote while full, and retry after freeing
+space. It does not exercise Microsoft itself or the installed quota policy at
+boot.
+
 Set `OH_TEST_MICROSOFT_RUNTIME` to that disposable `payload/runtime` directory and
 `OH_TEST_RCLONE` to the pinned **1.76.0** executable, then run
 `go test -v -count=1 ./internal/daemon/integrations -run TestMicrosoftSingleGrantNativeRuntime`.
