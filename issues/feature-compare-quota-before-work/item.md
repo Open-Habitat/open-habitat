@@ -24,3 +24,7 @@ This is discussion material from the comparison, not an agreed feature. The next
 ### 2026-12-16T10:24:22Z · @conductor
 
 Maintainer decision 16.12.2026: bring subscription quota visibility into the product. A host-side probe already reads the Claude subscription's limits (weekly all-models, weekly per-model such as Fable, 5-hour, reset times, extra-usage state) from the same endpoint Claude Code's /usage uses. Next action: a prototype round for where and how the quota shows; implementation follows the chosen prototype.
+
+### 2026-12-16T10:33:30Z · @conductor
+
+Research 16.12.2026 (native agent runtimes): Claude's /usage is available as a structured report from the official Agent SDK already shipped with claude-bridge (SDK >= 0.3.273 usage_report.rate_limits, experimental); prefer it over reading the undocumented OAuth usage endpoint. Codex app-server exposes account/rateLimits/read without starting a thread; OpenCode Go has GET /inference/go/v1/usage; Antigravity has agy usage --json; Gemini CLI consumer quota has no supported external read. Terms: Anthropic's SDK guidance restricts offering claude.ai login or usage limits in a third-party product without prior approval; OpenAI's Sign in with ChatGPT terms restrict remote token storage. Settle these before implementing the chosen prototype.
