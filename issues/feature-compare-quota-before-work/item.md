@@ -32,3 +32,7 @@ Research 16.12.2026 (native agent runtimes): Claude's /usage is available as a s
 ### 2026-12-16T10:38:19Z · @conductor
 
 Prototype round 1 done: design-system/prototypes/rounds/2026-12-16-kiintio-9q0a3y/, directions Valitsin, Mittari and Asetukset. Recommendation and questions in result.md; Jari chooses the direction and the next round.
+
+### 2026-12-16T10:43:49Z · @conductor
+
+Maintainer decision 16.12.2026: proceed without waiting for provider approval on showing usage limits; revisit if a provider raises it.
