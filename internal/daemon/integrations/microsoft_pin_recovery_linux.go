@@ -20,6 +20,7 @@ type microsoftPinLifecycleView struct {
 	Uncertain   bool                      `json:"uncertain"`
 	Checking    bool                      `json:"checking,omitempty"`
 	CanCheck    bool                      `json:"can_check,omitempty"`
+	Retrying    bool                      `json:"retrying,omitempty"`
 	Issue       string                    `json:"issue,omitempty"`
 	LastPass    time.Time                 `json:"last_pass,omitzero"`
 	ObservedAt  time.Time                 `json:"observed_at,omitzero"`
@@ -186,6 +187,10 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 		}
 		if terminal {
 			view.Issue = microsoftPinStatusIssue(jobErr)
+		} else {
+			// The running job schedules incomplete passes again. A saved
+			// copy issue alone does not mean a worker will retry it.
+			view.Retrying = view.Issue == "retry"
 		}
 	}
 	if (view.Phase == "waiting" || view.Phase == "invalidated") && view.Issue == "" {

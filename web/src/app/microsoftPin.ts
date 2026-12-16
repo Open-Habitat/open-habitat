@@ -40,6 +40,7 @@ export type PinStatus = {
   uncertain: boolean;
   can_check?: boolean;
   checking?: boolean;
+  retrying?: boolean;
   issue?: PinIssue;
   last_pass?: string;
   observed_at?: string;

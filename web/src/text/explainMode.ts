@@ -2503,6 +2503,16 @@ const fi = {
       lead: "Tarkista, löytyykö lähetetty versio pilvestä.",
       know: "Jos sisältöä ei voida vahvistaa, lähetyksen tulos jää epävarmaksi.",
     },
+    FP09: {
+      name: "Kirjaudu uudelleen",
+      lead: "Uusi tämän Microsoft-tilin kirjautuminen.",
+      know: "Jos kansio ei vieläkään avaudu, tarkista tilin oikeudet kansioon Microsoftissa.",
+    },
+    FP10: {
+      name: "Avaa Tallennustila",
+      lead: "Katso, paljonko palvelimella on tilaa ja mikä sitä vie.",
+      know: "Avaaminen ei poista tiedostoja. Voit palata kansion valintaan tai jatkaa kesken jäänyttä kopiointia.",
+    },
     M80: {
       name: "Kirjautuminen Trelloon",
       lead: "Aloittaa kirjautumisen tai viimeistelee sen liittämälläsi paluuosoitteella.",
@@ -5297,6 +5307,16 @@ export const explainModeText = catalog(
         name: "Check the cloud",
         lead: "Check whether the version sent is in the cloud.",
         know: "If the content can’t be verified, the upload outcome stays unknown.",
+      },
+      FP09: {
+        name: "Sign in again",
+        lead: "Renew the sign-in for this Microsoft account.",
+        know: "If the folder still won’t open, check the account’s folder permissions in Microsoft.",
+      },
+      FP10: {
+        name: "Open Storage",
+        lead: "See how much server storage is free and what’s using it.",
+        know: "Opening Storage doesn’t delete files. You can return to choose a folder or resume a copy that stopped.",
       },
       M80: {
         name: "Trello sign-in",

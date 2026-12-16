@@ -67,6 +67,7 @@
         "pending": {"$ref": "#/$defs/count"}, "separate": {"$ref": "#/$defs/count"},
         "historical": {"type": "boolean"},
         "checking": {"type": "boolean"}, "can_check": {"type": "boolean"},
+        "retrying": {"type": "boolean"},
         "recovery_directory": {"$ref": "#/$defs/path"},
         "pending_files": {
           "type": "array", "maxItems": 32,

@@ -982,6 +982,7 @@ export function AccountCard({
               key={pinCSRF}
               account={`${account.address}~${account.tenant_id}`}
               csrf={pinCSRF}
+              onSignInAgain={onSignInAgain}
               canAdd={
                 !unavailable &&
                 !needsSignIn(account) &&

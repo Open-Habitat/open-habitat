@@ -6,6 +6,7 @@ import {
   ModalOverlay,
   ProgressBar,
 } from "react-aria-components";
+import { Link } from "react-router";
 import { Refused, syncedTime } from "../app/integrations";
 import {
   type PinArchives,
@@ -17,9 +18,10 @@ import {
   type StopMode,
   writePin,
 } from "../app/microsoftPin";
+import { settingsHref } from "../app/settingsRoute";
 import { formatNumber, useText } from "../i18n";
 import { microsoftPinText } from "../text/microsoftPin";
-import { ControlButton } from "./ControlElements";
+import { ControlButton, controlClassName } from "./ControlElements";
 import { formatOfferSize as bytes } from "./FileOffer";
 import { Icon } from "./Icon";
 import { RadioGroup } from "./Primitives";
@@ -58,22 +60,63 @@ function pinError(error: unknown): PinIssue {
   return "attention";
 }
 
+function PinRecoveryAction({
+  issue,
+  words,
+  onSignInAgain,
+}: {
+  issue: PinIssue;
+  words: Words;
+  onSignInAgain?: () => void;
+}) {
+  if (issue === "space")
+    return (
+      <Link
+        to={settingsHref("tila")}
+        className={controlClassName({
+          size: "row",
+          variant: "quiet",
+          text: true,
+        })}
+        data-explain="microsoft-pin-storage"
+      >
+        {words.openStorage}
+      </Link>
+    );
+  if (issue === "connection" && onSignInAgain)
+    return (
+      <ControlButton
+        size="row"
+        variant="quiet"
+        data-explain="microsoft-pin-reauth"
+        onPress={onSignInAgain}
+      >
+        {words.signInAgain}
+      </ControlButton>
+    );
+  return null;
+}
+
 function PinFailure({
   issue,
   words,
   detail,
   action,
+  retrying = false,
 }: {
   issue: PinIssue;
   words: Words;
   detail?: PinIssue;
   action?: ReactNode;
+  retrying?: boolean;
 }) {
   return (
     <ServiceFailureRow
       announce="status"
-      status={issue === "uncertain" ? "uncertain" : "waiting"}
-      message={words.faults[issue]}
+      status={
+        issue === "uncertain" ? "uncertain" : retrying ? "handling" : "waiting"
+      }
+      message={retrying ? words.retrying : words.faults[issue]}
       detail={detail && words.faults[detail]}
       action={action}
     />
@@ -93,7 +136,11 @@ function pinState(words: Words, view?: PinStatus): string {
       ? words.current
       : words.published;
   }
-  if (view.phase === "stopping" && (view.issue || view.checking))
+  if (
+    view.phase === "stopping" &&
+    !view.retrying &&
+    (view.issue || view.checking)
+  )
     return words.stopPaused;
   return words[view.phase];
 }
@@ -102,10 +149,12 @@ export function MicrosoftPin({
   account,
   csrf,
   canAdd,
+  onSignInAgain,
 }: {
   account: string;
   csrf: string;
   canAdd: boolean;
+  onSignInAgain?: () => void;
 }) {
   const words = useText(microsoftPinText);
   const [view, setView] = useState<PinStatus>();
@@ -144,6 +193,7 @@ export function MicrosoftPin({
   }, [account, readAgain]);
 
   const issue = readError ?? (view?.uncertain ? "uncertain" : view?.issue);
+  const retrying = !readError && issue === "retry" && !!view?.retrying;
   const last = view?.last_pass ? syncedTime(view.last_pass) : undefined;
   const observed =
     view?.observed_at && view.observed_at !== view.last_pass
@@ -234,15 +284,23 @@ export function MicrosoftPin({
             <PinFailure
               issue={issue}
               words={words}
+              retrying={retrying}
               detail={
                 issue === "uncertain" && view?.issue !== issue
                   ? view?.issue
                   : undefined
               }
               action={
-                !readError &&
-                view?.can_check &&
-                view.transaction && (
+                readError ? (
+                  <ControlButton
+                    size="row"
+                    variant="quiet"
+                    onPress={refresh}
+                    data-explain="microsoft-pin"
+                  >
+                    {words.retry}
+                  </ControlButton>
+                ) : view?.can_check && view.transaction ? (
                   <ControlButton
                     size="row"
                     variant="quiet"
@@ -258,6 +316,12 @@ export function MicrosoftPin({
                   >
                     {words.checkWrite}
                   </ControlButton>
+                ) : (
+                  <PinRecoveryAction
+                    issue={issue}
+                    words={words}
+                    onSignInAgain={onSignInAgain}
+                  />
                 )
               }
             />
@@ -270,16 +334,7 @@ export function MicrosoftPin({
         )}
       </div>
       <div className="ig-pin-actions">
-        {readError ? (
-          <ControlButton
-            size="row"
-            variant="quiet"
-            onPress={refresh}
-            data-explain="microsoft-pin"
-          >
-            {words.retry}
-          </ControlButton>
-        ) : (
+        {!readError && (
           <>
             {view?.phase === "none" && canAdd && (
               <ControlButton
@@ -312,7 +367,7 @@ export function MicrosoftPin({
             {view?.transaction &&
               !view.checking &&
               (view.phase === "published" ||
-                (view.phase === "stopping" && issue)) && (
+                (view.phase === "stopping" && issue && !retrying)) && (
                 <ControlButton
                   size="row"
                   variant="quiet"
@@ -375,6 +430,7 @@ export function MicrosoftPin({
             refresh();
           }}
           onCheck={refresh}
+          onSignInAgain={onSignInAgain}
         />
       )}
     </div>
@@ -442,6 +498,7 @@ function PinDialog({
   onClose,
   onChanged,
   onCheck,
+  onSignInAgain,
 }: {
   intent: PinDialogIntent;
   words: Words;
@@ -450,6 +507,7 @@ function PinDialog({
   onClose: () => void;
   onChanged: (path?: string) => void;
   onCheck: () => void;
+  onSignInAgain?: () => void;
 }) {
   const { kind } = intent;
   const [page, setPage] = useState<PinPage>();
@@ -802,7 +860,25 @@ function PinDialog({
                   : words.loading}
               </p>
             )}
-            {error && <PinFailure issue={error} words={words} />}
+            {error && (
+              <PinFailure
+                issue={error}
+                words={words}
+                action={
+                  <PinRecoveryAction
+                    issue={error}
+                    words={words}
+                    onSignInAgain={
+                      onSignInAgain &&
+                      (() => {
+                        onClose();
+                        onSignInAgain();
+                      })
+                    }
+                  />
+                }
+              />
+            )}
             <div className="ah-dialog-actions">
               <ControlButton
                 size="page"
@@ -861,7 +937,11 @@ function PinCost({
         </>
       ) : (
         <>
-          <ServiceFailureRow status="waiting" message={words.noFit} />
+          <ServiceFailureRow
+            status="waiting"
+            message={words.noFit}
+            action={<PinRecoveryAction issue="space" words={words} />}
+          />
           {!!offer.children?.length && (
             <>
               <p>{words.fitting}</p>

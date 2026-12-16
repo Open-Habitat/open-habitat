@@ -184,9 +184,49 @@ for (const width of [1440, 390]) {
       .destination;
     expect(path).toMatch(/^~\/cloud\//);
 
+    const pinAPI = "**/api/v1/integrations/microsoft-pin*";
+    const sana = pin.locator("[data-service-status]");
+    let fault = { issue: "retry", retrying: true };
+    await page.route(pinAPI, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      Object.assign(body.result, fault);
+      await route.fulfill({ response, json: body });
+    });
+    await expect(sana).toHaveAttribute("data-service-status", "handling");
+    await expect(state).not.toHaveText(fi ? "Ajan tasalla" : "Up to date");
+    fault = { issue: "connection", retrying: false };
+    const renew = sana.getByRole("button", {
+      name: fi ? "Kirjaudu uudelleen" : "Sign in again",
+    });
+    await expect(renew).toBeVisible();
+    await expect(sana).toHaveAttribute("data-service-status", "waiting");
+    await enterExplain();
+    await renew.hover();
+    await expect(explain).toHaveAttribute("data-card", "FP09");
+    await capture("explain-reauth", '[data-testid="explain-card"]');
+    await renew.click();
+    await expect(renew).toBeVisible(); // Explain does not start sign-in.
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("explain-bar")).toHaveCount(0);
+    fault = { issue: "space", retrying: false };
+    const storage = sana.getByRole("link", {
+      name: fi ? "Avaa Tallennustila" : "Open Storage",
+    });
+    await expect(storage).toBeVisible();
+    await enterExplain();
+    await storage.hover();
+    await expect(explain).toHaveAttribute("data-card", "FP10");
+    await capture("explain-storage", '[data-testid="explain-card"]');
+    await storage.click();
+    await expect(page).toHaveURL(/\/settings\/storage$/);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("explain-bar")).toHaveCount(0);
+    await page.unroute(pinAPI);
+    await page.goto("/settings/agent-data");
+
     // Exercise the UI states separately from the native lost-write test.
     // The intercepted response supplies synthetic pending details only.
-    const pinAPI = "**/api/v1/integrations/microsoft-pin*";
     let checked = false;
     await page.route(pinAPI, async (route) => {
       if (route.request().method() === "POST") {

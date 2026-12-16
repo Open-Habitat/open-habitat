@@ -66,15 +66,26 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 	}
 	delete(c.pinJobs, key)
 	failedObservation := microsoftPinPassSummary{complete: true, Pending: 1, PendingFiles: []microsoftPinPendingFile{{Path: "Reports", Reason: "blocked"}}}
-	job := &microsoftPinJob{}
+	job := &microsoftPinJob{done: make(chan struct{}), copied: make(chan struct{})}
+	close(job.copied)
 	job.recordPass(state, transaction, errMicrosoftPinStructurePending, &failedObservation)
 	// An incomplete scan cannot replace usable details with a false zero.
 	job.recordPass(state, transaction, errMicrosoftPinIncomplete, &microsoftPinPassSummary{})
 	if got := job.health.Load(); got.issue != "retry" || got.record.Pending != 1 || got.record.PendingFiles[0].Path != "Reports" {
 		t.Fatalf("failed scan erased completed observation: %+v", got)
 	}
+	c.pinJobs = map[string]*microsoftPinJob{key: job}
+	if active, err := c.microsoftPinLifecycle(key); err != nil || !active.Retrying || active.Issue != "retry" {
+		t.Fatalf("running retry not reported: %+v, %v", active, err)
+	}
+	job.err = errMicrosoftPinIncomplete
+	close(job.done)
+	if failed, err := c.microsoftPinLifecycle(key); err != nil || failed.Retrying || failed.Issue != "retry" {
+		t.Fatalf("stopped job shown as retrying: %+v, %v", failed, err)
+	}
+	delete(c.pinJobs, key)
 	fresh, err := c.microsoftPinLifecycle(key)
-	if err != nil || !fresh.Historical || !fresh.LastPass.Equal(last) || !fresh.ObservedAt.After(last) || fresh.PendingFiles[0].Path != "Reports" {
+	if err != nil || fresh.Retrying || !fresh.Historical || !fresh.LastPass.Equal(last) || !fresh.ObservedAt.After(last) || fresh.PendingFiles[0].Path != "Reports" {
 		t.Fatalf("failed pass lost completed observation or last success: %+v, %v", fresh, err)
 	}
 	if err := unix.Renameat(state, microsoftPinConfirmed, state, microsoftPinDetached); err != nil {
