@@ -1,0 +1,444 @@
+/* Prototype frame: the lab bar on top, the two conversations side by side
+   (stacked on a phone), the picker at the bottom. */
+html,
+body {
+  height: auto;
+  overflow: visible;
+}
+body {
+  margin: 0;
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+  font: var(--ah-size-body) / 1.5 var(--ah-font);
+}
+#root {
+  padding-bottom: 96px;
+}
+.lab {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2) var(--ah-s4);
+  padding: var(--ah-s2) var(--ah-s4);
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.lab-axis {
+  margin: 0;
+  flex: 1 1 320px;
+}
+.lab-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  min-width: 0;
+  scrollbar-width: thin;
+}
+.lab-sep {
+  flex: none;
+  width: 1px;
+  background: var(--ah-line);
+  margin: 4px;
+}
+.lab button {
+  flex: none;
+  border: 1px solid var(--ah-line-strong);
+  padding: 4px 8px;
+  min-height: 30px;
+  border-radius: var(--ah-r-md);
+  font: inherit;
+  color: var(--ah-ink);
+  background: var(--ah-bg);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lab button[aria-pressed="true"] {
+  background: var(--ah-accent-soft);
+  border-color: var(--ah-accent);
+}
+.lab button:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: 2px;
+}
+
+.sm-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+}
+.sm-pane {
+  min-width: 0;
+  border-inline-end: 1px solid var(--ah-line);
+  background: var(--ah-bg);
+}
+.sm-pane:last-child {
+  border-inline-end: 0;
+}
+.sm-pane-head {
+  position: sticky;
+  top: 49px;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  gap: var(--ah-s2);
+  padding: var(--ah-s2) var(--ah-s4);
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line-soft);
+  font-size: var(--ah-size-ui);
+}
+.sm-pane-head span {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.sm-pane-body {
+  padding: var(--ah-s4);
+}
+.sm-queue {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  margin: 0 var(--ah-s4) var(--ah-s4);
+  padding: var(--ah-s2) var(--ah-s3);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sm-queue svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 899px) {
+  .sm-panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sm-pane {
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--ah-line);
+  }
+  .sm-pane-head {
+    top: 0;
+    position: static;
+  }
+  .lab {
+    position: static;
+  }
+  .sm-pane-body {
+    padding: var(--ah-s3);
+  }
+}
+
+/* Shared pieces of the sent forms. */
+.sm-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ah-muted);
+  white-space: nowrap;
+}
+.sm-state svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.sm-state[data-state="delivered"] svg {
+  color: var(--ah-ok);
+}
+.sm-state[data-state="queued"] {
+  color: var(--ah-ink-2);
+}
+.sm-state[data-state="queued"] svg {
+  color: var(--ah-warn);
+}
+.sm-state[data-state="refused"] {
+  color: var(--ah-err);
+  white-space: normal;
+}
+.sm-quote {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  min-width: 0;
+  margin-bottom: var(--ah-s1);
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.sm-quote svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.sm-quote span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sm-reason {
+  margin: var(--ah-s1) 0 0;
+  color: var(--ah-err);
+  font-size: var(--ah-size-meta);
+}
+.sm-dir {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  transform: rotate(45deg);
+}
+[data-sent] a {
+  color: var(--ah-accent-ink);
+  font-weight: 600;
+}
+[data-sent] a:focus-visible,
+[data-sent] button:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: 2px;
+  border-radius: var(--ah-r-sm);
+}
+
+/* 1 Rivi: the same geometry as a tool row; the action is the line. */
+.sm-line {
+  grid-column: 2;
+  min-width: 0;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.sm-line-head {
+  display: grid;
+  grid-template-columns: 16px minmax(0, auto) 1fr;
+  align-items: center;
+  column-gap: var(--ah-s2);
+  width: 100%;
+  padding: 6px var(--ah-s2);
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sm-line-head:hover {
+  background: var(--ah-hover);
+}
+.sm-line-head > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--ah-muted);
+  transition: transform 160ms var(--ah-ease-out, ease-out);
+}
+.sm-line-head > svg.ah-icon-expanded {
+  transform: rotate(90deg);
+}
+.sm-line-what {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
+  color: var(--ah-ink);
+}
+.sm-line-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  justify-self: end;
+  color: var(--ah-muted);
+}
+.sm-line-preview {
+  grid-column: 2 / -1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ah-muted);
+}
+.sm-line-body {
+  margin: 2px 0 var(--ah-s2) calc(16px + var(--ah-s2) + var(--ah-s2));
+  padding: var(--ah-s1) 0 var(--ah-s1) var(--ah-s3);
+  border-inline-start: 2px solid var(--ah-line-strong);
+  font-size: var(--ah-size-body);
+  color: var(--ah-ink);
+}
+.sm-line > .sm-reason {
+  margin-inline-start: calc(16px + var(--ah-s2) * 2);
+}
+@media (max-width: 520px) {
+  .sm-line-head {
+    grid-template-columns: 16px minmax(0, 1fr);
+  }
+  .sm-line-meta {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .sm-line-body {
+    margin-inline-start: var(--ah-s3);
+  }
+}
+
+/* 2 Kuitti: an outline with no fill on the agent's side; the received letter
+   keeps the filled surface and accent edge. */
+.sm-receipt {
+  grid-column: 2;
+  min-width: 0;
+  max-width: min(560px, 100%);
+  padding: var(--ah-s3) var(--ah-s4);
+  border: 1px solid var(--ah-line);
+  border-inline-start: 3px solid var(--ah-line-strong);
+  border-radius: 4px 10px 10px 4px;
+  background: transparent;
+}
+.sm-receipt > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--ah-s2);
+  margin-bottom: var(--ah-s2);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-muted);
+}
+.sm-receipt-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px 1px 4px;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: 999px;
+  color: var(--ah-ink-2);
+  font-weight: 600;
+}
+.sm-receipt-kind svg {
+  width: 12px;
+  height: 12px;
+  transform: rotate(45deg);
+}
+.sm-receipt > header time {
+  margin-inline-start: auto;
+}
+.sm-receipt > .ah-prose {
+  color: var(--ah-ink-2);
+}
+.sm-receipt > footer {
+  margin-top: var(--ah-s3);
+  padding-top: var(--ah-s2);
+  border-top: 1px dashed var(--ah-line);
+  font-size: var(--ah-size-meta);
+}
+.sm-track {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--ah-s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ah-faint, var(--ah-muted));
+}
+.sm-track li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sm-track li[data-done] {
+  color: var(--ah-muted);
+}
+.sm-track li[data-current] {
+  color: var(--ah-ink);
+  font-weight: 600;
+}
+.sm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+.sm-track li[data-done] .sm-dot {
+  background: currentColor;
+}
+.sm-receipt[data-state="queued"] .sm-track li[data-current] .sm-dot {
+  border-color: var(--ah-warn);
+  background: var(--ah-warn);
+}
+.sm-receipt[data-state="delivered"] .sm-track li[data-current] .sm-dot {
+  border-color: var(--ah-ok);
+  background: var(--ah-ok);
+}
+.sm-receipt[data-state="refused"] {
+  border-inline-start-color: var(--ah-err-line, var(--ah-err));
+}
+
+/* 3 Liite: inside the agent's reply, the message it sent as a quote. */
+.sm-attached {
+  margin: 0 0 var(--ah-s3);
+  padding: 0;
+}
+.sm-attached.sm-alone {
+  grid-column: 2;
+  margin: 0;
+  padding: var(--ah-s1) 0;
+}
+.sm-attached figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--ah-s2);
+  margin-bottom: var(--ah-s1);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.sm-attached figcaption > span:first-of-type {
+  display: inline;
+}
+.sm-attached figcaption time {
+  color: var(--ah-muted);
+}
+.sm-attached blockquote {
+  position: relative;
+  margin: 0;
+  padding: var(--ah-s1) 0 var(--ah-s1) var(--ah-s3);
+  border-inline-start: 3px solid var(--ah-line-strong);
+  color: var(--ah-ink-2);
+}
+.sm-attached blockquote[data-clamped] {
+  max-height: 7.5em;
+  overflow: hidden;
+}
+.sm-attached blockquote[data-clamped]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2.5em;
+  background: linear-gradient(transparent, var(--sm-fade, var(--ah-surface)));
+}
+.sm-attached.sm-alone blockquote[data-clamped]::after {
+  --sm-fade: var(--ah-bg);
+}
+.sm-attached[data-state="refused"] blockquote {
+  border-inline-start-color: var(--ah-err);
+}
+.sm-more {
+  margin: var(--ah-s1) 0 0 var(--ah-s3);
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--ah-accent-ink);
+  font: inherit;
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-line-head > svg {
+    transition: none;
+  }
+}
