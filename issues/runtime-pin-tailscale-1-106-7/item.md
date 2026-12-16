@@ -3,7 +3,7 @@ created: 2026-12-17
 updated: 2026-12-17
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels:
 - runtime-pin
@@ -11,6 +11,9 @@ labels:
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:tailscale@1.106.7
+lane: runtime-pins
+lane_seq: 93
+preparation: pending
 ---
 
 # Runtime pin: tailscale 1.106.7 is available (pinned 1.106.5)
