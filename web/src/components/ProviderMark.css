@@ -1,0 +1,72 @@
+/* Use the SVGs as images, not inline markup. The ink variants provide the
+   silhouette for a mask, so the theme (or filled button) owns its colour. */
+.provider-mark {
+  display: inline-block;
+  flex: none;
+  aspect-ratio: 1;
+  background: var(--provider-brand, none) center / contain no-repeat;
+}
+.provider-mark[data-provider="anthropic"] {
+  --provider-brand: url("./provider-logos/claude-spark-clay.svg");
+  --provider-ink: var(--provider-brand);
+}
+.provider-mark[data-provider="openai"] {
+  --provider-ink: url("./provider-logos/openai.svg");
+}
+.provider-mark[data-provider="google"] {
+  --provider-brand: url("./provider-logos/gemini-color.svg");
+  --provider-ink: url("./provider-logos/gemini.svg");
+}
+.provider-mark[data-provider="deepseek"] {
+  --provider-brand: url("./provider-logos/deepseek-color.svg");
+  --provider-ink: url("./provider-logos/deepseek.svg");
+}
+.provider-mark[data-provider="moonshot"] {
+  --provider-brand: url("./provider-logos/kimi-color.svg");
+  --provider-ink: url("./provider-logos/kimi.svg");
+}
+[data-theme="dark"] .provider-mark[data-provider="moonshot"] {
+  --provider-brand: url("./provider-logos/kimi-color-dark.svg");
+}
+.provider-mark[data-provider="zai"] {
+  --provider-ink: url("./provider-logos/zai.svg");
+}
+.provider-mark[data-provider="minimax"] {
+  --provider-brand: url("./provider-logos/minimax-color.svg");
+  --provider-ink: url("./provider-logos/minimax.svg");
+}
+.provider-mark[data-provider="qwen"] {
+  --provider-brand: url("./provider-logos/qwen-color.svg");
+  --provider-ink: url("./provider-logos/qwen.svg");
+}
+.provider-mark[data-provider="xai"] {
+  --provider-ink: url("./provider-logos/grok.svg");
+}
+/* The monochrome brands follow the theme. The round also uses ink in high
+   contrast and on the filled New conversation button; the two dark blues
+   lose definition on dark surfaces, so use those same ink variants there. */
+.provider-mark:where(
+  [data-provider="openai"],
+  [data-provider="zai"],
+  [data-provider="xai"]
+),
+:where([data-theme="contrast"]) .provider-mark,
+:where([data-theme="dark"])
+  .provider-mark:where([data-provider="qwen"], [data-provider="deepseek"]) {
+  background: var(--ah-ink);
+  mask: var(--provider-ink) center / contain no-repeat;
+}
+.provider-mark[data-mono] {
+  background: currentColor;
+  mask: var(--provider-ink) center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  .provider-mark[data-provider] {
+    forced-color-adjust: none;
+    background: CanvasText;
+    mask: var(--provider-ink) center / contain no-repeat;
+  }
+  .provider-mark[data-mono] {
+    background: ButtonText;
+  }
+}

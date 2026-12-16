@@ -62,7 +62,7 @@ test("@a11y new conversation picker fits and applies on dismissal without changi
   );
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 768 });
-    for (const theme of ["light", "dark"]) {
+    for (const theme of ["light", "dark", "contrast"]) {
       await page.evaluate(
         (value) => document.documentElement.setAttribute("data-theme", value),
         theme,
@@ -88,14 +88,33 @@ test("@a11y new conversation picker fits and applies on dismissal without changi
         `${model} · ajattelutaso ${level}`,
       );
       await expect(headerChip.locator(".ah-set-thinking")).toHaveCount(0);
+      // Phone facts replace the header chip with a text summary. The
+      // composer still renders the same 16 px glyph at phone width.
+      if (width === 390) await expect(headerChip).toBeHidden();
+      for (const chip of width === 390 ? [trigger] : [headerChip, trigger]) {
+        const mark = chip.locator('.provider-mark[data-provider="anthropic"]');
+        await expect(mark).toHaveCSS("height", "15px");
+        await expect(mark).toHaveCSS("width", "15px");
+        if (theme === "contrast") {
+          await expect(mark).toHaveCSS("mask-image", /url\(/);
+        } else {
+          await expect(mark).toHaveCSS("background-image", /url\(/);
+        }
+        await expect(chip.locator(".mg-frame")).toHaveCSS("height", "11px");
+      }
       await snapshot(page, info.outputPath(`chips-${width}-${theme}`), {
         labOrigin: new URL(page.url()).origin,
       });
       await trigger.click();
       await expect(menu).toBeVisible();
+      const opus = menu.getByTestId("model-claude-bridge-claude-opus-5-5");
+      await expect(opus).toBeEnabled();
+      await expect(opus.locator("..").locator(".mg-beside")).toBeVisible();
+      const route = menu.getByRole("heading").filter({ hasText: "Claude" });
       await expect(
-        menu.getByTestId("model-claude-bridge-claude-opus-5-5"),
-      ).toBeEnabled();
+        route.locator('.provider-mark[data-provider="anthropic"]'),
+      ).toHaveCSS("height", "22px");
+      await expect(route.locator(".mg-frame")).toHaveCount(0);
       expect(
         await menu
           .getByRole("radio")

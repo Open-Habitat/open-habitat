@@ -1,20 +1,12 @@
 import "./ModelGlyph.css";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { ModelChoice } from "./ModelPicker";
 import {
-  type GlyphProvider,
   type GlyphSides,
   modelGlyphProvider,
   modelGlyphSides,
 } from "./modelPresentation";
-
-/** A model in three layers (design round "Kehys"): the provider's own
- * picture, the model's tier as a polygon frame round it (hexagon for the
- * provider's most capable family down to a triangle; a circle where the
- * product ranks no tiers), and the thinking level as the frame's weight.
- * The pictures are original glyphs, not any provider's logo. Colours come
- * from tokens through `--mg-*` in ModelGlyph.css, so the glyph follows the
- * theme and turns single-colour on a filled button (`mono`). */
+import { ProviderMark } from "./ProviderMark";
 
 export const thinkingLevels = [
   "off",
@@ -70,84 +62,6 @@ function shape(sides: number, inr: number, cy0: number) {
   };
 }
 
-function star(cx: number, cy: number, outer: number, inner: number) {
-  return pointList(
-    Array.from({ length: 10 }, (_, i) => {
-      const r = i % 2 ? inner : outer;
-      const a = ((-90 + 36 * i) * Math.PI) / 180;
-      return [cx + r * Math.cos(a), cy + r * Math.sin(a)] as const;
-    }),
-  );
-}
-
-/** The provider's picture in a 24-unit box; `sw` is the stroke width in
- * that box's units. */
-function Picture({ provider, sw }: { provider: GlyphProvider; sw: number }) {
-  const line = {
-    className: "mg-pic-line",
-    fill: "none",
-    strokeWidth: sw,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-  switch (provider) {
-    case "anthropic": {
-      // An open book.
-      const d =
-        "M12 6.2C9 4.4 5.2 4.3 2 5.4V20.4c3.2-1.1 7-1 10 .8 3-1.8 6.8-1.9 10-.8V5.4c-3.2-1.1-7-1-10 .8Z";
-      return (
-        <g>
-          <path className="mg-pic-soft" d={d} />
-          <path {...line} d={`${d} M12 6.2V21.2`} />
-        </g>
-      );
-    }
-    case "openai":
-      // A five-pointed star.
-      return (
-        <polygon
-          className="mg-pic-fill"
-          points={star(12, 12.9, 11.2, 4.7)}
-          strokeWidth={sw * 0.5}
-          strokeLinejoin="round"
-        />
-      );
-    case "google":
-      // Two interlocking circles, the twins.
-      return (
-        <g>
-          <circle {...line} cx={8.4} cy={12} r={6.6} />
-          <circle {...line} cx={15.6} cy={12} r={6.6} />
-        </g>
-      );
-    case "deepseek":
-      // Two waves.
-      return (
-        <g>
-          <path
-            {...line}
-            d="M1.5 8.5c2.6-3.2 5.2-3.2 7.8 0s5.2 3.2 7.8 0 4.6-3 5.4-1.4"
-          />
-          <path
-            {...line}
-            d="M1.5 16.5c2.6-3.2 5.2-3.2 7.8 0s5.2 3.2 7.8 0 4.6-3 5.4-1.4"
-          />
-        </g>
-      );
-    default:
-      // A model of no known provider: a dashed circle.
-      return (
-        <circle
-          {...line}
-          cx={12}
-          cy={12}
-          r={8.5}
-          strokeDasharray={`${sw * 1.6} ${sw * 1.4}`}
-        />
-      );
-  }
-}
-
 function Frame({
   sides,
   level,
@@ -185,8 +99,8 @@ export type ModelGlyphProps = {
   className?: string;
 };
 
-/** Decorative: the name and thinking level are always said in words by the
- * control that holds the glyph. */
+/** Rinnalla: a full-size mark, clear space, then the smaller Kehys frame.
+ * Decorative: the control says the name and thinking level in words. */
 export function ModelGlyph({
   model,
   models,
@@ -198,6 +112,31 @@ export function ModelGlyph({
   const provider = modelGlyphProvider(model, models);
   const sides = modelGlyphSides(model);
   const small = size < 21;
+  const attributes = {
+    className: `mg${className ? ` ${className}` : ""}`,
+    "data-provider": provider,
+    "data-sides": sides,
+    "data-mono": mono || undefined,
+  };
+  const frame = (
+    <Frame sides={sides} level={levelIndex(thinking)} small={small} />
+  );
+  if (provider !== "unknown") {
+    return (
+      <span
+        {...attributes}
+        aria-hidden="true"
+        className={`${attributes.className} mg-beside`}
+        style={{ "--mg-size": `${size}px` } as CSSProperties}
+      >
+        <ProviderMark provider={provider} mono={mono} />
+        <svg className="mg-frame" viewBox="0 0 32 32" aria-hidden="true">
+          {frame}
+        </svg>
+      </span>
+    );
+  }
+  // Without a mark, keep the original dashed picture inside its frame.
   const inner = shape(sides, inradius[sides], 16 + (sides === 3 ? 0.4 : 0));
   // The picture fills the frame's incircle; the triangle's is the smallest.
   const half = (sides === 3 ? 5.2 : inradius[sides] * 0.78) + (small ? 0.3 : 0);
@@ -206,20 +145,26 @@ export function ModelGlyph({
   const sw = ((small ? 3.0 : 1.9) * (32 / size) * (small ? 0.5 : 0.62)) / k;
   return (
     <svg
-      className={`mg${className ? ` ${className}` : ""}`}
-      data-provider={provider}
-      data-sides={sides}
-      data-mono={mono || undefined}
+      {...attributes}
       width={size}
       height={size}
       viewBox="0 0 32 32"
       aria-hidden="true"
     >
-      <Frame sides={sides} level={levelIndex(thinking)} small={small} />
+      {frame}
       <g
         transform={`translate(${(inner.cx - 12 * k).toFixed(2)} ${(inner.cy - 12 * k).toFixed(2)}) scale(${k.toFixed(4)})`}
       >
-        <Picture provider={provider} sw={sw} />
+        <circle
+          className="mg-off"
+          fill="none"
+          cx={12}
+          cy={12}
+          r={8.5}
+          strokeWidth={sw}
+          strokeLinecap="round"
+          strokeDasharray={`${sw * 1.6} ${sw * 1.4}`}
+        />
       </g>
     </svg>
   );

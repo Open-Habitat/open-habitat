@@ -204,3 +204,36 @@ Gitin ulkopuolella `/var/tmp/agent-keep/provider-logos-in-model-icons/`:
 tummana ja Korkeana kontrastina 1440 ja 390 px:n leveydellä: koko sivu,
 merkit, säännöt, ruudut, siru ja valitsin, asetukset, 1280 ja 390 px:n
 ikkunat) ja `offline.html` (rakennettu sivu).
+
+## Toteutus: 2 Rinnalla
+
+Yhdeksän palveluntarjoajan merkit näkyvät Malli-ruudussa, keskustelun
+mallisirussa ja kirjoitusruudussa, mallivalitsimessa, Uusi keskustelu
+-painikkeessa ja Asetukset › Tekoäly -näkymässä. Reitin otsikko ja
+asetusrivi näyttävät pelkän merkin, koska niissä ei ole kyse yksittäisestä
+mallista. Tuntemattomalle palveluntarjoajalle jää vanha katkoviivakuvake.
+Logot ovat paikallisia SVG-tiedostoja lähde- ja ehtotietoineen.
+
+### Decisions for later review
+
+- Päivällä käytetään brändivärejä; OpenAI, Z.ai ja Grok seuraavat teemaa
+  yksivärisinä. Yöllä myös Qwen ja DeepSeek käyttävät musteversiota:
+  kierroksessa niiden siniset erottuivat heikosti. Kimin merkissä vain
+  tumma runko vaihtuu valkoiseksi, sininen piste ei muutu.
+- Korkeassa kontrastissa ja vihreässä Uusi keskustelu -painikkeessa
+  käytetään kierroksen yksivärisiä merkkejä. Myös käyttöjärjestelmän
+  pakotetuissa väreissä merkit käyttävät järjestelmän tekstiväriä.
+- 390 px:ssä Malli-ruutu näyttää merkin 30 px:n kuvatilassa. Painike
+  jättää kuvakkeen pois kuten kierroksessa. Keskustelun puhelinotsakkeen
+  tietorivi jää tekstiksi; 16 px:n kuvake näkyy kirjoitusruudussa.
+- Reittitunnus on ensisijainen: tuntemattoman reitin mallille ei arvata
+  logoa pelkästä mallin nimestä. Jos vanhassa historiassa reitti puuttuu,
+  nykyinen malliperheen nimestä tehtävä tunnistus säilyy.
+
+### Tarkistus
+
+Storybookin tuotantokomponenteista tarkistettiin yhdeksän merkin matriisi,
+reittimerkit ja yksivärinen painike vaaleana, tummana ja korkeana kontrastina
+1280 ja 390 px:ssä. Selaintestit kattavat työtilan otsakkeen, keskustelun
+mallisirut, mallivalitsimen, asetusten oletusmallin ja yhteysrivit.
+Asetusten jaetulle mallikentälle tarkistettiin myös Tilannekatsaus.

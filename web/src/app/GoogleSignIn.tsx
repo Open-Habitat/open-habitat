@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import schema from "../../../contracts/v1/google-login.schema.json";
 import { ControlButton, ExternalLink } from "../components/ControlElements";
-import { LetterMark } from "../components/Integrations";
 import { SignInStep, SignInSteps } from "../components/PiDeviceSignIn";
+import { ProviderMark } from "../components/ProviderMark";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { liveText } from "../i18n";
@@ -354,7 +354,7 @@ export function GoogleSignIn({
       data-settings-row="google-ai"
       tabIndex={-1}
     >
-      <LetterMark mark="Gu" tone={3} />
+      <ProviderMark provider="google" size={36} />
       <div className="s-lbl">
         <strong>{txt.subscription}</strong>
         <span

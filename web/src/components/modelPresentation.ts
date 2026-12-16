@@ -30,18 +30,7 @@ export function modelFamily(id?: string): ModelFamily | undefined {
     | undefined;
 }
 
-/** Whose picture a model's glyph draws. The route says it when the id has
- * one (`claude-bridge/…`, a catalog entry's provider); otherwise the id's own
- * name does, so native history that outlives its catalog still gets its
- * provider. */
-export type GlyphProvider =
-  | "anthropic"
-  | "openai"
-  | "google"
-  | "deepseek"
-  | "unknown";
-
-const routeGlyphProvider: Record<string, GlyphProvider> = {
+const routeProviders = {
   "claude-bridge": "anthropic",
   anthropic: "anthropic",
   "openai-codex": "openai",
@@ -49,18 +38,40 @@ const routeGlyphProvider: Record<string, GlyphProvider> = {
   google: "google",
   "google-ai-ultra": "google",
   deepseek: "deepseek",
-};
+  "kimi-coding": "moonshot",
+  moonshotai: "moonshot",
+  "moonshotai-cn": "moonshot",
+  zai: "zai",
+  "zai-coding-cn": "zai",
+  minimax: "minimax",
+  "minimax-cn": "minimax",
+  "qwen-token-plan": "qwen",
+  "qwen-token-plan-cn": "qwen",
+  "qwen-token-plan-individual": "qwen",
+  "qwen-token-plan-individual-cn": "qwen",
+  xai: "xai",
+} as const;
 
+export type BrandedProvider =
+  (typeof routeProviders)[keyof typeof routeProviders];
+
+export function routeGlyphProvider(route: string): BrandedProvider | "unknown" {
+  return Object.hasOwn(routeProviders, route)
+    ? routeProviders[route as keyof typeof routeProviders]
+    : "unknown";
+}
+
+/** The route wins over the model's name. Bare ids may outlive their catalog,
+ * so keep recognizing the legacy families when no catalog entry remains. */
 export function modelGlyphProvider(
   model?: string,
   models: readonly ModelChoice[] = [],
-): GlyphProvider {
+): BrandedProvider | "unknown" {
   const qualified = /^([^/]+)\//.exec(model ?? "")?.[1];
-  const bare = model?.replace(/^[^/]+\//, "") ?? "";
-  if (qualified && routeGlyphProvider[qualified])
-    return routeGlyphProvider[qualified];
-  const listed = models.find((m) => m.id === bare);
-  if (listed) return routeGlyphProvider[routeOf(listed.provider)] ?? "unknown";
+  if (qualified) return routeGlyphProvider(qualified);
+  const listed = models.find((m) => m.id === model);
+  if (listed) return routeGlyphProvider(routeOf(listed.provider));
+  const bare = model ?? "";
   if (/^claude-/.test(bare)) return "anthropic";
   if (/^gpt-/.test(bare)) return "openai";
   if (/^gemini-/.test(bare)) return "google";

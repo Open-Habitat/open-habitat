@@ -26,6 +26,7 @@ import {
   routeGroups,
   routeOf,
 } from "./modelRoutes";
+import { RouteProviderMark } from "./ProviderMark";
 
 const txt = liveText(modelListPickerText);
 const words = liveText(modelsText);
@@ -151,7 +152,11 @@ function RouteSection({
       aria-labelledby={headingId}
     >
       <h3 className="ml-route" id={headingId}>
-        <LetterMark mark={route.mark} tone={route.tone} small />
+        <RouteProviderMark
+          route={route.provider}
+          size={22}
+          fallback={<LetterMark mark={route.mark} tone={route.tone} small />}
+        />
         <span>
           {routeName(route)}
           {route.registered && (
@@ -233,7 +238,13 @@ function EmptyList({ routes }: { routes: readonly ModelRoute[] }) {
                     data-testid={`model-connect-${r.provider}`}
                     href={settingsHref("tekoaly", r.settingsRow)}
                   >
-                    <LetterMark mark={r.mark} tone={r.tone} small />
+                    <RouteProviderMark
+                      route={r.provider}
+                      size={22}
+                      fallback={
+                        <LetterMark mark={r.mark} tone={r.tone} small />
+                      }
+                    />
                     {routeName(r, true)}
                     {r.registered?.interactive_only && <ChatOnlyMark />}
                   </a>

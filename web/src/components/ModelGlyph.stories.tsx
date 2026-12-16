@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { Workspace } from "../app/snapshot";
 import { ModelGlyph, thinkingLevels } from "./ModelGlyph";
+import { RouteProviderMark } from "./ProviderMark";
 import { WorkspaceActions } from "./WorkspaceActions";
 import { WorkspaceStrip } from "./WorkspaceStrip";
 import "../app/WorkspaceHeader.css";
+import "../app/WorkspacePage.css";
 
-// The model glyph (design round "Kehys"): provider picture, tier polygon,
-// thinking as the frame's weight. Original glyphs, no provider's logo.
+// Rinnalla: brand mark beside the tier polygon and its thinking stroke.
 const meta = {
   title: "Production/Model glyph",
   component: ModelGlyph,
@@ -26,6 +27,11 @@ const models = [
   "openai-codex/gpt-6-luna",
   "google-ai-ultra/gemini-3-pro",
   "deepseek/deepseek-chat",
+  "kimi-coding/kimi-k2.5",
+  "zai/glm-5",
+  "minimax/minimax-m2.5",
+  "qwen-token-plan/qwen3.5-plus",
+  "xai/grok-5",
   "x/an-old-model",
 ];
 
@@ -33,36 +39,38 @@ const models = [
  * 16 px. A model without a tier is a circle. */
 export const Matrix: Story = {
   render: () => (
-    <table style={{ borderCollapse: "collapse", color: "var(--ah-ink)" }}>
-      <thead>
-        <tr>
-          <th />
-          {thinkingLevels.map((level) => (
-            <th key={level} style={{ padding: "0 8px", fontWeight: 400 }}>
-              {level}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {models.map((model) => (
-          <tr key={model}>
-            <th
-              scope="row"
-              style={{ textAlign: "left", fontWeight: 400, paddingRight: 12 }}
-            >
-              {model}
-            </th>
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ borderCollapse: "collapse", color: "var(--ah-ink)" }}>
+        <thead>
+          <tr>
+            <th />
             {thinkingLevels.map((level) => (
-              <td key={level} style={{ padding: 6 }}>
-                <ModelGlyph model={model} thinking={level} size={48} />{" "}
-                <ModelGlyph model={model} thinking={level} size={16} />
-              </td>
+              <th key={level} style={{ padding: "0 8px", fontWeight: 400 }}>
+                {level}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {models.map((model) => (
+            <tr key={model}>
+              <th
+                scope="row"
+                style={{ textAlign: "left", fontWeight: 400, paddingRight: 12 }}
+              >
+                {model}
+              </th>
+              {thinkingLevels.map((level) => (
+                <td key={level} style={{ padding: 6 }}>
+                  <ModelGlyph model={model} thinking={level} size={48} />{" "}
+                  <ModelGlyph model={model} thinking={level} size={16} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   ),
 };
 
@@ -75,14 +83,34 @@ export const OnButton: Story = {
         gap: 8,
         padding: 12,
         background: "var(--ah-accent)",
-        color: "var(--ah-accent-fg, #fff)",
+        color: "var(--ah-on-accent)",
         width: "fit-content",
+        flexWrap: "wrap",
       }}
     >
-      {models.slice(0, 10).map((model) => (
+      {models.map((model) => (
         <ModelGlyph key={model} model={model} thinking="high" mono />
       ))}
     </div>
+  ),
+};
+
+export const RouteMarks: Story = {
+  render: () => (
+    <ul>
+      {[
+        ...new Set(models.slice(0, -1).map((model) => model.split("/")[0])),
+      ].map((route) => (
+        <li
+          key={route}
+          style={{ display: "flex", alignItems: "center", gap: 8 }}
+        >
+          <RouteProviderMark route={route} size={36} fallback={null} />
+          <RouteProviderMark route={route} size={22} fallback={null} />
+          {route}
+        </li>
+      ))}
+    </ul>
   ),
 };
 
@@ -96,52 +124,54 @@ const workspace: Workspace = {
 
 function Header({ multiplayer }: { multiplayer: boolean }) {
   return (
-    <WorkspaceStrip
-      workspaceId={workspace.workspace_id}
-      name="aurinkokello"
-      folder="~/src/aurinkokello"
-      headingPath={<code>~/src/aurinkokello</code>}
-      sound="tuulikello"
-      defaultSound="tuulikello"
-      length="short"
-      enabled
-      onPreview={() => {}}
-      modelTile={
-        <button type="button" className="ws-item ws-square ws-model-square">
-          <span className="ws-label">Malli</span>
-          <span className="ws-box">
-            <ModelGlyph
-              model="claude-bridge/claude-opus-5-5"
-              thinking="high"
-              size={48}
-            />
-          </span>
-          <span className="ws-value">Opus 5.5</span>
-        </button>
-      }
-      actions={
-        <WorkspaceActions
-          page
-          workspace={workspace}
-          onNew={() => {}}
-          onNewWorktree={() => {}}
-          onHide={() => {}}
-          onDelete={() => {}}
-          settingsAvailable
-          startModel={{
-            model: "claude-bridge/claude-opus-5-5",
-            thinking: "high",
-          }}
-          multiplayer={
-            multiplayer ? (
-              <button type="button" className="ah-button ah-c2a-multiplayer">
-                Moninpeli
-              </button>
-            ) : undefined
-          }
-        />
-      }
-    />
+    <div className="ah-workspace-page">
+      <WorkspaceStrip
+        workspaceId={workspace.workspace_id}
+        name="aurinkokello"
+        folder="~/src/aurinkokello"
+        headingPath={<code>~/src/aurinkokello</code>}
+        sound="tuulikello"
+        defaultSound="tuulikello"
+        length="short"
+        enabled
+        onPreview={() => {}}
+        modelTile={
+          <button type="button" className="ws-item ws-square ws-model-square">
+            <span className="ws-label">Malli</span>
+            <span className="ws-box">
+              <ModelGlyph
+                model="claude-bridge/claude-opus-5-5"
+                thinking="high"
+                size={48}
+              />
+            </span>
+            <span className="ws-value">Opus 5.5</span>
+          </button>
+        }
+        actions={
+          <WorkspaceActions
+            page
+            workspace={workspace}
+            onNew={() => {}}
+            onNewWorktree={() => {}}
+            onHide={() => {}}
+            onDelete={() => {}}
+            settingsAvailable
+            startModel={{
+              model: "claude-bridge/claude-opus-5-5",
+              thinking: "high",
+            }}
+            multiplayer={
+              multiplayer ? (
+                <button type="button" className="ah-button ah-c2a-multiplayer">
+                  Moninpeli
+                </button>
+              ) : undefined
+            }
+          />
+        }
+      />
+    </div>
   );
 }
 

@@ -48,7 +48,7 @@ export function DefaultModelRow({
                 provider ? `${provider}/${model}` : model,
                 models,
               ),
-              route[0],
+              route,
               provider === "openai-codex" ||
                 provider === "google-ai-ultra" ||
                 provider === "claude-bridge",

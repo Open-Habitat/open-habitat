@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { modelGlyphProvider, modelGlyphSides } from "./modelPresentation";
+import registry from "../../../runtime/core/providerregistry/routes.json";
+import {
+  modelGlyphProvider,
+  modelGlyphSides,
+  routeGlyphProvider,
+} from "./modelPresentation";
 
 describe("model glyph facts", () => {
   it("ranks tiers inside a provider, hexagon the most capable", () => {
@@ -28,7 +33,35 @@ describe("model glyph facts", () => {
     ).toBe("deepseek");
     expect(modelGlyphProvider("gpt-6-sol")).toBe("openai");
     expect(modelGlyphProvider("gemini-3-pro")).toBe("google");
-    expect(modelGlyphProvider("x/old")).toBe("unknown");
+    expect(modelGlyphProvider("x/gpt-6-sol")).toBe("unknown");
+    expect(modelGlyphProvider("constructor/old")).toBe("unknown");
     expect(modelGlyphProvider(undefined)).toBe("unknown");
+  });
+  it("maps regional and plan variants to each of the nine brands", () => {
+    const providers = {
+      anthropic: ["anthropic", "claude-bridge"],
+      openai: ["openai", "openai-codex"],
+      google: ["google", "google-ai-ultra"],
+      deepseek: ["deepseek"],
+      moonshot: ["kimi-coding", "moonshotai", "moonshotai-cn"],
+      zai: ["zai", "zai-coding-cn"],
+      minimax: ["minimax", "minimax-cn"],
+      qwen: [
+        "qwen-token-plan",
+        "qwen-token-plan-cn",
+        "qwen-token-plan-individual",
+        "qwen-token-plan-individual-cn",
+      ],
+      xai: ["xai"],
+    };
+    expect(Object.values(providers).flat().sort()).toEqual(
+      registry.map(({ provider }) => provider).sort(),
+    );
+    for (const [brand, routes] of Object.entries(providers)) {
+      for (const route of routes) {
+        expect(routeGlyphProvider(route)).toBe(brand);
+        expect(modelGlyphProvider(`${route}/synthetic`)).toBe(brand);
+      }
+    }
   });
 });

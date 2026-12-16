@@ -1,39 +1,31 @@
-/* A model's glyph: provider picture, tier polygon, thinking weight. */
+/* Rinnalla: 32 units for the provider (30 for the mark, one on each
+   side), 4 clear, and 22 for the tier frame and thinking stroke. */
 .mg {
-  --mg-c: var(--ah-muted);
   --mg-t: var(--ah-ink-2);
   --mg-off: var(--ah-muted);
   flex: none;
 }
-.mg[data-provider="openai"] {
-  --mg-c: var(--ah-source-1);
+.mg-beside {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: var(--mg-compact-size, var(--mg-size));
+  aspect-ratio: 58 / 32;
+  padding-inline-start: calc(var(--mg-compact-size, var(--mg-size)) / 32);
+  vertical-align: middle;
 }
-.mg[data-provider="anthropic"] {
-  --mg-c: var(--ah-source-2);
+.mg-beside .provider-mark {
+  height: calc(var(--mg-compact-size, var(--mg-size)) * 30 / 32);
 }
-.mg[data-provider="google"] {
-  --mg-c: var(--ah-source-3);
-}
-.mg[data-provider="deepseek"] {
-  --mg-c: var(--ah-glyph-6);
+.mg-frame {
+  flex: none;
+  height: calc(var(--mg-compact-size, var(--mg-size)) * 22 / 32);
+  aspect-ratio: 1;
 }
 .mg[data-mono] {
-  --mg-c: currentColor;
   --mg-t: currentColor;
   --mg-off: currentColor;
-}
-.mg .mg-pic-line {
-  stroke: var(--mg-c);
-}
-.mg .mg-pic-fill {
-  fill: var(--mg-c);
-  stroke: var(--mg-c);
-}
-.mg .mg-pic-soft {
-  fill: color-mix(in srgb, var(--mg-c) 18%, transparent);
-}
-.mg[data-mono] .mg-pic-soft {
-  fill: none;
 }
 .mg .mg-think {
   stroke: var(--mg-t);

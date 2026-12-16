@@ -4,8 +4,7 @@ import { providerRoute } from "./ModelField";
 describe("providerRoute", () => {
   it("resolves a known provider to a named route", () => {
     const route = providerRoute("anthropic");
-    expect(route).toHaveLength(3);
-    expect(route?.[0]).toBeTruthy();
+    expect(route).toMatch(/Anthropic/i);
   });
 
   // The dev server's React Refresh reads `constructor` from every export of a

@@ -25,3 +25,7 @@ Build the workspace header actions and the model icons Jari chose in `proto-work
 ### 2026-12-16T06:16:04Z · @agent-4gb1nn
 
 Jari's request to use the providers' real logos (provider-logos-in-model-icons) revisits this issue's done criterion 'original glyphs, not provider logos'. The tier frame and thinking stroke are not affected in the recommended direction (Rinnalla). The provider picture is what would change, and the providers' brand terms require permission first.
+
+### 2026-12-16T06:53:12Z · @agent
+
+Superseding decision: the criterion “original glyphs, not provider logos” no longer applies. Jari chose to use the provider marks without waiting for permission; the follow-up implements direction 2 Rinnalla, with the mark beside the retained tier and thinking indicators.

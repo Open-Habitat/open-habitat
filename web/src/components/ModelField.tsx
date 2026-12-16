@@ -2,14 +2,18 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ChatOnlyMark } from "./ChatOnlyMark";
 import { controlClassName } from "./ControlElements";
 import { Icon } from "./Icon";
-import { LetterMark } from "./Integrations";
+import { ModelGlyph } from "./ModelGlyph";
 import {
   type ModelChoice,
   type PiProvider,
   type PresentedPiProvider,
   refused,
 } from "./ModelPicker";
-import { modelDisplayName, thinkingDisplayName } from "./modelPresentation";
+import {
+  modelDisplayName,
+  routeGlyphProvider,
+  thinkingDisplayName,
+} from "./modelPresentation";
 import "./ModelPicker.css";
 import "./Settings.css";
 import { liveText } from "../i18n";
@@ -20,27 +24,13 @@ import { isImeKey } from "./ime";
 const txt = liveText(modelsText);
 const chat = liveText(chatOnlyText);
 
-// The route a person recognizes: "Sonnet 5" can come from a subscription or a
-// key, and a broken default is usually broken in its route.
-const marks: Record<PresentedPiProvider, [string, 1 | 2 | 3]> = {
-  "openai-codex": ["Ch", 1],
-  "claude-bridge": ["Cl", 2],
-  "google-ai-ultra": ["Gu", 3],
-  openai: ["OA", 1],
-  anthropic: ["An", 2],
-  deepseek: ["DS", 3],
-  google: ["G", 1],
-};
-/** A provider's route as [name, letter mark, tone], named in the current
- * language, or undefined for a provider this client does not know. Only own
- * keys count: an inherited name such as "constructor" (which React Refresh
- * reads from every export) must not resolve to an Object.prototype member. */
-export function providerRoute(
-  provider: string,
-): [string, string, 1 | 2 | 3] | undefined {
-  if (!Object.hasOwn(marks, provider)) return undefined;
-  const known = provider as PresentedPiProvider;
-  return [txt.routes[known], ...marks[known]];
+/** The localized route name: Sonnet can come from a subscription or a key,
+ * and a broken default is usually broken in its route. */
+export function providerRoute(provider: string): string | undefined {
+  const routes = txt.routes;
+  return Object.hasOwn(routes, provider)
+    ? routes[provider as PresentedPiProvider]
+    : undefined;
 }
 
 /** A model setting as a settings row: its select-style value opens the
@@ -130,6 +120,10 @@ export function ModelField({
     };
   }, [open]);
   const route = provider && model ? providerRoute(provider) : undefined;
+  const glyphModel =
+    !auto && provider && model && routeGlyphProvider(provider) !== "unknown"
+      ? `${provider}/${model}`
+      : undefined;
   const current = models?.find(
     (m) => m.id === model && (m.provider ?? "openai-codex") === provider,
   );
@@ -143,7 +137,7 @@ export function ModelField({
     label,
     auto,
     name,
-    route?.[0],
+    route,
     thinking ? thinkingDisplayName(thinking) : undefined,
   );
   return (
@@ -175,18 +169,16 @@ export function ModelField({
           onClick={() => (open ? close(true) : setOpen(true))}
         >
           {auto ? <span className="dm-auto">{txt.automatic}</span> : null}
-          {route && !auto ? (
-            <LetterMark mark={route[1]} tone={route[2]} small />
-          ) : null}
+          {glyphModel && <ModelGlyph model={glyphModel} thinking={thinking} />}
           <span className="dm-model">
             {broken ? <Icon name="warning" /> : null}
             {name}
           </span>
-          {route ? <span className="dm-route">{route[0]}</span> : null}
+          {route ? <span className="dm-route">{route}</span> : null}
           {chatOnly && <ChatOnlyMark />}
           {model && thinking ? (
             <span className="dm-think">
-              <Icon name="thinking" />
+              {!glyphModel && <Icon name="thinking" />}
               {thinkingDisplayName(thinking)}
             </span>
           ) : null}

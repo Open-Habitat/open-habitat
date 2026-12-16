@@ -15,6 +15,7 @@ import type {
   RegisteredModelRoute,
   RouteGroup,
 } from "../components/modelRoutes";
+import { ProviderMark, RouteProviderMark } from "../components/ProviderMark";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
@@ -355,10 +356,16 @@ export function AIConnections({
             isDisabled={busy || !csrf}
             onPress={() => open(route, related(route))}
           >
-            <LetterMark
-              mark={mark}
-              tone={group === "subscription" ? 2 : 3}
-              small
+            <RouteProviderMark
+              route={route.provider}
+              size={22}
+              fallback={
+                <LetterMark
+                  mark={mark}
+                  tone={group === "subscription" ? 2 : 3}
+                  small
+                />
+              }
             />
             {name}
           </ControlButton>
@@ -405,7 +412,16 @@ export function AIConnections({
               site ? (site.current ? "current" : "earlier") : undefined
             }
           >
-            <LetterMark mark={mark} tone={group === "subscription" ? 2 : 3} />
+            <RouteProviderMark
+              route={route.provider}
+              size={36}
+              fallback={
+                <LetterMark
+                  mark={mark}
+                  tone={group === "subscription" ? 2 : 3}
+                />
+              }
+            />
             <div className="s-lbl">
               <strong className="s-key-name">
                 {name}
@@ -646,7 +662,7 @@ function Subscriptions({
             isDisabled={!onPiSignIn}
             onPress={onPiSignIn}
           >
-            <LetterMark mark="Ch" tone={1} small />
+            <ProviderMark provider="openai" size={22} />
             <span
               data-testid="openai-credential-state"
               data-state={
@@ -681,7 +697,7 @@ function Subscriptions({
               data-settings-row="chatgpt"
               tabIndex={-1}
             >
-              <LetterMark mark="Ch" tone={1} />
+              <ProviderMark provider="openai" size={36} />
               <div className="s-lbl">
                 <strong>{account.chatgpt}</strong>
                 <span

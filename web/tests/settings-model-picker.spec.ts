@@ -341,6 +341,7 @@ for (const [device, viewport] of [
     // The synthetic host starts with no default.
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(trigger).toContainText("Ei valittu");
+    await expect(trigger.locator(".provider-mark")).toHaveCount(0);
     await expect(menu).toBeHidden();
     // The value is a control at the row's size, not a page-size field.
     const box = await trigger.boundingBox();
@@ -379,6 +380,10 @@ for (const [device, viewport] of [
     // The row names the model, its route and the thinking level.
     await expect(trigger).toContainText("Nova");
     await expect(trigger).toContainText("ChatGPT-tilaus");
+    await expect(
+      trigger.locator('.provider-mark[data-provider="openai"]'),
+    ).toBeVisible();
+    await expect(trigger.locator(".mg-frame")).toHaveCSS("height", "11px");
     await expect(trigger).toHaveAttribute("data-thinking", /.+/);
     // Escape closes and returns focus to the row's control.
     await page.keyboard.press("Escape");

@@ -52,6 +52,11 @@ for (const china of [false, true]) {
       await expect(subscriptions.getByTestId("pi-sign-in")).toHaveCount(0);
       const openai = page.getByTestId("api-key-row-openai");
       await expect(openai).toBeVisible();
+      const mark = openai.locator('.provider-mark[data-provider="openai"]');
+      await expect(mark).toHaveCSS("height", "36px");
+      await expect(mark).toHaveCSS("width", "36px");
+      await expect(mark).toHaveCSS("mask-image", /url\(/);
+      await expect(openai.locator(".mg-frame")).toHaveCount(0);
       await expect(openai.getByTestId("api-key-add")).toHaveCount(0);
       await expect(openai.getByTestId("api-key-remove-open")).toBeEnabled();
     } else {
@@ -63,6 +68,9 @@ for (const china of [false, true]) {
       await fold.getByTestId("ai-world-fold").click();
       await expect(fold.getByTestId("ai-quick-glm-coding-plan")).toBeVisible();
     }
+    await expect(
+      glm.locator('.provider-mark[data-provider="zai"]'),
+    ).toBeVisible();
     await glm.click();
     const editor = dialog(page);
     const region = editor.getByTestId("ai-key-region");

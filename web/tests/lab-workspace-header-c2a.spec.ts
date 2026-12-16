@@ -35,20 +35,19 @@ for (const width of [1280, 390]) {
             })
           ).ok(),
         ).toBe(true);
-        if (width === 390) {
-          const response = await page.request.post("/api/v1/pi/models", {
-            headers: {
-              Origin: new URL(page.url()).origin,
-              "X-Agent-Host-CSRF": session.csrf,
-            },
-            data: {
-              provider: "openai-codex",
-              model: "gpt-5.6-terra",
-              thinking: "medium",
-            },
-          });
-          expect(response.ok()).toBe(true);
-        }
+        // Use a branded model on desktop as well as on the phone.
+        const defaultModel = await page.request.post("/api/v1/pi/models", {
+          headers: {
+            Origin: new URL(page.url()).origin,
+            "X-Agent-Host-CSRF": session.csrf,
+          },
+          data: {
+            provider: "openai-codex",
+            model: "gpt-5.6-terra",
+            thinking: "medium",
+          },
+        });
+        expect(defaultModel.ok()).toBe(true);
         // A saved opt-out must not restore the retired header.
         if (locale === "en-US") {
           const response = await page.request.put(
@@ -83,6 +82,42 @@ for (const width of [1280, 390]) {
         await expect(page.locator(".ah-workspace-page-head")).toHaveCount(0);
         await expect(page.getByTestId("workspace-title")).toHaveCount(1);
         await expect(header.getByTestId("copy-path")).toBeVisible();
+        const modelTile = header.getByTestId("strip-model");
+        const tileGlyph = modelTile.locator(".mg-beside");
+        await expect(tileGlyph).toHaveCSS(
+          "height",
+          width === 390 ? "30px" : "48px",
+        );
+        const provider = await tileGlyph.getAttribute("data-provider");
+        await expect(
+          tileGlyph.locator(`.provider-mark[data-provider="${provider}"]`),
+        ).toBeVisible();
+        const glyph = await tileGlyph.boundingBox();
+        const tile = await modelTile.boundingBox();
+        if (!glyph || !tile) throw Error("Missing model tile glyph");
+        expect(glyph.x).toBeGreaterThan(tile.x);
+        expect(glyph.x + glyph.width).toBeLessThan(tile.x + tile.width);
+        const startMark = header.locator(".ah-c2a-start-glyph .provider-mark");
+        if (width === 390) {
+          await expect(startMark).toBeHidden();
+        } else {
+          await expect(startMark).toBeVisible();
+          await expect(startMark).toHaveAttribute(
+            "data-provider",
+            provider ?? "",
+          );
+          await expect(startMark).toHaveCSS("mask-image", /url\(/);
+          const label = header
+            .getByTestId("conversation-start")
+            .locator(":scope > span:not([aria-hidden])");
+          expect(
+            await label.evaluate((node) => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              return range.getClientRects().length;
+            }),
+          ).toBe(1);
+        }
         await expect(
           header.getByTestId("workspace-archive"),
         ).not.toHaveAttribute("aria-pressed");

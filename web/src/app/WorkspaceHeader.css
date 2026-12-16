@@ -14,6 +14,11 @@
   grid-template-rows: 16px 1fr 20px;
   padding: 10px 12px;
 }
+@container (min-width: 761px) {
+  .ws-header-c2a .ws-square.ws-model-square {
+    width: 132px;
+  }
+}
 .ws-header-c2a .ws-value {
   max-width: 100%;
   overflow: hidden;
@@ -114,6 +119,13 @@
 .ah-c2a-stack {
   width: var(--ah-workspace-actions-width);
 }
+@container (min-width: 761px) {
+  /* Keep the start label on one line beside the wider Rinnalla glyph. */
+  .ah-c2a-stack:has(.mg-beside) {
+    width: max-content;
+    min-width: var(--ah-workspace-actions-width);
+  }
+}
 .ah-c2a-stack > .ah-button {
   width: 100%;
   justify-content: flex-start;
@@ -195,7 +207,13 @@
     place-items: start;
     padding: 26px 0 0 12px;
   }
-  .ws-header-c2a .ws-square > .ws-box .mg {
+  .ws-header-c2a .ws-square.ws-model-square > .ws-box {
+    width: auto;
+  }
+  .ws-header-c2a .ws-square > .ws-box .mg-beside {
+    --mg-compact-size: 30px;
+  }
+  .ws-header-c2a .ws-square > .ws-box svg.mg {
     width: 30px;
     height: 30px;
   }

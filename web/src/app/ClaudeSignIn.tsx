@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import schema from "../../../contracts/v1/claude-login.schema.json";
 import { ControlButton, ExternalLink } from "../components/ControlElements";
-import { LetterMark } from "../components/Integrations";
 import { SignInStep, SignInSteps } from "../components/PiDeviceSignIn";
+import { ProviderMark } from "../components/ProviderMark";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { liveText } from "../i18n";
@@ -456,7 +456,7 @@ export function ClaudeSignIn({
           void action("POST");
         }}
       >
-        <LetterMark mark="Cl" tone={2} small />
+        <ProviderMark provider="anthropic" size={22} />
         {txt.subscription}
       </ControlButton>,
     );
@@ -483,7 +483,7 @@ export function ClaudeSignIn({
       // A return from a Claude sign-in opened in Settings focuses this row.
       tabIndex={-1}
     >
-      <LetterMark mark="Cl" tone={2} />
+      <ProviderMark provider="anthropic" size={36} />
       <div className="s-lbl">
         <strong>{txt.subscription}</strong>
         <span
