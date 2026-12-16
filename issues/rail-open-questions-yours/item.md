@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 lane: rail-open-questions
-preparation: pending
+preparation: ready
 ---
 
 # Open questions should keep a conversation in Sinun vuorosi
@@ -44,3 +44,7 @@ Decide whether this is guide text only, or needs a durable "waiting for the pers
 ### 2026-12-16T10:02:36Z · @agent
 
 Analysis ready in [result.md](result.md). The choice waits for Jari: should Ei nyt follow the same outstanding request across replies rather than just the reply ID?
+
+### 2026-12-16T10:26:42Z · @conductor
+
+Maintainer direction 16.12.2026: rather than a single opaque request, keep open questions as their own list with a UI element, unified with the existing agent-question concept (Pi's live questions, worker asks). Next action: prototype round.
