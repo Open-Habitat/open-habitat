@@ -917,7 +917,7 @@ select:focus-visible,
 .ah-native-question h2 {
   font-size: var(--ah-size-ui);
 }
-.ah-feed > li[data-kind="user"] + li[data-kind="assistant"] {
+.ah-feed > li[data-kind="user"] + li[data-kind="assistant"]:has(> .ah-message) {
   margin-top: calc(-1 * var(--ah-s2));
 }
 .ah-message:not(.ah-message-alert) {
@@ -2245,12 +2245,12 @@ details[open] > summary:not([class])::before {
   display: flex;
   justify-content: flex-end;
 }
-/* A turn's summary row keeps the turn's own gap to a message of the person
-   next to it, as it does to the agent's replies, so its hover has the same
-   space above and below wherever it sits. */
+/* Use the turn's rhythm from the prompt to the first row, so the gap
+   doesn't depend on whether the turn starts with work or a reply. Keep the
+   same room below a work row that ends the turn just before a prompt. */
 .ah-feed
   > li[data-kind="user"]
-  + li[data-kind="assistant"]:has(.ah-agent-turn > .ah-turn-stage:first-child),
+  + li[data-kind="assistant"]:has(> .ah-agent-turn),
 .ah-feed
   > li[data-kind="assistant"]:has(
     .ah-agent-turn > :is(.ah-turn-stage, .ah-turn-strip):last-child

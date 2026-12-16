@@ -843,16 +843,47 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "agent_settled", "aborted": false})
 		return
 	}
-	holdProviderNotice := func() {
-		if visualHold {
-			deadline := time.Now().Add(30 * time.Second)
-			for time.Now().Before(deadline) {
-				current, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
-				if strings.TrimSpace(string(current)) != "pi-visual-hold" || s.pause(run, 30*time.Millisecond) {
-					break
-				}
+	holdVisual := func() (aborted bool) {
+		deadline := time.Now().Add(30 * time.Second)
+		for visualHold && time.Now().Before(deadline) {
+			current, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
+			if strings.TrimSpace(string(current)) != "pi-visual-hold" {
+				break
+			}
+			if s.pause(run, 30*time.Millisecond) {
+				return true
 			}
 		}
+		return false
+	}
+	if prompt == "synthetic direct replies" || prompt == "synthetic reply after work" {
+		emit(map[string]any{"type": "turn_start"})
+		direct := prompt == "synthetic direct replies"
+		var content []map[string]any
+		if direct {
+			const first = "The route is open."
+			delta(first)
+			if holdVisual() {
+				emit(map[string]any{"type": "agent_end"})
+				return
+			}
+			content = []map[string]any{{"type": "text", "text": first}}
+		} else {
+			content = []map[string]any{
+				{"type": "thinking", "thinking": "Reviewing alternatives."},
+				{"type": "text", "text": "Take the riverside path."},
+			}
+		}
+		entry := message("assistant", content, map[string]any{"provider": "synthetic", "model": "fake-pi", "stopReason": "stop"})
+		s.append(entry)
+		emit(map[string]any{"type": "message_end", "message": entry["message"]})
+		if direct {
+			// A separate reply keeps the feed gap between assistant rows.
+			s.reply(emit, "Bring a map.")
+		} else {
+			emit(map[string]any{"type": "agent_end"})
+		}
+		return
 	}
 	if prompt == "synthetic-usage-warning" {
 		emit(map[string]any{"type": "turn_start"})
@@ -860,7 +891,7 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		warning := map[string]any{"type": "custom", "customType": "oh-provider-usage-warning", "data": map[string]any{"provider": "claude-bridge", "window": "seven_day", "percent": 84}}
 		s.append(warning)
 		emit(map[string]any{"type": "entry_appended", "entry": warning})
-		holdProviderNotice()
+		holdVisual()
 		entry := message("assistant", []map[string]any{{"type": "thinking", "thinking": "Synthetic reasoning"}, {"type": "text", "text": "Synthetic answer"}}, map[string]any{"provider": "claude-bridge", "model": "synthetic", "stopReason": "stop"})
 		s.append(entry)
 		emit(map[string]any{"type": "message_end", "message": entry["message"]})
@@ -888,7 +919,7 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		}
 		emit(map[string]any{"type": "turn_start"})
 		emit(map[string]any{"type": "extension_ui_request", "id": "quota-notify", "method": "notify", "notifyType": "warning", "message": "Claude subscription rate limit reached (five_hour) — resets at " + reset})
-		holdProviderNotice()
+		holdVisual()
 		entry := message("assistant", []map[string]any{}, map[string]any{
 			"provider": "claude-bridge", "model": "synthetic", "stopReason": "error",
 			"errorMessage": "Claude quota exceeded — rate limit (five_hour) — resets " + reset + ": synthetic quota error",

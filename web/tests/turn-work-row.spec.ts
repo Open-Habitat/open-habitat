@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { fetchHistoryForRewrite } from "./history-rewrite";
 import { expect, test } from "./worker-host";
@@ -17,6 +17,22 @@ async function send(page: Page, prompt: string) {
     .click();
 }
 
+async function openConversation(page: Page, narrow = false) {
+  expect(
+    (await page.request.get("/fixture/conversations-reset")).status(),
+  ).toBe(204);
+  await page.request.get("/fixture/scenario?value=ready");
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  if (narrow) await page.getByTestId("navigation-open").click();
+  await page
+    .getByRole("navigation")
+    .getByTestId("workspace-ordinary-dir")
+    .click();
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+}
+
 // A turn's summary row and work share the rail with its replies (Jari
 // 29.10.2026): the hover ends on the content's right edge, every work node
 // sits on the rail, and the row keeps the same space to a message of the
@@ -25,18 +41,7 @@ test("@turn-work-row summary row and work nodes line up with the turn", async ({
   page,
 }) => {
   test.setTimeout(90_000);
-  expect(
-    (await page.request.get("/fixture/conversations-reset")).status(),
-  ).toBe(204);
-  await page.request.get("/fixture/scenario?value=ready");
-  await page.goto("/workspaces");
-  await page.getByTestId("github-sign-in").click();
-  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openConversation(page);
   // A failed read and a successful bash in the first turn.
   await send(page, "virhekortti");
   const toggles = page.getByTestId("history-stage-toggle");
@@ -155,3 +160,88 @@ test("@turn-work-row summary row and work nodes line up with the turn", async ({
   expect(Math.abs(closedBelow - first.turnGap)).toBeLessThan(0.5);
   expect(second.nodes).toEqual([]);
 });
+
+// Measure both edges in the same frame so following the live tail cannot
+// change one coordinate while leaving the other at the old scroll position.
+async function replyGaps(reply: Locator) {
+  return reply.evaluate((card) => {
+    const turn = card.closest<HTMLElement>(".ah-agent-turn");
+    const row = turn?.closest("li[data-kind=assistant]");
+    const previous = row?.previousElementSibling;
+    if (!turn || !previous || !row?.parentElement)
+      throw new Error("Expected a reply with a preceding timeline row");
+    const above = previous.querySelector(".ah-message:last-child");
+    const first = turn.firstElementChild;
+    if (!above || !first) throw new Error("Expected visible turn boundaries");
+    const firstBox = (
+      first.querySelector(".ah-message") ?? first
+    ).getBoundingClientRect();
+    return {
+      previousKind: previous.getAttribute("data-kind"),
+      firstKind: first.getAttribute("data-testid"),
+      beforeTurn: firstBox.top - above.getBoundingClientRect().bottom,
+      withinTurn: card.getBoundingClientRect().top - firstBox.bottom,
+      turnGap: Number.parseFloat(getComputedStyle(turn).rowGap),
+      feedGap: Number.parseFloat(getComputedStyle(row.parentElement).rowGap),
+    };
+  });
+}
+
+for (const viewport of [
+  { width: 1280, height: 860 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`at ${viewport.width}px`, () => {
+    test.use({ viewport });
+
+    test("@turn-work-row prompt spacing is shared by live and saved turns with or without work", async ({
+      page,
+    }) => {
+      await openConversation(page, viewport.width === 390);
+      await page.request.get("/fixture/scenario?value=pi-visual-hold");
+      await send(page, "synthetic direct replies");
+      const stageReplies = (tab: Page) => tab.getByTestId("stage-reply");
+      const direct = (tab: Page) =>
+        stageReplies(tab).filter({ hasText: "The route is open." });
+      const followUp = (tab: Page) =>
+        stageReplies(tab).filter({ hasText: "Bring a map." });
+      const afterWork = (tab: Page) =>
+        stageReplies(tab).filter({ hasText: "Take the riverside path." });
+      const card = (reply: Locator) => reply.getByTestId("message");
+      await expect(direct(page)).toHaveAttribute(
+        "data-reply-role",
+        "streaming",
+      );
+      const streaming = await replyGaps(card(direct(page)));
+      expect(streaming.previousKind).toBe("user");
+      expect(streaming.withinTurn).toBeCloseTo(streaming.turnGap, 1);
+      await page.request.get("/fixture/scenario?value=ready");
+      await expect(followUp(page)).toHaveAttribute("data-reply-role", "final");
+      await send(page, "synthetic reply after work");
+      await expect(afterWork(page)).toHaveAttribute("data-reply-role", "final");
+
+      const assertSettledGaps = async (tab: Page) => {
+        await expect(stageReplies(tab)).toHaveCount(3);
+        const plain = await replyGaps(card(direct(tab)));
+        const worked = await replyGaps(card(afterWork(tab)));
+        const consecutive = await replyGaps(card(followUp(tab)));
+        expect(plain.previousKind).toBe("user");
+        expect(plain.firstKind).toBe("stage-reply");
+        expect(worked.previousKind).toBe("user");
+        expect(worked.firstKind).toBe("turn-stage");
+        expect(worked.beforeTurn).toBeCloseTo(worked.turnGap, 1);
+        expect(worked.withinTurn).toBeCloseTo(worked.turnGap, 1);
+        expect(plain.beforeTurn).toBeCloseTo(worked.beforeTurn, 1);
+        expect(streaming.beforeTurn).toBeCloseTo(plain.beforeTurn, 1);
+        expect(consecutive.previousKind).toBe("assistant");
+        expect(consecutive.beforeTurn).toBeCloseTo(consecutive.feedGap, 1);
+      };
+      await assertSettledGaps(page);
+      // Open native history without this tab's unread checkpoint: its return
+      // divider can legitimately intervene between the prompt and the reply.
+      const history = await page.context().newPage();
+      await history.goto(page.url());
+      await assertSettledGaps(history);
+    });
+  });
+}
