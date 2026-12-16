@@ -13,7 +13,7 @@ import (
 // seedSearchHistory writes the default conversation for the ⌘K switcher's
 // search: 160 turns, so its words about map tiles (turns 3 and 4) lie two
 // pages back, and one compound hit in the newest turns (turn 150).
-func seedSearchHistory(path, cwd string, withNew bool) error {
+func seedSearchHistory(path, cwd, mode string) error {
 	f, e := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
 	if e != nil {
 		return e
@@ -45,6 +45,17 @@ func seedSearchHistory(path, cwd string, withNew bool) error {
 		case 150:
 			prompt = "Päivitä vielä tilikartta."
 		}
+		if mode == "file-scroll" {
+			paragraph := strings.Repeat("The field guide describes how to mark the route and where to stop along the way. ", 4)
+			switch turn {
+			case 146:
+				reply += "\n\n" + paragraph + "\n\nOpen `README.md` for the introduction.\n\n" + paragraph
+			case 159:
+				reply += " Open `README.md` for the introduction."
+			default:
+				reply += " " + paragraph
+			}
+		}
 		if e := write(fmt.Sprintf("search%03d-user", turn), map[string]any{"role": "user", "content": prompt}); e != nil {
 			return e
 		}
@@ -55,7 +66,7 @@ func seedSearchHistory(path, cwd string, withNew bool) error {
 			return e
 		}
 	}
-	if withNew {
+	if mode == "search-return" {
 		for i := 0; i < 6; i++ {
 			text := fmt.Sprintf("New synthetic reply %d.\n\n", i) + strings.Repeat("A synthetic paragraph to fill the viewport.\n\n", 22)
 			message := map[string]any{"role": "assistant", "stopReason": "stop", "content": []any{map[string]any{"type": "text", "text": text}}}

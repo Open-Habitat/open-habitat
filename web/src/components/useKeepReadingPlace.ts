@@ -14,40 +14,60 @@ export function useKeepReadingPlace(column: RefObject<HTMLDivElement | null>) {
     if (!host || typeof ResizeObserver === "undefined") return;
     let stream: HTMLElement | null = null;
     let anchor: { el: Element; top: number } | null = null;
+    let fileLink: Element | null = null;
     let bottom = false;
     let width: number | undefined;
     let hidden = false;
+    const contentWidth = (el: HTMLElement) => {
+      const { paddingLeft, paddingRight } = getComputedStyle(el);
+      return (
+        el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+      );
+    };
     const record = () => {
       if (
         !stream?.getClientRects().length ||
         stream.hasAttribute("data-positioning-history")
       )
         return;
+      const measured = contentWidth(stream);
+      // A scroll event can arrive after the new layout but before its resize
+      // notification. Don't replace the old reading place with that jump.
+      if (width !== undefined && measured !== width) return;
+      // History positioning may have ended without resizing the stream.
+      width = measured;
       const box = stream.getBoundingClientRect();
       bottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 4;
-      const opened = stream.querySelector(".ah-file-link-opened");
       const visible = (el: Element) => {
         const r = el.getBoundingClientRect();
         return r.bottom > box.top && r.top < box.bottom;
       };
       const el =
-        opened && visible(opened)
-          ? opened
-          : Array.from(
-              stream.querySelectorAll(
-                ".ah-markdown > *, .ah-user-message, .ah-pi-tool, section, p, li",
-              ),
-            ).find((n) => n.getBoundingClientRect().bottom > box.top + 8);
+        fileLink && stream.contains(fileLink) && visible(fileLink)
+          ? fileLink
+          : Array.from(stream.querySelectorAll(".ah-feed > li")).find(visible);
       anchor = el
         ? { el, top: el.getBoundingClientRect().top - box.top }
         : null;
     };
-    const restore = (entries: ResizeObserverEntry[]) => {
+    const captureFileLink = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const link = target.closest(".ah-file-link");
+      if (!link || !stream?.contains(link)) return;
+      // Capture the exact copy the reader activated, before React opens and
+      // reflows the split. The opened mark arrives after the file read and
+      // can identify several copies of the same path.
+      fileLink = link;
+      record();
+    };
+    const restore = () => {
       if (!stream) return;
       // An opening has no reading place yet, even if its rows have boxes.
       if (stream.hasAttribute("data-positioning-history")) {
         width = undefined;
         anchor = null;
+        fileLink = null;
         bottom = false;
         return;
       }
@@ -58,7 +78,7 @@ export function useKeepReadingPlace(column: RefObject<HTMLDivElement | null>) {
       const shownAgain = hidden;
       hidden = false;
       // Padding and scrollbars can reflow text without changing the border box.
-      const nextWidth = entries[0].contentRect.width;
+      const nextWidth = contentWidth(stream);
       // The conversation owns vertical following (composer/status changes).
       // Restoring an older anchor on height-only resizes fights that owner.
       if (width === undefined || (nextWidth === width && !shownAgain)) {
@@ -82,12 +102,15 @@ export function useKeepReadingPlace(column: RefObject<HTMLDivElement | null>) {
       const next = host.querySelector<HTMLElement>(".ah-conversation-stream");
       if (next === stream) return;
       stream?.removeEventListener("scroll", record);
+      stream?.removeEventListener("click", captureFileLink, true);
       sizes.disconnect();
       stream = next;
+      fileLink = null;
       if (!stream) return;
       width = undefined;
       hidden = false;
       stream.addEventListener("scroll", record, { passive: true });
+      stream.addEventListener("click", captureFileLink, true);
       sizes.observe(stream);
       record();
     };
@@ -98,6 +121,7 @@ export function useKeepReadingPlace(column: RefObject<HTMLDivElement | null>) {
       changes.disconnect();
       sizes.disconnect();
       stream?.removeEventListener("scroll", record);
+      stream?.removeEventListener("click", captureFileLink, true);
     };
   }, [column]);
 }

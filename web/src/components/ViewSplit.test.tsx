@@ -22,7 +22,7 @@ it("leaves height following to the conversation but anchors content-width reflow
   let rowTop = 20;
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {
-      const top = this.matches("p") ? rowTop : 0;
+      const top = this.matches(".ah-feed > li") ? rowTop : 0;
       return { top, bottom: top + 100, width: 440, height: 100 } as DOMRect;
     },
   );
@@ -43,8 +43,14 @@ it("leaves height following to the conversation but anchors content-width reflow
       onReset={() => {}}
       onShowConversation={() => {}}
     >
-      <section data-testid="reading-stream" className="ah-conversation-stream">
-        <p>Reading anchor</p>
+      <section
+        data-testid="reading-stream"
+        className="ah-conversation-stream"
+        style={{ paddingInline: "24px" }}
+      >
+        <ol className="ah-feed">
+          <li>Reading anchor</li>
+        </ol>
       </section>
     </ViewSplit>,
   );
@@ -54,11 +60,13 @@ it("leaves height following to the conversation but anchors content-width reflow
   Object.defineProperties(stream, {
     scrollHeight: { get: () => contentHeight },
     clientHeight: { value: 400 },
+    clientWidth: { get: () => (laidOut ? 440 : 0) },
   });
-  stream.scrollTop = 100;
-  fireEvent.scroll(stream);
-  const notify = (width: number, height: number) =>
+  const notify = (width: number, height: number, beforeResize?: () => void) =>
     act(() => {
+      stream.style.paddingLeft = `${(440 - width) / 2}px`;
+      stream.style.paddingRight = stream.style.paddingLeft;
+      beforeResize?.();
       resize(
         [
           {
@@ -82,14 +90,19 @@ it("leaves height following to the conversation but anchors content-width reflow
         {} as ResizeObserver,
       );
     });
+  stream.dataset.positioningHistory = "";
   notify(392, 400);
+  delete stream.dataset.positioningHistory;
+  stream.scrollTop = 100;
+  fireEvent.scroll(stream);
   // A footer change must not restore a stale anchor over native following.
   rowTop = 50;
   notify(392, 368);
   expect(stream.scrollTop).toBe(100);
   // Padding can change the text width while the border box remains 440px.
+  // A scroll notification from that layout must not overwrite the old anchor.
   rowTop = 80;
-  notify(412, 368);
+  notify(412, 368, () => fireEvent.scroll(stream));
   expect(stream.scrollTop).toBe(130);
   // A fitting authored guide is not a tail to pin when narrowing makes it tall.
   const intro = document.createElement("div");
