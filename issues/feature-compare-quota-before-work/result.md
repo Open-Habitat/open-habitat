@@ -84,3 +84,89 @@ Screenshots are outside git under
    and wording (when the meter appears, what counts as "near"), the Settings
    card in detail, or automatic resumption after a reset, which this issue
    also raises?
+
+# Prototype round 2: all subscriptions in one view
+
+Round: `design-system/prototypes/rounds/2026-12-16-kiintio-2-6h4aa4/`.
+Built page (untracked): `design-system/prototypes/dist/2026-12-16-kiintio-2-6h4aa4/offline.html`.
+Rebuild from `design-system/prototypes` with
+`node build-round.mjs rounds/2026-12-16-kiintio-2-6h4aa4`.
+
+Answers Jari's question from round 1: a view that shows every quota together
+(Claude, ChatGPT, Google, and OpenCode Go when connected).
+
+## Axis and directions
+
+The axis is **where the overview lives and how one gets there**. All three
+keep round 1's Mittari beside the model chip, the existing limit notice and
+the "riittääkö?" line above a long draft; each of them leads to the same
+overview within a direction (the notice's action becomes "Kaikki tilaukset").
+The bar at the top switches between one, three and four connected
+subscriptions and six states: plenty; Fable near full; Claude full with the
+limit notice; ChatGPT's weekly window full and credits carrying it; stale data;
+Claude full and extra usage carrying it.
+
+Every overview opens with the same first glance, one sentence: the
+subscription closest to a limit, which window, and when it renews ("Lähimpänä
+rajaa: Claude, Fable-viikko 85 %. Uusiutuu ma 21.12. klo 7.00."), followed by
+stale and unknown subscriptions by name. Below it each subscription shows its
+windows with reset times, freshness, and what carries a full window (extra
+usage in euros, ChatGPT credits). The order of subscriptions is fixed, so rows
+do not jump as states change; the tightest one is lifted into the sentence
+instead. Google AI Ultra says "Ei tietoa etukäteen" with a dotted bar and the
+one fact Habitat knows itself: when the limit was last hit and how long it
+lasted.
+
+| # | Direction | What it decides | When it wins | Its cost |
+| --- | --- | --- | --- | --- |
+| 1 | Sivu | The overview is a page of its own, Settings › Tekoäly › Tilausten käyttö: first glance, a full card per subscription, Päivitä on stale data, and which subscriptions are not connected. Mittari's panel stays about the current model and ends in "Kaikki tilaukset (3) ›". | Looking at all quotas is occasional and deliberate, and the page is the one place that also says what is not connected and how the figures are fetched. | Leaves the conversation; on a phone it is a full navigation away and back. |
+| 2 | Paneeli | The overview is Mittari's own panel: first glance, the current model's subscription open, the others as one-line rows (bar and verdict) that open in place. The limit notice and the riittääkö line open the same panel. | The question comes up while working, right before sending, and one press should answer it without leaving the field. | The panel gets long with four subscriptions and an open row; on a phone it is a tall bottom sheet. |
+| 3 | Sivupalkki | A "Tilaukset" block at the bottom of the rail shows each subscription in one line, always, across every conversation; pressing it opens the full report in a sheet beside the conversation. | Several subscriptions are used in parallel and a glance without any press is worth a permanent place. | A new permanent region in the rail, competing with conversations for height; on a phone it is behind the menu, so it is no faster there than the meter. |
+
+## Recommendation
+
+**Paneeli (2)**, with Sivu's page (1) kept as the Settings home for the same
+figures (it is round 1's recommended card grown to every subscription, and
+the place for what is not connected and how often figures are fetched). Round
+1 put the answer to "is there enough?" beside the model chip; the panel
+extends that same press to every subscription, so there is one door to quota
+rather than two. The rows stay one line until opened, and the first glance
+answers which subscription is tightest before any row is read. Sivupalkki is
+the strongest for someone who juggles three subscriptions daily, but it adds
+a permanent region for a question that is usually answered by the meter
+already, and it loses its advantage on a phone.
+
+## Host facts the view assumes
+
+The sources are those of round 1 and the issue's research note: Claude's
+windows, per-model weekly window and extra usage (Agent SDK
+`usage_report.rate_limits` or the OAuth usage endpoint); ChatGPT/Codex
+primary and secondary windows and credits from the Codex app-server's
+`account/rateLimits/read`, refreshed by response headers; OpenCode Go from
+`GET /inference/go/v1/usage` (5-hour, weekly and monthly in the prototype; the
+exact fields are to be confirmed); Google AI Ultra nothing ahead, only
+Habitat's own record of the last limit error. Each subscription needs its own
+fetched-at and stale flag, and the daemon fetches per person, with their own
+credentials, as round 1's NOTES.md describes.
+
+## Checks
+
+`check-round` passed: 204 captures, light and dark, 1440 and 390 px, every
+direction's interactions, clean console, no horizontal overflow. High
+contrast at both widths, the phone drawer with the rail block, the rail rows
+and the one-subscription states were captured separately and checked by eye.
+Screenshots are outside git under `/var/tmp/agent-scratch/kiintio-2-6h4aa4/`
+and expire with scratch.
+
+## Questions for Jari
+
+1. Which direction goes forward: Paneeli with the Settings page, or another
+   combination?
+2. Should the last-known limit hit for Google ("Raja tuli viimeksi vastaan
+   ma 14.12. ja aukesi 4 tunnissa") stay? It is Habitat's own record, not a
+   figure from Google, and needs a small per-person memory of past limit
+   notices.
+3. What should the next round prototype: the meter's threshold and wording
+   (when it appears at all, what counts as near), automatic resumption after a
+   reset, or the chosen overview's states in detail (fetch failing, a
+   subscription disconnected, extra usage switched on from the view)?
