@@ -214,6 +214,9 @@ func microsoftPinReadLifecycle(key string, home, state int, job *microsoftPinJob
 	if !view.Uncertain && !errors.Is(err, unix.ENOENT) {
 		return view, err
 	}
+	// An interrupted read may be retried, but the unresolved write is
+	// the stronger status and must never look like a replay in progress.
+	view.Retrying = view.Retrying && !view.Uncertain
 	view.Checking = job != nil && job.checking.Load()
 	view.CanCheck = view.Uncertain && !view.Checking && (view.Phase == "published" || view.Phase == "stopping") &&
 		(job == nil || terminal || !job.busy.Load())

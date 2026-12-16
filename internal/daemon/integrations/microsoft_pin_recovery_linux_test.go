@@ -78,6 +78,15 @@ func TestMicrosoftPinArchiveWithoutMovingKeptFiles(t *testing.T) {
 	if active, err := c.microsoftPinLifecycle(key); err != nil || !active.Retrying || active.Issue != "retry" {
 		t.Fatalf("running retry not reported: %+v, %v", active, err)
 	}
+	if err := microsoftPinLinkComplete(state, microsoftPinCreateSent, func(*os.File) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if unknown, err := c.microsoftPinLifecycle(key); err != nil || unknown.Retrying || !unknown.Uncertain || !unknown.CanCheck {
+		t.Fatalf("uncertain upload should offer read-back, not claim a retry: %+v, %v", unknown, err)
+	}
+	if err := microsoftPinUnlinkPrivate(state, microsoftPinCreateSent); err != nil {
+		t.Fatal(err)
+	}
 	job.err = errMicrosoftPinIncomplete
 	close(job.done)
 	if failed, err := c.microsoftPinLifecycle(key); err != nil || failed.Retrying || failed.Issue != "retry" {

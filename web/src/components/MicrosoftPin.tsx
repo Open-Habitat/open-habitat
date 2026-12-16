@@ -60,15 +60,11 @@ function pinError(error: unknown): PinIssue {
   return "attention";
 }
 
-function PinRecoveryAction({
-  issue,
-  words,
-  onSignInAgain,
-}: {
-  issue: PinIssue;
-  words: Words;
-  onSignInAgain?: () => void;
-}) {
+function pinRecoveryAction(
+  issue: PinIssue,
+  words: Words,
+  onSignInAgain?: () => void,
+): ReactNode {
   if (issue === "space")
     return (
       <Link
@@ -317,11 +313,7 @@ export function MicrosoftPin({
                     {words.checkWrite}
                   </ControlButton>
                 ) : (
-                  <PinRecoveryAction
-                    issue={issue}
-                    words={words}
-                    onSignInAgain={onSignInAgain}
-                  />
+                  pinRecoveryAction(issue, words, onSignInAgain)
                 )
               }
             />
@@ -864,19 +856,15 @@ function PinDialog({
               <PinFailure
                 issue={error}
                 words={words}
-                action={
-                  <PinRecoveryAction
-                    issue={error}
-                    words={words}
-                    onSignInAgain={
-                      onSignInAgain &&
-                      (() => {
-                        onClose();
-                        onSignInAgain();
-                      })
-                    }
-                  />
-                }
+                action={pinRecoveryAction(
+                  error,
+                  words,
+                  onSignInAgain &&
+                    (() => {
+                      onClose();
+                      onSignInAgain();
+                    }),
+                )}
               />
             )}
             <div className="ah-dialog-actions">
@@ -940,7 +928,7 @@ function PinCost({
           <ServiceFailureRow
             status="waiting"
             message={words.noFit}
-            action={<PinRecoveryAction issue="space" words={words} />}
+            action={pinRecoveryAction("space", words)}
           />
           {!!offer.children?.length && (
             <>
