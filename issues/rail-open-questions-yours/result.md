@@ -295,3 +295,67 @@ next: (a) the chosen element's details, such as its collapsed state, many
 open questions and answering on the phone; (b) how an answer travels back to
 the agent and appears in the transcript; or (c) the rail row and the next
 waiting navigation when one conversation holds several questions?
+
+## Prototype round 2
+
+Round `design-system/prototypes/rounds/2026-12-16-avoimet-kysymykset-2-st37w3/`.
+Build it with `node design-system/prototypes/build-round.mjs rounds/2026-12-16-avoimet-kysymykset-2-st37w3`;
+the page is `design-system/prototypes/dist/2026-12-16-avoimet-kysymykset-2-st37w3/offline.html`
+(untracked). `check-round` passes for all three directions in Päivä and Yö at
+1440 and 390 px through the whole 16-step story; Korkea kontrasti is in the
+page's Teema menu and was checked by screenshot. Screenshots are not kept.
+
+The story, states and rail rule are round 1's. What changed, following the
+maintainer's feedback:
+
+- **No answering in the element** except a plain yes/no question, which keeps
+  Kyllä/Ei. Every question has the quote control of `reply-to-message` (the
+  same reply arrow; icon only on a yes/no question, for "yes, but…"). It puts
+  the question into the field as the existing quote ("Vastaat kysymykseen",
+  two lines, ✕), and the person answers in ordinary text. Options are shown as
+  text, not buttons.
+- **The agent closes the question.** The sent message carries the quote
+  ("Agentin kysymys"). Until the agent's next reply the question reads
+  *Vastasit · Pi kirjaa*: no longer counted as open and no longer holding the
+  row in Sinun vuorosi, but still in the list. The reply closes it; the
+  transcript gets "Pi sulki kysymyksen … → To 14.1." and the list and counts
+  update. The date answer leaves the budget open (partial answer).
+- **A chip of its own**, a quiet pill like the context ring and the model
+  chip. The glyph carries the state (filled ? open, orange ! Pi waiting,
+  dashed: all set aside, outline: none), the value the count ("4", "1", "0",
+  "2 sivussa"). Pressing it opens the list or, when it is already open, brings
+  it into view and focuses it. The Siru buttons show 1 and 0; the story covers
+  several and all set aside.
+
+The axis is **where the list lives: above the composer or on the left**. Left
+gets two readings, because "left" can mean the navigation or the conversation:
+
+| Direction | What it decides | Chip | Wins when | Costs |
+| --- | --- | --- | --- | --- |
+| **Nauha** | Round 1's strip above the composer; Pienennä hides it. | In the composer toolbar beside the model chip. | The quote lands right below the question it came from; reading, quoting and writing are one place. The live Pi question already lives by the composer. | Height above the field while it is open; on the phone it competes with the keyboard. |
+| **Sivupalkki** | The questions are indented under the conversation's row in the rail and move with the row between Sinun vuorosi, Käynnissä and Hiljaiset. | In the header beside the context ring. | The rail and the list are visibly one thing: the row is in Sinun vuorosi *because of* these questions. | A tall rail in a 296 px column with wrapping text. On the phone the rail is a separate screen, so quoting means leaving the list for the field. |
+| **Paneeli** | The conversation's own column between rail and transcript, with room for detail and a Käsitellyt section. | At the start of the header, over the panel, like a panel key. | Many questions with background to read. | A third column for a list that is often one to three items; on the phone it is a sheet above the conversation. |
+
+Of the two left readings, **Sivupalkki** is the better one: it says something
+the panel cannot (why the row is where it is), while the panel is a third
+column for little content, the same objection as round 1's Lista.
+
+**Recommendation: Nauha.** The quote changes the weighing in Nauha's favour:
+answering is now always writing, so the question belongs next to where one
+writes. Sivupalkki separates the two on the phone and makes the rail grow
+with the questions. Every direction keeps the row's meta text ("2
+kysymystä", "2 sivussa") and the transcript line "Kysyi 4 asiaa · 3 auki",
+which is now a button that opens the list.
+
+The view assumes one host fact beyond round 1: a sent message can quote a
+question by its id, as `reply_to` quotes a message today, so the host can show
+*Vastasit · Pi kirjaa* and the agent knows what was answered. The host never
+closes a question for the person; the agent does, with `ask close --answered`.
+Kyllä/Ei still closes immediately. The round's `NOTES.md` has the details.
+
+**Question for Jari:** which direction, and what next: (a) Nauha's details:
+its collapsed state, when it opens by itself, ten or more questions in a long
+conductor conversation, and the phone with the keyboard up; (b) the agent's
+side: what shows when the agent replies but does not close a quoted question,
+or closes the wrong one, and how the person corrects it; or (c) the rail and
+next-waiting navigation across conversations that each hold questions?
