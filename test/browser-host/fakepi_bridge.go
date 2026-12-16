@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -31,9 +32,32 @@ type fakeBridge struct {
 	idle    func() bool
 	mu      sync.Mutex
 	written map[string]bool
+	display fixtureDisplay
 	// procs are the background processes the fake agent started, as the
 	// companion's list, stop and output ops report them.
 	procs []*fakeProc
+}
+
+type fixtureDisplay struct {
+	RPCID   string `json:"rpc_id"`
+	Tip     string `json:"tip"`
+	Digest  string `json:"digest"`
+	Expires int64  `json:"expires_ms"`
+	Window  int    `json:"window"`
+	Unshown int    `json:"trailing_unshown"`
+}
+
+// Like the real companion, this arrives on a separate channel and is
+// attached to provider input, not inserted in the native user message.
+func (b *fakeBridge) takeDisplay(id, words string) string {
+	b.mu.Lock()
+	q := b.display
+	b.display = fixtureDisplay{}
+	b.mu.Unlock()
+	if q.RPCID == id && q.Expires > time.Now().UnixMilli() && q.Digest == fmt.Sprintf("%x", sha256.Sum256([]byte(words))) {
+		return fmt.Sprintf("Synthetic model received a display window of %d, with %d not shown.", q.Window, q.Unshown)
+	}
+	return "Synthetic model received no display hint."
 }
 
 type fakeProc struct {
@@ -86,6 +110,7 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		Title      string         `json:"title"`
 		Prompt     string         `json:"prompt"`
 		Wake       map[string]any `json:"wake"`
+		fixtureDisplay
 	}
 	if json.Unmarshal(scanner.Bytes(), &q) != nil {
 		return
@@ -103,6 +128,24 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		}
 	case "grant":
 		data = map[string]any{"told": true}
+	case "reply_display_stage":
+		b.s.appendMu.Lock()
+		tip := b.s.lastMessage
+		b.s.appendMu.Unlock()
+		staged := b.idle() && q.Session == b.s.id && q.Generation == os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") && q.Tip == tip && tip != ""
+		if staged {
+			b.mu.Lock()
+			b.display = q.fixtureDisplay
+			b.mu.Unlock()
+		}
+		data = map[string]any{"staged": staged}
+	case "reply_display_clear":
+		b.mu.Lock()
+		if b.display.RPCID == q.RPCID {
+			b.display = fixtureDisplay{}
+		}
+		b.mu.Unlock()
+		data = map[string]any{"cleared": true}
 	case "conversation_handoff":
 		delivered := q.Session == b.s.id && q.Generation == os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") && q.Handoff != "" && b.once(q.Handoff) && b.start(func(run chan struct{}) {
 			b.emit(map[string]any{"type": "agent_start"})

@@ -1568,6 +1568,7 @@ export function prepareSavedTimeline(
     awayMembers?: readonly string[];
     /** The last message in a turn, distinct from its trailing tool results. */
     messageThrough?: string;
+    displayReply?: string;
     /** This turn carries the live part of the running turn. */
     live?: boolean;
   }[] = [];
@@ -1770,6 +1771,13 @@ export function prepareSavedTimeline(
       awayMembers: members,
       messageThrough: group.findLast((entry) => entry.kind === "assistant")
         ?.entry_key,
+      displayReply:
+        !live &&
+        lastEntry.kind === "assistant" &&
+        lastEntry.stop_reason === "stop" &&
+        ended
+          ? lastEntry.entry_key
+          : undefined,
       live: !!live || undefined,
       content: (
         <AgentTurn

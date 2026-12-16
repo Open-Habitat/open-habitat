@@ -82,7 +82,12 @@ an earlier question, or if you have a question, offer or result for them:
 open-habitat agent section update --current --section yours --json
 ```
 
-Don't repeat open questions in every update. You can also choose `running`
+Write updates for someone who may read them together. Ask once; repeat only
+a changed or blocking question. If a send-time display hint is present, lead
+with relevant results that may be new. Never announce read status, treat it as
+approval, or suppress an important warning. The person's words win.
+
+You can also choose `running`
 while Habitat sees your work going on or a wake of yours is pending, or
 `quiet` (*Hiljaiset*) when the person asks. Read `effective_section` in the
 reply: if you chose `running` and it says `yours`, nothing holds it, so do

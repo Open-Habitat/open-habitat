@@ -18,6 +18,17 @@
       "type": "string",
       "format": "uuid"
     },
+    "reply_display_hint": {
+      "description": "Optional display evidence from the sending tab. Only a private, ordinary text send to idle Pi may use it, on the matching native reply tip. Stale or ineligible hints are ignored. Counts describe displayed reply endings, not reading or approval.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tip", "window", "trailing_unshown"],
+      "properties": {
+        "tip": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" },
+        "window": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "trailing_unshown": { "type": "integer", "minimum": 0, "maximum": 5 }
+      }
+    },
     "reply_to": {
       "type": "object",
       "additionalProperties": false,

@@ -117,7 +117,12 @@ If all that remains is a scheduled wake, the default is *Hiljaiset*; you
 don't need to choose `quiet`. Otherwise a reply defaults to *Sinun vuorosi*.
 Choose `yours` before your final reply if the person still needs to answer
 an earlier question, or if you have a question, offer or result for them.
-Don't repeat open questions in every update. Choose `running` to keep the
+Write updates for someone who may read them together. Ask once; repeat only
+a changed or blocking question. If a send-time display hint is present, lead
+with relevant results that may be new. Never announce read status, treat it as
+approval, or suppress an important warning. The person's words win.
+
+Choose `running` to keep the
 row with your work while Habitat sees it running or a wake of yours is
 pending, or `quiet` when the person asks. The reply of `section update`
 carries `effective_section`: when you chose `running` and nothing holds it

@@ -38,8 +38,13 @@ export function unreadAfter(
   });
 }
 
-const readDelay = 1000;
+export const rowEndDwellMs = 1000;
 const rowEndSlop = 1;
+
+export function rowEndVisible(row: Element, bounds: DOMRect) {
+  const bottom = row.getBoundingClientRect().bottom;
+  return bottom > bounds.top && bottom <= bounds.bottom + rowEndSlop;
+}
 
 function unreadBelow(viewport: HTMLElement, bottom: number) {
   return Array.from(
@@ -419,14 +424,13 @@ export function useNewSinceAway({
         const version = key && unread.get(key);
         if (!key || !version) continue;
         const identity = versionKey(version);
-        const bottom = row.getBoundingClientRect().bottom;
-        if (bottom <= bounds.top || bottom > bounds.bottom + rowEndSlop) {
+        if (!rowEndVisible(row, bounds)) {
           started.delete(identity);
           continue;
         }
         const since = started.get(identity) ?? now;
         started.set(identity, since);
-        const wait = readDelay - (now - since);
+        const wait = rowEndDwellMs - (now - since);
         if (wait <= 0) {
           started.delete(identity);
           seen.push(version);

@@ -1419,6 +1419,29 @@ export default function (pi) {
     },
   });
   const ownerSource = s => s === 'rpc' || s === 'interactive';
+  let stagedDisplay, startingDisplay, providerDisplay;
+  const displayDigest = text => typeof text === 'string' && createHash('sha256').update(text).digest('hex');
+  const privateDisplay = () => {
+    if (!membersRecord || shared || !conversationKey()) return false;
+    try {
+      const raw = readFileSync(membersRecord, 'utf8');
+      if (raw.length > (1 << 20)) return false;
+      const record = JSON.parse(raw);
+      return record?.schema_version === 1 && record.conversations && !record.conversations[conversationKey()];
+    } catch (e) { return e?.code === 'ENOENT'; }
+  };
+  const displayTipMatches = (ctx, hint) => {
+    const manager = ctx.sessionManager;
+    if (manager.getSessionId?.() !== hint.session_id) return false;
+    const branch = manager.getBranch();
+    // Invisible settings and usage do not change the conversational tip.
+    const last = branch.findLast(e => e?.type === 'custom_message' || (e?.type === 'message' && e.message?.role !== 'system') || e?.type === 'branch_summary' || e?.type === 'compaction');
+    const ending = e => e?.type === 'message' && e.message?.role === 'assistant' && e.message.stopReason === 'stop' && e.message.content?.some?.(b => b.type === 'text' && b.text?.trim());
+    if (last?.id !== hint.tip || !ending(last)) return false;
+    let left = hint.window;
+    for (let i = branch.length - 1; i >= 0; i--) if (ending(branch[i]) && --left === 0) return true;
+    return false;
+  };
   function conversationKey() {
     const id = context?.sessionManager?.getSessionId?.();
     return typeof id === 'string' && id ? `pi:${id}` : null;
@@ -1717,6 +1740,23 @@ export default function (pi) {
       pi.sendMessage(participantMessage(q.message), { triggerTurn: true });
       return { delivered: true };
     }
+    if (q.op === 'reply_display_clear') {
+      if (stagedDisplay?.rpc_id === q.rpc_id) stagedDisplay = undefined;
+      if (startingDisplay?.rpc_id === q.rpc_id) startingDisplay = undefined;
+      return { cleared: true };
+    }
+    if (q.op === 'reply_display_stage') {
+      const { tip, window, trailing_unshown: unseen, digest, expires_ms: expires } = q;
+      const staged = !!(context && !shuttingDown && context.isIdle() &&
+        context.sessionManager.getSessionId?.() === q.session_id &&
+        conversationKey() === `pi:${q.session_id}` && process.env.OPEN_HABITAT_LAUNCH_GENERATION === q.generation &&
+        /^[A-Za-z0-9_-]{1,128}$/.test(tip ?? '') && /^[0-9a-f]{64}$/.test(digest ?? '') &&
+        Number.isInteger(window) && window >= 1 && window <= 5 && Number.isInteger(unseen) && unseen >= 0 && unseen <= window &&
+        Number.isSafeInteger(expires) && expires > Date.now() && expires <= Date.now() + 2000 &&
+        privateDisplay() && displayTipMatches(context, q));
+      stagedDisplay = staged ? q : undefined;
+      return { staged };
+    }
     if (q.op === 'conversation_handoff') {
       if (!context || shuttingDown || typeof q.prompt !== 'string' || !q.prompt.trim() || Buffer.byteLength(q.prompt) > 12000 || typeof q.title !== 'string' || Buffer.byteLength(q.title) > 160 || !/^[0-9a-f-]{36}$/.test(q.handoff_id ?? '')) throw new Error('invalid_request');
       const manager = context.sessionManager;
@@ -1853,7 +1893,13 @@ export default function (pi) {
   // Who wrote last. Idle input waits for its run's start; input during a run
   // is steering or a follow-up, and the owner's switches the run to all
   // tools from the next call on, because the owner is now the latest writer.
-  pi.on('input', event => {
+  pi.on('input', (event, ctx) => {
+    const hint = stagedDisplay;
+    stagedDisplay = startingDisplay = undefined;
+    if (hint && Date.now() < hint.expires_ms && event.source === 'rpc' && !event.streamingBehavior &&
+        displayDigest(event.text) === hint.digest && privateDisplay() && displayTipMatches(ctx, hint)) {
+      startingDisplay = hint;
+    }
     inputEpoch++;
     clearSilent();
     const now = Date.now();
@@ -1889,7 +1935,41 @@ export default function (pi) {
     if (source.owner) setTurn({ mode: 'tools', by: 'owner' }, { steer: true });
     else if (shared) setTurn({ ...turn, by: keptBy() }, { steer: true });
   });
-  pi.on('agent_settled', () => { clearSilent(); queuedInputs.length = 0; startPending = false; });
+  pi.on('agent_settled', () => {
+    clearSilent(); queuedInputs.length = 0; startPending = false;
+    stagedDisplay = startingDisplay = providerDisplay = undefined;
+  });
+  pi.on('before_agent_start', (event, ctx) => {
+    const hint = startingDisplay;
+    startingDisplay = providerDisplay = undefined;
+    if (hint && event.messageType === 'user' && Date.now() < hint.expires_ms &&
+        !event.images?.length && displayDigest(event.prompt) === hint.digest && displayTipMatches(ctx, hint)) {
+      providerDisplay = hint;
+    }
+  });
+  // Transform the provider's context copy, not the persisted system prompt
+  // or the person's message. Consume it on the first request of this run.
+  pi.on('context_with_system', (event, ctx) => {
+    const hint = providerDisplay;
+    providerDisplay = undefined;
+    // Claude Code's subscription bridge requires the dispatched system
+    // prompt to match Pi's captured prompt exactly. An uncaptured change
+    // would refuse the person's turn, not merely omit the optional hint.
+    if (!hint || !ctx.model || ctx.model.provider === 'claude-bridge' || !privateDisplay()) return;
+    const at = event.messages.findLastIndex(m => m.role === 'system');
+    if (at < 0) return;
+    const { window, trailing_unshown: unseen } = hint;
+    const endings = window === 1 ? 'ending' : 'endings';
+    const line = unseen === window
+      ? `The last ${window} completed reply ${endings} ${window === 1 ? 'was' : 'were'} not shown for one second.`
+      : unseen === 0
+        ? (window === 1 ? 'The last completed reply ending was shown for one second.' : `All ${window} recent reply endings were shown for one second.`)
+        : `${window - unseen} of the last ${window} reply endings were shown for one second; the newest ${unseen} were not.`;
+    const messages = event.messages.slice();
+    const system = messages[at];
+    messages[at] = { ...system, sections: { ...system.sections, open_habitat_reply_display: `Habitat · At send time in this tab: ${line}` } };
+    return { messages };
+  });
   // Keep the guidance separate from turn mode: the owner's turns are also
   // shared while a participant is joined, and a past guest is not enough.
   pi.on('before_agent_start', event => {

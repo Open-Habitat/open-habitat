@@ -152,7 +152,9 @@ func TestHostContextRunningSection(t *testing.T) {
 		"effective_section",
 		"open-habitat agent section update --current --section yours --json",
 		"Choose `yours` before your final reply if the person still needs to answer an earlier question",
-		"Don't repeat open questions in every update",
+		"Write updates for someone who may read them together",
+		"Ask once; repeat only a changed or blocking question",
+		"Never announce read status, treat it as approval, or suppress an important warning",
 	} {
 		if !strings.Contains(guide, want) {
 			t.Errorf("missing rail guidance: %s", want)

@@ -256,6 +256,7 @@ import { useBridgeExpected } from "./processWarmup";
 import { loadedPrompts } from "./promptRecall";
 import { useRecapHold, useRecapPresentationHold } from "./recapHold";
 import { useReload } from "./reloadView";
+import { type ReplyDisplayHint, useReplyDisplay } from "./replyDisplay";
 import { replyExcerpt, replyText } from "./replyExcerpt";
 import { useRest } from "./rest";
 import { RewindProvider, useRewind } from "./rewindView";
@@ -1263,9 +1264,16 @@ function BrowserConversationContent({
     keepDraft = false,
     commandId?: string,
     replyTo?: ReplyTo,
+    replyDisplay?: ReplyDisplayHint,
   ) => {
     held.setNotice("");
-    const sent = await submitDirect(text, keepDraft, commandId, replyTo);
+    const sent = await submitDirect(
+      text,
+      keepDraft,
+      commandId,
+      replyTo,
+      replyDisplay,
+    );
     // A held message's lasting outcome notice is over once another send goes.
     if (sent) {
       held.release(text);
@@ -3106,6 +3114,24 @@ function BrowserConversationContent({
       setAwayFromLatest(true);
     },
   });
+  const displayExperiment = useExperimentalFeature("reply-display-hint");
+  const replyDisplay = useReplyDisplay(
+    displayExperiment &&
+      controlled &&
+      presentTranscript &&
+      id &&
+      opened &&
+      !historyError &&
+      !historyCut &&
+      !cutOff &&
+      chatProvider !== "claude-bridge" &&
+      !sharedOwner.members?.members.length
+      ? JSON.stringify([identity, id])
+      : undefined,
+    entries,
+    timeline,
+    feed,
+  );
   const returning = useReturnToPlace({
     id,
     store,
@@ -3312,6 +3338,21 @@ function BrowserConversationContent({
           setSignedInNotice(undefined);
           const direct = () => {
             if (keeps) return keep(text);
+            // Snapshot before send handling can reposition the conversation.
+            const hint =
+              !replyNow &&
+              current?.state === "idle" &&
+              !current.run_active &&
+              !current.held?.length &&
+              !current.held_others?.length &&
+              !current.queue?.steering.length &&
+              !current.queue?.follow_up.length &&
+              current.turn_settled?.state === "settled" &&
+              !statusStale &&
+              !missedEvents &&
+              !text.trimStart().startsWith("/")
+                ? replyDisplay(current.turn_settled.native_key)
+                : undefined;
             if (text !== draftNow()) changeDraft(text);
             if (text.trim() && canSend) {
               dismissRecap();
@@ -3328,7 +3369,7 @@ function BrowserConversationContent({
                   undefined,
                   takeReply(text),
                 );
-            } else void submit(text, false, undefined, takeReply(text));
+            } else void submit(text, false, undefined, takeReply(text), hint);
           };
           if (!viaOutbox(text)) {
             // Nothing goes past the messages that wait, in order.

@@ -14,6 +14,7 @@ const features = [
   "conversation-handoff",
   "server-update-bell",
   "microsoft-folder-pin",
+  "reply-display-hint",
 ];
 const retired = [
   "new-since-away",

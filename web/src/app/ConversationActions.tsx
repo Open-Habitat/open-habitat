@@ -34,6 +34,7 @@ import {
   WriteRefused,
 } from "./mutations";
 import { retryDelay, statusInstance } from "./outbox";
+import type { ReplyDisplayHint } from "./replyDisplay";
 import {
   lastUserKey,
   type SendObservationValue as Observation,
@@ -328,6 +329,7 @@ export function useConversationActions({
     choice: typeof firstChoice,
     report: boolean,
     replyTo?: ReplyTo,
+    replyDisplay?: ReplyDisplayHint,
   ) => {
     try {
       ownWrites.begin(command);
@@ -342,7 +344,17 @@ export function useConversationActions({
       onSent({ command, text, before: userKeys(entries) });
       setReceipt(txt.awaitingAck);
       await retrying(
-        () => send(agent, text, command, token, choice, replyTo),
+        () =>
+          send(
+            agent,
+            text,
+            command,
+            token,
+            choice,
+            replyTo,
+            undefined,
+            replyDisplay,
+          ),
         command,
         agent,
       );
@@ -425,6 +437,7 @@ export function useConversationActions({
     keepDraft = false,
     commandId?: string,
     replyTo?: ReplyTo,
+    replyDisplay?: ReplyDisplayHint,
   ): Promise<boolean> => {
     if (
       busy ||
@@ -458,6 +471,7 @@ export function useConversationActions({
       firstChoice,
       true,
       replyTo,
+      replyDisplay,
     );
     return true;
   };

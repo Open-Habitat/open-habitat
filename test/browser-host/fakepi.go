@@ -416,17 +416,22 @@ func runFakePi(args []string) {
 			}
 			run, idle := s.run, s.idle
 			mu.Unlock()
+			display := bridge.takeDisplay(req.ID, req.Message)
 			emit(map[string]any{"type": "response", "id": req.ID, "command": "prompt", "success": !reject})
 			if reject {
 				continue
 			}
-			go func(message string) {
-				if message == "fixture rail wake wait" {
-					bridge.startRailWait(message)
+			go func(prompt string) {
+				if prompt == "fixture rail wake wait" {
+					bridge.startRailWait(prompt)
+				} else if prompt == "fixture display check" {
+					emit(map[string]any{"type": "agent_start"})
+					s.append(message("user", []map[string]any{{"type": "text", "text": prompt}}, nil))
+					s.reply(emit, display)
 				} else {
-					s.turn(message, run, emit)
+					s.turn(prompt, run, emit)
 				}
-				if strings.Contains(message, "fixture jatkumo") {
+				if strings.Contains(prompt, "fixture jatkumo") {
 					syntheticHandoffOffer(args, home)
 				}
 				// Deliver steering at a turn boundary, then follow-ups after completion.
