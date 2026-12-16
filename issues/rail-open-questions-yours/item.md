@@ -48,3 +48,7 @@ Analysis ready in [result.md](result.md). The choice waits for Jari: should Ei n
 ### 2026-12-16T10:26:42Z · @conductor
 
 Maintainer direction 16.12.2026: rather than a single opaque request, keep open questions as their own list with a UI element, unified with the existing agent-question concept (Pi's live questions, worker asks). Next action: prototype round.
+
+### 2026-12-16T10:33:39Z · @agent
+
+The embedded guide, bundled agent skill and section-update help now say to choose `yours` when an earlier question still needs the person’s answer, without repeating the question in each update. This changes guidance only; it does not implement a request marker or an open-question list.

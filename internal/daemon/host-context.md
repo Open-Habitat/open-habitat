@@ -75,20 +75,19 @@ After your reply, verified live waits keep the conversation in *Käynnissä*.
 If all that remains is a scheduled wake, the conversation defaults to
 *Hiljaiset*; you don't need to choose `quiet`. Otherwise a reply defaults to
 *Sinun vuorosi*.
-When you ask, offer or report something for the person to read, raise it
-before your final reply:
+Choose `yours` before your final reply if the person still needs to answer
+an earlier question, or if you have a question, offer or result for them:
 
 ```sh
 open-habitat agent section update --current --section yours --json
 ```
 
-Reminding about an older open question is not a new ask. Don't repeat open
-questions in every update. You can also choose `running` while Habitat sees
-your work going on or a wake of yours is pending, or `quiet` (*Hiljaiset*)
-when the person asks. Read `effective_section` in the reply: if you chose
-`running` and it says `yours`, nothing holds it, so do not tell the person
-the conversation moved. The choice lasts for this turn; the person's own
-Nosta or Ei nyt wins.
+Don't repeat open questions in every update. You can also choose `running`
+while Habitat sees your work going on or a wake of yours is pending, or
+`quiet` (*Hiljaiset*) when the person asks. Read `effective_section` in the
+reply: if you chose `running` and it says `yours`, nothing holds it, so do
+not tell the person the conversation moved. The choice lasts for this turn;
+the person's own Nosta or Ei nyt wins.
 
 ### Reminders and notices
 

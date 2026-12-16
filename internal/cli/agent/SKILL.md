@@ -115,16 +115,15 @@ nothing is delivered later; for that, set a wake.
 After your reply, verified live waits keep the conversation in *Käynnissä*.
 If all that remains is a scheduled wake, the default is *Hiljaiset*; you
 don't need to choose `quiet`. Otherwise a reply defaults to *Sinun vuorosi*.
-Choose `yours`
-before your final reply when you ask, offer or report something for the
-person to read. An older open question is not a new ask; don't repeat open
-questions in every update. Choose `running` to keep the row with your work
-while Habitat sees it running or a wake of yours is pending, or `quiet` when
-the person asks. The reply of `section update` carries `effective_section`:
-when you chose `running` and nothing holds it (no pending wake, no live wait)
-it says `yours` and a `warning`. Don't tell the person the conversation moved
-when it did not. The choice
-lasts for this turn; the person's own *Nosta* or *Ei nyt* wins.
+Choose `yours` before your final reply if the person still needs to answer
+an earlier question, or if you have a question, offer or result for them.
+Don't repeat open questions in every update. Choose `running` to keep the
+row with your work while Habitat sees it running or a wake of yours is
+pending, or `quiet` when the person asks. The reply of `section update`
+carries `effective_section`: when you chose `running` and nothing holds it
+(no pending wake, no live wait), it says `yours` and a `warning`. Don't tell
+the person the conversation moved when it did not. The choice lasts for this
+turn; the person's own *Nosta* or *Ei nyt* wins.
 
 **A wake** (`wake create --current --at … --note …`, *Ajastettu herätys*) is
 how you come back later: when the person asks for a reminder or a follow-up

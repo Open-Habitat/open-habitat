@@ -146,7 +146,14 @@ func TestHostContextCrossWorkspaceFileLinks(t *testing.T) {
 // Teach the exception, not an extra command on every progress turn.
 func TestHostContextRunningSection(t *testing.T) {
 	guide := strings.Join(strings.Fields(hostContext), " ")
-	for _, want := range []string{"verified live waits", "A wake-only turn defaults to", "effective_section", "open-habitat agent section update --current --section yours --json", "older open question is not a new ask"} {
+	for _, want := range []string{
+		"verified live waits",
+		"A wake-only turn defaults to",
+		"effective_section",
+		"open-habitat agent section update --current --section yours --json",
+		"Choose `yours` before your final reply if the person still needs to answer an earlier question",
+		"Don't repeat open questions in every update",
+	} {
 		if !strings.Contains(guide, want) {
 			t.Errorf("missing rail guidance: %s", want)
 		}
