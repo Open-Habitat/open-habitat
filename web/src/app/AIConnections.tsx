@@ -65,7 +65,7 @@ const mask = (
 ) =>
   suffix
     ? `${route.provider === "google" ? "" : routeKeyPrefix(route)}…${suffix}`
-    : txt.notLiteral;
+    : undefined;
 const givenDay = (iso: string) => {
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
@@ -378,6 +378,10 @@ export function AIConnections({
       .filter((r) => groupOf(r) === group)
       .map((route) => {
         const [name, mark] = routePresentation(route);
+        const maskedKey = mask(
+          route,
+          storedKey(credentials, route.provider)?.suffix,
+        );
         const site = siteOf(route);
         const models =
           catalog?.models.filter(
@@ -433,9 +437,11 @@ export function AIConnections({
                     data-testid="ai-subscription-key"
                   />
                 )}
-                <code data-testid="api-key-suffix">
-                  {mask(route, storedKey(credentials, route.provider)?.suffix)}
-                </code>
+                {maskedKey ? (
+                  <code data-testid="api-key-suffix">{maskedKey}</code>
+                ) : (
+                  <span className="s-desc">{txt.savedKey}</span>
+                )}
                 {site && (
                   <StatusMark
                     data-testid="api-key-site"

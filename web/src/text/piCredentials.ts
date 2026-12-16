@@ -22,7 +22,7 @@ const fi = {
   ownOnly: (name: string) =>
     `Avain tallentuu vain omalle käyttäjällesi eikä sitä näytetä uudelleen. ${name} laskuttaa käytöstä.`,
   checkCredentials: "Tarkista tunnukset",
-  notLiteral: "ei kirjaimellinen avain",
+  savedKey: "tallennettu avain",
   apiKeys: "API-avaimet",
   fromAdmin: "Ylläpitäjän antama",
   refusedAll: (name: string) =>
@@ -39,8 +39,8 @@ const fi = {
   replaceTitle: (name: string) => `Vaihda ${name} API-avain`,
   ownReplacesAdmin:
     "Oma avaimesi korvaa ylläpitäjän antaman kopion. Käyttö laskutetaan sen jälkeen sinulta. Avain lähetetään kerran eikä sitä näytetä uudelleen.",
-  newReplaces: (key: string) =>
-    `Uusi avain korvaa nykyisen (${key}). Avain lähetetään kerran eikä sitä näytetä uudelleen.`,
+  newReplaces: (key?: string) =>
+    `${key ? `Uusi avain korvaa nykyisen (${key}).` : "Uusi avain korvaa tallennetun avaimen."} Avain lähetetään kerran eikä sitä näytetä uudelleen.`,
   firstKey:
     "Avain lähetetään kerran eikä sitä näytetä uudelleen. Palvelun ensimmäinen avain vaihtaa uusien keskustelujen oletukseksi sen mallin; avoimet keskustelut eivät muutu.",
   firstInteractiveKey:
@@ -72,7 +72,7 @@ export const piCredentialsText = catalog(fi, {
   ownOnly: (name) =>
     `The key is saved only for your own user and is not shown again. ${name} bills for use.`,
   checkCredentials: "Check credentials",
-  notLiteral: "not a literal key",
+  savedKey: "saved key",
   apiKeys: "API keys",
   fromAdmin: "Given by the administrator",
   refusedAll: (name) =>
@@ -90,7 +90,7 @@ export const piCredentialsText = catalog(fi, {
   ownReplacesAdmin:
     "Your own key replaces the copy the administrator gave. Use is billed to you after that. The key is sent once and not shown again.",
   newReplaces: (key) =>
-    `The new key replaces the current one (${key}). The key is sent once and not shown again.`,
+    `${key ? `The new key replaces the current one (${key}).` : "The new key replaces the saved key."} The key is sent once and not shown again.`,
   firstKey:
     "The key is sent once and not shown again. A service's first key makes its model the default of new conversations; open conversations do not change.",
   firstInteractiveKey:

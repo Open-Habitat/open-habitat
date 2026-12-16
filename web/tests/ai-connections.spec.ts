@@ -110,6 +110,41 @@ for (const china of [false, true]) {
   });
 }
 
+test("a saved key without a suffix shows a plain status and replacement message", async ({
+  page,
+}) => {
+  await signIn(page);
+  const keys = {
+    anthropic: { present: true, suffix: null },
+    openai: { present: true, suffix: "demo" },
+    deepseek: { present: false, suffix: null },
+    google: { present: false, suffix: null },
+  };
+  await page.route("**/api/v1/pi/credentials", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        ...keys,
+        keys,
+        subscription: { present: false },
+      },
+    }),
+  );
+  await page.goto("/settings/ai");
+  const row = page.getByTestId("api-key-row-anthropic");
+  const saved = row.getByText("tallennettu avain", { exact: true });
+  await expect(saved).toBeVisible();
+  await expect(saved).toHaveCSS("font-family", /sans-serif/);
+  await expect(row.getByTestId("api-key-suffix")).toHaveCount(0);
+  await expect(
+    page.getByTestId("api-key-row-openai").getByTestId("api-key-suffix"),
+  ).toHaveText("sk-…demo");
+  await row.getByTestId("api-key-add").click();
+  await expect(dialog(page)).toContainText(
+    "Uusi avain korvaa tallennetun avaimen.",
+  );
+});
+
 test("a direct link waits to focus the API key group until the registry is known", async ({
   page,
 }) => {
