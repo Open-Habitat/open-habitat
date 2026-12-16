@@ -3,7 +3,7 @@ created: 2026-12-16
 updated: 2026-12-16
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 lane: file-open-scroll
 preparation: ready
