@@ -1,13 +1,14 @@
 ---
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: release-gate
 source_ref: taskfleet:01m9x88e3gfdztrd2vhjt605b6/gate:panel-editor-visibility
 originating_run: 01m9x88e3gfdztrd2vhjt605b6
 originating_run_kind: spinoff
+closed: 2026-12-16
 ---
 
 # Resolve panel and editor visibility failures in the 0.1.20 release gate

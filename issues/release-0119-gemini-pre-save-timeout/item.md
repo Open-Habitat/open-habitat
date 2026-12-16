@@ -1,14 +1,15 @@
 ---
 created: 2026-12-14
-updated: 2026-12-15
+updated: 2026-12-16
 type: bug
-status: untriaged
+status: cannot-reproduce
 priority: high
 provenance: other
 provenance_detail: Observed in the synthetic release gate
 source_ref: taskfleet:01m9tp99rpk6gg5x5ybmz5sj5q/gate3-gemini-pre-save-timeout
 originating_run: 01m9tp99rpk6gg5x5ybmz5sj5q
 originating_run_kind: spinoff
+closed: 2026-12-16
 ---
 
 # Chromium gate times out before opening the Gemini key dialog

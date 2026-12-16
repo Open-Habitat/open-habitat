@@ -1,14 +1,15 @@
 ---
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-16
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: synthetic browser baseline check
 source_ref: taskfleet:01m9q0pe3pny9zzewa8j75eyfn/browser-baseline:latest-action-expanded-output
 originating_run: 01m9q0pe3pny9zzewa8j75eyfn
 originating_run_kind: spinoff
+closed: 2026-12-16
 ---
 
 # Jump to latest is missing after expanding conversation tool output in the browser fixture
