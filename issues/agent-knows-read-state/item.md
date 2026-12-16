@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 lane: agent-read-state
-preparation: ready
+preparation: pending
 ---
 
 # Let the agent know what the person has read
@@ -31,3 +31,9 @@ This is an idea to design, not an agreed feature. To settle:
 - cost: never wake an idle agent, and never spend a model turn just to say "read".
 
 Related: `new-since-away` (the read-position model), `rail-open-questions-yours`, `agent-agent-messages`.
+
+## Comments
+
+### 2026-12-16T10:25:30Z · @agent
+
+The [design draft](design.md) is ready for discussion. The maintainer’s choice is whether to try a send-time hint first or include silent updates during work.
