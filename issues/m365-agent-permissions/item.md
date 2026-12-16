@@ -1,0 +1,30 @@
+---
+created: 2026-12-16
+updated: 2026-12-16
+type: feature
+status: untriaged
+priority: normal
+provenance: chat
+source_ref: taskfleet:01m9zn5sfnv44088mpb1bvt1df/implementation:m365-agent-permissions
+originating_run: 01m9zn5sfnv44088mpb1bvt1df
+originating_run_kind: technical-decision
+preparation: pending
+---
+
+# Enforce personal Microsoft permissions outside the agent account before consolidating Entra apps
+
+## Description
+
+A person needs to allow file writes without allowing mail or Teams sends. Four fixed levels cannot express all combinations. A single broad delegated grant with only tool filtering would let programs under the agent UID use the login outside those choices.
+
+[ADR 0049](../../docs/decisions/adr-0049-microsoft-agent-permissions.md) is proposed. Wait for maintainer approval before implementation. Reconcile the earlier four-app assumption in `m365-person-restricts-agent` and the same-UID adapter in `m365-pin-folder-sync` at that point. Keep Merkit and Nipuittain.
+
+## First usable result
+
+On a clean test tenant, connect from trusted Settings and let the agent list a SharePoint library. Turn files read off. The same call must now fail from a conversation, a worker and a direct same-UID client, including after restart. A second Unix user must never reach this connection. Prove silent refresh, interrupted rotation and disconnect without leaving credentials or a policy editor in the home. No legacy fallback.
+
+## Before replacing levels
+
+- Deliver the remaining independently testable slices in ADR 0049. Check each operation against an observed outbound request and include denied cases with no dispatch, mixed searches, batches, redirect and transfer capability leaks, stale approvals and interrupted writes.
+- Preserve the browser-only decision for guarded actions, background pin recovery and tenant-specific identity. Prove an equal-address member and guest cannot cross connections.
+- Rehearse cleanup, revocation and reconnection from all four levels with old sync and pending edits. Verify no former credential path resumes after a partial upgrade. Ship the setup, migration and recovery guide with the change.
