@@ -1420,8 +1420,11 @@ esac
 				}
 				w.WriteHeader(204)
 				return
-			case "/fixture/handoff-hold":
+			case "/fixture/handoff-hold", "/fixture/pi-start-hold":
 				flag := filepath.Join(tmp, "fakepi-handoff-hold")
+				if r.URL.Path == "/fixture/pi-start-hold" {
+					flag = filepath.Join(tmp, "fakepi-start-hold")
+				}
 				var err error
 				if r.URL.Query().Get("on") == "1" {
 					err = os.WriteFile(flag, nil, 0600)

@@ -150,14 +150,17 @@ for (const width of [1440, 390]) {
     const checking = page.getByText(
       /^Tarkistetaan, että aloitusviesti tallentui/,
     );
-    await expect(checking).toBeVisible();
+    // Before Pi has stored it, the successor already shows its opening, not
+    // a check the person has nothing to do about.
+    const opening = page.getByTestId("handoff-opening");
+    await expect(opening).toContainText(prompt);
+    await expect(checking).toHaveCount(0);
     expect((await page.request.get("/fixture/handoff-hold?on=0")).ok()).toBe(
       true,
     );
     await expect(
       page.getByText("Sain jatkoehdotuksen. En julkaise mitään."),
     ).toBeVisible();
-    const opening = page.getByTestId("handoff-opening");
     await expect(opening).toContainText(prompt);
     await expect(opening).toContainText(
       "Edellisen keskustelun agentin aloitusviesti",
@@ -379,7 +382,9 @@ for (const width of [1440, 390]) {
       /^Tarkistetaan, että aloitusviesti tallentui/,
     );
     const kept = page.getByText(/^Edellinen keskustelu on avoinna/);
-    await expect(checking).toBeInViewport({ ratio: 1 });
+    const opening = page.getByTestId("handoff-opening");
+    await expect(opening).toContainText(prompt);
+    await expect(checking).toHaveCount(0);
     await expect
       .poll(async () => (await state(page, source)).transition_state, {
         timeout: 55000,
@@ -387,14 +392,15 @@ for (const width of [1440, 390]) {
       .toBe("source_kept");
     await expect(checking).toHaveCount(0);
     await expect(kept).toBeInViewport({ ratio: 1 });
-    await expect(
-      page.getByTestId("handoff-links").getByRole("link"),
-    ).toHaveAttribute("href", new RegExp(source));
+    // The opening, still unsaved, carries the way back.
+    await expect(opening.getByTestId("handoff-previous")).toHaveAttribute(
+      "href",
+      new RegExp(source),
+    );
     expect((await state(page, source)).next_available).toBe(true);
     expect((await page.request.get("/fixture/handoff-hold?on=0")).ok()).toBe(
       true,
     );
-    const opening = page.getByTestId("handoff-opening");
     await expect(opening).toContainText(prompt);
     await expect(opening.getByTestId("handoff-previous")).toHaveAttribute(
       "href",
@@ -522,3 +528,155 @@ test("@handoff leaves a bound background process and an active worker under the 
   await expect(start(page)).toHaveCount(0);
   expect(idOf(page)).toBe(source);
 });
+
+// Records every visible state change from the press until well after the
+// opening, so a passing end state cannot hide a start page, a generic title,
+// a warning or a jump that only lasted a moment on the way there.
+type Sample = {
+  id: string;
+  startPage: boolean;
+  loading: boolean;
+  gap: boolean;
+  title: string;
+  card: string | null;
+  cardHeight: number | null;
+  opening: string | null;
+  back: boolean;
+  openingTop: number | null;
+  yours: string[];
+  running: string[];
+  replied: boolean;
+};
+async function recordSequence(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __handoffSeq: unknown[] };
+    w.__handoffSeq = [];
+    const q = (s: string) => document.querySelector(s);
+    let last = "";
+    const sample = () => {
+      const card = q('[data-testid="handoff-card"]');
+      const opening = q('[data-testid="handoff-opening"]');
+      const state = {
+        id: new URL(location.href).searchParams.get("conversation") ?? "",
+        startPage: !!q('[data-testid="start-here"]'),
+        loading: !!q('[data-testid="conversation-loading"]'),
+        gap: !!q('[data-testid="event-gap"]'),
+        title:
+          q('[data-testid="conversation-title"]')?.textContent?.trim() ?? "",
+        card: card ? (card.getAttribute("data-state") ?? "offer") : null,
+        cardHeight: card
+          ? Math.round(card.getBoundingClientRect().height)
+          : null,
+        opening: opening?.querySelector("p")?.textContent ?? null,
+        back: !!opening?.querySelector('[data-testid="handoff-previous"]'),
+        openingTop: opening
+          ? Math.round(opening.getBoundingClientRect().top)
+          : null,
+        yours: [
+          ...document.querySelectorAll(
+            '[data-testid="rail-yours"] [data-testid^="agent-item-"]',
+          ),
+        ].map((row) => row.getAttribute("data-testid")?.slice(11) ?? ""),
+        running: [
+          ...document.querySelectorAll(
+            '[data-testid="rail-running"] [data-testid^="agent-item-"]',
+          ),
+        ].map((row) => row.getAttribute("data-testid")?.slice(11) ?? ""),
+        replied: (q("main")?.textContent ?? "").includes(
+          "Sain jatkoehdotuksen",
+        ),
+      };
+      const key = JSON.stringify(state);
+      if (key !== last) {
+        last = key;
+        w.__handoffSeq.push(state);
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`@handoff opening goes straight from the card to the named successor (${width}px)`, async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width, height: 900 });
+    const source = await setup(page);
+    await send(page, "fixture jatkumo");
+    await expect(start(page)).toBeEnabled();
+    const offered = (await state(page, source)).offer;
+    // A slow Pi start, a slow first history read and a slow opening turn,
+    // as on a loaded host.
+    await page.route("**/api/v1/agents/*/history*", async (route) => {
+      if (!route.request().url().includes(source.slice(3)))
+        await new Promise((r) => setTimeout(r, 1200));
+      await route.continue();
+    });
+    for (const hold of ["pi-start-hold", "handoff-hold"])
+      expect((await page.request.get(`/fixture/${hold}?on=1`)).ok()).toBe(true);
+    const before = await card(page).boundingBox();
+    await recordSequence(page);
+    await start(page).click();
+    await expect(card(page)).toHaveAttribute("data-state", "opening");
+    // The successor is listed while its Pi starts; it is working, not waiting.
+    await page.waitForTimeout(1500);
+    expect((await page.request.get("/fixture/pi-start-hold?on=0")).ok()).toBe(
+      true,
+    );
+    await expect.poll(() => idOf(page), { timeout: 20000 }).not.toBe(source);
+    const dest = idOf(page);
+    await page.waitForTimeout(2000);
+    expect((await page.request.get("/fixture/handoff-hold?on=0")).ok()).toBe(
+      true,
+    );
+    await expect(page.getByText("Sain jatkoehdotuksen.")).toBeVisible();
+    await expect
+      .poll(async () => (await state(page, source)).transition_state)
+      .toBe("archived");
+    await expect(
+      page.getByTestId(`agent-item-${source}`).filter({ visible: true }),
+    ).toHaveCount(0);
+    await page.waitForTimeout(1000);
+    const seq = (await page.evaluate(
+      () => (window as unknown as { __handoffSeq: unknown[] }).__handoffSeq,
+    )) as Sample[];
+    const at = (i: number) => JSON.stringify(seq[i]);
+    let openingTop: number | null = null;
+    const pressed = seq.findIndex((sample) => sample.card === "opening");
+    expect(pressed).toBeGreaterThan(-1);
+    for (const [i, sample] of seq.entries()) {
+      if (i < pressed) continue;
+      expect(sample.startPage, at(i)).toBe(false);
+      expect(sample.loading, at(i)).toBe(false);
+      expect(sample.gap, at(i)).toBe(false);
+      if (!sample.replied) expect(sample.yours, at(i)).not.toContain(dest);
+      // Until the successor's view replaces it, the pressed card stays one
+      // state at its own size.
+      if (sample.id === source || sample.card) {
+        expect(sample.card, at(i)).not.toBe("offer");
+        if (sample.card)
+          expect(
+            Math.abs((sample.cardHeight ?? 0) - (before?.height ?? 0)),
+            at(i),
+          ).toBeLessThanOrEqual(1);
+      }
+      if (sample.id !== dest || sample.card) continue;
+      expect(sample.title.startsWith(offered.title), at(i)).toBe(true);
+      expect(sample.opening?.startsWith(prompt), at(i)).toBe(true);
+      expect(sample.back, at(i)).toBe(true);
+      openingTop ??= sample.openingTop;
+      expect(sample.openingTop, at(i)).toBe(openingTop);
+    }
+    expect(openingTop).not.toBeNull();
+    // The slow start was observed: the successor was listed while the person
+    // still saw the pressed card, and as working.
+    expect(
+      seq.some(
+        (sample) => sample.id === source && sample.running.includes(dest),
+      ),
+    ).toBe(true);
+    expect(seq.at(-1)?.id).toBe(dest);
+  });
+}

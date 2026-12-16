@@ -25,8 +25,11 @@ type Offer = {
   preview: string;
   prompt: string;
 };
+type Opening = { title: string; prompt: string };
 type Read = {
   offer?: Offer;
+  /** The successor's prepared opening while its history may lack it. */
+  opening?: Opening;
   previous?: string;
   previousState?: Phase;
   next?: string;
@@ -34,6 +37,21 @@ type Read = {
   ancestors: string[];
 };
 const empty: Read = { ancestors: [] };
+// A successor's opening, from the start reply or a read during the opening
+// phase. It stays until the stored history carries the opening itself, also
+// past the phase (the source can be kept while Pi has not yet written it).
+const openings = new Map<string, Opening>();
+// The conversation a successor was started from, until its first read.
+const startedFrom = new Map<string, string>();
+const openingOf = (v: unknown): Opening | undefined => {
+  const { title, prompt } = record(v);
+  return typeof title === "string" &&
+    title &&
+    typeof prompt === "string" &&
+    prompt
+    ? { title, prompt }
+    : undefined;
+};
 const endpoint = (id: string) => `/api/v1/conversations/${id.slice(3)}/handoff`;
 const href = (workspace: string, id: string) =>
   `/workspaces/${workspace}?conversation=${id}`;
@@ -54,6 +72,9 @@ function decodeRead(value: unknown, id: string): Read {
       typeof prompt === "string"
         ? { idempotency_key, title, preview, prompt }
         : undefined,
+    opening: isConversation(body.previous)
+      ? openingOf(body.opening)
+      : undefined,
     ancestors: Array.isArray(body.ancestors)
       ? body.ancestors.filter(isConversation)
       : [],
@@ -82,8 +103,19 @@ export function useConversationHandoff(
     data: Read;
   }>();
   const [revision, setRevision] = useState(0);
-  const current =
-    read && read.id === id && read.csrf === csrf ? read.data : empty;
+  const observed =
+    read && read.id === id && read.csrf === csrf
+      ? read.data
+      : id && openings.has(id)
+        ? {
+            ...empty,
+            previous: startedFrom.get(id),
+            previousState: "opening" as const,
+          }
+        : empty;
+  if (id && observed.opening) openings.set(id, observed.opening);
+  const known = id ? openings.get(id) : undefined;
+  const current = known ? { ...observed, opening: known } : observed;
   const watching =
     enabled ||
     current.nextState === "opening" ||
@@ -130,6 +162,13 @@ export function useConversationHandoff(
   }, [id, csrf, watching, revision, offerObservation]);
   return {
     ...current,
+    /** The history now carries the opening; the kept copy is not needed. */
+    openingStored: () => {
+      if (id) {
+        openings.delete(id);
+        startedFrom.delete(id);
+      }
+    },
     offer:
       enabled && read?.observation === observation ? current.offer : undefined,
     recheck: () => setRevision((n) => n + 1),
@@ -225,7 +264,11 @@ export function HandoffCard({
 }) {
   const t = useText(copy);
   const enabled = useExperimentalFeature("conversation-handoff");
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"start" | "dismiss">();
+  // The press keeps the card's size: one quiet state until the successor
+  // replaces this view, never a card that grows, shrinks or comes back.
+  const [height, setHeight] = useState<number>();
+  const root = useRef<HTMLElement>(null);
   const [dismissed, setDismissed] = useState<string>();
   const [problem, setProblem] = useState<keyof typeof copy.en>();
   const last = useRef({ id, csrf, onStarted });
@@ -238,8 +281,10 @@ export function HandoffCard({
     };
   }, []);
   async function act(action: "start" | "dismiss", key: string) {
-    setPending(true);
+    setPending(action);
+    if (action === "start") setHeight(root.current?.offsetHeight);
     setProblem(undefined);
+    let started = false;
     try {
       const response = await mutationFetch(
         "conversation.handoff",
@@ -289,20 +334,42 @@ export function HandoffCard({
         setProblem("unknown");
         return;
       }
+      const opening = openingOf(body.opening);
+      if (opening) {
+        openings.set(to, opening);
+        startedFrom.set(to, id);
+      }
+      started = true;
       last.current.onStarted(to);
     } catch {
       if (mounted.current) setProblem("unknown");
     } finally {
-      if (mounted.current) {
-        setPending(false);
+      // A started switch leaves this view; until it does, it stays pending.
+      if (mounted.current && !started) {
+        setPending(undefined);
+        setHeight(undefined);
         recheck();
       }
     }
   }
   const visible = offer && dismissed !== offer.idempotency_key;
   if (!enabled || (!visible && !pending && !problem)) return null;
+  if (pending === "start")
+    return (
+      <section
+        ref={root}
+        className="ah-handoff-card"
+        aria-label={t.label}
+        data-testid="handoff-card"
+        data-state="opening"
+        style={height ? { height } : undefined}
+      >
+        <p role="status">{t.starting}</p>
+      </section>
+    );
   return (
     <section
+      ref={root}
       className="ah-handoff-card"
       aria-label={t.label}
       data-testid="handoff-card"
@@ -323,7 +390,7 @@ export function HandoffCard({
             <ControlButton
               variant="primary"
               size="inline"
-              isDisabled={pending || disabled}
+              isDisabled={!!pending || disabled}
               data-testid="handoff-start"
               onPress={() => void act("start", offer.idempotency_key)}
             >
@@ -332,7 +399,7 @@ export function HandoffCard({
             <ControlButton
               variant="quiet"
               size="inline"
-              isDisabled={pending || disabled}
+              isDisabled={!!pending || disabled}
               data-testid="handoff-dismiss"
               onPress={() => void act("dismiss", offer.idempotency_key)}
             >

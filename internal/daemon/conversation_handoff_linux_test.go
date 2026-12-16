@@ -275,6 +275,23 @@ func TestHandoffClaimAfterDaemonRestartKeepsSourceUntilArchive(t *testing.T) {
 	}
 	read(from, `"transition_state":"source_kept"`, `"next_available":true`)
 	read(to, `"previous_state":"source_kept"`, `"previous":"pi:`+from+`"`, `"ancestors":[]`)
+	// The opening is only given while this daemon's own attempt owns the
+	// switch; a link alone does not tell what the successor was sent.
+	absent := func() {
+		t.Helper()
+		w := httptest.NewRecorder()
+		c.readHandoff(w, to)
+		if strings.Contains(w.Body.String(), `"opening":{`) {
+			t.Fatalf("opening without its own live attempt: %s", w.Body)
+		}
+	}
+	absent()
+	offer := handoffOffer{Key: key, Title: "Jatko", Preview: "Esikatselu", Prompt: "Avaava viesti"}
+	c.sessions = map[string]*conversation{from: {id: from, handoff: &handoffAttempt{handoffOffer: offer, starting: true, claimed: true}}}
+	read(to, `"previous_state":"opening"`, `"opening":{"prompt":"Avaava viesti","title":"Jatko"}`)
+	c.sessions[from].handoff.Key = "44444444-4444-4444-8444-444444444444"
+	absent()
+	c.sessions = nil
 	w := httptest.NewRecorder()
 	c.startHandoff(w, t.Context(), from, key)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"source_kept"`) {

@@ -130,6 +130,7 @@ import { ConversationGitStatus } from "./ConversationGitStatus";
 import {
   HandoffCard,
   HandoffLinks,
+  HandoffOpening,
   useConversationHandoff,
 } from "./ConversationHandoff";
 import { ConversationModelChip } from "./ConversationModelChip";
@@ -1871,6 +1872,26 @@ function BrowserConversationContent({
     csrf,
     `${current?.command_id ?? ""}:${current?.state ?? ""}:${current?.run_active ?? ""}`,
   );
+  // A successor whose stored history does not yet carry its opening shows
+  // the opening it was started with: the person reads it at once, in the
+  // place it will keep, instead of an empty or loading conversation.
+  const openingStored =
+    presentTranscript &&
+    entries.some((entry) => entry.entry_type === "handoff_opening");
+  const handoffPending = !!handoff.opening && !openingStored;
+  const { openingStored: forgetOpening } = handoff;
+  useEffect(() => {
+    if (openingStored) forgetOpening();
+  }, [openingStored, forgetOpening]);
+  // The view that opened with the pending opening reads it from its first
+  // line, as at a start page, until the person writes. A later visit follows
+  // the conversation's end as usual.
+  const openedAtOpening = useRef<string>(undefined);
+  if (handoffPending && id) openedAtOpening.current = id;
+  const handoffIntro =
+    !!id &&
+    openedAtOpening.current === id &&
+    !entries.some((entry) => entry.kind === "user" && !entry.entry_type);
   const assets = useAssetsControl(
     id,
     handoff.ancestors,
@@ -2981,10 +3002,43 @@ function BrowserConversationContent({
       ? tail
       : [...tail.slice(0, first), unsavedDay, ...tail.slice(first)];
   };
-  const timeline = settled.timeline.map((item) => ({
-    ...item,
-    id: messageAliases.get(item.id) ?? item.id,
-  }));
+  const timeline = [
+    ...(handoffPending && handoff.opening
+      ? [
+          // The saved opening is drawn under today's separator; reserve it.
+          {
+            ...(unsavedDayItem(undefined) as {
+              id: string;
+              kind: string;
+              content: ReactNode;
+            }),
+            awayEntry: undefined as string | undefined,
+          },
+          {
+            id: "handoff-opening-pending",
+            kind: "user",
+            awayEntry: undefined as string | undefined,
+            content: (
+              <HandoffOpening
+                text={handoff.opening.prompt}
+                from={
+                  handoff.previous
+                    ? {
+                        workspace: workspace.workspace_id,
+                        previous: handoff.previous,
+                      }
+                    : undefined
+                }
+              />
+            ),
+          },
+        ]
+      : []),
+    ...settled.timeline.map((item) => ({
+      ...item,
+      id: messageAliases.get(item.id) ?? item.id,
+    })),
+  ];
   const recapCard =
     opened &&
     (recapFailed
@@ -3324,6 +3378,7 @@ function BrowserConversationContent({
       };
   // A live turn ends the start page even before its native history is read.
   const hasTimeline = !!(
+    handoffPending ||
     entries.length ||
     held.waiting.length ||
     keptItems.length ||
@@ -3331,15 +3386,18 @@ function BrowserConversationContent({
     liveRow ||
     ownMessage
   );
-  const timelineState = !presentTranscript
-    ? "loading"
-    : visibleHistoryError
-      ? entries.length
-        ? "stale"
-        : "error"
-      : hasTimeline
-        ? "ready"
-        : "empty";
+  const timelineState =
+    handoffPending && !visibleHistoryError
+      ? "ready"
+      : !presentTranscript
+        ? "loading"
+        : visibleHistoryError
+          ? entries.length
+            ? "stale"
+            : "error"
+          : hasTimeline
+            ? "ready"
+            : "empty";
   // Creation, loading and the opened conversation are one view: the frame,
   // the top bar and the composer stay the same elements through them, so
   // what the person is typing, its focus and caret, an open list or a
@@ -3533,7 +3591,7 @@ function BrowserConversationContent({
                 />
               }
               archive={headerArchive}
-              title={title ?? txt.conversation}
+              title={title ?? handoff.opening?.title ?? txt.conversation}
               titlePending={archive?.title.generation_state === "pending"}
               rename={
                 id && csrf
@@ -3754,7 +3812,7 @@ function BrowserConversationContent({
             <ContextPage
               detail={contextDetail}
               usage={contextState}
-              title={title ?? txt.conversation}
+              title={title ?? handoff.opening?.title ?? txt.conversation}
               onClose={toggleContext}
               view={(detail) => (
                 <ContextView
@@ -3789,16 +3847,17 @@ function BrowserConversationContent({
               }
             }}
           >
-            {view === "opened" ? (
+            {handoffIntro &&
+            !ownMessage &&
+            !outbox.length &&
+            !held.waiting.length ? (
+              <span data-reading-intro hidden />
+            ) : null}
+            {view === "opened" || handoffPending ? (
               <HandoffLinks
                 handoff={handoff}
                 workspace={workspace.workspace_id}
-                openingShown={
-                  presentTranscript &&
-                  entries.some(
-                    (entry) => entry.entry_type === "handoff_opening",
-                  )
-                }
+                openingShown={openingStored || handoffPending}
               />
             ) : null}
             {presentTranscript && next ? (
@@ -4316,7 +4375,10 @@ function BrowserConversationContent({
                 {txt.staleDetail}
               </WarningBanner>
             ) : null}
-            {!statusStale && !serverUnavailable && visibleMissedEvents ? (
+            {!statusStale &&
+            !serverUnavailable &&
+            !handoffPending &&
+            visibleMissedEvents ? (
               <WarningBanner
                 data-testid="event-gap"
                 title={txt.missed}
@@ -4325,7 +4387,9 @@ function BrowserConversationContent({
                 {txt.missedDetail}
               </WarningBanner>
             ) : null}
-            {events.length && current?.native_history !== "present" ? (
+            {events.length &&
+            !handoffPending &&
+            current?.native_history !== "present" ? (
               <p role="status">{txt.eventsBeforeHistory}</p>
             ) : null}
             {replaceNotes.notes.map((note) => (

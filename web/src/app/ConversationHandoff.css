@@ -85,3 +85,9 @@
   display: inline-block;
   margin-block: 6px;
 }
+/* After the press: the card keeps its height until the successor opens. */
+.ah-handoff-card[data-state="opening"] {
+  box-sizing: border-box;
+  align-content: center;
+  color: var(--ah-ink-2);
+}

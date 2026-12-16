@@ -3,7 +3,7 @@ created: 2026-12-16
 updated: 2026-12-16
 type: bug
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 related: ['@handoff-offer-lifetime-and-opening', '@conversation-switch-visible-flash']
 lane: handoff-opening
@@ -49,3 +49,46 @@ Never show the workspace start page, a generic title, or the missed-events warni
 - Rail: `web/src/app/railNow.ts`, `RailStateMotion.tsx`, and the rail refresh in `App.tsx`.
 
 Related: `handoff-offer-lifetime-and-opening` (card lifetime and opening, testing), `conversation-switch-visible-flash` (general switch flash), `live-gap-banner-returns`.
+
+## Result
+
+Reproduced in the synthetic browser host with a slow successor Pi start
+(`/fixture/pi-start-hold`), a slow first history read and a held opening turn:
+after the press the pressed card came back with its offer for a frame, then
+"Ladataan keskustelua…" under the generic title, then the workspace start page
+for about 2.8 s; with a slow start the successor was listed under Sinun vuorosi.
+
+- Daemon: a handoff successor carries the offer's title from creation and is
+  reported `run_active` from creation until its opening turn begins (cleared on
+  `agent_start`, reap, or a refused dispatch), so no observer lists it unnamed
+  or as the person's turn. The storage check before archiving is unchanged.
+- Contract: `conversation-handoff` gains an optional `opening` (`title`,
+  `prompt`) on the start result and on the successor's read during the opening
+  phase, given only while this daemon's own claimed attempt owns the switch.
+- Browser: the pressed card keeps its height in one "Avataan jatkoa…" state
+  until the view leaves it. The successor shows the offered title and, as its
+  first timeline row under today's separator, the opening with its author line
+  and back link, until stored history carries it; no start page, loading notice,
+  "Tarkistetaan…" line, event-gap warning or events-before-history line in that
+  state. In the view that opened with it, the opening is a reading intro until
+  the person writes, so the view stays at its first line instead of following
+  the reply; a later visit follows the end as usual.
+- Test: `conversation-handoff.spec.ts` samples every frame from the press to
+  after the archive (desktop and 390 px) and asserts none of those states, the
+  title, the opening text and back link, a constant opening position, the card
+  height and that the successor was listed under Käynnissä, never Sinun vuorosi.
+  Reverting the daemon's running state makes it fail on the rail.
+
+### Decisions for later review
+
+- The "Tarkistetaan, että aloitusviesti tallentui…" line no longer shows on the
+  successor while its opening is shown; the opening itself is the state. The
+  kept-source notice still appears when the check times out.
+- When the source is kept (confirmation timeout), the opening's own back link
+  replaces the separate link in the status row.
+- The successor counts as running (composer shows the agent working) from
+  creation, since its first turn belongs to the handoff and messages are
+  refused until then.
+- In the view that pressed the card, the opening stays the reading start until
+  the person's first message, so a long first reply is not followed to its end
+  automatically there.

@@ -95,6 +95,14 @@ func runFakePi(args []string) {
 	if _, err := os.Stat(filepath.Join(filepath.Dir(home), "fakepi-start-fail")); err == nil {
 		os.Exit(3)
 	}
+	// /fixture/pi-start-hold: a slow Pi start, as on a loaded host. Bounded,
+	// so a forgotten hold cannot outlive the case.
+	for i := 0; i < 300; i++ {
+		if _, err := os.Stat(filepath.Join(filepath.Dir(home), "fakepi-start-hold")); err != nil {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 	dir := filepath.Join(home, ".pi", "agent", "sessions", "--"+strings.ReplaceAll(strings.Trim(cwd, "/"), "/", "-")+"--")
 	for i := 0; i+1 < len(args); i++ {
 		if args[i] == "--session-dir" {

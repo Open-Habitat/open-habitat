@@ -496,6 +496,7 @@ func (c *ConversationController) drain(s *conversation) {
 			c.supersedeAgentSection(s.id, time.Now())
 			s.waking = false // the wake's turn, or another, has begun
 			s.runActive = true
+			s.handoffStarting = false
 			s.runInitial = s.state != "pending" && s.state != "accepted"
 			s.settled = false
 			s.settlement = nil // a native wake also supersedes the previous turn's proof

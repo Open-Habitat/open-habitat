@@ -22,6 +22,15 @@
         "prompt": { "type": "string", "minLength": 1, "maxLength": 12000 }
       }
     },
+    "opening": {
+      "description": "The offer the successor opens with, while its stored history may not yet carry it. Present only during the opening phase.",
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "prompt"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 12000 }
+      }
+    },
     "transition": {
       "type": "object", "additionalProperties": false,
       "required": ["from", "to", "key", "archived"],
@@ -35,13 +44,14 @@
     "read": {
       "type": "object", "additionalProperties": false,
       "required": ["schema_version", "ancestors"],
-      "dependentRequired": { "previous": ["previous_state"], "transition": ["transition_state", "next_available"] },
+      "dependentRequired": { "opening": ["previous"], "previous": ["previous_state"], "transition": ["transition_state", "next_available"] },
       "properties": {
         "schema_version": { "const": 1 },
         "ancestors": { "type": "array", "items": { "$ref": "#/$defs/conversation" }, "uniqueItems": true },
         "offer": { "$ref": "#/$defs/offer" },
         "previous": { "$ref": "#/$defs/conversation" },
         "previous_state": { "$ref": "#/$defs/phase" },
+        "opening": { "$ref": "#/$defs/opening" },
         "transition": { "$ref": "#/$defs/transition" },
         "transition_state": { "$ref": "#/$defs/phase" },
         "next_available": { "type": "boolean" }
@@ -61,7 +71,8 @@
       "properties": {
         "schema_version": { "const": 1 },
         "state": { "enum": ["dismissed", "opening", "archived", "source_kept", "unconfirmed"] },
-        "transition": { "$ref": "#/$defs/transition" }
+        "transition": { "$ref": "#/$defs/transition" },
+        "opening": { "$ref": "#/$defs/opening" }
       },
       "if": { "properties": { "state": { "const": "dismissed" } } },
       "then": { "not": { "required": ["transition"] } },

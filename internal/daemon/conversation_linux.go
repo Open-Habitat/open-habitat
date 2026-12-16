@@ -181,7 +181,10 @@ type conversation struct {
 	handoffTitle       string
 	// The successor has no person-authored opening message. Reserve its first
 	// turn for the handoff, even if another tab visits it during startup.
-	handoffOpening                                          bool
+	handoffOpening bool
+	// From creation until its opening turn begins, the successor is shown as
+	// working: the handoff owns its first turn, so it is never the person's.
+	handoffStarting                                         bool
 	startupChoice                                           *piStartupChoice
 	goalModelUnavailable                                    bool // one startup notice, independent of the selected fallback
 	id, workspace, cwd                                      string
@@ -732,6 +735,9 @@ type conversationCreateBody struct {
 	} `json:"new_worktree"`
 	// The conversation's name from the start, such as a start-page goal's.
 	Name string `json:"name"`
+	// A handoff successor carries its offer's title from its first listing,
+	// so no observer sees it as an unnamed conversation while Pi starts.
+	handoffTitle string
 }
 
 func (c *ConversationController) createConversation(w http.ResponseWriter, r *http.Request, scheduled *scheduleModelChoice) {
@@ -902,7 +908,7 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
-	s := &conversation{id: id, workspace: body.WorkspaceID, cwd: cwd, rpc: p, owner: owner, state: "starting", created: true, lastUsed: time.Now(), events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), pendingName: body.Name, goalModelUnavailable: goalModelUnavailable}
+	s := &conversation{id: id, workspace: body.WorkspaceID, cwd: cwd, rpc: p, owner: owner, state: "starting", created: true, lastUsed: time.Now(), events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), pendingName: body.Name, handoffTitle: body.handoffTitle, handoffStarting: body.handoffTitle != "", goalModelUnavailable: goalModelUnavailable}
 	if !multiplayer && body.Model != "" {
 		s.startupChoice = &piStartupChoice{Provider: body.Provider, Model: body.Model, Thinking: body.Thinking, Source: source}
 		s.launchChoice = s.startupChoice
@@ -999,6 +1005,7 @@ func (c *ConversationController) watch(s *conversation) {
 	}
 	s.interrupted = s.runActive || s.state == "pending" || s.state == "accepted"
 	s.runActive = false // a reaped child runs nothing, whatever its last event said
+	s.handoffStarting = false
 	if s.recapTimer != nil {
 		s.recapTimer.Stop()
 	}
@@ -1723,7 +1730,7 @@ func (c *ConversationController) observe(w http.ResponseWriter, r *http.Request,
 	position = c.journalPosition()
 	// Pi may await a dialog in agent_start before publishing that event.
 	// An accepted turn waiting there still needs the browser's Stop control.
-	runActive := s.runActive || (s.state == "accepted" && (s.questionID != "" || s.aborting))
+	runActive := s.shownActive() || (s.state == "accepted" && (s.questionID != "" || s.aborting))
 	held, heldOthers := heldView(s.held), heldOthersView(s.held)
 	startProblem, interrupted := s.startProblem, s.interrupted
 	_, awake, resting := c.restOf(s)

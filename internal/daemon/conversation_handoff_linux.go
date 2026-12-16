@@ -162,6 +162,12 @@ func handoffPersonal(home, id string) bool {
 	return !shared
 }
 
+// A turn, or a handoff successor waiting for its opening turn, is shown as
+// running. Caller holds c.mu.
+func (s *conversation) shownActive() bool {
+	return s.runActive || s.handoffStarting
+}
+
 func (o *handoffAttempt) current(s *conversation) bool {
 	return o != nil && s != nil && s.handoff == o && !s.handoffTurnUnknown && !s.dead && liveChild(s) && !s.rpc.closing.Load() && !s.rpc.overflow.Load() && s.turnGeneration == o.generation && len(s.commands) == o.commands
 }
@@ -459,7 +465,11 @@ func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
 		}
 		if current == id {
 			view["previous"] = "pi:" + found.From
-			view["previous_state"] = c.handoffStatus(state, found)
+			phase := c.handoffStatus(state, found)
+			view["previous_state"] = phase
+			if opening, ok := c.handoffOpeningOf(found); ok && phase == "opening" {
+				view["opening"] = opening
+			}
 		}
 		if !found.Archived {
 			break
@@ -683,7 +693,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	}
 	link = handoffLink{From: id, To: to, Key: key}
 	// Startup cannot cause inference; neither history nor prompt is supplied.
-	body := conversationCreateBody{WorkspaceID: s.workspace, Provider: model.Provider, Model: model.Model, Thinking: model.Thinking}
+	body := conversationCreateBody{WorkspaceID: s.workspace, Provider: model.Provider, Model: model.Model, Thinking: model.Thinking, handoffTitle: offer.Title}
 	res := new(handoffResponse)
 	c.createInput(res, ctx, body, &scheduleModelChoice{Provider: model.Provider, Model: model.Model, thinking: model.Thinking}, to)
 	if res.code != 200 {
@@ -705,6 +715,9 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		c.mu.Lock()
 		dest.handoffOpening = false
 		dest.waking = false
+		if !sent {
+			dest.handoffStarting = false
+		}
 		c.mu.Unlock()
 		if !sent {
 			// This child never received a prompt. Reuse normal empty-close checks.
@@ -761,7 +774,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	async = true
 	go c.finishHandoff(s, dest, offer, link, native, began)
 	if err == nil && outcome.Delivered {
-		historyJSON(w, map[string]any{"schema_version": 1, "state": "opening", "transition": link})
+		historyJSON(w, map[string]any{"schema_version": 1, "state": "opening", "transition": link, "opening": handoffOpeningView(offer.handoffOffer)})
 		return
 	}
 	historyJSON(w, map[string]any{"schema_version": 1, "state": "unconfirmed", "transition": link})
@@ -922,6 +935,22 @@ func (c *ConversationController) handoffStatus(state workspaceVisibility, link h
 		return "opening"
 	}
 	return "source_kept"
+}
+
+// While the switch is open, the successor's stored history may not yet carry
+// its opening. The browser shows this instead of an empty conversation.
+func handoffOpeningView(o handoffOffer) map[string]string {
+	return map[string]string{"title": o.Title, "prompt": o.Prompt}
+}
+
+func (c *ConversationController) handoffOpeningOf(link handoffLink) (map[string]string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s := c.sessions[link.From]
+	if s == nil || s.handoff == nil || !s.handoff.starting || !s.handoff.claimed || s.handoff.Key != link.Key {
+		return nil, false
+	}
+	return handoffOpeningView(s.handoff.handoffOffer), true
 }
 
 func (c *ConversationController) handoffResult(w http.ResponseWriter, link handoffLink) {

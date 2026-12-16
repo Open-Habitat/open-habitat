@@ -477,7 +477,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 					agent["history"] = "missing"
 					agents = append(agents, agent)
 				}
-				if agent != nil && (discovered || active.runActive) {
+				if agent != nil && (discovered || active.shownActive()) {
 					// Publish a pre-history turn's live writer so observers can show work.
 					// An empty draft has no turn state to confirm and must remain closable.
 					select {
@@ -509,7 +509,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 					if showLegacyTitleWork && active.naming {
 						agent["title"].(map[string]any)["generation_state"] = "pending"
 					}
-					agent["run_active"] = active.runActive
+					agent["run_active"] = active.shownActive()
 					agent["pending_question"] = active.question
 					if !active.dead && agent["process"] == "daemon_managed_live" {
 						agent["reply_wait"] = "none"
