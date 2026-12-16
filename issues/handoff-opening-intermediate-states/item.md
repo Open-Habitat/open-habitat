@@ -6,6 +6,8 @@ reporter: jari
 status: open
 priority: normal
 related: ['@handoff-offer-lifetime-and-opening', '@conversation-switch-visible-flash']
+lane: handoff-opening
+preparation: ready
 ---
 
 # Continuing in a new conversation passes through start page, generic titles and empty states

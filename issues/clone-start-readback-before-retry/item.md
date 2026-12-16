@@ -2,13 +2,16 @@
 created: 2026-12-16
 updated: 2026-12-16
 type: improvement
-status: untriaged
+status: wontfix
 priority: normal
 provenance: other
 provenance_detail: Observed while comparing clone states for the Sana migration
 source_ref: taskfleet:01m9xtg8sm49h3cxk4cc2e3dnv/clone-start-readback-before-retry
 originating_run: 01m9xtg8sm49h3cxk4cc2e3dnv
 originating_run_kind: spinoff
+closed: 2026-12-16
+disposition_note: Found by code reading, never observed; the daemon already blocks a duplicate clone. Reopen on a first observed occurrence.
+disposition_reason: wontfix
 ---
 
 # Show a status check, not Retry, while a clone start is unconfirmed
@@ -24,3 +27,7 @@ Use a synthetic fixture that accepts a queued start, drops its reply, and withho
 ### 2026-12-15T22:06:55Z · @sana-worker
 
 The same queued start also reaches the GitHub onboarding problems list via `cloneRows`. Cover that rendering as well as `NewWorkspacePage`: neither surface should make an unsettled start look like a confirmed refusal.
+
+### 2026-12-16T06:17:10Z · @intake
+
+Rejected (wontfix): Found by code reading, never observed; the daemon already blocks a duplicate clone. Reopen on a first observed occurrence.
