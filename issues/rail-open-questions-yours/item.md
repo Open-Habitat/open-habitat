@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 lane: rail-open-questions
-preparation: ready
+preparation: pending
 ---
 
 # Open questions should keep a conversation in Sinun vuorosi
@@ -52,3 +52,7 @@ Maintainer direction 16.12.2026: rather than a single opaque request, keep open 
 ### 2026-12-16T10:33:39Z · @agent
 
 The embedded guide, bundled agent skill and section-update help now say to choose `yours` when an earlier question still needs the person’s answer, without repeating the question in each update. This changes guidance only; it does not implement a request marker or an open-question list.
+
+### 2026-12-16T10:35:29Z · @agent
+
+Prototype round 1 is in result.md: three directions for the open-question list (Nauha, Kohdallaan, Lista); recommendation Nauha. Waiting for Jari: which direction, and what round 2 should prototype.
