@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 lane: rail-open-questions
-preparation: ready
+preparation: pending
 ---
 
 # Open questions should keep a conversation in Sinun vuorosi
@@ -38,3 +38,9 @@ Expected: a conversation goes to **Sinun vuorosi** whenever something waits for 
 - Quiet by request ("Hiljaiset"): the person asked to be left alone.
 
 Decide whether this is guide text only, or needs a durable "waiting for the person" marker that the agent sets and clears, so that the rail does not rely on each turn's judgement.
+
+## Comments
+
+### 2026-12-16T10:02:36Z · @agent
+
+Analysis ready in [result.md](result.md). The choice waits for Jari: should Ei nyt follow the same outstanding request across replies rather than just the reply ID?
