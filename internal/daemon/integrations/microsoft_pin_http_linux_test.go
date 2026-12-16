@@ -69,6 +69,9 @@ func TestMicrosoftPinSummaryRequiresMatchingCloudAndLocalBytes(t *testing.T) {
 	cloud := microsoftPinObservation{Entries: []microsoftPinCopyEntry{e}}
 	common := map[string]microsoftPinCommonFile{e.ID: {entry: e, digest: "original"}}
 	local := microsoftPinLocalTree{Names: map[string]string{microsoftPinPathKey(e.Path): e.Path}, Files: map[string]microsoftPinLocalFile{e.Path: {Size: 3, Digest: "original"}}}
+	const swap = ".Draft.txt.swp"
+	local.Names[microsoftPinPathKey(swap)] = swap
+	local.Files[swap] = microsoftPinLocalFile{Size: 3, Digest: "editor bytes"}
 	retained := []microsoftPinRetained{{Path: e.Path, Name: "retained-xyz", Changed: true}}
 	if got := microsoftPinSummarize(cloud, local, common, retained); got.Pending != 0 || got.Separate != 1 || len(got.SeparateFiles) != 1 || got.SeparateFiles[0].Name != "retained-xyz" {
 		t.Fatalf("quiet pass with separate copy: %+v", got)
@@ -81,5 +84,12 @@ func TestMicrosoftPinSummaryRequiresMatchingCloudAndLocalBytes(t *testing.T) {
 	local.Files[e.Path] = microsoftPinLocalFile{Size: 3, Digest: "edited"}
 	if got := microsoftPinSummarize(cloud, local, common, nil); got.Pending != 1 || len(got.PendingFiles) != 1 || got.PendingFiles[0].Reason != "local_edit" {
 		t.Fatalf("a local edit was counted as current: %+v", got)
+	}
+	local.Files[e.Path] = microsoftPinLocalFile{Size: 3, Digest: "original"}
+	shared := microsoftPinCopyEntry{ID: "shared", Path: swap, Version: "v1", Size: 3}
+	cloud.Entries = append(cloud.Entries, shared)
+	common[shared.ID] = microsoftPinCommonFile{entry: shared, digest: "original"}
+	if got := microsoftPinSummarize(cloud, local, common, nil); got.Pending != 1 || got.PendingFiles[0].Reason != "local_edit" {
+		t.Fatalf("an edit to an existing cloud file was treated as a local artifact: %+v", got)
 	}
 }

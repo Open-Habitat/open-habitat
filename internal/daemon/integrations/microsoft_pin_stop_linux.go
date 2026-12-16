@@ -349,7 +349,13 @@ func microsoftPinVerifyStop(ctx context.Context, state, live int, j microsoftPin
 			delete(local.Files, c.entry.Path)
 		}
 	}
+	commonPaths := microsoftPinCommonPathKeys(common)
 	for p := range local.Files {
+		if microsoftPinEditorTemp(path.Base(p)) && !commonPaths[microsoftPinPathKey(p)] {
+			// These files were never offered for upload. Both stop modes
+			// preserve the bytes, either in place or in the detached tree.
+			continue
+		}
 		if pending[p] == "" {
 			pending[p] = "local_only"
 			if path.Dir(p) != "." {

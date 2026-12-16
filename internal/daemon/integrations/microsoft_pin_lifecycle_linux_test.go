@@ -377,6 +377,8 @@ esac
 				// Empty local uploads are deliberately held. Stop cannot
 				// report success or remove the tree while one is pending.
 				held := filepath.Join(dest, "Held.txt")
+				const swap = ".Draft.txt.swp"
+				put(filepath.Join("cloud", q.destination, swap), "recovery bytes", 0600)
 				put(filepath.Join("cloud", q.destination, "Held.txt"), "", 0600)
 				put(filepath.Join("cloud", q.destination, "A.txt"), "local edits", 0600)
 				put(filepath.Join("cloud", q.destination, "New.txt"), "xyz", 0600)
@@ -424,8 +426,16 @@ esac
 				}
 				if mode == microsoftPinStopKeep {
 					microsoftPinTestAssertBytes(t, filepath.Join(dest, "A.txt"), "xyz")
-				} else if _, err := os.Stat(dest); !errors.Is(err, os.ErrNotExist) {
-					t.Fatal("managed directory not retired", err)
+					microsoftPinTestAssertBytes(t, filepath.Join(dest, swap), "recovery bytes")
+				} else {
+					if _, err := os.Stat(dest); !errors.Is(err, os.ErrNotExist) {
+						t.Fatal("managed directory not retired", err)
+					}
+					stopped, err := c.microsoftPinLifecycle(key)
+					if err != nil || stopped.Phase != "stopped" {
+						t.Fatalf("no stopped copy for recovery: %+v, %v", stopped, err)
+					}
+					microsoftPinTestAssertBytes(t, filepath.Join(env.Home, strings.TrimPrefix(stopped.Destination, "~/"), swap), "recovery bytes")
 				}
 				return
 			}

@@ -224,13 +224,10 @@ func microsoftPinEditorTemp(name string) bool {
 	if strings.HasPrefix(name, "~$") || strings.HasPrefix(name, ".#") {
 		return true
 	}
-	// Vim's in-directory swap names start with a dot and end in .swp,
-	// .swo, .swn, and so on. Do not blanket-exclude dotfiles or .tmp.
-	if len(name) < 6 || name[0] != '.' {
-		return false
-	}
-	suffix := name[len(name)-4:]
-	return suffix[0] == '.' && suffix[1] == 's' && suffix[2] >= 'u' && suffix[2] <= 'w' && suffix[3] >= 'a' && suffix[3] <= 'z'
+	// Vim prefixes in-directory swap names with a dot. Keep the name
+	// heuristic narrow: its full fallback range includes ordinary .svg files.
+	return strings.HasPrefix(name, ".") &&
+		(strings.HasSuffix(name, ".swp") || strings.HasSuffix(name, ".swo") || strings.HasSuffix(name, ".swn"))
 }
 
 func microsoftPinStageCreation(ctx context.Context, live, state int, c microsoftPinCreation, anchored func() bool,

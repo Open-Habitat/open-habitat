@@ -71,17 +71,30 @@ func microsoftPinSummarize(observed microsoftPinObservation, local microsoftPinL
 			pending[p] = "local_edit"
 		}
 	}
-	for _, p := range local.Names {
+	commonPaths := microsoftPinCommonPathKeys(common)
+	for key, p := range local.Names {
 		if matched[p] || pending[p] != "" {
 			continue
 		}
-		if _, ok := local.Files[p]; !ok || path.Dir(p) != "." {
+		_, isFile := local.Files[p]
+		if isFile && microsoftPinEditorTemp(path.Base(p)) && !commonPaths[key] {
+			continue // a local artifact is not unsynced work
+		}
+		if !isFile || path.Dir(p) != "." {
 			pending[p] = "local_only_tree"
 		} else {
 			pending[p] = "local_only"
 		}
 	}
 	return microsoftPinSummarizePending(pending, retained)
+}
+
+func microsoftPinCommonPathKeys(common map[string]microsoftPinCommonFile) map[string]bool {
+	keys := make(map[string]bool, len(common))
+	for _, c := range common {
+		keys[microsoftPinPathKey(c.entry.Path)] = true
+	}
+	return keys
 }
 
 func microsoftPinSummarizePending(pending map[string]string, retained []microsoftPinRetained) microsoftPinPassSummary {
