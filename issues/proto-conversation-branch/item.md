@@ -1,6 +1,6 @@
 ---
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-16
 type: feature
 reporter: jari
 status: open
@@ -29,3 +29,9 @@ The round's brief: one feature, "try another way": continue as a new conversatio
 ### 2026-12-12T20:20:17Z · @jari
 
 (via conductor) 12.12.2026: laned. Next action: Jari chooses the direction from round 1 (recommended 1 Viestistä), then implementation.
+
+## Comments
+
+### 2026-12-16T10:00:42Z · @conductor
+
+Feature comparison (December 2026): three of four comparable workspaces offer a lightweight side question next to running work, separate from a full branch. Bring this into the direction choice for this prototype as its own discussion point (maintainer 16.12.2026).
