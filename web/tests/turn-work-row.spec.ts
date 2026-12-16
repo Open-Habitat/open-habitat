@@ -187,6 +187,10 @@ async function replyGaps(reply: Locator) {
   });
 }
 
+// A prompt followed immediately by a reply needs card spacing, not the
+// tighter spacing around a work row.
+const minDirectReplyGap = 12;
+
 for (const viewport of [
   { width: 1280, height: 860 },
   { width: 390, height: 844 },
@@ -194,7 +198,7 @@ for (const viewport of [
   test.describe(`at ${viewport.width}px`, () => {
     test.use({ viewport });
 
-    test("@turn-work-row prompt spacing is shared by live and saved turns with or without work", async ({
+    test("@turn-work-row direct replies have card spacing in live and saved turns", async ({
       page,
     }) => {
       await openConversation(page, viewport.width === 390);
@@ -214,6 +218,8 @@ for (const viewport of [
       );
       const streaming = await replyGaps(card(direct(page)));
       expect(streaming.previousKind).toBe("user");
+      // The live work strip is still visible until the turn settles.
+      expect(streaming.beforeTurn).toBeCloseTo(streaming.turnGap, 1);
       expect(streaming.withinTurn).toBeCloseTo(streaming.turnGap, 1);
       await page.request.get("/fixture/scenario?value=ready");
       await expect(followUp(page)).toHaveAttribute("data-reply-role", "final");
@@ -231,8 +237,7 @@ for (const viewport of [
         expect(worked.firstKind).toBe("turn-stage");
         expect(worked.beforeTurn).toBeCloseTo(worked.turnGap, 1);
         expect(worked.withinTurn).toBeCloseTo(worked.turnGap, 1);
-        expect(plain.beforeTurn).toBeCloseTo(worked.beforeTurn, 1);
-        expect(streaming.beforeTurn).toBeCloseTo(plain.beforeTurn, 1);
+        expect(plain.beforeTurn).toBeGreaterThanOrEqual(minDirectReplyGap);
         expect(consecutive.previousKind).toBe("assistant");
         expect(consecutive.beforeTurn).toBeCloseTo(consecutive.feedGap, 1);
       };

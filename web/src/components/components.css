@@ -2245,9 +2245,7 @@ details[open] > summary:not([class])::before {
   display: flex;
   justify-content: flex-end;
 }
-/* Use the turn's rhythm from the prompt to the first row, so the gap
-   doesn't depend on whether the turn starts with work or a reply. Keep the
-   same room below a work row that ends the turn just before a prompt. */
+/* Keep work rows close to the prompt, whichever side they sit on. */
 .ah-feed
   > li[data-kind="user"]
   + li[data-kind="assistant"]:has(> .ah-agent-turn),
@@ -2257,6 +2255,15 @@ details[open] > summary:not([class])::before {
   )
   + li[data-kind="user"] {
   margin-top: calc(var(--ah-turn-gap) - var(--ah-feed-gap));
+}
+/* Without a work row in between, the two cards need the timeline's wider
+   rhythm so their borders don't look like they touch. */
+.ah-feed
+  > li[data-kind="user"]
+  + li[data-kind="assistant"]:has(
+    > .ah-agent-turn > [data-reply-role]:first-child
+  ) {
+  margin-top: calc(var(--ah-s5) - var(--ah-feed-gap));
 }
 .ah-reading-view
   .ah-feed
