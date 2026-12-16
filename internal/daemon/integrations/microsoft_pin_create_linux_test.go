@@ -138,7 +138,7 @@ func TestMicrosoftPinCreateRejectsUnknownParentAndNameCollision(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(f.dest, "UserFolder"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"remote.txt", "UserFolder/New.txt", "Sub/Nested.txt", "~$OfficeLock.docx", "Clash.txt", "clash.txt"} {
+	for _, p := range []string{"remote.txt", "UserFolder/New.txt", "Sub/Nested.txt", "~$OfficeLock.docx", ".#Draft.txt", ".Draft.txt.swp", ".Draft.txt.swo", "Clash.txt", "clash.txt", ".config", "work.tmp", "audio.swp"} {
 		if err := os.WriteFile(filepath.Join(f.dest, p), []byte("new"), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -153,9 +153,18 @@ func TestMicrosoftPinCreateRejectsUnknownParentAndNameCollision(t *testing.T) {
 	if err != nil || len(local.Blocked) != 4 {
 		t.Fatal(local, err)
 	}
+	for _, name := range []string{"~$OfficeLock.docx", ".#Draft.txt", ".Draft.txt.swp", ".Draft.txt.swo"} {
+		if _, ok := local.Files[name]; !ok {
+			t.Fatalf("editor artifact disappeared from the recovery scan: %s", name)
+		}
+	}
 	candidates, err := microsoftPinCreateCandidates(state, j, next, local)
-	if err != nil || len(candidates) != 0 {
-		t.Fatal(candidates, err)
+	var eligible []string
+	for _, c := range candidates {
+		eligible = append(eligible, c.Path)
+	}
+	if err != nil || strings.Join(eligible, ",") != ".config,audio.swp,work.tmp" {
+		t.Fatal(eligible, err)
 	}
 	if _, err := microsoftPinHashLocal(t.Context(), live, "remote.txt", new(uint64), nil); !errors.Is(err, errMicrosoftPinScanLimit) {
 		t.Fatal(err)

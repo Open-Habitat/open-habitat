@@ -193,7 +193,7 @@ func microsoftPinCreateCandidates(state int, j microsoftPinCopyJournal, obs micr
 	// range. Only the selected root's identity is safe as a create parent.
 	var paths []string
 	for p, f := range local.Files {
-		if f.Size != 0 && path.Dir(p) == "." && !strings.HasPrefix(p, "~$") &&
+		if f.Size != 0 && path.Dir(p) == "." && !microsoftPinEditorTemp(p) &&
 			!occupied[microsoftPinPathKey(p)] && !vacated[microsoftPinVacatedName(p)] {
 			paths = append(paths, p)
 		}
@@ -216,6 +216,21 @@ func microsoftPinCreateCandidates(state int, j microsoftPinCopyJournal, obs micr
 		}
 	}
 	return out, nil
+}
+
+// Keep editor artifacts in the local scan and recovery; only exclude them
+// from new cloud uploads. A matching name does not authorize local deletion.
+func microsoftPinEditorTemp(name string) bool {
+	if strings.HasPrefix(name, "~$") || strings.HasPrefix(name, ".#") {
+		return true
+	}
+	// Vim's in-directory swap names start with a dot and end in .swp,
+	// .swo, .swn, and so on. Do not blanket-exclude dotfiles or .tmp.
+	if len(name) < 6 || name[0] != '.' {
+		return false
+	}
+	suffix := name[len(name)-4:]
+	return suffix[0] == '.' && suffix[1] == 's' && suffix[2] >= 'u' && suffix[2] <= 'w' && suffix[3] >= 'a' && suffix[3] <= 'z'
 }
 
 func microsoftPinStageCreation(ctx context.Context, live, state int, c microsoftPinCreation, anchored func() bool,
