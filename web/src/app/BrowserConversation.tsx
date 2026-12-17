@@ -1915,7 +1915,7 @@ function BrowserConversationContent({
       options: q.options,
       source: "agent",
       act:
-        id && controlled && !offline
+        id && controlled && !offline && !permission.open
           ? () => {
               setReplyTarget({
                 agent: id,
@@ -4924,7 +4924,7 @@ function BrowserConversationContent({
                               reserve={waitingWindow.reserved}
                             />
                           ) : null}
-                          {questionsNotice}
+                          {permission.open ? null : questionsNotice}
                         </>
                       ) : (
                         linkNotices
