@@ -274,6 +274,7 @@ func TestPasskeyConfirmationOpensTheWindow(t *testing.T) {
 
 func TestGitHubConfirmationKeepsTheSession(t *testing.T) {
 	g := newGitHubAdmin(t)
+	enableTestAudit(t, g.a)
 	*g.now = g.now.Add(adminConfirmWindow)
 	removal := accessPath + "/remove"
 	if w := g.write("POST", removal, `{"id":"43"}`); codeOf(w) != "reauthentication_required" {
@@ -364,6 +365,22 @@ func TestGitHubConfirmationKeepsTheSession(t *testing.T) {
 	*g.now = g.now.Add(adminConfirmWindow)
 	if w := g.write("POST", removal, `{"id":"43"}`); codeOf(w) != "reauthentication_required" {
 		t.Fatalf("write after the window: %d %s", w.Code, w.Body.String())
+	}
+	// The security record says what each confirmation was, for whom,
+	// although every one of them sent the browser back with a 303.
+	var outcomes []string
+	for _, e := range auditReport(t, g.a).Events {
+		if e.Action != "confirm" {
+			continue
+		}
+		if e.Subject == "" {
+			t.Fatalf("confirmation recorded for nobody: %+v", e)
+		}
+		outcomes = append(outcomes, e.Reason+":"+e.Outcome)
+	}
+	want := "confirmation_wrong_account:rejected confirmation_cancelled:rejected confirmation_expired:rejected confirmation_confirmed:accepted"
+	if strings.Join(outcomes, " ") != want {
+		t.Fatalf("recorded confirmations %v, want %s", outcomes, want)
 	}
 }
 

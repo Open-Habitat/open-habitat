@@ -66,35 +66,35 @@ export function AdminConfirmation({
         onGitHub={() => leaveForGitHub(waiting)}
       />
     );
-  if (!returned) return null;
-  const write = returned.write;
+  // Only a return this tab started shows anything: an address typed or
+  // sent by someone else cannot raise the sign-in sheet on demand.
+  const write = returned?.write;
+  if (!returned || !write) return null;
   if (returned.outcome === "confirmed")
-    return write ? (
+    return (
       <ReturnedChange
         write={write}
         csrf={csrf}
         onClose={() => setReturned(undefined)}
       />
-    ) : null;
+    );
   return (
     <SignInSheet
       signIn="github"
-      purpose={write?.purpose}
+      purpose={write.purpose}
       profile={profile}
       csrf={csrf}
       initialNote={returned.outcome}
       otherAccount={returned.account}
       onCancel={() => setReturned(undefined)}
       onGitHub={() =>
-        write
-          ? leaveForGitHub({
-              signIn: "github",
-              purpose: write.purpose,
-              command: write.command,
-              url: write.url,
-              init: { method: write.method, body: write.body },
-            })
-          : window.location.assign(githubConfirmationURL())
+        leaveForGitHub({
+          signIn: "github",
+          purpose: write.purpose,
+          command: write.command,
+          url: write.url,
+          init: { method: write.method, body: write.body },
+        })
       }
     />
   );

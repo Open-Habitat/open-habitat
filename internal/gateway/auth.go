@@ -972,6 +972,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		if exists && p.confirm != "" {
 			// The page that started it says the confirmation ran out;
 			// nothing about the session changed.
+			confirmAudit(r, p, confirmOutcomeExpired)
 			http.Redirect(w, r, confirmReturn(p.returnTo, confirmOutcomeExpired, ""), http.StatusSeeOther)
 			return
 		}

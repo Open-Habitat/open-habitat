@@ -14,7 +14,9 @@ import (
 // sign-in source in this very session within adminConfirmWindow. A cookie
 // carried off a device, or a browser left signed in, cannot remove people,
 // designate administrators, admit anyone or change the site's keys without
-// the person's passkey or GitHub account answering again.
+// the person's passkey or GitHub account answering again. (A GitHub
+// confirmation proves the account the browser can sign in to at GitHub
+// now; it asks GitHub's account picker, not for the password.)
 //
 // The rule lives here and nowhere else. Every administrator route goes
 // through confirmedAdminWrite when it is registered, and a refusal names
@@ -268,15 +270,27 @@ func confirmReturn(returnTo, outcome, other string) string {
 	return returnTo + "?" + q.Encode()
 }
 
+// confirmAudit records a GitHub confirmation as what it was: the person
+// whose session it was for, and a refusal as a refusal, although the
+// browser is sent back to its page either way.
+func confirmAudit(r *http.Request, p pending, outcome string) {
+	ar := requestAudit(r.Context())
+	if ar == nil {
+		return
+	}
+	ar.action, ar.reason, ar.subject = "confirm", "confirmation_"+outcome, p.confirm
+	if outcome != confirmOutcomeConfirmed {
+		ar.status = http.StatusForbidden
+	}
+}
+
 // confirmCallback finishes a GitHub confirmation. It never makes, replaces
 // or ends a session: a different GitHub account is refused with the
 // person's own session as it was, and the token GitHub issued is revoked
 // either way, since the person's gh keeps the one it has.
 func (a *Auth) confirmCallback(w http.ResponseWriter, r *http.Request, p pending) {
 	back := func(outcome, other string) {
-		if ar := requestAudit(r.Context()); ar != nil {
-			ar.reason = "confirmation_" + outcome
-		}
+		confirmAudit(r, p, outcome)
 		http.Redirect(w, r, confirmReturn(p.returnTo, outcome, other), http.StatusSeeOther)
 	}
 	if r.URL.Query().Has("error") {
