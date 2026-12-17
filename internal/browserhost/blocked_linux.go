@@ -41,16 +41,29 @@ func normalHosts(hosts []string) []string {
 func resolverRules(hosts []string) string {
 	var rules []string
 	for _, h := range normalHosts(hosts) {
-		rules = append(rules, "MAP "+h+" ~NOTFOUND")
+		// The dotted spelling is another name to Chrome's rule matcher.
+		rules = append(rules, "MAP "+h+" ~NOTFOUND", "MAP "+h+". ~NOTFOUND")
 	}
 	return strings.Join(rules, ", ")
 }
 
-// ValidHost accepts a plain DNS name or IPv4 literal: nothing that could add
-// a rule of its own to the resolver's comma-separated list.
+// ValidHost accepts a plain DNS name, an IPv4 literal or a bracketed IPv6
+// literal: nothing that could add a rule of its own to the resolver's
+// comma-separated list.
 func ValidHost(h string) bool {
 	if h == "" || len(h) > 253 {
 		return false
+	}
+	if strings.HasPrefix(h, "[") {
+		if !strings.HasSuffix(h, "]") || len(h) < 4 {
+			return false
+		}
+		for _, c := range h[1 : len(h)-1] {
+			if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F' || c == ':') {
+				return false
+			}
+		}
+		return true
 	}
 	for _, c := range h {
 		switch {
@@ -71,6 +84,9 @@ func (m *cdpMux) blockedHost(raw string) bool {
 		return false
 	}
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
 	for _, b := range m.blocked {
 		if host == b {
 			return true
@@ -94,7 +110,15 @@ func (m *cdpMux) refusesAddress(fields map[string]json.RawMessage) bool {
 			URL string `json:"url"`
 		}
 		return json.Unmarshal(fields["params"], &p) != nil || m.blockedHost(p.URL)
+	case "Target.exposeDevToolsProtocol":
+		// A binding hands a page a channel to the browser target that does
+		// not pass through this multiplexer, so none of these checks would
+		// see what it sends.
+		return true
 	case "Target.createBrowserContext":
+		if len(fields["params"]) == 0 {
+			return false
+		}
 		var p struct {
 			ProxyServer string `json:"proxyServer"`
 		}

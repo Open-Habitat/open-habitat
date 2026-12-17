@@ -339,17 +339,19 @@ func TestAgentBrowserRoutesGiveTheAddressAndRespectTheSwitch(t *testing.T) {
 }
 
 func TestBrowserHostIsToldNotToOpenTheSiteAddress(t *testing.T) {
+	for origin, want := range map[string]string{
+		"https://habitat.example:8443": "--block-host habitat.example",
+		"https://[2001:db8::1]":        "--block-host [2001:db8::1]",
+		"":                             "",
+	} {
+		got := strings.Join(blockHostArgs(origin), " ")
+		if got != want || strings.Contains(got, "8443") {
+			t.Fatalf("%q gave %q", origin, got)
+		}
+	}
 	h, _, dir := browserTestHost(t, false)
 	old := siteOriginPath
 	t.Cleanup(func() { siteOriginPath = old })
-	siteOriginPath = filepath.Join(dir, "site.json")
-	if err := os.WriteFile(siteOriginPath, []byte(`{"origin":"https://habitat.example:8443","views":false}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	args := strings.Join(h.args(dir), " ")
-	if !strings.Contains(args, "--block-host habitat.example") || strings.Contains(args, "8443") {
-		t.Fatalf("args %q", args)
-	}
 	siteOriginPath = filepath.Join(dir, "absent.json")
 	if strings.Contains(strings.Join(h.args(dir), " "), "--block-host") {
 		t.Fatal("a block without a site address")

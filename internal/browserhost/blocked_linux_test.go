@@ -24,7 +24,7 @@ func TestChromeArgsMakeBlockedHostsUnresolvable(t *testing.T) {
 		t.Fatal("no host is blocked, yet the resolver is configured")
 	}
 	args := chromeArgs(Config{Profile: "/p", BlockHosts: []string{"Habitat.Example.", "other.example"}})
-	want := "--host-resolver-rules=MAP habitat.example ~NOTFOUND, MAP other.example ~NOTFOUND"
+	want := "--host-resolver-rules=MAP habitat.example ~NOTFOUND, MAP habitat.example. ~NOTFOUND, MAP other.example ~NOTFOUND, MAP other.example. ~NOTFOUND"
 	found := false
 	for _, a := range args {
 		found = found || a == want
@@ -35,12 +35,12 @@ func TestChromeArgsMakeBlockedHostsUnresolvable(t *testing.T) {
 }
 
 func TestValidHostAcceptsNothingThatAddsARule(t *testing.T) {
-	for _, ok := range []string{"habitat.example", "a-b.example.org", "10.0.0.1"} {
+	for _, ok := range []string{"habitat.example", "a-b.example.org", "10.0.0.1", "[2001:db8::1]"} {
 		if !ValidHost(ok) {
 			t.Fatalf("%q refused", ok)
 		}
 	}
-	for _, bad := range []string{"", "a.example, MAP b.example 192.0.2.4", "a b", "*.example", "a.example:8443", "[::1]", "a.example/x", strings.Repeat("a", 254)} {
+	for _, bad := range []string{"", "a.example, MAP b.example 192.0.2.4", "a b", "*.example", "a.example:8443", "[::1]x", "[g::1]", "[]", "a.example/x", strings.Repeat("a", 254)} {
 		if ValidHost(bad) {
 			t.Fatalf("%q accepted", bad)
 		}
@@ -57,6 +57,7 @@ func TestTheAgentIsToldTheSiteAddressIsClosed(t *testing.T) {
 		{"id": 3, "method": "Target.createTarget", "params": map[string]any{"url": "https://habitat.example:8443/"}},
 		{"id": 4, "method": "Target.createBrowserContext", "params": map[string]any{"proxyServer": "socks5://127.0.0.1:1"}},
 		{"id": 5, "method": "Page.navigate", "params": map[string]any{"url": 5}},
+		{"id": 8, "method": "Target.exposeDevToolsProtocol", "sessionId": "S1", "params": map[string]any{"bindingName": "cdp"}},
 	}
 	for _, cmd := range refused {
 		ag.send(cmd)
@@ -74,6 +75,10 @@ func TestTheAgentIsToldTheSiteAddressIsClosed(t *testing.T) {
 		t.Fatalf("Chrome got %v", m)
 	}
 	ag.send(map[string]any{"id": 7, "method": "Target.createBrowserContext", "params": map[string]any{}})
+	if m := c.next(); m["method"] != "Target.createBrowserContext" {
+		t.Fatalf("Chrome got %v", m)
+	}
+	ag.send(map[string]any{"id": 9, "method": "Target.createBrowserContext"})
 	if m := c.next(); m["method"] != "Target.createBrowserContext" {
 		t.Fatalf("Chrome got %v", m)
 	}
@@ -107,6 +112,7 @@ func TestNativeBlockedHostIsNeverRequested(t *testing.T) {
 		case "/":
 			w.Header().Set("Content-Type", "text/html")
 			fmt.Fprintf(w, `<iframe src="http://localhost:%[1]d/via-frame"></iframe>
+<iframe src="http://localhost.:%[1]d/via-dotted-frame"></iframe>
 <script>
 fetch('http://localhost:%[1]d/via-fetch', {mode: 'no-cors'}).catch(() => {});
 window.open('http://localhost:%[1]d/via-popup');
