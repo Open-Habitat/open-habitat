@@ -970,7 +970,7 @@ func (c *ConversationController) runOutcome(agentID string, started, now time.Ti
 			o.ended, o.evidence = at(scan.runFailureAt), scan.runFailure
 		}
 		return o
-	case len(scan.questions) > 0:
+	case len(scan.questions) > 0 && !scan.turnCut:
 		return scheduleOutcome{state: "asks", ended: at(scan.last)}
 	case scan.reply != "":
 		return scheduleOutcome{state: "done", ended: at(scan.replyAt)}

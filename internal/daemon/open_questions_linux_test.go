@@ -4,10 +4,15 @@ package daemon
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/replyblock"
+	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
 func TestOpenQuestionsFollowActiveNativeBranch(t *testing.T) {
@@ -66,5 +71,33 @@ func TestOpenQuestionsFollowActiveNativeBranch(t *testing.T) {
 	inline(nil, &got)
 	if got.EntryType != "open_question" || got.Content.Text != "Which day?" {
 		t.Fatalf("question has no transcript anchor: %+v", got)
+	}
+}
+
+func TestOpenQuestionsDoNotConcealInterruptedSchedule(t *testing.T) {
+	home := t.TempDir()
+	const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	dir := filepath.Join(home, historyRoot, "--work--")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	base := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"cwd":%q}`+"\n", id, home) +
+		`{"type":"message","id":"u1","parentId":null,"message":{"role":"user","content":"Compare meeting rooms."}}` + "\n" +
+		`{"type":"message","id":"a1","parentId":"u1","message":{"role":"assistant","stopReason":"toolUse","content":[]}}` + "\n" +
+		`{"type":"custom","id":"q1","parentId":"a1","customType":"oh-open-question","timestamp":"2026-12-17T10:00:00Z","data":{"schema_version":1,"action":"open","text":"Which day?"}}` + "\n"
+	finish := `{"type":"message","id":"a2","parentId":"q1","message":{"role":"assistant","stopReason":"stop","content":"The shortlist is ready."}}` + "\n"
+	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}}
+	now := time.Date(2026, 12, 17, 10, 4, 0, 0, time.UTC)
+	for _, tc := range []struct{ tail, state, reason string }{
+		{"", "failed", "interrupted"},
+		{finish, "asks", ""},
+	} {
+		if err := os.WriteFile(filepath.Join(dir, "session.jsonl"), []byte(base+tc.tail), 0600); err != nil {
+			t.Fatal(err)
+		}
+		outcome := c.runOutcome("pi:"+id, now.Add(-4*time.Minute), now)
+		if outcome.state != tc.state || outcome.reason != tc.reason {
+			t.Fatalf("outcome = %+v; want %s/%s", outcome, tc.state, tc.reason)
+		}
 	}
 }
