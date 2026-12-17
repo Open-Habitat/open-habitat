@@ -56,3 +56,7 @@ Prototype round 4 done: design-system/prototypes/rounds/2026-12-17-kaytto-4-y3fp
 ### 2026-12-17T10:41:03Z · @conductor
 
 Round 4: rings in the sidebar rejected; they belong inside the account menu that opens from the person's name. Round 5 (17.12.2026).
+
+### 2026-12-17T10:52:57Z · @agent
+
+Prototype round 5 done: design-system/prototypes/rounds/2026-12-17-kaytto-5-typss0/ (quota rings inside the account menu, production Menu and phone sheet). Directions Ylhäällä (row of nested rings under the name, each a button with tooltip), Kohdassa (tightest-window rings as the Käyttö item's content, one press, note line only when something is off) and Riveinä (one menu item per subscription: split ring, name, '5 h 34 % · nollautuu 14.20'). Name button option: small ring on the avatar only when near or full. Recommendation Riveinä, name ring only when near/full; details and questions in result.md.

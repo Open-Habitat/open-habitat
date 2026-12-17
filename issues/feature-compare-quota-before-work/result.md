@@ -312,3 +312,72 @@ scratch.
    or only appear once it has hit a limit?
 3. Is the "Sivupalkissa" switch on the page worth having, or should every
    subscription always show?
+
+# Prototype round 5: quota rings inside the account menu
+
+Round: `design-system/prototypes/rounds/2026-12-17-kaytto-5-typss0/`.
+Built page (untracked): `design-system/prototypes/dist/2026-12-17-kaytto-5-typss0/offline.html`.
+Rebuild from `design-system/prototypes` with
+`node build-round.mjs rounds/2026-12-17-kaytto-5-typss0`.
+
+Jari rejected the rings in the sidebar in round 4: they belong inside the menu
+that opens from the person's own name. Nothing about quota sits in the sidebar
+now. The menu is production's `Menu` with `AccountShelf`'s items, quick
+choices (Teema, Agentin työ, Äänet) and texts, and production's bottom sheet
+on the phone; the only addition is the Käyttö item that opens Asetukset ›
+Käyttö (round 3's Tilaukset page, as refined in round 4).
+
+## Axis and directions
+
+The axis is **where in the menu the rings sit and what can be pressed**.
+Shared by all three: the ring and logos, the states (plenty, Fable weekly near
+at 85 %, 5-hour full until 14.20, extra usage carrying, old data, ChatGPT
+signed out, Google AI Ultra unknown) with a shape for each, and the Käyttö
+page opening at the pressed subscription's card.
+
+| # | Direction | What it decides | When it wins | Its cost |
+| --- | --- | --- | --- | --- |
+| 1 | Ylhäällä | A row of 40 px rings under the name; nested arcs (outer week or month, inner 5 hours); a word under a ring only when something is off ("85 %", "14.20", "lisä", "Kirjaudu"). Each ring is its own button with the round 4 tooltip; press opens its card. | The rings are the first thing in the menu and large enough to read; both windows are visible. | The menu grows by a row; the numbers need hover or the page, and the phone has no hover. |
+| 2 | Kohdassa | The rings are the Käyttö item's content: four 24 px tightest-window rings at the item's end, and a second line only when something needs attention ("Claude täynnä, aukeaa 14.20", "ChatGPT: kirjaudu uudelleen"). The whole item is one press, opening the page at the subscription that needs attention. | The quietest: the menu stays almost as it is, and the Käyttö item tells whether opening it is worth it. | A single ring cannot be pressed or inspected; small rings, one window only. |
+| 3 | Riveinä | Under Käyttö, one menu item per subscription: split ring (left 5 hours, right week), name, and "5 h 34 % · nollautuu 14.20", "Täynnä · aukeaa 14.20", "Kirjaudu uudelleen", "Ei tietoa etukäteen". Rows are real menu items (arrow keys, typeahead); press opens that card. | Numbers without hover, the same on the phone sheet; every subscription is one press from its card. | Four more rows, and the menu widens to its 22 rem maximum. |
+
+The name button: "Nimessä › Rengas kun lähellä" shows the one restrained
+option, a small ring of the subscription concerned in the corner of the
+avatar, where production puts the muted-sound mark, only when a subscription
+is near or at its limit (not for old data, unknown or signed out). The
+button's accessible name says the same ("Aino, Tilivalikko, Claude täynnä").
+
+## Recommendation
+
+**Riveinä (3)**. It is the only direction where the numbers and reset time
+read without hover, which the phone sheet needs, and its rows are ordinary
+menu items, so keyboard and screen reader get the same thing without nested
+buttons. The four rows sit right under Käyttö, so the menu stays grouped. For
+the name: show the small ring only when a subscription is full or near the
+limit; with every subscription fine, the name stays as it is.
+
+## Host facts the view assumes
+
+As round 4: every subscription's windows, fetched-at, stale and signed-out
+state are available when the menu opens, without fetching then. The
+implementation widens `Menu`'s item `description` from string to element
+(directions 2 and 3); direction 1 closes the desktop menu through
+`RootMenuTriggerStateContext`, as the Äänet row's link does.
+
+## Checks
+
+`check-round` passed: 296 captures, light and dark, 1440 and 390 px, every
+direction's interactions (scenarios, opening the menu in the wide and narrow
+rail and as the phone sheet, pressing a ring, the Käyttö item and a row,
+the name mark, Päivitä, Kirjaudu uudelleen, the Tilivalikossa switch), clean
+console. Tooltips and high contrast checked separately by eye. Screenshots
+are outside git under `/var/tmp/agent-scratch/kaytto-5-typss0/` and expire
+with scratch.
+
+## Questions for Jari
+
+1. Which placement: a row at the top, the rings in the Käyttö item, or one
+   row per subscription?
+2. The name button: nothing at all, or the small ring when near or full?
+3. Should Google AI Ultra, with no data before the limit, be in the menu at
+   all?
