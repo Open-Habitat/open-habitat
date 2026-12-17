@@ -15,6 +15,7 @@ const features = [
   "server-update-bell",
   "microsoft-folder-pin",
   "reply-display-hint",
+  "subscription-usage",
   "internal-sharing",
 ];
 const retired = [

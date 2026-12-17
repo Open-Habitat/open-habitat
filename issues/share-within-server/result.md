@@ -213,7 +213,12 @@ The follow-ups are filed for triage: @shared-output-read-receipts,
   fixture uses two independent sign-ins, not two Unix UIDs.
 - The independent Astra and Fable review found no blocking gateway authority
   defect. Follow-up fixes covered explicit withdrawal, store bounds, and
-  profile-only naming. The contract, TypeScript, and focused web tests passed.
+  profile-only naming. The rebase kept distinct public and internal record
+  references through the new `internal/publication` package. The contract,
+  TypeScript, and 268 focused web tests passed. The broader pre-rebase web
+  run was not clean: PDF worker resolution failed under the shared
+  dependency tree. Two reading/worker tests that timed out there passed
+  when rerun after the rebase.
 
 ## Live check on the test server after deployment
 
