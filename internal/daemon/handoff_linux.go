@@ -142,6 +142,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(AccountPreferencesPath, AccountPreferencesHandler(cfg, server.TrustedPeer))
 	mux.Handle(AccountKeysPath, AccountKeysHandler(cfg, server.TrustedPeer))
 	mux.Handle(StorageBreakdownPath, StorageBreakdownHandler(cfg, server.TrustedPeer))
+	mux.Handle(SubscriptionUsagePath, newClaudeUsage(pi).handler(cfg, server.TrustedPeer))
 	mux.Handle(OwnMachinesPath, OwnMachinesHandler(cfg, server.TrustedPeer))
 	ownMachines := newOwnMachineEnv(cfg)
 	mux.Handle(FirstRoutePath, FirstRouteHandler(cfg, server.TrustedPeer))

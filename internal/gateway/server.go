@@ -66,6 +66,7 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc(activeDevicePath, s.auth.personalSetting(activeDevicePath))
 		mux.HandleFunc(accountKeysPath, s.auth.accountKeys)
 		mux.HandleFunc(storageBreakdownPath, s.auth.storageBreakdown)
+		mux.HandleFunc(subscriptionUsagePath, s.auth.subscriptionUsage)
 		mux.HandleFunc(ownMachinesPath, s.auth.ownMachines)
 		mux.HandleFunc(workspaceFilesPath, s.auth.workspaceComposerRead)
 		mux.HandleFunc(workspaceFilePreviewPath, s.auth.workspaceComposerRead)

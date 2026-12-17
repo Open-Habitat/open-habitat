@@ -183,6 +183,7 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       },
     },
   },
+  kaytto: { label: "Usage", rows: {} },
   koodipalvelut: {
     label: "Code hosts",
     intro: "The services workspaces are cloned from and that agents push to.",
@@ -352,6 +353,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       multiplayer: {
         label: "Other people in a conversation",
         desc: "Invite another person on this server into your conversation with the agent.",
+      },
+      "subscription-usage": {
+        label: "Subscription usage",
+        desc: "See how much of your Claude subscription you’ve used.",
       },
       "iprally-connect": {
         label: "IPRally",

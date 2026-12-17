@@ -220,7 +220,7 @@ export function Menu({
   items: {
     id: string;
     label: string;
-    description?: string;
+    description?: ReactNode;
     icon?: ReactNode;
     section?: string;
     availability?: Availability;

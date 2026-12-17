@@ -40,6 +40,7 @@ export type IconName =
   | "stop"
   | "editor"
   | "flask"
+  | "gauge"
   | "thinking"
   | "terminal"
   | "system"
@@ -156,6 +157,12 @@ export function Icon({
       <>
         <rect x="9" y="3" width="6" height="11" rx="3" />
         <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+      </>
+    ),
+    gauge: (
+      <>
+        <path d="M4.5 17a8 8 0 1 1 15 0M12 13.5 15.5 9" />
+        <circle cx="12" cy="14" r="1.2" />
       </>
     ),
     clock: (

@@ -27,6 +27,7 @@ describe("settings URL contract", () => {
       "speech",
       "speech-key",
       "storage",
+      "usage",
       "users",
     ]);
     for (const [section, slug] of Object.entries(paths)) {

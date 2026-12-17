@@ -15,6 +15,9 @@ import type { HostChange } from "./store";
 // Named SSE events have no onmessage fallback. Subscribe to the contract's
 // complete set so a new type cannot silently create a sequence gap.
 const txt = liveText(conversationJournalText);
+
+import { subscriptionLimitsLearned } from "./subscriptionUsage";
+
 const kinds = eventSchema.properties.kind.enum;
 const statusKinds = new Set([
   "process.changed",
@@ -280,6 +283,14 @@ export class ConversationJournal {
     if (this.seenIds.size > 1024)
       this.seenIds.delete(this.seenIds.values().next().value as string);
     this.store.routeEvent(event, this.callbacks.activeId());
+    // The existing live Claude warning/hit is a cue to read the report,
+    // not a substitute for it. No listener fetches unless Usage is visible.
+    if (
+      (event.kind === "extension.visible" || event.kind === "history.entry") &&
+      (event.payload.provider_limit as { provider?: string } | undefined)
+        ?.provider === "claude-bridge"
+    )
+      subscriptionLimitsLearned.dispatchEvent(new Event("change"));
     // A render may coalesce tool.finished with turn.settled and never show
     // the finished tool. Notify the open document from the accepted event.
     if (

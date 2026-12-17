@@ -689,6 +689,12 @@ const fi = {
       know: "Täältä löytyy myös Selitä tämä näkymä, missä tahansa olet.",
       try: "Avaa tilivalikko",
     },
+    S43: {
+      name: "Käyttö",
+      lead: "Rengas näyttää, paljonko Claude-tilauksesta on käytetty. Ohut viiva näyttää kuluneen ajan osuuden.",
+      know: "Oranssi tarkoittaa, että kiintiö loppuu tällä tahdilla ennen uusiutumista. Punainen tarkoittaa, että jakso on täynnä.",
+      try: "Avaa tilauksen käyttö",
+    },
     S22: {
       name: "Asetukset",
       lead: "Avaa omat asetuksesi: tili, mallit, yhteydet palveluihin ja ulkoasu.",
@@ -3536,6 +3542,12 @@ export const explainModeText = catalog(
         lead: "Settings, theme, how much of the agent's work shows, and sign out.",
         know: "Explain this view is here too, wherever you are.",
         try: "Open the account menu",
+      },
+      S43: {
+        name: "Usage",
+        lead: "The ring shows how much of your Claude subscription you’ve used. The thin line marks how much time has passed.",
+        know: "Amber means your quota will run out before renewal at this pace. Red means the period is full.",
+        try: "Open subscription usage",
       },
       S22: {
         name: "Settings",

@@ -11,10 +11,28 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "agent-titles", "landed": true },
     { "id": "conversation-handoff", "landed": true },
     { "id": "server-update-bell", "landed": true },
-    { "id": "microsoft-folder-pin", "landed": true }
+    { "id": "microsoft-folder-pin", "landed": true },
+    { "id": "reply-display-hint", "landed": true },
+    { "id": "subscription-usage", "landed": true }
   ],
   "fi": {
     "features": {
+      "subscription-usage": {
+        "name": "Tilauksen käyttö",
+        "desc": "Katso ennen työn aloittamista, paljonko Claude-tilausta on käytetty.",
+        "where": "Tilivalikko ja Asetukset › Käyttö.",
+        "shows": "Käyttörajat, uusiutumisajat ja arvio siitä, riittääkö kiintiö tällä tahdilla.",
+        "needs": "Oma Claude-tilaus ja kirjautuminen Claudeen.",
+        "caption": "Käyttö"
+      },
+      "reply-display-hint": {
+        "name": "Vihje agentille näytetyistä vastauksista",
+        "desc": "Kun lähetät viestin, agentti voi saada vihjeen siitä, montako viime vastausten loppua tässä välilehdessä näkyi vähintään sekunnin.",
+        "where": "Oma Pi-keskustelu, kun agentti odottaa viestiäsi. Ei jaetuissa keskusteluissa.",
+        "shows": "Vihje auttaa agenttia aloittamaan tuloksesta, joka voi olla sinulle uusi. Näkyminen ei tarkoita, että luit vastauksen tai hyväksyit jotain.",
+        "needs": "Vihje välittyy mallipalvelulle viestisi yhteydessä. Claude-tilausyhteydessä vihjettä ei käytetä. Pelkkä lukeminen ei lähetä vihjettä eikä käynnistä agenttia.",
+        "caption": "Vihje seuraavan viestin mukana"
+      },
       "microsoft-folder-pin": {
         "name": "Microsoft-kansio palvelimella",
         "desc": "Pidä yksi OneDrive- tai SharePoint-kansio palvelimella Microsoft-yhteyttä kohden.",
@@ -97,6 +115,22 @@ Generated from internal/experimental/catalog.json; do not edit.
   },
   "en": {
     "features": {
+      "subscription-usage": {
+        "name": "Subscription usage",
+        "desc": "See how much of your Claude subscription you’ve used before starting work.",
+        "where": "Account menu and Settings › Usage.",
+        "shows": "Usage limits, renewal times and an estimate of whether your quota will last at the current pace.",
+        "needs": "Your own Claude subscription and an active Claude sign-in.",
+        "caption": "Usage"
+      },
+      "reply-display-hint": {
+        "name": "Show the agent which reply endings appeared",
+        "desc": "When you send a message, the agent can get a count of recent reply endings that were visible for at least one second in this tab.",
+        "where": "Your private Pi conversation, when the agent is waiting for your message. Not in shared conversations.",
+        "shows": "The hint helps the agent lead with a result that may be new to you. Display doesn't imply that you read or approved anything.",
+        "needs": "The hint goes to the model provider with your message. It isn't used with a Claude subscription connection. Reading alone doesn't send a hint or start the agent.",
+        "caption": "Hint with your next message"
+      },
       "microsoft-folder-pin": {
         "name": "Microsoft folder on the server",
         "desc": "Keep one OneDrive or SharePoint folder on the server per Microsoft connection.",

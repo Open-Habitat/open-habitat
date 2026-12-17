@@ -1,0 +1,144 @@
+import { labOrigin } from "../test-ports.mjs";
+import { expect, test } from "./lab-host";
+
+const path = "/api/v1/account/subscription-usage";
+const report = (state: "fresh" | "stale" | "unknown", percent = 92) => {
+  const now = Date.now();
+  const at = (hours: number) => new Date(now + hours * 3600000).toISOString();
+  return {
+    schema_version: 1,
+    subscriptions: [
+      {
+        provider: "claude",
+        state,
+        ...(state !== "unknown" ? { measured_at: at(0) } : {}),
+        meters:
+          state === "unknown"
+            ? []
+            : [
+                {
+                  kind: "weekly_scoped",
+                  label: "Fixture model",
+                  percent,
+                  starts_at: at(-128),
+                  resets_at: at(40),
+                },
+                {
+                  kind: "future_meter",
+                  label: "Fixture provider label",
+                  percent: 5,
+                  resets_at: at(3),
+                },
+              ],
+      },
+    ],
+  };
+};
+
+test.use({
+  baseURL: labOrigin,
+  ignoreHTTPSErrors: true,
+  reducedMotion: "reduce",
+});
+
+for (const phone of [false, true]) {
+  test(`@lab subscription experiment and Usage in the ${phone ? "phone sheet" : "desktop account menu"}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(
+      phone ? { width: 390, height: 740 } : { width: 1440, height: 900 },
+    );
+    await page.request.get("/fixture/scenario?value=ready");
+    await page.goto("/workspaces");
+    await page.getByTestId("github-sign-in").click();
+    await page.locator('a[href*="code=42"]').click();
+    let value = report("fresh");
+    let reads = 0;
+    await page.route(path, async (route) => {
+      reads++;
+      await route.fulfill({ json: value });
+    });
+    const openAccount = async () => {
+      if (phone) await page.getByTestId("navigation-open").click();
+      await page.getByTestId("account-menu-trigger").click();
+      if (phone)
+        await expect(page.getByTestId("account-menu-sheet")).toBeVisible();
+    };
+    await openAccount();
+    await expect(page.getByTestId("menu-settings")).toBeVisible();
+    await expect(page.getByTestId("menu-usage")).toHaveCount(0);
+    expect(reads).toBe(0);
+    await page.goto("/settings/usage");
+    await expect(page).toHaveURL(/\/settings$/);
+    expect(reads).toBe(0);
+    await page.goto("/settings/experimental");
+    const choice = page.getByTestId("experimental-subscription-usage-choice");
+    await expect(choice.getByTestId("segment-off")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await choice.getByTestId("segment-on").click();
+    await expect(choice.getByTestId("segment-on")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.goto("/workspaces");
+    await openAccount();
+    const menu = page.getByTestId("menu-usage");
+    const ring = menu.locator(".usage-ring");
+    await expect(ring).toHaveAttribute("data-tone", "warning");
+    await expect(ring.locator("svg").first()).toHaveAttribute("width", "24");
+    await expect(menu.locator(".usage-menu-note")).toContainText(
+      /loppuu|runs out/,
+    );
+    if (!phone) {
+      await ring.hover();
+      await expect(page.locator(".usage-hover-card")).toContainText(
+        "Fixture provider label",
+      );
+    }
+    await menu.click();
+    await expect(page).toHaveURL(/\/settings\/usage$/);
+    const usage = page.getByTestId("subscription-usage");
+    const warning = usage.getByRole("meter").first();
+    await expect(warning).toHaveAccessibleName("Claude: Fixture model");
+    await expect(warning).toHaveAttribute("data-tone", "warning");
+    await expect(usage.getByRole("meter").nth(1)).toHaveAccessibleName(
+      "Claude: Fixture provider label",
+    );
+    await expect(
+      usage.getByRole("meter").nth(1).locator(".usage-bar-mark"),
+    ).toHaveCount(0);
+    const mark = await warning
+      .locator(".usage-bar-mark")
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(mark).not.toBe("rgba(0, 0, 0, 0)");
+    const refresh = page.getByTestId("usage-refresh");
+    value = report("fresh", 25);
+    await refresh.click();
+    await expect(warning).toHaveAttribute("data-tone", "calm");
+    expect(
+      await warning
+        .locator(".usage-bar-mark")
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+    ).toBe(mark);
+    value = report("fresh", 100);
+    await refresh.click();
+    await expect(warning).toHaveAttribute("data-tone", "full");
+    value = report("stale", 25);
+    await refresh.click();
+    await expect(usage.locator(".usage-card")).toHaveAttribute(
+      "data-state",
+      "stale",
+    );
+    await expect(usage.locator("time")).toBeVisible();
+    value = report("unknown");
+    await refresh.click();
+    await expect(usage.locator(".usage-card")).toHaveAttribute(
+      "data-state",
+      "unknown",
+    );
+    await expect(usage.getByRole("meter")).toHaveCount(0);
+    await expect(usage.locator("time")).toHaveCount(0);
+  });
+}

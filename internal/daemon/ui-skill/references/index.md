@@ -254,6 +254,7 @@ A label alone does not establish that a control is available to this person.
 - [text/startPageRequest.ts](text--startPageRequest.ts.md)
 - [text/status.ts](text--status.ts.md)
 - [text/storageBreakdown.ts](text--storageBreakdown.ts.md)
+- [text/subscriptionUsage.ts](text--subscriptionUsage.ts.md)
 - [text/switcher.ts](text--switcher.ts.md)
 - [text/terminalPanel.tsx](text--terminalPanel.tsx.md)
 - [text/terminals.ts](text--terminals.ts.md)

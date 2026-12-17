@@ -18,6 +18,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Added
 
 - A row above the message field opens the conversation's questions in the side panel. Agents can leave questions open while they continue working; reply to a specific question to clear it.
+- **Experiment: Subscription usage.** See Claude limits, renewal times and whether the quota will last at the current pace from the account menu and Settings › Usage.
 - **Experiment: Microsoft folder pins.** Pin a private Microsoft folder to work with a local copy. Settings show copy progress and recovery actions; stopping a pin does not delete cloud files.
 - **Experiment: Reply display hints.** Private conversation sends can carry a hint about how to display the reply.
 - New Pi connections can use Google AI Ultra sign-in.

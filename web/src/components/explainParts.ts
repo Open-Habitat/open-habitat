@@ -252,6 +252,7 @@ export const parts: Record<CardId, Part> = {
   S42: { kind: "nav", sel: '[data-testid="menu-feedback"]', opens: true },
   S21: { kind: "menu", sel: '[data-testid="account-menu-trigger"]' },
   S22: { kind: "nav", sel: '[data-testid="menu-settings"]' },
+  S43: { kind: "nav", sel: '[data-testid="menu-usage"]' },
   S23: { kind: "nav", sel: '[data-testid="menu-administration"]' },
   S24: { kind: "menu", sel: '[data-testid="theme-choice"]' },
   S25: {

@@ -26,6 +26,7 @@ import { OwnMachines } from "../app/OwnMachines";
 import { SoundSummary } from "../app/SoundStatus";
 import { modelsText } from "../text/models";
 import { serverSettingsText } from "../text/serverSettings";
+import { SubscriptionUsage, useUsageMenu } from "./SubscriptionUsage";
 import { Surface } from "./Surface";
 import "./Settings.css";
 import "./AccountSheet.css";
@@ -174,6 +175,11 @@ export function AccountShelf({
   const theme = useThemeChoice();
   const phone = usePhone();
   const sheet = useAccountSheet(phone);
+  const usageEnabled = useExperimentalFeature("subscription-usage");
+  const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
+  const usageMenu = useUsageMenu(
+    usageEnabled && (phone ? sheet.menuOpen : desktopMenuOpen),
+  );
   const [feedbackDraft, setFeedbackDraft] = useState("");
   const accountButton = useRef<HTMLButtonElement>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -223,7 +229,7 @@ export function AccountShelf({
                 if (open) sheet.open();
                 else sheet.back();
               }
-            : undefined
+            : setDesktopMenuOpen
         }
         label={t.accountMenu}
         buttonRef={accountButton}
@@ -316,6 +322,16 @@ export function AccountShelf({
                 },
               ]
             : []),
+          ...(usageEnabled
+            ? [
+                {
+                  id: "usage",
+                  ...usageMenu,
+                  icon: <Icon name="gauge" />,
+                  section: usageMenu.displayLabel,
+                },
+              ]
+            : []),
           ...(explain
             ? [
                 {
@@ -347,6 +363,7 @@ export function AccountShelf({
           }
           const act = () => {
             if (id === "settings") onSettings();
+            if (id === "usage") onSettings(settingsHref("kaytto"));
             if (id === "explain") explain?.run();
             if (id === "administration") onAdministration?.();
             if (id === "logout") onLogout();
@@ -548,7 +565,15 @@ export function AccountSettings({
   const language = useLanguage();
   const t = accountText[language];
   const serverText = useText(serverSettingsText);
-  const settingsSections = shownSettingsSections(language);
+  const usageEnabled = useExperimentalFeature("subscription-usage");
+  const usagePreferences = useSessionPreferences();
+  const settingsSections = shownSettingsSections(language).filter(
+    ({ id }) => usageEnabled || id !== "kaytto",
+  );
+  useEffect(() => {
+    if (routeSection === "kaytto" && usagePreferences.loaded && !usageEnabled)
+      onNavigate?.("/settings", { replace: true });
+  }, [routeSection, usagePreferences.loaded, usageEnabled, onNavigate]);
   const person = profile ?? { name: name ?? "", email: "", avatar_url: "" };
   const { data: piModels, defaultPending, defaultRefusal } = usePiModels();
   const modelText = useText(modelsText);
@@ -626,7 +651,11 @@ export function AccountSettings({
   // on; until then the search offers the switch, not a row that is absent.
   const iprally = useExperimentalFeature("iprally-connect");
   const findHits = (text: string) =>
-    searchSettings(text, { admin: admin === true, personalOnly: true }).filter(
+    searchSettings(text, {
+      admin: admin === true,
+      personalOnly: true,
+      subscriptionUsage: usageEnabled,
+    }).filter(
       (hit) =>
         hit.section !== "keskustelut" && (hit.row !== "iprally" || iprally),
     );
@@ -1133,6 +1162,9 @@ export function AccountSettings({
               showMissingGoogle={row === "google-ai"}
             />
           </div>
+        )}
+        {section === "kaytto" && usageEnabled && (
+          <SubscriptionUsage onSignIn={() => go("tekoaly", "claude")} />
         )}
         {section === "koodipalvelut" && (
           <CodeHostSettings

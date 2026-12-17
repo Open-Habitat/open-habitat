@@ -127,6 +127,7 @@ checks = {
     "account-storage.json": "account-storage.schema.json",
     "account-storage-not-in-use.json": "account-storage.schema.json",
     "account-storage-breakdown.json": "account-storage-breakdown.schema.json",
+    "subscription-usage.json": "subscription-usage.schema.json",
     "account-storage-breakdown-measuring.json": "account-storage-breakdown.schema.json",
     "account-sessions.json": "device-link.schema.json",
     "device-link-status.json": "device-link.schema.json",
@@ -691,6 +692,15 @@ must_reject("site-onboarding.schema.json", {**site_onboarding, "site_key_copy": 
 must_reject("site-onboarding.schema.json", {**site_onboarding, "ai_key_seeded": False})
 must_reject("site-onboarding.schema.json", {**site_onboarding, "ai_key_seeded": "seeded"})
 # The storage breakdown names places below home only, and carries no delete.
+usage = json.loads((BASE / "examples" / "subscription-usage.json").read_text())
+subscription = usage["subscriptions"][0]
+usage_validator = Draft202012Validator(schemas["subscription-usage.schema.json"], registry=registry)
+for state in ("unknown", "signed_out"):
+    usage_validator.validate({**usage, "subscriptions": [{"provider": "claude", "state": state, "meters": []}]})
+    must_reject("subscription-usage.schema.json", {**usage, "subscriptions": [{**subscription, "state": state}]})
+usage_validator.validate({**usage, "subscriptions": [{**subscription, "state": "stale"}]})
+must_reject("subscription-usage.schema.json", {**usage, "subscriptions": [{**subscription, "meters": [{"kind": "session", "percent": 101}]}]})
+
 breakdown = json.loads((BASE / "examples" / "account-storage-breakdown.json").read_text())
 must_reject("account-storage-breakdown.schema.json", {**breakdown, "items": [{**breakdown["items"][0], "path": "/home/someone/.cache/go-build"}]})
 must_reject("account-storage-breakdown.schema.json", {**breakdown, "items": [{**breakdown["items"][0], "group": "other"}]})

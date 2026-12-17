@@ -39,6 +39,7 @@ type SectionEntry = {
   readonly icon: IconName;
   /** Palvelimen ylläpito: listed and searched only for an administrator. */
   readonly admin?: boolean;
+  readonly experimental?: string;
   readonly kw: readonly string[];
   readonly intro?: string;
   readonly rows: readonly RowEntry[];
@@ -381,6 +382,14 @@ export const settingsSections = [
         desc: "Oma tai ylläpitäjän avain, jolla sanelu kirjoittaa puheesi viestikenttään.",
       },
     ],
+  },
+  {
+    id: "kaytto",
+    label: "Käyttö",
+    icon: "gauge",
+    experimental: "subscription-usage",
+    kw: ["tilaukset", "kiintiö", "Claude", "subscription", "quota"],
+    rows: [],
   },
   {
     id: "koodipalvelut",
@@ -727,6 +736,12 @@ export const settingsSections = [
     intro:
       "Keskeneräisiä ominaisuuksia, joita voit kokeilla jo nyt. Valinnat koskevat kaikkia laitteitasi.",
     rows: [
+      {
+        id: "subscription-usage",
+        label: "Tilauksen käyttö",
+        kw: ["tilaus", "kiintiö", "Claude", "subscription", "quota"],
+        desc: "Katso, paljonko Claude-tilausta on käytetty.",
+      },
       {
         id: "multiplayer",
         label: "Muut ihmiset keskustelussa",
@@ -1162,14 +1177,21 @@ export function searchSettings(
   {
     admin,
     personalOnly = false,
+    subscriptionUsage = false,
     language = currentLanguage(),
-  }: { admin: boolean; personalOnly?: boolean; language?: Language },
+  }: {
+    admin: boolean;
+    personalOnly?: boolean;
+    subscriptionUsage?: boolean;
+    language?: Language;
+  },
 ): SettingsHit[] {
   const ts = terms(query);
   if (!ts.length) return [];
   const hits: SettingsHit[] = [];
   const where = settingsSearchText[language];
   for (const section of shownSettingsSections(language)) {
+    if (section.id === "kaytto" && !subscriptionUsage) continue;
     if (section.admin && (!admin || personalOnly)) continue;
     const entries = [
       {

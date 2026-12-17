@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/subscription-usage.schema.json",
+  "title": "Subscription usage",
+  "description": "GET /api/v1/account/subscription-usage. The signed-in person's own subscription observations. No credentials, account identifiers or session usage. Array order within a subscription is the provider's meter order.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "subscriptions"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "subscriptions": {
+      "type": "array", "maxItems": 16,
+      "items": {"$ref": "#/$defs/subscription"}
+    }
+  },
+  "$defs": {
+    "subscription": {
+      "type": "object", "additionalProperties": false,
+      "required": ["provider", "state", "meters"],
+      "properties": {
+        "provider": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"},
+        "state": {"enum": ["fresh", "stale", "unknown", "signed_out"]},
+        "measured_at": {"type": "string", "format": "date-time"},
+        "meters": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/meter"}}
+      },
+      "if": {"properties": {"state": {"enum": ["fresh", "stale"]}}},
+      "then": {"required": ["measured_at"]},
+      "else": {"properties": {"measured_at": false, "meters": {"maxItems": 0}}}
+    },
+    "meter": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "percent"],
+      "dependentRequired": {"starts_at": ["resets_at"]},
+      "properties": {
+        "kind": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"},
+        "label": {"type": "string", "minLength": 1, "maxLength": 160},
+        "scope": {"type": "string", "minLength": 1, "maxLength": 160},
+        "percent": {"type": "number", "minimum": 0, "maximum": 100},
+        "starts_at": {"type": "string", "format": "date-time"},
+        "resets_at": {"type": "string", "format": "date-time"},
+        "is_active": {"type": "boolean"}
+      }
+    }
+  }
+}

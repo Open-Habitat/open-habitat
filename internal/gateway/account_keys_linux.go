@@ -5,8 +5,9 @@ package gateway
 import "net/http"
 
 const (
-	accountKeysPath      = "/api/v1/account/keys"
-	storageBreakdownPath = "/api/v1/account/storage/breakdown"
+	accountKeysPath       = "/api/v1/account/keys"
+	storageBreakdownPath  = "/api/v1/account/storage/breakdown"
+	subscriptionUsagePath = "/api/v1/account/subscription-usage"
 )
 
 // accountKeys relays a read of the person's public keys, or a request to
@@ -21,6 +22,14 @@ func (a *Auth) accountKeys(w http.ResponseWriter, r *http.Request) {
 // person's home as that person. The gateway names no path.
 func (a *Auth) storageBreakdown(w http.ResponseWriter, r *http.Request) {
 	a.personalRelay(storageBreakdownPath, w, r)
+}
+
+func (a *Auth) subscriptionUsage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet || r.URL.ForceQuery {
+		safe(w, 400, "invalid_request")
+		return
+	}
+	a.personalRelay(subscriptionUsagePath, w, r)
 }
 
 // personalRelay passes a GET, or a small JSON POST carrying the write proof,

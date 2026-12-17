@@ -7,10 +7,19 @@
     { "id": "conversation-handoff", "landed": true },
     { "id": "server-update-bell", "landed": true },
     { "id": "microsoft-folder-pin", "landed": true },
-    { "id": "reply-display-hint", "landed": true }
+    { "id": "reply-display-hint", "landed": true },
+    { "id": "subscription-usage", "landed": true }
   ],
   "fi": {
     "features": {
+      "subscription-usage": {
+        "name": "Tilauksen käyttö",
+        "desc": "Katso ennen työn aloittamista, paljonko Claude-tilausta on käytetty.",
+        "where": "Tilivalikko ja Asetukset › Käyttö.",
+        "shows": "Käyttörajat, uusiutumisajat ja arvio siitä, riittääkö kiintiö tällä tahdilla.",
+        "needs": "Oma Claude-tilaus ja kirjautuminen Claudeen.",
+        "caption": "Käyttö"
+      },
       "reply-display-hint": {
         "name": "Vihje agentille näytetyistä vastauksista",
         "desc": "Kun lähetät viestin, agentti voi saada vihjeen siitä, montako viime vastausten loppua tässä välilehdessä näkyi vähintään sekunnin.",
@@ -101,6 +110,14 @@
   },
   "en": {
     "features": {
+      "subscription-usage": {
+        "name": "Subscription usage",
+        "desc": "See how much of your Claude subscription you’ve used before starting work.",
+        "where": "Account menu and Settings › Usage.",
+        "shows": "Usage limits, renewal times and an estimate of whether your quota will last at the current pace.",
+        "needs": "Your own Claude subscription and an active Claude sign-in.",
+        "caption": "Usage"
+      },
       "reply-display-hint": {
         "name": "Show the agent which reply endings appeared",
         "desc": "When you send a message, the agent can get a count of recent reply endings that were visible for at least one second in this tab.",
