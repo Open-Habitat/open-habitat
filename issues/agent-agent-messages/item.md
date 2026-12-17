@@ -24,14 +24,12 @@ experimental switch:
 - The daemon marks every message sent through the agent route with its sender (the
   `<agent-message>` block of design.md); a message from another agent never looks like the
   person's own words, in history, queue, held/steered paths and for the receiving Pi.
-- Incoming (A Kirjeet) and outgoing (A Peili) blocks with round 4's copy, direction B
-  Hiljainen: icon, the other conversation's name as a link to the same message there, time
-  after the name, the message, and a one-line quote only when the agent quoted; the quote row
-  is hidden when the quoted message is directly above the block; a quote preview cut short
-  ends with "…" so it is clear the message continues (check the existing reply-to quote does
-  the same).
+- Received messages stay as letters (A Kirjeet). Sent messages are expandable work rows
+  (Rivi), with a preview and the state at send time. Both show the time and link the other
+  conversation's name to the same message there. When the agent quotes, the one-line quote
+  jumps to the original and is hidden when the original is directly above.
 - The agent may leave out its own "I sent a message to …" sentence; the agent guide says the
-  block shows it.
+  work row shows it.
 - The CLI's typed result (`agent_message_sent`: id, target, title, `conversation_url`,
   delivery, state, text, quote) drives the outgoing block; history detects it from the tool
   result, not by parsing the command line.
@@ -47,3 +45,7 @@ Sent-form prototype round 1 (rounds/2026-12-16-lahetetty-viesti-77qd1f): directi
 ### 2026-12-17T09:57:17Z · @conductor
 
 Jari chose direction 1, Rivi (17.12.2026). Implement it.
+
+### 2026-12-17T10:10:20Z · @agent
+
+Rivi is implemented in the sending conversation: a visible work row shows the target link, time, first-line preview and state at send time. Opening it shows the message and any non-adjacent quote. Received letters are unchanged. Sender history does not confirm delivery or expose a typed refusal, so the row never reports “Perillä”; refused sends remain failed tool calls.
