@@ -239,6 +239,10 @@ func main() {
 	if viewsMode && os.Getenv("BROWSER_HOST_VIEW_LINKS") == "1" {
 		viewLinkDays = 90
 	}
+	viewInternalSharing := ""
+	if viewsMode && os.Getenv("BROWSER_HOST_VIEW_SHARES") == "1" {
+		viewInternalSharing = "named"
+	}
 	// Ending the host stops a real code-server's process group.
 	editorCtx, editorStop := context.WithCancel(context.Background())
 	defer func() {
@@ -916,7 +920,7 @@ esac
 		if n := release.Load(); n > 0 {
 			version += "." + strconv.Itoa(int(n))
 		}
-		cfg := gateway.OAuthConfig{ClientID: "fixture", ClientSecret: "fixture", Origin: origin, EditorOrigin: editorOrigin, ViewOrigin: viewOrigin, ViewLinkMaxDays: viewLinkDays, CallbackURL: origin + "/auth/github/callback"}
+		cfg := gateway.OAuthConfig{ClientID: "fixture", ClientSecret: "fixture", Origin: origin, EditorOrigin: editorOrigin, ViewOrigin: viewOrigin, ViewLinkMaxDays: viewLinkDays, ViewInternalSharing: viewInternalSharing, CallbackURL: origin + "/auth/github/callback"}
 		var provider gateway.Provider = fixtureProvider
 		var random io.Reader
 		if localSignIn {
