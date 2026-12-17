@@ -93,9 +93,15 @@ test("@attention-sound the strip is available without opting in and renames in p
   await expect(page.getByTestId("workspace-icon-picker")).toHaveCount(1);
   await expect(strip.getByTestId("workspace-icon-picker")).toBeVisible();
 
-  // Nimi edits in place: Esc cancels, Enter saves, and nothing moves.
+  // Nimi edits in place: Esc cancels, Enter saves, and the tile stays put.
   const name = strip.getByTestId("strip-name");
-  const before = await name.boundingBox();
+  const tile = strip.locator(".ws-header-name");
+  const path = tile.getByTestId("workspace-path");
+  await expect(path).toBeVisible();
+  const layout = () => Promise.all([tile.boundingBox(), path.boundingBox()]);
+  const before = await layout();
+  const shortName = await name.boundingBox();
+  if (!shortName) throw new Error("Missing original workspace name");
   await name.click();
   const input = strip.getByTestId("strip-name-input");
   await expect(input).toBeFocused();
@@ -120,11 +126,15 @@ test("@attention-sound the strip is available without opting in and renames in p
   await expect(strip.getByTestId("strip-name-value")).toHaveText(
     "Kotisivun nimi",
   );
-  // The first rename gives the workspace its durable id: the page comes back
-  // under it, with the strip where it was.
-  await expect
-    .poll(() => strip.getByTestId("strip-name").boundingBox())
-    .toEqual(before);
+  // The longer title wraps inside its tile. Even after the durable-route
+  // remount, it must not move the tile or its path, or cover the path.
+  await expect.poll(layout).toEqual(before);
+  const wrappedName = await name.boundingBox();
+  const pathBox = await path.boundingBox();
+  if (!wrappedName || !pathBox)
+    throw new Error("Missing name or workspace path");
+  expect(wrappedName.height).toBeGreaterThan(shortName.height);
+  expect(wrappedName.y + wrappedName.height).toBeLessThanOrEqual(pathBox.y);
 
   // Ääni: the picker chooses on a press; ▶ listens without choosing.
   // The first rename gives the workspace its durable id, so its sound is
