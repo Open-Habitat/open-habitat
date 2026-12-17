@@ -1,9 +1,9 @@
 ---
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-17
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: done
 priority: normal
 labels: [runtime-pin]
 provenance: other
@@ -12,6 +12,7 @@ source_ref: runtime-pin:glab@1.140.0
 lane: runtime-pins
 lane_seq: 87
 preparation: ready
+closed: 2026-12-17
 ---
 
 # Runtime pin: glab 1.140.0 is available (pinned 1.130.0)

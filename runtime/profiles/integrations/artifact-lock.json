@@ -77,15 +77,15 @@
     },
     {
       "target": "linux-amd64",
-      "filename": "glab_1.130.0_linux_amd64.tar.gz",
-      "url": "https://gitlab.com/gitlab-org/cli/-/releases/v1.130.0/downloads/glab_1.130.0_linux_amd64.tar.gz",
-      "sha256": "ce06313b2075af25180cd195ab3496d42bc5857c85a1c12ba996838dfe9d822c"
+      "filename": "glab_1.140.0_linux_amd64.tar.gz",
+      "url": "https://gitlab.com/gitlab-org/cli/-/releases/v1.140.0/downloads/glab_1.140.0_linux_amd64.tar.gz",
+      "sha256": "122d79b077a23cebe169e9fc529b2fb94dcb7591babf9dfd6ece0ef32ef12b3c"
     },
     {
       "target": "linux-arm64",
-      "filename": "glab_1.130.0_linux_arm64.tar.gz",
-      "url": "https://gitlab.com/gitlab-org/cli/-/releases/v1.130.0/downloads/glab_1.130.0_linux_arm64.tar.gz",
-      "sha256": "062d53acb0f2cbcc79a014600df1aa0fb440bb3a08a5d4900d3b49b553b22767"
+      "filename": "glab_1.140.0_linux_arm64.tar.gz",
+      "url": "https://gitlab.com/gitlab-org/cli/-/releases/v1.140.0/downloads/glab_1.140.0_linux_arm64.tar.gz",
+      "sha256": "1ba946e3599f9a32ffde4726c11aa9a24e7640ae80c6933a03e754e5600767b5"
     },
     {
       "target": "linux-amd64",
@@ -228,12 +228,12 @@
     {
       "target": "linux-amd64",
       "name": "glab",
-      "version": "1.130.0",
+      "version": "1.140.0",
       "license": "MIT",
       "source": "https://gitlab.com/gitlab-org/cli",
-      "archive": "glab_1.130.0_linux_amd64.tar.gz",
+      "archive": "glab_1.140.0_linux_amd64.tar.gz",
       "member": "bin/glab",
-      "sha256": "70dd1dd931a8de955098c9e27cc26d346275e8b04f8ae314b746f234409becca",
+      "sha256": "70740c626a6a39dabbe23eaac6e8ce150ba3a64dfd83af96557c2b0df0feb08c",
       "license_files": [
         "glab-THIRD-PARTY-NOTICES"
       ],
@@ -242,12 +242,12 @@
     {
       "target": "linux-arm64",
       "name": "glab",
-      "version": "1.130.0",
+      "version": "1.140.0",
       "license": "MIT",
       "source": "https://gitlab.com/gitlab-org/cli",
-      "archive": "glab_1.130.0_linux_arm64.tar.gz",
+      "archive": "glab_1.140.0_linux_arm64.tar.gz",
       "member": "bin/glab",
-      "sha256": "d8f10ad8a716c6df8f2a8e0a58b3d1f20e2382d17369835136eea37c8cbfc680",
+      "sha256": "fde2c76b777615e0aff5ffe243ab4a7b51825e4dc65b17a0b5faea6d8d97b26a",
       "license_files": [
         "glab-THIRD-PARTY-NOTICES"
       ],
