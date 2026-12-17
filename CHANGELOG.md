@@ -41,7 +41,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
-- Update the Linux Tailscale tools to 1.106.6, which fixes a connectivity error on IPv4-only networks.
+- Update the Linux Tailscale tools to 1.106.6, which removes a false receive-error warning on IPv4-only networks.
 
 - Opening or closing a file keeps your place in the conversation. Sidebar search returns focus to work when you dismiss it, and asset rows and offer replies stay aligned with the transcript.
 - **Experiment: Conversation handoff.** The named successor opens directly without a misleading gap in its opening turn. Active workers follow the handoff within the same workspace.
