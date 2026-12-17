@@ -5,6 +5,7 @@ package daemon
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -255,34 +256,46 @@ for line in sys.stdin:
 	}
 }
 
-// Under byte pressure the agents' choices give way before the person's
-// marks: as many marks fit beside full sections as without them.
+// At the byte bound the agents' choices give way before the person's marks.
 func TestAgentSectionsNeverCrowdOutThePersonsMarks(t *testing.T) {
-	fill := func(home string) int {
-		base := time.Date(2026, 11, 6, 9, 0, 0, 0, time.UTC)
-		reply := strings.Repeat("<", 200)
-		for i := 0; i < maxTurnMarks; i++ {
-			mark := turnMark{State: "not_now", At: base.Add(time.Duration(i) * time.Second).Format(time.RFC3339Nano), ReplyID: reply}
-			if _, err := setTurnMark(home, fmt.Sprintf("pi:%08d-1234-4123-8123-123456789abc", i), &mark); err != nil {
-				t.Fatalf("mark %d: %v", i, err)
-			}
+	base := time.Date(2026, 11, 6, 9, 0, 0, 0, time.UTC)
+	stamp := func(i int) string { return base.Add(time.Duration(i) * time.Second).Format(time.RFC3339Nano) }
+	seed := turnMarks{SchemaVersion: 1, Marks: make(map[string]turnMark), Sections: make(map[string]agentSection)}
+	for i := 0; i < maxAgentSections; i++ {
+		seed.Sections[fmt.Sprintf("pi:%08d-4321-4123-8123-123456789abc", i)] = agentSection{Section: "quiet", At: stamp(i)}
+	}
+	// Prepare a readable file one mark short of the byte cap. Only the
+	// boundary-crossing write needs to exercise the read/change/sync path.
+	reply := strings.Repeat("<", 200)
+	for i := 0; i < maxTurnMarks; i++ {
+		key := fmt.Sprintf("pi:%08d-1234-4123-8123-123456789abc", i)
+		mark := turnMark{State: "not_now", At: stamp(i), ReplyID: reply}
+		seed.Marks[key] = mark
+		if len(encodeTurnMarks(seed)) <= maxTurnMarksSize {
+			continue
 		}
-		marks, err := readTurnMarks(home)
+		if len(encodeTurnMarks(turnMarks{SchemaVersion: 1, Marks: seed.Marks})) > maxTurnMarksSize {
+			t.Fatal("fixture would exceed the byte cap even without sections")
+		}
+		delete(seed.Marks, key)
+		home := t.TempDir()
+		if err := saveTurnMarks(home, seed); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := setTurnMark(home, key, &mark); err != nil {
+			t.Fatal(err)
+		}
+		got, err := readTurnMarks(home)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return len(marks.Marks)
-	}
-	plain := fill(t.TempDir())
-	home := t.TempDir()
-	for i := 0; i < maxAgentSections; i++ {
-		if _, _, err := setAgentSection(home, fmt.Sprintf("pi:%08d-4321-4123-8123-123456789abc", i), "quiet", time.Now()); err != nil {
-			t.Fatal(err)
+		seed.Marks[key] = mark
+		if !maps.Equal(got.Marks, seed.Marks) || len(got.Sections) >= len(seed.Sections) {
+			t.Fatalf("wanted all %d marks and fewer than %d sections, got %d marks and %d sections", len(seed.Marks), len(seed.Sections), len(got.Marks), len(got.Sections))
 		}
+		return
 	}
-	if got := fill(home); got != plain {
-		t.Fatalf("%d marks beside sections, %d without", got, plain)
-	}
+	t.Fatal("fixture reached the count cap before the byte cap")
 }
 
 // Pi starting a new turn of its own (a wake, say) supersedes the agent's
