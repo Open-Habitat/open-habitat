@@ -6,6 +6,8 @@ The archive starts a route transition and sends the write in the same turn. Reac
 
 The archive action now commits the departure before dispatching the write. App still owns the feedback, and refusal scope, persistence, dismissal and the test deadlines are unchanged. The new browser case samples the rendered view at dispatch and holds the 409 until the workspace is reached. It failed before the change (the workspace had not rendered at dispatch) and passed afterward, without relying on CPU load to establish the ordering.
 
+The 0.1.21 release candidate applies this archive change to `1dc7fb9a0` without taking the intervening branch changes. Both archive tests, including their transport diagnostics, are identical to the fixed main version. The focused results below do not replace the clean gate on that candidate.
+
 ## Verification
 
 - On the integration branch and separately on release candidate `1dc7fb9a0` with only the diagnostics and this patch applied, both cases in `archive-uncertain-refusal.spec.ts` passed 20 times each (40/40 on each tree). Both runs used six workers pinned to four CPUs and the locked Playwright 1.65.0 / Chromium 158. The original case still throttles the renderer 20× and checks the refusal within 15 seconds.
