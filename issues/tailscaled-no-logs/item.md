@@ -9,6 +9,7 @@ source_ref: taskfleet:01ma1s0ce3yzgyy6vkzwnne5q2/decision:tailscaled-no-logs
 originating_run: 01ma1s0ce3yzgyy6vkzwnne5q2
 originating_run_kind: technical-decision
 preparation: ready
+lane: tailscaled-no-logs
 ---
 
 # Always start Habitat-managed tailscaled with --no-logs-no-support

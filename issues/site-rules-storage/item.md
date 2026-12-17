@@ -9,6 +9,7 @@ source_ref: taskfleet:01ma1s0ce3yzgyy6vkzwnne5q2/decision:site-rules-storage
 originating_run: 01ma1s0ce3yzgyy6vkzwnne5q2
 originating_run_kind: technical-decision
 preparation: ready
+lane: site-rules
 ---
 
 # Publish versioned site rules from host apply without losing browser choices

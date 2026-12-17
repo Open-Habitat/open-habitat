@@ -10,6 +10,7 @@ originating_run: 01ma1s0ce3yzgyy6vkzwnne5q2
 originating_run_kind: technical-decision
 preparation: ready
 blocked_by: ['@site-rules-browser']
+lane: site-rules
 ---
 
 # Stop managed editor access and limit extension loading without removing files

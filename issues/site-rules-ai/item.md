@@ -10,6 +10,7 @@ originating_run: 01ma1s0ce3yzgyy6vkzwnne5q2
 originating_run_kind: technical-decision
 preparation: ready
 blocked_by: ['@site-rules-settings']
+lane: site-rules
 ---
 
 # Restrict AI routes and personal keys without stranding a site key or onboarding choice

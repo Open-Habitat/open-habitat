@@ -10,6 +10,7 @@ originating_run: 01ma1s0ce3yzgyy6vkzwnne5q2
 originating_run_kind: technical-decision
 preparation: ready
 blocked_by: ['@site-rules-mail']
+lane: site-rules
 ---
 
 # Offer Microsoft 365 at permitted registered levels even without a Full application

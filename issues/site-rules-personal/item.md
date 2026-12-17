@@ -10,6 +10,7 @@ originating_run: 01ma1s0ce3yzgyy6vkzwnne5q2
 originating_run_kind: technical-decision
 preparation: ready
 blocked_by: ['@site-rules-schedules']
+lane: site-rules
 ---
 
 # Explain paused capabilities in personal Settings and omit them from new choices
