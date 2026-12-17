@@ -103,3 +103,7 @@ Entra-specific points to settle in the stepwise decisions:
 2. Admission list stays in OIDC too. Without it every account in the organisation could sign in, guests included. Also check `tid` against the configured tenant so guest accounts from other tenants are refused unless admitted.
 3. Scopes. Sign-in needs only `openid` and `profile` (plus `email` if admission is by email). Keep the sign-in app separate from the Microsoft 365 integration app, so IT can consent to sign-in without mail or file permissions. Document this in the Entra setup guide.
 4. Moving an installation that already has people (local passkey or GitHub) to OIDC: ADR 0041 says the source cannot change once there are people. A bounded migration (each existing person links their OIDC identity once, confirming with their current method) would let a team start with passkeys and move later.
+
+### 2026-12-17T11:23:07Z · @conductor
+
+Correction (maintainer 17.12.2026): no administrator-selectable identity claim. Proposal for the stepwise decision: identity is issuer + sub, as the standard and the 29.11. decision say; exception: when the issuer is Microsoft Entra (login.microsoftonline.com/<tid>/v2.0) the identity is automatically tid + oid, because Entra's sub is per application while oid survives re-registration of the sign-in app and matches the Microsoft 365 integration.
