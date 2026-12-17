@@ -56,3 +56,7 @@ Round 2 ready: Taso on the production components (shell, rail, OfferCard/OfferAc
 ### 2026-12-17T10:34:58Z · @conductor
 
 Round 2: Jari chose 1 Valikko; round 3 makes everything else identical to production and riffs the menu for choosing people (17.12.2026).
+
+### 2026-12-17T10:35:25Z · @conductor
+
+Jari (17.12.2026): the card and panel header show a symbol of the current sharing level (Vain sinä / Valitut henkilöt / Kaikki palvelimella / Julkinen linkki) in place of today's lock/globe.
