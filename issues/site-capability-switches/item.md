@@ -38,3 +38,7 @@ Design the administrator's switches first, with a prototype; implement after a d
 ### 2026-12-17T08:01:45Z · @agent-nk3rmg
 
 Prototype round 2026-12-17-sivuston-kytkimet-nk3rmg: three directions on where the rules live and how a change takes effect — 1 Säännöt (one page, immediate per-row change with consequences inline), 2 Paikallaan (each switch beside its capability's setup, Rajoitukset summary), 3 Sääntöjoukko (named set edited as a draft with presets, one review). Recommendation: 1. Model and decisions 1–9 with recommendations in design.md; directions and assumed host facts in result.md.
+
+### 2026-12-17T10:03:01Z · @conductor
+
+Round 1: Jari chose Säännöt as the starting point; round 2 puts it in the real settings list and covers every capability the site can control, with an inventory (17.12.2026).

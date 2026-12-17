@@ -44,3 +44,7 @@ Design and prototype first; implementation only after a direction is chosen.
 ### 2026-12-17T08:00:55Z · @agent
 
 Design and prototype round 1 ready for review: design.md (model and six decisions with recommendations) and result.md. Round design-system/prototypes/rounds/2026-12-17-sisainen-jako-7ma4hd, three directions on one axis (where a share is made and received): 1 Taso (level control on the card, Tuotokset › Jaettu sinulle, approve or request changes on the version), 2 Lähetys (send with cover note and approval request, Saapuneet inbox), 3 Kirjanpito (people-first on the Tuotokset page, view-only). Recommendation: 1 Taso, with the gateway keeping the grant list as an ADR 0032 amendment.
+
+### 2026-12-17T10:00:13Z · @conductor
+
+Round 1: Jari chose direction Taso, but the round must be redone on the real card components; round 2 (17.12.2026).
