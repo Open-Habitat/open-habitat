@@ -115,23 +115,78 @@ test("@switcher-search Ctrl+K searches messages, expands, jumps to the hit and s
   await expect(page.getByTestId("switcher-empty")).toContainText("laskutus");
 });
 
-test("@switcher-search the rail's door opens a full-screen sheet on a phone", async ({
+test("@switcher-search Escape from the rail door returns to the composer and its caret", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  await page.goto(`/agents/${long}`);
-  await page.getByTestId("navigation-open").click();
+  await page
+    .getByRole("navigation")
+    .getByTestId("workspace-ordinary-dir")
+    .click();
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  const editor = page.getByTestId("message-input");
+  await editor.fill("draft text");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  await expect(editor).toBeFocused();
+
   await page.getByTestId("search-door").click();
-  const sheet = page.getByTestId("switcher");
-  await expect(sheet).toBeVisible();
-  const box = await sheet.boundingBox();
-  expect(box?.width).toBe(390);
-  await page.getByTestId("switcher-input").fill("tilikartta");
-  await page.getByTestId(`switcher-row-c-${long}`).click();
-  await expect(page.locator(".ah-search-target")).toContainText(
-    "Päivitä vielä tilikartta.",
-  );
+  const input = page.getByTestId("switcher-input");
+  await expect(input).toBeFocused();
+  await input.fill("kartta");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("switcher")).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("+");
+  await expect(editor).toHaveValue("d+raft text");
+});
+
+test("@switcher-search Escape goes back to the search door without another focus origin", async ({
+  page,
+}) => {
+  await signIn(page);
+  const door = page.getByTestId("search-door");
+  const input = page.getByTestId("switcher-input");
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  await expect(page.locator("body")).toBeFocused();
+  await door.click();
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(door).toBeFocused();
+
+  await door.press("Enter");
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(door).toBeFocused();
+});
+
+test.describe("phone", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("@switcher-search the rail's door opens a full-screen sheet on a phone", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.goto(`/agents/${long}`);
+    await page.getByTestId("navigation-open").tap();
+    const door = page.getByTestId("search-door");
+    await door.tap();
+    const sheet = page.getByTestId("switcher");
+    await expect(sheet).toBeVisible();
+    const box = await sheet.boundingBox();
+    expect(box?.width).toBe(390);
+    await page.getByTestId("switcher-input").fill("tilikartta");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(door).toBeFocused();
+
+    await door.press("Enter");
+    await page.getByTestId("switcher-input").fill("tilikartta");
+    await page.getByTestId(`switcher-row-c-${long}`).click();
+    await expect(page.locator(".ah-search-target")).toContainText(
+      "Päivitä vielä tilikartta.",
+    );
+  });
 });
 
 test("@switcher-search a hit in a browser conversation opens it at the message", async ({

@@ -38,13 +38,12 @@ export type RailPlaceId =
 
 /** The places' icons, in one place: an icon round for them waits for Jari,
  * and its choice is a change here. */
-export const PLACE_ICONS: Record<RailPlaceId | "search", IconName> = {
+export const PLACE_ICONS: Record<RailPlaceId, IconName> = {
   home: "home",
   shares: "outputs",
   schedules: "clock",
   browser: "browser",
   resources: "access",
-  search: "search",
 };
 
 /** One place at the top of the adaptive rail, as the app knows it now. */
@@ -211,21 +210,7 @@ export function RailPlaces({
         <div className="ah-places-icons">
           {places.map(place)}
           <span className="ah-place-slot">
-            <button
-              type="button"
-              className={`${controls.link} ${controls.home} ah-rail-home ah-place ah-place-icon`}
-              data-testid={tid("search-door")}
-              aria-label={`${search.label} (${search.keyHint})`}
-              title={
-                measure ? undefined : `${search.label} (${search.keyHint})`
-              }
-              aria-keyshortcuts="Meta+K Control+K /"
-              onClick={measure ? undefined : search.onOpen}
-            >
-              <span className="ah-place-mark">
-                <Icon name={PLACE_ICONS.search} />
-              </span>
-            </button>
+            <SearchDoor {...search} iconOnly measure={measure} />
           </span>
         </div>
       </div>
@@ -245,12 +230,7 @@ export function RailPlaces({
       ) : (
         places.map(place)
       )}
-      <SearchDoor
-        label={search.label}
-        keyHint={search.keyHint}
-        onOpen={measure ? () => {} : search.onOpen}
-        testId={measure ? null : "search-door"}
-      />
+      <SearchDoor {...search} measure={measure} />
     </div>
   );
 }

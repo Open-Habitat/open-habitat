@@ -217,8 +217,12 @@ test.describe("little content 1280 × 1080", () => {
     // search stays a press away.
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect(rail(page)).toHaveAttribute("data-step", "0");
+    const home = rail(page).getByTestId("home-link");
+    await home.focus();
     await rail(page).getByTestId("search-door").click();
-    await expect(page.getByTestId("switcher")).toBeVisible();
+    await expect(page.getByTestId("switcher-input")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(home).toBeFocused();
   });
 });
 
