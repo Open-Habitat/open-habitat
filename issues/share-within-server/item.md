@@ -64,3 +64,7 @@ Jari (17.12.2026): the card and panel header show a symbol of the current sharin
 ### 2026-12-17T10:57:05Z · @agent
 
 Round 3 (Valikko on the production ViewOfferCard/FileOfferCard/ViewHeader; only the level control and its menu are round-own) in design-system/prototypes/rounds/2026-12-17-sisainen-jako-3-wf9pbk/. Directions for choosing people: 1 Samassa (people section inline under the levels, immediate with Kumoa), 2 Toinen askel (second step with chip field and ticks, applies on Jaa/Tallenna), 3 Haku ensin (name field and frequent collaborators first, levels as Segmented at the foot, immediate). Recommendation: 1 Samassa; direction 2's chip field only if owners share with many at a time. Details and questions in result.md.
+
+### 2026-12-17T11:28:49Z · @conductor
+
+Round 3: Jari chose 2 Toinen askel. Fix the popover jumping between steps and the level icon's alignment in the card's bottom row; round 4 riffs the second step (17.12.2026).
