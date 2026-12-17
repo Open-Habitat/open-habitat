@@ -97,7 +97,7 @@ func parseTeam(raw string) (org, slug string, ok bool) {
 // before ensure. unavailable reports that GitHub did not answer for some
 // team. ok is false when the broker's answer is missing: a member record
 // from an earlier sign-in could then admit without this sign-in's answer,
-// so the sign-in must stop. A definite refusal (the switch is off, the
+// so the sign-in must stop. A definite refusal (for example, the member
 // records are full) recorded nothing and leaves admission to ensure.
 func (a *Auth) signInTeams(ctx context.Context, attempt, id, login, token string) (unavailable, ok bool) {
 	broker, isTeam := a.teamBroker()

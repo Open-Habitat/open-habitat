@@ -881,8 +881,10 @@ approve `host apply` as for individual admission. Use an empty
 runtime admission off does not withdraw existing runtime admissions: review
 and remove any unwanted entries in Settings › Käyttäjät ja pääsy. Removal of
 a declared team must go through `site.json` and `host apply`; a bound person
-who loses their last source through that apply loses sessions and Open Habitat
-listeners, not their account or files.
+whom the apply makes no longer admitted loses sessions and Open Habitat
+listeners, not their account or files. If a prior sign-in already found that
+person had left the team or could not confirm their membership, the apply
+does not end an older session: it revokes only people it stops admitting.
 
 When runtime admission is on, a browser administrator can also add
 `organisation/team` in Settings › Käyttäjät ja pääsy. Both kinds appear in

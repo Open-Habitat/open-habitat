@@ -57,7 +57,7 @@ func TestDeclaredTeamAdmissionWithRuntimeOff(t *testing.T) {
 	if r := handle(w, "ensure", "80", "outsider"); r.Failure != Denied {
 		t.Fatal(r)
 	}
-	for _, person := range []struct{ id, login string }{{"61", "member"}, {"64", "both"}} {
+	for _, person := range []struct{ id, login string }{{"61", "member"}, {"64", "both"}, {"65", "unconfirmed"}} {
 		row := accessRow(t, signInTeams(w, person.id, person.login, obs("active", "900"), other))
 		if !slices.Equal(row.Teams, []string{"900"}) || handle(w, "ensure", person.id, person.login).Route == nil {
 			t.Fatal(row)
@@ -71,6 +71,11 @@ func TestDeclaredTeamAdmissionWithRuntimeOff(t *testing.T) {
 		t.Fatal(r)
 	}
 
+	// A person whose admission already ended at a prior sign-in is not
+	// dropped by this publication; it does not retroactively revoke them.
+	if r := accessRow(t, signInTeams(w, "65", "unconfirmed", obs("unknown", "900"), other)); r.State != StateUnconfirmed {
+		t.Fatal(r)
+	}
 	before, drop, err := previewAdmission(ctx, w.Dir, w.owner, ids, nil, false, nil)
 	if err != nil || !slices.Equal(drop, []string{"61"}) {
 		t.Fatalf("revocation preview: %v %v", drop, err)
@@ -87,7 +92,7 @@ func TestDeclaredTeamAdmissionWithRuntimeOff(t *testing.T) {
 	if _, err = publishAdmission(ctx, w.Dir, w.owner, before.Token, ids, nil, false); err != nil {
 		t.Fatal(err)
 	}
-	if a := allowState(t, w.Dir); !slices.Equal(a.Revoked, []string{"61"}) || a.member("61") != nil || !a.admits("64") || !a.admits("70") {
+	if a := allowState(t, w.Dir); !slices.Equal(a.Revoked, []string{"61"}) || a.member("61") != nil || a.member("65") != nil || a.admits("65") || !a.admits("64") || !a.admits("70") {
 		t.Fatalf("wrong sources after removal: %+v", a)
 	}
 }
