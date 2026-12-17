@@ -14,8 +14,25 @@ async function hostDown(page: Page, snapshot: (route: Route) => unknown) {
   await page.route("**/api/v1/snapshot", snapshot);
 }
 async function hostUp(page: Page) {
-  await page.unroute("**/api/v1/events*");
+  // Reopening the stream can trigger a snapshot read immediately.
   await page.unroute("**/api/v1/snapshot");
+  await page.unroute("**/api/v1/events*");
+}
+
+function waitForLiveStream(page: Page) {
+  return page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/v1/events" &&
+      response.request().resourceType() === "eventsource" &&
+      response.ok(),
+  );
+}
+
+async function restoreHostAndWaitForRecovery(page: Page) {
+  // Once reads are restored, the journal can reconnect and dismiss Retry
+  // before a click. Observe automatic recovery instead of competing with it.
+  await Promise.all([waitForLiveStream(page), hostUp(page)]);
+  await expect(page.getByTestId("connection-interrupted")).toHaveCount(0);
 }
 
 // With the host unreachable, a message is not written to it: the send takes
@@ -51,6 +68,7 @@ test("@resilience failed reads recover in place without claiming an empty catalo
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   await expect(page.getByRole("navigation")).toBeVisible();
+  const documentStart = await page.evaluate(() => performance.timeOrigin);
   await hostDown(page, (route) =>
     route.fulfill({
       status: 200,
@@ -71,8 +89,8 @@ test("@resilience failed reads recover in place without claiming an empty catalo
         'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
       ),
   ).toBeVisible();
-  await hostUp(page);
-  await page.getByTestId("connection-retry").click();
+  await restoreHostAndWaitForRecovery(page);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
   await expect(
     page
       .getByRole("navigation")
@@ -142,7 +160,7 @@ test("@resilience native discovery error retains previously verified content", a
   await expect(workspace).toBeVisible();
 });
 
-test("@resilience verified session retains workspaces during a host outage, disables writes and retries", async ({
+test("@resilience verified session retains workspaces when Retry fails and the host later recovers", async ({
   page,
 }) => {
   await page.request.get("/fixture/scenario?value=ready");
@@ -172,15 +190,14 @@ test("@resilience verified session retains workspaces during a host outage, disa
         'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
       ),
   ).toBeVisible();
-  await hostUp(page);
-  await page.getByTestId("connection-retry").click();
-  await expect(
-    page.locator(
-      '[data-testid^="connection-"][data-state][data-state="stale"]',
-    ),
-  ).toHaveCount(0);
-  // A stopped host drops the transport rather than returning a 5xx.
-  await hostDown(page, (route) => route.abort());
+  await restoreHostAndWaitForRecovery(page);
+  // The host may drop the transport rather than returning a 5xx.
+  let respondWith503 = false;
+  await hostDown(page, (route) =>
+    respondWith503
+      ? route.fulfill({ status: 503, body: "daemon stopped" })
+      : route.abort(),
+  );
   await page.getByTestId("snapshot-refresh").click();
   await expect(
     page.locator(
@@ -194,11 +211,17 @@ test("@resilience verified session retains workspaces during a host outage, disa
         'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
       ),
   ).toBeVisible();
-  await hostUp(page);
-  await hostDown(page, (route) =>
-    route.fulfill({ status: 503, body: "daemon stopped" }),
-  );
-  await page.getByTestId("connection-retry").click();
+  // Retry while the outage is still in effect, with no window to recover
+  // automatically between switching failure modes and pressing the button.
+  respondWith503 = true;
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/snapshot" &&
+        response.status() === 503,
+    ),
+    page.getByTestId("connection-retry").click(),
+  ]);
   await expect(
     page.locator(
       '[data-testid^="connection-"][data-state][data-state="stale"]',
@@ -211,14 +234,35 @@ test("@resilience verified session retains workspaces during a host outage, disa
         'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
       ),
   ).toBeVisible();
-  await hostUp(page);
-  await page.request.get("/fixture/scenario?value=delay");
-  await page.getByTestId("connection-retry").click();
-  await expect(
-    page.locator(
-      '[data-testid^="connection-"][data-state][data-state="stale"]',
+  // Hold a real snapshot to model a slow recovery without changing the
+  // fixture scenario (the `delay` scenario does not serve the event stream).
+  const snapshotHold = "/fixture/snapshot-hold";
+  expect((await page.request.get(`${snapshotHold}?action=arm`)).status()).toBe(
+    204,
+  );
+  await Promise.all([
+    waitForLiveStream(page),
+    (async () => {
+      await hostUp(page);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    })(),
+  ]);
+  await expect
+    .poll(async () => {
+      const reply = await page.request.get(snapshotHold);
+      return (await reply.json()).held;
+    })
+    .toBe(true);
+  const [, released] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/snapshot" &&
+        response.ok(),
     ),
-  ).toHaveCount(0);
+    page.request.get(`${snapshotHold}?action=release`),
+  ]);
+  expect(released.status()).toBe(204);
+  await expect(page.getByTestId("connection-interrupted")).toHaveCount(0);
   await expect(
     page
       .getByRole("navigation")
@@ -291,13 +335,7 @@ test("@resilience populated native history remains readable during outage", asyn
     ),
   ).toBeVisible();
   await expect(page.locator("main")).toContainText("Synteettinen viesti 0");
-  await hostUp(page);
-  await page.getByTestId("connection-retry").click();
-  await expect(
-    page.locator(
-      '[data-testid^="connection-"][data-state][data-state="stale"]',
-    ),
-  ).toHaveCount(0);
+  await restoreHostAndWaitForRecovery(page);
 });
 
 test("@resilience active conversation stays readable and blocks writes during snapshot outage", async ({
@@ -373,13 +411,7 @@ test("@resilience active conversation stays readable and blocks writes during sn
   await page.screenshot({
     path: "test-results/evidence/stale-conversation.png",
   });
-  await hostUp(page);
-  await page.getByTestId("connection-retry").click();
-  await expect(
-    page.locator(
-      '[data-testid^="connection-"][data-state][data-state="stale"]',
-    ),
-  ).toHaveCount(0);
+  await restoreHostAndWaitForRecovery(page);
 });
 
 test("@resilience working composer has one outage warning and the send stays in the field row", async ({
