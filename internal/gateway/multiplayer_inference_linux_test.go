@@ -46,9 +46,13 @@ func TestMultiplayerAdmitsPeerOnEachRequest(t *testing.T) {
 		},
 	}}
 	defer client.CloseIdleConnections()
-	check := func(status int) *net.UnixConn {
+	check := func(method, path, body string, status int) *net.UnixConn {
 		t.Helper()
-		res, err := client.Get("http://unix/models")
+		req, err := http.NewRequestWithContext(t.Context(), method, "http://unix"+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := client.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,9 +71,10 @@ func TestMultiplayerAdmitsPeerOnEachRequest(t *testing.T) {
 			return nil
 		}
 	}
-	peer := check(http.StatusOK)
+	peer := check("GET", "/models", "", http.StatusOK)
 	allowed.Store(false)
-	if peer != check(http.StatusNotFound) {
+	// Use a malformed inference body so a broken gate cannot contact a provider.
+	if peer != check("POST", "/v1/responses", "{", http.StatusNotFound) {
 		t.Fatal("test did not reuse the admitted connection")
 	}
 }
