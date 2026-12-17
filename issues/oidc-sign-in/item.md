@@ -92,6 +92,10 @@ Jari 29.11.2026 (2): do not start with an ADR or a formal split into many issues
 
 (via conductor) Prevent duplicate Habitat accounts for the same verified email address within an installation. An email collision on an as-yet-unlinked login must not create another account. The same already-linked company account continues to open the existing Habitat account; there are no special role accounts. How to link a new login to the existing account is still a separate decision; no automatic linking rule or implementation approved here.
 
+### 2026-12-17T12:05:16Z · @jari
+
+(via conductor) Who may sign in with OIDC: anyone inside the configured organisation, without an email admission list. For Entra the token's tenant (tid) must be the configured tenant. Conductor's working assumption, to confirm at implementation review: guest accounts invited into the tenant from elsewhere are not admitted by default. Items 1, 3 and 4 of the 17.12. proposal and the Entra test app are still open.
+
 ## Comments
 
 ### 2026-12-17T11:15:32Z · @conductor
