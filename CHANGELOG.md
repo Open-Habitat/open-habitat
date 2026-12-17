@@ -29,6 +29,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- Workers can merge their changes without blocking on unrelated uncommitted edits. If a worker times out during startup, Taskfleet 0.28.1 reports what it left behind and whether it is safe to retry.
 - Typing stays responsive in long conversations, including during a streamed reply. Keystrokes no longer redraw settled messages or trigger unnecessary layout work across the conversation.
 - Each conversation remembers its own side panel instead of inheriting the last panel from another conversation. The remembered panel no longer hides a context page you open on a phone or the warning shown when an editor's workspace is temporarily unavailable.
 - File-picker results in the message field stay in place as previews load.

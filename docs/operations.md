@@ -1749,7 +1749,7 @@ each person's native stores. No install or login step downloads Pi or shares a
 provider key. An unmet Ubuntu minimum or non-Ubuntu archive mismatch is a typed qualification failure, not
 permission to downgrade a customer security update or install apt holds.
 
-Every installation's core runtime also carries **Taskfleet 0.28.0**, the
+Every installation's core runtime also carries **Taskfleet 0.28.1**, the
 **workmux 0.1.278** it creates worktrees with, Taskfleet's bundled Pi skills
 and a `pi` launcher, in `/opt/open-habitat/core/agent-bin` and
 `/opt/open-habitat/core/taskfleet/skills`. Install and upgrade bring them like
@@ -1775,13 +1775,15 @@ lingering keeps available. `host check` names it as `runtime.taskfleet`:
 `taskfleet_runtime_drift` when they are not. Git and tmux are Ubuntu
 requirements of the core runtime.
 
-Before upgrading to Taskfleet 0.28.0 (state schema 3), drain older Taskfleet
-supervisors and their tmux servers. Taskfleet 0.28.0 reads older run records,
-but older supervisors must stop writing before the upgrade. `host upgrade`
-preserves native workers; it does not enforce this drain. Keep Taskfleet
-launches and resident resumes paused until the switch is complete, and do
-not let an older binary write to the same state afterward. The same rule
-applies when crossing the 0.27.0 state-schema change. Check `taskfleet version`
+Upgrading from Taskfleet 0.28.0 to 0.28.1 does not change the state schema
+and needs no migration or supervisor drain. If upgrading from a version
+before 0.28.0, drain older Taskfleet supervisors and their tmux servers
+before switching to state schema 3. Taskfleet reads older run records, but
+older supervisors must stop writing before the upgrade. `host upgrade`
+preserves native workers; it does not enforce this drain. Across a state-schema
+change, keep Taskfleet launches and resident resumes paused until the switch is
+complete, and do not let an older binary write to the same state afterward.
+Check `taskfleet version`
 from a new Habitat terminal after upgrading. Habitat does not replace a
 personal binary earlier on `PATH`. Use 0.28.0 or newer: 0.27.0 understands
 the resolver but rejects structured refusals as resolver errors, and earlier

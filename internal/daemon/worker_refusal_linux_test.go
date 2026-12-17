@@ -37,7 +37,7 @@ func TestSpinoffModelRefusalsDoNotCreateWorkerRowsOrEscapeTheirConversation(t *t
 		row(externalID, parent.id, `"status":"failed","model_refusal":`+strings.Replace(refusal, sentence, "personal resolver error", 1)),
 	}, ",") + `]}}`
 	bin := filepath.Join(cfg.Home, ".local", "bin", "taskfleet")
-	workerTestFile(t, bin, "#!/bin/sh\ncase \"$1 $2\" in 'version --output') printf '%s' '{\"schema_version\":1,\"data\":{\"version\":\"0.28.0\"}}';; 'run list') printf '%s' '"+list+"';; *) exit 1;; esac\n", 0700)
+	workerTestFile(t, bin, "#!/bin/sh\ncase \"$1 $2\" in 'version --output') printf '%s' '{\"schema_version\":1,\"data\":{\"version\":\"0.28.1\"}}';; 'run list') printf '%s' '"+list+"';; *) exit 1;; esac\n", 0700)
 	h := historyHandlerWithReader(cfg, func(*http.Request) bool { return true }, func(transport.Config) ([]nativeSession, error) { return []nativeSession{parent}, nil })
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+parent.id+"/spinoffs", nil))
