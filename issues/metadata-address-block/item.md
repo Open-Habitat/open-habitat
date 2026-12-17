@@ -3,44 +3,26 @@ created: 2026-12-17
 updated: 2026-12-17
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: high
 preparation: ready
 lane: metadata-address-block
 ---
 
-# Block the cloud metadata address for people's processes
+# Block cloud metadata from bound users’ systemd slices
 
 _Source: review_
 
 ## Description
 
-Processes run by a person (their agent, Taskfleet workers, the terminal, the server browser, the editor) can reach the cloud provider's instance metadata service. On a cloud server that address can hand out the machine's instance credentials, which belong to the operator, not to the people using the server.
-
-## Proposed change
-
-The broker writes, for every admitted person, a drop-in for their `user-<uid>.slice` at the same time as the existing daemon slice drop-in (`internal/provision/slice_linux.go`):
-
-```
-[Slice]
-IPAddressDeny=169.254.169.254/32 fd00:ec2::254/128 fd20:ce::254/128
-```
-
-Details to get right:
-- DNS on clouds that answer DNS at the metadata address (e.g. GCP): people's processes must resolve through the host's systemd-resolved stub (127.0.0.53), so resolved queries upstream from outside the slice. Verify on the supported images and in rootless containers. No `IPAddressAllow` exception for the metadata address.
-- `host check` must not trust configuration alone (systemd's BPF firewall is best-effort): report installed, loaded, verified effective, and unsupported as distinct states.
-- An `IPAddressAllow` in a parent slice or in `user@<uid>.service` overrides the deny (allow wins); check for it.
-- Do not apply the daemon drop-in directory's exclusivity rule to `user-<uid>.slice.d`; administrator files there stay.
-- Lifecycle: crash recovery checks both drop-ins; removal deletes the slice drop-in and reloads before the UID can be reused; `--keep-account` withdrawal keeps the block.
-- The server browser's `read_page`: find where the fetch runs; if it runs in a shared helper outside the person's slice, that helper needs the same block.
-- Documentation: system cron and at run outside the person's slice (known limitation); operators should not give the machine a cloud role that people must not use.
+Cloud metadata services may expose instance credentials that belong to the operator. Restrict connections from the systemd user slices of bound people, including the daemon and the workloads it launches. This is not a boundary around all processes running as an account. System cron, `at`, and services, proxies or sockets outside the slice are not covered. Do not attach a cloud role whose credentials people must not use.
 
 ## Acceptance Criteria
 
-- [ ] Drop-in written, reloaded and removed with the person's lifecycle; crash recovery restores it.
-- [ ] Tests: daemon, user manager and session scope; IPv4 and IPv6; an already running service after reload.
-- [ ] Regression test that iron's default deny covers all three metadata addresses (the current test passes with IPv4 alone).
-- [ ] `host check` distinguishes installed / loaded / verified / unsupported, and detects an overriding `IPAddressAllow`.
-- [ ] DNS works on supported images including a GCP-style setup.
-- [ ] `read_page` path covered.
-- [ ] Docs updated (limits: system cron/at; no cloud role for the machine).
+- [x] The broker writes the three-address policy alongside daemon placement, reconciles both after interrupted reload, preserves administrator drop-ins, and reloads after removing the policy before releasing the UID. `--keep-account` leaves the policy in place.
+- [x] On real systemd, daemon, user manager and system-managed session scopes block IPv4 and both IPv6 endpoints; running workloads and connections are covered after reload.
+- [x] The pinned iron default denies all three metadata addresses, with a working synthetic control for each.
+- [x] `host check` distinguishes policy on disk and in PID 1 from BPF attachment, detects overlapping allows, and distinguishes unsupported from unverified. It does not claim packet-level verification; the disposable VM test supplies that evidence.
+- [x] On supported Ubuntu, the host DNS stub retains DNS access when the upstream resolver is at the blocked IP, including from a rootless container configured to use a reachable host stub.
+- [x] The pinned `read_page` network helper runs under the person's protected slice, rather than a shared fetch service, and is covered by the VM traffic test.
+- [x] Operators are told about out-of-slice workloads and not to give the machine a cloud role that people must not use.
