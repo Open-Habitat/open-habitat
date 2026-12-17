@@ -46,3 +46,7 @@ Round 1: Jari chose Säännöt as the starting point; round 2 puts it in the rea
 ### 2026-12-17T10:15:58Z · @agent
 
 Round 2 2026-12-17-saannot-2-yqhcrj: inventory of 36 controllable capabilities in inventory.md (31 missed by round 1); Säännöt mounted in the real Palvelimen ylläpito list with all of them. Directions on grouping and limit display: 1 Aiheittain (by subject, value + Muuta opens the ladder), 2 Toimijoittain (by who acts, full ladder as a segmented choice in the row), 3 Sivuittain (by the person's own settings page, status chip + dropdown, summary and filter). Recommendation: 1 with 3's summary and filter. Details and questions in result.md.
+
+### 2026-12-17T10:33:14Z · @conductor
+
+Round 2: Jari chose direction 2, Toimijoittain (17.12.2026). Next: ADR and implementation issues.
