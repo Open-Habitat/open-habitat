@@ -414,7 +414,11 @@ export const parts: Record<CardId, Part> = {
   A03: { kind: "info", sel: '[data-testid="goal-chip-open"]' },
   A04: { kind: "once", sel: '[data-testid="goal-chip-remove"]' },
   A05: { kind: "menu", sel: '[data-testid="composer-model-picker"]' },
-  AM01: { kind: "panel", sel: '[data-testid="agent-sent-toggle"]', opens: true },
+  AM01: {
+    kind: "panel",
+    sel: '[data-testid="agent-sent-toggle"]',
+    opens: true,
+  },
   AM02: { kind: "nav", sel: 'a[data-testid="agent-sent-peer"]', opens: true },
   AM03: {
     kind: "nav",
