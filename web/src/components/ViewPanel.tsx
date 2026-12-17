@@ -137,6 +137,7 @@ function RecoverableViewFrame({
  * (publish, own tab, download) are the same row its card carries. */
 export function ViewHeader({
   kind = "view",
+  mark,
   title,
   facts,
   expanded,
@@ -147,6 +148,7 @@ export function ViewHeader({
   onClose,
 }: {
   kind?: OfferKind;
+  mark?: ReactNode;
   title: string;
   /** Kind, size and who sees it, under the title. */
   facts?: ReactNode;
@@ -162,7 +164,7 @@ export function ViewHeader({
       className="ah-editor-header ah-offer-pane-head"
       data-testid="view-header"
     >
-      <OfferMark kind={kind} size="s" />
+      {mark ?? <OfferMark kind={kind} size="s" />}
       <span className="ah-offer-pane-title">
         <h2 ref={titleRef} tabIndex={-1} className="ah-view-title">
           {title}

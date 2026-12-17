@@ -199,11 +199,6 @@ export function railNow({
       current?.reply_wait !== undefined &&
       (current.reply_wait === "pending" ||
         replyAheadOfSnapshot(metadata, current, snapshot.event_cursor));
-    const attention =
-      replyCanClaimTurn &&
-      facts.attention === "new" &&
-      !agentHeld &&
-      !checkingWaits;
     // Raise and Ei nyt: the person's own mark, kept by their
     // daemon, decides with the replies. Opening a reply no longer answers
     // it; it waits, read, until the person replies or says Ei nyt, which
@@ -212,14 +207,36 @@ export function railNow({
     // the conversation shows it in Käynnissä meanwhile.
     const mark = (current ?? a).turn_mark;
     const dismissed = mark?.state === "not_now" && mark.reply_id === reply?.id;
+    const questions = (current ?? a).open_questions ?? [];
+    const questionSetAside =
+      mark?.state === "not_now" &&
+      questions.length > 0 &&
+      questions.every((q) => Date.parse(q.opened_at) <= Date.parse(mark.at));
+    const openQuestion =
+      questions.length > 0 && !questionSetAside && choice !== "quiet";
+    // A routine reply while the same question waits is not a second ask.
+    // A separate result can still claim the turn through explicit yours.
+    const replyAllowed = questions.length === 0 || choice === "yours";
+    const attention =
+      replyAllowed &&
+      replyCanClaimTurn &&
+      facts.attention === "new" &&
+      !agentHeld &&
+      !checkingWaits;
     const raised =
       mark?.state === "raised" &&
-      !checkingWaits &&
-      (!live || defaultHeld) &&
-      !(reply && !defaultHeld && Date.parse(reply.at) > Date.parse(mark.at));
+      (questions.length > 0 ||
+        (!checkingWaits &&
+          (!live || defaultHeld) &&
+          !(
+            reply &&
+            !defaultHeld &&
+            Date.parse(reply.at) > Date.parse(mark.at)
+          )));
     // Read means a reply the snapshot still names: a stale entry of a reply
     // that is gone (its turn was cut, say) does not wait.
     const read =
+      replyAllowed &&
       replyCanClaimTurn &&
       !!reply &&
       facts.attention === "seen" &&
@@ -251,6 +268,7 @@ export function railNow({
       (attention && !dismissed) ||
       read ||
       raised ||
+      openQuestion ||
       unanswered ||
       (!live &&
         !dismissed &&
@@ -380,7 +398,7 @@ export function railNow({
             };
           })()
         : undefined,
-      question: !attention && facts.pendingQuestion,
+      question: !attention && (facts.pendingQuestion || openQuestion),
       activity: presentation.activity,
       activityLabel: state,
       activityShortLabel: presentation.activityShortLabel,
@@ -398,14 +416,19 @@ export function railNow({
           ? `reply:${reply?.id ?? ""}`
           : facts.pendingQuestion && observed.running && turn
             ? "question"
-            : undefined,
+            : openQuestion && !raised
+              ? "open-question"
+              : undefined,
       // Ei nyt said on another device answers a reply this one has not shown.
       attentionLabel:
         attention && !dismissed ? presentation.attentionLabel : undefined,
       turnMark: raised ? "raised" : read ? "read" : undefined,
       turnAction: raised
         ? "lower"
-        : isQuiet || ((defaultHeld || runningHeld) && !turn && !checkingWaits)
+        : isQuiet ||
+            ((defaultHeld || runningHeld || questionSetAside) &&
+              !turn &&
+              !checkingWaits)
           ? "raise"
           : turn && !facts.pendingQuestion
             ? "not_now"
@@ -423,8 +446,10 @@ export function railNow({
           : undefined,
       processCount: processCount || undefined,
       askKind: markAsk(
-        !attention && facts.pendingQuestion,
-        questionKind(a.pending_question ?? turnStatus?.pending_question),
+        !attention && (facts.pendingQuestion || openQuestion),
+        facts.pendingQuestion
+          ? questionKind(a.pending_question ?? turnStatus?.pending_question)
+          : "question",
       ),
       spinoffWaited:
         phase !== "stale" &&

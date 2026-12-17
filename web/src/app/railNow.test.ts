@@ -74,6 +74,57 @@ function run(
 }
 const ids = (rows: { agentId: string }[]) => rows.map((r) => r.agentId);
 
+describe("recorded open questions", () => {
+  const id = "conductor";
+  const opened_at = "2026-12-17T10:00:00Z";
+  const markedAt = "2026-12-17T10:01:00Z";
+  const later = "2026-12-17T10:02:00Z";
+  const question = { entry_key: "q1", text: "Which date?", opened_at };
+  const row = agent(id, {
+    process: "daemon_managed_live",
+    run_active: true,
+    spinoffs_working: 2,
+    open_questions: [question],
+  });
+  it("keeps your turn during work and routine reports without a fresh sound key", () => {
+    const first = run([row]).yours[0];
+    const progress = run(
+      [{ ...row, run_active: false, last_reply: { id: "r1", at: later } }],
+      {
+        attention: [[id, "new"]],
+      },
+    ).yours[0];
+    expect(first.question).toBe(true);
+    expect(progress.readyKey).toBe(first.readyKey);
+    expect(progress.spinoffWorking).toBe(true);
+    expect(progress.attentionLabel).toBeUndefined();
+  });
+  it("keeps the same question aside across new reply IDs, but lets a new question rise", () => {
+    const dismissed: Agent = {
+      ...row,
+      run_active: false,
+      last_reply: { id: "r2", at: later },
+      turn_mark: { state: "not_now", at: markedAt, reply_id: "r1" },
+    };
+    expect(ids(run([dismissed], { attention: [[id, "new"]] }).running)).toEqual(
+      [id],
+    );
+    expect(
+      ids(
+        run([
+          {
+            ...dismissed,
+            open_questions: [
+              question,
+              { ...question, entry_key: "q2", opened_at: later },
+            ],
+          },
+        ]).yours,
+      ),
+    ).toEqual([id]);
+  });
+});
+
 describe("rail Nyt groups", () => {
   it.each([
     ["nothing live", { process: "confirmed_exited" }],

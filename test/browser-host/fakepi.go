@@ -838,6 +838,14 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		s.permissionTurn(prompt, run, emit)
 		return
 	}
+	if prompt == "Fixture: open two questions" {
+		for _, data := range []map[string]any{
+			{"schema_version": 1, "action": "open", "text": "Which day should we meet?", "options": []string{"Tuesday", "Wednesday"}},
+			{"schema_version": 1, "action": "open", "text": "What budget should we use?"},
+		} {
+			s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": data})
+		}
+	}
 	// Recorded with Pi 1.3.0 / bridge 0.9.3 and disposable invalid credentials:
 	// the bridge keeps the provider text, but marks the message as an error.
 	// /fixture/ai-refused: Claude refuses every prompt until a sign-in.

@@ -55,7 +55,8 @@ type interruptedProcess struct {
 // what the agent has already been told: the same facts process-extension.mjs
 // (branchFacts) reads from Pi's own branch when Pi starts.
 type branchScan struct {
-	open []branchProcess
+	open      []branchProcess
+	questions []openQuestion
 	// runs holds the `run_id:state` keys of the Taskfleet runs earlier
 	// catch-ups reported.
 	runs map[string]bool
@@ -142,6 +143,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		refused      bool // the provider refused the sign-in
 		works        bool // the provider answered (an answer or a tool call)
 		silent       silentNative
+		question     *questionChange
 	}
 	facts := []fact{}
 	parents := map[string]string{}
@@ -174,6 +176,15 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		if json.Unmarshal(line, &entry) == nil {
 			entry.Raw = line
 			f.silent = silentFact(entry)
+			if e.CustomType == openQuestionType {
+				if change, ok := readQuestionChange(entry); ok {
+					f.question = &change
+				}
+			} else if e.Message != nil && e.Message.Role == "user" && bytes.Contains(entry.Message, []byte("reply-to entry=")) {
+				if key := quotedQuestionAnswer(entry.Message); key != "" {
+					f.question = &questionChange{Action: "close", openQuestion: openQuestion{EntryKey: key}}
+				}
+			}
 		}
 		if e.Type == "custom_message" && e.CustomType == participantMessageType {
 			f.message, f.open, f.person = true, true, true
@@ -321,6 +332,9 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 	for _, f := range facts {
 		if !active[f.id] {
 			continue
+		}
+		if f.question != nil {
+			scan.questions = applyQuestionChange(scan.questions, *f.question)
 		}
 		if silent.next(f.silent) {
 			initialTurnClosed = true

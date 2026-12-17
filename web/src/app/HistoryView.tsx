@@ -63,10 +63,11 @@ import { SessionSettingsRow } from "../components/SessionSettingsRow";
 import { SkillInvocation } from "../components/SkillInvocation";
 import { UpgradeNoticeLine } from "../components/UpgradeNotice";
 import { WaitReminderMarker } from "../components/WaitReminder";
-import { formatDate, liveText } from "../i18n";
+import { formatDate, liveText, useText } from "../i18n";
 import { historyViewText } from "../text/historyView";
 import { largeContentText } from "../text/largeContent";
 import { modelsText } from "../text/models";
+import { openQuestionsText } from "../text/openQuestions";
 import { schedulesText } from "../text/schedules";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
 import { agentTitle } from "./agentTitle";
@@ -954,6 +955,15 @@ export function Entry({
   revision?: string;
 }) {
   const chooseRewind = useContext(ChooseRewindContext);
+  const questions = useText(openQuestionsText);
+  if (entry.entry_type === "open_question") {
+    return (
+      <aside className="ah-pi-extension" role="note">
+        <span>{questions.asked}</span>
+        <p>{entry.content.text}</p>
+      </aside>
+    );
+  }
   if (entry.notice) return <NoticeEntry notice={entry.notice} />;
   if (entry.restart)
     return (

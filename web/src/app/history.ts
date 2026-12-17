@@ -138,7 +138,8 @@ export interface HistoryEntry {
     | "label"
     | "compaction"
     | "branch_summary"
-    | "context_edit";
+    | "context_edit"
+    | "open_question";
   truncated_blocks?: boolean;
   native_revision?: string;
 }

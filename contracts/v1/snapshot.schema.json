@@ -760,6 +760,26 @@
             "unknown"
           ]
         },
+        "open_questions": {
+          "description": "Non-blocking owner questions on the active native branch. Pi's live dialog is separate.",
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["entry_key", "opened_at", "text"],
+            "properties": {
+              "entry_key": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+              "opened_at": {"$ref": "common.schema.json#/$defs/timestamp"},
+              "text": {"type": "string", "minLength": 1, "maxLength": 480},
+              "options": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {"type": "string", "minLength": 1, "maxLength": 160}
+              }
+            }
+          }
+        },
         "pending_question": {
           "oneOf": [
             {

@@ -26,6 +26,7 @@ import {
 } from "../components/FileOffer";
 import { GuidePanel } from "../components/GuidePanel";
 import { Icon } from "../components/Icon";
+import { isImeKey } from "../components/ime";
 import { OfferActions, OfferSeen } from "../components/OfferCard";
 import { OfferPanel } from "../components/OfferPanel";
 import { OfferReplyButton } from "../components/ReplyQuote";
@@ -37,10 +38,16 @@ import {
   viewDownload,
   viewFacts,
 } from "../components/ViewOffer";
-import { panelComposer, ViewPanel, ViewSplit } from "../components/ViewPanel";
+import {
+  panelComposer,
+  ViewHeader,
+  ViewPanel,
+  ViewSplit,
+} from "../components/ViewPanel";
 import { useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { guideText } from "../text/guide";
+import { openQuestionsText } from "../text/openQuestions";
 import { viewPanelText } from "../text/viewPanel";
 import { readCommands, type StartGoal } from "./composerReads";
 import {
@@ -179,7 +186,17 @@ type Resident =
   | Opened
   | { kind: "editor" }
   | { kind: "guide"; owner: string; guide: Guide }
-  | { kind: "browser"; mode: SheetMode };
+  | { kind: "browser"; mode: SheetMode }
+  | { kind: "questions"; opener: HTMLElement | null };
+
+const QuestionsSlotContext = createContext<{
+  host: HTMLElement | null;
+  active: boolean;
+  toggle: (opener: HTMLElement) => void;
+  close: () => void;
+  revealConversation: () => void;
+} | null>(null);
+export const useQuestionsSlot = () => useContext(QuestionsSlotContext);
 
 type EditorSlot = {
   scope?: string;
@@ -213,6 +230,7 @@ function selectionOf(resident?: Resident): PanelSelection | undefined {
       return { kind: "file", id: resident.offer.offer_id, path: resident.path };
     case "editor":
     case "browser":
+    case "questions":
       return { kind: resident.kind };
     case "guide":
       return { kind: "guide", title: resident.guide.goal.title };
@@ -261,12 +279,15 @@ export function ViewHost({
   csrf,
   scope,
   contextPage,
+  questionsAllowed = true,
   children,
 }: {
   /** The conversation or workspace surface behind the right-hand slot. */
   scope?: string;
   /** Location key of an explicitly addressed context page. */
   contextPage?: string;
+  /** A worker view shares its parent's slot but not its questions. */
+  questionsAllowed?: boolean;
   /** A new person drops the previous person's open item. The children are
    * never remounted for it: they own their own state. */
   identity?: string;
@@ -288,6 +309,10 @@ export function ViewHost({
   const [states, setStates] = useState<Record<string, ViewOfferState>>({});
   const t = useText(viewPanelText);
   const g = useText(guideText);
+  const questionsText = useText(openQuestionsText);
+  const [questionsHost, setQuestionsHost] = useState<HTMLDivElement | null>(
+    null,
+  );
   const [resident, setResident] = useState<Resident>();
   const residentRef = useRef<Resident | undefined>(undefined);
   const [previous, setPrevious] = useState<Resident>();
@@ -354,7 +379,13 @@ export function ViewHost({
     if (!identity || !key) return;
     const target = panelKey(identity, successor);
     inheritTo.current = target;
-    patchPanel(target, readPanel(key));
+    const memory = readPanel(key);
+    patchPanel(
+      target,
+      memory.selection?.kind === "questions"
+        ? { ...memory, selection: undefined }
+        : memory,
+    );
     const current = residentRef.current;
     if (current?.kind === "guide") {
       const guide = readGuide(current.owner);
@@ -560,7 +591,12 @@ export function ViewHost({
     const inherit = sameSession && key && inheritTo.current === key;
     inheritTo.current = undefined;
     // A handoff keeps the actual pane (including a live frame), not just its ID.
-    if (inherit && residentRef.current) return;
+    if (
+      inherit &&
+      residentRef.current &&
+      residentRef.current.kind !== "questions"
+    )
+      return;
 
     restoreAbort.current?.abort();
     restoringBrowser.current = false;
@@ -583,6 +619,10 @@ export function ViewHost({
     if (!csrf || !item) return;
     if (item.kind === "editor") {
       updateResident({ kind: "editor" });
+      return;
+    }
+    if (item.kind === "questions") {
+      updateResident({ kind: "questions", opener: null });
       return;
     }
     if (item.kind === "browser") {
@@ -648,7 +688,11 @@ export function ViewHost({
   const close = useCallback(() => {
     const before = residentRef.current;
     transition(undefined);
-    if (before?.kind === "view" || before?.kind === "file") {
+    if (
+      before?.kind === "view" ||
+      before?.kind === "file" ||
+      before?.kind === "questions"
+    ) {
       // The phone layer must be gone before the opener can take focus.
       focusReturn.current = before.opener;
     }
@@ -1018,6 +1062,36 @@ export function ViewHost({
     ],
   );
 
+  const questionsActive =
+    questionsAllowed && resident?.kind === "questions" && !panelHidden;
+  const toggleQuestions = useCallback(
+    (opener: HTMLElement) => {
+      if (questionsActive) close();
+      else if (residentRef.current?.kind === "questions") conceal(false);
+      else void activate({ kind: "questions", opener });
+    },
+    [activate, close, conceal, questionsActive],
+  );
+  useLayoutEffect(() => {
+    if (questionsActive) title.current?.focus();
+  }, [questionsActive]);
+  const questionsSlot = useMemo(
+    () => ({
+      host: questionsHost,
+      active: questionsActive,
+      toggle: toggleQuestions,
+      close,
+      revealConversation,
+    }),
+    [
+      questionsHost,
+      questionsActive,
+      toggleQuestions,
+      close,
+      revealConversation,
+    ],
+  );
+
   const back =
     previous?.kind === "guide" && previous.owner !== guideFor
       ? undefined
@@ -1039,6 +1113,9 @@ export function ViewHost({
       case "browser":
         openBrowserView(back.mode);
         break;
+      case "questions":
+        void activate(back);
+        break;
     }
   };
   const backTitle =
@@ -1050,7 +1127,9 @@ export function ViewHost({
           ? back.offer.title
           : back?.kind === "guide"
             ? g.guide
-            : t.browser;
+            : back?.kind === "questions"
+              ? questionsText.title
+              : t.browser;
   const bounds = panelBounds(total);
   const shown = Math.min(
     Math.max(
@@ -1071,7 +1150,11 @@ export function ViewHost({
           <ViewSplit
             open={
               !panelHidden &&
-              (!!opened || !!guideShown || editorActive || browserShown)
+              (!!opened ||
+                !!guideShown ||
+                editorActive ||
+                browserShown ||
+                questionsActive)
             }
             residentBar={
               back || (resident && resident.kind !== "browser") ? (
@@ -1164,6 +1247,37 @@ export function ViewHost({
                   }}
                   onClose={close}
                 />
+              ) : questionsActive ? (
+                // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape from its controls closes the panel, as for other residents.
+                <section
+                  className="ah-view-pane"
+                  data-testid="open-questions-panel"
+                  aria-label={questionsText.title}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Escape" &&
+                      !isImeKey(event) &&
+                      !event.defaultPrevented
+                    ) {
+                      event.preventDefault();
+                      close();
+                    }
+                  }}
+                >
+                  <ViewHeader
+                    mark={<Icon name="question" />}
+                    title={questionsText.title}
+                    expanded={expanded}
+                    titleRef={title}
+                    onToggleExpanded={toggleExpanded}
+                    onClose={close}
+                    closeLabel={questionsText.close}
+                  />
+                  <div
+                    ref={setQuestionsHost}
+                    className="ah-question-panel-body"
+                  />
+                </section>
               ) : guideShown ? (
                 <GuidePanel
                   goal={guideShown.goal}
@@ -1174,7 +1288,9 @@ export function ViewHost({
               ) : null
             }
           >
-            {children}
+            <QuestionsSlotContext.Provider value={questionsSlot}>
+              {children}
+            </QuestionsSlotContext.Provider>
           </ViewSplit>
         </EditorSlotContext.Provider>
       </GuideContext.Provider>

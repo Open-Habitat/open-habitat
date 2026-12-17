@@ -55,6 +55,10 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 	out.Key = e.ID
 	out.Timestamp = nativeTimestamp(e.Timestamp)
 	if e.Type == "custom" {
+		if q, ok := readQuestionChange(e); ok && q.Action == "open" {
+			out.Kind, out.EntryType, out.full = "unknown", "open_question", q.Text
+			return
+		}
 		if _, limit := nativeUsageWarning(e.Raw); limit != nil {
 			out.Kind = "unknown"
 			out.Content = historyContent{MediaType: "text/plain", Text: "", Complete: true}

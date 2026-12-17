@@ -177,6 +177,12 @@ export interface Agent {
     typing: boolean;
   }[];
   pending_question?: unknown;
+  open_questions?: {
+    entry_key: string;
+    opened_at: string;
+    text: string;
+    options?: string[];
+  }[];
   run_active?: boolean;
   /** This conversation's own Taskfleet spinoffs working now, wait or no wait. */
   spinoffs_working?: number;

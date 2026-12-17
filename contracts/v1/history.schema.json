@@ -309,6 +309,7 @@
             "thinking_level_change",
             "session_info",
             "handoff_opening",
+            "open_question",
             "label",
             "compaction",
             "branch_summary",

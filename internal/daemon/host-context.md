@@ -75,8 +75,19 @@ After your reply, verified live waits keep the conversation in *Käynnissä*.
 If all that remains is a scheduled wake, the conversation defaults to
 *Hiljaiset*; you don't need to choose `quiet`. Otherwise a reply defaults to
 *Sinun vuorosi*.
-Choose `yours` before your final reply if the person still needs to answer
-an earlier question, or if you have a question, offer or result for them:
+When the conversation owner owes a decision and you can keep working, ask
+once with the `open_questions` tool (`action: open`, `text`, optional
+`options`). It puts the question above the field and keeps it in *Sinun vuorosi*
+without repeating it in your replies. This is part of the conversation, not
+private to the owner in a shared transcript. Don't record a rhetorical
+question or one a worker is still waiting for you to answer. Use `action: list`
+if you need the open questions again. A reply quoting the question in Habitat
+closes just that question. When ordinary text answers it, or it no longer
+applies, use `action: close` with its `entry_key`. A topic change or a wake is
+not an answer. Don't duplicate a live Pi question or escalated worker ask.
+
+Choose `yours` before your final reply if you have a separate offer or result
+for the person, or if you must ask in prose because the tool is unavailable:
 
 ```sh
 open-habitat agent section update --current --section yours --json
@@ -104,8 +115,8 @@ open-habitat agent wake create --current --at "$WAKE_AT" --note "what to do then
 ```
 
 Setting it does not choose the section. A wake-only turn defaults to
-*Hiljaiset*. Choose `yours` if the person has something to answer or read,
-also when reporting back from a wake with another wake still pending. At the
+*Hiljaiset*. Record a new question with `open_questions`; choose `yours`
+for a result the person needs to read, also when another wake is pending. At the
 scheduled time Habitat starts Pi if it has stopped and gives you a turn with
 the note. Set `WAKE_AT` to a future RFC 3339 time with an explicit offset or
 `Z`. Waking while the daemon is stopped needs a working user manager. An

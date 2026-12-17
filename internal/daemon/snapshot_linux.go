@@ -639,6 +639,9 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			}
 			if ok {
 				scans = append(scans, scan)
+				if len(scan.questions) > 0 && agent["archive"] == "active" {
+					agent["open_questions"] = scan.questions
+				}
 			}
 			if ok && scan.turnError {
 				// The agent's section choice describes a reply; a turn that

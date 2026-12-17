@@ -72,6 +72,20 @@ func (c *ConversationController) replyBody(id, key, path string) (string, bool) 
 			}
 			excerpt := replyblock.Excerpt(text)
 			return excerpt, excerpt != ""
+		case line.kind == "custom" && line.customType == openQuestionType && path == "":
+			// Validate against the same active branch as the notice, including
+			// an answer or withdrawal that happened while the composer was open.
+			scan, ok := scanBranchFile(s.path, s.uid)
+			if !ok {
+				return "", false
+			}
+			for _, q := range scan.questions {
+				if q.EntryKey == key {
+					excerpt := replyblock.Excerpt(q.Text)
+					return excerpt, excerpt != ""
+				}
+			}
+			return "", false
 		case line.kind == "custom" && line.customType == noticeType:
 			record, ok := readNativeRecord(s.path, s.uid, line.offset)
 			if !ok {
@@ -158,15 +172,14 @@ func assistantText(record []byte) (string, bool) {
 	return strings.Join(parts, "\n\n"), true
 }
 
-// projectUserReply reads the block from a person's native message: a plain
-// string content or a first text block.
-func projectUserReply(message json.RawMessage) (*replyRef, bool) {
+// nativeUserText reads a person's plain string content or first text block.
+func nativeUserText(message json.RawMessage) (string, bool) {
 	var m struct {
 		Role    string          `json:"role"`
 		Content json.RawMessage `json:"content"`
 	}
 	if json.Unmarshal(message, &m) != nil || m.Role != "user" {
-		return nil, false
+		return "", false
 	}
 	var text string
 	if json.Unmarshal(m.Content, &text) != nil {
@@ -175,9 +188,17 @@ func projectUserReply(message json.RawMessage) (*replyRef, bool) {
 			Text string `json:"text"`
 		}
 		if json.Unmarshal(m.Content, &blocks) != nil || len(blocks) == 0 || blocks[0].Type != "text" {
-			return nil, false
+			return "", false
 		}
 		text = blocks[0].Text
+	}
+	return text, true
+}
+
+func projectUserReply(message json.RawMessage) (*replyRef, bool) {
+	text, ok := nativeUserText(message)
+	if !ok {
+		return nil, false
 	}
 	key, excerpt, _, ok := replyblock.Parse(text)
 	if !ok {

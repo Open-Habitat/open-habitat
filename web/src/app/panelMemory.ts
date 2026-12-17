@@ -9,7 +9,8 @@ export type PanelSelection =
   | { kind: "file"; id: string; path?: string }
   | { kind: "guide"; title: string }
   | { kind: "editor" }
-  | { kind: "browser" };
+  | { kind: "browser" }
+  | { kind: "questions" };
 
 type Memory = {
   selection?: PanelSelection;
@@ -29,7 +30,11 @@ export function readPanel(key: string | undefined): Memory {
     const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
     const item = value?.selection;
     let selection: PanelSelection | undefined;
-    if (item?.kind === "editor" || item?.kind === "browser")
+    if (
+      item?.kind === "editor" ||
+      item?.kind === "browser" ||
+      item?.kind === "questions"
+    )
       selection = { kind: item.kind };
     else if (item?.kind === "guide" && typeof item.title === "string")
       selection = { kind: "guide", title: item.title };

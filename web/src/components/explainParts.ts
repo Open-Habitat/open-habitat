@@ -728,6 +728,14 @@ export const parts: Record<CardId, Part> = {
     kind: "nav",
     sel: '[data-testid="slot-conversation"], [data-testid="view-show-conversation"]',
   },
+  P21: {
+    kind: "nav",
+    sel: '[data-testid="open-questions-notice"]',
+    opens: true,
+  },
+  P22: { kind: "panel", sel: '[data-testid="open-questions-panel"]' },
+  P23: { kind: "nav", sel: '[data-testid="open-question-reply"]' },
+  P24: { kind: "nav", sel: '[data-testid="open-question-jump"]' },
   R01: {
     kind: "panel",
     sel: '[data-testid="terminal-panel"] .xterm, [data-testid="terminal-panel"] [class*="screen"]',

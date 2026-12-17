@@ -114,16 +114,19 @@ export function ComposerQuote({
   excerpt,
   offer,
   time,
+  heading,
   onJump,
   onRemove,
 }: {
   excerpt: string;
   offer?: ReplyOffer;
   time?: string;
+  heading?: string;
   onJump: () => void;
   onRemove: () => void;
 }) {
-  const head = offer ? txt.replyingOffer(offerHead(offer)) : txt.replying;
+  const head =
+    heading ?? (offer ? txt.replyingOffer(offerHead(offer)) : txt.replying);
   return (
     <Surface
       level="sunken"

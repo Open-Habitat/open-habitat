@@ -1840,6 +1840,27 @@ const fi = {
       lead: "Tuo keskustelun näkyviin sulkematta paneelin sisältöä.",
       try: "Näytä keskustelu",
     },
+    P21: {
+      name: "Avoimet kysymykset",
+      lead: "Näet montako asiaa tässä keskustelussa odottaa vastaustasi.",
+      know: "Jos Pi ei voi jatkaa ilman vastausta, rivi näyttää myös pysäyttäneen kysymyksen.",
+    },
+    P22: {
+      name: "Avoimet kysymykset",
+      lead: "Katso tämän keskustelun kysymykset, joihin ei ole vielä vastattu.",
+      know: "Takaisin palauttaa sen, mikä paneelissa oli ennen kysymyksiä.",
+    },
+    P23: {
+      name: "Vastaa",
+      lead: "Lainaa kysymyksen viestikenttään. Kirjoita vastauksesi ja lähetä se.",
+      know: "Lähetetty vastaus poistaa kysymyksen avoimista. Muut kysymykset jäävät näkyviin.",
+      try: "Lainaa kysymys",
+    },
+    P24: {
+      name: "Siirry kysymykseen",
+      lead: "Vie kysymykseen, jonka kohdalla voit jatkaa vastaamista.",
+      try: "Siirry kysymykseen",
+    },
     R01: {
       name: "Pääte",
       lead: "Tavallinen komentorivi työtilan kansiossa omana käyttäjänäsi.",
@@ -4663,6 +4684,27 @@ export const explainModeText = catalog(
         name: "Conversation",
         lead: "Shows the conversation without closing the panel's content.",
         try: "Show conversation",
+      },
+      P21: {
+        name: "Open questions",
+        lead: "See how many questions in this conversation are waiting for you.",
+        know: "If Pi cannot continue without an answer, the row also shows the question holding it up.",
+      },
+      P22: {
+        name: "Open questions",
+        lead: "See which questions in this conversation still need an answer.",
+        know: "Back returns to what was in the panel before the questions.",
+      },
+      P23: {
+        name: "Reply",
+        lead: "Quote the question in the message field. Write your answer and send it.",
+        know: "Sending your answer clears this question from the list. Other questions stay open.",
+        try: "Quote the question",
+      },
+      P24: {
+        name: "Go to question",
+        lead: "Takes you to the question so you can answer it there.",
+        try: "Go to question",
       },
       R01: {
         name: "Terminal",

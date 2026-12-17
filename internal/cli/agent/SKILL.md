@@ -115,8 +115,11 @@ nothing is delivered later; for that, set a wake.
 After your reply, verified live waits keep the conversation in *Käynnissä*.
 If all that remains is a scheduled wake, the default is *Hiljaiset*; you
 don't need to choose `quiet`. Otherwise a reply defaults to *Sinun vuorosi*.
-Choose `yours` before your final reply if the person still needs to answer
-an earlier question, or if you have a question, offer or result for them.
+Ask the conversation owner once with Pi's `open_questions` tool when you
+can continue working. The open question keeps the conversation in *Sinun vuorosi*
+until it is answered, closed or put aside. Don't repeat it or choose `yours`
+for it. Choose `yours` before your final reply for a separate offer or result,
+or a question you must ask in prose because the tool is unavailable.
 Write updates for someone who may read them together. Ask once; repeat only
 a changed or blocking question. If a send-time display hint is present, lead
 with relevant results that may be new. Never announce read status, treat it as
@@ -139,9 +142,9 @@ the note, saying also if the wake is late or the person moved it. So write the
 note for your later self, what to do and why; the person sees it in the
 conversation. Resolve "Thursday morning" in the person's time zone and ask
 when it is unclear, since `--at` wants an explicit offset. Setting it does not
-choose the section. A wake-only turn defaults to *Hiljaiset*. Choose `yours`
-if the person has something to answer or read, also when reporting back from
-a wake with another wake still pending. There is no recurrence: set the next wake when
+choose the section. A wake-only turn defaults to *Hiljaiset*. Record a new
+question with `open_questions`; choose `yours` for a result the person needs
+to read, also when another wake is pending. There is no recurrence: set the next wake when
 you wake. Tell the person what you set and for when, and only promise a reminder the command
 confirmed (waking while the daemon is stopped needs a working user manager;
 `wake_limit_reached` at 100 pending means none was set). `wake list|update|delete`

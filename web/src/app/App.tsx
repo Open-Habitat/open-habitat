@@ -4396,6 +4396,9 @@ export function App() {
                               identity={identity}
                               scope={panelScope}
                               contextPage={contextPage}
+                              questionsAllowed={
+                                !conversationQuery.has("spinoff")
+                              }
                               csrf={
                                 phase === "authenticated" || phase === "stale"
                                   ? csrf

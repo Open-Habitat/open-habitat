@@ -1320,6 +1320,37 @@ function trackProviderRetries(pi) {
   });
 }
 
+const openQuestionType = 'oh-open-question';
+const maxOpenQuestions = 12;
+const questionKey = /^[A-Za-z0-9_-]{1,128}$/;
+const questionText = (value, limit) => typeof value === 'string' && value.trim() !== '' && Buffer.byteLength(value) <= limit;
+const questionOptions = options => Array.isArray(options) && options.length <= 6 && options.every(option => questionText(option, 160));
+
+// A quoted owner reply is an explicit answer even while the agent continues
+// working. Unquoted messages don't close anything unless the agent says so.
+export function openOwnerQuestions(branch) {
+  const open = new Map();
+  for (const entry of branch) {
+    if (entry.type === 'custom' && entry.customType === openQuestionType && entry.data?.schema_version === 1) {
+      const { action, entry_key, text, options = [] } = entry.data;
+      if (action === 'open' && questionKey.test(entry.id ?? '') && Number.isFinite(Date.parse(entry.timestamp)) && questionText(text, 480) && questionOptions(options) && open.size < maxOpenQuestions) {
+        open.set(entry.id, { entry_key: entry.id, text, options });
+      } else if (action === 'close') open.delete(entry_key);
+    } else if (entry.type === 'message' && entry.message?.role === 'user') {
+      const content = entry.message.content;
+      const text = typeof content === 'string' ? content : content?.[0]?.type === 'text' ? content[0].text : '';
+      const head = typeof text === 'string' && /^<reply-to entry="([A-Za-z0-9_-]{1,128})">\n/.exec(text);
+      if (!head) continue;
+      const end = '\n</reply-to>';
+      const stop = text.indexOf(end, head[0].length);
+      if (stop < 0 || Buffer.byteLength(text.slice(head[0].length, stop)) > 2048) continue;
+      const rest = text.slice(stop + end.length);
+      if (rest.startsWith('\n\n') && rest.trim()) open.delete(head[1]);
+    }
+  }
+  return [...open.values()];
+}
+
 export default function (pi) {
   trackProviderRetries(pi);
   const launchFacts = globalThis[launchFactsKey] ??= Object.freeze({
@@ -1416,6 +1447,42 @@ export default function (pi) {
         return { content: [], details: null, terminate: true };
       }
       return { content: [{ type: 'text', text: 'Cannot finish silently on this turn. Answer normally.' }], details: null };
+    },
+  });
+  pi.registerTool?.({
+    name: 'open_questions', label: 'Open questions', exposure: 'model-only',
+    description: 'List, ask or close non-blocking questions for the conversation owner. Use open to ask once, with optional choices. Close when answered in ordinary text or withdrawn. An answer quoting the question in Habitat already closes it.',
+    parameters: {
+      type: 'object', additionalProperties: false, required: ['action'],
+      properties: {
+        action: { type: 'string', enum: ['list', 'open', 'close'] },
+        entry_key: { type: 'string', maxLength: 128 }, text: { type: 'string', maxLength: 480 },
+        options: { type: 'array', maxItems: 6, items: { type: 'string', maxLength: 160 } },
+      },
+    },
+    async execute(_id, args, signal, _update, ctx) {
+      const result = text => ({ content: [{ type: 'text', text }], details: null });
+      if (signal?.aborted || turn.mode === 'text_only' || turn.subject || turn.by === 'participant' || process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${ctx.sessionManager.getSessionId()}`) {
+        return result('Open questions belong to the owner in a Habitat conversation.');
+      }
+      const open = openOwnerQuestions(ctx.sessionManager.getBranch());
+      if (args.action === 'list' && args.text === undefined && args.options === undefined && args.entry_key === undefined) {
+        return result(JSON.stringify(open));
+      }
+      if (args.action === 'open' && args.entry_key === undefined && questionText(args.text, 480) && questionOptions(args.options ?? [])) {
+        const text = args.text.trim();
+        const options = (args.options ?? []).map(option => option.trim());
+        const same = open.find(q => q.text === text && JSON.stringify(q.options) === JSON.stringify(options));
+        if (same) return result(JSON.stringify(same));
+        if (open.length >= maxOpenQuestions) return result('Too many open questions. Close one before asking another.');
+        pi.appendEntry(openQuestionType, { schema_version: 1, action: 'open', text, options });
+        return result(JSON.stringify({ entry_key: ctx.sessionManager.getLeafId(), text, options }));
+      }
+      if (args.action === 'close' && args.text === undefined && args.options === undefined && typeof args.entry_key === 'string' && questionKey.test(args.entry_key)) {
+        if (open.some(q => q.entry_key === args.entry_key)) pi.appendEntry(openQuestionType, { schema_version: 1, action: 'close', entry_key: args.entry_key });
+        return result('Question is no longer open.');
+      }
+      return result('Use list, open with a short question and optional short choices, or close with the question entry_key.');
     },
   });
   const ownerSource = s => s === 'rpc' || s === 'interactive';

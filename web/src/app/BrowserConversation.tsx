@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "react-router";
 import "./composerStack.css";
 import {
@@ -70,6 +71,11 @@ import { providerPrefix } from "../components/ModelPicker";
 import { activityMark } from "../components/markState";
 import { NoticeStack, NoticeStackProvider } from "../components/NoticeStack";
 import {
+  OpenQuestionsList,
+  OpenQuestionsNotice,
+  type PanelQuestion,
+} from "../components/OpenQuestions";
+import {
   ProcessAwareToolUse,
   ProcessProvider,
   ProcessStartCard,
@@ -93,6 +99,7 @@ import { wakeFull } from "../components/wakeTime";
 import { formatDate, liveText, textNow, useLanguage, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { browserConversationText } from "../text/browserConversation";
+import { openQuestionsText } from "../text/openQuestions";
 import { permissionQuestionText } from "../text/permissionQuestion";
 import { scheduledWakeText } from "../text/scheduledWake";
 import { workspaceModelText } from "../text/workspaceModel";
@@ -300,6 +307,7 @@ import {
   NoticeEntry,
   useAssetsControl,
   usePanelInheritance,
+  useQuestionsSlot,
 } from "./ViewHost";
 import { WakeDock } from "./WakeDock";
 import {
@@ -1325,6 +1333,7 @@ function BrowserConversationContent({
     key: string;
     excerpt: string;
     time?: string;
+    question?: boolean;
     /** An offer card, or one file of it (reply-view-file). */
     offer?: ReplyOffer & { id: string };
   }>();
@@ -1792,6 +1801,7 @@ function BrowserConversationContent({
   const outcomeUnknown =
     !!ambiguous && !notStarted && !busy && !awaitingOutcome;
   const outboxAccepts =
+    !replyNow?.question &&
     queueing &&
     !outcomeUnknown &&
     archive?.archive !== "archived" &&
@@ -1811,6 +1821,7 @@ function BrowserConversationContent({
    * others wait): it is in the outbox before anything else happens, and the
    * outbox decides when it goes. False leaves the message to the caller. */
   const viaOutbox = (text: string) =>
+    !replyNow?.question &&
     queueing &&
     !outcomeUnknown &&
     !!text.trim() &&
@@ -1875,6 +1886,76 @@ function BrowserConversationContent({
   // A request during a turn waits as a follow-up; a steer would redirect
   // the turn the person started.
   const spinoffs = useContext(SpinoffContext);
+  const questionsSlot = useQuestionsSlot();
+  const questionText = useText(openQuestionsText);
+  const panelQuestions: PanelQuestion[] = [];
+  const liveQuestion =
+    !statusStale && !connectionQuiet ? current?.pending_question : undefined;
+  if (liveQuestion) {
+    panelQuestions.push({
+      id: `live:${liveQuestion.request_id}`,
+      text: liveQuestion.prompt,
+      source: "live",
+      act: () => {
+        questionsSlot?.close();
+        requestAnimationFrame(() => {
+          const target = section.current?.querySelector<HTMLElement>(
+            "[data-live-question-target]",
+          );
+          target?.scrollIntoView({ block: "nearest" });
+          target?.focus({ preventScroll: true });
+        });
+      },
+    });
+  }
+  for (const q of archive?.open_questions ?? []) {
+    panelQuestions.push({
+      id: `agent:${q.entry_key}`,
+      text: q.text,
+      options: q.options,
+      source: "agent",
+      act:
+        id && controlled && !offline
+          ? () => {
+              setReplyTarget({
+                agent: id,
+                key: q.entry_key,
+                excerpt: q.text,
+                question: true,
+              });
+              questionsSlot?.revealConversation();
+              requestAnimationFrame(() => {
+                section.current
+                  ?.querySelector<HTMLTextAreaElement>(
+                    '[data-testid="message-input"]',
+                  )
+                  ?.focus();
+              });
+            }
+          : undefined,
+    });
+  }
+  if (spinoffs && !spinoffs.stale && spinoffs.data?.parent_id === id) {
+    for (const run of spinoffs.data?.runs ?? []) {
+      if (!run.parent_ask?.escalated) continue;
+      panelQuestions.push({
+        id: `worker:${run.run_id}`,
+        text: run.parent_ask.question,
+        source: "worker",
+        act: () => {
+          questionsSlot?.close();
+          spinoffs.open(run);
+        },
+      });
+    }
+  }
+  const questionsNotice = questionsSlot && (
+    <OpenQuestionsNotice
+      questions={panelQuestions}
+      pressed={questionsSlot.active}
+      onToggle={questionsSlot.toggle}
+    />
+  );
   const handoff = useConversationHandoff(
     id,
     csrf,
@@ -3334,6 +3415,7 @@ function BrowserConversationContent({
                   : problem || txt.loading,
             },
         onSendNow: (text = draftNow()) => {
+          if (replyNow?.question && (!canSend || keeps || offline)) return;
           if (holdForSignIn(text)) return;
           setSignedInNotice(undefined);
           const direct = () => {
@@ -3378,6 +3460,7 @@ function BrowserConversationContent({
           }
         },
         onSteer: (text = draftNow()) => {
+          if (replyNow?.question && (!canSend || keeps || offline)) return;
           const direct = () => {
             if (keeps) return keep(text, "steer");
             if (text !== draftNow()) changeDraft(text);
@@ -3391,6 +3474,7 @@ function BrowserConversationContent({
           }
         },
         onFollowUp: (text = draftNow()) => {
+          if (replyNow?.question && (!canSend || keeps || offline)) return;
           const direct = () => {
             if (keeps) return keep(text, "follow_up");
             if (text !== draftNow()) changeDraft(text);
@@ -4246,29 +4330,32 @@ function BrowserConversationContent({
                               {
                                 id: `question:${current.pending_question.request_id}`,
                                 kind: "question",
-                                content:
-                                  current.pending_question.question_kind ===
-                                  "approval" ? (
-                                    <ApprovalCard
-                                      question={current.pending_question}
-                                      facts={sharedOwner.facts}
-                                      agentId={current.agent_id}
-                                      identity={identity}
-                                      csrf={csrf}
-                                      refresh={refresh}
-                                      onLogin={onLogin}
-                                    />
-                                  ) : (
-                                    <PiQuestion
-                                      question={current.pending_question}
-                                      agentId={current.agent_id}
-                                      identity={identity}
-                                      csrf={csrf}
-                                      refresh={refresh}
-                                      onLogin={onLogin}
-                                      onOutcome={setQuestionOutcome}
-                                    />
-                                  ),
+                                content: (
+                                  <div data-live-question-target tabIndex={-1}>
+                                    {current.pending_question.question_kind ===
+                                    "approval" ? (
+                                      <ApprovalCard
+                                        question={current.pending_question}
+                                        facts={sharedOwner.facts}
+                                        agentId={current.agent_id}
+                                        identity={identity}
+                                        csrf={csrf}
+                                        refresh={refresh}
+                                        onLogin={onLogin}
+                                      />
+                                    ) : (
+                                      <PiQuestion
+                                        question={current.pending_question}
+                                        agentId={current.agent_id}
+                                        identity={identity}
+                                        csrf={csrf}
+                                        refresh={refresh}
+                                        onLogin={onLogin}
+                                        onOutcome={setQuestionOutcome}
+                                      />
+                                    )}
+                                  </div>
+                                ),
                               },
                             ]
                           : []),
@@ -4705,17 +4792,24 @@ function BrowserConversationContent({
             ) : view !== "opened" || controlled ? (
               <>
                 {view === "opened" && permission.open ? (
-                  <PermissionQuestion
-                    requestId={permission.requestId ?? ""}
-                    permission={permission.open}
-                    available={!!csrf}
-                    onAnswer={(decision) => void permission.answer(decision)}
-                    onStop={composer.onInterrupt}
-                    stopDisabled={
-                      composer.stopState === "pending" ||
-                      composer.stopState === "uncertain"
-                    }
-                  />
+                  <>
+                    {questionsNotice}
+                    <div data-live-question-target tabIndex={-1}>
+                      <PermissionQuestion
+                        requestId={permission.requestId ?? ""}
+                        permission={permission.open}
+                        available={!!csrf}
+                        onAnswer={(decision) =>
+                          void permission.answer(decision)
+                        }
+                        onStop={composer.onInterrupt}
+                        stopDisabled={
+                          composer.stopState === "pending" ||
+                          composer.stopState === "uncertain"
+                        }
+                      />
+                    </div>
+                  </>
                 ) : null}
                 {/* Kept mounted under the question, so a draft or an upload
                     under way carries on once it is answered. */}
@@ -4727,7 +4821,9 @@ function BrowserConversationContent({
                     readPrompt={loadedPrompts(entries)}
                     {...composer}
                     source={draftSource}
-                    sendWhenReady={!creating && sendWhenReady}
+                    sendWhenReady={
+                      !creating && !replyNow?.question && sendWhenReady
+                    }
                     outboxAccepts={!creating && outboxAccepts}
                     getWaiting={
                       !creating && waiting && refusedHere
@@ -4745,6 +4841,11 @@ function BrowserConversationContent({
                           excerpt={replyNow.excerpt}
                           offer={replyNow.offer}
                           time={replyNow.time}
+                          heading={
+                            replyNow.question
+                              ? questionText.replying
+                              : undefined
+                          }
                           onJump={() =>
                             jumpToReply(replyNow.agent, replyNow.key)
                           }
@@ -4823,6 +4924,7 @@ function BrowserConversationContent({
                               reserve={waitingWindow.reserved}
                             />
                           ) : null}
+                          {questionsNotice}
                         </>
                       ) : (
                         linkNotices
@@ -4834,6 +4936,12 @@ function BrowserConversationContent({
             ) : null}
           </div>
           {view === "opened" ? shell.panel : null}
+          {view === "opened" && questionsSlot?.host
+            ? createPortal(
+                <OpenQuestionsList questions={panelQuestions} />,
+                questionsSlot.host,
+              )
+            : null}
         </ConversationFrame>
       )}
       {!id ? notices : null}
