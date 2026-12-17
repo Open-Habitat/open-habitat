@@ -1,0 +1,98 @@
+//go:build linux
+
+package siterules
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"os/user"
+	"path/filepath"
+	"testing"
+
+	"github.com/open-habitat/open-habitat/internal/core"
+)
+
+func TestReadRejectsUntrustedOrUnavailableFacts(t *testing.T) {
+	u, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.MkdirTemp(u.HomeDir, "site-rules-reader-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	path := filepath.Join(dir, "site-rules.json")
+	rows, _ := Resolve(EmptyDeclarations(), EmptyBrowser())
+	snapshot := Snapshot{Version, 1, rows}
+	valid, _ := json.Marshal(snapshot)
+	deny := func(path string) error {
+		t.Helper()
+		if result, err := read(path); result.Revision != 0 || !errors.Is(err, ErrUnavailable) {
+			t.Fatalf("%s: %+v %v", path, result, err)
+		} else {
+			return err
+		}
+		return nil
+	}
+	missing := deny(path)
+	if err := os.WriteFile(path, valid, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if os.Geteuid() != 0 {
+		deny(path) // a gateway/daemon-owned file, however well formed, is not policy
+		return
+	}
+	if !errors.Is(missing, core.ErrOperatorFileMissing) {
+		t.Fatal(missing)
+	}
+	if s, err := read(path); err != nil || s.Revision != 1 {
+		t.Fatalf("%+v %v", s, err)
+	}
+	stage := filepath.Join(dir, ".next")
+	write := func(b []byte) {
+		t.Helper()
+		if err := os.WriteFile(stage, b, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(stage, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	snapshot.Revision++
+	newer, _ := json.Marshal(snapshot)
+	write(newer)
+	if s, err := read(path); err != nil || s.Revision != 2 {
+		t.Fatalf("%+v %v", s, err)
+	}
+	snapshot.Version++
+	skew, _ := json.Marshal(snapshot)
+	write(skew)
+	if err := deny(path); !errors.Is(err, ErrVersion) {
+		t.Fatal(err)
+	}
+	write([]byte("{"))
+	deny(path)
+	write(valid)
+	if err := os.Chmod(path, 0666); err != nil {
+		t.Fatal(err)
+	}
+	deny(path)
+	write(valid)
+	if err := os.Link(path, stage); err != nil {
+		t.Fatal(err)
+	}
+	deny(path)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(stage, path); err != nil {
+		t.Fatal(err)
+	}
+	deny(path)
+	if err := os.Symlink(dir, filepath.Join(dir, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	deny(filepath.Join(dir, "alias", ".next"))
+}

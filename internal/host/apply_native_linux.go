@@ -21,6 +21,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/internal/bootguard"
 	"github.com/open-habitat/open-habitat/internal/provision"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"golang.org/x/sys/unix"
 )
 
@@ -727,6 +728,13 @@ func (n *nativeApply) openEntriesMode(ctx context.Context, settings administrati
 	return unix.Fsync(fd)
 }
 func (n *nativeApply) verify(ctx context.Context) error {
+	d, err := n.site.ruleDeclarations()
+	if err != nil {
+		return err
+	}
+	if !provision.SiteRulesApplied(d) {
+		return siterules.ErrUnavailable
+	}
 	return n.verifyStructure(ctx, administrationConverged)
 }
 func (n *nativeApply) verifyStructure(ctx context.Context, settings administrationCheck) error {
@@ -948,7 +956,9 @@ func gatewayConfiguration(s Site, secret string) []byte {
 	}
 	if s.Views != nil {
 		oauth["view_origin"] = s.Views.OriginTemplate
-		if s.Views.LinkMaxDays != nil {
+		if days, ok := explicitSiteRule[int](s, siterules.PublicLinks); ok {
+			oauth["view_link_max_days"] = days
+		} else if s.Views.LinkMaxDays != nil {
 			oauth["view_link_max_days"] = *s.Views.LinkMaxDays
 		}
 		if s.Views.LinkOrigin != nil {

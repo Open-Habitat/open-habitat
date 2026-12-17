@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/provision"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"golang.org/x/sys/unix"
 )
 
@@ -67,7 +68,8 @@ type Plan struct {
 	// SignInLink is information as well (ADR 0041): the people root's
 	// one-time sign-in link let in, with their accounts, and the latest link
 	// made. Apply carries both over and converges neither.
-	SignInLink *SignInLinkReport `json:"sign_in_link,omitempty"`
+	SignInLink *SignInLinkReport              `json:"sign_in_link,omitempty"`
+	SiteRules  *provision.SiteRulesProjection `json:"site_rules,omitempty"`
 }
 
 // IntegrationsReport is the broker's browser_setup switch as published and as
@@ -112,10 +114,11 @@ type inspectSources struct {
 	// accountOccupied reports whether a local account, group or home of a
 	// declared account name exists.
 	accountOccupied func(context.Context, uint32, uint32, string) (bool, error)
+	siteRules       func(siterules.Declarations) (provision.SiteRulesProjection, error)
 }
 
 func productionSources() inspectSources {
-	return inspectSources{0, "/etc/os-release", "/run/systemd/system", "/proc/self/mountinfo", "/dev/disk/by-uuid/", operationDir, "/etc/machine-id", "/proc/sys/kernel/random/boot_id", provision.InspectInstallation, unix.Stat, readHomeSuperblock, homeQuotaEnforcement, provision.InspectIntegrations, homePinned, "/", provision.AccountNameOccupied}
+	return inspectSources{0, "/etc/os-release", "/run/systemd/system", "/proc/self/mountinfo", "/dev/disk/by-uuid/", operationDir, "/etc/machine-id", "/proc/sys/kernel/random/boot_id", provision.InspectInstallation, unix.Stat, readHomeSuperblock, homeQuotaEnforcement, provision.InspectIntegrations, homePinned, "/", provision.AccountNameOccupied, provision.ProjectSiteRules}
 }
 
 // Inspect observes rather than reserves native state. Fixed read-only queries
@@ -361,6 +364,7 @@ func buildPlanMode(ctx context.Context, sitePath string, src inspectSources, pre
 	var runtime *RuntimeAdmissionReport
 	var link *SignInLinkReport
 	var continuation *Operation
+	var rules *provision.SiteRulesProjection
 	capture := func() (Inspection, []Action, []byte, error) {
 		r, e := inspect(ctx, sitePath, src)
 		if e != nil {
@@ -393,6 +397,17 @@ func buildPlanMode(ctx context.Context, sitePath string, src inspectSources, pre
 		s, e := loadSite(sitePath, src.owner)
 		if e != nil {
 			return Inspection{}, nil, nil, e
+		}
+		if !preparation && src.siteRules != nil {
+			d, e := s.ruleDeclarations()
+			if e != nil {
+				return Inspection{}, nil, nil, e
+			}
+			p, e := src.siteRules(d)
+			if e != nil {
+				return Inspection{}, nil, nil, siterules.ErrUnavailable
+			}
+			rules = &p
 		}
 		identities := map[string]fileIdentity{}
 		for _, ref := range protectedReferences(s) {
@@ -436,8 +451,9 @@ func buildPlanMode(ctx context.Context, sitePath string, src inspectSources, pre
 			Observation Inspection
 			Actions     []Action
 			// Absent outside a continuation, so other plans keep their IDs.
-			Continuation *Operation `json:",omitempty"`
-		}{ApplyProtocol, hostID, r.storageIdentity, siteID, s, identities, token, r, actions, continuation}
+			Continuation *Operation                     `json:",omitempty"`
+			Rules        *provision.SiteRulesProjection `json:",omitempty"`
+		}{ApplyProtocol, hostID, r.storageIdentity, siteID, s, identities, token, r, actions, continuation, rules}
 		b, _ := json.Marshal(binding)
 		return r, actions, b, nil
 	}
@@ -471,7 +487,7 @@ func buildPlanMode(ctx context.Context, sitePath string, src inspectSources, pre
 			}
 		}
 	}
-	return Plan{Inspection: r, Protocol: ApplyProtocol, PlanID: hex.EncodeToString(sum[:]), Approvable: r.Ready, Actions: actions, Continuation: continuation, RuntimeAdmission: runtime, Integrations: integrations, SignInLink: link}, nil
+	return Plan{Inspection: r, Protocol: ApplyProtocol, PlanID: hex.EncodeToString(sum[:]), Approvable: r.Ready, Actions: actions, Continuation: continuation, RuntimeAdmission: runtime, Integrations: integrations, SignInLink: link, SiteRules: rules}, nil
 }
 
 // Bind this observation to the machine and boot without disclosing machine IDs.

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/subject"
 	"golang.org/x/sys/unix"
 )
@@ -279,6 +280,9 @@ func fileLimit(name string) int64 {
 	}
 	if name == inviteState || name == inviteState+".next" {
 		return MaxReply
+	}
+	if name == rulesRecord || name == rulesPending || name == rulesPending+".next" {
+		return siterules.MaxBytes
 	}
 	return MaxMessage
 }

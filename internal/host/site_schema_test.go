@@ -33,6 +33,7 @@ func TestSiteSchemaDrift(t *testing.T) {
 	base["editor"] = map[string]any{"origin_template": "https://oh-code-*.example.org"}
 	base["views"] = map[string]any{"origin_template": "https://oh-view-*.example.org", "link_max_days": 90, "link_origin": "https://share.example.net"}
 	base["ui"] = map[string]any{"default_language": "en"}
+	base["rules"] = map[string]any{"version": 1, "entries": []any{map[string]any{"for": "everyone", "id": "scheduled_runs", "value": 0}}}
 	base["multiplayer"] = map[string]any{
 		"provider": "anthropic", "api_key_file": "/etc/open-habitat/multiplayer.key",
 		"models": []any{"claude-sonnet-4-6"}, "default_model": "claude-sonnet-4-6",
@@ -98,6 +99,10 @@ func TestSiteSchemaDrift(t *testing.T) {
 			change(key, v)
 		}
 	}
+	for _, value := range []any{-1, 0, 100, 101, false, "0", nil, []any{}} {
+		change("rules.entries", []any{map[string]any{"for": "everyone", "id": "scheduled_runs", "value": value}})
+	}
+	change("rules.entries", []any{map[string]any{"for": "everyone", "id": "read_page", "value": false}})
 	change("multiplayer.provider", "openai")
 	change("multiplayer.provider", "openai-codex")
 	team := map[string]string{"provider": "github", "org_id": "700", "org": "example-org", "team_id": "900", "slug": "ops"}

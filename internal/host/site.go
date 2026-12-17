@@ -24,6 +24,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/contracts"
 	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/provision"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
@@ -301,19 +302,20 @@ func (m Multiplayer) validate() error {
 }
 
 type Site struct {
-	SchemaVersion int                  `json:"schema_version"`
-	SiteID        string               `json:"site_id"`
-	Release       Release              `json:"release"`
-	Gateway       Gateway              `json:"gateway"`
-	Identities    Identities           `json:"identities"`
-	Storage       Storage              `json:"storage"`
-	Profiles      []string             `json:"profiles"`
-	Editor        *Editor              `json:"editor,omitempty"`
-	Views         *Views               `json:"views,omitempty"`
-	Integrations  *IntegrationSettings `json:"integrations,omitempty"`
-	ScheduledRuns *ScheduledRuns       `json:"scheduled_runs,omitempty"`
-	UI            *UI                  `json:"ui,omitempty"`
-	Multiplayer   *Multiplayer         `json:"multiplayer,omitempty"`
+	SchemaVersion int                     `json:"schema_version"`
+	SiteID        string                  `json:"site_id"`
+	Release       Release                 `json:"release"`
+	Gateway       Gateway                 `json:"gateway"`
+	Identities    Identities              `json:"identities"`
+	Storage       Storage                 `json:"storage"`
+	Profiles      []string                `json:"profiles"`
+	Editor        *Editor                 `json:"editor,omitempty"`
+	Views         *Views                  `json:"views,omitempty"`
+	Integrations  *IntegrationSettings    `json:"integrations,omitempty"`
+	ScheduledRuns *ScheduledRuns          `json:"scheduled_runs,omitempty"`
+	Rules         *siterules.Declarations `json:"rules,omitempty"`
+	UI            *UI                     `json:"ui,omitempty"`
+	Multiplayer   *Multiplayer            `json:"multiplayer,omitempty"`
 }
 
 // BrowserSetup is the site's integrations.browser_setup, on by default.
@@ -373,6 +375,16 @@ func strictSiteJSON(b []byte) error {
 		}
 		for typ.Kind() == reflect.Pointer {
 			typ = typ.Elem()
+		}
+		if typ == reflect.TypeFor[siterules.Declarations]() {
+			var rules siterules.Declarations
+			if err := d.Decode(&rules); err != nil {
+				if errors.Is(err, siterules.ErrUnsupported) || errors.Is(err, siterules.ErrVersion) || errors.Is(err, siterules.ErrInvalid) {
+					return siteError(path, err.Error())
+				}
+				return siteError(path, "require valid rules v1 object")
+			}
+			return nil
 		}
 		t, e := d.Token()
 		if e != nil {
@@ -731,7 +743,8 @@ func (s Site) Validate() error {
 	if s.UI != nil && s.UI.DefaultLanguage != nil && !slices.Contains(contracts.V1LanguageChoices, *s.UI.DefaultLanguage) {
 		return siteError("$.ui.default_language", "require one of "+strings.Join(contracts.V1LanguageChoices, ", "))
 	}
-	return nil
+	_, err := s.ruleDeclarations()
+	return err
 }
 
 // Match the gateway's wildcard namespace and expanded DNS limits. Site files use

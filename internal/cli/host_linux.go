@@ -16,6 +16,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/host"
 	"github.com/open-habitat/open-habitat/internal/securityaudit"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 func hostCommand(args []string) (any, error) {
@@ -206,6 +207,8 @@ func hostErrorBase(e error) *cliError {
 			code = "runtime_package_transition_deadline_exceeded"
 		}
 		return &cliError{code: code, message: "host operation deadline exceeded; inspect operation, native package state and entry_closure before continuing the same approved input", exit: 2}
+	case errors.Is(e, siterules.ErrUnavailable):
+		return &cliError{code: "site_rules_unavailable", message: "cannot verify or publish site rules; inspect the public snapshot and the broker's private committed and pending records as root; preserve them and follow the operator guide before retrying", exit: 1}
 	case errors.Is(e, host.ErrStagingCrossDevice):
 		return &cliError{code: "generation_staging_cross_device", message: "the generation is staged in /opt/open-habitat/staging and published by one atomic rename into /opt/open-habitat/generations, so both must be on one filesystem; remove any separate mount below /opt/open-habitat (a separate /var or /opt is fine); nothing was published, so continue the same approved input afterwards", exit: 1}
 	case errors.Is(e, host.ErrRuntimeStage):

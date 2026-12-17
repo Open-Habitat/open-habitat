@@ -1,0 +1,330 @@
+// Package siterules defines the site-wide policy facts shared by host apply,
+// the broker and runtime readers. It does not grant capabilities.
+package siterules
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/open-habitat/open-habitat/internal/jsoncheck"
+	"github.com/open-habitat/open-habitat/internal/subject"
+)
+
+const (
+	Version  = 1
+	Everyone = "everyone"
+	Path     = "/opt/open-habitat/site-rules.json"
+	MaxBytes = 32 << 10
+)
+
+type ID string
+
+const (
+	ScheduledRuns    ID = "scheduled_runs"
+	EditorExtensions ID = "editor.extensions"
+	PublicLinks      ID = "public_links"
+)
+
+type ExtensionMode string
+
+const (
+	Gallery ExtensionMode = "gallery"
+	Builtin ExtensionMode = "builtin"
+)
+
+type spec struct {
+	id    ID
+	value string // canonical default JSON
+	parse func(json.RawMessage) (json.RawMessage, error)
+}
+
+// Register a rule only when its operator value has an enforcement path. The
+// browser writer must separately wait for live consumer enforcement.
+var catalog = []spec{
+	{EditorExtensions, `"gallery"`, parseValue(func(v ExtensionMode) bool { return v == Gallery || v == Builtin })},
+	{PublicLinks, `0`, parseValue(func(v int) bool { return v >= 0 && v <= 365 })},
+	{ScheduledRuns, `20`, parseValue(func(v int) bool { return v >= 0 && v <= 100 })},
+}
+
+var (
+	ErrInvalid     = errors.New("invalid site rules")
+	ErrVersion     = errors.New("unsupported site rules version")
+	ErrUnsupported = errors.New("unsupported site rule")
+	ErrDeclared    = errors.New("rule_declared_in_site")
+	ErrUnavailable = errors.New("site rules unavailable")
+)
+
+func parseValue[T any](valid func(T) bool) func(json.RawMessage) (json.RawMessage, error) {
+	return func(b json.RawMessage) (json.RawMessage, error) {
+		var v T
+		if bytes.Equal(bytes.TrimSpace(b), []byte("null")) || json.Unmarshal(b, &v) != nil || !valid(v) {
+			return nil, ErrInvalid
+		}
+		return json.Marshal(v)
+	}
+}
+
+type Key struct {
+	For string `json:"for"`
+	ID  ID     `json:"id"`
+}
+
+type Entry struct {
+	Key
+	Value json.RawMessage `json:"value"`
+}
+
+type Choice struct {
+	Entry
+	By string `json:"by"`
+	At string `json:"at"`
+}
+
+type Source string
+
+const (
+	Declared    Source = "declared"
+	FromBrowser Source = "browser"
+	Default     Source = "default"
+)
+
+type Fact struct {
+	Entry
+	Source Source `json:"source"`
+}
+
+type Declarations struct {
+	Version int     `json:"version"`
+	Entries []Entry `json:"entries"`
+}
+
+type Browser struct {
+	Version int      `json:"version"`
+	Entries []Choice `json:"entries"`
+}
+
+type Snapshot struct {
+	Version  int    `json:"version"`
+	Revision uint64 `json:"revision"`
+	Entries  []Fact `json:"entries"`
+}
+
+func EmptyDeclarations() Declarations { return Declarations{Version, []Entry{}} }
+func EmptyBrowser() Browser           { return Browser{Version, []Choice{}} }
+
+func DecodeObject(b []byte, fields ...string) (map[string]json.RawMessage, error) {
+	var m map[string]json.RawMessage
+	if len(b) > MaxBytes || !utf8.Valid(b) || !jsoncheck.NoDuplicates(b) || json.Unmarshal(b, &m) != nil || len(m) != len(fields) {
+		return nil, ErrInvalid
+	}
+	for _, f := range fields {
+		if len(m[f]) == 0 || bytes.Equal(m[f], []byte("null")) {
+			return nil, ErrInvalid
+		}
+	}
+	return m, nil
+}
+
+func CheckVersion(v int) error {
+	if v != Version {
+		return ErrVersion
+	}
+	return nil
+}
+
+func validateEntries[T any](items []T, parts func(*T) (*Entry, bool)) error {
+	if items == nil || len(items) > len(catalog) {
+		return ErrInvalid
+	}
+	seen := map[Key]bool{}
+	for i := range items {
+		e, ok := parts(&items[i])
+		var p func(json.RawMessage) (json.RawMessage, error)
+		for _, s := range catalog {
+			if s.id == e.ID {
+				p = s.parse
+				break
+			}
+		}
+		if p == nil {
+			return ErrUnsupported
+		}
+		if !ok || e.For != Everyone || seen[e.Key] {
+			return ErrInvalid
+		}
+		seen[e.Key] = true
+		if _, err := p(e.Value); err != nil {
+			return fmt.Errorf("%s: %w", e.ID, err)
+		}
+	}
+	return nil
+}
+
+func (d Declarations) Validate() error {
+	if err := CheckVersion(d.Version); err != nil {
+		return err
+	}
+	return validateEntries(d.Entries, func(e *Entry) (*Entry, bool) { return e, true })
+}
+
+func (b Browser) Validate() error {
+	if err := CheckVersion(b.Version); err != nil {
+		return err
+	}
+	return validateEntries(b.Entries, func(e *Choice) (*Entry, bool) {
+		t, err := time.Parse(time.RFC3339Nano, e.At)
+		return &e.Entry, subject.Valid(e.By) && err == nil && !t.IsZero() && t.UTC().Format(time.RFC3339Nano) == e.At
+	})
+}
+
+func decodeSection[T any](b []byte, dst *T, fields []string, entryFields ...string) error {
+	m, err := DecodeObject(b, fields...)
+	if err != nil {
+		return err
+	}
+	var version int
+	if json.Unmarshal(m["version"], &version) != nil {
+		return ErrInvalid
+	}
+	if err := CheckVersion(version); err != nil {
+		return err
+	}
+	var entries []json.RawMessage
+	if json.Unmarshal(m["entries"], &entries) != nil || len(entries) > len(catalog) {
+		return ErrInvalid
+	}
+	for _, row := range entries {
+		if _, err := DecodeObject(row, entryFields...); err != nil {
+			return err
+		}
+	}
+	if json.Unmarshal(b, dst) != nil {
+		return ErrInvalid
+	}
+	return nil
+}
+
+func (d *Declarations) UnmarshalJSON(b []byte) error {
+	type plain Declarations
+	var p plain
+	if err := decodeSection(b, &p, []string{"version", "entries"}, "for", "id", "value"); err != nil {
+		return err
+	}
+	if err := Declarations(p).Validate(); err != nil {
+		return err
+	}
+	*d = Declarations(p)
+	return nil
+}
+
+func (b *Browser) UnmarshalJSON(data []byte) error {
+	type plain Browser
+	var p plain
+	if err := decodeSection(data, &p, []string{"version", "entries"}, "for", "id", "value", "by", "at"); err != nil {
+		return err
+	}
+	if err := Browser(p).Validate(); err != nil {
+		return err
+	}
+	*b = Browser(p)
+	return nil
+}
+
+func ParseSnapshot(b []byte) (Snapshot, error) {
+	var s Snapshot
+	if err := decodeSection(b, &s, []string{"version", "revision", "entries"}, "for", "id", "value", "source"); err != nil {
+		return Snapshot{}, err
+	}
+	if s.Revision == 0 || len(s.Entries) != len(catalog) {
+		return Snapshot{}, ErrInvalid
+	}
+	if err := validateEntries(s.Entries, func(f *Fact) (*Entry, bool) {
+		return &f.Entry, f.Source == Declared || f.Source == FromBrowser || f.Source == Default
+	}); err != nil {
+		return Snapshot{}, err
+	}
+	for i := range s.Entries {
+		f := &s.Entries[i]
+		for _, rule := range catalog {
+			if f.ID != rule.id {
+				continue
+			}
+			f.Value, _ = rule.parse(f.Value)
+			if f.Source == Default && string(f.Value) != rule.value {
+				return Snapshot{}, ErrInvalid
+			}
+		}
+	}
+	return s, nil
+}
+
+func Resolve(d Declarations, b Browser) ([]Fact, error) {
+	if err := d.Validate(); err != nil {
+		return nil, err
+	}
+	if err := b.Validate(); err != nil {
+		return nil, err
+	}
+	out := make([]Fact, 0, len(catalog))
+	for _, s := range catalog {
+		key := Key{Everyone, s.id}
+		f := Fact{Entry{key, json.RawMessage(s.value)}, Default}
+		if i := slices.IndexFunc(d.Entries, func(e Entry) bool { return e.Key == key }); i >= 0 {
+			f.Value, _ = s.parse(d.Entries[i].Value)
+			f.Source = Declared
+		} else if i := slices.IndexFunc(b.Entries, func(e Choice) bool { return e.Key == key }); i >= 0 {
+			f.Value, _ = s.parse(b.Entries[i].Value)
+			f.Source = FromBrowser
+		}
+		out = append(out, f)
+	}
+	return out, nil
+}
+
+// ChangeChoice edits exactly one validated, unlocked key. nil is reset; null
+// is not. Runtime mutation must also enforce the broker's revision and peer
+// checks, and must not expose any row before its consumers switch over.
+func ChangeChoice(d Declarations, b Browser, key Key, value json.RawMessage, actor string, now time.Time) (Browser, error) {
+	if _, err := Resolve(d, b); err != nil {
+		return Browser{}, err
+	}
+	if !subject.Valid(actor) || now.IsZero() || key.For != Everyone {
+		return Browser{}, ErrInvalid
+	}
+	if !slices.ContainsFunc(catalog, func(s spec) bool { return s.id == key.ID }) {
+		return Browser{}, ErrUnsupported
+	}
+	if slices.ContainsFunc(d.Entries, func(e Entry) bool { return e.Key == key }) {
+		return Browser{}, ErrDeclared
+	}
+	out := EmptyBrowser()
+	for _, e := range b.Entries {
+		if e.Key != key {
+			out.Entries = append(out.Entries, e)
+		}
+	}
+	if value != nil {
+		out.Entries = append(out.Entries, Choice{Entry{key, bytes.Clone(value)}, actor, now.UTC().Format(time.RFC3339Nano)})
+	}
+	return out, out.Validate()
+}
+
+// EqualFacts compares effective values and their sources, independently of
+// row ordering. The resolver and snapshot decoder canonicalize values.
+func EqualFacts(a, b []Fact) bool {
+	return len(a) == len(b) && slices.EqualFunc(sorted(a), sorted(b), func(a, b Fact) bool {
+		return a.Key == b.Key && a.Source == b.Source && bytes.Equal(a.Value, b.Value)
+	})
+}
+
+func sorted(in []Fact) []Fact {
+	out := slices.Clone(in)
+	slices.SortFunc(out, func(a, b Fact) int { return strings.Compare(string(a.ID), string(b.ID)) })
+	return out
+}

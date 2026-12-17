@@ -413,6 +413,35 @@
         }
       }
     },
+    "rules": {
+      "description": "Versioned declarations for everyone. IDs must be unique and must not also be declared under the corresponding legacy setting.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "entries"],
+      "properties": {
+        "version": { "const": 1 },
+        "entries": {
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["for", "id", "value"],
+            "properties": {
+              "for": { "const": "everyone" },
+              "id": { "type": "string" },
+              "value": {}
+            },
+            "oneOf": [
+              { "properties": { "id": { "const": "scheduled_runs" }, "value": { "type": "integer", "minimum": 0, "maximum": 100 } } },
+              { "properties": { "id": { "const": "editor.extensions" }, "value": { "enum": ["gallery", "builtin"] } } },
+              { "properties": { "id": { "const": "public_links" }, "value": { "type": "integer", "minimum": 0, "maximum": 365 } } }
+            ]
+          }
+        }
+      }
+    },
     "multiplayer": {
       "description": "Operator-owned API configuration for multiplayer. Omit to disable multiplayer inference.",
       "type": "object",

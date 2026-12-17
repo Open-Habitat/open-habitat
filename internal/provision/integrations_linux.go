@@ -155,12 +155,23 @@ func writeIntegrationState(fd int, f integrationFile) error {
 // component must be root's (or the test owner's) and writable by nobody
 // else, as the daemon's core.ReadOperatorFile requires of the file's.
 func trustedParent(path string, owner uint32) (int, error) {
+	return trustedParentSearch(path, owner, false)
+}
+
+func trustedParentSearch(path string, owner uint32, public bool) (int, error) {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return -1, errIntegrationFile
 	}
 	fd, e := unix.Open("/", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
 	if e != nil {
 		return -1, errIntegrationFile
+	}
+	if public {
+		var st unix.Stat_t
+		if unix.Fstat(fd, &st) != nil || st.Mode&0111 != 0111 {
+			unix.Close(fd)
+			return -1, errIntegrationFile
+		}
 	}
 	for _, p := range strings.Split(strings.TrimPrefix(filepath.Dir(path), "/"), "/") {
 		if p == "" {
@@ -173,7 +184,7 @@ func trustedParent(path string, owner uint32) (int, error) {
 		}
 		fd = n
 		var st unix.Stat_t
-		if unix.Fstat(fd, &st) != nil || (st.Uid != 0 && st.Uid != owner) || st.Mode&0022 != 0 {
+		if unix.Fstat(fd, &st) != nil || (st.Uid != 0 && st.Uid != owner) || st.Mode&0022 != 0 || public && st.Mode&0111 != 0111 {
 			unix.Close(fd)
 			return -1, errIntegrationFile
 		}
@@ -189,24 +200,29 @@ func readIntegrations(dir int, name string, owner uint32) ([]byte, error) {
 // readRootFile returns a root-published file's bytes, nil when it does not
 // exist. It must be owner's single regular file, writable by nobody else.
 func readRootFile(dir int, name string, owner uint32, max int64) ([]byte, error) {
+	b, _, err := readRootFileMode(dir, name, owner, max)
+	return b, err
+}
+
+func readRootFileMode(dir int, name string, owner uint32, max int64) ([]byte, uint32, error) {
 	f, e := unix.Openat(dir, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	if e == unix.ENOENT {
-		return nil, nil
+		return nil, 0, nil
 	}
 	if e != nil {
-		return nil, errIntegrationFile
+		return nil, 0, errIntegrationFile
 	}
 	file := os.NewFile(uintptr(f), name)
 	defer file.Close()
 	var st unix.Stat_t
 	if unix.Fstat(f, &st) != nil || st.Uid != owner || st.Mode&unix.S_IFMT != unix.S_IFREG || st.Mode&0022 != 0 || st.Nlink != 1 || st.Size > max {
-		return nil, errIntegrationFile
+		return nil, 0, errIntegrationFile
 	}
 	b, e := io.ReadAll(io.LimitReader(file, max+1))
 	if e != nil || int64(len(b)) > max {
-		return nil, errIntegrationFile
+		return nil, 0, errIntegrationFile
 	}
-	return b, nil
+	return b, st.Mode & 07777, nil
 }
 
 // publishIntegrations atomically replaces the file with b, root's and

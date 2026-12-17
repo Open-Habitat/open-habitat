@@ -1,0 +1,322 @@
+//go:build linux
+
+package provision
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/user"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/open-habitat/open-habitat/internal/siterules"
+)
+
+func ruleStoreFixture(t *testing.T) (rulesStore, string) {
+	t.Helper()
+	u, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Use a trusted ancestor, not the world-writable system temp directory.
+	base, err := os.MkdirTemp(u.HomeDir, "site-rules-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(base) })
+	for _, d := range []string{"broker", "opt", "host"} {
+		if err := os.Mkdir(filepath.Join(base, d), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return rulesStore{privateDir: filepath.Join(base, "broker"), publicPath: filepath.Join(base, "opt", "site-rules.json"), owner: uint32(os.Geteuid())}, filepath.Join(base, "host")
+}
+
+func lockRules(t *testing.T, path string, owner uint32) int {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	fd, err := hostLock(ctx, path, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fd
+}
+
+func scheduleRules(value int) siterules.Declarations {
+	d := siterules.EmptyDeclarations()
+	d.Entries = append(d.Entries, siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.ScheduledRuns}, Value: fmt.Appendf(nil, "%d", value)})
+	return d
+}
+
+func readRuleSnapshot(t *testing.T, s rulesStore, revision uint64) []byte {
+	t.Helper()
+	b, err := os.ReadFile(s.publicPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := siterules.ParseSnapshot(b)
+	if err != nil || snap.Revision != revision {
+		t.Fatalf("%s: %v; want revision %d", b, err, revision)
+	}
+	return b
+}
+
+func TestSiteRulesApplyPreservesBrowserBytesAndUnlocks(t *testing.T) {
+	s, lock := ruleStoreFixture(t)
+	defer unix.Close(lockRules(t, lock, s.owner))
+	ctx := context.Background()
+	empty := siterules.EmptyDeclarations()
+	if p, err := s.project(empty); err != nil || p.Revision != 0 {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if err := s.publish(ctx, empty); err != nil {
+		t.Fatal(err)
+	}
+	first := readRuleSnapshot(t, s, 1)
+	if err := s.publish(ctx, empty); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(first, readRuleSnapshot(t, s, 1)) {
+		t.Fatal("no-op rewrote snapshot")
+	}
+	for path, mode := range map[string]os.FileMode{s.publicPath: 0644, filepath.Join(s.privateDir, rulesRecord): 0600} {
+		st, err := os.Stat(path)
+		if err != nil || st.Mode().Perm() != mode {
+			t.Fatalf("%s: %v %v", path, st, err)
+		}
+	}
+
+	// Exercise the common publisher as the later broker writer will, without
+	// enabling a browser mutation route for rows not yet read live.
+	browser := []byte("{ \n \"entries\" : [{\"at\": \"2026-01-02T03:04:05Z\", \"by\": \"123456\", \"value\": 7, \"for\":\"everyone\", \"id\":\"scheduled_runs\"}], \"version\": 1 }")
+	private, public, err := s.open(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(private)
+	defer unix.Close(public)
+	if err := s.commit(private, public, empty, browser, 2); err != nil {
+		t.Fatal(err)
+	}
+	decl := scheduleRules(9)
+	if err := s.publish(ctx, decl); err != nil {
+		t.Fatal(err)
+	}
+	readRuleSnapshot(t, s, 3)
+	p, err := s.project(empty)
+	if err != nil || p.Revision != 3 || len(p.Unlocks) != 1 || p.Unlocks[0].ID != siterules.ScheduledRuns {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if err := s.publish(ctx, empty); err != nil {
+		t.Fatal(err)
+	}
+	out := readRuleSnapshot(t, s, 4)
+	if !bytes.Contains(out, []byte(`"id":"scheduled_runs","value":7,"source":"browser"`)) || bytes.Contains(out, []byte(`"by"`)) || bytes.Contains(out, []byte(`"at"`)) || bytes.Contains(out, []byte("123456")) {
+		t.Fatalf("public: %s", out)
+	}
+	r, err := readRulesRecord(private, rulesRecord, s.owner)
+	if err != nil || !bytes.Equal(r.browserBytes, browser) {
+		t.Fatalf("browser section changed: %+v %v", r, err)
+	}
+}
+
+func TestSiteRulesRecoveryAtPublicationBoundaries(t *testing.T) {
+	for _, step := range []string{"first-pending", "private-partial", "private-staged", "public-partial", "public-renamed", "private-finalized"} {
+		t.Run(step, func(t *testing.T) {
+			s, lock := ruleStoreFixture(t)
+			defer unix.Close(lockRules(t, lock, s.owner))
+			ctx := context.Background()
+			empty, decl := siterules.EmptyDeclarations(), scheduleRules(2)
+			rev := uint64(1)
+			if step != "first-pending" {
+				if err := s.publish(ctx, empty); err != nil {
+					t.Fatal(err)
+				}
+				rev = 2
+			}
+			private, public, err := s.open(false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer unix.Close(private)
+			defer unix.Close(public)
+			if step == "private-partial" {
+				if err := writeNew(private, rulesPending+".next", []byte("{")); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := stageRules(private, decl, marshal(siterules.EmptyBrowser()), rev); err != nil {
+				t.Fatal(err)
+			}
+			if step == "public-partial" {
+				if err := writeNew(public, rulesPublicStage, []byte("{")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if step == "public-renamed" || step == "private-finalized" {
+				candidate, err := readRulesRecord(private, rulesPending, s.owner)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := publishRootFile(public, rulesPublicStage, filepath.Base(s.publicPath), marshal(candidate.snapshot)); err != nil {
+					t.Fatal(err)
+				}
+				readRuleSnapshot(t, s, rev)
+				if step == "private-finalized" {
+					if err := finalizeRules(private); err != nil {
+						t.Fatal(err)
+					}
+				}
+			} else if step != "first-pending" {
+				readRuleSnapshot(t, s, 1)
+			}
+			if err := s.publish(ctx, decl); err != nil {
+				t.Fatal(err)
+			}
+			readRuleSnapshot(t, s, rev)
+			if !absent(private, rulesPending) || !absent(private, rulesPending+".next") || !absent(public, rulesPublicStage) {
+				t.Fatal("unfinished publication")
+			}
+		})
+	}
+}
+
+func TestSiteRulesRepairDoesNotAcceptSkewOrUnsafeSnapshot(t *testing.T) {
+	s, lock := ruleStoreFixture(t)
+	defer unix.Close(lockRules(t, lock, s.owner))
+	empty := siterules.EmptyDeclarations()
+	apply := func() error { return s.publish(context.Background(), empty) }
+	if err := apply(); err != nil {
+		t.Fatal(err)
+	}
+	b := readRuleSnapshot(t, s, 1)
+	if err := os.Chmod(s.publicPath, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply(); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(s.publicPath); err != nil || info.Mode().Perm() != 0644 {
+		t.Fatalf("unchanged facts left private: %v %v", info, err)
+	}
+	readRuleSnapshot(t, s, 1)
+	if fd, err := trustedParentSearch(s.publicPath, s.owner, true); err == nil {
+		unix.Close(fd)
+		t.Fatal("accepted a non-traversable public directory")
+	}
+	if err := os.Remove(s.publicPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply(); err != nil {
+		t.Fatal(err)
+	}
+	readRuleSnapshot(t, s, 1)
+	if err := os.WriteFile(s.publicPath, []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply(); err != nil {
+		t.Fatal(err)
+	}
+	readRuleSnapshot(t, s, 1)
+	if err := os.WriteFile(s.publicPath, bytes.Replace(b, []byte(`"version":1`), []byte(`"version":2`), 1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply(); !errors.Is(err, siterules.ErrUnavailable) {
+		t.Fatal(err)
+	}
+	if err := os.Remove(s.publicPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(s.privateDir, rulesRecord), s.publicPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply(); err == nil {
+		t.Fatal("accepted symlink")
+	}
+	if st, err := os.Lstat(s.publicPath); err != nil || st.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("rewrote unsafe file: %v %v", st, err)
+	}
+}
+
+func TestSiteRulesAmbiguousPendingPublicationKeepsBothRecords(t *testing.T) {
+	s, lock := ruleStoreFixture(t)
+	defer unix.Close(lockRules(t, lock, s.owner))
+	ctx := context.Background()
+	empty := siterules.EmptyDeclarations()
+	if err := s.publish(ctx, empty); err != nil {
+		t.Fatal(err)
+	}
+	private, public, err := s.open(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(private)
+	defer unix.Close(public)
+	browser := []byte(`{"version":1,"entries":[{"for":"everyone","id":"scheduled_runs","value":0,"by":"123","at":"2026-01-02T03:04:05Z"}]}`)
+	if err := stageRules(private, empty, browser, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(s.publicPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.publish(ctx, empty); !errors.Is(err, siterules.ErrUnavailable) {
+		t.Fatalf("ambiguous publication was accepted: %v", err)
+	}
+	pending, err := readRulesRecord(private, rulesPending, s.owner)
+	if err != nil || pending == nil || !bytes.Equal(pending.browserBytes, browser) {
+		t.Fatalf("pending choice lost: %+v %v", pending, err)
+	}
+	current, err := readRulesRecord(private, rulesRecord, s.owner)
+	if err != nil || current == nil || current.snapshot.Revision != 1 {
+		t.Fatalf("committed revision lost: %+v %v", current, err)
+	}
+	if !absent(public, filepath.Base(s.publicPath)) {
+		t.Fatal("an ambiguous public snapshot was republished")
+	}
+}
+
+func TestSiteRulesConcurrentWriterUsesHostOperationLock(t *testing.T) {
+	s, lock := ruleStoreFixture(t)
+	ctx := context.Background()
+	const writers = 8
+	start, results := make(chan struct{}), make(chan error, writers)
+	fd := lockRules(t, lock, s.owner)
+	if err := s.publish(ctx, siterules.EmptyDeclarations()); err != nil {
+		unix.Close(fd)
+		t.Fatal(err)
+	}
+	short, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer cancel()
+	if other, err := hostLock(short, lock, s.owner); err == nil {
+		unix.Close(other)
+		unix.Close(fd)
+		t.Fatal("competing writer was not excluded")
+	}
+	for i := 1; i <= writers; i++ {
+		go func(value int) {
+			<-start
+			limit, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			writer, err := hostLock(limit, lock, s.owner)
+			if err == nil {
+				err = s.publish(limit, scheduleRules(value))
+				_ = unix.Close(writer)
+			}
+			results <- err
+		}(i)
+	}
+	close(start)
+	unix.Close(fd)
+	for range writers {
+		if err := <-results; err != nil {
+			t.Error(err)
+		}
+	}
+	readRuleSnapshot(t, s, writers+1)
+}

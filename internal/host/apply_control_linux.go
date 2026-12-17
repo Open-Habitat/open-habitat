@@ -182,7 +182,14 @@ func (n *nativeApply) converge(ctx context.Context) error {
 	if n.roles, e = convergeRoles(ctx, control, n.site.Identities.Administrators, state.BoundSubjects, settings); e != nil {
 		return e
 	}
-	return n.verifySettings(ctx)
+	if e = n.verifySettings(ctx); e != nil {
+		return e
+	}
+	d, e := n.site.ruleDeclarations()
+	if e != nil {
+		return e
+	}
+	return provision.PublishSiteRules(ctx, d)
 }
 
 func admissionPublicationError(err error) error {

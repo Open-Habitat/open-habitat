@@ -18,6 +18,7 @@ import (
 	"time"
 
 	policy "github.com/open-habitat/open-habitat"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 var ErrRuntimeStage = errors.New("runtime_archive_staging_failed")
@@ -424,7 +425,9 @@ func finishGeneration(s Site) error {
 			return e
 		}
 		operator := map[string]string{"code_server": editor + "/bin/code-server"}
-		if s.Editor != nil && s.Editor.Extensions != nil {
+		if mode, ok := explicitSiteRule[siterules.ExtensionMode](s, siterules.EditorExtensions); ok {
+			operator["extensions"] = string(mode)
+		} else if s.Editor != nil && s.Editor.Extensions != nil {
 			operator["extensions"] = *s.Editor.Extensions
 		}
 		b, _ := json.Marshal(operator)
@@ -593,7 +596,9 @@ func runtimePackageTransition(ctx context.Context, s Site, r AuthenticatedReleas
 // user may read it.
 func siteFactsFile(s Site) string {
 	facts := map[string]any{"origin": s.Gateway.Origin, "views": s.Views != nil}
-	if r := s.ScheduledRuns; r != nil {
+	if limit, ok := explicitSiteRule[int](s, siterules.ScheduledRuns); ok {
+		facts["scheduled_runs"] = map[string]any{"enabled": limit > 0, "max_active": limit}
+	} else if r := s.ScheduledRuns; r != nil {
 		limit := 0
 		if r.MaxActive != nil {
 			limit = *r.MaxActive

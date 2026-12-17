@@ -971,6 +971,41 @@ App registrations go in the operator file described under Integrations; the
 site's `integrations.browser_setup` only decides whether a browser
 administrator may write them.
 
+**Site rules.** An entry in `site.json` declares the rule for everyone, even
+when it states its default. For example, stop new scheduled runs without
+deleting schedules:
+
+```json
+{"rules":{"version":1,"entries":[
+  {"for":"everyone","id":"scheduled_runs","value":0}
+]}}
+```
+
+A value from 1 to 100 sets the active-schedule limit. With the editor
+profile installed, `editor.extensions` takes `"builtin"` or `"gallery"`.
+With views configured, `public_links` sets the maximum days for new or renewed
+publications (1–365); zero pauses public links. These entries use the existing
+consumers and their current limits. If you already set `scheduled_runs`,
+`editor.extensions` or `views.link_max_days` in their original locations, keep
+that setting **or** move it into `rules`, not both. Further rule IDs are
+rejected until there is an enforcement path. Browser edits are not yet exposed.
+
+Read `site_rules.entries` and `site_rules.unlocks` in `host plan --json` before
+applying: the plan shows the value and source that each row will have, and
+which declarations are being removed. An omitted setting does not lock the
+row. Removing a declaration reveals a saved browser choice, if any, otherwise
+the default.
+
+`host apply` publishes `/opt/open-habitat/site-rules.json` even with no rules
+declared; upgrading the binary alone does not initialize it. No unit, socket
+or installer-owned policy file is needed. The public file contains no actors;
+keep `/var/lib/open-habitat/broker/site-rules.json` private in broker backups.
+Do not edit either file. A retry resolves an interrupted publication from the
+published revision. With no pending publication, apply can recreate a missing
+or truncated public file from the private record. If the public revision
+cannot identify which pending record took effect, leave both private records
+intact and restore the known-good public snapshot before retrying.
+
 When an admitted person's GitHub login in lower case is already a local
 account or group on the server, declare another name for them first; see
 [Account names](#account-names).
