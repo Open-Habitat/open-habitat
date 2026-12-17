@@ -5,7 +5,7 @@ type: feature
 reporter: jari
 status: open
 priority: normal
-preparation: reviewing
+preparation: pending
 lane: share-within-server
 ---
 
