@@ -76,7 +76,7 @@ class ReferenceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             repo = Path(__file__).resolve().parents[1]
-            for folder in ("scripts", "cmd", "internal/daemon/ui-skill/references", "web/src/app", "web/dist", "bin"):
+            for folder in ("scripts", "cmd", "docs", "internal/daemon/ui-skill/references", "web/src/app", "web/dist", "bin"):
                 (root / folder).mkdir(parents=True)
             for name in ("package-release.sh", "generate-ui-reference.py"):
                 shutil.copy2(repo / "scripts" / name, root / "scripts" / name)
@@ -86,6 +86,7 @@ class ReferenceTest(unittest.TestCase):
             shutil.copytree(repo / registry, root / registry)
             for name in ("go.mod", "go.sum", "policy.go"):
                 (root / name).write_text("")
+            (root / "docs/operations.md").write_text("# Synthetic operator guide\n")
             (root / "web/dist/index.html").write_text("production fixture")
             # A synthetic iron build pinned by the copied inputs; the notice
             # binding itself is covered by the real packaging check.
