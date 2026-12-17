@@ -1,9 +1,9 @@
 ---
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-17
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: done
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,7 @@ source_ref: runtime-pin:pi-claude-bridge@0.13.3
 lane: runtime-pins
 lane_seq: 67
 preparation: pending
+closed: 2026-12-17
 ---
 
 # Runtime pin: pi-claude-bridge 0.13.3 is available (pinned 0.12.0)

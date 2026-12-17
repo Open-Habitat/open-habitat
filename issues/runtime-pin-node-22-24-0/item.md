@@ -1,9 +1,9 @@
 ---
 created: 2026-12-09
-updated: 2026-12-10
+updated: 2026-12-17
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: done
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,7 @@ source_ref: runtime-pin:node@22.24.0
 lane: runtime-pins
 preparation: ready
 lane_seq: 59
+closed: 2026-12-17
 ---
 
 # Runtime pin: node 22.24.0 is available (pinned 22.23.5)
