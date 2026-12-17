@@ -1984,7 +1984,20 @@ export default function (pi) {
     clearSilent();
     const verdict = await guardCall(event, ctx);
     if (verdict) return verdict;
-    if (shuttingDown && event.toolName === 'process' && event.input?.action === 'start') return { block: true, reason: 'Pi is shutting down' };
+    if (event.toolName === 'process' && event.input?.action === 'start') {
+      if (shuttingDown) return { block: true, reason: 'Pi is shutting down' };
+      // Match the native tool's cwd default. Node reports a missing cwd as an
+      // error spawning bash, and the tool can already have returned “Started”.
+      // Don't fall back to another directory: it could run a different command.
+      const cwd = event.input.cwd ?? ctx.cwd;
+      // Node treats an empty cwd like an omitted spawn option.
+      if (typeof cwd === 'string' && cwd !== '') {
+        let isDirectory;
+        try { isDirectory = statSync(cwd).isDirectory(); }
+        catch (err) { if (err.code === 'ENOENT' || err.code === 'ENOTDIR') isDirectory = false; }
+        if (isDirectory === false) return { block: true, reason: 'The process working directory does not exist or is not a directory. Set cwd to an existing directory and retry.' };
+      }
+    }
   });
   // Who wrote last. Idle input waits for its run's start; input during a run
   // is steering or a follow-up, and the owner's switches the run to all

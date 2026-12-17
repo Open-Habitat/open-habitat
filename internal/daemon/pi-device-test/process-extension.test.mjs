@@ -18,6 +18,30 @@ test('waitRuns recognises exactly the daemon\'s Taskfleet wait shapes', async ()
   }
 });
 
+test('process start rejects an invalid cwd before the native shell spawn', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'oh-process-cwd-test-'));
+  try {
+    const hooks = new Map();
+    companion({ on: (k, f) => hooks.set(k, f), events: { on() {} } });
+    const file = join(directory, 'file');
+    await writeFile(file, 'fixture');
+    const missing = join(directory, 'missing');
+    const call = (input, cwd = directory, toolName = 'process') => hooks.get('tool_call')({ toolName, input }, { cwd });
+    for (const [explicit, workspace] of [[missing, directory], [file, directory], [undefined, missing]]) {
+      const result = await call({ action: 'start', cwd: explicit }, workspace);
+      assert.equal(result.block, true);
+      assert.match(result.reason, /working directory.*Set cwd/);
+    }
+    assert.equal(await call({ action: 'start' }), undefined);
+    assert.equal(await call({ action: 'start', cwd: '' }), undefined);
+    assert.equal(await call({ action: 'start', cwd: directory }, missing), undefined);
+    assert.equal(await call({ action: 'list' }, missing), undefined);
+    assert.equal(await call({ action: 'start', cwd: missing }, directory, 'other'), undefined);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 function request(path, q) {
   return new Promise((resolve, reject) => {
     const socket = net.createConnection(path);
