@@ -3,7 +3,7 @@ created: 2026-12-16
 updated: 2026-12-17
 type: improvement
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 lane: rail-open-questions
 preparation: pending
@@ -76,3 +76,9 @@ Prototype round 4 is in result.md: the notice above the composer, three directio
 ### 2026-12-17T10:44:03Z · @conductor
 
 Round 4: Jari chose 1 Rivi (17.12.2026). Implement.
+
+### 2026-12-17T11:19:47Z · @agent
+
+Open questions use a native Pi branch record rather than a reconstruction from prose, unread replies or the agent's turn-local section choice. `open_questions` records one decision with optional choices, and closes it when withdrawn or answered in ordinary text. A normal reply quoting the question in Habitat closes just that record when the reply reaches the native history. This follows the conversation through progress turns, restarts and branch changes without a separate store. Live Pi dialogs and already-escalated worker asks are read from their existing sources; un-escalated questions for the worker's parent are not listed.
+
+To verify: open a view or the editor, then open the count line above the field. The questions replace the panel with no tabs and Takaisin reopens the prior resident. Reply to one of two questions and check that the other stays open. On the phone the panel covers the conversation and replying returns to the composer. Only a live Pi question names itself in the notice and uses the warning colour. The rail's Ei nyt keeps the same recorded questions from raising the conversation again on a progress reply; it does not hide the composer notice.
