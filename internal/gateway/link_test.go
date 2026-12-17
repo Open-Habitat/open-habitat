@@ -416,3 +416,45 @@ func TestDeviceLinkRedemptionInFlight(t *testing.T) {
 		}
 	}
 }
+
+// A linked session ends with the sign-in it came from, however many links
+// are chained.
+func TestDeviceLinkKeepsOriginalAbsoluteExpiry(t *testing.T) {
+	d := signedInDesk(t)
+	first := *d.now
+	deadline := first.Add(sessionAbsolute)
+	// Chain links late in the parent's life.
+	cur := d
+	for i := 0; i < 5; i++ {
+		*d.now = d.now.Add(60 * 24 * time.Hour)
+		c, code := cur.redeem(cur.mint(t))
+		if c == nil || code != 204 {
+			t.Fatalf("link %d: %d", i, code)
+		}
+		if !c.Expires.Equal(deadline) {
+			t.Fatalf("link %d cookie expires %v, want %v", i, c.Expires, deadline)
+		}
+		d.a.mu.Lock()
+		var got session
+		for _, s := range d.a.sessions {
+			if s.method == "link" && s.created.Equal(*d.now) {
+				got = s
+			}
+		}
+		d.a.mu.Unlock()
+		if !got.absolute.Equal(deadline) || got.idle.After(got.absolute) {
+			t.Fatalf("link %d absolute %v idle %v, want %v", i, got.absolute, got.idle, deadline)
+		}
+		cur.cookie = c
+		cur.csrf = extractCSRF(t, request(d.h, "GET", "/auth/session", c).Body.String())
+	}
+	// The last link ends with the first sign-in.
+	*d.now = deadline.Add(-time.Minute)
+	if request(d.h, "GET", "/auth/session", cur.cookie).Code != 200 {
+		t.Fatal("link ended early")
+	}
+	*d.now = deadline
+	if request(d.h, "GET", "/auth/session", cur.cookie).Code == 200 {
+		t.Fatal("chained link outlived the first sign-in")
+	}
+}

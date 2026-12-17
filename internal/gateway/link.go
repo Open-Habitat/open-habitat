@@ -337,6 +337,12 @@ func (a *Auth) redeemLink(w http.ResponseWriter, r *http.Request) {
 		safe(w, 403, "link_unavailable")
 		return
 	}
+	// A linked session ends with the sign-in it came from: it keeps the
+	// parent's absolute deadline, so chained links never extend it.
+	idle := now.Add(sessionIdle)
+	if idle.After(parent.absolute) {
+		idle = parent.absolute
+	}
 	err = a.changedSessions(func(next map[string]session) {
 		for k, v := range next {
 			if !now.Before(v.idle) || !now.Before(v.absolute) {
@@ -349,7 +355,7 @@ func (a *Auth) redeemLink(w http.ResponseWriter, r *http.Request) {
 		// The new session inherits the passkey that made its parent, so
 		// revoking that passkey ends it too, and no passkey time: a moved
 		// session has proved no passkey of its own (ADR 0041).
-		next[a.sessionKey(sid)] = session{identity: g.identity, profile: parent.profile, accessEmail: accessEmail(r), csrf: csrf, idle: now.Add(sessionIdle), absolute: now.Add(sessionAbsolute), id: publicID, method: "link", device: deviceLabel(r.UserAgent()), created: now, authAt: g.authAt, credential: parent.credential}
+		next[a.sessionKey(sid)] = session{identity: g.identity, profile: parent.profile, accessEmail: accessEmail(r), csrf: csrf, idle: idle, absolute: parent.absolute, id: publicID, method: "link", device: deviceLabel(r.UserAgent()), created: now, authAt: g.authAt, credential: parent.credential}
 	})
 	if err == nil {
 		g.state = "used"
@@ -363,7 +369,7 @@ func (a *Auth) redeemLink(w http.ResponseWriter, r *http.Request) {
 		safe(w, 503, "authentication_required")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: sid, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, Expires: now.Add(sessionAbsolute)})
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: sid, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, Expires: parent.absolute})
 	a.linkEvent(attempt, "accepted", "redeemed", g.identity.Username)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusNoContent)
