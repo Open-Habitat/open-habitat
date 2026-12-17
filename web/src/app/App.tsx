@@ -2052,7 +2052,10 @@ export function App() {
       });
       if (origin === "conversation") {
         archiveFocusPending.current = agent.workspace_id;
-        navigate(`/workspaces/${agent.workspace_id}`);
+        // The refusal belongs to this workspace. Commit the departure before
+        // sending: a transition can leave the old conversation on screen long
+        // after the URL changes, with nowhere to show the refusal.
+        void navigate(scopeRoute, { flushSync: true });
       }
       const seq = noticeSeq.current;
       void readArchiveHelpers(
