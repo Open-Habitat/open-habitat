@@ -1,0 +1,569 @@
+/* Sivuston teksti 2. base.css is round 1's page base (state bar, settings
+   layer flowing in the document, shared rows); this file is round 1's site
+   text styles plus, at the end, the block in the production onboarding.
+   Tokens only. */
+
+/* ---------- state bar: one scrolling line, so the shell can sit under it ---------- */
+.st .lab {
+  height: 44px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.st .lab-group {
+  flex-wrap: nowrap;
+  flex: none;
+}
+.st .lab button {
+  white-space: nowrap;
+}
+
+/* ---------- the person's Habitat under the bar ---------- */
+.st-shell #root,
+#root:has(.st-shell) {
+  height: 100dvh;
+}
+.st-shell .ah-app-shell {
+  position: fixed;
+  inset: 44px 0 76px 0;
+  min-height: 0;
+  height: auto;
+  border-bottom: 1px solid var(--ah-line);
+}
+.st-main {
+  height: 100%;
+}
+.st-rail {
+  display: contents;
+}
+.ah-rail-slot .st-rail > .ah-rail {
+  flex: 1;
+}
+
+/* Portti's own section is a body-less entry like Säännöt. */
+.s-main[data-settings-page="palvelimen-saannot"] > :not(h2):not(.sr-slot):not(.s-back) {
+  display: none;
+}
+
+/* ---------- the text as people read it ---------- */
+.st-text {
+  display: grid;
+  gap: var(--ah-s3);
+  color: var(--ah-ink);
+  line-height: 1.55;
+}
+.st-text p,
+.st-text ul {
+  margin: 0;
+}
+.st-text ul {
+  padding-left: 1.25em;
+  display: grid;
+  gap: var(--ah-s2);
+}
+.st-compact {
+  gap: var(--ah-s2);
+  font-size: var(--ah-size-meta);
+}
+.st-added {
+  background: var(--ah-accent-soft);
+  border-radius: var(--ah-r-sm, 4px);
+  box-shadow: 0 0 0 3px var(--ah-accent-soft);
+}
+.st-newmark {
+  display: inline-block;
+  margin-right: var(--ah-s2);
+  padding: 0 6px;
+  border: 1px solid var(--ah-accent-line);
+  border-radius: var(--ah-r-pill);
+  font-size: var(--ah-size-meta);
+  line-height: 1.5;
+  color: var(--ah-ink);
+  vertical-align: 1px;
+}
+.st-limit {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ah-s2);
+  margin: 0;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.st-limit svg {
+  flex: none;
+  margin-top: 2px;
+}
+.st-card {
+  display: grid;
+  gap: var(--ah-s4);
+}
+.st-cardfoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s3);
+  padding-top: var(--ah-s3);
+  border-top: 1px solid var(--ah-line);
+}
+.st-edit {
+  display: grid;
+  gap: var(--ah-s4);
+  min-width: 0;
+}
+.st-edit textarea {
+  font: inherit;
+  line-height: 1.5;
+}
+.st-label {
+  font-weight: 600;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink);
+}
+.st-field {
+  display: grid;
+  gap: var(--ah-s2);
+  justify-items: start;
+}
+.st-h4 {
+  margin: var(--ah-s5) 0 var(--ah-s2);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.st-sub {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+
+/* ---------- previews ---------- */
+.st-tabs {
+  display: grid;
+  gap: var(--ah-s3);
+}
+.st-preview {
+  display: grid;
+  gap: var(--ah-s3);
+  margin-top: var(--ah-s3);
+  padding: var(--ah-s4);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-bg);
+  min-width: 0;
+}
+.st-preview-dialog,
+.st-preview-gate {
+  box-shadow: var(--ah-shadow-menu);
+  background: var(--ah-surface);
+}
+.st-fakebtn {
+  justify-self: end;
+  padding: 4px 12px;
+  border-radius: var(--ah-r-md);
+  background: var(--ah-accent);
+  color: var(--ah-on-accent, #fff);
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+}
+.st-mini-check {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  font-size: var(--ah-size-meta);
+}
+.st-mini-note {
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+  padding: var(--ah-s2) var(--ah-s3);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-accent-soft);
+}
+.st-agent {
+  margin: 0;
+  padding: var(--ah-s3);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-sunken, var(--ah-bg));
+  border: 1px solid var(--ah-line);
+  font-family: var(--ah-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ah-ink);
+}
+
+/* ---------- Portti: editor beside the gate it produces ---------- */
+.st-split {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--ah-s5);
+  align-items: start;
+}
+.st-previewcol {
+  display: grid;
+  gap: var(--ah-s2);
+  position: sticky;
+  top: 60px;
+}
+.st-previewcol .st-preview {
+  margin-top: 0;
+}
+.st-version .sr-chipstate {
+  margin-left: var(--ah-s2);
+}
+.st-gatepage {
+  padding: var(--ah-s7) var(--ah-s5) 120px;
+  min-height: calc(100dvh - 44px);
+  background: var(--ah-bg);
+}
+.st-gate-single {
+  width: min(100%, 640px);
+  margin: 0 auto;
+}
+.st-gate-title {
+  margin: 0;
+  font-size: var(--ah-size-title, 1.25rem);
+  line-height: 1.3;
+}
+.st-gate-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---------- Ilmoitus: the dialog ---------- */
+.ah-modal.st-modal {
+  width: min(600px, 100%);
+}
+.st-modal .ah-dialog {
+  display: grid;
+  gap: var(--ah-s4);
+}
+.st-dialog-title {
+  margin: 0;
+  font-size: var(--ah-size-title, 1.25rem);
+}
+.st-dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ah-s3);
+  flex-wrap: wrap;
+}
+
+/* ---------- Ohjeissa: the instruction layers ---------- */
+.st-layers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+  overflow: hidden;
+}
+.st-layer {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--ah-s3);
+  padding: var(--ah-s3) var(--ah-s4);
+  border-top: 1px solid var(--ah-line);
+  color: var(--ah-ink-2);
+}
+.st-layer:first-child {
+  border-top: 0;
+}
+.st-layer-site {
+  background: var(--ah-accent-soft);
+  color: var(--ah-ink);
+  padding-block: var(--ah-s4);
+}
+.st-layer-n {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--ah-line-strong);
+  font-size: var(--ah-size-meta);
+  background: var(--ah-surface);
+}
+.st-layer-site .st-layer-n {
+  border-color: var(--ah-accent);
+  color: var(--ah-ink);
+}
+.st-layer-body {
+  display: grid;
+  gap: var(--ah-s2);
+  min-width: 0;
+}
+.st-layer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ah-s1, 4px) var(--ah-s3);
+}
+.st-layer-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-muted);
+}
+.st-layer-site .st-edit {
+  margin-top: var(--ah-s2);
+}
+.st-layer-site .ah-field textarea {
+  background: var(--ah-surface);
+}
+.st-notice {
+  margin-bottom: var(--ah-s3);
+}
+.st-notice .ah-callout-body p {
+  margin: 0;
+}
+.st-notice-text {
+  display: grid;
+  gap: var(--ah-s2);
+  margin-top: var(--ah-s3);
+  max-height: 34dvh;
+  overflow: auto;
+}
+.st-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: var(--ah-accent-ink, var(--ah-accent));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.st-before-instr {
+  padding: var(--ah-s4);
+  border-bottom: 1px solid var(--ah-line);
+}
+.st-instr {
+  display: grid;
+  gap: var(--ah-s3);
+}
+.st-instr .s-h3 {
+  margin: 0;
+}
+.st-personpage {
+  margin-top: var(--ah-s4);
+}
+
+@media (max-width: 900px) {
+  .st-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .st-previewcol {
+    position: static;
+  }
+}
+@media (max-width: 640px) {
+  .st-gatepage {
+    padding: var(--ah-s4) var(--ah-s3) 120px;
+  }
+  .st-cardfoot > .ah-control,
+  .st-cardfoot button {
+    justify-self: start;
+  }
+  .st-layer-lock {
+    margin-left: 0;
+  }
+}
+
+/* The drawer and the account sheet leave the picker its own strip. */
+@media (max-width: 800px) {
+  .st-shell .ah-shell-body.ah-mobile-open > .ah-rail-slot {
+    top: 44px;
+    bottom: 76px;
+  }
+  .ah-account-sheet-overlay {
+    padding-bottom: 76px;
+  }
+}
+
+/* Over the shell the bar is fixed: a closing dialog that restores focus can
+   scroll the document, and a sticky bar would leave with it. */
+.st-shell .lab {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+}
+
+/* ======================================================================
+   Round 2: the site text as a block of the production onboarding.
+   ====================================================================== */
+
+/* The route list renumbered with the block in it: production numbers its
+   own rows in render order, so the round counts the shown rows in CSS. */
+.st-v1 .ob-steplist,
+.st-v2 .ob-steplist {
+  counter-reset: st-step;
+}
+.st-v1 .ob-steplist button[data-shown="true"] .ob-num,
+.st-v2 .ob-steplist button[data-shown="true"] .ob-num {
+  font-size: 0;
+}
+.st-v1 .ob-steplist button[data-shown="true"] .ob-num::after,
+.st-v2 .ob-steplist button[data-shown="true"] .ob-num::after {
+  counter-increment: st-step;
+  content: counter(st-step);
+  font-size: 12px;
+}
+/* The block's row is the production row: same classes, same states. */
+.st-rowslot .st-rowbtn .ob-num {
+  border-color: var(--ah-accent-line);
+}
+
+/* While the block is selected, the production step it replaced in the
+   panel no longer reads as current, and its panel gives way. */
+.st-own-on .ob-steplist button[aria-current="step"]:not(.st-rowbtn) {
+  background: transparent;
+  color: var(--ah-ink-2);
+}
+.st-own-on .ob-steplist button[aria-current="step"]:not(.st-rowbtn) .ob-num {
+  border-color: var(--ah-line-strong);
+  color: inherit;
+}
+.st-own-on .ob-steplist button[aria-current="step"]:not(.st-rowbtn) strong {
+  font-weight: 500;
+}
+.st-own-on .ob-cfg-card > .ob-config:not(.st-config),
+.st-own-on .ob-cfg-card > .ob-muted {
+  display: none;
+}
+.st-config .sr-actions {
+  justify-content: flex-end;
+}
+.st-config .st-tabs {
+  margin-top: var(--ah-s1);
+}
+.st-versions .s-row {
+  padding-block: var(--ah-s2);
+}
+
+/* ---------- Kaikille: the pinned block above the route ---------- */
+.st-pinslot {
+  margin-bottom: var(--ah-s4);
+}
+.st-pinned {
+  display: grid;
+  gap: var(--ah-s1);
+  border-color: var(--ah-accent-line);
+}
+.st-pinned-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ah-s1) var(--ah-s3);
+  padding: var(--ah-s2) var(--ah-s3) 0;
+}
+.st-pinned-head .ob-eyebrow {
+  margin: 0;
+}
+.st-pinned-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  gap: var(--ah-s3);
+  align-items: center;
+  width: 100%;
+  padding: var(--ah-s3);
+  border-radius: var(--ah-r-md);
+  cursor: pointer;
+  color: var(--ah-ink-2);
+}
+.st-pinned-btn:hover {
+  background: var(--ah-surface-2);
+}
+.st-pinned-btn:focus-visible {
+  outline: 2px solid var(--ah-focus);
+  outline-offset: -2px;
+}
+.st-pinned-btn[aria-current="step"] {
+  background: var(--ah-accent-soft);
+  color: var(--ah-ink);
+}
+.st-pinned-btn[aria-current="step"] strong {
+  font-weight: 650;
+}
+.st-pinned-btn .ob-num {
+  color: var(--ah-accent-ink);
+  border-color: var(--ah-accent);
+}
+.st-pinned-btn .ob-txt {
+  flex: 1;
+}
+.st-pinned-go {
+  color: var(--ah-muted);
+}
+
+/* ---------- the person's block card ---------- */
+.st-block {
+  display: grid;
+  gap: var(--ah-s4);
+}
+.st-block header {
+  display: grid;
+  gap: var(--ah-s2);
+}
+.st-block header p {
+  margin: 0;
+  color: var(--ah-ink-2);
+}
+.st-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-muted) !important;
+}
+.st-block-title {
+  margin: 0;
+  font-size: var(--ah-size-title, 1.375rem);
+  line-height: 1.25;
+}
+.st-block-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s3);
+  flex-wrap: wrap;
+}
+.st-pinned-route {
+  margin-bottom: var(--ah-s4);
+  padding-bottom: var(--ah-s2);
+  border-bottom: 1px solid var(--ah-line);
+}
+.st-gatepage {
+  padding: var(--ah-s6) var(--ah-s4) 120px;
+}
+
+/* Kaikille, changed: the block over Habitat. */
+.ah-modal.st-modal {
+  width: min(640px, calc(100vw - 32px));
+}
+.st-blockdialog {
+  max-height: min(86dvh, 780px);
+  overflow: auto;
+}
+
+/* Tili › Palvelimen säännöt (Kaikille, later). */
+.st-tili {
+  margin-bottom: var(--ah-s5);
+}
+.st-layers-compact .st-layer {
+  padding-block: var(--ah-s2);
+}
+
+@media (max-width: 800px) {
+  .st-gatepage {
+    padding: var(--ah-s4) var(--ah-s3) 120px;
+  }
+}
