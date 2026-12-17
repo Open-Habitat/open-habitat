@@ -2,7 +2,7 @@
 created: 2026-12-17
 updated: 2026-12-17
 type: feature
-status: untriaged
+status: open
 priority: normal
 provenance: technical-decision
 source_ref: taskfleet:01ma1s0ce3yzgyy6vkzwnne5q2/decision:site-rules-schedules
