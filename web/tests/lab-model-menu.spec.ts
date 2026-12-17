@@ -14,14 +14,17 @@ test("@a11y model metadata names and capability order agree with the header at d
   page,
 }, info) => {
   test.setTimeout(90000);
+  const provider = "claude-bridge";
+  const model = "claude-opus-5-5";
+  const modelKey = `${provider}/${model}`;
   const models = [
-    { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+    { id: model, name: "Claude Opus 5.5" },
     { id: "claude-haiku-4-5", name: "Claude Haiku 4.5" },
     { id: "claude-fable-5-1", name: "Claude Fable 5.1 1M" },
     { id: "claude-sonnet-5", name: "Claude Sonnet 5" },
   ].map((m) => ({
     ...m,
-    provider: "claude-bridge",
+    provider,
     thinking_levels: ["off", "low", "medium", "high"],
   }));
   // Presentation seams only: the isolated lab still supplies native histories,
@@ -30,8 +33,8 @@ test("@a11y model metadata names and capability order agree with the header at d
     route.fulfill({
       json: {
         schema_version: 1,
-        default_provider: "claude-bridge",
-        default_model: "claude-opus-5-5",
+        default_provider: provider,
+        default_model: model,
         models,
       },
     }),
@@ -43,10 +46,12 @@ test("@a11y model metadata names and capability order agree with the header at d
     if (response.status() !== 200) return route.fulfill({ response });
     const history = await response.json();
     for (const entry of history.entries) {
-      if (entry.kind === "model_change")
-        entry.content.text = "claude-bridge/claude-opus-5-5";
-      if (entry.kind === "assistant")
-        entry.model = "claude-bridge/claude-opus-5-5";
+      if (entry.kind === "model_change") entry.content.text = modelKey;
+      if (entry.kind === "assistant") {
+        // Unlike a model-change marker, an assistant reply carries two fields.
+        entry.model = model;
+        entry.model_provider = provider;
+      }
     }
     await route.fulfill({ response, json: history });
   });
@@ -81,10 +86,7 @@ test("@a11y model metadata names and capability order agree with the header at d
   ).toBeVisible({ timeout: 20000 });
   await page.reload();
   const chip = page.getByTestId("conversation-model");
-  await expect(chip).toHaveAttribute(
-    "data-model",
-    "claude-bridge/claude-opus-5-5",
-  );
+  await expect(chip).toHaveAttribute("data-model", modelKey);
   // Model display names are the feature's contract, not translated UI copy.
   await expect(chip).toContainText("Opus 5.5");
   await chip.focus();
@@ -98,7 +100,7 @@ test("@a11y model metadata names and capability order agree with the header at d
   await expect(menu.locator("button, input, select")).toHaveCount(0);
   await expect(menu.getByTestId("model-current")).toHaveAttribute(
     "data-model",
-    "claude-opus-5-5",
+    model,
   );
   await expect(
     menu.getByTestId("model-current").getByTestId("model-description"),

@@ -28,8 +28,8 @@ for (const width of [860, 1000, 1280, 1600]) {
         json: { ...body, branch, dirty_count: 0, ahead: 0, behind: 0 },
       });
     });
-    // A long catalogue name for the lab's model: the chip shows the short
-    // form of whatever the catalogue calls it, so the row must survive one.
+    // Give the fake Pi reply's provider-qualified model a long catalogue
+    // name so the row must survive even the chip's shortened form.
     await page.route("**/api/v1/pi/models", async (route) => {
       if (route.request().method() !== "GET") return route.continue();
       const response = await route.fetch();
@@ -42,6 +42,7 @@ for (const width of [860, 1000, 1280, 1600]) {
             ...body.models,
             {
               ...body.models[0],
+              provider: "synthetic",
               id: "fake-pi",
               name: "Claude Opus 5.5 Extended Preview 1M",
             },
@@ -77,9 +78,9 @@ for (const width of [860, 1000, 1280, 1600]) {
     const header = page.locator(".ah-conversation-frame > .ah-agent-header");
     const git = header.getByTestId("git-chip");
     await expect(git).toHaveAttribute("data-branch", branch);
-    await expect(header.getByTestId("conversation-model")).toContainText(
-      "Extended Preview",
-    );
+    const model = header.getByTestId("conversation-model");
+    await expect(model).toHaveAttribute("data-model", "synthetic/fake-pi");
+    await expect(model).toContainText("Extended Preview");
 
     // Even when clean, wide columns show the branch; no zero counts.
     const chipBranch = git.getByTestId("git-chip-branch");
@@ -92,7 +93,6 @@ for (const width of [860, 1000, 1280, 1600]) {
     } else await expect(chipBranch).toBeHidden();
     await expect(git.locator(".ah-gs-counts")).toHaveCount(0);
     await expect(git).toHaveAttribute("aria-label", new RegExp(branch));
-    const model = header.getByTestId("conversation-model");
     await expect(model).toHaveAttribute(
       "title",
       /^Opus 5.5 Extended Preview · ajattelutaso /,
