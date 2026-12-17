@@ -137,6 +137,15 @@ describe("settings search", () => {
     },
   );
 
+  it.each([
+    ["fi", "vastauksen loppu"],
+    ["en-US", "reply ending"],
+  ] as const)("finds the reply display experiment in %s", (language, query) => {
+    expect(searchSettings(query, { admin: false, language })).toContainEqual(
+      expect.objectContaining({ row: "reply-display-hint" }),
+    );
+  });
+
   it("marks what the query matched in the original text", () => {
     expect(highlight("Sanelu ääni", "aani")).toEqual([
       { text: "Sanelu ", hit: false },
