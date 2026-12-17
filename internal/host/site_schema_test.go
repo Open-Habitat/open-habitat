@@ -22,6 +22,7 @@ func TestSiteSchemaDrift(t *testing.T) {
 	base["gateway"].(map[string]any)["origin"] = "https://habitat.other.test"
 	base["gateway"].(map[string]any)["oauth_callback"] = "https://habitat.other.test/auth/github/callback"
 	base["gateway"].(map[string]any)["origin_ca_file"] = "/etc/open-habitat/ca.pem"
+	base["gateway"].(map[string]any)["sign_in_client_ip"] = map[string]any{"header": "X-Forwarded-For", "trusted_proxies": []any{"192.0.2.1", "2001:db8:1::/64"}}
 	base["integrations"] = map[string]any{"browser_setup": false}
 	base["identities"].(map[string]any)["login_shell"] = map[string]any{"shell": "/bin/bash", "subjects": []any{"123456"}}
 	base["identities"].(map[string]any)["account_names"] = map[string]any{"123456": "admin_oh"}
@@ -87,6 +88,8 @@ func TestSiteSchemaDrift(t *testing.T) {
 		parent[parts[len(parts)-1]] = v
 		add(c)
 	}
+	change("gateway.sign_in_client_ip.header", "X-Real-IP")
+	change("gateway.sign_in_client_ip.trusted_proxies", []any{nil})
 	change("multiplayer.provider", "openai")
 	change("multiplayer.provider", "openai-codex")
 	for _, p := range []string{"gateway.uid", "gateway.gid", "identities.uid_min", "identities.uid_max"} {

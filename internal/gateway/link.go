@@ -219,8 +219,9 @@ func (a *Auth) readLink(w http.ResponseWriter, r *http.Request, path string) (st
 		safe(w, 400, "invalid_request")
 		return "", false
 	}
+	client := a.admissionKey(r)
 	a.mu.Lock()
-	status := a.admit(r, a.now())
+	status := a.admit(client, a.now())
 	a.mu.Unlock()
 	if status != 0 {
 		safe(w, status, "authentication_required")

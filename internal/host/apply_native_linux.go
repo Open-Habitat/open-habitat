@@ -912,6 +912,9 @@ func gatewayConfiguration(s Site, secret string) []byte {
 		app := s.Gateway.OAuthApp()
 		oauth["client_id"], oauth["client_secret"], oauth["callback_url"] = app.ClientID, secret, app.Callback
 	}
+	if s.Gateway.SignInClientIP != nil {
+		oauth["sign_in_client_ip"] = s.Gateway.SignInClientIP
+	}
 	if s.Editor != nil {
 		oauth["editor_origin"] = s.Editor.OriginTemplate
 	}

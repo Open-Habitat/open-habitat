@@ -78,7 +78,9 @@ DNS name, and HTTPS served directly by Open Habitat. For a shared server with
 untrusted users, plan [per-user storage limits](#supported-fresh-installation)
 instead. If HTTPS comes through an existing proxy or tunnel, configure that
 route and use the listener appropriate to it instead of the direct listener
-below. Keep a second SSH connection available for recovery.
+below. Configure [sign-in behind a proxy or tunnel](#sign-in-behind-a-proxy-or-tunnel)
+so visitors do not share the proxy's sign-in budget. Keep a second SSH
+connection available for recovery.
 
 In a December 9, 2026 trial of v0.1.13 on 4 vCPU and 8 GB RAM, it took
 about 7 minutes from requesting the VM to signing in with a passkey and
@@ -222,6 +224,51 @@ approvals and provider authorization can add time.
    run. Otherwise, open or create a workspace, start a conversation and send
    a simple prompt such as `Reply with READY.` A real model reply is the
    final check.
+
+### Sign-in behind a proxy or tunnel
+
+By default, sign-in rate limiting uses the gateway's TCP peer and ignores
+forwarding headers. If all requests arrive through an ingress proxy, configure
+`gateway.sign_in_client_ip` in `site.json`. For example, for Cloudflare
+Tunnel with a dedicated origin connection from the proxy at `192.0.2.10`:
+
+```json
+"sign_in_client_ip": {
+  "trusted_proxies": ["192.0.2.10"],
+  "header": "CF-Connecting-IP"
+}
+```
+
+List only the actual proxy peers and any trusted upstream hops, as exact IPs
+or narrow CIDRs dedicated to those proxies. Keep the origin listener reachable
+only through the intended ingress. An allowlist entry trusts **every** caller
+from that address or network. On a shared Habitat host, hosted accounts and
+all their agents are local processes too: a loopback-only listener does not
+keep them out. Do not trust loopback on a shared host unless you separately
+restrict it to ingress. Leave the setting off if untrusted callers can reach
+the listener from a trusted address. Use unscoped addresses; a peer with an
+IPv6 zone is not trusted.
+
+Choose one header:
+
+- `X-Forwarded-For`: configure each trusted proxy to append the IP of its
+  actual peer (IP literals without ports). The gateway walks the chain from
+  right to left, skipping trusted hops and using the first untrusted IP.
+- `Forwarded`: same walk over `for=` values. At the trust boundary, discard
+  incoming `Forwarded` fields and start a clean chain with the connecting
+  IP; subsequent trusted proxies append their actual peer. In particular,
+  do not append to raw client input that can contain malformed quoting.
+- `CF-Connecting-IP`: accept one IP literal from Cloudflare ingress. Make
+  sure no client or alternate route to the origin can supply it. Do not use
+  Cloudflare's Pseudo IPv4 **Overwrite Headers** mode: it hides the IPv6
+  address needed for /64 grouping.
+
+The gateway uses the peer if the selected header is missing, oversized or
+unusable, or if the chain contains no untrusted address. IPv4 uses one bucket
+per IP; IPv6 uses one per /64. This changes only sign-in throttling, not
+identity or access policy. Validate the site and use the normal `host apply`
+flow to publish the setting (which restarts the gateway if configuration
+changes). Do not edit the generated `gateway.json` on a managed installation.
 
 ## Download and verify a release
 

@@ -20,6 +20,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/open-habitat/open-habitat/internal/clientip"
 	"github.com/open-habitat/open-habitat/internal/contracts"
 	"github.com/open-habitat/open-habitat/internal/provision"
 	"github.com/open-habitat/open-habitat/internal/subject"
@@ -53,12 +54,13 @@ type Gateway struct {
 	SignIn *string `json:"sign_in,omitempty"`
 	// The GitHub OAuth app. A github site declares all three; a local site
 	// has no OAuth app and declares none.
-	OAuthCallback   *string `json:"oauth_callback,omitempty"`
-	OAuthClientID   *string `json:"oauth_client_id,omitempty"`
-	OAuthSecretFile *string `json:"oauth_secret_file,omitempty"`
-	TLSCertFile     string  `json:"tls_cert_file"`
-	TLSKeyFile      string  `json:"tls_key_file"`
-	OriginCAFile    string  `json:"origin_ca_file,omitempty"`
+	OAuthCallback   *string          `json:"oauth_callback,omitempty"`
+	OAuthClientID   *string          `json:"oauth_client_id,omitempty"`
+	OAuthSecretFile *string          `json:"oauth_secret_file,omitempty"`
+	TLSCertFile     string           `json:"tls_cert_file"`
+	TLSKeyFile      string           `json:"tls_key_file"`
+	OriginCAFile    string           `json:"origin_ca_file,omitempty"`
+	SignInClientIP  *clientip.Config `json:"sign_in_client_ip,omitempty"`
 }
 
 // OAuthApp is a github site's OAuth app as declared; every part is empty
@@ -552,6 +554,9 @@ func originHost(s string) string {
 
 func (s Site) Validate() error {
 	g, p, st := s.Gateway, s.Identities, s.Storage
+	if _, err := clientip.New(g.SignInClientIP); err != nil {
+		return siteError("$.gateway.sign_in_client_ip", err.Error())
+	}
 	local := s.LocalSignIn()
 	checks := []struct {
 		path, rule string

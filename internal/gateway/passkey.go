@@ -195,7 +195,7 @@ func (a *Auth) passkeyBody(w http.ResponseWriter, r *http.Request, path string, 
 }
 
 // beginCeremony records c under a new id and binds it to this browser with
-// a flow cookie. It spends one token of the per-peer bucket sign-in starts
+// a flow cookie. It spends one token of the per-client bucket sign-in starts
 // share, and answers the refusal status when the ceremony was not made.
 func (a *Auth) beginCeremony(w http.ResponseWriter, r *http.Request, c ceremony) (string, int) {
 	id, e1 := a.secret()
@@ -203,9 +203,10 @@ func (a *Auth) beginCeremony(w http.ResponseWriter, r *http.Request, c ceremony)
 	if e1 != nil || e2 != nil {
 		return "", 503
 	}
+	client := a.admissionKey(r)
 	a.mu.Lock()
 	now := a.now()
-	if status := a.admit(r, now); status != 0 {
+	if status := a.admit(client, now); status != 0 {
 		a.mu.Unlock()
 		return "", status
 	}

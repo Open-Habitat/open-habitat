@@ -165,24 +165,25 @@ func grantReason(err error) string {
 	return "broker_" + string(brokerReason(err, false))
 }
 
-// admitGrant spends one token of the per-peer bucket for a request that
+// admitGrant spends one token of the per-client bucket for a request that
 // carries a grant's secret, so guessing secrets is as slow as starting
 // sign-ins. refund gives it back once the broker has accepted the secret:
 // the holder of a live link is never slowed by checking names.
 func (a *Auth) admitGrant(w http.ResponseWriter, r *http.Request) (refund func(), ok bool) {
+	client := a.admissionKey(r)
 	a.mu.Lock()
-	status := a.admit(r, a.now())
+	status := a.admit(client, a.now())
+	bucket := a.admission[client]
 	a.mu.Unlock()
 	if status != 0 {
 		safe(w, status, "authentication_required")
 		return nil, false
 	}
-	peer := admissionPeer(r)
 	return func() {
 		a.mu.Lock()
-		if bucket, ok := a.admission[peer]; ok && bucket.tokens < 16 {
+		// An idle bucket can be replaced while the broker checks the grant.
+		if a.admission[client] == bucket && bucket.tokens < admissionBurst {
 			bucket.tokens++
-			a.admission[peer] = bucket
 		}
 		a.mu.Unlock()
 	}, true

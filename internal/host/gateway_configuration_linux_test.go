@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/open-habitat/open-habitat/internal/gateway"
@@ -93,6 +94,41 @@ func TestGatewayConfigurationFollowsSignInSource(t *testing.T) {
 	// The gateway that reads a local configuration takes no provider.
 	if _, e := start(b, gateway.GitHubProvider{}); e == nil {
 		t.Fatal("a local gateway started with a GitHub provider")
+	}
+
+	for _, mode := range []struct {
+		name, site string
+		provider   gateway.Provider
+	}{
+		{"github", string(example(t)), gateway.GitHubProvider{}},
+		{"local", localExample(t), nil},
+	} {
+		t.Run(mode.name+" client IP", func(t *testing.T) {
+			withConfig := func(settings string) []byte {
+				return []byte(strings.Replace(mode.site, `"listen":`, `"sign_in_client_ip": `+settings+`, "listen":`, 1))
+			}
+			const settings = `{"header":"Forwarded","trusted_proxies":["192.0.2.1","2001:db8:1::/64"]}`
+			site, err := ParseSite(withConfig(settings))
+			if err != nil {
+				t.Fatal(err)
+			}
+			secret := "synthetic-secret"
+			if site.LocalSignIn() {
+				secret = ""
+			}
+			oauth, err := start(gatewayConfiguration(site, secret), mode.provider)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg := oauth.SignInClientIP; cfg == nil || cfg.Header != "Forwarded" || !slices.Equal(cfg.TrustedProxies, []string{"192.0.2.1", "2001:db8:1::/64"}) {
+				t.Fatalf("generated gateway configuration lost the setting: %+v", cfg)
+			}
+			for _, invalid := range []string{`null`, `{}`, `{"header":"X-Forwarded-For","trusted_proxies":["proxy.example.test"]}`, `{"header":"X-Real-IP","trusted_proxies":["192.0.2.1"]}`} {
+				if _, err := ParseSite(withConfig(invalid)); !errors.Is(err, ErrSite) {
+					t.Errorf("invalid sign_in_client_ip %s: got %v, want invalid_site", invalid, err)
+				}
+			}
+		})
 	}
 }
 

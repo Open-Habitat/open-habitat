@@ -13,6 +13,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"slices"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"github.com/open-habitat/open-habitat/internal/clientip"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/uiroutes"
 )
@@ -65,9 +67,10 @@ type OAuthConfig struct {
 	// DefaultLanguage is the installation's default interface language
 	// (system, fi, en-US, en-GB or legacy en; empty is system). An administrator's choice in
 	// Settings takes its place.
-	DefaultLanguage string        `json:"default_language,omitempty"`
-	Identities      []Identity    `json:"identities"`
-	Access          *AccessConfig `json:"access,omitempty"`
+	DefaultLanguage string           `json:"default_language,omitempty"`
+	Identities      []Identity       `json:"identities"`
+	Access          *AccessConfig    `json:"access,omitempty"`
+	SignInClientIP  *clientip.Config `json:"sign_in_client_ip,omitempty"`
 }
 
 // Provider must validate the authorization code and obtain an authenticated account ID.
@@ -353,7 +356,8 @@ type Auth struct {
 	siteKeyOps          chan struct{}
 	speech              siteSpeech
 	webSearch           siteSearch
-	admission           map[string]admission
+	signInClientIP      clientip.Resolver
+	admission           map[netip.Addr]*admission
 	unmatchedLog        admission // process-wide budget; never keyed by request input
 	accessLog           admission // bound anonymous Access denials independently
 	clientDiagnosticLog admission
@@ -437,7 +441,11 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Auth{messagingFixture: opts.MessagingFixture, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[string]admission{}, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
+	signInClientIP, err := clientip.New(cfg.SignInClientIP)
+	if err != nil {
+		return nil, errors.New("oauth.sign_in_client_ip: " + err.Error())
+	}
+	a := &Auth{messagingFixture: opts.MessagingFixture, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
 	if err := a.loadAdministration(opts.AdminFile); err != nil {
 		return nil, err
 	}
@@ -728,9 +736,10 @@ func (a *Auth) start(w http.ResponseWriter, r *http.Request) {
 	}
 	h := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(h[:])
+	client := a.admissionKey(r)
 	a.mu.Lock()
 	now := a.now()
-	if status := a.admit(r, now); status != 0 {
+	if status := a.admit(client, now); status != 0 {
 		a.mu.Unlock()
 		safe(w, status, "authentication_required")
 		return
@@ -757,42 +766,61 @@ func (a *Auth) start(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, a.provider.AuthorizationURL(state, challenge, extra), http.StatusFound)
 }
 
-// admit spends one token from the per-peer bucket that sign-in starts and
-// device-link lookups share. It returns 0 or the refusal status; call under mu.
-func (a *Auth) admit(r *http.Request, now time.Time) int {
-	// Use the direct peer, never an untrusted forwarded IP. A bounded per-peer
-	// bucket mitigates unauthenticated saturation of the global pending cap.
-	peer := admissionPeer(r)
-	for k, v := range a.admission {
-		if now.Sub(v.at) > 5*time.Minute {
-			delete(a.admission, k)
+const (
+	admissionBurst      = 16
+	admissionRefill     = 8.0 // tokens per minute
+	admissionMaxClients = 4096
+)
+
+func (a *Auth) admissionKey(r *http.Request) netip.Addr {
+	client := a.signInClientIP.Addr(r)
+	if client.Is6() {
+		return netip.PrefixFrom(client, 64).Masked().Addr()
+	}
+	return client
+}
+
+// admit spends one token from the client bucket shared by sign-in starts and
+// device-link lookups. Call under mu.
+func (a *Auth) admit(client netip.Addr, now time.Time) int {
+	bucket := a.admission[client]
+	if bucket == nil {
+		if len(a.admission) >= admissionMaxClients && !a.evictIdleAdmission(now) {
+			return http.StatusServiceUnavailable
 		}
+		bucket = &admission{tokens: admissionBurst, at: now}
+		a.admission[client] = bucket
 	}
-	if len(a.admission) >= 4096 && a.admission[peer].at.IsZero() {
-		return 503
+	tokens := math.Min(admissionBurst, bucket.tokensAt(now))
+	if tokens < 1 {
+		return http.StatusTooManyRequests
 	}
-	bucket := a.admission[peer]
-	if bucket.at.IsZero() {
-		bucket.tokens = 16
-	} else {
-		bucket.tokens = math.Min(16, bucket.tokens+now.Sub(bucket.at).Minutes()*8)
-	}
-	if bucket.tokens < 1 {
-		return 429
-	}
-	bucket.tokens--
+	bucket.tokens = tokens - 1
 	bucket.at = now
-	a.admission[peer] = bucket
 	return 0
 }
 
-// admissionPeer names the bucket a request spends from.
-func admissionPeer(r *http.Request) string {
-	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
-	}
-	return r.RemoteAddr
+func (b admission) tokensAt(now time.Time) float64 {
+	return b.tokens + now.Sub(b.at).Minutes()*admissionRefill
 }
+
+func (a *Auth) evictIdleAdmission(now time.Time) bool {
+	// Only evict a fully replenished bucket: eviction must not award tokens
+	// to a client that wouldn't have them otherwise. Scan only at capacity.
+	var oldest netip.Addr
+	var at time.Time
+	found := false
+	for client, bucket := range a.admission {
+		if (!found || bucket.at.Before(at)) && bucket.tokensAt(now) >= admissionBurst {
+			oldest, at, found = client, bucket.at, true
+		}
+	}
+	if found {
+		delete(a.admission, oldest)
+	}
+	return found
+}
+
 func (a *Auth) callbackFailure(w http.ResponseWriter, r *http.Request, status int, code string) {
 	// A browser can recover at the login card; API callers retain typed errors.
 	// Codes below are fixed internal constants, never provider-controlled strings.
