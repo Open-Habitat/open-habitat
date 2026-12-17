@@ -220,6 +220,12 @@ func (a *Auth) removePerson(ctx context.Context, caller, subject, login, when st
 		return AccessRow{}, ErrAccessUncertain
 	}
 	a.log.Info("person_removal", "outcome", "accepted", "reason", "denied", "subject", subject, "sessions_removed", removed)
+	// (1b) iron stops honouring the token now, not at completion: the
+	// person's agents may run for the whole grace period otherwise.
+	already := a.wasSuspended(subject)
+	if a.suspendIron(ctx, subject) != nil {
+		return AccessRow{}, ErrAccessUncertain
+	}
 	// (2) the daemon disconnects the person's services, once.
 	if rec.Disconnect == "" {
 		rec.Disconnect, rec.Providers = a.disconnectAll(ctx, subject)
@@ -256,6 +262,10 @@ func (a *Auth) removePerson(ctx context.Context, caller, subject, login, when st
 		cerr := a.commitAdministration(next)
 		a.mu.Unlock()
 		if cerr != nil {
+			return AccessRow{}, ErrAccessUncertain
+		}
+		// Admitted as before the attempt: iron serves them again.
+		if (current == nil || current.State != "withdrawn") && !already && a.resumeIron(ctx, subject) != nil {
 			return AccessRow{}, ErrAccessUncertain
 		}
 		return AccessRow{}, err

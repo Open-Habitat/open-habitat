@@ -991,6 +991,9 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		a.callbackFailure(w, r, 403, "authentication_required")
 		return
 	}
+	// An admitted person's iron token works; a restore normally resumed it
+	// already, and a root-side re-admission is only noticed here.
+	a.resumeIronAtSignIn(r.Context(), id)
 	// The token is handed off exactly once. A lost acknowledgement is terminal.
 	// Only the login that created the binding carries the site's repository
 	// plan and the site AI key, and keeps its record even when the

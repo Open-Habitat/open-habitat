@@ -166,7 +166,7 @@ func TestAdministrationSubjectForms(t *testing.T) {
 	}
 	x := newAccessHarness(t)
 	before := x.file("administration.json")
-	if _, err := x.auth.withdrawAccess(context.Background(), "42", localSubject); err == nil {
+	if _, err := x.auth.withdrawAccess(context.Background(), "42", localSubject, false); err == nil {
 		t.Fatal("withdrew a local subject")
 	}
 	if _, err := x.auth.admitAccess(context.Background(), "42", localSubject); err == nil {

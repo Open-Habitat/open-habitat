@@ -89,9 +89,17 @@ func (d Dir) renderSlack(b *strings.Builder, q func(string) string) (int, error)
 	if err != nil {
 		return 0, err
 	}
+	held, err := d.readSuspended()
+	if err != nil {
+		return 0, err
+	}
+	paused := map[string]bool{}
+	for u := range held {
+		paused[filepath.Base(d.slackPerson(u))] = true
+	}
 	count := 0
 	for _, p := range people {
-		if !p.IsDir() {
+		if !p.IsDir() || paused[p.Name()] {
 			continue
 		}
 		dir := filepath.Join(root, p.Name())

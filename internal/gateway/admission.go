@@ -48,7 +48,7 @@ type AccessBroker interface {
 	AccessList(context.Context) (AccessPage, error)
 	AccessRead(context.Context, string) (AccessPage, error)
 	Admit(ctx context.Context, id, loginHint, actor string) (AccessRow, error)
-	Withdraw(ctx context.Context, id, actor string) (AccessRow, error)
+	Withdraw(ctx context.Context, id, actor string, keepAccount bool) (AccessRow, error)
 }
 
 // RevocationStopper is the broker's stop of every revoked person's daemon
@@ -149,13 +149,15 @@ func (a *Auth) clearDeny(subject string) error {
 	return a.setDenyLocked(subject, false)
 }
 
-// withdrawAccess ends a runtime-admitted person's web access, and the broker
-// then stops their daemon and sockets. The Unix account, home, credentials,
-// SSH and their own user manager's processes stay. A stop that fails comes
-// back as uncertain: the deny stays and repeating the withdrawal repeats
-// only the stop. caller is the administrator's subject, or empty for root's
-// control socket.
-func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string) (AccessRow, error) {
+// withdrawAccess ends a runtime-admitted person's web access: sessions go,
+// iron stops honouring their token, and the broker stops their daemon and
+// sockets and, unless keepAccount, locks the Unix account (SSH and cron
+// included) and ends their user manager and lingering. The home and its
+// files stay either way, and a restore undoes all of it. A stop that fails
+// comes back as uncertain: the deny stays and repeating the withdrawal
+// repeats only the stop. caller is the administrator's subject, or empty for
+// root's control socket.
+func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string, keepAccount bool) (AccessRow, error) {
 	if !canonicalSubject(subject) || githubSubject(subject) != a.githubSignIn() {
 		return AccessRow{}, errors.New("invalid subject")
 	}
@@ -200,8 +202,14 @@ func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string) (Acce
 		return AccessRow{}, ErrAccessUncertain
 	}
 	a.log.Info("access_withdrawal", "outcome", "accepted", "reason", "denied", "subject", subject, "sessions_removed", removed)
-	// (3) the broker withdraws.
-	row, err := broker.Withdraw(ctx, subject, actorFor(caller))
+	// (3) iron stops honouring the token: agents the person left running
+	// must not go on spending the site's provider keys.
+	already := a.wasSuspended(subject)
+	if a.suspendIron(ctx, subject) != nil {
+		return AccessRow{}, ErrAccessUncertain
+	}
+	// (4) the broker withdraws.
+	row, err := broker.Withdraw(ctx, subject, actorFor(caller), keepAccount)
 	switch {
 	case err == nil:
 	case errors.Is(err, ErrAccessUncertain):
@@ -211,14 +219,14 @@ func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string) (Acce
 		// A definite refusal withdrew nothing (root admitted the id since the
 		// read, or the mode changed). Lift the deny so access matches the
 		// broker again; the removed sessions stay removed.
-		if a.clearDeny(subject) != nil {
+		if !already && a.resumeIron(ctx, subject) != nil || a.clearDeny(subject) != nil {
 			return AccessRow{}, ErrAccessUncertain
 		}
 		return AccessRow{}, err
 	}
 	// A never-bound id leaves nothing behind, not even the deny, so a later
 	// site.json admission of the same id is not silently refused.
-	if row.State == "removed" && a.clearDeny(subject) != nil {
+	if row.State == "removed" && (!already && a.resumeIron(ctx, subject) != nil || a.clearDeny(subject) != nil) {
 		// Withdrawn, but the deny the operation promised to drop remains.
 		return AccessRow{}, ErrAccessUncertain
 	}
@@ -320,6 +328,10 @@ func (a *Auth) admitAccess(ctx context.Context, caller, subject string) (AccessR
 	}
 	if denied && a.clearDeny(subject) != nil {
 		// Admitted by the broker, still refused here: repeating is safe.
+		return AccessRow{}, ErrAccessUncertain
+	}
+	// The person's token works again, the same one their daemon holds.
+	if a.resumeIron(ctx, subject) != nil {
 		return AccessRow{}, ErrAccessUncertain
 	}
 	a.log.Info("access_admission", "outcome", "accepted", "reason", "admitted", "subject", subject)
@@ -643,6 +655,7 @@ func (a *Auth) accessHTTP(w http.ResponseWriter, r *http.Request) {
 		OrgID         string `json:"org_id"`
 		Slug          string `json:"slug"`
 		When          string `json:"when"`
+		KeepAccount   bool   `json:"keep_account"`
 	}
 	dec := json.NewDecoder(io.LimitReader(r.Body, 257))
 	dec.DisallowUnknownFields()
@@ -670,6 +683,9 @@ func (a *Auth) accessHTTP(w http.ResponseWriter, r *http.Request) {
 		shaped = false
 	}
 	if path != accessPath+"/remove-person" && body.When != "" {
+		shaped = false
+	}
+	if path != accessPath+"/remove" && body.KeepAccount {
 		shaped = false
 	}
 	if !shaped {
@@ -719,7 +735,7 @@ func (a *Auth) accessHTTP(w http.ResponseWriter, r *http.Request) {
 		case path == accessPath+"/add" || path == accessPath+"/restore":
 			row, err = a.admitAccess(r.Context(), s.identity.Subject, body.ID)
 		case path == accessPath+"/remove":
-			row, err = a.withdrawAccess(r.Context(), s.identity.Subject, body.ID)
+			row, err = a.withdrawAccess(r.Context(), s.identity.Subject, body.ID, body.KeepAccount)
 		case path == accessPath+"/forget":
 			row, err = a.forgetMember(r.Context(), s.identity.Subject, body.ID)
 		case path == accessPath+"/remove-person":
@@ -786,6 +802,8 @@ func (a *Auth) accessControl(ctx context.Context, payload []byte) ([]byte, error
 		Subject   string `json:"subject"`
 		Login     string `json:"login"`
 		When      string `json:"when"`
+		// KeepAccount is access_remove's: leave the Unix account usable.
+		KeepAccount bool `json:"keep_account,omitempty"`
 	}
 	dec := json.NewDecoder(strings.NewReader(string(payload)))
 	dec.DisallowUnknownFields()
@@ -795,7 +813,7 @@ func (a *Auth) accessControl(ctx context.Context, payload []byte) ([]byte, error
 	if !a.administrationAvailable() {
 		return nil, ErrAdministrationState
 	}
-	if r.When != "" && r.Operation != "access_remove_person" {
+	if r.When != "" && r.Operation != "access_remove_person" || r.KeepAccount && r.Operation != "access_remove" {
 		return nil, errors.New("invalid control request")
 	}
 	// Root's socket offers no GitHub admission where the browser's routes
@@ -850,7 +868,7 @@ func (a *Auth) accessControl(ctx context.Context, payload []byte) ([]byte, error
 		if r.Operation == "access_add" {
 			row, err = a.admitAccess(ctx, "", r.Subject)
 		} else {
-			row, err = a.withdrawAccess(ctx, "", r.Subject)
+			row, err = a.withdrawAccess(ctx, "", r.Subject, r.KeepAccount)
 		}
 		if err != nil {
 			return nil, err
@@ -888,6 +906,11 @@ func (a *Auth) accessControl(ctx context.Context, payload []byte) ([]byte, error
 			return nil, ErrAccessUncertain
 		}
 		a.log.Info("revocation_stop", "outcome", "stopped", "actor", "root_peer")
+		// Whoever the broker no longer admits at all loses iron as well.
+		if err := a.suspendRevokedIron(ctx); err != nil {
+			a.log.Warn("revocation_stop", "outcome", "uncertain", "reason", "iron_sweep_incomplete", "actor", "root_peer")
+			return nil, ErrAccessUncertain
+		}
 		return []byte(`{"ok":true}`), nil
 	}
 	return nil, errors.New("invalid control request")

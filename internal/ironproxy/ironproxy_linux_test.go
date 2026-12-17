@@ -544,3 +544,155 @@ func TestStoreWritesStayInsideStateAndIgnorePlantedPipes(t *testing.T) {
 		t.Fatal("a planted pipe held the store")
 	}
 }
+
+// A suspended person's token has no route at all, their keys and token stay
+// on file, and resuming brings back the very same token and routes.
+func TestSuspendedPersonHasNoRouteAndResumesUnchanged(t *testing.T) {
+	reloads := 0
+	dir, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		reloads++
+		w.Write([]byte(`{"status":"ok"}`))
+	}))
+	ctx := context.Background()
+	alice, err := store.Token(ctx, subjAlice)
+	must(t, err)
+	bob, err := store.Token(ctx, subjBob)
+	must(t, err)
+	must(t, store.SetOwn(ctx, subjAlice, Search, "ALICE-OWN-KEY-0123456"))
+	must(t, store.SetOwn(ctx, subjBob, Search, "BOB-OWN-KEY-012345678"))
+
+	before := reloads
+	must(t, store.Suspend(ctx, subjAlice))
+	cfg, err := os.ReadFile(dir.config())
+	must(t, err)
+	if strings.Contains(string(cfg), alice) || !strings.Contains(string(cfg), bob) || reloads != before+1 {
+		t.Fatalf("config while alice is suspended (%d reloads):\n%s", reloads, cfg)
+	}
+	// Nothing is lost, and repeating changes nothing.
+	if tok, err := store.TokenIfAny(subjAlice); err != nil || tok != alice {
+		t.Fatalf("token kept on file: %q %v", tok, err)
+	}
+	if _, err = os.Stat(dir.own(Search, subjAlice)); err != nil {
+		t.Fatal("own key lost by suspension")
+	}
+	// A repeat is passed on to iron again, and changes nothing else.
+	must(t, store.Suspend(ctx, subjAlice))
+	if reloads != before+2 {
+		t.Fatalf("a repeated suspension did not reach iron: %d", reloads)
+	}
+	// The record, not the running iron, is what a restart reads.
+	fresh := NewStore(string(dir))
+	rendered, err := dir.Render()
+	must(t, err)
+	if strings.Contains(string(rendered), alice) {
+		t.Fatal("restarted iron would honour a suspended token")
+	}
+	if holders, err := fresh.Holders(); err != nil || len(holders) != 2 {
+		t.Fatalf("holders: %v %v", holders, err)
+	}
+
+	must(t, store.Resume(ctx, subjAlice))
+	cfg, err = os.ReadFile(dir.config())
+	must(t, err)
+	if !strings.Contains(string(cfg), alice) || !strings.Contains(string(cfg), "ALICE") && !strings.Contains(string(cfg), dir.own(Search, subjAlice)) {
+		t.Fatalf("config after resume:\n%s", cfg)
+	}
+	// Revoking a suspended person leaves no suspension record behind.
+	must(t, store.Suspend(ctx, subjBob))
+	must(t, store.Revoke(ctx, subjBob))
+	held, err := dir.readSuspended()
+	must(t, err)
+	if len(held) != 0 {
+		t.Fatalf("suspension outlived revoke: %v", held)
+	}
+}
+
+// A suspension that iron did not take is asked again by the repeat, a resume
+// asks again after a failed reload, and a resume that has nothing to ask does
+// not reload at all.
+func TestSuspensionIsRepeatedUntilIronTakesIt(t *testing.T) {
+	failing := true
+	reloads := 0
+	_, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		reloads++
+		if failing {
+			http.Error(w, "no", 500)
+			return
+		}
+		w.Write([]byte(`{"status":"ok"}`))
+	}))
+	ctx := context.Background()
+	if err := store.Suspend(ctx, subjAlice); err == nil {
+		t.Fatal("a failed reload was reported as done")
+	}
+	failing = false
+	before := reloads
+	must(t, store.Suspend(ctx, subjAlice))
+	if reloads != before+1 {
+		t.Fatal("the repeated suspension did not reach iron")
+	}
+	// Nothing stale and nothing to resume: no reload.
+	must(t, store.Resume(ctx, subjBob))
+	if reloads != before+1 {
+		t.Fatal("a no-op resume reloaded iron")
+	}
+	failing = true
+	if err := store.Resume(ctx, subjAlice); err == nil {
+		t.Fatal("a failed reload was reported as done")
+	}
+	failing = false
+	before = reloads
+	must(t, store.Resume(ctx, subjAlice))
+	if reloads != before+1 {
+		t.Fatal("the repeated resume did not reach iron")
+	}
+}
+
+// A person whose only thing in iron is a Slack workspace is a holder too,
+// and suspending them takes the workspace's route away.
+func TestSlackOnlyPersonIsSuspendable(t *testing.T) {
+	ctx := context.Background()
+	dir, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{}`)) }))
+	var sentinel string
+	must(t, store.SetSlack(ctx, subjCarol, slackgrant.Identity{TeamID: "TDEMO", UserID: "UDEMO"}, "xoxp-SYNTHETIC-DEMO", func(s string) error { sentinel = s; return nil }))
+	holders, err := store.Holders()
+	must(t, err)
+	if len(holders) != 1 || holders[0] != subjCarol {
+		t.Fatalf("holders: %v", holders)
+	}
+	must(t, store.Suspend(ctx, subjCarol))
+	cfg, err := dir.Render()
+	must(t, err)
+	if strings.Contains(string(cfg), sentinel) {
+		t.Fatal("a suspended person's Slack route is still rendered")
+	}
+	must(t, store.Resume(ctx, subjCarol))
+	cfg, _ = dir.Render()
+	if !strings.Contains(string(cfg), sentinel) {
+		t.Fatal("resume did not bring the Slack route back")
+	}
+}
+
+// A resume iron did not take leaves the person suspended on file too, so any
+// later sign-in tries again whatever the gateway remembers.
+func TestFailedResumeKeepsThePersonSuspended(t *testing.T) {
+	failing := false
+	_, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if failing {
+			http.Error(w, "no", 500)
+			return
+		}
+		w.Write([]byte(`{"status":"ok"}`))
+	}))
+	ctx := context.Background()
+	must(t, store.Suspend(ctx, subjAlice))
+	failing = true
+	if err := store.Resume(ctx, subjAlice); err == nil {
+		t.Fatal("a failed reload was reported as done")
+	}
+	if held, err := store.Suspended(subjAlice); err != nil || !held {
+		t.Fatalf("suspension lost with the failed resume: %v %v", held, err)
+	}
+	failing = false
+	must(t, NewStore(string(store.dir)).Resume(ctx, subjAlice))
+}

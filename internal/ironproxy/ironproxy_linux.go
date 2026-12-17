@@ -104,6 +104,7 @@ func (d Dir) config() string    { return filepath.Join(string(d), "config.yaml")
 func (d Dir) listen() string    { return filepath.Join(string(d), "listen.json") }
 func (d Dir) tokens() string    { return filepath.Join(string(d), "tokens.json") }
 func (d Dir) mgmtToken() string { return filepath.Join(string(d), "management-token") }
+func (d Dir) suspended() string { return filepath.Join(string(d), "suspended.json") }
 
 // own is the file holding a person's own key. People are told apart by
 // subject, never by Unix account name, which a later person may be given
@@ -161,9 +162,17 @@ func (d Dir) render(addrs listenAddrs) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	held, err := d.readSuspended()
+	if err != nil {
+		return nil, err
+	}
 	users := make([]string, 0, len(tokens))
 	for u := range tokens {
-		users = append(users, u)
+		// A suspended person's token has no route: it reaches the provider
+		// as it is, which refuses it. Their keys and token stay on file.
+		if !held[u] {
+			users = append(users, u)
+		}
 	}
 	sort.Strings(users)
 	q := func(v string) string { b, _ := json.Marshal(v); return string(b) }
@@ -403,6 +412,43 @@ func (d Dir) readTokens() (map[string]string, error) {
 	return tokens, nil
 }
 
+// readSuspended is the set of people whose token iron does not honour: those
+// withdrawn from the installation, until they are admitted again.
+func (d Dir) readSuspended() (map[string]bool, error) {
+	b, err := d.readFile(d.suspended())
+	if errors.Is(err, os.ErrNotExist) {
+		return map[string]bool{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var list []string
+	if json.Unmarshal(b, &list) != nil {
+		return nil, errors.New("iron suspension file unreadable")
+	}
+	out := make(map[string]bool, len(list))
+	for _, u := range list {
+		if !validSubject(u) {
+			return nil, errors.New("iron suspension file unreadable")
+		}
+		out[u] = true
+	}
+	return out, nil
+}
+
+func (d Dir) writeSuspended(held map[string]bool) error {
+	list := make([]string, 0, len(held))
+	for u := range held {
+		list = append(list, u)
+	}
+	sort.Strings(list)
+	b, err := json.Marshal(list)
+	if err != nil {
+		return err
+	}
+	return d.writeFile(d.suspended(), b)
+}
+
 func (d Dir) writeTokens(tokens map[string]string) error {
 	b, err := json.Marshal(tokens)
 	if err != nil {
@@ -486,6 +532,10 @@ func NewToken() (string, error) {
 // IsToken reports whether a stored search key is a proxy token.
 func IsToken(key string) bool { return strings.HasPrefix(key, TokenPrefix) }
 
+// ErrReload means iron could not be reached to take a change that is already
+// on disk: a restarted iron starts from it.
+var ErrReload = errors.New("iron did not take the change")
+
 // Store is the gateway's side: it changes the state directory and asks the
 // running iron to reload. One lock orders every change.
 type Store struct {
@@ -495,6 +545,9 @@ type Store struct {
 	records string
 	mu      sync.Mutex
 	client  *http.Client
+	// stale is set while the last reload failed, so that the next change,
+	// even one that alters nothing on disk, asks iron again.
+	stale bool
 }
 
 // NewStore returns the store of one state directory.
@@ -722,7 +775,124 @@ func (s *Store) Revoke(ctx context.Context, who string) error {
 	if err = s.dir.writeTokens(tokens); err != nil {
 		return err
 	}
+	held, err := s.dir.readSuspended()
+	if err != nil {
+		return err
+	}
+	if held[who] {
+		delete(held, who)
+		if err = s.dir.writeSuspended(held); err != nil {
+			return err
+		}
+	}
 	return s.applyLocked(ctx)
+}
+
+// Suspend makes iron stop honouring the person's token, as the person is
+// withdrawn. Their token and keys stay on file, so Resume brings back exactly
+// what they had. The record is written before iron is told: if iron cannot be
+// reached the error is ErrReload, and a restarted iron starts without the
+// person.
+func (s *Store) Suspend(ctx context.Context, who string) error {
+	return s.setSuspended(ctx, who, true)
+}
+
+// Resume undoes Suspend when the person is admitted again. A person who was
+// not suspended costs one file read and no reload.
+func (s *Store) Resume(ctx context.Context, who string) error {
+	return s.setSuspended(ctx, who, false)
+}
+
+func (s *Store) setSuspended(ctx context.Context, who string, suspend bool) error {
+	if err := validUser(who); err != nil {
+		return err
+	}
+	if !s.Present() {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	held, err := s.dir.readSuspended()
+	if err != nil {
+		return err
+	}
+	if held[who] == suspend {
+		// A suspension is always passed on to iron again: it is the one
+		// change whose silent failure leaves someone able to spend keys.
+		// A resume asks again only after a reload that failed.
+		if suspend || s.stale {
+			return s.applyLocked(ctx)
+		}
+		return nil
+	}
+	if suspend {
+		held[who] = true
+	} else {
+		delete(held, who)
+	}
+	if err = s.dir.writeSuspended(held); err != nil {
+		return err
+	}
+	if err = s.applyLocked(ctx); err != nil && !suspend {
+		// Iron did not take the resume, so the person stays suspended on
+		// file as well: the next sign-in or admission tries again, with no
+		// need to remember that this attempt failed.
+		held[who] = true
+		_ = s.dir.writeSuspended(held)
+	}
+	return err
+}
+
+// Holders lists the people iron holds anything for, suspended or not: a
+// token, or a Slack workspace's key, which routes without one.
+func (s *Store) Holders() ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tokens, err := s.dir.readTokens()
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]bool, len(tokens))
+	out := make([]string, 0, len(tokens))
+	add := func(who string) {
+		if !seen[who] {
+			seen[who] = true
+			out = append(out, who)
+		}
+	}
+	for u := range tokens {
+		add(u)
+	}
+	people, err := s.dir.readDir(filepath.Join(string(s.dir), "slack"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	for _, p := range people {
+		if !p.IsDir() {
+			continue
+		}
+		// slackPerson maps a subject to its directory by replacing ':'.
+		who := p.Name()
+		if rest, local := strings.CutPrefix(who, "local_"); local {
+			who = "local:" + rest
+		}
+		if validSubject(who) {
+			add(who)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// Suspended reports whether who's token is currently suspended.
+func (s *Store) Suspended(who string) (bool, error) {
+	if err := validUser(who); err != nil {
+		return false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	held, err := s.dir.readSuspended()
+	return held[who], err
 }
 
 // Apply makes iron use what the state directory holds now, after the site's
@@ -733,7 +903,8 @@ func (s *Store) Apply(ctx context.Context) error {
 	return s.applyLocked(ctx)
 }
 
-func (s *Store) applyLocked(ctx context.Context) error {
+func (s *Store) applyLocked(ctx context.Context) (err error) {
+	defer func() { s.stale = err != nil }()
 	if err := s.mirror(); err != nil {
 		return err
 	}
@@ -764,7 +935,7 @@ func (s *Store) applyLocked(ctx context.Context) error {
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
 	res, err := s.client.Do(req)
 	if err != nil {
-		return errors.New("iron did not take the change")
+		return ErrReload
 	}
 	defer res.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))

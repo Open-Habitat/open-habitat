@@ -5,6 +5,7 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 
@@ -65,6 +66,111 @@ func (a *Auth) revokeIron(subject string) {
 	if err := a.webSearch.iron.Revoke(context.Background(), subject); err != nil {
 		a.log.Warn("iron_keys", "outcome", "degraded", "reason", "iron_revoke_failed", "subject", subject)
 	}
+}
+
+// suspendIron makes iron stop honouring subject's token while they are
+// withdrawn; resumeIron undoes it. Where no iron has run there is nothing to
+// do. Only an iron that cannot be reached is forgiven, as the record on disk
+// is what its restart reads; any other failure, a record that could not be
+// written included, leaves the token possibly honoured, which is why a
+// withdrawal then reports itself uncertain.
+func (a *Auth) suspendIron(ctx context.Context, subject string) error {
+	if a.webSearch.iron == nil {
+		return nil
+	}
+	return a.ironChange(a.webSearch.iron.Suspend(context.WithoutCancel(ctx), subject), "iron_suspend_failed", subject)
+}
+
+// wasSuspended reports whether subject's iron hold was already suspended,
+// before a withdrawal or removal suspends it: a later rollback resumes only
+// what that attempt suspended, never a suspension someone else's revocation
+// made. An unreadable record counts as suspended.
+func (a *Auth) wasSuspended(subject string) bool {
+	if a.webSearch.iron == nil {
+		return false
+	}
+	held, err := a.webSearch.iron.Suspended(subject)
+	return held || err != nil
+}
+
+func (a *Auth) resumeIron(ctx context.Context, subject string) error {
+	if a.webSearch.iron == nil {
+		return nil
+	}
+	return a.ironChange(a.webSearch.iron.Resume(context.WithoutCancel(ctx), subject), "iron_resume_failed", subject)
+}
+
+func (a *Auth) ironChange(err error, reason, subject string) error {
+	if err == nil || errors.Is(err, ironproxy.ErrReload) && !a.webSearch.iron.Ready() {
+		return nil
+	}
+	a.log.Warn("iron_keys", "outcome", "degraded", "reason", reason, "subject", subject)
+	return err
+}
+
+// resumeIronAtSignIn gives an admitted person who signs in the token a
+// withdrawal suspended, as a root-side re-admission is only noticed here. It
+// takes the administration lock only when there is something to resume, and
+// looks at the deny again under it, so that a withdrawal that won the race
+// is never undone by a sign-in that began earlier.
+func (a *Auth) resumeIronAtSignIn(ctx context.Context, subject string) {
+	if a.webSearch.iron == nil {
+		return
+	}
+	if held, err := a.webSearch.iron.Suspended(subject); err != nil || !held {
+		return
+	}
+	a.accessMu.Lock()
+	defer a.accessMu.Unlock()
+	a.mu.Lock()
+	denied := a.deniedLocked(subject)
+	a.mu.Unlock()
+	if !denied {
+		_ = a.resumeIron(ctx, subject)
+	}
+}
+
+// suspendRevokedIron suspends iron's hold on every person the broker no
+// longer admits at all, which is how a person root revoked through site.json
+// loses iron too: the broker's stop names nobody, so the gateway asks about
+// each holder. A holder the broker still names (a listed team's leaver
+// included, whose open sessions the team source leaves alone) is not
+// touched. It reports ErrAccessUncertain when any holder could not be
+// settled, so that root's apply asks again.
+func (a *Auth) suspendRevokedIron(ctx context.Context) error {
+	if a.webSearch.iron == nil || !a.webSearch.iron.Present() {
+		return nil
+	}
+	broker, ok := a.accessBroker()
+	if !ok {
+		return errBrokerRead
+	}
+	holders, err := a.webSearch.iron.Holders()
+	if err != nil {
+		return ErrAccessUncertain
+	}
+	// A restore completing between the read and the suspension would be
+	// undone, so admissions wait.
+	a.accessMu.Lock()
+	defer a.accessMu.Unlock()
+	failed := false
+	for _, who := range holders {
+		page, err := broker.AccessRead(ctx, who)
+		if err != nil || len(page.Rows) > 1 {
+			failed = true
+			continue
+		}
+		if page.Mode == "any" {
+			continue
+		}
+		if len(page.Rows) == 0 || page.Rows[0].State == "withdrawn" {
+			failed = a.suspendIron(ctx, who) != nil || failed
+		}
+	}
+	if failed {
+		return ErrAccessUncertain
+	}
+	return nil
 }
 
 // removeIronKey removes subject's own key of one service from iron's state.

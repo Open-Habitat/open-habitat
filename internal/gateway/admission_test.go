@@ -36,6 +36,12 @@ type accessFake struct {
 	// removals are scheduled removals (removal_linux_test.go).
 	removals   map[string]*RemovalState
 	onSchedule func()
+	// kept records each withdrawal's keepAccount.
+	kept []bool
+	// readFails makes AccessRead fail; refuseSchedule makes ScheduleRemoval
+	// refuse definitely.
+	readFails      bool
+	refuseSchedule error
 }
 
 func (b *accessFake) StopRevoked(context.Context) error {
@@ -103,6 +109,9 @@ func (b *accessFake) AccessList(context.Context) (AccessPage, error) {
 func (b *accessFake) AccessRead(_ context.Context, id string) (AccessPage, error) {
 	b.amu.Lock()
 	defer b.amu.Unlock()
+	if b.readFails {
+		return AccessPage{}, ErrBrokerUnavailable
+	}
 	return AccessPage{Mode: "allowlist", RuntimeAdmission: b.on, Rows: b.row(id)}, nil
 }
 func (b *accessFake) Admit(_ context.Context, id, hint, _ string) (AccessRow, error) {
@@ -127,12 +136,13 @@ func (b *accessFake) Admit(_ context.Context, id, hint, _ string) (AccessRow, er
 	}
 	return b.row(id)[0], nil
 }
-func (b *accessFake) Withdraw(_ context.Context, id, _ string) (AccessRow, error) {
+func (b *accessFake) Withdraw(_ context.Context, id, _ string, keep bool) (AccessRow, error) {
 	if b.onWithdraw != nil {
 		b.onWithdraw()
 	}
 	b.amu.Lock()
 	defer b.amu.Unlock()
+	b.kept = append(b.kept, keep)
 	if b.refuse != nil {
 		return AccessRow{}, b.refuse
 	}
@@ -279,7 +289,7 @@ func TestWithdrawalOrderAndRestore(t *testing.T) {
 			t.Error("sessions removed after the broker stopped authorizing")
 		}
 	}
-	row, err := x.auth.withdrawAccess(context.Background(), "42", "43")
+	row, err := x.auth.withdrawAccess(context.Background(), "42", "43", false)
 	if err != nil || row.State != "withdrawn" {
 		t.Fatal(row, err)
 	}
@@ -317,7 +327,7 @@ func TestWithdrawalFailedStopKeepsDeny(t *testing.T) {
 	x := newAccessHarness(t)
 	bob := x.login("43", "bob")
 	x.broker.stopFails = 1
-	if _, err := x.auth.withdrawAccess(context.Background(), "42", "43"); !errors.Is(err, ErrAccessUncertain) {
+	if _, err := x.auth.withdrawAccess(context.Background(), "42", "43", false); !errors.Is(err, ErrAccessUncertain) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(x.file("administration.json"), `"denied":["43"]`) || x.live(bob) || x.login("43", "bob") != nil {
@@ -326,12 +336,12 @@ func TestWithdrawalFailedStopKeepsDeny(t *testing.T) {
 	if status, code := accessReason(ErrAccessUncertain); status != 503 || code != "outcome_uncertain" {
 		t.Fatal(status, code)
 	}
-	row, err := x.auth.withdrawAccess(context.Background(), "42", "43")
+	row, err := x.auth.withdrawAccess(context.Background(), "42", "43", false)
 	if err != nil || row.State != "withdrawn" || !strings.Contains(x.file("administration.json"), `"denied":["43"]`) {
 		t.Fatal("repeat after a failed stop", row, err, x.file("administration.json"))
 	}
 	x.broker.stopFails = 1
-	if _, err := x.auth.withdrawAccess(context.Background(), "42", "43"); !errors.Is(err, ErrAccessUncertain) {
+	if _, err := x.auth.withdrawAccess(context.Background(), "42", "43", false); !errors.Is(err, ErrAccessUncertain) {
 		t.Fatal(err)
 	}
 	row, err = x.auth.admitAccess(context.Background(), "42", "43")
@@ -386,7 +396,7 @@ func TestUncertainWithdrawalStaysClosedAcrossRestart(t *testing.T) {
 	x.broker.refuse = nil
 	x.broker.amu.Unlock()
 	// The fake commits nothing on a lost withdraw: the broker still admits.
-	if _, err := x.auth.withdrawAccess(context.Background(), "42", "43"); !errors.Is(err, ErrAccessUncertain) {
+	if _, err := x.auth.withdrawAccess(context.Background(), "42", "43", false); !errors.Is(err, ErrAccessUncertain) {
 		t.Fatal(err)
 	}
 	if !x.broker.admitted("43") {
@@ -444,7 +454,7 @@ func TestWithdrawalRacesLoginAndRelays(t *testing.T) {
 	defer release()
 	x.sink.during = func() {
 		x.sink.during = nil
-		if _, err := x.auth.withdrawAccess(context.Background(), "42", "43"); err != nil {
+		if _, err := x.auth.withdrawAccess(context.Background(), "42", "43", false); err != nil {
 			t.Error(err)
 		}
 	}
@@ -466,7 +476,7 @@ func TestWithdrawalRefusalsLeaveNoTrace(t *testing.T) {
 	x := newAccessHarness(t)
 	alice := x.login("42", "alice")
 	// Root's site.json owns 42: refused before any deny or sign-out.
-	if _, err := x.auth.withdrawAccess(context.Background(), "42", "42"); !errors.Is(err, ErrOperatorOwned) {
+	if _, err := x.auth.withdrawAccess(context.Background(), "42", "42", false); !errors.Is(err, ErrOperatorOwned) {
 		t.Fatal(err)
 	}
 	if !x.live(alice) || strings.Contains(x.file("administration.json"), "denied") {
@@ -476,7 +486,7 @@ func TestWithdrawalRefusalsLeaveNoTrace(t *testing.T) {
 	// refusal lifts the deny again.
 	x.login("43", "bob")
 	x.broker.refuse = ErrOperatorOwned
-	if _, err := x.auth.withdrawAccess(context.Background(), "42", "43"); !errors.Is(err, ErrOperatorOwned) {
+	if _, err := x.auth.withdrawAccess(context.Background(), "42", "43", false); !errors.Is(err, ErrOperatorOwned) {
 		t.Fatal(err)
 	}
 	if strings.Contains(x.file("administration.json"), "denied") {
@@ -487,7 +497,7 @@ func TestWithdrawalRefusalsLeaveNoTrace(t *testing.T) {
 	if _, err := x.auth.admitAccess(context.Background(), "42", "44"); err != nil {
 		t.Fatal(err)
 	}
-	row, err := x.auth.withdrawAccess(context.Background(), "42", "44")
+	row, err := x.auth.withdrawAccess(context.Background(), "42", "44", false)
 	if err != nil || row.State != "removed" || strings.Contains(x.file("administration.json"), "denied") {
 		t.Fatal(row, err)
 	}

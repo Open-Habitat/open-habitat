@@ -585,6 +585,7 @@ func (a *Auth) localSession(w http.ResponseWriter, r *http.Request, attempt stri
 		status, code := brokerCallbackCode(a.passkeyBrokerEvent(attempt, "authorize", err, valid, fingerprint))
 		return Identity{}, status, code
 	}
+	a.resumeIronAtSignIn(r.Context(), id)
 	a.mu.Lock()
 	if a.subjectClosedLocked(id, serial) {
 		a.mu.Unlock()

@@ -266,7 +266,7 @@ func (b *fixtureBroker) Admit(ctx context.Context, id, hint, _ string) (gateway.
 	return b.rowLocked(id)[0], nil
 }
 
-func (b *fixtureBroker) Withdraw(ctx context.Context, id, _ string) (gateway.AccessRow, error) {
+func (b *fixtureBroker) Withdraw(ctx context.Context, id, _ string, _ bool) (gateway.AccessRow, error) {
 	lose, err := b.write(ctx)
 	if err != nil {
 		return gateway.AccessRow{}, err

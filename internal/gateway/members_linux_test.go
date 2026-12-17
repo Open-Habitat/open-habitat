@@ -32,7 +32,7 @@ func (b *peopleBroker) AccessRead(context.Context, string) (AccessPage, error) {
 func (b *peopleBroker) Admit(context.Context, string, string, string) (AccessRow, error) {
 	return AccessRow{}, ErrAccessRefused
 }
-func (b *peopleBroker) Withdraw(context.Context, string, string) (AccessRow, error) {
+func (b *peopleBroker) Withdraw(context.Context, string, string, bool) (AccessRow, error) {
 	return AccessRow{}, ErrAccessRefused
 }
 

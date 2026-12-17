@@ -18,6 +18,9 @@ func (b *accessFake) ScheduleRemoval(_ context.Context, id, hint, actor, when st
 	}
 	b.amu.Lock()
 	defer b.amu.Unlock()
+	if b.refuseSchedule != nil {
+		return AccessRow{}, b.refuseSchedule
+	}
 	if b.operator[id] {
 		return AccessRow{}, ErrOperatorOwned
 	}
