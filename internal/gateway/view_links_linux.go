@@ -22,8 +22,8 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode/utf8"
 
+	"github.com/open-habitat/open-habitat/internal/publication"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
 
@@ -128,20 +128,8 @@ func validViewLinkToken(token string) bool {
 	return len(token) == 43 && !strings.ContainsAny(token, "=+/") && strings.Trim(token, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") == ""
 }
 
-func validViewTitle(title string) bool {
-	if title == "" || len(title) > 200 || !utf8.ValidString(title) {
-		return false
-	}
-	for _, c := range title {
-		if c < 32 || c == 127 {
-			return false
-		}
-	}
-	return true
-}
-
 func validViewAddress(v viewAddress) bool {
-	if !viewAddressIDPattern.MatchString(v.ID) || !validViewLinkToken(v.Entry) || !validViewLinkToken(v.Token) || v.Entry == v.Token || !validAddressItem(v.ViewID, v.OfferID) || !validViewTitle(v.Title) || v.Created.IsZero() || !v.PublicUntil.IsZero() && !v.PublicUntil.After(v.Created) || v.Frozen != "" && !frozenDigestPattern.MatchString(v.Frozen) {
+	if !viewAddressIDPattern.MatchString(v.ID) || !validViewLinkToken(v.Entry) || !validViewLinkToken(v.Token) || v.Entry == v.Token || !validAddressItem(v.ViewID, v.OfferID) || !publication.ValidTitle(v.Title) || v.Created.IsZero() || !v.PublicUntil.IsZero() && !v.PublicUntil.After(v.Created) || v.Frozen != "" && !publication.ValidDigest(v.Frozen) {
 		return false
 	}
 	route, ok := brokerIdentity(v.Owner.Subject, BrokerReply{Route: &BrokerRoute{UID: uint32(v.Owner.UID), Username: v.Owner.Username, Socket: v.Owner.Socket}, Epoch: 1, Generation: 1})
@@ -609,14 +597,14 @@ func (a *Auth) readViewSummary(ctx context.Context, target Identity, item string
 		} `json:"offer"`
 	}
 	// An offer's facts carry its file list, up to the manifest's bound.
-	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, offerFactsBytes)).Decode(&body) != nil {
+	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, publication.ManifestBytes)).Decode(&body) != nil {
 		return "", 503
 	}
 	title := body.View.Title
 	if fileOfferIDPattern.MatchString(item) {
 		title = body.Offer.Title
 	}
-	if !validViewTitle(title) {
+	if !publication.ValidTitle(title) {
 		return "", 503
 	}
 	return title, 200
@@ -923,7 +911,7 @@ func (a *Auth) publishViewAddress(w http.ResponseWriter, r *http.Request, s sess
 	// A missing export is never published, nor replaced by another. What
 	// is published is recorded as it is now: anonymous reads serve only
 	// bytes that still match it.
-	rec, status := a.freezeAddress(r.Context(), s.identity, v)
+	rec, status := a.publications().Freeze(r.Context(), a.publicationDaemon(s.identity), v.publicationKey())
 	if status == 404 {
 		safe(w, 404, "view_not_found")
 		return
@@ -942,7 +930,7 @@ func (a *Auth) publishViewAddress(w http.ResponseWriter, r *http.Request, s sess
 		safe(w, 503, "view_addresses_unavailable")
 		return
 	}
-	digest, err := a.saveFrozenLocked(rec)
+	digest, err := a.publications().SaveLocked(rec)
 	if err != nil {
 		a.mu.Unlock()
 		a.log.Warn("view_address", "outcome", "failed", "reason", "publication_record_unwritable", "address", id)

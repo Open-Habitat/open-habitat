@@ -4,15 +4,20 @@ package gateway
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/publication"
 )
 
 func (d *viewDesk) setFile(path, body string) {
@@ -39,7 +44,7 @@ func TestPublishedViewServesOnlyWhatWasPublished(t *testing.T) {
 	d := newLinkDesk(t)
 	l := d.publish(d.ensure(viewTestA).AddressID, 7)
 	first := d.frozenOf(l.AddressID)
-	if !frozenDigestPattern.MatchString(first) {
+	if !publication.ValidDigest(first) {
 		t.Fatalf("publication without a record: %q", first)
 	}
 	if res := d.open(l.ContentURL, "site/app.js"); readBody(res) != "1" {
@@ -92,9 +97,16 @@ func TestPublishedViewServesOnlyWhatWasPublished(t *testing.T) {
 	d.mu.Unlock()
 	assertChanged(t, d.open(l.ContentURL, "site/data.bin"), "removed file")
 	// Making private drops the record.
+	ref := d.a.viewAddresses[l.AddressID].publicationRef()
 	d.addressCall(viewAddressPrivatePath, `{"address_id":"`+l.AddressID+`"}`, 200)
-	if d.frozenOf(l.AddressID) != "" || len(d.a.frozenCache) != 0 {
-		t.Fatalf("private address kept its record: %q %d", d.frozenOf(l.AddressID), len(d.a.frozenCache))
+	if digest := d.frozenOf(l.AddressID); digest != "" {
+		t.Fatalf("private address kept a record reference: %q", digest)
+	}
+	for _, digest := range []string{first, ref.Digest} {
+		ref.Digest = digest
+		if _, ok := d.a.publications().Load(ref); ok {
+			t.Fatal("private address kept a publication record")
+		}
 	}
 }
 
@@ -142,6 +154,7 @@ func TestPublishedOfferServesOnlyWhatWasPublished(t *testing.T) {
 func TestPublishedFileIsCheckedChunkByChunk(t *testing.T) {
 	d := newOfferLinkDesk(t)
 	const offer = "fcccccccccccccccccccccccccc"
+	const frozenChunk = 256 << 10 // version 1 on-disk chunk size
 	big := make([]byte, 2*frozenChunk+1000)
 	for i := range big {
 		big[i] = byte(i * 7)
@@ -225,11 +238,11 @@ func TestPublicationRecordsOnDisk(t *testing.T) {
 	a.loadViewLinks()
 	v := viewAddress{ID: "a" + strings.Repeat("a", 26), Entry: strings.Repeat("E", 43), Token: strings.Repeat("A", 43), Owner: owner, ViewID: viewTestA, Title: "Kassavirta", Created: now}
 	sum := sha256.Sum256([]byte("1"))
-	rec := frozenRecord{Version: frozenVersion, Address: v.ID, Item: v.ViewID, Entry: "index.html", Files: []frozenFile{{Path: "index.html", Bytes: 1, Sums: sum[:]}}}
-	publish := func(rec frozenRecord) string {
+	rec := publication.Record{Version: 1, Address: v.ID, Item: v.ViewID, Entry: "index.html", Files: []publication.File{{Path: "index.html", Bytes: 1, Sums: sum[:]}}}
+	publish := func(rec publication.Record) string {
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		digest, err := a.saveFrozenLocked(rec)
+		digest, err := a.publications().SaveLocked(rec)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -240,8 +253,8 @@ func TestPublicationRecordsOnDisk(t *testing.T) {
 		return digest
 	}
 	first := publish(rec)
-	records := filepath.Join(dir, frozenDirName)
-	path := filepath.Join(records, frozenFileName(v.ID, first))
+	records := filepath.Join(dir, "view-publications")
+	path := filepath.Join(records, v.ID+"."+first+".json")
 	if info, err := os.Stat(records); err != nil || info.Mode().Perm() != 0700 {
 		t.Fatalf("record directory: %v %v", err, info)
 	}
@@ -283,7 +296,7 @@ func TestPublicationRecordsOnDisk(t *testing.T) {
 		t.Fatal("a new publication kept its digest")
 	}
 	entries, _ := os.ReadDir(records)
-	if len(entries) != 1 || entries[0].Name() != frozenFileName(v.ID, second) {
+	if len(entries) != 1 || entries[0].Name() != v.ID+"."+second+".json" {
 		t.Fatalf("records after republishing: %v", entries)
 	}
 	// A store that fails keeps the records for the operator's repair.
@@ -302,6 +315,94 @@ func TestPublicationRecordsOnDisk(t *testing.T) {
 	a.mu.Unlock()
 	if entries, _ := os.ReadDir(records); err != nil || len(entries) != 0 {
 		t.Fatalf("records after deletion: %v %v", err, entries)
+	}
+}
+
+func TestFailedPublicationSave(t *testing.T) {
+	d := newLinkDesk(t)
+	dir := t.TempDir()
+	d.a.sessionFile = filepath.Join(dir, "sessions.json")
+	if err := os.WriteFile(d.a.sessionFile, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	s := d.a.sessions["browser"]
+	reserve := httptest.NewRecorder()
+	d.a.ensureViewAddress(reserve, httptest.NewRequest(http.MethodPost, viewAddressesPath, nil), s, viewTestA, "")
+	if reserve.Code != 200 {
+		t.Fatalf("reserve: %d %s", reserve.Code, reserve.Body)
+	}
+	reserved, ok := d.a.ownedAddressLocked(s, viewTestA)
+	if !ok {
+		t.Fatal("reservation missing")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "view-publications"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	publish := httptest.NewRecorder()
+	d.a.publishViewAddress(publish, httptest.NewRequest(http.MethodPost, viewAddressPublishPath, nil), s, reserved.ID, 7)
+	if publish.Code != 503 || !strings.Contains(publish.Body.String(), "view_addresses_unavailable") {
+		t.Fatalf("publish: %d %s", publish.Code, publish.Body)
+	}
+	address := d.a.viewAddresses[reserved.ID]
+	if address.Frozen != "" || !address.PublicUntil.IsZero() {
+		t.Fatal("an unwritable record changed the private address")
+	}
+}
+
+func TestPublishAfterRevocation(t *testing.T) {
+	d := newLinkDesk(t)
+	reserved := d.ensure(viewTestA)
+	d.a.mu.Lock()
+	s := d.a.sessions["browser"]
+	d.a.mu.Unlock()
+	reading, release := make(chan struct{}), make(chan struct{})
+	dial := d.a.snapshotDial
+	d.a.snapshotDial = func(ctx context.Context, socket string) (net.Conn, error) {
+		select {
+		case <-reading:
+		default:
+			close(reading)
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		return dial(ctx, socket)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	done := make(chan int, 1)
+	go func() {
+		reply := httptest.NewRecorder()
+		d.a.publishViewAddress(reply, httptest.NewRequestWithContext(ctx, http.MethodPost, viewAddressPublishPath, nil), s, reserved.AddressID, 7)
+		done <- reply.Code
+	}()
+	select {
+	case <-reading:
+	case <-ctx.Done():
+		t.Fatal("capture never reached the daemon")
+	}
+	d.a.mu.Lock()
+	_, err := d.a.revokeSessionsLocked(ctx, s.identity.Subject)
+	d.a.mu.Unlock()
+	close(release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case status := <-done:
+		if status != 401 {
+			t.Fatalf("publish after revocation: %d", status)
+		}
+	case <-ctx.Done():
+		t.Fatal("publish did not finish after revocation")
+	}
+	d.a.mu.Lock()
+	_, exists := d.a.viewAddresses[reserved.AddressID]
+	d.a.mu.Unlock()
+	if exists {
+		t.Fatal("publish restored a revoked address")
 	}
 }
 

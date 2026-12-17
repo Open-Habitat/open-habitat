@@ -26,6 +26,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/clientip"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/publication"
 	"github.com/open-habitat/open-habitat/internal/uiroutes"
 )
 
@@ -355,10 +356,10 @@ type Auth struct {
 	viewTokens       map[string]string      // viewTokenKey(token) -> reservation ID, for the public link host
 	viewAddressFault string                 // why the address store is unusable
 	viewLinkTraffic  viewLinkTraffic
-	frozenCache      map[string]*frozenRecord // publication records by digest
-	frozenReading    int                      // publications reading their content
-	shares           map[string]shareEntry    // participation index, keyed by share ID
-	shareFault       string                   // why the participation index is unusable
+	publicationOnce  sync.Once
+	publicationStore *publication.Store
+	shares           map[string]shareEntry // participation index, keyed by share ID
+	shareFault       string                // why the participation index is unusable
 	sessionFile      string
 	// Local sign-in (ADR 0041): the relying party, the record of local
 	// people and their passkeys, and the WebAuthn ceremonies in progress.

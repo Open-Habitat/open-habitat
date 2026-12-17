@@ -14,9 +14,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
+	"github.com/open-habitat/open-habitat/internal/publication"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
 
@@ -30,7 +29,7 @@ import (
 // The daemon decides only which bytes exist; the owner's own session is the
 // only reader.
 
-const fileOffersPath = "/api/v1/file-offers"
+const fileOffersPath = publication.FileOffersPath
 
 var fileOfferIDPattern = regexp.MustCompile(`^f[a-z2-7]{26}$`)
 var contentRangePattern = regexp.MustCompile(`^bytes (\*|[0-9]{1,15}-[0-9]{1,15})/[0-9]{1,15}$`)
@@ -100,30 +99,11 @@ func (a *Auth) fileOffers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mode, rel, _ := strings.Cut(sub, "/")
-	if mode != "inline" && mode != "download" && mode != "thumbnail" || !validOfferPath(rel) {
+	if mode != "inline" && mode != "download" && mode != "thumbnail" || !publication.ValidOfferPath(rel) {
 		safe(w, 404, "file_not_found")
 		return
 	}
 	a.fileRelay(w, r, s.identity, id, rel, mode)
-}
-
-// validOfferPath is a path inside an offer as the daemon writes them:
-// relative, clean, without dot components or control characters.
-func validOfferPath(p string) bool {
-	if p == "" || len(p) > 1024 || !utf8.ValidString(p) || path.Clean(p) != p || strings.HasPrefix(p, "/") || strings.Contains(p, "\\") {
-		return false
-	}
-	for _, part := range strings.Split(p, "/") {
-		if part == "" || strings.HasPrefix(part, ".") || len(part) > 255 {
-			return false
-		}
-	}
-	for _, c := range p {
-		if unicode.IsControl(c) {
-			return false
-		}
-	}
-	return true
 }
 
 // attachmentDisposition names the download: an ASCII fallback and the exact

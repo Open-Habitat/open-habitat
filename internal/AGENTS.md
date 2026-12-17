@@ -68,6 +68,13 @@ The packages divide the work as follows.
   from a request or while holding an authentication lock. Give each new
   administrator mutation a fixed audit action so investigations can tell
   what was attempted without recording the request body.
+- `publication/`: in-process content checks and private digest-record storage
+  for published views and file offers. It gets an item selected by the gateway
+  and a read callback bound to the owner's daemon, not sessions, cookies,
+  or the ability to choose a daemon. The gateway still authorizes each address
+  and owns HTTP responses, origin policy and traffic budgets. Record writes,
+  address updates, and pruning share the gateway mutex so pruning cannot
+  remove a record between writing it and committing its address reference.
 - `daemon/`: discovery, Pi history reads, the conversation controller
   (`conversation_linux.go` for HTTP control, `pi_events_linux.go` for Pi event
   translation, `continuation_linux.go` for the ownership proof before Pi

@@ -18,9 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
+	"github.com/open-habitat/open-habitat/internal/publication"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
 
@@ -60,7 +59,6 @@ const (
 	viewPerSession      = 32
 	viewMaxSessions     = 4096
 	viewLabelLength     = 52
-	viewMaxPath         = 1024
 )
 
 var viewIDPattern = regexp.MustCompile(`^v[a-z2-7]{26}$`)
@@ -261,7 +259,7 @@ func viewHandoffBody(w http.ResponseWriter, r *http.Request) (id, entry string, 
 	switch {
 	case body.ViewID != "" && body.OfferID == "" && body.Path == "" && viewIDPattern.MatchString(body.ViewID):
 		return body.ViewID, "", true
-	case body.ViewID == "" && fileOfferIDPattern.MatchString(body.OfferID) && validOfferPath(body.Path) && offerPagePattern.MatchString(body.Path):
+	case body.ViewID == "" && fileOfferIDPattern.MatchString(body.OfferID) && publication.ValidOfferPath(body.Path) && offerPagePattern.MatchString(body.Path):
 		if entry, ok := viewRelPath(&http.Request{URL: &url.URL{Path: "/" + body.Path}}); ok && entry == body.Path {
 			return body.OfferID, body.Path, true
 		}
@@ -593,30 +591,10 @@ func viewRelPath(r *http.Request) (string, bool) {
 	// RawPath alone is no refusal; an encoded separator is. The decoded path
 	// is checked below either way.
 	raw := strings.ToUpper(r.URL.RawPath)
-	if strings.Contains(raw, "%2F") || strings.Contains(raw, "%5C") || !strings.HasPrefix(p, "/") || len(p) > viewMaxPath || !utf8.ValidString(p) {
+	if strings.Contains(raw, "%2F") || strings.Contains(raw, "%5C") {
 		return "", false
 	}
-	rel := strings.TrimPrefix(p, "/")
-	if rel == "" {
-		return "", true
-	}
-	if strings.HasSuffix(rel, "/") {
-		rel += "index.html"
-	}
-	if path.Clean(rel) != rel {
-		return "", false
-	}
-	for _, part := range strings.Split(rel, "/") {
-		if part == "" || strings.HasPrefix(part, ".") || len(part) > 255 {
-			return "", false
-		}
-		for _, c := range part {
-			if unicode.IsControl(c) || c == '\\' {
-				return "", false
-			}
-		}
-	}
-	return rel, true
+	return publication.ViewRelPath(p)
 }
 
 // viewRelay reads one file of viewID from target's daemon. base is the path
@@ -626,7 +604,7 @@ func viewRelPath(r *http.Request) (string, bool) {
 // goes to entry, the HTML file it was opened at. A public address passes
 // the record of what was published (rec): its entry, its files and only
 // bytes that match them, whatever the export holds now.
-func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity, viewID, entry, base string, rec *frozenRecord, charge func(int64) bool, logKey, logValue string) {
+func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity, viewID, entry, base string, rec *publication.Record, charge func(int64) bool, logKey, logValue string) {
 	u := *r.URL
 	u.Path = strings.TrimPrefix(u.Path, base)
 	u.RawPath = strings.TrimPrefix(u.RawPath, base)
@@ -702,7 +680,7 @@ func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity
 		}
 		// The summary also lists the export's files, up to the daemon's
 		// bounds, which the decoder has to read past.
-		if json.NewDecoder(io.LimitReader(res.Body, frozenRecordBytes)).Decode(&body) != nil {
+		if json.NewDecoder(io.LimitReader(res.Body, publication.ManifestBytes)).Decode(&body) != nil {
 			viewFailure(w, r, 503, viewUnavailable)
 			return
 		}
@@ -786,11 +764,11 @@ func (a *Auth) presentViewFile(w http.ResponseWriter, r *http.Request, rel strin
 // frozenViewRelay is a public address's read of one published view file:
 // the root goes to the recorded entry, a path the record does not hold is
 // missing whatever the export holds now, and only matching bytes are sent.
-func (a *Auth) frozenViewRelay(w http.ResponseWriter, r *http.Request, target Identity, viewID, rel, base string, rec *frozenRecord, charge func(int64) bool, id string) {
+func (a *Auth) frozenViewRelay(w http.ResponseWriter, r *http.Request, target Identity, viewID, rel, base string, rec *publication.Record, charge func(int64) bool, id string) {
 	if rel == "" {
 		// A removed view reads as gone; one that exists opens at the
 		// published entry, whatever its manifest names now.
-		switch a.publishedItemStatus(r.Context(), target, viewAddress{ViewID: viewID}) {
+		switch publication.ItemStatus(r.Context(), a.publicationDaemon(target), publication.Key{ViewID: viewID}) {
 		case 404:
 			viewFailure(w, r, 404, viewShareGone)
 		case 200:
@@ -801,7 +779,7 @@ func (a *Auth) frozenViewRelay(w http.ResponseWriter, r *http.Request, target Id
 		}
 		return
 	}
-	f, ok := rec.file(rel)
+	f, ok := rec.File(rel)
 	if !ok {
 		viewFailure(w, r, 404, viewFileMissing)
 		return
@@ -810,7 +788,7 @@ func (a *Auth) frozenViewRelay(w http.ResponseWriter, r *http.Request, target Id
 	if r.Method == http.MethodGet {
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 		defer cancel()
-		z, closer, err := a.openFrozen(ctx, target, "/view-export/"+viewID+"/"+rel, f, 0, f.Bytes)
+		z, closer, err := publication.Open(ctx, a.publicationDaemon(target), publication.Key{ViewID: viewID}, f, 0, f.Bytes)
 		if err != nil {
 			a.frozenFailure(w, r, err, id)
 			return
