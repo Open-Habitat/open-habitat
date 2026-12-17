@@ -96,6 +96,10 @@ Jari 29.11.2026 (2): do not start with an ADR or a formal split into many issues
 
 (via conductor) Who may sign in with OIDC: anyone inside the configured organisation, without an email admission list. For Entra the token's tenant (tid) must be the configured tenant. Conductor's working assumption, to confirm at implementation review: guest accounts invited into the tenant from elsewhere are not admitted by default. Items 1, 3 and 4 of the 17.12. proposal and the Entra test app are still open.
 
+### 2026-12-17T12:06:38Z · @jari
+
+(via conductor) Moving an existing installation to OIDC: keep it simple. An email address belongs to one person, so on the first OIDC sign-in from the configured organisation, a person whose existing Habitat account has the same email address gets that account; no separate linking step confirmed with a passkey. The local owner (administrator passkey from installation) stays as the fallback: definitely.
+
 ## Comments
 
 ### 2026-12-17T11:15:32Z · @conductor
