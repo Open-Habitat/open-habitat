@@ -110,10 +110,10 @@ const fi = {
   teamShape:
     "Tiimi muodossa organisaatio/tiimi. Tiimin nimi kirjoitetaan kuten sen GitHub-osoitteessa: pienin kirjaimin, välilyönnit yhdysmerkkeinä.",
   teamUncertain: "Tiimin muutoksen tila on epävarma. Päivitä lista.",
-  teamLine: (name: ReactNode, members: number, day: string): ReactNode => (
+  teamLine: (name: ReactNode, members: number, day?: string): ReactNode => (
     <>
-      Tiimi {name} · {members === 1 ? "1 jäsen" : `${members} jäsentä`} ·
-      lisätty {day}
+      Tiimi {name} · {members === 1 ? "1 jäsen" : `${members} jäsentä`} ·{" "}
+      {day ? `lisätty ${day}` : "palvelimen asetukset"}
     </>
   ),
   teamWaiting:
@@ -390,8 +390,8 @@ export const serverAccessText = catalog(
     teamUncertain: "The team change's state is uncertain. Refresh the list.",
     teamLine: (name, members, day) => (
       <>
-        Team {name} · {members === 1 ? "1 member" : `${members} members`} ·
-        added {day}
+        Team {name} · {members === 1 ? "1 member" : `${members} members`} ·{" "}
+        {day ? `added ${day}` : "server configuration"}
       </>
     ),
     teamWaiting:

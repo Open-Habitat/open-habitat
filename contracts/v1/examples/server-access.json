@@ -3,7 +3,8 @@
   "mode": "allowlist",
   "runtime_admission": true,
   "teams": [
-    {"org_id": "700", "org": "example-org", "slug": "habitat", "pinned": true, "actor": "42", "at": "2026-10-24T08:30:00Z"}
+    {"org_id": "700", "org": "example-org", "slug": "habitat", "pinned": true, "actor": "42", "at": "2026-10-24T08:30:00Z"},
+    {"org_id": "700", "org": "example-org", "slug": "operators", "pinned": true, "operator_owned": true}
   ],
   "entries": [
     {"id": "42", "source": "operator", "state": "joined", "username": "exampleuser", "last_seen": "2026-10-24T11:00:00Z", "administrator": true, "denied": false, "onboarding": {"at": "2026-10-24T08:00:00Z", "mode": "auto", "defaults": [{"repository": "example-org/handbook", "outcome": "queued"}, {"repository": "example-org/infra", "outcome": "no_access"}], "ai_key": "seeded"}, "site_key_copy": {"provider": "anthropic", "suffix": "Xa1b", "at": "2026-10-24T08:00:00Z", "current": true}, "administrator_role": {"source": "operator", "state": "granted"}},

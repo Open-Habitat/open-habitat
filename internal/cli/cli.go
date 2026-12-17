@@ -1007,7 +1007,7 @@ func teamWrite(r provision.Reply, err error) ([]gateway.TeamSource, error) {
 func teamSources(p provision.AccessPage) []gateway.TeamSource {
 	out := make([]gateway.TeamSource, 0, len(p.Teams))
 	for _, t := range p.Teams {
-		out = append(out, gateway.TeamSource{OrgID: t.OrgID, Org: t.Org, Slug: t.Slug, TeamID: t.TeamID, Actor: t.Actor, At: t.At, UnavailableAt: t.UnavailableAt})
+		out = append(out, gateway.TeamSource{OrgID: t.OrgID, Org: t.Org, Slug: t.Slug, TeamID: t.TeamID, OperatorOwned: t.OperatorOwned, Actor: t.Actor, At: t.At, UnavailableAt: t.UnavailableAt})
 	}
 	return out
 }

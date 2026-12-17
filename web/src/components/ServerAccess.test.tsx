@@ -627,6 +627,28 @@ it("disables adding and restoring while root's runtime switch is off, but keeps 
   expect(button("access-remove-43")).toHaveProperty("disabled", false);
 });
 
+it("lists an operator-owned team without a Detach action even with runtime admission on", () => {
+  setup({
+    view: {
+      ...base,
+      teams: [
+        {
+          org_id: "700",
+          org: "example-org",
+          slug: "operators",
+          pinned: true,
+          operator_owned: true,
+        },
+      ],
+    },
+    onRemoveTeam: vi.fn(),
+  });
+  expect(screen.getByTestId("access-team-700-operators").textContent).toContain(
+    "palvelimen asetukset",
+  );
+  expect(screen.queryByTestId("access-detach-700-operators")).toBeNull();
+});
+
 it("in open mode says so and offers neither adding nor removal", () => {
   setup({ view: { ...base, mode: "any" } });
   expect(screen.getByTestId("access-open")).toBeTruthy();

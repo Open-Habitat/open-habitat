@@ -159,7 +159,8 @@ type Identities struct {
 	// RuntimeAdmission lets a browser administrator admit and withdraw
 	// people beside admission (ADR 0030). Off by default; host apply
 	// converges only the switch and admission, never the runtime entries.
-	RuntimeAdmission bool `json:"runtime_admission,omitempty"`
+	RuntimeAdmission bool                     `json:"runtime_admission,omitempty"`
+	Teams            []provision.DeclaredTeam `json:"teams,omitempty"`
 	// LoginShell gives the named people's accounts an interactive shell, so
 	// SSH reaches the same Unix user as the browser. Omitted, every account
 	// keeps nologin. Host apply publishes it to the broker.
@@ -342,6 +343,9 @@ func ParseSite(b []byte) (Site, error) {
 		return Site{}, e
 	}
 	sort.Strings(s.Identities.Admission)
+	slices.SortFunc(s.Identities.Teams, func(a, b provision.DeclaredTeam) int {
+		return strings.Compare(a.OrgID+"/"+a.Slug, b.OrgID+"/"+b.Slug)
+	})
 	sort.Strings(s.Identities.Administrators)
 	if s.Identities.LoginShell != nil {
 		sort.Strings(s.Identities.LoginShell.Subjects)
@@ -561,6 +565,12 @@ func (s Site) Validate() error {
 		return siteError("$.gateway.sign_in_client_ip", err.Error())
 	}
 	local := s.LocalSignIn()
+	if len(s.Identities.Teams) != 0 && local {
+		return siteError("$.identities.teams", "require a sign-in provider that supports team membership (github)")
+	}
+	if !provision.ValidDeclaredTeams(s.Identities.Teams) {
+		return siteError("$.identities.teams", "require up to eight github teams with unique keys and team ids, canonical numeric ids, an organisation login and a lowercase team slug")
+	}
 	checks := []struct {
 		path, rule string
 		ok         bool

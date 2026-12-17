@@ -15,14 +15,14 @@ import (
 // bindings, a pending account transaction or the broker's observed head.
 // A staging file the broker's own admit or withdraw left behind never matches
 // this site's operator publication, so it stays closed for the operator.
-func CompleteAdmissionPublication(ctx context.Context, p Initialization, ids []string, names map[string]string, runtimeAdmission bool) error {
+func CompleteAdmissionPublication(ctx context.Context, p Initialization, ids []string, names map[string]string, runtimeAdmission bool, teams ...DeclaredTeam) error {
 	if os.Geteuid() != 0 {
 		return ErrInvalid
 	}
-	return completeAdmissionPublication(ctx, brokerState, p, ids, names, runtimeAdmission, 0)
+	return completeAdmissionPublication(ctx, brokerState, p, ids, names, runtimeAdmission, 0, teams...)
 }
-func completeAdmissionPublication(ctx context.Context, dir string, p Initialization, ids []string, names map[string]string, runtimeAdmission bool, owner uint32) error {
-	if !validAdmission(ids) || !validAccountNames(ids, names) {
+func completeAdmissionPublication(ctx context.Context, dir string, p Initialization, ids []string, names map[string]string, runtimeAdmission bool, owner uint32, teams ...DeclaredTeam) error {
+	if !validAdmission(ids) || !validAccountNames(ids, names) || !ValidDeclaredTeams(teams) {
 		return ErrInvalid
 	}
 	fd, e := lockedDir(ctx, dir, owner)
@@ -56,7 +56,10 @@ func completeAdmissionPublication(ctx context.Context, dir string, p Initializat
 	for _, b := range l.Bindings {
 		bound[b.ID] = true
 	}
-	next := operatorPublication(a, ids, names, runtimeAdmission, bound)
+	next, e := operatorPublication(a, ids, names, runtimeAdmission, bound, teams...)
+	if e != nil {
+		return e
+	}
 	staged, e := readAt(fd, "allowlist.json.next", owner)
 	if e != nil || !bytes.Equal(staged, marshal(next)) {
 		return ErrInvalid

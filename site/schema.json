@@ -191,6 +191,24 @@
         "runtime_admission": {
           "type": "boolean"
         },
+        "teams": {
+          "description": "Operator-owned team admission sources, independent of runtime_admission. Use unique organisation/slug keys and team ids. GitHub ids must be canonical nonzero uint64 strings.",
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["provider", "org_id", "org", "team_id", "slug"],
+            "properties": {
+              "provider": {"const": "github"},
+              "org_id": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$(?![\\s\\S])"},
+              "org": {"type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$(?![\\s\\S])"},
+              "team_id": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$(?![\\s\\S])"},
+              "slug": {"type": "string", "pattern": "^[a-z0-9_](?:[a-z0-9_-]{0,62}[a-z0-9_])?$(?![\\s\\S])"}
+            }
+          }
+        },
         "account_names": {
           "description": "Gives the named operator-admitted subjects this Unix account name at their first sign-in instead of their GitHub login, for example when the login is already a local account. Each subject must also be in admission and each name unique. Host check refuses a name a local user, group or home already holds; an existing account is never adopted or renamed, so a person who already has an account keeps the name they have.",
           "type": "object",
@@ -421,6 +439,10 @@
     }
   },
   "allOf": [
+    {
+      "if": {"properties": {"gateway": {"required": ["sign_in"], "properties": {"sign_in": {"const": "local"}}}}},
+      "then": {"properties": {"identities": {"properties": {"teams": {"maxItems": 0}}}}}
+    },
     {
       "if": {
         "properties": {

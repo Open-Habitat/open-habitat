@@ -36,12 +36,16 @@
     "team": {
       "description": "A listed GitHub team. Its active members may sign in: membership is asked of GitHub with the person's own token at each sign-in, and leaving takes effect at the next one.",
       "type": "object", "additionalProperties": false,
-      "required": ["org_id", "org", "slug", "pinned", "actor", "at"],
+      "required": ["org_id", "org", "slug", "pinned"],
+      "if": {"required": ["operator_owned"]},
+      "then": {"properties": {"pinned": {"const": true}}, "not": {"anyOf": [{"required": ["actor"]}, {"required": ["at"]}]}},
+      "else": {"required": ["actor", "at"]},
       "properties": {
         "org_id": {"$ref": "#/$defs/id"},
         "org": {"$ref": "#/$defs/login"},
         "slug": {"$ref": "#/$defs/slug"},
-        "pinned": {"description": "A member check has bound the slug to the team's numeric id, so a later team that takes the slug never inherits it. Nobody is admitted through the team before that.", "type": "boolean"},
+        "pinned": {"description": "The operator or a membership check pinned the team's numeric id. A later team that takes the slug never inherits admission.", "type": "boolean"},
+        "operator_owned": {"description": "Present for a declared team. Only the operator can remove it.", "const": true},
         "actor": {"description": "The administrator's GitHub id or root, as the gateway reported it; provenance, not proof.", "type": "string", "pattern": "^(?:root|[1-9][0-9]{0,19})$"},
         "at": {"type": "string", "format": "date-time"},
         "unavailable_at": {"description": "GitHub did not answer the membership question at the latest sign-in that asked it: the organisation may not have approved Open Habitat's OAuth app, or GitHub failed. Cleared by the next answer.", "type": "string", "format": "date-time"}
@@ -97,7 +101,7 @@
       "properties": {
         "schema_version": {"const": 1},
         "mode": {"description": "any: the installation admits anyone and the list is read-only.", "enum": ["allowlist", "any"]},
-        "runtime_admission": {"description": "Root's switch; while false, add (of a person or a team) is refused, no new team member is recorded, and remove still works.", "type": "boolean"},
+        "runtime_admission": {"description": "Root's switch; while false, browser additions and new membership through runtime teams are refused. Declared teams still admit their active members. Runtime team removal and individual withdrawal remain available.", "type": "boolean"},
         "teams": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/team"}},
         "entries": {"type": "array", "maxItems": 1024}
       }

@@ -199,6 +199,9 @@ func inspect(ctx context.Context, sitePath string, src inspectSources) (Inspecti
 			add("broker.state", "pass", "broker_state_observed")
 		}
 	}
+	if e == nil && provision.DeclaredTeamsConflict(state, s.Identities.Teams) != nil {
+		add("identities.teams", "fail", "declared_teams_conflict")
+	}
 	if status, reason, declared := accountNamesCheck(ctx, s, state, e == nil, src.accountOccupied); declared {
 		add("identities.account_names", status, reason)
 	}

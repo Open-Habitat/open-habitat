@@ -20,6 +20,7 @@ import (
 // TeamSource is one listed team as the broker keeps it.
 type TeamSource struct {
 	OrgID, Org, Slug, TeamID, Actor, At, UnavailableAt string
+	OperatorOwned                                      bool
 }
 
 // TeamObservation is one sign-in's answer for one listed team: active, none
@@ -146,15 +147,16 @@ type teamView struct {
 	Org           string `json:"org"`
 	Slug          string `json:"slug"`
 	Pinned        bool   `json:"pinned"`
-	Actor         string `json:"actor"`
-	At            string `json:"at"`
+	OperatorOwned bool   `json:"operator_owned,omitempty"`
+	Actor         string `json:"actor,omitempty"`
+	At            string `json:"at,omitempty"`
 	UnavailableAt string `json:"unavailable_at,omitempty"`
 }
 
 func teamViews(teams []TeamSource) []teamView {
 	out := make([]teamView, 0, len(teams))
 	for _, t := range teams {
-		out = append(out, teamView{t.OrgID, t.Org, t.Slug, t.TeamID != "", t.Actor, t.At, t.UnavailableAt})
+		out = append(out, teamView{OrgID: t.OrgID, Org: t.Org, Slug: t.Slug, Pinned: t.TeamID != "", OperatorOwned: t.OperatorOwned, Actor: t.Actor, At: t.At, UnavailableAt: t.UnavailableAt})
 	}
 	return out
 }

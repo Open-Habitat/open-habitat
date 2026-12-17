@@ -522,17 +522,20 @@ Identity and authority:
   published by host apply), runtime entries (`site_admin`) and listed GitHub
   teams with their member records; admission is their union, and a
   withdrawal overrides a team membership. The gateway may only `admit` and
-  `withdraw` runtime entries, never an operator id, add and remove teams,
-  and tell the broker what one sign-in observed about that person's team
+  `withdraw` runtime entries, never an operator id, add and remove runtime
+  teams, and tell the broker what one sign-in observed about that person's team
   membership, asked of GitHub with that sign-in's own token and never
   stored. It never decides admission itself: ensure does, from what the
   broker recorded. Only a definite answer records leaving; GitHub's silence
   refuses the sign-in without it, and a sign-in whose observation got no
   definite broker reply stops, because an older member record could
-  otherwise admit without this sign-in's answer. Adding a person, adding a
-  team and recording a new member all need root's `runtime_admission`
-  switch. Host apply converges only the operator source and the switch,
-  never runtime entries or teams. Roles have the same two sources (Jari,
+  otherwise admit without this sign-in's answer. Adding a runtime person,
+  adding a runtime team and admitting a new member through a runtime team
+  need root's `runtime_admission` switch. A team declared by root is pinned
+  to a provider's stable ID and can admit with the switch off. Host apply
+  owns declarations and the switch, not runtime entries or observations;
+  a matching declaration takes over the runtime team so dropping the
+  declaration never silently keeps that source. Roles have the same two sources (Jari,
   2026-10-30): root's site.json administrators, and a current
   administrator's browser designation of an admitted subject. Host apply
   converges only root's roles and leaves designations alone, and a root
@@ -566,11 +569,12 @@ Identity and authority:
   about each token holder afterwards. The stop and the lock are the exact
   counterpart of the socket restore and the unlock: the broker picks the
   units and the account from the committed binding of a subject no source
-  admits, never from a request, and offers no general unit operation. Root's revocation is
-  recorded in the admission file by the publication that drops a bound
-  operator id nothing else admits, and ends when any source admits the
-  person again. Losing team admission is not a withdrawal and stops no
-  native work. A background browser-session recheck must ask the broker, never
+  admits, never from a request, and offers no general unit operation. Root's
+  revocation is recorded by the publication that makes a bound subject no
+  longer admitted; it cannot retroactively revoke a subject who already
+  stopped being admitted. The record ends when any source admits the person
+  again. Losing team admission outside root's publication stops no native
+  work. A background browser-session recheck must ask the broker, never
   provision or create a durable deny, and end only the sessions covered by a
   definitive answer. An external admission source can refresh the broker only
   with authoritative, non-interactive evidence by stable subject; an outage or

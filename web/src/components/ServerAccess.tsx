@@ -1389,8 +1389,14 @@ function TeamLine({
     >
       <span className="sa-team-line">
         <Icon name="github" />
-        <span>{txt.teamLine(<code>{name}</code>, members, day(team.at))}</span>
-        {busy === "remove" ? (
+        <span>
+          {txt.teamLine(
+            <code>{name}</code>,
+            members,
+            team.operator_owned ? undefined : day(team.at),
+          )}
+        </span>
+        {team.operator_owned ? null : busy === "remove" ? (
           <StatusMark tone="info" animated="running" label={txt.detaching} />
         ) : busy === "uncertain" ? (
           <StatusMark tone="warning" label={txt.uncertain} />

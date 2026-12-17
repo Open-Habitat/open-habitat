@@ -227,15 +227,13 @@ func (w Writer) handleAccess(ctx context.Context, r Request) Reply {
 		}
 	case OpTeamAdd:
 		teams = true
+		if !a.RuntimeAdmission {
+			return failure(RuntimeDisabled)
+		}
 		for _, t := range a.Teams {
 			if t.OrgID == r.ID && t.Slug == r.Slug {
 				return teamPage(a, mode, l.Generation, a.Epoch)
 			}
-		}
-		// A team admits people, so adding one is bounded like any runtime
-		// admission.
-		if !a.RuntimeAdmission {
-			return failure(RuntimeDisabled)
 		}
 		if len(a.Teams) >= MaxTeams {
 			return failure(RuntimeFull)
@@ -252,18 +250,14 @@ func (w Writer) handleAccess(ctx context.Context, r Request) Reply {
 		if at < 0 {
 			return teamPage(a, mode, l.Generation, a.Epoch)
 		}
+		if a.Teams[at].OperatorOwned {
+			return failure(OperatorOwned)
+		}
 		gone := a.Teams[at].TeamID
 		next.Teams = append(next.Teams[:at], next.Teams[at+1:]...)
 		// Removing a source is not leaving it: records that named only this
 		// team go without a leaver notice.
-		kept := []teamMember{}
-		for _, m := range next.Members {
-			m.Teams = slices.DeleteFunc(append([]string{}, m.Teams...), func(t string) bool { return t == gone })
-			if len(m.Teams) > 0 {
-				kept = append(kept, m)
-			}
-		}
-		next.Members = kept
+		next.Members = pruneTeamMembers(next.Members, func(id string) bool { return id == gone })
 	case OpTeamSignIn:
 		changed, f := signIn(&next, r, stamp, index >= 0 && a.Runtime[index].State == "withdrawn")
 		if f != "" {
@@ -382,7 +376,8 @@ func signIn(next *allowFile, r Request, stamp string, withdrawn bool) (bool, Fai
 	for _, o := range r.Teams {
 		observed[o.OrgID+"/"+o.Slug] = o
 	}
-	var active, none []string
+	prev := next.member(r.ID)
+	var active, none, unconfirmed []string
 	unknown := false
 	for i := range next.Teams {
 		t := &next.Teams[i]
@@ -404,14 +399,14 @@ func signIn(next *allowFile, r Request, stamp string, withdrawn bool) (bool, Fai
 			// The slug now names another team than the one pinned.
 			state = "unknown"
 		}
-		if !ok {
-			unknown = true
-			continue
-		}
+		prior := prev != nil && prev.State != "left" && (slices.Contains(prev.Teams, t.TeamID) || slices.Contains(prev.UnconfirmedTeams, t.TeamID))
 		if state == "unknown" {
 			unknown = true
-			if t.UnavailableAt == "" {
+			if ok && t.UnavailableAt == "" {
 				t.UnavailableAt, changed = stamp, true
+			}
+			if prior && !t.OperatorOwned {
+				unconfirmed = append(unconfirmed, t.TeamID)
 			}
 			continue
 		}
@@ -422,7 +417,12 @@ func signIn(next *allowFile, r Request, stamp string, withdrawn bool) (bool, Fai
 			continue
 		}
 		if state == "active" {
-			active = append(active, t.TeamID)
+			// Turning runtime admission off preserves existing runtime
+			// memberships, but cannot extend them to people admitted by the
+			// operator, or turn a leaver into a new runtime member.
+			if t.OperatorOwned || next.RuntimeAdmission || prior {
+				active = append(active, t.TeamID)
+			}
 		} else {
 			none = append(none, t.TeamID)
 		}
@@ -431,11 +431,6 @@ func signIn(next *allowFile, r Request, stamp string, withdrawn bool) (bool, Fai
 	// records nothing about them.
 	if withdrawn {
 		return changed, ""
-	}
-	at := memberIndex(*next, r.ID)
-	var prev *teamMember
-	if at >= 0 {
-		prev = &next.Members[at]
 	}
 	var record *teamMember
 	switch {
@@ -446,15 +441,9 @@ func signIn(next *allowFile, r Request, stamp string, withdrawn bool) (bool, Fai
 			}
 			return 1
 		})
-		record = &teamMember{ID: r.ID, LoginHint: r.LoginHint, Teams: active, State: "member", At: stamp}
+		record = &teamMember{ID: r.ID, LoginHint: r.LoginHint, Teams: active, UnconfirmedTeams: unconfirmed, State: "member", At: stamp}
 		if prev != nil && prev.State == "member" && slices.Equal(prev.Teams, active) {
 			record.At = prev.At
-		}
-		// The switch bounds what the gateway may add: a stranger or a
-		// leaver rejoining is a new admission through a team. A member
-		// GitHub could not confirm last time was already admitted.
-		if (prev == nil || prev.State == "left") && !next.RuntimeAdmission {
-			return changed, ""
 		}
 	case prev == nil:
 	case unknown:
@@ -462,6 +451,11 @@ func signIn(next *allowFile, r Request, stamp string, withdrawn bool) (bool, Fai
 		state := "unconfirmed"
 		if prev.State == "left" {
 			state = "left"
+		}
+		for _, id := range unconfirmed {
+			if !slices.Contains(kept, id) {
+				kept = append(kept, id)
+			}
 		}
 		record = &teamMember{ID: r.ID, LoginHint: r.LoginHint, Teams: kept, State: state, At: prev.At}
 		if state != prev.State {
@@ -475,10 +469,10 @@ func signIn(next *allowFile, r Request, stamp string, withdrawn bool) (bool, Fai
 		return changed, ""
 	}
 	if prev != nil {
-		if prev.State == record.State && prev.LoginHint == record.LoginHint && prev.At == record.At && slices.Equal(prev.Teams, record.Teams) {
+		if prev.State == record.State && prev.LoginHint == record.LoginHint && prev.At == record.At && slices.Equal(prev.Teams, record.Teams) && slices.Equal(prev.UnconfirmedTeams, record.UnconfirmedTeams) {
 			return changed, ""
 		}
-		next.Members[at] = *record
+		*prev = *record
 		return true, ""
 	}
 	if len(next.Members) >= MaxTeamMembers {
@@ -498,11 +492,7 @@ func memberIndex(a allowFile, id string) int {
 }
 
 func teamPage(a allowFile, mode string, generation, epoch uint64) Reply {
-	rows := make([]TeamRow, 0, len(a.Teams))
-	for _, t := range a.Teams {
-		rows = append(rows, TeamRow{OrgID: t.OrgID, Org: t.Org, Slug: t.Slug, TeamID: t.TeamID, Actor: t.Actor, At: t.At, UnavailableAt: t.UnavailableAt})
-	}
-	reply := Reply{Version: 1, Access: &AccessPage{Mode: mode, RuntimeAdmission: a.RuntimeAdmission, Rows: []AccessRow{}, Teams: rows}, Generation: generation, Epoch: epoch}
+	reply := Reply{Version: 1, Access: &AccessPage{Mode: mode, RuntimeAdmission: a.RuntimeAdmission, Rows: []AccessRow{}, Teams: a.Teams}, Generation: generation, Epoch: epoch}
 	if _, err := EncodeReply(reply); err != nil {
 		return failure(StateUnavailable)
 	}

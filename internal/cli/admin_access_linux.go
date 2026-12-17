@@ -57,8 +57,9 @@ type controlTeam struct {
 	Org           string `json:"org"`
 	Slug          string `json:"slug"`
 	Pinned        bool   `json:"pinned"`
-	Actor         string `json:"actor"`
-	At            string `json:"at"`
+	OperatorOwned bool   `json:"operator_owned,omitempty"`
+	Actor         string `json:"actor,omitempty"`
+	At            string `json:"at,omitempty"`
 	UnavailableAt string `json:"unavailable_at,omitempty"`
 }
 type controlAccess struct {

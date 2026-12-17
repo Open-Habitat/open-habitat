@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/subject"
@@ -43,16 +44,13 @@ type allowFile struct {
 	// operator source, so every admission change advances one watermark.
 	RuntimeAdmission bool           `json:"runtime_admission,omitempty"`
 	Runtime          []runtimeEntry `json:"runtime,omitempty"`
-	// Teams is the team source an administrator chose, and Members what the
-	// gateway observed at each member's sign-in. Both belong to the broker
-	// like Runtime: host apply carries them over and never converges them.
+	// Teams holds both operator and runtime sources. Members records the
+	// gateway's provider observations; only the broker writes observations.
 	Teams   []teamSource `json:"teams,omitempty"`
 	Members []teamMember `json:"members,omitempty"`
-	// Revoked are bound ids root's publication dropped from the operator
-	// source while no other source admitted them. It is the only record that
-	// root revoked someone: a person whom only a removed or forgotten team
-	// admitted is equally unadmitted, but team changes leave their daemon
-	// running. An id goes when any source admits it again.
+	// Revoked are bound ids who lost their last admission through root's
+	// publication. Other team changes may end admission but do not revoke
+	// sessions or stop the daemon. An id goes when any source admits it again.
 	Revoked []string `json:"revoked,omitempty"`
 	// Removals are scheduled removals of committed bindings (ADR 0037).
 	// Each names the binding's UID and username as committed when it was
@@ -129,15 +127,7 @@ func (a allowFile) removal(id string) *removalEntry {
 // organisation, so a later team that takes over the slug never inherits it.
 // UnavailableAt is set while GitHub could not answer the membership question
 // at the latest sign-in that asked it.
-type teamSource struct {
-	OrgID         string `json:"org_id"`
-	Org           string `json:"org"`
-	Slug          string `json:"slug"`
-	TeamID        string `json:"team_id,omitempty"`
-	Actor         string `json:"actor"`
-	At            string `json:"at"`
-	UnavailableAt string `json:"unavailable_at,omitempty"`
-}
+type teamSource = TeamRow
 
 // teamMember is the latest sign-in's answer for one person who was, or is,
 // an active member of a listed team. member admits; left (every listed team
@@ -149,8 +139,11 @@ type teamMember struct {
 	ID        string   `json:"id"`
 	LoginHint string   `json:"login_hint"`
 	Teams     []string `json:"teams"`
-	State     string   `json:"state"`
-	At        string   `json:"at"`
+	// UnconfirmedTeams never admits. While another team confirms membership,
+	// it remembers which runtime memberships may be reconfirmed with the switch off.
+	UnconfirmedTeams []string `json:"unconfirmed_teams,omitempty"`
+	State            string   `json:"state"`
+	At               string   `json:"at"`
 }
 
 // runtimeEntry is one site_admin admission. A withdrawn entry is kept only
@@ -394,7 +387,7 @@ func validTeams(teamsRaw, membersRaw json.RawMessage) error {
 		seen := map[string]bool{}
 		for _, entry := range entries {
 			var x teamSource
-			if decode(entry, &x, "org_id", "org", "slug", "team_id", "actor", "at", "unavailable_at") != nil || !numericID(x.OrgID) || !githubLogin(x.Org) || !teamSlug(x.Slug) || x.TeamID != "" && !numericID(x.TeamID) || !validActor(x.Actor) || !validStamp(x.At) || x.UnavailableAt != "" && !validStamp(x.UnavailableAt) {
+			if decode(entry, &x, "org_id", "org", "slug", "team_id", "operator_owned", "actor", "at", "unavailable_at") != nil || !validTeamRow(x) {
 				return ErrInvalid
 			}
 			key := x.OrgID + "/" + x.Slug
@@ -415,11 +408,11 @@ func validTeams(teamsRaw, membersRaw json.RawMessage) error {
 		seen := map[string]bool{}
 		for _, entry := range entries {
 			var x teamMember
-			if decode(entry, &x, "id", "login_hint", "teams", "state", "at") != nil || !githubSubject(x.ID) || seen[x.ID] || !githubLogin(x.LoginHint) || !validStamp(x.At) || x.State != "member" && x.State != "left" && x.State != "unconfirmed" || x.Teams == nil || len(x.Teams) > MaxTeams || x.State == "member" && len(x.Teams) == 0 {
+			if decode(entry, &x, "id", "login_hint", "teams", "unconfirmed_teams", "state", "at") != nil || !githubSubject(x.ID) || seen[x.ID] || !githubLogin(x.LoginHint) || !validStamp(x.At) || x.State != "member" && x.State != "left" && x.State != "unconfirmed" || x.Teams == nil || len(x.Teams)+len(x.UnconfirmedTeams) > MaxTeams || x.State == "member" && len(x.Teams) == 0 || x.State != "member" && len(x.UnconfirmedTeams) != 0 {
 				return ErrInvalid
 			}
 			teams := map[string]bool{}
-			for _, t := range x.Teams {
+			for _, t := range slices.Concat(x.Teams, x.UnconfirmedTeams) {
 				if !numericID(t) || teams[t] {
 					return ErrInvalid
 				}

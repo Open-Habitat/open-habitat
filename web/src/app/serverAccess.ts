@@ -117,11 +117,11 @@ export type AccessTeam = {
   org_id: string;
   org: string;
   slug: string;
-  /** A member check has bound the slug to the team's own id; nobody is
-   * admitted through it before that. */
+  /** The operator or a membership check pinned the team's own id. */
   pinned: boolean;
-  actor: string;
-  at: string;
+  operator_owned?: true;
+  actor?: string;
+  at?: string;
   /** GitHub did not answer the membership question at the latest sign-in
    * that asked it. */
   unavailable_at?: string;

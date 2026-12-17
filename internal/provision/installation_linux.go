@@ -45,6 +45,8 @@ type InstallationState struct {
 	// source, which host apply reports but never converges.
 	RuntimeAdmission bool           `json:"runtime_admission"`
 	Runtime          []RuntimeEntry `json:"runtime"`
+	DeclaredTeams    []DeclaredTeam `json:"declared_teams,omitempty"`
+	teams            []teamSource
 	// TeamAdmitted are the ids a listed team's member record admits; like
 	// Runtime, the broker's and never converged by host apply.
 	TeamAdmitted []string `json:"team_admitted"`
@@ -175,6 +177,8 @@ func installationAt(ctx context.Context, fd int, owner uint32) (InstallationStat
 	sort.Strings(s.Admission)
 	sort.Strings(s.BoundSubjects)
 	s.RuntimeAdmission = a.RuntimeAdmission
+	s.DeclaredTeams = declaredTeams(a)
+	s.teams = a.Teams
 	s.Runtime = []RuntimeEntry{}
 	for _, x := range a.Runtime {
 		s.Runtime = append(s.Runtime, RuntimeEntry{ID: x.ID, State: x.State, Bound: slices.Contains(s.BoundSubjects, x.ID), LoginHint: x.LoginHint, Actor: x.Actor, At: x.At})
@@ -347,8 +351,8 @@ func initializeBroker(ctx context.Context, parent, name string, p Initialization
 func equalStrings(a, b []string) bool { return bytes.Equal(marshal(a), marshal(b)) }
 
 // PublishAdmission is a compare-and-publish transaction, not an admission API on
-// the broker listener. It replaces only the operator source and root's
-// runtime-admission switch; the site_admin entries are carried over unchanged.
+// the broker listener. It replaces the operator people, team declarations and
+// runtime-admission switch; site_admin person entries are carried over.
 // The caller must keep entry points closed and revoke subjects the new
 // effective admission drops *before* this call. It must then wait for
 // ObservedEpoch; this function never advances the broker's head on its behalf.
@@ -357,27 +361,61 @@ func equalStrings(a, b []string) bool { return bytes.Equal(marshal(a), marshal(b
 // bound subject's account, or the removal of a bound subject's published
 // name while the subject stays in ids, is refused. Dropping the subject from
 // ids drops its inert alternate; the binding keeps its name.
-func PublishAdmission(ctx context.Context, expectedToken string, ids []string, names map[string]string, runtimeAdmission bool) (InstallationState, error) {
+func PublishAdmission(ctx context.Context, expectedToken string, ids []string, names map[string]string, runtimeAdmission bool, teams ...DeclaredTeam) (InstallationState, error) {
 	if os.Geteuid() != 0 {
 		return InstallationState{}, ErrInvalid
 	}
-	return publishAdmission(ctx, brokerState, 0, expectedToken, ids, names, runtimeAdmission)
+	return publishAdmission(ctx, brokerState, 0, expectedToken, ids, names, runtimeAdmission, teams...)
 }
 
-// operatorPublication is the admission file host apply stages: the given
-// operator ids and switch, with the current site_admin entries, team source,
-// member records and sign-in link entries, and epoch+1.
-// Bound ids it drops with nothing else admitting them are recorded as
-// revoked, so the broker stops their listeners (stopRevoked).
-func operatorPublication(current allowFile, ids []string, names map[string]string, runtimeAdmission bool, bound map[string]bool) allowFile {
+// PreviewAdmission reports which subjects must be revoked while the old
+// policy still authorizes them. PublishAdmission must compare the same token
+// after revocation, so an observation cannot change the drop set in between.
+func PreviewAdmission(ctx context.Context, ids []string, names map[string]string, runtimeAdmission bool, teams []DeclaredTeam) (InstallationState, []string, error) {
+	if os.Geteuid() != 0 {
+		return InstallationState{}, nil, ErrInvalid
+	}
+	return previewAdmission(ctx, brokerState, 0, ids, names, runtimeAdmission, teams)
+}
+
+func previewAdmission(ctx context.Context, dir string, owner uint32, ids []string, names map[string]string, runtimeAdmission bool, teams []DeclaredTeam) (InstallationState, []string, error) {
+	fd, err := lockedDir(ctx, dir, owner)
+	if err != nil {
+		return InstallationState{}, nil, err
+	}
+	defer unix.Close(fd)
+	s, err := installationAt(ctx, fd, owner)
+	if err != nil {
+		return InstallationState{}, nil, err
+	}
+	current, next, err := planAdmissionAt(ctx, fd, owner, s, ids, names, runtimeAdmission, teams)
+	if err != nil {
+		return InstallationState{}, nil, err
+	}
+	var drop []string
+	for _, id := range next.Revoked {
+		if !slices.Contains(current.Revoked, id) {
+			drop = append(drop, id)
+		}
+	}
+	return s, drop, nil
+}
+
+// operatorPublication is the admission file host apply stages. Bound ids it
+// drops with nothing else admitting them are recorded as revoked, so the
+// broker stops their listeners (stopRevoked).
+func operatorPublication(current allowFile, ids []string, names map[string]string, runtimeAdmission bool, bound map[string]bool, teams ...DeclaredTeam) (allowFile, error) {
 	want := append([]string{}, ids...)
 	sort.Strings(want)
-	next := allowFile{Version: 1, Epoch: current.Epoch + 1, IDs: []allowed{}, RuntimeAdmission: runtimeAdmission, Runtime: current.Runtime, Teams: current.Teams, Members: current.Members, Removals: current.Removals, Link: current.Link}
+	next := allowFile{Version: 1, Epoch: current.Epoch + 1, IDs: []allowed{}, RuntimeAdmission: runtimeAdmission, Runtime: current.Runtime, Removals: current.Removals, Link: current.Link}
+	if err := publishTeams(current, &next, teams); err != nil {
+		return allowFile{}, err
+	}
 	for _, id := range want {
 		next.IDs = append(next.IDs, allowed{ID: id, Alternate: names[id]})
 	}
 	keepRevoked(current, &next, bound)
-	return next
+	return next, nil
 }
 
 // ErrAdmissionRemovalPending refuses a site.json admission of a person
@@ -440,10 +478,7 @@ func equalNames(a, b map[string]string) bool {
 	return true
 }
 
-func publishAdmission(ctx context.Context, dir string, owner uint32, token string, ids []string, names map[string]string, runtimeAdmission bool) (InstallationState, error) {
-	if !validAdmission(ids) || !validAccountNames(ids, names) {
-		return InstallationState{}, ErrInvalid
-	}
+func publishAdmission(ctx context.Context, dir string, owner uint32, token string, ids []string, names map[string]string, runtimeAdmission bool, teams ...DeclaredTeam) (InstallationState, error) {
 	fd, e := lockedDir(ctx, dir, owner)
 	if e != nil {
 		return InstallationState{}, e
@@ -456,20 +491,42 @@ func publishAdmission(ctx context.Context, dir string, owner uint32, token strin
 	if token == "" || s.Token != token || s.ObservedEpoch != s.Epoch {
 		return InstallationState{}, ErrInvalid
 	}
-	want := append([]string{}, ids...)
-	sort.Strings(want)
-	if equalStrings(s.Admission, want) && equalNames(s.AccountNames, names) && s.RuntimeAdmission == runtimeAdmission {
-		return s, nil
-	}
-	if e = accountNamesConflict(s, ids, names); e != nil {
+	current, next, e := planAdmissionAt(ctx, fd, owner, s, ids, names, runtimeAdmission, teams)
+	if e != nil {
 		return InstallationState{}, e
 	}
-	if s.Epoch == ^uint64(0) {
-		return InstallationState{}, ErrInvalid
+	if current.Epoch == next.Epoch {
+		return s, nil
+	}
+	if ctx.Err() != nil {
+		return InstallationState{}, ctx.Err()
+	}
+	if e = replace(fd, "allowlist.json", marshal(next)); e != nil {
+		return InstallationState{}, e
+	}
+	return installationAt(ctx, fd, owner)
+}
+
+func planAdmissionAt(ctx context.Context, fd int, owner uint32, s InstallationState, ids []string, names map[string]string, runtimeAdmission bool, teams []DeclaredTeam) (allowFile, allowFile, error) {
+	if !validAdmission(ids) || !validAccountNames(ids, names) || !ValidDeclaredTeams(teams) || s.Epoch != s.ObservedEpoch {
+		return allowFile{}, allowFile{}, ErrInvalid
 	}
 	current, ledger, _, _, e := stateAt(ctx, fd, owner)
 	if e != nil || current.Epoch != s.Epoch {
-		return InstallationState{}, ErrInvalid
+		return allowFile{}, allowFile{}, ErrInvalid
+	}
+	want := slices.Clone(ids)
+	sort.Strings(want)
+	wantTeams := slices.Clone(teams)
+	slices.SortFunc(wantTeams, compareDeclaredTeams)
+	if slices.Equal(s.Admission, want) && equalNames(s.AccountNames, names) && s.RuntimeAdmission == runtimeAdmission && slices.Equal(s.DeclaredTeams, wantTeams) {
+		return current, current, nil
+	}
+	if e = accountNamesConflict(s, ids, names); e != nil {
+		return allowFile{}, allowFile{}, e
+	}
+	if s.Epoch == ^uint64(0) {
+		return allowFile{}, allowFile{}, ErrInvalid
 	}
 	bound := map[string]bool{}
 	for _, b := range ledger.Bindings {
@@ -480,17 +537,14 @@ func publishAdmission(ctx context.Context, dir string, owner uint32, token strin
 	// may already be deleting their home.
 	for _, id := range ids {
 		if current.removal(id) != nil {
-			return InstallationState{}, ErrAdmissionRemovalPending
+			return allowFile{}, allowFile{}, ErrAdmissionRemovalPending
 		}
 	}
-	a := operatorPublication(current, ids, names, runtimeAdmission, bound)
-	if ctx.Err() != nil {
-		return InstallationState{}, ctx.Err()
+	next, e := operatorPublication(current, ids, names, runtimeAdmission, bound, teams...)
+	if e == nil && len(marshal(next)) > maxAllowlist {
+		e = ErrInvalid
 	}
-	if e = replace(fd, "allowlist.json", marshal(a)); e != nil {
-		return InstallationState{}, e
-	}
-	return installationAt(ctx, fd, owner)
+	return current, next, e
 }
 
 // MaintenanceIdentities exposes verified committed native identities to the

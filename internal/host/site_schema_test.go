@@ -2,6 +2,7 @@ package host
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -99,6 +100,17 @@ func TestSiteSchemaDrift(t *testing.T) {
 	}
 	change("multiplayer.provider", "openai")
 	change("multiplayer.provider", "openai-codex")
+	team := map[string]string{"provider": "github", "org_id": "700", "org": "example-org", "team_id": "900", "slug": "ops"}
+	change("identities.teams", []any{team})
+	change("identities.teams", []any{team, team})
+	change("identities.teams", []any{nil})
+	for key, value := range map[string]string{"provider": "oidc", "org_id": "0700", "team_id": "0", "org": "example--org", "slug": "Not/A/Slug"} {
+		bad := maps.Clone(team)
+		bad[key] = value
+		change("identities.teams", []any{bad})
+		delete(bad, key)
+		change("identities.teams", []any{bad})
+	}
 	for _, p := range []string{"gateway.uid", "gateway.gid", "identities.uid_min", "identities.uid_max"} {
 		for _, v := range []int{999, 60001} {
 			change(p, v)

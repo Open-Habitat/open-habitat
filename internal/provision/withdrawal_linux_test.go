@@ -305,7 +305,11 @@ func publish(t *testing.T, w Writer, ids ...string) {
 	for _, b := range l.Bindings {
 		bound[b.ID] = true
 	}
-	put(t, w.Dir, "allowlist.json", string(marshal(operatorPublication(allowState(t, w.Dir), append([]string{}, ids...), nil, true, bound))))
+	next, err := operatorPublication(allowState(t, w.Dir), append([]string{}, ids...), nil, true, bound)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, w.Dir, "allowlist.json", string(marshal(next)))
 }
 
 func clearStops(h *fakeHost) {

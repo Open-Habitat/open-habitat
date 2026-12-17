@@ -2,6 +2,7 @@ package provision
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/subject"
@@ -70,15 +71,39 @@ type AccessRow struct {
 	Removal *RemovalState `json:"removal,omitempty"`
 }
 
-// TeamRow is one listed team. OrgID and Org come from GitHub's public
-// organisation API at addition; TeamID once a member check pinned it.
+// DeclaredTeam is a root-owned admission source. Provider selects the
+// membership authority; the only supported authority today is GitHub.
+type DeclaredTeam struct {
+	Provider string `json:"provider"`
+	OrgID    string `json:"org_id"`
+	Org      string `json:"org"`
+	TeamID   string `json:"team_id"`
+	Slug     string `json:"slug"`
+}
+
+// ValidDeclaredTeams checks the site declaration before it reaches broker state.
+func ValidDeclaredTeams(teams []DeclaredTeam) bool {
+	keys, ids := map[string]bool{}, map[string]bool{}
+	for _, t := range teams {
+		key := t.OrgID + "/" + t.Slug
+		if t.Provider != "github" || !numericID(t.OrgID) || !teamOrgLogin(t.Org) || !teamSlug(t.Slug) || !numericID(t.TeamID) || keys[key] || ids[t.TeamID] {
+			return false
+		}
+		keys[key], ids[t.TeamID] = true, true
+	}
+	return len(teams) <= MaxTeams
+}
+
+// TeamRow is one listed team. Operator teams are pinned by the declaration;
+// runtime teams are pinned by the first definitive provider lookup.
 type TeamRow struct {
 	OrgID         string `json:"org_id"`
 	Org           string `json:"org"`
 	Slug          string `json:"slug"`
 	TeamID        string `json:"team_id,omitempty"`
-	Actor         string `json:"actor"`
-	At            string `json:"at"`
+	OperatorOwned bool   `json:"operator_owned,omitempty"`
+	Actor         string `json:"actor,omitempty"`
+	At            string `json:"at,omitempty"`
 	UnavailableAt string `json:"unavailable_at,omitempty"`
 }
 
@@ -124,6 +149,10 @@ func accessOperation(op string) bool {
 	return false
 }
 
+func teamOrgLogin(s string) bool {
+	return githubLogin(s) && !strings.HasPrefix(s, "-") && !strings.HasSuffix(s, "-") && !strings.Contains(s, "--")
+}
+
 // teamSlug is GitHub's team slug: lowercase letters, digits, hyphens and
 // underscores, bounded for the admission file.
 func teamSlug(s string) bool {
@@ -139,7 +168,13 @@ func teamSlug(s string) bool {
 }
 
 func validTeamRow(t TeamRow) bool {
-	return numericID(t.OrgID) && githubLogin(t.Org) && teamSlug(t.Slug) && (t.TeamID == "" || numericID(t.TeamID)) && validActor(t.Actor) && validStamp(t.At) && (t.UnavailableAt == "" || validStamp(t.UnavailableAt))
+	if !numericID(t.OrgID) || !githubLogin(t.Org) || !teamSlug(t.Slug) || t.TeamID != "" && !numericID(t.TeamID) || t.UnavailableAt != "" && !validStamp(t.UnavailableAt) {
+		return false
+	}
+	if t.OperatorOwned {
+		return teamOrgLogin(t.Org) && t.TeamID != "" && t.Actor == "" && t.At == ""
+	}
+	return validActor(t.Actor) && validStamp(t.At)
 }
 
 // validActor is the subject of a browser administrator's session, from any
@@ -326,7 +361,7 @@ func parseAccessReply(raw map[string]json.RawMessage, r Reply) (Reply, error) {
 		keys := map[string]bool{}
 		for _, raw := range teams {
 			var t TeamRow
-			if decode(raw, &t, "org_id", "org", "slug", "team_id", "actor", "at", "unavailable_at") != nil || !validTeamRow(t) || keys[t.OrgID+"/"+t.Slug] {
+			if decode(raw, &t, "org_id", "org", "slug", "team_id", "operator_owned", "actor", "at", "unavailable_at") != nil || !validTeamRow(t) || keys[t.OrgID+"/"+t.Slug] {
 				return Reply{}, ErrInvalid
 			}
 			keys[t.OrgID+"/"+t.Slug] = true

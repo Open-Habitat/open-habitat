@@ -79,20 +79,26 @@ func TestCompleteAdmissionPreservesCommittedHead(t *testing.T) {
 	}
 	oldHead, _ := readAt(fd, "head.json", owner)
 	oldBindings, _ := readAt(fd, "bindings.json", owner)
-	next := allowFile{Version: 1, Epoch: 2, IDs: []allowed{{ID: "42"}}}
+	next, e := operatorPublication(allowState(t, dir), []string{"42"}, nil, false, nil, exampleDeclaredTeam)
+	if e != nil {
+		t.Fatal(e)
+	}
 	if e = writeNew(fd, "allowlist.json.next", marshal(next)); e != nil {
 		t.Fatal(e)
 	}
 	unix.Close(fd)
 	before := installationSnapshot(t, parent)
-	if e = completeAdmissionPublication(ctx, dir, p, []string{"43"}, nil, false, owner); e == nil || installationSnapshot(t, parent) != before {
+	if e = completeAdmissionPublication(ctx, dir, p, []string{"43"}, nil, false, owner, exampleDeclaredTeam); e == nil || installationSnapshot(t, parent) != before {
 		t.Fatal("different desired set accepted", e)
 	}
-	if e = completeAdmissionPublication(ctx, dir, p, []string{"42"}, nil, false, owner); e != nil {
+	if e = completeAdmissionPublication(ctx, dir, p, []string{"42"}, nil, false, owner); e == nil || installationSnapshot(t, parent) != before {
+		t.Fatal("different team declaration accepted", e)
+	}
+	if e = completeAdmissionPublication(ctx, dir, p, []string{"42"}, nil, false, owner, exampleDeclaredTeam); e != nil {
 		t.Fatal(e)
 	}
 	state, e := inspectInstallation(ctx, dir, owner)
-	if e != nil || state.Epoch != 2 || state.ObservedEpoch != 1 || len(state.Admission) != 1 || state.Admission[0] != "42" {
+	if e != nil || state.Epoch != 2 || state.ObservedEpoch != 1 || len(state.Admission) != 1 || state.Admission[0] != "42" || len(state.DeclaredTeams) != 1 || state.DeclaredTeams[0] != exampleDeclaredTeam {
 		t.Fatal(state, e)
 	}
 	fd, e = lockedDir(ctx, dir, owner)

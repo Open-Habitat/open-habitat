@@ -105,7 +105,7 @@ func waitControl(ctx context.Context) error {
 // declared account names and the switch are exactly this site's. Runtime
 // entries are the broker's, not the site's.
 func admissionPublished(state provision.InstallationState, s Site) bool {
-	return slices.Equal(state.Admission, s.Identities.Admission) && maps.Equal(state.AccountNames, s.AccountNamesPolicy()) && state.RuntimeAdmission == s.Identities.RuntimeAdmission
+	return slices.Equal(state.Admission, s.Identities.Admission) && maps.Equal(state.AccountNames, s.AccountNamesPolicy()) && state.RuntimeAdmission == s.Identities.RuntimeAdmission && slices.Equal(state.DeclaredTeams, s.Identities.Teams)
 }
 
 func (n *nativeApply) converge(ctx context.Context) error {
@@ -116,32 +116,21 @@ func (n *nativeApply) converge(ctx context.Context) error {
 	if e != nil {
 		return e
 	}
-	// Revocations occur under the old admission, while the root-owned entry
-	// gate denies new HTTP requests. A failed removal never opens that gate.
-	// An id the site_admin source still admits stays admitted and keeps its
-	// sessions: host apply converges only the operator source.
-	for _, id := range state.Admission {
-		if !slices.Contains(n.site.Identities.Admission, id) && !state.RuntimeAdmits(id) && slices.Contains(state.BoundSubjects, id) {
-			if e = revokeSubject(ctx, id); e != nil {
-				return e
-			}
-		}
-	}
 	if !admissionPublished(state, n.site) {
-		state, e = provision.InspectInstallation(ctx)
-		if e != nil {
-			return e
+		policy := n.site.Identities
+		before, drop, err := provision.PreviewAdmission(ctx, policy.Admission, n.site.AccountNamesPolicy(), policy.RuntimeAdmission, policy.Teams)
+		if err != nil {
+			return admissionPublicationError(err)
 		}
-		if _, e = provision.PublishAdmission(ctx, state.Token, n.site.Identities.Admission, n.site.AccountNamesPolicy(), n.site.Identities.RuntimeAdmission); e != nil {
-			switch {
-			case errors.Is(e, provision.ErrAdmissionRemovalPending):
-				return ErrAdmissionRemovalPending
-			case errors.Is(e, provision.ErrAccountNameBound):
-				return ErrAccountNameBound
-			case errors.Is(e, provision.ErrAccountNameTaken):
-				return ErrAccountNameTaken
+		// Revoke while entry is closed and the old policy still authorizes
+		// the subject. Other effective sources preserve access and sessions.
+		for _, id := range drop {
+			if err = revokeSubject(ctx, id); err != nil {
+				return err
 			}
-			return e
+		}
+		if _, err = provision.PublishAdmission(ctx, before.Token, policy.Admission, n.site.AccountNamesPolicy(), policy.RuntimeAdmission, policy.Teams...); err != nil {
+			return admissionPublicationError(err)
 		}
 	}
 	// Root's switch for browser-set app credentials. The broker writes them
@@ -196,9 +185,23 @@ func (n *nativeApply) converge(ctx context.Context) error {
 	return n.verifySettings(ctx)
 }
 
-// ErrRevokedListeners is a revocation whose stop did not finish: the broker
-// already denies the person and their sessions are gone, but their daemon
-// or a socket may still run.
+func admissionPublicationError(err error) error {
+	switch {
+	case errors.Is(err, provision.ErrAdmissionRemovalPending):
+		return ErrAdmissionRemovalPending
+	case errors.Is(err, provision.ErrAccountNameBound):
+		return ErrAccountNameBound
+	case errors.Is(err, provision.ErrAccountNameTaken):
+		return ErrAccountNameTaken
+	case errors.Is(err, provision.ErrDeclaredTeamsConflict):
+		return ErrDeclaredTeamsConflict
+	default:
+		return err
+	}
+}
+
+var ErrDeclaredTeamsConflict = errors.New("declared_teams_conflict: site.json teams conflict with the runtime team list or combined team limit")
+
 // ErrAdmissionRemovalPending is a site.json admission of a person whose
 // removal is scheduled; nothing was published.
 var ErrAdmissionRemovalPending = errors.New("admission_removal_pending: site.json admits a person whose removal is scheduled")
@@ -211,6 +214,8 @@ var ErrAccountNameBound = errors.New("account_name_bound: site.json changes or r
 // account or secrets companion.
 var ErrAccountNameTaken = errors.New("account_name_taken: site.json declares another person's account name")
 
+// ErrRevokedListeners means access and sessions are gone, but a daemon or
+// socket could not be stopped.
 var ErrRevokedListeners = errors.New("revoked_listeners_running: a person site.json no longer admits still has a running Open Habitat daemon or socket")
 
 // stopRevoked asks the broker, through the gateway, to stop the daemon and

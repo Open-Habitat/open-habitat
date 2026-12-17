@@ -244,6 +244,38 @@ test("@server-access an administrator names a person before their first sign-in;
   await bobContext.close();
 });
 
+test("@declared-team a declared team is visible but cannot be detached or supplemented with runtime admission off", async ({
+  page,
+}) => {
+  await signIn(page, 0);
+  await page.route("**/api/v1/server/access", async (route) => {
+    const response = await route.fetch();
+    const access = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...access,
+        runtime_admission: false,
+        teams: [
+          {
+            org_id: "700",
+            org: "example-org",
+            slug: "operators",
+            pinned: true,
+            operator_owned: true,
+          },
+        ],
+      },
+    });
+  });
+  await page.goto("/settings/users");
+  const team = page.getByTestId("access-team-700-operators");
+  await expect(team).toContainText("example-org/operators");
+  await expect(team).toContainText("palvelimen asetukset");
+  await expect(team.getByRole("button")).toHaveCount(0);
+  await expect(page.getByTestId("access-login-input")).toBeDisabled();
+});
+
 test("@server-access @a11y a team is added in the same field, rows show their reasons, and a leaver is raised as a notice", async ({
   page,
 }) => {

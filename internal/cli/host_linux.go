@@ -216,6 +216,8 @@ func hostErrorBase(e error) *cliError {
 		return &cliError{code: "runtime_package_transition_failed", message: "host apt requirement transition failed; inspect dpkg state, apt logs, capacity and operation deadline before continuing the same approved input", exit: 2}
 	case errors.Is(e, host.ErrAdmissionRemovalPending):
 		return &cliError{code: "admission_removal_pending", message: "site.json admits a person whose removal is scheduled; nothing was published; cancel the removal with admin access cancel-removal and continue the same approved input, or remove the id from identities.admission and plan again", exit: 1}
+	case errors.Is(e, host.ErrDeclaredTeamsConflict):
+		return &cliError{code: "declared_teams_conflict", message: "identities.teams conflicts with a runtime team's pinned identity or the combined eight-team limit; check admin access list and host plan before continuing", exit: 1}
 	case errors.Is(e, host.ErrAccountNameBound):
 		return &cliError{code: "account_name_bound", message: "site.json's identities.account_names changes or removes the account name of a person who already has an account, and accounts are never renamed; nothing was published; set that person's entry back to their existing account name, or remove an entry added after they first signed in, and plan again", exit: 1}
 	case errors.Is(e, host.ErrAccountNameTaken):

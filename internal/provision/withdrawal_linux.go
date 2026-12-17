@@ -26,8 +26,9 @@ import (
 
 // revoked is a committed binding's subject that no admission source admits
 // any more and whom a withdrawal or root's publication revoked. A person
-// whom only a removed or forgotten team admitted keeps the listeners. The
-// gateway rechecks browser sessions separately, without stopping native work.
+// whom only a removed runtime team admitted keeps the listeners, as does
+// someone whose membership stopped admitting after a sign-in. The gateway
+// rechecks browser sessions separately, without stopping native work.
 func (a allowFile) revoked(id string) bool {
 	if a.admits(id) {
 		return false
@@ -41,9 +42,9 @@ func (a allowFile) revoked(id string) bool {
 }
 
 // keepRevoked records root's revocation in next, the admission file about
-// to be committed: bound ids that current's operator source admitted, next's
-// does not and nothing else in next admits are added, and every id next
-// admits through any source is dropped.
+// to be committed: bound ids that current admitted and next does not are
+// added, and every id next admits through any source is dropped. A runtime
+// caller passes no bound set, so it only drops readmitted ids.
 func keepRevoked(current allowFile, next *allowFile, bound map[string]bool) {
 	out := []string{}
 	for _, id := range current.Revoked {
@@ -51,9 +52,9 @@ func keepRevoked(current allowFile, next *allowFile, bound map[string]bool) {
 			out = append(out, id)
 		}
 	}
-	for _, x := range current.IDs {
-		if bound[x.ID] && !next.admits(x.ID) && !slices.Contains(out, x.ID) {
-			out = append(out, x.ID)
+	for id := range bound {
+		if current.admits(id) && !next.admits(id) && !slices.Contains(out, id) {
+			out = append(out, id)
 		}
 	}
 	sort.Strings(out)

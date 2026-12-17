@@ -863,10 +863,41 @@ after the opt-out each person reconnects once from Settings › Koodipalvelut
 (GitHub › Yhdistä GitHub uudelleen), which replaces gh's token with a lasting
 one at once.
 
-A GitHub team can admit people beside those allowed one by one. While
-`identities.runtime_admission` is on, an administrator adds
-`organisation/team` in Settings › Käyttäjät ja pääsy; the broker keeps it with
-the other runtime admissions, and `admin access list` shows it. At every
+To admit a GitHub team without letting browser administrators add people or
+teams, leave `identities.runtime_admission` off (the default) and add a team to
+`identities.teams` in `site.json`. For example, inside `identities`:
+
+```json
+"teams": [
+  {"provider": "github", "org_id": "700", "org": "example-org", "team_id": "900", "slug": "operators"}
+]
+```
+
+Use the numeric `id` and `organization.id` from GitHub's authenticated
+`GET /orgs/{org}/teams/{team_slug}` reply. `org` and `slug` are the names shown
+in the access list; membership is checked against the pinned IDs. Preview and
+approve `host apply` as for individual admission. Use an empty
+`identities.admission` array if no one should be allowed individually. Turning
+runtime admission off does not withdraw existing runtime admissions: review
+and remove any unwanted entries in Settings › Käyttäjät ja pääsy. Removal of
+a declared team must go through `site.json` and `host apply`; a bound person
+who loses their last source through that apply loses sessions and Open Habitat
+listeners, not their account or files.
+
+When runtime admission is on, a browser administrator can also add
+`organisation/team` in Settings › Käyttäjät ja pääsy. Both kinds appear in
+`admin access list`, with a combined limit of eight teams. Declaring a listed
+runtime team takes it over if its pinned organisation and team IDs match (or
+its organisation ID and slug match and it is not pinned yet). A conflicting
+runtime pin must be detached first; removing a declaration does not restore
+the old runtime source.
+
+Only GitHub sign-in currently supports declared teams. A sign-in provider must
+supply stable group IDs and authoritative membership tied to the authenticated
+subject. It must distinguish confirmed membership, confirmed non-membership,
+and an unavailable answer. Passkeys alone supply no group membership.
+
+At every
 sign-in the gateway asks GitHub, with that person's own token (the `read:org`
 scope sign-in already requests), whether they are an active member; a pending
 invitation is not membership. Nothing is stored for this but the answer.
@@ -887,9 +918,9 @@ adding a team:
   authorisation must be granted for it as well.
 - Use a team without child teams: GitHub counts a child team's members as the
   parent's.
-- The first member's sign-in pins the team to its numeric id; renaming the
-  team keeps it, and a new team that later takes the old name does not inherit
-  it. Until then the access page says the team waits for its first member.
+- For teams added in the browser, the first lookup that resolves the team
+  pins its numeric ID. Declared teams are pinned from the start. A new team
+  that later takes the old name does not inherit admission.
 
 Start from the shipped `site/example.json` and `site/schema.json`. Write a
 private root-owned `/etc/open-habitat/site.json` declaring the home UUID,
