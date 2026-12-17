@@ -170,3 +170,72 @@ and expire with scratch.
    (when it appears at all, what counts as near), automatic resumption after a
    reset, or the chosen overview's states in detail (fetch failing, a
    subscription disconnected, extra usage switched on from the view)?
+
+# Prototype round 3: the Settings › Käyttö page
+
+Round: `design-system/prototypes/rounds/2026-12-17-kaytto-3-pkm959/`.
+Built page (untracked): `design-system/prototypes/dist/2026-12-17-kaytto-3-pkm959/offline.html`.
+Rebuild from `design-system/prototypes` with
+`node build-round.mjs rounds/2026-12-17-kaytto-3-pkm959`.
+
+Follows Jari's direction after round 2: a **Käyttö** item in the account
+menu (between Asetukset and Palvelimen ylläpito) opens Settings › Käyttö,
+listed right under Tekoäly. The page is the main object.
+
+## Axis and directions
+
+The axis is **which question the page is organised around**. All three share
+the frame, the account menu item, a one-sentence first glance, "Miten luvut
+haetaan" (the routes), and one hint outside the page: a line above the field
+only when the chosen model is near, at or past a limit ("Fable 5: Fablen
+viikkokiintiöstä käytetty 85 %. Uusiutuu ma 21.12. klo 7.00. Käyttö ›"); the
+limit notice's action becomes "Näytä käyttö". The model picker is unchanged.
+
+| # | Direction | What it decides | When it wins | Its cost |
+| --- | --- | --- | --- | --- |
+| 1 | Tilaukset | One card per subscription and API key, like the Tekoäly page: each window as a bar with reset time, extra usage or credits, an explicit "Ei tiedetä" line, source route and fetch time, Päivitä when old. | The page is a reference: how much of each is used and where the number comes from. | "Which model can I start with?" is left for the reader to work out. |
+| 2 | Mallit | One row per model, grouped Voit aloittaa / Lähellä rajaa / Odottaa / Ei tietoa etukäteen / Maksetaan käytöstä, with the sentence "Fablen viikkokiintiöstä käytetty 30 %" and reset time; a row opens to every window that binds the model. | The question is "what can I start now?", in the words of the model picker. | Rows move between groups as states change; one subscription repeats under several models. |
+| 3 | Tahti | One card per subscription; each window shows use against how much of the window has passed (a tick on the bar) and says "Tahti riittää" or "Tällä tahdilla täyttyy su 20.12."; below, a timeline of what opens next. Keys and Google in a short list at the end. | The question is "will it last until it renews, and when do I get more?" | Pace is a straight line from the window's start and knows nothing of working hours; it needs its one-line legend. |
+
+API keys: OpenRouter's own spend and limit (`/api/v1/key`); for an Anthropic
+key only Habitat's own sum of its conversations (Pi records tokens and cost per
+message), labelled as not Anthropic's figure and not covering other use.
+Google AI Ultra shows "Ei tietoa etukäteen" plus Habitat's own record of the
+last limit hit.
+
+## Recommendation
+
+**Mallit (2)**, with Tilaukset' card (1) as what a row opens to. It answers
+the question the issue starts from, in the model picker's own terms and with
+Jari's sentence form; source and freshness stay one press away. Tahti's pace
+line is the most informative single idea in the round and could be added to
+the opened row's windows if Jari likes it, rather than being a page of its
+own.
+
+## Host facts the view assumes
+
+As rounds 1–2: Claude via Agent SDK `usage_report.rate_limits` (5-hour,
+weekly, per-model weekly, extra usage); ChatGPT via Codex app-server
+`account/rateLimits/read` (primary/secondary windows, credits); OpenCode Go
+`GET /inference/go/v1/usage` (fields to confirm). New here: OpenRouter key
+`GET /api/v1/key` (usage, limit), and Habitat-side spend summed from Pi's
+per-message usage for keys whose provider gives nothing. Pace needs each
+window's length as well as its reset time. Each source carries its own
+fetched-at and stale flag.
+
+## Checks
+
+`check-round` passed: 148 captures, light and dark, 1440 and 390 px, every
+direction's interactions, clean console, no horizontal overflow. High
+contrast at both widths, the account menu with Käyttö, and the bottom of the
+page were captured separately and checked by eye. Screenshots are outside git
+under `/var/tmp/agent-scratch/kaytto-3-pkm959/` and expire with scratch.
+
+## Questions for Jari
+
+1. Which direction, or which combination (e.g. Mallit rows opening to
+   Tilaukset' cards, with Tahti's pace line)?
+2. Is the single hint above the field enough outside the page, or should the
+   model picker also carry a mark?
+3. Is Habitat's own spend sum for an API key useful, or misleading when the
+   key is used elsewhere too?

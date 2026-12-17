@@ -40,3 +40,7 @@ Maintainer decision 16.12.2026: proceed without waiting for provider approval on
 ### 2026-12-17T09:57:17Z · @conductor
 
 Round 2: Jari liked none of the directions. Natural place: a Käyttö (Usage) item in the account menu next to Settings and Server settings, leading to a Settings › Käyttö page where quotas are designed. Round 3 explores that (17.12.2026).
+
+### 2026-12-17T10:10:16Z · @agent
+
+Prototype round 3 done: design-system/prototypes/rounds/2026-12-17-kaytto-3-pkm959/ (Settings › Käyttö page, account-menu item Käyttö). Directions Tilaukset (by subscription/key), Mallit (by model: what can I start now), Tahti (pace against elapsed window + what opens next). Recommendation Mallit with Tilaukset' cards as the opened row; details and questions in result.md.
