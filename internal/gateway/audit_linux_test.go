@@ -22,13 +22,14 @@ func enableTestAudit(t *testing.T, a *Auth) {
 	a.startAudit(t.TempDir())
 	t.Cleanup(func() {
 		close(a.audit.security.pending)
+		close(a.audit.unattributed.pending)
 		close(a.audit.public.pending)
 	})
 }
 
 func auditReport(t *testing.T, a *Auth) securityaudit.Report {
 	t.Helper()
-	for _, q := range []*auditQueue{&a.audit.security, &a.audit.public} {
+	for _, q := range []*auditQueue{&a.audit.security, &a.audit.unattributed, &a.audit.public} {
 		done := make(chan struct{})
 		q.pending <- func() error { close(done); return nil }
 		<-done
@@ -100,7 +101,7 @@ func TestAuditGitHubLifecycleDeviceAndAdmin(t *testing.T) {
 	for _, e := range got.Events {
 		kinds = append(kinds, e.Event+":"+e.Outcome+":"+e.Action)
 	}
-	want := []string{"sign_in:rejected:callback", "session_start:accepted:github", "sign_in:accepted:callback", "administrator:accepted:role", "administrator:accepted:administration/name", "administrator:rejected:administration", "device_link:accepted:mint", "session_start:accepted:link", "device_link:accepted:redeem", "session_end:accepted:github", "session_end:accepted:link", "administrator:accepted:revoke_subject"}
+	want := []string{"sign_in:rejected:callback", "session_start:accepted:github", "sign_in:accepted:callback", "administrator:accepted:role_grant", "administrator:accepted:administration/name", "administrator:rejected:administration", "device_link:accepted:mint", "session_start:accepted:link", "device_link:accepted:redeem", "session_end:accepted:github", "session_end:accepted:link", "administrator:accepted:revoke_subject"}
 	if !reflect.DeepEqual(kinds, want) {
 		t.Fatalf("audit events: %v", kinds)
 	}
@@ -139,13 +140,69 @@ func TestAuditLocalPasskeyAndAttemptedSubject(t *testing.T) {
 		t.Fatalf("refusal %d", w.Code)
 	}
 	var events []securityaudit.Event
+	enrolled := false
 	for _, e := range auditReport(t, x.a).Events {
 		if e.Event == "sign_in" {
 			events = append(events, e)
 		}
+		if e.Event == "passkey_enrolled" && e.Subject == id && e.Action == "setup" {
+			enrolled = true
+		}
+	}
+	if !enrolled {
+		t.Fatal("passkey enrollment not recorded separately from sign-in")
 	}
 	if len(events) != 3 || events[0].Action != "setup" || events[0].Subject != id || events[1].Outcome != "accepted" || events[1].Provider != "local" || events[1].Subject != id || events[2].Outcome != "rejected" || events[2].Subject != "" || events[2].AttemptedSubject != localSubjectOf(handle) {
 		t.Fatalf("local audit: %+v", events)
+	}
+}
+
+func TestAuditStoreLossIsNotAttributedToNextLogin(t *testing.T) {
+	h, a, p, _, _ := fixture(t)
+	enableTestAudit(t, a)
+	a.sessionFile = filepath.Join(t.TempDir(), "sessions.json")
+	state, flow := start(t, h)
+	if w := callback(h, state, flow); w.Code != 303 {
+		t.Fatalf("first sign-in %d", w.Code)
+	}
+	if err := os.Remove(a.sessionFile); err != nil {
+		t.Fatal(err)
+	}
+	p.id, p.login = "43", "bob"
+	state, flow = start(t, h)
+	if w := callback(h, state, flow); w.Code != 303 {
+		t.Fatalf("second sign-in %d", w.Code)
+	}
+	var ends []securityaudit.Event
+	for _, e := range auditReport(t, a).Events {
+		if e.Event == "session_end" {
+			ends = append(ends, e)
+		}
+	}
+	if len(ends) != 1 || ends[0].Subject != "42" || ends[0].ClientAddress != "" || ends[0].UserAgent != nil || ends[0].Reason != "session_store_unavailable" {
+		t.Fatalf("store loss: %+v", ends)
+	}
+}
+
+func TestAuditLinkManagementBudget(t *testing.T) {
+	d := signedInDesk(t)
+	enableTestAudit(t, d.a)
+	cancel := func() {
+		t.Helper()
+		if w := d.call("POST", "/auth/link/cancel", "", d.cookie, d.csrf); w.Code != 204 {
+			t.Fatalf("cancel: %d", w.Code)
+		}
+	}
+	cancel() // no-op cancellation records nothing
+	for range 12 {
+		d.mint(t)
+		cancel()
+	}
+	*d.now = d.now.Add(time.Minute)
+	d.mint(t)
+	got := auditReport(t, d.a).Events
+	if len(got) != 9 || got[0].Action != "mint" || got[8].Action != "mint" {
+		t.Fatalf("device management: %+v", got)
 	}
 }
 

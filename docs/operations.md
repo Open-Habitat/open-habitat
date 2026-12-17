@@ -3320,21 +3320,23 @@ directly has none of them.
 ### Gateway security audit
 
 Run `sudo open-habitat host audit show --json` on the host. The result
-contains `data.events` (oldest segment first) and `data.public_reads` (one
+contains `data.events` (ordered by recorded time) and `data.public_reads` (one
 count per UTC day and non-secret link ID). A browser administrator role alone
 cannot read this host-level data. Treat the output as private: it contains
 account identifiers, IP addresses and browser-supplied User-Agent strings.
 
 Security records cover sign-in refusals and successes, created and ended
-browser sessions, device-link mint/cancel/redeem, browser administrator
-writes and root gateway-control changes. Browser events use the same
+browser sessions, passkey enrollment through a sign-in link, device-link
+mint/cancel/redeem, browser administrator writes, and root gateway-control changes. Browser events use the same
 trusted-proxy address resolver as sign-in throttling, but keep the resolved
 IPv6 address rather than its rate-limit prefix. An identifier is omitted when
 unknown; `attempted_subject` is an unverified passkey claim, not proof of
 identity. Root control operations and automatic expiry cleanup have no browser
 address or User-Agent. Expiry is recorded when the gateway removes the ended
 session, not by a scheduled timer. Unmatched anonymous refusals are sampled
-(burst 32, one more per second). A refused operation can still have partial
+(burst 32, one more per second). Device link mint and cancel auditing is
+limited to eight per account per UTC minute; cancellation with nothing to
+cancel is not recorded. A refused operation can still have partial
 effects; inspect the related operation and diagnostics before retrying it.
 
 A public read is a successful GET on published content, including an offer
@@ -3344,12 +3346,15 @@ only the UTC day and non-secret link ID, with no reader or owner identity,
 IP address, User-Agent, path, or link token.
 
 The gateway appends separate 0600 JSONL streams under
-`/var/lib/open-habitat-gateway`: `audit-security.jsonl` and
-`audit-public-reads.jsonl`. Each keeps an active and one previous segment
-(`.1`), up to 8 MiB each (32 MiB total). Rotation replaces the previous
-segment independently for each stream; there is no guaranteed number of days
-and the oldest UTC day's read counts can be partial. Export securely before
-rotation if you need longer retention, and set a deletion policy for exports.
+`/var/lib/open-habitat-gateway`: `audit-security.jsonl` for attributed events,
+`audit-unattributed.jsonl` for attempts without a verified subject, and
+`audit-public-reads.jsonl` for counts. Each keeps an active and one previous
+segment (`.1`), up to 8 MiB each (48 MiB total). Unattributed traffic and
+public reads cannot rotate out attributed events. There is no guaranteed
+number of days; the oldest UTC day's read counts can be partial. A nonzero
+`data.skipped_records` signals damaged lines omitted from the report. Export
+securely before rotation if you need longer retention, and set a deletion
+policy for exports.
 Writes are queued and best-effort, not a tamper-proof ledger. A restart can
 lose queued records, and a saturated queue or storage outage can lose new
 records without blocking requests. Look for

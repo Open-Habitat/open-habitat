@@ -13,8 +13,8 @@ import (
 )
 
 type auditRecorder struct {
-	store            securityaudit.Store
-	security, public auditQueue
+	store                          securityaudit.Store
+	security, unattributed, public auditQueue
 }
 
 type auditQueue struct {
@@ -30,7 +30,7 @@ func (a *Auth) startAudit(dir string) {
 		return
 	}
 	rec := &auditRecorder{store: securityaudit.Store{Dir: dir}}
-	for _, q := range []*auditQueue{&rec.security, &rec.public} {
+	for _, q := range []*auditQueue{&rec.security, &rec.unattributed, &rec.public} {
 		q.pending = make(chan func() error, 1024)
 		go a.writeAudit(q)
 	}
@@ -80,7 +80,11 @@ func (a *Auth) auditEvent(r *http.Request, e securityaudit.Event) {
 		e.UserAgent = &ua
 	}
 	rec := a.audit
-	rec.security.enqueue(func() error { return rec.store.Append(e) })
+	q := &rec.security
+	if !e.Attributed() {
+		q = &rec.unattributed
+	}
+	q.enqueue(func() error { return rec.store.Append(e) })
 }
 
 // Only these bounded HTTP handlers use a status observer. Unwrap preserves
@@ -121,7 +125,8 @@ type auditRequest struct {
 	attempt          string
 	reason           string
 	action           string
-	status           int // a sign-in may convert its failure into a UI redirect or recovery page
+	status           int  // a sign-in may convert its failure into a UI redirect or recovery page
+	skip             bool // the request was a no-op, not an audit event
 }
 
 func requestAudit(ctx context.Context) *auditRequest {
@@ -144,6 +149,9 @@ func (a *Auth) auditedHTTP(event, action, provider string, handler http.HandlerF
 		ar := &auditRequest{request: r, action: action}
 		w2 := &auditResponse{ResponseWriter: w}
 		handler(w2, r.WithContext(context.WithValue(r.Context(), auditRequestKey{}, ar)))
+		if ar.skip {
+			return
+		}
 		if ar.status != 0 {
 			w2.status = ar.status
 		}
@@ -165,6 +173,9 @@ func (a *Auth) auditedHTTP(event, action, provider string, handler http.HandlerF
 		// A matched flow or verified session is always recorded. Spend the
 		// audit-only anonymous log budget on otherwise unidentified failures.
 		if id == "" && ar.attempt == "" && (w2.status < 400 || !a.auditAnonymous()) {
+			return
+		}
+		if id != "" && event == "device_link" && (action == "mint" || action == "cancel") && !a.auditLinkManagement(id) {
 			return
 		}
 		source := provider
@@ -190,6 +201,25 @@ func (a *Auth) auditAnonymous() bool {
 		return false
 	}
 	b.tokens--
+	return true
+}
+
+// People can mint and cancel freely, but one account doing that repeatedly
+// must not crowd other people's sign-ins out of the audit. Redeems keep their
+// own audit event and are already checked at the sign-in admission boundary.
+func (a *Auth) auditLinkManagement(id string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	minute := a.now().Unix() / 60
+	if a.auditLinkCounts == nil || minute != a.auditLinkMinute {
+		a.auditLinkMinute = minute
+		a.auditLinkCounts = make(map[string]uint8)
+	}
+	n := a.auditLinkCounts[id]
+	if n >= 8 || n == 0 && len(a.auditLinkCounts) >= 4096 {
+		return false
+	}
+	a.auditLinkCounts[id] = n + 1
 	return true
 }
 
@@ -222,8 +252,9 @@ func (a *Auth) auditPublicRead(r *http.Request, w http.ResponseWriter, id string
 // error after publication. Renewals and profile edits are not lifecycle events.
 // Like changedSessions, called with mu held.
 func (a *Auth) changeAuditedSessions(r *http.Request, reason string, change func(map[string]session)) error {
+	a.dropUnhealthySessions()
 	before := a.sessions
-	err := a.changedSessions(change)
+	err := a.changeSessionMap(change)
 	a.auditSessionDiff(r, reason, before)
 	return err
 }

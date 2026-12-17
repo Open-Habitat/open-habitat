@@ -664,8 +664,9 @@ func (a *Auth) AdminControl(ctx context.Context, payload []byte) (_ []byte, resu
 		return nil, errors.New("invalid control request")
 	}
 	var op struct {
-		Operation string `json:"operation"`
-		Subject   string `json:"subject"`
+		Operation     string `json:"operation"`
+		Subject       string `json:"subject"`
+		Administrator *bool  `json:"administrator"`
 	}
 	decoded := json.Unmarshal(payload, &op) == nil
 	if decoded {
@@ -676,7 +677,15 @@ func (a *Auth) AdminControl(ctx context.Context, payload []byte) (_ []byte, resu
 			"access_cancel_removal", "access_deny_local_owner", "access_stop_revoked",
 			"integration_tenant_set", "integration_tenant_remove", "integration_set", "integration_clear",
 			"ai_key_set", "ai_key_delete", "ai_key_move", "ai_key_seed":
-			defer func() { a.auditControl(op.Operation, op.Subject, result) }()
+			action := op.Operation
+			if action == "role" && op.Administrator != nil {
+				if *op.Administrator {
+					action = "role_grant"
+				} else {
+					action = "role_revoke"
+				}
+			}
+			defer func() { a.auditControl(action, op.Subject, result) }()
 		}
 	}
 	if decoded && strings.HasPrefix(op.Operation, "onboarding_") {

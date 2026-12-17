@@ -362,6 +362,8 @@ type Auth struct {
 	admission           map[netip.Addr]*admission
 	unmatchedLog        admission // process-wide budget; never keyed by request input
 	unmatchedAudit      admission // separate from the troubleshooting log budget
+	auditLinkMinute     int64
+	auditLinkCounts     map[string]uint8
 	accessLog           admission // bound anonymous Access denials independently
 	clientDiagnosticLog admission
 	snapshotDial        func(context.Context, string) (net.Conn, error)

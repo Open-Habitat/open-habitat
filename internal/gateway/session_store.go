@@ -215,12 +215,26 @@ func (a *Auth) commitSessions(next map[string]session) error {
 	a.publishSessions(next)
 	return nil
 }
-func (a *Auth) changedSessions(change func(map[string]session)) error {
-	if a.sessionFile != "" && !a.sessionStoreHealthy() {
-		// An absent or unreadable record invalidates all previous cookies.
-		// A new login can atomically replace it, not restore old memory.
-		a.publishSessions(map[string]session{})
+
+// An absent or unreadable store invalidates all previous cookies, not just
+// the cookie of the request that found it. A new login can replace the store.
+// Call with mu held; return whether authentication must treat it as empty.
+func (a *Auth) dropUnhealthySessions() bool {
+	if a.sessionFile == "" || a.sessionStoreHealthy() {
+		return false
 	}
+	before := a.sessions
+	a.publishSessions(map[string]session{})
+	a.auditSessionDiff(nil, "session_store_unavailable", before)
+	return true
+}
+
+func (a *Auth) changedSessions(change func(map[string]session)) error {
+	a.dropUnhealthySessions()
+	return a.changeSessionMap(change)
+}
+
+func (a *Auth) changeSessionMap(change func(map[string]session)) error {
 	next := make(map[string]session, len(a.sessions))
 	for k, v := range a.sessions {
 		next[k] = v

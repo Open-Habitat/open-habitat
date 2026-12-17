@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/securityaudit"
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
@@ -422,6 +423,9 @@ func (a *Auth) setupFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	if ar := requestAudit(r.Context()); ar != nil {
 		ar.attempt, ar.reason, ar.subject = c.attempt, reason, c.subject
+		if c.purpose != "" {
+			ar.action = c.purpose
+		}
 	}
 	if reason != "" {
 		if c.attempt != "" || a.anonymousLogBudget() {
@@ -445,6 +449,8 @@ func (a *Auth) setupFinish(w http.ResponseWriter, r *http.Request) {
 		safe(w, status, code)
 		return
 	}
+	// Credential enrollment committed even if the following sign-in fails.
+	a.auditEvent(r, securityaudit.Event{Event: "passkey_enrolled", Action: c.purpose, Provider: "local", Subject: c.subject, Outcome: "accepted", AttemptID: c.attempt})
 	// The link is used and the passkey is the person's. A sign-in that
 	// fails from here is an ordinary one to try again with that passkey.
 	_, status, code = a.localSession(w, r, c.attempt, c.serial, c.subject, made.Credential, nil)

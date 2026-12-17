@@ -24,12 +24,15 @@ func TestAuditRotationIsBoundedAndIndependent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2*retained + 1 {
+		if err := s.Append(Event{Time: day.UTC(), Event: "sign_in", Outcome: "rejected"}); err != nil {
+			t.Fatal(err)
+		}
 		if err := s.PublicRead(day, "link"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	got, err := s.Read()
-	if err != nil || !reflect.DeepEqual(got.Events, []Event{event}) || !reflect.DeepEqual(got.PublicReads, []ReadCount{{"2025-12-31", "link", uint64(retained + 1)}}) {
+	if err != nil || len(got.Events) < 2 || !reflect.DeepEqual(got.Events[0], event) || !reflect.DeepEqual(got.PublicReads, []ReadCount{{"2025-12-31", "link", uint64(retained + 1)}}) {
 		t.Fatalf("rotated: %+v, %v", got, err)
 	}
 	for i := range 10 {
@@ -39,10 +42,16 @@ func TestAuditRotationIsBoundedAndIndependent(t *testing.T) {
 		}
 	}
 	later, err := s.Read()
-	if err != nil || !reflect.DeepEqual(later.PublicReads, got.PublicReads) || len(later.Events) < 2 || later.Events[len(later.Events)-1].Subject != "9" || later.Events[0].Subject == "42" {
+	var attributed []Event
+	for _, e := range later.Events {
+		if e.Attributed() {
+			attributed = append(attributed, e)
+		}
+	}
+	if err != nil || !reflect.DeepEqual(later.PublicReads, got.PublicReads) || len(attributed) == 0 || attributed[0].Subject == "42" || attributed[len(attributed)-1].Subject != "9" {
 		t.Fatalf("rotated security: %+v, %v", later, err)
 	}
-	for _, name := range []string{eventsFile, eventsFile + ".1", readsFile, readsFile + ".1", "audit.lock"} {
+	for _, name := range []string{eventsFile, eventsFile + ".1", attemptsFile, attemptsFile + ".1", readsFile, readsFile + ".1", "audit.lock"} {
 		st, err := os.Stat(filepath.Join(s.Dir, name))
 		if err != nil || st.Mode().Perm() != 0600 || st.Size() > s.limit {
 			t.Fatalf("audit file %s: %v %v", name, st, err)
@@ -77,6 +86,32 @@ func TestConcurrentPublicReadCountsSurviveReopen(t *testing.T) {
 	}
 }
 
+func TestAuditKeepsValidRecordsAcrossTornTail(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	e := Event{Time: time.Now().UTC(), Event: "sign_in", Outcome: "accepted", Subject: "42"}
+	if err := s.Append(e); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(filepath.Join(s.Dir, eventsFile), os.O_WRONLY|os.O_APPEND, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(`{"time":`); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	e.Subject = "43"
+	if err := s.Append(e); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Read()
+	if err != nil || got.SkippedRecords != 1 || len(got.Events) != 2 || got.Events[0].Subject != "42" || got.Events[1].Subject != "43" {
+		t.Fatalf("damaged audit: %+v %v", got, err)
+	}
+}
+
 func TestAuditRejectsSymlink(t *testing.T) {
 	s := Store{Dir: t.TempDir()}
 	target := filepath.Join(t.TempDir(), "private.jsonl")
@@ -86,7 +121,7 @@ func TestAuditRejectsSymlink(t *testing.T) {
 	if err := os.Symlink(target, filepath.Join(s.Dir, eventsFile)); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Append(Event{Time: time.Now(), Event: "sign_in"}); err == nil {
+	if err := s.Append(Event{Time: time.Now(), Event: "sign_in", Subject: "42"}); err == nil {
 		t.Fatal("appended through a symlink")
 	}
 	if _, err := s.Read(); err == nil {

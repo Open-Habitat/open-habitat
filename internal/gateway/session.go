@@ -21,10 +21,7 @@ func (a *Auth) authenticated(r *http.Request) (session, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	key := a.cookieKey(c.Value)
-	if !a.sessionStoreHealthy() && a.sessionFile != "" {
-		before := a.sessions
-		a.publishSessions(map[string]session{})
-		a.auditSessionDiff(nil, "session_store_unavailable", before)
+	if a.dropUnhealthySessions() {
 		return session{}, false
 	}
 	s, ok := a.sessions[key]

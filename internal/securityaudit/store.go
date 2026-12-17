@@ -18,6 +18,7 @@ import (
 const segmentBytes int64 = 8 << 20
 const eventsFile = "audit-security.jsonl"
 const readsFile = "audit-public-reads.jsonl"
+const attemptsFile = "audit-unattributed.jsonl"
 
 // Event has no fields for request URLs, headers other than User-Agent, or
 // credential material. Subject is the provider's durable account identifier.
@@ -39,6 +40,9 @@ type Event struct {
 	Target           string    `json:"target,omitempty"`
 }
 
+// Attributed means the gateway knows the subject, not just a claimed one.
+func (e Event) Attributed() bool { return e.Subject != "" }
+
 type readDelta struct {
 	Day    string `json:"day"`
 	LinkID string `json:"link_id"`
@@ -51,8 +55,9 @@ type ReadCount struct {
 }
 
 type Report struct {
-	Events      []Event     `json:"events"`
-	PublicReads []ReadCount `json:"public_reads"`
+	Events         []Event     `json:"events"`
+	PublicReads    []ReadCount `json:"public_reads"`
+	SkippedRecords int         `json:"skipped_records,omitempty"`
 }
 
 type Store struct {
@@ -60,7 +65,13 @@ type Store struct {
 	limit int64 // synthetic rotation tests use smaller segments
 }
 
-func (s Store) Append(event Event) error { return s.append(eventsFile, event) }
+func (s Store) Append(event Event) error {
+	name := eventsFile
+	if !event.Attributed() {
+		name = attemptsFile
+	}
+	return s.append(name, event)
+}
 func (s Store) PublicRead(t time.Time, linkID string) error {
 	return s.append(readsFile, readDelta{t.UTC().Format(time.DateOnly), linkID})
 }
@@ -93,7 +104,7 @@ func (s Store) locked(write bool, fn func() error) error {
 	if !write && errors.Is(err, os.ErrNotExist) {
 		// Before the first append, no records exist. A missing lock on an
 		// existing store is an error, not permission to read it unlocked.
-		for _, name := range []string{eventsFile, eventsFile + ".1", readsFile, readsFile + ".1"} {
+		for _, name := range []string{eventsFile, eventsFile + ".1", attemptsFile, attemptsFile + ".1", readsFile, readsFile + ".1"} {
 			if _, e := os.Lstat(filepath.Join(s.Dir, name)); !errors.Is(e, os.ErrNotExist) {
 				return err
 			}
@@ -145,6 +156,17 @@ func (s Store) append(name string, record any) error {
 		if err != nil {
 			return err
 		}
+		if size > 0 {
+			var end [1]byte
+			if _, err := f.ReadAt(end[:], size-1); err != nil {
+				return err
+			}
+			if end[0] != '\n' {
+				// Preserve a torn tail as evidence, but do not append another
+				// record to the same line.
+				line = append([]byte{'\n'}, line...)
+			}
+		}
 		if size > 0 && size+int64(len(line)) > limit {
 			if err := os.Rename(path, path+".1"); err != nil {
 				return err
@@ -155,6 +177,9 @@ func (s Store) append(name string, record any) error {
 				return err
 			}
 			size = 0
+			if line[0] == '\n' {
+				line = line[1:]
+			}
 		}
 		n, err := f.Write(line)
 		if err != nil && n > 0 {
@@ -180,7 +205,7 @@ func (s Store) Read() (Report, error) {
 		}
 	}()
 	err := s.locked(false, func() error {
-		for _, name := range []string{eventsFile + ".1", eventsFile, readsFile + ".1", readsFile} {
+		for _, name := range []string{eventsFile + ".1", eventsFile, attemptsFile + ".1", attemptsFile, readsFile + ".1", readsFile} {
 			f, err := privateFile(filepath.Join(s.Dir, name), unix.O_RDONLY)
 			if errors.Is(err, os.ErrNotExist) {
 				continue
@@ -203,17 +228,20 @@ func (s Store) Read() (Report, error) {
 	counts := map[readDelta]uint64{}
 	for _, seg := range segments {
 		scan := bufio.NewScanner(io.NewSectionReader(seg.f, 0, seg.size))
+		scan.Buffer(make([]byte, 4096), int(segmentBytes)+1)
 		for scan.Scan() {
 			if seg.public {
 				var r readDelta
 				if err := json.Unmarshal(scan.Bytes(), &r); err != nil || r.Day == "" || r.LinkID == "" {
-					return out, errors.New("invalid public read record")
+					out.SkippedRecords++
+					continue
 				}
 				counts[r]++
 			} else {
 				var event Event
 				if err := json.Unmarshal(scan.Bytes(), &event); err != nil || event.Event == "" || event.Time.IsZero() {
-					return out, errors.New("invalid security audit record")
+					out.SkippedRecords++
+					continue
 				}
 				out.Events = append(out.Events, event)
 			}
@@ -222,6 +250,7 @@ func (s Store) Read() (Report, error) {
 			return out, err
 		}
 	}
+	sort.SliceStable(out.Events, func(i, j int) bool { return out.Events[i].Time.Before(out.Events[j].Time) })
 	for r, count := range counts {
 		out.PublicReads = append(out.PublicReads, ReadCount{r.Day, r.LinkID, count})
 	}

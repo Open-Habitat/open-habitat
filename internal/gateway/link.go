@@ -153,6 +153,8 @@ func (a *Auth) cancelLink(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	if g := a.links[key]; g != nil && g.state == "pending" {
 		delete(a.links, key)
+	} else if ar := requestAudit(r.Context()); ar != nil {
+		ar.skip = true
 	}
 	a.mu.Unlock()
 	w.Header().Set("Cache-Control", "no-store")

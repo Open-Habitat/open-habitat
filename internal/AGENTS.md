@@ -60,7 +60,9 @@ The packages divide the work as follows.
   retention budget separate from attributed events: a reader never becomes
   an audit subject. Keep browser audit metadata in gateway-private state,
   not in the service journal or browser API, and do not wait on audit I/O
-  from a request or while holding an authentication lock.
+  from a request or while holding an authentication lock. Give each new
+  administrator mutation a fixed audit action so investigations can tell
+  what was attempted without recording the request body.
 - `daemon/`: discovery, Pi history reads, the conversation controller
   (`conversation_linux.go` for HTTP control, `pi_events_linux.go` for Pi event
   translation, `continuation_linux.go` for the ownership proof before Pi
