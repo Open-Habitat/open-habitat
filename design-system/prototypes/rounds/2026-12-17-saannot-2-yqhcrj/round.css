@@ -1,0 +1,448 @@
+/* A long review page: production locks html/body for the app shell. */
+html,
+body {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+  font-family: var(--ah-font);
+}
+.sr {
+  min-height: 100dvh;
+  padding-bottom: 96px; /* room for the picker */
+}
+.sr svg {
+  flex: none;
+}
+
+/* ---------- round state bar: harness chrome, not a direction ---------- */
+.lab {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2) var(--ah-s4);
+  padding: var(--ah-s2) var(--ah-s3);
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.lab-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.lab-l {
+  color: var(--ah-muted);
+  margin-right: 2px;
+}
+.lab button {
+  font: inherit;
+  color: var(--ah-ink-2);
+  background: transparent;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-pill);
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.lab button[aria-pressed="true"] {
+  background: var(--ah-accent-soft);
+  border-color: var(--ah-accent-line);
+  color: var(--ah-ink);
+}
+
+/* ---------- the production settings layer, flowing in the document ---------- */
+.sr .ah-settings-layer {
+  position: static;
+  overflow: visible;
+}
+/* Settings.css gives .ah-state 1100px inside the app shell; no rail here. */
+.sr .ah-state:has(.s-page) {
+  max-width: 1100px;
+}
+.sr .s-nav,
+.sr .s-close,
+.sr .s-bell {
+  top: 44px; /* below the state bar */
+}
+/* Säännöt has no production body: the section falls through to the
+   general page, which the round hides so only its slot shows. */
+.s-main[data-settings-page="saannot"] > :not(h2):not(.sr-slot):not(.s-back) {
+  display: none;
+}
+
+/* ---------- rule rows ---------- */
+.sr-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-s3);
+}
+.sr-group .s-h3 {
+  margin-top: var(--ah-s4);
+}
+.sr-lead {
+  margin: 0 0 var(--ah-s2);
+}
+.sr-rule + .sr-rule {
+  border-top: 1px solid var(--ah-line);
+}
+.sr-rule > .s-row {
+  border: 0;
+}
+.sr-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-muted);
+}
+.sr-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sr-src code {
+  font-family: var(--ah-font-mono);
+  font-size: 0.95em;
+}
+.sr-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-ui);
+}
+.sr-valuectl {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ah-s3);
+}
+.sr-off .s-lbl > strong {
+  color: var(--ah-ink-2);
+}
+
+/* The switch: the word goes before it, production has no on/off switch. */
+.sr-switchwrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s3);
+}
+.sr-state {
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-ui);
+}
+.sr-switch {
+  position: relative;
+  inline-size: 40px;
+  block-size: 24px;
+  border-radius: var(--ah-r-pill);
+  border: 1px solid var(--ah-line-strong);
+  background: var(--ah-surface-2);
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
+}
+.sr-switch[aria-checked="true"] {
+  background: var(--ah-accent);
+  border-color: var(--ah-accent);
+}
+.sr-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 50%;
+  background: var(--ah-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 160ms ease-out;
+}
+.sr-switch[aria-checked="true"] .sr-knob {
+  transform: translateX(16px);
+  background: var(--ah-on-accent);
+}
+.sr-switch:focus-visible,
+.sr-step:focus-visible,
+.sr-check:focus-visible,
+.sr-chip:focus-visible,
+.sr-peek:focus-visible,
+.sr-summary-f button:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: var(--ah-focus-offset);
+}
+
+/* Under a row: editor or the consequences. */
+.sr-under {
+  padding: 0 var(--ah-s4) var(--ah-s4);
+  animation: sr-in 160ms ease-out;
+}
+@keyframes sr-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.sr-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sr-step,
+.sr-check {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s3);
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--ah-ink);
+  background: transparent;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-control, 8px);
+  padding: var(--ah-s2) var(--ah-s3);
+  cursor: pointer;
+}
+.sr-step[aria-checked="true"],
+.sr-check[aria-pressed="true"] {
+  border-color: var(--ah-accent-line);
+  background: var(--ah-accent-soft);
+}
+.sr-step-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.sr-radio {
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ah-line-strong);
+  flex: none;
+}
+.sr-step[aria-checked="true"] .sr-radio {
+  border: 5px solid var(--ah-accent);
+}
+.sr-box {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 4px;
+  border: 1.5px solid var(--ah-line-strong);
+  flex: none;
+  color: var(--ah-on-accent);
+}
+.sr-check[aria-pressed="true"] .sr-box {
+  background: var(--ah-accent);
+  border-color: var(--ah-accent);
+}
+.sr-check > span:nth-child(2) {
+  flex: 1;
+}
+.sr-count {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.sr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ah-s2);
+  margin-top: var(--ah-s2);
+}
+.sr-fine {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+
+/* ---------- direction 2: the ladder in the row ---------- */
+.sr-d2 .s-row {
+  flex-wrap: wrap;
+}
+.sr-ladder {
+  display: inline-flex;
+  max-width: 100%;
+}
+.sr-ladder fieldset {
+  flex-wrap: wrap;
+}
+/* The last segment (Pois) reads as the end of the ladder. */
+.sr-ladder fieldset > :last-child[aria-pressed="true"] {
+  color: var(--ah-ink);
+  box-shadow: inset 0 0 0 1px var(--ah-line-strong);
+}
+.sr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 var(--ah-s4) var(--ah-s4);
+}
+.sr-chip {
+  font: inherit;
+  font-size: var(--ah-size-ui);
+  color: var(--ah-ink-2);
+  background: transparent;
+  border: 1px dashed var(--ah-line-strong);
+  border-radius: var(--ah-r-pill);
+  padding: 3px 12px;
+  cursor: pointer;
+  text-decoration: line-through;
+}
+.sr-chip[aria-pressed="true"] {
+  color: var(--ah-ink);
+  border-style: solid;
+  border-color: var(--ah-accent-line);
+  background: var(--ah-accent-soft);
+  text-decoration: none;
+}
+
+/* ---------- direction 3: chip, summary, filter ---------- */
+.sr-chipstate {
+  display: inline-block;
+  margin-left: var(--ah-s2);
+  padding: 0 8px;
+  border-radius: var(--ah-r-pill);
+  font-size: var(--ah-size-meta);
+  font-weight: 500;
+  vertical-align: 1px;
+  border: 1px solid var(--ah-line);
+  color: var(--ah-ink-2);
+}
+.sr-cs-limited {
+  border-color: var(--ah-accent-line);
+  background: var(--ah-accent-soft);
+  color: var(--ah-ink);
+}
+.sr-cs-off {
+  border-color: var(--ah-line-strong);
+  color: var(--ah-ink);
+}
+.sr-cs-off::before {
+  content: "– ";
+}
+.sr-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2) var(--ah-s4);
+  padding: var(--ah-s3) var(--ah-s4);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-card, 12px);
+  background: var(--ah-surface);
+  font-size: var(--ah-size-ui);
+  color: var(--ah-ink-2);
+}
+.sr-summary strong {
+  color: var(--ah-ink);
+}
+.sr-summary-f {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 4px;
+}
+.sr-summary-f button,
+.sr-peek {
+  font: inherit;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+  background: transparent;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-pill);
+  padding: 2px 10px;
+  cursor: pointer;
+}
+.sr-summary-f button[aria-pressed="true"] {
+  background: var(--ah-accent-soft);
+  border-color: var(--ah-accent-line);
+  color: var(--ah-ink);
+}
+.sr-h3row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ah-s2) var(--ah-s3);
+}
+.sr-h3note {
+  font-size: var(--ah-size-meta);
+  font-weight: 400;
+  color: var(--ah-muted);
+}
+.sr-peek {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 400;
+}
+
+/* ---------- the person's page ---------- */
+.sr-p-intro {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.sr-p-card {
+  margin-top: var(--ah-s3);
+}
+.sr-p-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+/* A provider the site does not offer keeps its tile, without a connect. */
+.sr-off-mail [data-testid="integration-tile-imap"] button,
+.sr-off-google [data-testid="integration-tile-google"] button,
+.sr-off-microsoft [data-testid="integration-tile-microsoft"] button,
+.sr-off-dropbox [data-testid="integration-tile-dropbox"] button,
+.sr-off-trello [data-testid="integration-tile-trello"] button,
+.sr-off-iprally [data-testid="integration-tile-iprally"] button,
+.sr-off-mail [data-testid="integration-add-imap"],
+.sr-off-google [data-testid="integration-add-google"],
+.sr-off-microsoft [data-testid="integration-add-microsoft"],
+.sr-off-dropbox [data-testid="integration-add-dropbox"],
+.sr-off-trello [data-testid="integration-add-trello"] {
+  display: none;
+}
+
+/* ---------- phone ---------- */
+@media (max-width: 640px) {
+  .sr .s-nav,
+  .sr .s-close,
+  .sr .s-bell {
+    top: 0;
+  }
+  .lab {
+    position: static;
+  }
+  .sr-rule > .s-row {
+    flex-wrap: wrap;
+  }
+  .sr-rule > .s-row .s-val {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .sr-valuectl {
+    justify-content: flex-start;
+  }
+  .sr-summary-f,
+  .sr-peek {
+    margin-left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sr-switch,
+  .sr-knob,
+  .sr-under {
+    transition: none;
+    animation: none;
+  }
+}
