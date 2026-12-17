@@ -52,3 +52,7 @@ Round 1: Jari chose direction Taso, but the round must be redone on the real car
 ### 2026-12-17T10:17:37Z · @agent
 
 Round 2 ready: Taso on the production components (shell, rail, OfferCard/OfferActions, ViewSplit/ViewHeader, Tuotokset sh-* markup, Kutsu list), round design-system/prototypes/rounds/2026-12-17-sisainen-jako-2-cdgyfq. Riffs on where the share lives: 1 Valikko (globe's place opens level menu, Kutsu add-one-at-a-time, who-has-it in the menu, recipient answers via Vastaa menu), 2 Rivillä (level as words on the facts line, ticked people, responses as a status line on the card, answer buttons in header), 3 Otsake (card shows level only, share sheet under the panel header, answer bar at panel foot). Recommendation: 1 Valikko with riff 2's visible answer buttons for the recipient. Details in result.md.
+
+### 2026-12-17T10:34:58Z · @conductor
+
+Round 2: Jari chose 1 Valikko; round 3 makes everything else identical to production and riffs the menu for choosing people (17.12.2026).
