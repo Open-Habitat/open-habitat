@@ -4,7 +4,9 @@ import { createHostTest, expect, type Page } from "./worker-host";
 
 // A view's script has no fetch, socket or worker (connect-src 'none'). These
 // cases check its other ways out of the page: peer connections and steering
-// the frame, the app or new windows. Real Chromium against the real gateway
+// the frame, the app or new windows, and that the connection policy the
+// views send (Connection-Allowlist, for browsers that handle it) leaves
+// ordinary links and downloads working. Real Chromium against the real gateway
 // and daemon handlers; same-UID synthetic evidence, which says nothing about
 // separate Unix users.
 const test = createHostTest(false, { BROWSER_HOST_VIEWS: "1" });
@@ -135,6 +137,144 @@ test("a view cannot steer the app or open windows", async ({
   expect(foreign).toEqual([]);
   expect(new URL(page.url()).hostname).toBe("app.oh.localhost");
   await expect(page.getByTestId("view-frame")).toBeVisible();
+});
+
+test("a view host asks the browser to keep to its own origin", async ({
+  page,
+}) => {
+  const seen: { url: string; policy: string | undefined }[] = [];
+  page.on("response", (res) => {
+    if (res.url().includes("oh-view-")) {
+      seen.push({
+        url: res.url(),
+        policy: res.headers()["connection-allowlist"],
+      });
+    }
+  });
+  await openView(page);
+  expect(seen.length).toBeGreaterThan(1);
+  // Every response of the view's host, scripts and styles too.
+  expect(seen.filter((r) => r.policy !== "(response-origin)")).toEqual([]);
+});
+
+test("a view's srcdoc frames and SVG documents cannot open a peer connection", async ({
+  page,
+  context,
+}) => {
+  const view = await openView(page);
+  const server = await stun();
+  try {
+    expect(await page.evaluate(`(${gather})(${server.port})`)).toBe("ran");
+    expect(server.packets.length).toBeGreaterThan(0);
+    server.packets.length = 0;
+
+    // A frame built from markup is never fetched, so no page of the view's
+    // own carries a guard into it. It reports back that its script ran.
+    await view.evaluate(
+      (markup) => {
+        addEventListener("message", (e) => {
+          document.body.dataset.srcdoc = String(e.data);
+        });
+        const f = document.createElement("iframe");
+        f.srcdoc = markup;
+        document.body.appendChild(f);
+      },
+      `<script>Promise.resolve((${gather})(${server.port})).then(
+        (r) => parent.postMessage(String(r), "*"),
+        (e) => parent.postMessage("threw", "*"))</script>`,
+    );
+    // An SVG document with a script of its own, as a page of its own (a
+    // frame of a view cannot load one: only HTML pages may be framed).
+    const opened = await context.newPage();
+    await opened.goto(new URL(`peer.svg#${server.port}`, view.url()).href);
+    await expect(opened.locator("svg")).toHaveAttribute("data-script", "yes");
+    await expect
+      .poll(() =>
+        view.evaluate(() => document.body.dataset.srcdoc ?? "").catch(() => ""),
+      )
+      .not.toBe("");
+    await page.waitForTimeout(2500);
+    expect(server.packets).toEqual([]);
+  } finally {
+    server.close();
+  }
+});
+
+test("a view opened on its own cannot navigate itself to another origin", async ({
+  page,
+  context,
+}) => {
+  const view = await openView(page);
+  const foreign: string[] = [];
+  await context.route("https://foreign.example/**", (route) => {
+    foreign.push(route.request().url());
+    return route.fulfill({ contentType: "text/html", body: "<p>foreign</p>" });
+  });
+  // Control: the route does see a navigation that is allowed.
+  const control = await context.newPage();
+  await control.goto("https://foreign.example/control");
+  expect(foreign).toEqual(["https://foreign.example/control"]);
+  foreign.length = 0;
+
+  // Each way of leaving gets a page of its own: a refused navigation leaves
+  // an error page behind, which has no policy of its own.
+  const ways: Record<string, () => void> = {
+    location: () => {
+      location.href = "https://foreign.example/location";
+    },
+    link: () => {
+      const a = document.createElement("a");
+      a.href = "https://foreign.example/link";
+      document.body.appendChild(a);
+      a.click();
+    },
+    refresh: () => {
+      const m = document.createElement("meta");
+      m.httpEquiv = "refresh";
+      m.content = "0;url=https://foreign.example/refresh";
+      document.head.appendChild(m);
+    },
+  };
+  for (const way of Object.values(ways)) {
+    const opened = await context.newPage();
+    await opened.goto(view.url());
+    await expect(opened.locator("body")).toHaveAttribute("data-script", "yes");
+    await opened.evaluate(way);
+    await opened.waitForTimeout(800);
+  }
+  expect(foreign).toEqual([]);
+});
+
+test("links in a view to its own files and downloads leave the browser running", async ({
+  page,
+  context,
+}) => {
+  const view = await openView(page);
+  // A file the host announces as opaque octets turns a navigation into a
+  // download, with and without the attribute, in the app's frame and in a
+  // page opened on its own.
+  const links = () => {
+    for (const download of [false, true]) {
+      const a = document.createElement("a");
+      a.href = "data.dat";
+      if (download) a.download = "";
+      document.body.appendChild(a);
+      a.click();
+    }
+  };
+  await view.evaluate(links);
+  const opened = await context.newPage();
+  await opened.goto(view.url());
+  await expect(opened.locator("body")).toHaveAttribute("data-script", "yes");
+  await opened.evaluate(links);
+  await page.waitForTimeout(1000);
+  // Both pages still answer, and an ordinary page link still navigates.
+  expect(await opened.evaluate(() => document.readyState)).toBe("complete");
+  expect(await view.evaluate(() => document.readyState)).toBe("complete");
+  await opened.evaluate(() => {
+    location.href = "bundle.html";
+  });
+  await expect(opened.locator("body")).toHaveAttribute("data-rendered", "yes");
 });
 
 async function frameByUrl(page: Page, url: RegExp) {

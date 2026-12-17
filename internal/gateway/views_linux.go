@@ -32,7 +32,8 @@ import (
 // errors included, carries the sandbox CSP, so a direct open of a view URL is
 // as confined as the panel's sandboxed frame: an opaque origin, scripts but
 // no fetches, sockets or workers, no forms, no popups, no top navigation. The
-// document can still navigate itself away, which no policy of its own stops.
+// document can still navigate itself away, which the CSP does not stop; the
+// connection policy of viewHeaders does, in browsers that handle it.
 // View sessions live in gateway memory only and end with their app session;
 // the app cookie is host-only on the app's host and never reaches a view
 // host, and the view cookie is never accepted anywhere but its own view host.
@@ -377,6 +378,7 @@ func (a *Auth) viewHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
+		setConnectionAllowlist(w, r)
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), usb=(), serial=(), bluetooth=(), payment=(), clipboard-read=(), clipboard-write=(), publickey-credentials-get=(), publickey-credentials-create=()")
 		next.ServeHTTP(w, r)
 	})

@@ -1166,6 +1166,8 @@ func (c *ConversationController) fixtureView(target string, native bool) (string
 		"nested.html":      viewFixtureNested,
 		"part.html":        `<!doctype html><html><head><meta charset="utf-8"><title>Osa</title></head><body><p id="part">Osa</p><script>addEventListener("load", function () { parent.postMessage("part:" + innerWidth, "*"); });</script></body></html>` + "\n",
 		"srcdoc.html":      viewFixtureSrcdoc,
+		"peer.svg":         viewFixturePeerSVG,
+		"data.dat":         "\x00\x01fixture",
 		".secret":          "hidden",
 	} {
 		if os.WriteFile(filepath.Join(site, name), []byte(text), 0600) != nil {
@@ -1259,6 +1261,23 @@ const viewFixtureNested = `<!doctype html><html><head><meta charset="utf-8"><tit
 // to: srcdoc is not a fetch, so the view's frame-src does not refuse it. The
 // sandbox gives the child its own opaque origin, so it reports by message.
 const viewFixtureSrcdoc = `<!doctype html><html><head><meta charset="utf-8"><title>Srcdoc</title></head><body><iframe id="phone" width="200" height="100" srcdoc="<style>@media (max-width: 300px){body{color:rgb(4, 5, 6)}}</style><p id=inner>Puhelin</p><script>parent.postMessage(getComputedStyle(document.body).color, &quot;*&quot;);</script>"></iframe><script>addEventListener("message", function (e) { if (typeof e.data === "string") document.body.dataset.inner = e.data; });</script></body></html>
+`
+
+// viewFixturePeerSVG is an SVG document with its own script: it builds a peer
+// connection against the STUN port its address names (peer.svg#<port>).
+const viewFixturePeerSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><script>
+(async function () {
+  var port = location.hash.slice(1);
+  document.documentElement.setAttribute("data-script", "yes");
+  try {
+    var pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:127.0.0.1:" + port }] });
+    pc.createDataChannel("x");
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(function (r) { setTimeout(r, 1500); });
+    pc.close();
+  } catch (e) {}
+})();
+</script></svg>
 `
 
 const viewFixtureScript = `document.body.dataset.script = "yes";

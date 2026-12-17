@@ -159,6 +159,13 @@ func assertViewCSP(t *testing.T, res *http.Response, what string) {
 	if !strings.HasPrefix(csp, "sandbox allow-scripts;") || strings.Contains(csp, "allow-same-origin") || !strings.Contains(csp, "connect-src 'none'") || !strings.Contains(csp, "frame-ancestors https://host.test") || !strings.Contains(csp, "form-action 'none'") || res.Header.Get("X-Content-Type-Options") != "nosniff" || res.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("%s: view CSP missing or weakened: %d %q", what, res.StatusCode, csp)
 	}
+	// A view host's answer never sends the browser to another origin: the
+	// connection policy it carries covers only the response's own origin.
+	if loc := res.Header.Get("Location"); loc != "" {
+		if u, err := url.Parse(loc); err != nil || u.Scheme != "" || u.Host != "" || strings.HasPrefix(loc, "//") {
+			t.Fatalf("%s: view host redirects off its origin to %q", what, loc)
+		}
+	}
 }
 
 func TestViewHandoffSessionAndCookieIsolation(t *testing.T) {

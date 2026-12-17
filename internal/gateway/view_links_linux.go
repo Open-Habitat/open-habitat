@@ -1193,16 +1193,10 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 		gone()
 		return
 	}
-	if a.cfg.ViewLinkOrigin != "" && !a.isViewLinkHost(r.Host) {
-		// The address's own host from before the public link host was
-		// configured: one redirect to the same path there, built from the
-		// configured origin and the checked token, never from the request's
-		// host or query.
-		rest := strings.TrimPrefix(r.URL.EscapedPath(), "/"+token)
-		w.Header().Set("Location", a.cfg.ViewLinkOrigin+"/"+token+rest)
-		w.WriteHeader(http.StatusFound)
-		return
-	}
+	// An address's own host from before the public link host was configured
+	// keeps answering in place. A response never redirects to another origin
+	// (the same-origin rule of viewHeaders' Connection-Allowlist), so the
+	// old links work without moving the reader.
 	if !slash {
 		w.Header().Set("Location", "/"+token+"/")
 		w.WriteHeader(http.StatusFound)

@@ -144,11 +144,13 @@ func TestViewLinkHostKeepsOldLinksAndEndsWithThePublication(t *testing.T) {
 	if res.StatusCode != 302 || res.Header.Get("Location") != a.ContentURL {
 		t.Fatalf("old entry: %d %q", res.StatusCode, res.Header.Get("Location"))
 	}
-	// A content URL on the address's own host from before redirects to the
-	// same path on the link host, never with the query.
+	// A content URL on the address's own host from before keeps answering in
+	// place: no response of a view host moves the reader to another origin.
 	oldHost := d.a.viewLinkHost(a.AddressID)
 	res = d.do("GET", oldHost, "/"+ta+"/site/app.js?x=1", "", nil)
-	if res.StatusCode != 302 || res.Header.Get("Location") != "https://"+linkHost+"/"+ta+"/site/app.js" || res.Header.Get("Set-Cookie") != "" {
+	readBody(res)
+	d.drain()
+	if res.StatusCode != 200 || res.Header.Get("Location") != "" {
 		t.Fatalf("old content host: %d %q", res.StatusCode, res.Header.Get("Location"))
 	}
 	assertViewCSP(t, res, "old content host")
