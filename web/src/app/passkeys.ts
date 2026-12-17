@@ -207,9 +207,24 @@ export function disconnectGitHub(
   );
 }
 
+/** Confirms the person's sign-in with their own passkey before the
+ * administrator write purpose names (adminConfirmation). */
+export function confirmWithPasskey(
+  purpose: string,
+  csrf: string,
+  signal?: AbortSignal,
+) {
+  return performAssertion<{ verified_until: string }>(
+    "confirm",
+    { purpose },
+    csrf,
+    signal,
+  );
+}
+
 async function performAssertion<T>(
-  purpose: "sign-in" | "verify" | "github-disconnect",
-  target?: { generation: string },
+  purpose: "sign-in" | "verify" | "github-disconnect" | "confirm",
+  target?: { generation: string } | { purpose: string },
   csrf?: string,
   signal?: AbortSignal,
 ): Promise<T> {
@@ -248,7 +263,7 @@ async function performAssertion<T>(
         },
       },
     },
-    purpose === "verify"
+    purpose === "verify" || purpose === "confirm"
       ? "verifyReply"
       : purpose === "github-disconnect"
         ? "githubCodeHost"

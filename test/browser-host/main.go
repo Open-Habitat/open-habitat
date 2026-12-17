@@ -944,7 +944,9 @@ esac
 			approveFixtureGitHub(w, tmp, broker)
 			return
 		}
-		if r.URL.Path == "/fixture/passkey-clock" && localBroker != nil {
+		// Moves the gateway's clock forward by seconds, on either sign-in
+		// source: passkey windows and the administrator confirmation.
+		if r.URL.Path == "/fixture/passkey-clock" {
 			seconds, err := strconv.ParseInt(r.URL.Query().Get("seconds"), 10, 64)
 			if err != nil || seconds < 0 || seconds > 7200 {
 				http.Error(w, "invalid clock advance", 400)
@@ -1669,7 +1671,7 @@ esac
 					return
 				}
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				fmt.Fprintf(w, `<!doctype html><html lang="fi"><title>Test OAuth</title><h1>Test OAuth provider</h1><a href="/auth/github/callback?state=%s&amp;code=42">Alice</a> <a href="/auth/github/callback?state=%s&amp;code=43">Bob</a> <a href="/auth/github/callback?state=%s&amp;code=99">Unknown</a>`, html.EscapeString(url.QueryEscape(state)), html.EscapeString(url.QueryEscape(state)), html.EscapeString(url.QueryEscape(state)))
+				fmt.Fprintf(w, `<!doctype html><html lang="fi"><title>Test OAuth</title><h1>Test OAuth provider</h1><a href="/auth/github/callback?state=%s&amp;code=42">Alice</a> <a href="/auth/github/callback?state=%s&amp;code=43">Bob</a> <a href="/auth/github/callback?state=%s&amp;code=99">Unknown</a> <a href="/auth/github/callback?state=%s&amp;error=access_denied">Cancel</a>`, html.EscapeString(url.QueryEscape(state)), html.EscapeString(url.QueryEscape(state)), html.EscapeString(url.QueryEscape(state)), html.EscapeString(url.QueryEscape(state)))
 			case "/fixture/onboarding":
 				// Root's admin onboarding update, as the installing agent runs
 				// it: mode, comma-separated defaults, integration steps

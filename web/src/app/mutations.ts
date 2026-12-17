@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { liveText } from "../i18n";
 import { largeContentText } from "../text/largeContent";
 import { refusalsText } from "../text/refusals";
+import { awaitConfirmation, confirmRefusal } from "./adminConfirmation";
 
 const txt = liveText(refusalsText);
 const largeText = liveText(largeContentText);
@@ -140,14 +141,20 @@ export const slowConfirmationMs = 2000;
 
 type WriteInit = RequestInit & { method: "POST" | "PUT" | "DELETE" };
 /** The only place the browser sends a write. The command name is the
- * contract with the table above; `mutations.test.ts` fails on a direct one. */
-export function mutationFetch(
+ * contract with the table above; `mutations.test.ts` fails on a direct one.
+ * A write the gateway refuses until the person signs in again waits for the
+ * shared sign-in sheet and is sent once more after it (adminConfirmation). */
+export async function mutationFetch(
   command: MutationCommand,
   url: string,
   init: WriteInit,
 ): Promise<Response> {
   if (!(command in mutationClasses)) throw new Error("unknown command");
-  return fetch(url, init);
+  const response = await fetch(url, init);
+  const refusal = await confirmRefusal(response);
+  if (!refusal) return response;
+  const confirmed = await awaitConfirmation({ ...refusal, command, url, init });
+  return confirmed ? fetch(url, init) : response;
 }
 
 /** File bodies need XHR for upload progress; keep writes in this layer. */

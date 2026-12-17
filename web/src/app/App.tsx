@@ -58,6 +58,7 @@ import { sharesText } from "../text/shares";
 import { signInText } from "../text/signIn";
 import { AccountProfileOnboarding } from "./AccountProfileOnboarding";
 import { AdaptiveRailPlaces } from "./AdaptiveRailPlaces";
+import { AdminConfirmation } from "./AdminConfirmation";
 import { AgentResourcesPage } from "./AgentResourcesPage";
 import { AISignInProvider } from "./AISignIn";
 import {
@@ -4444,6 +4445,16 @@ export function App() {
                   </>
                 }
               />
+              {(phase === "authenticated" || phase === "stale") &&
+              identity &&
+              csrf &&
+              !syntheticDemo ? (
+                <AdminConfirmation
+                  identity={identity}
+                  csrf={csrf}
+                  profile={profile}
+                />
+              ) : null}
             </StatusSource>
           </AISignInProvider>
         </PiModelsProvider>

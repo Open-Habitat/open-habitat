@@ -1,0 +1,99 @@
+/* The sign-in an administrator change waits for (AdminConfirmation.tsx):
+   the sign-in card's frame strip and card, small, over the change's own
+   dialog; a bottom sheet on a phone. */
+.ah-confirm-overlay {
+  z-index: 60;
+}
+.ah-confirm-sheet {
+  width: min(420px, 100%);
+  box-sizing: border-box;
+  max-height: calc(100dvh - 2 * var(--ah-s5));
+  overflow: auto;
+  padding: var(--ah-s5) var(--ah-s5) var(--ah-s6);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-xl);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  box-shadow: var(--ah-shadow-dialog);
+}
+.ah-confirm-sheet [role="dialog"] {
+  display: grid;
+  gap: var(--ah-s4);
+  outline: none;
+}
+.ah-confirm-card {
+  display: grid;
+  gap: var(--ah-s4);
+}
+.ah-confirm-card > * {
+  margin: 0;
+}
+.ah-confirm-card h1 {
+  margin: 0;
+}
+.ah-confirm-account {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s3);
+  min-width: 0;
+  padding: var(--ah-s2) var(--ah-s3);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-bg);
+}
+.ah-confirm-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ah-accent);
+  color: var(--ah-on-accent, var(--ah-surface));
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+  object-fit: cover;
+}
+.ah-confirm-who {
+  display: grid;
+  min-width: 0;
+}
+.ah-confirm-who strong {
+  color: var(--ah-ink);
+}
+.ah-confirm-who span {
+  color: var(--ah-muted);
+  font: var(--ah-size-meta) var(--ah-mono);
+  overflow-wrap: anywhere;
+}
+.ah-confirm-actions {
+  display: grid;
+  gap: var(--ah-s2);
+}
+.ah-confirm-hint {
+  margin: 0;
+  font-size: var(--ah-size-meta);
+}
+.ah-modal.ah-confirm-returned {
+  width: min(520px, 100%);
+}
+.ah-confirm-returned-dialog {
+  display: grid;
+  gap: var(--ah-s4);
+}
+.ah-confirm-returned-dialog > * {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .ah-confirm-overlay {
+    align-items: end;
+    padding: 0;
+  }
+  .ah-confirm-sheet {
+    width: 100vw;
+    max-height: 100dvh;
+    border-bottom: 0;
+    border-radius: var(--ah-r-xl) var(--ah-r-xl) 0 0;
+    padding-bottom: calc(var(--ah-s6) + env(safe-area-inset-bottom, 0px));
+  }
+}

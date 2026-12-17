@@ -207,6 +207,8 @@ const fi = {
   refreshFailed: "Listaa ei voitu päivittää.",
   listIncomplete: "Osa käyttäjistä ei näy listassa.",
   refusals: {
+    reauthentication_required:
+      "Muutosta ei tehty, koska kirjautumista ei vahvistettu.",
     github_user_not_found: "GitHub-käyttäjää ei löydy.",
     github_not_user: "Tunnus ei ole henkilön GitHub-tili.",
     runtime_admission_disabled: "Lisäys selaimesta on poissa käytöstä.",
@@ -486,6 +488,8 @@ export const serverAccessText = catalog(
     refreshFailed: "The list could not be refreshed.",
     listIncomplete: "Some users are missing from the list.",
     refusals: {
+      reauthentication_required:
+        "The change was not made because the sign-in was not confirmed.",
       github_user_not_found: "The GitHub user was not found.",
       github_not_user: "The account is not a person's GitHub account.",
       runtime_admission_disabled: "Adding from the browser is turned off.",
