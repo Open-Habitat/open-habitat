@@ -381,3 +381,84 @@ with scratch.
 2. The name button: nothing at all, or the small ring when near or full?
 3. Should Google AI Ultra, with no data before the limit, be in the menu at
    all?
+
+# Prototype round 6: pace in the Kohdassa rings
+
+Round: `design-system/prototypes/rounds/2026-12-17-kaytto-6-p7ahx2/`.
+Built page (untracked): `design-system/prototypes/dist/2026-12-17-kaytto-6-p7ahx2/offline.html`.
+Rebuild from `design-system/prototypes` with
+`node build-round.mjs rounds/2026-12-17-kaytto-6-p7ahx2`.
+
+Kohdassa stays as chosen in round 5: the production account menu, 24 px rings
+with provider logos as the Käyttö item's content, a second line only when
+something needs attention, one press to the Käyttö page. The addition is
+**pace**: how far use is ahead of or behind an even spend over the window
+(`difference = used % − elapsed %`; 61 % used when 46 % of the week has passed
+is 15 points ahead).
+
+## Axis and directions
+
+The axis is **how the pace shows at ring size, in the ring's hover card, and
+on the Käyttö page card**.
+
+| # | Direction | Ring (24 px) | Item's second line | Hover card and page card | Its cost |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Merkki | A tick across the ring where use would be at an even pace. The arc past the tick is ahead; far ahead turns the arc amber. | Only when something needs attention; far ahead now counts: "Claude: tällä tahdilla täynnä huomenna n. 13.40". | The same tick on each window's bar; "aikaa kulunut 46 %"; when ahead, "Tällä tahdilla täynnä huomenna noin klo 13.40, 3 päivää ennen uusiutumista." | The tick is small and read by its position on the dial; near the start or end of a window it sits on the arc's end. |
+| 2 | Aikakaari | A thin dark outer arc for elapsed time (a second hand) around the use arc. Whichever arc is longer tells the pace. | As Merkki. | Two stacked bars: use and a thin time bar; text as Merkki. | Two arcs and a logo at 24 px; a small difference between the arcs' ends does not show. |
+| 3 | Sanoin | The ring unchanged; a signed number under it: "+29", "−42", "±0", reset time when full, "uusi" just after reset. | Always a sentence: the subscription furthest ahead ("Claude 12 pistettä edellä tahdista"), attention as the others, or "Kaikki tahdissa tai jäljessä". | A "+27" chip and "27 pistettä edellä: tällä tahdilla täynnä tänään noin klo 12.40, 2 tuntia ennen uusiutumista." | The item grows by a line; "points ahead" has to be learned once. |
+
+Shared by all three:
+
+- Bands: more than 10 points behind is "well behind", −10…+5 "on pace",
+  +5…+15 "ahead", over 15 "far ahead" (amber, raised to the item's second
+  line). A window less than a tenth gone is not judged ("jakso alkoi juuri"),
+  because one early burst would read as running out. A full window shows its
+  reset time, not a pace. A projection is always "tällä tahdilla" and "noin":
+  it does not forecast any task.
+- **Which window the indicator follows** is the top bar's "Tahti seuraa":
+  *Kiireisintä* (default) follows a full window, else the window furthest
+  ahead of its pace, the week winning a tie; *Viikkoa* always follows the
+  tightest long window, and the 5-hour session enters the ring only when
+  full. The followed window is marked "renkaassa" on the card. The state
+  "5 h kiirehtii, viikko ei" shows the difference.
+- Hovering a ring (mouse only) opens a card beside the menu with every window
+  and its pace. The item's accessible name carries the same facts, and on the
+  phone the page does, because touch has no hover.
+- Unknown (Google AI Ultra) and signed out: dashed ring, no pace. Old data:
+  the pace is computed from the old figure, and says so.
+
+States in the top bar: well behind, on pace, ahead, far ahead, full, session
+ahead but week not, old data, signed out; narrow rail and the phone sheet as
+before. "Now" is Thu 17.12. 12.00; the week began Mon 14.12. 7.00 (46 %).
+
+## Recommendation
+
+**Merkki (1)**, following the *Kiireisintä* window. The tick reads at 24 px
+without growing the menu, it is the same mark on the ring and the page bars,
+and the case that matters (will run out before reset) is still said in words
+on the item's second line, so the phone needs no hover. Aikakaari's second
+arc does not separate at 24 px. Sanoin is the choice if the amount ahead
+should be a number in the menu itself, at the cost of a taller item.
+
+## Host facts the view assumes
+
+As rounds 4–5, plus each window's length and reset time, so the elapsed share
+is computable from the same snapshot (already present in the Claude, Codex
+and OpenCode Go routes). The hover card is portalled outside the menu item,
+since a menu item cannot hold a second interactive element.
+
+## Checks
+
+`check-round` passed: 300 captures, light and dark, 1440 and 390 px, every
+direction's interactions (states, follow rule, menu in the wide and narrow
+rail and as the phone sheet, the Käyttö item, Päivitä, Kirjaudu uudelleen),
+clean console. Hover cards and high contrast checked separately by eye.
+Screenshots are outside git under `/var/tmp/agent-scratch/kaytto-6-p7ahx2/`
+and expire with scratch.
+
+## Questions for Jari
+
+1. Which way to show the pace: tick, time arc, or a signed number?
+2. Should the ring follow the most hurried window (the 5-hour session can take
+   it over) or always the week?
+3. Are the band limits (−10, +5, +15 points) about right?
