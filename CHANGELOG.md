@@ -17,6 +17,25 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- Sites can use organizational OpenID Connect sign-in, including Microsoft Entra ID. The local owner's passkey and root recovery link still work independently of the provider.
+- The website explains what a Habitat server protects and how to decide what work belongs on it.
+
+### Changed
+
+- The gateway separates model relay, release lookup, and site service-key storage and relay management from HTTP and session handling. The gateway still controls access.
+
+### Fixed
+
+- `open-habitat admin access list` accepts replies that include a local account's display name.
+- Direct links to experimental Usage stay open while Habitat retries a failed preferences read instead of redirecting to Settings.
+- Starting an agent process with a missing working directory fails immediately instead of appearing to start and leaving a failed process record.
+<!-- oss-changelog:unreleased-end -->
+
+## [0.1.21] - 2026-12-17
+
+### Added
+
+- **Experiment: Sharing with selected people.** On sites that enable named sharing, share a view or file with people on the same site. Recipients can open it from Outputs without enabling the experiment themselves. Public links are separate.
 - A row above the message field opens the conversation's questions in the side panel. Agents can leave questions open while they continue working; reply to a specific question to clear it.
 - **Experiment: Subscription usage.** See Claude limits, renewal times and whether the quota will last at the current pace from the account menu and Settings › Usage.
 - **Experiment: Microsoft folder pins.** Pin a private Microsoft folder to work with a local copy. Settings show copy progress and recovery actions; stopping a pin does not delete cloud files.
@@ -52,21 +71,22 @@ it carries. To upgrade, deliver the successor release and change only
 - Dropbox connections follow the stable account ID. Interrupted scheduled runs retain their recorded outcomes.
 - Settings search finds the reply display experiment. A workspace's path stays in place when a long name wraps.
 - An account that cannot be verified no longer prevents the provisioning broker from starting.
+- When the connection status check fails, plain-text messages are saved to the local outbox and sent only after a successful check.
+- If archiving a conversation is refused, the workspace shows the refusal even when the browser is busy.
 
 ### Security
 
 - Host apply and upgrade allow Chrome's stable repository in Ubuntu unattended upgrades. `host check` reports when automatic updates are disabled or Chrome's origin is not covered.
 - `read_page` uses the host's package-managed Chrome with a fresh sandboxed profile for every read. The bundled Chromium shell ships only in the optional browser-testing profile.
 - Update the bundled Node 22 runtime to 22.24.0 for upstream TLS, HTTP and dependency security fixes.
-- Existing public view links become private on upgrade. Republishing restores the same address; it serves the files as they were at publication time.
-- The first administrator change in a browser session asks you to confirm your sign-in if you haven't done so recently in that session. An initial sign-in counts; confirmation lasts ten minutes, and linking a device does not transfer it.
+- Existing public view links become private on upgrade. Republishing restores the same address; public reads then serve only content that still matches what you published.
+- Administrator changes require a sign-in or confirmation within the last ten minutes in that browser session. Linking a device does not transfer confirmation.
 - Linked sessions keep the original sign-in's expiry. Active sessions recheck recorded admission, and unrelated client networks have separate sign-in rate limits.
 - The server browser respects host address restrictions. Published views have tighter script and connection policies where supported by the browser. The gateway sends HSTS on HTTPS responses and limits how long public connections can stay idle.
 - Withdrawal ends integrations access for the withdrawn person. Bound users' processes cannot reach cloud metadata services.
 - Public view reads and administrative sign-in confirmations are recorded in the audit log, with clearer attribution and retention.
 
 Thanks to Rasmus Borg for a careful source review of 0.1.19.
-<!-- oss-changelog:unreleased-end -->
 
 ## [0.1.20] - 2026-12-15
 
