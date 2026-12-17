@@ -3,7 +3,10 @@ import { snapshot } from "../lab/session.mjs";
 import { labWorkerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
 
-const test = createHostTest(true, { BROWSER_HOST_VIEWS: "1" });
+const test = createHostTest(true, {
+  BROWSER_HOST_VIEWS: "1",
+  BROWSER_HOST_VIEW_LINKS: "1",
+});
 const port = labWorkerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
 test.use({
   reducedMotion: "reduce",
@@ -20,6 +23,7 @@ for (const hasTouch of [false, true]) {
     test("view and file rows align in every theme at desktop and 390px", async ({
       page,
     }) => {
+      test.setTimeout(90_000);
       await page.goto("/workspaces");
       await page.getByTestId("github-sign-in").click();
       await page
@@ -58,11 +62,19 @@ for (const hasTouch of [false, true]) {
         "data-views",
         "1",
       );
-      // Earlier-year offers exercise the longest date + time label.
-      await page.clock.setFixedTime(new Date("2030-01-02T12:00:00Z"));
       await page.getByTestId("assets-chip").click();
       const rows = page.getByTestId("assets-list").getByTestId("asset-open");
       await expect(rows).toHaveCount(9);
+      const viewRow = page.getByTestId("asset-entry").filter({
+        has: page.locator(".ah-view-offer-mark"),
+      });
+      await viewRow.getByTestId("asset-open").focus();
+      await viewRow.getByTestId("view-public").click();
+      await expect(viewRow.getByTestId("view-copy-link")).toBeVisible();
+      // Exercise the full date and time without advancing past the public link's expiry.
+      await page.clock.setFixedTime(new Date("2000-01-02T12:00:00Z"));
+      await page.getByTestId("assets-close").focus();
+      await page.getByTestId("assets-close").blur();
       for (const width of [1366, 390]) {
         await page.setViewportSize({ width, height: 900 });
         for (const theme of ["light", "dark", "contrast"]) {
@@ -109,8 +121,48 @@ for (const hasTouch of [false, true]) {
             });
             expect(fits).toBe(true);
           }
+          let downloadX: number | undefined;
+          for (const row of await rows.all()) {
+            await row.scrollIntoViewIfNeeded();
+            const before = await row.boundingBox();
+            if (!hasTouch)
+              await row.locator(".ah-asset-mark").hover({ timeout: 5000 });
+            const line = row.locator("..");
+            const download = line.getByTestId("offer-download");
+            await expect(download).toBeVisible();
+            if (await row.locator(".ah-view-offer-mark").count()) {
+              await expect(line.getByTestId("view-copy-link")).toBeVisible();
+            }
+            const box = await download.boundingBox();
+            if (!box || !before) throw new Error("Asset row lacks layout");
+            expect(downloadX ?? box.x).toBeCloseTo(box.x, 1);
+            downloadX = box.x;
+            expect(await row.boundingBox()).toEqual(before);
+            const time = row.locator("time:visible");
+            const label = await time.boundingBox();
+            const title = await row.locator(".ah-asset-title").boundingBox();
+            if (!label || !title) throw new Error("Asset row lacks timestamp");
+            expect(Math.abs(label.y - title.y)).toBeLessThan(6);
+            expect(label.y + label.height).toBeLessThanOrEqual(box.y + 1);
+            const size = row.locator(".ah-asset-size");
+            await expect(size).not.toBeEmpty();
+            const sizeBox = await size.boundingBox();
+            const actions = await line.locator(".ah-asset-acts").boundingBox();
+            if (!sizeBox || !actions)
+              throw new Error("Asset row lacks facts or actions");
+            expect(
+              sizeBox.x + sizeBox.width <= actions.x + 1 ||
+                sizeBox.y + sizeBox.height <= actions.y + 1,
+            ).toBe(true);
+          }
           const evidence = process.env.OH_ASSET_ALIGNMENT_EVIDENCE;
           if (evidence) {
+            await page
+              .locator(".ah-assets-pop .ah-bg-pop-body")
+              .evaluate((body) => {
+                body.scrollTop = 0;
+              });
+            if (!hasTouch) await viewRow.locator(".ah-asset-mark").hover();
             // The types fixture includes unsupported thumbnails outside this list.
             // Do not ask the offline capture to fetch those already-broken images.
             await page.locator("img").evaluateAll(async (images) => {

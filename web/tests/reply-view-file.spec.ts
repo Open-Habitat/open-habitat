@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Locator, type Page } from "./worker-host";
@@ -319,7 +320,17 @@ for (const width of [1440, 390]) {
 
     // The view: the field's quote is the title only; ✕ keeps the draft.
     await page.getByTestId("message-input").fill("luonnos");
-    await card.view.getByTestId("offer-reply").click();
+    const replyFromAssets = async (card: Locator, idAttribute: string) => {
+      const id = await card.getAttribute(idAttribute);
+      await page.getByTestId("assets-chip").click();
+      const list = page.getByTestId("assets-list");
+      const row = list.locator(`[data-id="${id}"]`);
+      await row.getByTestId("asset-open").focus();
+      await row.getByTestId("offer-reply").click({ timeout: 5000 });
+      await expect(list).toHaveCount(0);
+      await expect(page.getByTestId("message-input")).toBeFocused();
+    };
+    await replyFromAssets(card.view, "data-view-id");
     await expect(card.view.getByTestId("offer-reply")).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -366,8 +377,8 @@ for (const width of [1440, 390]) {
       /Agentin näkymä\s*Synteettinen näkymä/,
     );
 
-    // One file.
-    await card.file.getByTestId("offer-reply").click();
+    // One file, replying from the list instead of the card.
+    await replyFromAssets(card.file, "data-offer-id");
     await expect(quote(page)).toContainText("Vastaat tiedostoon");
     await expect(quote(page).getByTestId("quote-jump")).toHaveText(
       "kaavio.png",
@@ -430,6 +441,75 @@ for (const width of [1440, 390]) {
     await expect(located).toHaveCount(1);
     await expect(located).toContainText("Kumppanipaketti");
     await expect(located).toBeInViewport();
+  });
+}
+
+for (const [width, language, title] of [
+  [1440, "fi", "Vastaa"],
+  [390, "en-US", "Reply"],
+] as const) {
+  const phone = width === 390;
+  test.describe(`offer reply explanation at ${width}`, () => {
+    test.use({ hasTouch: phone, colorScheme: phone ? "dark" : "light" });
+    test(`the asset row points to the reply card in ${language}`, async ({
+      page,
+    }) => {
+      test.setTimeout(60_000);
+      const { view } = await offers(page, width);
+      const id = await view.getAttribute("data-view-id");
+      const session = await (await page.request.get("/auth/session")).json();
+      for (const data of [
+        { language },
+        { experimental: { "explain-mode": true } },
+      ]) {
+        const preferences = await page.request.put(
+          "/api/v1/account/preferences",
+          {
+            headers: {
+              Origin: new URL(page.url()).origin,
+              "X-Agent-Host-CSRF": session.csrf,
+            },
+            data,
+          },
+        );
+        expect(preferences.ok(), await preferences.text()).toBe(true);
+      }
+      await page.reload();
+      if (phone) await page.getByTestId("navigation-open").tap();
+      await page.getByTestId("account-menu-trigger").click();
+      await page.getByTestId("menu-explain").click();
+      const closeNav = page.locator('[data-testid="close-navigation"]:visible');
+      if (phone && (await closeNav.isVisible())) {
+        await closeNav.tap();
+        if (await closeNav.isVisible()) await closeNav.tap();
+      }
+      const chip = page.getByTestId("assets-chip");
+      const list = page.getByTestId("assets-list");
+      await chip.click();
+      if (phone && !(await list.isVisible())) await chip.tap();
+      const row = list.locator(`[data-id="${id}"]`);
+      const reply = row.getByTestId("offer-reply");
+      if (phone) await reply.tap();
+      else {
+        await row.hover();
+        await reply.hover();
+      }
+      const help = page.getByTestId("explain-card");
+      await expect(help).toHaveAttribute("data-card", "V53");
+      await expect(help.getByText(title, { exact: true })).toBeVisible();
+      await expect(help).toBeInViewport({ ratio: 0.9 });
+      const evidence = process.env.OH_ASSET_ALIGNMENT_EVIDENCE;
+      if (evidence) {
+        await page.screenshot({
+          path: join(evidence, `asset-reply-${width}-${language}.png`),
+        });
+      }
+      if (phone) {
+        await expect(quote(page)).toHaveCount(0);
+        await reply.tap();
+        await expect(quote(page)).toHaveAttribute("data-offer", "view");
+      }
+    });
   });
 }
 

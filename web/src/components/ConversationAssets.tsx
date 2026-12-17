@@ -96,6 +96,8 @@ export type AssetControls = {
   until: (item: AssetItem) => string | undefined;
   /** The item's own icons: the same row as on its card. */
   actions: (item: AssetItem, label: string) => ReactNode;
+  /** Reply to a native notice in this conversation, if available. */
+  reply?: (item: AssetItem, label: string, closeList: () => void) => ReactNode;
 };
 
 function time(iso: string) {
@@ -130,13 +132,19 @@ function RowLink({
   controls,
   className,
   testId,
-  children,
+  mark,
+  title,
+  at,
+  facts,
 }: {
   item: AssetItem;
   controls: AssetControls;
   className: string;
   testId: string;
-  children: ReactNode;
+  mark: ReactNode;
+  title: string;
+  at: string;
+  facts?: ReactNode;
 }) {
   const open = controls.openedId === assetId(item);
   const click = (event: ReactMouseEvent<HTMLAnchorElement>) => {
@@ -159,125 +167,127 @@ function RowLink({
       aria-current={open || undefined}
       onClick={click}
     >
-      {children}
+      <span className="ah-asset-mark">{mark}</span>
+      <span className="ah-asset-heading">
+        <span className="ah-asset-title">{title}</span>
+        <span className="ah-asset-time">{time(at)}</span>
+      </span>
+      {facts}
     </a>
+  );
+}
+
+function AssetRow({
+  item,
+  version,
+  controls,
+  onLocate,
+  closeForReply,
+}: {
+  item: AssetItem;
+  version?: number;
+  controls: AssetControls;
+  onLocate: (id: string) => void;
+  closeForReply?: () => void;
+}) {
+  const t = useText(conversationAssetsText);
+  const id = assetId(item);
+  const { title, created_at: at } =
+    item.kind === "view" ? item.view : item.offer;
+  const until = controls.until(item);
+  const facts =
+    item.kind === "view"
+      ? viewFacts(item.view)
+      : offerFacts(item.offer, item.state);
+  // Card facts end in the size. Keep it ahead of the facts that can truncate
+  // when the panel has to fit the row actions beside them.
+  const size = facts.pop();
+  return (
+    <div
+      className="ah-asset-line"
+      data-open={controls.openedId === id || undefined}
+    >
+      <RowLink
+        item={item}
+        controls={controls}
+        className={version ? "ah-asset-row ah-asset-row-older" : "ah-asset-row"}
+        testId={version ? "asset-open-older" : "asset-open"}
+        mark={
+          version ? (
+            <span className="ah-asset-version" title={t.version(version)}>
+              {version}
+            </span>
+          ) : (
+            <OfferMark
+              kind={
+                item.kind === "view"
+                  ? "view"
+                  : offerKind(item.offer, item.state)
+              }
+              size="s"
+            />
+          )
+        }
+        title={title}
+        at={at}
+        facts={
+          <span className="ah-asset-meta">
+            {until ? <OfferSeen until={until} /> : null}
+            <span className="ah-asset-size">{size}</span>
+            {!version && facts.length > 0 ? (
+              <span className="ah-asset-meta-detail">
+                {factSeparator()}
+                {facts.join(factSeparator())}
+              </span>
+            ) : null}
+          </span>
+        }
+      />
+      {item.kind === "view" || item.state.state === "ready" ? (
+        <span className="ah-asset-acts">
+          {controls.actions(item, title)}
+          <ControlButton
+            size="row"
+            variant="quiet"
+            className="ah-offer-ib"
+            data-testid="asset-locate"
+            aria-label={`${t.locate}: ${title}`}
+            title={t.locate}
+            onPress={() => onLocate(id)}
+          >
+            <Icon name="message" />
+          </ControlButton>
+          {closeForReply ? controls.reply?.(item, title, closeForReply) : null}
+        </span>
+      ) : null}
+    </div>
   );
 }
 
 function EntryRow({
   entry,
-  controls,
-  onLocate,
-}: {
+  ...rowProps
+}: Omit<Parameters<typeof AssetRow>[0], "item" | "version"> & {
   entry: AssetEntry;
-  controls: AssetControls;
-  onLocate: (id: string) => void;
 }) {
   const t = useText(conversationAssetsText);
   const [unfolded, setUnfolded] = useState(false);
-  const flag = (id: string) => ({
-    "data-open": controls.openedId === id || undefined,
-  });
-  const locate = (id: string, label: string) => (
-    <ControlButton
-      size="row"
-      variant="quiet"
-      className="ah-offer-ib"
-      data-testid="asset-locate"
-      aria-label={`${t.locate}: ${label}`}
-      title={t.locate}
-      onPress={() => onLocate(id)}
-    >
-      <Icon name="message" />
-    </ControlButton>
-  );
   if (entry.kind === "file") {
-    const item: AssetItem = {
-      kind: "file",
-      offer: entry.offer,
-      state: entry.state,
-    };
-    const id = entry.offer.offer_id;
-    const until = controls.until(item);
     return (
       <li
         className="ah-asset-entry"
         data-testid="asset-entry"
         data-kind="file"
-        data-id={id}
+        data-id={entry.offer.offer_id}
       >
-        <div className="ah-asset-line" {...flag(id)}>
-          <RowLink
-            item={item}
-            controls={controls}
-            className="ah-asset-row"
-            testId="asset-open"
-          >
-            <OfferMark kind={offerKind(entry.offer, entry.state)} size="s" />
-            <span className="ah-asset-text">
-              <span className="ah-asset-title">{entry.offer.title}</span>
-              <span className="ah-asset-meta">
-                {until ? <OfferSeen until={until} /> : null}
-                {offerFacts(entry.offer, entry.state).join(factSeparator())}
-                <span className="ah-asset-meta-time">{time(entry.at)}</span>
-              </span>
-            </span>
-            <span className="ah-asset-time">{time(entry.at)}</span>
-          </RowLink>
-          {entry.state.state === "ready" ? (
-            <span className="ah-asset-acts">
-              {controls.actions(item, entry.offer.title)}
-              {locate(id, entry.offer.title)}
-            </span>
-          ) : null}
-        </div>
+        <AssetRow
+          item={{ kind: "file", offer: entry.offer, state: entry.state }}
+          {...rowProps}
+        />
       </li>
     );
   }
   const [newest, ...older] = entry.versions;
-  const row = (view: ViewSummary, n?: number) => {
-    const item: AssetItem = { kind: "view", view };
-    const until = controls.until(item);
-    return (
-      <div className="ah-asset-line" {...flag(view.view_id)}>
-        <RowLink
-          item={item}
-          controls={controls}
-          className={n ? "ah-asset-row ah-asset-row-older" : "ah-asset-row"}
-          testId={n ? "asset-open-older" : "asset-open"}
-        >
-          {n ? (
-            <span className="ah-asset-version" title={t.version(n)}>
-              {n}
-            </span>
-          ) : (
-            <OfferMark kind="view" size="s" />
-          )}
-          <span className="ah-asset-text">
-            <span className="ah-asset-title">{view.title}</span>
-            {n ? (
-              <span className="ah-asset-meta ah-asset-meta-time">
-                {time(view.created_at)}
-              </span>
-            ) : (
-              <span className="ah-asset-meta">
-                {until ? <OfferSeen until={until} /> : null}
-                {viewFacts(view).join(factSeparator())}
-                <span className="ah-asset-meta-time">
-                  {time(view.created_at)}
-                </span>
-              </span>
-            )}
-          </span>
-          <span className="ah-asset-time">{time(view.created_at)}</span>
-        </RowLink>
-        <span className="ah-asset-acts">
-          {controls.actions(item, view.title)}
-          {locate(view.view_id, view.title)}
-        </span>
-      </div>
-    );
-  };
   return (
     <li
       className="ah-asset-entry"
@@ -285,7 +295,7 @@ function EntryRow({
       data-kind="view"
       data-id={newest.view_id}
     >
-      {row(newest)}
+      <AssetRow item={{ kind: "view", view: newest }} {...rowProps} />
       {older.length ? (
         <button
           type="button"
@@ -303,7 +313,13 @@ function EntryRow({
       {unfolded ? (
         <ul className="ah-asset-older" data-testid="asset-older">
           {older.map((v, i) => (
-            <li key={v.view_id}>{row(v, older.length - i)}</li>
+            <li key={v.view_id}>
+              <AssetRow
+                item={{ kind: "view", view: v }}
+                version={older.length - i}
+                {...rowProps}
+              />
+            </li>
           ))}
         </ul>
       ) : null}
@@ -464,6 +480,7 @@ export function ConversationAssets({
                   key={entry.key}
                   entry={entry}
                   controls={rowControls}
+                  closeForReply={() => setOpen(false)}
                   onLocate={(id) => {
                     if (locateCard(id)) setOpen(false);
                     else setNotice(t.notLoaded);

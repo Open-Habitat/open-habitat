@@ -236,8 +236,8 @@ it.each([
       const timestamps = page
         .getByTestId("assets-list")
         .querySelectorAll(`time[datetime="${dates[i]}"]`);
-      // Both file and view rows, including their touch-layout timestamps.
-      expect(timestamps).toHaveLength(4);
+      // One timestamp per row: a file and a view (or an older version).
+      expect(timestamps).toHaveLength(2);
       for (const timestamp of timestamps) {
         expect(timestamp.textContent).toBe(expected);
         expect(timestamp.getAttribute("title")).toBeTruthy();

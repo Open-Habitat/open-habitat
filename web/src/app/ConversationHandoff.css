@@ -75,16 +75,6 @@
   flex-basis: 100%;
   overflow-wrap: anywhere;
 }
-.ah-asset-origin {
-  padding: 8px 12px;
-}
-.ah-asset-origin > summary {
-  cursor: pointer;
-}
-.ah-asset-origin a {
-  display: inline-block;
-  margin-block: 6px;
-}
 /* After the press: the card keeps its height until the successor opens. */
 .ah-handoff-card[data-state="opening"] {
   box-sizing: border-box;

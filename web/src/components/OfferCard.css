@@ -281,6 +281,9 @@
   font-size: var(--ah-size-meta);
   white-space: nowrap;
 }
+.ah-view-offer-until-icon {
+  display: none;
+}
 .ah-offer-icons [data-testid="view-copy-link"].ah-button {
   width: 32px;
   padding: 0;

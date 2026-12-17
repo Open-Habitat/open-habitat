@@ -411,8 +411,9 @@ test("a folder opens its files beside and in a tab of its own, and the conversat
     "true",
   );
   await expect(card(page, single)).toHaveAttribute("data-open", "true");
-  // The row's icons cover its time under the pointer.
+  // The row's icons appear without hiding its timestamp.
   await singleRow.hover();
+  await expect(singleRow.locator("time")).toBeVisible();
   await expect(singleRow.locator(".ah-asset-acts")).toHaveCSS(
     "visibility",
     "visible",

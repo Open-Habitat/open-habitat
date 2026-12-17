@@ -541,6 +541,10 @@ export const parts: Record<CardId, Part> = {
   },
   V18: { kind: "list", sel: '[data-testid="asset-versions"]', opens: true },
   V19: { kind: "nav", sel: '[data-testid="asset-locate"]', opens: true },
+  V53: {
+    kind: "once",
+    sel: '[data-testid="offer-reply"], [data-testid="offer-row-reply"]',
+  },
   V20: { kind: "once", sel: '[data-testid="view-public"]' },
   V21: { kind: "menu", sel: '[data-testid="view-public-until"]', opens: true },
   V22: { kind: "once", sel: '[data-testid^="view-duration-"]' },

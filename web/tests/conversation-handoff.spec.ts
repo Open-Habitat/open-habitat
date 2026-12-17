@@ -200,12 +200,41 @@ for (const width of [1440, 390]) {
       "href",
       new RegExp(source),
     );
+    const newView = await page.request.get(
+      `/fixture/view?target=${encodeURIComponent(dest)}&native=1`,
+    );
+    expect(newView.ok()).toBe(true);
+    await expect(page.getByTestId("assets-chip")).toHaveAttribute(
+      "data-views",
+      "2",
+    );
     await page.getByTestId("assets-chip").click();
     const group = page.getByTestId("asset-origin");
     await expect(group).toBeVisible();
     await expect(group).not.toHaveAttribute("open", "");
     await group.locator("summary").click();
-    await expect(group.getByTestId("asset-open").first()).toBeVisible();
+    const earlierRow = group.getByTestId("asset-open").first();
+    const ownRow = page.getByTestId("assets-rows").getByTestId("asset-open");
+    const positions = async (row: typeof earlierRow) => {
+      await row.focus();
+      await expect(row).toHaveCSS("display", /^(flex|grid)$/);
+      await expect(row.locator("time")).toHaveCount(1);
+      const x = async (el: typeof row) => {
+        await expect(el).toBeVisible();
+        const box = await el.boundingBox();
+        if (!box) throw new Error("Asset has no layout");
+        return box.x;
+      };
+      return {
+        icon: await x(row.locator(".ah-offer-mark-s")),
+        title: await x(row.locator(".ah-asset-title")),
+        download: await x(row.locator("..").getByTestId("offer-download")),
+      };
+    };
+    const own = await positions(ownRow);
+    await expect(ownRow.locator("..").getByTestId("offer-reply")).toBeVisible();
+    expect(await positions(earlierRow)).toEqual(own);
+    await expect(group.getByTestId("offer-reply")).toHaveCount(0);
     await group
       .getByRole("link", { name: "Avaa keskustelu", exact: true })
       .click();

@@ -155,10 +155,12 @@ function DurationMenu({ visibility }: { visibility: ViewVisibility }) {
         className="ah-view-offer-until"
         data-testid="view-public-until"
         aria-label={txt.untilHint(formatUntil(until))}
+        title={txt.untilHint(formatUntil(until))}
         isDisabled={visibility.pending || visibility.unknown}
       >
-        {formatUntil(until)}
+        <span className="ah-view-offer-until-text">{formatUntil(until)}</span>
         <span aria-hidden="true" className="ah-menu-chevron" />
+        <Icon name="clock" className="ah-view-offer-until-icon" />
       </ControlButton>
       <Popover
         placement="bottom end"

@@ -1431,6 +1431,12 @@ const fi = {
       name: "Edellinen keskustelu",
       lead: "Avaa keskustelun, jossa agentti kirjoitti tämän jatkon aloitusviestin.",
     },
+    V53: {
+      name: "Vastaa",
+      lead: "Lisää näkymän tai tiedoston nimen lainaukseksi viestikenttään, jotta agentti tietää, mihin vastaat.",
+      know: "Luonnos säilyy. Mitään ei lähetetä ennen kuin lähetät viestin.",
+      try: "Lisää lainaus",
+    },
     V40: {
       name: "Salli",
       lead: "Antaa agentin tehdä kysytyn toimen.",
@@ -4248,6 +4254,12 @@ export const explainModeText = catalog(
       V52: {
         name: "Previous conversation",
         lead: "Opens the conversation where the agent wrote this opening message.",
+      },
+      V53: {
+        name: "Reply",
+        lead: "Quotes the view or file by name in the message field, so the agent knows what you're replying to.",
+        know: "Keeps your draft. Nothing is sent until you send the message.",
+        try: "Add quote",
       },
       V40: {
         name: "Allow",

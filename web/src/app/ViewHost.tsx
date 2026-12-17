@@ -1450,6 +1450,7 @@ export function useAssetsControl(
   workspace?: string,
 ): ReactNode {
   const controls = useContext(OfferContext);
+  const reply = useOfferReply();
   const list = useConversationOffers(conversationId);
   const earlier = useEarlierConversationOffers(ancestors);
   const offers = Array.isArray(list) ? list : [];
@@ -1514,6 +1515,20 @@ export function useAssetsControl(
       ) : (
         <FileActions item={item} controls={controls} label={label} />
       ),
+    reply: (item, label, closeList) => {
+      const offerId = assetId(item);
+      if (reply?.agent !== conversationId || !reply.can(offerId)) return null;
+      return (
+        <OfferReplyButton
+          title={label}
+          active={offerReplyActive(reply, offerId)}
+          onReply={() => {
+            closeList();
+            reply.reply({ offerId });
+          }}
+        />
+      );
+    },
   };
   return (
     <ConversationAssets
