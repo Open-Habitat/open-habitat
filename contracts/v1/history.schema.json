@@ -81,7 +81,7 @@
       }
     },
     "participantMessage": {
-      "description": "On an oh-participant-message entry of a shared conversation (ADR 0038 section 3): its author as the owner's daemon recorded them when it delivered the message, and text, the participant's own words without Habitat's opening lines. role is the role at delivery.",
+      "description": "On an oh-participant-message entry of a shared conversation: its author as the owner's daemon recorded them when it delivered the message, and text, the participant's own words without Habitat's opening lines. role is the role at delivery.",
       "type": "object",
       "additionalProperties": false,
       "required": ["message_id", "subject", "display_name", "role", "text"],

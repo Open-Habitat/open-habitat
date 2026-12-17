@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/conversation-members.schema.json",
   "title": "Other people in a person's conversation: the owner's membership record",
-  "description": "Root: the reply of GET and POST /api/v1/conversations/<id>/members (ADR 0038 section 7). The owner's daemon keeps the record; it alone decides who may read or write the conversation and in what role. People are named by provider subject and the display name the gateway shows, never by a Unix name. Behind the experimental feature `multiplayer`; with it off the route answers resource_not_found.",
+  "description": "Root: the reply of GET and POST /api/v1/conversations/<id>/members. The owner's daemon keeps the record; it alone decides who may read or write the conversation and in what role. People are named by provider subject and the display name the gateway shows, never by a Unix name. Behind the experimental feature `multiplayer`; with it off the route answers resource_not_found.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "agent_id", "generation", "members"],
@@ -102,7 +102,7 @@
       }
     },
     "release": {
-      "description": "The body of POST /api/v1/conversations/<id>/requests on the owner's daemon (ADR 0038 section 5): the owner's answer on a waiting request's card. allow_all (Salli kaikki) continues it with every tool, approve_each (Hyväksy yksitellen) asks the owner before each call, decline (Älä salli) writes a declining Habitat line and starts no run. request is the participant message's ID and subject its author; the companion checks against the branch that the request is still waiting.",
+      "description": "The body of POST /api/v1/conversations/<id>/requests on the owner's daemon: the owner's answer on a waiting request's card. allow_all (Salli kaikki) continues it with every tool, approve_each (Hyväksy yksitellen) asks the owner before each call, decline (Älä salli) writes a declining Habitat line and starts no run. request is the participant message's ID and subject its author; the companion checks against the branch that the request is still waiting.",
       "type": "object",
       "additionalProperties": false,
       "required": ["request", "subject", "action"],

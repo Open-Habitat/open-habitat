@@ -5,8 +5,16 @@ decision still waits for its code or for Jari's later review. Once the code
 carries it, the record goes to git history (`scripts/from-history.sh
 docs/decisions/adr-NNNN-*`) and the rules the code cannot show move into the
 nearest `AGENTS.md`. Numbers keep counting up across removed records, so
-`ADR 0019` in a comment always names one record. Open questions and
-implementation work belong in issues.
+`ADR 0019` in a comment always names one record. Multiplayer comments
+that cite ADR 0038 refer to the original design in git history:
+
+```sh
+scripts/from-history.sh docs/decisions/adr-0038-multiplayer-conversations.md
+```
+
+For current behavior, read the guest and membership routes in
+`internal/daemon/` and the conversation schemas in `contracts/v1/`. Open
+questions and implementation work belong in issues.
 
 | Record | Decision |
 |---|---|

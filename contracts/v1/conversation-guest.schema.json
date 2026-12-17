@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/conversation-guest.schema.json",
   "title": "Other people in a person's conversation: what a participant reads and does",
-  "description": "Root: the reply of GET /api/v1/shared/<share_id>/state (ADR 0038 sections 6 and 8), the facts a participant's view needs, reported by the owner's daemon so the browser infers none of them. The other participant operations are in $defs. Every operation is checked against the owner's membership record on the guest socket; anything it does not admit is resource_not_found. history and blocks/<entry_key>/<index> answer with history.schema.json's historyPage and blockChunk, without the owner's `!!` commands and process-run details; events is an SSE stream of event.schema.json frames of this conversation only, through the daemon's allowlist. The participant opens it at journal_cursor; frames of the owner's daemon that are not shown leave gaps in the sequence that say only that something else happened.",
+  "description": "Root: the reply of GET /api/v1/shared/<share_id>/state, the facts a participant's view needs, reported by the owner's daemon so the browser infers none of them. The other participant operations are in $defs. Every operation is checked against the owner's membership record on the guest socket; anything it does not admit is resource_not_found. history and blocks/<entry_key>/<index> answer with history.schema.json's historyPage and blockChunk, without the owner's `!!` commands and process-run details; events is an SSE stream of event.schema.json frames of this conversation only, through the daemon's allowlist. The participant opens it at journal_cursor; frames of the owner's daemon that are not shown leave gaps in the sequence that say only that something else happened.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "agent_id", "title", "workspace_name", "you", "run", "turn", "waiting_requests", "release", "pending_question", "held", "members", "present", "journal_cursor", "live_tail"],
@@ -101,7 +101,7 @@
     },
     "turnOrNull": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/turn" }] },
     "waitingRequests": {
-      "description": "A participant's message answered text-only that no release line or later owner message settled, oldest first (ADR 0038 section 5). request is the message's ID; entry_key is its history entry.",
+      "description": "A participant's message answered text-only that no release line or later owner message settled, oldest first. request is the message's ID; entry_key is its history entry.",
       "type": "array",
       "maxItems": 100000,
       "items": {

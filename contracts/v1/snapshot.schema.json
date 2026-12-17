@@ -735,7 +735,7 @@
           ]
         },
         "people": {
-          "description": "The other people of a conversation the owner shares (multiplayer, ADR 0038): its members in invitation order, with whether each is here now and typing (presence lives in the owner's daemon memory). Absent for a conversation nobody is invited to, an archived one, and while the feature is off. The owner's snapshot only: events members.changed and presence.changed keep it current, and no participant's read carries another conversation's people.",
+          "description": "The other people of a conversation the owner shares (multiplayer): its members in invitation order, with whether each is here now and typing (presence lives in the owner's daemon memory). Absent for a conversation nobody is invited to, an archived one, and while the feature is off. The owner's snapshot only: events members.changed and presence.changed keep it current, and no participant's read carries another conversation's people.",
           "type": "array",
           "minItems": 1,
           "maxItems": 16,
