@@ -48,3 +48,7 @@ Prototype round 3 done: design-system/prototypes/rounds/2026-12-17-kaytto-3-pkm9
 ### 2026-12-17T10:20:30Z · @conductor
 
 Round 3: Jari chose Tilaukset; round 4 riffs on provider rings with logos in the left sidebar (17.12.2026).
+
+### 2026-12-17T10:32:14Z · @agent
+
+Prototype round 4 done: design-system/prototypes/rounds/2026-12-17-kaytto-4-y3fprk/ (quota rings with provider logos in the left sidebar, plus the refined Tilaukset page). Directions Alhaalla (nested rings on the account row), Ylhäällä (tightest-window ring under the places, caption only when full/old/signed out) and Osiona (Tilaukset section with split ring and a short line). Recommendation Ylhäällä; details and questions in result.md.

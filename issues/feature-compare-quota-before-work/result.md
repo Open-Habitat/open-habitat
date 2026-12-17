@@ -239,3 +239,76 @@ under `/var/tmp/agent-scratch/kaytto-3-pkm959/` and expire with scratch.
    model picker also carry a mark?
 3. Is Habitat's own spend sum for an API key useful, or misleading when the
    key is used elsewhere too?
+
+# Prototype round 4: quota rings in the left sidebar
+
+Round: `design-system/prototypes/rounds/2026-12-17-kaytto-4-y3fprk/`.
+Built page (untracked): `design-system/prototypes/dist/2026-12-17-kaytto-4-y3fprk/offline.html`.
+Rebuild from `design-system/prototypes` with
+`node build-round.mjs rounds/2026-12-17-kaytto-4-y3fprk`.
+
+Jari chose Tilaukset for Settings › Käyttö in round 3 and asked for a ring
+per subscription in the left sidebar with the provider's logo in the middle.
+The sidebar is the production `WorkspaceRail` (wide, narrow and the phone
+drawer) with `NowSections`, workspace rows and the round 3 account menu.
+
+## Axis and directions
+
+The axis is **where the rings sit and what one ring shows when a
+subscription has two windows**. Shared by all three: the ring and logos
+(production `ProviderMark`; OpenCode Go has no logo in the product, so "Go"),
+the tooltip (every window with percentage and reset time, fetched time, age
+of old data), press opening Asetukset › Käyttö at that subscription's card,
+and the states: plenty, near the limit (Fable weekly 85 %), full (5-hour,
+opens 14.20), extra usage carrying, old data, signed out (ChatGPT), and no
+data (Google AI Ultra). Colour marks only the exception, and each state also
+has a shape: closed circle when full, faded arc and clock when old, dashed
+ring and "?" when unknown, dashed ring, grey logo and "!" when signed out,
+"+" when extra usage carries.
+
+| # | Direction | What it decides | When it wins | Its cost |
+| --- | --- | --- | --- | --- |
+| 1 | Alhaalla | Rings on the account row at the bottom; nested arcs, outer the week (or month if tighter), inner the 5-hour window. Narrow rail: a column above the avatar. | Zero extra height; both windows visible without hover. | Two thin arcs at 32 px have to be read up close, and the logo is smallest here. |
+| 2 | Ylhäällä | Rings under Etusivu and Hae; one arc, the tightest window. A caption under the ring only when something is off: "14.20" when full, "8.50" when old, "Kirjaudu", "lisä". Narrow rail: a column under the home icon. | One arc reads at a glance and the logo is largest; when it matters, the caption says when it opens. | Which window the arc is is only in the tooltip; the conversation list moves down one row. |
+| 3 | Osiona | A Tilaukset section under the workspaces: ring, name and a short line ("5 h 12 % · vk 22 %", "Täynnä, aukeaa klo 14.20", "Kirjaudu uudelleen"); split ring, left half 5 h, right half week. Narrow rail: rings only. | Numbers without hover, also on the phone where there is no hover. | Four rows of rail height, and the text duplicates what the page says. |
+
+The Käyttö page is round 3's Tilaukset, refined: the card head carries the
+same ring as the rail, the card the rail opened is highlighted and scrolled
+to, a signed-out card says so and offers "Kirjaudu uudelleen", each
+subscription card has "Sivupalkissa" to hide its ring, a line explains how to
+read the ring, and API keys say they have no ring because they have no
+windows.
+
+## Recommendation
+
+**Ylhäällä (2)**. A single arc with the logo is the ring Jari described and
+reads at a glance; the caption appears only when there is something to act
+on (when it opens, sign in again), and the tooltip and the page carry both
+windows. If moving the conversation list down a row is not wanted, the same
+single-arc ring with captions fits Alhaalla's place beside the account.
+
+## Host facts the view assumes
+
+As round 3, plus: the rail needs every subscription's windows, fetched-at
+and stale flag at all times, not only when the Käyttö page is open, so the
+host keeps the quota snapshot fresh (after each agent turn and at most every
+15 minutes while a browser is attached) and pushes it with the other rail
+state. Sign-in expiry has to be distinguishable from "no data".
+
+## Checks
+
+`check-round` passed: 192 captures, light and dark, 1440 and 390 px, every
+direction's interactions (scenarios, ring press from the wide rail, the
+narrow rail and the phone drawer, Päivitä, Kirjaudu uudelleen, the
+Sivupalkissa switch), clean console, no horizontal overflow. Tooltips and
+high contrast were captured separately and checked by eye. Screenshots are
+outside git under `/var/tmp/agent-scratch/kaytto-4-y3fprk/` and expire with
+scratch.
+
+## Questions for Jari
+
+1. Which placement, and which ring: nested, tightest, or split?
+2. Should Google AI Ultra, with no data before the limit, have a ring at all,
+   or only appear once it has hit a limit?
+3. Is the "Sivupalkissa" switch on the page worth having, or should every
+   subscription always show?
