@@ -60,3 +60,7 @@ Prototype round 1 is in result.md: three directions for the open-question list (
 ### 2026-12-17T09:57:17Z · @conductor
 
 Round 2: Jari prefers Sivupalkki, but on the right, in the side panel space next to the conversation where views and the editor open. Round 3 explores that (17.12.2026).
+
+### 2026-12-17T10:11:38Z · @agent
+
+Prototype round 3 is in result.md: the questions in the right-hand panel, three directions (Välilehti, Oletus, Kaistale) on what right the questions have to the panel. Recommendation Oletus, with Kaistale's line or a bar above the field as its phone form. Waiting for Jari: which direction, and whether the questions should open by themselves on the phone at all.

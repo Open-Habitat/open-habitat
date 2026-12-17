@@ -359,3 +359,50 @@ conductor conversation, and the phone with the keyboard up; (b) the agent's
 side: what shows when the agent replies but does not close a quoted question,
 or closes the wrong one, and how the person corrects it; or (c) the rail and
 next-waiting navigation across conversations that each hold questions?
+
+## Prototype round 3
+
+Round `design-system/prototypes/rounds/2026-12-17-avoimet-kysymykset-3-r8k2pv/`.
+Build it with `node design-system/prototypes/build-round.mjs rounds/2026-12-17-avoimet-kysymykset-3-r8k2pv`;
+the page is `design-system/prototypes/dist/2026-12-17-avoimet-kysymykset-3-r8k2pv/offline.html`
+(untracked). `check-round` passes for all three directions in Päivä and Yö at
+1440 and 390 px through the whole story (25–27 steps each); Korkea kontrasti
+is in the page's Teema menu and was checked by screenshot. Screenshots are not
+kept.
+
+Following the maintainer's feedback on round 2, the list lives in the
+right-hand panel beside the conversation, where views, files, the editor, the
+guide and the server browser open. The production panel holds one item at a
+time with its own header, a "Takaisin: …" row for the previous item, a
+per-conversation memory, and on the phone it covers the conversation with
+"Keskustelu" to return. The story is round 2's, plus a view opened into the
+panel, a worker's question arriving while the view is open, and two other
+conversations with open questions (one yes/no, one quoted answer).
+
+The axis is **what right the questions have to the panel**:
+
+| Direction | What it decides | Wins when | Costs |
+| --- | --- | --- | --- |
+| **Välilehti** | The questions are one panel item among the others. The person opens them (chip, or the reply's "Kysyi 4 asiaa"); with a view also open, tabs switch between them. A question behind the view only marks its tab; a blocking one turns it orange. "Tämä keskustelu / Kaikki" shows every conversation's open questions, a yes/no one answerable in place. | The panel stays the person's: nothing moves under them, and Kaikki is one place for everything waiting. | Nothing pulls the person to the questions except the rail and the chip; a new question behind a view is a dot. A tab row is new chrome for the panel. |
+| **Oletus** | The panel opens itself to the questions while the conversation is in Sinun vuorosi and nothing else is chosen. A view displaces them into the existing back row ("‹ Kysymykset · 4 auki", highlighted when a new one arrives); a blocking question takes the panel back. When nothing is open the panel returns to the view or closes. Other conversations are rows under "Muualla odottaa sinua". On the phone a bar above the field offers them instead of covering the conversation. | Opening a waiting conversation shows what it waits for without a click, which is the problem the issue started from. Reuses the panel's own back row. | The panel changes on its own; the person must learn that ✕ means "not in this conversation until something new". Wide screens only: on the phone it is a bar. |
+| **Kaistale** | One line at the top of the panel ("? 4 odottaa · Kirjoitetaanko…") stays above any view and unfolds over it into the list; without a view the panel is narrow and the list open. A blocking question's Kyllä/Ei is on the line itself; all set aside reads "2 sivussa · Palauta". On the phone the line stays at the top of the conversation even when the sheet is aside. | Questions and the view are visible at the same time; the line is always there and never displaces anything. | The unfolded list covers the view's top; one line shows one question, so the rest are a click away. |
+
+**Recommendation: Oletus, with Kaistale's line as its phone form.** The issue
+exists because a conductor conversation kept the person waiting without their
+noticing; Oletus is the only direction where entering such a conversation
+shows the open questions without another action, and it reuses the panel's
+existing back row instead of adding tabs or a new strip. On the phone,
+covering the conversation by itself is too much, so the bar above the field
+(or Kaistale's line under the header) is the honest form. Take Välilehti's
+"Kaikki" grouping into Oletus's "Muualla odottaa sinua" only if
+cross-conversation answering turns out to matter; otherwise the rail already
+says it.
+
+Host facts the view assumes beyond round 2: the browser needs each
+conversation's open-question count and texts (the rail has only row states
+today), a panel memory selection `{kind: "questions"}`, and, for Oletus, a
+per-conversation "closed here" mark cleared by a new question. Details are in
+the round's `NOTES.md`.
+
+**Question for Jari:** which direction, and should the questions open by
+themselves on the phone at all, or only on wide screens?
