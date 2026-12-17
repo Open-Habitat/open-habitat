@@ -76,3 +76,9 @@ Round 6: Jari chose Merkki, but the mark is too loud; round 7 riffs quieter mark
 ### 2026-12-17T11:59:48Z · @agent
 
 Round 7 (quieter pace mark): design-system/prototypes/rounds/2026-12-17-kaytto-7-k5vjtt/, built dist/2026-12-17-kaytto-7-k5vjtt/offline.html (untracked). Directions: Hiusviiva (1 px muted line overhanging the ring), Lovi (a gap cut through ring and bar), Piste (tiny dot outside the ring / under the bar, amber when far ahead), Sävy (track and arc change tone and weight at the elapsed position; ahead is a pale tail). New Näyte view shows every band in light, dark and high contrast. Recommendation: Lovi; far ahead stays carried by the amber arc and the item's sentence. Details and questions in result.md.
+
+## Decisions
+
+### 2026-12-17T12:13:03Z · @jari
+
+(via conductor) Round 7: Hiusviiva (1 px muted line overhanging the ring and the Tilaukset bar at the elapsed-time position; far ahead still shown by the arc colour and the second-row words). With rounds 5-6 (Kohdassa rings in the account menu's Käyttö item, Tilaukset card on Settings › Käyttö, Tahti seuraa) this completes the design. Before implementation: settle the provider terms noted on 16.12. (conductor commissions a focused research).
