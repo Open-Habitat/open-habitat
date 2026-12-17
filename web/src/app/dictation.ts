@@ -693,28 +693,6 @@ export class Dictation {
   }
 }
 
-const workletSource = `
-class OhPcm extends AudioWorkletProcessor {
-  constructor() { super(); this.parts = []; this.length = 0; }
-  process(inputs) {
-    const channel = inputs[0] && inputs[0][0];
-    if (channel) {
-      this.parts.push(new Float32Array(channel));
-      this.length += channel.length;
-      if (this.length >= sampleRate / 10) {
-        const out = new Float32Array(this.length);
-        let at = 0;
-        for (const p of this.parts) { out.set(p, at); at += p.length; }
-        this.port.postMessage(out, [out.buffer]);
-        this.parts = []; this.length = 0;
-      }
-    }
-    return true;
-  }
-}
-registerProcessor("oh-pcm", OhPcm);
-`;
-
 function toPcm(samples: Float32Array): [Int16Array, number] {
   const pcm = new Int16Array(samples.length);
   let sum = 0;
@@ -754,12 +732,8 @@ export class AudioInput {
   private worklet(context: AudioContext): Promise<void> {
     if (!context.audioWorklet) return Promise.resolve();
     if (!this.module) {
-      const url = URL.createObjectURL(
-        new Blob([workletSource], { type: "text/javascript" }),
-      );
-      const loading = context.audioWorklet
-        .addModule(url)
-        .finally(() => URL.revokeObjectURL(url));
+      // A file of the app's own: the script policy allows no blob scripts.
+      const loading = context.audioWorklet.addModule("/dictation-worklet.js");
       // A failed load is tried again by the next capture.
       loading.catch(() => {
         if (this.module === loading) this.module = null;

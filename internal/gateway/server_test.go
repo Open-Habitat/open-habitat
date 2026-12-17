@@ -101,7 +101,7 @@ func TestAuthenticatedFrameProtection(t *testing.T) {
 	denied := httptest.NewRecorder()
 	NewWithAuth("", a).ServeHTTP(denied, httptest.NewRequest("GET", "https://host.test/auth/session", nil))
 	const noFrames = "frame-ancestors 'none'; frame-src 'none'"
-	if denied.Code != 403 || denied.Header().Get("Content-Security-Policy") != noFrames || denied.Header().Get("X-Frame-Options") != "DENY" {
+	if denied.Code != 403 || !strings.HasSuffix(denied.Header().Get("Content-Security-Policy"), noFrames) || denied.Header().Get("X-Frame-Options") != "DENY" {
 		t.Fatal("Access denial missing protection")
 	}
 	a.access = nil
@@ -112,7 +112,7 @@ func TestAuthenticatedFrameProtection(t *testing.T) {
 	} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(tc.method, "https://host.test"+tc.path, nil))
-		if w.Header().Get("Content-Security-Policy") != noFrames || w.Header().Get("X-Frame-Options") != "DENY" {
+		if !strings.HasSuffix(w.Header().Get("Content-Security-Policy"), noFrames) || w.Header().Get("X-Frame-Options") != "DENY" {
 			t.Errorf("%s %s: missing protection (%d)", tc.method, tc.path, w.Code)
 		}
 	}
@@ -133,8 +133,66 @@ func TestAppFramePolicy(t *testing.T) {
 		a.cfg.ViewOrigin, a.cfg.EditorOrigin = tc.view, tc.editor
 		w := httptest.NewRecorder()
 		NewWithAuth(t.TempDir(), a).ServeHTTP(w, httptest.NewRequest("GET", "https://host.test/", nil))
-		if got := w.Header().Get("Content-Security-Policy"); got != tc.want || w.Header().Get("X-Frame-Options") != "DENY" {
+		if got := w.Header().Get("Content-Security-Policy"); !strings.HasSuffix(got, "; "+tc.want) || w.Header().Get("X-Frame-Options") != "DENY" {
 			t.Errorf("view %q editor %q: CSP %q, want %q", tc.view, tc.editor, got, tc.want)
 		}
+	}
+}
+
+// The app's script policy is the backstop for text an agent or a participant
+// wrote: nothing inline or foreign may run, whatever the rest of the page does.
+func TestAppScriptPolicy(t *testing.T) {
+	_, a, _, _, _ := fixture(t)
+	a.cfg.Origin = "https://app.example.org"
+	policy := a.appFramePolicy()
+	directives := map[string]string{}
+	for _, d := range strings.Split(policy, "; ") {
+		name, value, _ := strings.Cut(d, " ")
+		if _, dup := directives[name]; dup {
+			t.Errorf("directive %s repeated", name)
+		}
+		directives[name] = value
+	}
+	if directives["default-src"] != "'none'" || directives["object-src"] != "'none'" || directives["base-uri"] != "'none'" || directives["frame-ancestors"] != "'none'" {
+		t.Errorf("closed directives open: %q", policy)
+	}
+	for _, source := range strings.Fields(directives["script-src"]) {
+		switch source {
+		case "'self'", "'unsafe-eval'", "'wasm-unsafe-eval'":
+		default:
+			t.Errorf("script-src admits %s", source)
+		}
+	}
+	if !strings.Contains(directives["script-src"], "'self'") {
+		t.Errorf("script-src has no 'self': %q", policy)
+	}
+	if connect := directives["connect-src"]; !strings.Contains(connect, "wss://app.example.org") || strings.Contains(connect, "*") || strings.Contains(connect, "https:") {
+		t.Errorf("connect-src %q", connect)
+	}
+	if strings.Contains(policy, "http://") {
+		t.Errorf("plain HTTP source in %q", policy)
+	}
+}
+
+// Every host the gateway serves over TLS pins HTTPS, without covering
+// sibling names or asking for preload, and a response without TLS does not.
+func TestStrictTransportSecurity(t *testing.T) {
+	_, a, _, _, _ := fixture(t)
+	a.cfg.ViewOrigin, a.cfg.EditorOrigin = "https://oh-view-*.example.org", "https://oh-code-*.example.org"
+	h := NewWithAuth(t.TempDir(), a)
+	app := strings.TrimPrefix(a.cfg.Origin, "https://")
+	for _, host := range []string{app, "oh-code-" + strings.Repeat("a", 52) + ".example.org", "oh-view-" + strings.Repeat("b", 52) + ".example.org"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "https://"+host+"/missing", nil))
+		got := w.Header().Get("Strict-Transport-Security")
+		if got != "max-age=31536000" || strings.Contains(got, "includeSubDomains") || strings.Contains(got, "preload") {
+			t.Errorf("%s: HSTS %q (status %d)", host, got, w.Code)
+		}
+	}
+	plain := httptest.NewRequest("GET", "http://"+app+"/healthz", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, plain)
+	if got := w.Header().Get("Strict-Transport-Security"); got != "" {
+		t.Errorf("plain HTTP carries HSTS %q", got)
 	}
 }

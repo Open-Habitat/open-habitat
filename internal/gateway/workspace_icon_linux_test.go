@@ -37,7 +37,10 @@ func TestWorkspaceIconRelaysExactShapeAsInertImage(t *testing.T) {
 		if w.Code != 200 || w.Header().Get("Content-Type") != "image/svg+xml" || w.Header().Get("X-Content-Type-Options") != "nosniff" {
 			t.Fatalf("%s: %d %v", ok, w.Code, w.Header())
 		}
-		policies := strings.Join(w.Header().Values("Content-Security-Policy"), "\n")
+		// The app's own policy comes first and always names script-src; the
+		// image's added policy is the one that must run nothing.
+		all := w.Header().Values("Content-Security-Policy")
+		policies := all[len(all)-1]
 		if !strings.Contains(policies, "sandbox; default-src 'none'") || strings.Contains(policies, "script-src") {
 			t.Fatalf("%s: policy %q", ok, policies)
 		}

@@ -189,6 +189,7 @@ func (s *Server) routes() http.Handler {
 		viewLink := s.auth.viewHeaders(s.auth.accessIngress(http.HandlerFunc(s.auth.viewLinkHostServe)))
 		appHost := strings.TrimPrefix(s.auth.cfg.Origin, "https://")
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			strictTransport(w, r)
 			if r.Host == appHost || (r.Method == http.MethodGet || r.Method == http.MethodHead) && (r.URL.Path == "/healthz" || r.URL.Path == "/readyz") {
 				app.ServeHTTP(w, r)
 				return
@@ -211,7 +212,32 @@ func (s *Server) routes() http.Handler {
 	return frameProtection("frame-ancestors 'none'", mux)
 }
 
-// appFramePolicy keeps the app unframeable and lets it frame only the view
+// hstsValue is the one Strict-Transport-Security value every host the gateway
+// serves sends. A year is the usual floor for a host that is meant to stay on
+// HTTPS. It deliberately has no includeSubDomains: editor and view hosts are
+// separate names that each send their own header, and the app host may be the
+// apex of a domain whose other subdomains the operator serves some other way,
+// which a subdomain-wide pin would lock out of plain HTTP. It never has
+// preload: a browser vendor's list cannot be undone from here and needs an
+// operator's own decision about the whole domain.
+const hstsValue = "max-age=31536000"
+
+// strictTransport sets HSTS on a response served over TLS. A browser ignores
+// the header on plain HTTP and the gateway's own listener is TLS, so a request
+// without TLS state (a loopback probe) gets none.
+func strictTransport(w http.ResponseWriter, r *http.Request) {
+	if r.TLS != nil {
+		w.Header().Set("Strict-Transport-Security", hstsValue)
+	}
+}
+
+// Dictation streams microphone audio from the browser to the speech
+// provider's endpoints. These are the hosts internal/daemon's speech regions
+// name; the browser's connect-src has to list them for dictation to open.
+var dictationSockets = []string{"wss://stt-rt.soniox.com", "wss://stt-rt.eu.soniox.com"}
+
+// appFramePolicy is the app's content security policy. It keeps the app
+// unframeable and lets it frame only the view
 // and editor namespaces, so a view (or anything in the editor) cannot steer
 // its own frame inside the app's page to a foreign site. CSP wildcards cover
 // whole labels only, so a template such as oh-view-*.example.org widens to
@@ -235,7 +261,41 @@ func (a *Auth) appFramePolicy() string {
 	if len(sources) == 0 {
 		sources = []string{"'none'"}
 	}
-	return "frame-ancestors 'none'; frame-src " + strings.Join(sources, " ")
+	return a.appScriptPolicy() + "; frame-ancestors 'none'; frame-src " + strings.Join(sources, " ")
+}
+
+// appScriptPolicy is the app's fetch and script policy. The built app has no
+// inline script and no third-party script, so script-src is 'self': an
+// injected tag, attribute handler or javascript: URL does not run. Two
+// exceptions come from the bundle itself. 'unsafe-eval' is there because the
+// contract validators (Ajv) compile their checks with new Function; it lets
+// code built from a string run, but never lets an injected inline script or
+// foreign script load. 'wasm-unsafe-eval' lets the PDF viewer's decoders
+// compile. Styles keep 'unsafe-inline' because components set style
+// attributes and Mermaid builds a <style> element while measuring a diagram.
+// Images are the app's own, data/blob previews (a Mermaid diagram is shown as
+// a blob image, never inserted into the page) and GitHub avatars; sockets
+// reach only the app host (terminal) and the speech provider (dictation).
+// base-uri and object-src are closed, and a form can submit only to the app.
+func (a *Auth) appScriptPolicy() string {
+	connect := "'self'"
+	if host := strings.TrimPrefix(a.cfg.Origin, "https://"); host != "" {
+		// Not every browser counts wss on the same host as 'self'.
+		connect += " wss://" + host
+	}
+	for _, socket := range dictationSockets {
+		connect += " " + socket
+	}
+	return "default-src 'none'" +
+		"; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'" +
+		"; worker-src 'self'" +
+		"; style-src 'self' 'unsafe-inline'" +
+		"; img-src 'self' data: blob: https://avatars.githubusercontent.com" +
+		"; media-src 'self' blob: data:" +
+		"; font-src 'self' data:" +
+		"; connect-src " + connect +
+		"; manifest-src 'self'" +
+		"; object-src 'none'; base-uri 'none'; form-action 'self'"
 }
 
 func frameProtection(policy string, next http.Handler) http.Handler {

@@ -24,7 +24,16 @@ Browser-side hardening that the product does not do yet (checked on `main` 17.12
 
 ## Acceptance Criteria
 
-- [ ] HSTS on app, editor and view hosts (sensible max-age; documented interaction with custom ingress).
-- [ ] App CSP restricts script sources, or Mermaid renders in a sandboxed frame; nothing in the app breaks (full browser suite).
+- [x] HSTS on app, editor and view hosts (sensible max-age; documented interaction with custom ingress).
+- [x] App CSP restricts script sources, or Mermaid renders in a sandboxed frame; nothing in the app breaks (full browser suite).
 - [ ] View navigation and WebRTC restricted, covered by browser tests.
 - [ ] Administrator setting for code-server's gallery and extensions, documented.
+
+## Notes
+
+Points 1 and 2 are done (part A); points 3 and 4 are separate work, so the status stays `open`.
+
+- HSTS is `max-age=31536000` on every TLS response of the app, editor, view and public link hosts: no `includeSubDomains` (each host sends its own, and the app host may be the apex of a domain served otherwise) and no `preload`. Documented in `docs/operations.md`, "Browser transport and script policy".
+- The app CSP is `internal/gateway/server.go` `appScriptPolicy`. Mermaid needed no sandboxed frame: it is already shown as a blob `<img>`, never inserted into the page. What the built app really needs: `'unsafe-eval'` (the contract validators build their checks with `new Function` through Ajv), `'wasm-unsafe-eval'` (PDF decoders), `worker-src 'self'`, `style-src 'unsafe-inline'` (style attributes, Mermaid's measuring `<style>`), GitHub's avatar host for images, the speech provider's two WebSocket hosts and the app host's `wss:` for the terminal. The dictation worklet was a blob script and is now `/dictation-worklet.js`, so `script-src` has no `blob:`.
+- Left open: dropping `'unsafe-eval'` needs the contract validators precompiled at build time (Ajv standalone) instead of compiled in the browser. That is the one weakening left in the script policy.
+- Evidence: `web/tests/app-script-policy.spec.ts` (real gateway and built bundle: headers, no violation from the app itself, injected inline script, handler and `javascript:` URL do not run), Go tests in `internal/gateway/server_test.go`, the whole browser suite once. Three unrelated cases failed in it (`attention-sound` strip layout, `settings-search` index row `reply-display-hint`, `site-ai-key` option count 13 against 12); the first fails identically without this change.
