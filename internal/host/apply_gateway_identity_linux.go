@@ -37,7 +37,9 @@ func gatewayNSSSafe(s Site, fresh bool, db string, b []byte) error {
 				}
 			}
 			for _, member := range strings.Split(f[3], ",") {
-				if member == gatewayAccount {
+				// The one group the gateway belongs to: iron's own, whose only
+				// member is the gateway (how it files keys in iron's state).
+				if member == gatewayAccount && !(f[0] == ironAccount && f[3] == gatewayAccount) {
 					return ErrImmutable
 				}
 			}

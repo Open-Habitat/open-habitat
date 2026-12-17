@@ -91,7 +91,7 @@ PY
   refused_for 'packaged template contains noncanonical bytes' "$tmp/$mode/err"
 done
 # Re-signed malicious inventories and continuation lines must also fail.
-for mode in secrets-mode secrets-runtime-wide secrets-group secrets-tcp secrets-unchecked secrets-route secrets-user secrets-home secrets-group-added storage-rate-limited binding-rate-limited binding-default-deps binding-cached binding-skipped binding-unordered binding-before-broker broker-simple storage-cached storage-skipped storage-private storage-unguarded extra-file omitted-manifest broker-continuation broker-prestart broker-failure-action proc-visible proc-private proc-exempt proc-members proc-unordered agent-mode agent-route agent-unordered guest-mode guest-group guest-route guest-unordered tmp-shared tmp-public tmp-unaged; do
+for mode in secrets-mode secrets-runtime-wide secrets-group secrets-tcp secrets-unchecked secrets-route secrets-user secrets-home secrets-group-added storage-rate-limited binding-rate-limited binding-default-deps binding-cached binding-skipped binding-unordered binding-before-broker broker-simple storage-cached storage-skipped storage-private storage-unguarded extra-file omitted-manifest broker-continuation broker-prestart broker-failure-action proc-visible proc-private proc-exempt proc-members proc-unordered agent-mode agent-route agent-unordered guest-mode guest-group guest-route guest-unordered tmp-shared tmp-public tmp-unaged iron-gateway-account iron-unix iron-gateway-state; do
   mkdir -p "$tmp/$mode/stage"
   tar --same-permissions -xzf "$archive" -C "$tmp/$mode/stage"
   root=$(find "$tmp/$mode/stage" -mindepth 1 -maxdepth 1 -type d)
@@ -130,6 +130,9 @@ for mode in secrets-mode secrets-runtime-wide secrets-group secrets-tcp secrets-
     proc-visible) sed -i 's/hidepid=invisible/hidepid=0/' "$root/systemd/open-habitat-proc.service" ;;
     proc-private) printf 'PrivateMounts=yes\n' >> "$root/systemd/open-habitat-proc.service" ;;
     proc-exempt) sed -i 's/SupplementaryGroups=open-habitat-proc/SupplementaryGroups=open-habitat-gateway/' "$root/systemd/polkit.service.d/open-habitat-proc.conf" ;;
+    iron-gateway-account) sed -i 's/^User=open-habitat-iron$/User=open-habitat-gateway/' "$root/systemd/open-habitat-iron.service" ;;
+    iron-unix) sed -i 's/^RestrictAddressFamilies=AF_INET AF_INET6$/RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6/' "$root/systemd/open-habitat-iron.service" ;;
+    iron-gateway-state) sed -i 's/^StateDirectory=open-habitat-iron$/StateDirectory=open-habitat-gateway/' "$root/systemd/open-habitat-iron.service" ;;
     proc-members) printf 'm open-habitat-gateway open-habitat-proc\n' >> "$root/sysusers.d/open-habitat.conf" ;;
     proc-unordered) sed -i 's/Requires=open-habitat-proc.service /Requires=/' "$root/systemd/open-habitat-daemon@.service" ;;
     extra-file) printf 'unlisted\n' > "$root/systemd/rogue.service" ;;

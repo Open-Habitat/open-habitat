@@ -1,6 +1,8 @@
 [Unit]
 Description=Open Habitat gateway
-After=open-habitat-storage.service open-habitat-proc.service network-online.target open-habitat-revoke.socket
+# After iron, so that its state directory exists when this unit's ReadWritePaths
+# are bound: a path made later would stay read-only to the gateway until its restart.
+After=open-habitat-storage.service open-habitat-proc.service network-online.target open-habitat-revoke.socket open-habitat-iron.service
 Requires=open-habitat-storage.service open-habitat-proc.service open-habitat-revoke.socket
 
 [Service]
@@ -17,6 +19,9 @@ StateDirectory=open-habitat-gateway
 StateDirectoryMode=0700
 RuntimeDirectory=open-habitat-multiplayer
 RuntimeDirectoryMode=0755
+# Files keys in iron's own state directory through iron's group.
+SupplementaryGroups=open-habitat-iron
+ReadWritePaths=-/var/lib/open-habitat-iron
 Restart=on-failure
 
 [Install]

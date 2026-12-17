@@ -93,12 +93,13 @@ func TestAwaitListenersWaitsForIronAndGivesUp(t *testing.T) {
 
 func TestPrepareDoesNotPublishAddresses(t *testing.T) {
 	dir := Dir(t.TempDir() + "/iron")
-	if err := writeFile(dir.listen(), []byte(`{"tunnel":"127.0.0.1:9","management":"127.0.0.1:8"}`)); err != nil {
+	must(t, os.MkdirAll(string(dir), 0770))
+	if err := dir.writeFile(dir.listen(), []byte(`{"tunnel":"127.0.0.1:9","management":"127.0.0.1:8"}`)); err != nil {
 		t.Fatal(err)
 	}
 	_, addrs, err := Prepare(context.Background(), dir, func(_ context.Context, out string) error {
-		must(t, writeFile(dir.caCert(), []byte("c")))
-		return writeFile(dir.caKey(), []byte("k"))
+		must(t, dir.writeFile(dir.caCert(), []byte("c")))
+		return dir.writeFile(dir.caKey(), []byte("k"))
 	})
 	if err != nil || addrs.Tunnel == "" || addrs.Management == "" {
 		t.Fatal(addrs, err)

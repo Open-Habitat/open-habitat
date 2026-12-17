@@ -56,7 +56,7 @@ func internetCert(t *testing.T) ([]byte, tls.Certificate) {
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
 }
 
-type seen struct{ host, token, apiKey, authorization, google string }
+type seen struct{ host, token, apiKey, authorization, google, server string }
 
 // A synthetic internet: one TLS server standing for every host, recording the
 // search header each request carried, reached by iron through a CONNECT
@@ -84,21 +84,32 @@ func newInternet(t *testing.T) *internet {
 func newInternetWithReply(t *testing.T, reply http.HandlerFunc) *internet {
 	t.Helper()
 	n := &internet{}
-	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		n.mu.Lock()
-		n.got = append(n.got, seen{r.Host, r.Header.Get(SearchHeader), r.Header.Get("X-Api-Key"), r.Header.Get("Authorization"), r.Header.Get("X-Goog-Api-Key")})
-		n.mu.Unlock()
-		reply(w, r)
-	}))
 	certPEM, cert := internetCert(t)
-	upstream.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
-	upstream.StartTLS()
-	t.Cleanup(upstream.Close)
+	// Two servers behind the forwarder: "other.example" resolves to the
+	// second and every other name to the first, so a request that matches
+	// one host and is dialled to another shows which server received it.
+	start := func(server string) *httptest.Server {
+		s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			n.mu.Lock()
+			n.got = append(n.got, seen{host: r.Host, token: r.Header.Get(SearchHeader), apiKey: r.Header.Get("X-Api-Key"), authorization: r.Header.Get("Authorization"), google: r.Header.Get("X-Goog-Api-Key"), server: server})
+			n.mu.Unlock()
+			reply(w, r)
+		}))
+		s.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
+		s.StartTLS()
+		t.Cleanup(s.Close)
+		return s
+	}
+	upstream, second := start("main"), start("second")
 	n.caPEM = filepath.Join(t.TempDir(), "internet-ca.pem")
 	must(t, os.WriteFile(n.caPEM, certPEM, 0600))
 	fwd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodConnect {
-			dst, err := net.Dial("tcp", strings.TrimPrefix(upstream.URL, "https://"))
+			target := upstream
+			if host, _, _ := net.SplitHostPort(r.Host); host == "other.example" {
+				target = second
+			}
+			dst, err := net.Dial("tcp", strings.TrimPrefix(target.URL, "https://"))
 			if err != nil {
 				http.Error(w, err.Error(), 502)
 				return
@@ -236,6 +247,60 @@ func TestRealIronSlackReadAndCutoff(t *testing.T) {
 	}
 }
 
+// A request whose CONNECT target and inner Host header differ is refused by
+// the pinned iron before anything is dialled, whichever of the two names the
+// provider: the key never reaches a server, the provider's or any other.
+func TestRealIronRefusesConnectTargetAndHostThatDiffer(t *testing.T) {
+	n := newInternet(t)
+	_, store, run := startIron(t, n)
+	ctx := context.Background()
+	alice, err := store.Token(ctx, subjAlice)
+	must(t, err)
+	must(t, store.SetOwn(ctx, subjAlice, Search, "ALICE-REAL-KEY-0123456789"))
+	for name, c := range map[string]struct{ connect, host string }{
+		"tunnel to another host, provider Host": {"https://other.example/x", SearchHost},
+		"tunnel to the provider, another Host":  {"https://" + SearchHost + "/x", "other.example"},
+		"neither names the provider":            {"https://other.example/x", "slack.com"},
+	} {
+		if status := hostRequest(t, run, c.connect, c.host, SearchHeader, alice); status != http.StatusBadRequest {
+			t.Fatalf("%s: answered %d, want 400", name, status)
+		}
+		if g := n.take(); len(g) != 0 {
+			t.Fatalf("%s: a server received %+v", name, g)
+		}
+	}
+	// The matching request still works, and the provider's server receives it.
+	search(t, run, "https://"+SearchHost+"/x", alice)
+	if g := n.take(); len(g) != 1 || g[0].token != "ALICE-REAL-KEY-0123456789" || g[0].server != "main" {
+		t.Fatalf("a matching request was not swapped and delivered: %+v", g)
+	}
+	search(t, run, "https://other.example/x", alice)
+	if g := n.take(); len(g) != 1 || g[0].token != alice || g[0].server != "second" {
+		t.Fatalf("another host's request was not delivered to its own server: %+v", g)
+	}
+}
+
+// hostRequest is request with its own Host header, which differs from the host
+// the client asks the tunnel to connect to; it returns the status iron gave.
+func hostRequest(t *testing.T, run, target, host, header, value string) int {
+	t.Helper()
+	proxy, err := os.ReadFile(filepath.Join(run, "proxy"))
+	must(t, err)
+	ca, err := os.ReadFile(filepath.Join(run, "ca.crt"))
+	must(t, err)
+	pool := x509.NewCertPool()
+	pool.AppendCertsFromPEM(ca)
+	u, _ := url.Parse("http://" + strings.TrimSpace(string(proxy)))
+	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(u), TLSClientConfig: &tls.Config{RootCAs: pool}}}
+	req, _ := http.NewRequest("GET", target, nil)
+	req.Host = host
+	req.Header.Set(header, value)
+	res, err := client.Do(req)
+	must(t, err)
+	res.Body.Close()
+	return res.StatusCode
+}
+
 func search(t *testing.T, run, target, token string) {
 	t.Helper()
 	request(t, run, target, SearchHeader, token)
@@ -370,13 +435,13 @@ func TestRealIronSwapsModelKeysPerProviderHostAndHeader(t *testing.T) {
 	// loader, including an old rule between writing and reloading.
 	const cn = "sk-synthetic-china-moonshot-key"
 	const global = "sk-synthetic-global-moonshot-key"
-	must(t, writeFile(dir.SiteAIPath(), []byte(`{"version":2,"provider":"moonshotai-cn","key_moonshotai-cn":"`+cn+`"}`)))
+	must(t, dir.writeFile(dir.SiteAIPath(), []byte(`{"version":2,"provider":"moonshotai-cn","key_moonshotai-cn":"`+cn+`"}`)))
 	must(t, store.Apply(ctx))
 	request(t, run, "https://api.moonshot.cn/v1/chat/completions", "Authorization", "Bearer "+alice)
 	if g := n.take(); len(g) != 1 || g[0].authorization != "Bearer "+cn {
 		t.Fatal("the regional site key did not reach its own host")
 	}
-	must(t, writeFile(dir.SiteAIPath(), []byte(`{"version":2,"provider":"moonshotai","key_moonshotai":"`+global+`"}`)))
+	must(t, dir.writeFile(dir.SiteAIPath(), []byte(`{"version":2,"provider":"moonshotai","key_moonshotai":"`+global+`"}`)))
 	request(t, run, "https://api.moonshot.cn/v1/chat/completions", "Authorization", "Bearer "+alice)
 	if g := n.take(); len(g) != 1 || g[0].authorization == "Bearer "+global {
 		t.Fatal("an old binding used the other route's key")

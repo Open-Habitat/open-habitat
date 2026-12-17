@@ -31,7 +31,7 @@ func Run(stateDir, runDir, iron string) error {
 	}
 	first := func(list string) string { v, _, _ := strings.Cut(list, ":"); return v }
 	if stateDir == "" {
-		stateDir = filepath.Join(first(os.Getenv("STATE_DIRECTORY")), "iron")
+		stateDir = first(os.Getenv("STATE_DIRECTORY"))
 	}
 	if runDir == "" {
 		runDir = first(os.Getenv("RUNTIME_DIRECTORY"))
@@ -43,7 +43,7 @@ func Run(stateDir, runDir, iron string) error {
 		}
 		iron = filepath.Join(filepath.Dir(self), "iron-proxy")
 	}
-	if !filepath.IsAbs(stateDir) || !filepath.IsAbs(runDir) || !filepath.IsAbs(iron) || filepath.Base(stateDir) != "iron" {
+	if !filepath.IsAbs(stateDir) || !filepath.IsAbs(runDir) || !filepath.IsAbs(iron) {
 		return errors.New("iron paths must be absolute")
 	}
 	dir := Dir(stateDir)
@@ -94,7 +94,7 @@ func Run(stateDir, runDir, iron string) error {
 		return fail(fmt.Errorf("iron listeners not verified: %w", err))
 	}
 	l, _ := json.Marshal(addrs)
-	if err = writeFile(dir.listen(), l); err != nil {
+	if err = dir.writeFile(dir.listen(), l); err != nil {
 		return fail(err)
 	}
 	if err = Publish(dir, runDir); err != nil {

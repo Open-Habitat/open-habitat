@@ -122,6 +122,17 @@ func (a *Auth) searchKeyFile() string {
 	return filepath.Join(filepath.Dir(a.siteKeyFile), "site-search-key.json")
 }
 
+// ironStateDir is iron's state directory for the gateway state directory state.
+// The installed gateway reaches iron's own account's directory through the
+// group they share; a gateway running elsewhere (tests, lab) keeps iron's
+// state beside its own.
+func ironStateDir(state string) string {
+	if state == StateDir {
+		return ironproxy.StateDirectory
+	}
+	return filepath.Join(state, "iron")
+}
+
 // loadSiteSearchKey reads the key once at startup. A file that is not the
 // gateway's private record fails startup closed, like the other site keys.
 func (a *Auth) loadSiteSearchKey() error {
@@ -129,7 +140,8 @@ func (a *Auth) loadSiteSearchKey() error {
 	if a.webSearch.file == "" {
 		return nil
 	}
-	a.webSearch.iron = ironproxy.NewStore(filepath.Join(filepath.Dir(a.webSearch.file), "iron"))
+	state := filepath.Dir(a.webSearch.file)
+	a.webSearch.iron = ironproxy.NewMirroringStore(ironStateDir(state), state)
 	f, e := os.Open(a.webSearch.file)
 	if os.IsNotExist(e) {
 		return nil

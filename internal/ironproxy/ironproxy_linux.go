@@ -6,8 +6,9 @@
 // to ask the running iron to reload; `open-habitat iron exec` (Run) prepares
 // the state directory and starts the pinned upstream iron-proxy.
 //
-// The real key is only ever in files under the state directory, which only the
-// service account can read (and the gateway's own site key records beside it).
+// The real key is only ever in files under the state directory, which belongs
+// to iron's own account and is shared with the gateway alone through a group
+// (the gateway files keys there and cannot be reached from there).
 // A person holds one proxy token, which iron swaps for that person's key of a
 // service on requests to that service's own host over TLS and which means
 // nothing anywhere else. Nothing here defends against a hostile agent:
@@ -32,6 +33,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
@@ -82,12 +85,19 @@ const (
 	RunDirectory = "/run/open-habitat-iron"
 
 	// The gateway's records of the site's search key and of the site AI key,
-	// which iron reads directly (their `key` field) so each key has one copy.
+	// which the gateway copies into iron's state; iron reads the copies (their
+	// `key` field).
 	siteKeyRecord   = "site-search-key.json"
 	siteAIKeyRecord = "site-ai-key.json"
 )
 
-// Paths of one state directory. Every file is 0600 in a 0700 directory.
+// StateDirectory is iron's own state directory, owned by iron's account
+// (systemd StateDirectory open-habitat-iron). Its group is the gateway's way
+// in: the directory is setgid, so what the gateway files there stays readable
+// by iron. Iron's account has no access to the gateway's state.
+const StateDirectory = "/var/lib/open-habitat-iron"
+
+// Paths of one state directory. Every file is 0660 in a 02770 directory.
 func (d Dir) caCert() string    { return filepath.Join(string(d), "ca.crt") }
 func (d Dir) caKey() string     { return filepath.Join(string(d), "ca.key") }
 func (d Dir) config() string    { return filepath.Join(string(d), "config.yaml") }
@@ -102,15 +112,15 @@ func (d Dir) own(svc Service, who string) string {
 	return filepath.Join(string(d), "keys", "own-"+svc.Name+"-"+strings.ReplaceAll(who, ":", "_"))
 }
 
-// Dir is iron's state directory, a subdirectory of the gateway's own.
+// Dir is iron's state directory.
 type Dir string
 
-// SitePath is where the gateway keeps the site's search key record, beside
-// the state directory.
-func (d Dir) SitePath() string { return filepath.Join(filepath.Dir(string(d)), siteKeyRecord) }
+// SitePath is iron's copy of the gateway's site search key record. The gateway
+// keeps its own record in its own state and copies it here at every Apply.
+func (d Dir) SitePath() string { return filepath.Join(string(d), siteKeyRecord) }
 
-// SiteAIPath is where the gateway keeps the site AI key record (ADR 0030).
-func (d Dir) SiteAIPath() string { return filepath.Join(filepath.Dir(string(d)), siteAIKeyRecord) }
+// SiteAIPath is iron's copy of the gateway's site AI key record (ADR 0030).
+func (d Dir) SiteAIPath() string { return filepath.Join(string(d), siteAIKeyRecord) }
 
 type listenAddrs struct {
 	Tunnel     string `json:"tunnel"`
@@ -119,7 +129,7 @@ type listenAddrs struct {
 
 func (d Dir) listenAddrs() (listenAddrs, error) {
 	var a listenAddrs
-	b, err := os.ReadFile(d.listen())
+	b, err := d.readFile(d.listen())
 	if err != nil {
 		return a, err
 	}
@@ -169,7 +179,7 @@ func (d Dir) render(addrs listenAddrs) ([]byte, error) {
 		for _, svc := range Services {
 			source := ""
 			switch {
-			case exists(d.own(svc, u)):
+			case d.exists(d.own(svc, u)):
 				source = fmt.Sprintf("{type: file, path: %s}", q(d.own(svc, u)))
 			default:
 				field := d.siteField(svc)
@@ -207,7 +217,7 @@ func (d Dir) siteField(svc Service) string {
 	if svc != Search && !providerregistry.SiteKeyRoute(svc.Name) {
 		return ""
 	}
-	b, err := os.ReadFile(d.sitePath(svc))
+	b, err := d.readFile(d.sitePath(svc))
 	if err != nil {
 		return ""
 	}
@@ -241,14 +251,141 @@ func (d Dir) siteField(svc Service) string {
 	return field
 }
 
-func exists(path string) bool {
-	st, err := os.Lstat(path)
+// rel is path relative to the state directory, which it must be inside.
+func (d Dir) rel(path string) (string, error) {
+	rel, err := filepath.Rel(string(d), path)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, "../") {
+		return "", errors.New("path outside the state directory")
+	}
+	return rel, nil
+}
+
+// open opens a file (or, with wantDir, a directory) below the state directory
+// without following a symlink anywhere below it, one component at a time with
+// O_NOFOLLOW (openat2 is not available under iron's own unit, whose
+// RestrictSUIDSGID filter disables it). Iron's account can write this
+// directory, and the gateway, which reads and writes in it, has authority
+// iron's account lacks: a path iron replaced with a link to something only the
+// gateway can reach must not be read, written or removed through that link.
+// Files are opened non-blocking, so a pipe iron planted cannot hold a caller.
+func (d Dir) open(path string, wantDir bool) (*os.File, error) {
+	rel, err := d.rel(path)
+	if err != nil {
+		return nil, err
+	}
+	fd, err := unix.Open(string(d), unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	parts := strings.Split(rel, "/")
+	for i, part := range parts {
+		if part == "" || part == "." || part == ".." {
+			unix.Close(fd)
+			return nil, errors.New("path outside the state directory")
+		}
+		flags := unix.O_RDONLY | unix.O_NOFOLLOW | unix.O_CLOEXEC | unix.O_NONBLOCK
+		if i < len(parts)-1 || wantDir {
+			flags |= unix.O_DIRECTORY
+		}
+		next, err := unix.Openat(fd, part, flags, 0)
+		unix.Close(fd)
+		if err != nil {
+			return nil, err
+		}
+		fd = next
+	}
+	return os.NewFile(uintptr(fd), path), nil
+}
+
+// maxStateFile bounds what is read from a file iron's account can write.
+const maxStateFile = 4 << 20
+
+// readFile reads a regular file below the state directory (see open).
+func (d Dir) readFile(path string) ([]byte, error) {
+	f, err := d.open(path, false)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() {
+		return nil, errors.New("state file is not a regular file")
+	}
+	b, err := io.ReadAll(io.LimitReader(f, maxStateFile+1))
+	if err == nil && len(b) > maxStateFile {
+		err = errors.New("state file too large")
+	}
+	return b, err
+}
+
+// readDir lists a directory below the state directory (see open).
+func (d Dir) readDir(path string) ([]os.DirEntry, error) {
+	f, err := d.open(path, true)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return f.ReadDir(-1)
+}
+
+// syncDir flushes a directory below the state directory.
+func (d Dir) syncDir(path string) error {
+	f, err := d.open(path, true)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return f.Sync()
+}
+
+// exists reports whether path below the state directory is a regular file.
+func (d Dir) exists(path string) bool {
+	f, err := d.open(path, false)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	st, err := f.Stat()
 	return err == nil && st.Mode().IsRegular()
+}
+
+// validMgmtToken is the token Prepare makes: 32 random bytes in hex.
+func validMgmtToken(t string) bool {
+	b, err := hex.DecodeString(t)
+	return err == nil && len(b) == 32 && len(t) == 64
+}
+
+// remove removes a file below the state directory, as Root.Remove does: a link
+// in the path cannot lead outside the directory.
+func (d Dir) remove(path string) error {
+	rel, err := d.rel(path)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(string(d))
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return root.Remove(rel)
+}
+
+// removeAll removes path and what it holds below the state directory.
+func (d Dir) removeAll(path string) error {
+	rel, err := d.rel(path)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(string(d))
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return root.RemoveAll(rel)
 }
 
 func (d Dir) readTokens() (map[string]string, error) {
 	tokens := map[string]string{}
-	b, err := os.ReadFile(d.tokens())
+	b, err := d.readFile(d.tokens())
 	if errors.Is(err, os.ErrNotExist) {
 		return tokens, nil
 	}
@@ -271,20 +408,57 @@ func (d Dir) writeTokens(tokens map[string]string) error {
 	if err != nil {
 		return err
 	}
-	return writeFile(d.tokens(), b)
+	return d.writeFile(d.tokens(), b)
 }
 
-// writeFile replaces path atomically, readable by the service account only.
-func writeFile(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-")
+// stateFileMode and stateDirMode are what the gateway and iron share: both
+// accounts are in the state directory's group and nothing else is.
+const (
+	stateFileMode = 0660
+	stateDirMode  = 0770 | os.ModeSetgid
+)
+
+// writeFile replaces path (below the state directory) atomically, readable by
+// iron's account and the gateway's alone. Every directory it makes is
+// group-writable and setgid whatever the process umask, so what the gateway
+// files in it stays readable by iron; only the gateway makes directories, as
+// iron's unit may not set a setgid bit. Nothing is reached through a link:
+// the work is done in a Root on the state directory.
+func (d Dir) writeFile(path string, data []byte) error {
+	rel, err := d.rel(path)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
-	if err = f.Chmod(0600); err == nil {
+	root, err := os.OpenRoot(string(d))
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	parts := strings.Split(rel, "/")
+	for i := 1; i < len(parts); i++ {
+		dir := strings.Join(parts[:i], "/")
+		err := root.Mkdir(dir, 0700)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err = root.Chmod(dir, stateDirMode); err != nil {
+			return err
+		}
+	}
+	var tmp [8]byte
+	if _, err = rand.Read(tmp[:]); err != nil {
+		return err
+	}
+	name := filepath.Join(filepath.Dir(rel), ".tmp-"+hex.EncodeToString(tmp[:]))
+	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	defer root.Remove(name)
+	if err = f.Chmod(stateFileMode); err == nil {
 		_, err = f.Write(data)
 	}
 	if err == nil {
@@ -296,7 +470,7 @@ func writeFile(path string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), path)
+	return root.Rename(name, rel)
 }
 
 // NewToken is a random proxy token: 192 bits, accepted wherever a search key
@@ -315,14 +489,59 @@ func IsToken(key string) bool { return strings.HasPrefix(key, TokenPrefix) }
 // Store is the gateway's side: it changes the state directory and asks the
 // running iron to reload. One lock orders every change.
 type Store struct {
-	dir    Dir
-	mu     sync.Mutex
-	client *http.Client
+	dir Dir
+	// records is the gateway's own state directory when the store mirrors the
+	// site key records from it into dir; "" when there is nothing to copy.
+	records string
+	mu      sync.Mutex
+	client  *http.Client
 }
 
 // NewStore returns the store of one state directory.
 func NewStore(dir string) *Store {
 	return &Store{dir: Dir(dir), client: &http.Client{Timeout: 10 * time.Second}}
+}
+
+// NewMirroringStore is NewStore for the gateway: iron cannot read the
+// gateway's state, so every Apply copies the site key records from records (the
+// gateway's state directory) into iron's, and removes the copy of one the
+// gateway no longer has.
+func NewMirroringStore(dir, records string) *Store {
+	s := NewStore(dir)
+	s.records = records
+	return s
+}
+
+// mirror makes iron's copies of the site key records the gateway's.
+func (s *Store) mirror() error {
+	if s.records == "" {
+		return nil
+	}
+	for _, name := range []string{siteKeyRecord, siteAIKeyRecord} {
+		b, err := os.ReadFile(filepath.Join(s.records, name))
+		switch {
+		case err == nil:
+			err = s.dir.writeFile(filepath.Join(string(s.dir), name), b)
+		case errors.Is(err, os.ErrNotExist):
+			err = s.dir.remove(filepath.Join(string(s.dir), name))
+			if errors.Is(err, os.ErrNotExist) {
+				err = nil
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Sync makes iron's copies of the site key records the gateway's without
+// asking a running iron to reload, so that an iron that is down starts from
+// what the gateway holds now.
+func (s *Store) Sync() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.mirror()
 }
 
 // Ready reports whether an iron is running for this directory: it published
@@ -420,17 +639,17 @@ func (s *Store) SetOwnChecked(ctx context.Context, who string, svc Service, key 
 	defer s.mu.Unlock()
 	for _, id := range providerregistry.ExclusivePeer(svc.Name) {
 		peer, _ := ModelService(id)
-		if exists(s.dir.own(peer, who)) {
+		if s.dir.exists(s.dir.own(peer, who)) {
 			return ErrProviderConflict
 		}
 	}
 	path := s.dir.own(svc, who)
-	previous, err := os.ReadFile(path)
+	previous, err := s.dir.readFile(path)
 	hadKey := err == nil
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err := writeFile(path, []byte(key)); err != nil {
+	if err := s.dir.writeFile(path, []byte(key)); err != nil {
 		return err
 	}
 	err = s.applyLocked(ctx)
@@ -446,9 +665,9 @@ func (s *Store) SetOwnChecked(ctx context.Context, who string, svc Service, key 
 	}
 	var restoreErr error
 	if hadKey {
-		restoreErr = writeFile(path, previous)
+		restoreErr = s.dir.writeFile(path, previous)
 	} else {
-		restoreErr = os.Remove(path)
+		restoreErr = s.dir.remove(path)
 	}
 	if restoreErr == nil {
 		restoreErr = s.applyLocked(context.WithoutCancel(ctx))
@@ -470,7 +689,7 @@ func (s *Store) RemoveOwn(ctx context.Context, who string, svc Service) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := os.Remove(s.dir.own(svc, who)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := s.dir.remove(s.dir.own(svc, who)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return s.applyLocked(ctx)
@@ -487,11 +706,11 @@ func (s *Store) Revoke(ctx context.Context, who string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := os.RemoveAll(s.dir.slackPerson(who)); err != nil {
+	if err := s.dir.removeAll(s.dir.slackPerson(who)); err != nil {
 		return err
 	}
 	for _, svc := range Services {
-		if err := os.Remove(s.dir.own(svc, who)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := s.dir.remove(s.dir.own(svc, who)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
@@ -515,20 +734,28 @@ func (s *Store) Apply(ctx context.Context) error {
 }
 
 func (s *Store) applyLocked(ctx context.Context) error {
+	if err := s.mirror(); err != nil {
+		return err
+	}
 	cfg, err := s.dir.Render()
 	if err != nil {
 		return err
 	}
-	if err = writeFile(s.dir.config(), cfg); err != nil {
+	if err = s.dir.writeFile(s.dir.config(), cfg); err != nil {
 		return err
 	}
 	a, err := s.dir.listenAddrs()
 	if err != nil {
 		return err
 	}
-	token, err := os.ReadFile(s.dir.mgmtToken())
+	token, err := s.dir.readFile(s.dir.mgmtToken())
 	if err != nil {
 		return err
+	}
+	// Iron's account can write this directory, so what the gateway sends as a
+	// credential must be the token's own shape, never what a replaced file holds.
+	if !validMgmtToken(strings.TrimSpace(string(token))) {
+		return errors.New("iron management token unreadable")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+a.Management+"/v1/reload", http.NoBody)
 	if err != nil {
@@ -549,37 +776,39 @@ func (s *Store) applyLocked(ctx context.Context) error {
 
 // Prepare makes the state directory ready for iron to start and returns the
 // management token: the CA (made by the pinned iron itself), the token, the
-// listen addresses and the configuration.
+// listen addresses and the configuration. The directory itself is systemd's
+// (StateDirectoryMode makes it group-writable and setgid); iron's unit forbids
+// setgid bits (RestrictSUIDSGID), so iron makes no directory and changes no
+// mode of one. The gateway makes the subdirectories it files into.
 //
 // The chosen addresses are returned, not written to listen.json: that file is
 // what the gateway and people's processes act on, so Run writes it only once
 // the listeners are known to belong to iron.
 func Prepare(ctx context.Context, dir Dir, generateCA func(ctx context.Context, outdir string) error) (mgmtToken string, addrs listenAddrs, err error) {
+	// systemd made the directory; this only matters where nothing did (tests,
+	// lab runs).
+	if err = os.MkdirAll(string(dir), 0770); err != nil {
+		return "", addrs, err
+	}
 	// A previous run's addresses are stale and must not be trusted.
-	if err = os.Remove(dir.listen()); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err = dir.remove(dir.listen()); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", addrs, err
 	}
-	if err = os.MkdirAll(filepath.Join(string(dir), "keys"), 0700); err != nil {
-		return "", addrs, err
-	}
-	if err = os.Chmod(string(dir), 0700); err != nil {
-		return "", addrs, err
-	}
-	if !exists(dir.caCert()) || !exists(dir.caKey()) {
+	if !dir.exists(dir.caCert()) || !dir.exists(dir.caKey()) {
 		_ = os.Remove(dir.caCert())
 		_ = os.Remove(dir.caKey())
 		if err = generateCA(ctx, string(dir)); err != nil {
 			return "", addrs, err
 		}
 	}
-	b, err := os.ReadFile(dir.mgmtToken())
+	b, err := dir.readFile(dir.mgmtToken())
 	if errors.Is(err, os.ErrNotExist) {
 		var raw [32]byte
 		if _, err = rand.Read(raw[:]); err != nil {
 			return "", addrs, err
 		}
 		b = []byte(hex.EncodeToString(raw[:]))
-		err = writeFile(dir.mgmtToken(), b)
+		err = dir.writeFile(dir.mgmtToken(), b)
 	}
 	if err != nil {
 		return "", addrs, err
@@ -596,7 +825,7 @@ func Prepare(ctx context.Context, dir Dir, generateCA func(ctx context.Context, 
 	if err != nil {
 		return "", addrs, err
 	}
-	if err = writeFile(dir.config(), cfg); err != nil {
+	if err = dir.writeFile(dir.config(), cfg); err != nil {
 		return "", addrs, err
 	}
 	return strings.TrimSpace(string(b)), addrs, nil

@@ -170,6 +170,9 @@ func observePool(ctx context.Context, s Site, fresh bool) (string, error) {
 		if e = gatewayNSSSafe(s, fresh, db, b); e != nil {
 			return "", e
 		}
+		if e = ironNSSSafe(db, b); e != nil {
+			return "", e
+		}
 		for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
 			f := strings.Split(line, ":")
 			if len(f) < 4 {
@@ -558,6 +561,12 @@ func (n *nativeApply) activate(ctx context.Context) error {
 	if _, e := nativeCommand(ctx, "/usr/bin/systemd-sysusers", sys.Path); e != nil {
 		return e
 	}
+	if e := installPolicy("/", ironAccountPolicy, 0); e != nil {
+		return e
+	}
+	if _, e := nativeCommand(ctx, "/usr/bin/systemd-sysusers", ironAccountPolicy.Path); e != nil {
+		return e
+	}
 	if _, e := observePool(ctx, s, false); e != nil {
 		return e
 	}
@@ -592,6 +601,13 @@ func (n *nativeApply) activate(ctx context.Context) error {
 		}
 	}
 
+	// iron ran as the gateway's account in the gateway's state before it had
+	// its own; its state moves while the gateway and iron are stopped, and
+	// before the units that give iron its new account are installed.
+	movedIron, e := migrateIron(ctx, s.Gateway.UID)
+	if e != nil {
+		return e
+	}
 	units := applyUnitPolicies(s)
 	for _, p := range units {
 		if e = installPolicy("/", p, 0); e != nil {
@@ -624,7 +640,13 @@ func (n *nativeApply) activate(ctx context.Context) error {
 	if !configSame {
 		verb = "restart"
 	}
-	_, e = nativeCommand(ctx, "/usr/bin/systemctl", verb, "open-habitat-gateway.service")
+	if _, e = nativeCommand(ctx, "/usr/bin/systemctl", verb, "open-habitat-gateway.service"); e != nil {
+		return e
+	}
+	if movedIron {
+		// A running gateway does not start the iron stopped for the move.
+		_, e = nativeCommand(ctx, "/usr/bin/systemctl", "start", "open-habitat-iron.service")
+	}
 	return e
 }
 func readSecret(path string) ([]byte, error) {

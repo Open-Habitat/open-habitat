@@ -107,6 +107,9 @@ func (d *tokenDaemon) saw(substr string) bool {
 	return false
 }
 
+// fixtureManagementToken has the shape iron's management token has: 32 bytes in hex.
+var fixtureManagementToken = strings.Repeat("ab", 32)
+
 // iron's management port as the gateway sees it, recording each reload with
 // the configuration on disk at that moment.
 type fakeIron struct {
@@ -119,7 +122,7 @@ type fakeIron struct {
 func newFakeIron(t *testing.T, dir string) *fakeIron {
 	f := &fakeIron{config: filepath.Join(dir, "config.yaml")}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer fixture-management" {
+		if r.Header.Get("Authorization") != "Bearer "+fixtureManagementToken {
 			w.WriteHeader(401)
 			return
 		}
@@ -134,7 +137,7 @@ func newFakeIron(t *testing.T, dir string) *fakeIron {
 		t.Fatal(err)
 	}
 	l, _ := json.Marshal(map[string]string{"tunnel": "127.0.0.1:2", "management": strings.TrimPrefix(f.srv.URL, "http://")})
-	for name, data := range map[string][]byte{"listen.json": l, "management-token": []byte("fixture-management")} {
+	for name, data := range map[string][]byte{"listen.json": l, "management-token": []byte(fixtureManagementToken)} {
 		if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
 			t.Fatal(err)
 		}

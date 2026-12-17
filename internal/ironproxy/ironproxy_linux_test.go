@@ -13,7 +13,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"golang.org/x/sys/unix"
+
+	"github.com/open-habitat/open-habitat/internal/slackgrant"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
@@ -24,13 +28,16 @@ const (
 	subjCarol = "local:abcdefghijklmnopqrstuvwxyz"
 )
 
+// testMgmtToken has the shape Prepare makes: 32 random bytes in hex.
+const testMgmtToken = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
 // stateDir is a state directory the way Prepare leaves it, with iron's
 // management port answered by fake.
 func stateDir(t *testing.T, fake http.Handler) (Dir, *Store) {
 	t.Helper()
 	root := t.TempDir()
 	dir := Dir(filepath.Join(root, "iron"))
-	if err := os.MkdirAll(filepath.Join(string(dir), "keys"), 0700); err != nil {
+	if err := os.MkdirAll(string(dir), 0700); err != nil {
 		t.Fatal(err)
 	}
 	mgmt := "127.0.0.1:1"
@@ -40,8 +47,8 @@ func stateDir(t *testing.T, fake http.Handler) (Dir, *Store) {
 		mgmt = strings.TrimPrefix(srv.URL, "http://")
 	}
 	l, _ := json.Marshal(listenAddrs{Tunnel: "127.0.0.1:2", Management: mgmt})
-	must(t, writeFile(dir.listen(), l))
-	must(t, writeFile(dir.mgmtToken(), []byte("management-secret")))
+	must(t, dir.writeFile(dir.listen(), l))
+	must(t, dir.writeFile(dir.mgmtToken(), []byte(testMgmtToken)))
 	return dir, NewStore(string(dir))
 }
 
@@ -55,7 +62,7 @@ func must(t *testing.T, err error) {
 func site(t *testing.T, dir Dir, backend string) {
 	t.Helper()
 	b, _ := json.Marshal(map[string]any{"version": 1, "backend": backend, "key": "SITE-KEY-0123456789", "set_at": "2026-12-11T00:00:00Z"})
-	must(t, writeFile(dir.SitePath(), b))
+	must(t, dir.writeFile(dir.SitePath(), b))
 }
 
 // A route exists for exactly the people whose token has a key behind it, the
@@ -65,7 +72,7 @@ func TestRenderRoutesFollowKeys(t *testing.T) {
 	dir, store := stateDir(t, nil)
 	tokens := map[string]string{subjAlice: TokenPrefix + "aaaa", subjBob: TokenPrefix + "bbbb", subjCarol: TokenPrefix + "cccc"}
 	must(t, dir.writeTokens(tokens))
-	must(t, writeFile(dir.own(Search, subjAlice), []byte("ALICE-OWN-KEY-0123456")))
+	must(t, dir.writeFile(dir.own(Search, subjAlice), []byte("ALICE-OWN-KEY-0123456")))
 	site(t, dir, "brave")
 	cfg, err := dir.Render()
 	must(t, err)
@@ -114,7 +121,7 @@ func TestRenderRoutesFollowKeys(t *testing.T) {
 func TestRenderRefusesUnsafeTokenFile(t *testing.T) {
 	dir, _ := stateDir(t, nil)
 	for _, bad := range []string{`{"../x":"ohp_a"}`, `{subjAlice:"not-a-token"}`, `[1]`} {
-		must(t, writeFile(dir.tokens(), []byte(bad)))
+		must(t, dir.writeFile(dir.tokens(), []byte(bad)))
 		if _, err := dir.Render(); err == nil {
 			t.Fatalf("rendered %s", bad)
 		}
@@ -126,7 +133,7 @@ func TestRenderRefusesUnsafeTokenFile(t *testing.T) {
 func TestStoreChangesReloadIron(t *testing.T) {
 	reloads := 0
 	dir, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1/reload" || r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer management-secret" {
+		if r.URL.Path != "/v1/reload" || r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer "+testMgmtToken {
 			http.Error(w, "no", http.StatusUnauthorized)
 			return
 		}
@@ -151,7 +158,8 @@ func TestStoreChangesReloadIron(t *testing.T) {
 	}
 	info, err := os.Stat(dir.own(Search, subjAlice))
 	must(t, err)
-	if info.Mode().Perm() != 0600 {
+	// Only iron's account and the gateway (its group) reach a key file.
+	if info.Mode().Perm() != 0660 {
 		t.Fatalf("key file mode %v", info.Mode())
 	}
 	must(t, store.Revoke(ctx, subjAlice))
@@ -188,7 +196,7 @@ func TestStoreReportsIronThatDoesNotAnswer(t *testing.T) {
 	l.Close()
 	dir, store := stateDir(t, nil)
 	b, _ := json.Marshal(listenAddrs{Tunnel: "127.0.0.1:2", Management: addr})
-	must(t, writeFile(dir.listen(), b))
+	must(t, dir.writeFile(dir.listen(), b))
 	if store.Ready() {
 		t.Fatal("a stopped iron is ready")
 	}
@@ -227,7 +235,7 @@ func TestNewTokenShape(t *testing.T) {
 func siteAI(t *testing.T, dir Dir, provider string) {
 	t.Helper()
 	b, _ := json.Marshal(map[string]any{"version": 1, "provider": provider, "key": "sk-site-0123456789012345678", "set_at": "2026-12-11T00:00:00Z"})
-	must(t, writeFile(dir.SiteAIPath(), b))
+	must(t, dir.writeFile(dir.SiteAIPath(), b))
 }
 
 // Each model provider is its own route: the person's token reaches only the
@@ -289,7 +297,7 @@ func TestRenderModelRoutesAreScopedPerProvider(t *testing.T) {
 		t.Fatal("removing a key removed the token")
 	}
 	must(t, store.Revoke(ctx, subjAlice))
-	if exists(dir.own(openai, subjAlice)) {
+	if dir.exists(dir.own(openai, subjAlice)) {
 		t.Fatal("a revoked person's key survived")
 	}
 }
@@ -302,7 +310,7 @@ func TestRegionalSiteSourceCannotReadNewRouteThroughOldField(t *testing.T) {
 	write := func(provider string) {
 		t.Helper()
 		b, _ := json.Marshal(map[string]any{"version": 2, "provider": provider, "key_" + provider: key, "set_at": "2026-12-11T00:00:00Z"})
-		must(t, writeFile(dir.SiteAIPath(), b))
+		must(t, dir.writeFile(dir.SiteAIPath(), b))
 	}
 	write("moonshotai-cn")
 	old, err := dir.Render()
@@ -371,5 +379,168 @@ func TestTokenIsNotKeptWhenIronRefusedIt(t *testing.T) {
 	must(t, err)
 	if tokens, _ := dir.readTokens(); !IsToken(token) || tokens[subjAlice] != token {
 		t.Fatal("the retry made no token")
+	}
+}
+
+// Iron's account cannot read the gateway's state, so the gateway's site key
+// records reach iron as copies made at every Apply, and a record the gateway no
+// longer has disappears from iron's state as well.
+func TestMirroringStoreCopiesSiteRecordsIntoIronState(t *testing.T) {
+	_, plain := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{}`)) }))
+	dir := plain.dir
+	gateway := t.TempDir()
+	store := NewMirroringStore(string(dir), gateway)
+	store.client = plain.client
+	record := []byte(`{"version":1,"backend":"brave","key":"SITE-KEY-0123456789"}`)
+	must(t, os.WriteFile(filepath.Join(gateway, siteKeyRecord), record, 0600))
+	must(t, store.Apply(context.Background()))
+	got, err := os.ReadFile(dir.SitePath())
+	must(t, err)
+	st, err := os.Stat(dir.SitePath())
+	must(t, err)
+	if string(got) != string(record) || st.Mode().Perm() != 0660 {
+		t.Fatalf("iron's copy is %q (%v)", got, st.Mode())
+	}
+	cfg, err := os.ReadFile(dir.config())
+	must(t, err)
+	if strings.Contains(string(cfg), gateway) {
+		t.Fatal("iron's configuration names a file in the gateway's state")
+	}
+	must(t, os.Remove(filepath.Join(gateway, siteKeyRecord)))
+	must(t, store.Apply(context.Background()))
+	if _, err = os.Stat(dir.SitePath()); !os.IsNotExist(err) {
+		t.Fatal("a record the gateway removed is still in iron's state")
+	}
+	// With no iron to reload, a change still reaches the copies a restarted
+	// iron starts from.
+	must(t, os.WriteFile(filepath.Join(gateway, siteKeyRecord), record, 0600))
+	must(t, store.Sync())
+	if got, err := os.ReadFile(dir.SitePath()); err != nil || string(got) != string(record) {
+		t.Fatal("Sync did not copy the record")
+	}
+}
+
+// What Prepare writes is readable by the gateway through the shared group, and
+// it makes no directory or mode of one: iron's unit forbids setgid bits.
+func TestPrepareWritesGroupSharedFilesAndLeavesTheDirectoryToSystemd(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "state")
+	must(t, os.Mkdir(root, 02770))
+	before, err := os.Stat(root)
+	must(t, err)
+	dir := Dir(root)
+	_, _, err = Prepare(context.Background(), dir, func(_ context.Context, out string) error {
+		must(t, os.WriteFile(filepath.Join(out, "ca.crt"), []byte("c"), 0600))
+		return os.WriteFile(filepath.Join(out, "ca.key"), []byte("k"), 0600)
+	})
+	must(t, err)
+	after, err := os.Stat(root)
+	must(t, err)
+	if after.Mode() != before.Mode() {
+		t.Fatalf("Prepare changed the directory mode %v to %v", before.Mode(), after.Mode())
+	}
+	entries, err := os.ReadDir(root)
+	must(t, err)
+	for _, e := range entries {
+		if e.IsDir() {
+			t.Fatalf("Prepare made the directory %s", e.Name())
+		}
+	}
+	for _, p := range []string{dir.mgmtToken(), dir.config()} {
+		st, err := os.Stat(p)
+		must(t, err)
+		if st.Mode().Perm() != 0660 {
+			t.Fatalf("%s is %v", p, st.Mode())
+		}
+	}
+}
+
+// A directory the gateway makes for iron's files is group-writable and setgid,
+// whatever the process umask, so what the gateway files in it stays readable by iron.
+func TestGatewayMakesSharedDirectoriesForIronFiles(t *testing.T) {
+	_, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{}`)) }))
+	must(t, store.SetOwn(context.Background(), subjAlice, Search, "ALICE-OWN-KEY-0123456"))
+	must(t, store.SetSlack(context.Background(), subjAlice, slackgrant.Identity{TeamID: "TDEMO", UserID: "UDEMO"}, "xoxp-SYNTHETIC", func(string) error { return nil }))
+	for _, p := range []string{filepath.Join(string(store.dir), "keys"), store.dir.slackPerson(subjAlice)} {
+		st, err := os.Stat(p)
+		must(t, err)
+		if st.Mode().Perm() != 0770 || st.Mode()&os.ModeSetgid == 0 {
+			t.Fatalf("%s is %v", p, st.Mode())
+		}
+	}
+}
+
+// Iron's account can write its state directory, so the gateway, which has
+// authority iron lacks, must not read or send a file of its own through a link
+// iron put in place of one of iron's.
+func TestStoreDoesNotFollowLinksIronCouldPlant(t *testing.T) {
+	secret := filepath.Join(t.TempDir(), "gateway.json")
+	must(t, os.WriteFile(secret, []byte(strings.Repeat("c", 64)), 0600))
+	received := ""
+	dir, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received = r.Header.Get("Authorization")
+		w.Write([]byte(`{}`))
+	}))
+	// The management token is replaced by a link to a file with a token's shape.
+	must(t, os.Remove(dir.mgmtToken()))
+	must(t, os.Symlink(secret, dir.mgmtToken()))
+	if err := store.Apply(context.Background()); err == nil || received != "" {
+		t.Fatalf("a linked management token was sent (%v, %q)", err, received)
+	}
+	// A key file replaced by a link is not read back as the previous key, nor
+	// copied into another iron-readable file by a failed save.
+	must(t, dir.writeFile(dir.mgmtToken(), []byte(testMgmtToken)))
+	must(t, os.MkdirAll(filepath.Join(string(dir), "keys"), 0770))
+	must(t, os.Symlink(secret, dir.own(Search, subjAlice)))
+	if err := store.SetOwn(context.Background(), subjAlice, Search, "ALICE-OWN-KEY-0123456"); err == nil {
+		t.Fatal("a linked key file was taken as the previous key")
+	}
+	// A directory link is no better than a file link.
+	must(t, os.Remove(dir.own(Search, subjAlice)))
+	elsewhere := t.TempDir()
+	must(t, os.Remove(filepath.Join(string(dir), "keys")))
+	if _, err := dir.readFile(filepath.Join(string(dir), "keys", "x")); err == nil {
+		t.Fatal("read below a missing directory")
+	}
+	must(t, os.Symlink(elsewhere, filepath.Join(string(dir), "keys")))
+	must(t, os.WriteFile(filepath.Join(elsewhere, "x"), []byte("v"), 0600))
+	if _, err := dir.readFile(filepath.Join(string(dir), "keys", "x")); err == nil {
+		t.Fatal("read through a linked directory")
+	}
+}
+
+// What the gateway writes, removes and lists in iron's state stays inside it
+// when iron's account swaps a directory for a link, and a pipe planted where a
+// record is expected cannot hold the store.
+func TestStoreWritesStayInsideStateAndIgnorePlantedPipes(t *testing.T) {
+	_, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{}`)) }))
+	dir := store.dir
+	elsewhere := t.TempDir()
+	must(t, os.Symlink(elsewhere, filepath.Join(string(dir), "keys")))
+	must(t, os.Symlink(elsewhere, filepath.Join(string(dir), "slack")))
+	ctx := context.Background()
+	if err := store.SetOwn(ctx, subjAlice, Search, "ALICE-OWN-KEY-0123456"); err == nil {
+		t.Fatal("a key was filed through a linked directory")
+	}
+	id := slackgrant.Identity{TeamID: "TDEMO", UserID: "UDEMO"}
+	if err := store.SetSlack(ctx, subjAlice, id, "xoxp-SYNTHETIC", func(string) error { return nil }); err == nil {
+		t.Fatal("a Slack grant was filed through a linked directory")
+	}
+	if entries, _ := os.ReadDir(elsewhere); len(entries) != 0 {
+		t.Fatalf("the gateway wrote outside iron's state: %v", entries)
+	}
+	must(t, os.Remove(filepath.Join(string(dir), "slack")))
+	must(t, os.MkdirAll(dir.slackPerson(subjAlice), 0770))
+	must(t, unix.Mkfifo(filepath.Join(dir.slackPerson(subjAlice), "TDEMO.json"), 0600))
+	done := make(chan error, 1)
+	go func() {
+		done <- store.SetSlack(ctx, subjAlice, id, "xoxp-SYNTHETIC", func(string) error { return nil })
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("a pipe was taken for a Slack record")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a planted pipe held the store")
 	}
 }

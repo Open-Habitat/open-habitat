@@ -339,8 +339,8 @@ func startIronUnit(t *testing.T, binary, ironBin, forwarder, internetCA string) 
 	runUser, err := exec.Command("systemd-run", "--user", "--quiet", "--unit="+unit, "--collect",
 		"-p", "NoNewPrivileges=yes", "-p", "ProtectSystem=strict", "-p", "PrivateTmp=yes",
 		"-p", "ProtectKernelTunables=yes", "-p", "ProtectControlGroups=yes", "-p", "RestrictSUIDSGID=yes",
-		"-p", "LockPersonality=yes", "-p", "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6", "-p", "UMask=0077",
-		"-p", "StateDirectory="+unit, "-p", "StateDirectoryMode=0700", "-p", "RuntimeDirectory="+unit, "-p", "RuntimeDirectoryMode=0755",
+		"-p", "LockPersonality=yes", "-p", "RestrictAddressFamilies=AF_INET AF_INET6", "-p", "UMask=0077",
+		"-p", "StateDirectory="+unit, "-p", "StateDirectoryMode=02770", "-p", "RuntimeDirectory="+unit, "-p", "RuntimeDirectoryMode=0755",
 		"-p", "Restart=on-failure", "-p", "RestartSec=2", "-p", "StandardOutput=append:"+logFile, "-p", "StandardError=append:"+logFile,
 		"--setenv=HTTPS_PROXY="+forwarder, "--setenv=SSL_CERT_FILE="+internetCA, "--setenv=IRON_PROXY_UPSTREAM_DENY_CIDRS=169.254.169.254/32",
 		filepath.Join(bin, "open-habitat"), "iron", "exec").CombinedOutput()
@@ -359,7 +359,7 @@ func startIronUnit(t *testing.T, binary, ironBin, forwarder, internetCA string) 
 			t.Logf("iron log:\n%s", b)
 		}
 	})
-	store := ironproxy.NewStore(filepath.Join(state, "iron"))
+	store := ironproxy.NewStore(state)
 	for i := 0; !store.Ready(); i++ {
 		if i > 100 {
 			out, _ := exec.Command("systemctl", "--user", "status", unit+".service", "--no-pager").CombinedOutput()
@@ -377,9 +377,9 @@ func startIronUnit(t *testing.T, binary, ironBin, forwarder, internetCA string) 
 		}
 	}
 	for _, f := range []string{"ca.key", "management-token", "config.yaml"} {
-		st, err := os.Stat(filepath.Join(state, "iron", f))
+		st, err := os.Stat(filepath.Join(state, f))
 		must(t, err)
-		if st.Mode().Perm()&0077 != 0 {
+		if st.Mode().Perm()&0007 != 0 {
 			t.Fatalf("%s is %v", f, st.Mode())
 		}
 	}

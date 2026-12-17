@@ -37,28 +37,19 @@ type slackKey struct {
 
 // Fsync the directory after each rename: a reported cutoff must not depend
 // on whether the filesystem persists the credential's replacement on reboot.
-func writeSlackRecord(path string, data []byte) error {
-	if err := writeFile(path, data); err != nil {
+func (d Dir) writeSlackRecord(path string, data []byte) error {
+	if err := d.writeFile(path, data); err != nil {
 		return err
 	}
-	return syncSlackDir(filepath.Dir(path))
-}
-
-func syncSlackDir(dir string) error {
-	f, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	return f.Sync()
+	return d.syncDir(filepath.Dir(path))
 }
 
 func (d Dir) slackPerson(who string) string {
 	return filepath.Join(string(d), "slack", strings.ReplaceAll(who, ":", "_"))
 }
 
-func readSlackKeys(dir string) ([]slackKey, error) {
-	entries, err := os.ReadDir(dir)
+func (d Dir) readSlackKeys(dir string) ([]slackKey, error) {
+	entries, err := d.readDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -71,7 +62,7 @@ func readSlackKeys(dir string) ([]slackKey, error) {
 		if !ok || !integrationapps.ValidSlackWorkspaceID(team) {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		b, err := d.readFile(filepath.Join(dir, e.Name()))
 		var fields map[string]string
 		if err != nil || json.Unmarshal(b, &fields) != nil {
 			return nil, errors.New("slack state unreadable")
@@ -91,7 +82,7 @@ func readSlackKeys(dir string) ([]slackKey, error) {
 
 func (d Dir) renderSlack(b *strings.Builder, q func(string) string) (int, error) {
 	root := filepath.Join(string(d), "slack")
-	people, err := os.ReadDir(root)
+	people, err := d.readDir(root)
 	if errors.Is(err, os.ErrNotExist) {
 		return 0, nil
 	}
@@ -104,7 +95,7 @@ func (d Dir) renderSlack(b *strings.Builder, q func(string) string) (int, error)
 			continue
 		}
 		dir := filepath.Join(root, p.Name())
-		keys, err := readSlackKeys(dir)
+		keys, err := d.readSlackKeys(dir)
 		if err != nil {
 			return 0, err
 		}
@@ -130,7 +121,7 @@ func (s *Store) SlackWorkspaces(who string) ([]SlackWorkspace, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	keys, err := readSlackKeys(s.dir.slackPerson(who))
+	keys, err := s.dir.readSlackKeys(s.dir.slackPerson(who))
 	out := make([]SlackWorkspace, 0, len(keys))
 	for _, k := range keys {
 		out = append(out, SlackWorkspace{Identity: k.Identity, DisconnectPending: k.Sentinel == "", HandoffPending: k.HandoffPending})
@@ -148,7 +139,7 @@ func (s *Store) SetSlack(ctx context.Context, who string, id slackgrant.Identity
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	dir := s.dir.slackPerson(who)
-	keys, err := readSlackKeys(dir)
+	keys, err := s.dir.readSlackKeys(dir)
 	if err != nil {
 		return err
 	}
@@ -181,7 +172,7 @@ func (s *Store) SetSlack(ctx context.Context, who string, id slackgrant.Identity
 			fields["handoff_pending"] = "true"
 		}
 		b, _ := json.Marshal(fields)
-		return writeSlackRecord(path, b)
+		return s.dir.writeSlackRecord(path, b)
 	}
 	current := slackKey{Identity: id, Sentinel: sentinel, Key: key, HandoffPending: true}
 	if err := save(current); err != nil {
@@ -190,7 +181,7 @@ func (s *Store) SetSlack(ctx context.Context, who string, id slackgrant.Identity
 	if err := s.applyLocked(ctx); err != nil {
 		var restore error
 		if previous == nil {
-			restore = os.Remove(path)
+			restore = s.dir.remove(path)
 		} else {
 			restore = save(*previous)
 		}
@@ -217,7 +208,7 @@ func (s *Store) RemoveSlack(ctx context.Context, who, team string, clear func() 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	dir := s.dir.slackPerson(who)
-	keys, err := readSlackKeys(dir)
+	keys, err := s.dir.readSlackKeys(dir)
 	if err != nil {
 		return err
 	}
@@ -229,7 +220,7 @@ func (s *Store) RemoveSlack(ctx context.Context, who, team string, clear func() 
 		// Keep nonsecret metadata for retry, but withdraw the credential before
 		// reloading. A restart can never republish this grant.
 		b, _ := json.Marshal(map[string]string{"user_id": k.UserID})
-		if err := writeSlackRecord(path, b); err != nil {
+		if err := s.dir.writeSlackRecord(path, b); err != nil {
 			return err
 		}
 		break
@@ -240,8 +231,8 @@ func (s *Store) RemoveSlack(ctx context.Context, who, team string, clear func() 
 	if err := clear(); err != nil {
 		return err
 	}
-	if err := os.Remove(path); err == nil {
-		return syncSlackDir(dir)
+	if err := s.dir.remove(path); err == nil {
+		return s.dir.syncDir(dir)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}

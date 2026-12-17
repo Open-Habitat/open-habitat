@@ -27,8 +27,8 @@ func TestSlackStoreGenerationAndRetryCutoff(t *testing.T) {
 		}
 	}))
 	defer management.Close()
-	must(t, writeFile(dir.listen(), []byte(`{"tunnel":"127.0.0.1:42","management":"`+strings.TrimPrefix(management.URL, "http://")+`"}`)))
-	must(t, writeFile(dir.mgmtToken(), []byte("synthetic-management")))
+	must(t, dir.writeFile(dir.listen(), []byte(`{"tunnel":"127.0.0.1:42","management":"`+strings.TrimPrefix(management.URL, "http://")+`"}`)))
+	must(t, dir.writeFile(dir.mgmtToken(), []byte(testMgmtToken)))
 	store := NewStore(string(dir))
 	workspace := slackgrant.Identity{TeamID: "TDEMO", UserID: "UDEMO"}
 	const token, replacement = "xoxp-SYNTHETIC-DEMO", "xoxp-SYNTHETIC-REPLACE"
@@ -39,10 +39,10 @@ func TestSlackStoreGenerationAndRetryCutoff(t *testing.T) {
 		t.Fatal("not a distinct workspace capability per subject")
 	}
 	path := filepath.Join(dir.slackPerson(subjAlice), "TDEMO.json")
-	for name, mode := range map[string]os.FileMode{dir.slackPerson(subjAlice): 0700, path: 0600} {
+	for name, mode := range map[string]os.FileMode{dir.slackPerson(subjAlice): 0770, path: 0660} {
 		st, err := os.Stat(name)
 		must(t, err)
-		if st.Mode().Perm() != mode {
+		if st.Mode().Perm() != mode || st.Mode()&os.ModeSetgid != 0 != st.IsDir() {
 			t.Fatal("Slack storage is not private")
 		}
 	}

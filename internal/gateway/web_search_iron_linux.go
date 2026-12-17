@@ -44,6 +44,11 @@ func (a *Auth) ironMode() (behind, down bool) {
 // is logged: the state on disk is what a restarted iron starts from.
 func (a *Auth) applyIron(ctx context.Context, reason string) {
 	if !a.ironReady() {
+		// Iron reads its own copies of the site key records, so a change made
+		// while it is down still has to reach them for its next start.
+		if a.webSearch.iron != nil && a.webSearch.iron.Present() && a.webSearch.iron.Sync() != nil {
+			a.log.Warn("iron_apply", "outcome", "degraded", "reason", reason)
+		}
 		return
 	}
 	if err := a.webSearch.iron.Apply(context.WithoutCancel(ctx)); err != nil {

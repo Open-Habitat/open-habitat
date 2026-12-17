@@ -1785,9 +1785,26 @@ defence against an agent that sets out to dig the key out.
 The service is `open-habitat-iron.service`. `host apply` and `host upgrade`
 install it and enable it so that it starts with the gateway and follows the
 gateway through stop and restart; an upgrade therefore restarts it on the new
-release. It runs `open-habitat iron exec` as the gateway's account, in the
-gateway's state directory (`/var/lib/open-habitat-gateway/iron/`, mode 0700),
-with the pinned `iron-proxy` from the current generation. Nothing has to be
+release. It runs `open-habitat iron exec` as its own account,
+`open-habitat-iron`, in its own state directory (`/var/lib/open-habitat-iron/`,
+mode 02770, group `open-habitat-iron`), with the pinned `iron-proxy` from the
+current generation. The gateway is a member of that group, which is how it
+files keys, tokens and its copies of the site key records there and reads
+iron's management token; iron's account is in no group of the gateway's, can
+read nothing of the gateway's state or sockets and is not allowed `AF_UNIX`.
+`sysusers.d/open-habitat.conf` declares the account and the membership;
+`host apply` and `host upgrade` create them and, on a server where iron ran as
+the gateway's account, stop the gateway and iron, move
+`/var/lib/open-habitat-gateway/iron/` to the new directory and copy the site key
+records beside it (refusing links, files of other owners and second names for a
+file) before the gateway and iron start again. A
+deployment that installs the units itself does the same: create the account and
+group `open-habitat-iron`, add `open-habitat-gateway` to the group, stop the
+gateway and iron,
+`mv /var/lib/open-habitat-gateway/iron /var/lib/open-habitat-iron`, copy
+`site-search-key.json` and `site-ai-key.json` (when present) from the gateway's
+state into it, `chown -R open-habitat-iron:open-habitat-iron` it with mode
+0660 for files and 02770 for directories, then restart the gateway. Nothing has to be
 configured. On first start it makes its own CA (valid ten years), a
 management token and its listen addresses, and renews the addresses at every
 start. Its tunnel and management listeners are on loopback only; iron's other
@@ -1802,8 +1819,8 @@ environment, so the agent's other tools are unaffected.
 
 Saving a key in Settings makes the gateway have the person's own daemon try it
 with one search, file it in iron's state directory (`keys/own-<name>`, or for
-the administrator's key the gateway's `site-search-key.json`, which iron reads
-directly), and ask iron to reload. The person's daemon is given a random proxy
+the administrator's key a copy of the gateway's `site-search-key.json`, made at
+every reload), and ask iron to reload. The person's daemon is given a random proxy
 token, which it writes where the extension reads its key
 (`~/.config/web-search/key.json`, with the key's last four characters for
 Settings). Iron replaces that token with the key only on requests over TLS to
@@ -1831,7 +1848,7 @@ the service is stopped, failed or restarting, saving a key (a person's or the
 administrator's) answers that search is unavailable, and a person who signs in
 for the first time in that moment gets the shared key at the next save. Saving
 the key as before would put it in the person's home, which is what iron is
-for. The directory `/var/lib/open-habitat-gateway/iron/` is what says iron has
+for. The directory `/var/lib/open-habitat-iron/` is what says iron has
 run here; removing it (below) returns the installation to the first case.
 
 If searching fails with the provider's refusal after an upgrade or restart,
@@ -1839,7 +1856,7 @@ check the service and its log (`journalctl -u open-habitat-iron`); the
 tunnel's loopback port changes at each start and the extension reads it again
 for every search. Iron's log names the key file used for a swap, never a key
 or a token. To resume from nothing, stop the service and delete
-`/var/lib/open-habitat-gateway/iron/`; every key must then be saved again.
+`/var/lib/open-habitat-iron/`; every key must then be saved again.
 A deployment that installs its units itself installs
 `open-habitat-iron.service` from the release and enables it.
 

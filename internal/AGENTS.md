@@ -128,12 +128,15 @@ The packages divide the work as follows.
   capability, home access or a peer other than the gateway and the person on
   its use socket is a security decision for Jari.
 - `ironproxy/`: the installation's one iron-proxy (ADR 0044), run by
-  `open-habitat-iron.service` as the gateway's account in a subdirectory of the
-  gateway's own state. It is the only place that renders iron's configuration
+  `open-habitat-iron.service` as its own account (`open-habitat-iron`) in its
+  own state directory, which the gateway reaches only as a member of iron's
+  group (setgid directory, 0660 files); iron reads nothing of the gateway's
+  state and its unit allows no `AF_UNIX` and no setgid bit
+  (`RestrictSUIDSGID`), so iron makes no directory: the gateway does. It is the only place that renders iron's configuration
   and the only caller of its management API, used by the gateway through
   `Store` and by `open-habitat iron exec` through `Run`. Real keys live only in
-  files below that directory (and the gateway's site key record, which iron
-  reads in place), never in iron's configuration, environment or logs; a
+  files below that directory (and the gateway's copies of its site key
+  records, which `Store.Apply` makes there), never in iron's configuration, environment or logs; a
   route swaps one person's proxy token (one token per person, whatever the
   service) for the person's key of one service only for that service's own host
   and header over TLS, the person's own key before the site's, and a person is

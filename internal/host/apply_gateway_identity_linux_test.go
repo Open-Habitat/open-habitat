@@ -19,6 +19,19 @@ func TestGatewayIdentityIsExclusiveNotAdopted(t *testing.T) {
 			t.Fatal("fresh install adopted existing gateway", db)
 		}
 	}
+	// The gateway is a member of iron's own group and of no other.
+	ironGroup := append(append([]byte{}, group...), []byte("open-habitat-iron:x:21500:open-habitat-gateway\n")...)
+	if e := gatewayNSSSafe(s, false, "group", ironGroup); e != nil {
+		t.Fatal("the gateway's membership in iron's group refused", e)
+	}
+	for label, b := range map[string][]byte{
+		"iron group with another member": []byte("open-habitat-iron:x:21500:open-habitat-gateway,foreign-person\n"),
+		"another group named for iron":   []byte("open-habitat-ironic:x:21500:open-habitat-gateway\n"),
+	} {
+		if e := gatewayNSSSafe(s, false, "group", b); e == nil {
+			t.Fatal("unsafe membership accepted:", label)
+		}
+	}
 	for label, c := range map[string]struct {
 		db string
 		b  []byte

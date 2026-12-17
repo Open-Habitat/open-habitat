@@ -134,7 +134,7 @@ if socket != {
 }: sys.exit('error: packaged revoke socket directive inventory differs')
 gateway = sections(sys.argv[2])
 if gateway.get('[Unit]',{}).get('Requires') != 'open-habitat-storage.service open-habitat-proc.service open-habitat-revoke.socket' or \
-   gateway.get('[Unit]',{}).get('After') != 'open-habitat-storage.service open-habitat-proc.service network-online.target open-habitat-revoke.socket':
+   gateway.get('[Unit]',{}).get('After') != 'open-habitat-storage.service open-habitat-proc.service network-online.target open-habitat-revoke.socket open-habitat-iron.service':
     sys.exit('error: packaged gateway control socket dependency differs')
 PY
 # These root-run units establish the host-wide process boundary. Accept only
@@ -236,23 +236,30 @@ if unit('open-habitat-secrets@.service') != {
         'StateDirectory': 'oh-secrets/%i', 'StateDirectoryMode': '0700', 'UMask': '0077',
         'ReadWritePaths': '-/run/oh-egress/%i', 'Restart': 'on-failure'}}:
     sys.exit('error: secrets companion service policy differs')
-# The installation's iron-proxy (ADR 0044) runs as the gateway's account in the
-# gateway's own state directory, with no capability and no address family but
-# the ones a loopback listener and its upstream need, and follows the gateway.
+# The installation's iron-proxy (ADR 0044) runs as its own account in its own
+# state directory (shared with the gateway only through iron's group), with no
+# capability and no address family but the ones a loopback listener and its
+# upstream need (in particular no AF_UNIX: it has no business with a socket of
+# the gateway's or anyone's), and follows the gateway.
 if unit('open-habitat-iron.service') != {
     '[Unit]': {'Description': 'Open Habitat iron-proxy', 'PartOf': 'open-habitat-gateway.service'},
-    '[Service]': {'User': 'open-habitat-gateway', 'Group': 'open-habitat-gateway',
+    '[Service]': {'User': 'open-habitat-iron', 'Group': 'open-habitat-iron',
         'ExecStart': '/opt/open-habitat/current/open-habitat iron exec',
         'NoNewPrivileges': 'yes', 'ProtectSystem': 'strict', 'ProtectHome': 'yes',
         'PrivateTmp': 'yes', 'PrivateDevices': 'yes', 'ProtectKernelTunables': 'yes',
         'ProtectKernelModules': 'yes', 'ProtectControlGroups': 'yes', 'RestrictSUIDSGID': 'yes',
         'LockPersonality': 'yes', 'CapabilityBoundingSet': '',
-        'RestrictAddressFamilies': 'AF_UNIX AF_INET AF_INET6', 'UMask': '0077',
-        'StateDirectory': 'open-habitat-gateway', 'StateDirectoryMode': '0700',
+        'RestrictAddressFamilies': 'AF_INET AF_INET6', 'UMask': '0077',
+        'StateDirectory': 'open-habitat-iron', 'StateDirectoryMode': '02770',
         'RuntimeDirectory': 'open-habitat-iron', 'RuntimeDirectoryMode': '0755',
         'Restart': 'on-failure', 'RestartSec': '2'},
     '[Install]': {'WantedBy': 'open-habitat-gateway.service'}}:
     sys.exit('error: iron service policy differs')
+# The gateway reaches iron's state only through iron's group and that one path.
+gateway_service = unit('open-habitat-gateway.service')['[Service]']
+if gateway_service.get('SupplementaryGroups') != 'open-habitat-iron' or gateway_service.get('ReadWritePaths') != '-/var/lib/open-habitat-iron' \
+        or gateway_service.get('StateDirectory') != 'open-habitat-gateway':
+    sys.exit('error: gateway unit must reach iron only through its group and own state directory')
 daemon_deps = unit('open-habitat-daemon@.service')['[Unit]']
 for socket in ('open-habitat-daemon@%i.socket', 'open-habitat-agent@%i.socket', 'open-habitat-guest@%i.socket'):
     if socket not in daemon_deps.get('Requires', '').split() or socket not in daemon_deps.get('After', '').split():
@@ -284,7 +291,10 @@ for name in ('gateway', 'daemon@'):
         sys.exit('error: missing proc policy dependency')
 lines = [line.strip() for line in (root / 'sysusers.d/open-habitat.conf').read_text().splitlines()
          if line.strip() and not line.lstrip().startswith('#')]
-if lines != ['u open-habitat-gateway - "Open Habitat gateway" /nonexistent', 'g open-habitat-proc -']:
+# The only membership is the gateway in iron's own group (the way it files keys
+# in iron's state); the proc group has no ordinary members.
+if lines != ['u open-habitat-gateway - "Open Habitat gateway" /nonexistent', 'u open-habitat-iron - "Open Habitat iron" /nonexistent',
+             'm open-habitat-gateway open-habitat-iron', 'g open-habitat-proc -']:
     sys.exit('error: proc policy group must have no ordinary members')
 PYPROC
 # Gateway secrets must not share the daemon binding tree. The latter has
