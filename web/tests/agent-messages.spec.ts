@@ -1,5 +1,4 @@
 import AxeBuilder from "@axe-core/playwright";
-import { snapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
@@ -240,13 +239,9 @@ for (const width of [1440, 390]) {
             ? "Se ei vahvista, että viesti on perillä."
             : "It does not confirm delivery.",
         );
-        if (process.env.OH_VISUAL_CAPTURE === "1") {
-          await snapshot(
-            page,
-            `test-results/agent-messages-explain-${width}-${locale}`,
-            { labOrigin: new URL(page.url()).origin },
-          );
-        }
+        await page.screenshot({
+          path: `test-results/agent-messages-explain-${width}-${locale}.png`,
+        });
         await toggle.click();
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
         await quote.hover();
