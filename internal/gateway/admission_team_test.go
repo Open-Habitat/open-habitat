@@ -310,7 +310,7 @@ func TestTeamAccessBrowserAPI(t *testing.T) {
 		t.Fatal("member refused")
 	}
 	view := request(x.h, "GET", accessPath, alice)
-	var list accessView
+	var list AccessListReply
 	if json.Unmarshal(view.Body.Bytes(), &list) != nil || len(list.Teams) != 2 {
 		t.Fatal(view.Body.String())
 	}

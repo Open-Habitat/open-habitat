@@ -5,7 +5,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/provision"
+	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
 // accessTestBroker keeps an admission list with the broker's rules and
@@ -24,6 +24,7 @@ type accessTestBroker struct {
 	mu       sync.Mutex
 	operator map[string]bool
 	runtime  map[string]string
+	localRow *gateway.AccessRow
 	on       bool
 	lose     bool
 }
@@ -50,6 +51,9 @@ func (b *accessTestBroker) AccessList(context.Context) (gateway.AccessPage, erro
 	p := gateway.AccessPage{Mode: "allowlist", RuntimeAdmission: b.on, Rows: []gateway.AccessRow{}}
 	for _, id := range []string{"42", "43", "44"} {
 		p.Rows = append(p.Rows, b.row(id)...)
+	}
+	if b.localRow != nil {
+		p.Rows = append(p.Rows, *b.localRow)
 	}
 	return p, nil
 }
@@ -118,6 +122,13 @@ func viaAccessGatewayState(t *testing.T, state string) *accessTestBroker {
 	if e != nil {
 		t.Fatal(e)
 	}
+	useAdminGateway(t, a)
+	return b
+}
+
+func useAdminGateway(t *testing.T, a *gateway.Auth) {
+	t.Helper()
+	previous := adminRoundTrip
 	adminRoundTrip = func(payload []byte) ([]byte, error) {
 		out, e := a.AdminControl(context.Background(), payload)
 		if e != nil {
@@ -125,8 +136,7 @@ func viaAccessGatewayState(t *testing.T, state string) *accessTestBroker {
 		}
 		return append(out, '\n'), nil
 	}
-	t.Cleanup(func() { adminRoundTrip = socketRoundTrip })
-	return b
+	t.Cleanup(func() { adminRoundTrip = previous })
 }
 
 func TestAdminAccessCommands(t *testing.T) {
@@ -216,26 +226,49 @@ func TestAdminReceiptReachesRoot(t *testing.T) {
 	}
 }
 
-// Every entry field of the browser/host contract decodes into the CLI's
-// strict reader: a new gateway field would otherwise fail admin access list.
-func TestAccessEntryDecodesContractExample(t *testing.T) {
+func TestAccessListDecodesContractExample(t *testing.T) {
 	b, e := os.ReadFile("../../contracts/v1/examples/server-access.json")
 	if e != nil {
 		t.Fatal(e)
 	}
-	var v struct {
-		Entries []json.RawMessage `json:"entries"`
+	var v gateway.AccessListReply
+	if e := parseAdminReply(b, &v); e != nil || len(v.Entries) == 0 {
+		t.Fatalf("access contract example: %v", e)
 	}
-	if json.Unmarshal(b, &v) != nil || len(v.Entries) == 0 {
-		t.Fatal("example")
+}
+
+// Exercise the real gateway encoder, not just an example that can omit
+// optional fields. Unknown data at any depth must still fail closed.
+func TestAdminAccessListGatewayReply(t *testing.T) {
+	dir := t.TempDir()
+	localFile := filepath.Join(dir, "local-identities.json")
+	id := subject.NewLocal(make([]byte, subject.LocalHandleLen))
+	person := `{"version":1,"people":{"` + id + `":{"name":"Example Person","created":"2026-10-24T08:00:00Z","passkeys":[]}}}`
+	if err := os.WriteFile(localFile, []byte(person), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	for _, raw := range v.Entries {
-		dec := json.NewDecoder(bytes.NewReader(raw))
-		dec.DisallowUnknownFields()
-		var entry controlAccessEntry
-		if e := dec.Decode(&entry); e != nil {
-			t.Fatalf("%s: %v", raw, e)
-		}
+	broker := &accessTestBroker{localRow: &gateway.AccessRow{ID: id, Username: "exampleuser", Source: "site_admin", State: "joined"}}
+	a, err := gateway.NewAuth(gateway.OAuthConfig{SignIn: "local", Origin: "https://host.test"}, gateway.AuthOptions{Broker: broker, Sink: revokeTestSink{}, AdminFile: filepath.Join(dir, "administration.json"), LocalFile: localFile})
+	if err != nil {
+		t.Fatal(err)
+	}
+	useAdminGateway(t, a)
+	code, out, stderr := call(t, "--json", "admin", "access", "list", "--state", "joined")
+	if code != 0 {
+		t.Fatalf("list: %d %s", code, stderr)
+	}
+	entries := out["data"].(map[string]any)["entries"].([]any)
+	if len(entries) != 1 || entries[0].(map[string]any)["display_name"] != "Example Person" {
+		t.Fatalf("local display name missing: %v", entries)
+	}
+
+	roundTrip := adminRoundTrip
+	adminRoundTrip = func(request []byte) ([]byte, error) {
+		reply, err := roundTrip(request)
+		return bytes.Replace(reply, []byte(`"display_name":`), []byte(`"unexpected_field":true,"display_name":`), 1), err
+	}
+	if code, _, stderr = call(t, "--json", "admin", "access", "list"); code != 2 || !strings.Contains(stderr, "invalid_control_response") {
+		t.Fatalf("unknown nested field: %d %s", code, stderr)
 	}
 }
 

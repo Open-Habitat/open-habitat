@@ -338,10 +338,8 @@ func (a *Auth) admitAccess(ctx context.Context, caller, subject string) (AccessR
 	return row, nil
 }
 
-// accessView joins the broker's admission list with administrators and the
-// gateway's denies. A deny with no broker row is listed too, so that nothing
-// refusing a person is invisible.
-type accessEntry struct {
+// AccessEntry is the row shared by the browser API and root's admin CLI.
+type AccessEntry struct {
 	ID            string `json:"id"`
 	Source        string `json:"source"`
 	State         string `json:"state"`
@@ -367,18 +365,21 @@ type accessEntry struct {
 	// Removal is the person's scheduled removal (ADR 0037).
 	Removal *removalView `json:"removal,omitempty"`
 }
-type accessView struct {
+
+// AccessListReply joins broker admission with gateway administration. Share
+// the wire type with the strict CLI reader so optional fields cannot drift.
+type AccessListReply struct {
 	SchemaVersion    int           `json:"schema_version"`
 	Mode             string        `json:"mode"`
 	RuntimeAdmission bool          `json:"runtime_admission"`
 	Teams            []teamView    `json:"teams"`
-	Entries          []accessEntry `json:"entries"`
+	Entries          []AccessEntry `json:"entries"`
 }
 
 // entryOf is a broker row as the page lists it, before the gateway's own
 // facts are joined.
-func entryOf(r AccessRow, teams []TeamSource) accessEntry {
-	e := accessEntry{ID: r.ID, Source: r.Source, State: r.State, Username: r.Username, LoginHint: r.LoginHint, Actor: r.Actor, At: r.At, TeamState: r.TeamState, Teams: teamNames(teams, r.Teams)}
+func entryOf(r AccessRow, teams []TeamSource) AccessEntry {
+	e := AccessEntry{ID: r.ID, Source: r.Source, State: r.State, Username: r.Username, LoginHint: r.LoginHint, Actor: r.Actor, At: r.At, TeamState: r.TeamState, Teams: teamNames(teams, r.Teams)}
 	if subject.Local(r.ID) {
 		e.LoginHint = ""
 	}
@@ -399,18 +400,18 @@ func (a *Auth) teamSources(ctx context.Context) ([]TeamSource, error) {
 	return teams, nil
 }
 
-func (a *Auth) accessList(ctx context.Context) (accessView, error) {
+func (a *Auth) accessList(ctx context.Context) (AccessListReply, error) {
 	broker, ok := a.accessBroker()
 	if !ok {
-		return accessView{}, errBrokerRead
+		return AccessListReply{}, errBrokerRead
 	}
 	page, err := broker.AccessList(ctx)
 	if err != nil {
-		return accessView{}, errBrokerRead
+		return AccessListReply{}, errBrokerRead
 	}
 	teams, err := a.teamSources(ctx)
 	if err != nil {
-		return accessView{}, err
+		return AccessListReply{}, err
 	}
 	// A removal the broker has finished, or one cancelled behind the
 	// gateway's back, is settled before the gateway's own facts are read.
@@ -429,7 +430,7 @@ func (a *Auth) accessList(ctx context.Context) (accessView, error) {
 	}
 	v := a.settingsView()
 	seen := a.lastSeen()
-	view := accessView{SchemaVersion: 1, Mode: page.Mode, RuntimeAdmission: page.RuntimeAdmission, Teams: teamViews(teams), Entries: []accessEntry{}}
+	view := AccessListReply{SchemaVersion: 1, Mode: page.Mode, RuntimeAdmission: page.RuntimeAdmission, Teams: teamViews(teams), Entries: []AccessEntry{}}
 	listed := map[string]bool{}
 	for _, r := range page.Rows {
 		listed[r.ID] = true
@@ -438,17 +439,18 @@ func (a *Auth) accessList(ctx context.Context) (accessView, error) {
 		e.LastSeen, e.Administrator, e.Denied, e.Onboarding = seen[r.ID], slices.Contains(v.Administrators, r.ID), slices.Contains(v.Denied, r.ID), receiptView(v.OnboardingReceipts, r.ID)
 		view.Entries = append(view.Entries, e)
 	}
+	// Keep denies with no broker row visible too.
 	for _, id := range v.Denied {
 		if !listed[id] {
 			listed[id] = true
-			view.Entries = append(view.Entries, accessEntry{ID: id, Source: "none", State: "denied", Denied: true, Onboarding: receiptView(v.OnboardingReceipts, id)})
+			view.Entries = append(view.Entries, AccessEntry{ID: id, Source: "none", State: "denied", Denied: true, Onboarding: receiptView(v.OnboardingReceipts, id)})
 		}
 	}
 	// A designation whose admission root has since removed is still a role
 	// someone could be granted, so it stays visible and revocable here.
 	for _, d := range v.Designated {
 		if !listed[d.ID] {
-			view.Entries = append(view.Entries, accessEntry{ID: d.ID, Source: "none", State: "unlisted", Administrator: slices.Contains(v.Administrators, d.ID), Onboarding: receiptView(v.OnboardingReceipts, d.ID)})
+			view.Entries = append(view.Entries, AccessEntry{ID: d.ID, Source: "none", State: "unlisted", Administrator: slices.Contains(v.Administrators, d.ID), Onboarding: receiptView(v.OnboardingReceipts, d.ID)})
 		}
 	}
 	for i := range view.Entries {
@@ -464,7 +466,7 @@ func (a *Auth) accessList(ctx context.Context) (accessView, error) {
 // admission check uses, so the administrator sees a login rather than a
 // number. Nothing is stored: a login can be renamed on GitHub, and the list
 // is read only when the tab opens. A row whose lookup fails stays nameless.
-func (a *Auth) resolveLogins(ctx context.Context, entries []accessEntry) {
+func (a *Auth) resolveLogins(ctx context.Context, entries []AccessEntry) {
 	directory, ok := a.directory()
 	if !ok {
 		return
@@ -480,7 +482,7 @@ func (a *Auth) resolveLogins(ctx context.Context, entries []accessEntry) {
 			continue
 		}
 		wg.Add(1)
-		go func(e *accessEntry) {
+		go func(e *AccessEntry) {
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
@@ -492,21 +494,21 @@ func (a *Auth) resolveLogins(ctx context.Context, entries []accessEntry) {
 	wg.Wait()
 }
 
-func entryFor(ctx context.Context, row AccessRow, a *Auth) accessEntry {
+func entryFor(ctx context.Context, row AccessRow, a *Auth) AccessEntry {
 	v := a.settingsView()
 	// A row naming teams needs their names; a failed read only loses them.
 	var teams []TeamSource
 	if len(row.Teams) > 0 {
 		teams, _ = a.teamSources(ctx)
 	}
-	e := []accessEntry{entryOf(row, teams)}
+	e := []AccessEntry{entryOf(row, teams)}
 	e[0].LastSeen, e[0].Administrator, e[0].Denied, e[0].Onboarding, e[0].SiteKeyCopy, e[0].AdministratorRole = a.lastSeen()[row.ID], slices.Contains(v.Administrators, row.ID), slices.Contains(v.Denied, row.ID), receiptView(v.OnboardingReceipts, row.ID), a.keys.CopyView(row.ID), roleFor(v, row.ID)
 	e[0].Removal = removalViewOf(row.Removal, recordOf(v, row.ID))
 	a.nameAccessEntries(ctx, e)
 	return e[0]
 }
 
-func (a *Auth) nameAccessEntries(ctx context.Context, entries []accessEntry) {
+func (a *Auth) nameAccessEntries(ctx context.Context, entries []AccessEntry) {
 	a.mu.Lock()
 	for i := range entries {
 		if subject.Local(entries[i].ID) {

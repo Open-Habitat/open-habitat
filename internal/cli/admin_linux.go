@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/open-habitat/open-habitat/internal/subject"
 	"io"
 	"net"
 	"os"
@@ -18,23 +17,10 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/internal/gateway"
+	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
-type controlSettings struct {
-	Version           int      `json:"version"`
-	Name              string   `json:"name"`
-	Administrators    []string `json:"administrators"`
-	DefaultLimitBytes uint64   `json:"default_limit_bytes"`
-	DefaultLanguage   string   `json:"default_language,omitempty"`
-	// Declared administrators the gateway grants at the sign-in that binds them.
-	PendingAdministrators []string `json:"pending_administrators,omitempty"`
-	// Roles a browser administrator gave, pending until granted at sign-in.
-	DesignatedAdministrators []struct {
-		ID    string `json:"id"`
-		Actor string `json:"actor"`
-		At    string `json:"at"`
-	} `json:"designated_administrators,omitempty"`
-}
+type controlSettings = gateway.AdminSettingsReply
 type controlUser struct {
 	ID         string          `json:"id"`
 	Username   string          `json:"username"`
@@ -253,23 +239,7 @@ func adminServerCommand(args []string) (any, error) {
 		}
 	case "storage":
 		if args[1] == "list" && len(args) == 2 {
-			var result struct {
-				SchemaVersion int    `json:"schema_version"`
-				Limits        string `json:"limits"`
-				Users         []struct {
-					ID            string `json:"id"`
-					Username      string `json:"username"`
-					Administrator bool   `json:"administrator"`
-					Unavailable   bool   `json:"unavailable"`
-					UsageBytes    uint64 `json:"usage_bytes"`
-					LimitBytes    uint64 `json:"limit_bytes"`
-				} `json:"users"`
-				Filesystem struct {
-					CapacityBytes uint64 `json:"capacity_bytes"`
-					FreeBytes     uint64 `json:"free_bytes"`
-				} `json:"filesystem"`
-				Overcommitted *bool `json:"overcommitted"`
-			}
+			var result gateway.QuotaUsersReply
 			if e := adminOperation("quota_users", nil, &result); e != nil {
 				return nil, e
 			}

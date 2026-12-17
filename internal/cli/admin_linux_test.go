@@ -5,7 +5,6 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"github.com/open-habitat/open-habitat/internal/provision"
 	"net"
 	"os"
 	"path/filepath"
@@ -15,9 +14,13 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/gateway"
+	"github.com/open-habitat/open-habitat/internal/provision"
 )
 
-type adminTestBroker struct{ bound bool }
+type adminTestBroker struct {
+	bound      bool
+	removalDue string
+}
 
 func (b adminTestBroker) Exchange(context.Context, gateway.BrokerRequest) (gateway.BrokerReply, error) {
 	return gateway.BrokerReply{}, nil
@@ -108,8 +111,13 @@ func TestAdminSettingsShowsSavedDefaultLanguage(t *testing.T) {
 	for _, language := range []string{"", "system", "fi", "en", "en-US", "en-GB"} {
 		t.Run("language="+language, func(t *testing.T) {
 			state := filepath.Join(t.TempDir(), "administration.json")
-			// The browser administration writer persists this optional field.
-			settings := map[string]any{"version": 1, "name": "", "administrators": []string{}}
+			// Settings stays readable when state for other operations is present.
+			settings := map[string]any{
+				"version": 1, "name": "", "administrators": []string{},
+				"sign_in_identities_established": true,
+				"ai_settings":                    map[string]string{"region": "global", "world": "both"},
+				"removals":                       map[string]any{"42": map[string]string{"login_hint": "alice", "actor": "root", "scheduled_at": "2026-10-24T08:00:00Z"}},
+			}
 			if language != "" {
 				settings["default_language"] = language
 			}
@@ -125,7 +133,13 @@ func TestAdminSettingsShowsSavedDefaultLanguage(t *testing.T) {
 			if code != 0 {
 				t.Fatalf("settings show: exit %d: %s", code, stderr)
 			}
-			got, present := out["data"].(map[string]any)["default_language"]
+			data := out["data"].(map[string]any)
+			for _, field := range []string{"sign_in_identities_established", "ai_settings", "removals"} {
+				if _, present := data[field]; present {
+					t.Errorf("internal state field %q appeared in settings output", field)
+				}
+			}
+			got, present := data["default_language"]
 			if language == "" && present || language != "" && got != language {
 				t.Fatalf("default_language = %v (present %v), want %q", got, present, language)
 			}
@@ -134,6 +148,24 @@ func TestAdminSettingsShowsSavedDefaultLanguage(t *testing.T) {
 				t.Fatalf("settings read changed saved state: %s, %v", after, err)
 			}
 		})
+	}
+}
+
+func TestAdminStorageListIncludesRemovalDue(t *testing.T) {
+	const due = "2026-10-24T08:00:00Z"
+	cfg := gateway.OAuthConfig{SignIn: "local", Origin: "https://host.test"}
+	a, err := gateway.NewAuth(cfg, gateway.AuthOptions{Broker: adminTestBroker{bound: true, removalDue: due}, Sink: revokeTestSink{}, AdminFile: filepath.Join(t.TempDir(), "administration.json")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	useAdminGateway(t, a)
+	code, out, stderr := call(t, "--json", "admin", "storage", "list")
+	if code != 0 {
+		t.Fatalf("storage list: %d %s", code, stderr)
+	}
+	rows := out["data"].(map[string]any)["users"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["removal_due"] != due {
+		t.Fatalf("storage list omitted removal due: %v", rows)
 	}
 }
 
@@ -178,7 +210,7 @@ func (b adminTestBroker) ListQuotas(ctx context.Context) ([]gateway.QuotaRow, ga
 			return nil, fs, err
 		}
 		fs = disk
-		rows = append(rows, gateway.QuotaRow{BoundUser: u, Quota: q})
+		rows = append(rows, gateway.QuotaRow{BoundUser: u, Quota: q, RemovalDue: b.removalDue})
 	}
 	return rows, fs, nil
 }

@@ -72,6 +72,18 @@ type serverSettings struct {
 	Removals map[string]removalRecord `json:"removals,omitempty"`
 }
 
+// AdminSettingsReply is root's settings view, separate from the persisted
+// record so new state does not accidentally become part of the CLI protocol.
+type AdminSettingsReply struct {
+	Version                  int           `json:"version"`
+	Name                     string        `json:"name"`
+	Administrators           []string      `json:"administrators"`
+	DefaultLimitBytes        uint64        `json:"default_limit_bytes"`
+	DefaultLanguage          string        `json:"default_language,omitempty"`
+	PendingAdministrators    []string      `json:"pending_administrators,omitempty"`
+	DesignatedAdministrators []designation `json:"designated_administrators,omitempty"`
+}
+
 // The record is read whole at startup and rewritten whole on each change;
 // the upgrade operator digests it within 4 MiB.
 const maxAdministrationBytes = 3 << 20
@@ -743,13 +755,12 @@ func (a *Auth) AdminControl(ctx context.Context, payload []byte) (_ []byte, resu
 		if !a.administrationAvailable() {
 			return nil, ErrAdministrationState
 		}
-		// The settings record without onboarding, access and receipts,
-		// which have their own operations.
 		v := a.settingsView()
-		v.Onboarding = nil
-		v.Denied = nil
-		v.OnboardingReceipts = nil
-		return json.Marshal(v)
+		return json.Marshal(AdminSettingsReply{
+			Version: v.Version, Name: v.Name, Administrators: v.Administrators,
+			DefaultLimitBytes: v.DefaultLimitBytes, DefaultLanguage: v.DefaultLanguage,
+			PendingAdministrators: v.PendingAdministrators, DesignatedAdministrators: v.Designated,
+		})
 	case "name":
 		if r.Subject != "" || r.Administrator != nil || r.DefaultLimitBytes != nil || r.LimitBytes != nil || !validName(r.Name) {
 			break

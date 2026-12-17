@@ -106,7 +106,7 @@ func TestPersonRemovalOrderAndCompletion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var entry *accessEntry
+	var entry *AccessEntry
 	for i := range view.Entries {
 		if view.Entries[i].ID == "43" {
 			entry = &view.Entries[i]

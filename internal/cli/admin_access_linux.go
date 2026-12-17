@@ -6,69 +6,9 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/open-habitat/open-habitat/internal/gateway"
 )
-
-type controlAccessEntry struct {
-	ID            string          `json:"id"`
-	Source        string          `json:"source"`
-	State         string          `json:"state"`
-	Username      string          `json:"username,omitempty"`
-	LoginHint     string          `json:"login_hint,omitempty"`
-	Actor         string          `json:"actor,omitempty"`
-	At            string          `json:"at,omitempty"`
-	LastSeen      string          `json:"last_seen,omitempty"`
-	Administrator bool            `json:"administrator"`
-	Denied        bool            `json:"denied"`
-	Onboarding    *controlReceipt `json:"onboarding,omitempty"`
-	SiteKeyCopy   *controlCopy    `json:"site_key_copy,omitempty"`
-	// AdministratorRole is root's or a browser administrator's role,
-	// granted or waiting for the sign-in that binds the id.
-	AdministratorRole *struct {
-		Source string `json:"source"`
-		State  string `json:"state"`
-		Actor  string `json:"actor,omitempty"`
-		At     string `json:"at,omitempty"`
-	} `json:"administrator_role,omitempty"`
-	// TeamState and Teams are the latest sign-in's team answer.
-	TeamState string   `json:"team_state,omitempty"`
-	Teams     []string `json:"teams,omitempty"`
-	// Removal is the person's scheduled removal: stage scheduled or
-	// removing, the due time, who asked, a held removal's fixed reason and
-	// what their daemon answered about their services.
-	Removal *struct {
-		Stage      string `json:"stage"`
-		Due        string `json:"due"`
-		Actor      string `json:"actor"`
-		At         string `json:"at"`
-		Reason     string `json:"reason,omitempty"`
-		Disconnect string `json:"disconnect,omitempty"`
-		Providers  []struct {
-			Provider  string `json:"provider"`
-			Revoked   int    `json:"revoked"`
-			LocalOnly int    `json:"local_only"`
-			Failed    int    `json:"failed"`
-		} `json:"providers,omitempty"`
-	} `json:"removal,omitempty"`
-}
-
-// controlTeam is one listed GitHub team whose active members may sign in.
-type controlTeam struct {
-	OrgID         string `json:"org_id"`
-	Org           string `json:"org"`
-	Slug          string `json:"slug"`
-	Pinned        bool   `json:"pinned"`
-	OperatorOwned bool   `json:"operator_owned,omitempty"`
-	Actor         string `json:"actor,omitempty"`
-	At            string `json:"at,omitempty"`
-	UnavailableAt string `json:"unavailable_at,omitempty"`
-}
-type controlAccess struct {
-	SchemaVersion    int                  `json:"schema_version"`
-	Mode             string               `json:"mode"`
-	RuntimeAdmission bool                 `json:"runtime_admission"`
-	Teams            []controlTeam        `json:"teams"`
-	Entries          []controlAccessEntry `json:"entries"`
-}
 
 // accessRejections are the gateway's fixed access refusals: the caller can
 // act on each (exit 1). outcome_uncertain and unavailability are system
@@ -107,8 +47,8 @@ func accessRejection(code string) (*cliError, bool) {
 	return nil, false
 }
 
-func readAccess() (controlAccess, error) {
-	var v controlAccess
+func readAccess() (gateway.AccessListReply, error) {
+	var v gateway.AccessListReply
 	if e := adminOperation("access_list", nil, &v); e != nil {
 		return v, e
 	}
@@ -118,7 +58,7 @@ func readAccess() (controlAccess, error) {
 	return v, nil
 }
 
-func accessEntryFor(v controlAccess, id string) *controlAccessEntry {
+func accessEntryFor(v gateway.AccessListReply, id string) *gateway.AccessEntry {
 	for i := range v.Entries {
 		if v.Entries[i].ID == id {
 			return &v.Entries[i]
@@ -188,7 +128,7 @@ func adminAccessCommand(args []string) (any, error) {
 			return nil, e
 		}
 		if state != "" {
-			kept := []controlAccessEntry{}
+			kept := []gateway.AccessEntry{}
 			for _, x := range v.Entries {
 				// removing lists every person whose removal is scheduled
 				// or under way; their state is withdrawn.
@@ -256,7 +196,7 @@ func adminAccessCommand(args []string) (any, error) {
 				input["keep_account"] = true
 			}
 		}
-		var row controlAccessEntry
+		var row gateway.AccessEntry
 		if e = adminOperation(operation, input, &row); e != nil {
 			return nil, e
 		}
@@ -347,7 +287,7 @@ func adminRemovalCommand(args []string) (any, error) {
 	if verb == "remove-person" {
 		operation, payload = "access_remove_person", map[string]any{"subject": id, "login": login, "when": when}
 	}
-	var row controlAccessEntry
+	var row gateway.AccessEntry
 	if e = adminOperation(operation, payload, &row); e != nil {
 		return nil, e
 	}
@@ -360,7 +300,7 @@ func adminRemovalCommand(args []string) (any, error) {
 // accessDryRun reports what add or remove would do from the current list.
 // The gateway rereads everything at commit; only the broker's reply is the
 // outcome.
-func accessDryRun(verb, id string, v controlAccess, current *controlAccessEntry, keep bool) (any, error) {
+func accessDryRun(verb, id string, v gateway.AccessListReply, current *gateway.AccessEntry, keep bool) (any, error) {
 	effects := map[string]any{"current": current, "runtime_admission": v.RuntimeAdmission}
 	unknown := []string{"broker_state_at_commit"}
 	if verb == "add" {

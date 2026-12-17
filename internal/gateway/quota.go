@@ -60,6 +60,15 @@ type quotaUser struct {
 	Administrator bool `json:"administrator"`
 }
 
+// QuotaUsersReply is shared with the strict admin storage list reader.
+type QuotaUsersReply struct {
+	SchemaVersion int             `json:"schema_version"`
+	Limits        string          `json:"limits"`
+	Users         []quotaUser     `json:"users"`
+	Filesystem    QuotaFilesystem `json:"filesystem"`
+	Overcommitted *bool           `json:"overcommitted"`
+}
+
 func (a *Auth) quotaUsers(ctx context.Context) ([]byte, error) {
 	if !a.administrationAvailable() {
 		return nil, ErrAdministrationState
@@ -70,13 +79,7 @@ func (a *Auth) quotaUsers(ctx context.Context) ([]byte, error) {
 	}
 	users, fs, err := reader.ListQuotas(ctx)
 	if errors.Is(err, ErrQuotaNotInUse) && fs.CapacityBytes != 0 && fs.CapacityBytes <= maxJSONQuota && fs.FreeBytes <= fs.CapacityBytes {
-		return json.Marshal(struct {
-			SchemaVersion int             `json:"schema_version"`
-			Limits        string          `json:"limits"`
-			Users         []quotaUser     `json:"users"`
-			Filesystem    QuotaFilesystem `json:"filesystem"`
-			Overcommitted *bool           `json:"overcommitted"`
-		}{1, "not_in_use", []quotaUser{}, fs, nil})
+		return json.Marshal(QuotaUsersReply{1, "not_in_use", []quotaUser{}, fs, nil})
 	}
 	if err != nil || fs.CapacityBytes == 0 || fs.CapacityBytes > maxJSONQuota || fs.FreeBytes > fs.CapacityBytes {
 		return nil, errBrokerRead
@@ -118,13 +121,7 @@ func (a *Auth) quotaUsers(ctx context.Context) ([]byte, error) {
 		value := sum > fs.CapacityBytes
 		overcommitted = &value
 	}
-	return json.Marshal(struct {
-		SchemaVersion int             `json:"schema_version"`
-		Limits        string          `json:"limits"`
-		Users         []quotaUser     `json:"users"`
-		Filesystem    QuotaFilesystem `json:"filesystem"`
-		Overcommitted *bool           `json:"overcommitted"`
-	}{1, "enforced", rows, fs, overcommitted})
+	return json.Marshal(QuotaUsersReply{1, "enforced", rows, fs, overcommitted})
 }
 func (a *Auth) setQuota(ctx context.Context, caller, subject string, limit uint64) error {
 	if !canonicalSubject(subject) || !validQuotaLimit(limit) {
