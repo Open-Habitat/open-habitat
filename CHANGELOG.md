@@ -29,7 +29,10 @@ it carries. To upgrade, deliver the successor release and change only
 - Install or upgrade using `operations.md` from the exact release you chose, rather than instructions from the development branch.
 - Claude subscription conversations forward the complete Pi system prompt. The context view counts those instructions.
 - Google Workspace tools now use gog 0.49.0, with updated rate-limit retry handling and Drive shortcut downloads.
+- GitLab tools now use glab 1.140.0 and continue to share the global GitLab login.
+- Microsoft 365 tools now use MCP server 0.207.0 with the same permissions.
 - The optional workspace editor ships code-server 4.151.0 (VS Code 1.151.0).
+- The optional uv profile ships uv 0.13.17. Unpinned Python downloads can select a newer interpreter; Habitat's pinned Python runtime is unchanged.
 - Messages sent by agents appear as work rows. More service failures appear next to the affected work with a reason and a next step when available.
 - Model tiers show provider marks. Existing replies keep their recorded provider.
 - The website makes the blog's RSS feed visible on the index and after each post.
