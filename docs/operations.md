@@ -884,7 +884,8 @@ a declared team must go through `site.json` and `host apply`; a bound person
 whom the apply makes no longer admitted loses sessions and Open Habitat
 listeners, not their account or files. If a prior sign-in already found that
 person had left the team or could not confirm their membership, the apply
-does not end an older session: it revokes only people it stops admitting.
+itself does not end an older session. The gateway's session recheck ends it
+when the broker reports a definite denial.
 
 When runtime admission is on, a browser administrator can also add
 `organisation/team` in Settings › Käyttäjät ja pääsy. Both kinds appear in
@@ -899,8 +900,7 @@ supply stable group IDs and authoritative membership tied to the authenticated
 subject. It must distinguish confirmed membership, confirmed non-membership,
 and an unavailable answer. Passkeys alone supply no group membership.
 
-At every
-sign-in the gateway asks GitHub, with that person's own token (the `read:org`
+At every sign-in the gateway asks GitHub, with that person's own token (the `read:org`
 scope sign-in already requests), whether they are an active member; a pending
 invitation is not membership. Nothing is stored for this but the answer.
 Leaving on GitHub alone is not detected in the background. The next sign-in

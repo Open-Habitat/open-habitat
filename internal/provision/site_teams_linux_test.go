@@ -76,6 +76,9 @@ func TestDeclaredTeamAdmissionWithRuntimeOff(t *testing.T) {
 	if r := accessRow(t, signInTeams(w, "65", "unconfirmed", obs("unknown", "900"), other)); r.State != StateUnconfirmed {
 		t.Fatal(r)
 	}
+	if r := handle(w, OpSessionRecheck, "65", ""); r.Failure != AdmissionUnconfirmed {
+		t.Fatal(r)
+	}
 	before, drop, err := previewAdmission(ctx, w.Dir, w.owner, ids, nil, false, nil)
 	if err != nil || !slices.Equal(drop, []string{"61"}) {
 		t.Fatalf("revocation preview: %v %v", drop, err)
@@ -94,6 +97,9 @@ func TestDeclaredTeamAdmissionWithRuntimeOff(t *testing.T) {
 	}
 	if a := allowState(t, w.Dir); !slices.Equal(a.Revoked, []string{"61"}) || a.member("61") != nil || a.member("65") != nil || a.admits("65") || !a.admits("64") || !a.admits("70") {
 		t.Fatalf("wrong sources after removal: %+v", a)
+	}
+	if r := handle(w, OpSessionRecheck, "65", ""); r.Failure != Denied {
+		t.Fatal("the gateway recheck must see a definite denial after the declaration is gone", r)
 	}
 }
 
