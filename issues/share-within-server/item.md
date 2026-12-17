@@ -5,7 +5,7 @@ type: feature
 reporter: jari
 status: open
 priority: normal
-preparation: pending
+preparation: reviewing
 lane: share-within-server
 ---
 
@@ -35,6 +35,12 @@ Design and prototype first; implementation only after a direction is chosen.
 
 ## Acceptance Criteria
 
-- [ ] Design note and prototype round with directions and a recommendation.
+- [x] Design note and prototype round with directions and a recommendation.
 - [ ] Direction chosen.
 - [ ] Implementation issue(s) scoped from the chosen direction.
+
+## Comments
+
+### 2026-12-17T08:00:55Z · @agent
+
+Design and prototype round 1 ready for review: design.md (model and six decisions with recommendations) and result.md. Round design-system/prototypes/rounds/2026-12-17-sisainen-jako-7ma4hd, three directions on one axis (where a share is made and received): 1 Taso (level control on the card, Tuotokset › Jaettu sinulle, approve or request changes on the version), 2 Lähetys (send with cover note and approval request, Saapuneet inbox), 3 Kirjanpito (people-first on the Tuotokset page, view-only). Recommendation: 1 Taso, with the gateway keeping the grant list as an ADR 0032 amendment.
