@@ -1,3 +1,18 @@
+# Claude slice: test-server check
+
+Use a test-server account with its own Claude subscription sign-in. Do not copy credentials, provider replies or screenshots of a real account into the issue.
+
+1. With **Settings › Experimental features › Subscription usage** off, open the account menu on desktop and on a phone. There should be no **Usage** item or Settings section. `/settings/usage` should return to Settings without asking the provider.
+2. Turn the experiment on. In the account menu, check the 24 px Claude ring beside **Usage**. On desktop, hover the ring for the figures; on a phone, open it from the bottom sheet. Both should lead to **Settings › Usage › Subscriptions**. There is no ring on the name outside the menu.
+3. Check labels, row order, percentages and renewal times against Claude Code’s own `/usage` for the same signed-in account. After the displayed minute changes, click **Refresh** and check the measured time updates. The first cold read should complete without a model turn; also try an established account with long histories and one whose access token needs renewal.
+4. A period that will run out at the measured pace should have an amber arc/bar and a projected time in words. 'Full' is red; a high usage percentage that is keeping pace is calm. Compare the hairline in all three themes: its colour and width stay the same as the arc changes. No hairline appears for a full period, a period that just started, or a meter whose start is not known. Use the synthetic browser spec for states unavailable on the test account; do not spend quota just to make a warning.
+5. Open Usage, make the Claude provider unavailable once, and refresh. An earlier measurement from the same native login should be marked old, with its original time; no earlier measurement means unknown, not zero. Reconnect or switch the native Claude account and refresh; the previous account's figures must not reappear. A second Habitat user with no Claude sign-in must never see the first user's meters.
+6. With Usage open, an existing Claude quota warning or limit hit should wake the report read without changing the existing conversation notice. Close Usage, then hide the browser tab; there should be no periodic usage requests. Turn the experiment off again and check the menu and page disappear.
+
+Local evidence: the daemon and gateway race tests exercised the pinned SDK with a synthetic Claude Code peer, credential replacement, stale fallback, experiment gating and the existing limit notices. Generated contracts and fixtures checked cleanly. The focused web tests and synthetic desktop and phone browser specs passed. Astra and Fable reviewed the daemon and contract independently. The broader Go run hit its timeout; this is not a full-gate result or a live provider check.
+
+Only Claude is wired in this slice. The SDK's report supplies the meters, measured percentages and reset times. Habitat uses the fixed duration of its named 5-hour and weekly windows, and omits the pace marker for an unrecognised window without a start. Provider plan names, add-on spend and per-subscription menu options are not shown in this slice.
+
 # Prototype round 8: the warning case
 
 Round: `design-system/prototypes/rounds/2026-12-17-kaytto-8-qnh0x/`.
