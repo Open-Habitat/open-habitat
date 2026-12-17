@@ -44,6 +44,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Security
 
+- Host apply and upgrade allow Chrome's stable repository in Ubuntu unattended upgrades. `host check` reports when automatic updates are disabled or Chrome's origin is not covered.
 - Existing public view links become private on upgrade. Republishing restores the same address; it serves the files as they were at publication time.
 - The first administrator change in a browser session asks you to confirm your sign-in if you haven't done so recently in that session. An initial sign-in counts; confirmation lasts ten minutes, and linking a device does not transfer it.
 - Linked sessions keep the original sign-in's expiry. Active sessions recheck recorded admission, and unrelated client networks have separate sign-in rate limits.

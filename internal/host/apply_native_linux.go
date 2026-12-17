@@ -848,7 +848,7 @@ func (n *nativeApply) revalidate(ctx context.Context, path string) error {
 			continue
 		}
 		switch c.Code {
-		case "operation.fence", "broker.state", "installation.generation", "release.runtime", "installation.collisions", "server_browser.chrome", "server_browser.chrome_policy":
+		case "operation.fence", "broker.state", "installation.generation", "release.runtime", "installation.collisions", "server_browser.chrome", "server_browser.chrome_policy", chromeUpdatesCode:
 			continue
 		}
 		if c.Status != "pass" {

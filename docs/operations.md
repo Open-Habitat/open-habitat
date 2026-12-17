@@ -2054,10 +2054,23 @@ missing, broken or too old, it writes
 writes them, refreshes only that source's index and installs
 `google-chrome-stable` with the same no-removal, no-downgrade rules as
 Ubuntu requirements. An existing `google-chrome.list` of the administrator's
-is used as it is. From then on Chrome's package owns both files and the host
-apt updates Chrome; allow Google's origin in unattended-upgrades if Chrome
-should update unattended. A person's browser keeps running the old Chrome
-until it restarts, and Chrome itself asks to be relaunched an hour after it
+is used as it is. From then on Chrome's package owns its source and key and
+APT updates Chrome. Apply and upgrade install
+`/etc/apt/apt.conf.d/52open-habitat-google-chrome` to allow Google's Chrome
+stable repository in unattended-upgrades. This adds an origin; it does not
+install unattended-upgrades, enable APT's periodic jobs, or edit other APT
+files. When removing Habitat, remove only that drop-in (and its `.next`
+staging file, if present); leave the scheduler and other APT policy alone.
+
+`host check` reports whether unattended-upgrades is installed, whether APT's
+periodic refresh and upgrade are scheduled with active timers and loadable
+services, and whether the effective origin lists cover Chrome. An operator
+override can still remove the origin. Package holds, exclusions and dependency
+problems can still block an upgrade even when the origin is covered.
+
+Per-read Chrome processes start from the new binary on their next launch.
+A person's running server browser keeps using the old Chrome until it
+restarts, and Chrome itself asks to be relaunched an hour after it
 notices the new version. The browser host relaunches Chrome first, inside the
 same display and profile so tabs and sign-ins come back: when the person next
 opens the view after the agent has been away for a couple of minutes, or when

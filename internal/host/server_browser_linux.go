@@ -235,6 +235,9 @@ func requireServerBrowser(ctx context.Context, progress func(string) error) (*Se
 			return failed(check.Reason, ErrTrust)
 		}
 	}
+	if err := ensureChromeUpdatesPolicy("/", 0); err != nil {
+		return failed("chrome_unattended_upgrades_drop_in_unavailable", err)
+	}
 	installed, err := installServerBrowser(ctx, "/", 0, runtime.GOARCH, nativeCommandTimeout, queryRuntimePackages)
 	if err != nil {
 		return failed(err.Error(), errors.Join(err, ctx.Err()))
