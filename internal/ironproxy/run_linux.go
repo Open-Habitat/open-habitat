@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -66,12 +67,14 @@ func Run(stateDir, runDir, iron string) error {
 	exited := make(chan struct{})
 	var waitErr error
 	go func() { waitErr = cmd.Wait(); close(exited) }()
+	var stopping atomic.Bool
 	sigs := make(chan os.Signal, 4)
 	signal.Notify(sigs, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
 	go func() {
 		for {
 			select {
 			case sig := <-sigs:
+				stopping.Store(true)
 				_ = cmd.Process.Signal(sig)
 			case <-exited:
 				return
@@ -81,6 +84,9 @@ func Run(stateDir, runDir, iron string) error {
 	fail := func(err error) error {
 		_ = cmd.Process.Kill()
 		<-exited
+		if stopping.Load() {
+			return nil // asked to stop while starting: not a failure
+		}
 		return err
 	}
 	// The addresses become known to anyone only when they are iron's.

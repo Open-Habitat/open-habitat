@@ -92,11 +92,13 @@ func socketInodes(pid int) (map[string]bool, error) {
 // checkListeners reports nil only when each address's port has at least one
 // listener and every listener on it is a socket of process pid.
 func checkListeners(pid int, addrs ...string) error {
-	mine, err := socketInodes(pid)
+	// The table first: a listener in it already existed when the descriptors
+	// are read next, so iron's own is never missing from them.
+	table, err := listenerInodes()
 	if err != nil {
 		return err
 	}
-	table, err := listenerInodes()
+	mine, err := socketInodes(pid)
 	if err != nil {
 		return err
 	}
