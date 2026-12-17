@@ -20,8 +20,8 @@ test("@lab @a11y notice can be dismissed by keyboard at desktop and phone sizes"
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await page.getByTestId("message-input").fill("Tarkista testit.");
   await page.getByTestId("send").click();
-  const reply = page.locator(".ah-turn-reply > .ah-message").last();
-  await expect(reply).toBeVisible();
+  const turn = page.getByTestId("agent-turn").last();
+  await expect(turn.getByTestId("stage-reply").last()).toBeVisible();
   await expect(page.getByTestId("send")).toHaveAttribute("data-mode", "send");
   const card = page.getByTestId("agent-notice");
   for (const width of [390, 800, 1024, 1440, 1920]) {
@@ -44,15 +44,11 @@ test("@lab @a11y notice can be dismissed by keyboard at desktop and phone sizes"
         box && box.x >= 0 && box.x + box.width <= width,
         JSON.stringify({ width, theme, box }),
       ).toBeTruthy();
-      const replyBox = await reply.boundingBox();
-      expect(box).not.toBeNull();
-      expect(replyBox).not.toBeNull();
-      if (!box || !replyBox)
-        throw new Error("Missing conversation card bounds");
-      expect(Math.abs(box.x - replyBox.x)).toBeLessThanOrEqual(1);
-      expect(
-        Math.abs(box.x + box.width - replyBox.x - replyBox.width),
-      ).toBeLessThanOrEqual(1);
+      const turnBox = await turn.boundingBox();
+      if (!box || !turnBox) throw new Error("Missing conversation card bounds");
+      // A standalone notice uses the whole feed width, without a rail gutter.
+      expect(box.x).toBeCloseTo(turnBox.x, 0);
+      expect(box.width).toBeCloseTo(turnBox.width, 0);
       const closeRightInset = await card.evaluate((element) => {
         const close = element.querySelector(
           '[data-testid="agent-notice-dismiss"]',

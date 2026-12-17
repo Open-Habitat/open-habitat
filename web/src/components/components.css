@@ -2697,10 +2697,6 @@ details[open] > summary:not([class])::before {
   min-width: 0;
   max-width: none;
 }
-/* Leave the same rail gutter as the neighbouring turn's reply card. */
-.ah-reading-view .ah-agent-notice {
-  margin-inline-start: calc(18px + var(--ah-turn-column-gap));
-}
 .ah-agent-notice-header {
   display: flex;
   align-items: center;
@@ -3018,10 +3014,18 @@ details[open] > summary:not([class])::before {
   grid-column: 2;
   min-width: 0;
 }
-/* Notices belong with the reply, not in the auto-placed rail column. */
-.ah-turn-notice {
+/* Cards inside the turn share the reply column and its rail. Use the feed
+   gap above a card, rather than the tighter gap between work rows. */
+.ah-turn-notice,
+.ah-turn-attachment {
   grid-column: 2;
   min-width: 0;
+}
+.ah-turn-attachment:empty {
+  display: none;
+}
+.ah-agent-turn > :is(.ah-turn-attachment, .ah-turn-changes):not(:first-child) {
+  margin-top: calc(var(--ah-feed-gap) - var(--ah-turn-gap));
 }
 /* biome-ignore lint/style/noDescendingSpecificity: Turn styles override generic component rules. */
 .ah-turn-reply > .ah-message {

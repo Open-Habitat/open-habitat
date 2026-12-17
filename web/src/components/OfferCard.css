@@ -17,12 +17,11 @@
   color: inherit;
   transition: box-shadow 0.4s;
 }
-/* Timeline offers share the reply column, including its rail gutter. */
+/* Timeline rows set the card width. Only the turn grid sets a rail gutter. */
 .ah-reading-view .ah-offer-row > .ah-offer {
   width: auto;
   min-width: 0;
   max-width: none;
-  margin-inline-start: calc(18px + var(--ah-turn-column-gap));
 }
 .ah-offer-icons {
   display: flex;

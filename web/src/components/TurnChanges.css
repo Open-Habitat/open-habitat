@@ -19,12 +19,6 @@
   /* The collapsed head and the Surface's two borders. */
   min-height: calc(var(--ah-tc-row) + 2px);
 }
-/* A card (Muutokset or the server browser) is a separate object below the
-   turn's rows, so it keeps the feed's gap from the reply above it rather
-   than the turn's tight row gap. */
-.ah-agent-turn > .ah-turn-changes:not(:first-child) {
-  margin-top: calc(var(--ah-feed-gap) - var(--ah-turn-gap));
-}
 /* A turn whose changes could not be read: one quiet line in the card's place. */
 .ah-tc-unread {
   grid-column: 2;

@@ -11,7 +11,7 @@ import {
 import type { LiveTurn } from "./conversationEvents";
 import type { ConversationStore, ReadingPlace } from "./conversationStore";
 import type { HistoryEntry } from "./history";
-import { hiddenSessionEntry, sessionMarkers } from "./sessionSettings";
+import { historyWork } from "./historyWork";
 
 /** An authored reading page is not a conversation tail. Derive this from the
  * mounted view rather than duplicating its local guide-selection state. */
@@ -38,51 +38,35 @@ function overscrolled(viewport: HTMLElement) {
 
 /** Match the native call/result rows used by timelineItems, including orphan results. */
 export function visibleEntryKeys(entries: HistoryEntry[]): string[] {
-  const calls = new Set(
-    entries.flatMap((entry) =>
-      entry.kind === "assistant"
-        ? (entry.blocks ?? []).flatMap((block) =>
-            block.type === "toolCall" && block.tool_call_id
-              ? [block.tool_call_id]
-              : [],
-          )
-        : [],
-    ),
-  );
-  const joined = new Map<string, HistoryEntry>();
-  for (const entry of entries)
-    if (
-      entry.kind === "tool" &&
-      entry.tool_call_id &&
-      calls.has(entry.tool_call_id)
-    )
-      joined.set(entry.tool_call_id, entry);
-  const markers = sessionMarkers(entries);
+  return readingRows(entries).keys;
+}
+
+function readingRows(entries: HistoryEntry[]) {
+  const { calls, results, markers, visible, attachedTo, deferred } =
+    historyWork(entries);
   const keys: string[] = [];
+  const owners = new Map<string, string>();
   let first: string | undefined;
   let lastText = false;
-  let scheduleChanges: string[] = [];
+  const afterTurn: string[] = [];
   const flush = () => {
     if (first) keys.push(first);
-    keys.push(...scheduleChanges);
-    scheduleChanges = [];
+    keys.push(...afterTurn);
+    afterTurn.length = 0;
     first = undefined;
     lastText = false;
   };
-  for (const entry of entries) {
-    if (
-      hiddenSessionEntry(entry, markers) ||
-      (entry.tool_call_id && joined.get(entry.tool_call_id) === entry)
-    )
-      continue;
-    if (entry.schedule_change) {
-      scheduleChanges.push(entry.entry_key);
+  for (const entry of visible) {
+    if (attachedTo.has(entry)) continue;
+    if (deferred.has(entry)) {
+      afterTurn.push(entry.entry_key);
       if (!first) flush();
       continue;
     }
-    if (entry.kind === "assistant") {
+    if (entry.kind === "assistant" || entry.provider_limit?.warning) {
       if (first && lastText) flush();
       first ??= entry.entry_key;
+      owners.set(entry.entry_key, first);
       lastText =
         entry.blocks?.at(-1)?.type === "text" ||
         (!entry.blocks?.length && !!entry.content.text);
@@ -90,7 +74,10 @@ export function visibleEntryKeys(entries: HistoryEntry[]): string[] {
       if (
         entry.kind === "user" ||
         entry.kind === "bash" ||
-        entry.kind === "unknown"
+        entry.kind === "unknown" ||
+        entry.kind === "rewind" ||
+        markers.has(entry.entry_key) ||
+        entry.conversation_line
       )
         flush();
       if (
@@ -102,7 +89,17 @@ export function visibleEntryKeys(entries: HistoryEntry[]): string[] {
     }
   }
   flush();
-  return keys;
+  for (const [entry, call] of attachedTo)
+    owners.set(entry.entry_key, owners.get(call.entry_key) ?? call.entry_key);
+  for (const [id, result] of results) {
+    const call = calls.get(id);
+    if (call)
+      owners.set(
+        result.entry_key,
+        owners.get(call.entry_key) ?? call.entry_key,
+      );
+  }
+  return { keys, owners };
 }
 
 /** Separators and recaps have no message key and must not shift reading anchors. */
@@ -112,34 +109,10 @@ export function feedRows(viewport: Element) {
   );
 }
 
-/** An orphan result can become a child of its call when older pages arrive. */
+/** A result or attachment can join its call's row when older pages arrive. */
 export function rowIndexOf(entries: HistoryEntry[], key: string): number {
-  const keys = visibleEntryKeys(entries);
-  const direct = keys.indexOf(key);
-  if (direct >= 0) return direct;
-  const position = entries.findIndex((entry) => entry.entry_key === key);
-  if (position >= 0 && entries[position].kind === "assistant") {
-    for (let i = position - 1; i >= 0; i--) {
-      if (entries[i].schedule_change) continue;
-      if (keys.includes(entries[i].entry_key))
-        return keys.indexOf(entries[i].entry_key);
-      if (entries[i].kind !== "assistant" && entries[i].kind !== "tool") break;
-    }
-  }
-  const result = entries.find(
-    (entry) => entry.entry_key === key && entry.kind === "tool",
-  );
-  if (!result?.tool_call_id) return -1;
-  const call = entries.find(
-    (entry) =>
-      entry.kind === "assistant" &&
-      entry.blocks?.some(
-        (block) =>
-          block.type === "toolCall" &&
-          block.tool_call_id === result.tool_call_id,
-      ),
-  );
-  return call ? keys.indexOf(call.entry_key) : -1;
+  const { keys, owners } = readingRows(entries);
+  return keys.indexOf(owners.get(key) ?? key);
 }
 
 type Anchor = { key: string; offset: number; scrollTop?: number };

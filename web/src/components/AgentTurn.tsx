@@ -141,6 +141,8 @@ export type TurnStep = (
   | { kind: "thinking"; key: string; node: ReactNode }
   | { kind: "tool"; key: string; node: ReactNode; failed?: boolean }
   | { kind: "other"; key: string; node: ReactNode }
+  /** Output of the work, visible even when the work is folded. */
+  | { kind: "attachment"; key: string; node: ReactNode }
   /** A notice about the turn itself, not work that can be collapsed. */
   | { kind: "notice"; key: string; node: ReactNode }
   /** A send closes the stage but stays visible as its own work row, so
@@ -164,28 +166,30 @@ export type TurnStep = (
 };
 
 type Stage = {
-  work: Exclude<TurnStep, { kind: "text" | "message" | "notice" }>[];
+  work: Extract<TurnStep, { kind: "thinking" | "tool" | "other" }>[];
+  attachments: Extract<TurnStep, { kind: "attachment" }>[];
   end?: Extract<TurnStep, { kind: "text" | "message" }>;
 };
 
 export function turnStages(steps: TurnStep[]): Stage[] {
   const stages: Stage[] = [];
   let work: Stage["work"] = [];
+  let attachments: Stage["attachments"] = [];
   for (const step of steps) {
-    if (step.kind === "text") {
-      // Native/streamed blocks may exist before their first visible delta.
-      // An empty reply still mounts a card and a grid gap, lifting the
-      // bottom-filled activity line until that placeholder disappears.
-      if (!step.text.trim() && !step.readable) continue;
-      stages.push({ work, end: step });
+    // Native/streamed blocks may exist before their first visible delta.
+    // An empty reply still mounts a card and a grid gap, lifting the
+    // bottom-filled activity line until that placeholder disappears.
+    if (step.kind === "text" && !step.text.trim() && !step.readable) continue;
+    if (step.kind === "text" || step.kind === "message") {
+      stages.push({ work, attachments, end: step });
       work = [];
-    } else if (step.kind === "message") {
-      stages.push({ work, end: step });
-      work = [];
-    } else if (step.kind !== "notice") work.push(step);
+      attachments = [];
+    } else if (step.kind === "attachment") attachments.push(step);
+    else if (step.kind !== "notice") work.push(step);
   }
   // A running turn always has a stage in progress, even before its first step.
-  if (work.length || !stages.length) stages.push({ work });
+  if (work.length || attachments.length || !stages.length)
+    stages.push({ work, attachments });
   return stages;
 }
 
@@ -424,7 +428,7 @@ export function AgentTurn({
   const stages = turnStages(steps);
   // A running turn that has just sent a message works on below it.
   if (working && stages.at(-1)?.end?.kind === "message")
-    stages.push({ work: [] });
+    stages.push({ work: [], attachments: [] });
   const current = working ? stages.length - 1 : -1;
   const [live, setLive] = useState(
     () => working && getWorkPreference() === "visible",
@@ -575,6 +579,11 @@ export function AgentTurn({
                 {stage.end ? null : <LiveWorkLine preview={workPreview} />}
               </div>
             ) : null}
+            {stage.attachments.map((step) => (
+              <div className="ah-turn-attachment" key={step.key}>
+                {step.node}
+              </div>
+            ))}
             {stage.end?.kind === "message" ? (
               <div className="ah-turn-sent" data-testid="stage-message">
                 {stage.end.node}

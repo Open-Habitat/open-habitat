@@ -94,6 +94,7 @@ import {
   type HistoryEntry,
   readHistory,
 } from "./history";
+import { historyWork } from "./historyWork";
 import { collapsedImageBytes, collapsedImageCount } from "./largeContent";
 import { startProblemReason } from "./mutations";
 import { nameRefused } from "./namingRefusal";
@@ -106,11 +107,7 @@ import { ScheduleChangeLine, ScheduledRunLine } from "./ScheduleLines";
 import { SpinoffProvider } from "./SpinoffConversation";
 import { useStoragePressure } from "./StoragePressure";
 import { SearchJumpBand, useJumpToHit, useSearchJump } from "./searchJump";
-import {
-  hiddenSessionEntry,
-  latestSettings,
-  sessionMarkers,
-} from "./sessionSettings";
+import { latestSettings } from "./sessionSettings";
 import type { Agent } from "./snapshot";
 import { TurnBrowserSource } from "./TurnBrowserSource";
 import { TurnChangesRoot, TurnChangesSource } from "./TurnChangesSource";
@@ -1514,21 +1511,15 @@ export function prepareSavedTimeline(
   }
   entries = reconciled ?? entries;
   const cutByRestart = restartCutReplies(entries, restartCut);
-  const results = new Map<string, HistoryEntry>();
-  const nativeOrder = new Map(entries.map((entry, index) => [entry, index]));
-  const calls = new Set<string>();
-  for (const entry of entries)
-    if (entry.kind === "assistant")
-      for (const block of entry.blocks ?? [])
-        if (block.type === "toolCall" && block.tool_call_id)
-          calls.add(block.tool_call_id);
-  for (const entry of entries)
-    if (
-      entry.kind === "tool" &&
-      entry.tool_call_id &&
-      calls.has(entry.tool_call_id)
-    )
-      results.set(entry.tool_call_id, entry);
+  const {
+    order: nativeOrder,
+    calls,
+    results,
+    markers,
+    visible,
+    attachedTo,
+    deferred,
+  } = historyWork(entries);
   // Every agent message this conversation holds, by id, for a quote's
   // accessible name; and the message drawn last, so a quote of the message
   // directly above it is not repeated.
@@ -1551,12 +1542,6 @@ export function prepareSavedTimeline(
   let lastMessage: { id: string; item: number } | undefined;
   const justAbove = (id?: string) =>
     !!id && lastMessage?.id === id && lastMessage.item >= items.length - 1;
-  const markers = sessionMarkers(entries);
-  const visible = entries.filter(
-    (entry) =>
-      !hiddenSessionEntry(entry, markers) &&
-      (!entry.tool_call_id || results.get(entry.tool_call_id) !== entry),
-  );
   const items: {
     id: string;
     kind: string;
@@ -1574,17 +1559,11 @@ export function prepareSavedTimeline(
     live?: boolean;
   }[] = [];
   let turn: HistoryEntry[] = [];
-  let scheduleChanges: HistoryEntry[] = [];
-  const flushScheduleChanges = () => {
-    for (const entry of scheduleChanges) {
-      if (!entry.schedule_change) continue;
-      items.push({
-        id: `schedule-change:${entry.entry_key}`,
-        kind: "habitat-line",
-        content: <ScheduleChangeLine fact={entry.schedule_change} />,
-      });
-    }
-    scheduleChanges = [];
+  const attachments = new Map<HistoryEntry, HistoryEntry[]>();
+  const afterTurn: (typeof items)[number][] = [];
+  const flushAfterTurn = () => {
+    for (const item of afterTurn) items.push(item);
+    afterTurn.length = 0;
   };
   // A turn is named after the person's message that started it, so the
   // running turn keeps its identity when its first saved entry arrives.
@@ -1736,7 +1715,26 @@ export function prepareSavedTimeline(
         }
       }
     }
-    const savedSteps = drawn.flatMap(steps);
+    const savedSteps = group.flatMap((entry): TurnStep[] => [
+      ...(failure && entry === lastEntry ? [] : steps(entry)),
+      ...(attachments.get(entry) ?? []).flatMap((attachment): TurnStep[] => {
+        members.push(attachment.entry_key);
+        if (
+          (nativeOrder.get(attachment) ?? -1) > (nativeOrder.get(through) ?? -1)
+        )
+          through = attachment;
+        if (!attachment.notice) return [];
+        lastMessage = undefined;
+        return [
+          {
+            kind: "attachment",
+            key: attachment.entry_key,
+            node: <NoticeEntry notice={attachment.notice} />,
+          },
+        ];
+      }),
+    ]);
+    attachments.clear();
     const notices = group.flatMap((entry): TurnStep[] =>
       entry.provider_limit
         ? [
@@ -1842,7 +1840,7 @@ export function prepareSavedTimeline(
         return items.with(index, dim(row(live), index));
       };
     }
-    flushScheduleChanges();
+    flushAfterTurn();
   };
   // conversation-times: the day of the last saved entry drawn. A turn
   // begins on a new day when its first message's day differs from it, so a
@@ -1860,11 +1858,30 @@ export function prepareSavedTimeline(
       });
   };
   for (const entry of visible) {
-    // Native change entries can arrive between a tool call and its result;
-    // keep the turn whole and place Habitat's lines after its reply.
-    if (entry.schedule_change) {
-      scheduleChanges.push(entry);
-      if (!turn.length) flushScheduleChanges();
+    const owner = attachedTo.get(entry);
+    if (owner) {
+      const owned = attachments.get(owner) ?? [];
+      owned.push(entry);
+      attachments.set(owner, owned);
+      continue;
+    }
+    // Bookkeeping can arrive during tool execution; don't split the turn.
+    if (deferred.has(entry)) {
+      afterTurn.push(
+        entry.schedule_change
+          ? {
+              id: `schedule-change:${entry.entry_key}`,
+              kind: "habitat-line",
+              content: <ScheduleChangeLine fact={entry.schedule_change} />,
+            }
+          : {
+              id: entry.entry_key,
+              kind: entry.kind,
+              awayEntry: entry.entry_key,
+              content: <Entry entry={entry} />,
+            },
+      );
+      if (!turn.length) flushAfterTurn();
       continue;
     }
     if (entry.entry_type === "handoff_opening") {

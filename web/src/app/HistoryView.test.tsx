@@ -85,6 +85,75 @@ it("places native schedule changes after the reply without splitting its tool ca
   ]);
 });
 
+it("keeps tool output on the work rail and maps reading anchors to its owner", () => {
+  const content: HistoryEntry["content"] = {
+    media_type: "text/plain",
+    text: "",
+    complete: true,
+  };
+  const notice = (key: string, text: string): HistoryEntry => ({
+    entry_key: key,
+    kind: "unknown",
+    content,
+    notice: {
+      notice_id: key,
+      origin: "agent",
+      timestamp: "2026-01-02T03:04:05Z",
+      text,
+      persistence: "persisted",
+    },
+  });
+  const entries: HistoryEntry[] = [
+    { ...entry, entry_key: "request" },
+    {
+      entry_key: "call",
+      kind: "assistant",
+      content,
+      blocks: [{ type: "toolCall", tool_call_id: "bash1", tool_name: "bash" }],
+    },
+    {
+      entry_key: "process",
+      kind: "unknown",
+      content,
+      blocks: [{ type: "process_event" }],
+    },
+    notice("output", "Work output"),
+    { entry_key: "result", kind: "tool", content, tool_call_id: "bash1" },
+    {
+      entry_key: "reply",
+      kind: "assistant",
+      content,
+      blocks: [{ type: "text", text: "Done" }],
+    },
+    notice("standalone", "Independent output"),
+  ];
+  const items = timelineItems(entries);
+  expect(visibleEntryKeys(entries)).toEqual([
+    "request",
+    "call",
+    "process",
+    "standalone",
+  ]);
+  expect(rowIndexOf(entries, "output")).toBe(1);
+  expect(rowIndexOf(entries, "reply")).toBe(1);
+  expect(rowIndexOf(entries, "process")).toBe(2);
+  expect(items[1].awayMembers).toEqual(["call", "reply", "result", "output"]);
+  expect(items[1].awayThrough).toBe("reply");
+  expect(items[2].id).toBe("process");
+  expect(items[3].id).toBe("standalone");
+
+  render(items.map((item) => <div key={item.id}>{item.content}</div>));
+  const turn = screen.getByTestId("agent-turn");
+  const toggle = within(turn).getByTestId("history-stage-toggle");
+  expect(toggle.getAttribute("data-tool-count")).toBe("1");
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(within(turn).getByText("Work output")).toBeTruthy();
+  expect(within(turn).queryByText("Independent output")).toBeNull();
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(within(turn).getByText("Work output")).toBeTruthy();
+});
+
 it.each([
   { blocks: undefined },
   { blocks: [] },
