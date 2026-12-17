@@ -209,7 +209,7 @@ test('a resumed transcript and a model switch use the current prompt after the t
   checkPrompt((await claudeLog(f)).slice(resumed.length), 'claude-fable-5-1');
 });
 
-test('an uncaptured section change still refuses dispatch', async t => {
+test('the bridge forwards Pi’s projected prompt even when a hook changes a section', async t => {
   const f = await setup(t);
   f.extra = join(f.root, 'mismatch.mjs');
   await writeFile(f.extra, `export default pi => {
@@ -222,7 +222,9 @@ test('an uncaptured section change still refuses dispatch', async t => {
   const pi = await launch(t, f);
   pi.child.stdin.write(JSON.stringify({ type: 'prompt', message: 'Mark it.' }) + '\n');
   await pi.until(e => e.type === 'agent_settled', 'agent_settled');
-  assert.match(JSON.stringify(pi.events), /prompt-capture: no capture/);
-  assert.deepEqual(await claudeLog(f), []);
-  assert.equal(await readFile(f.marks, 'utf8'), '');
+  const prompt = (await claudeLog(f)).find(l => l.prompt)?.prompt;
+  assert.ok(prompt?.includes('Keep the synthetic instructions.'), prompt);
+  assert.match(prompt, /<model>unexpected<\/model>/);
+  assert.equal(prompt.match(/<model>/g)?.length, 1);
+  assert.equal(await readFile(f.marks, 'utf8'), 'via-bridge\n');
 });

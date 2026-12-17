@@ -163,11 +163,11 @@ hunk gives way to that setting. The setting lives in the person's own
 `claude-bridge.json`, which the product does not write today, so that change
 also decides how the runtime supplies it.
 
-The bridge uses Pi's own system-prompt replay and forwards the full prompt.
-Keep exact capture lookup and count the forwarded sections in Context; any
-additional Claude Code preset is not recorded by Pi. The rate-limit patches
-also carry structured warnings and reset timestamps for the companion; a
-bridge update must preserve that delivery. Never relax the lookup to accommodate a reordered prompt.
+The bridge forwards Pi's own system-prompt replay without reconstructing the
+text. Count those sections in Context, but not any additional Claude Code
+preset: Pi does not record it. The rate-limit patches carry structured warnings
+and reset timestamps for the companion; a bridge update must preserve that
+delivery. Never relax the lookup to accommodate a reordered prompt.
 
 ## The rest
 
