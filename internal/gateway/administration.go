@@ -590,15 +590,25 @@ func (a *Auth) adminHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var e error
+	ar := requestAudit(r.Context())
 	if request.Name != nil {
+		if ar != nil {
+			ar.action = "administration/name"
+		}
 		if !validName(*request.Name) {
 			safe(w, 400, "invalid_request")
 			return
 		}
 		e = a.changeNameFor(s.identity.Subject, *request.Name)
 	} else if request.DefaultLanguage != nil {
+		if ar != nil {
+			ar.action = "administration/default-language"
+		}
 		e = a.changeDefaultLanguageFor(s.identity.Subject, *request.DefaultLanguage)
 	} else {
+		if ar != nil {
+			ar.action = "administration/default-storage-limit"
+		}
 		e = a.changeDefaultLimitFor(s.identity.Subject, *request.DefaultLimitBytes)
 	}
 	if errors.Is(e, errAdminDenied) {
@@ -641,7 +651,7 @@ const maxControlPayload = MaxControlPayload
 
 // AdminControl is called only after the private control listener verifies root
 // peer credentials. The CLI client belongs to server-administration-cli.
-func (a *Auth) AdminControl(ctx context.Context, payload []byte) ([]byte, error) {
+func (a *Auth) AdminControl(ctx context.Context, payload []byte) (_ []byte, result error) {
 	var r struct {
 		Operation         string  `json:"operation"`
 		Name              string  `json:"name"`
@@ -655,8 +665,21 @@ func (a *Auth) AdminControl(ctx context.Context, payload []byte) ([]byte, error)
 	}
 	var op struct {
 		Operation string `json:"operation"`
+		Subject   string `json:"subject"`
 	}
-	if json.Unmarshal(payload, &op) == nil && strings.HasPrefix(op.Operation, "onboarding_") {
+	decoded := json.Unmarshal(payload, &op) == nil
+	if decoded {
+		// The fixed action names are safe; never record the control payload.
+		switch op.Operation {
+		case "name", "default_limit", "quota_set", "role", "role_declared",
+			"onboarding_update", "access_add", "access_remove", "access_remove_person",
+			"access_cancel_removal", "access_deny_local_owner", "access_stop_revoked",
+			"integration_tenant_set", "integration_tenant_remove", "integration_set", "integration_clear",
+			"ai_key_set", "ai_key_delete", "ai_key_move", "ai_key_seed":
+			defer func() { a.auditControl(op.Operation, op.Subject, result) }()
+		}
+	}
+	if decoded && strings.HasPrefix(op.Operation, "onboarding_") {
 		return a.onboardingControl(payload)
 	}
 	if strings.HasPrefix(op.Operation, "access_") {

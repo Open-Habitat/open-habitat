@@ -420,6 +420,9 @@ func (a *Auth) setupFinish(w http.ResponseWriter, r *http.Request) {
 	if reason == "" {
 		made, reason = a.verifyRegistration(c, body.Credential, passkeyName(body.Name, r))
 	}
+	if ar := requestAudit(r.Context()); ar != nil {
+		ar.attempt, ar.reason, ar.subject = c.attempt, reason, c.subject
+	}
 	if reason != "" {
 		if c.attempt != "" || a.anonymousLogBudget() {
 			a.passkeyEvent("passkey_register", c.attempt, "rejected", reason, "", "")
@@ -444,7 +447,10 @@ func (a *Auth) setupFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	// The link is used and the passkey is the person's. A sign-in that
 	// fails from here is an ordinary one to try again with that passkey.
-	_, status, _ = a.localSession(w, r, c.attempt, c.serial, c.subject, made.Credential, nil)
+	_, status, code = a.localSession(w, r, c.attempt, c.serial, c.subject, made.Credential, nil)
+	if ar := requestAudit(r.Context()); ar != nil {
+		ar.status, ar.reason = status, code
+	}
 	writeJSON(w, map[string]any{"schema_version": 1, "kind": c.purpose, "signed_in": status == 0})
 }
 
@@ -646,7 +652,7 @@ func (a *Auth) redeemRecovery(ctx context.Context, broker GrantBroker, c ceremon
 		}
 	}
 	if len(gone) > 0 {
-		a.endPasskeySessionsLocked(c.subject, gone)
+		a.endPasskeySessionsLocked(sessionAuditRequest(ctx), c.subject, gone)
 	}
 	a.mu.Unlock()
 	switch {

@@ -1097,6 +1097,7 @@ func (a *Auth) adminViewLinksHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, 403, "admin_required")
 		return
 	}
+	auditTarget(r, body.AddressID)
 	a.deleteViewAddress(w, nil, body.AddressID, func(viewAddress) bool { return true }, "administrator")
 }
 
@@ -1171,11 +1172,13 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 		return
 	}
 	defer release()
-	if l.OfferID != "" {
-		a.offerLinkServe(w, r, l, "/"+token)
-		return
-	}
-	a.viewRelay(w, r, l.Owner, l.ViewID, "", "/"+token, func(n int64) bool { return a.chargeViewLink(id, n) }, "link", id)
+	a.auditPublicRead(r, w, id, func(w http.ResponseWriter) {
+		if l.OfferID != "" {
+			a.offerLinkServe(w, r, l, "/"+token)
+			return
+		}
+		a.viewRelay(w, r, l.Owner, l.ViewID, "", "/"+token, func(n int64) bool { return a.chargeViewLink(id, n) }, "link", id)
+	})
 }
 
 func (a *Auth) acquireViewLinkRelay(id string) (func(), bool) {

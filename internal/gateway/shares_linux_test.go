@@ -358,7 +358,7 @@ func TestWithdrawalDeletesSharesForGood(t *testing.T) {
 	defer release()
 	bob := f.a.sessions["b"]
 	f.a.mu.Lock()
-	_, err := f.a.revokeSessionsLocked("43")
+	_, err := f.a.revokeSessionsLocked(context.Background(), "43")
 	f.a.mu.Unlock()
 	if err != nil {
 		t.Fatal(err)
@@ -389,7 +389,7 @@ func TestWithdrawalDeletesSharesForGood(t *testing.T) {
 		t.Fatal("carol's share missing")
 	}
 	f.a.mu.Lock()
-	_, err = f.a.revokeSessionsLocked("42")
+	_, err = f.a.revokeSessionsLocked(context.Background(), "42")
 	f.a.mu.Unlock()
 	if err != nil {
 		t.Fatal(err)

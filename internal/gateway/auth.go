@@ -230,6 +230,7 @@ type Broker interface {
 	Exchange(context.Context, BrokerRequest) (BrokerReply, error)
 }
 type AuthOptions struct {
+	AuditDir          string // gateway-private state directory; empty only in synthetic hosts
 	GitHubExpiryFile  string // gateway-private observation; empty only in synthetic tests
 	Version           string // running gateway binary version, supplied by the composition root
 	Commit            string // 40-hex source commit of the running binary; empty when unknown
@@ -288,6 +289,7 @@ type session struct {
 	passkeyAt time.Time
 }
 type Auth struct {
+	audit *auditRecorder
 	// endMessaging tells the person's companion that a session ended, so its
 	// link attempt and staged keys go now, not at expiry
 	// (publishSessions).
@@ -359,6 +361,7 @@ type Auth struct {
 	signInClientIP      clientip.Resolver
 	admission           map[netip.Addr]*admission
 	unmatchedLog        admission // process-wide budget; never keyed by request input
+	unmatchedAudit      admission // separate from the troubleshooting log budget
 	accessLog           admission // bound anonymous Access denials independently
 	clientDiagnosticLog admission
 	snapshotDial        func(context.Context, string) (net.Conn, error)
@@ -474,6 +477,7 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 			return nil, err
 		}
 	}
+	a.startAudit(opts.AuditDir)
 	if err := a.loadSessions(); err != nil {
 		// Unusable state cannot authenticate any cookie. Permit a new OAuth
 		// login to replace it, without trusting or copying its old contents.
@@ -590,8 +594,8 @@ func (a *Auth) routes(mux *http.ServeMux) {
 	// An installation whose source is local has no GitHub sign-in: its
 	// routes do not exist there, so nothing can start or finish one.
 	if a.githubSignIn() {
-		mux.HandleFunc("GET /auth/github/start", a.start)
-		mux.HandleFunc("GET /auth/github/callback", a.callback)
+		mux.HandleFunc("GET /auth/github/start", a.auditedHTTP("sign_in", "start", "github", a.start))
+		mux.HandleFunc("GET /auth/github/callback", a.auditedHTTP("sign_in", "callback", "github", a.callback))
 	} else {
 		a.passkeyRoutes(mux)
 	}
@@ -601,10 +605,10 @@ func (a *Auth) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /auth/sessions", a.listSessions)
 	mux.HandleFunc("POST /auth/sessions/end", a.endSession)
 	mux.HandleFunc("GET /auth/link", a.linkStatus)
-	mux.HandleFunc("POST /auth/link", a.mintLink)
-	mux.HandleFunc("POST /auth/link/cancel", a.cancelLink)
+	mux.HandleFunc("POST /auth/link", a.auditedHTTP("device_link", "mint", "", a.mintLink))
+	mux.HandleFunc("POST /auth/link/cancel", a.auditedHTTP("device_link", "cancel", "", a.cancelLink))
 	mux.HandleFunc("POST /auth/link/describe", a.describeLink)
-	mux.HandleFunc("POST /auth/link/redeem", a.redeemLink)
+	mux.HandleFunc("POST /auth/link/redeem", a.auditedHTTP("device_link", "redeem", "", a.redeemLink))
 	mux.HandleFunc("POST "+editorHandoffPath, a.mintEditorHandoff)
 	mux.HandleFunc("POST "+viewHandoffPath, a.mintViewHandoff)
 }
@@ -822,6 +826,9 @@ func (a *Auth) evictIdleAdmission(now time.Time) bool {
 }
 
 func (a *Auth) callbackFailure(w http.ResponseWriter, r *http.Request, status int, code string) {
+	if ar := requestAudit(r.Context()); ar != nil {
+		ar.status, ar.reason = status, code
+	}
 	// A browser can recover at the login card; API callers retain typed errors.
 	// Codes below are fixed internal constants, never provider-controlled strings.
 	if r.TLS != nil && r.Host == strings.TrimPrefix(a.cfg.Origin, "https://") && strings.Contains(r.Header.Get("Accept"), "text/html") {
@@ -857,6 +864,9 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: flowCookie, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 	c, e := r.Cookie(flowCookie)
 	attempt := p.attempt
+	if ar := requestAudit(r.Context()); ar != nil {
+		ar.attempt = attempt
+	}
 	if !exists && logCallback {
 		attempt = attemptID() // Never derive correlation from untrusted state.
 	}
@@ -905,6 +915,9 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		a.authEvent(attempt, "rejected", "exchange_failed")
 		a.callbackFailure(w, r, 403, "authentication_required")
 		return
+	}
+	if ar := requestAudit(r.Context()); ar != nil && githubSubject(id) {
+		ar.subject = id
 	}
 	a.recordGitHubExpiry(expires)
 	if expires > 0 {
@@ -1050,7 +1063,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		a.authEvent(attempt, "degraded", "administrator_grant_failed")
 	}
 	now := a.now()
-	err = a.changedSessions(func(next map[string]session) {
+	err = a.changeAuditedSessions(r, "sign_in", func(next map[string]session) {
 		for k, v := range next {
 			if !now.Before(v.idle) || !now.Before(v.absolute) {
 				delete(next, k)

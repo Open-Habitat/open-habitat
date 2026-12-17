@@ -366,7 +366,7 @@ func TestViewAddressMissingExportAndSitePolicy(t *testing.T) {
 		t.Fatalf("denied owner's address: %d", res.StatusCode)
 	}
 	d.a.mu.Lock()
-	_, err := d.a.revokeSessionsLocked("42")
+	_, err := d.a.revokeSessionsLocked(context.Background(), "42")
 	n := len(d.a.viewAddresses)
 	d.a.settings.Denied = nil
 	d.a.mu.Unlock()
@@ -689,7 +689,7 @@ func TestViewAddressUnusableStoreAnswersUnavailable(t *testing.T) {
 	// Revocation cannot delete the person's addresses, so it fails rather
 	// than leave them for a repaired store to revive.
 	d.a.mu.Lock()
-	_, err := d.a.revokeSessionsLocked("42")
+	_, err := d.a.revokeSessionsLocked(context.Background(), "42")
 	d.a.mu.Unlock()
 	if err == nil {
 		t.Fatal("revocation with an unusable store reported success")

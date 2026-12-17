@@ -235,6 +235,7 @@ func (a *Auth) quotaHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, 400, "invalid_request")
 		return
 	}
+	auditTarget(r, qualifiedSubject(input.Subject))
 	err := a.setQuota(r.Context(), s.identity.Subject, input.Subject, *input.LimitBytes)
 	if errors.Is(err, errAdminDenied) {
 		safe(w, 403, "admin_required")

@@ -282,6 +282,9 @@ func (a *Auth) redeemLink(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	key, g, reason := a.liveGrant(r, token, a.now())
 	if g != nil {
+		if ar := requestAudit(r.Context()); ar != nil {
+			ar.subject, ar.attempt = g.identity.Subject, attempt
+		}
 		// Consumed before anything else is decided: a failed attempt also
 		// uses the token up, as the OAuth callback does with its state.
 		g.hash = ""
@@ -343,7 +346,7 @@ func (a *Auth) redeemLink(w http.ResponseWriter, r *http.Request) {
 	if idle.After(parent.absolute) {
 		idle = parent.absolute
 	}
-	err = a.changedSessions(func(next map[string]session) {
+	err = a.changeAuditedSessions(r, "device_link", func(next map[string]session) {
 		for k, v := range next {
 			if !now.Before(v.idle) || !now.Before(v.absolute) {
 				delete(next, k)
@@ -438,7 +441,7 @@ func (a *Auth) endSession(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	found := false
-	err := a.changedSessions(func(next map[string]session) {
+	err := a.changeAuditedSessions(r, "person_request", func(next map[string]session) {
 		for k, other := range next {
 			if other.id == body.ID && other.identity.Subject == s.identity.Subject {
 				delete(next, k)

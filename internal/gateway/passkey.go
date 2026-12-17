@@ -102,8 +102,8 @@ func newRelyingParty(origin *url.URL, siteOrigin string) (*webauthn.WebAuthn, er
 }
 
 func (a *Auth) passkeyRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /auth/passkey/sign-in/begin", a.passkeySignInBegin)
-	mux.HandleFunc("POST /auth/passkey/sign-in/finish", a.passkeySignInFinish)
+	mux.HandleFunc("POST /auth/passkey/sign-in/begin", a.auditedHTTP("sign_in", "begin", "local", a.passkeySignInBegin))
+	mux.HandleFunc("POST /auth/passkey/sign-in/finish", a.auditedHTTP("sign_in", "passkey", "local", a.passkeySignInFinish))
 	mux.HandleFunc("POST /auth/passkey/verify/begin", a.passkeyVerifyBegin)
 	mux.HandleFunc("POST /auth/passkey/verify/finish", a.passkeyVerifyFinish)
 	mux.HandleFunc("POST "+githubDisconnectBeginPath, a.githubDisconnectBegin)
@@ -116,7 +116,7 @@ func (a *Auth) passkeyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/setup/describe", a.setupDescribe)
 	mux.HandleFunc("POST /auth/setup/name", a.setupName)
 	mux.HandleFunc("POST /auth/setup/begin", a.setupBegin)
-	mux.HandleFunc("POST /auth/setup/finish", a.setupFinish)
+	mux.HandleFunc("POST /auth/setup/finish", a.auditedHTTP("sign_in", "setup", "local", a.setupFinish))
 }
 
 // passkeyEvent writes only fixed reasons, the attempt id, the account name
@@ -362,9 +362,9 @@ func (a *Auth) verifyAssertion(c ceremony, raw []byte) (asserted, string) {
 	a.mu.Unlock()
 	switch {
 	case elsewhere:
-		return asserted{}, "user_handle_mismatch"
+		return asserted{subject: who}, "user_handle_mismatch"
 	case !known || !found || !keep(stored):
-		return asserted{}, "unknown_credential"
+		return asserted{subject: who}, "unknown_credential"
 	}
 	var verified *webauthn.Credential
 	if c.purpose == purposeSignIn {
@@ -373,13 +373,13 @@ func (a *Auth) verifyAssertion(c ceremony, raw []byte) (asserted, string) {
 		verified, err = a.passkeys.ValidateLogin(user, c.data, parsed)
 	}
 	if err != nil || verified == nil {
-		return asserted{}, "verification_failed"
+		return asserted{subject: who}, "verification_failed"
 	}
 	// A device-bound key counts its signatures. One that did not move
 	// forward was copied or replayed; a synced passkey reports no counter
 	// and passes.
 	if verified.Authenticator.CloneWarning {
-		return asserted{}, "counter_regression"
+		return asserted{subject: who}, "counter_regression"
 	}
 	return asserted{subject: who, credential: credential, pending: stored.Pending, signCount: verified.Authenticator.SignCount, flags: uint8(verified.Flags.ProtocolValue())}, ""
 }
@@ -489,6 +489,14 @@ func (a *Auth) passkeySignInFinish(w http.ResponseWriter, r *http.Request) {
 	if reason == "" {
 		got, reason = a.verifyAssertion(c, body.Credential)
 	}
+	if ar := requestAudit(r.Context()); ar != nil {
+		ar.attempt, ar.reason = c.attempt, reason
+		if reason == "" {
+			ar.subject = got.subject
+		} else {
+			ar.attemptedSubject = got.subject
+		}
+	}
 	if reason != "" {
 		if c.attempt != "" || a.anonymousLogBudget() {
 			a.passkeyEvent("passkey_sign_in", c.attempt, "rejected", reason, "", "")
@@ -514,6 +522,9 @@ func (a *Auth) passkeySignInFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	target, status, code := a.localSession(w, r, c.attempt, c.serial, got.subject, got.credential, got.record)
 	if status != 0 {
+		if ar := requestAudit(r.Context()); ar != nil {
+			ar.reason = code
+		}
 		safe(w, status, code)
 		return
 	}
@@ -608,7 +619,7 @@ func (a *Auth) localSession(w http.ResponseWriter, r *http.Request, attempt stri
 	if a.grantPendingLocked(id) != nil {
 		a.passkeyEvent("passkey_sign_in", attempt, "degraded", "administrator_grant_failed", "", fingerprint)
 	}
-	err = a.changedSessions(func(next map[string]session) {
+	err = a.changeAuditedSessions(r, "sign_in", func(next map[string]session) {
 		for k, v := range next {
 			if !now.Before(v.idle) || !now.Before(v.absolute) {
 				delete(next, k)
@@ -1191,7 +1202,7 @@ func (a *Auth) passkeyRevoke(w http.ResponseWriter, r *http.Request) {
 		safe(w, 503, "temporarily_unavailable")
 		return
 	}
-	a.endPasskeySessionsLocked(id, []string{target.Credential})
+	a.endPasskeySessionsLocked(r, id, []string{target.Credential})
 	a.mu.Unlock()
 	a.passkeyEvent("passkey_revoke", "", "accepted", "person_request", s.identity.Username, credentialFingerprint(target.Credential))
 	signedOut := current.credential == target.Credential
@@ -1206,12 +1217,12 @@ func (a *Auth) passkeyRevoke(w http.ResponseWriter, r *http.Request) {
 // sessions are already refused once the passkeys are gone; if their records
 // cannot be rewritten they still leave memory, so nothing they opened stays
 // connected. Call under mu.
-func (a *Auth) endPasskeySessionsLocked(id string, credentials []string) int {
+func (a *Auth) endPasskeySessionsLocked(r *http.Request, id string, credentials []string) int {
 	gone := func(s session) bool {
 		return s.identity.Subject == id && slices.Contains(credentials, s.credential)
 	}
 	ended := 0
-	if a.changedSessions(func(next map[string]session) {
+	if a.changeAuditedSessions(r, "passkey_revoked", func(next map[string]session) {
 		for k, s := range next {
 			if gone(s) {
 				delete(next, k)
@@ -1230,6 +1241,8 @@ func (a *Auth) endPasskeySessionsLocked(id string, credentials []string) int {
 		}
 		next[k] = s
 	}
+	before := a.sessions
 	a.publishSessions(next)
+	a.auditSessionDiff(r, "passkey_revoked", before)
 	return ended
 }

@@ -22,7 +22,9 @@ func (a *Auth) authenticated(r *http.Request) (session, bool) {
 	defer a.mu.Unlock()
 	key := a.cookieKey(c.Value)
 	if !a.sessionStoreHealthy() && a.sessionFile != "" {
+		before := a.sessions
 		a.publishSessions(map[string]session{})
+		a.auditSessionDiff(nil, "session_store_unavailable", before)
 		return session{}, false
 	}
 	s, ok := a.sessions[key]
@@ -31,7 +33,7 @@ func (a *Auth) authenticated(r *http.Request) (session, bool) {
 	}
 	now := a.now()
 	if !now.Before(s.idle) || !now.Before(s.absolute) {
-		_ = a.changedSessions(func(next map[string]session) { delete(next, key) })
+		_ = a.changeAuditedSessions(nil, "expired", func(next map[string]session) { delete(next, key) })
 		return session{}, false
 	}
 	if s.accessEmail != accessEmail(r) {
@@ -54,6 +56,10 @@ func (a *Auth) authenticated(r *http.Request) (session, bool) {
 		if err != nil || !updated {
 			return session{}, false
 		}
+	}
+	if ar := requestAudit(r.Context()); ar != nil {
+		ar.actor = s.identity.Subject
+		ar.administrator = a.isAdministratorLocked(s.identity.Subject)
 	}
 	diagnostic.SetUser(r.Context(), s.identity.Username)
 	return s, true
@@ -120,7 +126,7 @@ func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
 	}
 	c, _ := r.Cookie(cookieName)
 	a.mu.Lock()
-	err := a.changedSessions(func(next map[string]session) { delete(next, a.cookieKey(c.Value)) })
+	err := a.changeAuditedSessions(r, "logout", func(next map[string]session) { delete(next, a.cookieKey(c.Value)) })
 	a.mu.Unlock()
 	if err != nil {
 		safe(w, 503, "authentication_required")

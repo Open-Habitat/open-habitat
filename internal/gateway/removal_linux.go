@@ -214,7 +214,7 @@ func (a *Auth) removePerson(ctx context.Context, caller, subject, login, when st
 		a.mu.Unlock()
 		return AccessRow{}, err
 	}
-	removed, err := a.revokeSessionsLocked(subject)
+	removed, err := a.revokeSessionsLocked(ctx, subject)
 	a.mu.Unlock()
 	if err != nil {
 		return AccessRow{}, ErrAccessUncertain

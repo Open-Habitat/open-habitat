@@ -3,6 +3,8 @@ package gateway
 import (
 	"context"
 	"errors"
+
+	"github.com/open-habitat/open-habitat/internal/securityaudit"
 )
 
 // LogControlFailure records a fixed diagnostic when the private listener fails.
@@ -18,10 +20,11 @@ func (a *Auth) LogAdminControlFailure(err error) {
 // RevokeSubject is callable only by the local privileged control listener, never HTTP.
 // The binding is checked against the broker before touching memory. A flow has no
 // known subject until Exchange; its start serial is compared at callback issuance.
-func (a *Auth) RevokeSubject(ctx context.Context, subject string) error {
+func (a *Auth) RevokeSubject(ctx context.Context, subject string) (result error) {
 	if !canonicalSubject(subject) {
 		return errors.New("invalid subject")
 	}
+	defer func() { a.auditControl("revoke_subject", subject, result) }()
 	reply, err := a.broker.Exchange(ctx, BrokerRequest{Operation: "authorize", ID: subject})
 	if err != nil {
 		return errors.New("broker unavailable or denied")
@@ -34,7 +37,7 @@ func (a *Auth) RevokeSubject(ctx context.Context, subject string) error {
 	defer a.mu.Unlock()
 	// The broker verification precedes the lock. Revocation removes sessions
 	// synchronously; a later broker policy edit alone does not end them.
-	removed, err := a.revokeSessionsLocked(subject)
+	removed, err := a.revokeSessionsLocked(ctx, subject)
 	if err != nil {
 		return err
 	}
@@ -42,15 +45,28 @@ func (a *Auth) RevokeSubject(ctx context.Context, subject string) error {
 	return nil
 }
 
+func (a *Auth) auditControl(operation, target string, err error) {
+	outcome := "accepted"
+	if err != nil {
+		outcome = "rejected"
+	}
+	if canonicalSubject(target) {
+		target = qualifiedSubject(target)
+	} else {
+		target = ""
+	}
+	a.auditEvent(nil, securityaudit.Event{Event: "administrator", Action: operation, Provider: "unix", Subject: "root", Target: target, Outcome: outcome})
+}
+
 // revokeSessionsLocked durably removes every session and shared view link of
 // subject, which ends its relays and editor sessions, and fences login flows started before now.
 // Call under mu.
-func (a *Auth) revokeSessionsLocked(subject string) (int, error) {
+func (a *Auth) revokeSessionsLocked(ctx context.Context, subject string) (int, error) {
 	if a.revoked == nil {
 		a.revoked = make(map[string]uint64)
 	}
 	removed := 0
-	if err := a.changedSessions(func(next map[string]session) {
+	if err := a.changeAuditedSessions(sessionAuditRequest(ctx), "access_revoked", func(next map[string]session) {
 		for key, s := range next {
 			if s.identity.Subject == subject {
 				delete(next, key)

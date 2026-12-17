@@ -56,7 +56,11 @@ The packages divide the work as follows.
   being reset; only the upgrade's one-time reset rewrites the legacy
   format. Secrets stay out of logs, are never derived from view IDs, and
   every entry and content response is `no-store`, `no-referrer` and
-  `noindex` and sets no cookie.
+  `noindex` and sets no cookie. Keep public-read audit records and their
+  retention budget separate from attributed events: a reader never becomes
+  an audit subject. Keep browser audit metadata in gateway-private state,
+  not in the service journal or browser API, and do not wait on audit I/O
+  from a request or while holding an authentication lock.
 - `daemon/`: discovery, Pi history reads, the conversation controller
   (`conversation_linux.go` for HTTP control, `pi_events_linux.go` for Pi event
   translation, `continuation_linux.go` for the ownership proof before Pi

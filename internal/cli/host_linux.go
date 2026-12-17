@@ -13,10 +13,25 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/anthropickey"
+	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/host"
+	"github.com/open-habitat/open-habitat/internal/securityaudit"
 )
 
 func hostCommand(args []string) (any, error) {
+	if len(args) >= 1 && args[0] == "audit" {
+		if len(args) != 2 || args[1] != "show" {
+			return nil, usage("expected host audit show [--json]")
+		}
+		if os.Geteuid() != 0 {
+			return nil, &cliError{code: "root_required", message: "host audit show must be run as root on the Habitat host", exit: 1}
+		}
+		report, err := (securityaudit.Store{Dir: gateway.StateDir}).Read()
+		if err != nil {
+			return nil, system("audit_read_failed", "could not read gateway audit records; check the audit files and permissions in "+gateway.StateDir)
+		}
+		return envelope(report), nil
+	}
 	if len(args) >= 1 && args[0] == "owner" {
 		return hostOwnerCommand(args[1:])
 	}

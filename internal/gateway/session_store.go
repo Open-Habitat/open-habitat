@@ -141,15 +141,27 @@ func (a *Auth) loadSessions() error {
 		return errors.New("invalid session store")
 	}
 	now := a.now()
+	var expired []session
 	for key, s := range state.Sessions {
 		if !validSessionRecord(key, s) {
 			return errors.New("invalid session record")
 		}
 		if !now.Before(s.idle) || !now.Before(s.absolute) {
+			expired = append(expired, s)
 			delete(state.Sessions, key)
 		}
 	}
 	a.sessions = state.Sessions
+	if len(expired) != 0 && a.audit != nil {
+		// Persist startup pruning so normally the next restart cannot audit
+		// these same removals. A failed rewrite cannot revive an expired session.
+		if err := a.commitSessions(a.sessions); err != nil {
+			a.log.Warn("session_expiry_prune_failed", "reason", "session_store_unavailable")
+		}
+		for _, s := range expired {
+			a.auditSession(nil, s, "session_end", "expired")
+		}
+	}
 	return nil
 }
 

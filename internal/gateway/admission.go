@@ -192,7 +192,7 @@ func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string) (Acce
 		a.mu.Unlock()
 		return AccessRow{}, err
 	}
-	removed, err := a.revokeSessionsLocked(subject)
+	removed, err := a.revokeSessionsLocked(ctx, subject)
 	a.mu.Unlock()
 	if err != nil {
 		// The deny already refuses every lookup; the person is closed out,
@@ -299,7 +299,7 @@ func (a *Auth) admitAccess(ctx context.Context, caller, subject string) (AccessR
 	if denied {
 		// Session records left from before the withdrawal must never come
 		// back to life once the deny is lifted.
-		if _, err = a.revokeSessionsLocked(subject); err != nil {
+		if _, err = a.revokeSessionsLocked(ctx, subject); err != nil {
 			a.mu.Unlock()
 			return AccessRow{}, errors.New("session store unavailable")
 		}
@@ -676,6 +676,18 @@ func (a *Auth) accessHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, 400, "invalid_request")
 		return
 	}
+	if canonicalSubject(body.ID) {
+		auditTarget(r, qualifiedSubject(body.ID))
+	}
+	if path == accessPath+"/role" {
+		if ar := requestAudit(r.Context()); ar != nil {
+			if *body.Administrator {
+				ar.action = "access/role/grant"
+			} else {
+				ar.action = "access/role/revoke"
+			}
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
 	switch path {
 	case accessPath + "/lookup":
@@ -856,7 +868,7 @@ func (a *Auth) accessControl(ctx context.Context, payload []byte) ([]byte, error
 		if err := a.setDenyLocked(r.Subject, true); err != nil {
 			return nil, err
 		}
-		if _, err := a.revokeSessionsLocked(r.Subject); err != nil {
+		if _, err := a.revokeSessionsLocked(ctx, r.Subject); err != nil {
 			return nil, err
 		}
 		return []byte(`{"ok":true}`), nil

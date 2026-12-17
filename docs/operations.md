@@ -3236,7 +3236,7 @@ a site that contains it, so upgrade first and add the field afterwards.
   installer HTTP fence or a request drain.
 
 - **Recovered browser load failures:** `journalctl -u open-habitat-gateway.service -o cat --since today | grep '"event":"client_load_failed"'` selects browser reports. `phase` distinguishes a first-load landing from a retained stale view; `read` and `reason` identify the first failed read in that episode (session, snapshot, onboarding, or identity pairing; network, HTTP, invalid reply, deadline, or identity mismatch). `status` is the observed HTTP status when available, otherwise 0. `read_duration_ms` is elapsed time in the failing load attempt, `episode_duration_ms` is time from entering the failure state to a validated recovery, and `attempts` counts that failed attempt and subsequent load attempts. Durations saturate at one day and attempts at 10,000. `online` is the browser's hint at failure, not evidence that the host was reachable. Reports are untrusted client observations, not server diagnoses. `user` is the authenticated account when reporting, not proof of the identity at failure; `request_id` joins the reporting POST, not the failed read. The browser keeps only one volatile episode and sends once after a matching session/snapshot pair succeeds. Closing/reloading the tab, a login requirement, a lost report, or rate limiting can leave no event. No anonymous reports are accepted. The gateway budget allows a burst of 20 and refills one report every three seconds across the installation; it returns 429 when exhausted. Nothing is retried and no UI changes depend on delivery.
-- **Logs and failures:** `journalctl -u open-habitat-gateway.service -u open-habitat-broker.service --since today` and `journalctl -u 'open-habitat-daemon@<username>.service' --since today` read classified JSONL stderr diagnostics. Mutating, failed and slow (≥250 ms) requests appear as `http_request` records; `slow: true` marks those over 1 s, and a gateway and daemon record with the same `request_id` belong to one browser request (for example `journalctl -u open-habitat-gateway.service -u 'open-habitat-daemon@*' -o cat | grep '"request_id":"<id>"'`). Restrict journal access and retention. For failures, inspect `systemctl status` of the corresponding socket/service, `journalctl`, socket owner/mode and parent ACLs, quota enforcement and free space, config owner/parent paths, OAuth callback/HTTPS and pinned Pi selector. Broker startup refuses pending or drifted ledger, shared ACL/parent or quota state; investigate it rather than deleting state or blindly restarting. One account whose own home (anything but owner-owned `0700`), runtime sockets or units do not verify is instead left out while another account verifies (or, when none does, only if every failure is in a home or socket the person owns): the broker serves everyone else and gives the left-out person no companion, logs a `broker_guard` record with `outcome: skipped` and that account's `user`, and `host check` lists it as a `binding_unverified` warning. That person cannot sign in until the drift is repaired and the broker restarted; the broker never loosens or repairs a person's home itself. A broken administrator state stops gateway startup; invalid session state may discard sessions and require login. Login records are not joined across services, and the system does not provide an audit log.
+- **Logs and failures:** `journalctl -u open-habitat-gateway.service -u open-habitat-broker.service --since today` and `journalctl -u 'open-habitat-daemon@<username>.service' --since today` read classified JSONL stderr diagnostics. Mutating, failed and slow (≥250 ms) requests appear as `http_request` records; `slow: true` marks those over 1 s, and a gateway and daemon record with the same `request_id` belong to one browser request (for example `journalctl -u open-habitat-gateway.service -u 'open-habitat-daemon@*' -o cat | grep '"request_id":"<id>"'`). Restrict journal access and retention. For failures, inspect `systemctl status` of the corresponding socket/service, `journalctl`, socket owner/mode and parent ACLs, quota enforcement and free space, config owner/parent paths, OAuth callback/HTTPS and pinned Pi selector. Broker startup refuses pending or drifted ledger, shared ACL/parent or quota state; investigate it rather than deleting state or blindly restarting. One account whose own home (anything but owner-owned `0700`), runtime sockets or units do not verify is instead left out while another account verifies (or, when none does, only if every failure is in a home or socket the person owns): the broker serves everyone else and gives the left-out person no companion, logs a `broker_guard` record with `outcome: skipped` and that account's `user`, and `host check` lists it as a `binding_unverified` warning. That person cannot sign in until the drift is repaired and the broker restarted; the broker never loosens or repairs a person's home itself. A broken administrator state stops gateway startup; invalid session state may discard sessions and require login. These are troubleshooting records, not the gateway security audit described below.
 - **OS updates and service restarts:** keep Ubuntu's unattended upgrades on.
   After a library update, needrestart restarts the services still using the
   old library, and a restarted `open-habitat-daemon@<username>.service` ends
@@ -3316,6 +3316,45 @@ Local automation invokes the shipped host operator. Its lock, qualification
 and broker transactions are what keep two changes from interleaving and a
 UID from being allocated twice, and a script that edits the same state
 directly has none of them.
+
+### Gateway security audit
+
+Run `sudo open-habitat host audit show --json` on the host. The result
+contains `data.events` (oldest segment first) and `data.public_reads` (one
+count per UTC day and non-secret link ID). A browser administrator role alone
+cannot read this host-level data. Treat the output as private: it contains
+account identifiers, IP addresses and browser-supplied User-Agent strings.
+
+Security records cover sign-in refusals and successes, created and ended
+browser sessions, device-link mint/cancel/redeem, browser administrator
+writes and root gateway-control changes. Browser events use the same
+trusted-proxy address resolver as sign-in throttling, but keep the resolved
+IPv6 address rather than its rate-limit prefix. An identifier is omitted when
+unknown; `attempted_subject` is an unverified passkey claim, not proof of
+identity. Root control operations and automatic expiry cleanup have no browser
+address or User-Agent. Expiry is recorded when the gateway removes the ended
+session, not by a scheduled timer. Unmatched anonymous refusals are sampled
+(burst 32, one more per second). A refused operation can still have partial
+effects; inspect the related operation and diagnostics before retrying it.
+
+A public read is a successful GET on published content, including an offer
+page, file, or asset. It is not a unique visitor or a completed download.
+Redirects, HEAD requests, and failures do not count. The public stream holds
+only the UTC day and non-secret link ID, with no reader or owner identity,
+IP address, User-Agent, path, or link token.
+
+The gateway appends separate 0600 JSONL streams under
+`/var/lib/open-habitat-gateway`: `audit-security.jsonl` and
+`audit-public-reads.jsonl`. Each keeps an active and one previous segment
+(`.1`), up to 8 MiB each (32 MiB total). Rotation replaces the previous
+segment independently for each stream; there is no guaranteed number of days
+and the oldest UTC day's read counts can be partial. Export securely before
+rotation if you need longer retention, and set a deletion policy for exports.
+Writes are queued and best-effort, not a tamper-proof ledger. A restart can
+lose queued records, and a saturated queue or storage outage can lose new
+records without blocking requests. Look for
+`security_audit_write_failed` in the gateway journal and check the state
+filesystem's space and permissions if records stop appearing.
 
 ### Account names
 
