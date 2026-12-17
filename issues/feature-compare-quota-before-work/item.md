@@ -81,6 +81,10 @@ Round 7 (quieter pace mark): design-system/prototypes/rounds/2026-12-17-kaytto-7
 
 (via conductor, for round 8) Jari on round 7: 'Nyt kaikki oli tavallaan toisin päin' (everything was kind of the wrong way round). Check round 7's default scenario and samples: whether the default state shown and the visual emphasis present the calm case as the main one and the over-pace case as secondary, or whether the mark/arc semantics read inverted (mark ahead of the arc read as usage ahead). Round 8 must open on the warning case: quota running out, used faster than time.
 
+### 2026-12-17T12:17:37Z · @conductor
+
+Terms review 17.12.2026: no provider text found that forbids showing a subscriber their own figures; the open question is how Habitat obtains them. OpenCode Go (own key, on view/refresh) and Antigravity (the user's own unmodified agy usage --json) can be shown now. Claude and ChatGPT/Codex meters wait for written confirmation from Anthropic and OpenAI on the access path (SDK usage report in the hosted Claude Code setup; Codex account/rateLimits/read and token storage on a shared server). Never the undocumented Claude OAuth usage endpoint.
+
 ## Decisions
 
 ### 2026-12-17T12:13:03Z · @jari
