@@ -1,0 +1,558 @@
+/* Review frame: the lab bar on top, the production app shell below it, the
+   picker at the bottom. Everything after the frame is the round's own
+   notice and question panel on the production tokens. */
+html,
+body {
+  margin: 0;
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+}
+.lab {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s1) var(--ah-s4);
+  padding: var(--ah-s2) var(--ah-s4);
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line);
+  font: var(--ah-size-meta) / 1.4 var(--ah-font);
+  color: var(--ah-ink-2);
+}
+.lab-axis {
+  margin: 0;
+  flex: 1 1 420px;
+}
+.lab-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  min-width: 0;
+  max-width: 100%;
+  scrollbar-width: thin;
+}
+.lab-sep {
+  flex: none;
+  width: 1px;
+  background: var(--ah-line);
+  margin: 4px;
+}
+.lab button {
+  flex: none;
+  border: 1px solid var(--ah-line-strong);
+  padding: 4px 8px;
+  min-height: 30px;
+  border-radius: var(--ah-r-md);
+  background: var(--ah-bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lab button[aria-pressed="true"] {
+  background: var(--ah-accent-soft);
+  border-color: var(--ah-accent);
+}
+.proto-picker-item {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .lab-axis {
+    display: none;
+  }
+}
+.oq-app {
+  position: relative;
+  height: calc(100dvh - var(--lab-h, 60px) - 72px);
+}
+.oq-app .ah-app-shell:has(.ah-rail) {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+.oq-quiet {
+  margin: var(--ah-s2) var(--ah-s3);
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+
+/* ---------- The notice: one slot above the field ---------- */
+
+/* Enters and leaves by height, so the field does not jump. */
+.oq-wrap {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 200ms var(--ah-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+.oq-wrap[data-gone] {
+  grid-template-rows: 0fr;
+}
+.oq-inner {
+  min-height: 0;
+  overflow: hidden;
+  min-width: 0;
+}
+.oq-inner-end {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (prefers-reduced-motion: reduce) {
+  .oq-wrap {
+    transition: none;
+  }
+}
+.oq-glyph {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ah-turn);
+  color: var(--ah-bg);
+  font: 700 12px/1 var(--ah-font);
+}
+[data-tone="live"] .oq-glyph,
+.oq-q[data-live] .oq-glyph {
+  background: var(--ah-warn);
+}
+[data-tone="quiet"] .oq-glyph {
+  background: none;
+  color: var(--ah-muted);
+  box-shadow: inset 0 0 0 1.5px var(--ah-line-strong);
+}
+.oq-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.oq-sub {
+  font-weight: 400;
+  color: var(--ah-ink-2);
+}
+.oq-det {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+
+/* 1 Rivi: the next-waiting row's sibling in the turn colour. */
+.oq-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--ah-turn-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-turn-soft);
+  color: var(--ah-ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.oq-line:hover {
+  border-color: var(--ah-turn);
+}
+.oq-line[data-tone="live"] {
+  border-color: var(--ah-warn-line);
+  background: var(--ah-warn-soft);
+}
+.oq-line[data-tone="quiet"] {
+  border-color: var(--ah-line);
+  background: var(--ah-surface);
+}
+.oq-line[aria-pressed="true"] {
+  border-color: var(--ah-line-strong);
+  background: var(--ah-surface);
+}
+.oq-line .oq-title {
+  flex: 0 1 auto;
+}
+.oq-line .oq-det {
+  flex: 1;
+}
+.oq-line .oq-title:last-of-type {
+  flex: 1;
+}
+.oq-go {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--ah-r-md);
+  color: var(--ah-ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.oq-line:focus-visible,
+.oq-seg:focus-visible,
+.oq-pill:focus-visible,
+.oq-link:focus-visible,
+.oq-btn:focus-visible {
+  outline: 2px solid var(--ah-focus);
+  outline-offset: 2px;
+}
+
+/* 2 Uusin: a card carrying the newest question. */
+.oq-card {
+  display: grid;
+  gap: 4px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--ah-turn-line);
+  border-left-width: 3px;
+  border-left-color: var(--ah-turn);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  font-size: 13px;
+}
+.oq-card[data-tone="live"] {
+  border-color: var(--ah-warn-line);
+  border-left-color: var(--ah-warn);
+  background: var(--ah-warn-soft);
+}
+.oq-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.oq-card-head .oq-glyph {
+  width: 16px;
+  height: 16px;
+  font-size: 11px;
+}
+.oq-card-who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.oq-card-body {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+}
+.oq-card-q {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oq-card-acts {
+  flex: none;
+  display: inline-flex;
+  gap: 6px;
+}
+@media (max-width: 760px) {
+  .oq-card-body {
+    flex-wrap: wrap;
+  }
+  .oq-card-q {
+    flex-basis: 100%;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}
+.oq-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: var(--ah-accent-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.oq-link:hover {
+  background: var(--ah-hover);
+}
+.oq-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 10px 2px 5px;
+  border: 1px dashed var(--ah-line-strong);
+  border-radius: 999px;
+  background: var(--ah-surface);
+  color: var(--ah-ink-2);
+  font: inherit;
+  font-size: var(--ah-size-meta);
+  cursor: pointer;
+}
+.oq-pill .oq-glyph {
+  width: 16px;
+  height: 16px;
+  font-size: 11px;
+  background: none;
+  color: var(--ah-muted);
+  box-shadow: inset 0 0 0 1.5px var(--ah-line-strong);
+}
+.oq-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--ah-ok-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-ok-soft);
+  font-size: 13px;
+}
+
+/* 3 Yhteinen: one line, two halves; here first. */
+.oq-split {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.oq-seg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 12px 4px 8px;
+  border: 1px solid var(--ah-turn-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-turn-soft);
+  color: var(--ah-ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.oq-seg-here {
+  flex: none;
+  max-width: 55%;
+}
+.oq-seg-here[data-tone="live"] {
+  border-color: var(--ah-warn-line);
+  background: var(--ah-warn-soft);
+}
+.oq-seg-here[data-tone="quiet"] {
+  border-color: var(--ah-line);
+  background: var(--ah-surface);
+}
+.oq-seg-others {
+  flex: 1;
+  border-color: var(--ah-accent-line);
+  background: var(--ah-accent-soft);
+}
+.oq-seg[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--ah-ink-2);
+}
+.oq-seg .oq-title {
+  flex: 0 1 auto;
+}
+@media (max-width: 760px) {
+  .oq-seg-others .oq-det {
+    display: none;
+  }
+  .oq-seg-here {
+    max-width: 60%;
+  }
+}
+
+/* ---------- The question panel ---------- */
+
+.oq-pane-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--ah-r-md);
+  background: var(--ah-turn-soft);
+  color: var(--ah-ink);
+  font: 700 15px/1 var(--ah-font);
+}
+.oq-pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: var(--ah-s3);
+  padding: var(--ah-s3) var(--ah-s4) var(--ah-s5);
+}
+.oq-q {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+}
+.oq-q[data-live] {
+  border-color: var(--ah-warn-line);
+  background: var(--ah-warn-soft);
+}
+.oq-q[data-state="sent"] {
+  border-style: dashed;
+  color: var(--ah-ink-2);
+}
+.oq-q-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.oq-q-head .oq-glyph {
+  width: 16px;
+  height: 16px;
+  font-size: 11px;
+}
+.oq-q[data-state="sent"] .oq-glyph {
+  background: none;
+  color: var(--ah-muted);
+  box-shadow: inset 0 0 0 1.5px var(--ah-line-strong);
+}
+.oq-q-text {
+  margin: 0;
+  font-weight: 600;
+}
+.oq-q-detail {
+  margin: 0;
+  color: var(--ah-ink-2);
+  font-size: 13px;
+}
+.oq-q-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.oq-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-control);
+  color: var(--ah-ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.oq-btn:hover {
+  background: var(--ah-control-hover);
+}
+.oq-btn[aria-pressed="true"] {
+  border-color: var(--ah-accent);
+  background: var(--ah-accent-soft);
+}
+.oq-btn-primary {
+  border-color: var(--ah-accent);
+  background: var(--ah-accent);
+  color: var(--ah-on-accent);
+}
+.oq-btn-primary:hover {
+  background: var(--ah-accent-hover);
+}
+.oq-btn-quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--ah-ink-2);
+}
+.oq-empty,
+.oq-aside {
+  margin: 0;
+  color: var(--ah-ink-2);
+  font-size: 13px;
+}
+.oq-aside .oq-link {
+  margin-left: 6px;
+}
+.oq-settled {
+  color: var(--ah-ink-2);
+  font-size: 13px;
+}
+.oq-settled summary {
+  cursor: pointer;
+}
+.oq-settled p {
+  margin: 6px 0 0;
+}
+.oq-settled span {
+  color: var(--ah-muted);
+}
+.oq-others {
+  display: grid;
+  gap: var(--ah-s2);
+  padding-top: var(--ah-s3);
+  border-top: 1px solid var(--ah-line);
+  scroll-margin-top: var(--ah-s3);
+}
+.oq-others h3 {
+  margin: 0;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+  text-transform: none;
+}
+.oq-other-group {
+  display: grid;
+  gap: 6px;
+}
+.oq-other-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 600;
+  font-size: 13px;
+}
+.oq-other-name span:last-child {
+  font-weight: 400;
+  color: var(--ah-muted);
+}
+.oq-frame {
+  overflow: auto;
+}
+.oq-viewmock {
+  padding: var(--ah-s4);
+  color: var(--ah-ink);
+  background: var(--ah-surface);
+  min-height: 100%;
+}
+.oq-viewmock h3 {
+  margin: 0 0 var(--ah-s3);
+}
+.oq-viewmock li {
+  margin-bottom: 6px;
+}
+.oq-slot-live {
+  color: var(--ah-warn);
+  font-weight: 600;
+}

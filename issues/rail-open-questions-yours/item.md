@@ -68,3 +68,7 @@ Prototype round 3 is in result.md: the questions in the right-hand panel, three 
 ### 2026-12-17T10:23:58Z · @conductor
 
 Round 3: no tabs; the right panel shows what was last opened. A bar above the composer ('Avoimia kysymyksiä') opens the questions in the panel. Round 4 riffs on that bar (17.12.2026).
+
+### 2026-12-17T10:40:10Z · @agent
+
+Prototype round 4 is in result.md: the notice above the composer, three directions on how much it carries (Rivi: a count line; Uusin: the newest question with Kyllä/Ei or Vastaa and its own Ei nyt; Yhteinen: one line for this and other conversations). Recommendation Rivi, naming the question only when Pi is stopped by it. Waiting for Jari: which notice, and whether a blocking question names itself in the line.

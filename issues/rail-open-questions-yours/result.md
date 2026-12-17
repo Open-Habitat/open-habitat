@@ -406,3 +406,49 @@ the round's `NOTES.md`.
 
 **Question for Jari:** which direction, and should the questions open by
 themselves on the phone at all, or only on wide screens?
+
+## Prototype round 4
+
+Round `design-system/prototypes/rounds/2026-12-17-avoimet-kysymykset-4-b7q4n2/`.
+Build it with `node design-system/prototypes/build-round.mjs rounds/2026-12-17-avoimet-kysymykset-4-b7q4n2`;
+the page is `design-system/prototypes/dist/2026-12-17-avoimet-kysymykset-4-b7q4n2/offline.html`
+(untracked). `check-round` passes for all three directions in Päivä and Yö at
+1440 and 390 px through the whole story (15–16 steps each); Korkea kontrasti
+is in the page's lab bar. Screenshots are not kept.
+
+Following the maintainer's feedback on round 3, the model is settled: the
+right-hand panel has no tabs and shows what was last opened; a bar above the
+composer opens the questions there, and the panel's existing "Takaisin: …"
+row returns to the view they replaced. This round designs only the notice,
+on production components: the rail, header, transcript, Composer (the
+notice sits in its `beforeField` slot), the background strip with one
+working worker, the next-waiting row ("Sillä aikaa · 2 odottaa sinua") and
+the view panel with its resident row. The notice sits last in the stack,
+nearest the field, because answering is writing and a quoted question
+becomes the field's first row.
+
+The axis is **how much the notice carries**:
+
+| Direction | What it decides | Wins when | Costs |
+| --- | --- | --- | --- |
+| **Rivi** | One line, the next-waiting row's sibling in the turn colour: "4 avointa kysymystä · Näytä ›". A blocking question turns it orange: "Pi odottaa vastaustasi · 5 avointa". With the questions in the panel it is pressed and reads "Sulje". No dismiss; all set aside reads "2 sivussa"; it shrinks away when nothing is open. Other conversations stay in the next-waiting row. | It is one more row of a kind that already exists, costs one line on the phone, and never says anything that is not true for long. | The person must open the panel to see what is asked, even for a single yes/no. |
+| **Uusin** | A card with the newest question (a blocking one first) and Kyllä/Ei or Vastaa, "Kaikki 4 ›" for the panel, and ✕ (Ei nyt) that folds it to a "? 4 sivussa" pill until a new question arrives. It steps aside while the panel shows the questions; when the last one is answered it says "Kaikki kysymykset vastattu · Pi jatkaa" briefly. | Most questions are answered without opening anything, which is the fastest path. | The tallest notice, worst on the phone with the keyboard up; it duplicates the panel's first card, and its own Ei nyt is a second dismissal next to the question's. |
+| **Yhteinen** | One line for everything waiting for the person, in the next-waiting row's place: "? 4 kysymystä tässä" and "2 muuta odottaa · Asuntolainan vertailu, Muutto Tampereelle". Both halves open the same panel, where other conversations' questions form their own group (yes/no answerable in place, otherwise Siirry). | One place says everything that waits, and a yes/no elsewhere can be answered without leaving. | Mixes two meanings in one line, and needs every conversation's questions in the browser. |
+
+**Recommendation: Rivi, with Uusin's naming only for a blocking
+question.** The bar's job is to say that something waits and open the
+panel; the panel is where questions are read and answered. Rivi does that
+with the least height and fits beside the next-waiting row, which already
+covers other conversations. The one case where the count is not enough is
+when Pi has stopped: then the line should name the question ("Pi odottaa:
+Saanko poistaa vanhan julkaisuhaaran release/2026-10?") so the person sees
+what blocks work without opening anything.
+
+Host facts the view assumes beyond round 3: none for Rivi and Uusin (this
+conversation's questions and the existing waiting list); Yhteinen needs
+every conversation's open questions in the browser. Uusin's notice
+dismissal is browser memory per conversation and does not change the rail.
+Details are in the round's `NOTES.md`.
+
+**Question for Jari:** which notice, and should a blocking question name
+itself in the line (the recommendation) or only change its colour?
