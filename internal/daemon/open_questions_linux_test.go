@@ -74,6 +74,35 @@ func TestOpenQuestionsFollowActiveNativeBranch(t *testing.T) {
 	}
 }
 
+func TestOpenQuestionReplyTargetWorksOnlyWhileOpen(t *testing.T) {
+	home := t.TempDir()
+	const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	path := replySession(t, home, id)
+	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}}
+	appendLine := func(line string) {
+		t.Helper()
+		f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = f.WriteString(line + "\n"); err != nil {
+			f.Close()
+			t.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendLine(`{"type":"custom","id":"q1","parentId":"u2","customType":"oh-open-question","timestamp":"2026-12-17T10:00:00Z","data":{"schema_version":1,"action":"open","text":"Which day?"}}`)
+	if text, ok := c.replyBody(id, "q1", ""); !ok || text != "Which day?" {
+		t.Fatalf("open question cannot be quoted: %q, %t", text, ok)
+	}
+	appendLine(fmt.Sprintf(`{"type":"message","id":"u3","parentId":"q1","message":{"role":"user","content":%q}}`, replyblock.Build("q1", "Which day?", "Tuesday.")))
+	if text, ok := c.replyBody(id, "q1", ""); ok || text != "" {
+		t.Fatalf("answered question can still be quoted: %q, %t", text, ok)
+	}
+}
+
 func TestOpenQuestionsDoNotConcealInterruptedSchedule(t *testing.T) {
 	home := t.TempDir()
 	const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
