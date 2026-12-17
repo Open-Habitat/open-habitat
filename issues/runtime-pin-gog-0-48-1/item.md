@@ -1,9 +1,9 @@
 ---
 created: 2026-11-23
-updated: 2026-12-02
+updated: 2026-12-17
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,10 @@ source_ref: runtime-pin:gog@0.48.1
 lane: runtime-pins
 lane_seq: 19
 preparation: ready
+closed: 2026-12-17
+disposition_note: Covered by the 0.49.0 runtime pin.
+disposition_reason: superseded
+superseded_by: runtime-pin-gog-0-49-0
 ---
 
 # Runtime pin: gog 0.48.1 is available (pinned 0.48.0)
@@ -38,3 +42,7 @@ else stays here for the conductor.
 ### 2026-12-02T20:31:32Z · @runtime-pin-watch
 
 The automatic bump stopped before landing (run 01m8w4hrqa9b1rmw8p9ejcbkrv, status failed); its prepared work and result are left for the conductor.
+
+### 2026-12-17T12:58:37Z · @intake
+
+Obsolete: Covered by the 0.49.0 runtime pin. (superseded by runtime-pin-gog-0-49-0)

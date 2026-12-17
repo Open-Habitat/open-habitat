@@ -1,9 +1,9 @@
 ---
 created: 2026-12-02
-updated: 2026-12-10
+updated: 2026-12-17
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,10 @@ source_ref: runtime-pin:workmux@0.1.286
 lane: runtime-pins
 lane_seq: 35
 preparation: ready
+closed: 2026-12-17
+disposition_note: The newer issue covers the same update and records the colocated-Jujutsu blocker; neither release is shipped.
+disposition_reason: superseded
+superseded_by: runtime-pin-workmux-0-1-288
 ---
 
 # Runtime pin: workmux 0.1.286 is available (pinned 0.1.278)
@@ -38,3 +42,7 @@ else stays here for the conductor.
 ### 2026-12-10T18:30:29Z · @runtime-pin-watch
 
 The automatic bump stopped before landing (run 01m9ghsr1hxrmw4y21xnpy0349, status failed); its prepared work and result are left for the conductor.
+
+### 2026-12-17T12:58:37Z · @intake
+
+Obsolete: The newer issue covers the same update and records the colocated-Jujutsu blocker; neither release is shipped. (superseded by runtime-pin-workmux-0-1-288)

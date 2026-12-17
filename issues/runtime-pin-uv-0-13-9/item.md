@@ -1,9 +1,9 @@
 ---
 created: 2026-11-23
-updated: 2026-12-02
+updated: 2026-12-17
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,10 @@ source_ref: runtime-pin:uv@0.13.9
 lane: runtime-pins
 lane_seq: 21
 preparation: ready
+closed: 2026-12-17
+disposition_note: Covered by the 0.13.17 runtime pin.
+disposition_reason: superseded
+superseded_by: runtime-pin-uv-0-13-17
 ---
 
 # Runtime pin: uv 0.13.9 is available (pinned 0.12.13)
@@ -38,3 +42,7 @@ else stays here for the conductor.
 ### 2026-12-02T19:43:26Z · @runtime-pin-watch
 
 An automatic bump of this release stopped before landing (run 01m87jgqp063x8522jxsn5k18e); its prepared branch stays in the runtime pin watch's own checkout for the conductor. The note recording this earlier never reached main.
+
+### 2026-12-17T12:58:37Z · @intake
+
+Obsolete: Covered by the 0.13.17 runtime pin. (superseded by runtime-pin-uv-0-13-17)

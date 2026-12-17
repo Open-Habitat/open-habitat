@@ -1,9 +1,9 @@
 ---
 created: 2026-12-12
-updated: 2026-12-14
+updated: 2026-12-17
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,10 @@ source_ref: runtime-pin:uv@0.13.15
 lane: runtime-pins
 lane_seq: 77
 preparation: ready
+closed: 2026-12-17
+disposition_note: Covered by the 0.13.17 runtime pin.
+disposition_reason: superseded
+superseded_by: runtime-pin-uv-0-13-17
 ---
 
 # Runtime pin: uv 0.13.15 is available (pinned 0.12.13)
@@ -38,3 +42,7 @@ else stays here for the conductor.
 ### 2026-12-14T11:00:22Z · @runtime-pin-watch
 
 The automatic bump stopped before landing (run 01m9t2j9dscrmfe2vgdcs8n06m, status failed); its prepared work and result are left for the conductor.
+
+### 2026-12-17T12:58:37Z · @intake
+
+Obsolete: Covered by the 0.13.17 runtime pin. (superseded by runtime-pin-uv-0-13-17)

@@ -1,9 +1,9 @@
 ---
 created: 2026-12-04
-updated: 2026-12-10
+updated: 2026-12-17
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,10 @@ source_ref: runtime-pin:tailscale@1.106.4
 lane: runtime-pins
 lane_seq: 47
 preparation: ready
+closed: 2026-12-17
+disposition_note: Covered by the 1.106.6 Linux runtime pin.
+disposition_reason: superseded
+superseded_by: runtime-pin-tailscale-1-106-6
 ---
 
 # Runtime pin: tailscale 1.106.4 is available (pinned 1.104.7)
@@ -38,3 +42,7 @@ else stays here for the conductor.
 ### 2026-12-10T19:30:40Z · @runtime-pin-watch
 
 The automatic bump stopped before landing (run 01m9gkh6v0j4qnp61926scg4ga, status failed); its prepared work and result are left for the conductor.
+
+### 2026-12-17T12:58:38Z · @intake
+
+Obsolete: Covered by the 1.106.6 Linux runtime pin. (superseded by runtime-pin-tailscale-1-106-6)

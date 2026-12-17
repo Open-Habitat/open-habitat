@@ -1,9 +1,9 @@
 ---
 created: 2026-11-24
-updated: 2026-12-02
+updated: 2026-12-17
 type: chore
 reporter: runtime-pin-watch
-status: testing
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,10 @@ source_ref: runtime-pin:@softeria/ms-365-mcp-server@0.191.0
 lane: runtime-pins
 lane_seq: 0
 preparation: ready
+closed: 2026-12-17
+disposition_note: Covered by the 0.207.0 pin; Habitat retains the same scope allowlist.
+disposition_reason: superseded
+superseded_by: runtime-pin-ms-365-mcp-server-0-207-0
 ---
 
 # Runtime pin: @softeria/ms-365-mcp-server 0.191.0 is available (pinned 0.170.1)
@@ -42,3 +46,7 @@ Bump approved.
 ### 2026-12-02T19:47:27Z · @runtime-pin-watch
 
 Runtime pin watch: already-pinned. Keeping status testing and scheduling unchanged for the conductor.
+
+### 2026-12-17T12:59:12Z · @intake
+
+Obsolete: Covered by the 0.207.0 pin; Habitat retains the same scope allowlist. (superseded by runtime-pin-ms-365-mcp-server-0-207-0)
