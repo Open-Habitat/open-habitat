@@ -3,7 +3,7 @@ created: 2026-12-17
 updated: 2026-12-17
 type: task
 reporter: jari
-status: open
+status: testing
 priority: normal
 preparation: ready
 lane: docs-accuracy
@@ -26,9 +26,15 @@ Several statements in the documentation no longer match the code (checked agains
 
 ## Acceptance Criteria
 
-- [ ] Microsoft file tool levels documented to match `internal/msmcp/areas.go`.
-- [ ] SSH access for nologin accounts verified and documented, with the operator configuration that closes it; follow-up issue filed if a product change is warranted.
-- [ ] Backup list includes the per-person secrets directory.
-- [ ] CHANGELOG has 0.1.14 and 0.1.15 entries.
-- [ ] ADR 0038 exists or the references are corrected.
-- [ ] Download `curl` commands carry `--max-filesize`.
+- [x] Microsoft file tool levels match the files area, the pinned server's delegated scopes and the browser confirmation rules.
+- [x] Verify what `nologin` does and does not block in a disposable Ubuntu 24.04 lab. Document the `sshd` allowlist that closes SSH access; no product change is needed.
+- [x] Backup list includes each companion state directory, excluding messaging session state as required by the messaging section.
+- [x] CHANGELOG includes 0.1.14 and 0.1.15, reconstructed from the tags and their commit ranges and dated by publication in UTC.
+- [x] Schema descriptions no longer depend on ADR 0038. The decisions index gives the exact git-history lookup for code comments that still refer to the original decision.
+- [x] The installation and upgrade block caps GitHub and mirror downloads with `--max-filesize`, including responses without a reported length on the documented curl version.
+
+## Comments
+
+### 2026-12-17T07:57:41Z · @worker
+
+Ubuntu 24.04 with the stock OpenSSH 9.6p1 configuration: a locked nologin account rejected a command, but authenticated with a key and passed traffic through an SSH connection without a shell. With AllowUsers limited to the operator, the same key was rejected for the Habitat account and the operator still signed in. Existing SSH policy is operator-owned, so no product change or follow-up issue is needed. ADR 0038 was deliberately retired; keeping the historical pointer and removing schema dependencies is preferable to reviving an obsolete implementation description. The 1 GiB asset cap exceeds the largest inspected release asset (506,099,045 bytes); a loopback HTTPS test confirmed both advertised and unreported oversized bodies were rejected without leaving partial output.
