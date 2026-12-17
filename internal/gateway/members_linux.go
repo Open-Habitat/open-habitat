@@ -18,6 +18,7 @@ import (
 	"unicode"
 
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
 
@@ -86,6 +87,9 @@ func (a *Auth) invitablePeople(ctx context.Context, self Identity) ([]memberPers
 	names := a.profileNames()
 	a.mu.Lock()
 	denied := slices.Clone(a.settings.Denied)
+	for id, person := range a.people {
+		names[id] = person.Name
+	}
 	a.mu.Unlock()
 	people := []memberPerson{}
 	for _, row := range page.Rows {
@@ -93,8 +97,12 @@ func (a *Auth) invitablePeople(ctx context.Context, self Identity) ([]memberPers
 			continue
 		}
 		name := names[row.ID]
-		if name == "" {
-			name = row.LoginHint
+		login := ""
+		if subject.GitHub(row.ID) {
+			login = memberName(row.LoginHint)
+			if name == "" {
+				name = login
+			}
 		}
 		if name == "" {
 			name = fallbackName(row.ID)
@@ -104,7 +112,7 @@ func (a *Auth) invitablePeople(ctx context.Context, self Identity) ([]memberPers
 		if name = memberName(name); name == "" {
 			continue
 		}
-		people = append(people, memberPerson{Subject: qualifiedSubject(row.ID), DisplayName: name, AvatarURL: avatarFor(row.ID), Membership: "none", Login: memberName(row.LoginHint)})
+		people = append(people, memberPerson{Subject: qualifiedSubject(row.ID), DisplayName: name, AvatarURL: avatarFor(row.ID), Membership: "none", Login: login})
 	}
 	listed := map[string]bool{}
 	for _, p := range people {

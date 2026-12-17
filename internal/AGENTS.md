@@ -39,7 +39,14 @@ The packages divide the work as follows.
   chunk digests, taken when the owner publishes and named by the address,
   decides which paths exist and which bytes may go out, and a public read
   never falls back to the export as it is now; the owner's private reads
-  stay live. An address is never moved to another view or
+  stay live. Internal sharing keeps its own digest beside the public one:
+  the recipient's isolated view session must match the exact live grant on
+  every request, never just the address or subject. Revoking a grant ends
+  old handoffs and sessions even if the owner later grants access again.
+  A recipient is not an owner of a view and may not open it using the owner's
+  live-export route. The recipient's daemon does not participate, and
+  adding internal readers neither publishes a link nor extends the public
+  access-policy exemption. An address is never moved to another view or
   given a new secret; it is only made public, private or deleted. Only the
   person's app session reserves, publishes, changes or deletes one; the
   agent listener never gains an address operation or learns an address.

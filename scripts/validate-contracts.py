@@ -319,7 +319,8 @@ required_coverage = {
     "partial host operation", "annotation corruption", "CSRF", "origin denial",
     "confirmation mismatch", "session expiry during SSE",
     "schema version rejection", "Last-Event-ID reconnect", "empty account create",
-    "user observation token", "native GitHub disconnect", "registered AI routes"
+    "user observation token", "native GitHub disconnect", "registered AI routes",
+    "named export sharing", "named grant withdrawal"
 }
 covered = {label for scenario in scenarios for label in scenario["covers"]}
 missing = required_coverage - covered
@@ -587,6 +588,11 @@ must_reject("view-address.schema.json", {**address_reply, "address": {**address,
 must_reject("view-address.schema.json", {**address_reply, "address": {**address, "state": "revoked"}})
 must_reject("view-address.schema.json", {**address_reply, "address": {**address, "offer_id": "fabcdefghijklmnopqrstuvwxyz"}})
 must_reject("view-address.schema.json", {**address_reply, "address": {k: v for k, v in address.items() if k != "view_id"}})
+share_id = "aabcdefghijklmnopqrstuvwxyz"
+share_change = {"id": share_id, "revision": "", "recipients": ["github:101"]}
+must_reject("view-share.schema.json", {**share_change, "private": True})
+must_reject("view-share.schema.json", {**share_change, "recipients": ["github:101", "github:101"]})
+must_reject("view-share.schema.json", {"id": share_id, "owner": "github:101"})
 admin_publications = json.loads((BASE / "examples" / "server-view-publications.json").read_text())
 for field in ["url", "content_url", "token"]:
     must_reject("view-address.schema.json", {**admin_publications, "publications": [{**admin_publications["publications"][0], field: address.get(field, "A" * 43)}]})

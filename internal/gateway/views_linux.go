@@ -562,7 +562,11 @@ func (a *Auth) redeemViewHandoff(w http.ResponseWriter, r *http.Request) {
 	a.views[editorKey("view-session", secret)] = g
 	a.mu.Unlock()
 	if a.log != nil {
-		a.log.Info("view_session", "outcome", "accepted", "reason", "handoff", "user", g.identity.Username)
+		if g.shareID != "" {
+			a.log.Info("view_share", "outcome", "accepted", "reason", "handoff", "level", "named", "address", g.shareID)
+		} else {
+			a.log.Info("view_session", "outcome", "accepted", "reason", "handoff", "user", g.identity.Username)
+		}
 	}
 	// SameSite=None: a sandboxed document has an opaque origin, so its own
 	// subresource requests count as cross-site and a Lax or Strict cookie

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func namedShareDesk(t *testing.T) *viewDesk {
@@ -180,6 +181,78 @@ func TestNamedShareRevoke(t *testing.T) {
 		t.Fatal(err)
 	}
 	mintReceived(d, addr.AddressID, reader, 404)
+}
+
+func TestNamedShareOnlyYou(t *testing.T) {
+	d := namedShareDesk(t)
+	addr := d.publish(d.ensure(viewTestA).AddressID, 1)
+	share := updateNamedShare(d, addr.AddressID, "", []string{"github:43", "github:44"}, appWrite, 200)
+	reader, other := shareBrowser("43"), shareBrowser("44")
+	u := mintReceived(d, addr.AddressID, reader, 200)
+	c := redeemReceived(d, u)
+	updateNamedShare(d, addr.AddressID, share.Revision, []string{"github:44"}, appWrite, 200)
+	mintReceived(d, addr.AddressID, reader, 404)
+	mintReceived(d, addr.AddressID, other, 200)
+	res := d.do("POST", "host.test", viewSharesPath, `{"id":"`+addr.AddressID+`","revision":"","recipients":[],"private":true}`, appWrite)
+	if res.StatusCode != 200 {
+		t.Fatalf("Only you did not clear the share: %d", res.StatusCode)
+	}
+	mintReceived(d, addr.AddressID, other, 404)
+	if res := d.open(addr.ContentURL, "site/app.js"); res.StatusCode != 404 {
+		t.Fatalf("Only you did not end publication: %d", res.StatusCode)
+	}
+	if res := d.do("GET", u.Host, "/site/app.js", "", withCookie(c)); res.StatusCode != 401 {
+		t.Fatalf("an old session survived Only you: %d", res.StatusCode)
+	}
+}
+
+func TestNamedSharePolicy(t *testing.T) {
+	d := namedShareDesk(t)
+	addr := d.ensure(viewTestA)
+	d.mu.Lock()
+	d.files[accountPreferencesPath] = `{"schema_version":1,"experimental":{}}`
+	d.mu.Unlock()
+	updateNamedShare(d, addr.AddressID, "", []string{"github:43"}, appWrite, 403)
+	d.mu.Lock()
+	d.files[accountPreferencesPath] = `{"schema_version":1,"experimental":{"internal-sharing":true}}`
+	d.mu.Unlock()
+	updateNamedShare(d, addr.AddressID, "", []string{"github:43"}, appWrite, 200)
+	v := d.a.viewAddresses[addr.AddressID]
+	actor := d.a.sessions["browser43"].identity
+	for _, policy := range []string{"off", "named", "server"} {
+		a := &Auth{cfg: OAuthConfig{ViewOrigin: "https://oh-view-*.test", ViewInternalSharing: policy}}
+		_, allowed := a.viewRecipientLocked(v, actor)
+		if allowed != (policy != "off") {
+			t.Fatalf("named authorization with %s policy: %v", policy, allowed)
+		}
+	}
+}
+
+func TestNamedShareStore(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	a := storeAuth(dir, &now)
+	a.loadViewLinks()
+	v := viewAddress{
+		ID: "a" + strings.Repeat("a", 26), Entry: strings.Repeat("E", 43), Token: strings.Repeat("T", 43),
+		ViewID: viewTestA, Created: now, Title: "Example report", InternalOwnerName: "Example Owner", InternalFrozen: strings.Repeat("1", 64),
+		Owner:      Identity{"github", "42", 1001, "example-owner", "/run/open-habitat/users/example-owner/daemon.sock"},
+		Recipients: []viewRecipient{{viewSharePerson: viewSharePerson{Subject: "github:43", DisplayName: "Example Reader"}, Grant: strings.Repeat("G", 43)}},
+	}
+	if err := a.changeViewAddresses(func(next map[string]viewAddress) bool { next[v.ID] = v; return true }); err != nil {
+		t.Fatal(err)
+	}
+	a.loadViewLinks()
+	if got := a.viewAddresses[v.ID]; got.InternalFrozen != v.InternalFrozen || len(got.Recipients) != 1 || got.Recipients[0] != v.Recipients[0] {
+		t.Fatalf("named share did not survive reload: %+v", got)
+	}
+	if _, err := a.removeViewLinksLocked("43"); err != nil {
+		t.Fatal(err)
+	}
+	a.loadViewLinks()
+	if got := a.viewAddresses[v.ID]; got.InternalFrozen != "" || len(got.Recipients) != 1 || got.Recipients[0].Grant != "" {
+		t.Fatalf("withdrawn recipient did not survive reload as a tombstone: %+v", got)
+	}
 }
 
 func TestNamedShareOffer(t *testing.T) {

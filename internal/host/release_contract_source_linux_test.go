@@ -45,7 +45,7 @@ func TestVerificationContractSource(t *testing.T) {
 		}
 	}
 	const reviewedContract = "runtime-release-v7"
-	const reviewedSource = "fd920c2b8edd848c074b2a75ff9ef4c37f4993c1f552f2b9d41aa953b02c585a"
+	const reviewedSource = "bc18f206dd2b5eba8d8dda9605c2f6c520715a6b4cef7e6a136fbb54cd1b4830"
 	got := fmt.Sprintf("%x", h.Sum(nil))
 	if RuntimeVerificationContract != reviewedContract || got != reviewedSource {
 		t.Fatalf("verification code changed: contract=%q source=%s; review verify semantics and helper coverage, bump RuntimeVerificationContract only for semantic changes, then deliberately update both goldens (see internal/host/AGENTS.md)", RuntimeVerificationContract, got)

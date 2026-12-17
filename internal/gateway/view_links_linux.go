@@ -60,8 +60,8 @@ const (
 	// Version 1 held ADR 0033's movable links. It is never read as
 	// addresses: only the upgrade resets it (ResetLegacyViewLinks).
 	viewLinkStoreVersion = 2
-	// 8192 reservations whose titles JSON-escape at six bytes a character
-	// stay below 14 MiB; the writer refuses what the reader would not read.
+	// Keep capacity for addresses independently of internal recipient rows.
+	// The writer also refuses any representation the reader cannot hold.
 	viewLinkStoreBytes = 32 << 20
 	viewLinkMaxDays    = 365
 	// Reservations and active publications are bounded separately: a
@@ -348,7 +348,12 @@ func decodeViewAddressStore(data []byte) ([]viewAddress, string) {
 		return nil, "invalid_view_address_store"
 	}
 	ids, entries, tokens, views := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
+	rows := 0
 	for _, v := range state.Addresses {
+		rows += len(v.Recipients)
+		if rows > viewShareRowsMax {
+			return nil, "invalid_view_address_store"
+		}
 		key := v.Owner.Provider + "\x00" + v.Owner.Subject + "\x00" + v.item()
 		if !validViewAddress(v) || ids[v.ID] || entries[v.Entry] || tokens[v.Token] || views[key] {
 			return nil, "invalid_view_address_store"

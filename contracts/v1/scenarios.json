@@ -1009,5 +1009,17 @@
       "a GitHub confirmation by another account, a cancel or a late return leaves the session as it was and opens nothing",
       "the browser shows the shared sign-in sheet over the change and repeats the write once after the confirmation"
     ]
+  },
+  {
+    "id": "CT-052",
+    "covers": ["named export sharing", "named grant withdrawal"],
+    "given": ["the site allows named sharing, the sender opted in, and an export was shared with a named recipient"],
+    "when": ["the recipient lists and opens the share, or tries again after its withdrawal"],
+    "then": [
+      "only the recipient can list the received share and obtain an isolated read-only handoff for it, without opting in",
+      "the public token path publishes nothing and the recipient receives only matching bytes of the recorded copy",
+      "after withdrawal the next read and an unredeemed handoff stop working, and a later new grant does not revive the old view session"
+    ],
+    "fixtures": ["examples/view-shares.json", "examples/view-handoff.json"]
   }
 ]

@@ -25,6 +25,9 @@ const (
 	viewShareOpenPath   = viewSharesPath + "/open"
 	viewShareExperiment = "internal-sharing"
 	viewSharePeopleMax  = 64
+	// Leave room for all ordinary address reservations even when every
+	// recipient label uses its maximum encoded length.
+	viewShareRowsMax = 8192
 )
 
 func ValidViewInternalSharing(value string) bool {
@@ -178,14 +181,6 @@ func (a *Auth) viewShareDirectory(ctx context.Context, owner Identity) ([]viewSh
 		if a.deniedLocked(bare) {
 			continue
 		}
-		if subject.Local(bare) {
-			// The broker's local login hint is the Unix account name, not
-			// a profile field. Never send it to the browser.
-			p.DisplayName, p.Login = memberName(a.people[bare].Name), ""
-			if p.DisplayName == "" {
-				continue
-			}
-		}
 		people = append(people, viewSharePerson{Subject: p.Subject, DisplayName: p.DisplayName, Login: p.Login, AvatarURL: p.AvatarURL})
 	}
 	return people, err
@@ -301,7 +296,7 @@ func (a *Auth) replaceViewRecipients(w http.ResponseWriter, r *http.Request, s s
 		safe(w, 404, "view_not_found")
 		return
 	}
-	if viewShareRevision(old.Recipients) != *in.Revision {
+	if !in.Private && viewShareRevision(old.Recipients) != *in.Revision {
 		safe(w, 409, "view_share_changed")
 		return
 	}
@@ -330,14 +325,6 @@ func (a *Auth) replaceViewRecipients(w http.ResponseWriter, r *http.Request, s s
 			safe(w, 403, "feature_disabled")
 			return
 		}
-		if old.InternalFrozen == "" {
-			frozen, status := a.publications().Freeze(r.Context(), a.publicationDaemon(s.identity), old.publicationKey())
-			if status != 200 {
-				safe(w, status, "view_unavailable")
-				return
-			}
-			rec = &frozen
-		}
 		people, err := a.viewShareDirectory(r.Context(), s.identity)
 		if err != nil {
 			safe(w, 503, "view_shares_unavailable")
@@ -361,6 +348,14 @@ func (a *Auth) replaceViewRecipients(w http.ResponseWriter, r *http.Request, s s
 			p.AvatarURL = "" // Derive on read; never persist external URLs.
 			prior[sub] = viewRecipient{viewSharePerson: p, Grant: grant}
 		}
+		if old.InternalFrozen == "" {
+			frozen, status := a.publications().Freeze(r.Context(), a.publicationDaemon(s.identity), old.publicationKey())
+			if status != 200 {
+				safe(w, status, "view_unavailable")
+				return
+			}
+			rec = &frozen
+		}
 	}
 	people := make([]viewRecipient, 0, len(in.Recipients))
 	for _, sub := range in.Recipients {
@@ -371,7 +366,9 @@ func (a *Auth) replaceViewRecipients(w http.ResponseWriter, r *http.Request, s s
 		safe(w, status, code)
 		return
 	}
-	if a.log != nil && !slices.Equal(old.Recipients, changed.Recipients) {
+	if a.log != nil && in.Private {
+		a.log.Info("view_share", "outcome", "accepted", "level", "named", "address", in.ID, "reason", "withdrawn")
+	} else if a.log != nil && !slices.Equal(old.Recipients, changed.Recipients) {
 		removed := len(old.Recipients) + len(additions) - len(changed.Recipients)
 		a.log.Info("view_share", "outcome", "accepted", "level", "named", "address", in.ID, "added", len(additions), "removed", removed)
 	}
@@ -379,6 +376,12 @@ func (a *Auth) replaceViewRecipients(w http.ResponseWriter, r *http.Request, s s
 }
 
 func (a *Auth) saveInternalViewShare(s session, key string, in viewShareChange, people []viewRecipient, additions []string, serial uint64, rec *publication.Record) (viewAddress, int, string) {
+	unpublished := false
+	defer func() {
+		if unpublished && a.log != nil {
+			a.log.Info("view_address", "outcome", "accepted", "reason", "private", "address", in.ID, "user", s.identity.Username)
+		}
+	}()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.viewParentValid(key, s.id, s.identity) {
@@ -391,8 +394,19 @@ func (a *Auth) saveInternalViewShare(s session, key string, in viewShareChange, 
 	if !ok || !sameOwner(v, s.identity) {
 		return v, 404, "view_not_found"
 	}
-	if viewShareRevision(v.Recipients) != *in.Revision {
+	// Only you is an explicit withdrawal of every grant, including any
+	// added in another tab. Editing a particular list remains conditional.
+	if !in.Private && viewShareRevision(v.Recipients) != *in.Revision {
 		return v, 409, "view_share_changed"
+	}
+	if len(people) > len(v.Recipients) {
+		rows := len(people) - len(v.Recipients)
+		for _, other := range a.viewAddresses {
+			rows += len(other.Recipients)
+		}
+		if rows > viewShareRowsMax {
+			return v, 429, "view_addresses_limited"
+		}
 	}
 	for _, sub := range additions {
 		bare, _ := subject.Bare(sub)
@@ -434,8 +448,13 @@ func (a *Auth) saveInternalViewShare(s session, key string, in viewShareChange, 
 			v.InternalOwnerName = "—"
 		}
 	}
+	wasPublished := in.Private && !v.PublicUntil.IsZero()
 	if in.Private {
 		v.PublicUntil, v.Frozen = time.Time{}, ""
+	}
+	if !validViewRecipients(v) {
+		a.pruneFrozenLocked()
+		return v, 503, "view_shares_unavailable"
 	}
 	if err := a.changeViewAddresses(func(next map[string]viewAddress) bool {
 		next[v.ID] = v
@@ -444,6 +463,7 @@ func (a *Auth) saveInternalViewShare(s session, key string, in viewShareChange, 
 		a.pruneFrozenLocked()
 		return v, 503, "view_shares_unavailable"
 	}
+	unpublished = wasPublished
 	return v, 200, ""
 }
 
