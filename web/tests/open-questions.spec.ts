@@ -98,20 +98,18 @@ for (const viewport of [
 }
 
 for (const language of ["fi", "en-US"] as const) {
-  test(`Explain maps the notice and safe navigation in ${language}`, async ({
-    page,
-  }, info) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await open(page, language);
-    await send(page, "Fixture: open two questions");
-    await pressHeaderRow(page, "explain");
-    await page.getByTestId("account-menu-trigger").hover();
-    await expect(page.getByTestId("explain-state-card")).toHaveCount(0);
-    const card = page.getByTestId("explain-card");
-    for (const width of [1440, 390]) {
+  for (const width of [1440, 390]) {
+    test(`Explain maps the notice and safe navigation in ${language} at ${width}px`, async ({
+      page,
+    }, info) => {
       await page.setViewportSize({ width, height: 900 });
+      await open(page, language);
+      await send(page, "Fixture: open two questions");
+      await pressHeaderRow(page, "explain");
+      const card = page.getByTestId("explain-card");
       await notice(page).hover();
       await expect(card).toHaveAttribute("data-card", "P21");
+      await expect(page.getByTestId("explain-state-card")).toHaveCount(0);
       await expect(card).toContainText(
         language === "fi" ? "Avoimet kysymykset" : "Open questions",
       );
@@ -129,8 +127,8 @@ for (const language of ["fi", "en-US"] as const) {
       });
       await panel(page).getByTestId("close-view").press("Enter");
       await expect(panel(page)).toBeHidden();
-    }
-  });
+    });
+  }
 }
 
 test("only a worker ask escalated to the person belongs in the notice", async ({
@@ -144,14 +142,10 @@ test("only a worker ask escalated to the person belongs in the notice", async ({
   expect(parent).toMatch(/^[a-f0-9-]{36}$/);
   const worker = `/fixture/taskfleet?parent=${parent}&workspace=ordinary-dir&harness=claude&status=running&history=ready`;
   expect((await page.request.get(`${worker}&ask=open`)).status()).toBe(204);
-  await page.waitForResponse(async (response) => {
-    if (!response.url().includes("/spinoffs") || !response.ok()) return false;
-    const data = await response.json();
-    return data.runs.some(
-      (run: { parent_ask?: { escalated: boolean } }) =>
-        run.parent_ask?.escalated === false,
-    );
-  });
+  await expect(page.getByTestId("background-spinoffs")).toHaveAttribute(
+    "data-count",
+    "1",
+  );
   await expect(notice(page)).toHaveCount(0);
   expect((await page.request.get(`${worker}&ask=escalated`)).status()).toBe(
     204,
