@@ -75,6 +75,32 @@ func TestGroupAdoptableRunsKeepsInventoryOrder(t *testing.T) {
 	}
 }
 
+func TestHandoffRunMoveKeepsNewerTakeovers(t *testing.T) {
+	c, home := takeoverFixture(t)
+	link := handoffLink{From: takeoverOld, To: turnTestID}
+	workers, code := c.handoffWorkers(t.Context(), link)
+	if code != "" || len(workers) != 2 || workers[0].ID != takeoverWorker || workers[1].ID != takeoverSecond {
+		t.Fatalf("bad handoff selection: %q %+v", code, workers)
+	}
+	const third = "77777777-7777-4777-8777-777777777777"
+	workers[1].Creator.SessionID = third // originally adopted by the source
+	owners, err := readRunOwners(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().UTC().Format(time.RFC3339Nano)
+	owners.set(workers[1], "pi:"+link.From, "pi:"+third, at)
+	// An explicit takeover between dispatch and archive wins.
+	owners.set(workers[0], "pi:"+third, "pi:"+link.From, at)
+	if err := saveRunOwners(home, owners); err != nil {
+		t.Fatal(err)
+	}
+	got, changed, code := handoffRunOwners(home, link, workers)
+	if code != "" || !changed || len(got.Runs) != 2 || got.Runs[takeoverWorker].Conversation != "pi:"+third || got.Runs[takeoverSecond].Conversation != "pi:"+link.To {
+		t.Fatalf("bad handoff ownership: %q %+v", code, got.Runs)
+	}
+}
+
 func postRuns(c *ConversationController, id, generation, body string) *httptest.ResponseRecorder {
 	query := "current=true&id=pi:" + id + "&workspace_id=ws_example123&generation=" + generation
 	r := httptest.NewRequest("POST", AgentRunsPath+"?"+query, strings.NewReader(body))

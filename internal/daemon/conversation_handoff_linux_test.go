@@ -337,6 +337,41 @@ func TestHandoffWakeTransferKeepsOneOwnerAndOriginalTime(t *testing.T) {
 	}
 }
 
+func TestHandoffMovesWorkersEvenIfSourceCannotArchive(t *testing.T) {
+	c, home := takeoverFixture(t)
+	c.cfg.UID = os.Geteuid()
+	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+		t.Fatal(err)
+	}
+	link := handoffLink{From: takeoverOld, To: turnTestID, Key: "33333333-3333-4333-8333-333333333333"}
+	state, err := loadVisibility(home)
+	if err != nil || putHandoff(state, link) != nil || saveVisibility(home, state) != nil {
+		t.Fatalf("persist claim: %v", err)
+	}
+	source, dest := c.sessions[link.From], c.sessions[link.To]
+	o := &handoffAttempt{handoffOffer: handoffOffer{Key: link.Key}, starting: true, claimed: true}
+	source.handoff = o
+	dest.historyPath = filepath.Join(home, "successor.jsonl")
+	opening := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"cwd":%q}`+"\n"+
+		`{"type":"custom_message","id":"opening","customType":"oh-conversation-handoff","details":{"id":%q}}`+"\n", link.To, home, link.Key)
+	if err := os.WriteFile(dest.historyPath, []byte(opening), 0600); err != nil {
+		t.Fatal(err)
+	}
+	workers, code := c.handoffWorkers(t.Context(), link)
+	if code != "" || len(workers) != 2 {
+		t.Fatalf("worker selection: %q %+v", code, workers)
+	}
+	// The source has no process bridge, so its work cannot be proved clear
+	// for archiving. The stored opening means the successor already exists.
+	c.finishHandoff(source, dest, o, link, nativeSession{}, time.Now(), workers)
+	if got := owner(t, c, home, takeoverWorker); got != link.To {
+		t.Fatalf("worker still belongs to %q", got)
+	}
+	if got, err := loadVisibility(home); archiveFact(got, err, "pi:"+link.From) != "active" {
+		t.Fatal("source must stay active when its processes cannot be checked")
+	}
+}
+
 // A claimed opening whose turn never began (an undelivered or lost dispatch)
 // stops being shown as working once the switch is no longer awaited.
 func TestHandoffUndeliveredSuccessorStopsWorking(t *testing.T) {
@@ -350,7 +385,7 @@ func TestHandoffUndeliveredSuccessorStopsWorking(t *testing.T) {
 	if !dest.shownActive() {
 		t.Fatal("a successor waiting for its opening is shown working")
 	}
-	c.finishHandoff(source, dest, o, handoffLink{From: from, To: to, Key: o.Key}, nativeSession{}, time.Now())
+	c.finishHandoff(source, dest, o, handoffLink{From: from, To: to, Key: o.Key}, nativeSession{}, time.Now(), nil)
 	if dest.shownActive() || source.handoff != nil {
 		t.Fatalf("still working after the switch ended: starting=%v", dest.handoffStarting)
 	}

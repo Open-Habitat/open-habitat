@@ -511,29 +511,112 @@ test("@handoff holds a due wake through the switch, then delivers it once to the
   expect(await history(source)).not.toContain(note);
 });
 
-test("@handoff leaves a bound background process and an active worker under the original conversation", async ({
+for (const width of [1440, 390]) {
+  test(`@handoff moves an active worker to the successor (${width}px)`, async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width, height: 900 });
+    const source = await setup(page);
+    const run = "01m53wnktnxb4w2xgdd79a66de";
+    await send(page, "fixture jatkumo");
+    const list = async (id: string) => {
+      const response = await page.request.get(`/api/v1/agents/${id}/spinoffs`);
+      expect(response.ok(), await response.text()).toBe(true);
+      return (await response.json()).runs as {
+        run_id: string;
+        parent_ask?: { question: string };
+      }[];
+    };
+    const worker = async (ask = "") => {
+      expect(
+        (
+          await page.request.get(
+            `/fixture/taskfleet?parent=${source.slice(3)}&workspace=ordinary-dir&status=running&ask=${ask}`,
+          )
+        ).ok(),
+      ).toBe(true);
+    };
+    await worker(width === 390 ? "open" : "");
+    await expect
+      .poll(() => list(source))
+      .toEqual([expect.objectContaining({ run_id: run })]);
+    await expect(start(page)).toBeEnabled();
+    if (width === 1440) {
+      const refuse = async (on: boolean) =>
+        expect(
+          (await page.request.get(`/fixture/handoff-refuse?on=${+on}`)).ok(),
+        ).toBe(true);
+      await refuse(true);
+      await start(page).click();
+      await expect(card(page)).toContainText("Jatko ei käynnistynyt");
+      expect((await state(page, source)).transition).toBeUndefined();
+      expect(await list(source)).toEqual([
+        expect.objectContaining({ run_id: run }),
+      ]);
+      await refuse(false);
+    }
+    const hold = async (on: boolean) =>
+      expect(
+        (await page.request.get(`/fixture/handoff-hold?on=${+on}`)).ok(),
+      ).toBe(true);
+    await hold(true);
+    await start(page).click();
+    await expect(page.getByTestId("handoff-opening")).toBeVisible({
+      timeout: 10000,
+    });
+    const dest = idOf(page);
+    expect(dest).not.toBe(source);
+    // A reply from the bridge is not a durable successor. A crash here
+    // must not orphan the run in a conversation with no native history.
+    expect(await list(source)).toEqual([
+      expect.objectContaining({ run_id: run }),
+    ]);
+    await hold(false);
+    await expect(page.locator("main")).toContainText(
+      `Fixture worker IDs: ${run}`,
+    );
+    await expect.poll(() => list(source)).toEqual([]);
+    await expect
+      .poll(async () => (await state(page, source)).transition_state)
+      .toBe("archived");
+
+    const pill = page.getByTestId("background-spinoffs");
+    await expect(pill).toHaveAttribute("data-count", "1");
+    if (width === 1440) {
+      await expect(pill).toHaveAttribute("data-working", "1");
+      const rail = page.getByRole("navigation");
+      await expect(rail.getByTestId(`agent-item-${dest}`)).toHaveClass(
+        /ah-waiting-spinoff/,
+      );
+      await expect(rail.getByTestId(`agent-item-${source}`)).toHaveCount(0);
+      // Even though Taskfleet still names the source as creator, a new
+      // question now belongs to the successor. On phone the ask was open
+      // already at the point of handoff, and is not reset by the move.
+      await worker("open");
+    }
+    await expect
+      .poll(() => list(dest))
+      .toEqual([
+        expect.objectContaining({
+          run_id: run,
+          parent_ask: expect.objectContaining({
+            question: expect.stringContaining("Pudotetaanko v1-rajapinta?"),
+          }),
+        }),
+      ]);
+    await pill.click();
+    await page.getByTestId("spinoff-ui-test-ok").click();
+    await expect(page.getByText(/Pudotetaanko v1-rajapinta\?/)).toBeVisible();
+  });
+}
+
+test("@handoff leaves a bound background process under the original conversation", async ({
   page,
 }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const source = await setup(page);
-  await send(page, "fixture jatkumo");
-  await expect(start(page)).toBeEnabled();
-  await page.request.get(
-    `/fixture/taskfleet?parent=${source.slice(3)}&workspace=ordinary-dir&status=running`,
-  );
-  await start(page).click();
-  await expect(card(page)).toContainText(
-    "Jatka tässä, kunnes työntekijä on valmis",
-  );
-  const list = await (
-    await page.request.get(`/api/v1/agents/${source}/spinoffs`)
-  ).json();
-  expect(list.runs.map((r: { run_id: string }) => r.run_id)).toEqual([
-    "01m53wnktnxb4w2xgdd79a66de",
-  ]);
-  expect((await state(page, source)).transition).toBeUndefined();
-  await page.request.get("/fixture/taskfleet?status=empty");
   await input(page).fill("fixture rail wake wait");
   await page
     .getByTestId("send")
@@ -649,8 +732,14 @@ for (const width of [1440, 390]) {
     await recordSequence(page);
     await start(page).click();
     await expect(card(page)).toHaveAttribute("data-state", "opening");
-    // The successor is listed while its Pi starts; it is working, not waiting.
-    await page.waitForTimeout(1500);
+    // Observe the actual rail update before releasing the held Pi. A fixed
+    // sleep can let the route change before a loaded browser sees the row.
+    await expect(
+      page
+        .getByTestId("rail-running")
+        .getByTestId(/^agent-item-pi:/)
+        .filter({ hasText: offered.title }),
+    ).toBeAttached({ timeout: 15000 });
     expect((await page.request.get("/fixture/pi-start-hold?on=0")).ok()).toBe(
       true,
     );

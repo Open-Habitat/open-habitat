@@ -31,8 +31,8 @@ export const conversationHandoffText = catalog(
       "Keskustelu ei ole vielä vapaa. Odota vuoron päättymistä ja yritä uudelleen.",
     handoff_process_active:
       "Odota taustaprosessin valmistumista ja yritä uudelleen. Prosessia ei pysäytetty.",
-    handoff_worker_active:
-      "Jatka tässä, kunnes työntekijä on valmis. Sen työtä tai odotusta ei siirretty.",
+    handoff_workers_full:
+      "Työntekijöitä ei voitu siirtää, koska vastuunottoja on liikaa. Jatka tässä.",
     handoff_wake_pending:
       "Aiemman herätyksen toimitusta ei voitu varmistaa. Anna sen toteutua tai peru se ennen vaihtoa.",
     handoff_work_unknown:
@@ -71,8 +71,8 @@ export const conversationHandoffText = catalog(
       "This conversation is still busy. Wait for the turn to finish, then try again.",
     handoff_process_active:
       "Wait for the background process to finish, then try again. It was not stopped.",
-    handoff_worker_active:
-      "Continue here until the worker finishes. Its work and wait were not moved.",
+    handoff_workers_full:
+      "There are too many worker takeovers to move these workers. Continue here.",
     handoff_wake_pending:
       "An earlier wake may already have fired here. Let it finish or cancel it before switching.",
     handoff_work_unknown:

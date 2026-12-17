@@ -1422,11 +1422,12 @@ esac
 				}
 				w.WriteHeader(204)
 				return
-			case "/fixture/handoff-hold", "/fixture/pi-start-hold":
-				flag := filepath.Join(tmp, "fakepi-handoff-hold")
-				if r.URL.Path == "/fixture/pi-start-hold" {
-					flag = filepath.Join(tmp, "fakepi-start-hold")
-				}
+			case "/fixture/handoff-hold", "/fixture/handoff-refuse", "/fixture/pi-start-hold":
+				flag := filepath.Join(tmp, map[string]string{
+					"/fixture/handoff-hold":   "fakepi-handoff-hold",
+					"/fixture/handoff-refuse": "fakepi-handoff-refuse",
+					"/fixture/pi-start-hold":  "fakepi-start-hold",
+				}[r.URL.Path])
 				var err error
 				if r.URL.Query().Get("on") == "1" {
 					err = os.WriteFile(flag, nil, 0600)

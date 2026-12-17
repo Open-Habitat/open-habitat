@@ -368,16 +368,11 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 func recordRunOwners(home string, value runOwners, conversation string, results []runTakeover, byID map[string]nativeSpinoff, now time.Time) (int, string) {
 	at := now.UTC().Format(time.RFC3339Nano)
 	for _, row := range results {
-		if row.Outcome != "taken_over" {
-			continue
+		if row.Outcome == "taken_over" {
+			value.set(byID[row.RunID], conversation, row.Previous, at)
 		}
-		if "pi:"+creatorSession(byID[row.RunID]) == conversation {
-			delete(value.Runs, row.RunID)
-			continue
-		}
-		value.Runs[row.RunID] = runOwnerRecord{Conversation: conversation, Previous: row.Previous, At: at}
 	}
-	over := func() bool { return len(value.Runs) > maxRunOwners || len(encodeRunOwners(value)) > maxRunOwnersSize }
+	over := func() bool { return !value.fits() }
 	if over() {
 		for id := range value.Runs {
 			if _, exists := byID[id]; !exists {
@@ -392,6 +387,106 @@ func recordRunOwners(home string, value runOwners, conversation string, results 
 		return 503, "native_source_unavailable"
 	}
 	return 0, ""
+}
+
+func (o runOwners) set(run nativeSpinoff, conversation, previous, at string) {
+	if "pi:"+creatorSession(run) == conversation {
+		delete(o.Runs, run.ID)
+		return
+	}
+	o.Runs[run.ID] = runOwnerRecord{Conversation: conversation, Previous: previous, At: at}
+}
+
+func (o runOwners) fits() bool {
+	return len(o.Runs) <= maxRunOwners && len(encodeRunOwners(o)) <= maxRunOwnersSize
+}
+
+// Capture the workers to name in the first turn. This includes adopted
+// workers, but not a fan-out's units, caller-owned runs or finished work.
+func (c *ConversationController) handoffWorkers(ctx context.Context, link handoffLink) ([]nativeSpinoff, string) {
+	if taskfleetAbsent(c.home) {
+		return nil, ""
+	}
+	runs, warnings, missed, ok := listParentRuns(ctx, c.home, nativeSession{id: link.From})
+	if !ok || warnings || missed {
+		return nil, "handoff_work_unknown"
+	}
+	var workers []nativeSpinoff
+	seen := map[string]bool{}
+	for _, run := range runs {
+		if seen[run.ID] || !belongsSpinoff(run, nativeSession{id: link.From}) {
+			continue
+		}
+		switch spinoffState(run) {
+		case "merged", "failed", "unmerged":
+			continue
+		}
+		seen[run.ID] = true
+		workers = append(workers, run)
+	}
+	if len(workers) > 0 {
+		if _, _, code := handoffRunOwners(c.home, link, workers); code != "" {
+			return nil, code
+		}
+	}
+	return workers, ""
+}
+
+// Plan against current ownership, not the owner observed before dispatch:
+// somebody else may have explicitly taken a run over in the meantime. Keep
+// a run that settled since dispatch in the move, since its outcome is part
+// of what the first turn was told to handle. For a write, hold runOwnersLock.
+func handoffRunOwners(home string, link handoffLink, workers []nativeSpinoff) (runOwners, bool, string) {
+	owners, err := readRunOwners(home)
+	if err != nil {
+		return owners, false, "handoff_work_unknown"
+	}
+	at, changed := time.Now().UTC().Format(time.RFC3339Nano), false
+	for _, run := range workers {
+		run.adoptedBy = strings.TrimPrefix(owners.Runs[run.ID].Conversation, "pi:")
+		if run.ownerSession() == link.From {
+			owners.set(run, "pi:"+link.To, "pi:"+link.From, at)
+			changed = true
+		}
+	}
+	// This inventory is scoped to the source, not proof that any other
+	// recorded run has gone away. Never prune on that basis.
+	if len(workers) > maxRunOwners || changed && !owners.fits() {
+		return owners, false, "handoff_workers_full"
+	}
+	return owners, changed, ""
+}
+
+// The caller proved the successor's native opening. Check that the claim and
+// private conversations are still current, then move even if an independent
+// problem (e.g. a due wake) will keep the source from archiving.
+func (c *ConversationController) transferHandoffWorkers(source, dest *conversation, o *handoffAttempt, link handoffLink, workers []nativeSpinoff) bool {
+	if len(workers) == 0 {
+		return true
+	}
+	runOwnersLock.Lock()
+	defer runOwnersLock.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.memberMu.Lock()
+	defer c.memberMu.Unlock()
+	if c.closed || c.sessions[source.id] != source || !o.current(source) || c.sessions[dest.id] != dest ||
+		!handoffEnabled(c.home) || !handoffPersonal(c.home, source.id) || !handoffPersonal(c.home, dest.id) {
+		return false
+	}
+	state, err := loadVisibility(c.home)
+	if err != nil || handoffAnnotation(state, link.From) != link {
+		return false
+	}
+	owners, changed, code := handoffRunOwners(c.home, link, workers)
+	if code != "" || changed && saveRunOwners(c.home, owners) != nil {
+		return false
+	}
+	if changed {
+		c.handoffChanged(link.From)
+		c.handoffChanged(link.To)
+	}
+	return true
 }
 
 // FixtureTakeOverRuns makes the conversation's live launch take runs over,

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -541,22 +542,6 @@ func (c *ConversationController) handoffWork(ctx context.Context, s *conversatio
 	if !wakesCanFollow(wakes, "pi:"+s.id, began) {
 		return "handoff_wake_pending"
 	}
-	if !taskfleetAbsent(c.home) {
-		runs, warnings, missed, ok := listParentRuns(ctx, c.home, nativeSession{id: s.id, cwd: s.cwd})
-		if !ok || warnings || missed {
-			return "handoff_work_unknown"
-		}
-		for _, run := range runs {
-			if run.ownerSession() != s.id {
-				continue
-			}
-			switch spinoffState(run) {
-			case "merged", "failed", "unmerged":
-			default:
-				return "handoff_worker_active"
-			}
-		}
-	}
 	return ""
 }
 
@@ -692,6 +677,11 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		return
 	}
 	link = handoffLink{From: id, To: to, Key: key}
+	workers, code := c.handoffWorkers(ctx, link)
+	if code != "" {
+		snapshotError(w, 409, code)
+		return
+	}
 	// Startup cannot cause inference; neither history nor prompt is supplied.
 	body := conversationCreateBody{WorkspaceID: s.workspace, Provider: model.Provider, Model: model.Model, Thinking: model.Thinking, handoffTitle: offer.Title}
 	res := new(handoffResponse)
@@ -756,8 +746,13 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	var outcome struct {
 		Delivered bool `json:"delivered"`
 	}
+	runIDs := make([]string, 0, len(workers))
+	for _, worker := range workers {
+		runIDs = append(runIDs, worker.ID)
+	}
+	sort.Strings(runIDs)
 	dispatch, cancel := context.WithTimeout(ctx, 5*time.Second)
-	err = dest.rpc.processRequest(dispatch, map[string]any{"op": "conversation_handoff", "session_id": to, "generation": dest.rpc.processGeneration, "handoff_id": key, "title": offer.Title, "prompt": offer.Prompt}, &outcome)
+	err = dest.rpc.processRequest(dispatch, map[string]any{"op": "conversation_handoff", "session_id": to, "generation": dest.rpc.processGeneration, "handoff_id": key, "title": offer.Title, "prompt": offer.Prompt, "worker_run_ids": runIDs}, &outcome)
 	cancel()
 	preferencesLock.Unlock() // ordered with disabling the experiment at dispatch
 	if err == nil && !outcome.Delivered {
@@ -772,7 +767,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	// Pi need not write a custom opening until its first assistant entry.
 	// Finish on native evidence independently of the browser and its deadline.
 	async = true
-	go c.finishHandoff(s, dest, offer, link, native, began)
+	go c.finishHandoff(s, dest, offer, link, native, began, workers)
 	if err == nil && outcome.Delivered {
 		historyJSON(w, map[string]any{"schema_version": 1, "state": "opening", "transition": link, "opening": handoffOpeningView(offer.handoffOffer)})
 		return
@@ -861,7 +856,7 @@ func (c *ConversationController) handoffFinished(s *conversation, o *handoffAtte
 	c.scheduleWakes()
 }
 
-func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoffAttempt, link handoffLink, native nativeSession, began time.Time) {
+func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoffAttempt, link handoffLink, native nativeSession, began time.Time, workers []nativeSpinoff) {
 	defer c.handoffFinished(s, o, link.To)
 	// The opening's turn either began (agent_start cleared this) or will not
 	// be awaited any longer: an undelivered dispatch must not stay working.
@@ -874,6 +869,7 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 	defer cancel()
 	ticker := time.NewTicker(700 * time.Millisecond)
 	defer ticker.Stop()
+	transferred := false
 	for {
 		c.mu.Lock()
 		stop := c.closed || !o.current(s) || dest.dead || dest.authError != ""
@@ -881,7 +877,14 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 		if stop || !handoffEnabled(c.home) {
 			return
 		}
-		if confirmedHandoff(c.handoffNativePath(dest), c.cfg.UID, link.To, link.Key) && c.wakeFire.TryLock() {
+		// A positive bridge receipt alone can leave no native successor after
+		// a crash. Once the opening exists, its agent has the run IDs and may
+		// already be acting on them. The ownership move must not depend on
+		// whether the source can subsequently be archived.
+		if !transferred && confirmedHandoff(c.handoffNativePath(dest), c.cfg.UID, link.To, link.Key) {
+			transferred = c.transferHandoffWorkers(s, dest, o, link, workers)
+		}
+		if transferred && c.wakeFire.TryLock() {
 			if c.handoffWork(ctx, s, began) == "" {
 				c.archiveInput(ctx, new(handoffResponse), s.id, archiveRequest{WorkspaceID: s.workspace, Archived: true, ObservationToken: archiveObservation(native), PreviousArchive: "active", handoff: &link})
 			}

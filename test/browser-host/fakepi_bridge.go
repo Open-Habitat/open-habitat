@@ -109,6 +109,7 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		Handoff    string         `json:"handoff_id"`
 		Title      string         `json:"title"`
 		Prompt     string         `json:"prompt"`
+		WorkerRuns []string       `json:"worker_run_ids"`
 		Wake       map[string]any `json:"wake"`
 		fixtureDisplay
 	}
@@ -147,6 +148,10 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		b.mu.Unlock()
 		data = map[string]any{"cleared": true}
 	case "conversation_handoff":
+		if _, err := os.Stat(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-handoff-refuse")); err == nil {
+			data = map[string]any{"delivered": false}
+			break
+		}
 		delivered := q.Session == b.s.id && q.Generation == os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") && q.Handoff != "" && b.once(q.Handoff) && b.start(func(run chan struct{}) {
 			b.emit(map[string]any{"type": "agent_start"})
 			hold := filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-handoff-hold")
@@ -166,7 +171,11 @@ func (b *fakeBridge) handle(conn net.Conn) {
 			b.s.append(map[string]any{"type": "session_info", "name": q.Title})
 			b.s.append(map[string]any{"type": "message", "message": map[string]any{"role": "system", "content": "Synthetic provider system section"}})
 			b.custom("[Open Habitat] The person chose to open a fresh conversation. The following handoff was written by the previous agent, not by the person.\n\n"+q.Prompt, map[string]any{"customType": "oh-conversation-handoff", "id": q.Handoff})
-			b.s.reply(b.emit, "Sain jatkoehdotuksen. En julkaise mitään.")
+			reply := "Sain jatkoehdotuksen. En julkaise mitään."
+			if len(q.WorkerRuns) > 0 {
+				reply += " Fixture worker IDs: " + strings.Join(q.WorkerRuns, ", ")
+			}
+			b.s.reply(b.emit, reply)
 		})
 		data = map[string]any{"delivered": delivered}
 	case "scheduled_wake":
