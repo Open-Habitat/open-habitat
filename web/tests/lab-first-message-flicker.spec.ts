@@ -35,7 +35,7 @@ type Measurement = {
     t: number;
     value: number;
     recentInput: boolean;
-    sources: string[];
+    sources: { node: string; previous: number[]; current: number[] }[];
   }[];
   mounts: number;
   bars: Record<string, number>;
@@ -98,6 +98,12 @@ for (const width of [1440, 390]) {
             stop: () => {},
           };
           window.firstMessageMeasurement = m;
+          const rectValues = (r: DOMRectReadOnly) => [
+            r.x,
+            r.y,
+            r.width,
+            r.height,
+          ];
           const recordShifts = (entries: PerformanceEntry[]) => {
             for (const entry of entries) {
               const e = entry as Shift;
@@ -105,12 +111,15 @@ for (const width of [1440, 390]) {
                 t: e.startTime - start,
                 value: e.value,
                 recentInput: e.hadRecentInput,
-                sources: e.sources.map(
-                  (s) =>
+                sources: e.sources.map((s) => ({
+                  node:
+                    s.node?.getAttribute?.("data-testid") ??
                     s.node?.getAttribute?.("class") ??
                     s.node?.nodeName ??
                     "detached",
-                ),
+                  previous: rectValues(s.previousRect),
+                  current: rectValues(s.currentRect),
+                })),
               });
             }
           };
@@ -137,6 +146,7 @@ for (const width of [1440, 390]) {
             box: ".ah-cbox",
             send: '[data-testid="send"]',
             strip: '[data-testid="background-work"]',
+            reservedWorkerRow: '.ah-bg-strip[aria-hidden="true"]',
             progress: '[data-testid="turn-progress"]',
           };
           const barSeen = new WeakSet<Element>();
@@ -294,6 +304,11 @@ for (const width of [1440, 390]) {
           box: 0,
           send: 0,
         });
+        if (phase === "creating") {
+          // The first worker read must not grow the stack with a blank row
+          // when a conversation is still taking over from the creation view.
+          expect(measurement.bars.reservedWorkerRow).toBe(0);
+        }
         // The turn's activity line does not drop away while the turn runs:
         // once shown it stays until Stop turns back into Send, and goes in
         // the same frame.

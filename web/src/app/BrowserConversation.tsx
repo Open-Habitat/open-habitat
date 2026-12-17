@@ -4893,7 +4893,10 @@ function BrowserConversationContent({
                             />
                           ) : null}
                           <BackgroundStrip
-                            reserveWorkerRow
+                            // An existing chat may already have workers. A
+                            // new chat would insert and remove an empty row
+                            // between creation and its first inventory read.
+                            reserveWorkerRow={!createdInView.current}
                             agentIdle={
                               presentation.activity === "waiting_background" ||
                               presentation.activity === "waiting"
