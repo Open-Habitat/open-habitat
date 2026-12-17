@@ -26,3 +26,9 @@ This is one case of generative UI (forms, choices, approvals). Next action: back
 - [ ] Research report on generative UI return channels and safety, related to ADR 0032.
 - [ ] Prototype round with several directions and a recommendation.
 - [ ] Direction chosen; ADR amendment and implementation issues scoped.
+
+## Comments
+
+### 2026-12-17T15:02:01Z · @claude
+
+Prototype round 1: design-system/prototypes/rounds/2026-12-17-nakyman-vastaukset-vq3m8t (NOTES.md has the recommendation and trust boundaries). Directions: 1 Otsakkeen painike (Habitat header button pulls the view's own summary over a narrow channel), 2 Habitat piirtää (declarative review data, Habitat draws the grid), 3 Kortin rivit (per-file answers on the offer card, gathered live into the field quote). Recommendation: 3, with 2's grid in the same offer's panel for larger sets; no new offer kind and no view-to-app channel; 1 deferred until forms are a real need. Open questions in NOTES.md: is review/approval/choice enough without forms; live gathering vs an explicit transfer step; where unsent answers live.

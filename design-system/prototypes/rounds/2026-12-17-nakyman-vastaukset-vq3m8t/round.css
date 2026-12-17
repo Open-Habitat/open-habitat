@@ -1,0 +1,590 @@
+/* Review frame: the lab bar on top, the production app shell below it, the
+   picker at the bottom. After the frame: the fictional pictures, the
+   agent's own view (1), Habitat's review grid (2) and the card's answer
+   tiles (3), all on the production tokens except the agent's view, which
+   is the agent's own content. */
+html,
+body {
+  margin: 0;
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+}
+.lab {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s1) var(--ah-s4);
+  padding: var(--ah-s2) var(--ah-s4);
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line);
+  font: var(--ah-size-meta) / 1.4 var(--ah-font);
+  color: var(--ah-ink-2);
+}
+.lab-axis {
+  margin: 0;
+  flex: 1 1 420px;
+}
+.lab-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  min-width: 0;
+  max-width: 100%;
+  scrollbar-width: thin;
+}
+.lab-sep {
+  flex: none;
+  width: 1px;
+  background: var(--ah-line);
+  margin: 4px;
+}
+.lab button {
+  flex: none;
+  border: 1px solid var(--ah-line-strong);
+  padding: 4px 8px;
+  min-height: 30px;
+  border-radius: var(--ah-r-md);
+  background: var(--ah-bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lab button[aria-pressed="true"] {
+  background: var(--ah-accent-soft);
+  border-color: var(--ah-accent);
+}
+.proto-picker-item {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .lab-axis {
+    display: none;
+  }
+}
+
+.vr-app {
+  position: relative;
+  height: calc(100dvh - var(--lab-h, 60px) - 72px);
+}
+.vr-app .ah-app-shell:has(.ah-rail) {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+
+/* ---------- Fictional pictures ---------- */
+
+.vr-thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--ah-r-sm);
+  background: var(--ah-sunken);
+}
+.vr-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.vr-thumb[data-kind="doc"] {
+  display: grid;
+  place-items: center;
+  aspect-ratio: auto;
+  width: 40px;
+  height: 40px;
+}
+.vr-dur {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: var(--ah-r-pill);
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+  font: 600 11px / 16px var(--ah-font);
+  font-variant-numeric: tabular-nums;
+}
+.vr-dur svg {
+  width: 10px;
+  height: 10px;
+}
+
+/* A thumbnail strip on a card shows each answer as a small corner mark. */
+.vr-strip > span {
+  position: relative;
+  cursor: default;
+}
+.vr-strip > span[data-answer]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ah-ok);
+  box-shadow: 0 0 0 2px var(--ah-surface);
+}
+.vr-strip > span[data-answer="redo"]::after,
+.vr-strip > span[data-answer="hold"]::after {
+  background: var(--ah-warn);
+}
+.vr-strip .vr-thumb[data-kind="doc"] {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- Shared answer control ---------- */
+
+.vr-seg {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.vr-seg .ah-button svg {
+  flex: none;
+}
+
+/* ---------- 1 Otsakkeen painike ---------- */
+
+.vr-pull {
+  flex: none;
+}
+@media (max-width: 1180px) {
+  .vr-pull-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+.vr-note {
+  display: flex;
+  gap: var(--ah-s2);
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--ah-s2) var(--ah-s4);
+  border-bottom: 1px solid var(--ah-line);
+  background: var(--ah-ok-soft);
+  color: var(--ah-ink);
+  font: var(--ah-size-meta) / var(--ah-lh-ui) var(--ah-font);
+}
+.vr-note[data-tone="warn"] {
+  background: var(--ah-warn-soft);
+}
+.vr-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+.vr-prov {
+  display: flex;
+  gap: var(--ah-s1);
+  align-items: flex-start;
+  margin: 0;
+  padding: 2px var(--ah-s2) var(--ah-s1);
+  color: var(--ah-muted);
+  font: var(--ah-size-meta) / var(--ah-lh-ui) var(--ah-font);
+}
+.vr-prov svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+.vr-frame {
+  overflow: auto;
+}
+
+/* The agent's own HTML: its own look, deliberately not Habitat's. It does
+   not follow Habitat's theme, as a real view would not. */
+.vr-agent {
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 20px;
+  background: #fbf8f3;
+  color: #2b2520;
+  font: 15px / 1.45 Georgia, "Times New Roman", serif;
+}
+.vr-agent h3 {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 400;
+}
+.vr-agent-k,
+.vr-agent-count,
+.vr-agent-foot {
+  margin: 0 0 12px;
+  color: #6d5f52;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+.vr-agent-k {
+  text-transform: uppercase;
+}
+.vr-agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vr-agent-grid li {
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid #e2d8ca;
+  background: #fff;
+}
+.vr-agent-grid li[data-a="keep"] {
+  border-color: #6c8f5a;
+}
+.vr-agent-grid li[data-a="redo"] {
+  border-color: #c26a3a;
+}
+.vr-agent-name {
+  font: 12px / 1.3 ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+.vr-agent-btns {
+  display: flex;
+  gap: 4px;
+}
+.vr-agent button {
+  flex: 1;
+  min-height: 30px;
+  border: 1px solid #b9a894;
+  border-radius: 2px;
+  background: #fff;
+  color: #2b2520;
+  font: 13px Georgia, serif;
+  cursor: pointer;
+}
+.vr-agent button[aria-pressed="true"] {
+  background: #2b2520;
+  border-color: #2b2520;
+  color: #fff;
+}
+.vr-agent textarea,
+.vr-agent input {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid #d3c6b4;
+  background: #fff;
+  color: #2b2520;
+  font: 13px / 1.35 Georgia, serif;
+  padding: 4px 6px;
+  resize: vertical;
+}
+.vr-agent > label,
+.vr-agent fieldset {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.vr-agent fieldset {
+  border: 1px solid #e2d8ca;
+  padding: 8px 10px;
+}
+.vr-agent-check {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+.vr-agent-check input {
+  width: auto;
+}
+
+/* ---------- 2 Habitat piirtää ---------- */
+
+.vr-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.vr-review {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--ah-bg);
+}
+.vr-review-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--ah-s4);
+}
+.vr-ask {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 var(--ah-s4);
+  max-width: var(--ah-measure);
+  font: var(--ah-size-body) / var(--ah-lh-body) var(--ah-font);
+}
+.vr-ask-k {
+  color: var(--ah-muted);
+  font: var(--ah-size-meta) / var(--ah-lh-ui) var(--ah-font);
+}
+.vr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--ah-s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vr-grid[data-kind="approval"] {
+  grid-template-columns: 1fr;
+}
+.vr-tile {
+  display: grid;
+  gap: var(--ah-s2);
+  align-content: start;
+  padding: var(--ah-s2);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+}
+.vr-tile[data-answer="keep"],
+.vr-tile[data-answer="ok"] {
+  border-color: var(--ah-ok-line);
+}
+.vr-tile[data-answer="redo"],
+.vr-tile[data-answer="hold"] {
+  border-color: var(--ah-warn-line);
+}
+.vr-grid[data-kind="approval"] .vr-tile {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+.vr-grid[data-kind="approval"] .vr-tile-ctl,
+.vr-grid[data-kind="approval"] .vr-comment {
+  grid-column: 1 / -1;
+}
+.vr-tile-text {
+  display: grid;
+  min-width: 0;
+}
+.vr-tile-name,
+.vr-ctile-name {
+  font: var(--ah-size-meta) / var(--ah-lh-ui) var(--ah-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vr-tile-ctl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: center;
+}
+.vr-tile-ctl .vr-seg {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.vr-tile-ctl .vr-seg .ah-button {
+  min-width: 0;
+}
+.vr-tile-ctl .vr-seg .ah-button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vr-comment {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--ah-s1) var(--ah-s2);
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-sm);
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+  font: var(--ah-size-ui) / var(--ah-lh-ui) var(--ah-font);
+  resize: vertical;
+}
+.vr-comment:focus-visible,
+.vr-cardcomment input:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: 1px;
+}
+.vr-made {
+  margin: var(--ah-s4) 0 0;
+  color: var(--ah-muted);
+  font: var(--ah-size-meta) / var(--ah-lh-ui) var(--ah-font);
+}
+.vr-take {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--ah-s2) var(--ah-s4);
+  border-top: 1px solid var(--ah-line);
+  background: var(--ah-surface);
+  font: var(--ah-size-ui) / var(--ah-lh-ui) var(--ah-font);
+}
+.vr-take-count b {
+  font-variant-numeric: tabular-nums;
+}
+.vr-refused {
+  display: flex;
+  gap: var(--ah-s1);
+  align-items: flex-start;
+  color: var(--ah-ink);
+}
+.vr-refused svg {
+  flex: none;
+  color: var(--ah-warn);
+  margin-top: 2px;
+}
+
+/* ---------- 3 Kortin rivit ---------- */
+
+/* The card's own press covers it; the answer tiles sit above it. */
+.vr-cardrows {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: var(--ah-s2);
+  width: 100%;
+  margin-top: var(--ah-s2);
+  cursor: auto;
+  pointer-events: auto;
+}
+.vr-cardrows-ask {
+  color: var(--ah-ink-2);
+  font: var(--ah-size-ui) / var(--ah-lh-ui) var(--ah-font);
+}
+.vr-cardgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: var(--ah-s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vr-ctile {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+}
+.vr-ctile[data-answer="keep"],
+.vr-ctile[data-answer="pick"] {
+  border-color: var(--ah-ok-line);
+}
+.vr-ctile[data-answer="redo"] {
+  border-color: var(--ah-warn-line);
+}
+.vr-ctile-ctl {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  justify-content: space-between;
+}
+.vr-ctile-was {
+  color: var(--ah-muted);
+  font: var(--ah-size-meta) / var(--ah-lh-ui) var(--ah-font);
+}
+.vr-cardcomment {
+  display: grid;
+  gap: 4px;
+  font: var(--ah-size-meta) / var(--ah-lh-ui) var(--ah-font);
+  color: var(--ah-ink-2);
+}
+.vr-cardcomment-row {
+  display: flex;
+  gap: var(--ah-s2);
+}
+.vr-cardcomment input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--ah-s1) var(--ah-s2);
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-sm);
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+  font: var(--ah-size-ui) / var(--ah-lh-ui) var(--ah-font);
+}
+.vr-answer-list {
+  display: grid;
+  gap: 2px;
+  max-height: 7.5em;
+  overflow: auto;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font: var(--ah-size-meta) / var(--ah-lh-ui) var(--ah-font);
+}
+.vr-answer-list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--ah-s2);
+  align-items: center;
+}
+.vr-answer-list code {
+  font-family: var(--ah-mono);
+}
+.vr-answer-what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ah-ink-2);
+}
+.vr-answer-what q {
+  margin-left: var(--ah-s1);
+  color: var(--ah-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vr-app * {
+    scroll-behavior: auto;
+  }
+}
+
+.vr-answer-list li .ah-button {
+  min-height: 22px;
+  height: 22px;
+  width: 22px;
+  padding: 0;
+}
+.vr-answers .ah-reply-quote-tools .ah-button-primary {
+  --i-fg: var(--ah-on-accent);
+  margin-inline-end: var(--ah-s1);
+}
+
+/* Phone: two tiles a row in the panel and on the card; the answer
+   buttons keep their names for assistive tech but show only the icon. */
+@media (max-width: 760px) {
+  .vr-grid:not([data-kind="approval"]),
+  .vr-cardgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vr-grid:not([data-kind="approval"]) .vr-seg .ah-button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .vr-review-scroll {
+    padding: var(--ah-s3);
+  }
+}
+.vr-answers .ah-reply-quote-tools .ah-button-primary {
+  white-space: nowrap;
+}
