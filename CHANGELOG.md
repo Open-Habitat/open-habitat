@@ -27,6 +27,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Changed
 
 - Install or upgrade using `operations.md` from the exact release you chose, rather than instructions from the development branch.
+- The optional workspace editor ships code-server 4.151.0 (VS Code 1.151.0).
 - Messages sent by agents appear as work rows. More service failures appear next to the affected work with a reason and a next step when available.
 - Model tiers show provider marks. Existing replies keep their recorded provider.
 - The website makes the blog's RSS feed visible on the index and after each post.
