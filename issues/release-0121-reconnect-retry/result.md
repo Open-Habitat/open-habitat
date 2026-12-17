@@ -12,4 +12,4 @@ This is a test race, not a connection state defect. The journal schedules a retr
 - The resilience, reconnect, outbox, and composer batch passed 34/35 on the integration branch, including all outbox and composer cases. The unchanged manual daemon-restart case missed once at Playwright's `clock.pauseAt` (before the outage was injected); it passed 3/3 in isolation.
 - With the separate outbox fix `2aebd242a` also applied to the release candidate, the resilience and outbox specs passed 15/15 together.
 
-This is focused verification, not a clean release gate.
+This is focused verification, not a clean release gate. The 0.1.21 candidate `5bcc30a2e` takes the outbox fix and reconnect test from main on top of `67e44c781`, without the intervening branch changes. The test and outbox source files match main; the full gate will run on that candidate, not on this merge.
