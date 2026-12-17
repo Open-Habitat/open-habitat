@@ -101,15 +101,15 @@
     },
     {
       "target": "linux-amd64",
-      "filename": "tailscale_1.106.5_amd64.tgz",
-      "url": "https://pkgs.tailscale.com/stable/tailscale_1.106.5_amd64.tgz",
-      "sha256": "260dac5f494b7cac5f15afcf52231295e225d7d4200d3cee5af8ba53bc6ccf60"
+      "filename": "tailscale_1.106.6_amd64.tgz",
+      "url": "https://pkgs.tailscale.com/stable/tailscale_1.106.6_amd64.tgz",
+      "sha256": "c5913f5e0ffe507759df6bdc318c6668b808dd798dd48ccdb085403c3b702eb7"
     },
     {
       "target": "linux-arm64",
-      "filename": "tailscale_1.106.5_arm64.tgz",
-      "url": "https://pkgs.tailscale.com/stable/tailscale_1.106.5_arm64.tgz",
-      "sha256": "1b73d75f98f3cbc86783b6a8354e1c1935946b025703311cf3dee2ba473b0c14"
+      "filename": "tailscale_1.106.6_arm64.tgz",
+      "url": "https://pkgs.tailscale.com/stable/tailscale_1.106.6_arm64.tgz",
+      "sha256": "76acc25127c51ea02241030e996e986144d8b9e1097140bba84bd37853ed0c28"
     }
   ],
   "tools": [
@@ -284,12 +284,12 @@
     {
       "target": "linux-amd64",
       "name": "tailscale",
-      "version": "1.106.5",
+      "version": "1.106.6",
       "license": "BSD-3-Clause",
       "source": "https://github.com/tailscale/tailscale",
-      "archive": "tailscale_1.106.5_amd64.tgz",
-      "member": "tailscale_1.106.5_amd64/tailscale",
-      "sha256": "0d56f6e3fea784d8a85643ad638224f397206e6aa1993e4ad17440714709446d",
+      "archive": "tailscale_1.106.6_amd64.tgz",
+      "member": "tailscale_1.106.6_amd64/tailscale",
+      "sha256": "874b57e573419c8500963bdb58e8e32b4da6bceb5495b1bd1e2bc05ee33d5db5",
       "license_files": [
         "tailscale-THIRD-PARTY-NOTICES"
       ],
@@ -298,12 +298,12 @@
     {
       "target": "linux-arm64",
       "name": "tailscale",
-      "version": "1.106.5",
+      "version": "1.106.6",
       "license": "BSD-3-Clause",
       "source": "https://github.com/tailscale/tailscale",
-      "archive": "tailscale_1.106.5_arm64.tgz",
-      "member": "tailscale_1.106.5_arm64/tailscale",
-      "sha256": "7fcd46e84d1740b4226b261e1662b6dc511c75e7f270cff5eb8077df79522834",
+      "archive": "tailscale_1.106.6_arm64.tgz",
+      "member": "tailscale_1.106.6_arm64/tailscale",
+      "sha256": "d260234fea46a964294aa893207d5b1ad8c38e04f5a025a70487ffc3ad53967b",
       "license_files": [
         "tailscale-THIRD-PARTY-NOTICES"
       ],
@@ -312,12 +312,12 @@
     {
       "target": "linux-amd64",
       "name": "tailscaled",
-      "version": "1.106.5",
+      "version": "1.106.6",
       "license": "BSD-3-Clause",
       "source": "https://github.com/tailscale/tailscale",
-      "archive": "tailscale_1.106.5_amd64.tgz",
-      "member": "tailscale_1.106.5_amd64/tailscaled",
-      "sha256": "5cd80d166bce922da0acc8fcb9b5cd4729266cffe5da29fa21ea3bdfc313ee75",
+      "archive": "tailscale_1.106.6_amd64.tgz",
+      "member": "tailscale_1.106.6_amd64/tailscaled",
+      "sha256": "a1c0b6a83d5647bffb94b02f9a2532f19f82f7df47e728ba5242fb134efd21a5",
       "license_files": [
         "tailscaled-THIRD-PARTY-NOTICES"
       ],
@@ -326,12 +326,12 @@
     {
       "target": "linux-arm64",
       "name": "tailscaled",
-      "version": "1.106.5",
+      "version": "1.106.6",
       "license": "BSD-3-Clause",
       "source": "https://github.com/tailscale/tailscale",
-      "archive": "tailscale_1.106.5_arm64.tgz",
-      "member": "tailscale_1.106.5_arm64/tailscaled",
-      "sha256": "d2f50bb6fcb8cc2cfa74bbae3413babb16c88d0e5d2af7412d60e4afa6a0ddaa",
+      "archive": "tailscale_1.106.6_arm64.tgz",
+      "member": "tailscale_1.106.6_arm64/tailscaled",
+      "sha256": "f0e9465e0ecf2fdc7a2761de795f2038f71c713042f070fc2051dde86f562174",
       "license_files": [
         "tailscaled-THIRD-PARTY-NOTICES"
       ],
