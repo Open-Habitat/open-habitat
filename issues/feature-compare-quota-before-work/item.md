@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-17
 type: feature
 reporter: jari
 status: open
@@ -36,3 +36,7 @@ Prototype round 1 done: design-system/prototypes/rounds/2026-12-16-kiintio-9q0a3
 ### 2026-12-16T10:43:49Z · @conductor
 
 Maintainer decision 16.12.2026: proceed without waiting for provider approval on showing usage limits; revisit if a provider raises it.
+
+### 2026-12-17T09:57:17Z · @conductor
+
+Round 2: Jari liked none of the directions. Natural place: a Käyttö (Usage) item in the account menu next to Settings and Server settings, leading to a Settings › Käyttö page where quotas are designed. Round 3 explores that (17.12.2026).

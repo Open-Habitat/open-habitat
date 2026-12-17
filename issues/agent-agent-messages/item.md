@@ -1,6 +1,6 @@
 ---
 created: 2026-11-26
-updated: 2026-12-16
+updated: 2026-12-17
 type: feature
 reporter: jari
 status: testing
@@ -43,3 +43,7 @@ experimental switch:
 ### 2026-12-16T10:57:03Z · @agent
 
 Sent-form prototype round 1 (rounds/2026-12-16-lahetetty-viesti-77qd1f): directions Rivi (work row), Kuitti (outlined card with delivery track), Liite (quoted in the agent's reply); received letter unchanged beside each. Recommendation: Rivi. Two directions assume host data that does not exist yet: a delivered time for the sender, and a typed refusal. Details and the question for Jari in prototype-sent-form.md.
+
+### 2026-12-17T09:57:17Z · @conductor
+
+Jari chose direction 1, Rivi (17.12.2026). Implement it.

@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-17
 type: improvement
 reporter: jari
 status: open
@@ -56,3 +56,7 @@ The embedded guide, bundled agent skill and section-update help now say to choos
 ### 2026-12-16T10:35:29Z · @agent
 
 Prototype round 1 is in result.md: three directions for the open-question list (Nauha, Kohdallaan, Lista); recommendation Nauha. Waiting for Jari: which direction, and what round 2 should prototype.
+
+### 2026-12-17T09:57:17Z · @conductor
+
+Round 2: Jari prefers Sivupalkki, but on the right, in the side panel space next to the conversation where views and the editor open. Round 3 explores that (17.12.2026).
