@@ -427,7 +427,7 @@
       }
     },
     "ceremonyAnswer": {
-      "description": "Body of POST /auth/passkey/sign-in/finish and /auth/passkey/verify/finish. A sign-in answers 204 with the session cookie.",
+      "description": "Body of POST /auth/passkey/sign-in/finish, /auth/passkey/verify/finish and /auth/passkey/confirm/finish. A sign-in answers 204 with the session cookie.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -443,8 +443,22 @@
         }
       }
     },
+    "confirmRequest": {
+      "description": "Body of POST /auth/passkey/confirm/begin: a confirmation before an administrator write, bound to the write the gateway's reauthentication_required refusal named in details.purpose. Any session of the person may begin one, a device link's included.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "purpose"
+      ],
+      "properties": {
+        "purpose": {
+          "type": "string",
+          "pattern": "^/api/v1/server/[a-z0-9/_-]{1,120}$"
+        }
+      }
+    },
     "verifyReply": {
-      "description": "POST /auth/passkey/verify/finish: this session may add or revoke passkeys until verified_until.",
+      "description": "POST /auth/passkey/verify/finish: this session may add or revoke passkeys until verified_until. POST /auth/passkey/confirm/finish: this session's administrator writes need no further sign-in until verified_until.",
       "type": "object",
       "additionalProperties": false,
       "required": [

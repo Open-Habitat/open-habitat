@@ -37,6 +37,20 @@ func (g GitHubProvider) AuthorizationURL(state, challenge string, extraScopes []
 	q := url.Values{"client_id": {g.ClientID}, "redirect_uri": {g.CallbackURL}, "state": {state}, "scope": {scope}, "code_challenge": {challenge}, "code_challenge_method": {"S256"}}
 	return "https://github.com/login/oauth/authorize?" + q.Encode()
 }
+
+// AuthorizationURLChoosingAccount is a confirmation's authorization: the
+// sign-in's own scopes, and GitHub's account picker rather than whichever
+// account the browser used last.
+func (g GitHubProvider) AuthorizationURLChoosingAccount(state, challenge string) string {
+	u, err := url.Parse(g.AuthorizationURL(state, challenge, nil))
+	if err != nil {
+		return g.AuthorizationURL(state, challenge, nil)
+	}
+	q := u.Query()
+	q.Set("prompt", "select_account")
+	u.RawQuery = q.Encode()
+	return u.String()
+}
 func (g GitHubProvider) client() *http.Client {
 	if g.Client != nil {
 		copy := *g.Client

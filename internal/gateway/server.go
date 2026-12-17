@@ -44,40 +44,15 @@ func (s *Server) routes() http.Handler {
 		registerSecretsStatus(mux, s.auth)
 		mux.HandleFunc(clientLoadFailurePath, s.auth.clientLoadFailureHTTP)
 		mux.HandleFunc("/api/v1/server", s.auth.adminHTTP)
-		admin := func(path string, handler http.HandlerFunc) { mux.HandleFunc(path, s.auth.auditAdmin(path, handler)) }
-		admin("/api/v1/server/administration", s.auth.adminHTTP)
+		// Every administrator route, each write among them needing a recent
+		// sign-in (confirm.go).
+		for _, route := range s.auth.administratorRoutes() {
+			mux.HandleFunc(route.path, s.auth.auditAdmin(route.path, s.auth.confirmedAdminWrite(route.path, route.handler)))
+		}
 		mux.HandleFunc(serverReleasePath, s.auth.serverReleaseHTTP)
 		mux.HandleFunc("/api/v1/site/language", s.auth.siteLanguageHTTP)
 		mux.HandleFunc(siteSignInPath, s.auth.siteSignInHTTP)
-		admin(serverAIPath, s.auth.serverAIHTTP)
-		admin("/api/v1/server/onboarding", s.auth.serverOnboardingHTTP)
-		admin(siteKeyPath+"/set", s.auth.siteKeyHTTP)
-		admin(siteKeyPath+"/delete", s.auth.siteKeyHTTP)
-		admin(siteKeyPath+"/copies", s.auth.siteKeyCopiesHTTP)
-		admin(siteKeyPath+"/check", s.auth.siteKeyCopiesHTTP)
-		admin(siteKeyPath+"/seed", s.auth.siteKeyCopiesHTTP)
-		admin(siteSpeechKeyPath, s.auth.siteSpeechKeyHTTP)
-		admin(siteSpeechKeyPath+"/set", s.auth.siteSpeechKeyHTTP)
-		admin(siteSpeechKeyPath+"/delete", s.auth.siteSpeechKeyHTTP)
-		admin(siteSearchKeyPath, s.auth.siteSearchKeyHTTP)
-		admin(siteSearchKeyPath+"/set", s.auth.siteSearchKeyHTTP)
-		admin(siteSearchKeyPath+"/delete", s.auth.siteSearchKeyHTTP)
-		for _, path := range s.auth.accessPaths() {
-			admin(path, s.auth.accessHTTP)
-		}
-		if !s.auth.githubSignIn() {
-			for _, path := range []string{invitesPath, invitesPath + "/mint", invitesPath + "/revoke"} {
-				admin(path, s.auth.invitesHTTP)
-			}
-		}
-		admin(integrationAppsPath, s.auth.integrationAppsHTTP)
-		admin(integrationAppsPath+"/set", s.auth.integrationAppsHTTP)
-		admin(integrationAppsPath+"/clear", s.auth.integrationAppsHTTP)
-		admin(integrationTenantsPath+"/set", s.auth.integrationAppsHTTP)
-		admin(integrationTenantsPath+"/remove", s.auth.integrationAppsHTTP)
 		mux.HandleFunc("/api/v1/onboarding/site", s.auth.siteOnboardingHTTP)
-		admin("/api/v1/server/storage", s.auth.quotaHTTP)
-		admin(liveLimitsPath, s.auth.liveLimitsHTTP)
 		mux.HandleFunc("/api/v1/account/storage", s.auth.quotaHTTP)
 		mux.HandleFunc("/api/v1/snapshot", s.auth.snapshot)
 		mux.HandleFunc("/api/v1/workspaces/git", s.auth.workspaceGit)
@@ -167,7 +142,6 @@ func (s *Server) routes() http.Handler {
 			mux.HandleFunc(path, s.auth.viewLinksHTTP)
 		}
 		mux.HandleFunc(adminPublicationsPath, s.auth.adminViewLinksHTTP)
-		admin(adminPublicationsDelete, s.auth.adminViewLinksHTTP)
 		mux.HandleFunc(sharedPath, s.auth.shared)
 		mux.HandleFunc(sharedPrefix, s.auth.shared)
 		mux.HandleFunc(fileOffersPath, s.auth.fileOffers)

@@ -84,6 +84,12 @@ type Provider interface {
 	Exchange(context.Context, string, string) (token string, numericID string, login string, err error)
 }
 
+// AccountChooser is a provider that can ask the person which of their
+// accounts signs in, for a confirmation (confirm.go).
+type AccountChooser interface {
+	AuthorizationURLChoosingAccount(state, challenge string) string
+}
+
 // TokenSink consumes a token in one attempt; a failure is terminal for this login.
 // Phase 2 supplies the authenticated local UDS implementation.
 type TokenSink interface {
@@ -262,8 +268,12 @@ type pending struct {
 	// reconnect is the subject whose own session started an explicit
 	// reconnect; empty for an ordinary sign-in.
 	reconnect string
-	until     time.Time
-	serial    uint64
+	// confirm is the subject whose own session started a confirmation
+	// before an administrator write (confirm.go), with that session's store
+	// key and public id; empty for an ordinary sign-in.
+	confirm, confirmKey, confirmID string
+	until                          time.Time
+	serial                         uint64
 }
 type session struct {
 	identity    Identity
@@ -291,6 +301,12 @@ type session struct {
 	// Adding or revoking a passkey needs a recent one. It is never
 	// inherited: a link session has none, so it can do neither.
 	passkeyAt time.Time
+	// confirmedAt is the last time the person proved their sign-in source
+	// in this session itself: the sign-in that made it, or a confirmation
+	// made from it since (confirm.go). An administrator write needs one
+	// within adminConfirmWindow. It is never inherited, so a session a
+	// device link made confirms before its first administrator write.
+	confirmedAt time.Time
 }
 type Auth struct {
 	audit *auditRecorder
@@ -553,10 +569,44 @@ func (a *Auth) brokerEvent(attempt, operation string, err error, valid bool) Bro
 	return reason
 }
 
+// exchangeGrant redeems the callback's code. ExpiresIn is -1 when the
+// provider does not say.
+func (a *Auth) exchangeGrant(r *http.Request, verifier string) (GitHubGrant, error) {
+	code := r.URL.Query().Get("code")
+	// Preserve the lightweight Provider seam for synthetic login tests.
+	if provider, ok := a.provider.(interface {
+		ExchangeGrant(context.Context, string, string) (GitHubGrant, error)
+	}); ok {
+		return provider.ExchangeGrant(r.Context(), code, verifier)
+	}
+	g := GitHubGrant{ExpiresIn: -1}
+	var e error
+	if provider, ok := a.provider.(interface {
+		ExchangeProfile(context.Context, string, string) (string, string, string, AccountProfile, error)
+	}); ok {
+		g.Token, g.ID, g.Login, g.Profile, e = provider.ExchangeProfile(r.Context(), code, verifier)
+	} else {
+		g.Token, g.ID, g.Login, e = a.provider.Exchange(r.Context(), code, verifier)
+	}
+	return g, e
+}
+
+// exchangeCode is exchangeGrant without the profile.
+func (a *Auth) exchangeCode(r *http.Request, verifier string) (string, string, string, error) {
+	g, e := a.exchangeGrant(r, verifier)
+	return g.Token, g.ID, g.Login, e
+}
+
 // revokeUnused revokes the token this login obtained when the daemon answered
 // that the person's gh kept another one. The sign-in goes on either way: a
 // token left live only counts against GitHub's limit, as before.
 func (a *Auth) revokeUnused(attempt, token string) {
+	a.revokeToken(attempt, token, "unused_by_native_gh")
+}
+
+// revokeToken revokes one token this app obtained and nobody uses; reason
+// is a fixed word for the journal.
+func (a *Auth) revokeToken(attempt, token, reason string) {
 	revoker, ok := a.provider.(TokenRevoker)
 	if !ok {
 		return
@@ -568,7 +618,7 @@ func (a *Auth) revokeUnused(attempt, token string) {
 	if revoker.RevokeToken(ctx, token) != nil {
 		outcome = "failed"
 	}
-	a.log.Info("github_token_revoke", "outcome", outcome, "reason", "unused_by_native_gh", "attempt_id", attempt)
+	a.log.Info("github_token_revoke", "outcome", outcome, "reason", reason, "attempt_id", attempt)
 }
 func (a *Auth) authEvent(attempt, outcome, reason string) {
 	// Only these internally chosen literals may enter the structured log.
@@ -719,6 +769,7 @@ var allowedExtraScopes = []string{"workflow"}
 func (a *Auth) start(w http.ResponseWriter, r *http.Request) {
 	returnTo := "/workspaces"
 	reconnect, intent := "", "none"
+	var confirm, confirmKey, confirmID string
 	var extra []string
 	reconnecting := a.exact(r, "/auth/github/start", "return_to", "reconnect") && r.URL.Query().Get("reconnect") == "1"
 	// A reconnect may also ask for one more scope from a fixed list. It only
@@ -737,6 +788,16 @@ func (a *Auth) start(w http.ResponseWriter, r *http.Request) {
 			if scoped {
 				extra, intent = []string{r.URL.Query().Get("scope")}, "reconnect_scope"
 			}
+		}
+	} else if a.exact(r, "/auth/github/start", "return_to", confirmQuery) && r.URL.Query().Get(confirmQuery) == "1" && uiReturn(r.URL.Query().Get("return_to")) {
+		returnTo = r.URL.Query().Get("return_to")
+		// A confirmation changes no login and never replaces the session,
+		// so only the person's own page may start one; any other start is
+		// an ordinary sign-in, as a refused reconnect is.
+		intent = "confirm_refused"
+		if s, ok := a.authenticated(r); ok && s.identity.Provider == providerGitHub && r.Header.Get("Sec-Fetch-Site") == "same-origin" && len(r.Header.Values("Sec-Fetch-Site")) == 1 {
+			c, _ := r.Cookie(cookieName)
+			confirm, confirmKey, confirmID, intent = s.identity.Subject, a.cookieKey(c.Value), s.id, "confirm"
 		}
 	} else if a.exact(r, "/auth/github/start", "return_to") && uiReturn(r.URL.Query().Get("return_to")) {
 		returnTo = r.URL.Query().Get("return_to")
@@ -781,14 +842,20 @@ func (a *Auth) start(w http.ResponseWriter, r *http.Request) {
 	}
 	attempt := attemptID()
 	a.serial++
-	a.pending[state] = pending{verifier: verifier, browser: browser, returnTo: returnTo, attempt: attempt, accessEmail: accessEmail(r), reconnect: reconnect, until: now.Add(5 * time.Minute), serial: a.serial}
+	a.pending[state] = pending{verifier: verifier, browser: browser, returnTo: returnTo, attempt: attempt, accessEmail: accessEmail(r), reconnect: reconnect, confirm: confirm, confirmKey: confirmKey, confirmID: confirmID, until: now.Add(5 * time.Minute), serial: a.serial}
 	a.mu.Unlock()
 	a.authEvent(attempt, "started", intent)
 	// return_to may hold a view's entry secret; the provider gets no referrer.
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	http.SetCookie(w, &http.Cookie{Name: flowCookie, Value: browser, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 300})
 	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, a.provider.AuthorizationURL(state, challenge, extra), http.StatusFound)
+	authorize := a.provider.AuthorizationURL(state, challenge, extra)
+	if chooser, ok := a.provider.(AccountChooser); ok && confirm != "" {
+		// GitHub shows its account picker, so confirming with another
+		// account is a choice the person sees, not the browser's last one.
+		authorize = chooser.AuthorizationURLChoosingAccount(state, challenge)
+	}
+	http.Redirect(w, r, authorize, http.StatusFound)
 }
 
 const (
@@ -902,6 +969,12 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		if logCallback {
 			a.authEvent(attempt, "rejected", "flow_missing_or_expired")
 		}
+		if exists && p.confirm != "" {
+			// The page that started it says the confirmation ran out;
+			// nothing about the session changed.
+			http.Redirect(w, r, confirmReturn(p.returnTo, confirmOutcomeExpired, ""), http.StatusSeeOther)
+			return
+		}
 		a.callbackFailure(w, r, 403, "authentication_required")
 		return
 	}
@@ -910,28 +983,17 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		a.callbackFailure(w, r, 403, "authentication_required")
 		return
 	}
+	if p.confirm != "" {
+		a.confirmCallback(w, r, p)
+		return
+	}
 	if r.URL.Query().Has("error") {
 		a.authEvent(attempt, "rejected", "provider_denied")
 		a.callbackFailure(w, r, 403, "authentication_required")
 		return
 	}
-	var token, id, login string
-	var profile AccountProfile
-	expires := time.Duration(-1)
-	// Preserve the lightweight Provider seam for synthetic login tests.
-	if provider, ok := a.provider.(interface {
-		ExchangeGrant(context.Context, string, string) (GitHubGrant, error)
-	}); ok {
-		var grant GitHubGrant
-		grant, e = provider.ExchangeGrant(r.Context(), r.URL.Query().Get("code"), p.verifier)
-		token, id, login, profile, expires = grant.Token, grant.ID, grant.Login, grant.Profile, grant.ExpiresIn
-	} else if provider, ok := a.provider.(interface {
-		ExchangeProfile(context.Context, string, string) (string, string, string, AccountProfile, error)
-	}); ok {
-		token, id, login, profile, e = provider.ExchangeProfile(r.Context(), r.URL.Query().Get("code"), p.verifier)
-	} else {
-		token, id, login, e = a.provider.Exchange(r.Context(), r.URL.Query().Get("code"), p.verifier)
-	}
+	grant, e := a.exchangeGrant(r, p.verifier)
+	token, id, login, profile, expires := grant.Token, grant.ID, grant.Login, grant.Profile, grant.ExpiresIn
 	if e != nil || token == "" {
 		a.authEvent(attempt, "rejected", "exchange_failed")
 		a.callbackFailure(w, r, 403, "authentication_required")
@@ -1096,7 +1158,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		if old, e := r.Cookie(cookieName); e == nil {
 			delete(next, a.cookieKey(old.Value))
 		}
-		next[a.sessionKey(sid)] = session{identity: target, profile: profile, accessEmail: accessEmail(r), csrf: csrf, idle: newIdleDeadline(now, a.idleDays, now.Add(a.absoluteTTL)), idleDays: a.idleDays, absolute: now.Add(a.absoluteTTL), id: publicID, method: "github", device: deviceLabel(r.UserAgent()), created: now, authAt: now}
+		next[a.sessionKey(sid)] = session{identity: target, profile: profile, accessEmail: accessEmail(r), csrf: csrf, idle: newIdleDeadline(now, a.idleDays, now.Add(a.absoluteTTL)), idleDays: a.idleDays, absolute: now.Add(a.absoluteTTL), id: publicID, method: "github", device: deviceLabel(r.UserAgent()), created: now, authAt: now, confirmedAt: now}
 	})
 	a.mu.Unlock()
 	if err != nil {

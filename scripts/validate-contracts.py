@@ -165,6 +165,7 @@ checks = {
     "github-disconnect-request.json": "command.schema.json",
     "error.json": "error.schema.json",
     "origin-error.json": "error.schema.json",
+    "reauthentication-required.json": "error.schema.json",
     "operation-partial.json": "operation.schema.json",
     "annotations.json": "annotations.schema.json",
     "history-page.json": "history.schema.json",

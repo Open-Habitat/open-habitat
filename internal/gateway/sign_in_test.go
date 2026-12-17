@@ -31,7 +31,7 @@ func localSite(t *testing.T) (h http.Handler, a *Auth, owner *http.Cookie, csrf 
 	a.mu.Lock()
 	a.settings.Administrators = []string{signInOwner}
 	a.people[signInOwner] = localPerson{Name: "Owner", Created: "2026-12-04T00:00:00Z", Passkeys: []passkeyRecord{{ID: "AAAAAAAAAAAAAAAAAAAAAA", Credential: "Y3JlZGVudGlhbA", PublicKey: "a2V5", Name: "Key", Created: "2026-12-04T00:00:00Z"}}}
-	a.sessions[a.cookieKey(secret)] = session{identity: Identity{Provider: "local", Subject: signInOwner, UID: 1001, Username: "owner", Socket: "/run/open-habitat/users/owner/daemon.sock"}, csrf: "owner-csrf", method: "passkey", credential: "Y3JlZGVudGlhbA", passkeyAt: now, idle: now.Add(time.Hour), absolute: now.Add(time.Hour)}
+	a.sessions[a.cookieKey(secret)] = session{identity: Identity{Provider: "local", Subject: signInOwner, UID: 1001, Username: "owner", Socket: "/run/open-habitat/users/owner/daemon.sock"}, csrf: "owner-csrf", method: "passkey", credential: "Y3JlZGVudGlhbA", passkeyAt: now, confirmedAt: now, idle: now.Add(time.Hour), absolute: now.Add(time.Hour)}
 	a.mu.Unlock()
 	return NewWithAuth("", a), a, &http.Cookie{Name: cookieName, Value: secret}, "owner-csrf"
 }

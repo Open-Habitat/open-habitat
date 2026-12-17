@@ -73,17 +73,20 @@ type diskSession struct {
 	Credential string    `json:"credential,omitempty"`
 	PasskeyAt  time.Time `json:"passkey_at,omitzero"`
 	IdleDays   int       `json:"idle_days,omitempty"`
+	// ConfirmedAt is absent from sessions stored before it existed, which
+	// therefore confirm before their next administrator write.
+	ConfirmedAt time.Time `json:"confirmed_at,omitzero"`
 }
 
 func (s session) MarshalJSON() ([]byte, error) {
-	return json.Marshal(diskSession{s.identity, s.profile, s.accessEmail, s.csrf, s.idle, s.absolute, s.id, s.method, s.device, s.created, s.authAt, s.credential, s.passkeyAt, s.idleDays})
+	return json.Marshal(diskSession{s.identity, s.profile, s.accessEmail, s.csrf, s.idle, s.absolute, s.id, s.method, s.device, s.created, s.authAt, s.credential, s.passkeyAt, s.idleDays, s.confirmedAt})
 }
 func (s *session) UnmarshalJSON(b []byte) error {
 	var d diskSession
 	if err := json.Unmarshal(b, &d); err != nil {
 		return err
 	}
-	*s = session{identity: d.Identity, profile: d.Profile, accessEmail: d.AccessEmail, csrf: d.CSRF, idle: d.Idle, absolute: d.Absolute, id: d.ID, method: d.Method, device: d.Device, created: d.Created, authAt: d.AuthAt, credential: d.Credential, passkeyAt: d.PasskeyAt, idleDays: d.IdleDays}
+	*s = session{identity: d.Identity, profile: d.Profile, accessEmail: d.AccessEmail, csrf: d.CSRF, idle: d.Idle, absolute: d.Absolute, id: d.ID, method: d.Method, device: d.Device, created: d.Created, authAt: d.AuthAt, credential: d.Credential, passkeyAt: d.PasskeyAt, idleDays: d.IdleDays, confirmedAt: d.ConfirmedAt}
 	return nil
 }
 
@@ -111,6 +114,9 @@ func validSessionRecord(key string, s session) bool {
 			return false
 		}
 	} else if s.credential != "" {
+		return false
+	}
+	if !s.confirmedAt.IsZero() && s.confirmedAt.Before(s.created) {
 		return false
 	}
 	if passkey := s.method == "passkey"; passkey && !local || passkey == s.passkeyAt.IsZero() || passkey && s.passkeyAt.Before(s.authAt) {

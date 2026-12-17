@@ -82,6 +82,9 @@ type ceremony struct {
 	secret, account, name string
 	inviteActor           string
 	inviteAdministrator   bool
+	// confirmPurpose is the administrator write a confirmation was begun
+	// for (confirm.go).
+	confirmPurpose string
 }
 
 func newRelyingParty(origin *url.URL, siteOrigin string) (*webauthn.WebAuthn, error) {
@@ -108,6 +111,8 @@ func (a *Auth) passkeyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/passkey/verify/finish", a.passkeyVerifyFinish)
 	mux.HandleFunc("POST "+githubDisconnectBeginPath, a.githubDisconnectBegin)
 	mux.HandleFunc("POST "+githubDisconnectFinishPath, a.githubDisconnectFinish)
+	mux.HandleFunc("POST "+confirmBeginPath, a.confirmBegin)
+	mux.HandleFunc("POST "+confirmFinishPath, a.auditedHTTP("confirmation", "passkey", "local", a.confirmFinish))
 	mux.HandleFunc("GET /auth/passkeys", a.passkeyList)
 	mux.HandleFunc("POST /auth/passkeys/add/begin", a.passkeyAddBegin)
 	mux.HandleFunc("POST /auth/passkeys/add/finish", a.passkeyAddFinish)
@@ -629,7 +634,7 @@ func (a *Auth) localSession(w http.ResponseWriter, r *http.Request, attempt stri
 		if old, e := r.Cookie(cookieName); e == nil {
 			delete(next, a.cookieKey(old.Value))
 		}
-		next[a.sessionKey(sid)] = session{identity: target, profile: AccountProfile{Name: a.people[id].Name}, accessEmail: accessEmail(r), csrf: csrf, idle: newIdleDeadline(now, a.idleDays, now.Add(a.absoluteTTL)), idleDays: a.idleDays, absolute: now.Add(a.absoluteTTL), id: publicID, method: "passkey", device: deviceLabel(r.UserAgent()), created: now, authAt: now, credential: credential, passkeyAt: now}
+		next[a.sessionKey(sid)] = session{identity: target, profile: AccountProfile{Name: a.people[id].Name}, accessEmail: accessEmail(r), csrf: csrf, idle: newIdleDeadline(now, a.idleDays, now.Add(a.absoluteTTL)), idleDays: a.idleDays, absolute: now.Add(a.absoluteTTL), id: publicID, method: "passkey", device: deviceLabel(r.UserAgent()), created: now, authAt: now, credential: credential, passkeyAt: now, confirmedAt: now}
 	})
 	a.mu.Unlock()
 	if err != nil {
@@ -903,6 +908,8 @@ func (a *Auth) passkeyFinishAction(w http.ResponseWriter, r *http.Request, path,
 				return
 			}
 			fresh.passkeyAt = now
+			// A passkey made in the session is also a fresh sign-in.
+			fresh.confirmedAt = now
 			next[key] = fresh
 			updated = true
 		})

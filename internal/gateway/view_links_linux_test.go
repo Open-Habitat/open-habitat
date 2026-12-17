@@ -387,6 +387,11 @@ func TestViewAddressAdminListsAndDeletes(t *testing.T) {
 	}
 	d.a.mu.Lock()
 	d.a.settings.Administrators = []string{"42"}
+	// The administrator has just signed in, so the deletion needs no
+	// confirmation (confirm.go).
+	s := d.a.sessions["browser"]
+	s.confirmedAt = d.a.now()
+	d.a.sessions["browser"] = s
 	d.a.mu.Unlock()
 	res := d.do("GET", "host.test", adminPublicationsPath, "", appCookie)
 	body, _ := io.ReadAll(res.Body)

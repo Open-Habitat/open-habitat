@@ -988,5 +988,26 @@
       "no response contains a token or sentinel"
     ],
     "fixtures": ["examples/slack-settings.json"]
+  },
+  {
+    "id": "CT-051",
+    "covers": [
+      "administrator write confirmation"
+    ],
+    "fixtures": [
+      "examples/reauthentication-required.json"
+    ],
+    "given": [
+      "an administrator's session has proved no sign-in of its own in the last ten minutes, or was made by a device link"
+    ],
+    "when": [
+      "the browser sends any administrator write with a valid Origin and CSRF token"
+    ],
+    "then": [
+      "the gateway answers 403 reauthentication_required naming the sign-in that clears it (passkey or github) and the write as details.purpose, and changes nothing",
+      "a passkey confirmation bound to that purpose, or a GitHub confirmation by the same account, opens ten minutes for every administrator write of that session only",
+      "a GitHub confirmation by another account, a cancel or a late return leaves the session as it was and opens nothing",
+      "the browser shows the shared sign-in sheet over the change and repeats the write once after the confirmation"
+    ]
   }
 ]
