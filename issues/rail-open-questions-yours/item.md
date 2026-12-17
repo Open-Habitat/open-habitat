@@ -3,7 +3,7 @@ created: 2026-12-16
 updated: 2026-12-17
 type: improvement
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 lane: rail-open-questions
 preparation: pending
