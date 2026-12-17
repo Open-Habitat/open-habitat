@@ -5,7 +5,7 @@ type: feature
 reporter: jari
 status: open
 priority: normal
-preparation: pending
+preparation: ready
 lane: quota-visibility
 ---
 
@@ -98,3 +98,7 @@ Round 8 (the warning case): design-system/prototypes/rounds/2026-12-17-kaytto-8-
 ### 2026-12-17T12:22:38Z · @jari
 
 (via conductor) Terms: proceed for all providers, Claude and ChatGPT/Codex included, through each provider's supported read path (Claude Agent SDK usage report, Codex account/rateLimits/read, OpenCode Go usage endpoint, agy usage --json). If a provider objects, change it then. Implementation starts after the round 8 choice.
+
+### 2026-12-17T12:27:10Z · @jari
+
+(via conductor) Round 8: Ohitus (the whole arc turns amber when the forecast says the quota runs out before renewal), but the hairline keeps its own muted colour in every state: no amber tip, no colour change on the mark. Design complete; next action implementation, starting with Claude.
