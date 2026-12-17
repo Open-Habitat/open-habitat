@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/open-habitat/open-habitat/internal/subject"
 	"io"
 	"net/http"
 	"os"
@@ -14,6 +13,8 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/contracts"
+	"github.com/open-habitat/open-habitat/internal/sitekeys"
+	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
 // BoundUser is the broker's public selection projection: never a route or credential.
@@ -831,6 +832,7 @@ func AdminControlDeadline(payload []byte) time.Duration {
 
 func AdminControlError(err error) string {
 	var oe *OnboardingError
+	var ke *sitekeys.Error
 	if code, ok := integrationControlError(err); ok {
 		return code
 	}
@@ -840,13 +842,15 @@ func AdminControlError(err error) string {
 	switch {
 	case errors.As(err, &oe):
 		return oe.Reason
+	case errors.As(err, &ke):
+		return ke.Reason
 	case errors.Is(err, errBindingNotFound):
 		return "not_found"
 	case errors.Is(err, ErrQuotaNotInUse):
 		return "storage_limits_not_in_use"
 	case errors.Is(err, errBrokerRead):
 		return "broker_unavailable"
-	case errors.Is(err, ErrAdministrationState):
+	case errors.Is(err, ErrAdministrationState), errors.Is(err, sitekeys.ErrState):
 		return "administration_unavailable"
 	default:
 		var pathErr *os.PathError

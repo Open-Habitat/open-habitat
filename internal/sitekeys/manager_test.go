@@ -166,7 +166,12 @@ func TestWithdrawalWinsDuringSignInResume(t *testing.T) {
 	denied := false
 	done := make(chan struct{})
 	go func() { defer close(done); keys.ResumeAtSignIn(ctx, "43", admission, func() bool { return denied }) }()
-	<-admission.waiting
+	select {
+	case <-admission.waiting:
+	case <-done:
+		admission.Unlock()
+		t.Fatal("sign-in did not serialize its resume with admission")
+	}
 	denied = true
 	suspendErr := keys.Suspend(ctx, "43")
 	admission.Unlock()
