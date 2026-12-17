@@ -81,8 +81,10 @@ The cards are now the production ViewOfferCard and FileOfferCard, and the
 panel header the production ViewHeader with OfferActions, so the icon row,
 the publication date, the duration menu and the copy icon are today's.
 Only the level control in the globe's place and its menu are the round's
-own; at "Vain sinä" and "Julkinen linkki" the control draws exactly the
-production globe. The round's NOTES list the remaining differences, checked
+own. As Jari set out, the control shows the current level's symbol where
+the lock/globe is today: a lock for "Vain sinä", the level's own icon for
+the internal levels, and at "Julkinen linkki" exactly the production
+pressed globe. The round's NOTES list the remaining differences, checked
 against lab captures (kept outside git in the main checkout's ignored
 `.cache/lab/shots/share-within-server-r3/`, `production/` and `round/`).
 

@@ -17,9 +17,10 @@ ConversationTimeline, Composer, Segmented (suunta 3), PersonAvatar ja
 sisäisen tason merkki tietorivillä (OfferSeenin luokalla), omistajan rivi
 kortilla jaon jälkeen ja näkymän sisältö paneelissa.
 
-Tasovalitsin piirtyy tasoilla Vain sinä ja Julkinen linkki täsmälleen
-tuotannon maapallona (sama ControlButton, luokka, kuvake ja painettu tila);
-tuotannon oma maapallo on piilotettu, jotta painallus avaa valikon eikä
+Tasovalitsin näyttää nykyisen tason symbolin tämän päivän lukon/maapallon
+paikalla, kuten Jari linjasi: Vain sinä on lukko, Valitut henkilöt ja Kaikki
+palvelimella omat kuvakkeensa ja Julkinen linkki täsmälleen tuotannon
+painettu maapallo (sama ControlButton, luokka ja kuvake). Tuotannon oma maapallo on piilotettu, jotta painallus avaa valikon eikä
 julkaise heti. Julkinen taso kulkee kortin omien `onPublic`/`onDuration`-
 kutsujen kautta, joten päiväys, kestovalikko ja kopiointi ovat tämän päivän
 käytös.
@@ -51,9 +52,9 @@ versionhallinnassa): yksityinen ja julkinen kortti osoittimen alla,
 kestovalikko ja paneelin otsake julkisena ja yksityisenä ovat samat. Jäljelle
 jäävät erot:
 
-- Valitsimen nimi ja vihje ovat "Kuka näkee: …" tuotannon "Julkinen" /
-  "Julkaise … päiväksi" sijaan, ja painallus avaa valikon. Tämä on
-  kierroksen muutos, ei virhe.
+- Valitsimen kuvake on yksityisenä lukko eikä maapallo, nimi ja vihje ovat
+  "Kuka näkee: …" tuotannon "Julkinen" / "Julkaise … päiväksi" sijaan, ja
+  painallus avaa valikon. Nämä ovat kierroksen muutos, eivät virheitä.
 - Paneeli on ViewPanelin merkintä ilman ViewFramea (iframe vaatisi näkymän
   osoitteen); sisältö on piirretty kuva raportista.
 - Kortin vastauspainike (reply-view-file) puuttuu, kuten labin kaappauksessa.

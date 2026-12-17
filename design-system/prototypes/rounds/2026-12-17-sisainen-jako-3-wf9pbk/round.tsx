@@ -41,9 +41,9 @@ import "./round.css";
 // production. The panel header is the production ViewHeader with the
 // production OfferActions and OfferSeen words. Only one element is the
 // round's own: the level control in the globe's place and the menu it
-// opens. While the level is "Vain sinä" or "Julkinen linkki" the control
-// renders exactly as the production globe (the same ControlButton, class,
-// icon and pressed state); the production globe itself is hidden so that a
+// opens. The control shows the current level's symbol: a lock for "Vain
+// sinä", and at "Julkinen linkki" exactly the production pressed globe (the
+// same ControlButton, class and icon); the production globe is hidden so a
 // press opens the level menu instead of publishing at once. A public level
 // goes through the card's own onPublic/onDuration, so what follows it is
 // today's behaviour unchanged.
@@ -231,12 +231,12 @@ function cardLine(sh: Share): string {
 type Set = (f: (w: World) => World) => void;
 type Undo = { text: string; before: Share } | null;
 
-/** The trigger. "Vain sinä" and "Julkinen linkki" draw exactly the
- * production globe; the internal levels draw their own icon in the same
- * button, pressed like the public globe. */
+/** The trigger shows the current level's symbol where the lock/globe is
+ * today (Jari, 17.12.): a lock for "Vain sinä", and for "Julkinen linkki"
+ * exactly the production pressed globe; the internal levels draw their
+ * own icon in the same button, pressed like the public globe. */
 function LevelTrigger({ sh, item, onOpen, triggerRef }: { sh: Share; item: ItemId; onOpen: () => void; triggerRef: RefObject<HTMLSpanElement | null> }) {
   const l = levelOf(sh.level);
-  const internal = sh.level === "named" || sh.level === "server";
   const label = sh.level === "named" ? `Kuka näkee: ${liveGrants(sh).map((g) => first(g.s)).join(", ")}` : `Kuka näkee: ${l.label}`;
   return (
     <span ref={triggerRef} className="ts-trigger">
@@ -252,7 +252,7 @@ function LevelTrigger({ sh, item, onOpen, triggerRef }: { sh: Share; item: ItemI
         title={label}
         onPress={onOpen}
       >
-        <Icon name={internal ? l.icon : "globe"} />
+        <Icon name={l.icon} />
       </ControlButton>
       <span className="ts-sr" data-item={item} />
     </span>
