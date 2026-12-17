@@ -1,10 +1,10 @@
 ---
 created: 2026-11-24
-updated: 2026-12-06
+updated: 2026-12-17
 type: feature
 reporter: Jari
 status: open
-priority: normal
+priority: high
 provenance: chat
 source_ref: chat:2026-11-24/oidc-sign-in
 lane: sign-in
@@ -91,3 +91,15 @@ Jari 29.11.2026 (2): do not start with an ADR or a formal split into many issues
 ### 2026-12-06T16:09:17Z · @jari
 
 (via conductor) Prevent duplicate Habitat accounts for the same verified email address within an installation. An email collision on an as-yet-unlinked login must not create another account. The same already-linked company account continues to open the existing Habitat account; there are no special role accounts. How to link a new login to the existing account is still a separate decision; no automatic linking rule or implementation approved here.
+
+## Comments
+
+### 2026-12-17T11:15:32Z · @conductor
+
+Prioritised by the maintainer (17.12.2026): Microsoft Entra ID through generic OIDC should be usable in a release early enough for a team to try it before a January rollout.
+
+Entra-specific points to settle in the stepwise decisions:
+1. Stable identity. Entra's `sub` is pairwise per application: re-registering the sign-in app changes every person's `sub`. The application-independent identifier is `oid` together with `tid`. This bears on the 29.11. decision identity = hash(issuer, sub). Proposal for the maintainer: the identifying claim is chosen by the administrator in the site file, defaulting to `sub`, with an Entra preset of `tid`+`oid`.
+2. Admission list stays in OIDC too. Without it every account in the organisation could sign in, guests included. Also check `tid` against the configured tenant so guest accounts from other tenants are refused unless admitted.
+3. Scopes. Sign-in needs only `openid` and `profile` (plus `email` if admission is by email). Keep the sign-in app separate from the Microsoft 365 integration app, so IT can consent to sign-in without mail or file permissions. Document this in the Entra setup guide.
+4. Moving an installation that already has people (local passkey or GitHub) to OIDC: ADR 0041 says the source cannot change once there are people. A bounded migration (each existing person links their OIDC identity once, confirming with their current method) would let a team start with passkeys and move later.
