@@ -18,3 +18,11 @@ originating_run_kind: spinoff
 The `81f088995` clean gate verifies the real product package, but its `ui-reference` and `gate-storage` contract steps fail when their synthetic checkout is packaged. `test-ui-reference.py::test_package_regenerates_without_changing_checkout` reports `missing or empty docs/operations.md`. `test-gate-storage.py::test_successful_shell_cleans_before_recording_receipt` reports `cmp: docs/operations.md: No such file or directory`, and three other cases then see a falsely failed packaging phase.
 
 Seed the synthetic input and the mock package output with the release-matched guide the real packager now requires. Keep the tests' reference regeneration, receipt, cleanup, and failure assertions; do not make the real guide optional or change installer behavior.
+
+## Comments
+
+### 2026-12-17T14:37:03Z · @codex
+
+Reproduced from clean detached `81f0889952422a3471bd4c69ff59c72889c0683c`: `python3 scripts/test-ui-reference.py -v` exited 1 (3 cases, 1 failure: missing or empty `docs/operations.md`); `python3 scripts/test-gate-storage.py -v` exited 1 (12 cases, 4 failed assertions across 3 cases, 1 skip). The gate reported `cmp: docs/operations.md: No such file or directory`; the other three failed assertions expected packaging to have passed.
+
+Cherry-picked only fixture commit `28a87b97f53b3a205d0d1fcc3a92accf170ed126` onto that exact baseline, yielding `bbe0ee539c6b1869a78fa973d271ce66943df87b` without later commits. Both suites exited 0 on the candidate and on the worker branch: 3 passed in UI reference; 11 passed and the opt-in real rootless Podman case skipped in gate storage. The full clean gate was not run and no release receipt was produced.
