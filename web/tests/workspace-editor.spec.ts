@@ -335,8 +335,8 @@ test("@native-editor-cache workspace resources stay fresh and outside webview st
   });
   expect(cached.some((key) => key.includes("cache-probe.svg"))).toBe(false);
   const editorURL = await frame.locator("body").evaluate(() => location.href);
+  // Reload restores the open editor; toggling would close it.
   await page.reload();
-  await page.getByTestId("toggle-editor").click();
   await expect(editorFrame(page).locator(".monaco-workbench")).toBeVisible({
     timeout: 30000,
   });
