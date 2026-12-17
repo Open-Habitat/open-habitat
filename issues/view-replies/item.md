@@ -1,0 +1,28 @@
+---
+created: 2026-12-17
+updated: 2026-12-17
+type: feature
+reporter: jari
+status: open
+priority: normal
+preparation: ready
+lane: view-replies
+---
+
+# Answers from a view back to the conversation (review and other generative UI)
+
+_Source: chat_
+
+## Description
+
+When an agent shows several files for review in a view (2–12 images, clips or documents), the person wants to answer each one: keep it, redo it, or a free comment. A view cannot send anything back to the conversation today, so answers are copied by hand. Quoting a card or file row into the message field exists; content inside the view does not.
+
+Starting point: view content is written by the agent and is not trusted, and a user gesture inside the sandbox cannot be verified. One candidate: the transfer always starts from Habitat's own control (e.g. "Vie vastaukset viestiin" in the view header); Habitat fetches the view's answer summary over a narrow channel, the person sees the text in the message field before sending, nothing is ever sent automatically, and the text is length-bounded. Other candidates: declarative review components that Habitat renders from agent-supplied data; per-file answers directly on the offer card.
+
+This is one case of generative UI (forms, choices, approvals). Next action: background research on how other products handle the return channel and safety, and a prototype round with several ideas. No implementation until the maintainer chooses.
+
+## Acceptance Criteria
+
+- [ ] Research report on generative UI return channels and safety, related to ADR 0032.
+- [ ] Prototype round with several directions and a recommendation.
+- [ ] Direction chosen; ADR amendment and implementation issues scoped.
