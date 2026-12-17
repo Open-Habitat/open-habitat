@@ -45,6 +45,9 @@ func proxyFixture(t *testing.T, handler http.Handler) (http.Handler, *Auth) {
 	a.snapshotDial = func(ctx context.Context, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", path)
 	}
+	if err := a.loadKeys(""); err != nil {
+		t.Fatal(err)
+	}
 	return NewWithAuth("", a), a
 }
 func proxyCall(h http.Handler, method, path, body string) *httptest.ResponseRecorder {
