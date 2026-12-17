@@ -100,6 +100,10 @@ Jari 29.11.2026 (2): do not start with an ADR or a formal split into many issues
 
 (via conductor) Moving an existing installation to OIDC: keep it simple. An email address belongs to one person, so on the first OIDC sign-in from the configured organisation, a person whose existing Habitat account has the same email address gets that account; no separate linking step confirmed with a passkey. The local owner (administrator passkey from installation) stays as the fallback: definitely.
 
+### 2026-12-17T12:14:31Z · @jari
+
+(via conductor) Identity is issuer + sub for every provider, Microsoft Entra included; no tid+oid special case. If the Entra sign-in app is ever re-registered and sub values change, the email linking decided earlier reconnects people to their existing accounts on their next sign-in. This supersedes the 17.12. tid+oid proposal.
+
 ## Comments
 
 ### 2026-12-17T11:15:32Z · @conductor
