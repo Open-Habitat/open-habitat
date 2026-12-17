@@ -115,3 +115,65 @@ at a time.
 with Jaa; whether the frequent collaborators should be people this owner
 shared with or everyone in the owner's conversations; and whether the card
 line under the facts is wanted always or only once someone has answered.
+
+# Round 4: Toinen askel, the second step riffed
+
+Round `design-system/prototypes/rounds/2026-12-17-sisainen-jako-4-q7m2tx/`,
+built with `node build-round.mjs rounds/2026-12-17-sisainen-jako-4-q7m2tx`
+(from `design-system/prototypes/`) into
+`design-system/prototypes/dist/2026-12-17-sisainen-jako-4-q7m2tx/offline.html`
+(untracked). `check-round` passes: 240 captures, three riffs, light and
+dark, 1440 and 390 px; the click lists walk the card at the top, middle and
+bottom of the view, the 32-person share and high contrast.
+
+Everything round 3 made production stays, and so do step one (the four
+levels, Valitut henkilöt ›) and the Jaa / Tallenna flow Jari chose.
+
+**The jump is fixed in all riffs.** The menu's side (below or above the
+control) is chosen once when it opens, from the room for the taller second
+step, and is never flipped; its height is reserved for the second step from
+the start. Going to the second step and back moves neither edge; on a phone
+the sheet has one fixed height. The lab bar's Kortti ylhäällä / keskellä /
+alhaalla puts the card at those places; both steps' edges were measured
+equal in all 36 cases (three riffs, three places, two states, two widths).
+The cost: step one has empty room under the four levels, with the version
+note on its floor where step two's buttons will be.
+
+**The level symbol is aligned.** Round 3 wrapped it in an inline-flex slot
+that dropped OfferSeen's `vertical-align`, leaving it 2 px above the text's
+middle. It is now an inline child of the facts line as the production lock
+is; measured 0.0 px from the text's middle in every level, on the card and
+in the panel header, in all three themes at both widths.
+
+**Axis:** how the second step lays out choosing people.
+
+| Riff | Decides | Cost |
+| --- | --- | --- |
+| 1 Sirut | Chosen people are chips in the name field; below, one ticked list grouped Tällä jaolla, Jaat usein, Muut palvelimella. With 32 chosen the field shows six chips and +26. | The same choice is shown twice (chip and tick); with many people the field grows and scrolls. |
+| 2 Kaksi osaa | Näkevät tämän on its own list with Poista on each row (a removed person stays struck through with Palauta until saved); Lisää henkilöitä below has the name field and Lisää on each row. No chips, no ticks. | Two lists share the height, so each shows fewer rows; adding many people is a press per person. |
+| 3 Tiivis | One-line ticked rows with a short state on the right; the people on this share and recent collaborators first, the whole server with letter headings only behind Näytä kaikki 36 käyttäjää; "N valittu" in the header. | The state is a word, not the time or the quote; finding someone outside the recent ones needs a search or a press. |
+
+All three: search from the start of any name or the login, accent-blind;
+the removed account is struck through and cleared like anyone else; nothing
+changes before Jaa / Tallenna, the foot says "Kun painat, lisäät 2, poistat
+1", and the button is disabled when nothing changed (round 3's button only
+looked enabled, because the production `Button` drops `isDisabled`); Esc
+clears the field, then returns to the levels, then closes, giving focus back
+to the level control. Afterwards the card's line reads, for example, "Matti
+hyväksyi · Sanna pyytää muutoksia · jaettu juuri: Marko · 1 avannut · 1 ei
+vielä avannut".
+
+**Recommendation:** 2 Kaksi osaa. The second step exists to answer "who
+will see this after I press Tallenna", and riff 2 is the only one where
+that list is the list itself, with each person's answer beside them and a
+removal visible as a struck row before it is saved. It also keeps adding
+and removing as words on the row, which matches the explicit Jaa /
+Tallenna that Jari preferred. Riff 1 if owners mostly share with a few
+people picked by name; riff 3 if the server is large and the same few
+people are chosen every time.
+
+**Questions for Jari:** which riff; whether reserving the second step's
+height (empty room under the levels in step one) is acceptable, or the
+menu should instead grow away from the card with its near edge fixed; and
+whether recent collaborators should be the people this owner shared with
+or everyone in the owner's conversations.

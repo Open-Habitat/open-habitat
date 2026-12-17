@@ -68,3 +68,7 @@ Round 3 (Valikko on the production ViewOfferCard/FileOfferCard/ViewHeader; only 
 ### 2026-12-17T11:28:49Z · @conductor
 
 Round 3: Jari chose 2 Toinen askel. Fix the popover jumping between steps and the level icon's alignment in the card's bottom row; round 4 riffs the second step (17.12.2026).
+
+### 2026-12-17T11:48:14Z · @agent
+
+Round 4 ready in design-system/prototypes/rounds/2026-12-17-sisainen-jako-4-q7m2tx/: the popover's side is chosen once and its height reserved for the second step, so neither edge moves between steps (measured at the card's top, middle and bottom, desktop and phone sheet); the level symbol now sits on the facts line exactly like the production lock (round 3 had it 2 px high). Second-step riffs: 1 Sirut (chips in the field over a grouped ticked list), 2 Kaksi osaa (Näkevät tämän with inline Poista over Lisää henkilöitä with inline Lisää), 3 Tiivis (one-line ticks, recent first, Näytä kaikki). Recommendation: 2 Kaksi osaa. Details and questions in result.md.
