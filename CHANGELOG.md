@@ -27,7 +27,9 @@ it carries. To upgrade, deliver the successor release and change only
 ### Changed
 
 - Habitat disables telemetry and automatic update checks in the agents it launches for browser conversations, without disabling model access or tools.
-- Install or upgrade using `operations.md` from the exact release you chose, rather than instructions from the development branch.
+- Each release includes its matching `operations.md` installation and upgrade guide. Release preparation installs web dependencies without running their install scripts.
+- **Experiment: Server release notices.** Administrators can read preparation and recovery advice and copy a sample message. This does not start an upgrade or send any messages.
+- Site operators can declare versioned rules for scheduled runs, editor extensions, and link publication. Existing settings remain in force unless changed; this does not add browser editing of site rules.
 - Claude subscription conversations forward the complete Pi system prompt. The context view counts those instructions.
 - Google Workspace tools now use gog 0.49.0, with updated rate-limit retry handling and Drive shortcut downloads.
 - GitLab tools now use glab 1.140.0 and continue to share the global GitLab login.
@@ -43,7 +45,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - Update the Linux Tailscale tools to 1.106.6, which removes a false receive-error warning on IPv4-only networks.
-
+- Sending the first message in a new conversation no longer makes room for an empty worker row on a phone. Narrow connection dialogs give failure messages and actions the full width.
 - Opening or closing a file keeps your place in the conversation. Sidebar search returns focus to work when you dismiss it, and asset rows and offer replies stay aligned with the transcript.
 - **Experiment: Conversation handoff.** The named successor opens directly without a misleading gap in its opening turn. Active workers follow the handoff within the same workspace.
 - High-contrast editor selections are visible. Saved keys without a visible suffix and Microsoft sign-in setup failures have clearer messages.
