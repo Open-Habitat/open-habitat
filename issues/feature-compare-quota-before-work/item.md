@@ -60,3 +60,7 @@ Round 4: rings in the sidebar rejected; they belong inside the account menu that
 ### 2026-12-17T10:52:57Z · @agent
 
 Prototype round 5 done: design-system/prototypes/rounds/2026-12-17-kaytto-5-typss0/ (quota rings inside the account menu, production Menu and phone sheet). Directions Ylhäällä (row of nested rings under the name, each a button with tooltip), Kohdassa (tightest-window rings as the Käyttö item's content, one press, note line only when something is off) and Riveinä (one menu item per subscription: split ring, name, '5 h 34 % · nollautuu 14.20'). Name button option: small ring on the avatar only when near or full. Recommendation Riveinä, name ring only when near/full; details and questions in result.md.
+
+### 2026-12-17T11:23:29Z · @conductor
+
+Round 5: Jari chose Kohdassa; round 6 adds a pace indicator (ahead/behind an even spend over the window) (17.12.2026).
