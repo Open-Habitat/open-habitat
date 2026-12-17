@@ -1989,9 +1989,10 @@ account can see it. The person's browser shell and SSH sessions see the
 host's own `/var/tmp`, so to them an agent's files are under that path.
 Like the host's `/var/tmp`, it lives on `/var`, not in the home, so it does
 not count against per-user limits. The tmpfiles policy removes anything in
-it that has not been used for 30 days. If you remove an account by hand,
-remove its directory there too: a later account with the same name would
-inherit it.
+it that has not been used for 30 days. Removing a person through Open
+Habitat deletes their directory there; if you remove an account by hand,
+delete `/var/lib/open-habitat-tmp/<user>` too, because a later account with
+the same UID can read it and one with the same name would inherit it.
 
 ### Editor and agent view origins
 
@@ -2910,8 +2911,9 @@ immediate removal; until then the administrator may cancel (Peru poisto, or
 `admin access cancel-removal --github-id <id>`), which unexpires the account
 and leaves access withdrawn; disconnected services stay disconnected. At the due time the broker itself,
 without another request, deletes the person's crontab, at jobs, mail spool,
-user journal files and the files the UID owns on `/tmp` and `/var/tmp`,
-deletes the home by descriptor (it is first renamed to
+user journal files, the files the UID owns on `/tmp` and `/var/tmp` and the
+person's persistent agent `/var/tmp` (`/var/lib/open-habitat-tmp/<name>`,
+deleted by descriptor like the home), deletes the home by descriptor (it is first renamed to
 `/home/.open-habitat-removing-<uid>`, never following a link or crossing a
 mount), proves under user quotas that the kernel charges the UID nothing on
 the home filesystem and clears its quota record, removes the socket
@@ -2954,10 +2956,14 @@ those. Removals resume on their usual hourly check after the upgrade has
 been accepted and its fence removed.
 
 The broker's unit therefore sees the host's `/tmp` and `/var/tmp` and may
-write the cron, mail and journal spools (`ReadWritePaths` in
-`open-habitat-broker.service`); a deployment that installs its own units
-must keep those paths. Shared memory under `/dev/shm` is removed by logind
-when the person's last session ends.
+write the cron, mail and journal spools and the agents' persistent
+`/var/tmp` parent (`ReadWritePaths` in `open-habitat-broker.service`); a
+deployment that installs its own units must keep those paths, and the
+tmpfiles policy that creates `/var/lib/open-habitat-tmp` so it exists when
+the broker starts. Shared memory under `/dev/shm` is removed by logind
+when the person's last session ends. Crash reports under `/var/crash`
+(written by the host's crash handler, not the product) are not removed;
+delete files there owned by a removed UID if the host collects them.
 
 ### Signal linked devices (experimental, off by default)
 

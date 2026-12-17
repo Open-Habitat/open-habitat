@@ -653,3 +653,75 @@ func TestRemovalWaitsForAHostUpgrade(t *testing.T) {
 		t.Fatalf("removal did not complete after the upgrade: %+v", l)
 	}
 }
+
+// The persistent agent /var/tmp of a removed person is deleted, so that a
+// later account with the same UID or name does not inherit it.
+func TestRemoveAgentTempAt(t *testing.T) {
+	uid := uint32(os.Getuid())
+	if uid < 1000 {
+		t.Skip("needs an ordinary test UID")
+	}
+	base := t.TempDir()
+	if err := os.Chmod(base, 0755); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "keep")
+	if err := os.WriteFile(outside, []byte("x"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(base, "carol")
+	if err := os.MkdirAll(filepath.Join(dir, "a/b"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"a/b/f", "g"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("x"), 0400); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Dir(outside), filepath.Join(dir, "a/link")); err != nil {
+		t.Fatal(err)
+	}
+	i := ExecutorIdentity{provider: "github", id: "50", username: "carol", uid: uid}
+	other := ExecutorIdentity{provider: "github", id: "50", username: "carol", uid: uid + 1}
+	if err := removeAgentTempAt(context.Background(), base, other); holdReason(err, "") != RemovalStepFailed {
+		t.Fatal("another owner's directory", err)
+	}
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeAgentTempAt(context.Background(), base, i); err != nil {
+		t.Fatal(err)
+	}
+	if entries, _ := os.ReadDir(base); len(entries) != 0 {
+		t.Fatal("left", entries)
+	}
+	if _, err := os.Stat(outside); err != nil {
+		t.Fatal("link target removed", err)
+	}
+	if err := removeAgentTempAt(context.Background(), base, i); err != nil {
+		t.Fatal("repeat", err)
+	}
+	if err := removeAgentTempAt(context.Background(), filepath.Join(base, "absent"), i); err != nil {
+		t.Fatal("missing parent", err)
+	}
+	// A directory that is a link is refused and its target left alone.
+	if err := os.Symlink(filepath.Dir(outside), dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeAgentTempAt(context.Background(), base, i); holdReason(err, "") != RemovalStepFailed {
+		t.Fatal("linked directory", err)
+	}
+	if _, err := os.Stat(outside); err != nil {
+		t.Fatal(err)
+	}
+	// A parent open to others is not trusted.
+	if err := os.Remove(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(base, 0777); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeAgentTempAt(context.Background(), base, i); holdReason(err, "") != RemovalStepFailed {
+		t.Fatal("open parent", err)
+	}
+}

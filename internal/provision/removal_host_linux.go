@@ -367,11 +367,15 @@ const (
 	mailSpool  = "/var/mail"
 	journalDir = "/var/log/journal"
 	runJournal = "/run/log/journal"
+	// agentTempBase holds each person's persistent /var/tmp, the directory
+	// open-habitat-daemon@.service binds over /var/tmp.
+	agentTempBase = "/var/lib/open-habitat-tmp"
 )
 
 // RemoveOutside deletes the person's files outside the home: the crontab,
-// at jobs, mail spool, files the UID owns on /tmp and /var/tmp, and the
-// user journal files. /dev/shm is logind's: it removes a user's IPC objects
+// at jobs, mail spool, files the UID owns on /tmp and /var/tmp, the user
+// journal files and the person's persistent agent /var/tmp under
+// /var/lib/open-habitat-tmp. /dev/shm is logind's: it removes a user's IPC objects
 // when their last session ends, which the close-out brought about.
 func (e *LinuxHostExecutor) RemoveOutside(ctx context.Context, i ExecutorIdentity) error {
 	if ctx == nil || ctx.Err() != nil || !e.removalIdentity(i) {
@@ -402,6 +406,59 @@ func (e *LinuxHostExecutor) RemoveOutside(ctx context.Context, i ExecutorIdentit
 		if err != nil {
 			return removalHold(RemovalStepFailed)
 		}
+	}
+	return removeAgentTempAt(ctx, agentTempBase, i)
+}
+
+// removeAgentTempAt deletes <base>/<name>, the person's persistent agent
+// /var/tmp, so that a later account with the same UID or name starts
+// empty. The parent must be owned by the broker's user and closed to
+// others, the entry a directory of the committed UID on the parent's file
+// system; it is emptied by descriptor and never through a link or a mount.
+// A missing directory or parent has nothing to remove.
+func removeAgentTempAt(ctx context.Context, base string, i ExecutorIdentity) error {
+	parent, err := unix.Open(base, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_RDONLY|unix.O_CLOEXEC, 0)
+	if err == unix.ENOENT {
+		return nil
+	}
+	if err != nil {
+		return removalHold(RemovalStepFailed)
+	}
+	defer unix.Close(parent)
+	var pst, st unix.Stat_t
+	if unix.Fstat(parent, &pst) != nil || pst.Mode&0022 != 0 || pst.Uid != uint32(os.Geteuid()) {
+		return removalHold(RemovalStepFailed)
+	}
+	if err := unix.Fstatat(parent, i.username, &st, unix.AT_SYMLINK_NOFOLLOW); err == unix.ENOENT {
+		return nil
+	} else if err != nil {
+		return removalHold(RemovalStepFailed)
+	}
+	if st.Mode&unix.S_IFMT != unix.S_IFDIR || st.Uid != i.uid || st.Dev != pst.Dev {
+		return removalHold(RemovalStepFailed)
+	}
+	fd, err := openDir(parent, i.username)
+	if err != nil {
+		if errors.Is(err, errMountInside) {
+			return removalHold(RemovalFilesRemain)
+		}
+		return removalHold(RemovalStepFailed)
+	}
+	var fst unix.Stat_t
+	if unix.Fstat(fd, &fst) != nil || fst.Dev != st.Dev || fst.Ino != st.Ino {
+		unix.Close(fd)
+		return removalHold(RemovalStepFailed)
+	}
+	err = removeContents(ctx, fd, st.Dev)
+	unix.Close(fd)
+	if errors.Is(err, errMountInside) {
+		return removalHold(RemovalFilesRemain)
+	}
+	if err != nil {
+		return removalHold(RemovalStepFailed)
+	}
+	if unix.Unlinkat(parent, i.username, unix.AT_REMOVEDIR) != nil {
+		return removalHold(RemovalStepFailed)
 	}
 	return nil
 }
