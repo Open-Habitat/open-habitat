@@ -7,6 +7,8 @@ export const subscriptionUsageText = catalog(
     lead: "Paljonko tilauksesta on käytetty ja milloin rajat uusiutuvat. Tilauksen näet renkaana myös tilivalikossa, joka aukeaa nimestäsi.",
     refresh: "Päivitä",
     loading: "Haetaan käyttöä…",
+    checkingAvailability: "Tarkistetaan, onko Käyttö käytössä…",
+    preferencesUnavailable: "Asetuksia ei saatu. Yritetään pian uudelleen.",
     unknown: "Käyttötietoa ei saatu.",
     empty: "Tilaukselle ei ilmoitettu käyttörajoja.",
     signedOut: "Claudeen ei ole kirjauduttu.",
@@ -43,6 +45,9 @@ export const subscriptionUsageText = catalog(
     lead: "See how much of your subscription you’ve used and when the limits renew. The ring also appears in the account menu under your name.",
     refresh: "Refresh",
     loading: "Reading usage…",
+    checkingAvailability: "Checking whether Usage is enabled…",
+    preferencesUnavailable:
+      "Couldn’t read your settings. We’ll try again shortly.",
     unknown: "Usage data is unavailable.",
     empty: "No limits were reported for this subscription.",
     signedOut: "You’re not signed in to Claude.",

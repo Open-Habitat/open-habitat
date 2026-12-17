@@ -148,6 +148,29 @@ test("@settings-experimental only remaining experiments have switches; saved ret
   );
 });
 
+test("@settings-experimental a direct Usage link survives a failed preferences read", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/settings/experimental");
+  const on = segment(page, "subscription-usage", "on");
+  await on.click();
+  await expect(on).toHaveAttribute("aria-pressed", "true");
+
+  await page.clock.install();
+  const preferences = "**/api/v1/account/preferences";
+  await page.route(preferences, (route) => route.fulfill({ status: 503 }));
+  await page.goto("/settings/usage");
+  await expect(page.getByTestId("usage-preferences-unavailable")).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/usage$/);
+  await expect(page.getByTestId("subscription-usage")).toHaveCount(0);
+
+  await page.unroute(preferences);
+  await page.clock.runFor(5000);
+  await expect(page.getByTestId("subscription-usage")).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/usage$/);
+});
+
 test("@settings-experimental follows an own-user agent change without focus or reload", async ({
   page,
 }) => {

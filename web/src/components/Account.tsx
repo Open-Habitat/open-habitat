@@ -26,6 +26,7 @@ import { OwnMachines } from "../app/OwnMachines";
 import { SoundSummary } from "../app/SoundStatus";
 import { modelsText } from "../text/models";
 import { serverSettingsText } from "../text/serverSettings";
+import { subscriptionUsageText } from "../text/subscriptionUsage";
 import { SubscriptionUsage, useUsageMenu } from "./SubscriptionUsage";
 import { Surface } from "./Surface";
 import "./Settings.css";
@@ -566,14 +567,21 @@ export function AccountSettings({
   const t = accountText[language];
   const serverText = useText(serverSettingsText);
   const usageEnabled = useExperimentalFeature("subscription-usage");
+  const usageText = useText(subscriptionUsageText);
   const usagePreferences = useSessionPreferences();
-  const settingsSections = shownSettingsSections(language).filter(
+  const usagePreferenceReadFailed = usagePreferences.error === "read";
+  const usageDisabled =
+    usagePreferences.loaded && !usagePreferenceReadFailed && !usageEnabled;
+  const allSettingsSections = shownSettingsSections(language);
+  const settingsSections = allSettingsSections.filter(
     ({ id }) => usageEnabled || id !== "kaytto",
   );
   useEffect(() => {
-    if (routeSection === "kaytto" && usagePreferences.loaded && !usageEnabled)
+    // A failed read is not a confirmed opt-out. Keep the requested route
+    // while the account preferences provider retries the read.
+    if (routeSection === "kaytto" && usageDisabled)
       onNavigate?.("/settings", { replace: true });
-  }, [routeSection, usagePreferences.loaded, usageEnabled, onNavigate]);
+  }, [routeSection, usageDisabled, onNavigate]);
   const person = profile ?? { name: name ?? "", email: "", avatar_url: "" };
   const { data: piModels, defaultPending, defaultRefusal } = usePiModels();
   const modelText = useText(modelsText);
@@ -888,7 +896,7 @@ export function AccountSettings({
         ?.querySelector<HTMLElement>(`[data-testid="settings-${section}"]`)
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [inServerArea, section]);
-  const selectedSection = settingsSections.find(({ id }) => id === section);
+  const selectedSection = allSettingsSections.find(({ id }) => id === section);
   const title = selectedSection && sectionLabel(section, selectedSection.label);
   const nav = (items: typeof settingsSections) =>
     items.map(({ id, label, icon }) => {
@@ -1163,9 +1171,20 @@ export function AccountSettings({
             />
           </div>
         )}
-        {section === "kaytto" && usageEnabled && (
-          <SubscriptionUsage onSignIn={() => go("tekoaly", "claude")} />
-        )}
+        {section === "kaytto" &&
+          (usageEnabled ? (
+            <SubscriptionUsage onSignIn={() => go("tekoaly", "claude")} />
+          ) : usagePreferenceReadFailed ? (
+            <p
+              className="s-bad"
+              role="alert"
+              data-testid="usage-preferences-unavailable"
+            >
+              {usageText.preferencesUnavailable}
+            </p>
+          ) : !usageDisabled ? (
+            <p role="status">{usageText.checkingAvailability}</p>
+          ) : null)}
         {section === "koodipalvelut" && (
           <CodeHostSettings
             githubSignIn={signInProvider === "github"}

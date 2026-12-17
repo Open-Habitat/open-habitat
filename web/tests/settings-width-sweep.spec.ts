@@ -43,8 +43,21 @@ for (const [section, path] of Object.entries(paths)) {
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
+    if (section === "kaytto") {
+      // Fresh accounts do not have Usage until they opt in.
+      await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
+      await page.goto(`/settings/${paths.kokeelliset}`);
+      const on = page
+        .getByTestId("experimental-subscription-usage-choice")
+        .getByTestId("segment-on");
+      await on.click();
+      await expect(on).toHaveAttribute("aria-pressed", "true");
+    }
     await page.goto(`/settings/${path}`);
     await expect(page.getByTestId(`settings-section-${section}`)).toBeVisible();
+    if (section === "kaytto") {
+      await expect(page.getByTestId("subscription-usage")).toBeVisible();
+    }
     await page.evaluate(() => document.fonts.ready);
     const stacked = new Set<number>();
     for (const width of widths) {
