@@ -286,41 +286,67 @@ test("DAV endpoints connect independently and renew the right provider without r
   expect(JSON.stringify(list)).not.toContain("dav-password");
 });
 
-test("Microsoft reports that setup failed after sign-in approval", async ({
-  page,
-}) => {
-  await signIn(page);
-  await fixture(page, "action=reset");
-  await tile(page, "microsoft").getByTestId("integration-connect-open").click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByTestId("integration-continue").click();
-  await expect(dialog.getByTestId("integration-device-code")).toBeVisible();
-  await page.route("**/api/v1/integrations/login*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
-    const response = await route.fetch();
-    const view = await response.json();
-    if (view.state === "device_code") {
-      view.state = "failed";
-      view.failure = "microsoft_setup_failed";
-      delete view.login_phase;
-      delete view.user_code;
-      delete view.verification_uri;
-      delete view.expires_at;
-    }
-    await route.fulfill({ response, json: view });
+for (const width of [1280, 360]) {
+  test(`Microsoft setup failure gives the message the dialog width at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page);
+    await fixture(page, "action=reset");
+    await tile(page, "microsoft")
+      .getByTestId("integration-connect-open")
+      .click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByTestId("integration-continue").click();
+    await expect(dialog.getByTestId("integration-device-code")).toBeVisible();
+    await page.route("**/api/v1/integrations/login*", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      const view = await response.json();
+      if (view.state === "device_code") {
+        view.state = "failed";
+        view.failure = "microsoft_setup_failed";
+        delete view.login_phase;
+        delete view.user_code;
+        delete view.verification_uri;
+        delete view.expires_at;
+      }
+      await route.fulfill({ response, json: view });
+    });
+    const failure = dialog.getByTestId("integration-microsoft-setup-failed");
+    await expect(failure.getByRole("alert")).toContainText(
+      "Microsoft hyväksyi kirjautumisen",
+    );
+    await expect(failure.getByRole("alert")).toContainText(
+      "pyydä Habitatin ylläpitäjää tarkistamaan palvelimen loki",
+    );
+    await expect(failure.getByRole("button", { name: "Sulje" })).toBeVisible();
+    await expect(
+      failure.getByRole("button", { name: "Aloita alusta" }),
+    ).toBeVisible();
+    await expect(dialog.getByTestId("integration-device-code")).toHaveCount(0);
+
+    const { row, word, message, actions } = await failure.evaluate((el) => {
+      const box = (part: string) => {
+        const node = el.querySelector(`.ah-service-failure-${part}`);
+        if (!node) throw new Error(`Missing service failure ${part}`);
+        return node.getBoundingClientRect().toJSON();
+      };
+      return {
+        row: el.getBoundingClientRect().toJSON(),
+        word: box("word"),
+        message: box("text"),
+        actions: box("action"),
+      };
+    });
+    expect(message.x).toBeCloseTo(row.x);
+    expect(message.width).toBeCloseTo(row.width);
+    expect(message.top).toBeGreaterThanOrEqual(word.bottom);
+    expect(actions.top).toBeGreaterThanOrEqual(message.bottom);
+    expect(actions.x).toBeCloseTo(message.x);
+    expect(actions.right).toBeLessThanOrEqual(row.right);
   });
-  const failure = dialog.getByTestId("integration-microsoft-setup-failed");
-  await expect(failure.getByRole("alert")).toContainText(
-    "Microsoft hyväksyi kirjautumisen",
-  );
-  await expect(failure.getByRole("alert")).toContainText(
-    "pyydä Habitatin ylläpitäjää tarkistamaan palvelimen loki",
-  );
-  await expect(
-    failure.getByRole("button", { name: "Aloita alusta" }),
-  ).toBeVisible();
-  await expect(dialog.getByTestId("integration-device-code")).toHaveCount(0);
-});
+}
 
 test("a device code relays to the browser and Microsoft connects with no folder step", async ({
   page,

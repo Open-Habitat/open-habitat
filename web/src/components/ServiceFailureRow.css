@@ -47,7 +47,9 @@
   justify-self: end;
 }
 
-@container service-failure (max-width: 32rem) {
+/* The status column and actions can squeeze the message even in a desktop
+   dialog. Keep the wide grid for a full conversation reply column or larger. */
+@container service-failure (max-width: 43rem) {
   .ah-service-failure-line,
   .ah-service-failure-copy {
     grid-template-columns: minmax(0, 1fr);
@@ -55,5 +57,9 @@
 
   .ah-service-failure-copy {
     row-gap: 0;
+  }
+
+  .ah-service-failure-action {
+    justify-self: start;
   }
 }
