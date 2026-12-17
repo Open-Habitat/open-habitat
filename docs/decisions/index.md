@@ -37,3 +37,4 @@ questions and implementation work belong in issues.
 | [ADR 0048](adr-0048-microsoft-folder-pinning.md) | Proposed 2026-12-15: the person’s daemon uses Graph delta to keep one OneDrive or SharePoint folder per connection locally, with verified uploads before stopping and no cloud deletes |
 | [ADR 0049](adr-0049-microsoft-agent-permissions.md) | Proposed 2026-12-16: one delegated Microsoft app per organisation; the person’s companion holds the login and enforces their choices on every Graph call |
 | [ADR 0050](adr-0050-site-rules.md) | Accepted 2026-12-17: operator declarations lock site rules; the broker publishes administrator choices for undeclared rules, and disabling a capability pauses use without deleting data |
+| [ADR 0051](adr-0051-upgrade-chain.md) | Accepted 2026-12-17: approve a named upgrade route once; skip withdrawn releases and qualify the fix from both starting points |
