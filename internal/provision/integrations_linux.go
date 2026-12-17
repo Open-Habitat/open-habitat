@@ -168,7 +168,7 @@ func trustedParentSearch(path string, owner uint32, public bool) (int, error) {
 	}
 	if public {
 		var st unix.Stat_t
-		if unix.Fstat(fd, &st) != nil || st.Mode&0111 != 0111 {
+		if unix.Fstat(fd, &st) != nil || st.Uid != 0 || st.Mode&0022 != 0 || st.Mode&0111 != 0111 {
 			unix.Close(fd)
 			return -1, errIntegrationFile
 		}

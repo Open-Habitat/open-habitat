@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"syscall"
 	"testing"
 
 	"github.com/open-habitat/open-habitat/internal/core"
@@ -79,6 +80,19 @@ func TestReadRejectsUntrustedOrUnavailableFacts(t *testing.T) {
 		t.Fatal(err)
 	}
 	deny(path)
+	write(valid)
+	t.Run("non-root leaf under trusted parents", func(t *testing.T) {
+		if err := os.Chmod(path, 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chown(path, 1, -1); err != nil {
+			if errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EINVAL) {
+				t.Skip("requires CHOWN and a second mapped UID")
+			}
+			t.Fatal(err)
+		}
+		deny(path)
+	})
 	write(valid)
 	if err := os.Link(path, stage); err != nil {
 		t.Fatal(err)

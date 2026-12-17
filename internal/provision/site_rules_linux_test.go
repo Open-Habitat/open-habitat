@@ -244,6 +244,47 @@ func TestSiteRulesRepairDoesNotAcceptSkewOrUnsafeSnapshot(t *testing.T) {
 	}
 }
 
+// Keep this on-disk fixture independent of the current catalog. Adding a
+// row must not leave the previous writer's record permanently unplannable.
+func TestSiteRulesOriginalCatalogCanStillBeApplied(t *testing.T) {
+	s, lock := ruleStoreFixture(t)
+	defer unix.Close(lockRules(t, lock, s.owner))
+	const record = `{"version":1,"revision":4,"declared":{"version":1,"entries":[]},"browser":{"version":1,"entries":[{"for":"everyone","id":"scheduled_runs","value":0,"by":"123","at":"2026-01-02T03:04:05Z"}]}}`
+	const snapshot = `{"version":1,"revision":4,"entries":[{"for":"everyone","id":"editor.extensions","value":"gallery","source":"default"},{"for":"everyone","id":"public_links","value":0,"source":"default"},{"for":"everyone","id":"scheduled_runs","value":0,"source":"browser"}]}`
+	if err := os.WriteFile(filepath.Join(s.privateDir, rulesRecord), []byte(record), 0600); err != nil {
+		t.Fatal(err)
+	}
+	public, err := trustedParent(s.publicPath, s.owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(public)
+	if err := publishRootFile(public, rulesPublicStage, filepath.Base(s.publicPath), []byte(snapshot)); err != nil {
+		t.Fatal(err)
+	}
+	decl := siterules.EmptyDeclarations()
+	if _, err := s.project(decl); err != nil {
+		t.Fatalf("cannot plan against the original v1 catalog; a catalog change needs a migration: %v", err)
+	}
+	if err := s.publish(context.Background(), decl); err != nil {
+		t.Fatal(err)
+	}
+	out, err := os.ReadFile(s.publicPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	observed, err := siterules.ParseSnapshot(out)
+	if err != nil || observed.Revision < 4 {
+		t.Fatalf("lost original revision: %s (%v)", out, err)
+	}
+	for _, f := range observed.Entries {
+		if f.ID == siterules.ScheduledRuns && string(f.Value) == "0" && f.Source == siterules.FromBrowser {
+			return
+		}
+	}
+	t.Fatalf("lost browser choice: %s", out)
+}
+
 func TestSiteRulesAmbiguousPendingPublicationKeepsBothRecords(t *testing.T) {
 	s, lock := ruleStoreFixture(t)
 	defer unix.Close(lockRules(t, lock, s.owner))

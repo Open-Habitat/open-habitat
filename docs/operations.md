@@ -1004,7 +1004,10 @@ Do not edit either file. A retry resolves an interrupted publication from the
 published revision. With no pending publication, apply can recreate a missing
 or truncated public file from the private record. If the public revision
 cannot identify which pending record took effect, leave both private records
-intact and restore the known-good public snapshot before retrying.
+intact and restore the known-good public snapshot before retrying. When
+restoring from backup, restore the private records and their matching public
+revision together; do not remove a valid but mismatched snapshot to force
+apply through.
 
 When an admitted person's GitHub login in lower case is already a local
 account or group on the server, declare another name for them first; see
