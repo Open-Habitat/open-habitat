@@ -34,7 +34,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - Opening or closing a file keeps your place in the conversation. Sidebar search returns focus to work when you dismiss it, and asset rows and offer replies stay aligned with the transcript.
-- **Experiment: Conversation handoff.** The named successor opens directly, and its opening turn no longer shows a misleading gap.
+- **Experiment: Conversation handoff.** The named successor opens directly without a misleading gap in its opening turn. Active workers follow the handoff within the same workspace.
 - High-contrast editor selections are visible. Saved keys without a visible suffix and Microsoft sign-in setup failures have clearer messages.
 - Dropbox connections follow the stable account ID. Interrupted scheduled runs retain their recorded outcomes.
 - Settings search finds the reply display experiment. A workspace's path stays in place when a long name wraps.
