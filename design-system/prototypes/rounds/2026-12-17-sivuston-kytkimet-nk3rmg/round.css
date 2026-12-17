@@ -1,0 +1,427 @@
+/* A long settings page in normal document flow: the round draws no app
+   shell, so html and body scroll as usual. */
+html,
+body {
+  height: auto;
+  overflow: auto;
+}
+body {
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+}
+.rs-frame {
+  min-height: 100dvh;
+  padding-bottom: 96px; /* room for the picker */
+}
+
+/* Round state bar: not part of the design. */
+.lab {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2) var(--ah-s4);
+  padding: var(--ah-s2) var(--ah-s3);
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.lab-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.lab-l {
+  color: var(--ah-muted);
+  margin-right: 2px;
+}
+.lab button {
+  font: inherit;
+  color: var(--ah-ink-2);
+  background: transparent;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-pill);
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.lab button[aria-pressed="true"] {
+  background: var(--ah-accent-soft);
+  border-color: var(--ah-accent-line);
+  color: var(--ah-ink);
+}
+
+.rs-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--ah-s5) var(--ah-s5) var(--ah-s7);
+  container: settings-main / inline-size;
+}
+.rs-crumb {
+  margin: 0;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.rs-h1 {
+  font-size: var(--ah-size-h2);
+  margin: 0;
+}
+.rs-group {
+  margin-top: var(--ah-s3);
+}
+.rs-foot {
+  margin: 0;
+}
+
+/* A rule row: label, description, and a meta line of scope, source, use. */
+.rs-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--ah-s3);
+  margin-top: 4px;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.rs-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rs-meta > span + span::before {
+  content: "·";
+  color: var(--ah-faint);
+  margin-right: var(--ah-s2);
+}
+.rs-meta code,
+.rs-cmd {
+  font-family: var(--ah-mono);
+  font-size: var(--ah-size-code);
+}
+.rs-changed {
+  color: var(--ah-accent-ink);
+  font-weight: 600;
+}
+.rs-value,
+.rs-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ah-ink-2);
+  white-space: nowrap;
+}
+.rs-ok {
+  color: var(--ah-ok);
+}
+.rs-valuectl {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s3);
+}
+
+/* On/off switch: word first, then the track; the word carries the state. */
+.rs-switchwrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s3);
+}
+.rs-state {
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-ui);
+  min-width: 6.5em;
+  text-align: right;
+}
+.rs-switch {
+  position: relative;
+  inline-size: 40px;
+  block-size: 24px;
+  border-radius: var(--ah-r-pill);
+  border: 1px solid var(--ah-line-strong);
+  background: var(--ah-surface-2);
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
+}
+.rs-switch[aria-checked="true"] {
+  background: var(--ah-accent);
+  border-color: var(--ah-accent);
+}
+.rs-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 50%;
+  background: var(--ah-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 160ms ease-out;
+}
+.rs-switch[aria-checked="true"] .rs-knob {
+  transform: translateX(16px);
+  background: var(--ah-on-accent);
+}
+.rs-switch:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: var(--ah-focus-offset);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-switch,
+  .rs-knob {
+    transition: none;
+  }
+}
+
+/* Choice lists in an editor below the row. */
+.rs-editor,
+.rs-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-s3);
+}
+.rs-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.rs-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s3);
+  inline-size: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  padding: var(--ah-s2) var(--ah-s3);
+  cursor: pointer;
+}
+.rs-choice:hover {
+  background: var(--ah-surface-hover);
+}
+.rs-choice[aria-pressed="true"] {
+  border-color: var(--ah-accent-line);
+  background: var(--ah-accent-soft);
+}
+.rs-choice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rs-radio,
+.rs-check {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  border: 1.5px solid var(--ah-line-strong);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--ah-on-accent);
+}
+.rs-check {
+  border-radius: var(--ah-r-sm);
+}
+[aria-pressed="true"] > .rs-radio {
+  border: 5px solid var(--ah-accent);
+}
+[aria-pressed="true"] > .rs-check {
+  background: var(--ah-accent);
+  border-color: var(--ah-accent);
+}
+.rs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2);
+}
+.rs-effects {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+}
+.rs-bar {
+  padding-top: var(--ah-s2);
+}
+
+/* Direction 2 */
+.rs-tabs {
+  display: flex;
+  gap: var(--ah-s1);
+  border-bottom: 1px solid var(--ah-line);
+}
+.rs-tabs button {
+  font: inherit;
+  color: var(--ah-ink-2);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: var(--ah-s2) var(--ah-s3);
+  cursor: pointer;
+}
+.rs-tabs button[aria-current="page"] {
+  color: var(--ah-ink);
+  border-bottom-color: var(--ah-accent);
+  font-weight: 600;
+}
+.rs-sumlist {
+  margin: var(--ah-s2) 0 0;
+  padding-left: 1.2em;
+  font-size: var(--ah-size-ui);
+}
+
+/* Direction 3 */
+.rs-setlist {
+  margin: var(--ah-s3) 0 0;
+  display: grid;
+  gap: 4px;
+}
+.rs-setlist > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ah-s3);
+  font-size: var(--ah-size-ui);
+}
+.rs-setlist dt {
+  color: var(--ah-ink-2);
+}
+.rs-setlist dd {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-align: right;
+}
+.rs-setlist [data-narrowed] dd {
+  font-weight: 600;
+}
+.rs-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--ah-s2);
+}
+.rs-preset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--ah-surface);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-lg);
+  padding: var(--ah-s3);
+  cursor: pointer;
+}
+.rs-preset[aria-pressed="true"] {
+  border-color: var(--ah-accent-line);
+  background: var(--ah-accent-soft);
+}
+.rs-diff s {
+  color: var(--ah-muted);
+}
+.rs-review .rs-effects {
+  margin-top: var(--ah-s2);
+  font-size: var(--ah-size-ui);
+}
+
+/* Person's view */
+.rs-off {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: var(--ah-s2) 0 0;
+  font-size: var(--ah-size-ui);
+  color: var(--ah-ink);
+}
+.rs-off svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--ah-warn);
+}
+.rs-prow[data-off] > .s-lbl > strong,
+.rs-prow[data-off] .rs-named strong {
+  color: var(--ah-ink-2);
+}
+.rs-named {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+.rs-cmd {
+  display: block;
+  margin-top: var(--ah-s2);
+  padding: var(--ah-s2) var(--ah-s3);
+  background: var(--ah-sunken);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-sm);
+  overflow-x: auto;
+  white-space: pre;
+}
+.rs-convo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-s3);
+  padding: var(--ah-s4);
+  background: var(--ah-surface);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-lg);
+}
+.rs-bubble {
+  align-self: flex-end;
+  margin: 0;
+  max-width: 85%;
+  padding: var(--ah-s2) var(--ah-s3);
+  background: var(--ah-accent-soft);
+  border-radius: var(--ah-r-lg);
+}
+.rs-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--ah-s2) var(--ah-s3);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  font-size: var(--ah-size-ui);
+}
+.rs-tool .rs-off {
+  margin: 0;
+}
+.rs-toolname {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rs-toolname code {
+  font-family: var(--ah-mono);
+  font-size: var(--ah-size-code);
+  overflow-wrap: anywhere;
+}
+.rs-reply {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .rs-page {
+    padding: var(--ah-s4) var(--ah-s3) var(--ah-s7);
+  }
+  .rs-row,
+  .rs-prow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rs-row > .s-val,
+  .rs-prow > .s-val {
+    justify-content: flex-start;
+  }
+  .rs-state {
+    text-align: left;
+    min-width: 0;
+  }
+}
