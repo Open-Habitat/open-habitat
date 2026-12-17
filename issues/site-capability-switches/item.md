@@ -1,0 +1,34 @@
+---
+created: 2026-12-17
+updated: 2026-12-17
+type: feature
+reporter: jari
+status: open
+priority: normal
+preparation: pending
+lane: site-capability-switches
+---
+
+# Site switches for mail and calendar accounts, own machines, read_page, Microsoft level and AI providers
+
+_Source: review_
+
+## Description
+
+Several capabilities are available on every site with no way for the administrator to turn them off or narrow them:
+
+- IMAP, CalDAV and CardDAV accounts;
+- own machines (the availability check only looks for the binaries; `tailscaled` runs without `--no-logs-no-support`);
+- the agent's `read_page` browser tool;
+- the Microsoft access level (no way to offer only read or drafts);
+- which AI providers a person may connect (no allowlist).
+
+## Plan
+
+Design the administrator's switches first, with a prototype; implement after a direction is chosen. Leave room in the design for broader site rules that may come later (per-site policies on what people and agents may do), so the switches do not need to be redone.
+
+## Acceptance Criteria
+
+- [ ] Design note and prototype round with a recommendation.
+- [ ] Direction chosen.
+- [ ] Implementation issue(s) scoped.
