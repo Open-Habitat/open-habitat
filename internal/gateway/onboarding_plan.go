@@ -105,7 +105,7 @@ func checkDefaults(ctx context.Context, checker RepositoryChecker, token string,
 func (a *Auth) deliverFirstLogin(ctx context.Context, target Identity, id, token string) (onboardingReceipt, bool, Handoff, error) {
 	c, ok := a.onboardingView()
 	checker, canCheck := a.provider.(RepositoryChecker)
-	seed := a.ironSeed(ctx, id, a.siteKeySeed())
+	seed := a.keys.SeedForPerson(ctx, id, a.siteKeySeed())
 	if !ok || !canCheck && seed == nil {
 		// Without the configuration, or with nothing to hand over, nothing
 		// is imported or seeded; the login itself goes on as before.
@@ -241,9 +241,7 @@ func (a *Auth) recordFirstCopy(id string, seed *SiteKeySeed) {
 	if seed == nil {
 		return
 	}
-	a.mu.Lock()
-	e := a.recordCopyLocked(id, seed.record, true)
-	a.mu.Unlock()
+	e := a.keys.RecordFirstCopy(id, seed)
 	if e != nil {
 		a.log.Warn("site_ai_key_copies", "outcome", "degraded", "reason", "record_failed")
 	}

@@ -222,8 +222,8 @@ func (a *Auth) removePerson(ctx context.Context, caller, subject, login, when st
 	a.log.Info("person_removal", "outcome", "accepted", "reason", "denied", "subject", subject, "sessions_removed", removed)
 	// (1b) iron stops honouring the token now, not at completion: the
 	// person's agents may run for the whole grace period otherwise.
-	already := a.wasSuspended(subject)
-	if a.suspendIron(ctx, subject) != nil {
+	already := a.keys.WasSuspended(subject)
+	if a.keys.Suspend(ctx, subject) != nil {
 		return AccessRow{}, ErrAccessUncertain
 	}
 	// (2) the daemon disconnects the person's services, once.
@@ -265,7 +265,7 @@ func (a *Auth) removePerson(ctx context.Context, caller, subject, login, when st
 			return AccessRow{}, ErrAccessUncertain
 		}
 		// Admitted as before the attempt: iron serves them again.
-		if (current == nil || current.State != "withdrawn") && !already && a.resumeIron(ctx, subject) != nil {
+		if (current == nil || current.State != "withdrawn") && !already && a.keys.Resume(ctx, subject) != nil {
 			return AccessRow{}, ErrAccessUncertain
 		}
 		return AccessRow{}, err
@@ -381,7 +381,7 @@ func cloneRemovals(m map[string]removalRecord) map[string]removalRecord {
 func (a *Auth) completeRemoval(subject string) error {
 	// A later person may be given the removed person's account name; they
 	// must not find the removed person's search key behind a token.
-	a.revokeIron(subject)
+	a.keys.Revoke(subject)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.administrationHealthy() {
@@ -395,15 +395,8 @@ func (a *Auth) completeRemoval(subject string) error {
 	if err := a.forgetSignInIdentityLocked(subject); err != nil {
 		return err
 	}
-	if _, had := a.ledger.Copies[subject]; had {
-		next, err := a.ledgerBaseLocked()
-		if err != nil {
-			return err
-		}
-		delete(next.Copies, subject)
-		if err := a.commitLedgerLocked(next); err != nil {
-			return err
-		}
+	if err := a.keys.ForgetCopyLocked(subject); err != nil {
+		return err
 	}
 	next := a.settings
 	next.Removals = cloneRemovals(a.settings.Removals)

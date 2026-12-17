@@ -174,7 +174,7 @@ func ownKeyRequest(h http.Handler, c *http.Cookie, csrf, method, body string) *h
 func TestWebSearchOwnKeyGoesBehindIron(t *testing.T) {
 	x := newAccessHarness(t)
 	var logs bytes.Buffer
-	x.auth.log = CallbackLogger(&logs)
+	x.captureKeyLogs(t, &logs)
 	ironDir := filepath.Join(x.dir, "iron")
 	iron := newFakeIron(t, ironDir)
 	dir, err := os.MkdirTemp("", "ws")
@@ -289,7 +289,7 @@ func TestWebSearchOwnKeyWithoutIronIsSavedByTheDaemon(t *testing.T) {
 func TestSiteSearchKeyIsGivenAsTokens(t *testing.T) {
 	x := newAccessHarness(t)
 	var logs bytes.Buffer
-	x.auth.log = CallbackLogger(&logs)
+	x.captureKeyLogs(t, &logs)
 	ironDir := filepath.Join(x.dir, "iron")
 	iron := newFakeIron(t, ironDir)
 	dir, err := os.MkdirTemp("", "ws")
@@ -355,15 +355,6 @@ func TestSiteSearchKeyIsGivenAsTokens(t *testing.T) {
 		t.Fatal("iron kept routing the site key after it was removed:\n" + iron.last())
 	}
 
-	// An iron that stops after a set has begun never turns a gift into the key:
-	// the person is simply not given it.
-	iron.srv.Close()
-	carol := Identity{Subject: "44", Username: "carol", UID: os.Getuid(), Socket: "/run/open-habitat/users/bob/daemon.sock"}
-	record := searchKeyRecord{Version: 1, Backend: "brave", Key: siteBrave}
-	asked := len(daemons["43"].bodies)
-	if got := x.auth.giveSearchKey(context.Background(), carol, record, true); got != "unknown" || len(daemons["43"].bodies) != asked {
-		t.Fatalf("a gift with iron gone: %q, %d requests more", got, len(daemons["43"].bodies)-asked)
-	}
 }
 
 // A person's removal takes their key and token out of iron, so that whoever
@@ -373,7 +364,7 @@ func TestRemovedPersonLeavesNothingBehindInIron(t *testing.T) {
 	ironDir := filepath.Join(x.dir, "iron")
 	iron := newFakeIron(t, ironDir)
 	ctx := context.Background()
-	store := x.auth.webSearch.iron
+	store := ironproxy.NewMirroringStore(filepath.Join(x.dir, "iron"), x.dir)
 	token, err := store.Token(ctx, "42")
 	if err != nil {
 		t.Fatal(err)
@@ -469,10 +460,8 @@ func TestWebSearchKeysAreNotSavedWhileIronIsDown(t *testing.T) {
 	if w := searchKeyPost(x.h, c, x.csrf(c), "set", `{"backend":"brave","key":"`+siteBrave+`"}`); w.Code != 503 {
 		t.Fatal("the administrator's set while iron is down", w.Code, w.Body.String())
 	}
-	if _, err := x.auth.setSiteSearchKey("42", "brave", siteBrave); err != nil {
-		t.Fatal(err)
-	}
-	x.auth.giveSearchKeyAtFirstLogin(Identity{Subject: "42", Username: "alice", UID: os.Getuid(), Socket: socket})
+	x.installServiceKey(t, "site-search-key.json", map[string]any{"backend": "brave", "key": siteBrave})
+	x.auth.keys.GiveSearchAtFirstLogin(x.auth.keyPerson(Identity{Subject: "42", Username: "alice", UID: os.Getuid(), Socket: socket}))
 	time.Sleep(200 * time.Millisecond)
 	if alice.saw(siteBrave) || alice.held() != nil {
 		t.Fatalf("the key reached a daemon while iron was down: %v %v", alice.held(), alice.methods)

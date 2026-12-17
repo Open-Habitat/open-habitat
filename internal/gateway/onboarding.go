@@ -272,7 +272,7 @@ func (a *Auth) onboardingWithKey() (onboardingConfig, *siteKeyView, bool) {
 	if !a.administrationHealthy() {
 		return onboardingConfig{}, nil, false
 	}
-	return a.onboardingCopyLocked(), a.siteKey.view(), true
+	return a.onboardingCopyLocked(), a.keys.ModelViewLocked(), true
 }
 
 // checkOnboarding validates a replacement against the current version without
@@ -298,10 +298,10 @@ func (a *Auth) checkOnboardingLocked(caller string, expected int, d onboardingDo
 	}
 	// offer is site_key exactly while a site key is stored (site_key.go): a
 	// replacement keeps it, and only ai-key set and delete change it.
-	if n.AIAccount.Offer == "site_key" && a.siteKey == nil {
-		return onboardingConfig{}, errSiteKeyUnavailable
+	if n.AIAccount.Offer == "site_key" && a.keys.ModelViewLocked() == nil {
+		return onboardingConfig{}, errModelKeyUnavailable
 	}
-	if n.AIAccount.Offer != "site_key" && a.siteKey != nil {
+	if n.AIAccount.Offer != "site_key" && a.keys.ModelViewLocked() != nil {
 		return onboardingConfig{}, onboardingInvalid("site_key_stored")
 	}
 	return onboardingConfig{Version: current.Version + 1, onboardingDocument: n}, nil
@@ -326,7 +326,7 @@ func (a *Auth) updateOnboardingWithKey(caller string, expected int, d onboarding
 	if e = a.commitAdministration(settings); e != nil {
 		return onboardingConfig{}, nil, e
 	}
-	return next, a.siteKey.view(), nil
+	return next, a.keys.ModelViewLocked(), nil
 }
 
 func (a *Auth) checkOnboarding(expected int, d onboardingDocument) (onboardingConfig, error) {
@@ -478,7 +478,7 @@ func (a *Auth) siteOnboardingHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	v := personOnboarding(c, receipt)
 	v.AISettings = &serverAIReply{1, ai, providerregistry.Routes()}
-	v.SiteKeyCopy = a.copyView(s.identity.Subject)
+	v.SiteKeyCopy = a.keys.CopyView(s.identity.Subject)
 	json.NewEncoder(w).Encode(v)
 }
 
@@ -509,7 +509,7 @@ func (a *Auth) serverOnboardingHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		a.mu.Lock()
 		ok := a.administrationHealthy()
-		c, k, ai := a.onboardingCopyLocked(), a.siteKey.view(), a.settings.aiSettings()
+		c, k, ai := a.onboardingCopyLocked(), a.keys.ModelViewLocked(), a.settings.aiSettings()
 		a.mu.Unlock()
 		if !ok {
 			safe(w, 503, "administration_unavailable")

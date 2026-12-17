@@ -143,7 +143,7 @@ func keyDaemonFor(t *testing.T, x *accessHarness) *keyDaemon {
 func TestModelKeyGoesBehindIron(t *testing.T) {
 	x := newAccessHarness(t)
 	var logs bytes.Buffer
-	x.auth.log = CallbackLogger(&logs)
+	x.captureKeyLogs(t, &logs)
 	ironDir := filepath.Join(x.dir, "iron")
 	iron := newFakeIron(t, ironDir)
 	alice := keyDaemonFor(t, x)
@@ -430,7 +430,7 @@ func TestSiteKeyIsGivenAsTokenBehindIron(t *testing.T) {
 	if _, err := x.auth.checkSiteKeyFor(ctx, "", "44"); err == nil {
 		t.Fatal("a check with iron down gave an answer")
 	}
-	if seed := x.auth.ironSeed(ctx, "45", x.auth.siteKeySeed()); seed != nil {
+	if seed := x.auth.keys.SeedForPerson(ctx, "45", x.auth.siteKeySeed()); seed != nil {
 		t.Fatal("a first sign-in was seeded while iron is down")
 	}
 }
@@ -443,8 +443,8 @@ func TestFirstSignInSeedIsTheTokenBehindIron(t *testing.T) {
 	if w := siteKeyPost(x.h, alice, x.csrf(alice), "set", `{"provider":"anthropic","key":"`+anthropicKey+`"}`); w.Code != 200 {
 		t.Fatal("set", w.Code)
 	}
-	seed := x.auth.ironSeed(context.Background(), "45", x.auth.siteKeySeed())
-	if seed == nil || !ironproxy.IsToken(seed.Key) || seed.Provider != "anthropic" || seed.record.Key != anthropicKey {
+	seed := x.auth.keys.SeedForPerson(context.Background(), "45", x.auth.siteKeySeed())
+	if seed == nil || !ironproxy.IsToken(seed.Key) || seed.Provider != "anthropic" {
 		t.Fatalf("seed %+v", seed)
 	}
 }

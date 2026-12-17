@@ -18,7 +18,7 @@ func ironFor(t *testing.T, x *accessHarness) (string, func() bool) {
 	t.Helper()
 	iron := newFakeIron(t, filepath.Join(x.dir, "iron"))
 	ctx := context.Background()
-	store := x.auth.webSearch.iron
+	store := ironproxy.NewMirroringStore(filepath.Join(x.dir, "iron"), x.dir)
 	token, err := store.Token(ctx, "43")
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestWithdrawalStopsIronHonouringTheToken(t *testing.T) {
 	if routed() {
 		t.Fatal("iron still routes a withdrawn person's token")
 	}
-	if got, err := x.auth.webSearch.iron.TokenIfAny("43"); err != nil || got != token {
+	if got, err := ironproxy.NewMirroringStore(filepath.Join(x.dir, "iron"), x.dir).TokenIfAny("43"); err != nil || got != token {
 		t.Fatalf("the token should stay on file for a restore: %q %v", got, err)
 	}
 	if len(x.broker.kept) != 1 || x.broker.kept[0] {
@@ -66,7 +66,7 @@ func TestWithdrawalStopsIronHonouringTheToken(t *testing.T) {
 	if !routed() {
 		t.Fatal("restoring the person did not bring their token back")
 	}
-	if got, _ := x.auth.webSearch.iron.TokenIfAny("43"); got != token {
+	if got, _ := ironproxy.NewMirroringStore(filepath.Join(x.dir, "iron"), x.dir).TokenIfAny("43"); got != token {
 		t.Fatal("restore changed the person's token")
 	}
 }
@@ -109,7 +109,7 @@ func TestRefusedWithdrawalResumesIronAndUncertainOneDoesNot(t *testing.T) {
 func TestRevocationStopSuspendsIronOfPeopleNoLongerAdmitted(t *testing.T) {
 	x := newAccessHarness(t)
 	token, routed := ironFor(t, x)
-	if _, err := x.auth.webSearch.iron.Token(context.Background(), "42"); err != nil {
+	if _, err := ironproxy.NewMirroringStore(filepath.Join(x.dir, "iron"), x.dir).Token(context.Background(), "42"); err != nil {
 		t.Fatal(err)
 	}
 	ctl := func() {
@@ -127,7 +127,7 @@ func TestRevocationStopSuspendsIronOfPeopleNoLongerAdmitted(t *testing.T) {
 	if routed() {
 		t.Fatal("a person no admission names kept iron")
 	}
-	if got, _ := x.auth.webSearch.iron.TokenIfAny("43"); got != token {
+	if got, _ := ironproxy.NewMirroringStore(filepath.Join(x.dir, "iron"), x.dir).TokenIfAny("43"); got != token {
 		t.Fatal("the sweep dropped the token instead of suspending it")
 	}
 }
@@ -137,7 +137,7 @@ func TestRevocationStopSuspendsIronOfPeopleNoLongerAdmitted(t *testing.T) {
 func TestSignInResumesIron(t *testing.T) {
 	x := newAccessHarness(t)
 	_, routed := ironFor(t, x)
-	if err := x.auth.webSearch.iron.Suspend(context.Background(), "43"); err != nil || routed() {
+	if err := ironproxy.NewMirroringStore(filepath.Join(x.dir, "iron"), x.dir).Suspend(context.Background(), "43"); err != nil || routed() {
 		t.Fatal(err, routed())
 	}
 	if x.login("43", "bob") == nil {

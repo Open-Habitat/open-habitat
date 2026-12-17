@@ -35,7 +35,7 @@ func siteKeyPost(h http.Handler, c *http.Cookie, csrf, verb, body string) *httpt
 func withSiteKeyFile(t *testing.T, a *Auth, admin string) string {
 	t.Helper()
 	path := filepath.Join(filepath.Dir(admin), "site-ai-key.json")
-	if e := a.loadSiteKey(path); e != nil {
+	if e := a.loadKeys(path); e != nil {
 		t.Fatal(e)
 	}
 	return path
@@ -222,7 +222,7 @@ func TestSiteKeyLoadIsClosedAndFinishesInterruptedChanges(t *testing.T) {
 		if e := a.loadAdministration(admin); e != nil {
 			return nil, e
 		}
-		return a, a.loadSiteKey(keyFile)
+		return a, a.loadKeys(keyFile)
 	}
 	write := func(path, body string, mode os.FileMode) {
 		t.Helper()
@@ -249,7 +249,6 @@ func TestSiteKeyLoadIsClosedAndFinishesInterruptedChanges(t *testing.T) {
 		t.Fatal("site_key without a key seeds", e)
 	}
 	// Its key gone by hand, the offer can still be left the usual way.
-	a.siteKeyFile = keyFile
 	if c, _, e := a.deleteSiteKey("", "claude-bridge", false); e != nil || c.AIAccount.Offer != "claude-bridge" {
 		t.Fatal("offer without its key could not be left", e)
 	}
@@ -346,7 +345,7 @@ func TestSiteKeyReceiptRecordsTheAnswer(t *testing.T) {
 		// A seeded copy joins the site's record of copies, which a later
 		// key replaces; so does a failed one, which may have written.
 		recorded := answer == "seeded" || answer == "failed"
-		if v := a.copyView("42"); (v != nil) != recorded || v != nil && (!v.Current || v.Suffix != "abcd") {
+		if v := a.keys.CopyView("42"); (v != nil) != recorded || v != nil && (!v.Current || v.Suffix != "abcd") {
 			t.Fatal(answer, "copies record", v)
 		}
 	}

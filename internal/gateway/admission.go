@@ -204,8 +204,8 @@ func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string, keepA
 	a.log.Info("access_withdrawal", "outcome", "accepted", "reason", "denied", "subject", subject, "sessions_removed", removed)
 	// (3) iron stops honouring the token: agents the person left running
 	// must not go on spending the site's provider keys.
-	already := a.wasSuspended(subject)
-	if a.suspendIron(ctx, subject) != nil {
+	already := a.keys.WasSuspended(subject)
+	if a.keys.Suspend(ctx, subject) != nil {
 		return AccessRow{}, ErrAccessUncertain
 	}
 	// (4) the broker withdraws.
@@ -219,14 +219,14 @@ func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string, keepA
 		// A definite refusal withdrew nothing (root admitted the id since the
 		// read, or the mode changed). Lift the deny so access matches the
 		// broker again; the removed sessions stay removed.
-		if !already && a.resumeIron(ctx, subject) != nil || a.clearDeny(subject) != nil {
+		if !already && a.keys.Resume(ctx, subject) != nil || a.clearDeny(subject) != nil {
 			return AccessRow{}, ErrAccessUncertain
 		}
 		return AccessRow{}, err
 	}
 	// A never-bound id leaves nothing behind, not even the deny, so a later
 	// site.json admission of the same id is not silently refused.
-	if row.State == "removed" && (!already && a.resumeIron(ctx, subject) != nil || a.clearDeny(subject) != nil) {
+	if row.State == "removed" && (!already && a.keys.Resume(ctx, subject) != nil || a.clearDeny(subject) != nil) {
 		// Withdrawn, but the deny the operation promised to drop remains.
 		return AccessRow{}, ErrAccessUncertain
 	}
@@ -331,7 +331,7 @@ func (a *Auth) admitAccess(ctx context.Context, caller, subject string) (AccessR
 		return AccessRow{}, ErrAccessUncertain
 	}
 	// The person's token works again, the same one their daemon holds.
-	if a.resumeIron(ctx, subject) != nil {
+	if a.keys.Resume(ctx, subject) != nil {
 		return AccessRow{}, ErrAccessUncertain
 	}
 	a.log.Info("access_admission", "outcome", "accepted", "reason", "admitted", "subject", subject)
@@ -452,7 +452,7 @@ func (a *Auth) accessList(ctx context.Context) (accessView, error) {
 		}
 	}
 	for i := range view.Entries {
-		view.Entries[i].SiteKeyCopy = a.copyView(view.Entries[i].ID)
+		view.Entries[i].SiteKeyCopy = a.keys.CopyView(view.Entries[i].ID)
 		view.Entries[i].AdministratorRole = roleFor(v, view.Entries[i].ID)
 	}
 	a.nameAccessEntries(ctx, view.Entries)
@@ -500,7 +500,7 @@ func entryFor(ctx context.Context, row AccessRow, a *Auth) accessEntry {
 		teams, _ = a.teamSources(ctx)
 	}
 	e := []accessEntry{entryOf(row, teams)}
-	e[0].LastSeen, e[0].Administrator, e[0].Denied, e[0].Onboarding, e[0].SiteKeyCopy, e[0].AdministratorRole = a.lastSeen()[row.ID], slices.Contains(v.Administrators, row.ID), slices.Contains(v.Denied, row.ID), receiptView(v.OnboardingReceipts, row.ID), a.copyView(row.ID), roleFor(v, row.ID)
+	e[0].LastSeen, e[0].Administrator, e[0].Denied, e[0].Onboarding, e[0].SiteKeyCopy, e[0].AdministratorRole = a.lastSeen()[row.ID], slices.Contains(v.Administrators, row.ID), slices.Contains(v.Denied, row.ID), receiptView(v.OnboardingReceipts, row.ID), a.keys.CopyView(row.ID), roleFor(v, row.ID)
 	e[0].Removal = removalViewOf(row.Removal, recordOf(v, row.ID))
 	a.nameAccessEntries(ctx, e)
 	return e[0]

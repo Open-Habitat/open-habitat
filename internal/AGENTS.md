@@ -162,30 +162,37 @@ The packages divide the work as follows.
   cannot classify is delivery unknown. Giving the companion a group, a
   capability, home access or a peer other than the gateway and the person on
   its use socket is a security decision for Jari.
+- `sitekeys/`: the installation's service-key records, copy ledger,
+  distribution and iron lifecycle, in the gateway process. The gateway owns
+  HTTP and control requests, administrator and admission decisions, and the
+  broker-to-daemon route. Give the package a bound daemon call, never a
+  session or home path. Share the gateway state lock for the model key and
+  its onboarding offer so neither can commit against a stale view of the
+  other. Keep provider probes and daemon calls outside that lock. A literal
+  copy outlives removal of the site record; an iron token is a revocable
+  route. Never switch from a token to the literal key because iron is down.
+  Keep relay-only keys separate from native copy tracking; routing and key
+  substitution belong to iron, not to the gateway's HTTP routes.
 - `ironproxy/`: the installation's one iron-proxy (ADR 0044), run by
   `open-habitat-iron.service` as its own account (`open-habitat-iron`) in its
   own state directory, which the gateway reaches only as a member of iron's
   group (setgid directory, 0660 files); iron reads nothing of the gateway's
   state and its unit allows no `AF_UNIX` and no setgid bit
   (`RestrictSUIDSGID`), so iron makes no directory: the gateway does. It is the only place that renders iron's configuration
-  and the only caller of its management API, used by the gateway through
-  `Store` and by `open-habitat iron exec` through `Run`. Real keys live only in
-  files below that directory (and the gateway's copies of its site key
-  records, which `Store.Apply` makes there), never in iron's configuration, environment or logs; a
+  and the only caller of its management API. The gateway's `sitekeys/` uses
+  `Store`; `open-habitat iron exec` uses `Run`. Iron reads real keys only
+  from files below its directory, including the mirrored site records;
+  the keys never go into iron's configuration, environment or logs. A
   route swaps one person's proxy token (one token per person, whatever the
   service) for the person's key of one service only for that service's own host
   and header over TLS, the person's own key before the site's, and a person is
   named by subject, never by account name. iron cannot take an inherited or Unix listener, so
   `Run` keeps iron as its child and writes `listen.json` and the published
   address only after the kernel's table shows every listener on those ports is
-  iron's own; never publish an address before that check. The services are web search and the
-  four API-key model providers (`Services`); a model provider's key sits in Pi's
-  `auth.json` as the token with the key's last four characters and its source
-  (the daemon's `save_token` and `export` credential actions, the gateway's
-  `model_keys_iron_linux.go`), never as the key once it went through iron. The
-  gateway's site AI key record is read by iron in place, and the site key is
-  given to people as their token (`keyForPerson`), so a key rotation moves
-  nobody.
+  iron's own; never publish an address before that check. Search and supported
+  model routes use the subject's token. A protected model key sits in Pi's
+  `auth.json` as that token with the key's last four characters and source,
+  never as the literal key. Rotation does not require a new token.
   Slack's pasted read-only workspace keys are static keys too. They have a
   separate sentinel per subject, workspace and generation, no site fallback,
   and an explicit TLS method/path allowlist. The gateway probes Slack directly
@@ -859,15 +866,14 @@ Identity and authority:
   and lists carry only the public client ids. The daemon trusts the file
   because only root writes it: the gateway never writes it, and no daemon
   request can cause a write.
-- Model-provider keys live only in the person's Pi `auth.json`. The gateway
-  forwards the write without parsing or logging it; replies carry presence
-  and at most a literal key's four-character suffix; configured references
-  are never resolved. The host keeps no credential store and no token copy,
-  with the two site keys below as the exceptions.
+- Without iron, the person's model-provider keys live in Pi's `auth.json`
+  and the gateway forwards the write. With iron the gateway files the key
+  through `sitekeys/`; the daemon gets the proxy token. Replies carry
+  presence and at most a four-character suffix; configured references are
+  never resolved.
 - The site AI key, the site Soniox key and the site web search key are the
-  gateway's only persistent provider credentials (Jari, 2026-10-24,
-  2026-10-27 and 2026-11-23); another one is an architecture decision, not
-  a copy of these. The site AI key
+  gateway's only persistent site provider credentials. Adding another is an
+  architecture decision. The site AI key
   lives in a gateway-UID `0600` file of its own, never in administration
   state, a receipt, a log or a reply beyond provider, suffix
   and time, and is written only by a current administrator's browser session
@@ -881,9 +887,9 @@ Identity and authority:
   the person-side read says `ai_key_seeded` from the receipt and the browser
   walks the route until the person's own first-route mark exists in their
   home, written only by their daemon. The gateway never records whether a
-  route was walked: there is no host-side onboarding registry. The gateway
-  never proxies use, issues per-person tokens or recalls a copy; a seeded
-  copy is the person's own native credential.
+  route was walked: there is no host-side onboarding registry. Without iron,
+  a seeded copy is the person's own native credential and cannot be recalled.
+  Behind iron, the daemon gets the person's token instead.
 - Giving the site key to people who joined earlier, and replacing copies when
   the key changes (Jari, 2026-10-24), happens only in the person's own
   daemon, reached through the broker's `authorize` route after the gateway's

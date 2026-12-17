@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/open-habitat/open-habitat/internal/sitekeys"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -104,7 +105,7 @@ const siteBrave = "BSAsite0000000000000000000Kq7Z"
 func TestSiteSearchKeyIsGivenToJoinedPeople(t *testing.T) {
 	x := newAccessHarness(t)
 	var logs bytes.Buffer
-	x.auth.log = CallbackLogger(&logs)
+	x.captureKeyLogs(t, &logs)
 	uid := uint32(os.Getuid())
 	dir, err := os.MkdirTemp("", "ws")
 	if err != nil {
@@ -145,8 +146,8 @@ func TestSiteSearchKeyIsGivenToJoinedPeople(t *testing.T) {
 		}
 	}
 	type reply struct {
-		SiteKey *searchKeyView   `json:"site_key"`
-		Given   speechGiveCounts `json:"given"`
+		SiteKey *sitekeys.SearchView `json:"site_key"`
+		Given   sitekeys.GiveCounts  `json:"given"`
 	}
 	// A refused key, a reached limit or a service that cannot be asked
 	// stores nothing and gives nothing.

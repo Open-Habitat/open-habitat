@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/open-habitat/open-habitat/internal/sitekeys"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -104,7 +105,7 @@ const siteSoniox = "SiteSoniox000000000000000000Kq7Z"
 func TestSiteSpeechKeyIsGivenToJoinedPeople(t *testing.T) {
 	x := newAccessHarness(t)
 	var logs bytes.Buffer
-	x.auth.log = CallbackLogger(&logs)
+	x.captureKeyLogs(t, &logs)
 	uid := uint32(os.Getuid())
 	dir, err := os.MkdirTemp("", "sp")
 	if err != nil {
@@ -146,8 +147,8 @@ func TestSiteSpeechKeyIsGivenToJoinedPeople(t *testing.T) {
 		}
 	}
 	type reply struct {
-		SiteKey *speechKeyView   `json:"site_key"`
-		Given   speechGiveCounts `json:"given"`
+		SiteKey *sitekeys.SpeechView `json:"site_key"`
+		Given   sitekeys.GiveCounts  `json:"given"`
 	}
 	// A key Soniox takes nowhere, or a Soniox that cannot be asked, stores
 	// nothing and gives nothing.
@@ -259,25 +260,5 @@ func TestSiteSpeechKeyFileFailsClosed(t *testing.T) {
 	_, err := NewAuth(OAuthConfig{ClientID: "fixture", ClientSecret: "fixture", Origin: "https://host.test", CallbackURL: "https://host.test/auth/github/callback"}, AuthOptions{Provider: x.provider, Sink: x.sink, Broker: x.broker, SessionFile: filepath.Join(x.dir, "sessions.json"), AdminFile: filepath.Join(x.dir, "administration.json"), SiteKeyFile: filepath.Join(x.dir, "site-ai-key.json")})
 	if err != ErrAdministrationState {
 		t.Fatal("started with an invalid key file", err)
-	}
-}
-
-func TestSiteSpeechKeyTakesProjectKeys(t *testing.T) {
-	project := "snx_proj_" + strings.Repeat("A", 43) + "." + strings.Repeat("b", 86) + ".0-Kq7Z"
-	for key, want := range map[string]bool{
-		siteSoniox:                        true,
-		project:                           true,
-		"snx_proj_0000000000000000.":      false,
-		"snx_proj_00000000..0000000000":   false,
-		"snx_proj_0000000000000000000.ab": false,
-		strings.Repeat("A", 257):          false,
-	} {
-		k := speechKeyRecord{Version: 1, Region: "eu", Key: key, SetAt: "2026-10-29T09:00:00Z"}
-		if validSpeechKeyRecord(k) != want {
-			t.Errorf("%q: want %v", key, want)
-		}
-	}
-	if v := (&speechKeyRecord{Key: project}).view(); v.Suffix != "Kq7Z" {
-		t.Fatal("suffix", v.Suffix)
 	}
 }

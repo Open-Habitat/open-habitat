@@ -33,7 +33,6 @@ func (a *Auth) slackRouteWith(w http.ResponseWriter, r *http.Request, slack http
 		safe(w, 401, "authentication_required")
 		return
 	}
-	store := a.webSearch.iron
 	if r.Method == http.MethodGet {
 		a.slackState(w, sess.identity.Subject)
 		return
@@ -67,7 +66,7 @@ func (a *Auth) slackRouteWith(w http.ResponseWriter, r *http.Request, slack http
 		safe(w, 400, "invalid_request")
 		return
 	}
-	if store == nil || !store.Present() || r.Method == http.MethodPost && !store.Ready() {
+	if !a.keys.IronPresent() || r.Method == http.MethodPost && !a.keys.IronReady() {
 		safe(w, 503, "slack_unavailable")
 		return
 	}
@@ -119,14 +118,14 @@ func (a *Auth) slackRouteWith(w http.ResponseWriter, r *http.Request, slack http
 		return nil
 	}
 	if r.Method == http.MethodDelete {
-		if store.RemoveSlack(ctx, sess.identity.Subject, id.TeamID, func() error { return handoff("") }) != nil {
+		if a.keys.RemoveSlack(ctx, sess.identity.Subject, id.TeamID, func() error { return handoff("") }) != nil {
 			safe(w, 503, "slack_cutoff_unconfirmed")
 			return
 		}
 		a.slackState(w, sess.identity.Subject)
 		return
 	}
-	err = store.SetSlack(ctx, sess.identity.Subject, id, token, handoff)
+	err = a.keys.SetSlack(ctx, sess.identity.Subject, id, token, handoff)
 	switch {
 	case errors.Is(err, ironproxy.ErrSlackWorkspaceLimit), errors.Is(err, ironproxy.ErrSlackDifferentUser), errors.Is(err, ironproxy.ErrSlackDisconnectPending):
 		safe(w, 409, err.Error())
@@ -138,17 +137,12 @@ func (a *Auth) slackRouteWith(w http.ResponseWriter, r *http.Request, slack http
 }
 
 func (a *Auth) slackState(w http.ResponseWriter, who string) {
-	workspaces := []ironproxy.SlackWorkspace{}
-	store := a.webSearch.iron
-	if store != nil {
-		var err error
-		workspaces, err = store.SlackWorkspaces(who)
-		if err != nil {
-			safe(w, 503, "slack_unavailable")
-			return
-		}
+	workspaces, err := a.keys.SlackWorkspaces(who)
+	if err != nil {
+		safe(w, 503, "slack_unavailable")
+		return
 	}
-	slackJSON(w, map[string]any{"schema_version": 1, "available": store != nil && store.Ready(), "workspaces": workspaces})
+	slackJSON(w, map[string]any{"schema_version": 1, "available": a.keys.IronReady(), "workspaces": workspaces})
 }
 
 func slackJSON(w http.ResponseWriter, value any) {

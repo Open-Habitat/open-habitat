@@ -59,7 +59,7 @@ func localFirstLogin(t *testing.T) (*accessHarness, *localDaemon, Identity, *loc
 	t.Helper()
 	x := newAccessHarness(t)
 	logs := &lockedLog{}
-	x.auth.log = CallbackLogger(logs)
+	x.captureKeyLogs(t, logs)
 	dir, err := os.MkdirTemp("", "fl")
 	if err != nil {
 		t.Fatal(err)
@@ -105,12 +105,8 @@ func localFirstLogin(t *testing.T) (*accessHarness, *localDaemon, Identity, *loc
 	if _, _, e := x.auth.setSiteKey("", "openai", openaiKey, false); e != nil {
 		t.Fatal(e)
 	}
-	if _, e := x.auth.setSiteSpeechKey("42", "eu", siteSoniox); e != nil {
-		t.Fatal(e)
-	}
-	if _, e := x.auth.setSiteSearchKey("42", "brave", siteBrave); e != nil {
-		t.Fatal(e)
-	}
+	x.installServiceKey(t, "site-soniox-key.json", map[string]any{"region": "eu", "key": siteSoniox})
+	x.installServiceKey(t, "site-search-key.json", map[string]any{"backend": "brave", "key": siteBrave})
 	return x, d, target, logs
 }
 
@@ -161,7 +157,7 @@ func TestLocalFirstLoginGivesTheSiteKeysWithoutAToken(t *testing.T) {
 		t.Fatalf("person view %+v, catalog %q", view, x.auth.catalogQuery(localOwner))
 	}
 	// The copy is on the site's record, so a later key replaces it.
-	if c := x.auth.copyView(localOwner); c == nil || !c.Current || c.Provider != "openai" {
+	if c := x.auth.keys.CopyView(localOwner); c == nil || !c.Current || c.Provider != "openai" {
 		t.Fatalf("copy %+v", c)
 	}
 	// Logged as a first login's seed, not as root's or an administrator's give.
@@ -214,7 +210,7 @@ func TestLocalFirstLoginRecordsWhatBecameOfTheAIKey(t *testing.T) {
 			if !ok || receipt.AIKey != c.want || len(receipt.Defaults) != 0 {
 				t.Fatalf("receipt %+v %v", receipt, ok)
 			}
-			if got := x.auth.copyView(localOwner) != nil; got != c.copied {
+			if got := x.auth.keys.CopyView(localOwner) != nil; got != c.copied {
 				t.Fatalf("copy recorded %v, want %v", got, c.copied)
 			}
 			if got := d.got(siteKeyDaemonPath) != nil; got != c.asked {

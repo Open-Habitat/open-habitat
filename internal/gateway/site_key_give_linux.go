@@ -1,5 +1,3 @@
-//go:build linux
-
 package gateway
 
 import (
@@ -7,63 +5,64 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/open-habitat/open-habitat/internal/sitekeys"
+	"github.com/open-habitat/open-habitat/internal/udssecure"
 	"io"
 	"net"
 	"net/http"
-	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
-
-	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
 
-// Giving the site AI key to people who joined before it existed, and
-// replacing every copy of an earlier key when it changes (ADR 0030; Jari,
-// 2026-10-24). The write happens only in the person's own daemon, as their
-// Unix user, which decides under Pi's own file lock: it writes where Pi has
-// no entry for the provider or exactly a copy the site gave earlier, and
-// never over the person's own key or subscription. The gateway reaches that
-// daemon as it reaches any bound person's, through the broker's authorize
-// route, after its own administrator check; it reads no home and its
-// request carries no identity. The administrator sees one word per person
-// and never what kind of credential the person has.
+const siteKeyDaemonDeadline = sitekeys.DaemonDeadline
+const siteKeyDaemonPath = sitekeys.ModelCopyPath
 
-// siteKeyDaemonPath is the daemon's SiteKeyPath. The gateway never proxies
-// it from a browser.
-const siteKeyDaemonPath = "/internal/v1/pi/site-key"
+var errSubjectUnavailable = &OnboardingError{"subject_unavailable"}
+var errNotSent = sitekeys.ErrNotSent
 
-// siteKeyDaemonDeadline bounds one daemon call: the daemon runs native Pi,
-// possibly waiting for Pi's lock.
-const siteKeyDaemonDeadline = 20 * time.Second
+func (a *Auth) keyPerson(target Identity) sitekeys.Person {
+	return sitekeys.Person{Subject: target.Subject, Username: target.Username, Post: func(ctx context.Context, path string, body []byte, limit int64) ([]byte, error) {
+		return a.postDaemonLimit(ctx, target, path, body, limit)
+	}}
+}
 
-var (
-	errSubjectUnavailable = &OnboardingError{"subject_unavailable"}
-	errSiteKeyChanged     = &OnboardingError{"site_key_changed"}
-	errSiteKeyBusy        = &OnboardingError{"site_key_busy"}
-)
+func (a *Auth) keyRoute(ctx context.Context, subject string) (sitekeys.Person, bool, error) {
+	target, definite, err := a.personRoute(ctx, subject)
+	return a.keyPerson(target), definite, err
+}
 
-// Check states are the daemon's word, or unknown when it did not answer.
-var siteKeyChecks = []string{"absent", "current", "earlier", "own", "unknown"}
-
-// Give outcomes are the daemon's word under Pi's lock; not_reached when
-// nothing was sent, unknown when the daemon did not answer and the write
-// may or may not have happened.
-var siteKeyGiven = []string{"seeded", "replaced", "already_current", "kept"}
-
-// lockSiteKeyOps waits briefly for another key change to end; a long one
-// (a key change replacing many copies) answers site_key_busy instead.
-func (a *Auth) lockSiteKeyOps(ctx context.Context) (func(), error) {
-	wait := time.NewTimer(siteKeyDaemonDeadline + 5*time.Second)
-	defer wait.Stop()
-	select {
-	case a.siteKeyOps <- struct{}{}:
-		return func() { <-a.siteKeyOps }, nil
-	case <-ctx.Done():
-	case <-wait.C:
+func (a *Auth) modelKeyGuard(caller string) sitekeys.Guard {
+	return func() error {
+		if !a.siteKeyReadyLocked() {
+			return ErrAdministrationState
+		}
+		if caller != "" && !a.isAdministratorLocked(caller) {
+			return errAdminDenied
+		}
+		return nil
 	}
-	return nil, errSiteKeyBusy
+}
+
+func (a *Auth) checkSiteKeyFor(ctx context.Context, caller, subject string) (string, error) {
+	return a.keys.CheckModelFor(ctx, caller, subject, a.modelKeyGuard(caller), a.keyRoute)
+}
+
+func (a *Auth) giveSiteKeyTo(ctx context.Context, caller, subject string, expect *siteKeyView) (string, error) {
+	return a.keys.GiveModelTo(ctx, caller, subject, a.modelKeyGuard(caller), a.keyRoute, expect)
+}
+
+func (a *Auth) setSiteKeyAndReplace(ctx context.Context, caller, provider, key string) (onboardingConfig, *siteKeyView, []sitekeys.Rotation, error) {
+	if _, _, err := a.checkSiteKey(ctx, caller, provider, key); err != nil {
+		return onboardingConfig{}, nil, nil, err
+	}
+	var next onboardingConfig
+	var k *siteKeyView
+	rotation, err := a.keys.RotateModel(ctx, caller, a.modelKeyGuard(caller), a.keyRoute, func() (err error) {
+		next, k, err = a.setSiteKey(caller, provider, key, false)
+		return err
+	})
+	return next, k, rotation, err
 }
 
 // personRoute is a joined person's daemon, from the broker's authorize
@@ -93,49 +92,6 @@ func (a *Auth) personRoute(ctx context.Context, subject string) (Identity, bool,
 		return Identity{}, true, errSubjectUnavailable
 	}
 	return target, true, nil
-}
-
-type siteKeyDaemonRequest struct {
-	SchemaVersion int      `json:"schema_version"`
-	Action        string   `json:"action"`
-	Provider      string   `json:"provider"`
-	Salt          string   `json:"salt"`
-	Current       string   `json:"current,omitempty"`
-	Key           string   `json:"key,omitempty"`
-	Earlier       []string `json:"earlier"`
-}
-
-// errNotSent: nothing reached the daemon, so nothing was written.
-var errNotSent = errors.New("site key request not sent")
-
-// askDaemon sends one site key request to target's own daemon and returns
-// its one word. errNotSent means no request left the gateway.
-func (a *Auth) askDaemon(ctx context.Context, target Identity, req siteKeyDaemonRequest) (string, error) {
-	body, err := json.Marshal(req)
-	if err != nil {
-		return "", errNotSent
-	}
-	b, err := a.postDaemon(ctx, target, siteKeyDaemonPath, body)
-	if err != nil {
-		return "", err
-	}
-	var reply struct {
-		SchemaVersion int    `json:"schema_version"`
-		State         string `json:"state"`
-		Outcome       string `json:"outcome"`
-	}
-	dec := json.NewDecoder(bytes.NewReader(b))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&reply) != nil || dec.Decode(new(any)) != io.EOF || reply.SchemaVersion != 1 {
-		return "", errors.New("site key reply invalid")
-	}
-	if req.Action == "check" && reply.Outcome == "" && slices.Contains(siteKeyChecks[:4], reply.State) {
-		return reply.State, nil
-	}
-	if req.Action == "seed" && reply.State == "" && slices.Contains(siteKeyGiven, reply.Outcome) {
-		return reply.Outcome, nil
-	}
-	return "", errors.New("site key reply invalid")
 }
 
 // postDaemon sends one of the gateway's own requests to target's daemon and
@@ -182,204 +138,14 @@ func (a *Auth) postDaemonLimit(ctx context.Context, target Identity, path string
 	return b, nil
 }
 
-// storedSiteKey is the stored key and what a daemon compares it with, or
-// errSiteKeyUnavailable. caller "" is root.
-func (a *Auth) storedSiteKey(caller string) (siteKeyRecord, siteKeyMaterial, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if !a.siteKeyReadyLocked() {
-		return siteKeyRecord{}, siteKeyMaterial{}, ErrAdministrationState
-	}
-	if caller != "" && !a.isAdministratorLocked(caller) {
-		return siteKeyRecord{}, siteKeyMaterial{}, errAdminDenied
-	}
-	if a.siteKey == nil {
-		return siteKeyRecord{}, siteKeyMaterial{}, errSiteKeyUnavailable
-	}
-	return *a.siteKey, a.siteKeyMaterialLocked(*a.siteKey), nil
-}
-
-// checkSiteKeyFor asks the person's daemon what their Pi holds for the
-// site key's provider. It writes nothing anywhere.
-func (a *Auth) checkSiteKeyFor(ctx context.Context, caller, subject string) (string, error) {
-	k, m, err := a.storedSiteKey(caller)
-	if err != nil {
-		return "", err
-	}
-	target, definite, err := a.personRoute(ctx, subject)
-	if err != nil {
-		if definite {
-			return "", err
-		}
-		return "unknown", nil
-	}
-	_, m, err = a.keyForPerson(ctx, target.Subject, k, m, false)
-	if err != nil {
-		return "", err
-	}
-	state, err := a.askDaemon(ctx, target, siteKeyDaemonRequest{SchemaVersion: 1, Action: "check", Provider: k.Provider, Salt: m.Salt, Current: m.Current, Earlier: m.Earlier})
-	if err != nil {
-		state = "unknown"
-	}
-	a.log.Info("site_ai_key_check", "outcome", state, "actor", actorFor(caller), "subject", subject)
-	return state, nil
-}
-
-// giveSiteKeyTo writes the stored key into the person's Pi through their
-// daemon. expect, when given, is the key the administrator reviewed; a key
-// changed meanwhile is refused. Call without the ops lock held.
-func (a *Auth) giveSiteKeyTo(ctx context.Context, caller, subject string, expect *siteKeyView) (string, error) {
-	unlock, err := a.lockSiteKeyOps(ctx)
-	if err != nil {
-		return "", err
-	}
-	defer unlock()
-	k, m, err := a.storedSiteKey(caller)
-	if err != nil {
-		return "", err
-	}
-	if expect != nil && (expect.Provider != k.Provider || expect.Suffix != k.Key[len(k.Key)-4:] || expect.SetAt != k.SetAt) {
-		return "", errSiteKeyChanged
-	}
-	target, definite, err := a.personRoute(ctx, subject)
-	if err != nil {
-		if definite {
-			return "", err
-		}
-		return "not_reached", nil
-	}
-	return a.giveLocked(ctx, caller, target, k, m), nil
-}
-
-// giveLocked is one write and its record, under the ops lock.
-func (a *Auth) giveLocked(ctx context.Context, caller string, target Identity, k siteKeyRecord, m siteKeyMaterial) string {
-	outcome := a.writeCopyLocked(ctx, target, k, m)
-	a.log.Info("site_ai_key_give", "outcome", outcome, "actor", actorFor(caller), "subject", target.Subject, "user", target.Username)
-	return outcome
-}
-
-// writeCopyLocked asks target's daemon to write the key and records the
-// copy, under the ops lock. Its caller logs the outcome.
-func (a *Auth) writeCopyLocked(ctx context.Context, target Identity, k siteKeyRecord, m siteKeyMaterial) string {
-	key, m, err := a.keyForPerson(ctx, target.Subject, k, m, true)
-	if err != nil {
-		return "not_reached"
-	}
-	outcome, err := a.askDaemon(ctx, target, siteKeyDaemonRequest{SchemaVersion: 1, Action: "seed", Provider: k.Provider, Salt: m.Salt, Key: key, Earlier: m.Earlier})
-	switch {
-	case errors.Is(err, errNotSent):
-		outcome = "not_reached"
-	default:
-		if err != nil {
-			// The daemon may have written before it failed to answer, and
-			// nothing is retried. The copy is recorded as given, so a later
-			// key still reaches it; a give that finds the person's own
-			// credential removes the record again.
-			outcome = "unknown"
-		}
-		a.mu.Lock()
-		e := a.recordCopyLocked(target.Subject, k, outcome != "kept")
-		a.mu.Unlock()
-		if e != nil {
-			a.log.Warn("site_ai_key_copies", "outcome", "degraded", "reason", "record_failed", "subject", target.Subject)
-		}
-	}
-	return outcome
-}
-
-type rotationResult struct {
-	Subject string `json:"subject"`
-	Outcome string `json:"outcome"`
-}
-
-// replaceCopies gives the stored key to every person whose recorded copy is
-// of an earlier key of the same provider, so nobody is left on an old site
-// key. It runs once per change of key; a person it could not reach stays on
-// the record as holding the earlier key, and the administrator can give
-// them the new one. Call with the ops lock held.
-func (a *Auth) replaceCopies(ctx context.Context, caller string) []rotationResult {
-	k, m, err := a.storedSiteKey(caller)
-	if err != nil {
-		return nil
-	}
-	a.mu.Lock()
-	holders := a.staleHoldersLocked()
-	a.mu.Unlock()
-	if len(holders) == 0 {
-		return nil
-	}
-	results := make([]rotationResult, len(holders))
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, 4)
-	for i, subject := range holders {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			results[i] = rotationResult{Subject: subject, Outcome: "not_reached"}
-			if target, _, err := a.personRoute(ctx, subject); err == nil {
-				results[i].Outcome = a.giveLocked(ctx, caller, target, k, m)
-			}
-		}()
-	}
-	wg.Wait()
-	return results
-}
-
-// setSiteKeyAndReplace is set followed by replacing the copies of earlier
-// keys, under one ops lock so no give hands over the key being replaced.
-func (a *Auth) setSiteKeyAndReplace(ctx context.Context, caller, provider, key string) (onboardingConfig, *siteKeyView, []rotationResult, error) {
-	// Never hold gateway or rotation locks during provider I/O. The write
-	// repeats authorization and local validation after that observation.
-	if _, _, err := a.checkSiteKey(ctx, caller, provider, key); err != nil {
-		return onboardingConfig{}, nil, nil, err
-	}
-	unlock, err := a.lockSiteKeyOps(ctx)
-	if err != nil {
-		return onboardingConfig{}, nil, nil, err
-	}
-	defer unlock()
-	next, k, err := a.setSiteKey(caller, provider, key, false)
-	if err != nil {
-		return next, k, nil, err
-	}
-	// The key is stored whatever happens to its copies; the browser that
-	// asked may leave without the rotation ending early. Iron reads the new
-	// key before anyone is given a token for it.
-	a.applyIron(context.WithoutCancel(ctx), "site_ai_key_set")
-	return next, k, a.replaceCopies(context.WithoutCancel(ctx), caller), nil
-}
-
-// replacedBy is who a set of provider's key would give the new key to: the
-// people whose recorded copy is of a key of that provider other than key.
-func (a *Auth) replacedBy(provider, key string) []string {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.ledger.Salt == "" {
-		return []string{}
-	}
-	fp := siteKeyFingerprint(a.ledger.Salt, key)
-	out := []string{}
-	for subject, c := range a.ledger.Copies {
-		for _, known := range a.ledger.Keys {
-			if known.ref() == c.ref() && known.Provider == provider && known.Fingerprint != fp {
-				out = append(out, subject)
-			}
-		}
-	}
-	slices.Sort(out)
-	return out
-}
-
 // copiesEntry is one joined person on the AI-avain page's Jo liittyneet
 // card: who they are and what the site has given them, never what their Pi
 // holds now.
 type copiesEntry struct {
-	ID        string    `json:"id"`
-	LoginHint string    `json:"login_hint,omitempty"`
-	Username  string    `json:"username,omitempty"`
-	Copy      *copyView `json:"copy,omitempty"`
+	ID        string             `json:"id"`
+	LoginHint string             `json:"login_hint,omitempty"`
+	Username  string             `json:"username,omitempty"`
+	Copy      *sitekeys.CopyView `json:"copy,omitempty"`
 }
 type copiesView struct {
 	SchemaVersion int           `json:"schema_version"`
@@ -402,7 +168,7 @@ func (a *Auth) siteKeyCopies(ctx context.Context) (copiesView, error) {
 		switch {
 		case e.Denied:
 		case e.State == "joined":
-			v.People = append(v.People, copiesEntry{ID: e.ID, LoginHint: e.LoginHint, Username: e.Username, Copy: a.copyViewLocked(e.ID)})
+			v.People = append(v.People, copiesEntry{ID: e.ID, LoginHint: e.LoginHint, Username: e.Username, Copy: a.keys.CopyViewLocked(e.ID)})
 		case e.State == "allowed":
 			v.Waiting++
 		}
@@ -411,16 +177,21 @@ func (a *Auth) siteKeyCopies(ctx context.Context) (copiesView, error) {
 }
 
 func siteKeyGiveStatus(e error) (int, string) {
-	var oe *OnboardingError
 	switch {
 	case errors.Is(e, errBrokerRead):
 		return 503, "broker_unavailable"
-	case errors.As(e, &oe) && oe == errSubjectUnavailable:
-		return 404, oe.Reason
-	case errors.As(e, &oe) && oe == errKeyProxyDown:
-		return 503, oe.Reason
-	case errors.As(e, &oe) && (oe == errSiteKeyChanged || oe == errSiteKeyBusy):
-		return 409, oe.Reason
+	case errors.Is(e, errSubjectUnavailable):
+		return 404, errSubjectUnavailable.Reason
+	case errors.Is(e, sitekeys.ErrIronDown):
+		return 503, sitekeys.ErrIronDown.Reason
+	case errors.Is(e, sitekeys.ErrChanged):
+		return 409, sitekeys.ErrChanged.Reason
+	case errors.Is(e, sitekeys.ErrBusy):
+		return 409, sitekeys.ErrBusy.Reason
+	}
+	var keyErr *sitekeys.Error
+	if errors.As(e, &keyErr) {
+		return 400, keyErr.Reason
 	}
 	return onboardingStatus(e)
 }
@@ -549,7 +320,7 @@ func (a *Auth) siteKeyGiveControl(ctx context.Context, payload []byte) ([]byte, 
 		if err != nil {
 			return nil, err
 		}
-		return json.Marshal(map[string]any{"subject": *r.Subject, "state": state, "site_key": a.siteKeyView(), "copy": a.copyView(*r.Subject)})
+		return json.Marshal(map[string]any{"subject": *r.Subject, "state": state, "site_key": a.siteKeyView(), "copy": a.keys.CopyView(*r.Subject)})
 	case "ai_key_seed":
 		if r.Subject == nil {
 			break

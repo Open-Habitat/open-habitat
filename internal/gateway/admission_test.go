@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -229,6 +230,31 @@ func newAccessHarness(t *testing.T) *accessHarness {
 }
 
 // restart builds a new gateway from the same private state files.
+// Set the logger before loading keys so checks observe both layers' events.
+func (x *accessHarness) captureKeyLogs(t *testing.T, w io.Writer) {
+	t.Helper()
+	x.auth.log = CallbackLogger(w)
+	if err := x.auth.loadKeys(filepath.Join(x.dir, "site-ai-key.json")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// installServiceKey starts a test case with a previously saved service key.
+func (x *accessHarness) installServiceKey(t *testing.T, name string, fields map[string]any) {
+	t.Helper()
+	fields["version"], fields["set_at"] = 1, "2026-10-24T09:00:00Z"
+	body, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(x.dir, name), body, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.auth.loadKeys(filepath.Join(x.dir, "site-ai-key.json")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (x *accessHarness) restart() {
 	x.t.Helper()
 	now := time.Date(2026, 10, 24, 9, 0, 0, 0, time.UTC)

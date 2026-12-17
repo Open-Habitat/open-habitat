@@ -28,6 +28,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/publication"
 	"github.com/open-habitat/open-habitat/internal/serverrelease"
+	"github.com/open-habitat/open-habitat/internal/sitekeys"
 	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/internal/uiroutes"
 )
@@ -385,20 +386,12 @@ type Auth struct {
 	ceremonies       map[string]ceremony
 	// redeeming counts, per subject, the grant redemptions the broker has
 	// been sent and not yet answered; nothing settles such a subject.
-	redeeming         map[string]int
-	adminFile         string
-	adminEstablished  bool
-	settings          serverSettings
-	siteKeyFile       string
-	siteKey           *siteKeyRecord
-	siteKeyScopeProbe func(context.Context, string) bool
-	ledger            siteKeyLedger
-	// siteKeyOps runs one site key change at a time across the daemon calls
-	// that give or replace copies, so no write hands over a key that a
-	// concurrent change has already replaced.
-	siteKeyOps          chan struct{}
-	speech              siteSpeech
-	webSearch           siteSearch
+	redeeming           map[string]int
+	adminFile           string
+	adminEstablished    bool
+	settings            serverSettings
+	keys                *sitekeys.Manager
+	siteKeyScopeProbe   func(context.Context, string) bool
 	signInClientIP      clientip.Resolver
 	admission           map[netip.Addr]*admission
 	unmatchedLog        admission // process-wide budget; never keyed by request input
@@ -513,17 +506,7 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 		return nil, err
 	}
 	a.siteKeyScopeProbe = opts.SiteKeyScopeProbe
-	if err := a.loadSiteKey(opts.SiteKeyFile); err != nil {
-		return nil, err
-	}
-	if err := a.loadSiteKeyLedger(); err != nil {
-		return nil, err
-	}
-	a.siteKeyOps = make(chan struct{}, 1)
-	if err := a.loadSiteSpeechKey(); err != nil {
-		return nil, err
-	}
-	if err := a.loadSiteSearchKey(); err != nil {
+	if err := a.loadKeys(opts.SiteKeyFile); err != nil {
 		return nil, err
 	}
 	a.loadViewLinks()
@@ -1195,8 +1178,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		a.revokeUnused(attempt, token)
 	}
 	if ensured.Created {
-		a.giveSpeechKeyAtFirstLogin(target)
-		a.giveSearchKeyAtFirstLogin(target)
+		a.giveFirstLoginServiceKeys(target)
 	}
 	sid, e := a.secret()
 	if e != nil {

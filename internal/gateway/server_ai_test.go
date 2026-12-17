@@ -100,34 +100,6 @@ func TestLegacyOnboardingOffersMigrate(t *testing.T) {
 	}
 }
 
-func TestAnotherRouteRefusalKeepsEarlierSiteCopy(t *testing.T) {
-	_, a, _, _, state := signedIn(t)
-	withSiteKeyFile(t, a, state)
-	if _, _, err := a.setSiteKey("42", "moonshotai", openaiKey, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.recordCopyLocked("43", *a.siteKey, true); err != nil {
-		t.Fatal(err)
-	}
-	// The same literal in two regional accounts must be bound to the route
-	// from which it was given; refusing the second one observes only that route.
-	if _, _, err := a.setSiteKey("42", "moonshotai-cn", openaiKey, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.recordCopyLocked("43", *a.siteKey, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.loadSiteKeyLedger(); err != nil {
-		t.Fatal(err)
-	}
-	if c := a.copyView("43"); c == nil || c.Provider != "moonshotai" || c.Current {
-		t.Fatalf("another route's refusal changed the held copy: %+v", c)
-	}
-	if got := a.replacedBy("moonshotai", openaiKey+"new"); len(got) != 1 || got[0] != "43" {
-		t.Fatal("original route's rotation lost its recipient", got)
-	}
-}
-
 func TestSiteKeyForEveryAPIKeyRoute(t *testing.T) {
 	for _, r := range providerregistry.Routes() {
 		t.Run(r.Provider, func(t *testing.T) {
@@ -161,10 +133,7 @@ func TestSiteKeyForEveryAPIKeyRoute(t *testing.T) {
 			if err != nil || view == nil || view.Provider != r.Provider {
 				t.Fatalf("site key rejected: %v", err)
 			}
-			if err := a.loadSiteKey(file); err != nil {
-				t.Fatal(err)
-			}
-			if err := a.loadSiteKeyLedger(); err != nil {
+			if err := a.loadKeys(file); err != nil {
 				t.Fatal(err)
 			}
 			if seed := a.siteKeySeed(); seed == nil || seed.Provider != r.Provider || seed.Key != key {

@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/open-habitat/open-habitat/internal/sitekeys"
 	"net"
 	"net/http"
 	"os"
@@ -146,7 +147,7 @@ func decodeInto[T any](t *testing.T, b []byte) T {
 func TestSiteKeyGiveAndReplaceCopies(t *testing.T) {
 	x, pi := siteKeyDesk(t)
 	var logs bytes.Buffer
-	x.auth.log = CallbackLogger(&logs)
+	x.captureKeyLogs(t, &logs)
 	alice := x.login("42", "alice")
 	csrf := x.csrf(alice)
 	pi["42"].entry = "oauth"
@@ -246,9 +247,9 @@ func TestSiteKeyGiveAndReplaceCopies(t *testing.T) {
 	k2 := "sk-ant-" + strings.Repeat("T", 30) + "7Q2x"
 	w = siteKeyPost(x.h, alice, csrf, "set", `{"provider":"anthropic","key":"`+k2+`"}`)
 	rotated := decodeInto[struct {
-		Rotation []rotationResult `json:"rotation"`
+		Rotation []sitekeys.Rotation `json:"rotation"`
 	}](t, w.Body.Bytes())
-	if w.Code != 200 || len(rotated.Rotation) != 1 || rotated.Rotation[0] != (rotationResult{"43", "replaced"}) || pi["43"].holds() != k2 || pi["42"].holds() != "oauth" {
+	if w.Code != 200 || len(rotated.Rotation) != 1 || rotated.Rotation[0] != (sitekeys.Rotation{"43", "replaced"}) || pi["43"].holds() != k2 || pi["42"].holds() != "oauth" {
 		t.Fatal("rotation", w.Code, w.Body.String())
 	}
 	// A person the next change cannot reach stays on the record with the
@@ -257,7 +258,7 @@ func TestSiteKeyGiveAndReplaceCopies(t *testing.T) {
 	k3 := "sk-ant-" + strings.Repeat("U", 30) + "k3k3"
 	w = siteKeyPost(x.h, alice, csrf, "set", `{"provider":"anthropic","key":"`+k3+`"}`)
 	rotated = decodeInto[struct {
-		Rotation []rotationResult `json:"rotation"`
+		Rotation []sitekeys.Rotation `json:"rotation"`
 	}](t, w.Body.Bytes())
 	if len(rotated.Rotation) != 1 || rotated.Rotation[0].Outcome != "not_reached" || pi["43"].holds() != k2 {
 		t.Fatal("unreachable rotation", w.Body.String())
@@ -274,7 +275,7 @@ func TestSiteKeyGiveAndReplaceCopies(t *testing.T) {
 	pi["42"].fail = true
 	pi["42"].mu.Unlock()
 	k3view := decodeInto[onboardingReply](t, w.Body.Bytes()).SiteKey
-	if code, got := give("42", k3view); code != 200 || got != "unknown" || x.auth.copyView("42") == nil {
+	if code, got := give("42", k3view); code != 200 || got != "unknown" || x.auth.keys.CopyView("42") == nil {
 		t.Fatal("unanswered write", code, got)
 	}
 	pi["42"].mu.Lock()
@@ -282,14 +283,14 @@ func TestSiteKeyGiveAndReplaceCopies(t *testing.T) {
 	pi["42"].mu.Unlock()
 	k4 := "sk-ant-" + strings.Repeat("V", 30) + "k4k4"
 	w = siteKeyPost(x.h, alice, csrf, "set", `{"provider":"anthropic","key":"`+k4+`"}`)
-	if !strings.Contains(w.Body.String(), `{"subject":"42","outcome":"kept"}`) || x.auth.copyView("42") != nil || pi["42"].holds() != "oauth" {
+	if !strings.Contains(w.Body.String(), `{"subject":"42","outcome":"kept"}`) || x.auth.keys.CopyView("42") != nil || pi["42"].holds() != "oauth" {
 		t.Fatal("own credential after an unanswered write", w.Body.String())
 	}
 	// Removing the key leaves the copies with their people.
 	if w := siteKeyPost(x.h, alice, csrf, "delete", `{"offer":"all"}`); w.Code != 200 {
 		t.Fatal("delete", w.Code)
 	}
-	if v := x.auth.copyView("43"); v == nil || v.Current {
+	if v := x.auth.keys.CopyView("43"); v == nil || v.Current {
 		t.Fatal("copy after delete", v)
 	}
 
@@ -311,14 +312,18 @@ func TestSiteKeyGiveAndReplaceCopies(t *testing.T) {
 			}
 		}
 	}
-	if strings.Contains(x.file("administration.json"), x.auth.ledger.Salt) {
+	var ledgerFields struct{ Salt string }
+	if err := json.Unmarshal([]byte(x.file("site-ai-key-copies.json")), &ledgerFields); err != nil || ledgerFields.Salt == "" {
+		t.Fatalf("missing ledger salt: %v", err)
+	}
+	if strings.Contains(x.file("administration.json"), ledgerFields.Salt) {
 		t.Fatal("administration state carries the fingerprint salt")
 	}
 
 	// The record survives a restart and fails closed when it is not the
 	// gateway's private file.
 	x.restart()
-	if v := x.auth.copyView("43"); v == nil || v.Suffix != "7Q2x" {
+	if v := x.auth.keys.CopyView("43"); v == nil || v.Suffix != "7Q2x" {
 		t.Fatal("record lost at restart", v)
 	}
 	if e := os.Chmod(filepath.Join(x.dir, "site-ai-key-copies.json"), 0644); e != nil {

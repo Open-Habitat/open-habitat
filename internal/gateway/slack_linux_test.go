@@ -16,7 +16,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/open-habitat/open-habitat/internal/ironproxy"
 	"github.com/open-habitat/open-habitat/internal/slackread"
 )
 
@@ -28,10 +27,9 @@ func TestSlackSettingsSyntheticJourney(t *testing.T) {
 	const key, excess = "xoxp-SYNTHETIC-DEMO", "xoxp-SYNTHETIC-EXCESS"
 	x := newAccessHarness(t)
 	var logs bytes.Buffer
-	x.auth.log = CallbackLogger(&logs)
+	x.captureKeyLogs(t, &logs)
 	ironDir := filepath.Join(x.dir, "iron")
 	iron := newFakeIron(t, ironDir)
-	x.auth.webSearch.iron = ironproxy.NewStore(ironDir)
 	dir, err := os.MkdirTemp("", "sl")
 	if err != nil {
 		t.Fatal(err)

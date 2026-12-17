@@ -38,8 +38,7 @@ func (a *Auth) firstLoginWithoutToken(ctx context.Context, target Identity) erro
 		receipt := onboardingReceipt{At: a.now().UTC().Format(time.RFC3339), Mode: c.Repositories.Mode, Defaults: []receiptDefault{}, AIKey: a.seedSiteKeyAtFirstLogin(ctx, target)}
 		failed = a.recordReceipt(target.Subject, receipt)
 	}
-	a.giveSpeechKeyAtFirstLogin(target)
-	a.giveSearchKeyAtFirstLogin(target)
+	a.giveFirstLoginServiceKeys(target)
 	return failed
 }
 
@@ -48,30 +47,7 @@ func (a *Auth) firstLoginWithoutToken(ctx context.Context, target Identity) erro
 // in the receipt's words. The person's daemon decides under Pi's own lock
 // and never writes over a credential of the person's own.
 func (a *Auth) seedSiteKeyAtFirstLogin(ctx context.Context, target Identity) string {
-	if a.siteKeySeed() == nil {
-		return "not_offered"
-	}
-	outcome := "failed"
-	if unlock, err := a.lockSiteKeyOps(ctx); err == nil {
-		defer unlock()
-		// The key and the offer as they are now: a key change that held
-		// the lock has ended. A removal does not take the lock, so one that
-		// lands during the daemon call leaves this copy behind, on record,
-		// as it does for any give.
-		k, m, err := a.storedSiteKey("")
-		if err != nil || a.siteKeySeed() == nil {
-			return "not_offered"
-		}
-		switch a.writeCopyLocked(ctx, target, k, m) {
-		case "seeded", "replaced", "already_current":
-			outcome = "seeded"
-		case "kept":
-			outcome = "already_present"
-		case "unknown":
-			// The daemon may have written; the copy is on record.
-			outcome = "unknown"
-		}
-	}
-	a.log.Info("site_ai_key_seed", "outcome", outcome)
-	return outcome
+	return a.keys.SeedBoundModel(ctx, a.keyPerson(target), a.modelKeyGuard(""), func() bool {
+		return a.siteKeySeed() != nil
+	})
 }

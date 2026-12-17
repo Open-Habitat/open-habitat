@@ -72,7 +72,7 @@ func (a *Auth) setServerAI(caller string, ai serverAISettings) error {
 	if !ai.valid() {
 		return onboardingInvalid("invalid_ai_settings")
 	}
-	if !ai.allowsOffer(a.onboardingLocked().AIAccount.Offer) || a.siteKey != nil && !ai.allows(a.siteKey.Provider) {
+	if key := a.keys.ModelViewLocked(); !ai.allowsOffer(a.onboardingLocked().AIAccount.Offer) || key != nil && !ai.allows(key.Provider) {
 		return onboardingInvalid("onboarding_world_conflict")
 	}
 	next := a.settings

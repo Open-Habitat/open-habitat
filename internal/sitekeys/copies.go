@@ -1,10 +1,12 @@
-package gateway
+package sitekeys
 
 import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/open-habitat/open-habitat/internal/subject"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 	"io"
 	"maps"
 	"os"
@@ -12,8 +14,6 @@ import (
 	"regexp"
 	"slices"
 	"time"
-
-	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 // The site key's copies (ADR 0030): the gateway's own record of which site
@@ -85,15 +85,15 @@ func validLedger(l siteKeyLedger) bool {
 		}
 		known[k.ref()] = true
 	}
-	for subject, c := range l.Copies {
-		if !canonicalSubject(subject) || !known[c.ref()] || !validRFC3339(c.At) {
+	for who, c := range l.Copies {
+		if !subject.Valid(who) || !known[c.ref()] || !validRFC3339(c.At) {
 			return false
 		}
 	}
 	return true
 }
 
-func (a *Auth) ledgerFile() string {
+func (a *Manager) ledgerFile() string {
 	if a.siteKeyFile == "" {
 		return ""
 	}
@@ -103,7 +103,7 @@ func (a *Auth) ledgerFile() string {
 // loadSiteKeyLedger reads the record once at startup, after the key. A file
 // that is not the gateway's private record fails startup closed; a missing
 // one is an empty record whose salt is made at its first write.
-func (a *Auth) loadSiteKeyLedger() error {
+func (a *Manager) loadSiteKeyLedger() error {
 	a.ledger = siteKeyLedger{Version: 1, Keys: []ledgerKey{}, Copies: map[string]ledgerCopy{}}
 	path := a.ledgerFile()
 	if path == "" {
@@ -114,18 +114,18 @@ func (a *Auth) loadSiteKeyLedger() error {
 		return a.knowStoredKeyLocked()
 	}
 	if e != nil {
-		return ErrAdministrationState
+		return ErrState
 	}
 	defer f.Close()
 	info, e := f.Stat()
-	if e != nil || !privateSessionFile(info) || info.Size() > maxLedgerFile {
-		return ErrAdministrationState
+	if e != nil || !privateFile(info) || info.Size() > maxLedgerFile {
+		return ErrState
 	}
 	var l siteKeyLedger
 	dec := json.NewDecoder(io.LimitReader(f, maxLedgerFile+1))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&l) != nil || dec.Decode(new(any)) != io.EOF {
-		return ErrAdministrationState
+		return ErrState
 	}
 	// Older records could only record a fingerprint once. Its key entry
 	// supplies the route for copies made before the route was recorded here.
@@ -136,7 +136,7 @@ func (a *Auth) loadSiteKeyLedger() error {
 		for _, key := range l.Keys {
 			if copy.Fingerprint == key.Fingerprint {
 				if copy.Provider != "" {
-					return ErrAdministrationState
+					return ErrState
 				}
 				copy.Provider = key.Provider
 			}
@@ -144,7 +144,7 @@ func (a *Auth) loadSiteKeyLedger() error {
 		l.Copies[id] = copy
 	}
 	if !validLedger(l) {
-		return ErrAdministrationState
+		return ErrState
 	}
 	a.ledger = l
 	return a.knowStoredKeyLocked()
@@ -153,7 +153,7 @@ func (a *Auth) loadSiteKeyLedger() error {
 // knowStoredKeyLocked makes sure the stored key is among the known keys, in
 // memory; the next write persists it. A key stored before this record
 // existed is recognised the same way.
-func (a *Auth) knowStoredKeyLocked() error {
+func (a *Manager) knowStoredKeyLocked() error {
 	if a.siteKey == nil {
 		return nil
 	}
@@ -165,7 +165,7 @@ func (a *Auth) knowStoredKeyLocked() error {
 	return nil
 }
 
-func (a *Auth) secretHex() (string, error) {
+func (a *Manager) secretHex() (string, error) {
 	b := make([]byte, 32)
 	if _, e := io.ReadFull(a.random, b); e != nil {
 		return "", e
@@ -202,14 +202,14 @@ func cloneLedger(l siteKeyLedger) siteKeyLedger {
 }
 
 // commitLedgerLocked writes next and makes it the record. Call under mu.
-func (a *Auth) commitLedgerLocked(next siteKeyLedger) error {
+func (a *Manager) commitLedgerLocked(next siteKeyLedger) error {
 	path := a.ledgerFile()
 	if path == "" {
 		a.ledger = next
 		return nil
 	}
 	if !validLedger(next) {
-		return ErrAdministrationState
+		return ErrState
 	}
 	b, e := json.Marshal(next)
 	if e != nil {
@@ -245,7 +245,7 @@ func (a *Auth) commitLedgerLocked(next siteKeyLedger) error {
 
 // ledgerBaseLocked is a copy of the record to change, with its salt made.
 // Call under mu.
-func (a *Auth) ledgerBaseLocked() (siteKeyLedger, error) {
+func (a *Manager) ledgerBaseLocked() (siteKeyLedger, error) {
 	next := cloneLedger(a.ledger)
 	next.Version = 1
 	if next.Salt == "" {
@@ -259,7 +259,7 @@ func (a *Auth) ledgerBaseLocked() (siteKeyLedger, error) {
 }
 
 // recordKeyLocked adds a newly stored key to the known keys. Call under mu.
-func (a *Auth) recordKeyLocked(k siteKeyRecord) error {
+func (a *Manager) recordKeyLocked(k siteKeyRecord) error {
 	next, e := a.ledgerBaseLocked()
 	if e != nil {
 		return e
@@ -270,7 +270,7 @@ func (a *Auth) recordKeyLocked(k siteKeyRecord) error {
 // recordCopyLocked notes that subject now holds a copy of k, or, with given
 // false, that their own credential means they hold no site copy of this
 // route. A refusal says nothing about a copy of a different route. Call under mu.
-func (a *Auth) recordCopyLocked(subject string, k siteKeyRecord, given bool) error {
+func (a *Manager) recordCopyLocked(subject string, k siteKeyRecord, given bool) error {
 	if previous, had := a.ledger.Copies[subject]; !given && (!had || previous.Provider != k.Provider) {
 		return nil
 	}
@@ -285,7 +285,7 @@ func (a *Auth) recordCopyLocked(subject string, k siteKeyRecord, given bool) err
 		delete(next.Copies, subject)
 	}
 	if len(next.Copies) > maxLedgerCopies {
-		return ErrAdministrationState
+		return ErrState
 	}
 	return a.commitLedgerLocked(next)
 }
@@ -298,7 +298,7 @@ type siteKeyMaterial struct {
 	Earlier       []string
 }
 
-func (a *Auth) siteKeyMaterialLocked(k siteKeyRecord) siteKeyMaterial {
+func (a *Manager) siteKeyMaterialLocked(k siteKeyRecord) siteKeyMaterial {
 	l := withKnownKey(a.ledger, k)
 	m := siteKeyMaterial{Salt: l.Salt, Current: siteKeyFingerprint(l.Salt, k.Key), Earlier: []string{}}
 	for _, known := range l.Keys {
@@ -309,8 +309,8 @@ func (a *Auth) siteKeyMaterialLocked(k siteKeyRecord) siteKeyMaterial {
 	return m
 }
 
-// copyView is one person's copy as administrators and that person see it.
-type copyView struct {
+// CopyView is one person's copy as administrators and that person see it.
+type CopyView struct {
 	Provider string `json:"provider"`
 	Suffix   string `json:"suffix"`
 	At       string `json:"at"`
@@ -318,7 +318,7 @@ type copyView struct {
 	Current bool `json:"current"`
 }
 
-func (a *Auth) copyViewLocked(subject string) *copyView {
+func (a *Manager) CopyViewLocked(subject string) *CopyView {
 	c, ok := a.ledger.Copies[subject]
 	if !ok {
 		return nil
@@ -326,21 +326,21 @@ func (a *Auth) copyViewLocked(subject string) *copyView {
 	for _, k := range a.ledger.Keys {
 		if k.ref() == c.ref() {
 			current := a.siteKey != nil && a.siteKey.Provider == c.Provider && siteKeyFingerprint(a.ledger.Salt, a.siteKey.Key) == c.Fingerprint
-			return &copyView{Provider: k.Provider, Suffix: k.Suffix, At: c.At, Current: current}
+			return &CopyView{Provider: k.Provider, Suffix: k.Suffix, At: c.At, Current: current}
 		}
 	}
 	return nil
 }
 
-func (a *Auth) copyView(subject string) *copyView {
+func (a *Manager) CopyView(subject string) *CopyView {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.copyViewLocked(subject)
+	return a.CopyViewLocked(subject)
 }
 
 // staleHoldersLocked are the people whose recorded copy is of an earlier key
 // of the stored key's provider: the people a new key replaces. Call under mu.
-func (a *Auth) staleHoldersLocked() []string {
+func (a *Manager) staleHoldersLocked() []string {
 	if a.siteKey == nil {
 		return nil
 	}
@@ -355,11 +355,51 @@ func (a *Auth) staleHoldersLocked() []string {
 	return out
 }
 
-// copyHolders is everyone the record says holds a copy the site gave.
-func (a *Auth) copyHolders() []string {
+// CopyHolders is everyone the record says holds a copy the site gave.
+func (a *Manager) CopyHolders() []string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	out := slices.Collect(maps.Keys(a.ledger.Copies))
 	slices.Sort(out)
 	return out
+}
+func (a *Manager) ReplacedBy(provider, key string) []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.ledger.Salt == "" {
+		return []string{}
+	}
+	fp := siteKeyFingerprint(a.ledger.Salt, key)
+	out := []string{}
+	for subject, c := range a.ledger.Copies {
+		for _, known := range a.ledger.Keys {
+			if known.ref() == c.ref() && known.Provider == provider && known.Fingerprint != fp {
+				out = append(out, subject)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (a *Manager) RecordFirstCopy(who string, seed *ModelSeed) error {
+	if seed == nil {
+		return nil
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.recordCopyLocked(who, seed.record, true)
+}
+
+// ForgetCopyLocked removes tracking only; it cannot recall a literal copy.
+func (a *Manager) ForgetCopyLocked(who string) error {
+	if _, ok := a.ledger.Copies[who]; !ok {
+		return nil
+	}
+	next, err := a.ledgerBaseLocked()
+	if err != nil {
+		return err
+	}
+	delete(next.Copies, who)
+	return a.commitLedgerLocked(next)
 }
