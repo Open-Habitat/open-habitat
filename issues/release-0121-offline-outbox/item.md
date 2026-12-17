@@ -18,5 +18,7 @@ On the v0.1.21 Chromium release gate (`67e44c781`), `web/tests/offline-outbox.sp
 
 A failed conversation-status refresh is enough to reproduce the symptom. The composer treats that failure as grounds to refuse the offline action, even though saving to the device does not require live status. Reconnection must still verify conversation status before posting anything.
 
-- [ ] Both offline submissions leave the draft immediately and appear in the outbox in order, even after an in-flight status read fails.
-- [ ] No host writes while status is stale; once it is fresh, the ordinary send path delivers each entry exactly once in order.
+## Acceptance Criteria
+
+- [x] Both offline submissions leave the draft immediately and appear in the outbox in order, even after an in-flight status read fails.
+- [x] No host writes while status is stale; once it is fresh, the ordinary send path delivers each entry exactly once in order.
