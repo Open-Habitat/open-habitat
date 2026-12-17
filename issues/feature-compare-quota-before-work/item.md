@@ -52,3 +52,7 @@ Round 3: Jari chose Tilaukset; round 4 riffs on provider rings with logos in the
 ### 2026-12-17T10:32:14Z · @agent
 
 Prototype round 4 done: design-system/prototypes/rounds/2026-12-17-kaytto-4-y3fprk/ (quota rings with provider logos in the left sidebar, plus the refined Tilaukset page). Directions Alhaalla (nested rings on the account row), Ylhäällä (tightest-window ring under the places, caption only when full/old/signed out) and Osiona (Tilaukset section with split ring and a short line). Recommendation Ylhäällä; details and questions in result.md.
+
+### 2026-12-17T10:41:03Z · @conductor
+
+Round 4: rings in the sidebar rejected; they belong inside the account menu that opens from the person's name. Round 5 (17.12.2026).
