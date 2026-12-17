@@ -1,3 +1,4 @@
+import type { Page, Request, Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { headerAction, prepareHeaderAction } from "./conversation-view";
@@ -7,15 +8,7 @@ const agent = "pi:11111111-1111-4111-8111-111111111111";
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 answeringTaskfleet(test);
 
-// Archiving from a conversation's own view leaves for its workspace at once.
-// The host's refusal can arrive before that navigation has rendered (the
-// router commits it as a transition), which under load once dropped the
-// error entirely. The refusal is forced here, and a throttled CPU holds the
-// workspace render open while the reply lands.
-test("@archive archive refusal shows in the workspace it left for and stays there", async ({
-  page,
-}) => {
-  test.setTimeout(60000);
+async function openConversation(page: Page) {
   expect((await page.request.get("/fixture/history?mode=ready")).status()).toBe(
     204,
   );
@@ -37,47 +30,134 @@ test("@archive archive refusal shows in the workspace it left for and stays ther
       await page.reload();
     }
   }
-  let archives = 0;
+  const workspaceLink = page
+    .getByRole("navigation")
+    .getByTestId("workspace-ordinary-dir");
+  const workspacePath = (await workspaceLink.getAttribute("href")) ?? "";
+  expect(workspacePath).toMatch(/^\/workspaces\/[^/?]+$/);
+  const workspaceURL = new URL(workspacePath, hostOrigin).href;
+  return { workspaceLink, workspacePath, workspaceURL };
+}
+
+function isArchive(request: Request) {
+  return (
+    request.method() === "POST" &&
+    request.postDataJSON()?.action === "conversation_archive"
+  );
+}
+
+function refuseArchive(route: Route) {
+  return route.fulfill({
+    status: 409,
+    contentType: "application/json",
+    body: JSON.stringify({
+      error: { code: "control_uncertain", message: "synthetic refusal" },
+    }),
+  });
+}
+
+// A fast refusal and a slow render must not strand the message behind the
+// transition out of the conversation.
+test("@archive archive refusal shows in the workspace it left for and stays there", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  const { workspaceLink, workspacePath, workspaceURL } =
+    await openConversation(page);
+  const archives = new Set<Request>();
+  let responseStatus: number | undefined;
+  let responseFinished = false;
+  page.on("response", (response) => {
+    if (archives.has(response.request())) responseStatus = response.status();
+  });
+  page.on("requestfinished", (request) => {
+    if (archives.has(request)) responseFinished = true;
+  });
   await page.route("**/api/v1/workspaces", (route) => {
     const request = route.request();
-    if (
-      request.method() !== "POST" ||
-      request.postDataJSON()?.action !== "conversation_archive"
-    )
-      return route.fallback();
-    archives++;
-    return route.fulfill({
-      status: 409,
-      contentType: "application/json",
-      body: JSON.stringify({
-        error: { code: "control_uncertain", message: "synthetic refusal" },
-      }),
+    if (!isArchive(request)) return route.fallback();
+    archives.add(request);
+    expect(request.postDataJSON()).toMatchObject({
+      agent_id: agent,
+      workspace_id: workspacePath.split("/").at(-1),
+      archived: true,
     });
+    return refuseArchive(route);
   });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 20 });
   try {
     await headerAction(page, "archive").click();
-    await expect(page).toHaveURL(/\/workspaces\/[^/?]+$/);
+    await expect(page).toHaveURL(workspaceURL);
     await expect(page.getByTestId("archive-error")).toBeVisible({
       timeout: 15000,
     });
+  } catch (error) {
+    // Observe the transport without waiting on it before checking the UI:
+    // doing so would change the ordering that this test aims to exercise.
+    console.error("Archive refusal transport:", {
+      intercepted: archives.size,
+      responseStatus,
+      responseFinished,
+    });
+    throw error;
   } finally {
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   }
-  expect(archives).toBe(1);
-  const workspace = page.url();
-  // It holds: a refusal does not expire like the undo offer.
+  expect(archives.size).toBe(1);
+  expect(responseStatus).toBe(409);
+  // The refusal stays in the destination rather than flashing mid-transition.
   await page.waitForTimeout(1000);
   await expect(page.getByTestId("archive-error")).toBeVisible();
-  expect(page.url()).toBe(workspace);
+  await expect(page).toHaveURL(workspaceURL);
   // Client-side navigation, not a reload that would erase all app state.
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await workspaceLink.click();
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page).toHaveURL(/conversation=pi:/);
   await expect(page.getByTestId("archive-notice")).toHaveCount(0);
   await expect(page.getByTestId("archive-error")).toHaveCount(0);
+});
+
+test("@archive the workspace is rendered before the archive request leaves", async ({
+  page,
+}) => {
+  const { workspaceURL } = await openConversation(page);
+  let release!: () => void;
+  const heldReply = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/workspaces", async (route) => {
+    if (!isArchive(route.request())) return route.fallback();
+    await heldReply;
+    return refuseArchive(route);
+  });
+  // Observe the DOM at dispatch, not at a Playwright poll after React had a
+  // chance to run deferred work. Changing the address alone isn't leaving.
+  await page.evaluate(() => {
+    const fetch = window.fetch;
+    window.fetch = (input, init) => {
+      if (
+        input === "/api/v1/workspaces" &&
+        typeof init?.body === "string" &&
+        JSON.parse(init.body).action === "conversation_archive"
+      ) {
+        document.body.dataset.archiveDeparted = String(
+          !!document.querySelector('[data-testid="workspace-path"]'),
+        );
+      }
+      return fetch(input, init);
+    };
+  });
+  try {
+    await headerAction(page, "archive").click();
+    await expect(page.locator("body")).toHaveAttribute(
+      "data-archive-departed",
+      "true",
+      { timeout: 5000 },
+    );
+    await expect(page).toHaveURL(workspaceURL);
+  } finally {
+    release();
+  }
+  await expect(page.getByTestId("archive-error")).toBeVisible();
 });
