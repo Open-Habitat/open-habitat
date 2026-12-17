@@ -90,3 +90,7 @@ Terms review 17.12.2026: no provider text found that forbids showing a subscribe
 ### 2026-12-17T12:13:03Z · @jari
 
 (via conductor) Round 7: Hiusviiva (1 px muted line overhanging the ring and the Tilaukset bar at the elapsed-time position; far ahead still shown by the arc colour and the second-row words). With rounds 5-6 (Kohdassa rings in the account menu's Käyttö item, Tilaukset card on Settings › Käyttö, Tahti seuraa) this completes the design. Before implementation: settle the provider terms noted on 16.12. (conductor commissions a focused research).
+
+### 2026-12-17T12:22:38Z · @jari
+
+(via conductor) Terms: proceed for all providers, Claude and ChatGPT/Codex included, through each provider's supported read path (Claude Agent SDK usage report, Codex account/rateLimits/read, OpenCode Go usage endpoint, agy usage --json). If a provider objects, change it then. Implementation starts after the round 8 choice.
