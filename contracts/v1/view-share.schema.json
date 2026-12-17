@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/view-share.schema.json",
+  "title": "Authenticated sharing of frozen views and file offers",
+  "description": "GET /api/v1/view-shares lists the caller's grants and received shares. GET /api/v1/view-shares/people lists eligible people for the opted-in owner. POST /api/v1/view-shares replaces one owned address's named grants at the given revision. POST /api/v1/view-shares/open takes the recipient's id and returns the view contract's one-time handoff; the id is never a bearer token.",
+  "oneOf": [
+    { "$ref": "#/$defs/list" }, { "$ref": "#/$defs/people" }, { "$ref": "#/$defs/replace" }, { "$ref": "#/$defs/changed" }, { "$ref": "#/$defs/open" }
+  ],
+  "$defs": {
+    "id": { "type": "string", "pattern": "^a[a-z2-7]{26}$" },
+    "revision": { "type": "string", "pattern": "^(?:|[0-9a-f]{64})$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "person": {
+      "type": "object", "additionalProperties": false,
+      "required": ["subject", "display_name"],
+      "properties": {
+        "subject": { "$ref": "conversation-members.schema.json#/$defs/subject" },
+        "display_name": { "$ref": "#/$defs/name" }, "login": { "$ref": "#/$defs/name" },
+        "avatar_url": { "type": "string", "format": "uri" }
+      }
+    },
+    "people": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "people"],
+      "properties": { "schema_version": { "const": 1 }, "people": { "type": "array", "items": { "$ref": "#/$defs/person" } } }
+    },
+    "grant": {
+      "type": "object", "additionalProperties": false, "required": ["subject", "display_name", "removed"],
+      "properties": {
+        "subject": { "$ref": "conversation-members.schema.json#/$defs/subject" },
+        "display_name": { "$ref": "#/$defs/name" }, "login": { "$ref": "#/$defs/name" },
+        "removed": { "type": "boolean" }
+      }
+    },
+    "owned": {
+      "type": "object", "additionalProperties": false, "required": ["address_id", "item_id", "revision", "recipients"],
+      "properties": {
+        "address_id": { "$ref": "#/$defs/id" }, "item_id": { "type": "string", "pattern": "^[vf][a-z2-7]{26}$" },
+        "revision": { "$ref": "#/$defs/revision" },
+        "recipients": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/grant" } }
+      }
+    },
+    "received": {
+      "type": "object", "additionalProperties": false, "required": ["id", "title", "owner", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "owner": { "$ref": "#/$defs/name" }, "kind": { "enum": ["view", "files"] }
+      }
+    },
+    "list": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "named", "owned", "received"],
+      "properties": {
+        "schema_version": { "const": 1 }, "named": { "type": "boolean" },
+        "owned": { "type": "array", "items": { "$ref": "#/$defs/owned" } },
+        "received": { "type": "array", "items": { "$ref": "#/$defs/received" } }
+      }
+    },
+    "replace": {
+      "type": "object", "additionalProperties": false, "required": ["id", "revision", "recipients"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "revision": { "$ref": "#/$defs/revision" },
+        "recipients": { "type": "array", "maxItems": 64, "uniqueItems": true, "items": { "$ref": "conversation-members.schema.json#/$defs/subject" } },
+        "private": { "type": "boolean", "description": "Also unpublish the public address. Allowed only when clearing all named grants." }
+      },
+      "if": { "required": ["private"], "properties": { "private": { "const": true } } },
+      "then": { "properties": { "recipients": { "maxItems": 0 } } }
+    },
+    "changed": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "share"],
+      "properties": { "schema_version": { "const": 1 }, "share": { "$ref": "#/$defs/owned" } }
+    },
+    "open": { "type": "object", "additionalProperties": false, "required": ["id"], "properties": { "id": { "$ref": "#/$defs/id" } } }
+  }
+}

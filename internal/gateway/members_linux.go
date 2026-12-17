@@ -64,6 +64,7 @@ type memberPerson struct {
 	DisplayName string `json:"display_name"`
 	AvatarURL   string `json:"avatar_url"`
 	Membership  string `json:"membership"`
+	Login       string `json:"-"`
 }
 
 // invitablePeople lists every other admitted person whose account is bound,
@@ -103,7 +104,7 @@ func (a *Auth) invitablePeople(ctx context.Context, self Identity) ([]memberPers
 		if name = memberName(name); name == "" {
 			continue
 		}
-		people = append(people, memberPerson{Subject: qualifiedSubject(row.ID), DisplayName: name, AvatarURL: avatarFor(row.ID), Membership: "none"})
+		people = append(people, memberPerson{Subject: qualifiedSubject(row.ID), DisplayName: name, AvatarURL: avatarFor(row.ID), Membership: "none", Login: memberName(row.LoginHint)})
 	}
 	listed := map[string]bool{}
 	for _, p := range people {

@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "8b7a3704c86d112919eeb4c7f2b8c4cebc4ff086dbe02f4a4df964e5c7e0eeea"
+const V1SchemaFingerprint = "5cfc26ba98d705812932ed4f7fac2d14fdd592dda9e4b5f53be3a71fb9f638cb"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -131,6 +131,7 @@ var V1SchemaFiles = []string{
 	"terminal.schema.json",
 	"turn-mark.schema.json",
 	"view-address.schema.json",
+	"view-share.schema.json",
 	"view.schema.json",
 	"web-search-key.schema.json",
 	"workspace-change.schema.json",
@@ -276,6 +277,7 @@ type SubscriptionUsage = json.RawMessage
 type Terminal = json.RawMessage
 type TurnMark = json.RawMessage
 type ViewAddress = json.RawMessage
+type ViewShare = json.RawMessage
 type View = json.RawMessage
 type WebSearchKey = json.RawMessage
 type WorkspaceChange = json.RawMessage

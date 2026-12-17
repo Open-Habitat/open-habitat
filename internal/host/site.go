@@ -231,9 +231,10 @@ type Editor struct {
 // the one fixed host published views are served on; absent keeps each on a
 // host of the view namespace.
 type Views struct {
-	OriginTemplate string  `json:"origin_template"`
-	LinkMaxDays    *int    `json:"link_max_days,omitempty"`
-	LinkOrigin     *string `json:"link_origin,omitempty"`
+	OriginTemplate  string  `json:"origin_template"`
+	LinkMaxDays     *int    `json:"link_max_days,omitempty"`
+	LinkOrigin      *string `json:"link_origin,omitempty"`
+	InternalSharing *string `json:"internal_sharing,omitempty"`
 }
 
 // IntegrationSettings is root's control over the browser's part in the
@@ -725,6 +726,9 @@ func (s Site) Validate() error {
 	}
 	if s.Views != nil && (!validSiteEditorOrigin(g.Origin, s.Views.OriginTemplate) || s.Editor != nil && siteOriginsOverlap(s.Editor.OriginTemplate, s.Views.OriginTemplate)) {
 		return siteError("$.views.origin_template", "require separate HTTPS DNS origin with one * in the first label, no port, room for a 52-character view label, and no overlap with the editor origin")
+	}
+	if s.Views != nil && s.Views.InternalSharing != nil && (*s.Views.InternalSharing == "" || !gateway.ValidViewInternalSharing(*s.Views.InternalSharing)) {
+		return siteError("$.views.internal_sharing", "require off, named or server")
 	}
 	if s.Views != nil && s.Views.LinkMaxDays != nil && (*s.Views.LinkMaxDays < 1 || *s.Views.LinkMaxDays > 365) {
 		return siteError("$.views.link_max_days", "require 1 to 365 days")

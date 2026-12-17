@@ -956,6 +956,9 @@ func gatewayConfiguration(s Site, secret string) []byte {
 	}
 	if s.Views != nil {
 		oauth["view_origin"] = s.Views.OriginTemplate
+		if s.Views.InternalSharing != nil {
+			oauth["view_internal_sharing"] = *s.Views.InternalSharing
+		}
 		if days, ok := explicitSiteRule[int](s, siterules.PublicLinks); ok {
 			oauth["view_link_max_days"] = days
 		} else if s.Views.LinkMaxDays != nil {

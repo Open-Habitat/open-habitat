@@ -142,6 +142,9 @@ func (s *Server) routes() http.Handler {
 		for _, path := range []string{viewAddressesPath, viewAddressPublishPath, viewAddressDurationPath, viewAddressPrivatePath, viewAddressDeletePath, viewAddressOpenPath} {
 			mux.HandleFunc(path, s.auth.viewLinksHTTP)
 		}
+		for _, path := range []string{viewSharesPath, viewSharePeoplePath, viewShareOpenPath} {
+			mux.HandleFunc(path, s.auth.viewSharesHTTP)
+		}
 		mux.HandleFunc(adminPublicationsPath, s.auth.adminViewLinksHTTP)
 		mux.HandleFunc(sharedPath, s.auth.shared)
 		mux.HandleFunc(sharedPrefix, s.auth.shared)

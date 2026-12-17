@@ -103,7 +103,10 @@ type viewAddress struct {
 	// Frozen is the digest of the record of what was published
 	// (view_frozen_linux.go), taken anew by every publication. An address
 	// without one is never public.
-	Frozen string `json:"frozen,omitempty"`
+	Frozen            string          `json:"frozen,omitempty"`
+	InternalFrozen    string          `json:"internal_frozen,omitempty"`
+	InternalOwnerName string          `json:"internal_owner_name,omitempty"`
+	Recipients        []viewRecipient `json:"recipients,omitempty"`
 }
 
 // item is the frozen view or offer the address reads.
@@ -129,7 +132,7 @@ func validViewLinkToken(token string) bool {
 }
 
 func validViewAddress(v viewAddress) bool {
-	if !viewAddressIDPattern.MatchString(v.ID) || !validViewLinkToken(v.Entry) || !validViewLinkToken(v.Token) || v.Entry == v.Token || !validAddressItem(v.ViewID, v.OfferID) || !publication.ValidTitle(v.Title) || v.Created.IsZero() || !v.PublicUntil.IsZero() && !v.PublicUntil.After(v.Created) || v.Frozen != "" && !publication.ValidDigest(v.Frozen) {
+	if !validViewRecipients(v) || !viewAddressIDPattern.MatchString(v.ID) || !validViewLinkToken(v.Entry) || !validViewLinkToken(v.Token) || v.Entry == v.Token || !validAddressItem(v.ViewID, v.OfferID) || !publication.ValidTitle(v.Title) || v.Created.IsZero() || !v.PublicUntil.IsZero() && !v.PublicUntil.After(v.Created) || v.Frozen != "" && !publication.ValidDigest(v.Frozen) {
 		return false
 	}
 	route, ok := brokerIdentity(v.Owner.Subject, BrokerReply{Route: &BrokerRoute{UID: uint32(v.Owner.UID), Username: v.Owner.Username, Socket: v.Owner.Socket}, Epoch: 1, Generation: 1})
@@ -540,6 +543,19 @@ func (a *Auth) removeViewLinksLocked(subject string) (int, error) {
 			if v.Owner.Subject == subject {
 				delete(next, id)
 				removed++
+				continue
+			}
+			for i, p := range v.Recipients {
+				if p.Subject == qualifiedSubject(subject) && p.Grant != "" {
+					v.Recipients = slices.Clone(v.Recipients)
+					v.Recipients[i].Grant = ""
+					if !hasViewGrants(v.Recipients) {
+						v.InternalFrozen = ""
+					}
+					next[id] = v
+					removed++
+					break
+				}
 			}
 		}
 		return removed > 0
@@ -1214,9 +1230,12 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 }
 
 func (a *Auth) acquireViewLinkRelay(id string) (func(), bool) {
+	return a.acquireViewRelay(&a.viewLinkTraffic, id)
+}
+
+func (a *Auth) acquireViewRelay(t *viewLinkTraffic, id string) (func(), bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	t := &a.viewLinkTraffic
 	if t.relays == nil {
 		t.relays = map[string]int{}
 	}
@@ -1237,12 +1256,15 @@ func (a *Auth) acquireViewLinkRelay(id string) (func(), bool) {
 
 // chargeViewLink takes n bytes from today's budgets, or refuses.
 func (a *Auth) chargeViewLink(id string, n int64) bool {
+	return a.chargeViewRelay(&a.viewLinkTraffic, id, n)
+}
+
+func (a *Auth) chargeViewRelay(t *viewLinkTraffic, id string, n int64) bool {
 	if n < 0 {
 		return false
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	t := &a.viewLinkTraffic
 	if day := a.now().UTC().Format(time.DateOnly); t.day != day || t.bytes == nil {
 		t.day, t.bytes, t.site = day, map[string]int64{}, 0
 	}

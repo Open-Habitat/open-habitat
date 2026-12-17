@@ -236,6 +236,10 @@ func (a *Auth) serverReleaseHTTP(w http.ResponseWriter, r *http.Request) {
 // mapped, peer-checked daemon as the browser's account preferences; neither
 // a browser assertion nor a gateway copy of the account file can enable it.
 func (a *Auth) serverReleaseEnabled(ctx context.Context, target Identity) (bool, error) {
+	return a.accountExperimentEnabled(ctx, target, "server-update-bell")
+}
+
+func (a *Auth) accountExperimentEnabled(ctx context.Context, target Identity, experiment string) (bool, error) {
 	if a.snapshotDial == nil && udssecure.Mapped(target.Socket, target.UID) != nil {
 		return false, errReleaseMetadata
 	}
@@ -266,5 +270,5 @@ func (a *Auth) serverReleaseEnabled(ctx context.Context, target Identity) (bool,
 	if err != nil || res.StatusCode != http.StatusOK || len(b) > capBytes || json.Unmarshal(b, &prefs) != nil || prefs.SchemaVersion != 1 || prefs.Experimental == nil {
 		return false, errReleaseMetadata
 	}
-	return prefs.Experimental["server-update-bell"], nil
+	return prefs.Experimental[experiment], nil
 }

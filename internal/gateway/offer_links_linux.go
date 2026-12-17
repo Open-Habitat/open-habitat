@@ -72,6 +72,10 @@ func (a *Auth) daemonGet(ctx context.Context, target Identity, p string, header 
 // here comes from the record of what was published (rec): the page's
 // title and files, and only bytes that still match them.
 func (a *Auth) offerLinkServe(w http.ResponseWriter, r *http.Request, l viewAddress, rec *publication.Record, base string) {
+	a.frozenOfferServe(w, r, l, rec, base, func(n int64) bool { return a.chargeViewLink(l.ID, n) }, "'none'")
+}
+
+func (a *Auth) frozenOfferServe(w http.ResponseWriter, r *http.Request, l viewAddress, rec *publication.Record, base string, charge func(int64) bool, framer string) {
 	rest := strings.TrimPrefix(r.URL.Path, base)
 	raw := strings.ToUpper(r.URL.RawPath)
 	// An encoded separator would make one name two path segments.
@@ -80,7 +84,7 @@ func (a *Auth) offerLinkServe(w http.ResponseWriter, r *http.Request, l viewAddr
 		return
 	}
 	pub := &publicRead{
-		charge: func(n int64) bool { return a.chargeViewLink(l.ID, n) },
+		charge: charge,
 		fail: func(status int) {
 			switch status {
 			case 404:
@@ -96,7 +100,7 @@ func (a *Auth) offerLinkServe(w http.ResponseWriter, r *http.Request, l viewAddr
 	}
 	switch {
 	case rest == "/":
-		a.offerPage(w, r, l, rec, pub)
+		a.offerPage(w, r, l, rec, pub, framer)
 	case rest == "/zip":
 		a.frozenOfferZip(w, r, l, rec, pub)
 	case strings.HasPrefix(rest, "/f/") && publication.ValidOfferPath(rest[3:]):
@@ -293,8 +297,8 @@ func offerZipName(folder, title string) string {
 // offerPageCSP: the page is plain HTML. It runs nothing, may only show the
 // offer's own images and media from this host, and may start downloads,
 // which a sandbox otherwise blocks.
-func offerPageCSP(self string) string {
-	return "sandbox allow-downloads; default-src 'none'; img-src " + self + "; media-src " + self + "; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+func offerPageCSP(self, framer string) string {
+	return "sandbox allow-downloads; default-src 'none'; img-src " + self + "; media-src " + self + "; style-src 'unsafe-inline'; frame-ancestors " + framer + "; form-action 'none'; base-uri 'none'"
 }
 
 type offerPageText struct {
@@ -392,7 +396,7 @@ func offerHref(prefix, rel string) string {
 
 // offerPage writes the offer's page. Its own bytes and a preview's read
 // come out of the address's daily budget like any file.
-func (a *Auth) offerPage(w http.ResponseWriter, r *http.Request, l viewAddress, rec *publication.Record, pub *publicRead) {
+func (a *Auth) offerPage(w http.ResponseWriter, r *http.Request, l viewAddress, rec *publication.Record, pub *publicRead, framer string) {
 	// A removed offer reads as gone; one that exists shows what was
 	// published, whatever its manifest says now.
 	if status := publication.ItemStatus(r.Context(), a.publicationDaemon(l.Owner), l.publicationKey()); status != 200 {
@@ -450,7 +454,7 @@ func (a *Auth) offerPage(w http.ResponseWriter, r *http.Request, l viewAddress, 
 		return
 	}
 	h := w.Header()
-	h.Set("Content-Security-Policy", offerPageCSP(a.viewSelf(r)))
+	h.Set("Content-Security-Policy", offerPageCSP(a.viewSelf(r), framer))
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Language", t.lang)
 	h.Set("Content-Length", strconv.Itoa(body.Len()))

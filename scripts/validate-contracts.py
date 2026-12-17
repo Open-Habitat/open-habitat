@@ -235,6 +235,7 @@ checks = {
     "views.json": "view.schema.json",
     "view-handoff.json": "view.schema.json",
     "view-addresses.json": "view-address.schema.json",
+    "view-shares.json": "view-share.schema.json",
     "view-address.json": "view-address.schema.json",
     "view-address-ensure.json": "view-address.schema.json",
     "view-address-ensure-offer.json": "view-address.schema.json",

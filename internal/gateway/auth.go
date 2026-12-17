@@ -58,7 +58,8 @@ type OAuthConfig struct {
 	// ViewLinkMaxDays enables public sharing of view addresses (ADR 0033,
 	// ADR 0035) and is a publication's longest period in days; 0 shares
 	// none. It needs a view origin.
-	ViewLinkMaxDays int `json:"view_link_max_days,omitempty"`
+	ViewLinkMaxDays     int    `json:"view_link_max_days,omitempty"`
+	ViewInternalSharing string `json:"view_internal_sharing,omitempty"`
 	// ViewLinkOrigin is the one fixed host published view addresses are
 	// served on (https://share.example.org, ADR 0032's public-host
 	// amendment): a public link is then https://<host>/<token>/ with no
@@ -356,6 +357,7 @@ type Auth struct {
 	viewTokens       map[string]string      // viewTokenKey(token) -> reservation ID, for the public link host
 	viewAddressFault string                 // why the address store is unusable
 	viewLinkTraffic  viewLinkTraffic
+	viewShareTraffic viewLinkTraffic
 	publicationOnce  sync.Once
 	publicationStore *publication.Store
 	shares           map[string]shareEntry // participation index, keyed by share ID
@@ -446,6 +448,9 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	}
 	if cfg.ViewOrigin != "" && !validViewOrigin(cfg.Origin, cfg.EditorOrigin, cfg.ViewOrigin) {
 		return nil, errors.New("invalid view origin")
+	}
+	if !ValidViewInternalSharing(cfg.ViewInternalSharing) || cfg.ViewOrigin == "" && (cfg.ViewInternalSharing == "named" || cfg.ViewInternalSharing == "server") {
+		return nil, errors.New("invalid internal view sharing policy")
 	}
 	if cfg.ViewLinkMaxDays < 0 || cfg.ViewLinkMaxDays > viewLinkMaxDays || cfg.ViewLinkMaxDays > 0 && cfg.ViewOrigin == "" {
 		return nil, errors.New("invalid view link expiry")

@@ -84,15 +84,30 @@ type viewGrant struct {
 	identity         Identity
 	accessEmail      string
 	viewID, entry    string
+	shareID, grant   string
 	until            time.Time
 }
 
-type viewSession struct {
-	parent, parentID string
-	identity         Identity
-	accessEmail      string
-	viewID, entry    string
-	until            time.Time
+type viewSession = viewGrant
+
+func (a *Auth) viewSessionOrigin(v viewSession) string {
+	if v.shareID != "" {
+		return a.viewOrigin(v.identity, "share:"+v.shareID)
+	}
+	return a.viewOrigin(v.identity, v.viewID)
+}
+
+// viewSessionValidLocked checks the recipient's own session and exact grant.
+// The owner binding comes only from the address, never the URL.
+func (a *Auth) viewSessionValidLocked(v viewSession) bool {
+	if !a.now().Before(v.until) || !a.viewParentValid(v.parent, v.parentID, v.identity) {
+		return false
+	}
+	if v.shareID != "" {
+		p, ok := a.viewRecipientLocked(a.viewAddresses[v.shareID], v.identity)
+		return ok && p.Grant == v.grant
+	}
+	return true
 }
 
 // validViewOrigin accepts a template with one * in its first label that can
@@ -227,14 +242,13 @@ func (a *Auth) viewParentValid(parent, parentID string, identity Identity) bool 
 // pruneViewSessions drops grants and view sessions whose app session has gone
 // or that have expired. Call under mu.
 func (a *Auth) pruneViewSessions() {
-	now := a.now()
 	for k, g := range a.viewGrants {
-		if !now.Before(g.until) || !a.viewParentValid(g.parent, g.parentID, g.identity) {
+		if !a.viewSessionValidLocked(g) {
 			delete(a.viewGrants, k)
 		}
 	}
 	for k, v := range a.views {
-		if !now.Before(v.until) || !a.viewParentValid(v.parent, v.parentID, v.identity) {
+		if !a.viewSessionValidLocked(v) {
 			delete(a.views, k)
 		}
 	}
@@ -289,6 +303,10 @@ func (a *Auth) mintViewHandoff(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	a.issueViewHandoff(w, viewGrant{parent: key, parentID: s.id, identity: s.identity, accessEmail: s.accessEmail, viewID: id, entry: entry})
+}
+
+func (a *Auth) issueViewHandoff(w http.ResponseWriter, g viewGrant) {
 	token, err := a.secret()
 	if err != nil {
 		safe(w, 503, "authentication_required")
@@ -296,12 +314,18 @@ func (a *Auth) mintViewHandoff(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	a.pruneViewSessions()
+	g.until = a.now().Add(viewGrantLifetime)
+	if !a.viewSessionValidLocked(g) {
+		a.mu.Unlock()
+		safe(w, 404, "view_not_found")
+		return
+	}
 	if a.viewGrants == nil {
 		a.viewGrants = map[string]viewGrant{}
 	}
 	outstanding := 0
-	for _, g := range a.viewGrants {
-		if g.parent == key {
+	for _, existing := range a.viewGrants {
+		if existing.parent == g.parent {
 			outstanding++
 		}
 	}
@@ -310,9 +334,9 @@ func (a *Auth) mintViewHandoff(w http.ResponseWriter, r *http.Request) {
 		safe(w, 429, "view_handoff_limited")
 		return
 	}
-	a.viewGrants[editorKey("view-grant", token)] = viewGrant{parent: key, parentID: s.id, identity: s.identity, accessEmail: s.accessEmail, viewID: id, entry: entry, until: a.now().Add(viewGrantLifetime)}
+	a.viewGrants[editorKey("view-grant", token)] = g
 	a.mu.Unlock()
-	writeJSON(w, map[string]any{"schema_version": 1, "url": a.viewOrigin(s.identity, id) + viewHandoffRoute + "?token=" + token})
+	writeJSON(w, map[string]any{"schema_version": 1, "url": a.viewSessionOrigin(g) + viewHandoffRoute + "?token=" + token})
 }
 
 // viewList is the app origin's list of the person's views, one page at a
@@ -480,6 +504,10 @@ func (a *Auth) viewServe(w http.ResponseWriter, r *http.Request) {
 		viewFailure(w, r, 401, viewSessionEnded)
 		return
 	}
+	if v.shareID != "" {
+		a.internalViewServe(w, r, v)
+		return
+	}
 	a.viewRelay(w, r, v.identity, v.viewID, v.entry, "", nil, nil, "user", v.identity.Username)
 }
 
@@ -501,7 +529,7 @@ func (a *Auth) redeemViewHandoff(w http.ResponseWriter, r *http.Request) {
 	g, ok := a.viewGrants[gk]
 	// Single use: the grant is consumed whatever happens next.
 	delete(a.viewGrants, gk)
-	if !ok || "https://"+r.Host != a.viewOrigin(g.identity, g.viewID) || subtle.ConstantTimeCompare([]byte(g.accessEmail), []byte(accessEmail(r))) != 1 {
+	if !ok || "https://"+r.Host != a.viewSessionOrigin(g) || subtle.ConstantTimeCompare([]byte(g.accessEmail), []byte(accessEmail(r))) != 1 {
 		a.mu.Unlock()
 		viewFailure(w, r, 401, viewHandoffExpired)
 		return
@@ -530,7 +558,8 @@ func (a *Auth) redeemViewHandoff(w http.ResponseWriter, r *http.Request) {
 		viewFailure(w, r, 503, viewUnavailable)
 		return
 	}
-	a.views[editorKey("view-session", secret)] = viewSession{parent: g.parent, parentID: g.parentID, identity: g.identity, accessEmail: g.accessEmail, viewID: g.viewID, entry: g.entry, until: a.now().Add(viewSessionLifetime)}
+	g.until = a.now().Add(viewSessionLifetime)
+	a.views[editorKey("view-session", secret)] = g
 	a.mu.Unlock()
 	if a.log != nil {
 		a.log.Info("view_session", "outcome", "accepted", "reason", "handoff", "user", g.identity.Username)
@@ -577,7 +606,7 @@ func (a *Auth) viewAuthenticated(r *http.Request) (viewSession, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	v, ok := a.views[editorKey("view-session", value)]
-	if !ok || "https://"+r.Host != a.viewOrigin(v.identity, v.viewID) || !a.now().Before(v.until) || !a.viewParentValid(v.parent, v.parentID, v.identity) || v.accessEmail != accessEmail(r) {
+	if !ok || "https://"+r.Host != a.viewSessionOrigin(v) || !a.viewSessionValidLocked(v) || v.accessEmail != accessEmail(r) {
 		return viewSession{}, false
 	}
 	return v, true

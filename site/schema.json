@@ -371,6 +371,10 @@
           "maxLength": 210,
           "description": "Agent HTML views (ADR 0032): one * in the first DNS label, replaced with a 52-character view label; must not match the application origin or overlap the editor origin. Absent offers no views."
         },
+        "internal_sharing": {
+          "enum": ["off", "named", "server"],
+          "description": "Authenticated sharing within the server, independent of public links; absent is off. Named sharing is available in both named and server mode."
+        },
         "link_max_days": {
           "type": "integer",
           "minimum": 1,

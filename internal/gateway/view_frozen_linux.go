@@ -21,6 +21,10 @@ func (v viewAddress) publicationRef() publication.Ref {
 	return publication.Ref{Key: v.publicationKey(), Digest: v.Frozen}
 }
 
+func (v viewAddress) internalPublicationRef() publication.Ref {
+	return publication.Ref{Key: v.publicationKey(), Digest: v.InternalFrozen}
+}
+
 func (a *Auth) publications() *publication.Store {
 	a.publicationOnce.Do(func() {
 		dir := ""
@@ -51,6 +55,9 @@ func (a *Auth) pruneFrozenLocked() {
 	for _, v := range a.viewAddresses {
 		if v.Frozen != "" {
 			refs = append(refs, v.publicationRef())
+		}
+		if v.InternalFrozen != "" {
+			refs = append(refs, v.internalPublicationRef())
 		}
 	}
 	a.publications().PruneLocked(refs)

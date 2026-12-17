@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "named": true,
+  "owned": [
+    {
+      "address_id": "aabcdefghijklmnopqrstuvwxyz",
+      "item_id": "vabcdefghijklmnopqrstuvwxyz",
+      "revision": "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+      "recipients": [
+        { "subject": "github:101", "display_name": "Example Reader", "login": "example-reader", "removed": false }
+      ]
+    }
+  ],
+  "received": [
+    { "id": "azzzzzzzzzzzzzzzzzzzzzzzzzz", "title": "Example files", "owner": "Example Owner", "kind": "files" }
+  ]
+}
