@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:2026-11-24/oidc-sign-in
 lane: sign-in
 lane_seq: 2
-preparation: pending
+preparation: ready
 blocked_by: ['@local-sign-in']
 ---
 
@@ -103,6 +103,10 @@ Jari 29.11.2026 (2): do not start with an ADR or a formal split into many issues
 ### 2026-12-17T12:14:31Z · @jari
 
 (via conductor) Identity is issuer + sub for every provider, Microsoft Entra included; no tid+oid special case. If the Entra sign-in app is ever re-registered and sub values change, the email linking decided earlier reconnects people to their existing accounts on their next sign-in. This supersedes the 17.12. tid+oid proposal.
+
+### 2026-12-17T12:42:58Z · @jari
+
+(via conductor) Implementation approved 17.12.2026, and registering an Entra test sign-in app in the maintainer's own tenant for the live test. local-sign-in's code is on main; its remaining device acceptance does not block OIDC.
 
 ## Comments
 

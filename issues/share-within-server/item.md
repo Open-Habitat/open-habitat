@@ -5,7 +5,7 @@ type: feature
 reporter: jari
 status: open
 priority: normal
-preparation: pending
+preparation: ready
 lane: share-within-server
 ---
 
@@ -78,3 +78,7 @@ Round 4 ready in design-system/prototypes/rounds/2026-12-17-sisainen-jako-4-q7m2
 ### 2026-12-17T12:03:06Z · @jari
 
 (via conductor) Round 4: riff 1 Sirut for the second step (chips in the name field over a ticked list). No recent or frequent groupings (Jaat usein, viimeaikaiset) for now: the list is just the people on the server. Next action, implementation of the chosen design, awaits agreement.
+
+### 2026-12-17T12:42:58Z · @jari
+
+(via conductor) Implementation of the chosen design (round 4, Sirut, no recent/frequent groups) approved 17.12.2026, as a default-off experiment.
