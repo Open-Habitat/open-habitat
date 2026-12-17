@@ -196,12 +196,14 @@
   visibility: hidden;
 }
 .ah-offer:hover > .ah-offer-acts,
-.ah-offer:focus-within > .ah-offer-acts {
+.ah-offer:focus-within > .ah-offer-acts,
+.ah-offer:has([data-sharing-open]) > .ah-offer-acts {
   opacity: 1;
   visibility: visible;
 }
 .ah-offer:hover > .ah-offer-chev,
-.ah-offer:focus-within > .ah-offer-chev {
+.ah-offer:focus-within > .ah-offer-chev,
+.ah-offer:has([data-sharing-open]) > .ah-offer-chev {
   visibility: hidden;
 }
 /* On a touch screen the icons are always there, as the card's last row at

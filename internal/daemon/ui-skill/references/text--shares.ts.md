@@ -7,11 +7,12 @@ import { catalog, formatNumber, plural } from "../i18n";
 
 const fi = {
   title: "Tuotokset",
-  summary: (pub: number, own: number, past: number) =>
-    `${formatNumber(pub)} ${plural("fi", pub, { one: "julkinen", other: "julkista" })}, ${formatNumber(own)} vain sinulle, ${formatNumber(past)} ${plural("fi", past, { one: "päättynyt tai poistettu", other: "päättynyttä tai poistettua" })}`,
+  summary: (pub: number, own: number, past: number, named: number) =>
+    `${formatNumber(pub)} ${plural("fi", pub, { one: "julkinen", other: "julkista" })}, ${named ? `${formatNumber(named)} jaettu valituille, ` : ""}${formatNumber(own)} vain sinulle, ${formatNumber(past)} ${plural("fi", past, { one: "päättynyt tai poistettu", other: "päättynyttä tai poistettua" })}`,
   filters: {
     all: "Kaikki",
     public: "Julkiset",
+    named: "Valitut henkilöt",
     private: "Vain sinä",
     past: "Päättyneet",
   },
@@ -35,11 +36,12 @@ const fi = {
 };
 export const sharesText = catalog(fi, {
   title: "Outputs",
-  summary: (pub: number, own: number, past: number) =>
-    `${formatNumber(pub)} public, ${formatNumber(own)} only for you, ${formatNumber(past)} expired or removed`,
+  summary: (pub: number, own: number, past: number, named: number) =>
+    `${formatNumber(pub)} public, ${named ? `${formatNumber(named)} shared with selected people, ` : ""}${formatNumber(own)} only for you, ${formatNumber(past)} expired or removed`,
   filters: {
     all: "All",
     public: "Public",
+    named: "Selected people",
     private: "Only you",
     past: "Expired",
   },

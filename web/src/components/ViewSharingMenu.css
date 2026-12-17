@@ -1,0 +1,138 @@
+.ah-share-level-popover.ah-choice-popover {
+  width: min(390px, calc(100vw - 24px));
+  height: var(--sharing-height);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+.ah-share-level-dialog {
+  height: 100%;
+  outline: none;
+}
+.ah-share-level-body {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-s2);
+  height: 100%;
+  padding: var(--ah-s3);
+}
+.ah-share-level-dialog h2,
+.ah-share-level-dialog p {
+  margin: 0;
+}
+.ah-share-level-dialog h2 {
+  font-size: var(--ah-size-body);
+}
+.ah-share-level-dialog p,
+.ah-share-level-dialog small,
+.ah-share-step-footer > span {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.ah-share-levels {
+  display: grid;
+  gap: var(--ah-s1);
+}
+.ah-share-levels > .ah-button {
+  justify-content: flex-start;
+  width: 100%;
+}
+.ah-share-levels > .ah-button > :is(span, small):last-child {
+  margin-inline-start: auto;
+}
+.ah-share-level-note {
+  margin-block-start: auto;
+}
+.ah-share-step-head,
+.ah-share-step-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+.ah-share-step-footer {
+  flex-wrap: wrap;
+  margin-block-start: auto;
+}
+.ah-share-step-footer > span {
+  flex: 1 1 8em;
+}
+.ah-share-chip-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s1);
+  padding: var(--ah-s1);
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-lg);
+  max-height: 7em;
+  overflow: auto;
+}
+.ah-share-chip-field:focus-within {
+  outline: 2px solid var(--ah-accent);
+  outline-offset: 1px;
+}
+.ah-share-chip-field > input {
+  flex: 1 1 8em;
+  min-width: 0;
+  padding: var(--ah-s1);
+  color: var(--ah-ink);
+  background: transparent;
+  border: 0;
+  outline: none;
+  font: inherit;
+}
+.ah-share-chip-field .ah-share-person-chip {
+  background: var(--ah-accent-soft);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ah-share-people {
+  flex: 1 1 4em;
+  min-height: 0;
+  overflow: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ah-share-people li > label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ah-s2);
+  min-height: 38px;
+  padding: var(--ah-s1) var(--ah-s2);
+  border-radius: var(--ah-r-lg);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ah-share-people label small {
+  display: block;
+}
+.ah-share-people [data-removed] > span:nth-child(2) > span {
+  text-decoration: line-through;
+}
+.ah-share-people li:is(:hover, :focus-within, [data-active]) > label {
+  background: var(--ah-accent-soft);
+}
+.ah-share-people input {
+  accent-color: var(--ah-accent);
+}
+.ah-offer-sharing-facts {
+  display: block;
+  margin: var(--ah-s1) 0 0;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+  overflow-wrap: anywhere;
+}
+.ah-offer-seen-count {
+  margin-inline-start: var(--ah-s1);
+}
+@media (max-width: 760px) {
+  .ah-share-level-popover.ah-choice-popover {
+    width: auto;
+    height: min(520px, 70dvh);
+  }
+  .ah-share-people li > label {
+    min-height: 44px;
+  }
+}

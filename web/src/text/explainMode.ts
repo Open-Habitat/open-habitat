@@ -1458,6 +1458,30 @@ const fi = {
       know: "Luonnos säilyy. Mitään ei lähetetä ennen kuin lähetät viestin.",
       try: "Lisää lainaus",
     },
+    V54: {
+      name: "Kuka näkee tämän?",
+      lead: "Lukko tarkoittaa vain sinua, henkilöt valittuja vastaanottajia ja maapallo julkista linkkiä.",
+      know: "Valikosta voit muuttaa, kuka voi avata tämän version.",
+    },
+    V55: {
+      name: "Jaa tai tallenna",
+      lead: "Ottaa henkilölistan muutokset käyttöön. Poistettu henkilö ei voi enää avata tuotosta.",
+      try: "Tallenna valinnat",
+    },
+    V56: {
+      name: "Vain sinä",
+      lead: "Peruu tämän tuotoksen jaot ja sulkee julkisen linkin, jos se on käytössä.",
+      try: "Peru jaot",
+    },
+    V57: {
+      name: "Jaettu sinulle",
+      lead: "Avaa version, jonka toinen palvelimen käyttäjä jakoi sinulle.",
+    },
+    V58: {
+      name: "Julkinen linkki",
+      lead: "Julkaisee tuotoksen. Linkin saanut voi avata sen kirjautumatta.",
+      try: "Julkaise",
+    },
     V40: {
       name: "Salli",
       lead: "Antaa agentin tehdä kysytyn toimen.",
@@ -4323,6 +4347,30 @@ export const explainModeText = catalog(
         lead: "Quotes the view or file by name in the message field, so the agent knows what you're replying to.",
         know: "Keeps your draft. Nothing is sent until you send the message.",
         try: "Add quote",
+      },
+      V54: {
+        name: "Who can see this?",
+        lead: "The lock means only you, the people mean selected recipients, and the globe means a public link.",
+        know: "Use the menu to change who can open this version.",
+      },
+      V55: {
+        name: "Share or save",
+        lead: "Applies the changes to the people list. People you remove can no longer open the output.",
+        try: "Save your choices",
+      },
+      V56: {
+        name: "Only you",
+        lead: "Withdraws this output’s shares and turns off its public link if it has one.",
+        try: "Withdraw shares",
+      },
+      V57: {
+        name: "Shared with you",
+        lead: "Opens the version another person on this server shared with you.",
+      },
+      V58: {
+        name: "Public link",
+        lead: "Publishes the output. Anyone with the link can open it without signing in.",
+        try: "Publish",
       },
       V40: {
         name: "Allow",

@@ -19,6 +19,7 @@ import { CopyButton } from "../components/ViewLink";
 import { type ViewSummary, viewFacts } from "../components/ViewOffer";
 import { ViewFrame } from "../components/ViewPanel";
 import { formatDate, formatNumber, useText } from "../i18n";
+import { internalSharesText } from "../text/internalShares";
 import { sharesText } from "../text/shares";
 import { viewLinksText } from "../text/viewLinks";
 import { agentTitle } from "./agentTitle";
@@ -29,7 +30,9 @@ import {
   useFileOffer,
   useFileOffers,
 } from "./fileOffers";
+import { useItemSharing, useReceivedShares } from "./internalShares";
 import { usePlaceNavigation, usePlaceSearchParams } from "./placeNavigation";
+import { OpenReceivedShare, ReceivedShareRows } from "./ReceivedShare";
 import {
   groupShares,
   outputCreated,
@@ -183,19 +186,29 @@ export function SharesPage({
   });
   const groups = groupShares(shownAddresses, items, snapshot);
   const rows = groups.flatMap((g) => g.rows);
-  const counts = { all: rows.length, public: 0, private: 0, past: 0 };
-  for (const row of rows) counts[shareCategory(row)]++;
+  const shareList = useReceivedShares()?.list;
+  const named = new Set(
+    shareList?.named
+      ? shareList.owned
+          .filter((s) => s.recipients.some((p) => !p.removed))
+          .map((s) => s.item_id)
+      : [],
+  );
+  const category = (s: Share) => shareCategory(s, named.has(outputItemID(s)));
+  const counts = { all: rows.length, public: 0, named: 0, private: 0, past: 0 };
+  for (const row of rows) counts[category(row)]++;
   const rawFilter = params.get("filter");
   const filter =
-    rawFilter === "public" || rawFilter === "private" || rawFilter === "past"
+    rawFilter === "public" ||
+    rawFilter === "private" ||
+    rawFilter === "past" ||
+    (rawFilter === "named" && counts.named > 0)
       ? rawFilter
       : "all";
   const filtered = groups
     .map((g) => ({
       ...g,
-      rows: g.rows.filter(
-        (s) => filter === "all" || shareCategory(s) === filter,
-      ),
+      rows: g.rows.filter((s) => filter === "all" || category(s) === filter),
     }))
     .filter((g) => g.rows.length);
   const selected = params.get("share")
@@ -212,15 +225,28 @@ export function SharesPage({
     failed ||
     links === "unavailable" ||
     offers.some((o) => o.state === "unavailable");
+  const receivedId = params.get("received");
   return (
     <section className="sh-page" data-testid="shares-page">
       <PlaceHeader title={t.title} onClose={() => navigatePlace("/shares")}>
         {!loading && !unavailable ? (
-          <p>{t.summary(counts.public, counts.private, counts.past)}</p>
+          <p>
+            {t.summary(
+              counts.public,
+              counts.private,
+              counts.past,
+              counts.named,
+            )}
+          </p>
         ) : null}
       </PlaceHeader>
-      {loading ? (
-        <p role="status">{t.loading}</p>
+      {receivedId ? (
+        <OpenReceivedShare id={receivedId} onClose={() => setParams({})} />
+      ) : loading ? (
+        <>
+          <ReceivedShareRows onOpen={(id) => setParams({ received: id })} />
+          <p role="status">{t.loading}</p>
+        </>
       ) : unavailable && (!views || links === "unavailable") ? (
         <div role="alert">
           <p>{t.failed}</p>
@@ -231,6 +257,7 @@ export function SharesPage({
       ) : (
         <div className="sh-layout" data-detail={explicit || undefined}>
           <div className="sh-list">
+            <ReceivedShareRows onOpen={(id) => setParams({ received: id })} />
             {unavailable ? (
               <div role="alert">
                 <p>{t.failed}</p>
@@ -250,14 +277,14 @@ export function SharesPage({
                 data-testid="shares-filter"
                 label={t.title}
                 value={filter}
-                options={(
-                  Object.keys(t.filters) as (keyof typeof t.filters)[]
-                ).map((id) => ({
-                  id,
-                  label: narrow
-                    ? t.filters[id]
-                    : `${t.filters[id]} ${formatNumber(counts[id])}`,
-                }))}
+                options={(Object.keys(t.filters) as (keyof typeof t.filters)[])
+                  .filter((id) => id !== "named" || counts.named > 0)
+                  .map((id) => ({
+                    id,
+                    label: narrow
+                      ? t.filters[id]
+                      : `${t.filters[id]} ${formatNumber(counts[id])}`,
+                  }))}
                 onChange={(value) =>
                   setParams(value === "all" ? {} : { filter: value })
                 }
@@ -425,7 +452,14 @@ function ShareState({ share }: { share: Share }) {
   const t = useText(sharesText);
   const l = useText(viewLinksText);
   const unknown = useViewLinksUnknown();
-  const category = shareCategory(share);
+  const internal = useText(internalSharesText);
+  const current = useReceivedShares()?.list;
+  const count = current?.named
+    ? (current.owned
+        .find((s) => s.item_id === outputItemID(share))
+        ?.recipients.filter((p) => !p.removed).length ?? 0)
+    : 0;
+  const category = shareCategory(share, count > 0);
   const links = useViewLinks();
   const sharing = !!links && typeof links === "object" && links.maxDays > 0;
   return (
@@ -438,7 +472,9 @@ function ShareState({ share }: { share: Share }) {
               ? "globe"
               : category === "past"
                 ? "clock"
-                : "lock"
+                : category === "named"
+                  ? "users"
+                  : "lock"
         }
       />
       {unknown
@@ -451,7 +487,9 @@ function ShareState({ share }: { share: Share }) {
               )
             : category === "past"
               ? t.ended(formatExpiry(share.address?.public_until ?? ""))
-              : l.isPrivate}
+              : category === "named"
+                ? internal.namedCount(count)
+                : l.isPrivate}
     </span>
   );
 }
@@ -469,6 +507,7 @@ function ShareDetail({
   const t = useText(sharesText);
   const l = useText(viewLinksText);
   const id = outputItemID(share);
+  const internal = useItemSharing(id);
   const mark = useViewAddressMark(id);
   const unknown = useViewLinksUnknown();
   const [error, setError] = useState("");
@@ -533,11 +572,15 @@ function ShareDetail({
           <OfferActions
             label={outputTitle(share)}
             publish={
-              share.item && maxDays > 0
+              share.item && (maxDays > 0 || internal)
                 ? {
-                    public: pub,
-                    until: pub ? share.address?.public_until : undefined,
+                    public: pub && maxDays > 0,
+                    until:
+                      pub && maxDays > 0
+                        ? share.address?.public_until
+                        : undefined,
                     maxDays,
+                    sharing: internal,
                     pending: mark === "busy" || !csrf,
                     unknown: unknown || mark === "uncertain",
                     onPublic: (on) => {

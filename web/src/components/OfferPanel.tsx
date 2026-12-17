@@ -37,7 +37,7 @@ import {
 } from "./FileOffer";
 import { Icon } from "./Icon";
 import { isImeKey } from "./ime";
-import { OfferActions, OfferSeen } from "./OfferCard";
+import { activeShareNames, OfferActions, OfferSeen } from "./OfferCard";
 import type { ViewVisibility } from "./ViewOffer";
 import { ViewFrame, ViewHeader } from "./ViewPanel";
 
@@ -373,7 +373,15 @@ export function OfferPanel({
               factSeparator(),
             )}
             {factSeparator()}
-            <OfferSeen words until={shown ? visibility?.until : undefined} />
+            <OfferSeen
+              words
+              until={shown ? visibility?.until : undefined}
+              named={
+                visibility?.sharing?.available
+                  ? activeShareNames(visibility.sharing).length
+                  : 0
+              }
+            />
             {problem ? (
               <span role="status">
                 {factSeparator()}

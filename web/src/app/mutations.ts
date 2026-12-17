@@ -127,6 +127,7 @@ export const mutationClasses = {
   "browser.closeWindow": "confirmed",
   "view.handoff": "confirmed",
   "view.address": "confirmed",
+  "view.share": "confirmed",
   "server.view_address": "confirmed",
   "speech.key": "confirmed",
   "speech.session": "confirmed",

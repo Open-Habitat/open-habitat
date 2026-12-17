@@ -789,6 +789,12 @@ export const settingsSections = [
         desc: "Viestisi voi kertoa agentille, monenko viime vastauksen loppu näkyi tässä välilehdessä.",
       },
       {
+        id: "internal-sharing",
+        label: "Jakaminen palvelimen sisällä",
+        kw: ["tuotokset", "jako", "valitut henkilöt", "outputs", "sharing"],
+        desc: "Jaa tuotos valitsemillesi palvelimen käyttäjille.",
+      },
+      {
         id: "server-update-bell",
         label: "Palvelimen uudet julkaisut",
         kw: [

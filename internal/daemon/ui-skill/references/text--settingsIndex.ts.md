@@ -374,6 +374,14 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Microsoft folder on the server",
         desc: "Keep one OneDrive or SharePoint folder on the server.",
       },
+      "reply-display-hint": {
+        label: "Show the agent which reply endings appeared",
+        desc: "Your message can tell the agent how many recent reply endings were visible in this tab.",
+      },
+      "internal-sharing": {
+        label: "Sharing within the server",
+        desc: "Share an output with selected people on the server.",
+      },
       "server-update-bell": {
         label: "New server releases",
         desc: "Get a notice when a newer Open Habitat release is found.",

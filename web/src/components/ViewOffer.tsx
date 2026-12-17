@@ -1,5 +1,6 @@
 import "./ViewPanel.css";
 import type { ReactNode, Ref } from "react";
+import type { ItemSharing } from "../app/internalShares";
 import { viewZipURL } from "../app/views";
 import { formatDate, formatNumber, liveText } from "../i18n";
 import { fileOfferText } from "../text/fileOffer";
@@ -43,6 +44,7 @@ export type ViewVisibility = {
   /** The stable address Kopioi linkki copies, while public. */
   url?: string;
   maxDays: number;
+  sharing?: ItemSharing;
   /** A write is on its way, or its outcome or the list is not known. */
   pending?: boolean;
   unknown?: boolean;
@@ -133,6 +135,7 @@ export function ViewOfferCard({
       title={view.title}
       facts={viewFacts(view)}
       until={shown ? visibility?.until : undefined}
+      sharing={visibility?.sharing}
       open={open}
       onToggle={onToggle}
       hitRef={hitRef}

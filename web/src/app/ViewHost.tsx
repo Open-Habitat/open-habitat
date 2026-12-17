@@ -27,7 +27,11 @@ import {
 import { GuidePanel } from "../components/GuidePanel";
 import { Icon } from "../components/Icon";
 import { isImeKey } from "../components/ime";
-import { OfferActions, OfferSeen } from "../components/OfferCard";
+import {
+  activeShareNames,
+  OfferActions,
+  OfferSeen,
+} from "../components/OfferCard";
 import { OfferPanel } from "../components/OfferPanel";
 import { OfferReplyButton } from "../components/ReplyQuote";
 import {
@@ -69,6 +73,7 @@ import {
   setGuide,
   useGuide,
 } from "./goalGuide";
+import { useItemSharing } from "./internalShares";
 import { offerReplyActive, useOfferReply } from "./offerReply";
 import {
   type PanelSelection,
@@ -259,13 +264,15 @@ function useItemVisibility(
   const unknownList = useViewLinksUnknown();
   const mark = useViewAddressMark(id);
   const address = addressOf(links, id);
-  const shown = !!address && isPublic(address);
-  return controls?.maxDays
+  const sharing = useItemSharing(id);
+  const shown = !!controls?.maxDays && !!address && isPublic(address);
+  return controls && (controls.maxDays || sharing)
     ? {
         public: shown,
         until: shown ? address?.public_until : undefined,
         url: shown ? address?.share_url : undefined,
-        maxDays: controls.maxDays,
+        maxDays: controls.maxDays ?? 0,
+        sharing,
         pending: mark === "busy",
         unknown: mark === "uncertain" || unknownList,
         onPublic: (on) => controls.setPublic(id, on),
@@ -1375,7 +1382,15 @@ function OpenedViewPanel({
         <>
           {viewFacts(opened.view).join(factSeparator())}
           {factSeparator()}
-          <OfferSeen words until={shown ? visibility?.until : undefined} />
+          <OfferSeen
+            words
+            until={shown ? visibility?.until : undefined}
+            named={
+              visibility?.sharing?.available
+                ? activeShareNames(visibility.sharing).length
+                : 0
+            }
+          />
         </>
       }
       src={opened.src}

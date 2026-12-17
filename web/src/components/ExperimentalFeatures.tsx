@@ -50,7 +50,8 @@ function Picture({ id, on }: { id: string; on: boolean }) {
     id === "iprally-connect" ||
     id === "agent-titles" ||
     id === "reply-display-hint" ||
-    id === "subscription-usage"
+    id === "subscription-usage" ||
+    id === "internal-sharing"
   )
     body = (
       <>

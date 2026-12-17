@@ -62,7 +62,6 @@ import { AdminConfirmation } from "./AdminConfirmation";
 import { AgentResourcesPage } from "./AgentResourcesPage";
 import { AISignInProvider } from "./AISignIn";
 import {
-  AccountPreferencesProvider,
   chooseQuietSort,
   chooseQuietWorkspace,
   chooseSectionWorkspace,
@@ -158,6 +157,7 @@ import {
   turnMarkKey,
   visibilityKey,
 } from "./hostOverlay";
+import { AccountWithSharingProvider } from "./internalShares";
 import { SiteLoginCard } from "./LocalSignIn";
 import { useLanding } from "./landing";
 import { type LandingFailure, useLandingRetry } from "./landingRetry";
@@ -4007,7 +4007,7 @@ export function App() {
     return w ? (w.display_name ?? w.name) : undefined;
   };
   return (
-    <AccountPreferencesProvider identity={identity} csrf={csrf}>
+    <AccountWithSharingProvider identity={identity} csrf={csrf}>
       <WorkspaceNames.Provider value={workspaceNameOf}>
         <PiModelsProvider key={identity} enabled={!!identity}>
           <AISignInProvider
@@ -4462,6 +4462,6 @@ export function App() {
           </AISignInProvider>
         </PiModelsProvider>
       </WorkspaceNames.Provider>
-    </AccountPreferencesProvider>
+    </AccountWithSharingProvider>
   );
 }

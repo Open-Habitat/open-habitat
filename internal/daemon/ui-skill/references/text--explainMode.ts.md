@@ -1457,6 +1457,36 @@ const fi = {
       name: "Edellinen keskustelu",
       lead: "Avaa keskustelun, jossa agentti kirjoitti tämän jatkon aloitusviestin.",
     },
+    V53: {
+      name: "Vastaa",
+      lead: "Lisää näkymän tai tiedoston nimen lainaukseksi viestikenttään, jotta agentti tietää, mihin vastaat.",
+      know: "Luonnos säilyy. Mitään ei lähetetä ennen kuin lähetät viestin.",
+      try: "Lisää lainaus",
+    },
+    V54: {
+      name: "Kuka näkee tämän?",
+      lead: "Lukko tarkoittaa vain sinua, henkilöt valittuja vastaanottajia ja maapallo julkista linkkiä.",
+      know: "Valikosta voit muuttaa, kuka voi avata tämän version.",
+    },
+    V55: {
+      name: "Jaa tai tallenna",
+      lead: "Ottaa henkilölistan muutokset käyttöön. Poistettu henkilö ei voi enää avata tuotosta.",
+      try: "Tallenna valinnat",
+    },
+    V56: {
+      name: "Vain sinä",
+      lead: "Peruu tämän tuotoksen jaot ja sulkee julkisen linkin, jos se on käytössä.",
+      try: "Peru jaot",
+    },
+    V57: {
+      name: "Jaettu sinulle",
+      lead: "Avaa version, jonka toinen palvelimen käyttäjä jakoi sinulle.",
+    },
+    V58: {
+      name: "Julkinen linkki",
+      lead: "Julkaisee tuotoksen. Linkin saanut voi avata sen kirjautumatta.",
+      try: "Julkaise",
+    },
     V40: {
       name: "Salli",
       lead: "Antaa agentin tehdä kysytyn toimen.",
@@ -1859,6 +1889,27 @@ const fi = {
       name: "Keskustelu",
       lead: "Tuo keskustelun näkyviin sulkematta paneelin sisältöä.",
       try: "Näytä keskustelu",
+    },
+    P21: {
+      name: "Avoimet kysymykset",
+      lead: "Näet montako asiaa tässä keskustelussa odottaa vastaustasi.",
+      know: "Jos Pi ei voi jatkaa ilman vastausta, rivi näyttää myös pysäyttäneen kysymyksen.",
+    },
+    P22: {
+      name: "Avoimet kysymykset",
+      lead: "Katso tämän keskustelun kysymykset, joihin ei ole vielä vastattu.",
+      know: "Takaisin palauttaa sen, mikä paneelissa oli ennen kysymyksiä.",
+    },
+    P23: {
+      name: "Vastaa",
+      lead: "Lainaa kysymyksen viestikenttään. Kirjoita vastauksesi ja lähetä se.",
+      know: "Lähetetty vastaus poistaa kysymyksen avoimista. Muut kysymykset jäävät näkyviin.",
+      try: "Lainaa kysymys",
+    },
+    P24: {
+      name: "Siirry kysymykseen",
+      lead: "Vie kysymykseen, jonka kohdalla voit jatkaa vastaamista.",
+      try: "Siirry kysymykseen",
     },
     R01: {
       name: "Pääte",
@@ -2441,7 +2492,7 @@ const fi = {
     UA02: {
       name: "Poista…",
       lead: "Kysyy, poistetaanko vain pääsy vai henkilö kokonaan. Oletus on vain pääsy.",
-      know: "Vain pääsy: henkilö ei voi kirjautua, mutta Unix-tili ja tiedostot jäävät ja pääsyn voi palauttaa. Henkilö kokonaan: palvelut ja linkit loppuvat ja kotihakemisto poistetaan, 14 päivän päästä tai heti, kun tunnus on kirjoitettu.",
+      know: "Vain pääsy: henkilö ei voi kirjautua, Unix-tili lukitaan (SSH ja taustatyöt päättyvät, ellet jätä tiliä käyttöön), tiedostot jäävät ja pääsyn voi palauttaa. Henkilö kokonaan: palvelut ja linkit loppuvat ja kotihakemisto poistetaan, 14 päivän päästä tai heti, kun tunnus on kirjoitettu.",
     },
     MP01: {
       name: "Keskustelun ihmiset",
@@ -4296,6 +4347,36 @@ export const explainModeText = catalog(
         name: "Previous conversation",
         lead: "Opens the conversation where the agent wrote this opening message.",
       },
+      V53: {
+        name: "Reply",
+        lead: "Quotes the view or file by name in the message field, so the agent knows what you're replying to.",
+        know: "Keeps your draft. Nothing is sent until you send the message.",
+        try: "Add quote",
+      },
+      V54: {
+        name: "Who can see this?",
+        lead: "The lock means only you, the people mean selected recipients, and the globe means a public link.",
+        know: "Use the menu to change who can open this version.",
+      },
+      V55: {
+        name: "Share or save",
+        lead: "Applies the changes to the people list. People you remove can no longer open the output.",
+        try: "Save your choices",
+      },
+      V56: {
+        name: "Only you",
+        lead: "Withdraws this output’s shares and turns off its public link if it has one.",
+        try: "Withdraw shares",
+      },
+      V57: {
+        name: "Shared with you",
+        lead: "Opens the version another person on this server shared with you.",
+      },
+      V58: {
+        name: "Public link",
+        lead: "Publishes the output. Anyone with the link can open it without signing in.",
+        try: "Publish",
+      },
       V40: {
         name: "Allow",
         lead: "Lets the agent take the action it asked about.",
@@ -4698,6 +4779,27 @@ export const explainModeText = catalog(
         name: "Conversation",
         lead: "Shows the conversation without closing the panel's content.",
         try: "Show conversation",
+      },
+      P21: {
+        name: "Open questions",
+        lead: "See how many questions in this conversation are waiting for you.",
+        know: "If Pi cannot continue without an answer, the row also shows the question holding it up.",
+      },
+      P22: {
+        name: "Open questions",
+        lead: "See which questions in this conversation still need an answer.",
+        know: "Back returns to what was in the panel before the questions.",
+      },
+      P23: {
+        name: "Reply",
+        lead: "Quote the question in the message field. Write your answer and send it.",
+        know: "Sending your answer clears this question from the list. Other questions stay open.",
+        try: "Quote the question",
+      },
+      P24: {
+        name: "Go to question",
+        lead: "Takes you to the question so you can answer it there.",
+        try: "Go to question",
       },
       R01: {
         name: "Terminal",
@@ -5280,7 +5382,7 @@ export const explainModeText = catalog(
       UA02: {
         name: "Remove…",
         lead: "Asks whether only the access goes or the whole person. The default is only the access.",
-        know: "Only access: the person cannot sign in, but the Unix account and files stay and access can be restored. The whole person: services and links end and the home directory is deleted, in 14 days or now, once the login is typed.",
+        know: "Only access: the person cannot sign in, the Unix account is locked (SSH and background work end unless you keep the account usable), the files stay and access can be restored. The whole person: services and links end and the home directory is deleted, in 14 days or now, once the login is typed.",
       },
       MP01: {
         name: "People in the conversation",

@@ -13,7 +13,8 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "server-update-bell", "landed": true },
     { "id": "microsoft-folder-pin", "landed": true },
     { "id": "reply-display-hint", "landed": true },
-    { "id": "subscription-usage", "landed": true }
+    { "id": "subscription-usage", "landed": true },
+    { "id": "internal-sharing", "landed": true }
   ],
   "fi": {
     "features": {
@@ -32,6 +33,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Vihje auttaa agenttia aloittamaan tuloksesta, joka voi olla sinulle uusi. Näkyminen ei tarkoita, että luit vastauksen tai hyväksyit jotain.",
         "needs": "Vihje välittyy mallipalvelulle viestisi yhteydessä. Claude-tilausyhteydessä vihjettä ei käytetä. Pelkkä lukeminen ei lähetä vihjettä eikä käynnistä agenttia.",
         "caption": "Vihje seuraavan viestin mukana"
+      },
+      "internal-sharing": {
+        "name": "Jakaminen palvelimen sisällä",
+        "desc": "Jaa näkymä tai tiedostot valitsemillesi palvelimen käyttäjille ilman julkista linkkiä.",
+        "where": "Tuotoksen jakovalikossa. Vastaanottaja avaa sen kohdasta Tuotokset › Jaettu sinulle.",
+        "shows": "Vastaanottaja näkee vain jaetun version. Voit perua jaon samasta valikosta.",
+        "needs": "Ylläpitäjän pitää sallia sisäinen jakaminen. Vastaanottajan ei tarvitse kytkeä kokeilua päälle. Kokeilun sammuttaminen ei peru jakoja.",
+        "caption": "Valitut henkilöt"
       },
       "microsoft-folder-pin": {
         "name": "Microsoft-kansio palvelimella",
@@ -130,6 +139,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "The hint helps the agent lead with a result that may be new to you. Display doesn't imply that you read or approved anything.",
         "needs": "The hint goes to the model provider with your message. It isn't used with a Claude subscription connection. Reading alone doesn't send a hint or start the agent.",
         "caption": "Hint with your next message"
+      },
+      "internal-sharing": {
+        "name": "Sharing within the server",
+        "desc": "Share a view or files with selected people on this server without making a public link.",
+        "where": "In the output’s sharing menu. Recipients open it from Outputs › Shared with you.",
+        "shows": "Recipients see only the version you shared. You can withdraw access from the same menu.",
+        "needs": "Your administrator must allow internal sharing. Recipients don’t need to turn on the experiment. Turning it off doesn’t withdraw existing shares.",
+        "caption": "Selected people"
       },
       "microsoft-folder-pin": {
         "name": "Microsoft folder on the server",

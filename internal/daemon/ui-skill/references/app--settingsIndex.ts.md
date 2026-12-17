@@ -788,6 +788,18 @@ export const settingsSections = [
         desc: "Pidä yksi OneDrive- tai SharePoint-kansio palvelimella.",
       },
       {
+        id: "reply-display-hint",
+        label: "Vihje agentille näytetyistä vastauksista",
+        kw: ["vastauksen loppu", "näkyvyys", "reply ending", "reply display"],
+        desc: "Viestisi voi kertoa agentille, monenko viime vastauksen loppu näkyi tässä välilehdessä.",
+      },
+      {
+        id: "internal-sharing",
+        label: "Jakaminen palvelimen sisällä",
+        kw: ["tuotokset", "jako", "valitut henkilöt", "outputs", "sharing"],
+        desc: "Jaa tuotos valitsemillesi palvelimen käyttäjille.",
+      },
+      {
         id: "server-update-bell",
         label: "Palvelimen uudet julkaisut",
         kw: [

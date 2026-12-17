@@ -11,9 +11,11 @@ import {
 } from "react";
 import { Menu, MenuTrigger, Popover } from "react-aria-components";
 import type { FileKind } from "../app/fileOffers";
+import type { ItemSharing } from "../app/internalShares";
 import { daysLabel, defaultExpiry, expiryChoices } from "../app/viewLinks";
 import { liveText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
+import { internalSharesText } from "../text/internalShares";
 import { offerCardText } from "../text/offerCard";
 import { viewLinksText } from "../text/viewLinks";
 import {
@@ -25,6 +27,7 @@ import { Icon, type IconName } from "./Icon";
 import { TooltipLink } from "./QuickTooltip";
 import { CopyButton } from "./ViewLink";
 import { formatUntil, type ViewVisibility } from "./ViewOffer";
+import { ViewSharingMenu } from "./ViewSharingMenu";
 
 // One card for every kind an agent offers (proto-offer-cards-consistent,
 // rounds 1-3: Kortti, Viereen, Kulma). The whole card is one press that opens
@@ -43,6 +46,7 @@ import { formatUntil, type ViewVisibility } from "./ViewOffer";
 
 const txt = liveText(offerCardText);
 const linkTxt = liveText(viewLinksText);
+const shareTxt = liveText(internalSharesText);
 
 /** What a card or a list row shows its mark for. */
 export type OfferKind = "view" | FileKind | "folder";
@@ -102,12 +106,18 @@ export function OfferMark({
 export function OfferSeen({
   until,
   words = false,
+  named = 0,
 }: {
   until?: string;
   words?: boolean;
+  named?: number;
 }) {
-  const label = until ? txt.publicUntil(formatUntil(until)) : txt.onlyYou;
-  const icon = <Icon name={until ? "globe" : "lock"} />;
+  const label = until
+    ? txt.publicUntil(formatUntil(until))
+    : named
+      ? shareTxt.namedCount(named)
+      : txt.onlyYou;
+  const icon = <Icon name={until ? "globe" : named ? "users" : "lock"} />;
   return words ? (
     <span className="ah-offer-seen" data-public={until ? "true" : undefined}>
       {icon}
@@ -122,7 +132,17 @@ export function OfferSeen({
       aria-label={label}
     >
       {icon}
+      {!until && named > 0 && (
+        <span className="ah-offer-seen-count">{named}</span>
+      )}
     </span>
+  );
+}
+
+export function activeShareNames(sharing?: ItemSharing) {
+  return (
+    sharing?.recipients.filter((p) => !p.removed).map((p) => p.display_name) ??
+    []
   );
 }
 
@@ -251,7 +271,15 @@ export function OfferActions({
       role="group"
       aria-label={txt.actions(label)}
     >
-      {publish ? (
+      {publish?.sharing ? (
+        <ViewSharingMenu
+          sharing={publish.sharing}
+          isPublic={shown}
+          publicAvailable={publish.maxDays > 0}
+          disabled={publish.pending || publish.unknown}
+          onPublic={() => publish.onPublic(true)}
+        />
+      ) : publish ? (
         <ControlButton
           size="row"
           variant="quiet"
@@ -523,6 +551,7 @@ export function OfferCard({
   title,
   facts,
   until,
+  sharing,
   open = false,
   onToggle,
   hitRef,
@@ -539,6 +568,7 @@ export function OfferCard({
   facts: string[];
   /** The end of the item's publication while it is public. */
   until?: string;
+  sharing?: ItemSharing;
   /** The item is the one open in the panel. */
   open?: boolean;
   /** Absent: nothing opens (a removed file). */
@@ -559,6 +589,7 @@ export function OfferCard({
   const card = useRef<HTMLElement>(null);
   const hit = useRef<HTMLButtonElement | null>(null);
   const pendingOpen = useRef<number | undefined>(undefined);
+  const names = activeShareNames(sharing);
   const opens = !!onToggle && !inert;
   const hasActs = !!actions && !inert;
   const setHit = useCallback(
@@ -655,10 +686,25 @@ export function OfferCard({
           {inert ? null : (
             <>
               {facts.length ? factSeparator() : null}
-              <OfferSeen until={until} />
+              <OfferSeen
+                until={until}
+                named={sharing?.available ? names.length : 0}
+              />
             </>
           )}
         </span>
+        {!inert && names.length > 0 && (
+          <span
+            className="ah-offer-sharing-facts"
+            data-testid="view-shared-with"
+          >
+            {!sharing?.available
+              ? shareTxt.paused
+              : names.length <= 3
+                ? shareTxt.sharedWith(names.join(", "))
+                : shareTxt.namedCount(names.length)}
+          </span>
+        )}
         {media}
         {status}
       </span>

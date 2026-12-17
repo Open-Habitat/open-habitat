@@ -26,14 +26,16 @@ export const outputTitle = (s: Share) =>
   s.item?.title ?? s.address?.title ?? "";
 export const outputCreated = (s: Share) =>
   s.item?.created_at ?? s.address?.created_at ?? "";
-export function shareCategory(s: Share): "public" | "private" | "past" {
-  return !s.item ||
-    s.address?.state === "expired" ||
-    (s.address?.state === "public" && !isPublic(s.address))
-    ? "past"
-    : s.address && isPublic(s.address)
-      ? "public"
-      : "private";
+export function shareCategory(
+  s: Share,
+  named = false,
+): "public" | "named" | "private" | "past" {
+  if (!s.item) return "past";
+  if (s.address && isPublic(s.address)) return "public";
+  if (named) return "named";
+  if (s.address?.state === "expired" || s.address?.state === "public")
+    return "past";
+  return "private";
 }
 
 /** Native outputs are the inventory; an address is an optional property.
