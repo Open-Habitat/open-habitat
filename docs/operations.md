@@ -226,7 +226,10 @@ approvals and provider authorization can add time.
 ## Download and verify a release
 
 Use this Bash block for both installation and upgrade. On the target, run it
-in a root shell. Choose an exact tag on
+in a root shell. Use curl 8.4.0 or newer (included in Ubuntu 24.04) so the
+download cap also applies when the server does not report a size up front.
+The block limits GitHub release metadata to 4 MiB and each release asset to
+1 GiB, then checks each asset's published size and digest. Choose an exact tag on
 [GitHub Releases](https://github.com/Open-Habitat/open-habitat/releases) and
 confirm any prerelease with the administrator. The default route downloads
 directly from GitHub. If the target cannot reach GitHub, follow
@@ -277,7 +280,10 @@ cd "$stage"
 mkdir assets metadata
 
 https_fetch() {
-  curl -q --proto '=https' --proto-redir '=https' --globoff --fail --silent --show-error --retry 3 "$@"
+  local max_bytes=$1
+  shift
+  curl -q --proto '=https' --proto-redir '=https' --globoff --fail --silent --show-error \
+    --retry 3 --max-filesize "$max_bytes" --remove-on-error "$@"
 }
 release_metadata() {
   local source=$1 file="metadata/$1.json"
@@ -287,7 +293,7 @@ release_metadata() {
     cp -- "$trusted_metadata_dir/$source.json" "$file" ||
       fail "Missing or unreadable trusted metadata for $source"
   else
-    https_fetch --location "https://api.github.com/repos/$repo/releases/tags/$source" -o "$file"
+    https_fetch 4194304 --location "https://api.github.com/repos/$repo/releases/tags/$source" -o "$file"
   fi
   jq -es --arg tag "$source" 'length == 1 and (.[0] |
     .tag_name == $tag and .draft == false and .immutable == true and
@@ -304,12 +310,13 @@ asset() {
 }
 fetch_verified() {
   local source=$1 name=$2 sha=$3 bytes=$4 path="assets/$1/$2" status
+  local max_asset_bytes=1073741824 # 1 GiB; the exact published size is checked below
   mkdir -p "assets/$source"
   if [[ -n $asset_base ]]; then
-    status=$(https_fetch --write-out '%{http_code}' "$asset_base/$source/$name" -o "$path")
+    status=$(https_fetch "$max_asset_bytes" --write-out '%{http_code}' "$asset_base/$source/$name" -o "$path")
     [[ $status == 200 ]] || fail "Expected HTTP 200 without redirects for $source/$name; got $status"
   else
-    https_fetch --location "https://github.com/$repo/releases/download/$source/$name" -o "$path"
+    https_fetch "$max_asset_bytes" --location "https://github.com/$repo/releases/download/$source/$name" -o "$path"
   fi
   [[ $(stat -c %s "$path") == "$bytes" ]] || fail "Size mismatch: $source/$name"
   printf '%s  %s\n' "$sha" "$path" | sha256sum --check
@@ -373,10 +380,10 @@ cannot get authentic release metadata on a connected machine, stop.
    from a trusted checkout. Choose the exact tag, confirm any prerelease,
    and find out the target's architecture and selected profiles. Run the block
    above with those inputs, `stage_only=yes`, and both mirror settings empty.
-   Use Bash with `curl`, `jq` and GNU coreutils; this mode does not need root
-   or unpack or run the product. If the connected machine is a different
-   architecture or doesn't have `dpkg`, replace the `arch` line with
-   `arch=amd64` or `arch=arm64` for the target.
+   Use Bash with curl 8.4.0 or newer, `jq` and GNU coreutils. This mode does
+   not need root or unpack or run the product. If the connected machine is
+   a different architecture or doesn't have `dpkg`, replace the `arch` line
+   with `arch=amd64` or `arch=arm64` for the target.
 2. Upload **only the contents of `assets/`** from the printed staging location
    to the static HTTPS mirror, unchanged and with the tag directories intact.
    For example, a successor's `v1.2.3/release-linux-amd64.json` and product
@@ -2447,17 +2454,13 @@ directories and fetched files where they are. Pi's own
 New agent conversations discover it and the generated personal-data skill;
 existing conversations may need a reload.
 
-With a files or sites grant, the same server also lets agents find files
-by Microsoft Search across every OneDrive, SharePoint site, team and shared
-item the person can open, list one folder, and fetch single files into
-`~/cloud/microsoft-fetched/<account>/`. It offers no file tool that uploads,
-moves, shares or deletes, at any level. This needs no change to the Entra
-application: the profile build rewrites the scope metadata of exactly these
-tools in the pinned server so that it requests the `Files.*.All` and
-`Sites.*.All` permissions the application already holds, and refuses to
-build if the upstream metadata changes. Accounts connected before this
-release are re-registered with the tenant's current grant when the daemon
-next checks them.
+With a files or sites grant, the same server lets agents search OneDrive,
+SharePoint and shared files the person can open, browse folders, and fetch
+single files into `~/cloud/microsoft-fetched/<account>/`. The actual grant
+controls whether the files area also offers write tools; see
+[Microsoft account levels](#microsoft-account-levels). The profile build
+rewrites the pinned server's tool metadata to use the delegated `Files.*.All`
+and `Sites.*.All` scopes and refuses to build if the upstream metadata changes.
 
 If consent is still missing when a person connects, the page shows an
 administrator link plainly. It goes to the tenant's own administrator:
@@ -2470,13 +2473,14 @@ A Conditional Access policy blocking device code is a different failure; an
 administrator must decide whether that flow is allowed. Do not bypass policy.
 
 Each person's daemon runs at most one Microsoft MCP server process, whatever
-the number of conversations and accounts. Pi reaches it through five area
+the number of conversations and accounts. Pi reaches it through area
 entries per account in `~/.pi/agent/mcp.json` (`ms-mail`, `ms-calendar`,
-`ms-contacts`, `ms-files`, `ms-admin`; `ms2-…` for a second account), each
+`ms-contacts`, `ms-files`, `ms-admin`, `ms-teams`, as the grant permits;
+`ms2-…` for a second account), each
 running `open-habitat mcp-relay` from the installation's launch selector, and
 the relays connect to a socket under the person's
 `~/.local/state/open-habitat/mcp/` that only their own Unix user can reach.
-An upgrade rewrites an earlier release's single entry into the five areas at
+An upgrade rewrites an earlier release's single entry into area entries at
 the next check, without a new sign-in. Before an agent deletes, sends or
 shares a calendar through these tools, the person's browser asks them.
 There is nothing to configure.
@@ -2600,14 +2604,29 @@ again. A client that will not let agents read Teams approves the links
 generated with *Pyydä myös Teams-viestien lukuoikeus* unticked: mail and files
 connect, and Teams stays not approved.
 
-The nosend level is the full level without `Mail.Send` and the Teams send
-permissions: mail is read, organised and drafted but never sent, and Teams is
-read only. Graph cannot change a calendar without
-sending invitations to attendees, nor files without the right to create a
-sharing link, so those stay possible at this level. The drafts level sends
-nothing: an event with attendees sends invitations and a file grant can
-create a public sharing link, so only mail is writable. A level section has
-the same two fields as `microsoft`
+The nosend level omits mail and Teams sends, but can still change calendars
+(including events that send invitations) and share files. At drafts, only
+mail is writable. At read, no service is writable.
+
+For Microsoft files, the following assumes the tenant granted the level's
+listed permissions. Graph still enforces the person's access to each item.
+
+| Level | What the `ms-files` tools can do |
+|---|---|
+| `full` | Search, browse and download; upload, create folders, move, rename, copy, delete and share. |
+| `nosend` | Same file access as `full`, including sharing. |
+| `drafts` | Search, browse and download only. |
+| `read` | Search, browse and download only. |
+
+`upload-file-content` replaces the contents of an existing item;
+`create-upload-session` opens a session for a separate upload. The other
+write tools are `create-onedrive-folder`, `move-rename-onedrive-item` and
+`copy-drive-item`. `delete-onedrive-file`, `share-drive-item` and
+`create-drive-item-share-link` require approval in the person's browser
+conversation; calls outside an approval-capable conversation are refused.
+Editing a fetched local copy does not upload the change.
+
+A level section has the same two fields as `microsoft`
 (`admin integrations set --provider microsoft_nosend|microsoft_drafts|microsoft_read`,
 or Microsoft 365's guided setup in Palvelinintegraatiot, which walks the
 levels still missing one application at a time and saves each at its end);
@@ -3069,10 +3088,26 @@ from `/auth/github/start` alone proves neither callback nor sign-in.
 
 ### SSH login into a Habitat account
 
-Every account the broker creates has the shell `/usr/sbin/nologin`, so the
-browser is the only way in. When a person should also reach the same Unix
-user over SSH, for example the owner of a personal installation, name them
-in the site:
+Unless the site declares otherwise, the broker gives each Habitat account
+`/usr/sbin/nologin`. This refuses shell sessions and commands, not SSH
+authentication. On stock Ubuntu 24.04 OpenSSH with `UsePAM yes`, a locked
+password does not prevent public-key authentication. The person or their
+agent can write their own `~/.ssh/authorized_keys`, and `ssh -N` can forward
+ports without starting a shell.
+
+For browser-only access, set an explicit `AllowUsers` allowlist in the
+system's `sshd_config` (or an included drop-in) containing only the Unix
+accounts that should have SSH access. Do not list Habitat accounts unless
+you intend to grant them SSH access. Check the effective rules, including
+existing drop-ins and `Match` blocks: multiple `AllowUsers` directives add
+patterns, so a broad existing entry must also be tightened. Keep your
+current admin session open, run `sshd -t` before reloading, and verify in
+new connections that an allowed operator can still sign in and a Habitat
+account is rejected at authentication. Close any existing connections for
+accounts whose access you removed; the allowlist applies to new logins.
+
+To permit interactive SSH for a specific Habitat account, allow that Unix
+user in `sshd` and declare the subject's interactive shell in the site:
 
 ```json
 "identities": {
@@ -3088,25 +3123,23 @@ publishes the declaration to the broker and then changes existing accounts
 with `usermod`: a newly named person's account gets the shell, and an
 account whose subject is removed goes back to `nologin`. That holds once
 apply has completed: an apply that fails or is interrupted on the way may
-leave a removed person's shell in place, so rerun it until it succeeds
-before relying on SSH being closed. A person who signs
+leave a removed person's shell in place, so rerun it until it succeeds.
+Remove that Unix account from the SSH allowlist separately; neither a shell
+change nor removing Habitat admission revokes SSH access. A person who signs
 in for the first time afterwards is created with the shell their entry
 says. The broker accepts exactly the declared shell for a named account and
 `nologin` for every other; a shell changed by hand, or by `chsh`, is account
 drift that stops broker startup until apply or root puts it back.
 
-The product sets only the shell. SSH keys, `sshd` access rules and `sudo`
-are root's to manage outside Open Habitat. Grant `sudo` with a rule that
+The product sets only the shell. SSH policy and `sudo` are operator
+responsibilities outside Open Habitat. Grant `sudo` with a rule that
 names the user in `/etc/sudoers.d/`, not by adding the account to the
 `sudo` group: the broker refuses any Habitat account with a supplementary
-group, and such an account stops broker startup. The accounts have no
-password; `sshd` with `UsePAM yes` (Ubuntu's default) accepts key login
-for them, while `UsePAM no` treats them as locked. Know
-what that combination means: browser sessions, the browser shell and every
-agent run as that same Unix user, so if that account can use `sudo`, anyone
-or anything that reaches it through the browser can become root, exactly as
-an SSH session as that user could. Declare it only for a person whose
-browser access you would trust with that.
+group, and such an account stops broker startup. Browser sessions, the
+browser shell and every agent run as that same Unix user. If it can use
+`sudo`, anyone or anything that reaches it through the browser can become
+root just as an SSH session could. Grant `sudo` only if you trust that
+person's browser access with root.
 
 A release upgrade publishes no declaration. Change `login_shell` with host
 apply, before or after the upgrade; an upgrade plan whose site declares a
@@ -3183,7 +3216,26 @@ a site that contains it, so upgrade first and add the field afterwards.
   person's writes fail with "no space left", and on a single filesystem it can
   also stop journald, the broker's and gateway's state writes and package
   updates. The product does not reserve space or clean anything up for you.
-- **Backups:** back up `/home` with ownership, ACLs and user credentials protected; `/var/lib/open-habitat/broker` as **one consistent snapshot** including its monotonic head and an independently retained high-water record; `/var/lib/open-habitat-gateway`; the protected gateway configuration/TLS secrets; the UID-pool and quota/boot policy; and the selected release and Pi runtime provenance. Keep backup keys separate from the server. Do not back up `/run` as persistent authority. Test a restore offline and reestablish UID/GID, quotas, ACLs and socket activation before reopening ingress. A stale broker ledger can reassign another person's UID: if the snapshot's high-water cannot be proved current, do not restore it onto a host with newer identities. There is no supported one-command recovery or rollback operator for arbitrary installations. Removing a person deletes their home for good (see removing a person above): the product hands nobody a copy, so a backup of `/home` taken before the removal is the only one, and keeping, protecting and expiring it is the operator's responsibility. Lost session state requires new browser login; lost native home/history or credentials cannot be recreated from the release archive.
+- **Backups:** back up `/home` with ownership, ACLs and user credentials
+  protected; `/var/lib/open-habitat/broker` as **one consistent snapshot**
+  including its monotonic head and an independently retained high-water
+  record; `/var/lib/open-habitat-gateway`; each `/var/lib/oh-secrets/<name>`
+  companion state directory with ownership and permissions preserved and
+  credentials protected, **excluding `/var/lib/oh-secrets/*/messaging/`**;
+  the protected gateway configuration/TLS secrets; the UID-pool and
+  quota/boot policy; and the selected release and Pi runtime provenance.
+  Keep backup keys separate from the server. Do not back up `/run` as
+  persistent authority. Test a restore offline and reestablish UID/GID,
+  quotas, ACLs and socket activation before reopening ingress. A stale broker
+  ledger can reassign another person's UID: if the snapshot's high-water
+  cannot be proved current, do not restore it onto a host with newer
+  identities. There is no supported one-command recovery or rollback operator
+  for arbitrary installations. Removing a person deletes their home for good
+  (see removing a person above): the product hands nobody a copy, so only a
+  backup taken before removal can recover the home. Keeping, protecting and
+  expiring that backup is the operator's responsibility. Lost session state
+  requires new browser login; lost native home/history or credentials cannot
+  be recreated from the release archive.
 
 Local automation invokes the shipped host operator. Its lock, qualification
 and broker transactions are what keep two changes from interleaving and a
