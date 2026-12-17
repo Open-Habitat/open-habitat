@@ -72,3 +72,9 @@ Round 3: Jari chose 2 Toinen askel. Fix the popover jumping between steps and th
 ### 2026-12-17T11:48:14Z · @agent
 
 Round 4 ready in design-system/prototypes/rounds/2026-12-17-sisainen-jako-4-q7m2tx/: the popover's side is chosen once and its height reserved for the second step, so neither edge moves between steps (measured at the card's top, middle and bottom, desktop and phone sheet); the level symbol now sits on the facts line exactly like the production lock (round 3 had it 2 px high). Second-step riffs: 1 Sirut (chips in the field over a grouped ticked list), 2 Kaksi osaa (Näkevät tämän with inline Poista over Lisää henkilöitä with inline Lisää), 3 Tiivis (one-line ticks, recent first, Näytä kaikki). Recommendation: 2 Kaksi osaa. Details and questions in result.md.
+
+## Decisions
+
+### 2026-12-17T12:03:06Z · @jari
+
+(via conductor) Round 4: riff 1 Sirut for the second step (chips in the name field over a ticked list). No recent or frequent groupings (Jaat usein, viimeaikaiset) for now: the list is just the people on the server. Next action, implementation of the chosen design, awaits agreement.
