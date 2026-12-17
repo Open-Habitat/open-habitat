@@ -8,7 +8,7 @@ command -v podman >/dev/null
 [[ $(podman info --format '{{.Host.Security.Rootless}}') == true ]]
 # From the built amd64 core payload/runtime: tar --sort=name --mtime=@0
 # --owner=0 --group=0 --numeric-owner -cf - node_modules | gzip -1n
-for spec in 'cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8 node-v22.23.5-linux-x64.tar.xz' '91144e8b97e03d5815bca805a2a6dc83a1bad204740756c0f2584f7e5bbb7bbb pi-node-modules.tar.gz'; do
+for spec in 'd97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2 node-v22.24.0-linux-x64.tar.xz' '91144e8b97e03d5815bca805a2a6dc83a1bad204740756c0f2584f7e5bbb7bbb pi-node-modules.tar.gz'; do
   read -r digest name <<< "$spec"
   [[ $(sha256sum "$art/$name" | cut -d' ' -f1) == "$digest" ]] || { echo 'pinned artifact missing or changed' >&2; exit 1; }
 done
@@ -27,6 +27,6 @@ podman run --rm --pull=never --network none --cap-drop=ALL --cap-add=SETUID --ca
   -v "$repo/test/vm/fake-gh.py:/fixture/gh.py:ro" -v "$repo/test/vm/fake-git.py:/fixture/git.py:ro" \
   -v "$repo/test/vm/fake-provider.py:/fixture/provider.py:ro" \
   -v "$repo/internal/daemon/pi_device_helper.mjs:/fixture/helper.mjs:ro" \
-  -v "$art/node-v22.23.5-linux-x64.tar.xz:/fixture/node.tar.xz:ro" \
+  -v "$art/node-v22.24.0-linux-x64.tar.xz:/fixture/node.tar.xz:ro" \
   -v "$art/pi-node-modules.tar.gz:/fixture/pi.tar.gz:ro" \
   "$image" /usr/bin/python3 /fixture/proof.py

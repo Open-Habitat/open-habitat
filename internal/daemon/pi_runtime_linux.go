@@ -133,7 +133,7 @@ func (p *PiDevice) validateRuntime() error {
 	if err != nil {
 		return errors.New("Node runtime unavailable")
 	}
-	if strings.TrimSpace(string(output)) != "v22.23.5" {
+	if strings.TrimSpace(string(output)) != "v22.24.0" {
 		return fmt.Errorf("%w: Node", errRuntimeUnsupported)
 	}
 	return nil
