@@ -430,6 +430,11 @@ func removeAgentTempAt(ctx context.Context, base string, i ExecutorIdentity) err
 		return removalHold(RemovalStepFailed)
 	}
 	if err := unix.Fstatat(parent, i.username, &st, unix.AT_SYMLINK_NOFOLLOW); err == unix.ENOENT {
+		// A run interrupted after the unlink must still make it durable
+		// before the UID can return to the pool.
+		if unix.Fsync(parent) != nil {
+			return removalHold(RemovalStepFailed)
+		}
 		return nil
 	} else if err != nil {
 		return removalHold(RemovalStepFailed)
@@ -457,7 +462,7 @@ func removeAgentTempAt(ctx context.Context, base string, i ExecutorIdentity) err
 	if err != nil {
 		return removalHold(RemovalStepFailed)
 	}
-	if unix.Unlinkat(parent, i.username, unix.AT_REMOVEDIR) != nil {
+	if unix.Unlinkat(parent, i.username, unix.AT_REMOVEDIR) != nil || unix.Fsync(parent) != nil {
 		return removalHold(RemovalStepFailed)
 	}
 	return nil
