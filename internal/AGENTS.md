@@ -137,7 +137,10 @@ The packages divide the work as follows.
   route swaps one person's proxy token (one token per person, whatever the
   service) for the person's key of one service only for that service's own host
   and header over TLS, the person's own key before the site's, and a person is
-  named by subject, never by account name. The services are web search and the
+  named by subject, never by account name. iron cannot take an inherited or Unix listener, so
+  `Run` keeps iron as its child and writes `listen.json` and the published
+  address only after the kernel's table shows every listener on those ports is
+  iron's own; never publish an address before that check. The services are web search and the
   four API-key model providers (`Services`); a model provider's key sits in Pi's
   `auth.json` as the token with the key's last four characters and its source
   (the daemon's `save_token` and `export` credential actions, the gateway's

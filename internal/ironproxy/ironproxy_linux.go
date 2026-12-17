@@ -143,6 +143,10 @@ func (d Dir) Render() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return d.render(addrs)
+}
+
+func (d Dir) render(addrs listenAddrs) ([]byte, error) {
 	tokens, err := d.readTokens()
 	if err != nil {
 		return nil, err
@@ -546,50 +550,56 @@ func (s *Store) applyLocked(ctx context.Context) error {
 // Prepare makes the state directory ready for iron to start and returns the
 // management token: the CA (made by the pinned iron itself), the token, the
 // listen addresses and the configuration.
-func Prepare(ctx context.Context, dir Dir, generateCA func(ctx context.Context, outdir string) error) (mgmtToken string, err error) {
+//
+// The chosen addresses are returned, not written to listen.json: that file is
+// what the gateway and people's processes act on, so Run writes it only once
+// the listeners are known to belong to iron.
+func Prepare(ctx context.Context, dir Dir, generateCA func(ctx context.Context, outdir string) error) (mgmtToken string, addrs listenAddrs, err error) {
+	// A previous run's addresses are stale and must not be trusted.
+	if err = os.Remove(dir.listen()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", addrs, err
+	}
 	if err = os.MkdirAll(filepath.Join(string(dir), "keys"), 0700); err != nil {
-		return "", err
+		return "", addrs, err
 	}
 	if err = os.Chmod(string(dir), 0700); err != nil {
-		return "", err
+		return "", addrs, err
 	}
 	if !exists(dir.caCert()) || !exists(dir.caKey()) {
 		_ = os.Remove(dir.caCert())
 		_ = os.Remove(dir.caKey())
 		if err = generateCA(ctx, string(dir)); err != nil {
-			return "", err
+			return "", addrs, err
 		}
 	}
 	b, err := os.ReadFile(dir.mgmtToken())
 	if errors.Is(err, os.ErrNotExist) {
 		var raw [32]byte
 		if _, err = rand.Read(raw[:]); err != nil {
-			return "", err
+			return "", addrs, err
 		}
 		b = []byte(hex.EncodeToString(raw[:]))
 		err = writeFile(dir.mgmtToken(), b)
 	}
 	if err != nil {
-		return "", err
+		return "", addrs, err
 	}
-	// The addresses change at every start; the gateway reads them again when
-	// it needs them, and people's processes read the published copy.
+	// The addresses change at every start. Ports picked this way can be taken
+	// by someone else before iron binds them; Run therefore checks, after iron
+	// is listening, that every listener on them is iron's own.
 	tunnel, mgmt, err := freePorts()
 	if err != nil {
-		return "", err
+		return "", addrs, err
 	}
-	l, _ := json.Marshal(listenAddrs{Tunnel: tunnel, Management: mgmt})
-	if err = writeFile(dir.listen(), l); err != nil {
-		return "", err
-	}
-	cfg, err := dir.Render()
+	addrs = listenAddrs{Tunnel: tunnel, Management: mgmt}
+	cfg, err := dir.render(addrs)
 	if err != nil {
-		return "", err
+		return "", addrs, err
 	}
 	if err = writeFile(dir.config(), cfg); err != nil {
-		return "", err
+		return "", addrs, err
 	}
-	return strings.TrimSpace(string(b)), nil
+	return strings.TrimSpace(string(b)), addrs, nil
 }
 
 func freePorts() (a, b string, err error) {
