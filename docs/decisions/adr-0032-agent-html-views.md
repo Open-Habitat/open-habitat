@@ -171,3 +171,34 @@ anyone holding the address.
   already differ from what was shared. It is private until its owner
   publishes it again; recording it at upgrade would freeze whatever the
   export held by then.
+
+## Amendment: authenticated sharing within the server
+
+The owner can share a frozen view or file offer without publishing it.
+The gateway owns the grants, alongside public addresses, and records the
+shared export's manifest and chunk digests as it does for publication.
+It rechecks admission and the current grant for each recipient read. The
+recipient signs in on the app origin and uses an isolated content session;
+public tokens and public content routes never grant access to this share.
+The owner daemon supplies only the frozen export, the recipient daemon is
+not involved, and there is no agent operation for making or managing shares.
+
+- The operator controls internal sharing independently of public links:
+  `off` (the default), `named`, or `server`. `server` also permits sharing
+  with all admitted people, including those who join later. Disabling a
+  level pauses it; withdrawal does not. A removed recipient's grant does
+  not resume if their account is restored. A removed owner's shares end.
+- The default-off personal experiment enables the owner's controls. A named
+  recipient needs admission, an app session and the grant, not their own
+  opt-in. An administrator may withdraw shares but does not acquire read
+  access. Internal shares have no default expiry; any owner-selected expiry
+  is separate from the public-link cap.
+- A share never follows later exports. Approval or a request for changes
+  belongs to the reviewed copy, not a future version, and is gateway state,
+  not an agent message. The recipient is told before opening whenever the
+  owner can see that they opened it. Receipts and responses do not authorize
+  content reads.
+- The first implementation may ship named, read-only sharing without
+  receipts, responses or the everyone level. Until those controls exist,
+  it must neither record an owner-visible receipt nor accept or imply a
+  response or a wider grant.
