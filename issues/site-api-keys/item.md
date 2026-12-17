@@ -29,6 +29,19 @@ Order: a prototype round first (administrator's key view with hosts, header and 
 
 ## Acceptance Criteria
 
-- [ ] Iron destination check verified (CONNECT target vs Host) with a regression test.
+- [x] Iron destination check verified (CONNECT target vs Host) with a regression test.
 - [ ] Prototype round with directions and a recommendation; direction chosen.
 - [ ] ADR 0044 amended; implementation issues scoped.
+
+## Comments
+
+### 2026-12-17T14:38:44Z · @iron-destination-check
+
+Iron's destination check is sound for today's model-provider and web-search keys (pinned iron v0.61.0, source and experiment). Iron decides on the key using the request's own host, `r.Host`. That is the HTTP/1 Host header, the absolute-form request target when there is one, or HTTP/2 `:authority`. Before matching, iron refuses any TLS request whose SNI differs from that host, and it then dials that same host. The CONNECT target only opens the tunnel: it neither picks a key nor names what is dialled. Iron does not follow redirects. A client that follows one sends a new request, which is matched against its own host, so only the token goes along.
+
+Pinned by `TestRealIronKeyReachesOnlyItsOwnHost` in `internal/ironproxy/destination_linux_test.go`. It sends hand-built requests where these disagree: CONNECT target vs Host, SNI vs Host, absolute-form target vs Host, `:authority` vs `host` on HTTP/2, userinfo and bracket tricks in Host, a trailing dot, upper case, another port, plain HTTP in the tunnel, and a followed redirect. The test checks that a key arrives only at the server standing for its own host and only on a connection iron dialled to that host.
+
+Points for the site-API-key design:
+- A rule names a host, not a port. A key goes to any port on its own host (`brave:8443` swaps).
+- Matching is a glob. Rules must keep naming exact hosts: `*.example.com` would also hand the key to every subdomain.
+- `require_tls: true` must stay on every rule. Plain HTTP inside a tunnel is not checked against SNI.

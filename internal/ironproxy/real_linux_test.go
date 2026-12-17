@@ -65,6 +65,7 @@ type seen struct{ host, token, apiKey, authorization, google, server string }
 type internet struct {
 	mu        sync.Mutex
 	got       []seen
+	dialed    []string // the CONNECT targets iron asked the forwarder for
 	caPEM     string
 	forwarder string
 }
@@ -75,6 +76,14 @@ func (n *internet) take() []seen {
 	g := n.got
 	n.got = nil
 	return g
+}
+
+func (n *internet) takeDialed() []string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	d := n.dialed
+	n.dialed = nil
+	return d
 }
 
 func newInternet(t *testing.T) *internet {
@@ -106,6 +115,9 @@ func newInternetWithReply(t *testing.T, reply http.HandlerFunc) *internet {
 	must(t, os.WriteFile(n.caPEM, certPEM, 0600))
 	fwd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodConnect {
+			n.mu.Lock()
+			n.dialed = append(n.dialed, r.Host)
+			n.mu.Unlock()
 			target := upstream
 			if host, _, _ := net.SplitHostPort(r.Host); host == "other.example" {
 				target = second
