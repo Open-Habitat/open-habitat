@@ -73,6 +73,10 @@ Round 3: Jari chose 2 Toinen askel. Fix the popover jumping between steps and th
 
 Round 4 ready in design-system/prototypes/rounds/2026-12-17-sisainen-jako-4-q7m2tx/: the popover's side is chosen once and its height reserved for the second step, so neither edge moves between steps (measured at the card's top, middle and bottom, desktop and phone sheet); the level symbol now sits on the facts line exactly like the production lock (round 3 had it 2 px high). Second-step riffs: 1 Sirut (chips in the field over a grouped ticked list), 2 Kaksi osaa (Näkevät tämän with inline Poista over Lisää henkilöitä with inline Lisää), 3 Tiivis (one-line ticks, recent first, Näytä kaikki). Recommendation: 2 Kaksi osaa. Details and questions in result.md.
 
+### 2026-12-17T14:39:33Z · @agent
+
+The live test server was not exercised end to end because no approved synthetic GitHub sign-in pair was available. On a separate local-passkey lab built from the same product commit (`5b10a0d83`), all two-account checks passed with separate Unix users: sender-only opt-in, named sharing on both cards and headers, recipient HTML read and byte-exact download, signed-out denial, withdrawal on the next read, fresh open after regrant, and pause/resume without regrant. Public links were disabled for the lab check; the prior lab configuration was restored. No named-sharing defect was observed.
+
 ## Decisions
 
 ### 2026-12-17T12:03:06Z · @jari
