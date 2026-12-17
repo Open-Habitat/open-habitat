@@ -1,0 +1,17 @@
+---
+created: 2026-12-17
+updated: 2026-12-17
+type: feature
+status: untriaged
+priority: normal
+provenance: chat
+source_ref: taskfleet:01ma20evdv8s14k6ftkg70y7j3/follow-up:shared-output-reach-and-administration
+originating_run: 01ma20evdv8s14k6ftkg70y7j3
+originating_run_kind: spinoff
+---
+
+# Manage wider sharing and expiry for outputs
+
+## Description
+
+The experimental flow in @share-within-server lets people share read-only outputs with named recipients. Complete the other internal level: Everyone on the server is available only under views.internal_sharing=server and includes people who join later. Add optional internal expiry (no default; independent of public links). In Settings › People and access, let administrators list and withdraw internal grants by level without giving them any way to open the shared content or obtain a public token. Show paused/expired levels accurately and verify switch-off, resumption and withdrawal separately from public publishing.

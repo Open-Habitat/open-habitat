@@ -177,3 +177,57 @@ height (empty room under the levels in step one) is acceptable, or the
 menu should instead grow away from the card with its near edge fixed; and
 whether recent collaborators should be the people this owner shared with
 or everyone in the owner's conversations.
+
+# First implementation: named, read-only sharing
+
+The owner enables **Jakaminen palvelimen sisällä** in **Asetukset › Kokeelliset
+ominaisuudet**, then shares from the card or panel header. **Valitut henkilöt**
+opens the second step: chips in the search field and one list of people, no
+recent or frequent groups. Changes take effect only on **Jaa** or **Tallenna**.
+The card shows its current reach and the people it was shared with. Recipients
+open the output from **Tuotokset › Jaettu sinulle** without enabling the
+experiment. Views are read-only and offered files can be downloaded.
+
+ADR 0032 records the gateway as grant authority. The recipient uses their own
+session on an isolated view host, not a public token or the owner's session.
+The owner can withdraw one person or everyone; the next request is refused,
+including an attempt to redeem a handoff minted before withdrawal. The gateway
+checks the recorded bytes, so publishing or rewriting the export does not
+replace what was shared. The operator controls the independent site switch
+`views.internal_sharing`; this slice supports named recipients only.
+
+The follow-ups are filed for triage: @shared-output-read-receipts,
+@shared-output-responses, @shared-output-reach-and-administration, and
+@shared-output-lifecycle. No lanes were assigned by this worker.
+
+## Verification
+
+- Go authorization and race checks cover the gateway, host and browser
+  fixture. The named-share tests cover non-recipients, anonymous reads,
+  stale handoffs and cookies, independent public publication, changed
+  content, account removal, store reopen, and file downloads.
+- The production-browser fixture passed the owner and recipient journeys at
+  1440 px and 390 px, including a real handoff and file download, the fixed
+  popover between steps, Escape/focus, withdrawal, and the menu's axe
+  checks. The four experiment-settings browser checks also passed. The
+  fixture uses two independent sign-ins, not two Unix UIDs.
+- The independent Astra and Fable review found no blocking gateway authority
+  defect. Follow-up fixes covered explicit withdrawal, store bounds, and
+  profile-only naming. The contract, TypeScript, and focused web tests passed.
+
+## Live check on the test server after deployment
+
+Not run in this worktree; no test-server upgrade was performed here. Use two
+disposable test accounts in separate browser profiles, and synthetic outputs.
+
+1. Configure `views.internal_sharing: "named"` with the view origin, leaving
+   public links disabled. Enable the experiment for the sender only. Offer an
+   HTML view and a file, choose the recipient, then confirm **Jaa**. The card
+   and header should show the named level.
+2. In the recipient profile, find both in **Tuotokset › Jaettu sinulle**.
+   Open the view and download the file. With the same link but a signed-out
+   profile, the shared content must not open.
+3. While the recipient has a view open, remove them on the sender's card and
+   save. The recipient's next read must fail and the row must no longer open.
+   Regranting must require a new open from Outputs. Repeat with site policy
+   `off` and back to `named` to distinguish a pause from a withdrawal.

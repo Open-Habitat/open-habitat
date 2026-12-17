@@ -36,8 +36,8 @@ Design and prototype first; implementation only after a direction is chosen.
 ## Acceptance Criteria
 
 - [x] Design note and prototype round with directions and a recommendation.
-- [ ] Direction chosen.
-- [ ] Implementation issue(s) scoped from the chosen direction.
+- [x] Direction chosen.
+- [x] Implementation issue(s) scoped from the chosen direction.
 
 ## Comments
 
