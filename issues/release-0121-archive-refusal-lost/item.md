@@ -26,3 +26,9 @@ The unchanged `1dc7fb9a0` spec passed 12/12 on local AMD64 with the candidate's 
 `197a3cd20` instruments the fixture without waiting on transport before asserting the notice. It checks the archive POST's exact conversation and workspace, the 409 and the exact destination, and reports interception, response status and response completion if the original notice assertion fails. It keeps the 15-second deadline, persistence and client-side scope checks. This passed 6/6 against the candidate product and 6/6 on main plus the test change with the locked browser and four CPUs. No production change, root-cause claim or gate waiver.
 
 Forcing six workers onto two CPUs caused overall 60-second test timeouts, including runs where Chromium had already finished the 409. It did not yield an isolated 15-second notice failure. In a scratch-only rerun with the overall case budget raised to 120 seconds and the notice deadline still 15 seconds, 6/6 passed. This distinguishes the locally induced case-budget exhaustion from the gate symptom; it does not justify raising the checked-in timeout.
+
+## Comments
+
+### 2026-12-17T15:53:28Z · @agent
+
+The third full clean gate failed on this case alone; the lab suite, Go/contracts and packaging all passed. On that same controlled machine, the pinned Chromium rerun with the transport-only diagnostic change passed 6/6 in isolation. The original full-gate failure did not collect enough transport evidence to distinguish late transport from dropped feedback, so this is not classified as a test defect and no waiver was used. No release was cut.
