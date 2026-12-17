@@ -68,3 +68,7 @@ Round 5: Jari chose Kohdassa; round 6 adds a pace indicator (ahead/behind an eve
 ### 2026-12-17T11:33:58Z · @agent
 
 Round 6 (pace in the Kohdassa rings): design-system/prototypes/rounds/2026-12-17-kaytto-6-p7ahx2/, built dist/2026-12-17-kaytto-6-p7ahx2/offline.html (untracked). Directions: Merkki (tick at elapsed-time position), Aikakaari (thin elapsed-time arc around the use arc), Sanoin (signed points under the ring and a pace sentence). Recommendation: Merkki, following the most hurried window; the far-ahead case is said in words on the item's second line. Details and questions in result.md.
+
+### 2026-12-17T11:51:47Z · @conductor
+
+Round 6: Jari chose Merkki, but the mark is too loud; round 7 riffs quieter marks (17.12.2026).
