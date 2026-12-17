@@ -147,7 +147,7 @@ describe("ContextView", () => {
     );
     expect(screen.queryByTestId("compact-outcome")).toBeNull();
     expect(text(screen.getByTestId("context-view-total"))).toContain(
-      "noin 56 240",
+      "noin 56 752",
     );
   });
 

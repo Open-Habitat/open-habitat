@@ -161,9 +161,8 @@ func TestContextDetailIsPisOwnReading(t *testing.T) {
 		t.Fatalf("Pi's cut at the shell command falls inside turn 3: %+v", n)
 	}
 
-	// Through the Claude bridge, Claude Code's preset replaces Pi's base
-	// prompt; only the portable sections count. Right after a compaction
-	// nothing is measured.
+	// The bridge forwards the whole Pi prompt. Its optional Claude Code preset
+	// is not measured by Pi, and right after compaction there is no measurement.
 	const claude = "22222222-2222-4222-8222-222222222222"
 	writeContextSession(t, home, claude, "claude-bridge", func(s *contextSession) {
 		kept := s.turn("claude-bridge", "only", 400, 9000, false)
@@ -173,11 +172,12 @@ func TestContextDetailIsPisOwnReading(t *testing.T) {
 	if code != 200 || d.Harness != "claude_code" || d.MeasuredTokens != nil || d.EstimatedTokens == 0 {
 		t.Fatalf("claude after compaction: %d %+v", code, d)
 	}
-	replaced := map[string]bool{}
 	for _, s := range d.Instructions {
-		replaced[s.Name] = s.Replaced
+		if s.Replaced {
+			t.Errorf("the bridge forwards %q too", s.Name)
+		}
 	}
-	if !replaced["preamble"] || !replaced["rules"] || replaced["project_context"] || d.Parts.Instructions != 1000 {
+	if d.Parts.Instructions != 1202 {
 		t.Fatalf("bridge sections: %+v %d", d.Instructions, d.Parts.Instructions)
 	}
 }

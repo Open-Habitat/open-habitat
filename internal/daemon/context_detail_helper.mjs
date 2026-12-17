@@ -26,10 +26,9 @@ try {
   const branch = session.getBranch();
   const projection = session.buildSessionProjection();
   const model = projection.model;
-  // The Claude bridge sends Claude Code's own preset in place of Pi's base
-  // prompt and forwards only the portable sections (pi-claude-bridge 0.9.3 through 0.12.0).
+  // The bridge forwards the complete Pi prompt. Claude Code may add its own
+  // preset; Pi's session does not record that extra text.
   const harness = model?.provider === 'claude-bridge' ? 'claude_code' : 'pi';
-  const replaced = new Set(harness === 'claude_code' ? ['preamble', 'tools', 'rules', 'docs', 'cwd'] : []);
 
   // Turns: each user message on the active path starts one; what precedes
   // the first is setup (turn 0).
@@ -76,11 +75,11 @@ try {
     if (content) instructions.push({ name: 'prompt', tokens: content });
     for (const [name, value] of Object.entries(system.sections ?? {})) {
       if (typeof value !== 'string' || !value) continue;
-      instructions.push({ name: text(name, 64), tokens: count(Math.ceil(value.length / 4)), ...(replaced.has(name) ? { replaced: true } : {}) });
+      instructions.push({ name: text(name, 64), tokens: count(Math.ceil(value.length / 4)) });
     }
     for (const tool of system.toolsAdded ?? []) tools.push({ name: text(tool.name, 64), tokens: count(Math.ceil(JSON.stringify(tool).length / 4)) });
   }
-  parts.instructions = instructions.reduce((a, s) => a + (s.replaced ? 0 : s.tokens), 0);
+  parts.instructions = instructions.reduce((a, s) => a + s.tokens, 0);
   parts.tools = tools.reduce((a, s) => a + s.tokens, 0);
   for (const projected of projection.entries) {
     const n = turnOf.get(projected.sourceEntry.id) ?? 0;

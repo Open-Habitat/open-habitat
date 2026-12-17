@@ -41,7 +41,7 @@ describe("contextView", () => {
     });
     expect(view.measured).toBeUndefined();
     expect(view.percent).toBeUndefined();
-    expect(view.total).toBe(56240);
+    expect(view.total).toBe(56752);
     expect(view.categories.some((k) => k.key === "rest")).toBe(false);
   });
 });

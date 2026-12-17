@@ -32,15 +32,13 @@ def digest(p):
 # other provider's has (Jari, 2026-11-10). Claude Code's own WebSearch and
 # WebFetch run inside the bridge's query on the person's subscription; the
 # bridge already leaves tool calls it does not serve to Claude Code. Upstream
-# (0.12.0) has no option for it; elidickinson/pi-claude-bridge#261 proposes
+# has no option for it; elidickinson/pi-claude-bridge#261 proposes
 # `provider.builtinTools`. They run outside Pi's tool dispatch, so Habitat's
 # turn mode (process-extension.mjs, ADR 0038) turns them off for a query that
 # starts in a turn without all its tools. The patch (bridge-patch.json, which
 # the companion's device test applies too) must apply exactly once, so a pin
 # bump that moves the code fails the build instead of shipping unpatched.
 def patch_bridge(modules, inputs):
-    # Pi 1.10 ranks model before cwd. Keep exact capture lookup and forward
-    # the matched model section alongside the bridge's portable projection.
     for patch in json.loads((inputs / 'bridge-patch.json').read_text()):
         path = modules / patch['path']
         text = path.read_text()

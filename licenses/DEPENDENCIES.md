@@ -39,11 +39,10 @@ The core runtime's web search extension is `@open-habitat/pi-web-search`
 core npm lock. Its LICENSE stays in the runtime closure. The original code's
 provider tool shapes follow `pi-web-search` 1.7.0 (ttttmr,
 MIT) and `pi-web-access` 0.47.0 (Nico Bailon, MIT), which it credits; no code is
-copied from either and neither is installed. The core runtime build changes one
-line of `pi-claude-bridge` 0.12.0 (Eli Dickinson, MIT), which MIT permits: its
-provider path gives Claude Code the WebSearch and WebFetch tools
-(`BRIDGE_PATCH` in `scripts/core-runtime-build.py`). The package keeps its
-LICENSE in the closure.
+copied from either and neither is installed. The core runtime build patches
+`pi-claude-bridge` (Eli Dickinson, MIT) to allow WebSearch and WebFetch only in
+all-tools turns, and to pass structured rate-limit information to the companion.
+The package keeps its LICENSE in the closure.
 
 The core runtime's page reader is `@open-habitat/pi-page-reader` (MIT),
 released from `Open-Habitat/pi-page-reader` and integrity-pinned in the core

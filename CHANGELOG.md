@@ -27,6 +27,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Changed
 
 - Install or upgrade using `operations.md` from the exact release you chose, rather than instructions from the development branch.
+- Claude subscription conversations forward the complete Pi system prompt. The context view counts those instructions.
 - Google Workspace tools now use gog 0.49.0, with updated rate-limit retry handling and Drive shortcut downloads.
 - The optional workspace editor ships code-server 4.151.0 (VS Code 1.151.0).
 - Messages sent by agents appear as work rows. More service failures appear next to the affected work with a reason and a next step when available.

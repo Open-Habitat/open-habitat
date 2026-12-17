@@ -163,10 +163,11 @@ hunk gives way to that setting. The setting lives in the person's own
 `claude-bridge.json`, which the product does not write today, so that change
 also decides how the runtime supplies it.
 
-Keep the prompt hunks until the bridge itself handles Pi's model section.
-Replay must rank it before `cwd` as Pi does, or exact capture refuses the turn;
-forward it after the match so Claude receives the model identity counted in
-context detail. Never relax the lookup to accommodate a reordered prompt.
+The bridge uses Pi's own system-prompt replay and forwards the full prompt.
+Keep exact capture lookup and count the forwarded sections in Context; any
+additional Claude Code preset is not recorded by Pi. The rate-limit patches
+also carry structured warnings and reset timestamps for the companion; a
+bridge update must preserve that delivery. Never relax the lookup to accommodate a reordered prompt.
 
 ## The rest
 

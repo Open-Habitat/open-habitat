@@ -42,7 +42,7 @@ const fi = {
   attachmentsNote: "Kuvat Pi:n kiinteällä kuva-arviolla",
   unitemized: "Erittelemätön",
   gapClaude:
-    "Mitatun ja arvioidun ero: Claude Coden oma järjestelmäkehote, jota sessiotiedostoon ei kirjata, ja merkki-arvion virhe.",
+    "Mitatun ja arvioidun eroa selittävät merkkiarvion epätarkkuus ja Claude Coden mahdollinen oma järjestelmäkehote, jota ei kirjata sessiotiedostoon.",
   gapPi:
     "Mitatun ja arvioidun ero: merkkimäärästä arvioidut osat eivät vastaa mallin tokenointia tarkasti.",
   percent: (n: string) => `${n} %`,
@@ -131,7 +131,7 @@ const fi = {
   settingsMeta: (reserve: string, keep: string) =>
     ` · vara ${reserve} · säilytettävä ${keep}`,
   claudeBridge:
-    "Keskustelu kulkee Pi:n Claude-sillan kautta. Claude Code lähettää oman järjestelmäkehotteensa Pi:n perusohjeen tilalle, eikä sen kokoa kirjata sessiotiedostoon; Pi:stä välittyvät projektin ohjeet, skillit ja työkalut.",
+    "Pi:n Claude-silta välittää Pi:n kehotteen kokonaisuudessaan. Claude Code voi lisätä oman järjestelmäkehotteensa, jonka kokoa ei kirjata sessiotiedostoon.",
   composedOf: "Mistä se koostuu",
   partsFine: (measured: boolean, over?: string) =>
     `${measured ? "Kokonaismäärä on Pi:n mittaama viimeisestä vastauksesta." : "Tiivistyksen jälkeen kokonaismääräkin on arvio, kunnes Pi mittaa sen seuraavasta vastauksesta."} Osat ovat Pi:n omaa arviota sessiotiedoston sisällöstä (merkit / 4).${over ? ` Arvio ylittää mitatun ${over} tokenilla.` : ""}`,
@@ -171,7 +171,7 @@ export const contextPageText = catalog(fi, {
   attachmentsNote: "Images at Pi's fixed image estimate",
   unitemized: "Not itemised",
   gapClaude:
-    "The gap between measured and estimated: Claude Code's own system prompt, which is not recorded in the session file, and the error of the character estimate.",
+    "Character-based estimates are approximate. If Claude Code adds its own system prompt, the session file does not record it either.",
   gapPi:
     "The gap between measured and estimated: parts estimated from character counts do not match the model's tokenisation exactly.",
   percent: (n) => `${n}%`,
@@ -244,7 +244,7 @@ export const contextPageText = catalog(fi, {
   windowMeta: (window) => `window ${window ?? "unknown"}`,
   settingsMeta: (reserve, keep) => ` · reserve ${reserve} · kept ${keep}`,
   claudeBridge:
-    "The conversation runs through Pi's Claude bridge. Claude Code sends its own system prompt in place of Pi's base prompt, and its size is not recorded in the session file; Pi passes on the project instructions, skills and tools.",
+    "Pi’s Claude bridge forwards the full Pi prompt. Claude Code can add its own system prompt, whose size is not recorded in the session file.",
   composedOf: "What it is made of",
   partsFine: (measured, over) =>
     `${measured ? "The total is Pi's measurement from the last reply." : "After a compaction the total is an estimate too, until Pi measures it from the next reply."} The parts are Pi's own estimate of the session file's content (characters / 4).${over ? ` The estimate exceeds the measurement by ${over} tokens.` : ""}`,
