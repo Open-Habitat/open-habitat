@@ -11,7 +11,11 @@ import (
 	"golang.org/x/text/encoding/unicode"
 )
 
-// This is a presentation signal, never authorization. The opaque sandbox and
+// Peer connections stay closed: before any of the view's own script, the page
+// has none to construct. Each HTML page of a view carries this, so a page
+// framed by URL is closed the same way.
+//
+// The refusal signal below is a presentation signal, never authorization. The opaque sandbox and
 // CSP remain the enforcement boundary even if a view spoofs or removes it.
 // A view's own pages may be framed inside it and carry the same script, but
 // only the view's document holds the app's challenge. So a refusal is passed
@@ -27,6 +31,9 @@ func viewBootstrap(origin string) string {
 	// otherwise gets an opaque browser canvas. Leave background propagation
 	// alone so a view's own html/body backgrounds still paint as authored.
 	return `<script>(function () {
+ ["RTCPeerConnection", "webkitRTCPeerConnection"].forEach(function (name) {
+  try { Object.defineProperty(window, name, {value: undefined, writable: false, configurable: false}); } catch (e) {}
+ });
  var hint = location.hash;
  var scheme = hint === "#ah-theme=dark" ? "dark" : hint === "#ah-theme=light" ? "light" : "";
  var preferred = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
