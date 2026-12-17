@@ -1796,8 +1796,9 @@ function BrowserConversationContent({
   );
   // The composer lets a message through while it is queueing, so the outbox
   // can take it; whatever the outbox cannot keep is refused as before.
-  // A message whose outcome is unknown blocks the next one, as it blocks a
-  // send, so that its text is not sent again behind it.
+  // A failed status read blocks delivery, not putting plain text on this
+  // device. An unknown send outcome still blocks the next message, so that
+  // its text is not queued again behind it.
   const outcomeUnknown =
     !!ambiguous && !notStarted && !busy && !awaitingOutcome;
   const outboxAccepts =
@@ -1807,7 +1808,6 @@ function BrowserConversationContent({
     archive?.archive !== "archived" &&
     archive?.archive !== "unknown" &&
     !modelBlocked &&
-    !statusLost &&
     current?.auth_error !== "pi_model_unsupported";
   /** Puts a message into the outbox. False leaves it where it is (storage
    * refused it, or it carries an attachment, which is not queued). */
@@ -1821,9 +1821,7 @@ function BrowserConversationContent({
    * others wait): it is in the outbox before anything else happens, and the
    * outbox decides when it goes. False leaves the message to the caller. */
   const viaOutbox = (text: string) =>
-    !replyNow?.question &&
-    queueing &&
-    !outcomeUnknown &&
+    outboxAccepts &&
     !!text.trim() &&
     !attachmentsIn(text).length &&
     queueOut(text, takeReply(text));
