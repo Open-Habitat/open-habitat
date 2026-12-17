@@ -85,6 +85,10 @@ Round 7 (quieter pace mark): design-system/prototypes/rounds/2026-12-17-kaytto-7
 
 Terms review 17.12.2026: no provider text found that forbids showing a subscriber their own figures; the open question is how Habitat obtains them. OpenCode Go (own key, on view/refresh) and Antigravity (the user's own unmodified agy usage --json) can be shown now. Claude and ChatGPT/Codex meters wait for written confirmation from Anthropic and OpenAI on the access path (SDK usage report in the hosted Claude Code setup; Codex account/rateLimits/read and token storage on a shared server). Never the undocumented Claude OAuth usage endpoint.
 
+### 2026-12-17T12:22:42Z · @agent
+
+Round 8 (the warning case): design-system/prototypes/rounds/2026-12-17-kaytto-8-qnh0x/, built dist/2026-12-17-kaytto-8-qnh0x/offline.html (untracked). Round 7 was the wrong way round in four ways: it opened on the calm case, the hairline showed on empty track when calm and vanished under the arc when ahead, amber came from 80 % (a behind-pace window was amber, an ahead one grey), and 'jäljessä/edellä' read as bad/good. Round 8 opens on 'Loppuu ennen uusiutumista', lists warnings first, uses amber only when the window fills before it renews, and says 'kuluu ajan tahtia nopeammin / loppuu'. Directions: Ylitys (only the arc past the line amber), Ohitus (whole arc amber, line flips to a cut with an amber flag), Ennuste (faint projection, closing the ring amber), Kellonaika (run-out time under the ring). Recommendation: Ohitus. Details in result.md.
+
 ## Decisions
 
 ### 2026-12-17T12:13:03Z · @jari
