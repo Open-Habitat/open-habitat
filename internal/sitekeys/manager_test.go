@@ -3,6 +3,7 @@ package sitekeys
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -92,6 +93,23 @@ func TestUnreachedOldModelHolderSurvivesRotationAndDelete(t *testing.T) {
 	keys = reopenTestSite(t, cfg)
 	if keys.ModelView() != nil || !slices.Equal(keys.CopyHolders(), []string{who}) {
 		t.Fatal("deleting the site record lost old-copy tracking")
+	}
+}
+
+func TestFailedOfferCommitDoesNotPublishModelKey(t *testing.T) {
+	keys, cfg := openTestSite(t)
+	refused := errors.New("offer commit refused")
+	keys.mu.Lock()
+	view, err := keys.SetModelLocked("openai", syntheticModel, func() error { return refused })
+	keys.mu.Unlock()
+	if view != nil || !errors.Is(err, refused) || keys.ModelView() != nil {
+		t.Fatalf("failed offer commit published a model key: %v, %v", view, err)
+	}
+	if _, err := os.Stat(cfg.ModelFile); !os.IsNotExist(err) {
+		t.Fatalf("unfinished key record was not removed: %v", err)
+	}
+	if holders := keys.CopyHolders(); len(holders) != 0 {
+		t.Fatalf("unfinished key was recorded as given: %v", holders)
 	}
 }
 

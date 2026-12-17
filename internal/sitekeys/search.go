@@ -83,7 +83,7 @@ func (a *Manager) loadSiteSearchKey() error {
 	if a.search.file == "" {
 		return nil
 	}
-	f, e := os.Open(a.search.file)
+	f, e := openPrivateRecord(a.search.file, maxSiteKeyFile)
 	if os.IsNotExist(e) {
 		return nil
 	}
@@ -91,10 +91,6 @@ func (a *Manager) loadSiteSearchKey() error {
 		return ErrState
 	}
 	defer f.Close()
-	info, e := f.Stat()
-	if e != nil || !privateFile(info) || info.Size() > maxSiteKeyFile {
-		return ErrState
-	}
 	var k searchKeyRecord
 	dec := json.NewDecoder(io.LimitReader(f, maxSiteKeyFile+1))
 	dec.DisallowUnknownFields()
@@ -106,35 +102,7 @@ func (a *Manager) loadSiteSearchKey() error {
 }
 
 func (a *Manager) writeSearchKeyFile(k searchKeyRecord) error {
-	b, e := json.Marshal(k)
-	if e != nil {
-		return e
-	}
-	dir := filepath.Dir(a.search.file)
-	f, e := os.CreateTemp(dir, ".site-search-key-*")
-	if e != nil {
-		return e
-	}
-	defer os.Remove(f.Name())
-	if e = f.Chmod(0600); e == nil {
-		_, e = f.Write(b)
-	}
-	if e == nil {
-		e = f.Sync()
-	}
-	if closeErr := f.Close(); e == nil {
-		e = closeErr
-	}
-	if e != nil {
-		return e
-	}
-	if e = os.Rename(f.Name(), a.search.file); e != nil {
-		return e
-	}
-	if syncDir(dir) != nil {
-		a.log.Warn("site_search_key", "outcome", "degraded", "reason", "directory_sync_failed")
-	}
-	return nil
+	return a.replacePrivateRecord(a.search.file, ".site-search-key-*", "site_search_key", k)
 }
 
 func (a *Manager) SearchView() *SearchView {

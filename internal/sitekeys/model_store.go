@@ -48,7 +48,7 @@ func (a *Manager) loadSiteKey(offer bool, allows func(string) bool) error {
 	if path == "" {
 		return nil
 	}
-	f, e := os.Open(path)
+	f, e := openPrivateRecord(path, maxSiteKeyFile)
 	if os.IsNotExist(e) {
 		return nil
 	}
@@ -56,10 +56,6 @@ func (a *Manager) loadSiteKey(offer bool, allows func(string) bool) error {
 		return ErrState
 	}
 	defer f.Close()
-	info, e := f.Stat()
-	if e != nil || !privateFile(info) || info.Size() > maxSiteKeyFile {
-		return ErrState
-	}
 	var fields map[string]json.RawMessage
 	dec := json.NewDecoder(io.LimitReader(f, maxSiteKeyFile+1))
 	var k siteKeyRecord
@@ -94,40 +90,10 @@ func validSiteKeyRecord(k siteKeyRecord) bool {
 }
 
 func (a *Manager) writeSiteKeyFile(k siteKeyRecord) error {
-	b, e := json.Marshal(map[string]any{
+	return a.replacePrivateRecord(a.siteKeyFile, ".site-ai-key-*", "site_ai_key", map[string]any{
 		"version": k.Version, "provider": k.Provider, "set_at": k.SetAt,
 		providerregistry.SiteKeyField(k.Provider): k.Key,
 	})
-	if e != nil {
-		return e
-	}
-	dir := filepath.Dir(a.siteKeyFile)
-	f, e := os.CreateTemp(dir, ".site-ai-key-*")
-	if e != nil {
-		return e
-	}
-	defer os.Remove(f.Name())
-	if e = f.Chmod(0600); e == nil {
-		_, e = f.Write(b)
-	}
-	if e == nil {
-		e = f.Sync()
-	}
-	if closeErr := f.Close(); e == nil {
-		e = closeErr
-	}
-	if e != nil {
-		return e
-	}
-	if e = os.Rename(f.Name(), a.siteKeyFile); e != nil {
-		return e
-	}
-	// Once renamed, the new key is the stored one even if the directory
-	// sync fails.
-	if syncDir(dir) != nil {
-		a.log.Warn("site_ai_key", "outcome", "degraded", "reason", "directory_sync_failed")
-	}
-	return nil
 }
 
 func (a *Manager) removeSiteKeyFile() error {
@@ -135,15 +101,6 @@ func (a *Manager) removeSiteKeyFile() error {
 		return e
 	}
 	return syncDir(filepath.Dir(a.siteKeyFile))
-}
-
-func syncDir(dir string) error {
-	d, e := os.Open(dir)
-	if e != nil {
-		return e
-	}
-	defer d.Close()
-	return d.Sync()
 }
 
 // ModelViewLocked returns display metadata, not the credential. The caller

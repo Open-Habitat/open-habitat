@@ -109,7 +109,7 @@ func (a *Manager) loadSiteKeyLedger() error {
 	if path == "" {
 		return nil
 	}
-	f, e := os.Open(path)
+	f, e := openPrivateRecord(path, maxLedgerFile)
 	if os.IsNotExist(e) {
 		return a.knowStoredKeyLocked()
 	}
@@ -117,10 +117,6 @@ func (a *Manager) loadSiteKeyLedger() error {
 		return ErrState
 	}
 	defer f.Close()
-	info, e := f.Stat()
-	if e != nil || !privateFile(info) || info.Size() > maxLedgerFile {
-		return ErrState
-	}
 	var l siteKeyLedger
 	dec := json.NewDecoder(io.LimitReader(f, maxLedgerFile+1))
 	dec.DisallowUnknownFields()
@@ -211,35 +207,10 @@ func (a *Manager) commitLedgerLocked(next siteKeyLedger) error {
 	if !validLedger(next) {
 		return ErrState
 	}
-	b, e := json.Marshal(next)
-	if e != nil {
-		return e
-	}
-	dir := filepath.Dir(path)
-	f, e := os.CreateTemp(dir, ".site-ai-key-copies-*")
-	if e != nil {
-		return e
-	}
-	defer os.Remove(f.Name())
-	if e = f.Chmod(0600); e == nil {
-		_, e = f.Write(b)
-	}
-	if e == nil {
-		e = f.Sync()
-	}
-	if closeErr := f.Close(); e == nil {
-		e = closeErr
-	}
-	if e != nil {
-		return e
-	}
-	if e = os.Rename(f.Name(), path); e != nil {
-		return e
+	if err := a.replacePrivateRecord(path, ".site-ai-key-copies-*", "site_ai_key_copies", next); err != nil {
+		return err
 	}
 	a.ledger = next
-	if syncDir(dir) != nil {
-		a.log.Warn("site_ai_key_copies", "outcome", "degraded", "reason", "directory_sync_failed")
-	}
 	return nil
 }
 

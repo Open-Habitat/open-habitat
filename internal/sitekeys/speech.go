@@ -85,7 +85,7 @@ func (a *Manager) loadSiteSpeechKey() error {
 	if a.speech.file == "" {
 		return nil
 	}
-	f, e := os.Open(a.speech.file)
+	f, e := openPrivateRecord(a.speech.file, maxSiteKeyFile)
 	if os.IsNotExist(e) {
 		return nil
 	}
@@ -93,10 +93,6 @@ func (a *Manager) loadSiteSpeechKey() error {
 		return ErrState
 	}
 	defer f.Close()
-	info, e := f.Stat()
-	if e != nil || !privateFile(info) || info.Size() > maxSiteKeyFile {
-		return ErrState
-	}
 	var k speechKeyRecord
 	dec := json.NewDecoder(io.LimitReader(f, maxSiteKeyFile+1))
 	dec.DisallowUnknownFields()
@@ -108,35 +104,7 @@ func (a *Manager) loadSiteSpeechKey() error {
 }
 
 func (a *Manager) writeSpeechKeyFile(k speechKeyRecord) error {
-	b, e := json.Marshal(k)
-	if e != nil {
-		return e
-	}
-	dir := filepath.Dir(a.speech.file)
-	f, e := os.CreateTemp(dir, ".site-soniox-key-*")
-	if e != nil {
-		return e
-	}
-	defer os.Remove(f.Name())
-	if e = f.Chmod(0600); e == nil {
-		_, e = f.Write(b)
-	}
-	if e == nil {
-		e = f.Sync()
-	}
-	if closeErr := f.Close(); e == nil {
-		e = closeErr
-	}
-	if e != nil {
-		return e
-	}
-	if e = os.Rename(f.Name(), a.speech.file); e != nil {
-		return e
-	}
-	if syncDir(dir) != nil {
-		a.log.Warn("site_speech_key", "outcome", "degraded", "reason", "directory_sync_failed")
-	}
-	return nil
+	return a.replacePrivateRecord(a.speech.file, ".site-soniox-key-*", "site_speech_key", k)
 }
 
 func (a *Manager) SpeechView() *SpeechView {
