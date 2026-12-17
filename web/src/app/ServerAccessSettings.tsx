@@ -229,8 +229,8 @@ export function ServerAccessSettings({
             name: user.name || undefined,
           })
         }
-        onRemove={(entry) =>
-          void change("remove", entry.id, {
+        onRemove={(entry, keepAccount) =>
+          void change({ withdraw: { keepAccount } }, entry.id, {
             kind: "remove",
             login: entry.login_hint,
           })

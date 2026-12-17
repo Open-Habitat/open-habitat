@@ -2402,7 +2402,7 @@ const fi = {
     UA02: {
       name: "Poista…",
       lead: "Kysyy, poistetaanko vain pääsy vai henkilö kokonaan. Oletus on vain pääsy.",
-      know: "Vain pääsy: henkilö ei voi kirjautua, mutta Unix-tili ja tiedostot jäävät ja pääsyn voi palauttaa. Henkilö kokonaan: palvelut ja linkit loppuvat ja kotihakemisto poistetaan, 14 päivän päästä tai heti, kun tunnus on kirjoitettu.",
+      know: "Vain pääsy: henkilö ei voi kirjautua, Unix-tili lukitaan (SSH ja taustatyöt päättyvät, ellet jätä tiliä käyttöön), tiedostot jäävät ja pääsyn voi palauttaa. Henkilö kokonaan: palvelut ja linkit loppuvat ja kotihakemisto poistetaan, 14 päivän päästä tai heti, kun tunnus on kirjoitettu.",
     },
     MP01: {
       name: "Keskustelun ihmiset",
@@ -5207,7 +5207,7 @@ export const explainModeText = catalog(
       UA02: {
         name: "Remove…",
         lead: "Asks whether only the access goes or the whole person. The default is only the access.",
-        know: "Only access: the person cannot sign in, but the Unix account and files stay and access can be restored. The whole person: services and links end and the home directory is deleted, in 14 days or now, once the login is typed.",
+        know: "Only access: the person cannot sign in, the Unix account is locked (SSH and background work end unless you keep the account usable), the files stay and access can be restored. The whole person: services and links end and the home directory is deleted, in 14 days or now, once the login is typed.",
       },
       MP01: {
         name: "People in the conversation",

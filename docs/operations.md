@@ -2956,25 +2956,55 @@ effective gates and both native user managers on the customer host.
 
 Withdrawing a person (Settings › Käyttäjät ja pääsy, the person's Poista… ›
 Vain pääsy, or
-`open-habitat admin access remove --github-id <id>`) also stops what Habitat
-started for the web: once the withdrawal is committed, the broker stops
-`open-habitat-daemon@<name>.service`, which ends the Pi conversations the
-browser started, and both sockets, and the broker journal logs
-`broker_withdrawal_stop`. The account, home, credentials, the person's user
-manager with their terminal tmux, Taskfleet workers and editor units,
-lingering and SSH stay. If the stop fails or outlasts its budget, access is
-already withdrawn and stays so, but the reply is `outcome_uncertain` and the
-journal says `units_running`; run `admin access remove` again, which repeats
-only the stop (the broker also retries it each time it starts, before it serves). Restore, and
-then the person's next sign-in, bring the sockets back.
+`open-habitat admin access remove --github-id <id> [--keep-account]`) ends
+everything the person's agents could still do without a browser. Once the
+withdrawal is accepted:
+
+- their sessions, view addresses and shares end, and the gateway has iron stop
+  honouring their proxy token (the model and search keys behind it are not
+  usable by anything they left running); the token and any key they saved
+  stay on file, so a restore brings back the same ones;
+- the broker stops `open-habitat-daemon@<name>.service`, which ends the Pi
+  conversations the browser started, and both sockets, and the broker journal
+  logs `broker_withdrawal_stop`;
+- unless `--keep-account` (the browser's "Jätä Unix-tili käyttöön") is given,
+  the broker also locks the Unix account as the removal below does: it
+  expires the account (which refuses SSH key logins), disables lingering,
+  stops `user@<uid>.service`, terminates the person's sessions and kills
+  whatever still runs as the UID, which ends their terminal tmux, Taskfleet
+  workers, editor units and cron-started processes, and the journal logs
+  `broker_withdrawal_account`. Their crontab and files are not touched, so
+  scheduled jobs only start again after a restore.
+
+The home, credentials and files stay either way. Locking is the default
+because a withdrawn person otherwise keeps every background route into the
+server and its paid provider keys; keep the account only when the person
+still needs SSH or their own background work, and know that their agents
+then continue without a browser. A withdrawal that cannot complete a step
+(daemon stop, account lock, or iron's reload) has already withdrawn access
+and stays so, but the reply is `outcome_uncertain` and the journal says
+`units_running` or `account_locked_failed`; run `admin access remove` again,
+which repeats only the failed steps (the broker also retries the listener
+stop each time it starts, before it serves).
+
+Restoring the person (Palauta, or `admin access add --github-id <id>`)
+unlocks the account, makes iron honour their token again and lifts the deny.
+Lingering and the sockets return with the person's next sign-in. Only an
+expiry the withdrawal itself set is lifted: an account an operator expired
+for another reason stays expired. A person root re-admits through
+`site.json` is unlocked and resumed at their next sign-in instead.
 
 Removing a person from `site.json`'s `identities.admission` and running
-`host apply` stops the same units in the same way, once the broker has
+`host apply` stops the same units in the same way (it does not lock the
+account), once the broker has
 observed the reduced admission, unless a browser admission or a listed team
 still admits the person. Apply asks the broker, on every run, to stop
 everyone root revoked this way or a withdrawal withdrew. Losing a team's
 admission (the person left, the team was removed or their record forgotten)
-stops nothing. If a stop fails, the revocation is
+stops nothing. The same run has the gateway suspend the iron token of every
+person the broker no longer names in any source; a person a listed team's
+admission still names keeps theirs, and so does one who also has a record of
+having left a listed team, whom `admin access remove` withdraws completely. If a stop fails, the revocation is
 already in force and the person's sessions are gone, but apply fails with
 `revoked_listeners_running` and keeps entries closed; read the broker
 journal's `broker_withdrawal_stop` and continue the same approved input,
@@ -2991,7 +3021,7 @@ Henkilö kokonaan, or
 the id, and neither the administrator themselves nor a person or
 administrator `site.json` declares can be removed this way. The gateway ends
 access and the person's sessions, view addresses and shares as on
-withdrawal, and asks the person's own daemon to disconnect their services:
+withdrawal (their iron token stops working at once; the token and keys are deleted when the data stage completes), and asks the person's own daemon to disconnect their services:
 it revokes Google and Dropbox grants and GitLab tokens with the person's own
 tokens, removes Microsoft, mail and calendar, Gitea and other entries
 locally, logs their own Tailscale node out of their tailnet, and leaves `gh`'s
@@ -3003,7 +3033,9 @@ sessions and kills whatever still runs as the UID. The home is untouched
 until the due time, 14 days later or at once when the administrator chose
 immediate removal; until then the administrator may cancel (Peru poisto, or
 `admin access cancel-removal --github-id <id>`), which unexpires the account
-and leaves access withdrawn; disconnected services stay disconnected. At the due time the broker itself,
+and leaves access withdrawn and their iron token suspended until they are
+admitted again (the unexpired account is usable again meanwhile; run `admin
+access remove` again to lock it); disconnected services stay disconnected. At the due time the broker itself,
 without another request, deletes the person's crontab, at jobs, mail spool,
 user journal files, the files the UID owns on `/tmp` and `/var/tmp` and the
 person's persistent agent `/var/tmp` (`/var/lib/open-habitat-tmp/<name>`,

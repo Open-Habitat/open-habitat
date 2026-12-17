@@ -153,7 +153,7 @@ const fi = {
   onlyAccess: "Vain pääsy",
   onlyAccessDetail: (username: string) =>
     username
-      ? `Ei voi enää kirjautua, ja avoimet istunnot päättyvät. Unix-tili ${username} ja tiedostot jäävät, ja pääsyn voi palauttaa.`
+      ? `Ei voi enää kirjautua, ja avoimet istunnot päättyvät. Unix-tili ${username} lukitaan, tiedostot jäävät, ja pääsyn voi palauttaa.`
       : "Ei voi enää kirjautua, ja avoimet istunnot päättyvät. Unix-tili ja tiedostot jäävät, ja pääsyn voi palauttaa.",
   wholePerson: "Henkilö kokonaan",
   wholePersonDetail: (size: string) =>
@@ -166,8 +166,21 @@ const fi = {
   sessionsEnd:
     " Avoimet istunnot ja selaimesta käynnistetyt keskustelut päättyvät.",
   unixStays: (username: ReactNode): ReactNode => (
-    <>Unix-tili{username} ja tiedostot jäävät, ja pääsyn voi palauttaa.</>
+    <>
+      Unix-tili{username} jää käyttöön (SSH, ajastukset ja käyttäjän omat
+      palvelut jatkuvat), ja tiedostot jäävät.
+    </>
   ),
+  unixLocked: (username: ReactNode): ReactNode => (
+    <>
+      Unix-tili{username} lukitaan: SSH-kirjautuminen estyy, ja käyttäjän omat
+      palvelut, ajastukset ja taustatyöt päättyvät. Tiedostot jäävät, ja pääsyn
+      voi palauttaa, jolloin tili avautuu.
+    </>
+  ),
+  keepAccount: "Jätä Unix-tili käyttöön",
+  keepAccountHint:
+    "Pääsy selaimeen päättyy silti, mutta SSH ja taustatyöt jatkuvat. Valitse vain, jos henkilön pitää yhä päästä tilille.",
   cancel: "Peruuta",
   grantQuestion: (who: string) => `Tee ${who} ylläpitäjäksi?`,
   grantEffect: "Voi hallita palvelimen asetuksia, pääsyä ja muita ylläpitäjiä.",
@@ -418,7 +431,7 @@ export const serverAccessText = catalog(
     onlyAccess: "Only access",
     onlyAccessDetail: (username) =>
       username
-        ? `Can no longer sign in, and open sessions end. The Unix account ${username} and the files stay, and access can be restored.`
+        ? `Can no longer sign in, and open sessions end. The Unix account ${username} is locked, the files stay, and access can be restored.`
         : "Can no longer sign in, and open sessions end. The Unix account and the files stay, and access can be restored.",
     wholePerson: "The whole person",
     wholePersonDetail: (size) =>
@@ -431,10 +444,20 @@ export const serverAccessText = catalog(
     sessionsEnd: " Open sessions and conversations started in the browser end.",
     unixStays: (username) => (
       <>
-        The Unix account{username} and the files stay, and access can be
-        restored.
+        The Unix account{username} stays in use (SSH, scheduled jobs and the
+        person's own services keep running), and the files stay.
       </>
     ),
+    unixLocked: (username) => (
+      <>
+        The Unix account{username} is locked: SSH sign-in is refused, and the
+        person's own services, scheduled jobs and background work end. The files
+        stay, and restoring access unlocks the account.
+      </>
+    ),
+    keepAccount: "Keep the Unix account usable",
+    keepAccountHint:
+      "Browser access still ends, but SSH and background work carry on. Choose this only if the person still needs the account.",
     cancel: "Cancel",
     grantQuestion: (who) => `Make ${who} an administrator?`,
     grantEffect:

@@ -215,3 +215,23 @@ it("does not let a list read that a change overtook undo the change", async () =
   expect(row("44").dataset.state).toBe("withdrawn");
   expect(reads).toBe(3);
 });
+
+it("sends keep_account with a withdrawal only when the administrator keeps the account", async () => {
+  const bodies: unknown[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (init?.method === "POST") {
+      bodies.push([String(input), JSON.parse(String(init.body))]);
+      return json({
+        schema_version: 1,
+        entry: { ...bob, state: "withdrawn", denied: true, actor: "42" },
+      });
+    }
+    return list([bob]);
+  });
+  render(<ServerAccessSettings csrf="csrf" />);
+  fireEvent.click(await screen.findByTestId("access-open-43"));
+  fireEvent.click(screen.getByTestId("access-remove-43"));
+  fireEvent.click(screen.getByTestId("access-remove-confirm"));
+  await waitFor(() => expect(bodies.length).toBe(1));
+  expect(bodies[0]).toEqual(["/api/v1/server/access/remove", { id: "43" }]);
+});

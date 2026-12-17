@@ -226,32 +226,40 @@ export async function changeAccess(
     | "grant"
     | "revoke"
     | "cancel-removal"
-    | { removePerson: { login: string; when: "grace" | "now" } },
+    | { removePerson: { login: string; when: "grace" | "now" } }
+    | { withdraw: { keepAccount: boolean } },
   id: string,
 ): Promise<ChangeResult> {
   let response: Response | undefined;
   try {
     response =
-      typeof action === "object"
+      typeof action === "object" && "withdraw" in action
         ? await post(
-            `${path}/remove-person`,
-            { id, ...action.removePerson },
+            `${path}/remove`,
+            action.withdraw.keepAccount ? { id, keep_account: true } : { id },
             csrf,
             true,
           )
-        : action === "grant" || action === "revoke"
+        : typeof action === "object"
           ? await post(
-              `${path}/role`,
-              { id, administrator: action === "grant" },
+              `${path}/remove-person`,
+              { id, ...action.removePerson },
               csrf,
               true,
             )
-          : await post(
-              `${path}/${action === "add" && id.startsWith("local:") ? "restore" : action}`,
-              { id },
-              csrf,
-              true,
-            );
+          : action === "grant" || action === "revoke"
+            ? await post(
+                `${path}/role`,
+                { id, administrator: action === "grant" },
+                csrf,
+                true,
+              )
+            : await post(
+                `${path}/${action === "add" && id.startsWith("local:") ? "restore" : action}`,
+                { id },
+                csrf,
+                true,
+              );
   } catch {
     return { kind: "uncertain" };
   }

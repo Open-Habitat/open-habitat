@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import type { AccessEntry, AccessView } from "../app/serverAccess";
 import { ServerAccess } from "./ServerAccess";
@@ -359,6 +360,18 @@ it("drops a lookup answer that arrives after the login changed", async () => {
   expect(screen.getByTestId("access-check").dataset.kind).toBe("idle");
 });
 
+it("locks the account on withdrawal unless the administrator keeps it", async () => {
+  const calls = setup();
+  openRow("43");
+  fireEvent.click(screen.getByTestId("access-remove-43"));
+  await userEvent.click(screen.getByTestId("access-remove-keep-account"));
+  fireEvent.click(screen.getByTestId("access-remove-confirm"));
+  expect(calls.onRemove).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "43" }),
+    true,
+  );
+});
+
 it("confirms a removal before sending it", () => {
   const calls = setup();
   openRow("43");
@@ -369,6 +382,7 @@ it("confirms a removal before sending it", () => {
   fireEvent.click(screen.getByTestId("access-remove-confirm"));
   expect(calls.onRemove).toHaveBeenCalledWith(
     expect.objectContaining({ id: "43" }),
+    false,
   );
 });
 
@@ -394,6 +408,7 @@ it("one Poista… removes only the access by default, the same operation as befo
   expect(calls.onRemove).toHaveBeenCalledTimes(1);
   expect(calls.onRemove).toHaveBeenCalledWith(
     expect.objectContaining({ id: "43" }),
+    false,
   );
   expect(onRemovePerson).not.toHaveBeenCalled();
   expect(screen.queryByTestId("access-remove-dialog")).toBeNull();
@@ -465,6 +480,7 @@ it("offers in Poista… only what the row's state allows", () => {
   fireEvent.click(screen.getByTestId("access-remove-confirm"));
   expect(calls.onRemove).toHaveBeenLastCalledWith(
     expect.objectContaining({ id: "44" }),
+    false,
   );
   // Withdrawn: only the person is left to remove, grace period by default.
   expect(actions("45")).toEqual(["access-restore-45", "access-remove-45"]);

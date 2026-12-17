@@ -861,7 +861,7 @@ with these differences:
 
 `admin access list [--state allowed|joined|withdrawn]`, `admin access lookup
 --login <login>`, `admin access add --github-id <id> [--dry-run]` and
-`admin access remove --github-id <id> [--dry-run]` go over root's gateway
+`admin access remove --github-id <id> [--keep-account] [--dry-run]` go over root's gateway
 control socket to the same withdrawal and restore sequence the browser uses
 (§§1, 7). `add` and `remove` take only the canonical numeric id; a login is
 resolved separately by the read-only `lookup`, so the id being admitted is

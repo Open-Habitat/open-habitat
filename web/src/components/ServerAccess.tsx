@@ -15,7 +15,7 @@ import {
 } from "../app/serverAccess";
 import { ControlButton, Segmented } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
-import { RadioGroup, TextField } from "./Primitives";
+import { Checkbox, RadioGroup, TextField } from "./Primitives";
 import { SectionCard, SectionSubhead } from "./ServerSection";
 import { ServiceFailureRow } from "./ServiceFailureRow";
 import { InlineNotice, StatusMark } from "./Status";
@@ -1063,7 +1063,7 @@ function RemoveDialog({
   person: boolean;
   /** The home's size, as Levytila shows it; empty when unknown. */
   size: string;
-  onAccess: () => void;
+  onAccess: (keepAccount: boolean) => void;
   onPerson: (when: "grace" | "now", login: string) => void;
   onClose: () => void;
 }) {
@@ -1072,6 +1072,9 @@ function RemoveDialog({
   );
   const [when, setWhen] = useState<"grace" | "now">("grace");
   const [typed, setTyped] = useState("");
+  // Withdrawing access locks the Unix account unless the administrator
+  // keeps it; only a joined person has one.
+  const [keepAccount, setKeepAccount] = useState(false);
   const due = graceDay();
   const login = isLocal(r) ? r.username : r.login_hint;
   const choosing = access && person;
@@ -1136,18 +1139,36 @@ function RemoveDialog({
                 <li>
                   <Icon name="terminal" />
                   <span>
-                    {txt.unixStays(
-                      r.username && (
-                        <>
-                          {" "}
-                          <code>{r.username}</code>
-                        </>
-                      ),
-                    )}
+                    {keepAccount
+                      ? txt.unixStays(
+                          r.username && (
+                            <>
+                              {" "}
+                              <code>{r.username}</code>
+                            </>
+                          ),
+                        )
+                      : txt.unixLocked(
+                          r.username && (
+                            <>
+                              {" "}
+                              <code>{r.username}</code>
+                            </>
+                          ),
+                        )}
                   </span>
                 </li>
               )}
             </ul>
+          )}
+          {!removingPerson && joined && (
+            <Checkbox
+              data-testid="access-remove-keep-account"
+              label={txt.keepAccount}
+              hint={txt.keepAccountHint}
+              checked={keepAccount}
+              onChange={setKeepAccount}
+            />
           )}
           {removingPerson && (
             <>
@@ -1212,7 +1233,7 @@ function RemoveDialog({
                 if (removingPerson) {
                   if (!login || !confirmsLogin(typed, login)) return;
                   onPerson(when, login);
-                } else onAccess();
+                } else onAccess(keepAccount);
                 onClose();
               }}
             >
@@ -1426,7 +1447,9 @@ export function ServerAccess({
   canWrite?: boolean;
   lookup: (login: string) => Promise<LookupResult>;
   onAdd: (user: GitHubAccount, restore: boolean) => Promise<AddOutcome>;
-  onRemove: (entry: AccessEntry) => void;
+  /** Withdraw the person's access; keepAccount leaves their Unix account
+   * usable (SSH, cron, user manager) instead of locking it. */
+  onRemove: (entry: AccessEntry, keepAccount: boolean) => void;
   /** Designate the person as administrator, or revoke that designation. */
   onRole?: (entry: AccessEntry, administrator: boolean) => void;
   onRefresh: () => void;
@@ -1741,7 +1764,7 @@ export function ServerAccess({
           r={removing}
           {...removable(removing)}
           size={homeSize?.[removing.id] ?? ""}
-          onAccess={() => onRemove(removing)}
+          onAccess={(keepAccount) => onRemove(removing, keepAccount)}
           onPerson={(when, login) => onRemovePerson?.(removing, when, login)}
           onClose={() => setRemoving(undefined)}
         />
