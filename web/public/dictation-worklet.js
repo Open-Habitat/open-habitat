@@ -3,7 +3,7 @@
 class OhPcm extends AudioWorkletProcessor {
   constructor() { super(); this.parts = []; this.length = 0; }
   process(inputs) {
-    const channel = inputs[0] && inputs[0][0];
+    const channel = inputs[0]?.[0];
     if (channel) {
       this.parts.push(new Float32Array(channel));
       this.length += channel.length;
