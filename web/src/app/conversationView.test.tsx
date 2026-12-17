@@ -17,6 +17,7 @@ import type { Status } from "./conversations";
 import * as conversations from "./conversations";
 import { creationKeys } from "./heldMessages";
 import type { HistoryPage } from "./history";
+import { readOutbox } from "./outbox";
 import type { Agent, Workspace } from "./snapshot";
 import { feedRows } from "./useReadingPosition";
 
@@ -60,6 +61,7 @@ const status = (fields: Partial<Status> = {}): Status =>
 
 let transport: ReturnType<typeof controlledTransport>;
 let store: ConversationStore;
+let rereadStatus: ReturnType<typeof vi.fn<() => Promise<Status>>>;
 let sent: string[];
 let wakes: number;
 beforeEach(() => {
@@ -98,12 +100,8 @@ beforeEach(() => {
     reconnect: vi.fn(async () => ({ pages: [], met: true })),
     cancelAll: vi.fn(),
   } as unknown as ConversationPager;
-  store = new ConversationStore(
-    "person",
-    pager,
-    50,
-    () => new Promise(() => {}),
-  );
+  rereadStatus = vi.fn(() => new Promise<Status>(() => {}));
+  store = new ConversationStore("person", pager, 50, rereadStatus);
 });
 afterEach(() => {
   cleanup();
@@ -301,6 +299,60 @@ describe("the conversation view while it becomes ready", () => {
     // Pi is idle: the first goes now, the second once the first is answered.
     expect(sent).toEqual(["Ensimmäinen"]);
     expect(waiting()).toEqual(["Toinen"]);
+  });
+
+  it("queues offline while working even if a status refresh fails after the outage begins", async () => {
+    const running = status({ state: "accepted", run_active: true });
+    vi.mocked(conversations.status).mockImplementationOnce(() =>
+      transport.reply("running status", running),
+    );
+    const queueMessage = vi.spyOn(conversations, "queueMessage");
+    const props = { id: agent, archive: conversation({}) };
+    const shown = render(view(props));
+    await act(() => transport.deliver("running status"));
+    expect(screen.getByTestId("send").getAttribute("data-mode")).toBe("steer");
+
+    rereadStatus.mockImplementationOnce(async () => {
+      await transport.reply("status read fails", undefined);
+      throw new Error("offline");
+    });
+    act(() => {
+      store.routeEvent(
+        {
+          resource: { agent_id: agent },
+          kind: "command.changed",
+          payload: { acceptance: "pending" },
+          cursor: `ev1:${life}:2`,
+          server_instance_id: life,
+          sequence: 2,
+          event_id: "command-pending",
+          emitted_at: "2026-01-01T00:00:00Z",
+        },
+        agent,
+      );
+    });
+    expect(store.statusStale(agent)).toBe(true);
+    shown.rerender(view({ ...props, serverUnavailable: true }));
+    await act(() => transport.deliver("status read fails"));
+    expect(store.readMetadata().lostStatuses.has(agent)).toBe(true);
+
+    const messages = ["Ensimmäinen offline-viesti", "Toinen offline-viesti"];
+    for (const text of messages) {
+      fireEvent.change(field(), { target: { value: text } });
+      fireEvent.keyDown(field(), { key: "Enter" });
+    }
+    expect(readOutbox("person", agent).map((item) => item.text)).toEqual(
+      messages,
+    );
+    expect(screen.getAllByTestId("outbox-cancel")).toHaveLength(2);
+    expect(field().value).toBe("");
+
+    // The global connection recovering does not authorize a write based on
+    // stale conversation status. The actual send still waits for a new read.
+    shown.rerender(view(props));
+    expect(screen.getAllByTestId("outbox-cancel")).toHaveLength(2);
+    expect(sent).toEqual([]);
+    expect(queueMessage).not.toHaveBeenCalled();
   });
 
   it("gives kept messages back into the field, saying why, when the opened conversation cannot take them", async () => {
