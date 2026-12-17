@@ -33,8 +33,10 @@ import (
 // secret for the app origin and a content secret for the reservation's own
 // host in the view namespace. A reservation starts private and stays until
 // its owner, an administrator or the person's revocation deletes it;
-// publication, expiry and making private change only its public-until state,
-// never a secret, so publishing again revives earlier copies. A public
+// publication, expiry and making private change only its public-until state
+// and the record of what was published, never a secret, so publishing again
+// revives earlier copies of the address with the content as it is then. A
+// public read serves only bytes that match that record. A public
 // address is the one place where the gateway reads a person's daemon for a
 // request with no authenticated person: anyone holding the content URL reads
 // that one frozen export through the owner's daemon and its fixed export-read
@@ -98,6 +100,10 @@ type viewAddress struct {
 	// PublicUntil is zero while private. Past, the publication has expired:
 	// the address stays and anonymous reads end.
 	PublicUntil time.Time `json:"public_until,omitzero"`
+	// Frozen is the digest of the record of what was published
+	// (view_frozen_linux.go), taken anew by every publication. An address
+	// without one is never public.
+	Frozen string `json:"frozen,omitempty"`
 }
 
 // item is the frozen view or offer the address reads.
@@ -106,7 +112,7 @@ func (v viewAddress) item() string {
 }
 
 func (v viewAddress) public(now time.Time) bool {
-	return !v.PublicUntil.IsZero() && now.Before(v.PublicUntil)
+	return !v.PublicUntil.IsZero() && now.Before(v.PublicUntil) && v.Frozen != ""
 }
 
 // viewLinkTraffic is the in-memory relay accounting of public reads.
@@ -135,7 +141,7 @@ func validViewTitle(title string) bool {
 }
 
 func validViewAddress(v viewAddress) bool {
-	if !viewAddressIDPattern.MatchString(v.ID) || !validViewLinkToken(v.Entry) || !validViewLinkToken(v.Token) || v.Entry == v.Token || !validAddressItem(v.ViewID, v.OfferID) || !validViewTitle(v.Title) || v.Created.IsZero() || !v.PublicUntil.IsZero() && !v.PublicUntil.After(v.Created) {
+	if !viewAddressIDPattern.MatchString(v.ID) || !validViewLinkToken(v.Entry) || !validViewLinkToken(v.Token) || v.Entry == v.Token || !validAddressItem(v.ViewID, v.OfferID) || !validViewTitle(v.Title) || v.Created.IsZero() || !v.PublicUntil.IsZero() && !v.PublicUntil.After(v.Created) || v.Frozen != "" && !frozenDigestPattern.MatchString(v.Frozen) {
 		return false
 	}
 	route, ok := brokerIdentity(v.Owner.Subject, BrokerReply{Route: &BrokerRoute{UID: uint32(v.Owner.UID), Username: v.Owner.Username, Socket: v.Owner.Socket}, Epoch: 1, Generation: 1})
@@ -405,10 +411,23 @@ func (a *Auth) loadViewLinks() {
 		return
 	}
 	next := make(map[string]viewAddress, len(list))
+	unrecorded := 0
 	for _, v := range list {
+		// A publication from before publications were recorded has no
+		// record of what was published, and its export may have changed
+		// since: it is private until its owner publishes it again, which
+		// records the content then and revives the same address.
+		if !v.PublicUntil.IsZero() && v.Frozen == "" {
+			v.PublicUntil = time.Time{}
+			unrecorded++
+		}
 		next[v.ID] = v
 	}
 	a.publishViewAddresses(next)
+	if unrecorded > 0 && a.log != nil {
+		a.log.Warn("view_address", "outcome", "rejected", "reason", "republish_required", "count", unrecorded)
+	}
+	a.pruneFrozenLocked()
 }
 
 // viewAddressStoreUsable is false once the store failed, or an operator
@@ -478,9 +497,12 @@ func (a *Auth) changeViewAddresses(change func(map[string]viewAddress) bool) err
 			return err
 		}
 		a.publishViewAddresses(next)
-		return syncDir(filepath.Dir(path))
+		err := syncDir(filepath.Dir(path))
+		a.pruneFrozenLocked()
+		return err
 	}
 	a.publishViewAddresses(next)
+	a.pruneFrozenLocked()
 	return nil
 }
 
@@ -750,7 +772,7 @@ func (a *Auth) viewLinksHTTP(w http.ResponseWriter, r *http.Request) {
 		})
 	case viewAddressPrivatePath:
 		a.changeViewAddress(w, s, body.AddressID, "private", func(v *viewAddress, _ time.Time) string {
-			v.PublicUntil = time.Time{}
+			v.PublicUntil, v.Frozen = time.Time{}, ""
 			return ""
 		})
 	case viewAddressDeletePath:
@@ -898,8 +920,11 @@ func (a *Auth) publishViewAddress(w http.ResponseWriter, r *http.Request, s sess
 		safe(w, 404, "view_address_not_found")
 		return
 	}
-	// A missing export is never published, nor replaced by another.
-	if _, status := a.readViewSummary(r.Context(), s.identity, v.item()); status == 404 {
+	// A missing export is never published, nor replaced by another. What
+	// is published is recorded as it is now: anonymous reads serve only
+	// bytes that still match it.
+	rec, status := a.freezeAddress(r.Context(), s.identity, v)
+	if status == 404 {
 		safe(w, 404, "view_not_found")
 		return
 	} else if status != 200 {
@@ -912,11 +937,23 @@ func (a *Auth) publishViewAddress(w http.ResponseWriter, r *http.Request, s sess
 		safe(w, 401, "authentication_required")
 		return
 	}
+	if !a.viewAddressStoreUsable() {
+		a.mu.Unlock()
+		safe(w, 503, "view_addresses_unavailable")
+		return
+	}
+	digest, err := a.saveFrozenLocked(rec)
+	if err != nil {
+		a.mu.Unlock()
+		a.log.Warn("view_address", "outcome", "failed", "reason", "publication_record_unwritable", "address", id)
+		safe(w, 503, "view_addresses_unavailable")
+		return
+	}
 	var changed viewAddress
 	refusal := ""
-	err := a.changeViewAddresses(func(next map[string]viewAddress) bool {
+	err = a.changeViewAddresses(func(next map[string]viewAddress) bool {
 		v, ok := next[id]
-		if !ok || !sameOwner(v, s.identity) {
+		if !ok || !sameOwner(v, s.identity) || v.item() != rec.Item {
 			refusal = "view_address_not_found"
 			return false
 		}
@@ -935,9 +972,14 @@ func (a *Auth) publishViewAddress(w http.ResponseWriter, r *http.Request, s sess
 			return false
 		}
 		v.PublicUntil = now.Add(time.Duration(days) * 24 * time.Hour)
+		v.Frozen = digest
 		next[id], changed = v, v
 		return true
 	})
+	if refusal != "" || err != nil {
+		// The record no address names.
+		a.pruneFrozenLocked()
+	}
 	a.mu.Unlock()
 	switch {
 	case err != nil:
@@ -1173,11 +1215,19 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 	}
 	defer release()
 	a.auditPublicRead(r, w, id, func(w http.ResponseWriter) {
-		if l.OfferID != "" {
-			a.offerLinkServe(w, r, l, "/"+token)
+		rec, ok := a.frozenRecordOf(l)
+		if !ok {
+			if a.log != nil {
+				a.log.Warn("view_relay", "outcome", "failed", "reason", "publication_record_unusable", "link", id)
+			}
+			viewFailure(w, r, 503, viewUnavailable)
 			return
 		}
-		a.viewRelay(w, r, l.Owner, l.ViewID, "", "/"+token, func(n int64) bool { return a.chargeViewLink(id, n) }, "link", id)
+		if l.OfferID != "" {
+			a.offerLinkServe(w, r, l, rec, "/"+token)
+			return
+		}
+		a.viewRelay(w, r, l.Owner, l.ViewID, "", "/"+token, rec, func(n int64) bool { return a.chargeViewLink(id, n) }, "link", id)
 	})
 }
 

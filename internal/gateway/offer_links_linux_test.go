@@ -3,11 +3,14 @@
 package gateway
 
 import (
+	"archive/zip"
+	"bytes"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -101,9 +104,15 @@ func TestOfferAddressAnonymousReadOfOneOffer(t *testing.T) {
 	if readBody(res); res.Header.Get("Content-Type") != "application/octet-stream" || !strings.HasPrefix(res.Header.Get("Content-Disposition"), "attachment;") {
 		t.Fatalf("download: %v", res.Header)
 	}
+	// The zip is written from the published files, each checked, to the
+	// exact length it announces.
 	res = d.open(l.ContentURL, "zip")
-	if b := readBody(res); res.StatusCode != 200 || b != "PK-zip" || res.Header.Get("Content-Type") != "application/zip" || !strings.HasPrefix(res.Header.Get("Content-Disposition"), `attachment; filename="kuvat.zip"`) {
+	b := readBody(res)
+	if res.StatusCode != 200 || res.Header.Get("Content-Length") != strconv.Itoa(len(b)) || res.Header.Get("Content-Type") != "application/zip" || !strings.HasPrefix(res.Header.Get("Content-Disposition"), `attachment; filename="kuvat.zip"`) {
 		t.Fatalf("zip: %d %q %v", res.StatusCode, b, res.Header)
+	}
+	if got := zipEntries(t, []byte(b)); len(got) != 3 || got["kuvat/a b.png"] != "png" || got["kuvat/huomio.pdf"] != "%PDF" || got["kuvat/<i>.txt"] != "hello" {
+		t.Fatalf("zip entries %q", got)
 	}
 	d.drain()
 	// Nothing outside the one offer: traversal, another offer, a view's
@@ -263,28 +272,65 @@ func TestOfferAddressStoreRoundTrip(t *testing.T) {
 	}
 }
 
-func TestOfferAddressZipStopsAtItsCharge(t *testing.T) {
+func TestOfferAddressZipIsThePublishedFiles(t *testing.T) {
 	d := newOfferLinkDesk(t)
 	l := d.publish(d.ensureOffer(pubOfferA).AddressID, 1)
-	// A daemon zip longer than the offer's items is cut off, never sent
-	// whole past what the budget was charged.
+	// The daemon's own zip is never what a public reader gets.
 	d.mu.Lock()
 	d.files["/api/v1/file-offers/"+pubOfferA+"/zip"] = strings.Repeat("x", 200000)
+	d.mu.Unlock()
+	res := d.open(l.ContentURL, "zip")
+	body := readBody(res)
+	if res.StatusCode != 200 || zipEntries(t, []byte(body))["kuvat/<i>.txt"] != "hello" {
+		t.Fatalf("zip: %d", res.StatusCode)
+	}
+	d.a.mu.Lock()
+	charged := d.a.viewLinkTraffic.bytes[l.AddressID]
+	d.a.mu.Unlock()
+	if charged != int64(len(body)) {
+		t.Fatalf("zip charge %d for %d bytes", charged, len(body))
+	}
+	// A later file that changed cuts the archive before any of its bytes.
+	d.mu.Lock()
+	d.files["/api/v1/file-offers/"+pubOfferA+"/files/kuvat/<i>.txt"] = "HELLO"
 	d.mu.Unlock()
 	u, _ := url.Parse(l.ContentURL)
 	req, _ := http.NewRequest("GET", d.server.URL+u.Path+"zip", nil)
 	req.Host = u.Host
 	if res, err := d.server.Client().Do(req); err == nil {
-		body, err := io.ReadAll(res.Body)
+		got, err := io.ReadAll(res.Body)
 		res.Body.Close()
-		if err == nil || len(body) >= 200000 {
-			t.Fatalf("an overlong zip was sent whole: %d bytes, %v", len(body), err)
+		if err == nil || strings.Contains(string(got), "HELLO") {
+			t.Fatalf("a changed offer's zip was sent: %d bytes, %v", len(got), err)
 		}
 	}
-	d.a.mu.Lock()
-	charged := d.a.viewLinkTraffic.bytes[l.AddressID]
-	d.a.mu.Unlock()
-	if charged == 0 || charged > 2000 {
-		t.Fatalf("zip charge %d", charged)
+	// A first file that changed refuses the zip outright.
+	d.mu.Lock()
+	d.files["/api/v1/file-offers/"+pubOfferA+"/files/kuvat/a b.png"] = "PNG"
+	d.mu.Unlock()
+	if res := d.open(l.ContentURL, "zip"); res.StatusCode != 409 || !strings.Contains(readBody(res), viewChanged.en) {
+		t.Fatalf("changed first file: %d", res.StatusCode)
 	}
+}
+
+func zipEntries(t *testing.T, b []byte) map[string]string {
+	t.Helper()
+	z, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		t.Fatalf("zip: %v", err)
+	}
+	out := map[string]string{}
+	for _, f := range z.File {
+		r, err := f.Open()
+		if err != nil {
+			t.Fatalf("zip entry %s: %v", f.Name, err)
+		}
+		data, err := io.ReadAll(r)
+		r.Close()
+		if err != nil {
+			t.Fatalf("zip entry %s: %v", f.Name, err)
+		}
+		out[f.Name] = string(data)
+	}
+	return out
 }

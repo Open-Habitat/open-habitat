@@ -32,7 +32,7 @@
         "url": {"type": "string", "maxLength": 400, "pattern": "^https://[a-z0-9.-]+(:[0-9]{1,5})?/n/[A-Za-z0-9_-]{43}$"},
         "content_url": {"type": "string", "maxLength": 400, "pattern": "^https://[a-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_-]{43}/$"},
         "share_url": {"type": "string", "maxLength": 400, "pattern": "^https://[a-z0-9.-]+(:[0-9]{1,5})?/(n/[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{43}/)$"},
-        "state": {"description": "private: never published or made private; public: anyone with it reads the view until public_until; expired: the publication ended, the address stays.", "enum": ["private", "public", "expired"]},
+        "state": {"description": "private: never published, made private, or published before publications recorded their content (publishing again revives it); public: anyone with it reads the view as it was published until public_until; expired: the publication ended, the address stays.", "enum": ["private", "public", "expired"]},
         "created_at": {"$ref": "common.schema.json#/$defs/timestamp"},
         "public_until": {"$ref": "common.schema.json#/$defs/timestamp"}
       },
@@ -72,7 +72,7 @@
       }
     },
     "daysRequest": {
-      "description": "POST /api/v1/view-addresses/publish: public for days from now, whether private, expired or public; the gateway confirms the view or offer still exists. POST /api/v1/view-addresses/duration: a new end, days from now, for a current publication only (view_address_not_public otherwise). Both need the operator's sharing (view_sharing_off) and stay within its maximum.",
+      "description": "POST /api/v1/view-addresses/publish: public for days from now, whether private, expired or public; the gateway reads the view or offer through the person's daemon (view_not_found when it is gone, view_unavailable when it cannot be read whole) and records it as it is now, and anonymous reads serve only content that still matches that record. Publishing again records it anew. POST /api/v1/view-addresses/duration: a new end, days from now, for a current publication only (view_address_not_public otherwise). Both need the operator's sharing (view_sharing_off) and stay within its maximum.",
       "type": "object",
       "additionalProperties": false,
       "required": ["address_id", "days"],

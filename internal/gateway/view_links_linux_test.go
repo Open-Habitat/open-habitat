@@ -458,6 +458,9 @@ func TestViewAddressBudgetsAndCaps(t *testing.T) {
 			} else if i%2 == 0 {
 				v.PublicUntil = d.a.now().Add(-time.Hour)
 			}
+			if !v.PublicUntil.IsZero() {
+				v.Frozen = strings.Repeat("0", 64)
+			}
 			next[id] = v
 		}
 		d.a.publishViewAddresses(next)
@@ -525,10 +528,11 @@ func TestViewAddressStoreRoundTripAndFaults(t *testing.T) {
 	owner := Identity{"github", "42", 1001, "alice", "/run/open-habitat/users/alice/daemon.sock"}
 	a := storeAuth(dir, &now)
 	a.loadViewLinks()
-	public := viewAddress{ID: "a" + strings.Repeat("a", 26), Entry: strings.Repeat("E", 43), Token: strings.Repeat("A", 43), Owner: owner, ViewID: viewTestA, Title: "Kassavirta", Created: now, PublicUntil: now.Add(time.Hour)}
+	public := viewAddress{ID: "a" + strings.Repeat("a", 26), Entry: strings.Repeat("E", 43), Token: strings.Repeat("A", 43), Owner: owner, ViewID: viewTestA, Title: "Kassavirta", Created: now, PublicUntil: now.Add(time.Hour), Frozen: strings.Repeat("a", 64)}
 	private := viewAddress{ID: "a" + strings.Repeat("b", 26), Entry: strings.Repeat("F", 43), Token: strings.Repeat("B", 43), Owner: owner, ViewID: viewTestB, Title: "Toinen", Created: now}
 	expiring := private
 	expiring.ID, expiring.Entry, expiring.Token, expiring.ViewID, expiring.PublicUntil = "a"+strings.Repeat("c", 26), strings.Repeat("G", 43), strings.Repeat("C", 43), "v"+strings.Repeat("c", 26), now.Add(time.Minute)
+	expiring.Frozen = strings.Repeat("c", 64)
 	a.mu.Lock()
 	err := a.changeViewAddresses(func(next map[string]viewAddress) bool {
 		next[public.ID], next[private.ID], next[expiring.ID] = public, private, expiring

@@ -142,3 +142,32 @@ two-level wildcard certificate that common free certificates do not cover.
   wants it kept apart from the app's domain uses a link host under a
   different registrable domain, which also keeps the app's cookies
   cross-site to public content.
+
+## Amendment: a public address serves what was published
+
+An export lives in the owner's home, where the owner's agent can still
+write, so an export alone did not keep §4's frozen copy for a public
+address: a file or the manifest rewritten after publication was served to
+anyone holding the address.
+
+- Publishing reads the whole view or file offer once through the owner's
+  daemon, and the gateway records each file's path, size and the SHA-256 of
+  each 256 KiB chunk, and a view's entry or an offer's title, folder and
+  time, in its own state directory, which no person's process can write.
+  The address stores the record's digest. The record holds names and
+  digests, never a copy of the content, so the daemon still decides what
+  bytes exist and the gateway who may read them.
+- A public read serves only that record: a path it does not hold is not
+  found, the entry and an offer's page come from it, and only chunks that
+  match their digests are sent. A file whose first chunk no longer matches
+  is refused with a page that says the content has changed; a later chunk
+  that does not match cuts the response, so no reader receives a byte the
+  owner did not publish. A public offer's zip is written by the gateway from
+  the checked files.
+- Publishing again takes a new record. Making an address private drops it.
+- The owner's own private views and offers stay live: they show the export
+  as it is now, which is what the owner publishes next.
+- A publication made before records existed has none, and its export may
+  already differ from what was shared. It is private until its owner
+  publishes it again; recording it at upgrade would freeze whatever the
+  export held by then.

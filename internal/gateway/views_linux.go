@@ -358,7 +358,7 @@ func (a *Auth) viewZip(w http.ResponseWriter, r *http.Request) {
 		safe(w, 404, "view_not_found")
 		return
 	}
-	a.fileRelay(w, r, s.identity, id, "", "view-zip", nil)
+	a.fileRelay(w, r, s.identity, id, "", "view-zip")
 }
 
 // viewHeaders are set before anything else on a view host, so an error from
@@ -428,6 +428,7 @@ var (
 	viewReadOnly       = viewText{"Näkymää voi vain lukea.", "The view can only be read."}
 	viewLinkBusy       = viewText{"Linkkiä luetaan juuri nyt liian monesta paikasta. Yritä hetken päästä uudelleen.", "The link is being read from too many places right now. Try again in a moment."}
 	viewLinkDailyLimit = viewText{"Tämän linkin päivän siirtoraja on täynnä. Yritä huomenna uudelleen.", "This link's transfer limit for today is used up. Try again tomorrow."}
+	viewChanged        = viewText{"Julkaistu sisältö on muuttunut julkaisun jälkeen, joten sitä ei näytetä. Omistaja voi julkaista sen uudelleen.", "The content has changed since it was published, so it is not shown. Its owner can publish it again."}
 	viewUnavailable    = viewText{"Näkymä ei ole juuri nyt käytettävissä.", "The view is not available right now."}
 )
 
@@ -479,7 +480,7 @@ func (a *Auth) viewServe(w http.ResponseWriter, r *http.Request) {
 		viewFailure(w, r, 401, viewSessionEnded)
 		return
 	}
-	a.viewRelay(w, r, v.identity, v.viewID, v.entry, "", nil, "user", v.identity.Username)
+	a.viewRelay(w, r, v.identity, v.viewID, v.entry, "", nil, nil, "user", v.identity.Username)
 }
 
 func (a *Auth) redeemViewHandoff(w http.ResponseWriter, r *http.Request) {
@@ -620,14 +621,20 @@ func viewRelPath(r *http.Request) (string, bool) {
 // prefix the view's files sit under on this host (a link's token); charge,
 // when set, takes the file's size from a budget before it is sent. A file
 // offer's ID reads that offer's frozen files instead, and its host's root
-// goes to entry, the HTML file it was opened at.
-func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity, viewID, entry, base string, charge func(int64) bool, logKey, logValue string) {
+// goes to entry, the HTML file it was opened at. A public address passes
+// the record of what was published (rec): its entry, its files and only
+// bytes that match them, whatever the export holds now.
+func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity, viewID, entry, base string, rec *frozenRecord, charge func(int64) bool, logKey, logValue string) {
 	u := *r.URL
 	u.Path = strings.TrimPrefix(u.Path, base)
 	u.RawPath = strings.TrimPrefix(u.RawPath, base)
 	rel, ok := viewRelPath(&http.Request{URL: &u})
 	if !ok {
 		viewFailure(w, r, 404, viewFileMissing)
+		return
+	}
+	if rec != nil {
+		a.frozenViewRelay(w, r, target, viewID, rel, base, rec, charge, logValue)
 		return
 	}
 	if a.snapshotDial == nil && udssecure.Mapped(target.Socket, target.UID) != nil {
@@ -716,11 +723,23 @@ func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity
 		viewFailure(w, r, 429, viewLinkDailyLimit)
 		return
 	}
+	// The daemon marks a view's entry; an offered file's is the page the
+	// app opened.
+	isEntry := res.Header.Get(viewEntryHeader) == "1"
+	if offer {
+		isEntry = rel == entry
+	}
+	a.presentViewFile(w, r, rel, isEntry, size, res.Body, charge != nil)
+}
+
+// presentViewFile sends size bytes of src as the view file rel. A public
+// read bounds the whole response.
+func (a *Auth) presentViewFile(w http.ResponseWriter, r *http.Request, rel string, isEntry bool, size int64, src io.Reader, public bool) {
 	kind, ok := viewContentTypes[strings.ToLower(path.Ext(rel))]
 	if !ok {
 		kind = "application/octet-stream"
 	}
-	if charge != nil {
+	if public {
 		// A public reader that stops reading must not hold its relay slot
 		// past the relay's own bound; the server sets no write timeout.
 		err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Minute))
@@ -732,12 +751,6 @@ func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity
 	bootstrap := ""
 	if strings.HasPrefix(kind, "text/html") {
 		bootstrap = viewBootstrap(a.cfg.Origin)
-		// The daemon marks a view's entry; an offered file's is the page the
-		// app opened.
-		isEntry := res.Header.Get(viewEntryHeader) == "1"
-		if offer {
-			isEntry = rel == entry
-		}
 		if viewFrameable(r, isEntry) {
 			w.Header().Set("Content-Security-Policy", a.viewCSP(r, false))
 		}
@@ -750,19 +763,65 @@ func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity
 	// the announced UTF-8. Its wire length need not equal the export's size.
 	w.WriteHeader(200)
 	if r.Method == http.MethodGet {
-		body := &countedReader{r: io.LimitReader(res.Body, size)}
+		body := &countedReader{r: io.LimitReader(src, size)}
 		if bootstrap != "" {
 			writeViewHTML(w, body, bootstrap)
 		} else {
 			_, _ = io.Copy(w, body)
 		}
 		if body.n != size {
-			// A stream cut before the file's end must not look complete:
-			// HTML goes out without a length, so a cleanly ended reply would
-			// be a whole, blank document to the browser.
+			// A stream cut before the file's end, or a published file that
+			// no longer matches, must not look complete: HTML goes out
+			// without a length, so a cleanly ended reply would be a whole,
+			// blank document to the browser.
 			panic(http.ErrAbortHandler)
 		}
 	}
+}
+
+// frozenViewRelay is a public address's read of one published view file:
+// the root goes to the recorded entry, a path the record does not hold is
+// missing whatever the export holds now, and only matching bytes are sent.
+func (a *Auth) frozenViewRelay(w http.ResponseWriter, r *http.Request, target Identity, viewID, rel, base string, rec *frozenRecord, charge func(int64) bool, id string) {
+	if rel == "" {
+		// A removed view reads as gone; one that exists opens at the
+		// published entry, whatever its manifest names now.
+		switch a.publishedItemStatus(r.Context(), target, viewAddress{ViewID: viewID}) {
+		case 404:
+			viewFailure(w, r, 404, viewShareGone)
+		case 200:
+			w.Header().Set("Location", (&url.URL{Path: base + "/" + rec.Entry}).EscapedPath())
+			w.WriteHeader(http.StatusFound)
+		default:
+			viewFailure(w, r, 503, viewUnavailable)
+		}
+		return
+	}
+	f, ok := rec.file(rel)
+	if !ok {
+		viewFailure(w, r, 404, viewFileMissing)
+		return
+	}
+	var src io.Reader = http.NoBody
+	if r.Method == http.MethodGet {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+		defer cancel()
+		z, closer, err := a.openFrozen(ctx, target, "/view-export/"+viewID+"/"+rel, f, 0, f.Bytes)
+		if err != nil {
+			a.frozenFailure(w, r, err, id)
+			return
+		}
+		defer closer.Close()
+		src = z
+		if charge != nil && !charge(f.Bytes) {
+			if a.log != nil {
+				a.log.Warn("view_relay", "outcome", "rejected", "reason", "daily_budget", "link", id)
+			}
+			viewFailure(w, r, 429, viewLinkDailyLimit)
+			return
+		}
+	}
+	a.presentViewFile(w, r, rel, rel == rec.Entry, f.Bytes, src, true)
 }
 
 // countedReader counts the bytes read through it.

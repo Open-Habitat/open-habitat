@@ -12,7 +12,6 @@ import (
 	"net/url"
 	"path"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -97,7 +96,7 @@ func (a *Auth) fileOffers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if sub == "zip" {
-		a.fileRelay(w, r, s.identity, id, "", "zip", nil)
+		a.fileRelay(w, r, s.identity, id, "", "zip")
 		return
 	}
 	mode, rel, _ := strings.Cut(sub, "/")
@@ -105,7 +104,7 @@ func (a *Auth) fileOffers(w http.ResponseWriter, r *http.Request) {
 		safe(w, 404, "file_not_found")
 		return
 	}
-	a.fileRelay(w, r, s.identity, id, rel, mode, nil)
+	a.fileRelay(w, r, s.identity, id, rel, mode)
 }
 
 // validOfferPath is a path inside an offer as the daemon writes them:
@@ -149,26 +148,19 @@ func attachmentDisposition(name string) string {
 }
 
 // publicRead is how a public address's read differs from the owner's own:
-// its bytes come out of the address's budgets, its failures are the content
-// host's short pages, and a zip is named after the offer.
+// its bytes come out of the address's budgets and its failures are the
+// content host's short pages.
 type publicRead struct {
 	charge func(int64) bool
-	// zipBytes is the manifest-derived upper bound charged for a public zip.
-	zipBytes int64
-	zipName  string
-	fail     func(status int)
+	fail   func(status int)
 }
 
 // fileRelay reads one offered file, an offer's zip or a view's zip from
-// target's daemon. The owner's session passes pub nil; a public address
-// passes its budgets.
-func (a *Auth) fileRelay(w http.ResponseWriter, r *http.Request, target Identity, id, rel, mode string, pub *publicRead) {
+// target's daemon for the owner's own session. A public address never reads
+// through it: it serves the published record (offer_links_linux.go).
+func (a *Auth) fileRelay(w http.ResponseWriter, r *http.Request, target Identity, id, rel, mode string) {
 	fail := func(status int, code string) {
-		if pub != nil {
-			pub.fail(status)
-		} else {
-			safe(w, status, code)
-		}
+		safe(w, status, code)
 	}
 	if a.snapshotDial == nil && udssecure.Mapped(target.Socket, target.UID) != nil {
 		fail(503, "daemon_unavailable")
@@ -193,13 +185,7 @@ func (a *Auth) fileRelay(w http.ResponseWriter, r *http.Request, target Identity
 		out.Path = fileOffersPath + "/" + id + "/files/" + rel
 	}
 	// A large file to a slow phone takes long; each write is bounded below.
-	// A public read holds one of the address's few relay slots, so it ends
-	// sooner.
-	limit := time.Hour
-	if pub != nil {
-		limit = 30 * time.Minute
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), limit)
+	ctx, cancel := context.WithTimeout(r.Context(), time.Hour)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, r.Method, out.String(), http.NoBody)
 	if err != nil {
@@ -236,43 +222,15 @@ func (a *Auth) fileRelay(w http.ResponseWriter, r *http.Request, target Identity
 	if !digitsPattern.MatchString(length) {
 		length = ""
 	}
-	if pub != nil && r.Method == http.MethodGet && res.StatusCode != 416 {
-		size, err := strconv.ParseInt(length, 10, 64)
-		if mode == "zip" {
-			size, err = pub.zipBytes, nil
-		}
-		if err != nil || !pub.charge(size) {
-			if a.log != nil && err == nil {
-				a.log.Warn("file_relay", "outcome", "rejected", "reason", "daily_budget")
-			}
-			pub.fail(429)
-			return
-		}
-	}
 	h := w.Header()
-	csp := fileOfferCSP
-	if pub != nil {
-		// On the shared public link host 'self' would be every public
-		// address; a public file may show only its own address's files.
-		csp = publicFileCSP(a.viewSelf(r))
-	}
-	h.Set("Content-Security-Policy", csp)
+	h.Set("Content-Security-Policy", fileOfferCSP)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "no-referrer")
-	// The owner's bytes are read only by the app's own pages. A public
-	// offer's page is a sandbox with an opaque origin, from which every
-	// request is cross-origin; its bytes are anyone's while public anyway.
-	if pub == nil {
-		h.Set("Cross-Origin-Resource-Policy", "same-origin")
-	}
+	// The owner's bytes are read only by the app's own pages.
+	h.Set("Cross-Origin-Resource-Policy", "same-origin")
 	kind, inline := fileInlineTypes[strings.ToLower(path.Ext(rel))]
 	switch {
-	case mode == "zip" && pub != nil:
-		h.Set("Content-Type", "application/zip")
-		// A public page has an opaque origin, so no download attribute
-		// names the archive: the response does.
-		h.Set("Content-Disposition", attachmentDisposition(pub.zipName))
 	case mode == "zip" || mode == "view-zip":
 		h.Set("Content-Type", "application/zip")
 		// No file name: the page's download attribute names the archive.
@@ -302,14 +260,9 @@ func (a *Auth) fileRelay(w http.ResponseWriter, r *http.Request, target Identity
 	}
 	controller := http.NewResponseController(w)
 	buf := make([]byte, 64<<10)
-	var sent int64
 	for {
 		n, readErr := res.Body.Read(buf)
 		if n > 0 {
-			// A public zip never sends more than its charged upper bound.
-			if sent += int64(n); pub != nil && mode == "zip" && sent > pub.zipBytes {
-				panic(http.ErrAbortHandler)
-			}
 			if err := controller.SetWriteDeadline(time.Now().Add(30 * time.Second)); err != nil && !errors.Is(err, http.ErrNotSupported) {
 				return
 			}

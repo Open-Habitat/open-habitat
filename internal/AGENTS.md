@@ -34,7 +34,12 @@ The packages divide the work as follows.
   denial checked on every read, no cookie set or read on a content host
   (the optional fixed public link host is one, holding every public address
   below its token, with each view's CSP sources scoped to that token path), no
-  listing beyond an offer page's own files, no content copy. An address is never moved to another view or
+  listing beyond an offer page's own files, no content copy. A public read
+  serves only what was published: the gateway's own record of each file's
+  chunk digests, taken when the owner publishes and named by the address,
+  decides which paths exist and which bytes may go out, and a public read
+  never falls back to the export as it is now; the owner's private reads
+  stay live. An address is never moved to another view or
   given a new secret; it is only made public, private or deleted. Only the
   person's app session reserves, publishes, changes or deletes one; the
   agent listener never gains an address operation or learns an address.

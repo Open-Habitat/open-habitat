@@ -842,7 +842,8 @@ func listViewFiles(parent int, prefix string, depth int, out *[]viewFile, budget
 
 // ViewExportHandler is the fixed export-read route, for the gateway's view
 // origin only (the app origin has no route to it). `/view-export/<id>/` is
-// the export's summary; `/view-export/<id>/<path>` is one regular file of
+// the export's summary and its files' paths and sizes;
+// `/view-export/<id>/<path>` is one regular file of
 // that export, opened beneath it without following any symlink. The bytes go
 // out as opaque octets: the gateway alone decides how a view host presents
 // them. The entry file is marked as such, since the gateway frames the entry
@@ -885,7 +886,24 @@ func ViewExportHandler(cfg transport.Config, trusted func(*http.Request) bool) h
 			// The view origin needs the entry, never where it was offered from.
 			summary := m.viewSummary
 			summary.Source = ""
-			historyJSON(w, map[string]any{"schema_version": 1, "view": summary})
+			body := map[string]any{"schema_version": 1, "view": summary}
+			// The export's files as they are now, which the gateway records
+			// when the person publishes the view: a public address serves
+			// only bytes that still match that record. A store that cannot
+			// be listed has no list, and cannot be published.
+			if files, err := dir(unix.Openat2, int(views.Fd()), id+"/files", true); err == nil {
+				var list []viewFile
+				budget := 2 * maxViewFiles
+				if listViewFiles(files, "", 0, &list, &budget) == nil {
+					items := make([]map[string]any, 0, len(list))
+					for _, f := range list {
+						items = append(items, map[string]any{"path": f.rel, "bytes": f.size})
+					}
+					body["items"] = items
+				}
+				unix.Close(files)
+			}
+			historyJSON(w, body)
 			return
 		}
 		fd, err := open(unix.Openat2, int(views.Fd()), id+"/files/"+rel, unix.O_RDONLY|unix.O_NONBLOCK, true)

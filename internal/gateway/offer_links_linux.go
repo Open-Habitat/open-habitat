@@ -3,6 +3,7 @@
 package gateway
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/csv"
@@ -60,10 +61,11 @@ type offerFactsItem struct {
 
 type offerFacts struct {
 	Offer struct {
-		Title  string `json:"title"`
-		Folder string `json:"folder"`
-		Files  int    `json:"files"`
-		Bytes  int64  `json:"bytes"`
+		Title   string `json:"title"`
+		Folder  string `json:"folder"`
+		Files   int    `json:"files"`
+		Bytes   int64  `json:"bytes"`
+		Created string `json:"created_at"`
 	} `json:"offer"`
 	Items []offerFactsItem `json:"items"`
 }
@@ -122,8 +124,10 @@ func (a *Auth) readOfferFacts(ctx context.Context, target Identity, offerID stri
 }
 
 // offerLinkServe is a public offer's content host below its token (base).
-// The caller has checked the publication and holds a relay slot.
-func (a *Auth) offerLinkServe(w http.ResponseWriter, r *http.Request, l viewAddress, base string) {
+// The caller has checked the publication and holds a relay slot. Everything
+// here comes from the record of what was published (rec): the page's
+// title and files, and only bytes that still match them.
+func (a *Auth) offerLinkServe(w http.ResponseWriter, r *http.Request, l viewAddress, rec *frozenRecord, base string) {
 	rest := strings.TrimPrefix(r.URL.Path, base)
 	raw := strings.ToUpper(r.URL.RawPath)
 	// An encoded separator would make one name two path segments.
@@ -137,6 +141,8 @@ func (a *Auth) offerLinkServe(w http.ResponseWriter, r *http.Request, l viewAddr
 			switch status {
 			case 404:
 				viewFailure(w, r, 404, viewFileMissing)
+			case 409:
+				viewFailure(w, r, 409, viewChanged)
 			case 429:
 				viewFailure(w, r, 429, viewLinkDailyLimit)
 			default:
@@ -146,29 +152,219 @@ func (a *Auth) offerLinkServe(w http.ResponseWriter, r *http.Request, l viewAddr
 	}
 	switch {
 	case rest == "/":
-		a.offerPage(w, r, l, pub)
+		a.offerPage(w, r, l, rec, pub)
 	case rest == "/zip":
-		facts, status := a.readOfferFacts(r.Context(), l.Owner, l.OfferID)
-		if status != 200 {
-			offerGone(w, r, status)
-			return
-		}
-		pub.zipName = offerZipName(facts)
-		// The zip is stored, not compressed: its bytes are the files' and
-		// each file's headers. The daemon streams exactly the items' sizes,
-		// and the relay stops at this count.
-		pub.zipBytes = 22
-		for _, item := range facts.Items {
-			pub.zipBytes += item.Bytes + int64(2*len(item.Path)) + 128
-		}
-		a.fileRelay(w, r, l.Owner, l.OfferID, "", "zip", pub)
+		a.frozenOfferZip(w, r, l, rec, pub)
 	case strings.HasPrefix(rest, "/f/") && validOfferPath(rest[3:]):
-		a.fileRelay(w, r, l.Owner, l.OfferID, rest[3:], "inline", pub)
+		a.frozenOfferFile(w, r, l, rec, rest[3:], "inline", pub)
 	case strings.HasPrefix(rest, "/d/") && validOfferPath(rest[3:]):
-		a.fileRelay(w, r, l.Owner, l.OfferID, rest[3:], "download", pub)
+		a.frozenOfferFile(w, r, l, rec, rest[3:], "download", pub)
 	default:
 		viewFailure(w, r, 404, viewFileMissing)
 	}
+}
+
+// frozenStatus is the content host's status for a published file that
+// cannot be read as published.
+func (a *Auth) frozenStatus(err error, id string) int {
+	if errors.Is(err, errFrozenChanged) {
+		if a.log != nil {
+			a.log.Warn("view_relay", "outcome", "rejected", "reason", "published_content_changed", "link", id)
+		}
+		return 409
+	}
+	return 503
+}
+
+// publicFileHeaders are a public offer file's or zip's headers.
+func (a *Auth) publicFileHeaders(w http.ResponseWriter, r *http.Request, rel, mode, zipName string) {
+	h := w.Header()
+	// On the shared public link host 'self' would be every public address;
+	// a public file may show only its own address's files.
+	h.Set("Content-Security-Policy", publicFileCSP(a.viewSelf(r)))
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	kind, inline := fileInlineTypes[strings.ToLower(path.Ext(rel))]
+	switch {
+	case mode == "zip":
+		h.Set("Content-Type", "application/zip")
+		// A public page has an opaque origin, so no download attribute
+		// names the archive: the response does.
+		h.Set("Content-Disposition", attachmentDisposition(zipName))
+	case mode == "inline" && inline:
+		h.Set("Content-Type", kind)
+		h.Set("Content-Disposition", "inline")
+	default:
+		h.Set("Content-Type", "application/octet-stream")
+		h.Set("Content-Disposition", attachmentDisposition(path.Base(rel)))
+	}
+}
+
+// deadlineWriter bounds each write, so a reader that stops reading does not
+// hold the address's relay slot; the server sets no write timeout.
+type deadlineWriter struct {
+	w http.ResponseWriter
+	c *http.ResponseController
+}
+
+func (d deadlineWriter) Write(p []byte) (int, error) {
+	if err := d.c.SetWriteDeadline(time.Now().Add(30 * time.Second)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return 0, err
+	}
+	n, err := d.w.Write(p)
+	if err == nil {
+		// Even a short first part must reach the browser while the rest
+		// is still being read.
+		if ferr := d.c.Flush(); ferr != nil && !errors.Is(ferr, http.ErrNotSupported) {
+			err = ferr
+		}
+	}
+	return n, err
+}
+
+// frozenOfferFile is one published file, whole or the one range asked for,
+// images, video and audio by type for inline and everything else a
+// download.
+func (a *Auth) frozenOfferFile(w http.ResponseWriter, r *http.Request, l viewAddress, rec *frozenRecord, rel, mode string, pub *publicRead) {
+	f, ok := rec.file(rel)
+	if !ok {
+		pub.fail(404)
+		return
+	}
+	from, to, partial, satisfiable := frozenRange(r, f.Bytes)
+	h := w.Header()
+	if !satisfiable {
+		a.publicFileHeaders(w, r, rel, mode, "")
+		h.Set("Content-Range", "bytes */"+strconv.FormatInt(f.Bytes, 10))
+		w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
+		return
+	}
+	var src io.Reader = http.NoBody
+	if r.Method == http.MethodGet {
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Minute)
+		defer cancel()
+		z, closer, err := a.openFrozen(ctx, l.Owner, fileOffersPath+"/"+l.OfferID+"/files/"+rel, f, from, to)
+		if err != nil {
+			pub.fail(a.frozenStatus(err, l.ID))
+			return
+		}
+		defer closer.Close()
+		if !pub.charge(to - from) {
+			if a.log != nil {
+				a.log.Warn("file_relay", "outcome", "rejected", "reason", "daily_budget")
+			}
+			pub.fail(429)
+			return
+		}
+		src = z
+	}
+	a.publicFileHeaders(w, r, rel, mode, "")
+	h.Set("Accept-Ranges", "bytes")
+	h.Set("Content-Length", strconv.FormatInt(to-from, 10))
+	status := http.StatusOK
+	if partial {
+		status = http.StatusPartialContent
+		h.Set("Content-Range", "bytes "+strconv.FormatInt(from, 10)+"-"+strconv.FormatInt(to-1, 10)+"/"+strconv.FormatInt(f.Bytes, 10))
+	}
+	w.WriteHeader(status)
+	if r.Method != http.MethodGet {
+		return
+	}
+	if n, err := io.Copy(deadlineWriter{w, http.NewResponseController(w)}, src); err != nil || n != to-from {
+		// A cut or changed stream must not look complete.
+		panic(http.ErrAbortHandler)
+	}
+}
+
+// frozenZipSize is the stored zip frozenOfferZip writes: per file a local
+// header (30), central header (46), data descriptor (16) and two
+// modification-time extras (9 each) plus the name twice, and the end record
+// (22). A publication stays far below ZIP64's limits.
+func frozenZipSize(rec *frozenRecord) int64 {
+	size := int64(22)
+	for _, f := range rec.Files {
+		size += f.Bytes + 110 + 2*int64(len(f.Path))
+	}
+	return size
+}
+
+// frozenOfferZip is the whole published offer as one stored zip, written
+// here from the published files as they are read, each checked like a
+// single file. A file that no longer matches cuts the download, so it is a
+// failed one rather than a different archive.
+func (a *Auth) frozenOfferZip(w http.ResponseWriter, r *http.Request, l viewAddress, rec *frozenRecord, pub *publicRead) {
+	created, _ := time.Parse(time.RFC3339Nano, rec.Created)
+	size := frozenZipSize(rec)
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Minute)
+	defer cancel()
+	open := func(f frozenFile) (io.Reader, io.Closer, error) {
+		z, c, err := a.openFrozen(ctx, l.Owner, fileOffersPath+"/"+l.OfferID+"/files/"+f.Path, f, 0, f.Bytes)
+		return z, c, err
+	}
+	var first io.Reader
+	if r.Method == http.MethodGet {
+		// The first file is checked before anything is sent, so a changed
+		// offer is refused with a page that says so.
+		z, closer, err := open(rec.Files[0])
+		if err != nil {
+			pub.fail(a.frozenStatus(err, l.ID))
+			return
+		}
+		defer closer.Close()
+		first = z
+		if !pub.charge(size) {
+			if a.log != nil {
+				a.log.Warn("file_relay", "outcome", "rejected", "reason", "daily_budget")
+			}
+			pub.fail(429)
+			return
+		}
+	}
+	a.publicFileHeaders(w, r, "", "zip", offerZipName(rec.Folder, rec.Title))
+	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodGet {
+		return
+	}
+	out := &countingWriter{w: deadlineWriter{w, http.NewResponseController(w)}}
+	z := zip.NewWriter(out)
+	for i, f := range rec.Files {
+		part, err := z.CreateHeader(&zip.FileHeader{Name: f.Path, Method: zip.Store, Modified: created})
+		if err != nil {
+			panic(http.ErrAbortHandler)
+		}
+		src := first
+		if i > 0 {
+			var closer io.Closer
+			if src, closer, err = open(f); err != nil {
+				a.frozenStatus(err, l.ID)
+				panic(http.ErrAbortHandler)
+			}
+			defer closer.Close()
+		}
+		if n, err := io.Copy(part, src); err != nil || n != f.Bytes {
+			if err != nil {
+				a.frozenStatus(err, l.ID)
+			}
+			panic(http.ErrAbortHandler)
+		}
+	}
+	if err := z.Close(); err != nil || out.n != size {
+		panic(http.ErrAbortHandler)
+	}
+}
+
+// countingWriter counts the bytes written through it.
+type countingWriter struct {
+	w io.Writer
+	n int64
+}
+
+func (c *countingWriter) Write(p []byte) (int, error) {
+	n, err := c.w.Write(p)
+	c.n += int64(n)
+	return n, err
 }
 
 func offerGone(w http.ResponseWriter, r *http.Request, status int) {
@@ -181,10 +377,10 @@ func offerGone(w http.ResponseWriter, r *http.Request, status int) {
 
 // offerZipName is the downloaded archive's name: the folder's or the
 // title's, without separators.
-func offerZipName(facts offerFacts) string {
-	name := facts.Offer.Folder
+func offerZipName(folder, title string) string {
+	name := folder
 	if name == "" {
-		name = facts.Offer.Title
+		name = title
 	}
 	name = strings.TrimSpace(strings.Map(func(c rune) rune {
 		if c < 0x20 || c == 0x7f || strings.ContainsRune(`/\:*?"<>|`, c) {
@@ -300,23 +496,24 @@ func offerHref(prefix, rel string) string {
 
 // offerPage writes the offer's page. Its own bytes and a preview's read
 // come out of the address's daily budget like any file.
-func (a *Auth) offerPage(w http.ResponseWriter, r *http.Request, l viewAddress, pub *publicRead) {
-	facts, status := a.readOfferFacts(r.Context(), l.Owner, l.OfferID)
-	if status != 200 {
+func (a *Auth) offerPage(w http.ResponseWriter, r *http.Request, l viewAddress, rec *frozenRecord, pub *publicRead) {
+	// A removed offer reads as gone; one that exists shows what was
+	// published, whatever its manifest says now.
+	if status := a.publishedItemStatus(r.Context(), l.Owner, l); status != 200 {
 		offerGone(w, r, status)
 		return
 	}
 	t := offerPageTexts[viewLanguage(r)]
 	count := t.files
-	if len(facts.Items) == 1 {
+	if len(rec.Files) == 1 {
 		count = t.file
 	}
-	page := offerPage{Lang: t.lang, Title: facts.Offer.Title, DownloadLabel: t.download, AllLabel: t.downloadAll, Zip: len(facts.Items) > 1}
-	page.Facts = strconv.Itoa(len(facts.Items)) + " " + count + " · " + t.size(facts.Offer.Bytes)
-	if facts.Offer.Folder != "" {
-		page.Facts = facts.Offer.Folder + "/ · " + page.Facts
+	page := offerPage{Lang: t.lang, Title: rec.Title, DownloadLabel: t.download, AllLabel: t.downloadAll, Zip: len(rec.Files) > 1}
+	page.Facts = strconv.Itoa(len(rec.Files)) + " " + count + " · " + t.size(rec.bytes())
+	if rec.Folder != "" {
+		page.Facts = rec.Folder + "/ · " + page.Facts
 	}
-	for _, item := range facts.Items {
+	for _, item := range rec.Files {
 		kind := ""
 		if mime, ok := fileInlineTypes[strings.ToLower(path.Ext(item.Path))]; ok {
 			kind, _, _ = strings.Cut(mime, "/")
@@ -325,7 +522,7 @@ func (a *Auth) offerPage(w http.ResponseWriter, r *http.Request, l viewAddress, 
 	}
 	// A one-file table or text shows its beginning; anything larger is
 	// one download away.
-	if one := facts.Items[0]; len(facts.Items) == 1 && r.Method == http.MethodGet {
+	if one := rec.Files[0]; len(rec.Files) == 1 && r.Method == http.MethodGet {
 		switch one.Kind {
 		case "csv", "text", "code", "markdown":
 			text, more, ok := a.offerPreview(r.Context(), l, one, pub)
@@ -371,7 +568,7 @@ func (a *Auth) offerPage(w http.ResponseWriter, r *http.Request, l viewAddress, 
 
 // offerPreview reads the beginning of one file as text, charged to the
 // address before it is read. more is whether the file goes on.
-func (a *Auth) offerPreview(ctx context.Context, l viewAddress, item offerFactsItem, pub *publicRead) (string, bool, bool) {
+func (a *Auth) offerPreview(ctx context.Context, l viewAddress, item frozenFile, pub *publicRead) (string, bool, bool) {
 	n := min(item.Bytes, offerPreviewBytes)
 	if n == 0 {
 		return "", false, true
@@ -381,16 +578,14 @@ func (a *Auth) offerPreview(ctx context.Context, l viewAddress, item offerFactsI
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	res, err := a.daemonGet(ctx, l.Owner, fileOffersPath+"/"+l.OfferID+"/files/"+item.Path, http.Header{"Range": {"bytes=0-" + strconv.FormatInt(n-1, 10)}})
+	// Only bytes that match the publication: a changed file has no preview.
+	z, closer, err := a.openFrozen(ctx, l.Owner, fileOffersPath+"/"+l.OfferID+"/files/"+item.Path, item, 0, n)
 	if err != nil {
 		return "", false, false
 	}
-	defer res.Body.Close()
-	if res.StatusCode != 200 && res.StatusCode != 206 {
-		return "", false, false
-	}
-	data, err := io.ReadAll(io.LimitReader(res.Body, n))
-	if err != nil {
+	defer closer.Close()
+	data, err := io.ReadAll(z)
+	if err != nil || int64(len(data)) != n {
 		return "", false, false
 	}
 	more := int64(len(data)) == n && item.Bytes > n

@@ -260,6 +260,31 @@ func TestViewExportReadsOnlyFilesOfThatExport(t *testing.T) {
 	if w := readExport(export, ViewExportPrefix+a.View.ID+"/"); w.Code != 200 || !strings.Contains(w.Body.String(), `"entry":"index.html"`) {
 		t.Fatalf("summary: %d %s", w.Code, w.Body.String())
 	}
+	// The summary lists the export's files as they are, which the gateway
+	// records when the person publishes the view.
+	listing := func() (items []struct {
+		Path  string `json:"path"`
+		Bytes int64  `json:"bytes"`
+	}, listed bool) {
+		var body map[string]json.RawMessage
+		w := readExport(export, ViewExportPrefix+a.View.ID+"/")
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &body) != nil {
+			t.Fatalf("summary: %d %s", w.Code, w.Body.String())
+		}
+		raw, listed := body["items"]
+		if listed && json.Unmarshal(raw, &items) != nil {
+			t.Fatalf("summary items: %s", raw)
+		}
+		return items, listed
+	}
+	items, listed := listing()
+	paths := map[string]int64{}
+	for _, item := range items {
+		paths[item.Path] = item.Bytes
+	}
+	if size, ok := paths["sub/x.css"]; !listed || !ok || size != 3 || len(paths) != a.View.Files {
+		t.Fatalf("summary listing: %v %v", listed, items)
+	}
 	if w := readExport(export, ViewExportPath(a.View.ID, "sub/x.css")); w.Code != 200 || w.Body.String() != "p{}" || w.Header().Get(ViewEntryHeader) != "" {
 		t.Fatalf("nested file: %d %q %v", w.Code, w.Body.String(), w.Header())
 	}
@@ -278,6 +303,11 @@ func TestViewExportReadsOnlyFilesOfThatExport(t *testing.T) {
 	}
 	if err := syscall.Mkfifo(filepath.Join(files, "pipe.html"), 0600); err != nil {
 		t.Fatal(err)
+	}
+	// An export holding anything but regular files and directories has no
+	// listing, so it cannot be published.
+	if items, listed := listing(); listed {
+		t.Fatalf("listing of a planted export: %v", items)
 	}
 	for _, path := range []string{
 		ViewExportPath(a.View.ID, "planted.html"),

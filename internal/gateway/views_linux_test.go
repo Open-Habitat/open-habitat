@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 const (
@@ -56,10 +57,30 @@ func newViewDesk(t *testing.T) *viewDesk {
 		seen <- r.Clone(context.Background())
 		mu.Lock()
 		body, ok := files[r.URL.Path]
+		if ok && strings.HasPrefix(r.URL.Path, "/view-export/") && strings.HasSuffix(r.URL.Path, "/") {
+			// The export's summary lists its files as they are now, as the
+			// daemon's does; the cut stand-ins are not whole files.
+			var summary map[string]any
+			json.Unmarshal([]byte(body), &summary)
+			items := []map[string]any{}
+			for k, v := range files {
+				if rel, found := strings.CutPrefix(k, r.URL.Path); found && rel != "" && !strings.Contains(rel, "/cut.") {
+					items = append(items, map[string]any{"path": rel, "bytes": len(v)})
+				}
+			}
+			summary["items"] = items
+			b, _ := json.Marshal(summary)
+			body = string(b)
+		}
 		mu.Unlock()
 		if !ok {
 			w.WriteHeader(404)
 			io.WriteString(w, `{"schema_version":1,"error":{"code":"view_file_not_found"}}`)
+			return
+		}
+		if r.Header.Get("Range") != "" && strings.Contains(r.URL.Path, "/files/") {
+			// Offered files are Range-capable, as the daemon's are.
+			http.ServeContent(w, r, "", time.Time{}, strings.NewReader(body))
 			return
 		}
 		// A daemon header must never decide how a view host presents bytes.
