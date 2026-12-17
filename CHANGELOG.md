@@ -17,24 +17,58 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
-- **Experiment: Read-only Slack access.** On hosts with iron-proxy configured, connect a workspace by pasting a User OAuth Token for an internal Slack app and confirming the workspace and account. Agents can list channels and direct messages, read history and threads, and search within the granted scopes. Posting is not supported.
-- Agents can read explicitly named shared Microsoft mailboxes when you grant the optional delegated `Mail.Read.Shared` permission and reconnect. This does not grant sending or writing access.
-- The Signal chat picker makes it easier to tell chats with similar names apart and lets you select all matches for the current search and activity filter.
+- A row above the message field opens the conversation's questions in the side panel. Agents can leave questions open while they continue working; reply to a specific question to clear it.
+- **Experiment: Microsoft folder pins.** Pin a private Microsoft folder to work with a local copy. Settings show copy progress and recovery actions; stopping a pin does not delete cloud files.
+- **Experiment: Reply display hints.** Private conversation sends can carry a hint about how to display the reply.
+- New Pi connections can use Google AI Ultra sign-in.
+- Site operators can restrict the code-server editor to built-in extensions and can declare GitHub teams for admission.
 
 ### Changed
 
-- Conversations and the main integration views show service failures beside the affected work, with the reason and a next step when one is available.
-- Agents are guided to put text meant for copying in its own fenced block so you can copy it without the surrounding reply.
-- The project website has a blog with a feed, chaptered demos, and a copyable prompt for trying Open Habitat with a coding agent.
+- Messages sent by agents appear as work rows. More service failures appear next to the affected work with a reason and a next step when available.
+- Model tiers show provider marks. Existing replies keep their recorded provider.
+- The website makes the blog's RSS feed visible on the index and after each post.
+- The core runtime ships Taskfleet 0.28.1. Workers can merge despite unrelated local edits, and a startup timeout reports what was left behind and whether retry is safe.
+- Withdrawing someone's access offers a choice to keep the Unix account. Removing a person clears their persistent agent temporary files. The integrations service runs under its own Unix account.
 
 ### Fixed
 
-- Workers can merge their changes without blocking on unrelated uncommitted edits. If a worker times out during startup, Taskfleet 0.28.1 reports what it left behind and whether it is safe to retry.
-- Typing stays responsive in long conversations, including during a streamed reply. Keystrokes no longer redraw settled messages or trigger unnecessary layout work across the conversation.
-- Each conversation remembers its own side panel instead of inheriting the last panel from another conversation. The remembered panel no longer hides a context page you open on a phone or the warning shown when an editor's workspace is temporarily unavailable.
-- File-picker results in the message field stay in place as previews load.
-- **Experiment: Conversation handoff.** An offer survives an idle Pi stop and cannot be reused with changed content. A confirmed handoff shows the opening as a readable message with a link back, and archives the source only after the new conversation is ready. `open-habitat agent handoff show` reads back the offer's status.
+- Opening or closing a file keeps your place in the conversation. Sidebar search returns focus to work when you dismiss it, and asset rows and offer replies stay aligned with the transcript.
+- **Experiment: Conversation handoff.** The named successor opens directly, and its opening turn no longer shows a misleading gap.
+- High-contrast editor selections are visible. Saved keys without a visible suffix and Microsoft sign-in setup failures have clearer messages.
+- Dropbox connections follow the stable account ID. Interrupted scheduled runs retain their recorded outcomes.
+- An account that cannot be verified no longer prevents the provisioning broker from starting.
+
+### Security
+
+- Existing public view links become private on upgrade. Republishing restores the same address; it serves the files as they were at publication time.
+- The first administrator change in a browser session asks you to confirm your sign-in if you haven't done so recently in that session. An initial sign-in counts; confirmation lasts ten minutes, and linking a device does not transfer it.
+- Linked sessions keep the original sign-in's expiry. Active sessions recheck recorded admission, and unrelated client networks have separate sign-in rate limits.
+- The server browser respects host address restrictions. Published views have tighter script and connection policies where supported by the browser. The gateway sends HSTS on HTTPS responses and limits how long public connections can stay idle.
+- Withdrawal ends integrations access for the withdrawn person. Bound users' processes cannot reach cloud metadata services.
+- Public view reads and administrative sign-in confirmations are recorded in the audit log, with clearer attribution and retention.
+
+Thanks to Rasmus Borg for a careful source review of 0.1.19.
 <!-- oss-changelog:unreleased-end -->
+
+## [0.1.20] - 2026-12-15
+
+### Added
+
+- **Experiment: Read-only Slack access.** On hosts with iron-proxy configured, connect a workspace using a User OAuth Token for an internal Slack app. Agents can read and search within the granted scopes, but cannot post.
+- Agents can read explicitly named shared Microsoft mailboxes after you grant optional delegated `Mail.Read.Shared` and reconnect. This does not grant sending or writing access.
+- The Signal chat picker distinguishes chats with similar names and can select all matches for the current search and activity filter.
+
+### Changed
+
+- Conversations and main integration views show service failures beside the affected work, with the reason and a next step when available.
+- Agents are guided to put copyable text in its own fenced block. The project website has a blog feed, chaptered demos, and a copyable trial prompt.
+
+### Fixed
+
+- Typing stays responsive in long conversations, including during streamed replies. File-picker results stay in place as previews load.
+- Each conversation remembers its own side panel without hiding a context page on phones or the warning when an editor's workspace is unavailable.
+- **Experiment: Conversation handoff.** An offer survives an idle Pi stop and cannot be reused with changed content. The opening is readable, links back, and the source is archived only once the successor is ready. `open-habitat agent handoff show` reads back the status.
 
 ## [0.1.19] - 2026-12-15
 
