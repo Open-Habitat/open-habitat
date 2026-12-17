@@ -303,6 +303,8 @@ func (a *Auth) frozenOfferZip(w http.ResponseWriter, r *http.Request, l viewAddr
 		return z, c, err
 	}
 	var first io.Reader
+	var firstCloser io.Closer = io.NopCloser(nil)
+	defer func() { firstCloser.Close() }()
 	if r.Method == http.MethodGet {
 		// The first file is checked before anything is sent, so a changed
 		// offer is refused with a page that says so.
@@ -311,8 +313,7 @@ func (a *Auth) frozenOfferZip(w http.ResponseWriter, r *http.Request, l viewAddr
 			pub.fail(a.frozenStatus(err, l.ID))
 			return
 		}
-		defer closer.Close()
-		first = z
+		first, firstCloser = z, closer
 		if !pub.charge(size) {
 			if a.log != nil {
 				a.log.Warn("file_relay", "outcome", "rejected", "reason", "daily_budget")
@@ -334,16 +335,17 @@ func (a *Auth) frozenOfferZip(w http.ResponseWriter, r *http.Request, l viewAddr
 		if err != nil {
 			panic(http.ErrAbortHandler)
 		}
-		src := first
+		src, closer := first, firstCloser
 		if i > 0 {
-			var closer io.Closer
 			if src, closer, err = open(f); err != nil {
 				a.frozenStatus(err, l.ID)
 				panic(http.ErrAbortHandler)
 			}
-			defer closer.Close()
 		}
-		if n, err := io.Copy(part, src); err != nil || n != f.Bytes {
+		// Each file's daemon connection ends with its part.
+		n, err := io.Copy(part, src)
+		closer.Close()
+		if err != nil || n != f.Bytes {
 			if err != nil {
 				a.frozenStatus(err, l.ID)
 			}

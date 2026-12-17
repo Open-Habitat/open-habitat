@@ -195,13 +195,22 @@ func (a *Auth) freezeAddress(ctx context.Context, owner Identity, v viewAddress)
 	}
 	// The record is checked before any file is read, with each file's sums
 	// standing in for those not yet taken.
+	// The bounds come first, so a listing of huge files allocates nothing.
+	if len(rec.Files) == 0 || len(rec.Files) > frozenMaxFiles {
+		return frozenRecord{}, 503
+	}
+	var total int64
+	for _, f := range rec.Files {
+		if f.Bytes < 0 || f.Bytes > frozenMaxBytes-total {
+			return frozenRecord{}, 503
+		}
+		total += f.Bytes
+	}
 	probe := rec
 	probe.Files = make([]frozenFile, len(rec.Files))
 	for i, f := range rec.Files {
 		probe.Files[i] = f
-		if f.Bytes >= 0 && f.Bytes <= frozenMaxBytes {
-			probe.Files[i].Sums = make([]byte, sha256.Size*frozenChunks(f.Bytes))
-		}
+		probe.Files[i].Sums = make([]byte, sha256.Size*frozenChunks(f.Bytes))
 	}
 	if !probe.valid(v) {
 		return frozenRecord{}, 503

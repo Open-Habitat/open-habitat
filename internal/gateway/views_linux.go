@@ -698,7 +698,9 @@ func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity
 				Entry string `json:"entry"`
 			} `json:"view"`
 		}
-		if json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&body) != nil {
+		// The summary also lists the export's files, up to the daemon's
+		// bounds, which the decoder has to read past.
+		if json.NewDecoder(io.LimitReader(res.Body, frozenRecordBytes)).Decode(&body) != nil {
 			viewFailure(w, r, 503, viewUnavailable)
 			return
 		}

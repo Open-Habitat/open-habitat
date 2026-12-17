@@ -294,3 +294,35 @@ func TestPublicationRecordsOnDisk(t *testing.T) {
 		t.Fatalf("records after deletion: %v %v", err, entries)
 	}
 }
+
+func TestOwnersViewWithALongFileListOpens(t *testing.T) {
+	d := newViewDesk(t)
+	// The export's summary lists every file; well past 64 KiB here.
+	for i := 0; i < 400; i++ {
+		d.setFile("/view-export/"+viewTestA+"/site/"+strings.Repeat("n", 180)+itoa(i)+".js", "x")
+	}
+	cookie := d.openView(viewTestA)
+	if res := d.do("GET", d.host(viewTestA), "/", "", withCookie(cookie)); res.StatusCode != 302 || res.Header.Get("Location") != "/site/index.html" {
+		t.Fatalf("owner's root: %d %q", res.StatusCode, res.Header.Get("Location"))
+	}
+}
+
+func TestPublishingRefusesAnOversizedListingBeforeReading(t *testing.T) {
+	d := newOfferLinkDesk(t)
+	const offer = "fdddddddddddddddddddddddddd"
+	d.setFile("/api/v1/file-offers/"+offer, `{"schema_version":1,"offer":{"offer_id":"`+offer+`","title":"Iso","files":2,"bytes":2147483648,"created_at":"2026-11-08T10:00:00Z","conversation_id":"pi:00000000-0000-4000-8000-000000000001"},"items":[{"path":"a.bin","bytes":1073741824,"kind":"binary"},{"path":"b.bin","bytes":1073741824,"kind":"binary"}]}`)
+	a := d.ensureOffer(offer)
+	d.drain()
+	d.addressCall(viewAddressPublishPath, `{"address_id":"`+a.AddressID+`","days":1}`, 503)
+	for {
+		select {
+		case r := <-d.seen:
+			if strings.Contains(r.URL.Path, "/files/") {
+				t.Fatalf("an oversized offer's file was read: %s", r.URL.Path)
+			}
+			continue
+		default:
+		}
+		break
+	}
+}
