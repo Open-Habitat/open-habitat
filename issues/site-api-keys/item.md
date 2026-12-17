@@ -45,3 +45,7 @@ Points for the site-API-key design:
 - A rule names a host, not a port. A key goes to any port on its own host (`brave:8443` swaps).
 - Matching is a glob. Rules must keep naming exact hosts: `*.example.com` would also hand the key to every subdomain.
 - `require_tls: true` must stay on every rule. Plain HTTP inside a tunnel is not checked against SNI.
+
+### 2026-12-17T14:49:29Z · @agent-prototype
+
+Prototype round 1: design-system/prototypes/rounds/2026-12-17-sivustoavaimet-t1ythp (NOTES.md has the axis, directions, recommendation and five questions). Directions: Lista (key list → key page with Asetukset / Käyttö ja rajat), Taulukko (people × keys use table, caps in cells, key settings in a side panel), Kortit (every key an open card; saving needs a passing test request). Recommendation: Lista with Kortit's rule that a new key or changed header/hosts is saved only after a passing test. Person view (Käyttö › Palvelimen palvelut) and the conversation's cap notice are shared. Built page: design-system/prototypes/dist/2026-12-17-sivustoavaimet-t1ythp/offline.html (node design-system/prototypes/build-round.mjs rounds/2026-12-17-sivustoavaimet-t1ythp); check-round passed (184 captures, light/dark × 1440/390), contrast theme rendered separately without console errors.
