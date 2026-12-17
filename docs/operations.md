@@ -1078,7 +1078,9 @@ App registrations go in the operator file described under Integrations; the
 site's `integrations.browser_setup` only decides whether a browser
 administrator may write them.
 
-**Site rules.** An entry in `site.json` declares the rule for everyone, even
+### Site rules
+
+An entry in `site.json` declares the rule for everyone, even
 when it states its default. For example, stop new scheduled runs without
 deleting schedules:
 
@@ -1115,6 +1117,8 @@ intact and restore the known-good public snapshot before retrying. When
 restoring from backup, restore the private records and their matching public
 revision together; do not remove a valid but mismatched snapshot to force
 apply through.
+
+### Applying the site declaration
 
 When an admitted person's GitHub login in lower case is already a local
 account or group on the server, declare another name for them first; see

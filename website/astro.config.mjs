@@ -71,6 +71,7 @@ export default defineConfig({
             { slug: 'docs' },
             { slug: 'docs/try' },
             { slug: 'docs/security' },
+            { slug: 'docs/suitability' },
           ],
         },
         {
