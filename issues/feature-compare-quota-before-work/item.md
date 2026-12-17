@@ -72,3 +72,7 @@ Round 6 (pace in the Kohdassa rings): design-system/prototypes/rounds/2026-12-17
 ### 2026-12-17T11:51:47Z · @conductor
 
 Round 6: Jari chose Merkki, but the mark is too loud; round 7 riffs quieter marks (17.12.2026).
+
+### 2026-12-17T11:59:48Z · @agent
+
+Round 7 (quieter pace mark): design-system/prototypes/rounds/2026-12-17-kaytto-7-k5vjtt/, built dist/2026-12-17-kaytto-7-k5vjtt/offline.html (untracked). Directions: Hiusviiva (1 px muted line overhanging the ring), Lovi (a gap cut through ring and bar), Piste (tiny dot outside the ring / under the bar, amber when far ahead), Sävy (track and arc change tone and weight at the elapsed position; ahead is a pale tail). New Näyte view shows every band in light, dark and high contrast. Recommendation: Lovi; far ahead stays carried by the amber arc and the item's sentence. Details and questions in result.md.
