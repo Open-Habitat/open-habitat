@@ -121,6 +121,11 @@ func loadRelease(s Site) (AuthenticatedRelease, error) {
 	if e = r.RequireCoreRuntime(); e != nil {
 		return r, e
 	}
+	if slices.Contains(s.Profiles, "browser") {
+		if e = r.RequireBrowserRuntime(); e != nil {
+			return r, e
+		}
+	}
 	_, e = r.Select(s.Profiles)
 	return r, e
 }

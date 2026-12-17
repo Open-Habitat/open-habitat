@@ -56,6 +56,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Security
 
 - Host apply and upgrade allow Chrome's stable repository in Ubuntu unattended upgrades. `host check` reports when automatic updates are disabled or Chrome's origin is not covered.
+- `read_page` uses the host's package-managed Chrome with a fresh sandboxed profile for every read. The bundled Chromium shell ships only in the optional browser-testing profile.
 - Update the bundled Node 22 runtime to 22.24.0 for upstream TLS, HTTP and dependency security fixes.
 - Existing public view links become private on upgrade. Republishing restores the same address; it serves the files as they were at publication time.
 - The first administrator change in a browser session asks you to confirm your sign-in if you haven't done so recently in that session. An initial sign-in counts; confirmation lasts ten minutes, and linking a device does not transfer it.

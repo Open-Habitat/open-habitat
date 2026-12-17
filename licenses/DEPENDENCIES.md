@@ -46,18 +46,17 @@ The package keeps its LICENSE in the closure.
 
 The core runtime's page reader is `@open-habitat/pi-page-reader` (MIT),
 released from `Open-Habitat/pi-page-reader` and integrity-pinned in the core
-npm lock, with its LICENSE in the closure. The product's loader supplies only
-its locked browser directory and sandbox setup advice. The original code's
+npm lock, with its LICENSE in the closure. The product's loader selects the
+host's Google Chrome, which Habitat does not redistribute. The original code's
 extraction follows `pi-web-access` 0.47.0 (Nico Bailon, MIT): Mozilla
 Readability, then Turndown. No code is copied from it, and it is not
-installed. The core runtime installs `playwright-core` 1.58.0 (Microsoft,
+installed. The core runtime installs `playwright-core` 1.66.0 (Microsoft,
 Apache-2.0), `@mozilla/readability` 0.6.0 (Apache-2.0) and `turndown` 7.2.0
 (Dom Christie, MIT), with Turndown's Node DOM `@mixmark-io/domino` 2.2.0
 (BSD-2-Clause), which the reader does not load. All of them keep their licence
-files in the closure. The headless shell is Chromium 145.0.7632.6 from
-`runtime/core/browser-lock.json`, carrying its `LICENSE.headless_shell`. For the
-arm64 build, which ships no notice of its own, that notice comes from the same
-version's Chrome for Testing archive.
+files in the closure. Only the optional `browser` profile for QA distributes
+the locked Chromium headless shell. Both architecture archives carry their
+own `LICENSE.headless_shell`.
 
 The daemon's Palaa tähän extension (`internal/daemon/rewind-extension.mjs`,
 embedded in the Go binary) adapts the checkpoint capture, tracked-path rules

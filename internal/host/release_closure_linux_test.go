@@ -142,8 +142,8 @@ func TestReleaseOptionalClosureRequiresLocks(t *testing.T) {
 // recomputed from the files, so a mutation is judged on its meaning alone.
 func coreClosure(mutate func(files map[string]RuntimeFile, versions map[string]string)) ReleaseArtifact {
 	files := map[string]RuntimeFile{"runtime/bin/node": {Component: "node", Mode: 0755}}
-	versions := map[string]string{"node": "22.24.0", "taskfleet": "0.28.1", "workmux": "0.1.278", "agent-launcher": "1", "chromium-headless-shell": "145.0.7632.6"}
-	for name, version := range map[string]string{"@earendil-works/pi-coding-agent": "1.10.0", "@aliou/pi-processes": "0.10.9", "@open-habitat/pi-web-search": "0.2.0", "@open-habitat/pi-page-reader": "0.1.0", "pi-claude-bridge": "0.13.3", "@anthropic-ai/claude-agent-sdk": "0.3.321", "@aliou/sh": "0.3.4", "playwright-core": "1.58.0", "@mozilla/readability": "0.6.0", "turndown": "7.2.0"} {
+	versions := map[string]string{"node": "22.24.0", "taskfleet": "0.28.1", "workmux": "0.1.278", "agent-launcher": "1"}
+	for name, version := range map[string]string{"@earendil-works/pi-coding-agent": "1.10.0", "@aliou/pi-processes": "0.10.9", "@open-habitat/pi-web-search": "0.2.0", "@open-habitat/pi-page-reader": "0.2.0", "pi-claude-bridge": "0.13.3", "@anthropic-ai/claude-agent-sdk": "0.3.321", "@aliou/sh": "0.3.4", "playwright-core": "1.66.0", "@mozilla/readability": "0.6.0", "turndown": "7.2.0"} {
 		files["runtime/node_modules/"+name+"/package.json"] = RuntimeFile{Component: "npm:node_modules/" + name, Mode: 0644}
 		versions["npm:node_modules/"+name] = version
 	}
@@ -161,8 +161,6 @@ func coreClosure(mutate func(files map[string]RuntimeFile, versions map[string]s
 	files["runtime/node_modules/@open-habitat/pi-web-search/extension.mjs"] = RuntimeFile{Component: "npm:node_modules/@open-habitat/pi-web-search", Mode: 0644}
 	files["runtime/page-reader/extension.mjs"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
 	files["runtime/node_modules/@open-habitat/pi-page-reader/extension.mjs"] = RuntimeFile{Component: "npm:node_modules/@open-habitat/pi-page-reader", Mode: 0644}
-	files["runtime/browsers/chromium_headless_shell-1208/chrome-linux/headless_shell"] = RuntimeFile{Component: "chromium-headless-shell", Mode: 0755}
-	files["runtime/browsers/chromium_headless_shell-1208/chrome-linux/LICENSE.headless_shell"] = RuntimeFile{Component: "chromium-headless-shell", Mode: 0644}
 	if mutate != nil {
 		mutate(files, versions)
 	}
@@ -232,21 +230,15 @@ func TestReleaseClosureCoreAgentTools(t *testing.T) {
 			delete(f, "runtime/node_modules/@open-habitat/pi-page-reader/extension.mjs")
 		},
 		"page reader package version": func(_ map[string]RuntimeFile, v map[string]string) {
-			v["npm:node_modules/@open-habitat/pi-page-reader"] = "0.2.0"
+			v["npm:node_modules/@open-habitat/pi-page-reader"] = "0.1.0"
 		},
 		"page reader package owner": func(f map[string]RuntimeFile, _ map[string]string) {
 			f["runtime/node_modules/@open-habitat/pi-page-reader/extension.mjs"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
 		},
 		"playwright unpinned": func(_ map[string]RuntimeFile, v map[string]string) { v["npm:node_modules/playwright-core"] = "1.59.0" },
-		"headless shell missing": func(f map[string]RuntimeFile, _ map[string]string) {
-			delete(f, "runtime/browsers/chromium_headless_shell-1208/chrome-linux/headless_shell")
-		},
-		"headless shell not executable": func(f map[string]RuntimeFile, _ map[string]string) {
-			f["runtime/browsers/chromium_headless_shell-1208/chrome-linux/headless_shell"] = RuntimeFile{Component: "chromium-headless-shell", Mode: 0644}
-		},
-		"headless shell of another revision": func(_ map[string]RuntimeFile, v map[string]string) { v["chromium-headless-shell"] = "146.0.0.0" },
-		"file of another part in the shell": func(f map[string]RuntimeFile, _ map[string]string) {
-			f["runtime/browsers/chromium_headless_shell-1208/chrome-linux/libEGL.so"] = RuntimeFile{Component: "agent-launcher", Mode: 0755}
+		"shell leaked into core": func(f map[string]RuntimeFile, v map[string]string) {
+			f["runtime/browsers/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell"] = RuntimeFile{Component: "chromium-headless-shell", Mode: 0755}
+			v["chromium-headless-shell"] = "160.0.8195.19"
 		},
 		"skills missing": func(f map[string]RuntimeFile, _ map[string]string) {
 			delete(f, "runtime/taskfleet/skills/worktree-merge/SKILL.md")
@@ -272,6 +264,42 @@ func TestReleaseClosureCoreAgentTools(t *testing.T) {
 				t.Fatal("accepted core without its pinned agent tools")
 			}
 		})
+	}
+}
+
+func TestQABrowserRuntimeMatchesPlatformAndWheel(t *testing.T) {
+	const bin = "runtime/browsers/chromium_headless_shell-1259/chrome-headless-shell-linux-arm64/chrome-headless-shell"
+	const licence = "runtime/browsers/chromium_headless_shell-1259/chrome-headless-shell-linux-arm64/LICENSE.headless_shell"
+	const shell = "chromium-headless-shell"
+	const wheel = "qualification/wheels/playwright-1.66.0-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"
+	c := &RuntimeClosure{
+		Files: []RuntimeFile{
+			{Path: bin, Component: shell, Mode: 0755},
+			{Path: licence, Component: shell, Mode: 0644},
+			{Path: wheel, Component: "playwright", Mode: 0644},
+		},
+		Components: []RuntimeComponent{
+			{Name: shell, Kind: "native", Version: "160.0.8195.19"},
+			{Name: "playwright", Kind: "native", Version: "1.66.0"},
+		},
+	}
+	const arm = "ubuntu-24.04-arm64"
+	if !validBrowserRuntime(c, arm) || validBrowserRuntime(c, "ubuntu-24.04-amd64") {
+		t.Fatal("browser shell must match the release platform")
+	}
+	c.Files[0].Mode = 0644
+	if validBrowserRuntime(c, arm) {
+		t.Fatal("accepted non-executable QA browser")
+	}
+	c.Files[0].Mode = 0755
+	c.Components[1].Version = "1.58.0"
+	if validBrowserRuntime(c, arm) {
+		t.Fatal("accepted a QA shell with the old Playwright wheel")
+	}
+	c.Components[1].Version = "1.66.0"
+	c.Files = c.Files[:2]
+	if validBrowserRuntime(c, arm) {
+		t.Fatal("accepted a QA shell without its offline wheel")
 	}
 }
 

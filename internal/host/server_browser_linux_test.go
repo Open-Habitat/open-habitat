@@ -18,6 +18,17 @@ import (
 	"time"
 )
 
+func TestPageReaderChromeMinimumMatchesRequiredPackage(t *testing.T) {
+	loader, err := os.ReadFile("../../runtime/core/page-reader-loader.mjs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	version, _, _ := strings.Cut(serverBrowserChromeMinimum, "-")
+	if !strings.Contains(string(loader), "minimumBrowserVersion: '"+version+"'") {
+		t.Fatalf("page reader must require the upstream version %s from the Chrome package floor", version)
+	}
+}
+
 type fakeApt struct {
 	root      string
 	candidate string

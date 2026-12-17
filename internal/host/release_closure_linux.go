@@ -164,7 +164,7 @@ func validCoreRuntime(a ReleaseArtifact) bool {
 	if components["node"].Version != "22.24.0" || files["runtime/bin/node"].Component != "node" {
 		return false
 	}
-	for name, version := range map[string]string{"@earendil-works/pi-coding-agent": "1.10.0", "@aliou/pi-processes": "0.10.9", "@open-habitat/pi-web-search": "0.2.0", "@open-habitat/pi-page-reader": "0.1.0", "pi-claude-bridge": "0.13.3", "@anthropic-ai/claude-agent-sdk": "0.3.321", "@aliou/sh": "0.3.4", "playwright-core": "1.58.0", "@mozilla/readability": "0.6.0", "turndown": "7.2.0"} {
+	for name, version := range map[string]string{"@earendil-works/pi-coding-agent": "1.10.0", "@aliou/pi-processes": "0.10.9", "@open-habitat/pi-web-search": "0.2.0", "@open-habitat/pi-page-reader": "0.2.0", "pi-claude-bridge": "0.13.3", "@anthropic-ai/claude-agent-sdk": "0.3.321", "@aliou/sh": "0.3.4", "playwright-core": "1.66.0", "@mozilla/readability": "0.6.0", "turndown": "7.2.0"} {
 		// npm may nest the overridden parser below its consumer.
 		found := false
 		for id, p := range components {
@@ -176,31 +176,51 @@ func validCoreRuntime(a ReleaseArtifact) bool {
 			return false
 		}
 	}
-	return validCoreAgentTools(files, components) && validHeadlessShell(files, components)
+	for path, f := range files {
+		if strings.HasPrefix(path, "runtime/browsers/") || f.Component == "chromium-headless-shell" {
+			return false // read_page uses host Chrome; only QA ships a shell.
+		}
+	}
+	return validCoreAgentTools(files, components)
 }
 
-// HeadlessShell is the Chromium the core runtime's page reader renders with
-// and the browser profile's QA Playwright uses, at the pinned revision.
-var HeadlessShell = struct{ Version, Dir string }{"145.0.7632.6", "runtime/browsers/chromium_headless_shell-1208/"}
+// RequireBrowserRuntime qualifies the optional QA payload of a new release.
+// A predecessor can still be verified without imposing the new inventory.
+func (r AuthenticatedRelease) RequireBrowserRuntime() error {
+	for _, a := range r.manifest.Artifacts {
+		if a.Profile == "browser" && (a.Closure == nil || !validBrowserRuntime(a.Closure, r.manifest.Platform)) {
+			return ErrReleaseProfile
+		}
+	}
+	return nil
+}
 
-func validHeadlessShell(files map[string]RuntimeFile, components map[string]RuntimeComponent) bool {
-	if c := components["chromium-headless-shell"]; c.Kind != "native" || c.Version != HeadlessShell.Version {
+func validBrowserRuntime(closure *RuntimeClosure, platform string) bool {
+	const shell = "chromium-headless-shell"
+	const playwrightVersion = "1.66.0"
+	const dir = "runtime/browsers/chromium_headless_shell-1259/"
+	platformDir, wheelPlatform := "chrome-headless-shell-linux64/", "manylinux1_x86_64"
+	if strings.HasSuffix(platform, "-arm64") {
+		platformDir, wheelPlatform = "chrome-headless-shell-linux-arm64/", "manylinux_2_17_aarch64.manylinux2014_aarch64"
+	}
+	files := closureFileMap(closure)
+	binary := files[dir+platformDir+"chrome-headless-shell"]
+	wheel := files["qualification/wheels/playwright-"+playwrightVersion+"-py3-none-"+wheelPlatform+".whl"]
+	if binary.Component != shell || binary.Mode != 0755 || files[dir+platformDir+"LICENSE.headless_shell"].Component != shell ||
+		wheel.Component != "playwright" || wheel.Mode != 0644 {
 		return false
 	}
-	executable := false
 	for path, f := range files {
-		rest, ok := strings.CutPrefix(path, HeadlessShell.Dir)
-		if !ok {
-			continue
-		}
-		if f.Component != "chromium-headless-shell" {
+		if strings.HasPrefix(path, "runtime/browsers/") && (!strings.HasPrefix(path, dir+platformDir) || f.Component != shell) {
 			return false
 		}
-		if _, name, _ := strings.Cut(rest, "/"); (name == "chrome-headless-shell" || name == "headless_shell") && f.Mode == 0755 {
-			executable = true
-		}
 	}
-	return executable
+	var matchingShell, matchingWheel bool
+	for _, c := range closure.Components {
+		matchingShell = matchingShell || c.Name == shell && c.Kind == "native" && c.Version == "160.0.8195.19"
+		matchingWheel = matchingWheel || c.Name == "playwright" && c.Kind == "native" && c.Version == playwrightVersion
+	}
+	return matchingShell && matchingWheel
 }
 
 // CoreAgentTools are the commands every installation's core runtime puts on

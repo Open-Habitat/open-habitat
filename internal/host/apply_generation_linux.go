@@ -476,11 +476,10 @@ func needrestartOverrideMatches() bool {
 	return policiesMatch("/", []policyFile{needrestartOverride}, 0)
 }
 
-// headlessShellAppArmor lets the core runtime's headless Chromium start its
-// sandbox, which Ubuntu 24.04 otherwise denies; the page reader refuses to run
-// Chromium without it. The profile is loaded now as well as at boot. A kernel
-// without AppArmor has no such restriction, so there is nothing to load; a host
-// whose AppArmor tools were removed gets no page reading, not a failed apply.
+// headlessShellAppArmor allows the optional QA shell to start its sandbox on
+// Ubuntu 24.04. Install the profile even without QA selected to keep the
+// sandbox usable for running turns or rollback to a core that had the shell.
+// A kernel without AppArmor has no profile to load.
 var headlessShellAppArmor = policyFile{"/etc/apparmor.d/open-habitat-headless-shell", policy.HeadlessShellAppArmor}
 
 const apparmorParser = "/usr/sbin/apparmor_parser"

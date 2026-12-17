@@ -86,6 +86,9 @@ cp "$repo/runtime/profiles/$profile/ubuntu-packages.json" "$work/inputs/"
 if [[ $profile == containers || $profile == browser ]]; then
   cp "$repo/runtime/profiles/$profile/artifact-lock.json" "$work/inputs/"
 fi
+if [[ $profile == browser ]]; then
+  cp "$repo/runtime/profiles/browser/shell-lock.json" "$work/inputs/"
+fi
 podman run --rm --pull=never --network=slirp4netns --user 0 \
   -v "$work:/work" -v "$repo/scripts:/repo/scripts:ro" -v "$repo/runtime:/repo/runtime:ro" \
   "$image" bash -euc '
@@ -94,6 +97,7 @@ if test "$1" = containers; then
 fi
 if test "$1" = browser; then
   python3 /repo/scripts/download-profile-inputs.py /work/inputs/artifact-lock.json /work/inputs "$2"
+  python3 /repo/scripts/download-profile-inputs.py /work/inputs/shell-lock.json /work/inputs "$2"
 fi
 python3 /repo/scripts/profile-runtime-build.py "$1" /work/inputs /work/output "$2"
 ' -- "$profile" "$target"

@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
-"""The core runtime's headless shell and the browser profile's QA wheelhouse."""
+"""The browser profile's offline QA wheelhouse and matching headless shell."""
 import json
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 import stat
 import zipfile
-
-# The headless shell is in every installation's core runtime, for the agents'
-# page reader (Jari, 2026-11-10); the browser profile's Python Playwright uses
-# the same shell, so its wheel must name the core lock's browser revision.
-CORE_LOCK = Path(__file__).resolve().parent.parent / 'runtime/core/browser-lock.json'
-
 
 def records_for(lock, target):
     if target not in ('linux-amd64', 'linux-arm64'):
@@ -17,9 +11,7 @@ def records_for(lock, target):
     return [r for r in lock['inputs'] if r.get('target', target) == target]
 
 
-# Chrome for Testing publishes no Linux arm64 build; Playwright's own arm64
-# headless shell is laid out differently and carries no notice file.
-EXECUTABLES = ('chrome-headless-shell', 'headless_shell', 'chrome_crashpad_handler')
+EXECUTABLES = ('chrome-headless-shell', 'chrome_crashpad_handler')
 
 
 def safe_members(z):
@@ -35,33 +27,14 @@ def safe_members(z):
 
 
 def shell_record(lock, target):
-    browsers = [r for r in records_for(lock, target) if r['kind'] == 'browser']
-    if len(browsers) != 1 or browsers[0]['name'] != 'chromium-headless-shell':
+    browsers = records_for(lock, target)
+    if len(browsers) != 1 or browsers[0]['kind'] != 'browser' or browsers[0]['name'] != 'chromium-headless-shell':
         raise ValueError('incomplete browser closure')
     return browsers[0]
 
 
-def add_headless_shell(lock_path, inputs, put, components, digest, target):
-    """Add the locked headless shell below runtime/browsers with its notice.
-
-    `put(data, path, owner, mode)` writes one payload file."""
-    lock = json.loads(lock_path.read_text())
-    selected = records_for(lock, target)
-    browser = shell_record(lock, target)
-    if any(r['kind'] not in ('browser', 'notice') for r in selected):
-        raise ValueError('unexpected browser input')
-    # A notice record supplies the browser's licence from the same Chromium
-    # version's official archive when the browser archive itself lacks one.
-    notice = None
-    for p in selected:
-        if p['kind'] == 'notice':
-            archive = inputs / p['filename']
-            if notice is not None or archive.parent != inputs or digest(archive) != p['sha256'] or p['name'] != 'chromium-headless-shell-notice' or p['version'] != browser['version']:
-                raise ValueError('browser notice input mismatch')
-            with zipfile.ZipFile(archive) as z:
-                notice = z.read(p['member'])
-            if not notice.strip():
-                raise ValueError('browser license_unverified: empty notice')
+def add_headless_shell(browser, lock_path, inputs, put, components, digest):
+    """Add the locked headless shell below runtime/browsers with its notice."""
     archive = inputs / browser['filename']
     if archive.parent != inputs or digest(archive) != browser['sha256']:
         raise ValueError('browser input digest/location mismatch')
@@ -70,11 +43,10 @@ def add_headless_shell(lock_path, inputs, put, components, digest, target):
     with zipfile.ZipFile(archive) as z:
         required = browser['prefix'] + '/LICENSE.headless_shell'
         names = z.namelist()
-        if required not in names and notice is not None:
-            put(notice, base + required, browser['name'], 0o644)
-            notices.append(base + required)
-        elif required not in names or not z.read(required).strip() or notice is not None:
+        if required not in names or not z.read(required).strip():
             raise ValueError('browser license_unverified: ' + browser['name'])
+        if browser['prefix'] + '/chrome-headless-shell' not in names:
+            raise ValueError('headless shell executable missing')
         for f, name in safe_members(z):
             if name.parts[0] != browser['prefix']:
                 raise ValueError('unexpected browser prefix')
@@ -83,12 +55,11 @@ def add_headless_shell(lock_path, inputs, put, components, digest, target):
             if name.name in ('LICENSE.headless_shell', 'ABOUT'):
                 notices.append(path)
     components.append(dict(name=browser['name'], version=browser['version'], kind='native', license_files=sorted(notices)))
-    put(lock_path.read_bytes(), 'browser-lock.json', browser['name'], 0o644)
-    return browser
+    put(lock_path.read_bytes(), 'shell-lock.json', browser['name'], 0o644)
 
 
-def add_browser(lock_path, inputs, root, owners, components, digest, target, core_lock=CORE_LOCK):
-    """The browser profile: Python Playwright's offline wheelhouse for QA."""
+def add_browser(lock_path, inputs, root, owners, components, digest, target):
+    """The browser profile: Python Playwright and its matching QA shell."""
     lock = json.loads(lock_path.read_text())
     # Shared Debian notices come from the builder OS, not a downloaded tool.
     # Bind their exact bytes too: a non-Ubuntu builder must refuse, not silently
@@ -97,10 +68,11 @@ def add_browser(lock_path, inputs, root, owners, components, digest, target, cor
     if not common or common != lock['common_license_sha256']:
         raise ValueError('builder common licence bytes differ from lock')
     records = records_for(lock, target)
-    expected = {'playwright', 'greenlet', 'pyee', 'typing-extensions'}
+    expected = {'playwright', 'greenlet'}
     if {p['name'] for p in records} != expected or len(records) != len(expected) or any(p['kind'] != 'wheel' for p in records):
         raise ValueError('incomplete wheel closure')
-    browser = shell_record(json.loads(core_lock.read_text()), target)
+    shell_lock = inputs / 'shell-lock.json'
+    browser = shell_record(json.loads(shell_lock.read_text()), target)
 
     def put(data, path, owner, mode=0o644):
         if path in owners:
@@ -138,3 +110,4 @@ def add_browser(lock_path, inputs, root, owners, components, digest, target, cor
             raise ValueError('browser license_unverified: ' + ident)
         components.append(dict(name=ident, version=p['version'], kind='native', license_files=sorted(notices)))
     put(lock_path.read_bytes(), 'browser-lock.json', 'playwright')
+    add_headless_shell(browser, shell_lock, inputs, put, components, digest)

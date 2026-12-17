@@ -134,6 +134,9 @@ func run() error {
 		if e = r.RequireCoreRuntime(); e != nil {
 			return e
 		}
+		if e = r.RequireBrowserRuntime(); e != nil {
+			return e
+		}
 		if e = r.VerifyArchives(context.Background(), allProfiles(m), opener(*dir)); e != nil {
 			return e
 		}

@@ -1757,13 +1757,12 @@ new product's host plan/apply checks and the customer's real acceptance.
 
 ### Headless QA browser assets
 
-The headless shell is part of the core runtime, which installs it at
-`/opt/open-habitat/core/browsers/` (see "Reading web pages" below). The
-`browser` archive adds Python Playwright's qualification wheelhouse for QA
-processes. When selecting it, also select its authenticated Python/uv/
-native-build dependency profiles, and retain the wheelhouse separately from
-customer dependencies. Set
-`PLAYWRIGHT_BROWSERS_PATH=/opt/open-habitat/core/browsers` for QA processes. Project-local Playwright must match the archive's locked version;
+The optional `browser` profile carries Python Playwright's qualification
+wheelhouse and its matching Chromium headless shell. When selecting it, also
+select its authenticated Python/uv/native-build dependency profiles, and
+retain the wheelhouse separately from customer dependencies. Set
+`PLAYWRIGHT_BROWSERS_PATH=/opt/open-habitat/profiles/browser/browsers` for QA
+processes. Project-local Playwright must match the archive's locked version;
 use the project's frozen uv lock, not a global Playwright install. An ordinary
 `uv run playwright install` without a browser argument also requests unavailable
 browsers; do not silently download or advertise them. The selected headless shell
@@ -1772,8 +1771,11 @@ headed Chromium, other Playwright versions, video/FFmpeg assets and GPU/media
 parity are separate qualifications, not implied by a screenshot/click probe.
 Retain the shell's complete `LICENSE.headless_shell` and wheel notices; source
 provision obligations above still apply. This development build does not grant
-Google Chrome redistribution rights. Browser sandbox/security acceptance is not
-established by the default Playwright headless workflow.
+Google Chrome redistribution rights. The `open-habitat-headless-shell`
+AppArmor profile lets the QA shell start its sandbox on Ubuntu 24.04; it also
+covers retained core payloads for existing turns and rollback. Browser
+sandbox/security acceptance is not established by the default Playwright
+headless workflow.
 
 ### Runtime and native session policy
 
@@ -2065,16 +2067,14 @@ agent's process. The proxy refuses loopback, private, link-local and CGNAT
 WebRTC is kept to the proxy. A page cannot reach services on the host or the
 person's network by redirect, script, worker or DNS rebinding.
 
-Chromium runs only with its sandbox. On Ubuntu 24.04 that needs the AppArmor
-profile `/etc/apparmor.d/open-habitat-headless-shell`, which grants user
-namespaces to the shell in release generations, as Ubuntu's own profile does
-for Google Chrome. Apply and upgrade install and load it. Without it, the tool
-answers that the browser cannot start its sandbox, and nothing is read. The
-shell adds about 110 MB to the core runtime download and about 285 MB on
-disk on amd64; the figures for arm64 are 115 MB and 360 MB, because that
-build is not stripped. Chromium's Ubuntu libraries (in the core's
-`ubuntu-packages.json`) add up to 64 MB of packages and 262 MB on disk on a
-minimal system; a server that already has some of them needs less.
+Each read starts the host's Google Chrome with its sandbox, its own temporary
+profile, and a private Playwright pipe. It does not use a person's signed-in
+browser or find a browser on the agent's `PATH`. Chrome's background requests
+have a non-forwarding proxy; the page context has only the read's proxy. The
+Ubuntu 24.04 AppArmor profile for `/opt/google/chrome/chrome` grants the user
+namespaces Chrome needs. If Chrome is missing, too old or cannot start its
+sandbox, the tool refuses the read instead of using a fallback browser. A
+Chrome package update takes effect on the next launch, even in a running agent.
 
 The server browser (a person's own Chrome on the server, which
 they watch and sign in to and their agents drive) runs Google Chrome on a

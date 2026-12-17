@@ -93,21 +93,19 @@ require new core archives; never reuse an old core for that release.
 The page-reader source and device tests live in the public
 `Open-Habitat/pi-page-reader` repository, released and pinned in the npm lock
 like web search. Keep its own dependency layout: the product's
-`page-reader-loader.mjs` imports the installed package and supplies the locked
-browser directory and product-specific sandbox guidance. The loader remains
-an `agent-launcher` file; the implementation and its licence belong to the npm
-component. Test both plain-Pi package discovery and the built core's loader
-when changing the pin.
+`page-reader-loader.mjs` imports the installed package and pins it to the
+host Chrome executable, minimum version and sandbox guidance. The loader
+remains an `agent-launcher` file; the implementation and its licence belong to
+the npm component. Test both plain-Pi package discovery and the built core's
+loader when changing the pin, and keep the reader's own Playwright pin aligned
+with core so it does not load an older nested copy.
 
-Agents read JavaScript-rendered pages with that package and the headless
-Chromium in `browser-lock.json`, which every installation gets (Jari,
-2026-11-10). The browser profile's QA Playwright uses the same shell, so its
-wheel must name the core lock's browser revision. Chromium never runs without
-its sandbox. Where the installation's AppArmor profile is missing, the tool
-refuses and says why: a renderer exploit outside the sandbox would run as the
-person, with their credentials. Every connection a read makes goes through
-that read's own proxy, which refuses addresses on the host and private
-networks unless the agent named one itself. A page must not be able to steer
+Page reads never use the person's signed-in Chrome profile. A fresh process
+and temporary profile per read also ensure the next call picks up apt browser
+updates. Never fall back to a different browser or an unsandboxed one: an
+untrusted renderer would run with the person's credentials. Only the read's
+page context has a forwarding proxy, which refuses addresses on the host and
+private networks unless the agent named one itself. A page must not be able to steer
 the person's browser at a service that trusts the network position (another
 account's dev server, a router, cloud metadata). Chromium's own Local Network
 Access check is not enough, because it leaves top-level navigation alone.
