@@ -26,9 +26,8 @@ import (
 
 // revoked is a committed binding's subject that no admission source admits
 // any more and whom a withdrawal or root's publication revoked. A person
-// whom only a removed or forgotten team admitted keeps the listeners: the
-// team source's changes leave open sessions as they are, and so does
-// GitHub's silence at one sign-in.
+// whom only a removed or forgotten team admitted keeps the listeners. The
+// gateway rechecks browser sessions separately, without stopping native work.
 func (a allowFile) revoked(id string) bool {
 	if a.admits(id) {
 		return false

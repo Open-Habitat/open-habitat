@@ -14,8 +14,8 @@ import (
 // observed before ensure. The broker owns the team source and the member
 // records and decides admission from them, as it does for every other
 // source; the gateway stores no credential and decides nothing itself.
-// Leaving takes effect at the next sign-in: an open session is not ended,
-// and Poista pääsy stays the immediate route.
+// GitHub membership is only observed at sign-in; the background session
+// check uses the resulting broker decision without a login token.
 
 // TeamSource is one listed team as the broker keeps it.
 type TeamSource struct {
@@ -208,8 +208,8 @@ func (a *Auth) addTeam(ctx context.Context, caller, raw string) ([]TeamSource, e
 	return teams, nil
 }
 
-// removeTeam ends what a team gives at each member's next sign-in, without
-// calling anyone a leaver. Open sessions are left as leaving leaves them.
+// removeTeam ends what a team gives without calling its members leavers.
+// The broker's new decision applies at sign-in and at session recheck.
 func (a *Auth) removeTeam(ctx context.Context, caller, orgID, slug string) ([]TeamSource, error) {
 	if !githubNumber(orgID) || !teamSlugName(slug) {
 		return nil, errInvalidTeam

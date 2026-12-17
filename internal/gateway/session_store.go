@@ -15,9 +15,32 @@ import (
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
-const sessionIdle = 90 * 24 * time.Hour
-const sessionAbsolute = 365 * 24 * time.Hour
-const renewalInterval = 24 * time.Hour
+const sessionDay = 24 * time.Hour
+const sessionIdle = 90 * sessionDay
+const sessionAbsolute = 365 * sessionDay
+const renewalInterval = sessionDay
+
+// ValidSessionDays is shared by the root site validator and gateway startup.
+func ValidSessionDays(days *int) bool { return days == nil || *days >= 1 && *days <= 365 }
+
+func idleTTL(days int) time.Duration {
+	if days == 0 {
+		return sessionIdle
+	}
+	return time.Duration(days) * sessionDay
+}
+
+// Keep the write throttle proportional for short leases; a one-day lease
+// with the default daily throttle could never renew.
+func idleRenewalStep(days int) time.Duration { return min(renewalInterval, idleTTL(days)/24) }
+
+func newIdleDeadline(now time.Time, days int, absolute time.Time) time.Time {
+	idle := now.Add(idleTTL(days))
+	if idle.After(absolute) {
+		return absolute
+	}
+	return idle
+}
 
 // Version 2 added the session list fields of ADR 0018. An older file is
 // discarded at startup, which signs everyone out once (pre-release policy).
@@ -49,22 +72,23 @@ type diskSession struct {
 	AuthAt     time.Time `json:"github_at"`
 	Credential string    `json:"credential,omitempty"`
 	PasskeyAt  time.Time `json:"passkey_at,omitzero"`
+	IdleDays   int       `json:"idle_days,omitempty"`
 }
 
 func (s session) MarshalJSON() ([]byte, error) {
-	return json.Marshal(diskSession{s.identity, s.profile, s.accessEmail, s.csrf, s.idle, s.absolute, s.id, s.method, s.device, s.created, s.authAt, s.credential, s.passkeyAt})
+	return json.Marshal(diskSession{s.identity, s.profile, s.accessEmail, s.csrf, s.idle, s.absolute, s.id, s.method, s.device, s.created, s.authAt, s.credential, s.passkeyAt, s.idleDays})
 }
 func (s *session) UnmarshalJSON(b []byte) error {
 	var d diskSession
 	if err := json.Unmarshal(b, &d); err != nil {
 		return err
 	}
-	*s = session{identity: d.Identity, profile: d.Profile, accessEmail: d.AccessEmail, csrf: d.CSRF, idle: d.Idle, absolute: d.Absolute, id: d.ID, method: d.Method, device: d.Device, created: d.Created, authAt: d.AuthAt, credential: d.Credential, passkeyAt: d.PasskeyAt}
+	*s = session{identity: d.Identity, profile: d.Profile, accessEmail: d.AccessEmail, csrf: d.CSRF, idle: d.Idle, absolute: d.Absolute, id: d.ID, method: d.Method, device: d.Device, created: d.Created, authAt: d.AuthAt, credential: d.Credential, passkeyAt: d.PasskeyAt, idleDays: d.IdleDays}
 	return nil
 }
 
 func validSessionRecord(key string, s session) bool {
-	if len(key) != 64 {
+	if len(key) != 64 || s.idleDays != 0 && !ValidSessionDays(&s.idleDays) {
 		return false
 	}
 	if _, err := hex.DecodeString(key); err != nil {

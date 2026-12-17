@@ -937,6 +937,12 @@ func gatewayConfiguration(s Site, secret string) []byte {
 	if s.Gateway.SignInClientIP != nil {
 		oauth["sign_in_client_ip"] = s.Gateway.SignInClientIP
 	}
+	if days := s.Gateway.SessionIdleDays; days != nil {
+		oauth["session_idle_days"] = *days
+	}
+	if days := s.Gateway.SessionAbsoluteDays; days != nil {
+		oauth["session_absolute_days"] = *days
+	}
 	if s.Editor != nil {
 		oauth["editor_origin"] = s.Editor.OriginTemplate
 	}

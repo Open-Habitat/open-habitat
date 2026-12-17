@@ -344,10 +344,7 @@ func (a *Auth) redeemLink(w http.ResponseWriter, r *http.Request) {
 	}
 	// A linked session ends with the sign-in it came from: it keeps the
 	// parent's absolute deadline, so chained links never extend it.
-	idle := now.Add(sessionIdle)
-	if idle.After(parent.absolute) {
-		idle = parent.absolute
-	}
+	idle := newIdleDeadline(now, a.idleDays, parent.absolute)
 	err = a.changeAuditedSessions(r, "device_link", func(next map[string]session) {
 		for k, v := range next {
 			if !now.Before(v.idle) || !now.Before(v.absolute) {
@@ -360,7 +357,7 @@ func (a *Auth) redeemLink(w http.ResponseWriter, r *http.Request) {
 		// The new session inherits the passkey that made its parent, so
 		// revoking that passkey ends it too, and no passkey time: a moved
 		// session has proved no passkey of its own (ADR 0041).
-		next[a.sessionKey(sid)] = session{identity: g.identity, profile: parent.profile, accessEmail: accessEmail(r), csrf: csrf, idle: idle, absolute: parent.absolute, id: publicID, method: "link", device: deviceLabel(r.UserAgent()), created: now, authAt: g.authAt, credential: parent.credential}
+		next[a.sessionKey(sid)] = session{identity: g.identity, profile: parent.profile, accessEmail: accessEmail(r), csrf: csrf, idle: idle, idleDays: a.idleDays, absolute: parent.absolute, id: publicID, method: "link", device: deviceLabel(r.UserAgent()), created: now, authAt: g.authAt, credential: parent.credential}
 	})
 	if err == nil {
 		g.state = "used"

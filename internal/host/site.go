@@ -22,6 +22,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/clientip"
 	"github.com/open-habitat/open-habitat/internal/contracts"
+	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/provision"
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
@@ -54,13 +55,15 @@ type Gateway struct {
 	SignIn *string `json:"sign_in,omitempty"`
 	// The GitHub OAuth app. A github site declares all three; a local site
 	// has no OAuth app and declares none.
-	OAuthCallback   *string          `json:"oauth_callback,omitempty"`
-	OAuthClientID   *string          `json:"oauth_client_id,omitempty"`
-	OAuthSecretFile *string          `json:"oauth_secret_file,omitempty"`
-	TLSCertFile     string           `json:"tls_cert_file"`
-	TLSKeyFile      string           `json:"tls_key_file"`
-	OriginCAFile    string           `json:"origin_ca_file,omitempty"`
-	SignInClientIP  *clientip.Config `json:"sign_in_client_ip,omitempty"`
+	OAuthCallback       *string          `json:"oauth_callback,omitempty"`
+	OAuthClientID       *string          `json:"oauth_client_id,omitempty"`
+	OAuthSecretFile     *string          `json:"oauth_secret_file,omitempty"`
+	TLSCertFile         string           `json:"tls_cert_file"`
+	TLSKeyFile          string           `json:"tls_key_file"`
+	OriginCAFile        string           `json:"origin_ca_file,omitempty"`
+	SignInClientIP      *clientip.Config `json:"sign_in_client_ip,omitempty"`
+	SessionIdleDays     *int             `json:"session_idle_days,omitempty"`
+	SessionAbsoluteDays *int             `json:"session_absolute_days,omitempty"`
 }
 
 // OAuthApp is a github site's OAuth app as declared; every part is empty
@@ -573,6 +576,8 @@ func (s Site) Validate() error {
 		{"gateway.uid", "must lie outside identities uid_min..uid_max", !(g.UID >= p.UIDMin && g.UID <= p.UIDMax)},
 		{"gateway.gid", "must lie outside identities uid_min..uid_max", !(g.GID >= p.UIDMin && g.GID <= p.UIDMax)},
 		{"gateway.origin", "require HTTPS origin with host and no credentials, path, query or fragment", httpsOrigin(g.Origin)},
+		{"gateway.session_idle_days", "require 1..365 days", gateway.ValidSessionDays(g.SessionIdleDays)},
+		{"gateway.session_absolute_days", "require 1..365 days", gateway.ValidSessionDays(g.SessionAbsoluteDays)},
 		{"gateway.sign_in", "must equal github or local when set", g.SignIn == nil || *g.SignIn == SignInGitHub || *g.SignIn == SignInLocal},
 		{"gateway.origin", "require localhost or a lowercase DNS name of at least two labels in its ASCII form, not an IP address, when gateway.sign_in is local: a passkey cannot be made for anything else", !local || passkeyHost(originHost(g.Origin))},
 		{"gateway.oauth_callback", "must be absent when gateway.sign_in is local", !local || g.OAuthCallback == nil},

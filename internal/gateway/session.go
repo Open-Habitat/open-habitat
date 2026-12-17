@@ -36,11 +36,8 @@ func (a *Auth) authenticated(r *http.Request) (session, bool) {
 	if s.accessEmail != accessEmail(r) {
 		return session{}, false
 	}
-	renewed := now.Add(sessionIdle)
-	if renewed.After(s.absolute) {
-		renewed = s.absolute
-	}
-	if renewed.Sub(s.idle) >= renewalInterval {
+	renewed := newIdleDeadline(now, s.idleDays, s.absolute)
+	if renewed.Sub(s.idle) >= idleRenewalStep(s.idleDays) {
 		updated := false
 		err := a.changedSessions(func(next map[string]session) {
 			if _, ok := next[key]; !ok {

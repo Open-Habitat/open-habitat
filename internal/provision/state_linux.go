@@ -202,6 +202,45 @@ func (a allowFile) teamAdmits(id string) bool {
 	return false
 }
 
+// An outage can block a new login without proving that an existing
+// session lost admission. Only a still-listed, previously confirmed team
+// can make an otherwise unadmitted binding uncertain. Withdrawal takes
+// precedence over that uncertainty.
+func (a allowFile) teamAdmissionUnconfirmed(id string) bool {
+	m := a.member(id)
+	if m == nil || m.State != "unconfirmed" || a.revoked(id) {
+		return false
+	}
+	for _, t := range m.Teams {
+		if a.team(t) != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (a allowFile) recheckSession(l ledgerFile, id string, admitAny bool, uidMin, uidMax uint32) Reply {
+	for _, b := range l.Bindings {
+		if b.ID != id {
+			continue
+		}
+		if a.removal(id) != nil {
+			return failure(Denied)
+		}
+		if !admitAny && !a.admits(id) {
+			if a.teamAdmissionUnconfirmed(id) {
+				return failure(AdmissionUnconfirmed)
+			}
+			return failure(Denied)
+		}
+		if b.UID < uidMin || b.UID > uidMax {
+			return failure(Drift)
+		}
+		return Reply{Version: 1, Route: &Route{UID: b.UID, Username: b.Username, Socket: socketFor(b.Username)}, Generation: l.Generation, Epoch: a.Epoch}
+	}
+	return failure(Denied)
+}
+
 func (a allowFile) member(id string) *teamMember {
 	for i := range a.Members {
 		if a.Members[i].ID == id {
@@ -607,7 +646,7 @@ func evaluate(dir string, owner uint32, r Request) Reply {
 		}
 	}
 	// A local person's binding comes only from a redeemed grant (ADR 0041).
-	if r.Operation == "authorize" || !githubSubject(r.ID) {
+	if r.Operation != "ensure" || !githubSubject(r.ID) {
 		return fail(Denied)
 	}
 	name := r.Candidate

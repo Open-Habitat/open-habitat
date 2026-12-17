@@ -48,7 +48,13 @@ const (
 	OperatorOwned   Failure = "operator_owned"
 	// QuotaNotInUse refuses a limit change on an installation without user quotas.
 	QuotaNotInUse Failure = "quota_not_in_use"
+	// The record is readable but does not establish a loss of admission.
+	AdmissionUnconfirmed Failure = "admission_unconfirmed"
 )
+
+// OpSessionRecheck reads committed admission and binding without checking or
+// starting a daemon. An unconfirmed past membership is not a session denial.
+const OpSessionRecheck = "session_recheck"
 
 type Request struct {
 	Version           int     `json:"version"`
@@ -371,7 +377,7 @@ func ParseRequest(b []byte) (Request, error) {
 	if r.Operation == "quota_set" && r.LimitBytes == nil {
 		return Request{}, ErrInvalid
 	}
-	if r.Version != 1 || (r.Operation != "ensure" && r.Operation != "authorize" && r.Operation != "lookup" && r.Operation != "list" && r.Operation != "quota_read" && r.Operation != "quota_set" && r.Operation != "quota_list") {
+	if r.Version != 1 || (r.Operation != "ensure" && r.Operation != "authorize" && r.Operation != OpSessionRecheck && r.Operation != "lookup" && r.Operation != "list" && r.Operation != "quota_read" && r.Operation != "quota_set" && r.Operation != "quota_list") {
 		return Request{}, ErrInvalid
 	}
 	if r.Operation == "list" || r.Operation == "quota_list" {
@@ -413,7 +419,7 @@ func ParseReply(b []byte) (Reply, error) {
 	}
 	if r.Failure != "" {
 		switch r.Failure {
-		case Denied, Invalid, StateUnavailable, NameCollision, Drift, UIDsExhausted, RuntimeDisabled, RuntimeFull, AdmissionOpen, OperatorOwned, BrowserSetupOff, HostBusy, IntegrationsFile, TenantsFull, QuotaNotInUse, RemovalPending, RemovalStarted, GrantInvalid, GrantExpired, GrantUsed, GrantRevoked, InviteFull:
+		case Denied, Invalid, StateUnavailable, NameCollision, Drift, UIDsExhausted, RuntimeDisabled, RuntimeFull, AdmissionOpen, OperatorOwned, BrowserSetupOff, HostBusy, IntegrationsFile, TenantsFull, QuotaNotInUse, RemovalPending, RemovalStarted, GrantInvalid, GrantExpired, GrantUsed, GrantRevoked, InviteFull, AdmissionUnconfirmed:
 		default:
 			return Reply{}, ErrInvalid
 		}

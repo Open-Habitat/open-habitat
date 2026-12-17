@@ -67,10 +67,12 @@ type OAuthConfig struct {
 	// DefaultLanguage is the installation's default interface language
 	// (system, fi, en-US, en-GB or legacy en; empty is system). An administrator's choice in
 	// Settings takes its place.
-	DefaultLanguage string           `json:"default_language,omitempty"`
-	Identities      []Identity       `json:"identities"`
-	Access          *AccessConfig    `json:"access,omitempty"`
-	SignInClientIP  *clientip.Config `json:"sign_in_client_ip,omitempty"`
+	DefaultLanguage     string           `json:"default_language,omitempty"`
+	Identities          []Identity       `json:"identities"`
+	Access              *AccessConfig    `json:"access,omitempty"`
+	SignInClientIP      *clientip.Config `json:"sign_in_client_ip,omitempty"`
+	SessionIdleDays     *int             `json:"session_idle_days,omitempty"`
+	SessionAbsoluteDays *int             `json:"session_absolute_days,omitempty"`
 }
 
 // Provider must validate the authorization code and obtain an authenticated account ID.
@@ -148,8 +150,7 @@ type FirstLoginSink interface {
 	DeliverFirst(context.Context, Identity, string, string, FirstLogin) (FirstLoginReply, error)
 }
 
-// ErrBrokerUnavailable identifies a broker outage during login or an explicit
-// revocation attempt. An issued browser session is not rechecked with the broker.
+// ErrBrokerUnavailable identifies a broker outage, not an admission denial.
 var ErrBrokerUnavailable = errors.New("broker temporarily unavailable")
 
 // BrokerFailure is a closed diagnostic vocabulary; no broker error text is logged.
@@ -163,6 +164,7 @@ const (
 	BrokerDrift            BrokerFailure = "drift"
 	BrokerInvalidReply     BrokerFailure = "invalid_reply"
 	BrokerBindingChanged   BrokerFailure = "binding_changed"
+	BrokerUnconfirmed      BrokerFailure = "admission_unconfirmed"
 	// BrokerUIDsExhausted: no UID in the broker's pool is free.
 	BrokerUIDsExhausted BrokerFailure = "uids_exhausted"
 )
@@ -230,15 +232,16 @@ type Broker interface {
 	Exchange(context.Context, BrokerRequest) (BrokerReply, error)
 }
 type AuthOptions struct {
-	AuditDir          string // gateway-private state directory; empty only in synthetic hosts
-	GitHubExpiryFile  string // gateway-private observation; empty only in synthetic tests
-	Version           string // running gateway binary version, supplied by the composition root
-	Commit            string // 40-hex source commit of the running binary; empty when unknown
-	Broker            Broker
-	AdminFile         string                             // gateway-private name and browser roles; empty only in synthetic tests
-	SiteKeyFile       string                             // gateway-private site AI key (site_key.go); empty: the site holds none
-	SiteKeyScopeProbe func(context.Context, string) bool // Anthropic scope check; nil in synthetic hosts without a provider
-	SessionFile       string                             // gateway-private persistent state; empty only in synthetic tests
+	AuditDir           string // gateway-private state directory; empty only in synthetic hosts
+	GitHubExpiryFile   string // gateway-private observation; empty only in synthetic tests
+	Version            string // running gateway binary version, supplied by the composition root
+	Commit             string // 40-hex source commit of the running binary; empty when unknown
+	Broker             Broker
+	AdmissionRechecker AdmissionRechecker                 // optional external admission source refresh
+	AdminFile          string                             // gateway-private name and browser roles; empty only in synthetic tests
+	SiteKeyFile        string                             // gateway-private site AI key (site_key.go); empty: the site holds none
+	SiteKeyScopeProbe  func(context.Context, string) bool // Anthropic scope check; nil in synthetic hosts without a provider
+	SessionFile        string                             // gateway-private persistent state; empty only in synthetic tests
 	// LocalFile is the gateway-private record of local people and their
 	// passkeys (local_identities.go). It is read only where the sign-in
 	// source is local; empty only in synthetic tests.
@@ -268,6 +271,7 @@ type session struct {
 	accessEmail string
 	csrf        string
 	idle        time.Time
+	idleDays    int // zero means the original default (including legacy stored sessions)
 	absolute    time.Time
 	// id names the session to its person in the session list; it is never
 	// the cookie secret or its store key.
@@ -301,9 +305,12 @@ type Auth struct {
 	commit           string
 	serverReleases   serverReleaseCache
 	cfg              OAuthConfig
+	idleDays         int
+	absoluteTTL      time.Duration
 	provider         Provider
 	sink             TokenSink
 	broker           Broker
+	rechecker        AdmissionRechecker
 	now              func() time.Time
 	random           io.Reader
 	log              *slog.Logger
@@ -409,6 +416,9 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	default:
 		return nil, errors.New("invalid sign-in source")
 	}
+	if !ValidSessionDays(cfg.SessionIdleDays) || !ValidSessionDays(cfg.SessionAbsoluteDays) {
+		return nil, errors.New("session lifetimes must be between 1 and 365 days")
+	}
 	if opts.Sink == nil {
 		return nil, errors.New("auth dependencies missing")
 	}
@@ -450,7 +460,14 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err != nil {
 		return nil, errors.New("oauth.sign_in_client_ip: " + err.Error())
 	}
-	a := &Auth{messagingFixture: opts.MessagingFixture, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
+	a := &Auth{messagingFixture: opts.MessagingFixture, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
+	a.absoluteTTL = sessionAbsolute
+	if cfg.SessionAbsoluteDays != nil {
+		a.absoluteTTL = time.Duration(*cfg.SessionAbsoluteDays) * sessionDay
+	}
+	if cfg.SessionIdleDays != nil {
+		a.idleDays = *cfg.SessionIdleDays
+	}
 	if err := a.loadAdministration(opts.AdminFile); err != nil {
 		return nil, err
 	}
@@ -1077,7 +1094,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		if old, e := r.Cookie(cookieName); e == nil {
 			delete(next, a.cookieKey(old.Value))
 		}
-		next[a.sessionKey(sid)] = session{identity: target, profile: profile, accessEmail: accessEmail(r), csrf: csrf, idle: now.Add(sessionIdle), absolute: now.Add(sessionAbsolute), id: publicID, method: "github", device: deviceLabel(r.UserAgent()), created: now, authAt: now}
+		next[a.sessionKey(sid)] = session{identity: target, profile: profile, accessEmail: accessEmail(r), csrf: csrf, idle: newIdleDeadline(now, a.idleDays, now.Add(a.absoluteTTL)), idleDays: a.idleDays, absolute: now.Add(a.absoluteTTL), id: publicID, method: "github", device: deviceLabel(r.UserAgent()), created: now, authAt: now}
 	})
 	a.mu.Unlock()
 	if err != nil {
@@ -1085,7 +1102,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		a.callbackFailure(w, r, 503, "authentication_required")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: sid, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, Expires: now.Add(sessionAbsolute)})
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: sid, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, Expires: now.Add(a.absoluteTTL)})
 	// The broker-verified route, not the provider login or callback input,
 	// is the source of the user attached to a completed login.
 	a.log.Info("oauth_callback", "outcome", "accepted", "reason", "none", "attempt_id", attempt, "user", target.Username)

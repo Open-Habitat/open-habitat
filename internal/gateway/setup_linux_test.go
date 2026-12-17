@@ -15,6 +15,28 @@ import (
 	"time"
 )
 
+func TestLocalConfiguredSessionAndAdmissionRecheck(t *testing.T) {
+	x := newLocalHarness(t)
+	x.a.idleDays, x.a.absoluteTTL = 1, 2*sessionDay
+	b, d := x.browser(), newDevice(t, true)
+	w := b.setup(d, x.broker.mint(), "owner", "Example Owner")
+	if w.Code != 200 || !b.signedIn() {
+		t.Fatalf("setup failed: %d", w.Code)
+	}
+	key := x.a.cookieKey(b.cookies[cookieName])
+	s := x.a.sessions[key]
+	if s.idleDays != 1 || !s.idle.Equal(x.now.Add(sessionDay)) || !s.absolute.Equal(x.now.Add(2*sessionDay)) {
+		t.Fatal("local session did not use configured lifetimes")
+	}
+	x.broker.mu.Lock()
+	delete(x.broker.routes, s.identity.Subject)
+	x.broker.mu.Unlock()
+	x.a.recheckAdmission(context.Background(), func() bool { return true })
+	if b.signedIn() {
+		t.Fatal("local session outlived a definite broker denial")
+	}
+}
+
 // ownerState is what the gateway holds about the one local person.
 func (x *localHarness) ownerState() (id string, person localPerson, role *roleEntry, admin bool) {
 	x.t.Helper()

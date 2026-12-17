@@ -380,6 +380,7 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 			defer controlStop()
 			go serveRevocations(controlCtx, control, a)
 			go a.CheckStoredSiteKey(controlCtx)
+			go a.RunAdmissionRechecks(controlCtx, func() bool { return entryGateOpen(cfg.EntryGate, 0) })
 			if cfg.Multiplayer != nil {
 				ln, err := listenMultiplayer()
 				if err != nil {
@@ -709,6 +710,8 @@ func mapBrokerReply(reply provision.Reply, err error) (gateway.BrokerReply, erro
 		return gateway.BrokerReply{}, gateway.BrokerStateUnavailable
 	case provision.Denied:
 		return gateway.BrokerReply{}, gateway.BrokerDenied
+	case provision.AdmissionUnconfirmed:
+		return gateway.BrokerReply{}, gateway.BrokerUnconfirmed
 	case provision.NameCollision:
 		if reply.Name != "" {
 			return gateway.BrokerReply{}, gateway.BrokerCollision{Name: reply.Name}

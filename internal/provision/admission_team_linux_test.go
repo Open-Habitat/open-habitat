@@ -78,6 +78,47 @@ func TestTeamMemberAdmitted(t *testing.T) {
 	}
 }
 
+func TestSessionRecheckDistinguishesUnconfirmedFromRemovedAdmission(t *testing.T) {
+	w, h := teamWriter(t, true)
+	for _, id := range []string{"61", "62"} {
+		name := "member" + id
+		signInTeams(w, id, name, obs("active", "900"))
+		if route := handle(w, "ensure", id, name).Route; route == nil {
+			t.Fatal("member was not provisioned")
+		}
+	}
+	check := func(id string, want Failure) {
+		t.Helper()
+		beforeCalls, beforeRoutes := len(h.calls), len(h.routeCalls)
+		r := handle(w, OpSessionRecheck, id, "")
+		if r.Failure != want || (r.Route != nil) != (want == "") || r.Created || len(h.calls) != beforeCalls || len(h.routeCalls) != beforeRoutes {
+			t.Fatalf("session recheck: want %q without native operations, got %+v", want, r)
+		}
+	}
+	check("61", "")
+	check("99", Denied)
+	signInTeams(w, "61", "member61", obs("unknown", ""))
+	check("61", AdmissionUnconfirmed)
+	if handle(w, "authorize", "61", "").Failure != Denied {
+		t.Fatal("uncertainty admitted a new sign-in")
+	}
+	signInTeams(w, "61", "member61", obs("none", "900"))
+	check("61", Denied)
+	admit(w, "62", "member62", "42")
+	signInTeams(w, "62", "member62", obs("unknown", ""))
+	check("62", "") // direct admission survives team unavailability
+	signInTeams(w, "61", "member61", obs("active", "900"))
+	signInTeams(w, "61", "member61", obs("unknown", ""))
+	check("61", AdmissionUnconfirmed)
+	if r := teamOp(w, OpTeamRemove, "700", "", "habitat", "42"); r.Failure != "" {
+		t.Fatal(r)
+	}
+	check("61", Denied) // removing the last previously known team settles uncertainty
+	check("62", "")     // direct admission survives removal of its team
+	withdraw(w, "62", "42")
+	check("62", Denied)
+}
+
 // Leaving: the next sign-in's answer ends admission, keeps the account and
 // is listed as left; an open session is not the broker's to end. A person
 // admitted one by one keeps access when leaving the team.

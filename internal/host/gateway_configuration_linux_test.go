@@ -103,6 +103,17 @@ func TestGatewayConfigurationFollowsSignInSource(t *testing.T) {
 		{"github", string(example(t)), gateway.GitHubProvider{}},
 		{"local", localExample(t), nil},
 	} {
+		t.Run(mode.name+" lifetimes", func(t *testing.T) {
+			input := strings.Replace(mode.site, `"listen":`, `"session_idle_days": 7, "session_absolute_days": 60, "listen":`, 1)
+			site, err := ParseSite([]byte(input))
+			if err != nil {
+				t.Fatal(err)
+			}
+			oauth, err := start(gatewayConfiguration(site, "synthetic-secret"), mode.provider)
+			if err != nil || oauth.SessionIdleDays == nil || *oauth.SessionIdleDays != 7 || oauth.SessionAbsoluteDays == nil || *oauth.SessionAbsoluteDays != 60 {
+				t.Fatalf("generated gateway configuration lost session lifetimes: %v", err)
+			}
+		})
 		t.Run(mode.name+" client IP", func(t *testing.T) {
 			withConfig := func(settings string) []byte {
 				return []byte(strings.Replace(mode.site, `"listen":`, `"sign_in_client_ip": `+settings+`, "listen":`, 1))

@@ -575,6 +575,13 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 			return failure(StateUnavailable)
 		}
 	}
+	if r.Operation == OpSessionRecheck {
+		reply := a.recheckSession(l, r.ID, w.AdmitAny, w.UIDMin, w.UIDMax)
+		if !sameState(ctx, fd, w.owner, ab, lb, a.Epoch) {
+			return failure(StateUnavailable)
+		}
+		return reply
+	}
 	if r.Operation == "quota_list" {
 		offset := 0
 		if r.Candidate != "" {

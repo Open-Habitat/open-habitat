@@ -102,6 +102,8 @@
           "format": "uri",
           "pattern": "^https://"
         },
+        "session_idle_days": {"type": "integer", "minimum": 1, "maximum": 365, "default": 90},
+        "session_absolute_days": {"type": "integer", "minimum": 1, "maximum": 365, "default": 365},
         "sign_in_client_ip": {
           "type": "object",
           "additionalProperties": false,

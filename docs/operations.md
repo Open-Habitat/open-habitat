@@ -644,6 +644,37 @@ source their accounts were made with, and would have no way in. The public
 `GET /api/v1/site/sign-in` tells the sign-in page which source applies and
 names nothing else.
 
+### Browser session lifetimes and admission
+
+Set `gateway.session_idle_days` and `gateway.session_absolute_days` in
+`site.json` and apply the site. Each is an optional whole number from 1 to 365.
+The defaults are 90 days idle and 365 days from sign-in. Browser requests can
+renew the idle deadline, but never past the absolute deadline; traffic on an
+open relay alone does not renew it. The settings apply to new sessions, not
+ones already issued. A device link uses the configured idle lifetime but
+inherits the absolute deadline of the original sign-in, even through chains
+of links. To end an existing session sooner, end it from the account's
+session list or withdraw the person's access as an administrator.
+
+At gateway startup and once a day during normal operation, the gateway asks
+the broker about each subject with a live session. It ends the subject's
+checked browser sessions and their relays on a definite denial; it does not
+stop native work or delete published links. Maintenance defers the sweep.
+An outage is not a denial: the gateway logs a degraded
+`session_admission_recheck` event and retries unanswered checks, starting
+at five minutes and backing off to an hour. An earlier unconfirmed team
+record is distinct from a broker outage and does not end a session or
+trigger the rapid retry. Explicit operator and administrator withdrawal
+still takes effect immediately.
+
+The broker can recheck local and other broker-owned admission without asking
+the sign-in provider. For external membership a provider must offer a
+non-interactive check by stable subject, with a reliable distinction between
+confirmed absence and unavailable or incomplete data. A login-time claim or
+interactive user token is not that check. GitHub OAuth sign-in has no such
+background source configured; its startup event reports `unsupported` for
+external rechecks. The broker still checks the admission it has recorded.
+
 ### Fresh local installation, in brief
 
 1. Obtain and verify the product and runtime for your architecture as above.
@@ -839,10 +870,12 @@ the other runtime admissions, and `admin access list` shows it. At every
 sign-in the gateway asks GitHub, with that person's own token (the `read:org`
 scope sign-in already requests), whether they are an active member; a pending
 invitation is not membership. Nothing is stored for this but the answer.
-Leaving takes effect at the next sign-in: it is refused, the account and files
-stay, and an open session continues until it ends, so use Poista… › Vain pääsy to end
-it at once. Someone also allowed one by one keeps access. Before adding a
-team:
+Leaving on GitHub alone is not detected in the background. The next sign-in
+refreshes the broker's record and is refused if the team was the only source
+of admission. The daily session recheck acts on that recorded change or on a
+team removed from Habitat; use Poista… › Vain pääsy to end access at once.
+Someone also allowed one by one keeps access when they leave a team. Before
+adding a team:
 
 - If the organisation restricts OAuth app access, an owner approves Open
   Habitat's OAuth app in the organisation's Settings › Third-party access ›

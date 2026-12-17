@@ -96,6 +96,54 @@ func TestPersistentSessions(t *testing.T) {
 
 }
 
+func TestConfiguredSessionLifetimes(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	idle, absolute := 1, 2
+	cfg := OAuthConfig{ClientID: "fixture", ClientSecret: "fixture", Origin: "https://host.test", CallbackURL: "https://host.test/auth/github/callback", SessionIdleDays: &idle, SessionAbsoluteDays: &absolute}
+	opts := AuthOptions{Provider: &fakeProvider{id: "42", login: "alice", token: "token"}, Sink: &fakeSink{}, Broker: newFakeBroker(), SessionFile: filepath.Join(t.TempDir(), "sessions.json"), Now: func() time.Time { return now }}
+	startGateway := func() http.Handler {
+		t.Helper()
+		a, err := NewAuth(cfg, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return NewWithAuth("", a)
+	}
+	h := startGateway()
+	used, unused := admissionTestLogin(t, h), admissionTestLogin(t, h)
+	deadline := now.Add(48 * time.Hour)
+	if !used.Expires.Equal(deadline) {
+		t.Fatal("cookie ignored absolute lifetime")
+	}
+	// Applying a new policy does not reinterpret existing stored sessions.
+	cfg.SessionIdleDays, cfg.SessionAbsoluteDays = nil, nil
+	h = startGateway()
+	now = now.Add(23 * time.Hour)
+	if request(h, "GET", "/auth/session", used).Code != 200 {
+		t.Fatal("active short lease could not renew")
+	}
+	now = now.Add(time.Hour)
+	if request(h, "GET", "/auth/session", used).Code != 200 || request(h, "GET", "/auth/session", unused).Code != 401 {
+		t.Fatal("restart discarded configured idle policy or renewal")
+	}
+	now = deadline.Add(-time.Hour)
+	if request(h, "GET", "/auth/session", used).Code != 200 {
+		t.Fatal("absolute deadline applied early")
+	}
+	now = deadline
+	if request(h, "GET", "/auth/session", used).Code != 401 {
+		t.Fatal("idle renewal extended absolute deadline")
+	}
+
+	cfg.SessionAbsoluteDays = &idle // omitted idle defaults longer than this absolute lifetime
+	h = startGateway()
+	clamped := admissionTestLogin(t, h)
+	h = startGateway()
+	if request(h, "GET", "/auth/session", clamped).Code != 200 {
+		t.Fatal("initial idle deadline was not clamped to absolute")
+	}
+}
+
 func TestSessionStoreFailClosed(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "sessions.json")
 	cfg := OAuthConfig{ClientID: "fixture", ClientSecret: "fixture", Origin: "https://host.test", CallbackURL: "https://host.test/auth/github/callback"}

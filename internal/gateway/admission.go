@@ -517,13 +517,11 @@ func (a *Auth) nameAccessEntries(ctx context.Context, entries []accessEntry) {
 	a.resolveLogins(ctx, entries)
 }
 
-// lastSeen is each subject's newest use of a live session. A session's idle
-// deadline moves at most once per renewalInterval, so this is accurate to a
-// day. Once the deadline is within renewalInterval of the absolute one,
-// renewal can no longer move it (it either equals the cap or stalls just
-// short of it), so it says nothing about later use and such a session is left
-// out rather than reported up to 90 days stale. A signed-out or expired session leaves
-// nothing: the gateway keeps no sign-in history beside its sessions.
+// lastSeen is each subject's newest use of a live session, as far as the
+// throttled idle deadline records it. Once renewal cannot move a deadline
+// any closer to the absolute cap, it says nothing about later use. Leave
+// that session out rather than report a stale time. The gateway keeps no
+// history beside live sessions.
 func (a *Auth) lastSeen() map[string]string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -533,10 +531,10 @@ func (a *Auth) lastSeen() map[string]string {
 	}
 	now := a.now()
 	for _, s := range a.sessions {
-		if !now.Before(s.idle) || !now.Before(s.absolute) || s.absolute.Sub(s.idle) < renewalInterval {
+		if !now.Before(s.idle) || !now.Before(s.absolute) || s.absolute.Sub(s.idle) < idleRenewalStep(s.idleDays) {
 			continue
 		}
-		used := s.idle.Add(-sessionIdle)
+		used := s.idle.Add(-idleTTL(s.idleDays))
 		if used.Before(s.created) {
 			used = s.created
 		}

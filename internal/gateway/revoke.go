@@ -36,7 +36,7 @@ func (a *Auth) RevokeSubject(ctx context.Context, subject string) (result error)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	// The broker verification precedes the lock. Revocation removes sessions
-	// synchronously; a later broker policy edit alone does not end them.
+	// synchronously; it does not wait for a later broker edit or sweep.
 	removed, err := a.revokeSessionsLocked(ctx, subject)
 	if err != nil {
 		return err

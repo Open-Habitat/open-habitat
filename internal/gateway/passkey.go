@@ -629,13 +629,13 @@ func (a *Auth) localSession(w http.ResponseWriter, r *http.Request, attempt stri
 		if old, e := r.Cookie(cookieName); e == nil {
 			delete(next, a.cookieKey(old.Value))
 		}
-		next[a.sessionKey(sid)] = session{identity: target, profile: AccountProfile{Name: a.people[id].Name}, accessEmail: accessEmail(r), csrf: csrf, idle: now.Add(sessionIdle), absolute: now.Add(sessionAbsolute), id: publicID, method: "passkey", device: deviceLabel(r.UserAgent()), created: now, authAt: now, credential: credential, passkeyAt: now}
+		next[a.sessionKey(sid)] = session{identity: target, profile: AccountProfile{Name: a.people[id].Name}, accessEmail: accessEmail(r), csrf: csrf, idle: newIdleDeadline(now, a.idleDays, now.Add(a.absoluteTTL)), idleDays: a.idleDays, absolute: now.Add(a.absoluteTTL), id: publicID, method: "passkey", device: deviceLabel(r.UserAgent()), created: now, authAt: now, credential: credential, passkeyAt: now}
 	})
 	a.mu.Unlock()
 	if err != nil {
 		return reject("session_failed", 503, "authentication_required")
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: sid, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, Expires: now.Add(sessionAbsolute)})
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: sid, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, Expires: now.Add(a.absoluteTTL)})
 	return target, 0, ""
 }
 

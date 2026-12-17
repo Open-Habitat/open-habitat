@@ -569,9 +569,13 @@ Identity and authority:
   admits, never from a request, and offers no general unit operation. Root's revocation is
   recorded in the admission file by the publication that drops a bound
   operator id nothing else admits, and ends when any source admits the
-  person again; losing a team's admission (leaving, removal of the team, a
-  forgotten record, GitHub's silence) is not a revocation and stops nothing,
-  because team changes leave open sessions as they are. A failed stop is reported
+  person again. Losing team admission is not a withdrawal and stops no
+  native work. A background browser-session recheck must ask the broker, never
+  provision or create a durable deny, and end only the sessions covered by a
+  definitive answer. An external admission source can refresh the broker only
+  with authoritative, non-interactive evidence by stable subject; an outage or
+  missing capability is not removal. GitHub's interactive token must not be
+  retained to make a background check possible. A failed stop is reported
   as unavailable, so the gateway's deny stays, and host apply fails with
   entries closed after the revocation is already in force; a repeated
   withdrawal, continuing the apply and the broker's next start repeat only
