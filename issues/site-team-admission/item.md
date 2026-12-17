@@ -3,7 +3,7 @@ created: 2026-12-17
 updated: 2026-12-17
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 preparation: ready
 lane: site-team-admission
@@ -23,6 +23,12 @@ Declare the admitted team in `site.json`, so it works without runtime admission.
 
 ## Acceptance Criteria
 
-- [ ] A team declared in `site.json` admits its members with runtime admission off.
-- [ ] Browser administrators cannot admit others unless runtime admission is on.
-- [ ] Documented in `docs/operations.md`; validation rejects a malformed team key.
+- [x] A team declared in `site.json` admits its members with runtime admission off.
+- [x] Browser administrators cannot admit others unless runtime admission is on.
+- [x] Documented in `docs/operations.md`; validation rejects a malformed team key.
+
+## Comments
+
+### 2026-12-17T08:54:28Z · @agent
+
+To test an operator-managed team, declare its stable GitHub organisation and team IDs in `identities.teams`, leave runtime admission off, and apply the site. Try an active member and a non-member, then check in Settings › Users and access that the declared team is visible without a Detach action. Existing admissions from other sources remain in effect. The provider requirements and the behaviour when removing a declaration are in `docs/operations.md`. Apply revokes the people it stops admitting, not people whose team admission had already ended at a prior sign-in. Ending those older sessions is separate work tracked in @session-admission-recheck.
