@@ -26,3 +26,7 @@ Reproduced the exact Chromium case at `81f088995` on Linux AMD64 and again on th
 A separate real navigation defect was reproducible on the frozen bundle: with the opt-in saved (`PUT` 200 with `subscription-usage: true`), returning one 503 for the first preferences read on the direct URL also bounced to `/settings`. The route was treating a failed read as an opt-out. It now stays on Usage while eligibility is unknown or the read fails, shows a brief status, and opens the view when the normal preferences poll succeeds. Confirmed opt-out still returns to Settings.
 
 The code/test commit cherry-picks cleanly onto `81f088995` with no OIDC changes; both the exact width case and the 503 recovery regression passed there. The full settings width sweep and experiment specs (29 cases) and the desktop and phone Usage lab cases (2 cases) passed on the worktree. The held release gate is still for the release driver to rerun.
+
+### 2026-12-17T14:45:20Z · @agent
+
+The held clean-gate machine reproduced the original width-sweep failure. Candidate 1dc7fb9a0226e90c3777999e656480ac2bce0615 takes only the test's explicit Usage opt-in and heading/body readiness, plus the independent operator-guide fixture fixes. The 503 recovery change remains on main for its next release; the candidate does not include that production change. A new complete gate will decide the candidate.
