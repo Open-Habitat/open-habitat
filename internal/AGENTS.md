@@ -551,12 +551,22 @@ Identity and authority:
   guest listener added in ADR 0038). A listener left running for someone no
   source admits keeps processes alive
   that nothing routes to, and an installation's activation gate rightly
-  refuses socket starts while one does. The account, home, credentials, the
-  person's own user manager and its processes (terminal tmux, Taskfleet
-  workers, editor units), lingering and SSH stay. The stop is the exact
-  counterpart of the socket restore: the broker picks the units from the
-  committed binding of a subject no source admits, never from a request,
-  starts nothing and offers no general unit operation. Root's revocation is
+  refuses socket starts while one does. The home, credentials and files stay.
+  A withdrawal through the gateway also closes the person out of the host
+  (the removal's close-out: account expired, lingering off, user manager and
+  every process of the UID ended) unless the request says keep_account,
+  because a person whose web access is gone must not keep running agents on
+  the site's provider keys; an admission or sign-in of the same subject
+  reopens exactly the expiry that close-out set. The gateway also has iron
+  stop honouring the person's token at withdrawal and at a removal's
+  scheduling, and resumes it at an admission or sign-in; iron has no
+  admission check of its own, so this is the only thing that makes it
+  refuse a withdrawn person's token. Root's revocation through site.json
+  stops the listeners only and names nobody, so the gateway asks the broker
+  about each token holder afterwards. The stop and the lock are the exact
+  counterpart of the socket restore and the unlock: the broker picks the
+  units and the account from the committed binding of a subject no source
+  admits, never from a request, and offers no general unit operation. Root's revocation is
   recorded in the admission file by the publication that drops a bound
   operator id nothing else admits, and ends when any source admits the
   person again; losing a team's admission (leaving, removal of the team, a

@@ -60,6 +60,9 @@ type Request struct {
 	LimitBytes        *uint64 `json:"limit_bytes,omitempty"`
 	LoginHint         string  `json:"login_hint,omitempty"`
 	Actor             string  `json:"actor,omitempty"`
+	// KeepAccount is withdraw's: the withdrawal stops the daemon and sockets
+	// but leaves the Unix account usable. Without it the account is locked.
+	KeepAccount bool `json:"keep_account,omitempty"`
 	// Fields is an integration app section; only set_integration_app has it.
 	Fields map[string]string `json:"fields,omitempty"`
 	// Slug names a team inside the organisation ID names (team_add,
@@ -282,7 +285,7 @@ func validLimit(n uint64) bool { return n >= 1<<20 && n <= 1<<50 && n%1024 == 0 
 
 func ParseRequest(b []byte) (Request, error) {
 	var r Request
-	raw, err := object(b, "version", "operation", "provider", "id", "candidate", "default_limit_bytes", "limit_bytes", "login_hint", "actor", "fields", "slug", "teams", "live_limit", "when", "secret", "invite")
+	raw, err := object(b, "version", "operation", "provider", "id", "candidate", "default_limit_bytes", "limit_bytes", "login_hint", "actor", "fields", "slug", "teams", "live_limit", "when", "secret", "invite", "keep_account")
 	if err != nil {
 		return Request{}, err
 	}
@@ -343,6 +346,9 @@ func ParseRequest(b []byte) (Request, error) {
 		return Request{}, ErrInvalid
 	}
 	if _, ok := raw["actor"]; ok {
+		return Request{}, ErrInvalid
+	}
+	if _, ok := raw["keep_account"]; ok {
 		return Request{}, ErrInvalid
 	}
 	_, candidatePresent := raw["candidate"]

@@ -110,6 +110,9 @@ func removalWriter(t *testing.T) (Writer, *fakeHost, *fakeRemoval, *removalClock
 	if r := handle(w, "ensure", "50", "Newcomer"); r.Route == nil || r.Route.UID != 2100 {
 		t.Fatal(r)
 	}
+	// Setup's admission and sign-in may have asked for an unlock; the tests
+	// look at what the removal itself does.
+	f.taken()
 	return w, h, f, clock, events
 }
 

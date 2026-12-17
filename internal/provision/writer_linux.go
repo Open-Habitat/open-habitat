@@ -168,6 +168,10 @@ type Writer struct {
 	// StopEvent reports each revoked binding's listener stop: the
 	// committed username and whether all its units are inactive.
 	StopEvent func(string, bool)
+	// LockEvent reports a withdrawal's closing out of the host (locked
+	// true) or an admission's reopening (locked false), and whether it
+	// finished.
+	LockEvent func(user string, locked, ok bool)
 	// RemovalHost performs the host side of a person's removal (ADR 0037);
 	// nil refuses removal. RemovalEvent reports each removal stage: the
 	// subject, committed username, stage, outcome and fixed reason.
@@ -422,6 +426,20 @@ func (w Writer) Handle(ctx context.Context, r Request) Reply {
 			if _, err := w.stopRevoked(ctx, r.ID, w.stopReport); err != nil {
 				return failure(StateUnavailable)
 			}
+			// Unless the administrator kept the account, the withdrawal
+			// closes the person out of the host too, so that nothing they
+			// left running keeps working. An unreachable host step is as
+			// uncertain as a failed stop: repeating repeats only the steps.
+			if !r.KeepAccount && w.lockRevoked(ctx, r.ID) != nil {
+				return failure(StateUnavailable)
+			}
+		}
+		// An admission, whether a restore or a first admission, returns the
+		// account to use: whatever a withdrawal locked is unlocked.
+		if r.Operation == "admit" && reply.Failure == "" && reply.Access != nil && len(reply.Access.Rows) == 1 && reply.Access.Rows[0].State == StateJoined {
+			if w.unlockAdmitted(ctx, r.ID) != nil {
+				return failure(StateUnavailable)
+			}
 		}
 		return reply
 	}
@@ -450,6 +468,11 @@ func (w Writer) Handle(ctx context.Context, r Request) Reply {
 		return result
 	}
 	identity := ExecutorIdentity{provider: r.Provider, id: r.ID, username: result.Route.Username, uid: result.Route.UID}
+	// A person root admits again through site.json comes back with a locked
+	// account if a withdrawal locked it; their sign-in is the occasion to
+	// unlock it. Best effort: an account that was never locked is a no-op,
+	// and a lookup that fails must not refuse the sign-in.
+	_ = w.unlockAdmitted(ctx, r.ID)
 	if w.activate(ctx, identity) != nil {
 		// No token has crossed the boundary. Keep the committed binding and
 		// require another explicit ensure; never retry an OAuth handoff.

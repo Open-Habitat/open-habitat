@@ -176,6 +176,9 @@ func parseAccessRequest(raw map[string]json.RawMessage, r Request) (Request, err
 			return Request{}, ErrInvalid
 		}
 	}
+	if present("keep_account") && r.Operation != "withdraw" {
+		return Request{}, ErrInvalid
+	}
 	if present("slug") != (r.Operation == OpTeamAdd || r.Operation == OpTeamRemove) || present("teams") != (r.Operation == OpTeamSignIn) {
 		return Request{}, ErrInvalid
 	}

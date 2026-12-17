@@ -7,16 +7,19 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
 
 // Withdrawal and root's revocation stop what Habitat started for the web:
 // the person's daemon service, and with it the Pi conversations in its
-// cgroup, and both of their sockets (Jari, 2026-11-10). It is the
-// counterpart of the socket restore and nothing more. The account, home,
-// credentials, the person's own user manager with its terminal tmux and
-// other units, lingering and SSH stay. A listener left running for a person
+// cgroup, and both of their sockets. A withdrawal through the gateway also
+// locks the account unless asked to keep it (lockRevoked): the person's user
+// manager, terminal tmux, Taskfleet workers, lingering, cron and SSH end with
+// it, and an admission undoes it (unlockAdmitted). Root's revocation through
+// site.json stops the listeners only. The home, credentials and files stay
+// either way. A listener left running for a person
 // no source admits would keep the daemon's processes alive with no route to
 // them, and an installation's activation gate may rightly refuse every later
 // socket start while one is.
@@ -107,6 +110,13 @@ type revokedState struct {
 // revokedBindings reads, under the ledger lock, the committed bindings whose
 // subject is revoked.
 func (w Writer) revokedBindings(ctx context.Context, id string) (revokedState, []ExecutorIdentity, error) {
+	return w.bindingsWhere(ctx, id, func(a allowFile, id string) bool { return a.revoked(id) })
+}
+
+// bindingsWhere reads, under the ledger lock, the committed bindings of id
+// (of everyone when id is empty) for which want holds in the committed
+// admission file.
+func (w Writer) bindingsWhere(ctx context.Context, id string, want func(allowFile, string) bool) (revokedState, []ExecutorIdentity, error) {
 	var none revokedState
 	fd, err := lockedDir(ctx, w.Dir, w.owner)
 	if err != nil {
@@ -136,7 +146,7 @@ func (w Writer) revokedBindings(ctx context.Context, id string) (revokedState, [
 	}
 	var out []ExecutorIdentity
 	for _, b := range l.Bindings {
-		if id != "" && b.ID != id || !a.revoked(b.ID) {
+		if id != "" && b.ID != id || !want(a, b.ID) {
 			continue
 		}
 		if b.UID < w.UIDMin || b.UID > w.UIDMax {
@@ -145,6 +155,84 @@ func (w Writer) revokedBindings(ctx context.Context, id string) (revokedState, [
 		out = append(out, b.identity())
 	}
 	return state, out, ctx.Err()
+}
+
+// lockRevoked closes id's revoked binding out of the host as a removal does
+// before its data stage (account expired, lingering off, user manager and
+// every process of the UID ended) and leaves the home and its files. Like
+// the stop it holds the activation slot and reads committed state, so a
+// person restored in the meantime is not locked and a socket start waits.
+func (w Writer) lockRevoked(ctx context.Context, id string) error {
+	if ctx == nil || w.activation == nil || !w.valid() || w.RemovalHost == nil || id == "" {
+		return ErrInvalid
+	}
+	select {
+	case w.activation.slot <- struct{}{}:
+		defer func() { <-w.activation.slot }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	_, bindings, err := w.revokedBindings(ctx, id)
+	if err != nil {
+		return err
+	}
+	for _, b := range bindings {
+		bounded, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		err = w.RemovalHost.CloseOut(bounded, b)
+		cancel()
+		if w.LockEvent != nil {
+			w.LockEvent(b.username, true, err == nil)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	// Root's publication admits people without the activation slot: one that
+	// landed after the committed read above must not leave its person
+	// locked.
+	_, admitted, err := w.bindingsWhere(ctx, id, func(a allowFile, id string) bool { return a.admits(id) })
+	if err != nil {
+		return err
+	}
+	for _, b := range admitted {
+		if err = w.RemovalHost.Reopen(ctx, b); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// unlockAdmitted undoes lockRevoked for id's binding once an admission
+// source admits it again: the account is unexpired, and lingering returns
+// with the person's next sign-in. An account that was never locked is left
+// as it is. Repeating is safe.
+func (w Writer) unlockAdmitted(ctx context.Context, id string) error {
+	if ctx == nil || w.activation == nil || !w.valid() || id == "" {
+		return ErrInvalid
+	}
+	if w.RemovalHost == nil {
+		return nil
+	}
+	select {
+	case w.activation.slot <- struct{}{}:
+		defer func() { <-w.activation.slot }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	_, bindings, err := w.bindingsWhere(ctx, id, func(a allowFile, id string) bool { return a.admits(id) })
+	if err != nil {
+		return err
+	}
+	for _, b := range bindings {
+		err = w.RemovalHost.Reopen(ctx, b)
+		if w.LockEvent != nil {
+			w.LockEvent(b.username, false, err == nil)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func listenerUnits(name string) []string {

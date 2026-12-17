@@ -496,3 +496,100 @@ func TestRevocationStopAsRoot(t *testing.T) {
 		}
 	}
 }
+
+func locked(w Writer) []string { return w.RemovalHost.(*fakeRemoval).taken() }
+
+// A withdrawal also closes the person out of the host (account expired,
+// lingering off, user manager and processes ended) unless the administrator
+// kept the account; an admission undoes it. Neither touches anyone else,
+// and a never-bound withdrawal has nothing to lock.
+func TestWithdrawalLocksAccountAndAdmissionUnlocksIt(t *testing.T) {
+	w, _ := runtimeWriter(t, true)
+	accessRow(t, admit(w, "50", "Newcomer", "42"))
+	if handle(w, "ensure", "50", "Newcomer").Route == nil {
+		t.Fatal("ensure")
+	}
+	locked(w)
+	if row := accessRow(t, withdraw(w, "50", "42")); row.State != StateWithdrawn {
+		t.Fatal(row)
+	}
+	if got := locked(w); !reflect.DeepEqual(got, []string{"close:newcomer"}) {
+		t.Fatalf("withdrawal: %v", got)
+	}
+	// The repeat closes out again: it is what finishes a lock that failed.
+	accessRow(t, withdraw(w, "50", "42"))
+	if got := locked(w); !reflect.DeepEqual(got, []string{"close:newcomer"}) {
+		t.Fatalf("repeat: %v", got)
+	}
+	if row := accessRow(t, admit(w, "50", "Newcomer", "42")); row.State != StateJoined {
+		t.Fatal(row)
+	}
+	if got := locked(w); !reflect.DeepEqual(got, []string{"reopen:newcomer"}) {
+		t.Fatalf("admission: %v", got)
+	}
+	// A never-bound id has nothing on the host.
+	accessRow(t, admit(w, "51", "passer", "42"))
+	locked(w)
+	if row := accessRow(t, withdraw(w, "51", "42")); row.State != StateRemoved || len(locked(w)) != 0 {
+		t.Fatal("a never-bound withdrawal reached the host")
+	}
+}
+
+func TestWithdrawalKeepingTheAccountLeavesItAlone(t *testing.T) {
+	w, _ := runtimeWriter(t, true)
+	accessRow(t, admit(w, "50", "Newcomer", "42"))
+	handle(w, "ensure", "50", "Newcomer")
+	locked(w)
+	r := w.Handle(context.Background(), Request{Version: 1, Operation: "withdraw", Provider: "github", ID: "50", Actor: "42", KeepAccount: true})
+	if row := accessRow(t, r); row.State != StateWithdrawn || len(locked(w)) != 0 {
+		t.Fatal("kept account was closed out", row)
+	}
+}
+
+// A lock that fails leaves the withdrawal committed and reports it
+// unavailable, so the gateway keeps its deny; the repeat finishes the lock.
+func TestWithdrawalFailedLockIsUncertainAndRepeats(t *testing.T) {
+	w, _ := runtimeWriter(t, true)
+	accessRow(t, admit(w, "50", "Newcomer", "42"))
+	handle(w, "ensure", "50", "Newcomer")
+	locked(w)
+	f := w.RemovalHost.(*fakeRemoval)
+	f.fail["close"] = 1
+	if r := withdraw(w, "50", "42"); r.Failure != StateUnavailable {
+		t.Fatal("failed lock reported as done", r)
+	}
+	if a := allowState(t, w.Dir); len(a.Runtime) != 1 || a.Runtime[0].State != "withdrawn" {
+		t.Fatalf("withdrawal not committed before the lock: %+v", a)
+	}
+	if row := accessRow(t, withdraw(w, "50", "42")); row.State != StateWithdrawn {
+		t.Fatal(row)
+	}
+	if got := locked(w); len(got) != 2 {
+		t.Fatalf("calls: %v", got)
+	}
+	// An admission whose unlock fails is unavailable too, and repeats.
+	f.fail["reopen"] = 1
+	if r := admit(w, "50", "Newcomer", "42"); r.Failure != StateUnavailable {
+		t.Fatal("failed unlock reported as done", r)
+	}
+	if row := accessRow(t, admit(w, "50", "Newcomer", "42")); row.State != StateJoined {
+		t.Fatal(row)
+	}
+}
+
+// keep_account belongs to withdraw alone.
+func TestKeepAccountOnlyOnWithdraw(t *testing.T) {
+	for _, body := range []string{
+		`{"version":1,"operation":"admit","provider":"github","id":"50","login_hint":"a","actor":"42","keep_account":true}`,
+		`{"version":1,"operation":"access_read","provider":"github","id":"50","keep_account":true}`,
+		`{"version":1,"operation":"ensure","provider":"github","id":"50","candidate":"a","keep_account":true}`,
+		`{"version":1,"operation":"removal_schedule","provider":"github","id":"50","login_hint":"a","actor":"42","when":"now","keep_account":true}`,
+	} {
+		if _, err := ParseRequest([]byte(body)); err == nil {
+			t.Errorf("accepted %s", body)
+		}
+	}
+	if r, err := ParseRequest([]byte(`{"version":1,"operation":"withdraw","provider":"github","id":"50","actor":"42","keep_account":true}`)); err != nil || !r.KeepAccount {
+		t.Fatal(r, err)
+	}
+}

@@ -138,6 +138,17 @@ func ServeBroker(ctx context.Context) error {
 			log.Warn("broker_withdrawal_stop", "outcome", "rejected", "reason", "units_running", "user", user)
 		}
 	}
+	writer.LockEvent = func(user string, locked, ok bool) {
+		op := "account_unlocked"
+		if locked {
+			op = "account_locked"
+		}
+		if ok {
+			log.Info("broker_withdrawal_account", "outcome", op, "user", user)
+		} else {
+			log.Warn("broker_withdrawal_account", "outcome", "rejected", "reason", op+"_failed", "user", user)
+		}
+	}
 	// Replacing or removing an application every person's sign-in uses is
 	// logged with who asked; the values never are.
 	writer.IntegrationEvent = func(operation, provider, actor string) {

@@ -141,7 +141,7 @@ var helpSpecs = []helpSpec{
 	{"admin access list", "List who may sign in: site.json (operator), runtime (site_admin) and GitHub team admissions with state, actor and time, the listed teams, administrators, unconfirmed withdrawals and scheduled removals (--state removing)", "admin access list --state joined --json", []string{"--state"}},
 	{"admin access lookup", "Resolve a GitHub login to its numeric id through GitHub's public users API; organisations and bots are refused", "admin access lookup --login octocat --json", []string{"--login"}},
 	{"admin access add", "Admit a GitHub id at runtime, or restore a withdrawn one to the same Unix account; refused while site.json identities.runtime_admission is false", "admin access add --github-id 583231 --dry-run --json", []string{"--github-id", "--dry-run"}},
-	{"admin access remove", "Withdraw a runtime-admitted id's web access; its Unix account, files, SSH and processes stay; site.json admissions are refused", "admin access remove --github-id 583231 --dry-run --json", []string{"--github-id", "--dry-run"}},
+	{"admin access remove", "Withdraw a runtime-admitted id's web access and stop its daemon; its iron token stops working, and its Unix account is locked (SSH, cron, user manager, lingering and processes end) unless --keep-account; files stay and a restore undoes all of it; site.json admissions are refused", "admin access remove --github-id 583231 --dry-run --json", []string{"--github-id", "--keep-account", "--dry-run"}},
 	{"admin access remove-person", "Remove a person for good: sign them out, disconnect their services and close them out of the host now, then delete their home, files and Unix account after 14 days, or at once with --now; --login must name the id; nothing is handed to anyone; site.json people and administrators are refused", "admin access remove-person --github-id 583231 --login octocat --dry-run --json", []string{"--github-id", "--login", "--now", "--dry-run"}},
 	{"admin access cancel-removal", "Cancel a person's removal before their data is deleted; access stays withdrawn (restore it with admin access add) and disconnected services stay disconnected", "admin access cancel-removal --github-id 583231 --dry-run --json", []string{"--github-id", "--dry-run"}},
 	{"admin integrations list", "List the Google, Microsoft and Dropbox app credentials in integrations.json: client id, whether daemons use it, and who set it when; secrets are never shown", "admin integrations list --json", nil},
@@ -445,10 +445,13 @@ func helpFlag(name string) map[string]any {
 	v := map[string]any{"long": name, "description": name, "default": nil, "env": nil, "possible_values": []string{}, "deprecated": false, "takes_value": true}
 	// Value-taking options are the default; these are the parser's switches.
 	switch name {
-	case "--json", "--verbose", "--help", "--version", "--dry-run", "--expect-download", "--force", "--finished-only", "--current", "--all", "--on", "--off", "--clear", "--now", "--approve-maintenance", "--approve-interruption", "--approve-disruption", "--immediate", "--deletion", "--checkout", "--merged-only", "--interrupted-only", "--empty-only", "--held":
+	case "--json", "--verbose", "--help", "--version", "--dry-run", "--expect-download", "--force", "--finished-only", "--current", "--all", "--on", "--off", "--clear", "--now", "--keep-account", "--approve-maintenance", "--approve-interruption", "--approve-disruption", "--immediate", "--deletion", "--checkout", "--merged-only", "--interrupted-only", "--empty-only", "--held":
 		v["takes_value"] = false
 	}
 	switch name {
+	case "--keep-account":
+		v["description"] = "Withdraw web access without locking the Unix account: SSH, cron, the user manager and lingering stay as they are"
+		v["default"] = false
 	case "--on", "--off":
 		v["description"] = "Enable or disable the named experimental feature; exactly one of --on and --off is required"
 		v["default"] = false

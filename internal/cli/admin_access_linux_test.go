@@ -67,7 +67,7 @@ func (b *accessTestBroker) Admit(_ context.Context, id, _, _ string) (gateway.Ac
 	b.runtime[id] = "admitted"
 	return b.row(id)[0], nil
 }
-func (b *accessTestBroker) Withdraw(_ context.Context, id, _ string) (gateway.AccessRow, error) {
+func (b *accessTestBroker) Withdraw(_ context.Context, id, _ string, _ bool) (gateway.AccessRow, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.operator[id] {

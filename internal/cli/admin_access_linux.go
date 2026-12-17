@@ -152,8 +152,25 @@ func githubIDFlag(args []string, shape string) (string, bool, error) {
 	return id, dry, nil
 }
 
+// keepAccountFlag takes admin access remove's --keep-account out of args.
+func keepAccountFlag(args []string) ([]string, bool, error) {
+	rest, keep := []string{}, false
+	for _, arg := range args {
+		switch arg {
+		case "--keep-account":
+			if keep {
+				return nil, false, usage("--keep-account given twice")
+			}
+			keep = true
+		default:
+			rest = append(rest, arg)
+		}
+	}
+	return rest, keep, nil
+}
+
 func adminAccessCommand(args []string) (any, error) {
-	const shape = "expected admin access list [--state allowed|joined|withdrawn|left|unconfirmed|removing], admin access lookup --login <github-login>, admin access add --github-id <id> [--dry-run], admin access remove --github-id <id> [--dry-run], admin access remove-person --github-id <id> --login <github-login> [--now] [--dry-run] or admin access cancel-removal --github-id <id> [--dry-run]"
+	const shape = "expected admin access list [--state allowed|joined|withdrawn|left|unconfirmed|removing], admin access lookup --login <github-login>, admin access add --github-id <id> [--dry-run], admin access remove --github-id <id> [--keep-account] [--dry-run], admin access remove-person --github-id <id> --login <github-login> [--now] [--dry-run] or admin access cancel-removal --github-id <id> [--dry-run]"
 	if len(args) == 0 {
 		return nil, usage(shape)
 	}
@@ -199,7 +216,18 @@ func adminAccessCommand(args []string) (any, error) {
 		}
 		return envelope(user), nil
 	case "add", "remove":
-		id, dry, e := githubIDFlag(args[1:], "expected admin access "+args[0]+" --github-id <id> [--dry-run]")
+		rest, keep := args[1:], false
+		if args[0] == "remove" {
+			var e error
+			if rest, keep, e = keepAccountFlag(args[1:]); e != nil {
+				return nil, e
+			}
+		}
+		shapeOne := "expected admin access " + args[0] + " --github-id <id> [--dry-run]"
+		if args[0] == "remove" {
+			shapeOne = "expected admin access remove --github-id <id> [--keep-account] [--dry-run]"
+		}
+		id, dry, e := githubIDFlag(rest, shapeOne)
 		if e != nil {
 			return nil, e
 		}
@@ -217,14 +245,18 @@ func adminAccessCommand(args []string) (any, error) {
 			return nil, c
 		}
 		if dry {
-			return accessDryRun(args[0], id, v, current)
+			return accessDryRun(args[0], id, v, current, keep)
 		}
 		operation := "access_add"
+		input := map[string]any{"subject": id}
 		if args[0] == "remove" {
 			operation = "access_remove"
+			if keep {
+				input["keep_account"] = true
+			}
 		}
 		var row controlAccessEntry
-		if e = adminOperation(operation, map[string]any{"subject": id}, &row); e != nil {
+		if e = adminOperation(operation, input, &row); e != nil {
 			return nil, e
 		}
 		if row.ID != id {
@@ -327,7 +359,7 @@ func adminRemovalCommand(args []string) (any, error) {
 // accessDryRun reports what add or remove would do from the current list.
 // The gateway rereads everything at commit; only the broker's reply is the
 // outcome.
-func accessDryRun(verb, id string, v controlAccess, current *controlAccessEntry) (any, error) {
+func accessDryRun(verb, id string, v controlAccess, current *controlAccessEntry, keep bool) (any, error) {
 	effects := map[string]any{"current": current, "runtime_admission": v.RuntimeAdmission}
 	unknown := []string{"broker_state_at_commit"}
 	if verb == "add" {
@@ -372,8 +404,12 @@ func accessDryRun(verb, id string, v controlAccess, current *controlAccessEntry)
 		case current.State == "withdrawn":
 			effects["effect"] = "already withdrawn"
 		case current.Username != "":
-			effects["effect"] = "withdraw web access; the Unix account " + current.Username + ", its files, SSH and processes stay"
 			effects["ends_sessions"] = "every browser session, terminal and editor of this person ends"
+			if keep {
+				effects["effect"] = "withdraw web access and stop the daemon; the Unix account " + current.Username + " stays usable (SSH, cron, user manager, lingering) and its files stay"
+			} else {
+				effects["effect"] = "withdraw web access, stop the daemon, lock the Unix account " + current.Username + " (SSH key logins refused), end its user manager, lingering and processes; its files stay and a restore unlocks it"
+			}
 		default:
 			effects["effect"] = "remove the never-used admission; nothing remains"
 		}

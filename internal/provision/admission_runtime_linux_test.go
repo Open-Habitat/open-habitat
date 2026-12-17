@@ -42,6 +42,7 @@ func allowState(t *testing.T, dir string) allowFile {
 func runtimeWriter(t *testing.T, on bool) (Writer, *fakeHost) {
 	t.Helper()
 	w, h := writerFixture(t)
+	w.RemovalHost = &fakeRemoval{host: h, fail: map[string]int{}}
 	w.Now = func() time.Time { return time.Date(2026, 10, 24, 9, 30, 0, 0, time.UTC) }
 	put(t, w.Dir, "allowlist.json", fmt.Sprintf(`{"version":1,"epoch":4,"ids":[{"id":"42"}],"runtime_admission":%t}`, on))
 	return w, h

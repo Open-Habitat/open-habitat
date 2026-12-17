@@ -111,8 +111,10 @@ func (e *LinuxHostExecutor) CloseOut(ctx context.Context, i ExecutorIdentity) er
 	return ctx.Err()
 }
 
-// Reopen unexpires the account. It is the cancel's only host step: access
-// stays withdrawn, and lingering returns with the next admitted sign-in.
+// Reopen unexpires an account CloseOut expired, as a cancelled removal or an
+// admission after a locking withdrawal does. Access stays as it was, and
+// lingering returns with the next admitted sign-in. An expiry CloseOut did
+// not set (an operator's own) is left alone.
 func (e *LinuxHostExecutor) Reopen(ctx context.Context, i ExecutorIdentity) error {
 	if ctx == nil || ctx.Err() != nil || !e.removalIdentity(i) {
 		return ErrInvalid
@@ -121,7 +123,10 @@ func (e *LinuxHostExecutor) Reopen(ctx context.Context, i ExecutorIdentity) erro
 	if err != nil || !present {
 		return ErrInvalid
 	}
-	if x, err := e.expiry(ctx, i); err == nil && x == "" {
+	// Only a positively observed 1, which CloseOut sets, is lifted.
+	if x, err := e.expiry(ctx, i); err != nil {
+		return ErrInvalid
+	} else if x != "1" {
 		return nil
 	}
 	if _, err := e.command(ctx, usermod, "--expiredate", "", "--", i.username); err != nil {

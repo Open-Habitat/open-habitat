@@ -84,7 +84,7 @@ func validGrantSecret(s string) bool {
 
 func parseGrantRequest(raw map[string]json.RawMessage, r Request) (Request, error) {
 	present := func(k string) bool { _, ok := raw[k]; return ok }
-	for _, k := range []string{"limit_bytes", "login_hint", "actor", "fields", "slug", "teams", "live_limit", "when"} {
+	for _, k := range []string{"limit_bytes", "login_hint", "actor", "fields", "slug", "teams", "live_limit", "when", "keep_account"} {
 		if present(k) {
 			return Request{}, ErrInvalid
 		}

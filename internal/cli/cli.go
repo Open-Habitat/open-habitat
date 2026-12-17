@@ -933,8 +933,8 @@ func (b gatewayBroker) AccessRead(ctx context.Context, id string) (gateway.Acces
 func (b gatewayBroker) Admit(ctx context.Context, id, loginHint, actor string) (gateway.AccessRow, error) {
 	return accessWrite(b.brokerAccess(ctx, provision.Request{Version: 1, Operation: "admit", Provider: provision.ProviderOf(id), ID: id, LoginHint: loginHint, Actor: actor}))
 }
-func (b gatewayBroker) Withdraw(ctx context.Context, id, actor string) (gateway.AccessRow, error) {
-	return accessWrite(b.brokerAccess(ctx, provision.Request{Version: 1, Operation: "withdraw", Provider: provision.ProviderOf(id), ID: id, Actor: actor}))
+func (b gatewayBroker) Withdraw(ctx context.Context, id, actor string, keepAccount bool) (gateway.AccessRow, error) {
+	return accessWrite(b.brokerAccess(ctx, provision.Request{Version: 1, Operation: "withdraw", Provider: provision.ProviderOf(id), ID: id, Actor: actor, KeepAccount: keepAccount}))
 }
 
 // Removal operations (ADR 0037). As with admission, only the broker's fixed
