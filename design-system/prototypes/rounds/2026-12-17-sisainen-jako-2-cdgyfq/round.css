@@ -1,0 +1,556 @@
+/* Review frame: the lab bar on top, the production app shell below it, the
+   picker at the bottom. The production shell is fixed to the viewport; here
+   it is placed under the lab bar and above the picker. Everything after the
+   frame is this round's own level control, response and fake view content
+   on the production tokens. */
+html,
+body {
+  margin: 0;
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+}
+.lab {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s1) var(--ah-s4);
+  padding: var(--ah-s2) var(--ah-s4);
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line);
+  font: var(--ah-size-meta) / 1.4 var(--ah-font);
+  color: var(--ah-ink-2);
+}
+.lab-axis {
+  margin: 0;
+  flex: 1 1 420px;
+}
+.lab-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  min-width: 0;
+  max-width: 100%;
+  scrollbar-width: thin;
+}
+.lab-sep {
+  flex: none;
+  width: 1px;
+  background: var(--ah-line);
+  margin: 4px;
+}
+.lab button {
+  flex: none;
+  border: 1px solid var(--ah-line-strong);
+  padding: 4px 8px;
+  min-height: 30px;
+  border-radius: var(--ah-r-md);
+  background: var(--ah-bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lab button[aria-pressed="true"] {
+  background: var(--ah-accent-soft);
+  border-color: var(--ah-accent);
+}
+.proto-picker-item {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .lab-axis {
+    display: none;
+  }
+}
+
+/* The shell's fixed frame, moved under the lab bar and above the picker. */
+.ts-app {
+  position: relative;
+  height: calc(100dvh - var(--lab-h, 60px) - 72px);
+}
+.ts-app .ah-app-shell:has(.ah-rail) {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+
+/* "Osoitin kortilla": the card's icon row as under the pointer. */
+.ts-app[data-hover] .ah-offer > .ah-offer-acts {
+  opacity: 1;
+  visibility: visible;
+}
+.ts-app[data-hover] .ah-offer > .ah-offer-chev {
+  visibility: hidden;
+}
+
+/* ---------- The level on the card and in the header ---------- */
+.ts-acts {
+  display: inline-flex;
+  align-items: center;
+}
+/* The production lock/globe gives way to the level; the card's facts get
+   the round's own glyph or words at their end. */
+.ts-offer .ah-offer-body > .ah-offer-facts > .ah-offer-seen:not(.ts-seen) {
+  display: none;
+}
+.ts-seen {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.ts-seen[data-level="named"],
+.ts-seen[data-level="server"] {
+  color: var(--ah-accent);
+}
+.ts-seen-n {
+  font-size: var(--ah-size-meta);
+  font-variant-numeric: tabular-nums;
+}
+.ts-own-facts {
+  display: inline-flex;
+  align-items: center;
+}
+/* Riff 2: the level in words, a quiet button like the publication's date. */
+.ts-offer .ts-own-facts,
+.ts-offer .ts-own-facts *,
+.ah-offer .ts-acts,
+.ah-offer .ts-acts * {
+  pointer-events: auto;
+}
+.ts-level-words {
+  gap: 4px;
+  max-width: 100%;
+  min-height: 24px;
+  padding-inline: 4px;
+  margin-block: -3px;
+}
+.ts-level-words[data-level="named"],
+.ts-level-words[data-level="server"] {
+  color: var(--ah-accent);
+}
+.ts-level-words-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-head-people {
+  color: var(--ah-ink-2);
+}
+.ts-card-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--ah-s3);
+  margin-top: var(--ah-s1);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.ts-card-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ts-card-person .ah-mp-avatar {
+  width: 18px;
+  height: 18px;
+  font-size: 9px;
+}
+.ts-card-person[data-tone="ok"] b,
+.ts-st[data-tone="ok"] {
+  color: var(--ah-success, var(--ah-accent));
+}
+.ts-card-person[data-tone="warn"] b,
+.ts-st[data-tone="warn"] {
+  color: var(--ah-warning, var(--ah-ink));
+}
+.ts-card-person[data-tone="gone"] {
+  text-decoration: line-through;
+  color: var(--ah-muted);
+}
+
+/* ---------- The level popover (riffs 1, 2) ---------- */
+.ts-pop {
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(560px, calc(100dvh - 32px));
+  overflow: auto;
+}
+.ts-pop-body {
+  display: grid;
+  gap: var(--ah-s2);
+  padding: var(--ah-s2);
+  outline: none;
+}
+.ts-pop-body .ah-view-offer-durations-head {
+  margin: var(--ah-s1) var(--ah-s2) 0;
+}
+.ts-levels {
+  display: grid;
+  gap: 2px;
+}
+.ts-level {
+  display: grid;
+  grid-template-columns: 16px 18px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ah-s2);
+  padding: var(--ah-s2);
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ts-level:hover:not(:disabled) {
+  background: var(--ah-hover, var(--ah-accent-soft));
+}
+.ts-level[aria-checked="true"] {
+  background: var(--ah-accent-soft);
+}
+.ts-level:disabled {
+  cursor: default;
+  color: var(--ah-muted);
+}
+.ts-level > svg {
+  margin-top: 2px;
+}
+.ts-level-text {
+  display: grid;
+  gap: 1px;
+}
+.ts-level-text > span {
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.ts-level:disabled .ts-level-text > span {
+  color: var(--ah-muted);
+}
+.ts-who {
+  display: grid;
+  gap: var(--ah-s1);
+  justify-items: start;
+}
+.ts-who-list {
+  margin: 0;
+  width: 100%;
+  padding-inline: var(--ah-s2);
+}
+.ts-who-list > li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.ts-who-list > li[data-gone] {
+  opacity: 0.6;
+}
+.ts-who-list > li[data-gone] strong {
+  text-decoration: line-through;
+}
+.ts-who-x {
+  grid-column: 3;
+  grid-row: 1;
+}
+.ts-st {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.ts-st svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  align-self: center;
+}
+.ts-frozen {
+  display: flex;
+  gap: var(--ah-s2);
+  margin: 0;
+  padding: var(--ah-s2);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+  border-top: 1px solid var(--ah-line);
+}
+.ts-frozen svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* ---------- Picking people (the Kutsu dialog) ---------- */
+.ts-people .ah-mp-list > li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.ts-people .ah-mp-list .ah-mp-row-actions {
+  grid-column: 3;
+  grid-row: 1;
+}
+.ts-people .ah-mp-list > li:has(.ts-tick) {
+  grid-template-columns: auto auto minmax(0, 1fr);
+}
+.ts-tick .ah-checkbox {
+  gap: 0;
+}
+.ts-search {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+  font: inherit;
+}
+
+/* ---------- Riff 3: the share sheet under the panel header ---------- */
+.ts-share-btn {
+  gap: 4px;
+}
+.ts-share-btn[data-level="named"],
+.ts-share-btn[data-level="server"] {
+  color: var(--ah-accent);
+}
+.ts-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-s2);
+  padding: var(--ah-s3) var(--ah-s4) var(--ah-s4);
+  border-bottom: 1px solid var(--ah-line);
+  background: var(--ah-surface);
+  max-height: 55%;
+  overflow: auto;
+}
+.ts-sheet > * {
+  flex: none;
+}
+.ts-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ts-seg {
+  overflow-x: auto;
+}
+.ts-sheet-desc {
+  margin: 0;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.ts-sheet .ts-who-list {
+  padding: 0;
+}
+.ts-sheet-add {
+  margin: 0;
+}
+.ts-sheet-add > li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.ts-sheet-add .ah-mp-row-actions {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+/* ---------- The view content (the owner's frozen HTML) ---------- */
+.ts-frame {
+  overflow: auto;
+  background: var(--ah-bg);
+}
+.ts-report {
+  max-width: 640px;
+  padding: var(--ah-s5);
+  font: var(--ah-size-body) / 1.55 var(--ah-font);
+}
+.ts-report h3 {
+  margin: 0 0 var(--ah-s3);
+  font-size: 1.4em;
+}
+.ts-report-k {
+  margin: 0;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.ts-report-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s3);
+  margin-bottom: var(--ah-s4);
+}
+.ts-report-stats span {
+  padding: var(--ah-s2) var(--ah-s3);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+}
+.ts-report-stats b {
+  display: block;
+  font-size: 1.3em;
+}
+.ts-report-bars {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--ah-s4);
+  display: grid;
+  gap: var(--ah-s2);
+}
+.ts-report-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 12em) minmax(0, 1fr) 2em;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+.ts-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--ah-line);
+}
+.ts-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--ah-accent);
+}
+.ts-files {
+  list-style: none;
+  margin: 0;
+  padding: var(--ah-s4);
+  display: grid;
+  gap: var(--ah-s2);
+}
+.ts-files li {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+
+/* ---------- Notice in the owner's conversation ---------- */
+.ts-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s1) var(--ah-s3);
+}
+.ts-notice .ah-mp-line {
+  margin: 0;
+}
+.ts-notice-done {
+  font-size: var(--ah-size-meta);
+  color: var(--ah-muted);
+}
+
+/* ---------- The recipient ---------- */
+.ts-from,
+.ts-from-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+.ts-from .ah-mp-avatar,
+.ts-from-inline .ah-mp-avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+.ts-from-inline .ah-mp-avatar {
+  width: 16px;
+  height: 16px;
+  font-size: 8px;
+}
+.sh-state.ts-state[data-state="shared"] {
+  color: var(--ah-accent);
+}
+.sh-row[data-fresh] strong::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-start: 6px;
+  border-radius: 50%;
+  background: var(--ah-accent);
+  vertical-align: middle;
+}
+.ts-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+.ts-preview {
+  margin-top: var(--ah-s4);
+  max-height: 260px;
+  overflow: hidden;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.ts-preview .ts-report {
+  transform: scale(0.8);
+  transform-origin: top left;
+}
+.ts-respond {
+  display: grid;
+  gap: var(--ah-s2);
+}
+.ts-respond-choice,
+.ts-head-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2);
+}
+.ts-head-answers {
+  margin-inline-end: var(--ah-s2);
+}
+.ts-respond-note {
+  margin: 0;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.ts-respond-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ah-s2);
+}
+.ts-respond-btn {
+  gap: 4px;
+  margin-inline-end: var(--ah-s1);
+}
+.ts-answered {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2);
+  margin: var(--ah-s2) 0 0;
+  font-size: var(--ah-size-meta);
+}
+.ts-answered[data-tone="ok"] > svg {
+  color: var(--ah-success, var(--ah-accent));
+}
+.ts-head-strip {
+  padding: var(--ah-s3) var(--ah-s4);
+  border-bottom: 1px solid var(--ah-line);
+  background: var(--ah-surface);
+}
+.ts-head-strip .ts-respond-choice {
+  display: none;
+}
+.ts-head-strip .ts-answered {
+  margin: 0;
+}
+.ts-bar-foot {
+  display: grid;
+  gap: var(--ah-s2);
+  padding: var(--ah-s3) var(--ah-s4);
+  border-top: 1px solid var(--ah-line);
+  background: var(--ah-surface);
+}
+.ts-bar-ask {
+  margin: 0;
+}
+.ts-bar-foot .ts-answered {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .ts-head-answers .ah-control-label,
+  .ts-respond-btn {
+    font-size: var(--ah-size-meta);
+  }
+  .ts-report {
+    padding: var(--ah-s3);
+  }
+}
