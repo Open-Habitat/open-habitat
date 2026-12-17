@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"io"
 	"net"
 	"net/http"
 	"strings"
@@ -30,13 +31,9 @@ func TestPublicServerCutsOffSlowHeaders(t *testing.T) {
 	defer c.Close()
 	c.Write([]byte("GET / HTTP/1.1\r\nHost: x\r\n"))
 	c.SetReadDeadline(time.Now().Add(3 * time.Second))
-	if _, err := bufio.NewReader(c).ReadString('\n'); err == nil {
-		// A 408 reply is acceptable, but the connection must then close.
-		if _, err := bufio.NewReader(c).ReadByte(); err == nil {
-			t.Fatal("connection stayed open")
-		}
-	} else if ne, ok := err.(net.Error); ok && ne.Timeout() {
-		t.Fatal("slow header connection was not cut off")
+	// Any reply (e.g. 408) is fine; the server must then close the connection.
+	if _, err := io.Copy(io.Discard, c); err != nil {
+		t.Fatalf("slow header connection was not cut off: %v", err)
 	}
 }
 
