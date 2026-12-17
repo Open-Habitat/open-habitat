@@ -612,6 +612,12 @@ func (e *LinuxHostExecutor) RemoveArtifacts(ctx context.Context, i ExecutorIdent
 	if removeSocketDir(i.username) != nil {
 		return removalHold(RemovalStepFailed)
 	}
+	// The daemon unit recreates its /var/tmp directory whenever it starts,
+	// so delete it again now that the listeners are stopped and nothing can
+	// start it; the earlier deletion may have preceded a long home removal.
+	if err := removeAgentTempAt(ctx, agentTempBase, i); err != nil {
+		return err
+	}
 	if e.removeCompanion(ctx, i) != nil {
 		return removalHold(RemovalStepFailed)
 	}
