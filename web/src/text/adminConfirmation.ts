@@ -35,6 +35,9 @@ const fi = {
   replayFailed: "Muutosta ei tehty.",
   replayFailedDetail:
     "Palvelin ei hyväksynyt muutosta. Avaa se uudelleen, niin näet syyn.",
+  replayUncertain: "Muutoksen tulos ei varmistunut.",
+  replayUncertainDetail:
+    "Muutos voi olla tehty kokonaan tai osittain. Sivu luetaan uudelleen, niin näet tilanteen ennen kuin yrität uudestaan.",
   change: "Ylläpidon muutos",
   changes: {
     "/api/v1/server/administration": "Palvelimen asetuksen muutos",
@@ -105,6 +108,9 @@ export const adminConfirmationText = catalog(
     replayFailed: "The change was not made.",
     replayFailedDetail:
       "The server did not accept the change. Open it again to see why.",
+    replayUncertain: "The result of the change is not certain.",
+    replayUncertainDetail:
+      "The change may have been made in full or in part. The page is read again so you can see where things stand before trying again.",
     change: "Administrator change",
     changes: {
       "/api/v1/server/administration": "Server setting change",

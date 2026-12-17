@@ -314,12 +314,14 @@ function ReturnedChange({
   const t = useText(adminConfirmationText);
   const change = useChangeName(write.purpose);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // Once the write has left, it is not offered again: a 4xx refused it,
+  // anything else (a 5xx, a lost reply) may have changed part of it, and
+  // the page read again is what says.
+  const [failed, setFailed] = useState<"" | "refused" | "uncertain">("");
   const resumable =
     write.body !== undefined && write.command in mutationClasses;
   const make = () => {
     setBusy(true);
-    setFailed(false);
     void mutationFetch(write.command as MutationCommand, write.url, {
       method:
         write.method === "PUT"
@@ -341,11 +343,15 @@ function ReturnedChange({
           window.location.reload();
           return;
         }
-        setFailed(true);
+        setFailed(
+          response.status >= 400 && response.status < 500
+            ? "refused"
+            : "uncertain",
+        );
         setBusy(false);
       })
       .catch(() => {
-        setFailed(true);
+        setFailed("uncertain");
         setBusy(false);
       });
   };
@@ -373,15 +379,18 @@ function ReturnedChange({
           {resumable ? null : <p>{t.reopen}</p>}
           {failed ? (
             <Callout
-              tone="danger"
-              title={t.replayFailed}
+              tone={failed === "refused" ? "danger" : "warning"}
+              title={failed === "refused" ? t.replayFailed : t.replayUncertain}
               data-testid="confirm-replay-failed"
+              data-state={failed}
             >
-              {t.replayFailedDetail}
+              {failed === "refused"
+                ? t.replayFailedDetail
+                : t.replayUncertainDetail}
             </Callout>
           ) : null}
           <div className="ah-dialog-actions">
-            {resumable ? (
+            {resumable && !failed ? (
               <>
                 <ControlButton
                   data-testid="confirm-cancel"
@@ -406,7 +415,7 @@ function ReturnedChange({
                 data-testid="confirm-done"
                 size="page"
                 variant="primary"
-                onPress={onClose}
+                onPress={() => (failed ? window.location.reload() : onClose())}
               >
                 {t.done}
               </ControlButton>
