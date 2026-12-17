@@ -4,7 +4,7 @@
 import { mark, esc } from '../../engine/kit.mjs';
 
 const REPO = 'https://github.com/Open-Habitat/open-habitat';
-const GUIDE = 'https://raw.githubusercontent.com/Open-Habitat/open-habitat/main/docs/operations.md';
+const GUIDE = 'https://github.com/Open-Habitat/open-habitat/releases/download/vX.Y.Z/operations.md';
 
 export default {
   id: 'install',
@@ -15,7 +15,7 @@ export default {
   <p>One person who looks after an ordinary Linux server installs Open Habitat, by handing the operator guide to their coding agent. Then everyone signs in from a browser, and every program added to the server is there for all their agents.</p>
   <div class="in-ask">
     <p class="in-ask-h">Ask your coding agent</p>
-    <p class="in-ask-q">Install Open Habitat on my server. Follow this guide: <code>${esc(GUIDE)}</code></p>
+    <p class="in-ask-q">Install Open Habitat on my server. Use the guide for the tag we choose: <code>${esc(GUIDE)}</code></p>
     <p class="in-ask-n">It asks for what only you can supply and shows each plan before it changes anything.</p>
   </div>
   <ul class="in-need" aria-label="What you bring">

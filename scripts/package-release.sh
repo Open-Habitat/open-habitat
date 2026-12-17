@@ -7,6 +7,7 @@ version= target= web_dir= output= iron_build=
 while (($#)); do case "$1" in --version) version=$2;shift 2;;--target) target=$2;shift 2;;--web-dir) web_dir=$2;shift 2;;--output) output=$2;shift 2;;--iron-build) iron_build=$2;shift 2;;*) echo "error: unknown argument $1" >&2;exit 1;;esac;done
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "error: invalid --version '$version'" >&2;exit 1; }
 case $target in linux-amd64) goarch=amd64;; linux-arm64) goarch=arm64;; *) echo "error: unsupported --target '$target'; expected linux-amd64 or linux-arm64" >&2;exit 1;; esac
+[[ -s $repo/docs/operations.md ]] || { echo 'error: missing or empty docs/operations.md' >&2; exit 1; }
 [[ -f $web_dir/index.html ]] || { echo "error: --web-dir '$web_dir' is not a Vite build" >&2;exit 1; }
 if grep -R -E 'Synthetic-lab-fixture|Deterministinen testi: daemon' "$web_dir" >/dev/null;then echo "error: test fixture content found in --web-dir '$web_dir'" >&2;exit 1;fi
 # iron-proxy comes from a build-iron-runtime.sh output (scripts/iron-build.sh
@@ -64,4 +65,5 @@ chmod 0755 "$root/bin/open-habitat" "$root/bin/runtime-release" "$root/bin/open-
 chmod 0644 "$root/MANIFEST.sha256"
 archive="$output/$name.tar.gz"; tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -C "$stage" -cf - "$name" | gzip -n > "$archive"
 (cd "$output"; sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
+install -m 0644 "$repo/docs/operations.md" "$output/operations.md"
 printf '%s\n' "$archive"

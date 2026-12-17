@@ -15,8 +15,9 @@ histories.
 - [Security model](/docs/security/): what separates people, and what does not.
 - [Goal and user journeys](/docs/product/): what people should be able to do.
   This is the repository's `docs/product.md`, shown as it is.
-- [Install and operate](/docs/operations/): the full operator guide for your
-  own server, the repository's `docs/operations.md`.
+- [Install and operate (development preview)](/docs/operations/): browse the
+  guide here, but use `operations.md` from the exact release you install or
+  upgrade to.
 
 The current release line is 0.1, an early pre-release published on
 [GitHub Releases](https://github.com/Open-Habitat/open-habitat/releases). Formats and interfaces may still change

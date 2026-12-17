@@ -5,8 +5,10 @@ Linux server. Each person works as a separate Unix user; native tools keep
 their files, credentials and conversation histories.
 
 - [Goal and user journeys](product.md): what people should be able to do.
-- [Install and operate](operations.md): prerequisites, installation, upgrades
-  and recovery for your own server.
+- [Install and operate (development preview)](operations.md): prerequisites,
+  installation, upgrades and recovery. For a real installation, pick the tag
+  on [GitHub Releases](https://github.com/Open-Habitat/open-habitat/releases)
+  and use the `operations.md` asset for that release.
 - [Decision records](decisions/index.md): architectural choices awaiting
   implementation or review.
 - [Interface design](../design-system/design.md): the agreed visual direction.

@@ -43,6 +43,12 @@ iron_parent=${iron_cache:-$stage/iron}
 iron_build=$(./scripts/iron-build.sh "$iron_parent")
 archive=$(./scripts/package-release.sh --version "$version" --target "$target" --web-dir web/dist --output "$output" --iron-build "$iron_build")
 ./scripts/verify-release.sh --archive "$archive" --json >&2
+# The standalone asset must be the guide from the approved tree, not a stale
+# download or a guide from a different checkout.
+guide=$output/operations.md
+if [[ ! -f $guide || -L $guide || ! -s $guide ]] || ! git show "$source_commit:docs/operations.md" | cmp -s - "$guide"; then
+  echo 'error: operations.md missing or differs from the approved source' >&2; exit 1
+fi
 # The binary identity must name precisely the source the release operator approved.
 name=$(basename "$archive" .tar.gz)
 # Extract only the verified binary to private staging.

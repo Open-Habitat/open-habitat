@@ -320,6 +320,9 @@ fi
   ./scripts/package-release.sh --version 0.0.0-test --target linux-arm64 --web-dir web/dist --output dist/arm64-two --iron-build "$iron_build"
   cmp dist/arm64-one/open-habitat-0.0.0-test-linux-arm64.tar.gz dist/arm64-two/open-habitat-0.0.0-test-linux-arm64.tar.gz
   bash scripts/test-package-socket.sh dist/arm64-one/open-habitat-0.0.0-test-linux-arm64.tar.gz
+  for build in one two arm64-one arm64-two; do
+    cmp docs/operations.md "dist/$build/operations.md"
+  done
   echo "ci-local phase packaging: $((SECONDS-step))s"
 ) >"$tmp/packaging.log" 2>&1 & packaging_pid=$!
 # Browser and Go/contracts read the same built assets but write separate outputs.

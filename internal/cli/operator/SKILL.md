@@ -25,9 +25,12 @@ answers `--help` with its flags and examples, and
 `site/schema.json` with `site/example.json` in the product package define the
 site file; that detail is not repeated here. The longer operator guide, with
 step-by-step recoveries and the app registrations at Google, Microsoft and
-Dropbox, is `docs/operations.md` in the Open-Habitat/open-habitat repository
-on GitHub. Read it at the tag of this release (`v` and the version above),
-because the main branch can describe a newer release.
+Dropbox, is a release asset. Use
+`https://github.com/Open-Habitat/open-habitat/releases/download/vX.Y.Z/operations.md`,
+replacing `vX.Y.Z` with the full tag (`v` and the version above, or the
+approved destination tag for an upgrade). If an older release has no guide
+asset, read `docs/operations.md` at that tag. Do not follow instructions
+from the development branch for a released binary.
 
 ## How host maintenance works
 

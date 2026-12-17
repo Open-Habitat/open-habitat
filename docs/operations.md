@@ -2,13 +2,17 @@
 
 > **This guide is written for an AI agent to read.**
 >
-> **You do not need to read it yourself. Give your coding agent this link and
-> ask it to install Open Habitat on your server:**
+> Give your coding agent the guide from the release you want it to install.
+> For GitHub's latest stable release, use
+> [operations.md](https://github.com/Open-Habitat/open-habitat/releases/latest/download/operations.md).
+> GitHub's `latest` link excludes prereleases. To install a prerelease or a
+> specific version, choose the tag on [GitHub Releases](https://github.com/Open-Habitat/open-habitat/releases)
+> and download `https://github.com/Open-Habitat/open-habitat/releases/download/vX.Y.Z/operations.md`,
+> replacing `vX.Y.Z` with the full tag. If an older release has no guide asset,
+> read `docs/operations.md` at that release's tag, not on the development branch.
 >
-> **`https://raw.githubusercontent.com/Open-Habitat/open-habitat/main/docs/operations.md`**
->
-> If GitHub is hard to reach, give the agent a local copy of `docs/operations.md`
-> from a trusted checkout instead. See [Using a release mirror](#using-a-release-mirror).
+> If the server cannot reach GitHub, give the agent a local copy of the
+> selected release's guide. See [Using a release mirror](#using-a-release-mirror).
 >
 > The agent reads the guide, asks you for what only you can supply, and shows
 > you each plan before it changes the server.
@@ -26,6 +30,11 @@ Open Habitat is already installed, in which case this is an upgrade and
 [Named-release upgrade](#named-release-upgrade) applies instead. Then tell
 the person in plain words what the installation needs from them and in what
 order, before you begin.
+
+Before using this guide's commands, agree on the exact release tag with the
+administrator. If you got this guide through `latest`, from the website, or
+from an unversioned local copy, get the guide for the agreed tag first.
+For upgrades use the guide for the destination release.
 
 Only the person can supply these, so ask for them instead of guessing:
 
@@ -297,7 +306,7 @@ the connected machine).
 ```bash
 set -euo pipefail
 umask 077
-tag=v0.1.13  # replace with the approved tag
+tag=vX.Y.Z  # replace with the full approved tag
 arch=$(dpkg --print-architecture)
 profiles=(core integrations)
 asset_base=''             # mirror only: e.g. https://releases.example.org/habitat
@@ -423,9 +432,10 @@ The mirror only serves bytes. The release choice and the SHA-256 digests still
 come from GitHub, not the mirror; Open Habitat releases are unsigned. If you
 cannot get authentic release metadata on a connected machine, stop.
 
-1. On a machine with trusted HTTPS access to GitHub, get `docs/operations.md`
-   from a trusted checkout. Choose the exact tag, confirm any prerelease,
-   and find out the target's architecture and selected profiles. Run the block
+1. On a machine with trusted HTTPS access to GitHub, choose the exact tag
+   and confirm any prerelease. Download that release's `operations.md` asset
+   as described above, and find out the target's architecture and selected
+   profiles. Run the block
    above with those inputs, `stage_only=yes`, and both mirror settings empty.
    Use Bash with curl 8.4.0 or newer, `jq` and GNU coreutils. This mode does
    not need root or unpack or run the product. If the connected machine is
@@ -2271,8 +2281,11 @@ never sent elsewhere); fix `external_url` on the GitLab server.
 
 ### Slack app manifest
 
-Create and install an internal app from the [Slack app manifest](slack-app-manifest.json)
-using **Create from a manifest** in Slack's app dashboard. Keep the app
+Get `docs/slack-app-manifest.json` from the source tree of the release you
+are configuring:
+`https://github.com/Open-Habitat/open-habitat/blob/vX.Y.Z/docs/slack-app-manifest.json`
+(replace `vX.Y.Z` with that exact tag). In Slack's app dashboard, use
+**Create from a manifest** to create and install the internal app. Keep the app
 non-distributed, scoped to the intended workspace (not the Enterprise
 organization), and leave token rotation off. Slack's workspace approval and
 data-sharing policies still apply. This integration uses Slack Web API reads,

@@ -231,15 +231,17 @@ a product package and a runtime release for Linux x86_64 and Linux arm64.
 Your team needs one person who administers a Linux server. That person
 brings:
 
-- a server: Ubuntu 24.04 LTS, amd64 or arm64. Start with **4 vCPU, 8 GB RAM and about 160 GB SSD**, for example a Hetzner CPX32 or a similar machine at any provider. See [server sizing](docs/operations.md#server-sizing);
+- a server: Ubuntu 24.04 LTS, amd64 or arm64. Start with **4 vCPU, 8 GB RAM and about 160 GB SSD**, for example a Hetzner CPX32 or a similar machine at any provider. See “Server sizing” in the guide for the release you install;
 - a DNS name and a TLS certificate for it;
 - a way to sign in: use local passkeys for a first trial (no external identity
   provider), or set up a GitHub OAuth app for GitHub sign-in;
 - model access, separate from Habitat sign-in: each person can connect their
   own subscription or API key, or the administrator can supply a site key.
 
-Follow the [fresh-server quickstart](docs/operations.md#quickstart-fresh-ubuntu-2404-to-first-sign-in)
-for the verified downloads, site file, and exact prepare and apply commands.
+Choose a tag on [GitHub Releases](https://github.com/Open-Habitat/open-habitat/releases)
+and follow “Quickstart: fresh Ubuntu 24.04 to first sign-in” in that release's
+`operations.md` for the verified downloads, site file, and exact prepare and
+apply commands.
 Each dry run only previews its plan. The quickstart shows the separate live
 commands that install the host after approval. For passkeys, the administrator
 opens a private, one-time setup link to create the owner. Sign in, connect a
@@ -247,15 +249,17 @@ model provider, and get one agent reply before sharing the address with your
 team.
 
 > [!TIP]
-> **Let your agent do it.** The [operator guide](docs/operations.md) is
-> written for an AI agent to read. Give your coding agent this link and ask
-> it to install Open Habitat on your server:
+> **Let your agent do it.** Ask your coding agent to install Open Habitat
+> on your server and give it the operator guide for the release you chose:
 >
-> `https://raw.githubusercontent.com/Open-Habitat/open-habitat/main/docs/operations.md`
+> `https://github.com/Open-Habitat/open-habitat/releases/download/vX.Y.Z/operations.md`
 >
-> If GitHub is hard to reach, give the agent a local copy of `docs/operations.md`
-> from a trusted checkout instead. The guide explains how to set up a
-> [release mirror](docs/operations.md#using-a-release-mirror) for installs and upgrades.
+> Replace `vX.Y.Z` with the full tag. For GitHub's latest stable release, use
+> [operations.md](https://github.com/Open-Habitat/open-habitat/releases/latest/download/operations.md).
+> GitHub's `latest` link excludes prereleases; use the exact tag for those.
+> If an older release has no guide asset, read `docs/operations.md` at that
+> tag. If the server cannot reach GitHub, give the agent a local copy of the
+> selected release's guide and follow its “Using a release mirror” section.
 >
 > It asks you for what only you can supply and shows you each plan before it
 > changes anything.

@@ -10,7 +10,7 @@ Until 1.0, formats and interfaces may change in any release. Every release is
 published on [GitHub Releases](https://github.com/Open-Habitat/open-habitat/releases),
 where its notes also say which release it follows and which runtime archives
 it carries. To upgrade, deliver the successor release and change only
-`site.release`, as [Install and operate](docs/operations.md) describes.
+`site.release`, as the successor release's operator guide describes.
 
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
@@ -25,6 +25,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- Install or upgrade using `operations.md` from the exact release you chose, rather than instructions from the development branch.
 - Messages sent by agents appear as work rows. More service failures appear next to the affected work with a reason and a next step when available.
 - Model tiers show provider marks. Existing replies keep their recorded provider.
 - The website makes the blog's RSS feed visible on the index and after each post.

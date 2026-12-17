@@ -6,7 +6,7 @@
 
 export const REPO = 'https://github.com/Open-Habitat/open-habitat';
 export const DOCS = '/docs/';
-export const GUIDE = 'https://raw.githubusercontent.com/Open-Habitat/open-habitat/main/docs/operations.md';
+export const GUIDE = 'https://github.com/Open-Habitat/open-habitat/releases/download/vX.Y.Z/operations.md';
 export const RELEASES = `${REPO}/releases`;
 
 export const eyebrow = 'Open source (MIT) · self-hosted on Ubuntu 24.04 · pre-release 0.1';
@@ -54,8 +54,8 @@ export const library = {
 };
 
 export const installHead = 'Let your agent install it';
-// The prompt for the operator's own coding agent; the guide is written for that agent (docs/operations.md opens by naming this URL).
-export const installPrompt = `Please install Open Habitat for me on my server. Follow this guide: ${GUIDE}`;
+// The prompt for the operator's own coding agent.
+export const installPrompt = `Please install Open Habitat for me on my server. Help me choose a release, then follow its guide: ${GUIDE} (replace vX.Y.Z with the full tag).`;
 
 export const about = 'Made by Jari Mustonen in Finland so teams can use coding agents in a browser without giving up native tools. Open Habitat runs daily on real servers with multiple users. Coding agents write much of the code; Jari directs and reviews their work. Open Habitat is MIT-licensed and will stay that way.';
 export const follow = ['If it’s useful to you, give it a star on GitHub. For new versions, choose Watch → Custom → Releases or subscribe to the', 'releases feed', `${RELEASES}.atom`];

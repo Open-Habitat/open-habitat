@@ -6,7 +6,7 @@
 const stage = document.getElementById('stage');
 
 const REPO = 'https://github.com/Open-Habitat/open-habitat';
-const GUIDE = 'https://raw.githubusercontent.com/Open-Habitat/open-habitat/main/docs/operations.md';
+const GUIDE = 'https://github.com/Open-Habitat/open-habitat/releases/download/vX.Y.Z/operations.md';
 const RING = 'M9 -2v6a5 5 0 0 1-5 5h-8a5 5 0 0 1-5-5v-8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5z';
 const mark = (px = 22, state = 'idle') => `<svg class="oh-mark" data-state="${state}" viewBox="-12 -12 24 24" width="${px}" height="${px}" aria-hidden="true"><path class="oh-ring" pathLength="100" d="${RING}"/><circle class="oh-dot" r="2.5"/></svg>`;
 
@@ -192,7 +192,7 @@ ${[['workers', 'Workers', 'A big task is split between workers, each in its own 
 </section>
 <section class="d2-install" id="d2-install">
   <h2>Installing it is one message to your coding agent.</h2>
-  <div class="d2-msg"><p class="d2-msg-k">You, to your coding agent</p><p>Install Open Habitat on my server. Here is the guide: <code>${GUIDE}</code></p></div>
+  <div class="d2-msg"><p class="d2-msg-k">You, to your coding agent</p><p>Install Open Habitat on my server. Use the guide for the tag we choose: <code>${GUIDE}</code></p></div>
   <p>The operator guide is written for an AI agent to read. The agent asks you for what only you can supply and shows you each plan before it changes anything.</p>
   <div class="d2-cols">
     <div><h3>What you bring</h3><ul>${BRING.map((b) => `<li>${b}</li>`).join('')}</ul></div>

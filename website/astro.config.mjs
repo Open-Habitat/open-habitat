@@ -82,7 +82,7 @@ export default defineConfig({
             },
             {
               slug: 'docs/operations',
-              label: 'Install and operate',
+              label: 'Operator guide (development preview)',
             },
           ],
         },

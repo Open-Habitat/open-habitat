@@ -584,7 +584,7 @@ for (const p of blogOnly ? [] : paths.length ? paths : ['/']) {
     await page.waitForTimeout(200);
     if ((await cp.textContent()) !== 'Copied') fail(`${tag}: Copy says "${await cp.textContent()}"`);
     const clip = await page.evaluate(() => navigator.clipboard.readText());
-    if (!clip.startsWith('Please install Open Habitat') || !clip.includes('docs/operations.md')) fail(`${tag}: Copy put "${clip}" on the clipboard`);
+    if (!clip.startsWith('Please install Open Habitat') || !clip.includes('https://github.com/Open-Habitat/open-habitat/releases/download/vX.Y.Z/operations.md')) fail(`${tag}: Copy put "${clip}" on the clipboard`);
 
     // The wheel over every feature screen scrolls the page (desktop: screens sit beside the text).
     if (width > 900)

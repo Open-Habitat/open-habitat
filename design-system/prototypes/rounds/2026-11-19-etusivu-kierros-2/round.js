@@ -7,7 +7,7 @@
 const stage = document.getElementById('stage');
 
 const REPO = 'https://github.com/Open-Habitat/open-habitat';
-const GUIDE = 'https://raw.githubusercontent.com/Open-Habitat/open-habitat/main/docs/operations.md';
+const RELEASES = 'https://github.com/Open-Habitat/open-habitat/releases';
 const RING = 'M9 -2v6a5 5 0 0 1-5 5h-8a5 5 0 0 1-5-5v-8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5z';
 const mark = (px = 22, state = 'idle') => `<svg class="oh-mark" data-state="${state}" viewBox="-12 -12 24 24" width="${px}" height="${px}" aria-hidden="true"><path class="oh-ring" pathLength="100" d="${RING}"/><circle class="oh-dot" r="2.5"/></svg>`;
 
@@ -43,7 +43,7 @@ const PRERELEASE = 'Open Habitat is an early pre-release, the 0.1 line, publishe
 const CMDS = `./bin/open-habitat host check --site /etc/open-habitat/site.json
 ./bin/open-habitat host plan  --site /etc/open-habitat/site.json --json
 ./bin/open-habitat host apply --site /etc/open-habitat/site.json --dry-run --json`;
-const ASK = `Install Open Habitat on my server. Here is the guide: ${GUIDE}`;
+const ASK = `Install Open Habitat on my server. Help me choose a tag at ${RELEASES} and follow that release's operations.md.`;
 const byHand = `<details class="byhand"><summary>Or install it by hand</summary><p>Download a release, check it against the SHA-256 digests GitHub states, write one site file that says who may sign in and who administers, then check, plan and apply:</p><pre>${CMDS}</pre><p>The guide has every step, including first-time preparation, the storage choice you cannot change later, upgrades and recovery.</p></details>`;
 const limitsList = (cls) => `<dl class="${cls}">${LIMITS.map(([b, t]) => `<div><dt>${b}</dt><dd>${t}</dd></div>`).join('')}</dl>`;
 const footer = () => `<footer class="foot"><span class="brandword">${mark(18)} Open Habitat</span><span>Free and open source under the MIT License.</span><a href="${REPO}">GitHub</a><a href="${REPO}/releases">Releases</a><a href="${REPO}/discussions">Discussions</a><span class="quiet">This page sets no cookies and loads nothing from anywhere else.</span></footer>`;
@@ -120,7 +120,7 @@ ${DAY.map(chapter).join('\n')}
   </div>
   <div class="msg">
     <p class="msg-k">${mark(18)} You, to your coding agent</p>
-    <p class="msg-body">Install Open Habitat on my server. Here is the guide:<code>${GUIDE}</code></p>
+    <p class="msg-body">${ASK}</p>
     ${copyBtn(ASK)}
     ${byHand}
   </div>
@@ -208,7 +208,7 @@ ${hero(1)}
     </section>
     <section class="d2-q" id="install">${q('install')}
       <p class="d2-a"><b>One person who administers a Linux server, and one message to their coding agent.</b> The operator guide is written for an AI agent to read. The agent asks for what only you can supply and shows you each plan before it changes anything.</p>
-      <div class="msg"><p class="msg-k">${mark(18)} You, to your coding agent</p><p class="msg-body">Install Open Habitat on my server. Here is the guide:<code>${GUIDE}</code></p>${copyBtn(ASK)}</div>
+      <div class="msg"><p class="msg-k">${mark(18)} You, to your coding agent</p><p class="msg-body">${ASK}</p>${copyBtn(ASK)}</div>
       <h3 class="d2-h3">What that person brings</h3>
       <ul class="d2-list">${BRING.map((b) => `<li>${b}</li>`).join('')}</ul>
       ${byHand}
@@ -290,7 +290,7 @@ ${hero(2)}
   <p class="d3-sub">Give your coding agent the guide’s link. The guide is written for an agent to read; it asks for what only you can supply and shows you each plan before it changes anything.</p>
   <div class="msg big">
     <p class="msg-k">${mark(18)} You, to your coding agent</p>
-    <p class="msg-body">Install Open Habitat on my server. Here is the guide:<code>${GUIDE}</code></p>
+    <p class="msg-body">${ASK}</p>
     ${copyBtn(ASK)}
   </div>
   <div class="d3-bring"><p><b>You need</b> ${BRING.map((b) => b.replace(/[;.]$/, '')).join(' · ')}.</p>${byHand}</div>

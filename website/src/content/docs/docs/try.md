@@ -6,15 +6,15 @@ description: What an Open Habitat installation needs and how it goes today.
 ## Give your coding agent this prompt
 
 ```text wrap
-Please install Open Habitat for me on my server. Follow this guide: https://raw.githubusercontent.com/Open-Habitat/open-habitat/main/docs/operations.md
+Please install Open Habitat for me on my server. Help me choose an exact tag at https://github.com/Open-Habitat/open-habitat/releases, then follow that release's guide at https://github.com/Open-Habitat/open-habitat/releases/download/vX.Y.Z/operations.md (replace vX.Y.Z with the full tag).
 ```
 
-The [operator guide](/docs/operations/) is written for an AI agent to read.
-Your agent asks you for what only you can supply and shows you each plan
-before it changes anything. If GitHub is hard to reach, give the agent a
-local copy of `docs/operations.md` from a trusted checkout instead; the guide
-explains how to set up a
-[release mirror](/docs/operations/#using-a-release-mirror).
+The release's guide is written for an AI agent to read. Your agent asks you
+for what only you can supply and shows you each plan before it changes
+anything. If an older release has no guide asset, read `docs/operations.md`
+at its tag. If the server cannot reach GitHub, give the agent a local copy
+of the selected release's guide and follow its “Using a release mirror”
+section.
 
 **Status: version 0.1, an early pre-release.** Open Habitat is in use on
 multi-person installations. Releases are published as pre-releases
@@ -64,5 +64,5 @@ release, and read its notes in the
    creates their Unix account, and getting started walks them through
    repositories and their AI account.
 
-The [operator guide](/docs/operations/) has every step, including preparation,
-upgrades, integrations and recovery.
+The `operations.md` asset for your release has every step, including
+preparation, upgrades, integrations and recovery.

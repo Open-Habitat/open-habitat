@@ -27,7 +27,7 @@ class PrepareTests(unittest.TestCase):
                 '--version', '0.0.0-pilot.99', '--output', str(output)]
 
     def test_ungated_succeeds_without_receipt_and_gated_refuses(self):
-        with tempfile.TemporaryDirectory(dir='/var/tmp') as temp:
+        with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR', '/var/tmp')) as temp:
             root = Path(temp)
             repo, origin = root / 'checkout', root / 'origin.git'
             repo.mkdir()
@@ -43,6 +43,8 @@ class PrepareTests(unittest.TestCase):
             scripts.mkdir()
             self.install(repo)
             shutil.copy2(HERE / 'gate-receipt.py', scripts)
+            (repo / 'docs').mkdir()
+            (repo / 'docs/operations.md').write_text('# Guide from the approved source\n')
             (repo / 'web').mkdir()
             (repo / 'web/package.json').write_text('{}')
             (scripts / 'verify-release.sh').write_text('#!/bin/sh\nexit 0\n')
@@ -60,6 +62,10 @@ echo '{"data":{"commit":"$(git rev-parse HEAD)","version":"0.0.0-pilot.99"}}'
 EOF
 chmod +x "$out/$name/bin/open-habitat"
 tar -czf "$out/$name.tar.gz" -C "$out" "$name"
+case "${SYNTHETIC_GUIDE:-good}" in
+  good) cp docs/operations.md "$out/operations.md";;
+  wrong) printf 'guide from another release\\n' > "$out/operations.md";;
+esac
 echo "$out/$name.tar.gz"
 ''')
             # The preparer obtains one iron build for both targets: a runtime
@@ -101,6 +107,17 @@ exit 1
             ungated = subprocess.run(self.command(scripts, output, 'ungated'), cwd=repo,
                                     env=env, capture_output=True, text=True)
             self.assertEqual(ungated.returncode, 0, ungated.stderr)
+            self.assertEqual((output / 'operations.md').read_bytes(),
+                             (repo / 'docs/operations.md').read_bytes())
+            for guide in ('missing', 'wrong'):
+                with self.subTest(guide=guide):
+                    rejected_output = root / guide
+                    rejected = subprocess.run(self.command(scripts, rejected_output, 'ungated'), cwd=repo,
+                                              env={**env, 'SYNTHETIC_GUIDE': guide}, capture_output=True, text=True)
+                    self.assertNotEqual(rejected.returncode, 0)
+                    self.assertIn('operations.md missing or differs from the approved source', rejected.stderr)
+                    self.assertEqual(rejected.stdout, '')
+                    self.assertFalse((rejected_output / 'release-gate.json').exists())
             self.assertNotIn(str(output), ungated.stderr.split('packaged with ')[1])
             self.assertEqual(json.loads((output / 'release-gate.json').read_text()), {
                 'gate': 'ungated', 'source_commit': git('rev-parse', 'HEAD'),
