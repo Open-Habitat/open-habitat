@@ -1,10 +1,11 @@
 //go:build linux
 
-package gateway
+package modelrelay
 
 import (
 	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -26,8 +27,8 @@ func TestMultiplayerAnthropicSearchUsesOnlyHolderCredential(t *testing.T) {
 		_, _ = w.Write([]byte("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"))
 	}))
 	defer upstream.Close()
-	p := MultiplayerInference{Provider: "anthropic", APIKey: key, Models: []string{model}, DefaultModel: model}
-	h := p.inferenceHandler(func(*http.Request) bool { return true }, upstream.Client(), upstream.URL+"/v1/messages", nil)
+	p := Policy{Provider: "anthropic", APIKey: key, Models: []string{model}, DefaultModel: model}
+	h := p.handler(noLimit, upstream.Client(), upstream.URL+"/v1/messages", nil)
 	valid := `{"model":"` + model + `","max_tokens":256,"stream":false,"system":[{"type":"text","text":"synthetic"}],"messages":[{"role":"user","content":"search"}],"tools":[{"name":"read","input_schema":{"type":"object"}},{"type":"web_search_20250305","name":"web_search","max_uses":3}]}`
 	for _, tc := range []struct {
 		path, body string
@@ -68,8 +69,8 @@ func TestMultiplayerAnthropicWorkspaceRefusalIsSafeAndActionable(t *testing.T) {
 	}))
 	defer upstream.Close()
 	var logs bytes.Buffer
-	p := MultiplayerInference{Provider: "anthropic", APIKey: "synthetic-private-key", Models: []string{"claude-example"}, DefaultModel: "claude-example"}
-	h := p.inferenceHandler(func(*http.Request) bool { return true }, upstream.Client(), upstream.URL+"/v1/messages", CallbackLogger(&logs))
+	p := Policy{Provider: "anthropic", APIKey: "synthetic-private-key", Models: []string{"claude-example"}, DefaultModel: "claude-example"}
+	h := p.handler(noLimit, upstream.Client(), upstream.URL+"/v1/messages", slog.New(slog.NewJSONHandler(&logs, nil)))
 	for range 2 {
 		r := httptest.NewRequest("POST", "/v1/messages", strings.NewReader(`{"model":"claude-example","max_tokens":32,"messages":[{"role":"user","content":"hello"}]}`))
 		r.Header.Set("anthropic-workspace-id", "synthetic-caller-workspace")

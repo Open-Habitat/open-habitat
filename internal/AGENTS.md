@@ -82,6 +82,16 @@ The packages divide the work as follows.
   and owns HTTP responses, origin policy and traffic budgets. Record writes,
   address updates, and pruning share the gateway mutex so pruning cannot
   remove a record between writing it and committing its address reference.
+- `modelrelay/`: in-process multiplayer model protocol validation and
+  streaming to fixed provider endpoints with the operator's multiplayer key.
+  The gateway owns the Unix listener, kernel-peer admission and service
+  budgets; the relay receives only admitted requests and never derives a
+  provider destination, billing identity or credential from a request.
+- `serverrelease/`: in-process lookup and cache for published release metadata.
+  It compares an installed version against the fixed public release source
+  without browser identity or credentials. Only the gateway authorizes the
+  administrator and reads the mapped daemon's preference before a lookup;
+  the gateway owns the browser response and rechecks authorization afterward.
 - `daemon/`: discovery, Pi history reads, the conversation controller
   (`conversation_linux.go` for HTTP control, `pi_events_linux.go` for Pi event
   translation, `continuation_linux.go` for the ownership proof before Pi

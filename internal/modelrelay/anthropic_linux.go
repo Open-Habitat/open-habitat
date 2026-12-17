@@ -1,6 +1,6 @@
 //go:build linux
 
-package gateway
+package modelrelay
 
 func mpAnthropicField(key string, v any) bool {
 	switch key {
