@@ -435,8 +435,13 @@ function ReleaseDialog({
               <p>{t.advice}</p>
               <p>{t.advisoryOnly}</p>
               <ReleaseLink href={links.upgrade}>{t.instructions}</ReleaseLink>
+              <PreparationQuestions />
               <div className="ah-release-actions">
-                <ControlButton size="row" onPress={onBack}>
+                <ControlButton
+                  size="row"
+                  onPress={onBack}
+                  data-testid="server-release-advice-back"
+                >
                   {t.back}
                 </ControlButton>
                 <ControlButton size="row" onPress={onClose}>
@@ -448,6 +453,47 @@ function ReleaseDialog({
         </Dialog>
       </Modal>
     </ModalOverlay>
+  );
+}
+
+function PreparationQuestions() {
+  const t = useText(serverReleaseText);
+  const [question, setQuestion] = useState<"notice" | "unreachable">();
+  return (
+    <>
+      <div className="ah-release-actions">
+        <ControlButton
+          size="row"
+          aria-pressed={question === "notice"}
+          onPress={() =>
+            setQuestion(question === "notice" ? undefined : "notice")
+          }
+          data-testid="server-release-ask-notice"
+        >
+          {t.askNotice}
+        </ControlButton>
+        <ControlButton
+          size="row"
+          aria-pressed={question === "unreachable"}
+          onPress={() =>
+            setQuestion(question === "unreachable" ? undefined : "unreachable")
+          }
+          data-testid="server-release-ask-unreachable"
+        >
+          {t.askUnreachable}
+        </ControlButton>
+      </div>
+      <div aria-live="polite">
+        {question === "notice" && (
+          <p data-testid="server-release-answer-notice">{t.answerNotice}</p>
+        )}
+        {question === "unreachable" && (
+          <p data-testid="server-release-answer-unreachable">
+            {t.answerUnreachable}
+          </p>
+        )}
+      </div>
+    </>
   );
 }
 

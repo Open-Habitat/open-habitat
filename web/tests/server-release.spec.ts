@@ -279,6 +279,34 @@ test("@server-release the English administration row handles unknown, offline, c
   await page.screenshot({
     path: testInfo.outputPath("release-details-en-desktop.png"),
   });
+  const dialog = page.getByTestId("server-release-dialog");
+  const prepare = dialog.getByTestId("server-release-prepare");
+  const askNotice = dialog.getByTestId("server-release-ask-notice");
+  const askUnreachable = dialog.getByTestId("server-release-ask-unreachable");
+  const noticeAnswer = dialog.getByTestId("server-release-answer-notice");
+  const unreachableAnswer = dialog.getByTestId(
+    "server-release-answer-unreachable",
+  );
+  await prepare.click();
+  await expect(noticeAnswer).toHaveCount(0);
+  await expect(unreachableAnswer).toHaveCount(0);
+  await askNotice.focus();
+  await page.keyboard.press("Enter");
+  await expect(askNotice).toBeFocused();
+  await expect(askNotice).toHaveAttribute("aria-pressed", "true");
+  await expect(noticeAnswer).toBeVisible();
+  await askUnreachable.click();
+  await expect(askNotice).toHaveAttribute("aria-pressed", "false");
+  await expect(askUnreachable).toHaveAttribute("aria-pressed", "true");
+  await expect(unreachableAnswer).toBeVisible();
+  await expect(noticeAnswer).toHaveCount(0);
+  await dialog.getByTestId("server-release-advice-back").click();
+  await expect(dialog.getByRole("link")).toHaveAttribute(
+    "href",
+    "https://github.com/Open-Habitat/open-habitat/releases/tag/v9.9.0",
+  );
+  await prepare.click();
+  await expect(unreachableAnswer).toHaveCount(0);
   await page.keyboard.press("Escape");
   admin.value = false;
   await page.goto("/workspaces");
@@ -325,5 +353,25 @@ for (const { width, language, title } of [
     await page.getByTestId("server-release-snooze").click();
     await expect(card).toHaveAttribute("data-card", "Y28");
     await expect(notice(page)).toBeVisible();
+    await page.getByTestId("server-release-details").click();
+    await page.getByTestId("server-release-prepare").click();
+    const askNotice = page.getByTestId("server-release-ask-notice");
+    await askNotice.hover();
+    await expect(card).toHaveAttribute("data-card", "Y32");
+    await askNotice.click();
+    await expect(
+      page.getByTestId("server-release-answer-notice"),
+    ).toBeVisible();
+    const askUnreachable = page.getByTestId("server-release-ask-unreachable");
+    await askUnreachable.hover();
+    await expect(card).toHaveAttribute("data-card", "Y33");
+    await askUnreachable.click();
+    await expect(
+      page.getByTestId("server-release-answer-unreachable"),
+    ).toBeVisible();
+    await checkFits(page, "server-release-dialog");
+    await page.screenshot({
+      path: testInfo.outputPath(`explain-advice-${language}-${width}.png`),
+    });
   });
 }

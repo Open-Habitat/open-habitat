@@ -32,6 +32,12 @@ const fi = {
     "Tarkista julkaisun ohjeesta tuettu lähtöversio. Pyydä koneen ylläpitäjää tarkistamaan suunnitelma erillisellä ylläpitoyhteydellä ennen kuin sovitte huoltokatkosta. Saatat tarvita väliversion.",
   advisoryOnly:
     "Tästä näkymästä ei käynnistetä tarkistusta koneella tai asenneta päivitystä.",
+  askNotice: "Mitä kerron muille?",
+  answerNotice:
+    "Viestipohja: ”Suunnittelemme huoltoa ja ilmoitamme ajankohdan erikseen. Tallenna työsi ennen huoltokatkoa, sillä käynnissä oleva työ voi keskeytyä.”",
+  askUnreachable: "Jos Habitat ei aukea?",
+  answerUnreachable:
+    "Pyydä koneen ylläpitäjää tarkistamaan jo aloitetun päivityksen tila erillisellä ylläpitoyhteydellä. Älä aloita toista päivitystä vain siksi, ettei selain vastaa.",
   releaseNotes: "Mitä julkaisussa muuttui (GitHub)",
   instructions: "Julkaisun päivitysohje (GitHub)",
   back: "Takaisin julkaisutietoihin",
@@ -72,6 +78,12 @@ export const serverReleaseText = catalog(fi, {
   advice:
     "Check the release instructions for the supported starting version. Ask the machine operator to check the plan from a separate maintenance session before agreeing to any downtime. You may need an intermediate release.",
   advisoryOnly: "This view does not run a host check or install an update.",
+  askNotice: "What should I tell others?",
+  answerNotice:
+    "Example message: “We’re planning maintenance and will announce the time separately. Save your work before the outage, as work in progress may be interrupted.”",
+  askUnreachable: "What if Habitat doesn’t open?",
+  answerUnreachable:
+    "Ask the machine operator to check the status of the upgrade already in progress from a separate maintenance session. Don’t start a second upgrade just because the browser isn’t responding.",
   releaseNotes: "What changed in this release (GitHub)",
   instructions: "Upgrade instructions for this release (GitHub)",
   back: "Back to release details",

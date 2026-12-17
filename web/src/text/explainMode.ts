@@ -571,6 +571,21 @@ const fi = {
       name: "Valmistele päivitys",
       lead: "Avaa ohjeen siitä, mitä ylläpitäjän pitää tarkistaa. Ei käynnistä päivitystä.",
     },
+    Y32: {
+      name: "Mitä kerron muille?",
+      lead: "Näyttää viestipohjan huollosta kertomiseen. Ei lähetä viestiä.",
+      try: "Näytä viestipohja",
+    },
+    Y33: {
+      name: "Jos Habitat ei aukea?",
+      lead: "Kertoo, miten pyydät ylläpitäjää tarkistamaan jo aloitetun päivityksen tilan.",
+      try: "Näytä toimintaohje",
+    },
+    Y34: {
+      name: "Takaisin julkaisutietoihin",
+      lead: "Palaa saman julkaisun tietoihin sulkematta ikkunaa.",
+      try: "Palaa julkaisutietoihin",
+    },
     S01: {
       name: "Palvelimen nimi",
       lead: "Tämän Habitatin nimi; napsautus vie etusivulle.",
@@ -3424,6 +3439,21 @@ export const explainModeText = catalog(
       Y31: {
         name: "Prepare update",
         lead: "Shows what the operator needs to check. Does not start an update.",
+      },
+      Y32: {
+        name: "What should I tell others?",
+        lead: "Shows an example maintenance notice. It does not send anything.",
+        try: "Show the example message",
+      },
+      Y33: {
+        name: "What if Habitat doesn’t open?",
+        lead: "Explains how to ask the operator to check an upgrade already in progress.",
+        try: "Show what to do",
+      },
+      Y34: {
+        name: "Back to release details",
+        lead: "Returns to the same release without closing the dialog.",
+        try: "Go back to release details",
       },
       S01: {
         name: "Server name",

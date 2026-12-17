@@ -216,6 +216,9 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="server-release-prepare"]',
     opens: true,
   },
+  Y32: { kind: "once", sel: '[data-testid="server-release-ask-notice"]' },
+  Y33: { kind: "once", sel: '[data-testid="server-release-ask-unreachable"]' },
+  Y34: { kind: "nav", sel: '[data-testid="server-release-advice-back"]' },
   S01: { kind: "nav", sel: '[data-testid="server-home"]', opens: true },
   S02: {
     kind: "info",
