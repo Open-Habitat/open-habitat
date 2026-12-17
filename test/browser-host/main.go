@@ -766,7 +766,7 @@ esac
 		daemon.MountBrowserFixture(context.Background(), mux, fixtureWorkspaceCfg, trusted, daemon.BrowserFixture{Dir: filepath.Join(tmp, "browser-"+m.Username), Start: newBrowserStart(tmp, m.Username), Installed: func() bool { return !browserRuntimeMissing.Load() }}, diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username, "component", "browser"))
 		if editorMode {
 			editorDir := filepath.Join(tmp, "editor-"+filepath.Base(home))
-			daemon.MountEditorFixture(editorCtx, mux, fixtureWorkspaceCfg, trusted, editorDir, os.Getenv("BROWSER_HOST_CODE_SERVER"), startFakeEditor, diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username))
+			daemon.MountEditorFixture(editorCtx, mux, fixtureWorkspaceCfg, trusted, editorDir, os.Getenv("BROWSER_HOST_CODE_SERVER"), os.Getenv("BROWSER_HOST_CODE_SERVER_EXTENSIONS"), startFakeEditor, diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username))
 		}
 		mux.Handle("/api/v1/agents/", daemon.HistoryHandlerWithNativeRoot(cfg, trusted, home))
 		mux.Handle(daemon.SearchPath, daemon.SearchHandlerWithNativeRoot(cfg, trusted, home))

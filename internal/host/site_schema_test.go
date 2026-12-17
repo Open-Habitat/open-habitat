@@ -141,6 +141,9 @@ func TestSiteSchemaDrift(t *testing.T) {
 	for _, v := range []string{"https://oh-code-*.example.org", "https://*.example.org", "https://code-{identity}.example.org", "https://code.example.org", "https://code-*.example.org/", "https://code-*.example.org:443", "https://verylongcode-*.example.org", "https://code.*.example.org", "http://code-*.example.org", "https://code-*.example.org?", "https://code-*.example.org\n"} {
 		change("editor.origin_template", v)
 	}
+	for _, v := range []string{"gallery", "builtin", "", "Builtin", "none", "allowlist"} {
+		change("editor.extensions", v)
+	}
 	for _, v := range []string{"https://oh-view-*.example.org", "https://*.example.org", "https://view.example.org", "https://view-*.example.org:443", "https://verylongview-*.example.org", "http://view-*.example.org"} {
 		change("views.origin_template", v)
 	}
@@ -322,7 +325,7 @@ func TestSitePilotWildcard(t *testing.T) {
 		t.Fatal(e)
 	}
 	s.Profiles = append(s.Profiles, "editor")
-	s.Editor = &Editor{"https://oh-code-*.example.org"}
+	s.Editor = &Editor{OriginTemplate: "https://oh-code-*.example.org"}
 	if e := s.Validate(); e != nil {
 		t.Fatal(e)
 	}

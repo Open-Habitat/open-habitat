@@ -266,7 +266,9 @@ includes apply. What the schema cannot tell you:
   HTTPS origin such as `https://oh-code-*.example.org`: one `*` in the first
   DNS label, at most 11 other characters in that label (a 52-character
   identity replaces the `*`), no `{identity}` placeholder, and not matching
-  the application origin.
+  the application origin. `editor.extensions` is `gallery` (the default) or
+  `builtin`, which offers only the extensions that ship with the editor: no
+  gallery, no earlier installs loaded, no installing from the editor.
 - Identity and mount choices become immutable once made.
   People's bindings and native data are not desired state: no apply resets
   a committed binding, a personal file or a per-user quota override.

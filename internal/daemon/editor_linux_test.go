@@ -635,3 +635,78 @@ func TestEditorStopRefusesRatherThanQueuesBehindStartup(t *testing.T) {
 		t.Fatal("stop waited behind startup instead of refusing")
 	}
 }
+
+// The administrator's extension mode: by default code-server's own gallery
+// and the person's own extension directory stay as they are; in builtin mode
+// the editor gets no gallery and an empty extension directory it cannot
+// write, rebuilt at every start (also over what an earlier start left
+// read-only), and a person who goes back to the default gets their own
+// directory back.
+func TestEditorExtensionModes(t *testing.T) {
+	for _, tc := range []struct {
+		mode    string
+		builtin bool
+	}{{"", false}, {EditorExtensionsGallery, false}, {EditorExtensionsBuiltin, true}} {
+		t.Run("mode "+tc.mode, func(t *testing.T) {
+			h, _ := editorTestHost(t)
+			ctx, stop := context.WithCancel(context.Background())
+			defer stop()
+			h.ctx, h.extensions = ctx, tc.mode
+			// A previous start in builtin mode leaves a read-only directory.
+			old := filepath.Join(h.privateDir, "extensions")
+			if err := os.MkdirAll(filepath.Join(old, "stale.ext-1"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(old, 0o500); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(h.privateDir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.ensure(ctx); err != nil {
+				t.Fatal(err)
+			}
+			rec := readRecord(t, filepath.Join(h.privateDir, "record.json"))
+			joined := strings.Join(rec.Args, " ")
+			dir := filepath.Join(h.privateDir, "extensions")
+			if got := strings.Contains(joined, "--extensions-dir "+dir); got != tc.builtin {
+				t.Errorf("--extensions-dir present=%v in %q", got, joined)
+			}
+			if got := rec.Env["EXTENSIONS_GALLERY"] == "{}"; got != tc.builtin {
+				t.Errorf("empty gallery=%v: %q", got, rec.Env["EXTENSIONS_GALLERY"])
+			}
+			if !tc.builtin {
+				if _, err := os.Stat(dir); !os.IsNotExist(err) {
+					t.Errorf("extension directory kept: %v", err)
+				}
+				return
+			}
+			t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+			info, err := os.Stat(dir)
+			if err != nil || info.Mode().Perm() != 0o500 {
+				t.Fatalf("extension directory: %v %v", info, err)
+			}
+			entries, _ := os.ReadDir(dir)
+			if len(entries) != 1 || entries[0].Name() != "extensions.json" {
+				t.Errorf("extension directory holds %v", entries)
+			}
+			// What an install has to do (make its own subdirectory) fails,
+			// unless the test runs as root, which ignores modes.
+			if os.Geteuid() != 0 {
+				if err := os.Mkdir(filepath.Join(dir, "new.ext-1"), 0o700); err == nil {
+					t.Error("the extension directory is writable")
+				}
+			}
+		})
+	}
+}
+
+func TestEditorConfigRejectsUnknownExtensionMode(t *testing.T) {
+	for mode, ok := range map[string]bool{"": true, "gallery": true, "builtin": true, "allow": false, "Builtin": false, "none": false} {
+		data, _ := json.Marshal(EditorConfig{CodeServer: "/usr/bin/true", Extensions: mode})
+		got, err := parseEditorConfig(data)
+		if (err == nil) != ok || ok && got.Extensions != mode {
+			t.Errorf("mode %q: %+v, %v", mode, got, err)
+		}
+	}
+}

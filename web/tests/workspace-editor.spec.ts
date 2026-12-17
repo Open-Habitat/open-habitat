@@ -17,7 +17,17 @@ import { createHostTest, expect, type Page } from "./worker-host";
 // stand-in code-server (test/browser-host/editor.go) behind the daemon relay.
 // Real code-server and the other engines are exercised separately; see the
 // issue's result.
-const test = createHostTest(false, { BROWSER_HOST_EDITOR: "1" });
+const test = createHostTest(false, {
+  BROWSER_HOST_EDITOR: "1",
+  // The operator's editor extension mode for a native code-server, which only
+  // the native-editor-extensions case reads.
+  ...(process.env.BROWSER_HOST_CODE_SERVER_EXTENSIONS
+    ? {
+        BROWSER_HOST_CODE_SERVER_EXTENSIONS:
+          process.env.BROWSER_HOST_CODE_SERVER_EXTENSIONS,
+      }
+    : {}),
+});
 const app = `https://app.oh.localhost:${workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0))}`;
 test.use({
   baseURL: app,
@@ -229,6 +239,30 @@ test("@native-editor-tree pinned code-server starts without its Explorer beside 
   await expect(
     frame.getByRole("treeitem", { name: "cmd", exact: true }),
   ).toBeHidden();
+});
+
+// Run it under each mode (BROWSER_HOST_CODE_SERVER_EXTENSIONS unset or
+// "builtin"): the workbench's own configuration says whether it has a gallery.
+test("@native-editor-extensions the pinned code-server has a gallery exactly when the operator allows it", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  test.skip(
+    !process.env.BROWSER_HOST_CODE_SERVER,
+    "Requires native code-server",
+  );
+  await conversationWithFileLink(page);
+  await page.locator('a[href="#cmd%2Fmain.go%3A3-4"]').click();
+  await expect(editorFile(page)).toHaveAttribute("data-path", "cmd/main.go", {
+    timeout: 30000,
+  });
+  const settings = await editorFrame(page)
+    .locator("#vscode-workbench-web-configuration")
+    .getAttribute("data-settings", { timeout: 30000 });
+  const gallery = JSON.parse(settings ?? "{}").productConfiguration
+    ?.extensionsGallery;
+  const builtin = process.env.BROWSER_HOST_CODE_SERVER_EXTENSIONS === "builtin";
+  expect(Boolean(gallery?.serviceUrl)).toBe(!builtin);
 });
 
 test("@native-editor-cache workspace resources stay fresh and outside webview storage", async ({

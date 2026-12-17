@@ -31,9 +31,15 @@ Browser-side hardening that the product does not do yet (checked on `main` 17.12
 
 ## Notes
 
-Points 1 and 2 are done (part A); points 3 and 4 are separate work, so the status stays `open`.
+Points 1 and 2 are done (part A). Points 3 and 4 are in the second block below; the status stays `open` until the view residual there is decided.
 
 - HSTS is `max-age=31536000` on every TLS response of the app, editor, view and public link hosts: no `includeSubDomains` (each host sends its own, and the app host may be the apex of a domain served otherwise) and no `preload`. Documented in `docs/operations.md`, "Browser transport and script policy".
 - The app CSP is `internal/gateway/server.go` `appScriptPolicy`. Mermaid needed no sandboxed frame: it is already shown as a blob `<img>`, never inserted into the page. What the built app really needs: `'unsafe-eval'` (the contract validators build their checks with `new Function` through Ajv), `'wasm-unsafe-eval'` (PDF decoders), `worker-src 'self'`, `style-src 'unsafe-inline'` (style attributes, Mermaid's measuring `<style>`), GitHub's avatar host for images, the speech provider's two WebSocket hosts and the app host's `wss:` for the terminal. The dictation worklet was a blob script and is now `/dictation-worklet.js`, so `script-src` has no `blob:`.
 - Left open: dropping `'unsafe-eval'` needs the contract validators precompiled at build time (Ajv standalone) instead of compiled in the browser. That is the one weakening left in the script policy.
 - Evidence: `web/tests/app-script-policy.spec.ts` (real gateway and built bundle: headers, no violation from the app itself, injected inline script, handler and `javascript:` URL do not run), Go tests in `internal/gateway/server_test.go`, the whole browser suite once. Three unrelated cases failed in it (`attention-sound` strip layout, `settings-search` index row `reply-display-hint`, `site-ai-key` option count 13 against 12); the first fails identically without this change.
+
+## Notes: view navigation, peer connections and editor extensions (points 3 and 4)
+
+- Views: `web/tests/view-peer-navigation.spec.ts` checks, in Chromium against the real gateway and daemon handlers, that a view cannot navigate or open anything beyond itself (top, parent, popups; self-navigation in the panel is refused by the app's `frame-src` and covered in `agent-views.spec.ts`) and that its pages run without peer-connection constructors (`view_bootstrap.go`), with a control that the same probe does reach a local STUN server from the app page.
+- Editor: `editor.extensions` in `site.json` (`gallery` default, `builtin`), published in `editor.json` by host apply; `builtin` starts code-server with no gallery and an empty read-only extension directory. No allowlist mode: see `docs/operations.md`. No browser admin UI: no site-settings pattern for the editor exists to follow. Native check: `@native-editor-extensions` in `workspace-editor.spec.ts` with `BROWSER_HOST_CODE_SERVER` and `BROWSER_HOST_CODE_SERVER_EXTENSIONS`.
+- Open: pages the browser builds from an inline document (`srcdoc`) and image documents carry no bootstrap, so the page-level guard does not reach them; a response header that does is not safe to ship yet in the pinned Chromium (it takes the browser process down on navigations that become downloads). Needs a decision before `testing`.

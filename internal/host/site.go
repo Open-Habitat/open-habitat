@@ -214,8 +214,14 @@ func (s Storage) DefaultLimit() uint64 {
 	return *s.DefaultLimitBytes
 }
 
+// Editor is the workspace editor's origin and the administrator's control
+// over its extensions: "gallery" (the default) leaves code-server's gallery
+// and each person's own extensions as they are, "builtin" offers only the
+// extensions that ship with the editor. Host apply publishes the choice in
+// the editor's operator file.
 type Editor struct {
-	OriginTemplate string `json:"origin_template"`
+	OriginTemplate string  `json:"origin_template"`
+	Extensions     *string `json:"extensions,omitempty"`
 }
 
 // Views is the per-view origin of agent HTML views (ADR 0032); absent means
@@ -701,6 +707,9 @@ func (s Site) Validate() error {
 	}
 	if s.Editor != nil && !validSiteEditorOrigin(g.Origin, s.Editor.OriginTemplate) {
 		return siteError("$.editor.origin_template", "require separate HTTPS DNS origin with one * in the first label, no port, and room for a 52-character identity")
+	}
+	if s.Editor != nil && s.Editor.Extensions != nil && *s.Editor.Extensions != "gallery" && *s.Editor.Extensions != "builtin" {
+		return siteError("$.editor.extensions", "require gallery or builtin")
 	}
 	if s.Views != nil && (!validSiteEditorOrigin(g.Origin, s.Views.OriginTemplate) || s.Editor != nil && siteOriginsOverlap(s.Editor.OriginTemplate, s.Views.OriginTemplate)) {
 		return siteError("$.views.origin_template", "require separate HTTPS DNS origin with one * in the first label, no port, room for a 52-character view label, and no overlap with the editor origin")

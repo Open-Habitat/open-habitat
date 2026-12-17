@@ -70,7 +70,20 @@ type EditorConfig struct {
 	// IdleTimeoutSeconds stops an editor nobody has used; the default is
 	// half an hour.
 	IdleTimeoutSeconds int `json:"idle_timeout_seconds,omitempty"`
+	// Extensions is "gallery" (the default: code-server's own gallery and
+	// whatever the person installed) or "builtin" (only the extensions that
+	// ship with the editor and Open Habitat's own: no gallery, no extension
+	// installed earlier is loaded, and nothing can be installed from the
+	// editor). It restricts the editor's interface, not the person's shell,
+	// which is their own account.
+	Extensions string `json:"extensions,omitempty"`
 }
+
+// Extension modes of EditorConfig.
+const (
+	EditorExtensionsGallery = "gallery"
+	EditorExtensionsBuiltin = "builtin"
+)
 
 // LoadEditorConfig reads EditorConfigPath. A missing file means the editor is
 // not offered on this server; an untrusted or malformed one is reported and
@@ -85,10 +98,14 @@ func loadEditorConfig(path string) (EditorConfig, error) {
 	if err != nil {
 		return EditorConfig{}, err
 	}
+	return parseEditorConfig(data)
+}
+
+func parseEditorConfig(data []byte) (EditorConfig, error) {
 	var cfg EditorConfig
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&cfg) != nil || dec.Decode(new(any)) != io.EOF || !filepath.IsAbs(cfg.CodeServer) || filepath.Clean(cfg.CodeServer) != cfg.CodeServer || cfg.IdleTimeoutSeconds < 0 || cfg.IdleTimeoutSeconds > 7*24*3600 || cfg.IdleTimeoutSeconds > 0 && cfg.IdleTimeoutSeconds < 60 {
+	if dec.Decode(&cfg) != nil || dec.Decode(new(any)) != io.EOF || !filepath.IsAbs(cfg.CodeServer) || filepath.Clean(cfg.CodeServer) != cfg.CodeServer || cfg.IdleTimeoutSeconds < 0 || cfg.IdleTimeoutSeconds > 7*24*3600 || cfg.IdleTimeoutSeconds > 0 && cfg.IdleTimeoutSeconds < 60 || cfg.Extensions != "" && cfg.Extensions != EditorExtensionsGallery && cfg.Extensions != EditorExtensionsBuiltin {
 		return EditorConfig{}, errors.New("invalid editor configuration")
 	}
 	return cfg, nil
@@ -121,6 +138,7 @@ type editorHost struct {
 	cfg        transport.Config
 	binary     string
 	idle       int
+	extensions string
 	loadConfig func() (EditorConfig, error)
 	// runtimeDir is /run/user/<uid>. With lingering and a running user
 	// manager the editor is a user service there and outlives the daemon.
@@ -257,6 +275,11 @@ func (h *editorHost) env(dir string) []string {
 	if info, err := os.Stat(h.runtimeDir); err == nil && info.IsDir() {
 		env = append(env, "XDG_RUNTIME_DIR="+h.runtimeDir)
 	}
+	if h.extensions == EditorExtensionsBuiltin {
+		// An empty gallery is how code-server says there is none: the
+		// extensions view offers no search and no install.
+		env = append(env, "EXTENSIONS_GALLERY={}")
+	}
 	return env
 }
 
@@ -276,6 +299,9 @@ func (h *editorHost) prepare(dir string) error {
 	}
 	if h.binary == "" {
 		return nil
+	}
+	if err := h.prepareInstalled(dir); err != nil {
+		return err
 	}
 	builtin := filepath.Join(dir, "builtin")
 	if err := os.RemoveAll(builtin); err != nil {
@@ -313,8 +339,35 @@ func (h *editorHost) prepare(dir string) error {
 	})
 }
 
+// prepareInstalled makes the directory the editor installs extensions into.
+// In the default mode there is none of ours and code-server uses the person's
+// own. When only the built-in extensions are allowed, it is a fresh empty one
+// that cannot be written: an install, from the gallery or a package file,
+// fails where it would have to put the files, and nothing the person
+// installed earlier is loaded.
+func (h *editorHost) prepareInstalled(dir string) error {
+	installed := filepath.Join(dir, "extensions")
+	// A read-only directory cannot be emptied until it is writable again.
+	if err := os.Chmod(installed, 0o700); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.RemoveAll(installed); err != nil {
+		return err
+	}
+	if h.extensions != EditorExtensionsBuiltin {
+		return nil
+	}
+	if err := os.Mkdir(installed, 0o700); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(installed, "extensions.json"), []byte("[]"), 0o400); err != nil {
+		return err
+	}
+	return os.Chmod(installed, 0o500)
+}
+
 func (h *editorHost) args(dir string) []string {
-	return []string{"--auth", "none", "--socket", filepath.Join(dir, "code-server.sock"), "--socket-mode", "600",
+	args := []string{"--auth", "none", "--socket", filepath.Join(dir, "code-server.sock"), "--socket-mode", "600",
 		"--config", "/dev/null", "--disable-telemetry", "--disable-update-check", "--disable-getting-started-override",
 		"--idle-timeout-seconds", strconv.Itoa(h.idle),
 		// A closed or reloaded frame leaves its window's extension host
@@ -329,6 +382,10 @@ func (h *editorHost) args(dir string) []string {
 		// cache. Extension assets retain code-server's normal caching.
 		"--disable-file-cache",
 		"--vscode-option", "builtin-extensions-dir=" + filepath.Join(dir, "builtin")}
+	if h.extensions == EditorExtensionsBuiltin {
+		args = append(args, "--extensions-dir", filepath.Join(dir, "extensions"))
+	}
+	return args
 }
 
 // ensure starts the editor if it is not running and waits until code-server
@@ -339,7 +396,7 @@ func (h *editorHost) ensure(ctx context.Context) (bool, error) {
 	defer h.mu.Unlock()
 	if h.loadConfig != nil {
 		operator := h.operator()
-		h.binary, h.idle = operator.CodeServer, operator.IdleTimeoutSeconds
+		h.binary, h.idle, h.extensions = operator.CodeServer, operator.IdleTimeoutSeconds, operator.Extensions
 		if h.binary == "" {
 			return false, errEditorUnavailable
 		}
@@ -581,11 +638,12 @@ func EditorHandler(ctx context.Context, cfg transport.Config, trusted func(*http
 }
 
 // MountEditorFixture serves the editor routes in the synthetic browser host
-// with a stand-in code-server that start serves on dir/code-server.sock.
-func MountEditorFixture(ctx context.Context, mux *http.ServeMux, cfg transport.Config, trusted func(*http.Request) bool, dir, codeServer string, start func(dir string) error, log *slog.Logger) {
+// with a stand-in code-server that start serves on dir/code-server.sock, or a
+// real one (codeServer) started under the operator's extension mode.
+func MountEditorFixture(ctx context.Context, mux *http.ServeMux, cfg transport.Config, trusted func(*http.Request) bool, dir, codeServer, extensions string, start func(dir string) error, log *slog.Logger) {
 	h := &editorHost{cfg: cfg, ctx: ctx, log: log, privateDir: dir, start: start}
 	if codeServer != "" {
-		h.binary, h.idle, h.start = codeServer, editorDefaultIdle, nil
+		h.binary, h.idle, h.start, h.extensions = codeServer, editorDefaultIdle, nil, extensions
 	}
 	handler := h.handler(trusted)
 	for _, p := range []string{EditorPath, EditorStartPath, EditorWorkspacePath, EditorOpenPath, EditorStopPath, EditorRelayPrefix} {

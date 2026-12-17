@@ -423,7 +423,11 @@ func finishGeneration(s Site) error {
 		if e != nil {
 			return e
 		}
-		b, _ := json.Marshal(map[string]string{"code_server": editor + "/bin/code-server"})
+		operator := map[string]string{"code_server": editor + "/bin/code-server"}
+		if s.Editor != nil && s.Editor.Extensions != nil {
+			operator["extensions"] = *s.Editor.Extensions
+		}
+		b, _ := json.Marshal(operator)
 		if e = installPolicy("/", policyFile{"/opt/open-habitat/editor.json", string(b)}, 0); e != nil {
 			return e
 		}
