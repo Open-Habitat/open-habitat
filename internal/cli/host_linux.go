@@ -91,6 +91,12 @@ func hostCommand(args []string) (any, error) {
 		if e != nil {
 			return nil, hostError(e)
 		}
+		for _, c := range host.InspectMetadata(ctx) {
+			r.Checks = append(r.Checks, c)
+			if c.Status != "pass" {
+				r.Ready = false
+			}
+		}
 		r.Warnings = append(r.Warnings, host.BindingWarnings(ctx)...)
 		if !r.Ready {
 			return nil, hostBlocked("host_check_blocked", "host checks failed or are unavailable; inspect error.result.data.checks", r)

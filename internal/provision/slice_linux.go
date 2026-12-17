@@ -107,12 +107,15 @@ func ensureDaemonSliceAt(base string, owner uint32, name string, uid uint32) (ch
 		return false, ErrInvalid
 	}
 	want := DaemonSliceContent(name, uid)
+	return ensureSliceDropInAt(base, owner, DaemonSliceDir(name), DaemonSliceFile, want, true)
+}
+
+func ensureSliceDropInAt(base string, owner uint32, dirName, fileName, want string, exclusive bool) (changed bool, err error) {
 	parent, err := openUnitBase(base, owner)
 	if err != nil {
 		return false, ErrInvalid
 	}
 	defer unix.Close(parent)
-	dirName := DaemonSliceDir(name)
 	if err := unix.Mkdirat(parent, dirName, 0755); err == nil {
 		changed = true
 		if unix.Fsync(parent) != nil {
@@ -143,11 +146,11 @@ func ensureDaemonSliceAt(base string, owner uint32, name string, uid uint32) (ch
 	if err != nil {
 		return false, ErrInvalid
 	}
-	next := "." + DaemonSliceFile + ".next"
+	next := "." + fileName + ".next"
 	present := false
 	for _, n := range names {
 		switch {
-		case n == DaemonSliceFile:
+		case n == fileName:
 			present = true
 		case n == next:
 			// An interrupted write of our own: a root-owned regular file
@@ -156,12 +159,12 @@ func ensureDaemonSliceAt(base string, owner uint32, name string, uid uint32) (ch
 			if unix.Fstatat(dir, n, &nst, unix.AT_SYMLINK_NOFOLLOW) != nil || nst.Mode&unix.S_IFMT != unix.S_IFREG || nst.Uid != owner || unix.Unlinkat(dir, n, 0) != nil {
 				return false, ErrInvalid
 			}
-		case strings.HasSuffix(n, ".conf"):
+		case exclusive && strings.HasSuffix(n, ".conf"):
 			return false, ErrInvalid
 		}
 	}
 	if present {
-		if !daemonSliceExact(dir, want, owner) {
+		if !sliceDropInExact(dir, fileName, want, owner) {
 			return false, ErrInvalid
 		}
 		return changed, nil
@@ -181,14 +184,14 @@ func ensureDaemonSliceAt(base string, owner uint32, name string, uid uint32) (ch
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
 	}
-	if err != nil || unix.Renameat(dir, next, dir, DaemonSliceFile) != nil || unix.Fsync(dir) != nil {
+	if err != nil || unix.Renameat(dir, next, dir, fileName) != nil || unix.Fsync(dir) != nil {
 		return false, ErrInvalid
 	}
 	return true, nil
 }
 
-func daemonSliceExact(dir int, want string, owner uint32) bool {
-	fd, err := unix.Openat(dir, DaemonSliceFile, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+func sliceDropInExact(dir int, fileName, want string, owner uint32) bool {
+	fd, err := unix.Openat(dir, fileName, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return false
 	}
@@ -243,27 +246,46 @@ func removeDaemonSliceAt(base string, owner uint32, name string) error {
 	return unix.Fsync(parent)
 }
 
-// daemonSliceWriter is the native executor's drop-in write, which broker
-// startup also runs for every binding it verifies.
-type daemonSliceWriter interface {
-	ensureDaemonSlice(context.Context, ExecutorIdentity) error
+// slicePolicyWriter reconciles the per-binding metadata block and, for
+// accounts not under removal, the daemon placement.
+type slicePolicyWriter interface {
+	ensureSlicePolicies(context.Context, ExecutorIdentity, bool) error
 }
 
 // ensureDaemonSlice is the unit step's write: the binding's drop-in, then a
 // reload so systemd sees it before the unit is verified.
 func (e *LinuxHostExecutor) ensureDaemonSlice(ctx context.Context, i ExecutorIdentity) error {
-	changed, err := ensureDaemonSliceAt(unitBase, 0, i.username, i.uid)
+	return e.ensureSlicePolicies(ctx, i, true)
+}
+
+func (e *LinuxHostExecutor) ensureSlicePolicies(ctx context.Context, i ExecutorIdentity, withDaemon bool) error {
+	return e.ensurePersonSlicesAt(ctx, unitBase, 0, i, withDaemon)
+}
+
+func (e *LinuxHostExecutor) ensurePersonSlicesAt(ctx context.Context, base string, owner uint32, i ExecutorIdentity, withDaemon bool) error {
+	changed, err := ensureMetadataSliceAt(base, owner, i.uid)
 	if err != nil {
 		return err
 	}
-	// An exact file the manager has not loaded is a write whose reload was
-	// cut short; without this check no later start would ever reload it.
-	if !changed {
-		b, err := e.command(ctx, systemctl, "show", "open-habitat-daemon@"+i.username+".service", "--property=Slice,DropInPaths", "--no-pager")
-		changed = err != nil || !daemonSliceShown(b, i)
+	if withDaemon {
+		daemonChanged, err := ensureDaemonSliceAt(base, owner, i.username, i.uid)
+		if err != nil {
+			return err
+		}
+		changed = changed || daemonChanged
+		if !changed {
+			b, err := e.command(ctx, systemctl, "show", "open-habitat-daemon@"+i.username+".service", "--property=Slice,DropInPaths", "--no-pager")
+			changed = err != nil || !daemonSliceShown(b, i)
+		}
 	}
-	if changed {
-		if _, err := e.command(ctx, systemctl, "daemon-reload"); err != nil {
+	loaded := func() bool {
+		m, err := e.command(ctx, systemctl, "show", daemonSlice(i.uid), "--property=IPAddressDeny,DropInPaths", "--no-pager")
+		return err == nil && MetadataSliceShown(m, i.uid)
+	}
+	// Reconcile both files even when neither needed rewriting: a crash
+	// between rename and daemon-reload otherwise leaves stale PID 1 state.
+	if changed || !loaded() {
+		if _, err := e.command(ctx, systemctl, "daemon-reload"); err != nil || !loaded() {
 			return ErrInvalid
 		}
 	}
@@ -276,13 +298,13 @@ func daemonSliceShown(b []byte, i ExecutorIdentity) bool {
 	return properties(b, map[string]string{"Slice": daemonSlice(i.uid), "DropInPaths": daemonSlicePath(i.username)})
 }
 
-// EnsureDaemonSlices writes the drop-in of every committed binding that has
-// none, for an installation that predates them. Host maintenance calls it
+// EnsureDaemonSlices writes the missing daemon placement and metadata policy
+// drop-ins for every committed binding on an installation that predates them. Host maintenance calls it
 // under its operation lock, after the broker is initialized and before its
 // own daemon-reload and verification; the daemons it restarts afterwards
 // start in their user slices. It holds the ledger lock, so it reads the
-// same committed bindings the broker and the activation gate do. A binding
-// under removal is skipped: the removal deletes its drop-in.
+// same committed bindings the broker and the activation gate do. Removal
+// grace can be cancelled, so the metadata policy still goes on those slices.
 func EnsureDaemonSlices(ctx context.Context) error {
 	if os.Geteuid() != 0 || ctx == nil || ctx.Err() != nil {
 		return ErrInvalid
@@ -318,11 +340,18 @@ func ensureDaemonSlicesAt(ctx context.Context, fd int, owner uint32, base string
 		if ctx.Err() != nil || b.UID < cfg.UIDMin || b.UID > cfg.UIDMax {
 			return ErrInvalid
 		}
-		if r := a.removal(b.ID); r != nil && r.UID == b.UID && r.Username == b.Username {
+		r := a.removal(b.ID)
+		underRemoval := r != nil && r.UID == b.UID && r.Username == b.Username
+		if underRemoval && r.Stage == RemovalRemoving {
 			continue
 		}
-		if _, err := ensureDaemonSliceAt(base, owner, b.Username, b.UID); err != nil {
+		if _, err := ensureMetadataSliceAt(base, owner, b.UID); err != nil {
 			return err
+		}
+		if !underRemoval {
+			if _, err := ensureDaemonSliceAt(base, owner, b.Username, b.UID); err != nil {
+				return err
+			}
 		}
 	}
 	return ctx.Err()

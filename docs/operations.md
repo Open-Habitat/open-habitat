@@ -3365,8 +3365,8 @@ a site that contains it, so upgrade first and add the field afterwards.
   manager (SSH sessions, a lingering person's shells and editors) are never
   restarted automatically by Ubuntu; they pick up the update when they are
   restarted or at reboot.
-- **Per-person resource limits:** everything a person runs is in their
-  `user-<uid>.slice`: their SSH sessions and lingering user manager (shells,
+- **Per-person resource limits:** the person's PAM login sessions and
+  lingering user manager run in `user-<uid>.slice` (shells,
   tmux, editors, Taskfleet workers) and their Open Habitat daemon
   `open-habitat-daemon@<user>.service` with every Pi conversation and every
   build, test or server its tools start. The broker writes the daemon's
@@ -3391,6 +3391,39 @@ a site that contains it, so upgrade first and add the field afterwards.
   is chosen systemd restarts it, ending that person's turns. Without such a
   drop-in nothing is limited, as before. Do not put limits on the daemon unit
   itself: apply and the broker refuse any other drop-in on product units.
+- **Cloud instance metadata:** the broker denies `169.254.169.254`,
+  `fd00:ec2::254` and `fd20:ce::254` in each bound person's
+  `user-<uid>.slice`, including on a normal upgrade for existing bindings.
+  This is an exact list, not discovery of every cloud's metadata service. It covers the daemon and the workloads it launches
+  (including the page reader's own proxy and headless browser), the user
+  manager and login sessions in the slice. Keep administrator drop-ins
+  separate. Do not set `IPAddressAllow` for a range that contains a metadata
+  endpoint on those units or their parent slices: the allow wins. `host
+  check` distinguishes an installed file, a loaded policy, an overlapping
+  allow, and missing, unsupported or unobservable cgroup BPF attachments.
+  Seeing a BPF attachment is not a packet test; the check never sends
+  requests to metadata. Use controlled endpoints on a disposable VM for
+  traffic qualification. Do not override iron's default metadata deny or
+  configure an unrestricted upstream proxy for iron.
+
+  On a host that uses the metadata address for DNS, enable `systemd-resolved`
+  and point `/etc/resolv.conf` to `/run/systemd/resolve/stub-resolv.conf`.
+  Clients query `127.0.0.53`; the system resolver contacts the upstream from
+  outside the slice. Do not use the flat upstream resolver file or allow the
+  metadata address as an exception. For rootless containers, configure and
+  test the runtime's DNS forwarding separately: its resolver must reach a
+  host stub or trusted DNS forwarder from the container namespace, not copy
+  the blocked upstream address into the container. Restrict any extra stub
+  listener to the intended container network; do not expose a recursive DNS
+  listener to the public network.
+
+  This is protection for sockets created by workloads in the slice, not a
+  boundary around the account. System cron and `at`, services or proxies
+  outside the slice, and sockets handed in from outside it are not covered.
+  Do not attach a cloud role to this host whose credentials people must not
+  be able to use. Withdrawing web access with `--keep-account` leaves the
+  block in place; full removal clears the block before the broker releases
+  the UID.
 - **Free space without per-user limits:** nothing stops one home from filling
   the shared filesystem. Watch `df -h /home` (the administrator storage page
   shows the same figures) and act before it is full: a full disk makes every

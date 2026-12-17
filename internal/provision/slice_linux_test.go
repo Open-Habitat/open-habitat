@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -176,11 +177,32 @@ func TestEnsureDaemonSlicesCoversCommittedBindingsNotUnderRemoval(t *testing.T) 
 	if err != nil || string(b) != DaemonSliceContent("person", 32000) {
 		t.Fatal("committed binding without its drop-in", err)
 	}
+	if b, err = os.ReadFile(filepath.Join(base, metadataSliceDir(32000), metadataSliceFile)); err != nil || string(b) != metadataSliceContent() {
+		t.Fatal("committed binding without its metadata policy", err)
+	}
 	if _, err = os.Lstat(filepath.Join(base, DaemonSliceDir("leaving"))); !os.IsNotExist(err) {
-		t.Fatal("drop-in written for a binding under removal", err)
+		t.Fatal("daemon drop-in written during removal grace", err)
+	}
+	leaving := filepath.Join(base, metadataSliceDir(32001), metadataSliceFile)
+	if b, err = os.ReadFile(leaving); err != nil || string(b) != metadataSliceContent() {
+		t.Fatal("cancellable removal without metadata policy", err)
+	}
+	allow := filepath.Join(state, "allowlist.json")
+	b, err = os.ReadFile(allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(allow, []byte(strings.Replace(string(b), `"stage":"closed"`, `"stage":"removing"`, 1)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Remove(leaving); err != nil {
+		t.Fatal(err)
 	}
 	if err = ensureDaemonSlicesAt(context.Background(), fd, owner, base); err != nil {
 		t.Fatal("repeat", err)
+	}
+	if _, err = os.Lstat(leaving); !os.IsNotExist(err) {
+		t.Fatal("policy recreated during data removal", err)
 	}
 	if err = os.WriteFile(filepath.Join(state, "pending.json"), []byte("{}"), 0600); err != nil {
 		t.Fatal(err)

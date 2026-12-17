@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -139,6 +140,12 @@ func startIron(t *testing.T, n *internet) (Dir, *Store, string) {
 
 func startIronLogs(t *testing.T, n *internet) (Dir, *Store, string, func() string) {
 	t.Helper()
+	return startIronWithEnv(t, "HTTPS_PROXY="+n.forwarder, "HTTP_PROXY="+n.forwarder, "SSL_CERT_FILE="+n.caPEM,
+		"IRON_PROXY_UPSTREAM_DENY_CIDRS=169.254.169.254/32")
+}
+
+func startIronWithEnv(t *testing.T, env ...string) (Dir, *Store, string, func() string) {
+	t.Helper()
 	bin := os.Getenv("OH_IRON_BINARY")
 	if bin == "" {
 		t.Skip("OH_IRON_BINARY names the pinned iron-proxy; scripts/test-web-search-iron.sh sets it")
@@ -147,9 +154,16 @@ func startIronLogs(t *testing.T, n *internet) (Dir, *Store, string, func() strin
 	dir, run := filepath.Join(root, "iron"), filepath.Join(t.TempDir(), "run")
 	must(t, os.Mkdir(run, 0755))
 	cmd := exec.Command(os.Args[0], "-test.run=^$")
-	cmd.Env = append(os.Environ(), "OH_IRON_HELPER=1", "OH_IRON_STATE="+dir, "OH_IRON_RUN="+run,
-		"HTTPS_PROXY="+n.forwarder, "HTTP_PROXY="+n.forwarder, "SSL_CERT_FILE="+n.caPEM,
-		"IRON_PROXY_UPSTREAM_DENY_CIDRS=169.254.169.254/32")
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(entry string) bool {
+		key, _, _ := strings.Cut(entry, "=")
+		switch strings.ToUpper(key) {
+		case "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "IRON_PROXY_UPSTREAM_DENY_CIDRS":
+			return true
+		}
+		return false
+	})
+	cmd.Env = append(cmd.Env, "OH_IRON_HELPER=1", "OH_IRON_STATE="+dir, "OH_IRON_RUN="+run)
+	cmd.Env = append(cmd.Env, env...)
 	out, _ := cmd.StdoutPipe()
 	cmd.Stderr = cmd.Stdout
 	must(t, cmd.Start())
@@ -187,8 +201,37 @@ func startIronLogs(t *testing.T, n *internet) (Dir, *Store, string, func() strin
 	return Dir(dir), store, run, readLogs
 }
 
-// search is one request to the search provider by a person's client: through
-// iron's tunnel, trusting only the CA iron published.
+// The test requires all targets to be locally bindable before sending any
+// request. Run it in the loopback-only namespace documented in TESTING.md.
+func TestRealIronDefaultMetadataDeny(t *testing.T) {
+	if os.Getenv("OH_IRON_METADATA_NETNS") != "1" {
+		t.Skip("requires synthetic metadata addresses in a networkless namespace")
+	}
+	var targets []string
+	for _, ip := range []string{"169.254.169.254", "fd00:ec2::254", "fd20:ce::254"} {
+		ln, err := net.Listen("tcp", net.JoinHostPort(ip, "0"))
+		must(t, err)
+		server := &httptest.Server{Listener: ln, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})}}
+		server.Start()
+		t.Cleanup(server.Close)
+		targets = append(targets, server.URL)
+	}
+	_, _, defaultRun, _ := startIronWithEnv(t)
+	_, _, controlRun, _ := startIronWithEnv(t, "IRON_PROXY_UPSTREAM_DENY_CIDRS=192.0.2.1/32")
+	for _, target := range targets {
+		u, err := url.Parse(target)
+		must(t, err)
+		if got := hostRequest(t, controlRun, target, u.Host, "X-Synthetic-Probe", "1"); got != http.StatusNoContent {
+			t.Errorf("positive control %s: got %d", u.Hostname(), got)
+		}
+		if got := hostRequest(t, defaultRun, target, u.Host, "X-Synthetic-Probe", "1"); got != http.StatusBadGateway {
+			t.Errorf("default deny %s: got %d, want 502", u.Hostname(), got)
+		}
+	}
+}
+
 func TestRealIronSlackReadAndCutoff(t *testing.T) {
 	const key, otherKey = "xoxp-SYNTHETIC-DEMO", "xoxp-SYNTHETIC-OTHER"
 	n := newInternetWithReply(t, func(w http.ResponseWriter, r *http.Request) {

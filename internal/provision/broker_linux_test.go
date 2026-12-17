@@ -470,12 +470,17 @@ func TestStartupBudgetsOnlyAtBoot(t *testing.T) {
 // sliceHost records the broker's slice drop-in writes beside the fake host.
 type sliceHost struct {
 	*fakeHost
-	slices []string
-	fail   bool
+	slices       []string
+	metadataOnly []string
+	fail         bool
 }
 
-func (s *sliceHost) ensureDaemonSlice(_ context.Context, i ExecutorIdentity) error {
-	s.slices = append(s.slices, i.username)
+func (s *sliceHost) ensureSlicePolicies(_ context.Context, i ExecutorIdentity, withDaemon bool) error {
+	if withDaemon {
+		s.slices = append(s.slices, i.username)
+	} else {
+		s.metadataOnly = append(s.metadataOnly, i.username)
+	}
 	if s.fail {
 		return ErrInvalid
 	}
@@ -519,5 +524,34 @@ func TestBrokerStartupWritesMissingSliceDropIns(t *testing.T) {
 	}
 	if strings.Join(guards, ",") != "slice_dropin" || len(s.slices) != 1 {
 		t.Fatalf("guards %v, slices %v", guards, s.slices)
+	}
+}
+
+func TestBrokerStartupWritesOnlyMetadataPolicyDuringRemovalGrace(t *testing.T) {
+	w, h := writerFixture(t)
+	put(t, w.Dir, "allowlist.json", `{"version":1,"epoch":4,"ids":[{"id":"42"},{"id":"43"}]}`)
+	if r := handle(w, "ensure", "42", "carol"); r.Route == nil {
+		t.Fatal(r)
+	}
+	r := handle(w, "ensure", "43", "dana")
+	if r.Route == nil {
+		t.Fatal(r)
+	}
+	s := &sliceHost{fakeHost: h}
+	w.Executor = s
+	for _, stage := range []string{"closing", "closed", "removing"} {
+		put(t, w.Dir, "allowlist.json", `{"version":1,"epoch":5,"ids":[{"id":"42"}],"removals":[{"id":"43","uid":`+number(r.Route.UID)+`,"username":"dana","due":"2026-11-07T09:30:00Z","actor":"42","at":"2026-10-24T09:30:00Z","stage":"`+stage+`"}]}`)
+		s.slices, s.metadataOnly = nil, nil
+		bindings, err := w.startupBindings(context.Background())
+		if err != nil || len(bindings) != 1 || strings.Join(s.slices, ",") != "carol" {
+			t.Fatalf("%s: %v, bindings=%v, daemon=%v", stage, err, bindings, s.slices)
+		}
+		want := "dana"
+		if stage == "removing" {
+			want = ""
+		}
+		if got := strings.Join(s.metadataOnly, ","); got != want {
+			t.Fatalf("%s: metadata-only writes %q, want %q", stage, got, want)
+		}
 	}
 }

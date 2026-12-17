@@ -37,6 +37,8 @@ type InstallationState struct {
 	// BoundAccounts is each bound subject's committed account name, which
 	// never changes; a declared name is checked against it.
 	BoundAccounts map[string]string `json:"bound_accounts"`
+	// Host-local observations need the committed UID, not an NSS lookup by name.
+	BoundUIDs     map[string]uint32 `json:"-"`
 	Epoch         uint64            `json:"epoch"`
 	ObservedEpoch uint64            `json:"observed_epoch"`
 	Generation    uint64            `json:"generation"`
@@ -161,6 +163,7 @@ func installationAt(ctx context.Context, fd int, owner uint32) (InstallationStat
 	s.BoundSubjects = []string{}
 	s.AccountNames = map[string]string{}
 	s.BoundAccounts = map[string]string{}
+	s.BoundUIDs = map[string]uint32{}
 	for _, x := range a.IDs {
 		if x.Alternate != "" {
 			s.AccountNames[x.ID] = x.Alternate
@@ -173,6 +176,7 @@ func installationAt(ctx context.Context, fd int, owner uint32) (InstallationStat
 		}
 		s.BoundSubjects = append(s.BoundSubjects, x.ID)
 		s.BoundAccounts[x.ID] = x.Username
+		s.BoundUIDs[x.ID] = x.UID
 	}
 	sort.Strings(s.Admission)
 	sort.Strings(s.BoundSubjects)

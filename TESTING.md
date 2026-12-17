@@ -613,6 +613,48 @@ systemd or first-login provisioning therefore need additional scenarios:
 | Real pinned Pi controller under mapped UIDs | `OH_PI_ARTIFACT_DIR=<archive-directory> ./scripts/test-real-pi-controller.sh` (cached image/archives required; Go from `.tools/` or PATH) |
 | Real Pi executes the supplied notice recipe in one tool call through the production CLI and own-UID agent listener | `./scripts/test-native-pi-notice.sh` (installed Pi SDK fixture and cached VM-tools container image required) |
 
+To prove the metadata firewall, build `go test -c` binaries for
+`./internal/provision` and `./internal/host` for the guest architecture. Copy
+both binaries, the locked page-reader package's `extension.mjs`, and
+`test/vm/test-metadata-systemd.sh` into a fresh disposable Ubuntu 24.04 VM
+with Python 3, Node, `systemd-resolved`, `dnsmasq-base`, `dnsutils`, `podman`,
+`slirp4netns` and `busybox-static`. Run **as root in that VM only**:
+
+```sh
+bash test-metadata-systemd.sh --disposable-vm ./provision.test ./host.test ./extension.mjs
+```
+
+The fixture changes the guest's account, resolver, and slice state; destroy the
+VM afterwards. It makes all three test addresses reachable from an unconfined
+control before testing the daemon, user manager and system session scope, then
+checks sockets already open across reload. It tests the pinned page reader's
+Node proxy rather than browser rendering, and checks cloud-style DNS through
+the system stub and through a separately configured rootless container. It
+never contacts real instance metadata, and does not qualify a cloud image or
+verify a serving host's rules.
+
+To check the pinned iron defaults separately, verify the binary against
+`runtime/iron-proxy/artifacts.sha256`, set `OH_IRON_BINARY` to its absolute
+path, and run in a rootless namespace with loopback only:
+
+```sh
+export OH_IRON_BINARY
+podman unshare unshare -n bash -ec '
+  umask 077
+  ip link set lo up
+  ip addr add 169.254.169.254/32 dev lo
+  ip -6 addr add fd00:ec2::254/128 dev lo nodad
+  ip -6 addr add fd20:ce::254/128 dev lo nodad
+  export OH_IRON_METADATA_NETNS=1
+  # Iron deliberately refuses UID 0, even in a rootless namespace.
+  exec unshare --user --map-user 1000 --map-group 1000 \
+    ./scripts/test-focused.sh --area go --go-package ./internal/ironproxy
+'
+```
+
+The test uses locally bound synthetic servers and a separate proxy with a
+nonmatching deny range as its positive control for all three addresses.
+
 The native notice fixture runs in a networkless rootless container. Container
 PID 1 creates the CLI's fixed-path socket and passes it to a synthetic controller
 under a nonroot UID; production CLI socket-trust and daemon peer checks still

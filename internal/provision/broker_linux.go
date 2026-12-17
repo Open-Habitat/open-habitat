@@ -349,15 +349,16 @@ func (w Writer) startupBindings(ctx context.Context) ([]ExecutorIdentity, error)
 		if ctx.Err() != nil || b.UID < w.UIDMin || b.UID > w.UIDMax {
 			return nil, ErrBrokerStartup
 		}
-		// A binding under removal is neither verified nor activated: its
-		// quota record, account and home may already be partly gone, and
-		// the removal runner observes and continues it (ADR 0037).
-		if e := a.removal(b.ID); e != nil && e.UID == b.UID && e.Username == b.Username {
+		r := a.removal(b.ID)
+		underRemoval := r != nil && r.UID == b.UID && r.Username == b.Username
+		// Do not recreate policy once the runner might have removed the
+		// account. Before data removal the account can still be reopened.
+		if underRemoval && r.Stage == RemovalRemoving {
 			continue
 		}
 		// A binding on a filesystem that lost quota accounting must not be
 		// authorized just because its NSS identity and socket still exist.
-		if !w.NoUserQuota {
+		if !underRemoval && !w.NoUserQuota {
 			q, err := w.Quota.Read(b.UID)
 			if err != nil || !validLimit(q.Limit) {
 				if w.GuardEvent != nil {
@@ -367,19 +368,19 @@ func (w Writer) startupBindings(ctx context.Context) ([]ExecutorIdentity, error)
 			}
 		}
 		i := b.identity()
-		// The broker owns each binding's daemon slice drop-in and the
-		// verification below requires it. A binding committed before the
-		// drop-in existed gets it here, under the ledger lock, whatever
-		// installed the new release: host upgrade writes it too, but an
-		// operator's own upgrade path need not. A foreign file in that
-		// directory is refused, never repaired.
-		if s, ok := w.Executor.(daemonSliceWriter); ok {
-			if err := s.ensureDaemonSlice(ctx, i); err != nil {
+		// Reconcile the broker's slice drop-ins under the ledger lock, even
+		// after an operator upgrade that only replaced the binaries.
+		if s, ok := w.Executor.(slicePolicyWriter); ok {
+			if err := s.ensureSlicePolicies(ctx, i, !underRemoval); err != nil {
 				if w.GuardEvent != nil {
 					w.GuardEvent("slice_dropin")
 				}
 				return nil, ErrBrokerStartup
 			}
+		}
+		// Pending removals are never verified or activated.
+		if underRemoval {
+			continue
 		}
 		var verifyErr error
 		if native, ok := w.Executor.(*LinuxHostExecutor); ok {
