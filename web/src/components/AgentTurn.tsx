@@ -143,9 +143,8 @@ export type TurnStep = (
   | { kind: "other"; key: string; node: ReactNode }
   /** A notice about the turn itself, not work that can be collapsed. */
   | { kind: "notice"; key: string; node: ReactNode }
-  /** A message the agent sent to another conversation of the person
-   * drawn where it was sent, in place of its tool
-   * row, and closing the stage as a reply does. */
+  /** A send closes the stage but stays visible as its own work row, so
+   * the person need not open tool output to see what the agent sent. */
   | { kind: "message"; key: string; node: ReactNode }
   | {
       kind: "text";
@@ -577,7 +576,7 @@ export function AgentTurn({
               </div>
             ) : null}
             {stage.end?.kind === "message" ? (
-              <div className="ah-turn-reply" data-testid="stage-message">
+              <div className="ah-turn-sent" data-testid="stage-message">
                 {stage.end.node}
               </div>
             ) : stage.end && role ? (

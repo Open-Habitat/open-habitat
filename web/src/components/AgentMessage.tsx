@@ -1,6 +1,7 @@
-import { createContext, type MouseEvent, useContext } from "react";
-import { useNavigate } from "react-router";
+import { createContext, useContext, useId, useState } from "react";
+import { Link } from "react-router";
 import { useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { agentMessageText } from "../text/agentMessage";
 import { MessageTime } from "./ConversationTimes";
 import { messageClock } from "./conversationTimes";
@@ -10,14 +11,9 @@ import { SharedViewer } from "./Multiplayer";
 import { quotePlain } from "./ReplyQuote";
 import "./AgentMessage.css";
 
-// Agent messages between the person's conversations (round 2026-11-25-agent-agent-message-4: incoming A Kirjeet,
-// outgoing A Peili, copy B Hiljainen). A block says only who it is from or
-// to, with a link to the same message in the other conversation, the time
-// and the message; a quote is one line, only when the agent quoted. What
-// it says comes from the daemon's typed history facts: the incoming block
-// from the <agent-message> block the daemon wrote, the outgoing one from
-// the CLI's typed result. Nothing here reads a command line or decides who
-// wrote what.
+// The received letter and the sent work row read the daemon's typed
+// history facts, not the command line. Both link to the same message in
+// the other conversation when the viewer is allowed to open it.
 
 /** history.schema.json#/$defs/agentQuote */
 export type AgentQuoteFact = {
@@ -69,21 +65,7 @@ export type QuotedMessage = {
   at?: number;
 };
 
-export function AgentLetter({
-  direction,
-  messageId,
-  peerId,
-  peerTitle,
-  peerWorkspace,
-  at,
-  text,
-  truncated = false,
-  quote,
-  quoted,
-  hideQuote = false,
-}: {
-  /** in: another conversation sent it here; out: this agent sent it. */
-  direction: "in" | "out";
+type AgentMessageProps = {
   messageId: string;
   /** The other conversation; null for an agent outside the person's
    * conversations, undefined when the participant's read leaves it out. */
@@ -97,12 +79,17 @@ export function AgentLetter({
   quoted?: QuotedMessage;
   /** The quoted message is directly above this block. */
   hideQuote?: boolean;
-}) {
+};
+
+function usePeer({
+  messageId,
+  peerId,
+  peerTitle,
+  peerWorkspace,
+}: AgentMessageProps) {
   const t = useText(agentMessageText);
   const control = useContext(AgentMessageContext);
   const shared = useContext(SharedViewer);
-  const navigate = useNavigate();
-  const incoming = direction === "in";
   const row = peerId && !shared ? control?.peer(peerId) : undefined;
   const name = shared
     ? t.ownersOther
@@ -114,19 +101,19 @@ export function AgentLetter({
     !shared && peerId && workspace
       ? `/workspaces/${workspace}?conversation=${peerId}&message=${messageId}`
       : undefined;
-  const open = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (
-      !href ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    event.preventDefault();
-    navigate(href);
-  };
+  return { name, href };
+}
+
+function AgentMessageBody({
+  text,
+  truncated,
+  quote,
+  quoted,
+  hideQuote,
+}: AgentMessageProps) {
+  const t = useText(agentMessageText);
+  const control = useContext(AgentMessageContext);
+  const shared = useContext(SharedViewer);
   const who = !quoted
     ? undefined
     : quoted.self
@@ -149,51 +136,123 @@ export function AgentLetter({
     </>
   ) : null;
   return (
+    <div className="ah-prose">
+      {quote && !hideQuote ? (
+        control ? (
+          <button
+            type="button"
+            className="ah-agent-quote"
+            data-testid="agent-letter-quote"
+            data-quote={quote.message_id}
+            aria-label={quoteLabel}
+            onClick={() => control.onJump(quote.message_id)}
+          >
+            {quoteBody}
+          </button>
+        ) : (
+          <div
+            className="ah-agent-quote"
+            data-testid="agent-letter-quote"
+            data-quote={quote.message_id}
+            role="note"
+            aria-label={quoteLabel}
+          >
+            {quoteBody}
+          </div>
+        )
+      ) : null}
+      <Markdown text={truncated ? `${text} …` : text} />
+    </div>
+  );
+}
+
+export function AgentLetter(props: AgentMessageProps) {
+  const t = useText(agentMessageText);
+  const { name, href } = usePeer(props);
+  return (
     <article
-      className={`ah-message ah-agent-letter ah-agent-letter-${direction}`}
-      data-testid={incoming ? "agent-letter" : "agent-letter-out"}
-      data-agent-message={messageId}
-      aria-label={incoming ? t.from(name) : t.to(name)}
+      className="ah-message ah-agent-letter ah-agent-letter-in"
+      data-testid="agent-letter"
+      data-agent-message={props.messageId}
+      aria-label={t.from(name)}
     >
       <header>
         <strong className="ah-agent-letter-from">
-          <Icon name={incoming ? "agent" : "arrowUp"} />
+          <Icon name="agent" />
           {href ? (
-            <a href={href} onClick={open} data-testid="agent-letter-peer">
+            <Link to={href} data-testid="agent-letter-peer">
               {name}
-            </a>
+            </Link>
           ) : (
             <span data-testid="agent-letter-peer">{name}</span>
           )}
         </strong>
-        {at !== undefined ? <MessageTime at={at} /> : null}
+        {props.at !== undefined ? <MessageTime at={props.at} /> : null}
       </header>
-      <div className="ah-prose">
-        {quote && !hideQuote ? (
-          control ? (
-            <button
-              type="button"
-              className="ah-agent-quote"
-              data-testid="agent-letter-quote"
-              data-quote={quote.message_id}
-              aria-label={quoteLabel}
-              onClick={() => control.onJump(quote.message_id)}
-            >
-              {quoteBody}
-            </button>
+      <AgentMessageBody {...props} />
+    </article>
+  );
+}
+
+export function SentAgentMessageRow({
+  state,
+  delivery,
+  ...props
+}: AgentMessageProps & Pick<SentAgentMessageFact, "state" | "delivery">) {
+  const t = useText(agentMessageText);
+  const { name, href } = usePeer(props);
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
+  // The receipt describes admission, not what the recipient has since read.
+  const status =
+    state === "held" ? "held" : delivery === "follow-up" ? "queued" : "sent";
+  const preview = quotePlain(props.text.trimStart().split(/\r?\n/, 1)[0]);
+  return (
+    <article
+      className="ah-agent-sent"
+      data-testid="agent-sent-row"
+      data-agent-message={props.messageId}
+      aria-label={t.to(name)}
+    >
+      <div className="ah-agent-sent-head">
+        <div className="ah-agent-sent-action">
+          <button
+            type="button"
+            data-testid="agent-sent-toggle"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => setOpen(!open)}
+          >
+            <Icon name="forward" />
+            {t.sentAction}
+          </button>
+          <Icon name="arrowUp" className="ah-agent-sent-direction" />
+          {href ? (
+            <Link to={href} data-testid="agent-sent-peer">
+              {name}
+            </Link>
           ) : (
-            <div
-              className="ah-agent-quote"
-              data-testid="agent-letter-quote"
-              data-quote={quote.message_id}
-              role="note"
-              aria-label={quoteLabel}
-            >
-              {quoteBody}
-            </div>
-          )
+            <span data-testid="agent-sent-peer">{name}</span>
+          )}
+        </div>
+        <span className="ah-agent-sent-meta">
+          {props.at !== undefined ? (
+            <>
+              <MessageTime at={props.at} />
+              {factSeparator()}
+            </>
+          ) : null}
+          <span data-testid="agent-sent-state" className="ah-agent-sent-state">
+            <Icon name={status === "sent" ? "arrowUp" : "queue"} />
+            {t.status[status]}
+          </span>
+        </span>
+        {!open && preview ? (
+          <span className="ah-agent-sent-preview">{preview}</span>
         ) : null}
-        <Markdown text={truncated ? `${text} …` : text} />
+      </div>
+      <div id={bodyId} hidden={!open} className="ah-agent-sent-body">
+        {open ? <AgentMessageBody {...props} /> : null}
       </div>
     </article>
   );

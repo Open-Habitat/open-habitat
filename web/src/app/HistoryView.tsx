@@ -23,6 +23,7 @@ import {
   AgentLetter,
   AgentMessageContext,
   type QuotedMessage,
+  SentAgentMessageRow,
 } from "../components/AgentMessage";
 import { AgentTurn, ThinkingRow, type TurnStep } from "../components/AgentTurn";
 import { archiveAction } from "../components/ArchiveControls";
@@ -1630,9 +1631,10 @@ export function prepareSavedTimeline(
           key,
           at,
           node: (
-            <AgentLetter
-              direction="out"
+            <SentAgentMessageRow
               messageId={sent.message_id}
+              state={sent.state}
+              delivery={sent.delivery}
               peerId={sent.to}
               peerTitle={sent.title}
               peerWorkspace={sent.workspace_id}
@@ -1920,7 +1922,6 @@ export function prepareSavedTimeline(
         awayEntry: entry.entry_key,
         content: (
           <AgentLetter
-            direction="in"
             messageId={fact.message_id}
             peerId={fact.from_agent_id}
             peerTitle={fact.title}

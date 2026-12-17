@@ -112,7 +112,6 @@ const incoming = (id: string, from: Peer, time: string, text: string, quote?: Se
   kind: "user",
   content: (
     <AgentLetter
-      direction="in"
       messageId={id}
       peerId={from.id}
       peerTitle={from.title}

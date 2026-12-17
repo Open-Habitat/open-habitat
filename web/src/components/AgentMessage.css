@@ -1,7 +1,5 @@
-/* Agent messages between the person's conversations (round
-   2026-11-25-agent-agent-message-4, B Hiljainen). The incoming letter is the
-   person's message geometry with another sender and an accent edge; the
-   outgoing mirror is the same surface and edge on the agent's side. */
+/* A received letter has the person's message geometry, with another
+   sender and an accent edge. The send is work in the agent's turn. */
 .ah-message.ah-agent-letter > header {
   display: flex;
   flex-wrap: wrap;
@@ -81,4 +79,107 @@ button.ah-agent-quote:focus-visible {
   outline: var(--ah-focus-width) solid var(--ah-focus);
   outline-offset: 2px;
   border-radius: var(--ah-r-sm);
+}
+
+.ah-turn-sent {
+  position: relative;
+}
+.ah-agent-sent {
+  grid-column: 2;
+  min-width: 0;
+  font-size: var(--ah-size-meta);
+}
+.ah-agent-sent-head {
+  --ah-sent-inset: calc(14px + 2 * var(--ah-s2));
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 var(--ah-s2);
+  padding: var(--ah-s1) var(--ah-s2);
+  border-radius: var(--ah-r-md);
+}
+.ah-agent-sent-head:hover {
+  background: var(--ah-hover);
+}
+.ah-agent-sent-action,
+.ah-agent-sent-action > button,
+.ah-agent-sent-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  min-width: 0;
+}
+.ah-agent-sent-action > button {
+  flex: none;
+  gap: var(--ah-s2);
+  border: 0;
+  padding: 0;
+  color: var(--ah-ink);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+/* Make the header a hit target without putting the destination link inside
+   the disclosure button. The link stays a separate tab stop. */
+.ah-agent-sent-action > button::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--ah-r-md);
+  content: "";
+}
+.ah-agent-sent-action > a {
+  position: relative;
+  color: var(--ah-accent-ink);
+}
+.ah-agent-sent-action > :is(a, span) {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.ah-agent-sent-action > button:focus-visible::after,
+.ah-agent-sent-action > a:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: 2px;
+}
+.ah-agent-sent-head svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.ah-agent-sent-action > button > svg {
+  color: var(--ah-muted);
+}
+.ah-agent-sent-action > button[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.ah-agent-sent-direction {
+  transform: rotate(45deg);
+}
+.ah-agent-sent-meta {
+  display: inline-flex;
+  align-items: center;
+  white-space: pre;
+  color: var(--ah-muted);
+}
+.ah-agent-sent-preview {
+  flex-basis: 100%;
+  min-width: 0;
+  margin-inline-start: calc(var(--ah-sent-inset) - var(--ah-s2));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ah-muted);
+}
+.ah-agent-sent-body {
+  margin-inline-start: var(--ah-s3);
+  padding: var(--ah-s1) 0 var(--ah-s1) var(--ah-s3);
+  border-inline-start: 2px solid var(--ah-line-strong);
+  font-size: var(--ah-size-body);
+}
+@media (max-width: 520px) {
+  .ah-agent-sent-meta {
+    flex-basis: 100%;
+    margin-inline-start: calc(var(--ah-sent-inset) - var(--ah-s2));
+  }
 }

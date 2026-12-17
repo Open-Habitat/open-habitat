@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
+import { snapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
 
 // Agent messages between the person's conversations through the real gateway and daemon. The synthetic history
@@ -36,26 +38,32 @@ const feed = (page: Page) => page.locator(".ah-feed");
 const message = (page: Page, n: number) =>
   feed(page).locator(`[data-agent-message="${m(n)}"]`);
 
-for (const width of [1440, 390]) {
-  test(`@agent-messages both sides, quotes and links between the conversations ${width}`, async ({
+const layouts = [1440, 390].flatMap((width) =>
+  ["light", "dark", "contrast"].map((theme) => ({ width, theme })),
+);
+for (const { width, theme } of layouts) {
+  test(`@agent-messages sent work rows and letters ${theme} ${width}`, async ({
     page,
   }) => {
     test.setTimeout(90000);
     await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript((choice) => {
+      localStorage.setItem("nah:theme", choice);
+    }, theme);
     await signIn(page);
     await page.goto(`/agents/${report}`);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await expect(feed(page)).toContainText("Synthetic report done.", {
       timeout: 15000,
     });
 
-    // The report sent m1, m4 and m6 and received m2, m3 and m5: every one
-    // is its own block, none is the person's bubble or a tool row.
-    await expect(feed(page).getByTestId("agent-letter-out")).toHaveCount(3);
+    // Sent messages are visible work rows; only received messages are letters.
+    await expect(feed(page).getByTestId("agent-sent-row")).toHaveCount(3);
     await expect(feed(page).getByTestId("agent-letter")).toHaveCount(3);
     for (const n of [1, 4, 6])
       await expect(message(page, n)).toHaveAttribute(
         "data-testid",
-        "agent-letter-out",
+        "agent-sent-row",
       );
     for (const n of [2, 3, 5])
       await expect(message(page, n)).toHaveAttribute(
@@ -80,7 +88,28 @@ for (const width of [1440, 390]) {
       "aria-label",
       "Viesti keskusteluun Synthetic charts",
     );
-    const link = message(page, 1).getByTestId("agent-letter-peer");
+    const short = message(page, 6);
+    await expect(short.getByTestId("agent-sent-state")).toHaveText(
+      "Odottaa toimitusta",
+    );
+    await expect(short).toContainText("Synthetic thanks");
+    const long = message(page, 1);
+    const toggle = long.getByRole("button", { name: "Lähetti viestin" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(long.locator("time")).toHaveText(/^\d{1,2}\.\d{2}$/);
+    await expect(long.getByTestId("agent-sent-state")).toHaveText("Lähetetty");
+    await expect(long).toContainText("Synthetic Q3 figures are ready");
+    await expect(long).not.toContainText("Keep the monthly breakdown");
+    await toggle.focus();
+    await toggle.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(long.getByRole("listitem")).toHaveText([
+      "Keep the monthly breakdown.",
+      "Leave the source figures unchanged.",
+    ]);
+    await toggle.press("Space");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const link = long.getByRole("link", { name: "Synthetic charts" });
     await expect(link).toHaveText("Synthetic charts");
     expect(await link.getAttribute("href")).toMatch(
       new RegExp(
@@ -98,6 +127,7 @@ for (const width of [1440, 390]) {
       await expect(
         message(page, n).getByTestId("agent-letter-quote"),
       ).toHaveCount(0);
+    await message(page, 4).getByTestId("agent-sent-toggle").click();
     const quote = message(page, 4).getByTestId("agent-letter-quote");
     await expect(quote).toHaveText(
       "Synthetic gap: September is missing from data/q3.csv. …",
@@ -117,9 +147,18 @@ for (const width of [1440, 390]) {
     await expect(
       message(page, 5).getByTestId("agent-letter-quote"),
     ).toHaveAttribute("aria-label", /^Lainaus: tämä agentti klo /);
+    await short.getByTestId("agent-sent-toggle").click();
+    await expect(short.getByTestId("agent-letter-quote")).toHaveCount(0);
+    await short.getByTestId("agent-sent-toggle").click();
+
+    // The refused send is still shown as a failed tool call, not a receipt.
+    const failure = feed(page).getByTestId("turn-failures");
+    await expect(failure).toHaveCount(1);
+    await failure.click();
     await expect(
-      message(page, 6).getByTestId("agent-letter-quote"),
-    ).toHaveCount(0);
+      feed(page).locator('.ah-tool-row[data-state="failed"]'),
+    ).toHaveCount(1);
+    await failure.click();
 
     expect(
       (
@@ -130,7 +169,7 @@ for (const width of [1440, 390]) {
       ).violations,
     ).toEqual([]);
     await page.screenshot({
-      path: `test-results/agent-messages-report-${width}.png`,
+      path: `test-results/agent-messages-report-${theme}-${width}.png`,
     });
 
     // Pressing a quote shows its original in this conversation.
@@ -155,23 +194,70 @@ for (const width of [1440, 390]) {
     await expect(message(page, 4).getByTestId("agent-letter-quote")).toHaveText(
       /^Synthetic gap: September is missing from data\/q3\.csv\. …$/,
     );
+    await message(page, 5).getByTestId("agent-sent-toggle").click();
     await expect(
       message(page, 5).getByTestId("agent-letter-quote"),
     ).toHaveCount(0);
     await expect(
       message(page, 6).getByTestId("agent-letter-quote"),
     ).toHaveCount(1);
+    await expect(message(page, 3).getByTestId("agent-sent-state")).toHaveText(
+      "Jonossa",
+    );
     await expect(message(page, 2)).toHaveAttribute(
       "aria-label",
       "Viesti keskusteluun Synthetic report",
     );
     await page.screenshot({
-      path: `test-results/agent-messages-charts-${width}.png`,
+      path: `test-results/agent-messages-charts-${theme}-${width}.png`,
     });
   });
 }
 
 for (const width of [1440, 390]) {
+  for (const locale of ["fi-FI", "en-US"]) {
+    test.describe(`sent message Explain cards ${width} ${locale}`, () => {
+      test.use({ viewport: { width, height: 900 }, locale });
+      test("@agent-messages explains the disclosure, link and quote separately", async ({
+        page,
+      }) => {
+        await signIn(page);
+        await page.goto(`/agents/${report}`);
+        const row = message(page, 4);
+        const toggle = row.getByTestId("agent-sent-toggle");
+        const destination = row.getByTestId("agent-sent-peer");
+        const quote = row.getByTestId("agent-letter-quote");
+        const card = page.getByTestId("explain-card");
+        await expect(toggle).toHaveText(
+          locale === "fi-FI" ? "Lähetti viestin" : "Sent a message",
+        );
+        await pressHeaderRow(page, "explain");
+        await expect(page.getByTestId("explain-bar")).toBeVisible();
+        await toggle.hover();
+        await expect(card).toHaveAttribute("data-card", "AM01");
+        await expect(card).toContainText(
+          locale === "fi-FI"
+            ? "Se ei vahvista, että viesti on perillä."
+            : "It does not confirm delivery.",
+        );
+        if (process.env.OH_VISUAL_CAPTURE === "1") {
+          await snapshot(
+            page,
+            `test-results/agent-messages-explain-${width}-${locale}`,
+            { labOrigin: new URL(page.url()).origin },
+          );
+        }
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        await quote.hover();
+        await expect(card).toHaveAttribute("data-card", "AM03");
+        await destination.hover();
+        await expect(card).toHaveAttribute("data-card", "AM02");
+        await destination.click();
+        await expect(page).toHaveURL(new RegExp(charts));
+      });
+    });
+  }
   test(`@agent-messages a message to a busy conversation waits in its queue named by the sender ${width}`, async ({
     page,
   }) => {

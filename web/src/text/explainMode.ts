@@ -1088,6 +1088,19 @@ const fi = {
       know: "Oletuksena on Asetuksissa valittu malli; muutos koskee vain tätä keskustelua.",
       try: "Avaa mallit",
     },
+    AM01: {
+      name: "Lähetti viestin",
+      lead: "Avaa agentin lähettämän viestin ja mahdollisen lainauksen.",
+      know: "Rivi kertoo viestin tilan lähetyshetkellä. Se ei vahvista, että viesti on perillä.",
+    },
+    AM02: {
+      name: "Viestin kohde",
+      lead: "Avaa saman viestin siinä keskustelussa, johon agentti sen lähetti.",
+    },
+    AM03: {
+      name: "Lainaus",
+      lead: "Siirtyy lainattuun viestiin tässä keskustelussa.",
+    },
     K01: {
       name: "Sinun viestisi",
       lead: "Viesti, jonka lähetit agentille.",
@@ -3892,6 +3905,19 @@ export const explainModeText = catalog(
         lead: "Chooses the model and thinking level this conversation starts with.",
         know: "It defaults to the model chosen in Settings; a change applies to this conversation only.",
         try: "Open the models",
+      },
+      AM01: {
+        name: "Sent a message",
+        lead: "Opens the message the agent sent, including any quote.",
+        know: "The row shows the status at the time of sending. It does not confirm delivery.",
+      },
+      AM02: {
+        name: "Message destination",
+        lead: "Opens the same message in the conversation the agent sent it to.",
+      },
+      AM03: {
+        name: "Quote",
+        lead: "Goes to the quoted message in this conversation.",
       },
       K01: {
         name: "Your message",

@@ -2781,6 +2781,7 @@ details[open] > summary:not([class])::before {
 .ah-turn-stage,
 .ah-turn-work,
 .ah-turn-reply,
+.ah-turn-sent,
 .ah-turn-strip {
   grid-column: 1 / -1;
   display: grid;
@@ -2917,6 +2918,7 @@ details[open] > summary:not([class])::before {
 .ah-turn-work .ah-live-work::before,
 .ah-turn-stage::before,
 .ah-turn-reply::before,
+.ah-turn-sent::before,
 .ah-turn-strip::before {
   content: "";
   position: absolute;
@@ -2931,6 +2933,9 @@ details[open] > summary:not([class])::before {
   background: var(--ah-surface);
   box-sizing: border-box;
   z-index: 1;
+}
+.ah-turn-sent::before {
+  left: 7px;
 }
 .ah-turn-reply::before,
 .ah-turn-strip::before {

@@ -1,13 +1,16 @@
 import { catalog } from "../i18n";
 
-// Agent messages between the person's conversations
-// (components/AgentMessage.tsx; round
-// 2026-11-25-agent-agent-message-4, B Hiljainen). A block says only who it
-// is from or to and the message; these are its accessible names and the
-// senders that have no conversation name to show.
+// A received message is a letter; a sent message is a work row that opens
+// to show its text. The status on the row is what was known at send time.
 const fi = {
   from: (name: string) => `Viesti keskustelusta ${name}`,
   to: (name: string) => `Viesti keskusteluun ${name}`,
+  sentAction: "Lähetti viestin",
+  status: {
+    sent: "Lähetetty",
+    queued: "Jonossa",
+    held: "Odottaa toimitusta",
+  },
   quote: (who?: string, time?: string) =>
     who && time
       ? `Lainaus: ${who} klo ${time}. Siirry viestiin.`
@@ -25,6 +28,12 @@ const fi = {
 export const agentMessageText = catalog(fi, {
   from: (name) => `Message from ${name}`,
   to: (name) => `Message to ${name}`,
+  sentAction: "Sent a message",
+  status: {
+    sent: "Sent",
+    queued: "Queued",
+    held: "Awaiting delivery",
+  },
   quote: (who, time) =>
     who && time
       ? `Quote: ${who} at ${time}. Go to the message.`

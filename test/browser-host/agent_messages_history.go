@@ -37,12 +37,12 @@ type agentStoryMessage struct {
 }
 
 var agentStory = []agentStoryMessage{
-	{from: agentMessagesReport, delivery: "send", state: "pending", text: "Synthetic Q3 figures are ready in `data/q3.csv`. Update chart 2 with them and tell me when it is done."},
+	{from: agentMessagesReport, delivery: "send", state: "pending", text: "Synthetic Q3 figures are ready in `data/q3.csv`. Update chart 2 with them and tell me when it is done.\n\n- Keep the monthly breakdown.\n- Leave the source figures unchanged."},
 	{from: agentMessagesCharts, delivery: "send", state: "pending", text: "Synthetic chart 2 is updated with the Q3 figures: `charts/q3.svg`."},
 	{from: agentMessagesCharts, delivery: "follow-up", state: "pending", text: "Synthetic gap: September is missing from `data/q3.csv`. The chart shows only July and August."},
 	{from: agentMessagesReport, delivery: "send", state: "pending", text: "Synthetic fix: I added the September row to `data/q3.csv`. Update chart 2 once more.", quote: 3},
 	{from: agentMessagesCharts, delivery: "send", state: "pending", text: "Synthetic chart 2 now covers July to September.", quote: 4},
-	{from: agentMessagesReport, delivery: "send", state: "pending", text: "Synthetic thanks, the report has the final chart.", quote: 5},
+	{from: agentMessagesReport, delivery: "send", state: "held", text: "Synthetic thanks, the report has the final chart.", quote: 5},
 }
 
 func seedAgentMessagesHistory(path, cwd string) error {
@@ -73,7 +73,7 @@ func seedAgentMessagesHistory(path, cwd string) error {
 			result["quote"] = map[string]any{"message_id": q.Message, "from_agent_id": q.From, "excerpt": q.Excerpt}
 		}
 		out, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"cli_version": "fixture", "result": result}, "warnings": []string{"Do not automatically replay writes after a missing reply or 503; inspect conversation state. A missing receipt is not rejection."}})
-		sender.tool(tick(), "open-habitat agent message create --conversation pi:"+other[m.from]+" --idempotency-key "+id+" --text-file - --json", string(out))
+		sender.tool(tick(), "open-habitat agent message create --conversation pi:"+other[m.from]+" --idempotency-key "+id+" --text-file - --json", string(out), false)
 		block := agentblock.Build(agentblock.Sender{Agent: "pi:" + m.from, Title: titles[m.from], Workspace: agentMessagesWorkspace}, id, excerpt(m.quote), m.text)
 		receiver.user(tick(), block)
 		if receiverSays != "" {
@@ -93,6 +93,7 @@ func seedAgentMessagesHistory(path, cwd string) error {
 	send(5, "")
 	charts.say(tick(), "Synthetic chart done and told.")
 	send(6, "")
+	report.tool(tick(), "open-habitat agent message create --conversation pi:55555555-5555-4555-8555-555555555555 --text-file - --json", "conversation_archived: The target conversation is archived.", true)
 	report.say(tick(), "Synthetic report done.")
 	if err := writeRows(path, report.rows); err != nil {
 		return err
@@ -135,8 +136,8 @@ func (w *storyWriter) say(stamp, text string) {
 	w.message(stamp, map[string]any{"role": "assistant", "stopReason": "stop", "content": []any{map[string]any{"type": "text", "text": text}}})
 }
 
-func (w *storyWriter) tool(stamp, command, output string) {
+func (w *storyWriter) tool(stamp, command, output string, failed bool) {
 	call := "call-" + string(rune('a'+w.serial/26)) + string(rune('a'+w.serial%26))
 	w.message(stamp, map[string]any{"role": "assistant", "stopReason": "toolUse", "content": []any{map[string]any{"type": "toolCall", "id": call, "name": "bash", "arguments": map[string]any{"command": command}}}})
-	w.message(stamp, map[string]any{"role": "toolResult", "toolCallId": call, "toolName": "bash", "content": []any{map[string]any{"type": "text", "text": output}}})
+	w.message(stamp, map[string]any{"role": "toolResult", "toolCallId": call, "toolName": "bash", "isError": failed, "content": []any{map[string]any{"type": "text", "text": output}}})
 }
