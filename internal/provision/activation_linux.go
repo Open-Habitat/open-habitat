@@ -94,12 +94,18 @@ func activationAt(ctx context.Context, fd int, owner uint32, name string) (broke
 
 func (e *LinuxHostExecutor) startupIdentity(ctx context.Context, i ExecutorIdentity, admitted bool) error {
 	if err := e.persistentIdentity(ctx, i); err != nil {
+		if stage, ok := err.(availabilityGuard); ok {
+			return stage
+		}
 		return availabilityGuard("persistent_identity")
 	}
 	// Revocation preserves native identity, but must never restore search ACLs
 	// or activate listeners. There may be no per-user runtime directory at all.
 	if !admitted {
-		return e.unit(ctx, i, true)
+		if e.unit(ctx, i, true) != nil {
+			return availabilityGuard("unit_probe")
+		}
+		return nil
 	}
 	missing, err := missing(filepath.Join(socketBase, i.username))
 	if err != nil {

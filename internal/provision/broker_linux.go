@@ -146,10 +146,16 @@ func ServeBroker(ctx context.Context) error {
 	writer.GuardEvent = func(stage string) {
 		// Writer supplies fixed literals only. Never log request, candidate,
 		// UID, route, path, command output or raw host errors.
-		if stage != "persistent_identity" && stage != "availability_error" && stage != "no_available_binding" && stage != "name_occupied" && stage != "name_bound" && stage != "name_reserved_suffix" && stage != "invalid_executor" && stage != "nss_probe" && stage != "group_probe" && stage != "parent_policy" && stage != "acl_policy" && stage != "path_probe" && stage != "unit_probe" && stage != "slice_dropin" && stage != "quota_not_enforced" && stage != "binding_quota_missing" && stage != "activation_uncertain" && stage != "quota_charged" && stage != "companion_unavailable" && stage != "companion_unrecorded" && stage != "removal_upgrade_deferred" {
+		if stage != "persistent_identity" && stage != "home_policy" && stage != "shared_host_state" && stage != "availability_error" && stage != "no_available_binding" && stage != "name_occupied" && stage != "name_bound" && stage != "name_reserved_suffix" && stage != "invalid_executor" && stage != "nss_probe" && stage != "group_probe" && stage != "parent_policy" && stage != "acl_policy" && stage != "path_probe" && stage != "unit_probe" && stage != "slice_dropin" && stage != "quota_not_enforced" && stage != "binding_quota_missing" && stage != "activation_uncertain" && stage != "quota_charged" && stage != "companion_unavailable" && stage != "companion_unrecorded" && stage != "removal_upgrade_deferred" {
 			return
 		}
 		log.Warn("broker_guard", "outcome", "rejected", "reason", stage)
+	}
+	writer.StartupSkip = func(user, stage string) {
+		if stage != "persistent_identity" && stage != "home_policy" && stage != "acl_policy" && stage != "unit_probe" && stage != "binding_unverified" {
+			stage = "binding_unverified"
+		}
+		log.Warn("broker_guard", "outcome", "skipped", "reason", stage, "user", user)
 	}
 	// A withdrawal or revocation whose stop failed or outlasted its budget
 	// is stopped before startup verifies bindings: a daemon still
@@ -189,9 +195,15 @@ func ServeBroker(ctx context.Context) error {
 	// Companions (ADR 0040) come after every person's own sockets: a
 	// binding committed before companions existed gets one here, and none
 	// of it can hold up a person's restore.
+	// Only people startup verified get a companion: one it left out stays
+	// without one until a later start verifies them.
+	verified := make(map[string]bool, len(bindings))
+	for _, b := range bindings {
+		verified[b.ID()] = true
+	}
 	go func() {
 		writer.restoreSockets(ctx, bindings, restored(log), synced(log))
-		writer.startCompanions(withStartupProbes(ctx), "")
+		writer.startCompanions(withStartupProbes(ctx), "", verified)
 	}()
 	log.Info("service_ready", "outcome", "ready")
 	return (Server{GatewayUID: cfg.GatewayUID, SocketPath: BrokerSocket, Handler: loggedBrokerHandler(writer.Handle, log)}).Serve(ctx, []*os.File{fd})
@@ -255,8 +267,15 @@ func loggedBrokerHandler(handle Handler, log *slog.Logger) Handler {
 	}
 }
 
+// startupSharedChecker is the native executor's check of host state shared
+// by every binding. An executor without one has no shared state to check.
+type startupSharedChecker interface {
+	startupShared(context.Context) error
+}
+
 // Startup inspects every committed binding, not only the identity requested by
-// the first caller. A corrupt ledger or one drifted account blocks the service.
+// the first caller. A corrupt ledger or drifted shared host state blocks the
+// service; one account that does not verify is left out and named.
 func (w Writer) Startup(ctx context.Context) error {
 	_, err := w.startupBindings(ctx)
 	return err
@@ -265,6 +284,14 @@ func (w Writer) Startup(ctx context.Context) error {
 // startupBindings returns only identities from a fully verified ledger. It
 // reconstructs absent runtime directories under that lock, but never starts
 // units while holding it (the per-listener gate needs the same lock).
+//
+// A binding whose own account, home or runtime objects do not verify is left
+// out: it is not restored, and every request for that person is refused by the
+// same verification at request time and by the activation gate. A person
+// controls their own home and socket inodes, so refusing the whole broker for
+// one of them would let any one person stop sign-in for everyone. Before a
+// binding is left out, the shared host state it depends on is checked, so a
+// fault that is not one person's still refuses startup.
 func (w Writer) startupBindings(ctx context.Context) ([]ExecutorIdentity, error) {
 	if ctx == nil || !w.valid() {
 		return nil, ErrBrokerStartup
@@ -305,6 +332,8 @@ func (w Writer) startupBindings(ctx context.Context) ([]ExecutorIdentity, error)
 		return nil, ErrBrokerStartup
 	}
 	bindings := make([]ExecutorIdentity, 0, len(l.Bindings))
+	sharedChecked := false
+	verifiedCount, hostLike := 0, false
 	for _, b := range l.Bindings {
 		if ctx.Err() != nil || b.UID < w.UIDMin || b.UID > w.UIDMax {
 			return nil, ErrBrokerStartup
@@ -348,11 +377,31 @@ func (w Writer) startupBindings(ctx context.Context) ([]ExecutorIdentity, error)
 			verifyErr = w.Executor.Verify(ctx, i)
 		}
 		if verifyErr != nil {
-			if stage, ok := verifyErr.(availabilityGuard); ok && w.GuardEvent != nil {
-				w.GuardEvent(string(stage))
+			stage, ok := verifyErr.(availabilityGuard)
+			if !ok {
+				stage = "binding_unverified"
 			}
-			return nil, ErrBrokerStartup
+			if ctx.Err() != nil {
+				return nil, ErrBrokerStartup
+			}
+			if !sharedChecked {
+				if s, ok := w.Executor.(startupSharedChecker); ok && s.startupShared(ctx) != nil {
+					if w.GuardEvent != nil {
+						w.GuardEvent("shared_host_state")
+					}
+					return nil, ErrBrokerStartup
+				}
+				sharedChecked = true
+			}
+			if w.StartupSkip != nil {
+				w.StartupSkip(b.Username, string(stage))
+			}
+			if stage != "home_policy" && stage != "acl_policy" {
+				hostLike = true
+			}
+			continue
 		}
+		verifiedCount++
 		// Preserve and verify revoked bindings, but never ask the gate to
 		// activate one the broker would deny under current admission.
 		if w.AdmitAny || a.admits(b.ID) {
@@ -360,6 +409,16 @@ func (w Writer) startupBindings(ctx context.Context) ([]ExecutorIdentity, error)
 		}
 	}
 	if ctx.Err() != nil {
+		return nil, ErrBrokerStartup
+	}
+	// Shared state the check above does not enumerate, such as a unit
+	// template, fails every binding. When nobody verifies and a failure is not
+	// in an inode the person owns (home, runtime sockets), it is taken as
+	// that. One person cannot cause it while anyone else's binding verifies.
+	if verifiedCount == 0 && hostLike {
+		if w.GuardEvent != nil {
+			w.GuardEvent("shared_host_state")
+		}
 		return nil, ErrBrokerStartup
 	}
 	return bindings, nil

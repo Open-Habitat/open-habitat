@@ -45,7 +45,7 @@ func TestUpgradeAcceptsTheSuccessorsCompanionMigration(t *testing.T) {
 	}
 	// The successor broker's first start, as production runs it.
 	w.Executor = c
-	if got := w.provideCompanions(ctx, ""); len(got) != 2 {
+	if got := w.provideCompanions(ctx, "", nil); len(got) != 2 {
 		t.Fatalf("provided %+v", got)
 	}
 	if l := ledgerOf(t, w); l.Generation != 5 || l.Bindings[0].CompanionUID == 0 || l.Bindings[1].CompanionUID == 0 {
@@ -64,7 +64,7 @@ func TestUpgradeAcceptsTheSuccessorsCompanionMigration(t *testing.T) {
 	dir2, owner2, w2, c2 := preCompanionBroker(t)
 	base2, _ := captureBrokerBaseline(ctx, dir2, owner2)
 	w2.Executor = c2
-	w2.provideCompanions(ctx, "202")
+	w2.provideCompanions(ctx, "202", nil)
 	if got, e := verifyBrokerPreserved(ctx, dir2, owner2, base2); e != nil || len(got) != 1 {
 		t.Fatalf("partial migration: %+v %v", got, e)
 	}
@@ -132,7 +132,7 @@ func TestUpgradeFencesUndeclaredBrokerChanges(t *testing.T) {
 	// subjects the baseline lists without one may gain one.
 	dir, owner, w, c := preCompanionBroker(t)
 	w.Executor = c
-	w.provideCompanions(ctx, "")
+	w.provideCompanions(ctx, "", nil)
 	base, e := captureBrokerBaseline(ctx, dir, owner)
 	if e != nil || len(base.WithoutCompanion) != 0 {
 		t.Fatalf("%+v %v", base, e)

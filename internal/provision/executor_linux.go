@@ -304,6 +304,40 @@ type availabilityGuard string
 
 func (g availabilityGuard) Error() string { return "host availability refused" }
 
+// startupShared checks the host state every binding's verification depends
+// on: the home, binding-configuration and runtime-socket parents, the
+// login-shell declaration and the gateway group in NSS. Startup consults it once a binding fails, so that a
+// fault common to every person still refuses the broker instead of being
+// reported as each person's own.
+func (e *LinuxHostExecutor) startupShared(ctx context.Context) error {
+	if ctx == nil || ctx.Err() != nil || e == nil || e.GatewayUID == 0 || e.GatewayGID == 0 {
+		return ErrInvalid
+	}
+	if st, err := statNoFollow(homeBase); err != nil || safeParents(homeBase) != nil || st.Mode&unix.S_IFMT != unix.S_IFDIR || st.Uid != 0 || st.Mode&0022 != 0 {
+		return ErrInvalid
+	}
+	if configParentPolicy(configBase, statNoFollow) != nil || bindingDirACL(configBase) != nil {
+		return ErrInvalid
+	}
+	if safeParents(socketBase) != nil || owner(socketBase, 0, e.GatewayGID, 0710, true) != nil || e.parentACL(ctx, 0) != nil || e.runtimeACL(ctx, 0) != nil {
+		return ErrInvalid
+	}
+	if e.shells == nil {
+		return ErrInvalid
+	}
+	if f, err := e.shells(); err != nil || !f.valid() {
+		return ErrInvalid
+	}
+	g, ok, err := e.lookup(ctx, "group", "open-habitat-gateway")
+	if err != nil || !ok {
+		return ErrInvalid
+	}
+	if gp := strings.Split(g, ":"); len(gp) != 4 || gp[0] != "open-habitat-gateway" || gp[2] != number(e.GatewayGID) {
+		return ErrInvalid
+	}
+	return ctx.Err()
+}
+
 func (e *LinuxHostExecutor) available(ctx context.Context, name string, uid uint32) (bool, error) {
 	if !username(name) || uid < 1000 || uid > 60000 || e == nil || e.GatewayUID == 0 || e.GatewayGID == 0 || uid == e.GatewayUID || uid == e.GatewayGID || ctx == nil || ctx.Err() != nil {
 		return false, availabilityGuard("invalid_executor")
@@ -1007,8 +1041,13 @@ func (e *LinuxHostExecutor) persistentIdentity(ctx context.Context, i ExecutorId
 	// src belongs to the user's workspace after provisioning. Rechecking it
 	// here would block authorization before the daemon can report a later
 	// disappearance or permissions error as a source error.
+	// A home looser than 0700 is refused, not tolerated or repaired: the
+	// daemon keeps the person's agent credentials and conversations there,
+	// and root changing an inode the person controls would override their
+	// own choice on every start. It is that person's binding that is
+	// refused; startup names them and serves everyone else.
 	if err := owner(filepath.Join(homeBase, i.username), i.uid, i.uid, 0700, true); err != nil {
-		return err
+		return availabilityGuard("home_policy")
 	}
 	p := filepath.Join(configBase, "daemon-"+i.username+".json")
 	if configParentPolicy(configBase, statNoFollow) != nil || bindingDirACL(configBase) != nil || bindingOwner(p, i.uid) != nil {

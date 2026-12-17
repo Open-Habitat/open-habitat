@@ -396,26 +396,28 @@ func removeCompanionState(person string, uid uint32) error {
 // keeps other people's authorizations waiting for all of it. A failure for
 // one person is reported and skipped; it never fails the broker, a login or
 // another person.
-func (w Writer) provideCompanions(ctx context.Context, only string) []ExecutorIdentity {
+// allow, when not nil, limits the run to those subjects: broker startup
+// passes the bindings it verified, so a person it left out gets no companion.
+func (w Writer) provideCompanions(ctx context.Context, only string, allow map[string]bool) []ExecutorIdentity {
 	host, ok := w.Executor.(companionHost)
 	if !ok || ctx == nil || !w.valid() {
 		return nil
 	}
 	tried := map[string]bool{}
 	for ctx.Err() == nil {
-		id, more := w.provideNextCompanion(ctx, host, only, tried)
+		id, more := w.provideNextCompanion(ctx, host, only, allow, tried)
 		if !more {
 			break
 		}
 		tried[id] = true
 	}
-	return w.companionIdentities(ctx, only)
+	return w.companionIdentities(ctx, only, allow)
 }
 
 // companionCandidate is a binding that may have a companion now: committed,
 // admitted, not under removal and in the people's pool.
-func (w Writer) companionCandidate(a allowFile, b binding, only string) bool {
-	return (only == "" || b.ID == only) && b.UID >= w.UIDMin && b.UID <= w.UIDMax && a.removal(b.ID) == nil && (w.AdmitAny || a.admits(b.ID))
+func (w Writer) companionCandidate(a allowFile, b binding, only string, allow map[string]bool) bool {
+	return (only == "" || b.ID == only) && (allow == nil || allow[b.ID]) && b.UID >= w.UIDMin && b.UID <= w.UIDMax && a.removal(b.ID) == nil && (w.AdmitAny || a.admits(b.ID))
 }
 
 // lockedLedger opens the committed state under the ledger lock, refusing
@@ -450,7 +452,7 @@ func (w Writer) lockedLedger(ctx context.Context) (int, allowFile, ledgerFile, [
 // provideNextCompanion creates and records at most one companion under one
 // hold of the ledger lock. It reports the subject it worked on and whether
 // another pass may find more; a ledger it cannot read or write ends the run.
-func (w Writer) provideNextCompanion(ctx context.Context, host companionHost, only string, tried map[string]bool) (string, bool) {
+func (w Writer) provideNextCompanion(ctx context.Context, host companionHost, only string, allow, tried map[string]bool) (string, bool) {
 	fd, a, l, ab, lb, h, err := w.lockedLedger(ctx)
 	if err != nil {
 		return "", false
@@ -458,7 +460,7 @@ func (w Writer) provideNextCompanion(ctx context.Context, host companionHost, on
 	defer unix.Close(fd)
 	defer unix.Flock(fd, unix.LOCK_UN)
 	for idx, b := range l.Bindings {
-		if tried[b.ID] || b.CompanionUID != 0 || !w.companionCandidate(a, b, only) {
+		if tried[b.ID] || b.CompanionUID != 0 || !w.companionCandidate(a, b, only, allow) {
 			continue
 		}
 		if ctx.Err() != nil || !sameState(ctx, fd, w.owner, ab, lb, a.Epoch) || l.Generation == ^uint64(0) {
@@ -492,7 +494,7 @@ func (w Writer) provideNextCompanion(ctx context.Context, host companionHost, on
 
 // companionIdentities reads, under the lock, the candidates whose companion
 // is recorded.
-func (w Writer) companionIdentities(ctx context.Context, only string) []ExecutorIdentity {
+func (w Writer) companionIdentities(ctx context.Context, only string, allow map[string]bool) []ExecutorIdentity {
 	if ctx.Err() != nil {
 		return nil
 	}
@@ -504,7 +506,7 @@ func (w Writer) companionIdentities(ctx context.Context, only string) []Executor
 	defer unix.Flock(fd, unix.LOCK_UN)
 	var out []ExecutorIdentity
 	for _, b := range l.Bindings {
-		if b.CompanionUID != 0 && w.companionCandidate(a, b, only) {
+		if b.CompanionUID != 0 && w.companionCandidate(a, b, only, allow) {
 			out = append(out, b.identity())
 		}
 	}
@@ -529,12 +531,12 @@ func (w Writer) guard(stage string) {
 // startCompanions provides and then starts companions, outside the ledger
 // lock (the socket's activation check takes it). It runs off the serving
 // path: after the broker's startup restore, and after a sign-in.
-func (w Writer) startCompanions(ctx context.Context, only string) {
+func (w Writer) startCompanions(ctx context.Context, only string, allow map[string]bool) {
 	host, ok := w.Executor.(companionHost)
 	if !ok || ctx == nil {
 		return
 	}
-	for _, i := range w.provideCompanions(ctx, only) {
+	for _, i := range w.provideCompanions(ctx, only, allow) {
 		if ctx.Err() != nil {
 			return
 		}

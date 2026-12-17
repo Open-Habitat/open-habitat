@@ -97,8 +97,16 @@ func (failedDiagnosticWriter) Write([]byte) (int, error) {
 }
 
 type startupExecutor struct {
-	fail  bool
-	calls int
+	fail      bool
+	sharedErr bool
+	calls     int
+}
+
+func (e *startupExecutor) startupShared(context.Context) error {
+	if e.sharedErr {
+		return ErrInvalid
+	}
+	return nil
 }
 
 func (e *startupExecutor) NameAvailable(context.Context, string) (bool, error) {
@@ -126,8 +134,11 @@ func (e *startupExecutor) StopListeners(context.Context, ExecutorIdentity) error
 }
 func (e *startupExecutor) Verify(ctx context.Context, _ ExecutorIdentity) error {
 	e.calls++
-	if e.fail || ctx.Err() != nil {
+	if ctx.Err() != nil {
 		return ErrInvalid
+	}
+	if e.fail {
+		return availabilityGuard("home_policy")
 	}
 	return nil
 }
@@ -180,11 +191,18 @@ func TestBrokerStartupDenials(t *testing.T) {
 	if err := w.Startup(context.Background()); err != nil || e.calls != 1 {
 		t.Fatalf("valid state: %v, calls %d", err, e.calls)
 	}
+	// One account whose own home does not verify is left out; the broker
+	// still starts.
 	e.fail = true
-	if w.Startup(context.Background()) == nil {
-		t.Fatal("accepted drift on restart")
+	if err := w.Startup(context.Background()); err != nil {
+		t.Fatalf("one drifted account refused startup: %v", err)
 	}
-	e.fail = false
+	// Drift the shared host state explains is not that account's own.
+	e.sharedErr = true
+	if w.Startup(context.Background()) == nil {
+		t.Fatal("accepted drift in shared host state on restart")
+	}
+	e.fail, e.sharedErr = false, false
 	if err := os.Symlink("/dev/null", filepath.Join(dir, "pending.json")); err != nil {
 		t.Fatal(err)
 	}

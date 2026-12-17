@@ -141,6 +141,10 @@ type Writer struct {
 	// GuardEvent is root-local diagnostic output, never included in a reply.
 	// Only internally selected fixed literals are passed to it.
 	GuardEvent func(string)
+	// StartupSkip names a committed account whose binding startup did not
+	// verify, with the fixed stage that refused it. The account name is the
+	// committed one; host errors and paths are never passed.
+	StartupSkip func(user, stage string)
 	// LingerEvent reports only the committed username and success, not host errors.
 	LingerEvent func(string, bool)
 	// CompanionEvent reports a companion socket start by committed username
@@ -465,7 +469,7 @@ func (w Writer) Handle(ctx context.Context, r Request) Reply {
 		go func(id string) {
 			bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 			defer cancel()
-			w.startCompanions(bounded, id)
+			w.startCompanions(bounded, id, nil)
 		}(r.ID)
 	}
 	// Only the call that committed the binding reports it. A failed

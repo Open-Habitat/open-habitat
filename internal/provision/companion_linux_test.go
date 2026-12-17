@@ -134,7 +134,7 @@ func TestProvideCompanionsRecordsEachOnce(t *testing.T) {
 	w.Executor = c
 	var guards []string
 	w.GuardEvent = func(s string) { guards = append(guards, s) }
-	got := w.provideCompanions(context.Background(), "")
+	got := w.provideCompanions(context.Background(), "", nil)
 	if len(got) != 1 || got[0].username != "carol" || got[0].companionUID != 901 || got[0].uid != before.Bindings[0].UID {
 		t.Fatalf("provided %+v", got)
 	}
@@ -147,7 +147,7 @@ func TestProvideCompanionsRecordsEachOnce(t *testing.T) {
 		t.Fatalf("head %s", hb)
 	}
 	// A second pass creates nothing and returns the recorded companion.
-	got = w.provideCompanions(context.Background(), "")
+	got = w.provideCompanions(context.Background(), "", nil)
 	if len(got) != 1 || got[0].companionUID != 901 || len(c.created) != 1 || ledgerOf(t, w).Generation != after.Generation {
 		t.Fatalf("second pass %+v created %v", got, c.created)
 	}
@@ -174,7 +174,7 @@ func TestProvideCompanionsSkipsAndSurvivesFailures(t *testing.T) {
 	w.Executor = c
 	var guards []string
 	w.GuardEvent = func(s string) { guards = append(guards, s) }
-	if got := w.provideCompanions(context.Background(), ""); len(got) != 0 {
+	if got := w.provideCompanions(context.Background(), "", nil); len(got) != 0 {
 		t.Fatalf("provided %+v", got)
 	}
 	if after := ledgerOf(t, w); after.Generation != before.Generation || after.Bindings[0].CompanionUID != 0 {
@@ -188,7 +188,7 @@ func TestProvideCompanionsSkipsAndSurvivesFailures(t *testing.T) {
 		t.Fatal("companion failure denied the person", r)
 	}
 	c.createErr = false
-	got := w.provideCompanions(context.Background(), "")
+	got := w.provideCompanions(context.Background(), "", nil)
 	if len(got) != 1 || got[0].username != "carol" {
 		t.Fatalf("provided %+v", got)
 	}
@@ -204,7 +204,7 @@ func TestProvideCompanionsSkipsAndSurvivesFailures(t *testing.T) {
 	w.AdmitAny = true
 	c.next = 900 // the next creation answers 901, carol's companion
 	guards = nil
-	got = w.provideCompanions(context.Background(), "77")
+	got = w.provideCompanions(context.Background(), "77", nil)
 	if len(got) != 0 || ledgerOf(t, w).Bindings[1].CompanionUID != 0 || len(guards) != 1 {
 		t.Fatalf("recorded a taken companion UID: %+v %v", got, guards)
 	}
@@ -223,7 +223,7 @@ func TestStartCompanionsAfterProvision(t *testing.T) {
 			events = append(events, user)
 		}
 	}
-	w.startCompanions(context.Background(), "")
+	w.startCompanions(context.Background(), "", nil)
 	if len(c.started) != 1 || c.started[0].companionUID != 901 || len(events) != 1 || events[0] != "carol" {
 		t.Fatalf("started %+v events %v", c.started, events)
 	}
@@ -437,5 +437,28 @@ func TestCompanionAccountAsRoot(t *testing.T) {
 	}
 	if _, err := os.Lstat(foreign); err != nil {
 		t.Fatal("foreign state removed", err)
+	}
+}
+
+// Broker startup gives companions only to the people it verified: one it
+// left out gets no companion account created or started.
+func TestStartupCompanionsOnlyForVerifiedBindings(t *testing.T) {
+	w, h := writerFixture(t)
+	put(t, w.Dir, "allowlist.json", `{"version":1,"epoch":4,"ids":[{"id":"42"},{"id":"43"}]}`)
+	for _, u := range []struct{ id, name string }{{"42", "carol"}, {"43", "dana"}} {
+		if r := handle(w, "ensure", u.id, u.name); r.Route == nil {
+			t.Fatal(r)
+		}
+	}
+	c := &companionFake{fakeHost: h, next: 900}
+	w.Executor = c
+	w.startCompanions(context.Background(), "", map[string]bool{"42": true})
+	if len(c.created) != 1 || c.created[0] != "carol" || len(c.started) != 1 || c.started[0].username != "carol" {
+		t.Fatalf("created %v started %+v", c.created, c.started)
+	}
+	for _, b := range ledgerOf(t, w).Bindings {
+		if b.Username == "dana" && b.CompanionUID != 0 {
+			t.Fatal("left-out person got a companion recorded")
+		}
 	}
 }
