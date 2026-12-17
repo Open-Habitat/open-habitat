@@ -72,3 +72,7 @@ Round 3: no tabs; the right panel shows what was last opened. A bar above the co
 ### 2026-12-17T10:40:10Z · @agent
 
 Prototype round 4 is in result.md: the notice above the composer, three directions on how much it carries (Rivi: a count line; Uusin: the newest question with Kyllä/Ei or Vastaa and its own Ei nyt; Yhteinen: one line for this and other conversations). Recommendation Rivi, naming the question only when Pi is stopped by it. Waiting for Jari: which notice, and whether a blocking question names itself in the line.
+
+### 2026-12-17T10:44:03Z · @conductor
+
+Round 4: Jari chose 1 Rivi (17.12.2026). Implement.
