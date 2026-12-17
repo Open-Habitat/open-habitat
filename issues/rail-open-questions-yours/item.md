@@ -64,3 +64,7 @@ Round 2: Jari prefers Sivupalkki, but on the right, in the side panel space next
 ### 2026-12-17T10:11:38Z · @agent
 
 Prototype round 3 is in result.md: the questions in the right-hand panel, three directions (Välilehti, Oletus, Kaistale) on what right the questions have to the panel. Recommendation Oletus, with Kaistale's line or a bar above the field as its phone form. Waiting for Jari: which direction, and whether the questions should open by themselves on the phone at all.
+
+### 2026-12-17T10:23:58Z · @conductor
+
+Round 3: no tabs; the right panel shows what was last opened. A bar above the composer ('Avoimia kysymyksiä') opens the questions in the panel. Round 4 riffs on that bar (17.12.2026).
