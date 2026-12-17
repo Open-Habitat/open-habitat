@@ -435,7 +435,7 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 	if cfg.EntryGate != "" {
 		h = entryGate(cfg.EntryGate, h)
 	}
-	srv := &http.Server{Handler: h}
+	srv := newPublicServer(h, publicHeaderTimeout, publicIdleTimeout)
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	go func() { <-ctx.Done(); srv.Shutdown(context.Background()) }()
@@ -449,6 +449,20 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 		return nil, system("server_failed", err.Error())
 	}
 	return nil, nil
+}
+
+// The public listener bounds only the phases a client cannot legitimately
+// stretch: sending the request headers and sitting idle between requests.
+// There is deliberately no ReadTimeout or WriteTimeout: event streams,
+// WebSockets, uploads and long downloads run for as long as they are used.
+const (
+	publicHeaderTimeout = 10 * time.Second
+	publicIdleTimeout   = 2 * time.Minute
+	publicMaxHeader     = 64 << 10
+)
+
+func newPublicServer(h http.Handler, header, idle time.Duration) *http.Server {
+	return &http.Server{Handler: h, ReadHeaderTimeout: header, IdleTimeout: idle, MaxHeaderBytes: publicMaxHeader}
 }
 
 // logServiceFailure writes a service's last diagnostic: the error's code and,

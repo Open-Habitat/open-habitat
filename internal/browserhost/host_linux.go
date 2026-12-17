@@ -143,8 +143,8 @@ func Run(ctx context.Context, cfg Config) error {
 		chrome.close(log)
 		return err
 	}
-	cdpServer := &http.Server{Handler: http.HandlerFunc(h.serveCDP), ReadHeaderTimeout: 10 * time.Second}
-	controlServer := &http.Server{Handler: h.controlHandler(), ReadHeaderTimeout: 10 * time.Second}
+	cdpServer := &http.Server{Handler: http.HandlerFunc(h.serveCDP), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10}
+	controlServer := &http.Server{Handler: h.controlHandler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10}
 	go func() { _ = cdpServer.Serve(personListener{cdp}) }()
 	go func() { _ = controlServer.Serve(personListener{control}) }()
 	log.Info("browser_start", "outcome", "accepted", "reason", "running")
