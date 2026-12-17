@@ -152,8 +152,12 @@ ln -s "$(command -v python3)" "$1/bin/python"
         executable(self.repo / 'scripts/native-fixture.sh', '''mkdir -p "$3/home/.pi/agent/sessions"
 seq 2500 >"$3/home/.pi/agent/sessions/fixture.jsonl"
 ''')
+        guide = self.repo / 'docs/operations.md'
+        guide.parent.mkdir()
+        guide.write_text('# Synthetic operator guide\n')
         executable(self.repo / 'scripts/package-release.sh', '''mkdir -p "$8"
 echo archive >"$8/open-habitat-$2-$4.tar.gz"
+cp docs/operations.md "$8/operations.md"
 ''')
         executable(self.repo / 'scripts/iron-build.sh', '''
 if [[ -n ${PODMAN_MARKER:-} ]]; then
