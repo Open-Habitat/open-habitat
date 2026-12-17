@@ -127,6 +127,9 @@ type cdpMux struct {
 	cleaning chan struct{}
 	agent    *agentConn
 	person   bool
+	// blocked are the host names the browser does not open; set once
+	// before the mux serves.
+	blocked []string
 	// Download notifications are browser-wide. A subscription belongs to
 	// the agent's current turn, not to the next person's clicks.
 	downloadEvents  bool
@@ -568,6 +571,16 @@ func (m *cdpMux) fromAgent(a *agentConn, msg []byte) error {
 			return io.EOF
 		}
 		a.deliver(errorReply(fields, clipboardRefused))
+		return nil
+	}
+	if m.refusesAddress(fields) {
+		m.mu.Lock()
+		own := m.agent == a
+		m.mu.Unlock()
+		if !own {
+			return io.EOF
+		}
+		a.deliver(errorReply(fields, blockedMessage))
 		return nil
 	}
 	m.dispatchMu.Lock()

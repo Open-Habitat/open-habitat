@@ -337,3 +337,21 @@ func TestAgentBrowserRoutesGiveTheAddressAndRespectTheSwitch(t *testing.T) {
 		t.Fatalf("request %d %s", w.Code, w.Body)
 	}
 }
+
+func TestBrowserHostIsToldNotToOpenTheSiteAddress(t *testing.T) {
+	h, _, dir := browserTestHost(t, false)
+	old := siteOriginPath
+	t.Cleanup(func() { siteOriginPath = old })
+	siteOriginPath = filepath.Join(dir, "site.json")
+	if err := os.WriteFile(siteOriginPath, []byte(`{"origin":"https://habitat.example:8443","views":false}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	args := strings.Join(h.args(dir), " ")
+	if !strings.Contains(args, "--block-host habitat.example") || strings.Contains(args, "8443") {
+		t.Fatalf("args %q", args)
+	}
+	siteOriginPath = filepath.Join(dir, "absent.json")
+	if strings.Contains(strings.Join(h.args(dir), " "), "--block-host") {
+		t.Fatal("a block without a site address")
+	}
+}

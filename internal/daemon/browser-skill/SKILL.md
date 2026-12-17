@@ -222,6 +222,14 @@ held during their turn fails with `browser_person_took_control` on return.
 Earlier calls in the same action may already have acted. The page may have
 changed under you, so read it again before going on.
 
+## This site's own address
+
+The browser never opens this site's own address (the one the person uses for
+Open Habitat, including its sign-in). Requests to it fail as an unresolvable
+name, and navigating there over CDP is refused with a message saying so. Do
+not try to work around it; if the task needs the site's own pages, say so and
+let the person use their own browser.
+
 ## An external CDP client
 
 If one is already available, it can connect through `cdp_endpoint` in the

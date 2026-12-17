@@ -53,8 +53,13 @@ func browserHostCommand(args []string, stderr io.Writer) (any, error) {
 				return nil, usage(fmt.Sprintf("invalid --idle-seconds %q; expected 60–2592000", value))
 			}
 			cfg.Idle = time.Duration(n) * time.Second
+		case "--block-host":
+			if !browserhost.ValidHost(value) {
+				return nil, usage(fmt.Sprintf("invalid --block-host %q; expected a bare host name", value))
+			}
+			cfg.BlockHosts = []string{value}
 		default:
-			return nil, usage(fmt.Sprintf("unknown flag %q; expected --dir, --xvnc, --chrome, --profile, --cache or --idle-seconds", flag))
+			return nil, usage(fmt.Sprintf("unknown flag %q; expected --dir, --xvnc, --chrome, --profile, --cache, --idle-seconds or --block-host", flag))
 		}
 	}
 	for flag, p := range map[string]string{"--dir": cfg.Dir, "--xvnc": cfg.Xvnc, "--chrome": cfg.Chrome, "--profile": cfg.Profile, "--cache": cfg.Cache} {

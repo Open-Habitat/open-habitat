@@ -74,6 +74,12 @@ type Config struct {
 	// ChromeArgs are extra arguments, used only by tests that run a
 	// stand-in browser.
 	ChromeArgs []string
+	// BlockHosts are host names this browser never reaches: the site's own
+	// address, whose sign-in must not be completed from the server browser.
+	// Chrome itself refuses to resolve them, so navigation, redirects,
+	// frames, fetches, popups and new targets are all covered, and the
+	// agent's DevTools commands cannot lift it.
+	BlockHosts []string
 	Log        *slog.Logger
 }
 
@@ -233,6 +239,7 @@ func startChrome(cfg Config, display, cookie string, log *slog.Logger) (*chromeP
 		chromeOut.Close()
 	}()
 	p.mux = newCDPMux(chromeIn, log, time.Now)
+	p.mux.blocked = normalHosts(cfg.BlockHosts)
 	go func() { _ = p.mux.readChrome(chromeOut) }()
 	return p, nil
 }
@@ -351,6 +358,9 @@ func chromeArgs(cfg Config) []string {
 		"--disable-search-engine-choice-screen",
 		"--window-position=0,0",
 		fmt.Sprintf("--window-size=%d,%d", cfg.Width, cfg.Height),
+	}
+	if rules := resolverRules(cfg.BlockHosts); rules != "" {
+		args = append(args, "--host-resolver-rules="+rules)
 	}
 	return append(args, cfg.ChromeArgs...)
 }

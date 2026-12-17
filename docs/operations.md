@@ -1998,6 +1998,17 @@ matches; any other makes it fail with `chrome_policy_unavailable` until you
 remove it. A failing check does not block an apply plan; apply then fails
 with the same reason.
 
+The server browser does not open the site's own address. The person's daemon
+passes the host of `/opt/open-habitat/site-origin.json` to the browser host,
+which starts Chrome with a resolver rule that makes that name unresolvable, so
+navigation, redirects, frames, fetches and popups, including those an agent
+drives over DevTools, all fail (Chrome shows its name-not-resolved page, and an
+agent's `Page.navigate` or `Target.createTarget` to it gets a plain refusal).
+This keeps a GitHub sign-in held in the server browser from being used to open
+a session of the site itself. Views live on their own origin and are
+unaffected. Without a published site address nothing is blocked. A browser
+already running follows after its next start.
+
 Chrome installation adds no closed-entry downtime, but it is a required part
 of the command. The result's `server_browser` says `present`, `installed` or
 `failed` with a named reason (`google_source_unavailable`,

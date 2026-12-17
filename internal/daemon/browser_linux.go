@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -225,6 +226,12 @@ func (h *browserHost) args(dir string) []string {
 		"--profile", filepath.Join(h.cfg.Home, ".local", "share", "open-habitat", "browser", "profile"),
 		"--cache", filepath.Join(h.cfg.Home, ".cache", "open-habitat", "browser"),
 		"--idle-seconds", strconv.Itoa(int(browserIdle / time.Second))}
+	// The server browser never opens the site's own address.
+	if origin := SiteOrigin(); origin != "" {
+		if u, err := url.Parse(origin); err == nil && u.Hostname() != "" {
+			args = append(args, "--block-host", u.Hostname())
+		}
+	}
 	return args
 }
 
