@@ -26,6 +26,7 @@ func TestClaudeNativeLoginLeaseAndStore(t *testing.T) {
 	// test sees a real login. Any inherited token variable would fail the fixture.
 	script := `#!/bin/sh
 [ -z "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKEN$NODE_OPTIONS" ] || exit 7
+[ "$DISABLE_TELEMETRY" = 1 ] && [ "$CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" = 1 ] || exit 8
 case "$2" in
 status) if [ -f "$HOME/.claude/.credentials.json" ]; then printf '%s\n' '{"loggedIn":true,"authMethod":"claude.ai"}'; else printf '%s\n' '{"loggedIn":false,"authMethod":"none"}'; exit 1; fi ;;
 login) printf '%s\n' 'If the browser did not open, visit: https://claude.com/cai/oauth/authorize?code=true&response_type=code&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback&code_challenge_method=S256&state=synthetic&code_challenge=synthetic'

@@ -282,6 +282,10 @@ later, upgrades and recovery.
 - **An agent acts as its owner.** Linux accounts separate people from each
   other. They do not sandbox an agent from the person it works for: it has
   that person's files and credentials.
+- **No product telemetry.** Habitat and the agents it launches for browser
+  conversations do not send product telemetry or check for their own updates.
+  Model requests and tool traffic still go to the services you use. See
+  [Agent telemetry and updates](docs/operations.md#agent-telemetry-and-updates).
 - **Root is root.** Whoever administers the server can read every home on
   it, as on any Linux machine.
 

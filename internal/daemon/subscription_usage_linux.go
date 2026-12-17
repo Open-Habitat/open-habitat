@@ -96,7 +96,9 @@ func newClaudeUsage(device *PiDevice) *claudeUsage {
 			cmd.Dir = "/"
 			// Use the daemon's own native Claude login, never ambient API keys,
 			// SDK options or a workspace's Claude settings.
-			cmd.Env = []string{"HOME=" + device.Home, "PATH=/usr/bin:/bin", "BROWSER=/bin/false"}
+			// The broad traffic opt-out also blocks Claude's explicit /usage
+			// request, leaving the report without subscription limits.
+			cmd.Env = append(claudeCommandEnv(device.Home), "DISABLE_AUTOUPDATER=1", "DISABLE_ERROR_REPORTING=1")
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
 			cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 			cmd.WaitDelay = time.Second

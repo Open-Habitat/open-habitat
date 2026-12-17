@@ -273,7 +273,9 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		}
 		cmd.Env = append(cmd.Env, entry)
 	}
-	cmd.Env = append(cmd.Env, "HOME="+home)
+	// Keep provider discovery and package installs live. Pi's pinned RPC mode
+	// already skips the TUI's update checks; set its narrow version opt-out too.
+	cmd.Env = append(cmd.Env, "HOME="+home, "PI_SKIP_VERSION_CHECK=1")
 	if managed != "" {
 		cmd.Env = append(cmd.Env, taskfleetManagedTrustEnv)
 	}

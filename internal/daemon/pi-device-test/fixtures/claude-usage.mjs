@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // Test-only stream-json peer: no provider, credentials or model calls.
 import { createInterface } from 'node:readline';
+// The pinned CLI suppresses the explicit /usage fetch under the broad opt-out.
+if (process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC ||
+    ['DISABLE_TELEMETRY', 'DISABLE_AUTOUPDATER', 'DISABLE_ERROR_REPORTING'].some(key => process.env[key] !== '1')) process.exit(3);
 const send = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`);
 for await (const line of createInterface({ input: process.stdin })) {
   const frame = JSON.parse(line);

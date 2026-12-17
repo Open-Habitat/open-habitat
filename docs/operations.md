@@ -2946,6 +2946,20 @@ that cannot accept a shared application registers its own single-tenant one
 as above. Device code sign-in is often blocked by Conditional Access; a
 client that blocks it cannot connect until it allows it.
 
+## Agent telemetry and updates
+
+Open Habitat does not send product telemetry. In browser conversations, the
+shipped Pi has no telemetry exporter and runs in RPC mode with
+`PI_SKIP_VERSION_CHECK=1`, not `PI_OFFLINE`. Habitat sets
+`DISABLE_TELEMETRY=1` for the Claude bridge, sign-in/status, and the
+subscription usage helper. The bridge and sign-in/status also set
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`; the usage helper instead sets
+`DISABLE_AUTOUPDATER=1` and `DISABLE_ERROR_REPORTING=1` because the broader
+environment setting would also block the explicit `/usage` quota fetch.
+These settings do not make a conversation offline: providers still receive
+model requests, and sign-in, model discovery, and tools still use the network.
+Commands and extensions that users run themselves have their own behavior.
+
 ## Agent command search path
 
 Users install optional agent executables in their own `~/.local/bin`. The administrator installs shared tools in `/usr/local/bin` and verifies that `/usr/local` and `/usr/local/bin` are root-owned and not writable by any mapped user or group (for example, `stat -c '%U:%G %a' /usr/local /usr/local/bin` should show `root:root 755` for both). Debian installations may default to group-writable `root:staff 2775`; restrict that access before mapping users. Review provenance and updates because shared programs run with each invoking user's credentials. Browser-started Pi and its children search `$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin`, then the release's own directories (Claude Code and the core runtime's Taskfleet, workmux and `pi`), with the account's own directories taking precedence. The daemon takes HOME from its verified Unix account binding, not browser input. Configure each user's SSH login shell to use the same ordering if it does not already; systemd does not source shell profiles. Host-managed `gh` and `git` actions still use fixed `/usr/bin` executables and restricted environments, never a user's override. The separately pinned Pi runtime does not come from this PATH.

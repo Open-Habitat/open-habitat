@@ -12,7 +12,7 @@ import { createInterface } from 'node:readline';
 
 const log = process.env.FAKE_CLAUDE_LOG;
 const record = value => appendFileSync(log, JSON.stringify(value) + '\n');
-record({ argv: process.argv.slice(2) });
+record({ argv: process.argv.slice(2), telemetry: process.env.DISABLE_TELEMETRY, nonessential: process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC });
 const session = process.argv.find(arg => /^--(session-id|resume)=/.test(arg))?.split('=')[1] ?? randomUUID();
 const send = value => process.stdout.write(JSON.stringify(value) + '\n');
 const pending = new Map();

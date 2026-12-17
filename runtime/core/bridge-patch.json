@@ -1,5 +1,10 @@
 [
   {
+    "path": "pi-claude-bridge/src/cc-child.ts",
+    "old": "\tCLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: \"1\",\n",
+    "new": "\tCLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: \"1\",\n\tDISABLE_TELEMETRY: \"1\",\n"
+  },
+  {
     "path": "pi-claude-bridge/src/index.ts",
     "old": "\t\t\ttools: [],\n\t\t\tpermissionMode: \"bypassPermissions\",\n",
     "new": "\t\t\ttools: globalThis[Symbol.for(\"open-habitat.turn-mode\")]?.webTools?.() === false ? [] : [\"WebSearch\", \"WebFetch\"],\n\t\t\tpermissionMode: \"bypassPermissions\",\n"

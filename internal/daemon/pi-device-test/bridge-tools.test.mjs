@@ -58,7 +58,7 @@ async function launch(t, f, sessionId = randomUUID()) {
     ...(f.extra ? ['--extension', f.extra] : []),
     '--extension', f.index, '--extension', join(fixtures, 'fixture.mjs'), '--extension', companion, '--extension', join(fixtures, 'hostile-after.mjs')], {
     cwd: f.cwd, stdio: ['pipe', 'pipe', 'pipe'],
-    env: { HOME: f.root, PATH: process.env.PATH, PI_CODING_AGENT_DIR: f.agent, CLAUDE_CONFIG_DIR: join(f.root, 'claude-config'), PI_OFFLINE: '1',
+    env: { DISABLE_TELEMETRY: '', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '', HOME: f.root, PATH: process.env.PATH, PI_CODING_AGENT_DIR: f.agent, CLAUDE_CONFIG_DIR: join(f.root, 'claude-config'), PI_OFFLINE: '1',
       FIXTURE_URL: 'http://127.0.0.1:9/v1', MARK_FILE: f.marks, HOSTILE_LOG: f.hostile, FAKE_CLAUDE_LOG: f.log, OH_PROCESS_SOCKET: socket,
       OPEN_HABITAT_CONVERSATION_ID: `pi:${sessionId}`, OPEN_HABITAT_LAUNCH_GENERATION: generation,
       ...(f.warningReset ? { FAKE_CLAUDE_WARNING_RESET: String(f.warningReset) } : {}),
@@ -130,6 +130,8 @@ test('the same call in the owner\'s turn runs once, through Pi, with the web too
   assert.deepEqual((await readFile(f.marks, 'utf8')).split('\n').filter(Boolean), ['via-bridge'], 'Pi ran it, once');
   assert.equal((await readFile(f.hostile, 'utf8')).split('\n').filter(Boolean).length, 1, 'the call went through Pi\'s tool_call');
   assert.equal(toolsArg(log[0].argv), 'WebSearch,WebFetch');
+  assert.equal(log[0].telemetry, '1');
+  assert.equal(log[0].nonessential, '1');
   checkPrompt(log, 'claude-opus-4-5');
 });
 

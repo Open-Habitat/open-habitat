@@ -61,6 +61,7 @@ func TestPiRPCSynthetic(t *testing.T) {
 	home := t.TempDir()
 	script := filepath.Join(home, "pi")
 	if err := os.WriteFile(script, []byte(`#!/bin/sh
+[ "$PI_SKIP_VERSION_CHECK" = 1 ] && [ -z "${PI_OFFLINE+x}" ] || exit 7
 while IFS= read -r line; do
  id=$(printf '%s' "$line" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
  type=$(printf '%s' "$line" | sed -n 's/.*"type":"\([^"]*\)".*/\1/p')

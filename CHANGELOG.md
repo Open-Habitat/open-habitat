@@ -26,6 +26,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- Habitat disables telemetry and automatic update checks in the agents it launches for browser conversations, without disabling model access or tools.
 - Install or upgrade using `operations.md` from the exact release you chose, rather than instructions from the development branch.
 - Claude subscription conversations forward the complete Pi system prompt. The context view counts those instructions.
 - Google Workspace tools now use gog 0.49.0, with updated rate-limit retry handling and Drive shortcut downloads.

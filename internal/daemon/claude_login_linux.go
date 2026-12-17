@@ -99,10 +99,17 @@ func (a *claudeLogin) validate() error {
 	}
 	return nil
 }
+
+// Both the daemon's direct CLI calls and the SDK quota helper opt out of
+// telemetry. The packaged bridge sets its opt-outs on the Claude child.
+func claudeCommandEnv(home string) []string {
+	return []string{"HOME=" + home, "PATH=/usr/bin:/bin", "BROWSER=/bin/false", "DISABLE_TELEMETRY=1"}
+}
+
 func (a *claudeLogin) command(ctx context.Context, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, a.binary(), args...)
 	cmd.Dir = a.device.Home
-	cmd.Env = []string{"HOME=" + a.device.Home, "PATH=/usr/bin:/bin", "BROWSER=/bin/false"}
+	cmd.Env = append(claudeCommandEnv(a.device.Home), "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
 	cmd.Stderr = io.Discard
 	cmd.WaitDelay = time.Second
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
