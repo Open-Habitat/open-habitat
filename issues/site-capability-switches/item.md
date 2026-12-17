@@ -3,10 +3,11 @@ created: 2026-12-17
 updated: 2026-12-17
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 preparation: reviewing
 lane: site-capability-switches
+closed: 2026-12-17
 ---
 
 # Site switches for mail and calendar accounts, own machines, read_page, Microsoft level and AI providers
@@ -29,9 +30,9 @@ Design the administrator's switches first, with a prototype; implement after a d
 
 ## Acceptance Criteria
 
-- [ ] Design note and prototype round with a recommendation.
-- [ ] Direction chosen.
-- [ ] Implementation issue(s) scoped.
+- [x] Design note and prototype round with a recommendation.
+- [x] Direction chosen.
+- [x] Implementation issue(s) scoped.
 
 ## Comments
 

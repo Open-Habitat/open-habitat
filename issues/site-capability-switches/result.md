@@ -75,3 +75,24 @@ ceilings, server browser, public-link and scheduled-run rules that already
 exist in `site.json`); and whether rules that can only be hidden (GitHub
 publishing, Taskfleet workers) belong on the page at all, marked as such,
 or should be left out.
+
+## Decision and handoff
+
+The maintainer chose **2, Toimijoittain**. [ADR 0050](../../docs/decisions/adr-0050-site-rules.md)
+records the decision. The first release covers the agreed capability groups,
+not every illustrative control in the inventory. In particular Dropbox folder
+access can write, so it is an alternative to read-only. Where no safe count
+exists the administrator sees unknown. An operator declaration outranks a
+conflicting gateway default; browser changes must resolve the conflict first.
+
+Proposed `site-rules` order, recorded as dependencies for intake triage:
+`site-rules-storage` → `site-rules-admin` → `site-rules-settings` →
+`site-rules-ai` → `site-rules-mail` → `site-rules-microsoft` →
+`site-rules-cloud` → `site-rules-browser` → `site-rules-editor` →
+`site-rules-machines` → `site-rules-sharing` → `site-rules-experiments` →
+`site-rules-schedules` → `site-rules-personal`. `tailscaled-no-logs` is
+independent. Preparation is ready; intake acceptance and scheduling are separate.
+
+Checked against the host, broker, daemon, gateway, provider registry and
+round 2 sources. Verified the document index and tracker metadata. No runtime
+behavior changed or was tested in this design task.
