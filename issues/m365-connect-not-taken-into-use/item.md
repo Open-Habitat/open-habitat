@@ -1,0 +1,15 @@
+---
+created: 2026-12-17
+updated: 2026-12-17
+type: bug
+reporter: jari
+status: untriaged
+priority: normal
+provenance: chat
+---
+
+# Microsoft 365 connect: sign-in approved but the connection is not taken into use
+
+## Description
+
+Observed on the test server 17.12.2026 (pilot.1207 or later): connecting Microsoft 365 from Settings, Microsoft accepted the sign-in, but the dialog then shows 'Odottaa sinua — Microsoft hyväksyi kirjautumisen, mutta Habitat ei saanut uutta yhteyttä käyttöön. Yritä uudelleen. Jos sama toistuu, pyydä Habitatin ylläpitäjää tarkistamaan palvelimen loki.' The connection does not work. Expected: after an approved sign-in the account is connected and usable.
