@@ -286,6 +286,16 @@ func TestPublicationRecordsOnDisk(t *testing.T) {
 	if len(entries) != 1 || entries[0].Name() != frozenFileName(v.ID, second) {
 		t.Fatalf("records after republishing: %v", entries)
 	}
+	// A store that fails keeps the records for the operator's repair.
+	a.mu.Lock()
+	a.viewAddressStoreFailed("invalid_view_address_store")
+	a.pruneFrozenLocked()
+	a.viewAddressFault = ""
+	a.mu.Unlock()
+	if entries, _ := os.ReadDir(records); len(entries) != 1 {
+		t.Fatalf("a failed store pruned the records: %v", entries)
+	}
+	a.loadViewLinks()
 	// Deleting the address removes its record.
 	a.mu.Lock()
 	err := a.changeViewAddresses(func(next map[string]viewAddress) bool { delete(next, v.ID); return true })

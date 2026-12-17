@@ -371,8 +371,13 @@ func (a *Auth) frozenRecordOf(v viewAddress) (*frozenRecord, bool) {
 }
 
 // pruneFrozenLocked removes every record no address names, and anything
-// else left in the directory. Call under mu with a usable store.
+// else left in the directory. A failed store holds no addresses in memory,
+// so it prunes nothing: the records wait for the operator's repair. Call
+// under mu.
 func (a *Auth) pruneFrozenLocked() {
+	if a.viewAddressFault != "" {
+		return
+	}
 	keep := map[string]bool{}
 	names := map[string]bool{}
 	for _, v := range a.viewAddresses {
