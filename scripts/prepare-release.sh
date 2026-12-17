@@ -27,7 +27,7 @@ source_commit=$(git rev-parse HEAD)
 source_tree=$(git rev-parse 'HEAD^{tree}')
 # Ignored node_modules from another checkout/revision is not covered by the gate.
 # Install from the committed lockfile before building fresh production assets.
-npm ci --prefix web --no-audit --no-fund >&2
+npm ci --prefix web --ignore-scripts --no-audit --no-fund >&2
 npm run build --prefix web >&2
 [[ $(git rev-parse HEAD) == "$source_commit" ]] || { echo 'error: source moved during build' >&2; exit 1; }
 if [[ $gate == ungated ]]; then

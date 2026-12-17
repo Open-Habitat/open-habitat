@@ -80,7 +80,14 @@ print('synthetic runtime verification', file=sys.stderr)
             git('push', '-q', 'origin', 'HEAD:main')
             fake = root / 'fake-bin'
             fake.mkdir()
-            (fake / 'npm').write_text('#!/bin/sh\nexit 0\n')
+            (fake / 'npm').write_text('''#!/bin/sh
+[ "$1" = ci ] || exit 0
+for arg do
+    [ "$arg" != --ignore-scripts ] || exit 0
+done
+echo 'npm ci must skip dependency install scripts' >&2
+exit 1
+''')
             (fake / 'npm').chmod(0o755)
             (fake / 'go').write_text('#!/bin/sh\nif [ "$1" = env ]; then echo arm64; fi\n')
             (fake / 'go').chmod(0o755)
