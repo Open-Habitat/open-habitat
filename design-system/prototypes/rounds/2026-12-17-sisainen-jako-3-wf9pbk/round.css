@@ -1,0 +1,670 @@
+/* Review frame: the lab bar on top, the production app shell below it, the
+   picker at the bottom. Everything after the frame is this round's own
+   level control and menu, on the production tokens. */
+html,
+body {
+  margin: 0;
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+}
+.lab {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s1) var(--ah-s4);
+  padding: var(--ah-s2) var(--ah-s4);
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line);
+  font: var(--ah-size-meta) / 1.4 var(--ah-font);
+  color: var(--ah-ink-2);
+}
+.lab-axis {
+  margin: 0;
+  flex: 1 1 420px;
+}
+.lab-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  min-width: 0;
+  max-width: 100%;
+  scrollbar-width: thin;
+}
+.lab-sep {
+  flex: none;
+  width: 1px;
+  background: var(--ah-line);
+  margin: 4px;
+}
+.lab button {
+  flex: none;
+  border: 1px solid var(--ah-line-strong);
+  padding: 4px 8px;
+  min-height: 30px;
+  border-radius: var(--ah-r-md);
+  background: var(--ah-bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lab button[aria-pressed="true"] {
+  background: var(--ah-accent-soft);
+  border-color: var(--ah-accent);
+}
+.proto-picker-item {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .lab-axis {
+    display: none;
+  }
+}
+
+/* The shell's fixed frame, moved under the lab bar and above the picker. */
+.ts-app {
+  position: relative;
+  height: calc(100dvh - var(--lab-h, 60px) - 72px);
+}
+.ts-app .ah-app-shell:has(.ah-rail) {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+
+/* "Osoitin kortilla": the card's icon row as under the pointer. */
+.ts-app[data-hover] .ah-offer > .ah-offer-acts {
+  opacity: 1;
+  visibility: visible;
+}
+.ts-app[data-hover] .ah-offer > .ah-offer-chev {
+  visibility: hidden;
+}
+
+.ts-frame {
+  overflow: auto;
+  background: var(--ah-bg);
+}
+.ts-report {
+  max-width: 640px;
+  padding: var(--ah-s5);
+  font: var(--ah-size-body) / 1.55 var(--ah-font);
+}
+.ts-report h3 {
+  margin: 0 0 var(--ah-s3);
+  font-size: 1.4em;
+}
+.ts-report-k {
+  margin: 0;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.ts-report-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s3);
+  margin-bottom: var(--ah-s4);
+}
+.ts-report-stats span {
+  padding: var(--ah-s2) var(--ah-s3);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+}
+.ts-report-stats b {
+  display: block;
+  font-size: 1.3em;
+}
+.ts-report-bars {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--ah-s4);
+  display: grid;
+  gap: var(--ah-s2);
+}
+.ts-report-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 12em) minmax(0, 1fr) 2em;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+.ts-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--ah-line);
+}
+.ts-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--ah-accent);
+}
+.ts-files {
+  list-style: none;
+  margin: 0;
+  padding: var(--ah-s4);
+  display: grid;
+  gap: var(--ah-s2);
+}
+.ts-files li {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+
+
+/* ---------- The level control in the globe's place ---------- */
+/* The production globe stays mounted (its duration menu and copy icon read
+   the same visibility) but gives its place to the level control. */
+.ts-item [data-testid="view-public"] {
+  display: none;
+}
+.ts-slot,
+.ts-trigger {
+  display: inline-flex;
+}
+.ts-sr {
+  display: none;
+}
+.ah-offer .ts-slot-facts,
+.ah-offer .ts-slot-facts * {
+  pointer-events: auto;
+}
+/* An internal level replaces the facts' production lock/globe. */
+.ts-item:is([data-level="named"], [data-level="server"]) .ah-offer-body > .ah-offer-facts > .ah-offer-seen {
+  display: none;
+}
+.ts-item .ah-offer-body > .ah-offer-facts > .ts-slot-facts {
+  display: inline-flex;
+  align-items: center;
+}
+.ts-item .ts-slot-facts .ah-offer-seen.ts-seen {
+  display: inline-flex;
+}
+.ts-seen {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ah-accent-ink);
+}
+.ts-seen-n {
+  font-size: var(--ah-size-meta);
+  font-variant-numeric: tabular-nums;
+}
+/* What the owner reads on the card afterwards: who has it, their answers. */
+.ts-slot-line {
+  display: block;
+}
+.ts-card-line {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  margin-top: var(--ah-s1);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.ts-card-line .ah-mp-avatar {
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+  border-width: 1.5px;
+}
+
+/* ---------- The menu ---------- */
+.ah-popover.ts-pop {
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(78dvh, 640px);
+  overflow: auto;
+  padding: var(--ah-s2);
+}
+.ts-pop-body {
+  outline: 0;
+}
+.ts-grab {
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 0 auto var(--ah-s2);
+  border-radius: 2px;
+  background: var(--ah-line-strong);
+}
+.ts-menu {
+  display: grid;
+  gap: var(--ah-s1);
+}
+.ts-levels {
+  display: grid;
+  gap: 2px;
+}
+.ts-levels .ts-level[data-ah-primitive="menu-item"] {
+  display: grid;
+  grid-template-columns: 1em 16px 1fr auto;
+  gap: var(--ah-s2);
+  align-items: center;
+}
+.ts-level > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--ah-ink-2);
+}
+.ts-level-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.ts-level-desc {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-level-go {
+  width: 14px;
+  height: 14px;
+  color: var(--ah-muted);
+}
+.ts-people {
+  display: grid;
+  gap: var(--ah-s1);
+  margin-top: var(--ah-s1);
+  padding-top: var(--ah-s2);
+  border-top: 1px solid var(--ah-line-soft);
+}
+.ts-sub {
+  margin: var(--ah-s2) var(--ah-s2) 0;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.ts-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s1) var(--ah-s2);
+  margin: var(--ah-s1) 0;
+  padding: 6px var(--ah-s3);
+  min-height: 38px;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  cursor: text;
+}
+.ts-field:focus-within {
+  border-color: var(--ah-accent);
+  box-shadow: 0 0 0 1px var(--ah-accent);
+}
+.ts-field > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ah-muted);
+}
+.ts-field input {
+  flex: 1 1 6rem;
+  min-width: 4rem;
+  border: 0;
+  outline: 0;
+  padding: 2px 0;
+  background: none;
+  color: var(--ah-ink);
+  font: inherit;
+}
+.ts-field input::placeholder {
+  color: var(--ah-muted);
+}
+.ts-results,
+.ts-who {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1px;
+}
+.ts-results {
+  max-height: 232px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ts-results-tall {
+  max-height: 300px;
+}
+.ts-person,
+.ts-who > li {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  min-height: 40px;
+  padding: 4px var(--ah-s2);
+  border-radius: var(--ah-r-sm, 6px);
+}
+.ts-person {
+  cursor: pointer;
+}
+.ts-person:hover,
+.ts-person[data-active] {
+  background: var(--ah-accent-soft);
+}
+.ts-person[data-active] {
+  outline: 2px solid var(--ah-accent);
+  outline-offset: -2px;
+}
+.ts-who-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+.ts-who-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-login {
+  color: var(--ah-muted);
+  font: var(--ah-size-meta) var(--ah-mono);
+}
+.ts-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.ts-st svg {
+  width: 13px;
+  height: 13px;
+}
+.ts-st[data-tone="ok"] {
+  color: var(--ah-ok, var(--ah-accent-ink));
+}
+.ts-st[data-tone="warn"] {
+  color: var(--ah-warn, var(--ah-ink-2));
+}
+.ts-quote {
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  font-style: italic;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-who > li[data-gone] .ts-who-name {
+  text-decoration: line-through;
+  color: var(--ah-muted);
+}
+.ts-who > li[data-gone] .ah-mp-avatar {
+  opacity: 0.5;
+}
+.ts-add,
+.ts-has {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--ah-accent-ink);
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+}
+.ts-has {
+  color: var(--ah-muted);
+  font-weight: 400;
+}
+.ts-has svg {
+  width: 13px;
+  height: 13px;
+}
+.ts-add {
+  visibility: hidden;
+}
+.ts-person:is(:hover, [data-active]) .ts-add {
+  visibility: visible;
+}
+/* The production Checkbox box (components.css .ah-checkbox-box). */
+.ts-tick {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--ah-accent-ink);
+  border-radius: 3px;
+  color: var(--ah-accent-ink);
+}
+.ts-tick svg {
+  width: 12px;
+  height: 12px;
+}
+.ts-group,
+.ts-empty {
+  padding: var(--ah-s2) var(--ah-s2) 2px;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.ts-frozen {
+  margin: var(--ah-s2) var(--ah-s2) 0;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.ts-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s2);
+  margin: 0 var(--ah-s2);
+  min-height: 0;
+  font-size: var(--ah-size-meta);
+}
+.ts-undo:empty {
+  display: none;
+}
+.ts-foot {
+  position: sticky;
+  bottom: calc(-1 * var(--ah-s2));
+  z-index: 1;
+  padding-bottom: var(--ah-s2);
+  background: var(--ah-surface);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ah-s2);
+  margin-top: var(--ah-s2);
+  padding: var(--ah-s2) var(--ah-s2) 0;
+  border-top: 1px solid var(--ah-line-soft);
+}
+.ts-foot-note {
+  flex: 1;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+
+/* Riff 2: the second step slides in over the levels. */
+.ts-steps {
+  position: relative;
+}
+.ts-steps[data-step="2"] .ts-step-1 {
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
+}
+.ts-step-2 {
+  display: grid;
+  gap: var(--ah-s1);
+  animation: ts-slide 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ts-slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-step-2 {
+    animation: none;
+  }
+}
+.ts-step-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s1);
+}
+.ts-chips {
+  display: contents;
+}
+.ts-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 2px 1px 2px;
+  border: 1px solid var(--ah-line);
+  border-radius: 999px;
+  background: var(--ah-accent-soft);
+  font-size: var(--ah-size-meta);
+}
+.ts-chip .ah-mp-avatar {
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+  border-width: 1.5px;
+}
+.ts-chip button {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ah-ink-2);
+  cursor: pointer;
+}
+.ts-chip button:hover {
+  background: var(--ah-line);
+}
+.ts-chip button svg {
+  width: 11px;
+  height: 11px;
+}
+.ts-chip[data-gone] {
+  background: var(--ah-surface);
+  border-style: dashed;
+  text-decoration: line-through;
+  color: var(--ah-muted);
+}
+.ts-warn {
+  display: flex;
+  gap: var(--ah-s2);
+  margin: 0 var(--ah-s2);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.ts-warn svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+
+/* Riff 3: frequent collaborators as one-press chips; levels at the foot. */
+.ts-quick {
+  display: grid;
+  gap: var(--ah-s1);
+}
+.ts-quick .ts-sub {
+  margin-top: var(--ah-s1);
+}
+.ts-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s1);
+  padding: 0 var(--ah-s1);
+}
+.ts-quick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 2px 8px 2px 3px;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: 999px;
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: inherit;
+  font-size: var(--ah-size-meta);
+  cursor: pointer;
+}
+.ts-quick-chip:hover {
+  border-color: var(--ah-accent);
+  background: var(--ah-accent-soft);
+}
+.ts-quick-chip:focus-visible {
+  outline: 2px solid var(--ah-accent);
+  outline-offset: 1px;
+}
+.ts-quick-chip > svg {
+  width: 12px;
+  height: 12px;
+  color: var(--ah-muted);
+}
+.ts-quick-chip .ah-mp-avatar {
+  width: 22px;
+  height: 22px;
+}
+.ts-seg {
+  margin-top: var(--ah-s2);
+  padding-top: var(--ah-s2);
+  border-top: 1px solid var(--ah-line-soft);
+}
+.ts-seg fieldset {
+  width: 100%;
+  display: flex;
+}
+.ts-seg fieldset > * {
+  flex: 1;
+  white-space: nowrap;
+  padding-inline: 6px;
+}
+
+/* Phone: the production choice popover is a sheet (ChoiceMenu.css); the
+   lists get the touch height and the sheet room for them. */
+@media (max-width: 760px) {
+  .ah-popover.ts-pop {
+    width: auto;
+    max-height: min(86dvh, 720px);
+  }
+  /* Review frame only: keeps the sheet's foot above the variant picker. */
+  .ts-pop .ts-foot {
+    bottom: calc(-1 * max(var(--ah-s3), env(safe-area-inset-bottom)));
+    margin-bottom: 64px;
+  }
+  .ts-person,
+  .ts-who > li,
+  .ts-levels .ts-level[data-ah-primitive="menu-item"] {
+    min-height: 44px;
+  }
+  .ts-results,
+  .ts-results-tall {
+    max-height: 38dvh;
+  }
+  .ts-add {
+    visibility: visible;
+  }
+  .ts-quick-chip {
+    min-height: 36px;
+  }
+  .ts-seg .ah-button {
+    padding-inline: 4px;
+  }
+}
+.ts-pop .ts-levels .ts-level[data-ah-primitive="menu-item"] {
+  min-height: 0;
+  padding-block: 5px;
+}
+.ts-item[data-menu-open] .ah-offer > .ah-offer-acts {
+  opacity: 1;
+  visibility: visible;
+}
+/* Riff 1: while people are chosen, the other levels keep their names only,
+   leaving the room to the people. */
+.ts-menu[data-picking] .ts-level:not([data-selected]) .ts-level-desc {
+  display: none;
+}

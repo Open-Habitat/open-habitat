@@ -64,3 +64,52 @@ be visible at once (riff 2) or behind one press (riff 1); and whether
 people are added one at a time as in Kutsu or ticked and shared together.
 The open decisions from round 1 (authority, responses, read receipts,
 expiry, site setting) stand as written in design.md.
+
+# Round 3: Valikko finished on the real element, choosing people
+
+Round `design-system/prototypes/rounds/2026-12-17-sisainen-jako-3-wf9pbk/`,
+built with
+`node design-system/prototypes/build-round.mjs rounds/2026-12-17-sisainen-jako-3-wf9pbk`
+(from `design-system/prototypes/`) into
+`design-system/prototypes/dist/2026-12-17-sisainen-jako-3-wf9pbk/offline.html`
+(untracked). `check-round` passes: 176 captures, three directions, light and
+dark, 1440 and 390 px; the click lists pass through high contrast. A
+separate keyboard walk confirms arrows, Enter and Esc in each direction and
+that focus returns to the level control on close.
+
+The cards are now the production ViewOfferCard and FileOfferCard, and the
+panel header the production ViewHeader with OfferActions, so the icon row,
+the publication date, the duration menu and the copy icon are today's.
+Only the level control in the globe's place and its menu are the round's
+own; at "Vain sinä" and "Julkinen linkki" the control draws exactly the
+production globe. The round's NOTES list the remaining differences, checked
+against lab captures (kept outside git in the main checkout's ignored
+`.cache/lab/shots/share-within-server-r3/`, `production/` and `round/`).
+
+**Axis:** how the level menu grows into choosing people, and when a change
+takes effect.
+
+| Direction | Decides | Cost |
+| --- | --- | --- |
+| 1 Samassa | Choosing Valitut henkilöt opens a name field, frequent collaborators and who-has-it under the levels in the same popover; each change applies at once with Kumoa. | The popover gets tall; beside a card low in the conversation it flips upward and scrolls. |
+| 2 Toinen askel | Valitut henkilöt › slides to a second step: chip field, ticks over all 36 people, and Jaa / Tallenna with a "you add 2, remove 1" summary. Nothing applies before that. | One more press for every share; removing one person also needs Tallenna. |
+| 3 Haku ensin | The menu opens on a name field and frequent collaborators as one-press chips; who-has-it is right below; the four levels are a Segmented at the foot. Immediate with Kumoa. | Sharing with a person becomes the main act and the levels secondary, which reads oddly for public publishing. |
+
+All three: search from the start of any name or the login, accent-blind;
+two people with the same first name are told apart by login; a person whose
+account was removed stays struck through as "Ei enää palvelimella" until the
+owner clears them; answers with their quotes are in the menu, and the card
+shows "Matti hyväksyi · Sanna pyytää muutoksia · 1 avannut · 1 ei vielä
+avannut" under its facts. On a phone the menu is the production choice
+sheet.
+
+**Recommendation:** 1 Samassa. It keeps the level menu Jari chose as the one
+place, adds people where the choice was made, and applying at once with
+Kumoa is how the globe already behaves (publishing is immediate). Take
+direction 2's chip field only if owners turn out to share with many people
+at a time.
+
+**Questions for Jari:** which direction; immediate with Kumoa or confirm
+with Jaa; whether the frequent collaborators should be people this owner
+shared with or everyone in the owner's conversations; and whether the card
+line under the facts is wanted always or only once someone has answered.
