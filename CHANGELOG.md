@@ -37,6 +37,7 @@ it carries. To upgrade, deliver the successor release and change only
 - **Experiment: Conversation handoff.** The named successor opens directly, and its opening turn no longer shows a misleading gap.
 - High-contrast editor selections are visible. Saved keys without a visible suffix and Microsoft sign-in setup failures have clearer messages.
 - Dropbox connections follow the stable account ID. Interrupted scheduled runs retain their recorded outcomes.
+- Settings search finds the reply display experiment. A workspace's path stays in place when a long name wraps.
 - An account that cannot be verified no longer prevents the provisioning broker from starting.
 
 ### Security
