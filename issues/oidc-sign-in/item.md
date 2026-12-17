@@ -3,7 +3,7 @@ created: 2026-11-24
 updated: 2026-12-17
 type: feature
 reporter: Jari
-status: open
+status: testing
 priority: high
 provenance: chat
 source_ref: chat:2026-11-24/oidc-sign-in
@@ -107,6 +107,14 @@ Jari 29.11.2026 (2): do not start with an ADR or a formal split into many issues
 ### 2026-12-17T12:42:58Z · @jari
 
 (via conductor) Implementation approved 17.12.2026, and registering an Entra test sign-in app in the maintainer's own tenant for the live test. local-sign-in's code is on main; its remaining device acceptance does not block OIDC.
+
+### 2026-12-17T12:51:57Z · @conductor
+
+Maintainer 17.12.2026: Store a durable verified email per Habitat account. GitHub sign-in records the verified primary email returned by GitHub at each sign-in; OIDC uses its verified email claim; a local-only owner has none. First OIDC sign-in opens the account with the matching stored verified email. Root’s optional site.json migration map is only a fallback for accounts without one (including local owners and people who have not signed in since the upgrade). Never use a profile email as proof.
+
+### 2026-12-17T13:33:19Z · @conductor
+
+Permanent Habitat removal erases the account and its sign-in links. An organisational identity still eligible at the provider may later sign in to a new empty account. Withdrawal in Habitat immediately blocks the existing account; disable eligibility at the provider to prevent re-entry after permanent removal.
 
 ## Comments
 
