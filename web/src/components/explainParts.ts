@@ -1089,6 +1089,10 @@ export const parts: Record<CardId, Part> = {
     kind: "once",
     sel: '[data-testid="passkey-sign-in"], [data-testid="passkey-link-sign-in"]',
   },
+  PK07: {
+    kind: "nav",
+    sel: '[data-testid="oidc-sign-in"], [data-testid="confirm-oidc"]',
+  },
   MP01: { kind: "panel", sel: '[data-testid="people-band-open"]', opens: true },
   MP02: {
     kind: "panel",

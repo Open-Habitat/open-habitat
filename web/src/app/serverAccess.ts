@@ -56,7 +56,7 @@ export type AdministratorRole = {
 
 export type AccessEntry = {
   id: string;
-  source: "operator" | "site_admin" | "team" | "none";
+  source: "operator" | "site_admin" | "team" | "oidc" | "none";
   state:
     | "allowed"
     | "joined"
@@ -221,6 +221,7 @@ export async function changeAccess(
   csrf: string,
   action:
     | "add"
+    | "restore"
     | "remove"
     | "forget"
     | "grant"
@@ -254,12 +255,7 @@ export async function changeAccess(
                 csrf,
                 true,
               )
-            : await post(
-                `${path}/${action === "add" && id.startsWith("local:") ? "restore" : action}`,
-                { id },
-                csrf,
-                true,
-              );
+            : await post(`${path}/${action}`, { id }, csrf, true);
   } catch {
     return { kind: "uncertain" };
   }

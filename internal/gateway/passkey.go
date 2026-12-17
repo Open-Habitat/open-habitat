@@ -571,6 +571,9 @@ func (a *Auth) localSession(w http.ResponseWriter, r *http.Request, attempt stri
 		status, code := brokerCallbackCode(a.passkeyBrokerEvent(attempt, "ensure", err, valid, fingerprint))
 		return Identity{}, status, code
 	}
+	if a.oidc != nil && !ensured.LinkOwner {
+		return reject("passkey_not_owner", 403, "passkey_rejected")
+	}
 	if person.FirstLoginOwed {
 		// The account is new and this is its first sign-in, whether the
 		// setup that made it got this far or not.
@@ -586,7 +589,7 @@ func (a *Auth) localSession(w http.ResponseWriter, r *http.Request, attempt stri
 	}
 	checked, err := a.broker.Exchange(r.Context(), BrokerRequest{Operation: "authorize", ID: id})
 	rebound, valid := brokerIdentity(id, checked)
-	if err != nil || !valid || checked.Epoch != ensured.Epoch || checked.Generation < ensured.Generation || rebound != target {
+	if err != nil || !valid || checked.Epoch != ensured.Epoch || checked.Generation < ensured.Generation || rebound != target || a.oidc != nil && !checked.LinkOwner {
 		status, code := brokerCallbackCode(a.passkeyBrokerEvent(attempt, "authorize", err, valid, fingerprint))
 		return Identity{}, status, code
 	}
@@ -634,7 +637,7 @@ func (a *Auth) localSession(w http.ResponseWriter, r *http.Request, attempt stri
 		if old, e := r.Cookie(cookieName); e == nil {
 			delete(next, a.cookieKey(old.Value))
 		}
-		next[a.sessionKey(sid)] = session{identity: target, profile: AccountProfile{Name: a.people[id].Name}, accessEmail: accessEmail(r), csrf: csrf, idle: newIdleDeadline(now, a.idleDays, now.Add(a.absoluteTTL)), idleDays: a.idleDays, absolute: now.Add(a.absoluteTTL), id: publicID, method: "passkey", device: deviceLabel(r.UserAgent()), created: now, authAt: now, credential: credential, passkeyAt: now, confirmedAt: now}
+		next[a.sessionKey(sid)] = session{identity: target, profile: AccountProfile{Name: a.people[id].Name}, accessEmail: accessEmail(r), csrf: csrf, idle: newIdleDeadline(now, a.idleDays, now.Add(a.absoluteTTL)), idleDays: a.idleDays, absolute: now.Add(a.absoluteTTL), id: publicID, method: "passkey", device: deviceLabel(r.UserAgent()), created: now, authAt: now, credential: credential, ownerFallback: checked.LinkOwner, passkeyAt: now, confirmedAt: now}
 	})
 	a.mu.Unlock()
 	if err != nil {

@@ -3,6 +3,12 @@ import { catalog } from "../i18n";
 
 const fi = {
   title: "Kirjautuminen",
+  organisationIntro: "Kirjaudu organisaatiosi tilillä.",
+  organisationSignIn: "Kirjaudu organisaation tilillä",
+  ownerSignIn: "Omistajan pääsyavain",
+  ownerRecovery: (command: ReactNode) => (
+    <>Omistaja voi palauttaa pääsyn komennolla {command}.</>
+  ),
   keys: "Laitteet ja pääsyavaimet",
   welcome: "Tervetuloa takaisin",
   signIn: "Kirjaudu pääsyavaimella",
@@ -105,6 +111,12 @@ export const localSignInText = catalog(fi, {
   welcome: "Welcome back",
   signIn: "Sign in with a passkey",
   signInIntro: (host: string) => `Sign in to ${host} with a passkey.`,
+  organisationIntro: "Sign in with your organization account.",
+  organisationSignIn: "Sign in with your organization",
+  ownerSignIn: "Owner’s passkey",
+  ownerRecovery: (command: ReactNode) => (
+    <>The owner can recover access with {command}.</>
+  ),
   recoveryHelp: (command: ReactNode) => (
     <>
       Lost your passkey? The operator can recover the owner’s account with{" "}

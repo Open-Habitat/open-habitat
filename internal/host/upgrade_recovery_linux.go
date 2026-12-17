@@ -38,7 +38,7 @@ func upgradeRecoveryReason(s string) bool {
 	return false
 }
 
-var recoveryRecordRE = regexp.MustCompile(`^(broker(\.(configuration|admission|ledger_head|ledger|binding:[1-9][0-9]{0,19}))?|gateway\.(sessions|administration|local-identities))$`)
+var recoveryRecordRE = regexp.MustCompile(`^(broker(\.(configuration|admission|ledger_head|ledger|binding:([1-9][0-9]{0,19}|local:[a-z2-7]{26}|oidc:[0-9a-f]{64})))?|gateway\.(sessions|administration|local-identities|sign-in-identities))$`)
 
 func validRecovery(r UpgradeRecovery) bool {
 	if r == (UpgradeRecovery{}) {

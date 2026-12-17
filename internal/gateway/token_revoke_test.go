@@ -364,12 +364,12 @@ func TestReconnectMayAskForWorkflowScope(t *testing.T) {
 			session = c
 		}
 	}
-	if session == nil || u.Query().Get("scope") != "repo read:org gist" {
+	if session == nil || u.Query().Get("scope") != "repo read:org gist user:email" {
 		t.Fatal("first sign-in", u.Query().Get("scope"))
 	}
 	const allow = "return_to=%2Fsettings%2Fcode-hosts&reconnect=1&scope=workflow"
 	w = start(allow, "same-origin", session)
-	if got := scope(w); got != "repo read:org gist workflow" {
+	if got := scope(w); got != "repo read:org gist user:email workflow" {
 		t.Fatal(got)
 	}
 	u, _ = url.Parse(w.Header().Get("Location"))
@@ -381,7 +381,7 @@ func TestReconnectMayAskForWorkflowScope(t *testing.T) {
 		site    string
 		session *http.Cookie
 	}{{"cross-site", session}, {"", session}, {"same-origin", nil}} {
-		if got := scope(start(allow, c.site, c.session)); got != "repo read:org gist" {
+		if got := scope(start(allow, c.site, c.session)); got != "repo read:org gist user:email" {
 			t.Fatalf("%+v: %s", c, got)
 		}
 	}
@@ -406,7 +406,7 @@ func TestReconnectMayAskForWorkflowScope(t *testing.T) {
 // The provider adds only allowed extra scopes to its own.
 func TestAuthorizationURLExtraScopes(t *testing.T) {
 	p := GitHubProvider{ClientID: "client", CallbackURL: "https://host.test/auth/github/callback"}
-	for extra, want := range map[string]string{"": "repo read:org gist", "workflow": "repo read:org gist workflow", "admin:org": "repo read:org gist"} {
+	for extra, want := range map[string]string{"": "repo read:org gist user:email", "workflow": "repo read:org gist user:email workflow", "admin:org": "repo read:org gist user:email"} {
 		var scopes []string
 		if extra != "" {
 			scopes = []string{extra}

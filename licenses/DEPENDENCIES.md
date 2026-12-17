@@ -17,7 +17,10 @@ where WebAuthn defects live, with its module graph:
 `github.com/google/go-tpm` (Apache-2.0). The gateway asks for no
 attestation and configures no metadata service; an attestation an
 authenticator sends anyway is parsed and checked by the library, and nothing
-is decided from it. Browser
+is decided from it. OIDC sign-in uses `github.com/coreos/go-oidc/v3` and
+`github.com/go-jose/go-jose/v4` (Apache-2.0) for ID token verification and
+signing-key rotation, and `golang.org/x/oauth2` (BSD-3-Clause) for the code
+exchange. These libraries run only in the gateway's sign-in flow. Browser
 runtime and build dependencies are exact pins in `web/package-lock.json`.
 `scripts/check-licenses.py` requires every direct package to declare license
 metadata and rejects AGPL/GPL dependencies. Transitive notices remain available

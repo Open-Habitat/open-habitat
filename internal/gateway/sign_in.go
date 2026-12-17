@@ -5,22 +5,22 @@ import (
 	"net"
 	"net/http"
 	"strings"
+
+	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
-// The installation's sign-in source (ADR 0041). An installation has exactly
-// one: people sign in through the GitHub OAuth app, or with a passkey and no
-// outside provider. Root chooses it in site.json's gateway.sign_in and host
-// apply writes it into the gateway's configuration; nothing at run time
-// changes it.
+// Root selects the site's primary sign-in source in gateway.sign_in. An
+// OIDC installation also retains the committed local owner's passkey.
 const (
 	SignInGitHub = "github"
 	SignInLocal  = "local"
+	SignInOIDC   = "oidc"
 )
 
 // signInSource is the configured source; an absent one is GitHub's.
 func (a *Auth) signInSource() string {
-	if a.cfg.SignIn == SignInLocal {
-		return SignInLocal
+	if a.cfg.SignIn != "" {
+		return a.cfg.SignIn
 	}
 	return SignInGitHub
 }
@@ -31,6 +31,17 @@ func (a *Auth) signInSource() string {
 // admission. On a local installation those routes are absent, not refusing,
 // and the gateway holds no provider to ask.
 func (a *Auth) githubSignIn() bool { return a.signInSource() == SignInGitHub }
+
+// OIDC retains migrated account subjects, not the source of their new credentials.
+func (a *Auth) accessSubject(id string) bool {
+	if a.oidc != nil {
+		return subject.Valid(id)
+	}
+	if a.githubSignIn() {
+		return subject.GitHub(id)
+	}
+	return subject.Local(id)
+}
 
 // addressHost reports whether a browser reads host as an IP address: a
 // literal one, or a name whose last label is a number (WHATWG URL's rule,

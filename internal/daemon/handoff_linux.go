@@ -89,7 +89,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(googleLoginPath, google.handler(cfg, server.TrustedPeer))
 	githubOrgs := newGitHubOrgs(func(ctx context.Context, args ...string) ([]byte, error) { return runRepoGH(ctx, cfg.Home, args...) })
 	var githubHost *nativegh.CodeHost
-	if cfg.Provider == subject.ProviderLocal {
+	if cfg.Provider != subject.ProviderGitHub {
 		githubHost = nativegh.NewCodeHost(cfg.Home)
 		mux.Handle(RepoCatalogPath, LocalGitHubCatalog(cfg, server.TrustedPeer, githubHost))
 		mux.Handle(RepoLookupPath, LocalGitHubLookup(cfg, server.TrustedPeer, githubHost))

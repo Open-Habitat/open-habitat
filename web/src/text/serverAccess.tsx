@@ -7,6 +7,7 @@ const fi = {
   githubId: (id: string) => `GitHub-id ${id}`,
   noLogin: "GitHub-käyttäjätunnus ei saatavilla",
   localPerson: "Pääsyavainkäyttäjä",
+  organisationPerson: "Organisaation tili",
   uncertain: "Tila epävarma",
   pending: {
     remove: "Poistetaan · odottaa palvelinta",
@@ -286,6 +287,7 @@ export const serverAccessText = catalog(
     githubId: (id) => `GitHub id ${id}`,
     noLogin: "GitHub username not available",
     localPerson: "Passkey user",
+    organisationPerson: "Organization account",
     uncertain: "State uncertain",
     pending: {
       remove: "Removing · waiting for the server",

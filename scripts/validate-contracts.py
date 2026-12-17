@@ -422,8 +422,8 @@ for missing in ("language", "quiet_sort", "quiet_workspace", "yours_workspace", 
 # The pre-sign-in language names only the server's default.
 must_reject("site-language.schema.json", {"schema_version": 1, "default_language": "sv"})
 must_reject("site-language.schema.json", {"schema_version": 1, "default_language": "fi", "name": "Example"})
-# The pre-sign-in source is one of the two built, and names nobody.
-must_reject("site-sign-in.schema.json", {"schema_version": 1, "source": "oidc"})
+# The pre-sign-in source is a supported method, and names nobody.
+must_reject("site-sign-in.schema.json", {"schema_version": 1, "source": "saml"})
 must_reject("site-sign-in.schema.json", {"schema_version": 1})
 must_reject("site-sign-in.schema.json", {"schema_version": 1, "source": "local", "owner": "Example"})
 # Local sign-in (ADR 0041): no reply names a person's id or a credential id,
@@ -438,7 +438,7 @@ must_reject("passkeys.schema.json", {"schema_version": 1, "kind": "setup", "expi
 must_reject("passkeys.schema.json", {"schema_version": 1, "kind": "recovery", "expires_at": "2026-12-04T09:30:00Z"})
 must_reject("passkeys.schema.json", {"schema_version": 1, "state": "free", "alternatives": ["a", "b", "c"]})
 must_reject("passkeys.schema.json", {"schema_version": 1, "signed_out": True, "sessions": 2})
-must_reject("account-session.schema.json", {"schema_version": 1, "provider": "oidc", "web_identity_id": "wid_example-a", "csrf": "c" * 43, "profile": {"name": "", "email": "", "avatar_url": ""}})
+must_reject("account-session.schema.json", {"schema_version": 1, "provider": "saml", "web_identity_id": "wid_example-a", "csrf": "c" * 43, "profile": {"name": "", "email": "", "avatar_url": ""}})
 
 # Account keys carry public halves only: no field a private key could fill,
 # no age identity in a recipient's place, and a creation names one kind.

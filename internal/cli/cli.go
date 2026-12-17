@@ -358,10 +358,10 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 			// A local installation has no OAuth app and so no provider
 			// (ADR 0041); NewAuth refuses a configuration that has both.
 			var provider gateway.Provider
-			if cfg.OAuth.SignIn != gateway.SignInLocal {
+			if cfg.OAuth.SignIn == "" || cfg.OAuth.SignIn == gateway.SignInGitHub {
 				provider = gateway.GitHubProvider{ClientID: cfg.OAuth.ClientID, ClientSecret: cfg.OAuth.ClientSecret, CallbackURL: cfg.OAuth.CallbackURL}
 			}
-			a, e := gateway.NewAuth(*cfg.OAuth, gateway.AuthOptions{AuditDir: gateway.StateDir, GitHubExpiryFile: gateway.GitHubExpiryFile, Version: version, Commit: runningCommit(), Provider: provider, Sink: transport.NewSink(), Broker: gatewayBroker{}, SessionFile: "/var/lib/open-habitat-gateway/sessions.json", LocalFile: "/var/lib/open-habitat-gateway/local-identities.json", AdminFile: "/var/lib/open-habitat-gateway/administration.json", SiteKeyFile: "/var/lib/open-habitat-gateway/site-ai-key.json", SiteKeyScopeProbe: anthropickey.Probe, Log: gateway.CallbackLogger(stderr)})
+			a, e := gateway.NewAuth(*cfg.OAuth, gateway.AuthOptions{AuditDir: gateway.StateDir, GitHubExpiryFile: gateway.GitHubExpiryFile, Version: version, Commit: runningCommit(), Provider: provider, Sink: transport.NewSink(), Broker: gatewayBroker{}, SessionFile: "/var/lib/open-habitat-gateway/sessions.json", LocalFile: "/var/lib/open-habitat-gateway/local-identities.json", IdentityFile: "/var/lib/open-habitat-gateway/sign-in-identities.json", AdminFile: "/var/lib/open-habitat-gateway/administration.json", SiteKeyFile: "/var/lib/open-habitat-gateway/site-ai-key.json", SiteKeyScopeProbe: anthropickey.Probe, Log: gateway.CallbackLogger(stderr)})
 			if e != nil {
 				if errors.Is(e, gateway.ErrAdministrationState) {
 					return nil, system("invalid_administration_state", "private gateway administration state requires operator repair")
@@ -729,7 +729,7 @@ func mapBrokerReply(reply provision.Reply, err error) (gateway.BrokerReply, erro
 		if reply.Route == nil {
 			return gateway.BrokerReply{}, gateway.BrokerInvalidReply
 		}
-		return gateway.BrokerReply{Route: &gateway.BrokerRoute{UID: reply.Route.UID, Username: reply.Route.Username, Socket: reply.Route.Socket}, Generation: reply.Generation, Epoch: reply.Epoch, Created: reply.Created}, nil
+		return gateway.BrokerReply{Route: &gateway.BrokerRoute{UID: reply.Route.UID, Username: reply.Route.Username, Socket: reply.Route.Socket}, Generation: reply.Generation, Epoch: reply.Epoch, Created: reply.Created, LinkOwner: reply.LinkOwner}, nil
 	default:
 		return gateway.BrokerReply{}, gateway.BrokerInvalidReply
 	}
@@ -737,7 +737,7 @@ func mapBrokerReply(reply provision.Reply, err error) (gateway.BrokerReply, erro
 func (gatewayBroker) Exchange(ctx context.Context, r gateway.BrokerRequest) (gateway.BrokerReply, error) {
 	// A local person's ensure creates nothing, so it carries no default limit.
 	request := provision.Request{Version: 1, Operation: r.Operation, Provider: provision.ProviderOf(r.ID), ID: r.ID, Candidate: r.Candidate}
-	if r.Operation == "ensure" && r.DefaultLimitBytes != 0 && request.Provider == "github" {
+	if r.Operation == "ensure" && r.DefaultLimitBytes != 0 && request.Candidate != "" {
 		request.DefaultLimitBytes = &r.DefaultLimitBytes
 	}
 	reply, err := (provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, request)

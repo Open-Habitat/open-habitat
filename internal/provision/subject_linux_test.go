@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/open-habitat/open-habitat/internal/livelimits"
+	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
 // Local subjects (ADR 0041) on the broker wire and in its state.
@@ -305,10 +306,9 @@ func base32Triple(n int) string {
 	return string([]byte{alphabet[n/1024%32], alphabet[n/32%32], alphabet[n%32]})
 }
 
-// Full pages of the longest rows a local subject or actor can make still
-// fit one broker frame.
-func TestPagesOfLocalSubjectsFitFrame(t *testing.T) {
-	local := func(i int) string { return "local:" + strings.Repeat("z", 23) + base32Triple(i) }
+// Full pages of the longest subjects and actors still fit the broker wire.
+func TestPagesOfOIDCSubjectsFitFrame(t *testing.T) {
+	person := func(i int) string { return subject.NewOIDC("https://issuer.example.invalid", fmt.Sprint(i)) }
 	teams := []string{}
 	for i := 0; i < MaxTeams; i++ {
 		teams = append(teams, "1234567890123456789"+string(rune('1'+i)))
@@ -317,27 +317,28 @@ func TestPagesOfLocalSubjectsFitFrame(t *testing.T) {
 	// a removal drops the member record.
 	rows, removals := []AccessRow{}, []AccessRow{}
 	for i := 0; i < AccessPageSize; i++ {
-		row := AccessRow{ID: "1234567890123456789" + string(rune('1'+i)), Source: SourceSiteAdmin, State: StateJoined, Username: strings.Repeat("u", 32), LoginHint: strings.Repeat("l", 39), Actor: local(i), At: "2026-10-24T09:00:00Z", TeamState: "member", Teams: teams}
+		row := AccessRow{ID: "1234567890123456789" + string(rune('1'+i)), Source: SourceSiteAdmin, State: StateJoined, Username: strings.Repeat("u", 32), LoginHint: strings.Repeat("l", 39), Actor: person(i), At: "2026-10-24T09:00:00Z", TeamState: "member", Teams: teams}
 		rows = append(rows, row)
 		row.State, row.TeamState, row.Teams = StateWithdrawn, "", nil
-		row.Removal = &RemovalState{Stage: RemovalRemoving, Due: "2026-10-24T09:00:00Z", Actor: local(i), At: "2026-10-24T09:00:00Z", Reason: RemovalFilesRemain}
+		row.ID, row.LoginHint = person(i), row.Username
+		row.Removal = &RemovalState{Stage: RemovalRemoving, Due: "2026-10-24T09:00:00Z", Actor: person(i), At: "2026-10-24T09:00:00Z", Reason: RemovalFilesRemain}
 		removals = append(removals, row)
 	}
 	access := Reply{Version: 1, Access: &AccessPage{Mode: "allowlist", RuntimeAdmission: true, Rows: rows}, Generation: 1 << 62, Epoch: 1 << 62, Next: "9999"}
 	removing := Reply{Version: 1, Access: &AccessPage{Mode: "allowlist", RuntimeAdmission: true, Rows: removals}, Generation: 1 << 62, Epoch: 1 << 62, Next: "9999"}
 	users := []BoundUser{}
 	for i := 0; i < 30; i++ {
-		users = append(users, BoundUser{ID: local(i), Username: strings.Repeat("u", 32)})
+		users = append(users, BoundUser{ID: person(i), Username: strings.Repeat("u", 32)})
 	}
 	bound := Reply{Version: 1, Users: &users, Generation: 1 << 62, Epoch: 1 << 62, Next: "9999"}
 	quotas := []QuotaRow{}
 	for i := 0; i < QuotaPageSize; i++ {
-		quotas = append(quotas, QuotaRow{BoundUser: BoundUser{ID: local(i), Username: strings.Repeat("u", 32)}, UsageBytes: 1 << 50, LimitBytes: 1 << 50})
+		quotas = append(quotas, QuotaRow{BoundUser: BoundUser{ID: person(i), Username: strings.Repeat("u", 32)}, UsageBytes: 1 << 50, LimitBytes: 1 << 50})
 	}
 	quota := Reply{Version: 1, Quotas: &QuotaPage{Rows: quotas, CapacityBytes: 1 << 62, FreeBytes: 1 << 62}, Generation: 1 << 62, Epoch: 1 << 62, Next: "9999"}
 	people := []LiveLimitPerson{}
 	for i := 0; i < livelimits.MaxPeople; i++ {
-		people = append(people, LiveLimitPerson{ID: local(i), Limit: livelimits.Max})
+		people = append(people, LiveLimitPerson{ID: person(i), Limit: livelimits.Max})
 	}
 	live := Reply{Version: 1, LiveLimits: &LiveLimitPage{Default: livelimits.Max, People: people}}
 	for name, reply := range map[string]Reply{"access": access, "removals": removing, "users": bound, "quotas": quota, "live limits": live} {

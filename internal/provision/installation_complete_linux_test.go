@@ -79,7 +79,7 @@ func TestCompleteAdmissionPreservesCommittedHead(t *testing.T) {
 	}
 	oldHead, _ := readAt(fd, "head.json", owner)
 	oldBindings, _ := readAt(fd, "bindings.json", owner)
-	next, e := operatorPublication(allowState(t, dir), []string{"42"}, nil, false, nil, exampleDeclaredTeam)
+	next, e := operatorPublication(allowState(t, dir), []string{"42"}, nil, false, false, nil, exampleDeclaredTeam)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -88,13 +88,13 @@ func TestCompleteAdmissionPreservesCommittedHead(t *testing.T) {
 	}
 	unix.Close(fd)
 	before := installationSnapshot(t, parent)
-	if e = completeAdmissionPublication(ctx, dir, p, []string{"43"}, nil, false, owner, exampleDeclaredTeam); e == nil || installationSnapshot(t, parent) != before {
+	if e = completeAdmissionPublication(ctx, dir, p, []string{"43"}, nil, false, false, owner, exampleDeclaredTeam); e == nil || installationSnapshot(t, parent) != before {
 		t.Fatal("different desired set accepted", e)
 	}
-	if e = completeAdmissionPublication(ctx, dir, p, []string{"42"}, nil, false, owner); e == nil || installationSnapshot(t, parent) != before {
+	if e = completeAdmissionPublication(ctx, dir, p, []string{"42"}, nil, false, false, owner); e == nil || installationSnapshot(t, parent) != before {
 		t.Fatal("different team declaration accepted", e)
 	}
-	if e = completeAdmissionPublication(ctx, dir, p, []string{"42"}, nil, false, owner, exampleDeclaredTeam); e != nil {
+	if e = completeAdmissionPublication(ctx, dir, p, []string{"42"}, nil, false, false, owner, exampleDeclaredTeam); e != nil {
 		t.Fatal(e)
 	}
 	state, e := inspectInstallation(ctx, dir, owner)

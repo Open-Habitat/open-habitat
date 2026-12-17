@@ -227,6 +227,12 @@ func TestSiteSchemaDrift(t *testing.T) {
 	}
 	localStart := len(cases)
 	add(sourced("local"))
+	oidcStart := len(cases)
+	for _, issuer := range []string{"https://issuer.example.org/realm", "https://login.microsoftonline.com/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/v2.0"} {
+		c := sourced("oidc")
+		c["gateway"].(map[string]any)["oidc"] = map[string]any{"issuer": issuer, "client_id": "synthetic-client", "client_secret_file": "/etc/open-habitat/keys/oidc.secret", "organisation_restricted": true, "migration_emails": map[string]string{"123456": "person@example.org"}}
+		add(c)
+	}
 	// Deliberate runtime-only restrictions documented by the schema. Pin the
 	// direction as well as the rule so they cannot silently become generic drift.
 	runtimeOnlyStart := len(cases)
@@ -279,6 +285,11 @@ print(json.dumps([v.is_valid(c) for c in json.load(sys.stdin)]))
 	}
 	if _, e := ParseSite(cases[localStart]); e != nil || !accepted[localStart] {
 		t.Fatalf("a local site without an OAuth app: schema=%v parser=%v", accepted[localStart], e)
+	}
+	for i := oidcStart; i < runtimeOnlyStart; i++ {
+		if _, e := ParseSite(cases[i]); e != nil || !accepted[i] {
+			t.Fatalf("valid OIDC site refused: schema=%v parser=%v", accepted[i], e)
+		}
 	}
 	for i, b := range cases {
 		_, e := ParseSite(b)

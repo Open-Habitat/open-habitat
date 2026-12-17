@@ -17,6 +17,8 @@ import (
 // MaxMessage bounds a request and every broker file but the admission list.
 const MaxMessage = 4096
 
+const OpEnsureExisting = "ensure_existing"
+
 // MaxReply bounds a reply. Two pages need more than a request may carry:
 // the integrations page, with eleven application sections beside the
 // allowed list of MaxTenants organisations, each with its label and who set
@@ -143,7 +145,8 @@ type Reply struct {
 	// Created is true only in the ensure reply whose call committed the
 	// binding (ADR 0030). It is not stored: once the binding exists no later
 	// ensure, failed handoff or broker restart can report it again.
-	Created bool `json:"created,omitempty"`
+	Created   bool `json:"created,omitempty"`
+	LinkOwner bool `json:"link_owner,omitempty"` // this route is root's committed setup-link owner
 	// Name is the Unix account name an ensure refused with name_collision.
 	// It goes only to the gateway's journal, so the operator learns which
 	// account is in the way; no other reply carries it.
@@ -358,9 +361,8 @@ func ParseRequest(b []byte) (Request, error) {
 		return Request{}, ErrInvalid
 	}
 	_, candidatePresent := raw["candidate"]
-	// An ensure of a GitHub person carries the login the account name comes
-	// from. A local person's ensure never creates an account (ADR 0041), so
-	// it carries neither a name candidate nor a default limit.
+	// ensure_existing, used for OIDC migration, must never create a binding.
+	// Local ensure also activates existing bindings only (ADR 0041).
 	local := r.Operation == "ensure" && subject.Local(r.ID)
 	if local && (candidatePresent || len(raw["default_limit_bytes"]) != 0) {
 		return Request{}, ErrInvalid
@@ -377,7 +379,7 @@ func ParseRequest(b []byte) (Request, error) {
 	if r.Operation == "quota_set" && r.LimitBytes == nil {
 		return Request{}, ErrInvalid
 	}
-	if r.Version != 1 || (r.Operation != "ensure" && r.Operation != "authorize" && r.Operation != OpSessionRecheck && r.Operation != "lookup" && r.Operation != "list" && r.Operation != "quota_read" && r.Operation != "quota_set" && r.Operation != "quota_list") {
+	if r.Version != 1 || (r.Operation != "ensure" && r.Operation != OpEnsureExisting && r.Operation != "authorize" && r.Operation != OpSessionRecheck && r.Operation != "lookup" && r.Operation != "list" && r.Operation != "quota_read" && r.Operation != "quota_set" && r.Operation != "quota_list") {
 		return Request{}, ErrInvalid
 	}
 	if r.Operation == "list" || r.Operation == "quota_list" {
@@ -386,14 +388,14 @@ func ParseRequest(b []byte) (Request, error) {
 		}
 		return r, nil
 	}
-	if !personRequest(r) || (r.Operation == "ensure" && !local && !githubLogin(r.Candidate)) {
+	if !personRequest(r) || (r.Operation == "ensure" && candidatePresent && (subject.GitHub(r.ID) && !githubLogin(r.Candidate) || subject.OIDC(r.ID) && r.Candidate != "oidc")) {
 		return Request{}, ErrInvalid
 	}
 	return r, nil
 }
 func ParseReply(b []byte) (Reply, error) {
 	var r Reply
-	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name", "grant", "invites")
+	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name", "grant", "invites", "link_owner")
 	if err != nil {
 		return Reply{}, err
 	}
@@ -409,6 +411,9 @@ func ParseReply(b []byte) (Reply, error) {
 	}
 	// created exists only as true on a route reply; false is never written.
 	if _, present := raw["created"]; present && (!r.Created || len(raw["route"]) == 0 || string(raw["route"]) == "null") {
+		return Reply{}, ErrInvalid
+	}
+	if _, present := raw["link_owner"]; present && (!r.LinkOwner || r.Route == nil || r.Created) {
 		return Reply{}, ErrInvalid
 	}
 	if len(raw["version"]) == 0 {

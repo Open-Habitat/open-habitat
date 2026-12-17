@@ -347,10 +347,13 @@ func (a *Auth) credentialKnownLocked(credential string) bool {
 // session inherits: revoking the passkey ends them here, whatever became of
 // their records. Call under mu.
 func (a *Auth) sessionHonouredLocked(s session) bool {
+	if s.oidcSource != "" {
+		return a.oidc != nil && !a.oidcFault && s.oidcSource == a.oidcSource && (a.oidcFile == "" || a.oidcEstablished && a.oidcFilePrivate())
+	}
 	if a.githubSignIn() {
 		return s.identity.Provider == providerGitHub
 	}
-	if s.identity.Provider != subject.ProviderLocal || s.credential == "" {
+	if s.identity.Provider != subject.ProviderLocal || s.credential == "" || a.oidc != nil && !s.ownerFallback {
 		return false
 	}
 	k, ok := a.passkeyOfLocked(s.identity.Subject, s.credential)

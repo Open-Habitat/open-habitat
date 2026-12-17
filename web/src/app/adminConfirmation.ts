@@ -10,7 +10,7 @@ import { readJSON } from "./readJSON";
 // knows a list of administrator writes, and nothing here is authority: the
 // gateway checks the sign-in again on the repeated write.
 
-export type ConfirmSignIn = "passkey" | "github";
+export type ConfirmSignIn = "passkey" | "github" | "oidc";
 export type ConfirmRefusal = { signIn: ConfirmSignIn; purpose: string };
 
 /** A write waiting for the sign-in, as the mutation layer sent it. */
@@ -74,7 +74,7 @@ export async function confirmRefusal(
     const signIn = e.details?.sign_in;
     const purpose = e.details?.purpose;
     if (
-      (signIn !== "passkey" && signIn !== "github") ||
+      (signIn !== "passkey" && signIn !== "github" && signIn !== "oidc") ||
       typeof purpose !== "string" ||
       !/^\/api\/v1\/server\/[a-z0-9/_-]{1,120}$/.test(purpose)
     )
@@ -131,6 +131,7 @@ export function rememberForReturn(write: PendingWrite, identity: string) {
       returnKey,
       JSON.stringify({
         identity,
+        signIn: write.signIn,
         at: Date.now(),
         path: window.location.pathname,
         write: {
@@ -147,9 +148,9 @@ export function rememberForReturn(write: PendingWrite, identity: string) {
   }
 }
 
-/** The address that confirms with GitHub and comes back to this page. */
-export function githubConfirmationURL(): string {
-  return `/auth/github/start?${new URLSearchParams({
+/** The address that confirms with the identity provider and returns here. */
+export function providerConfirmationURL(provider: "github" | "oidc"): string {
+  return `/auth/${provider}/start?${new URLSearchParams({
     return_to: window.location.pathname,
     confirm: "1",
   })}`;
@@ -171,6 +172,7 @@ const outcomes: ConfirmOutcome[] = [
 
 export type ConfirmReturn = {
   outcome: ConfirmOutcome;
+  signIn?: "oidc";
   /** The other GitHub account, as GitHub's login grammar allows. */
   account?: string;
   write?: ReturnedWrite;
@@ -195,11 +197,13 @@ export function takeConfirmationReturn(
   );
   if (!outcomes.includes(outcome)) return undefined;
   let write: ReturnedWrite | undefined;
+  let signIn: "oidc" | undefined;
   try {
     const raw = sessionStorage.getItem(returnKey);
     sessionStorage.removeItem(returnKey);
     const mark = JSON.parse(raw ?? "null") as {
       identity?: unknown;
+      signIn?: unknown;
       at?: unknown;
       path?: unknown;
       write?: Partial<ReturnedWrite>;
@@ -219,13 +223,16 @@ export function takeConfirmationReturn(
       w.url.startsWith("/api/v1/server/") &&
       typeof w.method === "string" &&
       (w.body === undefined || typeof w.body === "string")
-    )
+    ) {
       write = w as ReturnedWrite;
+      if (mark.signIn === "oidc") signIn = "oidc";
+    }
   } catch {
     write = undefined;
   }
   return {
     outcome,
+    ...(signIn && { signIn }),
     account:
       account && /^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$/.test(account)
         ? account

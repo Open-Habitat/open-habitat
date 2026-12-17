@@ -14,6 +14,9 @@ const fi = {
   errorDetail:
     "Yritä kirjautua uudelleen. Jos virhe toistuu, ota yhteyttä palvelun ylläpitäjään. Älä lähetä tunnuksia tai kirjautumislinkkejä.",
   deniedTitle: "Kirjautuminen ei onnistunut",
+  verifiedEmailTitle: "Vahvistettua sähköpostiosoitetta ei voitu käyttää",
+  verifiedEmailDetail:
+    "Pyydä ylläpitäjää tarkistamaan organisaatiosi tilin sähköpostiosoite.",
   deniedDetail:
     "Tunnuksellasi ei ehkä ole pääsyä tälle palvelimelle. Pyydä palvelimen ylläpitäjää sallimaan se. Jos pääsysi tulee GitHub-organisaation kautta, tarkista, että kirjauduit oikealla GitHub-tilillä.",
   nameTakenTitle: "Käyttäjätiliäsi ei voitu luoda",
@@ -45,6 +48,9 @@ export const signInText = catalog(
     errorDetail:
       "Try signing in again. If the error repeats, contact the service's administrator. Do not send credentials or sign-in links.",
     deniedTitle: "Signing in did not succeed",
+    verifiedEmailTitle: "Could not use a verified email address",
+    verifiedEmailDetail:
+      "Ask your administrator to check the email address on your organization account.",
     deniedDetail:
       "Your account may not have access to this server. Ask the server's administrator to allow it. If your access comes through a GitHub organization, check that you signed in with the right GitHub account.",
     nameTakenTitle: "Your account could not be created",

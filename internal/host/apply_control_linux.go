@@ -105,7 +105,7 @@ func waitControl(ctx context.Context) error {
 // declared account names and the switch are exactly this site's. Runtime
 // entries are the broker's, not the site's.
 func admissionPublished(state provision.InstallationState, s Site) bool {
-	return slices.Equal(state.Admission, s.Identities.Admission) && maps.Equal(state.AccountNames, s.AccountNamesPolicy()) && state.RuntimeAdmission == s.Identities.RuntimeAdmission && slices.Equal(state.DeclaredTeams, s.Identities.Teams)
+	return slices.Equal(state.Admission, s.Identities.Admission) && maps.Equal(state.AccountNames, s.AccountNamesPolicy()) && state.RuntimeAdmission == s.Identities.RuntimeAdmission && state.OIDCAdmission == s.OIDCSignIn() && slices.Equal(state.DeclaredTeams, s.Identities.Teams)
 }
 
 func (n *nativeApply) converge(ctx context.Context) error {
@@ -118,7 +118,7 @@ func (n *nativeApply) converge(ctx context.Context) error {
 	}
 	if !admissionPublished(state, n.site) {
 		policy := n.site.Identities
-		before, drop, err := provision.PreviewAdmission(ctx, policy.Admission, n.site.AccountNamesPolicy(), policy.RuntimeAdmission, policy.Teams)
+		before, drop, err := provision.PreviewAdmission(ctx, policy.Admission, n.site.AccountNamesPolicy(), policy.RuntimeAdmission, n.site.OIDCSignIn(), policy.Teams)
 		if err != nil {
 			return admissionPublicationError(err)
 		}
@@ -129,7 +129,7 @@ func (n *nativeApply) converge(ctx context.Context) error {
 				return err
 			}
 		}
-		if _, err = provision.PublishAdmission(ctx, before.Token, policy.Admission, n.site.AccountNamesPolicy(), policy.RuntimeAdmission, policy.Teams...); err != nil {
+		if _, err = provision.PublishAdmission(ctx, before.Token, policy.Admission, n.site.AccountNamesPolicy(), policy.RuntimeAdmission, n.site.OIDCSignIn(), policy.Teams...); err != nil {
 			return admissionPublicationError(err)
 		}
 	}

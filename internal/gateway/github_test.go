@@ -12,6 +12,31 @@ import (
 type providerRoundTrip func(*http.Request) (*http.Response, error)
 
 func (f providerRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+func TestGitHubVerifiedPrimaryEmail(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, want string
+		status           int
+		observed         bool
+	}{
+		{"verified primary only", `[{"email":"Alice@example.org","primary":true,"verified":true},{"email":"alias@example.org","primary":false,"verified":true}]`, "alice@example.org", 200, true},
+		{"clear unverified", `[{"email":"alice@example.org","primary":true,"verified":false}]`, "", 200, true},
+		{"no reply is not definitive", "", "", 503, false},
+		{"ambiguous primary", `[{"email":"alice@example.org","primary":true,"verified":true},{"email":"second@example.org","primary":true,"verified":true}]`, "", 200, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := GitHubProvider{Client: &http.Client{Transport: providerRoundTrip(func(r *http.Request) (*http.Response, error) {
+				if r.URL.String() != "https://api.github.com/user/emails?per_page=100" || r.Header.Get("Authorization") != "Bearer synthetic" {
+					t.Fatalf("unexpected provider request: %s", r.URL)
+				}
+				return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body)), Header: make(http.Header)}, nil
+			})}}
+			if got, observed := p.verifiedPrimaryEmail(context.Background(), "synthetic"); got != tc.want || observed != tc.observed {
+				t.Fatalf("got %q %v", got, observed)
+			}
+		})
+	}
+}
+
 func TestGitHubVerifiedUserProfile(t *testing.T) {
 	for _, tc := range []struct {
 		name, profile string

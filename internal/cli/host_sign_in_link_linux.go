@@ -36,7 +36,7 @@ var signInLink = signInLinkHost{
 		if e != nil {
 			return "", false, e
 		}
-		return s.Gateway.Origin, s.LocalSignIn(), nil
+		return s.Gateway.Origin, s.PasskeySignIn(), nil
 	},
 	preview: provision.PreviewSignInGrant,
 	mint:    provision.MintSignInGrant,

@@ -44,6 +44,7 @@ type allowFile struct {
 	// site_admin source. Both share this file's epoch and lock with the
 	// operator source, so every admission change advances one watermark.
 	RuntimeAdmission bool           `json:"runtime_admission,omitempty"`
+	OIDCAdmission    bool           `json:"oidc_admission,omitempty"` // root enables the gateway's verified organisation sign-in
 	Runtime          []runtimeEntry `json:"runtime,omitempty"`
 	// Teams holds both operator and runtime sources. Members records the
 	// gateway's provider observations; only the broker writes observations.
@@ -180,7 +181,7 @@ func (a allowFile) runtimeAdmits(id string) bool {
 			return x.State == "admitted"
 		}
 	}
-	return a.teamAdmits(id)
+	return a.OIDCAdmission && subject.OIDC(id) || a.teamAdmits(id)
 }
 
 func (a allowFile) teamAdmits(id string) bool {
@@ -288,7 +289,7 @@ func fileLimit(name string) int64 {
 }
 
 // allowFields are the admission file's keys, checked before any typed decode.
-var allowFields = []string{"version", "epoch", "ids", "runtime_admission", "runtime", "teams", "members", "revoked", "removals", "link"}
+var allowFields = []string{"version", "epoch", "ids", "runtime_admission", "runtime", "teams", "members", "revoked", "removals", "link", "oidc_admission"}
 
 // validLink checks the link source: local subjects only, each once, bounded
 // like the runtime source.

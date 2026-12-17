@@ -134,7 +134,7 @@ export async function readPasskeys(signal?: AbortSignal): Promise<PasskeyList> {
 }
 export async function signInSource(
   signal?: AbortSignal,
-): Promise<"github" | "local"> {
+): Promise<"github" | "local" | "oidc"> {
   const response = await fetch("/api/v1/site/sign-in", {
     cache: "no-store",
     signal,
@@ -142,7 +142,7 @@ export async function signInSource(
   if (!response.ok) throw new PasskeyError("unavailable");
   const value = await readJSON(response, 4096);
   if (!validSite(value)) throw new PasskeyError("unavailable");
-  return (value as { source: "github" | "local" }).source;
+  return (value as { source: "github" | "local" | "oidc" }).source;
 }
 export function passkeysSupported() {
   return (
@@ -186,6 +186,18 @@ export async function createPasskey(begin: Creation, signal?: AbortSignal) {
     },
   };
 }
+export async function signInFromEntry(returnTo: string) {
+  const source = await signInSource();
+  if (source === "local") {
+    await assertPasskey("sign-in");
+    window.location.reload();
+    return;
+  }
+  window.location.assign(
+    `/auth/${source}/start?${new URLSearchParams({ return_to: returnTo })}`,
+  );
+}
+
 export async function assertPasskey(
   purpose: "sign-in" | "verify",
   csrf?: string,

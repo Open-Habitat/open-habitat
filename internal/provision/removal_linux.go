@@ -291,7 +291,7 @@ func (w Writer) scheduleRemoval(ctx context.Context, r Request) Reply {
 		g.close()
 		return w.removalPage(ctx, r.ID, &AccessRow{ID: r.ID, Source: SourceSiteAdmin, State: StateRemoved})
 	}
-	if subject.Local(r.ID) && r.LoginHint != b.Username {
+	if !subject.GitHub(r.ID) && r.LoginHint != b.Username {
 		g.close()
 		return failure(Denied)
 	}

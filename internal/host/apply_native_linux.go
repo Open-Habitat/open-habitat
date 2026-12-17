@@ -20,6 +20,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/internal/bootguard"
+	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/provision"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 	"golang.org/x/sys/unix"
@@ -513,7 +514,7 @@ func (n *nativeApply) initialize(ctx context.Context) error {
 		}
 	}
 	if _, e := os.Lstat("/var/lib/open-habitat/broker/allowlist.json.next"); e == nil {
-		if e = provision.CompleteAdmissionPublication(ctx, provision.Initialization{GatewayUID: s.Gateway.UID, GatewayGID: s.Gateway.GID, UIDMin: s.Identities.UIDMin, UIDMax: s.Identities.UIDMax}, s.Identities.Admission, s.AccountNamesPolicy(), s.Identities.RuntimeAdmission, s.Identities.Teams...); e != nil {
+		if e = provision.CompleteAdmissionPublication(ctx, provision.Initialization{GatewayUID: s.Gateway.UID, GatewayGID: s.Gateway.GID, UIDMin: s.Identities.UIDMin, UIDMax: s.Identities.UIDMax}, s.Identities.Admission, s.AccountNamesPolicy(), s.Identities.RuntimeAdmission, s.OIDCSignIn(), s.Identities.Teams...); e != nil {
 			return e
 		}
 	} else if !errors.Is(e, os.ErrNotExist) {
@@ -910,7 +911,7 @@ func gatewayDesired(s Site) (map[string][]byte, error) {
 	var secret []byte
 	if !s.LocalSignIn() {
 		var e error
-		if secret, e = readSecret(s.Gateway.OAuthApp().SecretFile); e != nil {
+		if secret, e = readSecret(s.SignInSecretFile()); e != nil {
 			return nil, e
 		}
 	}
@@ -943,6 +944,10 @@ func gatewayConfiguration(s Site, secret string) []byte {
 	oauth := map[string]any{"origin": s.Gateway.Origin, "identities": []any{}}
 	if s.LocalSignIn() {
 		oauth["sign_in"] = SignInLocal
+	} else if s.OIDCSignIn() {
+		oauth["sign_in"] = SignInOIDC
+		o := s.Gateway.OIDC
+		oauth["oidc"] = gateway.OIDCConfig{Issuer: o.Issuer, ClientID: o.ClientID, ClientSecret: secret, MigrationEmails: o.MigrationEmails, OrganisationRestricted: o.OrganisationRestricted}
 	} else {
 		app := s.Gateway.OAuthApp()
 		oauth["client_id"], oauth["client_secret"], oauth["callback_url"] = app.ClientID, secret, app.Callback

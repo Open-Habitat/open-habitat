@@ -158,7 +158,7 @@ func (a *Auth) clearDeny(subject string) error {
 // repeats only the stop. caller is the administrator's subject, or empty for
 // root's control socket.
 func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string, keepAccount bool) (AccessRow, error) {
-	if !canonicalSubject(subject) || githubSubject(subject) != a.githubSignIn() {
+	if !a.accessSubject(subject) {
 		return AccessRow{}, errors.New("invalid subject")
 	}
 	broker, ok := a.accessBroker()
@@ -246,7 +246,7 @@ func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string, keepA
 // admitAccess admits a new GitHub id or restores a withdrawn one to the
 // account its committed binding still names.
 func (a *Auth) admitAccess(ctx context.Context, caller, subject string) (AccessRow, error) {
-	if !canonicalSubject(subject) || githubSubject(subject) != a.githubSignIn() {
+	if !a.accessSubject(subject) {
 		return AccessRow{}, errors.New("invalid subject")
 	}
 	broker, ok := a.accessBroker()
@@ -269,7 +269,7 @@ func (a *Auth) admitAccess(ctx context.Context, caller, subject string) (AccessR
 	if len(page.Rows) == 1 {
 		current = &page.Rows[0]
 	}
-	if !githubSubject(subject) && (current == nil || current.Source != "site_admin" || current.Username == "") {
+	if (!githubSubject(subject) || a.oidc != nil) && (current == nil || (current.Source != "site_admin" && current.Source != "oidc") || current.Username == "") {
 		return AccessRow{}, ErrAccessRefused
 	}
 	// A person under removal comes back only after a cancel; one whose
@@ -280,7 +280,7 @@ func (a *Auth) admitAccess(ctx context.Context, caller, subject string) (AccessR
 	a.settleRemoval(current, subject)
 	hint := ""
 	switch {
-	case current != nil && current.Source == "operator":
+	case current != nil && (current.Source == "operator" || current.Source == "oidc"):
 		// Root already admits it; only a leftover deny can stand in the way.
 	case current != nil && current.LoginHint != "":
 		hint = current.LoginHint
@@ -314,7 +314,7 @@ func (a *Auth) admitAccess(ctx context.Context, caller, subject string) (AccessR
 	}
 	a.mu.Unlock()
 	row := AccessRow{}
-	if current != nil && current.Source == "operator" {
+	if current != nil && (current.Source == "operator" || current.Source == "oidc") {
 		row = *current
 	} else {
 		row, err = broker.Admit(ctx, subject, hint, actorFor(caller))
@@ -677,7 +677,7 @@ func (a *Auth) accessHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		shaped = canonicalSubject(body.ID) && body.Administrator == nil && body.Login == "" && body.Team == "" && body.OrgID == "" && body.Slug == "" && body.When == ""
 	}
-	if path == accessPath+"/restore" && !subject.Local(body.ID) {
+	if path == accessPath+"/restore" && !a.accessSubject(body.ID) {
 		shaped = false
 	}
 	if path != accessPath+"/remove-person" && body.When != "" {

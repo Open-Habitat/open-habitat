@@ -7,6 +7,8 @@ const fi = {
   waiting: "Muutos tehdään, kun olet kirjautunut:",
   passkey: "Kirjaudu pääsyavaimella",
   github: "Kirjaudu GitHubilla",
+  organisation: "Kirjaudu organisaation tilillä",
+  cancelledOrganisation: "Palasit kirjautumatta.",
   githubReturn:
     "Käyt GitHubissa ja palaat tähän; muutos odottaa yhtä painallusta.",
   back: "Takaisin",
@@ -80,6 +82,8 @@ export const adminConfirmationText = catalog(
     waiting: "The change is made once you have signed in:",
     passkey: "Sign in with a passkey",
     github: "Sign in with GitHub",
+    organisation: "Sign in with your organization",
+    cancelledOrganisation: "You came back without signing in.",
     githubReturn:
       "You visit GitHub and come back here; the change then waits for one press.",
     back: "Back",

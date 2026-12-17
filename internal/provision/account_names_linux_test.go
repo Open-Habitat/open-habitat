@@ -20,7 +20,7 @@ func TestPublishedAccountNameNamesFirstAccount(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	n, e := publishAdmission(ctx, w.Dir, w.owner, s.Token, []string{"42", "43"}, map[string]string{"43": "bob_oh"}, false)
+	n, e := publishAdmission(ctx, w.Dir, w.owner, s.Token, []string{"42", "43"}, map[string]string{"43": "bob_oh"}, false, false)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -75,7 +75,7 @@ func TestPublishAccountNamesRefusals(t *testing.T) {
 		{"invalid name", ids, map[string]string{"123": "carol_oh", "789": "Erin"}, ErrInvalid},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, e := publishAdmission(ctx, dir, owner, s.Token, tc.ids, tc.names, false); !errors.Is(e, tc.want) {
+			if _, e := publishAdmission(ctx, dir, owner, s.Token, tc.ids, tc.names, false, false); !errors.Is(e, tc.want) {
 				t.Fatal(e)
 			}
 			if string(mustRead(t, dir, "allowlist.json")) != allow {
@@ -86,7 +86,7 @@ func TestPublishAccountNamesRefusals(t *testing.T) {
 	// Keeping a bound person's name, declaring their existing account name,
 	// naming a new person and dropping a bound person from admission
 	// altogether are all accepted.
-	n, e := publishAdmission(ctx, dir, owner, s.Token, ids, map[string]string{"123": "carol_oh", "456": "dave", "789": "erin"}, false)
+	n, e := publishAdmission(ctx, dir, owner, s.Token, ids, map[string]string{"123": "carol_oh", "456": "dave", "789": "erin"}, false, false)
 	if e != nil || n.AccountNames["789"] != "erin" || n.AccountNames["456"] != "dave" {
 		t.Fatal(n, e)
 	}
@@ -94,7 +94,7 @@ func TestPublishAccountNamesRefusals(t *testing.T) {
 	if n, e = inspectInstallation(ctx, dir, owner); e != nil {
 		t.Fatal(e)
 	}
-	if n, e = publishAdmission(ctx, dir, owner, n.Token, []string{"456"}, map[string]string{"456": "dave"}, false); e != nil || len(n.AccountNames) != 1 {
+	if n, e = publishAdmission(ctx, dir, owner, n.Token, []string{"456"}, map[string]string{"456": "dave"}, false, false); e != nil || len(n.AccountNames) != 1 {
 		t.Fatal(n, e)
 	}
 }

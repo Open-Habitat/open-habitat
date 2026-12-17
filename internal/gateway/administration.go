@@ -34,10 +34,11 @@ var errBindingNotFound = ErrBoundUserNotFound
 var errBrokerRead = errors.New("broker read unavailable")
 
 type serverSettings struct {
-	Version           int      `json:"version"`
-	Name              string   `json:"name"`
-	Administrators    []string `json:"administrators"`
-	DefaultLimitBytes uint64   `json:"default_limit_bytes,omitempty"`
+	Version                     int      `json:"version"`
+	SignInIdentitiesEstablished bool     `json:"sign_in_identities_established,omitempty"`
+	Name                        string   `json:"name"`
+	Administrators              []string `json:"administrators"`
+	DefaultLimitBytes           uint64   `json:"default_limit_bytes,omitempty"`
 	// DefaultLanguage is the administrator's choice of the server's default
 	// interface language. Absent, the installation's configuration decides.
 	DefaultLanguage string `json:"default_language,omitempty"`

@@ -153,7 +153,7 @@ func removalLogin(id, name string) bool {
 // the GitHub login the administrator typed, checked again here against the
 // subject. caller is the administrator's subject, or empty for root.
 func (a *Auth) removePerson(ctx context.Context, caller, subject, login, when string) (AccessRow, error) {
-	if !removalLogin(subject, login) || githubSubject(subject) != a.githubSignIn() || when != removalNow && when != removalGrace {
+	if !removalLogin(subject, login) || !a.accessSubject(subject) || when != removalNow && when != removalGrace {
 		return AccessRow{}, errors.New("invalid removal request")
 	}
 	access, ok := a.accessBroker()
@@ -335,7 +335,7 @@ func (a *Auth) confirmLogin(ctx context.Context, subject, login string, current 
 // cancelPersonRemoval cancels a removal before its data stage. Access stays
 // withdrawn; restoring it is the separate admission.
 func (a *Auth) cancelPersonRemoval(ctx context.Context, caller, subject string) (AccessRow, error) {
-	if !canonicalSubject(subject) || githubSubject(subject) != a.githubSignIn() {
+	if !a.accessSubject(subject) {
 		return AccessRow{}, errors.New("invalid subject")
 	}
 	removal, ok := a.removalBroker()
@@ -391,6 +391,9 @@ func (a *Auth) completeRemoval(subject string) error {
 		if err := a.changedLocal(func(next map[string]localPerson) { delete(next, subject) }); err != nil {
 			return err
 		}
+	}
+	if err := a.forgetSignInIdentityLocked(subject); err != nil {
+		return err
 	}
 	if _, had := a.ledger.Copies[subject]; had {
 		next, err := a.ledgerBaseLocked()

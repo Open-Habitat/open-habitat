@@ -223,6 +223,10 @@ func (a *Auth) setupDescribe(w http.ResponseWriter, r *http.Request) {
 			out["suggested_account"] = grant.Suggested
 		}
 	case GrantInvite:
+		if a.oidc != nil {
+			grantFailure(w, GrantRevoked)
+			return
+		}
 		a.mu.Lock()
 		inviter := a.people[grant.Actor].Name
 		allowed := a.isAdministratorLocked(grant.Actor)
@@ -306,7 +310,7 @@ func (a *Auth) setupBegin(w http.ResponseWriter, r *http.Request) {
 	c := ceremony{secret: body.Secret}
 	switch grant.Kind {
 	case GrantSetup, GrantInvite:
-		if grant.Kind == GrantInvite && (!subject.Local(grant.Actor) || !a.isAdministrator(grant.Actor)) {
+		if grant.Kind == GrantInvite && (a.oidc != nil || !subject.Local(grant.Actor) || !a.isAdministrator(grant.Actor)) {
 			grantFailure(w, GrantRevoked)
 			return
 		}

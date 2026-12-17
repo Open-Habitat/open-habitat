@@ -129,7 +129,7 @@ func (w Writer) handleAccess(ctx context.Context, r Request) Reply {
 	case "admit":
 		// A local restore cannot create admission for a fresh subject or
 		// adopt an existing binding: only a redeemed invite can add one.
-		if subject.Local(r.ID) && (index < 0 || bound[r.ID].Username != r.LoginHint) {
+		if (subject.Local(r.ID) || subject.OIDC(r.ID)) && (index < 0 || bound[r.ID].Username != r.LoginHint) {
 			return failure(Denied)
 		}
 		// A person whose removal is scheduled comes back only after the
@@ -153,7 +153,8 @@ func (w Writer) handleAccess(ctx context.Context, r Request) Reply {
 			}
 			return page([]AccessRow{rowFor(a, bound, r.ID)}, a.Epoch, "")
 		}
-		if !a.RuntimeAdmission {
+		oidcRestore := a.OIDCAdmission && subject.OIDC(r.ID) && index >= 0
+		if !a.RuntimeAdmission && !oidcRestore {
 			return failure(RuntimeDisabled)
 		}
 		// A restore names a still-committed binding. Its persistent account
@@ -176,7 +177,11 @@ func (w Writer) handleAccess(ctx context.Context, r Request) Reply {
 			restore = &i
 		}
 		entry := runtimeEntry{ID: r.ID, State: "admitted", LoginHint: r.LoginHint, Actor: r.Actor, At: stamp}
-		if index >= 0 {
+		if oidcRestore {
+			// Clearing the withdrawal restores organisation admission, not a
+			// separate grant that would outlast the site's OIDC policy.
+			next.Runtime = append(next.Runtime[:index], next.Runtime[index+1:]...)
+		} else if index >= 0 {
 			next.Runtime[index] = entry
 		} else {
 			if len(next.Runtime) >= MaxRuntimeAdmission {
@@ -191,7 +196,8 @@ func (w Writer) handleAccess(ctx context.Context, r Request) Reply {
 			return failure(OperatorOwned)
 		}
 		m := memberIndex(a, r.ID)
-		if index < 0 && m < 0 {
+		b, joined := bound[r.ID]
+		if index < 0 && m < 0 && !(a.OIDCAdmission && joined && subject.OIDC(r.ID)) {
 			return page([]AccessRow{{ID: r.ID, Source: SourceSiteAdmin, State: StateRemoved}}, a.Epoch, "")
 		}
 		if index >= 0 && a.Runtime[index].State == "withdrawn" && m < 0 {
@@ -203,8 +209,10 @@ func (w Writer) handleAccess(ctx context.Context, r Request) Reply {
 		var entry runtimeEntry
 		if index >= 0 {
 			entry = a.Runtime[index]
-		} else {
+		} else if m >= 0 {
 			entry = runtimeEntry{ID: r.ID, LoginHint: a.Members[m].LoginHint}
+		} else {
+			entry = runtimeEntry{ID: r.ID, LoginHint: b.Username}
 		}
 		if m >= 0 {
 			next.Members = append(next.Members[:m], next.Members[m+1:]...)
@@ -531,6 +539,9 @@ func rowFor(a allowFile, bound map[string]binding, id string) AccessRow {
 			}
 		}
 	}
+	if joined && row.ID == "" && a.OIDCAdmission && subject.OIDC(id) {
+		row = AccessRow{ID: id, Source: SourceOIDC, State: StateJoined, Username: b.Username}
+	}
 	if joined && row.ID != "" {
 		if e := a.removal(id); e != nil && e.UID == b.UID {
 			row.Removal = removalRow(e)
@@ -581,6 +592,13 @@ func accessRows(a allowFile, bound map[string]binding) []AccessRow {
 	for _, x := range a.Link {
 		if _, joined := bound[x.ID]; joined {
 			add(x.ID)
+		}
+	}
+	if a.OIDCAdmission {
+		for id := range bound {
+			if subject.OIDC(id) {
+				add(id)
+			}
 		}
 	}
 	sort.Slice(ids, func(i, j int) bool { return idLess(ids[i], ids[j]) })

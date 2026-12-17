@@ -18,6 +18,7 @@ import (
 const (
 	SourceOperator  = "operator"
 	SourceSiteAdmin = "site_admin"
+	SourceOIDC      = "oidc"
 	// SourceTeam is a row only a team membership names: the gateway observed
 	// the person as an active member of a listed team at a sign-in.
 	SourceTeam = "team"
@@ -50,7 +51,8 @@ const (
 
 // AccessPageSize keeps a list page inside one broker frame, with every row
 // carrying the most team ids it can.
-const AccessPageSize = 8
+// Bound the worst case, including a 69-byte account subject and actors on a removal.
+const AccessPageSize = 7
 
 // AccessRow is one admitted or withdrawn id. LoginHint, Actor and At are
 // provenance the gateway supplied and the broker stamped; actor is the
@@ -182,7 +184,7 @@ func validTeamRow(t TeamRow) bool {
 func validActor(s string) bool { return s == "root" || subjectID(s) }
 
 func accessLogin(id, name string) bool {
-	if subject.Local(id) {
+	if subject.Local(id) || subject.OIDC(id) {
 		return ValidAccountName(name)
 	}
 	return githubLogin(name)
@@ -320,6 +322,8 @@ func validAccessRow(x AccessRow, fields map[string]json.RawMessage) bool {
 	switch x.Source {
 	case SourceOperator:
 		return (x.State == StateAllowed || x.State == StateJoined) && !provenance
+	case SourceOIDC:
+		return subject.OIDC(x.ID) && x.State == StateJoined && !provenance && x.TeamState == ""
 	case SourceSiteAdmin:
 		if x.State != StateAllowed && x.State != StateJoined && x.State != StateWithdrawn && x.State != StateRemoved {
 			return false
@@ -327,7 +331,7 @@ func validAccessRow(x AccessRow, fields map[string]json.RawMessage) bool {
 		if x.State == StateRemoved && !provenance {
 			return true
 		}
-		return accessLogin(x.ID, x.LoginHint) && (!subject.Local(x.ID) || !bound || x.LoginHint == x.Username) && validActor(x.Actor) && validStamp(x.At)
+		return accessLogin(x.ID, x.LoginHint) && (subject.GitHub(x.ID) || !bound || x.LoginHint == x.Username) && validActor(x.Actor) && validStamp(x.At)
 	}
 	return false
 }

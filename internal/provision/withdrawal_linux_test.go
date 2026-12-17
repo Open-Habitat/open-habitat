@@ -305,7 +305,7 @@ func publish(t *testing.T, w Writer, ids ...string) {
 	for _, b := range l.Bindings {
 		bound[b.ID] = true
 	}
-	next, err := operatorPublication(allowState(t, w.Dir), append([]string{}, ids...), nil, true, bound)
+	next, err := operatorPublication(allowState(t, w.Dir), append([]string{}, ids...), nil, true, false, bound)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -524,7 +524,7 @@ func TestHostPublicationKeepsTheLinkSource(t *testing.T) {
 	if s.SignInGrant == nil || s.SignInGrant.Kind != GrantRecovery || s.SignInGrant.Account != "owner" || s.SignInGrant.Expires != g.Expires || s.SignInGrant.Redeemed != "" {
 		t.Fatalf("grant state: %+v", s.SignInGrant)
 	}
-	n, e := publishAdmission(ctx, dir, owner, s.Token, []string{"456"}, nil, true)
+	n, e := publishAdmission(ctx, dir, owner, s.Token, []string{"456"}, nil, true, false)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -552,13 +552,13 @@ func TestHostPublicationKeepsTheLinkSource(t *testing.T) {
 	}
 	// Root listing the owner in site.json and taking them out again leaves
 	// the link source admitting them.
-	n, e = publishAdmission(ctx, dir, owner, n.Token, []string{localSubject}, nil, true)
+	n, e = publishAdmission(ctx, dir, owner, n.Token, []string{localSubject}, nil, true, false)
 	if e != nil {
 		t.Fatal(e)
 	}
 	put(t, dir, "head.json", `{"version":1,"epoch":4,"generation":2}`)
 	n, _ = inspectInstallation(ctx, dir, owner)
-	if n, e = publishAdmission(ctx, dir, owner, n.Token, []string{}, nil, true); e != nil || !n.Admits(localSubject) {
+	if n, e = publishAdmission(ctx, dir, owner, n.Token, []string{}, nil, true, false); e != nil || !n.Admits(localSubject) {
 		t.Fatalf("%+v %v", n, e)
 	}
 	if a = allowState(t, dir); len(a.Revoked) != 0 {

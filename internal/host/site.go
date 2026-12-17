@@ -50,10 +50,9 @@ type Gateway struct {
 	GID    uint32 `json:"gid"`
 	Listen string `json:"listen"`
 	Origin string `json:"origin"`
-	// SignIn is the installation's one sign-in source (ADR 0041): "github"
-	// or "local". Omitted means github, so a site written before the field
-	// existed is unchanged.
-	SignIn *string `json:"sign_in,omitempty"`
+	// SignIn is the site's primary sign-in source. Omitted means github.
+	SignIn *string   `json:"sign_in,omitempty"`
+	OIDC   *OIDCSite `json:"oidc,omitempty"`
 	// The GitHub OAuth app. A github site declares all three; a local site
 	// has no OAuth app and declares none.
 	OAuthCallback       *string          `json:"oauth_callback,omitempty"`
@@ -65,6 +64,14 @@ type Gateway struct {
 	SignInClientIP      *clientip.Config `json:"sign_in_client_ip,omitempty"`
 	SessionIdleDays     *int             `json:"session_idle_days,omitempty"`
 	SessionAbsoluteDays *int             `json:"session_absolute_days,omitempty"`
+}
+
+type OIDCSite struct {
+	Issuer                 string            `json:"issuer"`
+	ClientID               string            `json:"client_id"`
+	ClientSecretFile       string            `json:"client_secret_file"`
+	MigrationEmails        map[string]string `json:"migration_emails,omitempty"`
+	OrganisationRestricted bool              `json:"organisation_restricted,omitempty"`
 }
 
 // OAuthApp is a github site's OAuth app as declared; every part is empty
@@ -85,6 +92,7 @@ func (g Gateway) OAuthApp() OAuthApp {
 const (
 	SignInGitHub = "github"
 	SignInLocal  = "local"
+	SignInOIDC   = "oidc"
 )
 
 // LocalSignIn reports that people sign in to this installation with a
@@ -92,6 +100,16 @@ const (
 // sign-in (the OAuth app, its secret file) is then absent.
 func (s Site) LocalSignIn() bool {
 	return s.Gateway.SignIn != nil && *s.Gateway.SignIn == SignInLocal
+}
+
+func (s Site) OIDCSignIn() bool    { return s.Gateway.SignIn != nil && *s.Gateway.SignIn == SignInOIDC }
+func (s Site) PasskeySignIn() bool { return s.LocalSignIn() || s.OIDCSignIn() }
+
+func (s Site) SignInSecretFile() string {
+	if s.OIDCSignIn() && s.Gateway.OIDC != nil {
+		return s.Gateway.OIDC.ClientSecretFile
+	}
+	return s.Gateway.OAuthApp().SecretFile
 }
 
 // ipHost reports whether a browser reads an origin's host as an IP address.
@@ -331,7 +349,7 @@ var uuidRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 
 // subjectRule is the fixed rule for a list of people: each a GitHub id's
 // canonical decimal or a local subject (internal/subject), none twice.
-const subjectRule = "require unique subject: canonical nonzero uint64 GitHub id or local:<id>"
+const subjectRule = "require unique subject: canonical nonzero uint64 GitHub id, local:<id>, or oidc:<hash>"
 
 // ParseSite never returns raw decoder text or unknown input key names.
 func ParseSite(b []byte) (Site, error) {
@@ -583,7 +601,12 @@ func (s Site) Validate() error {
 	if _, err := clientip.New(g.SignInClientIP); err != nil {
 		return siteError("$.gateway.sign_in_client_ip", err.Error())
 	}
-	local := s.LocalSignIn()
+	local := s.PasskeySignIn()
+	oidc := s.OIDCSignIn()
+	passkeySource := SignInLocal
+	if oidc {
+		passkeySource = SignInOIDC
+	}
 	if len(s.Identities.Teams) != 0 && local {
 		return siteError("$.identities.teams", "require a sign-in provider that supports team membership (github)")
 	}
@@ -607,17 +630,18 @@ func (s Site) Validate() error {
 		{"gateway.origin", "require HTTPS origin with host and no credentials, path, query or fragment", httpsOrigin(g.Origin)},
 		{"gateway.session_idle_days", "require 1..365 days", gateway.ValidSessionDays(g.SessionIdleDays)},
 		{"gateway.session_absolute_days", "require 1..365 days", gateway.ValidSessionDays(g.SessionAbsoluteDays)},
-		{"gateway.sign_in", "must equal github or local when set", g.SignIn == nil || *g.SignIn == SignInGitHub || *g.SignIn == SignInLocal},
-		{"gateway.origin", "require localhost or a lowercase DNS name of at least two labels in its ASCII form, not an IP address, when gateway.sign_in is local: a passkey cannot be made for anything else", !local || passkeyHost(originHost(g.Origin))},
-		{"gateway.oauth_callback", "must be absent when gateway.sign_in is local", !local || g.OAuthCallback == nil},
-		{"gateway.oauth_client_id", "must be absent when gateway.sign_in is local", !local || g.OAuthClientID == nil},
-		{"gateway.oauth_secret_file", "must be absent when gateway.sign_in is local", !local || g.OAuthSecretFile == nil},
+		{"gateway.sign_in", "must equal github, local, or oidc when set", g.SignIn == nil || *g.SignIn == SignInGitHub || *g.SignIn == SignInLocal || oidc},
+		{"gateway.origin", "require localhost or a lowercase DNS name of at least two labels in its ASCII form, not an IP address, when gateway.sign_in is " + passkeySource + ": a passkey cannot be made for anything else", !local || passkeyHost(originHost(g.Origin))},
+		{"gateway.oauth_callback", "must be absent when gateway.sign_in is " + passkeySource, !local || g.OAuthCallback == nil},
+		{"gateway.oauth_client_id", "must be absent when gateway.sign_in is " + passkeySource, !local || g.OAuthClientID == nil},
+		{"gateway.oauth_secret_file", "must be absent when gateway.sign_in is " + passkeySource, !local || g.OAuthSecretFile == nil},
 		{"gateway.oauth_callback", "required field is missing", local || g.OAuthCallback != nil},
 		{"gateway.oauth_client_id", "required field is missing", local || g.OAuthClientID != nil},
 		{"gateway.oauth_secret_file", "required field is missing", local || g.OAuthSecretFile != nil},
 		{"gateway.oauth_callback", "must equal gateway.origin + /auth/github/callback", local || g.OAuthApp().Callback == g.Origin+"/auth/github/callback"},
 		{"gateway.oauth_client_id", "require 1..256 characters with no surrounding whitespace", local || g.OAuthApp().ClientID != "" && strings.TrimSpace(g.OAuthApp().ClientID) == g.OAuthApp().ClientID && utf8.RuneCountInString(g.OAuthApp().ClientID) <= 256},
 		{"gateway.oauth_secret_file", "require canonical absolute non-root path without NUL or newlines", local || absolute(g.OAuthApp().SecretFile)},
+		{"gateway.oidc", "required with oidc sign-in and otherwise absent", oidc == (g.OIDC != nil)},
 		{"gateway.tls_cert_file", "require canonical absolute non-root path without NUL or newlines", absolute(g.TLSCertFile)},
 		{"gateway.tls_key_file", "require canonical absolute non-root path without NUL or newlines", absolute(g.TLSKeyFile)},
 		{"gateway.origin_ca_file", "require canonical absolute non-root path without NUL or newlines when set", g.OriginCAFile == "" || absolute(g.OriginCAFile)},
@@ -629,6 +653,14 @@ func (s Site) Validate() error {
 	for _, c := range checks {
 		if !c.ok {
 			return siteError("$."+c.path, c.rule)
+		}
+	}
+	if oidc {
+		if !absolute(g.OIDC.ClientSecretFile) {
+			return siteError("$.gateway.oidc.client_secret_file", "require canonical absolute non-root path without NUL or newlines")
+		}
+		if err := gateway.ValidateOIDC(g.OIDC.Issuer, g.OIDC.ClientID, g.OIDC.OrganisationRestricted, g.OIDC.MigrationEmails); err != nil {
+			return siteError("$.gateway.oidc", err.Error())
 		}
 	}
 	for _, ids := range []struct {

@@ -223,7 +223,7 @@ export function ServerAccessSettings({
             : Promise.resolve({ kind: "unavailable" })
         }
         onAdd={(user: GitHubAccount, restore) =>
-          change("add", user.id, {
+          change(restore && !githubSignIn ? "restore" : "add", user.id, {
             kind: restore ? "restore" : "add",
             login: user.login || undefined,
             name: user.name || undefined,

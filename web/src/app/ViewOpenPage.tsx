@@ -4,6 +4,7 @@ import { ViewFrame } from "../components/ViewPanel";
 import { useText } from "../i18n";
 import { viewOpenPageText } from "../text/viewOpenPage";
 import { OfferAtAddress } from "./OfferOpenPage";
+import { signInFromEntry } from "./passkeys";
 import { accountSession } from "./pi";
 import { ensureViewAddress, openViewEntry } from "./viewLinks";
 import { findView, mintViewURL, viewIdPattern } from "./views";
@@ -133,7 +134,9 @@ export function ViewOpenPage() {
           onPress={() => {
             // The gateway keeps the address with the pending sign-in; the
             // provider never sees it.
-            window.location.href = `/auth/github/start?return_to=${encodeURIComponent(window.location.pathname)}`;
+            void signInFromEntry(window.location.pathname).catch(() =>
+              show({ kind: "failed" }),
+            );
           }}
         />
       </main>

@@ -272,7 +272,7 @@ func protectedReferences(s Site) []reference {
 	r := []reference{{"reference.tls_cert", s.Gateway.TLSCertFile}, {"reference.tls_key", s.Gateway.TLSKeyFile}}
 	// A local site has no OAuth app, so no secret file to protect.
 	if !s.LocalSignIn() {
-		r = append([]reference{{"reference.oauth", s.Gateway.OAuthApp().SecretFile}}, r...)
+		r = append([]reference{{"reference.oauth", s.SignInSecretFile()}}, r...)
 	}
 	if s.Gateway.OriginCAFile != "" {
 		r = append(r, reference{"reference.origin_ca", s.Gateway.OriginCAFile})

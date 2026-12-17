@@ -326,7 +326,7 @@ func TestTeamRemove(t *testing.T) {
 func TestTeamSurvivesOperatorPublication(t *testing.T) {
 	w, _ := teamWriter(t, true)
 	signInTeams(w, "61", "anna", obs("active", "900"))
-	next, err := operatorPublication(allowState(t, w.Dir), []string{"42", "43"}, nil, true, nil)
+	next, err := operatorPublication(allowState(t, w.Dir), []string{"42", "43"}, nil, true, false, nil)
 	if err != nil || len(next.Teams) != 1 || len(next.Members) != 1 {
 		t.Fatalf("%+v", next)
 	}

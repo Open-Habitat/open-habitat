@@ -457,7 +457,7 @@ func (w Writer) Handle(ctx context.Context, r Request) Reply {
 	if grantOperation(r.Operation) {
 		return w.handleGrant(ctx, r)
 	}
-	if r.Operation != "ensure" {
+	if r.Operation != "ensure" && r.Operation != OpEnsureExisting {
 		return w.handleLocked(ctx, r)
 	}
 	result := w.handleLocked(ctx, r)
@@ -734,7 +734,7 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 			if e := w.Executor.Verify(ctx, identity); e != nil {
 				return failure(Drift)
 			}
-			if (r.Operation == "authorize" || r.Operation == "ensure") && !w.NoUserQuota {
+			if (r.Operation == "authorize" || r.Operation == "ensure" || r.Operation == OpEnsureExisting) && !w.NoUserQuota {
 				q, err := w.Quota.Read(b.UID)
 				if err != nil || !validLimit(q.Limit) {
 					return failure(StateUnavailable)
@@ -774,14 +774,14 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 			if ctx.Err() != nil || !sameState(ctx, fd, w.owner, ab, lb, a.Epoch) {
 				return failure(StateUnavailable)
 			}
-			return Reply{Version: 1, Route: &Route{UID: b.UID, Username: b.Username, Socket: socketFor(b.Username)}, Generation: l.Generation, Epoch: a.Epoch}
+			owner := subject.Local(r.ID) && a.linkAdmits(r.ID)
+			return Reply{Version: 1, Route: &Route{UID: b.UID, Username: b.Username, Socket: socketFor(b.Username)}, Generation: l.Generation, Epoch: a.Epoch, LinkOwner: owner}
 		}
 	}
-	// Only a GitHub person's ensure creates an account. A local person's
-	// binding comes from root's redeemed grant alone (ADR 0041), so without
-	// one this refuses whatever admits the subject, the test installation's
-	// open admission included.
-	if r.Operation != "ensure" || !githubSubject(r.ID) {
+	// Only an explicit creation ensure for an enabled provider creates an
+	// account. A migration or a local sign-in only activates an existing one.
+	oidc := subject.OIDC(r.ID)
+	if r.Operation != "ensure" || r.Candidate == "" || !(githubSubject(r.ID) || oidc && a.OIDCAdmission) {
 		return failure(Denied)
 	}
 	// Under user quotas no account exists without its limit. Without them a
@@ -790,7 +790,10 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 		return failure(Invalid)
 	}
 	name := strings.ToLower(r.Candidate)
-	if !username(name) {
+	if oidc {
+		// Use the pinned account subject, never a provider email, name or login.
+		name = "oh-" + r.ID[len("oidc:"):len("oidc:")+20]
+	} else if !username(name) {
 		// The numeric provider ID is stable even when its login contains
 		// characters or a length unsuitable for a Unix account name.
 		name = "gh" + r.ID

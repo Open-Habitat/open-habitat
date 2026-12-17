@@ -2086,6 +2086,11 @@ const fi = {
       lead: "Avaa selaimen oman pääsyavainikkunan.",
       know: "Voit käyttää myös toisessa laitteessa olevaa avainta selaimen tarjoamalla tavalla.",
     },
+    PK07: {
+      name: "Kirjaudu organisaation tilillä",
+      lead: "Avaa organisaatiosi kirjautumissivun ja palaa sen jälkeen Habitatiin.",
+      know: "Jos olet jo käyttänyt Habitatia samalla vahvistetulla sähköpostiosoitteella, pääset nykyiselle tilillesi.",
+    },
     M01: {
       name: "Hae asetuksista",
       lead: "Löytää asetuksen nimellä tai sen kuvauksen sanalla, kaikilta sivuilta kerralla.",
@@ -4975,6 +4980,11 @@ export const explainModeText = catalog(
         name: "Sign in with a passkey",
         lead: "Opens the browser’s own passkey window.",
         know: "You can also use a key on another device through the browser’s choices.",
+      },
+      PK07: {
+        name: "Sign in with your organization",
+        lead: "Opens your organization’s sign-in page and then returns to Habitat.",
+        know: "If you already use Habitat with the same verified email address, you’ll return to your existing account.",
       },
       M01: {
         name: "Search settings",

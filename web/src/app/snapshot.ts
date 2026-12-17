@@ -258,7 +258,7 @@ export interface Snapshot {
   /** An installation upgrade root has announced (components/UpgradeNotice.tsx). */
   upgrade?: UpgradeSchedule;
   auth?: {
-    provider: "github" | "google" | "local";
+    provider: "github" | "google" | "local" | "oidc";
     /** AI providers refusing the person's sign-in now (aiSignIn.ts). */
     ai_refused?: { provider: AIProvider; since: string }[];
     native_github: {

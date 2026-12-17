@@ -84,15 +84,17 @@ export function LoginErrorNotice({ code }: { code?: string | null }) {
   // Only a denial is about access: a taken account name or a full server is
   // the administrator's to fix, and an outage asks for another try.
   const [title, description] =
-    code === "identity_mapping_denied"
-      ? [t.deniedTitle, t.deniedDetail]
-      : code === "account_name_unavailable"
-        ? [t.nameTakenTitle, t.nameTakenDetail]
-        : code === "account_unavailable"
-          ? [t.accountTitle, t.accountDetail]
-          : code === "temporarily_unavailable"
-            ? [t.unavailableTitle, t.unavailableDetail]
-            : [t.errorTitle, t.errorDetail];
+    code === "verified_email_required"
+      ? [t.verifiedEmailTitle, t.verifiedEmailDetail]
+      : code === "identity_mapping_denied"
+        ? [t.deniedTitle, t.deniedDetail]
+        : code === "account_name_unavailable"
+          ? [t.nameTakenTitle, t.nameTakenDetail]
+          : code === "account_unavailable"
+            ? [t.accountTitle, t.accountDetail]
+            : code === "temporarily_unavailable"
+              ? [t.unavailableTitle, t.unavailableDetail]
+              : [t.errorTitle, t.errorDetail];
   return (
     <InlineNotice
       data-testid="login-error"

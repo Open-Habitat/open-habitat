@@ -11,7 +11,7 @@ import {
   type ConfirmOutcome,
   type ConfirmReturn,
   type ConfirmSignIn,
-  githubConfirmationURL,
+  providerConfirmationURL,
   hostConfirmations,
   type PendingWrite,
   type ReturnedWrite,
@@ -50,9 +50,10 @@ export function AdminConfirmation({
     const r = takeConfirmationReturn(identity);
     if (r) setReturned(r);
   }, [identity]);
-  const leaveForGitHub = (write: PendingWrite) => {
+  const leaveForProvider = (write: PendingWrite) => {
+    if (write.signIn === "passkey") return;
     rememberForReturn(write, identity);
-    window.location.assign(githubConfirmationURL());
+    window.location.assign(providerConfirmationURL(write.signIn));
   };
   if (waiting)
     return (
@@ -63,7 +64,7 @@ export function AdminConfirmation({
         csrf={csrf}
         onConfirmed={() => settleWaiting(true)}
         onCancel={() => settleWaiting(false)}
-        onGitHub={() => leaveForGitHub(waiting)}
+        onProvider={() => leaveForProvider(waiting)}
       />
     );
   // Only a return this tab started shows anything: an address typed or
@@ -80,16 +81,16 @@ export function AdminConfirmation({
     );
   return (
     <SignInSheet
-      signIn="github"
+      signIn={returned.signIn ?? "github"}
       purpose={write.purpose}
       profile={profile}
       csrf={csrf}
       initialNote={returned.outcome}
       otherAccount={returned.account}
       onCancel={() => setReturned(undefined)}
-      onGitHub={() =>
-        leaveForGitHub({
-          signIn: "github",
+      onProvider={() =>
+        leaveForProvider({
+          signIn: returned.signIn ?? "github",
           purpose: write.purpose,
           command: write.command,
           url: write.url,
@@ -120,7 +121,11 @@ function NoteBox({
     note === "cancelled"
       ? ([
           "neutral",
-          signIn === "passkey" ? t.cancelledPasskey : t.cancelledGitHub,
+          signIn === "passkey"
+            ? t.cancelledPasskey
+            : signIn === "oidc"
+              ? t.cancelledOrganisation
+              : t.cancelledGitHub,
           t.nothing,
         ] as const)
       : note === "no_passkey"
@@ -176,7 +181,7 @@ function SignInSheet({
   otherAccount,
   onConfirmed,
   onCancel,
-  onGitHub,
+  onProvider,
 }: {
   signIn: ConfirmSignIn;
   purpose?: string;
@@ -186,7 +191,7 @@ function SignInSheet({
   otherAccount?: string;
   onConfirmed?: () => void;
   onCancel: () => void;
-  onGitHub: () => void;
+  onProvider: () => void;
 }) {
   const t = useText(adminConfirmationText);
   const change = useChangeName(purpose);
@@ -270,13 +275,15 @@ function SignInSheet({
                 </ControlButton>
               ) : (
                 <ControlButton
-                  data-testid="confirm-github"
+                  data-testid={
+                    signIn === "oidc" ? "confirm-oidc" : "confirm-github"
+                  }
                   size="page"
                   variant="primary"
-                  onPress={onGitHub}
+                  onPress={onProvider}
                 >
-                  <Icon name="github" />
-                  {t.github}
+                  <Icon name={signIn === "oidc" ? "key" : "github"} />
+                  {signIn === "oidc" ? t.organisation : t.github}
                 </ControlButton>
               )}
               {signIn === "github" ? (

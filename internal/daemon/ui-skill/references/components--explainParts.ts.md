@@ -550,6 +550,10 @@ export const parts: Record<CardId, Part> = {
   },
   V18: { kind: "list", sel: '[data-testid="asset-versions"]', opens: true },
   V19: { kind: "nav", sel: '[data-testid="asset-locate"]', opens: true },
+  V53: {
+    kind: "once",
+    sel: '[data-testid="offer-reply"], [data-testid="offer-row-reply"]',
+  },
   V20: { kind: "once", sel: '[data-testid="view-public"]' },
   V54: { kind: "menu", sel: '[data-testid="view-sharing-level"]', opens: true },
   V55: { kind: "once", sel: '[data-testid="view-sharing-save"]' },
@@ -738,6 +742,14 @@ export const parts: Record<CardId, Part> = {
     kind: "nav",
     sel: '[data-testid="slot-conversation"], [data-testid="view-show-conversation"]',
   },
+  P21: {
+    kind: "nav",
+    sel: '[data-testid="open-questions-notice"]',
+    opens: true,
+  },
+  P22: { kind: "panel", sel: '[data-testid="open-questions-panel"]' },
+  P23: { kind: "nav", sel: '[data-testid="open-question-reply"]' },
+  P24: { kind: "nav", sel: '[data-testid="open-question-jump"]' },
   R01: {
     kind: "panel",
     sel: '[data-testid="terminal-panel"] .xterm, [data-testid="terminal-panel"] [class*="screen"]',
@@ -1081,6 +1093,10 @@ export const parts: Record<CardId, Part> = {
   PK06: {
     kind: "once",
     sel: '[data-testid="passkey-sign-in"], [data-testid="passkey-link-sign-in"]',
+  },
+  PK07: {
+    kind: "nav",
+    sel: '[data-testid="oidc-sign-in"], [data-testid="confirm-oidc"]',
   },
   MP01: { kind: "panel", sel: '[data-testid="people-band-open"]', opens: true },
   MP02: {

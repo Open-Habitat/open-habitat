@@ -8,6 +8,6 @@
   "required": ["schema_version", "source"],
   "properties": {
     "schema_version": {"const": 1},
-    "source": {"enum": ["github", "local"]}
+    "source": {"enum": ["github", "local", "oidc"]}
   }
 }

@@ -74,7 +74,7 @@ export async function accountSession(signal?: AbortSignal): Promise<
       csrf: string;
       webIdentityId: string;
       profile: AccountProfile;
-      provider: "github" | "local";
+      provider: "github" | "local" | "oidc";
     }
   | "login"
 > {
@@ -95,7 +95,9 @@ export async function accountSession(signal?: AbortSignal): Promise<
     !("schema_version" in value) ||
     value.schema_version !== 1 ||
     !("provider" in value) ||
-    (value.provider !== "github" && value.provider !== "local") ||
+    (value.provider !== "github" &&
+      value.provider !== "local" &&
+      value.provider !== "oidc") ||
     !("csrf" in value) ||
     typeof value.csrf !== "string" ||
     !/^[A-Za-z0-9_-]{43}$/.test(value.csrf) ||

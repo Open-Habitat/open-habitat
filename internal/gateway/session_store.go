@@ -75,18 +75,20 @@ type diskSession struct {
 	IdleDays   int       `json:"idle_days,omitempty"`
 	// ConfirmedAt is absent from sessions stored before it existed, which
 	// therefore confirm before their next administrator write.
-	ConfirmedAt time.Time `json:"confirmed_at,omitzero"`
+	ConfirmedAt   time.Time `json:"confirmed_at,omitzero"`
+	OIDCSource    string    `json:"oidc_source,omitempty"`
+	OwnerFallback bool      `json:"owner_fallback,omitempty"`
 }
 
 func (s session) MarshalJSON() ([]byte, error) {
-	return json.Marshal(diskSession{s.identity, s.profile, s.accessEmail, s.csrf, s.idle, s.absolute, s.id, s.method, s.device, s.created, s.authAt, s.credential, s.passkeyAt, s.idleDays, s.confirmedAt})
+	return json.Marshal(diskSession{s.identity, s.profile, s.accessEmail, s.csrf, s.idle, s.absolute, s.id, s.method, s.device, s.created, s.authAt, s.credential, s.passkeyAt, s.idleDays, s.confirmedAt, s.oidcSource, s.ownerFallback})
 }
 func (s *session) UnmarshalJSON(b []byte) error {
 	var d diskSession
 	if err := json.Unmarshal(b, &d); err != nil {
 		return err
 	}
-	*s = session{identity: d.Identity, profile: d.Profile, accessEmail: d.AccessEmail, csrf: d.CSRF, idle: d.Idle, absolute: d.Absolute, id: d.ID, method: d.Method, device: d.Device, created: d.Created, authAt: d.AuthAt, credential: d.Credential, passkeyAt: d.PasskeyAt, idleDays: d.IdleDays, confirmedAt: d.ConfirmedAt}
+	*s = session{identity: d.Identity, profile: d.Profile, accessEmail: d.AccessEmail, csrf: d.CSRF, idle: d.Idle, absolute: d.Absolute, id: d.ID, method: d.Method, device: d.Device, created: d.Created, authAt: d.AuthAt, credential: d.Credential, passkeyAt: d.PasskeyAt, idleDays: d.IdleDays, confirmedAt: d.ConfirmedAt, oidcSource: d.OIDCSource, ownerFallback: d.OwnerFallback}
 	return nil
 }
 
@@ -102,13 +104,20 @@ func validSessionRecord(key string, s session) bool {
 	if s.identity.Provider == "" || subjectProvider(s.identity.Subject) != s.identity.Provider || s.method == "github" && s.identity.Provider != providerGitHub || s.csrf == "" || s.idle.IsZero() || s.absolute.IsZero() || s.idle.After(s.absolute) {
 		return false
 	}
-	if !validSessionID(s.id) || s.method != "github" && s.method != "link" && s.method != "passkey" || !knownDevice(s.device) || s.created.IsZero() || s.authAt.IsZero() || s.authAt.After(s.created) {
+	if !validSessionID(s.id) || s.method != "github" && s.method != "link" && s.method != "passkey" && s.method != "oidc" || !knownDevice(s.device) || s.created.IsZero() || s.authAt.IsZero() || s.authAt.After(s.created) {
 		return false
 	}
 	// A local person's session names the passkey that made it, and only a
 	// session a passkey made itself carries a passkey time. A GitHub
 	// person's has neither.
-	local := s.identity.Provider == subject.ProviderLocal
+	oidc := s.oidcSource != ""
+	if oidc && (!subject.OIDC(s.oidcSource) || s.method != "oidc" && s.method != "link") || !oidc && (s.method == "oidc" || s.identity.Provider == subject.ProviderOIDC) {
+		return false
+	}
+	local := !oidc && s.identity.Provider == subject.ProviderLocal
+	if s.ownerFallback && !local {
+		return false
+	}
 	if local {
 		if _, ok := rawBase64(s.credential, maxCredentialID); !ok {
 			return false

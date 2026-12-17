@@ -22,11 +22,11 @@ func TestDeclaredTeamAdmissionWithRuntimeOff(t *testing.T) {
 	other := TeamObservation{OrgID: "701", Slug: "ops", TeamID: "901", State: "active"}
 	signInTeams(w, "70", "prior", other)
 	ids := []string{"42", "64"}
-	before, _, err := previewAdmission(ctx, w.Dir, w.owner, ids, nil, false, []DeclaredTeam{exampleDeclaredTeam})
+	before, _, err := previewAdmission(ctx, w.Dir, w.owner, ids, nil, false, false, []DeclaredTeam{exampleDeclaredTeam})
 	if err != nil {
 		t.Fatal(err)
 	}
-	published, err := publishAdmission(ctx, w.Dir, w.owner, before.Token, ids, nil, false, exampleDeclaredTeam)
+	published, err := publishAdmission(ctx, w.Dir, w.owner, before.Token, ids, nil, false, false, exampleDeclaredTeam)
 	if err != nil || published.RuntimeAdmission || !slices.Equal(published.DeclaredTeams, []DeclaredTeam{exampleDeclaredTeam}) || published.ObservedEpoch >= published.Epoch {
 		t.Fatalf("publication: %+v %v", published, err)
 	}
@@ -79,20 +79,20 @@ func TestDeclaredTeamAdmissionWithRuntimeOff(t *testing.T) {
 	if r := handle(w, OpSessionRecheck, "65", ""); r.Failure != AdmissionUnconfirmed {
 		t.Fatal(r)
 	}
-	before, drop, err := previewAdmission(ctx, w.Dir, w.owner, ids, nil, false, nil)
+	before, drop, err := previewAdmission(ctx, w.Dir, w.owner, ids, nil, false, false, nil)
 	if err != nil || !slices.Equal(drop, []string{"61"}) {
 		t.Fatalf("revocation preview: %v %v", drop, err)
 	}
 	// The preview token is not permission to publish a different observation.
 	signInTeams(w, "61", "member-renamed", obs("active", "900"))
-	if _, err := publishAdmission(ctx, w.Dir, w.owner, before.Token, ids, nil, false); err == nil {
+	if _, err := publishAdmission(ctx, w.Dir, w.owner, before.Token, ids, nil, false, false); err == nil {
 		t.Fatal("accepted stale revocation preview")
 	}
-	before, drop, err = previewAdmission(ctx, w.Dir, w.owner, ids, nil, false, nil)
+	before, drop, err = previewAdmission(ctx, w.Dir, w.owner, ids, nil, false, false, nil)
 	if err != nil || !slices.Equal(drop, []string{"61"}) {
 		t.Fatalf("revocation preview: %v %v", drop, err)
 	}
-	if _, err = publishAdmission(ctx, w.Dir, w.owner, before.Token, ids, nil, false); err != nil {
+	if _, err = publishAdmission(ctx, w.Dir, w.owner, before.Token, ids, nil, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if a := allowState(t, w.Dir); !slices.Equal(a.Revoked, []string{"61"}) || a.member("61") != nil || a.member("65") != nil || a.admits("65") || !a.admits("64") || !a.admits("70") {
@@ -109,14 +109,14 @@ func TestDeclaredTeamPromotionAndConflictingPin(t *testing.T) {
 	a := allowState(t, w.Dir)
 	bad := exampleDeclaredTeam
 	bad.TeamID = "901"
-	if _, err := operatorPublication(a, []string{"42"}, nil, false, nil, bad); !errors.Is(err, ErrDeclaredTeamsConflict) {
+	if _, err := operatorPublication(a, []string{"42"}, nil, false, false, nil, bad); !errors.Is(err, ErrDeclaredTeamsConflict) {
 		t.Fatal(err)
 	}
-	next, err := operatorPublication(a, []string{"42"}, nil, false, nil, exampleDeclaredTeam)
+	next, err := operatorPublication(a, []string{"42"}, nil, false, false, nil, exampleDeclaredTeam)
 	if err != nil || len(next.Teams) != 1 || !next.Teams[0].OperatorOwned || !next.teamAdmits("61") {
 		t.Fatalf("promotion: %+v %v", next, err)
 	}
-	gone, err := operatorPublication(next, []string{"42"}, nil, false, nil)
+	gone, err := operatorPublication(next, []string{"42"}, nil, false, false, nil)
 	if err != nil || len(gone.Teams) != 0 || gone.teamAdmits("61") {
 		t.Fatalf("removed source reappeared: %+v %v", gone, err)
 	}

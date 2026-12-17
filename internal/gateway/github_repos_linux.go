@@ -140,7 +140,7 @@ func (a *Auth) githubRepos(w http.ResponseWriter, r *http.Request) {
 	d := json.NewDecoder(strings.NewReader(string(b)))
 	d.DisallowUnknownFields()
 	var extra any
-	if !jsoncheck.NoDuplicates(b) || d.Decode(&reply) != nil || d.Decode(&extra) != io.EOF || reply.SchemaVersion != 1 || (target.Provider == "local" && !githubCatalogBinding.MatchString(reply.Connection)) || (target.Provider != "local" && reply.Connection != "") || (reply.Login != "" && !catalogOwner(reply.Login)) || reply.Repositories == nil || len(reply.Repositories) > 1000+maxOnboardingDefaults {
+	if !jsoncheck.NoDuplicates(b) || d.Decode(&reply) != nil || d.Decode(&extra) != io.EOF || reply.SchemaVersion != 1 || (target.Provider != providerGitHub && !githubCatalogBinding.MatchString(reply.Connection)) || (target.Provider == providerGitHub && reply.Connection != "") || (reply.Login != "" && !catalogOwner(reply.Login)) || reply.Repositories == nil || len(reply.Repositories) > 1000+maxOnboardingDefaults {
 		fail(503, "daemon_unavailable", "catalog_invalid")
 		return
 	}

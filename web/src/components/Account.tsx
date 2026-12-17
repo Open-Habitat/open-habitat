@@ -522,7 +522,7 @@ export function AccountSettings({
   noteBusy,
   noteProblem,
 }: {
-  signInProvider?: "github" | "local";
+  signInProvider?: "github" | "local" | "oidc";
   editorIdentity?: string;
   profile?: AccountProfile;
   name?: string;
@@ -1168,7 +1168,7 @@ export function AccountSettings({
         )}
         {section === "koodipalvelut" && (
           <CodeHostSettings
-            githubSignIn={signInProvider !== "local"}
+            githubSignIn={signInProvider === "github"}
             identity={editorIdentity}
             csrf={csrf}
             nativeState={nativeState}
@@ -1261,7 +1261,7 @@ export function AccountSettings({
             <SpeechKeyAdministration csrf={csrf} />
           ) : admin ? (
             <ServerAdministration
-              githubSignIn={signInProvider !== "local"}
+              githubSignIn={signInProvider === "github"}
               csrf={csrf}
               section={section as "palvelin" | "kayttajat" | "levy"}
               version={release.version}

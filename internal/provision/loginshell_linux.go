@@ -32,7 +32,8 @@ const MaxLoginShellSubjects = 128
 
 // maxLoginShells bounds the declaration file: the most subjects, each as
 // long as a local subject, do not fit one protocol message.
-const maxLoginShells = 8192
+// Root's full 128-entry declaration can use 69-byte OIDC subjects.
+const maxLoginShells = 16 << 10
 
 type loginShellFile struct {
 	Version  int      `json:"version"`

@@ -159,7 +159,7 @@ export function orgWarning(
 export function concerns(
   warning: GitHubWarning | undefined,
   where: {
-    provider?: "github" | "google" | "local";
+    provider?: "github" | "google" | "local" | "oidc";
     githubWorkspace?: boolean;
   },
 ): warning is GitHubWarning {

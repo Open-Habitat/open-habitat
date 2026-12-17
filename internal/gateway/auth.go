@@ -27,6 +27,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/clientip"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/publication"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/internal/uiroutes"
 )
 
@@ -39,10 +40,10 @@ type Identity struct {
 	Socket   string `json:"socket"`
 }
 type OAuthConfig struct {
-	// SignIn is the installation's one sign-in source (ADR 0041): empty or
-	// "github" for the GitHub OAuth app below, "local" for none. Host apply
-	// writes it from site.json's gateway.sign_in.
-	SignIn string `json:"sign_in,omitempty"`
+	// SignIn is the installation's primary sign-in source. Host apply writes
+	// it from site.json; empty means GitHub. OIDC retains the owner's passkey.
+	SignIn string      `json:"sign_in,omitempty"`
+	OIDC   *OIDCConfig `json:"oidc,omitempty"`
 	// The GitHub OAuth app; all three are empty when the source is local.
 	ClientID     string `json:"client_id,omitempty"`
 	ClientSecret string `json:"client_secret,omitempty"`
@@ -234,7 +235,8 @@ type BrokerReply struct {
 	Generation, Epoch uint64
 	// Created marks the ensure that committed the binding: the one login
 	// whose handoff carries the site's onboarding plan (ADR 0030).
-	Created bool
+	Created   bool
+	LinkOwner bool // root's setup-link owner, confirmed by the broker with the route
 }
 type Broker interface {
 	Exchange(context.Context, BrokerRequest) (BrokerReply, error)
@@ -253,11 +255,13 @@ type AuthOptions struct {
 	// LocalFile is the gateway-private record of local people and their
 	// passkeys (local_identities.go). It is read only where the sign-in
 	// source is local; empty only in synthetic tests.
-	LocalFile string
-	Provider  Provider
-	Sink      TokenSink
-	Now       func() time.Time
-	Random    io.Reader
+	LocalFile      string
+	IdentityFile   string       // gateway-private verified emails and credential links; empty only in synthetic tests
+	OIDCHTTPClient *http.Client // synthetic TLS provider only
+	Provider       Provider
+	Sink           TokenSink
+	Now            func() time.Time
+	Random         io.Reader
 	// Log receives only fixed event fields and server-generated attempt IDs.
 	// Production defaults to JSONL on stderr.
 	Log              *slog.Logger
@@ -266,7 +270,7 @@ type AuthOptions struct {
 	MessagingFixture messagingCaller                                 // synthetic host only; production uses the control socket
 }
 type pending struct {
-	verifier, browser, returnTo, attempt, accessEmail string
+	verifier, nonce, browser, returnTo, attempt, accessEmail string
 	// reconnect is the subject whose own session started an explicit
 	// reconnect; empty for an ordinary sign-in.
 	reconnect string
@@ -288,7 +292,7 @@ type session struct {
 	// id names the session to its person in the session list; it is never
 	// the cookie secret or its store key.
 	id      string
-	method  string // "github", "passkey" (ADR 0041) or "link" (ADR 0018)
+	method  string // github, oidc, passkey (ADR 0041), or link (ADR 0018)
 	device  string // coarse label from the fixed User-Agent vocabulary
 	created time.Time
 	// authAt is the last sign-in the person proved with their sign-in
@@ -298,7 +302,9 @@ type session struct {
 	// credential is the passkey that made a local person's session, as its
 	// credential id. A link session inherits it, so revoking the passkey
 	// ends both (sessionHonouredLocked). Empty for a GitHub person.
-	credential string
+	credential    string
+	oidcSource    string // issuer/client fingerprint; inherited by device links
+	ownerFallback bool   // this passkey session was routed as the root setup-link owner
 	// passkeyAt is the last passkey assertion made in this session itself.
 	// Adding or revoking a passkey needs a recent one. It is never
 	// inherited: a link session has none, so it can do neither.
@@ -315,24 +321,30 @@ type Auth struct {
 	// endMessaging tells the person's companion that a session ended, so its
 	// link attempt and staged keys go now, not at expiry
 	// (publishSessions).
-	endMessaging     func(session)
-	messagingFixture messagingCaller
-	githubExpiryFile string
-	githubExpiryMu   sync.Mutex
-	version          string
-	commit           string
-	serverReleases   serverReleaseCache
-	cfg              OAuthConfig
-	idleDays         int
-	absoluteTTL      time.Duration
-	provider         Provider
-	sink             TokenSink
-	broker           Broker
-	rechecker        AdmissionRechecker
-	now              func() time.Time
-	random           io.Reader
-	log              *slog.Logger
-	mu               sync.Mutex
+	endMessaging               func(session)
+	messagingFixture           messagingCaller
+	githubExpiryFile           string
+	githubExpiryMu             sync.Mutex
+	version                    string
+	commit                     string
+	serverReleases             serverReleaseCache
+	cfg                        OAuthConfig
+	idleDays                   int
+	absoluteTTL                time.Duration
+	provider                   Provider
+	oidc                       *oidcProvider
+	oidcFile, oidcSource       string
+	verifiedEmailMu            sync.Mutex // serialize GitHub email checks with first binding creation
+	oidcFault, oidcEstablished bool
+	oidcIDs                    oidcIdentities
+	oidcMigration              map[string]string
+	sink                       TokenSink
+	broker                     Broker
+	rechecker                  AdmissionRechecker
+	now                        func() time.Time
+	random                     io.Reader
+	log                        *slog.Logger
+	mu                         sync.Mutex
 	// accessMu serializes admission changes, which span broker exchanges
 	// and so cannot hold mu throughout.
 	accessMu sync.Mutex
@@ -412,6 +424,9 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err != nil || origin.Scheme != "https" || origin.Host == "" || origin.User != nil || origin.Path != "" || origin.RawQuery != "" || origin.Fragment != "" {
 		return nil, errors.New("invalid auth origin")
 	}
+	if (cfg.SignIn == SignInOIDC) != (cfg.OIDC != nil) {
+		return nil, errors.New("OIDC configuration required only for oidc sign-in")
+	}
 	switch cfg.SignIn {
 	case "", SignInGitHub:
 		callback, err := url.Parse(cfg.CallbackURL)
@@ -421,18 +436,19 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 		if cfg.ClientID == "" || cfg.ClientSecret == "" || opts.Provider == nil {
 			return nil, errors.New("auth dependencies missing")
 		}
-	case SignInLocal:
-		// A local installation has no OAuth app. A configuration or caller
-		// that supplies one anyway disagrees with itself about who signs
-		// people in, so it does not start.
+	case SignInLocal, SignInOIDC:
+		// A non-GitHub installation has no GitHub OAuth app.
 		if cfg.ClientID != "" || cfg.ClientSecret != "" || cfg.CallbackURL != "" || opts.Provider != nil {
-			return nil, errors.New("local sign-in takes no OAuth app")
+			return nil, errors.New("sign-in source takes no GitHub OAuth app")
 		}
 		// A passkey belongs to a relying party, which is localhost or a DNS
 		// name of at least two labels and never an IP address. host check
 		// refuses any other site first; this is the gateway's own check.
 		if !passkeyHost(origin.Hostname()) {
 			return nil, errors.New("local sign-in needs a DNS name")
+		}
+		if o := cfg.OIDC; o != nil && (o.ClientSecret == "" || len(o.ClientSecret) > 4096 || strings.ContainsAny(o.ClientSecret, "\r\n\x00") || ValidateOIDC(o.Issuer, o.ClientID, o.OrganisationRestricted, o.MigrationEmails) != nil) {
+			return nil, errors.New("invalid OIDC configuration")
 		}
 	default:
 		return nil, errors.New("invalid sign-in source")
@@ -512,13 +528,26 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	a.loadViewLinks()
 	a.loadShares()
 	a.people, a.ceremonies, a.redeeming = map[string]localPerson{}, map[string]ceremony{}, map[string]int{}
-	if a.signInSource() == SignInLocal {
+	if !a.githubSignIn() {
 		if a.passkeys, err = newRelyingParty(origin, cfg.Origin); err != nil {
 			return nil, errors.New("invalid passkey relying party")
 		}
 		if err := a.loadLocalIdentities(opts.LocalFile); err != nil {
 			return nil, err
 		}
+	}
+	if o := cfg.OIDC; o != nil {
+		a.oidc = newOIDCProvider(*o, cfg.Origin, opts.Now, opts.OIDCHTTPClient)
+		a.oidcSource = subject.NewOIDC(o.Issuer, o.ClientID)
+		a.oidcMigration = map[string]string{}
+		for id, email := range o.MigrationEmails {
+			a.oidcMigration[oidcEmail(email)] = id
+		}
+	}
+	if a.loadOIDCIdentities(opts.IdentityFile) != nil {
+		// Refuse OIDC, but leave the independent owner recovery path open.
+		a.oidcFault = true
+		a.log.Warn("sign_in_identity_store", "outcome", "rejected", "reason", "invalid_identity_store")
 	}
 	a.startAudit(opts.AuditDir)
 	if err := a.loadSessions(); err != nil {
@@ -676,6 +705,10 @@ func (a *Auth) routes(mux *http.ServeMux) {
 	} else {
 		a.passkeyRoutes(mux)
 	}
+	if a.oidc != nil {
+		mux.HandleFunc("GET /auth/oidc/start", a.auditedHTTP("sign_in", "start", "oidc", a.oidcStart))
+		mux.HandleFunc("GET "+OIDCCallbackPath, a.auditedHTTP("sign_in", "callback", "oidc", a.oidcCallback))
+	}
 	mux.HandleFunc("GET /auth/session", a.current)
 	mux.HandleFunc("POST /auth/profile", a.updateProfile)
 	mux.HandleFunc("POST /auth/logout", a.logout)
@@ -739,6 +772,10 @@ func uiReturn(path string) bool {
 	}
 	if entry, ok := strings.CutPrefix(path, viewEntryPrefix); ok {
 		return validViewLinkToken(entry)
+	}
+	if raw, ok := strings.CutPrefix(path, "/offer?"); ok && len(raw) < 4096 && !strings.ContainsAny(raw, "#\r\n") {
+		q, err := url.ParseQuery(raw)
+		return err == nil && len(q["id"]) == 1 && validAddressItem("", q.Get("id")) && (len(q) == 1 || len(q) == 2 && len(q["path"]) == 1)
 	}
 	if strings.HasPrefix(path, "/agents/pi:") {
 		id := strings.TrimPrefix(path, "/agents/pi:")
@@ -932,6 +969,52 @@ func (a *Auth) callbackFailure(w http.ResponseWriter, r *http.Request, status in
 	}
 	safe(w, status, code)
 }
+func (a *Auth) ensureGitHub(ctx context.Context, attempt, id, login, token string, limit uint64) (BrokerReply, error) {
+	provider, supported := a.provider.(interface {
+		verifiedPrimaryEmail(context.Context, string) (string, bool)
+	})
+	var email string
+	var verified bool
+	if supported {
+		email, verified = provider.verifiedPrimaryEmail(ctx, token)
+		if !verified {
+			a.authEvent(attempt, "degraded", "verified_email_unavailable")
+		}
+	}
+	req := BrokerRequest{Operation: "ensure", ID: id, Candidate: login, DefaultLimitBytes: limit}
+	if verified {
+		a.verifiedEmailMu.Lock()
+		defer a.verifiedEmailMu.Unlock()
+		a.mu.Lock()
+		owner := a.verifiedEmailOwner(email)
+		a.mu.Unlock()
+		if owner != "" && owner != id {
+			// A linked GitHub login still opens its own account. It cannot
+			// claim the address or create a fresh account while it conflicts.
+			req = BrokerRequest{Operation: "ensure_existing", ID: id}
+			email = ""
+			a.authEvent(attempt, "degraded", "verified_email_conflict")
+		}
+	}
+	a.mu.Lock()
+	if a.oidcFault || a.oidcEstablished && !a.oidcFilePrivate() {
+		// An unreadable index must not create another account for an email
+		// it may already hold. Existing GitHub identities can still sign in.
+		req = BrokerRequest{Operation: "ensure_existing", ID: id}
+	}
+	a.mu.Unlock()
+	ensured, err := a.broker.Exchange(ctx, req)
+	if _, valid := brokerIdentity(id, ensured); err == nil && valid && verified {
+		a.mu.Lock()
+		stored := a.rememberVerifiedEmail(id, email)
+		a.mu.Unlock()
+		if stored != nil {
+			a.authEvent(attempt, "degraded", "verified_email_store_failed")
+		}
+	}
+	return ensured, err
+}
+
 func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	// Consume the flow before inspecting any provider outcome. No replay even after errors.
@@ -1050,7 +1133,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	// The broker owns the storage mode: under user quotas it refuses to create
 	// an account without this default, and without them it sets no limit.
-	ensured, err := a.broker.Exchange(r.Context(), BrokerRequest{Operation: "ensure", ID: id, Candidate: login, DefaultLimitBytes: defaultLimit})
+	ensured, err := a.ensureGitHub(r.Context(), attempt, id, login, token, defaultLimit)
 	target, valid := brokerIdentity(id, ensured)
 	if err != nil || !valid {
 		if a.adminFile != "" && defaultLimit == 0 && errors.Is(err, BrokerInvalidReply) {

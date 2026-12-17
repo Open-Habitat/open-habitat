@@ -623,7 +623,7 @@ that hash to it and checks every archive and product file against the manifest.
 Releases are unsigned, and nothing else in the download, such as a checksum
 file, can stand in for that pin.
 
-An installation has one sign-in source, `gateway.sign_in` in `site.json`:
+Choose the primary sign-in source in `gateway.sign_in` in `site.json`:
 
 - `github`, also when the key is omitted: people sign in through the
   installation's GitHub OAuth app. `gateway.oauth_callback`,
@@ -648,11 +648,116 @@ An installation has one sign-in source, `gateway.sign_in` in `site.json`:
   confirm the prefilled details, choose a free account name if necessary,
   and create one passkey. The browser then signs in without GitHub.
 
-Choose the source before the first person signs in. Changing it on an
-installation that has people is not supported: they sign in through the
-source their accounts were made with, and would have no way in. The public
-`GET /api/v1/site/sign-in` tells the sign-in page which source applies and
-names nothing else.
+- `oidc`: people sign in with their organization's account. There is no
+  email admission list. The owner's passkey and root's recovery link still
+  work independently of the identity provider. Use the same DNS origin
+  requirements as `local`. Remove all three `gateway.oauth_` fields.
+
+The public `GET /api/v1/site/sign-in` names the primary sign-in source and
+no person. See below before moving an existing installation to OIDC.
+
+### Microsoft Entra ID sign-in
+
+1. In the Entra admin center, register a **new** application for Habitat
+   sign-in. Select **Accounts in this organizational directory only** and
+   add a **Web** redirect URI: your exact `gateway.origin` followed by
+   `/auth/oidc/callback`, for example
+   `https://habitat.example.org/auth/oidc/callback`. Do not enable implicit
+   grants or public-client flows.
+2. Under **Token configuration**, add `acct` and `verified_primary_email`
+   as optional claims for the **ID token**, not the access token. If
+   configuring the app manifest, add both names under `optionalClaims.idToken`. `acct` must say member (`0`); a guest (`1`),
+   a missing claim, a different tenant, or a token naming an external
+   identity provider is refused. Check that the tenant publishes the
+   user's **PrimaryAuthoritativeEmail** as `verified_primary_email`.
+   Habitat never substitutes `preferred_username`, a bare `email` claim
+   or email-domain verification for an authoritative address. First-time
+   sign-in requires a verified address to avoid allocating a duplicate
+   account. Already linked members can sign in without an email claim.
+3. Create a client secret and save its **value** (not its identifier) in a
+   root-owned `0600` file. Use the **Directory (tenant) ID** in `issuer` and
+   the **Application (client) ID** in `client_id`. Use the real tenant GUID,
+   not `common`, `organizations`, the tenant's domain, or the integration
+   application's ID. Merge these keys into your existing `gateway` object:
+
+   ```json
+   {
+     "sign_in": "oidc",
+     "oidc": {
+       "issuer": "https://login.microsoftonline.com/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/v2.0",
+       "client_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "client_secret_file": "/etc/open-habitat/keys/entra-sign-in.secret"
+     }
+   }
+   ```
+
+4. The application asks for `openid profile email` only. Do not grant
+   Graph mail, file, calendar or other integration permissions to this app.
+   Use a separate [Microsoft 365 integration app](#microsoft-app-registration) if needed.
+   Run `host check`, `host plan` and `host apply`. Test a member with an
+   authoritative primary email and a guest account before opening the site.
+   In a private root shell, use `host sign-in-link` to establish or recover
+   the owner's independent passkey and check that it works.
+
+### Other OpenID Connect providers
+
+Use the same `gateway.oidc` fields and exact Web redirect URI. Set
+`organisation_restricted: true` inside `gateway.oidc` only after restricting
+the issuer or the client to the intended organization **at the provider**.
+Do not use a public client that arbitrary users can sign into: Habitat
+trusts the configured provider to enforce this boundary. Use a confidential
+web client with authorization code flow and S256 PKCE. The issuer, discovery
+endpoints and public signing keys must be available over HTTPS from the
+gateway; the browser must reach the authorization endpoint. Include `email`
+and boolean `email_verified: true` in the ID token for first-time sign-in.
+Administrator confirmation asks the provider to show its account chooser
+and verifies a new sign-in as the same Habitat account.
+No provider tokens are passed to an agent or stored by Habitat. Signing out
+ends the Habitat session, not the browser's session at the provider.
+
+### Moving existing accounts to OIDC
+
+1. If people currently sign in through GitHub, let them sign in once on
+   the upgraded release **before** switching. Habitat saves their verified
+   primary email from GitHub; it never uses an address typed in a profile.
+2. Keep the existing binding's admission when applying the switch. If an
+   existing account was admitted only through a GitHub team you are removing,
+   retain that existing subject in `identities.admission` for the switch;
+   do not add new OIDC people to that list. Previously withdrawn accounts
+   are not restored by matching an email.
+3. If an existing account has **never** had a stored verified email, root
+   can supply it in `gateway.oidc.migration_emails`. This is a fallback for
+   existing accounts (including the local owner), not an admission list.
+   Pick the subject from `admin access list --json`; verify ownership of
+   the address before declaring it. For example, inside `gateway.oidc`:
+
+   ```json
+   "migration_emails": {"123456": "person@example.org"}
+   ```
+
+The first organizational sign-in with a matching verified email opens the
+existing account, keeping its Linux identity, files and roles. A stored
+verified email takes precedence; the optional declaration does not override
+it. No account is created for a missing or denied migration target. After
+linking, the account is recognized by the provider's issuer and subject;
+the email is not its account ID. When re-registering the sign-in app changes
+the subject, the verified email reconnects the user to the existing account.
+Back up `/var/lib/open-habitat-gateway/sign-in-identities.json` with the
+gateway's private administration state. If the file is lost or unreadable,
+restore it rather than clearing the administration marker or recreating an
+empty index; the owner's passkey is independent. Remove a migration entry
+when no longer needed, especially before permanently deleting its target.
+
+Permanent removal erases the Habitat account and its sign-in links. It is
+not a ban from the organisation: a member who remains eligible at the
+provider can create an empty account on a later sign-in. To prevent that,
+remove their eligibility at the provider before permanently removing the
+Habitat account.
+
+Exclude `/auth/oidc/start` and `/auth/oidc/callback` from ingress request
+logging, analytics and caching. The start can carry a private entry link and
+the callback carries a short-lived sign-in code.
+
 
 ### Browser session lifetimes and admission
 
@@ -682,8 +787,10 @@ the sign-in provider. For external membership a provider must offer a
 non-interactive check by stable subject, with a reliable distinction between
 confirmed absence and unavailable or incomplete data. A login-time claim or
 interactive user token is not that check. GitHub OAuth sign-in has no such
-background source configured; its startup event reports `unsupported` for
-external rechecks. The broker still checks the admission it has recorded.
+background source configured; neither does OIDC. The startup event reports
+`unsupported` for external rechecks, and the broker still checks its recorded
+admission. To cut off a departing member with an active session immediately,
+withdraw access in Habitat as well as disabling their IdP access.
 
 ### Fresh local installation, in brief
 

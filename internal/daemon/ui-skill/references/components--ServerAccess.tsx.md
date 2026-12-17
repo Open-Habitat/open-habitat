@@ -20,8 +20,9 @@ import {
 } from "../app/serverAccess";
 import { ControlButton, Segmented } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
-import { RadioGroup, TextField } from "./Primitives";
+import { Checkbox, RadioGroup, TextField } from "./Primitives";
 import { SectionCard, SectionSubhead } from "./ServerSection";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { InlineNotice, StatusMark } from "./Status";
 import "./ServerAccess.css";
 import { formatDate, liveText } from "../i18n";
@@ -93,10 +94,13 @@ const stage = (e: AccessEntry): Exclude<Filter, "all"> =>
   closed(e) ? "withdrawn" : e.state === "joined" ? "joined" : "allowed";
 
 /** The person as one phrase, for a dialog or an action's name. */
-const isLocal = (r: Row) => r.id.startsWith("local:");
+const isLocal = (r: Row) =>
+  r.id.startsWith("local:") || r.id.startsWith("oidc:");
 const who = (r: Row) =>
   isLocal(r)
-    ? r.display_name || r.username || txt.localPerson
+    ? r.display_name ||
+      r.username ||
+      (r.id.startsWith("oidc:") ? txt.organisationPerson : txt.localPerson)
     : r.login_hint
       ? `@${r.login_hint}`
       : txt.githubId(r.id);
@@ -198,6 +202,8 @@ function Reasons({ r }: { r: Row }) {
   const chips: [string, IconName, string, string][] = [];
   if (r.source === "operator")
     chips.push(["server", "server", "server", txt.chipServer]);
+  if (r.source === "oidc")
+    chips.push(["organisation", "user", "individual", txt.organisationPerson]);
   if (r.source === "site_admin")
     chips.push([
       "individual",
@@ -635,7 +641,7 @@ type Check =
   | { kind: "idle" }
   | { kind: "checking" }
   | { kind: "invalid"; text: string }
-  | { kind: "problem"; text: string }
+  | LookupProblem
   | {
       kind: "found" | "restore" | "duplicate";
       user: GitHubAccount;
@@ -654,7 +660,7 @@ export type AddOutcome =
 /** One name of a several-name addition and where it stands. */
 type BatchItem = { login: string } & (
   | { kind: "checking" | "invalid" }
-  | { kind: "problem"; text: string }
+  | LookupProblem
   | {
       kind:
         | "found"
@@ -675,10 +681,23 @@ type BatchItem = { login: string } & (
 const maxBatch = 100;
 
 const shapeHint = () => txt.shapeHint;
-const lookupProblem = (result: Exclude<LookupResult, { kind: "found" }>) =>
-  result.kind === "refused"
-    ? accessRefusal(result.code)
-    : txt.githubUnreachable;
+type LookupProblem = {
+  kind: "problem";
+  text: string;
+  serviceFailure?: boolean;
+};
+const lookupProblem = (
+  result: Exclude<LookupResult, { kind: "found" }>,
+): LookupProblem => ({
+  kind: "problem",
+  text:
+    result.kind === "refused"
+      ? accessRefusal(result.code)
+      : txt.githubUnreachable,
+  serviceFailure:
+    result.kind === "unavailable" ||
+    result.code === "github_lookup_unavailable",
+});
 
 function BatchLine({ item }: { item: BatchItem }) {
   const user = "user" in item ? item.user : undefined;
@@ -705,15 +724,19 @@ function BatchLine({ item }: { item: BatchItem }) {
           </span>
         )}
       </span>
-      <span
-        className={
-          bad ? "sa-bad" : item.kind === "duplicate" ? "sa-dup" : "sa-muted"
-        }
-      >
-        {bad && <Icon name="warning" />}
-        {item.kind === "duplicate" && <Icon name="info" />}
-        {("text" in item && item.text) || words[item.kind]}
-      </span>
+      {item.kind === "problem" && item.serviceFailure ? (
+        <ServiceFailureRow status="info" message={item.text} />
+      ) : (
+        <span
+          className={
+            bad ? "sa-bad" : item.kind === "duplicate" ? "sa-dup" : "sa-muted"
+          }
+        >
+          {bad && <Icon name="warning" />}
+          {item.kind === "duplicate" && <Icon name="info" />}
+          {("text" in item && item.text) || words[item.kind]}
+        </span>
+      )}
     </li>
   );
 }
@@ -788,8 +811,7 @@ function AddLogin({
       if (result.kind !== "found")
         items[i] = {
           login: item.login,
-          kind: "problem",
-          text: lookupProblem(result),
+          ...lookupProblem(result),
         };
       else {
         const earlier = items.find(
@@ -890,9 +912,7 @@ function AddLogin({
     const result = await lookup(login);
     if (n !== asked.current) return;
     setCheck(
-      result.kind === "found"
-        ? judge(result.user)
-        : { kind: "problem", text: lookupProblem(result) },
+      result.kind === "found" ? judge(result.user) : lookupProblem(result),
     );
   };
   const ready =
@@ -998,6 +1018,8 @@ function AddLogin({
             </span>
             <span className="sa-muted">{txt.teamFound(check.name)}</span>
           </span>
+        ) : check.kind === "problem" && check.serviceFailure ? (
+          <ServiceFailureRow status="info" message={check.text} />
         ) : check.kind === "invalid" || check.kind === "problem" ? (
           <span className="sa-bad">
             <Icon name="warning" />
@@ -1051,7 +1073,7 @@ function RemoveDialog({
   person: boolean;
   /** The home's size, as Levytila shows it; empty when unknown. */
   size: string;
-  onAccess: () => void;
+  onAccess: (keepAccount: boolean) => void;
   onPerson: (when: "grace" | "now", login: string) => void;
   onClose: () => void;
 }) {
@@ -1060,6 +1082,9 @@ function RemoveDialog({
   );
   const [when, setWhen] = useState<"grace" | "now">("grace");
   const [typed, setTyped] = useState("");
+  // Withdrawing access locks the Unix account unless the administrator
+  // keeps it; only a joined person has one.
+  const [keepAccount, setKeepAccount] = useState(false);
   const due = graceDay();
   const login = isLocal(r) ? r.username : r.login_hint;
   const choosing = access && person;
@@ -1124,18 +1149,36 @@ function RemoveDialog({
                 <li>
                   <Icon name="terminal" />
                   <span>
-                    {txt.unixStays(
-                      r.username && (
-                        <>
-                          {" "}
-                          <code>{r.username}</code>
-                        </>
-                      ),
-                    )}
+                    {keepAccount
+                      ? txt.unixStays(
+                          r.username && (
+                            <>
+                              {" "}
+                              <code>{r.username}</code>
+                            </>
+                          ),
+                        )
+                      : txt.unixLocked(
+                          r.username && (
+                            <>
+                              {" "}
+                              <code>{r.username}</code>
+                            </>
+                          ),
+                        )}
                   </span>
                 </li>
               )}
             </ul>
+          )}
+          {!removingPerson && joined && (
+            <Checkbox
+              data-testid="access-remove-keep-account"
+              label={txt.keepAccount}
+              hint={txt.keepAccountHint}
+              checked={keepAccount}
+              onChange={setKeepAccount}
+            />
           )}
           {removingPerson && (
             <>
@@ -1200,7 +1243,7 @@ function RemoveDialog({
                 if (removingPerson) {
                   if (!login || !confirmsLogin(typed, login)) return;
                   onPerson(when, login);
-                } else onAccess();
+                } else onAccess(keepAccount);
                 onClose();
               }}
             >
@@ -1356,8 +1399,14 @@ function TeamLine({
     >
       <span className="sa-team-line">
         <Icon name="github" />
-        <span>{txt.teamLine(<code>{name}</code>, members, day(team.at))}</span>
-        {busy === "remove" ? (
+        <span>
+          {txt.teamLine(
+            <code>{name}</code>,
+            members,
+            team.operator_owned ? undefined : day(team.at),
+          )}
+        </span>
+        {team.operator_owned ? null : busy === "remove" ? (
           <StatusMark tone="info" animated="running" label={txt.detaching} />
         ) : busy === "uncertain" ? (
           <StatusMark tone="warning" label={txt.uncertain} />
@@ -1414,7 +1463,9 @@ export function ServerAccess({
   canWrite?: boolean;
   lookup: (login: string) => Promise<LookupResult>;
   onAdd: (user: GitHubAccount, restore: boolean) => Promise<AddOutcome>;
-  onRemove: (entry: AccessEntry) => void;
+  /** Withdraw the person's access; keepAccount leaves their Unix account
+   * usable (SSH, cron, user manager) instead of locking it. */
+  onRemove: (entry: AccessEntry, keepAccount: boolean) => void;
   /** Designate the person as administrator, or revoke that designation. */
   onRole?: (entry: AccessEntry, administrator: boolean) => void;
   onRefresh: () => void;
@@ -1700,7 +1751,9 @@ export function ServerAccess({
                         r={r}
                         locked={!canWrite}
                         open={open}
-                        addLocked={!view.runtime_admission}
+                        addLocked={
+                          !view.runtime_admission && !r.id.startsWith("oidc:")
+                        }
                         remove={removable(r)}
                         onGrant={onRole && setGranting}
                         onRevoke={onRole && ((x) => onRole(x, false))}
@@ -1729,7 +1782,7 @@ export function ServerAccess({
           r={removing}
           {...removable(removing)}
           size={homeSize?.[removing.id] ?? ""}
-          onAccess={() => onRemove(removing)}
+          onAccess={(keepAccount) => onRemove(removing, keepAccount)}
           onPerson={(when, login) => onRemovePerson?.(removing, when, login)}
           onClose={() => setRemoving(undefined)}
         />

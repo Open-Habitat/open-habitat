@@ -69,10 +69,12 @@ export function PasskeySignIn({
   onSignedIn,
   signedOut = false,
   notice,
+  organisation = false,
 }: {
   onSignedIn: () => void;
   signedOut?: boolean;
   notice?: ReactNode;
+  organisation?: boolean;
 }) {
   const t = useText(localSignInText);
   const [busy, setBusy] = useState(false);
@@ -90,21 +92,42 @@ export function PasskeySignIn({
         <header>
           <p className="eyebrow">Open Habitat</p>
           <h1 data-testid="login-heading">
-            {!supported ? t.unsupported : signedOut ? t.signedOut : t.welcome}
+            {!organisation && !supported
+              ? t.unsupported
+              : signedOut
+                ? t.signedOut
+                : t.welcome}
           </h1>
         </header>
         <p>
-          {!supported
-            ? t.unsupportedHint
-            : signedOut
-              ? t.signedOutHint
-              : t.signInIntro(window.location.host)}
+          {organisation
+            ? t.organisationIntro
+            : !supported
+              ? t.unsupportedHint
+              : signedOut
+                ? t.signedOutHint
+                : t.signInIntro(window.location.host)}
         </p>
+        {organisation && (
+          <Button
+            data-testid="oidc-sign-in"
+            size="page"
+            label={t.organisationSignIn}
+            onPress={() => {
+              const path = window.location.pathname;
+              keepConversationLinkForSignIn(path);
+              window.location.assign(
+                `/auth/oidc/start?${new URLSearchParams({ return_to: isLinkRoute(path) ? "/workspaces" : path })}`,
+              );
+            }}
+          />
+        )}
         {error && <PasskeyProblem code={error} />}
         <Button
           data-testid="passkey-sign-in"
           size="page"
-          label={t.signIn}
+          variant={organisation ? "secondary" : "primary"}
+          label={organisation ? t.ownerSignIn : t.signIn}
           pending={busy}
           availability={
             !supported
@@ -124,7 +147,9 @@ export function PasskeySignIn({
           }}
         />
         <p className="muted">
-          {t.recoveryHelp(<code>sudo open-habitat host sign-in-link</code>)}
+          {(organisation ? t.ownerRecovery : t.recoveryHelp)(
+            <code>sudo open-habitat host sign-in-link</code>,
+          )}
         </p>
         {notice}
       </section>
@@ -136,7 +161,7 @@ export function SiteLoginCard(props: {
   onLogin: () => void;
   notice?: ReactNode;
 }) {
-  const [source, setSource] = useState<"github" | "local" | undefined>(
+  const [source, setSource] = useState<"github" | "local" | "oidc" | undefined>(
     import.meta.env.VITE_SYNTHETIC_DEMO === "true" ? "github" : undefined,
   );
   const [error, setError] = useState(false);
@@ -157,9 +182,10 @@ export function SiteLoginCard(props: {
     return () => c.abort();
   }, [attempt]);
   if (source === "github") return <LoginCard {...props} />;
-  if (source === "local")
+  if (source === "local" || source === "oidc")
     return (
       <PasskeySignIn
+        organisation={source === "oidc"}
         notice={props.notice}
         signedOut={new URLSearchParams(location.search).has("passkey_removed")}
         onSignedIn={() => {

@@ -218,8 +218,8 @@ func TestSiteSignInSource(t *testing.T) {
 		{"github on a name outside ASCII", github, "https://habitat.example.org", "https://ex\u00e4mple.org", "", ""},
 		{"github on an address", github, "https://habitat.example.org", "https://192.0.2.1", "", ""},
 
-		{"unknown source", github, `"listen":`, `"sign_in": "oidc", "listen":`, "$.gateway.sign_in", "must equal github or local when set"},
-		{"empty source", github, `"listen":`, `"sign_in": "", "listen":`, "$.gateway.sign_in", "must equal github or local when set"},
+		{"unknown source", github, `"listen":`, `"sign_in": "saml", "listen":`, "$.gateway.sign_in", "must equal github, local, or oidc when set"},
+		{"empty source", github, `"listen":`, `"sign_in": "", "listen":`, "$.gateway.sign_in", "must equal github, local, or oidc when set"},
 		{"null source", github, `"listen":`, `"sign_in": null, "listen":`, "$.gateway.sign_in", "require string (not null)"},
 		{"source of another type", github, `"listen":`, `"sign_in": true, "listen":`, "$.gateway.sign_in", "require string (not null)"},
 

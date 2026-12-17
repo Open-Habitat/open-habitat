@@ -102,7 +102,11 @@ func (a *Auth) current(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"schema_version": 1, "provider": s.identity.Provider, "web_identity_id": identityID(s.identity), "csrf": s.csrf, "profile": s.profile})
+	provider := s.identity.Provider
+	if s.oidcSource != "" {
+		provider = SignInOIDC
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"schema_version": 1, "provider": provider, "web_identity_id": identityID(s.identity), "csrf": s.csrf, "profile": s.profile})
 }
 func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
 	s, ok := a.authenticated(r)

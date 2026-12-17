@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/jsoncheck"
 )
 
 // GitHubProvider exchanges a code once and resolves /user using the returned bearer token.
@@ -23,7 +25,7 @@ type GitHubProvider struct {
 
 // githubScopes are what every sign-in asks for, so the person's gh can clone,
 // push, see organisation memberships and create gists.
-const githubScopes = "repo read:org gist"
+const githubScopes = "repo read:org gist user:email"
 
 // AuthorizationURL asks for githubScopes and the extra scopes start allowed
 // (only ever from allowedExtraScopes).
@@ -143,6 +145,58 @@ func (g GitHubProvider) exchange(ctx context.Context, code, verifier string) (st
 		}
 	}
 	return result.Token, id, user.Login, normalizeProfile(AccountProfile{Name: user.Name, Email: user.Email, AvatarURL: user.AvatarURL}), expires, nil
+}
+
+// verifiedPrimaryEmail never falls back to /user's profile email. An
+// unreachable endpoint is not evidence that the primary address was removed.
+func (g GitHubProvider) verifiedPrimaryEmail(ctx context.Context, token string) (string, bool) {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/user/emails?per_page=100", nil)
+	if err != nil {
+		return "", false
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	res, err := g.client().Do(req)
+	if err != nil {
+		return "", false
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return "", false
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, 64<<10))
+	var rows []struct {
+		Email    string `json:"email"`
+		Primary  bool   `json:"primary"`
+		Verified bool   `json:"verified"`
+	}
+	if err != nil || len(body) == 64<<10 || !jsoncheck.NoDuplicates(body) || json.Unmarshal(body, &rows) != nil || rows == nil || len(rows) > 100 {
+		return "", false
+	}
+	var primary bool
+	var email string
+	for _, r := range rows {
+		if !r.Primary {
+			continue
+		}
+		if primary {
+			return "", false
+		}
+		primary = true
+		if r.Verified {
+			email = oidcEmail(r.Email)
+			if email == "" {
+				return "", false
+			}
+		}
+	}
+	// An incomplete page without a primary address cannot clear the record.
+	if !primary && res.Header.Get("Link") != "" {
+		return "", false
+	}
+	return email, true
 }
 
 // Reject ambiguous /user identities (duplicate or case-variant keys), oversized

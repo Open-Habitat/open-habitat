@@ -57,7 +57,7 @@
         ],
         "properties": {
           "sign_in": {
-            "const": "local"
+            "enum": ["local", "oidc"]
           }
         }
       },
@@ -75,13 +75,35 @@
           "oauth_secret_file"
         ]
       },
+      "allOf": [{
+        "if": {"required": ["sign_in"], "properties": {"sign_in": {"const": "oidc"}}},
+        "then": {"required": ["oidc"]},
+        "else": {"properties": {"oidc": false}}
+      }],
       "properties": {
+        "oidc": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["issuer", "client_id", "client_secret_file"],
+          "properties": {
+            "issuer": {"type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2048},
+            "client_id": {"type": "string", "pattern": "^[!-~]{1,256}$(?![\\s\\S])"},
+            "organisation_restricted": {"type": "boolean", "description": "Operator attests the generic provider restricts this issuer or client to the organisation. Required for non-Entra issuers by host check."},
+            "client_secret_file": {"type": "string", "pattern": "^/[^\\u0000\\n\\r]+$(?![\\s\\S])"},
+            "migration_emails": {
+              "type": "object", "maxProperties": 4096,
+              "propertyNames": {"pattern": "^([1-9][0-9]{0,19}|local:[a-z2-7]{26})$(?![\\s\\S])"},
+              "additionalProperties": {"type": "string", "format": "email", "maxLength": 254}
+            }
+          }
+        },
         "sign_in": {
           "enum": [
             "github",
-            "local"
+            "local",
+            "oidc"
           ],
-          "description": "The installation's one sign-in source. github, also when omitted: people sign in through the GitHub OAuth app named by the three oauth_ fields, which are then required. local: people sign in with a passkey and no outside provider; the oauth_ fields must be absent, and origin's host must be localhost or a lowercase DNS name of at least two labels in its ASCII form, not an IP address, because a passkey cannot be made for anything else (host check enforces that last rule; this schema does not). Switching an installation that has people from one source to the other is not supported."
+          "description": "The installation's primary sign-in source. github (including omitted) requires the three oauth_ fields. local uses only passkeys. oidc uses the oidc application and keeps the owner's passkey and recovery link as a fallback. Passkeys require a DNS name or localhost, not an IP address (checked by host check)."
         },
         "uid": {
           "type": "integer",
@@ -176,7 +198,7 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^([1-9][0-9]{0,19}|local:[a-z2-7]{26})$(?![\\s\\S])"
+            "pattern": "^([1-9][0-9]{0,19}|local:[a-z2-7]{26}|oidc:[0-9a-f]{64})$(?![\\s\\S])"
           }
         },
         "administrators": {
@@ -185,7 +207,7 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^([1-9][0-9]{0,19}|local:[a-z2-7]{26})$(?![\\s\\S])"
+            "pattern": "^([1-9][0-9]{0,19}|local:[a-z2-7]{26}|oidc:[0-9a-f]{64})$(?![\\s\\S])"
           }
         },
         "runtime_admission": {
@@ -260,7 +282,7 @@
               "uniqueItems": true,
               "items": {
                 "type": "string",
-                "pattern": "^([1-9][0-9]{0,19}|local:[a-z2-7]{26})$(?![\\s\\S])"
+                "pattern": "^([1-9][0-9]{0,19}|local:[a-z2-7]{26}|oidc:[0-9a-f]{64})$(?![\\s\\S])"
               }
             }
           }
@@ -480,7 +502,7 @@
   },
   "allOf": [
     {
-      "if": {"properties": {"gateway": {"required": ["sign_in"], "properties": {"sign_in": {"const": "local"}}}}},
+      "if": {"properties": {"gateway": {"required": ["sign_in"], "properties": {"sign_in": {"enum": ["local", "oidc"]}}}}},
       "then": {"properties": {"identities": {"properties": {"teams": {"maxItems": 0}}}}}
     },
     {

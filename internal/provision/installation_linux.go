@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"golang.org/x/sys/unix"
 )
 
@@ -46,6 +47,7 @@ type InstallationState struct {
 	// RuntimeAdmission is the switch as published; Runtime is the site_admin
 	// source, which host apply reports but never converges.
 	RuntimeAdmission bool           `json:"runtime_admission"`
+	OIDCAdmission    bool           `json:"oidc_admission,omitempty"`
 	Runtime          []RuntimeEntry `json:"runtime"`
 	DeclaredTeams    []DeclaredTeam `json:"declared_teams,omitempty"`
 	teams            []teamSource
@@ -110,11 +112,11 @@ func (s InstallationState) RuntimeAdmits(id string) bool {
 		}
 	}
 	for _, x := range s.Runtime {
-		if x.ID == id && x.State == "admitted" {
-			return true
+		if x.ID == id {
+			return x.State == "admitted"
 		}
 	}
-	return slices.Contains(s.TeamAdmitted, id)
+	return s.OIDCAdmission && subject.OIDC(id) || slices.Contains(s.TeamAdmitted, id)
 }
 
 // InspectInstallation is root-local and read-only, including on failure. It
@@ -180,7 +182,7 @@ func installationAt(ctx context.Context, fd int, owner uint32) (InstallationStat
 	}
 	sort.Strings(s.Admission)
 	sort.Strings(s.BoundSubjects)
-	s.RuntimeAdmission = a.RuntimeAdmission
+	s.RuntimeAdmission, s.OIDCAdmission = a.RuntimeAdmission, a.OIDCAdmission
 	s.DeclaredTeams = declaredTeams(a)
 	s.teams = a.Teams
 	s.Runtime = []RuntimeEntry{}
@@ -365,24 +367,24 @@ func equalStrings(a, b []string) bool { return bytes.Equal(marshal(a), marshal(b
 // bound subject's account, or the removal of a bound subject's published
 // name while the subject stays in ids, is refused. Dropping the subject from
 // ids drops its inert alternate; the binding keeps its name.
-func PublishAdmission(ctx context.Context, expectedToken string, ids []string, names map[string]string, runtimeAdmission bool, teams ...DeclaredTeam) (InstallationState, error) {
+func PublishAdmission(ctx context.Context, expectedToken string, ids []string, names map[string]string, runtimeAdmission, oidcAdmission bool, teams ...DeclaredTeam) (InstallationState, error) {
 	if os.Geteuid() != 0 {
 		return InstallationState{}, ErrInvalid
 	}
-	return publishAdmission(ctx, brokerState, 0, expectedToken, ids, names, runtimeAdmission, teams...)
+	return publishAdmission(ctx, brokerState, 0, expectedToken, ids, names, runtimeAdmission, oidcAdmission, teams...)
 }
 
 // PreviewAdmission reports which subjects must be revoked while the old
 // policy still authorizes them. PublishAdmission must compare the same token
 // after revocation, so an observation cannot change the drop set in between.
-func PreviewAdmission(ctx context.Context, ids []string, names map[string]string, runtimeAdmission bool, teams []DeclaredTeam) (InstallationState, []string, error) {
+func PreviewAdmission(ctx context.Context, ids []string, names map[string]string, runtimeAdmission, oidcAdmission bool, teams []DeclaredTeam) (InstallationState, []string, error) {
 	if os.Geteuid() != 0 {
 		return InstallationState{}, nil, ErrInvalid
 	}
-	return previewAdmission(ctx, brokerState, 0, ids, names, runtimeAdmission, teams)
+	return previewAdmission(ctx, brokerState, 0, ids, names, runtimeAdmission, oidcAdmission, teams)
 }
 
-func previewAdmission(ctx context.Context, dir string, owner uint32, ids []string, names map[string]string, runtimeAdmission bool, teams []DeclaredTeam) (InstallationState, []string, error) {
+func previewAdmission(ctx context.Context, dir string, owner uint32, ids []string, names map[string]string, runtimeAdmission, oidcAdmission bool, teams []DeclaredTeam) (InstallationState, []string, error) {
 	fd, err := lockedDir(ctx, dir, owner)
 	if err != nil {
 		return InstallationState{}, nil, err
@@ -392,7 +394,7 @@ func previewAdmission(ctx context.Context, dir string, owner uint32, ids []strin
 	if err != nil {
 		return InstallationState{}, nil, err
 	}
-	current, next, err := planAdmissionAt(ctx, fd, owner, s, ids, names, runtimeAdmission, teams)
+	current, next, err := planAdmissionAt(ctx, fd, owner, s, ids, names, runtimeAdmission, oidcAdmission, teams)
 	if err != nil {
 		return InstallationState{}, nil, err
 	}
@@ -408,10 +410,10 @@ func previewAdmission(ctx context.Context, dir string, owner uint32, ids []strin
 // operatorPublication is the admission file host apply stages. Bound ids it
 // drops with nothing else admitting them are recorded as revoked, so the
 // broker stops their listeners (stopRevoked).
-func operatorPublication(current allowFile, ids []string, names map[string]string, runtimeAdmission bool, bound map[string]bool, teams ...DeclaredTeam) (allowFile, error) {
+func operatorPublication(current allowFile, ids []string, names map[string]string, runtimeAdmission, oidcAdmission bool, bound map[string]bool, teams ...DeclaredTeam) (allowFile, error) {
 	want := append([]string{}, ids...)
 	sort.Strings(want)
-	next := allowFile{Version: 1, Epoch: current.Epoch + 1, IDs: []allowed{}, RuntimeAdmission: runtimeAdmission, Runtime: current.Runtime, Removals: current.Removals, Link: current.Link}
+	next := allowFile{Version: 1, Epoch: current.Epoch + 1, IDs: []allowed{}, RuntimeAdmission: runtimeAdmission, OIDCAdmission: oidcAdmission, Runtime: current.Runtime, Removals: current.Removals, Link: current.Link}
 	if err := publishTeams(current, &next, teams); err != nil {
 		return allowFile{}, err
 	}
@@ -482,7 +484,7 @@ func equalNames(a, b map[string]string) bool {
 	return true
 }
 
-func publishAdmission(ctx context.Context, dir string, owner uint32, token string, ids []string, names map[string]string, runtimeAdmission bool, teams ...DeclaredTeam) (InstallationState, error) {
+func publishAdmission(ctx context.Context, dir string, owner uint32, token string, ids []string, names map[string]string, runtimeAdmission, oidcAdmission bool, teams ...DeclaredTeam) (InstallationState, error) {
 	fd, e := lockedDir(ctx, dir, owner)
 	if e != nil {
 		return InstallationState{}, e
@@ -495,7 +497,7 @@ func publishAdmission(ctx context.Context, dir string, owner uint32, token strin
 	if token == "" || s.Token != token || s.ObservedEpoch != s.Epoch {
 		return InstallationState{}, ErrInvalid
 	}
-	current, next, e := planAdmissionAt(ctx, fd, owner, s, ids, names, runtimeAdmission, teams)
+	current, next, e := planAdmissionAt(ctx, fd, owner, s, ids, names, runtimeAdmission, oidcAdmission, teams)
 	if e != nil {
 		return InstallationState{}, e
 	}
@@ -511,7 +513,7 @@ func publishAdmission(ctx context.Context, dir string, owner uint32, token strin
 	return installationAt(ctx, fd, owner)
 }
 
-func planAdmissionAt(ctx context.Context, fd int, owner uint32, s InstallationState, ids []string, names map[string]string, runtimeAdmission bool, teams []DeclaredTeam) (allowFile, allowFile, error) {
+func planAdmissionAt(ctx context.Context, fd int, owner uint32, s InstallationState, ids []string, names map[string]string, runtimeAdmission, oidcAdmission bool, teams []DeclaredTeam) (allowFile, allowFile, error) {
 	if !validAdmission(ids) || !validAccountNames(ids, names) || !ValidDeclaredTeams(teams) || s.Epoch != s.ObservedEpoch {
 		return allowFile{}, allowFile{}, ErrInvalid
 	}
@@ -523,7 +525,7 @@ func planAdmissionAt(ctx context.Context, fd int, owner uint32, s InstallationSt
 	sort.Strings(want)
 	wantTeams := slices.Clone(teams)
 	slices.SortFunc(wantTeams, compareDeclaredTeams)
-	if slices.Equal(s.Admission, want) && equalNames(s.AccountNames, names) && s.RuntimeAdmission == runtimeAdmission && slices.Equal(s.DeclaredTeams, wantTeams) {
+	if slices.Equal(s.Admission, want) && equalNames(s.AccountNames, names) && s.RuntimeAdmission == runtimeAdmission && s.OIDCAdmission == oidcAdmission && slices.Equal(s.DeclaredTeams, wantTeams) {
 		return current, current, nil
 	}
 	if e = accountNamesConflict(s, ids, names); e != nil {
@@ -544,7 +546,7 @@ func planAdmissionAt(ctx context.Context, fd int, owner uint32, s InstallationSt
 			return allowFile{}, allowFile{}, ErrAdmissionRemovalPending
 		}
 	}
-	next, e := operatorPublication(current, ids, names, runtimeAdmission, bound, teams...)
+	next, e := operatorPublication(current, ids, names, runtimeAdmission, oidcAdmission, bound, teams...)
 	if e == nil && len(marshal(next)) > maxAllowlist {
 		e = ErrInvalid
 	}

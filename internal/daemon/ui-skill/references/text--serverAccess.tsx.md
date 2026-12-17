@@ -12,6 +12,7 @@ const fi = {
   githubId: (id: string) => `GitHub-id ${id}`,
   noLogin: "GitHub-käyttäjätunnus ei saatavilla",
   localPerson: "Pääsyavainkäyttäjä",
+  organisationPerson: "Organisaation tili",
   uncertain: "Tila epävarma",
   pending: {
     remove: "Poistetaan · odottaa palvelinta",
@@ -79,7 +80,7 @@ const fi = {
   grantNamed: (who: string) => `Tee ${who} ylläpitäjäksi`,
   grant: "Tee ylläpitäjäksi",
   shapeHint: "Kirjaimia, numeroita ja yksittäisiä yhdysmerkkejä, enintään 39.",
-  githubUnreachable: "GitHubiin ei saatu yhteyttä.",
+  githubUnreachable: "GitHub-käyttäjää ei saatu tarkistettua.",
   batch: {
     checking: "Tarkistetaan…",
     invalid: "Ei kelpaa GitHub-tunnukseksi.",
@@ -115,10 +116,10 @@ const fi = {
   teamShape:
     "Tiimi muodossa organisaatio/tiimi. Tiimin nimi kirjoitetaan kuten sen GitHub-osoitteessa: pienin kirjaimin, välilyönnit yhdysmerkkeinä.",
   teamUncertain: "Tiimin muutoksen tila on epävarma. Päivitä lista.",
-  teamLine: (name: ReactNode, members: number, day: string): ReactNode => (
+  teamLine: (name: ReactNode, members: number, day?: string): ReactNode => (
     <>
-      Tiimi {name} · {members === 1 ? "1 jäsen" : `${members} jäsentä`} ·
-      lisätty {day}
+      Tiimi {name} · {members === 1 ? "1 jäsen" : `${members} jäsentä`} ·{" "}
+      {day ? `lisätty ${day}` : "palvelimen asetukset"}
     </>
   ),
   teamWaiting:
@@ -158,7 +159,7 @@ const fi = {
   onlyAccess: "Vain pääsy",
   onlyAccessDetail: (username: string) =>
     username
-      ? `Ei voi enää kirjautua, ja avoimet istunnot päättyvät. Unix-tili ${username} ja tiedostot jäävät, ja pääsyn voi palauttaa.`
+      ? `Ei voi enää kirjautua, ja avoimet istunnot päättyvät. Unix-tili ${username} lukitaan, tiedostot jäävät, ja pääsyn voi palauttaa.`
       : "Ei voi enää kirjautua, ja avoimet istunnot päättyvät. Unix-tili ja tiedostot jäävät, ja pääsyn voi palauttaa.",
   wholePerson: "Henkilö kokonaan",
   wholePersonDetail: (size: string) =>
@@ -171,8 +172,21 @@ const fi = {
   sessionsEnd:
     " Avoimet istunnot ja selaimesta käynnistetyt keskustelut päättyvät.",
   unixStays: (username: ReactNode): ReactNode => (
-    <>Unix-tili{username} ja tiedostot jäävät, ja pääsyn voi palauttaa.</>
+    <>
+      Unix-tili{username} jää käyttöön (SSH, ajastukset ja käyttäjän omat
+      palvelut jatkuvat), ja tiedostot jäävät.
+    </>
   ),
+  unixLocked: (username: ReactNode): ReactNode => (
+    <>
+      Unix-tili{username} lukitaan: SSH-kirjautuminen estyy, ja käyttäjän omat
+      palvelut, ajastukset ja taustatyöt päättyvät. Tiedostot jäävät, ja pääsyn
+      voi palauttaa, jolloin tili avautuu.
+    </>
+  ),
+  keepAccount: "Jätä Unix-tili käyttöön",
+  keepAccountHint:
+    "Pääsy selaimeen päättyy silti, mutta SSH ja taustatyöt jatkuvat. Valitse vain, jos henkilön pitää yhä päästä tilille.",
   cancel: "Peruuta",
   grantQuestion: (who: string) => `Tee ${who} ylläpitäjäksi?`,
   grantEffect: "Voi hallita palvelimen asetuksia, pääsyä ja muita ylläpitäjiä.",
@@ -197,7 +211,10 @@ const fi = {
   reload: "Lataa uudelleen",
   loading: "Ladataan käyttäjiä…",
   refreshFailed: "Listaa ei voitu päivittää.",
+  listIncomplete: "Osa käyttäjistä ei näy listassa.",
   refusals: {
+    reauthentication_required:
+      "Muutosta ei tehty, koska kirjautumista ei vahvistettu.",
     github_user_not_found: "GitHub-käyttäjää ei löydy.",
     github_not_user: "Tunnus ei ole henkilön GitHub-tili.",
     runtime_admission_disabled: "Lisäys selaimesta on poissa käytöstä.",
@@ -275,6 +292,7 @@ export const serverAccessText = catalog(
     githubId: (id) => `GitHub id ${id}`,
     noLogin: "GitHub username not available",
     localPerson: "Passkey user",
+    organisationPerson: "Organization account",
     uncertain: "State uncertain",
     pending: {
       remove: "Removing · waiting for the server",
@@ -343,7 +361,7 @@ export const serverAccessText = catalog(
     grantNamed: (who) => `Make ${who} an administrator`,
     grant: "Make administrator",
     shapeHint: "Letters, digits and single hyphens, at most 39.",
-    githubUnreachable: "GitHub could not be reached.",
+    githubUnreachable: "The GitHub account could not be checked.",
     batch: {
       checking: "Checking…",
       invalid: "Not a valid GitHub username.",
@@ -381,8 +399,8 @@ export const serverAccessText = catalog(
     teamUncertain: "The team change's state is uncertain. Refresh the list.",
     teamLine: (name, members, day) => (
       <>
-        Team {name} · {members === 1 ? "1 member" : `${members} members`} ·
-        added {day}
+        Team {name} · {members === 1 ? "1 member" : `${members} members`} ·{" "}
+        {day ? `added ${day}` : "server configuration"}
       </>
     ),
     teamWaiting:
@@ -422,7 +440,7 @@ export const serverAccessText = catalog(
     onlyAccess: "Only access",
     onlyAccessDetail: (username) =>
       username
-        ? `Can no longer sign in, and open sessions end. The Unix account ${username} and the files stay, and access can be restored.`
+        ? `Can no longer sign in, and open sessions end. The Unix account ${username} is locked, the files stay, and access can be restored.`
         : "Can no longer sign in, and open sessions end. The Unix account and the files stay, and access can be restored.",
     wholePerson: "The whole person",
     wholePersonDetail: (size) =>
@@ -435,10 +453,20 @@ export const serverAccessText = catalog(
     sessionsEnd: " Open sessions and conversations started in the browser end.",
     unixStays: (username) => (
       <>
-        The Unix account{username} and the files stay, and access can be
-        restored.
+        The Unix account{username} stays in use (SSH, scheduled jobs and the
+        person's own services keep running), and the files stay.
       </>
     ),
+    unixLocked: (username) => (
+      <>
+        The Unix account{username} is locked: SSH sign-in is refused, and the
+        person's own services, scheduled jobs and background work end. The files
+        stay, and restoring access unlocks the account.
+      </>
+    ),
+    keepAccount: "Keep the Unix account usable",
+    keepAccountHint:
+      "Browser access still ends, but SSH and background work carry on. Choose this only if the person still needs the account.",
     cancel: "Cancel",
     grantQuestion: (who) => `Make ${who} an administrator?`,
     grantEffect:
@@ -465,7 +493,10 @@ export const serverAccessText = catalog(
     reload: "Reload",
     loading: "Loading users…",
     refreshFailed: "The list could not be refreshed.",
+    listIncomplete: "Some users are missing from the list.",
     refusals: {
+      reauthentication_required:
+        "The change was not made because the sign-in was not confirmed.",
       github_user_not_found: "The GitHub user was not found.",
       github_not_user: "The account is not a person's GitHub account.",
       runtime_admission_disabled: "Adding from the browser is turned off.",

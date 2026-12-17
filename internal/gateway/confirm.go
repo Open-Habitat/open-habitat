@@ -77,7 +77,7 @@ func (a *Auth) administratorRoutes() []adminRoute {
 	for _, path := range a.accessPaths() {
 		routes = append(routes, adminRoute{path, a.accessHTTP})
 	}
-	if !a.githubSignIn() {
+	if a.signInSource() == SignInLocal {
 		for _, path := range []string{invitesPath, invitesPath + "/mint", invitesPath + "/revoke"} {
 			routes = append(routes, adminRoute{path, a.invitesHTTP})
 		}
@@ -142,7 +142,9 @@ func (a *Auth) confirmedAdminWrite(path string, handler http.HandlerFunc) http.H
 // it and the write it was for, which a passkey confirmation is bound to.
 func confirmationRequired(w http.ResponseWriter, s session, path string) {
 	method := "github"
-	if s.identity.Provider == subject.ProviderLocal {
+	if s.oidcSource != "" {
+		method = "oidc"
+	} else if s.identity.Provider == subject.ProviderLocal {
 		method = "passkey"
 	}
 	w.Header().Set("Content-Type", "application/json")

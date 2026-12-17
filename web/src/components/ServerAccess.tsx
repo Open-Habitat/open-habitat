@@ -89,10 +89,13 @@ const stage = (e: AccessEntry): Exclude<Filter, "all"> =>
   closed(e) ? "withdrawn" : e.state === "joined" ? "joined" : "allowed";
 
 /** The person as one phrase, for a dialog or an action's name. */
-const isLocal = (r: Row) => r.id.startsWith("local:");
+const isLocal = (r: Row) =>
+  r.id.startsWith("local:") || r.id.startsWith("oidc:");
 const who = (r: Row) =>
   isLocal(r)
-    ? r.display_name || r.username || txt.localPerson
+    ? r.display_name ||
+      r.username ||
+      (r.id.startsWith("oidc:") ? txt.organisationPerson : txt.localPerson)
     : r.login_hint
       ? `@${r.login_hint}`
       : txt.githubId(r.id);
@@ -194,6 +197,8 @@ function Reasons({ r }: { r: Row }) {
   const chips: [string, IconName, string, string][] = [];
   if (r.source === "operator")
     chips.push(["server", "server", "server", txt.chipServer]);
+  if (r.source === "oidc")
+    chips.push(["organisation", "user", "individual", txt.organisationPerson]);
   if (r.source === "site_admin")
     chips.push([
       "individual",
@@ -1741,7 +1746,9 @@ export function ServerAccess({
                         r={r}
                         locked={!canWrite}
                         open={open}
-                        addLocked={!view.runtime_admission}
+                        addLocked={
+                          !view.runtime_admission && !r.id.startsWith("oidc:")
+                        }
                         remove={removable(r)}
                         onGrant={onRole && setGranting}
                         onRevoke={onRole && ((x) => onRole(x, false))}

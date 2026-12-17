@@ -551,7 +551,9 @@ export function App() {
     }
   }, [route.pathname]);
   const [profile, setProfile] = useState<AccountProfile>();
-  const [signInProvider, setSignInProvider] = useState<"github" | "local">();
+  const [signInProvider, setSignInProvider] = useState<
+    "github" | "local" | "oidc"
+  >();
   const [profileSkipped, setProfileSkipped] = useState(false);
   const identity = hostSnapshot?.identity.web_identity_id;
   // Whom a page opened without a connection may show the unsent writing of.
@@ -3088,7 +3090,7 @@ export function App() {
     !syntheticDemo &&
     !!profile &&
     !profileSkipped &&
-    signInProvider !== "local" &&
+    signInProvider === "github" &&
     (!profile.name || !profile.email);
   const settingsLayer = !!settingsOver && !profileRequired;
   const placeLayer = !!placeOver && !profileRequired;
@@ -3241,7 +3243,7 @@ export function App() {
     ) : phase === "authenticated" &&
       new URLSearchParams(location.search).has("pi_sign_in") ? (
       <GitHubOnboarding
-        localSignIn={signInProvider === "local"}
+        localSignIn={signInProvider !== "github"}
         preferredName={profile?.name}
         preferredEmail={profile?.email}
         clones={cloneJobs}
@@ -3301,7 +3303,7 @@ export function App() {
     ) : !syntheticDemo &&
       profile &&
       !profileSkipped &&
-      signInProvider !== "local" &&
+      signInProvider === "github" &&
       (!profile.name || !profile.email) ? (
       <AccountProfileOnboarding
         profile={profile}
@@ -3320,7 +3322,7 @@ export function App() {
       settingsView
     ) : phase === "pi_required" ? (
       <GitHubOnboarding
-        localSignIn={signInProvider === "local"}
+        localSignIn={signInProvider !== "github"}
         preferredName={profile?.name}
         preferredEmail={profile?.email}
         clones={cloneJobs}
@@ -3354,7 +3356,7 @@ export function App() {
         failure={landingFailure}
         retry={{ ...landingRetry, attempting: landingAttempting }}
         onSignIn={() => {
-          if (signInProvider === "local") {
+          if (signInProvider !== "github") {
             requireLogin();
             return;
           }
@@ -3480,7 +3482,7 @@ export function App() {
       )
     ) : location.pathname === "/workspaces/new" ? (
       <NewWorkspacePage
-        localSignIn={signInProvider === "local"}
+        localSignIn={signInProvider !== "github"}
         github={githubWarning}
         onReconnect={
           !syntheticDemo && signInProvider === "github"

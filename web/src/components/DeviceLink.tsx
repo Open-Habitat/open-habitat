@@ -208,7 +208,9 @@ export function SessionList({
                 ? txt.viaGitHub
                 : s.method === "passkey"
                   ? txt.viaPasskey
-                  : txt.viaQr}{" "}
+                  : s.method === "oidc"
+                    ? txt.viaOrganisation
+                    : txt.viaQr}{" "}
               {signedInAt(s.created_at)}
             </span>
           </span>
