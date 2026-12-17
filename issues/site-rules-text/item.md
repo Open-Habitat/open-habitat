@@ -30,3 +30,9 @@ Next action: a prototype round (administrator's editor on Säännöt, the person
 - [ ] Prototype round with 2–3 directions and a recommendation.
 - [ ] Direction chosen.
 - [ ] ADR 0050 amended and implementation issue(s) scoped.
+
+## Comments
+
+### 2026-12-17T14:26:32Z · @agent
+
+Prototype round 1: design-system/prototypes/rounds/2026-12-17-sivuston-teksti-ds41mz (built page dist/2026-12-17-sivuston-teksti-ds41mz/offline.html; check-round passes, 176 captures). Directions: Ilmoitus (card on Säännöt; dialog over Habitat; account menu reopens it), Portti (versioned document with change note and a typo-fix option that skips re-acknowledgement; a step before Habitat, first in onboarding; own settings section), Ohjeissa (one layer in the agent's instruction order; non-blocking notice above the composer; shown above the person's own instructions in Tili). Recommendation in NOTES.md: Portti, with Ohjeissa's 'how the agent gets it' preview in the editor. Open for Jari: may acknowledgement block the person; allow a typo fix without re-acknowledgement; is site.json declaration needed now. The reach to Taskfleet workers and terminal pi is still an assumption. Screenshots outside git: /var/tmp/agent-keep/sivuston-teksti-ds41mz.
