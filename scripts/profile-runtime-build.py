@@ -60,7 +60,7 @@ def seal(root, out, profile, owners, components, packages, requires=None):
         records = ''.join(f['sha256'] + ' ' + f['path'] + '\n' for f in files if f['component'] == c['name'])
         c['sha256'] = hashlib.sha256(records.encode()).hexdigest()
     archive = out / (profile + '.tar.gz')
-    with archive.open('wb') as raw, gzip.GzipFile(filename='', fileobj=raw, mode='wb', mtime=0) as gz, tarfile.open(fileobj=gz, mode='w', format=tarfile.GNU_FORMAT) as tar:
+    with archive.open('wb') as raw, gzip.GzipFile(filename='', fileobj=raw, mode='wb', compresslevel=9, mtime=0) as gz, tarfile.open(fileobj=gz, mode='w', format=tarfile.GNU_FORMAT) as tar:
         for f in files:
             info = tar.gettarinfo(str(root / f['path']), arcname=f['path'])
             info.uid = info.gid = info.mtime = 0

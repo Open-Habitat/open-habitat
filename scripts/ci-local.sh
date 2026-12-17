@@ -304,8 +304,25 @@ fi
   iron_build=$(PATH="$tmp/gate-podman:$PATH" ./scripts/iron-build.sh "$(git rev-parse --path-format=absolute --git-common-dir)/oh-iron-build")
   echo "ci-local phase iron-build: $((SECONDS-step))s"; step=$SECONDS
   rm -rf dist;mkdir -p dist/one dist/two
-  ./scripts/package-release.sh --version 0.0.0-test --target linux-amd64 --web-dir web/dist --output dist/one --iron-build "$iron_build"
-  ./scripts/package-release.sh --version 0.0.0-test --target linux-amd64 --web-dir web/dist --output dist/two --iron-build "$iron_build"
+  # Vite hashes need not contain a pair whose order differs between locales.
+  # Include a known pair so the comparison catches a locale-sensitive sort.
+  package_web="$tmp/package-web"
+  cp -a web/dist "$package_web"
+  touch "$package_web/Z-locale-probe.txt" "$package_web/a-locale-probe.txt"
+  probe=$(printf '%s\n' Z-locale-probe.txt a-locale-probe.txt)
+  package_locale=C
+  while IFS= read -r candidate; do
+    if sorted=$(LC_ALL="$candidate" sort <<<"$probe") && [[ $sorted != "$probe" ]]; then
+      package_locale=$candidate; break
+    fi
+  done < <(locale -a)
+  if [[ $package_locale == C ]]; then
+    echo 'skip: no installed locale sorts the package probes differently from C; comparing two C builds instead'
+  else
+    echo "Comparing release archives built under C and $package_locale"
+  fi
+  LC_ALL=C ./scripts/package-release.sh --version 0.0.0-test --target linux-amd64 --web-dir "$package_web" --output dist/one --iron-build "$iron_build"
+  LC_ALL="$package_locale" ./scripts/package-release.sh --version 0.0.0-test --target linux-amd64 --web-dir "$package_web" --output dist/two --iron-build "$iron_build"
   cmp dist/one/open-habitat-0.0.0-test-linux-amd64.tar.gz dist/two/open-habitat-0.0.0-test-linux-amd64.tar.gz
   ./scripts/verify-release.sh --archive dist/one/open-habitat-0.0.0-test-linux-amd64.tar.gz --json
   bash scripts/test-package-socket.sh dist/one/open-habitat-0.0.0-test-linux-amd64.tar.gz

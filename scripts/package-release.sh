@@ -61,7 +61,7 @@ cp "$repo/site/schema.json" "$repo/site/example.json" "$root/site/"
 find "$root" -type d -exec chmod 0755 {} +
 find "$root" -type f -exec chmod 0644 {} +
 chmod 0755 "$root/bin/open-habitat" "$root/bin/runtime-release" "$root/bin/open-habitat-mcp-relay" "$root/bin/iron-proxy"
-( cd "$root"; find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 sha256sum > MANIFEST.sha256 )
+( cd "$root"; find . -type f ! -name MANIFEST.sha256 -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > MANIFEST.sha256 )
 chmod 0644 "$root/MANIFEST.sha256"
 archive="$output/$name.tar.gz"; tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -C "$stage" -cf - "$name" | gzip -n > "$archive"
 (cd "$output"; sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
