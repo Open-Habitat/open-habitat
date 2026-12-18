@@ -44,6 +44,7 @@ for path in SCHEMA_FILES:
 
 checks = {
     "account-preferences.json": "account-preferences.schema.json",
+    "antigravity-waiting.json": "antigravity.schema.json",
     "secrets-status.json": "secrets-status.schema.json",
     "messaging-settings-linking.json": "messaging-settings.schema.json",
     "messaging-settings-available.json": "messaging-settings.schema.json",

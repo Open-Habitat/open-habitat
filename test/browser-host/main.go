@@ -669,6 +669,7 @@ esac
 			ctx, cancel := context.WithCancel(context.Background())
 			c := daemon.ConversationHandlerWithFixtureRuntime(ctx, cfg, trusted, status, home, &core.PiRuntimeConfig{Node: self, Entry: "/synthetic/pi/dist/index.js", Manifest: "/synthetic/pi/package.json"})
 			c.FixtureSetMultiplayerModel("gpt-example")
+			c.FixtureSetAGY(filepath.Join(repoRoot, "test", "fixtures", "fake-acp.py"))
 			subject := cfg.Subject
 			c.FixtureSetLiveLimits(func() ([]byte, error) { return liveFixture.file(subject) })
 			c.FixtureWatchUpgradeNotice(ctx, upgradeFixture.read)
@@ -1171,6 +1172,14 @@ esac
 					err = seedImmediateGoal(filepath.Join(tmp, "alice"))
 				}
 				if err != nil {
+					http.Error(w, "fixture failed", 500)
+					return
+				}
+				w.WriteHeader(204)
+				return
+			case "/fixture/acp-sign-out":
+				dir := filepath.Join(tmp, "alice", ".fake-acp")
+				if err := os.MkdirAll(dir, 0700); err != nil || os.WriteFile(filepath.Join(dir, "signed-out"), nil, 0600) != nil {
 					http.Error(w, "fixture failed", 500)
 					return
 				}

@@ -327,7 +327,7 @@ func holdsPersonsPlace(s *conversation) bool {
 // liveCount is the number of children holding one of the person's places.
 // Caller holds c.mu.
 func (c *ConversationController) liveCount() int {
-	n := 0
+	n := c.acpRunning
 	for _, s := range c.sessions {
 		if liveChild(s) && holdsPersonsPlace(s) {
 			n++

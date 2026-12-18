@@ -48,6 +48,9 @@ export function PermissionQuestion({
   onAnswer,
   onStop,
   stopDisabled,
+  allowLabel,
+  allowDisabled,
+  showArguments,
 }: {
   /** A new question waits a moment before it can be answered, so the second
    * press of a double-click meant for the previous one cannot answer it. */
@@ -58,6 +61,9 @@ export function PermissionQuestion({
   onAnswer: (decision: PermissionDecision) => void;
   onStop?: () => void;
   stopDisabled?: boolean;
+  allowLabel?: string;
+  allowDisabled?: boolean;
+  showArguments?: boolean;
 }) {
   const t = useText(permissionQuestionText);
   const [armed, setArmed] = useState<string>();
@@ -95,8 +101,13 @@ export function PermissionQuestion({
           {permission.action}
         </h2>
         <p className="ah-permission-stake">{permission.consequence}</p>
+        {showArguments && permission.call.arguments ? (
+          <code className="ah-permission-call ah-permission-args" dir="auto">
+            {permission.call.arguments}
+          </code>
+        ) : null}
         <div className="ah-permission-foot">
-          <Technical call={permission.call} />
+          {showArguments ? null : <Technical call={permission.call} />}
           <div className="ah-permission-answer">
             {onStop ? (
               <ControlButton
@@ -125,11 +136,11 @@ export function PermissionQuestion({
               size="page"
               variant="primary"
               data-testid="permission-allow"
-              isDisabled={!ready}
+              isDisabled={!ready || allowDisabled}
               title={available ? undefined : t.unavailable}
               onPress={() => onAnswer("allow")}
             >
-              {t.allow}
+              {allowLabel ?? t.allow}
             </ControlButton>
           </div>
         </div>

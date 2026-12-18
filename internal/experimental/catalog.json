@@ -6,10 +6,19 @@
     { "id": "microsoft-folder-pin", "landed": true },
     { "id": "reply-display-hint", "landed": true },
     { "id": "subscription-usage", "landed": true },
-    { "id": "internal-sharing", "landed": true }
+    { "id": "internal-sharing", "landed": true },
+    { "id": "antigravity-conversations", "landed": true }
   ],
   "fi": {
     "features": {
+      "antigravity-conversations": {
+        "name": "Antigravity-keskustelut",
+        "desc": "Kokeile Googlen Antigravity-agenttia oman työtilasi keskustelussa. Pi säilyy oletuksena.",
+        "where": "Uuden keskustelun mallin valinnassa.",
+        "shows": "Vastaukset, työkalut ja lupapyynnöt. Keskusteluun ei voi kutsua muita.",
+        "needs": "Vain omalla asennuksellasi ja omalla tililläsi. Asenna Antigravityn komentorivityökalu ja kirjaudu sillä, ei Habitatissa. Kokeilun sammuttaminen pysäyttää Antigravity-keskustelut.",
+        "caption": "Antigravity"
+      },
       "subscription-usage": {
         "name": "Tilauksen käyttö",
         "desc": "Katso ennen työn aloittamista, paljonko Claude-tilausta on käytetty.",
@@ -92,6 +101,14 @@
   },
   "en": {
     "features": {
+      "antigravity-conversations": {
+        "name": "Antigravity conversations",
+        "desc": "Try Google's Antigravity agent in a conversation in your workspace. Pi stays the default.",
+        "where": "Where you pick a model for a new conversation.",
+        "shows": "Replies, tools, and permission requests. You can't invite other people to the conversation.",
+        "needs": "Use only on your own installation with your own account. Install the Antigravity CLI and sign in there, not in Habitat. Turning off the experiment stops Antigravity conversations.",
+        "caption": "Antigravity"
+      },
       "subscription-usage": {
         "name": "Subscription usage",
         "desc": "See how much of your Claude subscription you’ve used before starting work.",

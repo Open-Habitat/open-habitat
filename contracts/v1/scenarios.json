@@ -994,5 +994,17 @@
       "a new agent intent after the person's rename returns title_given without changing the name"
     ],
     "fixtures": ["examples/agent-title-set.json"]
+  },
+  {
+    "id": "CT-054",
+    "covers": ["owner-only Antigravity turns", "Antigravity native replay"],
+    "given": ["the owner opted in and the local Antigravity CLI has its own sign-in"],
+    "when": ["the owner starts a turn, answers a native permission request, and reopens the conversation after restart"],
+    "then": [
+      "only the matching owner conversation can answer the pending request, with a one-time decision or refusal",
+      "text and tools arrive before the prompt settles; timeout or EOF during the prompt is interruption, never automatic retry",
+      "the daemon loads the bound native session and replay never creates a live permission request"
+    ],
+    "fixtures": ["examples/antigravity-waiting.json"]
   }
 ]

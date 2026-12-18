@@ -2867,6 +2867,26 @@ const fi = {
       lead: "Lähettää agentille pyynnön keskustella toiveistasi sekä mahdollisen ylläpitäjän ohjeen.",
       know: "Käyttää omaa työtilaasi tai luo paikallisen työtilan. Ei tarvitse GitHubia.",
     },
+    N16: {
+      name: "Agentti",
+      lead: "Valitse, käytätkö uudessa keskustelussa Pi:tä vai Antigravityä.",
+      know: "Valinta koskee vain tätä uutta keskustelua. Pi säilyy oletuksena.",
+    },
+    N17: {
+      name: "Aloita Antigravityllä",
+      lead: "Avaa uuden henkilökohtaisen Antigravity-keskustelun tässä työtilassa.",
+      know: "Viestit eivät lähde ennen kuin lähetät ne itse. Kirjaudu tarvittaessa Antigravityn omalla työkalulla.",
+    },
+    N18: {
+      name: "Malli ja ajattelun taso",
+      lead: "Valitse, miten Antigravity vastaa seuraavaan viestiin.",
+      know: "Tarjolla ovat tämän keskustelun vaihtoehdot. Voit vaihtaa niitä vuorojen välissä.",
+    },
+    N19: {
+      name: "Avaa historia uudelleen",
+      lead: "Lukee keskustelun uudelleen Antigravitystä.",
+      know: "Ei lähetä viestejä eikä käynnistä keskeytynyttä vuoroa uudelleen.",
+    },
     N13: {
       name: "Luo työtila",
       lead: "Luo tyhjän kansion, alustaa sen Git-repoksi ja lisää sen työtiloihin.",
@@ -5761,6 +5781,26 @@ export const explainModeText = catalog(
         name: "Start the conversation",
         lead: "Sends the agent a request to discuss your preferences, including any administrator guidance.",
         know: "Uses your workspace or creates a local one. GitHub is not needed.",
+      },
+      N16: {
+        name: "Agent",
+        lead: "Choose Pi or Antigravity for the new conversation.",
+        know: "This choice applies only to the new conversation. Pi stays the default.",
+      },
+      N17: {
+        name: "Start with Antigravity",
+        lead: "Opens a new personal Antigravity conversation in this workspace.",
+        know: "No message goes out until you send one. If you need to sign in, use Antigravity's own tool.",
+      },
+      N18: {
+        name: "Model and thinking level",
+        lead: "Choose how Antigravity will answer the next message.",
+        know: "These are the choices available in this conversation. You can change them between turns.",
+      },
+      N19: {
+        name: "Reload history",
+        lead: "Reads the conversation again from Antigravity.",
+        know: "Doesn't send any messages or restart an interrupted turn.",
       },
       N13: {
         name: "Create workspace",

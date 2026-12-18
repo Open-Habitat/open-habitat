@@ -14,6 +14,7 @@ const features = [
   "reply-display-hint",
   "subscription-usage",
   "internal-sharing",
+  "antigravity-conversations",
 ];
 const retired = [
   "iprally-connect",

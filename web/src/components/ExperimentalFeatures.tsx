@@ -49,7 +49,8 @@ function Picture({ id, on }: { id: string; on: boolean }) {
     id === "workspace-header-c2a" ||
     id === "reply-display-hint" ||
     id === "subscription-usage" ||
-    id === "internal-sharing"
+    id === "internal-sharing" ||
+    id === "antigravity-conversations"
   )
     body = (
       <>

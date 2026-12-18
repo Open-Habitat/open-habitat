@@ -757,6 +757,10 @@ func soundReply(s *soundPreferences) map[string]any {
 }
 
 func AccountPreferencesHandler(cfg transport.Config, trusted func(*http.Request) bool) http.Handler {
+	return accountPreferencesHandler(cfg, trusted, nil)
+}
+
+func accountPreferencesHandler(cfg transport.Config, trusted func(*http.Request) bool, onWrite func()) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !historyAuthorized(cfg, trusted, r) {
 			snapshotError(w, 403, "cross_user_denied")
@@ -786,6 +790,9 @@ func AccountPreferencesHandler(cfg transport.Config, trusted func(*http.Request)
 		if err != nil {
 			snapshotError(w, 503, "preferences_unavailable")
 			return
+		}
+		if put && onWrite != nil {
+			onWrite()
 		}
 		language := value.Language
 		if language == "" {

@@ -1,0 +1,241 @@
+//go:build linux
+
+package daemon
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"sync"
+	"syscall"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+// ACP v1 (schema 1.32.0 subset), newline-delimited JSON-RPC over stdio. Keep the reader independent
+// of writes: an agent may request permission and continue sending updates.
+const acpVersion = 1
+const acpFrameLimit = 8 << 20
+
+var errACPEnded = errors.New("ACP stream ended")
+
+type acpFault struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+func (e *acpFault) Error() string { return "ACP request refused" }
+
+type acpFrame struct {
+	Version string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method,omitempty"`
+	Params  json.RawMessage `json:"params,omitempty"`
+	Result  json.RawMessage `json:"result,omitempty"`
+	Error   *acpFault       `json:"error,omitempty"`
+}
+
+type acpPeer struct {
+	cmd          *exec.Cmd
+	in, out      *os.File
+	writes       chan []byte
+	done, reaped chan struct{}
+	once         sync.Once
+	processMu    sync.Mutex // PID remains reserved until Wait under this lock
+	waited       bool
+	mu           sync.Mutex
+	next         uint64
+	pending      map[string]func(acpFrame)
+}
+
+func launchACP(binary, home, username, cwd string, ws *os.File) (*acpPeer, error) {
+	if !filepath.IsAbs(binary) || filepath.Clean(binary) != binary {
+		return nil, os.ErrNotExist
+	}
+	cmd := exec.Command(binary, "acp")
+	cmd.Dir = fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), ws.Fd())
+	// No provider keys, Habitat routing, SSH agent, or interactive terminal.
+	// The native runtime reads its own sign-in state from this person's profile.
+	cmd.Env = []string{"HOME=" + home, "USER=" + username, "LOGNAME=" + username, "PWD=" + cwd, "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8"}
+	// Linux desktop Secret Service is per UID. Use only its conventional
+	// per-user bus, not an address inherited from an interactive shell.
+	dir := fmt.Sprintf("/run/user/%d", os.Geteuid())
+	if st, err := os.Lstat(filepath.Join(dir, "bus")); err == nil && st.Mode()&os.ModeSocket != 0 && st.Sys().(*syscall.Stat_t).Uid == uint32(os.Geteuid()) {
+		cmd.Env = append(cmd.Env, "XDG_RUNTIME_DIR="+dir, "DBUS_SESSION_BUS_ADDRESS=unix:path="+dir+"/bus")
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL, Setpgid: true}
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	defer outW.Close()
+	inR, inW, err := os.Pipe()
+	if err != nil {
+		outR.Close()
+		return nil, err
+	}
+	defer inR.Close()
+	cmd.Stdout, cmd.Stdin = outW, inR
+	if err = cmd.Start(); err != nil {
+		outR.Close()
+		inW.Close()
+		return nil, err
+	}
+	p := &acpPeer{cmd: cmd, in: inW, out: outR, writes: make(chan []byte, 8), done: make(chan struct{}), reaped: make(chan struct{}), pending: make(map[string]func(acpFrame))}
+	go p.wait()
+	go p.write()
+	return p, nil
+}
+
+func (p *acpPeer) wait() {
+	// Observe exit without reaping first. Kill residual processes in the
+	// original group while the leader's PID still cannot be reused.
+	for unix.Waitid(unix.P_PID, p.cmd.Process.Pid, nil, unix.WEXITED|unix.WNOWAIT, nil) == unix.EINTR {
+	}
+	p.processMu.Lock()
+	_ = unix.Kill(-p.cmd.Process.Pid, unix.SIGKILL)
+	_ = p.cmd.Wait()
+	p.waited = true
+	p.processMu.Unlock()
+	// Drain final complete frames, but don't wait for an escaped descendant.
+	_ = p.out.SetReadDeadline(time.Now().Add(250 * time.Millisecond))
+	close(p.reaped)
+}
+
+func (p *acpPeer) stop() {
+	p.once.Do(func() {
+		close(p.done)
+		_ = p.in.Close()
+		_ = p.out.Close()
+		p.processMu.Lock()
+		if !p.waited {
+			_ = unix.Kill(-p.cmd.Process.Pid, unix.SIGKILL)
+		}
+		p.processMu.Unlock()
+	})
+}
+
+func (p *acpPeer) write() {
+	for {
+		select {
+		case <-p.done:
+			return
+		case data := <-p.writes:
+			_ = p.in.SetWriteDeadline(time.Now().Add(10 * time.Second))
+			if _, err := p.in.Write(data); err != nil {
+				p.stop()
+				return
+			}
+		}
+	}
+}
+
+func (p *acpPeer) emit(v any) bool {
+	data, err := json.Marshal(v)
+	if err != nil || len(data) >= acpFrameLimit {
+		return false
+	}
+	select {
+	case <-p.done:
+		return false
+	default:
+	}
+	select {
+	case p.writes <- append(data, '\n'):
+		return true
+	default:
+		return false
+	}
+}
+
+func (p *acpPeer) request(method string, params any, handle func(acpFrame)) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.next++
+	id := strconv.FormatUint(p.next, 10)
+	frame := map[string]any{"jsonrpc": "2.0", "id": p.next, "method": method, "params": params}
+	if !p.emit(frame) {
+		return false
+	}
+	p.pending[id] = handle
+	return true
+}
+
+// Apply a successful response on the reader before the next notification.
+// A config response followed by config_option_update must not win over it.
+func (p *acpPeer) call(ctx context.Context, method string, params any, deliver func(json.RawMessage) error) error {
+	reply := make(chan error, 1)
+	if !p.request(method, params, func(v acpFrame) {
+		switch {
+		case ctx.Err() != nil:
+			reply <- ctx.Err()
+		case v.Error != nil:
+			reply <- v.Error
+		case len(v.Result) == 0:
+			reply <- errACPEnded
+		default:
+			reply <- deliver(v.Result)
+		}
+	}) {
+		return errACPEnded
+	}
+	var err error
+	select {
+	case got := <-reply:
+		return got
+	case <-ctx.Done():
+		err = ctx.Err()
+	case <-p.done:
+		err = errACPEnded
+	}
+	select {
+	case got := <-reply:
+		return got
+	default:
+		return err
+	}
+}
+
+func (p *acpPeer) read(incoming func(acpFrame)) {
+	defer p.stop()
+	reader := bufio.NewReaderSize(p.out, 32<<10)
+	for {
+		var data []byte
+		for {
+			part, err := reader.ReadSlice('\n')
+			if len(data)+len(part) > acpFrameLimit || err != nil && err != bufio.ErrBufferFull {
+				return
+			}
+			data = append(data, part...)
+			if err == nil {
+				break
+			}
+		}
+		var v acpFrame
+		if json.Unmarshal(data, &v) != nil || v.Version != "2.0" {
+			return
+		}
+		if v.Method != "" {
+			incoming(v)
+			continue
+		}
+		p.mu.Lock()
+		cb := p.pending[string(v.ID)]
+		delete(p.pending, string(v.ID))
+		p.mu.Unlock()
+		if cb != nil {
+			cb(v)
+		}
+	}
+}
+
+func (p *acpPeer) cancelled(id json.RawMessage) bool {
+	return p.emit(map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{"outcome": map[string]string{"outcome": "cancelled"}}})
+}

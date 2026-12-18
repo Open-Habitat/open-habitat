@@ -545,6 +545,8 @@ export function Composer({
   selectedWorkingMode,
   sendState,
   sendWhenReady = false,
+  allowQueue = true,
+  attachmentAccept,
   suppressAvailabilityReason = false,
   refusalSubject,
   queue,
@@ -592,6 +594,10 @@ export function Composer({
    * until it can. The send goes to it although `availability` is not
    * enabled; without this, a blocked send is refused with its reason. */
   sendWhenReady?: boolean;
+  /** Single-turn runtimes can stop a turn, but cannot steer or queue one. */
+  allowQueue?: boolean;
+  /** Browser file-picker filter. null hides uploads; the host checks bytes. */
+  attachmentAccept?: string | null;
   suppressAvailabilityReason?: boolean;
   refusalSubject?: string;
   /** Pi's queue while it works: shown as a card above the field. */
@@ -762,7 +768,9 @@ export function Composer({
   // An attachment goes into the draft, so it can be added whenever a message
   // could be kept; a paperclip disabled while the view opens would also drop
   // the focus of a person using it.
-  const attachable = availability.state === "enabled" || sendWhenReady;
+  const attachable =
+    attachmentAccept !== null &&
+    (availability.state === "enabled" || sendWhenReady);
   const addFiles = useCallback(
     async (files: File[], focus: boolean, keep: RefusedAttachment[] = []) => {
       if (!files.length || !csrf || !attachable) return;
@@ -961,6 +969,7 @@ export function Composer({
     open,
   );
   const working = activity === "working";
+  const canQueue = working && allowQueue;
   // A goal chip makes the draft a skill call; its text is never a command.
   const shellOn = !!shell && !goal && isShell(value);
   const running = shell?.running;
@@ -1449,7 +1458,7 @@ export function Composer({
       }
     }
     if (recalledText !== undefined) setText(recalledText);
-    if (working) {
+    if (canQueue) {
       const mode = otherWay ? other(selectedWorkingMode) : selectedWorkingMode;
       if (mode === "steer") onSteer(text);
       else onFollowUp(text);
@@ -1457,14 +1466,14 @@ export function Composer({
   };
   const sendLabel = shellOn
     ? t.run
-    : working
+    : canQueue
       ? MODE[selectedWorkingMode].label
       : t.send;
   const sendTip = shellOn
     ? running
       ? t.stillRunning
       : t.runIn(shell?.workspaceLabel ?? "")
-    : working
+    : canQueue
       ? t.workingTip(
           MODE[selectedWorkingMode].label,
           MODE[selectedWorkingMode].long,
@@ -1570,7 +1579,7 @@ export function Composer({
     if (e.key !== "Enter" || e.shiftKey) return;
     e.preventDefault();
     // As in Pi's TUI: Enter sends the chosen way, Alt+Enter once the other way.
-    send(e.altKey && working && !shellOn);
+    send(e.altKey && canQueue && !shellOn);
   };
   const listKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!open || e.nativeEvent.isComposing) return;
@@ -1893,13 +1902,13 @@ export function Composer({
   const busy = working || !!running;
   const placeholder = shellOn
     ? ""
-    : !working
+    : !canQueue
       ? (idlePlaceholder ?? t.idlePlaceholder)
       : `${selectedWorkingMode === "steer" ? t.steerPlaceholder : t.followUpPlaceholder}… · ${ALT}+Enter: ${MODE[other(selectedWorkingMode)].label.toLowerCase()}`;
 
   const rowAids = (
     <>
-      {csrf ? (
+      {csrf && attachmentAccept !== null ? (
         <span
           className="ah-crow-attach"
           // The paperclip takes the focus as it is pressed; whether the
@@ -1934,7 +1943,7 @@ export function Composer({
     <div className="ah-composer-model">{modelPicker}</div>
   ) : null;
   const rowChip =
-    working && !shellOn ? (
+    canQueue && !shellOn ? (
       <button
         data-testid="composer-mode"
         data-mode={selectedWorkingMode}
@@ -2123,6 +2132,7 @@ export function Composer({
           <input
             ref={picker}
             type="file"
+            accept={attachmentAccept ?? undefined}
             multiple
             hidden
             onChange={(event) => {

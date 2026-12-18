@@ -49,8 +49,12 @@ type ConversationController struct {
 	presence       map[string]map[string]*presenceEntry
 	presenceTimers map[string]*time.Timer
 
-	mu       sync.Mutex
-	sessions map[string]*conversation
+	mu           sync.Mutex
+	sessions     map[string]*conversation
+	acpSessions  map[string]*acpSession // owner-only; never published as Pi IDs
+	acpRunning   int                    // live-child places held until reap, under mu
+	acpCatalogMu sync.Mutex             // orders native-address binding writes
+	fixtureAGY   string                 // synthetic host's inert ACP executable
 	// titleWork counts histories being named without a handle, by
 	// conversation, for the work census (work_census_linux.go).
 	titleWork map[string]int
@@ -483,7 +487,17 @@ func (c *ConversationController) shutdown() {
 		c.uncertainPrompt(s)
 		list = append(list, s)
 	}
+	acp := make([]*acpSession, 0, c.acpRunning)
+	for _, s := range c.acpSessions {
+		acp = append(acp, s)
+	}
 	c.mu.Unlock()
+	for _, s := range acp {
+		s.peer.stop()
+	}
+	for _, s := range acp {
+		<-s.released
+	}
 	for _, s := range list {
 		_ = s.rpc.close()
 		_ = s.owner.release()
@@ -569,6 +583,14 @@ func (c *ConversationController) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	}
 	if (r.URL.RawQuery != "" && !(r.Method == http.MethodGet && ((strings.HasSuffix(r.URL.Path, "/receipt") && len(r.URL.Query()) == 1 && len(r.URL.Query()["command_id"]) == 1 && sessionIDPattern.MatchString(r.URL.Query().Get("command_id"))) || (strings.HasSuffix(r.URL.Path, "/status") && len(r.URL.Query()) == 1 && r.URL.Query().Get("continuation") == "true" && len(r.URL.Query()["continuation"]) == 1) || (strings.HasSuffix(r.URL.Path, "/rewind") && rewindQuery(r.URL.Query()))))) || r.URL.EscapedPath() != r.URL.Path || r.RequestURI != r.URL.RequestURI() {
 		snapshotError(w, 400, "invalid_request")
+		return
+	}
+	if r.URL.Path == acpPath || strings.HasPrefix(r.URL.Path, acpPath+"/") {
+		if r.URL.RawQuery != "" {
+			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		c.antigravity(w, r)
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/conversations")

@@ -61,6 +61,7 @@ import { AdaptiveRailPlaces } from "./AdaptiveRailPlaces";
 import { AdminConfirmation } from "./AdminConfirmation";
 import { AgentResourcesPage } from "./AgentResourcesPage";
 import { AISignInProvider } from "./AISignIn";
+import { AntigravityConversation } from "./AntigravityConversation";
 import {
   chooseQuietSort,
   chooseQuietWorkspace,
@@ -73,6 +74,7 @@ import {
 } from "./accountPreferences";
 import { useActiveDeviceReports } from "./activeDevice";
 import { agentTitle } from "./agentTitle";
+import { acpFeature, acpHref, acpRoute } from "./antigravity";
 import { useAttentionSound } from "./attentionSound";
 import { BrowserConversation } from "./BrowserConversation";
 import type { LeaveSave } from "./BrowserDocument";
@@ -2206,6 +2208,28 @@ export function App() {
       });
     return () => controller.abort();
   }, [identity, phase, defaultRefresh, defaultStart]);
+  const antigravityEnabled =
+    !syntheticDemo && !!confirmedPreferences.experimental[acpFeature];
+  const canChooseACP = (workspaceId: string) =>
+    antigravityEnabled &&
+    !!csrf &&
+    phase === "authenticated" &&
+    snapshot?.write_state !== "read_only" &&
+    workspaces.some(
+      (w) =>
+        w.workspace_id === workspaceId &&
+        w.visibility !== "hidden" &&
+        w.mutation_state === "allowed" &&
+        w.facts.some(
+          (f) => f.source === "filesystem" && f.state === "confirmed",
+        ),
+    );
+  const interactiveCreateReason = (workspaceId: string) =>
+    canChooseACP(workspaceId) ? "" : createReason(workspaceId);
+  const startInteractive = (workspaceId: string) => {
+    if (canChooseACP(workspaceId)) setNewChoiceWorkspace(workspaceId);
+    else startFromHome(workspaceId);
+  };
   const createBlock = (workspaceId: string) => {
     if (
       !csrf ||
@@ -2830,6 +2854,10 @@ export function App() {
         }
         identity={identity}
         startReason={createReason(ws.workspace_id)}
+        onNewInteractive={
+          canChooseACP(ws.workspace_id) ? startInteractive : undefined
+        }
+        antigravity={antigravityEnabled && phase === "authenticated"}
         startCatalogUnavailable={
           createBlock(ws.workspace_id) === "modelsUnconfirmed"
         }
@@ -3546,6 +3574,25 @@ export function App() {
               const route =
                 new URLSearchParams(location.search).get("conversation") ?? "";
               const ws = selected.workspace_id;
+              const acpID = acpRoute.exec(route)?.[1];
+              if (acpID)
+                return antigravityEnabled ? (
+                  <AntigravityConversation
+                    key={`${identity}:${ws}:${acpID}`}
+                    id={acpID}
+                    workspace={ws}
+                    workspaceName={selected.display_name ?? selected.name}
+                    identity={identity}
+                    csrf={
+                      phase === "authenticated" &&
+                      snapshot?.write_state !== "read_only"
+                        ? csrf
+                        : undefined
+                    }
+                  />
+                ) : (
+                  workspacePage(selected)
+                );
               const creationRoute = ["new", "new-worktree"].includes(route);
               const uncertainCreation = sessionStorage.getItem(
                 `nah:${identity}:uncertain:${ws}`,
@@ -3910,7 +3957,7 @@ export function App() {
           conversations={returnConversations.filter((c) =>
             visible.some((w) => w.workspace_id === c.workspaceId),
           )}
-          newReason={createReason}
+          newReason={interactiveCreateReason}
           store={conversationStore}
           archiveReason={cardArchiveReason}
           onArchive={archiveFromCard}
@@ -3918,7 +3965,7 @@ export function App() {
             phase === "authenticated" &&
             csrf &&
             snapshot?.write_state !== "read_only"
-              ? startFromHome
+              ? startInteractive
               : undefined
           }
           onCreate={
@@ -4238,12 +4285,12 @@ export function App() {
                             filter={filter}
                             railState={railState}
                             selectedId={selectedId}
-                            newReason={createReason}
+                            newReason={interactiveCreateReason}
                             onNewConversation={
                               csrf &&
                               phase === "authenticated" &&
                               snapshot.write_state !== "read_only"
-                                ? startFromHome
+                                ? startInteractive
                                 : undefined
                             }
                             onCreateWorkspace={
@@ -4321,6 +4368,29 @@ export function App() {
                           key={`${identity}:${newChoiceWorkspace}`}
                           csrf={csrf}
                           onClose={() => setNewChoiceWorkspace(undefined)}
+                          canStartDefault={
+                            canChooseACP(newChoiceWorkspace) &&
+                            !createReason(newChoiceWorkspace) &&
+                            (!defaultStart?.blocked ||
+                              !!confirmedPreferences.workspaceModels[
+                                newChoiceWorkspace
+                              ])
+                          }
+                          antigravity={
+                            canChooseACP(newChoiceWorkspace)
+                              ? {
+                                  workspace: newChoiceWorkspace,
+                                  onOpened: (session) => {
+                                    if (currentIdentity.current !== identity)
+                                      return;
+                                    setNewChoiceWorkspace(undefined);
+                                    navigate(
+                                      acpHref(session.workspace_id, session.id),
+                                    );
+                                  },
+                                }
+                              : undefined
+                          }
                           onCreate={(choice) =>
                             startFromHome(newChoiceWorkspace, choice)
                           }

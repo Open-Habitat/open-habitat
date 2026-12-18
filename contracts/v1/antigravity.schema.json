@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/antigravity.schema.json",
+  "title": "Owner-only Antigravity conversations",
+  "$comment": "The owner routes under /api/v1/conversations/antigravity list, create and reopen bindings, accept one prompt at a time, and send self-contained SSE data frames. A successful prompt write admits the turn; only the runtime's terminal response can settle it. Native session IDs and permission option IDs never cross this boundary.",
+  "oneOf": [
+    { "$ref": "#/$defs/list" }, { "$ref": "#/$defs/opened" }, { "$ref": "#/$defs/view" },
+    { "$ref": "#/$defs/workspace" }, { "$ref": "#/$defs/prompt" },
+    { "$ref": "#/$defs/permissionReply" }, { "$ref": "#/$defs/config" },
+    { "$ref": "#/$defs/cancel" }, { "$ref": "#/$defs/accepted" }
+  ],
+  "$defs": {
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" },
+    "workspaceId": { "type": "string", "pattern": "^ws_[A-Za-z0-9_-]{8,64}$" },
+    "opaque": { "type": "string", "minLength": 1, "maxLength": 512 },
+    "workspace": {
+      "type": "object", "additionalProperties": false, "required": ["workspace_id"],
+      "properties": { "workspace_id": { "$ref": "#/$defs/workspaceId" } }
+    },
+    "listing": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "workspace_id", "created_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" }, "workspace_id": { "$ref": "#/$defs/workspaceId" },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "list": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "sessions"],
+      "properties": { "schema_version": { "const": 1 }, "sessions": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/listing" } } }
+    },
+    "opened": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "session"],
+      "properties": { "schema_version": { "const": 1 }, "session": { "$ref": "#/$defs/listing" } }
+    },
+    "prompt": {
+      "type": "object", "additionalProperties": false, "required": ["command_id", "message"],
+      "properties": { "command_id": { "$ref": "#/$defs/uuid" }, "message": { "type": "string", "minLength": 1, "maxLength": 8192 } }
+    },
+    "config": {
+      "type": "object", "additionalProperties": false, "required": ["id", "value"],
+      "properties": { "id": { "$ref": "#/$defs/opaque" }, "value": { "$ref": "#/$defs/opaque" } }
+    },
+    "permissionReply": {
+      "type": "object", "additionalProperties": false, "required": ["token", "decision"],
+      "properties": { "token": { "$ref": "#/$defs/uuid" }, "decision": { "enum": ["allow", "deny"] } }
+    },
+    "cancel": {
+      "type": "object", "additionalProperties": false, "required": ["turn"],
+      "properties": { "turn": { "$ref": "#/$defs/uuid" } }
+    },
+    "accepted": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version"],
+      "properties": { "schema_version": { "const": 1 } }
+    },
+    "block": {
+      "type": "object", "additionalProperties": false, "required": ["key", "kind"],
+      "properties": {
+        "key": { "type": "integer", "minimum": 1 }, "kind": { "enum": ["user", "assistant", "thinking", "tool"] },
+        "text": { "type": "string", "maxLength": 65536 }, "detail": { "type": "string", "maxLength": 8192 },
+        "title": { "type": "string", "maxLength": 512 }, "status": { "enum": ["pending", "in_progress", "completed", "failed"] }
+      }
+    },
+    "setting": {
+      "type": "object", "additionalProperties": false, "required": ["id", "category", "current", "options"],
+      "properties": {
+        "id": { "$ref": "#/$defs/opaque" }, "category": { "enum": ["model", "thought_level"] },
+        "current": { "$ref": "#/$defs/opaque" },
+        "options": {
+          "type": "array", "minItems": 1, "maxItems": 64,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "value"],
+            "properties": { "name": { "$ref": "#/$defs/opaque" }, "value": { "$ref": "#/$defs/opaque" } }
+          }
+        }
+      }
+    },
+    "permission": {
+      "type": "object", "additionalProperties": false, "required": ["token", "title", "detail", "allow"],
+      "properties": {
+        "token": { "$ref": "#/$defs/uuid" }, "title": { "type": "string", "maxLength": 512 },
+        "detail": { "type": "string", "maxLength": 8192 }, "allow": { "type": "boolean" }
+      }
+    },
+    "view": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "state", "blocks", "settings", "truncated", "images", "text_files"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "state": { "enum": ["loading", "idle", "working", "waiting", "cancelling", "configuring", "interrupted", "closed"] },
+        "problem": { "type": "string", "pattern": "^acp_[a-z_]+$", "maxLength": 64 },
+        "turn": { "$ref": "#/$defs/uuid" },
+        "blocks": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/block" } },
+        "settings": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/setting" } },
+        "permission": { "$ref": "#/$defs/permission" },
+        "truncated": { "type": "boolean" }, "images": { "type": "boolean" }, "text_files": { "type": "boolean" }
+      }
+    }
+  }
+}

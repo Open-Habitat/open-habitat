@@ -1,0 +1,47 @@
+.ah-acp-header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--ah-s2) var(--ah-s4);
+}
+.ah-acp-header [role="status"],
+.ah-acp-settings {
+  font-size: var(--ah-size-meta);
+}
+.ah-acp-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2);
+}
+.ah-acp-settings label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s1);
+}
+.ah-acp-settings select,
+.ah-acp-runtime select {
+  color: var(--ah-ink);
+  max-width: min(36vw, 14rem);
+  font: inherit;
+}
+.ah-acp-notice {
+  margin: 0;
+  padding: var(--ah-s2) 0;
+  overflow-wrap: anywhere;
+}
+[data-view="antigravity"] .ah-disclosure-panel pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[data-view="antigravity"] .ah-permission-args {
+  display: block;
+  max-height: 28vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ah-acp-runtime {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s3);
+}

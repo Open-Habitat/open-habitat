@@ -1074,6 +1074,10 @@ export const parts: Record<CardId, Part> = {
     kind: "once",
     sel: '[data-testid="clone-job"] [data-testid="retry"], [data-testid="restart-clone"]',
   },
+  N16: { kind: "input", sel: '[data-testid="acp-runtime"]' },
+  N17: { kind: "once", sel: '[data-explain="acp-start"]' },
+  N18: { kind: "input", sel: '[data-testid^="acp-choice-"]' },
+  N19: { kind: "panel", sel: '[data-testid="acp-reload"]' },
   UA01: { kind: "panel", sel: ".sa-row-head", opens: true },
   UA02: { kind: "once", sel: ".sa-remove", opens: true },
   PK01: {
@@ -1261,6 +1265,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "N13",
   "N15",
   "NP02",
+  "N17",
   "MP04",
   "MP05",
   "MP06",

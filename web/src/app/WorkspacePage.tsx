@@ -29,6 +29,7 @@ import { type IconFrom, WorkspaceStrip } from "../components/WorkspaceStrip";
 import type { OwnerConversation } from "../components/WorktreeAttention";
 import { liveText } from "../i18n";
 import { workspacePageText } from "../text/workspacePage";
+import { ACPConversationList } from "./AntigravityConversation";
 import {
   chooseWorkspaceSound,
   useExperimentalFeature,
@@ -135,6 +136,8 @@ export function WorkspacePage({
   onArchive,
   archiveReason,
   onNewChoice,
+  onNewInteractive,
+  antigravity,
   startReason,
   startCatalogUnavailable,
   onRecheckCreation,
@@ -168,6 +171,8 @@ export function WorkspacePage({
   onArchive?: (id: string) => Promise<boolean>;
   archiveReason?: (conversation: HomeConversation) => string;
   onNewChoice?: (id: string, choice: Choice) => void;
+  onNewInteractive?: (id: string) => void;
+  antigravity?: boolean;
   startReason?: string;
   startCatalogUnavailable?: boolean;
   onRecheckCreation?: () => void;
@@ -360,7 +365,7 @@ export function WorkspacePage({
     <WorkspaceActions
       page
       workspace={workspace}
-      onNew={onNew}
+      onNew={onNewInteractive ?? onNew}
       onNewWorktree={onNewWorktree}
       startModel={{
         model: startChoice.model,
@@ -378,7 +383,7 @@ export function WorkspacePage({
           />
         ) : null
       }
-      newReason={startReason}
+      newReason={onNewInteractive ? undefined : startReason}
       onHide={onVisibility ? () => archive(!hidden) : undefined}
       settingsAvailable={!!csrf && workspace.mutation_state === "allowed"}
       deleteRef={deleteButton}
@@ -659,6 +664,12 @@ export function WorkspacePage({
           <p data-testid="workspace-conversations-empty">{txt.empty}</p>
         )}
       </section>
+      {antigravity ? (
+        <ACPConversationList
+          key={identity}
+          workspace={workspace.workspace_id}
+        />
+      ) : null}
       <details className="ah-workspace-done">
         <summary>{txt.done(done.length)}</summary>
         <ul>

@@ -19,6 +19,10 @@ var reloadPath = regexp.MustCompile(`^/api/v1/conversations/[0-9a-fA-F-]{36}/rel
 
 func (a *Auth) conversation(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.EscapedPath()
+	if path == antigravityBase || strings.HasPrefix(path, antigravityBase+"/") {
+		a.antigravityConversation(w, r, path)
+		return
+	}
 	if strings.Contains(path, "/processes") {
 		a.processConversation(w, r)
 		return
@@ -75,6 +79,37 @@ func (a *Auth) conversation(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength > proxyRequestLimit {
 		safe(w, 400, "invalid_request")
 		return
+	}
+	a.proxy(w, r, s, stream)
+}
+
+const antigravityBase = conversationBase + "/antigravity"
+
+var antigravityPath = regexp.MustCompile(`^/api/v1/conversations/antigravity(?:/([0-9a-fA-F-]{36})/(open|updates|prompt|permission|cancel|config))?$`)
+
+func (a *Auth) antigravityConversation(w http.ResponseWriter, r *http.Request, path string) {
+	m := antigravityPath.FindStringSubmatch(path)
+	if m == nil || !a.exact(r, path) || r.ContentLength < 0 || r.ContentLength > proxyRequestLimit || len(r.TransferEncoding) != 0 {
+		safe(w, 400, "invalid_request")
+		return
+	}
+	stream := m[2] == "updates"
+	get := r.Method == http.MethodGet && r.ContentLength == 0 && (m[1] == "" || stream)
+	post := r.Method == http.MethodPost && !stream
+	if (!get && !post) || m[1] != "" && !conversationUUID.MatchString(m[1]) {
+		safe(w, 400, "invalid_request")
+		return
+	}
+	s, ok := a.authenticated(r)
+	if !ok {
+		safe(w, 401, "authentication_required")
+		return
+	}
+	if post {
+		if denied := a.authorizeWrite(r, s); denied != "" {
+			safe(w, 403, denied)
+			return
+		}
 	}
 	a.proxy(w, r, s, stream)
 }

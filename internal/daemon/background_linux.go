@@ -53,7 +53,7 @@ func holdsBackgroundSlot(s *conversation) bool {
 // exceed N by one after they took over a background Pi; the reserved place
 // then waits, so the total never passes N+1. Caller holds c.mu.
 func (c *ConversationController) backgroundSlotFree() bool {
-	total := 0
+	total := c.acpRunning
 	for _, s := range c.sessions {
 		if holdsBackgroundSlot(s) {
 			return false
