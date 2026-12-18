@@ -1,3 +1,90 @@
+# Codex, OpenCode Go and Antigravity slices
+
+The existing **Subscription usage** experiment now shows all four providers in
+**Settings › Usage** and in the account menu. A full window or a projected
+run-out takes precedence over calm readings. The whole run-out arc is amber;
+the elapsed-time hairline keeps its muted colour. Failed reads settle separately
+from successful ones and are not displayed as 0%. No new route, schema, socket,
+unit, runtime artifact or Habitat credential store.
+
+| Provider | Read path | Limit of this slice |
+| --- | --- | --- |
+| Codex | [Codex App Server](https://learn.chatgpt.com/docs/app-server), stdio `account/rateLimits/read` after `account/read` confirms native ChatGPT sign-in | Uses the daemon account's default native Codex login, not Pi's separate ChatGPT login. Reads quota buckets, not credits, spend, token activity or guessed per-model mappings. |
+| OpenCode Go | [Go Usage](https://opencode.ai/docs/console/go#usage), GET `/inference/go/v1/usage` | Uses the person's literal OpenCode Go key saved natively by Pi `/login` (`opencode-go`); no ambient/site key, shell key command, OpenCode OAuth import or new key storage. The billing-month start is not reported, so that meter has no pace estimate. |
+| Antigravity | [Antigravity CLI usage](https://antigravity.google/docs/cli/commands/usage/), `agy usage --json` (1.5.22 or later) | Reads percentage buckets for named 5-hour and weekly groups, not counts, per-model placeholders or Gemini API key usage. No invented reset for an unstarted window. The structured report shape still needs checking with a live subscription. |
+
+## Decisions for later review
+
+- Fresh observations only for the three new probes. Codex and Antigravity own
+  their login lifecycle; Habitat does not inspect their credentials to decide
+  whether it may show old figures. Claude keeps its credential-bound fallback.
+- Probe only from the existing usage view lifecycle (no background polling or
+  model turn). Child processes run as the mapped person outside the workspace
+  with bounded output and time; provider reads run concurrently so an unavailable
+  provider does not prevent the others from reporting. Replies contain only
+  meter facts and state, never native errors, account IDs or credentials.
+- Keep both CLI installations optional. This change needs no installation-side unit or
+  product packaging change. For the live trial, the installation side must make native `codex`
+  and `agy` available to the actual pilot account if not already present (the
+  pilot's `~/.local/bin` or system install); use fleet-managed tooling for a
+  persistent install. OpenCode Go needs no separate `opencode` binary.
+
+## Live trial for the conductor
+
+1. Use a disposable test-server account that has its **own** provider sign-ins.
+   Check the chosen binaries work as that account before the browser check.
+   Sign in natively to ChatGPT in `codex` and to a personal Google account in
+   `agy`; use Pi `/login` for the subscriber's OpenCode Go key. Do not copy
+   credentials, real provider responses or live screenshots into the issue.
+2. With the experiment off, verify the Usage entry is absent. Switch it on,
+   open Usage from the desktop account menu and the phone sheet, and compare
+   percentages, provider groups, and reset times with Codex `/status`, the Go
+   Console (or OpenCode `/usage` for the same key's subscription), and `agy usage`.
+   Antigravity reports *remaining*; Habitat displays *used*.
+3. Refresh after changing a native sign-in or removing a key. Verify only that
+   provider changes state, old figures do not reappear, no model turn starts,
+   and a second signed-in Habitat user does not see the first user's figures.
+   No need to consume quota deliberately: the synthetic browser spec exercises
+   amber, calm and full states and compares the hairline across changes.
+
+## Evidence
+
+Codex CLI 0.156.1 accepted the stdio initialization and `account/read` against
+an empty synthetic home. No paid Codex, OpenCode Go or Antigravity read was made.
+Each successful shape has a recorded synthetic fixture under
+`internal/daemon/testdata/subscription-usage/`; these are invented, not captures
+of an installation. They cover Codex's multi-bucket and legacy envelopes,
+OpenCode's documented meters, fixed HTTPS request construction and redirect
+refusal, and the Antigravity command envelope and fraction conversion. The
+fixtures do not qualify native sign-in, provider entitlement, real provider
+TLS, or installed-host isolation.
+
+Checks on the implementation (initially `ea067afa2` and `c70473b0b`,
+rebased as `f51a240dc` and `8f5c1663c` onto `86cf0c22b`):
+
+- Usage-focused daemon and gateway race tests through `scripts/test-focused.sh
+  --area go` with `GOFLAGS=-run=Usage` and `umask 077`; passed. A real HTTP test
+  connection returned a fresh report after the ordinary socket write timeout
+  would have expired. Contract generation and schema/fixture validation passed.
+- Full focused web check (Biome, TypeScript, 312 Vitest files / 2,710 tests)
+  passed. The focused lab spec passed on desktop and phone; the locked
+  `--repeat-each 3` run passed 6/6. Reviewed synthetic light-theme captures of
+  the menu and Usage page; PNG and offline HTML pairs are in disposable scratch
+  at `/var/tmp/agent-scratch/quota-check.yVKeMm/visual/`. The Explain card's
+  existing mapping is unchanged; only the wording was updated. Refreshed the
+  two relevant UI reference modules; unrelated pre-existing drift was left out.
+  The daemon/gateway, full web and focused lab checks passed again after
+  resolving the adjacent Tailscale route wiring on the new base.
+- Astra and Fable reviewed the daemon boundary. The verifier's stderr pipe
+  finding was addressed; the suspected read-deadline truncation was refuted
+  against Go 1.27.1 and the new HTTP test. Production packaging verification
+  was not needed: no unit, socket or packaging behavior changed.
+- `git diff --check` passed. The issue is in `testing`. `issuectl doctor`
+  reported an existing dangling relation on an unrelated experiment-graduation
+  issue. Project View passed before the rebase; the new base already has a
+  missing local issue link in `issues/browser-hardening-headers/result.md`.
+  Neither validator identified a problem in this slice.
+
 # Claude slice: test-server check
 
 Use a test-server account with its own Claude subscription sign-in. Do not copy credentials, provider replies or screenshots of a real account into the issue.
