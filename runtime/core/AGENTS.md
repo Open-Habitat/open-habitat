@@ -16,6 +16,10 @@ or edited, and nothing writes their Pi settings. With isolated Taskfleet, the
 daemon selects `runtime/taskfleet/bin/taskfleet` by absolute path and puts
 only its guarded directory first for new agent commands. The raw router must
 stay off PATH: before per-home qualification it can write to the old layout.
+On first use of a canonical empty home the guard delegates initialization and
+recovery to Taskfleet under its admission lock and requires the isolated policy
+readback. Only the upgrade owner can supply a retained writer to the staged gate;
+the guard must never guess that a home is empty or enroll a legacy executable.
 The legacy shim in `agent-bin` exists for commands on pre-upgrade worker PATHs
 and follows the owner-published retained writer link, never the isolated router.
 This preserves existing work even in a pending home. `pbcopy` and `pbpaste` there are for commands run in a Habitat

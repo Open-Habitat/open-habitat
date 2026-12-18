@@ -123,13 +123,13 @@ func TestTaskfleetUpgradeManifestClosure(t *testing.T) {
 	}
 }
 
-const isolatedTransitionFixture = `{"contract_version":1,"policy":"isolated-4","new_run_store":"formats/4/records","continuations":[{"records":"runs","write_schema":3,"writer":"retained-predecessor"},{"records":"formats/4/records","write_schema":4,"writer":"native"}],"qualified_predecessors":["0.28.0","0.28.1"],"qualified_predecessor_layout":"unpartitioned-3","qualified_platforms":["linux"]}`
+const isolatedTransitionFixture = `{"contract_version":1,"policy":"isolated-4","new_run_store":"formats/4/records","empty_home_init_platforms":["linux"],"active_policy":{"policy":"isolated-4","new_run_store":"formats/4/records","legacy_writer":"retained-predecessor"},"continuations":[{"records":"runs","write_schema":3,"writer":"retained-predecessor"},{"records":"formats/4/records","write_schema":4,"writer":"native"}],"qualified_predecessors":["0.28.0","0.28.1"],"qualified_predecessor_layout":"unpartitioned-3","qualified_platforms":["linux"]}`
 
 func TestTaskfleetUpgradeReadback(t *testing.T) {
 	if !qualifiedTaskfleetTransition([]byte(isolatedTransitionFixture)) {
 		t.Fatal("rejected qualified edge")
 	}
-	for _, bad := range []string{strings.Replace(isolatedTransitionFixture, `"linux"`, `"linux","darwin"`, 1), strings.Replace(isolatedTransitionFixture, `"retained-predecessor"`, `"native"`, 1)} {
+	for _, bad := range []string{strings.Replace(isolatedTransitionFixture, `"linux"`, `"linux","darwin"`, 1), strings.Replace(isolatedTransitionFixture, `"writer":"retained-predecessor"`, `"writer":"native"`, 1)} {
 		if qualifiedTaskfleetTransition([]byte(bad)) {
 			t.Fatalf("accepted %s", bad)
 		}
@@ -146,6 +146,9 @@ func TestTaskfleetUpgradeReadback(t *testing.T) {
 		{"", `{"error":{"code":"upgrade_state_unverifiable","message":"never report private paths"}}`, "pending", "upgrade_state_unverifiable", ErrNativeApply},
 	} {
 		got := stageTaskfleetHome(ctx, plan, u, func(_ context.Context, user upgradeUser, path string, args ...string) ([]byte, []byte, error) {
+			if args[2] == "taskfleet-init-gate" {
+				return nil, []byte(`{"error":{"code":"upgrade_empty_home_required"}}`), ErrNativeApply
+			}
 			if args[2] == "taskfleet-home-readback" {
 				return nil, nil, nil
 			}
@@ -156,6 +159,18 @@ func TestTaskfleetUpgradeReadback(t *testing.T) {
 		})
 		if got != (taskfleetHomeOutcome{u.Name, tc.status, tc.reason}) {
 			t.Fatalf("outcome: %+v", got)
+		}
+	}
+	for _, tc := range []struct{ policy, status string }{{"unqualified", "activated"}, {"unknown", "pending"}} {
+		got := stageTaskfleetHome(ctx, plan, u, func(_ context.Context, _ upgradeUser, _ string, args ...string) ([]byte, []byte, error) {
+			if args[2] != "taskfleet-init-gate" {
+				t.Fatal("empty or unverified policy fell through to legacy activation")
+			}
+			t := strings.Replace(isolatedTransitionFixture, `"legacy_writer":"retained-predecessor"`, `"legacy_writer":"`+tc.policy+`"`, 1)
+			return []byte(`{"schema_version":1,"data":{"state_transition":` + t + `}}`), nil, nil
+		})
+		if got.Status != tc.status {
+			t.Fatalf("empty-home outcome: %+v", got)
 		}
 	}
 }
@@ -246,10 +261,10 @@ func TestTaskfleetUpgradeNativeFixture(t *testing.T) {
 		t.Helper()
 		return data(path, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", title, "--idempotency-key", title)["run_id"].(string)
 	}
-	if b, e := command(wrap, "run", "list", "--json").CombinedOutput(); e == nil || !strings.Contains(string(b), "taskfleet_cutover_pending") {
-		t.Fatalf("unguarded: %s %v", b, e)
-	}
 	legacy := create(old, "legacy")
+	if b, e := command(wrap, "run", "list", "--json").CombinedOutput(); e == nil || !strings.Contains(string(b), "taskfleet_cutover_pending") {
+		t.Fatalf("unqualified legacy home became visible: %s %v", b, e)
+	}
 	// The predecessor process remains alive while the owner provisions its home.
 	supervisor := command(old, "supervise", legacy)
 	supervisor.Stdout, supervisor.Stderr = io.Discard, io.Discard
@@ -312,4 +327,95 @@ func TestTaskfleetUpgradeNativeFixture(t *testing.T) {
 	if b, e := command(personal, "run", "show", isolated, "--json").CombinedOutput(); e == nil {
 		t.Fatalf("legacy CLI saw isolated record: %s", b)
 	}
+}
+
+// Exercise the installed guard, not just the raw binary. The legacy binary
+// here stands in for a person's later installation, not a bundled writer.
+func TestTaskfleetUpgradeEmptyHomeFixture(t *testing.T) {
+	core, old := os.Getenv("OH_CORE_ARTIFACT_DIR"), os.Getenv("OH_TEST_TASKFLEET_0281")
+	if core == "" || old == "" || os.Geteuid() == 0 {
+		t.Skip("requires the built core and released 0.28.1, as a non-root fixture UID")
+	}
+	runtime := filepath.Join(core, "payload", "runtime")
+	router := filepath.Join(core, "payload", isolatedTaskfleetFile)
+	wrap := filepath.Join(runtime, "taskfleet", "bin", "taskfleet")
+	home := t.TempDir()
+	root := filepath.Join(home, ".taskfleet")
+	command := func(path string, args ...string) *exec.Cmd {
+		cmd := exec.CommandContext(t.Context(), path, args...)
+		cmd.Dir = home
+		cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin", "LANG=C"}
+		return cmd
+	}
+	data := func(path string, args ...string) map[string]any {
+		t.Helper()
+		b, e := command(path, append(args, "--json")...).CombinedOutput()
+		var reply struct{ Data map[string]any }
+		if e != nil || json.Unmarshal(b, &reply) != nil {
+			t.Fatalf("%v: %v: %s", args, e, b)
+		}
+		return reply.Data
+	}
+	absent := func(member string) {
+		t.Helper()
+		if _, e := os.Lstat(filepath.Join(root, member)); !os.IsNotExist(e) {
+			t.Fatalf("unexpected %s: %v", member, e)
+		}
+	}
+	create := func(bin, title string) string {
+		t.Helper()
+		return data(bin, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", title, "--idempotency-key", title)["run_id"].(string)
+	}
+	absent(".")
+	id := create(wrap, "first-use")
+	if _, e := os.Stat(filepath.Join(root, "formats", "4", "records", id, "manifest.json")); e != nil {
+		t.Fatal(e)
+	}
+	absent("runs")
+	absent("formats/4/continuation.json")
+	absent("formats/4/.habitat-admitted")
+	state := data(wrap, "version")["state_transition"].(map[string]any)["active_policy"].(map[string]any)
+	if state["legacy_writer"] != "unqualified" {
+		t.Fatalf("unexpected policy: %v", state)
+	}
+	legacy := create(old, "late-personal-legacy")
+	if got := data(wrap, "run", "show", legacy)["run_id"]; got != legacy {
+		t.Fatalf("router no longer sees personal legacy work: %v", got)
+	}
+	if b, e := command(wrap, "run", "cancel", legacy, "--json").CombinedOutput(); e == nil || !strings.Contains(string(b), "legacy_writer_unqualified") {
+		t.Fatalf("router did not refuse legacy mutation: %v %s", e, b)
+	}
+	marker := filepath.Join(root, ".worker-admission-inhibited")
+	if e := os.WriteFile(marker, nil, 0600); e != nil {
+		t.Fatal(e)
+	}
+	if b, e := command(wrap, "run", "list", "--json").CombinedOutput(); e == nil || !strings.Contains(string(b), "taskfleet_cutover_pending") {
+		t.Fatalf("unrelated inhibition was ignored: %v %s", e, b)
+	}
+	if _, e := os.Stat(marker); e != nil {
+		t.Fatal(e)
+	}
+	if e := os.WriteFile(marker, []byte(`{"init_isolated":1}`), 0600); e != nil {
+		t.Fatal(e)
+	}
+	data(wrap, "run", "list")
+	absent(".worker-admission-inhibited")
+	absent("formats/4/continuation.json")
+
+	home = t.TempDir()
+	root = filepath.Join(home, ".taskfleet")
+	run := func(_ context.Context, _ upgradeUser, path string, args ...string) (b, stderr []byte, e error) {
+		b, e = command(path, args...).Output()
+		if exit, ok := e.(*exec.ExitError); ok {
+			stderr = exit.Stderr
+		}
+		return
+	}
+	// The upgrade owner must prefer initialization too; this synthetic binding
+	// cannot invoke the staged callback because it has no predecessor.
+	if got := stageTaskfleetHome(t.Context(), taskfleetUpgradePlan{Router: router}, upgradeUser{Name: "new-binding"}, run); got.Status != "activated" {
+		t.Fatalf("empty binding: %+v", got)
+	}
+	absent("formats/4/continuation.json")
+	data(wrap, "run", "list")
 }

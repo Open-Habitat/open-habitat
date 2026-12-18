@@ -1,6 +1,6 @@
 #!/bin/sh
-# The raw router defaults to the old layout on an unprovisioned home.
-# Publish only this guarded entry point on PATH.
+# Never let a Habitat command fall back to the unpartitioned layout.
+# Resolve and qualify the logical home as its user, including on first use.
 set -eu
 pending() {
     printf '%s\n' '{"schema_version":1,"error":{"code":"taskfleet_cutover_pending","message":"This home has not completed staged Taskfleet activation."}}' >&2
@@ -10,11 +10,35 @@ pending() {
 home=${HOME:?}
 root=$home/.taskfleet
 [ "${TASKFLEET_HOME:-$root}" = "$root" ] || pending
-[ "$(/usr/bin/realpath -e -- "$root")" = "$root" ] || pending
-format=$root/formats/4
-marker=$root/.worker-admission-inhibited
-[ -f "$format/.habitat-admitted" ] && [ ! -L "$format/.habitat-admitted" ] &&
-    [ -f "$format/continuation.json" ] && [ ! -e "$marker" ] && [ ! -L "$marker" ] || pending
+[ -d "$home" ] && [ -O "$home" ] && [ "$(/usr/bin/realpath -m -- "$root")" = "$root" ] || pending
 export TASKFLEET_HOME=$root
+export HOME=$home
 base=$(CDPATH= cd -P -- "$(/usr/bin/dirname -- "$0")/.." && pwd -P)
-exec "$base/taskfleet" "$@"
+router=$base/taskfleet
+format=$root/formats/4
+inhibit=$root/.worker-admission-inhibited
+inhibited() { [ -e "$inhibit" ] || [ -L "$inhibit" ]; }
+if ! inhibited && [ -f "$format/.habitat-admitted" ] && [ ! -L "$format/.habitat-admitted" ] &&
+    [ -f "$format/continuation.json" ]; then
+    exec "$router" "$@"
+fi
+
+# Taskfleet owns the proof, policy and recovery. Do not retry its staged gate
+# here: only the upgrade owner can supply an authenticated legacy writer.
+# Probe active empty-home policy on subsequent calls without taking its lock.
+if ! inhibited && [ -f "$format/policy.json" ]; then
+    proof=$("$router" version --json 2>/dev/null) || pending
+else
+    proof=$("$router" run init-isolated --json --wait-secs 3 2>/dev/null) || pending
+fi
+printf '%s\n' "$proof" | (unset NODE_OPTIONS NODE_PATH; "$base/../bin/node" -e '
+    const reply = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    const t = reply.data?.state_transition;
+    const p = t?.active_policy;
+    process.exit(reply.schema_version === 1 && t?.contract_version === 1 &&
+        t.empty_home_init_platforms?.length === 1 && t.empty_home_init_platforms[0] === "linux" &&
+        p?.policy === "isolated-4" && p.new_run_store === "formats/4/records" &&
+        p.legacy_writer === "unqualified" ? 0 : 1);
+') 2>/dev/null || pending
+inhibited && pending
+exec "$router" "$@"

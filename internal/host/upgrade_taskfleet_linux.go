@@ -101,6 +101,7 @@ func qualifiedTaskfleetTransition(b []byte) bool {
 		Predecessors [2]string       `json:"qualified_predecessors"`
 		Layout       string          `json:"qualified_predecessor_layout"`
 		Platforms    [1]string       `json:"qualified_platforms"`
+		EmptyHome    [1]string       `json:"empty_home_init_platforms"`
 	}
 	// Arrays must have their exact length; fixed Go arrays would silently
 	// discard extra entries advertising a different edge.
@@ -108,7 +109,7 @@ func qualifiedTaskfleetTransition(b []byte) bool {
 	if strictJSON(b) != nil || json.Unmarshal(b, &raw) != nil || json.Unmarshal(b, &t) != nil {
 		return false
 	}
-	for k, n := range map[string]int{"continuations": 2, "qualified_predecessors": 2, "qualified_platforms": 1} {
+	for k, n := range map[string]int{"continuations": 2, "qualified_predecessors": 2, "qualified_platforms": 1, "empty_home_init_platforms": 1} {
 		var entries []json.RawMessage
 		if json.Unmarshal(raw[k], &entries) != nil || len(entries) != n {
 			return false
@@ -116,7 +117,19 @@ func qualifiedTaskfleetTransition(b []byte) bool {
 	}
 	return t.Contract == 1 && t.Policy == "isolated-4" && t.Store == "formats/4/records" &&
 		t.Writers == [2]continuation{{"runs", 3, "retained-predecessor"}, {"formats/4/records", 4, "native"}} &&
-		t.Predecessors == [2]string{"0.28.0", "0.28.1"} && t.Layout == "unpartitioned-3" && t.Platforms == [1]string{"linux"}
+		t.Predecessors == [2]string{"0.28.0", "0.28.1"} && t.Layout == "unpartitioned-3" && t.Platforms == [1]string{"linux"} && t.EmptyHome == [1]string{"linux"}
+}
+
+func activeTaskfleetWriter(b []byte, writer string) bool {
+	var t struct {
+		Active struct {
+			Policy string `json:"policy"`
+			Store  string `json:"new_run_store"`
+			Writer string `json:"legacy_writer"`
+		} `json:"active_policy"`
+	}
+	return qualifiedTaskfleetTransition(b) && json.Unmarshal(b, &t) == nil &&
+		t.Active.Policy == "isolated-4" && t.Active.Store == "formats/4/records" && t.Active.Writer == writer
 }
 
 func (n *nativeUpgrade) prepareTaskfleet(ctx context.Context, l *Lock, o Operation) error {
@@ -183,24 +196,38 @@ func recordTaskfleetPlan(l *Lock, o Operation, p taskfleetUpgradePlan) error {
 }
 
 // Resolve only the standard root as the account, not via a login shell or an
-// inherited TASKFLEET_HOME. A nonempty inhibit is the partitioned recovery
-// record Taskfleet validates under its own lock against the same writer plan.
-const taskfleetHomeGate = `set -eu
+// inherited TASKFLEET_HOME. Taskfleet owns initialization, including recovery
+// of its own empty-home transaction under the admission lock.
+const canonicalTaskfleetHome = `set -eu
 umask 077
 export TASKFLEET_HOME=$HOME/.taskfleet
 [ "$(/usr/bin/realpath -m -- "$TASKFLEET_HOME")" = "$TASKFLEET_HOME" ] || exit 41
 [ -d "$HOME" ] && [ -O "$HOME" ] && [ ! -L "$TASKFLEET_HOME" ] || exit 41
-/usr/bin/mkdir -p -- "$TASKFLEET_HOME"
-[ -O "$TASKFLEET_HOME" ] || exit 41
+[ ! -e "$TASKFLEET_HOME" ] || [ -O "$TASKFLEET_HOME" ] || exit 41
+`
+
+const taskfleetInitGate = canonicalTaskfleetHome + `exec "$1" run init-isolated --json --wait-secs 3
+`
+
+// A nonempty inhibit is the partitioned recovery record Taskfleet validates
+// against the same writer plan. The owner callback must recognize it first.
+const taskfleetHomeGate = canonicalTaskfleetHome + `
+[ -d "$TASKFLEET_HOME" ] || exit 41
 router=$1
 sha=$3
 owner=$4
 newsha=$5
-legacy=$("$owner" upgrade-taskfleet-home writer "$2" "$sha" "$newsha")
-set -- run upgrade-lock --json --wait-secs 3 --command-timeout-secs 8 --allow-live-runs --target-state-schema 4 --legacy-predecessor "$legacy" --predecessor-sha256 "$sha"
 inhibit=$TASKFLEET_HOME/.worker-admission-inhibited
+mode=writer
 if [ -e "$inhibit" ] || [ -L "$inhibit" ]; then
     [ -f "$inhibit" ] && [ ! -L "$inhibit" ] && [ -s "$inhibit" ] || exit 42
+    mode=recover-writer
+elif [ "$6" = recovery-only ]; then
+    exit 41
+fi
+legacy=$("$owner" upgrade-taskfleet-home "$mode" "$2" "$sha" "$newsha")
+set -- run upgrade-lock --json --wait-secs 3 --command-timeout-secs 8 --allow-live-runs --target-state-schema 4 --legacy-predecessor "$legacy" --predecessor-sha256 "$sha"
+if [ "$mode" = recover-writer ]; then
     set -- "$@" --recover --confirm-quiescent
 elif [ -f "$TASKFLEET_HOME/formats/4/.habitat-admitted" ] && [ ! -L "$TASKFLEET_HOME/formats/4/.habitat-admitted" ]; then
     # The marker is written only while the staged gate holds admission; do
@@ -213,17 +240,45 @@ exec "$router" "$@" -- "$owner" upgrade-taskfleet-home commit "$legacy" "$sha" "
 `
 
 func stageTaskfleetHome(ctx context.Context, p taskfleetUpgradePlan, u upgradeUser, run func(context.Context, upgradeUser, string, ...string) ([]byte, []byte, error)) taskfleetHomeOutcome {
-	b, stderr, e := run(ctx, u, "/bin/sh", "-c", taskfleetHomeGate, "taskfleet-home-gate", p.Router, p.Legacy, p.Cutover.PredecessorSHA, p.Owner, p.Cutover.SuccessorSHA)
 	out := taskfleetHomeOutcome{Account: u.Name, Status: "pending", Reason: "home_or_gate_unavailable"}
-	var refusal struct {
-		Error struct {
-			Code string `json:"code"`
-		} `json:"error"`
+	b, stderr, e := run(ctx, u, "/bin/sh", "-c", taskfleetInitGate, "taskfleet-init-gate", p.Router)
+	var initialized taskfleetVersion
+	recoveryOnly := ""
+	if e == nil {
+		if strictJSON(b) != nil || json.Unmarshal(b, &initialized) != nil || initialized.Schema != 1 {
+			out.Reason = "gate_readback_unverified"
+			return out
+		}
+		switch t := initialized.Data.Transition; {
+		case activeTaskfleetWriter(t, "unqualified"):
+			out.Status, out.Reason = "activated", ""
+			return out
+		case !activeTaskfleetWriter(t, "retained-predecessor"):
+			out.Reason = "gate_readback_unverified"
+			return out
+		}
+		// Taskfleet knows the retained policy, but only the owner can
+		// verify the pre-upgrade launchers and completion of its callback.
+	} else {
+		switch code := taskfleetRefusal(stderr); code {
+		case "upgrade_empty_home_required":
+			// The staged gate authenticates the pre-existing legacy work.
+		case "upgrade_inhibited", "upgrade_state_unverifiable", "run_store_unavailable":
+			// May be an interrupted staged gate. Do not start a new one.
+			recoveryOnly = "recovery-only"
+			out.Reason = code
+		case "admission_busy", "upgrade_recovery_policy_mismatch":
+			out.Reason = code
+			return out
+		default:
+			return out
+		}
 	}
-	if json.Unmarshal(stderr, &refusal) == nil {
-		switch refusal.Error.Code {
+	b, stderr, e = run(ctx, u, "/bin/sh", "-c", taskfleetHomeGate, "taskfleet-home-gate", p.Router, p.Legacy, p.Cutover.PredecessorSHA, p.Owner, p.Cutover.SuccessorSHA, recoveryOnly)
+	if code := taskfleetRefusal(stderr); code != "" {
+		switch code {
 		case "upgrade_inhibited", "upgrade_state_unverifiable", "run_store_unavailable", "upgrade_recovery_unconfirmed", "upgrade_recovery_policy_mismatch", "upgrade_predecessor_unavailable", "admission_busy", "upgrade_command_failed", "upgrade_command_timeout", "upgrade_not_quiescent", "upgrade_creation_live", "upgrade_state_schema_incompatible", "ambiguous_run_store", "legacy_writer_unavailable", "unsupported_upgrade_predecessor", "run_store_changed", "upgrade_supervisor_stop_timeout", "launcher_unverified":
-			out.Reason = refusal.Error.Code
+			out.Reason = code
 			return out
 		}
 	}
@@ -238,7 +293,7 @@ func stageTaskfleetHome(ctx context.Context, p taskfleetUpgradePlan, u upgradeUs
 			Transition json.RawMessage `json:"state_transition"`
 		} `json:"data"`
 	}
-	ok := string(b) == "already_activated\n" || strictJSON(b) == nil && json.Unmarshal(b, &reply) == nil && reply.Schema == 1 && reply.Data.Exit != nil && *reply.Data.Exit == 0 && reply.Data.State == 4 && qualifiedTaskfleetTransition(reply.Data.Transition)
+	ok := string(b) == "already_activated\n" || strictJSON(b) == nil && json.Unmarshal(b, &reply) == nil && reply.Schema == 1 && reply.Data.Exit != nil && *reply.Data.Exit == 0 && reply.Data.State == 4 && activeTaskfleetWriter(reply.Data.Transition, "retained-predecessor")
 	if ok {
 		_, _, e = run(ctx, u, "/bin/sh", "-c", `export TASKFLEET_HOME=$HOME/.taskfleet; exec "$@"`, "taskfleet-home-readback", p.Owner, "upgrade-taskfleet-home", "approved", p.Legacy, p.Cutover.PredecessorSHA, p.Cutover.SuccessorSHA)
 		if e == nil {
@@ -248,6 +303,18 @@ func stageTaskfleetHome(ctx context.Context, p taskfleetUpgradePlan, u upgradeUs
 	}
 	out.Reason = "gate_readback_unverified"
 	return out
+}
+
+func taskfleetRefusal(stderr []byte) string {
+	var refusal struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(stderr, &refusal) == nil {
+		return refusal.Error.Code
+	}
+	return ""
 }
 
 func (n *nativeUpgrade) stageTaskfleetHomes(ctx context.Context, users []upgradeUser) error {

@@ -5,7 +5,6 @@ package daemon
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -208,8 +207,9 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 	}
 	workerTestFile(t, resolve, "#!/bin/sh\nexec '"+exe+"' -test.run '^TestWorkerModelPinnedTaskfleet$'\n", 0700)
 	workerTestFile(t, pi, "#!/bin/sh\nprintf '%s\\n' \"$@\" > '"+marker+"'\nfor i in $(seq 1 800); do [ ! -f '"+finishRound+"' ] || exit 0; sleep 0.1; done\nexit 1\n", 0700)
-	env := []string{"HOME=" + home, "SHELL=/bin/bash", "PATH=" + home + ":" + bin + ":/usr/bin:/bin", "XDG_RUNTIME_DIR=" + tmuxDir,
-		"TASKFLEET_HOME=" + filepath.Join(home, "state"), "TASKFLEET_MODEL_RESOLVER=" + resolve,
+	guard := filepath.Join(filepath.Dir(bin), "taskfleet", "bin")
+	env := []string{"HOME=" + home, "SHELL=/bin/bash", "PATH=" + guard + ":" + home + ":" + bin + ":/usr/bin:/bin", "XDG_RUNTIME_DIR=" + tmuxDir,
+		"TASKFLEET_MODEL_RESOLVER=" + resolve,
 		"OH_WORKER_MODEL_TEST_CHILD=1", "OH_WORKER_TEST_NODE=" + runtime.Node, "OH_WORKER_TEST_ENTRY=" + runtime.Entry, "OH_WORKER_TEST_MANIFEST=" + runtime.Manifest,
 		"TASKFLEET_CREATOR_SESSION=pi:11111111-1111-4111-8111-111111111111", "GORACE=atexit_sleep_ms=0"}
 	cmd := func(ctx context.Context, exe string, argv ...string) *exec.Cmd {
@@ -230,28 +230,10 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 			t.Fatalf("git: %v: %s", err, b)
 		}
 	}
-	tf := filepath.Join(bin, "taskfleet")
-	version, records := "0.28.1", "runs"
-	state := filepath.Join(home, "state")
-	router := filepath.Join(filepath.Dir(bin), "taskfleet", "taskfleet")
-	if _, e := os.Stat(router); e == nil {
-		legacy := os.Getenv("OH_TASKFLEET_TEST_LEGACY")
-		if legacy == "" {
-			t.Fatal("OH_TASKFLEET_TEST_LEGACY must name the retained 0.28.x binary for an isolated runtime")
-		}
-		b, e := os.ReadFile(legacy)
-		if e != nil {
-			t.Fatal(e)
-		}
-		if e = os.Mkdir(state, 0700); e != nil {
-			t.Fatal(e)
-		}
-		if out, e := cmd(ctx, router, "run", "upgrade-lock", "--json", "--legacy-predecessor", legacy, "--predecessor-sha256", fmt.Sprintf("%x", sha256.Sum256(b)), "--", "/bin/true").CombinedOutput(); e != nil {
-			t.Fatalf("stage isolated fixture: %v: %s", e, out)
-		}
-		tf, version, records, state = router, "0.29.1", "records", filepath.Join(state, "formats", "4")
-	}
-	if b, err := cmd(ctx, tf, "version", "--json").Output(); err != nil || !bytes.Contains(bytes.Join(bytes.Fields(b), nil), []byte(`"version":"`+version+`"`)) {
+	tf := filepath.Join(guard, "taskfleet")
+	state := filepath.Join(home, ".taskfleet", "formats", "4")
+	const records = "records"
+	if b, err := cmd(ctx, tf, "version", "--json").CombinedOutput(); err != nil || !bytes.Contains(bytes.Join(bytes.Fields(b), nil), []byte(`"version":"0.29.1"`)) {
 		t.Fatalf("expected the released pinned Taskfleet: %v: %s", err, b)
 	}
 	workspace := workspaceID(cfg, Workspace{Name: "project"})

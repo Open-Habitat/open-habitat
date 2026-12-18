@@ -796,7 +796,8 @@ the host check row, and `OH_CORE_ARTIFACT_DIR=<build output> go test ./internal/
 -run TestReleaseClosureBuiltCore` verifies a real build's archive as the release
 verifier does. A disposable native run is `taskfleet run create --kind spinoff
 --headless` from a throwaway HOME and repository with the build's
-`payload/runtime/agent-bin` last on `PATH`, then `run cancel`: it proves the
+`payload/runtime/taskfleet/bin` first and `payload/runtime/agent-bin` last on
+`PATH`, then `run cancel`: it proves the
 binaries, the launcher's Pi and its skills (Pi's RPC `get_commands`, where a
 personal or project skill of the same name must win) under one
 UID, not a mapped account, a model turn or the Workers panel.
@@ -808,11 +809,10 @@ uses isolated Taskfleet state and tmux, a synthetic home and a fake Pi that
 records its launch arguments. Real Taskfleet must refuse a create and child
 with the inherited chat-only choice before running Pi, start the helper with
 the pinned eligible pair, and retain the next-round refusal after a successful
-retry. The browser inventory checks independently prove that refused creates
-do not become worker rows. For an isolated build also set
-`OH_TASKFLEET_TEST_LEGACY` to the canonical path of the retained 0.28.x
-binary, so the synthetic home starts through the staged gate. No model
-provider is contacted and no build is installed.
+retry. It starts an empty home through the bundled guard, without a legacy
+executable. The browser inventory checks independently prove that refused
+creates do not become worker rows. No model provider is contacted and no
+build is installed.
 
 `go test ./internal/host -run TestTaskfleetUpgrade` checks the manifest edge,
 closure layout, readback and original-plan replay. To run the rootless
@@ -821,7 +821,10 @@ v0.1.21-shaped fixture too, set `OH_TEST_TASKFLEET_0281`,
 0.28.1, the staged router and a built `open-habitat` from this checkout.
 The fixture covers a surviving supervisor, interrupted admission, retry,
 the pre-upgrade PATH shim, and a personal legacy creation after isolated
-activation. It does not start production host units or switch host selectors.
+activation. Set `OH_CORE_ARTIFACT_DIR` and `OH_TEST_TASKFLEET_0281` to also
+check fresh and newly bound homes through the built guard and upgrade owner,
+including refusal to manage late legacy work without a retained writer. These
+fixtures do not start production host units or switch host selectors.
 
 `go test ./internal/host -run 'TestReleaseClosure'` covers file/component/licence
 membership, digests/modes and npm/deb lock disagreement. Existing Release tests

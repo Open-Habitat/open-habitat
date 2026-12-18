@@ -22,6 +22,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- Habitat bundles Taskfleet 0.29.1. Newly used homes start in isolated run storage without a legacy binary. On upgrade, existing Taskfleet runs can continue in their original store using the retained writer.
 - IPRally is available in Settings › Integrations without opting in. It still needs your own licensed account and your organization's IPRally MCP permission.
 - Agents title their own conversations without a separate model call. The old title-generation button is gone; you can still rename a conversation, and your name takes precedence.
 - Administrators see newer published releases in the notification bell without opting in. Snoozing and hiding individual releases still work.

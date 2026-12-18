@@ -105,7 +105,7 @@ func TaskfleetHomeStep(mode, legacy, oldSHA, newSHA string) bool {
 		return e == nil && st.Mode() == 0600
 	}
 	var current taskfleetContinuation
-	if mode == "writer" {
+	if mode == "writer" || mode == "recover-writer" {
 		e := readTaskfleetEvidence(marker, &commit)
 		if e == nil {
 			var recorded markerProof
@@ -115,7 +115,7 @@ func TaskfleetHomeStep(mode, legacy, oldSHA, newSHA string) bool {
 				return false
 			}
 			current = commit.Continuation
-		} else if !errors.Is(e, os.ErrNotExist) {
+		} else if mode == "recover-writer" || !errors.Is(e, os.ErrNotExist) {
 			fmt.Fprintln(os.Stderr, `{"schema_version":1,"error":{"code":"upgrade_recovery_unconfirmed"}}`)
 			return false // never recover the predecessor's unpartitioned inhibit
 		} else if e = readTaskfleetEvidence(filepath.Join(format, "continuation.json"), &current); errors.Is(e, os.ErrNotExist) {
