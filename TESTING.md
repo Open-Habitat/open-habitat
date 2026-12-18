@@ -809,8 +809,19 @@ records its launch arguments. Real Taskfleet must refuse a create and child
 with the inherited chat-only choice before running Pi, start the helper with
 the pinned eligible pair, and retain the next-round refusal after a successful
 retry. The browser inventory checks independently prove that refused creates
-do not become worker rows. No model provider is contacted and no build is
-installed.
+do not become worker rows. For an isolated build also set
+`OH_TASKFLEET_TEST_LEGACY` to the canonical path of the retained 0.28.x
+binary, so the synthetic home starts through the staged gate. No model
+provider is contacted and no build is installed.
+
+`go test ./internal/host -run TestTaskfleetUpgrade` checks the manifest edge,
+closure layout, readback and original-plan replay. To run the rootless
+v0.1.21-shaped fixture too, set `OH_TEST_TASKFLEET_0281`,
+`OH_TEST_TASKFLEET_ROUTER` and `OH_TEST_TASKFLEET_OWNER` to absolute paths of
+0.28.1, the staged router and a built `open-habitat` from this checkout.
+The fixture covers a surviving supervisor, interrupted admission, retry,
+the pre-upgrade PATH shim, and a personal legacy creation after isolated
+activation. It does not start production host units or switch host selectors.
 
 `go test ./internal/host -run 'TestReleaseClosure'` covers file/component/licence
 membership, digests/modes and npm/deb lock disagreement. Existing Release tests

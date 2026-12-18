@@ -1,0 +1,315 @@
+//go:build linux
+
+package host
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestTaskfleetUpgradeEdge(t *testing.T) {
+	oldSHA, newSHA := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	pred := Release{"0.1.21", strings.Repeat("c", 64)}
+	artifact := func(version, member, digest string) ReleaseArtifact {
+		return ReleaseArtifact{Profile: "core", Closure: &RuntimeClosure{Files: []RuntimeFile{{member, digest, "taskfleet", 0755}}, Components: []RuntimeComponent{{Name: "taskfleet", Version: version}}}}
+	}
+	old := AuthenticatedRelease{ReleaseManifest{Version: pred.Version, Platform: "ubuntu-24.04-amd64", Artifacts: []ReleaseArtifact{artifact("0.28.1", legacyTaskfleetFile, oldSHA)}}, pred.ManifestSHA256}
+	successor := func(c *TaskfleetCutover) AuthenticatedRelease {
+		return AuthenticatedRelease{manifest: ReleaseManifest{Version: "0.1.22", Platform: old.manifest.Platform, Upgrade: &ReleaseUpgrade{Predecessor: pred, TaskfleetCutover: c}, Artifacts: []ReleaseArtifact{artifact("0.29.1", isolatedTaskfleetFile, newSHA)}}}
+	}
+	policy := TaskfleetCutover{1, "isolated-4", "staged-per-home-v1", oldSHA, newSHA}
+	if got, e := taskfleetEdge(old, successor(&policy)); e != nil || *got != policy {
+		t.Fatalf("edge: %+v %v", got, e)
+	}
+	wrong := policy
+	wrong.PredecessorSHA = newSHA
+	for _, next := range []AuthenticatedRelease{successor(nil), successor(&wrong)} {
+		if _, e := taskfleetEdge(old, next); e == nil {
+			t.Fatalf("accepted unqualified transition: %+v", next)
+		}
+	}
+	changed := old
+	changed.digest = newSHA
+	if _, e := taskfleetEdge(changed, successor(&policy)); e == nil {
+		t.Fatal("accepted different predecessor manifest")
+	}
+}
+
+func TestTaskfleetUpgradePlanContinuation(t *testing.T) {
+	ctx := context.Background()
+	journal, uid := operationFixture(t)
+	open := func() *Lock {
+		t.Helper()
+		l, e := openOperationLock(ctx, journal, uid, time.Now)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return l
+	}
+	l := open()
+	o, e := l.Begin("upgrade", strings.Repeat("a", 64), Release{"0.1.22", strings.Repeat("b", 64)})
+	if e != nil {
+		t.Fatal(e)
+	}
+	p := taskfleetUpgradePlan{Legacy: "/previous/taskfleet", Router: "/successor/taskfleet", Owner: "/successor/open-habitat"}
+	if e = recordTaskfleetPlan(l, o, p); e != nil {
+		t.Fatal(e)
+	}
+	o, e = l.Advance(o, "activating", "running", "")
+	if e != nil {
+		t.Fatal(e)
+	}
+	l.Close()
+	l = open()
+	defer l.Close()
+	if e = recordTaskfleetPlan(l, o, p); e != nil {
+		t.Fatal(e)
+	}
+	p.Legacy = "/different/taskfleet"
+	if e = recordTaskfleetPlan(l, o, p); !errors.Is(e, ErrTaskfleetCutover) {
+		t.Fatalf("changed path: %v", e)
+	}
+	if e = os.Remove(filepath.Join(journal, o.ID+"-taskfleet-plan.json")); e != nil {
+		t.Fatal(e)
+	}
+	if e = recordTaskfleetPlan(l, o, p); !errors.Is(e, ErrTaskfleetCutover) {
+		t.Fatalf("recreated missing evidence: %v", e)
+	}
+}
+
+func TestTaskfleetUpgradeManifestClosure(t *testing.T) {
+	const guard = "runtime/taskfleet/bin/taskfleet"
+	isolate := func(f map[string]RuntimeFile, v map[string]string) {
+		v["taskfleet"] = "0.29.1"
+		f[isolatedTaskfleetFile] = f[legacyTaskfleetFile]
+		f[legacyTaskfleetFile] = RuntimeFile{Component: "agent-launcher", Mode: 0755}
+		f[guard] = RuntimeFile{Component: "agent-launcher", Mode: 0755}
+	}
+	core := coreClosure(isolate)
+	core.Archive, core.SHA256, core.Size, core.ExpandedSize = "core.tar.gz", strings.Repeat("a", 64), 100, 1024
+	core.Requires, core.Packages = []string{}, []RuntimePackage{}
+	bad := coreClosure(func(f map[string]RuntimeFile, v map[string]string) {
+		isolate(f, v)
+		f[legacyTaskfleetFile] = f[isolatedTaskfleetFile]
+	})
+	if !validCoreRuntime(core) || validCoreRuntime(bad) {
+		t.Fatal("raw router must be outside agent PATH")
+	}
+	m := ReleaseManifest{SchemaVersion: 2, Version: "0.1.22", Commit: strings.Repeat("c", 40), Platform: "ubuntu-24.04-amd64", Artifacts: []ReleaseArtifact{core}, Upgrade: &ReleaseUpgrade{
+		Protocol: 1, PredecessorBinarySHA256: strings.Repeat("d", 64), Predecessor: Release{"0.1.21", strings.Repeat("e", 64)},
+		Product:          []ProductFile{{"open-habitat", strings.Repeat("f", 64), 0755}, {"web/index.html", strings.Repeat("a", 64), 0644}},
+		TaskfleetCutover: &TaskfleetCutover{1, "isolated-4", "staged-per-home-v1", strings.Repeat("b", 64), closureSum(isolatedTaskfleetFile)},
+	}}
+	b, e := EncodeRelease(m)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = AuthenticateRelease(b, Release{m.Version, fmt.Sprintf("%x", sha256.Sum256(b))}); e != nil {
+		t.Fatal(e)
+	}
+	m.Upgrade.TaskfleetCutover.SuccessorSHA = closureSum(guard)
+	if _, e = EncodeRelease(m); e == nil {
+		t.Fatal("authenticated the wrapper instead of the bundled writer")
+	}
+}
+
+const isolatedTransitionFixture = `{"contract_version":1,"policy":"isolated-4","new_run_store":"formats/4/records","continuations":[{"records":"runs","write_schema":3,"writer":"retained-predecessor"},{"records":"formats/4/records","write_schema":4,"writer":"native"}],"qualified_predecessors":["0.28.0","0.28.1"],"qualified_predecessor_layout":"unpartitioned-3","qualified_platforms":["linux"]}`
+
+func TestTaskfleetUpgradeReadback(t *testing.T) {
+	if !qualifiedTaskfleetTransition([]byte(isolatedTransitionFixture)) {
+		t.Fatal("rejected qualified edge")
+	}
+	for _, bad := range []string{strings.Replace(isolatedTransitionFixture, `"linux"`, `"linux","darwin"`, 1), strings.Replace(isolatedTransitionFixture, `"retained-predecessor"`, `"native"`, 1)} {
+		if qualifiedTaskfleetTransition([]byte(bad)) {
+			t.Fatalf("accepted %s", bad)
+		}
+	}
+	ctx := context.Background()
+	plan := taskfleetUpgradePlan{TaskfleetCutover{1, "isolated-4", "staged-per-home-v1", strings.Repeat("1", 64), strings.Repeat("2", 64)}, "/retained/old", "/staged/router", "/staged/product"}
+	u := upgradeUser{Name: "fixture", UID: 1001, GID: 1001}
+	for _, tc := range []struct {
+		body, stderr, status, reason string
+		err                          error
+	}{
+		{`{"schema_version":1,"data":{"command_exit":0,"state_schema_version":4,"state_transition":` + isolatedTransitionFixture + `}}`, "", "activated", "", nil},
+		{`{"schema_version":1,"data":{"state_schema_version":4,"state_transition":` + isolatedTransitionFixture + `}}`, "", "pending", "gate_readback_unverified", nil},
+		{"", `{"error":{"code":"upgrade_state_unverifiable","message":"never report private paths"}}`, "pending", "upgrade_state_unverifiable", ErrNativeApply},
+	} {
+		got := stageTaskfleetHome(ctx, plan, u, func(_ context.Context, user upgradeUser, path string, args ...string) ([]byte, []byte, error) {
+			if args[2] == "taskfleet-home-readback" {
+				return nil, nil, nil
+			}
+			if user.Name != u.Name || user.UID != u.UID || user.GID != u.GID || path != "/bin/sh" || args[3] != plan.Router || args[4] != plan.Legacy {
+				t.Fatalf("wrong invoker: %v %v", user, args)
+			}
+			return []byte(tc.body), []byte(tc.stderr), tc.err
+		})
+		if got != (taskfleetHomeOutcome{u.Name, tc.status, tc.reason}) {
+			t.Fatalf("outcome: %+v", got)
+		}
+	}
+}
+
+// The opt-in fixture starts from the legacy inline payload layout retained by a
+// v0.1.21-shaped generation. It uses only synthetic homes and copied binaries.
+func TestTaskfleetUpgradeNativeFixture(t *testing.T) {
+	oldPath, routerPath, owner := os.Getenv("OH_TEST_TASKFLEET_0281"), os.Getenv("OH_TEST_TASKFLEET_ROUTER"), os.Getenv("OH_TEST_TASKFLEET_OWNER")
+	if oldPath == "" || routerPath == "" || owner == "" || os.Geteuid() == 0 {
+		t.Skip("requires both Taskfleet binaries and the built product, as a non-root fixture UID")
+	}
+	base := t.TempDir()
+	install := func(path, source string) string {
+		t.Helper()
+		if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
+			t.Fatal(e)
+		}
+		b, e := os.ReadFile(source)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = os.WriteFile(path, b, 0700); e != nil {
+			t.Fatal(e)
+		}
+		return fmt.Sprintf("%x", sha256.Sum256(b))
+	}
+	old := filepath.Join(base, "generations", "predecessor", "payloads", "core", legacyTaskfleetFile)
+	next := filepath.Join(base, "payloads", "successor", "core", isolatedTaskfleetFile)
+	personal := filepath.Join(base, "personal", "taskfleet")
+	oldSHA, newSHA := install(old, oldPath), install(next, routerPath)
+	install(personal, oldPath)
+	wrap := filepath.Join(filepath.Dir(next), "bin", "taskfleet")
+	install(wrap, "../../runtime/core/taskfleet/bin/taskfleet")
+	legacyLink := filepath.Join(base, "retained-legacy")
+	if e := os.Symlink(old, legacyLink); e != nil {
+		t.Fatal(e)
+	}
+	shim := filepath.Join(filepath.Dir(filepath.Dir(next)), "agent-bin", "taskfleet")
+	install(shim, "../../runtime/core/agent-bin/taskfleet-legacy-launcher")
+	b, e := os.ReadFile(shim)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = os.WriteFile(shim, []byte(strings.ReplaceAll(string(b), taskfleetLegacyLink, legacyLink)), 0700); e != nil {
+		t.Fatal(e)
+	}
+	// Keep the callback executable path and bytes unchanged across the retry,
+	// and fail once after it records proof but before Taskfleet clears inhibition.
+	fault := filepath.Join(base, "callback-interrupted")
+	if e := os.WriteFile(fault, nil, 0600); e != nil {
+		t.Fatal(e)
+	}
+	callbackOwner := filepath.Join(base, "owner")
+	callback := fmt.Sprintf("#!/bin/sh\n%q \"$@\" || exit $?\nif [ \"$2\" = commit ] && [ -f %q ]; then exit 1; fi\n", owner, fault)
+	if e := os.WriteFile(callbackOwner, []byte(callback), 0700); e != nil {
+		t.Fatal(e)
+	}
+	plan := taskfleetUpgradePlan{TaskfleetCutover{1, "isolated-4", "staged-per-home-v1", oldSHA, newSHA}, old, next, callbackOwner}
+	home := filepath.Join(base, "home")
+	if e := os.Mkdir(home, 0700); e != nil {
+		t.Fatal(e)
+	}
+	root := filepath.Join(home, ".taskfleet")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	command := func(path string, args ...string) *exec.Cmd {
+		c := exec.CommandContext(ctx, path, args...)
+		c.Dir = home
+		c.Env = []string{"HOME=" + home, "TASKFLEET_HOME=" + root, "PATH=" + filepath.Dir(personal) + ":/usr/bin:/bin", "LANG=C"}
+		return c
+	}
+	data := func(path string, args ...string) map[string]any {
+		t.Helper()
+		c := command(path, append(args, "--json")...)
+		b, e := c.Output()
+		if e != nil {
+			t.Fatalf("%s %v: %v: %s", filepath.Base(path), args, e, e.(*exec.ExitError).Stderr)
+		}
+		var envelope struct {
+			Data map[string]any `json:"data"`
+		}
+		if e = json.Unmarshal(b, &envelope); e != nil {
+			t.Fatal(e)
+		}
+		return envelope.Data
+	}
+	create := func(path, title string) string {
+		t.Helper()
+		return data(path, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", title, "--idempotency-key", title)["run_id"].(string)
+	}
+	if b, e := command(wrap, "run", "list", "--json").CombinedOutput(); e == nil || !strings.Contains(string(b), "taskfleet_cutover_pending") {
+		t.Fatalf("unguarded: %s %v", b, e)
+	}
+	legacy := create(old, "legacy")
+	// The predecessor process remains alive while the owner provisions its home.
+	supervisor := command(old, "supervise", legacy)
+	supervisor.Stdout, supervisor.Stderr = io.Discard, io.Discard
+	if e := supervisor.Start(); e != nil {
+		t.Fatal(e)
+	}
+	defer func() { _ = supervisor.Process.Kill(); _ = supervisor.Wait() }()
+	until := time.Now().Add(4 * time.Second)
+	for {
+		show := data(old, "run", "show", legacy)
+		if show["supervisor"].(map[string]any)["state"] == "alive" {
+			break
+		}
+		if time.Now().After(until) {
+			t.Fatalf("predecessor supervisor not reported alive: %+v", show["supervisor"])
+		}
+		time.Sleep(40 * time.Millisecond)
+	}
+	run := func(_ context.Context, _ upgradeUser, path string, args ...string) (stdout, stderr []byte, e error) {
+		stdout, e = command(path, args...).Output()
+		if exit, ok := e.(*exec.ExitError); ok {
+			stderr = exit.Stderr
+			t.Logf("gate: %s", stderr)
+		}
+		return
+	}
+	if got := stageTaskfleetHome(ctx, plan, upgradeUser{Name: "fixture"}, run); got.Status != "pending" || got.Reason != "upgrade_command_failed" {
+		t.Fatalf("interrupted gate: %+v", got)
+	}
+	if b, e := command(wrap, "run", "list", "--json").CombinedOutput(); e == nil || !strings.Contains(string(b), "taskfleet_cutover_pending") {
+		t.Fatalf("inhibited home became visible: %s %v", b, e)
+	}
+	if got := data(shim, "run", "show", legacy)["run_id"]; got != legacy {
+		t.Fatalf("legacy PATH shim: got %v", got)
+	}
+	if e := os.Remove(fault); e != nil {
+		t.Fatal(e)
+	}
+	if got := stageTaskfleetHome(ctx, plan, upgradeUser{Name: "fixture"}, run); got.Status != "activated" {
+		t.Fatalf("gate: %+v", got)
+	}
+	if show := data(wrap, "run", "show", legacy); show["supervisor"].(map[string]any)["state"] != "alive" {
+		t.Fatalf("legacy supervisor no longer reported alive: %+v", show["supervisor"])
+	}
+	isolated := create(wrap, "isolated")
+	late := create(personal, "late")
+	for _, r := range []struct {
+		id     string
+		schema float64
+		store  string
+	}{{legacy, 3, "runs"}, {late, 3, "runs"}, {isolated, 4, "formats/4/records"}} {
+		show := data(wrap, "run", "show", r.id)
+		if show["manifest"].(map[string]any)["schema_version"] != r.schema {
+			t.Fatalf("wrong writer schema: %+v", show)
+		}
+		if _, e := os.Stat(filepath.Join(root, r.store, r.id, "manifest.json")); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if b, e := command(personal, "run", "show", isolated, "--json").CombinedOutput(); e == nil {
+		t.Fatalf("legacy CLI saw isolated record: %s", b)
+	}
+}

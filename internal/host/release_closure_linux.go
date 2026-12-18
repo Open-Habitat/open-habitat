@@ -242,9 +242,20 @@ func coreAgentToolOwner(name string) string {
 }
 
 func validCoreAgentTools(files map[string]RuntimeFile, components map[string]RuntimeComponent) bool {
+	isolated := components["taskfleet"].Version == "0.29.1"
+	const guard = "runtime/taskfleet/bin/taskfleet"
+	ownerOf := func(name string) string {
+		if isolated && name == "taskfleet" {
+			return "agent-launcher"
+		}
+		return coreAgentToolOwner(name)
+	}
+	if isolated && (files[isolatedTaskfleetFile].Mode != 0755 || files[isolatedTaskfleetFile].Component != "taskfleet" || components["taskfleet"].Kind != "native" || files[guard].Mode != 0755 || files[guard].Component != "agent-launcher") {
+		return false
+	}
 	for path, f := range files {
 		if name, ok := strings.CutPrefix(path, "runtime/agent-bin/"); ok {
-			if _, known := CoreAgentTools[name]; !known || f.Mode != 0755 || f.Component != coreAgentToolOwner(name) {
+			if _, known := CoreAgentTools[name]; !known || f.Mode != 0755 || f.Component != ownerOf(name) {
 				return false
 			}
 		}
@@ -277,9 +288,16 @@ func validCoreAgentTools(files map[string]RuntimeFile, components map[string]Run
 		return false
 	}
 	for name, version := range CoreAgentTools {
-		owner := coreAgentToolOwner(name)
+		owner := ownerOf(name)
 		f, ok := files["runtime/agent-bin/"+name]
-		if !ok || f.Component != owner || components[owner].Kind != "native" || version != "" && components[owner].Version != version {
+		versionOwner := owner
+		if name == "taskfleet" {
+			versionOwner = name
+			if isolated {
+				version = "0.29.1"
+			}
+		}
+		if !ok || f.Component != owner || f.Mode != 0755 || components[owner].Kind != "native" || version != "" && components[versionOwner].Version != version {
 			return false
 		}
 	}
@@ -420,11 +438,18 @@ func coreAgentToolsObserved(ctx context.Context, r AuthenticatedRelease, gen str
 	if _, e := os.Lstat(gen); errors.Is(e, os.ErrNotExist) {
 		return "pass", "taskfleet_runtime_planned"
 	}
+	paths := make([]string, 0, len(CoreAgentTools)+1)
 	for name := range CoreAgentTools {
+		if name == "taskfleet" && files[isolatedTaskfleetFile].Path != "" {
+			paths = append(paths, isolatedTaskfleetFile, "runtime/taskfleet/bin/taskfleet")
+		}
+		paths = append(paths, "runtime/agent-bin/"+name)
+	}
+	for _, path := range paths {
 		if ctx.Err() != nil {
 			return "unavailable", "runtime_verification_required"
 		}
-		f, ok := files["runtime/agent-bin/"+name]
+		f, ok := files[path]
 		if !ok {
 			return "fail", "taskfleet_runtime_missing"
 		}

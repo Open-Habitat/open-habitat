@@ -1,0 +1,20 @@
+#!/bin/sh
+# The raw router defaults to the old layout on an unprovisioned home.
+# Publish only this guarded entry point on PATH.
+set -eu
+pending() {
+    printf '%s\n' '{"schema_version":1,"error":{"code":"taskfleet_cutover_pending","message":"This home has not completed staged Taskfleet activation."}}' >&2
+    exit 1
+}
+[ "$(/usr/bin/uname -s)" = Linux ] || pending
+home=${HOME:?}
+root=$home/.taskfleet
+[ "${TASKFLEET_HOME:-$root}" = "$root" ] || pending
+[ "$(/usr/bin/realpath -e -- "$root")" = "$root" ] || pending
+format=$root/formats/4
+marker=$root/.worker-admission-inhibited
+[ -f "$format/.habitat-admitted" ] && [ ! -L "$format/.habitat-admitted" ] &&
+    [ -f "$format/continuation.json" ] && [ ! -e "$marker" ] && [ ! -L "$marker" ] || pending
+export TASKFLEET_HOME=$root
+base=$(CDPATH= cd -P -- "$(/usr/bin/dirname -- "$0")/.." && pwd -P)
+exec "$base/taskfleet" "$@"

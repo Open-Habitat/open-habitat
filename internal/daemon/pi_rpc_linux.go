@@ -265,7 +265,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")
 		switch key {
-		case "OPEN_HABITAT_CONVERSATION_ID", "OPEN_HABITAT_WORKSPACE_ID", "OPEN_HABITAT_LAUNCH_GENERATION", "TASKFLEET_PI_TRUST_DEFAULT", "TASKFLEET_MODEL_RESOLVER":
+		case "OPEN_HABITAT_CONVERSATION_ID", "OPEN_HABITAT_WORKSPACE_ID", "OPEN_HABITAT_LAUNCH_GENERATION", "TASKFLEET_PI_TRUST_DEFAULT", "TASKFLEET_MODEL_RESOLVER", "OH_TASKFLEET_ROUTER":
 			continue
 		}
 		cmd.Env = append(cmd.Env, entry)
@@ -273,6 +273,12 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	// Keep provider discovery and package installs live. Pi's pinned RPC mode
 	// already skips the TUI's update checks; set its narrow version opt-out too.
 	cmd.Env = append(cmd.Env, "HOME="+home, "PI_SKIP_VERSION_CHECK=1")
+	if router := selectedTaskfleet(); router != "" {
+		if st, e := os.Lstat(router); e != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0111 == 0 {
+			return nil, errors.New("guarded Taskfleet launcher unavailable in the selected runtime")
+		}
+		cmd.Env = append(cmd.Env, "OH_TASKFLEET_ROUTER="+router)
+	}
 	if managed != "" {
 		cmd.Env = append(cmd.Env, taskfleetManagedTrustEnv)
 	}

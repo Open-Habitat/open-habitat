@@ -26,6 +26,31 @@ func agentPath(home string) string {
 	return agentPathWith(home, release, selected)
 }
 
+// managedTaskfleet names the guarded entry point, not the raw successor.
+// A missing guard in an isolated runtime must not fall through to personal PATH.
+func managedTaskfleet(release, selected string) string {
+	storeDir := func(root string) string { return filepath.Join(root, "taskfleet") }
+	dir := agentRuntimeDir(release, selected, storeDir, "taskfleet")
+	if dir == "" {
+		dir = agentRuntimeDir(release, selected, storeDir, "bin/taskfleet")
+		if dir == "" {
+			return ""
+		}
+	}
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
+	return filepath.Join(dir, "bin", "taskfleet")
+}
+
+func selectedTaskfleet() string {
+	selected := ""
+	if runtime, err := core.LoadSharedPiRuntime(); err == nil {
+		selected = filepath.Dir(filepath.Dir(runtime.Node))
+	}
+	return managedTaskfleet(agentRelease(), selected)
+}
+
 // agentRelease is the directory of the release this daemon was launched from,
 // through its launch selector when that reaches the same bytes.
 func agentRelease() string {
@@ -56,6 +81,9 @@ func agentPathWith(home, release, selectedRuntime string) string {
 	if dir := agentCoreToolsDir(release, selectedRuntime); dir != "" {
 		path += ":" + dir
 	}
+	if router := managedTaskfleet(release, selectedRuntime); router != "" {
+		path = "PATH=" + filepath.Dir(router) + ":" + path[len("PATH="):]
+	}
 	return path
 }
 
@@ -67,6 +95,9 @@ func coreToolsDir(runtimeRoot string) string { return filepath.Join(runtimeRoot,
 // agentClaudeCodeDir resolves Claude Code: the release's own payload, which
 // follows upgrades, else the selected runtime, and never an absent directory.
 func agentCoreToolsDir(release, selectedRuntime string) string {
+	if router := managedTaskfleet(release, selectedRuntime); router != "" {
+		return coreToolsDir(filepath.Dir(filepath.Dir(filepath.Dir(router))))
+	}
 	return agentRuntimeDir(release, selectedRuntime, coreToolsDir, "taskfleet")
 }
 

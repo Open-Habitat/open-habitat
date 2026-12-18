@@ -253,11 +253,13 @@ export function branchFacts(branch) {
 // The list reads here are scoped by creator; the buffer is a runaway-reply
 // guard, not a budget for the account's entire history.
 function taskfleet(args, cwd, timeout = 2500) {
-  return new Promise(resolve => execFile('taskfleet', args, { cwd, timeout, maxBuffer: 64 << 20, env: process.env }, (error, stdout) => {
+  const router = process.env.OH_TASKFLEET_ROUTER;
+  const env = router ? { ...process.env, TASKFLEET_HOME: join(process.env.HOME, '.taskfleet') } : process.env;
+  return new Promise(resolve => execFile(router || 'taskfleet', args, { cwd, timeout, maxBuffer: 64 << 20, env }, (error, stdout) => {
     // Without Taskfleet no run exists (the daemon's rest report agrees): an
     // empty inventory, not an unread one.
     if (error) {
-      if (error.code === 'ENOENT') { resolve(args[1] === 'list' ? { runs: [] } : undefined); return; }
+      if (!router && error.code === 'ENOENT') { resolve(args[1] === 'list' ? { runs: [] } : undefined); return; }
       if (args[1] === 'show' && typeof error.code === 'number') {
         try {
           const v = JSON.parse(stdout);

@@ -126,13 +126,19 @@ def check_crates(tool, cargo_lock):
         raise ValueError('incomplete Rust source lock: ' + tool['name'])
 
 
+def executable_path(name, version):
+    if name == 'taskfleet' and version == '0.29.1':
+        return 'runtime/taskfleet/taskfleet'
+    return 'runtime/agent-bin/' + name
+
+
 def add_tool(tool, target, put_bytes, fetcher=fetch):
     """Place one tool's binary and licence records; return its licence files."""
     pin = tool['targets'][target]
     name = tool['name']
     if set(tool['targets']) != {'linux-amd64', 'linux-arm64'}:
         raise ValueError('lock must pin every target: ' + name)
-    put_bytes(binary(fetcher(pin['url'], pin['sha256']), pin['member']), 'runtime/agent-bin/' + name, name, True)
+    put_bytes(binary(fetcher(pin['url'], pin['sha256']), pin['member']), executable_path(name, tool['version']), name, True)
     files = {f['filename']: fetcher(f['url'], f['sha256']) for f in tool['files']}
     if set(files) != {'LICENSE', 'Cargo.lock'} or not files['LICENSE'].strip():
         raise ValueError('tool licence or Cargo.lock missing: ' + name)
@@ -163,7 +169,7 @@ def check_executables(root, lock):
     """The placed binaries report exactly the locked versions; return Taskfleet's skills catalog."""
     by_name = {t['name']: t for t in lock['tools']}
     tf = by_name['taskfleet']
-    info = json.loads(subprocess.run([str(root / 'runtime/agent-bin/taskfleet'), 'version', '--output', 'json'], check=True, capture_output=True, env={'PATH': '/usr/bin:/bin', 'HOME': '/nonexistent'}).stdout)['data']
+    info = json.loads(subprocess.run([str(root / executable_path('taskfleet', tf['version'])), 'version', '--output', 'json'], check=True, capture_output=True, env={'PATH': '/usr/bin:/bin', 'HOME': '/nonexistent'}).stdout)['data']
     if info['version'] != tf['version'] or info['commit'] != tf['commit'] or not info['skills'] or any(s['cli_version'] != tf['version'] for s in info['skills']):
         raise ValueError('taskfleet executable disagrees with its lock')
     wm = subprocess.run([str(root / 'runtime/agent-bin/workmux'), '--version'], check=True, capture_output=True, env={'PATH': '/usr/bin:/bin', 'HOME': '/nonexistent'}).stdout.decode().split()
@@ -177,7 +183,9 @@ def install_skills(root, scratch, names):
     home = scratch / 'home'
     home.mkdir(mode=0o700)
     target = scratch / 'skills'
-    subprocess.run([str(root / 'runtime/agent-bin/taskfleet'), 'skill', 'install', '--agent', 'pi', '--target', str(target), '--output', 'json'], check=True, capture_output=True,
+    router = root / 'runtime/taskfleet/taskfleet'
+    binary = router if router.exists() else root / 'runtime/agent-bin/taskfleet'
+    subprocess.run([str(binary), 'skill', 'install', '--agent', 'pi', '--target', str(target), '--output', 'json'], check=True, capture_output=True,
                    env={'PATH': '/usr/bin:/bin', 'HOME': str(home), 'TASKFLEET_HOME': str(home / '.taskfleet')})
     written = target / '.pi/agent/skills'
     if sorted(p.name for p in written.iterdir()) != names:

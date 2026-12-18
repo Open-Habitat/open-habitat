@@ -198,6 +198,11 @@ const taskfleetLivenessTTL = 10 * time.Second
 // covers, so a settled run is listed afresh; supervisor liveness is not in
 // any record, so a listing with unsettled runs expires after a short time.
 func (t *taskfleetRunFacts) list(ctx context.Context, home string) ([]nativeSpinoff, bool) {
+	if selectedTaskfleet() != "" {
+		// A legacy inventory stamp cannot attest that an isolated store is
+		// unchanged. Leave store ownership and inventory to the router.
+		return listTaskfleetRuns(ctx, home)
+	}
 	binary := taskfleetBinary(home)
 	if binary == "" {
 		return nil, false

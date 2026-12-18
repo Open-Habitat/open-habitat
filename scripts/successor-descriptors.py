@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the manifest inputs for a product-only successor of a published release.
+"""Write the manifest inputs for a successor of a published release.
 
 A product-only successor reuses every runtime archive of its predecessor but
 still needs its own manifest, because the upgrade authenticates the
@@ -57,12 +57,23 @@ def package_files(path, arch, *, require_companions=False):
     return files
 
 
+def taskfleet_pin(artifact):
+    closure = artifact['closure']
+    version, = (c['version'] for c in closure['components'] if c['name'] == 'taskfleet')
+    path = 'runtime/taskfleet/taskfleet' if version == '0.29.1' else 'runtime/agent-bin/taskfleet'
+    sha, = (f['sha256'] for f in closure['files'] if f['path'] == path and f['component'] == 'taskfleet' and f['mode'] == 0o755)
+    if not re.fullmatch(r'[0-9a-f]{64}', sha):
+        raise ValueError('invalid Taskfleet binary digest')
+    return version, sha
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--predecessor', required=True, help='published release directory of the installed release')
     p.add_argument('--package', required=True, help="successor open-habitat-*-linux-<arch>.tar.gz for the predecessor's architecture")
     p.add_argument('--output', required=True, help='existing directory for artifacts.json and upgrade.json')
     p.add_argument('--archive-release', help='immutable predecessor GitHub tag holding archives without an existing archive_release; validated by release-upload-plan.py before upload')
+    p.add_argument('--rebuilt-core', type=Path, help='rebuilt core artifact.json, for the bundled Taskfleet cutover')
     args = p.parse_args(argv)
     if args.archive_release is not None and not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?', args.archive_release):
         p.error('--archive-release must be a named vX.Y.Z[-suffix] tag')
@@ -85,6 +96,21 @@ def main(argv=None):
     upgrade = {'protocol': 1, 'predecessor_binary_sha256': previous['sha256'],
                'predecessor': {'version': manifest['version'], 'manifest_sha256': hashlib.sha256(raw).hexdigest()},
                'product': package_files(args.package, arch, require_companions=True)}
+    if args.rebuilt_core:
+        core = json.loads(args.rebuilt_core.read_bytes())
+        if core['profile'] != 'core' or 'archive_release' in core:
+            p.error('--rebuilt-core must name the newly built core descriptor')
+        original, = (a for a in manifest['artifacts'] if a['profile'] == 'core')
+        try:
+            before, sha_before = taskfleet_pin(original)
+            after, sha_after = taskfleet_pin(core)
+        except (KeyError, ValueError) as e:
+            p.error(f'Taskfleet cutover requires both binary closure pins: {e}')
+        if before not in ('0.28.0', '0.28.1') or after != '0.29.1' or sha_before == sha_after:
+            p.error('--rebuilt-core requires the qualified 0.28.x to 0.29.1 edge')
+        upgrade['taskfleet_cutover'] = dict(contract_version=1, policy='isolated-4', owner_protocol='staged-per-home-v1',
+                                            predecessor_taskfleet_sha256=sha_before, successor_taskfleet_sha256=sha_after)
+        manifest['artifacts'] = [core if a['profile'] == 'core' else a for a in manifest['artifacts']]
     for name, doc in (('artifacts.json', manifest['artifacts']), ('upgrade.json', upgrade)):
         with open(out / name, 'x') as f:
             json.dump(doc, f)

@@ -1950,14 +1950,34 @@ preserves native workers; it does not enforce this drain. Across a state-schema
 change, keep Taskfleet launches and resident resumes paused until the switch is
 complete, and do not let an older binary write to the same state afterward.
 Check `taskfleet version`
-from a new Habitat terminal after upgrading. Habitat does not replace a
-personal binary earlier on `PATH`. Use 0.28.0 or newer: 0.27.0 understands
+from a new Habitat terminal after upgrading. For the unpartitioned core,
+Habitat does not replace a personal binary earlier on `PATH`. Use 0.28.0 or newer: 0.27.0 understands
 the resolver but rejects structured refusals as resolver errors, and earlier
 versions cannot run the resolver at all. Habitat logs a warning if it detects
 an older binary. Reopen pre-upgrade terminal shells and restart pre-upgrade
 conversation processes so new commands inherit the resolver. For native Claude
 Code, keep gateway overrides in its native settings files so they apply
 consistently outside Taskfleet too.
+
+The Linux `upgrade.taskfleet_cutover` manifest capability qualifies only the
+0.28.0/0.28.1 → 0.29.1 edge. It does not drain old supervisors or move runs.
+Retain both generations' Taskfleet executables and every live launcher's
+original path and bytes; do not prune the legacy payload even after the
+legacy store appears quiet. Use the guarded Taskfleet command from new Habitat
+conversations. The raw successor is an owner input, not a command to put on a
+personal `PATH`: it can write to the legacy layout in an unqualified home.
+Neither 0.29.0 nor rollback to a legacy-only runtime is a supported substitute.
+
+In the upgrade result, `taskfleet_homes` reports each account as `activated`
+or `pending`. Pending is not a host-upgrade failure: the guarded command
+refuses in that home, while existing workers and unrelated accounts keep
+working. Address the reported gate blocker and repeat the same approved
+upgrade using its immutable owner path while that release is installed. This
+also qualifies bindings added since the upgrade, without stopping the host a
+second time. Do not remove Taskfleet's inhibit or continuation records to fix
+an uncertain activation; reconcile under its staged gate. A fresh installation
+without an authenticated predecessor cannot use this upgrade edge to qualify
+Taskfleet homes.
 
 Browser conversations and the composer's `/` list load a workspace's own
 project resources: skills in `.agents/skills` or `.pi/skills`, prompt

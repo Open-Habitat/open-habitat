@@ -334,6 +334,33 @@ func TestAgentPathFindsCoreTaskfleet(t *testing.T) {
 
 // A browser conversation loads the Taskfleet skills extension of the same
 // core runtime tree whose taskfleet is on the agent PATH, and none without it.
+func TestAgentPathPrefersGuardedTaskfleet(t *testing.T) {
+	home := t.TempDir()
+	runtime := t.TempDir()
+	guard := filepath.Join(runtime, "taskfleet", "bin", "taskfleet")
+	for _, p := range []string{guard, filepath.Join(runtime, "taskfleet", "taskfleet"), filepath.Join(home, ".local", "bin", "taskfleet")} {
+		if e := os.MkdirAll(filepath.Dir(p), 0700); e != nil {
+			t.Fatal(e)
+		}
+		if e := os.WriteFile(p, []byte("#!/bin/sh\nexit 0\n"), 0700); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if got := managedTaskfleet("", runtime); got != guard {
+		t.Fatalf("router = %q, want %q", got, guard)
+	}
+	parts := filepath.SplitList(strings.TrimPrefix(agentPathWith(home, "", runtime), "PATH="))
+	if parts[0] != filepath.Dir(guard) {
+		t.Fatalf("guard is not first: %v", parts)
+	}
+	if e := os.Remove(guard); e != nil {
+		t.Fatal(e)
+	}
+	if got := managedTaskfleet("", runtime); got != guard {
+		t.Fatalf("missing guard fell through to personal PATH: %q", got)
+	}
+}
+
 func TestTaskfleetSkillsExtensionFollowsAgentTools(t *testing.T) {
 	release := t.TempDir()
 	selected := t.TempDir()

@@ -73,7 +73,9 @@ type UpgradeResult struct {
 	Announcement *UpgradeAnnouncement `json:"announcement,omitempty"`
 	// Recovery says why a recovery_required stop was refused, as the
 	// operation record keeps it.
-	Recovery *UpgradeRecovery `json:"recovery,omitempty"`
+	Recovery        *UpgradeRecovery       `json:"recovery,omitempty"`
+	TaskfleetPolicy string                 `json:"taskfleet_policy,omitempty"`
+	TaskfleetHomes  []taskfleetHomeOutcome `json:"taskfleet_homes,omitempty"`
 }
 
 func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error) {
@@ -96,6 +98,10 @@ func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error)
 		return UpgradePlan{}, e
 	}
 	u := r.manifest.Upgrade
+	cutover, e := taskfleetEdge(predecessor, r)
+	if e != nil {
+		return UpgradePlan{}, e
+	}
 	predecessorSum, err := trustedFileDigest(generationPath(old) + "/open-habitat")
 	if u == nil || err != nil || predecessorSum != u.PredecessorBinarySHA256 || old.Release != u.Predecessor || !upgradeDeclarationSame(old, s) {
 		return UpgradePlan{}, ErrUpgradeTarget
@@ -105,6 +111,9 @@ func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error)
 		return UpgradePlan{}, ErrImmutable
 	}
 	p := UpgradePlan{Protocol: "host.upgrade.v1", Predecessor: old.Release, Target: s.Release, OwnerBinary: generationPath(s) + "/open-habitat", Checks: []Check{}, Approvable: true, Actions: []Action{{"upgrade.stage", "planned", "authenticated_successor"}, {"upgrade.quiesce", "planned", "explicit_maintenance_required"}, {"upgrade.activate", "planned", "restart_native_consumers"}, {"upgrade.verify", "planned", "structural_acceptance_required"}}}
+	if cutover != nil {
+		p.Actions = append(p.Actions, Action{"upgrade.taskfleet_cutover", "planned", "staged_per_home_isolated_4"})
+	}
 	p.Actions = append(p.Actions, serverBrowserAction(), chromeUpdatesAction())
 	if legacyViewLinks(s.Gateway.UID) {
 		p.Actions = append(p.Actions, Action{"upgrade.view_addresses", "planned", "old_share_links_stop_working"})
@@ -219,6 +228,7 @@ type upgradeDriver struct {
 	steps          []upgradeStep
 	fence          func(context.Context) error
 	verifyComplete func(context.Context, *Lock, Operation) (bool, error)
+	retryTaskfleet func(context.Context, *Lock, Operation) error
 	finishAccepted func(context.Context, *Lock, Operation) (bool, error)
 	// notice is the advisory record's path; empty announces nothing (unit
 	// drivers that do not exercise the countdown). wait counts the lead
@@ -408,6 +418,11 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 			}
 			if !ok {
 				return r, upgradeRecovery("acceptance_incomplete")
+			}
+			if d.retryTaskfleet != nil {
+				if e = d.retryTaskfleet(ctx, l, o); e != nil {
+					return r, e
+				}
 			}
 			r.Outcome = "no_change"
 			r.Would = []Action{}

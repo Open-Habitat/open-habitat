@@ -47,11 +47,47 @@ type ReleaseManifest struct {
 // bytes, separately from runtime closure. Compatibility is an explicit protocol,
 // never an inference from version ordering or a claim supplied by the operator.
 type ReleaseUpgrade struct {
-	Protocol                int           `json:"protocol"`
-	PredecessorBinarySHA256 string        `json:"predecessor_binary_sha256"`
-	Predecessor             Release       `json:"predecessor"`
-	Product                 []ProductFile `json:"product"`
+	Protocol                int               `json:"protocol"`
+	PredecessorBinarySHA256 string            `json:"predecessor_binary_sha256"`
+	Predecessor             Release           `json:"predecessor"`
+	Product                 []ProductFile     `json:"product"`
+	TaskfleetCutover        *TaskfleetCutover `json:"taskfleet_cutover,omitempty"`
 }
+
+type TaskfleetCutover struct {
+	ContractVersion int    `json:"contract_version"`
+	Policy          string `json:"policy"`
+	OwnerProtocol   string `json:"owner_protocol"`
+	PredecessorSHA  string `json:"predecessor_taskfleet_sha256"`
+	SuccessorSHA    string `json:"successor_taskfleet_sha256"`
+}
+
+const legacyTaskfleetFile = "runtime/agent-bin/taskfleet"
+const isolatedTaskfleetFile = "runtime/taskfleet/taskfleet"
+
+func taskfleetPin(m ReleaseManifest) (version, path, digest string) {
+	for _, a := range m.Artifacts {
+		if a.Profile != "core" || a.Closure == nil {
+			continue
+		}
+		for _, c := range a.Closure.Components {
+			if c.Name == "taskfleet" {
+				version = c.Version
+			}
+		}
+		path = legacyTaskfleetFile
+		if version == "0.29.1" {
+			path = isolatedTaskfleetFile
+		}
+		for _, f := range a.Closure.Files {
+			if f.Path == path && f.Component == "taskfleet" && f.Mode == 0755 {
+				return version, path, f.SHA256
+			}
+		}
+	}
+	return version, "", ""
+}
+
 type ProductFile struct {
 	Path   string `json:"path"`
 	SHA256 string `json:"sha256"`
@@ -173,6 +209,12 @@ func validRelease(m ReleaseManifest) bool {
 				return false
 			}
 			packages[id] = true
+		}
+	}
+	if m.Upgrade != nil && m.Upgrade.TaskfleetCutover != nil {
+		version, _, digest := taskfleetPin(m)
+		if version != "0.29.1" || digest != m.Upgrade.TaskfleetCutover.SuccessorSHA {
+			return false
 		}
 	}
 	if !profiles["core"] {
@@ -323,8 +365,14 @@ func exactReleaseFields(b []byte) bool {
 	}
 	if _, present := raw["upgrade"]; present {
 		allowed = append(allowed, "upgrade")
-		if string(raw["upgrade"]) == "null" {
+		var upgrade map[string]json.RawMessage
+		if json.Unmarshal(raw["upgrade"], &upgrade) != nil || upgrade == nil {
 			return false
+		}
+		if cutover, present := upgrade["taskfleet_cutover"]; present {
+			if _, ok := keys(cutover, []string{"contract_version", "policy", "owner_protocol", "predecessor_taskfleet_sha256", "successor_taskfleet_sha256"}); !ok {
+				return false
+			}
 		}
 	}
 	m, ok := keys(b, allowed)
@@ -373,6 +421,9 @@ func exactReleaseFields(b []byte) bool {
 
 func validUpgrade(u *ReleaseUpgrade, version string) bool {
 	if u.Protocol != 1 || !digestRE.MatchString(u.PredecessorBinarySHA256) || !versionRE.MatchString(u.Predecessor.Version) || u.Predecessor.Version == version || !digestRE.MatchString(u.Predecessor.ManifestSHA256) || len(u.Product) < 2 || len(u.Product) > 100000 {
+		return false
+	}
+	if t := u.TaskfleetCutover; t != nil && (t.ContractVersion != 1 || t.Policy != "isolated-4" || t.OwnerProtocol != "staged-per-home-v1" || !digestRE.MatchString(t.PredecessorSHA) || !digestRE.MatchString(t.SuccessorSHA) || t.PredecessorSHA == t.SuccessorSHA) {
 		return false
 	}
 	seen := map[string]bool{}

@@ -47,7 +47,7 @@ func workerActivity(home *os.File, uid int, r nativeSpinoff, now time.Time) stri
 	if n.Harness != "pi" || n.Support != "supported" || p.Anchor != "state-root" || p.Availability != "available" || p.Path == nil || !safeRelative(*p.Path) {
 		return ""
 	}
-	b, cut, ok := readHomeFile(int(home.Fd()), filepath.Join(".taskfleet", *p.Path), uid, workerActivityTail, true, true)
+	b, cut, ok := readTaskfleetArtifact(home, uid, *p.Path, r.ID, false, workerActivityTail, true)
 	if !ok {
 		return ""
 	}
@@ -85,6 +85,25 @@ func workerActivity(home *os.File, uid int, r nativeSpinoff, now time.Time) stri
 		return workerBlocked
 	}
 	return ""
+}
+
+// Taskfleet resolves the full run ID and emits a relative transcript hint,
+// but 0.29.1 does not expose a store identifier with that hint. Resolve only
+// that artifact (not run state), refusing duplicate readable candidates.
+func readTaskfleetArtifact(home *os.File, uid int, hint, run string, archived bool, limit int64, tail bool) ([]byte, bool, bool) {
+	legacy, isolated := ".taskfleet", ".taskfleet/formats/4"
+	if archived {
+		legacy, isolated = filepath.Join(legacy, "runs", run), filepath.Join(isolated, "records", run)
+	}
+	b, cut, ok := readHomeFile(int(home.Fd()), filepath.Join(legacy, hint), uid, limit, true, tail)
+	native, nativeCut, nativeOK := readHomeFile(int(home.Fd()), filepath.Join(isolated, hint), uid, limit, true, tail)
+	if ok && nativeOK {
+		return nil, false, false
+	}
+	if nativeOK {
+		return native, nativeCut, true
+	}
+	return b, cut, ok
 }
 
 func safeRelative(p string) bool {

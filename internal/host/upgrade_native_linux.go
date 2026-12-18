@@ -83,10 +83,12 @@ type upgradeWorkEntry struct {
 	Job         string   `json:"job,omitempty"`
 }
 type nativeUpgrade struct {
-	site    Site
-	request UpgradeRequest
-	n       *nativeApply
-	proof   upgradeProof
+	site           Site
+	request        UpgradeRequest
+	n              *nativeApply
+	proof          upgradeProof
+	taskfleetPlan  *taskfleetUpgradePlan
+	taskfleetHomes []taskfleetHomeOutcome
 	// The broker's root-local baseline and its check; tests substitute a
 	// stand-in.
 	captureBroker func(context.Context) (provision.BrokerBaseline, error)
@@ -116,9 +118,23 @@ func upgradeNative(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 			return errors.Join(ErrRuntimePackages, e)
 		}
 		return nil
-	}, payloads: func() []PayloadTiming { return n.n.payloads }, isOwner: func() bool { exe, e := os.Executable(); return e == nil && exe == generationPath(s)+"/open-habitat" }, prepare: n.prepare, fence: n.failureFence, verifyComplete: n.complete, finishAccepted: n.finishAccepted, notice: upgradenotice.Path, reach: func() []upgradeUser { return n.proof.Users }, daemonsActive: daemonsActive, removing: removalUnderWay,
+	}, payloads: func() []PayloadTiming { return n.n.payloads }, isOwner: func() bool { exe, e := os.Executable(); return e == nil && exe == generationPath(s)+"/open-habitat" }, prepare: func(c context.Context, l *Lock, o Operation) error {
+		if e := n.prepareTaskfleet(c, l, o); e != nil {
+			return e
+		}
+		return n.prepare(c, l, o)
+	}, fence: n.failureFence, verifyComplete: n.complete, retryTaskfleet: n.retryTaskfleet, finishAccepted: n.finishAccepted, notice: upgradenotice.Path, reach: func() []upgradeUser { return n.proof.Users }, daemonsActive: daemonsActive, removing: removalUnderWay,
 		steps: []upgradeStep{{"quiescing", n.quiesce}, {"activating", n.activate}, {"verifying", n.verify}, {"verified", n.open}}}
+	if !req.DryRun && !upgradeCandidate(d.journal, d.owner, req.ApprovedPlan) {
+		if r, found, e := n.retryHistoricalTaskfleet(ctx); found || e != nil {
+			return r, e
+		}
+	}
 	r, e := executeUpgrade(ctx, req, d)
+	if n.taskfleetPlan != nil {
+		r.TaskfleetPolicy = n.taskfleetPlan.Cutover.Policy
+		r.TaskfleetHomes = n.taskfleetHomes
+	}
 	// As in apply: after the upgrade, never inside its downtime or journal.
 	if e == nil && !req.DryRun && (r.Outcome == "upgraded" || r.Outcome == "no_change") {
 		r.ServerBrowser, e = requireServerBrowser(ctx, req.Progress)
@@ -255,6 +271,14 @@ func (n *nativeUpgrade) activate(ctx context.Context, l *Lock, o Operation) erro
 	}
 	if e = installRuntimePackages(ctx, n.site, r, generationPath(n.site)); e != nil {
 		return errors.Join(ErrRuntimePackages, e)
+	}
+	if n.taskfleetPlan != nil {
+		if e = publishLink(taskfleetLegacyLink, n.taskfleetPlan.Legacy); e != nil {
+			return e
+		}
+	}
+	if e = n.stageTaskfleetHomes(ctx, n.proof.Users); e != nil {
+		return e
 	}
 	// Selector replacement is restricted to this pinned predecessor/successor.
 	if e = switchUpgradeSelectors(n.site, n.predecessorDigest()); e != nil {
@@ -426,6 +450,11 @@ func (n *nativeUpgrade) complete(ctx context.Context, l *Lock, o Operation) (boo
 	}
 	if e = n.n.verifyStructure(ctx, administrationCurrent); e != nil {
 		return false, e
+	}
+	if n.taskfleetPlan != nil {
+		if e = replacePrivateAt(l.fd, taskfleetRetryIndex(o.PlanID), []byte(o.ID)); e != nil {
+			return false, recoveryAs(e, "publication_split")
+		}
 	}
 	return true, nil
 }

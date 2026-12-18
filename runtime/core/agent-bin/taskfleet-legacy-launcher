@@ -1,0 +1,4 @@
+#!/bin/sh
+# Existing workers can still have the release selector's agent-bin on PATH.
+# That path must continue to offer a legacy client even if their home is pending.
+exec /opt/open-habitat/taskfleet-legacy "$@"

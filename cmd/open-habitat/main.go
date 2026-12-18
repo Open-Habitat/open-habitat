@@ -14,6 +14,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 6 && os.Args[1] == "upgrade-taskfleet-home" {
+		if !host.TaskfleetHomeStep(os.Args[2], os.Args[3], os.Args[4], os.Args[5]) {
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 4 && os.Args[1] == "upgrade-listener-probe" {
 		if !host.ProbeUpgradeListener(os.Args[2], os.Args[3]) {
 			os.Exit(1)

@@ -148,6 +148,8 @@ func hostErrorBase(e error) *cliError {
 	switch {
 	case errors.Is(e, host.ErrUpgradeOwner):
 		return &cliError{code: "upgrade_owner_required", message: "invoke result.data.plan.owner_binary by its explicit immutable path; never use current for recovery", exit: 1}
+	case errors.Is(e, host.ErrTaskfleetCutover):
+		return &cliError{code: "upgrade_taskfleet_edge_unqualified", message: "require the approved Linux Taskfleet 0.28.x predecessor and staged 0.29.1 router, their pinned bytes, and the original per-home activation plan", exit: 1}
 	case errors.Is(e, host.ErrUpgradeTarget):
 		return &cliError{code: "upgrade_target_invalid", message: "require an authenticated compatible named successor, exact product bytes and unchanged site declaration", exit: 1}
 	case errors.Is(e, host.ErrUpgradeBlocked):

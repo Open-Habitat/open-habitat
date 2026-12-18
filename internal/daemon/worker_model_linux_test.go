@@ -5,6 +5,7 @@ package daemon
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -230,7 +231,27 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 		}
 	}
 	tf := filepath.Join(bin, "taskfleet")
-	if b, err := cmd(ctx, tf, "version", "--json").Output(); err != nil || !bytes.Contains(bytes.Join(bytes.Fields(b), nil), []byte(`"version":"0.28.1"`)) {
+	version, records := "0.28.1", "runs"
+	state := filepath.Join(home, "state")
+	router := filepath.Join(filepath.Dir(bin), "taskfleet", "taskfleet")
+	if _, e := os.Stat(router); e == nil {
+		legacy := os.Getenv("OH_TASKFLEET_TEST_LEGACY")
+		if legacy == "" {
+			t.Fatal("OH_TASKFLEET_TEST_LEGACY must name the retained 0.28.x binary for an isolated runtime")
+		}
+		b, e := os.ReadFile(legacy)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = os.Mkdir(state, 0700); e != nil {
+			t.Fatal(e)
+		}
+		if out, e := cmd(ctx, router, "run", "upgrade-lock", "--json", "--legacy-predecessor", legacy, "--predecessor-sha256", fmt.Sprintf("%x", sha256.Sum256(b)), "--", "/bin/true").CombinedOutput(); e != nil {
+			t.Fatalf("stage isolated fixture: %v: %s", e, out)
+		}
+		tf, version, records, state = router, "0.29.1", "records", filepath.Join(state, "formats", "4")
+	}
+	if b, err := cmd(ctx, tf, "version", "--json").Output(); err != nil || !bytes.Contains(bytes.Join(bytes.Fields(b), nil), []byte(`"version":"`+version+`"`)) {
 		t.Fatalf("expected the released pinned Taskfleet: %v: %s", err, b)
 	}
 	workspace := workspaceID(cfg, Workspace{Name: "project"})
@@ -324,7 +345,7 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 	// The next round observes the native session's model, not the original
 	// workspace settings or the concrete model pinned to its first launch.
 	id := started.Data.ID
-	paths, err := filepath.Glob(filepath.Join(home, "state", ".creating", "pi-sessions", id, "pi-session-*.jsonl"))
+	paths, err := filepath.Glob(filepath.Join(state, ".creating", "pi-sessions", id, "pi-session-*.jsonl"))
 	if err != nil || len(paths) != 1 {
 		t.Fatalf("expected the synthetic worker's native session: %v %v", paths, err)
 	}
@@ -347,7 +368,7 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 	workerTestFile(t, finishRound, "", 0600)
 	exitDeadline := time.Now().Add(15 * time.Second)
 	for {
-		node, err := os.ReadFile(filepath.Join(home, "state", "runs", id, "nodes", "n-0001.json"))
+		node, err := os.ReadFile(filepath.Join(state, records, id, "nodes", "n-0001.json"))
 		var state struct {
 			WorkerExit *struct{} `json:"worker_exit"`
 		}

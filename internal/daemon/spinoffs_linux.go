@@ -642,11 +642,9 @@ func readSpinoffTranscript(cfg transport.Config, runID string, n spinoffNode) sp
 	for _, archived := range []bool{true, false} {
 		p := n.Live
 		cwd := n.Worktree
-		base := ".taskfleet"
 		if archived {
 			p = n.Original
 			cwd = n.OriginalCwd
-			base = filepath.Join(base, "runs", runID)
 			if p.Anchor != "run-root" {
 				continue
 			}
@@ -656,7 +654,7 @@ func readSpinoffTranscript(cfg transport.Config, runID string, n spinoffNode) sp
 		if p.Availability != "available" || p.Path == nil || *p.Path == "" || filepath.IsAbs(*p.Path) || filepath.Clean(*p.Path) == ".." || strings.HasPrefix(filepath.Clean(*p.Path), "../") || !filepath.IsAbs(cwd) {
 			continue
 		}
-		b, _, ok := readHomeFile(int(home.Fd()), filepath.Join(base, *p.Path), cfg.UID, workerFileLimit, true, false)
+		b, _, ok := readTaskfleetArtifact(home, cfg.UID, *p.Path, runID, archived, workerFileLimit, false)
 		if !ok {
 			continue
 		}
@@ -693,6 +691,9 @@ func taskfleetVersionAtLeast(v string, minMinor int) bool {
 // Absence is stronger than no runnable binary: a broken symlink, missing
 // execute permission or unreadable directory cannot prove an empty inventory.
 func taskfleetAbsent(home string) bool {
+	if selectedTaskfleet() != "" {
+		return false
+	}
 	for _, dir := range filepath.SplitList(strings.TrimPrefix(agentPath(home), "PATH=")) {
 		if _, err := os.Lstat(filepath.Join(dir, "taskfleet")); !os.IsNotExist(err) {
 			return false
@@ -702,6 +703,9 @@ func taskfleetAbsent(home string) bool {
 }
 
 func taskfleetBinary(home string) string {
+	if router := selectedTaskfleet(); router != "" {
+		return router
+	}
 	for _, dir := range filepath.SplitList(strings.TrimPrefix(agentPath(home), "PATH=")) {
 		path := filepath.Join(dir, "taskfleet")
 		if st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0111 != 0 {
@@ -853,8 +857,17 @@ func workerFailedUnseen(ctx context.Context, home string, uid int, owned []nativ
 		return false
 	}
 	var dir *os.File
+	routed := selectedTaskfleet() != ""
 	for _, r := range owned {
 		if spinoffState(r) != "failed" {
+			continue
+		}
+		if routed {
+			detail, shown := showSpinoff(ctx, home, r.ID, parent)
+			ended, err := time.Parse(time.RFC3339Nano, detail.Manifest.UpdatedAt)
+			if shown && spinoffState(detail) == "failed" && err == nil && ended.After(changed) && !failedWorkGone(detail) {
+				return true
+			}
 			continue
 		}
 		if dir == nil {

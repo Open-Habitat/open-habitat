@@ -11,9 +11,14 @@ profiles.
 
 `runtime/agent-bin` in the payload is the directory the daemon puts last on
 agents' `PATH`, so it holds only commands meant for agents and the release
-closure refuses anything else there. A person's own installation of any of
-them comes first and is never replaced or edited, and nothing writes their Pi
-settings. `pbcopy` and `pbpaste` there are for commands run in a Habitat
+closure refuses anything else there. A person's own tools are never replaced
+or edited, and nothing writes their Pi settings. With isolated Taskfleet, the
+daemon selects `runtime/taskfleet/bin/taskfleet` by absolute path and puts
+only its guarded directory first for new agent commands. The raw router must
+stay off PATH: before per-home qualification it can write to the old layout.
+The legacy shim in `agent-bin` exists for commands on pre-upgrade worker PATHs
+and follows the owner-published retained writer link, never the isolated router.
+This preserves existing work even in a pending home. `pbcopy` and `pbpaste` there are for commands run in a Habitat
 terminal and add no interface of their own (Jari, 2026-11-25): `pbcopy` goes
 through the terminal's tmux and OSC 52 to the Copy action the browser terminal
 already has, and `pbpaste` prints tmux's newest paste buffer, never the

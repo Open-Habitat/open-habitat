@@ -108,6 +108,9 @@ def build(work, out, release_target, inputs=Path('/inputs')):
     scratch = work / 'tools'
     scratch.mkdir()
     rust_tools.add_tools(artifact_lock, release_target, root, scratch, put_bytes, components)
+    if (root / 'runtime/taskfleet/taskfleet').is_file():
+        put(inputs / 'taskfleet/bin/taskfleet', 'runtime/taskfleet/bin/taskfleet', 'agent-launcher')
+        put(inputs / 'agent-bin/taskfleet-legacy-launcher', 'runtime/agent-bin/taskfleet', 'agent-launcher')
     put(inputs / 'agent-bin/pi', 'runtime/agent-bin/pi', 'agent-launcher')
     # pbcopy and pbpaste for commands in a Habitat terminal (Jari 25.11.2026),
     # first-party scripts over the terminal's tmux.
