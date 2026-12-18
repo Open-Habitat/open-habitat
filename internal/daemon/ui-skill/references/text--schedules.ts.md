@@ -205,7 +205,6 @@ const fi = {
   saveModel: "Tallenna malli",
   closeModel: "Sulje mallivalinta",
   modelLoading: "Luetaan malleja…",
-  modelLoadFailed: "Malleja ei voitu lukea.",
   noEligibleModel:
     "Kytke ajastettuihin ajoihin sopiva malli Tekoäly-asetuksissa.",
   aiSettings: "Avaa Tekoäly-asetukset",
@@ -465,7 +464,6 @@ export const schedulesText = catalog(
     saveModel: "Save model",
     closeModel: "Close model picker",
     modelLoading: "Loading models…",
-    modelLoadFailed: "Could not load models.",
     noEligibleModel:
       "Connect a model that supports scheduled runs in AI Settings.",
     aiSettings: "Open AI Settings",

@@ -103,6 +103,32 @@ it.each<[ScheduleAction, unknown, unknown]>([
   },
 );
 
+it("does not report a model saved if the write reply still has the old pair", async () => {
+  const old = { ...schedule(false), model: "openai-codex/before" };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === "POST"
+        ? json({
+            schema_version: 1,
+            kind: "schedule_changed",
+            action: "updated",
+            schedule: old,
+          })
+        : list([old]),
+    ),
+  );
+  await refreshSchedules();
+  const { result } = view();
+  expect(
+    await scheduleAction("csrf", id, { setModel: "openai-codex/after" }),
+  ).toEqual({ kind: "uncertain" });
+  expect(result.current).toMatchObject({
+    kind: "ready",
+    list: { schedules: [old] },
+  });
+});
+
 it("shares one read between callers when nothing was written meanwhile", async () => {
   let reads = 0;
   vi.stubGlobal(

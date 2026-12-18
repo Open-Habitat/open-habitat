@@ -195,12 +195,9 @@ section.sc-model-setting {
 .sc-model-setting p {
   margin: 0;
 }
-.sc-model-setting label {
+.sc-model-choice {
+  width: 100%;
   min-width: 0;
-  max-width: 100%;
-}
-.sc-model-setting select {
-  max-width: 100%;
 }
 .sc-hero {
   display: grid;

@@ -1,8 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { ControlButton } from "../components/ControlElements";
-import { ServiceFailureRow } from "../components/ServiceFailureRow";
+import {
+  canApplyListPick,
+  findListModel,
+  type ListPick,
+  ModelListPicker,
+} from "../components/ModelListPicker";
+import { routeOf } from "../components/modelRoutes";
 import { useText } from "../i18n";
 import { schedulesText } from "../text/schedules";
+import {
+  ModelCatalogFailure,
+  ModelPickerSettingsError,
+  pickerRoutes,
+  useModelPickerServer,
+} from "./modelPickerRoutes";
 import { usePiModels } from "./PiModels";
 import {
   type Schedule,
@@ -11,6 +23,12 @@ import {
 } from "./schedules";
 import { settingsHref } from "./settingsRoute";
 import { useClaudeReady } from "./useClaudeReady";
+
+function explicit(model?: string): ListPick | undefined {
+  if (!model) return undefined;
+  const slash = model.indexOf("/");
+  return { provider: model.slice(0, slash), model: model.slice(slash + 1) };
+}
 
 /** A schedule choice, not a change to the conversation or account default. */
 export function ScheduleModelSetting({
@@ -26,8 +44,11 @@ export function ScheduleModelSetting({
 }) {
   const t = useText(schedulesText);
   const { data, error, refresh } = usePiModels();
+  const { server, retry } = useModelPickerServer();
   const claudeReady = useClaudeReady(data);
-  const [picked, setPicked] = useState(schedule.model ?? "");
+  const [draft, setDraft] = useState<ListPick | null>();
+  const picked =
+    draft === undefined ? explicit(schedule.model) : (draft ?? undefined);
   const [inherited, setInherited] = useState<ScheduleModelChoice | null>();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -36,7 +57,6 @@ export function ScheduleModelSetting({
   }, [refresh]);
   useEffect(() => {
     const controller = new AbortController();
-    setInherited(undefined);
     void scheduleDefault(schedule.id, controller.signal)
       .then((choice) => {
         if (!controller.signal.aborted) setInherited(choice ?? null);
@@ -46,47 +66,43 @@ export function ScheduleModelSetting({
       });
     return () => controller.abort();
   }, [schedule.id]);
-  const restricted = new Set(
-    data?.routes
-      ?.filter((route) => route.interactive_only)
-      .map((route) => route.provider),
-  );
-  const models = (data?.models ?? []).map((model) => {
-    const provider = model.provider ?? "openai-codex";
-    return {
-      key: `${provider}/${model.id}`,
-      label: `${model.name} · ${provider}`,
-      reason: restricted.has(provider)
-        ? t.chatOnly
-        : provider === "claude-bridge" && !claudeReady
-          ? t.defaultUnavailable
-          : "",
-    };
-  });
-  const ready = !!data?.routes && data.catalog_status !== "unavailable";
-  const inheritedKey = inherited
-    ? `${inherited.provider}/${inherited.model}`
-    : undefined;
+
+  const models = data?.models ?? [];
+  const routes = server ? pickerRoutes(server) : [];
+  const ready = (provider: string) =>
+    provider !== "claude-bridge" || claudeReady === true;
+  const chatOnly = (provider: string) =>
+    routes.some(
+      (r) => r.provider === provider && r.registered?.interactive_only,
+    );
+  const eligible = (pick: ListPick) => {
+    const route = routes.find((r) => r.provider === pick.provider);
+    return (
+      !!route &&
+      !route.unavailable &&
+      !route.registered?.interactive_only &&
+      canApplyListPick(findListModel(models, pick), ready)
+    );
+  };
   const inheritedReason = !inherited
     ? inherited === undefined
       ? t.modelLoading
       : t.defaultUnknown
-    : restricted.has(inherited.provider)
+    : chatOnly(inherited.provider)
       ? t.chatOnly
-      : (models.find((model) => model.key === inheritedKey)?.reason ??
-        t.defaultUnavailable);
-  const defaultLabel =
-    inherited && inheritedKey
-      ? t.defaultWith(
-          inheritedKey,
-          inherited.source === "workspace_default"
-            ? t.workspaceModel
-            : t.piModel,
-        )
-      : t.defaultOption;
-  const pickedModel = models.find((model) => model.key === picked);
+      : eligible(inherited)
+        ? ""
+        : t.defaultUnavailable;
+  const defaultLabel = inherited
+    ? t.defaultWith(
+        `${inherited.provider}/${inherited.model}`,
+        inherited.source === "workspace_default" ? t.workspaceModel : t.piModel,
+      )
+    : t.defaultOption;
+  const catalogReady =
+    !!data && !!server && data.catalog_status !== "unavailable";
   const canSave =
-    ready && (picked ? pickedModel?.reason === "" : !inheritedReason);
+    catalogReady && (picked ? eligible(picked) : !inheritedReason);
   return (
     <section
       className="sc-model-setting"
@@ -97,43 +113,46 @@ export function ScheduleModelSetting({
         {t.chooseModel}
       </h3>
       <p className="sc-note">{t.modelOnlyHere}</p>
-      {ready ? (
-        <label className="ah-field">
-          <span className="ah-field-label">{t.facts.model}</span>
-          <select
-            className="ah-native-select"
-            data-testid="schedule-model-choice"
-            value={picked}
-            disabled={busy}
-            onChange={(event) => setPicked(event.target.value)}
-          >
-            <option value="" disabled={!!inheritedReason}>
-              {defaultLabel}
-              {inheritedReason ? ` — ${inheritedReason}` : ""}
-            </option>
-            {picked && !pickedModel ? (
-              <option value={picked} disabled>
-                {picked}
-              </option>
-            ) : null}
-            {models.map(({ key, label, reason }) => (
-              <option key={key} value={key} disabled={!!reason}>
-                {label}
-                {reason ? ` — ${reason}` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : error || data ? (
-        <ServiceFailureRow
-          status="info"
-          announce="status"
-          message={t.modelLoadFailed}
-        />
+      {catalogReady ? (
+        <div className="sc-model-choice" data-testid="schedule-model-choice">
+          {picked && !eligible(picked) && (
+            <p className="md-note">
+              {picked.provider}/{picked.model} —{" "}
+              {chatOnly(picked.provider) ? t.chatOnly : t.defaultUnavailable}
+            </p>
+          )}
+          <ModelListPicker
+            models={models}
+            routes={routes}
+            ready={ready}
+            selected={picked}
+            busy={busy}
+            onSelect={setDraft}
+            unavailable={(m) =>
+              chatOnly(routeOf(m.provider)) ? t.chatOnly : undefined
+            }
+            auto={{
+              label: defaultLabel,
+              detail: inheritedReason,
+              selected: !picked,
+              disabled: !!inheritedReason,
+              onSelect: () => setDraft(null),
+            }}
+            showLinks={false}
+            nested
+          />
+        </div>
+      ) : server === null ? (
+        <ModelPickerSettingsError retry={retry} />
+      ) : error || data?.catalog_status === "unavailable" ? (
+        <ModelCatalogFailure />
       ) : (
         <p role="status">{t.modelLoading}</p>
       )}
-      {ready && !models.some((model) => !model.reason) ? (
+      {catalogReady &&
+      !models.some((m) =>
+        eligible({ provider: routeOf(m.provider), model: m.id }),
+      ) ? (
         <p>
           {t.noEligibleModel}{" "}
           <a href={settingsHref("tekoaly")} data-testid="schedule-model-ai">
@@ -146,7 +165,9 @@ export function ScheduleModelSetting({
           size="row"
           data-testid="schedule-model-save"
           isDisabled={busy || !canSave}
-          onPress={() => onSave(picked)}
+          onPress={() =>
+            onSave(picked ? `${picked.provider}/${picked.model}` : "")
+          }
         >
           {t.saveModel}
         </ControlButton>

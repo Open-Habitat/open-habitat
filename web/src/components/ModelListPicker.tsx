@@ -89,8 +89,10 @@ function RouteSection({
   busy,
   onSelect,
   unavailable,
+  nested,
 }: {
   section: Section;
+  nested: boolean;
   group: string;
   selected?: ListPick;
   /** The level the chosen row draws; the others show none. */
@@ -100,6 +102,7 @@ function RouteSection({
   unavailable?: (model: ModelChoice) => string | undefined;
 }) {
   const { route, models, ready } = section;
+  const Heading = nested ? "h5" : "h3";
   const headingId = `${group}-${route.provider}`;
   const chosen = (m: ModelChoice) =>
     selected?.provider === route.provider && selected.model === m.id;
@@ -151,7 +154,7 @@ function RouteSection({
       data-off={!ready || route.unavailable || undefined}
       aria-labelledby={headingId}
     >
-      <h3 className="ml-route" id={headingId}>
+      <Heading className="ml-route" id={headingId}>
         <RouteProviderMark
           route={route.provider}
           size={22}
@@ -170,7 +173,7 @@ function RouteSection({
           )}
         </span>
         {route.registered?.interactive_only && <ChatOnlyMark />}
-      </h3>
+      </Heading>
       {route.registered?.interactive_only && (
         <p className="md-note">{chatOnly.limit}</p>
       )}
@@ -281,6 +284,7 @@ export function ModelListPicker({
   onCommit,
   showLinks = true,
   auto,
+  nested = false,
   unavailable,
   beforeActions,
   commitLabel = words.choose,
@@ -298,12 +302,21 @@ export function ModelListPicker({
   onThinking?: (level: string) => void;
   onCommit?: () => void;
   showLinks?: boolean;
-  auto?: { detail: string; selected: boolean; onSelect: () => void };
+  auto?: {
+    label?: string;
+    detail: string;
+    selected: boolean;
+    disabled?: boolean;
+    onSelect: () => void;
+  };
+  /** Opened under a section's h3 instead of a page's h1. */
+  nested?: boolean;
   unavailable?: (model: ModelChoice) => string | undefined;
   beforeActions?: React.ReactNode;
   commitLabel?: string;
 }) {
   const group = useId();
+  const GroupHeading = nested ? "h4" : "h2";
   const box = useRef<HTMLDivElement>(null);
   const sections = listSections(models, ready, selected, routes);
   const groups = routeGroups
@@ -336,22 +349,26 @@ export function ModelListPicker({
               name={group}
               data-testid="model-automatic"
               checked={auto.selected}
-              disabled={busy}
+              disabled={busy || auto.disabled}
               onChange={auto.onSelect}
             />
-            <span className="md-t">{words.automatic}</span>
+            <span className="md-t">{auto.label ?? words.automatic}</span>
             <span className="md-note">{auto.detail}</span>
           </label>
         )}
         {groups.map((g) => (
           <div key={g.group} className="ml-group">
-            <h2 className="ml-gh" data-testid={`model-group-${g.group}`}>
+            <GroupHeading
+              className="ml-gh"
+              data-testid={`model-group-${g.group}`}
+            >
               {txt.groups[g.group]}
-            </h2>
+            </GroupHeading>
             {g.sections.map((s) => (
               <RouteSection
                 key={s.route.provider}
                 section={s}
+                nested={nested}
                 group={group}
                 selected={selected}
                 thinking={thinking}

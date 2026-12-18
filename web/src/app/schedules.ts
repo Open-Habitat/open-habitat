@@ -99,7 +99,11 @@ export type ScheduleList = {
   disabled_reason?: "site_disabled";
   limits: { active: number; max_active: number };
 };
-type Reply = ScheduleList & { schema_version: 1 };
+type Reply = ScheduleList & {
+  schema_version: 1;
+  kind?: "schedule_changed" | "schedule_run_started";
+  schedule?: Schedule;
+};
 const validateDefault = new LazyAjv({ strict: false, addFormats: true })
   .addSchema(common)
   .addSchema(schema)
@@ -117,6 +121,7 @@ export type SchedulesState =
 
 let state: SchedulesState = { kind: "idle" };
 let generation = 0;
+let identityGeneration = 0;
 // Counts the person's finished writes. A read that began before the latest
 // one may have been answered before the daemon applied it, so a refresh
 // after a write never joins it: it starts a read of its own, and the older
@@ -178,6 +183,7 @@ export function refreshSchedules(): Promise<void> {
 
 /** Forget the list, for a new identity or a test. */
 export function resetSchedules() {
+  identityGeneration++;
   generation++;
   inflight = undefined;
   set({ kind: "idle" });
@@ -253,6 +259,7 @@ export async function scheduleAction(
   id: string,
   action: ScheduleAction,
 ): Promise<ActionOutcome> {
+  const identity = identityGeneration;
   let response: Response | undefined;
   try {
     response = await jsonWrite(
@@ -270,6 +277,40 @@ export async function scheduleAction(
   }
   const conflict = response?.status === 409 ? response.clone() : undefined;
   const outcome = await writeOutcome(response);
+  if (
+    outcome.kind === "ok" &&
+    typeof action === "object" &&
+    "setModel" in action
+  ) {
+    const reply = await readJSON(outcome.response, 1 << 20).catch(() => null);
+    writes++;
+    if (
+      identity === identityGeneration &&
+      validate(reply) &&
+      reply.kind === "schedule_changed" &&
+      reply.schedule?.id === id &&
+      (reply.schedule.model ?? "") === action.setModel
+    ) {
+      // The write reply confirms the model before a separate list read can
+      // arrive. Don't replace the list's attention/run facts with this reply.
+      if (state.kind === "ready") {
+        const model = reply.schedule.model;
+        set({
+          ...state,
+          list: {
+            ...state.list,
+            schedules: state.list.schedules.map((s) =>
+              s.id === id ? { ...s, model } : s,
+            ),
+          },
+        });
+      }
+      void refreshSchedules();
+      return { kind: "ok" };
+    }
+    void refreshSchedules();
+    return { kind: "uncertain" };
+  }
   // Even a refused or uncertain write may have changed the list.
   writes++;
   const refresh = refreshSchedules();

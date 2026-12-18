@@ -237,34 +237,8 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
     data: { experimental: { "explain-mode": true } },
   });
   expect(explainPrefs.ok(), await explainPrefs.text()).toBe(true);
-  // The fake Pi catalog predates route metadata; add it without stubbing
-  // any schedule call or the daemon's actual admission decision.
-  await page.route("**/api/v1/pi/models", async (route) => {
-    const response = await route.fetch();
-    const catalog = await response.json();
-    await route.fulfill({
-      response,
-      json: {
-        ...catalog,
-        routes: [
-          {
-            provider: "openai-codex",
-            service: "chatgpt",
-            payment: "subscription",
-            region: "world",
-          },
-          {
-            provider: "kimi-coding",
-            service: "kimi-code",
-            payment: "subscription_key",
-            region: "mainland-china",
-            key_shape: "kimi-code",
-            interactive_only: true,
-          },
-        ],
-      },
-    });
-  });
+  // Use the host's provider registry, as Settings and new conversation do.
+  // The synthetic catalog doesn't repeat route metadata.
   await page.goto(`/schedules?schedule=${id}`);
   const sentence =
     "kimi-coding/chat-fixture käy vain keskusteluihin; valitse malli, joka tukee ajastettuja ajoja.";
@@ -287,20 +261,31 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   await page.getByTestId("schedule-resume").click();
   await expect(page.getByTestId("schedule-model-setting")).toBeVisible();
   const picker = page.getByTestId("schedule-model-choice");
-  await expect(picker.locator('option[value=""]')).toContainText(
-    "kimi-coding/chat-fixture",
-  );
-  await expect(picker.locator('option[value=""]')).toHaveJSProperty(
-    "disabled",
-    true,
-  );
+  const useDefault = picker
+    .getByRole("radio")
+    .and(picker.getByTestId("model-automatic"));
+  const astra = picker
+    .getByRole("radio")
+    .and(picker.getByTestId("model-openai-codex-gpt-6-astra"));
+  await expect(useDefault).toBeChecked();
+  await expect(useDefault).toBeDisabled();
   const save = page.getByTestId("schedule-model-save");
   await expect(save).toBeDisabled();
-  await picker.selectOption("openai-codex/gpt-6-astra");
+  await astra.click();
+  await expect(astra).toBeChecked();
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include('[data-testid="schedule-model-setting"]')
+        .analyze()
+    ).violations,
+  ).toEqual([]);
   await page.getByTestId("account-menu-trigger").click();
   await page.getByTestId("menu-explain").click();
   const card = page.getByTestId("explain-card");
-  await page.getByTestId("schedule-model-edit").hover();
+  const edit = page.getByTestId("schedule-model-edit");
+  const close = page.getByTestId("schedule-model-close");
+  await edit.hover();
   await expect(card).toHaveAttribute("data-card", "SR13");
   await save.hover();
   await expect(card).toHaveAttribute("data-card", "SR14");
@@ -308,10 +293,30 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   await save.click();
   await expect(picker).toBeVisible(); // Save is a lasting action: Explain mode waits.
   await page.getByTestId("explain-stop").click();
-  await save.click();
+  let releaseList!: () => void;
+  const heldList = new Promise<void>((resolve) => {
+    releaseList = resolve;
+  });
+  await page.route("**/api/v1/schedules", async (route) => {
+    await heldList;
+    await route.continue();
+  });
+  try {
+    await save.click();
+    await expect(picker).toHaveCount(0);
+    await edit.click();
+    await expect(astra).toBeChecked();
+    await close.click();
+  } finally {
+    releaseList();
+  }
   await expect(row.getByTestId("schedule-model")).toHaveText(
     "openai-codex/gpt-6-astra",
   );
+  await page.reload();
+  await edit.click();
+  await expect(astra).toBeChecked();
+  await close.click();
   await expect(row).toContainText("Odottaa mallia");
   await page.getByTestId("schedule-resume").click();
   await expect(row).toContainText("Seuraava ajo");
@@ -320,6 +325,44 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
     await page.request.get("/api/v1/account/preferences")
   ).json();
   expect(prefs.workspace_models[workspace]).toMatchObject(original);
+  const runWith = async (n: number, model: string) => {
+    await page.goto(`/schedules?schedule=${id}&pane=runs`);
+    await page.getByTestId("schedule-run-now").click();
+    await page
+      .getByRole("button")
+      .and(page.getByTestId(`schedule-run-${n}`))
+      .click();
+    await expect(page.getByTestId("schedule-run-line")).toBeVisible();
+    await expect(page.getByTestId("conversation-model")).toHaveAttribute(
+      "data-model",
+      model,
+    );
+  };
+  await runWith(2, "openai-codex/gpt-6-astra");
+
+  const inheritedModel = {
+    provider: "openai-codex",
+    model: "gpt-6-luna",
+    thinking: "off",
+  };
+  const defaultSaved = await page.request.put("/api/v1/account/preferences", {
+    headers: await scheduleWriteHeaders(page),
+    data: { workspace_model: { [workspace]: inheritedModel } },
+  });
+  expect(defaultSaved.ok(), await defaultSaved.text()).toBe(true);
+  await page.goto(`/schedules?schedule=${id}`);
+  await edit.click();
+  await useDefault.click();
+  await save.click();
+  await expect(picker).toHaveCount(0);
+  await page.reload();
+  await edit.click();
+  await expect(useDefault).toBeChecked();
+  await expect(useDefault).toBeEnabled();
+  await close.click();
+  expect((await scheduleReader(page, id)()).model).toBeUndefined();
+  await runWith(3, "openai-codex/gpt-6-luna");
+  await page.goto(`/schedules?schedule=${id}`);
 
   const english = await page.request.put("/api/v1/account/preferences", {
     headers: {
