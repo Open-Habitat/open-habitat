@@ -181,7 +181,6 @@ checks = {
     "compaction-result.json": "compaction.schema.json",
     "reload-request.json": "reload.schema.json",
     "reload-result.json": "reload.schema.json",
-    "title-failure.json": "command.schema.json",
     "claude-login.json": "claude-login.schema.json",
     "google-login.json": "google-login.schema.json",
     "pi-status.json": "pi-status.schema.json",
@@ -315,7 +314,7 @@ for scenario in scenarios:
 required_coverage = {
     "two users", "cross-user denial", "snapshot/SSE race", "replay expiry", "gap", "resnapshot",
     "duplicate command", "uncertain command", "browser loss", "daemon loss", "TUI read-only",
-    "malformed/untrusted content", "long output", "title failure", "regeneration", "path escape",
+    "malformed/untrusted content", "long output", "agent title and person rename", "path escape",
     "partial host operation", "annotation corruption", "CSRF", "origin denial",
     "confirmation mismatch", "session expiry during SSE",
     "schema version rejection", "Last-Event-ID reconnect", "empty account create",

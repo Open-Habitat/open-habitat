@@ -52,7 +52,7 @@ func (c *ConversationController) reload(w http.ResponseWriter, r *http.Request, 
 		snapshotError(w, 409, "reload_unavailable")
 		return
 	}
-	if !recapIdle(s) || s.runActive || s.rewinding || s.compacting || s.recapping || s.naming || s.waking || s.aborting || s.bash.active() || s.questionID != "" || len(s.held)+len(s.guestHeld)+len(s.queueSteering)+len(s.queueFollowUp) != 0 {
+	if !recapIdle(s) || s.runActive || s.rewinding || s.compacting || s.recapping || s.waking || s.aborting || s.bash.active() || s.questionID != "" || len(s.held)+len(s.guestHeld)+len(s.queueSteering)+len(s.queueFollowUp) != 0 {
 		c.mu.Unlock()
 		snapshotError(w, 409, "turn_running")
 		return

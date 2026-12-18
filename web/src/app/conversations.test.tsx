@@ -7,9 +7,7 @@ import {
   currentRecap,
   questionTextFits,
   readRecap,
-  regenerateTitle,
-  retitleHistory,
-  TitleGenerationFailed,
+  renameConversation,
   turnUnderway,
 } from "./conversations";
 
@@ -161,50 +159,29 @@ describe("creation uncertainty", () => {
   });
 });
 
-describe("native title outcomes", () => {
-  it.each(["live", "history"])(
-    "preserves allowlisted model failures for %s without retry or native text",
-    async (operation) => {
-      const fetch = vi.spyOn(globalThis, "fetch");
-      const title = () =>
-        operation === "live"
-          ? regenerateTitle("pi:11111111-1111-4111-8111-111111111111", "csrf")
-          : retitleHistory(
-              "pi:11111111-1111-4111-8111-111111111111",
-              "ws_fixture123",
-              "csrf",
-            );
-      try {
-        for (const reason of [
-          "model_unavailable",
-          "model_interactive_only",
-          "model_timeout",
-          "model_invalid_response",
-          "native_name_changed",
-        ]) {
-          fetch.mockResolvedValueOnce(
-            new Response(
-              JSON.stringify({ schema_version: 1, state: "failed", reason }),
-              { headers: { "Content-Type": "application/json" } },
-            ),
-          );
-          await expect(title()).rejects.toMatchObject({ reason });
-        }
-        fetch.mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              schema_version: 1,
-              state: "failed",
-              reason: "provider-secret",
-            }),
-            { headers: { "Content-Type": "application/json" } },
-          ),
-        );
-        await expect(title()).rejects.not.toBeInstanceOf(TitleGenerationFailed);
-        expect(fetch).toHaveBeenCalledTimes(6);
-      } finally {
-        fetch.mockRestore();
-      }
-    },
-  );
+it("accepts fixed rename failure codes without leaking native errors or retrying", async () => {
+  const fetch = vi.spyOn(globalThis, "fetch");
+  const rename = () =>
+    renameConversation(
+      "pi:11111111-1111-4111-8111-111111111111",
+      "ws_fixture123",
+      "Chosen title",
+      "csrf",
+    );
+  const fail = (reason: string) =>
+    new Response(
+      JSON.stringify({ schema_version: 1, state: "failed", reason }),
+      { headers: { "Content-Type": "application/json" } },
+    );
+  try {
+    fetch.mockResolvedValueOnce(fail("name_write_failed"));
+    await expect(rename()).rejects.toMatchObject({
+      reason: "name_write_failed",
+    });
+    fetch.mockResolvedValueOnce(fail("native-private-detail"));
+    await expect(rename()).rejects.toThrow("invalid name reply");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  } finally {
+    fetch.mockRestore();
+  }
 });

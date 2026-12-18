@@ -164,13 +164,11 @@ answer does not confirm that Pi handled it, and an unclear answer is not
 resent automatically.
 
 A conversation's title starts as **New conversation**. A title is made from
-the content with a separate model call, and it can be refined as the topic
-becomes clear or when the person asks for it next to the title; the person
-can also rename the conversation. The title does not change with every
-message. A failure keeps the previous title or a short start of the first
-message, and titling never blocks the conversation. The title is Pi's native
-session name, so the same name shows in the terminal's session list. An
-existing name is not changed automatically.
+the content by the agent in the conversation, without a separate model call.
+Until the agent names it, the title shows the start of the first message.
+The agent can refine its own title when the topic changes, but a name the
+person gives it always wins. The title is Pi's native session name, so it
+also appears in the terminal's session list.
 
 The person can ask for a recap of a conversation, and one is also made
 automatically after the work has been quiet for a while; the person can tune

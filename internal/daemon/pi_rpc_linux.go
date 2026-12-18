@@ -59,13 +59,10 @@ func launchContext(home, launchWorkspace string) string {
 	if launchWorkspace == "" {
 		return hostContext
 	}
-	text := hostContext + helpersContext
+	text := hostContext + helpersContext + agentTitleContext
 	if p, err := readPreferences(home); err == nil {
 		if p.Experimental[MultiplayerFeature] {
 			text += multiplayerContext
-		}
-		if p.Experimental[AgentTitlesFeature] {
-			text += agentTitleContext
 		}
 	}
 	return text
@@ -227,7 +224,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		args = append(args, "--mode", "rpc")
 	}
 	// Only the person's own managed conversation opts in, not an auxiliary
-	// title worker or the separate multiplayer runtime.
+	// settled-history fixture writer or the separate multiplayer runtime.
 	managed := ""
 	if launchWorkspace != "" && model == "" {
 		managed = heldManagedWorkspace(home, cwd, workspace)
@@ -350,7 +347,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		}
 		cmd.Args = append(cmd.Args, "--extension", titlePath)
 	}
-	// Auxiliary native title workers hold ownership but are not controller
+	// Auxiliary native writers hold ownership but are not controller
 	// launches. Only create/resume/held supply an explicit workspace context.
 	if launchWorkspace != "" {
 		if owner == nil || workspace == nil || !idPattern.MatchString(launchWorkspace) {

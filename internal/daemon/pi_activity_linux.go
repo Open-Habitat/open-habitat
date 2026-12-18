@@ -143,7 +143,7 @@ func heldWork(s *conversation) []string {
 	if s.bash.active() {
 		work = append(work, "command")
 	}
-	if s.naming || s.recapping || s.waking || s.settled && s.settlement == nil {
+	if s.recapping || s.waking || s.settled && s.settlement == nil {
 		work = append(work, "habitat")
 	}
 	if len(work) == 0 && s.state != "idle" && s.state != "rejected" {

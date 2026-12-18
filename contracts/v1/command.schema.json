@@ -22,7 +22,6 @@
         "agent.turn.interrupt",
         "agent.process.stop",
         "agent.question.respond",
-        "conversation.title.generate",
         "conversation.recap.generate",
         "conversation.archive",
         "conversation.unarchive",
@@ -227,35 +226,6 @@
                     }
                   }
                 ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "kind": {
-                "const": "conversation.title.generate"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "arguments": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "trigger"
-                ],
-                "properties": {
-                  "trigger": {
-                    "enum": [
-                      "first_message",
-                      "manual_regeneration",
-                      "milestone_regeneration"
-                    ]
-                  }
-                }
               }
             }
           }
@@ -563,7 +533,6 @@
                   "agent.turn.interrupt",
                   "agent.process.stop",
                   "agent.question.respond",
-                  "conversation.title.generate",
         "conversation.recap.generate",
                   "conversation.archive",
                   "conversation.unarchive"

@@ -102,14 +102,7 @@
       },
       "title": {
         "display": "Uusi keskustelu",
-        "source": "new_conversation",
-        "generation_state": "not_requested",
-        "replaceable": true,
-        "input_policy": "unique_first_four_last_four_user_messages",
-        "manual_regeneration": {
-          "state": "unknown",
-          "reason_code": "adapter_not_verified"
-        }
+        "source": "new_conversation"
       },
       "queue": {
         "revision": "queue_rev_41",
@@ -148,14 +141,7 @@
       },
       "title": {
         "display": "Uusi keskustelu",
-        "source": "new_conversation",
-        "generation_state": "not_requested",
-        "replaceable": true,
-        "input_policy": "unique_first_four_last_four_user_messages",
-        "manual_regeneration": {
-          "state": "unknown",
-          "reason_code": "adapter_not_verified"
-        }
+        "source": "new_conversation"
       },
       "queue": {
         "revision": "queue_rev_41",

@@ -134,7 +134,7 @@ async function around(page, locators, { pad = 16, x, width } = {}) {
 const send = (page) =>
   page.getByTestId("send").and(page.locator('[data-mode="send"]'));
 
-// A new conversation in a workspace; the story's title model names it
+// A new conversation in a workspace; the scripted agent names it
 // after its first turn, as the daemon names one.
 async function start(page, workspace, prompt) {
   await page.goto(`${origin}/workspaces`);

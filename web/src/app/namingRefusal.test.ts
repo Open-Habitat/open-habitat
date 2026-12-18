@@ -1,25 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
   ConversationNotFound,
+  NativeNameWriteFailed,
   NotAdmitted,
-  TitleGenerationFailed,
 } from "./conversations";
 import { NameNotSaved, nameRefused, namingRefusal } from "./namingRefusal";
 
 describe("naming refusals", () => {
   it("gives each refusal a reason that tells the cases apart", () => {
-    const pending = namingRefusal(new NotAdmitted("title_pending"));
     const writer = namingRefusal(new NotAdmitted("writer_conflict"));
     const notNow = namingRefusal(new NotAdmitted("control_uncertain"));
-    expect(new Set([pending, writer, notNow]).size).toBe(3);
+    expect(writer).not.toBe(notNow);
     expect(namingRefusal(new NotAdmitted(""))).toBe(notNow);
     expect(namingRefusal(new ConversationNotFound())).toBe(notNow);
   });
 
-  it("never reports an unknown outcome or a model failure as a refusal", () => {
+  it("never reports an unknown outcome or a failed native write as a refusal", () => {
     expect(namingRefusal(new Error("unavailable"))).toBeUndefined();
     expect(
-      namingRefusal(new TitleGenerationFailed("model_unavailable")),
+      namingRefusal(new NativeNameWriteFailed("name_write_failed")),
     ).toBeUndefined();
   });
 

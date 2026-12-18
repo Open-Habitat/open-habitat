@@ -52,7 +52,7 @@ type storyStep struct {
 }
 
 type storyScript struct {
-	// title is what the synthetic title model names a conversation that
+	// title is what the scripted agent names a conversation that
 	// starts with this prompt.
 	prompt, title string
 	steps         []storyStep
@@ -144,17 +144,6 @@ var storyScripts = []storyScript{
 	},
 }
 
-// storyTitle is the title model's answer for a conversation whose text
-// starts one of the story's conversations.
-func storyTitle(text string) string {
-	for _, script := range storyScripts {
-		if script.title != "" && strings.Contains(text, script.prompt) {
-			return script.title
-		}
-	}
-	return ""
-}
-
 // storyTurn plays one scripted turn and reports whether the prompt was the
 // story's. The emitted events and saved entries follow the shapes of the
 // fake's other turns (longRun).
@@ -167,6 +156,10 @@ func (s *fakeSession) storyTurn(prompt string, run chan struct{}, emit func(any)
 	}
 	if script == nil {
 		return false
+	}
+	if script.title != "" {
+		// Stand in for the scripted agent writing its native title.
+		s.append(map[string]any{"type": "session_info", "name": script.title})
 	}
 	model, provider := "claude-sonnet-5-5", "anthropic"
 	if s.model != "" {

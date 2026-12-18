@@ -124,11 +124,11 @@ test("@settings-search / finds a setting, arrows preview results beside the list
     .analyze()
     .then((r) => expect(r.violations).toEqual([]));
 
-  // A row behind an experimental switch that is off is not offered; the
-  // switch itself is.
+  // IPRally now lands directly on its integration, not an experiment.
   await field(page).fill("iprally");
-  await expect(option(page, "row-iprally-connect")).toBeVisible();
-  await expect(option(page, "row-iprally")).toHaveCount(0);
+  await expect(option(page, "row-iprally")).toBeVisible();
+  await expect(option(page, "row-iprally-connect")).toHaveCount(0);
+  await expect(row(page, "iprally")).toBeVisible();
 
   // One input event, so the list changes once: once the previous search's
   // result is gone the list is the final one, and its second result is the
@@ -181,7 +181,7 @@ test("@settings-search / finds a setting, arrows preview results beside the list
 });
 
 for (const administrator of [true, false]) {
-  test(`@settings-search experiment results respect the role (administrator: ${administrator})`, async ({
+  test(`@settings-search handoff remains searchable (administrator: ${administrator})`, async ({
     page,
   }) => {
     await signIn(page, administrator ? 0 : 1);
@@ -202,20 +202,6 @@ for (const administrator of [true, false]) {
     await expect(page).toHaveURL("/settings/experimental#conversation-handoff");
     await field(page).press("Enter");
     await expect(row(page, "conversation-handoff")).toBeFocused();
-
-    if (administrator) {
-      await expect(row(page, "server-update-bell")).toBeVisible();
-      await field(page).fill("uudet julkaisut");
-      await expect(option(page, "row-server-update-bell")).toBeVisible();
-      await expect(page).toHaveURL("/settings/experimental#server-update-bell");
-      await field(page).press("Enter");
-      await expect(row(page, "server-update-bell")).toBeFocused();
-    } else {
-      await field(page).fill("uudet julkaisut");
-      await expect(page.getByTestId("settings-search-none")).toBeVisible();
-      await expect(option(page, "row-server-update-bell")).toHaveCount(0);
-      await expect(row(page, "server-update-bell")).toHaveCount(0);
-    }
   });
 }
 

@@ -157,8 +157,7 @@ func (c *ConversationController) census(ctx context.Context, clones *CloneJobs) 
 }
 
 // beginTitleWork and endTitleWork bracket naming a history that no handle
-// holds: a title-model child and a temporary Pi run for it, and the census
-// has no other way to see them. Caller holds c.mu.
+// holds, so the census can see the native writer. Caller holds c.mu.
 func (c *ConversationController) beginTitleWork(id string) {
 	if c.titleWork == nil {
 		c.titleWork = map[string]int{}

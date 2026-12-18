@@ -1,10 +1,6 @@
 import { liveText } from "../i18n";
 import { namingText } from "../text/naming";
-import {
-  ConversationNotFound,
-  NotAdmitted,
-  TitleGenerationFailed,
-} from "./conversations";
+import { ConversationNotFound, NotAdmitted } from "./conversations";
 
 const txt = liveText(namingText);
 
@@ -12,8 +8,6 @@ const txt = liveText(namingText);
  * naming refusal has one: the person needs to know what to do next. */
 export function namingReason(code: string): string {
   switch (code) {
-    case "title_pending":
-      return txt.titlePending;
     case "writer_conflict":
       return txt.writerElsewhere;
     default:
@@ -26,21 +20,13 @@ export function nameRefusal(code: string): string {
   return txt.nameRefused(namingReason(code));
 }
 
-/** The reason when the host definitely refused a title or name (nothing was
- * written); undefined when the outcome is unknown or a model failed. */
+/** The reason when the host definitely refused a rename (nothing was written);
+ * undefined when the outcome is unknown. */
 export function namingRefusal(error: unknown): string | undefined {
   if (error instanceof NotAdmitted) return namingReason(error.code);
   if (error instanceof ConversationNotFound) return txt.notNow;
-  if (
-    error instanceof TitleGenerationFailed &&
-    error.reason === "model_interactive_only"
-  )
-    return txt.modelInteractiveOnly;
   return undefined;
 }
-
-/** Why a title model failed to make a title, when no model was usable. */
-export const titleModelUnavailable = () => txt.modelUnavailable;
 
 /** A manual name the host refused, carrying the sentence to show. */
 export class NameNotSaved extends Error {

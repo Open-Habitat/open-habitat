@@ -196,7 +196,7 @@ func TestLargeSessionStaysUsable(t *testing.T) {
 		first.mu.Lock()
 		defer first.mu.Unlock()
 		s := first.sessions[id]
-		return s.settled && !s.naming && s.receipts[heldA] == "accepted"
+		return s.settled && s.receipts[heldA] == "accepted"
 	})
 	stopFirst()
 	h.eventually("first Pi reaped", func() bool {
@@ -264,16 +264,6 @@ func TestLargeSessionStaysUsable(t *testing.T) {
 		t.Fatalf("rewind source: %v", ok)
 	}
 
-	// The model's name: generated from the newest prompt, written by Pi.
-	var prompt string
-	c.titleGenerator = func(text string) (string, error) { prompt = text; return "Hapanjuurikirja", nil }
-	w := h.post(func(w http.ResponseWriter, r *http.Request) { c.historyTitle(w, r, id) }, fmt.Sprintf(`{"workspace_id":%q}`, h.workspace))
-	if !strings.Contains(w.Body.String(), `"done"`) {
-		t.Fatalf("generated name: %d %s", w.Code, w.Body.String())
-	}
-	if !strings.Contains(prompt, "Kuva ") || h.nativeName(id) != "Hapanjuurikirja" {
-		t.Fatalf("generated from %q, named %q", prompt, h.nativeName(id))
-	}
 	if code, state := h.rename(c, id, h.workspace, "Leipäkirja"); code != 200 || state != "done" {
 		t.Fatalf("rename: %d %s", code, state)
 	}

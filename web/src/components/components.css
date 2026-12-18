@@ -3527,13 +3527,6 @@ details[open] > summary:not([class])::before {
 .ah-title-dots i:nth-child(3) {
   animation-delay: calc(2 * var(--ah-title-dot-step));
 }
-/* The dots take room only while a title is being made: a shortened title
-   lends them its last characters for that moment instead of giving up
-   their width for good beside the editor. */
-.ah-agent-topline .ah-title-dots:not([data-busy="true"]) {
-  width: 0;
-  margin-inline-start: calc(-1 * var(--ah-s2));
-}
 .ah-conversation-frame .ah-composer-entry {
   width: min(100%, var(--ah-conversation-width));
   margin: auto;

@@ -21,14 +21,10 @@ func releaseResponse(status int, body string) *http.Response {
 }
 
 func TestServerReleaseHTTP(t *testing.T) {
-	var enabled atomic.Bool
-	var reads, upstream atomic.Int32
+	var upstream atomic.Int32
 	h, a := proxyFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		reads.Add(1)
-		if r.Method != "GET" || r.RequestURI != accountPreferencesPath || r.Header.Get("Cookie") != "" {
-			t.Errorf("unexpected preference read: %s %s", r.Method, r.RequestURI)
-		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"schema_version": 1, "experimental": map[string]bool{"server-update-bell": enabled.Load()}})
+		t.Errorf("release lookup reached daemon: %s %s", r.Method, r.RequestURI)
+		w.WriteHeader(503)
 	}))
 	a.settings = emptySettings()
 	a.version = "9.8.3"
@@ -57,19 +53,11 @@ func TestServerReleaseHTTP(t *testing.T) {
 	}
 	expect(call("GET", serverReleasePath, "", false), 401)
 	expect(call("GET", serverReleasePath, "", true), 403)
-	if reads.Load() != 0 {
-		t.Fatal("unauthorized preference read")
-	}
 	a.settings.Administrators = []string{"42"}
 	expect(call("GET", serverReleasePath+"?other=x", "", true), 400)
 	expect(call("GET", serverReleasePath+"?", "", true), 400)
 	expect(call("GET", serverReleasePath, "{}", true), 400)
 	expect(call("POST", serverReleasePath, "", true), 400)
-	expect(call("GET", serverReleasePath, "", true), 403)
-	if reads.Load() != 1 || upstream.Load() != 0 {
-		t.Fatal("off or malformed request checked releases")
-	}
-	enabled.Store(true)
 	var replies []json.RawMessage
 	for _, v := range []struct{ installed, status string }{{"9.8.3", "newer"}, {"v9.8.4-rc.2", "no_newer"}, {"9.8.4", "no_newer"}, {"0.0.0-dev", "unknown_version"}} {
 		a.version = v.installed
@@ -84,14 +72,21 @@ func TestServerReleaseHTTP(t *testing.T) {
 	if upstream.Load() != 1 {
 		t.Fatal("success did not share the gateway cache")
 	}
-	enabled.Store(false)
-	expect(call("GET", serverReleasePath, "", true), 403)
-	enabled.Store(true)
 	a.settings.Administrators = nil
 	expect(call("GET", serverReleasePath, "", true), 403)
 	if upstream.Load() != 1 {
-		t.Fatal("disabled or removed administrator checked the source")
+		t.Fatal("removed administrator checked the source")
 	}
+	// The administrator may lose the role while the public lookup waits.
+	a.settings.Administrators = []string{"42"}
+	a.version = "9.8.3"
+	a.serverReleases = serverrelease.NewCache(providerRoundTrip(func(*http.Request) (*http.Response, error) {
+		a.mu.Lock()
+		a.settings.Administrators = nil
+		a.mu.Unlock()
+		return releaseResponse(http.StatusOK, "["+sampleRelease+"]"), nil
+	}))
+	expect(call("GET", serverReleasePath, "", true), 403)
 
 	cmd := exec.Command(testpython.Validator(t), "-c", `import sys,json,jsonschema
 schema=json.load(open('../../contracts/v1/server-release.schema.json'))

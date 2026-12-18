@@ -8,6 +8,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -27,6 +28,7 @@ import {
   AgentLetter,
   AgentMessageContext,
   type QuotedMessage,
+  SentAgentMessageRow,
 } from "../components/AgentMessage";
 import { AgentTurn, ThinkingRow, type TurnStep } from "../components/AgentTurn";
 import { archiveAction } from "../components/ArchiveControls";
@@ -59,28 +61,36 @@ import {
 import { RecapCard, useMinuteNow } from "../components/RecapCard";
 import { SentQuote } from "../components/ReplyQuote";
 import { RestartNoticeMarker } from "../components/RestartNotice";
+import { RewindMenu } from "../components/Rewind";
 import { WakeLineMarker } from "../components/ScheduledWake";
+import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { SessionSettingsRow } from "../components/SessionSettingsRow";
 import { SkillInvocation } from "../components/SkillInvocation";
 import { UpgradeNoticeLine } from "../components/UpgradeNotice";
 import { WaitReminderMarker } from "../components/WaitReminder";
-import { formatDate, liveText } from "../i18n";
+import { formatDate, liveText, useText } from "../i18n";
 import { historyViewText } from "../text/historyView";
 import { largeContentText } from "../text/largeContent";
+import { modelsText } from "../text/models";
+import { openQuestionsText } from "../text/openQuestions";
 import { schedulesText } from "../text/schedules";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
 import { agentTitle } from "./agentTitle";
 import { refusedTurnLine } from "./aiSignIn";
 import { useBrowserShell } from "./BrowserShell";
 import { type BashFailure, toolStopped } from "./bashFailure";
+import {
+  HandoffLinks,
+  HandoffOpening,
+  useConversationHandoff,
+} from "./ConversationHandoff";
+import type { ToolTiming } from "./conversationEvents";
 import { type ConversationStore, useWindow } from "./conversationStore";
 import {
   currentRecap,
   historyEligibility,
   readRecap,
   renameConversation,
-  retitleHistory,
-  TitleGenerationFailed,
 } from "./conversations";
 import { ArchivedHelpers, HelperRestoreNote } from "./HelperArchiveFlow";
 import {
@@ -90,37 +100,35 @@ import {
   type HistoryEntry,
   readHistory,
 } from "./history";
+import { historyWork } from "./historyWork";
 import { collapsedImageBytes, collapsedImageCount } from "./largeContent";
 import { startProblemReason } from "./mutations";
-import {
-  nameRefused,
-  namingRefusal,
-  titleModelUnavailable,
-} from "./namingRefusal";
+import { nameRefused } from "./namingRefusal";
 import { useNewConversationAsk } from "./newConversationAsk";
 import { sshTarget } from "./ownMachines";
 import { OwnMachineUseProvider, useOpenMachines } from "./ownMachineUse";
-import { RewindContext, RewindEntryRow } from "./rewindView";
+import { providerLimitResetDescription } from "./providerLimitReset";
+import { ChooseRewindContext, RewindEntryRow } from "./rewindView";
 import { ScheduleChangeLine, ScheduledRunLine } from "./ScheduleLines";
 import { SpinoffProvider } from "./SpinoffConversation";
 import { useStoragePressure } from "./StoragePressure";
 import { SearchJumpBand, useJumpToHit, useSearchJump } from "./searchJump";
-import {
-  hiddenSessionEntry,
-  latestSettings,
-  sessionMarkers,
-} from "./sessionSettings";
+import { latestSettings } from "./sessionSettings";
 import type { Agent } from "./snapshot";
 import { TurnBrowserSource } from "./TurnBrowserSource";
 import { TurnChangesRoot, TurnChangesSource } from "./TurnChangesSource";
 import { useNewSinceAway } from "./useNewSinceAway";
 import {
   feedRows,
+  giveOpeningToReader,
+  isReadingScrollKey,
   rowIndexOf,
   scrollToEnd,
+  useOpeningPosition,
   useReturnToPlace,
   visibleEntryKeys,
 } from "./useReadingPosition";
+import { useTranscriptOpening } from "./useTranscriptOpening";
 import { NoticeEntry, useAssetsControl } from "./ViewHost";
 import { EditorHeaderControls } from "./WorkspaceEditor";
 
@@ -133,6 +141,55 @@ const txt = liveText(historyViewText);
 export function failedTurnLine(entry: HistoryEntry): string | undefined {
   if (entry.refused_by) return refusedTurnLine(entry.refused_by);
   return entry.turn_failure ? txt.turnFailures[entry.turn_failure] : undefined;
+}
+function TurnFailureLine({
+  entry,
+  message,
+}: {
+  entry: HistoryEntry;
+  message: string;
+}) {
+  const line = <span data-testid="turn-short">{message}</span>;
+  return entry.turn_failure === "provider_transcript_damaged" ? (
+    <div className="ah-turn-short">{line}</div>
+  ) : (
+    <ServiceFailureRow status="info" message={line} />
+  );
+}
+const modelTxt = liveText(modelsText);
+
+export function ProviderLimitNotice({
+  limit,
+}: {
+  limit: NonNullable<HistoryEntry["provider_limit"]>;
+}) {
+  const provider = limit.provider;
+  const route =
+    provider && Object.hasOwn(modelTxt.routes, provider)
+      ? modelTxt.routes[provider as keyof typeof modelTxt.routes]
+      : provider;
+  if (limit.warning) {
+    const { percent, window } = limit.warning;
+    return (
+      <InlineNotice
+        data-testid="provider-usage-warning"
+        title={txt.providerUsageWarning(
+          route ?? "",
+          txt.usageWindow(window),
+          percent,
+        )}
+        tone="neutral"
+      />
+    );
+  }
+  return (
+    <ServiceFailureRow
+      data-testid="provider-limit"
+      status="info"
+      message={route ? txt.providerLimit(route) : txt.unknownProviderLimit}
+      detail={providerLimitResetDescription(limit)}
+    />
+  );
 }
 const sizes = liveText(largeContentText);
 const scheduleWords = liveText(schedulesText);
@@ -598,6 +655,7 @@ function FileUse({
             : toolState(live?.state)
       }
       expansion={expansion}
+      timing={live?.timing}
     >
       <FileToolCard
         name={block.tool_name ?? ""}
@@ -744,7 +802,13 @@ function OrderedBlocks({
               results?.get(block.tool_call_id)?.failure_cause ??
               liveTools?.get(block.tool_call_id)?.failureCause
             }
+            serviceOutcomes={
+              results?.has(block.tool_call_id)
+                ? results.get(block.tool_call_id)?.tool_outcomes
+                : liveTools?.get(block.tool_call_id)?.serviceOutcomes
+            }
             keepMounted={block.tool_name === "bash"}
+            timing={liveTools?.get(block.tool_call_id)?.timing}
             expansion={toolExpansion?.(block.tool_call_id)}
             targetText={
               block.tool_name === "bash"
@@ -895,7 +959,16 @@ export function Entry({
   agentId?: string;
   revision?: string;
 }) {
-  const rewind = useContext(RewindContext);
+  const chooseRewind = useContext(ChooseRewindContext);
+  const questions = useText(openQuestionsText);
+  if (entry.entry_type === "open_question") {
+    return (
+      <aside className="ah-pi-extension" role="note">
+        <span>{questions.asked}</span>
+        <p>{entry.content.text}</p>
+      </aside>
+    );
+  }
   if (entry.notice) return <NoticeEntry notice={entry.notice} />;
   if (entry.restart)
     return (
@@ -940,7 +1013,14 @@ export function Entry({
           speaker={entry.scheduled_run ? scheduler() : undefined}
           at={!pending ? atOf(entry) : undefined}
           onCopy={copy}
-          actions={pending ? undefined : rewind?.menu(entry)}
+          actions={
+            !pending && chooseRewind ? (
+              <RewindMenu
+                testId={`message-menu-${entry.entry_key}`}
+                onChoose={() => chooseRewind(entry)}
+              />
+            ) : undefined
+          }
           quote={
             entry.reply_to ? (
               <SentQuote
@@ -1021,9 +1101,10 @@ export function Entry({
         >
           {entry.stop_reason === "error" &&
           (entry.refused_by || entry.turn_failure) ? (
-            <p className="ah-turn-short" data-testid="turn-short">
-              {failedTurnLine(entry)}
-            </p>
+            <TurnFailureLine
+              entry={entry}
+              message={failedTurnLine(entry) ?? ""}
+            />
           ) : entry.blocks ? (
             <OrderedBlocks
               blocks={entry.blocks}
@@ -1040,10 +1121,25 @@ export function Entry({
           )}
         </AssistantMessage>
       ) : null}
+      {entry.kind === "assistant" &&
+      entry.stop_reason === "error" &&
+      !failedTurnLine(entry) &&
+      (!entry.provider_limit || entry.provider_limit.warning) ? (
+        <ServiceFailureRow status="info" message={txt.unclassifiedFailure} />
+      ) : null}
+      {entry.provider_limit ? (
+        <ProviderLimitNotice limit={entry.provider_limit} />
+      ) : null}
       {entry.kind === "tool" ? (
         <PiToolUse
           name={entry.content.text.split("\n", 1)[0] || txt.tool}
           state={toolOutcome(entry)}
+          serviceOutcomes={entry.tool_outcomes}
+          timing={
+            entry.tool_call_id
+              ? liveTools?.get(entry.tool_call_id)?.timing
+              : undefined
+          }
         >
           <ResultBlocks
             entry={entry}
@@ -1236,13 +1332,73 @@ function toolState(
     : "unknown";
 }
 export type LiveTool = {
-  callId?: string;
-  name?: string;
+  timing?: ToolTiming;
   state?: string;
-  arguments?: string;
   output?: string;
   failureCause?: BashFailure;
+  serviceOutcomes?: HistoryEntry["tool_outcomes"];
 };
+
+export function useHistoryLiveTools(
+  entries: HistoryEntry[],
+  finished: ReadonlyMap<string, ToolTiming> | undefined,
+  liveItems: readonly (LiveTool & { kind: string; callId?: string })[],
+) {
+  const calls = useMemo(
+    () =>
+      new Set(
+        entries.flatMap((entry) => [
+          entry.tool_call_id,
+          ...(entry.blocks ?? []).map((block) => block.tool_call_id),
+        ]),
+      ),
+    [entries],
+  );
+  const next = new Map<string, LiveTool>();
+  for (const [id, timing] of finished ?? [])
+    if (calls.has(id)) next.set(id, { timing });
+  for (const {
+    kind,
+    callId,
+    timing,
+    state,
+    output,
+    failureCause,
+    serviceOutcomes,
+  } of liveItems)
+    if (kind === "tool" && callId && calls.has(callId))
+      next.set(callId, {
+        timing,
+        state,
+        output,
+        failureCause,
+        serviceOutcomes,
+      });
+  const [tools, setTools] = useState(next);
+  // Text deltas rebuild the provisional items too. Only tool facts displayed
+  // in native history can invalidate the saved projection.
+  if (
+    tools.size !== next.size ||
+    [...next].some(([id, tool]) => {
+      const old = tools.get(id);
+      return (
+        !old ||
+        old.state !== tool.state ||
+        old.output !== tool.output ||
+        old.serviceOutcomes?.join() !== tool.serviceOutcomes?.join() ||
+        old.timing?.startedAt !== tool.timing?.startedAt ||
+        old.timing?.finishedAt !== tool.timing?.finishedAt ||
+        old.failureCause?.kind !== tool.failureCause?.kind ||
+        old.failureCause?.amount !== tool.failureCause?.amount ||
+        old.failureCause?.status_line !== tool.failureCause?.status_line
+      );
+    })
+  ) {
+    setTools(next);
+    return next;
+  }
+  return tools;
+}
 
 /**
  * The aborted replies a server restart cut rather than the person. Pi saves
@@ -1322,23 +1478,63 @@ export function savedTimeline(
   restartCut?: boolean,
   /** Whether the last commit drew this turn as the running turn. */
   wasRunning?: (id: string) => boolean,
+  handoffFrom?: { workspace: string; previous: string },
 ) {
-  const cutByRestart = restartCutReplies(entries, restartCut);
-  const results = new Map<string, HistoryEntry>();
-  const nativeOrder = new Map(entries.map((entry, index) => [entry, index]));
-  const calls = new Set<string>();
-  for (const entry of entries)
-    if (entry.kind === "assistant")
-      for (const block of entry.blocks ?? [])
-        if (block.type === "toolCall" && block.tool_call_id)
-          calls.add(block.tool_call_id);
-  for (const entry of entries)
+  return prepareSavedTimeline(
+    entries,
+    onLogin,
+    agentId,
+    revision,
+    liveTools,
+    toolExpansion,
+    dimFrom,
+    restartCut,
+    handoffFrom,
+  ).withLiveTail(live, wasRunning);
+}
+
+/** Prepare from the current native history, then replace only the row that
+ * actually carries the unsaved tail. A new history read always projects anew. */
+export function prepareSavedTimeline(
+  entries: HistoryEntry[],
+  onLogin?: () => void,
+  agentId?: string,
+  revision?: string,
+  liveTools?: Map<string, LiveTool>,
+  toolExpansion?: Parameters<typeof savedTimeline>[5],
+  dimFrom?: string,
+  restartCut?: boolean,
+  handoffFrom?: { workspace: string; previous: string },
+) {
+  // An older page can arrive before recovery, and the resolving reply can
+  // arrive separately through the journal. Reconcile only the named attempts.
+  const superseded = new Set<string>();
+  let reconciled: HistoryEntry[] | undefined;
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i];
+    if (entry.kind !== "assistant") continue;
     if (
-      entry.kind === "tool" &&
-      entry.tool_call_id &&
-      calls.has(entry.tool_call_id)
-    )
-      results.set(entry.tool_call_id, entry);
+      entry.provider_limit &&
+      !entry.provider_limit.warning &&
+      superseded.has(entry.entry_key)
+    ) {
+      reconciled ??= entries.slice();
+      reconciled[i] = { ...entry, provider_limit: undefined };
+    }
+    for (const key of entry.provider_limit_supersedes ?? [])
+      superseded.add(key);
+  }
+  entries = reconciled ?? entries;
+  const cutByRestart = restartCutReplies(entries, restartCut);
+  const {
+    order: nativeOrder,
+    calls,
+    results,
+    markers,
+    visible,
+    attachedTo,
+    deferred,
+  } = historyWork(entries);
   // Every agent message this conversation holds, by id, for a quote's
   // accessible name; and the message drawn last, so a quote of the message
   // directly above it is not repeated.
@@ -1361,36 +1557,28 @@ export function savedTimeline(
   let lastMessage: { id: string; item: number } | undefined;
   const justAbove = (id?: string) =>
     !!id && lastMessage?.id === id && lastMessage.item >= items.length - 1;
-  const markers = sessionMarkers(entries);
-  const visible = entries.filter(
-    (entry) =>
-      !hiddenSessionEntry(entry, markers) &&
-      (!entry.tool_call_id || results.get(entry.tool_call_id) !== entry),
-  );
   const items: {
     id: string;
     kind: string;
     content: React.ReactNode;
-    /** Stable native key for the return divider. */
+    /** Native key of the rendered timeline row. */
     awayEntry?: string;
     /** Latest history entry represented by a grouped row. */
     awayThrough?: string;
+    /** Native entries owned by the row, not a contiguous history range. */
+    awayMembers?: readonly string[];
+    /** The last message in a turn, distinct from its trailing tool results. */
+    messageThrough?: string;
+    displayReply?: string;
     /** This turn carries the live part of the running turn. */
     live?: boolean;
   }[] = [];
   let turn: HistoryEntry[] = [];
-  let scheduleChanges: HistoryEntry[] = [];
-  const flushScheduleChanges = () => {
-    for (const entry of scheduleChanges) {
-      if (!entry.schedule_change) continue;
-      items.push({
-        id: `schedule-change:${entry.entry_key}`,
-        kind: "habitat-line",
-        awayEntry: entry.entry_key,
-        content: <ScheduleChangeLine fact={entry.schedule_change} />,
-      });
-    }
-    scheduleChanges = [];
+  const attachments = new Map<HistoryEntry, HistoryEntry[]>();
+  const afterTurn: (typeof items)[number][] = [];
+  const flushAfterTurn = () => {
+    for (const item of afterTurn) items.push(item);
+    afterTurn.length = 0;
   };
   // A turn is named after the person's message that started it, so the
   // running turn keeps its identity when its first saved entry arrives.
@@ -1437,9 +1625,10 @@ export function savedTimeline(
           key,
           at,
           node: (
-            <AgentLetter
-              direction="out"
+            <SentAgentMessageRow
               messageId={sent.message_id}
+              state={sent.state}
+              delivery={sent.delivery}
               peerId={sent.to}
               peerTitle={sent.title}
               peerWorkspace={sent.workspace_id}
@@ -1499,6 +1688,12 @@ export function savedTimeline(
   const endsTurn = (entry: HistoryEntry | undefined) =>
     entry?.blocks?.at(-1)?.type === "text" ||
     (!!entry && !entry.blocks?.length && !!entry.content.text);
+  let replaceTail:
+    | ((
+        live: LiveTurnInput,
+        wasRunning?: (id: string) => boolean,
+      ) => typeof items)
+    | undefined;
   const flush = (last = false) => {
     if (!turn.length) return;
     const group = turn;
@@ -1509,19 +1704,6 @@ export function savedTimeline(
     const startedAt = turnStart;
     turnId = turnStart = undefined;
     const ended = endsTurn(group.at(-1));
-    // Pi saves the final reply before its run settles, and the browser may
-    // read it before the status that says so. The turn drawn as running
-    // stays running until the run's status ends it, so the reply, the turn's
-    // working row and the composer's Stop change in one commit instead of
-    // a status read apart (turn end jolt). Its streamed text is the saved
-    // reply now, so only the saved steps are drawn.
-    const holding = ended && !!live?.working && !!wasRunning?.(id);
-    // The saved part of the running turn and its live tail are one turn.
-    const merged =
-      last &&
-      !!live &&
-      group.at(-1)?.stop_reason !== "error" &&
-      (!ended || holding);
     // A refused sign-in is one short row: the warning above the field says
     // the rest, and the provider's own words stay in native history. A
     // failure the host could name otherwise says what it was and what to do.
@@ -1532,30 +1714,95 @@ export function savedTimeline(
     // A turn counts once, but results and outgoing letters sit at their
     // call, not at their later native position. Include them in its extent.
     let through = lastEntry;
+    const members = group.map((entry) => entry.entry_key);
     for (const entry of drawn) {
       for (const block of entry.blocks ?? []) {
         const result =
           block.type === "toolCall" && block.tool_call_id
             ? results.get(block.tool_call_id)
             : undefined;
-        if (
-          result &&
-          (nativeOrder.get(result) ?? -1) > (nativeOrder.get(through) ?? -1)
-        )
-          through = result;
+        if (result) {
+          members.push(result.entry_key);
+          if (
+            (nativeOrder.get(result) ?? -1) > (nativeOrder.get(through) ?? -1)
+          )
+            through = result;
+        }
       }
     }
-    items.push({
+    const savedSteps = group.flatMap((entry): TurnStep[] => [
+      ...(failure && entry === lastEntry ? [] : steps(entry)),
+      ...(attachments.get(entry) ?? []).flatMap((attachment): TurnStep[] => {
+        members.push(attachment.entry_key);
+        if (
+          (nativeOrder.get(attachment) ?? -1) > (nativeOrder.get(through) ?? -1)
+        )
+          through = attachment;
+        if (!attachment.notice) return [];
+        lastMessage = undefined;
+        return [
+          {
+            kind: "attachment",
+            key: attachment.entry_key,
+            node: <NoticeEntry notice={attachment.notice} />,
+          },
+        ];
+      }),
+    ]);
+    attachments.clear();
+    const notices = group.flatMap((entry): TurnStep[] =>
+      entry.provider_limit
+        ? [
+            {
+              kind: "notice",
+              key: `${entry.entry_key}:limit`,
+              node: <ProviderLimitNotice limit={entry.provider_limit} />,
+            },
+          ]
+        : [],
+    );
+    if (
+      lastEntry.stop_reason === "error" &&
+      !failure &&
+      // A limit retired by a successful retry is not an unclassified error.
+      !superseded.has(lastEntry.entry_key) &&
+      !group.some(
+        (entry) => entry.provider_limit && !entry.provider_limit.warning,
+      )
+    ) {
+      notices.push({
+        kind: "notice",
+        key: `${lastEntry.entry_key}:failure`,
+        node: (
+          <ServiceFailureRow status="info" message={txt.unclassifiedFailure} />
+        ),
+      });
+    }
+    const row = (live?: LiveTurnInput): (typeof items)[number] => ({
       id,
       kind: "assistant",
       awayEntry: group[0].entry_key,
       awayThrough: through.entry_key,
-      live: merged || undefined,
+      awayMembers: members,
+      messageThrough: group.findLast((entry) => entry.kind === "assistant")
+        ?.entry_key,
+      displayReply:
+        !live &&
+        lastEntry.kind === "assistant" &&
+        lastEntry.stop_reason === "stop" &&
+        ended
+          ? lastEntry.entry_key
+          : undefined,
+      live: !!live || undefined,
       content: (
         <AgentTurn
           startedAt={startedAt}
           failed={group.at(-1)?.stop_reason === "error"}
-          failure={failure}
+          failure={
+            failure ? (
+              <TurnFailureLine entry={lastEntry} message={failure} />
+            ) : undefined
+          }
           stopped={
             group.at(-1)?.stop_reason === "aborted"
               ? {
@@ -1567,13 +1814,15 @@ export function savedTimeline(
               : undefined
           }
           steps={[
-            ...drawn.flatMap(steps),
-            ...(merged && live && !ended ? live.steps : []),
+            ...savedSteps,
+            ...(live && !ended ? live.steps : []),
+            ...notices,
           ]}
-          working={merged && live?.working}
-          activity={merged ? live?.activity : undefined}
-          duration={merged ? live?.duration : undefined}
-          changes={
+          working={live?.working ?? false}
+          activity={live?.activity}
+          workPreview={live?.workPreview}
+          duration={live?.duration}
+          changes={(reserve) => (
             <TurnChangesSource
               entries={group}
               results={results}
@@ -1581,21 +1830,32 @@ export function savedTimeline(
               revision={revision}
               startedAt={startedAt}
               userKey={userKey}
+              reserveRow={reserve && last && ended}
             />
-          }
+          )}
           browser={
             <TurnBrowserSource
               entries={group}
               results={results}
               agentId={agentId}
               revision={revision}
-              working={merged && !!live?.working}
+              working={!!live?.working}
             />
           }
         />
       ),
     });
-    flushScheduleChanges();
+    const index = items.length;
+    items.push(row());
+    if (last && lastEntry.stop_reason !== "error") {
+      replaceTail = (live, wasRunning) => {
+        // The last saved reply can arrive before the idle status. Keep the
+        // running row until the run ends, without repeating its live text.
+        if (ended && !(live.working && wasRunning?.(id))) return items;
+        return items.with(index, dim(row(live), index));
+      };
+    }
+    flushAfterTurn();
   };
   // conversation-times: the day of the last saved entry drawn. A turn
   // begins on a new day when its first message's day differs from it, so a
@@ -1613,11 +1873,46 @@ export function savedTimeline(
       });
   };
   for (const entry of visible) {
-    // Native change entries can arrive between a tool call and its result;
-    // keep the turn whole and place Habitat's lines after its reply.
-    if (entry.schedule_change) {
-      scheduleChanges.push(entry);
-      if (!turn.length) flushScheduleChanges();
+    const owner = attachedTo.get(entry);
+    if (owner) {
+      const owned = attachments.get(owner) ?? [];
+      owned.push(entry);
+      attachments.set(owner, owned);
+      continue;
+    }
+    // Bookkeeping can arrive during tool execution; don't split the turn.
+    if (deferred.has(entry)) {
+      afterTurn.push(
+        entry.schedule_change
+          ? {
+              id: `schedule-change:${entry.entry_key}`,
+              kind: "habitat-line",
+              content: <ScheduleChangeLine fact={entry.schedule_change} />,
+            }
+          : {
+              id: entry.entry_key,
+              kind: entry.kind,
+              awayEntry: entry.entry_key,
+              content: <Entry entry={entry} />,
+            },
+      );
+      if (!turn.length) flushAfterTurn();
+      continue;
+    }
+    if (entry.entry_type === "handoff_opening") {
+      flush();
+      daySeparator(entry);
+      turnId = `turn:${entry.entry_key}`;
+      turnStart = savedAt(entry);
+      items.push({
+        id: entry.entry_key,
+        kind: "user",
+        awayEntry: entry.entry_key,
+        content: (
+          <HandoffOpening text={entry.content.text} from={handoffFrom} />
+        ),
+      });
+      lastDay = dayOf(entry) ?? lastDay;
       continue;
     }
     // A shared conversation's participant message starts a turn as the
@@ -1659,7 +1954,6 @@ export function savedTimeline(
         awayEntry: entry.entry_key,
         content: (
           <AgentLetter
-            direction="in"
             messageId={fact.message_id}
             peerId={fact.from_agent_id}
             peerTitle={fact.title}
@@ -1709,7 +2003,9 @@ export function savedTimeline(
       });
       continue;
     }
-    if (entry.kind === "assistant") {
+    if (entry.kind === "assistant" || entry.provider_limit?.warning) {
+      // A native warning belongs to the reply that follows it, not to the
+      // collapsed work or to a separate message between the prompt and reply.
       // A native assistant entry may contain tool calls before the final text.
       if (turn.length && endsTurn(turn.at(-1))) flush();
       turn.push(entry);
@@ -1730,8 +2026,6 @@ export function savedTimeline(
           items.push({
             id: `schedule-run:${entry.entry_key}`,
             kind: "habitat-line",
-            // The line and prompt are one native fact; start at the line.
-            awayEntry: entry.entry_key,
             content: <ScheduledRunLine fact={entry.scheduled_run} />,
           });
       }
@@ -1743,7 +2037,12 @@ export function savedTimeline(
         items.push({
           id: entry.entry_key,
           kind: entry.kind,
-          awayEntry: entry.scheduled_run ? undefined : entry.entry_key,
+          // Automated bookkeeping isn't new conversation content. The
+          // resulting reply or card still counts as its own row.
+          awayEntry:
+            entry.scheduled_run || entry.scheduled_wake
+              ? undefined
+              : entry.entry_key,
           content: (
             <Entry
               entry={entry}
@@ -1761,39 +2060,61 @@ export function savedTimeline(
   }
   if (turn.length) flush(true);
   else if (
-    live &&
-    (items.at(-1)?.kind === "user" || items.at(-1)?.kind === "participant") &&
-    turnId
-  )
+    turnId &&
+    (items.at(-1)?.kind === "user" || items.at(-1)?.kind === "participant")
+  ) {
     // Pi has saved the person's message but nothing of its answer yet.
-    items.push({
-      id: turnId,
-      kind: "assistant",
-      live: true,
-      content: (
-        <AgentTurn
-          steps={live.steps}
-          working={live.working}
-          activity={live.activity}
-          duration={live.duration}
-        />
+    const id = turnId;
+    replaceTail = (live) => [
+      ...items,
+      dim(
+        {
+          id,
+          kind: "assistant",
+          live: true,
+          content: (
+            <AgentTurn
+              steps={live.steps}
+              working={live.working}
+              activity={live.activity}
+              workPreview={live.workPreview}
+              duration={live.duration}
+            />
+          ),
+        },
+        items.length,
       ),
-    });
+    ];
+  }
   const from = dimFrom ? items.findIndex((i) => i.id === dimFrom) : -1;
+  function dim(item: (typeof items)[number], index: number) {
+    return from < 0 || index < from
+      ? item
+      : {
+          ...item,
+          content: (
+            <div
+              className="ah-rewind-left"
+              data-rewind-target={index === from || undefined}
+            >
+              {item.content}
+            </div>
+          ),
+        };
+  }
   if (from >= 0)
-    for (let i = from; i < items.length; i++)
-      items[i] = {
-        ...items[i],
-        content: (
-          <div
-            className="ah-rewind-left"
-            data-rewind-target={i === from || undefined}
-          >
-            {items[i].content}
-          </div>
-        ),
-      };
-  return { items, lastDay };
+    for (let i = from; i < items.length; i++) items[i] = dim(items[i], i);
+  return {
+    items,
+    lastDay,
+    withLiveTail: (
+      live?: LiveTurnInput,
+      wasRunning?: (id: string) => boolean,
+    ) => ({
+      items: live && replaceTail ? replaceTail(live, wasRunning) : items,
+      lastDay,
+    }),
+  };
 }
 
 /** When Pi saved a native entry; history without a timestamp has no time. */
@@ -1814,6 +2135,7 @@ const dayOf = (entry: HistoryEntry) => {
 export type LiveTurnInput = {
   working: boolean;
   activity?: string;
+  workPreview?: Parameters<typeof AgentTurn>[0]["workPreview"];
   duration?: string;
   steps: TurnStep[];
 };
@@ -1862,8 +2184,9 @@ function HistoryViewContent({
   onTitleComplete,
   onRename,
   csrf,
-  restoreAvailable = false,
+  restoreBlockedReason,
   archiveBusy = false,
+  archiving = false,
 }: {
   agent: Agent;
   workspaceName: string;
@@ -1877,8 +2200,9 @@ function HistoryViewContent({
   onTitleComplete?: () => void;
   onRename?: (id: string, name: string) => Promise<void>;
   csrf?: string;
-  restoreAvailable?: boolean;
+  restoreBlockedReason?: string;
   archiveBusy?: boolean;
+  archiving?: boolean;
 }) {
   const openMachines = useOpenMachines();
   const agentMessageControls = useAgentMessageControls(store, agent.agent_id);
@@ -1907,8 +2231,12 @@ function HistoryViewContent({
     csrf,
     onLogin,
   });
-  const assets = useAssetsControl(agent.agent_id);
-  const [actionError, setActionError] = useState("");
+  const handoff = useConversationHandoff(agent.agent_id, csrf);
+  const assets = useAssetsControl(
+    agent.agent_id,
+    handoff.ancestors,
+    workspaceId,
+  );
   useEffect(() => {
     let controller = new AbortController();
     const probe = () => {
@@ -1968,7 +2296,6 @@ function HistoryViewContent({
   const blockedReason =
     process === "writer_present" ? txt.writerRunning : txt.processUnconfirmed;
   const [busy, setBusy] = useState(false);
-  const [titlePending, setTitlePending] = useState(false);
   const [details, setDetails] = useState(false);
   useEffect(() => {
     const cached = store.read(agent.agent_id);
@@ -2002,22 +2329,32 @@ function HistoryViewContent({
   const shownRecap = recap
     ? currentRecap(recap.recap, recap.latest_message)
     : null;
-  const entries = window?.entries ?? [];
-  const settings = latestSettings(entries);
+  const retained = window?.entries ?? [];
+  const presentTranscript = useTranscriptOpening(retained.length > 0);
+  const recapAfter =
+    presentTranscript && !recapDismissed ? recap?.latest_message : undefined;
+  const entries = presentTranscript ? retained : [];
+  const settings = latestSettings(retained);
   const stream = useRef<HTMLElement>(null);
   const anchor = useRef<{ key: string; offset: number } | undefined>(undefined);
+  // The scroll offset at which the anchor last held. A different offset is
+  // the reader's newer scroll that its scroll event has not captured yet.
+  const anchoredAt = useRef<number | undefined>(undefined);
   const following = useRef(true);
+  const opening = useRef(true);
   const selectedHistory = useRef(agent.agent_id);
   useLayoutEffect(() => {
     if (selectedHistory.current !== agent.agent_id) {
       selectedHistory.current = agent.agent_id;
       anchor.current = undefined;
+      anchoredAt.current = undefined;
       following.current = true;
+      opening.current = true;
     }
   }, [agent.agent_id]);
   const capture = (paging = false) => {
     const viewport = stream.current;
-    if (!viewport) return;
+    if (!viewport || (!paging && opening.current)) return;
     if (
       !paging &&
       viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 2
@@ -2036,6 +2373,7 @@ function HistoryViewContent({
       const rect = rows[i].getBoundingClientRect();
       if (rect.bottom > top && keys[i]) {
         anchor.current = { key: keys[i], offset: rect.top - top };
+        anchoredAt.current = viewport.scrollTop;
         store.savePosition(agent.agent_id, {
           ...anchor.current,
           tail: entries.at(-1)?.entry_key,
@@ -2044,13 +2382,13 @@ function HistoryViewContent({
       }
     }
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: route changes also reset layout when a cached window is reused.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a route change or a recap inserted before the saved row can move it without changing entries.
   useLayoutEffect(() => {
     const viewport = stream.current;
     const saved = anchor.current;
-    if (!viewport) return;
+    if (!viewport || opening.current) return;
     if (!saved) {
-      scrollToEnd(viewport);
+      if (following.current) scrollToEnd(viewport);
       return;
     }
     const index = rowIndexOf(entries, saved.key);
@@ -2061,7 +2399,8 @@ function HistoryViewContent({
         saved.offset
       : 0;
     if (Math.abs(shift) >= 1) viewport.scrollTop += shift;
-  }, [entries, agent.agent_id]);
+    if (row) anchoredAt.current = viewport.scrollTop;
+  }, [entries, agent.agent_id, recapAfter]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: observe the timeline children mounted by this history window.
   useEffect(() => {
     const viewport = stream.current;
@@ -2069,36 +2408,57 @@ function HistoryViewContent({
     const readerInput = () => {
       following.current = false;
     };
+    const scrollbar = (event: PointerEvent) => {
+      if (event.target === viewport) readerInput();
+    };
     const readerKey = (event: KeyboardEvent) => {
+      if (isReadingScrollKey(event.key)) readerInput();
+    };
+    // Rows can finish rendering without new entries (the lazy Markdown
+    // renderer, a tool summary). Keep the reader's row where it was for
+    // those resizes too, unless the reader has since scrolled elsewhere.
+    const keep = () => {
+      const saved = anchor.current;
+      const at = anchoredAt.current;
+      if (!saved) return;
       if (
-        [
-          "ArrowUp",
-          "ArrowDown",
-          "PageUp",
-          "PageDown",
-          "Home",
-          "End",
-          " ",
-        ].includes(event.key)
+        at !== undefined &&
+        Math.abs(
+          viewport.scrollTop -
+            Math.min(
+              at,
+              Math.max(0, viewport.scrollHeight - viewport.clientHeight),
+            ),
+        ) >= 1
       )
-        readerInput();
+        return;
+      const row = feedRows(viewport)[rowIndexOf(entries, saved.key)];
+      if (!row) return;
+      const shift =
+        row.getBoundingClientRect().top -
+        viewport.getBoundingClientRect().top -
+        saved.offset;
+      if (Math.abs(shift) >= 1) viewport.scrollTop += shift;
+      anchoredAt.current = viewport.scrollTop;
     };
     const update = () => {
+      if (opening.current) return;
       if (following.current) scrollToEnd(viewport);
+      else keep();
     };
     const observer = new ResizeObserver(update);
     observer.observe(viewport);
     for (const child of viewport.children) observer.observe(child);
     viewport.addEventListener("wheel", readerInput, { passive: true });
     viewport.addEventListener("touchmove", readerInput, { passive: true });
-    viewport.addEventListener("pointerdown", readerInput);
+    viewport.addEventListener("pointerdown", scrollbar);
     viewport.addEventListener("keydown", readerKey);
     update();
     return () => {
       observer.disconnect();
       viewport.removeEventListener("wheel", readerInput);
       viewport.removeEventListener("touchmove", readerInput);
-      viewport.removeEventListener("pointerdown", readerInput);
+      viewport.removeEventListener("pointerdown", scrollbar);
       viewport.removeEventListener("keydown", readerKey);
     };
   }, [entries, agent.agent_id]);
@@ -2120,6 +2480,7 @@ function HistoryViewContent({
         row.getBoundingClientRect().top -
         viewport.getBoundingClientRect().top -
         held.offset;
+      anchoredAt.current = viewport.scrollTop;
       return true;
     },
     [entries],
@@ -2129,27 +2490,19 @@ function HistoryViewContent({
       // The hit holds the view even before its row is laid out.
       following.current = false;
       anchor.current = { key: held.key, offset: held.offset };
+      anchoredAt.current = undefined;
       store.savePosition(agent.agent_id, held);
       hold(held);
     },
     [store, agent.agent_id, hold],
   );
   const jumpState = useJumpToHit({
-    jump: searchJump,
+    jump: presentTranscript ? searchJump : undefined,
     entries,
     next: window?.next,
     older: olderForJump,
     feed: stream,
     hold: holdForJump,
-  });
-  useReturnToPlace({
-    id: agent.agent_id,
-    store,
-    entries,
-    next: window?.next,
-    feed: stream,
-    skip: !!searchJump,
-    adopt: hold,
   });
   const state =
     agent.history !== "readable" ? "error" : (window?.state ?? "loading");
@@ -2163,10 +2516,14 @@ function HistoryViewContent({
     undefined,
     undefined,
     agent.rest?.cause === "restart" && !!agent.interrupted_turn,
+    undefined,
+    handoff.previous
+      ? { workspace: workspaceId, previous: handoff.previous }
+      : undefined,
   );
   const sinceAway = useNewSinceAway({
     scope:
-      state === "ready"
+      presentTranscript && state === "ready"
         ? JSON.stringify([store.identity, agent.agent_id])
         : undefined,
     entries,
@@ -2176,12 +2533,43 @@ function HistoryViewContent({
     hold: () => capture(true),
     skip: !!searchJump,
   });
+  const historyReady = presentTranscript && state !== "loading";
+  const returning = useReturnToPlace({
+    id: agent.agent_id,
+    store,
+    entries,
+    next: window?.next,
+    feed: stream,
+    skip: !!searchJump,
+    ready:
+      historyReady &&
+      (state !== "error" || entries.length > 0) &&
+      sinceAway.ready,
+    adopt: hold,
+    onCancel: (viewport) => {
+      giveOpeningToReader(viewport, opening, following);
+      capture(true);
+    },
+  });
+  useOpeningPosition({
+    feed: stream,
+    opening,
+    following,
+    historyReady,
+    returning,
+    findingHit:
+      !!searchJump &&
+      !!(entries.length || window?.next) &&
+      jumpState !== "shown" &&
+      jumpState !== "missing",
+    sinceAway,
+  });
   const loadMore = async () => {
     if (!window?.next || busy) return;
     capture(true);
     setBusy(true);
     try {
-      await store.older(agent.agent_id);
+      await store.readOlder(agent.agent_id);
     } catch (error) {
       if ((error as Error).message === "identity_lost") onLogin();
       else store.markStale(agent.agent_id);
@@ -2190,15 +2578,12 @@ function HistoryViewContent({
     }
   };
   return (
-    <ConversationFrame>
+    <ConversationFrame terminalDock={shell.dock}>
       <AgentHeader
         openMachines={openMachines}
         terminal={shell.toggle}
         editorControl={<EditorHeaderControls />}
         title={agentTitle(agent.title)}
-        titlePending={
-          titlePending || agent.title.generation_state === "pending"
-        }
         activityLabel={
           process === "not_observed"
             ? txt.notRunning
@@ -2266,62 +2651,19 @@ function HistoryViewContent({
               }
             : undefined
         }
-        titleAction={{
-          label: txt.retitle,
-          availability:
-            mayWrite && entries.length > 0
-              ? { state: "enabled" }
-              : {
-                  state: "disabled",
-                  reason:
-                    entries.length === 0 ? txt.nothingToName : blockedReason,
-                },
-          onPress: () => {
-            if (!mayWrite || !csrf || entries.length === 0 || busy) return;
-            setBusy(true);
-            setTitlePending(true);
-            setActionError("");
-            // A conversation in a worktree is named under its place.
-            void retitleHistory(
-              agent.agent_id,
-              agent.worktree_id ?? workspaceId,
-              csrf,
-            )
-              .then(() => onTitleComplete?.())
-              .catch((error) => {
-                if ((error as Error).message === "identity_lost") onLogin();
-                else
-                  setActionError(
-                    namingRefusal(error) ??
-                      (error instanceof TitleGenerationFailed &&
-                      error.reason === "model_unavailable"
-                        ? titleModelUnavailable()
-                        : txt.retitleFailed),
-                  );
-              })
-              .finally(() => {
-                setBusy(false);
-                setTitlePending(false);
-              });
-          },
-        }}
         archiveReason={
           agent.archive === "archived" || mayWrite ? undefined : blockedReason
         }
         archive={{
           state: agent.archive ?? "unknown",
           empty:
-            state === "empty" || (state === "ready" && entries.length === 0),
-          eligible:
-            agent.archive === "archived"
-              ? restoreAvailable
-              : mayWrite && !archiveBusy,
+            state === "empty" || (state === "ready" && retained.length === 0),
+          eligible: agent.archive === "archived" || mayWrite,
           busy: archiveBusy,
           blockedReason:
             agent.archive === "archived"
-              ? !restoreAvailable
-                ? txt.restoreUnavailable
-                : undefined
+              ? (restoreBlockedReason ??
+                (!onRestore ? txt.restoreUnavailable : undefined))
               : mayWrite
                 ? undefined
                 : blockedReason,
@@ -2336,7 +2678,15 @@ function HistoryViewContent({
         onToggleDetails={() => setDetails(!details)}
       />
       <ConversationStream streamRef={stream} onScroll={() => capture()}>
-        {window?.next && state !== "error" ? (
+        <HandoffLinks
+          handoff={handoff}
+          workspace={workspaceId}
+          openingShown={
+            presentTranscript &&
+            entries.some((entry) => entry.entry_type === "handoff_opening")
+          }
+        />
+        {presentTranscript && window?.next && state !== "error" ? (
           <div className="ah-history-pager">
             <Button
               data-testid="older-history"
@@ -2359,14 +2709,35 @@ function HistoryViewContent({
           <AgentMessageContext.Provider value={agentMessageControls}>
             <ConversationTimeline
               state={
-                storagePressure.full &&
-                ["stale", "error", "unavailable"].includes(state)
-                  ? entries.length
-                    ? "ready"
-                    : "loading"
-                  : state
+                !presentTranscript
+                  ? "loading"
+                  : storagePressure.full &&
+                      ["stale", "error", "unavailable"].includes(state)
+                    ? entries.length
+                      ? "ready"
+                      : "loading"
+                    : state
               }
               items={timeline}
+              recap={
+                recapAfter
+                  ? {
+                      after: recapAfter,
+                      content: (
+                        <RecapCard
+                          recap={shownRecap}
+                          latestAt={recap?.latest_message_at}
+                          now={recapNow}
+                          pending={false}
+                          error={false}
+                          unavailable
+                          unavailableReason={txt.recapNeedsContinue}
+                          onDismiss={() => setRecapDismissed(true)}
+                        />
+                      ),
+                    }
+                  : undefined
+              }
               sinceAway={sinceAway}
               emptyLabel={txt.empty}
               onJumpToLatest={() => {}}
@@ -2381,25 +2752,6 @@ function HistoryViewContent({
           <HelperRestoreNote agent={agent.agent_id} />
         ) : null}
       </ConversationStream>
-      {actionError && (
-        <InlineNotice
-          data-testid="title-error"
-          title={actionError}
-          tone="warning"
-        />
-      )}
-      {!recapDismissed && recap?.latest_message ? (
-        <RecapCard
-          recap={shownRecap}
-          latestAt={recap.latest_message_at}
-          now={recapNow}
-          pending={false}
-          error={false}
-          unavailable
-          unavailableReason={txt.recapNeedsContinue}
-          onDismiss={() => setRecapDismissed(true)}
-        />
-      ) : null}
       <SearchJumpBand jump={searchJump} state={jumpState} />
       {agent.archive === "archived" ? (
         <ArchivedFoot
@@ -2407,11 +2759,11 @@ function HistoryViewContent({
           restoreReason={
             archiveAction({
               state: "archived",
-              eligible: restoreAvailable,
+              eligible: true,
               busy: archiveBusy,
-              blockedReason: restoreAvailable
-                ? undefined
-                : txt.restoreUnavailable,
+              blockedReason:
+                restoreBlockedReason ??
+                (!onRestore ? txt.restoreUnavailable : undefined),
               onArchive: () => {},
               onRestore: () => {},
             }).reason || undefined
@@ -2419,7 +2771,7 @@ function HistoryViewContent({
           onRestore={() => onRestore?.("foot")}
           notice={archiveNotice}
         >
-          <ArchivedHelpers agent={agent.agent_id} />
+          {archiving ? null : <ArchivedHelpers agent={agent.agent_id} />}
         </ArchivedFoot>
       ) : (
         <div className="ah-read-only-footer">

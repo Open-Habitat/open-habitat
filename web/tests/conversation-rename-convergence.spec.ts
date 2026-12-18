@@ -9,7 +9,6 @@ test("a delayed pre-creation snapshot cannot strand a renamed conversation in th
 }) => {
   await page.request.get("/fixture/conversations-reset");
   await page.request.get("/fixture/scenario?value=ready");
-  await page.request.get("/fixture/title-model?value=Generated%20title");
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
@@ -55,7 +54,7 @@ test("a delayed pre-creation snapshot cannot strand a renamed conversation in th
           (agent: { agent_id: string }) => agent.agent_id === id,
         )?.title.display;
       })
-      .toBe("Generated title");
+      .toBe("Inspect the synthetic project");
 
     await page.getByTestId("conversation-rename").click();
     const field = page.getByTestId("conversation-name-field");

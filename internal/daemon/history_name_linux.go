@@ -3,7 +3,6 @@
 package daemon
 
 import (
-	"context"
 	"net/http"
 	"os"
 	"time"
@@ -11,62 +10,13 @@ import (
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 )
 
-// Retitle a settled native history without granting terminal sessions browser
-// control. Only Pi's native writer appends a name.
-func (c *ConversationController) historyTitle(w http.ResponseWriter, r *http.Request, id string) {
-	// Model generation and the temporary Pi child can exceed the ordinary
-	// transport deadline; losing this reply would hide the native outcome.
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
-	if !legacyTitlesEnabled(c.home) {
-		snapshotError(w, 409, "title_unavailable")
-		return
-	}
-	var in struct {
-		WorkspaceID string `json:"workspace_id"`
-	}
-	if decodeControl(r, &in, 256) != nil || !idPattern.MatchString(in.WorkspaceID) {
-		snapshotError(w, 400, "invalid_request")
-		return
-	}
-	// The browser picks this operation from the state it last saw, which can
-	// lag the daemon's own: a Pi this daemon runs or is starting for the
-	// conversation is the writer, so it is asked directly, as nameByHand does.
-	c.mu.Lock()
-	s := c.sessions[id]
-	own := s != nil && (liveChild(s) || s.state == "starting" || s.state == "stopping")
-	c.mu.Unlock()
-	if own {
-		c.titleLive(w, id)
-		return
-	}
-	c.nameHistory(w, r, id, in.WorkspaceID, "")
-}
-
-// nameHistory proves a settled history has no writer before naming it. A
-// legacy generation must re-establish that proof after the model returns.
-func (c *ConversationController) nameHistory(w http.ResponseWriter, r *http.Request, id, workspaceID, given string) {
-	var generation context.Context
-	if given == "" {
-		ctx, end, ok := beginGeneratedTitle(c.home)
-		if !ok {
-			snapshotError(w, 409, "title_unavailable")
-			return
-		}
-		defer end()
-		generation = ctx
-		if model, err := readMultiplayerModel(c.home, id); err != nil || model != "" {
-			snapshotError(w, 409, "title_unavailable")
-			return
-		}
-	}
+// nameHistory proves that a settled native history has no writer before
+// recording the person’s name with Pi’s native session writer.
+func (c *ConversationController) nameHistory(w http.ResponseWriter, r *http.Request, id, workspaceID, name string) {
 	c.mu.Lock()
 	c.beginTitleWork(id)
 	c.mu.Unlock()
 	defer c.endTitleWork(id)
-	operation := "history"
-	if given != "" {
-		operation = "given"
-	}
 	c.mu.Lock()
 	available := !c.closed && c.runtime != nil
 	c.mu.Unlock()
@@ -135,46 +85,6 @@ func (c *ConversationController) nameHistory(w http.ResponseWriter, r *http.Requ
 		snapshotError(w, 409, "control_uncertain")
 		return
 	}
-	name := given
-	if name == "" {
-		text := latestNativeUserPrompt(path, c.cfg.UID, id, cwd)
-		if text == "" {
-			snapshotError(w, 409, "control_uncertain")
-			return
-		}
-		model := latestNativeModel(path, c.cfg.UID, id, cwd)
-		generate := func(text string) (string, error) { return c.generateTitle(generation, text, model) }
-		if c.fixture {
-			if c.titleGenerator != nil {
-				generate = c.titleGenerator
-			} else {
-				generate = func(string) (string, error) { return "Synteettinen otsikko", nil }
-			}
-		}
-		// Model generation does not write native state. Do it outside the global
-		// admission permit, then re-establish every precondition before Pi starts.
-		if generation.Err() != nil {
-			snapshotError(w, 409, "title_unavailable")
-			return
-		}
-		generated, err := generate(text)
-		if generation.Err() != nil {
-			snapshotError(w, 409, "title_unavailable")
-			return
-		}
-		if err != nil || !validTitle(generated) {
-			reason := titleModelInvalid
-			if err != nil {
-				reason = titleReason(err)
-			}
-			if reason != titleModelInteractiveOnly {
-				diagnostic.New(os.Stderr, "daemon").Warn("conversation_title", "outcome", "failed", "operation", operation, "reason", string(reason))
-			}
-			historyJSON(w, map[string]any{"schema_version": 1, "state": "failed", "reason": reason})
-			return
-		}
-		name = generated
-	}
 	release, ok := c.proofPermit(r.Context())
 	if !ok {
 		snapshotError(w, 503, "native_source_unavailable")
@@ -226,7 +136,7 @@ func (c *ConversationController) nameHistory(w http.ResponseWriter, r *http.Requ
 			return
 		}
 	}
-	// A deletion may have fenced or moved the workspace during generation.
+	// A deletion may have fenced or moved the workspace while acquiring the proof permit.
 	c.mu.Lock()
 	if !c.admits(ws, cwd) {
 		c.mu.Unlock()
@@ -234,17 +144,9 @@ func (c *ConversationController) nameHistory(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	c.mu.Unlock()
-	if generation != nil {
-		preferencesLock.Lock()
-		defer preferencesLock.Unlock()
-		if generation.Err() != nil || !legacyTitlesEnabled(c.home) {
-			snapshotError(w, 409, "title_unavailable")
-			return
-		}
-	}
 	if !c.fixture {
 		if err := c.nameSettled(path, id, cwd, name, owner, ws); err != nil {
-			diagnostic.New(os.Stderr, "daemon").Warn("conversation_title", "outcome", "failed", "operation", operation, "reason", "name_write_failed")
+			diagnostic.New(os.Stderr, "daemon").Warn("conversation_title", "outcome", "failed", "operation", "given", "reason", "name_write_failed")
 			historyJSON(w, map[string]any{"schema_version": 1, "state": "failed", "reason": "name_write_failed"})
 			return
 		}

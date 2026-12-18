@@ -8,7 +8,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"slices"
 	"sort"
@@ -17,6 +19,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
 	"github.com/open-habitat/open-habitat/internal/publication"
 	"github.com/open-habitat/open-habitat/internal/subject"
+	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
 
 const (
@@ -502,4 +505,40 @@ func (a *Auth) internalViewServe(w http.ResponseWriter, r *http.Request, s viewS
 		return
 	}
 	a.viewRelay(w, r, v.Owner, v.ViewID, "", "", rec, charge, "address", v.ID)
+}
+
+var errAccountPreferences = errors.New("account preferences unavailable")
+
+func (a *Auth) accountExperimentEnabled(ctx context.Context, target Identity, experiment string) (bool, error) {
+	if a.snapshotDial == nil && udssecure.Mapped(target.Socket, target.UID) != nil {
+		return false, errAccountPreferences
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	transport := &http.Transport{
+		DisableKeepAlives:      true,
+		MaxResponseHeaderBytes: 16 << 10,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return a.dialDaemon(ctx, target)
+		},
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://unix"+accountPreferencesPath, nil)
+	if err != nil {
+		return false, err
+	}
+	res, err := transport.RoundTrip(req)
+	if err != nil {
+		return false, err
+	}
+	defer res.Body.Close()
+	const capBytes = 16 << 10
+	b, err := io.ReadAll(io.LimitReader(res.Body, capBytes+1))
+	var prefs struct {
+		SchemaVersion int             `json:"schema_version"`
+		Experimental  map[string]bool `json:"experimental"`
+	}
+	if err != nil || res.StatusCode != http.StatusOK || len(b) > capBytes || json.Unmarshal(b, &prefs) != nil || prefs.SchemaVersion != 1 || prefs.Experimental == nil {
+		return false, errAccountPreferences
+	}
+	return prefs.Experimental[experiment], nil
 }

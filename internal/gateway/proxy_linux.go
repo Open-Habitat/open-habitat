@@ -94,9 +94,6 @@ func proxyOperation(path string) string {
 		return "integrations_gitlab"
 	default:
 		// Classify the route, never log the browser-supplied session ID.
-		if strings.HasSuffix(path, "/regenerate_title") && conversationPath.MatchString(path) {
-			return "conversation_title"
-		}
 		return "daemon_request"
 	}
 }

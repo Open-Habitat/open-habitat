@@ -6,14 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestHistoryTitleAllowsColdPiStartup(t *testing.T) {
+func TestHistoryRenameAllowsColdPiStartup(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
 	id := h.create(c)
@@ -24,7 +23,7 @@ func TestHistoryTitleAllowsColdPiStartup(t *testing.T) {
 	h.eventually("settled", func() bool {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		return c.sessions[id].settled && !c.sessions[id].naming
+		return c.sessions[id].settled
 	})
 	stop()
 	// Model the real cold runtime: extensions load before Pi reads its first
@@ -39,14 +38,13 @@ func TestHistoryTitleAllowsColdPiStartup(t *testing.T) {
 	}
 	c, stop = h.daemon()
 	defer stop()
-	c.titleGenerator = func(string) (string, error) { return "Cold startup title", nil }
-	w := h.post(func(w http.ResponseWriter, r *http.Request) { c.historyTitle(w, r, id) }, fmt.Sprintf(`{"workspace_id":%q}`, h.workspace))
+	w := h.post(func(w http.ResponseWriter, r *http.Request) { c.nameByHand(w, r, id, true) }, fmt.Sprintf(`{"workspace_id":%q,"name":"Cold startup title"}`, h.workspace))
 	var reply struct{ State, Reason string }
 	if err := json.Unmarshal(w.Body.Bytes(), &reply); err != nil {
 		t.Fatal(err)
 	}
 	if w.Code != 200 || reply.State != "done" {
-		t.Fatalf("cold Pi retitle: %d %+v", w.Code, reply)
+		t.Fatalf("cold Pi rename: %d %+v", w.Code, reply)
 	}
 	sessions, err := nativeSessions(h.cfg)
 	if err != nil || len(sessions) != 1 {
@@ -61,9 +59,9 @@ func TestHistoryTitleAllowsColdPiStartup(t *testing.T) {
 	}
 }
 
-// A live-title request that arrives after the conversation's Pi ended names
+// A rename request that arrives after the conversation's Pi ended names
 // the settled history instead of refusing it as uncontrolled.
-func TestRegenerateTitleAfterPiEndedUsesSettledHistory(t *testing.T) {
+func TestRenameAfterPiEndedUsesSettledHistory(t *testing.T) {
 	h := newHeldHarness(t)
 	script := strings.Replace(heldFakePi, `    elif r["type"]=="get_commands":`, `    elif r["type"]=="set_session_name":
         append(dict(type="session_info",name=r["name"]))
@@ -82,7 +80,7 @@ func TestRegenerateTitleAfterPiEndedUsesSettledHistory(t *testing.T) {
 	h.eventually("settled", func() bool {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		return c.sessions[id].settled && !c.sessions[id].naming
+		return c.sessions[id].settled
 	})
 	c.mu.Lock()
 	child := c.sessions[id].rpc.cmd.Process
@@ -91,11 +89,9 @@ func TestRegenerateTitleAfterPiEndedUsesSettledHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.eventually("stopped", func() bool { _, s := h.status(c, id); return s.State == "stopped" })
-	c.titleGenerator = func(string) (string, error) { return "Settled after exit", nil }
-	w := httptest.NewRecorder()
-	c.regenerateTitle(w, httptest.NewRequest("POST", "http://unix/regenerate_title", nil), id)
+	w := h.post(func(w http.ResponseWriter, r *http.Request) { c.nameByHand(w, r, id, true) }, fmt.Sprintf(`{"workspace_id":%q,"name":"Settled after exit"}`, h.workspace))
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"done"`) {
-		t.Fatalf("title after Pi ended: %d %s", w.Code, w.Body.String())
+		t.Fatalf("rename after Pi ended: %d %s", w.Code, w.Body.String())
 	}
 	sessions, err := nativeSessions(h.cfg)
 	if err != nil || len(sessions) != 1 {

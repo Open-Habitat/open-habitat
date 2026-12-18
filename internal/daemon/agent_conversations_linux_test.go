@@ -141,7 +141,6 @@ func TestAgentConversationControls(t *testing.T) {
 	if n := len(h.prompts()); n != 2 {
 		t.Fatalf("recap started an agent turn: %d prompts", n)
 	}
-	request("POST", path+"regenerate_title", "", 200)
 	observation := request("GET", path+"archive", "", 200)
 	request("POST", path+"archive", fmt.Sprintf(`{"workspace_id":%q,"archived":true,"observation_token":"obs_stale","previous_archive":"active"}`, h.workspace), 409)
 	request("POST", path+"archive", fmt.Sprintf(`{"workspace_id":%q,"archived":true,"observation_token":%q,"previous_archive":"active"}`, h.workspace, observation["observation_token"]), 200)
@@ -150,7 +149,7 @@ func TestAgentConversationControls(t *testing.T) {
 	// Foreign/unowned histories cannot be resumed or titled by naming an ID.
 	foreign := base + "/00000000-0000-4000-8000-999999999999/"
 	request("POST", foreign+"continue", "", 409)
-	request("POST", foreign+"history_title", fmt.Sprintf(`{"workspace_id":%q}`, h.workspace), 409)
+	request("POST", foreign+"name", fmt.Sprintf(`{"workspace_id":%q,"name":"Rejected title"}`, h.workspace), 409)
 	request("POST", path+"stop", "", 200)
 	h.eventually("dead", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.sessions[id].dead })
 	request("GET", path+"eligibility", "", 200)

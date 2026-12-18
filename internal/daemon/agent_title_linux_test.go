@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,96 +18,11 @@ import (
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
-func switchAgentTitles(t *testing.T, home string, enabled bool) {
-	t.Helper()
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{AgentTitlesFeature: enabled}}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func titleSetRequest(id, workspace, generation, title, key string) *http.Request {
 	body := fmt.Sprintf(`{"title":%q,"idempotency_key":%q}`, title, key)
 	r := httptest.NewRequest("POST", AgentTitlePath+"?current=true&id=pi:"+id+"&workspace_id="+workspace+"&generation="+generation, strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
 	return r
-}
-
-func TestAgentTitleExperimentFencesLegacyWork(t *testing.T) {
-	h := newHeldHarness(t)
-	namingFakePi(t, h)
-	c, stop := h.daemon()
-	defer stop()
-	entered, release := make(chan struct{}), make(chan struct{})
-	var calls atomic.Int32
-	c.titleGenerator = func(string) (string, error) {
-		if calls.Add(1) == 1 {
-			close(entered)
-			<-release
-		}
-		return "Legacy automatic name", nil
-	}
-	id := h.create(c)
-	if w := h.send(c, id, "Investigate the example", heldA); w.Code != 200 {
-		t.Fatal(w.Body.String())
-	}
-	select {
-	case <-entered:
-	case <-time.After(5 * time.Second):
-		t.Fatal("default-off did not start legacy generation")
-	}
-	switchAgentTitles(t, h.root, true)
-	if title, source := h.snapshotTitle(c, id); title != "Investigate the example" || source == "native_session" {
-		t.Fatalf("fallback without a native name: %q %q", title, source)
-	}
-	for _, action := range []string{"regenerate_title", "history_title"} {
-		for _, agent := range []bool{false, true} {
-			path := "/api/v1/conversations/" + id + "/" + action
-			if agent {
-				path = AgentConversationsPath + "/" + id + "/" + action
-			}
-			w := httptest.NewRecorder()
-			r := httptest.NewRequest("POST", "http://unix"+path, nil)
-			r.RequestURI = r.URL.RequestURI()
-			if agent {
-				c.agentConversations(w, r)
-			} else {
-				c.ServeHTTP(w, r)
-			}
-			if w.Code != 409 || !strings.Contains(w.Body.String(), `"title_unavailable"`) {
-				t.Fatalf("legacy route %s: %d %s", path, w.Code, w.Body.String())
-			}
-		}
-	}
-	onlyExperimental := h.create(c)
-	if w := h.send(c, onlyExperimental, "Another example", heldC); w.Code != 200 {
-		t.Fatal(w.Body.String())
-	}
-	h.eventually("experimental turn settled without legacy naming", func() bool {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		s := c.sessions[onlyExperimental]
-		return s.settled && !s.naming && !s.automaticFirst
-	})
-	// Going off again before the old helper returns must not revive its write.
-	switchAgentTitles(t, h.root, false)
-	close(release)
-	h.eventually("legacy title job discarded", func() bool {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		return !c.sessions[id].naming
-	})
-	if name := h.nativeName(id); name != "" || calls.Load() != 1 {
-		t.Fatalf("stale title job: name %q calls %d", name, calls.Load())
-	}
-	// A different new conversation gets the ordinary generator again when off.
-	next := h.create(c)
-	if w := h.send(c, next, "New example", heldB); w.Code != 200 {
-		t.Fatal(w.Body.String())
-	}
-	h.eventually("legacy title restored", func() bool { return h.named(next, "Legacy automatic name") })
-	if calls.Load() != 2 || h.nativeName(id) != "" {
-		t.Fatal("switching off retitled a historical conversation or called the generator twice")
-	}
 }
 
 func TestAgentTitleNativePersistenceAndManualPrecedence(t *testing.T) {
@@ -202,11 +116,6 @@ console.log(s.getSessionFile());`
 	const title = "Sample review"
 	c, s := launch()
 	firstGen := s.rpc.processGeneration
-	set(c, firstGen, title, heldA, 409, "title_unavailable", "")
-	if strings.Contains(launchContext(home, workspace), "title set") {
-		t.Fatal("opted-out launch got title guidance")
-	}
-	switchAgentTitles(t, home, true)
 	if !strings.Contains(launchContext(home, workspace), "title_given") || strings.Contains(launchContext(home, ""), "title set") {
 		t.Fatal("title guidance reached the wrong launches")
 	}
@@ -240,11 +149,11 @@ console.log(s.getSessionFile());`
 		t.Fatal("title_given wrote to native history")
 	}
 	_ = s.rpc.close()
-	switchAgentTitles(t, home, false)
+	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{"agent-titles": true}}); err != nil {
+		t.Fatal(err)
+	}
 	c, s = launch()
 	gen = s.rpc.processGeneration
-	set(c, gen, "Must not stick", heldC, 409, "title_unavailable", "")
-	switchAgentTitles(t, home, true)
 	set(c, gen, "Must not stick", heldC, 200, "title_given", "New subject")
 	if failure, _ := c.nameLive(s, "Given live"); failure != "" {
 		t.Fatal(failure)

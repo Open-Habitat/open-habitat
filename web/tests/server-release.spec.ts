@@ -7,11 +7,6 @@ const bell = (page: Page) =>
   page.locator('[data-testid="status-bell"]:visible');
 const notice = (page: Page) => page.locator('[data-notice="server-release"]');
 const row = (page: Page) => page.getByTestId("server-release-row");
-const switchChoice = (page: Page, on: boolean) =>
-  page
-    .getByTestId("experimental-server-update-bell-choice")
-    .getByTestId(on ? "segment-on" : "segment-off");
-
 const published = "2026-12-13T10:00:00Z";
 const checked = "2026-12-14T14:00:00Z";
 function newer(tag: string) {
@@ -82,7 +77,7 @@ async function checkFits(page: Page, id: string) {
   ).toEqual([]);
 }
 
-test("@server-release the opt-in bell preserves a draft, wakes tomorrow, and hides one release", async ({
+test("@server-release the bell is on without opting in, preserves a draft, wakes tomorrow, and hides one release", async ({
   page,
 }, testInfo) => {
   await page.clock.setFixedTime(new Date(checked));
@@ -94,19 +89,6 @@ test("@server-release the opt-in bell preserves a draft, wakes tomorrow, and hid
   });
   await signIn(page);
   await preferences(page, { language: "fi" });
-  await page.goto("/settings/experimental");
-  await expect(switchChoice(page, false)).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  expect(releaseReads).toBe(0);
-  await switchChoice(page, true).click();
-  await expect(switchChoice(page, true)).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect.poll(() => releaseReads).toBe(1);
-
   await page.goto("/workspaces");
   await page
     .getByRole("navigation")
@@ -203,20 +185,6 @@ test("@server-release the opt-in bell preserves a draft, wakes tomorrow, and hid
   await page.getByTestId("server-release-retry").click();
   await expect(row(page)).toContainText(tag);
   await expect(row(page)).not.toContainText("piilotettu");
-  await page.goto("/settings/experimental");
-  await switchChoice(page, false).click();
-  await expect(switchChoice(page, false)).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  const afterOff = releaseReads;
-  const administration = page.waitForResponse(
-    "**/api/v1/server/administration",
-  );
-  await page.goto("/settings/server");
-  await administration;
-  await expect(row(page)).toHaveCount(0);
-  expect(releaseReads).toBe(afterOff);
 });
 
 test("@server-release a non-administrator with a saved switch makes no check", async ({
@@ -251,7 +219,6 @@ test("@server-release the English administration row handles unknown, offline, c
       : route.fulfill({ json: reply }),
   );
   await signIn(page, admin);
-  await preferences(page, { experimental: { "server-update-bell": true } });
   await preferences(page, { language: "en" });
   await page.goto("/settings/server");
   const retry = page.getByTestId("server-release-retry");
@@ -309,14 +276,9 @@ test("@server-release the English administration row handles unknown, offline, c
   await expect(unreachableAnswer).toHaveCount(0);
   await page.keyboard.press("Escape");
   admin.value = false;
-  await page.goto("/workspaces");
-  await page.goto("/settings/experimental");
-  await expect(
-    page.getByTestId("experimental-conversation-handoff"),
-  ).toBeVisible();
-  await expect(page.getByTestId("experimental-server-update-bell")).toHaveCount(
-    0,
-  );
+  await page.reload();
+  await expect(row(page)).toHaveCount(0);
+  await expect(notice(page)).toHaveCount(0);
 });
 
 for (const { width, language, title } of [
@@ -330,7 +292,6 @@ for (const { width, language, title } of [
       route.fulfill({ json: newer("v9.8.4-rc.2") }),
     );
     await signIn(page);
-    await preferences(page, { experimental: { "server-update-bell": true } });
     await preferences(page, { experimental: { "explain-mode": true } });
     await preferences(page, { language });
     await page.reload();

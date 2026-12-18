@@ -118,7 +118,7 @@ func (c *ConversationController) closeEmptyInput(w http.ResponseWriter, ctx cont
 			code = "undelivered_messages"
 		case s.acceptedMessages != 0 || (live && len(s.commands) != 0):
 			code = "not_empty"
-		case working || s.bash.active() || s.aborting || s.naming || s.recapping || s.reloading || s.compacting || s.questionID != "":
+		case working || s.bash.active() || s.aborting || s.recapping || s.reloading || s.compacting || s.questionID != "":
 			code = "conversation_busy"
 		}
 		if code != "" {
@@ -130,7 +130,7 @@ func (c *ConversationController) closeEmptyInput(w http.ResponseWriter, ctx cont
 	// Command IDs are never forgotten, so a reaped handle keeps those of a
 	// held send that was cancelled; there the native check below is the
 	// evidence of emptiness. A live child may have taken one.
-	if c.closed || s == nil || !(live || reaped) || s.owner == nil || (live && len(s.commands) != 0) || s.bash.active() || len(s.held) != 0 || s.acceptedMessages != 0 || s.aborting || s.naming || s.recapping || s.reloading || s.compacting || s.questionID != "" || s.owner.id != id {
+	if c.closed || s == nil || !(live || reaped) || s.owner == nil || (live && len(s.commands) != 0) || s.bash.active() || len(s.held) != 0 || s.acceptedMessages != 0 || s.aborting || s.recapping || s.reloading || s.compacting || s.questionID != "" || s.owner.id != id {
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
 		return

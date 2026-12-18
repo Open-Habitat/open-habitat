@@ -109,6 +109,7 @@ func TestAgentConversationRequest(t *testing.T) {
 		{"conversation", "create", "--workspace", "ws_example123", "--provider", "openai"},
 		{"conversation", "create", "--workspace", "ws_example123", "--worktree", "../escape"},
 		{"conversation", "list", "--output", "x.json"},
+		{"title", "create", "--conversation", id, "--workspace", "ws_example123"},
 	} {
 		if _, err := parseConversationRequest(args); err == nil {
 			t.Fatalf("accepted %q", args)
@@ -120,7 +121,6 @@ func TestAgentConversationRequest(t *testing.T) {
 		{"conversation", "resume", "--conversation", id},
 		{"conversation", "delete", "--conversation", id, "--empty-only"},
 		{"recap", "create", "--conversation", id},
-		{"title", "create", "--conversation", id, "--workspace", "ws_example123"},
 		{"queue", "delete", "--conversation", id, "--idempotency-key", key, "--held"},
 	} {
 		req, err := parseConversationRequest(args)
@@ -227,7 +227,7 @@ func TestAgentTitleSetCurrent(t *testing.T) {
 }
 
 func TestAgentConversationNativeOperationFailure(t *testing.T) {
-	for _, action := range []string{"recap", "regenerate_title", "history_title", "name"} {
+	for _, action := range []string{"recap", "name"} {
 		path := "/agent/v1/conversations/00000000-0000-4000-8000-000000000001/" + action
 		err := conversationOperationError(path, json.RawMessage(`{"schema_version":1,"state":"failed","reason":"model_unavailable"}`))
 		ce, ok := err.(*cliError)

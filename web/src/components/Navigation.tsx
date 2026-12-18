@@ -2022,7 +2022,6 @@ export function ArchivedWorkspaces({
 export function AgentHeader({
   title,
   titleState,
-  titlePending = false,
   activityLabel,
   activityDetail,
   activityControl,
@@ -2051,7 +2050,6 @@ export function AgentHeader({
 }: {
   title: string;
   titleState?: string;
-  titlePending?: boolean;
   activityLabel: string;
   /** The running turn's phase and duration, in the activity's tooltip. */
   activityDetail?: string;
@@ -2092,7 +2090,6 @@ export function AgentHeader({
 }) {
   const t = useText(navigationText);
   const explainText = useText(explainModeText);
-  const naming = titlePending;
   const [editing, setEditing] = useState(false);
   // A saved name shows at once, until the host's title changes from what
   // it was when the name was saved.
@@ -2103,8 +2100,8 @@ export function AgentHeader({
     rename?.availability && "reason" in rename.availability
       ? rename.availability.reason
       : undefined;
-  const canRename = !!rename && !renameReason && !naming;
-  const showRename = canRename || (!!rename?.keepVisible && !naming);
+  const canRename = !!rename && !renameReason;
+  const showRename = canRename || !!rename?.keepVisible;
   // An empty label means no state to show (for example while messages wait
   // for Pi to start); the header then carries no mark at all.
   const visibleActivity = !!activityLabel || !!activityControl;
@@ -2187,12 +2184,7 @@ export function AgentHeader({
           {
             id: "rename",
             label: t.rename,
-            availability: naming
-              ? {
-                  state: "disabled" as const,
-                  reason: t.titling,
-                }
-              : (rename.availability ?? { state: "enabled" as const }),
+            availability: rename.availability ?? { state: "enabled" as const },
             // After the menu has closed and handed focus back to its
             // trigger, so the field keeps it.
             run: () => setTimeout(() => setEditing(true)),
@@ -2224,11 +2216,7 @@ export function AgentHeader({
       ref={frame}
     >
       <div className="ah-agent-topline" ref={topline}>
-        <div
-          className="ah-title-row"
-          data-testid="conversation-title"
-          aria-busy={naming}
-        >
+        <div className="ah-title-row" data-testid="conversation-title">
           {editing && rename ? (
             <NameEditor
               value={shownTitle}
@@ -2285,24 +2273,7 @@ export function AgentHeader({
               ) : undefined
             }
           />
-          <span
-            className="ah-title-dots"
-            data-testid="title-dots"
-            data-busy={naming}
-            aria-hidden="true"
-          >
-            <i />
-            <i />
-            <i />
-          </span>
         </div>
-        <span
-          className="ah-visually-hidden"
-          role="status"
-          data-testid="title-status"
-        >
-          {naming ? t.titling : ""}
-        </span>
         {visibleActivity
           ? (activityControl ?? (
               <HeaderActivity

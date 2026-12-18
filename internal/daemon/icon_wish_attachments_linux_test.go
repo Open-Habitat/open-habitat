@@ -51,7 +51,7 @@ func TestIconWishAttachments(t *testing.T) {
 	}
 	// A real upload remains selectable when the model cannot answer.
 	c.iconSuggester = func(context.Context, []byte) (string, string, []iconSuggestion, error) {
-		return "", "", nil, titleModelTimeout
+		return "", "", nil, iconModelTimeout
 	}
 	if code, out := postIconSuggestions(t, c, body); code != 200 || out.State != "done" || out.Model != "" || len(out.Suggestions) != 1 || out.Suggestions[0].Icon != "attachment:"+imageID {
 		t.Fatalf("direct fallback: %d %+v", code, out)

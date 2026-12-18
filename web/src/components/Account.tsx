@@ -655,18 +655,12 @@ export function AccountSettings({
   const searching = query.trim() !== "";
   // Keskustelut lives only in the server area, which is still experimental;
   // its route opens anyway, as the limit card's administrator link does.
-  // IPRally's row is on Integraatiot only while its experimental switch is
-  // on; until then the search offers the switch, not a row that is absent.
-  const iprally = useExperimentalFeature("iprally-connect");
   const findHits = (text: string) =>
     searchSettings(text, {
       admin: admin === true,
       personalOnly: true,
       subscriptionUsage: usageEnabled,
-    }).filter(
-      (hit) =>
-        hit.section !== "keskustelut" && (hit.row !== "iprally" || iprally),
-    );
+    }).filter((hit) => hit.section !== "keskustelut");
   const hits = searching ? findHits(query) : [];
   // The list can shrink under the selection (the administrator check).
   const selected = Math.max(0, Math.min(chosen, hits.length - 1));
@@ -1213,11 +1207,7 @@ export function AccountSettings({
           <EditorSettings identity={editorIdentity} csrf={csrf} />
         )}
         {section === "kokeelliset" && (
-          <ExperimentalFeatures
-            identity={editorIdentity}
-            csrf={csrf}
-            administrator={admin === true}
-          />
+          <ExperimentalFeatures identity={editorIdentity} csrf={csrf} />
         )}
         {section === "aanet" && (
           <SoundSettings

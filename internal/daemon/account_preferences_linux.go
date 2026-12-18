@@ -708,10 +708,6 @@ func applyPreferences(home string, change preferencesWrite) (accountPreferences,
 		value.Sound = &sound
 	}
 	err = savePreferences(home, value)
-	if change.Experimental[AgentTitlesFeature] {
-		// A failed directory sync does not undo a successful rename.
-		cancelGeneratedTitles(home)
-	}
 	return value, err
 }
 

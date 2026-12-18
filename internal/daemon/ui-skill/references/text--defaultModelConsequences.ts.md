@@ -25,7 +25,7 @@ const fi = {
   workers:
     "Uudet workerit ja avustajien kierrokset tarvitsevat taustatyöhön sopivan mallin. Käynnissä oleva työ jatkaa omalla mallillaan.",
   helpers:
-    "Tätä mallia ei käytetä automaattisiin otsikoihin, kuvakkeisiin eikä tilannekatsauksiin. Erikseen valittu sopiva tilannekatsausmalli toimii edelleen.",
+    "Tätä mallia ei käytetä kuvakkeisiin eikä tilannekatsauksiin. Erikseen valittu sopiva tilannekatsausmalli toimii edelleen.",
   open: "Avaa ajastus",
   confirm: "Tee oletukseksi",
   cancel: "Peru",
@@ -51,7 +51,7 @@ export const defaultModelConsequencesText = catalog(fi, {
   workers:
     "New workers and helper rounds need a model that supports background work. Work already running keeps its own model.",
   helpers:
-    "This model won't generate automatic titles, icons, or recaps. A suitable recap model chosen separately still works.",
+    "This model won't generate icons or recaps in the background. A suitable recap model chosen separately still works.",
   open: "Open schedule",
   confirm: "Make default",
   cancel: "Cancel",

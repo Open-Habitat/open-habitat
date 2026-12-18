@@ -2327,7 +2327,7 @@ const fi = {
     M88: {
       name: "Vain keskusteluihin",
       lead: "Voit valita tämän tilauksen mallin omaan keskusteluusi, mutta et workeriin, avustajan kierrokseen tai ajastukseen.",
-      know: "Malli ei myöskään tee taustalla automaattisia otsikoita, kuvakkeita tai tilannekatsauksia.",
+      know: "Malli ei myöskään tee taustalla kuvakkeita tai tilannekatsauksia.",
     },
     M25: {
       name: "Versio",
@@ -5222,7 +5222,7 @@ export const explainModeText = catalog(
       M88: {
         name: "Chat only",
         lead: "You can use a model on this plan in your own conversation, but not for a worker, a helper round, or a schedule.",
-        know: "The model also doesn't generate automatic titles, icons, or recaps in the background.",
+        know: "The model also doesn't generate icons or recaps in the background.",
       },
       M25: {
         name: "Version",

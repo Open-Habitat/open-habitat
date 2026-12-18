@@ -8,7 +8,7 @@ import { expect, test } from "./lab-host";
 // A conversation started from a start-page goal is named after the goal,
 // and the person can name any conversation by hand from its header and from
 // the rail (Jari 30.10.2026). The name is Pi's own session name, so it
-// survives a reload, and no automatic title replaces it.
+// survives a reload, and no background write replaces it.
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
 async function signIn(page: Page) {
@@ -70,7 +70,7 @@ test("@lab @a11y a goal names its conversation and the person renames it in the 
   await expect(title).toHaveText(goalTitle);
   await sendAndSettle(page, "Kartta ei lataudu");
   await page.reload();
-  // Now Pi's own session file carries it, and the automatic title yielded.
+  // Now Pi's own session file carries it, and the name did not change.
   await expect(title).toHaveText(goalTitle);
 
   // The header's title is its own rename control.

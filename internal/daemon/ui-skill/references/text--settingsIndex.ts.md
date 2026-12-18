@@ -358,14 +358,6 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Subscription usage",
         desc: "See how much of your Claude subscription you’ve used.",
       },
-      "iprally-connect": {
-        label: "IPRally",
-        desc: "Patent search with your own IPRally account in Integrations.",
-      },
-      "agent-titles": {
-        label: "Let the agent title the conversation",
-        desc: "The agent titles the conversation without a separate model call.",
-      },
       "conversation-handoff": {
         label: "Conversation handoff",
         desc: "Your agent can prepare the next phase in a fresh conversation in the same workspace.",
@@ -381,10 +373,6 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "internal-sharing": {
         label: "Sharing within the server",
         desc: "Share an output with selected people on the server.",
-      },
-      "server-update-bell": {
-        label: "New server releases",
-        desc: "Get a notice when a newer Open Habitat release is found.",
       },
     },
   },
@@ -403,6 +391,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Version",
         desc: "The version now running on the server.",
       },
+      "server-release": {
+        label: "Server updates",
+        desc: "Check for an Open Habitat release newer than the running version.",
+      },
       "server-ai": {
         label: "AI on this server",
         desc: "Server location and the models offered during onboarding.",
@@ -410,7 +402,7 @@ export const settingsIndexEnglish: SettingsIndexNames = {
     },
   },
   palvelinintegraatiot: {
-    label: "Server integrations",
+    label: "Integrations",
     rows: {
       "server-google": {
         label: "Google",

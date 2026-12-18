@@ -189,7 +189,7 @@ func (c *ConversationController) compact(w http.ResponseWriter, r *http.Request,
 		snapshotError(w, 409, "compacting")
 		return
 	}
-	if c.closed || s.state == "starting" || s.state == "stopping" || s.state == "uncertain" || s.rewinding || s.recapping || s.naming || s.waking || s.aborting || s.rpc.overflow.Load() {
+	if c.closed || s.state == "starting" || s.state == "stopping" || s.state == "uncertain" || s.rewinding || s.recapping || s.waking || s.aborting || s.rpc.overflow.Load() {
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
 		return

@@ -20,7 +20,7 @@ func TestRestingRenameNative(t *testing.T) {
 	if w := h.send(c, id, "Synthetic topic", heldA); w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
-	h.eventually("settled", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.sessions[id].settled && !c.sessions[id].naming })
+	h.eventually("settled", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.sessions[id].settled })
 	stop()
 	h.runtime = &core.PiRuntimeConfig{Node: p.Node, Entry: p.Entry, Manifest: p.Manifest}
 	c, stop = h.daemon()

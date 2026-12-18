@@ -22,6 +22,9 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- IPRally is available in Settings › Integrations without opting in. It still needs your own licensed account and your organization's IPRally MCP permission.
+- Agents title their own conversations without a separate model call. The old title-generation button is gone; you can still rename a conversation, and your name takes precedence.
+- Administrators see newer published releases in the notification bell without opting in. Snoozing and hiding individual releases still work.
 - The gateway separates model relay, release lookup, and site service-key storage and relay management from HTTP and session handling. The gateway still controls access.
 
 ### Fixed

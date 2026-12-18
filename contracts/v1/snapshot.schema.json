@@ -976,9 +976,7 @@
       "additionalProperties": false,
       "required": [
         "display",
-        "source",
-        "generation_state",
-        "replaceable"
+        "source"
       ],
       "properties": {
         "display": {
@@ -990,34 +988,8 @@
           "enum": [
             "new_conversation",
             "first_message_fallback",
-            "generated",
             "native_session"
           ]
-        },
-        "generation_state": {
-          "enum": [
-            "not_requested",
-            "pending",
-            "succeeded",
-            "failed",
-            "unknown"
-          ]
-        },
-        "replaceable": {
-          "const": true
-        },
-        "last_success_at": {
-          "$ref": "common.schema.json#/$defs/timestamp"
-        },
-        "last_error_code": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]{2,63}$"
-        },
-        "manual_regeneration": {
-          "$ref": "common.schema.json#/$defs/capability"
-        },
-        "input_policy": {
-          "const": "unique_first_four_last_four_user_messages"
         }
       }
     },

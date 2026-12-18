@@ -190,11 +190,11 @@ func (c *ConversationController) WorkspaceIconSuggestions() http.Handler {
 		if err == nil {
 			suggestions = validIconSuggestionsWithImages(append(direct, raw...), facts.Logo, append(avoid, current), imageOK)
 			if len(suggestions) == 0 || !iconModelPattern.MatchString(model) {
-				err = titleModelInvalid
+				err = iconModelInvalid
 			}
 		}
 		if err != nil {
-			reason := titleReason(err)
+			reason := iconFailureReason(err)
 			diagnostic.New(os.Stderr, "daemon").Warn("workspace_icon_suggestions", "outcome", "failed", "reason", string(reason), "duration_ms", elapsed)
 			if len(direct) > 0 {
 				// Uploads do not depend on model availability. Do not claim a model
@@ -551,7 +551,7 @@ func iconLanguages(root int) []iconLanguage {
 // the helper stops asking two seconds earlier, so it can still say why.
 func (c *ConversationController) suggestIcons(ctx context.Context, input []byte) (string, string, []iconSuggestion, error) {
 	if c.runtime == nil {
-		return "", "", nil, titleModelUnavailable
+		return "", "", nil, iconModelUnavailable
 	}
 	bridge := filepath.Join(filepath.Dir(filepath.Dir(c.runtime.Node)), "node_modules/pi-claude-bridge/src/index.ts")
 	if info, err := os.Stat(bridge); err != nil || !info.Mode().IsRegular() {
@@ -576,12 +576,12 @@ func (c *ConversationController) suggestIcons(ctx context.Context, input []byte)
 			return "", "", nil, context.Canceled
 		}
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return "", "", nil, titleModelTimeout
+			return "", "", nil, iconModelTimeout
 		}
 		if output.overflow {
-			return "", "", nil, titleModelInvalid
+			return "", "", nil, iconModelInvalid
 		}
-		return "", "", nil, titleModelUnavailable
+		return "", "", nil, iconModelUnavailable
 	}
 	var response struct {
 		Model       string           `json:"model"`
@@ -590,14 +590,14 @@ func (c *ConversationController) suggestIcons(ctx context.Context, input []byte)
 		Failure     string           `json:"failure"`
 	}
 	if output.overflow || json.Unmarshal(output.Bytes(), &response) != nil {
-		return "", "", nil, titleModelInvalid
+		return "", "", nil, iconModelInvalid
 	}
-	switch titleFailure(response.Failure) {
-	case titleModelUnavailable, titleModelTimeout, titleModelInvalid:
-		return "", "", nil, titleFailure(response.Failure)
+	switch iconFailure(response.Failure) {
+	case iconModelUnavailable, iconModelTimeout, iconModelInvalid:
+		return "", "", nil, iconFailure(response.Failure)
 	}
 	if response.Failure != "" {
-		return "", "", nil, titleModelUnavailable
+		return "", "", nil, iconModelUnavailable
 	}
 	return response.Model, response.Reply, response.Suggestions, nil
 }
@@ -613,4 +613,23 @@ func (w *limitedIconWriter) Write(b []byte) (int, error) {
 		return 0, errors.New("output limit")
 	}
 	return w.Buffer.Write(b)
+}
+
+// Never reflect arbitrary provider errors in the browser or diagnostics.
+type iconFailure string
+
+const (
+	iconModelUnavailable iconFailure = "model_unavailable"
+	iconModelTimeout     iconFailure = "model_timeout"
+	iconModelInvalid     iconFailure = "model_invalid_response"
+)
+
+func (f iconFailure) Error() string { return string(f) }
+
+func iconFailureReason(err error) iconFailure {
+	var reason iconFailure
+	if errors.As(err, &reason) {
+		return reason
+	}
+	return iconModelUnavailable
 }

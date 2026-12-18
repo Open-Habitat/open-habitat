@@ -38,49 +38,6 @@ function header(title: string) {
   );
 }
 describe("conversation title", () => {
-  it("keeps the native title while pending and clears busy on completion or failure", async () => {
-    const draw = (pending: boolean, title: string) => (
-      <MemoryRouter>
-        <AgentHeader
-          title={title}
-          titlePending={pending}
-          activityLabel="Valmis"
-          controlLabel="Selainohjaus"
-          workspaceLabel="Työtila"
-          workspaceHref="/workspaces/ws_example00"
-          detailsExpanded={false}
-          onToggleDetails={() => {}}
-          rename={{ onSave: async () => {} }}
-        />
-      </MemoryRouter>
-    );
-    const view = render(draw(true, longTitle));
-    expect(
-      view.getByTestId("conversation-title").getAttribute("aria-busy"),
-    ).toBe("true");
-    expect(view.getByTestId("workspace-title").textContent).toBe(longTitle);
-    const pending = await menuRow("rename");
-    expect(pending.row.getAttribute("aria-disabled")).toBe("true");
-    await pending.user.keyboard("{Escape}");
-    view.rerender(draw(false, "Native replacement"));
-    expect(
-      view.getByTestId("conversation-title").getAttribute("aria-busy"),
-    ).toBe("false");
-    expect(view.getByTestId("workspace-title").textContent).toBe(
-      "Native replacement",
-    );
-    view.rerender(draw(true, "Native replacement"));
-    view.rerender(draw(false, "Native replacement"));
-    expect(
-      view.getByTestId("conversation-title").getAttribute("aria-busy"),
-    ).toBe("false");
-    expect(view.getByTestId("workspace-title").textContent).toBe(
-      "Native replacement",
-    );
-    const done = await menuRow("rename");
-    expect(done.row.getAttribute("aria-disabled")).toBeNull();
-  });
-
   it("keeps a long title accessible without adding a disclosure control", () => {
     const view = render(header(longTitle));
     const heading = view.getByRole("heading", { level: 1 });

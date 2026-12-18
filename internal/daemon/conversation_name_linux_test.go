@@ -10,10 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
@@ -117,15 +114,13 @@ func (h *heldHarness) snapshotTitle(c *ConversationController, id string) (strin
 }
 
 // A goal's name given at creation is Pi's own session name from the first
-// message on, shows before Pi has a file, and no automatic title replaces it.
+// message on, shows before Pi has a file.
 // A later hand-given name replaces it, live and on a settled history alike.
-func TestGivenNameIsNativeAndWinsOverAutomaticTitles(t *testing.T) {
+func TestGivenNameIsNativeAcrossLiveAndSettledHistory(t *testing.T) {
 	h := newHeldHarness(t)
 	namingFakePi(t, h)
 	h.setFile("start-delay", "0.5")
 	c, stop := h.daemon()
-	var generated atomic.Int32
-	c.titleGenerator = func(string) (string, error) { generated.Add(1); return "Automatic title", nil }
 	post := func(path, body string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest("POST", AgentConversationsPath+path, strings.NewReader(body))
@@ -156,16 +151,13 @@ func TestGivenNameIsNativeAndWinsOverAutomaticTitles(t *testing.T) {
 	if w := h.send(c, id, "Kirjoita raportti", heldA); w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
-	h.eventually("first turn named", func() bool {
+	h.eventually("first turn settled", func() bool {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		return c.sessions[id].settled && c.sessions[id].automaticFirst && !c.sessions[id].naming
+		return c.sessions[id].settled
 	})
 	if name := h.nativeName(id); name != "Viikkoraportti" {
 		t.Fatalf("native name after first message: %q", name)
-	}
-	if generated.Load() != 0 {
-		t.Fatal("generated a title over the goal's name")
 	}
 
 	// Renaming a running conversation goes to its Pi.
@@ -187,30 +179,6 @@ func TestGivenNameIsNativeAndWinsOverAutomaticTitles(t *testing.T) {
 		}
 	}
 
-	// A hand-given name lands while an automatic title is being generated:
-	// it does not wait for the model, and the automatic title then yields.
-	other := h.create(c)
-	entered, release := make(chan struct{}, 1), make(chan struct{})
-	c.mu.Lock()
-	c.titleGenerator = func(string) (string, error) { entered <- struct{}{}; <-release; return "Automatic title", nil }
-	c.mu.Unlock()
-	h.eventually("other idle", func() bool { _, v := h.status(c, other); return v.State == "idle" })
-	if w := h.send(c, other, "Toinen aihe", heldB); w.Code != 200 {
-		t.Fatal(w.Body.String())
-	}
-	<-entered
-	if code, state := h.rename(c, other, h.workspace, "Käsin"); code != 200 || state != "done" {
-		t.Fatalf("rename during generation: %d %s", code, state)
-	}
-	close(release)
-	h.eventually("automatic naming ended", func() bool {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		return !c.sessions[other].naming
-	})
-	if name := h.nativeName(other); name != "Käsin" {
-		t.Fatalf("automatic title replaced a given name: %q", name)
-	}
 	stop()
 
 	// After a restart there is no handle: a temporary Pi writes the name.
@@ -303,146 +271,5 @@ func TestGivenNameSurvivesFreshRelaunch(t *testing.T) {
 	})
 	if name := h.nativeName(id); name != "Käsin annettu" {
 		t.Fatalf("native name after relaunch: %q", name)
-	}
-}
-
-// A daemon that stops while the first title is being generated loses that
-// job with its handle. The continued conversation is still owed its title:
-// its first settled turn after the restart names it, once, and a history
-// that already has a name is left alone without a model call.
-func TestTitleLostInRestartIsWrittenAfterContinuation(t *testing.T) {
-	h := newHeldHarness(t)
-	namingFakePi(t, h)
-	first, stopFirst := h.daemon()
-	entered := make(chan struct{}, 1)
-	first.mu.Lock()
-	first.titleGenerator = func(string) (string, error) {
-		entered <- struct{}{}
-		time.Sleep(2 * time.Second) // still generating when the daemon stops
-		return "Liian myöhään", nil
-	}
-	first.mu.Unlock()
-	id := h.create(first)
-	if w := h.send(first, id, "Tutki lokit", heldA); w.Code != 200 {
-		t.Fatalf("first send: %d %s", w.Code, w.Body.String())
-	}
-	<-entered
-	stopFirst()
-	h.eventually("first incarnation's Pi reaped", func() bool {
-		first.mu.Lock()
-		defer first.mu.Unlock()
-		return first.sessions[id].dead
-	})
-	if name := h.nativeName(id); name != "" {
-		t.Fatalf("a stopped daemon's title job wrote %q", name)
-	}
-
-	second, stopSecond := h.daemon()
-	defer stopSecond()
-	var prompts []string
-	var mu sync.Mutex
-	second.mu.Lock()
-	second.titleGenerator = func(text string) (string, error) {
-		mu.Lock()
-		prompts = append(prompts, text)
-		mu.Unlock()
-		return "Lokien tutkinta", nil
-	}
-	second.mu.Unlock()
-	if w := h.send(second, id, "Jatka", heldB); w.Code != 200 {
-		t.Fatalf("resume send: %d %s", w.Code, w.Body.String())
-	}
-	h.eventually("continued conversation named", func() bool { return h.named(id, "Lokien tutkinta") })
-	if title, source := h.snapshotTitle(second, id); title != "Lokien tutkinta" || source != "native_session" {
-		t.Fatalf("snapshot title: %q %q", title, source)
-	}
-	mu.Lock()
-	if len(prompts) != 1 || !strings.Contains(prompts[0], "Tutki lokit") {
-		t.Fatalf("title model input: %q", prompts)
-	}
-	mu.Unlock()
-	// Owed once: later turns of the same handle do not rename it.
-	if w := h.send(second, id, "Vielä yksi", heldC); w.Code != 200 {
-		t.Fatal(w.Body.String())
-	}
-	h.eventually("third turn settled", func() bool {
-		_, v := h.status(second, id)
-		return v.State == "idle" && h.receipt(second, id, heldC) == "accepted"
-	})
-	stopSecond()
-
-	// A history named before the restart needs no model call.
-	third, stopThird := h.daemon()
-	defer stopThird()
-	third.mu.Lock()
-	third.titleGenerator = func(string) (string, error) {
-		mu.Lock()
-		prompts = append(prompts, "unexpected")
-		mu.Unlock()
-		return "Väärä", nil
-	}
-	third.mu.Unlock()
-	if w := h.send(third, id, "Jatka taas", heldD); w.Code != 200 {
-		t.Fatal(w.Body.String())
-	}
-	h.eventually("named history continued", func() bool {
-		third.mu.Lock()
-		defer third.mu.Unlock()
-		s := third.sessions[id]
-		return s != nil && s.settled && s.automaticFirst && !s.naming
-	})
-	mu.Lock()
-	defer mu.Unlock()
-	if len(prompts) != 1 || h.nativeName(id) != "Lokien tutkinta" {
-		t.Fatalf("a named history was retitled: %q %q", prompts, h.nativeName(id))
-	}
-}
-
-// A Pi started after the restart only for a recap owes the title too, but
-// generates it only once the person takes that same handle over.
-func TestOwedTitleWaitsForRecapStartedHandleToBeTakenOver(t *testing.T) {
-	h := newHeldHarness(t)
-	namingFakePi(t, h)
-	first, stopFirst := h.daemon()
-	first.mu.Lock()
-	first.titleGenerator = func(string) (string, error) { return "", titleModelUnavailable }
-	first.mu.Unlock()
-	id := h.create(first)
-	if w := h.send(first, id, "Siivoa levy", heldA); w.Code != 200 {
-		t.Fatalf("first send: %d %s", w.Code, w.Body.String())
-	}
-	h.eventually("first turn settled untitled", func() bool {
-		first.mu.Lock()
-		defer first.mu.Unlock()
-		s := first.sessions[id]
-		return s.settled && s.automaticFirst && !s.naming
-	})
-	stopFirst()
-	h.eventually("first incarnation's Pi reaped", func() bool {
-		first.mu.Lock()
-		defer first.mu.Unlock()
-		return first.sessions[id].dead
-	})
-
-	second, stopSecond := h.daemon()
-	defer stopSecond()
-	var calls atomic.Int32
-	second.mu.Lock()
-	second.titleGenerator = func(string) (string, error) { calls.Add(1); return "Levyn siivous", nil }
-	second.mu.Unlock()
-	if _, problem := second.resume(id, nil, startRecap); problem != "" {
-		t.Fatalf("recap start: %s", problem)
-	}
-	h.eventually("recap Pi idle", func() bool { _, v := h.status(second, id); return v.State == "idle" })
-	time.Sleep(300 * time.Millisecond)
-	if calls.Load() != 0 {
-		t.Fatal("a recap-only Pi generated a title")
-	}
-	if w := h.send(second, id, "Jatka", heldB); w.Code != 200 {
-		t.Fatalf("send to recap Pi: %d %s", w.Code, w.Body.String())
-	}
-	h.eventually("taken-over conversation named", func() bool { return h.named(id, "Levyn siivous") })
-	if calls.Load() != 1 {
-		t.Fatalf("title model calls: %d", calls.Load())
 	}
 }

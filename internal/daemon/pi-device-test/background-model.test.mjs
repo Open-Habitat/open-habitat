@@ -46,7 +46,7 @@ test("the conversation's provider first; without a known conversation any provid
   assert.deepEqual(ids(backgroundModels(available, undefined)), ['claude-bridge/claude-sonnet-5-5']);
   // A provider without a middle tier does not borrow another provider's.
   assert.deepEqual(ids(backgroundModels([model('openai-codex', 'gpt-6-luna'), model('fixture', 'fake')], {provider: 'fixture', id: 'fake'})), ['fixture/fake']);
-  // The title helper's registry lacks the bridge: another provider's tier, never its Fable or Opus.
+  // When the registry lacks the bridge: another provider's tier, never its Fable or Opus.
   assert.deepEqual(ids(backgroundModels([model('openai-codex', 'gpt-6-luna'), model('openai-codex', 'gpt-6-sol')], {provider: 'claude-bridge', id: 'claude-opus-5-5'})), ['openai-codex/gpt-6-luna']);
   assert.deepEqual(backgroundModels([model('other', 'claude-fable-5-1')], {provider: 'claude-bridge', id: 'claude-fable-5-1'}), []);
 });

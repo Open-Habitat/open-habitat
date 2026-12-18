@@ -360,12 +360,8 @@ func agentResponseError(method, path string, status int, code string) error {
 			return &cliError{code: code, message: "inspect what the person currently sees with agent handoff show --current --json; do not make a probe offer", exit: 1}
 		}
 	}
-	if code == "title_unavailable" {
-		message := "agent titles are not available in this launch; use only in an ordinary conversation with agent titles enabled"
-		if path != daemon.AgentTitlePath {
-			message = "legacy title generation is unavailable while agent titles are enabled; use an explicit rename if the person wants a specific title"
-		}
-		return &cliError{code: code, message: message, exit: 1}
+	if path == daemon.AgentTitlePath && code == "title_unavailable" {
+		return &cliError{code: code, message: "this launch cannot title the conversation (scheduled run, background recap, or a rename waiting to be written)", exit: 1}
 	}
 	if path == daemon.AgentTitlePath && status >= 500 {
 		return system("agent_unavailable", "native title result is unavailable; to retry, use the same title and key in this launch")

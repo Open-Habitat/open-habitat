@@ -27,7 +27,7 @@ const agent = (agent_id: string, title: string, changed_at: string) => ({
   history: "readable" as const,
   process: "not_observed",
   control: "read_only",
-  title: { display: title, source: "generated" as const },
+  title: { display: title, source: "native_session" as const },
   live_tail: [],
   archive: "active" as const,
   capabilities: { agent_resume: { state: "supported", reason_code: "" } },

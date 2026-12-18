@@ -35,7 +35,7 @@ type ConversationController struct {
 	browser  *browserHost
 	viewMu   sync.Mutex // serialize view offer idempotency observation and export
 	noticeMu sync.Mutex // serialize native notice idempotency observation and append
-	nameMu   sync.Mutex // order each name's final native check and its write (title_linux.go)
+	nameMu   sync.Mutex // order each name's final native check and its write
 	// Other people in a conversation (membership_linux.go): memberMu orders
 	// the record's read-modify-write with guest stream admission and its
 	// ending; memberLineMu keeps one writer of pending Habitat lines.
@@ -68,9 +68,8 @@ type ConversationController struct {
 	writerProc         string // unit fixture only; empty scans the real /proc
 	fixture            bool   // untrusted synthetic runtime: never set in production
 	fixtureMultiplayer func(string) (string, string)
-	titleGenerator     func(string) (string, error) // unit fixture only
-	iconSuggester      iconSuggester                // unit fixture only
-	site               func() (siteFacts, error)    // unit fixture only; nil reads the published site file
+	iconSuggester      iconSuggester             // unit fixture only
+	site               func() (siteFacts, error) // unit fixture only; nil reads the published site file
 	journal            *eventJournal
 	// github follows the person's GitHub connection after a failed agent
 	// command (github_restrictions_linux.go); nil in fixtures without one.
@@ -184,62 +183,58 @@ type conversation struct {
 	handoffOpening bool
 	// From creation until its opening turn begins, the successor is shown as
 	// working: the handoff owns its first turn, so it is never the person's.
-	handoffStarting                                         bool
-	startupChoice                                           *piStartupChoice
-	goalModelUnavailable                                    bool // one startup notice, independent of the selected fallback
-	id, workspace, cwd                                      string
-	rpc                                                     *piRPC
-	owner                                                   *piOwnership
-	state                                                   string // idle, pending, accepted, rejected, uncertain, stopping
-	ack                                                     string // last command: pending, accepted, rejected, uncertain
-	runInitial                                              bool
-	runActive                                               bool
-	settled                                                 bool
-	dead                                                    bool
-	recordEvicted                                           bool // under c.mu; a proved continuation may restore this handle's facts
-	startupCancelled                                        bool // per-child fence: stop/cancel wins over late readiness publication
-	queueSteering, queueFollowUp                            []string
-	queueRevision                                           uint64
-	queueTaken, queueCleared, unanswered                    []string // pi_unanswered_linux.go
-	clearStop                                               bool     // the clear in flight is a Stop's
-	clearReturn                                             []string // what that Stop gives back, set by the drain
-	commands                                                map[string]bool
-	agentSent                                               map[string]*agentSentRecord // agent_message_linux.go: what a spent agent key carried
-	command                                                 string
-	events                                                  []json.RawMessage
-	cursor                                                  uint64
-	historyPath                                             string
-	lost                                                    bool
-	aborting                                                bool
-	abortDialogs                                            chan struct{}     // pending dialog changes while this abort owns the turn
-	receipts                                                map[string]string // bounded to spent send IDs; no durable acceptance claim
-	turnGeneration                                          uint64            // increments on each new prompt, fences slow native settlement reads
-	acceptedMessages                                        uint64
-	naming, automaticFirst, automaticRefined, refinementDue bool
-	automaticRetried, titleOwed                             bool // titleOwed: continued, maybe never named (startAutomaticTitle)
-	titleRetryAfter                                         uint64
-	recapping                                               bool
-	rewinding                                               bool // a Palaa tähän is in flight (rewind_linux.go)
-	compacting                                              bool // Pi compacts at the person's request (compaction_linux.go)
-	reloading                                               bool // the child is changing its extension runtime
-	recapTimer                                              *time.Timer
-	recapDue                                                time.Time // when recapTimer fires; kept by the idle stop only for a timer it cancelled
-	recapActivity                                           uint64    // activity fence, protected by c.mu
-	recapLastActivity                                       time.Time
-	recapReschedule                                         bool
-	recapAttemptedThrough                                   string        // at most one automatic request per native message
-	recapFailure                                            *recapFailure // the newest attempt's failure, shown on the card
-	automaticName                                           string        // last name written by this controller, never authoritative
-	firstText, thirdText, latestText                        string
-	settlement                                              map[string]string // observed_at, native_key, state; nil means unknown
-	authError                                               string            // fixed code only; cleared on a new prompt
-	question                                                map[string]any    // bounded plain-text pending UI request
-	questionID                                              string            // native ID; never trust a browser-supplied native identity
-	questionKind                                            string
-	questionChoices                                         []string
-	queuedQuestions                                         []pendingQuestion // bounded native requests waiting behind the visible one
-	spentQuestions                                          map[string]bool   // native IDs already answered or cancelled
-	publishedHistory                                        map[string]bool   // bounded to this native session; JSONL is authoritative
+	handoffStarting                      bool
+	startupChoice                        *piStartupChoice
+	goalModelUnavailable                 bool // one startup notice, independent of the selected fallback
+	id, workspace, cwd                   string
+	rpc                                  *piRPC
+	owner                                *piOwnership
+	state                                string // idle, pending, accepted, rejected, uncertain, stopping
+	ack                                  string // last command: pending, accepted, rejected, uncertain
+	runInitial                           bool
+	runActive                            bool
+	settled                              bool
+	dead                                 bool
+	recordEvicted                        bool // under c.mu; a proved continuation may restore this handle's facts
+	startupCancelled                     bool // per-child fence: stop/cancel wins over late readiness publication
+	queueSteering, queueFollowUp         []string
+	queueRevision                        uint64
+	queueTaken, queueCleared, unanswered []string // pi_unanswered_linux.go
+	clearStop                            bool     // the clear in flight is a Stop's
+	clearReturn                          []string // what that Stop gives back, set by the drain
+	commands                             map[string]bool
+	agentSent                            map[string]*agentSentRecord // agent_message_linux.go: what a spent agent key carried
+	command                              string
+	events                               []json.RawMessage
+	cursor                               uint64
+	historyPath                          string
+	lost                                 bool
+	aborting                             bool
+	abortDialogs                         chan struct{}     // pending dialog changes while this abort owns the turn
+	receipts                             map[string]string // bounded to spent send IDs; no durable acceptance claim
+	turnGeneration                       uint64            // increments on each new prompt, fences slow native settlement reads
+	acceptedMessages                     uint64
+	recapping                            bool
+	rewinding                            bool // a Palaa tähän is in flight (rewind_linux.go)
+	compacting                           bool // Pi compacts at the person's request (compaction_linux.go)
+	reloading                            bool // the child is changing its extension runtime
+	recapTimer                           *time.Timer
+	recapDue                             time.Time // when recapTimer fires; kept by the idle stop only for a timer it cancelled
+	recapActivity                        uint64    // activity fence, protected by c.mu
+	recapLastActivity                    time.Time
+	recapReschedule                      bool
+	recapAttemptedThrough                string        // at most one automatic request per native message
+	recapFailure                         *recapFailure // the newest attempt's failure, shown on the card
+	firstText                            string
+	settlement                           map[string]string // observed_at, native_key, state; nil means unknown
+	authError                            string            // fixed code only; cleared on a new prompt
+	question                             map[string]any    // bounded plain-text pending UI request
+	questionID                           string            // native ID; never trust a browser-supplied native identity
+	questionKind                         string
+	questionChoices                      []string
+	queuedQuestions                      []pendingQuestion // bounded native requests waiting behind the visible one
+	spentQuestions                       map[string]bool   // native IDs already answered or cancelled
+	publishedHistory                     map[string]bool   // bounded to this native session; JSONL is authoritative
 	// A name the person gave before Pi was ready (pendingName, written once it
 	// is), and the last one Pi accepted (givenName), which stands in for the
 	// title only while Pi has not yet written its session file. Pi's
@@ -619,10 +614,6 @@ func (c *ConversationController) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		} else {
 			c.admitMessage(w, r, parts[0], parts[1], true, nil)
 		}
-	case r.Method == http.MethodPost && parts[1] == "regenerate_title":
-		c.regenerateTitle(w, r, parts[0])
-	case r.Method == http.MethodPost && parts[1] == "history_title":
-		c.historyTitle(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "name":
 		c.nameByHand(w, r, parts[0], false)
 	case r.Method == http.MethodGet && parts[1] == "rewind":
@@ -1380,7 +1371,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		snapshotError(w, 409, "control_uncertain")
 		return
 	}
-	if body.FirstChoice != nil && (s.state != "idle" || len(s.commands) != 0 || s.acceptedMessages != 0 || s.dead || s.naming || s.recapping || s.questionID != "") {
+	if body.FirstChoice != nil && (s.state != "idle" || len(s.commands) != 0 || s.acceptedMessages != 0 || s.dead || s.recapping || s.questionID != "") {
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
 		return
@@ -1598,97 +1589,16 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 		}
 		if s.ack == "accepted" {
 			s.acceptedMessages++
-			// The title reads what the person wrote, not a reply's quote.
-			written := agentblock.Strip(replyblock.Strip(message))
 			if s.acceptedMessages == 1 {
-				s.firstText = prefixBytes(written, 2048)
+				// Use what the person wrote, not a reply quote.
+				s.firstText = prefixBytes(agentblock.Strip(replyblock.Strip(message)), 2048)
 				if s.acceptedPromptTitle() != "" && c.journal != nil {
 					c.journal.appendInvalidation("pi:" + s.id)
 				}
 			}
-			if s.acceptedMessages == 3 {
-				s.thirdText = prefixBytes(written, 2048)
-			}
-			s.latestText = prefixBytes(written, 2048)
-			c.startAutomaticTitle(s)
 		}
 	} else if c.journal != nil {
 		c.journal.appendInvalidation("pi:" + s.id)
-	}
-}
-func (c *ConversationController) regenerateTitle(w http.ResponseWriter, r *http.Request, id string) {
-	// The bounded model call (15s) and Pi write (4s) outlive the transport's
-	// ordinary 5s deadline. Keep the reply deliverable after native work.
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
-	if !legacyTitlesEnabled(c.home) {
-		snapshotError(w, 409, "title_unavailable")
-		return
-	}
-	if r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
-		snapshotError(w, 400, "invalid_request")
-		return
-	}
-	// A Pi that has ended since the browser last looked leaves a settled
-	// history: name it there, with every proof that operation makes.
-	c.mu.Lock()
-	s := c.sessions[id]
-	settled := s != nil && !liveChild(s) && (s.state == "stopped" || s.state == "start_failed")
-	var workspace string
-	if settled {
-		workspace = s.workspace
-	}
-	c.mu.Unlock()
-	if settled {
-		c.nameHistory(w, r, id, workspace, "")
-		return
-	}
-	c.titleLive(w, id)
-}
-
-// titleLive generates a title through the conversation's running Pi.
-func (c *ConversationController) titleLive(w http.ResponseWriter, id string) {
-	if !legacyTitlesEnabled(c.home) {
-		snapshotError(w, 409, "title_unavailable")
-		return
-	}
-	c.mu.Lock()
-	s := c.sessions[id]
-	if s == nil {
-		c.mu.Unlock()
-		snapshotError(w, 404, "resource_not_found")
-		return
-	}
-	if s.naming && !c.closed && !s.dead {
-		// An automatic title is being made; the browser says to wait for it.
-		c.mu.Unlock()
-		snapshotError(w, 409, "title_pending")
-		return
-	}
-	if c.closed || s.dead || s.state == "stopping" || s.firstText == "" || s.rpc.overflow.Load() {
-		c.mu.Unlock()
-		snapshotError(w, 409, "control_uncertain")
-		return
-	}
-	c.beginNaming(s)
-	text := titleExcerpt(s.firstText, s.latestText)
-	path := s.historyPath
-	continued := s.acceptedMessages >= 4 && s.latestText == ""
-	c.mu.Unlock()
-	// A continued handle has no in-memory record of the previous turns.
-	// Read its current native branch, rather than imposing its first prompt's
-	// language on a later request to regenerate.
-	if continued && path != "" {
-		if recent := latestNativeUserPrompt(path, c.cfg.UID, s.id, s.cwd); recent != "" {
-			text = titleExcerpt(s.firstText, recent)
-		}
-	}
-	// Browser disconnect does not cancel the bounded model or native RPC call.
-	result := make(chan titleFailure, 1)
-	go func() { result <- c.nameConversation(s, text, true) }()
-	if reason := <-result; reason == "" {
-		historyJSON(w, map[string]any{"schema_version": 1, "state": "done"})
-	} else {
-		historyJSON(w, map[string]any{"schema_version": 1, "state": "failed", "reason": reason})
 	}
 }
 

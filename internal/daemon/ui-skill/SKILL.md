@@ -23,6 +23,12 @@ wording. `app/settingsRoute.ts` defines links and aliases. Use those actual rout
 not a translated label as a URL. Administrator-only settings describe what an
 administrator can do in their browser, not authority the agent has.
 
+IPRally is in Settings › Integrations; it still needs the person's connection.
+New server releases appear for administrators in the bell and Settings ›
+Server. Neither has a switch in Experimental features. A conversation's
+agent can title it, and the person can rename it; there is no separate
+Generate title action.
+
 For keyboard questions, use the handler as well as its catalog hint: focus,
 composition, platform, keyboard layout and modifier checks matter. Text editing
 controls also have their browser/editor library's usual keys; don't present a

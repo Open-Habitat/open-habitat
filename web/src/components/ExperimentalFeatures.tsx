@@ -47,8 +47,6 @@ function Picture({ id, on }: { id: string; on: boolean }) {
   if (
     id === "multiplayer" ||
     id === "workspace-header-c2a" ||
-    id === "iprally-connect" ||
-    id === "agent-titles" ||
     id === "reply-display-hint" ||
     id === "subscription-usage" ||
     id === "internal-sharing"

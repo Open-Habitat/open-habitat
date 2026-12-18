@@ -9,16 +9,16 @@ test.use({
 });
 const features = [
   "multiplayer",
-  "iprally-connect",
-  "agent-titles",
   "conversation-handoff",
-  "server-update-bell",
   "microsoft-folder-pin",
   "reply-display-hint",
   "subscription-usage",
   "internal-sharing",
 ];
 const retired = [
+  "iprally-connect",
+  "agent-titles",
+  "server-update-bell",
   "new-since-away",
   "rewind-conversation",
   "rail-state-motion",
@@ -99,18 +99,6 @@ test("@settings-experimental only remaining experiments have switches; saved ret
     );
   }
   for (const id of retired) await expect(card(page, id)).toHaveCount(0);
-  for (const value of ["on", "off"] as const) {
-    await segment(page, "agent-titles", value).click();
-    await expect(segment(page, "agent-titles", value)).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await page.reload();
-    await expect(segment(page, "agent-titles", value)).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-  }
   await expect(
     page.getByTestId("experimental-features").getByRole("region"),
   ).toHaveCount(features.length);

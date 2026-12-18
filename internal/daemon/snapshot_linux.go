@@ -448,7 +448,6 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		<-waitingDone
 		waitReplies := map[string]string{}
 		var waitResample []string
-		showLegacyTitleWork := controller != nil && legacyTitlesEnabled(controller.home)
 		if controller != nil {
 			controller.mu.Lock()
 			for _, active := range controller.sessions {
@@ -505,10 +504,6 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 					}
 				}
 				if active := controller.sessions[id]; active != nil {
-					// Naming is a controller operation, independent of the agent's turn.
-					if showLegacyTitleWork && active.naming {
-						agent["title"].(map[string]any)["generation_state"] = "pending"
-					}
 					agent["run_active"] = active.shownActive()
 					agent["pending_question"] = active.question
 					if !active.dead && agent["process"] == "daemon_managed_live" {

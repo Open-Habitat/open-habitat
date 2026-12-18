@@ -111,7 +111,7 @@ test("@a11y compact header keeps the title on its phone row and model facts read
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-      // A bounded generated title must fit without expanding the title control.
+      // A bounded native title must fit without expanding the title control.
       // Retain the preceding long native-name case: user names are not shortened.
       // The phone's title row no longer shares its room with the panel
       // buttons, so it holds the bounded title whole as well.

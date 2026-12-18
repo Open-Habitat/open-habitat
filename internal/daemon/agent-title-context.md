@@ -1,5 +1,5 @@
 
-### Conversation title (experiment enabled at launch)
+### Conversation title
 
 Once you understand the first request (usually with your first reply), set a title in the person's language. First generate and print one key:
 

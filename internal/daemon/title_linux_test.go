@@ -128,23 +128,7 @@ func TestFallbackTitleStripsAttachmentMetadata(t *testing.T) {
 	}
 }
 
-func TestTitleExcerptTracksCurrentUserLanguage(t *testing.T) {
-	for _, tc := range []struct{ first, latest, want string }{
-		{"Hello, check the connection", "Tarkista yhteys uudelleen", "First user message:\nHello, check the connection\nLatest user message:\nTarkista yhteys uudelleen"},
-		{"Aloitetaan tästä", "Please check the connection", "First user message:\nAloitetaan tästä\nLatest user message:\nPlease check the connection"},
-		{"Parlons français", "Parlons français", "Parlons français"},
-	} {
-		if got := titleExcerpt(tc.first, tc.latest); got != tc.want {
-			t.Errorf("excerpt %q / %q: %q", tc.first, tc.latest, got)
-		}
-	}
-	long := titleExcerpt(strings.Repeat("x", 2048), strings.Repeat("y", 2048))
-	if len(long) > 4096 || !strings.HasSuffix(long, strings.Repeat("y", 2048)) {
-		t.Fatalf("latest message truncated from bounded excerpt: %d bytes", len(long))
-	}
-}
-
-func TestContinuedTitleReadsLatestNativeUserPrompt(t *testing.T) {
+func TestWorkerModelReadsLatestNativeModel(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, "session.jsonl")
 	id := "11111111-1111-4111-8111-111111111111"
@@ -168,27 +152,11 @@ func TestContinuedTitleReadsLatestNativeUserPrompt(t *testing.T) {
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if got := latestNativeUserPrompt(path, os.Getuid(), id, home); got != "Tarkista yhteys" {
-		t.Fatalf("latest user prompt: %q", got)
-	}
-	if got := latestNativeUserPrompt(path, os.Getuid(), id, "/wrong"); got != "" {
-		t.Fatalf("wrong workspace yielded prompt: %q", got)
-	}
 	if got := latestNativeModel(path, os.Getuid(), id, home); got == nil || *got != (piStartupChoice{Provider: "kimi-coding", Model: "fixture"}) {
 		t.Fatalf("latest native model: %+v", got)
 	}
 	if got := latestNativeModel(path, os.Getuid(), id, "/wrong"); got != nil {
 		t.Fatalf("wrong workspace yielded model: %+v", got)
-	}
-}
-
-func TestTitleConversationModelRefusesAcrossRestoreFallback(t *testing.T) {
-	eligible := &piStartupChoice{Provider: "openai-codex", Model: "fixture"}
-	chatOnly := &piStartupChoice{Provider: "kimi-coding", Model: "fixture"}
-	for _, tc := range []struct{ live, recorded *piStartupChoice }{{chatOnly, eligible}, {eligible, chatOnly}} {
-		if got := titleConversationModel(tc.live, tc.recorded); got != chatOnly {
-			t.Fatalf("restored title would ignore chat-only evidence: %+v", got)
-		}
 	}
 }
 
@@ -200,25 +168,5 @@ func TestTitleValidation(t *testing.T) {
 	}
 	if !validTitle("Lyhyt suomenkielinen otsikko") {
 		t.Fatal("rejected title")
-	}
-}
-
-func TestGeneratedTitleBound(t *testing.T) {
-	for _, tc := range []struct{ input, want string }{
-		{"Lyhyt suomenkielinen otsikko", "Lyhyt suomenkielinen otsikko"},
-		{"Ääkköset säilyvät kokonaisina nyt", ""},
-		{"123456789012345678901234567890 x", "123456789012345678901234567890 x"},
-		{"1234567890123456789012345678901 xx", ""},
-		{"one two three four five six", "one two three four five six"},
-		{"Read supercalifragilisticexpialidocious", ""},
-		{"Test synthetic workspace reminder delivery", ""},
-		{"Repositorion sisällön tarkistus ja yhteenveto", ""},
-		{"one  two\u00a0three", "one two three"},
-		{"Repository", "Repository"},
-	} {
-		got, err := boundGeneratedTitle(tc.input)
-		if got != tc.want || (err != nil) != (tc.want == "") {
-			t.Errorf("bound %q = %q, %v; want %q", tc.input, got, err, tc.want)
-		}
 	}
 }

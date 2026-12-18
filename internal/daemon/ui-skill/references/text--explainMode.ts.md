@@ -2261,7 +2261,7 @@ const fi = {
       lead: "Voit kytkeä yhden paketin aluetta kohden. Jos haluat vaihtaa pakettia samalla alueella, poista ensin nykyinen avain.",
     },
     M18: {
-      name: "Palvelinintegraatiot",
+      name: "Integraatiot",
       lead: "Mitkä palvelut ovat käyttäjien käytettävissä tällä palvelimella.",
     },
     M19: {
@@ -2332,7 +2332,7 @@ const fi = {
     M88: {
       name: "Vain keskusteluihin",
       lead: "Voit valita tämän tilauksen mallin omaan keskusteluusi, mutta et workeriin, avustajan kierrokseen tai ajastukseen.",
-      know: "Malli ei myöskään tee taustalla automaattisia otsikoita, kuvakkeita tai tilannekatsauksia.",
+      know: "Malli ei myöskään tee taustalla kuvakkeita tai tilannekatsauksia.",
     },
     M25: {
       name: "Versio",
@@ -5156,7 +5156,7 @@ export const explainModeText = catalog(
         lead: "You can connect one plan per region. To switch plans in the same region, remove the current key first.",
       },
       M18: {
-        name: "Server integrations",
+        name: "Integrations",
         lead: "Which services people can use on this server.",
       },
       M19: {
@@ -5227,7 +5227,7 @@ export const explainModeText = catalog(
       M88: {
         name: "Chat only",
         lead: "You can use a model on this plan in your own conversation, but not for a worker, a helper round, or a schedule.",
-        know: "The model also doesn't generate automatic titles, icons, or recaps in the background.",
+        know: "The model also doesn't generate icons or recaps in the background.",
       },
       M25: {
         name: "Version",
@@ -5824,6 +5824,10 @@ export const explainModeText = catalog(
   },
   {
     cards: {
+      PK07: {
+        name: "Sign in with your organisation",
+        lead: "Opens your organisation’s sign-in page and then returns to Habitat.",
+      },
       MS01: {
         name: "Organisations",
         lead: "Shows the organisations whose people can connect Microsoft 365 on this server.",

@@ -153,17 +153,7 @@ export interface Agent {
   title: {
     display: string;
     /** Where the title comes from; read the name through agentTitle(). */
-    source?:
-      | "new_conversation"
-      | "first_message_fallback"
-      | "generated"
-      | "native_session";
-    generation_state?:
-      | "not_requested"
-      | "pending"
-      | "succeeded"
-      | "failed"
-      | "unknown";
+    source?: "new_conversation" | "first_message_fallback" | "native_session";
   };
   live_tail: { kind: string }[];
   activity?: "idle" | "running" | "settling" | "unknown";

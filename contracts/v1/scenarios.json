@@ -280,45 +280,6 @@
     ]
   },
   {
-    "id": "CT-014",
-    "covers": [
-      "title failure",
-      "regeneration"
-    ],
-    "given": [
-      "title adapter capability is verified supported and an earlier successful title exists"
-    ],
-    "when": [
-      "daemon-owned one-off Pi model call fails then a user requests regeneration with a new command ID"
-    ],
-    "then": [
-      "failure preserves prior title and conversation progress",
-      "pending/succeeded/failed are observable",
-      "success atomically replaces only title annotation",
-      "browser never performs the model call"
-    ],
-    "fixtures": [
-      "examples/title-failure.json"
-    ]
-  },
-  {
-    "id": "CT-015",
-    "covers": [
-      "title unverified adapter"
-    ],
-    "given": [
-      "one-off Pi model-call adapter has not been verified"
-    ],
-    "when": [
-      "snapshot is read or title command is attempted"
-    ],
-    "then": [
-      "capability is unknown with adapter_not_verified",
-      "command fails capability_unknown",
-      "display remains Uusi keskustelu or daemon-derived first-message fallback"
-    ]
-  },
-  {
     "id": "CT-016",
     "covers": [
       "path escape",
@@ -1021,5 +982,17 @@
       "after withdrawal the next read and an unredeemed handoff stop working, and a later new grant does not revive the old view session"
     ],
     "fixtures": ["examples/view-shares.json", "examples/view-handoff.json"]
+  },
+  {
+    "id": "CT-053",
+    "covers": ["agent title and person rename"],
+    "given": ["a verified current Pi launch and a conversation that starts unnamed"],
+    "when": ["the agent titles the conversation, then the person renames it and the agent tries again"],
+    "then": [
+      "the agent's first title is written as Pi's native session name",
+      "retrying the same title intent does not write another native entry",
+      "a new agent intent after the person's rename returns title_given without changing the name"
+    ],
+    "fixtures": ["examples/agent-title-set.json"]
   }
 ]

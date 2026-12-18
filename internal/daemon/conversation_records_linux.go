@@ -20,7 +20,7 @@ func (c *ConversationController) makeRecordRoom() bool {
 	for len(c.sessions) >= maxConversationRecords {
 		var oldest *conversation
 		for _, s := range c.sessions {
-			if !s.dead || liveChild(s) || (s.state != "stopped" && s.state != "start_failed") || len(s.held) > 0 || s.bash.active() || s.naming || s.recapping || s.waking {
+			if !s.dead || liveChild(s) || (s.state != "stopped" && s.state != "start_failed") || len(s.held) > 0 || s.bash.active() || s.recapping || s.waking {
 				continue
 			}
 			// The wake scanner still owes this rest a native wait check. It

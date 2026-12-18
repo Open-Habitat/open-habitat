@@ -1,4 +1,4 @@
-// Which model does background work: recaps, titles and workspace icons.
+// Which model does background work: recaps and workspace icons.
 // Declared price cannot decide it, as
 // a subscription provider declares every model free (pi-claude-bridge), so the
 // cheapest-looking model was the Claude bridge's Fable. Jari's rule

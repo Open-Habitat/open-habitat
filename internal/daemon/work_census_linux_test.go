@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -133,7 +134,6 @@ func TestWorkCensusSeesWorkBehindAnIdleState(t *testing.T) {
 	}{
 		{"person's command", func(s *conversation) { s.bash = &bashRun{state: "running"} }, []string{"command"}},
 		{"held command", func(s *conversation) { s.bash = &bashRun{state: "held"} }, []string{"command"}},
-		{"title", func(s *conversation) { s.naming = true }, []string{"habitat"}},
 		{"recap", func(s *conversation) { s.recapping = true }, []string{"habitat"}},
 		{"settle window", func(s *conversation) { s.settled, s.settlement = true, nil }, []string{"habitat"}},
 		{"turn and command", func(s *conversation) { s.runActive, s.bash = true, &bashRun{state: "running"} }, []string{"turn", "command"}},
@@ -168,13 +168,11 @@ func TestWorkCensusSeesWorkBehindAnIdleState(t *testing.T) {
 // restoreCensusFields puts back what a case changed without copying the
 // conversation's locks and channels over the live handle.
 func restoreCensusFields(s, saved *conversation) {
-	s.bash, s.naming, s.recapping, s.runActive = saved.bash, saved.naming, saved.recapping, saved.runActive
+	s.bash, s.recapping, s.runActive = saved.bash, saved.recapping, saved.runActive
 	s.settled, s.settlement = saved.settled, saved.settlement
 }
 
-// Naming a history no handle holds runs a title-model call and a temporary
-// Pi outside every handle; the census lists it as a job for as long as it
-// runs.
+// A settled rename is visible to the census while awaiting its proof permit.
 func TestWorkCensusSeesHandlelessTitleWork(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
@@ -184,21 +182,22 @@ func TestWorkCensusSeesHandlelessTitleWork(t *testing.T) {
 	stop()
 	c, stop = h.daemon()
 	defer stop()
-	release := make(chan struct{})
-	entered := make(chan struct{})
-	c.titleGenerator = func(string) (string, error) {
-		close(entered)
-		<-release
-		return "", fmt.Errorf("synthetic model failure")
+	release, ok := c.proofPermit(context.Background())
+	if !ok {
+		t.Fatal("could not hold proof permit")
 	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		h.post(func(w http.ResponseWriter, r *http.Request) { c.historyTitle(w, r, id) }, fmt.Sprintf(`{"workspace_id":%q}`, h.workspace))
+		h.post(func(w http.ResponseWriter, r *http.Request) { c.nameByHand(w, r, id, true) }, fmt.Sprintf(`{"workspace_id":%q,"name":"Synthetic name"}`, h.workspace))
 	}()
-	<-entered
+	h.eventually("settled rename registers work", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.titleWork[id] > 0
+	})
 	v := h.census(c)
-	close(release)
+	release()
 	<-done
 	if len(v.Conversations) != 0 || len(v.Jobs) != 1 || v.Jobs[0].Kind != "history_title" || v.Jobs[0].AgentID != "pi:"+id {
 		t.Fatalf("handle-less title work: %+v", v)
@@ -263,13 +262,11 @@ func TestHeldWorkKinds(t *testing.T) {
 	}{
 		{"command on idle Pi", conversation{state: "idle", bash: &bashRun{state: "running"}}, []string{"command"}},
 		{"finished command", conversation{state: "idle", bash: &bashRun{state: "finished"}}, nil},
-		{"title", conversation{state: "idle", naming: true}, []string{"habitat"}},
 		{"Habitat's own wake", conversation{state: "idle", waking: true}, []string{"habitat"}},
 		{"settling", conversation{state: "idle", settled: true}, []string{"habitat"}},
 		{"held message", conversation{state: "idle", held: []heldMessage{{}}}, []string{"turn"}},
 		{"question inside turn", conversation{state: "accepted", runActive: true, questionID: "q"}, []string{"question", "turn"}},
 		{"stopping", conversation{state: "stopping"}, []string{"unknown"}},
-		{"stopping while naming", conversation{state: "stopping", naming: true}, []string{"habitat"}},
 	} {
 		if got := heldWork(&tc.s); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)

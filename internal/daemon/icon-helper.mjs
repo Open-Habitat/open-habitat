@@ -1,5 +1,5 @@
 // open-habitat icon suggestions: executed by the mapped user's daemon with the
-// selected Pi installation, like title-helper.mjs. No agent session or tools;
+// selected Pi installation. No agent session or tools;
 // the person's own credentials, the shared background policy, and the Claude
 // bridge when native credentials give no answer, so a Claude subscription
 // alone is enough. Prints one JSON object; never prints provider errors.

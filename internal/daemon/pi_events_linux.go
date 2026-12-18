@@ -576,7 +576,6 @@ func (c *ConversationController) drain(s *conversation) {
 				}
 			}
 			if c.sessions[s.id] == s && !c.closed && s.turnGeneration == turn {
-				c.startAutomaticTitle(s)
 				if c.journal != nil {
 					c.journal.activity("pi:"+s.id, "idle")
 				}

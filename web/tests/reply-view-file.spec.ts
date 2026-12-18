@@ -183,8 +183,6 @@ test("@loading-title the known title survives a reload while status is pending",
     agent.title = {
       display: title,
       source: "native_session",
-      generation_state: "not_requested",
-      replaceable: true,
     };
     await route.fulfill({ response, json: body });
   });

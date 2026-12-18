@@ -56,14 +56,14 @@ try the next provider, profile or default.
   recorded selection, not the parent's current settings. If the check cannot
   run, do not launch. Return a refusal on create or resume and retain it on
   an existing run for the pill. A prompt alone cannot enforce this.
-- **Titles, recaps and icons.** Use the registry-derived rule in the shared
+- **Recaps and icons.** Use the registry-derived rule in the shared
   background selector. Use an explicit recap choice if set; otherwise start
   with the conversation route. Check that route *before* ranking candidates.
   On refusal, skip the helper and record why instead of searching other
   accounts. An independently chosen eligible recap model still works. For an automatic
   choice without a conversation (such as an icon), consider only eligible
-  candidates. With none, keep the plain title or existing icon and omit the
-  recap as applicable. Report the reason at the helper, not as a failed chat.
+  candidates. With none, keep the existing icon or omit the recap,
+  as applicable. Report the reason at the helper, not as a failed chat.
 
 Switching the parent conversation changes its next turn, not an existing
 worker's model or lifetime. Do not cancel or migrate running work. A new

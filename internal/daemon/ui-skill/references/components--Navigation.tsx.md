@@ -7,13 +7,20 @@ import {
   type CSSProperties,
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { Input, Label, TextField } from "react-aria-components";
+import {
+  Input,
+  Label,
+  type PressEvent,
+  TextField,
+} from "react-aria-components";
 import {
   UNSAFE_DataRouterContext,
   useLocation,
@@ -21,6 +28,7 @@ import {
 } from "react-router";
 import { textNow, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
+import { explainModeText } from "../text/explainMode";
 import { navigationText } from "../text/navigation";
 import { scheduledWakeText } from "../text/scheduledWake";
 import { sectionFilterText } from "../text/sectionFilter";
@@ -35,9 +43,9 @@ import {
   WorkspaceEdgeChips,
 } from "./AdaptiveRail";
 import { type ArchiveControlsProps, archiveAction } from "./ArchiveControls";
-import type { AgentPresentation } from "./agentPresentation";
+import { type AgentPresentation, waitSinceCaption } from "./agentPresentation";
 import { ControlButton, ExternalLink, LinkRow } from "./ControlElements";
-import { useExplainEntry } from "./ExplainMode";
+import { useExplainMode } from "./ExplainMode";
 import { HabitatMark, type MarkAsk, type MarkState } from "./HabitatMark";
 import { HeaderActivity, useHeaderLayout } from "./HeaderLayout";
 import { Icon } from "./Icon";
@@ -52,7 +60,7 @@ import {
   usePhoneHeaderReadout,
 } from "./PhoneHeaderFacts";
 import { Button, ListRow, RefreshIconButton } from "./Primitives";
-import { TooltipSide } from "./QuickTooltip";
+import { TooltipButton, TooltipSide } from "./QuickTooltip";
 import { type RailMotionState, RailStateMotion } from "./RailStateMotion";
 import { relativeRecapAge, useMinuteNow } from "./RecapCard";
 import { NarrowFace, RowFaces, useRowPeopleSaid } from "./RowFaces";
@@ -77,6 +85,7 @@ import type { StatusKind } from "./Status";
 import { Badge, kindMark, StatusMark } from "./Status";
 import { StatusBell } from "./StatusBell";
 import type { AsyncState, Availability, Tone } from "./types";
+import { useDetailsPopover } from "./useDetailsPopover";
 import {
   type WorkspaceCardActions,
   WorkspaceIcon,
@@ -566,10 +575,13 @@ export interface AgentNavModel {
   historyLabel?: string;
   /** When the conversation last changed (the host's changed_at), Unix ms. */
   changedAt?: number;
+  /** When the oldest live wait started, Unix ms; overrides the row's age. */
+  waitSince?: number;
   /** The next pending scheduled wake, Unix ms: while it is still ahead the
    * row's end shows a clock and the time instead of the age
    * (scheduled-wake). */
   wakeAt?: number;
+  wakeSetAt?: number;
   /** The work ended in a failure the person has to look at: Pi crashed, the
    * turn ended in an error, or a worker run failed. */
   failed?: boolean;
@@ -782,7 +794,9 @@ export function AgentNavItem({
   operationLabel,
   historyLabel,
   changedAt,
+  waitSince,
   wakeAt,
+  wakeSetAt,
   failed,
   selected = false,
   kept = false,
@@ -845,7 +859,8 @@ export function AgentNavItem({
     spinoffWorking,
     spinoffIdle,
   });
-  const age = changedAt !== undefined ? changeAge(changedAt, now) : undefined;
+  const ageAt = waitSince ?? changedAt;
+  const age = ageAt !== undefined ? changeAge(ageAt, now) : undefined;
   // The browser works for this conversation: its mark takes the time's
   // place (server-browser-entry-points round 3).
   const browser = useContext(BrowserRowMarks).get(agentId);
@@ -860,7 +875,12 @@ export function AgentNavItem({
       ? {
           at: wakeAt,
           short: wakeShort(wakeAt, now),
-          said: wakeWords.waitsWake(wakeFull(wakeAt, now)),
+          said: [
+            wakeWords.waitsWake(wakeFull(wakeAt, now)),
+            waitSinceCaption(wakeSetAt, now),
+          ]
+            .filter(Boolean)
+            .join(factSeparator()),
         }
       : undefined;
   const said = [
@@ -878,7 +898,11 @@ export function AgentNavItem({
     historyLabel,
     stale ? t.stale : null,
     presence === "absent" ? t.gone : null,
-    changedAt !== undefined ? relativeRecapAge(changedAt, now) : null,
+    waitSince !== undefined
+      ? waitSinceCaption(waitSince, now)
+      : changedAt !== undefined
+        ? relativeRecapAge(changedAt, now)
+        : null,
     wake?.said,
   ]
     .filter(Boolean)
@@ -1074,7 +1098,7 @@ export function AgentNavItem({
               people ||
               wake ||
               browser ||
-              (age !== undefined && changedAt !== undefined) ? (
+              (age !== undefined && ageAt !== undefined) ? (
                 <>
                   {workspaceTag && workspaceName && !workspaceIcon ? (
                     <span
@@ -1102,10 +1126,10 @@ export function AgentNavItem({
                       />
                       {wake.short}
                     </time>
-                  ) : age !== undefined && changedAt !== undefined ? (
+                  ) : age !== undefined && ageAt !== undefined ? (
                     <time
                       className="ah-nav-time"
-                      dateTime={new Date(changedAt).toISOString()}
+                      dateTime={new Date(ageAt).toISOString()}
                     >
                       {age}
                     </time>
@@ -2003,7 +2027,6 @@ export function ArchivedWorkspaces({
 export function AgentHeader({
   title,
   titleState,
-  titlePending = false,
   activityLabel,
   activityDetail,
   activityControl,
@@ -2015,10 +2038,8 @@ export function AgentHeader({
   workspaceLabel,
   workspaceHref,
   detailsExpanded,
-  onToggleDetails,
-  titleAction,
+  onToggleDetails: toggleDetails,
   rename,
-  recapAction,
   archive,
   editorControl,
   guideControl,
@@ -2034,7 +2055,6 @@ export function AgentHeader({
 }: {
   title: string;
   titleState?: string;
-  titlePending?: boolean;
   activityLabel: string;
   /** The running turn's phase and duration, in the activity's tooltip. */
   activityDetail?: string;
@@ -2049,7 +2069,7 @@ export function AgentHeader({
   workspaceHref: string;
   detailsExpanded: boolean;
   onToggleDetails: () => void;
-  /** The conversation's archive action; on a phone it moves into the menu. */
+  /** The conversation's archive action; in the menu in a compact header. */
   archive?: ArchiveControlsProps;
   /** The workspace editor's controls (Rinnakkain), where it is offered. */
   editorControl?: ReactNode;
@@ -2066,28 +2086,15 @@ export function AgentHeader({
   /** The person's own computers this conversation used that have an SSH
    * connection open now (Yhteys auki). */
   openMachines?: readonly string[];
-  /** The browser shell's toggle (Paneeli), before the title action. */
+  /** The browser shell's toggle (Paneeli). */
   terminal?: ReactNode;
   detailsFacts?: { label: string; value: string; copy?: boolean }[];
   detailsExtra?: ReactNode;
-  titleAction?: {
-    label: string;
-    availability?: Availability;
-    pending?: boolean;
-    onPress: () => void;
-  };
   /** Name the conversation by hand: the title becomes a field. */
   rename?: ConversationRename;
-  /** Make a recap now (Jari 29.10.2026: always in the header; recaps are
-   * otherwise automatic). */
-  recapAction?: {
-    availability?: Availability;
-    pending?: boolean;
-    onPress: () => void;
-  };
 }) {
   const t = useText(navigationText);
-  const naming = titlePending || !!titleAction?.pending;
+  const explainText = useText(explainModeText);
   const [editing, setEditing] = useState(false);
   // A saved name shows at once, until the host's title changes from what
   // it was when the name was saved.
@@ -2098,7 +2105,8 @@ export function AgentHeader({
     rename?.availability && "reason" in rename.availability
       ? rename.availability.reason
       : undefined;
-  const canRename = !!rename && !renameReason && !naming;
+  const canRename = !!rename && !renameReason;
+  const showRename = canRename || !!rename?.keepVisible;
   // An empty label means no state to show (for example while messages wait
   // for Pi to start); the header then carries no mark at all.
   const visibleActivity = !!activityLabel || !!activityControl;
@@ -2107,22 +2115,50 @@ export function AgentHeader({
   const archiving = archive ? archiveAction(archive) : undefined;
   const frame = useRef<HTMLElement>(null);
   const topline = useRef<HTMLDivElement>(null);
-  const { phone, narrow } = useHeaderLayout(frame);
+  const detailsButton = useRef<HTMLButtonElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const readingActions = useRef<HTMLDivElement>(null);
+  const transferFocus = useRef(false);
+  const onCompactChange = useCallback((compact: boolean) => {
+    const active = document.activeElement;
+    transferFocus.current = compact
+      ? active === detailsButton.current ||
+        !!readingActions.current?.contains(active)
+      : active === menuButton.current;
+  }, []);
+  const { phone, narrow, words } = useHeaderLayout(frame, onCompactChange);
+  const compact = phone || narrow;
+  const { panel: detailsPanel, toggleFrom: toggleDetailsFrom } =
+    useDetailsPopover(
+      detailsExpanded,
+      toggleDetails,
+      frame,
+      compact ? menuButton : detailsButton,
+    );
+  const onToggleDetails = ({ target }: PressEvent) =>
+    toggleDetailsFrom(target instanceof HTMLElement ? target : null);
+  useLayoutEffect(() => {
+    if (!transferFocus.current) return;
+    transferFocus.current = false;
+    // Move only focus the replaced control lost, not focus elsewhere.
+    if (document.activeElement !== document.body) return;
+    (compact ? menuButton : detailsButton).current?.focus();
+  }, [compact]);
   const phoneReadout = usePhoneHeaderReadout(topline);
-  const explain = useExplainEntry();
+  const explain = useExplainMode();
+  const detailsId = useId();
   // Where the panel buttons are not beside the title (a phone, or a column a
   // panel has narrowed), the menu opens them by pressing the real control.
-  const panelActions =
-    phone || narrow
-      ? phoneReadout.actions.map((action) => ({
-          id: action.id,
-          label: action.label,
-          availability: action.disabled
-            ? { state: "disabled" as const, reason: action.label }
-            : undefined,
-          run: () => activateHeaderControl(topline, action.selector),
-        }))
-      : [];
+  const panelActions = compact
+    ? phoneReadout.actions.map((action) => ({
+        id: action.id,
+        label: action.label,
+        availability: action.disabled
+          ? { state: "disabled" as const, reason: action.label }
+          : undefined,
+        run: () => activateHeaderControl(topline, action.selector),
+      }))
+    : [];
   const fallbackModel =
     settings?.model || settings?.thinking
       ? t.modelSummary(
@@ -2130,13 +2166,10 @@ export function AgentHeader({
           settings.thinking ?? t.thinkingFallback,
         )
       : undefined;
-  // What the row does not carry at any width: the explain mode, the details
-  // and the conversation's own actions. The workspace, Git, context and model
-  // are the reading row's buttons, except on a phone, whose one readout
-  // button opens them from its own menu.
+  // Compact columns still need a menu for actions that have no other place.
   const headerMenu = [
     ...panelActions,
-    ...(explain ? [explain] : []),
+    { id: "explain", label: explainText.entry, run: explain.start },
     ...(phone
       ? [
           {
@@ -2146,51 +2179,20 @@ export function AgentHeader({
           },
         ]
       : []),
-    { id: "details", label: t.details, run: onToggleDetails },
+    {
+      id: "details",
+      label: t.details,
+      run: () => toggleDetailsFrom(menuButton.current),
+    },
     ...(rename
       ? [
           {
             id: "rename",
             label: t.rename,
-            availability: naming
-              ? {
-                  state: "disabled" as const,
-                  reason: t.titling,
-                }
-              : (rename.availability ?? { state: "enabled" as const }),
+            availability: rename.availability ?? { state: "enabled" as const },
             // After the menu has closed and handed focus back to its
             // trigger, so the field keeps it.
             run: () => setTimeout(() => setEditing(true)),
-          },
-        ]
-      : []),
-    ...(titleAction
-      ? [
-          {
-            id: "retitle",
-            label: titleAction.label,
-            availability: naming
-              ? {
-                  state: "disabled" as const,
-                  reason: t.titling,
-                }
-              : (titleAction.availability ?? { state: "enabled" as const }),
-            run: titleAction.onPress,
-          },
-        ]
-      : []),
-    ...(recapAction
-      ? [
-          {
-            id: "recap",
-            label: t.recapNow,
-            availability: recapAction.pending
-              ? {
-                  state: "disabled" as const,
-                  reason: t.recapping,
-                }
-              : (recapAction.availability ?? { state: "enabled" as const }),
-            run: recapAction.onPress,
           },
         ]
       : []),
@@ -2214,15 +2216,12 @@ export function AgentHeader({
       data-mark={mark}
       data-control={controlKind}
       data-narrow={narrow || undefined}
+      data-header-actions={compact ? undefined : words ? "words" : "icons"}
       className="ah-agent-header"
       ref={frame}
     >
       <div className="ah-agent-topline" ref={topline}>
-        <div
-          className="ah-title-row"
-          data-testid="conversation-title"
-          aria-busy={naming}
-        >
+        <div className="ah-title-row" data-testid="conversation-title">
           {editing && rename ? (
             <NameEditor
               value={shownTitle}
@@ -2234,9 +2233,12 @@ export function AgentHeader({
               }}
             />
           ) : (
-            <h1 data-testid="workspace-title" title={shownTitle}>
-              {canRename || (rename?.keepVisible && !naming) ? (
-                <button
+            <h1
+              data-testid="workspace-title"
+              title={showRename ? undefined : shownTitle}
+            >
+              {showRename ? (
+                <TooltipButton
                   type="button"
                   className="ah-title-rename"
                   data-testid="conversation-rename"
@@ -2244,8 +2246,15 @@ export function AgentHeader({
                   aria-disabled={!canRename || undefined}
                   onClick={canRename ? () => setEditing(true) : undefined}
                 >
-                  {shownTitle}
-                </button>
+                  {compact ? (
+                    shownTitle
+                  ) : (
+                    <>
+                      <span className="ah-title-rename-text">{shownTitle}</span>
+                      <Icon name="pencil" className="ah-title-pencil" />
+                    </>
+                  )}
+                </TooltipButton>
               ) : (
                 shownTitle
               )}
@@ -2257,7 +2266,7 @@ export function AgentHeader({
             workspace={workspaceLabel}
             onWorkspace={() => navigate(workspaceHref)}
             showModel={!emptyConversation}
-            onDetails={onToggleDetails}
+            onDetails={toggleDetailsFrom}
             activity={
               visibleActivity ? (
                 <StatusMark
@@ -2269,24 +2278,7 @@ export function AgentHeader({
               ) : undefined
             }
           />
-          <span
-            className="ah-title-dots"
-            data-testid="title-dots"
-            data-busy={naming}
-            aria-hidden="true"
-          >
-            <i />
-            <i />
-            <i />
-          </span>
         </div>
-        <span
-          className="ah-visually-hidden"
-          role="status"
-          data-testid="title-status"
-        >
-          {naming ? t.titling : ""}
-        </span>
         {visibleActivity
           ? (activityControl ?? (
               <HeaderActivity
@@ -2306,21 +2298,39 @@ export function AgentHeader({
           />
         ) : null}
         {guideControl}
+        {compact ? null : (
+          <ControlButton
+            data-testid="header-details"
+            ref={detailsButton}
+            size="row"
+            className="ah-topbar-icon"
+            variant="quiet"
+            aria-label={t.details}
+            aria-expanded={detailsExpanded}
+            aria-controls={detailsExpanded ? detailsId : undefined}
+            onPress={onToggleDetails}
+          >
+            <Icon name="info" />
+          </ControlButton>
+        )}
         {editorControl}
         {terminal}
         <StatusBell />
-        <Menu
-          label={t.conversationActions}
-          trigger={<Icon name="more" />}
-          triggerPresentation="icon"
-          triggerClassName="ah-header-more"
-          triggerTestId="conversation-menu"
-          popoverClassName="ah-header-menu"
-          placement="bottom end"
-          heading={<p className="ah-header-full-title">{shownTitle}</p>}
-          items={headerMenu}
-          onAction={(id) => headerMenu.find((item) => item.id === id)?.run()}
-        />
+        {compact ? (
+          <Menu
+            label={t.conversationActions}
+            trigger={<Icon name="more" />}
+            triggerPresentation="icon"
+            triggerClassName="ah-header-more"
+            triggerTestId="conversation-menu"
+            buttonRef={menuButton}
+            popoverClassName="ah-header-menu"
+            placement="bottom end"
+            heading={<p className="ah-header-full-title">{shownTitle}</p>}
+            items={headerMenu}
+            onAction={(id) => headerMenu.find((item) => item.id === id)?.run()}
+          />
+        ) : null}
         <div className="ah-head-read">
           <LinkRow
             kind="header"
@@ -2365,15 +2375,50 @@ export function AgentHeader({
               </span>
             </span>
           ) : null}
+          {compact ? null : (
+            <div className="ah-header-primary-actions" ref={readingActions}>
+              <ControlButton
+                data-testid="header-explain"
+                size="inline"
+                variant="quiet"
+                aria-label={explainText.shortEntry}
+                aria-pressed={explain.on}
+                tooltip={explainText.shortEntry}
+                onPress={explain.toggle}
+              >
+                <Icon name="explain" />
+                {words ? explainText.shortEntry : null}
+              </ControlButton>
+              {archiving ? (
+                <ControlButton
+                  data-testid={`header-${archiving.id}`}
+                  data-archive-state={archive?.state}
+                  size="inline"
+                  variant="quiet"
+                  aria-label={archiving.label}
+                  tooltip={archiving.reason || archiving.label}
+                  isDisabled={!!archiving.reason}
+                  onPress={archiving.run}
+                >
+                  <Icon
+                    name={archiving.id === "close" ? "cross" : archiving.id}
+                  />
+                  {words ? archiving.label : null}
+                </ControlButton>
+              ) : null}
+            </div>
+          )}
         </div>
       </div>
       <NoticeSlot priority={1} className="ah-notice-area-header" />
       {titleState ? <StatusMark label={titleState} tone="info" /> : null}
       {detailsExpanded ? (
         <section
+          id={detailsId}
           data-testid="conversation-details"
           className="ah-details-popover"
           aria-label={t.details}
+          ref={detailsPanel}
         >
           <h2>{t.details}</h2>
           {detailsExtra}

@@ -310,7 +310,6 @@ const writeCommands: [RegExp, MutationCommand][] = [
   [/\/question$/, "conversation.question"],
   [/\/recap$/, "conversation.recap"],
   [/\/presence$/, "conversation.presence"],
-  [/\/(regenerate_title|history_title)$/, "conversation.title"],
   [/\/name$/, "conversation.name"],
   [/\/send$/, "conversation.send"],
   [/\/(steer|follow_up)$/, "conversation.queue"],
@@ -451,61 +450,27 @@ export async function requestRecap(id: string, csrf: string): Promise<void> {
 export async function notePresence(id: string, csrf: string): Promise<void> {
   await request(`${path(id)}/presence`, undefined, undefined, csrf);
 }
-export class TitleGenerationFailed extends Error {
+export class NativeNameWriteFailed extends Error {
   constructor(readonly reason: string) {
-    super("title generation failed");
+    super("native name write failed");
   }
 }
-export function titleReply(reply: unknown): void {
+function validateNameWrite(reply: unknown): void {
   if (object(reply) && reply.schema_version === 1) {
     if (reply.state === "done") return;
     if (
       reply.state === "failed" &&
       typeof reply.reason === "string" &&
-      [
-        "model_unavailable",
-        "model_interactive_only",
-        "model_timeout",
-        "model_invalid_response",
-        "native_name_unavailable",
-        "native_name_changed",
-        "controller_unavailable",
-        "name_write_failed",
-      ].includes(reply.reason)
+      ["controller_unavailable", "name_write_failed"].includes(reply.reason)
     )
-      throw new TitleGenerationFailed(reply.reason);
+      throw new NativeNameWriteFailed(reply.reason);
   }
-  throw new Error("invalid title reply");
-}
-
-export async function regenerateTitle(id: string, csrf: string): Promise<void> {
-  const reply = await request(
-    `${path(id)}/regenerate_title`,
-    undefined,
-    undefined,
-    csrf,
-  );
-  titleReply(reply);
-}
-
-export async function retitleHistory(
-  id: string,
-  workspace: string,
-  csrf: string,
-): Promise<void> {
-  if (!ws.test(workspace)) throw new Error("invalid workspace");
-  const reply = await request(
-    `${path(id)}/history_title`,
-    undefined,
-    { workspace_id: workspace },
-    csrf,
-  );
-  titleReply(reply);
+  throw new Error("invalid name reply");
 }
 
 /**
  * Name a conversation by hand. Pi records it as the session's native name,
- * so it is the title everywhere and no automatic title replaces it. A Pi
+ * so it is the title everywhere and an agent cannot override it with title set. A Pi
  * still starting writes it once ready ("held").
  */
 export async function renameConversation(
@@ -531,7 +496,7 @@ export function nameReply(reply: unknown): {
 } {
   if (!object(reply) || reply.schema_version !== 1)
     throw new Error("invalid name reply");
-  if (reply.state !== "held") titleReply(reply);
+  if (reply.state !== "held") validateNameWrite(reply);
   if (
     reply.event_cursor !== undefined &&
     reply.event_cursor !== "" &&

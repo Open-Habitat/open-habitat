@@ -90,7 +90,7 @@ The packages divide the work as follows.
 - `serverrelease/`: in-process lookup and cache for published release metadata.
   It compares an installed version against the fixed public release source
   without browser identity or credentials. Only the gateway authorizes the
-  administrator and reads the mapped daemon's preference before a lookup;
+  administrator before a lookup;
   the gateway owns the browser response and rechecks authorization afterward.
 - `daemon/`: discovery, Pi history reads, the conversation controller
   (`conversation_linux.go` for HTTP control, `pi_events_linux.go` for Pi event

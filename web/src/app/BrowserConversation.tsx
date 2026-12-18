@@ -3721,7 +3721,6 @@ function BrowserConversationContent({
               }
               archive={headerArchive}
               title={title ?? handoff.opening?.title ?? txt.conversation}
-              titlePending={archive?.title.generation_state === "pending"}
               rename={
                 id && csrf
                   ? {

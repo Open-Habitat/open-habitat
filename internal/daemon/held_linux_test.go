@@ -5,7 +5,6 @@ package daemon
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -213,7 +212,6 @@ func (h *heldHarness) daemon() (*ConversationController, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(context.Background())
 	c := ConversationHandlerWithFixtureRuntime(ctx, h.cfg, func(*http.Request) bool { return true }, func(context.Context) string { return "connected" }, h.root, h.runtime)
 	c.writerProc = h.t.TempDir() // No writers outside this synthetic account.
-	c.titleGenerator = func(string) (string, error) { return "", errors.New("no titles in this test") }
 	// A small limit keeps the boundary tests to a few synthetic Pi children;
 	// TestMoreThanTenConversationsWorkAtOnce runs the production default.
 	c.mu.Lock()

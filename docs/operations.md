@@ -1301,6 +1301,11 @@ qualified upgrade, not ordinary apply.
 
 ### Named-release upgrade
 
+Administrators can see newer published Open Habitat releases in the bell
+and in Settings › Server. The check compares the installed version with
+published release metadata. It neither qualifies a successor for this site
+nor installs it; follow the named-release procedure below.
+
 The predecessor must have been installed by this operator version’s apply, which
 records authenticated release/site/unit generation evidence. Earlier experimental
 generations without it are not adopted or migrated; use this contract for the
@@ -1438,7 +1443,7 @@ Schedule the maintenance window explicitly. Add `--approve-interruption` only
 when interruption of daemon work is approved; the preview's `work` lists each
 live daemon with what stopping it would cut. `active_turns` counts the work a
 quiet window waits for: conversations with a turn, a question, a command the
-person ran, Habitat's own work (titles, recaps, publishing a finished turn) or
+person ran, Habitat's own work (settled history renames, recaps, publishing a finished turn) or
 an unreadable state, and handle-less jobs such as naming a history, a clone or a publish's push.
 `background_processes` counts processes Pi started that keep running, such as
 a preview server; they would hold every window, so they are not waited for,

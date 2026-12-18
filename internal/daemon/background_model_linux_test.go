@@ -3,7 +3,6 @@
 package daemon
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -12,20 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
-
-func TestTitleHelperSkipsChatOnlyBeforeOpeningRegistry(t *testing.T) {
-	home := t.TempDir()
-	// The runtime entry does not exist: a known refusal needs neither a
-	// credential lookup nor a working alternative provider.
-	c := &ConversationController{home: home, runtime: &core.PiRuntimeConfig{Node: nativeNodePath(t), Entry: filepath.Join(home, "entry.js")}}
-	name, err := c.generateTitle(context.Background(), "A plain title", &piStartupChoice{Provider: "kimi-coding", Model: "fixture-medium"})
-	if name != "" || titleReason(err) != titleModelInteractiveOnly {
-		t.Fatalf("title = %q, err = %v", name, err)
-	}
-}
 
 func TestRecapHelperChatOnlyRoute(t *testing.T) {
 	root := t.TempDir()

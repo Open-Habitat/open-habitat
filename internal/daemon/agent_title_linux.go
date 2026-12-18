@@ -3,7 +3,6 @@
 package daemon
 
 import (
-	"context"
 	_ "embed"
 	"encoding/json"
 	"net/http"
@@ -12,62 +11,15 @@ import (
 )
 
 const AgentTitlePath = "/agent/v1/title"
-const AgentTitlesFeature = "agent-titles"
 const nativeTitleCommandPrefix = "oh-title-"
 
 //go:embed title-extension.mjs
 var titleExtension string
 
-// A settings write cancels outstanding legacy generation, including work
-// that would otherwise finish after a quick on/off cycle. preferencesLock
-// also orders the setting change against the final native name write.
-var generatedTitleJobs = map[string]map[context.Context]context.CancelFunc{}
-
-func titleExperiment(home string) (bool, error) {
-	p, err := readPreferences(home)
-	return p.Experimental[AgentTitlesFeature], err
-}
-
-func legacyTitlesEnabled(home string) bool {
-	on, err := titleExperiment(home)
-	return err == nil && !on
-}
-
-func beginGeneratedTitle(home string) (context.Context, func(), bool) {
-	preferencesLock.Lock()
-	defer preferencesLock.Unlock()
-	if !legacyTitlesEnabled(home) {
-		return nil, nil, false
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	if generatedTitleJobs[home] == nil {
-		generatedTitleJobs[home] = map[context.Context]context.CancelFunc{}
-	}
-	generatedTitleJobs[home][ctx] = cancel
-	return ctx, func() {
-		cancel()
-		preferencesLock.Lock()
-		jobs := generatedTitleJobs[home]
-		delete(jobs, ctx)
-		if len(jobs) == 0 {
-			delete(generatedTitleJobs, home)
-		}
-		preferencesLock.Unlock()
-	}, true
-}
-
-// Called under preferencesLock when enablement may have reached disk.
-func cancelGeneratedTitles(home string) {
-	for _, cancel := range generatedTitleJobs[home] {
-		cancel()
-	}
-}
-
 type nativeTitleOutcome struct {
 	Nonce   string `json:"nonce"`
 	Outcome string `json:"outcome"`
 	Title   string `json:"title"`
-	NameID  string `json:"name_id"`
 }
 
 func (p *piRPC) noteTitleOutcome(frame json.RawMessage) bool {
@@ -90,7 +42,7 @@ func (p *piRPC) noteTitleOutcome(frame json.RawMessage) bool {
 // Caller serializes naming through nameMu. A native command can run during
 // streaming; it is not a user message and cannot call a model. A deadline in
 // the command prevents a timed-out request from writing later.
-func (p *piRPC) writeTitle(id, name, mode, key, expected string) nativeTitleOutcome {
+func (p *piRPC) writeTitle(id, name, mode, key string) nativeTitleOutcome {
 	nonce, ok := uuid()
 	if !ok || p.titleCommand == "" {
 		return nativeTitleOutcome{}
@@ -100,7 +52,7 @@ func (p *piRPC) writeTitle(id, name, mode, key, expected string) nativeTitleOutc
 		return nativeTitleOutcome{}
 	}
 	deadline := time.Now().Add(4 * time.Second)
-	args, _ := json.Marshal(map[string]any{"session": id, "title": name, "mode": mode, "key": key, "nonce": nonce, "deadline": deadline.UnixMilli(), "expected": expected})
+	args, _ := json.Marshal(map[string]any{"session": id, "title": name, "mode": mode, "key": key, "nonce": nonce, "deadline": deadline.UnixMilli()})
 	reply, err := p.requestQueue("prompt", "/"+p.titleCommand+" "+string(args), time.Until(deadline))
 	if err != nil || !reply.Accepted || !reply.Handled {
 		return nativeTitleOutcome{}
@@ -127,8 +79,6 @@ func (c *ConversationController) agentTitleSet(w http.ResponseWriter, r *http.Re
 	id := strings.TrimPrefix(q.id, "pi:")
 	c.nameMu.Lock()
 	defer c.nameMu.Unlock()
-	preferencesLock.Lock()
-	defer preferencesLock.Unlock()
 
 	c.mu.Lock()
 	s := c.sessions[id]
@@ -140,12 +90,7 @@ func (c *ConversationController) agentTitleSet(w http.ResponseWriter, r *http.Re
 	excluded := s.scheduledModel || s.recapOnly || s.pendingName != ""
 	path := s.historyPath
 	c.mu.Unlock()
-	on, err := titleExperiment(c.home)
-	if err != nil {
-		snapshotError(w, 503, "native_source_unavailable")
-		return
-	}
-	if !on || excluded {
+	if excluded {
 		snapshotError(w, 409, "title_unavailable")
 		return
 	}
@@ -156,7 +101,7 @@ func (c *ConversationController) agentTitleSet(w http.ResponseWriter, r *http.Re
 			return
 		}
 	}
-	out := s.rpc.writeTitle(id, body.Title, "agent", body.Key, "")
+	out := s.rpc.writeTitle(id, body.Title, "agent", body.Key)
 	by := "agent"
 	switch out.Outcome {
 	case "set":

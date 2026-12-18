@@ -76,7 +76,7 @@ func runConversationRequest(req conversationRequest, exchange func(string, strin
 // A CLI must not turn that explicit failure into a successful exit status.
 func conversationOperationError(path string, data json.RawMessage) error {
 	rename := strings.HasSuffix(path, "/name")
-	if !rename && !strings.HasSuffix(path, "/recap") && !strings.HasSuffix(path, "/regenerate_title") && !strings.HasSuffix(path, "/history_title") {
+	if !rename && !strings.HasSuffix(path, "/recap") {
 		return nil
 	}
 	var result struct {
@@ -95,7 +95,7 @@ func conversationOperationError(path string, data json.RawMessage) error {
 		if rename {
 			return system("native_operation_failed", "native title write failed"+reason+"; inspect the conversation before retrying")
 		}
-		return system("native_operation_failed", "native title/recap generation failed"+reason+"; inspect native state before requesting another model call")
+		return system("native_operation_failed", "native recap generation failed"+reason+"; inspect native state before requesting another model call")
 	}
 	return nil
 }
@@ -160,9 +160,6 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		allowed = "--conversation --idempotency-key --dry-run"
 	case "title set":
 		allowed = "--current --title --idempotency-key --dry-run"
-	case "title create":
-		action = "regenerate_title"
-		allowed = "--conversation --workspace --dry-run"
 	case "recap create":
 		action = "recap"
 		allowed = "--conversation --dry-run"
@@ -275,7 +272,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		}
 		req.path += "/" + strings.TrimPrefix(id, "pi:") + "/" + action
 	}
-	if key == "conversation create" || key == "conversation update" || (key == "title create" && values["--workspace"] != "") {
+	if key == "conversation create" || key == "conversation update" {
 		workspace := values["--workspace"]
 		if !workspacePattern.MatchString(workspace) {
 			return req, usage(fmt.Sprintf("invalid --workspace %q; expected ws_ ID from workspace list", workspace))
@@ -383,9 +380,6 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		body["archived"] = archived == "true"
 		body["previous_archive"] = previous
 		body["observation_token"] = token
-	}
-	if key == "title create" && values["--workspace"] != "" {
-		req.path = strings.TrimSuffix(req.path, "regenerate_title") + "history_title"
 	}
 	if values["--dry-run"] != "" {
 		return req, &cliError{code: "dry_run_unsupported", message: "conversation control is race-sensitive; inspect current state and safety observations, then apply explicitly", exit: 1}

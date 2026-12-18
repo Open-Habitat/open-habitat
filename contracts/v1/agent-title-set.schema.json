@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/agent-title-set.schema.json",
   "title": "agent-title-set",
-  "description": "POST /agent/v1/title for the verified current launch, when the agent-titles experiment is enabled. The native session name is unchanged on title_given.",
+  "description": "POST /agent/v1/title for the verified current launch. The native session name is unchanged on title_given.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "title", "outcome", "set_by", "idempotency_key"],

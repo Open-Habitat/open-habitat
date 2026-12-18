@@ -60,8 +60,8 @@ func init() {
 	for _, w := range strings.Fields(`api v1 auth github google start callback session profile logout
 		server administration storage account snapshot workspaces git publish disconnect git-identity
 		events conversations onboarding pi status credentials openai models claude-login google-login repos clone
-		stream checkout attempt agents healthz readyz send steer follow_up clear_queue regenerate_title
-		history_title recap presence question abort eligibility receipt stop continue cancel_held close processes
+		stream checkout attempt agents healthz readyz send steer follow_up clear_queue
+		recap presence question abort eligibility receipt stop continue cancel_held close processes
 		clear-finished output spinoffs history entries blocks content integrations accounts login
 		terminal terminals editor workspace open file-offers inline download zip
 		passkey passkeys sign-in verify begin finish add rename revoke setup describe name`) {

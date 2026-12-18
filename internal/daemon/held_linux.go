@@ -392,8 +392,7 @@ func (c *ConversationController) awaitReady(s *conversation) {
 		c.closeUnneeded(s)
 		return
 	}
-	// A name given while Pi started is the first thing it records, so it
-	// never races the first message's automatic title.
+	// Record a held name before the first turn can ask to title itself.
 	c.writePendingName(s)
 	if ok {
 		c.finishPrompt(s, "send", batch.ids, batch.text, batch.choice, batch.oldState, batch.wasSettled, batch.previousSettlement)

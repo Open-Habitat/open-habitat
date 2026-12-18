@@ -117,11 +117,11 @@ func TestWorkspaceIconSuggestionsValidateTheModel(t *testing.T) {
 	if _, out = postIconSuggestions(t, c, body); out.Reason != "model_invalid_response" {
 		t.Fatalf("model id: %+v", out)
 	}
-	for _, failure := range []titleFailure{titleModelUnavailable, titleModelTimeout, titleNameWriteFailed} {
+	for _, failure := range []error{iconModelUnavailable, iconModelTimeout, errors.New("synthetic provider failure")} {
 		c.iconSuggester = func(context.Context, []byte) (string, string, []iconSuggestion, error) { return "", "", nil, failure }
-		want := string(failure)
-		if failure == titleNameWriteFailed {
-			want = "model_unavailable"
+		want := "model_unavailable"
+		if failure == iconModelTimeout {
+			want = "model_timeout"
 		}
 		if code, out = postIconSuggestions(t, c, body); code != 200 || out.State != "failed" || out.Reason != want {
 			t.Fatalf("%s: %d %+v", failure, code, out)
@@ -219,7 +219,7 @@ func TestWorkspaceIconSuggestionsCancellationDiagnostic(t *testing.T) {
 					cancel()
 					<-ctx.Done()
 				}
-				return "", "", nil, titleModelTimeout
+				return "", "", nil, iconModelTimeout
 			}
 			r := httptest.NewRequest("POST", "http://unix"+WorkspaceIconSuggestionsPath, strings.NewReader(body)).WithContext(ctx)
 			r.RequestURI = WorkspaceIconSuggestionsPath
@@ -257,7 +257,7 @@ func TestIconHelperContextFailures(t *testing.T) {
 		name string
 		ctx  context.Context
 		want error
-	}{{"cancel", canceled, context.Canceled}, {"deadline", expired, titleModelTimeout}} {
+	}{{"cancel", canceled, context.Canceled}, {"deadline", expired, iconModelTimeout}} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, _, _, err := c.suggestIcons(tc.ctx, []byte(`{}`)); !errors.Is(err, tc.want) {
 				t.Fatalf("got %v, want %v", err, tc.want)
@@ -319,7 +319,7 @@ func TestIconHelperUsesPinnedPiRuntime(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), iconSuggestionLimit)
 	defer cancel()
 	// No model with credentials: the fixed failure, and no provider call.
-	if _, _, _, err := c.suggestIcons(ctx, input); err != titleModelUnavailable || calls != 0 {
+	if _, _, _, err := c.suggestIcons(ctx, input); err != iconModelUnavailable || calls != 0 {
 		t.Fatalf("without credentials: %v, %d calls", err, calls)
 	}
 	agent := filepath.Join(home, ".pi", "agent")
@@ -347,7 +347,7 @@ func TestIconHelperUsesPinnedPiRuntime(t *testing.T) {
 	if _, _, _, err := c.suggestIcons(ctx, input); err != nil {
 		t.Fatalf("image helper: %v", err)
 	}
-	if _, _, _, err := c.suggestIcons(ctx, input); err != titleModelInvalid {
+	if _, _, _, err := c.suggestIcons(ctx, input); err != iconModelInvalid {
 		t.Fatalf("provider refusal must not claim missing credentials: %v", err)
 	}
 	textOnly := strings.ReplaceAll(string(data), `,"image"`, "")
@@ -355,13 +355,13 @@ func TestIconHelperUsesPinnedPiRuntime(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := calls
-	if _, _, _, err := c.suggestIcons(ctx, input); err != titleModelInvalid || calls != before {
+	if _, _, _, err := c.suggestIcons(ctx, input); err != iconModelInvalid || calls != before {
 		t.Fatalf("text-only model with image: %v, calls %d -> %d", err, before, calls)
 	}
 	if err := os.Remove(filepath.Join(agent, "models.json")); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := c.suggestIcons(ctx, input); err != titleModelUnavailable || calls != before {
+	if _, _, _, err := c.suggestIcons(ctx, input); err != iconModelUnavailable || calls != before {
 		t.Fatalf("image without credentials: %v, calls %d -> %d", err, before, calls)
 	}
 }

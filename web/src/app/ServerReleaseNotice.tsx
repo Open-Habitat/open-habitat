@@ -14,7 +14,6 @@ import type { StatusItem } from "../components/StatusBell";
 import { formatDate, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { serverReleaseText } from "../text/serverRelease";
-import { useExperimentalFeature } from "./accountPreferences";
 import {
   checkServerRelease,
   type PublishedRelease,
@@ -62,10 +61,7 @@ export function ServerReleaseProvider({
   version?: string;
   children: ReactNode;
 }) {
-  const enabled = useExperimentalFeature("server-update-bell");
-  // The provider stays in place even when the experiment changes, so enabling
-  // the bell or losing the role never remounts the app (including the composer).
-  const active = administrator && enabled ? identity : undefined;
+  const active = administrator ? identity : undefined;
   const t = useText(serverReleaseText);
   const [generation, setGeneration] = useState(0);
   const [response, setResponse] = useState<{

@@ -368,3 +368,41 @@ func workerWorkspace(ctx context.Context, cfg transport.Config, cwd string) (str
 	}
 	return "", false
 }
+
+// latestNativeEntry reads the active branch back from the tail and stops at
+// the first match, so a long history is read only as far back as the answer.
+func latestNativeEntry(path string, uid int, id, cwd string, matches func(historyEntry) bool) (historyEntry, bool) {
+	for limit := 16; ; limit *= 8 {
+		s := readNativeTail(path, uid, limit)
+		if s.state != "readable" || s.id != id || s.cwd != cwd {
+			return historyEntry{}, false
+		}
+		for i := len(s.entries) - 1; i >= 0; i-- {
+			if matches(s.entries[i]) {
+				return s.entries[i], true
+			}
+		}
+		if s.olderComplete {
+			return historyEntry{}, false
+		}
+	}
+}
+
+// The newest selection or physical reply identifies the route in native
+// history. Pi can resume on a fallback without writing a model_change; a
+// subsequent reply is evidence of the route the chat actually used.
+func latestNativeModel(path string, uid int, id, cwd string) *piStartupChoice {
+	var choice *piStartupChoice
+	latestNativeEntry(path, uid, id, cwd, func(e historyEntry) bool {
+		provider, model := e.ModelProvider, e.Model
+		if e.Kind == "model_change" {
+			provider, model, _ = strings.Cut(e.full, "/")
+		}
+		if provider == "" || model == "" {
+			return false
+		}
+		choice = &piStartupChoice{Provider: provider, Model: model}
+		return true
+	})
+	return choice
+}

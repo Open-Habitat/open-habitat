@@ -758,18 +758,6 @@ export const settingsSections = [
         desc: "Kutsu toinen tämän palvelimen käyttäjä mukaan keskusteluusi agentin kanssa.",
       },
       {
-        id: "iprally-connect",
-        label: "IPRally",
-        kw: ["iprally", "patentti", "patent", "prior art"],
-        desc: "Patenttihaku omalla IPRally-tililläsi Integraatiot-sivulla.",
-      },
-      {
-        id: "agent-titles",
-        label: "Agentti nimeää keskustelun",
-        kw: ["otsikko", "nimi", "nimeäminen", "title", "name", "rename"],
-        desc: "Keskustelun agentti antaa sille otsikon ilman erillistä mallikutsua.",
-      },
-      {
         id: "conversation-handoff",
         label: "Jatkumo",
         kw: [
@@ -798,19 +786,6 @@ export const settingsSections = [
         label: "Jakaminen palvelimen sisällä",
         kw: ["tuotokset", "jako", "valitut henkilöt", "outputs", "sharing"],
         desc: "Jaa tuotos valitsemillesi palvelimen käyttäjille.",
-      },
-      {
-        id: "server-update-bell",
-        label: "Palvelimen uudet julkaisut",
-        kw: [
-          "päivitys",
-          "ilmoituskello",
-          "update",
-          "release",
-          "notification bell",
-        ],
-        desc: "Ilmoitus, kun palvelimella käytössä olevaa versiota uudempi Open Habitat -julkaisu löytyy.",
-        admin: true,
       },
     ],
   },
@@ -847,6 +822,12 @@ export const settingsSections = [
         desc: "Palvelimella nyt käynnissä oleva versio.",
       },
       {
+        id: "server-release",
+        label: "Palvelinpäivitykset",
+        kw: ["päivitys", "uudet julkaisut", "release", "update"],
+        desc: "Tarkista, onko käytössä olevaa Open Habitat -versiota uudempi julkaisu.",
+      },
+      {
         id: "server-ai",
         label: "Tekoäly palvelimella",
         kw: ["model world", "mallit", "sijainti", "china", "kiina"],
@@ -856,10 +837,10 @@ export const settingsSections = [
   },
   {
     id: "palvelinintegraatiot",
-    label: "Palvelinintegraatiot",
+    label: "Integraatiot",
     icon: "plug",
     admin: true,
-    kw: ["oauth", "server integrations", "sovellukset"],
+    kw: ["oauth", "palvelinintegraatiot", "server integrations", "sovellukset"],
     rows: [
       ...(
         [

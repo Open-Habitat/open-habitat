@@ -46,8 +46,6 @@ export function rewrite(
         agent_id: `pi:0000a11e-0000-4000-8000-${hex(i)}`,
         title: {
           display: `Keskustelu ${i}`,
-          generation_state: "not_requested",
-          replaceable: true,
           source: "first_message_fallback",
         },
         workspace_id:

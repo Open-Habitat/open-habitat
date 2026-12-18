@@ -278,8 +278,8 @@ and pending question. Sessions started in a terminal can be read through
   Add `--title 'Weekly report'` to name it before the first turn. To rename an
   existing conversation, use `conversation update --conversation pi:UUID
   --workspace ws_ID --title 'New title'`. Both accept 1–160 UTF-8 bytes with
-  no control characters or surrounding whitespace. Automatic naming leaves an
-  explicit title alone. A rename can reply `state: held` while Pi starts;
+  no control characters or surrounding whitespace. `title set` cannot override
+  an explicit title. A rename can reply `state: held` while Pi starts;
   inspect the conversation to confirm it was applied. Run archive changes
   separately.
 - `message create --delivery send|steer|follow-up`: `steer` interrupts the
@@ -332,7 +332,7 @@ and pending question. Sessions started in a terminal can be read through
   is delivered or taken back with `queue delete --held`; `conversation
   show` lists it under `held` (the person's) or `held_others` (an agent's
   or a scheduled run's) and says why Pi did not start in `start_problem`.
-- When your launch prompt says the agent-titles experiment is enabled, set a
+- In a Habitat conversation, set a
   title once the first request makes sense, usually with the first reply.
   First generate and print one key as above. Then substitute that printed key
   for `$KEY` in:
@@ -346,8 +346,7 @@ and pending question. Sessions started in a terminal can be read through
   model; if the reply is uncertain, retry only with the original title and
   printed key in this launch.
 - `recap create`/`recap show` may make model calls; `state: failed` in a reply
-  is not completion. The legacy `title create` is only available outside the
-  agent-titles experiment; do not use it as a fallback for `title set`.
+  is not completion.
 - A `pending_question` is answered with `question answer --input-file -` and
   JSON `{"request_id":"…","value":…}` (true/false for a confirm, a string for
   input, one of the offered choices for a select), or dismissed with

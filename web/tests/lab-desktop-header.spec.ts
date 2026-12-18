@@ -103,15 +103,9 @@ for (const width of [860, 1000, 1280, 1600]) {
       await git.evaluate((el) => getComputedStyle(el).borderTopColor),
     ).toBe("rgba(0, 0, 0, 0)");
 
-    // The first reply supplies both context usage and an automatic title.
-    // Two equal geometry reads can still see the loading title, before those
-    // arrive and move actions into the menu. Establish the long authored title
-    // this layout case promises instead of racing that asynchronous naming.
+    // The first reply supplies context usage. Establish both it and the
+    // long authored title before measuring which actions fit in the row.
     await expect(header.getByTestId("context-ring")).toBeVisible();
-    await expect(header.getByTestId("conversation-title")).toHaveAttribute(
-      "aria-busy",
-      "false",
-    );
     const title =
       "Tarkista otsikkorivin tilanjako kapeassa keskustelusarakkeessa";
     await header.getByTestId("conversation-rename").click();

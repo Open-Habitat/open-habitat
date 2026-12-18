@@ -93,8 +93,7 @@ var helpSpecs = []helpSpec{
 	{"agent turn interrupt", "Interrupt the active turn without stopping Pi", "agent turn interrupt --conversation pi:00000000-0000-4000-8000-000000000001 --idempotency-key 00000000-0000-4000-8000-000000000002 --json", []string{"--conversation", "--idempotency-key", "--dry-run"}},
 	{"agent handoff show", "Read the current personal conversation's offer as shown to the person, or why no card is visible; changes nothing", "agent handoff show --current --json", []string{"--current"}},
 	{"agent handoff create", "Offer a prepared opening prompt for this conversation's next phase, only with the experiment on; only the person can start it", "agent handoff create --current --title 'Next phase' --preview 'Review the draft.' --text-file handoff.txt --idempotency-key 00000000-0000-4000-8000-000000000001 --json", []string{"--current", "--title", "--preview", "--text-file", "--idempotency-key"}},
-	{"agent title set", "Title the current conversation in the agent-titles experiment without a separate model call; a person's name wins", "agent title set --current --title 'Weekly report' --idempotency-key 00000000-0000-4000-8000-000000000001 --json", []string{"--current", "--title", "--idempotency-key", "--dry-run"}},
-	{"agent title create", "Generate a native title (only with agent titles off); --workspace selects settled history naming", "agent title create --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--workspace", "--dry-run"}},
+	{"agent title set", "Title the current conversation without a separate model call; a person's name wins", "agent title set --current --title 'Weekly report' --idempotency-key 00000000-0000-4000-8000-000000000001 --json", []string{"--current", "--title", "--idempotency-key", "--dry-run"}},
 	{"agent recap show", "Read the latest native recap", "agent recap show --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation"}},
 	{"agent recap create", "Generate a native recap; inspect recap show after an uncertain reply", "agent recap create --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--dry-run"}},
 	{"agent model resolve", "Resolve a Taskfleet pre-launch request (protocol JSON on stdin and stdout)", "agent model resolve < request.json", nil},
@@ -351,7 +350,7 @@ func commandHelp(args []string) (any, error) {
 				flag["description"] = "Absolute path, or path relative to the current working directory as in any shell command, readable as the person; file or directory, repeatable up to 20; a file keeps its name, a directory its folders (one directory alone is the package); symlinks and special files refuse the offer, hidden entries in a directory are skipped; at most 200 files and 512 MiB"
 			}
 			if f == "--title" && (key == "agent conversation create" || key == "agent conversation update") {
-				flag["description"] = "Explicit title, 1–160 UTF-8 bytes without control characters or surrounding whitespace; automatic naming leaves it alone. On update, use instead of archive options"
+				flag["description"] = "Explicit title, 1–160 UTF-8 bytes without control characters or surrounding whitespace; the agent cannot override it with title set. On update, use instead of archive options"
 			}
 			if f == "--title" && key == "agent file offer" {
 				flag["description"] = "Always supply a short descriptive title in the person's language, not a filename; plain text, 1–200 UTF-8 bytes; defaults to the file or directory name if omitted; required with several --source"
@@ -504,7 +503,7 @@ func helpFlag(name string) map[string]any {
 	case "--offer-id":
 		v["description"] = "Exact offer_id from agent file list"
 	case "--workspace":
-		v["description"] = "Explicit own ws_ ID from workspace list; required for creation/archive and settled-history title generation"
+		v["description"] = "Explicit own ws_ ID from workspace list; required for creation, archive changes and renaming"
 	case "--name":
 		v["description"] = "Workspace directory name beneath native src; 1–255 UTF-8 bytes, no slash/control characters or leading dot/hyphen"
 	case "--display-name":

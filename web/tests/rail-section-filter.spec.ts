@@ -83,8 +83,6 @@ async function sectionWorld(page: Page) {
         title: {
           display: title,
           source: "native_session",
-          generation_state: "not_requested",
-          replaceable: true,
         },
         workspace_id: n % 2 ? second.workspace_id : first.workspace_id,
         changed_at: new Date(now - (n + 1) * 600000).toISOString(),

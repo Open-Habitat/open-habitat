@@ -274,7 +274,7 @@ func TestArchiveStopsIdlePiButNotBackgroundWork(t *testing.T) {
 }
 
 // An archive that lands while Habitat still uses the child itself (the
-// finished turn's history, a title, a recap) stops the Pi once that work
+// finished turn's history or a recap) stops the Pi once that work
 // ends, instead of leaving it in its place until the idle period.
 func TestArchiveStopWaitsForHabitatsOwnWork(t *testing.T) {
 	h := newHeldHarness(t)
@@ -283,9 +283,9 @@ func TestArchiveStopWaitsForHabitatsOwnWork(t *testing.T) {
 	id := h.create(c)
 	h.converse(c, id, "Arkistoitava", activityCommand(1))
 	h.quiescent(c, id)
-	// Habitat is naming it when the archive lands.
+	// Habitat is recapping it when the archive lands.
 	c.mu.Lock()
-	c.sessions[id].naming = true
+	c.sessions[id].recapping = true
 	c.mu.Unlock()
 	h.archive(c, id)
 	done := make(chan struct{})
@@ -299,7 +299,7 @@ func TestArchiveStopWaitsForHabitatsOwnWork(t *testing.T) {
 		t.Fatal("stopped a Pi Habitat was using")
 	}
 	c.mu.Lock()
-	c.sessions[id].naming = false
+	c.sessions[id].recapping = false
 	c.mu.Unlock()
 	<-done
 	// The archive's own stop waited beside this one; either may reap it.
@@ -310,12 +310,12 @@ func TestArchiveStopWaitsForHabitatsOwnWork(t *testing.T) {
 	h.converse(c, kept, "Palautettava", activityCommand(2))
 	h.quiescent(c, kept)
 	c.mu.Lock()
-	c.sessions[kept].naming = true
+	c.sessions[kept].recapping = true
 	c.mu.Unlock()
 	h.archive(c, kept)
 	h.unarchive(c, kept)
 	c.mu.Lock()
-	c.sessions[kept].naming = false
+	c.sessions[kept].recapping = false
 	c.mu.Unlock()
 	c.stopIfIdle(context.Background(), kept)
 	if !h.live(c, kept) {
@@ -472,7 +472,7 @@ func heldActivityCases() []struct {
 		{"queued steering", conversation{state: "idle", queueSteering: []string{"x"}}, "turn"},
 		{"spinoff wait inside turn", conversation{state: "accepted", runActive: true}, "turn"},
 		{"queued follow-up", conversation{state: "idle", queueFollowUp: []string{"x"}}, "turn"},
-		{"title being written", conversation{state: "idle", naming: true}, "turn"},
+		{"recap being written", conversation{state: "idle", recapping: true}, "turn"},
 		{"recap being written", conversation{state: "idle", recapping: true}, "turn"},
 		{"abort in flight", conversation{state: "idle", aborting: true}, "turn"},
 		{"settling history", conversation{state: "idle", settled: true}, "turn"},
@@ -663,7 +663,7 @@ func TestGracefulIdleStopReapWinsOverEOF(t *testing.T) {
 	}
 }
 
-// An idle UI state can still be publishing native history or generating a title.
+// An idle UI state can still be publishing native history or making a recap.
 // Wait for the shared definition, not just the UI, before advancing fake time.
 func (h *heldHarness) quiescent(c *ConversationController, id string) {
 	h.t.Helper()

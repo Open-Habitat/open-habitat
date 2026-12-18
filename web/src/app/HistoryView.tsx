@@ -2579,7 +2579,6 @@ function HistoryViewContent({
         terminal={shell.toggle}
         editorControl={<EditorHeaderControls />}
         title={agentTitle(agent.title)}
-        titlePending={agent.title.generation_state === "pending"}
         activityLabel={
           process === "not_observed"
             ? txt.notRunning

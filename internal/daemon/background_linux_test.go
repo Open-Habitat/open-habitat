@@ -271,7 +271,7 @@ func TestBackgroundRecapAfterSettlementBeforePromptReceipt(t *testing.T) {
 		s := c.sessions[id]
 		return s.state == "idle" && !s.recapDue.IsZero()
 	})
-	h.quiescent(c, id) // the acknowledgement also starts the automatic title
+	h.quiescent(c, id)
 	now := time.Now()
 	c.stopExpiredIdlePi(context.Background(), now)
 	c.stopExpiredIdlePi(context.Background(), now.Add(piIdlePeriod))

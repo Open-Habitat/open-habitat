@@ -998,7 +998,7 @@ func (w workCensus) counts() (active, processes int, named []upgradeWorkEntry) {
 // The count is the quiet-window hint, not consent: interruptionRequired asks
 // consent for every live daemon. The list is read only from a predecessor
 // without the work census, and it cannot see daemon work that leaves a
-// handle idle (a bash command, a title, Pi's background processes) or runs
+// handle idle (a bash command, Pi's background processes) or runs
 // without one; the plan says so with work_census "list_only".
 func activeTurns(data []byte) (int, bool) {
 	var reply struct {

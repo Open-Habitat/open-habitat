@@ -242,8 +242,9 @@ func TestLaunchContextHelperRecipe(t *testing.T) {
 // person has the multiplayer switch on, and never to an auxiliary launch.
 func TestLaunchContextMultiplayer(t *testing.T) {
 	home := t.TempDir()
-	if got := launchContext(home, "ws_0123456789"); got != hostContext+helpersContext {
-		t.Fatal("multiplayer context given without the switch")
+	conversationContext := hostContext + helpersContext + agentTitleContext
+	if got := launchContext(home, "ws_0123456789"); got != conversationContext {
+		t.Fatal("conversation without multiplayer should still get title guidance")
 	}
 	if err := savePreferences(home, accountPreferences{Engine: "codemirror6", Experimental: map[string]bool{MultiplayerFeature: true}}); err != nil {
 		t.Fatal(err)
@@ -251,7 +252,7 @@ func TestLaunchContextMultiplayer(t *testing.T) {
 	if got := launchContext(home, ""); got != hostContext {
 		t.Fatal("multiplayer context given to an auxiliary launch")
 	}
-	if got := launchContext(home, "ws_0123456789"); got != hostContext+helpersContext+multiplayerContext || !strings.Contains(got, "oh-participant-message") {
+	if got := launchContext(home, "ws_0123456789"); got != conversationContext+multiplayerContext || !strings.Contains(got, "oh-participant-message") {
 		t.Fatal("multiplayer context missing with the switch on")
 	}
 }

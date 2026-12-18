@@ -18,7 +18,7 @@ type Native = {
 const loginPath = "/api/v1/integrations/login";
 const callback = "http://127.0.0.1:45678/callback";
 
-async function enableIPRally(page: Page) {
+async function openIntegrations(page: Page) {
   await page
     .context()
     .route("https://login.iprally.com/**", (route) =>
@@ -30,22 +30,11 @@ async function enableIPRally(page: Page) {
   await page.goto("/settings/agent-data");
   await expect(page.getByTestId("integrations-loading")).toHaveCount(0);
   await expect(page.getByTestId("integration-tile-google")).toBeVisible();
-  // Experimental: nothing of IPRally shows until the person turns it on.
-  await expect(page.getByTestId("integration-tile-iprally")).toHaveCount(0);
   const session = await (await page.request.get("/auth/session")).json();
   const headers = {
     Origin: new URL(page.url()).origin,
     "X-Agent-Host-CSRF": session.csrf,
   };
-  expect(
-    (
-      await page.request.put("/api/v1/account/preferences", {
-        headers,
-        data: { experimental: { "iprally-connect": true } },
-      })
-    ).ok(),
-  ).toBe(true);
-  await page.reload();
   return headers;
 }
 
@@ -62,10 +51,10 @@ async function openProvider(page: Page) {
   await popup.close();
 }
 
-test("IPRally stays hidden until turned on, then connects one search-only account with a visible sign-in expiry", async ({
+test("IPRally connects one search-only account and shows the expiry without opting in", async ({
   page,
 }) => {
-  await enableIPRally(page);
+  await openIntegrations(page);
   await opener(page).click();
   const dialog = page.getByRole("dialog");
   // No level to choose: IPRally only searches.
@@ -140,7 +129,7 @@ test("IPRally recovers from a missing attempt and offers help after a provider d
   page,
   context,
 }) => {
-  await enableIPRally(page);
+  await openIntegrations(page);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const dialog = page.getByRole("dialog");
   const link = dialog.getByTestId("integration-provider-link");
@@ -214,7 +203,7 @@ test("IPRally recovers from a missing attempt and offers help after a provider d
 test("IPRally opening fits the Trello shell in both languages and themes", async ({
   page,
 }) => {
-  const headers = await enableIPRally(page);
+  const headers = await openIntegrations(page);
   const dialog = page.getByRole("dialog");
   for (const language of ["fi", "en-US"]) {
     expect(

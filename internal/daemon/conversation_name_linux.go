@@ -16,8 +16,16 @@ import (
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 )
 
+// Only fixed codes cross the native name-write boundary.
+type titleFailure string
+
+const (
+	titleControllerUnavailable titleFailure = "controller_unavailable"
+	titleNameWriteFailed       titleFailure = "name_write_failed"
+)
+
 // nameByHand gives a conversation the person's own name. Pi writes it as its
-// session_info, the same native name a generated title or Pi's own /name
+// session_info, the same native name an agent title or Pi's own /name
 // writes, so it shows wherever a title does. Tag the exact native name
 // entry as the person's; an unattributed name is also protected.
 //
@@ -56,7 +64,6 @@ func (c *ConversationController) nameByHand(w http.ResponseWriter, r *http.Reque
 	case s.state == "starting":
 		// awaitReady takes it in the critical section that makes Pi ready.
 		s.pendingName = in.Name
-		s.automaticName = ""
 		var cursor string
 		if c.journal != nil {
 			cursor = c.journal.appendInvalidation("pi:" + id)
@@ -118,7 +125,7 @@ func (c *ConversationController) writeGivenName(s *conversation, name string) (t
 		return titleControllerUnavailable, ""
 	}
 	if !c.fixture && s.rpc.titleCommand != "" {
-		if s.rpc.writeTitle(s.id, name, "person", "", "").Outcome != "set" {
+		if s.rpc.writeTitle(s.id, name, "person", "").Outcome != "set" {
 			return titleNameWriteFailed, ""
 		}
 	} else if accepted, err := s.rpc.request("set_session_name", name, 4*time.Second); err != nil || !accepted {
@@ -127,7 +134,6 @@ func (c *ConversationController) writeGivenName(s *conversation, name string) (t
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.sessions[s.id] == s {
-		s.automaticName = ""
 		s.givenName = name
 		s.pendingName = "" // superseded by this one
 	}

@@ -7,10 +7,7 @@ Generated from internal/experimental/catalog.json; do not edit.
   "features": [
     { "id": "multiplayer", "landed": true },
     { "id": "workspace-header-c2a", "landed": true },
-    { "id": "iprally-connect", "landed": true },
-    { "id": "agent-titles", "landed": true },
     { "id": "conversation-handoff", "landed": true },
-    { "id": "server-update-bell", "landed": true },
     { "id": "microsoft-folder-pin", "landed": true },
     { "id": "reply-display-hint", "landed": true },
     { "id": "subscription-usage", "landed": true },
@@ -66,22 +63,6 @@ Generated from internal/experimental/catalog.json; do not edit.
         "needs": "Ei muita kokeiluja. Pois kytkeminen palauttaa nykyisen yläosan muuttamatta työtilan asetuksia.",
         "caption": "Laatat ja toiminnot"
       },
-      "iprally-connect": {
-        "name": "IPRally",
-        "desc": "Yhdistä IPRally-patenttihaku agenttien käyttöön omalla IPRally-tililläsi. Agentti hakee samankaltaisia patentteja kuvauksesta tai julkaisunumerosta, tekee Boolean-hakuja ja lukee patenttien vaatimukset ja perheet sekä tallentamasi IPRally-työt.",
-        "where": "Asetukset › Integraatiot.",
-        "shows": "IPRally-yhteyden tilan ja sen, mihin asti kirjautuminen on voimassa ja uusiutuuko se itsestään.",
-        "needs": "IPRallyn Professional- tai Lite-lisenssi ja yrityksesi myöntämä MCP-käyttöoikeus. Tulokset ovat tutkimusaineistoa, eivät oikeudellinen arvio.",
-        "caption": "IPRally"
-      },
-      "agent-titles": {
-        "name": "Agentti nimeää keskustelun",
-        "desc": "Keskustelun oma agentti antaa sille otsikon. Erillistä otsikkoa tekevää mallikutsua ei tehdä.",
-        "where": "Keskustelun yläosassa ja sivupalkissa.",
-        "shows": "Ennen otsikkoa näkyy ensimmäisen viestin alku. Itse antamasi nimi säilyy, ja voit vaihtaa sen kuten ennenkin.",
-        "needs": "Ohje tulee agentille, kun aloitat uuden keskustelun tai pysäytät ja käynnistät nykyisen uudelleen. Valinnan vaihtaminen ei nimeä vanhoja keskusteluja uudelleen.",
-        "caption": "Viikkoraportti"
-      },
       "conversation-handoff": {
         "name": "Jatkumo",
         "desc": "Agentti voi ehdottaa seuraavaa työvaihetta uudessa keskustelussa samassa työtilassa. Sinä päätät, avaatko jatkon.",
@@ -89,14 +70,6 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Voit lukea aloitusviestin ennen vaihtoa. Aiemmat keskustelut ja niiden aineisto jäävät löydettäviksi.",
         "needs": "Ohje tulee henkilökohtaisen keskustelun agentille sen käynnistyessä.",
         "caption": "Jatka uudessa keskustelussa"
-      },
-      "server-update-bell": {
-        "name": "Palvelimen uudet julkaisut",
-        "desc": "Ilmoitus, kun palvelimella käytössä olevaa versiota uudempi Open Habitat -julkaisu löytyy.",
-        "where": "Ilmoituskellossa ja Palvelimen ylläpidon Yleiset-sivulla.",
-        "shows": "Julkaisun, ei tietoa siitä, voiko palvelimen päivittää siihen suoraan.",
-        "needs": "Ylläpitäjäroolin ja palvelimelta yhteyden GitHubiin. Mitään ei asenneta.",
-        "caption": "Uusi julkaisu kellossa"
       }
     },
     "picture": {
@@ -172,22 +145,6 @@ Generated from internal/experimental/catalog.json; do not edit.
         "needs": "No other experiments. Switching it off restores the current header without changing workspace settings.",
         "caption": "Tiles and actions"
       },
-      "iprally-connect": {
-        "name": "IPRally",
-        "desc": "Connect IPRally patent search for your agents with your own IPRally account. The agent finds similar patents from a description or a publication number, runs Boolean searches, and reads patents' claims and families as well as your saved IPRally work.",
-        "where": "Settings › Integrations.",
-        "shows": "The IPRally connection's state, until when its sign-in lasts and whether it renews by itself.",
-        "needs": "An IPRally Professional or Lite licence and MCP access granted by your company. Results are research material, not a legal opinion.",
-        "caption": "IPRally"
-      },
-      "agent-titles": {
-        "name": "Let the agent title the conversation",
-        "desc": "The agent in the conversation gives it a title. No separate model call generates it.",
-        "where": "In the conversation header and sidebar.",
-        "shows": "Until there is a title, you see the start of the first message. Names you give stay in place, and you can still rename a conversation yourself.",
-        "needs": "The agent gets the instruction when you start a new conversation or stop and resume the current one. Changing the setting doesn't rename past conversations.",
-        "caption": "Weekly report"
-      },
       "conversation-handoff": {
         "name": "Conversation handoff",
         "desc": "Your agent can prepare the next phase in a fresh conversation in the same workspace. You decide whether to open it.",
@@ -195,14 +152,6 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Read the opening prompt before switching. Earlier conversations and their material remain accessible.",
         "needs": "Your personal conversation's agent gets the instructions when it starts.",
         "caption": "Continue in a new conversation"
-      },
-      "server-update-bell": {
-        "name": "New server releases",
-        "desc": "Get a notice when a newer Open Habitat release is found.",
-        "where": "In the notification bell and under Server administration › General.",
-        "shows": "The published release, not whether the server can upgrade straight to it.",
-        "needs": "An administrator role and a server connection to GitHub. Nothing is installed.",
-        "caption": "New release in the bell"
       }
     },
     "picture": {

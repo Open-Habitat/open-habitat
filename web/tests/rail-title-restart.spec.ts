@@ -57,7 +57,6 @@ test("@rail-title-restart the rail converges to the daemon's title and ball when
   test.setTimeout(120000);
   await page.clock.install();
   const { nav, trace } = await open(page);
-  await page.request.get("/fixture/title-model?value=Lokien%20tutkinta");
   // The host goes down under the proxy; the browser's stream stays open.
   trace.length = 0;
   await page.request.get("/fixture/edge-silence-streams");
@@ -67,7 +66,7 @@ test("@rail-title-restart the rail converges to the daemon's title and ball when
   const id = await start(page, "Tutki synteettinen loki");
   const row = nav.getByTestId(`agent-item-${id}`);
   await expect(row).toBeVisible();
-  // The daemon names the conversation after its first turn.
+  // The daemon exposes the first-message fallback; the stream is silent.
   await expect
     .poll(
       async () => {
@@ -80,14 +79,16 @@ test("@rail-title-restart the rail converges to the daemon's title and ball when
       },
       { timeout: 30000 },
     )
-    .toBe("Lokien tutkinta");
+    .toBe("Tutki synteettinen loki");
   // Creation's snapshot may already have replaced the old stream. Otherwise
   // give the silence watchdog its three missed heartbeats. Either path must
   // learn the new daemon's facts and reopen the stream without a reload.
   // conversationJournal.test.tsx tests the watchdog itself with held events.
   if (!trace.some((d) => d.event === "cursor" && d.outcome === "new-instance"))
     await page.clock.fastForward("01:10");
-  await expect(row).toContainText("Lokien tutkinta", { timeout: 20000 });
+  await expect(row).toContainText("Tutki synteettinen loki", {
+    timeout: 20000,
+  });
   await expect(row).toHaveAttribute("data-ball", "you");
   await expect
     .poll(() => {
@@ -104,13 +105,11 @@ test("@rail-title-restart the rail converges to the daemon's title and ball when
     .toBe(true);
 });
 
-test("@rail-title-restart a conversation left without a title by a restart is named when it continues", async ({
+test("@rail-title-restart an unnamed conversation keeps the original fallback when continued", async ({
   page,
 }) => {
   test.setTimeout(120000);
   const { nav } = await open(page);
-  // The first turn's title is lost: here the model is unavailable, as when
-  // the daemon stops while generating it.
   const id = await start(page, "Selvitä varmuuskopiot");
   const row = nav.getByTestId(`agent-item-${id}`);
   await expect(row).toContainText("Selvitä varmuuskopiot", { timeout: 30000 });
@@ -118,11 +117,10 @@ test("@rail-title-restart a conversation left without a title by a restart is na
   expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
     204,
   );
-  await page.request.get("/fixture/title-model?value=Varmuuskopiot");
   await expect(page.getByTestId("message-input")).toBeEnabled({
     timeout: 20000,
   });
   await send(page, "Jatka siitä");
-  await expect(row).toContainText("Varmuuskopiot", { timeout: 30000 });
-  await expect(row).not.toContainText("Selvitä");
+  await expect(row).toHaveAttribute("data-ball", "you", { timeout: 30000 });
+  await expect(row).toContainText("Selvitä varmuuskopiot");
 });

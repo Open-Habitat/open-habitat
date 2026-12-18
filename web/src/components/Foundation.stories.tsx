@@ -118,11 +118,10 @@ export const HeaderActionLayouts: Story = {
   ),
 };
 
-export const TitleGenerating: Story = {
+export const LongConversationTitle: Story = {
   render: () => (
     <AgentHeader
       title="CI-ajon aikakatkaisu, joka toistuu vain maanantaiaamuisin"
-      titlePending
       activityLabel="Odottaa sinua"
       controlLabel="Selainohjaus"
       workspaceLabel="aurinkokello"

@@ -818,7 +818,7 @@ func (c *ConversationController) claimHandoff(ctx context.Context, source, dest 
 	dest.waking = true
 	// The previous agent already provided a title. Do not spend a separate
 	// inference call to title this opening or its first person-authored reply.
-	dest.handoffTitle, dest.automaticFirst, dest.automaticRefined = o.Title, true, true
+	dest.handoffTitle = o.Title
 	c.handoffChanged(dest.id)
 	return ""
 }

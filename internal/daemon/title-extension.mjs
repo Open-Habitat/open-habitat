@@ -7,7 +7,6 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export default function installTitle(pi) {
   const command = titleCommand; // bound by the daemon in the launch artifact
   const declined = new Map(); // a refusal must not add anything to history
-  let legacyNameId;
   pi.registerCommand(command, {
     description: 'Internal Habitat native title writer',
     handler(args, ctx) {
@@ -25,7 +24,6 @@ export default function installTitle(pi) {
         const matches = (entry, named) => named?.type === 'session_info' &&
           entry.parentId === named.id && entry.data?.nameId === named.id;
         const key = request.key;
-        if (request.mode === 'observe') return answer({ outcome: 'observed', name_id: name?.id ?? '' });
         if (request.mode === 'agent') {
           if (!uuid.test(key)) return answer({ outcome: 'unavailable' });
           const prior = entries.findLast(entry => isSource(entry) && entry.data?.by === 'agent' &&
@@ -40,16 +38,11 @@ export default function installTitle(pi) {
             declined.set(key, { ...outcome, intended: request.title });
             return answer(outcome);
           }
-        } else if (request.mode === 'legacy' || request.mode === 'legacy_explicit') {
-          if ((name?.id ?? '') !== request.expected || request.mode === 'legacy' && name && name.id !== legacyNameId) {
-            return answer({ outcome: 'superseded' });
-          }
         } else if (request.mode !== 'person') return answer({ outcome: 'unavailable' });
         pi.setSessionName(request.title);
         const named = manager.getLeafEntry();
         if (named?.type !== 'session_info' || named.name !== request.title) return answer({ outcome: 'unavailable' });
-        if (request.mode === 'legacy') legacyNameId = named.id;
-        else pi.appendEntry(sourceType, { by: request.mode === 'agent' ? 'agent' : 'person', nameId: named.id, ...(key ? { key } : {}) });
+        pi.appendEntry(sourceType, { by: request.mode === 'agent' ? 'agent' : 'person', nameId: named.id, ...(key ? { key } : {}) });
         return answer({ outcome: 'set', title: named.name });
       } catch {
         return answer({ outcome: 'unavailable' });
