@@ -3,12 +3,15 @@ created: 2026-12-18
 updated: 2026-12-18
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels: [runtime-pin]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:uv@0.14.0
+lane: runtime-pins
+lane_seq: 101
+preparation: ready
 ---
 
 # Runtime pin: uv 0.14.0 is available (pinned 0.13.17)
