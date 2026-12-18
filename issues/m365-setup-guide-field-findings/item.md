@@ -1,0 +1,34 @@
+---
+created: 2026-12-18
+updated: 2026-12-18
+type: improvement
+reporter: conductor
+status: open
+provenance: email
+source_ref: field-test/m365-multitenant-2026-12-17
+preparation: ready
+priority: normal
+related: ['@m365-tenants-setup-guide-shared-apps', '@m365-tenants-ui']
+---
+
+# Microsoft setup guide: six gaps found by a real multi-organisation setup
+
+## Description
+
+An external administrator set up Microsoft 365 on their own Habitat installation (v0.1.18) against a real home tenant: Read level only, a public-client Entra application with the guide's delegated read permissions and admin consent, first saved as a single-organisation application and then converted to a multi-organisation one with the guide's *Convert the app* path. The conversion worked as the guide promised. Sign-in, a second organisation, guests and Conditional Access are not yet tried; a member account in a second production tenant is planned next.
+
+Where the guided setup was not enough without the person's own agent:
+
+1. **Finding the right place.** The Finnish text says "Palvelimen ylläpito › Palvelinintegraatiot" while the English view says "Server administration › Integrations", and nothing on Entra's *Register an application* page ties it to the guide's step. Suggested: one name everywhere, and per step a line "You are in the right place when Entra's heading is X" (some *Done when* lines already do this).
+2. **Choosing levels.** The person thought only one level could be set. The view does not say why one would pick fewer. Suggested: a sentence by the checkboxes: each level is its own Entra application that another organisation's administrator approves separately; one is enough for a test and more can be added later.
+3. **Closing the dialog mid-way loses progress and silently changes tenancy.** The dialog was closed by accident while adding permissions. On the next pass "Whose accounts can connect" was back at *Only my organisation*, unnoticed, so the application was saved as single-organisation although it was already multi-tenant in Entra. Suggested: remember choices and step; confirm before closing mid-way; show the choice in the save summary ("Saving: Read, only my organisation"); surface *I already have an app* when returning to an unfinished setup.
+4. **Entra's new default "Allow only certain tenants (Preview)".** Choosing *Multiple Entra ID tenants* now defaults to allowing only listed tenants and requires at least one; Save stays disabled and a *Manage allowed tenants* panel opens. The guide does not mention it and the step says "No picture". The person got stuck here. Suggested: "Choose *Allow all tenants* and Save; to restrict, add the organisation list's tenants to *Allowed tenants*", with a screenshot. Likely the same in new-application registration.
+5. **Name and publisher.** Unclear what goes into the field and whether the Entra name must be changed too, since the step mixes Habitat's field with Entra's *Branding & properties*. Entra showed only "Open Habitat". Suggested: prefill with the tenant name and split "Required: name here. Recommended: the same name in Entra so the approver sees who runs the service."
+6. **End state not visible.** After finishing, the person could not tell whether the conversion succeeded and had their agent check with `admin integrations list`. Suggested: the Microsoft 365 row shows levels and kind (e.g. "Read · multiple organisations · 1 organisation").
+
+Also reported: the unverified publisher means another organisation always needs administrator consent (Entra: end users cannot consent to new multi-tenant apps without a verified publisher).
+
+## Next action
+
+Investigate against current main (the tester ran v0.1.18; some of this may have changed since): for each finding, confirm or refute in the code and texts, separate plain defects with one clear expected behaviour (wrong or inconsistent names, lost state that changes the saved tenancy, missing Entra step) from design choices, and propose a prototype round for the design choices.
+
