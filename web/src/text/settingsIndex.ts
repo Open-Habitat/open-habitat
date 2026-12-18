@@ -405,7 +405,7 @@ export const settingsIndexEnglish: SettingsIndexNames = {
     },
   },
   palvelinintegraatiot: {
-    label: "Server integrations",
+    label: "Integrations",
     rows: {
       "server-google": {
         label: "Google",

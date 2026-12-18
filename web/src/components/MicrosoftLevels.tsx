@@ -3,6 +3,7 @@ import {
   Fragment,
   type ReactNode,
   type SetStateAction,
+  useRef,
   useState,
 } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
@@ -678,6 +679,26 @@ function publisher(ctx: Ctx, l: MsLevel, rename: boolean): Part {
   };
 }
 
+/** Both Entra paths offer the same audience choice, but save it on
+ * different screens. Older Entra may not show the choice at all. */
+function allowedTenants(converting: boolean): Part {
+  const only = "Allow only certain tenants";
+  return {
+    id: "tenants",
+    name: txt.allowedTenantsItem,
+    at: converting ? ["auth", "tabs"] : ["register", "accounts"],
+    missing: txt.allowedTenantsItem,
+    body: (
+      <>
+        <Act>{txt.restrictTenants(em(only), em("Manage allowed tenants"))}</Act>
+        <Note>{txt.allowAllTenants(em("Allow all tenants"))}</Note>
+        <Note>{txt.noTenantChoice}</Note>
+        {converting && <Act>{txt.saveAudience(em("Save"))}</Act>}
+      </>
+    ),
+  };
+}
+
 function register(ctx: Ctx, l: MsLevel): Part[] {
   const first = ctx.first === l;
   const shared = ctx.kind === "shared";
@@ -744,6 +765,7 @@ function register(ctx: Ctx, l: MsLevel): Part[] {
         </>
       ),
     },
+    ...(shared ? [allowedTenants(false)] : []),
     {
       id: "redirect",
       name: "Redirect URI",
@@ -760,7 +782,12 @@ function register(ctx: Ctx, l: MsLevel): Part[] {
       id: "done",
       name: txt.doneItem,
       at: ["overview", "menu"],
-      body: <Done>{txt.appOpens(em(appName(ctx, l)))}</Done>,
+      body: (
+        <>
+          <Done>{txt.appOpens(em(appName(ctx, l)))}</Done>
+          {shared && <Note>{txt.confirmAudience(em(txt.multiTenant))}</Note>}
+        </>
+      ),
     },
   ];
 }
@@ -799,7 +826,6 @@ function convertInEntra(ctx: Ctx, l: MsLevel, app: IntegrationApp): Part[] {
               em(authMenu),
               em("Supported accounts"),
               em(txt.multiTenant),
-              em("Save"),
             )}
           </Act>
           <Note icon="info">{txt.cannotSee}</Note>
@@ -807,16 +833,13 @@ function convertInEntra(ctx: Ctx, l: MsLevel, app: IntegrationApp): Part[] {
         </>
       ),
     },
+    allowedTenants(true),
     ...(first ? [publisher(ctx, l, true)] : []),
     {
       id: "done",
       name: txt.doneItem,
       at: ["auth", "tabs"],
-      body: (
-        <Done>
-          {txt.convertDone(em("Supported accounts"), em(txt.multiTenant))}
-        </Done>
-      ),
+      body: <Done>{txt.confirmAudience(em(txt.multiTenant))}</Done>,
     },
   ];
 }
@@ -1139,6 +1162,7 @@ function AppRail({
   counts,
   name,
   onPick,
+  saving,
 }: {
   order: MsLevel[];
   current: MsLevel;
@@ -1146,6 +1170,7 @@ function AppRail({
   counts: string[];
   name: (l: MsLevel) => string;
   onPick: (l: MsLevel) => void;
+  saving: boolean;
 }) {
   return (
     <ol className="ml-rail" aria-label={txt.rail} data-testid="ml-rail">
@@ -1159,6 +1184,7 @@ function AppRail({
           <button
             type="button"
             className="ml-rail-btn"
+            disabled={saving}
             onClick={() => onPick(l)}
             aria-label={txt.railItem(i + 1, name(l), saved(l))}
           >
@@ -1204,7 +1230,19 @@ function Stepper({
   );
 }
 
+type WalkState = {
+  cursor?: { level: MsLevel; step: string; part: string };
+  errors: Errors;
+  refusal: string;
+  saved: MsLevel[];
+};
+const initialWalk: WalkState = { errors: {}, refusal: "", saved: [] };
+
 function Walk({
+  state,
+  setState,
+  duringSave,
+  locked,
   kind,
   convert,
   order,
@@ -1223,6 +1261,10 @@ function Walk({
   typedOrg,
   setTypedOrg,
 }: {
+  state: WalkState;
+  setState: Dispatch<SetStateAction<WalkState>>;
+  duringSave: (work: () => Promise<void>) => Promise<void>;
+  locked: boolean;
   kind: MsKind;
   /** Levels whose single-tenant application exists are converted. */
   convert: boolean;
@@ -1245,15 +1287,17 @@ function Walk({
     fields: AppFields,
   ) => Promise<"saved" | string | false>;
   /** Puts the own organisation on the allowed list. */
-  onTenant: (tenant: string, label: string) => Promise<"saved" | string>;
+  onTenant: (tenant: string, label: string) => Promise<AppChange>;
   onStart: () => void;
   onDone: () => void;
   onClose: () => void;
 }) {
   const narrow = useNarrow();
-  const [errors, setErrors] = useState<Errors>({});
-  const [refusal, setRefusal] = useState("");
-  const [saved, setSaved] = useState<MsLevel[]>([]);
+  const { cursor, errors, refusal, saved } = state;
+  const setErrors = (update: (e: Errors) => Errors) =>
+    setState((x) => ({ ...x, errors: update(x.errors) }));
+  const setRefusal = (message: string) =>
+    setState((x) => ({ ...x, refusal: message }));
   const app = (l: MsLevel) => appOf(apps, sectionFor(kind, l));
   const isSaved = (l: MsLevel) => saved.includes(l) || Boolean(app(l)?.usable);
   // Every application lives in the operator's one tenant: a saved
@@ -1307,18 +1351,39 @@ function Walk({
     errors,
   };
   const list = groups(ctx, order);
-  const [at, setAt] = useState(0);
-  const [sub, setSub] = useState(0);
-  const g = list[Math.min(at, list.length - 1)];
-  const s = Math.min(sub, g.parts.length - 1);
+  // Use ids rather than offsets: a refreshed host view can change which
+  // steps an earlier level needs without moving the current level.
+  const exact = list.findIndex(
+    (x) => x.level === cursor?.level && x.step === cursor.step,
+  );
+  const at =
+    exact >= 0
+      ? exact
+      : Math.max(
+          0,
+          list.findIndex((x) => x.level === cursor?.level),
+        );
+  const g = list[at];
+  const s =
+    exact < 0
+      ? 0
+      : Math.max(
+          0,
+          g.parts.findIndex((p) => p.id === cursor?.part),
+        );
   const part = g.parts[s];
   const lastPart = s === g.parts.length - 1;
   const appEnd = g.n === g.of - 1 && lastPart;
-  const go = (n: number, toSub = 0) => {
-    setAt(n);
-    setSub(toSub);
-    setRefusal("");
+  const move = (n: number, toSub: number, clearRefusal = false) => {
+    const { level, step, parts } = list[n];
+    setState((x) => ({
+      ...x,
+      cursor: { level, step, part: parts[toSub].id },
+      refusal: clearRefusal ? "" : x.refusal,
+    }));
   };
+  const go = (n: number, toSub = 0) => move(n, toSub, true);
+  const setSub = (i: number) => move(at, i);
   const pick = (l: MsLevel) => go(list.findIndex((x) => x.level === l));
   const nextApp = order.find((l) => l !== g.level && !isSaved(l));
   /** Opens the sub-item of the first field with an error, the current
@@ -1365,26 +1430,36 @@ function Walk({
           ),
         );
     if (needsList && !validLabel(org.trim())) e.org = txt.errOrg;
-    setErrors(e);
+    setErrors(() => e);
     if (Object.keys(e).length) return reveal(e);
-    // A retry after the list refused finds the section saved already.
-    if (!isSaved(l)) {
-      const result = await onSave(section, l, {
-        client_id: value,
-        tenant_id: owner,
-      });
-      if (result === false) return;
-      if (result !== "saved") return setRefusal(result);
-      setSaved((x) => [...x, l]);
-    }
-    if (needsList) {
-      const listedNow = await onTenant(owner.toLowerCase(), org.trim());
-      if (listedNow !== "saved") return setRefusal(txt.notListed(listedNow));
-    }
-    if (nextApp) pick(nextApp);
-    else onDone();
+    await duringSave(async () => {
+      // A retry after the list refused finds the section saved already.
+      if (!isSaved(l)) {
+        const result = await onSave(section, l, {
+          client_id: value,
+          tenant_id: owner,
+        });
+        if (result === false) return;
+        if (result !== "saved") return setRefusal(result);
+        setState((x) => ({ ...x, saved: [...x.saved, l] }));
+      }
+      if (needsList) {
+        const listedNow = await onTenant(owner.toLowerCase(), org.trim());
+        if (listedNow.kind === "uncertain")
+          return setRefusal(txt.listUncertain);
+        if (listedNow.kind !== "changed")
+          return setRefusal(
+            txt.notListed(
+              appRefusal(listedNow.kind === "login" ? "login" : listedNow.code),
+            ),
+          );
+      }
+      if (nextApp) pick(nextApp);
+      else onDone();
+    });
   };
   const next = () => {
+    if (saving || (appEnd && locked)) return;
     const e = part.check?.() ?? {};
     if (Object.keys(e).length) return setErrors((x) => ({ ...x, ...e }));
     appEnd ? void save() : lastPart ? go(at + 1) : setSub(s + 1);
@@ -1430,6 +1505,7 @@ function Walk({
             counts={counts.map((c) => (narrow ? `${c}` : txt.items(c)))}
             name={(l) => appName(ctx, l)}
             onPick={pick}
+            saving={saving}
           />
           {skipped.length > 0 && (
             <p className="ml-skipped" data-testid="ml-skipped">
@@ -1494,6 +1570,7 @@ function Walk({
           className="ml-panel"
           data-testid="ml-panel"
           data-part={`${g.step}.${g.level}.${part.id}`}
+          disabled={saving}
           aria-label={part.name}
         >
           {part.body}
@@ -1541,7 +1618,7 @@ function Walk({
           data-testid={appEnd ? "ml-save" : "ml-next"}
           size="page"
           variant="primary"
-          isDisabled={saving}
+          isDisabled={saving || (appEnd && locked)}
           onPress={next}
         >
           {nextLabel}
@@ -1737,7 +1814,12 @@ function Start({
         <span className="si-grow" />
         {left ? (
           <>
-            <ControlButton size="row" variant="secondary" onPress={onClose}>
+            <ControlButton
+              data-testid="ml-close"
+              size="row"
+              variant="secondary"
+              onPress={onClose}
+            >
               {txt.cancel}
             </ControlButton>
             <ControlButton
@@ -1777,6 +1859,7 @@ const missingLevels = (apps: IntegrationApp[], kind: MsKind) =>
  * interruption loses nothing that was saved. The dialog stays open while
  * the broker answers, so a refusal keeps what was typed. */
 export function MicrosoftLevelsDialog({
+  open = true,
   apps,
   tenants,
   locked,
@@ -1787,6 +1870,7 @@ export function MicrosoftLevelsDialog({
   onRemove,
   onClose,
 }: {
+  open?: boolean;
   /** Root's sections, as the broker lists them. */
   apps: IntegrationApp[];
   /** Root's allowed organisations, as the broker lists them. */
@@ -1810,8 +1894,20 @@ export function MicrosoftLevelsDialog({
   );
   const [convert, setConvert] = useState(true);
   const [order, setOrder] = useState<MsLevel[] | null>(null);
-  const [run, setRun] = useState(0);
+  const [walk, setWalk] = useState(initialWalk);
   const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
+  const duringSave = async (work: () => Promise<void>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSaving(true);
+    try {
+      await work();
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  };
   // Typed client ids, each kind its own: they are different applications.
   const [clients, setClients] = useState<
     Record<MsKind, Partial<Record<MsLevel, string>>>
@@ -1833,9 +1929,7 @@ export function MicrosoftLevelsDialog({
     shared: missingLevels(apps, "shared"),
   }));
   const save = async (section: AnySection, l: MsLevel, fields: AppFields) => {
-    setSaving(true);
     const result = await onSave(section, fields);
-    setSaving(false);
     if (result.kind === "changed") {
       setJustSaved((j) => [...j, l]);
       return "saved" as const;
@@ -1845,21 +1939,13 @@ export function MicrosoftLevelsDialog({
     onClose();
     return false as const;
   };
-  const list = async (tenant: string, label: string) => {
-    setSaving(true);
-    const result = await onTenantSet(tenant, label);
-    setSaving(false);
-    if (result.kind === "changed") return "saved" as const;
-    if (result.kind === "refused") return appRefusal(result.code);
-    // The section is saved; the walk stays so the list can be tried again.
-    return result.kind === "login" ? appRefusal("login") : txt.listUncertain;
-  };
   return (
     <ModalOverlay
       className="ah-overlay"
-      isOpen
+      isOpen={open}
       isDismissable={false}
-      onOpenChange={(open) => !open && onClose()}
+      isKeyboardDismissDisabled={saving}
+      onOpenChange={(next) => !next && !inFlight.current && onClose()}
     >
       <Modal className="ah-modal si-modal ml-modal">
         <Dialog
@@ -1872,7 +1958,10 @@ export function MicrosoftLevelsDialog({
           <Heading slot="title">{txt.title}</Heading>
           {order ? (
             <Walk
-              key={run}
+              state={walk}
+              setState={setWalk}
+              duringSave={duringSave}
+              locked={locked}
               kind={kind}
               convert={convert}
               order={order}
@@ -1880,7 +1969,7 @@ export function MicrosoftLevelsDialog({
               tenants={tenants}
               saving={saving}
               onSave={save}
-              onTenant={list}
+              onTenant={onTenantSet}
               onStart={() => {
                 setJustSaved([]);
                 setOrder(null);
@@ -1913,7 +2002,7 @@ export function MicrosoftLevelsDialog({
               onBegin={(o) => {
                 setJustSaved([]);
                 setOrder(o);
-                setRun((r) => r + 1);
+                setWalk(initialWalk);
               }}
               onRemove={onRemove}
               onClose={onClose}

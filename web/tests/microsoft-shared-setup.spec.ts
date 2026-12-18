@@ -128,6 +128,16 @@ test("@m365-shared @a11y an administrator creates the shared applications in the
   // The application's name carries what was typed.
   await expect(panel).toHaveAttribute("data-part", "register.full.name");
   await expect(panel).toContainText(label);
+  await next.click();
+  await expect(panel).toHaveAttribute("data-part", "register.full.accounts");
+  await next.click();
+  await expect(panel).toHaveAttribute("data-part", "register.full.tenants");
+  await expect(dialog.getByTestId("ml-nocap")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await axe(page, "[data-testid=ml-dialog]");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await next.click();
+  await expect(panel).toHaveAttribute("data-part", "register.full.redirect");
   expect(await walkToSave(dialog)).toEqual([
     "register",
     "public",
@@ -257,6 +267,9 @@ test("@m365-shared @a11y converting the own organisation's applications saves th
   await next.click();
   await expect(panel).toHaveAttribute("data-part", "convert.full.accounts");
   await next.click();
+  await expect(panel).toHaveAttribute("data-part", "convert.full.tenants");
+  await expect(dialog.getByTestId("ml-nocap")).toBeVisible();
+  await next.click();
   await expect(panel).toHaveAttribute("data-part", "convert.full.publisher");
   await dialog.getByTestId("ml-field-org").fill(label);
   await spacing(
@@ -275,6 +288,12 @@ test("@m365-shared @a11y converting the own organisation's applications saves th
     "full",
   );
   expect(clientOf(await listed(page), "microsoft_shared")).toBe(ownFull);
+  await dialog.getByTestId("ml-close").click();
+  await expect(dialog).toHaveCount(0);
+  await row.getByTestId("si-setup-microsoft").click();
+  await expect(panel).toHaveAttribute("data-part", "save.full.ids");
+  await expect(dialog.getByTestId("ml-refusal")).toBeVisible();
+  expect(sent).toHaveLength(2);
   // Room on the list: Save adds the own organisation without writing the
   // application again.
   await fixture(page, "untenant=0a1b2c3d-0000-4000-8000-000000000031");
@@ -341,12 +360,18 @@ test("@m365-shared choosing to create new applications walks the full creation, 
   // The list names the own organisation, so its name is shown, not asked.
   await expect(dialog.getByTestId("ml-org-known")).toHaveText(label);
   await expect(dialog.getByTestId("ml-field-org")).toHaveCount(0);
-  expect(await walkToSave(dialog)).toEqual([
-    "register",
-    "public",
-    "permissions",
-    "consent",
-  ]);
+  const step = dialog.getByTestId("ml-stepname");
+  while ((await step.getAttribute("data-step")) !== "permissions")
+    await next.click();
+  await next.click();
+  const panel = dialog.getByTestId("ml-panel");
+  await expect(panel).toHaveAttribute("data-part", "permissions.full.add");
+  await dialog.getByTestId("ml-close").click();
+  await expect(dialog).toHaveCount(0);
+  await row.getByTestId("si-setup-microsoft").click();
+  await expect(dialog).toHaveAttribute("data-kind", "shared");
+  await expect(panel).toHaveAttribute("data-part", "permissions.full.add");
+  expect(await walkToSave(dialog)).toEqual(["permissions", "consent"]);
   // The own organisation's application is another application.
   const save = dialog.getByRole("button").and(dialog.getByTestId("ml-save"));
   await save.click();
@@ -357,4 +382,49 @@ test("@m365-shared choosing to create new applications walks the full creation, 
     "aria-invalid",
     "true",
   );
+});
+
+test("refreshes a lost app reply before resuming, without sending the write again", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/settings/server-integrations");
+  const row = page.getByTestId("si-row-microsoft");
+  const open = row.getByTestId("si-setup-microsoft");
+  const dialog = page.getByTestId("ml-dialog");
+  const sent = writes(page);
+  const client = "6d1c0b2e-8f47-4a39-b5e2-7c9a0d3f1e84";
+  await page.route(
+    "**/api/v1/server/integrations/set",
+    async (route) => {
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      await route.abort("failed");
+    },
+    { times: 1 },
+  );
+  await open.click();
+  for (const l of ["nosend", "drafts"])
+    await dialog.getByTestId(`ml-pick-${l}`).click();
+  await dialog.getByTestId("ml-begin").click();
+  await dialog.getByTestId("ml-have-app").click();
+  await dialog.getByTestId("ml-field-client-read").fill(client);
+  await dialog.getByTestId("ml-next").click();
+  await dialog.getByTestId("ml-save").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toHaveCount(0);
+  expect(clientOf(await listed(page), "microsoft_read")).toBe(client);
+  await row.getByTestId("si-refresh-microsoft").click();
+  await open.click();
+  await expect(dialog.getByTestId("ml-panel")).toHaveAttribute(
+    "data-part",
+    "consent.read.tenant",
+  );
+  await expect(dialog.getByTestId("ml-rail-read")).toHaveAttribute(
+    "data-done",
+    "true",
+  );
+  await dialog.getByTestId("ml-save").click();
+  await expect(dialog).toHaveAttribute("data-page", "start");
+  expect(sent.map((w) => w.body.provider)).toEqual(["microsoft_read"]);
 });

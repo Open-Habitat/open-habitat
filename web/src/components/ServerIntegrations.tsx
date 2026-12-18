@@ -1074,6 +1074,13 @@ export function ServerIntegrations({
   searchRows?: ReactNode;
 }) {
   const [open, setOpen] = useState<Open>();
+  // Start from the current host view on first open, then keep the guide's
+  // draft for the lifetime of this Integrations page, not the modal overlay.
+  const [levelsStarted, setLevelsStarted] = useState(false);
+  const openLevels = () => {
+    setLevelsStarted(true);
+    setOpen({ kind: "levels" });
+  };
   const [tables, setTables] = useState<TableProvider[]>([]);
   const toggleTable = (p: TableProvider) =>
     setTables((t) => (t.includes(p) ? t.filter((x) => x !== p) : [...t, p]));
@@ -1272,7 +1279,7 @@ export function ServerIntegrations({
                           onOrganisations={() =>
                             setOpen({ kind: "organisations" })
                           }
-                          onLevels={() => setOpen({ kind: "levels" })}
+                          onLevels={openLevels}
                         />
                       ) : (
                         <ControlButton
@@ -1280,7 +1287,7 @@ export function ServerIntegrations({
                           size="row"
                           variant="secondary"
                           isDisabled={locked}
-                          onPress={() => setOpen({ kind: "levels" })}
+                          onPress={openLevels}
                         >
                           {levelsTxt.createApps}
                         </ControlButton>
@@ -1525,8 +1532,9 @@ export function ServerIntegrations({
           {searchRows}
         </PeopleList>
       </SectionCard>
-      {open?.kind === "levels" && (
+      {levelsStarted && (
         <MicrosoftLevelsDialog
+          open={open?.kind === "levels"}
           apps={apps.apps}
           tenants={apps.tenants}
           locked={locked}

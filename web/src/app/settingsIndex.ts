@@ -851,10 +851,10 @@ export const settingsSections = [
   },
   {
     id: "palvelinintegraatiot",
-    label: "Palvelinintegraatiot",
+    label: "Integraatiot",
     icon: "plug",
     admin: true,
-    kw: ["oauth", "server integrations", "sovellukset"],
+    kw: ["oauth", "palvelinintegraatiot", "server integrations", "sovellukset"],
     rows: [
       ...(
         [

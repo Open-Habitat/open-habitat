@@ -297,6 +297,152 @@ it("asks the tenant in the first application when nothing is set, and keeps a re
   ).toBe(tenant);
 });
 
+const openLevels = () =>
+  fireEvent.click(screen.getByTestId("si-setup-microsoft"));
+const press = (id: string) => fireEvent.click(d().getByTestId(`ml-${id}`));
+const pickKind = (kind: "own" | "shared") =>
+  fireEvent.click(
+    within(d().getByTestId("ml-kind")).getByTestId(`segment-${kind}`),
+  );
+const onlyRead = () => {
+  for (const l of ["full", "nosend", "drafts"]) {
+    const pick = d().queryByTestId(`ml-pick-${l}`);
+    if (pick) fireEvent.click(within(pick).getByRole("checkbox"));
+  }
+};
+const reopen = async () => {
+  press("close");
+  await waitFor(() => expect(screen.queryByTestId("ml-dialog")).toBeNull());
+  openLevels();
+};
+
+it("resumes an own-only draft even when the first opening defaults to shared", async () => {
+  const { calls } = setup({
+    ...none,
+    apps: [section("microsoft_shared", fullID, { usable: false })],
+  });
+  openLevels();
+  expect(dialog().dataset.kind).toBe("shared");
+  pickKind("own");
+  onlyRead();
+  press("begin");
+  press("have-app");
+  type("ml-field-client-read", readID);
+  press("next");
+  type("ml-field-tenant", tenant);
+  await reopen();
+  expect(dialog().dataset.kind).toBe("own");
+  expect(d().getByTestId("ml-panel").dataset.part).toBe("consent.read.tenant");
+  expect((d().getByTestId("ml-field-tenant") as HTMLInputElement).value).toBe(
+    tenant,
+  );
+  expect(
+    within(d().getByTestId("ml-rail")).getAllByRole("listitem"),
+  ).toHaveLength(1);
+  expect(calls.onSave).not.toHaveBeenCalled();
+  press("save");
+  await waitFor(() => expect(dialog().dataset.page).toBe("start"));
+  await reopen();
+  expect(dialog().dataset.page).toBe("start");
+  expect(calls.onSave).toHaveBeenCalledExactlyOnceWith("microsoft_read", {
+    client_id: readID,
+    tenant_id: tenant,
+  });
+});
+
+it("resumes a new shared app instead of converting or switching to the own kind", async () => {
+  const { calls } = setup(two, undefined, {
+    onTenantSet: vi.fn(
+      async (): Promise<AppChange> => ({ kind: "changed", view: two }),
+    ),
+  });
+  openLevels();
+  expect(dialog().dataset.kind).toBe("own");
+  pickKind("shared");
+  onlyRead();
+  const create = () =>
+    within(d().getByTestId("ml-convert")).getAllByRole<HTMLInputElement>(
+      "radio",
+    )[1];
+  fireEvent.click(create());
+  await reopen();
+  expect(create().checked).toBe(true);
+  press("begin");
+  press("next");
+  type("ml-field-org", "Example Org");
+  await reopen();
+  expect(dialog().dataset.kind).toBe("shared");
+  expect(d().getByTestId("ml-panel").dataset.part).toBe(
+    "register.read.publisher",
+  );
+  expect((d().getByTestId("ml-field-org") as HTMLInputElement).value).toBe(
+    "Example Org",
+  );
+  press("back");
+  press("have-app");
+  type("ml-field-client-read", draftsID);
+  await reopen();
+  expect(
+    (d().getByTestId("ml-field-client-read") as HTMLInputElement).value,
+  ).toBe(draftsID);
+  expect(calls.onSave).not.toHaveBeenCalled();
+  press("next");
+  press("save");
+  await waitFor(() => expect(dialog().dataset.page).toBe("start"));
+  expect(calls.onSave).toHaveBeenCalledExactlyOnceWith(
+    "microsoft_shared_read",
+    {
+      client_id: draftsID,
+      tenant_id: tenant,
+    },
+  );
+});
+
+it.each(["refused", "uncertain"] as const)(
+  "keeps a converted app saved across a %s list write and reopening",
+  async (kind) => {
+    const onTenantSet = vi
+      .fn<
+        NonNullable<Parameters<typeof ServerIntegrations>[0]["onTenantSet"]>
+      >()
+      .mockResolvedValueOnce(
+        kind === "refused" ? { kind, code: "tenant_limit" } : { kind },
+      )
+      .mockResolvedValueOnce({ kind: "changed", view: two });
+    const { calls } = setup(two, undefined, { onTenantSet });
+    openLevels();
+    pickKind("shared");
+    onlyRead();
+    press("begin");
+    for (let i = 0; i < 3; i++) press("next");
+    expect(d().getByTestId("ml-panel").dataset.part).toBe(
+      "convert.read.publisher",
+    );
+    type("ml-field-org", "Example Org");
+    press("next");
+    press("next");
+    press("save");
+    await waitFor(() => expect(d().getByTestId("ml-refusal")).toBeTruthy());
+    await reopen();
+    expect(d().getByTestId("ml-panel").dataset.part).toBe("save.read.ids");
+    expect(d().getByTestId("ml-rail-read").dataset.done).toBe("true");
+    expect(d().getByTestId("ml-refusal")).toBeTruthy();
+    expect(onTenantSet).toHaveBeenCalledExactlyOnceWith(tenant, "Example Org");
+    if (kind === "refused") {
+      press("save");
+      await waitFor(() => expect(dialog().dataset.page).toBe("start"));
+      expect(onTenantSet).toHaveBeenCalledTimes(2);
+    }
+    expect(calls.onSave).toHaveBeenCalledExactlyOnceWith(
+      "microsoft_shared_read",
+      {
+        client_id: readID,
+        tenant_id: tenant,
+      },
+    );
+  },
+);
+
 it("removes one level's credentials from the start page as a level, not the provider", () => {
   const { calls } = setup(two);
   fireEvent.click(screen.getByTestId("si-setup-microsoft"));

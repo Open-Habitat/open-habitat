@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import paths from "../../../internal/uiroutes/settings.json";
+import { explainModeText } from "../text/explainMode";
+import { serverSettingsText } from "../text/serverSettings";
 import { highlight, searchSettings, settingsSections } from "./settingsIndex";
 
 const first = (query: string, admin = false) =>
@@ -145,6 +147,27 @@ describe("settings search", () => {
       expect.objectContaining({ row: "reply-display-hint" }),
     );
   });
+
+  it.each(["fi", "en-US", "en-GB"] as const)(
+    "uses the server tab name for Integrations in search and Explain in %s, keeping legacy queries",
+    (language) => {
+      const tab = serverSettingsText[language].integrations;
+      expect(explainModeText[language].cards.M18.name).toBe(tab);
+      for (const query of [
+        tab,
+        "palvelinintegraatiot",
+        "server integrations",
+      ]) {
+        expect(searchSettings(query, { admin: true, language })).toContainEqual(
+          expect.objectContaining({
+            kind: "section",
+            section: "palvelinintegraatiot",
+            label: tab,
+          }),
+        );
+      }
+    },
+  );
 
   it("marks what the query matched in the original text", () => {
     expect(highlight("Sanelu ääni", "aani")).toEqual([

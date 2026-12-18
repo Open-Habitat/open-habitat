@@ -2256,7 +2256,7 @@ const fi = {
       lead: "Voit kytkeä yhden paketin aluetta kohden. Jos haluat vaihtaa pakettia samalla alueella, poista ensin nykyinen avain.",
     },
     M18: {
-      name: "Palvelinintegraatiot",
+      name: "Integraatiot",
       lead: "Mitkä palvelut ovat käyttäjien käytettävissä tällä palvelimella.",
     },
     M19: {
@@ -5151,7 +5151,7 @@ export const explainModeText = catalog(
         lead: "You can connect one plan per region. To switch plans in the same region, remove the current key first.",
       },
       M18: {
-        name: "Server integrations",
+        name: "Integrations",
         lead: "Which services people can use on this server.",
       },
       M19: {

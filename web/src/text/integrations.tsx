@@ -304,7 +304,7 @@ const fi = {
   dropboxIdentityPending:
     "Habitat ei vielä pystynyt tunnistamaan aiemmin yhdistettyä Dropbox-tiliä. Kokeile Tarkista-painiketta. Jos kirjautuminen on vanhentunut, poista yhteys, valitse tiedostojen säilytys ja yhdistä tili uudelleen.",
   appCredentialsMissing: (name: string) =>
-    `Palvelimen ${name}-sovellusasetukset puuttuvat tai eivät enää kelpaa, joten agentit eivät nyt pääse tähän tiliin eikä synkronointi etene. Kirjautumisesi on tallessa. Pyydä palvelimen ylläpitäjää asettamaan tunnukset (Asetukset › Palvelimen ylläpito › Palvelinintegraatiot); sen jälkeen tili jatkaa.`,
+    `Palvelimen ${name}-sovellusasetukset puuttuvat tai eivät enää kelpaa, joten agentit eivät nyt pääse tähän tiliin eikä synkronointi etene. Kirjautumisesi on tallessa. Pyydä palvelimen ylläpitäjää asettamaan tunnukset (Asetukset › Palvelimen ylläpito › Integraatiot); sen jälkeen tili jatkaa.`,
   toolMissing: (name: string) =>
     `${name} ei ole käytettävissä tällä palvelimella, koska työkalu puuttuu. Kirjautumisesi on tallessa; tili jatkaa, kun ylläpitäjä on korjannut asennuksen.`,
   stopSync: "Keskeytä synkronointi",
@@ -565,7 +565,7 @@ const fi = {
   notOffered: (site: string) => `${site} ei tarjoa tätä tasoa.`,
   level: "Taso",
   levelNeedsApp: (name: string) =>
-    `Ei käytössä tällä palvelimella. Taso vaatii palvelimelle oman ${name}-sovelluksen, jonka palvelimen ylläpitäjä lisää (Asetukset › Palvelimen ylläpito › Palvelinintegraatiot).`,
+    `Ei käytössä tällä palvelimella. Taso vaatii palvelimelle oman ${name}-sovelluksen, jonka palvelimen ylläpitäjä lisää (Asetukset › Palvelimen ylläpito › Integraatiot).`,
   signInAgainAt: (gen: string) =>
     `Kirjaudut uudelleen ${gen} sivulla. Uusi kirjautuminen korvaa vanhan.`,
   dropboxRevokes:
@@ -997,7 +997,7 @@ export const integrationsText = catalog(
     dropboxIdentityPending:
       "Habitat could not identify this existing Dropbox account yet. Try Check again. If the sign-in has expired, remove the connection, choose to keep its files, and connect the account again.",
     appCredentialsMissing: (name) =>
-      `The server's ${name} app settings are missing or no longer valid, so agents cannot reach this account now and synchronization does not proceed. Your sign-in is kept. Ask the server's administrator to set the credentials (Settings › Server administration › Server integrations); after that the account continues.`,
+      `The server's ${name} app settings are missing or no longer valid, so agents cannot reach this account now and synchronization does not proceed. Your sign-in is kept. Ask the server's administrator to set the credentials (Settings › Server administration › Integrations); after that the account continues.`,
     toolMissing: (name) =>
       `${name} is not available on this server because the tool is missing. Your sign-in is kept; the account continues once the administrator has fixed the installation.`,
     stopSync: "Stop synchronization",
@@ -1252,7 +1252,7 @@ export const integrationsText = catalog(
     notOffered: (site) => `${site} does not offer this level.`,
     level: "Level",
     levelNeedsApp: (name) =>
-      `Not in use on this server. The level needs the server's own ${name} app, which the server's administrator adds (Settings › Server administration › Server integrations).`,
+      `Not in use on this server. The level needs the server's own ${name} app, which the server's administrator adds (Settings › Server administration › Integrations).`,
     signInAgainAt: (gen) =>
       `You sign in again on the ${gen} page. The new sign-in replaces the old one.`,
     dropboxRevokes:
