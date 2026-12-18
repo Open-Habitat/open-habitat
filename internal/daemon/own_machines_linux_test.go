@@ -12,10 +12,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/godbus/dbus/v5"
 	"github.com/open-habitat/open-habitat/internal/daemon/tailnetfake"
 	"github.com/open-habitat/open-habitat/internal/testpython"
 	"github.com/open-habitat/open-habitat/internal/transport"
@@ -205,22 +207,35 @@ WantedBy=default.target
 
 func TestOwnMachinesManagedUnitReadback(t *testing.T) {
 	env := ownMachineEnv{home: "/home/agent", runtimeDir: "/run/user/1000", tailscaled: "/opt/bin/tailscaled"}
-	const path = "/home/agent/.config/systemd/user/habitat-tailscale.service"
-	const command = "ExecStart={ path=/opt/bin/tailscaled ; argv[]=/opt/bin/tailscaled --tun=userspace-networking --socket=/run/user/1000/habitat-tailscale/ts.sock --statedir=/home/agent/.local/state/habitat-tailscale --port=0 --config=/home/agent/.config/habitat-tailscale/tailscaled.json"
+	const generic = "/home/agent/.config/systemd/user/service.d/10-policy.conf"
+	legacy := []string{"/opt/bin/tailscaled", "--tun=userspace-networking", "--socket=/run/user/1000/habitat-tailscale/ts.sock", "--statedir=/home/agent/.local/state/habitat-tailscale", "--port=0", "--config=/home/agent/.config/habitat-tailscale/tailscaled.json"}
+	current := append(slices.Clone(legacy), "--no-logs-no-support")
+	merged := append(slices.Clone(current[:5]), current[5]+" "+current[6])
 	for _, tc := range []struct {
-		name, fragment, drops, exec string
-		allowLegacy, want           bool
+		name, drop        string
+		args, flags       []string
+		allowLegacy, want bool
 	}{
-		{"current", path, "", command + " --no-logs-no-support", false, true},
-		{"legacy with service-wide default", path, "/home/agent/.config/systemd/user/service.d/10-policy.conf", command, true, true},
-		{"legacy after reload", path, "", command, false, false},
-		{"shadowed", "/etc/systemd/user/habitat-tailscale.service", "", command, true, false},
-		{"specific override", path, "/home/agent/.config/systemd/user/habitat-tailscale.service.d/override.conf", command, true, false},
-		{"altered command", path, "/etc/systemd/user/service.d/10-policy.conf", command + " --verbose=2", true, false},
+		{"current", "", current, nil, false, true},
+		{"legacy with service-wide default", generic, legacy, nil, true, true},
+		{"legacy after reload", "", legacy, nil, false, false},
+		{"specific override", "/home/agent/.config/systemd/user/habitat-tailscale.service.d/override.conf", current, nil, false, false},
+		{"merged arguments", generic, merged, nil, false, false},
+		{"literal semicolon", generic, append(slices.Clone(current), " ; ", "--verbose=2"), nil, false, false},
+		{"execution modifier", generic, current, []string{"ignore-failure"}, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			out := tc.exec + " ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }\nFragmentPath=" + tc.fragment + "\nDropInPaths=" + tc.drops + "\n"
-			if got := env.matchesManagedUnit(out, path, tc.allowLegacy); got != tc.want {
+			// ExecStartEx wire shape after godbus decodes the D-Bus variant.
+			wire := [][]any{{legacy[0], tc.args, tc.flags, uint64(0), uint64(0), uint64(0), uint64(0), uint32(0), int32(0), int32(0)}}
+			var commands []systemdExecStart
+			if err := dbus.Store([]any{wire}, &commands); err != nil {
+				t.Fatal(err)
+			}
+			var drops []string
+			if tc.drop != "" {
+				drops = append(drops, tc.drop)
+			}
+			if got := env.matchesManagedCommand(drops, commands, tc.allowLegacy); got != tc.want {
 				t.Fatalf("manager readback matched = %v, want %v", got, tc.want)
 			}
 		})

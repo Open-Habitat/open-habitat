@@ -21,12 +21,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/godbus/dbus/v5"
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
@@ -139,12 +141,7 @@ func newOwnMachineEnv(cfg transport.Config) ownMachineEnv {
 		defer cancel()
 		return systemctl(run, args...).Run()
 	}
-	env.managedUnit = func(ctx context.Context, path string, allowLegacy bool) (bool, error) {
-		run, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		out, err := systemctl(run, "show", "--all", "-p", "FragmentPath", "-p", "DropInPaths", "-p", "ExecStart", tailnetUnit).Output()
-		return err == nil && env.matchesManagedUnit(string(out), path, allowLegacy), err
-	}
+	env.managedUnit = env.readManagedUnit
 	env.managerReady = func() bool {
 		if _, err := os.Stat(filepath.Join("/var/lib/systemd/linger", cfg.Username)); err != nil {
 			return false
@@ -195,32 +192,82 @@ func tailscaledArgs(socket, state, config string) []string {
 	return []string{"--tun=userspace-networking", "--socket=" + socket, "--statedir=" + state, "--port=0", "--config=" + config, tailnetNoLogs}
 }
 
-// matchesManagedUnit permits service-wide defaults (such as an account-wide
-// umask), but not unit-specific overrides or a different effective command.
-func (e ownMachineEnv) matchesManagedUnit(out, path string, allowLegacy bool) bool {
-	props := make(map[string]string, 3)
-	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
-		key, value, ok := strings.Cut(line, "=")
-		if _, duplicate := props[key]; !ok || duplicate {
-			return false
+// systemdExecStart is one entry in systemd's ExecStartEx D-Bus property.
+// Read argv and execution modifiers separately, not systemctl's display text.
+type systemdExecStart struct {
+	Path                      string
+	Args, Flags               []string
+	Started, StartedMonotonic uint64
+	Exited, ExitedMonotonic   uint64
+	PID                       uint32
+	Code, Status              int32
+}
+
+func (e ownMachineEnv) readManagedUnit(ctx context.Context, path string, allowLegacy bool) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	sock, err := (&net.Dialer{}).DialContext(ctx, "unix", filepath.Join(e.runtimeDir, "bus"))
+	if err != nil {
+		return false, err
+	}
+	defer sock.Close()
+	bus, err := dbus.NewConn(sock, dbus.WithContext(ctx))
+	if err != nil {
+		return false, err
+	}
+	defer bus.Close()
+	if err := bus.Auth(nil); err != nil {
+		return false, err
+	}
+	if err := bus.Hello(); err != nil {
+		return false, err
+	}
+	const service = "org.freedesktop.systemd1"
+	mgr := bus.Object(service, "/org/freedesktop/systemd1")
+	// RefUnit holds even an inactive unit loaded until this connection closes.
+	if err := mgr.CallWithContext(ctx, service+".Manager.RefUnit", 0, tailnetUnit).Err; err != nil {
+		return false, err
+	}
+	var object dbus.ObjectPath
+	if err := mgr.CallWithContext(ctx, service+".Manager.GetUnit", 0, tailnetUnit).Store(&object); err != nil {
+		return false, err
+	}
+	unit := bus.Object(service, object)
+	get := func(iface, property string, dest any) error {
+		var value dbus.Variant
+		if err := unit.CallWithContext(ctx, "org.freedesktop.DBus.Properties.Get", 0, service+iface, property).Store(&value); err != nil {
+			return err
 		}
-		props[key] = value
+		return dbus.Store([]any{value.Value()}, dest)
 	}
-	drops, ok := props["DropInPaths"]
-	if len(props) != 3 || !ok || props["FragmentPath"] != path {
-		return false
+	var fragment string
+	var drops []string
+	var commands []systemdExecStart
+	if err := get(".Unit", "FragmentPath", &fragment); err != nil || fragment != path {
+		return false, err
 	}
-	for _, drop := range strings.Fields(drops) {
+	if err := get(".Unit", "DropInPaths", &drops); err != nil {
+		return false, err
+	}
+	if err := get(".Service", "ExecStartEx", &commands); err != nil {
+		return false, err
+	}
+	return e.matchesManagedCommand(drops, commands, allowLegacy), nil
+}
+
+// Service-wide defaults (e.g. an account-wide umask) do not change who
+// manages the unit. Unit-specific overrides or an altered command do.
+func (e ownMachineEnv) matchesManagedCommand(drops []string, commands []systemdExecStart, allowLegacy bool) bool {
+	for _, drop := range drops {
 		if !filepath.IsAbs(drop) || filepath.Base(filepath.Dir(drop)) != "service.d" {
 			return false
 		}
 	}
-	args := tailscaledArgs(e.socket(), filepath.Join(e.home, tailnetStateRel), filepath.Join(e.home, tailnetConfigRel, tailnetConfigName))
-	cmd := props["ExecStart"]
-	matches := func(args []string) bool {
-		return strings.Count(cmd, "{ path=") == 1 && strings.HasPrefix(cmd, "{ path="+e.tailscaled+" ; argv[]="+e.tailscaled+" "+strings.Join(args, " ")+" ; ")
+	if len(commands) != 1 || commands[0].Path != e.tailscaled || len(commands[0].Flags) != 0 {
+		return false
 	}
-	return matches(args) || (allowLegacy && matches(args[:len(args)-1]))
+	args := append([]string{e.tailscaled}, tailscaledArgs(e.socket(), filepath.Join(e.home, tailnetStateRel), filepath.Join(e.home, tailnetConfigRel, tailnetConfigName))...)
+	return slices.Equal(commands[0].Args, args) || (allowLegacy && slices.Equal(commands[0].Args, args[:len(args)-1]))
 }
 
 // tailnetUnitText is the user unit. RuntimeDirectoryMode=0700 is what keeps
