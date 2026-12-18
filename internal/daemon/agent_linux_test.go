@@ -23,6 +23,10 @@ import (
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
+func fixtureAgentHandler(t *testing.T, cfg transport.Config, controller *ConversationController, pi *PiDevice, clones ...*CloneJobs) http.Handler {
+	return fixtureAgentHandlerAtFence(filepath.Join(t.TempDir(), "upgrade-closed"), cfg, controller, "test", "", pi, nil, clones...)
+}
+
 func TestAgentCurrentFencesAndDefaultDeny(t *testing.T) {
 	dir, err := os.MkdirTemp("/var/tmp", "oh-agent-")
 	if err != nil {
@@ -43,7 +47,8 @@ func TestAgentCurrentFencesAndDefaultDeny(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- transport.ServeAgent(ctx, ln, cfg, agentHandler(cfg, controller, "test", "", nil)) }()
+	handler := fixtureAgentHandler(t, cfg, controller, nil)
+	go func() { done <- transport.ServeAgent(ctx, ln, cfg, handler) }()
 	defer func() { cancel(); <-done }()
 	tr := &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) { return net.Dial("unix", path) }}
 	defer tr.CloseIdleConnections()
@@ -123,7 +128,7 @@ func TestAgentDistinctUIDs(t *testing.T) {
 		c := &ConversationController{sessions: map[string]*conversation{}}
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		if err := transport.ServeAgent(ctx, ln.(*net.UnixListener), cfg, agentHandler(cfg, c, "test", "", nil)); err != nil {
+		if err := transport.ServeAgent(ctx, ln.(*net.UnixListener), cfg, fixtureAgentHandler(t, cfg, c, nil)); err != nil {
 			t.Fatal(err)
 		}
 		return
@@ -227,7 +232,7 @@ func TestAgentDistinctUIDs(t *testing.T) {
 
 func TestAgentNoPeerDoesNotRead(t *testing.T) {
 	// Even the exact route is refused without a transport-installed capability.
-	h := agentHandler(transport.Config{Home: "/should-not-be-read"}, nil, "test", "", nil)
+	h := fixtureAgentHandler(t, transport.Config{Home: "/should-not-be-read"}, nil, nil)
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", AgentWorkspacesPath, nil)
 	r.Header.Set("X-UID", strconv.Itoa(os.Geteuid()))

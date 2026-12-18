@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -36,18 +37,18 @@ const AgentConversationPath = "/agent/v1/conversation"
 // FixtureAgentHandler attaches the ordinary agent routes to a synthetic
 // host's disposable own-UID listener.
 func (c *ConversationController) FixtureAgentHandler(cfg transport.Config) http.Handler {
-	return agentHandler(cfg, c, "fixture", "", nil)
+	return fixtureAgentHandlerAtFence(filepath.Join(cfg.Home, "upgrade-closed"), cfg, c, "fixture", "", nil, nil)
 }
 
-func agentHandler(cfg transport.Config, controller *ConversationController, version, commit string, pi *PiDevice, cloneSets ...*CloneJobs) http.Handler {
-	return agentHandlerWithIntegrations(cfg, controller, version, commit, pi, nil, cloneSets...)
-}
-
-func agentHandlerWithIntegrations(cfg transport.Config, controller *ConversationController, version, commit string, pi *PiDevice, catalog *integrations.Catalog, cloneSets ...*CloneJobs) http.Handler {
-	return agentHandlerWithLogins(cfg, controller, version, commit, pi, catalog, &claudeLogin{device: pi}, &googleLogin{device: pi}, nil, cloneSets...)
+func fixtureAgentHandlerAtFence(fencePath string, cfg transport.Config, controller *ConversationController, version, commit string, pi *PiDevice, catalog *integrations.Catalog, cloneSets ...*CloneJobs) http.Handler {
+	return agentHandlerAtFence(fencePath, cfg, controller, version, commit, pi, catalog, &claudeLogin{device: pi}, &googleLogin{device: pi}, nil, cloneSets...)
 }
 
 func agentHandlerWithLogins(cfg transport.Config, controller *ConversationController, version, commit string, pi *PiDevice, catalog *integrations.Catalog, claude *claudeLogin, google *googleLogin, speech *Speech, cloneSets ...*CloneJobs) http.Handler {
+	return agentHandlerAtFence(entryfence.AgentUpgradePath, cfg, controller, version, commit, pi, catalog, claude, google, speech, cloneSets...)
+}
+
+func agentHandlerAtFence(fencePath string, cfg transport.Config, controller *ConversationController, version, commit string, pi *PiDevice, catalog *integrations.Catalog, claude *claudeLogin, google *googleLogin, speech *Speech, cloneSets ...*CloneJobs) http.Handler {
 	var clones *CloneJobs
 	if len(cloneSets) > 0 {
 		clones = cloneSets[0]
@@ -77,7 +78,7 @@ func agentHandlerWithLogins(cfg transport.Config, controller *ConversationContro
 	attachments := attachmentsHandlerAt(cfg, transport.AgentPeer, AgentAttachmentsPath)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			if reason := entryfence.Reason(entryfence.AgentUpgradePath); reason != "" {
+			if reason := entryfence.Reason(fencePath); reason != "" {
 				diagnostic.New(os.Stderr, "daemon").Warn("agent_mutation", "outcome", "denied", "reason", reason)
 				snapshotError(w, http.StatusServiceUnavailable, "host_maintenance")
 				return

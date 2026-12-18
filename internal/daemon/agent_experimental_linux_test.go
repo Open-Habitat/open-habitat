@@ -29,7 +29,8 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	handler := agentHandler(cfg, nil, "test", "", nil)
+	fencePath := filepath.Join(t.TempDir(), "upgrade-closed")
+	handler := fixtureAgentHandlerAtFence(fencePath, cfg, nil, "test", "", nil, nil)
 	go func() { done <- transport.ServeAgent(ctx, ln, cfg, handler) }()
 	defer func() {
 		cancel()
@@ -133,6 +134,34 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 			t.Fatal(w.Body.String())
 		}
 	}
+	// Close an already-serving listener through each publication name. An
+	// otherwise valid mutation must not reach the preferences writer.
+	if err := os.WriteFile(fencePath+".next", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	const enable = `{"id":"multiplayer","enabled":true}`
+	assertClosed := func() {
+		t.Helper()
+		data := call("PUT", AgentExperimentalPath, enable, http.StatusServiceUnavailable)
+		if !strings.Contains(string(data), `"code":"host_maintenance"`) {
+			t.Fatalf("fenced mutation did not report maintenance: %s", data)
+		}
+		call("GET", AgentExperimentalPath, "", http.StatusOK)
+		stored, err := readPreferences(home)
+		if err != nil || stored.Experimental["multiplayer"] {
+			t.Fatalf("fenced mutation reached preferences: %+v %v", stored, err)
+		}
+	}
+	assertClosed()
+	if err := os.Rename(fencePath+".next", fencePath); err != nil {
+		t.Fatal(err)
+	}
+	assertClosed()
+	if err := os.Remove(fencePath); err != nil {
+		t.Fatal(err)
+	}
+	call("PUT", AgentExperimentalPath, enable, http.StatusOK)
+
 	// A forged identity header is not the transport-installed peer capability.
 	for _, method := range []string{"GET", "PUT"} {
 		req := httptest.NewRequest(method, AgentExperimentalPath, strings.NewReader(`{"id":"explain-mode","enabled":true}`))
@@ -163,7 +192,8 @@ func TestAgentListenerCannotAllowRiskyFeature(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- transport.ServeAgent(ctx, ln, cfg, agentHandler(cfg, nil, "test", "", nil)) }()
+	handler := fixtureAgentHandler(t, cfg, nil, nil)
+	go func() { done <- transport.ServeAgent(ctx, ln, cfg, handler) }()
 	defer func() {
 		cancel()
 		if err := <-done; err != nil {

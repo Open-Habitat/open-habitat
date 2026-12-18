@@ -46,7 +46,8 @@ func TestAgentConversationControls(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- transport.ServeAgent(ctx, ln, h.cfg, agentHandler(h.cfg, c, "test", "", nil)) }()
+	handler := fixtureAgentHandler(t, h.cfg, c, nil)
+	go func() { done <- transport.ServeAgent(ctx, ln, h.cfg, handler) }()
 	defer func() {
 		cancel()
 		if err := <-done; err != nil {

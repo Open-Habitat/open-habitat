@@ -75,7 +75,8 @@ func TestAgentAuxiliaryResources(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- transport.ServeAgent(ctx, ln, cfg, agentHandler(cfg, c, "test", "", nil)) }()
+	handler := fixtureAgentHandler(t, cfg, c, nil)
+	go func() { done <- transport.ServeAgent(ctx, ln, cfg, handler) }()
 	defer func() {
 		cancel()
 		if err := <-done; err != nil {

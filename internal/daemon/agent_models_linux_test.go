@@ -63,7 +63,8 @@ func TestAgentModelsNativeDefaults(t *testing.T) {
 	cfg := transport.Config{UID: os.Geteuid(), Home: home, Socket: filepath.Join(dir, "daemon.sock"), Provider: "github", Subject: "42"}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- transport.ServeAgent(ctx, ln, cfg, agentHandler(cfg, nil, "test", "", p)) }()
+	handler := fixtureAgentHandler(t, cfg, nil, p)
+	go func() { done <- transport.ServeAgent(ctx, ln, cfg, handler) }()
 	defer func() {
 		cancel()
 		if err := <-done; err != nil {
@@ -136,7 +137,7 @@ func TestAgentModelsNativeDefaults(t *testing.T) {
 }
 
 func TestAgentModelsNoPeerDoesNotRead(t *testing.T) {
-	h := agentHandler(transport.Config{Home: "/should-not-be-read"}, nil, "test", "", nil)
+	h := fixtureAgentHandler(t, transport.Config{Home: "/should-not-be-read"}, nil, nil)
 	for _, method := range []string{"GET", "POST"} {
 		req := httptest.NewRequest(method, AgentModelsPath, strings.NewReader(`{"model":"gpt-5.5"}`))
 		req.Header.Set("X-UID", "0")

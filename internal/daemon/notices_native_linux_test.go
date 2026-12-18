@@ -152,7 +152,9 @@ func TestNativePiNoticeOneToolCall(t *testing.T) {
 	defer ln.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go transport.ServeAgent(ctx, ln.(*net.UnixListener), cfg, agentHandler(cfg, c, "test", "test", nil))
+	// This container owns the fixed paths, so exercise the installed listener's
+	// wiring rather than the ordinary tests' fixture-local fence.
+	go transport.ServeAgent(ctx, ln.(*net.UnixListener), cfg, agentHandlerWithLogins(cfg, c, "test", "test", nil, nil, nil, nil, nil))
 	if ok, err := p.request("prompt", "jätä minulle muistutus tähän keskusteluun: "+text, 15*time.Second); err != nil || !ok {
 		t.Fatalf("prompt: %v %v", ok, err)
 	}

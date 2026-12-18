@@ -45,7 +45,7 @@ func TestAgentCredentialsAndIntegrationRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := transport.Config{UID: os.Geteuid(), Home: home, Socket: filepath.Join(dir, "daemon.sock"), Provider: "github", Subject: "42"}
-	h := agentHandlerWithIntegrations(cfg, nil, "test", "", p, catalog)
+	h := fixtureAgentHandlerAtFence(filepath.Join(t.TempDir(), "upgrade-closed"), cfg, nil, "test", "", p, catalog)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- transport.ServeAgent(ctx, ln, cfg, h) }()

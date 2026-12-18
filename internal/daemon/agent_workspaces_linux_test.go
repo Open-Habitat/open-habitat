@@ -36,9 +36,8 @@ func agentWorkspaceClient(t *testing.T, f *trashFixture, supplied ...*CloneJobs)
 		clones = supplied[0]
 	}
 	done := make(chan error, 1)
-	go func() {
-		done <- transport.ServeAgent(ctx, ln, f.cfg, agentHandler(f.cfg, f.c, "test", "", nil, clones))
-	}()
+	handler := fixtureAgentHandler(t, f.cfg, f.c, nil, clones)
+	go func() { done <- transport.ServeAgent(ctx, ln, f.cfg, handler) }()
 	tr := &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) { return net.Dial("unix", socket) }}
 	t.Cleanup(func() {
 		tr.CloseIdleConnections()
@@ -216,7 +215,7 @@ func TestAgentWorktreeFreshnessAndTypedForce(t *testing.T) {
 }
 
 func TestAgentWorkspaceRoutesWithoutPeer(t *testing.T) {
-	h := agentHandler(transport.Config{Home: "/must-not-read"}, nil, "test", "", nil)
+	h := fixtureAgentHandler(t, transport.Config{Home: "/must-not-read"}, nil, nil)
 	for _, path := range []string{AgentWorkspaceOperationsPath, AgentRepositoriesPath, AgentRepositoryPath, AgentCheckoutPath, AgentClonesPath} {
 		r := httptest.NewRequest("POST", path, strings.NewReader(`{"action":"trash_empty"}`))
 		r.Header.Set("X-UID", fmt.Sprint(os.Geteuid()))
