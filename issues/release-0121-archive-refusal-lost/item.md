@@ -1,14 +1,18 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Repeatable Chromium release gate observation
 source_ref: taskfleet:01ma1yb4dq5x6x0y7pamjbwkyx/archive-refusal-lost
 originating_run: 01ma1yb4dq5x6x0y7pamjbwkyx
 originating_run_kind: spinoff
+closed: 2026-12-18
+commits:
+- hash: 67e44c781
+  summary: Commit archive departure before dispatch
 ---
 
 # Archive refusal can disappear after leaving for the workspace
@@ -32,3 +36,9 @@ Forcing six workers onto two CPUs caused overall 60-second test timeouts, includ
 ### 2026-12-17T15:53:28Z · @agent
 
 The third full clean gate failed on this case alone; the lab suite, Go/contracts and packaging all passed. On that same controlled machine, the pinned Chromium rerun with the transport-only diagnostic change passed 6/6 in isolation. The original full-gate failure did not collect enough transport evidence to distinguish late transport from dropped feedback, so this is not classified as a test defect and no waiver was used. No release was cut.
+
+## Resolution
+
+### 2026-12-18T06:05:11Z · @issuectl
+
+Fixed in v0.1.21: the archive now commits the departure before dispatching the write. The focused case reproduced the old ordering and verified workspace-scoped refusal; the exact tagged tree passed the full clean gate on December 17, 2026.

@@ -1,14 +1,20 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Clean Chromium browser ordinary test run
 source_ref: taskfleet:01ma1yb4dq5x6x0y7pamjbwkyx/usage-settings-width-sweep
 originating_run: 01ma1yb4dq5x6x0y7pamjbwkyx
 originating_run_kind: spinoff
+closed: 2026-12-18
+commits:
+- hash: 1dc7fb9a0
+  summary: Opt in before measuring the Usage page
+- hash: f8071b2b5
+  summary: Preserve direct Usage links until eligibility is known (main only)
 ---
 
 # Settings width sweep sometimes cannot open Usage after synthetic sign-in
@@ -30,3 +36,9 @@ The code/test commit cherry-picks cleanly onto `81f088995` with no OIDC changes;
 ### 2026-12-17T14:45:20Z · @agent
 
 The held clean-gate machine reproduced the original width-sweep failure. Candidate 1dc7fb9a0226e90c3777999e656480ac2bce0615 takes only the test's explicit Usage opt-in and heading/body readiness, plus the independent operator-guide fixture fixes. The 503 recovery change remains on main for its next release; the candidate does not include that production change. A new complete gate will decide the candidate.
+
+## Resolution
+
+### 2026-12-18T06:05:12Z · @issuectl
+
+The reported width-sweep fixture defect was repaired in v0.1.21 by opting in and waiting for the Usage body before measuring. The exact tagged tree passed the full clean gate on December 17, 2026. The separately diagnosed preferences-503 navigation bug has a focused-verified fix on main in `f8071b2b5`; that product change is not in v0.1.21.

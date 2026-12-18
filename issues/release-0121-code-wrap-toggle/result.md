@@ -19,4 +19,6 @@ An earlier run of the last batch with the unscaled 30-second test timeout passed
 
 A diagnostic variant with an 80 ms pointer hold on the second click, 0–60 ms reply jitter and Chromium CPU throttled 2× passed 24/24 times. The four forced worker-placeholder probes used a 300 ms hold to deliver the response between pointer-down and pointer-up. The `OutputBox` and transcript reading-position unit checks passed all 23 tests.
 
-Leave the issue untriaged. Neither a product change nor a test workaround is justified by these runs. Run the clean gate on the integrated candidate; if this recurs, keep a trace and capture pointer-down/up/click target identity and the code rail and transcript positions around the second press. Do not retry the click or weaken the wrap/overflow assertions.
+The exact v0.1.21 tree (`5bcc30a2e`) passed the full clean gate on December 17, 2026, without a change for this symptom. The earlier wrap fix `755fec971` predates the failing build and addressed a different symptom: the control disappearing on the first press. Neither a new product change nor a test workaround is justified yet.
+
+Leave open for evidence on recurrence. Capture the second press's pointer-down/up/click targets and the code rail and transcript positions in a trace. Do not retry the click or weaken the wrap/overflow assertions.

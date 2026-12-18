@@ -1,8 +1,8 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Clean release Chromium observation
@@ -16,3 +16,7 @@ originating_run_kind: spinoff
 ## Description
 
 In the clean Chromium suite the second press of a reply code block's wrap control did not turn wrapping off. `web/tests/code-block-wrap.spec.ts:119`, desktop light, failed at line 108: the second code block's button stayed `aria-pressed=true` for five seconds after `toggle.click()`, where the assertion expects `false`. The preceding full gate did not report this failure. Identify whether the control swallowed a real click or the test's timing/pointer interaction differs from a person's. Keep the two-click state and overflow assertions.
+
+## Next step
+
+No implementation is ready. If this recurs, retain the trace and capture the second press's event targets and geometry (see [investigation](result.md)). The conductor's triage question is whether recurrence warrants adding targeted capture to the gate; the existing failure log cannot distinguish a lost product press from an automation interaction.
