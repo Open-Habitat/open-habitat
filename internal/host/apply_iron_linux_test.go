@@ -3,11 +3,15 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 // iron's state moves out of the gateway's with the site key records beside it,
@@ -90,6 +94,145 @@ func TestMigrateIronStateMovesAndSharesByGroup(t *testing.T) {
 	must(os.MkdirAll(filepath.Join(gw, "iron"), 0700))
 	if _, err = migrateIronState(gw, iron, os.Getuid(), os.Getuid(), os.Getgid()); !errors.Is(err, ErrRecovery) {
 		t.Fatalf("state in both places: %v", err)
+	}
+}
+
+func TestUpgradeIronMigrationOwnership(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("requires root with distinct gateway and iron UIDs; uses only synthetic state")
+	}
+	const (
+		gatewayUID = 42001
+		ironUID    = 42002
+		ironGID    = 42003
+		record     = "site-ai-key.json"
+		value      = `{"key":"synthetic-only"}`
+	)
+	for _, scenario := range []string{"fresh", "interrupted after copy", "already repaired", "foreign owner"} {
+		t.Run(scenario, func(t *testing.T) {
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			stat := func(path string) os.FileInfo {
+				t.Helper()
+				st, err := os.Lstat(path)
+				must(err)
+				return st
+			}
+			checkRecord := func(path string, uid, gid uint32, mode os.FileMode) os.FileInfo {
+				t.Helper()
+				st := stat(path)
+				raw := st.Sys().(*syscall.Stat_t)
+				if raw.Uid != uid || raw.Gid != gid || st.Mode() != mode || raw.Nlink != 1 {
+					t.Fatalf("record has uid:gid %d:%d, mode %v, links %d; want %d:%d, %v, one link", raw.Uid, raw.Gid, st.Mode(), raw.Nlink, uid, gid, mode)
+				}
+				b, err := os.ReadFile(path)
+				must(err)
+				if string(b) != value {
+					t.Fatal("record bytes changed")
+				}
+				return st
+			}
+
+			root := t.TempDir()
+			gw, iron := filepath.Join(root, "gw"), filepath.Join(root, "iron")
+			old := filepath.Join(gw, "iron")
+			source, published := filepath.Join(gw, record), filepath.Join(iron, record)
+			must(os.Mkdir(gw, 0700))
+			must(os.Chown(gw, gatewayUID, gatewayUID))
+			must(os.WriteFile(source, []byte(value), 0600))
+			must(os.Chown(source, gatewayUID, gatewayUID))
+			sourceBefore := stat(source)
+			var repaired os.FileInfo
+			if scenario == "already repaired" {
+				must(os.Mkdir(iron, 0700))
+				must(os.Chown(iron, ironUID, ironGID))
+				must(os.Chmod(iron, os.ModeSetgid|0770))
+				must(os.WriteFile(published, []byte(value), 0600))
+				must(os.Chown(published, ironUID, ironGID))
+				must(os.Chmod(published, 0660))
+				repaired = stat(published)
+			} else {
+				must(os.Mkdir(old, 0700))
+				must(os.Chown(old, gatewayUID, gatewayUID))
+				legacy := filepath.Join(old, "tokens.json")
+				must(os.WriteFile(legacy, []byte("{}"), 0600))
+				if scenario != "foreign owner" {
+					must(os.Chown(legacy, gatewayUID, gatewayUID))
+				}
+			}
+
+			d, req, _, _ := upgradeTestDriver(t)
+			interrupt := scenario == "interrupted after copy"
+			stopped := errors.New("interrupted before tree fix and rename")
+			d.steps[1].run = func(context.Context, *Lock, Operation) error {
+				if interrupt {
+					// Simulate stopping immediately after publishing the record,
+					// before fixTree can normalize any metadata.
+					from, err := unix.Open(gw, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+					must(err)
+					defer unix.Close(from)
+					to, err := unix.Open(old, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+					must(err)
+					defer unix.Close(to)
+					must(copyRecord(from, to, record, ironUID, ironGID))
+					return stopped
+				}
+				moved, err := migrateIronState(gw, iron, gatewayUID, ironUID, ironGID)
+				if err == nil && moved != (scenario != "already repaired") {
+					t.Fatalf("unexpected migration result: moved=%v", moved)
+				}
+				return err
+			}
+			accepted, opened := false, false
+			d.steps[2].run = func(context.Context, *Lock, Operation) error {
+				got := checkRecord(published, ironUID, ironGID, 0660)
+				if repaired != nil && (!os.SameFile(repaired, got) || !repaired.ModTime().Equal(got.ModTime())) {
+					t.Fatal("already repaired record was rewritten")
+				}
+				if _, err := os.Lstat(old); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("old tree still present: %v", err)
+				}
+				accepted = true
+				return nil
+			}
+			d.steps[3].run = func(context.Context, *Lock, Operation) error {
+				if !accepted {
+					t.Fatal("entry opened before acceptance")
+				}
+				opened = true
+				return nil
+			}
+			d.verifyComplete = func(context.Context, *Lock, Operation) (bool, error) { return opened, nil }
+			r, err := executeUpgrade(context.Background(), req, d)
+			if interrupt || scenario == "foreign owner" {
+				want := stopped
+				if !interrupt {
+					want = ErrTrust
+				}
+				if !errors.Is(err, want) || r.Operation == nil || r.Operation.Phase != "activating" || r.EntryClosure != "verified_closed" || opened {
+					t.Fatalf("activation did not stop with entry closed: %+v, %v", r, err)
+				}
+				if _, err := os.Lstat(iron); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("interrupted or refused activation published the new tree: %v", err)
+				}
+			}
+			if interrupt {
+				checkRecord(filepath.Join(old, record), ironUID, ironGID, 0660)
+				interrupt = false
+				r, err = executeUpgrade(context.Background(), req, d)
+			}
+			if scenario != "foreign owner" && (err != nil || r.Outcome != "upgraded" || !opened) {
+				t.Fatalf("upgrade did not finish and open entry: %+v, %v", r, err)
+			}
+			got := checkRecord(source, gatewayUID, gatewayUID, 0600)
+			if !os.SameFile(sourceBefore, got) || !sourceBefore.ModTime().Equal(got.ModTime()) {
+				t.Fatal("gateway source record was rewritten")
+			}
+		})
 	}
 }
 

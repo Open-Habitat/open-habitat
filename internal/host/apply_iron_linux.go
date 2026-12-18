@@ -106,7 +106,7 @@ func migrateIronState(gatewayState, ironState string, owner, uid, gid int) (bool
 	// interrupted move leaves the old directory whole and a finished one leaves
 	// the new directory right.
 	for _, name := range siteKeyRecords {
-		if err = copyRecord(gw, old, name); err != nil {
+		if err = copyRecord(gw, old, name, uid, gid); err != nil {
 			return false, err
 		}
 	}
@@ -119,10 +119,10 @@ func migrateIronState(gatewayState, ironState string, owner, uid, gid int) (bool
 	return true, nil
 }
 
-// copyRecord copies the regular file name of directory from into directory to,
-// as a new file renamed into place (an existing entry, link or not, is
-// replaced, never written through). A missing record is skipped.
-func copyRecord(from, to int, name string) error {
+// copyRecord publishes a fresh iron-owned record, replacing the destination
+// rather than writing through it. A retry must be able to validate the copy
+// just like the rest of the tree. A missing source record is skipped.
+func copyRecord(from, to int, name string, uid, gid int) error {
 	src, err := unix.Openat(from, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -141,20 +141,28 @@ func copyRecord(from, to int, name string) error {
 	}
 	tmp := ".migrate-" + name
 	_ = unix.Unlinkat(to, tmp, 0)
-	dst, err := unix.Openat(to, tmp, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0660)
+	dst, err := unix.Openat(to, tmp, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0600)
 	if err != nil {
 		return err
 	}
 	out := os.NewFile(uintptr(dst), tmp)
 	_, err = out.Write(b)
+	if err == nil {
+		err = unix.Fchown(dst, uid, gid)
+	}
+	if err == nil {
+		err = unix.Fchmod(dst, 0660)
+	}
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
+	if err == nil {
+		err = unix.Renameat(to, tmp, to, name)
+	}
 	if err != nil {
 		_ = unix.Unlinkat(to, tmp, 0)
-		return err
 	}
-	return unix.Renameat(to, tmp, to, name)
+	return err
 }
 
 // fixTree gives the directory dir and everything below it to uid:gid with the
