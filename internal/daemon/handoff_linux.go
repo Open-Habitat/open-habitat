@@ -143,8 +143,13 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(AccountKeysPath, AccountKeysHandler(cfg, server.TrustedPeer))
 	mux.Handle(StorageBreakdownPath, StorageBreakdownHandler(cfg, server.TrustedPeer))
 	mux.Handle(SubscriptionUsagePath, newClaudeUsage(pi).handler(cfg, server.TrustedPeer))
-	mux.Handle(OwnMachinesPath, OwnMachinesHandler(cfg, server.TrustedPeer))
 	ownMachines := newOwnMachineEnv(cfg)
+	mux.Handle(OwnMachinesPath, ownMachinesHandler(cfg, server.TrustedPeer, ownMachines))
+	go func() {
+		if err := ownMachines.reconcileTailnetNoLogs(ctx); err != nil && ctx.Err() == nil {
+			diagnostic.New(os.Stderr, "daemon").Warn("tailnet_no_logs_reconcile", "outcome", "failed")
+		}
+	}()
 	mux.Handle(FirstRoutePath, FirstRouteHandler(cfg, server.TrustedPeer))
 	mux.Handle(ActiveDevicePath, ActiveDeviceHandler(cfg, server.TrustedPeer))
 	mux.Handle(AgentInstructionsPath, AgentInstructionsHandler(cfg, server.TrustedPeer))

@@ -21,6 +21,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -62,6 +63,8 @@ const OwnMachinesPath = "/api/v1/own-machines"
 
 const (
 	tailnetUnit        = "habitat-tailscale.service"
+	tailnetNoLogs      = "--no-logs-no-support"
+	tailnetReloadMark  = ".habitat-tailscale-no-logs-pending"
 	tailnetRuntimeName = "habitat-tailscale"
 	tailnetSocketName  = "ts.sock"
 	tailnetStateRel    = ".local/state/habitat-tailscale"
@@ -113,6 +116,7 @@ type ownMachineEnv struct {
 	// account's user manager runs and outlives the daemon (lingering).
 	userManager  func(ctx context.Context, args ...string) error
 	managerReady func() bool
+	managedUnit  func(ctx context.Context, path string) (bool, error)
 	now          func() time.Time
 	// comment names the account and site on the machine's line.
 	comment string
@@ -125,14 +129,26 @@ func newOwnMachineEnv(cfg transport.Config) ownMachineEnv {
 		tailscale: profileTailscale, tailscaled: profileTailscaled, ssh: "/usr/bin/ssh",
 		keys: systemKeyTools, now: time.Now, comment: machineComment(cfg.Username),
 	}
+	systemctl := func(ctx context.Context, args ...string) *exec.Cmd {
+		cmd := exec.CommandContext(ctx, "/usr/bin/systemctl", append([]string{"--user"}, args...)...)
+		cmd.Dir = cfg.Home
+		cmd.Env = []string{"HOME=" + cfg.Home, "PATH=/usr/bin:/bin", "LANG=C.UTF-8", "XDG_RUNTIME_DIR=" + runtime, "DBUS_SESSION_BUS_ADDRESS=unix:path=" + runtime + "/bus"}
+		return cmd
+	}
 	env.userManager = func(ctx context.Context, args ...string) error {
 		run, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(run, "/usr/bin/systemctl", append([]string{"--user"}, args...)...)
-		cmd.Dir = cfg.Home
-		cmd.Env = []string{"HOME=" + cfg.Home, "PATH=/usr/bin:/bin", "LANG=C.UTF-8", "XDG_RUNTIME_DIR=" + runtime, "DBUS_SESSION_BUS_ADDRESS=unix:path=" + runtime + "/bus"}
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, io.Discard, io.Discard
-		return cmd.Run()
+		return systemctl(run, args...).Run()
+	}
+	env.managedUnit = func(ctx context.Context, path string) (bool, error) {
+		run, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		out, err := systemctl(run, "show", "--all", "-p", "FragmentPath", "-p", "DropInPaths", tailnetUnit).Output()
+		if err != nil {
+			return false, err
+		}
+		lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+		return len(lines) == 2 && slices.Contains(lines, "FragmentPath="+path) && slices.Contains(lines, "DropInPaths="), nil
 	}
 	env.managerReady = func() bool {
 		if _, err := os.Stat(filepath.Join("/var/lib/systemd/linger", cfg.Username)); err != nil {
@@ -181,7 +197,7 @@ func (e ownMachineEnv) controlPath(name string) string {
 // tailscaledArgs is the node's command line. The unit renders it with
 // systemd specifiers; the distinct-UID test runs it with real paths.
 func tailscaledArgs(socket, state, config string) []string {
-	return []string{"--tun=userspace-networking", "--socket=" + socket, "--statedir=" + state, "--port=0", "--config=" + config}
+	return []string{"--tun=userspace-networking", "--socket=" + socket, "--statedir=" + state, "--port=0", "--config=" + config, tailnetNoLogs}
 }
 
 // tailnetUnitText is the user unit. RuntimeDirectoryMode=0700 is what keeps
@@ -841,6 +857,58 @@ func writeIfChanged(dir *os.File, name string, data []byte) *bool {
 	return &changed
 }
 
+// reconcileTailnetNoLogs updates only the exact old generated unit. A marker
+// preserves the need to reload and restart if the daemon exits after writing
+// the service file but before systemd applies it.
+func (e ownMachineEnv) reconcileTailnetNoLogs(ctx context.Context) error {
+	ownMachinesWriter.Lock()
+	defer ownMachinesWriter.Unlock()
+
+	dir, err := personalDir(e.home, false, ".config", "systemd", "user")
+	if err != nil {
+		return nil // No usable managed unit directory.
+	}
+	defer dir.Close()
+	unit, _, err := readKeyFile(dir, tailnetUnit, 65536)
+	if err != nil {
+		return nil
+	}
+	current := e.tailnetUnitText()
+	legacy := strings.Replace(current, " "+tailnetNoLogs+"\n", "\n", 1)
+	isLegacy := string(unit) == legacy
+	if !isLegacy {
+		mark, _, err := readKeyFile(dir, tailnetReloadMark, 65536)
+		if string(unit) != current || err != nil || string(mark) != legacy {
+			return nil
+		}
+	}
+	if !e.managerReady() {
+		return errUserManager
+	}
+	path := filepath.Join(e.home, ".config/systemd/user", tailnetUnit)
+	if managed, err := e.managedUnit(ctx, path); !managed || err != nil {
+		return err
+	}
+	if isLegacy {
+		if err := writePersonalFile(dir, tailnetReloadMark, unit); err != nil {
+			return err
+		}
+		if err := writePersonalFile(dir, tailnetUnit, []byte(current)); err != nil {
+			return err
+		}
+	}
+	if err := e.userManager(ctx, "daemon-reload"); err != nil {
+		return err
+	}
+	if managed, err := e.managedUnit(ctx, path); !managed || err != nil {
+		return err
+	}
+	if err := e.userManager(ctx, "try-restart", tailnetUnit); err != nil {
+		return err
+	}
+	return unix.Unlinkat(int(dir.Fd()), tailnetReloadMark, 0)
+}
+
 // disconnect stops the node and removes it from the account: the unit, its
 // config, tailscaled's state (the node's private key) and every machine.
 // The device stays listed in the person's tailnet until they remove it
@@ -865,6 +933,7 @@ func (e ownMachineEnv) disconnect(ctx context.Context) error {
 	}
 	if unitDir, err := personalDir(e.home, false, ".config", "systemd", "user"); err == nil {
 		err = unix.Unlinkat(int(unitDir.Fd()), tailnetUnit, 0)
+		_ = unix.Unlinkat(int(unitDir.Fd()), tailnetReloadMark, 0)
 		unitDir.Close()
 		if err != nil && !errors.Is(err, unix.ENOENT) {
 			return err
@@ -1280,10 +1349,6 @@ func decodeOwnMachinesRequest(b []byte) (ownMachinesRequest, bool) {
 		}
 	}
 	return req, true
-}
-
-func OwnMachinesHandler(cfg transport.Config, trusted func(*http.Request) bool) http.Handler {
-	return ownMachinesHandler(cfg, trusted, newOwnMachineEnv(cfg))
 }
 
 // OwnMachinesFixture replaces what the browser host cannot have: the

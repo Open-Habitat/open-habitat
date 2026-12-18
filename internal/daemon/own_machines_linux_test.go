@@ -155,7 +155,7 @@ func TestOwnMachinesUnitAndConfig(t *testing.T) {
 	env := ownMachineEnv{tailscaled: "/opt/x/tailscaled", username: "Alice"}
 	unit := env.tailnetUnitText()
 	for _, want := range []string{
-		"\nExecStart=/opt/x/tailscaled " + strings.Join(tailscaledArgs("%t/habitat-tailscale/ts.sock", "%h/.local/state/habitat-tailscale", "%h/.config/habitat-tailscale/tailscaled.json"), " ") + "\n",
+		"\nExecStart=/opt/x/tailscaled --tun=userspace-networking --socket=%t/habitat-tailscale/ts.sock --statedir=%h/.local/state/habitat-tailscale --port=0 --config=%h/.config/habitat-tailscale/tailscaled.json --no-logs-no-support\n",
 		"\nRuntimeDirectory=habitat-tailscale\n", "\nRuntimeDirectoryMode=0700\n", "\nNoNewPrivileges=yes\n", "\nEnvironment=TS_LOGS_DIR=%h/.local/state/habitat-tailscale\n",
 	} {
 		if !strings.Contains(unit, want) {
@@ -167,8 +167,8 @@ func TestOwnMachinesUnitAndConfig(t *testing.T) {
 			t.Fatalf("unit has %q", never)
 		}
 	}
-	if !strings.Contains(strings.Join(tailscaledArgs("s", "d", "c"), " "), "--tun=userspace-networking") {
-		t.Fatal("not userspace networking")
+	if got := strings.Join(tailscaledArgs("s", "d", "c"), " "); got != "--tun=userspace-networking --socket=s --statedir=d --port=0 --config=c --no-logs-no-support" {
+		t.Fatalf("tailscaled arguments: %q", got)
 	}
 	var conf map[string]any
 	if err := json.Unmarshal(env.tailnetConfig(), &conf); err != nil {
@@ -178,6 +178,110 @@ func TestOwnMachinesUnitAndConfig(t *testing.T) {
 		if conf[k] != v {
 			t.Fatalf("config %s = %v", k, conf[k])
 		}
+	}
+}
+
+// A literal copy of the pre-opt-out systemd unit: recognising it must not
+// depend on constructing the fixture with the renderer under test.
+const oldManagedTailnetUnit = `# Written by Open Habitat (Settings > Omat koneet): this account's own
+# Tailscale node. Its socket stays in the account's runtime directory and
+# its locked config keeps shields up. Removing the node there removes this.
+[Unit]
+Description=Open Habitat: this account's Tailscale node
+
+[Service]
+Environment=TS_LOGS_DIR=%h/.local/state/habitat-tailscale
+ExecStart=/opt/open-habitat/profiles/integrations/bin/tailscaled --tun=userspace-networking --socket=%t/habitat-tailscale/ts.sock --statedir=%h/.local/state/habitat-tailscale --port=0 --config=%h/.config/habitat-tailscale/tailscaled.json
+RuntimeDirectory=habitat-tailscale
+RuntimeDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+`
+
+func TestOwnMachinesReconcileNoLogs(t *testing.T) {
+	for _, tc := range []struct {
+		name, unit, failCommand string
+		shadowed, update        bool
+	}{
+		{name: "legacy", unit: oldManagedTailnetUnit, update: true},
+		{name: "reload interrupted", unit: oldManagedTailnetUnit, failCommand: "daemon-reload", update: true},
+		{name: "restart interrupted", unit: oldManagedTailnetUnit, failCommand: "try-restart", update: true},
+		{name: "no unit"},
+		{name: "custom unit", unit: oldManagedTailnetUnit + "# local edits\n"},
+		{name: "shadowed or overridden", unit: oldManagedTailnetUnit, shadowed: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			path := filepath.Join(home, ".config/systemd/user", tailnetUnit)
+			state := filepath.Join(home, tailnetStateRel, "tailscaled.state")
+			write := func(p, text string) {
+				t.Helper()
+				if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(p, []byte(text), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.unit != "" {
+				write(path, tc.unit)
+			}
+			write(state, "synthetic node state")
+			var calls []string
+			fail := tc.failCommand
+			env := ownMachineEnv{
+				home: home, tailscaled: profileTailscaled,
+				managerReady: func() bool { return true },
+				managedUnit: func(_ context.Context, got string) (bool, error) {
+					if got != path {
+						t.Fatalf("checking manager path %q, want %q", got, path)
+					}
+					return !tc.shadowed, nil
+				},
+				userManager: func(_ context.Context, args ...string) error {
+					calls = append(calls, strings.Join(args, " "))
+					if args[0] == fail {
+						return os.ErrPermission
+					}
+					return nil
+				},
+			}
+			if err := env.reconcileTailnetNoLogs(t.Context()); (err != nil) != (fail != "") {
+				t.Fatalf("reconcile: %v", err)
+			}
+			if fail != "" {
+				fail = ""
+				calls = nil
+				if err := env.reconcileTailnetNoLogs(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			wantUnit, wantCalls := tc.unit, ""
+			if tc.update {
+				wantUnit = strings.Replace(tc.unit, "tailscaled.json\n", "tailscaled.json --no-logs-no-support\n", 1)
+				// try-restart is conditional in systemd; neither starts nor
+				// enables an inactive node, even if it is enabled at login.
+				wantCalls = "daemon-reload;try-restart habitat-tailscale.service"
+			}
+			if got := strings.Join(calls, ";"); got != wantCalls {
+				t.Fatalf("manager: %q, want %q", got, wantCalls)
+			}
+			if got, err := os.ReadFile(path); string(got) != wantUnit || (err != nil && (wantUnit != "" || !os.IsNotExist(err))) {
+				t.Fatalf("unit: %q, %v", got, err)
+			}
+			if got, err := os.ReadFile(state); err != nil || string(got) != "synthetic node state" {
+				t.Fatalf("state: %q, %v", got, err)
+			}
+			calls = nil
+			if err := env.reconcileTailnetNoLogs(t.Context()); err != nil || len(calls) != 0 {
+				t.Fatalf("repeat: calls %v, err %v", calls, err)
+			}
+		})
 	}
 }
 

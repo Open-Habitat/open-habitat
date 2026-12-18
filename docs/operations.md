@@ -2424,6 +2424,15 @@ socket in the account's `0700` runtime directory and its state in
 `~/.local/state/habitat-tailscale`, and its locked config keeps shields up.
 The host itself never joins a tailnet for this feature.
 
+Habitat starts its nodes with `--no-logs-no-support`, so they do not send
+client diagnostic logs to Tailscale. Vendor support that needs those logs
+is unavailable; local journal output remains available. When the upgraded
+Habitat daemon starts for an account, it updates the unmodified managed unit
+and restarts the node only if it is running. This can briefly interrupt SSH;
+node state and boot enablement are unchanged. Independent or overridden units
+are not migrated. If the daemon logs `tailnet_no_logs_reconcile`, fix the user
+manager or unit write failure and restart the account's Habitat daemon to retry.
+
 What an administrator must know and tell people: **root on this server can
 use a person's grant.** The account's SSH key and the node's key are files in
 the home, so root can read them or run `ssh` as the person. The grant is
