@@ -2,7 +2,7 @@
 created: 2026-12-18
 updated: 2026-12-18
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: Observed during two sequential focused daemon race runs
