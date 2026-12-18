@@ -221,13 +221,30 @@ if ! $reuse_phases; then
   go fmt ./...
   go generate ./internal/contracts
   ./scripts/check-generated.sh
-  # internal/daemon alone takes about seven minutes under the race detector
-  # on an idle host and more beside the browser suites, so Go's default
-  # ten-minute package timeout would fail a run that is still progressing.
-  # Twenty minutes still ends a hang.
   # -failfast=false: an inherited GOFLAGS must not skip the tests after a
   # failed one, or the events would show a run that ended in order.
-  go_race(){ go test -json -race -failfast=false -timeout 20m ./... | tee "$tmp/go-race.jsonl"; }
+  go_race(){
+    local packages package
+    local -a other_packages=()
+    packages=$(go list -race ./...) || return
+    while IFS= read -r package; do
+      case "$package" in
+        ''|github.com/open-habitat/open-habitat/internal/daemon) ;;
+        *) other_packages+=("$package");;
+      esac
+    done <<<"$packages"
+    # Without a package argument, go test would silently test only cwd.
+    if ((${#other_packages[@]} == 0)); then
+      echo 'error: no non-daemon Go packages listed' >&2
+      return 1
+    fi
+    go test -json -race -failfast=false -timeout 20m "${other_packages[@]}" | tee "$tmp/go-race.jsonl"
+  }
+  # An earlier gate spent almost 18 minutes in daemon; the same completed
+  # tests in a later run took 1.8x as long before the 20m alarm. Allow 40m
+  # (~32m extrapolated plus headroom) without changing the other packages'
+  # watchdogs or deadlines inside daemon tests.
+  go_daemon_race(){ go test -json -race -failfast=false -timeout 40m ./internal/daemon | tee "$tmp/go-daemon-race.jsonl"; }
   # Built without the race detector only: 40 MiB of JSON is too slow under it.
   go_large_session(){ go test -json -failfast=false ./internal/daemon -run '^TestLargeSession' | tee "$tmp/go-large-session.jsonl"; }
   # The one list of the phase's steps. A `go test` step is named after its
@@ -236,6 +253,7 @@ if ! $reuse_phases; then
     step storybook npm run build-storybook --prefix web
     step go-vet go vet ./...
     step go-race go_race
+    step go-daemon-race go_daemon_race
     step go-large-session go_large_session
     step ui-reference "$PYTHON" scripts/test-ui-reference.py
     step validate-contracts "$PYTHON" scripts/validate-contracts.py

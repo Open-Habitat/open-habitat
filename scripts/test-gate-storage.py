@@ -300,10 +300,22 @@ fi
         bins = self.prepare_synthetic_gate()
         go = bins / 'go'
         go.write_text('''#!/bin/sh
-if [ "$1" = test ]; then
-  echo '{"Action":"fail","Package":"example.invalid/fixture","Test":"TestFailure"}'
-  exit 1
-fi
+case "$*" in
+  'list -race ./...')
+    printf '%s\\n' example.invalid/fixture github.com/open-habitat/open-habitat/internal/daemon example.invalid/another
+    ;;
+  'test -json -race -failfast=false -timeout 20m example.invalid/fixture example.invalid/another')
+    echo '{"Action":"fail","Package":"example.invalid/fixture","Test":"TestFailure"}'
+    exit 1;;
+  'test -json -race -failfast=false -timeout 40m ./internal/daemon')
+    printf '%s\\n' \\
+      '{"Action":"run","Package":"github.com/open-habitat/open-habitat/internal/daemon","Test":"TestWaiting"}' \\
+      '{"Action":"output","Package":"github.com/open-habitat/open-habitat/internal/daemon","Output":"panic: test timed out after 40m0s"}' \\
+      '{"Action":"fail","Package":"github.com/open-habitat/open-habitat/internal/daemon"}'
+    exit 1;;
+  'test -json -failfast=false ./internal/daemon -run ^TestLargeSession') exit 0;;
+  test*|list*) echo "unexpected go invocation: $*" >&2; exit 99;;
+esac
 ''')
         npx = bins / 'npx'
         npx.write_text('''#!/bin/sh
@@ -332,8 +344,18 @@ esac
         self.assertEqual(failed['phases']['browser-lab']['status'], 'passed')
         self.assertEqual(failed['phases']['go-and-contracts']['status'], 'failed')
         self.assertEqual(failed['phases']['packaging']['status'], 'passed')
+        daemon = 'github.com/open-habitat/open-habitat/internal/daemon'
         self.assertEqual({test['title'] for test in failed['failed_tests']},
-                         {'fixture.spec.ts › fails', 'TestFailure'})
+                         {'fixture.spec.ts › fails', 'TestFailure', daemon})
+        go_steps = {step['name']: step['status'] for step in failed['go_and_contracts_steps']}
+        self.assertEqual(go_steps['go-race'], 'failed')
+        self.assertEqual(go_steps['go-daemon-race'], 'failed')
+        self.assertEqual(go_steps['go-large-session'], 'passed')
+        go_runs = {run['name']: run for run in failed['go_test_runs']}
+        self.assertEqual(go_runs['go-daemon-race']['failed_packages'], [{
+            'package': daemon, 'failed_tests': [], 'build_failed': False,
+            'orderly_exit': False, 'unfinished_tests': ['TestWaiting'],
+        }])
         self.assertEqual(len(failed['phases']['browser-ordinary']['log_sha256']), 64)
         self.assertEqual(failed['report_errors'], [])
         check = subprocess.run(['python3', 'scripts/gate-receipt.py', 'check'], cwd=self.repo,
