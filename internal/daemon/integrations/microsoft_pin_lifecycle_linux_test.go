@@ -15,7 +15,7 @@ import (
 )
 
 func TestMicrosoftPinCatalogRestartAndRemoval(t *testing.T) {
-	for _, name := range []string{"restart", "remove-account", "stop-keep", "stop-remove", "stop-restart", "stop-disconnect", "stop-readback", "poll-readback"} {
+	for _, name := range []string{"restart", "changed-copy-restart", "remove-account", "stop-keep", "stop-remove", "stop-keep-restart", "stop-remove-restart", "stop-disconnect", "stop-readback", "poll-readback"} {
 		remove := name == "remove-account"
 		t.Run(name, func(t *testing.T) {
 			env := microsoftEnv(t)
@@ -51,7 +51,9 @@ pin-inventory)
   if [ -e "$HOME/visible-in-inventory" ]; then
     extra=',{"id":"created","parent_id":"selected","kind":1,"name":"New.txt","etag":"v1","size":3}'
   fi
-  printf '%s\n' '{"state":"ok","local_account_id":"`+testObjectID+`","root_id":"root","delta_link":"https://graph.microsoft.com/v1.0/drives/drive/root/delta?token=finished","records":[{"id":"root","kind":2},{"id":"selected","parent_id":"root","kind":2},{"id":"first","parent_id":"selected","kind":1,"name":"A.txt","etag":"v1","size":3},{"id":"second","parent_id":"selected","kind":1,"name":"B.txt","etag":"v1","size":3}'"$extra"']}' ;;
+  version=v1
+  if [ -e "$HOME/revised" ]; then version=v2; fi
+  printf '%s\n' '{"state":"ok","local_account_id":"`+testObjectID+`","root_id":"root","delta_link":"https://graph.microsoft.com/v1.0/drives/drive/root/delta?token=finished","records":[{"id":"root","kind":2},{"id":"selected","parent_id":"root","kind":2},{"id":"first","parent_id":"selected","kind":1,"name":"A.txt","etag":"'"$version"'","size":3},{"id":"second","parent_id":"selected","kind":1,"name":"B.txt","etag":"v1","size":3}'"$extra"']}' ;;
 pin-download)
   IFS= read -r request
   printf 'READY\n'
@@ -182,7 +184,7 @@ esac
 			if _, err := os.Stat(filepath.Join(env.Home, BootSignal)); err != nil {
 				t.Fatal("unfinished pin did not request boot", err)
 			}
-			waitBootJob := func(c *Catalog) {
+			waitBootStart := func(c *Catalog) {
 				t.Helper()
 				microsoftPinEventually(t, func() bool {
 					c.write.Lock()
@@ -190,6 +192,10 @@ esac
 					job = c.pinJobs[key]
 					return job != nil
 				})
+			}
+			waitBootJob := func(c *Catalog) {
+				t.Helper()
+				waitBootStart(c)
 				select {
 				case <-job.copied:
 				case <-job.done:
@@ -197,6 +203,42 @@ esac
 				case <-time.After(5 * time.Second):
 					t.Fatal("boot did not finish interrupted pin")
 				}
+			}
+			if name == "changed-copy-restart" {
+				// The first file was staged against v1 before shutdown. Simulate
+				// a cloud edit while the catalog was away, then restart twice.
+				put("revised", "", 0600)
+				c, stop = start(m, microsoftPinSharedDisk)
+				waitBootStart(c)
+				select {
+				case <-job.done:
+					if !errors.Is(job.err, errMicrosoftPinChanged) {
+						t.Fatalf("changed snapshot was not refused: %v", job.err)
+					}
+				case <-time.After(5 * time.Second):
+					t.Fatal("boot never rejected the changed snapshot")
+				}
+				stop()
+				m = syntheticMicrosoft(t, address, "")
+				c, _ = start(m, microsoftPinSharedDisk)
+				// Drive the same boot hook synchronously: merely waiting for
+				// a lifecycle response could race an unintended restart.
+				c.resumeMicrosoftPins(t.Context(), m.mux.Serving())
+				c.write.Lock()
+				restarted := c.pinJobs[key] != nil
+				c.write.Unlock()
+				if restarted {
+					t.Fatal("boot replayed the invalidated confirmation")
+				}
+				v, err := c.microsoftPinLifecycle(key)
+				if err != nil || v.Phase != "invalidated" || v.Issue != "changed" || v.Retrying || !v.Archive || v.Transaction == "" {
+					t.Fatalf("cold catalog lost the failure or recovery choice: %+v, %v", v, err)
+				}
+				if _, err := os.Stat(dest); !errors.Is(err, os.ErrNotExist) {
+					t.Fatal("invalidated copy was published", err)
+				}
+				microsoftPinTestAssertBytes(t, filepath.Join(env.Home, "downloads"), "first\nsecond\n")
+				return
 			}
 			c, stop = start(m, microsoftPinSharedDisk)
 			waitBootJob(c)
@@ -221,9 +263,13 @@ esac
 			if err := c.stopMicrosoftPin(t.Context(), key, microsoftPinStopRemove, "stale"); !errors.Is(err, errMicrosoftPinChanged) {
 				t.Fatalf("stale stop changed the pin: %v", err)
 			}
-			if name == "stop-restart" || name == "stop-disconnect" {
+			if name == "stop-keep-restart" || name == "stop-remove-restart" || name == "stop-disconnect" {
+				mode := microsoftPinStopRemove
+				if name == "stop-keep-restart" {
+					mode = microsoftPinStopKeep
+				}
 				put("stop-offline", "", 0600)
-				if err := c.stopMicrosoftPin(t.Context(), key, microsoftPinStopRemove, view.Transaction); err != nil {
+				if err := c.stopMicrosoftPin(t.Context(), key, mode, view.Transaction); err != nil {
 					t.Fatal(err)
 				}
 				c.write.Lock()
@@ -254,7 +300,7 @@ esac
 				if !errors.Is(job.err, context.Canceled) {
 					t.Fatal("offline stop cancellation", job.err)
 				}
-				microsoftPinTestAssertBytes(t, filepath.Join(state, microsoftPinStopping), "remove")
+				microsoftPinTestAssertBytes(t, filepath.Join(state, microsoftPinStopping), string(mode))
 				microsoftPinTestAssertBytes(t, filepath.Join(dest, "A.txt"), "xyz")
 				if err := os.Remove(filepath.Join(env.Home, "stop-offline")); err != nil {
 					t.Fatal(err)
@@ -264,9 +310,20 @@ esac
 					_, err := os.Stat(filepath.Join(state, microsoftPinStopped))
 					return err == nil
 				})
-				if _, err := os.Stat(dest); !errors.Is(err, os.ErrNotExist) {
-					t.Fatal("restart did not resume the saved remove choice", err)
+				stopped, err := c.microsoftPinLifecycle(key)
+				if err != nil || stopped.Phase != "stopped" || stopped.Destination == "" {
+					t.Fatalf("restart did not complete the saved stop: %+v, %v", stopped, err)
 				}
+				copyPath := filepath.Join(env.Home, strings.TrimPrefix(stopped.Destination, "~/"))
+				if mode == microsoftPinStopKeep && copyPath != dest {
+					t.Fatal("restart moved the copy the person chose to keep")
+				}
+				if mode == microsoftPinStopRemove {
+					if _, err := os.Stat(dest); !errors.Is(err, os.ErrNotExist) {
+						t.Fatal("restart did not resume the saved remove choice", err)
+					}
+				}
+				microsoftPinTestAssertBytes(t, filepath.Join(copyPath, "A.txt"), "xyz")
 				return
 			}
 			if name == "poll-readback" {
