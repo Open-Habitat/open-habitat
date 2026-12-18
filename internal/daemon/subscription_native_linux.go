@@ -49,7 +49,8 @@ func setUsageWindow(m *subscriptionMeter, end time.Time, duration time.Duration)
 
 // Only the mapped user's own CLI (including the vendor's per-user install)
 // or a system install. Never take a workspace, path, command or environment
-// from the request. Ambient model keys and proxy/config overrides stay out.
+// from the request. Ambient model keys and environment overrides stay out;
+// the CLIs still read the person's own native configuration.
 func nativeUsageCommand(ctx context.Context, home, name string, args ...string) *exec.Cmd {
 	dirs := []string{filepath.Join(home, ".local", "bin"), "/usr/local/bin", "/usr/bin", "/bin"}
 	for _, dir := range dirs {
@@ -63,7 +64,6 @@ func nativeUsageCommand(ctx context.Context, home, name string, args ...string) 
 		// Use only the mapped user's native keyring session, if it exists.
 		runtime := "/run/user/" + strconv.Itoa(os.Geteuid())
 		cmd.Env = append(cmd.Env, "XDG_RUNTIME_DIR="+runtime, "DBUS_SESSION_BUS_ADDRESS=unix:path="+runtime+"/bus")
-		cmd.Stderr = io.Discard
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
 		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 		cmd.WaitDelay = time.Second

@@ -145,6 +145,44 @@ func TestClaudeUsageOverlappingReads(t *testing.T) {
 	}
 }
 
+func TestSubscriptionUsageOutlivesOrdinarySocketDeadline(t *testing.T) {
+	home := t.TempDir()
+	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{subscriptionUsageFeature: true}}); err != nil {
+		t.Fatal(err)
+	}
+	const ordinary = 200 * time.Millisecond
+	srv := httptest.NewUnstartedServer(subscriptionUsageHandler(
+		transport.Config{UID: os.Geteuid(), Home: home}, func(*http.Request) bool { return true },
+		func(ctx context.Context) subscriptionSnapshot {
+			select {
+			case <-time.After(2 * ordinary):
+				return nativeUsageSnapshot("codex", "unknown", []subscriptionMeter{{Kind: "session", Percent: 42}})
+			case <-ctx.Done():
+				return nativeUsageSnapshot("codex", "unknown", nil)
+			}
+		},
+	))
+	srv.Config.ReadTimeout, srv.Config.WriteTimeout = ordinary, ordinary
+	srv.Start()
+	defer srv.Close()
+	client := srv.Client()
+	client.Timeout = 5 * time.Second
+	req, err := http.NewRequest(http.MethodGet, srv.URL+SubscriptionUsagePath, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = "unix"
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var result struct{ Subscriptions []subscriptionSnapshot }
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil || resp.StatusCode != 200 || len(result.Subscriptions) != 1 || result.Subscriptions[0].State != "fresh" {
+		t.Fatalf("slow probe did not produce its fresh report: %d %+v (%v)", resp.StatusCode, result, err)
+	}
+}
+
 func TestSubscriptionUsageRoute(t *testing.T) {
 	home := t.TempDir()
 	cfg := transport.Config{UID: os.Geteuid(), Home: home}
