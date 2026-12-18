@@ -3,9 +3,9 @@ created: 2026-12-17
 updated: 2026-12-18
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
-preparation: pending
+preparation: ready
 lane: browser-hardening
 ---
 
@@ -43,3 +43,9 @@ Points 1 and 2 are done (part A). Points 3 and 4 are in the second block below; 
 - Views: `web/tests/view-peer-navigation.spec.ts` checks, in Chromium against the real gateway and daemon handlers, that a view cannot navigate or open anything beyond itself (top, parent, popups; self-navigation in the panel is refused by the app's `frame-src` and covered in `agent-views.spec.ts`) and that its pages run without peer-connection constructors (`view_bootstrap.go`), with a control that the same probe does reach a local STUN server from the app page.
 - Editor: `editor.extensions` in `site.json` (`gallery` default, `builtin`), published in `editor.json` by host apply; `builtin` starts code-server with no gallery and an empty read-only extension directory. No allowlist mode: see `docs/operations.md`. No browser admin UI: no site-settings pattern for the editor exists to follow. Native check: `@native-editor-extensions` in `workspace-editor.spec.ts` with `BROWSER_HOST_CODE_SERVER` and `BROWSER_HOST_CODE_SERVER_EXTENSIONS`.
 - The gateway now sends `Connection-Allowlist` to supported Chromium clients. It covers the places the page-level guard does not reach, without enabling the header on older Chromium builds with known regressions. [Verification and browser coverage](result.md) records where only the fallback applies. The owner must decide whether to accept that residual before `testing`.
+
+## Decisions
+
+### 2026-12-18T13:55:24Z · @conductor
+
+Jari 18.12.2026: accepted. Scripted views may run on clients without browser-enforced connection policy; the WebRTC guard stays best-effort as documented in result.md. Reason: offered views are content our own agents made for the person, not untrusted third-party pages.
