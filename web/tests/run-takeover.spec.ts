@@ -66,7 +66,7 @@ test("@run-takeover a run taken over shows in the new conversation's worker list
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await expect(page.getByRole("navigation")).toBeVisible();
   const old = await answeredConversation(page, "käynnistä worker");
-  const oldURL = page.url();
+  const oldPage = await page.context().newPage();
   // The old conductor started the worker.
   expect(
     (
@@ -75,8 +75,8 @@ test("@run-takeover a run taken over shows in the new conversation's worker list
       )
     ).status(),
   ).toBe(204);
-  await page.reload();
-  await expect(workers(page)).toBeVisible({ timeout: 20000 });
+  await oldPage.goto(page.url());
+  await expect(workers(oldPage)).toBeVisible({ timeout: 20000 });
 
   const next = await answeredConversation(page, "jatka yötä");
   await expect(workers(page)).toHaveCount(0);
@@ -93,9 +93,11 @@ test("@run-takeover a run taken over shows in the new conversation's worker list
   expect(await listed(page, next)).toEqual([runID]);
   expect(await listed(page, old)).toEqual([]);
 
-  // It is the new conversation's own worker, opened from its list.
-  await page.reload();
+  // Both open conversations converge without navigation or reload.
   await expect(workers(page)).toBeVisible({ timeout: 20000 });
+  await expect(workers(oldPage)).toHaveCount(0, { timeout: 20000 });
+
+  // It is the new conversation's own worker, opened from its list.
   await workers(page).click();
   await expect(
     page
@@ -103,11 +105,4 @@ test("@run-takeover a run taken over shows in the new conversation's worker list
       .getByRole("tabpanel")
       .getByTestId("spinoff-ui-test-ok"),
   ).toBeVisible();
-
-  // The old conversation no longer lists it.
-  await page.goto(oldURL);
-  await expect(page.locator("main")).toContainText(
-    'Kysyit: "käynnistä worker"',
-  );
-  await expect(workers(page)).toHaveCount(0);
 });
