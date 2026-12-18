@@ -23,6 +23,7 @@ export type ACPBlock = {
   status?: "pending" | "in_progress" | "completed" | "failed";
 };
 export type ACPView = {
+  instance: string;
   state:
     | "loading"
     | "idle"

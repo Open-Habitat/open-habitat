@@ -22,6 +22,10 @@ type experimentalChoice struct {
 
 // AgentExperimentalHandler reads and changes only the listener owner's switches.
 func AgentExperimentalHandler(cfg transport.Config) http.Handler {
+	return agentExperimentalHandler(cfg, nil)
+}
+
+func agentExperimentalHandler(cfg transport.Config, onWrite func()) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !transport.AgentPeer(r) {
 			snapshotError(w, 403, "peer_not_authorized")
@@ -57,6 +61,9 @@ func AgentExperimentalHandler(cfg transport.Config) http.Handler {
 		if err != nil {
 			snapshotError(w, 503, "preferences_unavailable")
 			return
+		}
+		if r.Method == http.MethodPut && onWrite != nil {
+			onWrite()
 		}
 		choices := []experimentalChoice{}
 		for _, feature := range experimental.List() {

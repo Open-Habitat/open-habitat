@@ -56,6 +56,7 @@ func agentHandlerAtFence(fencePath string, cfg transport.Config, controller *Con
 	routes := agentWorkspaceRoutes(cfg, controller, clones)
 	routes[AgentExperimentalPath] = AgentExperimentalHandler(cfg)
 	if controller != nil {
+		routes[AgentExperimentalPath] = agentExperimentalHandler(cfg, controller.stopACPIfDisabled)
 		routes[AgentWorkPath] = controller.workCensus(clones)
 	}
 	var onAuthenticated func()

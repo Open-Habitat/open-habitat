@@ -52,10 +52,12 @@ type acpPermission struct {
 	Detail          string `json:"detail"`
 	Allow           bool   `json:"allow"`
 	nativeID        json.RawMessage
+	toolID          string
 	allowID, denyID string
 }
 type acpView struct {
 	Version    int            `json:"schema_version"`
+	Instance   string         `json:"instance"`
 	State      string         `json:"state"`
 	Problem    string         `json:"problem,omitempty"`
 	Turn       string         `json:"turn,omitempty"`
@@ -68,22 +70,23 @@ type acpView struct {
 }
 
 type acpSession struct {
-	mu         sync.Mutex
-	peer       *acpPeer
-	native     string
-	view       acpView
-	changed    chan struct{}
-	released   chan struct{}
-	streams    int
-	key        uint64
-	replay     bool
-	turn, idle *time.Timer
-	turnIDs    map[string]bool // never retry an accepted browser command in this incarnation
-	questions  []acpPermission
+	mu            sync.Mutex
+	peer          *acpPeer
+	native        string
+	view          acpView
+	changed       chan struct{}
+	released      chan struct{}
+	streams       int
+	key           uint64
+	replay        bool
+	turn, idle    *time.Timer
+	turnIDs       map[string]bool // never retry an accepted browser command in this incarnation
+	questions     []acpPermission
+	toolFactsLost bool // current-turn targets were evicted from the projection
 }
 
-func newACPSession(native string) *acpSession {
-	return &acpSession{native: native, view: acpView{Version: 1, State: "loading", Blocks: []acpBlock{}, Settings: []acpSetting{}}, changed: make(chan struct{}), released: make(chan struct{}), turnIDs: map[string]bool{}}
+func newACPSession(native, instance string) *acpSession {
+	return &acpSession{native: native, view: acpView{Version: 1, Instance: instance, State: "loading", Blocks: []acpBlock{}, Settings: []acpSetting{}}, changed: make(chan struct{}), released: make(chan struct{}), turnIDs: map[string]bool{}}
 }
 
 func (s *acpSession) changedLocked() {
@@ -100,12 +103,24 @@ func (s *acpSession) idleLocked() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.idle == timer && s.view.State == "idle" {
-			s.view.State = "closed"
-			s.peer.stop()
-			s.changedLocked()
+			s.terminalLocked("closed", s.view.Problem)
+			s.peer.finish()
 		}
 	})
 	s.idle = timer
+}
+
+func (s *acpSession) finish() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch s.view.State {
+	case "idle":
+		s.terminalLocked("closed", s.view.Problem)
+	case "closed", "interrupted":
+	default:
+		s.terminalLocked("interrupted", "acp_interrupted")
+	}
+	s.peer.finish()
 }
 
 func (s *acpSession) terminalLocked(state, problem string) {
@@ -122,9 +137,7 @@ func (s *acpSession) terminalLocked(state, problem string) {
 
 func (s *acpSession) pushLocked(b acpBlock) {
 	if len(s.view.Blocks) == acpProjectionBlocks {
-		s.view.Blocks[0] = acpBlock{}
-		s.view.Blocks = s.view.Blocks[1:]
-		s.view.Truncated = true
+		s.dropLocked(1)
 	}
 	s.key++
 	b.Key = s.key
@@ -138,10 +151,31 @@ func (s *acpSession) trimLocked() {
 		b := s.view.Blocks[i]
 		bytes += len(b.Text) + len(b.Detail) + len(b.Title) + len(b.toolID) + len(b.target.Input) + len(b.target.Locations) + len(b.target.Content)
 		if bytes > acpProjectionBytes {
-			clear(s.view.Blocks[:i+1])
-			s.view.Blocks = s.view.Blocks[i+1:]
-			s.view.Truncated = true
+			s.dropLocked(i + 1)
 			return
+		}
+	}
+}
+
+func (s *acpSession) dropLocked(n int) {
+	for _, b := range s.view.Blocks[:n] {
+		if b.toolID != "" && b.turn != "" && b.turn == s.view.Turn {
+			s.toolFactsLost = true
+			s.invalidateTargetLocked("")
+			break
+		}
+	}
+	clear(s.view.Blocks[:n])
+	s.view.Blocks = s.view.Blocks[n:]
+	s.view.Truncated = true
+}
+
+func (s *acpSession) invalidateTargetLocked(toolID string) {
+	for i := range s.questions {
+		q := &s.questions[i]
+		if toolID == "" || toolID == q.toolID {
+			q.Allow = false
+			q.allowID = ""
 		}
 	}
 }
@@ -230,8 +264,11 @@ func (p acpTarget) merge(t acpTool) acpTarget {
 	if t.Title != "" {
 		p.Title, p.titleCut = acpClip(t.Title, 512), len(t.Title) > 512
 	}
-	if len(t.Input) > 0 && string(t.Input) != "null" {
-		p.Input, p.inputCut = acpClip(string(t.Input), acpBlockBytes), len(t.Input) > acpBlockBytes
+	if len(t.Input) > 0 {
+		p.Input, p.inputCut = "", false
+		if string(t.Input) != "null" {
+			p.Input, p.inputCut = acpClip(string(t.Input), acpBlockBytes), len(t.Input) > acpBlockBytes
+		}
 	}
 	if t.Locations != nil {
 		var detail strings.Builder
@@ -327,7 +364,11 @@ func (s *acpSession) updateLocked(raw json.RawMessage, stream bool) {
 			s.pushLocked(acpBlock{Kind: "tool", toolID: tool.ID, turn: s.view.Turn, Status: "pending"})
 			b = &s.view.Blocks[len(s.view.Blocks)-1]
 		}
+		before := b.target
 		b.target = b.target.merge(tool)
+		if before != b.target {
+			s.invalidateTargetLocked(tool.ID)
+		}
 		b.Title = b.target.Title
 		switch tool.Status {
 		case "pending", "in_progress", "completed", "failed":
@@ -457,7 +498,7 @@ func (s *acpSession) permissionLocked(f acpFrame) bool {
 	// Plain text, with no hidden controls and no approval based on a cropped
 	// target. The agent's title is displayed verbatim, not parsed as a command.
 	unsafe := func(r rune) bool { return unicode.In(r, unicode.Cf) || unicode.IsControl(r) && r != '\n' && r != '\t' }
-	complete := title != "" && detail != "" && !target.titleCut && !target.inputCut && !target.locationsCut && !target.contentCut && len(detail) <= acpBlockBytes && strings.IndexFunc(title, unsafe) < 0 && strings.IndexFunc(detail, unsafe) < 0
+	complete := !s.toolFactsLost && title != "" && detail != "" && !target.titleCut && !target.inputCut && !target.locationsCut && !target.contentCut && len(detail) <= acpBlockBytes && strings.IndexFunc(title, unsafe) < 0 && strings.IndexFunc(detail, unsafe) < 0
 	q := acpPermission{Token: token, Title: acpClip(strings.Map(func(r rune) rune {
 		if unsafe(r) {
 			return '�'
@@ -468,7 +509,7 @@ func (s *acpSession) permissionLocked(f acpFrame) bool {
 			return '�'
 		}
 		return r
-	}, detail), acpBlockBytes), nativeID: f.ID}
+	}, detail), acpBlockBytes), nativeID: f.ID, toolID: req.Tool.ID}
 	seen := map[string]bool{}
 	for _, o := range req.Options {
 		if !acpOpaque(o.ID) || seen[o.ID] {
@@ -565,6 +606,7 @@ func (s *acpSession) promptLocked(command, message string, blocks []map[string]a
 		return false
 	}
 	s.turnIDs[command] = true
+	s.toolFactsLost = false
 	if s.idle != nil {
 		s.idle.Stop()
 	}

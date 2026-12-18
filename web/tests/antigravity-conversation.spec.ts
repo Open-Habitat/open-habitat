@@ -116,6 +116,27 @@ test.describe("Finnish phone", () => {
     hasTouch: true,
     isMobile: true,
   });
+  test("@antigravity a Finnish phone can allow once and stop a turn", async ({
+    page,
+  }) => {
+    const workspace = await signIn(page);
+    await enable(page);
+    await pick(page, workspace);
+    await send(page, "approve");
+    const question = page.getByTestId("permission-question");
+    await expect(question).toContainText("example.txt");
+    await expect(question.getByTestId("permission-allow")).toHaveText(
+      "Salli kerran",
+    );
+    const bounds = await question.boundingBox();
+    expect(bounds?.x).toBeGreaterThanOrEqual(0);
+    expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThanOrEqual(844);
+    await question.getByTestId("permission-allow").tap();
+    await expect(page.getByText("Allowed once", { exact: true })).toBeVisible();
+    await send(page, "cancel");
+    await page.getByTestId("composer-stop").tap();
+    await expect(page.getByText("Vuoro pysäytettiin.")).toBeVisible();
+  });
   test("@antigravity signed out shows the native sign-in step at phone width", async ({
     page,
   }) => {

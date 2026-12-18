@@ -83,6 +83,8 @@ func TestConversationGatewaySessionBoundary(t *testing.T) {
 			} else {
 				reply = `{"schema_version":1,"sessions":[{"agent_id":"pi:` + id + `","workspace_id":"` + ws + `","state":"idle"}]}`
 			}
+		case antigravityBase, antigravityBase + "/" + id + "/permission":
+			reply = `{"schema_version":1}`
 		case conversationBase + "/" + id + "/send":
 			reply = `{"schema_version":1,"command_id":"` + cmd + `","state":"pending"}`
 		case conversationBase + "/" + id + "/receipt":
@@ -254,8 +256,18 @@ func TestConversationGatewaySessionBoundary(t *testing.T) {
 	if w := send("POST", conversationBase+"/"+id+"/stop", second, "", second); w.Code != 200 {
 		t.Fatalf("stop %d %s", w.Code, w.Body.String())
 	}
+	permission := antigravityBase + "/" + id + "/permission"
+	if w := send("POST", permission, "", `{}`, first); w.Code != 401 {
+		t.Fatalf("anonymous ACP permission: %d", w.Code)
+	}
+	if w := send("POST", permission, first, `{}`, second); w.Code != 403 {
+		t.Fatalf("ACP permission without matching CSRF: %d", w.Code)
+	}
+	if w := send("POST", permission, first, `{}`, first); w.Code != 200 {
+		t.Fatalf("owner ACP permission: %d", w.Code)
+	}
 	before := calls.Load()
-	for _, path := range []string{conversationBase + "/", conversationBase + "?foo=x", conversationBase + "/" + id + "/status?x=1", conversationBase + "/" + id + "/send/extra", conversationBase + "/%31"} {
+	for _, path := range []string{permission, antigravityBase + "?owner=another", antigravityBase + "/" + id + "/shared", conversationBase + "/", conversationBase + "?foo=x", conversationBase + "/" + id + "/status?x=1", conversationBase + "/" + id + "/send/extra", conversationBase + "/%31"} {
 		if w := send("GET", path, first, "", ""); w.Code == 200 {
 			t.Fatalf("accepted %s", path)
 		}

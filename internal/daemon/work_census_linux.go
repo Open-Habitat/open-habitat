@@ -91,6 +91,11 @@ func (c *ConversationController) census(ctx context.Context, clones *CloneJobs) 
 			entries = append(entries, entry{row, nil})
 		}
 	}
+	// ACP has no process bridge. Count a live child conservatively until
+	// reap, even between turns, when native tool descendants may still run.
+	for range c.acpRunning {
+		jobs = append(jobs, censusJob{Kind: "antigravity"})
+	}
 	for id, n := range c.titleWork {
 		for i := 0; i < n; i++ {
 			jobs = append(jobs, censusJob{Kind: "history_title", AgentID: "pi:" + id})

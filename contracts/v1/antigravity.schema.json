@@ -34,12 +34,12 @@
       "properties": { "schema_version": { "const": 1 }, "session": { "$ref": "#/$defs/listing" } }
     },
     "prompt": {
-      "type": "object", "additionalProperties": false, "required": ["command_id", "message"],
-      "properties": { "command_id": { "$ref": "#/$defs/uuid" }, "message": { "type": "string", "minLength": 1, "maxLength": 8192 } }
+      "type": "object", "additionalProperties": false, "required": ["command_id", "message", "instance"],
+      "properties": { "command_id": { "$ref": "#/$defs/uuid" }, "message": { "type": "string", "minLength": 1, "maxLength": 8192 }, "instance": { "$ref": "#/$defs/uuid" } }
     },
     "config": {
-      "type": "object", "additionalProperties": false, "required": ["id", "value"],
-      "properties": { "id": { "$ref": "#/$defs/opaque" }, "value": { "$ref": "#/$defs/opaque" } }
+      "type": "object", "additionalProperties": false, "required": ["id", "value", "instance"],
+      "properties": { "id": { "$ref": "#/$defs/opaque" }, "value": { "$ref": "#/$defs/opaque" }, "instance": { "$ref": "#/$defs/uuid" } }
     },
     "permissionReply": {
       "type": "object", "additionalProperties": false, "required": ["token", "decision"],
@@ -84,9 +84,10 @@
     },
     "view": {
       "type": "object", "additionalProperties": false,
-      "required": ["schema_version", "state", "blocks", "settings", "truncated", "images", "text_files"],
+      "required": ["schema_version", "instance", "state", "blocks", "settings", "truncated", "images", "text_files"],
       "properties": {
         "schema_version": { "const": 1 },
+        "instance": { "$ref": "#/$defs/uuid" },
         "state": { "enum": ["loading", "idle", "working", "waiting", "cancelling", "configuring", "interrupted", "closed"] },
         "problem": { "type": "string", "pattern": "^acp_[a-z_]+$", "maxLength": 64 },
         "turn": { "$ref": "#/$defs/uuid" },

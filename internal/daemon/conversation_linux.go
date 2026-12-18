@@ -493,7 +493,7 @@ func (c *ConversationController) shutdown() {
 	}
 	c.mu.Unlock()
 	for _, s := range acp {
-		s.peer.stop()
+		s.finish()
 	}
 	for _, s := range acp {
 		<-s.released

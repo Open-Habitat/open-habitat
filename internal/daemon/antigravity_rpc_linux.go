@@ -11,8 +11,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -48,6 +50,7 @@ type acpPeer struct {
 	writes       chan []byte
 	done, reaped chan struct{}
 	once         sync.Once
+	closing      atomic.Bool
 	processMu    sync.Mutex // PID remains reserved until Wait under this lock
 	waited       bool
 	mu           sync.Mutex
@@ -83,13 +86,24 @@ func launchACP(binary, home, username, cwd string, ws *os.File) (*acpPeer, error
 	}
 	defer inR.Close()
 	cmd.Stdout, cmd.Stdin = outW, inR
-	if err = cmd.Start(); err != nil {
+	p := &acpPeer{cmd: cmd, in: inW, out: outR, writes: make(chan []byte, 8), done: make(chan struct{}), reaped: make(chan struct{}), pending: make(map[string]func(acpFrame))}
+	started := make(chan error, 1)
+	go func() {
+		// Linux Pdeathsig follows the spawning thread, not just the daemon.
+		// Keep that thread alive until the direct child has been reaped.
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		err := cmd.Start()
+		started <- err
+		if err == nil {
+			p.wait()
+		}
+	}()
+	if err = <-started; err != nil {
 		outR.Close()
 		inW.Close()
 		return nil, err
 	}
-	p := &acpPeer{cmd: cmd, in: inW, out: outR, writes: make(chan []byte, 8), done: make(chan struct{}), reaped: make(chan struct{}), pending: make(map[string]func(acpFrame))}
-	go p.wait()
 	go p.write()
 	return p, nil
 }
@@ -97,16 +111,33 @@ func launchACP(binary, home, username, cwd string, ws *os.File) (*acpPeer, error
 func (p *acpPeer) wait() {
 	// Observe exit without reaping first. Kill residual processes in the
 	// original group while the leader's PID still cannot be reused.
-	for unix.Waitid(unix.P_PID, p.cmd.Process.Pid, nil, unix.WEXITED|unix.WNOWAIT, nil) == unix.EINTR {
+	var err error
+	for {
+		err = unix.Waitid(unix.P_PID, p.cmd.Process.Pid, nil, unix.WEXITED|unix.WNOWAIT, nil)
+		if err != unix.EINTR {
+			break
+		}
 	}
 	p.processMu.Lock()
-	_ = unix.Kill(-p.cmd.Process.Pid, unix.SIGKILL)
+	if err == nil {
+		_ = unix.Kill(-p.cmd.Process.Pid, unix.SIGKILL)
+	}
 	_ = p.cmd.Wait()
 	p.waited = true
 	p.processMu.Unlock()
 	// Drain final complete frames, but don't wait for an escaped descendant.
 	_ = p.out.SetReadDeadline(time.Now().Add(250 * time.Millisecond))
 	close(p.reaped)
+}
+
+// Ordinary stops close stdin first so the native runtime can settle its
+// own files. Bound the grace period; faults/timeouts use stop immediately.
+func (p *acpPeer) finish() {
+	if !p.closing.CompareAndSwap(false, true) {
+		return
+	}
+	_ = p.in.Close()
+	time.AfterFunc(2*time.Second, p.stop)
 }
 
 func (p *acpPeer) stop() {
@@ -138,6 +169,9 @@ func (p *acpPeer) write() {
 }
 
 func (p *acpPeer) emit(v any) bool {
+	if p.closing.Load() {
+		return false
+	}
 	data, err := json.Marshal(v)
 	if err != nil || len(data) >= acpFrameLimit {
 		return false
@@ -204,7 +238,11 @@ func (p *acpPeer) call(ctx context.Context, method string, params any, deliver f
 }
 
 func (p *acpPeer) read(incoming func(acpFrame)) {
-	defer p.stop()
+	defer func() {
+		if !p.closing.Load() {
+			p.stop()
+		}
+	}()
 	reader := bufio.NewReaderSize(p.out, 32<<10)
 	for {
 		var data []byte

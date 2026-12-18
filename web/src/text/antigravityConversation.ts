@@ -43,6 +43,8 @@ const fi = {
       "Yhteys Antigravityyn katkesi tai vuoro aikakatkaistiin. Viestiä ei lähetetty uudelleen.",
     acp_cancelled: "Vuoro pysäytettiin.",
     acp_turn_limited: "Antigravity lopetti vuoron ennen tavallista loppua.",
+    acp_stale_view:
+      "Tämä näkymä ei ole enää ajan tasalla. Avaa historia uudelleen.",
     acp_stale_permission:
       "Lupapyyntö ei ole enää voimassa tai vastausta ei voi valita.",
     acp_busy:
@@ -101,6 +103,8 @@ export const antigravityText = catalog(fi, {
     acp_cancelled: "The turn was stopped.",
     acp_turn_limited:
       "Antigravity stopped the turn before it finished normally.",
+    acp_stale_view:
+      "This view is out of date. Reload history before continuing.",
     acp_stale_permission:
       "This permission request has expired or that response isn't available.",
     acp_busy:

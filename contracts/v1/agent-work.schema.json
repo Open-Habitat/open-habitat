@@ -45,7 +45,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["kind"],
       "properties": {
-        "kind": {"enum": ["history_title", "clone", "workspace_operation"], "description": "history_title: a settled history being renamed through Pi’s native session writer; clone: a repository clone under way; workspace_operation: an operation holds the workspace writer (a publish's push, a deletion, an archive)."},
+        "kind": {"enum": ["history_title", "clone", "workspace_operation", "antigravity"], "description": "history_title: a settled history being renamed through Pi’s native session writer; clone: a repository clone under way; workspace_operation: an operation holds the workspace writer (a publish's push, a deletion, an archive); antigravity: a managed ACP child without a native process census."},
         "agent_id": {"$ref": "common.schema.json#/$defs/agentId"}
       }
     }}

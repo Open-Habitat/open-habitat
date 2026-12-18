@@ -32,12 +32,17 @@ func (c *ConversationController) acpEnabled() bool {
 
 func (c *ConversationController) stopACPIfDisabled() {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.acpRunning == 0 || c.acpEnabled() {
+		c.mu.Unlock()
 		return
 	}
+	children := make([]*acpSession, 0, c.acpRunning)
 	for _, s := range c.acpSessions {
-		s.peer.stop()
+		children = append(children, s)
+	}
+	c.mu.Unlock()
+	for _, s := range children {
+		s.finish()
 	}
 }
 
@@ -236,6 +241,10 @@ func (c *ConversationController) acpLaunch(ws *os.File, cwd string, b acpBinding
 			return nil, "acp_workspace"
 		}
 	}
+	instance, ok := uuid()
+	if !ok {
+		return nil, "acp_unavailable"
+	}
 	p, err := launchACP(binary, c.home, c.cfg.Username, cwd, ws)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) || errors.Is(err, os.ErrPermission) {
@@ -243,7 +252,7 @@ func (c *ConversationController) acpLaunch(ws *os.File, cwd string, b acpBinding
 		}
 		return nil, "acp_unavailable"
 	}
-	s := newACPSession(b.Native)
+	s := newACPSession(b.Native, instance)
 	s.peer = p
 	if c.acpSessions == nil {
 		c.acpSessions = map[string]*acpSession{}
@@ -260,6 +269,7 @@ func (c *ConversationController) acpLaunch(ws *os.File, cwd string, b acpBinding
 func (c *ConversationController) acpWatch(s *acpSession, ws *os.File, id string) {
 	s.peer.read(s.incoming)
 	<-s.peer.reaped
+	s.peer.stop()
 	s.mu.Lock()
 	if s.idle != nil {
 		s.idle.Stop()
@@ -312,7 +322,13 @@ func (c *ConversationController) acpInitialize(ctx context.Context, s *acpSessio
 			Prompt struct{ Image, EmbeddedContext bool } `json:"promptCapabilities"`
 		} `json:"agentCapabilities"`
 	}
-	if err := s.peer.call(ctx, "initialize", map[string]any{"protocolVersion": acpVersion, "clientCapabilities": map[string]any{}, "clientInfo": map[string]string{"name": "open-habitat", "version": "1"}}, func(raw json.RawMessage) error { return json.Unmarshal(raw, &init) }); err != nil {
+	c.mu.Lock()
+	version := c.version
+	c.mu.Unlock()
+	if version == "" {
+		version = "dev"
+	}
+	if err := s.peer.call(ctx, "initialize", map[string]any{"protocolVersion": acpVersion, "clientCapabilities": map[string]any{}, "clientInfo": map[string]string{"name": "open-habitat", "version": version}}, func(raw json.RawMessage) error { return json.Unmarshal(raw, &init) }); err != nil {
 		return acpProblem(err, false)
 	}
 	if init.Version != acpVersion || !init.Caps.Load {
@@ -339,7 +355,7 @@ func (c *ConversationController) acpInitialize(ctx context.Context, s *acpSessio
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if s.view.State != "loading" {
+		if s.view.State != "loading" || (loading && session.ID != "" && session.ID != s.native) {
 			return errACPEnded
 		}
 		if !loading {
@@ -365,11 +381,16 @@ func (c *ConversationController) acpControl(w http.ResponseWriter, r *http.Reque
 	switch action {
 	case "prompt":
 		var req struct {
-			Command string `json:"command_id"`
-			Message string `json:"message"`
+			Command  string `json:"command_id"`
+			Message  string `json:"message"`
+			Instance string `json:"instance"`
 		}
 		if decodeControl(r, &req, 66000) != nil || !sessionIDPattern.MatchString(req.Command) || strings.TrimSpace(req.Message) == "" || len(req.Message) > acpBlockBytes || strings.HasPrefix(strings.TrimSpace(req.Message), "/") || strings.HasPrefix(strings.TrimSpace(req.Message), "!") {
 			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		if req.Instance != s.view.Instance {
+			snapshotError(w, 409, "acp_stale_view")
 			return
 		}
 		s.mu.Lock()
@@ -424,9 +445,13 @@ func (c *ConversationController) acpControl(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	case "config":
-		var req struct{ ID, Value string }
+		var req struct{ ID, Value, Instance string }
 		if decodeControl(r, &req, 8192) != nil || !acpOpaque(req.ID) || !acpOpaque(req.Value) {
 			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		if req.Instance != s.view.Instance {
+			snapshotError(w, 409, "acp_stale_view")
 			return
 		}
 		if code := s.configure(r.Context(), req.ID, req.Value); code != "" {

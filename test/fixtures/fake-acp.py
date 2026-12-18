@@ -95,6 +95,7 @@ for line in sys.stdin:
             # The next native event changes a dependent option; the response
             # must not overwrite it if the HTTP goroutine runs later.
             settings["thought"] = "high"
+            (root / session).write_text(json.dumps({"updates": entries, "settings": settings}))
             update("config_option_update", remember=False, configOptions=config())
     elif method == "session/prompt":
         assert request is None and args["sessionId"] == session
@@ -113,9 +114,10 @@ for line in sys.stdin:
         if prompt in ("approve", "deny"):
             tool = {"toolCallId": f"tool-{id}", "title": "Read example file", "status": "pending", "rawInput": {"path": "example.txt"}}
             update("tool_call", **tool)
+            update("tool_call_update", toolCallId=tool["toolCallId"], content=[{"type": "content", "content": {"type": "text", "text": "Permission requested"}}])
             question = "permission-" + str(id)
             emit(id=question, method="session/request_permission", params={"sessionId": session, "toolCall": {"toolCallId": tool["toolCallId"]}, "options": [{"optionId": "once-id", "kind": "allow_once", "name": "Allow once"}, {"optionId": "deny-id", "kind": "reject_once", "name": "Deny"}, {"optionId": "never-choose", "kind": "allow_always", "name": "Allow always"}]})
-            update("tool_call_update", toolCallId=tool["toolCallId"], content=[{"type": "content", "content": {"type": "text", "text": "Permission requested"}}])
+            update("tool_call_update", toolCallId=tool["toolCallId"], status="pending")
             continue
         finish()
     elif method == "session/cancel":
@@ -132,3 +134,6 @@ for line in sys.stdin:
         finish()
     else:
         raise ValueError(f"Unexpected message: {method}")
+
+if session:
+    (root / "graceful-stop").write_text(session)

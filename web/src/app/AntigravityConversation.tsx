@@ -216,6 +216,7 @@ export function AntigravityConversation({
     !offline &&
     !busy &&
     !sendUnknown &&
+    problem !== "acp_stale_view" &&
     !!csrf;
   const ended = view?.state === "closed" || view?.state === "interrupted";
   const status = opening
@@ -254,10 +255,14 @@ export function AntigravityConversation({
     if (view?.turn) void write("cancel", { turn: view.turn });
   };
   const send = (message = draft.get()) => {
-    if (!ready || !message.trim()) return;
-    void write("prompt", { message, command_id: crypto.randomUUID() }, () => {
-      if (draft.get() === message) draft.change("");
-    });
+    if (!view || !ready || !message.trim()) return;
+    void write(
+      "prompt",
+      { message, command_id: crypto.randomUUID(), instance: view.instance },
+      () => {
+        if (draft.get() === message) draft.change("");
+      },
+    );
   };
   const reload = () => {
     setProblem("");
@@ -307,6 +312,7 @@ export function AntigravityConversation({
       <header
         className="ah-agent-header ah-acp-header"
         data-testid="antigravity-conversation"
+        data-activity="unknown"
       >
         <Link to={`/workspaces/${workspace}`} aria-label={t.back}>
           {workspaceName}
@@ -361,7 +367,9 @@ export function AntigravityConversation({
             )}
           </p>
         ) : null}
-        {(ended || offline || sendUnknown) && csrf && !opening ? (
+        {(ended || offline || sendUnknown || problem === "acp_stale_view") &&
+        csrf &&
+        !opening ? (
           <ControlButton
             variant="secondary"
             size="row"
@@ -428,6 +436,7 @@ export function AntigravityConversation({
                         onChange={(e) =>
                           void write("config", {
                             id: setting.id,
+                            instance: view.instance,
                             value: e.currentTarget.value,
                           })
                         }

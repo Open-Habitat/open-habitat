@@ -101,14 +101,14 @@ func TestAntigravityConversationNativeLifecycle(t *testing.T) {
 	id := opened.Session.ID
 	path := acpPath + "/" + id
 	s := acpSessionAt(t, c, id)
-	acpPost(t, c, path+"/config", map[string]string{"id": "model", "value": "model-two"}, 200)
-	acpPost(t, c, path+"/config", map[string]string{"id": "model", "value": "not-offered"}, 409)
+	acpPost(t, c, path+"/config", map[string]string{"id": "model", "value": "model-two", "instance": s.view.Instance}, 200)
+	acpPost(t, c, path+"/config", map[string]string{"id": "model", "value": "not-offered", "instance": s.view.Instance}, 409)
 	if got := awaitACP(t, s, "idle", ""); len(got.Settings) != 2 || got.Settings[0].Current != "model-two" {
 		t.Fatalf("settings: %+v", got.Settings)
 	}
 	prompt := func(message string) map[string]string {
 		cmd, _ := uuid()
-		return map[string]string{"command_id": cmd, "message": message}
+		return map[string]string{"command_id": cmd, "message": message, "instance": s.view.Instance}
 	}
 	acpPost(t, c, path+"/prompt", prompt("/unsupported"), 400)
 	acpPost(t, c, path+"/prompt", prompt("text with /api/v1/attachments/11111111-1111-4111-8111-111111111111"), 400)
@@ -116,7 +116,7 @@ func TestAntigravityConversationNativeLifecycle(t *testing.T) {
 		send := prompt(decision)
 		acpPost(t, c, path+"/prompt", send, 200)
 		got := awaitACP(t, s, "waiting", "")
-		if got.Permission == nil || !got.Permission.Allow || !strings.Contains(got.Permission.Detail, "example.txt") {
+		if got.Permission == nil || !got.Permission.Allow || !strings.Contains(got.Permission.Detail, "example.txt") || !strings.Contains(got.Permission.Detail, "Permission requested") {
 			t.Fatalf("permission: %+v", got.Permission)
 		}
 		stale, _ := uuid()
@@ -145,18 +145,32 @@ func TestAntigravityConversationNativeLifecycle(t *testing.T) {
 	if n < 9 {
 		t.Fatalf("too few projected blocks: %+v", got.Blocks)
 	}
+	if got.Settings[1].Current != "high" {
+		t.Fatalf("config update did not follow response: %+v", got.Settings)
+	}
+	jobs := c.census(t.Context(), nil)["jobs"].([]censusJob)
+	if len(jobs) == 0 || jobs[0].Kind != "antigravity" {
+		t.Fatalf("work census misses ACP: %+v", jobs)
+	}
 	stop()
+	if _, err = os.Stat(filepath.Join(nativeDir, "graceful-stop")); err != nil {
+		t.Fatalf("ACP did not settle on stdin EOF: %v", err)
+	}
+	stalePrompt := prompt("old generation")
 	c, stop = h.daemon()
 	defer stop()
 	c.FixtureSetAGY(binary)
 	acpPost(t, c, path+"/open", workspace, 200)
 	s = acpSessionAt(t, c, id)
+	if w := acpPost(t, c, path+"/prompt", stalePrompt, 409); !strings.Contains(w.Body.String(), "acp_stale_view") {
+		t.Fatal(w.Body.String())
+	}
 	got = awaitACP(t, s, "idle", "")
 	if len(got.Blocks) != n || got.Permission != nil || got.Settings[0].Current != "model-two" {
 		t.Fatalf("bad native replay: %+v", got)
 	}
 	raw, _ := json.Marshal(got)
-	for _, line := range []string{"Synthetic thinking", "Synthetic streamed reply", "Allowed once", "Denied", "example.txt"} {
+	for _, line := range []string{"Synthetic thinking", "Synthetic streamed reply", "Allowed once", "Denied", "example.txt", "once-id", "deny-id"} {
 		if !strings.Contains(string(raw), line) {
 			t.Fatalf("replay missing %q", line)
 		}
@@ -184,4 +198,50 @@ func TestAntigravityConversationNativeLifecycle(t *testing.T) {
 	}
 	// The native ID is never a route address for Pi or a participant.
 	acpPost(t, c, path+"/share", struct{}{}, 404)
+}
+
+func TestAntigravityPermissionTargetChanges(t *testing.T) {
+	s := newACPSession("native", ownershipTestID)
+	s.view.Turn = ownershipTestID
+	s.updateLocked(json.RawMessage(`{"sessionUpdate":"tool_call","toolCallId":"tool","title":"Read","rawInput":{"path":"first.txt"}}`), true)
+	s.questions = []acpPermission{{toolID: "tool", Allow: true, allowID: "once"}}
+	s.view.Permission = &s.questions[0]
+	s.updateLocked(json.RawMessage(`{"sessionUpdate":"tool_call_update","toolCallId":"tool","rawInput":{"path":"second.txt"}}`), true)
+	if s.view.Permission.Allow || s.view.Permission.allowID != "" {
+		t.Fatal("a stale permission can approve the changed target")
+	}
+	s.dropLocked(1)
+	if !s.toolFactsLost {
+		t.Fatal("the turn may approve a tool whose details were evicted")
+	}
+}
+
+func TestAntigravityAttachmentProjection(t *testing.T) {
+	home := t.TempDir()
+	root, err := attachmentRoot(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	put := func(data []byte) string {
+		id, _ := uuid()
+		if err := root.WriteFile(id, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		return "/api/v1/attachments/" + id
+	}
+	image := put([]byte("\x89PNG\r\n\x1a\nexample"))
+	text := put([]byte("example configuration\n"))
+	pdf := put([]byte("%PDF-1.7\n"))
+	msg := "Read the example attachments\n" + image + "\n" + text
+	blocks, err := acpPromptBlocks(home, msg, true, true)
+	if err != nil || len(blocks) != 3 || blocks[1]["type"] != "image" || blocks[2]["type"] != "resource" {
+		t.Fatalf("attachment projection: %v, %v", blocks, err)
+	}
+	if _, err = acpPromptBlocks(home, msg, true, false); err == nil {
+		t.Fatal("embedded context without capability")
+	}
+	if _, err = acpPromptBlocks(home, "unsupported "+pdf, true, true); err == nil {
+		t.Fatal("PDF silently admitted")
+	}
 }
