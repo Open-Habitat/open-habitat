@@ -175,7 +175,7 @@ func (n *nativeUpgrade) prepare(ctx context.Context, l *Lock, o Operation) error
 	}
 	// Do not capture mutable sessions until the gateway and its entry points
 	// have stopped. This phase only requires the same authenticated predecessor.
-	old, _, e := installedRelease(ctx)
+	old, predecessor, e := installedRelease()
 	if e != nil {
 		return e
 	}
@@ -186,7 +186,15 @@ func (n *nativeUpgrade) prepare(ctx context.Context, l *Lock, o Operation) error
 	if old.Release != r.manifest.Upgrade.Predecessor {
 		return ErrUpgradeTarget
 	}
-	return nil
+	// A started operation can be resumed without a fresh approval. Recheck
+	// the staged edge before it can quiesce for the first time.
+	if o.Phase == "started" {
+		u := selectorUpgrade{installPrefix, n.site.Profiles, predecessor, r, 0, n.site.Immutable()}
+		if _, check := u.changes(ctx, false); check.Status == "fail" {
+			return selectorRefusal(check)
+		}
+	}
+	return generationMatches(ctx, old, predecessor)
 }
 
 func (n *nativeUpgrade) quiesce(ctx context.Context, l *Lock, o Operation) error {
@@ -280,8 +288,7 @@ func (n *nativeUpgrade) activate(ctx context.Context, l *Lock, o Operation) erro
 	if e = n.stageTaskfleetHomes(ctx, n.proof.Users); e != nil {
 		return e
 	}
-	// Selector replacement is restricted to this pinned predecessor/successor.
-	if e = switchUpgradeSelectors(n.site, n.predecessorDigest()); e != nil {
+	if e = switchUpgradeSelectors(ctx, n.site, r); e != nil {
 		return e
 	}
 	ps, e := nativePreparePolicies(ctx, n.site)
@@ -706,37 +713,22 @@ func parseUserUnits(b []byte) ([]string, bool) {
 	slices.Sort(out)
 	return out, true
 }
-func switchUpgradeSelectors(s Site, predecessor string) error {
-	old := generationParent + "/" + predecessor
-	if e := replaceUpgradeLink("/opt/open-habitat/current", old, generationPath(s)); e != nil {
+func switchUpgradeSelectors(ctx context.Context, s Site, successor AuthenticatedRelease) error {
+	pin := successor.manifest.Upgrade.Predecessor
+	predecessor, e := authenticateReleaseFile(generationParent+"/"+pin.ManifestSHA256, pin)
+	if e != nil {
 		return e
 	}
-	// Either generation may hold its payloads itself (published before the
-	// content store) or link to the store; the selector names the runtime.
-	for _, p := range s.Profiles {
-		want, e := generationRuntime(generationPath(s), p)
-		if errors.Is(e, os.ErrNotExist) && p != "core" {
-			continue
-		} else if e != nil {
-			return e
-		}
-		have, e := generationRuntime(old, p)
-		if e != nil {
-			return e
-		}
-		path := "/opt/open-habitat/profiles/" + p
-		if p == "core" {
-			path = "/opt/open-habitat/core"
-		}
-		if e = replaceUpgradeLink(path, have, want); e != nil {
-			return e
-		}
+	u := selectorUpgrade{installPrefix, s.Profiles, predecessor, successor, 0, s.Immutable()}
+	if e = u.switchLinks(ctx); e != nil {
+		return e
 	}
-	return finishGeneration(s)
+	return finishGenerationPolicies(s)
 }
+
 func replaceUpgradeLink(path, old, want string) error {
 	have, e := os.Readlink(path)
-	if e != nil {
+	if e != nil && !(old == "" && errors.Is(e, os.ErrNotExist)) {
 		return e
 	}
 	if have == want {

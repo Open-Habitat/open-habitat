@@ -87,7 +87,7 @@ func verifyUpgradeProductFiles(ctx context.Context, exe, web string, product []P
 // A generation retains its independently authenticated release metadata and
 // declaration. The declaration holds references, not credential contents. It is
 // predecessor evidence, never a replacement broker/native identity registry.
-func installedRelease(ctx context.Context) (Site, AuthenticatedRelease, error) {
+func installedRelease() (Site, AuthenticatedRelease, error) {
 	gen, e := os.Readlink("/opt/open-habitat/current")
 	if e != nil || filepath.Dir(gen) != generationParent || !digestRE.MatchString(filepath.Base(gen)) {
 		return Site{}, AuthenticatedRelease{}, ErrUpgradeTarget
@@ -100,10 +100,7 @@ func installedRelease(ctx context.Context) (Site, AuthenticatedRelease, error) {
 		return s, AuthenticatedRelease{}, ErrUpgradeTarget
 	}
 	r, e := authenticateReleaseFile(gen, s.Release)
-	if e != nil {
-		return s, r, e
-	}
-	return s, r, generationMatches(ctx, s, r)
+	return s, r, e
 }
 
 func upgradeDeclarationSame(a, b Site) bool {

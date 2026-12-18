@@ -3,8 +3,10 @@
 package host
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -26,14 +28,27 @@ func TestApplyProfilePublicationAndUpgrade(t *testing.T) {
 		os.Remove(headlessShellAppArmor.Path)
 		os.Remove(needrestartOverride.Path)
 	})
-	s := Site{Profiles: []string{"core", "integrations", "native-build", "python", "containers"}, Release: Release{"1", strings.Repeat("a", 64)}}
+	s := Site{Profiles: []string{"core", "integrations", "native-build", "python", "containers"}}
+	var artifacts []ReleaseArtifact
+	for _, profile := range s.Profiles {
+		file := "tool"
+		if profile == "native-build" {
+			file = ""
+		}
+		a, _ := browserSelectorArtifact(t, profile, file)
+		artifacts = append(artifacts, a)
+	}
+	m := releaseManifest(artifacts...)
+	m.Platform = "ubuntu-24.04-" + runtime.GOARCH
+	predecessor := authenticatedFixture(t, m)
+	s.Release = releasePin(predecessor)
 	// A generation from before the content store holds its payloads; a later
 	// one links each profile to its store entry. The upgrade below crosses
 	// from the first layout to the second.
 	prepare := func(site Site, unit string, store bool) {
 		payloads := generationPath(site) + "/payloads"
 		if store {
-			entry := root + "/payloads/" + strings.Repeat(site.Release.ManifestSHA256[:1], 64)
+			entry := root + "/payloads/" + payloadsName(artifacts)
 			if err := os.MkdirAll(generationPath(site), 0755); err != nil {
 				t.Fatal(err)
 			}
@@ -56,6 +71,9 @@ func TestApplyProfilePublicationAndUpgrade(t *testing.T) {
 		}
 	}
 	prepare(s, "[Service]\nType=oneshot\nExecStart=/bin/true\n", false)
+	manifest, err := EncodeRelease(m)
+	mustSelector(t, err)
+	mustSelector(t, os.WriteFile(generationPath(s)+"/release.json", manifest, 0644))
 	// The customer's app registration predates apply and is not apply's to own.
 	app := "{\"dropbox\": {\"client_id\": \"k\", \"client_secret\": \"v\"},\n\"tools\": {\"rclone\": \"/opt/old\"}}\n"
 	if err := os.WriteFile(integrationsConfig, []byte(app), 0600); err != nil {
@@ -143,9 +161,13 @@ func TestApplyProfilePublicationAndUpgrade(t *testing.T) {
 	published = []byte(edited)
 	check(s)
 	successor := s
-	successor.Release.ManifestSHA256 = strings.Repeat("b", 64)
+	m.Version = "1.2.4"
+	sum := closureSum("synthetic product")
+	m.Upgrade = &ReleaseUpgrade{Protocol: 1, Predecessor: s.Release, PredecessorBinarySHA256: sum, Product: []ProductFile{{"open-habitat", sum, 0755}, {"web/index.html", sum, 0644}}}
+	target := authenticatedFixture(t, m)
+	successor.Release = releasePin(target)
 	prepare(successor, "[Service]\nType=oneshot\nExecStart=/bin/false\n", true)
-	if err := switchUpgradeSelectors(successor, s.Release.ManifestSHA256); err != nil {
+	if err := switchUpgradeSelectors(context.Background(), successor, target); err != nil {
 		t.Fatal(err)
 	}
 	check(successor)

@@ -69,7 +69,11 @@ func nativeCommandTimeout(ctx context.Context, budget time.Duration, path string
 	return b.data.Bytes(), nil
 }
 func trustedBytes(path string, max int64) ([]byte, error) {
-	fd, e := openDir(filepath.Dir(path), 0, false)
+	return trustedBytesAs(path, max, 0)
+}
+
+func trustedBytesAs(path string, max int64, owner uint32) ([]byte, error) {
+	fd, e := openDir(filepath.Dir(path), owner, false)
 	if e != nil {
 		return nil, e
 	}
@@ -81,7 +85,7 @@ func trustedBytes(path string, max int64) ([]byte, error) {
 	file := os.NewFile(uintptr(f), "input")
 	defer file.Close()
 	var st unix.Stat_t
-	if unix.Fstat(f, &st) != nil || st.Uid != 0 || st.Mode&0022 != 0 || st.Mode&unix.S_IFMT != unix.S_IFREG || st.Nlink != 1 || st.Size < 1 || st.Size > max {
+	if unix.Fstat(f, &st) != nil || st.Uid != owner || st.Mode&0022 != 0 || st.Mode&unix.S_IFMT != unix.S_IFREG || st.Nlink != 1 || st.Size < 1 || st.Size > max {
 		return nil, ErrTrust
 	}
 	b, e := io.ReadAll(io.LimitReader(file, max+1))

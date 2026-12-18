@@ -111,7 +111,9 @@ func generationMatches(ctx context.Context, s Site, r AuthenticatedRelease) erro
 		return ErrReleaseTarget
 	}
 	for _, profile := range s.Profiles {
-		if profile == "core" {
+		// A metadata-only browser profile never published a selector. A
+		// retained browser link (or an empty directory) is not part of it.
+		if profile == "core" || profile == "browser" && !shipsBrowserRuntime(r) {
 			continue
 		}
 		if runtime, e := generationRuntime(gen, profile); e == nil {
@@ -413,10 +415,14 @@ func finishGeneration(s Site) error {
 			return e
 		}
 	}
-	if e = publishPiRuntime("/opt/open-habitat", generationPath(s), 0); e != nil {
+	return finishGenerationPolicies(s)
+}
+
+func finishGenerationPolicies(s Site) error {
+	if e := publishPiRuntime("/opt/open-habitat", generationPath(s), 0); e != nil {
 		return e
 	}
-	if e = installPolicy("/", policyFile{"/opt/open-habitat/site-origin.json", siteFactsFile(s)}, 0); e != nil {
+	if e := installPolicy("/", policyFile{"/opt/open-habitat/site-origin.json", siteFactsFile(s)}, 0); e != nil {
 		return e
 	}
 	if slices.Contains(s.Profiles, "editor") {
@@ -436,7 +442,7 @@ func finishGeneration(s Site) error {
 		}
 	}
 	// After the profile link, so the published tool paths already resolve.
-	if e = publishIntegrationTools(); e != nil {
+	if e := publishIntegrationTools(); e != nil {
 		return e
 	}
 	units, e := runtimeUserPolicies(s)
