@@ -2,7 +2,8 @@
 created: 2026-12-18
 updated: 2026-12-18
 type: bug
-status: untriaged
+status: open
+preparation: ready
 priority: normal
 provenance: other
 provenance_detail: Observed during a named-release upgrade
