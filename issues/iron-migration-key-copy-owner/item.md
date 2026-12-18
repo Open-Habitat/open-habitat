@@ -2,7 +2,7 @@
 created: 2026-12-18
 updated: 2026-12-18
 type: bug
-status: open
+status: testing
 preparation: ready
 priority: normal
 provenance: other
