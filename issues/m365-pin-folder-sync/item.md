@@ -1,8 +1,8 @@
 ---
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-18
 type: feature
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: Implementation follow-up to the maintainer-selected Kortissa flow, pending ADR 0048 approval
