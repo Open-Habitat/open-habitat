@@ -32,3 +32,8 @@ Also reported: the unverified publisher means another organisation always needs 
 
 Investigate against current main (the tester ran v0.1.18; some of this may have changed since): for each finding, confirm or refute in the code and texts, separate plain defects with one clear expected behaviour (wrong or inconsistent names, lost state that changes the saved tenancy, missing Entra step) from design choices, and propose a prototype round for the design choices.
 
+## Comments
+
+### 2026-12-18T04:32:01Z · @conductor
+
+Also in scope: the guide should say that without a verified publisher another organisation always needs administrator consent (the reply to the tester promised this).
