@@ -21,7 +21,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -116,7 +115,7 @@ type ownMachineEnv struct {
 	// account's user manager runs and outlives the daemon (lingering).
 	userManager  func(ctx context.Context, args ...string) error
 	managerReady func() bool
-	managedUnit  func(ctx context.Context, path string) (bool, error)
+	managedUnit  func(ctx context.Context, path string, allowLegacy bool) (bool, error)
 	now          func() time.Time
 	// comment names the account and site on the machine's line.
 	comment string
@@ -140,15 +139,11 @@ func newOwnMachineEnv(cfg transport.Config) ownMachineEnv {
 		defer cancel()
 		return systemctl(run, args...).Run()
 	}
-	env.managedUnit = func(ctx context.Context, path string) (bool, error) {
+	env.managedUnit = func(ctx context.Context, path string, allowLegacy bool) (bool, error) {
 		run, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		out, err := systemctl(run, "show", "--all", "-p", "FragmentPath", "-p", "DropInPaths", tailnetUnit).Output()
-		if err != nil {
-			return false, err
-		}
-		lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-		return len(lines) == 2 && slices.Contains(lines, "FragmentPath="+path) && slices.Contains(lines, "DropInPaths="), nil
+		out, err := systemctl(run, "show", "--all", "-p", "FragmentPath", "-p", "DropInPaths", "-p", "ExecStart", tailnetUnit).Output()
+		return err == nil && env.matchesManagedUnit(string(out), path, allowLegacy), err
 	}
 	env.managerReady = func() bool {
 		if _, err := os.Stat(filepath.Join("/var/lib/systemd/linger", cfg.Username)); err != nil {
@@ -198,6 +193,34 @@ func (e ownMachineEnv) controlPath(name string) string {
 // systemd specifiers; the distinct-UID test runs it with real paths.
 func tailscaledArgs(socket, state, config string) []string {
 	return []string{"--tun=userspace-networking", "--socket=" + socket, "--statedir=" + state, "--port=0", "--config=" + config, tailnetNoLogs}
+}
+
+// matchesManagedUnit permits service-wide defaults (such as an account-wide
+// umask), but not unit-specific overrides or a different effective command.
+func (e ownMachineEnv) matchesManagedUnit(out, path string, allowLegacy bool) bool {
+	props := make(map[string]string, 3)
+	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+		key, value, ok := strings.Cut(line, "=")
+		if _, duplicate := props[key]; !ok || duplicate {
+			return false
+		}
+		props[key] = value
+	}
+	drops, ok := props["DropInPaths"]
+	if len(props) != 3 || !ok || props["FragmentPath"] != path {
+		return false
+	}
+	for _, drop := range strings.Fields(drops) {
+		if !filepath.IsAbs(drop) || filepath.Base(filepath.Dir(drop)) != "service.d" {
+			return false
+		}
+	}
+	args := tailscaledArgs(e.socket(), filepath.Join(e.home, tailnetStateRel), filepath.Join(e.home, tailnetConfigRel, tailnetConfigName))
+	cmd := props["ExecStart"]
+	matches := func(args []string) bool {
+		return strings.Count(cmd, "{ path=") == 1 && strings.HasPrefix(cmd, "{ path="+e.tailscaled+" ; argv[]="+e.tailscaled+" "+strings.Join(args, " ")+" ; ")
+	}
+	return matches(args) || (allowLegacy && matches(args[:len(args)-1]))
 }
 
 // tailnetUnitText is the user unit. RuntimeDirectoryMode=0700 is what keeps
@@ -886,7 +909,7 @@ func (e ownMachineEnv) reconcileTailnetNoLogs(ctx context.Context) error {
 		return errUserManager
 	}
 	path := filepath.Join(e.home, ".config/systemd/user", tailnetUnit)
-	if managed, err := e.managedUnit(ctx, path); !managed || err != nil {
+	if managed, err := e.managedUnit(ctx, path, true); !managed || err != nil {
 		return err
 	}
 	if isLegacy {
@@ -900,7 +923,7 @@ func (e ownMachineEnv) reconcileTailnetNoLogs(ctx context.Context) error {
 	if err := e.userManager(ctx, "daemon-reload"); err != nil {
 		return err
 	}
-	if managed, err := e.managedUnit(ctx, path); !managed || err != nil {
+	if managed, err := e.managedUnit(ctx, path, false); !managed || err != nil {
 		return err
 	}
 	if err := e.userManager(ctx, "try-restart", tailnetUnit); err != nil {

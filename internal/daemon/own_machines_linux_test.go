@@ -203,6 +203,30 @@ RestartSec=5
 WantedBy=default.target
 `
 
+func TestOwnMachinesManagedUnitReadback(t *testing.T) {
+	env := ownMachineEnv{home: "/home/agent", runtimeDir: "/run/user/1000", tailscaled: "/opt/bin/tailscaled"}
+	const path = "/home/agent/.config/systemd/user/habitat-tailscale.service"
+	const command = "ExecStart={ path=/opt/bin/tailscaled ; argv[]=/opt/bin/tailscaled --tun=userspace-networking --socket=/run/user/1000/habitat-tailscale/ts.sock --statedir=/home/agent/.local/state/habitat-tailscale --port=0 --config=/home/agent/.config/habitat-tailscale/tailscaled.json"
+	for _, tc := range []struct {
+		name, fragment, drops, exec string
+		allowLegacy, want           bool
+	}{
+		{"current", path, "", command + " --no-logs-no-support", false, true},
+		{"legacy with service-wide default", path, "/home/agent/.config/systemd/user/service.d/10-policy.conf", command, true, true},
+		{"legacy after reload", path, "", command, false, false},
+		{"shadowed", "/etc/systemd/user/habitat-tailscale.service", "", command, true, false},
+		{"specific override", path, "/home/agent/.config/systemd/user/habitat-tailscale.service.d/override.conf", command, true, false},
+		{"altered command", path, "/etc/systemd/user/service.d/10-policy.conf", command + " --verbose=2", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := tc.exec + " ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }\nFragmentPath=" + tc.fragment + "\nDropInPaths=" + tc.drops + "\n"
+			if got := env.matchesManagedUnit(out, path, tc.allowLegacy); got != tc.want {
+				t.Fatalf("manager readback matched = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestOwnMachinesReconcileNoLogs(t *testing.T) {
 	for _, tc := range []struct {
 		name, unit, failCommand string
@@ -237,7 +261,7 @@ func TestOwnMachinesReconcileNoLogs(t *testing.T) {
 			env := ownMachineEnv{
 				home: home, tailscaled: profileTailscaled,
 				managerReady: func() bool { return true },
-				managedUnit: func(_ context.Context, got string) (bool, error) {
+				managedUnit: func(_ context.Context, got string, _ bool) (bool, error) {
 					if got != path {
 						t.Fatalf("checking manager path %q, want %q", got, path)
 					}
