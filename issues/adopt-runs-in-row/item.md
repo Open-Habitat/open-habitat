@@ -1,9 +1,9 @@
 ---
 created: 2026-12-13
-updated: 2026-12-14
+updated: 2026-12-18
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: chat:conductor-1213/adopt-runs-row
