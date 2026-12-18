@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
@@ -147,7 +148,9 @@ func coreClosure(mutate func(files map[string]RuntimeFile, versions map[string]s
 		files["runtime/node_modules/"+name+"/package.json"] = RuntimeFile{Component: "npm:node_modules/" + name, Mode: 0644}
 		versions["npm:node_modules/"+name] = version
 	}
-	files["runtime/agent-bin/taskfleet"] = RuntimeFile{Component: "taskfleet", Mode: 0755}
+	files[legacyTaskfleetFile] = RuntimeFile{Component: "agent-launcher", Mode: 0755}
+	files[isolatedTaskfleetFile] = RuntimeFile{Component: "taskfleet", Mode: 0755}
+	files["runtime/taskfleet/bin/taskfleet"] = RuntimeFile{Component: "agent-launcher", Mode: 0755}
 	files["runtime/agent-bin/workmux"] = RuntimeFile{Component: "workmux", Mode: 0755}
 	files["runtime/agent-bin/pi"] = RuntimeFile{Component: "agent-launcher", Mode: 0755}
 	files["runtime/agent-bin/pbcopy"] = RuntimeFile{Component: "agent-launcher", Mode: 0755}
@@ -200,7 +203,9 @@ func TestReleaseClosureCoreAgentTools(t *testing.T) {
 	}
 	for name, mutate := range map[string]func(map[string]RuntimeFile, map[string]string){
 		"resolver missing":         func(f map[string]RuntimeFile, _ map[string]string) { delete(f, "runtime/taskfleet/model-resolver") },
-		"taskfleet missing":        func(f map[string]RuntimeFile, _ map[string]string) { delete(f, "runtime/agent-bin/taskfleet") },
+		"taskfleet shim missing":   func(f map[string]RuntimeFile, _ map[string]string) { delete(f, legacyTaskfleetFile) },
+		"taskfleet writer missing": func(f map[string]RuntimeFile, _ map[string]string) { delete(f, isolatedTaskfleetFile) },
+		"taskfleet guard missing":  func(f map[string]RuntimeFile, _ map[string]string) { delete(f, "runtime/taskfleet/bin/taskfleet") },
 		"workmux missing":          func(f map[string]RuntimeFile, _ map[string]string) { delete(f, "runtime/agent-bin/workmux") },
 		"launcher missing":         func(f map[string]RuntimeFile, _ map[string]string) { delete(f, "runtime/agent-bin/pi") },
 		"pbcopy missing":           func(f map[string]RuntimeFile, _ map[string]string) { delete(f, "runtime/agent-bin/pbcopy") },
@@ -371,9 +376,11 @@ func TestReleaseCoreAgentToolsObserved(t *testing.T) {
 	if status, reason := coreAgentToolsObserved(context.Background(), r, gen); status != "pass" || reason != "taskfleet_runtime_planned" {
 		t.Fatal(status, reason)
 	}
-	for name := range CoreAgentTools {
-		path := "runtime/agent-bin/" + name
-		if e := os.MkdirAll(gen+"runtime/agent-bin", 0755); e != nil {
+	for _, path := range []string{
+		legacyTaskfleetFile, isolatedTaskfleetFile, "runtime/taskfleet/bin/taskfleet",
+		"runtime/agent-bin/workmux", "runtime/agent-bin/pi", "runtime/agent-bin/pbcopy", "runtime/agent-bin/pbpaste",
+	} {
+		if e := os.MkdirAll(filepath.Dir(gen+path), 0755); e != nil {
 			t.Fatal(e)
 		}
 		// coreClosure's file digest is the digest of its own path.

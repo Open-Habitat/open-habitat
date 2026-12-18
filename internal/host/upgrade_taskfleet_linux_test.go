@@ -89,17 +89,10 @@ func TestTaskfleetUpgradePlanContinuation(t *testing.T) {
 
 func TestTaskfleetUpgradeManifestClosure(t *testing.T) {
 	const guard = "runtime/taskfleet/bin/taskfleet"
-	isolate := func(f map[string]RuntimeFile, v map[string]string) {
-		v["taskfleet"] = "0.29.1"
-		f[isolatedTaskfleetFile] = f[legacyTaskfleetFile]
-		f[legacyTaskfleetFile] = RuntimeFile{Component: "agent-launcher", Mode: 0755}
-		f[guard] = RuntimeFile{Component: "agent-launcher", Mode: 0755}
-	}
-	core := coreClosure(isolate)
+	core := coreClosure(nil)
 	core.Archive, core.SHA256, core.Size, core.ExpandedSize = "core.tar.gz", strings.Repeat("a", 64), 100, 1024
 	core.Requires, core.Packages = []string{}, []RuntimePackage{}
-	bad := coreClosure(func(f map[string]RuntimeFile, v map[string]string) {
-		isolate(f, v)
+	bad := coreClosure(func(f map[string]RuntimeFile, _ map[string]string) {
 		f[legacyTaskfleetFile] = f[isolatedTaskfleetFile]
 	})
 	if !validCoreRuntime(core) || validCoreRuntime(bad) {
