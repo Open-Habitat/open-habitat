@@ -2,13 +2,14 @@
 created: 2026-12-18
 updated: 2026-12-18
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed during two sequential focused daemon race runs
 source_ref: taskfleet:01ma3w4dszb6mx9ta4mq8tztyr/daemon-tests-read-live-upgrade-fence
 originating_run: 01ma3w4dszb6mx9ta4mq8tztyr
 originating_run_kind: spinoff
+preparation: ready
 ---
 
 # Synthetic daemon route tests read the installed upgrade fence
