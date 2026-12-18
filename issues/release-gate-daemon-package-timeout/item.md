@@ -2,7 +2,7 @@
 created: 2026-12-17
 updated: 2026-12-18
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: Comparative timings from two clean AMD64 release-CI runs
@@ -12,6 +12,8 @@ originating_run_kind: spinoff
 commits:
 - hash: 3ff8a5675
   summary: Seed turn marks at the byte boundary (partial mitigation, main only)
+- hash: 73da0c6a6
+  summary: Give the daemon race suite its own watchdog
 preparation: ready
 ---
 
