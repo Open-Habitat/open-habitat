@@ -9,6 +9,8 @@ import (
 	"encoding/base32"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
@@ -641,6 +643,9 @@ func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity
 	u := *r.URL
 	u.Path = strings.TrimPrefix(u.Path, base)
 	u.RawPath = strings.TrimPrefix(u.RawPath, base)
+	if base != "" && u.Path == "" {
+		u.Path = "/"
+	}
 	rel, ok := viewRelPath(&http.Request{URL: &u})
 	if !ok {
 		viewFailure(w, r, 404, viewFileMissing)
@@ -664,8 +669,7 @@ func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity
 	defer transport.CloseIdleConnections()
 	offer := fileOfferIDPattern.MatchString(viewID)
 	if offer && rel == "" {
-		w.Header().Set("Location", (&url.URL{Path: base + "/" + entry}).EscapedPath())
-		w.WriteHeader(http.StatusFound)
+		openViewRoot(w, r, base, entry)
 		return
 	}
 	method := r.Method
@@ -717,13 +721,7 @@ func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity
 			viewFailure(w, r, 503, viewUnavailable)
 			return
 		}
-		probe := &http.Request{URL: &url.URL{Path: "/" + body.View.Entry}}
-		if entry, ok := viewRelPath(probe); !ok || entry == "" {
-			viewFailure(w, r, 503, viewUnavailable)
-			return
-		}
-		w.Header().Set("Location", (&url.URL{Path: base + "/" + body.View.Entry}).EscapedPath())
-		w.WriteHeader(http.StatusFound)
+		openViewRoot(w, r, base, body.View.Entry)
 		return
 	}
 	size, err := strconv.ParseInt(res.Header.Get("Content-Length"), 10, 64)
@@ -745,6 +743,29 @@ func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity
 		isEntry = rel == entry
 	}
 	a.presentViewFile(w, r, rel, isEntry, size, res.Body, charge != nil)
+}
+
+// Chromium refuses HTTP redirects initiated by a document with the view's
+// Connection-Allowlist, even to the same origin. A sandboxed landing page
+// makes a new navigation instead. Keep the entry's own URL so its relative
+// links resolve normally and the entry request repeats the usual checks.
+func openViewRoot(w http.ResponseWriter, r *http.Request, base, entry string) {
+	if rel, ok := publication.ViewRelPath("/" + entry); !ok || rel == "" || rel != entry {
+		viewFailure(w, r, 503, viewUnavailable)
+		return
+	}
+	target := (&url.URL{Path: base + "/" + entry}).EscapedPath()
+	lang, label := viewLanguage(r), "Open view"
+	if lang == "fi" {
+		label = "Avaa näkymä"
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Language", lang)
+	w.WriteHeader(http.StatusOK)
+	if r.Method == http.MethodGet {
+		fmt.Fprintf(w, `<!doctype html><html lang="%s"><meta charset="utf-8"><title>%s</title><a id="entry" href="%s">%s</a><script>location.replace(document.getElementById("entry").href + location.hash)</script>`,
+			lang, label, html.EscapeString(target), label)
+	}
 }
 
 // presentViewFile sends size bytes of src as the view file rel. A public
@@ -805,8 +826,7 @@ func (a *Auth) frozenViewRelay(w http.ResponseWriter, r *http.Request, target Id
 		case 404:
 			viewFailure(w, r, 404, viewShareGone)
 		case 200:
-			w.Header().Set("Location", (&url.URL{Path: base + "/" + rec.Entry}).EscapedPath())
-			w.WriteHeader(http.StatusFound)
+			openViewRoot(w, r, base, rec.Entry)
 		default:
 			viewFailure(w, r, 503, viewUnavailable)
 		}

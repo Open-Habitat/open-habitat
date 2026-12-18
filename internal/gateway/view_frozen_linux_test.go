@@ -67,9 +67,7 @@ func TestPublishedViewServesOnlyWhatWasPublished(t *testing.T) {
 	}
 	// A rewritten manifest moves neither the entry nor what the export holds.
 	d.setFile("/view-export/"+viewTestA+"/", `{"schema_version":1,"view":{"title":"Muu","entry":"site/new.js"}}`)
-	if res := d.open(l.ContentURL, ""); res.StatusCode != 302 || res.Header.Get("Location") != strings.TrimSuffix(mustPath(t, l.ContentURL), "/")+"/site/index.html" {
-		t.Fatalf("root after a manifest rewrite: %d %q", res.StatusCode, res.Header.Get("Location"))
-	}
+	assertViewRoot(t, d.open(l.ContentURL, ""), mustPath(t, l.ContentURL)+"site/index.html")
 	// Unchanged files are still served.
 	if res := d.open(l.ContentURL, "site/part.html"); res.StatusCode != 200 || !strings.Contains(readBody(res), "<p>osa</p>") {
 		t.Fatalf("unchanged file: %d", res.StatusCode)
@@ -413,9 +411,7 @@ func TestOwnersViewWithALongFileListOpens(t *testing.T) {
 		d.setFile("/view-export/"+viewTestA+"/site/"+strings.Repeat("n", 180)+itoa(i)+".js", "x")
 	}
 	cookie := d.openView(viewTestA)
-	if res := d.do("GET", d.host(viewTestA), "/", "", withCookie(cookie)); res.StatusCode != 302 || res.Header.Get("Location") != "/site/index.html" {
-		t.Fatalf("owner's root: %d %q", res.StatusCode, res.Header.Get("Location"))
-	}
+	assertViewRoot(t, d.do("GET", d.host(viewTestA), "/", "", withCookie(cookie)), "/site/index.html")
 }
 
 func TestPublishingRefusesAnOversizedListingBeforeReading(t *testing.T) {

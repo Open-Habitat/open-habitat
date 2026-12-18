@@ -271,10 +271,38 @@ test("links in a view to its own files and downloads leave the browser running",
   // Both pages still answer, and an ordinary page link still navigates.
   expect(await opened.evaluate(() => document.readyState)).toBe("complete");
   expect(await view.evaluate(() => document.readyState)).toBe("complete");
-  await opened.evaluate(() => {
-    location.href = "bundle.html";
-  });
-  await expect(opened.locator("body")).toHaveAttribute("data-rendered", "yes");
+  // Follow the export's ordinary Home link, not a Playwright goto: Chromium
+  // applies the connection policy to a navigation from the view document.
+  const frameSelector = '[data-testid="view-frame"]';
+  const card = page.getByTestId("view-offer");
+  const ownTab = context.waitForEvent("page");
+  await card.hover();
+  await card.getByTestId("offer-open-tab").click();
+  const tab = await ownTab;
+  for (const document of [
+    page.frameLocator(frameSelector),
+    tab.frameLocator(frameSelector),
+    opened,
+  ]) {
+    await expect(document.locator("body")).toHaveAttribute(
+      "data-script",
+      "yes",
+    );
+    await document.locator("#bundle").click();
+    await expect(document.locator("body")).toHaveAttribute(
+      "data-rendered",
+      "yes",
+    );
+    await document.locator("#home").click();
+    await expect(document.locator("body")).toHaveAttribute(
+      "data-script",
+      "yes",
+    );
+    await expect(document.locator("body")).toHaveAttribute(
+      "data-image",
+      "loaded",
+    );
+  }
 });
 
 async function frameByUrl(page: Page, url: RegExp) {

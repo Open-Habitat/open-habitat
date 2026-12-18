@@ -238,6 +238,15 @@ func TestViewHandoffSessionAndCookieIsolation(t *testing.T) {
 	}
 }
 
+func assertViewRoot(t *testing.T, res *http.Response, entry string) {
+	t.Helper()
+	assertViewCSP(t, res, "root")
+	body := readBody(res)
+	if res.StatusCode != 200 || res.Header.Get("Location") != "" || res.Header.Get("Content-Type") != "text/html; charset=utf-8" || !strings.Contains(body, `href="`+entry+`"`) {
+		t.Fatalf("root: %d %v %q", res.StatusCode, res.Header, body)
+	}
+}
+
 func TestViewHostServesOnlyItsExportWithSandboxEverywhere(t *testing.T) {
 	d := newViewDesk(t)
 	host := d.host(viewTestA)
@@ -245,9 +254,11 @@ func TestViewHostServesOnlyItsExportWithSandboxEverywhere(t *testing.T) {
 	d.drain()
 	// The root goes to the export's entry so its relative links resolve.
 	res := d.do("GET", host, "/", "", withCookie(cookie))
-	assertViewCSP(t, res, "root")
-	if res.StatusCode != 302 || res.Header.Get("Location") != "/site/index.html" {
-		t.Fatalf("root: %d %q", res.StatusCode, res.Header.Get("Location"))
+	assertViewRoot(t, res, "/site/index.html")
+	head := d.do("HEAD", host, "/", "", withCookie(cookie))
+	assertViewCSP(t, head, "root HEAD")
+	if body := readBody(head); head.StatusCode != 200 || head.Header.Get("Content-Type") != res.Header.Get("Content-Type") || body != "" {
+		t.Fatalf("root HEAD: %d %v %q", head.StatusCode, head.Header, body)
 	}
 	res = d.do("GET", host, "/site/index.html", "", withCookie(cookie))
 	assertViewCSP(t, res, "entry")
@@ -448,10 +459,7 @@ func TestOfferedHTMLFileOpensOnItsOwnViewHost(t *testing.T) {
 	cookie := d.openOfferPage(offerPageA, "proto/Sivu (1).html")
 	d.drain()
 	res := d.do("GET", host, "/", "", withCookie(cookie))
-	assertViewCSP(t, res, "offer root")
-	if res.StatusCode != 302 || res.Header.Get("Location") != "/proto/Sivu%20%281%29.html" {
-		t.Fatalf("offer root: %d %q", res.StatusCode, res.Header.Get("Location"))
-	}
+	assertViewRoot(t, res, "/proto/Sivu%20%281%29.html")
 	if n := d.drain(); n != 0 {
 		t.Fatalf("the root asked the daemon %d times", n)
 	}

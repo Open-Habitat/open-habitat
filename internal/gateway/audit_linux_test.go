@@ -275,7 +275,8 @@ func TestAuditPublicReads(t *testing.T) {
 		method, path string
 		status       int
 	}{
-		{"GET", u.Path, 302}, {"GET", u.Path + "site/app.js", 200}, {"GET", u.Path + "site/index.html", 200},
+		{"GET", u.Path, 200}, {"GET", strings.TrimSuffix(u.Path, "/"), 200},
+		{"GET", u.Path + "site/app.js", 200}, {"GET", u.Path + "site/index.html", 200},
 		{"HEAD", u.Path + "site/app.js", 200}, {"GET", u.Path + "missing", 404},
 	} {
 		if res := d.do(tc.method, u.Host, tc.path, "", tweak); res.StatusCode != tc.status {

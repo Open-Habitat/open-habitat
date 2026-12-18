@@ -53,14 +53,11 @@ func TestViewLinkHostServesPublishedViewsDirectly(t *testing.T) {
 	}
 	// The root goes to the entry file below the same token on the same host;
 	// the file itself is served there, sandboxed, with no cookie.
-	res := d.open(a.ContentURL, "")
-	assertViewCSP(t, res, "root")
-	if res.StatusCode != 302 || res.Header.Get("Location") != "/"+ta+"/site/index.html" {
-		t.Fatalf("root: %d %q", res.StatusCode, res.Header.Get("Location"))
-	}
+	assertViewRoot(t, d.open(a.ContentURL, ""), "/"+ta+"/site/index.html")
+	assertViewRoot(t, d.open(strings.TrimSuffix(a.ContentURL, "/"), ""), "/"+ta+"/site/index.html")
 	self := "https://" + linkHost + "/" + ta + "/"
 	for _, edit := range []func(*http.Request){nil, appCookie, withCookie(&http.Cookie{Name: viewCookie, Value: ta})} {
-		res = d.do("GET", linkHost, "/"+ta+"/site/app.js", "", edit)
+		res := d.do("GET", linkHost, "/"+ta+"/site/app.js", "", edit)
 		if body := readBody(res); res.StatusCode != 200 || body != "1" || res.Header.Get("X-Robots-Tag") != "noindex, nofollow, noarchive" {
 			t.Fatalf("file: %d %q", res.StatusCode, body)
 		}
@@ -80,7 +77,7 @@ func TestViewLinkHostServesPublishedViewsDirectly(t *testing.T) {
 	d.drain()
 	// One view's token never reaches another view's files, and the second
 	// view's own pages name only its own token.
-	res = d.do("GET", linkHost, "/"+ta+"/secret/index.html", "", nil)
+	res := d.do("GET", linkHost, "/"+ta+"/secret/index.html", "", nil)
 	if res.StatusCode != 404 {
 		t.Fatalf("A's token on B's path: %d", res.StatusCode)
 	}

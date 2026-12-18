@@ -1188,7 +1188,7 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 		_, _ = io.WriteString(w, "User-agent: *\nDisallow: /\n")
 		return
 	}
-	token, _, slash := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+	token, rel, slash := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
 	gone := func() { viewFailure(w, r, 404, viewLinkInvalid) }
 	if !validViewLinkToken(token) {
 		gone()
@@ -1202,11 +1202,10 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 		gone()
 		return
 	}
-	// An address's own host from before the public link host was configured
-	// keeps answering in place. A response never redirects to another origin
-	// (the same-origin rule of viewHeaders' Connection-Allowlist), so the
-	// old links work without moving the reader.
-	if !slash {
+	// An address's old host keeps answering in place. Views also handle
+	// a root without the trailing slash without an HTTP redirect; offer
+	// listings still need the slash to resolve their relative links.
+	if !slash && l.OfferID != "" {
 		w.Header().Set("Location", "/"+token+"/")
 		w.WriteHeader(http.StatusFound)
 		return
@@ -1217,7 +1216,7 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 		return
 	}
 	defer release()
-	a.auditPublicRead(r, w, id, func(w http.ResponseWriter) {
+	serve := func(w http.ResponseWriter) {
 		rec, ok := a.frozenRecordOf(l)
 		if !ok {
 			if a.log != nil {
@@ -1231,7 +1230,14 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 			return
 		}
 		a.viewRelay(w, r, l.Owner, l.ViewID, "", "/"+token, rec, func(n int64) bool { return a.chargeViewLink(id, n) }, "link", id)
-	})
+	}
+	if l.ViewID != "" && rel == "" {
+		// The landing page only opens the entry. Count the content read,
+		// not this intermediate response as well.
+		serve(w)
+		return
+	}
+	a.auditPublicRead(r, w, id, serve)
 }
 
 func (a *Auth) acquireViewLinkRelay(id string) (func(), bool) {

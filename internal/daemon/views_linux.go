@@ -1244,7 +1244,7 @@ const viewFixturePage = `<!doctype html><html><head><meta charset="utf-8"><title
 // viewFixtureBundle stands for a bundled single-file page: like a production
 // bundle that compiles schema validators at load, it builds its render code
 // from a string, so it renders only where eval is allowed.
-const viewFixtureBundle = `<!doctype html><html><head><meta charset="utf-8"><title>Kooste</title></head><body><script>
+const viewFixtureBundle = `<!doctype html><html><head><meta charset="utf-8"><title>Kooste</title></head><body><a id="home" href="./">Etusivu</a><script>
 var render = new Function("root", "var h = document.createElement('h1'); h.id = 'bundle-heading'; h.textContent = 'Kooste'; root.appendChild(h); root.dataset.rendered = 'yes';");
 render(document.body);
 try { document.body.dataset.wasm = new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])) ? "yes" : "no"; } catch (e) { document.body.dataset.wasm = "denied"; }

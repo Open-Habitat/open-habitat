@@ -92,12 +92,8 @@ func TestViewAddressAnonymousReadOfOneExport(t *testing.T) {
 	}
 	// The root goes to the entry under the token; files are relayed as the
 	// owner's own view, with the sandbox, no cookie and no indexing.
-	res := d.open(l.ContentURL, "")
-	assertViewCSP(t, res, "content root")
-	if res.StatusCode != 302 || res.Header.Get("Location") != "/"+token+"/site/index.html" {
-		t.Fatalf("content root: %d %q", res.StatusCode, res.Header.Get("Location"))
-	}
-	res = d.open(l.ContentURL, "site/app.js")
+	assertViewRoot(t, d.open(l.ContentURL, ""), "/"+token+"/site/index.html")
+	res := d.open(l.ContentURL, "site/app.js")
 	if body, _ := io.ReadAll(res.Body); res.StatusCode != 200 || string(body) != "1" || res.Header.Get("Set-Cookie") != "" || res.Header.Get("X-Robots-Tag") != "noindex, nofollow, noarchive" || res.Header.Get("Referrer-Policy") != "no-referrer" {
 		t.Fatalf("content file: %d %q %v", res.StatusCode, body, res.Header)
 	}

@@ -182,6 +182,9 @@ test("anyone with the link opens the view without a session while it is public",
   // A relative link stays under the token.
   await reader.locator("#bundle").click();
   await expect(body).toHaveAttribute("data-rendered", "yes");
+  await reader.locator("#home").click();
+  await expect(reader).toHaveURL(content);
+  await expect(body).toHaveAttribute("data-image", "loaded");
   expect(await recipient.cookies()).toEqual([]);
   expect(sent.every((c) => c === "")).toBe(true);
   await reader.screenshot({ path: info.outputPath("recipient.png") });
