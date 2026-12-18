@@ -378,7 +378,27 @@ func TestTaskfleetUpgradeEmptyHomeFixture(t *testing.T) {
 	if state["legacy_writer"] != "unqualified" {
 		t.Fatalf("unexpected policy: %v", state)
 	}
+	shim := filepath.Join(home, "legacy-shim")
+	launcher, e := os.ReadFile(filepath.Join(core, "payload", legacyTaskfleetFile))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = os.WriteFile(shim, []byte(strings.ReplaceAll(string(launcher), taskfleetLegacyLink, old)), 0700); e != nil {
+		t.Fatal(e)
+	}
+	if b, e := command(shim, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", "stale-terminal", "--json").CombinedOutput(); e == nil || !strings.Contains(string(b), "taskfleet_legacy_path_stale") {
+		t.Fatalf("old selector PATH should not create legacy work in an initialized empty home: %v %s", e, b)
+	}
+	absent("runs")
 	legacy := create(old, "late-personal-legacy")
+	writer, e := os.ReadFile(old)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if b, e := command(wrap, "run", "--output", "json", "upgrade-lock", "--legacy-predecessor", old,
+		"--predecessor-sha256", fmt.Sprintf("%x", sha256.Sum256(writer)), "--", "/bin/true").CombinedOutput(); e == nil || !strings.Contains(string(b), "taskfleet_upgrade_owner_required") {
+		t.Fatalf("guard let a normal command bypass the upgrade owner: %v %s", e, b)
+	}
 	if got := data(wrap, "run", "show", legacy)["run_id"]; got != legacy {
 		t.Fatalf("router no longer sees personal legacy work: %v", got)
 	}

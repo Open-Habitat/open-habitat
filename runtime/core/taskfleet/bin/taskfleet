@@ -6,6 +6,25 @@ pending() {
     printf '%s\n' '{"schema_version":1,"error":{"code":"taskfleet_cutover_pending","message":"This home has not completed staged Taskfleet activation."}}' >&2
     exit 1
 }
+# Only the upgrade owner may enroll a legacy writer. Passing this action
+# through could replace an empty home's policy without the owner's proof.
+# Taskfleet's output options are global, including between run and its verb.
+verb=
+output_value=
+for arg do
+    if [ -n "$output_value" ]; then output_value=; continue; fi
+    case $arg in
+        --output) output_value=1; continue ;;
+        --output=*|--json) continue ;;
+    esac
+    case $verb:$arg in
+        :run) verb=run ;;
+        run:upgrade-lock)
+            printf '%s\n' '{"schema_version":1,"error":{"code":"taskfleet_upgrade_owner_required","message":"Only the Habitat upgrade owner can stage a legacy writer for this home."}}' >&2
+            exit 1 ;;
+        *) break ;;
+    esac
+done
 [ "$(/usr/bin/uname -s)" = Linux ] || pending
 home=${HOME:?}
 root=$home/.taskfleet

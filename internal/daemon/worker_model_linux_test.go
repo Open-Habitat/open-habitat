@@ -327,7 +327,7 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 	// The next round observes the native session's model, not the original
 	// workspace settings or the concrete model pinned to its first launch.
 	id := started.Data.ID
-	paths, err := filepath.Glob(filepath.Join(state, ".creating", "pi-sessions", id, "pi-session-*.jsonl"))
+	paths, err := filepath.Glob(filepath.Join(state, ".stage", "pi-sessions", id, "pi-session-*.jsonl"))
 	if err != nil || len(paths) != 1 {
 		t.Fatalf("expected the synthetic worker's native session: %v %v", paths, err)
 	}

@@ -22,7 +22,8 @@ readback. Only the upgrade owner can supply a retained writer to the staged gate
 the guard must never guess that a home is empty or enroll a legacy executable.
 The legacy shim in `agent-bin` exists for commands on pre-upgrade worker PATHs
 and follows the owner-published retained writer link, never the isolated router.
-This preserves existing work even in a pending home. `pbcopy` and `pbpaste` there are for commands run in a Habitat
+This preserves existing work even in a pending home. For a home initialized
+without a legacy writer, a stale selector PATH must not create legacy work. `pbcopy` and `pbpaste` there are for commands run in a Habitat
 terminal and add no interface of their own (Jari, 2026-11-25): `pbcopy` goes
 through the terminal's tmux and OSC 52 to the Copy action the browser terminal
 already has, and `pbpaste` prints tmux's newest paste buffer, never the

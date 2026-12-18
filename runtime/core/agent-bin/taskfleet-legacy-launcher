@@ -1,4 +1,10 @@
 #!/bin/sh
 # Existing workers can still have the release selector's agent-bin on PATH.
-# That path must continue to offer a legacy client even if their home is pending.
+# Keep their legacy writer even in a pending home, but don't send commands
+# from a stale terminal into runs/ after empty-home initialization.
+policy=${TASKFLEET_HOME:-${HOME:?}/.taskfleet}/formats/4/policy.json
+if [ -e "$policy" ] || [ -L "$policy" ]; then
+    printf '%s\n' '{"schema_version":1,"error":{"code":"taskfleet_legacy_path_stale","message":"Start a new Habitat session to use the isolated Taskfleet writer."}}' >&2
+    exit 1
+fi
 exec /opt/open-habitat/taskfleet-legacy "$@"
