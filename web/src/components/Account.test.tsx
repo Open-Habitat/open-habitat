@@ -315,6 +315,7 @@ describe("account presentation", () => {
     const show = (nativeState?: "connected" | "disconnected" | "partial") => (
       <AccountSettings
         csrf="synthetic-csrf"
+        signInProvider="github"
         nativeState={nativeState}
         onClose={() => {}}
       />
@@ -336,6 +337,7 @@ describe("account presentation", () => {
     ) => (
       <AccountSettings
         csrf="synthetic-csrf"
+        signInProvider="github"
         nativeState={nativeState}
         onReconnect={onReconnect}
         onClose={() => {}}
@@ -364,6 +366,7 @@ describe("account presentation", () => {
       nativeReason?: "checking" | "timeout" | "github_error" | "unrecognized",
     ) => (
       <AccountSettings
+        signInProvider="github"
         nativeState="unknown"
         nativeReason={nativeReason}
         onClose={() => {}}
@@ -423,6 +426,7 @@ describe("account presentation", () => {
       <AccountSettings
         editorIdentity={identity}
         csrf="synthetic-csrf"
+        signInProvider="github"
         nativeState={nativeState}
         nativeLogin="example-a"
         nativeScopes={nativeScopes}

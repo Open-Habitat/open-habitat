@@ -14,8 +14,8 @@ import { useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { offerPanelText } from "../text/offerPanel";
 import { fileOfferIdPattern, offerTabPath, useFileOffer } from "./fileOffers";
-import { accountSession } from "./pi";
 import { signInFromEntry } from "./passkeys";
+import { accountSession } from "./pi";
 import { ensureViewAddress } from "./viewLinks";
 
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);

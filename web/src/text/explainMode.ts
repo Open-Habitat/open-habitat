@@ -5819,6 +5819,10 @@ export const explainModeText = catalog(
   },
   {
     cards: {
+      PK07: {
+        name: "Sign in with your organisation",
+        lead: "Opens your organisation’s sign-in page and then returns to Habitat.",
+      },
       MS01: {
         name: "Organisations",
         lead: "Shows the organisations whose people can connect Microsoft 365 on this server.",

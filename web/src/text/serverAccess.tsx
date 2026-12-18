@@ -562,6 +562,7 @@ export const serverAccessText = catalog(
     refused: "The server made no change.",
   },
   {
+    organisationPerson: "Organisation account",
     placeholder: "github-username or organisation/team",
     separators:
       "Separate several names with commas, spaces or line breaks. A team as organisation/team: its members can sign in as long as they belong to it.",

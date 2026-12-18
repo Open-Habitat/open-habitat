@@ -149,6 +149,7 @@ export const adminConfirmationText = catalog(
     },
   },
   {
+    organisation: "Sign in with your organisation",
     cancelledPasskey: "Using the passkey was cancelled.",
     changes: {
       "/api/v1/server/integrations/tenants/set": "Adding an organisation",

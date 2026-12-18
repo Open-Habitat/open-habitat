@@ -151,7 +151,7 @@ it("settles a confirmed restore from the reply and shows a refusal on the row", 
     expect(init?.method ?? "GET").toBe("GET");
     return list([{ ...bob, state: "withdrawn", denied: true }]);
   });
-  render(<ServerAccessSettings csrf="csrf" />);
+  render(<ServerAccessSettings githubSignIn csrf="csrf" />);
   fireEvent.click(await screen.findByTestId("access-open-43"));
   fireEvent.click(screen.getByTestId("access-restore-43"));
   const row = () => screen.getByTestId("access-row-43");
