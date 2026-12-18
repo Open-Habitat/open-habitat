@@ -1,9 +1,9 @@
 ---
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-18
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,8 @@ source_ref: runtime-pin:workmux@0.1.288
 lane: runtime-pins
 lane_seq: 84
 preparation: pending
+closed: 2026-12-18
+closed_by: runtime-pin-watch
 ---
 
 # Runtime pin: workmux 0.1.288 is available (pinned 0.1.278)
@@ -38,3 +40,9 @@ else stays here for the conductor.
 ### 2026-12-14T23:16:23Z · @runtime-pin-watch
 
 Research verdict: needs-work; this release stays for the conductor.
+
+## Resolution
+
+### 2026-12-18T00:31:32Z · @runtime-pin-watch
+
+Runtime pin watch: superseded.

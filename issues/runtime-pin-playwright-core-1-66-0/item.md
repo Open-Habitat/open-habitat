@@ -1,9 +1,9 @@
 ---
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-18
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,8 @@ source_ref: runtime-pin:playwright-core@1.66.0
 lane: runtime-pins
 lane_seq: 69
 preparation: pending
+closed: 2026-12-18
+closed_by: runtime-pin-watch
 ---
 
 # Runtime pin: playwright-core 1.66.0 is available (pinned 1.58.0)
@@ -38,3 +40,9 @@ else stays here for the conductor.
 ### 2026-12-10T21:01:23Z · @runtime-pin-watch
 
 Research verdict: needs-work; this release stays for the conductor.
+
+## Resolution
+
+### 2026-12-18T00:31:32Z · @runtime-pin-watch
+
+Runtime pin watch: superseded.
