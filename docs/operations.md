@@ -1655,6 +1655,19 @@ upgrade goes to a later successor that carries the declared migration and
 names the installed release as its predecessor; one already closed by it is
 the release-defect case above.
 
+Do not start the published v0.1.20 → v0.1.21 upgrade with the `browser`
+profile selected. Its v0.1.21 owner requires a predecessor browser runtime
+that v0.1.20 does not ship. An installation still serving v0.1.20 needs a
+corrected successor that explicitly names v0.1.20; one already stopped by
+v0.1.21 needs the release-defect procedure above. A successor that names
+v0.1.21 is not an alternate owner for that stop.
+
+If preview reports `upgrade.selector.browser` with
+`historical_runtime_unverified`, keep the historical link and its generation
+metadata for diagnosis. Check whether the installed generation and the exact
+payload it names are still present and can be verified. Do not remove the
+link just to get approval or fabricate a missing `browser/runtime` directory.
+
 Keep public ingress closed until you verify certificate validation, an admitted
 GitHub browser callback, first-login quota and native Pi authorization. VM
 production-daemon startup under two UIDs is not provider entitlement or browser

@@ -2,7 +2,7 @@
 created: 2026-12-18
 updated: 2026-12-18
 type: bug
-status: open
+status: testing
 preparation: ready
 priority: normal
 provenance: other
@@ -10,6 +10,9 @@ provenance_detail: Observed during a named-release upgrade
 source_ref: taskfleet:01ma5crd158nv7b7hsybcjv0d6/upgrade:optional-browser-runtime-selector
 originating_run: 01ma5crd158nv7b7hsybcjv0d6
 originating_run_kind: spinoff
+commits:
+- hash: 3af891d070d275135097e9fdb0c1790ccc476d31
+  summary: 'fix(host): handle an optional browser runtime added by upgrade'
 ---
 
 # Upgrade stops after closing entry when successor adds a browser runtime
