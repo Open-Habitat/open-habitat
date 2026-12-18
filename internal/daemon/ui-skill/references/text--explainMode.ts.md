@@ -711,9 +711,9 @@ const fi = {
     },
     S43: {
       name: "Käyttö",
-      lead: "Rengas näyttää, paljonko Claude-tilauksesta on käytetty. Ohut viiva näyttää kuluneen ajan osuuden.",
+      lead: "Renkaat näyttävät tilausten käytön. Ohut viiva näyttää, paljonko jaksosta on kulunut.",
       know: "Oranssi tarkoittaa, että kiintiö loppuu tällä tahdilla ennen uusiutumista. Punainen tarkoittaa, että jakso on täynnä.",
-      try: "Avaa tilauksen käyttö",
+      try: "Avaa tilausten käyttö",
     },
     S22: {
       name: "Asetukset",
@@ -3609,7 +3609,7 @@ export const explainModeText = catalog(
       },
       S43: {
         name: "Usage",
-        lead: "The ring shows how much of your Claude subscription you’ve used. The thin line marks how much time has passed.",
+        lead: "The rings show subscription usage. The thin line marks how much of the period has passed.",
         know: "Amber means your quota will run out before renewal at this pace. Red means the period is full.",
         try: "Open subscription usage",
       },

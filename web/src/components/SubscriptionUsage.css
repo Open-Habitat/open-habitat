@@ -43,6 +43,11 @@
 .usage-badge {
   position: absolute;
 }
+.usage-letter {
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  font-weight: 700;
+}
 .usage-badge {
   inset-inline-end: -4px;
   inset-block-end: -3px;

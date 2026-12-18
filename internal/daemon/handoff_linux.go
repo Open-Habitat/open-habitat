@@ -142,7 +142,11 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(AccountPreferencesPath, AccountPreferencesHandler(cfg, server.TrustedPeer))
 	mux.Handle(AccountKeysPath, AccountKeysHandler(cfg, server.TrustedPeer))
 	mux.Handle(StorageBreakdownPath, StorageBreakdownHandler(cfg, server.TrustedPeer))
-	mux.Handle(SubscriptionUsagePath, newClaudeUsage(pi).handler(cfg, server.TrustedPeer))
+	mux.Handle(SubscriptionUsagePath, subscriptionUsageHandler(cfg, server.TrustedPeer,
+		newClaudeUsage(pi).snapshot,
+		serialUsage(codexSubscription, codexUsage(cfg.Home)),
+		serialUsage(openCodeGoSubscription, openCodeGoUsage(cfg.Home)),
+		serialUsage(antigravitySubscription, antigravityUsage(cfg.Home))))
 	ownMachines := newOwnMachineEnv(cfg)
 	mux.Handle(OwnMachinesPath, ownMachinesHandler(cfg, server.TrustedPeer, ownMachines))
 	go func() {

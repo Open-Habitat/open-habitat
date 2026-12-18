@@ -257,7 +257,9 @@ func (u *claudeUsage) fallback(stamp claudeUsageStamp) subscriptionSnapshot {
 	return last
 }
 
-func (u *claudeUsage) handler(cfg transport.Config, trusted func(*http.Request) bool) http.Handler {
+type subscriptionProbe func(context.Context) subscriptionSnapshot
+
+func subscriptionUsageHandler(cfg transport.Config, trusted func(*http.Request) bool, probes ...subscriptionProbe) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !historyAuthorized(cfg, trusted, r) || cfg.UID != os.Geteuid() || cfg.Home == "" {
 			snapshotError(w, 403, "cross_user_denied")
@@ -272,6 +274,18 @@ func (u *claudeUsage) handler(cfg transport.Config, trusted func(*http.Request) 
 			snapshotError(w, 404, "not_found")
 			return
 		}
-		historyJSON(w, map[string]any{"schema_version": 1, "subscriptions": []subscriptionSnapshot{u.snapshot(r.Context())}})
+		// The ordinary socket write deadline is shorter than a cold native
+		// read. Bound the group independently and let each provider finish
+		// without waiting for the others to start.
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(16 * time.Second))
+		ctx, cancel := context.WithTimeout(r.Context(), 13*time.Second)
+		defer cancel()
+		rows := make([]subscriptionSnapshot, len(probes))
+		var group sync.WaitGroup
+		for i, probe := range probes {
+			group.Go(func() { rows[i] = probe(ctx) })
+		}
+		group.Wait()
+		historyJSON(w, map[string]any{"schema_version": 1, "subscriptions": rows})
 	})
 }

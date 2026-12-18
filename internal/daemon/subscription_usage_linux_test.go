@@ -160,7 +160,10 @@ func TestSubscriptionUsageRoute(t *testing.T) {
 		t.Helper()
 		r := httptest.NewRequest(method, "http://unix"+path, strings.NewReader(body))
 		w := httptest.NewRecorder()
-		usage.handler(cfg, func(*http.Request) bool { return peer }).ServeHTTP(w, r)
+		subscriptionUsageHandler(cfg, func(*http.Request) bool { return peer }, usage.snapshot,
+			func(context.Context) subscriptionSnapshot {
+				return nativeUsageSnapshot("codex", "unknown", nil)
+			}).ServeHTTP(w, r)
 		return w
 	}
 	if got := call("GET", SubscriptionUsagePath, "", true); got.Code != 404 || calls != 0 {
@@ -182,4 +185,10 @@ func TestSubscriptionUsageRoute(t *testing.T) {
 		t.Fatalf("read: %d / %d: %s", got.Code, calls, got.Body.String())
 	}
 	matchesSchema(t, "subscription-usage.schema.json", got.Body.String())
+	var response struct {
+		Subscriptions []subscriptionSnapshot `json:"subscriptions"`
+	}
+	if err := json.Unmarshal(got.Body.Bytes(), &response); err != nil || len(response.Subscriptions) != 2 || response.Subscriptions[0].State != "fresh" || response.Subscriptions[1].State != "unknown" {
+		t.Fatalf("providers did not settle independently: %+v (%v)", response, err)
+	}
 }

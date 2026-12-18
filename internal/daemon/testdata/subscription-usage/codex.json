@@ -1,0 +1,17 @@
+{
+  "rateLimits": {"limitId": "codex", "primary": {"usedPercent": 92, "windowDurationMins": 300, "resetsAt": 1797526800}},
+  "rateLimitsByLimitId": {
+    "codex_fixture": {
+      "limitId": "codex_fixture",
+      "limitName": "Fixture model group",
+      "primary": {"usedPercent": 17, "windowDurationMins": 60, "resetsAt": 1797526800},
+      "secondary": {"usedPercent": 9, "windowDurationMins": null, "resetsAt": null}
+    },
+    "codex": {
+      "limitId": "codex",
+      "primary": {"usedPercent": 92, "windowDurationMins": 300, "resetsAt": 1797526800},
+      "secondary": {"usedPercent": 35, "windowDurationMins": 10080, "resetsAt": 1797652800}
+    }
+  },
+  "accountId": "synthetic-account-id"
+}

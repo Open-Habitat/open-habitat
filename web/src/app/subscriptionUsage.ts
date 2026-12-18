@@ -25,11 +25,12 @@ const validate = new LazyAjv({
 }).compile<Report>(schema);
 const path = "/api/v1/account/subscription-usage";
 export const subscriptionLimitsLearned = new EventTarget();
-const unknown: Subscription = {
-  provider: "claude",
-  state: "unknown",
-  meters: [],
-};
+const unavailable: Subscription[] = [
+  "claude",
+  "codex",
+  "opencode-go",
+  "antigravity",
+].map((provider) => ({ provider, state: "unknown", meters: [] }));
 
 // The daemon, not the browser, decides whether an old observation is still
 // tied to the same Claude credentials. Never carry data across sessions or
@@ -61,7 +62,7 @@ export function useSubscriptionUsage(active: boolean) {
       const task = new AbortController();
       controller = task;
       void (async () => {
-        let value: Subscription[] = [unknown];
+        let value = unavailable;
         try {
           const response = await fetch(path, {
             credentials: "same-origin",
@@ -133,6 +134,17 @@ export function meterPace(meter: UsageMeter, measuredAt?: string) {
     calm: mark !== undefined && runout === undefined,
     tone: full ? "full" : runout !== undefined ? "warning" : "calm",
   } as const;
+}
+
+export function usageAttentionOrder(a: Subscription, b: Subscription) {
+  const rank = (s: Subscription) => {
+    if (s.state === "stale") return 3;
+    if (s.state === "signed_out" || s.state === "unknown") return 4;
+    const meter = followedMeter(s);
+    const tone = meter && meterPace(meter, s.measured_at).tone;
+    return tone === "full" ? 0 : tone === "warning" ? 1 : 2;
+  };
+  return rank(a) - rank(b);
 }
 
 export function followedMeter(subscription: Subscription) {

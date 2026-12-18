@@ -1,3 +1,4 @@
+import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
 
@@ -31,6 +32,40 @@ const report = (state: "fresh" | "stale" | "unknown", percent = 92) => {
                 },
               ],
       },
+      {
+        provider: "codex",
+        state: "fresh",
+        measured_at: at(0),
+        meters: [
+          { kind: "session", percent: 18, starts_at: at(-3), resets_at: at(2) },
+          {
+            kind: "weekly_all",
+            scope: "Fixture Codex group",
+            percent: 15,
+            starts_at: at(-128),
+            resets_at: at(40),
+          },
+        ],
+      },
+      {
+        provider: "opencode-go",
+        state: "fresh",
+        measured_at: at(0),
+        meters: [{ kind: "monthly", percent: 88, resets_at: at(40) }],
+      },
+      {
+        provider: "antigravity",
+        state: "fresh",
+        measured_at: at(0),
+        meters: [
+          {
+            kind: "weekly_all",
+            scope: "Fixture model pool",
+            percent: 50,
+            resets_at: at(40),
+          },
+        ],
+      },
     ],
   };
 };
@@ -44,7 +79,7 @@ test.use({
 for (const phone of [false, true]) {
   test(`@lab subscription experiment and Usage in the ${phone ? "phone sheet" : "desktop account menu"}`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize(
       phone ? { width: 390, height: 740 } : { width: 1440, height: 900 },
     );
@@ -85,7 +120,10 @@ for (const phone of [false, true]) {
     await page.goto("/workspaces");
     await openAccount();
     const menu = page.getByTestId("menu-usage");
-    const ring = menu.locator(".usage-ring");
+    const rings = menu.locator(".usage-ring");
+    const ring = rings.first();
+    await expect(rings).toHaveCount(4);
+    await expect(ring).toHaveAttribute("data-provider", "claude");
     await expect(ring).toHaveAttribute("data-tone", "warning");
     await expect(ring.locator("svg").first()).toHaveAttribute("width", "24");
     await expect(menu.locator(".usage-menu-note")).toContainText(
@@ -97,10 +135,17 @@ for (const phone of [false, true]) {
         "Fixture provider label",
       );
     }
+    const capture = process.env.OH_USAGE_CAPTURE_DIR;
+    if (capture && testInfo.repeatEachIndex === 0) {
+      await snapshot(page, `${capture}/${phone ? "phone" : "desktop"}-menu`, {
+        labOrigin,
+      });
+    }
     await menu.click();
     await expect(page).toHaveURL(/\/settings\/usage$/);
     const usage = page.getByTestId("subscription-usage");
-    const warning = usage.getByRole("meter").first();
+    const claude = usage.getByTestId("usage-card-claude");
+    const warning = claude.getByRole("meter").first();
     await expect(warning).toHaveAccessibleName("Claude: Fixture model");
     await expect(warning).toHaveAttribute("data-tone", "warning");
     await expect(usage.getByRole("meter").nth(1)).toHaveAccessibleName(
@@ -113,6 +158,20 @@ for (const phone of [false, true]) {
       .locator(".usage-bar-mark")
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(mark).not.toBe("rgba(0, 0, 0, 0)");
+    const codex = usage.getByTestId("usage-card-codex");
+    const go = usage.getByTestId("usage-card-opencode-go");
+    const agy = usage.getByTestId("usage-card-antigravity");
+    await expect(codex.getByRole("meter")).toHaveCount(2);
+    await expect(go.getByRole("meter")).toHaveAttribute("aria-valuenow", "88");
+    await expect(go.locator(".usage-bar-mark")).toHaveCount(0);
+    await expect(agy.getByRole("meter")).toHaveAttribute("aria-valuenow", "50");
+    if (capture && testInfo.repeatEachIndex === 0) {
+      await snapshot(
+        page,
+        `${capture}/${phone ? "phone" : "desktop"}-subscriptions`,
+        { labOrigin },
+      );
+    }
     const refresh = page.getByTestId("usage-refresh");
     value = report("fresh", 25);
     await refresh.click();
@@ -127,18 +186,13 @@ for (const phone of [false, true]) {
     await expect(warning).toHaveAttribute("data-tone", "full");
     value = report("stale", 25);
     await refresh.click();
-    await expect(usage.locator(".usage-card")).toHaveAttribute(
-      "data-state",
-      "stale",
-    );
-    await expect(usage.locator("time")).toBeVisible();
+    await expect(claude).toHaveAttribute("data-state", "stale");
+    await expect(claude.locator("time")).toBeVisible();
     value = report("unknown");
     await refresh.click();
-    await expect(usage.locator(".usage-card")).toHaveAttribute(
-      "data-state",
-      "unknown",
-    );
-    await expect(usage.getByRole("meter")).toHaveCount(0);
-    await expect(usage.locator("time")).toHaveCount(0);
+    await expect(claude).toHaveAttribute("data-state", "unknown");
+    await expect(claude.getByRole("meter")).toHaveCount(0);
+    await expect(claude.locator("time")).toHaveCount(0);
+    await expect(usage.getByRole("meter")).toHaveCount(4);
   });
 }

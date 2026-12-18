@@ -5,6 +5,7 @@ import {
   meterPace,
   type Subscription,
   type UsageMeter,
+  usageAttentionOrder,
   useSubscriptionUsage,
 } from "../app/subscriptionUsage";
 import { useLanguage, useText } from "../i18n";
@@ -33,16 +34,24 @@ function useUsageWords() {
     t,
     pct: (n: number) => percent.format(n / 100),
     at: (iso: string | number) => date.format(new Date(iso)),
-    label: (m: UsageMeter) =>
-      m.label ??
-      (m.kind === "weekly_scoped" && m.scope
-        ? t.scoped(m.scope)
-        : (m.scope ??
-          (m.kind === "weekly_all"
-            ? t.weekly
-            : m.kind === "session"
-              ? t.session
-              : t.window))),
+    label: (m: UsageMeter) => {
+      if (m.label) return m.label;
+      const period =
+        m.kind === "weekly_all" || m.kind === "weekly_scoped"
+          ? m.scope
+            ? t.week
+            : t.weekly
+          : m.kind === "session"
+            ? t.session
+            : m.kind === "monthly"
+              ? t.monthly
+              : m.kind === "primary"
+                ? t.primary
+                : m.kind === "secondary"
+                  ? t.secondary
+                  : t.window;
+      return m.scope ? t.scoped(period, m.scope) : period;
+    },
   };
 }
 
@@ -51,7 +60,24 @@ function isOld(s: Subscription) {
 }
 
 function providerName(s: Subscription) {
-  return s.provider === "claude" ? "Claude" : s.provider;
+  switch (s.provider) {
+    case "claude":
+      return "Claude";
+    case "codex":
+      return "Codex";
+    case "opencode-go":
+      return "OpenCode Go";
+    case "antigravity":
+      return "Antigravity";
+    default:
+      return s.provider;
+  }
+}
+
+function signedOut(s: Subscription, t: ReturnType<typeof useUsageWords>["t"]) {
+  if (s.provider === "codex") return t.signedOutCodex;
+  if (s.provider === "opencode-go") return t.signedOutGo;
+  return s.provider === "claude" ? t.signedOut : t.unknown;
 }
 
 function UsageRing({ sub, size }: { sub: Subscription; size: 24 | 36 }) {
@@ -68,9 +94,18 @@ function UsageRing({ sub, size }: { sub: Subscription; size: 24 | 36 }) {
   const [x1, y1] = pt(c - 3.25);
   const [x2, y2] = pt(c + 1.75);
   const old = isOld(sub);
+  const brand =
+    sub.provider === "claude"
+      ? "anthropic"
+      : sub.provider === "codex"
+        ? "openai"
+        : sub.provider === "antigravity"
+          ? "google"
+          : undefined;
   return (
     <span
       className="usage-ring"
+      data-provider={sub.provider}
       data-tone={pace?.tone}
       data-old={old || undefined}
       aria-hidden="true"
@@ -107,9 +142,11 @@ function UsageRing({ sub, size }: { sub: Subscription; size: 24 | 36 }) {
         )}
       </svg>
       <span className="usage-logo">
-        {sub.provider === "claude" && (
-          <ProviderMark provider="anthropic" size={size === 24 ? 10 : 18} />
-        )}
+        {brand ? (
+          <ProviderMark provider={brand} size={size === 24 ? 10 : 18} />
+        ) : sub.provider === "opencode-go" ? (
+          <span className="usage-letter">Go</span>
+        ) : null}
       </span>
       {(old || sub.state === "unknown" || sub.state === "signed_out") && (
         <span className="usage-badge">
@@ -174,20 +211,20 @@ function MenuUsageRing({
 export function useUsageMenu(active: boolean) {
   const { subscriptions } = useSubscriptionUsage(active);
   const { t, label, at, pct } = useUsageWords();
-  const rows = subscriptions?.map((sub) => {
+  const rows = subscriptions?.toSorted(usageAttentionOrder).map((sub) => {
     const meter = followedMeter(sub);
     const pace = meter && meterPace(meter, sub.measured_at);
     const name = providerName(sub);
     const old = isOld(sub);
     const note =
       sub.state === "signed_out"
-        ? `${name}: ${t.reconnect}`
+        ? signedOut(sub, t)
         : old && sub.measured_at
-          ? t.menuOld(at(sub.measured_at))
+          ? t.menuOld(name, at(sub.measured_at))
           : pace?.full
             ? `${name}: ${t.full}${meter?.resets_at && Date.parse(meter.resets_at) > Date.now() ? ` · ${t.opens(at(meter.resets_at))}` : ""}`
             : pace?.runout !== undefined && meter
-              ? t.menuOut(label(meter), at(pace.runout))
+              ? t.menuOut(name, label(meter), at(pace.runout))
               : undefined;
     const summary = [
       name,
@@ -215,8 +252,7 @@ export function useUsageMenu(active: boolean) {
       .join(" · ");
     return { sub, note, summary, tone: old ? "old" : pace?.tone };
   });
-  const attention =
-    rows?.find((x) => x.note && x.tone === "full") ?? rows?.find((x) => x.note);
+  const attention = rows?.find((x) => x.note);
   return {
     displayLabel: t.usage,
     label: [t.usage, ...(rows?.map((x) => x.summary) ?? [])].join(". "),
@@ -254,7 +290,8 @@ function SubscriptionCard({
       as="section"
       className="usage-card"
       aria-label={name}
-      data-state={old ? "stale" : sub.state}
+      data-state={sub.state}
+      data-testid={`usage-card-${sub.provider}`}
     >
       <header>
         <UsageRing sub={sub} size={36} />
@@ -275,10 +312,12 @@ function SubscriptionCard({
       )}
       {sub.state === "signed_out" && (
         <p>
-          {t.signedOut}{" "}
-          <ControlButton size="row" onPress={onSignIn}>
-            {t.reconnect}
-          </ControlButton>
+          {signedOut(sub, t)}{" "}
+          {sub.provider === "claude" && (
+            <ControlButton size="row" onPress={onSignIn}>
+              {t.reconnect}
+            </ControlButton>
+          )}
         </p>
       )}
       {sub.state === "unknown" && <p>{t.unknown}</p>}
@@ -378,9 +417,15 @@ export function SubscriptionUsage({ onSignIn }: { onSignIn: () => void }) {
       {!subscriptions ? (
         <p role="status">{t.loading}</p>
       ) : (
-        subscriptions.map((sub) => (
-          <SubscriptionCard key={sub.provider} sub={sub} onSignIn={onSignIn} />
-        ))
+        subscriptions
+          .toSorted(usageAttentionOrder)
+          .map((sub) => (
+            <SubscriptionCard
+              key={sub.provider}
+              sub={sub}
+              onSignIn={onSignIn}
+            />
+          ))
       )}
       <p className="usage-meta">{t.legend}</p>
       <details className="usage-how">
