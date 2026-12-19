@@ -1,22 +1,22 @@
 {
   "schema_version": 1,
   "name": "uv",
-  "version": "0.13.17",
+  "version": "0.14.0",
   "targets": {
     "linux-amd64": {
-      "url": "https://github.com/astral-sh/uv/releases/download/0.13.17/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "aed32e5d7f83da8d91dc5cd266791282eb2c4d0393ae825d26786d1cf72ac55c",
+      "url": "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9",
       "prefix": "uv-x86_64-unknown-linux-gnu"
     },
     "linux-arm64": {
-      "url": "https://github.com/astral-sh/uv/releases/download/0.13.17/uv-aarch64-unknown-linux-gnu.tar.gz",
-      "sha256": "2eefc2d3869caf3d37b709ac7c06b5edf41fedae286a0c0d98f62ee20f8980b4",
+      "url": "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-unknown-linux-gnu.tar.gz",
+      "sha256": "8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef",
       "prefix": "uv-aarch64-unknown-linux-gnu"
     }
   },
   "source": {
-    "url": "https://github.com/astral-sh/uv/releases/download/0.13.17/source.tar.gz",
-    "sha256": "b63ace01254ac5eab980f765991f6994b06b3a0842ec89d09b7bc465360584ae"
+    "url": "https://github.com/astral-sh/uv/releases/download/0.14.0/source.tar.gz",
+    "sha256": "19b0137ea0cd936d640eb62ea5c1666515bba457eb234f5777e6f5c86b05ca5a"
   },
   "crates": [
     {
@@ -213,11 +213,11 @@
     },
     {
       "name": "astral-ini",
-      "version": "0.0.1",
-      "filename": "astral-ini-0.0.1.crate",
+      "version": "0.0.2",
+      "filename": "astral-ini-0.0.2.crate",
       "license": "MIT OR Apache-2.0",
-      "sha256": "24bfed807c1e54bfc16a9e45e0ed0d349622877055e96c92ba5756e2fab7445a",
-      "url": "https://static.crates.io/crates/astral-ini/astral-ini-0.0.1.crate"
+      "sha256": "5a671d9d254e3df4064b15d8c3c7c81be7d1deb1eb0030b1d474d688a144e582",
+      "url": "https://static.crates.io/crates/astral-ini/astral-ini-0.0.2.crate"
     },
     {
       "name": "astral-mail-headers",
@@ -250,14 +250,6 @@
       "license": "MIT OR Apache-2.0",
       "sha256": "48c76a42c052d7a95249b90b83d44e8f1bbde7c8e08dbed50d49c58321815da3",
       "url": "https://static.crates.io/crates/astral-reqwest-retry/astral-reqwest-retry-0.9.1.crate"
-    },
-    {
-      "name": "astral-tokio-tar",
-      "version": "0.7.1",
-      "filename": "astral-tokio-tar-0.7.1.crate",
-      "license": "MIT OR Apache-2.0",
-      "sha256": "821ed36daf7c40d00a7b62759f9833fb279fb7c87dd989ec0a4d626dcd8d1dca",
-      "url": "https://static.crates.io/crates/astral-tokio-tar/astral-tokio-tar-0.7.1.crate"
     },
     {
       "name": "astral-version-ranges",
