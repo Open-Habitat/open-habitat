@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-19
 type: bug
 reporter: jari
 status: testing
@@ -20,3 +20,8 @@ Observed by Jari on a pilot installation (18.12.2026), in the model choice of a 
 
 Expected: one shared picker everywhere; a schedule's chosen model is saved, shown again when the schedule is reopened, and used by the next run (verifiable from the run's conversation). This restores agreed behaviour; no prototype needed.
 
+## Comments
+
+### 2026-12-19T04:00:10Z · @conductor
+
+Pilot check 19.12.2026: a schedule whose model was changed on 18.12. ran its next scheduled run at 05.30 with the chosen model (last_run.model matches the saved model). Saving and applying worked on the installed v0.1.21; the defect was the stale display and the separate picker, both fixed on main.
