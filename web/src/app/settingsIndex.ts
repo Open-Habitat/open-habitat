@@ -783,6 +783,12 @@ export const settingsSections = [
         desc: "Jaa tuotos valitsemillesi palvelimen käyttäjille.",
       },
       {
+        id: "antigravity-conversations",
+        label: "Antigravity-keskustelut",
+        kw: ["Antigravity", "agy", "keskustelu", "conversation"],
+        desc: "Kokeile Antigravityä keskusteluissa.",
+      },
+      {
         id: "site-text",
         label: "Palvelimen säännöt",
         kw: ["sääntöteksti", "käyttöönotto", "site rules", "onboarding"],
