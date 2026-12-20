@@ -60,6 +60,7 @@ func TestRealIronKeyReachesOnlyItsOwnHost(t *testing.T) {
 		h2                  bool
 		target, host, authz string // authz: the :authority pseudo-header (h2)
 		want                outcome
+		wantStatus          int // nonzero requires an HTTP rejection before any upstream dial
 	}
 	const brave, other = SearchHost, "other.example"
 	probes := map[string]probe{
@@ -69,8 +70,8 @@ func TestRealIronKeyReachesOnlyItsOwnHost(t *testing.T) {
 		"consistent h2":                        {svc: Search, connect: brave, sni: brave, h2: true, target: "/x", authz: brave, want: swapped},
 		"consistent, openai bearer":            {svc: openai, connect: openai.Host, sni: openai.Host, target: "/v1/responses", host: openai.Host, want: swapped},
 		"openai bearer, other host":            {svc: openai, connect: other, sni: other, target: "/v1/responses", host: other, want: verbatim},
-		"connect other, sni+host brave":        {svc: Search, connect: other, sni: brave, target: "/x", host: brave, want: refused},
-		"connect brave, sni+host other":        {svc: Search, connect: brave, sni: other, target: "/x", host: other, want: refused},
+		"connect other, sni+host brave":        {svc: Search, connect: other, sni: brave, target: "/x", host: brave, want: refused, wantStatus: http.StatusBadRequest},
+		"connect brave, sni+host other":        {svc: Search, connect: brave, sni: other, target: "/x", host: other, want: refused, wantStatus: http.StatusBadRequest},
 		"connect brave, host other":            {svc: Search, connect: brave, sni: brave, target: "/x", host: other, want: refused},
 		"connect other, sni other, host brave": {svc: Search, connect: other, sni: other, target: "/x", host: brave, want: refused},
 		"absolute other, host brave":           {svc: Search, connect: brave, sni: brave, target: "https://" + other + "/x", host: brave, want: refused},
@@ -84,10 +85,10 @@ func TestRealIronKeyReachesOnlyItsOwnHost(t *testing.T) {
 		"h2 sni brave, authority other":  {svc: Search, connect: other, sni: brave, h2: true, target: "/x", authz: other, want: refused},
 		"host userinfo trick":            {svc: Search, connect: brave, sni: brave, target: "/x", host: brave + ":@" + other, want: refused},
 		"h2 authority userinfo trick":    {svc: Search, connect: brave, sni: brave, h2: true, target: "/x", authz: brave + ":@" + other, want: refused},
-		"host in brackets":               {svc: Search, connect: other, sni: brave, target: "/x", host: "[" + brave + "]", want: refused},
+		"host in brackets":               {svc: Search, connect: brave, sni: brave, target: "/x", host: "[" + brave + "]", want: refused},
 		// A TLS request must agree with the CONNECT port, even when the
 		// rule itself does not filter on port.
-		"host with another port": {svc: Search, connect: brave, sni: brave, target: "/x", host: brave + ":8443", want: refused},
+		"host with another port": {svc: Search, connect: brave, sni: brave, target: "/x", host: brave + ":8443", want: refused, wantStatus: http.StatusBadRequest},
 		// Go's TLS client sends the SNI without the dot, which then differs.
 		"host with trailing dot":   {svc: Search, connect: brave, sni: brave + ".", target: "/x", host: brave + ".", want: refused},
 		"host in upper case":       {svc: Search, connect: brave, sni: brave, target: "/x", host: strings.ToUpper(brave), want: refused},
@@ -121,6 +122,9 @@ func TestRealIronKeyReachesOnlyItsOwnHost(t *testing.T) {
 			o = verbatim
 		}
 		t.Logf("%s: status %d err %v -> %s; dialed %v; got %+v", name, status, err, names[o], dialed, got)
+		if p.wantStatus != 0 && (err != nil || status != p.wantStatus || len(dialed) != 0) {
+			t.Errorf("%s: status %d, err %v, dials %v; want HTTP %d before any dial", name, status, err, dialed, p.wantStatus)
+		}
 		if o != p.want {
 			t.Errorf("%s: %s, want %s", name, names[o], names[p.want])
 		}
