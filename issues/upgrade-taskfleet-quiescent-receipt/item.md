@@ -2,7 +2,7 @@
 created: 2026-12-20
 updated: 2026-12-20
 type: bug
-status: open
+status: testing
 priority: high
 provenance: ai-review
 source_ref: taskfleet:01ma9p07sd3b6sfbwbdk3cq932/review-finding:quiescent-gate-null-receipt
