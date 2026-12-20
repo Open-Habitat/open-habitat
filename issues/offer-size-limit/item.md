@@ -32,6 +32,10 @@ Next action: a prototype round showing how the administrator sets the limit, wha
 
 Prototyyppikierros 1: design-system/prototypes/rounds/2026-12-17-tarjousraja-t4r9kq (rakennettuna dist/2026-12-17-tarjousraja-t4r9kq/offline.html). Akseli: missä torjunnan syy ja sen hinta levytilassa kerrotaan. Suunnat: 1 Agentti kertoo (Segmented-portaat 512 Mt–5 Gt Säännöissä, CLI kertoo koon, rajan ja levytilan, ja agentti selittää), 2 Kortti (keskusteluun jää torjuttu kortti mittarineen; Säännöissä vapaa arvo ja vaikutus ennen tallennusta), 3 Levytila (raja osuutena levytilasta Tallennustilan alla, levytilan nauha kentän yllä). Suositus: 1, ja Säännöt-riville suunnan 2 vaikutusrivi. Avoimet kysymykset ovat NOTES.md:ssä: koskeeko raja tarjousta vai tiedostoa (erilliset tarjoukset kiertävät sen), portaat vai vapaa arvo, koskeeko raja myös liitteitä. Havainto: nykyinen file_offer_too_large-virhe ei kerro agentille rajaa eikä kokoa, eikä levytilaa tarkisteta ennen kopiointia.
 
+### 2026-12-20T10:18:01Z · @conductor
+
+20.12.2026: the Säännöt browser row waits for site-rules-admin (locked until site-rules-storage has been tried). This run lands the operator-declared rule, daemon enforcement, CLI messages and the storage check; the row follows with site-rules-admin.
+
 ## Decisions
 
 ### 2026-12-20T10:16:49Z · @conductor
