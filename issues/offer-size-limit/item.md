@@ -36,6 +36,10 @@ Prototyyppikierros 1: design-system/prototypes/rounds/2026-12-17-tarjousraja-t4r
 
 20.12.2026: the Säännöt browser row waits for site-rules-admin (locked until site-rules-storage has been tried). This run lands the operator-declared rule, daemon enforcement, CLI messages and the storage check; the row follows with site-rules-admin.
 
+### 2026-12-20T12:12:16Z · @conductor
+
+Live trial on 59b116dfd: blocked, not exercised. The installed pilot had no site rules snapshot but no approved disposable sign-in; the separate ARM64 lab could not select the same build (upgrade-taskfleet-inactive-policy-probe). A small offer with no snapshot and the oversized sparse dry run still need live verification.
+
 ## Decisions
 
 ### 2026-12-20T10:16:49Z · @conductor
