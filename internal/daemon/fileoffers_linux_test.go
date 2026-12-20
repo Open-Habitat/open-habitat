@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/storagequota"
 )
@@ -184,10 +185,49 @@ func TestFileOfferLimitAndQuotaPreflight(t *testing.T) {
 	if code, got := offerFiles(t, h.c, h.q, body); code != 200 || !got.DryRun || got.Plan.Bytes != 700<<20 {
 		t.Fatalf("raised limit dry run: %d %+v", code, got)
 	}
-	// Missing rules fail closed on new offers, including previews.
+	// An unreadable or invalid snapshot fails closed, including for previews.
 	h.c.fileOfferRules = func() (siterules.Snapshot, error) { return siterules.Snapshot{}, siterules.ErrUnavailable }
 	if code, got := offerFiles(t, h.c, h.q, body); code != 503 || got.Error.Code != "site_rules_unavailable" {
-		t.Fatalf("missing rules: %d %+v", code, got)
+		t.Fatalf("unavailable rules: %d %+v", code, got)
+	}
+}
+
+func TestFileOfferUpgradeWithoutApply(t *testing.T) {
+	const predecessor = `{"version":1,"revision":7,"entries":[
+		{"for":"everyone","id":"editor.extensions","value":"gallery","source":"default"},
+		{"for":"everyone","id":"public_links","value":0,"source":"default"},
+		{"for":"everyone","id":"scheduled_runs","value":20,"source":"default"}
+	]}`
+	for name, read := range map[string]func() (siterules.Snapshot, error){
+		"predecessor catalog": func() (siterules.Snapshot, error) {
+			return siterules.ParsePreFileOfferSnapshot([]byte(predecessor))
+		},
+		"no published rules": func() (siterules.Snapshot, error) {
+			return siterules.Snapshot{}, fmt.Errorf("%w: %w", siterules.ErrUnavailable, core.ErrOperatorFileMissing)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := fileOfferFixture(t)
+			h.c.fileOfferRules = read
+			body := map[string]any{"idempotency_key": "00000000-0000-4000-8000-000000000035", "workspace_id": h.ws, "paths": []string{"raportti.pdf"}}
+			if code, got := offerFiles(t, h.c, h.q, body); code != 200 || got.Offer.ID == "" || got.Offer.Files != 1 || got.Reused {
+				t.Fatalf("new offer without apply: %d %+v", code, got)
+			}
+
+			ws := filepath.Join(h.root, "src", "project")
+			clip := filepath.Join(ws, "clip.mp4")
+			if err := os.WriteFile(clip, nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Truncate(clip, (512<<20)+1); err != nil { // sparse: refused before copying
+				t.Fatal(err)
+			}
+			body["idempotency_key"] = "00000000-0000-4000-8000-000000000036"
+			body["paths"] = []string{"clip.mp4"}
+			if code, got := offerFiles(t, h.c, h.q, body); code != 413 || got.Error.Code != "file_offer_too_large" || got.Error.Details.Limit != 512<<20 {
+				t.Fatalf("default size limit without apply: %d %+v", code, got)
+			}
+		})
 	}
 }
 

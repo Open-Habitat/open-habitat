@@ -1322,13 +1322,8 @@ and use the printed `operator_binary` path below. Set only
 converge admission, roles, profiles or quota changes separately before planning
 the release transition.
 
-When upgrading from a release without `file_offers.max_bytes`, follow the
-upgrade with a separately planned and approved `host apply` using the
-successor binary. This is required even if keeping 512 MiB. New offers are
-unavailable until the apply publishes the updated rules; existing offers are
-not affected. A predecessor operator binary cannot plan or apply against the
-expanded catalog. Review the apply plan for unrelated changes, including the
-quota default described below.
+When upgrading from a release without `file_offers.max_bytes`, new file offers
+keep working at the 512 MiB default without a separate `host apply`.
 
 The upgrade converges no administration. Administrators must already be
 site.json's (`upgrade.predecessor` reports `predecessor_administrators_not_applied`

@@ -26,7 +26,7 @@ it carries. To upgrade, deliver the successor release and change only
 - IPRally is available in Settings › Integrations without opting in. It still needs your own licensed account and your organization's IPRally MCP permission.
 - Agents title their own conversations without a separate model call. The old title-generation button is gone; you can still rename a conversation, and your name takes precedence.
 - Administrators see newer published releases in the notification bell without opting in. Snoozing and hiding individual releases still work.
-- Operators can raise the per-offer limit from 512 MiB to 1, 2, or 5 GiB. After upgrading to this release, run an approved `host apply` even if keeping 512 MiB: new file offers need the updated site rules. Existing offers stay available.
+- Operators can raise the per-offer limit from 512 MiB to 1, 2, or 5 GiB. When upgrading from a release without this rule, file offers keep working at the 512 MiB default without a separate `host apply`.
 - The gateway separates model relay, release lookup, and site service-key storage and relay management from HTTP and session handling. The gateway still controls access.
 
 ### Fixed

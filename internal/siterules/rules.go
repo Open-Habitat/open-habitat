@@ -249,8 +249,8 @@ func ParseSnapshot(b []byte) (Snapshot, error) {
 	return parseSnapshot(b, false)
 }
 
-// ParsePreFileOfferSnapshot is for host apply's one-time catalog migration,
-// never a runtime fallback. The old snapshot cannot attest to an offer limit.
+// ParsePreFileOfferSnapshot recognizes the exact predecessor catalog for
+// runtime reads before apply and for the broker's catalog migration.
 func ParsePreFileOfferSnapshot(b []byte) (Snapshot, error) {
 	return parseSnapshot(b, true)
 }
@@ -290,7 +290,8 @@ func parseSnapshot(b []byte, preFileOffer bool) (Snapshot, error) {
 	return s, nil
 }
 
-// FileOfferLimit reads the enforced value from a complete, validated snapshot.
+// FileOfferLimit reads the enforced value from a validated snapshot. The
+// predecessor catalog has no offer limit, so it uses the built-in default.
 func (s Snapshot) FileOfferLimit() (int64, error) {
 	for _, f := range s.Entries {
 		if f.ID == FileOfferMaxBytes {
@@ -298,10 +299,10 @@ func (s Snapshot) FileOfferLimit() (int64, error) {
 			if json.Unmarshal(f.Value, &limit) == nil && limit > 0 {
 				return limit, nil
 			}
-			break
+			return 0, ErrUnavailable
 		}
 	}
-	return 0, ErrUnavailable
+	return DefaultFileOfferBytes, nil
 }
 
 func Resolve(d Declarations, b Browser) ([]Fact, error) {

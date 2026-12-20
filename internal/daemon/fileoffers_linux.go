@@ -32,6 +32,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/storagequota"
 	"github.com/open-habitat/open-habitat/internal/transport"
@@ -331,6 +332,11 @@ func (c *ConversationController) fileOfferLimit() (int64, error) {
 		read = c.fileOfferRules
 	}
 	snapshot, err := read()
+	// No rules have been published on this installation. A present but
+	// unreadable snapshot is different: it may contain an explicit limit.
+	if errors.Is(err, core.ErrOperatorFileMissing) {
+		return siterules.DefaultFileOfferBytes, nil
+	}
 	if err != nil {
 		return 0, err
 	}

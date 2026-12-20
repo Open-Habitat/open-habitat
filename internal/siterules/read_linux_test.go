@@ -14,6 +14,44 @@ import (
 	"github.com/open-habitat/open-habitat/internal/core"
 )
 
+func TestRuntimeSnapshotBeforeFileOfferRule(t *testing.T) {
+	const predecessor = `{"version":1,"revision":7,"entries":[
+		{"for":"everyone","id":"editor.extensions","value":"gallery","source":"default"},
+		{"for":"everyone","id":"public_links","value":0,"source":"default"},
+		{"for":"everyone","id":"scheduled_runs","value":3,"source":"declared"}
+	]}`
+	snapshot, err := parseRuntimeSnapshot([]byte(predecessor))
+	if err != nil || snapshot.Revision != 7 || len(snapshot.Entries) != 3 || string(snapshot.Entries[2].Value) != "3" || snapshot.Entries[2].Source != Declared {
+		t.Fatalf("predecessor facts: %+v %v", snapshot, err)
+	}
+	if limit, err := snapshot.FileOfferLimit(); err != nil || limit != 512<<20 {
+		t.Fatalf("predecessor offer limit: %d %v", limit, err)
+	}
+
+	// A same-sized catalog missing a different fact does not qualify as a
+	// predecessor, even if its offer limit is valid.
+	snapshot.Entries[1] = Fact{Entry{Key{Everyone, FileOfferMaxBytes}, json.RawMessage(`1073741824`)}, Declared}
+	data, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parseRuntimeSnapshot(data); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("accepted a snapshot missing public_links: %v", err)
+	}
+	snapshot.Entries = append(snapshot.Entries, Fact{Entry{Key{Everyone, PublicLinks}, json.RawMessage(`0`)}, Default})
+	data, err = json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err = parseRuntimeSnapshot(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limit, err := snapshot.FileOfferLimit(); err != nil || limit != 1<<30 {
+		t.Fatalf("published offer limit: %d %v", limit, err)
+	}
+}
+
 func TestReadRejectsUntrustedOrUnavailableFacts(t *testing.T) {
 	u, err := user.Current()
 	if err != nil {
