@@ -120,6 +120,21 @@ it("places share one history entry and Back/Forward retain the exact return loca
   expect(route()).toBe("/workspaces");
 });
 
+it("does not turn a second open into a close before the place renders", async () => {
+  const router = createMemoryRouter([{ path: "*", element: <Navigation /> }], {
+    initialEntries: [conversation],
+  });
+  render(<RouterProvider router={router} />);
+  await act(async () => {
+    click("resources");
+    expect(router.state.location.pathname).toBe("/resources");
+    expect(route()).toBe(conversation);
+    click("resources");
+  });
+  expect(route()).toBe("/resources");
+  expect(screen.getByTestId("background").textContent).toBe(conversation);
+});
+
 it("keeps the committed nested return state and ignores a stale close", async () => {
   const state = { contextFrom: true, nestedVisit: "keep" };
   const nested = `${conversation}&context=open`;

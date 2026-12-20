@@ -43,9 +43,11 @@ export function usePlaceNavigation(
     // the whole committed entry (including its state) when the action runs.
     const active = router?.state.location ?? route;
     const location = backdrop?.(active) ?? active;
-    // A close from the old UI must not reopen a place we've already left.
-    if (rendered.pathname === href && location.pathname !== href) return;
-    if (location.pathname === href) {
+    // Don't reverse the click's intent while the control still shows the
+    // previous route: a stale open must not close, or a stale close reopen.
+    const closing = location.pathname === href;
+    if (closing !== (rendered.pathname === href)) return;
+    if (closing) {
       const background = placeBackground(location);
       // Resolve the return explicitly: Settings or a linked detail may have
       // added history entries since this place opened. Back could reopen them.
