@@ -45,6 +45,10 @@ Prototype round 2: design-system/prototypes/rounds/2026-12-17-sivuston-teksti-2-
 
 Live trial on 59b116dfd: blocked, not exercised. The installed pilot test server uses Entra and has no site rules snapshot or disposable local sign-in. The separate ARM64 lab could not select the same build because the bundled Taskfleet probe was refused during host upgrade (upgrade-taskfleet-inactive-policy-probe). Publishing, onboarding acknowledgement, the returning Account view, and managed Pi prompt order remain unverified live; no site text was published.
 
+### 2026-12-20T13:01:32Z · @conductor
+
+ARM64 Habitat lab (not the test server), 6aa1a3ebd: passed. An administrator published synthetic text; a fresh person saw it immediately before the note and acknowledged it once (one audit receipt matching browser identity and time). After editing, the returning Account view showed the new text with the original acknowledgement. Two fresh browser-managed Pi conversations in separate workspaces sent the respective text after the Habitat guide and before project AGENTS.md to a synthetic provider. Cleared the site text and verified it was absent in Account.
+
 ## Decisions
 
 ### 2026-12-20T10:09:41Z · @conductor

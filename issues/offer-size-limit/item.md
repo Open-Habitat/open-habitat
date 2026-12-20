@@ -40,6 +40,10 @@ Prototyyppikierros 1: design-system/prototypes/rounds/2026-12-17-tarjousraja-t4r
 
 Live trial on 59b116dfd: blocked, not exercised. The installed pilot had no site rules snapshot but no approved disposable sign-in; the separate ARM64 lab could not select the same build (upgrade-taskfleet-inactive-policy-probe). A small offer with no snapshot and the oversized sparse dry run still need live verification.
 
+### 2026-12-20T13:01:32Z · @conductor
+
+ARM64 Habitat lab (not the test server), 6aa1a3ebd: passed with no site rules snapshot. A real 536870912-byte offer froze all 512 MiB and its card appeared in the browser. A 629145600-byte dry run refused with file_offer_too_large, reported size and limit, and said nothing was copied; the offer store inventory, including staging, was unchanged. Restored the snapshot byte for byte.
+
 ## Decisions
 
 ### 2026-12-20T10:16:49Z · @conductor
