@@ -121,6 +121,9 @@ func TestStrictJSONNullableFieldIsAnObjectMember(t *testing.T) {
 	if strictJSONWithNullableFields([]byte(`null`), []string{}) == nil {
 		t.Error("empty path accepted a null document")
 	}
+	if strictJSONWithNullableFields([]byte(`{"items":[null]}`), []string{"items", "[]"}) == nil {
+		t.Error("an array step cannot make array elements nullable")
+	}
 	arrayPath := []string{"items", "[]", "member"}
 	if err := strictJSONWithNullableFields([]byte(`{"items":[{"member":null},{"member":null}]}`), arrayPath); err != nil {
 		t.Fatal(err)
