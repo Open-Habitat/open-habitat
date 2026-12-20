@@ -681,7 +681,13 @@ export function useFollowLatest({
   // the end) until the content regrows or the hold expires. The expiry is
   // set when the hold starts: a live turn resizes its tail all the time, and
   // restarting the expiry on each resize kept the hold for the whole turn.
-  const hold = useRef({ id, px: 0, floor: 0, timer: 0 });
+  const hold = useRef({
+    id,
+    px: 0,
+    floor: 0,
+    floorWasScrollable: false,
+    timer: 0,
+  });
   // biome-ignore lint/correctness/useExhaustiveDependencies: opened binds listeners when the stream mounts.
   useEffect(() => {
     const viewport = feed.current;
@@ -779,6 +785,7 @@ export function useFollowLatest({
       window.clearTimeout(state.timer);
       state.timer = 0;
       state.floor = 0;
+      state.floorWasScrollable = false;
       if (state.px) setHold(0);
     };
     if (state.id !== id) {
@@ -790,7 +797,15 @@ export function useFollowLatest({
         release();
         return;
       }
-      if (!wasAtBottom.current) release();
+      // If the thread fit both before and after the change, padding its
+      // tail would move the entire bottom-aligned conversation. Still hold
+      // when a scrollable tail briefly shrinks enough to fit.
+      if (
+        !wasAtBottom.current ||
+        (!state.floorWasScrollable &&
+          viewport.scrollHeight <= viewport.clientHeight)
+      )
+        release();
       else if (Date.now() - userScrollIntent.current < intentWindow)
         missedFollow.current = true;
       else {
@@ -805,6 +820,8 @@ export function useFollowLatest({
           state.timer = 0;
           state.floor = height;
           if (state.px) setHold(0);
+          state.floorWasScrollable =
+            viewport.scrollHeight > viewport.clientHeight;
         } else {
           setHold(state.floor - height);
           // A held view that never regrows lets go gently, not with a jump.
@@ -812,6 +829,8 @@ export function useFollowLatest({
             state.timer = window.setTimeout(() => {
               state.timer = 0;
               state.floor = content();
+              state.floorWasScrollable =
+                viewport.scrollHeight - viewport.clientHeight > state.px;
               setHold(0, true);
             }, holdWindow);
         }

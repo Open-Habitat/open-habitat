@@ -178,6 +178,47 @@ function geometry(resizes: (() => void)[] = []) {
   };
 }
 
+it.each([
+  { wasScrollable: false, initialHeight: 250, expectedHold: 0 },
+  { wasScrollable: true, initialHeight: 320, expectedHold: 120 },
+])(
+  "holds a shrinking tail only if it was scrollable ($wasScrollable)",
+  ({ wasScrollable, initialHeight, expectedHold }) => {
+    const resizes: (() => void)[] = [];
+    const restore = geometry(resizes);
+    try {
+      const view = render(
+        <Reader
+          id="controlled"
+          entries={[entry("recent")]}
+          store={new ConversationStore("reader")}
+        />,
+      );
+      const viewport = view.container.querySelector<HTMLElement>(".viewport");
+      const timeline = viewport?.querySelector(".ah-feed");
+      if (!viewport || !timeline) throw new Error("missing timeline");
+      let height = initialHeight;
+      let scrollable = wasScrollable;
+      Object.defineProperty(viewport, "scrollHeight", {
+        get: () => (scrollable ? 320 : 300),
+      });
+      const rect = timeline.getBoundingClientRect();
+      vi.spyOn(timeline, "getBoundingClientRect").mockImplementation(() => ({
+        ...rect,
+        bottom: height,
+      }));
+      for (const resize of resizes) resize();
+      height = 200;
+      scrollable = false;
+      for (const resize of resizes) resize();
+      const hold = viewport.style.getPropertyValue("--ah-stream-hold");
+      expect(Number.parseFloat(hold || "0")).toBe(expectedHold);
+    } finally {
+      restore();
+    }
+  },
+);
+
 for (const gesture of ["pointerDown", "focusIn"] as const) {
   it(`keeps following output expanded at latest after ${gesture}`, () => {
     const resizes: (() => void)[] = [];
