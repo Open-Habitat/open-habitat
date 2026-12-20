@@ -3,7 +3,7 @@ created: 2026-12-20
 updated: 2026-12-20
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 preparation: ready
 lane: pi-usage-entries-unknown
@@ -21,6 +21,6 @@ Expected: `usage` entries never appear as unknown events in the timeline. They a
 
 ## Acceptance Criteria
 
-- [ ] History and live stream skip `usage` entries (all kinds) without breaking parent chains, unread counts, the "answer ready" state or snapshot cursors.
-- [ ] Regression test with a session containing `cache_warm` usage entries after a final reply.
-- [ ] Decisions for later review: whether their cost should count in Habitat's usage figures, and whether browser conversations should keep Pi's default cache warming.
+- [x] History and live stream skip `usage` entries (all kinds) without breaking parent chains, unread counts, the "answer ready" state or snapshot cursors.
+- [x] Regression test with a session containing `cache_warm` usage entries after a final reply.
+- [x] Decisions for later review: whether their cost should count in Habitat's usage figures, and whether browser conversations should keep Pi's default cache warming.
