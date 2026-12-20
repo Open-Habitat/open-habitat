@@ -2,7 +2,7 @@
 created: 2026-12-20
 updated: 2026-12-20
 type: bug
-status: open
+status: testing
 priority: high
 provenance: other
 source_ref: taskfleet:01maa23tqyfr31rrj8d94gpq6g/observed:rail-place-stale-creation-background
