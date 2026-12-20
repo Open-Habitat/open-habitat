@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-20
 type: feature
 reporter: jari
 status: open
@@ -40,3 +40,9 @@ Prototype round 1: design-system/prototypes/rounds/2026-12-17-sivuston-teksti-ds
 ### 2026-12-17T15:06:56Z · @agent
 
 Prototype round 2: design-system/prototypes/rounds/2026-12-17-sivuston-teksti-2-k7vq3m (built page dist/2026-12-17-sivuston-teksti-2-k7vq3m/offline.html; check-round passes, 208 captures plus contrast spot checks). The text is its own block in the production onboarding (Settings › Onboarding route list, the person's Kartta route). Axis: where the block sits in the route and what brings it back when the text changes. Directions: Alussa (numbered step 2 right after sign-in; a change brings the onboarding back as a one-block route before Habitat; the account menu reopens it read-only), Lopussa (step just before Agent instructions, with the agent's instruction order in the panel; a change is a non-blocking notice above the composer; later in Account › Agent instructions), Kaikille (a card above the route, 'for everyone, also people who already joined', with acknowledgement counts; the person meets it before the numbered route; a change opens the same block over Habitat; later in Account). Recommendation in NOTES.md: Kaikille with Lopussa's agent-instruction order. Reasons: the production Onboarding page promises that changes reach only new people, and this block is the one exception; the rules must be read before Repot fetches material. Open for Jari: is an over-Habitat dialog enough for a change; how to tell this text apart from the existing site instruction in the Agent instructions step (which only reaches the note conversation); site.json lock. Host assumption: the text and acknowledgements live in the ADR 0050 broker record and their own audit record, not in OnboardingDocument or onboardingReceipt. Screenshots outside git: /var/tmp/agent-keep/sivuston-teksti-2-k7vq3m.
+
+## Decisions
+
+### 2026-12-20T10:09:41Z · @conductor
+
+Maintainer 20.12.2026 chose round 2 direction **Lopussa**: the block is the onboarding step just before Agent instructions, with the agent's instruction order (Habitat → site text → own instructions → AGENTS.md) in the administrator's panel; later visible in Account › Agent instructions above the person's own note. Re-acknowledgement when the text changes is left out for now and added later only if needed, so no versioned publish or per-version acknowledgement in this slice. Conductor defaults: the existing 'Site instruction for the agent' (note conversation only) is renamed so the two texts cannot be confused; no site.json declaration yet. Next action: amend ADR 0050 and implement the thin slice behind an experimental switch.
