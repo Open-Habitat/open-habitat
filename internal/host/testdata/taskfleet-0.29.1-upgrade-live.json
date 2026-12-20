@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "data": {
+    "quiescent": false,
+    "checked_runs": 1,
+    "command_exit": 0,
+    "recovered": false,
+    "state_schema_version": 4,
+    "accepted_live_runs": [
+      {
+        "run_id": "01ma9px0b2c19c8xvzakwa2amn",
+        "reasons": [
+          "not_terminal"
+        ],
+        "state_schemas": [
+          3
+        ],
+        "executables": []
+      }
+    ],
+    "abandoned_creations": [],
+    "waiting_residents": [],
+    "receipt": "/var/tmp/agent-scratch/upgrade-taskfleet-receipt.tu3A9Zxv/live/.taskfleet/upgrade-receipts/01ma9px0ef81j4p0epafvdssez.json",
+    "predecessor_executables": [],
+    "state_transition": {
+      "contract_version": 1,
+      "policy": "isolated-4",
+      "new_run_store": "formats/4/records",
+      "empty_home_init_platforms": [
+        "linux"
+      ],
+      "active_policy": {
+        "policy": "isolated-4",
+        "new_run_store": "formats/4/records",
+        "legacy_writer": "retained-predecessor"
+      },
+      "continuations": [
+        {
+          "records": "runs",
+          "write_schema": 3,
+          "writer": "retained-predecessor"
+        },
+        {
+          "records": "formats/4/records",
+          "write_schema": 4,
+          "writer": "native"
+        }
+      ],
+      "qualified_predecessors": [
+        "0.28.0",
+        "0.28.1"
+      ],
+      "qualified_predecessor_layout": "unpartitioned-3",
+      "qualified_platforms": [
+        "linux"
+      ]
+    }
+  },
+  "warnings": []
+}

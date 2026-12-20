@@ -110,16 +110,25 @@ func TestTaskfleetUpgradeReleasedProbes(t *testing.T) {
 
 func TestStrictJSONNullableFieldIsAnObjectMember(t *testing.T) {
 	path := []string{"member"}
-	if err := strictJSONWithNullableField([]byte(`{"member":null}`), path); err != nil {
+	if err := strictJSONWithNullableFields([]byte(`{"member":null}`), path); err != nil {
 		t.Fatal(err)
 	}
 	for _, bad := range []string{`{"member":[null]}`, `[{"member":null}]`} {
-		if strictJSONWithNullableField([]byte(bad), path) == nil {
+		if strictJSONWithNullableFields([]byte(bad), path) == nil {
 			t.Errorf("accepted null inside an array: %s", bad)
 		}
 	}
-	if strictJSONWithNullableField([]byte(`null`), []string{}) == nil {
+	if strictJSONWithNullableFields([]byte(`null`), []string{}) == nil {
 		t.Error("empty path accepted a null document")
+	}
+	arrayPath := []string{"items", "[]", "member"}
+	if err := strictJSONWithNullableFields([]byte(`{"items":[{"member":null},{"member":null}]}`), arrayPath); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{`{"items":{"[]":{"member":null}}}`, `{"items":[[{"member":null}]]}`, `{"items":[null]}`} {
+		if strictJSONWithNullableFields([]byte(bad), arrayPath) == nil {
+			t.Errorf("accepted null outside the array member path: %s", bad)
+		}
 	}
 }
 
@@ -244,6 +253,87 @@ func TestTaskfleetUpgradeReadback(t *testing.T) {
 			t.Fatalf("empty-home outcome: %+v", got)
 		}
 	}
+}
+
+func TestTaskfleetUpgradeReleasedGates(t *testing.T) {
+	// Unmodified Linux amd64 release replies. Only the approved owner
+	// readback can complete a retained-writer activation.
+	read := func(name string) []byte {
+		t.Helper()
+		b, err := os.ReadFile("testdata/taskfleet-0.29.1-" + name + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	stage := func(t *testing.T, init, gate []byte, ownerErr error, wantCommands string, wantActive bool) {
+		t.Helper()
+		var commands []string
+		got := stageTaskfleetHome(t.Context(), taskfleetUpgradePlan{Owner: "/staged/product"}, upgradeUser{Name: "fixture"},
+			func(_ context.Context, _ upgradeUser, _ string, args ...string) ([]byte, []byte, error) {
+				commands = append(commands, args[2])
+				switch args[2] {
+				case "taskfleet-init-gate":
+					if init != nil {
+						return init, nil, nil
+					}
+					return nil, []byte(`{"error":{"code":"upgrade_empty_home_required"}}`), ErrNativeApply
+				case "taskfleet-home-gate":
+					return gate, nil, nil
+				case "taskfleet-home-readback":
+					if args[3] != "/staged/product" || args[4] != "upgrade-taskfleet-home" || args[5] != "approved" {
+						t.Fatalf("wrong owner readback: %v", args)
+					}
+					return nil, nil, ownerErr
+				default:
+					t.Fatalf("unexpected command: %v", args)
+					return nil, nil, ErrNativeApply
+				}
+			})
+		want := taskfleetHomeOutcome{"fixture", "pending", "gate_readback_unverified"}
+		if wantActive {
+			want = taskfleetHomeOutcome{"fixture", "activated", ""}
+		}
+		if calls := strings.Join(commands, " "); calls != wantCommands || got != want {
+			t.Fatalf("outcome %+v, calls %q; want %+v, calls %q", got, calls, want, wantCommands)
+		}
+	}
+	const initOnly = "taskfleet-init-gate"
+	const throughGate = initOnly + " taskfleet-home-gate"
+	const throughOwner = throughGate + " taskfleet-home-readback"
+	stage(t, read("init-fresh"), nil, nil, initOnly, true)
+	stage(t, read("init-retained"), []byte("already_activated\n"), nil, throughOwner, true)
+	for _, name := range []string{"quiescent", "live", "recovery", "waiting-resident"} {
+		t.Run(name, func(t *testing.T) {
+			reply := read("upgrade-" + name)
+			stage(t, nil, reply, nil, throughOwner, true)
+			stage(t, nil, reply, ErrNativeApply, throughOwner, false)
+		})
+	}
+	for _, tc := range []struct{ name, from, to string }{
+		{"null exit", `"command_exit": 0`, `"command_exit": null`},
+		{"nonzero exit", `"command_exit": 0`, `"command_exit": 1`},
+		{"wrong state", `"state_schema_version": 4`, `"state_schema_version": 3`},
+		{"wrong envelope", `"schema_version": 1`, `"schema_version": 2`},
+		{"wrong writer", `"legacy_writer": "retained-predecessor"`, `"legacy_writer": "unqualified"`},
+		{"duplicate receipt", `"receipt": null`, `"receipt": null, "receipt": null`},
+		{"receipt array", `"receipt": null`, `"receipt": [null]`},
+		{"receipt at a different depth", `"warnings": []`, `"extra": {"data": {"receipt": null}}`},
+		{"null warnings", `"warnings": []`, `"warnings": null`},
+		{"null sibling", `"supervisor_stopped": false`, `"supervisor_stopped": null`},
+		{"null array element", `"waiting_residents": [`, `"waiting_residents": [null,`},
+		{"null policy", `"active_policy": {`, `"active_policy": null, "extra": {`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			waiting := string(read("upgrade-waiting-resident"))
+			bad := strings.Replace(waiting, tc.from, tc.to, 1)
+			if bad == waiting {
+				t.Fatal("fixture mutation did not apply")
+			}
+			stage(t, nil, []byte(bad), nil, throughGate, false)
+		})
+	}
+	stage(t, nil, append(read("upgrade-quiescent"), []byte(`{}`)...), nil, throughGate, false)
 }
 
 // The opt-in fixture starts from the legacy inline payload layout retained by a

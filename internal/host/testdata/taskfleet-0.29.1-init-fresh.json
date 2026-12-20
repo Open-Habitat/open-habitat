@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "data": {
+    "already_initialized": false,
+    "recovered": false,
+    "state_transition": {
+      "active_policy": {
+        "legacy_writer": "unqualified",
+        "new_run_store": "formats/4/records",
+        "policy": "isolated-4"
+      },
+      "continuations": [
+        {
+          "records": "runs",
+          "write_schema": 3,
+          "writer": "retained-predecessor"
+        },
+        {
+          "records": "formats/4/records",
+          "write_schema": 4,
+          "writer": "native"
+        }
+      ],
+      "contract_version": 1,
+      "empty_home_init_platforms": [
+        "linux"
+      ],
+      "new_run_store": "formats/4/records",
+      "policy": "isolated-4",
+      "qualified_platforms": [
+        "linux"
+      ],
+      "qualified_predecessor_layout": "unpartitioned-3",
+      "qualified_predecessors": [
+        "0.28.0",
+        "0.28.1"
+      ]
+    }
+  },
+  "warnings": []
+}

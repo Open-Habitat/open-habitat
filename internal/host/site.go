@@ -523,24 +523,43 @@ func strictSiteJSON(b []byte) error {
 }
 
 func strictJSON(b []byte) error {
-	return strictJSONWithNullableField(b, nil)
+	return strictJSONWithNullableFields(b)
 }
 
-// A non-empty path names one nullable object member, never an array element.
-// Without a path, null is rejected everywhere.
-func strictJSONWithNullableField(b []byte, nullablePath []string) error {
-	if len(nullablePath) == 0 {
-		nullablePath = nil
+// A non-empty path names a nullable object member. The reserved step "[]"
+// traverses an array, but cannot end a path: array elements stay non-null.
+func strictJSONWithNullableFields(b []byte, nullablePaths ...[]string) error {
+	for _, path := range nullablePaths {
+		if len(path) == 0 || path[len(path)-1] == "[]" {
+			return ErrSite
+		}
+	}
+	advance := func(paths [][]string, step string) [][]string {
+		var next [][]string
+		for _, path := range paths {
+			if len(path) != 0 && path[0] == step {
+				next = append(next, path[1:])
+			}
+		}
+		return next
 	}
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.UseNumber()
-	var value func(int, []string) error
-	value = func(depth int, path []string) error {
+	var value func(int, [][]string) error
+	value = func(depth int, paths [][]string) error {
 		if depth > 32 {
 			return ErrSite
 		}
 		t, e := d.Token()
-		if e != nil || (t == nil && (path == nil || len(path) != 0)) {
+		if e != nil {
+			return ErrSite
+		}
+		if t == nil {
+			for _, path := range paths {
+				if len(path) == 0 {
+					return nil
+				}
+			}
 			return ErrSite
 		}
 		if x, ok := t.(json.Delim); ok {
@@ -557,11 +576,11 @@ func strictJSONWithNullableField(b []byte, nullablePath []string) error {
 						return ErrSite
 					}
 					keys[key] = true
-					var childPath []string
-					if len(path) != 0 && key == path[0] {
-						childPath = path[1:]
+					var childPaths [][]string
+					if key != "[]" {
+						childPaths = advance(paths, key)
 					}
-					if value(depth+1, childPath) != nil {
+					if value(depth+1, childPaths) != nil {
 						return ErrSite
 					}
 				}
@@ -570,8 +589,9 @@ func strictJSONWithNullableField(b []byte, nullablePath []string) error {
 					return ErrSite
 				}
 			case '[':
+				childPaths := advance(paths, "[]")
 				for d.More() {
-					if value(depth+1, nil) != nil {
+					if value(depth+1, childPaths) != nil {
 						return ErrSite
 					}
 				}
@@ -585,7 +605,7 @@ func strictJSONWithNullableField(b []byte, nullablePath []string) error {
 		}
 		return nil
 	}
-	if value(0, nullablePath) != nil {
+	if value(0, nullablePaths) != nil {
 		return ErrSite
 	}
 	if _, e := d.Token(); e != io.EOF {

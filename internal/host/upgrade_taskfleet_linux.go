@@ -78,11 +78,11 @@ type taskfleetVersion struct {
 
 func qualifiedTaskfleetProbe(b []byte, version string) bool {
 	var p taskfleetVersion
-	var nullable []string
+	var nullable [][]string
 	if version == "0.29.1" {
-		nullable = []string{"data", "state_transition", "active_policy"}
+		nullable = [][]string{{"data", "state_transition", "active_policy"}}
 	}
-	if strictJSONWithNullableField(b, nullable) != nil || json.Unmarshal(b, &p) != nil || p.Schema != 1 || p.Data.Version != version {
+	if strictJSONWithNullableFields(b, nullable...) != nil || json.Unmarshal(b, &p) != nil || p.Schema != 1 || p.Data.Version != version {
 		return false
 	}
 	if version != "0.29.1" {
@@ -121,7 +121,7 @@ func qualifiedTaskfleetTransition(b []byte) *taskfleetTransition {
 	// Arrays must have their exact length; fixed Go arrays would silently
 	// discard extra entries advertising a different edge.
 	var raw map[string]json.RawMessage
-	if strictJSONWithNullableField(b, []string{"active_policy"}) != nil || json.Unmarshal(b, &raw) != nil || json.Unmarshal(b, &t) != nil {
+	if strictJSONWithNullableFields(b, []string{"active_policy"}) != nil || json.Unmarshal(b, &raw) != nil || json.Unmarshal(b, &t) != nil {
 		return nil
 	}
 	for k, n := range map[string]int{"continuations": 2, "qualified_predecessors": 2, "qualified_platforms": 1, "empty_home_init_platforms": 1} {
@@ -297,16 +297,7 @@ func stageTaskfleetHome(ctx context.Context, p taskfleetUpgradePlan, u upgradeUs
 	if e != nil {
 		return out
 	}
-	var reply struct {
-		Schema int `json:"schema_version"`
-		Data   struct {
-			Exit       *int            `json:"command_exit"`
-			State      int             `json:"state_schema_version"`
-			Transition json.RawMessage `json:"state_transition"`
-		} `json:"data"`
-	}
-	ok := string(b) == "already_activated\n" || strictJSON(b) == nil && json.Unmarshal(b, &reply) == nil && reply.Schema == 1 && reply.Data.Exit != nil && *reply.Data.Exit == 0 && reply.Data.State == 4 && activeTaskfleetWriter(reply.Data.Transition, "retained-predecessor")
-	if ok {
+	if string(b) == "already_activated\n" || qualifiedTaskfleetGateReply(b) {
 		_, _, e = run(ctx, u, "/bin/sh", "-c", `export TASKFLEET_HOME=$HOME/.taskfleet; exec "$@"`, "taskfleet-home-readback", p.Owner, "upgrade-taskfleet-home", "approved", p.Legacy, p.Cutover.PredecessorSHA, p.Cutover.SuccessorSHA)
 		if e == nil {
 			out.Status, out.Reason = "activated", ""
@@ -315,6 +306,22 @@ func stageTaskfleetHome(ctx context.Context, p taskfleetUpgradePlan, u upgradeUs
 	}
 	out.Reason = "gate_readback_unverified"
 	return out
+}
+
+func qualifiedTaskfleetGateReply(b []byte) bool {
+	var reply struct {
+		Schema int `json:"schema_version"`
+		Data   struct {
+			Exit       *int            `json:"command_exit"`
+			State      int             `json:"state_schema_version"`
+			Transition json.RawMessage `json:"state_transition"`
+		} `json:"data"`
+	}
+	// The receipt records overrides, not activation. Waiting residents may
+	// have no running supervisor. Neither absence replaces the owner readback.
+	return strictJSONWithNullableFields(b, []string{"data", "receipt"}, []string{"data", "waiting_residents", "[]", "supervisor_pid"}) == nil &&
+		json.Unmarshal(b, &reply) == nil && reply.Schema == 1 && reply.Data.Exit != nil && *reply.Data.Exit == 0 &&
+		reply.Data.State == 4 && activeTaskfleetWriter(reply.Data.Transition, "retained-predecessor")
 }
 
 func taskfleetRefusal(stderr []byte) string {
