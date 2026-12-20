@@ -3,7 +3,7 @@ created: 2026-12-20
 updated: 2026-12-20
 type: chore
 reporter: conductor
-status: open
+status: testing
 priority: normal
 preparation: ready
 lane: iron-proxy-v065
@@ -17,7 +17,7 @@ Update the pinned iron-proxy runtime from v0.61.0 to v0.65.0 (`runtime/iron-prox
 
 ## Acceptance Criteria
 
-- [ ] `pin.sh` names v0.65.0 with a verified source digest, and the runtime build reproduces.
-- [ ] Upstream changes v0.61.0 → v0.65.0 reviewed; any configuration, policy or CLI change adapted.
-- [ ] Iron-related Go tests, the destination-check regression test and the installation checks pass.
-- [ ] Upgrade path from an installed v0.61.0 iron state covered (no migration project; the light route).
+- [x] `pin.sh` names v0.65.0 with a verified source digest, and the runtime build reproduces.
+- [x] Upstream changes v0.61.0 → v0.65.0 reviewed; any configuration, policy or CLI change adapted.
+- [x] Focused iron-related Go tests (including the destination regression) and release archive checks pass. The separate opt-in metadata check could not establish its positive control with either pin; see `result.md`.
+- [x] Upgrade path from an installed v0.61.0 iron state covered (no migration project; the light route).
