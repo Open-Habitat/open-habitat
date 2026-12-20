@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-20
 type: feature
 reporter: jari
 status: open
@@ -49,3 +49,7 @@ Points for the site-API-key design:
 ### 2026-12-17T14:49:29Z · @agent-prototype
 
 Prototype round 1: design-system/prototypes/rounds/2026-12-17-sivustoavaimet-t1ythp (NOTES.md has the axis, directions, recommendation and five questions). Directions: Lista (key list → key page with Asetukset / Käyttö ja rajat), Taulukko (people × keys use table, caps in cells, key settings in a side panel), Kortit (every key an open card; saving needs a passing test request). Recommendation: Lista with Kortit's rule that a new key or changed header/hosts is saved only after a passing test. Person view (Käyttö › Palvelimen palvelut) and the conversation's cap notice are shared. Built page: design-system/prototypes/dist/2026-12-17-sivustoavaimet-t1ythp/offline.html (node design-system/prototypes/build-round.mjs rounds/2026-12-17-sivustoavaimet-t1ythp); check-round passed (184 captures, light/dark × 1440/390), contrast theme rendered separately without console errors.
+
+### 2026-12-20T10:27:55Z · @agent-prototype
+
+Prototype round 2: design-system/prototypes/rounds/2026-12-20-sivustoavaimet-k2 (NOTES.md has the directions, recommendation and three questions). Axis: how the front page (key list) leads to the two new views, Rajat (people × keys table as an editor: cell = today's use / daily limit, Oletus row per key, sticky editor with Ota pois = 0 and Oletukseen) and Raportti (7/30 days, refused at limit 429, when a key stopped working, Muuta rajaa jumps to the cell). Directions: Välilehdet (tabs Avaimet | Rajat | Raportti), Yhteenvedot (two summary rows above the list open their own pages), Rinnakkain (wide panel, key list stays beside it as a picker). Recommendation: Yhteenvedot. Shared: key page with the rule that a new key or a changed secret/header/hosts saves only after a passing test; a failing key rings the administrator's StatusBell; round 1's defaults kept (daily limit only, no raise request, 'Mihin sitä käytetään' kept, limit 0 removes the service). 5 keys × 12 people; on phone and under 600 px the table becomes one key at a time. Built page: design-system/prototypes/dist/2026-12-20-sivustoavaimet-k2/offline.html; check-round passed (272 captures, light/dark × 1440/390), contrast theme rendered without console errors. The view assumes hosts record refusals per person/key/day, and detect a key failing from agents' 401/403 responses.
