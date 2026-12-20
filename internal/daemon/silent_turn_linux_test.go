@@ -15,6 +15,7 @@ func TestSilentTurnActiveBranch(t *testing.T) {
 {"type":"custom","id":"ts","parentId":"ck","customType":"turn-snapshot","data":{"version":1,"userEntryId":"u2","phase":"start","tree":null}}
 `
 	const warning = `{"type":"custom","id":"ts","parentId":"u2","customType":"oh-provider-usage-warning","data":{"provider":"claude-bridge","window":"seven_day","percent":84}}` + "\n"
+	const warming = `{"type":"usage","id":"ts","parentId":"u2","kind":"cache_warm"}` + "\n"
 	const edit = `{"type":"custom","id":"ck","parentId":"u2","customType":"oh-rewind-checkpoint","data":{"version":1,"kind":"update","userEntryId":"u2","files":{},"edited":["a.txt"]}}
 {"type":"custom","id":"ts","parentId":"ck","customType":"turn-snapshot","data":{"version":1,"userEntryId":"u2","phase":"start","tree":null}}
 `
@@ -33,6 +34,7 @@ func TestSilentTurnActiveBranch(t *testing.T) {
 	}
 	const mark = `{"type":"custom","id":"mark","parentId":"result","customType":"oh-no-reply","data":{"schema_version":1,"input":"u2","assistant":"call","result":"result","call":"c"}}` + "\n"
 	const settle = `{"type":"custom","id":"te","parentId":"mark","customType":"turn-snapshot","data":{"version":1,"userEntryId":"u2","phase":"end","tree":null}}` + "\n"
+	const warmed = `{"type":"usage","id":"warm","parentId":"te","kind":"cache_warm"}` + "\n"
 	const rewind = `{"type":"label","id":"rewind","parentId":"result","targetId":"result","label":"rewind"}` + "\n"
 	const next = `{"type":"message","id":"u3","parentId":"mark","message":{"role":"user","content":"next"}}
 {"type":"message","id":"a3","parentId":"u3","message":{"role":"assistant","content":[{"type":"text","text":"new"}],"stopReason":"stop"}}
@@ -48,6 +50,7 @@ func TestSilentTurnActiveBranch(t *testing.T) {
 		{"usage warning without silence proof", warning, "", "", "call", true, false, false, 2},
 		{"usage warning under invalid silence proof", warning, strings.Replace(mark, `"input":"u2"`, `"input":"u1"`, 1), "", "call", true, false, false, 2},
 		{"settle snapshot after the mark", checkpoint, mark + settle, "a1", "a1", false, true, true, 1},
+		{"cache warming during and after a silent turn", warming, mark + settle + warmed, "a1", "a1", false, true, true, 1},
 		{"edit checkpoint is work", edit, mark, "", "call", true, false, false, 2},
 		{"no evidence", "", "", "", "call", true, false, false, 2},
 		{"rewound before mark", "", mark + rewind, "", "call", true, false, false, 2},

@@ -163,16 +163,13 @@ export function verifiedSilentTurn(input, assistant, result, mark) {
     d.input === input.id && d.assistant === assistant.id && d.result === result.id && d.call === call &&
     result.type === 'message' && m?.role === 'toolResult' && m.toolName === silentTool && m.toolCallId === call && m.isError === false;
 }
-// Habitat's own records of file state that land inside a turn as it runs:
-// the rewind checkpoint and the turn snapshot taken as the agent starts
-// answering, and the snapshot taken as the run settles. They are neither
-// input nor work, so a silent turn may contain them. Anything else between
-// the turn's entries, an edit's checkpoint update included, breaks the proof.
-// The daemon's silentFact keeps the same list.
+// Pi usage and Habitat's turn bookkeeping are neither input nor work.
+// Anything else between the turn's entries, including an edit's checkpoint
+// update, breaks the proof. The daemon's silentFact keeps the same list.
 export function silentBookkeeping(e) {
-  return e?.type === 'custom' && (e.customType === usageWarningType ||
+  return e?.type === 'usage' || (e?.type === 'custom' && (e.customType === usageWarningType ||
     (e.customType === 'oh-rewind-checkpoint' && e.data?.kind === 'snapshot') ||
-    (e.customType === 'turn-snapshot' && (e.data?.phase === 'start' || e.data?.phase === 'end')));
+    (e.customType === 'turn-snapshot' && (e.data?.phase === 'start' || e.data?.phase === 'end'))));
 }
 // The branch without bookkeeping; an entry whose parent was dropped names
 // the nearest kept ancestor instead, so the four entries read as consecutive.

@@ -38,13 +38,15 @@ func silentFact(e nativeEntry) silentNative {
 		if e.Type == "custom_message" && outer.CustomType == participantMessageType && sessionIDPattern.MatchString(outer.Details.ID) {
 			f.kind = "input"
 		}
-		if silentBookkeeping(e.Type, outer.CustomType, outer.Data.Kind, outer.Data.Phase) {
+		if silentCustomBookkeeping(e.Type, outer.CustomType, outer.Data.Kind, outer.Data.Phase) {
 			f.kind = "bookkeeping"
 			f.usageWarning = outer.CustomType == usageWarningType
 		}
 		if e.Type == "custom" && outer.CustomType == silentTurnType && outer.Data.Version == 1 {
 			f.kind, f.input, f.assistant, f.result, f.call, f.generation = "mark", outer.Data.Input, outer.Data.Assistant, outer.Data.Result, outer.Data.Call, outer.Data.Generation
 		}
+	case "usage":
+		f.kind = "bookkeeping"
 	case "message":
 		var m struct {
 			Role, StopReason, ToolName, ToolCallID string
@@ -86,13 +88,10 @@ func silentFact(e nativeEntry) silentNative {
 	return f
 }
 
-// silentBookkeeping is Habitat's own record of file state that lands inside
-// a turn as it runs: the rewind checkpoint and the turn snapshot taken as the
-// agent starts answering, the snapshot taken as the run settles, and a
-// provider usage warning. None is input or work; anything else
-// between its entries, an edit's checkpoint update included, breaks the
-// proof. The companion's silentBookkeeping keeps the same list.
-func silentBookkeeping(entryType, customType, kind, phase string) bool {
+// These Habitat records, like Pi usage entries, are neither input nor work.
+// Anything else between the entries of a silent turn, including an edit's
+// checkpoint update, breaks the proof. The companion keeps the same list.
+func silentCustomBookkeeping(entryType, customType, kind, phase string) bool {
 	return entryType == "custom" && (customType == rewindCheckpointType && kind == "snapshot" ||
 		customType == turnSnapshotType && (phase == "start" || phase == "end") || customType == usageWarningType)
 }

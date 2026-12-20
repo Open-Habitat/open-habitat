@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -273,6 +274,30 @@ func joinTail(frames []json.RawMessage) string {
 		parts = append(parts, string(f))
 	}
 	return strings.Join(parts, "\n")
+}
+
+func TestUsageAppendsOnlyInvalidateNativeHistory(t *testing.T) {
+	j := newEventJournal()
+	c := &ConversationController{journal: j}
+	const id = "11111111-1111-4111-8111-111111111111"
+	s := &conversation{id: id, rpc: &piRPC{events: make(chan json.RawMessage, 1)}}
+	s.rpc.events <- json.RawMessage(`{"type":"entry_appended","entry":{"type":"usage","kind":"cache_warm"}}`)
+	close(s.rpc.events)
+	changed := j.changed
+	c.drain(s)
+	if len(s.events) != 0 || s.cursor != 0 {
+		t.Fatalf("usage appeared in Pi status: cursor=%d events=%s", s.cursor, s.events)
+	}
+	select {
+	case <-changed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("usage append did not invalidate its native revision")
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if len(j.frames) != 1 || !strings.Contains(string(j.frames[0]), `"kind":"snapshot.invalidated"`) || j.agentGen["pi:"+id] == 0 {
+		t.Fatalf("expected only an agent-scoped invalidation, got %s", j.frames)
+	}
 }
 
 func TestLocalCommandDeltasDoNotInvalidateNativeHistory(t *testing.T) {

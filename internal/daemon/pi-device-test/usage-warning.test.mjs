@@ -28,7 +28,7 @@ test('dedupe distinguishes provider windows and re-arms without a reset timestam
   assert.deepEqual(branch.map(e => e.data.window), ['five_hour', 'seven_day', 'five_hour', 'seven_day']);
 });
 
-test('a warning on a no-reply turn neither breaks silence nor spends the next visible warning', () => {
+test('usage bookkeeping on a no-reply turn neither breaks silence nor spends the next visible warning', () => {
   const now = Date.parse('2030-01-01T10:00:00Z');
   const { branch, pi, ctx } = fixture(now);
   const reset = now / 1000 + 300;
@@ -36,7 +36,8 @@ test('a warning on a no-reply turn neither breaks silence nor spends the next vi
   recordUsageWarning(pi, ctx, 'claude-bridge', 'five_hour', 84, reset, now);
   Object.assign(branch[1], { id: 'warning', parentId: 'input' });
   branch.push(
-    { type: 'message', id: 'assistant', parentId: 'warning', message: { role: 'assistant', stopReason: 'toolUse', content: [{ type: 'toolCall', id: 'call', name: 'no_reply', arguments: {} }] } },
+    { type: 'usage', id: 'warm', parentId: 'warning', kind: 'cache_warm' },
+    { type: 'message', id: 'assistant', parentId: 'warm', message: { role: 'assistant', stopReason: 'toolUse', content: [{ type: 'toolCall', id: 'call', name: 'no_reply', arguments: {} }] } },
     { type: 'message', id: 'result', parentId: 'assistant', message: { role: 'toolResult', toolName: 'no_reply', toolCallId: 'call', isError: false } },
     { type: 'custom', id: 'mark', parentId: 'result', customType: 'oh-no-reply', data: { schema_version: 1, input: 'input', assistant: 'assistant', result: 'result', call: 'call' } },
   );

@@ -390,6 +390,50 @@ func TestTailPageFollowsActiveNativeBranch(t *testing.T) {
 	}
 }
 
+func TestUsageAppendsKeepTheReplyAsTheVisibleTail(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "usage.jsonl")
+	prefix := `{"type":"session","version":3,"id":"11111111-1111-4111-8111-111111111111","cwd":"/synthetic"}
+{"type":"message","id":"prompt","parentId":null,"message":{"role":"user","content":"Question"}}
+{"type":"message","id":"reply","parentId":"prompt","message":{"role":"assistant","stopReason":"stop","content":[{"type":"text","text":"Final reply"}]}}
+`
+	usage := `{"type":"usage","id":"warm1","parentId":"reply","kind":"cache_warm","provider":"anthropic","model":"synthetic","usage":{"output":1,"cacheRead":12000,"cost":{"total":0.01}}}
+{"type":"usage","id":"warm2","parentId":"warm1","kind":"cache_warm"}
+{"type":"usage","id":"ledger","parentId":"warm2","kind":"future_usage_kind"}
+`
+	write := func(data string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	uid := os.Getuid()
+	write(prefix)
+	before := readNativeWindow(path, uid, "", 1)
+	write(prefix + usage)
+	whole := readNativeRetaining(path, uid, retainAll)
+	if whole.state != "readable" || len(whole.entries) != 2 || whole.entries[0].Key != "prompt" || whole.entries[1].Key != "reply" {
+		t.Fatalf("usage changed the visible branch: %+v", whole.entries)
+	}
+	page := readNativeWindow(path, uid, "", 1)
+	if page.state != "readable" || len(page.entries) != 1 || page.entries[0].Key != "reply" || !conversational(page.entries[0]) ||
+		page.revision == before.revision || page.revision != whole.revision {
+		t.Fatalf("usage displaced the reply or did not advance the native revision: %+v", page)
+	}
+	older := readNativeWindow(path, uid, "reply", 1)
+	if !older.boundaryFound || len(older.entries) != 2 || older.entries[0].Key != "prompt" || older.entries[1].Key != "reply" {
+		t.Fatalf("prior paging cursor lost after usage: %+v", older)
+	}
+	forward, found := readNativeForward(path, uid, "reply", 1)
+	if !found || len(forward.entries) != 0 {
+		t.Fatalf("usage surfaced after the final reply: found=%v entries=%+v", found, forward.entries)
+	}
+	write(prefix + usage + `{"type":"message","id":"next","parentId":"ledger","message":{"role":"user","content":"Next turn"}}` + "\n")
+	forward, found = readNativeForward(path, uid, "reply", 1)
+	if !found || len(forward.entries) != 1 || forward.entries[0].Key != "next" {
+		t.Fatalf("lost the next turn across usage parents: found=%v entries=%+v", found, forward.entries)
+	}
+}
+
 // A forward page keeps only the entries it returns, yet follows the active
 // branch, which the file names only at its end: an abandoned branch written
 // first is neither returned nor counted, and its key is no cursor.

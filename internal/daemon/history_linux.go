@@ -438,7 +438,7 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 		seen[tree.ID] = true
 		parents[tree.ID] = tree.ParentID
 		leaf = tree.ID
-		if tree.Type == "message" || tree.Type == "custom_message" || tree.Type == "custom" {
+		if tree.Type == "message" || tree.Type == "custom_message" || tree.Type == "custom" || tree.Type == "usage" {
 			var e nativeEntry
 			if json.Unmarshal(record, &e) == nil {
 				e.Raw, e.slim = record, slim
@@ -558,9 +558,9 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 		for i := range result.entries {
 			retries.apply(&result.entries[i])
 		}
-		// The settle snapshot may follow the mark; the mark still ends the
-		// branch.
-		for i := 0; i < 8 && silentFacts[leaf].kind == "bookkeeping"; i++ {
+		// A settle snapshot or usage entry may follow the mark; the mark
+		// still ends the conversation.
+		for i := 0; i < silentBookkeepingLimit && silentFacts[leaf].kind == "bookkeeping"; i++ {
 			leaf = silentFacts[leaf].parent
 		}
 		for _, mark := range silentMarks {

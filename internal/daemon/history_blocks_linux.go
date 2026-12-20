@@ -25,6 +25,10 @@ func nativeBlocks(e nativeEntry) historyEntry {
 }
 
 func nativeBlocksBase(e nativeEntry) (out historyEntry) {
+	// Pi's usage ledger is part of the native tree, not the conversation.
+	if e.Type == "usage" {
+		return
+	}
 	if notification, ok := nativeProcessNotification(e); ok {
 		return notification
 	}

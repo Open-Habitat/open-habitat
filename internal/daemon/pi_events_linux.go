@@ -200,15 +200,26 @@ func (c *ConversationController) drain(s *conversation) {
 			// completion may still be queued behind this obsolete delta.
 			continue
 		}
+		var frame struct {
+			Type  string `json:"type"`
+			Entry struct {
+				Type string `json:"type"`
+			} `json:"entry"`
+		}
+		_ = json.Unmarshal(e, &frame)
+		if frame.Type == "entry_appended" && frame.Entry.Type == "usage" {
+			// These bytes still change the native revision, but are not progress.
+			if c.journal != nil {
+				c.journal.invalidateNativeAgent("pi:" + s.id)
+			}
+			c.mu.Unlock()
+			continue
+		}
 		s.cursor++
 		if len(s.events) == 64 {
 			s.events = s.events[1:]
 			s.lost = true
 		}
-		var frame struct {
-			Type string `json:"type"`
-		}
-		_ = json.Unmarshal(e, &frame)
 		switch frame.Type {
 		case "message_start", "message_update", "message_end", "tool_execution_start", "tool_execution_update", "tool_execution_end", "bash_execution_update", "queue_update", "turn_start", "agent_start":
 			c.noteRecapActivity(s)
