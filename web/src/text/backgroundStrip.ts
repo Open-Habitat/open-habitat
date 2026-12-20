@@ -61,9 +61,9 @@ const fi = {
     running: "Avustajat",
   },
   askMany: (n: number, toNew: boolean) =>
-    `Lähettää yhden pyynnön ${toNew ? "uuteen keskusteluun" : "tähän keskusteluun"}: agentti tarkistaa ${n} workeria ja suosittelee.`,
+    `Lähettää yhden pyynnön ${toNew ? "uuteen keskusteluun" : "tähän keskusteluun"}: agentti käsittelee ${n} workeria.`,
   askOne: (toNew: boolean) =>
-    `Lähettää pyynnön ${toNew ? "uuteen keskusteluun" : "tähän keskusteluun"}: agentti tarkistaa worktreen ja suosittelee.`,
+    `Lähettää pyynnön ${toNew ? "uuteen keskusteluun" : "tähän keskusteluun"}: agentti käsittelee workerin.`,
   attention: "Vaatii huomiota",
   clearTitle:
     "Poistaa päättyneet prosessit ja niiden lokit. Päättyneet workerit jäävät: ne ovat Taskfleetin ajoja.",
@@ -179,9 +179,9 @@ export const backgroundStripText = catalog(fi, {
     running: "Helpers",
   },
   askMany: (n, toNew) =>
-    `Sends one request ${toNew ? "to a new conversation" : "to this conversation"}: the agent checks ${n} workers and recommends what to do.`,
+    `Sends one request ${toNew ? "to a new conversation" : "to this conversation"}: the agent handles ${n} workers.`,
   askOne: (toNew) =>
-    `Sends a request ${toNew ? "to a new conversation" : "to this conversation"}: the agent checks the worktree and recommends what to do.`,
+    `Sends a request ${toNew ? "to a new conversation" : "to this conversation"}: the agent handles the worker.`,
   attention: "Needs attention",
   clearTitle:
     "Removes finished processes and their logs. Ended workers stay: they are Taskfleet runs.",

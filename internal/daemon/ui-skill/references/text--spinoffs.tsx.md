@@ -12,14 +12,13 @@ import { catalog } from "../i18n";
 const fi = {
   agent: "Agentti",
   askLive: "Vain luku · kysy pääagentin kautta",
-  askEnded: "Päättynyt · kysy jatkosta pääagentilta",
+  askEnded: "Päättynyt · pääagentti voi käsitellä työn",
   ask: "Kysy",
   result: "Tulos",
   landed: (branch?: string) => `Laskeutui ${branch || "lähtöhaaraan"}`,
   recover: "Palautus pääagentin kautta:",
-  decideQuestion: "Mitä tälle työlle tehdään?",
-  decide:
-    "Agentti tarkistaa sen ja suosittelee; sinä päätät vastaamalla pääkeskustelussa.",
+  decideQuestion: "Työ on vielä tallessa.",
+  decide: "Pyydä agenttia käsittelemään se.",
   tell: "Kerro agentille",
   historyUnread: "Workerin historiaa ei saatu luettua.",
   unsupported: (harness: string) =>
@@ -116,26 +115,24 @@ const fi = {
     pullRequestUrl: "Pull requestin osoite",
     unknown: "Ei tiedossa",
   },
-  stale: "Workerin ajantasaista tilaa ei saada.",
+  stale: "Workerin tilaa ei saatu luettua. Habitat tarkistaa sen uudelleen.",
+  lastKnown: "Näet viimeksi luetun tilan.",
   back: "Takaisin keskusteluun",
   conversation: "Workerin keskustelu",
   empty: "Workerin tietoja ei ole vielä.",
-  problemTitle: "Workeria ei saada",
-  problem: "Taskfleet ei vastannut. Yritetään uudelleen.",
   runContext: "Taskfleetin ajo-ohje workerille",
 };
 
 export const spinoffsText = catalog(fi, {
   agent: "Agent",
   askLive: "Read only · ask through the main agent",
-  askEnded: "Ended · ask the main agent what next",
+  askEnded: "Ended · the main agent can handle the work",
   ask: "Ask",
   result: "Result",
   landed: (branch) => `Landed in ${branch || "the source branch"}`,
   recover: "Recover through the main agent:",
-  decideQuestion: "What should happen to this work?",
-  decide:
-    "The agent checks it and recommends; you decide by answering in the main conversation.",
+  decideQuestion: "The work is still here.",
+  decide: "Ask the agent to handle it.",
   tell: "Tell the agent",
   historyUnread: "The worker's history could not be read.",
   unsupported: (harness) =>
@@ -227,12 +224,11 @@ export const spinoffsText = catalog(fi, {
     pullRequestUrl: "Pull request address",
     unknown: "Unknown",
   },
-  stale: "The worker's current state is not available.",
+  stale: "The worker's status could not be read. Habitat will check it again.",
+  lastKnown: "You're seeing the last known status.",
   back: "Back to the conversation",
   conversation: "Worker's conversation",
   empty: "No worker details yet.",
-  problemTitle: "The worker is not available",
-  problem: "Taskfleet did not answer. Trying again.",
   runContext: "Taskfleet's run instructions for the worker",
 });
 

@@ -1633,8 +1633,8 @@ const fi = {
     },
     V29: {
       name: "Käsittele",
-      lead: "Pyytää agenttia tarkistamaan päättyneiden workerien worktreet ja suosittelemaan, mitä niille tehdään.",
-      know: "Pyyntö lähtee agentille viestinä, ja agentti vastaa keskustelussa. Mitään ei poisteta ennen kuin päätät.",
+      lead: "Lähettää agentille pyynnön käsitellä päättyneiden workerien työt.",
+      know: "Agentti voi esimerkiksi jatkaa työtä tai poistaa kopion työstä, joka on jo tallessa muualla. Se kysyy vain, jos vielä yhdistämätön työ vaatii sinulta päätöksen.",
     },
     V30: {
       name: "Päättyneet",
@@ -1642,8 +1642,8 @@ const fi = {
     },
     V31: {
       name: "Kerro agentille",
-      lead: "Pyytää agenttia tarkistamaan tämän workerin worktreen ja suosittelemaan, mitä sille tehdään.",
-      know: "Pyyntö lähtee agentille viestinä. Mitään ei poisteta ennen kuin päätät.",
+      lead: "Lähettää agentille pyynnön käsitellä tämän workerin työn.",
+      know: "Agentti voi esimerkiksi jatkaa työtä tai poistaa kopion työstä, joka on jo tallessa muualla. Se kysyy vain, jos vielä yhdistämätön työ vaatii sinulta päätöksen.",
     },
     B01: {
       name: "Selain",
@@ -4548,8 +4548,8 @@ export const explainModeText = catalog(
       },
       V29: {
         name: "Handle",
-        lead: "Asks the agent to check the ended workers' worktrees and recommend what to do with them.",
-        know: "The request goes to the agent as a message, and it answers in the conversation. Nothing is removed until you decide.",
+        lead: "Sends the agent a request to handle the ended workers' work.",
+        know: "The agent can continue work or remove copies of work already kept elsewhere. It asks only if unlanded work needs your decision.",
       },
       V30: {
         name: "Ended",
@@ -4557,8 +4557,8 @@ export const explainModeText = catalog(
       },
       V31: {
         name: "Tell the agent",
-        lead: "Asks the agent to check this worker's worktree and recommend what to do with it.",
-        know: "The request goes to the agent as a message. Nothing is removed until you decide.",
+        lead: "Sends the agent a request to handle this worker's work.",
+        know: "The agent can continue work or remove a copy of work already kept elsewhere. It asks only if unlanded work needs your decision.",
       },
       B01: {
         name: "Browser",

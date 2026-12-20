@@ -53,9 +53,15 @@ describe("an ended worker's request phase is read from the conversation", () => 
     expect(phases([entry("user", ask)], true)).toEqual({
       [run().run_id]: "checking",
     });
-    const recommended = [entry("user", ask), entry("assistant", "Mergeänkö?")];
-    expect(phases(recommended)).toEqual({ [run().run_id]: "answer" });
-    const answered = [...recommended, entry("user", "kyllä")];
+    const decision = [
+      entry("user", ask),
+      entry(
+        "assistant",
+        "Säilytetäänkö julkaisematon työ vai jätetäänkö se pois?",
+      ),
+    ];
+    expect(phases(decision)).toEqual({ [run().run_id]: "answer" });
+    const answered = [...decision, entry("user", "säilytä")];
     expect(phases(answered, true)).toEqual({ [run().run_id]: "acting" });
     // The agent's turn on the answer is over and the work is still on
     // disk ("jätä toistaiseksi"): the row waits for a request again.
@@ -73,15 +79,23 @@ describe("an ended worker's request phase is read from the conversation", () => 
       [other.run_id]: "checking",
     });
   });
-  it("recognises a request written while the interface was in the other language", () => {
-    resetLanguageForTests("en");
-    const english = requestText([run()]);
-    expect(english).not.toContain(ask);
-    resetLanguageForTests("fi");
-    expect(phases([entry("user", english)], true)).toEqual({
-      [run().run_id]: "checking",
-    });
-  });
+  it.each(["en-US", "en-GB"] as const)(
+    "keeps the %s run marker recognisable after switching languages",
+    (language) => {
+      resetLanguageForTests(language);
+      const english = requestText([run()]);
+      // The marker is a history contract, not display copy: old requests
+      // must still be recognised as well as messages generated today.
+      const marker = `Taskfleet run ${run().run_id}`;
+      expect(english).toContain(marker);
+      resetLanguageForTests("fi");
+      for (const text of [marker, english]) {
+        expect(phases([entry("user", text)], true)).toEqual({
+          [run().run_id]: "checking",
+        });
+      }
+    },
+  );
   afterEach(() => resetLanguageForTests("fi"));
   it("does not take an earlier mention of the run for a request", () => {
     const before = entry("user", ask, "2026-10-28T07:00:00Z");

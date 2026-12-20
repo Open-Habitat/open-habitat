@@ -3,12 +3,9 @@ import { workerRequestsText } from "../text/workerRequests";
 import type { HistoryEntry } from "./history";
 import type { Spinoff } from "./spinoffs";
 
-// Kerro agentille (Jari 28.–29.10.2026, proto-ended-worker-lifecycle round 3,
-// Vanhempi): an ended worker's row sends the conversation that started it a
-// request to look at exactly that worktree and recommend what to do. The
-// request is the person's own message through the composer's send path. It
-// names the Taskfleet run, so the conversation itself is the record of which
-// rows are being handled: nothing else stores it.
+// The request to handle an ended worker is the person's own message through
+// the composer's send path. It names the Taskfleet run, so the conversation
+// itself is the record of which rows are being handled.
 
 /** Where a row's request is: waiting in the queue, sent but not yet in the
  * history, the agent checking, waiting for the person's answer, or the
@@ -75,18 +72,12 @@ function oneLine(run: Spinoff) {
 export function requestText(runs: Spinoff[], parent?: string) {
   if (runs.length === 1) {
     const [run] = runs;
-    return txt.one(
-      oneLine(run),
-      parent ? txt.startedBy(parent) : "",
-      run.state === "merged" ? txt.verbsMerged : txt.verbs,
-      txt.tail,
-    );
+    return txt.one(oneLine(run), parent ? txt.startedBy(parent) : "");
   }
   return txt.many(
     runs.length,
     runs.map((r, i) => `${i + 1}. ${oneLine(r)}`).join("\n"),
     parent ? txt.manyStartedBy(parent) : "",
-    txt.tail,
   );
 }
 
@@ -94,11 +85,10 @@ export function requestText(runs: Spinoff[], parent?: string) {
  * Each askable row's phase, read from the conversation that received the
  * request: its queue, the daemon's held messages and a send not yet in the
  * history, then the newest user message naming the run after it ended.
- * When that message is still the newest one, the agent is checking (in a
- * turn) or waiting for the answer (turn over, a reply after it). A later
- * message is the person's answer: the agent acts on it in its turn, and
- * once that turn is over a row still on disk is unhandled again ("jätä
- * toistaiseksi" brings back the ball).
+ * Once a worker no longer needs handling, its row can leave without a user
+ * reply. For a row still on disk, a finished turn with a reply is treated as
+ * waiting for a decision: history has no structured signal for whether the
+ * agent asked one. The next user turn clears that phase.
  */
 export function requestPhases({
   runs,

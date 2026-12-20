@@ -7,14 +7,13 @@ import { catalog } from "../i18n";
 const fi = {
   agent: "Agentti",
   askLive: "Vain luku · kysy pääagentin kautta",
-  askEnded: "Päättynyt · kysy jatkosta pääagentilta",
+  askEnded: "Päättynyt · pääagentti voi käsitellä työn",
   ask: "Kysy",
   result: "Tulos",
   landed: (branch?: string) => `Laskeutui ${branch || "lähtöhaaraan"}`,
   recover: "Palautus pääagentin kautta:",
-  decideQuestion: "Mitä tälle työlle tehdään?",
-  decide:
-    "Agentti tarkistaa sen ja suosittelee; sinä päätät vastaamalla pääkeskustelussa.",
+  decideQuestion: "Työ on vielä tallessa.",
+  decide: "Pyydä agenttia käsittelemään se.",
   tell: "Kerro agentille",
   historyUnread: "Workerin historiaa ei saatu luettua.",
   unsupported: (harness: string) =>
@@ -122,14 +121,13 @@ const fi = {
 export const spinoffsText = catalog(fi, {
   agent: "Agent",
   askLive: "Read only · ask through the main agent",
-  askEnded: "Ended · ask the main agent what next",
+  askEnded: "Ended · the main agent can handle the work",
   ask: "Ask",
   result: "Result",
   landed: (branch) => `Landed in ${branch || "the source branch"}`,
   recover: "Recover through the main agent:",
-  decideQuestion: "What should happen to this work?",
-  decide:
-    "The agent checks it and recommends; you decide by answering in the main conversation.",
+  decideQuestion: "The work is still here.",
+  decide: "Ask the agent to handle it.",
   tell: "Tell the agent",
   historyUnread: "The worker's history could not be read.",
   unsupported: (harness) =>

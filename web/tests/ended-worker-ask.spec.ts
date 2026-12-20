@@ -219,9 +219,9 @@ test("@ended-worker @a11y Käsittele kaikki queues one request in the busy paren
   ).toEqual([]);
   await shot(page, "jonossa");
 
-  // Pi takes the follow-up after its turn and answers: the agent waits for
-  // the person.
-  await expect(kept).toHaveAttribute("data-phase", "answer", {
+  // Pi takes the follow-up after its turn and answers. The row still on
+  // disk follows the reply in the conversation.
+  await expect(failed).toHaveAttribute("data-phase", "answer", {
     timeout: 30000,
   });
   // The request is in the conversation exactly as sent.
@@ -230,18 +230,8 @@ test("@ended-worker @a11y Käsittele kaikki queues one request in the busy paren
   ).toBeVisible();
   await shot(page, "odottaa-vastausta");
 
-  // The answer is an ordinary message; once its turn is over the work is
-  // still on disk, so the rows wait again.
-  await page.getByTestId("message-input").fill("jätä toistaiseksi");
-  await page.getByTestId("send").click();
-  await expect(kept).not.toHaveAttribute("data-phase", /.*/, {
-    timeout: 30000,
-  });
-  await expect(pill(page)).toHaveAttribute("data-unfinished", "2");
-  await expect(kept.getByTestId("ask-agent")).toBeVisible();
-
-  // The agent removed one branch and worktree: the row says so, folds away
-  // and the panel says it left.
+  // The agent handled one worker without waiting for a user reply. Once
+  // its branch and worktree are gone the row still folds away.
   runs = runs.filter((r) => r.run_id !== id.kept);
   await expect(kept).toHaveAttribute("data-leaving", "true", {
     timeout: 10000,
@@ -250,6 +240,14 @@ test("@ended-worker @a11y Käsittele kaikki queues one request in the busy paren
   await expect(
     page.getByTestId("notice-stack").getByTestId("background-notice"),
   ).toBeVisible();
+  expect(sent).toHaveLength(1);
+  await expect(failed).toHaveAttribute("data-phase", "answer");
+
+  // The other worker needs a decision. If the person defers it, that row
+  // becomes available to handle again once the turn ends.
+  await page.getByTestId("message-input").fill("jätä toistaiseksi");
+  await page.getByTestId("send").click();
+  await expect(failed.getByTestId("ask-agent")).toBeVisible({ timeout: 30000 });
   await expect(pill(page)).toHaveAttribute("data-unfinished", "1");
   // The rows fit the phone without sideways scrolling.
   await page.setViewportSize({ width: 390, height: 844 });
