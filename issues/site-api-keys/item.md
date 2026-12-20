@@ -5,7 +5,7 @@ type: feature
 reporter: jari
 status: open
 priority: normal
-preparation: pending
+preparation: ready
 lane: site-api-keys
 ---
 
@@ -53,3 +53,9 @@ Prototype round 1: design-system/prototypes/rounds/2026-12-17-sivustoavaimet-t1y
 ### 2026-12-20T10:27:55Z · @agent-prototype
 
 Prototype round 2: design-system/prototypes/rounds/2026-12-20-sivustoavaimet-k2 (NOTES.md has the directions, recommendation and three questions). Axis: how the front page (key list) leads to the two new views, Rajat (people × keys table as an editor: cell = today's use / daily limit, Oletus row per key, sticky editor with Ota pois = 0 and Oletukseen) and Raportti (7/30 days, refused at limit 429, when a key stopped working, Muuta rajaa jumps to the cell). Directions: Välilehdet (tabs Avaimet | Rajat | Raportti), Yhteenvedot (two summary rows above the list open their own pages), Rinnakkain (wide panel, key list stays beside it as a picker). Recommendation: Yhteenvedot. Shared: key page with the rule that a new key or a changed secret/header/hosts saves only after a passing test; a failing key rings the administrator's StatusBell; round 1's defaults kept (daily limit only, no raise request, 'Mihin sitä käytetään' kept, limit 0 removes the service). 5 keys × 12 people; on phone and under 600 px the table becomes one key at a time. Built page: design-system/prototypes/dist/2026-12-20-sivustoavaimet-k2/offline.html; check-round passed (272 captures, light/dark × 1440/390), contrast theme rendered without console errors. The view assumes hosts record refusals per person/key/day, and detect a key failing from agents' 401/403 responses.
+
+## Decisions
+
+### 2026-12-20T10:52:47Z · @conductor
+
+Maintainer 20.12.2026 chose round 2 direction Yhteenvedot. Defaults as in the round: daily limits, no raise request, notification only when a key stops working, keep 'What it is used for', limit 0 removes the service, report 7 and 30 days, Limits opens as the full table. Next action: implement in slices (keys + test + injection first, then limits and report).
