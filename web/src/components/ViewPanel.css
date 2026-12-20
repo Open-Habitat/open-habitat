@@ -142,13 +142,6 @@
   padding: var(--ah-s6);
   color: var(--ah-muted);
 }
-.ah-view-note {
-  margin: 0;
-  padding: var(--ah-s2) var(--ah-s4);
-  border-top: 1px solid var(--ah-line);
-  color: var(--ah-muted);
-  font-size: var(--ah-size-meta);
-}
 .ah-view-divider {
   flex: none;
   width: 7px;

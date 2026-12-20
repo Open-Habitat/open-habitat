@@ -260,7 +260,6 @@ export function ViewPanel({
           </p>
         )}
       </div>
-      <p className="ah-view-note">{txt.isolated}</p>
     </section>
   );
 }

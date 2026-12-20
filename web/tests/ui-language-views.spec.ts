@@ -51,7 +51,12 @@ test("@ui-language-conversation a view offer and its panel read in English", asy
   await card.getByTestId("offer-open").click();
   const panel = page.getByTestId("view-panel");
   await expect(panel).toBeVisible();
-  await expect(panel).toContainText("The content is kept apart");
+  await expect(
+    panel.getByText(
+      "The content is kept apart from Habitat and cannot reach the network.",
+      { exact: true },
+    ),
+  ).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Close view" })).toBeVisible();
   if (capture) {
     await page.waitForTimeout(800);

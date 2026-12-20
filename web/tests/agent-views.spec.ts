@@ -899,6 +899,11 @@ test("an offered HTML file of several megabytes opens as its page in the view sa
   await card(page, html).getByTestId("offer-open").click();
   const panel = page.getByTestId("offer-panel");
   await expect(panel).toHaveAttribute("data-offer-id", html);
+  await expect(
+    panel.getByText("Sisältö on erillään Habitatista eikä pääse verkkoon.", {
+      exact: true,
+    }),
+  ).toHaveCount(0);
   // The page, not its facts: the whole multi-megabyte document arrived and
   // its one module script ran, in the view's sandboxed frame.
   const frame = panel.frameLocator('[data-testid="view-frame"]');

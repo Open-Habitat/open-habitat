@@ -1,7 +1,7 @@
 import { catalog } from "../i18n";
 
 // The view panel beside the conversation (components/ViewPanel.tsx): its
-// frame, header, note and the divider between them.
+// frame, header and the divider between them.
 const fi = {
   frame: (title: string) => `Agentin näkymä: ${title}`,
   restoreSplit: "Palauta rinnakkain",
@@ -14,7 +14,6 @@ const fi = {
   navigationBlocked: "Näkymä yritti avata toisen sivun",
   embedBlocked: "Näkymä yritti upottaa sivun, jota ei voi näyttää",
   reopen: "Avaa näkymä uudelleen",
-  isolated: "Sisältö on erillään Habitatista eikä pääse verkkoon.",
   showConversation: "Näytä keskustelu",
   showConversationState: (label: string) => `Näytä keskustelu: ${label}`,
   newReply: "Uusi vastaus",
@@ -41,8 +40,6 @@ export const viewPanelText = catalog(fi, {
   navigationBlocked: "The view tried to open another page",
   embedBlocked: "The view tried to embed a page that cannot be shown",
   reopen: "Reopen the view",
-  isolated:
-    "The content is kept apart from Habitat and cannot reach the network.",
   showConversation: "Show conversation",
   showConversationState: (label) => `Show conversation: ${label}`,
   newReply: "New reply",

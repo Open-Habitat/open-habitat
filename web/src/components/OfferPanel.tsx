@@ -23,7 +23,6 @@ import {
 import { liveText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { offerPanelText } from "../text/offerPanel";
-import { viewPanelText } from "../text/viewPanel";
 import { usePreview } from "./AttachmentPreview";
 import { Segmented } from "./ControlElements";
 import {
@@ -48,7 +47,6 @@ import { ViewFrame, ViewHeader } from "./ViewPanel";
 // bytes come from the offer's own inline and download routes.
 
 const txt = liveText(offerPanelText);
-const viewTxt = liveText(viewPanelText);
 
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
@@ -188,23 +186,20 @@ function OfferedPage({
         />
       </div>
       {mode === "page" ? (
-        <>
-          <div className="ah-view-frame ah-offer-page-frame">
-            {src ? (
-              <ViewFrame
-                key={src}
-                src={src}
-                title={name}
-                onReopen={() => setAttempt((n) => n + 1)}
-              />
-            ) : (
-              <p className="ah-view-frame-status" role="status">
-                {txt.opening}
-              </p>
-            )}
-          </div>
-          <p className="ah-view-note">{viewTxt.isolated}</p>
-        </>
+        <div className="ah-view-frame ah-offer-page-frame">
+          {src ? (
+            <ViewFrame
+              key={src}
+              src={src}
+              title={name}
+              onReopen={() => setAttempt((n) => n + 1)}
+            />
+          ) : (
+            <p className="ah-view-frame-status" role="status">
+              {txt.opening}
+            </p>
+          )}
+        </div>
       ) : (
         <div className="ah-offer-page-source" data-testid="offer-page-source">
           {failed ? (
