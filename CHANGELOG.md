@@ -42,6 +42,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Microsoft 365 setup can resume after interruption, and the shared-app guide explains the remaining organization setup steps.
 - Scheduled runs keep the confirmed model. Ended workers can leave requests the conversation agent can act on, and loading conversations no longer hides worker events.
 - Read-only local file links open in the editor pane. Relative file links no longer open an unintended tab, published view roots open directly, and Pi's internal usage entries stay out of conversations.
+- A short conversation no longer jumps as a sent message settles. Settings search finds the Antigravity conversations experiment.
 - Upgrades preserve ownership of migrated iron key copies and accept an optional browser runtime added by the successor.
 
 ### Security
