@@ -78,57 +78,69 @@ type taskfleetVersion struct {
 
 func qualifiedTaskfleetProbe(b []byte, version string) bool {
 	var p taskfleetVersion
-	if strictJSON(b) != nil || json.Unmarshal(b, &p) != nil || p.Schema != 1 || p.Data.Version != version {
+	var nullable []string
+	if version == "0.29.1" {
+		nullable = []string{"data", "state_transition", "active_policy"}
+	}
+	if strictJSONWithNullableField(b, nullable) != nil || json.Unmarshal(b, &p) != nil || p.Schema != 1 || p.Data.Version != version {
 		return false
 	}
 	if version != "0.29.1" {
 		return (version == "0.28.0" || version == "0.28.1") && p.Data.State == 3 && p.Data.Transition == nil
 	}
-	return p.Data.State == 4 && qualifiedTaskfleetTransition(p.Data.Transition)
+	return p.Data.State == 4 && qualifiedTaskfleetTransition(p.Data.Transition) != nil
 }
 
-func qualifiedTaskfleetTransition(b []byte) bool {
-	type continuation struct {
-		Records string `json:"records"`
-		Schema  int    `json:"write_schema"`
-		Writer  string `json:"writer"`
-	}
-	var t struct {
-		Contract     int             `json:"contract_version"`
-		Policy       string          `json:"policy"`
-		Store        string          `json:"new_run_store"`
-		Writers      [2]continuation `json:"continuations"`
-		Predecessors [2]string       `json:"qualified_predecessors"`
-		Layout       string          `json:"qualified_predecessor_layout"`
-		Platforms    [1]string       `json:"qualified_platforms"`
-		EmptyHome    [1]string       `json:"empty_home_init_platforms"`
-	}
+type taskfleetContinuationPolicy struct {
+	Records string `json:"records"`
+	Schema  int    `json:"write_schema"`
+	Writer  string `json:"writer"`
+}
+
+type taskfleetActivePolicy struct {
+	Policy string `json:"policy"`
+	Store  string `json:"new_run_store"`
+	Writer string `json:"legacy_writer"`
+}
+
+type taskfleetTransition struct {
+	Contract     int                            `json:"contract_version"`
+	Policy       string                         `json:"policy"`
+	Store        string                         `json:"new_run_store"`
+	Writers      [2]taskfleetContinuationPolicy `json:"continuations"`
+	Predecessors [2]string                      `json:"qualified_predecessors"`
+	Layout       string                         `json:"qualified_predecessor_layout"`
+	Platforms    [1]string                      `json:"qualified_platforms"`
+	EmptyHome    [1]string                      `json:"empty_home_init_platforms"`
+	// The version probe reports capabilities even when no home policy is selected.
+	Active *taskfleetActivePolicy `json:"active_policy"`
+}
+
+func qualifiedTaskfleetTransition(b []byte) *taskfleetTransition {
+	var t taskfleetTransition
 	// Arrays must have their exact length; fixed Go arrays would silently
 	// discard extra entries advertising a different edge.
 	var raw map[string]json.RawMessage
-	if strictJSON(b) != nil || json.Unmarshal(b, &raw) != nil || json.Unmarshal(b, &t) != nil {
-		return false
+	if strictJSONWithNullableField(b, []string{"active_policy"}) != nil || json.Unmarshal(b, &raw) != nil || json.Unmarshal(b, &t) != nil {
+		return nil
 	}
 	for k, n := range map[string]int{"continuations": 2, "qualified_predecessors": 2, "qualified_platforms": 1, "empty_home_init_platforms": 1} {
 		var entries []json.RawMessage
 		if json.Unmarshal(raw[k], &entries) != nil || len(entries) != n {
-			return false
+			return nil
 		}
 	}
-	return t.Contract == 1 && t.Policy == "isolated-4" && t.Store == "formats/4/records" &&
-		t.Writers == [2]continuation{{"runs", 3, "retained-predecessor"}, {"formats/4/records", 4, "native"}} &&
-		t.Predecessors == [2]string{"0.28.0", "0.28.1"} && t.Layout == "unpartitioned-3" && t.Platforms == [1]string{"linux"} && t.EmptyHome == [1]string{"linux"}
+	if t.Contract == 1 && t.Policy == "isolated-4" && t.Store == "formats/4/records" &&
+		t.Writers == [2]taskfleetContinuationPolicy{{"runs", 3, "retained-predecessor"}, {"formats/4/records", 4, "native"}} &&
+		t.Predecessors == [2]string{"0.28.0", "0.28.1"} && t.Layout == "unpartitioned-3" && t.Platforms == [1]string{"linux"} && t.EmptyHome == [1]string{"linux"} {
+		return &t
+	}
+	return nil
 }
 
 func activeTaskfleetWriter(b []byte, writer string) bool {
-	var t struct {
-		Active struct {
-			Policy string `json:"policy"`
-			Store  string `json:"new_run_store"`
-			Writer string `json:"legacy_writer"`
-		} `json:"active_policy"`
-	}
-	return qualifiedTaskfleetTransition(b) && json.Unmarshal(b, &t) == nil &&
+	t := qualifiedTaskfleetTransition(b)
+	return t != nil && t.Active != nil &&
 		t.Active.Policy == "isolated-4" && t.Active.Store == "formats/4/records" && t.Active.Writer == writer
 }
 

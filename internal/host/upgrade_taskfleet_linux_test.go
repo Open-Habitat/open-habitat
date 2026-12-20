@@ -31,9 +31,10 @@ func TestTaskfleetUpgradeEdge(t *testing.T) {
 	if got, e := taskfleetEdge(old, successor(&policy)); e != nil || *got != policy {
 		t.Fatalf("edge: %+v %v", got, e)
 	}
-	wrong := policy
-	wrong.PredecessorSHA = newSHA
-	for _, next := range []AuthenticatedRelease{successor(nil), successor(&wrong)} {
+	wrongPredecessor, wrongSuccessor := policy, policy
+	wrongPredecessor.PredecessorSHA = newSHA
+	wrongSuccessor.SuccessorSHA = oldSHA
+	for _, next := range []AuthenticatedRelease{successor(nil), successor(&wrongPredecessor), successor(&wrongSuccessor)} {
 		if _, e := taskfleetEdge(old, next); e == nil {
 			t.Fatalf("accepted unqualified transition: %+v", next)
 		}
@@ -42,6 +43,59 @@ func TestTaskfleetUpgradeEdge(t *testing.T) {
 	changed.digest = newSHA
 	if _, e := taskfleetEdge(changed, successor(&policy)); e == nil {
 		t.Fatal("accepted different predecessor manifest")
+	}
+}
+
+func TestTaskfleetUpgradeReleasedProbes(t *testing.T) {
+	// Unmodified version --json output from the pinned release archives,
+	// captured with a clean environment and an uninitialized synthetic home.
+	read := func(version string) string {
+		t.Helper()
+		b, err := os.ReadFile("testdata/taskfleet-" + version + "-version.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	old, next := read("0.28.1"), read("0.29.1")
+	for _, tc := range []struct{ version, body string }{{"0.28.1", old}, {"0.29.1", next}} {
+		if !qualifiedTaskfleetProbe([]byte(tc.body), tc.version) {
+			t.Errorf("rejected released Taskfleet %s probe", tc.version)
+		}
+	}
+	if qualifiedTaskfleetProbe([]byte(next), "0.28.1") || qualifiedTaskfleetProbe([]byte(old), "0.29.1") {
+		t.Error("accepted the wrong pinned version")
+	}
+	if strictJSON([]byte(next)) == nil {
+		t.Error("ordinary strict JSON accepted null")
+	}
+	for _, tc := range []struct{ name, from, to string }{
+		{"duplicate key", `"active_policy": null`, `"active_policy": null, "active_policy": null`},
+		{"truncated value", `"active_policy": null`, `"active_policy": nul`},
+		{"wrong policy type", `"active_policy": null`, `"active_policy": []`},
+		{"null inside policy", `"active_policy": null`, `"active_policy": {"legacy_writer": null}`},
+		{"null outside transition", `"warnings": []`, `"warnings": null`},
+		{"null below another object", `"warnings": []`, `"other": {"data": {"state_transition": {"active_policy": null}}}`},
+		{"null below an array", `"active_policy": null`, `"active_policy": null, "extra": [{"active_policy": null}]`},
+		{"null contract version", `"contract_version": 1`, `"contract_version": null`},
+		{"wrong continuation", `"write_schema": 3`, `"write_schema": 4`},
+		{"extra platform", `"qualified_platforms": [`, `"qualified_platforms": ["darwin",`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bad := strings.Replace(next, tc.from, tc.to, 1)
+			if bad == next || qualifiedTaskfleetProbe([]byte(bad), "0.29.1") {
+				t.Fatal("probe mutation missing or accepted")
+			}
+		})
+	}
+	if qualifiedTaskfleetProbe([]byte(next+`{}`), "0.29.1") {
+		t.Error("accepted a trailing JSON document")
+	}
+	inactive := strings.Replace(isolatedTransitionFixture, `"active_policy":{"policy":"isolated-4","new_run_store":"formats/4/records","legacy_writer":"retained-predecessor"}`, `"active_policy":null`, 1)
+	for _, writer := range []string{"unqualified", "retained-predecessor"} {
+		if activeTaskfleetWriter([]byte(inactive), writer) {
+			t.Errorf("inactive policy proved writer %s", writer)
+		}
 	}
 }
 
@@ -119,11 +173,11 @@ func TestTaskfleetUpgradeManifestClosure(t *testing.T) {
 const isolatedTransitionFixture = `{"contract_version":1,"policy":"isolated-4","new_run_store":"formats/4/records","empty_home_init_platforms":["linux"],"active_policy":{"policy":"isolated-4","new_run_store":"formats/4/records","legacy_writer":"retained-predecessor"},"continuations":[{"records":"runs","write_schema":3,"writer":"retained-predecessor"},{"records":"formats/4/records","write_schema":4,"writer":"native"}],"qualified_predecessors":["0.28.0","0.28.1"],"qualified_predecessor_layout":"unpartitioned-3","qualified_platforms":["linux"]}`
 
 func TestTaskfleetUpgradeReadback(t *testing.T) {
-	if !qualifiedTaskfleetTransition([]byte(isolatedTransitionFixture)) {
+	if qualifiedTaskfleetTransition([]byte(isolatedTransitionFixture)) == nil {
 		t.Fatal("rejected qualified edge")
 	}
 	for _, bad := range []string{strings.Replace(isolatedTransitionFixture, `"linux"`, `"linux","darwin"`, 1), strings.Replace(isolatedTransitionFixture, `"writer":"retained-predecessor"`, `"writer":"native"`, 1)} {
-		if qualifiedTaskfleetTransition([]byte(bad)) {
+		if qualifiedTaskfleetTransition([]byte(bad)) != nil {
 			t.Fatalf("accepted %s", bad)
 		}
 	}

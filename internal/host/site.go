@@ -523,15 +523,21 @@ func strictSiteJSON(b []byte) error {
 }
 
 func strictJSON(b []byte) error {
+	return strictJSONWithNullableField(b, nil)
+}
+
+// A non-nil path names one nullable object member, never an array element.
+// A nil path preserves the default of rejecting null everywhere.
+func strictJSONWithNullableField(b []byte, nullablePath []string) error {
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.UseNumber()
-	var value func(int) error
-	value = func(depth int) error {
+	var value func(int, []string) error
+	value = func(depth int, path []string) error {
 		if depth > 32 {
 			return ErrSite
 		}
 		t, e := d.Token()
-		if e != nil || t == nil {
+		if e != nil || (t == nil && (path == nil || len(path) != 0)) {
 			return ErrSite
 		}
 		if x, ok := t.(json.Delim); ok {
@@ -548,7 +554,11 @@ func strictJSON(b []byte) error {
 						return ErrSite
 					}
 					keys[key] = true
-					if value(depth+1) != nil {
+					var childPath []string
+					if len(path) != 0 && key == path[0] {
+						childPath = path[1:]
+					}
+					if value(depth+1, childPath) != nil {
 						return ErrSite
 					}
 				}
@@ -558,7 +568,7 @@ func strictJSON(b []byte) error {
 				}
 			case '[':
 				for d.More() {
-					if value(depth+1) != nil {
+					if value(depth+1, nil) != nil {
 						return ErrSite
 					}
 				}
@@ -572,7 +582,7 @@ func strictJSON(b []byte) error {
 		}
 		return nil
 	}
-	if value(0) != nil {
+	if value(0, nullablePath) != nil {
 		return ErrSite
 	}
 	if _, e := d.Token(); e != io.EOF {
