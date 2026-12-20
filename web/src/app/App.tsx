@@ -390,14 +390,15 @@ export function App() {
   );
   // A Pi sign-in started from Settings takes the page itself, as it does
   // elsewhere; a deep link has no view under it and closes to the home view.
-  const settingsOver =
-    isSettingsRoute(route.pathname) &&
-    settingsSection(route.pathname) !== undefined &&
-    !piSignInOpen &&
+  const settingsBackdrop = (target: Location) =>
+    isSettingsRoute(target.pathname) &&
+    settingsSection(target.pathname) !== undefined &&
+    !new URLSearchParams(target.search).has("pi_sign_in") &&
     (phase === "authenticated" || phase === "stale") &&
     !landing.show
       ? outside.current
       : undefined;
+  const settingsOver = settingsBackdrop(route);
   const visibleRoute = settingsOver ?? route;
   const placeOver =
     (phase === "authenticated" || phase === "stale") &&
@@ -406,7 +407,7 @@ export function App() {
       ? placeBackground(visibleRoute)
       : undefined;
   const location = placeOver ?? visibleRoute;
-  const navigatePlace = usePlaceNavigation(visibleRoute);
+  const navigatePlace = usePlaceNavigation(settingsBackdrop);
   usePlaceEscape(
     !settingsOver && (phase === "authenticated" || phase === "stale"),
   );

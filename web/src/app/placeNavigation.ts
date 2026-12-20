@@ -31,18 +31,18 @@ export function usePlaceSearchParams() {
   return [params, set] as const;
 }
 
-export function usePlaceNavigation(origin?: Location) {
+export function usePlaceNavigation(
+  backdrop?: (route: Location) => Location | undefined,
+) {
   const route = useLocation();
+  const rendered = backdrop?.(route) ?? route;
   const router = useContext(UNSAFE_DataRouterContext)?.router;
   const navigate = useNavigate();
   return (href: string) => {
-    const rendered = origin ?? route;
     // A transition can commit in the router before the rail rerenders. Read
     // the whole committed entry (including its state) when the action runs.
-    // A rendered override, such as the place under Settings, only belongs
-    // to the entry that supplied it.
     const active = router?.state.location ?? route;
-    const location = active.key === route.key ? (origin ?? active) : active;
+    const location = backdrop?.(active) ?? active;
     // A close from the old UI must not reopen a place we've already left.
     if (rendered.pathname === href && location.pathname !== href) return;
     if (location.pathname === href) {

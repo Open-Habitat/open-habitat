@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import {
   createMemoryRouter,
+  type Location,
   MemoryRouter,
   RouterProvider,
   useLocation,
@@ -19,6 +20,7 @@ import {
   usePlaceEscape,
   usePlaceNavigation,
 } from "./placeNavigation";
+import { isSettingsRoute, settingsHref } from "./settingsRoute";
 
 afterEach(cleanup);
 
@@ -49,10 +51,12 @@ it("keeps the editor only when the place actually overlays a conversation", () =
   ).toBe(false);
 });
 
-function Navigation() {
+function Navigation({ underSettings }: { underSettings?: Location }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const place = usePlaceNavigation();
+  const place = usePlaceNavigation((target) =>
+    isSettingsRoute(target.pathname) ? underSettings : undefined,
+  );
   usePlaceEscape(true);
   const background = placeBackground(location);
   return (
@@ -142,6 +146,33 @@ it("keeps the committed nested return state and ignores a stale close", async ()
   await act(async () => click("shares"));
   expect(route()).toBe(nested);
   expect(router.state.location.state).toEqual({ ...state, contextFrom: false });
+});
+
+it("keeps the view under Settings across an unrendered section change", async () => {
+  const initial = "/settings";
+  const next = settingsHref("tili");
+  const background = {
+    pathname: "/workspaces/ws_example123",
+    search: "?conversation=pi:example",
+    hash: "",
+    key: "conversation",
+    state: { nestedVisit: "keep" },
+  };
+  const router = createMemoryRouter(
+    [{ path: "*", element: <Navigation underSettings={background} /> }],
+    { initialEntries: [initial] },
+  );
+  render(<RouterProvider router={router} />);
+  await act(async () => {
+    await router.navigate(next);
+    expect(route()).toBe(initial);
+    click("resources");
+  });
+  expect(route()).toBe("/resources");
+  expect(placeBackground(router.state.location)).toEqual(background);
+  await act(async () => click("resources"));
+  expect(route()).toBe(conversation);
+  expect(router.state.location.state).toEqual(background.state);
 });
 
 it("a direct link closes to home rather than leaving the application", () => {
