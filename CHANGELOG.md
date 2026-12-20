@@ -21,7 +21,7 @@ it carries. To upgrade, deliver the successor release and change only
 - The website explains what a Habitat server protects and how to decide what work belongs on it.
 - **Experiment: Antigravity conversations.** Owners can sign in to a supported `agy` installation from Settings and try it as a conversation runtime. The experiment is off by default.
 - **Experiment: Subscription usage.** See Codex, OpenCode Go, and Antigravity quotas where the local connection can report them.
-- Operators can add site text to onboarding and to managed Pi instructions.
+- **Experiment: Site rules editor.** Administrators can publish site text for onboarding and for new or restarted managed Pi conversations. The text gives guidance; it does not enforce a policy.
 
 ### Changed
 
@@ -42,7 +42,9 @@ it carries. To upgrade, deliver the successor release and change only
 - Microsoft 365 setup can resume after interruption, and the shared-app guide explains the remaining organization setup steps.
 - Scheduled runs keep the confirmed model. Ended workers can leave requests the conversation agent can act on, and loading conversations no longer hides worker events.
 - Read-only local file links open in the editor pane. Relative file links no longer open an unintended tab, published view roots open directly, and Pi's internal usage entries stay out of conversations.
-- A short conversation no longer jumps as a sent message settles. Settings search finds the Antigravity conversations experiment.
+- A short conversation no longer jumps as a sent message settles. If you open a side panel or Settings while a new conversation is opening, closing that view brings you back to the new conversation.
+- Queued offline messages are retained if reconnecting briefly fails, and a refused archive action returns you to the conversation and shows the reason.
+- Settings search finds the Antigravity conversations experiment.
 - Upgrades preserve ownership of migrated iron key copies and accept an optional browser runtime added by the successor.
 
 ### Security
