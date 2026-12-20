@@ -2,12 +2,14 @@
 created: 2026-12-20
 updated: 2026-12-20
 type: bug
-status: untriaged
-priority: normal
+status: open
+priority: high
 provenance: other
 source_ref: taskfleet:01maa23tqyfr31rrj8d94gpq6g/observed:rail-place-stale-creation-background
 originating_run: 01maa23tqyfr31rrj8d94gpq6g
 originating_run_kind: spinoff
+preparation: ready
+lane: rail-place-stale-creation-background
 ---
 
 # Opening Resources during conversation creation can lose the return to the conversation
