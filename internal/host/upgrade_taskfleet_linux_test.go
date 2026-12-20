@@ -63,20 +63,29 @@ func TestTaskfleetUpgradeReleasedProbes(t *testing.T) {
 			t.Errorf("rejected released Taskfleet %s probe", tc.version)
 		}
 	}
-	if qualifiedTaskfleetProbe([]byte(next), "0.28.1") || qualifiedTaskfleetProbe([]byte(old), "0.29.1") {
-		t.Error("accepted the wrong pinned version")
+	for _, tc := range []struct{ from, to string }{
+		{`"version": "0.28.1"`, `"version": "0.28.0"`},
+		{`"state_schema_version": 3`, `"state_schema_version": 4`},
+		{`"supported_state_schemas": [`, `"state_transition": {}, "supported_state_schemas": [`},
+	} {
+		bad := strings.Replace(old, tc.from, tc.to, 1)
+		if bad == old || qualifiedTaskfleetProbe([]byte(bad), "0.28.1") {
+			t.Errorf("predecessor mutation missing or accepted: %s", tc.from)
+		}
 	}
 	if strictJSON([]byte(next)) == nil {
 		t.Error("ordinary strict JSON accepted null")
 	}
 	for _, tc := range []struct{ name, from, to string }{
+		{"wrong version", `"version": "0.29.1"`, `"version": "0.29.0"`},
+		{"wrong state schema", `"state_schema_version": 4`, `"state_schema_version": 3`},
+		{"wrong envelope schema", "{\n  \"schema_version\": 1", "{\n  \"schema_version\": 2"},
 		{"duplicate key", `"active_policy": null`, `"active_policy": null, "active_policy": null`},
 		{"truncated value", `"active_policy": null`, `"active_policy": nul`},
 		{"wrong policy type", `"active_policy": null`, `"active_policy": []`},
 		{"null inside policy", `"active_policy": null`, `"active_policy": {"legacy_writer": null}`},
 		{"null outside transition", `"warnings": []`, `"warnings": null`},
 		{"null below another object", `"warnings": []`, `"other": {"data": {"state_transition": {"active_policy": null}}}`},
-		{"null below an array", `"active_policy": null`, `"active_policy": null, "extra": [{"active_policy": null}]`},
 		{"null contract version", `"contract_version": 1`, `"contract_version": null`},
 		{"wrong continuation", `"write_schema": 3`, `"write_schema": 4`},
 		{"extra platform", `"qualified_platforms": [`, `"qualified_platforms": ["darwin",`},
@@ -96,6 +105,21 @@ func TestTaskfleetUpgradeReleasedProbes(t *testing.T) {
 		if activeTaskfleetWriter([]byte(inactive), writer) {
 			t.Errorf("inactive policy proved writer %s", writer)
 		}
+	}
+}
+
+func TestStrictJSONNullableFieldIsAnObjectMember(t *testing.T) {
+	path := []string{"member"}
+	if err := strictJSONWithNullableField([]byte(`{"member":null}`), path); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{`{"member":[null]}`, `[{"member":null}]`} {
+		if strictJSONWithNullableField([]byte(bad), path) == nil {
+			t.Errorf("accepted null inside an array: %s", bad)
+		}
+	}
+	if strictJSONWithNullableField([]byte(`null`), []string{}) == nil {
+		t.Error("empty path accepted a null document")
 	}
 }
 

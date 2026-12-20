@@ -526,9 +526,12 @@ func strictJSON(b []byte) error {
 	return strictJSONWithNullableField(b, nil)
 }
 
-// A non-nil path names one nullable object member, never an array element.
-// A nil path preserves the default of rejecting null everywhere.
+// A non-empty path names one nullable object member, never an array element.
+// Without a path, null is rejected everywhere.
 func strictJSONWithNullableField(b []byte, nullablePath []string) error {
+	if len(nullablePath) == 0 {
+		nullablePath = nil
+	}
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.UseNumber()
 	var value func(int, []string) error
