@@ -863,9 +863,9 @@ func serveOfferFile(w http.ResponseWriter, r *http.Request, store int, id, rel s
 
 // offerZipSize matches serveOfferZip's Store entries: local header (30),
 // central header (46), data descriptor (16), and two modification-time extras
-// (9 each), plus the UTF-8 name twice and the end record (22). Offer creation
-// caps exports at 200 files and 5 GiB and sets nonzero CreatedAt, so it
-// produces no ZIP64 records.
+// (9 each), plus the UTF-8 name twice and the end record (22). This is exact
+// when the archive fits the classic 32-bit sizes and offsets; otherwise the
+// writer may add ZIP64 records, so stream without promising a length.
 func offerZipSize(m fileOfferManifest) int64 {
 	size := int64(22)
 	for _, item := range m.Items {
@@ -880,7 +880,9 @@ func offerZipSize(m fileOfferManifest) int64 {
 func serveOfferZip(w http.ResponseWriter, r *http.Request, store int, m fileOfferManifest) {
 	controller := http.NewResponseController(w)
 	_ = controller.SetWriteDeadline(time.Now().Add(time.Hour))
-	w.Header().Set("Content-Length", strconv.FormatInt(offerZipSize(m), 10))
+	if size := offerZipSize(m); size < math.MaxUint32 {
+		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")

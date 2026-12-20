@@ -210,9 +210,15 @@ func TestLargeFrozenOfferSurvivesLoweredLimit(t *testing.T) {
 	r := httptest.NewRequest("HEAD", "http://unix"+FileOffersPath+"/"+id+"/download/clip.mp4", nil)
 	r.Header.Set("Range", fmt.Sprintf("bytes=%d-", size-1))
 	w := httptest.NewRecorder()
-	FileOffersHandler(h.cfg, func(*http.Request) bool { return true }).ServeHTTP(w, r)
+	read := FileOffersHandler(h.cfg, func(*http.Request) bool { return true })
+	read.ServeHTTP(w, r)
 	if w.Code != 206 || w.Body.Len() != 0 || w.Header().Get("Content-Length") != "1" || w.Header().Get("Content-Range") != fmt.Sprintf("bytes %d-%d/%d", size-1, size-1, size) {
 		t.Fatalf("large range: %d %v (%d bytes)", w.Code, w.Header(), w.Body.Len())
+	}
+	zipHead := httptest.NewRecorder()
+	read.ServeHTTP(zipHead, httptest.NewRequest("HEAD", "http://unix"+FileOffersPath+"/"+id+"/zip", nil))
+	if zipHead.Code != 200 || zipHead.Header().Get("Content-Length") != "" {
+		t.Fatalf("ZIP64 advertised a classic ZIP length: %d %v", zipHead.Code, zipHead.Header())
 	}
 	if err := removeFileOffer(h.root, id); err != nil {
 		t.Fatal(err)
