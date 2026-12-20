@@ -22,6 +22,8 @@ import (
 	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/replyblock"
+	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/storagequota"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
 )
@@ -33,7 +35,7 @@ type ConversationController struct {
 	// browser is the person's server browser, shared with the agent
 	// listener; nil where the daemon offers none (tests).
 	browser  *browserHost
-	viewMu   sync.Mutex // serialize view offer idempotency observation and export
+	viewMu   sync.Mutex // serialize view and file offer idempotency observation and export
 	noticeMu sync.Mutex // serialize native notice idempotency observation and append
 	nameMu   sync.Mutex // order each name's final native check and its write
 	// Other people in a conversation (membership_linux.go): memberMu orders
@@ -74,8 +76,10 @@ type ConversationController struct {
 	writerProc         string // unit fixture only; empty scans the real /proc
 	fixture            bool   // untrusted synthetic runtime: never set in production
 	fixtureMultiplayer func(string) (string, string)
-	iconSuggester      iconSuggester             // unit fixture only
-	site               func() (siteFacts, error) // unit fixture only; nil reads the published site file
+	iconSuggester      iconSuggester                      // unit fixture only
+	site               func() (siteFacts, error)          // unit fixture only; nil reads the published site file
+	fileOfferRules     func() (siterules.Snapshot, error) // unit fixture only
+	fileOfferQuota     func() (storagequota.Quota, error) // unit fixture only
 	journal            *eventJournal
 	// github follows the person's GitHub connection after a failed agent
 	// command (github_restrictions_linux.go); nil in fixtures without one.

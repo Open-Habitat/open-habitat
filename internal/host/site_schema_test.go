@@ -102,6 +102,9 @@ func TestSiteSchemaDrift(t *testing.T) {
 	for _, value := range []any{-1, 0, 100, 101, false, "0", nil, []any{}} {
 		change("rules.entries", []any{map[string]any{"for": "everyone", "id": "scheduled_runs", "value": value}})
 	}
+	for _, value := range []any{int64(512 << 20), int64(1 << 30), int64(2 << 30), int64(5 << 30), int64(512<<20) + 1, int64(3 << 30), 0, "536870912"} {
+		change("rules.entries", []any{map[string]any{"for": "everyone", "id": "file_offers.max_bytes", "value": value}})
+	}
 	change("rules.entries", []any{map[string]any{"for": "everyone", "id": "read_page", "value": false}})
 	change("multiplayer.provider", "openai")
 	change("multiplayer.provider", "openai-codex")

@@ -4,5 +4,15 @@
   "title": "HTTP error envelope",
   "type": "object", "additionalProperties": false,
   "required": ["schema_version", "error"],
-  "properties": {"schema_version": {"$ref": "common.schema.json#/$defs/schemaVersion"}, "error": {"$ref": "common.schema.json#/$defs/problem"}}
+  "properties": {
+    "schema_version": {"$ref": "common.schema.json#/$defs/schemaVersion"},
+    "error": {
+      "$ref": "common.schema.json#/$defs/problem",
+      "if": {"properties": {"code": {"enum": ["file_offer_too_large", "file_offer_storage_full"]}}},
+      "then": {
+        "required": ["details"],
+        "properties": {"details": {"$ref": "file-offer.schema.json#/$defs/limitDetails"}}
+      }
+    }
+  }
 }

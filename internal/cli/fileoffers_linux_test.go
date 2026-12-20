@@ -7,6 +7,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/open-habitat/open-habitat/internal/daemon"
 )
 
 // Malformed file offers are usage errors decided before the socket is
@@ -49,6 +51,20 @@ func TestFileOfferArgumentsRefuseBeforeSocket(t *testing.T) {
 		var c *cliError
 		if !errors.As(err, &c) || c.code == usageCode {
 			t.Fatalf("well-formed offer %q refused as usage: %v", args, err)
+		}
+	}
+}
+
+func TestAgentFileOfferRefusalKeepsActionableProblem(t *testing.T) {
+	const message = "This offer was refused. Nothing was copied."
+	const details = `{"bytes":700000000,"limit_bytes":536870912,"largest_file_bytes":400000000,"files":2,"storage":null}`
+	for code, status := range map[string]int{"file_offer_too_large": 413, "file_offer_storage_full": 507} {
+		body := []byte(`{"schema_version":1,"error":{"code":"` + code + `","message":"` + message + `","details":` + details + `}}`)
+		path := daemon.AgentFileOffersPath + "?id=pi:11111111-1111-4111-8111-111111111111"
+		_, err := agentJSONReply("POST", path, status, "", body)
+		var problem *cliError
+		if !errors.As(err, &problem) || problem.exit != 1 || problem.code != code || problem.message != message || string(problem.details) != details {
+			t.Fatalf("lost structured refusal %s: %#v", code, err)
 		}
 	}
 }

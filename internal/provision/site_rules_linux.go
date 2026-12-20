@@ -102,7 +102,7 @@ func SiteRulesApplied(d siterules.Declarations) bool {
 	defer unix.Close(private)
 	defer unix.Close(public)
 	state, err := s.observe(private, public)
-	if err != nil || state.current == nil || state.pending != nil || state.repair {
+	if err != nil || state.current == nil || state.pending != nil || state.repair || state.preFileOffer {
 		return false
 	}
 	p, err := state.project(d)
@@ -133,6 +133,7 @@ type rulesObservation struct {
 	current, pending *rulesRecordData
 	committed        *rulesRecordData
 	repair           bool // regenerate the exact committed public revision before editing
+	preFileOffer     bool // original catalog; publish a new revision even if all choices are unchanged
 }
 
 func (s rulesStore) observe(private, public int) (rulesObservation, error) {
@@ -153,8 +154,23 @@ func (s rulesStore) observe(private, public int) (rulesObservation, error) {
 		}
 	}
 	snap, snapErr := siterules.ParseSnapshot(data)
+	if snapErr != nil {
+		if old, err := siterules.ParsePreFileOfferSnapshot(data); err == nil {
+			snap, snapErr = old, nil
+			o.preFileOffer = true
+		}
+	}
 	matches := func(r *rulesRecordData) bool {
-		return snapErr == nil && r != nil && snap.Revision == r.snapshot.Revision && siterules.EqualFacts(snap.Entries, r.snapshot.Entries)
+		if snapErr != nil || r == nil || snap.Revision != r.snapshot.Revision {
+			return false
+		}
+		facts := r.snapshot.Entries
+		if o.preFileOffer {
+			facts = slices.DeleteFunc(slices.Clone(facts), func(f siterules.Fact) bool {
+				return f.ID == siterules.FileOfferMaxBytes && f.Source == siterules.Default
+			})
+		}
+		return siterules.EqualFacts(snap.Entries, facts)
 	}
 	o.committed = o.current
 	if o.pending != nil {
@@ -168,9 +184,9 @@ func (s rulesStore) observe(private, public int) (rulesObservation, error) {
 		switch {
 		case matches(o.pending):
 			o.committed = o.pending
-			o.repair = mode != 0644
+			o.repair = !o.preFileOffer && mode != 0644
 		case matches(o.current):
-			o.repair = mode != 0644
+			o.repair = !o.preFileOffer && mode != 0644
 		case o.current == nil && data == nil:
 			// Publication never took effect. Preserve the previous record.
 		default:
@@ -181,7 +197,7 @@ func (s rulesStore) observe(private, public int) (rulesObservation, error) {
 		return o, nil
 	}
 	if matches(o.current) {
-		o.repair = mode != 0644
+		o.repair = !o.preFileOffer && mode != 0644
 		return o, nil
 	}
 	if o.current == nil && data == nil {
@@ -276,7 +292,7 @@ func (s rulesStore) publish(ctx context.Context, d siterules.Declarations) error
 	}
 	browser := marshal(siterules.EmptyBrowser())
 	if o.committed != nil {
-		if siterules.EqualFacts(p.Entries, o.committed.snapshot.Entries) {
+		if !o.preFileOffer && siterules.EqualFacts(p.Entries, o.committed.snapshot.Entries) {
 			return nil
 		}
 		browser = o.committed.browserBytes

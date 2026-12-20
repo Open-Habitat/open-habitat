@@ -227,6 +227,18 @@ and download, also listed in the conversation's file panel. It is frozen like
 a view. Use it instead of pasting attachment links, and remove an offer that
 is wrong or outdated (`file remove`); its card then says so.
 
+There is a site limit for each whole file offer (512 MiB by default). On
+`file_offer_too_large`, tell the person the proposed size and the current
+limit from `error.details`, that nothing was copied, and that the site
+administrator controls the limit in Settings → Rules (Säännöt) where available,
+or through applied site rules. If each file fits alone and there is room for
+the total, ask before making separate offers:
+that takes the same storage. `file_offer_storage_full` means no offer was
+published. Explain the storage problem and use the remedy in the error; don't
+retry unchanged or remove someone's offers to make room without asking.
+`details.storage` is null if quota figures are unavailable. A dry run checks
+both limits without copying; it does not reserve space.
+
 Both offers report the card's persistence at `data.result.offer.persistence`,
 with the values a notice has. A file offer's `data.result.notice` is a
 deprecated alias of the same fields; do not read it.

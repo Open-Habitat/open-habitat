@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -367,14 +368,17 @@ func walkView(dirfd int, prefix string, depth int, plan *viewPlan, limits viewLi
 		}
 		switch st.Mode & unix.S_IFMT {
 		case unix.S_IFREG:
-			plan.files = append(plan.files, viewFile{rel, st.Size})
-			plan.bytes += st.Size
-			if len(plan.files) > limits.files {
+			if len(plan.files) >= limits.files {
 				return viewFail(413, "view_too_many_files")
 			}
-			if plan.bytes > limits.bytes {
+			if st.Size < 0 || st.Size > limits.bytes-plan.bytes {
+				if limits.bytes == math.MaxInt64 {
+					return viewFail(503, "native_source_unavailable")
+				}
 				return viewFail(413, "view_too_large")
 			}
+			plan.files = append(plan.files, viewFile{rel, st.Size})
+			plan.bytes += st.Size
 		case unix.S_IFDIR:
 			child, err := dir(unix.Openat2, dirfd, name, true)
 			if err != nil {
@@ -448,10 +452,16 @@ func exportView(home string, root int, req viewRequest, plan viewPlan, summary v
 	return nil
 }
 
+// Keep the kernel's storage refusal for file offers without changing the
+// public error for HTML views or exposing native paths in either response.
+func viewStoreError(err error) error {
+	return errors.Join(viewFail(503, "view_store_unavailable"), err)
+}
+
 func writeViewFile(parent int, name string, b []byte) error {
 	fd, err := unix.Openat(parent, name, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0600)
 	if err != nil {
-		return viewFail(503, "view_store_unavailable")
+		return viewStoreError(err)
 	}
 	f := os.NewFile(uintptr(fd), name)
 	_, err = f.Write(b)
@@ -462,7 +472,7 @@ func writeViewFile(parent int, name string, b []byte) error {
 		err = e
 	}
 	if err != nil {
-		return viewFail(503, "view_store_unavailable")
+		return viewStoreError(err)
 	}
 	return nil
 }
@@ -482,7 +492,7 @@ func copyViewFile(root int, source, descendant string, files int, f viewFile) er
 	parts := strings.Split(f.rel, "/")
 	for _, part := range parts[:len(parts)-1] {
 		if err := unix.Mkdirat(parent, part, 0700); err != nil && !errors.Is(err, unix.EEXIST) {
-			return viewFail(503, "view_store_unavailable")
+			return viewStoreError(err)
 		}
 		next, err := dir(unix.Openat2, parent, part, true)
 		if parent != files {
@@ -498,7 +508,7 @@ func copyViewFile(root int, source, descendant string, files int, f viewFile) er
 	}
 	out, err := unix.Openat(parent, parts[len(parts)-1], unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0600)
 	if err != nil {
-		return viewFail(503, "view_store_unavailable")
+		return viewStoreError(err)
 	}
 	dst := os.NewFile(uintptr(out), "view file")
 	n, err := io.Copy(dst, io.LimitReader(src, f.size+1))
@@ -509,7 +519,7 @@ func copyViewFile(root int, source, descendant string, files int, f viewFile) er
 		err = e
 	}
 	if err != nil {
-		return viewFail(503, "view_store_unavailable")
+		return viewStoreError(err)
 	}
 	if n != f.size {
 		return viewFail(409, "view_source_changed")

@@ -263,8 +263,24 @@ func TestSiteRulesOriginalCatalogCanStillBeApplied(t *testing.T) {
 		t.Fatal(err)
 	}
 	decl := siterules.EmptyDeclarations()
-	if _, err := s.project(decl); err != nil {
-		t.Fatalf("cannot plan against the original v1 catalog; a catalog change needs a migration: %v", err)
+	if _, err := siterules.ParseSnapshot([]byte(snapshot)); err == nil {
+		t.Fatal("runtime accepted the old catalog without an offer limit")
+	}
+	if p, err := s.project(decl); err != nil || p.Revision != 4 {
+		t.Fatalf("cannot plan against the original v1 catalog: %+v %v", p, err)
+	}
+	// Simulate staging the new catalog and crashing before activating it.
+	private, err := privateDir(s.privateDir, s.owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(private)
+	var old struct{ Browser json.RawMessage }
+	if err := json.Unmarshal([]byte(record), &old); err != nil {
+		t.Fatal(err)
+	}
+	if err := stageRules(private, decl, old.Browser, 5); err != nil {
+		t.Fatal(err)
 	}
 	if err := s.publish(context.Background(), decl); err != nil {
 		t.Fatal(err)
@@ -274,8 +290,14 @@ func TestSiteRulesOriginalCatalogCanStillBeApplied(t *testing.T) {
 		t.Fatal(err)
 	}
 	observed, err := siterules.ParseSnapshot(out)
-	if err != nil || observed.Revision < 4 {
-		t.Fatalf("lost original revision: %s (%v)", out, err)
+	if err != nil || observed.Revision != 5 {
+		t.Fatalf("did not advance the original revision: %s (%v)", out, err)
+	}
+	if limit, err := observed.FileOfferLimit(); err != nil || limit != 512<<20 {
+		t.Fatalf("migrated limit: %d %v", limit, err)
+	}
+	if r, err := readRulesRecord(private, rulesRecord, s.owner); err != nil || r == nil || !bytes.Equal(r.browserBytes, old.Browser) {
+		t.Fatalf("migration lost original browser bytes: %+v %v", r, err)
 	}
 	for _, f := range observed.Entries {
 		if f.ID == siterules.ScheduledRuns && string(f.Value) == "0" && f.Source == siterules.FromBrowser {

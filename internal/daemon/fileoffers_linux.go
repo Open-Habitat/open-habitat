@@ -11,12 +11,14 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	_ "image/gif"
 	_ "image/jpeg"
 	"image/png"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -30,6 +32,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/storagequota"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
 )
@@ -52,8 +56,10 @@ const (
 	FileOffersPath           = "/api/v1/file-offers"
 
 	maxOfferFiles   = 200
-	maxOfferBytes   = 512 << 20
 	maxOfferSources = 20
+
+	// Shared with the CLI so it waits for the daemon's largest-offer reply.
+	MaxFileOfferDuration = 9 * time.Minute
 	// The manifest also carries zip listings; past this they are left out.
 	maxOfferManifest = 2 << 20
 	maxArchiveNames  = 100
@@ -126,12 +132,12 @@ func sameFileOffer(a, b *fileOfferSummary) bool {
 func validFileOfferSummary(v fileOfferSummary) bool {
 	t, err := time.Parse(time.RFC3339Nano, v.CreatedAt)
 	return fileOfferIDPattern.MatchString(v.ID) && validViewTitle(v.Title) && (v.Folder == "" || validViewPath(v.Folder) && !strings.Contains(v.Folder, "/")) &&
-		v.Files >= 1 && v.Files <= maxOfferFiles && v.Bytes >= 0 && v.Bytes <= maxOfferBytes && err == nil && !t.IsZero() &&
+		v.Files >= 1 && v.Files <= maxOfferFiles && v.Bytes >= 0 && v.Bytes <= siterules.MaxFileOfferBytes && err == nil && !t.IsZero() &&
 		viewConversationPattern.MatchString(v.ConversationID)
 }
 
 func validFileOfferItem(i fileOfferItem) bool {
-	if !validViewPath(i.Path) || i.Bytes < 0 || i.Bytes > maxOfferBytes || !fileKinds[i.Kind] || i.Width < 0 || i.Height < 0 || i.Lines < 0 || i.Columns < 0 {
+	if !validViewPath(i.Path) || i.Bytes < 0 || i.Bytes > siterules.MaxFileOfferBytes || !fileKinds[i.Kind] || i.Width < 0 || i.Height < 0 || i.Lines < 0 || i.Columns < 0 {
 		return false
 	}
 	if a := i.Archive; a != nil {
@@ -175,7 +181,6 @@ var fileOfferCodes = map[string]string{
 	"unsafe_view_source":        "unsafe_file_source",
 	"view_too_deep":             "file_offer_too_deep",
 	"view_too_many_files":       "file_offer_too_many_files",
-	"view_too_large":            "file_offer_too_large",
 	"view_source_symlink":       "file_source_symlink",
 	"unsupported_view_source":   "unsupported_file_source",
 	"unsupported_view_name":     "unsupported_file_name",
@@ -185,6 +190,9 @@ var fileOfferCodes = map[string]string{
 }
 
 func fileOfferError(err error) error {
+	if errors.Is(err, unix.EDQUOT) || errors.Is(err, unix.ENOSPC) {
+		return err
+	}
 	var v viewError
 	if errors.As(err, &v) {
 		if code, ok := fileOfferCodes[v.code]; ok {
@@ -205,7 +213,21 @@ type offerPlan struct {
 	folder  string
 	files   []offerFile
 	bytes   int64
+	largest int64
 	skipped int
+}
+
+func (p *offerPlan) add(f offerFile) error {
+	if len(p.files) >= maxOfferFiles {
+		return viewFail(413, "file_offer_too_many_files")
+	}
+	if f.size < 0 || f.size > math.MaxInt64-p.bytes {
+		return viewFail(503, "native_source_unavailable")
+	}
+	p.files = append(p.files, f)
+	p.bytes += f.size
+	p.largest = max(p.largest, f.size)
+	return nil
 }
 
 // planFileOffer observes what an offer would freeze without copying: each
@@ -236,8 +258,9 @@ func planFileOffer(root int, paths []string) (offerPlan, error) {
 			if !validViewPath(name) {
 				return offerPlan{}, viewFail(400, "unsupported_file_name")
 			}
-			plan.files = append(plan.files, offerFile{p, "", viewFile{name, st.Size}})
-			plan.bytes += st.Size
+			if err := plan.add(offerFile{p, "", viewFile{name, st.Size}}); err != nil {
+				return offerPlan{}, err
+			}
 		case unix.S_IFDIR:
 			alone := len(paths) == 1
 			if !alone && !validViewPath(name) {
@@ -245,7 +268,9 @@ func planFileOffer(root int, paths []string) (offerPlan, error) {
 				return offerPlan{}, viewFail(400, "unsupported_file_name")
 			}
 			walk := viewPlan{}
-			err := walkView(fd, "", 0, &walk, viewLimits{maxOfferFiles, maxOfferBytes})
+			// Stat the whole bounded set so a refusal can report the total
+			// and whether even the largest file would fit by itself.
+			err := walkView(fd, "", 0, &walk, viewLimits{maxOfferFiles, math.MaxInt64})
 			unix.Close(fd)
 			if err != nil {
 				return offerPlan{}, fileOfferError(err)
@@ -256,8 +281,9 @@ func planFileOffer(root int, paths []string) (offerPlan, error) {
 				if !alone {
 					rel = name + "/" + f.rel
 				}
-				plan.files = append(plan.files, offerFile{p, f.rel, viewFile{rel, f.size}})
-				plan.bytes += f.size
+				if err := plan.add(offerFile{p, f.rel, viewFile{rel, f.size}}); err != nil {
+					return offerPlan{}, err
+				}
 			}
 			if alone && validViewPath(name) {
 				plan.folder = name
@@ -265,12 +291,6 @@ func planFileOffer(root int, paths []string) (offerPlan, error) {
 		default:
 			unix.Close(fd)
 			return offerPlan{}, viewFail(400, "unsupported_file_source")
-		}
-		if len(plan.files) > maxOfferFiles {
-			return offerPlan{}, viewFail(413, "file_offer_too_many_files")
-		}
-		if plan.bytes > maxOfferBytes {
-			return offerPlan{}, viewFail(413, "file_offer_too_large")
 		}
 	}
 	if len(plan.files) == 0 {
@@ -286,18 +306,77 @@ func planFileOffer(root int, paths []string) (offerPlan, error) {
 	return plan, nil
 }
 
+type fileOfferStorage struct {
+	Used  uint64 `json:"used_bytes"`
+	Limit uint64 `json:"limit_bytes"`
+	Free  uint64 `json:"free_bytes"`
+}
+
+type fileOfferLimitDetails struct {
+	Bytes   int64             `json:"bytes"`
+	Limit   int64             `json:"limit_bytes"`
+	Largest int64             `json:"largest_file_bytes"`
+	Files   int               `json:"files"`
+	Storage *fileOfferStorage `json:"storage"`
+}
+
+func (p offerPlan) limitDetails(limit int64, storage *fileOfferStorage) fileOfferLimitDetails {
+	return fileOfferLimitDetails{p.bytes, limit, p.largest, len(p.files), storage}
+}
+
+func (c *ConversationController) fileOfferLimit() (int64, error) {
+	read := siterules.Read
+	if c.fileOfferRules != nil {
+		read = c.fileOfferRules
+	}
+	snapshot, err := read()
+	if err != nil {
+		return 0, err
+	}
+	return snapshot.FileOfferLimit()
+}
+
+func (c *ConversationController) fileOfferStorage() *fileOfferStorage {
+	read := c.fileOfferQuota
+	if read == nil {
+		read = func() (storagequota.Quota, error) { return storagequota.Read(uint32(os.Geteuid())) }
+	}
+	quota, err := read()
+	if err != nil || quota.Limit == 0 {
+		return nil // No reliable hard-quota figure; the filesystem is still authoritative.
+	}
+	return &fileOfferStorage{Used: quota.Usage, Limit: quota.Limit, Free: quota.Limit - min(quota.Usage, quota.Limit)}
+}
+
+func fileOfferStorageReply(w http.ResponseWriter, d fileOfferLimitDetails, cause error) {
+	var reason string
+	switch {
+	case cause == nil:
+		reason = fmt.Sprintf("Only %d bytes are free of the person's %d-byte storage quota. Nothing was copied.", d.Storage.Free, d.Storage.Limit)
+	case errors.Is(cause, unix.EDQUOT):
+		reason = "The person's storage quota was reached while freezing the offer. No offer was published."
+	default:
+		reason = "The server filesystem ran out of space while freezing the offer. No offer was published."
+	}
+	advice := "Tell the person; they can free quota in Settings › Storage, for example by removing old offers."
+	if errors.Is(cause, unix.ENOSPC) {
+		advice = "Tell the person; ask the site administrator to check server storage."
+	}
+	writeSnapshotProblem(w, http.StatusInsufficientStorage, "file_offer_storage_full", fmt.Sprintf("The offer is %d bytes. %s %s", d.Bytes, reason, advice), d)
+}
+
 // exportFileOffer copies the planned files into a staging directory, reads
 // each copy's facts and publishes the offer under its ID with one rename, so a
 // reader sees a whole offer or none.
 func exportFileOffer(home string, root int, req fileOfferRequest, plan offerPlan, summary fileOfferSummary) error {
 	store, err := personalDir(home, true, fileOffersDirParts...)
 	if err != nil {
-		return viewFail(503, "file_store_unavailable")
+		return fileOfferError(viewStoreError(err))
 	}
 	defer store.Close()
 	staging := ".staging-" + summary.ID
 	if err := unix.Mkdirat(int(store.Fd()), staging, 0700); err != nil {
-		return viewFail(503, "file_store_unavailable")
+		return fileOfferError(viewStoreError(err))
 	}
 	published := false
 	defer func() {
@@ -311,7 +390,7 @@ func exportFileOffer(home string, root int, req fileOfferRequest, plan offerPlan
 	}
 	defer unix.Close(stage)
 	if err := unix.Mkdirat(stage, "files", 0700); err != nil {
-		return viewFail(503, "file_store_unavailable")
+		return fileOfferError(viewStoreError(err))
 	}
 	files, err := dir(unix.Openat2, stage, "files", true)
 	if err != nil {
@@ -342,7 +421,7 @@ func exportFileOffer(home string, root int, req fileOfferRequest, plan offerPlan
 		return fileOfferError(err)
 	}
 	if err := unix.Renameat(int(store.Fd()), staging, int(store.Fd()), summary.ID); err != nil {
-		return viewFail(503, "file_store_unavailable")
+		return fileOfferError(viewStoreError(err))
 	}
 	published = true
 	_ = store.Sync()
@@ -785,7 +864,7 @@ func serveOfferFile(w http.ResponseWriter, r *http.Request, store int, id, rel s
 // offerZipSize matches serveOfferZip's Store entries: local header (30),
 // central header (46), data descriptor (16), and two modification-time extras
 // (9 each), plus the UTF-8 name twice and the end record (22). Offer creation
-// caps exports at 200 files and 512 MiB and sets nonzero CreatedAt, so it
+// caps exports at 200 files and 5 GiB and sets nonzero CreatedAt, so it
 // produces no ZIP64 records.
 func offerZipSize(m fileOfferManifest) int64 {
 	size := int64(22)
@@ -926,8 +1005,8 @@ func (c *ConversationController) agentFileOffers(w http.ResponseWriter, r *http.
 			return
 		}
 	}
-	// Copying a large offer outlasts the listener's default deadline.
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(4 * time.Minute))
+	// Include time waiting for the export lock, not just time copying.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(MaxFileOfferDuration))
 	c.viewMu.Lock()
 	defer c.viewMu.Unlock()
 	existing, err := findFileOfferByKey(home, req.Key)
@@ -960,6 +1039,11 @@ func (c *ConversationController) agentFileOffers(w http.ResponseWriter, r *http.
 			return
 		}
 	} else {
+		limit, err := c.fileOfferLimit()
+		if err != nil {
+			writeSnapshotProblem(w, 503, "site_rules_unavailable", "The site's file offer limit could not be read. Nothing was copied; ask the site administrator to check the applied rules.", nil)
+			return
+		}
 		// Refuse before copying when the offer could not reach its conversation.
 		c.noticeMu.Lock()
 		s, live, source, _, status, code := c.noticeTarget(q)
@@ -986,6 +1070,19 @@ func (c *ConversationController) agentFileOffers(w http.ResponseWriter, r *http.
 		plan, err := planFileOffer(root, req.Paths)
 		if err != nil {
 			viewErrorReply(w, err)
+			return
+		}
+		details := plan.limitDetails(limit, c.fileOfferStorage())
+		if plan.bytes > limit {
+			fits := "each file fits within the limit alone; separate offers still need the same storage"
+			if plan.largest > limit {
+				fits = "at least one file exceeds the limit even on its own"
+			}
+			writeSnapshotProblem(w, 413, "file_offer_too_large", fmt.Sprintf("The offer is %d bytes; the site limit is %d bytes per offer. Nothing was copied. The site administrator controls the limit in Settings › Rules (Säännöt) where available, or through applied site rules. Tell the person both sizes: %s.", plan.bytes, limit, fits), details)
+			return
+		}
+		if details.Storage != nil && (details.Storage.Free == 0 || uint64(plan.bytes) > details.Storage.Free) {
+			fileOfferStorageReply(w, details, nil)
 			return
 		}
 		title := req.Title
@@ -1021,7 +1118,12 @@ func (c *ConversationController) agentFileOffers(w http.ResponseWriter, r *http.
 			return
 		}
 		if err := exportFileOffer(home, root, req, plan, summary); err != nil {
-			viewErrorReply(w, err)
+			if errors.Is(err, unix.EDQUOT) || errors.Is(err, unix.ENOSPC) {
+				details.Storage = c.fileOfferStorage()
+				fileOfferStorageReply(w, details, err)
+			} else {
+				viewErrorReply(w, err)
+			}
 			return
 		}
 		if !still() {

@@ -607,6 +607,18 @@ for bad in ["../x.md", "/etc/passwd", ".ssh/id", "a/.git/config", "a//b", "a/", 
 must_reject("file-offer.schema.json", {**offer_manifest, "items": [{**item, "kind": "html"}]})
 must_reject("file-offer.schema.json", {**offer_manifest, "offer": {**offer_manifest["offer"], "path": "/home/x/out"}})
 must_reject("file-offer.schema.json", {**offer_manifest, "offer": {**offer_manifest["offer"], "folder": "a/b"}})
+large_offer = {**offer_manifest, "offer": {**offer_manifest["offer"], "bytes": 5 << 30}, "items": [{**item, "bytes": 5 << 30}]}
+must_accept("file-offer.schema.json", large_offer)
+must_reject("file-offer.schema.json", {**large_offer, "items": [{**item, "bytes": (5 << 30) + 1}]})
+offer_limit_details = {"bytes": 700 << 20, "limit_bytes": 512 << 20, "largest_file_bytes": 400 << 20, "files": 2,
+                       "storage": {"used_bytes": 19 << 30, "limit_bytes": 20 << 30, "free_bytes": 1 << 30}}
+for code in ("file_offer_too_large", "file_offer_storage_full"):
+    problem = {"code": code, "message": "Offer refused; nothing was copied.", "retryable": False,
+               "correlation_id": "req_00000000", "details": offer_limit_details}
+    must_accept("error.schema.json", {"schema_version": 1, "error": problem})
+    must_accept("error.schema.json", {"schema_version": 1, "error": {**problem, "details": {**offer_limit_details, "storage": None}}})
+    must_reject("error.schema.json", {"schema_version": 1, "error": {k: v for k, v in problem.items() if k != "details"}})
+    must_reject("error.schema.json", {"schema_version": 1, "error": {**problem, "details": {**offer_limit_details, "storage": {"free_bytes": 42}}}})
 notice_offer = json.loads((BASE / "examples" / "notice-file-offer.json").read_text())
 must_reject("notice.schema.json", {**notice_offer, "notice": {**notice_offer["notice"], "view": json.loads((BASE / "examples" / "views.json").read_text())["views"][0]}})
 

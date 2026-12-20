@@ -8,6 +8,30 @@
     {"$ref": "#/$defs/manifest"}
   ],
   "$defs": {
+    "frozenBytes": {
+      "description": "The catalog maximum bounds the stored offer, not the current site limit for new offers.",
+      "type": "integer", "minimum": 0, "maximum": 5368709120
+    },
+    "limitDetails": {
+      "description": "File offer refusal facts. Storage describes the person's native hard quota, or is null if it is unavailable. The observed free bytes are not a reservation.",
+      "type": "object", "additionalProperties": false,
+      "required": ["bytes", "limit_bytes", "largest_file_bytes", "files", "storage"],
+      "properties": {
+        "bytes": {"type": "integer", "minimum": 0},
+        "limit_bytes": {"enum": [536870912, 1073741824, 2147483648, 5368709120]},
+        "largest_file_bytes": {"type": "integer", "minimum": 0},
+        "files": {"type": "integer", "minimum": 1, "maximum": 200},
+        "storage": {
+          "type": ["object", "null"], "additionalProperties": false,
+          "required": ["used_bytes", "limit_bytes", "free_bytes"],
+          "properties": {
+            "used_bytes": {"type": "integer", "minimum": 0},
+            "limit_bytes": {"type": "integer", "minimum": 1},
+            "free_bytes": {"type": "integer", "minimum": 0}
+          }
+        }
+      }
+    },
     "path": {
       "description": "A path inside the offer: relative, clean, no hidden components.",
       "type": "string",
@@ -25,7 +49,7 @@
         "title": {"type": "string", "minLength": 1, "maxLength": 200},
         "folder": {"type": "string", "minLength": 1, "maxLength": 255, "pattern": "^(?!\\.)[^/\\\\\\u0000-\\u001f\\u007f]+$"},
         "files": {"type": "integer", "minimum": 1, "maximum": 200},
-        "bytes": {"type": "integer", "minimum": 0, "maximum": 536870912},
+        "bytes": {"$ref": "#/$defs/frozenBytes"},
         "created_at": {"$ref": "common.schema.json#/$defs/timestamp"},
         "conversation_id": {"$ref": "common.schema.json#/$defs/agentId"}
       }
@@ -37,7 +61,7 @@
       "required": ["path", "bytes", "kind"],
       "properties": {
         "path": {"$ref": "#/$defs/path"},
-        "bytes": {"type": "integer", "minimum": 0, "maximum": 536870912},
+        "bytes": {"$ref": "#/$defs/frozenBytes"},
         "kind": {"enum": ["image", "svg", "video", "audio", "markdown", "pdf", "docx", "xlsx", "pptx", "csv", "code", "text", "zip", "file"]},
         "width": {"type": "integer", "minimum": 1},
         "height": {"type": "integer", "minimum": 1},

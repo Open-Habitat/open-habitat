@@ -6,6 +6,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,9 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/storagequota"
 )
 
 type fileOfferReply struct {
@@ -24,13 +28,16 @@ type fileOfferReply struct {
 	SkippedHidden int              `json:"skipped_hidden"`
 	Plan          struct {
 		Names []string `json:"names"`
+		Bytes int64    `json:"bytes"`
 	} `json:"plan"`
 	// OfferCard is the reply's offer object read for the fields view offer
 	// has there too; Notice is their deprecated alias.
 	OfferCard offerCard `json:"-"`
 	Notice    offerCard `json:"notice"`
 	Error     struct {
-		Code string `json:"code"`
+		Code    string                `json:"code"`
+		Message string                `json:"message"`
+		Details fileOfferLimitDetails `json:"details"`
 	} `json:"error"`
 }
 
@@ -103,7 +110,113 @@ func fileOfferFixture(t *testing.T) viewFx {
 		}
 	}
 	c, q, _ := viewConversation(t, root, ws)
+	c.fileOfferRules = func() (siterules.Snapshot, error) {
+		facts, err := siterules.Resolve(siterules.EmptyDeclarations(), siterules.EmptyBrowser())
+		return siterules.Snapshot{Revision: 1, Entries: facts}, err
+	}
+	c.fileOfferQuota = func() (storagequota.Quota, error) { return storagequota.Quota{Limit: 20 << 30}, nil }
 	return viewFx{root: root, cfg: c.cfg, c: c, ws: workspaceIDNamed(t, c.cfg, "project"), q: q}
+}
+
+func TestFileOfferLimitAndQuotaPreflight(t *testing.T) {
+	h := fileOfferFixture(t)
+	limit := int64(512 << 20)
+	h.c.fileOfferRules = func() (siterules.Snapshot, error) {
+		entries := []siterules.Entry{{Key: siterules.Key{For: siterules.Everyone, ID: siterules.FileOfferMaxBytes}, Value: json.RawMessage(strconv.FormatInt(limit, 10))}}
+		facts, err := siterules.Resolve(siterules.Declarations{Version: 1, Entries: entries}, siterules.EmptyBrowser())
+		return siterules.Snapshot{Revision: 1, Entries: facts}, err
+	}
+	quota := storagequota.Quota{Usage: 300 << 20, Limit: 900 << 20}
+	h.c.fileOfferQuota = func() (storagequota.Quota, error) { return quota, nil }
+	ws := filepath.Join(h.root, "src", "project")
+	if err := os.Mkdir(filepath.Join(ws, "videos"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, size := range map[string]int64{"videos/a.mp4": 400 << 20, "videos/b.mp4": 300 << 20, "c.mp4": 513 << 20} {
+		p := filepath.Join(ws, name)
+		if err := os.WriteFile(p, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Truncate(p, size); err != nil { // sparse: only the size is needed for preflight
+			t.Fatal(err)
+		}
+	}
+	body := map[string]any{"idempotency_key": "00000000-0000-4000-8000-000000000033", "workspace_id": h.ws, "paths": []string{"videos"}}
+	check := func(status int, code, message string, total, largest int64, files int, free uint64) {
+		t.Helper()
+		got, reply := offerFiles(t, h.c, h.q, body)
+		d := reply.Error.Details
+		if got != status || reply.Error.Code != code || !strings.Contains(reply.Error.Message, message) || !strings.Contains(reply.Error.Message, "Nothing was copied") ||
+			d.Bytes != total || d.Limit != limit || d.Largest != largest || d.Files != files || d.Storage == nil || *d.Storage != (fileOfferStorage{quota.Usage, quota.Limit, free}) {
+			t.Fatalf("refusal: %d %+v (storage %+v)", got, reply.Error, d.Storage)
+		}
+		if _, err := openFileOffers(h.root); !os.IsNotExist(err) {
+			t.Fatalf("refused offer created a store: %v", err)
+		}
+	}
+	// The size refusal wins even when there is also insufficient quota.
+	check(413, "file_offer_too_large", "each file fits", 700<<20, 400<<20, 2, 600<<20)
+	body["paths"] = []string{"c.mp4"}
+	check(413, "file_offer_too_large", "at least one file", 513<<20, 513<<20, 1, 600<<20)
+	body["paths"] = []string{"videos"}
+	limit = 1 << 30 // A new effective value is used without restarting the daemon.
+	check(507, "file_offer_storage_full", "storage quota", 700<<20, 400<<20, 2, 600<<20)
+	quota.Usage = quota.Limit + 1
+	check(507, "file_offer_storage_full", "storage quota", 700<<20, 400<<20, 2, 0)
+	quota.Usage = 200 << 20 // An exact fit is accepted by the advisory preflight.
+	body["dry_run"] = true
+	if code, got := offerFiles(t, h.c, h.q, body); code != 200 || !got.DryRun || got.Plan.Bytes != 700<<20 {
+		t.Fatalf("raised limit dry run: %d %+v", code, got)
+	}
+	// Missing rules fail closed on new offers, including previews.
+	h.c.fileOfferRules = func() (siterules.Snapshot, error) { return siterules.Snapshot{}, siterules.ErrUnavailable }
+	if code, got := offerFiles(t, h.c, h.q, body); code != 503 || got.Error.Code != "site_rules_unavailable" {
+		t.Fatalf("missing rules: %d %+v", code, got)
+	}
+}
+
+func TestLargeFrozenOfferSurvivesLoweredLimit(t *testing.T) {
+	h := fileOfferFixture(t) // Effective limit is the default 512 MiB.
+	const id = "fabcdefghijklmnopqrstuvwxyz"
+	const key = "00000000-0000-4000-8000-000000000034"
+	const size = int64(5 << 30)
+	manifest := fileOfferManifest{
+		SchemaVersion: 1, WorkspaceID: h.ws, IdempotencyKey: key, Paths: []string{"clip.mp4"},
+		fileOfferSummary: fileOfferSummary{ID: id, Title: "clip.mp4", Files: 1, Bytes: size, CreatedAt: "2026-01-02T03:04:05Z", ConversationID: strings.TrimPrefix(h.q, "id=")},
+		Items:            []fileOfferItem{{Path: "clip.mp4", Kind: "video", Bytes: size}},
+	}
+	store := filepath.Join(append([]string{h.root}, fileOffersDirParts...)...)
+	if err := os.MkdirAll(filepath.Join(store, id, "files"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(store, id, "files", "clip.mp4")
+	if err := os.WriteFile(file, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(file, size); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(manifest)
+	if err := os.WriteFile(filepath.Join(store, id, "manifest.json"), b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	h.c.fileOfferRules = func() (siterules.Snapshot, error) {
+		t.Fatal("existing offers do not consult the site limit")
+		return siterules.Snapshot{}, nil
+	}
+	if code, got := offerFiles(t, h.c, h.q, map[string]any{"idempotency_key": key, "workspace_id": h.ws, "paths": manifest.Paths, "dry_run": true}); code != 200 || got.Plan.Bytes != size {
+		t.Fatalf("existing offer: %d %+v", code, got)
+	}
+	r := httptest.NewRequest("HEAD", "http://unix"+FileOffersPath+"/"+id+"/download/clip.mp4", nil)
+	r.Header.Set("Range", fmt.Sprintf("bytes=%d-", size-1))
+	w := httptest.NewRecorder()
+	FileOffersHandler(h.cfg, func(*http.Request) bool { return true }).ServeHTTP(w, r)
+	if w.Code != 206 || w.Body.Len() != 0 || w.Header().Get("Content-Length") != "1" || w.Header().Get("Content-Range") != fmt.Sprintf("bytes %d-%d/%d", size-1, size-1, size) {
+		t.Fatalf("large range: %d %v (%d bytes)", w.Code, w.Header(), w.Body.Len())
+	}
+	if err := removeFileOffer(h.root, id); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestFileOfferFreezesOnlyWhatItNames(t *testing.T) {

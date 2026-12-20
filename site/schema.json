@@ -448,7 +448,7 @@
         "version": { "const": 1 },
         "entries": {
           "type": "array",
-          "maxItems": 3,
+          "maxItems": 4,
           "uniqueItems": true,
           "items": {
             "type": "object",
@@ -462,7 +462,8 @@
             "oneOf": [
               { "properties": { "id": { "const": "scheduled_runs" }, "value": { "type": "integer", "minimum": 0, "maximum": 100 } } },
               { "properties": { "id": { "const": "editor.extensions" }, "value": { "enum": ["gallery", "builtin"] } } },
-              { "properties": { "id": { "const": "public_links" }, "value": { "type": "integer", "minimum": 0, "maximum": 365 } } }
+              { "properties": { "id": { "const": "public_links" }, "value": { "type": "integer", "minimum": 0, "maximum": 365 } } },
+              { "properties": { "id": { "const": "file_offers.max_bytes" }, "value": { "type": "integer", "enum": [536870912, 1073741824, 2147483648, 5368709120] } } }
             ]
           }
         }

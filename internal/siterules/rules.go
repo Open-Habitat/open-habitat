@@ -26,9 +26,15 @@ const (
 type ID string
 
 const (
-	ScheduledRuns    ID = "scheduled_runs"
-	EditorExtensions ID = "editor.extensions"
-	PublicLinks      ID = "public_links"
+	ScheduledRuns     ID = "scheduled_runs"
+	EditorExtensions  ID = "editor.extensions"
+	PublicLinks       ID = "public_links"
+	FileOfferMaxBytes ID = "file_offers.max_bytes"
+)
+
+const (
+	DefaultFileOfferBytes int64 = 512 << 20
+	MaxFileOfferBytes     int64 = 5 << 30
 )
 
 type ExtensionMode string
@@ -48,6 +54,9 @@ type spec struct {
 // browser writer must separately wait for live consumer enforcement.
 var catalog = []spec{
 	{EditorExtensions, `"gallery"`, parseValue(func(v ExtensionMode) bool { return v == Gallery || v == Builtin })},
+	{FileOfferMaxBytes, fmt.Sprint(DefaultFileOfferBytes), parseValue(func(v int64) bool {
+		return v == DefaultFileOfferBytes || v == 1<<30 || v == 2<<30 || v == MaxFileOfferBytes
+	})},
 	{PublicLinks, `0`, parseValue(func(v int) bool { return v >= 0 && v <= 365 })},
 	{ScheduledRuns, `20`, parseValue(func(v int) bool { return v >= 0 && v <= 100 })},
 }
@@ -237,14 +246,31 @@ func (b *Browser) UnmarshalJSON(data []byte) error {
 }
 
 func ParseSnapshot(b []byte) (Snapshot, error) {
+	return parseSnapshot(b, false)
+}
+
+// ParsePreFileOfferSnapshot is for host apply's one-time catalog migration,
+// never a runtime fallback. The old snapshot cannot attest to an offer limit.
+func ParsePreFileOfferSnapshot(b []byte) (Snapshot, error) {
+	return parseSnapshot(b, true)
+}
+
+func parseSnapshot(b []byte, preFileOffer bool) (Snapshot, error) {
 	var s Snapshot
 	if err := decodeSection(b, &s, []string{"version", "revision", "entries"}, "for", "id", "value", "source"); err != nil {
 		return Snapshot{}, err
 	}
-	if s.Revision == 0 || len(s.Entries) != len(catalog) {
+	want := len(catalog)
+	if preFileOffer {
+		want = 3 // Only the original v1 catalog can take this migration path.
+	}
+	if s.Revision == 0 || len(s.Entries) != want {
 		return Snapshot{}, ErrInvalid
 	}
 	if err := validateEntries(s.Entries, func(f *Fact) (*Entry, bool) {
+		if preFileOffer && f.ID != EditorExtensions && f.ID != PublicLinks && f.ID != ScheduledRuns {
+			return &f.Entry, false
+		}
 		return &f.Entry, f.Source == Declared || f.Source == FromBrowser || f.Source == Default
 	}); err != nil {
 		return Snapshot{}, err
@@ -262,6 +288,20 @@ func ParseSnapshot(b []byte) (Snapshot, error) {
 		}
 	}
 	return s, nil
+}
+
+// FileOfferLimit reads the enforced value from a complete, validated snapshot.
+func (s Snapshot) FileOfferLimit() (int64, error) {
+	for _, f := range s.Entries {
+		if f.ID == FileOfferMaxBytes {
+			var limit int64
+			if json.Unmarshal(f.Value, &limit) == nil && limit > 0 {
+				return limit, nil
+			}
+			break
+		}
+	}
+	return 0, ErrUnavailable
 }
 
 func Resolve(d Declarations, b Browser) ([]Fact, error) {

@@ -220,6 +220,10 @@ func exchangeAgentPayload(method, path string, input []byte, binary bool) (json.
 	if err != nil || int64(len(body)) > maxReply || !json.Valid(body) {
 		return nil, system("invalid_agent_response", "daemon response is invalid or too large")
 	}
+	return agentJSONReply(method, path, res.StatusCode, res.Header.Get("Retry-After"), body)
+}
+
+func agentJSONReply(method, path string, status int, retryAfter string, body []byte) (json.RawMessage, error) {
 	var wire struct {
 		Version int `json:"schema_version"`
 		Error   struct {
@@ -231,16 +235,18 @@ func exchangeAgentPayload(method, path string, input []byte, binary bool) (json.
 	if json.Unmarshal(body, &wire) != nil || wire.Version != 1 {
 		return nil, system("invalid_agent_response", "unsupported daemon schema")
 	}
-	if res.StatusCode != 200 {
-		if path == slackread.AgentPath && res.StatusCode == 429 {
-			seconds, _ := strconv.Atoi(res.Header.Get("Retry-After"))
+	if status != 200 {
+		if path == slackread.AgentPath && status == 429 {
+			seconds, _ := strconv.Atoi(retryAfter)
 			details, _ := json.Marshal(map[string]int{"retry_after_seconds": max(0, seconds)})
 			return nil, &cliError{code: "slack_rate_limited", message: "Slack limited reads; wait and tell the person, do not poll", details: details, exit: 1}
 		}
-		if route, _, _ := strings.Cut(path, "?"); scheduleAgentPath(route) && wire.Error.Code == daemon.ScheduleModelInteractiveOnly && wire.Error.Message != "" {
+		route, _, _ := strings.Cut(path, "?")
+		if scheduleAgentPath(route) && wire.Error.Code == daemon.ScheduleModelInteractiveOnly && wire.Error.Message != "" ||
+			method == "POST" && route == daemon.AgentFileOffersPath && wire.Error.Message != "" && fileOfferRefusal(wire.Error.Code) {
 			return nil, &cliError{code: wire.Error.Code, message: wire.Error.Message, details: wire.Error.Details, exit: 1}
 		}
-		if route, _, _ := strings.Cut(path, "?"); route == daemon.AgentHandoffPath && (wire.Error.Code == "handoff_stale" || wire.Error.Code == "handoff_already_offered") {
+		if route == daemon.AgentHandoffPath && (wire.Error.Code == "handoff_stale" || wire.Error.Code == "handoff_already_offered") {
 			var details struct {
 				Reason string `json:"reason"`
 				Title  string `json:"title"`
@@ -253,7 +259,7 @@ func exchangeAgentPayload(method, path string, input []byte, binary bool) (json.
 				return nil, &cliError{code: wire.Error.Code, message: message + "; inspect with agent handoff show --current --json", details: wire.Error.Details, exit: 1}
 			}
 		}
-		return nil, agentResponseError(method, path, res.StatusCode, wire.Error.Code)
+		return nil, agentResponseError(method, path, status, wire.Error.Code)
 	}
 	return json.RawMessage(body), nil
 }
@@ -268,7 +274,7 @@ func agentRequestTimeout(path string) time.Duration {
 		timeout = 22 * time.Second
 	}
 	if path == daemon.AgentFileOffersPath {
-		timeout = 4*time.Minute + 10*time.Second // Freezing up to 512 MiB of files.
+		timeout = daemon.MaxFileOfferDuration + 10*time.Second
 	}
 	if path == daemon.AgentCredentialsPath || strings.HasPrefix(path, daemon.AgentCredentialsPath+"/") {
 		timeout = 16 * time.Second
@@ -307,6 +313,10 @@ func agentRequestTimeout(path string) time.Duration {
 		timeout = 4 * time.Minute
 	}
 	return timeout
+}
+
+func fileOfferRefusal(code string) bool {
+	return code == "file_offer_too_large" || code == "file_offer_storage_full" || code == "site_rules_unavailable"
 }
 
 func scheduleAgentPath(path string) bool {

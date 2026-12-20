@@ -347,7 +347,7 @@ func commandHelp(args []string) (any, error) {
 				flag["description"] = "Own conversation workspace ws_ ID the offer belongs to; defaults to the launch context's workspace with --current"
 			}
 			if f == "--source" && key == "agent file offer" {
-				flag["description"] = "Absolute path, or path relative to the current working directory as in any shell command, readable as the person; file or directory, repeatable up to 20; a file keeps its name, a directory its folders (one directory alone is the package); symlinks and special files refuse the offer, hidden entries in a directory are skipped; at most 200 files and 512 MiB"
+				flag["description"] = "Absolute path, or path relative to the current working directory as in any shell command, readable as the person; file or directory, repeatable up to 20; a file keeps its name, a directory its folders (one directory alone is the package); symlinks and special files refuse the offer, hidden entries in a directory are skipped; at most 200 files and the site's per-offer byte limit (512 MiB by default)"
 			}
 			if f == "--title" && (key == "agent conversation create" || key == "agent conversation update") {
 				flag["description"] = "Explicit title, 1–160 UTF-8 bytes without control characters or surrounding whitespace; the agent cannot override it with title set. On update, use instead of archive options"
