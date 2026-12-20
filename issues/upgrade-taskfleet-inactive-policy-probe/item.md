@@ -2,13 +2,15 @@
 created: 2026-12-20
 updated: 2026-12-20
 type: bug
-status: untriaged
-priority: normal
+status: open
+priority: high
 provenance: other
 provenance_detail: live acceptance on a disposable installed lab
 source_ref: taskfleet:01ma9m6431thx34z8604e197a3/live-defect:taskfleet-inactive-policy-probe
 originating_run: 01ma9m6431thx34z8604e197a3
 originating_run_kind: spinoff
+lane: upgrade-taskfleet-inactive-policy-probe
+preparation: ready
 ---
 
 # Host upgrade rejects the bundled Taskfleet probe’s inactive policy
