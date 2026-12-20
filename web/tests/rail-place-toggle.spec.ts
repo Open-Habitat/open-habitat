@@ -25,6 +25,9 @@ async function openWorkspace(page: Page) {
     .getByRole("navigation")
     .getByTestId("workspace-ordinary-dir")
     .click();
+  // In the phone case, a pending workspace transition would close the drawer
+  // just after the test opens it. Start these visits from the mounted page.
+  await expect(page.getByTestId("workspace-path")).toBeVisible();
 }
 
 test("places toggle and switch over the same conversation, including Back and Forward", async ({
