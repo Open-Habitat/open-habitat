@@ -431,6 +431,7 @@ export function ViewSplit({
         <section
           ref={editorHost}
           className="ah-editor-pane"
+          data-testid="editor-pane"
           aria-label={txt.editor}
           tabIndex={-1}
           hidden={!editorActive}

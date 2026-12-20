@@ -9,6 +9,12 @@ function reply(status: number, body: unknown) {
   });
 }
 
+const headerActions = {
+  collapsed: false,
+  onToggleCollapsed: () => {},
+  onClose: () => {},
+};
+
 describe("FileViewer", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -29,7 +35,7 @@ describe("FileViewer", () => {
     render(
       <FileViewer
         fileRef={{ path: "/srv/shared/notes.txt", line: 2, end: 3, home: true }}
-        onClose={() => {}}
+        headerActions={headerActions}
       />,
     );
     const text = await screen.findByTestId("file-viewer-text");
@@ -65,7 +71,7 @@ describe("FileViewer", () => {
       const { unmount } = render(
         <FileViewer
           fileRef={{ path: "~/private/a.md", home: true }}
-          onClose={() => {}}
+          headerActions={headerActions}
         />,
       );
       const shown = await screen.findByTestId("file-viewer-problem");
@@ -90,7 +96,7 @@ describe("FileViewer", () => {
     render(
       <FileViewer
         fileRef={{ path: "/etc/app.conf", home: true }}
-        onClose={() => {}}
+        headerActions={headerActions}
       />,
     );
     await waitFor(() =>

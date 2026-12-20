@@ -105,6 +105,7 @@ function WorkspaceEditorInner({
   onLeaveSaved?: (save: LeaveSave) => void;
 }) {
   const slot = useEditorSlot();
+  const scope = slot?.scope;
   const active = !!slot?.active;
   const expanded = !!slot?.expanded;
   const showSlot = slot?.show;
@@ -148,6 +149,7 @@ function WorkspaceEditorInner({
     csrf ? offered.get(csrf) : undefined,
   );
   const [open, setOpen] = useState(false);
+  const [viewing, setViewing] = useState<{ ref: FileRef; text: string }>();
   const [phase, setPhase] = useState<Phase>("idle");
   const [frame, setFrame] = useState<{
     origin: string;
@@ -243,11 +245,12 @@ function WorkspaceEditorInner({
     !!(browser ? browserWorkspace : workspaceId) &&
     !!csrf &&
     (browser || state === "stopped" || state === "running");
+  const present = !!viewing || (available && open);
 
   useLayoutEffect(() => {
-    setPresent?.(available && open);
+    setPresent?.(present);
     return () => setPresent?.(false);
-  }, [setPresent, available, open]);
+  }, [setPresent, present]);
 
   // Whether the editor is offered at all; a read starts nothing.
   useEffect(() => {
@@ -376,18 +379,21 @@ function WorkspaceEditorInner({
       mounted.current = false;
       startAttempt.current++;
       openGeneration.current++;
-      closeSlot?.();
     };
-  }, [closeSlot]);
+  }, []);
 
   const focusEditor = useCallback(() => {
+    if (viewing) {
+      slotHost?.focus({ preventScroll: true });
+      return;
+    }
     if (browser) {
       browserDocument.current?.focus();
       return;
     }
     iframe.current?.focus();
     post({ type: "focus" });
-  }, [post, browser]);
+  }, [post, browser, viewing, slotHost]);
 
   // The first open mints the hand-off, which also names the editor origin;
   // the frame page asks for it when it has no editor session.
@@ -420,6 +426,7 @@ function WorkspaceEditorInner({
   const close = useCallback(() => {
     openGeneration.current++;
     startAttempt.current++;
+    setViewing(undefined);
     setLinked(undefined);
     setVsFolder(undefined);
     if (latest.current.browser) setBrowserWorkspace(latest.current.workspaceId);
@@ -443,6 +450,11 @@ function WorkspaceEditorInner({
     }
     setOpen(true);
   }, [open, preference, engine]);
+  const requested = slot?.requested;
+  useLayoutEffect(() => {
+    // Restoring visibility reuses a retained editor, or mounts it on reload.
+    if (requested && available && !open && !viewing) mountEditor();
+  }, [requested, available, open, viewing, mountEditor]);
   const show = useCallback(
     (next: boolean) => {
       if (!next) {
@@ -456,14 +468,16 @@ function WorkspaceEditorInner({
         return;
       }
       const ready = showSlot?.(() => mounted.current);
-      if (ready === true) mountEditor();
-      else
+      if (ready === true) {
+        if (!viewing) mountEditor();
+      } else
         void ready?.then((ok) => {
-          if (ok && mounted.current) mountEditor();
-          else keyboardOpen.current = false;
+          if (ok && mounted.current) {
+            if (!viewing) mountEditor();
+          } else keyboardOpen.current = false;
         });
     },
-    [mountEditor, close, showSlot],
+    [mountEditor, close, showSlot, viewing],
   );
 
   // A workspace change while the editor is open opens that workspace.
@@ -476,8 +490,9 @@ function WorkspaceEditorInner({
   useEffect(() => {
     // Polku reads the workspace directly. A cold folder link does not need
     // to start VS Code until the person picks a file.
-    if (active && open && !frame && phase === "idle" && !vsFolder) void start();
-  }, [active, open, frame, phase, start, vsFolder]);
+    if (active && open && !viewing && !frame && phase === "idle" && !vsFolder)
+      void start();
+  }, [active, open, viewing, frame, phase, start, vsFolder]);
 
   const deliver = useCallback(
     async (ref: FileRef, workspace: string) => {
@@ -521,38 +536,33 @@ function WorkspaceEditorInner({
   );
 
   const [opened, setOpened] = useState<string>();
-  // A linked file in none of the person's workspaces, shown read-only.
-  const [viewing, setViewing] = useState<FileRef>();
+  // The read-only file belongs to this conversation's link, not the editor's
+  // workspace document. Don't carry it to the next conversation.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scope is the navigation trigger.
+  useLayoutEffect(() => {
+    openGeneration.current++;
+    setViewing(undefined);
+  }, [scope]);
   const openFile = useCallback(
     (link: FileRef, text: string): void => {
       if (!workspaceId) return;
-      // Without an editor (none offered, or VS Code not running here) a
-      // home or absolute link still shows read-only; only the editor's own
-      // links wait for it.
-      if (!available) {
-        if (link.home && !preferenceBusy) {
-          setViewing(link);
-          setOpened(text);
-        }
-        return;
-      }
+      const placed = link.home
+        ? placeFileRef(link, workspaces ?? [], home)
+        : null;
+      // Rooted links still work without an editing engine. In either case
+      // the daemon reads them through the viewer, without starting an editor.
+      const readOnly = link.home && (!placed || !available);
+      if (!readOnly && !available) return;
       const request = ++openGeneration.current;
-      let ref = link;
-      let target = workspaceId;
-      if (link.home) {
-        const placed = placeFileRef(link, workspaces ?? [], home);
-        // In none of the person's workspaces: no editor starts for it; the
-        // daemon shows it read-only if the person may read it.
-        if (!placed) {
-          setViewing(link);
-          setOpened(text);
-          return;
-        }
-        ref = placed.ref;
-        target = placed.workspace;
-      }
+      const ref = placed?.ref ?? link;
+      const target = placed?.workspace ?? workspaceId;
       const accept = () => {
         if (request !== openGeneration.current) return;
+        if (readOnly) {
+          setViewing({ ref: link, text });
+          return;
+        }
+        setViewing(undefined);
         const away = target === workspaceId ? undefined : target;
         const selected = open
           ? engine
@@ -651,7 +661,6 @@ function WorkspaceEditorInner({
       preference,
       engine,
       available,
-      preferenceBusy,
     ],
   );
   const links = useMemo(
@@ -659,7 +668,7 @@ function WorkspaceEditorInner({
       workspaceId && csrf
         ? {
             open: openFile,
-            opened: active || viewing ? opened : undefined,
+            opened: active ? (viewing?.text ?? opened) : undefined,
             workspace: workspaceId,
             home,
             editor: available,
@@ -738,7 +747,7 @@ function WorkspaceEditorInner({
   // "toggle" instead, since a frame keeps its keys. Like the message listener,
   // this must describe the committed layout before another input can arrive.
   useLayoutEffect(() => {
-    if (!available) return;
+    if (!available && !viewing) return;
     const key = (event: KeyboardEvent) => {
       if (!isEditorKey(event)) return;
       event.preventDefault();
@@ -754,26 +763,35 @@ function WorkspaceEditorInner({
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [available, active, expanded, show, focusEditor, showConversation]);
+  }, [
+    available,
+    viewing,
+    active,
+    expanded,
+    show,
+    focusEditor,
+    showConversation,
+  ]);
   useLayoutEffect(() => {
-    if (!active || !open || !keyboardOpen.current) return;
+    if (!active || !present || !keyboardOpen.current) return;
     keyboardOpen.current = false;
     slotHost?.focus({ preventScroll: true });
-  }, [active, open, slotHost]);
+  }, [active, present, slotHost]);
 
   const controls = useMemo<EditorControls | null>(
     () =>
-      available && reportActivity
+      (available || viewing) && reportActivity
         ? {
             open: active,
             toggleOpen: () => show(!active),
             reportActivity,
           }
         : null,
-    [available, active, show, reportActivity],
+    [available, viewing, active, show, reportActivity],
   );
 
-  const editorShown = active && open && available;
+  const editorShown = active && present;
+  const documentShown = editorShown && !viewing;
   // The app rail narrows to its compact strip beside an open editor, so the
   // account menu and navigation stay where they always are.
   useEffect(() => {
@@ -831,7 +849,7 @@ function WorkspaceEditorInner({
                 workspace={vsWorkspace}
                 lastOpened
                 csrf={csrf}
-                active={editorShown}
+                active={documentShown}
                 path={
                   currentVsPath?.workspace === vsWorkspace
                     ? currentVsPath.path
@@ -890,7 +908,7 @@ function WorkspaceEditorInner({
               key={browserWorkspace}
               engine="codemirror6"
               toolbarActions={<EditorHeaderActions {...headerActions} />}
-              navigationActive={editorShown}
+              navigationActive={documentShown}
               workspace={browserWorkspace}
               csrf={csrf}
               ref={attachBrowser}
@@ -974,15 +992,34 @@ function WorkspaceEditorInner({
         <FileLinkContext.Provider value={links}>
           <FileLinkHome.Provider value={links ? home : undefined}>
             {children}
-            {slot?.host && createPortal(editor, slot.host)}
-            {viewing ? (
-              <Suspense fallback={null}>
-                <FileViewer
-                  fileRef={viewing}
-                  onClose={() => setViewing(undefined)}
-                />
-              </Suspense>
-            ) : null}
+            {slotHost &&
+              createPortal(
+                <>
+                  {/* Keep CodeMirror and the VS Code iframe mounted while reading. */}
+                  <div className="ah-editor-document-layer" hidden={!!viewing}>
+                    {editor}
+                  </div>
+                  {viewing && (
+                    <Suspense
+                      fallback={<p role="status">{txt.loadingViewer}</p>}
+                    >
+                      <FileViewer
+                        fileRef={viewing.ref}
+                        headerActions={headerActions}
+                        onBack={
+                          open
+                            ? () => {
+                                setViewing(undefined);
+                                slotHost.focus({ preventScroll: true });
+                              }
+                            : undefined
+                        }
+                      />
+                    </Suspense>
+                  )}
+                </>,
+                slotHost,
+              )}
           </FileLinkHome.Provider>
         </FileLinkContext.Provider>
       </EditorChannelContext.Provider>

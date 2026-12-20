@@ -1,17 +1,25 @@
-/* The read-only viewer of a linked file outside the workspaces. It shares
-   the attachment preview's frame; the text scrolls inside it so the path
-   and the close button stay in view. */
-.ah-modal.ah-file-viewer {
-  height: calc(100dvh - 2 * var(--ah-s5));
-  overflow: hidden;
-}
-.ah-file-viewer > .ah-dialog {
-  box-sizing: border-box;
-  height: 100%;
+/* Keep the path and pane controls visible while the file scrolls. */
+.ah-file-viewer,
+.ah-file-viewer-body {
+  display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
 }
-.ah-file-viewer-where {
-  flex: none;
+.ah-file-viewer .ah-editor-header > :is(h1, h2) {
+  flex: 1;
+  font-family: var(--ah-mono);
+  overflow-wrap: anywhere;
+}
+.ah-file-viewer-body {
+  gap: var(--ah-s2);
+  padding: var(--ah-s3);
+}
+.ah-file-viewer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2);
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
 }
@@ -47,6 +55,6 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
-.ah-file-viewer > .ah-dialog > .ah-attachment-preview-note {
+.ah-file-viewer-body > .ah-attachment-preview-note {
   align-self: start;
 }

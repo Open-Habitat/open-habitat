@@ -10,6 +10,9 @@
 .ah-editor-pane[hidden] {
   display: none;
 }
+.ah-editor-document-layer:not([hidden]) {
+  display: contents;
+}
 .ah-editor-pane iframe {
   display: block;
   width: 100%;

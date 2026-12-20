@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
@@ -91,6 +91,85 @@ async function conversationWithFileLink(
     page.getByRole("link").and(page.locator('a[href="#cmd%2Fmain.go%3A3-4"]')),
   ).toBeVisible({
     timeout: 20_000,
+  });
+}
+
+for (const phone of [false, true]) {
+  test(`@file-view a read-only link uses the editor pane on ${phone ? "phone" : "desktop with VS Code"}`, async ({
+    page,
+  }) => {
+    if (phone) await page.setViewportSize({ width: 390, height: 844 });
+    const path = "~/attachments/note.txt";
+    await conversationWithFileLink(
+      page,
+      `Katso tiedosto \`${path}:2\`.`,
+      phone,
+    );
+    const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+    const workspace = snapshot.workspaces.find(
+      (w: { name: string }) => w.name === "git-project",
+    );
+    const attachments = join(dirname(dirname(workspace.path)), "attachments");
+    await mkdir(attachments, { recursive: true });
+    await writeFile(join(attachments, "note.txt"), "first\nlinked line\n");
+
+    const link = page
+      .getByTestId("agent-turn")
+      .getByRole("link")
+      .and(page.locator(`a[href="#${encodeURIComponent(`${path}:2`)}"]`));
+    const viewer = page.getByTestId("editor-pane").getByTestId("file-viewer");
+    const editor = page.getByTestId(
+      phone ? "editor-document" : "workspace-editor",
+    );
+    const back = viewer.getByTestId("file-viewer-back");
+    const composer = page.getByTestId("message-input");
+    await link.click();
+    await expect(viewer.locator("[data-marked]")).toHaveText("linked line");
+    await expect(viewer.locator("[data-marked]")).toHaveAttribute(
+      "data-line",
+      "2",
+    );
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(editor).toHaveCount(0);
+    await expect(back).toHaveCount(0);
+    if (phone) {
+      await expect(composer).toBeHidden();
+    } else {
+      await expect(composer).toBeVisible();
+    }
+    await viewer.getByTestId("close-editor").click();
+    await expect(composer).toBeVisible();
+    await expect(viewer).toBeHidden();
+
+    if (phone) return;
+    const workspaceLink = page.locator('a[href="#cmd%2Fmain.go%3A3-4"]');
+    await workspaceLink.click();
+    await expect(editorFile(page)).toHaveAttribute("data-path", "cmd/main.go", {
+      timeout: 30000,
+    });
+    const frame = editorFrame(page);
+    const stub = !process.env.BROWSER_HOST_CODE_SERVER;
+    if (stub) {
+      await expect(frame.locator("main")).toContainText("main.go:3-4");
+      await frame.getByRole("textbox").fill("unsaved editor text");
+    }
+    await link.click();
+    await expect(viewer).toBeVisible();
+    await expect(editor).toBeHidden();
+    await expect(editor).toHaveCount(1);
+    const audit = await new AxeBuilder({ page })
+      .include('[data-testid="file-viewer"]')
+      .analyze();
+    expect(audit.violations).toEqual([]);
+    await back.click();
+    await expect(viewer).toBeHidden();
+    await expect(editor).toBeVisible();
+    if (stub) {
+      await expect(frame.locator("main")).toContainText("main.go:3-4");
+      await expect(frame.getByRole("textbox")).toHaveValue(
+        "unsaved editor text",
+      );
+    }
   });
 }
 

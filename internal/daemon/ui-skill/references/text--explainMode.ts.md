@@ -2030,8 +2030,13 @@ const fi = {
     },
     D15: {
       name: "Vain luku",
-      lead: "Näyttää työtilojen ulkopuolelle vievän linkin: tiedoston tai kansion sisältöluettelon.",
+      lead: "Näyttää linkitetyn tiedoston tai kansion editoripaneelissa.",
       know: "Kansion luettelo näyttää vain tämän tason. Tässä näkymässä ei voi muokata tiedostoja.",
+    },
+    D17: {
+      name: "Takaisin editoriin",
+      lead: "Palaa editoriin siihen, mihin jäit.",
+      try: "Palaa editoriin",
     },
     D08: {
       name: "Ei tiedostoa auki",
@@ -4973,8 +4978,13 @@ export const explainModeText = catalog(
       },
       D15: {
         name: "Read only",
-        lead: "Shows a linked file or folder outside your workspaces.",
+        lead: "Shows a linked file or folder in the editor pane.",
         know: "The folder list shows one level. You cannot edit files in this view.",
+      },
+      D17: {
+        name: "Back to the editor",
+        lead: "Returns to the editor where you left off.",
+        try: "Return to the editor",
       },
       D08: {
         name: "No file open",

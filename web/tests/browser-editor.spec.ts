@@ -168,7 +168,9 @@ test("@browser-editor @cross-workspace-link @file-view a link into another works
     reply
       .getByRole("link")
       .and(page.locator(`a[href="#${encodeURIComponent(text)}"]`));
-  const viewer = page.getByTestId("file-viewer");
+  const pane = page.getByTestId("editor-pane");
+  const viewer = pane.getByTestId("file-viewer");
+  const back = viewer.getByTestId("file-viewer-back");
 
   await expect(linkTo("~/attachments/report.txt:2")).toBeVisible({
     timeout: 20000,
@@ -183,9 +185,12 @@ test("@browser-editor @cross-workspace-link @file-view a link into another works
   await expect(viewer.locator("textarea, [contenteditable=true]")).toHaveCount(
     0,
   );
-  await page.getByTestId("file-viewer-close").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByTestId("editor-document")).toBeHidden();
+  await back.click();
   await expect(viewer).toBeHidden();
-  // The viewer leaves the open document as it was.
+  // Returning reveals the document that was open.
+  await expect(page.getByTestId("editor-document")).toBeVisible();
   await expect(page.getByTestId("editor-document")).toContainText(
     'println("hei")',
   );
@@ -193,8 +198,10 @@ test("@browser-editor @cross-workspace-link @file-view a link into another works
   await linkTo(`${outside}:3`).click();
   await expect(viewer).toHaveAttribute("data-path", outside);
   await expect(page.getByTestId("file-viewer-text")).toContainText("gamma");
-  await page.keyboard.press("Escape");
-  await expect(viewer).toBeHidden();
+  await expect(viewer.locator("[data-marked]")).toHaveAttribute(
+    "data-line",
+    "3",
+  );
 
   // A file the person may not read says so, calmly, without its content.
   await linkTo("~/attachments/closed.txt").click();
@@ -203,7 +210,6 @@ test("@browser-editor @cross-workspace-link @file-view a link into another works
     "not_readable",
   );
   await expect(viewer).not.toContainText("kept away");
-  await page.getByTestId("file-viewer-close").click();
 
   await linkTo("~/attachments/").click();
   await expect(viewer).toHaveAttribute("data-path", "~/attachments/");
@@ -214,7 +220,6 @@ test("@browser-editor @cross-workspace-link @file-view a link into another works
     "report.txt",
   ]);
   await expect(folder.getByRole("button")).toHaveCount(0);
-  await page.getByTestId("file-viewer-close").click();
 
   for (const [path, problem] of [
     ["~/attachments/missing/", "missing"],
@@ -226,7 +231,6 @@ test("@browser-editor @cross-workspace-link @file-view a link into another works
       problem,
     );
     await expect(folder).toHaveCount(0);
-    await page.getByTestId("file-viewer-close").click();
   }
 
   await reply
@@ -238,6 +242,8 @@ test("@browser-editor @cross-workspace-link @file-view a link into another works
     )
     .click();
   const doc = page.getByTestId("editor-document");
+  await expect(viewer).toBeHidden();
+  await expect(doc).toBeVisible();
   await expect(doc).toContainText("second line");
   await expect(page.getByTestId("editor-linked-workspace")).toBeVisible();
   await expect

@@ -2,18 +2,13 @@
 // Workspace links keep opening in the editor.
 
 import {
+  type ComponentProps,
   type ReactNode,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import {
-  Dialog as AriaDialog,
-  Heading,
-  Modal,
-  ModalOverlay,
-} from "react-aria-components";
 import { isRasterImage } from "../app/editorFiles";
 import {
   FileViewError,
@@ -26,6 +21,7 @@ import {
 import { useText } from "../i18n";
 import { fileViewerText } from "../text/fileViewer";
 import { ControlButton } from "./ControlElements";
+import { EditorHeader } from "./EditorHeader";
 import type { FileRef } from "./fileRefs";
 import { Icon } from "./Icon";
 import { BlobImageViewer } from "./ImageViewer";
@@ -39,10 +35,15 @@ type Loaded =
 
 export function FileViewer({
   fileRef,
-  onClose,
+  headerActions,
+  onBack,
 }: {
   fileRef: FileRef;
-  onClose: () => void;
+  headerActions: Omit<
+    ComponentProps<typeof EditorHeader>,
+    "title" | "children"
+  >;
+  onBack?: () => void;
 }) {
   const t = useText(fileViewerText);
   const [loaded, setLoaded] = useState<{ path: string; value: Loaded }>();
@@ -82,9 +83,9 @@ export function FileViewer({
   const last = fileRef.end ?? fileRef.line;
   const firstLine = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    if (value?.kind === "text")
+    if (first && value?.kind === "text")
       firstLine.current?.scrollIntoView({ block: "center" });
-  }, [value]);
+  }, [value, first]);
   const where = first
     ? fileRef.end
       ? t.lines(first, fileRef.end)
@@ -164,53 +165,33 @@ export function FileViewer({
     );
   }
   return (
-    <ModalOverlay
-      className="ah-overlay"
-      isDismissable
-      isOpen
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+    <section
+      className="ah-file-viewer"
+      data-testid="file-viewer"
+      data-path={path}
+      aria-label={path}
     >
-      <Modal className="ah-modal ah-attachment-preview ah-file-viewer">
-        <AriaDialog
-          data-testid="file-viewer"
-          data-path={path}
-          className="ah-dialog"
-          aria-label={path}
-        >
-          <div className="ah-attachment-preview-head">
-            <Heading slot="title" className="ah-attachment-preview-title">
-              {path}
-            </Heading>
-            {where ? (
-              <span
-                className="ah-file-viewer-where"
-                data-testid="file-viewer-lines"
-              >
-                {where}
-              </span>
-            ) : null}
-            <span
-              className="ah-file-viewer-where"
-              data-testid="file-viewer-read-only"
-            >
-              {t.readOnly}
-            </span>
-            <ControlButton
-              data-testid="file-viewer-close"
-              size="inline"
-              variant="quiet"
-              presentation="icon"
-              slot="close"
-              aria-label={t.close}
-            >
-              <Icon name="cross" />
-            </ControlButton>
-          </div>
-          {body}
-        </AriaDialog>
-      </Modal>
-    </ModalOverlay>
+      <EditorHeader title={path} {...headerActions}>
+        {onBack && (
+          <ControlButton
+            data-testid="file-viewer-back"
+            size="row"
+            variant="quiet"
+            aria-label={t.back}
+            title={t.back}
+            onPress={onBack}
+          >
+            <Icon name="back" />
+          </ControlButton>
+        )}
+      </EditorHeader>
+      <div className="ah-file-viewer-body">
+        <div className="ah-file-viewer-meta">
+          <span data-testid="file-viewer-read-only">{t.readOnly}</span>
+          {where && <span data-testid="file-viewer-lines">{where}</span>}
+        </div>
+        {body}
+      </div>
+    </section>
   );
 }

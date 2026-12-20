@@ -22,6 +22,7 @@ const fi = {
   firstOpenSlow:
     "Ensimmäinen avaus voi kestää puoli minuuttia. Editori pysyy käynnissä, kunnes sitä ei ole käytetty puoleen tuntiin.",
   loadingEditor: "Ladataan editoria",
+  loadingViewer: "Avataan tiedostoa…",
   workspaceGone:
     "Työtila ei ole enää valittuna tai käytettävissä. Tallentamaton teksti säilyy, kunnes suljet sen.",
   vscodeFrame: "VS Code: työtilan editori",
@@ -51,6 +52,7 @@ export const workspaceEditorText = catalog(fi, {
   firstOpenSlow:
     "The first opening can take half a minute. The editor keeps running until it has gone unused for half an hour.",
   loadingEditor: "Loading the editor",
+  loadingViewer: "Opening the file…",
   workspaceGone:
     "The workspace is no longer selected or available. Unsaved text stays until you close it.",
   vscodeFrame: "VS Code: workspace editor",
