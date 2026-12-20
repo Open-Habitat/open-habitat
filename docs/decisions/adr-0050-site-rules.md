@@ -76,6 +76,40 @@ on apply even without declarations. Missing, unsafe or invalid facts on a
 rules-aware installation mean unavailable, not unrestricted; keep inspection,
 removal and operator repair possible.
 
+## One site text, separate from capability rules
+
+An administrator can publish one short plain-text rule in **Settings ›
+Onboarding**, immediately before Agent instructions. This is not the prompt
+for the onboarding note conversation. The administrator's personal,
+default-off experiment exposes the editor and enables its write; saving a
+nonempty text applies to the site without asking other people to opt in.
+Turning off the editor leaves the published text alone; saving an empty text
+removes it. Do not declare the text in `site.json` in this slice.
+
+The gateway relays a bounded text edit with the observed snapshot revision and
+the authenticated administrator; the root broker writes it in the same private
+record as the other site rules and publishes just the text in the root-owned
+snapshot. The snapshot revision prevents stale writes; it is not a document
+version. No person, daemon or agent has a text mutation operation. This is
+public-to-the-installation guidance, not a place to store confidential material.
+
+New people whose account-creating sign-in observes published text acknowledge
+it once, after the AI account and before the note conversation. The gateway
+records the authenticated person and time in a durable acknowledgement in its
+private audit store. The first-login receipt can say the onboarding step applies;
+it does not store the text or the acknowledgement. People already joined see
+current text above their own note in **Account › Agent instructions**, without
+new acknowledgement. Versioned publication or re-acknowledgement on change
+can be reconsidered if there is a concrete need.
+
+The managed Pi launch reads the root-owned snapshot and puts the text after the
+Habitat environment guide, before the person's own instructions and workspace
+`AGENTS.md`. A subsequent launch or restart reads the new text. The guide's
+hook does not run in Taskfleet workers, standalone terminal Pi or other
+harnesses not launched through that hook. Do not claim those agents receive it.
+The text guides people and agents. It does not detect or block material.
+Teksti ohjaa ihmisiä ja agentteja. Se ei tunnista eikä estä aineistoa.
+
 ## Check where the work happens
 
 The person's daemon reads the current snapshot before offering or starting

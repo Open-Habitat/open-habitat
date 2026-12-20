@@ -115,6 +115,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	journal := newEventJournal()
 	controller := newConversationController(ctx, cfg, runtime, server.TrustedPeer, piStatus)
 	controller.journal = journal
+	controller.siteText = installedSiteText
 	// A changed GitHub connection or organisation restriction is news to
 	// every open page: it reads the snapshot again. A connection check that
 	// ends while a snapshot is being built counts against it like a native

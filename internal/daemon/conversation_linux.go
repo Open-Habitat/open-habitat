@@ -64,6 +64,7 @@ type ConversationController struct {
 	titleWork map[string]int
 	cfg       transport.Config
 	runtime   *core.PiRuntimeConfig
+	siteText  func() string // validated public policy, installed daemon only
 	status    func(context.Context) string
 	trusted   func(*http.Request) bool
 	closed    bool
@@ -317,6 +318,13 @@ func (c *ConversationController) showQuestion(s *conversation, q pendingQuestion
 	if c.journal != nil {
 		c.journal.appendEvent("question.requested", "pi:"+s.id, q.view)
 	}
+}
+
+func (c *ConversationController) siteTextForLaunch() string {
+	if c.siteText == nil {
+		return ""
+	}
+	return c.siteText()
 }
 
 func newConversationController(ctx context.Context, cfg transport.Config, runtime *core.PiRuntimeConfig, trusted func(*http.Request) bool, status func(context.Context) string) *ConversationController {
@@ -925,7 +933,7 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 			prefix = append(prefix, "--thinking", body.Thinking)
 		}
 	}
-	p, err := launchPiRPCSessionWithHolder(c.runtime.Node, prefix, c.home, cwd, []string{agentPath(c.home), "USER=" + c.cfg.Username}, owner, ws, "", body.WorkspaceID, multiplayerSelected)
+	p, err := launchPiRPCSessionWithHolder(c.runtime.Node, prefix, c.home, cwd, []string{agentPath(c.home), "USER=" + c.cfg.Username}, owner, ws, "", body.WorkspaceID, multiplayerSelected, c.siteTextForLaunch())
 	if err != nil {
 		c.mu.Unlock()
 		snapshotError(w, 503, "native_source_unavailable")

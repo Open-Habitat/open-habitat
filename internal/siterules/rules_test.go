@@ -114,7 +114,7 @@ func TestResolveLockRestoreAndReset(t *testing.T) {
 
 func TestSnapshotRequiresCompleteVersionedFacts(t *testing.T) {
 	rows, _ := Resolve(EmptyDeclarations(), EmptyBrowser())
-	s := Snapshot{Version, 3, rows}
+	s := Snapshot{Version: Version, Revision: 3, Entries: rows}
 	b, _ := json.Marshal(s)
 	if parsed, err := ParseSnapshot(b); err != nil || parsed.Revision != 3 || !EqualFacts(rows, parsed.Entries) {
 		t.Fatalf("%+v %v", parsed, err)

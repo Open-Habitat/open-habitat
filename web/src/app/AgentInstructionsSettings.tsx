@@ -11,6 +11,7 @@ import { useLanguageChosen } from "./accountPreferences";
 import type { ClaudeReads } from "./agentInstructions";
 import type { NoteSiteInstructions } from "./noteInstruction";
 import { readSiteOnboarding } from "./onboardingConfig";
+import { AccountSiteText } from "./SiteText";
 import { useAgentInstructions } from "./useAgentInstructions";
 import "./AgentInstructions.css";
 import { factSeparator } from "../i18n/facts";
@@ -166,6 +167,7 @@ export function AgentInstructionsSettings({
       tabIndex={-1}
     >
       {withAgent ? null : <p className="s-intro">{t.intro}</p>}
+      <AccountSiteText />
       {body}
     </div>
   );

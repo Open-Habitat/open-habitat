@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useContext } from "react";
 import type { ProviderId } from "../app/integrations";
 import { textNow, useText } from "../i18n";
 import { onboardingFrameText } from "../text/onboardingFrame";
+import { siteTextCopy } from "../text/siteText";
 import { Icon } from "./Icon";
 import { providerCopy } from "./Integrations";
 import styles from "./OnboardingFrame.module.css";
@@ -13,6 +14,7 @@ export type OnboardingStepId =
   | "repositories"
   | ProviderId
   | "ai"
+  | "site-text"
   | "instructions";
 
 /** One step of this person's route and, once passed, how it ended. */
@@ -38,9 +40,11 @@ const label = (id: OnboardingStepId) =>
         ? textNow(onboardingFrameText).repositories
         : id === "ai"
           ? textNow(onboardingFrameText).ai
-          : id === "instructions"
-            ? textNow(onboardingFrameText).instructions
-            : providerCopy[id].name;
+          : id === "site-text"
+            ? textNow(siteTextCopy).title
+            : id === "instructions"
+              ? textNow(onboardingFrameText).instructions
+              : providerCopy[id].name;
 const plainRoute: OnboardingRouteStep[] = [
   { id: "github" },
   { id: "repositories" },

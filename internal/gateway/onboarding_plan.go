@@ -46,6 +46,8 @@ type onboardingReceipt struct {
 	// or unknown when the handoff's answer is missing. A failure may still
 	// have left a usable key; native Pi status, not this, decides the step.
 	AIKey string `json:"ai_key,omitempty"`
+	// Eligibility only: the text and the acknowledgement live outside onboarding.
+	SiteTextOnRoute bool `json:"site_text_on_route,omitempty"`
 }
 
 var receiptAIKeys = []string{"not_offered", "seeded", "already_present", "failed", "unknown"}
@@ -106,13 +108,14 @@ func (a *Auth) deliverFirstLogin(ctx context.Context, target Identity, id, token
 	c, ok := a.onboardingView()
 	checker, canCheck := a.provider.(RepositoryChecker)
 	seed := a.keys.SeedForPerson(ctx, id, a.siteKeySeed())
-	if !ok || !canCheck && seed == nil {
+	siteTextOnRoute := a.siteTextOnFirstRoute()
+	if !ok || !canCheck && seed == nil && !siteTextOnRoute {
 		// Without the configuration, or with nothing to hand over, nothing
 		// is imported or seeded; the login itself goes on as before.
 		use, err := a.sink.Deliver(ctx, target, id, token)
 		return onboardingReceipt{}, false, use, err
 	}
-	receipt := onboardingReceipt{At: a.now().UTC().Format(time.RFC3339), Mode: c.Repositories.Mode, Defaults: []receiptDefault{}, AIKey: "not_offered"}
+	receipt := onboardingReceipt{At: a.now().UTC().Format(time.RFC3339), Mode: c.Repositories.Mode, Defaults: []receiptDefault{}, AIKey: "not_offered", SiteTextOnRoute: siteTextOnRoute}
 	checked := make([]string, len(c.Repositories.Defaults))
 	if canCheck {
 		checked = checkDefaults(ctx, checker, token, c.Repositories.Defaults)
@@ -206,6 +209,7 @@ func receiptView(receipts map[string]onboardingReceipt, subject string) *onboard
 		return nil
 	}
 	r.Defaults = slices.Clone(r.Defaults)
+	r.SiteTextOnRoute = false
 	if r.AIKey == "" {
 		r.AIKey = "not_offered"
 	}

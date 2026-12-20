@@ -443,6 +443,9 @@ func (w Writer) Handle(ctx context.Context, r Request) Reply {
 		}
 		return reply
 	}
+	if r.Operation == OpSiteTextSet {
+		return w.handleSiteText(ctx, r)
+	}
 	if integrationOperation(r.Operation) {
 		return w.handleIntegrations(ctx, r)
 	}

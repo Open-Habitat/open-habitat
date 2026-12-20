@@ -787,6 +787,12 @@ export const settingsSections = [
         kw: ["tuotokset", "jako", "valitut henkilöt", "outputs", "sharing"],
         desc: "Jaa tuotos valitsemillesi palvelimen käyttäjille.",
       },
+      {
+        id: "site-text",
+        label: "Palvelimen säännöt",
+        kw: ["sääntöteksti", "käyttöönotto", "site rules", "onboarding"],
+        desc: "Avaa ylläpitäjälle yhteisen sääntötekstin editorin.",
+      },
     ],
   },
   {

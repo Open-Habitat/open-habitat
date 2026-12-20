@@ -44,6 +44,7 @@ import {
 } from "./onboardingConfig";
 import { PiOnboarding, type PiOnboardingSignIn } from "./PiOnboarding";
 import { accountSession, piStatus, sessionCSRF } from "./pi";
+import { SiteTextOnboarding } from "./SiteText";
 
 const txt = liveText(githubOnboardingText);
 const instructionsText = liveText(agentInstructionsText);
@@ -108,7 +109,13 @@ export function GitHubOnboarding({
   const [exitOpen, setExitOpen] = useState(false);
   const cloneView = useCloneView(clones);
   const [step, setStep] = useState<
-    "loading" | "identity" | "github" | "integrations" | "pi" | "instructions"
+    | "loading"
+    | "identity"
+    | "github"
+    | "integrations"
+    | "pi"
+    | "site-text"
+    | "instructions"
   >("loading");
   // The note for the agent is the route's last step. A sign-in from
   // Settings is no route. Read this session's language choice before the
@@ -139,9 +146,6 @@ export function GitHubOnboarding({
     prefsSession?.csrf,
   );
   const instructionsStep = !skipChooser;
-  // Wait for the language choice before opening the note.
-  const instructionsKnown =
-    skipChooser || prefsSession === null || (!!prefsSession && prefs.loaded);
   const pendingFinish = useRef<{ signedIn?: PiOnboardingSignIn }>(undefined);
   const [instructionsOutcome, setInstructionsOutcome] =
     useState<InstructionsOutcome>();
@@ -156,6 +160,19 @@ export function GitHubOnboarding({
   // for them (ADR 0030): undefined until read, null when it could not be
   // read, which leaves the ordinary chooser.
   const [site, setSite] = useState<SiteOnboarding | null>();
+  // Wait for the route and language before opening the note or site text.
+  const instructionsKnown =
+    skipChooser ||
+    (site !== undefined &&
+      (prefsSession === null || (!!prefsSession && prefs.loaded)));
+  const siteText =
+    site?.site_text && site.site_text.web_identity_id === prefsSession?.identity
+      ? site.site_text
+      : undefined;
+  useEffect(() => {
+    if (step === "site-text" && site !== undefined && !siteText)
+      setStep("instructions");
+  }, [step, site, siteText]);
   const [repoOutcome, setRepoOutcome] = useState<number>();
   // A person seeded with the site key ends the route with Pi already usable;
   // the AI step joins it only when their Pi turns out not to be.
@@ -502,7 +519,7 @@ export function GitHubOnboarding({
     }
     if (instructionsStep && step !== "instructions") {
       signedInWith.current = signedIn;
-      setStep("instructions");
+      setStep(siteText && step !== "site-text" ? "site-text" : "instructions");
       return;
     }
     finishRoute(signedIn);
@@ -692,6 +709,7 @@ export function GitHubOnboarding({
       };
     }),
     ...(seeded && !aiNeeded ? [] : [{ id: "ai" as const }]),
+    ...(siteText ? [{ id: "site-text" as const }] : []),
     ...(instructionsStep
       ? [
           {
@@ -725,8 +743,17 @@ export function GitHubOnboarding({
       />
     </>
   );
+  const siteTextGeneration = generation.current;
   const content =
-    step === "instructions" ? (
+    step === "site-text" && siteText ? (
+      <SiteTextOnboarding
+        initial={siteText}
+        csrf={bound.current}
+        onDone={() => {
+          if (current(siteTextGeneration)) setStep("instructions");
+        }}
+      />
+    ) : step === "instructions" ? (
       <AgentInstructionsOnboarding
         site={site?.instructions ?? null}
         languageChosen={prefs.loaded && prefs.language !== "system"}

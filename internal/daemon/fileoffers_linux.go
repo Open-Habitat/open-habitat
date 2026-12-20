@@ -34,6 +34,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/siterules/installed"
 	"github.com/open-habitat/open-habitat/internal/storagequota"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
@@ -327,7 +328,7 @@ func (p offerPlan) limitDetails(limit int64, storage *fileOfferStorage) fileOffe
 }
 
 func (c *ConversationController) fileOfferLimit() (int64, error) {
-	read := siterules.Read
+	read := installed.Read
 	if c.fileOfferRules != nil {
 		read = c.fileOfferRules
 	}

@@ -25,22 +25,25 @@ async function finishedOf(response: Response, identity: string) {
 }
 
 /** Whether this seeded person's route is still to be walked. An unreadable
- * answer is not a reason to hold anyone in onboarding: it answers false. */
-export async function seededRouteOpen(
+ * answer is not a reason to hold anyone in onboarding: it answers false.
+ * A new person with pending site text also still has an onboarding step,
+ * even if Pi became usable just before a reload. */
+export async function pendingFirstRoute(
   identity: string,
   signal?: AbortSignal,
-): Promise<boolean> {
+): Promise<"site-text" | "seeded" | undefined> {
   try {
     const site = await readSiteOnboarding(signal);
-    if (!site.ai_key_seeded) return false;
+    if (site.site_text?.web_identity_id === identity) return "site-text";
+    if (!site.ai_key_seeded) return undefined;
     const response = await fetch(url, {
       credentials: "same-origin",
       cache: "no-store",
       signal,
     });
-    return !(await finishedOf(response, identity));
+    return (await finishedOf(response, identity)) ? undefined : "seeded";
   } catch {
-    return false;
+    return undefined;
   }
 }
 

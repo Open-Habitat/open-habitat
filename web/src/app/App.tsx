@@ -121,7 +121,7 @@ import { useCreationDiagnostic } from "./creationDiagnostic";
 import { EditorSaveNotice } from "./EditorSaveNotice";
 import { conversationLocation } from "./editorRoute";
 import { FallbackAccount } from "./FallbackAccount";
-import { seededRouteOpen } from "./firstRoute";
+import { pendingFirstRoute } from "./firstRoute";
 import { GitHubConnectionNotice } from "./GitHubConnectionNotice";
 import { GitHubOnboarding } from "./GitHubOnboarding";
 import {
@@ -1206,18 +1206,21 @@ export function App() {
             setPiCheckFailed(status !== "missing");
             return fail("pi");
           }
-          // Usable Pi credentials end onboarding, unless they came from the
-          // site key seeded at the sign-in that created this account: then
-          // the route is walked until the person's own first-route mark
-          // exists. Only where the route is shown; a deep link goes on.
+          // A seeded key or an outstanding site-text acknowledgement can
+          // leave onboarding open despite usable Pi credentials. As before,
+          // this is a route on the landing page, not an access gate.
           const path = window.location.pathname;
-          if (
-            session &&
-            (path === "/" || path === "/workspaces") &&
-            (await seededRouteOpen(session.webIdentityId, controller.signal))
-          ) {
+          const pending =
+            session && (path === "/" || path === "/workspaces")
+              ? await pendingFirstRoute(
+                  session.webIdentityId,
+                  controller.signal,
+                )
+              : undefined;
+          if (pending) {
             if (!ready()) return;
-            sessionStorage.removeItem("nah:github-step");
+            if (pending === "seeded")
+              sessionStorage.removeItem("nah:github-step");
             setPiCheckFailed(false);
             return fail("pi");
           }

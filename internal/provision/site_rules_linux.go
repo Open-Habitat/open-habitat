@@ -7,14 +7,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"golang.org/x/sys/unix"
 
 	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
 const (
@@ -33,10 +36,18 @@ func installedRules() rulesStore {
 	return rulesStore{privateDir: brokerState, publicPath: siterules.Path, publicSearch: true}
 }
 
+type siteTextChoice struct {
+	Text string `json:"text"`
+	By   string `json:"by"`
+	At   string `json:"at"`
+}
+
 type rulesRecordData struct {
 	snapshot     siterules.Snapshot
+	declared     siterules.Declarations
 	browser      siterules.Browser
 	browserBytes json.RawMessage
+	siteText     *siteTextChoice
 }
 
 func readRulesRecord(fd int, name string, owner uint32) (*rulesRecordData, error) {
@@ -47,26 +58,37 @@ func readRulesRecord(fd int, name string, owner uint32) (*rulesRecordData, error
 	if err != nil {
 		return nil, err
 	}
-	m, err := siterules.DecodeObject(b, "version", "revision", "declared", "browser")
+	m, err := siterules.DecodeWithOptional(b, "site_text", "version", "revision", "declared", "browser")
 	if err != nil {
 		return nil, err
 	}
 	var record rulesRecordData
-	var d siterules.Declarations
 	if json.Unmarshal(m["version"], &record.snapshot.Version) != nil || json.Unmarshal(m["revision"], &record.snapshot.Revision) != nil || record.snapshot.Revision == 0 {
 		return nil, siterules.ErrInvalid
 	}
 	if err = siterules.CheckVersion(record.snapshot.Version); err != nil {
 		return nil, err
 	}
-	if err = json.Unmarshal(m["declared"], &d); err != nil {
+	if err = json.Unmarshal(m["declared"], &record.declared); err != nil {
 		return nil, err
 	}
 	if err = json.Unmarshal(m["browser"], &record.browser); err != nil {
 		return nil, err
 	}
+	if raw := m["site_text"]; raw != nil {
+		var choice siteTextChoice
+		if _, err := siterules.DecodeObject(raw, "text", "by", "at"); err != nil || json.Unmarshal(raw, &choice) != nil {
+			return nil, siterules.ErrInvalid
+		}
+		t, err := time.Parse(time.RFC3339Nano, choice.At)
+		if !siterules.ValidSiteText(choice.Text) || !subject.Valid(choice.By) || err != nil || t.IsZero() || t.UTC().Format(time.RFC3339Nano) != choice.At {
+			return nil, siterules.ErrInvalid
+		}
+		record.siteText = &choice
+		record.snapshot.SiteText = choice.Text
+	}
 	record.browserBytes = m["browser"]
-	record.snapshot.Entries, err = siterules.Resolve(d, record.browser)
+	record.snapshot.Entries, err = siterules.Resolve(record.declared, record.browser)
 	return &record, err
 }
 
@@ -83,8 +105,7 @@ func ProjectSiteRules(d siterules.Declarations) (SiteRulesProjection, error) {
 }
 
 // PublishSiteRules is the host apply writer. Call only while holding the host
-// operation lock, after the broker and public directories exist. The future
-// browser writer must take that same lock before observing or changing a rule.
+// operation lock, after the broker and public directories exist.
 func PublishSiteRules(ctx context.Context, d siterules.Declarations) error {
 	if err := installedRules().publish(ctx, d); err != nil {
 		return errors.Join(siterules.ErrUnavailable, err)
@@ -161,7 +182,7 @@ func (s rulesStore) observe(private, public int) (rulesObservation, error) {
 		}
 	}
 	matches := func(r *rulesRecordData) bool {
-		if snapErr != nil || r == nil || snap.Revision != r.snapshot.Revision {
+		if snapErr != nil || r == nil || snap.Revision != r.snapshot.Revision || snap.SiteText != r.snapshot.SiteText {
 			return false
 		}
 		facts := r.snapshot.Entries
@@ -262,6 +283,93 @@ func (s rulesStore) publish(ctx context.Context, d siterules.Declarations) error
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if err := s.recover(private, public, o); err != nil {
+		return err
+	}
+	p, err := o.project(d)
+	if err != nil {
+		return err
+	}
+	browser := marshal(siterules.EmptyBrowser())
+	var choice *siteTextChoice
+	if o.committed != nil {
+		if !o.preFileOffer && siterules.EqualFacts(p.Entries, o.committed.snapshot.Entries) {
+			return nil
+		}
+		browser, choice = o.committed.browserBytes, o.committed.siteText
+	}
+	if p.Revision == math.MaxUint64 {
+		return siterules.ErrUnavailable
+	}
+	return s.commit(private, public, d, browser, p.Revision+1, choice)
+}
+
+func (w Writer) handleSiteText(ctx context.Context, r Request) Reply {
+	if !validSiteTextRequest(r) {
+		return failure(Invalid)
+	}
+	lock, err := hostLock(ctx, w.hostLockDir(), w.owner)
+	if err != nil {
+		return failure(HostBusy)
+	}
+	defer unix.Close(lock)
+	revision, err := installedRules().editText(ctx, *r.SiteText, r.Actor, time.Now())
+	switch {
+	case errors.Is(err, errSiteTextConflict):
+		return failure(SiteTextConflict)
+	case err != nil:
+		// Diagnostics must not include the administrator's text or raw request.
+		slog.Warn("site_text_write_failed", "reason", "site_rules_unavailable")
+		return failure(StateUnavailable)
+	default:
+		return Reply{Version: 1, SiteTextRevision: revision}
+	}
+}
+
+var errSiteTextConflict = errors.New("site rules snapshot changed")
+
+// editText is called with the same host operation lock as apply. It retains
+// the committed declarations and the original browser choices byte for byte.
+func (s rulesStore) editText(ctx context.Context, edit SiteTextEdit, actor string, now time.Time) (uint64, error) {
+	if !siterules.ValidSiteText(edit.Text) || !subject.Valid(actor) || now.IsZero() {
+		return 0, siterules.ErrInvalid
+	}
+	private, public, err := s.open(false)
+	if err != nil {
+		return 0, err
+	}
+	defer unix.Close(private)
+	defer unix.Close(public)
+	o, err := s.observe(private, public)
+	if err != nil {
+		return 0, err
+	}
+	// Only host apply may migrate the older capability catalog.
+	if o.committed == nil || o.preFileOffer || o.committed.snapshot.Revision == math.MaxUint64 {
+		return 0, siterules.ErrUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if err := s.recover(private, public, o); err != nil {
+		return 0, err
+	}
+	current := o.committed
+	if edit.Revision != current.snapshot.Revision {
+		return 0, errSiteTextConflict
+	}
+	if edit.Text == current.snapshot.SiteText {
+		return edit.Revision, nil
+	}
+	revision := edit.Revision + 1
+	choice := &siteTextChoice{edit.Text, actor, now.UTC().Format(time.RFC3339Nano)}
+	if err := s.commit(private, public, current.declared, current.browserBytes, revision, choice); err != nil {
+		return 0, err
+	}
+	return revision, nil
+}
+
+func (s rulesStore) recover(private, public int, o rulesObservation) error {
 	if o.repair {
 		if err := publishRootFile(public, rulesPublicStage, filepath.Base(s.publicPath), marshal(o.committed.snapshot)); err != nil {
 			return err
@@ -286,28 +394,18 @@ func (s rulesStore) publish(ctx context.Context, d siterules.Declarations) error
 			}
 		}
 	}
-	p, err := o.project(d)
-	if err != nil {
-		return err
-	}
-	browser := marshal(siterules.EmptyBrowser())
-	if o.committed != nil {
-		if !o.preFileOffer && siterules.EqualFacts(p.Entries, o.committed.snapshot.Entries) {
-			return nil
-		}
-		browser = o.committed.browserBytes
-	}
-	if p.Revision == math.MaxUint64 {
-		return siterules.ErrUnavailable
-	}
-	return s.commit(private, public, d, browser, p.Revision+1)
+	return nil
 }
 
 // stageRules embeds the original browser JSON without json.Marshal's RawMessage
 // compaction. A shadowed choice (including its original attribution) survives.
-func stageRules(private int, d siterules.Declarations, browser []byte, revision uint64) error {
+func stageRules(private int, d siterules.Declarations, browser []byte, revision uint64, choice *siteTextChoice) error {
 	data := fmt.Appendf(nil, `{"version":%d,"revision":%d,"declared":%s,"browser":`, siterules.Version, revision, marshal(d))
-	data = append(append(data, browser...), '}', '\n')
+	data = append(data, browser...)
+	if choice != nil {
+		data = fmt.Appendf(data, `,"site_text":%s`, marshal(choice))
+	}
+	data = append(data, '}', '\n')
 	if len(data) > siterules.MaxBytes {
 		return siterules.ErrInvalid
 	}
@@ -324,7 +422,7 @@ func finalizeRules(private int) error {
 	return unix.Fsync(private)
 }
 
-func (s rulesStore) commit(private, public int, d siterules.Declarations, browser []byte, revision uint64) error {
+func (s rulesStore) commit(private, public int, d siterules.Declarations, browser []byte, revision uint64, choice *siteTextChoice) error {
 	var b siterules.Browser
 	if err := json.Unmarshal(browser, &b); err != nil {
 		return err
@@ -334,7 +432,10 @@ func (s rulesStore) commit(private, public int, d siterules.Declarations, browse
 		return err
 	}
 	snapshot := siterules.Snapshot{Version: siterules.Version, Revision: revision, Entries: entries}
-	if err := stageRules(private, d, browser, revision); err != nil {
+	if choice != nil {
+		snapshot.SiteText = choice.Text
+	}
+	if err := stageRules(private, d, browser, revision, choice); err != nil {
 		return err
 	}
 	if err := publishRootFile(public, rulesPublicStage, filepath.Base(s.publicPath), append(marshal(snapshot), '\n')); err != nil {

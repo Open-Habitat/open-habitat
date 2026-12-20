@@ -406,7 +406,8 @@ type siteOnboarding struct {
 	AIKeySeeded  bool                   `json:"ai_key_seeded,omitempty"`
 	// SiteKeyCopy is the site key copy the site gave this person, from the
 	// site's own record: it says what was given, not what their Pi holds.
-	SiteKeyCopy *copyView `json:"site_key_copy,omitempty"`
+	SiteKeyCopy *copyView      `json:"site_key_copy,omitempty"`
+	SiteText    *siteTextReply `json:"site_text,omitempty"`
 }
 
 // personOnboarding is what one person's route shows: the site's current
@@ -477,6 +478,9 @@ func (a *Auth) siteOnboardingHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	v := personOnboarding(c, receipt)
+	if receipt != nil && receipt.SiteTextOnRoute {
+		v.SiteText = a.pendingSiteText(s)
+	}
 	v.AISettings = &serverAIReply{1, ai, providerregistry.Routes()}
 	v.SiteKeyCopy = a.keys.CopyView(s.identity.Subject)
 	json.NewEncoder(w).Encode(v)

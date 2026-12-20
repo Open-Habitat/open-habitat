@@ -11,6 +11,8 @@ import (
 	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/integrationapps"
 	"github.com/open-habitat/open-habitat/internal/provision"
+	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/siterules/installed"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"io"
 	"net"
@@ -1079,6 +1081,32 @@ func liveLimits(p provision.LiveLimitPage) gateway.LiveLimits {
 		out.People = append(out.People, gateway.LiveLimitPerson{ID: x.ID, Limit: x.Limit})
 	}
 	return out
+}
+
+func (b gatewayBroker) ReadSiteText() (siterules.Snapshot, error) {
+	snapshot, err := installed.Read()
+	if errors.Is(err, core.ErrOperatorFileMissing) {
+		// An installation which has never published site rules has no text.
+		return siterules.Snapshot{}, nil
+	}
+	return snapshot, err
+}
+
+func (b gatewayBroker) SetSiteText(ctx context.Context, revision uint64, text, actor string) (uint64, error) {
+	r, err := b.brokerAccess(ctx, provision.Request{
+		Version: 1, Operation: provision.OpSiteTextSet, Provider: "github", ID: "0", Actor: actor,
+		SiteText: &provision.SiteTextEdit{Revision: revision, Text: text},
+	})
+	if err != nil {
+		return 0, gateway.ErrBrokerUnavailable
+	}
+	if r.Failure == provision.SiteTextConflict {
+		return 0, gateway.ErrSiteTextConflict
+	}
+	if r.Failure != "" || r.SiteTextRevision == 0 {
+		return 0, gateway.ErrBrokerUnavailable
+	}
+	return r.SiteTextRevision, nil
 }
 
 // Integration app operations. As with admission, only the broker's fixed

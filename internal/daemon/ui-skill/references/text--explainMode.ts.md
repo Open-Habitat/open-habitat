@@ -127,6 +127,35 @@ const fi = {
     page: "Asetussivu",
   },
   cards: {
+    ST01: {
+      name: "Palvelimen säännöt",
+      lead: "Avaa yhteisen sääntötekstin asetukset.",
+      try: "Avaa palvelimen säännöt",
+    },
+    ST02: {
+      name: "Palvelimen säännöt",
+      lead: "Näyttää ylläpitäjän kirjoittamat yhteiset ohjeet.",
+      know: "Teksti ohjaa ihmisiä ja agentteja. Se ei tunnista eikä estä aineistoa.",
+    },
+    ST03: {
+      name: "Tallenna teksti",
+      lead: "Julkaisee tekstin palvelimella.",
+      know: "Tyhjän tekstin tallennus poistaa tekstin näkyvistä.",
+    },
+    ST04: {
+      name: "Olen lukenut",
+      lead: "Merkitse teksti luetuksi, niin voit jatkaa.",
+      know: "Kuittaus tallentuu vasta, kun jatkat.",
+    },
+    ST05: {
+      name: "Jatka",
+      lead: "Tallentaa kuittauksen ja avaa Ohjeet agentille -vaiheen.",
+    },
+    ST06: {
+      name: "Lue tallennettu teksti",
+      lead: "Lukee palvelimella nyt olevan tekstin.",
+      know: "Tallentamaton luonnos korvautuu tallennetulla tekstillä.",
+    },
     SR01: {
       name: "Ajastukset",
       lead: "Avaa työn, jonka agentit tekevät puolestasi toistuvasti.",
@@ -3078,6 +3107,35 @@ export const explainModeText = catalog(
       page: "Settings page",
     },
     cards: {
+      ST01: {
+        name: "Site rules",
+        lead: "Opens the shared rules settings.",
+        try: "Open site rules",
+      },
+      ST02: {
+        name: "Site rules",
+        lead: "Shows the instructions written by the site administrator.",
+        know: "The text guides people and agents. It does not detect or block material.",
+      },
+      ST03: {
+        name: "Save text",
+        lead: "Publishes the text on the site.",
+        know: "Saving an empty field removes the published text.",
+      },
+      ST04: {
+        name: "I’ve read this",
+        lead: "Mark the text as read so you can continue.",
+        know: "Your acknowledgement is saved only when you continue.",
+      },
+      ST05: {
+        name: "Continue",
+        lead: "Saves your acknowledgement and opens the Agent instructions step.",
+      },
+      ST06: {
+        name: "Read published text",
+        lead: "Reads the text currently published on the site.",
+        know: "The published text replaces any unsaved draft.",
+      },
       SR01: {
         name: "Schedules",
         lead: "Opens the work agents do for you on a schedule.",

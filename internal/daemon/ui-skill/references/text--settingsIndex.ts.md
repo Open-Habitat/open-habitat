@@ -374,6 +374,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Sharing within the server",
         desc: "Share an output with selected people on the server.",
       },
+      "site-text": {
+        label: "Site rules",
+        desc: "Opens the shared site rules editor for an administrator.",
+      },
     },
   },
   palvelin: {

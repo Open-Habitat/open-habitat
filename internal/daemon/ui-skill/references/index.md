@@ -246,6 +246,7 @@ A label alone does not establish that a control is available to this person.
 - [text/shares.ts](text--shares.ts.md)
 - [text/signIn.ts](text--signIn.ts.md)
 - [text/siteKey.ts](text--siteKey.ts.md)
+- [text/siteText.ts](text--siteText.ts.md)
 - [text/skillInvocation.ts](text--skillInvocation.ts.md)
 - [text/slack.tsx](text--slack.tsx.md)
 - [text/speechSettings.tsx](text--speechSettings.tsx.md)

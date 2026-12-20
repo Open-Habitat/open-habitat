@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
@@ -21,7 +22,14 @@ const (
 	Everyone = "everyone"
 	Path     = "/opt/open-habitat/site-rules.json"
 	MaxBytes = 32 << 10
+	// Keep the typed edit within the broker's existing frame, even after JSON escaping.
+	MaxTextBytes = 600
 )
+
+func ValidSiteText(text string) bool {
+	return len(text) <= MaxTextBytes && utf8.ValidString(text) && strings.TrimSpace(text) == text &&
+		!strings.ContainsFunc(text, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' })
+}
 
 type ID string
 
@@ -122,14 +130,26 @@ type Snapshot struct {
 	Version  int    `json:"version"`
 	Revision uint64 `json:"revision"`
 	Entries  []Fact `json:"entries"`
+	SiteText string `json:"site_text,omitempty"`
 }
 
 func EmptyDeclarations() Declarations { return Declarations{Version, []Entry{}} }
 func EmptyBrowser() Browser           { return Browser{Version, []Choice{}} }
 
 func DecodeObject(b []byte, fields ...string) (map[string]json.RawMessage, error) {
+	return DecodeWithOptional(b, "", fields...)
+}
+
+// DecodeWithOptional keeps the original schema valid when the optional site text is absent.
+func DecodeWithOptional(b []byte, optional string, fields ...string) (map[string]json.RawMessage, error) {
 	var m map[string]json.RawMessage
-	if len(b) > MaxBytes || !utf8.Valid(b) || !jsoncheck.NoDuplicates(b) || json.Unmarshal(b, &m) != nil || len(m) != len(fields) {
+	if len(b) > MaxBytes || !utf8.Valid(b) || !jsoncheck.NoDuplicates(b) || json.Unmarshal(b, &m) != nil {
+		return nil, ErrInvalid
+	}
+	if optional != "" && len(m[optional]) != 0 {
+		fields = append(slices.Clone(fields), optional)
+	}
+	if len(m) != len(fields) {
 		return nil, ErrInvalid
 	}
 	for _, f := range fields {
@@ -193,7 +213,11 @@ func (b Browser) Validate() error {
 }
 
 func decodeSection[T any](b []byte, dst *T, fields []string, entryFields ...string) error {
-	m, err := DecodeObject(b, fields...)
+	return decodeSectionWithOptional(b, dst, "", fields, entryFields...)
+}
+
+func decodeSectionWithOptional[T any](b []byte, dst *T, optional string, fields []string, entryFields ...string) error {
+	m, err := DecodeWithOptional(b, optional, fields...)
 	if err != nil {
 		return err
 	}
@@ -257,14 +281,15 @@ func ParsePreFileOfferSnapshot(b []byte) (Snapshot, error) {
 
 func parseSnapshot(b []byte, preFileOffer bool) (Snapshot, error) {
 	var s Snapshot
-	if err := decodeSection(b, &s, []string{"version", "revision", "entries"}, "for", "id", "value", "source"); err != nil {
+	want, optional := len(catalog), "site_text"
+	if preFileOffer {
+		// Only the original v1 catalog (which had no text) can migrate.
+		want, optional = 3, ""
+	}
+	if err := decodeSectionWithOptional(b, &s, optional, []string{"version", "revision", "entries"}, "for", "id", "value", "source"); err != nil {
 		return Snapshot{}, err
 	}
-	want := len(catalog)
-	if preFileOffer {
-		want = 3 // Only the original v1 catalog can take this migration path.
-	}
-	if s.Revision == 0 || len(s.Entries) != want {
+	if s.Revision == 0 || len(s.Entries) != want || !ValidSiteText(s.SiteText) {
 		return Snapshot{}, ErrInvalid
 	}
 	if err := validateEntries(s.Entries, func(f *Fact) (*Entry, bool) {

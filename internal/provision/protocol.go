@@ -83,8 +83,9 @@ type Request struct {
 	When string `json:"when,omitempty"`
 	// Secret is a sign-in grant's secret, as the link carried it; only the
 	// grant operations have it, and nothing logs or stores it.
-	Secret string         `json:"secret,omitempty"`
-	Invite *InviteRequest `json:"invite,omitempty"`
+	Secret   string         `json:"secret,omitempty"`
+	Invite   *InviteRequest `json:"invite,omitempty"`
+	SiteText *SiteTextEdit  `json:"site_text,omitempty"`
 }
 type Route struct {
 	UID      uint32 `json:"uid"`
@@ -152,8 +153,9 @@ type Reply struct {
 	// account is in the way; no other reply carries it.
 	Name string `json:"name,omitempty"`
 	// Grant answers the sign-in grant operations (ADR 0041).
-	Grant   *GrantReply  `json:"grant,omitempty"`
-	Invites *InviteReply `json:"invites,omitempty"`
+	Grant            *GrantReply  `json:"grant,omitempty"`
+	Invites          *InviteReply `json:"invites,omitempty"`
+	SiteTextRevision uint64       `json:"site_text_revision,omitempty"`
 }
 
 // numericID is a canonical nonzero decimal that is not a person: a GitHub
@@ -294,7 +296,7 @@ func validLimit(n uint64) bool { return n >= 1<<20 && n <= 1<<50 && n%1024 == 0 
 
 func ParseRequest(b []byte) (Request, error) {
 	var r Request
-	raw, err := object(b, "version", "operation", "provider", "id", "candidate", "default_limit_bytes", "limit_bytes", "login_hint", "actor", "fields", "slug", "teams", "live_limit", "when", "secret", "invite", "keep_account")
+	raw, err := object(b, "version", "operation", "provider", "id", "candidate", "default_limit_bytes", "limit_bytes", "login_hint", "actor", "fields", "slug", "teams", "live_limit", "when", "secret", "invite", "keep_account", "site_text")
 	if err != nil {
 		return Request{}, err
 	}
@@ -304,6 +306,15 @@ func ParseRequest(b []byte) (Request, error) {
 		}
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
+		return Request{}, ErrInvalid
+	}
+	if r.Operation == OpSiteTextSet {
+		if len(raw) != 6 || !validSiteTextRequest(r) || !validSiteTextEdit(raw["site_text"]) {
+			return Request{}, ErrInvalid
+		}
+		return r, nil
+	}
+	if _, present := raw["site_text"]; present {
 		return Request{}, ErrInvalid
 	}
 	if inviteOperation(r.Operation) {
@@ -395,7 +406,7 @@ func ParseRequest(b []byte) (Request, error) {
 }
 func ParseReply(b []byte) (Reply, error) {
 	var r Reply
-	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name", "grant", "invites", "link_owner")
+	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name", "grant", "invites", "link_owner", "site_text_revision")
 	if err != nil {
 		return Reply{}, err
 	}
@@ -404,6 +415,12 @@ func ParseReply(b []byte) (Reply, error) {
 	}
 	if r.Version != 1 {
 		return Reply{}, ErrInvalid
+	}
+	if _, present := raw["site_text_revision"]; present {
+		if len(raw) != 2 || r.SiteTextRevision == 0 {
+			return Reply{}, ErrInvalid
+		}
+		return r, nil
 	}
 	// Every page but those two fits a request's bound.
 	if len(raw["integrations"]) == 0 && len(raw["live_limits"]) == 0 && len(raw["invites"]) == 0 && len(b) > MaxMessage {
@@ -424,7 +441,7 @@ func ParseReply(b []byte) (Reply, error) {
 	}
 	if r.Failure != "" {
 		switch r.Failure {
-		case Denied, Invalid, StateUnavailable, NameCollision, Drift, UIDsExhausted, RuntimeDisabled, RuntimeFull, AdmissionOpen, OperatorOwned, BrowserSetupOff, HostBusy, IntegrationsFile, TenantsFull, QuotaNotInUse, RemovalPending, RemovalStarted, GrantInvalid, GrantExpired, GrantUsed, GrantRevoked, InviteFull, AdmissionUnconfirmed:
+		case Denied, Invalid, StateUnavailable, NameCollision, Drift, UIDsExhausted, RuntimeDisabled, RuntimeFull, AdmissionOpen, OperatorOwned, BrowserSetupOff, HostBusy, IntegrationsFile, TenantsFull, QuotaNotInUse, RemovalPending, RemovalStarted, GrantInvalid, GrantExpired, GrantUsed, GrantRevoked, InviteFull, AdmissionUnconfirmed, SiteTextConflict:
 		default:
 			return Reply{}, ErrInvalid
 		}

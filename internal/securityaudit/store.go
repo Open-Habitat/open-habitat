@@ -250,6 +250,12 @@ func (s Store) Read() (Report, error) {
 			return out, err
 		}
 	}
+	acks, skipped, err := s.readSiteTextAcks()
+	if err != nil {
+		return out, err
+	}
+	out.Events = append(out.Events, acks...)
+	out.SkippedRecords += skipped
 	sort.SliceStable(out.Events, func(i, j int) bool { return out.Events[i].Time.Before(out.Events[j].Time) })
 	for r, count := range counts {
 		out.PublicReads = append(out.PublicReads, ReadCount{r.Day, r.LinkID, count})

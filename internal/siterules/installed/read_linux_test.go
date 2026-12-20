@@ -1,6 +1,6 @@
 //go:build linux
 
-package siterules
+package installed
 
 import (
 	"encoding/json"
@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/open-habitat/open-habitat/internal/core"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 func TestRuntimeSnapshotBeforeFileOfferRule(t *testing.T) {
@@ -21,7 +22,7 @@ func TestRuntimeSnapshotBeforeFileOfferRule(t *testing.T) {
 		{"for":"everyone","id":"scheduled_runs","value":3,"source":"declared"}
 	]}`
 	snapshot, err := parseRuntimeSnapshot([]byte(predecessor))
-	if err != nil || snapshot.Revision != 7 || len(snapshot.Entries) != 3 || string(snapshot.Entries[2].Value) != "3" || snapshot.Entries[2].Source != Declared {
+	if err != nil || snapshot.Revision != 7 || len(snapshot.Entries) != 3 || string(snapshot.Entries[2].Value) != "3" || snapshot.Entries[2].Source != siterules.Declared {
 		t.Fatalf("predecessor facts: %+v %v", snapshot, err)
 	}
 	if limit, err := snapshot.FileOfferLimit(); err != nil || limit != 512<<20 {
@@ -30,15 +31,15 @@ func TestRuntimeSnapshotBeforeFileOfferRule(t *testing.T) {
 
 	// A same-sized catalog missing a different fact does not qualify as a
 	// predecessor, even if its offer limit is valid.
-	snapshot.Entries[1] = Fact{Entry{Key{Everyone, FileOfferMaxBytes}, json.RawMessage(`1073741824`)}, Declared}
+	snapshot.Entries[1] = siterules.Fact{Entry: siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.FileOfferMaxBytes}, Value: json.RawMessage(`1073741824`)}, Source: siterules.Declared}
 	data, err := json.Marshal(snapshot)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := parseRuntimeSnapshot(data); !errors.Is(err, ErrUnavailable) {
+	if _, err := parseRuntimeSnapshot(data); !errors.Is(err, siterules.ErrUnavailable) {
 		t.Fatalf("accepted a snapshot missing public_links: %v", err)
 	}
-	snapshot.Entries = append(snapshot.Entries, Fact{Entry{Key{Everyone, PublicLinks}, json.RawMessage(`0`)}, Default})
+	snapshot.Entries = append(snapshot.Entries, siterules.Fact{Entry: siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.PublicLinks}, Value: json.RawMessage(`0`)}, Source: siterules.Default})
 	data, err = json.Marshal(snapshot)
 	if err != nil {
 		t.Fatal(err)
@@ -63,12 +64,12 @@ func TestReadRejectsUntrustedOrUnavailableFacts(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	path := filepath.Join(dir, "site-rules.json")
-	rows, _ := Resolve(EmptyDeclarations(), EmptyBrowser())
-	snapshot := Snapshot{Version, 1, rows}
+	rows, _ := siterules.Resolve(siterules.EmptyDeclarations(), siterules.EmptyBrowser())
+	snapshot := siterules.Snapshot{Version: siterules.Version, Revision: 1, Entries: rows}
 	valid, _ := json.Marshal(snapshot)
 	deny := func(path string) error {
 		t.Helper()
-		if result, err := read(path); result.Revision != 0 || !errors.Is(err, ErrUnavailable) {
+		if result, err := read(path); result.Revision != 0 || !errors.Is(err, siterules.ErrUnavailable) {
 			t.Fatalf("%s: %+v %v", path, result, err)
 		} else {
 			return err
@@ -108,7 +109,7 @@ func TestReadRejectsUntrustedOrUnavailableFacts(t *testing.T) {
 	snapshot.Version++
 	skew, _ := json.Marshal(snapshot)
 	write(skew)
-	if err := deny(path); !errors.Is(err, ErrVersion) {
+	if err := deny(path); !errors.Is(err, siterules.ErrVersion) {
 		t.Fatal(err)
 	}
 	write([]byte("{"))

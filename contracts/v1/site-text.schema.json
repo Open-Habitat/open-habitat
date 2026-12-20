@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/site-text.schema.json",
+  "title": "The published site text and its one-time acknowledgement",
+  "description": "GET /api/v1/site/text reads the live text and this signed-in person's own acknowledgement. POST acknowledges the observed live snapshot. GET and PUT /api/v1/server/site-text read and replace the text as an administrator. A snapshot revision is a compare-and-swap token, not a document version. Empty text removes the published block; existing acknowledgements are not changed.",
+  "oneOf": [{"$ref": "#/$defs/view"}, {"$ref": "#/$defs/edit"}, {"$ref": "#/$defs/acknowledge"}],
+  "$defs": {
+    "revision": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,19})$"},
+    "text": {"type": "string", "maxLength": 600, "description": "Plain text, at most 600 UTF-8 bytes after outer whitespace is trimmed."},
+    "view": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "web_identity_id", "revision", "text"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "web_identity_id": {"type": "string", "pattern": "^wid_[A-Za-z0-9_-]{8,80}$"},
+        "revision": {"$ref": "#/$defs/revision"},
+        "text": {"$ref": "#/$defs/text"},
+        "acknowledged_at": {"type": "string", "format": "date-time"}
+      }
+    },
+    "edit": {
+      "type": "object", "additionalProperties": false,
+      "required": ["revision", "text"],
+      "properties": {"revision": {"$ref": "#/$defs/revision"}, "text": {"$ref": "#/$defs/text"}}
+    },
+    "acknowledge": {
+      "type": "object", "additionalProperties": false, "required": ["revision"],
+      "properties": {"revision": {"$ref": "#/$defs/revision"}}
+    }
+  }
+}

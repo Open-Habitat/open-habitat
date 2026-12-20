@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "75f2710dac8c6e1fe04e80607f32c8c9c5969397cd6bbc8c7be501e4629dafa1"
+const V1SchemaFingerprint = "7135bd98ad34b0e58e616ca30c88a3c49d688c018d525c0b33c35dc84fac34be"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -125,6 +125,7 @@ var V1SchemaFiles = []string{
 	"site-language.schema.json",
 	"site-onboarding.schema.json",
 	"site-sign-in.schema.json",
+	"site-text.schema.json",
 	"slack-settings.schema.json",
 	"snapshot.schema.json",
 	"speech.schema.json",
@@ -275,6 +276,7 @@ type Server = json.RawMessage
 type SiteLanguage = json.RawMessage
 type SiteOnboarding = json.RawMessage
 type SiteSignIn = json.RawMessage
+type SiteText = json.RawMessage
 type SlackSettings = json.RawMessage
 type Snapshot = json.RawMessage
 type Speech = json.RawMessage

@@ -1,0 +1,81 @@
+import { catalog } from "../i18n";
+
+const fi = {
+  title: "Palvelimen säännöt",
+  limit:
+    "Teksti ohjaa ihmisiä ja agentteja. Se ei tunnista eikä estä aineistoa.",
+  introduction:
+    "Ylläpitäjä on kirjoittanut tämän kaikille palvelimen käyttäjille. Sama teksti tulee Habitatin Pi-keskustelujen agenttien ohjeisiin.",
+  beforeOwn: "Ennen omia ohjeitasi",
+  acknowledge: "Olen lukenut",
+  acknowledged: (when: string) => `Kuittausaika käyttöönotossa: ${when}.`,
+  order: "Agentin ohjeiden järjestys",
+  habitat: "Habitatin ympäristöohje",
+  personal: "Henkilön omat ohjeet",
+  project: "Työtilan AGENTS.md",
+  preview: "Henkilö näkee",
+  previewEmpty: "Tyhjää tekstiä ei näytetä.",
+  editor: "Sääntöteksti",
+  effect:
+    "Uusi henkilö kuittaa tekstin ennen Ohjeet agentille -vaihetta. Jo liittyneet näkevät sen kohdassa Asetukset › Tili › Ohjeet agentille ilman uutta kuittausta.",
+  reach:
+    "Uusi tai uudelleen käynnistetty Pi-keskustelu Habitatissa saa tallennetun tekstin. Päätteen Pi ja Taskfleetin työntekijät eivät vielä saa sitä.",
+  save: "Tallenna teksti",
+  saving: "Tallennetaan…",
+  saved: "Teksti tallennettu.",
+  clearHint:
+    "Tyhjennä kenttä ja tallenna, jos haluat poistaa tekstin näkyvistä.",
+  active: "Julkaistu",
+  inactive: "Ei julkaistu",
+  loading: "Luetaan tekstiä…",
+  unavailable: "Palvelimen tekstiä ei voitu lukea.",
+  saveFailed:
+    "Tallennusta ei voitu varmistaa. Lue tallennettu teksti ennen kuin yrität uudelleen.",
+  saveConflict:
+    "Tallennettu teksti tai muu palvelimen sääntö muuttui. Lue tilanne ennen kuin tallennat uudelleen.",
+  ackFailed: "Kuittausta ei voitu varmistaa. Yritä uudelleen.",
+  ackConflict: "Tilanne muuttui. Lue nyt näkyvä teksti ennen kuittausta.",
+  tooLong: "Lyhennä tekstiä. Enimmäispituus on 600 tavua.",
+  reload: "Lue tallennettu teksti",
+  discardAndReload: "Hylkää luonnos ja lue tallennettu teksti",
+};
+
+export const siteTextCopy = catalog(fi, {
+  title: "Site rules",
+  limit:
+    "The text guides people and agents. It does not detect or block material.",
+  introduction:
+    "An administrator wrote this for everyone on the site. The same text is included in the instructions for agents in Habitat’s Pi conversations.",
+  beforeOwn: "Before your own instructions",
+  acknowledge: "I’ve read this",
+  acknowledged: (when) => `Onboarding acknowledgement: ${when}.`,
+  order: "Order of the agent’s instructions",
+  habitat: "Habitat’s environment guide",
+  personal: "The person’s own instructions",
+  project: "The workspace’s AGENTS.md",
+  preview: "What the person sees",
+  previewEmpty: "Empty text is not shown.",
+  editor: "Rules text",
+  effect:
+    "New people acknowledge this just before Agent instructions. People who have already joined see it in Settings › Account › Agent instructions without acknowledging it again.",
+  reach:
+    "New or restarted Pi conversations in Habitat get the saved text. Terminal Pi and Taskfleet workers don’t receive it yet.",
+  save: "Save text",
+  saving: "Saving…",
+  saved: "Text saved.",
+  clearHint: "Clear the field and save to remove the published text.",
+  active: "Published",
+  inactive: "Not published",
+  loading: "Reading text…",
+  unavailable: "Could not read the site text.",
+  saveFailed:
+    "Could not confirm the save. Read the published text before trying again.",
+  saveConflict:
+    "The published text or another site rule changed. Read the current state before saving again.",
+  ackFailed: "Could not confirm your acknowledgement. Try again.",
+  ackConflict:
+    "The site’s rules changed. Read the text shown now before acknowledging it.",
+  tooLong: "Shorten the text to 600 bytes or less.",
+  reload: "Read published text",
+  discardAndReload: "Discard draft and read published text",
+});

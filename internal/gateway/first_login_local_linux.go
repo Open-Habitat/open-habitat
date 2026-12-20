@@ -35,7 +35,7 @@ func (a *Auth) firstLoginWithoutToken(ctx context.Context, target Identity) erro
 	// Without the administration record nothing is seeded or recorded, as
 	// in a GitHub person's first login.
 	if c, ok := a.onboardingView(); ok {
-		receipt := onboardingReceipt{At: a.now().UTC().Format(time.RFC3339), Mode: c.Repositories.Mode, Defaults: []receiptDefault{}, AIKey: a.seedSiteKeyAtFirstLogin(ctx, target)}
+		receipt := onboardingReceipt{At: a.now().UTC().Format(time.RFC3339), Mode: c.Repositories.Mode, Defaults: []receiptDefault{}, SiteTextOnRoute: a.siteTextOnFirstRoute(), AIKey: a.seedSiteKeyAtFirstLogin(ctx, target)}
 		failed = a.recordReceipt(target.Subject, receipt)
 	}
 	a.giveFirstLoginServiceKeys(target)

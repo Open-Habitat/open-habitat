@@ -23,6 +23,7 @@ import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { Surface } from "../components/Surface";
 import { liveText } from "../i18n";
 import { onboardingSettingsText } from "../text/onboardingSettings";
+import { useExperimentalFeature, useSession } from "./accountPreferences";
 import type { NativeState } from "./CodeHostSettings";
 import { GitHubPlaceNotice } from "./GitHubConnectionNotice";
 import { catalog, GitHubError, lookup, type Repo } from "./github";
@@ -42,6 +43,7 @@ import {
   sameDocument,
   saveServerOnboarding,
 } from "./onboardingConfig";
+import { SiteTextEditor, useSiteTextEditor } from "./SiteText";
 import type { ServerAIView } from "./serverAI";
 import { settingsHref } from "./settingsRoute";
 
@@ -252,6 +254,9 @@ export function OnboardingAdministration({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { identity } = useSession();
+  const textEnabled = useExperimentalFeature("site-text");
+  const siteText = useSiteTextEditor(textEnabled, identity, csrf);
   const [doc, setDoc] = useState<OnboardingDocument>();
   const [siteKey, setSiteKeyView] = useState<SiteKey>();
   const [aiSettings, setAISettings] = useState<ServerAIView>();
@@ -449,7 +454,15 @@ export function OnboardingAdministration({
       <OnboardingSettings
         doc={doc}
         availability={availability}
-        step={step}
+        step={step === "site-text" && !textEnabled ? "instructions" : step}
+        siteText={
+          textEnabled
+            ? {
+                published: siteText.published,
+                editor: <SiteTextEditor editor={siteText} />,
+              }
+            : undefined
+        }
         onStep={setStep}
         onChange={change}
         onAddRepository={() => setFinder(true)}

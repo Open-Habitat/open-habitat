@@ -50,7 +50,8 @@ function Picture({ id, on }: { id: string; on: boolean }) {
     id === "reply-display-hint" ||
     id === "subscription-usage" ||
     id === "internal-sharing" ||
-    id === "antigravity-conversations"
+    id === "antigravity-conversations" ||
+    id === "site-text"
   )
     body = (
       <>

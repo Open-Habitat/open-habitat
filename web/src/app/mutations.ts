@@ -102,6 +102,8 @@ export const mutationClasses = {
   "server.ai-settings": "confirmed",
   "server.onboarding": "confirmed",
   "server.onboarding.ai-key": "confirmed",
+  "server.site_text": "confirmed",
+  "account.site_text_ack": "confirmed",
   "editor.handoff": "confirmed",
   "editor.open": "confirmed",
   "editor.save": "confirmed",

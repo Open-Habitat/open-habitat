@@ -53,6 +53,7 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc("/api/v1/site/language", s.auth.siteLanguageHTTP)
 		mux.HandleFunc(siteSignInPath, s.auth.siteSignInHTTP)
 		mux.HandleFunc("/api/v1/onboarding/site", s.auth.siteOnboardingHTTP)
+		mux.HandleFunc(siteTextPath, s.auth.siteTextHTTP)
 		mux.HandleFunc("/api/v1/account/storage", s.auth.quotaHTTP)
 		mux.HandleFunc("/api/v1/snapshot", s.auth.snapshot)
 		mux.HandleFunc("/api/v1/workspaces/git", s.auth.workspaceGit)

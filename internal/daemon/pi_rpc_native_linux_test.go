@@ -114,6 +114,7 @@ func TestPiRPCNativeSyntheticProvider(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	const siteText = "synthetic-site-guidance \"quoted\"\nsecond synthetic line"
 	assertContext := func(wantShared bool, wantDisplay string) {
 		t.Helper()
 		select {
@@ -123,6 +124,14 @@ func TestPiRPCNativeSyntheticProvider(t *testing.T) {
 			}
 			if got := strings.Contains(system, "Habitat · At send time in this tab:"); got != (wantDisplay != "") || (got && !strings.Contains(system, wantDisplay)) {
 				t.Fatalf("reply display context present: %t, wanted %q", got, wantDisplay)
+			}
+			last := -1
+			for _, layer := range []string{strings.TrimSpace(hostContext), siteText, "personal-append-fixture", "personal-instruction-fixture", "project-instruction-fixture"} {
+				next := strings.Index(system, layer)
+				if next <= last {
+					t.Fatalf("native Pi prompt layer missing or out of order: %q", layer)
+				}
+				last = next
 			}
 			// CLI entry points are an agent-facing discovery contract, not UI
 			// wording. Check them independently of hostContext so removing the
@@ -171,7 +180,7 @@ func TestPiRPCNativeSyntheticProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	prefix := []string{cli, "--provider", "openai", "--model", "initial", "--thinking", "off", "--extension", companion}
-	p, err := launchPiRPCCommand(nativeNodePath(t), prefix, home, cwd, []string{"PATH=/usr/bin:/bin"}, owner, ws, "ws_example123")
+	p, err := launchPiRPCSessionWithHolder(nativeNodePath(t), prefix, home, cwd, []string{"PATH=/usr/bin:/bin"}, owner, ws, "", "ws_example123", multiplayerLaunch{}, siteText)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +310,7 @@ func TestPiRPCNativeSyntheticProvider(t *testing.T) {
 	// Continuation after daemon restart goes through the same additive native
 	// context path; an old history must not lose the current release's guide.
 	p.close()
-	resumed, err := launchPiRPCSession(nativeNodePath(t), []string{cli, "--provider", "openai", "--model", "fake", "--thinking", "off", "--extension", companion}, home, cwd, []string{"PATH=/usr/bin:/bin"}, owner, ws, sessions[0].path, "ws_example123")
+	resumed, err := launchPiRPCSessionWithHolder(nativeNodePath(t), []string{cli, "--provider", "openai", "--model", "fake", "--thinking", "off", "--extension", companion}, home, cwd, []string{"PATH=/usr/bin:/bin"}, owner, ws, sessions[0].path, "ws_example123", multiplayerLaunch{}, siteText)
 	if err != nil {
 		t.Fatal(err)
 	}

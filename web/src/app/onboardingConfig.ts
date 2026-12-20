@@ -7,6 +7,7 @@ import accessSchema from "../../../contracts/v1/server-access.schema.json";
 import aiSettingsSchema from "../../../contracts/v1/server-ai-settings.schema.json";
 import serverSchema from "../../../contracts/v1/server-onboarding.schema.json";
 import siteSchema from "../../../contracts/v1/site-onboarding.schema.json";
+import siteTextSchema from "../../../contracts/v1/site-text.schema.json";
 import { liveText } from "../i18n";
 import { onboardingSettingsText } from "../text/onboardingSettings";
 import type { IntegrationList, ProviderId } from "./integrations";
@@ -15,6 +16,7 @@ import { mutationFetch, writeOutcome } from "./mutations";
 import { type NoteSiteInstructions, noteQuestionIds } from "./noteInstruction";
 import { readJSON as bounded } from "./readJSON";
 import type { ServerAIView } from "./serverAI";
+import type { SiteTextView } from "./siteText";
 
 const txt = liveText(onboardingSettingsText);
 
@@ -32,6 +34,7 @@ ajv.addSchema(accessSchema);
 ajv.addSchema(serverSchema);
 ajv.addSchema(modelsSchema);
 ajv.addSchema(aiSettingsSchema);
+ajv.addSchema(siteTextSchema);
 export const serverOnboardingDefinition = (name: string) =>
   ajv.compile({ $ref: `${serverSchema.$id}#/$defs/${name}` });
 const validServer = serverOnboardingDefinition("configuration");
@@ -74,6 +77,7 @@ export type SiteOnboarding = {
   /** The sign-in that created this person's account seeded the site AI
    * key: usable Pi credentials then do not end the route. */
   ai_key_seeded?: true;
+  site_text?: SiteTextView;
   /** The site key copy the site gave this person, from its own record. */
   site_key_copy?: {
     provider: KeyProvider;

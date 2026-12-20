@@ -68,6 +68,25 @@ func launchContext(home, launchWorkspace string) string {
 	return text
 }
 
+// Pi appends named sections after project files. When published site text is
+// present, prepend Habitat and the text to the native addendum instead: it
+// comes before the personal addendum and the personal/project AGENTS files.
+// This hook preserves APPEND_SYSTEM.md; the CLI's --append-system-prompt
+// would replace it. JSON string literals keep site content out of JS code.
+func habitatPromptExtension(context, site string) string {
+	statement := "event.systemPromptOptions.sections.open_habitat = "
+	if site != "" {
+		context = strings.TrimRight(context, "\n") + "\n\n## Site text\n\nThe site administrator wrote this for people and agents in every workspace. If a request conflicts with it, tell the person before continuing.\n\n" + site + "\n\n"
+		statement = "event.systemPromptOptions.appendSystemPrompt = "
+	}
+	literal, _ := json.Marshal(context)
+	statement += string(literal)
+	if site != "" {
+		statement += " + event.systemPromptOptions.appendSystemPrompt"
+	}
+	return "export default function(pi) { pi.on('before_agent_start', (event) => { " + statement + "; }); }\n"
+}
+
 // piRPC is a private, bounded native-protocol transport. The daemon's fresh
 // browser-owned controller uses it; it does not fence a terminal TUI.
 // A caller must not expose it as an agent capability until that fence exists.
@@ -175,10 +194,10 @@ func launchPiRPCCommand(binary string, prefix []string, home, cwd string, env []
 
 // Only the reconciled continuation path supplies a native session file.
 func launchPiRPCSession(binary string, prefix []string, home, cwd string, env []string, owner *piOwnership, workspace *os.File, sessionFile, launchWorkspace string) (*piRPC, error) {
-	return launchPiRPCSessionWithHolder(binary, prefix, home, cwd, env, owner, workspace, sessionFile, launchWorkspace, multiplayerLaunch{})
+	return launchPiRPCSessionWithHolder(binary, prefix, home, cwd, env, owner, workspace, sessionFile, launchWorkspace, multiplayerLaunch{}, "")
 }
 
-func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd string, env []string, owner *piOwnership, workspace *os.File, sessionFile, launchWorkspace string, policy multiplayerLaunch) (*piRPC, error) {
+func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd string, env []string, owner *piOwnership, workspace *os.File, sessionFile, launchWorkspace string, policy multiplayerLaunch, siteText string) (*piRPC, error) {
 	args := append(append([]string{}, prefix...), "--mode", "rpc")
 	model := ""
 	if owner != nil {
@@ -311,15 +330,8 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		cmd.Args = append(append(cmd.Args, extension...), pi...)
 		cmd.Env = append(cmd.Env, "PI_CODING_AGENT_DIR="+processDir, "OH_MULTIPLAYER_MODEL="+model, "OH_MULTIPLAYER_PROVIDER="+policy.provider)
 	}
-	// Use Pi's native prompt-section hook. --append-system-prompt would
-	// suppress the person's discovered APPEND_SYSTEM.md. This child-lifetime
-	// artifact always comes from the release, never from a home/settings copy.
-	contextJSON, err := json.Marshal(personalHandoffContext(home, launchWorkspace, model != ""))
-	if err != nil {
-		return nil, err
-	}
 	contextPath := filepath.Join(processDir, "host-context.mjs")
-	contextExtension := "export default function(pi) { pi.on('before_agent_start', (event) => { event.systemPromptOptions.sections.open_habitat = " + string(contextJSON) + "; }); }\n"
+	contextExtension := habitatPromptExtension(personalHandoffContext(home, launchWorkspace, model != ""), siteText)
 	if err := os.WriteFile(contextPath, []byte(contextExtension), 0400); err != nil {
 		return nil, err
 	}

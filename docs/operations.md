@@ -1097,7 +1097,8 @@ publications (1–365); zero pauses public links. These entries use the existing
 consumers and their current limits. If you already set `scheduled_runs`,
 `editor.extensions` or `views.link_max_days` in their original locations, keep
 that setting **or** move it into `rules`, not both. Further rule IDs are
-rejected until there is an enforcement path. Browser edits are not yet exposed.
+rejected until there is an enforcement path. The browser does not edit these
+capability switches.
 
 Read `site_rules.entries` and `site_rules.unlocks` in `host plan --json` before
 applying: the plan shows the value and source that each row will have, and
@@ -1117,6 +1118,26 @@ intact and restore the known-good public snapshot before retrying. When
 restoring from backup, restore the private records and their matching public
 revision together; do not remove a valid but mismatched snapshot to force
 apply through.
+
+### Site text for people and agents
+
+Turn on **Site rules** in **Settings › Experimental features**, then save
+one short text under **Settings › Onboarding**. This exposes the editor to
+an administrator; it does not opt anyone else into an experiment. The text
+is not secret: it is readable on the host and becomes part of the native
+prompt in newly launched or restarted Habitat Pi conversations. It does
+not yet reach Taskfleet workers or terminal Pi. Turning off the editor
+leaves the text published; enable it again and save an empty field to remove
+the text. `site.json` does not declare this text.
+
+The gateway's security audit report includes a one-time `site_text` /
+`acknowledge` receipt for each person who acknowledges the onboarding step.
+This records who acted and when, not which revision they read. Changing or
+clearing the rules does not erase the acknowledgement or ask for another.
+Removing and later re-admitting the same sign-in identity does not erase
+that audit receipt either.
+The text guides people and agents. It does not detect or block material.
+Teksti ohjaa ihmisiä ja agentteja. Se ei tunnista eikä estä aineistoa.
 
 ### Applying the site declaration
 

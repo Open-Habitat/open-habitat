@@ -103,7 +103,7 @@ func TestSiteRulesApplyPreservesBrowserBytesAndUnlocks(t *testing.T) {
 	}
 	defer unix.Close(private)
 	defer unix.Close(public)
-	if err := s.commit(private, public, empty, browser, 2); err != nil {
+	if err := s.commit(private, public, empty, browser, 2, nil); err != nil {
 		t.Fatal(err)
 	}
 	decl := scheduleRules(9)
@@ -152,7 +152,7 @@ func TestSiteRulesRecoveryAtPublicationBoundaries(t *testing.T) {
 				if err := writeNew(private, rulesPending+".next", []byte("{")); err != nil {
 					t.Fatal(err)
 				}
-			} else if err := stageRules(private, decl, marshal(siterules.EmptyBrowser()), rev); err != nil {
+			} else if err := stageRules(private, decl, marshal(siterules.EmptyBrowser()), rev, nil); err != nil {
 				t.Fatal(err)
 			}
 			if step == "public-partial" {
@@ -270,6 +270,9 @@ func TestSiteRulesOriginalCatalogCanStillBeApplied(t *testing.T) {
 	if p, err := s.project(decl); err != nil || p.Revision != 4 {
 		t.Fatalf("cannot plan against the original v1 catalog: %+v %v", p, err)
 	}
+	if _, err := s.editText(t.Context(), SiteTextEdit{4, "Synthetic guidance."}, "42", time.Now()); !errors.Is(err, siterules.ErrUnavailable) {
+		t.Fatalf("browser edit bypassed operator catalog migration: %v", err)
+	}
 	// Simulate staging the new catalog and crashing before activating it.
 	private, err := privateDir(s.privateDir, s.owner)
 	if err != nil {
@@ -280,7 +283,7 @@ func TestSiteRulesOriginalCatalogCanStillBeApplied(t *testing.T) {
 	if err := json.Unmarshal([]byte(record), &old); err != nil {
 		t.Fatal(err)
 	}
-	if err := stageRules(private, decl, old.Browser, 5); err != nil {
+	if err := stageRules(private, decl, old.Browser, 5, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.publish(context.Background(), decl); err != nil {
@@ -323,7 +326,7 @@ func TestSiteRulesAmbiguousPendingPublicationKeepsBothRecords(t *testing.T) {
 	defer unix.Close(private)
 	defer unix.Close(public)
 	browser := []byte(`{"version":1,"entries":[{"for":"everyone","id":"scheduled_runs","value":0,"by":"123","at":"2026-01-02T03:04:05Z"}]}`)
-	if err := stageRules(private, empty, browser, 2); err != nil {
+	if err := stageRules(private, empty, browser, 2, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(s.publicPath); err != nil {

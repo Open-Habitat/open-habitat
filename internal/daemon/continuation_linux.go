@@ -374,7 +374,7 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 		return nil, "source_unavailable"
 	}
 	env := append([]string{agentPath(c.home), "USER=" + c.cfg.Username}, restEnv(woke)...)
-	p, err := launchPiRPCSessionWithHolder(c.runtime.Node, prefix, c.home, cwd, env, owner, ws, path, origin.Workspace, policy)
+	p, err := launchPiRPCSessionWithHolder(c.runtime.Node, prefix, c.home, cwd, env, owner, ws, path, origin.Workspace, policy, c.siteTextForLaunch())
 	if err != nil {
 		c.mu.Unlock()
 		return nil, "source_unavailable"

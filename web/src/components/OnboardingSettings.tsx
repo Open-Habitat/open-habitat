@@ -57,12 +57,16 @@ import {
 } from "./SiteKeySettings";
 import { Surface } from "./Surface";
 import "./OnboardingSettings.css";
+
 import { liveText, useLanguage, useText } from "../i18n";
 import { agentNoteText } from "../text/agentNote";
 import { onboardingSettingsText } from "../text/onboardingSettings";
 import { serverAIText } from "../text/serverAI";
+import { siteTextCopy } from "../text/siteText";
+import { SiteTextPreview } from "./SiteText";
 
 const txt = liveText(onboardingSettingsText);
+const siteCopy = liveText(siteTextCopy);
 const aiText = liveText(serverAIText);
 const AISettingsContext = createContext<ServerAIView | undefined>(undefined);
 
@@ -78,6 +82,7 @@ export type OnboardingStep =
   | "repositories"
   | "add-integration"
   | "ai"
+  | "site-text"
   | "instructions"
   | `integration:${ProviderId}`;
 
@@ -168,12 +173,14 @@ const stepName = (step: OnboardingStep) =>
       ? txt.repositories
       : step === "ai"
         ? txt.ai
-        : step === "instructions"
-          ? txt.instructions
-          : step === "add-integration"
-            ? txt.addIntegration
-            : providerCopy[step.slice("integration:".length) as ProviderId]
-                .name;
+        : step === "site-text"
+          ? siteCopy.title
+          : step === "instructions"
+            ? txt.instructions
+            : step === "add-integration"
+              ? txt.addIntegration
+              : providerCopy[step.slice("integration:".length) as ProviderId]
+                  .name;
 
 /** The administrator's list of the route: fixed order, one row per step. */
 function RouteList({
@@ -182,12 +189,14 @@ function RouteList({
   step,
   onStep,
   siteKey,
+  siteText,
 }: {
   doc: OnboardingDocument;
   availability: ProviderAvailability;
   step: OnboardingStep;
   onStep: (step: OnboardingStep) => void;
   siteKey?: SiteKey;
+  siteText?: { published?: string };
 }) {
   const aiSettings = useContext(AISettingsContext);
   let n = 0;
@@ -251,6 +260,16 @@ function RouteList({
           aiHint(doc.ai_account.offer, siteKey, aiSettings),
           doc.ai_account.offer !== "site_key",
         )}
+        {siteText &&
+          row(
+            "site-text",
+            siteText.published === undefined
+              ? siteCopy.loading
+              : siteText.published
+                ? siteCopy.active
+                : siteCopy.inactive,
+            !!siteText.published,
+          )}
         {row("instructions", noteHint(doc), true)}
       </ol>
     </Surface>
@@ -1034,6 +1053,7 @@ export function OnboardingSettings({
   aiSettings,
   keyActions,
   keyLink,
+  siteText,
 }: {
   doc: OnboardingDocument;
   availability: ProviderAvailability;
@@ -1054,22 +1074,34 @@ export function OnboardingSettings({
   aiSettings?: ServerAIView;
   keyActions?: Pick<SiteKeyActions, "remove">;
   keyLink?: SiteKeyLink;
+  siteText?: { published?: string; editor: ReactNode };
 }) {
-  const settings = (
-    <OnboardingStepSettings
-      doc={doc}
-      step={step}
-      availability={availability}
-      onChange={onChange}
-      onStep={onStep}
-      onAddRepository={onAddRepository}
-      facts={facts}
-      disabled={disabled}
-      siteKey={siteKey}
-      keyActions={keyActions}
-      keyLink={keyLink}
-    />
-  );
+  const settings =
+    step === "site-text" && siteText ? (
+      <section
+        className="ob-config"
+        data-step="site-text"
+        aria-label={txt.stepSettings(siteCopy.title)}
+      >
+        <p className="ob-eyebrow">{txt.yourSettings}</p>
+        <h3>{siteCopy.title}</h3>
+        {siteText.editor}
+      </section>
+    ) : (
+      <OnboardingStepSettings
+        doc={doc}
+        step={step}
+        availability={availability}
+        onChange={onChange}
+        onStep={onStep}
+        onAddRepository={onAddRepository}
+        facts={facts}
+        disabled={disabled}
+        siteKey={siteKey}
+        keyActions={keyActions}
+        keyLink={keyLink}
+      />
+    );
   const status = <SaveStatus save={save} onReload={onReload} />;
   return (
     <AISettingsContext.Provider value={aiSettings}>
@@ -1079,7 +1111,9 @@ export function OnboardingSettings({
           data-settings-row="onboarding-preview"
           tabIndex={-1}
         >
-          <p className="ob-lede">{txt.lede}</p>
+          <p className="ob-lede">
+            {siteText ? txt.ledeWithSiteText : txt.lede}
+          </p>
           <ControlButton
             data-testid="onboarding-preview-open"
             size="page"
@@ -1090,7 +1124,7 @@ export function OnboardingSettings({
             {txt.showPreview}
           </ControlButton>
         </div>
-        {preview ? null : status}
+        {preview || step === "site-text" ? null : status}
         <div
           className="ob-layout"
           data-settings-row="onboarding-route"
@@ -1102,6 +1136,7 @@ export function OnboardingSettings({
             step={step}
             onStep={onStep}
             siteKey={siteKey}
+            siteText={siteText}
           />
           <Surface className="s-card ob-cfg-card">
             {preview ? <p className="ob-muted">{txt.inPanel}</p> : settings}
@@ -1113,8 +1148,9 @@ export function OnboardingSettings({
           doc={doc}
           availability={availability}
           host={host}
+          siteText={siteText?.published}
         >
-          {status}
+          {step === "site-text" ? null : status}
           {settings}
           <p className="ob-muted">{txt.previewNote}</p>
         </OnboardingPreview>
@@ -1129,6 +1165,7 @@ type PreviewStep =
   | { id: "repositories" }
   | { id: "integration"; provider: ProviderId; required: boolean }
   | { id: "ai" }
+  | { id: "site-text" }
   | { id: "instructions" }
   | { id: "done" };
 
@@ -1137,6 +1174,7 @@ type PreviewStep =
 export function previewSteps(
   doc: OnboardingDocument,
   availability: ProviderAvailability,
+  siteText?: string,
 ): PreviewStep[] {
   return [
     ...(doc.repositories.mode === "skip"
@@ -1148,6 +1186,7 @@ export function previewSteps(
       required: i.required,
     })),
     ...(doc.ai_account.offer === "site_key" ? [] : [{ id: "ai" } as const]),
+    ...(siteText ? [{ id: "site-text" } as const] : []),
     { id: "instructions" },
     { id: "done" },
   ];
@@ -1160,6 +1199,7 @@ function previewRoute(
   doc: OnboardingDocument,
   availability: ProviderAvailability,
   skipped: ProviderId[],
+  siteText?: string,
 ): OnboardingRouteStep[] {
   const { mode, defaults } = doc.repositories;
   const n = defaults.length;
@@ -1181,6 +1221,7 @@ function previewRoute(
       }),
     ),
     ...(doc.ai_account.offer === "site_key" ? [] : [{ id: "ai" as const }]),
+    ...(siteText ? [{ id: "site-text" } as const] : []),
     { id: "instructions" as const },
   ];
 }
@@ -1189,15 +1230,25 @@ function PreviewStepCard({
   doc,
   step,
   onNext,
+  siteText,
 }: {
   doc: OnboardingDocument;
   step: PreviewStep;
   onNext: (skipped?: boolean) => void;
+  siteText?: string;
 }) {
   const [choice, setChoice] = useState<AIOption>();
   const aiSettings = useContext(AISettingsContext);
   const compiled = useCompiledNote(doc);
   const { mode, defaults } = doc.repositories;
+  if (step.id === "site-text" && siteText)
+    return (
+      <SiteTextPreview
+        text={siteText}
+        label={txt.continue}
+        onNext={() => onNext()}
+      />
+    );
   if (step.id === "instructions")
     return (
       <div className="ob-pv-card" data-testid="onboarding-preview-card">
@@ -1350,11 +1401,13 @@ function PreviewStepCard({
 function PreviewScreen({
   doc,
   availability,
+  siteText,
 }: {
   doc: OnboardingDocument;
   availability: ProviderAvailability;
+  siteText?: string;
 }) {
-  const steps = previewSteps(doc, availability);
+  const steps = previewSteps(doc, availability, siteText);
   const [at, setAt] = useState(0);
   const [skipped, setSkipped] = useState<ProviderId[]>([]);
   const step = steps[Math.min(at, steps.length - 1)];
@@ -1364,7 +1417,9 @@ function PreviewScreen({
       data-testid="onboarding-preview-screen"
       data-at={step.id === "integration" ? step.provider : step.id}
     >
-      <OnboardingRoute steps={previewRoute(doc, availability, skipped)}>
+      <OnboardingRoute
+        steps={previewRoute(doc, availability, skipped, siteText)}
+      >
         <OnboardingFrame
           step={step.id === "integration" ? step.provider : step.id}
         >
@@ -1372,6 +1427,7 @@ function PreviewScreen({
             key={at}
             doc={doc}
             step={step}
+            siteText={siteText}
             onNext={(skip) => {
               if (skip && step.id === "integration")
                 setSkipped((old) => [...old, step.provider]);
@@ -1393,6 +1449,7 @@ export function OnboardingPreview({
   availability,
   host,
   children,
+  siteText,
 }: {
   open: boolean;
   onClose: () => void;
@@ -1400,6 +1457,7 @@ export function OnboardingPreview({
   availability: ProviderAvailability;
   host: string;
   children: ReactNode;
+  siteText?: string;
 }) {
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   const [run, setRun] = useState(0);
@@ -1473,9 +1531,10 @@ export function OnboardingPreview({
                 )}
                 <div className="ob-dev-screen">
                   <PreviewScreen
-                    key={`${JSON.stringify(doc)}|${run}`}
+                    key={JSON.stringify([doc, run, siteText])}
                     doc={doc}
                     availability={availability}
+                    siteText={siteText}
                   />
                 </div>
               </div>

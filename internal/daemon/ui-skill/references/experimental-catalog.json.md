@@ -12,10 +12,19 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "reply-display-hint", "landed": true },
     { "id": "subscription-usage", "landed": true },
     { "id": "internal-sharing", "landed": true },
-    { "id": "antigravity-conversations", "landed": true }
+    { "id": "antigravity-conversations", "landed": true },
+    { "id": "site-text", "landed": true }
   ],
   "fi": {
     "features": {
+      "site-text": {
+        "name": "Palvelimen säännöt",
+        "desc": "Kirjoita yhteinen teksti palvelimen ihmisille ja agenttien ohjeisiin.",
+        "where": "Asetukset › Käyttöönotto, juuri ennen Ohjeet agentille -vaihetta.",
+        "shows": "Uusi henkilö kuittaa tekstin. Julkaistu teksti näkyy myös Tili-sivulla.",
+        "needs": "Ylläpitäjän oikeudet. Kokeilun sammuttaminen piilottaa editorin mutta ei poista julkaistua tekstiä.",
+        "caption": "Palvelimen säännöt"
+      },
       "antigravity-conversations": {
         "name": "Antigravity-keskustelut",
         "desc": "Kokeile Googlen Antigravity-agenttia oman työtilasi keskustelussa. Pi säilyy oletuksena.",
@@ -106,6 +115,14 @@ Generated from internal/experimental/catalog.json; do not edit.
   },
   "en": {
     "features": {
+      "site-text": {
+        "name": "Site rules",
+        "desc": "Write one text for everyone on the site and for the agents’ instructions.",
+        "where": "Settings › Onboarding, just before Agent instructions.",
+        "shows": "New people acknowledge the text. The published text also appears on the Account page.",
+        "needs": "Administrator access. Turning the experiment off hides the editor but does not remove published text.",
+        "caption": "Site rules"
+      },
       "antigravity-conversations": {
         "name": "Antigravity conversations",
         "desc": "Try Google's Antigravity agent in a conversation in your workspace. Pi stays the default.",

@@ -38,6 +38,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/daemon/integrations"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/gateway"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/testgitenv"
 	"github.com/open-habitat/open-habitat/internal/testoidc"
 	"github.com/open-habitat/open-habitat/internal/transport"
@@ -948,7 +949,7 @@ esac
 			cfg.OIDC = &gateway.OIDCConfig{Issuer: oidcFixture.Issuer, ClientID: testoidc.ClientID, ClientSecret: testoidc.ClientSecret, OrganisationRestricted: true, MigrationEmails: map[string]string{"42": "alice@example.invalid"}}
 			oidcHTTP = oidcFixture.Client()
 		}
-		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{IdentityFile: filepath.Join(tmp, "sign-in-identities.json"), OIDCHTTPClient: oidcHTTP, MessagingFixture: messaging, Version: version, ReleaseTransport: noFixtureReleases{}, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
+		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{IdentityFile: filepath.Join(tmp, "sign-in-identities.json"), OIDCHTTPClient: oidcHTTP, MessagingFixture: messaging, Version: version, ReleaseTransport: noFixtureReleases{}, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, AuditDir: tmp, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", paths[p])
 		}, SnapshotPeerUID: func(c *net.UnixConn) int { return peers[c.RemoteAddr().String()] }})
 		if err != nil {
@@ -2196,9 +2197,30 @@ type fixtureBroker struct {
 	limits     sync.Map
 	mu         sync.Mutex
 	created    map[string]bool
+	siteText   siterules.Snapshot
 	// refusal is the broker failure every ensure answers with, as set by
 	// /fixture/broker-refusal; empty answers normally.
 	refusal atomic.Value
+}
+
+func (b *fixtureBroker) ReadSiteText() (siterules.Snapshot, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.siteText.Revision == 0 {
+		b.siteText.Revision = 1
+	}
+	return b.siteText, nil
+}
+
+func (b *fixtureBroker) SetSiteText(_ context.Context, revision uint64, text, actor string) (uint64, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if revision != b.siteText.Revision {
+		return 0, gateway.ErrSiteTextConflict
+	}
+	b.siteText.Revision++
+	b.siteText.SiteText = text
+	return b.siteText.Revision, nil
 }
 
 // Exchange binds each synthetic person at their first ensure on this host,

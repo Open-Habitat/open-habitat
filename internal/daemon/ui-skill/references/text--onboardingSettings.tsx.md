@@ -133,6 +133,8 @@ const fi = {
     "Tallennusta ei voitu vahvistaa. Muutos on voinut tallentua. Lataa nykyinen versio ennen kuin jatkat.",
   reloadCurrent: "Lataa nykyinen versio",
   lede: "Mitä uusi henkilö käy läpi ensimmäisellä kirjautumisella. Vaiheiden järjestys on kiinteä. Muutos tallentuu heti ja koskee seuraavaa uutta käyttöönottoa; jo liittyneet eivät muutu.",
+  ledeWithSiteText:
+    "Vaiheiden järjestys on kiinteä. Muut asetukset tallentuvat heti ja koskevat seuraavaa käyttöönottoa. Palvelimen säännöt tallennetaan erikseen ja ne näkyvät myös jo liittyneille.",
   showPreview: "Näytä henkilön näkymä",
   inPanel: "Asetukset ovat esikatselun sivupaneelissa.",
   previewNote:
@@ -198,6 +200,8 @@ const fi = {
     site_key_stored:
       "Sivuston avain on käytössä. Poista avain ennen kuin vaihdat tapaa.",
     invalid_key: "Avain ei kelpaa valitulle palvelulle.",
+    anthropic_workspace_key_required:
+      "Anthropic-avain on organisaatiokohtainen. Valitse Claude Consolessa työtila ja käytä siihen rajattua avainta.",
     onboarding_world_conflict:
       "Tämä palvelu ei kuulu palvelimen mallien maailmaan. Tarkista Palvelin-asetus ja valitse siihen kuuluva palvelu.",
     admin_required: "Ylläpito-oikeutesi on poistettu.",
@@ -229,7 +233,7 @@ const fi = {
   hideNamed: (q: string) => `Piilota: ${q}`,
   showNamed: (q: string) => `Näytä: ${q}`,
   hiddenTag: "Piilotettu",
-  siteHead: "Sivuston ohje agentille",
+  siteHead: "Ohje muistilappukeskusteluun",
   siteLead:
     "Kirjoita kuin perehdyttäisit uutta kollegaa: mitä agentin pitää saada selville, miksi, ja mitä sen pitää kertoa kysymättä. Pelkkää tekstiä, yhdellä kielellä.",
   siteLabel: "Ohje",
@@ -364,6 +368,8 @@ export const onboardingSettingsText = catalog(fi, {
     "Saving could not be confirmed. The change may have been saved. Load the current version before you continue.",
   reloadCurrent: "Load the current version",
   lede: "What a new person goes through at their first sign-in. The order of the steps is fixed. A change is saved at once and applies to the next new onboarding; people who already joined do not change.",
+  ledeWithSiteText:
+    "The steps are in a fixed order. Other settings save immediately and apply to the next person’s onboarding. Site rules are saved separately and are also visible to people who have already joined.",
   showPreview: "Show the person's view",
   inPanel: "The settings are in the preview's side panel.",
   previewNote:
@@ -430,6 +436,8 @@ export const onboardingSettingsText = catalog(fi, {
     site_key_stored:
       "The site key is in use. Remove the key before changing the way.",
     invalid_key: "The key is not valid for the chosen service.",
+    anthropic_workspace_key_required:
+      "This Anthropic key is not scoped to one workspace. Select a workspace in the Claude Console and use a key scoped to it.",
     onboarding_world_conflict:
       "This service is outside the server's model world. Check the Server settings and choose a service in that world.",
     admin_required: "Your administrator rights have been removed.",
@@ -461,7 +469,7 @@ export const onboardingSettingsText = catalog(fi, {
   hideNamed: (q) => `Hide: ${q}`,
   showNamed: (q) => `Show: ${q}`,
   hiddenTag: "Hidden",
-  siteHead: "The site's instruction to the agent",
+  siteHead: "Instructions for the note conversation",
   siteLead:
     "Write as if briefing a new colleague: what the agent should find out, why, and what it should tell without asking. Plain text, in one language.",
   siteLabel: "Instruction",
