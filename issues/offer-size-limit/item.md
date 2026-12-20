@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-20
 type: feature
 reporter: jari
 status: open
@@ -31,3 +31,9 @@ Next action: a prototype round showing how the administrator sets the limit, wha
 ### 2026-12-17T15:04:35Z · @agent-prototype
 
 Prototyyppikierros 1: design-system/prototypes/rounds/2026-12-17-tarjousraja-t4r9kq (rakennettuna dist/2026-12-17-tarjousraja-t4r9kq/offline.html). Akseli: missä torjunnan syy ja sen hinta levytilassa kerrotaan. Suunnat: 1 Agentti kertoo (Segmented-portaat 512 Mt–5 Gt Säännöissä, CLI kertoo koon, rajan ja levytilan, ja agentti selittää), 2 Kortti (keskusteluun jää torjuttu kortti mittarineen; Säännöissä vapaa arvo ja vaikutus ennen tallennusta), 3 Levytila (raja osuutena levytilasta Tallennustilan alla, levytilan nauha kentän yllä). Suositus: 1, ja Säännöt-riville suunnan 2 vaikutusrivi. Avoimet kysymykset ovat NOTES.md:ssä: koskeeko raja tarjousta vai tiedostoa (erilliset tarjoukset kiertävät sen), portaat vai vapaa arvo, koskeeko raja myös liitteitä. Havainto: nykyinen file_offer_too_large-virhe ei kerro agentille rajaa eikä kokoa, eikä levytilaa tarkisteta ennen kopiointia.
+
+## Decisions
+
+### 2026-12-20T10:16:49Z · @conductor
+
+Maintainer 20.12.2026 chose direction 1 Agentti kertoo, as prototyped (the simplest): a Säännöt row in 'Mitä voi jakaa' with 512 MB (default) · 1 GB · 2 GB · 5 GB and one line on how much of the storage quota a full offer takes; no new person-facing UI; the CLI error tells size, limit, that nothing was copied, who decides the limit and where, and whether each file fits alone, with numbers in details; a separate file_offer_storage_full code checked before copying. Next action: implement.
