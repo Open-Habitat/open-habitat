@@ -249,7 +249,7 @@ func TestSiteKeyGiveAndReplaceCopies(t *testing.T) {
 	rotated := decodeInto[struct {
 		Rotation []sitekeys.Rotation `json:"rotation"`
 	}](t, w.Body.Bytes())
-	if w.Code != 200 || len(rotated.Rotation) != 1 || rotated.Rotation[0] != (sitekeys.Rotation{"43", "replaced"}) || pi["43"].holds() != k2 || pi["42"].holds() != "oauth" {
+	if w.Code != 200 || len(rotated.Rotation) != 1 || rotated.Rotation[0] != (sitekeys.Rotation{Subject: "43", Outcome: "replaced"}) || pi["43"].holds() != k2 || pi["42"].holds() != "oauth" {
 		t.Fatal("rotation", w.Code, w.Body.String())
 	}
 	// A person the next change cannot reach stays on the record with the
