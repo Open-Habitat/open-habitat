@@ -137,26 +137,73 @@ test.describe("Finnish phone", () => {
     await page.getByTestId("composer-stop").tap();
     await expect(page.getByText("Vuoro pysäytettiin.")).toBeVisible();
   });
-  test("@antigravity signed out shows the native sign-in step at phone width", async ({
-    page,
-  }) => {
-    const workspace = await signIn(page);
-    await enable(page);
-    expect((await page.request.get("/fixture/acp-sign-out")).status()).toBe(
-      204,
-    );
-    await pick(page, workspace);
-    await expect(page.getByTestId("acp-start-error")).toContainText(
-      "agy acp --login",
-    );
-    await expect(page.getByTestId("acp-start-error")).toContainText(
-      "ei ole kirjautunut",
-    );
-    await expect(page.getByTestId("antigravity-conversation")).toHaveCount(0);
-    const dialog = await page
-      .getByTestId("new-conversation-model")
-      .boundingBox();
-    expect(dialog?.x).toBeGreaterThanOrEqual(0);
-    expect((dialog?.x ?? 0) + (dialog?.width ?? 0)).toBeLessThanOrEqual(390);
-  });
 });
+
+for (const locale of ["fi-FI", "en-US"]) {
+  test.describe(`Antigravity account on a ${locale} phone`, () => {
+    test.use({
+      baseURL: hostOrigin,
+      ignoreHTTPSErrors: true,
+      locale,
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    test("@antigravity sign in from a refused conversation, then sign out in Settings", async ({
+      page,
+    }) => {
+      const workspace = await signIn(page);
+      await page.goto("/settings/ai");
+      const row = page.getByTestId("antigravity-account");
+      await expect(row).toHaveCount(0);
+      expect((await page.request.get(`${api}/account`)).status()).toBe(404);
+      await enable(page);
+      expect((await page.request.get("/fixture/acp-sign-out")).status()).toBe(
+        204,
+      );
+      await pick(page, workspace);
+      const link = page
+        .getByTestId("acp-start-error")
+        .getByTestId("acp-sign-in-settings");
+      await expect(link).toHaveAttribute("href", "/settings/ai#antigravity");
+      await expect(page.getByTestId("antigravity-conversation")).toHaveCount(0);
+      await link.tap();
+      await expect(page).toHaveURL(/\/settings\/ai#antigravity$/);
+      await expect(page.locator("html")).toHaveAttribute(
+        "lang",
+        locale === "fi-FI" ? "fi" : "en-US",
+      );
+      await expect(page.getByTestId("new-conversation-model")).toHaveCount(0);
+      await expect(row).toBeFocused();
+      const state = row.getByTestId("antigravity-login-state");
+      await expect(state).toHaveAttribute("data-state", "signed_out");
+      expect((await page.request.post(`${api}/account`)).status()).toBe(403);
+      await row.getByTestId("antigravity-sign-in-start").tap();
+      await expect(row.getByTestId("antigravity-sign-in-link")).toHaveAttribute(
+        "href",
+        /^https:\/\/accounts\.google\.com\//,
+      );
+      const code = row.getByTestId("antigravity-code-input");
+      await expect(code).toHaveAttribute("type", "password");
+      const bounds = await code.boundingBox();
+      expect(bounds?.x).toBeGreaterThanOrEqual(0);
+      expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(390);
+      await code.fill("not a code");
+      await expect
+        .poll(() =>
+          code.evaluate(
+            (input: HTMLInputElement) => input.validity.patternMismatch,
+          ),
+        )
+        .toBe(true);
+      await code.fill("fixture/one-time-code");
+      await row.getByTestId("antigravity-code-confirm").tap();
+      await expect(state).toHaveAttribute("data-state", "signed_in");
+      await expect(code).toHaveCount(0);
+      await row.getByTestId("antigravity-sign-out").tap();
+      await expect(state).toHaveAttribute("data-state", "signed_out");
+      await page.reload();
+      await expect(state).toHaveAttribute("data-state", "signed_out");
+    });
+  });
+}

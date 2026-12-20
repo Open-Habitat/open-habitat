@@ -569,6 +569,9 @@ export function AccountSettings({
   const usageEnabled = useExperimentalFeature("subscription-usage");
   const usageText = useText(subscriptionUsageText);
   const usagePreferences = useSessionPreferences();
+  const antigravityEnabled = useExperimentalFeature(
+    "antigravity-conversations",
+  );
   const usagePreferenceReadFailed = usagePreferences.error === "read";
   const usageDisabled =
     usagePreferences.loaded && !usagePreferenceReadFailed && !usageEnabled;
@@ -1162,6 +1165,7 @@ export function AccountSettings({
               csrf={csrf}
               onPiSignIn={onPiSignIn}
               showMissingGoogle={row === "google-ai"}
+              antigravityEnabled={antigravityEnabled}
             />
           </div>
         )}

@@ -45,6 +45,7 @@ for path in SCHEMA_FILES:
 checks = {
     "account-preferences.json": "account-preferences.schema.json",
     "antigravity-waiting.json": "antigravity.schema.json",
+    "antigravity-login.json": "antigravity-login.schema.json",
     "secrets-status.json": "secrets-status.schema.json",
     "messaging-settings-linking.json": "messaging-settings.schema.json",
     "messaging-settings-available.json": "messaging-settings.schema.json",
@@ -948,6 +949,9 @@ must_reject("pi-startup-choice.schema.json", {"model":"example","thinking":"unli
 
 must_reject("claude-login.schema.json", {"schema_version":1,"state":"code","attempt_id":"20261016T120000.000000001","verification_uri":"https://evil.invalid/"})
 must_reject("claude-login-code.schema.json", {"attempt_id":"20261016T120000.000000001","code":"line1\nline2"})
+must_reject("antigravity-login.schema.json", {"schema_version":1,"state":"code","attempt_id":"aabbccdd-1111-4111-8111-001122334455","verification_uri":"https://elsewhere.invalid/"})
+must_reject("antigravity-login.schema.json", {"schema_version":1,"state":"signed_in","code":"not-echoed"})
+must_reject("antigravity-login-code.schema.json", {"attempt_id":"aabbccdd-1111-4111-8111-001122334455","code":"line1\nline2"})
 must_reject("google-login.schema.json", {"schema_version":1,"state":"code","attempt_id":"20261210T120000.000000001","verification_uri":"https://accounts.google.com.evil.invalid/o/oauth2/v2/auth?x=1"})
 must_reject("google-login.schema.json", {"schema_version":1,"state":"pending","verification_uri":"https://accounts.google.com/o/oauth2/v2/auth?x=1"})
 must_reject("google-login-code.schema.json", {"attempt_id":"20261210T120000.000000001","callback_url":"http://127.0.0.1:41000/oauth2callback?code=abc&state=def\nx"})

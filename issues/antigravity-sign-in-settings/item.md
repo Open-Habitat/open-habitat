@@ -3,7 +3,7 @@ created: 2026-12-20
 updated: 2026-12-20
 type: feature
 reporter: jari
-status: open
+status: testing
 preparation: ready
 priority: normal
 related: ['@antigravity-conversations']

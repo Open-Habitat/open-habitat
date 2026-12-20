@@ -1021,7 +1021,9 @@ export const settingsSections = [
 ] as const satisfies readonly SectionEntry[];
 
 export type SettingsSection = (typeof settingsSections)[number];
-export type SettingsRowId = SettingsSection["rows"][number]["id"];
+export type SettingsRowId =
+  | SettingsSection["rows"][number]["id"]
+  | "antigravity";
 
 /** A section as the page shows it: its names in the interface's language.
  * The ids, icon and synonyms are the same in every language; a search

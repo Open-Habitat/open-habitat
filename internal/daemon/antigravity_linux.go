@@ -31,6 +31,10 @@ func (c *ConversationController) acpEnabled() bool {
 }
 
 func (c *ConversationController) stopACPIfDisabled() {
+	if c.acpEnabled() {
+		return
+	}
+	c.agyLogin.cancelActive()
 	c.mu.Lock()
 	if c.acpRunning == 0 || c.acpEnabled() {
 		c.mu.Unlock()
@@ -58,6 +62,9 @@ func (c *ConversationController) antigravity(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	switch r.URL.Path {
+	case agyLoginPath, agyLogoutPath:
+		c.agyAccount(w, r)
+		return
 	case acpPath:
 		switch r.Method {
 		case http.MethodGet:
@@ -143,8 +150,12 @@ func (c *ConversationController) antigravity(w http.ResponseWriter, r *http.Requ
 func (c *ConversationController) acpOpen(w http.ResponseWriter, r *http.Request, b acpBinding) {
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(35 * time.Second))
 	c.mu.Lock()
-	existing := c.acpSessions[b.ID]
+	existing, signingOut := c.acpSessions[b.ID], c.acpSigningOut
 	c.mu.Unlock()
+	if signingOut {
+		snapshotError(w, 503, "acp_busy")
+		return
+	}
 	if existing != nil {
 		existing.mu.Lock()
 		state := existing.view.State
@@ -220,17 +231,21 @@ func acpOpenReply(w http.ResponseWriter, b acpBinding) {
 	historyJSON(w, map[string]any{"schema_version": 1, "session": b.acpListing})
 }
 
-func (c *ConversationController) acpLaunch(ws *os.File, cwd string, b acpBinding, existing *acpSession) (*acpSession, string) {
-	binary := os.Getenv("OPEN_HABITAT_AGY")
+func (c *ConversationController) agyBinary() string {
 	if c.fixture {
-		binary = c.fixtureAGY
+		return c.fixtureAGY
 	}
+	return os.Getenv("OPEN_HABITAT_AGY")
+}
+
+func (c *ConversationController) acpLaunch(ws *os.File, cwd string, b acpBinding, existing *acpSession) (*acpSession, string) {
+	binary := c.agyBinary()
 	if binary == "" {
 		return nil, "acp_missing"
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed || !c.acpEnabled() || c.acpSessions[b.ID] != existing || c.liveCount() >= c.liveLimit() || (existing == nil && len(c.acpSessions) >= acpCatalogLimit) {
+	if c.closed || c.acpSigningOut || !c.acpEnabled() || c.acpSessions[b.ID] != existing || c.liveCount() >= c.liveLimit() || (existing == nil && len(c.acpSessions) >= acpCatalogLimit) {
 		return nil, "acp_busy"
 	}
 	if !c.admits(ws, cwd) {

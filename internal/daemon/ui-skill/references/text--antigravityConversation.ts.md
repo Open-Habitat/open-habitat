@@ -7,6 +7,7 @@ import { catalog } from "../i18n";
 
 const fi = {
   title: "Antigravity",
+  signInSettings: "Avaa Antigravityn kirjautumisasetukset",
   runtime: "Agentti",
   start: "Aloita Antigravityllä",
   opening: "Avataan Antigravity-keskustelua…",
@@ -36,8 +37,7 @@ const fi = {
   errors: {
     acp_missing:
       "Antigravity puuttuu palvelimelta. Asenna Googlen agy ja aseta daemonin OPEN_HABITAT_AGY sen absoluuttiseen polkuun. Käynnistä daemon uudelleen.",
-    acp_signed_out:
-      "Antigravity ei ole kirjautunut. Aja palvelimella omalla käyttäjälläsi agy acp --login ja avaa keskustelu sitten uudelleen.",
+    acp_signed_out: "Antigravity ei ole kirjautunut sisään.",
     acp_session_missing:
       "Antigravity ei löydä tätä keskustelua. Uutta keskustelua ei luotu sen tilalle.",
     acp_unavailable: "Antigravity ei vastannut odotetusti.",
@@ -65,6 +65,7 @@ const fi = {
 
 export const antigravityText = catalog(fi, {
   title: "Antigravity",
+  signInSettings: "Open Antigravity sign-in settings",
   runtime: "Agent",
   start: "Start with Antigravity",
   opening: "Opening the Antigravity conversation…",
@@ -95,8 +96,7 @@ export const antigravityText = catalog(fi, {
   errors: {
     acp_missing:
       "Antigravity is missing on the server. Install Google's agy, set OPEN_HABITAT_AGY to its absolute path for the daemon, and restart the daemon.",
-    acp_signed_out:
-      "Antigravity is signed out. Run agy acp --login on the server as your own user, then reopen the conversation.",
+    acp_signed_out: "Antigravity is signed out.",
     acp_session_missing:
       "Antigravity can't find this conversation. No new conversation was created in its place.",
     acp_unavailable: "Antigravity didn't respond as expected.",

@@ -119,6 +119,21 @@ func (a *Auth) googleLogin(w http.ResponseWriter, r *http.Request) {
 	a.piLogin(w, r, googleLoginPath)
 }
 
+const agyLoginPath = "/api/v1/conversations/antigravity/account"
+const agyLogoutPath = agyLoginPath + "/logout"
+
+func (a *Auth) agyLogin(w http.ResponseWriter, r *http.Request) {
+	path := agyLoginPath
+	if r.URL.Path == agyLogoutPath {
+		if r.Method != http.MethodPost {
+			safe(w, 405, "method_not_allowed")
+			return
+		}
+		path = agyLogoutPath
+	}
+	a.piLogin(w, r, path)
+}
+
 func (a *Auth) piLogin(w http.ResponseWriter, r *http.Request, path string) {
 	if (r.Method != "GET" && r.Method != "POST" && r.Method != "PUT" && r.Method != "DELETE") || !a.exact(r, path) {
 		safe(w, 400, "invalid_request")

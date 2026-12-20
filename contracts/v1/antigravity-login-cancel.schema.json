@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/antigravity-login-cancel.schema.json",
+  "title": "Cancel the native Antigravity login attempt",
+  "type": "object",
+  "required": ["attempt_id"],
+  "properties": {"attempt_id": {"type": "string", "format": "uuid"}},
+  "additionalProperties": false
+}

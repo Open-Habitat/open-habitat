@@ -7,10 +7,27 @@ import sys
 import time
 import uuid
 
-assert sys.argv[1:] == ["acp"]
-assert not any(k.startswith(("OPEN_HABITAT_", "GEMINI_", "SSH_")) for k in os.environ)
+assert not any(k.startswith(("OPEN_HABITAT_", "GEMINI_", "GOOGLE_", "SSH_")) for k in os.environ)
 root = pathlib.Path.home() / ".fake-acp"
 root.mkdir(mode=0o700, exist_ok=True)
+signed_out = root / "signed-out"
+if sys.argv[1:] != ["acp"]:
+    assert pathlib.Path.cwd() == pathlib.Path.home() and not sys.stdin.isatty()
+    match sys.argv[1:]:
+        case ["--version"]:
+            print("1.5.28")
+        case ["login", "--status"]:
+            sys.exit(1 if signed_out.exists() else 0)
+        case ["login", "--no-browser"]:
+            print("https://accounts.google.com/o/oauth2/auth?response_type=code&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&code_challenge_method=S256&state=synthetic&code_challenge=synthetic", flush=True)
+            if sys.stdin.readline().rstrip("\n") != "fixture/one-time-code":
+                sys.exit(1)
+            signed_out.unlink(missing_ok=True)
+        case ["logout"]:
+            signed_out.touch()
+        case _:
+            sys.exit(2)
+    sys.exit(0)
 session = ""
 entries = []
 prompt = request = question = None

@@ -94,6 +94,31 @@ describe("an administrator write the gateway holds for a sign-in", () => {
     release();
   });
 
+  it("never queues an Antigravity one-time code behind another sign-in", async () => {
+    const release = hostConfirmations();
+    const path = "/api/v1/conversations/antigravity/account";
+    const fetch = vi.fn().mockResolvedValueOnce(refusal(path));
+    vi.stubGlobal("fetch", fetch);
+    let completed = false;
+    const result = mutationFetch("antigravity.login", path, {
+      ...init,
+      method: "PUT",
+      body: JSON.stringify({ code: "fixture/one-time-code" }),
+    }).then((response) => {
+      completed = true;
+      return response;
+    });
+    try {
+      await vi.waitFor(() => expect(completed || !!waitingWrite()).toBe(true));
+      expect(waitingWrite()).toBeUndefined();
+      expect((await result).status).toBe(403);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      settleWaiting(false);
+      release();
+    }
+  });
+
   it("lets one write wait at a time", async () => {
     const release = hostConfirmations();
     const write = {

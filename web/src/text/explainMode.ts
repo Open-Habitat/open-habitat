@@ -2289,6 +2289,34 @@ const fi = {
       lead: "Estää käyttämättömällä kutsulinkillä liittymisen.",
       know: "Jos kutsu on jo käytetty, poista henkilö sen sijaan.",
     },
+    M95: {
+      name: "Kirjaudu sisään",
+      lead: "Pyytää Antigravityltä linkin, jolla voit kirjautua Googlessa.",
+    },
+    M96: {
+      name: "Avaa Googlen kirjautuminen",
+      lead: "Avaa Googlen uuteen välilehteen. Palaa tänne, kun olet saanut kertakäyttöisen koodin.",
+    },
+    M97: {
+      name: "Vahvista koodi",
+      lead: "Lähettää kertakäyttöisen koodin Antigravitylle, joka viimeistelee kirjautumisen.",
+    },
+    M98: {
+      name: "Keskeytä",
+      lead: "Pysäyttää Antigravityn kirjautumisyrityksen. Voit aloittaa uuden samasta kohdasta.",
+    },
+    M99: {
+      name: "Kirjaudu ulos",
+      lead: "Kirjaa Antigravityn ulos tältä palvelimelta. Käynnissä olevat Antigravity-keskustelut keskeytyvät.",
+    },
+    M100: {
+      name: "Avaa Antigravityn kirjautumisasetukset",
+      lead: "Siirtyy asetusten kohtaan, jossa voit kirjautua Antigravityyn.",
+    },
+    M101: {
+      name: "Kertakäyttöinen koodi",
+      lead: "Liitä Googlen näyttämä koodi, älä salasanaasi.",
+    },
     M23: {
       name: "Levytila",
       lead: "Kotihakemistojen levy ja kunkin käyttäjän tilaraja.",
@@ -5203,6 +5231,34 @@ export const explainModeText = catalog(
         name: "Revoke invitation",
         lead: "Stops anyone joining with this unused invitation link.",
         know: "If someone already used it, remove that person instead.",
+      },
+      M95: {
+        name: "Sign in",
+        lead: "Asks Antigravity for a link to sign in at Google.",
+      },
+      M96: {
+        name: "Open Google sign-in",
+        lead: "Opens Google in a new tab. Come back here when you have the one-time code.",
+      },
+      M97: {
+        name: "Confirm code",
+        lead: "Sends the one-time code to Antigravity so it can finish signing in.",
+      },
+      M98: {
+        name: "Cancel",
+        lead: "Stops this Antigravity sign-in attempt. You can start again from the same setting.",
+      },
+      M99: {
+        name: "Sign out",
+        lead: "Signs Antigravity out on this server and interrupts running Antigravity conversations.",
+      },
+      M100: {
+        name: "Open Antigravity sign-in settings",
+        lead: "Takes you to the setting where you can sign in to Antigravity.",
+      },
+      M101: {
+        name: "One-time code",
+        lead: "Paste the code Google shows you, not your password.",
       },
       M23: {
         name: "Disk space",

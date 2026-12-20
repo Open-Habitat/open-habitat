@@ -30,6 +30,7 @@ import {
   openACP,
   watchACP,
 } from "./antigravity";
+import { settingsHref } from "./settingsRoute";
 import { useConversationDraft, useDraftValue } from "./useConversationDraft";
 import "./AntigravityConversation.css";
 
@@ -73,11 +74,27 @@ export function ACPConversationList({ workspace }: { workspace: string }) {
 export function ACPErrorText({
   code,
   fallback,
+  onOpenSettings,
 }: {
   code: string;
   fallback?: "create" | "send";
+  onOpenSettings?: () => void;
 }) {
   const t = useText(antigravityText);
+  if (code === "acp_signed_out") {
+    return (
+      <>
+        {t.errors.acp_signed_out}{" "}
+        <Link
+          to={settingsHref("tekoaly", "antigravity")}
+          data-testid="acp-sign-in-settings"
+          onClick={onOpenSettings}
+        >
+          {t.signInSettings}
+        </Link>
+      </>
+    );
+  }
   return (
     t.errors[code as keyof typeof t.errors] ??
     (fallback === "create"

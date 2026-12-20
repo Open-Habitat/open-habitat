@@ -81,6 +81,7 @@ export const mutationClasses = {
   "pi.credentials": "confirmed",
   "pi.claude_login": "confirmed",
   "pi.google_login": "confirmed",
+  "antigravity.login": "confirmed",
   "integrations.account": "confirmed",
   "integrations.messaging": "confirmed",
   "integrations.slack": "confirmed",
@@ -151,6 +152,9 @@ export async function mutationFetch(
 ): Promise<Response> {
   if (!(command in mutationClasses)) throw new Error("unknown command");
   const response = await fetch(url, init);
+  // The Antigravity code belongs only to this attempt. Do not retain its
+  // body in the shared sign-in queue or replay it after another sign-in.
+  if (command === "antigravity.login") return response;
   const refusal = await confirmRefusal(response);
   if (!refusal) return response;
   const confirmed = await awaitConfirmation({ ...refusal, command, url, init });

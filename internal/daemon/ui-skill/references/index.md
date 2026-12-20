@@ -82,6 +82,7 @@ A label alone does not establish that a control is available to this person.
 - [text/aiOfferList.ts](text--aiOfferList.ts.md)
 - [text/aiSignIn.ts](text--aiSignIn.ts.md)
 - [text/antigravityConversation.ts](text--antigravityConversation.ts.md)
+- [text/antigravitySignIn.ts](text--antigravitySignIn.ts.md)
 - [text/app.ts](text--app.ts.md)
 - [text/appError.ts](text--appError.ts.md)
 - [text/appMessages.ts](text--appMessages.ts.md)

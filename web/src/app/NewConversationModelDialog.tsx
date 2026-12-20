@@ -96,7 +96,11 @@ export function NewConversationModelDialog({
               <p role="status">{a.opening}</p>
             ) : problem ? (
               <p role="status" data-testid="acp-start-error">
-                <ACPErrorText code={problem} fallback="create" />
+                <ACPErrorText
+                  code={problem}
+                  fallback="create"
+                  onOpenSettings={onClose}
+                />
               </p>
             ) : null
           ) : (

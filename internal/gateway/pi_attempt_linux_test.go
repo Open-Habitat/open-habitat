@@ -17,7 +17,7 @@ import (
 )
 
 func TestPiAttemptAuthenticatedMappedSocket(t *testing.T) {
-	for _, path := range []string{piAttemptPath, "/api/v1/pi/claude-login", googleLoginPath, integrationLoginPath} {
+	for _, path := range []string{piAttemptPath, "/api/v1/pi/claude-login", googleLoginPath, integrationLoginPath, agyLoginPath, agyLogoutPath} {
 		t.Run(path, func(t *testing.T) { testNativeLoginMappedSocket(t, path) })
 	}
 }
@@ -81,7 +81,11 @@ func testNativeLoginMappedSocket(t *testing.T, path string) {
 	if w := send("POST", token, map[string]string{"Origin": "https://host.test"}); w.Code != 403 {
 		t.Fatalf("missing csrf: %d", w.Code)
 	}
-	if w := send("GET", "", nil); w.Code != 401 {
+	read := "GET"
+	if path == agyLogoutPath {
+		read = "POST"
+	} // logout is write-only
+	if w := send(read, "", nil); w.Code != 401 {
 		t.Fatalf("anonymous: %d", w.Code)
 	}
 	if w := send("POST", token, map[string]string{"Origin": "https://host.test", "X-Agent-Host-CSRF": "csrf-secret", "X-Agent-Host-Socket": "/tmp/foreign", "X-Agent-Host-Session": strings.Repeat("B", 43)}); w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
@@ -98,7 +102,7 @@ func testNativeLoginMappedSocket(t *testing.T, path string) {
 	a.mu.Lock()
 	delete(a.sessions, token)
 	a.mu.Unlock()
-	if w := send("GET", token, nil); w.Code != 401 {
+	if w := send(read, token, nil); w.Code != 401 {
 		t.Fatalf("stale tab: %d", w.Code)
 	}
 }

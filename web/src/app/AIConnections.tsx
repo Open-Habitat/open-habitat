@@ -26,6 +26,7 @@ import { aiSignInText } from "../text/aiSignIn";
 import { piCredentialsText } from "../text/piCredentials";
 import { serverAIText } from "../text/serverAI";
 import { useAISignIn } from "./AISignIn";
+import { AntigravitySignIn } from "./AntigravitySignIn";
 import {
   canOffer,
   conflictingPlan,
@@ -181,10 +182,12 @@ export function AIConnections({
   csrf,
   onPiSignIn,
   showMissingGoogle,
+  antigravityEnabled,
 }: {
   csrf?: string;
   onPiSignIn?: () => void;
   showMissingGoogle?: boolean;
+  antigravityEnabled?: boolean;
 }) {
   const [server, setServer] = useState<ServerAIView>();
   const [credentials, setCredentials] = useState<Credentials>();
@@ -526,6 +529,7 @@ export function AIConnections({
         rows={rows("subscription")}
         options={credentials ? keyOffers("subscription") : []}
       />
+      {antigravityEnabled && <AntigravitySignIn key={csrf} csrf={csrf} />}
       {credentials ? (
         <section
           className="s-ai-connections"

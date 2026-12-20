@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "9ce320fd475bfa3a96862c6e47c23735728e2a44cac9d3f99c97c03dd9792ca5"
+const V1SchemaFingerprint = "d632c1da3e3fa0fbe611a9b8c28a5772153e97d09b183ea509c546319e0ea2e0"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -28,6 +28,9 @@ var V1SchemaFiles = []string{
 	"agent-work.schema.json",
 	"agent-workspaces.schema.json",
 	"annotations.schema.json",
+	"antigravity-login-cancel.schema.json",
+	"antigravity-login-code.schema.json",
+	"antigravity-login.schema.json",
 	"antigravity.schema.json",
 	"attachments.schema.json",
 	"browser.schema.json",
@@ -175,6 +178,9 @@ type AgentWake = json.RawMessage
 type AgentWork = json.RawMessage
 type AgentWorkspaces = json.RawMessage
 type Annotations = json.RawMessage
+type AntigravityLoginCancel = json.RawMessage
+type AntigravityLoginCode = json.RawMessage
+type AntigravityLogin = json.RawMessage
 type Antigravity = json.RawMessage
 type Attachments = json.RawMessage
 type Browser = json.RawMessage

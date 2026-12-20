@@ -110,6 +110,8 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc(slackread.SettingsPath, s.auth.slackRoute)
 		mux.HandleFunc("/api/v1/pi/claude-login", s.auth.claudeLogin)
 		mux.HandleFunc(googleLoginPath, s.auth.googleLogin)
+		mux.HandleFunc(agyLoginPath, s.auth.agyLogin)
+		mux.HandleFunc(agyLogoutPath, s.auth.agyLogin)
 		mux.HandleFunc("/api/v1/onboarding/github/repos", s.auth.githubRepos)
 		mux.HandleFunc(githubLookupPath, s.auth.githubLookup)
 		mux.HandleFunc(githubClonesPath, s.auth.githubClones)

@@ -44,34 +44,52 @@ type acpFrame struct {
 	Error   *acpFault       `json:"error,omitempty"`
 }
 
-type acpPeer struct {
+type agyChild struct {
 	cmd          *exec.Cmd
 	in, out      *os.File
-	writes       chan []byte
 	done, reaped chan struct{}
 	once         sync.Once
 	closing      atomic.Bool
 	processMu    sync.Mutex // PID remains reserved until Wait under this lock
 	waited       bool
-	mu           sync.Mutex
-	next         uint64
-	pending      map[string]func(acpFrame)
+	exitErr      error // published by closing reaped
+}
+
+type acpPeer struct {
+	*agyChild
+	writes  chan []byte
+	mu      sync.Mutex
+	next    uint64
+	pending map[string]func(acpFrame)
 }
 
 func launchACP(binary, home, username, cwd string, ws *os.File) (*acpPeer, error) {
+	child, err := launchAGY(binary, home, username, cwd, fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), ws.Fd()), "acp")
+	if err != nil {
+		return nil, err
+	}
+	p := &acpPeer{agyChild: child, writes: make(chan []byte, 8), pending: make(map[string]func(acpFrame))}
+	go p.write()
+	return p, nil
+}
+
+func launchAGY(binary, home, username, cwd, dir string, args ...string) (*agyChild, error) {
 	if !filepath.IsAbs(binary) || filepath.Clean(binary) != binary {
 		return nil, os.ErrNotExist
 	}
-	cmd := exec.Command(binary, "acp")
-	cmd.Dir = fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), ws.Fd())
+	cmd := exec.Command(binary, args...)
+	cmd.Dir = dir
 	// No provider keys, Habitat routing, SSH agent, or interactive terminal.
 	// The native runtime reads its own sign-in state from this person's profile.
 	cmd.Env = []string{"HOME=" + home, "USER=" + username, "LOGNAME=" + username, "PWD=" + cwd, "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8"}
 	// Linux desktop Secret Service is per UID. Use only its conventional
 	// per-user bus, not an address inherited from an interactive shell.
-	dir := fmt.Sprintf("/run/user/%d", os.Geteuid())
-	if st, err := os.Lstat(filepath.Join(dir, "bus")); err == nil && st.Mode()&os.ModeSocket != 0 && st.Sys().(*syscall.Stat_t).Uid == uint32(os.Geteuid()) {
-		cmd.Env = append(cmd.Env, "XDG_RUNTIME_DIR="+dir, "DBUS_SESSION_BUS_ADDRESS=unix:path="+dir+"/bus")
+	userRun := fmt.Sprintf("/run/user/%d", os.Geteuid())
+	if st, err := os.Lstat(filepath.Join(userRun, "bus")); err == nil && st.Mode()&os.ModeSocket != 0 && st.Sys().(*syscall.Stat_t).Uid == uint32(os.Geteuid()) {
+		cmd.Env = append(cmd.Env, "XDG_RUNTIME_DIR="+userRun, "DBUS_SESSION_BUS_ADDRESS=unix:path="+userRun+"/bus")
+	}
+	if args[0] != "acp" {
+		cmd.Env = append(cmd.Env, "AGY_CLI_DISABLE_AUTO_UPDATE=true")
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL, Setpgid: true}
 	outR, outW, err := os.Pipe()
@@ -86,7 +104,7 @@ func launchACP(binary, home, username, cwd string, ws *os.File) (*acpPeer, error
 	}
 	defer inR.Close()
 	cmd.Stdout, cmd.Stdin = outW, inR
-	p := &acpPeer{cmd: cmd, in: inW, out: outR, writes: make(chan []byte, 8), done: make(chan struct{}), reaped: make(chan struct{}), pending: make(map[string]func(acpFrame))}
+	p := &agyChild{cmd: cmd, in: inW, out: outR, done: make(chan struct{}), reaped: make(chan struct{})}
 	started := make(chan error, 1)
 	go func() {
 		// Linux Pdeathsig follows the spawning thread, not just the daemon.
@@ -104,11 +122,10 @@ func launchACP(binary, home, username, cwd string, ws *os.File) (*acpPeer, error
 		inW.Close()
 		return nil, err
 	}
-	go p.write()
 	return p, nil
 }
 
-func (p *acpPeer) wait() {
+func (p *agyChild) wait() {
 	// Observe exit without reaping first. Kill residual processes in the
 	// original group while the leader's PID still cannot be reused.
 	var err error
@@ -122,7 +139,7 @@ func (p *acpPeer) wait() {
 	if err == nil {
 		_ = unix.Kill(-p.cmd.Process.Pid, unix.SIGKILL)
 	}
-	_ = p.cmd.Wait()
+	p.exitErr = p.cmd.Wait()
 	p.waited = true
 	p.processMu.Unlock()
 	// Drain final complete frames, but don't wait for an escaped descendant.
@@ -132,7 +149,7 @@ func (p *acpPeer) wait() {
 
 // Ordinary stops close stdin first so the native runtime can settle its
 // own files. Bound the grace period; faults/timeouts use stop immediately.
-func (p *acpPeer) finish() {
+func (p *agyChild) finish() {
 	if !p.closing.CompareAndSwap(false, true) {
 		return
 	}
@@ -140,7 +157,7 @@ func (p *acpPeer) finish() {
 	time.AfterFunc(2*time.Second, p.stop)
 }
 
-func (p *acpPeer) stop() {
+func (p *agyChild) stop() {
 	p.once.Do(func() {
 		close(p.done)
 		_ = p.in.Close()

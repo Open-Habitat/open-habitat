@@ -49,12 +49,14 @@ type ConversationController struct {
 	presence       map[string]map[string]*presenceEntry
 	presenceTimers map[string]*time.Timer
 
-	mu           sync.Mutex
-	sessions     map[string]*conversation
-	acpSessions  map[string]*acpSession // owner-only; never published as Pi IDs
-	acpRunning   int                    // live-child places held until reap, under mu
-	acpCatalogMu sync.Mutex             // orders native-address binding writes
-	fixtureAGY   string                 // synthetic host's inert ACP executable
+	mu            sync.Mutex
+	sessions      map[string]*conversation
+	acpSessions   map[string]*acpSession // owner-only; never published as Pi IDs
+	acpRunning    int                    // live-child places held until reap, under mu
+	acpSigningOut bool                   // native logout fences new ACP children, under mu
+	agyLogin      agyLogin
+	acpCatalogMu  sync.Mutex // orders native-address binding writes
+	fixtureAGY    string     // synthetic host's inert ACP executable
 	// titleWork counts histories being named without a handle, by
 	// conversation, for the work census (work_census_linux.go).
 	titleWork map[string]int
@@ -492,6 +494,9 @@ func (c *ConversationController) shutdown() {
 		acp = append(acp, s)
 	}
 	c.mu.Unlock()
+	if released := c.agyLogin.cancelActive(); released != nil {
+		<-released
+	}
 	for _, s := range acp {
 		s.finish()
 	}

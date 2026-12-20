@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "state": "code",
+  "attempt_id": "aabbccdd-1111-4111-8111-001122334455",
+  "verification_uri": "https://accounts.google.com/o/oauth2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&code_challenge_method=S256&state=synthetic&code_challenge=synthetic"
+}
