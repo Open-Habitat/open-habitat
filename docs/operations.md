@@ -1322,6 +1322,14 @@ and use the printed `operator_binary` path below. Set only
 converge admission, roles, profiles or quota changes separately before planning
 the release transition.
 
+When upgrading from a release without `file_offers.max_bytes`, follow the
+upgrade with a separately planned and approved `host apply` using the
+successor binary. This is required even if keeping 512 MiB. New offers are
+unavailable until the apply publishes the updated rules; existing offers are
+not affected. A predecessor operator binary cannot plan or apply against the
+expanded catalog. Review the apply plan for unrelated changes, including the
+quota default described below.
+
 The upgrade converges no administration. Administrators must already be
 site.json's (`upgrade.predecessor` reports `predecessor_administrators_not_applied`
 otherwise). The quota default is the gateway's current value: a default an
@@ -2387,7 +2395,9 @@ A view address is a bearer secret in a URL path, so the ingress in front of the 
 
 The interface is in Finnish and English. Each person chooses System, Suomi or English in Settings › Appearance; the choice lives in their own `~/.config/open-habitat/preferences.json` and follows them across devices. Someone who has not chosen gets the server default, and System follows the browser: a Finnish browser gets Finnish and any other language English. The installation sets the default with `ui.default_language` (`system`, `fi` or `en`; omitted means `system`) in `site.json`, which host apply publishes as `oauth.default_language`. An administrator's choice in Settings › Server takes its place and is kept in the gateway's administration state, so a later apply does not undo it. Sign-in and the landing page know no person yet and follow the server default and the browser; the gateway answers them at the public `GET /api/v1/site/language`, which names nothing but that default.
 
-An agent offers frozen copies of workspace files to the person in a conversation (`open-habitat agent file offer`). The copies count against the person's storage quota. The default is 512 MiB per offer; to raise it, add an entry like `{"for":"everyone","id":"file_offers.max_bytes","value":2147483648}` to `rules.entries` in `site.json` (with `rules.version` set to `1`). Values are bytes: 536870912, 1073741824, 2147483648 or 5368709120. Run the approved `host apply` when deploying this rule, even if keeping the default: it publishes the new catalog, whereas a binary upgrade alone does not. Without the applied rules, new offers are refused; existing offers remain readable and removable. Lowering the limit does not remove previously frozen copies.
+An agent offers workspace files to the person in a conversation (`open-habitat agent file offer`). The daemon freezes a copy under the person's `~/.local/state/open-habitat/files/` (at most 200 files per offer, counted against their quota). Offers stay until removed. The gateway serves the bytes as attachments, with only images, audio and video announced by type for the app's own elements, and a sandboxing CSP on every response.
+
+The default is 512 MiB per offer. To raise it, add an entry like `{"for":"everyone","id":"file_offers.max_bytes","value":2147483648}` to `rules.entries` in `site.json` (with `rules.version` set to `1`) and run the approved `host apply`. Values are bytes: 536870912, 1073741824, 2147483648 or 5368709120. Lowering the limit does not remove previously frozen copies, and raising it does not raise a person's quota or the separate public link publication limit. Allow roughly 10 MiB/s or more sustained copy throughput for the largest offer to reply within the command's nine-minute budget. If the reply timed out, check the conversation or reuse the original idempotency key before attempting to create another copy.
 
 ### Browser transport and script policy
 
