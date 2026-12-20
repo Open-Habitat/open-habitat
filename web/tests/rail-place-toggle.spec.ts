@@ -219,8 +219,13 @@ test("phone navigation can close the open place without losing the workspace", a
   await expect(page).toHaveURL(url);
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await openedConversation(page);
-  await page.getByTestId("message-input").fill("Phone draft");
   const conversation = page.url();
+  // The opened frame survives the placeholder's route replacement. Load the
+  // settled URL before testing drawer behavior, so that replacement cannot
+  // dismiss the drawer between its open and Shares clicks.
+  await page.goto(conversation);
+  await openedConversation(page);
+  await page.getByTestId("message-input").fill("Phone draft");
   await page.getByTestId("navigation-open").click();
   await page.getByTestId("rail-shares").click();
   await expect(page.getByTestId("shares-page")).toBeVisible();
