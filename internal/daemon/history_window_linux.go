@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -44,14 +46,28 @@ func conversational(e historyEntry) bool {
 // or, when messages > 0, the messages-th conversational entry. The before
 // boundary is a witness and counts toward neither bound.
 func readNativeWindowBounded(path string, uid int, beforeKey string, limit, messages int, contentKey string) nativeSession {
-	return nativeWindow(path, uid, beforeKey, limit, messages, contentKey, true)
+	return nativeWindow(path, uid, beforeKey, limit, messages, contentKey, true, nil)
 }
 
 // readNativeTail reads the newest limit visible entries of the active branch
 // without hashing the file: a reader that answers from the tail and binds no
 // revision reads only the tail.
 func readNativeTail(path string, uid int, limit int) nativeSession {
-	return settleNativeWindow(func() nativeSession { return nativeWindow(path, uid, "", limit, 0, "", false) })
+	return settleNativeWindow(func() nativeSession { return nativeWindow(path, uid, "", limit, 0, "", false, nil) })
+}
+
+// readNativeActivity answers from the same append-tolerant branch tail as
+// history paging. Optional snapshot enrichment need not scan or hash old turns.
+func readNativeActivity(ctx context.Context, parent nativeSession, uid int) (time.Time, bool) {
+	s := settleNativeWindow(func() nativeSession { return nativeWindow(parent.path, uid, "", 1, 0, "", false, ctx) })
+	if ctx.Err() != nil || s.state != "readable" || s.id != parent.id || s.cwd != parent.cwd {
+		return time.Time{}, false
+	}
+	if len(s.entries) == 0 {
+		return time.Time{}, true
+	}
+	at, err := time.Parse(time.RFC3339Nano, s.entries[0].Timestamp)
+	return at, err == nil
 }
 
 // unchangedNativeRevision reports whether the native file still has the
@@ -95,12 +111,15 @@ func unchangedNativeRevision(path string, uid int, revision string) bool {
 // it checks the file again; tests append to the file there.
 var nativeWindowReadHook func()
 
-func nativeWindow(path string, uid int, beforeKey string, limit, messages int, contentKey string, hashed bool) nativeSession {
+func nativeWindow(path string, uid int, beforeKey string, limit, messages int, contentKey string, hashed bool, activityCtx context.Context) nativeSession {
 	var result nativeSession
 	gone := func(reason string) nativeSession { return nativeSession{refusal: reason} }
 	refuse := func(reason string) nativeSession {
 		result.state, result.refusal = "corrupt", reason
 		return result
+	}
+	if activityCtx != nil && activityCtx.Err() != nil {
+		return gone("source_read_failed")
 	}
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Size() < 1 {
@@ -194,6 +213,11 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		if entry.Kind == "" {
 			return true
 		}
+		if activityCtx != nil {
+			result.entries = append(result.entries, entry)
+			stopped = true
+			return false
+		}
 		if contentKey != "" {
 			if entry.Key != contentKey {
 				return true
@@ -212,13 +236,18 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		}
 		return true
 	}
-	err = reverseLines(f, size, func(line []byte) bool {
+	var source io.ReaderAt = f
+	if activityCtx != nil {
+		source = activityReadAt{activityCtx, f}
+	}
+	err = reverseLines(source, size, func(line []byte) bool {
 		// Every decode below reads the slim record; the original line is
 		// kept only for a content read, which serves the image itself.
 		record, slim := slimNativeLine(line)
 		var e struct {
-			ID   string `json:"id"`
-			Type string `json:"type"`
+			ID      string `json:"id"`
+			Type    string `json:"type"`
+			Display bool   `json:"display"`
 			// Present, even as null, it makes a tree entry: a leaf at the
 			// root (Palaa tähän before the first message) is a chain of one.
 			ParentID json.RawMessage `json:"parentId"`
@@ -270,7 +299,7 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		// Read retry proof even above a before-page boundary. An old
 		// attempt's notice does not depend on loading its newer reply.
 		var retryReply historyEntry
-		if proof := nativeProviderRetry(full); proof.Reply != "" {
+		if proof := nativeProviderRetry(full); activityCtx == nil && proof.Reply != "" {
 			retryProof = proof
 		}
 		if retryProof.Reply == e.ID {
@@ -292,7 +321,21 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 			return true
 		}
 		var entry historyEntry
-		if result.boundaryFound && (contentKey == "" || e.ID == contentKey) {
+		if activityCtx != nil {
+			role, display := "", e.Display
+			if e.Type == "message" {
+				var msg struct {
+					Role    string `json:"role"`
+					Display bool   `json:"display"`
+				}
+				if json.Unmarshal(full.Message, &msg) == nil {
+					role, display = msg.Role, msg.Display
+				}
+			}
+			if at := nativeTimestamp(full.Timestamp); at != "" && conversationActivity(e.Type, role, display) {
+				entry = historyEntry{Kind: "activity", Key: e.ID, Timestamp: at}
+			}
+		} else if result.boundaryFound && (contentKey == "" || e.ID == contentKey) {
 			entry = retryReply
 			if entry.Key == "" {
 				entry = nativeBlocks(full)
@@ -333,7 +376,7 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		return true
 	})
 	for _, p := range pendingHistory {
-		if !keep(p) {
+		if stopped || !keep(p) {
 			break
 		}
 	}
@@ -407,9 +450,21 @@ func quotaCutRecord(line []byte) bool {
 	return false
 }
 
+type activityReadAt struct {
+	ctx context.Context
+	r   io.ReaderAt
+}
+
+func (r activityReadAt) ReadAt(p []byte, off int64) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.r.ReadAt(p, off)
+}
+
 // reverseLines reads newline-delimited records from the end without allocating
 // the whole file. The per-record bound rejects pathological native records.
-func reverseLines(f *os.File, size int64, visit func([]byte) bool) error {
+func reverseLines(f io.ReaderAt, size int64, visit func([]byte) bool) error {
 	const block = 64 << 10
 	const maxLine = maxNativeLine
 	if size == 0 {

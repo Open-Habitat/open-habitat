@@ -428,10 +428,31 @@ func TestSnapshotFailureFollowsAFailedWorker(t *testing.T) {
 		t.Fatalf("discarded failed run: failure %q", got)
 	}
 	show(`[{"branch_present":true}]`)
-	// The agent or the person wrote to the conversation after the failure.
-	touch(time.Date(2026, 10, 16, 10, 6, 0, 0, time.UTC))
+	appendNative(t, path, `{"type":"usage","id":"w1","parentId":"m1","kind":"cache_warm","timestamp":"2026-10-16T10:06:00Z"}`+"\n"+
+		`{"type":"usage","id":"w2","parentId":"w1","kind":"cache_warm","timestamp":"2026-10-16T10:07:00Z"}`+"\n")
+	touch(time.Date(2026, 10, 16, 10, 7, 0, 0, time.UTC))
+	if got := agentFailure(f.snapshot(), id); got != "worker_failed" {
+		t.Fatalf("cache warm hid failure: %q", got)
+	}
+	appendNative(t, path, `{"type":"message","id":"sys","parentId":"w2","timestamp":"2026-10-16T10:07:30Z","message":{"role":"system","content":"Internal prompt"}}`+"\n")
+	if got := agentFailure(f.snapshot(), id); got != "worker_failed" {
+		t.Fatalf("an internal system message hid failure: %q", got)
+	}
+	// A later message, not a byte change, supersedes the failure.
+	appendNative(t, path, `{"type":"message","id":"m2","parentId":"sys","timestamp":"2026-10-16T10:08:00Z","message":{"role":"user","content":"Try again"}}`+"\n")
+	touch(time.Date(2026, 10, 16, 10, 0, 0, 0, time.UTC))
 	if got := agentFailure(f.snapshot(), id); got != "" {
 		t.Fatalf("acted on: failure %q", got)
+	}
+	uid := os.Geteuid()
+	missing := readNativeHeader(path, uid)
+	missing.path += ".missing"
+	if workerFailedUnseen(context.Background(), f.home, uid, []nativeSpinoff{{ID: run, Status: "failed"}}, missing) {
+		t.Fatal("an unsettled branch read resurrected the acknowledged failure")
+	}
+	appendNative(t, path, `{"type":"usage","id":"w3","parentId":"w2","kind":"cache_warm","timestamp":"2026-10-16T10:09:00Z"}`+"\n")
+	if got := agentFailure(f.snapshot(), id); got != "worker_failed" {
+		t.Fatalf("a message on an abandoned branch hid failure: %q", got)
 	}
 	// A cross-repository adoption moves the indicator, not the native creator.
 	other := "66666666-6666-4666-8666-666666666666"
@@ -469,6 +490,26 @@ func TestSnapshotFailureFollowsAFailedWorker(t *testing.T) {
 	runs("failed", "2026-10-16T09:00:00Z")
 	if got := agentFailure(f.snapshot(), other); got != "" {
 		t.Fatalf("old failure: failure %q", got)
+	}
+}
+
+func TestSnapshotActivityToleratesAnAppendingLedger(t *testing.T) {
+	home := t.TempDir()
+	uid := os.Geteuid()
+	path := writeSession(t, home, "44444444-4444-4444-8444-444444444444", home,
+		`{"type":"message","id":"m1","parentId":null,"timestamp":"2026-10-16T10:00:01Z","message":{"role":"user","content":"Start"}}`)
+	parent := readNativeHeader(path, uid)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, ok := readNativeActivity(ctx, parent, uid); ok {
+		t.Fatal("a cancelled scan must not prove an empty branch")
+	}
+	nativeWindowReadHook = func() {
+		appendNative(t, path, `{"type":"usage","id":"warm","parentId":"m1","timestamp":"2026-10-16T10:05:00Z","kind":"cache_warm"}`+"\n")
+	}
+	defer func() { nativeWindowReadHook = nil }()
+	if got, ok := readNativeActivity(context.Background(), parent, uid); !ok || got.Format(time.RFC3339) != "2026-10-16T10:00:01Z" {
+		t.Fatalf("activity with concurrent usage append: %v, proved %v", got, ok)
 	}
 }
 

@@ -60,9 +60,8 @@ type nativeHeader struct {
 }
 type nativeSession struct {
 	id, cwd, path, revision, state, startedAt string
-	// changedAt is the session file's modification time: Pi appends every
-	// entry to it, so it is when the conversation last changed. Only
-	// discovery's header read sets it.
+	// changedAt is the session file's modification time, not the last
+	// conversation activity: bookkeeping appends advance it too.
 	changedAt string
 	// bytes is the session file's size from the same read: the browser warns
 	// once as a conversation grows heavy and offers a new one past it.

@@ -398,9 +398,8 @@ func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
 	state, err := loadVisibility(c.home)
 	s := c.sessions[id]
 	var path string
-	var stoppedAt time.Time
 	if s != nil {
-		path, stoppedAt = s.historyPath, s.stoppedAt
+		path = s.historyPath
 	}
 	detached := s == nil || !liveChild(s)
 	var visible *handoffOffer
@@ -413,8 +412,8 @@ func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
 		return
 	}
 	if visible != nil {
-		// The stopped child is not the only possible Pi writer. Normally its
-		// file has not changed since reap, so this is just a header read.
+		// The stopped child is not the only possible Pi writer. Check for
+		// later input, not a byte change such as a cache-warming write.
 		if detached {
 			if path == "" {
 				if rows, readErr := nativeSessions(c.nativeCfg()); readErr == nil {
@@ -427,7 +426,7 @@ func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
 				}
 			}
 			stored, readErr := readHandoffOffers(state, id)
-			newer, proved := handoffNativeTurnAfter(path, c.cfg.UID, id, stored.OfferedAt, stoppedAt)
+			newer, proved := handoffNativeTurnAfter(path, c.cfg.UID, id, stored.OfferedAt)
 			if readErr != nil || newer || !proved {
 				visible = nil
 			}
@@ -486,14 +485,10 @@ func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
 // An unmanaged terminal Pi can add a prompt while the daemon has no child.
 // Compare input timestamps, not the file revision: the offering turn may
 // append its answer, and renaming the conversation is not a new turn.
-func handoffNativeTurnAfter(path string, uid int, id string, offeredAt, stoppedAt time.Time) (newer, proved bool) {
+func handoffNativeTurnAfter(path string, uid int, id string, offeredAt time.Time) (newer, proved bool) {
 	native := readNativeHeader(path, uid)
 	if native.id != id || native.state != "readable" || offeredAt.IsZero() {
 		return false, false
-	}
-	changed, _ := time.Parse(time.RFC3339Nano, native.changedAt)
-	if !changed.After(stoppedAt) {
-		return false, true
 	}
 	complete := false
 	_, stable := readNativeStream(path, uid, func(r io.Reader) {

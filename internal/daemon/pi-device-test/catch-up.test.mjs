@@ -73,6 +73,18 @@ test('only this conversation\'s spinoffs that settled after its last entry, or t
   assert.equal(catchUpMessage([], { settled: [], rearm: result.rearm }), null, 'a restored wait alone is not news');
 });
 
+test('cache warming does not make an unseen worker failure old news', async () => {
+  const reply = { type: 'message', timestamp: '2026-10-16T12:00:00Z', message: { role: 'assistant', stopReason: 'stop' } };
+  const warming = { type: 'usage', kind: 'cache_warm', timestamp: '2026-10-16T12:45:00Z' };
+  const failed = run(ids.own, { status: 'failed', manifest: { updated_at: '2026-10-16T12:30:00Z' } });
+  const inspect = branch => readSpinoffs({
+    sessionId: 's1', cwd: '/w', since: branchFacts(branch).activityAt, waited: new Set(), reported: new Set(),
+    read: async args => args[1] === 'list' ? { runs: [failed] } : failed, owners: () => new Map(),
+  });
+  assert.deepEqual((await inspect([reply, warming])).settled.map(r => [r.run_id, r.state]), [[ids.own, 'failed']]);
+  assert.deepEqual((await inspect([reply, warming, { ...reply, timestamp: '2026-10-16T13:00:00Z' }])).settled, []);
+});
+
 test('without Taskfleet installed no run exists, which is an empty inventory, not an unread one', async () => {
   const path = process.env.PATH;
   process.env.PATH = '/nonexistent-oh-test';

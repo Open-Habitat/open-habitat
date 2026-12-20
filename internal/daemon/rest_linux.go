@@ -363,7 +363,7 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 	// not read stay out of it, as they did for the whole-home list: they
 	// name no conversation, and every rest would turn into news.
 	missed := false
-	settled, working, availability := unreportedRuns(ctx, *parent, scan.last, waited, scan.runs,
+	settled, working, availability := unreportedRuns(ctx, *parent, scan.activityAt.UnixMilli(), waited, scan.runs,
 		func(ctx context.Context) ([]nativeSpinoff, bool) {
 			// Without Taskfleet no run exists to settle: an empty inventory,
 			// not an unread one, or every rest on such a host would be news.

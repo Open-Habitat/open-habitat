@@ -382,9 +382,11 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				defer homeDir.Close()
 			}
 			now := time.Now()
-			// Share a small budget across the rail's optional failure checks.
-			failureCtx, cancelFailure := context.WithTimeout(r.Context(), 350*time.Millisecond)
-			defer cancelFailure()
+			type failureCheck struct {
+				agent   map[string]any
+				session nativeSession
+			}
+			var failureChecks []failureCheck
 			for _, session := range sessions {
 				id, worktree := "", ""
 				for _, entry := range observation.Entries {
@@ -424,8 +426,8 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 						if idle > 0 {
 							agent["spinoffs_idle"] = idle
 						}
-						if workerFailedUnseen(failureCtx, nativeHome, cfg.UID, owned, session) {
-							agent["failure"] = "worker_failed"
+						if len(owned) > 0 {
+							failureChecks = append(failureChecks, failureCheck{agent, session})
 						}
 						switch processes[session.path] {
 						case "writer_present":
@@ -444,6 +446,17 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 					agents = append(agents, agent)
 				}
 			}
+			// The optional failure budget starts after ordinary snapshot reads.
+			failureCtx, cancelFailure := context.WithTimeout(r.Context(), 350*time.Millisecond)
+			for _, check := range failureChecks {
+				if failureCtx.Err() != nil {
+					break
+				}
+				if workerFailedUnseen(failureCtx, nativeHome, cfg.UID, runsByOwner[check.session.id], check.session) {
+					check.agent["failure"] = "worker_failed"
+				}
+			}
+			cancelFailure()
 		}
 		<-waitingDone
 		waitReplies := map[string]string{}

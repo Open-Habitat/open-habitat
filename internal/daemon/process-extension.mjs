@@ -200,12 +200,20 @@ export function silentTurns(branch) {
 
 export function branchFacts(branch) {
   const open = new Map(), order = [], reported = new Set(), runs = new Set();
-  let turnCut = false, restartStop = false, restartCut = false;
-  const silentMarks = new Set(silentTurns(branch).map(t => t.mark));
+  let turnCut = false, restartStop = false, restartCut = false, activityAt = 0;
+  const turns = silentTurns(branch);
+  const silentMarks = new Set(turns.map(t => t.mark));
+  const silentOutput = new Set(turns.flatMap(t => [t.assistant, t.result]));
   for (const entry of branch) {
     const m = entry?.message;
     const custom = entry?.type === 'custom_message' ? entry : m?.role === 'custom' ? m : null;
     if (silentMarks.has(entry?.id)) turnCut = restartCut = restartStop = false;
+    // Same cutoff as the daemon's rest card; ledger writes keep the native
+    // ancestry but don't make old work seen or hide a later worker report.
+    if (!silentOutput.has(entry?.id) && ((entry?.type === 'message' && m?.role && m.role !== 'system' && (m.role !== 'custom' || m.display === true)) ||
+        (entry?.type === 'custom_message' && entry.display === true))) {
+      activityAt = Date.parse(entry.timestamp ?? '') || activityAt;
+    }
     if (custom?.customType === participantMessageType) { turnCut = true; restartCut = restartStop = false; }
     if (entry?.type === 'custom' && entry.customType === restartStopType) restartStop = true;
     // An automatic wake opens its run with the catch-up, not a person's message.
@@ -245,7 +253,7 @@ export function branchFacts(branch) {
   // reply as aborted or died before saving anything after the mark
   // (process_interrupted_linux.go branchScan.restartCut). It is what the
   // daemon wakes a conversation for after a graceful restart.
-  return { open: order.filter(p => open.get(p.id) === p), reported, runs, turnCut, restartCut: restartCut || (restartStop && turnCut) };
+  return { open: order.filter(p => open.get(p.id) === p), reported, runs, activityAt, turnCut, restartCut: restartCut || (restartStop && turnCut) };
 }
 // The list reads here are scoped by creator; the buffer is a runaway-reply
 // guard, not a budget for the account's entire history.
@@ -332,7 +340,7 @@ async function conversationRunInventory(sessionId, cwd, read, owners, budget) {
 // Still working on its own: a default `run wait` would not have returned yet.
 const liveRun = r => ['pending', 'running'].includes(r.status) && !r.attention_required && !r.awaiting_input && !r.stalled && !betweenRounds(r);
 // Only the user's own Taskfleet records: runs this conversation created that
-// settled after the branch's last entry, and the ones it was waiting for.
+// settled after the branch's last conversation activity, and the ones it was waiting for.
 const unread = Object.freeze({ settled: [], rearm: [], available: false });
 // An unread inventory is not an empty one: available says whether it was read.
 export async function readSpinoffs({ sessionId, cwd, since, waited, reported, read = taskfleet, owners = readRunOwners }) {
@@ -1333,7 +1341,7 @@ function trackProviderRetries(pi) {
     // The turn snapshot's agent_end hook can append after ours.
     for (let n = 0; entry && entry.id !== prior.tail && n < 128; n++) {
       if (entry.type === 'context_edit' && entry.replacement === null) first = entry;
-      else if (entry.type !== 'custom' || entry.customType !== 'turn-snapshot' || entry.data?.phase !== 'end') break;
+      else if (entry.type !== 'usage' && (entry.type !== 'custom' || entry.customType !== 'turn-snapshot' || entry.data?.phase !== 'end')) break;
       entry = sm.getEntry(entry.parentId);
     }
     if (entry?.id !== prior.tail || first?.targetId !== prior.reply) { clear(); return; }
@@ -2258,9 +2266,8 @@ export default function (pi) {
       // The first turn may run after a reload; its reader cannot use the
       // ExtensionContext that belonged to the disposed runner.
       const cwd = ctx.cwd;
-      const since = branch.reduce((t, e) => Math.max(t, Date.parse(e?.timestamp ?? '') || 0), 0);
       const read = () => typeof sessionId === 'string' && sessionId && cwd
-        ? readSpinoffs({ sessionId, cwd, since, waited, reported: facts.runs }).catch(() => unread)
+        ? readSpinoffs({ sessionId, cwd, since: facts.activityAt, waited, reported: facts.runs }).catch(() => unread)
         : Promise.resolve(unread);
       return { processes, spinoffs: read(), read, at: Date.now(), stopped, turnCut: facts.turnCut, restartCut: facts.restartCut };
     } catch { return null; }
@@ -2300,14 +2307,14 @@ export default function (pi) {
     const handedOver = event?.messageType === 'user' && /^<(agent-message|scheduled-run) /.test(event.prompt ?? '');
     if (!heldNotice && !handedOver && !ctx?.hasPendingMessages?.() && !queuedInputs.length && (participant || ownerStart) && joinedMember(participant)) {
       const branch = ctx.sessionManager.getBranch();
-      const base = branch.at(-1)?.id, epoch = inputEpoch;
+      const base = branch.findLast(e => e.type !== 'usage')?.id, epoch = inputEpoch;
       if (!branchFacts(branch).turnCut && !waitingRequests(branch).length) {
         const [runs, records] = await Promise.all([
           conversationRunInventory(ctx.sessionManager.getSessionId(), ctx.cwd, taskfleet, readRunOwners(), 1500),
           ask('request:list').catch(() => null),
         ]);
         if (runs && !runs.missed && !runs.mine.some(liveRun) && Array.isArray(records) && !records.some(live) &&
-            inputEpoch === epoch && !ctx.hasPendingMessages?.() && ctx.sessionManager.getBranch().at(-1)?.id === base) {
+            inputEpoch === epoch && !ctx.hasPendingMessages?.() && ctx.sessionManager.getBranch().findLast(e => e.type !== 'usage')?.id === base) {
           silent = { base, participant };
           pi.setActiveTools([...pi.getActiveTools(), silentTool]);
           event.systemPromptOptions.sections.open_habitat_no_reply = 'In shared conversations, use no_reply alone, before writing or doing anything, for a message clearly meant for someone else, small talk among people, or a simple acknowledgement that does not change the work or need an answer. Do not use it for a request or question for you, a correction, a decision or approval you were waiting for, a blocker, or a promised follow-up. If unsure, reply briefly or ask who should handle it. Silence neither accepts nor completes work.';

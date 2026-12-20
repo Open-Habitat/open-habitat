@@ -184,11 +184,12 @@ func (c *ConversationController) scanRestartWaits(now time.Time) {
 		if n.state != "readable" || archiveFact(visibility, visibilityErr, "pi:"+n.id) != "active" {
 			continue
 		}
-		// Quiet for longer than the horizon: nothing there is still awaited.
-		if info, err := os.Lstat(n.path); err != nil || now.Sub(info.ModTime()) > wakeHorizon {
+		if origin, err := peekBrowserOrigin(c.home, n.id); err != nil || origin.Cwd != n.cwd {
 			continue
 		}
-		if origin, err := peekBrowserOrigin(c.home, n.id); err != nil || origin.Cwd != n.cwd {
+		// Most sessions are too old to wake. Check their active tail before
+		// scanning process lifetimes, without letting a cache write renew them.
+		if at, proved := readNativeActivity(context.Background(), n, c.cfg.UID); proved && now.Sub(at) > wakeHorizon {
 			continue
 		}
 		w := waitingRest{id: n.id, path: n.path, rest: restFact{cause: "restart", at: time.UnixMilli(c.started)}}
@@ -239,7 +240,7 @@ func (c *ConversationController) cutWaits(w waitingRest, now time.Time) (waits [
 	if !ok {
 		return nil, false, false
 	}
-	if now.Sub(time.UnixMilli(scan.last)) > wakeHorizon {
+	if now.Sub(scan.activityAt) > wakeHorizon {
 		return nil, false, true
 	}
 	var unreported []branchProcess

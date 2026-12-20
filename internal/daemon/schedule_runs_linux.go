@@ -971,7 +971,7 @@ func (c *ConversationController) runOutcome(agentID string, started, now time.Ti
 		}
 		return o
 	case len(scan.questions) > 0 && !scan.turnCut:
-		return scheduleOutcome{state: "asks", ended: at(scan.last)}
+		return scheduleOutcome{state: "asks", ended: at(scan.activityAt.UnixMilli())}
 	case scan.reply != "":
 		return scheduleOutcome{state: "done", ended: at(scan.replyAt)}
 	case now.Sub(started) > 2*time.Minute:

@@ -170,17 +170,22 @@ func TestDetachedHandoffRejectsLaterNativePrompt(t *testing.T) {
 		return fmt.Sprintf(`{"type":"message","id":%q,"timestamp":%q,"message":{"role":%q,"content":"Synthetic"}}`+"\n", id, when.Format(time.RFC3339Nano), role)
 	}
 	header := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"cwd":%q}`+"\n", id, home)
-	base := header + line("first", "user", now.Add(-time.Minute)) + line("reply", "assistant", now.Add(time.Second))
+	warming := fmt.Sprintf(`{"type":"usage","id":"warm","kind":"cache_warm","timestamp":%q}`+"\n", now.Add(30*time.Second).Format(time.RFC3339Nano))
+	base := header + line("first", "user", now.Add(-time.Minute)) + line("reply", "assistant", now.Add(time.Second)) + warming
 	if err := os.WriteFile(path, []byte(base), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if newer, proved := handoffNativeTurnAfter(path, os.Geteuid(), id, now, time.Time{}); newer || !proved {
-		t.Fatal("the offering turn's answer is not a new input")
+	if newer, proved := handoffNativeTurnAfter(path, os.Geteuid(), id, now); newer || !proved {
+		t.Fatal("the offering turn's answer and cache warming are not new input")
 	}
 	if err := os.WriteFile(path, []byte(base+line("terminal", "user", now.Add(time.Minute))), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if newer, proved := handoffNativeTurnAfter(path, os.Geteuid(), id, now, time.Time{}); !newer || !proved {
+	older := now.Add(-time.Minute)
+	if err := os.Chtimes(path, older, older); err != nil {
+		t.Fatal(err)
+	}
+	if newer, proved := handoffNativeTurnAfter(path, os.Geteuid(), id, now); !newer || !proved {
 		t.Fatal("a later native Pi prompt did not retire the offer")
 	}
 }

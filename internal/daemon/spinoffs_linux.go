@@ -849,12 +849,23 @@ func workingSpinoffs(home *os.File, uid int, owned []nativeSpinoff, now time.Tim
 	return working, idle
 }
 
-// workerFailedUnseen checks the manifest timestamp first, then asks Taskfleet
-// about retained work only for a failure newer than the conversation.
+// workerFailedUnseen compares the worker's failure to the last conversation
+// activity, then checks whether there is still retained work to act on.
 func workerFailedUnseen(ctx context.Context, home string, uid int, owned []nativeSpinoff, parent nativeSession) bool {
-	changed, err := time.Parse(time.RFC3339Nano, parent.changedAt)
-	if err != nil {
-		return false
+	var activityAt time.Time
+	var sampled, proved bool
+	newerThanActivity := func(ended time.Time) bool {
+		if !sampled {
+			sampled = true
+			activityAt, proved = readNativeActivity(ctx, parent, uid)
+			if !proved {
+				return false // an unreadable branch is not an empty branch
+			}
+			if activityAt.IsZero() {
+				activityAt, _ = time.Parse(time.RFC3339Nano, parent.startedAt)
+			}
+		}
+		return proved && ended.After(activityAt)
 	}
 	var dir *os.File
 	routed := selectedTaskfleet() != ""
@@ -865,12 +876,13 @@ func workerFailedUnseen(ctx context.Context, home string, uid int, owned []nativ
 		if routed {
 			detail, shown := showSpinoff(ctx, home, r.ID, parent)
 			ended, err := time.Parse(time.RFC3339Nano, detail.Manifest.UpdatedAt)
-			if shown && spinoffState(detail) == "failed" && err == nil && ended.After(changed) && !failedWorkGone(detail) {
+			if shown && spinoffState(detail) == "failed" && err == nil && !failedWorkGone(detail) && newerThanActivity(ended) {
 				return true
 			}
 			continue
 		}
 		if dir == nil {
+			var err error
 			if dir, err = os.Open(home); err != nil {
 				return false
 			}
@@ -884,7 +896,7 @@ func workerFailedUnseen(ctx context.Context, home string, uid int, owned []nativ
 		if !ok || json.Unmarshal(b, &manifest) != nil || manifest.Status != "failed" {
 			continue
 		}
-		if ended, err := time.Parse(time.RFC3339Nano, manifest.UpdatedAt); err == nil && ended.After(changed) {
+		if ended, err := time.Parse(time.RFC3339Nano, manifest.UpdatedAt); err == nil && newerThanActivity(ended) {
 			if detail, shown := showSpinoff(ctx, home, r.ID, parent); shown && failedWorkGone(detail) {
 				continue
 			}

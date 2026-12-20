@@ -60,8 +60,11 @@ type branchScan struct {
 	// runs holds the `run_id:state` keys of the Taskfleet runs earlier
 	// catch-ups reported.
 	runs map[string]bool
-	// last is the newest entry time on the branch, Unix ms; 0 when none.
-	last int64
+	// activityAt is the last conversation entry on the active branch, not
+	// the last write to the native ledger. A usage entry can extend the
+	// branch without acknowledging anything or making a stopped turn recent.
+	activityAt time.Time
+	incomplete bool
 	// turnCut says the branch's last message leaves a turn unfinished: a
 	// prompt, a tool call or a tool result the model never answered. Pi
 	// stopped in the middle of that work.
@@ -116,7 +119,14 @@ func scanBranchFile(path string, uid int) (branchScan, bool) {
 func scanBranchFileWithRunEvidence(path string, uid int, runEvidence bool) (branchScan, bool) {
 	var scan branchScan
 	_, ok := readNativeStream(path, uid, func(r io.Reader) { scan = scanBranchStream(r, runEvidence) })
-	return scan, ok
+	return scan, ok && !scan.incomplete
+}
+
+// Native bookkeeping stays in the ancestry without speaking for the turn.
+// Match the companion's branchFacts and the reverse activity reader.
+func conversationActivity(typ, role string, display bool) bool {
+	return typ == "message" && role != "" && role != "system" && (role != "custom" || display) ||
+		typ == "custom_message" && display
 }
 
 func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
@@ -129,6 +139,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		runs         []string
 		replaceStart string
 		at           int64
+		activityAt   time.Time
 		personStop   bool
 		restartStop  bool
 		catchUp      bool // Habitat's catch-up, which opens a woken run
@@ -155,10 +166,12 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			Timestamp  string          `json:"timestamp"`
 			ParentID   *string         `json:"parentId"`
 			CustomType string          `json:"customType"`
+			Display    bool            `json:"display"`
 			Data       json.RawMessage `json:"data"`
 			Details    json.RawMessage `json:"details"`
 			Message    *struct {
 				Role         string          `json:"role"`
+				Display      bool            `json:"display"`
 				ToolName     string          `json:"toolName"`
 				Provider     string          `json:"provider"`
 				Model        string          `json:"model"`
@@ -191,6 +204,13 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		}
 		if t, err := time.Parse(time.RFC3339Nano, e.Timestamp); err == nil {
 			f.at = t.UnixMilli()
+			role, display := "", e.Display
+			if e.Type == "message" && e.Message != nil {
+				role, display = e.Message.Role, e.Message.Display
+			}
+			if conversationActivity(e.Type, role, display) {
+				f.activityAt = t
+			}
 		}
 		if e.ParentID != nil {
 			f.parent = *e.ParentID
@@ -301,7 +321,11 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 	}
 	// As a line scanner would, read up to an unreadable record and also try
 	// a final record without its newline.
-	if tail, err := eachNativeLine(r, visit); err == nil && len(tail) > 0 {
+	tail, err := eachNativeLine(r, visit)
+	if err != nil {
+		return branchScan{incomplete: true}
+	}
+	if len(tail) > 0 {
 		visit(tail)
 	}
 	active := map[string]bool{}
@@ -325,6 +349,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		reply           string
 		replyAt, turnAt int64
 		turnError       bool
+		activityAt      time.Time
 	}
 	var before beforeInput
 	var firstInputAt int64
@@ -341,9 +366,13 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			scan.runFailure, scan.runFailureAt, scan.runInputAt = nil, 0, 0
 			scan.turnCut, scan.restartCut, restarted = false, false, false
 			scan.reply, scan.replyAt, scan.turnAt, scan.turnError = before.reply, before.replyAt, before.turnAt, before.turnError
+			scan.activityAt = before.activityAt // the input stays visible, the silent reply and result do not
+		}
+		if !f.activityAt.IsZero() {
+			scan.activityAt = f.activityAt
 		}
 		if f.message && f.person {
-			before = beforeInput{scan.reply, scan.replyAt, scan.turnAt, scan.turnError}
+			before = beforeInput{scan.reply, scan.replyAt, scan.turnAt, scan.turnError, scan.activityAt}
 			initialTurnClosed = initialTurnClosed || firstInputAt != 0 || f.at <= 0
 			if !initialTurnClosed {
 				firstInputAt = f.at
@@ -362,7 +391,6 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			restarted = false
 			scan.restartCut = false
 		}
-		scan.last = max(scan.last, f.at)
 		if f.refused {
 			scan.refused[f.provider] = max(scan.refused[f.provider], f.at)
 		}

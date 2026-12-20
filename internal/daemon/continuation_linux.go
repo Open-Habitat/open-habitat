@@ -313,7 +313,7 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 		stored, offerErr := readHandoffOffers(state, id)
 		handoffUnknown = stateErr != nil || offerErr != nil
 		if !handoffUnknown && stored.Offer != nil && handoffAnnotation(state, id).To == "" {
-			newer, proved := handoffNativeTurnAfter(path, c.cfg.UID, id, stored.OfferedAt, time.Time{})
+			newer, proved := handoffNativeTurnAfter(path, c.cfg.UID, id, stored.OfferedAt)
 			handoffUnknown = !proved
 			if newer {
 				c.mu.Lock()

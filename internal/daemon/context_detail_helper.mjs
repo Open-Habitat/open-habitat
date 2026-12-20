@@ -266,7 +266,7 @@ try {
     ...(compaction ? { settings: { enabled: compaction.enabled === true, reserve_tokens: count(compaction.reserveTokens), keep_recent_tokens: count(compaction.keepRecentTokens) } } : {}),
     parts, instructions: instructions.slice(0, 40), tools: tools.slice(0, 100), conversation,
     largest_outputs: outputs.slice(0, 5), compactions: compactions.slice(-20), next_compaction: next,
-    just_compacted: branch.at(-1)?.type === 'compaction',
+    just_compacted: branch.findLast(e => e.type !== 'usage')?.type === 'compaction',
     ...(startEntry ? { context_from_at: text(startEntry.timestamp, 64) } : {}),
     items: listed, items_omitted: all.length - listed.length,
     turns: turns.slice(-500).map(t => ({ ...t, cost: Math.round(t.cost * 1e6) / 1e6 })), turns_omitted: Math.max(0, turns.length - 500),

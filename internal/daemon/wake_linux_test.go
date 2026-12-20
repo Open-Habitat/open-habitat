@@ -5,12 +5,15 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
 const (
@@ -369,6 +372,25 @@ func TestDeclinedWakeRestsOn(t *testing.T) {
 
 // After a daemon restart, a conversation whose wait the restart cut off is
 // found from its native branch and woken once its run has settled.
+func TestCacheWarmDoesNotExtendRestartWakeHorizon(t *testing.T) {
+	home := t.TempDir()
+	id := "11111111-1111-4111-8111-111111111111"
+	now := time.Date(2026, 10, 16, 10, 0, 0, 0, time.UTC)
+	prompt := fmt.Sprintf(`{"type":"message","id":"m1","parentId":null,"timestamp":%q,"message":{"role":"user","content":"Start"}}`, now.Add(-time.Hour).Format(time.RFC3339))
+	path := writeSession(t, home, id, home, prompt,
+		`{"type":"custom","id":"stop","parentId":"m1","customType":"oh-restart-stop"}`,
+		fmt.Sprintf(`{"type":"usage","id":"warm","parentId":"stop","timestamp":%q,"kind":"cache_warm"}`, now.Add(-time.Minute).Format(time.RFC3339)))
+	c := ConversationController{cfg: transport.Config{UID: os.Geteuid()}}
+	w := waitingRest{id: id, path: path}
+	if _, cut, ok := c.cutWaits(w, now.Add(-time.Hour)); !ok || !cut {
+		t.Fatal("the restart cut is eligible while the prompt is recent")
+	}
+	later := now.Add(wakeHorizon - 30*time.Minute)
+	if _, cut, ok := c.cutWaits(w, later); !ok || cut {
+		t.Fatal("cache warming must not make an old restart cut eligible to wake")
+	}
+}
+
 func TestRestartCutWaitWakesAfterTheRunSettles(t *testing.T) {
 	h := newHeldHarness(t)
 	h.setFile("background", "1")

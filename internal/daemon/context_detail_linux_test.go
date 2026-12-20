@@ -167,9 +167,10 @@ func TestContextDetailIsPisOwnReading(t *testing.T) {
 	writeContextSession(t, home, claude, "claude-bridge", func(s *contextSession) {
 		kept := s.turn("claude-bridge", "only", 400, 9000, false)
 		s.compact(map[string]any{"summary": "s", "firstKeptEntryId": kept, "tokensBefore": 9000})
+		s.add("usage", map[string]any{"kind": "cache_warm", "provider": "claude-bridge", "model": "m"})
 	})
 	code, d = readContextDetail(t, h, "pi:"+claude)
-	if code != 200 || d.Harness != "claude_code" || d.MeasuredTokens != nil || d.EstimatedTokens == 0 {
+	if code != 200 || d.Harness != "claude_code" || d.MeasuredTokens != nil || d.EstimatedTokens == 0 || !d.JustCompacted {
 		t.Fatalf("claude after compaction: %d %+v", code, d)
 	}
 	for _, s := range d.Instructions {

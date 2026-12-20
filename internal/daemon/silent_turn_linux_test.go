@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,9 +28,9 @@ func TestSilentTurnActiveBranch(t *testing.T) {
 		return `{"type":"session","version":3,"id":"` + id + `","cwd":"/work"}
 {"type":"message","id":"u1","parentId":null,"message":{"role":"user","content":"first"}}
 {"type":"message","id":"a1","parentId":"u1","message":{"role":"assistant","content":[{"type":"text","text":"substantive"}],"stopReason":"stop"}}
-{"type":"message","id":"u2","parentId":"a1","message":{"role":"user","content":"thanks"}}
+{"type":"message","id":"u2","parentId":"a1","timestamp":"2026-10-16T10:00:00Z","message":{"role":"user","content":"thanks"}}
 ` + between + `{"type":"message","id":"call","parentId":"` + parent + `","message":{"role":"assistant","content":[{"type":"thinking","thinking":"internal"},{"type":"toolCall","id":"c","name":"no_reply","arguments":{}}],"stopReason":"toolUse"}}
-{"type":"message","id":"result","parentId":"call","message":{"role":"toolResult","toolName":"no_reply","toolCallId":"c","isError":false,"content":[]}}
+{"type":"message","id":"result","parentId":"call","timestamp":"2026-10-16T10:00:01Z","message":{"role":"toolResult","toolName":"no_reply","toolCallId":"c","isError":false,"content":[]}}
 `
 	}
 	const mark = `{"type":"custom","id":"mark","parentId":"result","customType":"oh-no-reply","data":{"schema_version":1,"input":"u2","assistant":"call","result":"result","call":"c"}}` + "\n"
@@ -79,6 +80,17 @@ func TestSilentTurnActiveBranch(t *testing.T) {
 			recovery := scanBranch(body)
 			if recovery.turnCut != tc.cut || recovery.reply != tc.reply {
 				t.Fatalf("bad recovery: %+v", recovery)
+			}
+			second := 1 // unverified output remains an ordinary conversation entry
+			if tc.hidden {
+				second = 0 // only the visible input counts toward the activity cutoff
+			}
+			if recovery.activityAt.IsZero() || recovery.activityAt.Second() != second {
+				t.Fatalf("activity at %v, want second %d", recovery.activityAt, second)
+			}
+			parent := readNativeHeader(path, os.Geteuid())
+			if at, proved := readNativeActivity(context.Background(), parent, os.Geteuid()); !proved || !at.Equal(recovery.activityAt) {
+				t.Fatalf("tail activity %v (proved %v), want %v", at, proved, recovery.activityAt)
 			}
 			recap, ok := scanNativeRecap(path, os.Geteuid(), id, "/work", true)
 			if !ok || recap.latest.ID != tc.anchor || recap.turns != tc.turns {
