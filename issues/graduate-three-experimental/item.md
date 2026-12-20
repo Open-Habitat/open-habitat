@@ -1,12 +1,11 @@
 ---
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-20
 type: task
 reporter: conductor
 status: testing
 preparation: ready
 priority: normal
-related: ['@graduate-four-experimental']
 ---
 
 # Graduate IPRally, agent titles and new server releases
