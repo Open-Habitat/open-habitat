@@ -15,6 +15,7 @@ assessment_classification: CONFIRMED
 assessment_outcome: SPIN_OFF
 review_target: a43eab4b3
 preparation: ready
+lane: cache-warm-hides-worker-failure
 ---
 
 # Pi cache warming can clear an unseen worker failure
