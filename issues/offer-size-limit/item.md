@@ -41,3 +41,7 @@ Prototyyppikierros 1: design-system/prototypes/rounds/2026-12-17-tarjousraja-t4r
 ### 2026-12-20T10:16:49Z · @conductor
 
 Maintainer 20.12.2026 chose direction 1 Agentti kertoo, as prototyped (the simplest): a Säännöt row in 'Mitä voi jakaa' with 512 MB (default) · 1 GB · 2 GB · 5 GB and one line on how much of the storage quota a full offer takes; no new person-facing UI; the CLI error tells size, limit, that nothing was copied, who decides the limit and where, and whether each file fits alone, with numbers in details; a separate file_offer_storage_full code checked before copying. Next action: implement.
+
+### 2026-12-20T10:52:26Z · @conductor
+
+Conductor 20.12.2026: an upgrade must not make new offers unavailable until a separate apply. A catalog without file_offers.max_bytes means the 512 MiB default; no required host apply after upgrade. Fix before this reaches a release.

@@ -2,7 +2,7 @@
 created: 2026-12-20
 updated: 2026-12-20
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01ma9fvzd178m57s1yc4w3y8bj/review-finding:F1-cache-warm-worker-failure
@@ -14,6 +14,7 @@ labels:
 assessment_classification: CONFIRMED
 assessment_outcome: SPIN_OFF
 review_target: a43eab4b3
+preparation: ready
 ---
 
 # Pi cache warming can clear an unseen worker failure
