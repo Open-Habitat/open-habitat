@@ -207,7 +207,7 @@ func TestLargeFrozenOfferSurvivesLoweredLimit(t *testing.T) {
 	if code, got := offerFiles(t, h.c, h.q, map[string]any{"idempotency_key": key, "workspace_id": h.ws, "paths": manifest.Paths, "dry_run": true}); code != 200 || got.Plan.Bytes != size {
 		t.Fatalf("existing offer: %d %+v", code, got)
 	}
-	r := httptest.NewRequest("HEAD", "http://unix"+FileOffersPath+"/"+id+"/download/clip.mp4", nil)
+	r := httptest.NewRequest("HEAD", "http://unix"+FileOffersPath+"/"+id+"/files/clip.mp4", nil)
 	r.Header.Set("Range", fmt.Sprintf("bytes=%d-", size-1))
 	w := httptest.NewRecorder()
 	read := FileOffersHandler(h.cfg, func(*http.Request) bool { return true })
