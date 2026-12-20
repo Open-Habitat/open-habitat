@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef } from "react";
 import {
   type Location,
+  UNSAFE_DataRouterContext,
   useLocation,
   useNavigate,
   useSearchParams,
@@ -32,9 +33,18 @@ export function usePlaceSearchParams() {
 
 export function usePlaceNavigation(origin?: Location) {
   const route = useLocation();
-  const location = origin ?? route;
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
   const navigate = useNavigate();
   return (href: string) => {
+    const rendered = origin ?? route;
+    // A transition can commit in the router before the rail rerenders. Read
+    // the whole committed entry (including its state) when the action runs.
+    // A rendered override, such as the place under Settings, only belongs
+    // to the entry that supplied it.
+    const active = router?.state.location ?? route;
+    const location = active.key === route.key ? (origin ?? active) : active;
+    // A close from the old UI must not reopen a place we've already left.
+    if (rendered.pathname === href && location.pathname !== href) return;
     if (location.pathname === href) {
       const background = placeBackground(location);
       // Resolve the return explicitly: Settings or a linked detail may have

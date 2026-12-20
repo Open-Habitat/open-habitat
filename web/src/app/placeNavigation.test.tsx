@@ -1,5 +1,17 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, useLocation, useNavigate } from "react-router";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  RouterProvider,
+  useLocation,
+  useNavigate,
+} from "react-router";
 import { afterEach, expect, it } from "vitest";
 import { keepsEditor } from "./editorRoute";
 import {
@@ -102,6 +114,34 @@ it("places share one history entry and Back/Forward retain the exact return loca
   expect(route()).toBe(conversation);
   click("back");
   expect(route()).toBe("/workspaces");
+});
+
+it("keeps the committed nested return state and ignores a stale close", async () => {
+  const state = { contextFrom: true, nestedVisit: "keep" };
+  const nested = `${conversation}&context=open`;
+  const router = createMemoryRouter([{ path: "*", element: <Navigation /> }], {
+    initialEntries: [conversation],
+  });
+  render(<RouterProvider router={router} />);
+
+  await act(async () => {
+    await router.navigate(nested, { state });
+    expect(route()).toBe(conversation);
+    click("resources");
+  });
+  expect(screen.getByTestId("background").textContent).toBe(nested);
+  expect(placeBackground(router.state.location)?.state).toEqual(state);
+
+  await act(async () => {
+    click("shares");
+    expect(router.state.location.pathname).toBe("/shares");
+    expect(route()).toBe("/resources");
+    click("resources"); // The rendered Resources toggle is still a close.
+  });
+  expect(route()).toBe("/shares");
+  await act(async () => click("shares"));
+  expect(route()).toBe(nested);
+  expect(router.state.location.state).toEqual({ ...state, contextFrom: false });
 });
 
 it("a direct link closes to home rather than leaving the application", () => {
