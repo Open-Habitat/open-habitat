@@ -120,9 +120,25 @@ test("pictures the agent cannot take in time come back with a true message, then
   await expect(page.getByTestId("waiting-message")).toHaveCount(0);
   await expect(page.locator('.ah-feed > li[data-kind="user"]')).toHaveCount(1);
 
-  // Pi ended with the cut-off input; the next send starts it again and is
-  // held meanwhile. Still too slow: the held message comes back the same
-  // way, and the notice stays until the person sends again.
+  // An undelivered receipt can arrive before the child has exited. This
+  // exercise needs the stopped path, not the refusal while stdin is closed
+  // but the old child can still run.
+  const waitStopped = () =>
+    expect
+      .poll(
+        async () => {
+          const status = await page.request.get(
+            `/api/v1/conversations/${id.slice(3)}/status`,
+          );
+          expect(status.ok()).toBe(true);
+          return (await status.json()).state;
+        },
+        { timeout: 30000 },
+      )
+      .toBe("stopped");
+  await waitStopped();
+  // The next send starts Pi again and is held meanwhile. Still too slow:
+  // it comes back, and the notice stays until the person sends again.
   await send.click();
   const held = page.getByTestId("held-message-notice");
   await expect(held).toContainText("siirtäminen agentille keskeytyi", {
@@ -139,6 +155,7 @@ test("pictures the agent cannot take in time come back with a true message, then
   ).toBe(false);
 
   // With a Pi that keeps up, the same send arrives and settles normally.
+  await waitStopped();
   await page.request.get("/fixture/scenario?value=ready");
   await send.click();
   await expect(held).toHaveCount(0);
