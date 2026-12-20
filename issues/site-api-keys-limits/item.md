@@ -1,0 +1,27 @@
+---
+created: 2026-12-20
+updated: 2026-12-20
+type: feature
+status: untriaged
+priority: normal
+provenance: chat
+source_ref: taskfleet:01ma9hanxnn7zvqnfx6dg0nhv1/follow-up:site-api-keys-limits
+originating_run: 01ma9hanxnn7zvqnfx6dg0nhv1
+originating_run_kind: spinoff
+blocked_by: ['@site-api-keys']
+---
+
+# Daily limits and usage reports for site API keys
+
+## Description
+
+## Description
+
+Follow-on to `site-api-keys`: the first slice is the experimental key list, tested configuration, iron substitution, and the person's service list. Connect the chosen Yhteenvedot (Summaries) front page to the Limits and Report pages and make per-person daily limits effective in iron. Keep this under the same experiment. See the accepted direction in `design-system/prototypes/rounds/2026-12-20-sivustoavaimet-k2/NOTES.md`.
+
+## Acceptance Criteria
+
+- [ ] Enforce each service key's default daily request limit and per-person overrides before forwarding a protected request. Reset at midnight; count requests, not money. Return HTTP 429 at the cap and record refusals by day, person and key. Limit 0 removes the route and hides that service from the person's list. Support no limit and restoring the default; no monthly budget.
+- [ ] The Limits summary opens the full people × keys table, including an editable default row per key. Show today's use and daily limit, which limits are custom or full, reset-to-default and remove-access actions, and the optional Exceptions filter. At narrow widths show one key at a time.
+- [ ] The Report summary opens the 7- and 30-day report. Retain at least 30 days of attributed daily counts and refusals, show totals and breakdowns by key and person, and show noteworthy refusal days and outages. A limit edit from the report opens the corresponding table cell. The key page can open Limits and Report filtered to that key.
+- [ ] Settings › Usage › Server services shows a person's own use and cap, with midnight renewal and who decides the limit. The cap notice in the conversation links to Usage and clears after the cap is no longer reached; there is no raise-request button. The administrator's bell notifies only when a key stops working, not when someone hits a cap.
