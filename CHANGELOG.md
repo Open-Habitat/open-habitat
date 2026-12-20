@@ -19,6 +19,9 @@ it carries. To upgrade, deliver the successor release and change only
 
 - Sites can use organizational OpenID Connect sign-in, including Microsoft Entra ID. The local owner's passkey and root recovery link still work independently of the provider.
 - The website explains what a Habitat server protects and how to decide what work belongs on it.
+- **Experiment: Antigravity conversations.** Owners can sign in to a supported `agy` installation from Settings and try it as a conversation runtime. The experiment is off by default.
+- **Experiment: Subscription usage.** See Codex, OpenCode Go, and Antigravity quotas where the local connection can report them.
+- Operators can add site text to onboarding and to managed Pi instructions.
 
 ### Changed
 
@@ -28,12 +31,22 @@ it carries. To upgrade, deliver the successor release and change only
 - Administrators see newer published releases in the notification bell without opting in. Snoozing and hiding individual releases still work.
 - Operators can raise the per-offer limit from 512 MiB to 1, 2, or 5 GiB. When upgrading from a release without this rule, file offers keep working at the 512 MiB default without a separate `host apply`.
 - The gateway separates model relay, release lookup, and site service-key storage and relay management from HTTP and session handling. The gateway still controls access.
+- The optional uv profile ships uv 0.14.0. Habitat-managed Tailscale nodes no longer upload diagnostic logs.
 
 ### Fixed
 
 - `open-habitat admin access list` accepts replies that include a local account's display name.
 - Direct links to experimental Usage stay open while Habitat retries a failed preferences read instead of redirecting to Settings.
 - Starting an agent process with a missing working directory fails immediately instead of appearing to start and leaving a failed process record.
+- Large ZIP file offers report the correct size and check available disk space before creation. Oversized offers explain the site's limit.
+- Microsoft 365 setup can resume after interruption, and the shared-app guide explains the remaining organization setup steps.
+- Scheduled runs keep the confirmed model. Ended workers can leave requests the conversation agent can act on, and loading conversations no longer hides worker events.
+- Read-only local file links open in the editor pane. Relative file links no longer open an unintended tab, published view roots open directly, and Pi's internal usage entries stay out of conversations.
+- Upgrades preserve ownership of migrated iron key copies and accept an optional browser runtime added by the successor.
+
+### Security
+
+- Updated the bundled iron-proxy to 0.65.0 and tightened the server browser's isolation controls. The operator guide describes the limitations that remain.
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.21] - 2026-12-17
