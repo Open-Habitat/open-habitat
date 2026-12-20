@@ -110,12 +110,9 @@ describe("untrusted conversation Markdown", () => {
     );
     await screen.findByText("safe");
     const links = Array.from(container.querySelectorAll("a"));
-    expect(links).toHaveLength(4);
-    expect(links[0].hasAttribute("href")).toBe(false);
-    expect(links[1].hasAttribute("href")).toBe(false);
-    expect(links[2].getAttribute("href")).toBe("https://example.org");
-    expect(links[2].getAttribute("rel")).toBe("noopener noreferrer");
-    expect(links[3].getAttribute("href")).toBe("/help");
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute("href")).toBe("https://example.org");
+    expect(links[0].getAttribute("rel")).toBe("noopener noreferrer");
     expect(container.querySelector("img")).toBeNull();
   });
 

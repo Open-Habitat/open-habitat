@@ -260,12 +260,15 @@ function MarkdownLink({
   // The destination arrives percent-encoded; the file's name is what it says.
   const name = href ? decodeDestination(href) : "";
   const ref = name ? parseLinkRef(name, links?.home, true) : null;
-  // A home path that is no file reference has no address on this origin.
-  if (!ref && href?.startsWith("~/")) return <>{children}</>;
+  const label = (
+    <FileLinkContext.Provider value={null}>
+      <InsideLink.Provider value={true}>{children}</InsideLink.Provider>
+    </FileLinkContext.Provider>
+  );
   if (ref) {
     // Never navigate a workspace file URL on the app origin, even when the
     // editor is unavailable (e.g. on a phone).
-    if (!links || (links.editor === false && !ref.home)) return <>{children}</>;
+    if (!links || (links.editor === false && !ref.home)) return label;
     return (
       <a
         href={`#${encodeURIComponent(name)}`}
@@ -276,27 +279,32 @@ function MarkdownLink({
           links.open(ref, name);
         }}
       >
-        <FileLinkContext.Provider value={null}>
-          <InsideLink.Provider value={true}>{children}</InsideLink.Provider>
-        </FileLinkContext.Provider>
+        {label}
       </a>
     );
   }
+  if (!href) return label;
+  if (href.startsWith("#"))
+    return (
+      <ExternalLink href={href} title={title}>
+        {label}
+      </ExternalLink>
+    );
+  const attachment = attachmentURL.test(href);
+  // An unrecognized local destination is not a URL on the application origin.
+  // Only actual web/mail destinations and host-issued attachments may leave it.
+  if (!attachment && !/^(?:https?:\/\/|mailto:)/i.test(href)) return label;
   return (
     <ExternalLink
       href={href}
       title={title}
       download={
-        href && attachmentURL.test(href) && typeof children === "string"
-          ? children
-          : undefined
+        attachment && typeof children === "string" ? children : undefined
       }
       target="_blank"
       rel="noopener noreferrer"
     >
-      <FileLinkContext.Provider value={null}>
-        <InsideLink.Provider value={true}>{children}</InsideLink.Provider>
-      </FileLinkContext.Provider>
+      {label}
     </ExternalLink>
   );
 }

@@ -9,6 +9,7 @@ afterEach(cleanup);
 const samples = [
   ["See docs/asennus.md.", "docs/asennus.md", { path: "docs/asennus.md" }],
   ["See `notes.txt`.", "notes.txt", { path: "notes.txt" }],
+  ["See [notes](docs/notes.txt).", "notes", { path: "docs/notes.txt" }],
   [
     "See `.agents/skills/create-presentation/SKILL.md:3-4`.",
     ".agents/skills/create-presentation/SKILL.md:3-4",
@@ -185,13 +186,26 @@ describe("file links in rendered Markdown", () => {
       </FileLinkContext.Provider>,
     );
     expect(container.querySelectorAll(".ah-file-link")).toHaveLength(0);
-    expect(screen.getAllByRole("link")[0].getAttribute("href")).toBe(
+    expect(screen.getByRole("link").getAttribute("href")).toBe(
       "https://example.com/src/main.ts#L42",
     );
-    expect(screen.getByText("bad").getAttribute("href") ?? "").not.toMatch(
-      /javascript:/,
-    );
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it("keeps only attachment downloads and fragment links as local browser destinations", () => {
+    const attachment =
+      "/api/v1/attachments/11111111-1111-4111-8111-111111111111";
+    render(
+      <MarkdownRenderer
+        text={`[report.pdf](${attachment}) [section](#section) [relative](./docs/readme.md#section) [absolute](/docs/readme.md#section) [unknown](docs/readme.md#section)`}
+      />,
+    );
+    const [download, fragment] = screen.getAllByRole("link");
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(download.getAttribute("href")).toBe(attachment);
+    expect(download.getAttribute("download")).toBe("report.pdf");
+    expect(fragment.getAttribute("href")).toBe("#section");
+    expect(fragment.hasAttribute("target")).toBe(false);
   });
 
   it("keeps code labels inside a single anchor and opens the destination, not the label", () => {

@@ -101,7 +101,7 @@ export interface BrowserEditorProps {
   mergeApi?: RefObject<EditorMergeApi | undefined>;
   onChange: (content: string, change: EditorChange) => void;
   onSave: () => void;
-  onReload: () => void;
+  onReload?: () => void;
   onImportNow: () => void;
   onUndoImport: () => void;
   onReimport: () => void;
@@ -526,14 +526,16 @@ export function BrowserEditor(p: BrowserEditorProps) {
           data-testid="editor-problem"
         >
           <p>{p.problem}</p>
-          <ControlButton
-            data-testid="editor-reload"
-            size="row"
-            onPress={p.onReload}
-            isDisabled={p.loading || p.saving}
-          >
-            {t.discardReload}
-          </ControlButton>
+          {p.onReload && (
+            <ControlButton
+              data-testid="editor-reload"
+              size="row"
+              onPress={p.onReload}
+              isDisabled={p.loading || p.saving}
+            >
+              {t.discardReload}
+            </ControlButton>
+          )}
         </div>
       )}
     </div>

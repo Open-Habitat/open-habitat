@@ -15,7 +15,7 @@ const fi = {
   unsupported: "Tiedoston tyyppiä, merkistöä tai suojausmetadataa ei tueta.",
   tooLarge: "Tiedosto on liian suuri. Enimmäiskoko on 1 MiB.",
   imageTooLarge: "Kuva on liian suuri. Enimmäiskoko on 32 MiB.",
-  unreadable: "Tiedostoa ei voitu lukea työtilasta.",
+  unreadable: (file: string) => `Tiedostoa ${file} ei voitu avata työtilasta.`,
   savedMerged: (agent: boolean) =>
     `Tallennettu. Tiedostossa ovat nyt sekä sinun että ${agent ? "agentin" : "levyllä tehdyt"} muutokset.`,
   savedReplacedAgent: (n: number, noted: boolean) =>
@@ -41,7 +41,7 @@ export const browserDocumentText = catalog(fi, {
     "The file's type, character encoding or protection metadata is not supported.",
   tooLarge: "The file is too large. The maximum size is 1 MiB.",
   imageTooLarge: "The image is too large. The maximum size is 32 MiB.",
-  unreadable: "The file could not be read from the workspace.",
+  unreadable: (file) => `${file} could not be opened from the workspace.`,
   savedMerged: (agent) =>
     `Saved. The file now has both your changes and ${agent ? "the agent's" : "those made on disk"}.`,
   savedReplacedAgent: (n, noted) =>

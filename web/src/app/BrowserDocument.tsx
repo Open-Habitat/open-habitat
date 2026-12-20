@@ -129,7 +129,10 @@ export default function BrowserDocument({
   const [saving, setSaving] = useState(false);
   const [saveBlocked, setSaveBlocked] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [problem, setProblem] = useState<string>();
+  const [problem, setProblem] = useState<{
+    text: string;
+    kind: "open" | "save";
+  }>();
   const mergeApi = useRef<EditorMergeApi | undefined>(undefined);
   const [pending, setPendingState] = useState<Pending>();
   const pendingRef = useRef<Pending | undefined>(undefined);
@@ -344,15 +347,17 @@ export default function BrowserDocument({
         return true;
       } catch (error) {
         if (!superseded())
-          setProblem(
-            error instanceof EditorReadError && error.code === "unsupported"
-              ? txt.unsupported
-              : error instanceof EditorReadError && error.code === "too_large"
-                ? imageRead
-                  ? txt.imageTooLarge
-                  : txt.tooLarge
-                : txt.unreadable,
-          );
+          setProblem({
+            kind: "open",
+            text:
+              error instanceof EditorReadError && error.code === "unsupported"
+                ? txt.unsupported
+                : error instanceof EditorReadError && error.code === "too_large"
+                  ? imageRead
+                    ? txt.imageTooLarge
+                    : txt.tooLarge
+                  : txt.unreadable(target.path),
+          });
         return false;
       } finally {
         if (reading.current === candidate) reading.current = undefined;
@@ -574,7 +579,7 @@ export default function BrowserDocument({
     };
   };
   const failed = (reason: string): SaveOutcome => {
-    setProblem(reason);
+    setProblem({ kind: "save", text: reason });
     return { kind: "held", reason };
   };
   const saveNow = async (): Promise<SaveOutcome> => {
@@ -718,7 +723,7 @@ export default function BrowserDocument({
         saveBlocked={saveBlocked}
         saving={saving}
         loading={loading}
-        problem={problem}
+        problem={problem?.text}
         changes={changes}
         notice={notice}
         mergeApi={mergeApi}
@@ -735,10 +740,11 @@ export default function BrowserDocument({
           if (change.typed || !change.merge.conflicts.length) schedule();
         }}
         onSave={() => void save()}
-        onReload={() => {
-          const path = image?.path ?? doc?.path;
-          if (path) void open({ path });
-        }}
+        onReload={
+          problem?.kind === "save" && doc
+            ? () => void open({ path: doc.path })
+            : undefined
+        }
         onImportNow={() => void importNow()}
         onUndoImport={() => mergeApi.current?.undo()}
         onReimport={() => {
