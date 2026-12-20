@@ -3,7 +3,7 @@ created: 2026-12-17
 updated: 2026-12-20
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 preparation: ready
 lane: site-rules-text
@@ -27,9 +27,9 @@ Next action: a prototype round (administrator's editor on Säännöt, the person
 
 ## Acceptance Criteria
 
-- [ ] Prototype round with 2–3 directions and a recommendation.
-- [ ] Direction chosen.
-- [ ] ADR 0050 amended and implementation issue(s) scoped.
+- [x] Prototype round with 2–3 directions and a recommendation.
+- [x] Direction chosen.
+- [x] ADR 0050 amended and implementation issue(s) scoped.
 
 ## Comments
 
