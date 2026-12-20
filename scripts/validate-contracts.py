@@ -327,6 +327,9 @@ covered = {label for scenario in scenarios for label in scenario["covers"]}
 missing = required_coverage - covered
 assert not missing, f"missing required scenario coverage: {sorted(missing)}"
 
+def must_accept(schema: str, instance: object) -> None:
+    Draft202012Validator(schemas[schema], registry=registry, format_checker=format_checker).validate(instance)
+
 # Negative checks prove important rejection boundaries, not only happy fixtures.
 def must_reject(schema: str, instance: object) -> None:
     try:
@@ -1067,9 +1070,6 @@ bad_clones["interrupted"][1]["source"]["repository_id"] = 42
 must_reject("github-clone.schema.json", bad_clones)
 must_reject("github-clone.schema.json", {"action": "start", "source": "gitea", "connection_id": "gitea_0123456789abcdef01234567", "full_name": "example-person/notes", "mode": "full"})
 must_reject("github-clone.schema.json", {"action": "start", "full_name": "example_person/notes", "mode": "full"})
-
-def must_accept(schema: str, instance: object) -> None:
-    Draft202012Validator(schemas[schema], registry=registry, format_checker=format_checker).validate(instance)
 
 # A personal Gemini key is not an sk- key, a command, or an env reference.
 credential_update = "pi-credential-update.schema.json"
