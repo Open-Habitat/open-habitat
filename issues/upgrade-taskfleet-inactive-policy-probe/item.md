@@ -2,7 +2,7 @@
 created: 2026-12-20
 updated: 2026-12-20
 type: bug
-status: open
+status: testing
 priority: high
 provenance: other
 provenance_detail: live acceptance on a disposable installed lab
