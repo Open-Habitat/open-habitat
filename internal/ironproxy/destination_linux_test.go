@@ -22,15 +22,11 @@ import (
 	"golang.org/x/net/http2/hpack"
 )
 
-// The pinned iron decides whether to swap a key by the request's own Host
-// (the HTTP/1 Host header, the absolute-form request target, or HTTP/2's
-// :authority, whichever Go's server makes r.Host), after refusing any TLS
-// request whose SNI differs from that host, and then dials that same Host. The
-// CONNECT target only opens the tunnel: it neither selects a key nor names
-// what is dialled. So the safety of a key rests on one invariant, pinned here
-// against hand-built requests that disagree with themselves: a key for host A
-// is only ever delivered in a request iron dialled to A, and the server
-// standing for every other name never receives it.
+// The pinned iron checks the effective request authority against the TLS SNI
+// and the CONNECT destination before matching or forwarding the request. The
+// effective authority can come from the HTTP/1 Host header, an absolute-form
+// target or HTTP/2 :authority. Check that the key only reaches the host iron
+// both matched and dialled, and that mismatched authorities are refused.
 func TestRealIronKeyReachesOnlyItsOwnHost(t *testing.T) {
 	const searchKey, openaiKey = "SEARCH-REAL-KEY-0123456789", "sk-OPENAI-REAL-KEY-0123456789"
 	n := newInternetWithReply(t, func(w http.ResponseWriter, r *http.Request) {
@@ -73,8 +69,8 @@ func TestRealIronKeyReachesOnlyItsOwnHost(t *testing.T) {
 		"consistent h2":                        {svc: Search, connect: brave, sni: brave, h2: true, target: "/x", authz: brave, want: swapped},
 		"consistent, openai bearer":            {svc: openai, connect: openai.Host, sni: openai.Host, target: "/v1/responses", host: openai.Host, want: swapped},
 		"openai bearer, other host":            {svc: openai, connect: other, sni: other, target: "/v1/responses", host: other, want: verbatim},
-		"connect other, sni+host brave":        {svc: Search, connect: other, sni: brave, target: "/x", host: brave, want: swapped},
-		"connect brave, sni+host other":        {svc: Search, connect: brave, sni: other, target: "/x", host: other, want: verbatim},
+		"connect other, sni+host brave":        {svc: Search, connect: other, sni: brave, target: "/x", host: brave, want: refused},
+		"connect brave, sni+host other":        {svc: Search, connect: brave, sni: other, target: "/x", host: other, want: refused},
 		"connect brave, host other":            {svc: Search, connect: brave, sni: brave, target: "/x", host: other, want: refused},
 		"connect other, sni other, host brave": {svc: Search, connect: other, sni: other, target: "/x", host: brave, want: refused},
 		"absolute other, host brave":           {svc: Search, connect: brave, sni: brave, target: "https://" + other + "/x", host: brave, want: refused},
@@ -88,12 +84,10 @@ func TestRealIronKeyReachesOnlyItsOwnHost(t *testing.T) {
 		"h2 sni brave, authority other":  {svc: Search, connect: other, sni: brave, h2: true, target: "/x", authz: other, want: refused},
 		"host userinfo trick":            {svc: Search, connect: brave, sni: brave, target: "/x", host: brave + ":@" + other, want: refused},
 		"h2 authority userinfo trick":    {svc: Search, connect: brave, sni: brave, h2: true, target: "/x", authz: brave + ":@" + other, want: refused},
-		// Matched after iron strips the brackets, but its upstream URL
-		// does not parse, so nothing is sent.
-		"host in brackets": {svc: Search, connect: other, sni: brave, target: "/x", host: "[" + brave + "]", want: refused},
-		// Rules name a host, not a port: the key goes to another port of
-		// its own host.
-		"host with another port": {svc: Search, connect: other, sni: brave, target: "/x", host: brave + ":8443", want: swapped},
+		"host in brackets":               {svc: Search, connect: other, sni: brave, target: "/x", host: "[" + brave + "]", want: refused},
+		// A TLS request must agree with the CONNECT port, even when the
+		// rule itself does not filter on port.
+		"host with another port": {svc: Search, connect: brave, sni: brave, target: "/x", host: brave + ":8443", want: refused},
 		// Go's TLS client sends the SNI without the dot, which then differs.
 		"host with trailing dot":   {svc: Search, connect: brave, sni: brave + ".", target: "/x", host: brave + ".", want: refused},
 		"host in upper case":       {svc: Search, connect: brave, sni: brave, target: "/x", host: strings.ToUpper(brave), want: refused},
