@@ -5,8 +5,8 @@
 | Reply syntax | File in the conversation workspace | File only in another workspace |
 | --- | --- | --- |
 | Backticked `reports/example.md:3` or `reports/example.md` | Opens in the editor; the numbered form selects line 3. | The editor cannot open it. CodeMirror had a generic bottom-row warning, with a discard/reload button that did not retry the linked path. |
-| `[file](reports/example.md:3)` or `[file](reports/example.md)` | Same editor behavior as the backticked path. | Same warning as the backticked path; this is an editor API failure, not browser navigation. |
-| `[file](./reports/example.md#summary)` or `[file](../reports/example.md#summary)` | Before the fix, the unsupported destination could navigate instead of opening the file. The result does not depend on which workspace contains the file. | In the synthetic conversation, `./` opened a new tab at `/workspaces/reports/example.md#summary` (the workspace shell, HTTP 200). `../` opened `/reports/example.md#summary`, which returned HTTP 404. |
+| Markdown link to `reports/example.md:3` or `reports/example.md` | Same editor behavior as the backticked path. | Same warning as the backticked path; this is an editor API failure, not browser navigation. |
+| Markdown link to `./reports/example.md#summary` or `../reports/example.md#summary` | Before the fix, the unsupported destination could navigate instead of opening the file. The result does not depend on which workspace contains the file. | In the synthetic conversation, `./` opened a new tab at `/workspaces/reports/example.md#summary` (the workspace shell, HTTP 200). `../` opened `/reports/example.md#summary`, which returned HTTP 404. |
 
 The supported Markdown forms and backticked paths both produce file references. `WorkspaceEditor` sends an unrooted reference to the conversation's workspace. `fileLinkPlaces.ts` maps only paths rooted at `~/` or `/`; it does not search for a relative file. The workspace editor endpoint correctly refused the read in the second workspace.
 
