@@ -46,7 +46,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Security
 
-- Updated the bundled iron-proxy to 0.65.0 and tightened the server browser's isolation controls. The operator guide describes the limitations that remain.
+- Updated the bundled iron-proxy to 0.65.0. The operator guide clarifies where existing browser isolation controls apply and where they do not.
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.21] - 2026-12-17
