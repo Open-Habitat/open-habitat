@@ -58,7 +58,8 @@ const (
 	maxOfferFiles   = 200
 	maxOfferSources = 20
 
-	// Shared with the CLI so it waits for the daemon's largest-offer reply.
+	// A 5 GiB copy at 10 MiB/s takes about 8½ minutes. Keep a little room
+	// for metadata and have the CLI wait for the same daemon reply budget.
 	MaxFileOfferDuration = 9 * time.Minute
 	// The manifest also carries zip listings; past this they are left out.
 	maxOfferManifest = 2 << 20
@@ -348,18 +349,16 @@ func (c *ConversationController) fileOfferStorage() *fileOfferStorage {
 	return &fileOfferStorage{Used: quota.Usage, Limit: quota.Limit, Free: quota.Limit - min(quota.Usage, quota.Limit)}
 }
 
-func fileOfferStorageReply(w http.ResponseWriter, d fileOfferLimitDetails, cause error) {
-	var reason string
-	switch {
-	case cause == nil:
-		reason = fmt.Sprintf("Only %d bytes are free of the person's %d-byte storage quota. Nothing was copied.", d.Storage.Free, d.Storage.Limit)
-	case errors.Is(cause, unix.EDQUOT):
-		reason = "The person's storage quota was reached while freezing the offer. No offer was published."
-	default:
-		reason = "The server filesystem ran out of space while freezing the offer. No offer was published."
+func (c *ConversationController) fileOfferSpace() (storagequota.Filesystem, error) {
+	if c.fileOfferCapacity != nil {
+		return c.fileOfferCapacity()
 	}
+	return storagequota.Capacity()
+}
+
+func fileOfferStorageReply(w http.ResponseWriter, d fileOfferLimitDetails, reason string, filesystem bool) {
 	advice := "Tell the person; they can free quota in Settings › Storage, for example by removing old offers."
-	if errors.Is(cause, unix.ENOSPC) {
+	if filesystem {
 		advice = "Tell the person; ask the site administrator to check server storage."
 	}
 	writeSnapshotProblem(w, http.StatusInsufficientStorage, "file_offer_storage_full", fmt.Sprintf("The offer is %d bytes. %s %s", d.Bytes, reason, advice), d)
@@ -1083,8 +1082,14 @@ func (c *ConversationController) agentFileOffers(w http.ResponseWriter, r *http.
 			writeSnapshotProblem(w, 413, "file_offer_too_large", fmt.Sprintf("The offer is %d bytes; the site limit is %d bytes per offer. Nothing was copied. The site administrator controls the limit in Settings › Rules (Säännöt) where available, or through applied site rules. Tell the person both sizes: %s.", plan.bytes, limit, fits), details)
 			return
 		}
-		if details.Storage != nil && (details.Storage.Free == 0 || uint64(plan.bytes) > details.Storage.Free) {
-			fileOfferStorageReply(w, details, nil)
+		if q := details.Storage; q != nil && (q.Free == 0 || uint64(plan.bytes) > q.Free) {
+			fileOfferStorageReply(w, details, fmt.Sprintf("Only %d bytes are free of the person's %d-byte storage quota. Nothing was copied.", q.Free, q.Limit), false)
+			return
+		}
+		// The filesystem can be full even if no user quota is configured,
+		// or if the person has room remaining within an enforced quota.
+		if fs, err := c.fileOfferSpace(); err == nil && (fs.Free == 0 || uint64(plan.bytes) > fs.Free) {
+			fileOfferStorageReply(w, details, fmt.Sprintf("Only %d bytes are free on the server filesystem. Nothing was copied.", fs.Free), true)
 			return
 		}
 		title := req.Title
@@ -1120,10 +1125,14 @@ func (c *ConversationController) agentFileOffers(w http.ResponseWriter, r *http.
 			return
 		}
 		if err := exportFileOffer(home, root, req, plan, summary); err != nil {
-			if errors.Is(err, unix.EDQUOT) || errors.Is(err, unix.ENOSPC) {
+			switch {
+			case errors.Is(err, unix.EDQUOT):
 				details.Storage = c.fileOfferStorage()
-				fileOfferStorageReply(w, details, err)
-			} else {
+				fileOfferStorageReply(w, details, "The person's storage quota was reached while freezing the offer. No offer was published.", false)
+			case errors.Is(err, unix.ENOSPC):
+				details.Storage = c.fileOfferStorage()
+				fileOfferStorageReply(w, details, "The server filesystem ran out of space while freezing the offer. No offer was published.", true)
+			default:
 				viewErrorReply(w, err)
 			}
 			return

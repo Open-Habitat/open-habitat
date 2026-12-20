@@ -76,10 +76,11 @@ type ConversationController struct {
 	writerProc         string // unit fixture only; empty scans the real /proc
 	fixture            bool   // untrusted synthetic runtime: never set in production
 	fixtureMultiplayer func(string) (string, string)
-	iconSuggester      iconSuggester                      // unit fixture only
-	site               func() (siteFacts, error)          // unit fixture only; nil reads the published site file
-	fileOfferRules     func() (siterules.Snapshot, error) // unit fixture only
-	fileOfferQuota     func() (storagequota.Quota, error) // unit fixture only
+	iconSuggester      iconSuggester                           // unit fixture only
+	site               func() (siteFacts, error)               // unit fixture only; nil reads the published site file
+	fileOfferRules     func() (siterules.Snapshot, error)      // unit fixture only
+	fileOfferQuota     func() (storagequota.Quota, error)      // unit fixture only
+	fileOfferCapacity  func() (storagequota.Filesystem, error) // unit fixture only
 	journal            *eventJournal
 	// github follows the person's GitHub connection after a failed agent
 	// command (github_restrictions_linux.go); nil in fixtures without one.

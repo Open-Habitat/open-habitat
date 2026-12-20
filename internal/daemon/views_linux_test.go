@@ -98,6 +98,7 @@ func viewConversation(t *testing.T, home, cwd string) (*ConversationController, 
 	cfg := transport.Config{Home: home, UID: os.Geteuid()}
 	site := func() (siteFacts, error) { return siteFacts{Origin: "https://habitat.example.org", Views: true}, nil }
 	c := &ConversationController{home: home, cfg: cfg, site: site, sessions: map[string]*conversation{id: {id: id, cwd: cwd, workspace: "ws_example123", rpc: peer}}, journal: newEventJournal()}
+	defaultFileOfferFixturePolicy(c)
 	return c, "id=pi:" + id, calls
 }
 

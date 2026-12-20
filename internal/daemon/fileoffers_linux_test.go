@@ -110,12 +110,16 @@ func fileOfferFixture(t *testing.T) viewFx {
 		}
 	}
 	c, q, _ := viewConversation(t, root, ws)
+	return viewFx{root: root, cfg: c.cfg, c: c, ws: workspaceIDNamed(t, c.cfg, "project"), q: q}
+}
+
+func defaultFileOfferFixturePolicy(c *ConversationController) {
 	c.fileOfferRules = func() (siterules.Snapshot, error) {
 		facts, err := siterules.Resolve(siterules.EmptyDeclarations(), siterules.EmptyBrowser())
 		return siterules.Snapshot{Revision: 1, Entries: facts}, err
 	}
 	c.fileOfferQuota = func() (storagequota.Quota, error) { return storagequota.Quota{Limit: 20 << 30}, nil }
-	return viewFx{root: root, cfg: c.cfg, c: c, ws: workspaceIDNamed(t, c.cfg, "project"), q: q}
+	c.fileOfferCapacity = func() (storagequota.Filesystem, error) { return storagequota.Filesystem{Free: 20 << 30}, nil }
 }
 
 func TestFileOfferLimitAndQuotaPreflight(t *testing.T) {
@@ -127,7 +131,9 @@ func TestFileOfferLimitAndQuotaPreflight(t *testing.T) {
 		return siterules.Snapshot{Revision: 1, Entries: facts}, err
 	}
 	quota := storagequota.Quota{Usage: 300 << 20, Limit: 900 << 20}
+	capacity := storagequota.Filesystem{Free: 20 << 30}
 	h.c.fileOfferQuota = func() (storagequota.Quota, error) { return quota, nil }
+	h.c.fileOfferCapacity = func() (storagequota.Filesystem, error) { return capacity, nil }
 	ws := filepath.Join(h.root, "src", "project")
 	if err := os.Mkdir(filepath.Join(ws, "videos"), 0700); err != nil {
 		t.Fatal(err)
@@ -163,7 +169,17 @@ func TestFileOfferLimitAndQuotaPreflight(t *testing.T) {
 	check(507, "file_offer_storage_full", "storage quota", 700<<20, 400<<20, 2, 600<<20)
 	quota.Usage = quota.Limit + 1
 	check(507, "file_offer_storage_full", "storage quota", 700<<20, 400<<20, 2, 0)
-	quota.Usage = 200 << 20 // An exact fit is accepted by the advisory preflight.
+	quota = storagequota.Quota{} // The site can operate without hard user quotas.
+	capacity.Free = 600 << 20
+	if code, got := offerFiles(t, h.c, h.q, body); code != 507 || got.Error.Code != "file_offer_storage_full" || got.Error.Details.Storage != nil ||
+		!strings.Contains(got.Error.Message, "server filesystem") || !strings.Contains(got.Error.Message, "Nothing was copied") {
+		t.Fatalf("shared filesystem preflight without a user quota: %d %+v", code, got)
+	}
+	if _, err := openFileOffers(h.root); !os.IsNotExist(err) {
+		t.Fatalf("refused offer created a store: %v", err)
+	}
+	capacity.Free = 20 << 30
+	quota = storagequota.Quota{Usage: 200 << 20, Limit: 900 << 20} // An exact fit is accepted by the advisory preflight.
 	body["dry_run"] = true
 	if code, got := offerFiles(t, h.c, h.q, body); code != 200 || !got.DryRun || got.Plan.Bytes != 700<<20 {
 		t.Fatalf("raised limit dry run: %d %+v", code, got)
