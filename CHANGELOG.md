@@ -28,12 +28,13 @@ it carries. To upgrade, deliver the successor release and change only
 - Model chips, pickers, and workspace controls show the provider logo without the extra model symbol.
 - Claude subscription connections offer Opus 5.6 and Sonnet 5.6. New connections default to Opus 5.6, and automatic Claude recaps use Sonnet 5.6. Saved choices stay as they are.
 - The Finnish interface calls agent outputs “tuotos.”
-- Habitat bundles Taskfleet 0.32.0. Upgrades keep existing runs in their original stores, use the new store for new runs, and defer homes with unfinished work until it settles.
+- Habitat bundles Taskfleet 0.32.0. On upgrade, supported live runs and waiting residents can continue in their original stores; new work starts in the new store. A home that cannot yet complete the cutover stays on its previous writer.
 
 ### Fixed
 
 - Folders under `~/src` whose names start with a dot no longer appear in workspace lists. Existing conversations in those folders still open.
 - Worker transcripts open from the run’s own store, including runs retained after an upgrade.
+- Archived conversations keep your reading position when older messages finish rendering after you scroll.
 - Outlook subject filters work when the calendar contains untitled events.
 - Release checks now verify that Microsoft 365 sign-in reaches the shipped adapter and finishes connecting the account. This guards against mismatched daemon and adapter versions; it adds no Microsoft permissions.
 
