@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/proto-messaging-apps
 lane: unlaned
-preparation: pending
+preparation: ready
 ---
 
 # Prototype: WhatsApp and Signal in Habitat

@@ -1,6 +1,6 @@
 # ADR 0049: One Microsoft app per organisation, personal limits at the Graph call
 
-**Status:** Proposed. **Date:** 2026-12-16. **Decider:** Jari Mustonen (pending).
+**Status:** Accepted 2026-12-21, on the condition that agents cannot read the Microsoft credentials (the person's companion holds them outside the agent account); implementation must prove that before consolidating apps. **Date:** 2026-12-16. **Decider:** Jari Mustonen.
 Implementation: `m365-agent-permissions`.
 
 ## Decision

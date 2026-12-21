@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10
-updated: 2026-12-11
+updated: 2026-12-21
 type: feature
 reporter: jari
 status: open
@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/status-marks
 lane: unlaned
-preparation: pending
+preparation: ready
 ---
 
 # Prototype: one coherent set of conversation and agent status marks, multiplayer included
@@ -84,3 +84,7 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 ### 2026-12-11T09:49:56Z · @jari
 
 (via conductor) Jari 11.12.2026 after F3: try an own hue per theme (e.g. Taivas in one of Day/Night). Round F4; the implementation keeps a waiting-family token whose two values this round may change.
+
+### 2026-12-21T20:23:26Z · @conductor
+
+Jari 21.12.2026: prototype rounds are always allowed; the prototype issues are ready for their next round.

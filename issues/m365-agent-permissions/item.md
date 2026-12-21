@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-21
 type: feature
 status: untriaged
 priority: normal
@@ -28,3 +28,9 @@ On a clean test tenant, connect from trusted Settings and let the agent list a S
 - Deliver the remaining independently testable slices in ADR 0049. Check each operation against an observed outbound request and include denied cases with no dispatch, mixed searches, batches, redirect and transfer capability leaks, stale approvals and interrupted writes.
 - Preserve the browser-only decision for guarded actions, background pin recovery and tenant-specific identity. Prove an equal-address member and guest cannot cross connections.
 - Rehearse cleanup, revocation and reconnection from all four levels with old sync and pending edits. Verify no former credential path resumes after a partial upgrade. Ship the setup, migration and recovery guide with the change.
+
+## Decisions
+
+### 2026-12-21T20:23:22Z · @jari
+
+Jari 21.12.2026: ADR 0049 accepted on condition that agents cannot see the Microsoft credentials; this issue is where that is proven before consolidating Entra apps. A person may restrict their own agent below the administrator's consent.

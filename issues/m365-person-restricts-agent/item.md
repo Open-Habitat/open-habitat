@@ -1,6 +1,6 @@
 ---
 created: 2026-11-29
-updated: 2026-12-01
+updated: 2026-12-21
 type: task
 reporter: jari
 status: open
@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:conductor-2911/ms-person-restrict
 lane: unlaned
-preparation: pending
+preparation: ready
 ---
 
 # Microsoft: can a person restrict their own agent below the administrator's consent?
@@ -44,3 +44,7 @@ Research question first (no implementation): how far today's levels (separate En
 ### 2026-12-01T05:40:29Z · @jari
 
 (via conductor) Jari 1.12.2026 (round 4): direction Merkit for the account card, with round 3's Nipuittain as the restriction window. Drop the caveat sentence ('Rajaus ei estä agenttia, joka lukee kirjautumistiedot kotihakemistostasi') from the card, and do not add such caveat sentences across the UI: there would be no end to them. Next: implementation.
+
+### 2026-12-21T20:23:14Z · @jari
+
+Jari 21.12.2026: yes, a person may restrict their own agent below what the administrator has consented to.

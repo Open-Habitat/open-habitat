@@ -9,7 +9,7 @@ originating_run: conductor
 originating_run_kind: conductor
 lane: local-sign-in-proto
 lane_seq: 2
-preparation: pending
+preparation: ready
 ---
 
 # Prototype: how local sign-in grows to a team and a company (invites, GitHub/OIDC, linking), simulated demo

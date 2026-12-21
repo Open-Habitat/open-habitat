@@ -9,7 +9,7 @@ lane_seq: 1
 provenance: chat
 source_ref: chat:2026-11-20/proto-mcp-connect-dialog
 lane: mcp-connect-proto
-preparation: pending
+preparation: ready
 ---
 
 # Prototype: Atlassian and Trello connect dialog and re-consent

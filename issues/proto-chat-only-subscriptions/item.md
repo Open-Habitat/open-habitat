@@ -4,7 +4,7 @@ updated: 2026-12-13
 type: task
 status: open
 priority: normal
-preparation: pending
+preparation: ready
 lane: chat-only-limits
 lane_seq: 4
 collision: [design-system/]

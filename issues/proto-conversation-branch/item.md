@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 related: ['@pi-feature-parity']
-preparation: pending
+preparation: ready
 provenance: chat
 source_ref: chat:2026-12-12/pi-parity-packages
 lane: unlaned

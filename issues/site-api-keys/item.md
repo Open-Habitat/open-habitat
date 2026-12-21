@@ -1,11 +1,11 @@
 ---
 created: 2026-12-17
-updated: 2026-12-20
+updated: 2026-12-21
 type: feature
 reporter: jari
 status: open
 priority: normal
-preparation: pending
+preparation: ready
 lane: site-api-keys
 ---
 
@@ -59,3 +59,7 @@ Prototype round 2: design-system/prototypes/rounds/2026-12-20-sivustoavaimet-k2 
 ### 2026-12-20T10:52:47Z · @conductor
 
 Maintainer 20.12.2026 chose round 2 direction Yhteenvedot. Defaults as in the round: daily limits, no raise request, notification only when a key stops working, keep 'What it is used for', limit 0 removes the service, report 7 and 30 days, Limits opens as the full table. Next action: implement in slices (keys + test + injection first, then limits and report).
+
+### 2026-12-21T20:23:14Z · @jari
+
+Key custody (Jari 21.12.2026): same boundary as today's site AI keys under ADR 0044. 'The gateway cannot read it' means no read-back to anyone through the API or UI; the gateway process account may technically read the stored key. Stricter separation, if any, comes with the gateway/iron separation and covers all site keys alike. Implementation of round 2 Yhteenvedot may proceed; amend ADR 0044 to state this explicitly.

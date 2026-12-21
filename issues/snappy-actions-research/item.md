@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-21
 type: improvement
 reporter: jari
 status: open
@@ -8,7 +8,7 @@ priority: normal
 provenance: maintainer
 source_ref: chat:2026-12-09/archive-slow
 lane: unlaned
-preparation: reviewing
+preparation: ready
 ---
 
 # Archiving and other rail actions are not snappy; research a consistent fast-response approach
@@ -30,3 +30,9 @@ Archive a conversation from its row on a pilot installation with several convers
 ## Resolution
 
 Research is in [research.md](research.md). Shorten the archive helper check and prototype immediate feedback using the existing mutation layer before changing visible behavior. Follow-up scheduling is still open.
+
+## Decisions
+
+### 2026-12-21T20:23:14Z · @jari
+
+Jari 21.12.2026: finish the research.

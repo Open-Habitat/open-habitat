@@ -8,7 +8,7 @@ priority: normal
 provenance: maintainer
 lane: connect-dialog-diet
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # Prototype: connect dialogs without the walls of text (IPRally and the others)
