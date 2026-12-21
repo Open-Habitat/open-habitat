@@ -111,6 +111,10 @@ test("each kind's card opens beside, closes on a second press and downloads unde
   const [png, svg, md, csv, py, zip, parquet] = await offer(page, id, "types");
   for (const offerId of [png, svg, md, csv, py, zip, parquet])
     await expect(card(page, offerId)).toHaveAttribute("data-state", "ready");
+  await expect(card(page, csv)).toHaveAttribute(
+    "aria-label",
+    "Tiedostotuotos: ilmoittautuneet.csv",
+  );
 
   // The card loads only a bounded thumbnail.
   const image = card(page, png).getByTestId("file-offer-image").locator("img");

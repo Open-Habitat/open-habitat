@@ -37,7 +37,7 @@ const fi = {
   files: (n: number, shown: string) =>
     n === 1 ? "1 tiedosto" : `${shown} tiedostoa`,
   unpacked: (size: string) => `purettuna ${size}`,
-  label: (title: string) => `Agentin tarjoama tiedosto: ${title}`,
+  label: (title: string) => `Tiedostotuotos: ${title}`,
   cannotShow: (ext: string) =>
     ext
       ? `Selain ei osaa näyttää .${ext}-tiedostoa. Lataa se ja avaa omalla ohjelmallasi.`

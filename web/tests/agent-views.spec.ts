@@ -406,6 +406,9 @@ test("a view downloads as one zip and is listed with the conversation's files", 
   const viewId = await offer(page, id);
   const card = page.getByTestId("view-offer");
   await expect(card).toHaveAttribute("data-view-id", viewId);
+  if (!process.env.OH_VIEW_CAPTURE_LANGUAGE) {
+    await expect(card).toHaveAttribute("aria-label", /^Näkymätuotos: /);
+  }
 
   // The zip holds the export's files, read through the app's own route.
   const res = await page.request.get(`/api/v1/views/${viewId}/zip`);

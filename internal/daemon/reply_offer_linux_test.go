@@ -70,7 +70,7 @@ func offerReplySetup(t *testing.T) (*ConversationController, string) {
 	gone := fileOfferSummary{ID: replyGoneID, Title: "vanha.pdf", Files: 1, Bytes: 10, CreatedAt: replyNoticeTS, ConversationID: conv}
 	other := fileOfferSummary{ID: replyOtherID, Title: "sivuhaara.pdf", Files: 1, Bytes: 10, CreatedAt: replyNoticeTS, ConversationID: conv}
 	notice := func(n int) agentNotice {
-		return agentNotice{ID: fmt.Sprintf("22222222-2222-4222-8222-%012d", n), Origin: "agent", Timestamp: replyNoticeTS, Text: "Tarjous", Persistence: "unknown"}
+		return agentNotice{ID: fmt.Sprintf("22222222-2222-4222-8222-%012d", n), Origin: "agent", Timestamp: replyNoticeTS, Text: "Tuotos", Persistence: "unknown"}
 	}
 	nv, nf, np, nx, ns := notice(1), notice(2), notice(3), notice(4), notice(5)
 	nv.View, nf.Files, np.Files, nx.Files, ns.Files = &view, &pdf, &pack, &gone, &other
@@ -84,7 +84,7 @@ func offerReplySetup(t *testing.T) (*ConversationController, string) {
 		noticeLine(t, "nv", "u1", nv),
 		noticeLine(t, "nf", "nv", nf),
 		noticeLine(t, "np", "nf", np),
-		`{"type":"message","id":"a1","parentId":"np","message":{"role":"assistant","content":"Valmista. Kolme tarjousta."}}`,
+		`{"type":"message","id":"a1","parentId":"np","message":{"role":"assistant","content":"Valmista. Kolme tuotosta."}}`,
 		noticeLine(t, "nx", "a1", nx),
 		noticeLine(t, "ns", "u1", ns),
 		`{"type":"custom","id":"rc","parentId":"nx","customType":"oh-recap","data":{}}`,

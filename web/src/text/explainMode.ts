@@ -1442,13 +1442,13 @@ const fi = {
     },
     V44: {
       name: "Avaa näkymä uudelleen",
-      lead: "Avaa agentin tarjoaman näkymän uudelleen alusta.",
+      lead: "Avaa näkymätuotoksen uudelleen alusta.",
       know: "Näkymässä tekemäsi valinnat nollautuvat. Sisäkkäiset sivut pysyvät estettyinä, joten sama este voi toistua.",
       try: "Avaa näkymä uudelleen",
     },
     V45: {
       name: "Sivu tai lähdekoodi",
-      lead: "Agentin tarjoama HTML-tiedosto näkyy sivuna. Lähdekoodi ja tiedot näyttää sen tekstinä sekä tyypin ja koon.",
+      lead: "HTML-tiedosto näkyy sivuna. Lähdekoodi ja tiedot näyttää sen tekstinä sekä tyypin ja koon.",
       know: "Sivu on erillään Habitatista eikä pääse verkkoon. Lataus antaa aina tiedoston sellaisenaan.",
     },
     V46: {
@@ -1575,14 +1575,14 @@ const fi = {
     },
     V13: {
       name: "Näkymät ja tiedostot",
-      lead: "Kaikki, mitä agentti on tässä keskustelussa tarjonnut: näkymät ja tiedostot, uusin ylimpänä.",
-      know: "Kun agentti tarjoaa saman tiedoston tai kansion uudelleen, uusi versio tulee samalle riville; samanniminen raportti muualta saa oman rivinsä. Rivi avaa kohteen keskustelun viereen, ja sama rivi sulkee sen.",
+      lead: "Näyttää keskustelun tuotokset, uusin ylimpänä.",
+      know: "Saman tiedoston tai kansion uusi versio tulee samalle riville. Samanniminen raportti muualta saa oman rivinsä. Rivi avaa tuotoksen keskustelun viereen, ja uusi painallus sulkee sen.",
       try: "Avaa lista",
     },
     V14: {
-      name: "Tarjottu kohde",
-      lead: "Agentin tarjoama näkymä tai tiedosto. Kortti avaa sen keskustelun viereen, ja uusi painallus sulkee.",
-      know: "Kulman kuvakkeet julkaisevat kohteen, avaavat sen omalle välilehdelle ja lataavat sen. Julkisen kohteen voi avata kuka tahansa linkin saanut kirjautumatta; kansio jaetaan kokonaan.",
+      name: "Tuotoskortti",
+      lead: "Avaa näkymän tai tiedoston keskustelun viereen. Uusi painallus sulkee sen.",
+      know: "Kulman kuvakkeilla voit julkaista tuotoksen, avata sen omalle välilehdelle tai ladata sen. Julkisen tuotoksen voi avata kuka tahansa linkin saanut kirjautumatta. Kansio jaetaan kokonaan.",
     },
     V15: {
       name: "Avustajat",
@@ -1596,9 +1596,9 @@ const fi = {
       know: "Kirjoita avustajalle pääagentin kautta. Raportin avaaminen kuittaa sen nähdyksi, ei yhdistä työtä.",
     },
     V17: {
-      name: "Avaa kohde",
+      name: "Avaa tuotos",
       lead: "Avaa näkymän tai tiedoston keskustelun viereen. Uusi painallus sulkee sen.",
-      know: "Listan kuvake kertoo kohteen lajin, kellonaika milloin se tarjottiin. Julkisen kohteen kohdalla näkyy voimassaoloaika.",
+      know: "Kuvake kertoo tuotoksen tyypin. Kellonaika kertoo, milloin agentti lisäsi sen. Julkisen tuotoksen kohdalla näkyy voimassaoloaika.",
     },
     V18: {
       name: "Versiot",
@@ -1607,7 +1607,7 @@ const fi = {
     },
     V19: {
       name: "Näytä keskustelussa",
-      lead: "Puhekupla vie viestiin, jossa agentti tarjosi kohteen.",
+      lead: "Puhekupla vie viestiin, jossa agentti antoi tuotoksen.",
     },
     V20: {
       name: "Julkinen",

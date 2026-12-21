@@ -10,7 +10,7 @@ const fi = {
   bytes: (n: number) => `${n} t`,
   kilobytes: (n: number) => `${n} kt`,
   megabytes: (n: string) => `${n} Mt`,
-  label: (title: string) => `Agentin tarjoama näkymä: ${title}`,
+  label: (title: string) => `Näkymätuotos: ${title}`,
   failed: "Näkymää ei voitu avata. Se on ehkä poistettu, tai yhteys katkesi.",
 };
 

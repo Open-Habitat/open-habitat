@@ -44,6 +44,11 @@ A bare label is not evidence of an effect that the reference does not describe.
 If the reference cannot settle the question, say what is missing rather than
 inventing a button, shortcut or outcome.
 
+Suomeksi agentin keskusteluun antama tiedosto tai näkymä on **tuotos**.
+Tuotoskortti avaa sen keskustelun viereen, ja **Tuotokset** kokoaa tuotokset
+keskusteluittain. Käytä kokorajasta nimeä **Tuotosten kokoraja**, kun tarkoitat
+palvelimen tiedostotuotoksille asettamaa rajaa.
+
 For a full browser link obtain `site.origin` from
 `open-habitat agent environment show --json`; if unavailable, describe the
 navigation instead. Current account and connection facts come from the agent

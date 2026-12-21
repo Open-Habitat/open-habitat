@@ -29,7 +29,7 @@ const fi = {
   publicUntil: (date: string) => `Julkinen ${date} asti`,
   view: "Näkymä",
   folder: (name: string) => `Kansio ${name}/`,
-  failed: "Kohdetta ei voitu avata. Se on ehkä poistettu, tai yhteys katkesi.",
+  failed: "Tuotosta ei voitu avata. Se on ehkä poistettu, tai yhteys katkesi.",
   removed: "Poistettu. Tiedosto ei ole enää ladattavissa.",
   unavailable: "Tiedoston tietoja ei saatu juuri nyt. Lataa sivu uudelleen.",
 };
