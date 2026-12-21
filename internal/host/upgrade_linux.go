@@ -161,7 +161,8 @@ func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error)
 	} else {
 		p.Work = work
 		if cutover != nil && cutover.OwnerProtocol == "router-only-v1" {
-			c := checkTaskfleetRouterHomes(ctx, generationPath(old), cutover.PredecessorSHA, work)
+			from, _, _ := taskfleetPin(predecessor.manifest)
+			c := checkTaskfleetRouterHomes(ctx, generationPath(old), cutover.PredecessorSHA, from, work)
 			p.Checks = append(p.Checks, c)
 			p.Approvable = p.Approvable && c.Status == "pass"
 		}

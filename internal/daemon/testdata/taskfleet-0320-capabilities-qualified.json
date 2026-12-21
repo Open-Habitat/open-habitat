@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "data": {
+    "automated_input": false,
+    "conversation_policy": "manual_only",
+    "harness": "pi",
+    "interactive": true,
+    "interactive_features": {
+      "automated_input": false,
+      "follow_up": false,
+      "history": true,
+      "interactive": true,
+      "interrupt": true,
+      "questions": true,
+      "resume": true,
+      "steer": false,
+      "tools": true,
+      "worker": false
+    },
+    "model": "smoke/local-smoke",
+    "native_sign_in": "present",
+    "native_sign_in_probe": {
+      "native_store": {
+        "id": "fs-v1:1:100",
+        "kind": "pi_agent_dir",
+        "owner_uid": 1001,
+        "relative_path": "agent"
+      },
+      "qualification": "qualified"
+    },
+    "profile": "chat",
+    "schema_version": 1,
+    "worker": false,
+    "worker_features": null
+  },
+  "warnings": []
+}

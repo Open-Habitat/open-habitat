@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "data": {
+    "automated_input": false,
+    "conversation_policy": "manual_only",
+    "harness": "pi",
+    "interactive": true,
+    "interactive_features": {
+      "automated_input": false,
+      "follow_up": false,
+      "history": true,
+      "interactive": true,
+      "interrupt": true,
+      "questions": true,
+      "resume": true,
+      "steer": false,
+      "tools": true,
+      "worker": false
+    },
+    "model": "smoke/local-smoke",
+    "native_sign_in": "unknown",
+    "native_sign_in_probe": {
+      "native_store": null,
+      "qualification": "unknown"
+    },
+    "profile": "chat",
+    "schema_version": 1,
+    "worker": false,
+    "worker_features": null
+  },
+  "warnings": []
+}

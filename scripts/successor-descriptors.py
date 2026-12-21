@@ -60,7 +60,7 @@ def package_files(path, arch, *, require_companions=False):
 def taskfleet_pin(artifact):
     closure = artifact['closure']
     version, = (c['version'] for c in closure['components'] if c['name'] == 'taskfleet')
-    path = 'runtime/taskfleet/taskfleet' if version in ('0.29.1', '0.30.0', '0.31.0') else 'runtime/agent-bin/taskfleet'
+    path = 'runtime/taskfleet/taskfleet' if version in ('0.29.1', '0.30.0', '0.31.0', '0.32.0') else 'runtime/agent-bin/taskfleet'
     sha, = (f['sha256'] for f in closure['files'] if f['path'] == path and f['component'] == 'taskfleet' and f['mode'] == 0o755)
     if not re.fullmatch(r'[0-9a-f]{64}', sha):
         raise ValueError('invalid Taskfleet binary digest')
@@ -108,12 +108,14 @@ def main(argv=None):
             p.error(f'Taskfleet cutover requires both binary closure pins: {e}')
         if before in ('0.28.0', '0.28.1') and after == '0.29.1':
             policy, protocol = 'isolated-4', 'staged-per-home-v1'
-        elif before == '0.29.1' and after in ('0.30.0', '0.31.0'):
+        elif before == '0.29.1' and after in ('0.30.0', '0.31.0', '0.32.0'):
             policy, protocol = 'isolated-5', 'staged-per-home-v2'
-        elif (before, after) == ('0.30.0', '0.31.0'):
+        elif (before, after) in (('0.30.0', '0.31.0'), ('0.31.0', '0.32.0')):
             policy, protocol = 'isolated-5', 'router-only-v1'
         else:
-            p.error('--rebuilt-core requires a qualified Taskfleet edge (0.28.0/0.28.1 to 0.29.1, 0.29.1 to 0.30.0/0.31.0, or 0.30.0 to 0.31.0)')
+            p.error(f'--rebuilt-core: unqualified Taskfleet edge {before} to {after}; '
+                    'use 0.28.0/0.28.1 to 0.29.1, 0.29.1 to 0.30.0/0.31.0/0.32.0, '
+                    '0.30.0 to 0.31.0, or 0.31.0 to 0.32.0')
         if sha_before == sha_after:
             p.error('Taskfleet cutover requires different predecessor and successor bytes')
         upgrade['taskfleet_cutover'] = dict(contract_version=1, policy=policy, owner_protocol=protocol,

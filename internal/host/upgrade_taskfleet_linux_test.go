@@ -49,7 +49,7 @@ func TestTaskfleetUpgradeEdge(t *testing.T) {
 	four.manifest.Artifacts = []ReleaseArtifact{artifact("0.29.1", isolatedTaskfleetFile, oldSHA)}
 	five := TaskfleetCutover{1, "isolated-5", "staged-per-home-v2", oldSHA, newSHA}
 	next := successor(&five)
-	for _, version := range []string{"0.30.0", "0.31.0"} {
+	for _, version := range []string{"0.30.0", "0.31.0", "0.32.0"} {
 		next.manifest.Artifacts = []ReleaseArtifact{artifact(version, isolatedTaskfleetFile, newSHA)}
 		if got, e := taskfleetEdge(four, next); e != nil || got == nil || *got != five {
 			t.Fatalf("isolated-5 edge to %s: %+v %v", version, got, e)
@@ -82,6 +82,15 @@ func TestTaskfleetUpgradeEdge(t *testing.T) {
 	if _, e := taskfleetEdge(four, sameFormat(&routerOnly)); e == nil {
 		t.Fatal("isolated-4 predecessor cannot skip staged admission")
 	}
+	fiveNew := sameFormat(&routerOnly)
+	fiveNew.manifest.Artifacts = []ReleaseArtifact{artifact("0.32.0", isolatedTaskfleetFile, newSHA)}
+	if _, e := taskfleetEdge(fiveOld, fiveNew); e == nil {
+		t.Fatal("accepted unqualified direct router-only edge from 0.30.0")
+	}
+	fiveOld.manifest.Artifacts = []ReleaseArtifact{artifact("0.31.0", isolatedTaskfleetFile, oldSHA)}
+	if got, e := taskfleetEdge(fiveOld, fiveNew); e != nil || got == nil || *got != routerOnly {
+		t.Fatalf("0.31.0 router upgrade: %+v %v", got, e)
+	}
 
 	// A carried core must preserve the older launchers' authenticated digest.
 	threeSHA := strings.Repeat("d", 64)
@@ -113,7 +122,9 @@ func TestTaskfleetUpgradeReleasedProbes(t *testing.T) {
 		return string(b)
 	}
 	old, next := read("0.28.1"), read("0.29.1")
-	for _, tc := range []struct{ version, body string }{{"0.28.1", old}, {"0.29.1", next}} {
+	for _, tc := range []struct{ version, body string }{
+		{"0.28.1", old}, {"0.29.1", next}, {"0.31.0", read("0.31.0")}, {"0.32.0", read("0.32.0")},
+	} {
 		if !qualifiedTaskfleetProbe([]byte(tc.body), tc.version) {
 			t.Errorf("rejected released Taskfleet %s probe", tc.version)
 		}

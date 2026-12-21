@@ -57,7 +57,7 @@ func taskfleetEdge(old, next AuthenticatedRelease) (*TaskfleetCutover, error) {
 	case "staged-per-home-v2":
 		qualified = from == "0.29.1"
 	case "router-only-v1":
-		qualified = from == "0.30.0"
+		qualified = from != "" && from == taskfleetRouterOnlyPredecessor(to)
 	}
 	if !qualified || !t.acceptsSuccessor(to) || a == "" || b == "" || a == b || a != t.PredecessorSHA || b != t.SuccessorSHA || old.manifest.Platform != next.manifest.Platform {
 		return nil, ErrTaskfleetCutover
@@ -345,12 +345,12 @@ fi
 printf '%s\n' "$proof"
 `
 
-func taskfleetRouterHomeReady(b []byte) bool {
+func taskfleetRouterHomeReady(b []byte, predecessor string) bool {
 	if string(b) == "empty\n" {
 		return true
 	}
 	marker, reply, ok := strings.Cut(string(b), "\n")
-	if !ok || (marker != "admitted" && marker != "unmarked") || !qualifiedTaskfleetProbe([]byte(reply), "0.30.0") {
+	if !ok || (marker != "admitted" && marker != "unmarked") || !qualifiedTaskfleetProbe([]byte(reply), predecessor) {
 		return false
 	}
 	var p taskfleetVersion
@@ -361,7 +361,7 @@ func taskfleetRouterHomeReady(b []byte) bool {
 	return activeTaskfleetWriter(t, "isolated-5", false) || marker == "admitted" && activeTaskfleetWriter(t, "isolated-5", true)
 }
 
-func checkTaskfleetRouterHomes(ctx context.Context, generation, digest string, users []upgradeUser) Check {
+func checkTaskfleetRouterHomes(ctx context.Context, generation, digest, predecessor string, users []upgradeUser) Check {
 	const code = "upgrade.taskfleet_homes"
 	router, err := checkedTaskfleetPath(generation, isolatedTaskfleetFile, digest)
 	if err != nil {
@@ -369,7 +369,7 @@ func checkTaskfleetRouterHomes(ctx context.Context, generation, digest string, u
 	}
 	for _, u := range users {
 		b, _, err := userCommandOutput(ctx, u, "/bin/sh", "-c", taskfleetRouterHomeProbe, "taskfleet-router-home-probe", router)
-		if err != nil || !taskfleetRouterHomeReady(b) {
+		if err != nil || !taskfleetRouterHomeReady(b, predecessor) {
 			return Check{code, "fail", "taskfleet_previous_admission_pending"}
 		}
 	}

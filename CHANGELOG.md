@@ -19,7 +19,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
-- Habitat bundles Taskfleet 0.31.0, which fixes startup for experimental Pi conversations. On qualified upgrades, running workers stay in their original stores. Worker and conversation features that were off by default remain off.
+- Habitat bundles Taskfleet 0.32.0. On qualified upgrades, running workers keep their existing sessions. An upgrade from the previous bundled router waits for any unfinished per-account setup instead of leaving those accounts unable to start new work.
 
 ### Fixed
 

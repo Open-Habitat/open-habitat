@@ -65,10 +65,20 @@ type TaskfleetCutover struct {
 const legacyTaskfleetFile = "runtime/agent-bin/taskfleet"
 const isolatedTaskfleetFile = "runtime/taskfleet/taskfleet"
 
-const bundledTaskfleet = "0.31.0"
+const bundledTaskfleet = "0.32.0"
 
 func schemaFiveTaskfleet(version string) bool {
-	return version == "0.30.0" || version == bundledTaskfleet
+	return version == "0.30.0" || version == "0.31.0" || version == bundledTaskfleet
+}
+
+func taskfleetRouterOnlyPredecessor(successor string) string {
+	switch successor {
+	case "0.31.0":
+		return "0.30.0"
+	case "0.32.0":
+		return "0.31.0"
+	}
+	return ""
 }
 
 func isolatedTaskfleet(version string) bool {
@@ -90,7 +100,7 @@ func (t TaskfleetCutover) acceptsSuccessor(version string) bool {
 	case "staged-per-home-v2":
 		return schemaFiveTaskfleet(version)
 	case "router-only-v1":
-		return version == bundledTaskfleet
+		return taskfleetRouterOnlyPredecessor(version) != ""
 	}
 	return false
 }
