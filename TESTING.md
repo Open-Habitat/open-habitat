@@ -821,8 +821,11 @@ v0.1.21-shaped fixture too, set `OH_TEST_TASKFLEET_0281`,
 `OH_TEST_TASKFLEET_OWNER` to absolute paths of 0.28.1, the released 0.29.1
 router and guard, and a built `open-habitat` from this checkout. For the
 v0.1.22 edge, supply `OH_TEST_TASKFLEET_0291` from that release's core and
-`OH_TEST_TASKFLEET_0300` and `OH_TEST_TASKFLEET_WORKMUX` from the rebuilt
-core. The real Binary/Go boundary must accept fresh, quiescent, live and
+`OH_TEST_TASKFLEET_SUCCESSOR` and `OH_TEST_TASKFLEET_WORKMUX` from the rebuilt
+core. Set `OH_TEST_TASKFLEET_0300` to the released 0.30.0 router to also test
+that the router-only preflight accepts ready homes, refuses incomplete
+admission without changing it, and that existing schema-5 records are readable.
+The real binary/Go boundary must accept fresh, quiescent, live and
 waiting-resident replies, including interrupted callback recovery. Set
 `OH_CORE_ARTIFACT_DIR` and `OH_TEST_TASKFLEET_0281` to also
 check fresh and newly bound homes through the built guard and upgrade owner,

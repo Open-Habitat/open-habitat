@@ -317,9 +317,10 @@ export TASKFLEET_HOME=$HOME/.taskfleet
 `
 
 // The previous staged owner can only retry while its generation is serving.
-// Read readiness under the mapped UID before starting a router-only operation;
-// do not create a policy or clear any inhibit. Empty homes have no old gate to
-// finish, and can initialize later through the ordinary guarded launcher.
+// Read readiness under the mapped UID before starting a router-only operation.
+// Taskfleet may log the version probe; it does not change admission state.
+// Empty homes have no old gate to finish and can initialize later through
+// the ordinary guarded launcher.
 const taskfleetRouterHomeProbe = canonicalTaskfleetHome + `
 if [ ! -e "$TASKFLEET_HOME" ]; then
     printf '%s\n' empty

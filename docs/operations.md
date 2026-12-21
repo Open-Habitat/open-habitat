@@ -2013,19 +2013,21 @@ In the upgrade result, `taskfleet_homes` reports each account as `activated`
 or `pending`. Pending is not a host-upgrade failure: the guarded command
 refuses in that home, while existing workers and unrelated accounts keep
 working. Address the reported gate blocker and repeat the same approved
-upgrade using its immutable owner path while that release is installed. This
-also qualifies bindings added since the upgrade, without stopping the host a
-second time. Do not remove Taskfleet's inhibit or continuation records to fix
-an uncertain activation; reconcile under the original staged gate. A genuinely
-empty Linux home initializes directly into isolated schema 5 without an older
-binary. A provisioned isolated-4 home requires the authenticated edge even
-if it contains no runs.
+staged upgrade using its immutable owner path while that release is installed.
+Repeating a staged upgrade also qualifies bindings added since the upgrade,
+without stopping the host a second time. Do not remove Taskfleet's inhibit or
+continuation records to fix an uncertain activation; reconcile under the
+original staged gate. A genuinely empty Linux home initializes directly into
+isolated schema 5 without an older binary. A provisioned isolated-4 home
+requires the authenticated edge even if it contains no runs.
 
 The 0.30.0 → 0.31.0 upgrade authenticates both router executables but does not
 run a home migration or change either retained writer link. If the upgrade
-plan reports `taskfleet_previous_admission_pending`, finish admission with the
-original staged owner first. The read-only check blocks the switch until that
-owner's recovery is no longer needed.
+plan reports `taskfleet_previous_admission_pending`, repeat the original
+staged upgrade while its owner is still installed. Use its per-account
+`taskfleet_homes` report to find and resolve the blocker. The router-only check
+does not change admission state; it blocks the switch if it cannot prove the
+old owner is no longer needed.
 
 Browser conversations and the composer's `/` list load a workspace's own
 project resources: skills in `.agents/skills` or `.pi/skills`, prompt
