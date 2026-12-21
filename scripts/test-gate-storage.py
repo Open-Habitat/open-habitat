@@ -126,6 +126,8 @@ class StorageTests(unittest.TestCase):
 
         for name in ('go', 'node'):
             executable(bins / name, 'exit 0\n')
+        # The stubbed Node tests need neither the Pi SDK nor its bridge patch.
+        executable(self.repo / 'scripts/prepare-pi-test-deps.sh', 'exit 0\n')
         # The gate pipes the expected checksum into `sha256sum -c -`, which
         # reads it. A stand-in that left unread would end the writer with
         # SIGPIPE whenever it exits first, and pipefail turns that into 141.
