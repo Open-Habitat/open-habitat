@@ -1,11 +1,11 @@
 ---
 created: 2026-12-20
-updated: 2026-12-21
+updated: 2026-12-22
 type: feature
 reporter: conductor
-status: open
+status: testing
 priority: normal
-preparation: ready
+preparation: pending
 lane: harness-adapters
 lane_seq: 1
 ---
@@ -18,7 +18,7 @@ Habitat side of Taskfleet ADR 0007 (shared harness adapters), item 1. Route a co
 
 Owner decision 2026-12-20: the person signs in to each harness in Habitat's Settings using that harness's official sign-in flow under their own Unix user; credentials stay in the native store. Taskfleet reports per profile whether sign-in is present or required, and Habitat links to Settings. Claude may use the subscription sign-in Habitat already uses. Keep it light, no migration project.
 
-Start off behind an experimental switch. Taskfleet 0.32.0 qualifies the pinned Habitat `.mjs` hooks on standalone Pi and reports attested native stores. It does not configure Habitat's integrations, memberships or process socket, or bind create to an expected deployment tuple. Keep the experiment unexposed until the reviewed tuple is bound at actual launch and Habitat checks ownership and visibility at every browser boundary. Keep integrations, participant actions and the process socket refused until separately qualified. Settings should report unavailable, not signed out, for an unqualified probe or a missing matching sign-in entry. See the [trial evidence and remaining work](result.md).
+Start off behind an experimental switch. Taskfleet 0.33.0 supports an expected launch tuple at manual Pi create and reports attested native stores. Keep the experiment unexposed until Habitat passes its independently prepared tuple to create and checks the owner/workspace binding and current visibility at every browser boundary. Keep integrations, participant actions and the process socket refused until separately qualified. Settings should report unavailable, not signed out, for an unqualified probe or a missing matching sign-in entry. See the [trial evidence and remaining work](result.md).
 
 ## Acceptance Criteria
 

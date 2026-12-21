@@ -18,6 +18,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Changed
 
 - Habitat bundles Taskfleet 0.33.0. Upgrades from 0.32.0 keep the same run stores and leave existing runs with their original launchers.
+- Added launch checks for the planned owner-only Pi trial. The trial is not yet available in Settings, and existing conversations and sign-in are unchanged.
 
 <!-- oss-changelog:unreleased-end -->
 
