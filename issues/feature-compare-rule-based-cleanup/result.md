@@ -183,3 +183,27 @@ health and whitespace checks apply rather than product tests or independent
 implementation review. `python3 scripts/validate-project-view.py`,
 `issuectl doctor --json` and `git diff --cached --check` passed on the issue
 changes. This does not establish that unattended deletion is safe.
+
+## Prototype round 1
+
+`design-system/prototypes/rounds/2026-12-21-worktree-siivous-1/`; its `NOTES.md`
+has the comparison, host assumptions and questions. Awaiting the maintainer's
+choice, so preparation stays pending.
+
+The axis is when Habitat talks to the person, and so what silence means:
+
+1. **Kertoo jälkeen**: removes after the week, then reports. Silence removes.
+2. **Varoittaa ennen**: one weekly batch, announced the day before and
+   postponable. Silence removes.
+3. **Kysyy**: a checklist the person confirms. Silence keeps everything.
+
+Recommendation: 1, shipping 3 first until the native-writer race and crash
+recovery proof required above exists. The mock also shows the cost of the
+ignored-file rule: its synthetic data frees 544 MB and leaves 7.4 GB. Open
+questions: the direction, whether known rebuildable directories may ever
+qualify, and whether recreating from the branch is enough recovery.
+
+Finnish only; English follows for the chosen direction. Build with
+`node design-system/prototypes/build-round.mjs rounds/2026-12-21-worktree-siivous-1`
+(untracked `design-system/prototypes/dist/2026-12-21-worktree-siivous-1/offline.html`).
+Captures at DSF 2 are in `/var/tmp/agent-keep/2026-12-21-worktree-siivous-1/`.

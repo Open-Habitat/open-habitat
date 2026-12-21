@@ -1,0 +1,77 @@
+/* The review page scrolls normally; no production shell is mounted. */
+html, body { margin: 0; height: auto; overflow: visible; background: var(--ah-bg); color: var(--ah-ink); }
+.sv-page { padding-bottom: 96px; font: var(--ah-size-ui) / 1.45 var(--ah-font); }
+.sv-page :is(h2, h3, h4, p, ol, ul) { margin: 0; }
+.sv-page :is(ol, ul) { padding: 0; list-style: none; }
+.proto-picker-item { white-space: nowrap; }
+
+/* ---------- Lab bar ---------- */
+.sv-lab { display: grid; gap: 8px; padding: 12px 24px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line); font-size: var(--ah-size-meta); }
+.sv-lines { display: grid; gap: 2px; color: var(--ah-muted); }
+.sv-lines li[data-current] { color: var(--ah-ink); }
+.sv-lines b { margin-inline-end: 4px; font-weight: 600; }
+.sv-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sv-choice > span { min-width: 124px; color: var(--ah-ink-2); }
+.sv-choice button { min-height: 28px; padding: 3px 10px; font: inherit; color: inherit; white-space: nowrap; cursor: pointer; background: var(--ah-bg); border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md); }
+.sv-choice button[aria-pressed="true"] { background: var(--ah-accent-soft); border-color: var(--ah-accent); }
+.sv-choice button:focus-visible { outline: 2px solid var(--ah-focus); outline-offset: 2px; }
+
+/* ---------- The week ---------- */
+.sv-page h2 { font-size: 16px; font-weight: 600; }
+.sv-page h2 small { margin-inline-start: 6px; font-weight: 400; color: var(--ah-muted); font-size: var(--ah-size-meta); }
+.sv-week { display: grid; gap: 10px; padding: 16px 24px; }
+.sv-week ol { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
+.sv-week li { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sv-week li h3 { font-size: var(--ah-size-meta); font-weight: 400; color: var(--ah-ink-2); }
+.sv-week li[data-current] h3 { color: var(--ah-accent-ink, var(--ah-accent)); }
+.sv-else { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 128px; padding: 0 10px 10px; background: var(--ah-bg); border: 1px dashed var(--ah-line-strong); border-radius: var(--ah-r-lg); }
+.sv-week li[data-current] .sv-else { border-color: var(--ah-accent); }
+.sv-top { display: flex; align-items: center; justify-content: space-between; min-height: 40px; margin: 0 -10px; padding: 0 10px; border-bottom: 1px solid var(--ah-line-soft); font-weight: 600; }
+.sv-quiet { color: var(--ah-muted); font-size: var(--ah-size-meta); }
+
+/* ---------- Settings and the workspace page ---------- */
+.sv-cols { display: grid; grid-template-columns: minmax(0, 760px) minmax(300px, 420px); gap: 40px; align-items: start; padding: 12px 24px; }
+.sv-settings { container: settings-main / inline-size; scroll-margin-top: 12px; }
+.sv-side { margin-top: 0; }
+.sv-list { overflow: hidden; }
+.sv-list-head, .sv-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; }
+.sv-list-head { border-bottom: 1px solid var(--ah-line); }
+.sv-list-head:last-child { border-bottom: 0; }
+.sv-list-head h4 { font-size: var(--ah-size-ui); font-weight: 600; }
+.sv-foot { border-top: 1px solid var(--ah-line); flex-wrap: wrap; }
+.sv-row { padding-block: 12px; }
+.sv-due { display: inline-flex; align-items: center; gap: 5px; }
+.sv-due svg { width: 13px; height: 13px; flex: none; }
+/* 2: the day is the heading, not a fact of each row. */
+.sv-list-head .sv-date { font-size: 17px; font-weight: 400; }
+.sv-date b { font-weight: 600; }
+/* 3: a list to choose from. */
+.sv-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; }
+.sv-pick + .sv-pick, .sv-rows > * + * { border-top: 1px solid var(--ah-line-soft); }
+.sv-pick .ah-checkbox { flex: 1; min-width: 0; }
+.sv-pick .ah-checkbox small { display: block; }
+.sv-stay { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; padding: 9px 20px; font-size: var(--ah-size-meta); }
+.sv-stay > svg { width: 16px; height: 16px; margin-top: 2px; color: var(--ah-muted); }
+.sv-stay > div { display: grid; }
+.sv-stay b { font-weight: 600; }
+.sv-three { flex-wrap: wrap; justify-content: flex-end; }
+@media (min-width: 601px) { .sv-hidden .sv-three { max-width: 260px; } }
+.sv-quiz { display: grid; gap: 6px; margin-top: 28px; padding-top: 14px; border-top: 1px dashed var(--ah-line-strong); font-size: var(--ah-size-meta); }
+.sv-quiz h3 { font-size: var(--ah-size-meta); }
+.sv-quiz summary { padding: 4px 0; cursor: pointer; }
+.sv-quiz p { padding: 0 0 6px 16px; color: var(--ah-ink-2); }
+
+@media (max-width: 1100px) { .sv-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 800px) {
+  .sv-lab { padding: 10px 12px; }
+  .sv-lines li:not([data-current]) { display: none; }
+  /* One line per control: a phone scrolls the choices sideways. */
+  .sv-choice { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sv-choice > span { min-width: 0; flex: none; }
+  .sv-choice button { flex: none; min-height: 34px; }
+  .sv-week, .sv-cols { padding: 14px 12px; }
+  .sv-week ol { grid-template-columns: minmax(0, 1fr); }
+  .sv-else { min-height: 0; }
+  .sv-list-head, .sv-foot, .sv-pick, .sv-stay { padding-inline: 14px; }
+  .sv-three { justify-content: flex-start; }
+}
