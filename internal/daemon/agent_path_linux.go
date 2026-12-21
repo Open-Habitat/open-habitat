@@ -16,14 +16,17 @@ import (
 func agentPath(home string) string {
 	// The CLI is not necessarily installed in a system PATH directory. No
 	// per-user wrapper or profile edit is needed to reach the shipped binary.
-	release := agentRelease()
-	// The selector is read per environment, not cached, so an operator's
-	// runtime switch reaches the next shell without a daemon restart.
-	selected := ""
+	return agentPathWith(home, agentRelease(), agentSelectedRuntime())
+}
+
+// Read the selector on each use so an operator's runtime switch reaches the
+// next shell without a daemon restart. Tests substitute an empty selection
+// so the installation cannot shadow executables in synthetic homes.
+var agentSelectedRuntime = func() string {
 	if runtime, err := core.LoadSharedPiRuntime(); err == nil {
-		selected = filepath.Dir(filepath.Dir(runtime.Node))
+		return filepath.Dir(filepath.Dir(runtime.Node))
 	}
-	return agentPathWith(home, release, selected)
+	return ""
 }
 
 // managedTaskfleet names the guarded entry point, not the raw successor.
@@ -44,11 +47,7 @@ func managedTaskfleet(release, selected string) string {
 }
 
 func selectedTaskfleet() string {
-	selected := ""
-	if runtime, err := core.LoadSharedPiRuntime(); err == nil {
-		selected = filepath.Dir(filepath.Dir(runtime.Node))
-	}
-	return managedTaskfleet(agentRelease(), selected)
+	return managedTaskfleet(agentRelease(), agentSelectedRuntime())
 }
 
 // agentRelease is the directory of the release this daemon was launched from,

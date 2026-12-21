@@ -4,8 +4,6 @@ package daemon
 
 import (
 	"context"
-	"github.com/open-habitat/open-habitat/internal/core"
-	"github.com/open-habitat/open-habitat/internal/transport"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
 // These are two disposable homes under one UID. They prove path construction and
@@ -75,21 +75,7 @@ func TestAgentCommandPathIsPerHomeAndInherited(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		release := filepath.Dir(executable)
-		// The test binary's directory ships no Claude Code or core tools; a
-		// host selector's runtime may (as on an installed developer host).
-		selected := ""
-		if runtime, err := core.LoadSharedPiRuntime(); err == nil {
-			selected = filepath.Dir(filepath.Dir(runtime.Node))
-		}
-		want := filepath.Join(home, ".local", "bin") + ":" + filepath.Join(home, ".cargo", "bin") + ":/usr/local/bin:/usr/bin:/bin:" + release
-		if dir := agentClaudeCodeDir(release, selected); dir != "" {
-			want += ":" + dir
-		}
-		if dir := agentCoreToolsDir(release, selected); dir != "" {
-			want += ":" + dir
-		}
-		want += "\n"
+		want := filepath.Join(home, ".local", "bin") + ":" + filepath.Join(home, ".cargo", "bin") + ":/usr/local/bin:/usr/bin:/bin:" + filepath.Dir(executable) + "\n"
 		if string(path) != want {
 			t.Fatalf("PATH = %q, want %q", path, want)
 		}

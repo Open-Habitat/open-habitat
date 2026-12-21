@@ -369,8 +369,10 @@ func TestHandoffMovesWorkersEvenIfSourceCannotArchive(t *testing.T) {
 	// The source has no process bridge, so its work cannot be proved clear
 	// for archiving. The stored opening means the successor already exists.
 	c.finishHandoff(source, dest, o, link, nativeSession{}, time.Now(), workers)
-	if got := owner(t, c, home, takeoverWorker); got != link.To {
-		t.Fatalf("worker still belongs to %q", got)
+	for _, id := range []string{takeoverWorker, takeoverSecond} {
+		if got := owner(t, c, home, id); got != link.To {
+			t.Fatalf("worker %s belongs to %q, want successor", id, got)
+		}
 	}
 	if got, err := loadVisibility(home); archiveFact(got, err, "pi:"+link.From) != "active" {
 		t.Fatal("source must stay active when its processes cannot be checked")

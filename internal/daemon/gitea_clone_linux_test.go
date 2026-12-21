@@ -35,6 +35,9 @@ func TestMain(m *testing.M) {
 		os.Exit(gitlabHelperForTest(os.Args[3]))
 	}
 	testgitenv.Scrub()
+	// Use the fixtures' agent tools, never the host's selected runtime. The
+	// path tests exercise managed tool selection with synthetic runtimes.
+	agentSelectedRuntime = func() string { return "" }
 	os.Exit(m.Run())
 }
 
