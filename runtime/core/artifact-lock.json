@@ -19,31 +19,31 @@
   "tools": [
     {
       "name": "taskfleet",
-      "version": "0.30.0",
+      "version": "0.31.0",
       "repository": "Open-Habitat/taskfleet",
-      "commit": "60d4cfa6b26c7d548e8f6d47e71dbbebfa4e55d7",
+      "commit": "2b2bc0e6cbc18a1e65e9a345f1f10300ff04732c",
       "targets": {
         "linux-amd64": {
-          "url": "https://github.com/Open-Habitat/taskfleet/releases/download/v0.30.0/taskfleet-x86_64-unknown-linux-gnu.tar.xz",
-          "sha256": "a420255fe790fd194ad888d8612f13ec0257599c268c22d0bec68f98ab408d1e",
+          "url": "https://github.com/Open-Habitat/taskfleet/releases/download/v0.31.0/taskfleet-x86_64-unknown-linux-gnu.tar.xz",
+          "sha256": "a04dd960aa812cd61b12150ee9c3a04a24ca1707f4cc8b25291ed9b971e9a57a",
           "member": "taskfleet-x86_64-unknown-linux-gnu/taskfleet"
         },
         "linux-arm64": {
-          "url": "https://github.com/Open-Habitat/taskfleet/releases/download/v0.30.0/taskfleet-aarch64-unknown-linux-gnu.tar.xz",
-          "sha256": "7a3b03354236f2e47ded20c960899856eb70eb0b953338527bbbddf5c7066da6",
+          "url": "https://github.com/Open-Habitat/taskfleet/releases/download/v0.31.0/taskfleet-aarch64-unknown-linux-gnu.tar.xz",
+          "sha256": "b61d10f09b19b057408d9fe203a8023dc4dc02ad5187f41be4c32b1ad9b4f55d",
           "member": "taskfleet-aarch64-unknown-linux-gnu/taskfleet"
         }
       },
       "files": [
         {
           "filename": "LICENSE",
-          "url": "https://raw.githubusercontent.com/Open-Habitat/taskfleet/60d4cfa6b26c7d548e8f6d47e71dbbebfa4e55d7/LICENSE",
+          "url": "https://raw.githubusercontent.com/Open-Habitat/taskfleet/2b2bc0e6cbc18a1e65e9a345f1f10300ff04732c/LICENSE",
           "sha256": "4b3e68f175af4696e2617c7273e508abc9e97aa0a34c9c4fb427868536734032"
         },
         {
           "filename": "Cargo.lock",
-          "url": "https://raw.githubusercontent.com/Open-Habitat/taskfleet/60d4cfa6b26c7d548e8f6d47e71dbbebfa4e55d7/Cargo.lock",
-          "sha256": "9d2d92ae36f90a4491bdbb90252ca2dfba0804f7fff1e62a2e2ed84b23e06649"
+          "url": "https://raw.githubusercontent.com/Open-Habitat/taskfleet/2b2bc0e6cbc18a1e65e9a345f1f10300ff04732c/Cargo.lock",
+          "sha256": "1baacb4802ba131775590d95ac3022587b6dec99a3fa1f07bf1ee78204db528e"
         }
       ],
       "crates": [

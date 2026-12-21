@@ -65,22 +65,34 @@ type TaskfleetCutover struct {
 const legacyTaskfleetFile = "runtime/agent-bin/taskfleet"
 const isolatedTaskfleetFile = "runtime/taskfleet/taskfleet"
 
-const bundledTaskfleet = "0.30.0"
+const bundledTaskfleet = "0.31.0"
 
-func isolatedTaskfleet(version string) bool {
-	return version == "0.29.1" || version == bundledTaskfleet
+func schemaFiveTaskfleet(version string) bool {
+	return version == "0.30.0" || version == bundledTaskfleet
 }
 
-func (t TaskfleetCutover) successorVersion() string {
-	if t.ContractVersion == 1 {
-		switch {
-		case t.Policy == "isolated-4" && t.OwnerProtocol == "staged-per-home-v1":
-			return "0.29.1"
-		case t.Policy == "isolated-5" && t.OwnerProtocol == "staged-per-home-v2":
-			return bundledTaskfleet
-		}
+func isolatedTaskfleet(version string) bool {
+	return version == "0.29.1" || schemaFiveTaskfleet(version)
+}
+
+func (t TaskfleetCutover) validProtocol() bool {
+	return t.ContractVersion == 1 && (t.Policy == "isolated-4" && t.OwnerProtocol == "staged-per-home-v1" ||
+		t.Policy == "isolated-5" && (t.OwnerProtocol == "staged-per-home-v2" || t.OwnerProtocol == "router-only-v1"))
+}
+
+func (t TaskfleetCutover) acceptsSuccessor(version string) bool {
+	if !t.validProtocol() {
+		return false
 	}
-	return ""
+	switch t.OwnerProtocol {
+	case "staged-per-home-v1":
+		return version == "0.29.1"
+	case "staged-per-home-v2":
+		return schemaFiveTaskfleet(version)
+	case "router-only-v1":
+		return version == bundledTaskfleet
+	}
+	return false
 }
 
 func taskfleetPin(m ReleaseManifest) (version, path, digest string) {
@@ -231,7 +243,7 @@ func validRelease(m ReleaseManifest) bool {
 	}
 	if m.Upgrade != nil && m.Upgrade.TaskfleetCutover != nil {
 		version, _, digest := taskfleetPin(m)
-		if version != m.Upgrade.TaskfleetCutover.successorVersion() || digest != m.Upgrade.TaskfleetCutover.SuccessorSHA {
+		if !m.Upgrade.TaskfleetCutover.acceptsSuccessor(version) || digest != m.Upgrade.TaskfleetCutover.SuccessorSHA {
 			return false
 		}
 	}
@@ -441,7 +453,7 @@ func validUpgrade(u *ReleaseUpgrade, version string) bool {
 	if u.Protocol != 1 || !digestRE.MatchString(u.PredecessorBinarySHA256) || !versionRE.MatchString(u.Predecessor.Version) || u.Predecessor.Version == version || !digestRE.MatchString(u.Predecessor.ManifestSHA256) || len(u.Product) < 2 || len(u.Product) > 100000 {
 		return false
 	}
-	if t := u.TaskfleetCutover; t != nil && (t.successorVersion() == "" || !digestRE.MatchString(t.PredecessorSHA) || !digestRE.MatchString(t.SuccessorSHA) || t.PredecessorSHA == t.SuccessorSHA) {
+	if t := u.TaskfleetCutover; t != nil && (!t.validProtocol() || !digestRE.MatchString(t.PredecessorSHA) || !digestRE.MatchString(t.SuccessorSHA) || t.PredecessorSHA == t.SuccessorSHA) {
 		return false
 	}
 	seen := map[string]bool{}

@@ -49,16 +49,38 @@ func TestTaskfleetUpgradeEdge(t *testing.T) {
 	four.manifest.Artifacts = []ReleaseArtifact{artifact("0.29.1", isolatedTaskfleetFile, oldSHA)}
 	five := TaskfleetCutover{1, "isolated-5", "staged-per-home-v2", oldSHA, newSHA}
 	next := successor(&five)
-	next.manifest.Artifacts = []ReleaseArtifact{artifact("0.30.0", isolatedTaskfleetFile, newSHA)}
-	if got, e := taskfleetEdge(four, next); e != nil || *got != five {
-		t.Fatalf("isolated-5 edge: %+v %v", got, e)
+	for _, version := range []string{"0.30.0", "0.31.0"} {
+		next.manifest.Artifacts = []ReleaseArtifact{artifact(version, isolatedTaskfleetFile, newSHA)}
+		if got, e := taskfleetEdge(four, next); e != nil || got == nil || *got != five {
+			t.Fatalf("isolated-5 edge to %s: %+v %v", version, got, e)
+		}
+		if _, e := taskfleetEdge(old, next); e == nil {
+			t.Fatalf("accepted direct 0.28.1 to %s edge", version)
+		}
+		next.manifest.Artifacts = []ReleaseArtifact{artifact(version, legacyTaskfleetFile, newSHA)}
+		if _, e := taskfleetEdge(four, next); e == nil {
+			t.Fatalf("accepted %s shim as the router", version)
+		}
 	}
-	if _, e := taskfleetEdge(old, next); e == nil {
-		t.Fatal("accepted direct 0.28.1 to 0.30.0 edge")
+	fiveOld := old
+	fiveOld.manifest.Artifacts = []ReleaseArtifact{artifact("0.30.0", isolatedTaskfleetFile, oldSHA)}
+	routerOnly := five
+	routerOnly.OwnerProtocol = "router-only-v1"
+	sameFormat := func(c *TaskfleetCutover) AuthenticatedRelease {
+		n := successor(c)
+		n.manifest.Artifacts = []ReleaseArtifact{artifact("0.31.0", isolatedTaskfleetFile, newSHA)}
+		return n
 	}
-	next.manifest.Artifacts = []ReleaseArtifact{artifact("0.30.0", legacyTaskfleetFile, newSHA)}
-	if _, e := taskfleetEdge(four, next); e == nil {
-		t.Fatal("accepted successor shim as the router")
+	if got, e := taskfleetEdge(fiveOld, sameFormat(&routerOnly)); e != nil || got == nil || *got != routerOnly {
+		t.Fatalf("same-format router upgrade: %+v %v", got, e)
+	}
+	for _, c := range []*TaskfleetCutover{nil, &five} {
+		if _, e := taskfleetEdge(fiveOld, sameFormat(c)); e == nil {
+			t.Fatalf("changed same-format router accepted without router-only protocol: %+v", c)
+		}
+	}
+	if _, e := taskfleetEdge(four, sameFormat(&routerOnly)); e == nil {
+		t.Fatal("isolated-4 predecessor cannot skip staged admission")
 	}
 
 	// A carried core must preserve the older launchers' authenticated digest.

@@ -1997,9 +1997,9 @@ Code, keep gateway overrides in its native settings files so they apply
 consistently outside Taskfleet too.
 
 The Linux `upgrade.taskfleet_cutover` capability qualifies the staged
-0.28.0/0.28.1 → 0.29.1 and 0.29.1 → 0.30.0 edges separately. Finish the
-first edge in each populated home before taking the second; 0.30.0 cannot
-admit a populated unpartitioned home. The 0.30.0 edge authenticates the
+0.28.0/0.28.1 → 0.29.1 and 0.29.1 → 0.30.0 or 0.31.0 edges separately.
+Finish isolated-4 in each populated home before taking the isolated-5 edge;
+Taskfleet 0.31.0 cannot admit a populated unpartitioned home. The isolated-5 edge authenticates the
 Taskfleet executable at `runtime/taskfleet/taskfleet` in each core closure,
 not the shim at `runtime/agent-bin/taskfleet`. It leaves predecessor
 supervisors running and does not move runs. Retain the schema-3 and schema-4
@@ -2020,6 +2020,12 @@ an uncertain activation; reconcile under the original staged gate. A genuinely
 empty Linux home initializes directly into isolated schema 5 without an older
 binary. A provisioned isolated-4 home requires the authenticated edge even
 if it contains no runs.
+
+The 0.30.0 → 0.31.0 upgrade authenticates both router executables but does not
+run a home migration or change either retained writer link. If the upgrade
+plan reports `taskfleet_previous_admission_pending`, finish admission with the
+original staged owner first. The read-only check blocks the switch until that
+owner's recovery is no longer needed.
 
 Browser conversations and the composer's `/` list load a workspace's own
 project resources: skills in `.agents/skills` or `.pi/skills`, prompt

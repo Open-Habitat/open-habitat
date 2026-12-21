@@ -20,9 +20,10 @@ import (
 
 // Run the actual Habitat owner and staged per-home gate against the router
 // from the published v0.1.22 core and the rebuilt core. No provider, real
-// account home or host selector is used. Each mode checks a real 0.30 reply.
+// account home or host selector is used. Each mode checks the released router's actual reply.
 func TestTaskfleetUpgradeFiveNative(t *testing.T) {
-	old, next, owner := os.Getenv("OH_TEST_TASKFLEET_0291"), os.Getenv("OH_TEST_TASKFLEET_0300"), os.Getenv("OH_TEST_TASKFLEET_OWNER")
+	old, next, owner := os.Getenv("OH_TEST_TASKFLEET_0291"), os.Getenv("OH_TEST_TASKFLEET_SUCCESSOR"), os.Getenv("OH_TEST_TASKFLEET_OWNER")
+	previousRouter := os.Getenv("OH_TEST_TASKFLEET_0300")
 	if old == "" || next == "" || owner == "" || os.Geteuid() == 0 {
 		t.Skip("requires both released routers and the built product, as a non-root fixture UID")
 	}
@@ -108,12 +109,31 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 					t.Fatalf("gate: %+v; reply: %s", got, gate)
 				}
 			}
+			assertRouterHomeReady := func(want bool) {
+				t.Helper()
+				if previousRouter == "" {
+					return
+				}
+				b, e := command(ctx, "/bin/sh", "-c", taskfleetRouterHomeProbe, "fixture-probe", previousRouter).Output()
+				if got := e == nil && taskfleetRouterHomeReady(b); got != want {
+					t.Fatalf("read-only router readiness = %t, want %t; err=%v reply=%s", got, want, e, b)
+				}
+			}
 			if tc.name == "fresh" {
-				if b := invoke(next, "version", "--json"); !qualifiedTaskfleetProbe(b, bundledTaskfleet) {
-					t.Fatalf("actual version: %s", b)
+				for _, v := range []struct{ path, version string }{{old, "0.29.1"}, {previousRouter, "0.30.0"}, {next, bundledTaskfleet}} {
+					if v.path != "" {
+						if b := invoke(v.path, "version", "--json"); !qualifiedTaskfleetProbe(b, v.version) {
+							t.Fatalf("actual version: %s", b)
+						}
+					}
+				}
+				assertRouterHomeReady(true)
+				if _, e := os.Lstat(root); !os.IsNotExist(e) {
+					t.Fatalf("read-only router probe created or could not inspect the home: %v", e)
 				}
 				assertActivated(plan)
 				assertActivated(plan)
+				assertRouterHomeReady(true)
 				return
 			}
 			if tc.name == "unpartitioned" {
@@ -139,6 +159,7 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 			}
 			marker := filepath.Join(root, ".worker-admission-inhibited")
 			if tc.name == "quiescent" {
+				assertRouterHomeReady(false)
 				// An interrupted predecessor gate is not our recoverable marker.
 				createFile(marker, `{"version":1,"continuation":{},"launcher_sha256":{}}`, 0600)
 				if got := step(plan); got.Status != "pending" || got.Reason != "upgrade_recovery_unconfirmed" {
@@ -223,6 +244,25 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 				}
 			}
 			assertActivated(p)
+			assertRouterHomeReady(true)
+			if tc.name == "quiescent" && previousRouter != "" {
+				admitted := filepath.Join(root, "formats", "5", ".habitat-admitted")
+				if e := os.Rename(admitted, admitted+".bak"); e != nil {
+					t.Fatal(e)
+				}
+				assertRouterHomeReady(false)
+				if e := os.Rename(admitted+".bak", admitted); e != nil {
+					t.Fatal(e)
+				}
+				createFile(marker, "fixture inhibit", 0600)
+				assertRouterHomeReady(false)
+				if b, e := os.ReadFile(marker); e != nil || string(b) != "fixture inhibit" {
+					t.Fatalf("read-only router probe changed the inhibit: %q, %v", b, e)
+				}
+				if e := os.Remove(marker); e != nil {
+					t.Fatal(e)
+				}
+			}
 			if !qualifiedTaskfleetGateReply(gate, "isolated-5") {
 				t.Fatalf("real gate reply: %s", gate)
 			}
@@ -270,6 +310,12 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 			assertActivated(p)
 			if string(gate) != "already_activated\n" {
 				t.Fatalf("repeat re-surveyed: %q", gate)
+			}
+			if previousRouter != "" && tc.name == "quiescent" {
+				id := data(previousRouter, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", "previous-router")["run_id"].(string)
+				if b := invoke(next, "run", "show", id, "--json"); !strings.Contains(string(b), "formats/5/records/"+id) {
+					t.Fatalf("new router cannot read the previous router's schema-5 run: %s", b)
+				}
 			}
 			id := data(next, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", "native")["run_id"].(string)
 			if _, e := os.Stat(filepath.Join(root, "formats/5/records", id, "manifest.json")); e != nil {

@@ -113,7 +113,11 @@ func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error)
 	p := UpgradePlan{Protocol: "host.upgrade.v1", Predecessor: old.Release, Target: s.Release, OwnerBinary: generationPath(s) + "/open-habitat", Checks: []Check{}, Approvable: true, Actions: []Action{{"upgrade.stage", "planned", "authenticated_successor"}, {"upgrade.quiesce", "planned", "explicit_maintenance_required"}, {"upgrade.activate", "planned", "restart_native_consumers"}, {"upgrade.verify", "planned", "structural_acceptance_required"}}}
 	p.checkUpgradeSelectors(ctx, selectorUpgrade{installPrefix, s.Profiles, predecessor, r, 0, s.Immutable()})
 	if cutover != nil {
-		p.Actions = append(p.Actions, Action{"upgrade.taskfleet_cutover", "planned", "staged_per_home_" + strings.ReplaceAll(cutover.Policy, "-", "_")})
+		reason := "staged_per_home_" + strings.ReplaceAll(cutover.Policy, "-", "_")
+		if cutover.OwnerProtocol == "router-only-v1" {
+			reason = "same_format_router_only"
+		}
+		p.Actions = append(p.Actions, Action{"upgrade.taskfleet_cutover", "planned", reason})
 	}
 	p.Actions = append(p.Actions, serverBrowserAction(), chromeUpdatesAction())
 	if legacyViewLinks(s.Gateway.UID) {
@@ -156,6 +160,11 @@ func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error)
 		p.Approvable = false
 	} else {
 		p.Work = work
+		if cutover != nil && cutover.OwnerProtocol == "router-only-v1" {
+			c := checkTaskfleetRouterHomes(ctx, generationPath(old), cutover.PredecessorSHA, work)
+			p.Checks = append(p.Checks, c)
+			p.Approvable = p.Approvable && c.Status == "pass"
+		}
 		p.InterruptionRequired = interruptionRequired(work)
 		// Long-lived processes would hold every quiet window, so they are
 		// not waited for; the approval names that they stop.

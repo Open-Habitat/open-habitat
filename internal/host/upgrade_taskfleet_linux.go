@@ -50,8 +50,16 @@ func taskfleetEdge(old, next AuthenticatedRelease) (*TaskfleetCutover, error) {
 		}
 		return nil, nil
 	}
-	qualified := (to == "0.29.1" && (from == "0.28.0" || from == "0.28.1")) || (to == bundledTaskfleet && from == "0.29.1")
-	if !qualified || to != t.successorVersion() || a == "" || b == "" || a != t.PredecessorSHA || b != t.SuccessorSHA || old.manifest.Platform != next.manifest.Platform {
+	var qualified bool
+	switch t.OwnerProtocol {
+	case "staged-per-home-v1":
+		qualified = from == "0.28.0" || from == "0.28.1"
+	case "staged-per-home-v2":
+		qualified = from == "0.29.1"
+	case "router-only-v1":
+		qualified = from == "0.30.0"
+	}
+	if !qualified || !t.acceptsSuccessor(to) || a == "" || b == "" || a == b || a != t.PredecessorSHA || b != t.SuccessorSHA || old.manifest.Platform != next.manifest.Platform {
 		return nil, ErrTaskfleetCutover
 	}
 	return t, nil
@@ -96,7 +104,7 @@ func qualifiedTaskfleetProbe(b []byte, version string) bool {
 	}
 	t := qualifiedTaskfleetTransition(p.Data.Transition)
 	return t != nil && ((version == "0.29.1" && p.Data.State == 4 && t.Policy == "isolated-4") ||
-		(version == bundledTaskfleet && p.Data.State == 5 && t.Policy == "isolated-5"))
+		(schemaFiveTaskfleet(version) && p.Data.State == 5 && t.Policy == "isolated-5"))
 }
 
 type taskfleetContinuationPolicy struct {
@@ -192,11 +200,17 @@ func (n *nativeUpgrade) prepareTaskfleet(ctx context.Context, l *Lock, o Operati
 	if e != nil {
 		return e
 	}
-	for _, v := range []struct{ path, version string }{{legacy, from}, {router, t.successorVersion()}} {
+	to, _, _ := taskfleetPin(next.manifest)
+	for _, v := range []struct{ path, version string }{{legacy, from}, {router, to}} {
 		b, e := nativeCommand(ctx, v.path, "version", "--json")
 		if e != nil || !qualifiedTaskfleetProbe(b, v.version) {
 			return ErrTaskfleetCutover
 		}
+	}
+	if t.OwnerProtocol == "router-only-v1" {
+		// No writers change. In particular, never repoint the schema-4 link
+		// at the predecessor router or recover an older owner's inhibit.
+		return nil
 	}
 	p := taskfleetUpgradePlan{Cutover: *t, Legacy: legacy, Router: router, Owner: generationPath(n.site) + "/open-habitat"}
 	if t.Policy == "isolated-5" {
@@ -229,7 +243,7 @@ func taskfleetSchemaThreePin(r AuthenticatedRelease, load func(Release) (Authent
 			break
 		}
 		if t := u.TaskfleetCutover; t != nil {
-			if t.successorVersion() == "0.29.1" {
+			if t.acceptsSuccessor("0.29.1") {
 				return t.PredecessorSHA
 			}
 			break
@@ -301,6 +315,65 @@ export TASKFLEET_HOME=$HOME/.taskfleet
 [ -d "$HOME" ] && [ -O "$HOME" ] && [ ! -L "$TASKFLEET_HOME" ] || exit 41
 [ ! -e "$TASKFLEET_HOME" ] || [ -O "$TASKFLEET_HOME" ] || exit 41
 `
+
+// The previous staged owner can only retry while its generation is serving.
+// Read readiness under the mapped UID before starting a router-only operation;
+// do not create a policy or clear any inhibit. Empty homes have no old gate to
+// finish, and can initialize later through the ordinary guarded launcher.
+const taskfleetRouterHomeProbe = canonicalTaskfleetHome + `
+if [ ! -e "$TASKFLEET_HOME" ]; then
+    printf '%s\n' empty
+    exit 0
+fi
+[ -d "$TASKFLEET_HOME" ] && [ -r "$TASKFLEET_HOME" ] && [ -x "$TASKFLEET_HOME" ] || exit 41
+entry=$(/usr/bin/find "$TASKFLEET_HOME" -mindepth 1 -maxdepth 1 -printf x -quit)
+if [ -z "$entry" ]; then
+    printf '%s\n' empty
+    exit 0
+fi
+inhibit=$TASKFLEET_HOME/.worker-admission-inhibited
+[ ! -e "$inhibit" ] && [ ! -L "$inhibit" ] || exit 42
+proof=$("$1" version --json)
+[ ! -e "$inhibit" ] && [ ! -L "$inhibit" ] || exit 42
+admitted=$TASKFLEET_HOME/formats/5/.habitat-admitted
+if [ -f "$admitted" ] && [ ! -L "$admitted" ]; then
+    printf '%s\n' admitted
+else
+    printf '%s\n' unmarked
+fi
+printf '%s\n' "$proof"
+`
+
+func taskfleetRouterHomeReady(b []byte) bool {
+	if string(b) == "empty\n" {
+		return true
+	}
+	marker, reply, ok := strings.Cut(string(b), "\n")
+	if !ok || (marker != "admitted" && marker != "unmarked") || !qualifiedTaskfleetProbe([]byte(reply), "0.30.0") {
+		return false
+	}
+	var p taskfleetVersion
+	if json.Unmarshal([]byte(reply), &p) != nil {
+		return false
+	}
+	t := p.Data.Transition
+	return activeTaskfleetWriter(t, "isolated-5", false) || marker == "admitted" && activeTaskfleetWriter(t, "isolated-5", true)
+}
+
+func checkTaskfleetRouterHomes(ctx context.Context, generation, digest string, users []upgradeUser) Check {
+	const code = "upgrade.taskfleet_homes"
+	router, err := checkedTaskfleetPath(generation, isolatedTaskfleetFile, digest)
+	if err != nil {
+		return Check{code, "unavailable", "taskfleet_router_unverified"}
+	}
+	for _, u := range users {
+		b, _, err := userCommandOutput(ctx, u, "/bin/sh", "-c", taskfleetRouterHomeProbe, "taskfleet-router-home-probe", router)
+		if err != nil || !taskfleetRouterHomeReady(b) {
+			return Check{code, "fail", "taskfleet_previous_admission_pending"}
+		}
+	}
+	return Check{code, "pass", "taskfleet_no_previous_admissions_pending"}
+}
 
 const taskfleetInitGate = canonicalTaskfleetHome + `exec "$1" run init-isolated --json --wait-secs 3
 `
