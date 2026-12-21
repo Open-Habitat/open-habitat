@@ -3,7 +3,7 @@ created: 2026-12-17
 updated: 2026-12-21
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: chat
 lane: m365-connect

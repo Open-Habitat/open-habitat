@@ -1122,10 +1122,13 @@ helper.
 Set `OH_TEST_MICROSOFT_RUNTIME` to that disposable `payload/runtime` directory and
 `OH_TEST_RCLONE` to the pinned **1.76.0** executable, then run
 `go test -v -count=1 ./internal/daemon/integrations -run TestMicrosoftSingleGrantNativeRuntime`.
-This connects the catalog's one union-scope request to real MSAL/MCP native stores
-and rclone config reload/refresh/rotation against loopback-only OAuth/Graph
-fixtures, and checks that the real adapter accepts the daemon's `verify` request. The ordinary integration tests cover pending/backoff, expiry, native
-import cancellation, expected-account refusal and replacement rollback.
+This sends the catalog's import request through the shipped adapter CLI, with a
+test-only preload substituting the synthetic network in MSAL. It connects the
+single grant to real MSAL/MCP native stores and rclone config
+reload/refresh/rotation against loopback-only OAuth/Graph fixtures, and checks
+that the real adapter accepts the daemon's `verify` request. The ordinary
+integration tests cover pending/backoff, expiry, native import cancellation,
+expected-account refusal and replacement rollback.
 Neither test proves Microsoft consent/policy behavior; a real person's next
 browser connect is the live acceptance.
 With the same `OH_TEST_MICROSOFT_RUNTIME`,

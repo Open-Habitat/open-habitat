@@ -67,7 +67,8 @@ func TestMicrosoftSingleGrantNativeRuntime(t *testing.T) {
 	}
 	env := microsoftEnv(t)
 	adapter := filepath.Join(t.TempDir(), "import")
-	script := fmt.Sprintf("#!/bin/sh\nexec %q %q\n", filepath.Join(runtime, "bin/node"), filepath.Join(runtime, "microsoft-import-fixture.mjs"))
+	script := fmt.Sprintf("#!/bin/sh\nexec %q --experimental-test-module-mocks --import %q %q \"$@\"\n",
+		filepath.Join(runtime, "bin/node"), filepath.Join(runtime, "microsoft-import-fixture.mjs"), filepath.Join(runtime, "microsoft-native-cli.mjs"))
 	if err := os.WriteFile(adapter, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}

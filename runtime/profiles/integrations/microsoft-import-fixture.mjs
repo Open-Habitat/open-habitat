@@ -1,8 +1,12 @@
-// Test-only entry point. Not included in the sealed profile.
-import { importGrant } from './microsoft-native.mjs';
+// Test-only preload. Keep the shipped CLI's request validation and reply
+// encoding in the test; inject only the synthetic network into native import.
+import { mock } from 'node:test';
+import * as native from './microsoft-native.mjs';
 import { network } from './synthetic-entra.mjs';
-let input = '';
-for await (const chunk of process.stdin) input += chunk;
-const request = JSON.parse(input);
-const account = await importGrant(request, {networkClient: network(request.tenant_id)});
-process.stdout.write(JSON.stringify({success: true, account}) + '\n');
+
+mock.module(new URL('./microsoft-native.mjs', import.meta.url), {
+  namedExports: {
+    ...native,
+    importGrant: request => native.importGrant(request, {networkClient: network(request.tenant_id)}),
+  },
+});
