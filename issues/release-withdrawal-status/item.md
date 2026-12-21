@@ -9,7 +9,7 @@ source_ref: taskfleet:01ma2173nz03ygmm9275qzjdp2/release-withdrawal-status
 originating_run: 01ma2173nz03ygmm9275qzjdp2
 originating_run_kind: technical-decision
 lane: release-runtime
-preparation: ready
+preparation: pending
 ---
 
 # Tell operators which published releases must no longer be installed
@@ -25,3 +25,9 @@ First part of @upgrade-chain (ADR 0051). Define and verify the release-status sn
 ### 2026-12-21T20:38:35Z · @jari
 
 Jari 21.12.2026: scheduled for implementation (triage).
+
+## Comments
+
+### 2026-12-21T21:23:03Z · @conductor
+
+Implementation is complete and verified offline but held back from main: it makes the published install and upgrade guide require the official release-status snapshot, which does not exist yet, so landing it now would block every installation. Before landing: maintainer approves the first snapshot's seed (already-verified official releases incl. the current predecessor) and the designated publisher identity; rehearse the publisher in a disposable repository; bootstrap the protected status branch and verify update vs. deletion/force-push protection; then land the held implementation.
