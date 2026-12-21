@@ -30,6 +30,8 @@ pre-release line (0.1, published as `v0.1.N` pre-releases on GitHub Releases)
 with its caveat beside it: formats and interfaces still change. They do, so
 the site never claims stability.
 
+**Pages describe what Open Habitat does, not a release.** No "Coming" sections, per-release version statements or upgrade notes on documentation pages: nobody keeps them current, so they go stale. Release-specific changes belong in the changelog and release notes.
+
 **The security model is not overstated.** Unix accounts separate people from
 each other, not an agent from its owner, and root is root: the server's
 administrator can read every home. The documentation's security model
