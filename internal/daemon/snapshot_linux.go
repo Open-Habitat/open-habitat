@@ -221,6 +221,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		placeViews := map[string]map[string]any{}
 		diagnostic.Phase(r.Context(), "worktrees", started)
 		workspaces := make([]any, 0, len(observation.Entries))
+		dotWorkspaces := false
 		gitEntries := make([]Workspace, 0, len(observation.Entries))
 		// Bound remote inspection for the entire catalog, not per repository.
 		// Uninspected entries remain unknown rather than becoming publishable.
@@ -306,6 +307,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				ws["worktrees"] = list
 			}
 			workspaces = append(workspaces, ws)
+			dotWorkspaces = dotWorkspaces || dotWorkspaceName(entry.Name)
 			gitEntries = append(gitEntries, entry)
 		}
 		// Git status can walk a large tree; give home-only hints a separate,
@@ -573,6 +575,34 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		// until the next read. A write after the cursor may show here early;
 		// its own event follows.
 		visibility, visibilityErr := settledRead(nativeHome, loadVisibility)
+		if dotWorkspaces {
+			// The browser still needs the workspace record to open a known
+			// conversation. Dot directories with no such reference are not
+			// part of the catalog, even if they have workspace annotations.
+			referenced := make(map[string]bool)
+			for _, raw := range agents {
+				referenced[raw.(map[string]any)["workspace_id"].(string)] = true
+			}
+			if controller != nil && controller.acpEnabled() {
+				bindings, _ := readACPBindings(nativeHome)
+				for _, binding := range bindings {
+					referenced[binding.Workspace] = true
+				}
+				for _, place := range placeByPath {
+					if referenced[place.ID] {
+						referenced[place.WorkspaceID] = true
+					}
+				}
+			}
+			kept := workspaces[:0]
+			for _, raw := range workspaces {
+				ws := raw.(map[string]any)
+				if !dotWorkspaceName(ws["name"].(string)) || referenced[ws["workspace_id"].(string)] {
+					kept = append(kept, raw)
+				}
+			}
+			workspaces = kept
+		}
 		for _, raw := range workspaces {
 			ws := raw.(map[string]any)
 			if visibilityErr != nil {

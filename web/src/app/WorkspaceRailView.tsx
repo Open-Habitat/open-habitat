@@ -45,7 +45,7 @@ import { type RailNow, railNow } from "./railNow";
 import { openSwitcher } from "./SwitcherHost";
 import { switcherKey } from "./searchJump";
 import { serverInfo, serverInformationChanges } from "./serverAdministration";
-import type { Snapshot, Workspace } from "./snapshot";
+import { isListedWorkspace, type Snapshot, type Workspace } from "./snapshot";
 import type { RootState } from "./store";
 
 const txt = liveText(statusText);
@@ -244,7 +244,7 @@ export function WorkspaceRailView({
   const quietFolded = foldedBy(useQuietFoldChoice(), !adaptive && crowded);
   const { search } = useLocation();
   const listed = snapshot.workspaces
-    .filter((w) => w.presence === "present" && w.visibility === "visible")
+    .filter((w) => isListedWorkspace(w) && w.visibility === "visible")
     .map((w) => ({
       id: w.workspace_id,
       name: w.display_name ?? w.name,

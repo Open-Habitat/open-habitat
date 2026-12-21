@@ -13,11 +13,15 @@ test.use({
   viewport: { width: 1280, height: 800 },
 });
 
-async function signIn(page: Page, keep: string[]) {
+async function signIn(page: Page, keep: string[], history?: string) {
   await page.request.get("/fixture/scenario?value=ready");
   expect(
     (await page.request.get(`/fixture/keep-workspaces?names=${keep}`)).status(),
   ).toBe(204);
+  if (history)
+    expect(
+      (await page.request.get(`/fixture/history?mode=${history}`)).status(),
+    ).toBe(204);
   await page.goto("/workspaces");
   await page
     .getByRole("button")
@@ -123,6 +127,21 @@ test("@workspace-count one workspace: the normal rail names it and offers more",
     only(page).getByRole("link").and(page.getByTestId("workspace-create")),
   ).toBeInViewport();
   await serious(page);
+});
+
+test("@workspace-count a dot directory is not listed but its conversation opens", async ({
+  page,
+}) => {
+  await signIn(page, ["ordinary-dir"], "dot-workspace");
+  await expect(only(page)).toBeVisible();
+  await expect(list(page)).toHaveCount(0);
+  await expect(page.getByTestId("workspace-.tool-state")).toHaveCount(0);
+
+  await page.goto("/agents/pi:44444444-4444-4444-8444-444444444444");
+  await expect(
+    page.getByText("Synteettinen toisen agentin rivi"),
+  ).toBeVisible();
+  await expect(only(page)).toBeVisible();
 });
 
 test("@workspace-count two workspaces keep the list, and the rail follows the count both ways", async ({

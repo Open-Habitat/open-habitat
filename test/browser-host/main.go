@@ -1631,6 +1631,12 @@ esac
 						http.Error(w, "fixture failed", 500)
 						return
 					}
+				} else if mode == "dot-workspace" {
+					cwd := filepath.Join(tmp, "alice", "src", ".tool-state")
+					if e := os.Mkdir(cwd, 0700); e != nil || appendOtherSession(filepath.Dir(path), cwd) != nil {
+						http.Error(w, "fixture failed", 500)
+						return
+					}
 				} else if mode == "append-other" {
 					if e := appendOtherSession(filepath.Dir(path), filepath.Join(tmp, "alice", "src", "ordinary-dir")); e != nil {
 						http.Error(w, "fixture failed", 500)

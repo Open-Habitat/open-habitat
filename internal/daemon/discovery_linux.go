@@ -44,7 +44,10 @@ func reservedWorkspaceName(name string) bool {
 	return strings.HasSuffix(name, "__worktrees")
 }
 
+func dotWorkspaceName(name string) bool { return strings.HasPrefix(name, ".") }
+
 // Discover accepts only trusted local daemon configuration, never an HTTP field.
+// This native observation includes dot directories for existing path resolution.
 func Discover(cfg transport.Config) Discovery {
 	return scan(cfg.Home, cfg.UID, unix.Openat2, false)
 }
@@ -92,6 +95,10 @@ func same(a, b unix.Stat_t) bool {
 	return a.Dev == b.Dev && a.Ino == b.Ino && a.Mode&unix.S_IFMT == b.Mode&unix.S_IFMT
 }
 func scan(home string, uid int, op openFunction, icons bool) Discovery {
+	return scanWorkspaces(home, uid, op, icons, true)
+}
+
+func scanWorkspaces(home string, uid int, op openFunction, icons, includeDotDirs bool) Discovery {
 	result := Discovery{State: "error", Entries: []Workspace{}}
 	// Home is trusted configuration. Open from / without crossing symlinks; home
 	// itself may legitimately be on a separate filesystem. Below home, no mounts.
@@ -140,8 +147,9 @@ func scan(home string, uid int, op openFunction, icons bool) Discovery {
 	}
 	for _, ent := range entries {
 		name := ent.Name()
+		listed := includeDotDirs || !dotWorkspaceName(name)
 		if name == "." || name == ".." || strings.ContainsAny(name, "/\x00") || len(name) > 255 || !utf8.ValidString(name) {
-			partial = true
+			partial = partial || listed
 			continue
 		}
 		// These are native worktree containers even after the last checkout
@@ -160,21 +168,21 @@ func scan(home string, uid int, op openFunction, icons bool) Discovery {
 		w := Workspace{Name: name, Kind: "unknown", Metadata: "error"}
 		if statErr != nil {
 			w.Error = reason(statErr)
-			partial = true
+			partial = partial || listed
 			result.Entries = append(result.Entries, w)
 			continue
 		}
 		child, err := dir(op, src, name, true)
 		if err != nil {
 			w.Error = reason(err)
-			partial = true
+			partial = partial || listed
 			result.Entries = append(result.Entries, w)
 			continue
 		}
 		initial, err2 := stat(child)
 		if statErr != nil || err2 != nil || !same(before, initial) {
 			w.Error = "raced_entry"
-			partial = true
+			partial = partial || listed
 			unix.Close(child)
 			result.Entries = append(result.Entries, w)
 			continue
@@ -202,7 +210,7 @@ func scan(home string, uid int, op openFunction, icons bool) Discovery {
 			}
 		}
 		unix.Close(child)
-		if w.Metadata == "error" || w.Kind == "unknown" || w.Error != "" {
+		if listed && (w.Metadata == "error" || w.Kind == "unknown" || w.Error != "") {
 			partial = true
 		}
 		result.Entries = append(result.Entries, w)
@@ -210,10 +218,12 @@ func scan(home string, uid int, op openFunction, icons bool) Discovery {
 	// Linked checkouts and nonstandard containers need Git's registry as
 	// evidence. All workspace consumers must agree, and a checkout must
 	// remain visible unless its repository can represent it as a place.
-	if containers := worktreeWorkspaceExclusions(home, result.Entries); len(containers) > 0 {
+	// Keep dot repositories through the registry check so filtering their
+	// names does not turn their linked checkouts into standalone workspaces.
+	if containers := worktreeWorkspaceExclusions(home, result.Entries); len(containers) > 0 || !includeDotDirs {
 		kept := result.Entries[:0]
 		for _, entry := range result.Entries {
-			if !containers[entry.Name] {
+			if !containers[entry.Name] && (includeDotDirs || !dotWorkspaceName(entry.Name)) {
 				kept = append(kept, entry)
 			}
 		}

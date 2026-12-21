@@ -312,6 +312,11 @@ export async function readSnapshot(response: Response): Promise<Snapshot> {
     ) as unknown,
   );
 }
+// Dot-directory records are only supplied as context for existing conversations.
+export function isListedWorkspace(w: Workspace): boolean {
+  return w.presence === "present" && !w.name.startsWith(".");
+}
+
 export function sourceState(snapshot: Snapshot) {
   return (
     snapshot.sources.find((fact) => fact.source === "filesystem")?.state ??

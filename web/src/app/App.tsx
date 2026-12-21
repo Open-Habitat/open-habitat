@@ -224,6 +224,7 @@ import {
 } from "./settingsRoute";
 import {
   browserOwned,
+  isListedWorkspace,
   placeWorkspace,
   readSnapshot,
   sourceState,
@@ -1472,11 +1473,10 @@ export function App() {
       .filter((e) => e.key.endsWith(":close"))
       .map((e) => e.key.slice("conversation:".length, -":close".length)),
   );
-  const visible = workspaces.filter(
-    (w) => w.presence === "present" && w.visibility === "visible",
-  );
-  const archivedWorkspaces = workspaces.filter(
-    (w) => w.presence === "present" && w.visibility === "hidden",
+  const listedWorkspaces = workspaces.filter(isListedWorkspace);
+  const visible = listedWorkspaces.filter((w) => w.visibility === "visible");
+  const archivedWorkspaces = listedWorkspaces.filter(
+    (w) => w.visibility === "hidden",
   );
   const matches = visible.filter((w) =>
     (w.display_name ?? w.name)
@@ -3541,7 +3541,7 @@ export function App() {
                   ? t.app.workspacesUnchecked
                   : undefined
         }
-        workspaces={workspaces}
+        workspaces={listedWorkspaces}
         store={cloneJobs}
         refresh={refresh}
         onCreated={(name) => {

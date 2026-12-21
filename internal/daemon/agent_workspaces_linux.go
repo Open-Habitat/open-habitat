@@ -42,7 +42,7 @@ func agentWorkspaceRoutes(cfg transport.Config, c *ConversationController, clone
 }
 
 func agentWorkspaceList(w http.ResponseWriter, cfg transport.Config) {
-	d := Discover(cfg)
+	d := scanWorkspaces(cfg.Home, cfg.UID, unix.Openat2, false, false)
 	if d.State == "error" || d.State == "partial" {
 		snapshotError(w, 503, "native_source_unavailable")
 		return

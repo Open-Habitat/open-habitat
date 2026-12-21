@@ -257,6 +257,94 @@ func TestSnapshotMissingArchivedHistoryIsNotEmptyArchive(t *testing.T) {
 	t.Fatal("missing history source fact")
 }
 
+func TestWorkspaceListingsOmitDotDirectoriesButKeepConversationContext(t *testing.T) {
+	cfg, home := cloneFixture(t)
+	cfg.Home = home
+	cwd := filepath.Join(home, "src", ".conversation")
+	const sessionID = "12345678-1234-4123-8123-123456789abc"
+	const workspaceID = "ws_conversation"
+	for name, id := range map[string]string{".named-tool-state": "ws_toolstate", "project": "ws_project01", ".conversation": workspaceID} {
+		meta := filepath.Join(home, "src", name, ".agent-host")
+		if err := os.MkdirAll(meta, 0700); err != nil {
+			t.Fatal(err)
+		}
+		data := fmt.Sprintf(`{"schema_version":1,"workspace_id":%q,"display_name":"Friendly name"}`, id)
+		if err := os.WriteFile(filepath.Join(meta, "workspace.json"), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var visibility workspaceVisibility
+	if err := json.Unmarshal([]byte(`{"schema_version":1,"workspaces":{"ws_toolstate":{"hidden":true,"updated_at":"2026-10-06T12:00:00Z"},"ws_project01":{"hidden":true,"updated_at":"2026-10-06T12:00:00Z"}},"conversations":{}}`), &visibility); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveVisibility(home, visibility); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(home, ".pi", "agent", "sessions")
+	if err := os.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	data := fmt.Sprintf("{\"type\":\"session\",\"version\":3,\"id\":%q,\"cwd\":%q}\n", sessionID, cwd)
+	if err := os.WriteFile(filepath.Join(root, "history.jsonl"), []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	decode := func(w *httptest.ResponseRecorder, result any) {
+		t.Helper()
+		if w.Code != 200 {
+			t.Fatalf("status %d: %s", w.Code, w.Body.String())
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), result); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := httptest.NewRecorder()
+	agentWorkspaceList(w, cfg)
+	var listing struct {
+		Workspaces []struct {
+			Name        string
+			DisplayName string `json:"display_name"`
+			Hidden      bool
+		}
+	}
+	decode(w, &listing)
+	if len(listing.Workspaces) != 1 || listing.Workspaces[0].Name != "project" || listing.Workspaces[0].DisplayName != "Friendly name" || !listing.Workspaces[0].Hidden {
+		t.Fatalf("agent listing: %+v", listing.Workspaces)
+	}
+	w = httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "http://unix"+SnapshotPath, nil)
+	r.RequestURI = SnapshotPath
+	SnapshotHandlerWithNativeRoot(cfg, func(*http.Request) bool { return true }, DiscoverListing, home).ServeHTTP(w, r)
+	var snapshot struct {
+		Workspaces []struct {
+			ID          string `json:"workspace_id"`
+			Name        string
+			DisplayName string `json:"display_name"`
+			Visibility  string
+		}
+		Agents []struct {
+			ID        string `json:"agent_id"`
+			Workspace string `json:"workspace_id"`
+			History   string
+		}
+	}
+	decode(w, &snapshot)
+	if len(snapshot.Workspaces) != 2 || snapshot.Workspaces[0].ID != workspaceID || snapshot.Workspaces[1].Name != "project" || snapshot.Workspaces[1].DisplayName != "Friendly name" || snapshot.Workspaces[1].Visibility != "hidden" {
+		t.Fatalf("snapshot workspaces: %+v", snapshot.Workspaces)
+	}
+	if len(snapshot.Agents) != 1 || snapshot.Agents[0].ID != "pi:"+sessionID || snapshot.Agents[0].Workspace != workspaceID || snapshot.Agents[0].History != "readable" {
+		t.Fatalf("snapshot conversations: %+v", snapshot.Agents)
+	}
+	c := &ConversationController{cfg: cfg, home: home, discover: Discover}
+	ws, resolved, err := c.workspaceFD(workspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ws.Close()
+	if resolved != cwd {
+		t.Fatalf("resolved to %q, want %q", resolved, cwd)
+	}
+}
+
 func TestSnapshotLargeBatchedCollection(t *testing.T) {
 	cfg, home := cloneFixture(t)
 	src := filepath.Join(home, "src")

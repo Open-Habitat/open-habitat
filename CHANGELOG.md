@@ -20,6 +20,8 @@ it carries. To upgrade, deliver the successor release and change only
 ### Changed
 
 ### Fixed
+
+- Folders under `~/src` whose names start with a dot no longer appear in workspace lists. Existing conversations in those folders still open.
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.22] - 2026-12-20
