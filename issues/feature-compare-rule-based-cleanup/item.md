@@ -3,11 +3,10 @@ created: 2026-12-16
 updated: 2026-12-21
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
-
 lane: worktree-cleanup-rules
-preparation: ready
+preparation: pending
 ---
 
 # Clean up finished worktrees by rule
