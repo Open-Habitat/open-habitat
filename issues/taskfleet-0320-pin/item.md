@@ -9,6 +9,7 @@ source_ref: taskfleet:01mac3te11pcga5e23w0wjh0d2/taskfleet-0320-pin
 originating_run: 01mac3te11pcga5e23w0wjh0d2
 originating_run_kind: spinoff
 preparation: ready
+lane: runtime-pins
 ---
 
 # Pin and qualify Taskfleet 0.32.0
