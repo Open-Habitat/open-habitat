@@ -3,8 +3,11 @@ import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
 
+const capture = process.env.OH_VISUAL_CAPTURE === "1";
+
 test.use({
   baseURL: labOrigin,
+  deviceScaleFactor: capture ? 2 : 1,
   ignoreHTTPSErrors: true,
   reducedMotion: "reduce",
 });
@@ -89,32 +92,42 @@ test("@a11y new conversation picker fits and applies on dismissal without changi
       );
       await expect(headerChip.locator(".ah-set-thinking")).toHaveCount(0);
       // Phone facts replace the header chip with a text summary. The
-      // composer still renders the same 16 px glyph at phone width.
+      // composer still shows the provider logo at phone width.
       if (width === 390) await expect(headerChip).toBeHidden();
       for (const chip of width === 390 ? [trigger] : [headerChip, trigger]) {
         const mark = chip.locator('.provider-mark[data-provider="anthropic"]');
-        await expect(mark).toHaveCSS("height", "15px");
-        await expect(mark).toHaveCSS("width", "15px");
+        await expect(mark).toBeVisible();
         if (theme === "contrast") {
           await expect(mark).toHaveCSS("mask-image", /url\(/);
         } else {
           await expect(mark).toHaveCSS("background-image", /url\(/);
         }
-        await expect(chip.locator(".mg-frame")).toHaveCSS("height", "11px");
+        await expect(chip.locator(".mg")).toHaveCount(0);
       }
-      await snapshot(page, info.outputPath(`chips-${width}-${theme}`), {
-        labOrigin: new URL(page.url()).origin,
-      });
+      if (capture) {
+        await snapshot(page, info.outputPath(`chips-${width}-${theme}`), {
+          labOrigin: new URL(page.url()).origin,
+        });
+      }
       await trigger.click();
       await expect(menu).toBeVisible();
       const opus = menu.getByTestId("model-claude-bridge-claude-opus-5-5");
       await expect(opus).toBeEnabled();
-      await expect(opus.locator("..").locator(".mg-beside")).toBeVisible();
-      const route = menu.getByRole("heading").filter({ hasText: "Claude" });
+      const row = opus.locator("..");
+      await expect(
+        row.locator('.provider-mark[data-provider="anthropic"]'),
+      ).toBeVisible();
+      await expect(row.locator(".mg")).toHaveCount(0);
+      await expect(
+        menu.getByTestId("segment-high").locator(".mg-level"),
+      ).toBeVisible();
+      const route = menu
+        .getByTestId("model-route-claude-bridge")
+        .getByRole("heading");
       await expect(
         route.locator('.provider-mark[data-provider="anthropic"]'),
       ).toHaveCSS("height", "22px");
-      await expect(route.locator(".mg-frame")).toHaveCount(0);
+      await expect(route.locator(".mg")).toHaveCount(0);
       expect(
         await menu
           .getByRole("radio")
@@ -168,9 +181,11 @@ test("@a11y new conversation picker fits and applies on dismissal without changi
         (await new AxeBuilder({ page }).include(".ml-pick").analyze())
           .violations,
       ).toEqual([]);
-      await snapshot(page, info.outputPath(`picker-${width}-${theme}`), {
-        labOrigin: new URL(page.url()).origin,
-      });
+      if (capture) {
+        await snapshot(page, info.outputPath(`picker-${width}-${theme}`), {
+          labOrigin: new URL(page.url()).origin,
+        });
+      }
       // On phones the sheet covers the input; the top viewport corner is
       // outside the panel in both layouts. Use a real pointer, not force-click.
       await page.mouse.click(2, 2);

@@ -56,7 +56,7 @@ for (const china of [false, true]) {
       await expect(mark).toHaveCSS("height", "36px");
       await expect(mark).toHaveCSS("width", "36px");
       await expect(mark).toHaveCSS("mask-image", /url\(/);
-      await expect(openai.locator(".mg-frame")).toHaveCount(0);
+      await expect(openai.locator(".mg")).toHaveCount(0);
       await expect(openai.getByTestId("api-key-add")).toHaveCount(0);
       await expect(openai.getByTestId("api-key-remove-open")).toBeEnabled();
     } else {

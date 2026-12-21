@@ -383,7 +383,7 @@ for (const [device, viewport] of [
     await expect(
       trigger.locator('.provider-mark[data-provider="openai"]'),
     ).toBeVisible();
-    await expect(trigger.locator(".mg-frame")).toHaveCSS("height", "11px");
+    await expect(trigger.locator(".mg")).toHaveCount(0);
     await expect(trigger).toHaveAttribute("data-thinking", /.+/);
     // Escape closes and returns focus to the row's control.
     await page.keyboard.press("Escape");

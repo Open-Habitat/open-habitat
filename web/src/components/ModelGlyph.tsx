@@ -1,5 +1,5 @@
 import "./ModelGlyph.css";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { ModelChoice } from "./ModelPicker";
 import {
   type GlyphSides,
@@ -99,8 +99,8 @@ export type ModelGlyphProps = {
   className?: string;
 };
 
-/** Rinnalla: a full-size mark, clear space, then the smaller Kehys frame.
- * Decorative: the control says the name and thinking level in words. */
+/** Use the provider's logo on its own. Only unbranded models need the
+ * fallback tier and thinking glyph. Both are decorative. */
 export function ModelGlyph({
   model,
   models,
@@ -110,32 +110,18 @@ export function ModelGlyph({
   className,
 }: ModelGlyphProps) {
   const provider = modelGlyphProvider(model, models);
-  const sides = modelGlyphSides(model);
-  const small = size < 21;
-  const attributes = {
-    className: `mg${className ? ` ${className}` : ""}`,
-    "data-provider": provider,
-    "data-sides": sides,
-    "data-mono": mono || undefined,
-  };
-  const frame = (
-    <Frame sides={sides} level={levelIndex(thinking)} small={small} />
-  );
   if (provider !== "unknown") {
     return (
-      <span
-        {...attributes}
-        aria-hidden="true"
-        className={`${attributes.className} mg-beside`}
-        style={{ "--mg-size": `${size}px` } as CSSProperties}
-      >
-        <ProviderMark provider={provider} mono={mono} />
-        <svg className="mg-frame" viewBox="0 0 32 32" aria-hidden="true">
-          {frame}
-        </svg>
-      </span>
+      <ProviderMark
+        provider={provider}
+        size={size}
+        mono={mono}
+        className={className}
+      />
     );
   }
+  const sides = modelGlyphSides(model);
+  const small = size < 21;
   // Without a mark, keep the original dashed picture inside its frame.
   const inner = shape(sides, inradius[sides], 16 + (sides === 3 ? 0.4 : 0));
   // The picture fills the frame's incircle; the triangle's is the smallest.
@@ -145,13 +131,15 @@ export function ModelGlyph({
   const sw = ((small ? 3.0 : 1.9) * (32 / size) * (small ? 0.5 : 0.62)) / k;
   return (
     <svg
-      {...attributes}
+      className={`mg${className ? ` ${className}` : ""}`}
+      data-provider={provider}
+      data-mono={mono || undefined}
       width={size}
       height={size}
       viewBox="0 0 32 32"
       aria-hidden="true"
     >
-      {frame}
+      <Frame sides={sides} level={levelIndex(thinking)} small={small} />
       <g
         transform={`translate(${(inner.cx - 12 * k).toFixed(2)} ${(inner.cy - 12 * k).toFixed(2)}) scale(${k.toFixed(4)})`}
       >

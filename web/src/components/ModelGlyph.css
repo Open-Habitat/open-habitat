@@ -1,27 +1,7 @@
-/* Rinnalla: 32 units for the provider (30 for the mark, one on each
-   side), 4 clear, and 22 for the tier frame and thinking stroke. */
 .mg {
   --mg-t: var(--ah-ink-2);
   --mg-off: var(--ah-muted);
   flex: none;
-}
-.mg-beside {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  box-sizing: border-box;
-  height: var(--mg-compact-size, var(--mg-size));
-  aspect-ratio: 58 / 32;
-  padding-inline-start: calc(var(--mg-compact-size, var(--mg-size)) / 32);
-  vertical-align: middle;
-}
-.mg-beside .provider-mark {
-  height: calc(var(--mg-compact-size, var(--mg-size)) * 30 / 32);
-}
-.mg-frame {
-  flex: none;
-  height: calc(var(--mg-compact-size, var(--mg-size)) * 22 / 32);
-  aspect-ratio: 1;
 }
 .mg[data-mono] {
   --mg-t: currentColor;

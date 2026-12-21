@@ -1,15 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { Workspace } from "../app/snapshot";
-import { ModelGlyph, thinkingLevels } from "./ModelGlyph";
+import { ModelGlyph, ThinkingMark, thinkingLevels } from "./ModelGlyph";
 import { RouteProviderMark } from "./ProviderMark";
 import { WorkspaceActions } from "./WorkspaceActions";
 import { WorkspaceStrip } from "./WorkspaceStrip";
 import "../app/WorkspaceHeader.css";
 import "../app/WorkspacePage.css";
 
-// Rinnalla: brand mark beside the tier polygon and its thinking stroke.
 const meta = {
-  title: "Production/Model glyph",
+  title: "Production/Model icon",
   component: ModelGlyph,
   parameters: { layout: "padded" },
 } satisfies Meta<typeof ModelGlyph>;
@@ -32,12 +31,30 @@ const models = [
   "minimax/minimax-m2.5",
   "qwen-token-plan/qwen3.5-plus",
   "xai/grok-5",
-  "x/an-old-model",
 ];
+const fallback = "example/claude-opus-5-5";
 
-/** Every model by every thinking level, at the tile's 48 px and the chip's
- * 16 px. A model without a tier is a circle. */
-export const Matrix: Story = {
+/** A logo alone at the tile, picker row and chip sizes. */
+export const ProviderLogos: Story = {
+  render: () => (
+    <ul>
+      {models.map((model) => (
+        <li
+          key={model}
+          style={{ display: "flex", alignItems: "center", gap: 8 }}
+        >
+          {[48, 22, 16].map((size) => (
+            <ModelGlyph key={size} model={model} size={size} />
+          ))}
+          {model}
+        </li>
+      ))}
+    </ul>
+  ),
+};
+
+/** The glyph remains for unbranded models; the picker segments show thinking on its own. */
+export const FallbackAndThinking: Story = {
   render: () => (
     <div style={{ overflowX: "auto" }}>
       <table style={{ borderCollapse: "collapse", color: "var(--ah-ink)" }}>
@@ -52,7 +69,7 @@ export const Matrix: Story = {
           </tr>
         </thead>
         <tbody>
-          {models.map((model) => (
+          {[fallback, "example/unranked-model"].map((model) => (
             <tr key={model}>
               <th
                 scope="row"
@@ -68,13 +85,21 @@ export const Matrix: Story = {
               ))}
             </tr>
           ))}
+          <tr>
+            <th scope="row">Thinking segment</th>
+            {thinkingLevels.map((level) => (
+              <td key={level} style={{ padding: 6 }}>
+                <ThinkingMark level={level} />
+              </td>
+            ))}
+          </tr>
         </tbody>
       </table>
     </div>
   ),
 };
 
-/** The glyph in one colour, as on the green New conversation button. */
+/** The icon in one colour, as on the green New conversation button. */
 export const OnButton: Story = {
   render: () => (
     <div
@@ -88,7 +113,7 @@ export const OnButton: Story = {
         flexWrap: "wrap",
       }}
     >
-      {models.map((model) => (
+      {[...models, fallback].map((model) => (
         <ModelGlyph key={model} model={model} thinking="high" mono />
       ))}
     </div>
@@ -98,9 +123,7 @@ export const OnButton: Story = {
 export const RouteMarks: Story = {
   render: () => (
     <ul>
-      {[
-        ...new Set(models.slice(0, -1).map((model) => model.split("/")[0])),
-      ].map((route) => (
+      {[...new Set(models.map((model) => model.split("/")[0]))].map((route) => (
         <li
           key={route}
           style={{ display: "flex", alignItems: "center", gap: 8 }}

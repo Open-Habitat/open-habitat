@@ -121,8 +121,8 @@
   width: var(--ah-workspace-actions-width);
 }
 @container (min-width: 761px) {
-  /* Keep the start label on one line beside the wider Rinnalla glyph. */
-  .ah-c2a-stack:has(.mg-beside) {
+  /* Keep the start label on one line when it shares the button with an icon. */
+  .ah-c2a-stack:has(.ah-c2a-start-glyph) {
     width: max-content;
     min-width: var(--ah-workspace-actions-width);
   }
@@ -134,7 +134,7 @@
 .ah-c2a-icons .ah-c2a-delete-gap {
   display: none;
 }
-/* The workspace model's glyph closes New conversation, in the button's ink. */
+/* The workspace model's icon closes New conversation, in the button's ink. */
 .ah-c2a-start-glyph {
   margin-left: auto;
   opacity: 0.92;
@@ -207,15 +207,10 @@
     place-items: start;
     padding: 26px 0 0 12px;
   }
-  .ws-header-c2a .ws-square.ws-model-square > .ws-box {
-    width: auto;
-  }
-  .ws-header-c2a .ws-square > .ws-box .mg-beside {
-    --mg-compact-size: 30px;
-  }
-  .ws-header-c2a .ws-square > .ws-box svg.mg {
+  .ws-header-c2a .ws-model-square .provider-mark,
+  .ws-header-c2a .ws-model-square svg.mg {
     width: 30px;
-    height: 30px;
+    max-height: 30px;
   }
   /* Narrow: one wrapping row. The starts first, then the worktree, then the
      small buttons with Poista set apart. */

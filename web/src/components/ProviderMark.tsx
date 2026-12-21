@@ -7,14 +7,16 @@ export function ProviderMark({
   provider,
   size,
   mono,
+  className,
 }: {
   provider: BrandedProvider;
   size?: number;
   mono?: boolean;
+  className?: string;
 }) {
   return (
     <span
-      className="provider-mark"
+      className={`provider-mark${className ? ` ${className}` : ""}`}
       data-provider={provider}
       data-mono={mono || undefined}
       aria-hidden="true"

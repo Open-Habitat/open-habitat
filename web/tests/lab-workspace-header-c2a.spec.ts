@@ -83,33 +83,33 @@ for (const width of [1280, 390]) {
         await expect(page.getByTestId("workspace-title")).toHaveCount(1);
         await expect(header.getByTestId("copy-path")).toBeVisible();
         const modelTile = header.getByTestId("strip-model");
-        const tileGlyph = modelTile.locator(".mg-beside");
-        await expect(tileGlyph).toHaveCSS(
-          "height",
-          width === 390 ? "30px" : "48px",
-        );
-        const provider = await tileGlyph.getAttribute("data-provider");
-        await expect(
-          tileGlyph.locator(`.provider-mark[data-provider="${provider}"]`),
-        ).toBeVisible();
-        const glyph = await tileGlyph.boundingBox();
+        const providerLogo = '.provider-mark[data-provider="openai"]';
+        const tileMark = modelTile.locator(providerLogo);
+        await expect(tileMark).toBeVisible();
+        await expect(modelTile.locator(".mg")).toHaveCount(0);
+        const mark = await tileMark.boundingBox();
         const tile = await modelTile.boundingBox();
-        if (!glyph || !tile) throw Error("Missing model tile glyph");
-        expect(glyph.x).toBeGreaterThan(tile.x);
-        expect(glyph.x + glyph.width).toBeLessThan(tile.x + tile.width);
-        const startMark = header.locator(".ah-c2a-start-glyph .provider-mark");
+        if (!mark || !tile) throw Error("Missing model tile logo");
+        expect(mark.x).toBeGreaterThan(tile.x);
+        expect(mark.x + mark.width).toBeLessThan(tile.x + tile.width);
+        if (width === 390) {
+          // On phones the logo and label share the first row; the model
+          // name uses the full row underneath.
+          const label = await modelTile.locator(".ws-label").boundingBox();
+          const value = await modelTile.locator(".ws-value").boundingBox();
+          if (!label || !value) throw Error("Missing model tile text");
+          expect(mark.x + mark.width).toBeLessThan(label.x);
+          expect(mark.y + mark.height).toBeLessThanOrEqual(value.y);
+        }
+        const start = header.getByTestId("conversation-start");
+        const startMark = start.locator(providerLogo);
+        await expect(start.locator(".mg")).toHaveCount(0);
         if (width === 390) {
           await expect(startMark).toBeHidden();
         } else {
           await expect(startMark).toBeVisible();
-          await expect(startMark).toHaveAttribute(
-            "data-provider",
-            provider ?? "",
-          );
           await expect(startMark).toHaveCSS("mask-image", /url\(/);
-          const label = header
-            .getByTestId("conversation-start")
-            .locator(":scope > span:not([aria-hidden])");
+          const label = start.locator(":scope > span:not([aria-hidden])");
           expect(
             await label.evaluate((node) => {
               const range = document.createRange();

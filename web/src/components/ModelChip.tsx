@@ -26,9 +26,8 @@ export function modelSummary(
 
 /** The same native-setting readout, inert in an empty header or a disclosure
  * trigger. The conversation header draws it `compact`: the model's short
- * name only, the thinking level in its tooltip, its name and its layer
- * (proto-conversation-header round 2); the composer's picker, where the
- * level is chosen, keeps both. */
+ * name only, with the thinking level in its tooltip and accessible text.
+ * The composer's picker, where the level is chosen, shows both. */
 export function ModelChip({
   as: Element = "span",
   model,
