@@ -3,17 +3,15 @@ created: 2026-12-09
 updated: 2026-12-21
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: maintainer
 source_ref: chat:2026-12-09/archive-slow
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Archiving and other rail actions are not snappy; research a consistent fast-response approach
-
-## Description
 
 ## Description
 
@@ -29,7 +27,7 @@ Archive a conversation from its row on a pilot installation with several convers
 
 ## Resolution
 
-Research is in [research.md](research.md). Shorten the archive helper check and prototype immediate feedback using the existing mutation layer before changing visible behavior. Follow-up scheduling is still open.
+Research is in [research.md](research.md). Immediate archive has landed. Prototype immediate conversation rename next; the host workspace cursor race and client restore delay are separate follow-up candidates. See [result.md](result.md) for trial notes. Follow-up selection is pending.
 
 ## Decisions
 
