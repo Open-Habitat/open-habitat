@@ -1,3 +1,37 @@
+# Kierros 2 · Sivukysymys (21.12.2026)
+
+Prototyyppi: `design-system/prototypes/rounds/2026-12-21-sivukysymys-1/`
+(`NOTES.md` kertoo tilanteet, valinnat, oletukset hostista ja kysymykset).
+Rakennettu sivu:
+`design-system/prototypes/dist/2026-12-21-sivukysymys-1/offline.html`.
+
+**Akseli:** milloin sivupolku käynnissä olevasta keskustelusta ansaitsee oman
+keskustelun.
+
+| Suunta | Päättää | Hinta |
+| --- | --- | --- |
+| 1 Sivuvastaus | Ei koskaan: yksi vastaus kentän yllä, suljettuna poissa | Ei jatkokysymystä; työksi muuttuva asia aloitetaan alusta |
+| 2 Sivukeskustelu | Kun säilytät sen: väliaikainen paneeli vieressä | Eniten uutta pintaa; puhelimessa peittää alkuperäisen |
+| 3 Oma keskustelu | Heti: siirryt uuteen, alkuperäisen tila on paluulinkissä | Pikakysymyskin jättää rivin sivupalkkiin |
+
+**Suositus:** 2, koska sivupolun arvon näkee vasta vastauksesta. Kierroksen 1
+Viestistä, kopio ja yhteisten tiedostojen varoitus ovat samat kaikissa, ja
+Palaa tähän on tuotannon arkki.
+
+**Kysymykset Jarille:** mikä suunta; riittääkö väliaikaiselle lukuoikeus
+(suositus kyllä); tarjotaanko sivukysymystä vain agentin työskennellessä
+(suositus kyllä); tuleeko Viestistä joka tapauksessa rinnalle (suositus kyllä).
+
+**Varmistettava ennen toteutusta:** saako erillinen Pi-ajo kesken vuoron
+olevan istunnon tiedostosta ehjän kopion viimeisimpään valmiiseen vastaukseen.
+Käynnissä olevaa istuntoa ei haarauteta.
+
+**Tarkistus:** `check-round` meni läpi (kolme suuntaa, vaalea ja tumma, 1440 ja
+390 px). `flows.mjs` painoi läpi kysymisen, sulkemisen, jatkokysymyksen,
+säilyttämisen, paluun, viestistä jatkamisen, kopion ja Palaa tähän -arkin
+molemmilla leveyksillä sekä puhelinkehyksen `sandbox`-kehyksessä. Kuvat (DSF 2)
+ja skriptit: `/var/tmp/agent-keep/2026-12-21-sivukysymys-1/`.
+
 # Kierros 1 · Jatka toisin (12.12.2026)
 
 Prototyyppi: `design-system/prototypes/rounds/2026-12-12-jatka-erikseen-1/`.
