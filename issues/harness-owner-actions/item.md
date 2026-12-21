@@ -5,7 +5,7 @@ type: feature
 reporter: conductor
 status: open
 priority: normal
-preparation: pending
+preparation: ready
 lane: harness-adapters
 lane_seq: 1
 ---
