@@ -159,3 +159,38 @@ Mistä uudelleenkirjoitetun suunnitelman väitteet ovat peräisin.
 - Turvaverkko nostaa keskustelun Sinun vuorosi -osioon ilman agentin valintaa.
   Se on Habitatin oma havainto eikä agentin teksti, mutta se on uusi syy
   nousta osioon. Sopiiko se siihen, että raili näyttää samalta kuin nyt?
+
+# Prototype round 1: what the parent conversation shows (21.12.2026)
+
+Round `design-system/prototypes/rounds/2026-12-21-workerin-kysymykset-tvypt/`;
+its `NOTES.md` has the per-state table, the recommendation and the questions.
+Axis: how much of the worker↔agent exchange the parent transcript shows.
+
+- **1 Hiljainen**: nothing of Habitat's own; the agent's words, its folded
+  work and the open question above the composer when it asks the person.
+- **2 Rivi**: one compact row per question at its time, ending in how it was
+  settled (Pi vastasi / Pi kysyi sinulta / Sinä päätit / jatkoi oletuksella).
+- **3 Polku**: one card per worker collecting its questions, placed where it
+  last asked.
+
+States in the lab bar: Pi answered alone, Pi asked the person (open question,
+then answered through the panel), deadline passed, several workers at once,
+reading later behind the since-away divider. Production components and
+tokens, Finnish, fictional Example Studio data.
+
+**Recommendation: Hiljainen**, because the 17.11 decision puts worker
+questions behind the scenes and everything the person must act on already
+arrives in the agent's own words. Open for Jari (NOTES.md): whether a
+timeout needs a Habitat row when the agent does not say so; where the
+agent's own answers become readable (recommended: the worker's final
+report); whether to remove the question text production already shows on
+the Workers panel card, strip and open-questions list (`worker` source),
+which conflicts with the 17.11 decision; and that after escalation the
+agent writes its own open question rather than Habitat listing the worker's.
+
+Build: `node design-system/prototypes/build-round.mjs rounds/2026-12-21-workerin-kysymykset-tvypt`
+(offline.html in the untracked `design-system/prototypes/dist/`).
+`check-round.mjs` passes (148 captures, light/dark × 1440/390, all three
+directions). DSF 2 captures of every direction × state × theme × width are
+outside git under `/var/tmp/agent-keep/worker-asks-parent/round-1/` on the
+host that built it. No production code changed.
