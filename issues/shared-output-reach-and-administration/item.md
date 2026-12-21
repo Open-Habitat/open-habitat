@@ -9,7 +9,7 @@ source_ref: taskfleet:01ma20evdv8s14k6ftkg70y7j3/follow-up:shared-output-reach-a
 originating_run: 01ma20evdv8s14k6ftkg70y7j3
 originating_run_kind: spinoff
 lane: shared-output-proto
-preparation: ready
+preparation: pending
 ---
 
 # Manage wider sharing and expiry for outputs
@@ -23,3 +23,9 @@ The experimental flow in @share-within-server lets people share read-only output
 ### 2026-12-21T20:38:04Z · @jari
 
 Jari 21.12.2026: not decided whether to build this. Next action is a prototype round only (the four shared-output follow-ups together in one round); implementation waits for Jari's choice after seeing it.
+
+## Comments
+
+### 2026-12-21T21:19:34Z · @agent
+
+Prototype round 1 is ready for Jari's choice: design-system/prototypes/rounds/2026-12-21-jaon-jatko-1/ (NOTES.md), covering the four shared-output follow-ups in one story. Recommendation: build the administrator's list and withdrawal; leave Everyone on the server and expiry until someone needs them. Summary in issues/shared-output-lifecycle/result.md.

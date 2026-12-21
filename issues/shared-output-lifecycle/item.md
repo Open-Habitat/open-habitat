@@ -9,7 +9,7 @@ source_ref: taskfleet:01ma20evdv8s14k6ftkg70y7j3/follow-up:shared-output-lifecyc
 originating_run: 01ma20evdv8s14k6ftkg70y7j3
 originating_run_kind: spinoff
 lane: shared-output-proto
-preparation: ready
+preparation: pending
 ---
 
 # Show withdrawn outputs and carry a share to a new version
@@ -23,3 +23,9 @@ The first @share-within-server slice removes withdrawn shares from the recipient
 ### 2026-12-21T20:38:04Z · @jari
 
 Jari 21.12.2026: not decided whether to build this. Next action is a prototype round only (the four shared-output follow-ups together in one round); implementation waits for Jari's choice after seeing it.
+
+## Comments
+
+### 2026-12-21T21:19:34Z · @agent
+
+Prototype round 1 is ready for Jari's choice: design-system/prototypes/rounds/2026-12-21-jaon-jatko-1/ (NOTES.md), covering the four shared-output follow-ups in one story. Recommendation: direction 2 (Tuotoksen yllä); build this one first, with Update share as its core. Questions and checks are in result.md.
