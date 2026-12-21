@@ -1,0 +1,55 @@
+/* The review page scrolls normally; no production shell is mounted. */
+html, body { margin: 0; height: auto; overflow: visible; background: var(--ah-bg); color: var(--ah-ink); }
+.cs-page { padding-bottom: 96px; font: var(--ah-size-ui) / 1.45 var(--ah-font); }
+.cs-page :is(h2, p, ol) { margin: 0; }
+.cs-page ol { padding: 0; list-style: none; }
+.proto-picker-item { white-space: nowrap; }
+
+/* ---------- Lab bar ---------- */
+.cs-lab { display: grid; gap: 8px; padding: 12px 24px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line); font-size: var(--ah-size-meta); }
+.cs-lines { display: grid; gap: 2px; color: var(--ah-muted); }
+.cs-lines li[data-current] { color: var(--ah-ink); }
+.cs-lines b { margin-inline-end: 4px; font-weight: 600; }
+.cs-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cs-choice > span { min-width: 124px; color: var(--ah-ink-2); }
+.cs-choice button, .cs-fill { min-height: 28px; padding: 3px 10px; font: inherit; color: inherit; white-space: nowrap; cursor: pointer; background: var(--ah-bg); border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md); }
+.cs-choice button[aria-pressed="true"] { background: var(--ah-accent-soft); border-color: var(--ah-accent); }
+:is(.cs-choice button, .cs-fill, .cs-why):focus-visible { outline: 2px solid var(--ah-focus); outline-offset: 2px; }
+/* Dashed: the round's own control, not part of the design. */
+.cs-fill { border-style: dashed; justify-self: start; align-self: flex-start; font-size: var(--ah-size-meta); }
+
+/* ---------- The same settings at two widths ---------- */
+.cs-cols { display: grid; grid-template-columns: minmax(0, 760px) 358px; gap: 40px; align-items: start; padding: 20px 24px; }
+.cs-cols > section { container: settings-main / inline-size; min-width: 0; }
+.cs-cols h2 { font-size: 16px; font-weight: 600; }
+.cs-cols h2 small { margin-inline-start: 6px; font-weight: 400; color: var(--ah-muted); font-size: var(--ah-size-meta); }
+@media (max-width: 1210px) { .cs-cols { grid-template-columns: minmax(0, 760px); } }
+
+/* ---------- 2: the limit is the group's heading ---------- */
+.cs-group { display: grid; gap: var(--ah-s2); padding-top: var(--ah-s3); border-top: 1px solid var(--ah-line); }
+.cs-group:first-child { padding-top: 0; border-top: 0; }
+.cs-group h4 { margin: 0; font-size: var(--ah-size-ui); font-weight: 600; }
+.cs-group h4 + p { margin-top: calc(-1 * var(--ah-s1)); }
+
+/* ---------- 3: one frame holds the plan and its triangle ---------- */
+.cs-plan { display: inline-flex; align-items: stretch; border: 1px solid var(--ah-control-line); border-radius: var(--ah-r-md); background: var(--ah-control); }
+.cs-plan > .ah-button.s-ai-quick { --i-bg: transparent; --i-border: transparent; margin: -1px; padding-inline-end: 4px; }
+.cs-why { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; padding: 0; color: var(--ah-warn); background: none; border: 0; border-radius: var(--ah-r-md); cursor: help; }
+.cs-why svg { width: 16px; height: 16px; }
+.cs-tip { box-sizing: border-box; width: max-content; max-width: min(300px, calc(100vw - 32px)); padding: var(--ah-s2) var(--ah-s3); border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md); background: var(--ah-surface); color: var(--ah-ink); font: var(--ah-size-meta) / 1.4 var(--ah-font); z-index: 1000; }
+.cs-tip strong { display: block; font-weight: 600; }
+.cs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 800px) {
+  .cs-lab { padding: 10px 12px; }
+  .cs-lines li:not([data-current]) { display: none; }
+  /* One line per control: a phone scrolls the choices sideways. */
+  .cs-choice { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .cs-choice > span { min-width: 0; flex: none; }
+  .cs-choice button { flex: none; min-height: 34px; }
+  .cs-cols { padding: 14px 16px; }
+  .cs-phone { display: none; }
+  .cs-why { position: relative; min-width: 44px; }
+  .cs-why::after { content: ""; position: absolute; inset: -4px 0; }
+}
+.cs-phone .cs-why { min-width: 44px; }
