@@ -6,6 +6,7 @@ import {
   settingsIndexNames,
 } from "../text/settingsIndex";
 import { settingsSearchText } from "../text/settingsSearch";
+import type { ExperimentalFeatureId } from "./accountPreferences";
 
 /** One setting row as the search knows it: its name, the words a person
  * might type for it, and a short description. This is a list of the rows'
@@ -27,6 +28,8 @@ type RowEntry = {
   /** Why the row is not always on the page; absent means it always is once
    * its section has read its data. */
   readonly when?: string;
+  /** Unlike `when`, an off experiment hides the row from search too. */
+  readonly requiresExperiment?: ExperimentalFeatureId;
 };
 type SectionEntry = {
   readonly id: string;
@@ -794,6 +797,12 @@ export const settingsSections = [
         kw: ["sääntöteksti", "käyttöönotto", "site rules", "onboarding"],
         desc: "Avaa ylläpitäjälle yhteisen sääntötekstin editorin.",
       },
+      {
+        id: "site-api-keys",
+        label: "Palveluavaimet",
+        kw: ["api-avaimet", "service keys", "shared api"],
+        desc: "Näytä yhteisten API-avainten asetukset palvelimen ylläpitäjälle.",
+      },
     ],
   },
   {
@@ -839,6 +848,13 @@ export const settingsSections = [
         label: "Tekoäly palvelimella",
         kw: ["model world", "mallit", "sijainti", "china", "kiina"],
         desc: "Palvelimen sijainti ja käyttöönotossa tarjottavat mallit.",
+      },
+      {
+        id: "server-site-api-keys",
+        label: "Palveluavaimet",
+        kw: ["api-avaimet", "service keys", "shared api"],
+        desc: "Määritä yhteiset API-avaimet ja osoitteet, joissa niitä voi käyttää.",
+        requiresExperiment: "site-api-keys",
       },
     ],
   },
@@ -1171,20 +1187,20 @@ export type SettingsHit = {
 };
 
 /** Sections and rows whose name, synonyms or description hold every typed
- * word, best first. The ordinary Settings search is `personalOnly`: it
- * excludes server sections even for administrators, but includes their own
- * administrator-only preferences. */
+ * word, best first. Personal and server Settings each search their own area. */
 export function searchSettings(
   query: string,
   {
     admin,
-    personalOnly = false,
+    scope = "all",
     subscriptionUsage = false,
+    experiments,
     language = currentLanguage(),
   }: {
     admin: boolean;
-    personalOnly?: boolean;
+    scope?: "all" | "personal" | "server";
     subscriptionUsage?: boolean;
+    experiments?: Readonly<Record<string, true>>;
     language?: Language;
   },
 ): SettingsHit[] {
@@ -1194,7 +1210,8 @@ export function searchSettings(
   const where = settingsSearchText[language];
   for (const section of shownSettingsSections(language)) {
     if (section.id === "kaytto" && !subscriptionUsage) continue;
-    if (section.admin && (!admin || personalOnly)) continue;
+    if (section.admin ? !admin || scope === "personal" : scope === "server")
+      continue;
     const entries = [
       {
         kind: "section" as const,
@@ -1205,7 +1222,11 @@ export function searchSettings(
         row: undefined,
       },
       ...section.rows
-        .filter((row) => !row.admin || admin)
+        .filter(
+          (row) =>
+            (!row.admin || admin) &&
+            (!row.requiresExperiment || experiments?.[row.requiresExperiment]),
+        )
         .map((row) => ({
           kind: "row" as const,
           label: row.label,

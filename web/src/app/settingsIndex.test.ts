@@ -120,7 +120,7 @@ describe("settings search", () => {
     "indexes personal experiments in %s without exposing admin-only rows",
     (language, handoff) => {
       const hits = (query: string, admin: boolean) =>
-        searchSettings(query, { admin, personalOnly: true, language });
+        searchSettings(query, { admin, scope: "personal", language });
       expect(hits(handoff, false)).toContainEqual(
         expect.objectContaining({
           row: "conversation-handoff",
@@ -130,6 +130,47 @@ describe("settings search", () => {
       expect(hits("soniox", true).map((hit) => hit.row)).not.toContain(
         "site-speech-key",
       );
+    },
+  );
+
+  it.each([
+    ["fi", "Palveluavaimet"],
+    ["en-US", "Site API keys"],
+  ] as const)(
+    "keeps site API key search in the right area in %s",
+    (language, query) => {
+      const experiments = { "site-api-keys": true } as const;
+      const result = (
+        admin: boolean,
+        scope: "personal" | "server",
+        enabled: boolean,
+      ) =>
+        searchSettings(query, {
+          admin,
+          scope,
+          experiments: enabled ? experiments : undefined,
+          language,
+        });
+      expect(result(true, "server", false)).toEqual([]);
+      expect(result(false, "server", true)).toEqual([]);
+      expect(result(true, "server", true)).toEqual([
+        expect.objectContaining({
+          row: "server-site-api-keys",
+          section: "palvelin",
+          label: query,
+        }),
+      ]);
+      for (const admin of [true, false]) {
+        for (const enabled of [true, false]) {
+          expect(result(admin, "personal", enabled)).toEqual([
+            expect.objectContaining({
+              row: "site-api-keys",
+              section: "kokeelliset",
+              label: query,
+            }),
+          ]);
+        }
+      }
     },
   );
 

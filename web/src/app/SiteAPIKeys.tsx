@@ -192,6 +192,8 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
     <section
       className="s-stack"
       data-testid="site-api-keys"
+      data-settings-row="server-site-api-keys"
+      tabIndex={-1}
       aria-label={t.title}
     >
       <SectionSubhead

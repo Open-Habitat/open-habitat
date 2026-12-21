@@ -568,13 +568,13 @@ export function AccountSettings({
   const serverText = useText(serverSettingsText);
   const usageEnabled = useExperimentalFeature("subscription-usage");
   const usageText = useText(subscriptionUsageText);
-  const usagePreferences = useSessionPreferences();
+  const preferences = useSessionPreferences();
   const antigravityEnabled = useExperimentalFeature(
     "antigravity-conversations",
   );
-  const usagePreferenceReadFailed = usagePreferences.error === "read";
+  const usagePreferenceReadFailed = preferences.error === "read";
   const usageDisabled =
-    usagePreferences.loaded && !usagePreferenceReadFailed && !usageEnabled;
+    preferences.loaded && !usagePreferenceReadFailed && !usageEnabled;
   const allSettingsSections = shownSettingsSections(language);
   const settingsSections = allSettingsSections.filter(
     ({ id }) => usageEnabled || id !== "kaytto",
@@ -646,6 +646,10 @@ export function AccountSettings({
     return () => bundleChecks.removeEventListener("checked", next);
   }, []);
   const [admin, setAdmin] = useState<boolean | null>();
+  const sections = settingsSections.filter((entry) => !entry.admin);
+  const adminSections = settingsSections.filter((entry) => entry.admin);
+  const inServerArea =
+    detail && admin === true && adminSections.some(({ id }) => id === section);
   const [work, setWork] = useState(getWorkPreference);
   const heading = useRef<HTMLHeadingElement>(null);
   const navHeading = useRef<HTMLHeadingElement>(null);
@@ -656,14 +660,14 @@ export function AccountSettings({
   const [chosen, setSelected] = useState(0);
   const field = useRef<HTMLInputElement>(null);
   const searching = query.trim() !== "";
-  // Keskustelut lives only in the server area, which is still experimental;
-  // its route opens anyway, as the limit card's administrator link does.
   const findHits = (text: string) =>
     searchSettings(text, {
       admin: admin === true,
-      personalOnly: true,
+      scope: inServerArea ? "server" : "personal",
       subscriptionUsage: usageEnabled,
-    }).filter((hit) => hit.section !== "keskustelut");
+      experiments: preferences.experimental,
+      language,
+    });
   const hits = searching ? findHits(query) : [];
   // The list can shrink under the selection (the administrator check).
   const selected = Math.max(0, Math.min(chosen, hits.length - 1));
@@ -873,11 +877,6 @@ export function AccountSettings({
         delete el.dataset.hit;
     };
   }, [hitRows]);
-  const sections = settingsSections.filter((entry) => !("admin" in entry));
-  const adminSections = settingsSections.filter((entry) => "admin" in entry);
-  const adminLinks = adminSections;
-  const inServerArea =
-    detail && admin === true && adminSections.some(({ id }) => id === section);
   const sectionLabel = (id: string, label: string) =>
     inServerArea
       ? id === "palvelin"
@@ -888,11 +887,11 @@ export function AccountSettings({
       : label;
   const serverLinks = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (inServerArea)
+    if (inServerArea && !searching)
       serverLinks.current
         ?.querySelector<HTMLElement>(`[data-testid="settings-${section}"]`)
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [inServerArea, section]);
+  }, [inServerArea, section, searching]);
   const selectedSection = allSettingsSections.find(({ id }) => id === section);
   const title = selectedSection && sectionLabel(section, selectedSection.label);
   const nav = (items: typeof settingsSections) =>
@@ -977,7 +976,7 @@ export function AccountSettings({
             size="row"
             presentation="back"
             onPress={() => {
-              setQuery("");
+              changeQuery("");
               if (narrow()) toList();
               else openSection("tili");
             }}
@@ -989,52 +988,48 @@ export function AccountSettings({
         <h1 data-testid="settings-title" ref={navHeading} tabIndex={-1}>
           {inServerArea ? t.administration : t.settings}
         </h1>
-        {inServerArea ? (
-          <>
-            <p className="s-desc">
-              {release.name ? `${release.name} · ` : ""}
-              {serverText.affectsEveryone}
-            </p>
-            <div
-              ref={serverLinks}
-              className="s-server-links"
-              data-testid="server-section-links"
-            >
-              {nav(adminLinks)}
-            </div>
-          </>
+        {inServerArea && (
+          <p className="s-desc">
+            {release.name ? `${release.name} · ` : ""}
+            {serverText.affectsEveryone}
+          </p>
+        )}
+        <SettingsSearchField
+          inputRef={field}
+          query={query}
+          hits={hits}
+          selected={selected}
+          onQuery={changeQuery}
+          onKeyDown={searchKeys}
+        />
+        {searching ? (
+          <SettingsSearchResults
+            query={query}
+            hits={hits}
+            selected={selected}
+            onPick={choose}
+          />
+        ) : inServerArea ? (
+          <div
+            ref={serverLinks}
+            className="s-server-links"
+            data-testid="server-section-links"
+          >
+            {nav(adminSections)}
+          </div>
         ) : (
           <>
-            <SettingsSearchField
-              inputRef={field}
-              query={query}
-              hits={hits}
-              selected={selected}
-              onQuery={changeQuery}
-              onKeyDown={searchKeys}
-            />
-            {searching ? (
-              <SettingsSearchResults
-                query={query}
-                hits={hits}
-                selected={selected}
-                onPick={choose}
-              />
-            ) : (
+            {nav(sections)}
+            {admin && (
               <>
-                {nav(sections)}
-                {admin && (
-                  <>
-                    <span className="s-nav-h">{t.administration}</span>
-                    {nav(
-                      settingsSections
-                        .filter(({ id }) => id === "palvelin")
-                        .map((entry) => ({
-                          ...entry,
-                          label: t.administration,
-                        })),
-                    )}
-                  </>
+                <span className="s-nav-h">{t.administration}</span>
+                {nav(
+                  settingsSections
+                    .filter(({ id }) => id === "palvelin")
+                    .map((entry) => ({
+                      ...entry,
+                      label: t.administration,
+                    })),
                 )}
               </>
             )}

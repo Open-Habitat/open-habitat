@@ -65,8 +65,11 @@ test("@settings-search every index row is on its section's page and every page r
       await page.getByTestId("choice-custom").click();
     }
     const ids: string[] = section.rows.map((r) => r.id);
-    for (const r of section.rows)
-      if (!("when" in r)) await expect(row(page, r.id)).toBeAttached();
+    for (const r of section.rows) {
+      if ("requiresExperiment" in r)
+        await expect(row(page, r.id)).toHaveCount(0);
+      else if (!("when" in r)) await expect(row(page, r.id)).toBeAttached();
+    }
     const drawn = await page
       .locator(".s-main [data-settings-row]")
       .evaluateAll((rows) =>
@@ -204,6 +207,70 @@ for (const administrator of [true, false]) {
     await expect(row(page, "conversation-handoff")).toBeFocused();
   });
 }
+
+for (const width of [1440, 390]) {
+  test(`@settings-search finds the enabled site API key settings in the server area at ${width}px`, async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/settings/server");
+    await expect(page.getByTestId("server-name-input")).toBeVisible();
+    await field(page).fill("palveluavaimet");
+    await expect(page.getByTestId("settings-search-none")).toBeVisible();
+    await expect(row(page, "server-site-api-keys")).toHaveCount(0);
+
+    await page.goto("/settings");
+    await field(page).fill("palveluavaimet");
+    await expect(option(page, "row-site-api-keys")).toBeVisible();
+    await option(page, "row-site-api-keys").click();
+    await expect(page).toHaveURL("/settings/experimental#site-api-keys");
+    await expect(row(page, "site-api-keys")).toBeFocused();
+    const on = page
+      .getByTestId("experimental-site-api-keys-choice")
+      .getByTestId("segment-on");
+    await on.click();
+    await expect(on).toHaveAttribute("aria-pressed", "true");
+
+    await page.goto("/settings/server");
+    await expect(row(page, "server-site-api-keys")).toBeVisible();
+    await page.keyboard.press("/");
+    await expect(field(page)).toBeFocused();
+    await field(page).fill("site api keys");
+    await expect(option(page, "row-server-site-api-keys")).toBeVisible();
+    await expect(option(page, "row-site-api-keys")).toHaveCount(0);
+    await field(page).press("Enter");
+    await expect(page).toHaveURL("/settings/server#server-site-api-keys");
+    await expect(row(page, "server-site-api-keys")).toBeFocused();
+
+    if (width > 800) {
+      const a11y = await new AxeBuilder({ page })
+        .include('[data-testid="settings-navigation"]')
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      expect(a11y.violations).toEqual([]);
+    }
+  });
+}
+
+test("@settings-search enabling the site API keys experiment does not give a non-admin a server result", async ({
+  page,
+}) => {
+  await signIn(page, 1);
+  await page.goto("/settings/experimental");
+  const on = page
+    .getByTestId("experimental-site-api-keys-choice")
+    .getByTestId("segment-on");
+  await on.click();
+  await expect(on).toHaveAttribute("aria-pressed", "true");
+  await field(page).fill("palveluavaimet");
+  await expect(option(page, "row-site-api-keys")).toBeVisible();
+  await expect(option(page, "row-server-site-api-keys")).toHaveCount(0);
+
+  await page.goto("/settings/server#server-site-api-keys");
+  await expect(page.getByTestId("administration-denied")).toBeVisible();
+  await expect(row(page, "server-site-api-keys")).toHaveCount(0);
+});
 
 test("@settings-search Esc in the field clears then closes; a folded row lands on the row that holds it; no match says so", async ({
   page,
