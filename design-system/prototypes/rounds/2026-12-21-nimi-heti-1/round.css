@@ -1,0 +1,88 @@
+/* Review chrome. The production shell runs only inside the frames, so its
+   html/body lock does not reach this page. */
+html:not([data-embedded]), html:not([data-embedded]) body { margin: 0; height: auto; overflow: visible; background: var(--ah-bg); color: var(--ah-ink); }
+.im-review { padding-bottom: 96px; font: 13px/1.45 var(--ah-font, system-ui); }
+.im-bar { display: grid; gap: 6px; padding: 10px 16px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line); }
+.im-bar p, .im-lines { margin: 0; }
+.im-title strong { font-size: 15px; margin-right: 6px; }
+.im-title span, .im-try { color: var(--ah-ink-2); }
+.im-lines { padding: 0; list-style: none; display: grid; gap: 1px; color: var(--ah-muted); }
+.im-lines li[data-current] { color: var(--ah-ink); font-size: 14px; }
+.im-lines strong { margin-right: 4px; }
+.im-now { padding: 4px 8px; border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md); justify-self: start; }
+.im-controls { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.im-group { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.im-head { color: var(--ah-muted); margin-right: 2px; }
+.im-group button, .im-controls select { font: inherit; color: var(--ah-ink); background: var(--ah-surface); border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); padding: 2px 8px; cursor: pointer; }
+.im-group button[aria-pressed="true"] { border-color: var(--ah-accent-line); background: var(--ah-accent-soft); }
+.im-group button:focus-visible, .im-controls select:focus-visible { outline: var(--ah-focus-width) solid var(--ah-focus); outline-offset: var(--ah-focus-offset); }
+.proto-picker-item { white-space: nowrap; }
+.im-stage { display: flex; gap: 20px; padding: 12px 16px; align-items: flex-start; }
+.im-stage figure { margin: 0; display: grid; gap: 6px; }
+.im-stage figcaption { min-height: 1.45em; font-variant-numeric: tabular-nums; }
+.im-stage figcaption span { color: var(--ah-ink-2); margin-left: 6px; }
+.im-desk { flex: 1 1 auto; min-width: 0; }
+.im-phone { flex: none; width: 392px; }
+.im-stage iframe { box-sizing: border-box; width: 100%; height: 640px; border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md); background: var(--ah-bg); }
+.im-phone iframe { height: 700px; border-radius: 18px; }
+@media (max-width: 900px) {
+  .im-bar { padding: 8px 10px; }
+  .im-title span, .im-try, .im-lines li:not([data-current]) { display: none; }
+  .im-controls { gap: 6px 10px; }
+  .im-stage { padding: 8px 0; }
+  .im-phone { width: 100%; }
+  .im-phone figcaption { padding-inline: 10px; }
+  .im-phone iframe { border-inline: 0; border-radius: 0; }
+}
+
+/* ---------- Inside a frame ---------- */
+.im-app { height: 100%; }
+.im-rail { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.im-rail > .ah-rail { flex: 1; min-height: 0; }
+.im-drawer-notice { padding: 52px 8px 6px; background: var(--ah-rail); }
+
+/* Beside the name: the end of the rail row, where its time is, and after the
+   header's title. The row's own hover buttons move out of the way. */
+.im-beside { display: inline-flex; flex: none; align-items: center; gap: 2px; }
+.ah-now-row > .im-beside { padding-inline-end: 4px; }
+[data-im-beside] .ah-nav-time { display: none; }
+@media (hover: hover) {
+  .im-d2 [data-im-beside] .ah-nav-archive { inset-inline-end: 62px; }
+  .im-d3 [data-im-beside] .ah-nav-archive { inset-inline-end: 34px; }
+}
+.im-slow { display: inline-flex; padding: 4px; color: var(--ah-muted); }
+.im-slow svg, .im-mark svg { width: 15px; height: 15px; }
+.im-beside .im-mark { --i-fg: var(--ah-err); color: var(--ah-err); }
+
+/* 2 · Nimen alla */
+.ah-agent-item > .im-note { margin: 0 8px 4px 32px; }
+.im-header-under { flex: 1 0 100%; order: 1; min-width: 0; }
+.im-header-under:empty { display: none; }
+.im-d2 .ah-agent-topline:has(.im-header-under:not(:empty)) { flex-wrap: wrap; }
+.im-header-under .im-note { margin: 0; }
+.im-under { font-size: var(--ah-size-meta); line-height: 1.4; color: var(--ah-ink-2); }
+.im-under p { margin: 0; }
+.im-attempt { display: flex; gap: 5px; align-items: baseline; color: var(--ah-err); overflow-wrap: anywhere; }
+.im-attempt svg { flex: none; width: 13px; height: 13px; transform: translateY(2px); }
+.im-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.im-under[data-place="rail"] { display: grid; gap: 3px; padding: 2px 8px 8px 32px; }
+.im-under[data-place="header"] { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding-block: 2px 4px; }
+
+/* 3 · Nimessä */
+.im-d3 [data-im-state="pending"] :is(.ah-nav-label, h1) { color: var(--ah-muted); }
+.im-d3 [data-im-state="refused"] :is(.ah-nav-label, h1 .ah-title-rename) {
+  text-decoration: underline dashed var(--ah-err) 1px;
+  text-underline-offset: 4px;
+}
+.im-pop { z-index: 90; width: min(300px, calc(100vw - 24px)); border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-surface); color: var(--ah-ink); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.2); }
+.im-pop-body { display: grid; gap: 8px; padding: 12px; font: 13px/1.45 var(--ah-font, system-ui); outline: none; }
+.im-pop-body p { margin: 0; color: var(--ah-ink-2); }
+.im-pop-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+/* The phone's title block stacks its facts, so what stands beside the title
+   is placed at the end of its first line. */
+@media (max-width: 800px) {
+  .ah-title-row { position: relative; }
+  .ah-title-row > .im-beside { position: absolute; inset-block-start: -4px; inset-inline-end: 0; }
+  .im-d2 .ah-title-row:has(> .im-beside) h1 { padding-inline-end: 72px; }
+  .im-d3 .ah-title-row:has(> .im-beside) h1 { padding-inline-end: 40px; }
+}

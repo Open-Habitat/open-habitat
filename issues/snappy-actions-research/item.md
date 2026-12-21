@@ -27,7 +27,7 @@ Archive a conversation from its row on a pilot installation with several convers
 
 ## Resolution
 
-Research is in [research.md](research.md). Immediate archive has landed. Prototype immediate conversation rename next; the host workspace cursor race and client restore delay are separate follow-up candidates. See [result.md](result.md) for trial notes. Follow-up selection is pending.
+Research is in [research.md](research.md). Immediate archive has landed. Immediate conversation rename has a [prototype round](../../design-system/prototypes/rounds/2026-12-21-nimi-heti-1/NOTES.md) awaiting Jari's choice; the host workspace cursor race and client restore delay are separate follow-up candidates. See [result.md](result.md) for trial notes. Follow-up selection is pending.
 
 ## Decisions
 
