@@ -5,7 +5,6 @@ type: feature
 reporter: jari
 status: open
 priority: normal
-
 lane: line-comments-proto
 preparation: ready
 ---
@@ -25,3 +24,21 @@ This is discussion material from the comparison, not an agreed feature. The next
 ### 2026-12-21T20:38:52Z · @jari
 
 Jari 21.12.2026: prototype this. Round 1 scoped to the lines of a visible change (the turn's changes view).
+
+## Comments
+
+### 2026-12-21T20:54:04Z · @prototype-worker
+
+Prototype round 1: `design-system/prototypes/rounds/2026-12-21-rivikommentit-1` (`NOTES.md` has the trade-offs, recommendation and questions). Axis: where comments are collected before sending.
+
+1. Diffissä: written under the line; a send bar at the bottom of the Muutokset card.
+2. Kentässä: a pressed line becomes a numbered place in the message field; sent with the normal send button. **Recommended.**
+3. Katselmointi: the changes open beside the conversation with comments in the margin; full screen with one comment at a time on a phone.
+
+Shared by all three: the sent message lists the places by file; a line that changed before sending is marked with both versions and can be moved to the current line, but does not block sending; after sending, each place says whether its line changed.
+
+Questions for Jari: one line or a range of lines; may a stale comment be sent as it is; do unsent comments persist with the draft.
+
+Implementation needs line numbers, which the production diff does not show, and a composer that can send places without text.
+
+Build: `node design-system/prototypes/build-round.mjs rounds/2026-12-21-rivikommentit-1`, output in the untracked `design-system/prototypes/dist/2026-12-21-rivikommentit-1/offline.html`. Captures (7 states, 3 directions, light and dark, 1440 and 390 px) and a copy of the page: `/var/tmp/agent-keep/line-comments/`.

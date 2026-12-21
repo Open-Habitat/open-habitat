@@ -1,0 +1,808 @@
+/* The page is one window: lab bar, the conversation and a strip the picker
+   stands in, so it never covers the field or a send bar. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+}
+.lc-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 64px);
+}
+.lc-app :is(p, h3, h4, ol) {
+  margin: 0;
+}
+.lc-app :is(ol) {
+  padding: 0;
+  list-style: none;
+}
+
+/* Lab bar: not part of the design. */
+.lab {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: var(--ah-s2) var(--ah-s3);
+  background: var(--ah-surface-2);
+  border-bottom: 1px solid var(--ah-line);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.lab-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lab-sep {
+  width: var(--ah-s4);
+}
+.lab button {
+  flex: none;
+  min-height: 26px;
+  padding: 2px 10px;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-pill);
+  background: transparent;
+  color: var(--ah-ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+.lab button[aria-pressed="true"] {
+  border-color: var(--ah-accent-line);
+  background: var(--ah-accent-soft);
+  color: var(--ah-ink);
+}
+.lab-raw {
+  position: absolute;
+  z-index: 20;
+  top: 88px;
+  right: var(--ah-s3);
+  width: min(620px, calc(100% - 2 * var(--ah-s3)));
+  max-height: 60dvh;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--ah-s4);
+  overflow: auto;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+  box-shadow: var(--ah-shadow-float);
+  font: var(--ah-size-meta) / 1.5 var(--ah-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Window ---------- */
+.lc-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+}
+.lc-stage[data-pane] {
+  grid-template-columns: 232px minmax(0, 5fr) minmax(0, 9fr);
+}
+.lc-stage > .lc-frame {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.lc-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--ah-s4) var(--ah-s3);
+  background: var(--ah-rail);
+  border-right: 1px solid var(--ah-line);
+  font-size: var(--ah-size-ui);
+}
+.lc-rail > .lc-quiet {
+  margin-bottom: var(--ah-s3);
+}
+.lc-rail-row {
+  padding: 7px var(--ah-s2);
+  border: 1px solid transparent;
+  border-radius: var(--ah-r-nav);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lc-rail-row[data-on] {
+  background: var(--ah-current);
+  border-color: var(--ah-current-line);
+}
+.lc-quiet {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+
+/* ---------- Lines ---------- */
+/* clip, not hidden: the send bar sticks to the conversation's lower edge. */
+.lc-card.ah-turn-changes {
+  overflow: clip;
+}
+.lc-lines {
+  min-width: 0;
+  padding-block: 4px;
+  border: 1px solid var(--ah-line-soft);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-sunken);
+  font: var(--ah-size-code) / 1.55 var(--ah-mono);
+  font-variant-ligatures: none;
+  overflow: clip;
+}
+.lc-row {
+  position: relative;
+  display: flex;
+  min-height: 24px;
+  box-sizing: border-box;
+  align-items: flex-start;
+  padding-block: 1px;
+  padding-right: 10px;
+  cursor: pointer;
+}
+.lc-code {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lc-row:hover::after,
+.lc-row[data-active]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ah-hover);
+  pointer-events: none;
+}
+.lc-row[data-commented],
+.lc-row[data-active] {
+  box-shadow: inset 3px 0 0 var(--ah-accent);
+}
+.lc-row[data-state="changed"],
+.lc-row[data-state="gone"] {
+  box-shadow: inset 3px 0 0 var(--ah-warn);
+}
+.lc-row[data-flash]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--ah-accent) 22%, transparent);
+  pointer-events: none;
+}
+.lc-num {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 40px;
+  height: 22px;
+  padding: 0 6px 0 0;
+  border: 0;
+  background: none;
+  color: var(--ah-muted);
+  font: var(--ah-size-meta) / 1 var(--ah-mono);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.lc-num svg {
+  display: none;
+  width: 15px;
+  height: 15px;
+  color: var(--ah-accent);
+}
+.lc-num:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .lc-row:hover .lc-num:not(:has(.lc-n)) .lc-no {
+    display: none;
+  }
+  .lc-row:hover .lc-num svg {
+    display: block;
+  }
+}
+.lc-n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-accent);
+  color: var(--ah-on-accent);
+  font: 600 11px / 1 var(--ah-font);
+  font-variant-numeric: tabular-nums;
+}
+.lc-gap {
+  padding-left: 46px;
+  color: var(--ah-muted);
+  user-select: none;
+}
+.lc-hint {
+  padding: var(--ah-s2) var(--ah-s3);
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.lc-badge {
+  padding: 0 7px;
+  border: 1px solid var(--ah-accent-line);
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-accent-soft);
+  color: var(--ah-ink);
+  font: var(--ah-size-meta) / 17px var(--ah-font);
+  white-space: nowrap;
+}
+
+/* ---------- One comment ---------- */
+.lc-under {
+  padding: 6px 10px 8px 40px;
+}
+.lc-comment,
+.lc-editor {
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--ah-accent-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: var(--ah-size-ui) / 1.45 var(--ah-font);
+}
+.lc-comment {
+  display: grid;
+  gap: 6px;
+  padding: 6px 6px 6px 10px;
+}
+.lc-comment:is([data-state="changed"], [data-state="gone"]) {
+  border-color: var(--ah-warn);
+}
+.lc-comment-main {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ah-s2);
+}
+.lc-comment-main > .lc-n {
+  margin-top: 3px;
+}
+.lc-comment-text {
+  flex: 1;
+  min-width: 0;
+  padding-block: 1px;
+  overflow-wrap: anywhere;
+}
+.lc-tools {
+  flex: none;
+  display: inline-flex;
+  margin-left: auto;
+}
+.lc-tools button {
+  --i-fg: var(--ah-muted);
+}
+.lc-editor {
+  display: grid;
+  gap: 6px;
+  padding: var(--ah-s2);
+}
+.lc-app textarea:not(.ah-cbox-field) {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  field-sizing: content;
+  max-height: 160px;
+  padding: 6px 8px;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-sm);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: var(--ah-size-ui) / 1.45 var(--ah-font);
+  resize: none;
+}
+.lc-app :is(textarea:not(.ah-cbox-field), .lc-bar input):focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: 1px;
+}
+.lc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.lc-where {
+  margin-right: auto;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.lc-link {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ah-accent-ink);
+  font: 500 var(--ah-size-meta) / 1.4 var(--ah-font);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+span.lc-link {
+  color: var(--ah-ink-2);
+  text-decoration: none;
+  cursor: default;
+}
+.lc-link:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- A line that changed ---------- */
+.lc-moved {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.lc-comment > .lc-moved {
+  padding-left: 26px;
+}
+.lc-stale {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: var(--ah-s2) 10px;
+  border-radius: var(--ah-r-sm);
+  background: var(--ah-warn-soft);
+  color: var(--ah-ink);
+  font-size: var(--ah-size-meta);
+  line-height: 1.45;
+}
+.lc-stale > p:first-child,
+.lc-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.lc-stale svg,
+.lc-warn svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--ah-warn);
+}
+.lc-warn {
+  color: var(--ah-ink);
+  white-space: nowrap;
+}
+.lc-mini {
+  display: grid;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--ah-r-sm);
+  background: var(--ah-surface);
+}
+.lc-mini code {
+  display: flex;
+  gap: 6px;
+  padding: 2px 6px;
+  font: var(--ah-size-meta) / 1.5 var(--ah-mono);
+  overflow-wrap: anywhere;
+}
+.lc-mini [data-k="-"] {
+  background: var(--ah-err-soft);
+}
+.lc-mini [data-k="+"] {
+  background: var(--ah-ok-soft);
+}
+
+/* ---------- Send bar ---------- */
+.lc-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: var(--ah-s2) var(--ah-s3) var(--ah-s3);
+  border-top: 1px solid var(--ah-line);
+  background: var(--ah-surface);
+  font-size: var(--ah-size-ui);
+}
+/* The stream's own bottom padding would show lines below the stuck bar. */
+.lc-card .lc-bar {
+  bottom: calc(-1 * var(--ah-s3));
+}
+.lc-bar-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--ah-s3);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.lc-bar-sum strong {
+  color: var(--ah-ink);
+  font-size: var(--ah-size-ui);
+}
+.lc-bar-go {
+  display: flex;
+  gap: var(--ah-s2);
+}
+.lc-bar-go input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: var(--ah-size-ui) var(--ah-font);
+}
+.lc-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+
+/* ---------- The sent message ---------- */
+.lc-sent {
+  display: grid;
+  gap: var(--ah-s3);
+  margin-bottom: var(--ah-s3);
+  padding: var(--ah-s2) var(--ah-s3) var(--ah-s3);
+  border: 1px solid var(--ah-line-soft);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-sunken);
+}
+.lc-sent-message {
+  scroll-margin-top: var(--ah-s3);
+}
+.lc-sent-message[data-bare] .lc-sent {
+  margin-bottom: 0;
+}
+.lc-sent-message[data-bare] [data-testid="user-content"] {
+  display: none;
+}
+.lc-sent h4 {
+  display: flex;
+  font-size: var(--ah-size-meta);
+  font-weight: 400;
+}
+.lc-sent ol {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+}
+.lc-sent li {
+  min-width: 0;
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--ah-line-strong);
+}
+.lc-sent-line {
+  display: flex;
+  gap: var(--ah-s2);
+  width: 100%;
+  min-height: 24px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ah-ink-2);
+  font: var(--ah-size-meta) / 1.5 var(--ah-mono);
+  text-align: left;
+  cursor: pointer;
+}
+.lc-sent-line:hover code {
+  text-decoration: underline;
+}
+.lc-sent-line:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+}
+.lc-sent-line code {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  background: none;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lc-sent-no {
+  flex: none;
+  color: var(--ah-muted);
+}
+.lc-sent-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.lc-sent-note[data-done] {
+  color: var(--ah-ink-2);
+}
+.lc-sent-note svg {
+  width: 14px;
+  height: 14px;
+  color: var(--ah-ok);
+}
+.lc-sent-note code {
+  font: var(--ah-size-meta) / 1.5 var(--ah-mono);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Direction 2: places in the field ---------- */
+.lc-places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  max-height: min(300px, 38dvh);
+  overflow-y: auto;
+  padding: var(--ah-s2) var(--ah-s2) 6px;
+  border-bottom: 1px solid var(--ah-line-soft);
+}
+.lc-places-head {
+  position: sticky;
+  top: calc(-1 * var(--ah-s2));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 0 6px;
+  background: var(--ah-surface);
+  font-size: var(--ah-size-meta);
+}
+.lc-places-head > svg {
+  width: 14px;
+  height: 14px;
+}
+.lc-places-head > button:last-child {
+  margin-left: auto;
+}
+.lc-places ol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lc-places li {
+  border-radius: var(--ah-r-md);
+}
+.lc-places li[data-on] {
+  background: var(--ah-sunken);
+}
+.lc-place {
+  display: flex;
+  align-items: center;
+}
+.lc-place > button:last-child {
+  --i-fg: var(--ah-muted);
+}
+.lc-place-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  min-height: 30px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: var(--ah-ink);
+  font: var(--ah-size-ui) / 1.4 var(--ah-font);
+  text-align: left;
+  cursor: pointer;
+}
+.lc-place-open:hover {
+  background: var(--ah-hover);
+}
+.lc-place-open:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: -2px;
+}
+.lc-place-name {
+  flex: none;
+  color: var(--ah-ink-2);
+  font: var(--ah-size-meta) / 1.4 var(--ah-mono);
+}
+.lc-place-open .lc-warn {
+  flex: none;
+  font-size: var(--ah-size-meta);
+}
+.lc-place-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lc-place-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 0 var(--ah-s2) var(--ah-s2) 32px;
+}
+.lc-place-code {
+  overflow: hidden;
+  color: var(--ah-ink-2);
+  font: var(--ah-size-meta) / 1.5 var(--ah-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-blank] .ah-cbox {
+  isolation: isolate;
+}
+[data-blank] .ah-cbox-field {
+  background: none;
+}
+/* The blank draft's placeholder (see round.tsx). */
+[data-blank] .ah-cbox::after {
+  content: "Yhteinen viesti (valinnainen)";
+  position: absolute;
+  z-index: -1;
+  left: 15px;
+  bottom: 52px;
+  color: var(--ah-muted);
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+/* ---------- Direction 3: review ---------- */
+.lc-review-button b {
+  min-width: 18px;
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-accent);
+  color: var(--ah-on-accent);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.lc-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--ah-line);
+  background: var(--ah-bg);
+}
+.lc-pane-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s3);
+  min-height: 44px;
+  padding: 4px var(--ah-s3) 4px var(--ah-s4);
+  border-bottom: 1px solid var(--ah-line);
+  background: var(--ah-surface);
+}
+.lc-pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--ah-s4) var(--ah-s4);
+}
+.lc-pane-body h3 {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s2);
+  padding-block: var(--ah-s3) var(--ah-s2);
+  background: var(--ah-bg);
+  font-weight: 400;
+}
+.lc-margin {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: var(--ah-s3);
+  align-items: start;
+}
+.lc-margin-card {
+  position: absolute;
+  right: 0;
+  width: 270px;
+}
+.lc-pane-foot {
+  flex: none;
+  background: var(--ah-surface);
+}
+.lc-pane-foot .lc-bar {
+  position: static;
+}
+.lc-tray {
+  display: grid;
+  gap: 4px;
+  padding: var(--ah-s2) var(--ah-s3);
+  border-top: 1px solid var(--ah-line);
+}
+.lc-tray-nav {
+  display: flex;
+  align-items: center;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.lc-tray-nav span:first-child {
+  flex: 1;
+}
+
+@media (pointer: coarse) {
+  .lc-app :is(textarea:not(.ah-cbox-field), .lc-bar input) {
+    font-size: 16px;
+  }
+}
+@media (max-width: 800px) {
+  .lab {
+    padding: 6px var(--ah-s2);
+  }
+  .lab-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .lab-raw {
+    top: 104px;
+  }
+  .lc-stage,
+  .lc-stage[data-pane] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lc-rail,
+  .lc-stage[data-pane] > .lc-frame {
+    display: none;
+  }
+  /* A finger's row: the lines are taller, and pressing the next line moves
+     the unsaved words there. */
+  .lc-row {
+    min-height: 32px;
+    padding-block: 5px;
+  }
+  .lc-num {
+    width: 32px;
+  }
+  .lc-under {
+    padding: 6px;
+  }
+  /* The button takes its own line: the shared message stays readable. */
+  .lc-bar-go {
+    flex-wrap: wrap;
+  }
+  .lc-bar-go input {
+    flex: 1 1 100%;
+    min-height: 40px;
+  }
+  .lc-bar-go button {
+    flex: 1;
+  }
+  .lc-gap {
+    padding-left: 38px;
+  }
+  .lc-pane {
+    border-left: 0;
+  }
+  .lc-pane-body {
+    padding-inline: var(--ah-s2);
+  }
+  .lc-review-button span {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    clip-path: none !important;
+  }
+  .lc-place-open {
+    min-height: 40px;
+  }
+  .lc-place-open[aria-expanded="false"]:has(.lc-warn) .lc-place-text {
+    display: none;
+  }
+}
