@@ -17,6 +17,8 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- Added synthetic tests for the protected Microsoft library reader. The reader is not enabled; existing Microsoft account levels are unchanged.
+
 ### Changed
 
 - Published site guidance now reaches new terminal Pi sessions and Taskfleet Pi workers that use Habitat’s shipped Pi launcher, before personal and workspace instructions.

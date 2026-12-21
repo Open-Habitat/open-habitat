@@ -2,14 +2,14 @@
 created: 2026-12-16
 updated: 2026-12-21
 type: feature
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9zn5sfnv44088mpb1bvt1df/implementation:m365-agent-permissions
 originating_run: 01m9zn5sfnv44088mpb1bvt1df
 originating_run_kind: technical-decision
 lane: m365-tenants
-preparation: ready
+preparation: pending
 ---
 
 # Enforce personal Microsoft permissions outside the agent account before consolidating Entra apps
@@ -18,7 +18,7 @@ preparation: ready
 
 A person needs to allow file writes without allowing mail or Teams sends. Four fixed levels cannot express all combinations. A single broad delegated grant with only tool filtering would let programs under the agent UID use the login outside those choices.
 
-[ADR 0049](../../docs/decisions/adr-0049-microsoft-agent-permissions.md) is proposed. Wait for maintainer approval before implementation. Reconcile the earlier four-app assumption in `m365-person-restricts-agent` and the same-UID adapter in `m365-pin-folder-sync` at that point. Keep Merkit and Nipuittain.
+[ADR 0049](../../docs/decisions/adr-0049-microsoft-agent-permissions.md) is accepted on the condition that agents cannot see the Microsoft credentials. Keep Merkit and Nipuittain. The [first test result](result.md) records what can be tested now, the trusted Settings decision needed before activation, and the real-tenant trial.
 
 ## First usable result
 
