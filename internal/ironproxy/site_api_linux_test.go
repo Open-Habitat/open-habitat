@@ -1,0 +1,126 @@
+//go:build linux
+
+package ironproxy
+
+import (
+	"context"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+)
+
+func demoSiteAPIDraft() SiteAPIDraft {
+	return SiteAPIDraft{SiteAPI: SiteAPI{Name: "Demo", Purpose: "Generate examples", Header: "X-Api-Key", Hosts: []string{"api.openai.com", "api.anthropic.com"}, TestPath: "/check"}, Secret: "SYNTHETIC-DEMO-KEY-012345"}
+}
+
+func TestSiteAPIRejectsNonliteralRoutes(t *testing.T) {
+	for _, v := range []string{"*.example.com", "example.com:443", "example.com.", "https://example.com", "user@example.com", "127.0.0.1", "[::1]", "api.example.com/path", ""} {
+		d := demoSiteAPIDraft()
+		d.Hosts = []string{v}
+		if d.Validate() == nil {
+			t.Errorf("accepted nonliteral host %q", v)
+		}
+	}
+	for _, v := range []string{"Host", "Connection", "Content-Length", "Proxy-Authorization", "/x-.*/", "X-Api-Key:\n", ""} {
+		d := demoSiteAPIDraft()
+		d.Header = v
+		if d.Validate() == nil {
+			t.Errorf("accepted unsafe header %q", v)
+		}
+	}
+	for _, v := range []string{"//other.example", "https://other.example/x", "/x?query", "/x#fragment", "/../x", "/%2fother"} {
+		d := demoSiteAPIDraft()
+		d.TestPath = v
+		if d.Validate() == nil {
+			t.Errorf("accepted unsafe test path %q", v)
+		}
+	}
+}
+
+func TestRealIronSiteAPIExactHostAndPerson(t *testing.T) {
+	n := newInternet(t)
+	dir, store, run, logs := startIronLogs(t, n)
+	ctx := context.Background()
+	draft := demoSiteAPIDraft()
+	saved, err := store.SaveSiteAPI(ctx, draft)
+	must(t, err)
+	alice, err := store.SiteAPIsFor(ctx, subjAlice)
+	must(t, err)
+	bob, err := store.SiteAPIsFor(ctx, subjBob)
+	must(t, err)
+	if len(alice) != 1 || len(bob) != 1 || alice[0].Placeholder == bob[0].Placeholder {
+		t.Fatal("people do not have distinct placeholders")
+	}
+	dialed := map[string]bool{}
+	check := func(host, header, token, want string) {
+		t.Helper()
+		request(t, run, "https://"+host+"/check", header, token)
+		got, dials := n.take(), n.takeDialed()
+		for _, d := range dials {
+			if stripPort(d) != host {
+				t.Fatalf("request for %s dialled %s", host, d)
+			}
+			dialed[host] = true
+		}
+		// Iron may keep the upstream connection for a later request.
+		if len(got) != 1 || stripPort(got[0].host) != host || !dialed[host] {
+			t.Fatalf("unexpected upstream or dial: %s (%v)", host, dials)
+		}
+		wire := got[0].apiKey
+		if strings.EqualFold(header, "Authorization") {
+			wire = got[0].authorization
+		}
+		if wire != want {
+			t.Fatalf("wrong header at %s", host)
+		}
+		if host == "other.example" && got[0].server != "second" {
+			t.Fatalf("wrong server for %s", host)
+		}
+	}
+	for _, host := range draft.Hosts {
+		check(host, draft.Header, alice[0].Placeholder, draft.Secret)
+	}
+	check(draft.Hosts[0], draft.Header, bob[0].Placeholder, draft.Secret)
+	check("other.example", draft.Header, alice[0].Placeholder, alice[0].Placeholder)
+	check(draft.Hosts[0], "Authorization", "Bearer "+alice[0].Placeholder, "Bearer "+alice[0].Placeholder)
+	tunnel := ironTunnel(t, run)
+	for _, v := range []struct{ connect, sni, host string }{{draft.Hosts[0], draft.Hosts[0], "other.example"}, {"other.example", draft.Hosts[0], draft.Hosts[0]}} {
+		status, err := tunnel.h1(v.connect, v.sni, "/check", v.host, draft.Header, alice[0].Placeholder)
+		must(t, err)
+		if status != http.StatusBadRequest || len(n.take()) != 0 || len(n.takeDialed()) != 0 {
+			t.Fatal("authority mismatch reached upstream")
+		}
+	}
+	// An allowed name on another port is not the HTTPS origin that passed
+	// the administrator's test. A consistent request there keeps its token.
+	status, err := tunnel.h1(draft.Hosts[0]+":8443", draft.Hosts[0], "/check", draft.Hosts[0]+":8443", draft.Header, alice[0].Placeholder)
+	must(t, err)
+	got, dials := n.take(), n.takeDialed()
+	if status != 200 || len(got) != 1 || got[0].apiKey != alice[0].Placeholder || len(dials) != 1 || dials[0] != draft.Hosts[0]+":8443" {
+		t.Fatal("an untested HTTPS port did not preserve the placeholder")
+	}
+	// Editing the host and header cannot change the credential a stale route
+	// would read: the old revision has no slot in the new catalog.
+	draft.ID, draft.Revision = saved.ID, saved.Revision
+	draft.Hosts, draft.Header, draft.Prefix, draft.Secret = []string{"other.example"}, "Authorization", "Bearer", "SYNTHETIC-ROTATED-KEY"
+	saved, err = store.SaveSiteAPI(ctx, draft)
+	must(t, err)
+	check("api.openai.com", "X-Api-Key", alice[0].Placeholder, alice[0].Placeholder)
+	check("other.example", "Authorization", "Bearer "+alice[0].Placeholder, "Bearer "+draft.Secret)
+	must(t, store.Suspend(ctx, subjAlice))
+	if _, err := store.SiteAPIsFor(ctx, subjAlice); err == nil {
+		t.Fatal("suspension exposed discovery")
+	}
+	check("other.example", "Authorization", "Bearer "+alice[0].Placeholder, "Bearer "+alice[0].Placeholder)
+	check("other.example", "Authorization", "Bearer "+bob[0].Placeholder, "Bearer "+draft.Secret)
+	must(t, store.DeleteSiteAPI(ctx, saved.ID, saved.Revision))
+	check("other.example", "Authorization", "Bearer "+bob[0].Placeholder, "Bearer "+bob[0].Placeholder)
+	config, err := os.ReadFile(dir.config())
+	must(t, err)
+	for _, secret := range []string{demoSiteAPIDraft().Secret, draft.Secret} {
+		if strings.Contains(string(config), secret) || strings.Contains(logs(), secret) {
+			t.Fatal("credential in rendered config or logs")
+		}
+	}
+}

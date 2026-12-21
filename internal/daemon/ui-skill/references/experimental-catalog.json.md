@@ -13,10 +13,19 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "subscription-usage", "landed": true },
     { "id": "internal-sharing", "landed": true },
     { "id": "antigravity-conversations", "landed": true },
-    { "id": "site-text", "landed": true }
+    { "id": "site-text", "landed": true },
+    { "id": "site-api-keys", "landed": true }
   ],
   "fi": {
     "features": {
+      "site-api-keys": {
+        "name": "Palveluavaimet",
+        "desc": "Jaa palvelimen agenteille pääsy yhteisiin rajapintoihin näyttämättä niille avainta.",
+        "where": "Asetukset › Palvelin.",
+        "shows": "Avaimet ja niiden sallitut osoitteet. Testaa yhteys ennen tallennusta.",
+        "needs": "Ylläpitäjän oikeudet. Kokeilun sammuttaminen piilottaa asetukset, mutta ei poista tallennettuja avaimia käytöstä.",
+        "caption": "Palveluavaimet"
+      },
       "site-text": {
         "name": "Palvelimen säännöt",
         "desc": "Kirjoita yhteinen teksti palvelimen ihmisille ja agenttien ohjeisiin.",
@@ -115,6 +124,14 @@ Generated from internal/experimental/catalog.json; do not edit.
   },
   "en": {
     "features": {
+      "site-api-keys": {
+        "name": "Site API keys",
+        "desc": "Give the site's agents access to shared APIs without showing them the keys.",
+        "where": "Settings › Server.",
+        "shows": "Keys and their allowed hosts. Test the connection before saving.",
+        "needs": "Administrator rights. Turning off the experiment hides the settings, but saved keys still work.",
+        "caption": "Site API keys"
+      },
       "site-text": {
         "name": "Site rules",
         "desc": "Write one text for everyone on the site and for the agents’ instructions.",

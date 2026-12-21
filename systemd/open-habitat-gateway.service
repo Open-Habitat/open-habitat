@@ -17,7 +17,7 @@ PrivateDevices=yes
 UMask=0077
 StateDirectory=open-habitat-gateway
 StateDirectoryMode=0700
-RuntimeDirectory=open-habitat-multiplayer
+RuntimeDirectory=open-habitat-multiplayer open-habitat-site-services
 RuntimeDirectoryMode=0755
 # Files keys in iron's own state directory through iron's group.
 SupplementaryGroups=open-habitat-iron

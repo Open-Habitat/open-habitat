@@ -172,7 +172,12 @@ The packages divide the work as follows.
   copy outlives removal of the site record; an iron token is a revocable
   route. Never switch from a token to the literal key because iron is down.
   Keep relay-only keys separate from native copy tracking; routing and key
-  substitution belong to iron, not to the gateway's HTTP routes.
+  substitution belong to iron, not to the gateway's HTTP routes. For custom
+  site API keys, the administrator's test reaches only the specified public
+  HTTPS origin with no redirects; its reply cannot carry upstream content.
+  Never use a saved key to widen its destination or change its header. The
+  discovery socket is local-only, rechecks the kernel peer's broker binding,
+  and returns only safe metadata and that person's service placeholders.
 - `ironproxy/`: the installation's one iron-proxy (ADR 0044), run by
   `open-habitat-iron.service` as its own account (`open-habitat-iron`) in its
   own state directory, which the gateway reaches only as a member of iron's

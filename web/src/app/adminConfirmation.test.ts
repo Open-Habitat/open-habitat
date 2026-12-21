@@ -192,6 +192,27 @@ describe("a GitHub confirmation's return", () => {
     expect(takeConfirmationReturn("wid_bob")?.write).toBeUndefined();
   });
 
+  it.each(["test", "save"])(
+    "does not remember a site key %s body",
+    (action) => {
+      const purpose = `/api/v1/server/site-api-keys/${action}`;
+      window.history.replaceState(null, "", "/settings/server");
+      const body = JSON.stringify({ draft: { secret: "SYNTHETIC-DEMO-KEY" } });
+      rememberForReturn(write(purpose, body), "wid_alice");
+      expect(JSON.stringify(sessionStorage)).not.toContain(
+        "SYNTHETIC-DEMO-KEY",
+      );
+      window.history.replaceState(
+        null,
+        "",
+        "/settings/server?confirmation=confirmed",
+      );
+      const back = takeConfirmationReturn("wid_alice");
+      expect(back?.write?.purpose).toBe(purpose);
+      expect(back?.write?.body).toBeUndefined();
+    },
+  );
+
   it("passes on only a GitHub login as the other account", () => {
     window.history.replaceState(
       null,

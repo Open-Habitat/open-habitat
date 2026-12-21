@@ -105,6 +105,8 @@ const secretPurposes = [
   "/api/v1/server/onboarding/ai-key/set",
   "/api/v1/server/speech-key/set",
   "/api/v1/server/search-key/set",
+  "/api/v1/server/site-api-keys/test",
+  "/api/v1/server/site-api-keys/save",
   "/api/v1/server/integrations/set",
 ];
 /** How long a remembered write is offered after the person left for

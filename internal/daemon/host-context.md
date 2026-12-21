@@ -29,6 +29,27 @@ account's public SSH and age keys), `/settings/machines` (the person's own
 computers) and `/settings/account`. Signing in to GitHub again is
 `<origin>/auth/github/start`. Without an origin, describe where to go.
 
+## Site API services
+
+If the site administrator has set up shared API services, discover yours with:
+
+```sh
+curl --fail --silent --show-error --max-time 15 \
+  --unix-socket /run/open-habitat-site-services/discovery.sock \
+  http://localhost/v1/site-api-keys
+```
+
+Each entry names the service, what it is used for, its exact HTTPS hosts,
+credential header, optional prefix (such as `Bearer`), and your placeholder.
+Use that placeholder where the SDK expects the API key. For a manually built
+header, put one space after a nonempty prefix. Route only the call to that API
+through `http://$(tr -d '\n' </run/open-habitat-iron/proxy)`, and trust
+`/run/open-habitat-iron/ca.crt` for that call. For an SDK that reads
+`HTTPS_PROXY`, set it for that command only; set its CA option as needed.
+Never disable certificate verification or install the iron CA system-wide.
+Do not share the placeholder or include it in a reply. Iron substitutes it for
+an API key only for the configured header and hosts over TLS.
+
 ## Workspaces
 
 A workspace is a directory under `~/src`, not an entry in a project database.

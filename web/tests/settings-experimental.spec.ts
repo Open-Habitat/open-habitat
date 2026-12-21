@@ -16,6 +16,7 @@ const features = [
   "internal-sharing",
   "antigravity-conversations",
   "site-text",
+  "site-api-keys",
 ];
 const retired = [
   "iprally-connect",

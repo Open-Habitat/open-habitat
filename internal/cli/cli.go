@@ -383,6 +383,16 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 			go serveRevocations(controlCtx, control, a)
 			go a.CheckStoredSiteKey(controlCtx)
 			go a.RunAdmissionRechecks(controlCtx, func() bool { return entryGateOpen(cfg.EntryGate, 0) })
+			if ln, err := listenSiteAPIs(); err == nil {
+				defer ln.Close()
+				go func() {
+					if siteAPIServer(controlCtx, a, cfg.EntryGate).Serve(ln) != nil && controlCtx.Err() == nil {
+						diagnostic.New(stderr, role).Info("site_api_discovery", "outcome", "unavailable")
+					}
+				}()
+			} else {
+				diagnostic.New(stderr, role).Info("site_api_discovery", "outcome", "unavailable")
+			}
 			if cfg.Multiplayer != nil {
 				ln, err := listenMultiplayer()
 				if err != nil {

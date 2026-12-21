@@ -1,0 +1,10 @@
+.oh-site-api-fields {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+[data-testid="site-api-keys"] .ah-dialog-actions {
+  flex-wrap: wrap;
+}

@@ -331,6 +331,7 @@ type Auth struct {
 	version                    string
 	commit                     string
 	serverReleases             *serverrelease.Cache
+	siteAPIProbe               func(context.Context, *url.URL, string, string) error // synthetic HTTPS probe seam
 	cfg                        OAuthConfig
 	idleDays                   int
 	absoluteTTL                time.Duration

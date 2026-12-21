@@ -122,6 +122,31 @@ const fi = {
     page: "Asetussivu",
   },
   cards: {
+    SA01: {
+      name: "Palveluavaimet",
+      lead: "Anna agenteille pääsy yhteisiin palveluihin näyttämättä niille avaimia.",
+      know: "Kokeilun sammuttaminen piilottaa asetukset. Tallennetut avaimet pysyvät käytössä.",
+    },
+    SA02: {
+      name: "Palveluavaimen tiedot",
+      lead: "Avaa lomakkeen, jossa voit lisätä avaimen tai muuttaa sen tietoja.",
+      know: "Tallennettua avainta ei näytetä. Syötä avain, jos lisäät osoitteen tai muutat otsaketta.",
+    },
+    SA03: {
+      name: "Lähetä testipyyntö",
+      lead: "Kokeilee avainta ensimmäisessä sallitussa osoitteessa.",
+      know: "Testi ei tallenna asetuksia. Jos muutat kenttiä, lähetä uusi testi.",
+    },
+    SA04: {
+      name: "Tallenna avain",
+      lead: "Ottaa testatun avaimen käyttöön sallituissa osoitteissa.",
+      grey: "Tallennus avautuu, kun testipyyntö onnistuu näillä asetuksilla.",
+    },
+    SA05: {
+      name: "Poista avain",
+      lead: "Katkaisee agenttien pääsyn palveluun tällä avaimella.",
+      know: "Poistoa ei voi perua. Voit lisätä avaimen myöhemmin uudelleen.",
+    },
     ST01: {
       name: "Palvelimen säännöt",
       lead: "Avaa yhteisen sääntötekstin asetukset.",
@@ -3102,6 +3127,31 @@ export const explainModeText = catalog(
       page: "Settings page",
     },
     cards: {
+      SA01: {
+        name: "Site API keys",
+        lead: "Give agents access to shared services without showing them the keys.",
+        know: "Turning off the experiment hides the settings. Saved keys still work.",
+      },
+      SA02: {
+        name: "Site API key details",
+        lead: "Opens the form to add a key or change its settings.",
+        know: "The saved key isn't shown. Enter it if you add a host or change the header.",
+      },
+      SA03: {
+        name: "Send test request",
+        lead: "Tries the key on the first allowed host.",
+        know: "Testing doesn't save the settings. If you change a field, run the test again.",
+      },
+      SA04: {
+        name: "Save key",
+        lead: "Makes the tested key available on its allowed hosts.",
+        grey: "You can save after a test succeeds with these settings.",
+      },
+      SA05: {
+        name: "Remove key",
+        lead: "Stops agents from using this key to access the service.",
+        know: "You can't undo removal. You can add the key again later.",
+      },
       ST01: {
         name: "Site rules",
         lead: "Opens the shared rules settings.",

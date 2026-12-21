@@ -5,8 +5,44 @@ import (
 	"errors"
 	"github.com/open-habitat/open-habitat/internal/ironproxy"
 	"github.com/open-habitat/open-habitat/internal/slackgrant"
+	"net/url"
 	"sync"
 )
+
+func (a *Manager) SiteAPIs() ([]ironproxy.SiteAPI, error) {
+	if a.iron == nil {
+		return nil, ironproxy.ErrSiteAPIUnavailable
+	}
+	return a.iron.SiteAPIs()
+}
+
+func (a *Manager) SiteAPIProbe(d ironproxy.SiteAPIDraft, probe func(*url.URL, string, string) error) error {
+	if !a.IronReady() {
+		return ironproxy.ErrSiteAPIUnavailable
+	}
+	return a.iron.SiteAPIProbe(d, probe)
+}
+
+func (a *Manager) SaveSiteAPI(ctx context.Context, d ironproxy.SiteAPIDraft) (ironproxy.SiteAPI, error) {
+	if a.iron == nil {
+		return ironproxy.SiteAPI{}, ironproxy.ErrSiteAPIUnavailable
+	}
+	return a.iron.SaveSiteAPI(ctx, d)
+}
+
+func (a *Manager) DeleteSiteAPI(ctx context.Context, id, revision string) error {
+	if a.iron == nil {
+		return ironproxy.ErrSiteAPIUnavailable
+	}
+	return a.iron.DeleteSiteAPI(ctx, id, revision)
+}
+
+func (a *Manager) SiteAPIsFor(ctx context.Context, subject string) ([]ironproxy.SiteAPIForAgent, error) {
+	if a.iron == nil {
+		return []ironproxy.SiteAPIForAgent{}, nil
+	}
+	return a.iron.SiteAPIsFor(ctx, subject)
+}
 
 // IronReady reports whether an iron-proxy is running for this installation.
 func (a *Manager) IronReady() bool { return a.iron != nil && a.iron.Ready() }

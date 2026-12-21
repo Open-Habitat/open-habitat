@@ -9,11 +9,13 @@ import {
 } from "../components/ServerSection";
 import { type LanguageChoice, textNow, useText } from "../i18n";
 import { serverAdministrationText } from "../text/serverAdministration";
+import { useExperimentalFeature } from "./accountPreferences";
 import { ServerAccessSettings } from "./ServerAccessSettings";
 import { ServerAISettingsCard } from "./ServerAISettings";
 import { ServerReleaseRow } from "./ServerReleaseNotice";
 import { ServerStorage } from "./ServerStorage";
 import { ServerVersionRow } from "./ServerVersion";
+import { SiteAPIKeys } from "./SiteAPIKeys";
 import {
   type Administration,
   administration,
@@ -63,6 +65,7 @@ function GeneralSettings({
   const [error, setError] = useState("");
   const [languageSaving, setLanguageSaving] = useState(false);
   const [languageError, setLanguageError] = useState(false);
+  const serviceKeys = useExperimentalFeature("site-api-keys");
   const t = useText(serverAdministrationText);
   const reload = useCallback(async (signal?: AbortSignal) => {
     setData(await administration(signal));
@@ -140,6 +143,7 @@ function GeneralSettings({
         <ServerReleaseRow />
       </SectionCard>
       <ServerAISettingsCard csrf={csrf} />
+      {serviceKeys && <SiteAPIKeys key={csrf} csrf={csrf} />}
     </ServerSection>
   );
 }

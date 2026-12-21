@@ -205,7 +205,11 @@ func (d Dir) render(addrs listenAddrs) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if routes+slackRoutes == 0 {
+	siteRoutes, err := d.renderSiteAPIs(&b, users, tokens, q)
+	if err != nil {
+		return nil, err
+	}
+	if routes+slackRoutes+siteRoutes == 0 {
 		b.WriteString(" []")
 	}
 	b.WriteString("\n")
@@ -634,6 +638,10 @@ func (s *Store) Token(ctx context.Context, who string) (string, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.tokenLocked(ctx, who)
+}
+
+func (s *Store) tokenLocked(ctx context.Context, who string) (string, error) {
 	tokens, err := s.dir.readTokens()
 	if err != nil {
 		return "", err

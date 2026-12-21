@@ -18,6 +18,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Added
 
 - Added synthetic tests for the protected Microsoft library reader. The reader is not enabled; existing Microsoft account levels are unchanged.
+- **Experiment: Site API keys.** Administrators can test and share an HTTPS API key with agents without showing them the secret. Agents use their own placeholders, and the key is sent only to its allowed hosts.
 
 ### Changed
 

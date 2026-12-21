@@ -30,6 +30,18 @@ const gs = (section: string) => `.ah-gs-sec[data-section="${section}"]`;
 const H = ".ah-agent-header";
 
 export const parts: Record<CardId, Part> = {
+  SA01: {
+    kind: "panel",
+    sel: '[data-testid="site-api-keys"], [data-testid="experimental-site-api-keys"]',
+  },
+  SA02: {
+    kind: "nav",
+    sel: '[data-testid="site-api-key-add"], [data-testid="site-api-key-edit"]',
+    opens: true,
+  },
+  SA03: { kind: "once", sel: '[data-testid="site-api-key-test"]' },
+  SA04: { kind: "once", sel: '[data-testid="site-api-key-save"]' },
+  SA05: { kind: "once", sel: '[data-testid="site-api-key-remove"]' },
   ST01: { kind: "nav", sel: '[data-testid="onboarding-route-site-text"]' },
   ST02: {
     kind: "info",
@@ -1184,6 +1196,9 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "SA03",
+  "SA04",
+  "SA05",
   "ST03",
   "ST05",
   "ST06",
