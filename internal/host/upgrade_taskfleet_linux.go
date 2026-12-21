@@ -203,6 +203,9 @@ func (n *nativeUpgrade) prepareTaskfleet(ctx context.Context, l *Lock, o Operati
 		p.ThreeSHA = taskfleetSchemaThreePin(old, func(ref Release) (AuthenticatedRelease, error) {
 			return authenticateReleaseFile(generationParent+"/"+ref.ManifestSHA256, ref)
 		})
+		if p.ThreeSHA == "" {
+			p.ThreeSHA = retainedTaskfleetThreeSHA()
+		}
 	}
 	if o.Status == "completed" {
 		if target, e := os.Readlink(p.retentionLink()); e != nil || target != p.Legacy {
@@ -241,6 +244,27 @@ func taskfleetSchemaThreePin(r AuthenticatedRelease, load func(Release) (Authent
 		r = previous
 	}
 	return ""
+}
+
+// Old generation manifests may be pruned while the retained writer lives
+// on. Only the root-owned link published by the isolated-4 owner can supply
+// this fallback; an account's continuation record is not provenance.
+func retainedTaskfleetThreeSHA() string {
+	var st unix.Stat_t
+	if unix.Lstat(taskfleetLegacyLink, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFLNK || st.Uid != 0 {
+		return ""
+	}
+	path, err := os.Readlink(taskfleetLegacyLink)
+	if err != nil || filepath.Clean(path) != path ||
+		!(strings.HasPrefix(path, generationParent+"/") || strings.HasPrefix(path, "/opt/open-habitat/payloads/")) ||
+		!strings.HasSuffix(path, "/"+legacyTaskfleetFile) {
+		return ""
+	}
+	sum, err := trustedFileDigest(path)
+	if err != nil {
+		return ""
+	}
+	return sum
 }
 
 func (p taskfleetUpgradePlan) retentionLink() string {
@@ -362,7 +386,7 @@ func stageTaskfleetHome(ctx context.Context, p taskfleetUpgradePlan, u upgradeUs
 	b, stderr, e = run(ctx, u, "/bin/sh", "-c", taskfleetHomeGate, "taskfleet-home-gate", p.Router, p.Legacy, p.Cutover.PredecessorSHA, p.Owner, p.Cutover.SuccessorSHA, recoveryOnly, p.Cutover.Policy, p.ThreeSHA)
 	if code := taskfleetRefusal(stderr); code != "" {
 		switch code {
-		case "upgrade_inhibited", "upgrade_state_unverifiable", "run_store_unavailable", "upgrade_recovery_unconfirmed", "upgrade_recovery_policy_mismatch", "upgrade_predecessor_unavailable", "admission_busy", "upgrade_command_failed", "upgrade_command_timeout", "upgrade_not_quiescent", "upgrade_creation_live", "upgrade_state_schema_incompatible", "ambiguous_run_store", "legacy_writer_unavailable", "unsupported_upgrade_predecessor", "run_store_changed", "upgrade_supervisor_stop_timeout", "launcher_unverified":
+		case "upgrade_inhibited", "upgrade_state_unverifiable", "run_store_unavailable", "upgrade_recovery_unconfirmed", "upgrade_recovery_policy_mismatch", "upgrade_predecessor_unavailable", "admission_busy", "upgrade_command_failed", "upgrade_command_timeout", "upgrade_not_quiescent", "upgrade_creation_live", "upgrade_state_schema_incompatible", "ambiguous_run_store", "legacy_writer_unavailable", "schema_four_writer_unavailable", "upgrade_empty_home_required", "unsupported_upgrade_predecessor", "run_store_changed", "upgrade_supervisor_stop_timeout", "launcher_unverified":
 			out.Reason = code
 			return out
 		}
