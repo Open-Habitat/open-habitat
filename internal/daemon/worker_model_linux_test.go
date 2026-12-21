@@ -231,9 +231,9 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 		}
 	}
 	tf := filepath.Join(guard, "taskfleet")
-	state := filepath.Join(home, ".taskfleet", "formats", "4")
+	state := filepath.Join(home, ".taskfleet", "formats", "5")
 	const records = "records"
-	if b, err := cmd(ctx, tf, "version", "--json").CombinedOutput(); err != nil || !bytes.Contains(bytes.Join(bytes.Fields(b), nil), []byte(`"version":"0.29.1"`)) {
+	if b, err := cmd(ctx, tf, "version", "--json").CombinedOutput(); err != nil || !bytes.Contains(bytes.Join(bytes.Fields(b), nil), []byte(`"version":"0.30.0"`)) {
 		t.Fatalf("expected the released pinned Taskfleet: %v: %s", err, b)
 	}
 	workspace := workspaceID(cfg, Workspace{Name: "project"})

@@ -1,9 +1,9 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-21
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,10 @@ source_ref: runtime-pin:taskfleet@0.29.0
 lane: runtime-pins
 lane_seq: 98
 preparation: pending
+closed: 2026-12-21
+disposition_note: Superseded by the staged 0.29.1 → 0.30.0 isolated-5 pin.
+disposition_reason: superseded
+superseded_by: taskfleet-0300-pin
 ---
 
 # Runtime pin: taskfleet 0.29.0 is available (pinned 0.28.1)
@@ -38,3 +42,7 @@ else stays here for the conductor.
 ### 2026-12-17T15:15:23Z · @runtime-pin-watch
 
 Research verdict: needs-work; this release stays for the conductor.
+
+### 2026-12-21T07:13:35Z · @intake
+
+Obsolete: Superseded by the staged 0.29.1 → 0.30.0 isolated-5 pin. (superseded by taskfleet-0300-pin)

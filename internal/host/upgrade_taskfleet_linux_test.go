@@ -44,6 +44,39 @@ func TestTaskfleetUpgradeEdge(t *testing.T) {
 	if _, e := taskfleetEdge(changed, successor(&policy)); e == nil {
 		t.Fatal("accepted different predecessor manifest")
 	}
+
+	four := old
+	four.manifest.Artifacts = []ReleaseArtifact{artifact("0.29.1", isolatedTaskfleetFile, oldSHA)}
+	five := TaskfleetCutover{1, "isolated-5", "staged-per-home-v2", oldSHA, newSHA}
+	next := successor(&five)
+	next.manifest.Artifacts = []ReleaseArtifact{artifact("0.30.0", isolatedTaskfleetFile, newSHA)}
+	if got, e := taskfleetEdge(four, next); e != nil || *got != five {
+		t.Fatalf("isolated-5 edge: %+v %v", got, e)
+	}
+	if _, e := taskfleetEdge(old, next); e == nil {
+		t.Fatal("accepted direct 0.28.1 to 0.30.0 edge")
+	}
+	next.manifest.Artifacts = []ReleaseArtifact{artifact("0.30.0", legacyTaskfleetFile, newSHA)}
+	if _, e := taskfleetEdge(four, next); e == nil {
+		t.Fatal("accepted successor shim as the router")
+	}
+
+	// A carried core must preserve the older launchers' authenticated digest.
+	threeSHA := strings.Repeat("d", 64)
+	prior := TaskfleetCutover{1, "isolated-4", "staged-per-home-v1", threeSHA, oldSHA}
+	four.manifest.Upgrade = &ReleaseUpgrade{TaskfleetCutover: &prior}
+	carried := four
+	carried.manifest.Version = "0.1.23"
+	carried.manifest.Upgrade = &ReleaseUpgrade{Predecessor: pred}
+	load := func(Release) (AuthenticatedRelease, error) { return four, nil }
+	if got := taskfleetSchemaThreePin(carried, load); got != threeSHA {
+		t.Fatalf("same-router successor lost schema-3 provenance: %q", got)
+	}
+	changed = four
+	changed.digest = newSHA
+	if got := taskfleetSchemaThreePin(carried, func(Release) (AuthenticatedRelease, error) { return changed, nil }); got != "" {
+		t.Fatal("accepted schema-3 provenance from a different predecessor")
+	}
 }
 
 func TestTaskfleetUpgradeReleasedProbes(t *testing.T) {
@@ -102,7 +135,7 @@ func TestTaskfleetUpgradeReleasedProbes(t *testing.T) {
 	}
 	inactive := strings.Replace(isolatedTransitionFixture, `"active_policy":{"policy":"isolated-4","new_run_store":"formats/4/records","legacy_writer":"retained-predecessor"}`, `"active_policy":null`, 1)
 	for _, writer := range []string{"unqualified", "retained-predecessor"} {
-		if activeTaskfleetWriter([]byte(inactive), writer) {
+		if activeTaskfleetWriter([]byte(inactive), "isolated-4", writer == "retained-predecessor") {
 			t.Errorf("inactive policy proved writer %s", writer)
 		}
 	}
@@ -218,7 +251,7 @@ func TestTaskfleetUpgradeReadback(t *testing.T) {
 		}
 	}
 	ctx := context.Background()
-	plan := taskfleetUpgradePlan{TaskfleetCutover{1, "isolated-4", "staged-per-home-v1", strings.Repeat("1", 64), strings.Repeat("2", 64)}, "/retained/old", "/staged/router", "/staged/product"}
+	plan := taskfleetUpgradePlan{TaskfleetCutover{1, "isolated-4", "staged-per-home-v1", strings.Repeat("1", 64), strings.Repeat("2", 64)}, "/retained/old", "/staged/router", "/staged/product", ""}
 	u := upgradeUser{Name: "fixture", UID: 1001, GID: 1001}
 	for _, tc := range []struct {
 		body, stderr, status, reason string
@@ -272,7 +305,7 @@ func TestTaskfleetUpgradeReleasedGates(t *testing.T) {
 	stage := func(t *testing.T, init, gate []byte, ownerErr error, wantCommands string, wantActive bool) {
 		t.Helper()
 		var commands []string
-		got := stageTaskfleetHome(t.Context(), taskfleetUpgradePlan{Owner: "/staged/product"}, upgradeUser{Name: "fixture"},
+		got := stageTaskfleetHome(t.Context(), taskfleetUpgradePlan{Cutover: TaskfleetCutover{Policy: "isolated-4"}, Owner: "/staged/product"}, upgradeUser{Name: "fixture"},
 			func(_ context.Context, _ upgradeUser, _ string, args ...string) ([]byte, []byte, error) {
 				commands = append(commands, args[2])
 				switch args[2] {
@@ -343,7 +376,8 @@ func TestTaskfleetUpgradeReleasedGates(t *testing.T) {
 // v0.1.21-shaped generation. It uses only synthetic homes and copied binaries.
 func TestTaskfleetUpgradeNativeFixture(t *testing.T) {
 	oldPath, routerPath, owner := os.Getenv("OH_TEST_TASKFLEET_0281"), os.Getenv("OH_TEST_TASKFLEET_ROUTER"), os.Getenv("OH_TEST_TASKFLEET_OWNER")
-	if oldPath == "" || routerPath == "" || owner == "" || os.Geteuid() == 0 {
+	previousGuard := os.Getenv("OH_TEST_TASKFLEET_0291_GUARD")
+	if oldPath == "" || routerPath == "" || owner == "" || previousGuard == "" || os.Geteuid() == 0 {
 		t.Skip("requires both Taskfleet binaries and the built product, as a non-root fixture UID")
 	}
 	base := t.TempDir()
@@ -367,7 +401,7 @@ func TestTaskfleetUpgradeNativeFixture(t *testing.T) {
 	oldSHA, newSHA := install(old, oldPath), install(next, routerPath)
 	install(personal, oldPath)
 	wrap := filepath.Join(filepath.Dir(next), "bin", "taskfleet")
-	install(wrap, "../../runtime/core/taskfleet/bin/taskfleet")
+	install(wrap, previousGuard)
 	legacyLink := filepath.Join(base, "retained-legacy")
 	if e := os.Symlink(old, legacyLink); e != nil {
 		t.Fatal(e)
@@ -392,7 +426,7 @@ func TestTaskfleetUpgradeNativeFixture(t *testing.T) {
 	if e := os.WriteFile(callbackOwner, []byte(callback), 0700); e != nil {
 		t.Fatal(e)
 	}
-	plan := taskfleetUpgradePlan{TaskfleetCutover{1, "isolated-4", "staged-per-home-v1", oldSHA, newSHA}, old, next, callbackOwner}
+	plan := taskfleetUpgradePlan{TaskfleetCutover{1, "isolated-4", "staged-per-home-v1", oldSHA, newSHA}, old, next, callbackOwner, ""}
 	home := filepath.Join(base, "home")
 	if e := os.Mkdir(home, 0700); e != nil {
 		t.Fatal(e)
@@ -532,7 +566,7 @@ func TestTaskfleetUpgradeEmptyHomeFixture(t *testing.T) {
 	}
 	absent(".")
 	id := create(wrap, "first-use")
-	if _, e := os.Stat(filepath.Join(root, "formats", "4", "records", id, "manifest.json")); e != nil {
+	if _, e := os.Stat(filepath.Join(root, "formats", "5", "records", id, "manifest.json")); e != nil {
 		t.Fatal(e)
 	}
 	absent("runs")
@@ -579,7 +613,7 @@ func TestTaskfleetUpgradeEmptyHomeFixture(t *testing.T) {
 	if _, e := os.Stat(marker); e != nil {
 		t.Fatal(e)
 	}
-	if e := os.WriteFile(marker, []byte(`{"init_isolated":1}`), 0600); e != nil {
+	if e := os.WriteFile(marker, []byte(`{"init_isolated":2}`), 0600); e != nil {
 		t.Fatal(e)
 	}
 	data(wrap, "run", "list")
@@ -597,7 +631,7 @@ func TestTaskfleetUpgradeEmptyHomeFixture(t *testing.T) {
 	}
 	// The upgrade owner must prefer initialization too; this synthetic binding
 	// cannot invoke the staged callback because it has no predecessor.
-	if got := stageTaskfleetHome(t.Context(), taskfleetUpgradePlan{Router: router}, upgradeUser{Name: "new-binding"}, run); got.Status != "activated" {
+	if got := stageTaskfleetHome(t.Context(), taskfleetUpgradePlan{Cutover: TaskfleetCutover{Policy: "isolated-5"}, Router: router}, upgradeUser{Name: "new-binding"}, run); got.Status != "activated" {
 		t.Fatalf("empty binding: %+v", got)
 	}
 	absent("formats/4/continuation.json")

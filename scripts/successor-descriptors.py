@@ -60,7 +60,7 @@ def package_files(path, arch, *, require_companions=False):
 def taskfleet_pin(artifact):
     closure = artifact['closure']
     version, = (c['version'] for c in closure['components'] if c['name'] == 'taskfleet')
-    path = 'runtime/taskfleet/taskfleet' if version == '0.29.1' else 'runtime/agent-bin/taskfleet'
+    path = 'runtime/taskfleet/taskfleet' if version in ('0.29.1', '0.30.0') else 'runtime/agent-bin/taskfleet'
     sha, = (f['sha256'] for f in closure['files'] if f['path'] == path and f['component'] == 'taskfleet' and f['mode'] == 0o755)
     if not re.fullmatch(r'[0-9a-f]{64}', sha):
         raise ValueError('invalid Taskfleet binary digest')
@@ -106,9 +106,15 @@ def main(argv=None):
             after, sha_after = taskfleet_pin(core)
         except (KeyError, ValueError) as e:
             p.error(f'Taskfleet cutover requires both binary closure pins: {e}')
-        if before not in ('0.28.0', '0.28.1') or after != '0.29.1' or sha_before == sha_after:
-            p.error('--rebuilt-core requires the qualified 0.28.x to 0.29.1 edge')
-        upgrade['taskfleet_cutover'] = dict(contract_version=1, policy='isolated-4', owner_protocol='staged-per-home-v1',
+        if before in ('0.28.0', '0.28.1') and after == '0.29.1':
+            policy, protocol = 'isolated-4', 'staged-per-home-v1'
+        elif (before, after) == ('0.29.1', '0.30.0'):
+            policy, protocol = 'isolated-5', 'staged-per-home-v2'
+        else:
+            p.error('--rebuilt-core requires a qualified Taskfleet edge (0.28.x to 0.29.1 or 0.29.1 to 0.30.0)')
+        if sha_before == sha_after:
+            p.error('Taskfleet cutover requires different predecessor and successor bytes')
+        upgrade['taskfleet_cutover'] = dict(contract_version=1, policy=policy, owner_protocol=protocol,
                                             predecessor_taskfleet_sha256=sha_before, successor_taskfleet_sha256=sha_after)
         manifest['artifacts'] = [core if a['profile'] == 'core' else a for a in manifest['artifacts']]
     for name, doc in (('artifacts.json', manifest['artifacts']), ('upgrade.json', upgrade)):

@@ -34,12 +34,12 @@ export TASKFLEET_HOME=$root
 export HOME=$home
 base=$(CDPATH= cd -P -- "$(/usr/bin/dirname -- "$0")/.." && pwd -P)
 router=$base/taskfleet
-format=$root/formats/4
+format=$root/formats/5
 inhibit=$root/.worker-admission-inhibited
 inhibited() { [ -e "$inhibit" ] || [ -L "$inhibit" ]; }
-if ! inhibited && [ -f "$format/.habitat-admitted" ] && [ ! -L "$format/.habitat-admitted" ] &&
-    [ -f "$format/continuation.json" ]; then
-    exec "$router" "$@"
+admitted=no
+if [ -f "$format/.habitat-admitted" ] && [ ! -L "$format/.habitat-admitted" ]; then
+    admitted=yes
 fi
 
 # Taskfleet owns the proof, policy and recovery. Do not retry its staged gate
@@ -51,13 +51,16 @@ else
     proof=$("$router" run init-isolated --json --wait-secs 3 2>/dev/null) || pending
 fi
 printf '%s\n' "$proof" | (unset NODE_OPTIONS NODE_PATH; "$base/../bin/node" -e '
+    const admitted = process.argv[1] === "yes";
     const reply = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
     const t = reply.data?.state_transition;
     const p = t?.active_policy;
     process.exit(reply.schema_version === 1 && t?.contract_version === 1 &&
         t.empty_home_init_platforms?.length === 1 && t.empty_home_init_platforms[0] === "linux" &&
-        p?.policy === "isolated-4" && p.new_run_store === "formats/4/records" &&
-        p.legacy_writer === "unqualified" ? 0 : 1);
-') 2>/dev/null || pending
+        t.policy === "isolated-5" && p?.policy === "isolated-5" && p.new_run_store === "formats/5/records" &&
+        ((p.schema_four_writer === "absent" && p.legacy_writer === "unqualified") ||
+         (admitted && p.schema_four_writer === "retained-predecessor" &&
+          ["unqualified", "retained-predecessor"].includes(p.legacy_writer))) ? 0 : 1);
+' "$admitted") 2>/dev/null || pending
 inhibited && pending
 exec "$router" "$@"

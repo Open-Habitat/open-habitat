@@ -23,7 +23,7 @@ type taskfleetContinuation struct {
 }
 
 // Read user-owned evidence only as that user, with a bound even if replaced.
-func readTaskfleetEvidence(path string, dest any) error {
+func readTaskfleetEvidence(path string, dest any, nullable ...[]string) error {
 	fd, e := unix.Open(path, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	if e != nil {
 		return e
@@ -35,7 +35,7 @@ func readTaskfleetEvidence(path string, dest any) error {
 		return ErrTrust
 	}
 	b, e := io.ReadAll(io.LimitReader(f, 1<<20))
-	if e != nil || len(b) == 1<<20 || strictJSON(b) != nil || json.Unmarshal(b, dest) != nil {
+	if e != nil || len(b) == 1<<20 || strictJSONWithNullableFields(b, nullable...) != nil || json.Unmarshal(b, dest) != nil {
 		return ErrTrust
 	}
 	return nil
@@ -63,10 +63,15 @@ func taskfleetLauncherMatches(path, digest string) bool {
 	return e == nil && n == st.Size() && hex.EncodeToString(h.Sum(nil)) == digest
 }
 
+type taskfleetFivePolicy struct {
+	Four   *taskfleetContinuation `json:"four_writer"`
+	Legacy *taskfleetContinuation `json:"legacy_writer"`
+}
+
 // TaskfleetHomeStep runs only as the mapped account. The Taskfleet gate holds
 // admission during commit; reject any launcher the authenticated plan cannot
 // retain (in particular, a path through a mutable Habitat selector).
-func TaskfleetHomeStep(mode, legacy, oldSHA, newSHA string) bool {
+func TaskfleetHomeStep(mode, legacy, oldSHA, newSHA, policy, threeSHA string) bool {
 	if os.Geteuid() == 0 || !digestRE.MatchString(oldSHA) || !digestRE.MatchString(newSHA) {
 		return false
 	}
@@ -74,12 +79,50 @@ func TaskfleetHomeStep(mode, legacy, oldSHA, newSHA string) bool {
 	if resolved, e := filepath.EvalSymlinks(root); e != nil || resolved != root || root != os.Getenv("TASKFLEET_HOME") {
 		return false
 	}
-	format := filepath.Join(root, "formats", "4")
+	format, markerVersion := filepath.Join(root, "formats", "4"), 1
+	var nullable [][]string
+	switch policy {
+	case "isolated-4":
+	case "isolated-5":
+		format, markerVersion = filepath.Join(root, "formats", "5"), 2
+		nullable = [][]string{{"continuation"}, {"policy", "legacy_writer"}}
+	default:
+		return false
+	}
 	marker := filepath.Join(root, ".worker-admission-inhibited")
 	type partitionInhibit struct {
-		Version      int                   `json:"version"`
-		Continuation taskfleetContinuation `json:"continuation"`
-		Launchers    map[string]string     `json:"launcher_sha256"`
+		Version      int                    `json:"version"`
+		Continuation *taskfleetContinuation `json:"continuation"`
+		Policy       *taskfleetFivePolicy   `json:"policy,omitempty"`
+		Launchers    map[string]string      `json:"launcher_sha256"`
+	}
+	predecessor := func(record partitionInhibit) *taskfleetContinuation {
+		if record.Version != markerVersion || record.Launchers == nil {
+			return nil
+		}
+		if markerVersion == 2 {
+			if record.Policy == nil {
+				return nil
+			}
+			return record.Policy.Four
+		}
+		return record.Continuation
+	}
+	readPolicy := func() (taskfleetContinuation, error) {
+		var pin taskfleetContinuation
+		if markerVersion == 1 {
+			e := readTaskfleetEvidence(filepath.Join(format, "continuation.json"), &pin)
+			return pin, e
+		}
+		var selected taskfleetFivePolicy
+		e := readTaskfleetEvidence(filepath.Join(format, "policy.json"), &selected, []string{"legacy_writer"})
+		if e != nil {
+			return pin, e
+		}
+		if selected.Four == nil {
+			return pin, ErrTrust
+		}
+		return *selected.Four, nil
 	}
 	type markerProof struct {
 		Device, Inode uint64
@@ -88,6 +131,9 @@ func TaskfleetHomeStep(mode, legacy, oldSHA, newSHA string) bool {
 	}
 	var commit partitionInhibit
 	proof := filepath.Join(root, ".habitat-taskfleet-callback")
+	if markerVersion == 2 {
+		proof += "-5" // never reuse the previous gate's recovery proof
+	}
 	markerIdentity := func(record partitionInhibit) (markerProof, bool) {
 		var st unix.Stat_t
 		if unix.Lstat(marker, &st) != nil || st.Mode != unix.S_IFREG|0600 || st.Uid != uint32(os.Geteuid()) {
@@ -102,23 +148,29 @@ func TaskfleetHomeStep(mode, legacy, oldSHA, newSHA string) bool {
 			return false
 		}
 		st, e := os.Lstat(admitted)
-		return e == nil && st.Mode() == 0600
+		pin, pinErr := readPolicy()
+		return e == nil && st.Mode() == 0600 && pinErr == nil && pin.SHA == oldSHA && taskfleetLauncherMatches(pin.Writer, oldSHA)
 	}
 	var current taskfleetContinuation
 	if mode == "writer" || mode == "recover-writer" {
-		e := readTaskfleetEvidence(marker, &commit)
+		e := readTaskfleetEvidence(marker, &commit, nullable...)
 		if e == nil {
 			var recorded markerProof
 			actual, ok := markerIdentity(commit)
-			if !ok || commit.Version != 1 || readTaskfleetEvidence(proof, &recorded) != nil || !reflect.DeepEqual(recorded, actual) {
+			pin := predecessor(commit)
+			var proofNullable [][]string
+			for _, path := range nullable {
+				proofNullable = append(proofNullable, append([]string{"Record"}, path...))
+			}
+			if !ok || pin == nil || readTaskfleetEvidence(proof, &recorded, proofNullable...) != nil || !reflect.DeepEqual(recorded, actual) {
 				fmt.Fprintln(os.Stderr, `{"schema_version":1,"error":{"code":"upgrade_recovery_unconfirmed"}}`)
 				return false
 			}
-			current = commit.Continuation
+			current = *pin
 		} else if mode == "recover-writer" || !errors.Is(e, os.ErrNotExist) {
 			fmt.Fprintln(os.Stderr, `{"schema_version":1,"error":{"code":"upgrade_recovery_unconfirmed"}}`)
 			return false // never recover the predecessor's unpartitioned inhibit
-		} else if e = readTaskfleetEvidence(filepath.Join(format, "continuation.json"), &current); errors.Is(e, os.ErrNotExist) {
+		} else if current, e = readPolicy(); errors.Is(e, os.ErrNotExist) {
 			current = taskfleetContinuation{legacy, oldSHA}
 		} else if e != nil {
 			return false
@@ -129,7 +181,11 @@ func TaskfleetHomeStep(mode, legacy, oldSHA, newSHA string) bool {
 		fmt.Println(current.Writer)
 		return true
 	}
-	if mode != "commit" || readTaskfleetEvidence(marker, &commit) != nil || commit.Version != 1 || commit.Launchers == nil || commit.Continuation != (taskfleetContinuation{legacy, oldSHA}) {
+	if mode != "commit" || readTaskfleetEvidence(marker, &commit, nullable...) != nil {
+		return false
+	}
+	pin := predecessor(commit)
+	if pin == nil || *pin != (taskfleetContinuation{legacy, oldSHA}) {
 		return false
 	}
 	actual, ok := markerIdentity(commit)
@@ -141,7 +197,7 @@ func TaskfleetHomeStep(mode, legacy, oldSHA, newSHA string) bool {
 		return false
 	}
 	for path, sum := range commit.Launchers {
-		if (sum != oldSHA && sum != newSHA) || !taskfleetLauncherMatches(path, sum) {
+		if (sum != oldSHA && sum != newSHA && (markerVersion != 2 || sum != threeSHA)) || !taskfleetLauncherMatches(path, sum) {
 			// Taskfleet already verified the partition. Let it release its
 			// inhibition so legacy work can continue while Habitat stays pending.
 			if e := os.Remove(admitted); e != nil && !errors.Is(e, os.ErrNotExist) {

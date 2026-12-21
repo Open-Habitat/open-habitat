@@ -281,7 +281,7 @@ func (n *nativeUpgrade) activate(ctx context.Context, l *Lock, o Operation) erro
 		return errors.Join(ErrRuntimePackages, e)
 	}
 	if n.taskfleetPlan != nil {
-		if e = publishLink(taskfleetLegacyLink, n.taskfleetPlan.Legacy); e != nil {
+		if e = publishLink(n.taskfleetPlan.retentionLink(), n.taskfleetPlan.Legacy); e != nil {
 			return e
 		}
 	}

@@ -470,8 +470,8 @@ func collectPayloads(prefix string, keep map[string]bool, owner uint32) error {
 			return e
 		}
 	}
-	// The Taskfleet legacy compatibility launcher survives selector switches.
-	links := []string{prefix + "/core", prefix + "/core.next", prefix + "/taskfleet-legacy", prefix + "/taskfleet-legacy.next"}
+	// Both retained Taskfleet writers survive selector switches.
+	links := []string{prefix + "/core", prefix + "/core.next", prefix + "/taskfleet-legacy", prefix + "/taskfleet-legacy.next", prefix + "/taskfleet-schema-4", prefix + "/taskfleet-schema-4.next"}
 	profiles, e := os.ReadDir(prefix + "/profiles")
 	if e != nil && !errors.Is(e, os.ErrNotExist) {
 		return e

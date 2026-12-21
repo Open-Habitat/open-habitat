@@ -127,7 +127,7 @@ def check_crates(tool, cargo_lock):
 
 
 def executable_path(name, version):
-    if name == 'taskfleet' and version == '0.29.1':
+    if name == 'taskfleet' and version in ('0.29.1', '0.30.0'):
         return 'runtime/taskfleet/taskfleet'
     return 'runtime/agent-bin/' + name
 

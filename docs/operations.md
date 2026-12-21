@@ -1996,11 +1996,15 @@ conversation processes so new commands inherit the resolver. For native Claude
 Code, keep gateway overrides in its native settings files so they apply
 consistently outside Taskfleet too.
 
-The Linux `upgrade.taskfleet_cutover` manifest capability qualifies only the
-0.28.0/0.28.1 → 0.29.1 edge. It does not drain old supervisors or move runs.
-Retain both generations' Taskfleet executables and every live launcher's
-original path and bytes; do not prune the legacy payload even after the
-legacy store appears quiet. Use the guarded Taskfleet command from new Habitat
+The Linux `upgrade.taskfleet_cutover` capability qualifies the staged
+0.28.0/0.28.1 → 0.29.1 and 0.29.1 → 0.30.0 edges separately. Finish the
+first edge in each populated home before taking the second; 0.30.0 cannot
+admit a populated unpartitioned home. The 0.30.0 edge authenticates the
+Taskfleet executable at `runtime/taskfleet/taskfleet` in each core closure,
+not the shim at `runtime/agent-bin/taskfleet`. It leaves predecessor
+supervisors running and does not move runs. Retain the schema-3 and schema-4
+writers' original paths and bytes and every live launcher path, even when a
+predecessor store appears quiet. Use the guarded Taskfleet command from new Habitat
 conversations. The raw successor is an owner input, not a command to put on a
 personal `PATH`: it can write to the legacy layout in an unqualified home.
 Neither 0.29.0 nor rollback to a legacy-only runtime is a supported substitute.
@@ -2012,9 +2016,10 @@ working. Address the reported gate blocker and repeat the same approved
 upgrade using its immutable owner path while that release is installed. This
 also qualifies bindings added since the upgrade, without stopping the host a
 second time. Do not remove Taskfleet's inhibit or continuation records to fix
-an uncertain activation; reconcile under its staged gate. A fresh installation
-without an authenticated predecessor cannot use this upgrade edge to qualify
-Taskfleet homes.
+an uncertain activation; reconcile under the original staged gate. A genuinely
+empty Linux home initializes directly into isolated schema 5 without an older
+binary. A provisioned isolated-4 home requires the authenticated edge even
+if it contains no runs.
 
 Browser conversations and the composer's `/` list load a workspace's own
 project resources: skills in `.agents/skills` or `.pi/skills`, prompt

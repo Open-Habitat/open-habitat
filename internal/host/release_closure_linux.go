@@ -230,7 +230,7 @@ func validBrowserRuntime(closure *RuntimeClosure, platform string) bool {
 // terminal. The daemon appends runtime/agent-bin to agents' PATH, so that
 // directory holds exactly these and nothing else. The first-party commands
 // have no version of their own.
-var CoreAgentTools = map[string]string{"taskfleet": "0.29.1", "workmux": "0.1.278", "pi": "", "pbcopy": "", "pbpaste": ""}
+var CoreAgentTools = map[string]string{"taskfleet": bundledTaskfleet, "workmux": "0.1.278", "pi": "", "pbcopy": "", "pbpaste": ""}
 
 // coreAgentToolOwner is the closure component that owns each command: the
 // unversioned ones are the product's own launcher files.
@@ -242,7 +242,8 @@ func coreAgentToolOwner(name string) string {
 }
 
 func validCoreAgentTools(files map[string]RuntimeFile, components map[string]RuntimeComponent) bool {
-	isolated := components["taskfleet"].Version == "0.29.1"
+	taskfleetVersion := components["taskfleet"].Version
+	isolated := isolatedTaskfleet(taskfleetVersion)
 	const guard = "runtime/taskfleet/bin/taskfleet"
 	ownerOf := func(name string) string {
 		if isolated && name == "taskfleet" {
@@ -294,7 +295,8 @@ func validCoreAgentTools(files map[string]RuntimeFile, components map[string]Run
 		if name == "taskfleet" {
 			versionOwner = name
 			if isolated {
-				version = "0.29.1"
+				// Authenticate previously published isolated-4 closures too.
+				version = taskfleetVersion
 			}
 		}
 		if !ok || f.Component != owner || f.Mode != 0755 || components[owner].Kind != "native" || version != "" && components[versionOwner].Version != version {

@@ -65,6 +65,24 @@ type TaskfleetCutover struct {
 const legacyTaskfleetFile = "runtime/agent-bin/taskfleet"
 const isolatedTaskfleetFile = "runtime/taskfleet/taskfleet"
 
+const bundledTaskfleet = "0.30.0"
+
+func isolatedTaskfleet(version string) bool {
+	return version == "0.29.1" || version == bundledTaskfleet
+}
+
+func (t TaskfleetCutover) successorVersion() string {
+	if t.ContractVersion == 1 {
+		switch {
+		case t.Policy == "isolated-4" && t.OwnerProtocol == "staged-per-home-v1":
+			return "0.29.1"
+		case t.Policy == "isolated-5" && t.OwnerProtocol == "staged-per-home-v2":
+			return bundledTaskfleet
+		}
+	}
+	return ""
+}
+
 func taskfleetPin(m ReleaseManifest) (version, path, digest string) {
 	for _, a := range m.Artifacts {
 		if a.Profile != "core" || a.Closure == nil {
@@ -76,7 +94,7 @@ func taskfleetPin(m ReleaseManifest) (version, path, digest string) {
 			}
 		}
 		path = legacyTaskfleetFile
-		if version == "0.29.1" {
+		if isolatedTaskfleet(version) {
 			path = isolatedTaskfleetFile
 		}
 		for _, f := range a.Closure.Files {
@@ -213,7 +231,7 @@ func validRelease(m ReleaseManifest) bool {
 	}
 	if m.Upgrade != nil && m.Upgrade.TaskfleetCutover != nil {
 		version, _, digest := taskfleetPin(m)
-		if version != "0.29.1" || digest != m.Upgrade.TaskfleetCutover.SuccessorSHA {
+		if version != m.Upgrade.TaskfleetCutover.successorVersion() || digest != m.Upgrade.TaskfleetCutover.SuccessorSHA {
 			return false
 		}
 	}
@@ -423,7 +441,7 @@ func validUpgrade(u *ReleaseUpgrade, version string) bool {
 	if u.Protocol != 1 || !digestRE.MatchString(u.PredecessorBinarySHA256) || !versionRE.MatchString(u.Predecessor.Version) || u.Predecessor.Version == version || !digestRE.MatchString(u.Predecessor.ManifestSHA256) || len(u.Product) < 2 || len(u.Product) > 100000 {
 		return false
 	}
-	if t := u.TaskfleetCutover; t != nil && (t.ContractVersion != 1 || t.Policy != "isolated-4" || t.OwnerProtocol != "staged-per-home-v1" || !digestRE.MatchString(t.PredecessorSHA) || !digestRE.MatchString(t.SuccessorSHA) || t.PredecessorSHA == t.SuccessorSHA) {
+	if t := u.TaskfleetCutover; t != nil && (t.successorVersion() == "" || !digestRE.MatchString(t.PredecessorSHA) || !digestRE.MatchString(t.SuccessorSHA) || t.PredecessorSHA == t.SuccessorSHA) {
 		return false
 	}
 	seen := map[string]bool{}

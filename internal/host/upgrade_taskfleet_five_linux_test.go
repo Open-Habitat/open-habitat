@@ -1,0 +1,289 @@
+//go:build linux
+
+package host
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+)
+
+// Run the actual Habitat owner and staged per-home gate against the router
+// from the published v0.1.22 core and the rebuilt core. No provider, real
+// account home or host selector is used. Each mode checks a real 0.30 reply.
+func TestTaskfleetUpgradeFiveNative(t *testing.T) {
+	old, next, owner := os.Getenv("OH_TEST_TASKFLEET_0291"), os.Getenv("OH_TEST_TASKFLEET_0300"), os.Getenv("OH_TEST_TASKFLEET_OWNER")
+	if old == "" || next == "" || owner == "" || os.Geteuid() == 0 {
+		t.Skip("requires both released routers and the built product, as a non-root fixture UID")
+	}
+	sum := func(path string) string {
+		b, e := os.ReadFile(path)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return fmt.Sprintf("%x", sha256.Sum256(b))
+	}
+	plan := taskfleetUpgradePlan{Cutover: TaskfleetCutover{1, "isolated-5", "staged-per-home-v2", sum(old), sum(next)}, Legacy: old, Router: next, Owner: owner}
+	for _, tc := range []struct {
+		name                   string
+		live, waiting, recover bool
+	}{
+		{name: "fresh"}, {name: "unpartitioned"}, {name: "quiescent"}, {name: "live", live: true},
+		{name: "waiting", waiting: true}, {name: "waiting-without-supervisor", waiting: true},
+		{name: "recover", live: true, waiting: true, recover: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Taskfleet's user sockets need short paths. The caller supplies a
+			// private scratch TMPDIR; keep this directory below that root.
+			home, e := os.MkdirTemp("", "tf5-")
+			if e != nil {
+				t.Fatal(e)
+			}
+			t.Cleanup(func() { _ = os.RemoveAll(home) })
+			root := filepath.Join(home, ".taskfleet")
+			createFile := func(path, contents string, mode os.FileMode) {
+				t.Helper()
+				if e := os.WriteFile(path, []byte(contents), mode); e != nil {
+					t.Fatal(e)
+				}
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+			defer cancel()
+			pathValue := "/usr/bin:/bin"
+			if workmux := os.Getenv("OH_TEST_TASKFLEET_WORKMUX"); workmux != "" {
+				pathValue = filepath.Dir(workmux) + ":" + pathValue
+			}
+			command := func(ctx context.Context, path string, args ...string) *exec.Cmd {
+				cmd := exec.CommandContext(ctx, path, args...)
+				cmd.Dir = home
+				cmd.Env = []string{"HOME=" + home, "TASKFLEET_HOME=" + root, "PATH=" + pathValue, "LANG=C", "TMUX_TMPDIR=" + home, "GIT_CONFIG_NOSYSTEM=1"}
+				return cmd
+			}
+			invoke := func(path string, args ...string) []byte {
+				t.Helper()
+				b, e := command(ctx, path, args...).CombinedOutput()
+				if e != nil {
+					t.Fatalf("%s %v: %v: %s", filepath.Base(path), args, e, b)
+				}
+				return b
+			}
+			data := func(path string, args ...string) map[string]any {
+				t.Helper()
+				var reply struct{ Data map[string]any }
+				if e := json.Unmarshal(invoke(path, append(args, "--json")...), &reply); e != nil {
+					t.Fatal(e)
+				}
+				return reply.Data
+			}
+			var gate []byte
+			run := func(ctx context.Context, _ upgradeUser, path string, args ...string) ([]byte, []byte, error) {
+				var stdout, stderr bytes.Buffer
+				cmd := command(ctx, path, args...)
+				cmd.Stdout, cmd.Stderr = &stdout, &stderr
+				e := cmd.Run()
+				if args[2] == "taskfleet-home-gate" && e == nil {
+					gate = bytes.Clone(stdout.Bytes())
+				}
+				if e != nil {
+					t.Logf("%s: %v: %s", args[2], e, stderr.Bytes())
+				}
+				return stdout.Bytes(), stderr.Bytes(), e
+			}
+			step := func(p taskfleetUpgradePlan) taskfleetHomeOutcome {
+				return stageTaskfleetHome(ctx, p, upgradeUser{Name: "fixture"}, run)
+			}
+			assertActivated := func(p taskfleetUpgradePlan) {
+				t.Helper()
+				if got := step(p); got.Status != "activated" {
+					t.Fatalf("gate: %+v; reply: %s", got, gate)
+				}
+			}
+			if tc.name == "fresh" {
+				if b := invoke(next, "version", "--json"); !qualifiedTaskfleetProbe(b, bundledTaskfleet) {
+					t.Fatalf("actual version: %s", b)
+				}
+				assertActivated(plan)
+				assertActivated(plan)
+				return
+			}
+			if tc.name == "unpartitioned" {
+				three := os.Getenv("OH_TEST_TASKFLEET_0281")
+				if three == "" {
+					t.Skip("requires the released schema-3 writer")
+				}
+				data(three, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", "unpartitioned")
+				if got := step(plan); got.Status != "pending" || got.Reason != "upgrade_empty_home_required" {
+					t.Fatalf("unpartitioned home bypassed the staged edge: %+v", got)
+				}
+				return
+			}
+			p := plan
+			three := os.Getenv("OH_TEST_TASKFLEET_0281")
+			var legacyID string
+			if tc.name == "live" && three != "" {
+				p.ThreeSHA = sum(three)
+				legacyID = data(three, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", "earlier-writer")["run_id"].(string)
+				invoke(old, "run", "upgrade-lock", "--json", "--allow-live-runs", "--target-state-schema", "4", "--legacy-predecessor", three, "--predecessor-sha256", p.ThreeSHA, "--", "/usr/bin/true")
+			} else {
+				data(old, "run", "init-isolated")
+			}
+			marker := filepath.Join(root, ".worker-admission-inhibited")
+			if tc.name == "quiescent" {
+				// An interrupted predecessor gate is not our recoverable marker.
+				createFile(marker, `{"version":1,"continuation":{},"launcher_sha256":{}}`, 0600)
+				if got := step(plan); got.Status != "pending" || got.Reason != "upgrade_recovery_unconfirmed" {
+					t.Fatalf("unrelated inhibit: %+v", got)
+				}
+				if e := os.Remove(marker); e != nil {
+					t.Fatal(e)
+				} // fixture owns this marker
+			}
+			var liveID, residentID string
+			if tc.live || tc.waiting {
+				repo := filepath.Join(home, "repo")
+				git := func(args ...string) { t.Helper(); invoke("/usr/bin/git", append([]string{"-C", repo}, args...)...) }
+				if e := os.Mkdir(repo, 0700); e != nil {
+					t.Fatal(e)
+				}
+				git("init", "-q", "-b", "main")
+				git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-q", "--allow-empty", "-m", "base")
+				worker := filepath.Join(home, "agent")
+				createFile(worker, "#!/bin/sh\nfor i in $(seq 1 800); do [ ! -f \"$PWD/exit\" ] || exit 0; /bin/sleep .1; done\nexit 1\n", 0700)
+				createFile(filepath.Join(root, "config.toml"), fmt.Sprintf("[profiles.fixture]\ndescription='fixture'\ncapability='fast'\nresidency='local'\nagents=[{harness='pi',command=[%q],telemetry='worker-v1'}]\n[profile]\ndefault='fixture'\n", worker), 0600)
+				create := func(title string, extra ...string) map[string]any {
+					args := []string{"run", "create", "--kind", "spinoff", "--headless", "--worker-launch", "direct", "--source-repo", repo, "--source-branch", "main", "--title", title, "--task", title}
+					return data(old, append(args, extra...)...)
+				}
+				stop := func(id string) {
+					cleanupCtx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+					defer cancel()
+					_ = command(cleanupCtx, old, "run", "cancel", id, "--json").Run()
+				}
+				if tc.live {
+					liveID = create("live")["run_id"].(string)
+					defer stop(liveID)
+				}
+				if tc.waiting {
+					resident := create("resident", "--resident", "--name", "resident")
+					residentID = resident["run_id"].(string)
+					defer stop(residentID)
+					data(old, "node", "round-report", residentID, "--summary", "waiting for another round")
+					createFile(filepath.Join(resident["worktree_path"].(string), "exit"), "", 0600)
+					deadline := time.Now().Add(8 * time.Second)
+					for {
+						r := data(old, "run", "show", residentID)["resident"].(map[string]any)
+						if r["round_state"] == "waiting" && r["worker_running"] == false {
+							break
+						}
+						if time.Now().After(deadline) {
+							t.Fatalf("resident did not settle: %+v", r)
+						}
+						time.Sleep(50 * time.Millisecond)
+					}
+					if tc.name == "waiting-without-supervisor" {
+						supervisor := func() map[string]any {
+							return data(old, "run", "show", residentID)["supervisor"].(map[string]any)
+						}
+						pid := int(supervisor()["pid"].(float64))
+						if err := syscall.Kill(pid, syscall.SIGTERM); err != nil {
+							t.Fatal(err)
+						}
+						for supervisor()["alive"] == true {
+							if time.Now().After(deadline) {
+								t.Fatal("fixture supervisor did not exit")
+							}
+							time.Sleep(50 * time.Millisecond)
+						}
+					}
+				}
+			}
+			if tc.recover {
+				fault := filepath.Join(home, "fail-once")
+				createFile(fault, "", 0600)
+				p.Owner = filepath.Join(home, "owner")
+				createFile(p.Owner, fmt.Sprintf("#!/bin/sh\n%q \"$@\" || exit $?\nif [ \"$2\" = commit ] && [ -f %q ]; then exit 1; fi\n", owner, fault), 0700)
+				if got := step(p); got.Status != "pending" || got.Reason != "upgrade_command_failed" {
+					t.Fatalf("interrupted gate: %+v", got)
+				}
+				if _, e := os.Stat(marker); e != nil {
+					t.Fatal(e)
+				}
+				if e := os.Remove(fault); e != nil {
+					t.Fatal(e)
+				}
+			}
+			assertActivated(p)
+			if !qualifiedTaskfleetGateReply(gate, "isolated-5") {
+				t.Fatalf("real gate reply: %s", gate)
+			}
+			var reply struct {
+				Data struct {
+					Quiescent bool `json:"quiescent"`
+					Recovered bool `json:"recovered"`
+					Live      []struct {
+						ID string `json:"run_id"`
+					} `json:"accepted_live_runs"`
+					Waiting []struct {
+						ID      string `json:"run_id"`
+						PID     *int   `json:"supervisor_pid"`
+						Stopped bool   `json:"supervisor_stopped"`
+					} `json:"waiting_residents"`
+				}
+			}
+			if e := json.Unmarshal(gate, &reply); e != nil {
+				t.Fatal(e)
+			}
+			r := reply.Data
+			var accepted, want []string
+			for _, v := range r.Live {
+				accepted = append(accepted, v.ID)
+			}
+			for _, id := range []string{liveID, legacyID} {
+				if id != "" {
+					want = append(want, id)
+				}
+			}
+			slices.Sort(accepted)
+			slices.Sort(want)
+			if r.Quiescent == tc.live || r.Recovered != tc.recover || !slices.Equal(accepted, want) || (tc.waiting && (len(r.Waiting) != 1 || r.Waiting[0].ID != residentID || r.Waiting[0].Stopped)) {
+				t.Fatalf("wrong gate evidence: %s", gate)
+			}
+			if tc.waiting && (r.Waiting[0].PID == nil) != (tc.name == "waiting-without-supervisor") {
+				t.Fatalf("wrong waiting supervisor evidence: %s", gate)
+			}
+			if legacyID != "" {
+				if b := invoke(next, "run", "show", legacyID, "--json"); !strings.Contains(string(b), "runs/"+legacyID) {
+					t.Fatalf("lost the retained schema-3 run: %s", b)
+				}
+			}
+			gate = nil
+			assertActivated(p)
+			if string(gate) != "already_activated\n" {
+				t.Fatalf("repeat re-surveyed: %q", gate)
+			}
+			id := data(next, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", "native")["run_id"].(string)
+			if _, e := os.Stat(filepath.Join(root, "formats/5/records", id, "manifest.json")); e != nil {
+				t.Fatal(e)
+			}
+			late := data(old, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", "late-four")["run_id"].(string)
+			for _, id := range []string{liveID, residentID, late} {
+				if id == "" {
+					continue
+				}
+				if b := invoke(next, "run", "show", id, "--json"); !strings.Contains(string(b), "formats/4/records") {
+					t.Fatalf("lost predecessor run: %s", b)
+				}
+			}
+		})
+	}
+}

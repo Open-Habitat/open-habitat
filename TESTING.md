@@ -817,11 +817,14 @@ build is installed.
 `go test ./internal/host -run TestTaskfleetUpgrade` checks the manifest edge,
 closure layout, readback and original-plan replay. To run the rootless
 v0.1.21-shaped fixture too, set `OH_TEST_TASKFLEET_0281`,
-`OH_TEST_TASKFLEET_ROUTER` and `OH_TEST_TASKFLEET_OWNER` to absolute paths of
-0.28.1, the staged router and a built `open-habitat` from this checkout.
-The fixture covers a surviving supervisor, interrupted admission, retry,
-the pre-upgrade PATH shim, and a personal legacy creation after isolated
-activation. Set `OH_CORE_ARTIFACT_DIR` and `OH_TEST_TASKFLEET_0281` to also
+`OH_TEST_TASKFLEET_ROUTER`, `OH_TEST_TASKFLEET_0291_GUARD` and
+`OH_TEST_TASKFLEET_OWNER` to absolute paths of 0.28.1, the released 0.29.1
+router and guard, and a built `open-habitat` from this checkout. For the
+v0.1.22 edge, supply `OH_TEST_TASKFLEET_0291` from that release's core and
+`OH_TEST_TASKFLEET_0300` and `OH_TEST_TASKFLEET_WORKMUX` from the rebuilt
+core. The real Binary/Go boundary must accept fresh, quiescent, live and
+waiting-resident replies, including interrupted callback recovery. Set
+`OH_CORE_ARTIFACT_DIR` and `OH_TEST_TASKFLEET_0281` to also
 check fresh and newly bound homes through the built guard and upgrade owner,
 including refusal to manage late legacy work without a retained writer. These
 fixtures do not start production host units or switch host selectors.

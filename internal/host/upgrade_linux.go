@@ -113,7 +113,7 @@ func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error)
 	p := UpgradePlan{Protocol: "host.upgrade.v1", Predecessor: old.Release, Target: s.Release, OwnerBinary: generationPath(s) + "/open-habitat", Checks: []Check{}, Approvable: true, Actions: []Action{{"upgrade.stage", "planned", "authenticated_successor"}, {"upgrade.quiesce", "planned", "explicit_maintenance_required"}, {"upgrade.activate", "planned", "restart_native_consumers"}, {"upgrade.verify", "planned", "structural_acceptance_required"}}}
 	p.checkUpgradeSelectors(ctx, selectorUpgrade{installPrefix, s.Profiles, predecessor, r, 0, s.Immutable()})
 	if cutover != nil {
-		p.Actions = append(p.Actions, Action{"upgrade.taskfleet_cutover", "planned", "staged_per_home_isolated_4"})
+		p.Actions = append(p.Actions, Action{"upgrade.taskfleet_cutover", "planned", "staged_per_home_" + strings.ReplaceAll(cutover.Policy, "-", "_")})
 	}
 	p.Actions = append(p.Actions, serverBrowserAction(), chromeUpdatesAction())
 	if legacyViewLinks(s.Gateway.UID) {

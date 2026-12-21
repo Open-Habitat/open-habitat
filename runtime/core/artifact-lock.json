@@ -19,31 +19,31 @@
   "tools": [
     {
       "name": "taskfleet",
-      "version": "0.29.1",
-      "repository": "Open-Habitat/taskfleet",
-      "commit": "1ed4627d2f03bc926121863f29dbb4f0a81f49da",
+      "version": "0.30.0",
+      "repository": "jarimustonen/taskfleet",
+      "commit": "60d4cfa6b26c7d548e8f6d47e71dbbebfa4e55d7",
       "targets": {
         "linux-amd64": {
-          "url": "https://github.com/Open-Habitat/taskfleet/releases/download/v0.29.1/taskfleet-x86_64-unknown-linux-gnu.tar.xz",
-          "sha256": "5c0418c124fa1e496d32c87fa95d06d240676fdc5a55de76893a7cd3a481a552",
+          "url": "https://github.com/jarimustonen/taskfleet/releases/download/v0.30.0/taskfleet-x86_64-unknown-linux-gnu.tar.xz",
+          "sha256": "a420255fe790fd194ad888d8612f13ec0257599c268c22d0bec68f98ab408d1e",
           "member": "taskfleet-x86_64-unknown-linux-gnu/taskfleet"
         },
         "linux-arm64": {
-          "url": "https://github.com/Open-Habitat/taskfleet/releases/download/v0.29.1/taskfleet-aarch64-unknown-linux-gnu.tar.xz",
-          "sha256": "207467739e7825d5373f7c6aff6317ec299513dbbe63024abbcaf5ce79d9bac5",
+          "url": "https://github.com/jarimustonen/taskfleet/releases/download/v0.30.0/taskfleet-aarch64-unknown-linux-gnu.tar.xz",
+          "sha256": "7a3b03354236f2e47ded20c960899856eb70eb0b953338527bbbddf5c7066da6",
           "member": "taskfleet-aarch64-unknown-linux-gnu/taskfleet"
         }
       },
       "files": [
         {
           "filename": "LICENSE",
-          "url": "https://raw.githubusercontent.com/Open-Habitat/taskfleet/1ed4627d2f03bc926121863f29dbb4f0a81f49da/LICENSE",
+          "url": "https://raw.githubusercontent.com/jarimustonen/taskfleet/60d4cfa6b26c7d548e8f6d47e71dbbebfa4e55d7/LICENSE",
           "sha256": "4b3e68f175af4696e2617c7273e508abc9e97aa0a34c9c4fb427868536734032"
         },
         {
           "filename": "Cargo.lock",
-          "url": "https://raw.githubusercontent.com/Open-Habitat/taskfleet/1ed4627d2f03bc926121863f29dbb4f0a81f49da/Cargo.lock",
-          "sha256": "d3bff00c7534aebbcd81ec6664b822307b25db85d5a6251eea4db7c537d91503"
+          "url": "https://raw.githubusercontent.com/jarimustonen/taskfleet/60d4cfa6b26c7d548e8f6d47e71dbbebfa4e55d7/Cargo.lock",
+          "sha256": "9d2d92ae36f90a4491bdbb90252ca2dfba0804f7fff1e62a2e2ed84b23e06649"
         }
       ],
       "crates": [
@@ -368,6 +368,13 @@
           "license": "MIT OR Apache-2.0",
           "sha256": "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea",
           "url": "https://static.crates.io/crates/heck/heck-0.5.0.crate"
+        },
+        {
+          "name": "hmac",
+          "version": "0.12.1",
+          "license": "MIT OR Apache-2.0",
+          "sha256": "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e",
+          "url": "https://static.crates.io/crates/hmac/hmac-0.12.1.crate"
         },
         {
           "name": "indexmap",
@@ -830,6 +837,13 @@
           "license": "MIT",
           "sha256": "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f",
           "url": "https://static.crates.io/crates/strsim/strsim-0.11.1.crate"
+        },
+        {
+          "name": "subtle",
+          "version": "2.6.1",
+          "license": "BSD-3-Clause",
+          "sha256": "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292",
+          "url": "https://static.crates.io/crates/subtle/subtle-2.6.1.crate"
         },
         {
           "name": "symlink",

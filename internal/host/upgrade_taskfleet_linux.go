@@ -8,6 +8,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/provision"
 	"golang.org/x/sys/unix"
@@ -17,12 +20,14 @@ import (
 var ErrTaskfleetCutover = errors.New("upgrade_taskfleet_edge_unqualified")
 
 const taskfleetLegacyLink = "/opt/open-habitat/taskfleet-legacy"
+const taskfleetFourLink = "/opt/open-habitat/taskfleet-schema-4"
 
 type taskfleetUpgradePlan struct {
-	Cutover TaskfleetCutover `json:"cutover"`
-	Legacy  string           `json:"legacy"`
-	Router  string           `json:"router"`
-	Owner   string           `json:"owner"`
+	Cutover  TaskfleetCutover `json:"cutover"`
+	Legacy   string           `json:"legacy"`
+	Router   string           `json:"router"`
+	Owner    string           `json:"owner"`
+	ThreeSHA string           `json:"schema_three_sha256,omitempty"`
 }
 
 type taskfleetHomeOutcome struct {
@@ -40,12 +45,13 @@ func taskfleetEdge(old, next AuthenticatedRelease) (*TaskfleetCutover, error) {
 	to, _, b := taskfleetPin(next.manifest)
 	t := u.TaskfleetCutover
 	if t == nil {
-		if from == "0.29.0" || to == "0.29.0" || (from == "0.29.1" || to == "0.29.1") && (from != to || a == "" || a != b) {
+		if from == "0.29.0" || to == "0.29.0" || (isolatedTaskfleet(from) || isolatedTaskfleet(to)) && (from != to || a == "" || a != b) {
 			return nil, ErrTaskfleetCutover
 		}
 		return nil, nil
 	}
-	if (from != "0.28.0" && from != "0.28.1") || to != "0.29.1" || a != t.PredecessorSHA || b != t.SuccessorSHA || old.manifest.Platform != next.manifest.Platform {
+	qualified := (to == "0.29.1" && (from == "0.28.0" || from == "0.28.1")) || (to == bundledTaskfleet && from == "0.29.1")
+	if !qualified || to != t.successorVersion() || a == "" || b == "" || a != t.PredecessorSHA || b != t.SuccessorSHA || old.manifest.Platform != next.manifest.Platform {
 		return nil, ErrTaskfleetCutover
 	}
 	return t, nil
@@ -79,16 +85,18 @@ type taskfleetVersion struct {
 func qualifiedTaskfleetProbe(b []byte, version string) bool {
 	var p taskfleetVersion
 	var nullable [][]string
-	if version == "0.29.1" {
+	if isolatedTaskfleet(version) {
 		nullable = [][]string{{"data", "state_transition", "active_policy"}}
 	}
 	if strictJSONWithNullableFields(b, nullable...) != nil || json.Unmarshal(b, &p) != nil || p.Schema != 1 || p.Data.Version != version {
 		return false
 	}
-	if version != "0.29.1" {
+	if !isolatedTaskfleet(version) {
 		return (version == "0.28.0" || version == "0.28.1") && p.Data.State == 3 && p.Data.Transition == nil
 	}
-	return p.Data.State == 4 && qualifiedTaskfleetTransition(p.Data.Transition) != nil
+	t := qualifiedTaskfleetTransition(p.Data.Transition)
+	return t != nil && ((version == "0.29.1" && p.Data.State == 4 && t.Policy == "isolated-4") ||
+		(version == bundledTaskfleet && p.Data.State == 5 && t.Policy == "isolated-5"))
 }
 
 type taskfleetContinuationPolicy struct {
@@ -101,47 +109,60 @@ type taskfleetActivePolicy struct {
 	Policy string `json:"policy"`
 	Store  string `json:"new_run_store"`
 	Writer string `json:"legacy_writer"`
+	Four   string `json:"schema_four_writer"`
 }
 
 type taskfleetTransition struct {
-	Contract     int                            `json:"contract_version"`
-	Policy       string                         `json:"policy"`
-	Store        string                         `json:"new_run_store"`
-	Writers      [2]taskfleetContinuationPolicy `json:"continuations"`
-	Predecessors [2]string                      `json:"qualified_predecessors"`
-	Layout       string                         `json:"qualified_predecessor_layout"`
-	Platforms    [1]string                      `json:"qualified_platforms"`
-	EmptyHome    [1]string                      `json:"empty_home_init_platforms"`
+	Contract     int                           `json:"contract_version"`
+	Policy       string                        `json:"policy"`
+	Store        string                        `json:"new_run_store"`
+	Writers      []taskfleetContinuationPolicy `json:"continuations"`
+	Predecessors []string                      `json:"qualified_predecessors"`
+	Layout       string                        `json:"qualified_predecessor_layout"`
+	Platforms    []string                      `json:"qualified_platforms"`
+	EmptyHome    []string                      `json:"empty_home_init_platforms"`
 	// The version probe reports capabilities even when no home policy is selected.
 	Active *taskfleetActivePolicy `json:"active_policy"`
 }
 
 func qualifiedTaskfleetTransition(b []byte) *taskfleetTransition {
 	var t taskfleetTransition
-	// Arrays must have their exact length; fixed Go arrays would silently
-	// discard extra entries advertising a different edge.
-	var raw map[string]json.RawMessage
-	if strictJSONWithNullableFields(b, []string{"active_policy"}) != nil || json.Unmarshal(b, &raw) != nil || json.Unmarshal(b, &t) != nil {
+	if strictJSONWithNullableFields(b, []string{"active_policy"}) != nil || json.Unmarshal(b, &t) != nil ||
+		t.Contract != 1 || !slices.Equal(t.Platforms, []string{"linux"}) || !slices.Equal(t.EmptyHome, []string{"linux"}) {
 		return nil
 	}
-	for k, n := range map[string]int{"continuations": 2, "qualified_predecessors": 2, "qualified_platforms": 1, "empty_home_init_platforms": 1} {
-		var entries []json.RawMessage
-		if json.Unmarshal(raw[k], &entries) != nil || len(entries) != n {
-			return nil
-		}
+	legacy := taskfleetContinuationPolicy{"runs", 3, "retained-predecessor"}
+	if t.Policy == "isolated-4" && t.Store == "formats/4/records" && t.Layout == "unpartitioned-3" &&
+		slices.Equal(t.Writers, []taskfleetContinuationPolicy{legacy, {"formats/4/records", 4, "native"}}) &&
+		slices.Equal(t.Predecessors, []string{"0.28.0", "0.28.1"}) {
+		return &t
 	}
-	if t.Contract == 1 && t.Policy == "isolated-4" && t.Store == "formats/4/records" &&
-		t.Writers == [2]taskfleetContinuationPolicy{{"runs", 3, "retained-predecessor"}, {"formats/4/records", 4, "native"}} &&
-		t.Predecessors == [2]string{"0.28.0", "0.28.1"} && t.Layout == "unpartitioned-3" && t.Platforms == [1]string{"linux"} && t.EmptyHome == [1]string{"linux"} {
+	if t.Policy == "isolated-5" && t.Store == "formats/5/records" && t.Layout == "isolated-4" &&
+		slices.Equal(t.Writers, []taskfleetContinuationPolicy{legacy, {"formats/4/records", 4, "retained-predecessor"}, {"formats/5/records", 5, "native"}}) &&
+		slices.Equal(t.Predecessors, []string{"0.29.1"}) {
 		return &t
 	}
 	return nil
 }
 
-func activeTaskfleetWriter(b []byte, writer string) bool {
+// Classify a successful gate readback, not a version probe. In schema 5
+// the schema-four writer, not enrollment of schema 3, distinguishes the edge.
+func activeTaskfleetWriter(b []byte, policy string, retained bool) bool {
 	t := qualifiedTaskfleetTransition(b)
-	return t != nil && t.Active != nil &&
-		t.Active.Policy == "isolated-4" && t.Active.Store == "formats/4/records" && t.Active.Writer == writer
+	if t == nil || t.Active == nil || t.Policy != policy || t.Active.Policy != policy || t.Active.Store != t.Store {
+		return false
+	}
+	p := t.Active
+	if policy == "isolated-5" && retained {
+		return p.Four == "retained-predecessor" && (p.Writer == "retained-predecessor" || p.Writer == "unqualified")
+	}
+	if policy == "isolated-5" {
+		return p.Four == "absent" && p.Writer == "unqualified"
+	}
+	if retained {
+		return p.Writer == "retained-predecessor"
+	}
+	return p.Writer == "unqualified"
 }
 
 func (n *nativeUpgrade) prepareTaskfleet(ctx context.Context, l *Lock, o Operation) error {
@@ -162,8 +183,8 @@ func (n *nativeUpgrade) prepareTaskfleet(ctx context.Context, l *Lock, o Operati
 	if e != nil || t == nil {
 		return ErrTaskfleetCutover
 	}
-	from, _, _ := taskfleetPin(old.manifest)
-	legacy, e := checkedTaskfleetPath(oldGen, legacyTaskfleetFile, t.PredecessorSHA)
+	from, member, _ := taskfleetPin(old.manifest)
+	legacy, e := checkedTaskfleetPath(oldGen, member, t.PredecessorSHA)
 	if e != nil {
 		return e
 	}
@@ -171,15 +192,20 @@ func (n *nativeUpgrade) prepareTaskfleet(ctx context.Context, l *Lock, o Operati
 	if e != nil {
 		return e
 	}
-	for _, v := range []struct{ path, version string }{{legacy, from}, {router, "0.29.1"}} {
+	for _, v := range []struct{ path, version string }{{legacy, from}, {router, t.successorVersion()}} {
 		b, e := nativeCommand(ctx, v.path, "version", "--json")
 		if e != nil || !qualifiedTaskfleetProbe(b, v.version) {
 			return ErrTaskfleetCutover
 		}
 	}
-	p := taskfleetUpgradePlan{*t, legacy, router, generationPath(n.site) + "/open-habitat"}
+	p := taskfleetUpgradePlan{Cutover: *t, Legacy: legacy, Router: router, Owner: generationPath(n.site) + "/open-habitat"}
+	if t.Policy == "isolated-5" {
+		p.ThreeSHA = taskfleetSchemaThreePin(old, func(ref Release) (AuthenticatedRelease, error) {
+			return authenticateReleaseFile(generationParent+"/"+ref.ManifestSHA256, ref)
+		})
+	}
 	if o.Status == "completed" {
-		if target, e := os.Readlink(taskfleetLegacyLink); e != nil || target != p.Legacy {
+		if target, e := os.Readlink(p.retentionLink()); e != nil || target != p.Legacy {
 			return ErrTaskfleetCutover
 		}
 	}
@@ -188,6 +214,40 @@ func (n *nativeUpgrade) prepareTaskfleet(ctx context.Context, l *Lock, o Operati
 	}
 	n.taskfleetPlan = &p
 	return nil
+}
+
+// Product-only successors can carry the unchanged schema-4 router without
+// carrying its historical cutover. Find the schema-3 digest only through
+// authenticated predecessor manifests, never through an account's policy.
+func taskfleetSchemaThreePin(r AuthenticatedRelease, load func(Release) (AuthenticatedRelease, error)) string {
+	for range 32 {
+		u := r.manifest.Upgrade
+		if u == nil {
+			break
+		}
+		if t := u.TaskfleetCutover; t != nil {
+			if t.successorVersion() == "0.29.1" {
+				return t.PredecessorSHA
+			}
+			break
+		}
+		previous, err := load(u.Predecessor)
+		if err != nil {
+			break
+		}
+		if _, err = taskfleetEdge(previous, r); err != nil {
+			break
+		}
+		r = previous
+	}
+	return ""
+}
+
+func (p taskfleetUpgradePlan) retentionLink() string {
+	if p.Cutover.Policy == "isolated-5" {
+		return taskfleetFourLink
+	}
+	return taskfleetLegacyLink
 }
 
 func recordTaskfleetPlan(l *Lock, o Operation, p taskfleetUpgradePlan) error {
@@ -237,18 +297,24 @@ if [ -e "$inhibit" ] || [ -L "$inhibit" ]; then
 elif [ "$6" = recovery-only ]; then
     exit 41
 fi
-legacy=$("$owner" upgrade-taskfleet-home "$mode" "$2" "$sha" "$newsha")
-set -- run upgrade-lock --json --wait-secs 3 --command-timeout-secs 8 --allow-live-runs --target-state-schema 4 --legacy-predecessor "$legacy" --predecessor-sha256 "$sha"
-if [ "$mode" = recover-writer ]; then
-    set -- "$@" --recover --confirm-quiescent
-elif [ -f "$TASKFLEET_HOME/formats/4/.habitat-admitted" ] && [ ! -L "$TASKFLEET_HOME/formats/4/.habitat-admitted" ]; then
-    # The marker is written only while the staged gate holds admission; do
-    # not re-run the upgrade survey against already active native residents.
-    [ -f "$TASKFLEET_HOME/formats/4/continuation.json" ] || exit 41
+policy=$7
+three_sha=$8
+case $policy in
+    isolated-4) schema=4 ;;
+    isolated-5) schema=5 ;;
+    *) exit 41 ;;
+esac
+if [ "$mode" = writer ] && [ -f "$TASKFLEET_HOME/formats/$schema/.habitat-admitted" ]; then
+    # Avoid re-surveying the already admitted native residents.
     printf '%s\n' already_activated
     exit 0
 fi
-exec "$router" "$@" -- "$owner" upgrade-taskfleet-home commit "$legacy" "$sha" "$newsha"
+legacy=$("$owner" upgrade-taskfleet-home "$mode" "$2" "$sha" "$newsha" "$policy" "$three_sha")
+set -- run upgrade-lock --json --wait-secs 3 --command-timeout-secs 8 --allow-live-runs --target-state-schema "$schema" --legacy-predecessor "$legacy" --predecessor-sha256 "$sha"
+if [ "$mode" = recover-writer ]; then
+    set -- "$@" --recover --confirm-quiescent
+fi
+exec "$router" "$@" -- "$owner" upgrade-taskfleet-home commit "$legacy" "$sha" "$newsha" "$policy" "$three_sha"
 `
 
 func stageTaskfleetHome(ctx context.Context, p taskfleetUpgradePlan, u upgradeUser, run func(context.Context, upgradeUser, string, ...string) ([]byte, []byte, error)) taskfleetHomeOutcome {
@@ -262,10 +328,10 @@ func stageTaskfleetHome(ctx context.Context, p taskfleetUpgradePlan, u upgradeUs
 			return out
 		}
 		switch t := initialized.Data.Transition; {
-		case activeTaskfleetWriter(t, "unqualified"):
+		case activeTaskfleetWriter(t, p.Cutover.Policy, false):
 			out.Status, out.Reason = "activated", ""
 			return out
-		case !activeTaskfleetWriter(t, "retained-predecessor"):
+		case !activeTaskfleetWriter(t, p.Cutover.Policy, true):
 			out.Reason = "gate_readback_unverified"
 			return out
 		}
@@ -273,8 +339,15 @@ func stageTaskfleetHome(ctx context.Context, p taskfleetUpgradePlan, u upgradeUs
 		// verify the pre-upgrade launchers and completion of its callback.
 	} else {
 		switch code := taskfleetRefusal(stderr); code {
+		case "upgrade_predecessor_required":
+			if p.Cutover.Policy != "isolated-5" {
+				return out
+			}
 		case "upgrade_empty_home_required":
-			// The staged gate authenticates the pre-existing legacy work.
+			if p.Cutover.Policy == "isolated-5" {
+				out.Reason = code // no direct unpartitioned → schema-5 edge
+				return out
+			}
 		case "upgrade_inhibited", "upgrade_state_unverifiable", "run_store_unavailable":
 			// May be an interrupted staged gate. Do not start a new one.
 			recoveryOnly = "recovery-only"
@@ -286,7 +359,7 @@ func stageTaskfleetHome(ctx context.Context, p taskfleetUpgradePlan, u upgradeUs
 			return out
 		}
 	}
-	b, stderr, e = run(ctx, u, "/bin/sh", "-c", taskfleetHomeGate, "taskfleet-home-gate", p.Router, p.Legacy, p.Cutover.PredecessorSHA, p.Owner, p.Cutover.SuccessorSHA, recoveryOnly)
+	b, stderr, e = run(ctx, u, "/bin/sh", "-c", taskfleetHomeGate, "taskfleet-home-gate", p.Router, p.Legacy, p.Cutover.PredecessorSHA, p.Owner, p.Cutover.SuccessorSHA, recoveryOnly, p.Cutover.Policy, p.ThreeSHA)
 	if code := taskfleetRefusal(stderr); code != "" {
 		switch code {
 		case "upgrade_inhibited", "upgrade_state_unverifiable", "run_store_unavailable", "upgrade_recovery_unconfirmed", "upgrade_recovery_policy_mismatch", "upgrade_predecessor_unavailable", "admission_busy", "upgrade_command_failed", "upgrade_command_timeout", "upgrade_not_quiescent", "upgrade_creation_live", "upgrade_state_schema_incompatible", "ambiguous_run_store", "legacy_writer_unavailable", "unsupported_upgrade_predecessor", "run_store_changed", "upgrade_supervisor_stop_timeout", "launcher_unverified":
@@ -297,8 +370,8 @@ func stageTaskfleetHome(ctx context.Context, p taskfleetUpgradePlan, u upgradeUs
 	if e != nil {
 		return out
 	}
-	if string(b) == "already_activated\n" || qualifiedTaskfleetGateReply(b) {
-		_, _, e = run(ctx, u, "/bin/sh", "-c", `export TASKFLEET_HOME=$HOME/.taskfleet; exec "$@"`, "taskfleet-home-readback", p.Owner, "upgrade-taskfleet-home", "approved", p.Legacy, p.Cutover.PredecessorSHA, p.Cutover.SuccessorSHA)
+	if string(b) == "already_activated\n" || qualifiedTaskfleetGateReply(b, p.Cutover.Policy) {
+		_, _, e = run(ctx, u, "/bin/sh", "-c", `export TASKFLEET_HOME=$HOME/.taskfleet; exec "$@"`, "taskfleet-home-readback", p.Owner, "upgrade-taskfleet-home", "approved", p.Legacy, p.Cutover.PredecessorSHA, p.Cutover.SuccessorSHA, p.Cutover.Policy, p.ThreeSHA)
 		if e == nil {
 			out.Status, out.Reason = "activated", ""
 			return out
@@ -308,7 +381,7 @@ func stageTaskfleetHome(ctx context.Context, p taskfleetUpgradePlan, u upgradeUs
 	return out
 }
 
-func qualifiedTaskfleetGateReply(b []byte) bool {
+func qualifiedTaskfleetGateReply(b []byte, policy string) bool {
 	var reply struct {
 		Schema int `json:"schema_version"`
 		Data   struct {
@@ -321,7 +394,7 @@ func qualifiedTaskfleetGateReply(b []byte) bool {
 	// have no running supervisor. Neither absence replaces the owner readback.
 	return strictJSONWithNullableFields(b, []string{"data", "receipt"}, []string{"data", "waiting_residents", "[]", "supervisor_pid"}) == nil &&
 		json.Unmarshal(b, &reply) == nil && reply.Schema == 1 && reply.Data.Exit != nil && *reply.Data.Exit == 0 &&
-		reply.Data.State == 4 && activeTaskfleetWriter(reply.Data.Transition, "retained-predecessor")
+		strings.TrimPrefix(policy, "isolated-") == strconv.Itoa(reply.Data.State) && activeTaskfleetWriter(reply.Data.Transition, policy, true)
 }
 
 func taskfleetRefusal(stderr []byte) string {

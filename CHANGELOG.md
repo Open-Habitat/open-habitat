@@ -19,6 +19,8 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- Habitat bundles Taskfleet 0.30.0. On qualified upgrades, existing workers keep running where they started, and new workers use separate storage. Worker and conversation feature defaults are unchanged.
+
 ### Fixed
 
 - Folders under `~/src` whose names start with a dot no longer appear in workspace lists. Existing conversations in those folders still open.
