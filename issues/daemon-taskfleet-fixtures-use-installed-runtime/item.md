@@ -2,12 +2,13 @@
 created: 2026-12-21
 updated: 2026-12-21
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mabmdmw00g8kgx506pykwrk2/daemon-taskfleet-fixtures-use-installed-runtime
 originating_run: 01mabmdmw00g8kgx506pykwrk2
 originating_run_kind: spinoff
+closed: 2026-12-21
 ---
 
 # Daemon Taskfleet fixtures read the installed inventory instead of synthetic runs
