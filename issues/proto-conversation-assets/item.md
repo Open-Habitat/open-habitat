@@ -1,13 +1,13 @@
 ---
 created: 2026-11-08
-updated: 2026-11-08
+updated: 2026-12-21
 type: task
 reporter: jari
 status: done
 priority: normal
 lane: view-versions
 lane_seq: 1
-preparation: ready
+preparation: pending
 closed: 2026-11-08
 ---
 
@@ -60,3 +60,9 @@ hover-painikkeista Kulman mallilla.
 näkyvissä, sama rivi paneelin yläpalkissa. Kierros 4 peruttiin tarpeettomana.
 Toteutus: `offer-cards-and-assets-list` (UI) ja `public-file-offers`
 (julkinen osoite muillekin kuin näkymille).
+
+## Comments
+
+### 2026-12-21T21:21:38Z · @audit
+
+Already closed; keep closed. `keskustelun-aineisto` rounds 1–3 led to Oma siru + A Kuvakkeet. `a6e0012da` and `b51891f64` wired the composer chip (`useAssetsControl` in `ViewHost.tsx`) to the list and row actions (`ConversationAssets.tsx`, `OfferCard.tsx`); `14aec0457` extended public sharing beyond views. All three are in v0.1.0. No fourth round is missing.

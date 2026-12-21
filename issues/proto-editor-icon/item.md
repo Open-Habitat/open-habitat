@@ -1,6 +1,6 @@
 ---
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-21
 type: task
 reporter: jari
 status: done
@@ -34,3 +34,9 @@ Jari 12.12.2026: redesign the editor's icon. Rounds per the prototype workflow; 
 ### 2026-12-12T06:36:35Z · @conductor
 
 Jari chose round 3 K7.
+
+## Comments
+
+### 2026-12-21T21:21:37Z · @audit
+
+Already closed; keep closed. `editorin-ikoni-3` K7 is the long cursor, not the pen or block cursor. `c1b53a59c` (v0.1.16) put the four text strokes and tall right-hand caret in the shared `editor` glyph in `web/src/components/Icon.tsx`.

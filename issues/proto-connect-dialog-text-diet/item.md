@@ -1,6 +1,6 @@
 ---
 created: 2026-12-04
-updated: 2026-12-06
+updated: 2026-12-21
 type: feature
 reporter: jari
 status: open
@@ -8,7 +8,7 @@ priority: normal
 provenance: maintainer
 lane: connect-dialog-diet
 lane_seq: 1
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: connect dialogs without the walls of text (IPRally and the others)
@@ -40,3 +40,7 @@ Opening a connect dialog, a person sees what they are connecting, what the agent
 ### 2026-12-06T18:32:56Z · @taskfleet-agent
 
 IPRally implementation verified in run 01m969ca6101zvgaqvwprv55r5. Focused web checks passed (Biome, TypeScript, 2,466 Vitest tests). The locked, isolated Chromium run passed all 9 cases across IPRally, Google personal accounts, Atlassian and Trello. IPRally checks covered the opening against the Trello shell at 390 and 1440 px in Finnish and English, light and dark; dismissal and focus return; the intercepted provider tab, paste validation, a simulated missing attempt and restart, provider refusal, and copying the static administrator request without a write. No live IPRally, push, or deployment. Other providers’ dialog redesigns remain out of scope.
+
+### 2026-12-21T21:21:39Z · @audit
+
+Shipped; recommend closing. `yhdista-tili-1` led to the existing shell with help at the relevant step: IPRally `01d7eed87` (`Integrations.tsx`: read-only opening, paste/help later). All five ranked openings in `dialog-inventory.md` followed by v0.1.14: Atlassian/Trello `9c2c0e9bb`, Microsoft/Google `780a052c9`, Google audience `cd9add46a`, Apple `ef7ea4377`, conversation links `44d743416`. Gitea/GitLab already collapsed instructions. This did not deliver same-level consent repair (`proto-mcp-connect-dialog`). Keep the shared card, phone menu and expired-login return path with `integrations-unification` (`integraatiot-1` through `-3`), not another copy round.

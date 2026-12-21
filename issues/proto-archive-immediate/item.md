@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-updated: 2026-12-10
+updated: 2026-12-21
 type: feature
 reporter: conductor
 status: open
@@ -8,7 +8,7 @@ priority: normal
 provenance: maintainer
 source_ref: research:snappy-actions-research/unit-b
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: archive and Undo feel immediate even while the helper check is pending
@@ -22,3 +22,9 @@ Unit B of issues/snappy-actions-research/research.md: prototype immediate row-lo
 ### 2026-12-10T09:27:59Z · @jari
 
 (via conductor) Jari 10.12.: direction 1 Heti. The row leaves immediately on archive. A helper or wake question does not block it; what the round shows is reported in the notice afterward. A pending wake is cancelled without asking, and the notice's Palauta brings the conversation and its wakes back. Implementation: archive-immediate.
+
+## Comments
+
+### 2026-12-21T21:21:38Z · @audit
+
+Shipped; recommend closing the prototype. `aca010100` and `bdf32aff5` (v0.1.15) implement Heti from `arkistointi-heti-1`. `web/src/app/App.tsx` removes the row without waiting for the helper read, adds wake and helper details to the notice and requests wake restoration on notice Undo. A later archive replaces that Undo; ordinary restore is not the same. Keep verification with `archive-immediate` (testing).

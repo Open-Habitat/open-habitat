@@ -1,6 +1,6 @@
 ---
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-21
 type: task
 reporter: jari
 status: done
@@ -26,3 +26,9 @@ Jari 12.12.2026: prototype `header-narrow-crowding` (layout audit findings D2, D
 ### 2026-12-12T06:33:21Z · @conductor
 
 Jari chose 4 Lukema; implemented by @header-narrow-crowding.
+
+## Comments
+
+### 2026-12-21T21:21:37Z · @audit
+
+Already closed; keep closed. `447469645` (v0.1.16) implemented Lukema from `otsakkeen-ahtaus-1`. `HeaderLayout.tsx` measures the conversation column, not just the window. The two rows and the phone/sub-520 px menu survive in `Navigation.tsx`; the later Sanat choice supersedes only the wider action layout (`64a87560d`).

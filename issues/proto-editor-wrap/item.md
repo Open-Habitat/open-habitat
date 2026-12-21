@@ -1,12 +1,12 @@
 ---
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-21
 type: task
 reporter: jari
 status: open
 priority: normal
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: the editor without horizontal scrolling
@@ -18,3 +18,9 @@ Jari 12.12.2026: a household user finds that the workspace editor has to be scro
 ### 2026-12-12T04:43:42Z · @jari
 
 (via conductor) Jari 12.12.2026: the person who reported it does not use VS Code; she uses Habitat's own CodeMirror 6 editor, which has no line wrapping at all (round 1 found the same on phones). Conductor's call: CodeMirror 6 wraps lines, every file, on desktop and phone; code-server settings unchanged. Built directly as editor-codemirror-wrap; the round's code-server directions are parked.
+
+## Comments
+
+### 2026-12-21T21:21:37Z · @audit
+
+Shipped; recommend closing. The code-server alternatives in `editorin-rivitys-1` targeted the wrong editor. `d2514c8d7` (v0.1.16) adds `EditorView.lineWrapping` to the shared `CodeMirrorEditor.tsx` extensions without a width or file-type condition. No code-server preference or toggle is needed.

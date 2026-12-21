@@ -1,6 +1,6 @@
 ---
 created: 2026-11-06
-updated: 2026-11-09
+updated: 2026-12-21
 type: task
 reporter: jari
 status: done
@@ -95,3 +95,9 @@ työnkulku (`proto-integration-levels`) seuraa samaa mallia.
 - [x] Jari ratkaisee kierroksen 4: välilehdet ja Seuraava yhdeksi paikaksi
 - [x] kierros 5: kolme riffiä, joissa "seuraava" klikataan vain yhdestä paikasta (askelrivi itse, alapalkin nappi ja lukuvälilehdet, nuoli välilehtirivin lopussa); suositus ja kysymykset Jarille
 - [ ] Jari valitsee kierroksen 5 riffin
+
+## Comments
+
+### 2026-12-21T21:21:38Z · @audit
+
+Already closed (`ae562b7a5`); keep closed. The unchecked last box is stale: `m365-seuraava` A1b5 won. `6d73ba3c6` (v0.1.0) carried it into the multi-level guide. `MicrosoftLevels.tsx` uses a position-only Stepper and one footer Next/Save through parts and steps. `m365-setup-guide-field-findings` now asks how to show saved configuration, not how to advance. December’s `integraatiot` rounds concern personal connections, not this server guide.

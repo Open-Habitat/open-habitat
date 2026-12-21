@@ -1,13 +1,13 @@
 ---
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-21
 type: task
 reporter: conductor
 status: done
 priority: normal
 related: ['@proto-wide-header', '@recap-card-in-stream']
 lane: unlaned
-preparation: ready
+preparation: pending
 closed: 2026-12-13
 ---
 
@@ -30,3 +30,9 @@ Prototype where in the stream the card appears (for example after the latest mes
 ### 2026-12-13T08:07:15Z · @issuectl
 
 Round 1, direction 1 (Perässä), was implemented and verified in @recap-card-in-stream.
+
+## Comments
+
+### 2026-12-21T21:21:38Z · @audit
+
+Already closed; keep closed. `f08378ea8` (v0.1.17) implements Perässä from `tilannekatsaus-virrassa-1`: both `BrowserConversation.tsx` and `HistoryView.tsx` render the recap as a scrolling stream item, not a fixed composer banner. Settings and dismissal stay on `RecapCard`, not in the wide header.
