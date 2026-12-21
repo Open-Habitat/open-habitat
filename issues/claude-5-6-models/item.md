@@ -2,7 +2,7 @@
 created: 2026-12-21
 updated: 2026-12-21
 type: task
-status: open
+status: testing
 priority: normal
 lane: claude-5-6-models
 preparation: ready
