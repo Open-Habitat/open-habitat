@@ -72,11 +72,11 @@ func TestClaudeWorkerConversation(t *testing.T) {
 	home := t.TempDir()
 	cfg := transport.Config{Home: home, UID: os.Getuid()}
 	worktree := "/invented/src/aurinkokello__worktrees/wt-kello.dst"
-	if got := readSpinoffTranscript(cfg, spinoffFixtureID, claudeNode(worktree)); got.Availability != "unavailable" || got.Harness != "claude" {
+	if got := readSpinoffTranscript(cfg, spinoffFixtureID, "", claudeNode(worktree)); got.Availability != "unavailable" || got.Harness != "claude" {
 		t.Fatalf("a worker whose session has not appeared is not unsupported: %+v", got)
 	}
 	claudeWorkerFile(t, home, worktree, claudeWorkerSession, claudeWorkerSession, worktree+"/web")
-	got := readSpinoffTranscript(cfg, spinoffFixtureID, claudeNode(worktree))
+	got := readSpinoffTranscript(cfg, spinoffFixtureID, "", claudeNode(worktree))
 	if got.Availability != "available" {
 		t.Fatalf("%+v", got)
 	}
@@ -138,7 +138,7 @@ func TestClaudeWorkerConfinement(t *testing.T) {
 			case "foreign-owner":
 				cfg.UID = os.Getuid() + 1
 			}
-			if got := readSpinoffTranscript(cfg, spinoffFixtureID, claudeNode(worktree)); got.Availability != "unavailable" || len(got.Entries) != 0 {
+			if got := readSpinoffTranscript(cfg, spinoffFixtureID, "", claudeNode(worktree)); got.Availability != "unavailable" || len(got.Entries) != 0 {
 				t.Fatalf("%s accepted: %+v", mode, got)
 			}
 		})
@@ -157,7 +157,7 @@ func TestClaudeWorkerNewestSession(t *testing.T) {
 	past := time.Now().Add(-time.Hour)
 	_ = os.Chtimes(older, past, past)
 	claudeWorkerFile(t, home, worktree, claudeWorkerSession, claudeWorkerSession, worktree)
-	got := readSpinoffTranscript(cfg, spinoffFixtureID, claudeNode(worktree))
+	got := readSpinoffTranscript(cfg, spinoffFixtureID, "", claudeNode(worktree))
 	if got.Availability != "available" || got.Entries[len(got.Entries)-1].Blocks[0].Text != "Valmis." {
 		t.Fatalf("older session shown: %+v", got.Entries[len(got.Entries)-1])
 	}
@@ -173,7 +173,7 @@ func TestClaudeWorkerTailRead(t *testing.T) {
 	b, _ := os.ReadFile(path)
 	filler := claudeRecord(t, map[string]any{"type": "attachment", "sessionId": claudeWorkerSession, "cwd": worktree, "attachment": strings.Repeat("x", 1<<20)})
 	_ = os.WriteFile(path, []byte(strings.Repeat(filler, 9)+string(b)), 0600)
-	got := readSpinoffTranscript(cfg, spinoffFixtureID, claudeNode(worktree))
+	got := readSpinoffTranscript(cfg, spinoffFixtureID, "", claudeNode(worktree))
 	if got.Availability != "available" || !got.Truncated || got.Entries[len(got.Entries)-1].Blocks[0].Text != "Valmis." {
 		t.Fatalf("tail of a long session not shown: %s %v %d", got.Availability, got.Truncated, len(got.Entries))
 	}
@@ -191,7 +191,7 @@ func TestPiWorkerToolArgumentsInline(t *testing.T) {
 	if err := os.WriteFile(p, []byte(body), 0600); err != nil {
 		t.Fatal(err)
 	}
-	got := readSpinoffTranscript(cfg, spinoffFixtureID, n)
+	got := readSpinoffTranscript(cfg, spinoffFixtureID, "", n)
 	if got.Availability != "available" || len(got.Entries) != 3 {
 		t.Fatalf("%+v", got)
 	}

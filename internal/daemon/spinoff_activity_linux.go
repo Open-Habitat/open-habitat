@@ -47,7 +47,7 @@ func workerActivity(home *os.File, uid int, r nativeSpinoff, now time.Time) stri
 	if n.Harness != "pi" || n.Support != "supported" || p.Anchor != "state-root" || p.Availability != "available" || p.Path == nil || !safeRelative(*p.Path) {
 		return ""
 	}
-	b, cut, ok := readTaskfleetArtifact(home, uid, *p.Path, r.ID, false, workerActivityTail, true)
+	b, cut, ok := readTaskfleetArtifact(home, uid, *p.Path, r.ID, r.RunRoot, false, workerActivityTail, true)
 	if !ok {
 		return ""
 	}
@@ -87,10 +87,31 @@ func workerActivity(home *os.File, uid int, r nativeSpinoff, now time.Time) stri
 	return ""
 }
 
-// Taskfleet resolves the full run ID and emits a relative transcript hint,
-// but 0.29.1 does not expose a store identifier with that hint. Resolve only
-// that artifact (not run state), refusing duplicate readable candidates.
-func readTaskfleetArtifact(home *os.File, uid int, hint, run string, archived bool, limit int64, tail bool) ([]byte, bool, bool) {
+// Partition-aware Taskfleet anchors live locators to the logical home and
+// original locators to the exact run root. Older routers omit run_root and
+// may return physical-store-relative hints; refuse ambiguous older hints.
+func readTaskfleetArtifact(home *os.File, uid int, hint, run, runRoot string, archived bool, limit int64, tail bool) ([]byte, bool, bool) {
+	if runRoot != "" {
+		var prefix string
+		switch runRoot {
+		case "runs/" + run:
+		case "formats/4/records/" + run:
+			prefix = "formats/4/"
+		case "formats/5/records/" + run:
+			prefix = "formats/5/"
+		default:
+			return nil, false, false
+		}
+		if !safeRelative(hint) || filepath.Clean(hint) != hint {
+			return nil, false, false
+		}
+		if archived {
+			hint = filepath.Join(runRoot, hint)
+		} else if !strings.HasPrefix(hint, prefix) || prefix == "" && strings.HasPrefix(hint, "formats/") {
+			return nil, false, false
+		}
+		return readHomeFile(int(home.Fd()), filepath.Join(".taskfleet", hint), uid, limit, true, tail)
+	}
 	legacy, isolated := ".taskfleet", ".taskfleet/formats/4"
 	if archived {
 		legacy, isolated = filepath.Join(legacy, "runs", run), filepath.Join(isolated, "records", run)

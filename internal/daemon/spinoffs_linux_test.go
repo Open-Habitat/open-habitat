@@ -82,7 +82,7 @@ func TestSpinoffTranscriptConfinement(t *testing.T) {
 			if mode == "foreign-owner" {
 				cfg.UID = os.Getuid() + 1
 			}
-			got := readSpinoffTranscript(cfg, spinoffFixtureID, n)
+			got := readSpinoffTranscript(cfg, spinoffFixtureID, "", n)
 			if got.Availability != expected {
 				t.Fatalf("%s: %+v", mode, got)
 			}
@@ -458,16 +458,43 @@ func TestSpinoffArchivePreferredAndLiveFallback(t *testing.T) {
 	archive := filepath.Join("runs", spinoffFixtureID, *n.Original.Path)
 	writeSpinoffFile(t, cfg, archive, n.SessionID, n.OriginalCwd)
 	writeSpinoffFile(t, cfg, *n.Live.Path, spinoffParent, n.Worktree) // stale/wrong worker must not be substituted
-	if got := readSpinoffTranscript(cfg, spinoffFixtureID, n); got.Availability != "available" {
+	if got := readSpinoffTranscript(cfg, spinoffFixtureID, "", n); got.Availability != "available" {
 		t.Fatal(got)
 	}
 	_ = os.Remove(filepath.Join(cfg.Home, ".taskfleet", archive))
-	if got := readSpinoffTranscript(cfg, spinoffFixtureID, n); got.Availability != "unavailable" {
+	if got := readSpinoffTranscript(cfg, spinoffFixtureID, "", n); got.Availability != "unavailable" {
 		t.Fatal("wrong live worker accepted", got)
 	}
 	writeSpinoffFile(t, cfg, *n.Live.Path, n.SessionID, n.Worktree)
-	if got := readSpinoffTranscript(cfg, spinoffFixtureID, n); got.Availability != "available" {
+	if got := readSpinoffTranscript(cfg, spinoffFixtureID, "", n); got.Availability != "available" {
 		t.Fatal("valid live fallback refused", got)
+	}
+}
+
+func TestSpinoffIsolatedFiveTranscriptAnchors(t *testing.T) {
+	cfg, n := spinoffFixture(t)
+	runRoot := "formats/5/records/" + spinoffFixtureID
+	archive := filepath.Join(runRoot, *n.Original.Path)
+	writeSpinoffFile(t, cfg, archive, n.SessionID, n.OriginalCwd)
+	writeSpinoffFile(t, cfg, filepath.Join("runs", spinoffFixtureID, *n.Original.Path), n.SessionID, n.OriginalCwd)
+	if got := readSpinoffTranscript(cfg, spinoffFixtureID, runRoot, n); got.Availability != "available" {
+		t.Fatalf("archive under exact run root: %+v", got)
+	}
+	if err := os.Remove(filepath.Join(cfg.Home, ".taskfleet", archive)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readSpinoffTranscript(cfg, spinoffFixtureID, runRoot, n); got.Availability != "unavailable" {
+		t.Fatalf("selected another store after archive disappeared: %+v", got)
+	}
+	n.Live.Path = strptr("formats/5/.stage/pi-sessions/" + spinoffFixtureID + "/worker.jsonl")
+	writeSpinoffFile(t, cfg, *n.Live.Path, n.SessionID, n.Worktree)
+	if got := readSpinoffTranscript(cfg, spinoffFixtureID, runRoot, n); got.Availability != "available" {
+		t.Fatalf("logical-home-relative live locator: %+v", got)
+	}
+	for _, wrongRoot := range []string{"formats/4/records/" + spinoffFixtureID, "formats/5/records/another-run"} {
+		if got := readSpinoffTranscript(cfg, spinoffFixtureID, wrongRoot, n); got.Availability != "unavailable" {
+			t.Fatalf("accepted mismatched run root: %+v", got)
+		}
 	}
 }
 

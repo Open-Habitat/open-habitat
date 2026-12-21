@@ -54,6 +54,7 @@ type nativeSpinoff struct {
 		State string `json:"state"`
 	} `json:"supervisor"`
 	ID         string `json:"run_id"`
+	RunRoot    string `json:"run_root"`
 	Kind       string `json:"kind"`
 	Title      string `json:"title"`
 	Status     string `json:"status"`
@@ -544,7 +545,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 					// One node's conversation is the view; a later node (a
 					// retried attempt) replaces an earlier one.
 					for i := len(detail.Nodes) - 1; i >= 0 && len(views) == 0; i-- {
-						views = append(views, readSpinoffTranscript(cfg, r.ID, detail.Nodes[i]))
+						views = append(views, readSpinoffTranscript(cfg, r.ID, detail.RunRoot, detail.Nodes[i]))
 					}
 				}
 			} else {
@@ -618,7 +619,7 @@ func spinoffParentSession(w http.ResponseWriter, sessions []nativeSession, id st
 
 // openat2 resolves the entire native path beneath the trusted mapped home;
 // symlinks (including intermediate components), devices and foreign owners fail.
-func readSpinoffTranscript(cfg transport.Config, runID string, n spinoffNode) spinoffView {
+func readSpinoffTranscript(cfg transport.Config, runID, runRoot string, n spinoffNode) spinoffView {
 	v := spinoffView{NodeID: prefixBytes(n.NodeID, 128), Harness: workerHarness(n.Harness), Availability: "unavailable", Entries: []historyEntry{}}
 	if n.Harness != "pi" && n.Harness != "claude" {
 		v.Availability = "unsupported"
@@ -654,7 +655,7 @@ func readSpinoffTranscript(cfg transport.Config, runID string, n spinoffNode) sp
 		if p.Availability != "available" || p.Path == nil || *p.Path == "" || filepath.IsAbs(*p.Path) || filepath.Clean(*p.Path) == ".." || strings.HasPrefix(filepath.Clean(*p.Path), "../") || !filepath.IsAbs(cwd) {
 			continue
 		}
-		b, _, ok := readTaskfleetArtifact(home, cfg.UID, *p.Path, runID, archived, workerFileLimit, false)
+		b, _, ok := readTaskfleetArtifact(home, cfg.UID, *p.Path, runID, runRoot, archived, workerFileLimit, false)
 		if !ok {
 			continue
 		}
