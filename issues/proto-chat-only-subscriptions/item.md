@@ -4,7 +4,7 @@ updated: 2026-12-21
 type: task
 status: open
 priority: normal
-preparation: ready
+preparation: pending
 lane: chat-only-limits
 lane_seq: 4
 collision: [design-system/]
@@ -23,3 +23,7 @@ Prototype only; queued, not authorized to start yet. Settings → AI → Connect
 Open only in Connect a subscription. `vain-keskusteluun-1` settled Seuraukset; rounds 2–3 covered schedules and workers. `bd6d87c91` did not settle wrapping: `AIConnections.tsx` still renders `ChatOnlyMark` beside each restricted quick control.
 
 Compare where the limit appears before opening a plan: dialog only, one Chat only group heading, or a triangle inside the plan button with hover, keyboard focus and touch explanation. Use the same mixed unrestricted and restricted plans in one row and wrapping at phone width, then open a restricted plan. Keep `ChatOnlyUses` before commitment in all three, and leave the model picker and enforcement unchanged. These are AI plans, not the personal connection cards in `integraatiot-1` through `-3`.
+
+### 2026-12-21T21:28:37Z · @prototype-worker
+
+Round 1 is built (`result.md`, round `2026-12-21-vain-keskusteluun-tilaukset-1`). Next action: Jari picks a direction; preparation stays pending until then.
