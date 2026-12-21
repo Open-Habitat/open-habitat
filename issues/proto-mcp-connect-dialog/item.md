@@ -1,6 +1,6 @@
 ---
 created: 2026-11-20
-updated: 2026-11-23
+updated: 2026-12-21
 type: task
 reporter: jari
 status: open
@@ -132,3 +132,11 @@ sivusto ja Workspacet. Suunnat erottuvat oletusnäkymässä.
 ### 2026-11-23T14:22:44Z · @jari
 
 Jari 23.11.2026 on round 1: postponed until Jari has set up a Trello connection, taken screenshots of the real consent pages and tried it. For now direction 3 Kuitti looks best; with real screenshots parts of the others may come in. Questions 1–3 stay open.
+
+## Comments
+
+### 2026-12-21T21:22:23Z · @audit
+
+Still open, not an expired-login redesign. `9c2c0e9bb` shortened the opening, but `Integrations.tsx` still disables a same-level change and does not offer re-consent on every healthy Trello card. Kuitti was provisional. First confirm with a real Trello connection whether write is preselected and whether re-consent asks for Workspace again. Record only the observations; use synthetic examples. Do not promise a chooser or a Workspace name the host cannot supply.
+
+Then compare one axis: requested versus granted access in a final Kuitti versus on the connection card. Show read/write entry, paste, approval wait, full grant, reduced grant and correcting the wrong Workspace/site at the same level for Trello and Atlassian. Keep the short opening, provider-specific help, `integraatiot-1` Otsikossa and `integraatiot-2` phone Valikko. `integraatiot-3` owns return to a conversation after expiry, not a voluntary correction.

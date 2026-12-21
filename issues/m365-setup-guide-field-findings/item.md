@@ -42,3 +42,9 @@ Also in scope: the guide should say that without a verified publisher another or
 ### 2026-12-21T20:40:50Z · @conductor
 
 21.12.2026: next action is one prototype round (persistent summary vs step guide of what the administrator has stored); prototypes need no separate approval.
+
+### 2026-12-21T21:22:23Z · @audit
+
+Next round: where can an administrator see what Habitat has actually stored? Compare step-local guidance plus a compact result on the Microsoft row with a persistent per-level summary reopened from that row. Show Read alone, adding a level, interrupted Permissions and resume, conversion with a known or missing name, restricted tenants, unchanged counts after conversion, mixed kinds and a failed organisation-list write. Distinguish selected, saved, still needing another administrator’s consent and not yet tested. Show the same steps on desktop and phone in both languages.
+
+Hold `46f02fa79` (v0.1.22) constant: resume, tenant guidance, naming and consent fixes are no longer alternatives. Keep `m365-seuraava`’s one Next button and `entra-organisaatiot-4`’s Levels and Organisations controls. This is server configuration, not the personal card or expired sign-in journey in December’s `integraatiot-1` through `-3`.

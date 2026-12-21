@@ -1,6 +1,6 @@
 ---
 created: 2026-12-12
-updated: 2026-12-16
+updated: 2026-12-21
 type: feature
 reporter: jari
 status: open
@@ -35,3 +35,9 @@ The round's brief: one feature, "try another way": continue as a new conversatio
 ### 2026-12-16T10:00:42Z · @conductor
 
 Feature comparison (December 2026): three of four comparable workspaces offer a lightweight side question next to running work, separate from a full branch. Bring this into the direction choice for this prototype as its own discussion point (maintainer 16.12.2026).
+
+### 2026-12-21T21:22:22Z · @audit
+
+Open choice: when does a detour deserve its own conversation? `jatka-erikseen-1` recommended Viestistä; the later 12 December decision asked for a choice, not implementation. The 16 December side question was not in that comparison.
+
+Next round: from the same running conversation, compare a temporary side answer with starting a linked conversation. Show asking, the original continuing, reading and dismissing the answer versus returning to a saved branch. Use Viestistä as a reference, not a verdict. Keep the editable earlier message, latest-point copy and shared-file warning constant; distinguish rewind and file restore from both paths. Do not redesign the rail or imply the running session can already fork in place.

@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-updated: 2026-12-10
+updated: 2026-12-21
 type: task
 reporter: conductor
 status: open
@@ -63,3 +63,11 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 ### 2026-12-10T18:18:42Z · @jari
 
 (via conductor) Jari 10.12.2026, step 8 round 2 (lupa-palkissa-1): direction 1 Merkki is clearly the best, and the mark's yellow colour is good. Next: one inventory round of every agent status mark and how each is shown, including the new multiplayer states -> proto-status-marks.
+
+## Comments
+
+### 2026-12-21T21:22:22Z · @audit
+
+Next area: step 9, participant screenshots. `moninpeli-kokonaisuus-1` showed one sketch, not a choice; `SharedConversation.tsx` still calls text-only `sendGuest`. Compare only where the participant reviews one screenshot and its audience: inline above the field versus a review sheet. On desktop and phone show paste/pick, caption, remove, unsupported model, queued/cancelled and delivered as seen by sender and owner. Before Send make clear who can see it and which model receives it. No general files or added tool access.
+
+Keep Merkki in the chip row, Kentässä for a blocking request and ordinary named messages, even where production still uses `OwnerPeopleBand`. Keep Kasvot on the rail (`dd7607ba4`); status marks and the unread divider have their own rounds. `multiplayer-participant-images` owns delivery, `multiplayer-remember-tool-approval` owns approval scope. Leave removal and edge cases for step 10.
