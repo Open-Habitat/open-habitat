@@ -2,13 +2,14 @@
 created: 2026-12-21
 updated: 2026-12-21
 type: task
-status: in-progress
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mabq25qndjxzk5eabwkb3spn/product-task:taskfleet-0300-pin
 originating_run: 01mabq25qndjxzk5eabwkb3spn
 originating_run_kind: spinoff
 preparation: ready
+lane: runtime-pins
 ---
 
 # Pin Taskfleet 0.30.0 without moving existing worker runs
