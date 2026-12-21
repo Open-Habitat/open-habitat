@@ -42,11 +42,20 @@ model is not ours, and the code built for it is removed.
    every host it tunnels, so a process-wide `HTTPS_PROXY` would break ordinary
    tools. No real key goes into an environment, run record or worktree.
 4. **Settings and the CLI write keys to iron.** Saving a key sends it through
-   the gateway into iron's key file and asks iron to reload; there is no
-   read-back. Removing it deletes the file and the token's route. A site-wide
-   key is one key file whose route every admitted person's token reaches.
-5. **Scope: static keys.** Web search, model API keys, and non-rotating Slack
-   User OAuth Tokens that a person pastes. Slack is not a Habitat OAuth
+   the gateway into iron's key file and asks iron to reload. No caller,
+   including a site administrator, can read back the stored secret through the
+   API or UI. This is a product boundary, not OS-level isolation from the
+   gateway: the gateway service account can read the stored key. The same
+   custody applies to site AI keys and other site API keys. If the gateway
+   and iron are separated further, that change must cover all site keys alike.
+   Removing a key removes the credential and the token's route. A site-wide
+   key is one credential whose route every admitted person's token reaches.
+   For administrator-defined APIs, a stored key may be retested on its allowed
+   HTTPS origin, but adding a host or changing the credential header requires
+   re-entering the secret. Otherwise a test alone would act as a way to read a
+   key back.
+5. **Scope: static keys.** Web search, model API keys, administrator-defined
+   HTTPS APIs, and non-rotating Slack User OAuth Tokens that a person pastes. Slack is not a Habitat OAuth
    sign-in: the Settings gateway verifies the pasted key against Slack and
    refuses any scope outside the read ceiling. A fresh sentinel binds one
    person to one workspace and generation, with no site fallback. Iron swaps
