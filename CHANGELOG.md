@@ -17,6 +17,15 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+### Changed
+
+### Fixed
+<!-- oss-changelog:unreleased-end -->
+
+## [0.1.22] - 2026-12-20
+
+### Added
+
 - Sites can use organizational OpenID Connect sign-in, including Microsoft Entra ID. The local owner's passkey and root recovery link still work independently of the provider.
 - The website explains what a Habitat server protects and how to decide what work belongs on it.
 - **Experiment: Antigravity conversations.** Owners can sign in to a supported `agy` installation from Settings and try it as a conversation runtime. The experiment is off by default.
@@ -50,7 +59,6 @@ it carries. To upgrade, deliver the successor release and change only
 ### Security
 
 - Updated the bundled iron-proxy to 0.65.0. The operator guide clarifies where existing browser isolation controls apply and where they do not.
-<!-- oss-changelog:unreleased-end -->
 
 ## [0.1.21] - 2026-12-17
 
@@ -567,6 +575,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.1.22]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.22
 [0.1.15]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.15
 [0.1.14]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.14
 [0.1.13]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.13
