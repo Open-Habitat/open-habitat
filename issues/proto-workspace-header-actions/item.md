@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10
-updated: 2026-12-11
+updated: 2026-12-21
 type: improvement
 reporter: jari
 status: open
@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/ws-header-actions
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: workspace header actions, Moninpeli as a low wide button and icon buttons in a column
@@ -36,3 +36,15 @@ Maintainer 10.12.2026, looking at the workspace front page header on the current
 ### 2026-12-11T09:16:35Z · @conductor
 
 11.12.: implementation filed as @workspace-header-model-icons (Sarake + Kehys, per Jari 11.12.).
+
+### 2026-12-21T21:18:39Z · @agent
+
+No round 4 drawn: the question is decided and shipped. Recommend closing this issue; closing is left to Jari.
+
+- **Choice:** round 1 direction 1 Sarake and round 3 direction 1 Kehys (Decisions above), which Jari called ready for the implementation spec.
+- **Code:** `ad10fd4c7`, through @workspace-header-model-icons (status `testing`). `WorkspaceActions.tsx` stacks New conversation, Moninpeli and New worktree as low buttons, with GitHub, hide and delete in an icon column beside them. `WorkspaceHeader.css` carries the narrow and phone layouts.
+- **Round 1 questions, as built:** Moninpeli sits under New conversation, and it stays absent in a hidden workspace.
+- **Model icon, superseded since:** provider marks came with @provider-logos-in-model-icons (`fec0359a5`), and @model-chip-drop-model-glyph (`92b182279`, 21.12.) then removed the tier frame wherever a provider logo exists. The latter explicitly asked for no prototype round. The Kehys frame is therefore not to be restored from this issue.
+- **Remaining check, not a design question:** the implementation result says a header with Moninpeli on, and the 480–760 px width, were not captured. That belongs to the live check of @workspace-header-model-icons.
+
+This was checked from code, issues and git history; the header was not rendered again.
