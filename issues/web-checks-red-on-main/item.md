@@ -1,15 +1,16 @@
 ---
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-21
 type: bug
 reporter: conductor
-status: testing
+status: fixed
 preparation: ready
 priority: normal
 related: ['@m365-setup-guide-defects']
 commits:
 - hash: 70a342b46
   summary: restore checks after OIDC sign-in changes
+closed: 2026-12-21
 ---
 
 # Web checks red on main: import order in two files and 15 Vitest failures

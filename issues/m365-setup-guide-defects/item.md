@@ -1,12 +1,13 @@
 ---
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-21
 type: bug
 reporter: conductor
 status: testing
 preparation: ready
 priority: normal
 related: ['@m365-setup-guide-field-findings']
+lane: m365-tenants
 ---
 
 # Microsoft setup guide: keep an interrupted walk, complete the Entra tenant step, align names, state consent

@@ -1,13 +1,14 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-21
 type: task
-status: untriaged
+status: done
 priority: normal
 provenance: chat
 source_ref: taskfleet:01ma27thmsycbnb4tweqjkg4gx/website-suitability
 originating_run: 01ma27thmsycbnb4tweqjkg4gx
 originating_run_kind: spinoff
+closed: 2026-12-21
 ---
 
 # Explain what teams may put on an Open Habitat server

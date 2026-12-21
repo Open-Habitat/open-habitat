@@ -1,12 +1,13 @@
 ---
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-21
 type: feature
 reporter: jari
 status: testing
 preparation: ready
 priority: normal
 related: ['@antigravity-conversations']
+lane: harness-adapters
 ---
 
 # Sign in to Antigravity from Settings, not a terminal

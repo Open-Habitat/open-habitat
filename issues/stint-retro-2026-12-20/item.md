@@ -3,8 +3,9 @@ created: 2026-12-21
 updated: 2026-12-21
 type: chore
 reporter: conductor
-status: open
+status: done
 priority: normal
+closed: 2026-12-21
 ---
 
 # Session record 20.–21.12.2026

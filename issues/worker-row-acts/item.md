@@ -1,11 +1,12 @@
 ---
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-21
 type: improvement
 reporter: jari
 status: testing
 preparation: ready
 priority: normal
+lane: worker-adoption
 ---
 
 # Worker row request: let the agent handle the worker instead of asking

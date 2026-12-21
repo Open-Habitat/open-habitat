@@ -1,13 +1,14 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-21
 type: improvement
-status: untriaged
+status: done
 priority: normal
 provenance: chat
 source_ref: taskfleet:01ma2165w8acwkk9h29bb85jwb/chrome-unattended-upgrades
 originating_run: 01ma2165w8acwkk9h29bb85jwb
 originating_run_kind: spinoff
+closed: 2026-12-21
 ---
 
 # Keep the server browser eligible for unattended Chrome updates

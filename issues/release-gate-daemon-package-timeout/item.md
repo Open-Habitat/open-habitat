@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-updated: 2026-12-18
+updated: 2026-12-21
 type: bug
 status: testing
 priority: normal
@@ -15,6 +15,7 @@ commits:
 - hash: 73da0c6a6
   summary: Give the daemon race suite its own watchdog
 preparation: ready
+lane: release-runtime
 ---
 
 # Clean gate daemon suite exceeds its package timeout when the VM runs slowly

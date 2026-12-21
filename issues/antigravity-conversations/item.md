@@ -1,12 +1,13 @@
 ---
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-21
 type: feature
 reporter: conductor
 status: testing
 preparation: ready
 priority: normal
 related: ['@antigravity-acp-fit', '@google-ai-subscription']
+lane: harness-adapters
 ---
 
 # Antigravity conversations: Google's own agent as an experimental conversation runtime

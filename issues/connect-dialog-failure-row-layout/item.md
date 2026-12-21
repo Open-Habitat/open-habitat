@@ -1,11 +1,12 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-21
 type: bug
 reporter: jari
-status: untriaged
+status: fixed
 priority: normal
 provenance: chat
+closed: 2026-12-21
 ---
 
 # Service failure row in the connect dialog: text squeezed into a narrow middle column

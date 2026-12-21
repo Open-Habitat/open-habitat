@@ -1,12 +1,13 @@
 ---
 created: 2026-12-18
-updated: 2026-12-19
+updated: 2026-12-21
 type: bug
 reporter: jari
 status: testing
 provenance: chat
 preparation: ready
 priority: normal
+lane: chat-only-limits
 ---
 
 # Scheduled run model choice: not the shared model picker, and the chosen model is not kept or used

@@ -1,13 +1,14 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-21
 type: improvement
-status: untriaged
+status: done
 priority: normal
 provenance: chat
 source_ref: taskfleet:01ma208qnah14hszwek6k1qbms/page-reader-host-chrome
 originating_run: 01ma208qnah14hszwek6k1qbms
 originating_run_kind: spinoff
+closed: 2026-12-21
 ---
 
 # Keep the page-reading browser current with host security updates

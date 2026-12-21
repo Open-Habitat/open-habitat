@@ -1,13 +1,14 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-21
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: release-gate
 source_ref: taskfleet:01ma2s0b4xft4btf3yknsxwqn9/upgrade-rehearsal:admin-access-list-display-name
 originating_run: 01ma2s0b4xft4btf3yknsxwqn9
 originating_run_kind: spinoff
+closed: 2026-12-21
 ---
 
 # Admin access list rejects joined local accounts with a display name

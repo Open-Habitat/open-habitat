@@ -1,14 +1,15 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-21
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Pilot report investigated with a synthetic reproduction
 source_ref: taskfleet:01ma27vt1zp7a227ekswqe4j99/pilot-report:process-tool-spawn-enoent
 originating_run: 01ma27vt1zp7a227ekswqe4j99
 originating_run_kind: spinoff
+closed: 2026-12-21
 ---
 
 # Process start can report success when its working directory is missing

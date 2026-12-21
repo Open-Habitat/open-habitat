@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-21
 type: improvement
 reporter: conductor
 status: open
@@ -9,6 +9,7 @@ source_ref: field-test/m365-multitenant-2026-12-17
 preparation: ready
 priority: normal
 related: ['@m365-tenants-setup-guide-shared-apps', '@m365-tenants-ui']
+lane: m365-tenants
 ---
 
 # Microsoft setup guide: six gaps found by a real multi-organisation setup
@@ -37,3 +38,7 @@ Investigate against current main (the tester ran v0.1.18; some of this may have 
 ### 2026-12-18T04:32:01Z · @conductor
 
 Also in scope: the guide should say that without a verified publisher another organisation always needs administrator consent (the reply to the tester promised this).
+
+### 2026-12-21T20:40:50Z · @conductor
+
+21.12.2026: next action is one prototype round (persistent summary vs step guide of what the administrator has stored); prototypes need no separate approval.

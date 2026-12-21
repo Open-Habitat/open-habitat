@@ -1,13 +1,14 @@
 ---
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-21
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9z7qj4pw3hyd8pq5pxrn2m5/microsoft-sign-in-setup-failure
 originating_run: 01m9z7qj4pw3hyd8pq5pxrn2m5
 originating_run_kind: spinoff
+closed: 2026-12-21
 ---
 
 # Microsoft 365 sign-in hides a failure after Microsoft approves access

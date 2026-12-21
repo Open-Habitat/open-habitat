@@ -1,11 +1,12 @@
 ---
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-21
 type: bug
 reporter: jari
 status: testing
 preparation: ready
 priority: normal
+lane: editor
 ---
 
 # A file link outside the workspace opens in a modal viewer instead of the editor

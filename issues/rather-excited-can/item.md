@@ -1,13 +1,14 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-21
 type: improvement
-status: untriaged
+status: done
 priority: normal
 provenance: chat
 source_ref: taskfleet:01ma204s8y1nx568nsasymv9pp/installation-guide-as-release-asset
 originating_run: 01ma204s8y1nx568nsasymv9pp
 originating_run_kind: spinoff
+closed: 2026-12-21
 ---
 
 # The installation guide should come from the release being installed

@@ -1,8 +1,8 @@
 ---
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-21
 type: bug
-status: testing
+status: fixed
 preparation: ready
 priority: normal
 provenance: other
@@ -13,6 +13,7 @@ originating_run_kind: spinoff
 commits:
 - hash: 3af891d070d275135097e9fdb0c1790ccc476d31
   summary: 'fix(host): handle an optional browser runtime added by upgrade'
+closed: 2026-12-21
 ---
 
 # Upgrade stops after closing entry when successor adds a browser runtime

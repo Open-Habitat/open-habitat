@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-21
 type: bug
 status: testing
 preparation: ready
@@ -10,6 +10,7 @@ provenance_detail: Observed during a named-release upgrade
 source_ref: taskfleet:01ma3wwmx1hsqeh8t4qpt6841k/upgrade:iron-state-migration-owner
 originating_run: 01ma3wwmx1hsqeh8t4qpt6841k
 originating_run_kind: spinoff
+lane: iron-own-account
 ---
 
 # Iron state migration rejects the site key copy it creates

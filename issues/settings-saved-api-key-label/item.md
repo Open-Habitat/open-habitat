@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-21
 type: bug
 status: testing
 priority: normal
@@ -8,6 +8,7 @@ provenance: chat
 source_ref: taskfleet:01m9z7mszcyjfjs7b7t0fkwg71/report:settings-saved-api-key-label
 originating_run: 01m9z7mszcyjfjs7b7t0fkwg71
 originating_run_kind: spinoff
+lane: i18n
 ---
 
 # Settings shows technical jargon for a saved API key without a suffix

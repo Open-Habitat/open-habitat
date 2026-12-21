@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-21
 type: bug
 status: testing
 preparation: ready
@@ -16,6 +16,7 @@ assessment_classification: CONFIRMED
 assessment_outcome: FIX_WITH_CARE
 review_confidence: probable
 review_target: 750e8452b
+lane: view-versions
 ---
 
 # View home links fail in Chromium when the gateway redirects to the entry

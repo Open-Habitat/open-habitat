@@ -1,11 +1,12 @@
 ---
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-21
 type: task
 reporter: conductor
-status: testing
+status: done
 preparation: ready
 priority: normal
+closed: 2026-12-21
 ---
 
 # Pin Taskfleet 0.29.1 with a per-home isolated transition at host upgrade
