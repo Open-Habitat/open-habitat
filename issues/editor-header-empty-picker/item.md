@@ -1,13 +1,13 @@
 ---
 created: 2026-12-13
-updated: 2026-12-14
+updated: 2026-12-21
 type: improvement
 status: open
 priority: normal
 provenance: chat
 source_ref: chat:editor-header-empty-picker
 lane: editor-picker
-preparation: ready
+preparation: pending
 ---
 
 # Make files discoverable when opening an empty editor from the conversation header
@@ -21,3 +21,16 @@ Confirmed twice on 0.1.17. The opening tooltip describes the split and hard-code
 ### 2026-12-14T09:13:17Z · @maintainer
 
 Interactive prototype only. No production changes before choosing the design.
+
+## Comments
+
+### 2026-12-21T21:46:27Z · @audit
+
+Drawn in round 1 (`2026-12-14-tyhja-editori`), not chosen, not shipped. No second round: it would redraw an unanswered question. Keep this open; closing would drop a confirmed problem.
+
+- Production still has it: `BrowserDocument.tsx` sets EditorPath's `reveal` only for folder links, so a blank header launch leaves the picker closed. `workspaceEditor.ts` still has the long tooltip with Ctrl+Alt+K, and `editorPath.ts` still labels the root Työtila.
+- Waiting for the choice: 1 Polku, 2 Kansiot (the round's recommendation) or 3 Haku.
+- Context the round does not mention: on 2026-12-12 Jari chose Polku and no permanent file tree for moving between files (`proto-editor-right-panel`, round 2). Kansiot shows a tree only while no file is open, so it can coexist with that choice, but it adds a second way to browse. Polku reuses the existing one.
+- Not covered by the round: a blank VS Code pane.
+
+The round was rebuilt from today's components and passed the shared check (72 captures). Outside git: `/var/tmp/agent-keep/2026-12-14-tyhja-editori/` (`offline.html`, `shots/`).
