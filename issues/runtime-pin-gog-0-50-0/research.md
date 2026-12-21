@@ -1,0 +1,35 @@
+Verdict: safe-to-bump
+
+Raise the integrations pin. The main gain is fewer duplicate Gmail sends and drafts after ambiguous server failures. The CLI changes how it parses some repeated flags, but Habitat neither builds those arguments nor teaches the old syntax. The daemon's grant and keyring contract still works.
+
+## Installability and provenance
+
+At 17:47 UTC on 2026-12-21, [GitHub's latest release](https://api.github.com/repos/openclaw/gogcli/releases/latest) was [v0.50.0](https://github.com/openclaw/gogcli/releases/tag/v0.50.0), published at 16:04:46 UTC, under two hours old. Little field experience yet. Compared with [v0.49.0](https://github.com/openclaw/gogcli/releases/tag/v0.49.0), the repository, automated publisher and verified SSH tag signing key match. The [31-commit comparison](https://github.com/openclaw/gogcli/compare/v0.49.0...v0.50.0) and full tagged trees show no release workflow or installer change. Both candidate binaries report clean revision `3982bb0125cdf45b6598ef53b4b45e27f2b26048`.
+
+Downloaded both versions for both targets. SHA-256 matched upstream checksums; candidate hashes also match [GitHub asset metadata](https://api.github.com/repos/openclaw/gogcli/releases/tags/v0.50.0). The release is not immutable. The signing manifest covers macOS only; GitHub's repository attestation lookup returned 404 for both Linux archive digests. Treat these as checksum pins, not independently attested Linux builds.
+
+| Target | Download bytes, old → new | Extracted `./gog` bytes, old → new | Candidate SHA-256 |
+| --- | ---: | ---: | --- |
+| linux-amd64 | 15,100,438 → 15,182,633 | 45,437,088 → 45,686,944 | `2011c630eb396f8e8bab5575acbf1f7153ed74c8eb278d8d98ba37be1187cd95` |
+| linux-arm64 | 13,595,155 → 13,669,145 | 41,615,520 → 41,877,664 | `d3f6be9d628653e274b3b3dbaca04d610c411670382581fe724711e23d56577a` |
+
+Each target takes only its own `gogcli_0.50.0_linux_<arch>.tar.gz`. These are component sizes, not recompressed profile sizes. `file` and `go version -m` show static Linux ELF, CGO off, amd64 v1 and arm64 v8.0. [go.mod](https://github.com/openclaw/gogcli/blob/v0.50.0/go.mod) retains Go 1.26 as source minimum; embedded Go moves 1.27.4 → 1.27.5. No host Go requirement to run it. Node 26.15.1 is for upstream worker/docs CI, not this executable. Habitat's Node 22.24.0 (`runtime/core/artifact-lock.json`) is unaffected. No npm package, native addon, lifecycle script, npm registry signature or npm provenance attestation applies.
+
+[MIT](https://github.com/openclaw/gogcli/blob/v0.50.0/LICENSE) is unchanged. The two candidate binaries agree on all 57 dependency modules; 24 version updates, no added or removed paths. Updates include Google clients, gRPC, MCP, OpenTelemetry, Markdown, jose2go and Go networking/crypto libraries. Generated notices in scratch from both binaries with `scripts/go-binary-notices.py`; after removing versions and module hashes the result matched the checked-in notice byte for byte, including licence, patent and attribution text. No new supplement needed.
+
+## Product impact and compatibility
+
+- `internal/host/integrations_linux.go` publishes `bin/gog` and checks its release version. `internal/daemon/integrations/google_linux.go` supplies the agent skill for Gmail, Calendar, Contacts, Drive and native Sheets, Docs and Slides. Drive file sync remains with rclone.
+- `gogCommand`, `CheckGrant`, `googleGrant` and `googleExportRefresh` depend on the isolated file keyring, JSON auth records and service probes (Gmail labels, calendars, contacts). The upstream [auth changes](https://github.com/openclaw/gogcli/pull/1390) concern scope selection, not the daemon's imported grant. The layout and file-keyring diffs remove unused helpers. On amd64, using synthetic data, v0.50.0 listed the scopes and exported the expected refresh token from a v0.49.0 store and from a fresh candidate credentials-set/token-import flow. Export used piped stdout as in `internal/daemon/integrations/tool_linux.go`. No live consent or arm64 execution tested.
+- [Release notes](https://github.com/openclaw/gogcli/releases/tag/v0.50.0): Gmail and Chat now keep commas in attachment paths; repeat `--attach` per file. Forms similarly requires separate `--option` and `--correct` occurrences. Flag this for custom scripts. The generated `Skill` points to native help rather than prescribing comma lists. Gmail no longer replays affected whole writes on 5xx, including matching raw API calls; rate-limit/auth retries and resumable chunks remain. Check delivery before retrying manually. Sheets disambiguates whole-tab ranges, Contacts prefers exact email matches, Docs fixes image-selector dry runs and Search Console normalizes query fields. No affected output parser in the adapter.
+
+## Bump and proof
+
+1. In `runtime/profiles/integrations/artifact-lock.json`, update both download filenames, URLs and SHA-256 values and both tool versions and archive references. Keep `./gog` and the existing notice binding. Regenerate `runtime/profiles/integrations/gog-THIRD-PARTY-NOTICES` with `python3 scripts/go-binary-notices.py generate --out <notice> <amd64-binary> <arm64-binary>`. No carried gog patch, npm/package-lock, browser lock, Cargo/crate inventory, Ubuntu requirement or core pin change.
+2. Update the verifier map in `internal/host/integrations_linux.go`, both fixture maps in `internal/host/integrations_linux_test.go`, and both pin and version-output checks in `scripts/test-integrations-runtime.py`.
+3. Run `python3 scripts/test-profile-runtime-build.py`, `go test ./internal/host -run 'TestMergeIntegrationTools|TestIntegrationsClosure'` and `go test ./internal/daemon/integrations -run TestGoogle`. These check notice binding, host policy and adapter behavior, not actual provider access.
+4. Per `TESTING.md` (Integration tools) and `docs/operations.md` (Build and verify runtime archives), on each matching native architecture build with `scripts/build-profile-runtime.sh --target <target> integrations <output>`, run `python3 scripts/test-integrations-runtime.py <output> <core-runtime>` and repeat the synthetic keyring check. Regenerate profile inventory and archive, pair with same-target core and run `runtime-release manifest` for the corresponding Ubuntu platform to verify closure and generate `release.json`. These are bump checks, not results from this research.
+
+## Separate proposals
+
+[Chat updates](https://github.com/openclaw/gogcli/pull/1379) make a recent-spaces digest possible with `chat spaces list --all --sort recent`, activity timestamps and [stable sender fields](https://github.com/openclaw/gogcli/pull/1373). This needs a separate Chat service decision, API enablement, explicit read scopes and consent, grant mapping, probes, skill guidance and tests for partial grants and absent timestamps. Do not expand consent in the bump. The new `--gmail-scope modify` needs no product feature: `googleScopes` already requests `gmail.modify` without settings permissions and `googleReadScopes` keeps read-only separate.
