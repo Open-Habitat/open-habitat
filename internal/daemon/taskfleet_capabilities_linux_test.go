@@ -23,7 +23,7 @@ func TestTaskfleetCapabilitiesReleasedReplies(t *testing.T) {
 		if err != nil || got.NativeSignIn != tc.status || got.Probe.Qualification != tc.name {
 			t.Fatalf("reply: %+v, %v", got, err)
 		}
-		if got.piSettingsStatus(t.TempDir(), uint32(os.Geteuid())) != "unavailable" {
+		if got.piSettingsProbeStatus(t.TempDir(), uint32(os.Geteuid())) != "unavailable" {
 			t.Fatal("fixture store attested a different Settings directory")
 		}
 		if _, err := decodeTaskfleetCapabilities(b, "other"); err == nil {
@@ -63,15 +63,20 @@ func TestTaskfleetPiSettingsStoreIdentity(t *testing.T) {
 	st := info.Sys().(*syscall.Stat_t)
 	relative := ".pi/agent"
 	c.Probe.Store = &taskfleetNativeStore{"pi_agent_dir", &st.Uid, fmt.Sprintf("fs-v1:%d:%d", st.Dev, st.Ino), &relative}
-	if got := c.piSettingsStatus(home, st.Uid); got != "present" {
+	if got := c.piSettingsProbeStatus(home, st.Uid); got != "present" {
 		t.Fatalf("matching native store -> %s", got)
 	}
-	if got := c.piSettingsStatus(home, st.Uid+1); got != "unavailable" {
+	if got := c.piSettingsProbeStatus(home, st.Uid+1); got != "unavailable" {
 		t.Fatalf("different UID -> %s", got)
 	}
+	c.Probe.Store.Kind = "codex_home"
+	if got := c.piSettingsProbeStatus(home, st.Uid); got != "unavailable" {
+		t.Fatalf("Pi profile with a foreign store kind -> %s", got)
+	}
+	c.Probe.Store.Kind = "pi_agent_dir"
 	for _, harness := range []string{"claude", "codex"} {
 		c.Harness = &harness
-		if got := c.piSettingsStatus(home, st.Uid); got != "unavailable" {
+		if got := c.piSettingsProbeStatus(home, st.Uid); got != "unavailable" {
 			t.Fatalf("%s probe routed to Pi Settings: %s", harness, got)
 		}
 	}
@@ -83,7 +88,7 @@ func TestTaskfleetPiSettingsStoreIdentity(t *testing.T) {
 	if err := os.Mkdir(path, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if got := c.piSettingsStatus(home, st.Uid); got != "unavailable" {
+	if got := c.piSettingsProbeStatus(home, st.Uid); got != "unavailable" {
 		t.Fatalf("different inode at the same path -> %s", got)
 	}
 	if err := os.Remove(path); err != nil {
@@ -92,7 +97,26 @@ func TestTaskfleetPiSettingsStoreIdentity(t *testing.T) {
 	if err := os.Symlink(path+"-old", path); err != nil {
 		t.Fatal(err)
 	}
-	if got := c.piSettingsStatus(home, st.Uid); got != "unavailable" {
+	if got := c.piSettingsProbeStatus(home, st.Uid); got != "unavailable" {
 		t.Fatalf("moved store behind a symlink -> %s", got)
+	}
+}
+
+// A real smoke can hand off the verbatim reply while its disposable native
+// directory still exists. Do not configure this against an account's real home.
+func TestTaskfleetPiSettingsRealProbe(t *testing.T) {
+	if os.Getenv("OH_TEST_TASKFLEET_PROBE") == "" {
+		t.Skip("requires the real Pi smoke reply and its live disposable fixture home")
+	}
+	b, err := os.ReadFile(os.Getenv("OH_TEST_TASKFLEET_PROBE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decodeTaskfleetCapabilities(b, "chat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status := got.piSettingsProbeStatus(os.Getenv("OH_TEST_TASKFLEET_PROBE_HOME"), uint32(os.Geteuid())); status != "present" {
+		t.Fatalf("live disposable Pi probe -> %s", status)
 	}
 }

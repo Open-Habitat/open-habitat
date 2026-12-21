@@ -83,8 +83,9 @@ func decodeTaskfleetCapabilities(b []byte, profile string) (*taskfleetCapabiliti
 
 // Pi Settings uses HOME/.pi/agent and ignores an inherited PI_CODING_AGENT_DIR.
 // A profile name or a matching path alone cannot attest that same directory.
-// Only return the status and never let Settings serialize the native DTO.
-func (c *taskfleetCapabilities) piSettingsStatus(home string, uid uint32) string {
+// This returns only a profile/model probe result, not a credential verdict.
+// In particular, "required" is not proof that the person is signed out.
+func (c *taskfleetCapabilities) piSettingsProbeStatus(home string, uid uint32) string {
 	const unavailable = "unavailable"
 	if c == nil || c.Harness == nil || *c.Harness != "pi" || c.Probe == nil || c.Probe.Qualification != "qualified" ||
 		(c.NativeSignIn != "present" && c.NativeSignIn != "required") {
