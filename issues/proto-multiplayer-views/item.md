@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/proto-multiplayer-views
 lane: unlaned
-preparation: ready
+preparation: pending
 related: ['@multiplayer-live-test-findings']
 ---
 
@@ -71,3 +71,7 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 Next area: step 9, participant screenshots. `moninpeli-kokonaisuus-1` showed one sketch, not a choice; `SharedConversation.tsx` still calls text-only `sendGuest`. Compare only where the participant reviews one screenshot and its audience: inline above the field versus a review sheet. On desktop and phone show paste/pick, caption, remove, unsupported model, queued/cancelled and delivered as seen by sender and owner. Before Send make clear who can see it and which model receives it. No general files or added tool access.
 
 Keep Merkki in the chip row, Kentässä for a blocking request and ordinary named messages, even where production still uses `OwnerPeopleBand`. Keep Kasvot on the rail (`dd7607ba4`); status marks and the unread divider have their own rounds. `multiplayer-participant-images` owns delivery, `multiplayer-remember-tool-approval` owns approval scope. Leave removal and edge cases for step 10.
+
+### 2026-12-21T21:39:05Z · @agent
+
+Step 9 round 1 is ready for Jari's choice: design-system/prototypes/rounds/2026-12-21-moninpeli-kuvakaappaus-1/ (NOTES.md). Recommendation: direction 1, review in the message field. Open conflict: multiplayer-participant-images keeps a queued screenshot sender-only, while the 9.12. choice shows queued messages to everyone at once; the round follows the latter and asks.

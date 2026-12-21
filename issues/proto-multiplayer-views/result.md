@@ -1,3 +1,25 @@
+# Kierros: osallistujan kuvakaappaus (21.12., vaihe 9, kierros 1)
+
+Missä osallistuja tarkistaa yhden kuvakaappauksen ja sen yleisön ennen
+lähetystä?
+
+- **1 Kentän yllä**: kuva, yleisö ja malli viestikentässä tekstin yllä; tavallinen Lähetä.
+- **2 Tarkistusarkki**: iso kuva, ihmiset nimeltä ja kuvateksti arkissa keskustelun päällä; arkin oma Lähetä.
+
+Suositus: **1**. Yleisö ja malli lukevat molemmissa ennen lähetystä, ja kuva on
+silti tavallinen viesti. Suunta 2 on parempi, jos suurin huoli on kuvaan
+vahingossa jäänyt sisältö.
+
+- Perustelut, tilanteet, hostin oletukset ja kysymykset: `design-system/prototypes/rounds/2026-12-21-moninpeli-kuvakaappaus-1/NOTES.md`
+- Rakennettu näkymä (ei versionhallinnassa): `design-system/prototypes/dist/2026-12-21-moninpeli-kuvakaappaus-1/offline.html`
+- Kuvat: `/var/tmp/agent-keep/2026-12-21-moninpeli-kuvakaappaus-1/` (`tilat/` jokainen tilanne kehyksittäin DSF 2, `check/` kierroksen tarkistus)
+
+Ratkaistava ennen toteutusta: `multiplayer-participant-images` pitää jonossa
+olevan kuvan vain lähettäjällä, mutta 9.12. valittiin, että jonon viestit
+näkyvät kaikille heti. Kierros noudattaa jälkimmäistä.
+
+---
+
 # Kierros: palkin tila, kun keskustelu kysyy sinulta lupaa (10.12., vaihe 8, kierros 2)
 
 ## Lyhyesti Jarille
