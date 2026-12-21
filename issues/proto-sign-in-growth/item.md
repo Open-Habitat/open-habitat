@@ -1,6 +1,6 @@
 ---
 created: 2026-12-03
-updated: 2026-12-04
+updated: 2026-12-21
 type: feature
 status: open
 priority: normal
@@ -9,7 +9,7 @@ originating_run: conductor
 originating_run_kind: conductor
 lane: local-sign-in-proto
 lane_seq: 2
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: how local sign-in grows to a team and a company (invites, GitHub/OIDC, linking), simulated demo
@@ -56,3 +56,14 @@ Identity model to show consistently: `local:<id>`, `github:<numeric id>`,
 ### 2026-12-04T05:54:27Z · @jari
 
 (via conductor) Maintainer 4.12.2026, round 3: (1) the rule 'one person, one sign-in source' is accepted as shown. (2) Direction B, no exceptions: company-person administrators have no fallback passkey; the owner (passkey person) is the way in during a company outage. (3) Changed from round 1: the same person must be the same account. A company email address identifies the person (same email, same account), because company mailboxes are not forged; the 'Olen uusi täällä' path must not create a second account for an email that already has one. Conductor's implementation condition, in line with his reason: the match uses only the email the configured company provider asserts as verified in the company's own domain, never an address a person typed. (4) Accepted: an open session ends at most 8 h after the company closes the account; removing the person in Settings ends it at once. (5) Too much of a corner case to take a position now; not designed. Sign-in growth is settled for oidc-sign-in.
+
+## Comments
+
+### 2026-12-21T20:55:30Z · @prototype-worker
+
+Settled and shipped; recommend closing (the maintainer closes). No new prototype round was drawn: a new demo would re-ask answered questions.
+
+- Rounds `2026-12-03-kirjautumisen-laajeneminen-1..3` cover this brief; the decisions of 4.12.2026 above end with "settled for oidc-sign-in".
+- Invites shipped in `local-sign-in-invites` (done 12.12.2026). Organisation sign-in is on main (`de4eb636e`) and `oidc-sign-in` is in testing, with its live Entra acceptance outstanding.
+- Linking has no step of its own to draw: on 17.12.2026 the maintainer decided in `oidc-sign-in` that the first OIDC sign-in opens the existing account with the same verified email, and that the owner's passkey stays as the fallback.
+- Not shipped: recovery for an invited person who loses their last passkey, filed as @local-sign-in-invitee-recovery.

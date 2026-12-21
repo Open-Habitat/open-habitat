@@ -1,6 +1,6 @@
 ---
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-21
 type: feature
 status: open
 priority: normal
@@ -9,7 +9,7 @@ originating_run: conductor
 originating_run_kind: conductor
 lane: local-sign-in-proto
 lane_seq: 1
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: local sign-in for a lone administrator (one-time link + passkey), simulated demo
@@ -73,3 +73,14 @@ Settled over two rounds (3.12.2026): Linkki; account name as in the demo; displa
 ## Reopen Notes — 2026-12-03
 
 _Add rationale for reopening here._
+
+## Comments
+
+### 2026-12-21T20:55:30Z · @prototype-worker
+
+Settled and shipped; recommend closing (the maintainer closes). No new prototype round was drawn: a new demo would re-ask answered questions.
+
+- Rounds `2026-12-03-paikallinen-kirjautuminen-1..3` cover this brief; the decisions of 3.12.2026 above end with "fully settled for implementation".
+- The code is on main: one-time link (`internal/cli/host_sign_in_link_linux.go`), setup, sign-in and recovery pages with expired, used, revoked and invalid link messages (`web/src/app/LocalSignIn.tsx`), and passkey settings (`web/src/app/PasskeySettings.tsx`).
+- Still open elsewhere: the real-device acceptance in `local-sign-in`.
+- Not shipped: recovery for an invited person who loses their last passkey, filed as @local-sign-in-invitee-recovery.
