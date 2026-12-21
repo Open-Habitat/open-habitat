@@ -20,6 +20,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Changed
 
 - Model chips, pickers, and workspace controls show the provider logo without the extra model symbol.
+- New Claude subscription sign-ins use Opus 5.6 by default, and automatic Claude recaps use Sonnet 5.6. Your saved model choices stay as they are.
 - Habitat bundles Taskfleet 0.32.0. On qualified upgrades, running workers keep their existing sessions. An upgrade from the previous bundled router waits for any unfinished per-account setup instead of leaving those accounts unable to start new work.
 
 ### Fixed

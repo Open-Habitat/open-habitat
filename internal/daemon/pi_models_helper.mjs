@@ -146,7 +146,7 @@ async function main() {
   const initialize = action === 'initialize-claude' && !settings.getDefaultModel() && !settings.getDefaultProvider();
   if (action === 'select' || initialize) {
     const model = initialize
-      ? models.find(m => m.provider === 'claude-bridge' && m.id === 'claude-opus-5-5')
+      ? models.find(m => m.provider === 'claude-bridge' && m.id === 'claude-opus-5-6')
       : models.find(m => m.id === selected && m.provider === (process.env.OH_PI_PROVIDER || 'openai-codex'));
     if (!model) { rejection = 'model_unavailable'; throw Error('model'); }
     const thinking = initialize

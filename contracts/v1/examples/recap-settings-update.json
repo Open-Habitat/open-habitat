@@ -1,7 +1,7 @@
 {
   "level": "custom",
   "delay_seconds": 300,
-  "model": "claude-bridge/claude-sonnet-5-5",
+  "model": "claude-bridge/claude-sonnet-5-6",
   "words": 30,
   "next_words": 12,
   "messages": 16,

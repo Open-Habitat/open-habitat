@@ -157,7 +157,7 @@ esac
 		t.Fatalf("onboarding not recorded: %v %v", config, err)
 	}
 	settings, err := p.catalog(t.Context(), "")
-	if err != nil || settings.DefaultProvider == nil || *settings.DefaultProvider != "claude-bridge" || settings.DefaultModel == nil || *settings.DefaultModel != "claude-opus-5-5" || settings.DefaultThinking != "medium" {
+	if err != nil || settings.DefaultProvider == nil || *settings.DefaultProvider != "claude-bridge" || settings.DefaultModel == nil || *settings.DefaultModel != "claude-opus-5-6" || settings.DefaultThinking != "medium" {
 		t.Fatalf("first Claude login default: %+v %v", settings, err)
 	}
 	// ModelRuntime may create an empty Pi auth store, never a Claude token copy.
@@ -205,9 +205,15 @@ func TestClaudeAuthorizationURLRejectsRedirects(t *testing.T) {
 	}
 }
 func TestClaudeModelFamilyGrouping(t *testing.T) {
-	models := []piModel{{Provider: "claude-bridge", ID: "claude-fable-5"}, {Provider: "claude-bridge", ID: "claude-fable-5-1"}, {Provider: "claude-bridge", ID: "claude-opus-5-5"}, {Provider: "claude-bridge", ID: "claude-haiku-4-5"}}
+	models := []piModel{
+		{Provider: "claude-bridge", ID: "claude-fable-5"},
+		{Provider: "claude-bridge", ID: "claude-fable-5-1"},
+		{Provider: "claude-bridge", ID: "claude-opus-5-5"},
+		{Provider: "claude-bridge", ID: "claude-haiku-4-5"},
+		{Provider: "claude-bridge", ID: "claude-opus-5-6"},
+	}
 	groupModels(models)
-	if !models[0].Older || models[1].Older || models[2].Older || models[3].Older {
+	if !models[0].Older || models[1].Older || !models[2].Older || models[3].Older || models[4].Older {
 		t.Fatal(models)
 	}
 }

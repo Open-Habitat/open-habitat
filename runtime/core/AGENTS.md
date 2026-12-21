@@ -48,6 +48,13 @@ extension or provider operation outside Pi's dispatch must honour the
 companion's turn mode before shipping; tests against the pinned runtime must
 prove that bridge-served Pi tools still pass through the hook.
 
+The bridge's subscription catalog follows Pi's built-in Anthropic catalog.
+When carrying model rows ahead of Pi, keep the exact saved IDs selectable,
+match the limits of the Claude Code actually shipped, and prefer Pi's rows
+once it has them. Login and bridge turns must resolve the same Claude Agent SDK:
+a nested SDK can silently keep the bridge on its older Claude Code binary.
+Drop the scoped override once the bridge pins a compatible SDK itself.
+
 A model without provider search gets the same extension's key-backed
 `web_search` (Jari, 2026-11-23: the search key works like the speech key).
 It is an ordinary Pi tool, so the companion's turn mode governs it at

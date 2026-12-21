@@ -164,7 +164,18 @@ func validCoreRuntime(a ReleaseArtifact) bool {
 	if components["node"].Version != "22.24.0" || files["runtime/bin/node"].Component != "node" {
 		return false
 	}
-	for name, version := range map[string]string{"@earendil-works/pi-coding-agent": "1.10.0", "@aliou/pi-processes": "0.10.9", "@open-habitat/pi-web-search": "0.2.0", "@open-habitat/pi-page-reader": "0.2.0", "pi-claude-bridge": "0.13.3", "@anthropic-ai/claude-agent-sdk": "0.3.321", "@aliou/sh": "0.3.4", "playwright-core": "1.66.0", "@mozilla/readability": "0.6.0", "turndown": "7.2.0"} {
+	// Login and the bridge must resolve the same SDK: a nested copy would
+	// shadow the upgraded Claude Code in subscription conversations.
+	const sdk = "node_modules/@anthropic-ai/claude-agent-sdk"
+	if c := components["npm:"+sdk]; c.Kind != "npm" || c.Version != "0.3.354" {
+		return false
+	}
+	for id := range components {
+		if strings.HasSuffix(id, "/"+sdk) {
+			return false
+		}
+	}
+	for name, version := range map[string]string{"@earendil-works/pi-coding-agent": "1.10.0", "@aliou/pi-processes": "0.10.9", "@open-habitat/pi-web-search": "0.2.0", "@open-habitat/pi-page-reader": "0.2.0", "pi-claude-bridge": "0.13.3", "@aliou/sh": "0.3.4", "playwright-core": "1.66.0", "@mozilla/readability": "0.6.0", "turndown": "7.2.0"} {
 		// npm may nest the overridden parser below its consumer.
 		found := false
 		for id, p := range components {

@@ -13,7 +13,7 @@ export default function buildHost() {
   const web = fileURLToPath(new URL("../", import.meta.url));
   if (!existsSync(repo + piSdk))
     throw new Error(
-      `Pi SDK fixture missing (${piSdk}); run: npm ci --prefix internal/daemon/pi-device-test --ignore-scripts`,
+      `Pi SDK fixture missing (${piSdk}); run: bash scripts/prepare-pi-test-deps.sh`,
     );
   if (process.env.OH_WEB_PREBUILT !== "1")
     execFileSync("npm", ["run", "build"], { cwd: web, stdio: "inherit" });

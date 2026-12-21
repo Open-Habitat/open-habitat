@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { chmod, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -21,22 +21,11 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const cli = resolve(here, 'node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js');
 const companion = resolve(here, '../process-extension.mjs');
 const fixtures = resolve(here, 'fixtures/turn-modes');
-const patches = JSON.parse(readFileSync(resolve(here, '../../../runtime/core/bridge-patch.json'), 'utf8'));
+const index = resolve(here, 'node_modules/pi-claude-bridge/src/index.ts');
 
 async function setup(t) {
   const root = await mkdtemp(join(tmpdir(), 'oh-bt-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  // The bridge as the release ships it: the pinned source with the patch.
-  const bridge = join(root, 'pi-claude-bridge');
-  await cp(resolve(here, 'node_modules/pi-claude-bridge'), bridge, { recursive: true });
-  const index = join(bridge, 'src/index.ts');
-  for (const patch of patches) {
-    const path = join(root, patch.path);
-    const source = await readFile(path, 'utf8');
-    assert.equal(source.split(patch.old).length, 2, 'the release patch applies exactly once to the pinned bridge');
-    await writeFile(path, source.replace(patch.old, patch.new));
-  }
-  await symlink(resolve(here, 'node_modules'), join(bridge, 'node_modules'));
   const agent = join(root, 'agent');
   await mkdir(agent, { recursive: true });
   const fake = join(root, 'claude');
@@ -204,11 +193,27 @@ test('a resumed transcript and a model switch use the current prompt after the t
   const resumed = await claudeLog(f);
   checkPrompt(resumed, 'claude-opus-4-5');
   assert.match(resumed.filter(l => l.prompt).at(-1).prompt, /New project guidance after restart/);
-  pi.child.stdin.write(JSON.stringify({ type: 'set_model', id: 'switch', provider: 'claude-bridge', modelId: 'claude-fable-5-1' }) + '\n');
-  const switched = await pi.until(e => e.type === 'response' && e.id === 'switch', 'set_model');
-  assert.ok(switched.success, JSON.stringify(switched));
-  await turn();
-  checkPrompt((await claudeLog(f)).slice(resumed.length), 'claude-fable-5-1');
+  // Both new rows reach Claude Code by exact version, and selecting a
+  // retained 5.5 row still asks for that version rather than a family alias.
+  for (const [modelId, cliModel] of [
+    ['claude-opus-5-6', 'claude-opus-5-6'],
+    ['claude-sonnet-5-6', 'claude-sonnet-5-6'],
+    ['claude-sonnet-5-5', 'claude-sonnet-5-5[1m]'],
+  ]) {
+    const offset = (await claudeLog(f)).length;
+    pi.child.stdin.write(JSON.stringify({ type: 'set_model', id: modelId, provider: 'claude-bridge', modelId }) + '\n');
+    const switched = await pi.until(e => e.type === 'response' && e.id === modelId, 'set_model');
+    assert.ok(switched.success, JSON.stringify(switched));
+    assert.equal(switched.data.contextWindow, 1_000_000);
+    assert.equal(switched.data.maxTokens, 128_000);
+    await turn();
+    const log = (await claudeLog(f)).slice(offset);
+    checkPrompt(log, modelId);
+    const argv = log.find(l => l.argv).argv;
+    const modelArg = argv.find(arg => arg.startsWith('--model='))?.slice('--model='.length)
+      ?? (argv.includes('--model') ? argv[argv.indexOf('--model') + 1] : undefined);
+    assert.equal(modelArg, cliModel);
+  }
 });
 
 test('the bridge forwards Pi’s projected prompt even when a hook changes a section', async t => {

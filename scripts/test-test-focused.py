@@ -55,9 +55,6 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
         # The Go area runs `go test`; this stand-in behaves like the npx one.
         (self.root / 'go').write_text(npx.read_text())
         (self.root / 'go').chmod(0o700)
-        # A fresh checkout's Go area installs the Pi SDK; never reach npm here.
-        (self.root / 'npm').write_text('#!/bin/sh\nexit 0\n')
-        (self.root / 'npm').chmod(0o700)
         self.scratch = self.root / 'scratch'
         self.scratch.mkdir()
         (self.scratch / '.lease').touch()
@@ -148,7 +145,7 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
 
     def test_private_tmpdir_removed_on_success_and_failure(self):
         for area, args, prefix in (('browser', ('--tag', '@focused'), 'ohb'),
-                                   ('go', ('--go-package', './internal/daemon'), 'ohf')):
+                                   ('go', ('--go-package', './internal/host'), 'ohf')):
             for code in (0, 7):
                 with self.subTest(area=area, code=code):
                     self.env['FOCUSED_EXIT'] = str(code)
@@ -167,7 +164,7 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
             self.assertEqual(result.returncode, 2, result.stderr)
 
     def test_go_area_gets_the_validator_python(self):
-        result = self.run_area('go', '--go-package', './internal/daemon')
+        result = self.run_area('go', '--go-package', './internal/host')
         self.assertEqual(result.returncode, 0, result.stderr)
         seen = json.loads((self.root / 'env.json').read_text())
         self.assertEqual(seen['PYTHON'], '/oh-test/bin/python')
@@ -178,7 +175,7 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
         # Outlive the signal briefly, as a test child finishing its cleanup does.
         self.env['FOCUSED_HANG'] = '2'
         for area, args, prefix in (('browser', ('--tag', '@focused'), 'ohb'),
-                                   ('go', ('--go-package', './internal/daemon'), 'ohf')):
+                                   ('go', ('--go-package', './internal/host'), 'ohf')):
             with self.subTest(area=area):
                 (self.root / 'env.json').unlink(missing_ok=True)
                 proc = subprocess.Popen([str(REPO / 'scripts/test-focused.sh'), '--area', area, *args],

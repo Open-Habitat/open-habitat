@@ -209,7 +209,7 @@ func TestRecapFallsBackAndReportsFailureThroughPinnedPi(t *testing.T) {
 			asked = append(asked, body.Model)
 			mu.Unlock()
 		}
-		if recap && (body.Model == "claude-sonnet-5-5" || conversationDown.Load()) {
+		if recap && (body.Model == "claude-sonnet-5-6" || conversationDown.Load()) {
 			w.WriteHeader(429)
 			fmt.Fprint(w, `{"error":{"message":"synthetic quota spent"}}`)
 			return
@@ -237,6 +237,7 @@ func TestRecapFallsBackAndReportsFailureThroughPinnedPi(t *testing.T) {
 	models := map[string]any{"providers": map[string]any{"fixture": map[string]any{"baseUrl": provider.URL + "/v1", "api": "openai-completions", "apiKey": "synthetic", "authHeader": true, "models": []any{
 		map[string]any{"id": "claude-fable-5-1", "name": "Fable", "cost": free},
 		map[string]any{"id": "claude-sonnet-5-5", "name": "Sonnet", "cost": free},
+		map[string]any{"id": "claude-sonnet-5-6", "name": "Sonnet", "cost": free},
 		map[string]any{"id": "fake", "name": "Fake", "cost": paid},
 	}}}}
 	data, _ := json.Marshal(models)
@@ -297,7 +298,7 @@ func TestRecapFallsBackAndReportsFailureThroughPinnedPi(t *testing.T) {
 		t.Fatalf("fallback recap: %v", reply)
 	}
 	mu.Lock()
-	if fmt.Sprint(asked) != "[claude-sonnet-5-5 fake]" {
+	if fmt.Sprint(asked) != "[claude-sonnet-5-6 fake]" {
 		t.Fatalf("recap models asked: %v", asked)
 	}
 	asked = nil

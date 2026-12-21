@@ -144,7 +144,7 @@ func TestReleaseOptionalClosureRequiresLocks(t *testing.T) {
 func coreClosure(mutate func(files map[string]RuntimeFile, versions map[string]string)) ReleaseArtifact {
 	files := map[string]RuntimeFile{"runtime/bin/node": {Component: "node", Mode: 0755}}
 	versions := map[string]string{"node": "22.24.0", "taskfleet": "0.29.1", "workmux": "0.1.278", "agent-launcher": "1"}
-	for name, version := range map[string]string{"@earendil-works/pi-coding-agent": "1.10.0", "@aliou/pi-processes": "0.10.9", "@open-habitat/pi-web-search": "0.2.0", "@open-habitat/pi-page-reader": "0.2.0", "pi-claude-bridge": "0.13.3", "@anthropic-ai/claude-agent-sdk": "0.3.321", "@aliou/sh": "0.3.4", "playwright-core": "1.66.0", "@mozilla/readability": "0.6.0", "turndown": "7.2.0"} {
+	for name, version := range map[string]string{"@earendil-works/pi-coding-agent": "1.10.0", "@aliou/pi-processes": "0.10.9", "@open-habitat/pi-web-search": "0.2.0", "@open-habitat/pi-page-reader": "0.2.0", "pi-claude-bridge": "0.13.3", "@anthropic-ai/claude-agent-sdk": "0.3.354", "@aliou/sh": "0.3.4", "playwright-core": "1.66.0", "@mozilla/readability": "0.6.0", "turndown": "7.2.0"} {
 		files["runtime/node_modules/"+name+"/package.json"] = RuntimeFile{Component: "npm:node_modules/" + name, Mode: 0644}
 		versions["npm:node_modules/"+name] = version
 	}
@@ -241,6 +241,11 @@ func TestReleaseClosureCoreAgentTools(t *testing.T) {
 			f["runtime/node_modules/@open-habitat/pi-page-reader/extension.mjs"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
 		},
 		"playwright unpinned": func(_ map[string]RuntimeFile, v map[string]string) { v["npm:node_modules/playwright-core"] = "1.59.0" },
+		"bridge shadows the root sdk": func(f map[string]RuntimeFile, v map[string]string) {
+			const nested = "node_modules/pi-claude-bridge/node_modules/@anthropic-ai/claude-agent-sdk"
+			f["runtime/"+nested+"/package.json"] = RuntimeFile{Component: "npm:" + nested, Mode: 0644}
+			v["npm:"+nested] = "0.3.321"
+		},
 		"shell leaked into core": func(f map[string]RuntimeFile, v map[string]string) {
 			f["runtime/browsers/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell"] = RuntimeFile{Component: "chromium-headless-shell", Mode: 0755}
 			v["chromium-headless-shell"] = "160.0.8195.19"

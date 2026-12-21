@@ -18,10 +18,10 @@ test("@a11y new conversation picker fits and applies on dismissal without changi
   test.setTimeout(90000);
   const models = [
     { id: "claude-haiku-4-5", name: "Claude Haiku 4.5" },
-    { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+    { id: "claude-opus-5-6", name: "Claude Opus 5.6" },
     { id: "claude-fable-5-1", name: "Claude Fable 5.1 1M" },
-    { id: "claude-sonnet-5", name: "Claude Sonnet 5" },
-    { id: "claude-opus-4-1", name: "Claude Opus 4.1", older: true },
+    { id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6" },
+    { id: "claude-opus-5-5", name: "Claude Opus 5.5", older: true },
   ].map((m) => ({
     ...m,
     provider: "claude-bridge",
@@ -34,7 +34,7 @@ test("@a11y new conversation picker fits and applies on dismissal without changi
       json: {
         schema_version: 1,
         default_provider: "claude-bridge",
-        default_model: "claude-opus-5-5",
+        default_model: "claude-opus-5-6",
         default_thinking: "medium",
         models,
       },
@@ -56,12 +56,12 @@ test("@a11y new conversation picker fits and applies on dismissal without changi
   // A new native session may not report its model yet. Make a local choice
   // so the comparison exercises formatted model and thinking names too.
   await trigger.click();
-  await menu.getByTestId("model-claude-bridge-claude-opus-5-5").click();
+  await menu.getByTestId("model-claude-bridge-claude-opus-5-6").click();
   await menu.getByTestId("segment-low").click();
   await menu.getByTestId("model-commit").click();
   await expect(trigger).toHaveAttribute(
     "data-model",
-    "claude-bridge/claude-opus-5-5",
+    "claude-bridge/claude-opus-5-6",
   );
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 768 });
@@ -111,7 +111,7 @@ test("@a11y new conversation picker fits and applies on dismissal without changi
       }
       await trigger.click();
       await expect(menu).toBeVisible();
-      const opus = menu.getByTestId("model-claude-bridge-claude-opus-5-5");
+      const opus = menu.getByTestId("model-claude-bridge-claude-opus-5-6");
       await expect(opus).toBeEnabled();
       const row = opus.locator("..");
       await expect(
@@ -136,8 +136,8 @@ test("@a11y new conversation picker fits and applies on dismissal without changi
           ),
       ).toEqual([
         "model-claude-bridge-claude-fable-5-1",
-        "model-claude-bridge-claude-opus-5-5",
-        "model-claude-bridge-claude-sonnet-5",
+        "model-claude-bridge-claude-opus-5-6",
+        "model-claude-bridge-claude-sonnet-5-6",
         "model-claude-bridge-claude-haiku-4-5",
       ]);
       const geometry = await menu.evaluate((element) => {
@@ -210,15 +210,15 @@ test("@a11y new conversation picker fits and applies on dismissal without changi
   await trigger.click();
   await menu.getByTestId("older-models-toggle").click();
   await expect(
-    menu.getByTestId("model-claude-bridge-claude-opus-4-1"),
+    menu.getByTestId("model-claude-bridge-claude-opus-5-5"),
   ).toBeVisible();
-  await menu.getByTestId("model-claude-bridge-claude-opus-4-1").click();
+  await menu.getByTestId("model-claude-bridge-claude-opus-5-5").click();
   await menu.getByTestId("model-commit").click();
   await expect(menu).not.toBeVisible();
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveAttribute(
     "data-model",
-    "claude-bridge/claude-opus-4-1",
+    "claude-bridge/claude-opus-5-5",
   );
   expect(writes).toBe(0);
   await trigger.click();

@@ -49,10 +49,8 @@ case "$area" in
   go)
     echo 'Focused Go checks; skipped: web, browser, contracts, packaging, clean receipt.' >&2
     # Daemon credential tests drive the pinned Pi SDK, including fresh worktrees.
-    pi=internal/daemon/pi-device-test
-    if [[ (-z $package || $package == ./internal/daemon || $package == ./internal/daemon/*) &&
-          ! $pi/node_modules/.package-lock.json -nt $pi/package-lock.json ]]; then
-      npm ci --prefix "$pi" --ignore-scripts --prefer-offline --no-audit --no-fund >&2
+    if [[ -z $package || $package == ./internal/daemon || $package == ./internal/daemon/* ]]; then
+      bash scripts/prepare-pi-test-deps.sh
     fi
     # Match the gate's race detector so a focused pass cannot hide fixture races.
     if [[ -n $package ]]; then

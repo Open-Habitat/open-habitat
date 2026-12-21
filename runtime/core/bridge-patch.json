@@ -33,5 +33,15 @@
     "path": "pi-claude-bridge/src/index.ts",
     "old": "const resetsAt = info.resetsAt ? new Date(info.resetsAt * 1000).toLocaleTimeString() : undefined;",
     "new": "const resetsAt = rateLimitResetInstant(info.resetsAt);"
+  },
+  {
+    "path": "pi-claude-bridge/src/models.ts",
+    "old": "export function buildModels<T extends { id: string; [key: string]: any }>(piAiModels: T[]) {\n\treturn withGatedModels(piAiModels)",
+    "new": "// Claude Code 2.1.354 supports these before the pinned Pi catalog does.\n// Keep Pi's own entries once it ships them; retain the older exact IDs.\nconst HABITAT_MODELS = [\n\t{ id: \"claude-opus-5-6\", name: \"Claude Opus 5.6\", from: \"claude-opus-5-5\" },\n\t{ id: \"claude-sonnet-5-6\", name: \"Claude Sonnet 5.6\", from: \"claude-sonnet-5-5\" },\n];\n\nexport function buildModels<T extends { id: string; [key: string]: any }>(piAiModels: T[]) {\n\tconst missing = HABITAT_MODELS.flatMap(({ id, name, from }) => {\n\t\tconst previous = piAiModels.find(m => m.id === from);\n\t\treturn previous && !piAiModels.some(m => m.id === id)\n\t\t\t? [{ ...previous, id, name, contextWindow: ONE_M_CONTEXT, maxTokens: 128_000 }] : [];\n\t});\n\treturn withGatedModels([...piAiModels, ...missing])"
+  },
+  {
+    "path": "pi-claude-bridge/src/models.ts",
+    "old": "\tif (MEASURED_ONE_M.has(modelId)) {",
+    "new": "\t// These versions have 1M by default in Claude Code; the bare ID is sufficient.\n\tif (HABITAT_MODELS.some(m => m.id === modelId)) {\n\t\treturn { cliModelId: modelId, contextWindow: ONE_M_CONTEXT };\n\t}\n\tif (MEASURED_ONE_M.has(modelId)) {"
   }
 ]
