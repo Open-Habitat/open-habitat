@@ -14,23 +14,28 @@ it carries. To upgrade, deliver the successor release and change only
 
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
+<!-- oss-changelog:unreleased-end -->
+
+## [0.1.23] - 2026-12-22
 
 ### Added
 
-- Added synthetic tests for the protected Microsoft library reader. The reader is not enabled; existing Microsoft account levels are unchanged.
 - **Experiment: Site API keys.** Administrators can test and share an HTTPS API key with agents without showing them the secret. Agents use their own placeholders, and the key is sent only to its allowed hosts.
 
 ### Changed
 
-- Published site guidance now reaches new terminal Pi sessions and Taskfleet Pi workers that use Habitat’s shipped Pi launcher, before personal and workspace instructions.
+- Published site guidance reaches new terminal Pi sessions and Taskfleet Pi workers that use Habitat’s shipped Pi launcher, before personal and workspace instructions.
 - Model chips, pickers, and workspace controls show the provider logo without the extra model symbol.
-- New Claude subscription sign-ins use Opus 5.6 by default, and automatic Claude recaps use Sonnet 5.6. Your saved model choices stay as they are.
-- Habitat bundles Taskfleet 0.32.0. On qualified upgrades, running workers keep their existing sessions. An upgrade from the previous bundled router waits for any unfinished per-account setup instead of leaving those accounts unable to start new work.
+- Claude subscription connections offer Opus 5.6 and Sonnet 5.6. New connections default to Opus 5.6, and automatic Claude recaps use Sonnet 5.6. Saved choices stay as they are.
+- The Finnish interface calls agent outputs “tuotos.”
+- Habitat bundles Taskfleet 0.32.0. Upgrades keep existing runs in their original stores, use the new store for new runs, and defer homes with unfinished work until it settles.
 
 ### Fixed
 
 - Folders under `~/src` whose names start with a dot no longer appear in workspace lists. Existing conversations in those folders still open.
-<!-- oss-changelog:unreleased-end -->
+- Worker transcripts open from the run’s own store, including runs retained after an upgrade.
+- Outlook subject filters work when the calendar contains untitled events.
+- Release checks now verify that Microsoft 365 sign-in reaches the shipped adapter and finishes connecting the account. This guards against mismatched daemon and adapter versions; it adds no Microsoft permissions.
 
 ## [0.1.22] - 2026-12-20
 
