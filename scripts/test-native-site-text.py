@@ -103,7 +103,7 @@ def verify_requests(seen, port):
 
     def as_user(uid, home, workspace, *args, **kwargs):
         return subprocess.run(args, user=uid, group=uid, extra_groups=[], cwd=workspace,
-                              env={'HOME': str(home), 'PATH': '/usr/bin:/bin',
+                              env={'HOME': str(home), 'PATH': '/usr/bin:/bin', 'TMPDIR': str(home),
                                    'OPENAI_API_KEY': 'synthetic-only', 'PI_SKIP_VERSION_CHECK': '1'},
                               capture_output=True, text=True, timeout=30, **kwargs)
 
