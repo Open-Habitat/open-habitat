@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-updated: 2026-12-21
+updated: 2026-12-22
 type: bug
 status: testing
 priority: normal
@@ -57,3 +57,7 @@ This is cumulative wall time, not one stalled fixture. The gate overlaps the rac
 Seed the sections/marks fixture just below the production byte cap, with all section slots filled; perform the boundary-crossing write through `setTurnMark`, read it back, and assert that every mark survives and sections give way. This keeps the actual cap and production path and avoids hundreds of irrelevant read/encode/sync cycles. The same four tests through `scripts/test-focused.sh` with race checking and `GOMAXPROCS=4` passed before and after. The affected test went from 31.40 s to 1.56 s locally; the two neighboring turn-mark tests and the lock test still pass. This does not make the timed-out gate pass: even removing the entire 77.07 s spent on this fixture would not make room for the unreached tests at their previous speed.
 
 Keep the package watchdog, browser assertions, and full receipt requirements unchanged. First use the complete gate timelines to choose a comparable future gate measurement: run the race step without overlapping the Chromium suites and packaging, with the same tree and VM class, and compare package time, browser outcomes and total gate time against the normal schedule. Retain the scheduling separation only if it yields meaningful headroom and an acceptable total wall time. If the isolated package still routinely approaches 20 minutes, size a bounded daemon-only budget from completed representative runs; do not extend every package or infer a new limit from a timed-out prefix. No clean gate was run for this fixture change.
+
+### 2026-12-21T23:20:17Z · @release-driver
+
+v0.1.23 candidate measurements on Ubuntu 24.04 amd64 CCX43 release VMs, using the `go test -json -race` terminal `internal/daemon` package event: 836.722 s (07ee42816; early web checks failed, so Chromium and packaging did not overlap), 1064.439 s (9680fd1d8; normal Chromium and packaging overlap), and 1020.000 s (86d77c1d5; normal overlap). The daemon package passed in all three. These were different candidate trees and VM allocations, not the controlled same-tree parallel-versus-isolated comparison; do not infer a scheduling speedup from them.
