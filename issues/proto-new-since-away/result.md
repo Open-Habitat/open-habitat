@@ -1,3 +1,34 @@
+# Tarkistus 21.12.: valittu ja toteutettu, uutta kierrosta ei piirretty
+
+**Suositus: sulje tämä issue.** Sulkeminen jää Jarille.
+
+- **Valinta on tehty.** Kierroksen 1 *Lukukohta* ja kierroksen 2
+  *Paikallaan* ovat yhdessä määrittely (item.md, päätökset 10.12.).
+  Alla olevien kierrosten kysymys suunnasta ei siis ole enää auki.
+- **Toteutus on mainissa** ja kuuluu julkaisuihin v0.1.16:sta alkaen:
+  tavallinen ominaisuus ilman kokeilukytkintä (`b587c59f1`). Koodi on
+  `web/src/app/useNewSinceAway.ts`, ja sitä käyttävät sekä oma keskustelu
+  (`BrowserConversation.tsx`) että luettava historia (`HistoryView.tsx`).
+- **Koodi vastaa määrittelyä pääkohdissa:** avautuminen erottimeen, kun
+  uusi ei mahdu näkyviin; muistettu lukupaikka ensin, kun oli vieritetty
+  ylös; painike ”Uutta alempana” / ”Seuraava lukematon”; viesti on luettu,
+  kun sen loppu on näkynyt sekunnin. Selaintestit:
+  `web/tests/conversation-return.spec.ts`. Tämä tarkistus luki koodin ja
+  testien sisällön, ei ajanut testejä uudelleen.
+- **Yksi sääntö muuttui valinnan jälkeen:** kirjoittaminen ei kuittaa
+  lukemattomia (Jarin päätös 11.12., issue `new-since-away`).
+
+Avoimeksi jääneet kohdat eivät ole tämän prototyypin valintoja:
+
+- erottimen kellonaika, jaetun keskustelun osallistujan ja workerin
+  tarkemmat näkymät, nopeasti ohi vieritetyn kuittaus sekä vanhemmalla
+  sivulla oleva lukukohta on kirjattu toteutuksen issueen `new-since-away`
+  (tila `testing`)
+- luetun kulku laitteelta toiselle vaatisi hostiin uuden tallennetun
+  tiedon; se on arkkitehtuuripäätös, ja toteutus jätti sen tietoisesti pois
+- kierroksen 1 ehdottama palkin rivin laskuri ei ole hyväksyttyä työtä; jos
+  se halutaan, se on oma prototyyppinsä.
+
 # Kierros: ”Uutta, kun olit poissa”, kun olit vierittänyt ylös (10.12., kierros 2)
 
 ## Lyhyesti Jarille
