@@ -303,6 +303,74 @@ oletusnäkymästä: `/var/tmp/agent-keep/integrations-unification/kierros-2-vert
 - Katselmointi: oma tarkistus kuvista. Riippumatonta mallikatselmointia ei ajettu, koska muutos on vain prototyyppikierros eikä koske tuotantokoodia, sopimusta, istuntoja tai valtuusrajoja.
 - Kuvat: `/var/tmp/agent-keep/integrations-unification/kierros-2/` (ei versionhallinnassa).
 
+## Kierros 3
+
+Prototyyppikierros `2026-12-21-integraatiot-3`. Lähde on
+`design-system/prototypes/rounds/2026-12-21-integraatiot-3/`, ja rakennettu sivu
+`design-system/prototypes/dist/2026-12-21-integraatiot-3/offline.html` (ei
+versionhallinnassa; rakennuskomento on kierroksen `NOTES.md`:ssä, jossa on myös
+suuntien taulukko hintoineen).
+
+Kierrosten 1–2 valinnat pysyvät ennallaan, myös Valikko puhelimessa. Kierros
+piirtää sen, mitä kierros 2 jätti auki: miten päättynyt kirjautuminen
+kohdataan Asetusten ulkopuolella ja miten odottava keskustelu jatkuu
+uusimisen jälkeen (kierroksen 2 kysymykset 2 ja 3). **Akseli: kuinka lähellä
+keskustelua kirjautuminen uusitaan.** Sivu alkaa Polku-osiolla, jossa on
+neljä kehystä valitsimen suunnassa: agentin vastaus, tilivalikko,
+uusimisikkunan loppu ja keskustelu sen jälkeen. Ero näkyy siis heti
+avattaessa. Alla ovat kierroksen 2 pinnat valitussa muodossa.
+
+1. **Asetuksissa**: vastauksen linkki vie kortille, uusiminen tehdään siellä,
+   eikä keskusteluun palaa mitään. Tilivalikossa on yksi täytetty piste sekä
+   päättyneestä että vanhenevasta.
+2. **Paluulinkki**: linkki muistaa keskustelun. Kortilla on rivi *Odottaa
+   tätä yhteyttä*, ja ikkuna päättyy painikkeisiin *Jää tähän* ja *Palaa ja
+   jatka*. Jälkimmäinen lähettää ihmisen nimissä tavallisen viestin.
+   Tilivalikossa piste on täytetty päättyneestä ja rengas vanhenevasta.
+   Toteutus olisi vain selaimessa.
+3. **Keskustelussa**: Habitat merkitsee epäonnistuneen kutsun keskusteluun
+   (`Callout`, *Kirjaudu uudelleen*), ja ikkuna avautuu keskustelun päälle.
+   Uusimisen jälkeen merkinnän tilalle tulee *IPRally on taas käytössä* ja
+   painike *Jatka hakua*. Piste näkyy vain päättyneestä. Tämä vaatii uuden
+   keskustelutapahtuman daemonilta, eli se on sopimusmuutos.
+
+**Suositus: 2 (Paluulinkki).** Se korjaa kierroksen 2 aukon, eli
+odottavaa keskustelua ei voinut jatkaa painamalla, ilman uutta
+host-tapahtumaa. Suunta 3 on paras silloin, kun kirjautuminen päättyy
+kesken työn, mutta se tarvitsee tiedon epäonnistumisen syystä, ja
+suunnitelman vaihe 4 vasta yleistää sen. Siihen kannattaa palata vaiheen 4
+jälkeen. Suunnan 1 yhteinen piste ei erota rikkinäistä vanhenevasta.
+
+### Kysymykset Jarille
+
+1. Mikä suunta? (Suositus 2.)
+2. Jos 2: riittääkö, että odottava keskustelu tunnetaan vain vastauksen
+   linkistä tultaessa, vai pitäisikö se tuntea myös sivupalkin kautta
+   tultaessa? Jälkimmäinen on host-tieto.
+3. Lähettääkö *Palaa ja jatka* valmiin viestin, kuten kierros piirtää,
+   vai viekö se viestin keskustelun kenttään lähetettäväksi?
+4. Kierroksen 2 kysymys 4 on yhä auki: puhelimessa taso on omalla rivillään
+   otsikon alla. Käykö?
+
+### Päätökset myöhempään tarkasteluun (kierros 3)
+
+| Mitä | Vaihtoehdot | Miksi tämä |
+| --- | --- | --- |
+| Kierros 3 rakentuu valitun suunnan päälle eikä piirrä viittä pintaa alusta | Uusi kierros 1 alusta, kuten workerin brief sanoi | Vanhempi päätti näin (taskfleet-kysymys): Jarin valinnat kierroksilta 1–2 pysyvät, ja piirretään vain auki jäänyt |
+| Pisteen muoto ja keskustelun paluu samalla akselilla | Kaksi erillistä valitsinta | Molemmat vastaavat samaan kysymykseen, eli missä päättynyt kirjautuminen kohdataan. Erillisinä ne antaisivat yhdistelmiä, joissa piste ja keskustelu kertovat eri tarinaa |
+| Polku-osio sivun alkuun neljänä kehyksenä valitsimen suunnassa | Kolme suuntaa rinnakkain kuten kierroksen 2 korjaus | Ero on nyt työpöydällä, joten valitsimen vaihto muuttaa näkyvän sivun; rinnakkain neljä kehystä × kolme suuntaa ei mahtuisi |
+| Tason oma rivi puhelimessa pidetään ennallaan | Oma suunta sille | Se ei kuulu akseliin; kysymys siirtyy sellaisenaan |
+| Organisaatio Example Studio Oy (kierroksilla 1–2 toinen synteettinen nimi) | Entinen nimi | Workerin brief pyysi Example Studio -dataa |
+
+### Tarkistukset
+
+- `node design-system/prototypes/build-round.mjs rounds/2026-12-21-integraatiot-3`: rakentui.
+- Kierroksen tiedostojen tyyppitarkistus `tsc --noEmit` web-hakemiston asetuksilla (moduulipolut ohjattu `web/node_modules`iin): ei virheitä kierroksen omissa tiedostoissa. Ainoa virhe on jaetun `lib/view-theme.js`:n puuttuva tyyppimäärittely, kuten aiemmin.
+- `check-round.mjs` (kolme suuntaa, vaalea ja tumma, 1440 ja 390). Klikkauslistat kattavat jokaisen suunnan polun: vastauksen linkin tai keskustelun painikkeen, uusimisen liitetyllä osoitteella modaalissa, ikkunan lopun, paluun tai *Jatka hakua* -painikkeen, odottavan keskustelun rivin, tilivalikon tilat, tunnistelomakkeen ja katkaisun. Tulos: 132 kuvaa, ei konsolivirheitä, verkkopyyntöjä eikä vaakavieritystä.
+- Englanti työpöytäleveydellä katsottu erikseen kaikissa kolmessa suunnassa; konsoli puhdas.
+- Katselmointi: oma tarkistus kuvista. Riippumatonta mallikatselmointia ei ajettu, koska muutos on vain prototyyppikierros eikä koske tuotantokoodia, sopimusta, istuntoja tai valtuusrajoja.
+- Kuvat (laitteen skaalaus 2): `/var/tmp/agent-keep/integrations-unification/kierros-3/`, kustakin suunnasta, teemasta ja leveydestä avausnäkymä ja Polku-osio (ei versionhallinnassa).
+
 ## Vaihe 2
 
 Toteutus on valmis worker-haarassa, mutta **ei yhdistetty**: laajempi daemonin

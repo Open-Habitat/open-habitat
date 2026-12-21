@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-updated: 2026-12-02
+updated: 2026-12-21
 type: task
 reporter: jari
 status: open
@@ -34,9 +34,10 @@ prototyping; then build new ones (Airtable first) within it.
 1. Decide the nine questions at the end of [design.md](design.md); 1, 2, 4
    and 5 shape the contract and card work, 8 is an authority change shared
    with `iprally-integration`.
-2. Prototype the five surfaces in design.md section 3 (unified card,
-   connect and change-access dialog, expired and renew states, the list,
-   disconnect).
+2. Prototype the five surfaces in design.md section 3. Rounds 1–2 settled
+   the card, list and phone menu; round 3 (`2026-12-21-integraatiot-3`,
+   [result.md](result.md) "Kierros 3") waits for Jari's choice of how an
+   ended sign-in is met and renewed from a conversation.
 3. Migrate in the order of design.md section 4; steps 2 and 3 can start
    beside the prototype once IPRally has landed. Airtable's read level is
    step 8. What was decided by judgement is in [result.md](result.md).
