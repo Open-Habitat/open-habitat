@@ -1,6 +1,6 @@
 ---
 created: 2026-12-15
-updated: 2026-12-18
+updated: 2026-12-21
 type: feature
 status: testing
 priority: normal
@@ -21,7 +21,7 @@ collision: [internal/daemon/integrations/microsoft_linux.go, runtime/profiles/in
 
 A person who works repeatedly on a Microsoft folder needs real files even with the browser closed. Today edits to on-demand downloads stay local, and a path alone cannot tell an agent which version is safe to upload.
 
-[ADR 0048](../../docs/decisions/adr-0048-microsoft-folder-pinning.md) is accepted. This follows `m365-pin-folders`. Use [Kortissa, direction 1](../../design-system/prototypes/rounds/2026-12-15-kiinnitys-asetuksissa-ap9tpt/NOTES.md) and its add and stop dialogs, not a new sign-in step.
+ADR 0048 is accepted. Its [folder pin rules](../../internal/AGENTS.md) still apply. This follows `m365-pin-folders`. Use [Kortissa, direction 1](../../design-system/prototypes/rounds/2026-12-15-kiinnitys-asetuksissa-ap9tpt/NOTES.md) and its add and stop dialogs, not a new sign-in step.
 
 - Prove conditional writes at commit on both services before enabling replacements. Implement the approved same-UID adapter and catalog lifecycle, fetch receipts and crash-safe reconciliation for one folder per connection. Never sync a legacy root twice.
 - Show size, reuse, destination and home room before confirmation. Offer fitting subfolders. Move verified downloads without refetching; let the person keep edits separate or push against the reviewed cloud version.

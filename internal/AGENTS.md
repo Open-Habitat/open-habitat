@@ -831,6 +831,31 @@ Identity and authority:
   another connection. The browser and agents name a connection by its address
   and `tenant_id`, never by its name; the same address may be connected in
   several organisations.
+- A Microsoft folder pin authorizes one selected tree per connection, not
+  whole-drive sync. Keep one writer across restarts, excluding even an
+  interrupted legacy sync on that drive. Bind each pass to the immutable
+  account, grant, drive and item IDs; stop and join it before rebinding.
+  A path, an address or a later login cannot authorize replay of old work.
+  The browser chooses opaque items, never paths or transfer URLs. Serialize
+  native cache rotation with MCP, resume MCP before transferring, and keep
+  bearers and preauthenticated URLs inside the transfer adapter.
+- A listing is not proof of membership or deletion. Resolve ancestry by ID
+  across complete Graph delta pages, recheck before writing and rebuild an
+  expired cursor against the saved common versions. Advance it only with
+  durable outcomes or pending work. Compare versions and byte digests, not
+  clocks: preserve both sides of a conflict. Credit a fetched file only
+  against its verified receipt and unchanged bytes. Charge peak staging
+  against both free space and any required kernel quota; unknown room is
+  not permission. Publish only verified private staging without replacing
+  local work, because an estimate reserves no space.
+- A local unlink, rename or Stop never authorizes a cloud delete. Create
+  only on fail-if-present terms. Keep replacement disabled until two writers
+  on both OneDrive for Business and SharePoint prove stale final commits
+  fail and the winning bytes survive; a session-opening check is too early.
+  Consent to push an edit covers only the reviewed bytes and cloud version.
+  Read back an uncertain write before any retry, even after restart. Stop
+  must account for late edits and detach before cleanup; keep unverified
+  files recoverable rather than deleting the tree or claiming it is current.
 - Which organisation a Microsoft application serves is read from root's file
   alone at every connect, refresh and tool call: each single-tenant section
   serves its own tenant at its level, and the shared (multi-tenant) sections

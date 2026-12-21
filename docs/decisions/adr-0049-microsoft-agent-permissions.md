@@ -12,7 +12,7 @@ and makes the calls.** The agent can request operations, never borrow the
 login. Do not consolidate the apps on the old execution path, even temporarily.
 
 This would change the Microsoft exception in [ADR 0044](adr-0044-keys-behind-one-iron-proxy.md)
-and the credential owner in [ADR 0048](adr-0048-microsoft-folder-pinning.md).
+and the folder pin’s credential owner (ADR 0048).
 Keep the [linked-device boundary](adr-0043-linked-messaging-devices.md), not
 the general proxy infrastructure retired with ADR 0042. Leave iron, other
 providers and ordinary network access alone.
@@ -170,7 +170,7 @@ Bind opaque handles to account, generation, operation, item and expiry.
 Recheck access per chunk and at commit. Abort on revocation; reconcile lost
 final replies by read-back before retrying.
 
-Keep ADR 0048’s local journal, quota and conflict rules. Move cloud calls,
+Keep the [folder pin’s journal, quota and conflict rules](../../internal/AGENTS.md). Move cloud calls,
 remote pin binding and cursor custody to the companion. The daemon resumes
 with the browser closed under the same checks; pinning needs files read and
 write. Pause on loss of either, including during stop. Preserve pending edits;
