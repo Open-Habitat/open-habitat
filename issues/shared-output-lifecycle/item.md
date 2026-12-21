@@ -1,13 +1,15 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-21
 type: feature
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01ma20evdv8s14k6ftkg70y7j3/follow-up:shared-output-lifecycle
 originating_run: 01ma20evdv8s14k6ftkg70y7j3
 originating_run_kind: spinoff
+lane: shared-output-proto
+preparation: ready
 ---
 
 # Show withdrawn outputs and carry a share to a new version
@@ -15,3 +17,9 @@ originating_run_kind: spinoff
 ## Description
 
 The first @share-within-server slice removes withdrawn shares from the recipient’s active list and rejects their next read, but the disappearance is unexplained. Add dismissible recipient rows for withdrawn or ended shares, and end grants when the native export is deleted as well as when its address is deleted. Give owners Share with the same people (prefill only), Update share (move grants and end the old ones in one step), and a prefill from the conversation’s people. Do not equate conversation membership with a grant or carry a response across copies.
+
+## Decisions
+
+### 2026-12-21T20:38:04Z · @jari
+
+Jari 21.12.2026: not decided whether to build this. Next action is a prototype round only (the four shared-output follow-ups together in one round); implementation waits for Jari's choice after seeing it.
