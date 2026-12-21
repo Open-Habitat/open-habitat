@@ -1,3 +1,25 @@
+# Kierros G: agentti odottaa muuta kuin sinua (21.12.)
+
+## Lyhyesti Jarille
+
+Merkkijoukko on päätetty ja toteutettu. Kierros vastaa siihen, mikä jäi auki (kierroksen F kysymykset 2 ja 3): workereitaan odottava agentti näyttää tänään työskentelevältä ja herätystä odottava valmiilta. Kaikissa suunnissa ovi kiertää vain, kun agentti itse työskentelee, ja jokainen odotus on kierroksen F paikallaan oleva merkki.
+
+Akseli: **missä rivi kertoo, mitä odotetaan.**
+
+1. **Sama merkki** (suositus): ei uutta merkkiä. Workerit, kehrä, kasvot ja kello kertovat lajin jo nyt.
+2. **Merkissä**: pisteen tilalla on prosessi, ihminen tai kello; workereita odottaessa keskusta on tyhjä.
+3. **Rivillä**: rivin lopussa iän paikalla on kohteen nimi. Odotuksen kesto katoaa riviltä.
+
+- Lähde, hinnat ja toteutuksen oletukset: `design-system/prototypes/rounds/2026-12-21-tilamerkit-muu-odotus-1/` (`NOTES.md`).
+- Rakennettu näkymä (ei versionhallinnassa): `design-system/prototypes/dist/2026-12-21-tilamerkit-muu-odotus-1/offline.html` (`node design-system/prototypes/build-round.mjs rounds/2026-12-21-tilamerkit-muu-odotus-1`).
+- Kuvat: `/var/tmp/agent-keep/2026-12-21-tilamerkit-muu-odotus-1/`: `views/` (2× tarkkuus) ja `check/` (`check-round.mjs`, 144 kuvaa, ei konsolivirheitä).
+
+## Kysymykset Jarille
+
+1. Suunta 1, 2 vai 3?
+2. Saako workereitaan odottava agentti lakata näyttämästä työskentelevältä? Suositus: kyllä, workerit kiertävät yhä merkissä.
+3. Saako herätystä odottava keskustelu näyttää odottavalta eikä valmiilta, myös Hiljaisissa? Suositus: kyllä.
+
 # Kierros F5: Yön indigo ja vihreä (11.12.)
 
 ## Lyhyesti Jarille

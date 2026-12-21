@@ -1,0 +1,80 @@
+/* The review page scrolls normally; no production shell is mounted. */
+html, body { margin: 0; height: auto; overflow: visible; background: var(--ah-bg); color: var(--ah-ink); }
+.tm-page { padding-bottom: 88px; font: var(--ah-size-meta) / 1.45 var(--ah-font); }
+.tm-lab { display: grid; gap: 8px; padding: 10px 16px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line); }
+.tm-lines { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; color: var(--ah-muted); }
+.tm-lines li[data-current] { color: var(--ah-ink); }
+.tm-lines b { margin-inline-end: 4px; font-weight: 600; }
+.tm-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-lab button {
+  padding: 4px 10px; min-height: 30px; font: inherit; color: inherit; cursor: pointer; white-space: nowrap;
+  background: var(--ah-bg); border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md);
+}
+.tm-lab button[aria-pressed="true"] { background: var(--ah-accent-soft); border-color: var(--ah-accent); }
+.tm-lab button:focus-visible { outline: 2px solid var(--ah-focus); outline-offset: 2px; }
+.tm-sep { width: 1px; margin: 4px; background: var(--ah-line); }
+.tm-hint { margin: 0; color: var(--ah-ink-2); }
+.proto-picker-item { white-space: nowrap; }
+
+.tm-cols { display: grid; grid-template-columns: var(--ah-rail-width) 64px minmax(380px, 460px) minmax(0, 1fr); gap: 24px; align-items: start; padding: 16px; }
+.tm-fig { display: grid; gap: 6px; min-width: 0; margin: 0; }
+.tm-fig figcaption { font-weight: 600; color: var(--ah-ink-2); }
+.tm-rail { position: relative; width: 100%; height: auto; box-sizing: border-box; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); overflow: hidden; }
+.tm-rail .ah-rail-content { display: block; height: auto; min-width: 0; padding-bottom: 8px; overflow: visible; }
+.tm-narrow .ah-rail-content { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+
+/* ---------- 2: the target in the resident's place ---------- */
+.tm-rail .ah-row-mark-hit { position: relative; }
+.tm-slot { pointer-events: none; }
+.tm-slot[data-v="2"] { position: absolute; inset: 0; }
+.ah-row-mark-hit > .tm-slot[data-v="2"] { inset-inline-start: 6px; display: inline-flex; align-items: center; }
+.tm-glyph { display: block; flex: none; overflow: visible; color: var(--ah-accent); }
+.tm-glyph path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tm-glyph .tm-fill { fill: currentColor; stroke: none; }
+.tm-glyph .tm-badge { fill: var(--ah-rail); stroke: currentColor; stroke-width: 1; }
+.tm-glyph .tm-badge-rim { fill: var(--ah-rail); }
+/* The glyph stands where the resident and the spindle were. */
+.ah-row-mark-hit:has(.tm-glyph) .oh-dot, .ah-row-mark-hit:has(.tm-glyph) .oh-spindle-turn, .ah-now-dot:has(.tm-glyph) .oh-spindle-turn,
+.tm-mark[data-glyph] .oh-dot, .tm-mark[data-glyph] .oh-spindle-turn { display: none; }
+
+/* With nobody in the middle the dots carry the state alone, so they orbit
+   but do not fade. */
+.ah-row-mark-hit:has(.tm-glyph) .oh-sub { animation: none; }
+
+/* ---------- 3: the target at the row's end, in the age's place ---------- */
+a.ah-nav-link:has(> .tm-slot[data-v="3"]) time { display: none; }
+.tm-slot[data-v="3"] { display: inline-flex; flex: none; }
+.tm-end-text { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-more { color: var(--ah-muted); }
+
+/* ---------- Close up ---------- */
+.tm-close { width: 100%; border-collapse: collapse; background: var(--ah-rail); border: 1px solid var(--ah-line); }
+.tm-close th, .tm-close td { padding: 7px 10px; text-align: start; vertical-align: middle; border-top: 1px solid var(--ah-line); }
+.tm-close thead th { border-top: 0; font-weight: 600; color: var(--ah-ink-2); }
+.tm-close tbody th { font-weight: 400; }
+.tm-close { --oh-mark-rim: var(--ah-rail); }
+.tm-pair { display: inline-flex; align-items: center; gap: 12px; }
+.tm-mark { position: relative; display: inline-grid; place-items: center; }
+.tm-mark > * { grid-area: 1 / 1; }
+.tm-letters { font-size: 11px; font-weight: 600; color: var(--ah-ink-2); }
+/* Only the rails move; the enlargements hold a still frame. */
+.tm-close .oh-mark * { animation: none !important; }
+
+/* ---------- The open conversation ---------- */
+.tm-conversation { min-width: 0; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); overflow: hidden; background: var(--ah-bg); }
+.tm-messages { display: grid; gap: 16px; padding: 16px; font-size: var(--ah-size-body, 15px); }
+
+@media (max-width: 1320px) {
+  .tm-cols { grid-template-columns: var(--ah-rail-width) 64px minmax(0, 1fr); }
+  .tm-fig-conv { grid-column: 1 / -1; }
+}
+@media (max-width: 800px) {
+  .tm-cols { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 16px; }
+  /* A phone has the full rows in its drawer and no narrow rail. */
+  .tm-fig-narrow, .tm-close :is(th, td):nth-child(4) { display: none; }
+  .tm-lab { padding: 8px 10px; }
+  .tm-lines li:not([data-current]) { display: none; }
+  .tm-controls { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tm-lab .tm-controls button { flex: none; min-height: 36px; }
+  .tm-close th, .tm-close td { padding: 6px; }
+}

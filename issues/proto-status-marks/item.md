@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/status-marks
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: one coherent set of conversation and agent status marks, multiplayer included
@@ -88,3 +88,7 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 ### 2026-12-21T20:23:26Z · @conductor
 
 Jari 21.12.2026: prototype rounds are always allowed; the prototype issues are ready for their next round.
+
+### 2026-12-21T21:07:50Z · @agent
+
+Round G (tilamerkit-muu-odotus-1) covers round F's unanswered questions 2 and 3: an agent that waits for its workers, a process, another person or a wake. Directions Sama merkki (recommended), Merkissä, Rivillä; questions in result.md. Waiting for Jari's choice.
