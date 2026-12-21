@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "data": {
+    "automated_input": false,
+    "conversation_policy": "unavailable",
+    "expected_launch": null,
+    "expected_launch_supported": true,
+    "harness": "pi",
+    "interactive": false,
+    "interactive_features": null,
+    "model": null,
+    "native_sign_in": "unknown",
+    "native_sign_in_probe": {
+      "native_store": null,
+      "qualification": "unqualified"
+    },
+    "profile": "chat",
+    "schema_version": 1,
+    "worker": false,
+    "worker_features": null
+  },
+  "warnings": []
+}

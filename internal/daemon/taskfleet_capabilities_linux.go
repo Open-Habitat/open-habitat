@@ -14,18 +14,39 @@ import (
 // run capabilities is a profile preview, not proof that a conversation exists
 // or that this caller owns one. Only the qualified probe can attest a store.
 type taskfleetCapabilities struct {
-	Schema             int                    `json:"schema_version"`
-	Profile            string                 `json:"profile"`
-	Harness            *string                `json:"harness"`
-	NativeSignIn       string                 `json:"native_sign_in"`
-	Probe              *taskfleetSignInProbe  `json:"native_sign_in_probe"`
-	Interactive        bool                   `json:"interactive"`
-	Worker             bool                   `json:"worker"`
-	AutomatedInput     bool                   `json:"automated_input"`
-	ConversationPolicy string                 `json:"conversation_policy"`
-	InteractiveCaps    *taskfleetFeatureFlags `json:"interactive_features"`
-	WorkerCaps         *taskfleetFeatureFlags `json:"worker_features"`
-	Model              *string                `json:"model"`
+	Schema                  int                      `json:"schema_version"`
+	Profile                 string                   `json:"profile"`
+	Harness                 *string                  `json:"harness"`
+	NativeSignIn            string                   `json:"native_sign_in"`
+	Probe                   *taskfleetSignInProbe    `json:"native_sign_in_probe"`
+	Interactive             bool                     `json:"interactive"`
+	Worker                  bool                     `json:"worker"`
+	AutomatedInput          bool                     `json:"automated_input"`
+	ConversationPolicy      string                   `json:"conversation_policy"`
+	InteractiveCaps         *taskfleetFeatureFlags   `json:"interactive_features"`
+	WorkerCaps              *taskfleetFeatureFlags   `json:"worker_features"`
+	Model                   *string                  `json:"model"`
+	ExpectedLaunchSupported bool                     `json:"expected_launch_supported"`
+	ExpectedLaunch          *taskfleetExpectedLaunch `json:"expected_launch"`
+}
+
+// A preview describes the resolved profile. It is not a trusted source for
+// the expectation passed to create.
+type taskfleetExpectedLaunch struct {
+	Harness                 string                     `json:"harness"`
+	Profile                 string                     `json:"profile"`
+	ExecutablePath          string                     `json:"executable_path"`
+	ExecutableSHA256        string                     `json:"executable_sha256"`
+	Provider                string                     `json:"provider"`
+	Model                   string                     `json:"model"`
+	Extensions              []taskfleetLaunchExtension `json:"extensions"`
+	ExtensionLaunchIdentity *string                    `json:"extension_launch_identity"`
+	NativeStorePath         string                     `json:"native_store_path"`
+}
+
+type taskfleetLaunchExtension struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
 }
 
 type taskfleetFeatureFlags struct {

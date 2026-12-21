@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "data": {
+    "automated_input": false,
+    "conversation_policy": "manual_only",
+    "expected_launch": {
+      "executable_path": "/opt/pi/pi",
+      "executable_sha256": "751cbf0ae60a3783a90c9490798cfdd79fa2e49fda1125ea8a87658af6a1b4f2",
+      "extension_launch_identity": "open-habitat",
+      "extensions": [
+        {
+          "path": "/home/alice/private/dialog.mjs",
+          "sha256": "1fc8476ee2da56a6a0f05747b9ab99d0d416ac4149a6a362839ed4351ce62a32"
+        },
+        {
+          "path": "/home/alice/private/process-extension.mjs",
+          "sha256": "ad6682abbc089789bb16dd2ba297f0597b01cfadd1d8fbb925c8b5c3f9db0853"
+        },
+        {
+          "path": "/home/alice/private/microsoft-permission.mjs",
+          "sha256": "e53d6c556530eaa0254cb126884760f09bc9098eefee61ce1971a10d7b503668"
+        }
+      ],
+      "harness": "pi",
+      "model": "local-smoke",
+      "native_store_path": "/home/alice/.pi/agent",
+      "profile": "chat",
+      "provider": "smoke"
+    },
+    "expected_launch_supported": true,
+    "harness": "pi",
+    "interactive": true,
+    "interactive_features": {
+      "automated_input": false,
+      "follow_up": false,
+      "history": true,
+      "interactive": true,
+      "interrupt": true,
+      "questions": true,
+      "resume": true,
+      "steer": false,
+      "tools": true,
+      "worker": false
+    },
+    "model": "smoke/local-smoke",
+    "native_sign_in": "present",
+    "native_sign_in_probe": {
+      "native_store": {
+        "id": "fs-v1:2049:12345",
+        "kind": "pi_agent_dir",
+        "owner_uid": 1000,
+        "relative_path": ".pi/agent"
+      },
+      "qualification": "qualified"
+    },
+    "profile": "chat",
+    "schema_version": 1,
+    "worker": false,
+    "worker_features": null
+  },
+  "warnings": []
+}
