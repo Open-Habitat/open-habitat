@@ -65,3 +65,20 @@ This is the right instruction for Habitat, not a universal rule about badges. Ev
 Compare **A, guided steps** (current table with approval cost beside the checks, visible Entra heading, separate Habitat and Entra actions, compact result on the row) with **B, persistent setup summary** (selected levels and approval count, current destination, resume or use-existing actions and a per-level saved/remaining summary that reopens from the row). Keep the fixes constant. Try desktop and narrow layouts in Finnish and English.
 
 Walk through a Read-only trial, adding a second level, interruption during Permissions, conversion with an unknown versus known label, restricted tenants, and completion with unchanged counts, mixed kinds or a failed list write. Ask the administrator to point out where they are, what will be saved, who must approve each app, and what remains untested without using the CLI.
+
+## Prototype round 1: where the stored state shows
+
+`design-system/prototypes/rounds/2026-12-21-m365-tallennettu-1/`; its `NOTES.md` has the states, reasoning and questions in full.
+
+**Axis:** whether the answer to "what has Habitat stored" sits where the person acts, or in one lasting place.
+
+| Direction | Decides | Cost |
+| --- | --- | --- |
+| 1 Rivillä | A compact result on the Microsoft row; each guide item says what it saves and what stays unknown. | The row carries text again beside its two buttons, and grows on a phone. |
+| 2 Yhteenvedossa | The row is unchanged; Levels opens a per-level summary that stays through the guide. | The result is behind a button whose counts do not change after a conversion; production's pre-ticked levels show up in it; wider dialog, folded on a phone. |
+
+**Recommendation:** direction 1. **Assumes from the host:** nothing new. Consent and sign-ins are named as things Habitat cannot see or has not tried.
+
+**Open for Jari:** the direction; whether text may return to the Microsoft row; whether a row with everything saved and no outside approval needed should shrink to one line.
+
+**Checked:** both directions in nine situations at 1440 and 390 px, Finnish light and dark, English light; finishing a save, retrying the list write, resuming, and removing a stored app. Console clean. Built with `build-round.mjs` to the untracked `design-system/prototypes/dist/2026-12-21-m365-tallennettu-1/offline.html`; a copy and the DSF 2 captures are in `/var/tmp/agent-keep/2026-12-21-m365-tallennettu-1/`.

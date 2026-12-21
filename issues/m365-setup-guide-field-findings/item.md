@@ -6,7 +6,7 @@ reporter: conductor
 status: open
 provenance: email
 source_ref: field-test/m365-multitenant-2026-12-17
-preparation: ready
+preparation: pending
 priority: normal
 related: ['@m365-tenants-setup-guide-shared-apps', '@m365-tenants-ui']
 lane: m365-tenants
@@ -48,3 +48,7 @@ Also in scope: the guide should say that without a verified publisher another or
 Next round: where can an administrator see what Habitat has actually stored? Compare step-local guidance plus a compact result on the Microsoft row with a persistent per-level summary reopened from that row. Show Read alone, adding a level, interrupted Permissions and resume, conversion with a known or missing name, restricted tenants, unchanged counts after conversion, mixed kinds and a failed organisation-list write. Distinguish selected, saved, still needing another administrator’s consent and not yet tested. Show the same steps on desktop and phone in both languages.
 
 Hold `46f02fa79` (v0.1.22) constant: resume, tenant guidance, naming and consent fixes are no longer alternatives. Keep `m365-seuraava`’s one Next button and `entra-organisaatiot-4`’s Levels and Organisations controls. This is server configuration, not the personal card or expired sign-in journey in December’s `integraatiot-1` through `-3`.
+
+### 2026-12-21T21:34:25Z · @agent
+
+Prototype round 1 is ready for Jari's choice: design-system/prototypes/rounds/2026-12-21-m365-tallennettu-1/ (NOTES.md). Recommendation: direction 1 (Rivillä). Questions and checks are in result.md; preparation stays pending until a direction is chosen.
