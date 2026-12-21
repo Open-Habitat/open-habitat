@@ -2,7 +2,7 @@
 created: 2026-12-22
 updated: 2026-12-22
 type: chore
-status: in-progress
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01madb1xa6pgt8nh70x3he3p9p/taskfleet-0330-pin
