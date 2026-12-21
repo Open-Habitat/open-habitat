@@ -9,6 +9,7 @@ source_ref: taskfleet:01maby0exfxaw4vvq94m0svtex/product-task:taskfleet-0310-pin
 originating_run: 01maby0exfxaw4vvq94m0svtex
 originating_run_kind: spinoff
 preparation: ready
+lane: runtime-pins
 ---
 
 # Pin Taskfleet 0.31.0 and preserve existing worker runs
