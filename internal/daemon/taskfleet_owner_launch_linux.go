@@ -10,13 +10,11 @@ import (
 	"errors"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
 	"golang.org/x/sys/unix"
@@ -74,7 +72,6 @@ func taskfleetOwnerLabel(s string) bool {
 // A Settings read must not provision files or require a launchable session.
 func (p taskfleetOwnerPolicy) expectedLaunch(home string, uid int) (*taskfleetExpectedLaunch, error) {
 	// Use the very same settings source that the Pi Settings probe can attest.
-	agent := filepath.Join(home, ".pi", "agent")
 	if !taskfleetOwnerHome(home, uid) {
 		return nil, errTaskfleetOwnerUnavailable
 	}
@@ -83,8 +80,7 @@ func (p taskfleetOwnerPolicy) expectedLaunch(home string, uid int) (*taskfleetEx
 		return nil, errTaskfleetOwnerUnavailable
 	}
 	store.Close()
-	const hooksDir = "taskfleet-owner-hooks"
-	dir, err := personalDir(home, true, ".config", "open-habitat", hooksDir)
+	dir, err := personalDir(home, true, ".config", "open-habitat", taskfleetOwnerHooksDir)
 	if err != nil {
 		return nil, errTaskfleetOwnerUnavailable
 	}
@@ -93,24 +89,39 @@ func (p taskfleetOwnerPolicy) expectedLaunch(home string, uid int) (*taskfleetEx
 	if unix.Fstat(int(dir.Fd()), &st) != nil || st.Mode&0777 != 0700 {
 		return nil, errTaskfleetOwnerUnavailable
 	}
-	var extensions []taskfleetLaunchExtension
-	// The Microsoft permission hook uses the RPC question bridge provided by
-	// the process extension. No process socket or integration is provisioned.
-	for _, hook := range []struct {
-		name string
-		body []byte
-	}{{"process", processExtension}, {"microsoft-permission", microsoftPermission}} {
-		name, digest, err := putTaskfleetOwnerHook(dir, hook.name, hook.body, uint32(uid))
-		if err != nil {
+	for _, hook := range taskfleetOwnerHooks() {
+		if _, _, err := putTaskfleetOwnerHook(dir, hook.name, hook.body, uint32(uid)); err != nil {
 			return nil, errTaskfleetOwnerUnavailable
 		}
-		extensions = append(extensions, taskfleetLaunchExtension{filepath.Join(home, ".config", "open-habitat", hooksDir, name), digest})
+	}
+	return p.taskfleetOwnerLaunchTuple(home), nil
+}
+
+const taskfleetOwnerHooksDir = "taskfleet-owner-hooks"
+
+func taskfleetOwnerHooks() []struct {
+	name string
+	body []byte
+} {
+	// The Microsoft permission hook uses the RPC question bridge provided by
+	// the process extension. No process socket or integration is provisioned.
+	return []struct {
+		name string
+		body []byte
+	}{{"process", processExtension}, {"microsoft-permission", microsoftPermission}}
+}
+
+func (p taskfleetOwnerPolicy) taskfleetOwnerLaunchTuple(home string) *taskfleetExpectedLaunch {
+	var extensions []taskfleetLaunchExtension
+	for _, hook := range taskfleetOwnerHooks() {
+		name, digest := taskfleetOwnerHookPin(hook.name, hook.body)
+		extensions = append(extensions, taskfleetLaunchExtension{filepath.Join(home, ".config", "open-habitat", taskfleetOwnerHooksDir, name), digest})
 	}
 	identity := "open-habitat"
 	return &taskfleetExpectedLaunch{
 		Harness: "pi", Profile: p.Profile, ExecutablePath: p.ExecutablePath, ExecutableSHA256: p.ExecutableSHA256,
-		Provider: p.Provider, Model: p.Model, Extensions: extensions, ExtensionLaunchIdentity: &identity, NativeStorePath: agent,
-	}, nil
+		Provider: p.Provider, Model: p.Model, Extensions: extensions, ExtensionLaunchIdentity: &identity, NativeStorePath: filepath.Join(home, ".pi", "agent"),
+	}
 }
 
 func taskfleetOwnerHome(path string, uid int) bool {
@@ -132,10 +143,14 @@ func taskfleetOwnerHome(path string, uid int) bool {
 // Each version gets its own path so installing changed bytes does not replace
 // a parked attempt's approved extension. Publish only complete files; never
 // repair an existing path, which may still be in use or not ours to replace.
-func putTaskfleetOwnerHook(dir *os.File, name string, b []byte, uid uint32) (string, string, error) {
+func taskfleetOwnerHookPin(name string, b []byte) (string, string) {
 	sum := sha256.Sum256(b)
 	digest := hex.EncodeToString(sum[:])
-	name += "-" + digest + ".mjs"
+	return name + "-" + digest + ".mjs", digest
+}
+
+func putTaskfleetOwnerHook(dir *os.File, name string, b []byte, uid uint32) (string, string, error) {
+	name, digest := taskfleetOwnerHookPin(name, b)
 	fd, err := unix.Openat(int(dir.Fd()), name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_NONBLOCK, 0)
 	if errors.Is(err, unix.ENOENT) {
 		// Use an unnamed inode in the target directory and link only after
@@ -174,7 +189,7 @@ func putTaskfleetOwnerHook(dir *os.File, name string, b []byte, uid uint32) (str
 	}
 	h := sha256.New()
 	n, err := io.Copy(h, io.LimitReader(f, int64(len(b))+1))
-	if err != nil || n != int64(len(b)) || !slices.Equal(h.Sum(nil), sum[:]) {
+	if err != nil || n != int64(len(b)) || hex.EncodeToString(h.Sum(nil)) != digest {
 		return "", "", errTaskfleetOwnerUnavailable
 	}
 	return name, digest, nil
@@ -184,15 +199,23 @@ func putTaskfleetOwnerHook(dir *os.File, name string, b []byte, uid uint32) (str
 // binary comes from the authenticated core selector, never the PATH helper
 // used for terminal/spinoff discovery. It is not a conversation history read.
 func previewTaskfleetOwnerProfile(ctx context.Context, home string, uid int, p taskfleetOwnerPolicy) (*taskfleetCapabilities, error) {
+	guard, err := taskfleetOwnerGuard()
+	if err != nil {
+		return nil, err
+	}
+	return runTaskfleetOwnerPreview(ctx, guard, home, uid, p.Profile)
+}
+
+func taskfleetOwnerGuard() (string, error) {
 	rt, err := core.LoadSharedPiRuntime()
 	if err != nil || rt == nil || filepath.Base(rt.Node) != "node" || filepath.Base(filepath.Dir(rt.Node)) != "bin" {
-		return nil, errTaskfleetOwnerUnavailable
+		return "", errTaskfleetOwnerUnavailable
 	}
 	guard := filepath.Join(filepath.Dir(filepath.Dir(rt.Node)), "taskfleet", "bin", "taskfleet")
 	if _, err := core.ReadOperatorFile(guard, 16<<10); err != nil {
-		return nil, errTaskfleetOwnerUnavailable
+		return "", errTaskfleetOwnerUnavailable
 	}
-	return runTaskfleetOwnerPreview(ctx, guard, home, uid, p.Profile)
+	return guard, nil
 }
 
 // guard is already authenticated by the caller. Keep the subprocess private
@@ -202,15 +225,8 @@ func runTaskfleetOwnerPreview(ctx context.Context, guard, home string, uid int, 
 		!taskfleetOwnerHome(home, uid) {
 		return nil, errTaskfleetOwnerUnavailable
 	}
-	ctx, cancel := context.WithTimeout(ctx, 7*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, guard, "run", "capabilities", "--profile="+profile, "--json")
-	cmd.Dir = home
-	cmd.Env = []string{"HOME=" + home, "TASKFLEET_HOME=" + filepath.Join(home, ".taskfleet"), "PATH=/usr/bin:/bin", "LANG=C"}
-	cmd.WaitDelay = 100 * time.Millisecond
-	var out taskfleetOwnerPreviewOutput
-	cmd.Stdout = &out
-	if err := cmd.Run(); err != nil {
+	out, err := (taskfleetOwnerCLI{guard: guard, home: home, uid: uid}).invoke(ctx, nil, nil, 64<<10, "capabilities", "--profile="+profile)
+	if err != nil {
 		return nil, errTaskfleetOwnerUnavailable
 	}
 	c, err := decodeTaskfleetCapabilities(out, profile)
@@ -220,25 +236,18 @@ func runTaskfleetOwnerPreview(ctx context.Context, guard, home string, uid int, 
 	return c, nil
 }
 
-type taskfleetOwnerPreviewOutput []byte
-
-func (b *taskfleetOwnerPreviewOutput) Write(p []byte) (int, error) {
-	if len(*b)+len(p) > 64<<10 {
-		return 0, errTaskfleetOwnerUnavailable
-	}
-	*b = append(*b, p...)
-	return len(p), nil
-}
-
 // matchesExpectedLaunch decides whether the preview describes the policy, not
 // the other way round. Create must pass the independently constructed tuple.
 func (c *taskfleetCapabilities) matchesExpectedLaunch(expected *taskfleetExpectedLaunch) bool {
 	if c == nil || !c.ExpectedLaunchSupported || !c.Interactive || c.AutomatedInput || c.ConversationPolicy != "manual_only" || c.ExpectedLaunch == nil || expected == nil {
 		return false
 	}
-	a := c.ExpectedLaunch
 	return c.Profile == expected.Profile && c.Harness != nil && *c.Harness == expected.Harness &&
-		a.Profile == expected.Profile && a.Harness == expected.Harness && a.ExecutablePath == expected.ExecutablePath &&
+		sameTaskfleetOwnerLaunch(c.ExpectedLaunch, expected)
+}
+
+func sameTaskfleetOwnerLaunch(a, expected *taskfleetExpectedLaunch) bool {
+	return a != nil && expected != nil && a.Profile == expected.Profile && a.Harness == expected.Harness && a.ExecutablePath == expected.ExecutablePath &&
 		a.ExecutableSHA256 == expected.ExecutableSHA256 && a.Provider == expected.Provider && a.Model == expected.Model &&
 		a.NativeStorePath == expected.NativeStorePath && slices.Equal(a.Extensions, expected.Extensions) &&
 		a.ExtensionLaunchIdentity != nil && expected.ExtensionLaunchIdentity != nil && *a.ExtensionLaunchIdentity == *expected.ExtensionLaunchIdentity

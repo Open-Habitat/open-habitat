@@ -128,7 +128,8 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 	}
 	defer transport.CloseIdleConnections()
 	ctx := r.Context()
-	if stream {
+	ownerTrial := taskfleetOwnerPath.MatchString(r.URL.Path)
+	if stream || ownerTrial {
 		liveCtx, release, ok := a.liveRequest(r, s)
 		if !ok {
 			safe(w, 401, "authentication_required")
@@ -206,6 +207,11 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 		if typ := r.Header.Get("Content-Type"); typ != "" {
 			req.Header.Set("Content-Type", typ)
 		}
+	}
+	if ownerTrial {
+		// Stamp only this individually authenticated owner route. Never accept
+		// a browser or participant-supplied marker on an owner's socket.
+		req.Header.Set("X-Agent-Host-Owner-Trial", "1")
 	}
 	if r.URL.Path == schedulesPath && r.Method == http.MethodGet && r.Header.Get(scheduleAttentionHeader) == "1" {
 		req.Header.Set(scheduleAttentionHeader, "1")
@@ -323,6 +329,13 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 		}
 		safe(w, 503, "daemon_unavailable")
 		return
+	}
+	if ownerTrial {
+		current, ok := a.authenticated(r)
+		if !ok || ctx.Err() != nil || current.identity != s.identity || current.csrf != s.csrf {
+			safe(w, 401, "authentication_required")
+			return
+		}
 	}
 	for _, name := range []string{"Content-Disposition", "X-Content-Type-Options"} {
 		if value := res.Header.Get(name); value != "" {

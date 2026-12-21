@@ -19,6 +19,10 @@ var reloadPath = regexp.MustCompile(`^/api/v1/conversations/[0-9a-fA-F-]{36}/rel
 
 func (a *Auth) conversation(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.EscapedPath()
+	if r.URL.Path == taskfleetOwnerBase || strings.HasPrefix(r.URL.Path, taskfleetOwnerBase+"/") {
+		a.taskfleetOwnerConversation(w, r)
+		return
+	}
 	if path == antigravityBase || strings.HasPrefix(path, antigravityBase+"/") {
 		a.antigravityConversation(w, r, path)
 		return
@@ -81,6 +85,32 @@ func (a *Auth) conversation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.proxy(w, r, s, stream)
+}
+
+const taskfleetOwnerBase = conversationBase + "/taskfleet-pi"
+
+var taskfleetOwnerPath = regexp.MustCompile(`^/api/v1/conversations/taskfleet-pi(?:/(tfpi_[0-9a-f]{32})/(open|send|reply|stop|end|reconcile))?$`)
+
+func (a *Auth) taskfleetOwnerConversation(w http.ResponseWriter, r *http.Request) {
+	path := r.URL.EscapedPath()
+	m := taskfleetOwnerPath.FindStringSubmatch(path)
+	if m == nil || !a.exact(r, path) || len(r.TransferEncoding) != 0 || !((r.Method == http.MethodGet && r.ContentLength == 0 && (m[1] == "" || m[2] == "open")) ||
+		(r.Method == http.MethodPost && r.ContentLength > 0 && r.ContentLength <= 128<<10 && m[2] != "open")) {
+		safe(w, 404, "resource_not_found")
+		return
+	}
+	s, ok := a.authenticated(r)
+	if !ok {
+		safe(w, 401, "authentication_required")
+		return
+	}
+	if r.Method == http.MethodPost {
+		if denied := a.authorizeWrite(r, s); denied != "" {
+			safe(w, 403, denied)
+			return
+		}
+	}
+	a.proxy(w, r, s, false)
 }
 
 const antigravityBase = conversationBase + "/antigravity"

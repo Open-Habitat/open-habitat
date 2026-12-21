@@ -47,6 +47,7 @@ import { StartMultiplayer } from "./StartMultiplayer";
 import { settingsHref } from "./settingsRoute";
 import type { Workspace } from "./snapshot";
 import type { HostChange } from "./store";
+import { TaskfleetOwnerWorkspace } from "./TaskfleetOwnerTrial";
 import { useWorkspaceModel } from "./useWorkspaceModel";
 import { type DeletionOutcome, WorkspaceDeletion } from "./WorkspaceDeletion";
 import { WorkspaceGitHub } from "./WorkspaceGitHub";
@@ -208,6 +209,7 @@ export function WorkspacePage({
 }) {
   const navigate = useNavigate();
   const multiplayer = useExperimentalFeature("multiplayer");
+  const taskfleetOwnerTrial = useExperimentalFeature("taskfleet-owner-pi");
   const archiveAction = useCardArchiveAction(onArchive);
   const metadata = useConversationMetadata(store);
   const decorated = conversations.map((c) => ({
@@ -664,6 +666,13 @@ export function WorkspacePage({
           <p data-testid="workspace-conversations-empty">{txt.empty}</p>
         )}
       </section>
+      {taskfleetOwnerTrial && identity && csrf ? (
+        <TaskfleetOwnerWorkspace
+          key={`${identity}:${workspace.workspace_id}`}
+          workspace={workspace.workspace_id}
+          csrf={csrf}
+        />
+      ) : null}
       {antigravity ? (
         <ACPConversationList
           key={identity}

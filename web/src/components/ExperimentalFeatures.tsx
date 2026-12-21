@@ -52,7 +52,8 @@ function Picture({ id, on }: { id: string; on: boolean }) {
     id === "internal-sharing" ||
     id === "antigravity-conversations" ||
     id === "site-text" ||
-    id === "site-api-keys"
+    id === "site-api-keys" ||
+    id === "taskfleet-owner-pi"
   )
     body = (
       <>
@@ -80,6 +81,7 @@ export function ExperimentalFeaturesControl({
   error,
   onChange,
   onReload,
+  extra,
   features = experimentalFeatureCards(),
 }: {
   enabled: (id: string) => boolean;
@@ -91,6 +93,7 @@ export function ExperimentalFeaturesControl({
   error?: string;
   onChange: (id: string, on: boolean) => void;
   onReload?: () => void;
+  extra?: (id: string) => ReactNode;
   features?: readonly ExperimentalFeature[];
 }) {
   const alert = (testId: string, text: string) => (
@@ -176,6 +179,7 @@ export function ExperimentalFeaturesControl({
                 </div>
               </dl>
             </div>
+            {on && extra?.(f.id)}
             {!f.landed && (
               <p
                 className="ex-coming"

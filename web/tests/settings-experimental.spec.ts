@@ -17,6 +17,7 @@ const features = [
   "antigravity-conversations",
   "site-text",
   "site-api-keys",
+  "taskfleet-owner-pi",
 ];
 const retired = [
   "iprally-connect",

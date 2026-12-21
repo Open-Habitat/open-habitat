@@ -9,10 +9,19 @@
     { "id": "internal-sharing", "landed": true },
     { "id": "antigravity-conversations", "landed": true },
     { "id": "site-text", "landed": true },
-    { "id": "site-api-keys", "landed": true }
+    { "id": "site-api-keys", "landed": true },
+    { "id": "taskfleet-owner-pi", "landed": true }
   ],
   "fi": {
     "features": {
+      "taskfleet-owner-pi": {
+        "name": "Oma Pi-kokeilu",
+        "desc": "Kokeile Pi:tä erillisessä keskustelussa, jonka vain sinä voit avata.",
+        "where": "Oman työtilan sivulla, kun kokeilu on saatavilla.",
+        "shows": "Viestit ja kertaluonteiset lupapyynnöt. Keskusteluun ei voi kutsua muita.",
+        "needs": "Palvelimen pitää tukea kokeilua. Tavalliset Pi-keskustelusi eivät muutu.",
+        "caption": "Oma Pi-kokeilu"
+      },
       "site-api-keys": {
         "name": "Palveluavaimet",
         "desc": "Jaa palvelimen agenteille pääsy yhteisiin rajapintoihin näyttämättä niille avainta.",
@@ -119,6 +128,14 @@
   },
   "en": {
     "features": {
+      "taskfleet-owner-pi": {
+        "name": "Private Pi trial",
+        "desc": "Try Pi in a separate conversation that only you can open.",
+        "where": "On your workspace page when the trial is available.",
+        "shows": "Messages and one-time permission requests. You can't invite others.",
+        "needs": "Your server must support the trial. Your regular Pi conversations are unchanged.",
+        "caption": "Private Pi trial"
+      },
       "site-api-keys": {
         "name": "Site API keys",
         "desc": "Give the site's agents access to shared APIs without showing them the keys.",

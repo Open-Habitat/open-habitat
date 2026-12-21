@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/taskfleet-owner-trial.schema.json",
+  "title": "Taskfleet owner Pi trial",
+  "description": "Owner-only routes under /api/v1/conversations/taskfleet-pi. No run ID, native session, cursor, or file locator crosses into the browser.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "harnesses"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "harnesses": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pi", "claude", "codex", "agy"],
+      "properties": {
+        "pi": {"enum": ["unavailable", "available", "chatgpt_sign_in_required"]},
+        "claude": {"const": "unavailable"},
+        "codex": {"const": "unavailable"},
+        "agy": {"const": "unavailable"}
+      }
+    }
+  },
+  "$defs": {
+    "trialId": {"type": "string", "pattern": "^tfpi_[0-9a-f]{32}$"},
+    "operationId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+    "opaqueRevision": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "create": {
+      "type": "object", "additionalProperties": false, "required": ["id", "workspace_id"],
+      "properties": {
+        "id": {"$ref": "#/$defs/trialId"},
+        "workspace_id": {"type": "string", "minLength": 1, "maxLength": 100}
+      }
+    },
+    "action": {
+      "description": "Only send takes text; only reply takes an approval and a typed boolean. An action is refused if its revision is not current.",
+      "type": "object", "additionalProperties": false, "required": ["id", "target"],
+      "properties": {
+        "id": {"$ref": "#/$defs/operationId"},
+        "target": {"$ref": "#/$defs/opaqueRevision"},
+        "text": {"type": "string", "minLength": 1, "maxLength": 16384},
+        "approval": {"$ref": "#/$defs/opaqueRevision"},
+        "allow": {"type": "boolean"}
+      },
+      "dependentRequired": {"allow": ["approval"], "approval": ["allow"]},
+      "not": {"required": ["text", "approval"]}
+    },
+    "reconcile": {
+      "type": "object", "additionalProperties": false, "required": ["id"],
+      "properties": {"id": {"$ref": "#/$defs/operationId"}}
+    },
+    "operation": {
+      "description": "Acknowledgement is not turn or containment settlement. An unknown operation is never retried on a fresh target.",
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "state"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "state": {"enum": ["unknown", "pending", "acknowledged", "written_unconfirmed", "refused", "settled"]}
+      }
+    },
+    "view": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "id", "workspace_id", "state", "history", "messages"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "id": {"$ref": "#/$defs/trialId"},
+        "workspace_id": {"type": "string", "minLength": 1, "maxLength": 100},
+        "state": {"enum": ["unavailable", "ready", "busy", "stopping", "ending", "ended", "invocation_uncertain", "supervisor_replacement_required", "parked_resume_available"]},
+        "target": {"$ref": "#/$defs/opaqueRevision"},
+        "retry_create": {"type": "boolean"},
+        "history": {"enum": ["unavailable", "available", "truncated", "gap"]},
+        "messages": {"type": "array", "maxItems": 96, "items": {
+          "type": "object", "additionalProperties": false, "required": ["key", "role", "text"],
+          "properties": {
+            "key": {"type": "string", "pattern": "^trialmsg_[A-Za-z0-9_-]{24}$"},
+            "role": {"enum": ["user", "assistant"]}, "text": {"type": "string"}
+          }
+        }},
+        "approval": {"$ref": "#/$defs/approval"},
+        "operation": {"$ref": "#/$defs/currentOperation"},
+        "displaced_input": {"$ref": "#/$defs/currentOperation"}
+      }
+    },
+    "currentOperation": {
+      "type": "object", "additionalProperties": false, "required": ["id", "verb", "state"],
+      "properties": {
+        "id": {"$ref": "#/$defs/operationId"},
+        "verb": {"enum": ["send", "reply", "stop", "end"]},
+        "state": {"enum": ["unknown", "pending", "acknowledged", "written_unconfirmed", "refused", "settled"]}
+      }
+    },
+    "approval": {
+      "type": "object", "additionalProperties": false, "required": ["id", "permission"],
+      "properties": {
+        "id": {"$ref": "#/$defs/opaqueRevision"},
+        "permission": {
+          "type": "object", "additionalProperties": false, "required": ["action", "consequence", "call"],
+          "properties": {
+            "action": {"type": "string"}, "consequence": {"type": "string"},
+            "account": {"type": "object", "additionalProperties": false, "required": ["provider", "address"], "properties": {
+              "provider": {"type": "string"}, "address": {"type": "string"}
+            }},
+            "call": {"type": "object", "additionalProperties": false, "required": ["area", "tool", "arguments"], "properties": {
+              "area": {"type": "string"}, "tool": {"type": "string"}, "arguments": {"type": "string"}
+            }}
+          }
+        }
+      }
+    }
+  }
+}

@@ -11,6 +11,7 @@ import {
   setExperimentalFeature,
   useAccountPreferences,
 } from "./accountPreferences";
+import { TaskfleetOwnerTrialStatus } from "./TaskfleetOwnerTrial";
 
 const known = (id: string): id is ExperimentalFeatureId =>
   (experimentalFeatureIds as readonly string[]).includes(id);
@@ -31,6 +32,11 @@ export function ExperimentalFeatures({
       disabled={!identity || !csrf || !state.loaded || !!state.busy}
       busy={state.busy}
       error={state.error}
+      extra={(id) =>
+        id === "taskfleet-owner-pi" ? (
+          <TaskfleetOwnerTrialStatus key={identity} />
+        ) : null
+      }
       onChange={(id, on) => {
         if (!identity || !csrf || !known(id)) return;
         void setExperimentalFeature(identity, id, on, csrf);

@@ -589,6 +589,10 @@ func (c *ConversationController) workspaceFD(id string) (*os.File, string, error
 	return ws, cwd, nil
 }
 func (c *ConversationController) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == taskfleetOwnerBase || strings.HasPrefix(r.URL.Path, taskfleetOwnerBase+"/") {
+		c.taskfleetOwnerHTTP(w, r)
+		return
+	}
 	if !historyAuthorized(c.cfg, c.trusted, r) {
 		snapshotError(w, 403, "cross_user_denied")
 		return
