@@ -117,15 +117,32 @@ function Reader({
 }
 
 // jsdom has no layout; each row occupies 100 px, relative to the scroll container.
-function geometry(resizes: (() => void)[] = []) {
+function geometry(
+  resizes: (() => void)[] = [],
+  observations?: Map<Element, { resize: () => void; hasRows: boolean }>,
+) {
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      constructor(callback: () => void) {
+      private targets = new Set<Element>();
+
+      constructor(private callback: () => void) {
         resizes.push(callback);
       }
-      observe() {}
-      disconnect() {}
+      observe(target: Element) {
+        this.targets.add(target);
+        observations?.set(target, {
+          resize: this.callback,
+          hasRows: !!target.querySelector(".ah-feed > li"),
+        });
+      }
+      disconnect() {
+        for (const target of this.targets) {
+          if (observations?.get(target)?.resize === this.callback)
+            observations.delete(target);
+        }
+        this.targets.clear();
+      }
     },
   );
   const original = HTMLElement.prototype.getBoundingClientRect;
@@ -613,9 +630,13 @@ it("returns to a stored place on a read-only history return", async () => {
 });
 
 it("holds a read-only reader's row when rows finish rendering later", async () => {
-  const resizes: (() => void)[] = [];
-  const restore = geometry(resizes);
+  const observations = new Map<
+    Element,
+    { resize: () => void; hasRows: boolean }
+  >();
+  const restore = geometry([], observations);
   const laidOut = HTMLElement.prototype.getBoundingClientRect;
+  let view: ReturnType<typeof render> | undefined;
   try {
     const store = new ConversationStore("reader-late-render");
     const agent: Agent = {
@@ -635,7 +656,7 @@ it("holds a read-only reader's row when rows finish rendering later", async () =
       entries: Array.from({ length: 40 }, (_, n) => entry(`reply-${n + 1}`)),
       older_complete: true,
     });
-    const view = render(
+    view = render(
       <MemoryRouter>
         <HistoryView
           agent={agent}
@@ -650,10 +671,31 @@ it("holds a read-only reader's row when rows finish rendering later", async () =
       ".ah-conversation-stream",
     );
     if (!viewport) throw new Error("missing read-only stream");
+    // Sample in the opening layout effect of the first commit with rows.
+    // Waiting for visible rows can let React flush passive effects first.
+    const timeline = viewport.querySelector(
+      '[data-testid="conversation-timeline"]',
+    );
+    if (!timeline) throw new Error("missing timeline");
+    let observedInRowCommit: boolean | undefined;
+    const toggleAttribute = viewport.toggleAttribute.bind(viewport);
+    vi.spyOn(viewport, "toggleAttribute").mockImplementation((name, force) => {
+      if (
+        observedInRowCommit === undefined &&
+        name === "data-positioning-history" &&
+        timeline.querySelector(".ah-feed > li")
+      ) {
+        observedInRowCommit = observations.get(timeline)?.hasRows ?? false;
+      }
+      return toggleAttribute(name, force);
+    });
     await waitFor(() => {
       expect(viewport.querySelectorAll(".ah-feed > li")).toHaveLength(40);
       expect(viewport.hasAttribute("data-positioning-history")).toBe(false);
     });
+    expect(observedInRowCommit).toBe(true);
+    const resize = observations.get(timeline)?.resize;
+    if (!resize) throw new Error("missing transcript resize observer");
     fireEvent.wheel(viewport, { deltaY: -100 });
     viewport.scrollTop = 147;
     fireEvent.scroll(viewport);
@@ -669,14 +711,14 @@ it("holds a read-only reader's row when rows finish rendering later", async () =
       const shift = rows.indexOf(this as HTMLLIElement) > 0 ? 60 : 0;
       return { ...box, top: box.top + shift, bottom: box.bottom + shift };
     };
-    for (const resized of resizes) resized();
+    resize();
     expect(viewport.scrollTop).toBe(207);
     // A newer scroll whose event has not arrived yet is the reader's own.
     viewport.scrollTop = 400;
-    for (const resized of resizes) resized();
+    resize();
     expect(viewport.scrollTop).toBe(400);
-    view.unmount();
   } finally {
+    view?.unmount();
     HTMLElement.prototype.getBoundingClientRect = laidOut;
     restore();
   }

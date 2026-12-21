@@ -244,11 +244,30 @@ test("@native-history older page keeps the visible native row anchored", async (
     .getByTestId("older-history")
     .evaluate((button: HTMLElement) => button.click());
   await expect(page.locator(".ah-feed li")).toHaveCount(201);
-  const after = await page
-    .locator(".ah-feed li")
-    .nth(100)
-    .evaluate((el) => el.getBoundingClientRect().top);
+  const anchoredRow = page.locator(".ah-feed li").nth(100);
+  const after = await anchoredRow.evaluate(
+    (el) => el.getBoundingClientRect().top,
+  );
   expect(Math.abs(after - before)).toBeLessThan(3);
+
+  // Simulate a renderer expanding a row above the reader without new entries.
+  // The synchronous displacement proves this exercises the browser observer.
+  const displacement = await anchoredRow.evaluate((el) => {
+    const top = el.getBoundingClientRect().top;
+    const first = el.parentElement?.querySelector("li");
+    if (!first) throw new Error("missing first history row");
+    first.style.paddingBottom = "60px";
+    return el.getBoundingClientRect().top - top;
+  });
+  expect(displacement).toBeGreaterThan(30);
+  await expect
+    .poll(() =>
+      anchoredRow.evaluate(
+        (el, y) => Math.abs(el.getBoundingClientRect().top - y),
+        after,
+      ),
+    )
+    .toBeLessThan(3);
 });
 test("@native-history warm return paints from cache while revalidating history", async ({
   page,

@@ -2396,8 +2396,10 @@ function HistoryViewContent({
     if (Math.abs(shift) >= 1) viewport.scrollTop += shift;
     if (row) anchoredAt.current = viewport.scrollTop;
   }, [entries, agent.agent_id, recapAfter]);
+  // Opening can reveal deferred rows in this commit. Install the observer
+  // and input handlers before those rows can paint, not afterward.
   // biome-ignore lint/correctness/useExhaustiveDependencies: observe the timeline children mounted by this history window.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const viewport = stream.current;
     if (!viewport) return;
     const readerInput = () => {
