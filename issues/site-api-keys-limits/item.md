@@ -1,14 +1,16 @@
 ---
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-21
 type: feature
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01ma9hanxnn7zvqnfx6dg0nhv1/follow-up:site-api-keys-limits
 originating_run: 01ma9hanxnn7zvqnfx6dg0nhv1
 originating_run_kind: spinoff
 blocked_by: ['@site-api-keys']
+lane: site-api-keys
+preparation: ready
 ---
 
 # Daily limits and usage reports for site API keys
@@ -25,3 +27,9 @@ Follow-on to `site-api-keys`: the first slice is the experimental key list, test
 - [ ] The Limits summary opens the full people × keys table, including an editable default row per key. Show today's use and daily limit, which limits are custom or full, reset-to-default and remove-access actions, and the optional Exceptions filter. At narrow widths show one key at a time.
 - [ ] The Report summary opens the 7- and 30-day report. Retain at least 30 days of attributed daily counts and refusals, show totals and breakdowns by key and person, and show noteworthy refusal days and outages. A limit edit from the report opens the corresponding table cell. The key page can open Limits and Report filtered to that key.
 - [ ] Settings › Usage › Server services shows a person's own use and cap, with midnight renewal and who decides the limit. The cap notice in the conversation links to Usage and clears after the cap is no longer reached; there is no raise-request button. The administrator's bell notifies only when a key stops working, not when someone hits a cap.
+
+## Decisions
+
+### 2026-12-21T20:38:35Z · @jari
+
+Jari 21.12.2026: scheduled for implementation (triage).

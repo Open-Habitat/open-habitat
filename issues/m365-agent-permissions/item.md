@@ -2,13 +2,14 @@
 created: 2026-12-16
 updated: 2026-12-21
 type: feature
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9zn5sfnv44088mpb1bvt1df/implementation:m365-agent-permissions
 originating_run: 01m9zn5sfnv44088mpb1bvt1df
 originating_run_kind: technical-decision
-preparation: pending
+lane: m365-tenants
+preparation: ready
 ---
 
 # Enforce personal Microsoft permissions outside the agent account before consolidating Entra apps
@@ -34,3 +35,7 @@ On a clean test tenant, connect from trusted Settings and let the agent list a S
 ### 2026-12-21T20:23:22Z · @jari
 
 Jari 21.12.2026: ADR 0049 accepted on condition that agents cannot see the Microsoft credentials; this issue is where that is proven before consolidating Entra apps. A person may restrict their own agent below the administrator's consent.
+
+### 2026-12-21T20:38:35Z · @jari
+
+Jari 21.12.2026: scheduled for implementation (triage).
