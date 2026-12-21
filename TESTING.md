@@ -43,6 +43,12 @@ record what distinguishing failure they would have caught and where it is
 still covered; do not claim elapsed-time savings without timing the changed
 suite.
 
+For native site guidance, run `timeout 120s sudo env TMPDIR="$scratch"
+python3 scripts/test-native-site-text.py "$binary" "$runtime"` with fresh
+scratch, the built host binary and the extracted core runtime directory.
+The check uses private Linux mount and network namespaces and two synthetic
+UIDs against a loopback model. It does not update the installed site.
+
 Specs wait for the state they assert, hold fixture transitions they depend on,
 and drive product timers with `page.clock` rather than racing wall time. Use
 reduced motion for axe and screenshots unless motion itself is being tested.

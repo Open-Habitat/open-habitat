@@ -3,14 +3,16 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
+	"time"
+
 	"github.com/open-habitat/open-habitat/internal/bootguard"
 	"github.com/open-habitat/open-habitat/internal/cli"
+	"github.com/open-habitat/open-habitat/internal/daemon"
 	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/host"
 	"github.com/open-habitat/open-habitat/internal/provision"
 	"github.com/open-habitat/open-habitat/internal/storagequota"
-	"os"
-	"time"
 )
 
 func main() {
@@ -81,6 +83,14 @@ func main() {
 	}
 	if len(os.Args) == 2 && os.Args[1] == "quota-probe-write" {
 		os.Exit(storagequota.ProbeWrite())
+	}
+	// Private stdout protocol for the shipped Pi extension, not an operator
+	// command. No workspace arguments, raised privileges, or daemon call.
+	if len(os.Args) == 2 && os.Args[1] == "pi-site-prompt" {
+		if _, err := fmt.Fprint(os.Stdout, daemon.NativeSitePrompt()); err != nil {
+			os.Exit(2)
+		}
+		return
 	}
 	os.Exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr))
 }

@@ -2,7 +2,7 @@
 # The release's own Pi for agents a person's tools start, such as Taskfleet's
 # Pi workers, and for `pi` in a Habitat terminal. It runs the core runtime's
 # Node and Pi with the shipped Claude bridge, web search, page reader and
-# Taskfleet skills, as browser conversations do. A `pi` of the person's own
+# Taskfleet skills, and reads published site guidance. A `pi` of the person's own
 # earlier on PATH takes precedence over this one; nothing here reads or writes
 # their settings.
 #
@@ -111,7 +111,7 @@ try {
 }' 2>/dev/null; then
 		set -- --approve "$@"
 	fi
-	for extension in "$runtime/model-keys/extension.mjs" "$runtime/taskfleet/extension.mjs" "$runtime/web-search/extension.mjs" "$runtime/page-reader/extension.mjs" "$runtime/node_modules/pi-claude-bridge/src/index.ts"; do
+	for extension in "$runtime/site-context.mjs" "$runtime/model-keys/extension.mjs" "$runtime/taskfleet/extension.mjs" "$runtime/web-search/extension.mjs" "$runtime/page-reader/extension.mjs" "$runtime/node_modules/pi-claude-bridge/src/index.ts"; do
 		if [ -f "$extension" ]; then
 			set -- --extension "$extension" "$@"
 		fi

@@ -112,6 +112,7 @@ def build(work, out, release_target, inputs=Path('/inputs')):
         put(inputs / 'taskfleet/bin/taskfleet', 'runtime/taskfleet/bin/taskfleet', 'agent-launcher')
         put(inputs / 'agent-bin/taskfleet-legacy-launcher', 'runtime/agent-bin/taskfleet', 'agent-launcher')
     put(inputs / 'agent-bin/pi', 'runtime/agent-bin/pi', 'agent-launcher')
+    put(inputs / 'site-context.mjs', 'runtime/site-context.mjs', 'agent-launcher')
     # pbcopy and pbpaste for commands in a Habitat terminal (Jari 25.11.2026),
     # first-party scripts over the terminal's tmux.
     for name in ('pbcopy', 'pbpaste'):

@@ -1125,10 +1125,14 @@ Turn on **Site rules** in **Settings › Experimental features**, then save
 one short text under **Settings › Onboarding**. This exposes the editor to
 an administrator; it does not opt anyone else into an experiment. The text
 is not secret: it is readable on the host and becomes part of the native
-prompt in newly launched or restarted Habitat Pi conversations. It does
-not yet reach Taskfleet workers or terminal Pi. Turning off the editor
-leaves the text published; enable it again and save an empty field to remove
-the text. `site.json` does not declare this text.
+prompt in newly launched or restarted Habitat Pi conversations and in
+terminal Pi sessions and Taskfleet Pi workers that resolve to Habitat’s
+shipped `pi` launcher. A personal `pi` earlier on `PATH`, an explicit path
+to another Pi, or another harness does not get the text automatically. No
+personal Pi settings are changed. Restart running Pi sessions to pick up
+edits. Turning off the editor leaves the text published; enable it again
+and save an empty field to remove the text. `site.json` does not declare
+this text.
 
 The gateway's security audit report includes a one-time `site_text` /
 `acknowledge` receipt for each person who acknowledges the onboarding step.

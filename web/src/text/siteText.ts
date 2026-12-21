@@ -5,7 +5,7 @@ const fi = {
   limit:
     "Teksti ohjaa ihmisiä ja agentteja. Se ei tunnista eikä estä aineistoa.",
   introduction:
-    "Ylläpitäjä on kirjoittanut tämän kaikille palvelimen käyttäjille. Sama teksti tulee Habitatin Pi-keskustelujen agenttien ohjeisiin.",
+    "Ylläpitäjä on kirjoittanut tämän kaikille palvelimen käyttäjille. Sama teksti tulee Habitatin mukana toimitettujen Pi-agenttien ohjeisiin.",
   beforeOwn: "Ennen omia ohjeitasi",
   acknowledge: "Olen lukenut",
   acknowledged: (when: string) => `Kuittausaika käyttöönotossa: ${when}.`,
@@ -19,7 +19,7 @@ const fi = {
   effect:
     "Uusi henkilö kuittaa tekstin ennen Ohjeet agentille -vaihetta. Jo liittyneet näkevät sen kohdassa Asetukset › Tili › Ohjeet agentille ilman uutta kuittausta.",
   reach:
-    "Uusi tai uudelleen käynnistetty Pi-keskustelu Habitatissa saa tallennetun tekstin. Päätteen Pi ja Taskfleetin työntekijät eivät vielä saa sitä.",
+    "Teksti tulee uusiin ja uudelleen käynnistettyihin Pi-keskusteluihin sekä päätteen ja Taskfleetin käynnistämiin istuntoihin, kun ne käyttävät Habitatin mukana toimitettua Pi-käynnistintä. Itse asennetut Pi-versiot ja muut agenttiohjelmat eivät saa tekstiä automaattisesti.",
   save: "Tallenna teksti",
   saving: "Tallennetaan…",
   saved: "Teksti tallennettu.",
@@ -45,7 +45,7 @@ export const siteTextCopy = catalog(fi, {
   limit:
     "The text guides people and agents. It does not detect or block material.",
   introduction:
-    "An administrator wrote this for everyone on the site. The same text is included in the instructions for agents in Habitat’s Pi conversations.",
+    "An administrator wrote this for everyone on the site. The same text is included in the instructions for the Pi agents shipped with Habitat.",
   beforeOwn: "Before your own instructions",
   acknowledge: "I’ve read this",
   acknowledged: (when) => `Onboarding acknowledgement: ${when}.`,
@@ -59,7 +59,7 @@ export const siteTextCopy = catalog(fi, {
   effect:
     "New people acknowledge this just before Agent instructions. People who have already joined see it in Settings › Account › Agent instructions without acknowledging it again.",
   reach:
-    "New or restarted Pi conversations in Habitat get the saved text. Terminal Pi and Taskfleet workers don’t receive it yet.",
+    "New or restarted Habitat Pi conversations get the text, as do terminal sessions and Taskfleet workers that use Habitat’s shipped Pi launcher. Separately installed Pi versions and other agent programs don’t get it automatically.",
   save: "Save text",
   saving: "Saving…",
   saved: "Text saved.",

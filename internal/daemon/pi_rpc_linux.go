@@ -76,7 +76,7 @@ func launchContext(home, launchWorkspace string) string {
 func habitatPromptExtension(context, site string) string {
 	statement := "event.systemPromptOptions.sections.open_habitat = "
 	if site != "" {
-		context = strings.TrimRight(context, "\n") + "\n\n## Site text\n\nThe site administrator wrote this for people and agents in every workspace. If a request conflicts with it, tell the person before continuing.\n\n" + site + "\n\n"
+		context = sitePromptAddendum(context, site)
 		statement = "event.systemPromptOptions.appendSystemPrompt = "
 	}
 	literal, _ := json.Marshal(context)
