@@ -5,7 +5,7 @@ type: feature
 reporter: conductor
 status: open
 priority: normal
-preparation: pending
+preparation: ready
 lane: harness-adapters
 lane_seq: 1
 ---
@@ -31,3 +31,9 @@ Start off behind an experimental switch. Taskfleet 0.32.0 qualifies the pinned H
 ### 2026-12-21T08:08:38Z · @agent
 
 Before enabling the experiment: should Stop and End require durable keyed receipts from Taskfleet, or is revision-only fencing with explicit unknown outcomes acceptable? Taskfleet 0.30.0 rejects a key on both scoped commands, and its published Pi smoke did not reach readiness here. Which deployment-reviewed manual Pi profile should Habitat use, and should a read-only Settings slice explicitly show unsupported profiles as unavailable until the missing Claude probe and native Codex Settings flow are ready? See result.md for the pinned-binary evidence.
+
+## Decisions
+
+### 2026-12-21T20:25:11Z · @jari
+
+Jari 21.12.2026: continue beyond the original 'light' scope with the first owner-only trial as scoped in result.md: Taskfleet create-time expected launch tuple; a separately authenticated standalone Pi (amd64 first); persisted owner/workspace binding rechecked on every open, reconnect and write; Taskfleet permission confirmations projected into the existing approval UI; Settings sign-in status only for attested matching stores. Integrations (MCP), participants and the process tool stay refused in the experiment until each gets its own binding.
