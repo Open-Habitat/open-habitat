@@ -2,7 +2,7 @@
 created: 2026-12-20
 updated: 2026-12-21
 type: improvement
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: Verified launch coverage gap during implementation
@@ -11,6 +11,9 @@ originating_run: 01ma9evpx3rgg2mqymwwqyn5mz
 originating_run_kind: spinoff
 lane: site-rules-text
 preparation: ready
+commits:
+- hash: b8518c38d
+  summary: give shipped native Pi the published site guidance
 ---
 
 # Give Taskfleet workers and terminal Pi the published site guidance
