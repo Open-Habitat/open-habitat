@@ -2,7 +2,7 @@
 created: 2026-12-21
 updated: 2026-12-21
 type: improvement
-status: open
+status: testing
 priority: normal
 lane: offer-word-tuotos
 preparation: ready
