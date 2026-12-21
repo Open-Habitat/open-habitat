@@ -23,12 +23,12 @@ import (
 // account home or host selector is used. Each mode checks the released router's actual reply.
 func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 	old, next, owner := os.Getenv("OH_TEST_TASKFLEET_0291"), os.Getenv("OH_TEST_TASKFLEET_SUCCESSOR"), os.Getenv("OH_TEST_TASKFLEET_OWNER")
-	previousRouter := os.Getenv("OH_TEST_TASKFLEET_0310")
+	previousRouter := os.Getenv("OH_TEST_TASKFLEET_0320")
 	if old == "" || next == "" || owner == "" || os.Geteuid() == 0 {
 		t.Skip("requires the released 0.29.1 and successor routers and the built product, as a non-root fixture UID")
 	}
 	if previousRouter == "" {
-		t.Fatal("OH_TEST_TASKFLEET_0310 must name the released previous router for the admission preflight")
+		t.Fatal("OH_TEST_TASKFLEET_0320 must name the released previous router for the admission preflight")
 	}
 	sum := func(path string) string {
 		b, e := os.ReadFile(path)
@@ -37,7 +37,7 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 		}
 		return fmt.Sprintf("%x", sha256.Sum256(b))
 	}
-	t.Logf("router-only preflight uses 0.31.0 executable %s", sum(previousRouter))
+	t.Logf("router-only preflight uses 0.32.0 executable %s", sum(previousRouter))
 	plan := taskfleetUpgradePlan{Cutover: TaskfleetCutover{1, "isolated-5", "staged-per-home-v2", sum(old), sum(next)}, Legacy: old, Router: next, Owner: owner}
 	for _, tc := range []struct {
 		name                   string
@@ -116,12 +116,12 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 			assertRouterHomeReady := func(want bool) {
 				t.Helper()
 				b, e := command(ctx, "/bin/sh", "-c", taskfleetRouterHomeProbe, "fixture-probe", previousRouter).Output()
-				if got := e == nil && taskfleetRouterHomeReady(b, "0.31.0"); got != want {
+				if got := e == nil && taskfleetRouterHomeReady(b, "0.32.0"); got != want {
 					t.Fatalf("read-only router readiness = %t, want %t; err=%v reply=%s", got, want, e, b)
 				}
 			}
 			if tc.name == "fresh" {
-				for _, v := range []struct{ path, version string }{{old, "0.29.1"}, {previousRouter, "0.31.0"}, {next, bundledTaskfleet}} {
+				for _, v := range []struct{ path, version string }{{old, "0.29.1"}, {previousRouter, "0.32.0"}, {next, bundledTaskfleet}} {
 					if v.path != "" {
 						if b := invoke(v.path, "version", "--json"); !qualifiedTaskfleetProbe(b, v.version) {
 							t.Fatalf("actual version: %s", b)

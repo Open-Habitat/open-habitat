@@ -14,6 +14,11 @@ it carries. To upgrade, deliver the successor release and change only
 
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
+
+### Changed
+
+- Habitat bundles Taskfleet 0.33.0. Upgrades from 0.32.0 keep the same run stores and leave existing runs with their original launchers.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.23] - 2026-12-22
