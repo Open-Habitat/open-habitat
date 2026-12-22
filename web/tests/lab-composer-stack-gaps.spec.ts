@@ -68,9 +68,9 @@ for (const width of [1440, 1024, 800, 390]) {
           ".ah-turn-working",
           '[data-testid="notice-stack"] > :not([hidden])',
           '[data-testid="composer-queue"]',
-          ".ah-composer > .ah-attachment-chips",
           ".ah-bg-badges",
           ".ah-next-open",
+          ".ah-composer > .ah-attachment-chips",
           ".ah-cbox",
         ];
         const gaps = () =>

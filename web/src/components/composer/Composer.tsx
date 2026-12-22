@@ -2083,45 +2083,6 @@ export function Composer({
             : sizes.overBytes(overflow.count, sizes.size(overflow.bytes))}
         </WarningBanner>
       ) : null}
-      <AttachmentChips
-        attachments={[
-          ...attachments.map((item) =>
-            justSaved.includes(item.source) ? { ...item, saved: true } : item,
-          ),
-          ...pendingFiles.map((item, index) => ({
-            image: false,
-            name: item.file.name,
-            url: item.id,
-            source: "",
-            pending: true,
-            progress:
-              uploadProgress?.id === item.id
-                ? uploadProgress.loaded / item.file.size
-                : 0,
-            failed: uploadFailure?.id === item.id,
-            waiting:
-              uploadProgress?.id !== item.id && uploadFailure?.id !== item.id,
-            blocked: selection.blocked[index],
-          })),
-        ]}
-        onRemove={
-          fieldDisabled
-            ? undefined
-            : (index) => {
-                if (index < attachments.length) removeAttachment(index);
-                else {
-                  const item = pending.current[index - attachments.length];
-                  if (uploadProgress?.id === item?.id)
-                    uploadController.current?.abort();
-                  if (uploadFailure?.id === item?.id)
-                    setUploadFailure(undefined);
-                  updatePending(
-                    pending.current.filter((entry) => entry.id !== item?.id),
-                  );
-                }
-              }
-        }
-      />
       {csrf ? (
         <>
           <input
@@ -2163,6 +2124,45 @@ export function Composer({
         </>
       ) : null}
       {beforeField}
+      <AttachmentChips
+        attachments={[
+          ...attachments.map((item) =>
+            justSaved.includes(item.source) ? { ...item, saved: true } : item,
+          ),
+          ...pendingFiles.map((item, index) => ({
+            image: false,
+            name: item.file.name,
+            url: item.id,
+            source: "",
+            pending: true,
+            progress:
+              uploadProgress?.id === item.id
+                ? uploadProgress.loaded / item.file.size
+                : 0,
+            failed: uploadFailure?.id === item.id,
+            waiting:
+              uploadProgress?.id !== item.id && uploadFailure?.id !== item.id,
+            blocked: selection.blocked[index],
+          })),
+        ]}
+        onRemove={
+          fieldDisabled
+            ? undefined
+            : (index) => {
+                if (index < attachments.length) removeAttachment(index);
+                else {
+                  const item = pending.current[index - attachments.length];
+                  if (uploadProgress?.id === item?.id)
+                    uploadController.current?.abort();
+                  if (uploadFailure?.id === item?.id)
+                    setUploadFailure(undefined);
+                  updatePending(
+                    pending.current.filter((entry) => entry.id !== item?.id),
+                  );
+                }
+              }
+        }
+      />
       <div
         ref={box}
         className={`ah-cbox${shellOn ? " ah-cbox-shell" : ""}${fieldDisabled ? " ah-cbox-disabled" : ""}${dictating ? " ah-cbox-dictating" : ""}${fieldList ? " ah-cbox-listing" : ""}`}

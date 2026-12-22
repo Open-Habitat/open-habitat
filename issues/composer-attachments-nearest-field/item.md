@@ -3,7 +3,7 @@ created: 2026-12-22
 updated: 2026-12-22
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 lane: composer-attachments-nearest-field
 preparation: ready
@@ -23,5 +23,11 @@ The pending attachment chips sit directly above the message field, closest to it
 
 ## Acceptance Criteria
 
-- [ ] Attachment chips are the row immediately above the message field whenever open questions or other composer-adjacent rows are present.
-- [ ] Browser test at desktop and phone width asserting the vertical order.
+- [x] Attachment chips are the row immediately above the message field whenever open questions or other composer-adjacent rows are present.
+- [x] Browser test at desktop and phone width asserting the vertical order.
+
+## Comments
+
+### 2026-12-22T12:40:04Z · @agent
+
+Moved the shared draft attachment row below the asset counters and open-questions bar, directly above the field. The host-backed ordering test fails against the old layout and passes with the fix at 1440 px and 390 px. Both touched Playwright specs passed three runs, including lab spacing and alignment at four widths. Web check, typecheck, and 87 focused tests passed.

@@ -66,6 +66,42 @@ for (const viewport of [
     await expect(notice(page)).not.toContainText("Which day");
     await expect(notice(page)).not.toHaveAttribute("data-blocking", "true");
 
+    const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+    const offers = await page.request.get(
+      `/fixture/files?target=${encodeURIComponent(id)}&set=types`,
+    );
+    expect(offers.ok()).toBe(true);
+    // Open with both conversation-level rows already in the host's records.
+    await page.reload();
+    const assets = page.getByTestId("assets-chip");
+    await expect(assets).toBeVisible();
+    await expect(notice(page)).toBeVisible();
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByTestId("attach-file").click();
+    await (await chooser).setFiles({
+      name: "draft.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("A synthetic draft attachment"),
+    });
+    const chips = page.locator(".ah-composer").getByTestId("attachment-chips");
+    const field = page.getByTestId("message-input");
+    const rows = [assets, notice(page), chips, field];
+    for (const row of rows) await expect(row).toBeVisible();
+    await expect
+      .poll(
+        async () => {
+          const boxes = await Promise.all(rows.map((row) => row.boundingBox()));
+          return boxes.slice(1).map((below, index) => {
+            const above = boxes[index];
+            return !!above && !!below && above.y + above.height <= below.y;
+          });
+        },
+        { message: "asset counters → questions → attachments → message field" },
+      )
+      .toEqual([true, true, true]);
+    await chips.getByTestId("attachment-remove").click();
+    await expect(chips).toHaveCount(0);
+
     await openHeaderPanel(page, "toggle-editor");
     await expect(page.getByTestId("editor-header")).toBeVisible();
     if (phone) await page.getByTestId("slot-conversation").click();
