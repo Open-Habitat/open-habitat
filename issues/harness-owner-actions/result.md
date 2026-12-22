@@ -21,7 +21,7 @@ Status: testing. The experiment is off by default. Without the installer policy 
 
 Astra and Fable reviewed authorization, operation settlement and cutover. Confirmed defects were fixed, including delivery after withdrawal, containment independent of launch/history readiness, and retaining a pending Stop or recovery while the owner requests containment. Withdrawal of the installer policy intentionally closes the entire browser trial; it does not give the browser a new authority to operate a run. The verified model-review receipt is `2026-12-22-llm-review-taskfleet-0340-owner-trial`.
 
-Focused Go race checks, contract generation, TypeScript, the affected Chromium specs with two workers, the guarded worker-model fixture, both real-binary upgrade matrices, and the amd64 product-package verifier passed. The full daemon package run was interrupted in the native history scale test; no all-package Go or integrated clean-gate pass is claimed. Native arm64 and the installed-host successor swap were not exercised. The new recovery Explain card was not visually checked in both languages and sizes.
+Focused Go race checks, contract generation, web static and unit/component checks (2,732 tests), the affected Chromium specs with two workers, the guarded worker-model fixture, both real-binary upgrade matrices, and the amd64 product-package verifier passed. The full daemon package run was interrupted in the native history scale test; no all-package Go or integrated clean-gate pass is claimed. Native arm64 and the installed-host successor swap were not exercised. The new recovery Explain card was not visually checked in both languages and sizes.
 
 ## Installer handoff for a disposable trial
 
