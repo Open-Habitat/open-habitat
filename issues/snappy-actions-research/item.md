@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-updated: 2026-12-21
+updated: 2026-12-22
 type: improvement
 reporter: jari
 status: testing
@@ -34,3 +34,7 @@ Research is in [research.md](research.md). Immediate archive has landed. Immedia
 ### 2026-12-21T20:23:14Z · @jari
 
 Jari 21.12.2026: finish the research.
+
+### 2026-12-22T12:44:35Z · @conductor
+
+Jari 22.12.2026 on round nimi-heti-1: direction 3 Nimessä. Enter releases the name field at once; the new name stays in place, dimmed until confirmed, a clock mark if confirmation takes over 2 s, and a rejected name stays visible with a dashed underline and warning mark that opens the reason. Conductor defaults for later review: Undo as an icon in the same place; focus moves to the message field after Enter on desktop, not on phone. Next action: implement in production.
