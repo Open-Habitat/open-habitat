@@ -7,7 +7,7 @@ export const worktreeRuleText = catalog(
       "Tässä kokeilussa Habitat vain tarkistaa worktreet. Se ei poista niitä automaattisesti.",
     preview: "Esikatsele sääntöä",
     previewIntro:
-      "Tarkistuspäivä on aikaisintaan viikon päästä. Mahdollisessa siivouksessa haara säilyy, mutta työskentelykansiosta ei tehdä kopiota roskakoriin.",
+      "Tarkistuspäivä on aikaisintaan viikon päästä. Tämä ei ole poistolupa. Jos automaattinen siivous joskus otetaan käyttöön, haara säilyy mutta työkopiosta ei tehdä kopiota roskakoriin.",
     enable: "Ota sääntö käyttöön",
     stop: "Lopeta sääntö",
     close: "Sulje esikatselu",
@@ -18,6 +18,7 @@ export const worktreeRuleText = catalog(
     incomplete: "Tarkistus jäi kesken. Kaikkia worktreitä ei ehkä näy.",
     pending: "Odottaa seuraavaa tarkistusta.",
     notice: "Worktreiden siivouksen tulos",
+    checkNotice: "Worktreiden tarkistuksen tulos",
     noRemoval: "Habitat ei poistanut worktreitä.",
     removed: (n: number) =>
       `Habitat siivosi ${n} ${n === 1 ? "worktreen" : "worktreetä"}.`,
@@ -75,7 +76,7 @@ export const worktreeRuleText = catalog(
       "In this experiment Habitat only checks worktrees. It does not remove them automatically.",
     preview: "Preview rule",
     previewIntro:
-      "The earliest review is a week from now. If cleanup becomes available, it will keep the branch but won't save the working directory in Trash.",
+      "The earliest review is a week from now. A review date is not permission to remove anything. If automatic cleanup is introduced later, it will keep the branch but won't save the checkout in Trash.",
     enable: "Enable rule",
     stop: "Stop rule",
     close: "Close preview",
@@ -87,6 +88,7 @@ export const worktreeRuleText = catalog(
       "The check didn't finish. Some worktrees may be missing from the list.",
     pending: "Waiting for the next check.",
     notice: "Worktree cleanup results",
+    checkNotice: "Worktree check results",
     noRemoval: "Habitat didn't remove any worktrees.",
     removed: (n: number) =>
       `Habitat removed ${n} ${n === 1 ? "worktree" : "worktrees"}.`,

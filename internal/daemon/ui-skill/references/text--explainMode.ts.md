@@ -1104,12 +1104,12 @@ const fi = {
     },
     T55: {
       name: "Ota sääntö käyttöön",
-      lead: "Aloittaa työkopioiden tarkistukset ja oman viikon odotuksen kullekin ehdokkaalle.",
+      lead: "Aloittaa tarkistukset. Paikalliset tarkistukset läpäissyt työkopio saa oman tarkistuspäivän viikon päähän.",
       know: "Kokeilu ei poista mitään automaattisesti.",
     },
     T56: {
       name: "Esikatsele sääntöä",
-      lead: "Näyttää tämänhetkiset ehdokkaat ja syyt, joiden vuoksi muut työkopiot jäisivät paikalleen.",
+      lead: "Näyttää tämänhetkisten tarkistusten tuloksen ja paikalleen jäämisen syyt.",
       know: "Esikatselu ei ota sääntöä käyttöön.",
     },
     T24: {
@@ -4267,12 +4267,12 @@ export const explainModeText = catalog(
       },
       T55: {
         name: "Enable rule",
-        lead: "Starts checking worktrees and gives each candidate its own week-long wait.",
+        lead: "Starts the checks and gives each checkout that passes the local checks a review date a week out.",
         know: "This experiment doesn't remove anything automatically.",
       },
       T56: {
         name: "Preview rule",
-        lead: "Shows the current candidates and why other checkouts would stay.",
+        lead: "Shows the current check results and why checkouts stay.",
         know: "Previewing doesn't enable the rule.",
       },
       T24: {

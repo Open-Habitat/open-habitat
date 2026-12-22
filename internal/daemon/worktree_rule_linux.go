@@ -367,9 +367,14 @@ func (c *ConversationController) watchWorktreeRule(ctx context.Context, cfg tran
 			return
 		case now := <-timer.C:
 			check, cancel := context.WithTimeout(ctx, deletionCheckLimit)
-			_, _ = scanWorktreeRule(check, cfg, c, "daily", now)
+			_, code := scanWorktreeRule(check, cfg, c, "daily", now)
 			cancel()
-			timer.Reset(24 * time.Hour)
+			delay := 24 * time.Hour
+			if code == "worktree_rule_busy" || code == "worktree_changed" {
+				// A nearby preview or policy edit is not a missed day.
+				delay = 10 * time.Minute
+			}
+			timer.Reset(delay)
 		}
 	}
 }
@@ -605,9 +610,7 @@ func ruleGitReview(ctx context.Context, home string, fd int, o *worktreeObs) (st
 }
 
 func restoreRuleWorktree(parent context.Context, cfg transport.Config, id string) (rulePolicy, string) {
-	ctx, cancel := context.WithTimeout(parent, worktreeAddLimit)
-	defer cancel()
-	if code := cloneWriter.waitBriefly(ctx, "workspace_worktree_create_running"); code != "" {
+	if code := cloneWriter.waitBriefly(parent, "workspace_worktree_create_running"); code != "" {
 		return rulePolicy{}, code
 	}
 	defer cloneWriter.Unlock()
@@ -618,9 +621,13 @@ func restoreRuleWorktree(parent context.Context, cfg transport.Config, id string
 	if code != "" {
 		return p, code
 	}
-	if !ok || receipt.Row.Outcome != "removed" {
+	if !ok || receipt.Row.Outcome != "removed" || parent.Err() != nil {
 		return p, "worktree_restore_unavailable"
 	}
+	// Once an explicit restore has started, finishing the bounded Git
+	// operation is safer than cancelling it halfway when the tab closes.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), worktreeAddLimit)
+	defer cancel()
 	if code := recreateRuleCheckout(ctx, cfg, receipt); code != "" {
 		return p, code
 	}

@@ -533,10 +533,9 @@ func readWorktreeGit(ctx context.Context, home string, fd int, mainBranch string
 	v := &o.view
 	git := func(args ...string) ([]byte, error) { return worktreeGit(ctx, home, fd, args...) }
 	if advisory {
-		// Git status may invoke configured clean/process filters while
-		// reading a changed file. A background suggestion is not consent
-		// to run a repository's filters; leave these checkouts for review.
-		if _, err := git("config", "--name-only", "--get-regexp", `^filter\.`); gitExit(err) != 1 {
+		// Status in a partial clone may fetch objects; configured filters
+		// can also run programs. Leave these checkouts for explicit review.
+		if _, err := git("config", "--name-only", "--get-regexp", `^(filter\.|remote\..*\.(promisor|partialclonefilter)$|extensions\.partialclone$)`); gitExit(err) != 1 {
 			return
 		}
 	}
@@ -557,7 +556,13 @@ func readWorktreeGit(ctx context.Context, home string, fd int, mainBranch string
 	} else if gitExit(e) != 1 {
 		return
 	}
-	status, e := git("status", "--porcelain=v1", "-z", "--untracked-files=normal", "--ignored=traditional")
+	statusArgs := []string{"status", "--porcelain=v1", "-z", "--untracked-files=normal", "--ignored=traditional"}
+	if advisory {
+		// A submodule has its own config, outside the guard above. The
+		// advisory rule vetoes any gitlink without running submodule status.
+		statusArgs = append(statusArgs, "--ignore-submodules=all")
+	}
+	status, e := git(statusArgs...)
 	if e != nil || len(status) > 1<<20 {
 		return
 	}

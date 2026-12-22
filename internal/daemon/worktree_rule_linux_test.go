@@ -138,12 +138,50 @@ func TestWorktreeRuleDoesNotRunConfiguredCleanFilter(t *testing.T) {
 	f.add("filter", false)
 	write(t, f.src("app/.git/info/attributes"), "README filter=marker\n")
 	f.git(f.src("app"), "config", "filter.marker.clean", "touch marker; cat")
-	write(t, filepath.Join(f.wt("filter"), "README"), "changed")
+	setWorktreeRuleFilterCollision(t, filepath.Join(f.wt("filter"), "README"))
 	ctx, cancel := context.WithTimeout(context.Background(), deletionCheckLimit)
 	defer cancel()
 	rows, _ := ruleObservations(ctx, f.cfg, f.c)
 	if len(rows) != 1 || rows[0].Row.Reason != "check_incomplete" || exists(filepath.Join(f.wt("filter"), "marker")) {
 		t.Fatalf("advisory status ran the filter or used a check that it skipped: %v", rows)
+	}
+	_ = f.row("filter")
+	if !exists(filepath.Join(f.wt("filter"), "marker")) {
+		t.Fatal("control: the interactive status did not invoke the configured filter")
+	}
+}
+
+func setWorktreeRuleFilterCollision(t *testing.T, path string) {
+	t.Helper()
+	// Force Git to hash the file, rather than detecting its change by size.
+	write(t, path, "HELLO\n")
+	older := time.Now().Add(-1 * time.Hour)
+	if err := os.Chtimes(path, older, older); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWorktreeRuleDoesNotRunSubmoduleFilter(t *testing.T) {
+	f := newWorktreeFixture(t)
+	remote := f.pushedClone("library")
+	f.git(f.src("app"), "submodule", "add", remote, "library")
+	f.git(f.src("app"), "commit", "-qm", "Add synthetic library")
+	f.add("nested", false)
+	f.git(f.wt("nested"), "submodule", "update", "--init")
+	module := filepath.Join(f.wt("nested"), "library")
+	attrs := f.git(module, "rev-parse", "--path-format=absolute", "--git-path", "info/attributes")
+	write(t, attrs, "README filter=marker\n")
+	f.git(module, "config", "--local", "filter.marker.clean", "touch marker; cat")
+	setWorktreeRuleFilterCollision(t, filepath.Join(module, "README"))
+	ctx, cancel := context.WithTimeout(context.Background(), deletionCheckLimit)
+	defer cancel()
+	rows, _ := ruleObservations(ctx, f.cfg, f.c)
+	if len(rows) != 1 || rows[0].Row.Reason != "nested" || exists(filepath.Join(module, "marker")) {
+		t.Fatalf("advisory status ran a submodule filter or missed the submodule: %v", rows)
+	}
+	_ = f.row("nested")
+	if !exists(filepath.Join(module, "marker")) {
+		t.Fatal("control: the interactive status did not invoke the submodule filter")
 	}
 }
 

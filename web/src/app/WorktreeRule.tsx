@@ -321,7 +321,7 @@ export function WorktreeRuleNotice({
   return (
     <div className="ah-rule-start">
       <WarningBanner
-        title={t.notice}
+        title={removed ? t.notice : t.checkNotice}
         tone="neutral"
         data-testid="worktree-rule-notice"
       >

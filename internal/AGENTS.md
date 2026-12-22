@@ -1079,6 +1079,11 @@ Native truth:
   clone is only restarted or removed when the person asks. Nothing is
   purged automatically, and removal never follows a symlink or crosses a
   filesystem.
+- Worktree review dates and opt-in are advisory, not permission to remove
+  anything. A future automatic cleanup needs fresh, explicit removal consent
+  and a proof that a native writer cannot lose work through the final unlink;
+  the daemon's managed-workspace fence and a rename do not fence open native
+  handles. Taskfleet owns disposal of its own worktrees.
 - Tokens, native error text and credential-bearing remote URLs never cross
   the contract; native failures reach the browser as fixed codes. The one
   exception (Jari, 2026-10-27) is Soniox's temporary key for one dictation,
