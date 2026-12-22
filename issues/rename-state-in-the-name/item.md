@@ -3,7 +3,7 @@ created: 2026-12-22
 updated: 2026-12-22
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@snappy-actions-research']
 lane: rename-state-in-the-name
@@ -24,5 +24,5 @@ Enter releases the field at once and the new name shows in the header and the si
 
 ## Acceptance Criteria
 
-- [ ] Optimistic rename with the states above in header and sidebar row, Finnish and English.
-- [ ] Browser test at 1440 and 390 px: success, slow (>2 s), rejected, undo.
+- [x] Optimistic rename with the states above in header and sidebar row, Finnish and English.
+- [x] Browser test at 1440 and 390 px: success, slow (>2 s), rejected, undo.
