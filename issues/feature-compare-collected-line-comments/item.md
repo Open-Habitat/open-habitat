@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-updated: 2026-12-21
+updated: 2026-12-22
 type: feature
 reporter: jari
 status: open
@@ -24,6 +24,10 @@ This is discussion material from the comparison, not an agreed feature. The next
 ### 2026-12-21T20:38:52Z · @jari
 
 Jari 21.12.2026: prototype this. Round 1 scoped to the lines of a visible change (the turn's changes view).
+
+### 2026-12-22T12:36:24Z · @conductor
+
+Jari 22.12.2026 on round 1: direction 3 Katselmointi is the only right option (changes open beside the conversation, comments in the margin; on a phone full screen, one comment at a time). Not Diffissä or Kentässä. Conductor defaults for the round's open questions, for later review: a comment may target a range of consecutive lines; a comment whose line changed is sent as it is with both versions shown (it never blocks sending); unsent comments persist with the conversation's draft. Next action: implement the first slice behind its own experimental switch.
 
 ## Comments
 
