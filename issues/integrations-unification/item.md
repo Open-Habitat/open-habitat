@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-updated: 2026-12-21
+updated: 2026-12-22
 type: task
 reporter: jari
 status: open
@@ -8,7 +8,7 @@ priority: normal
 provenance: conductor
 provenance_detail: Jari 1.12.2026, conductor conversation
 lane: unlaned
-preparation: pending
+preparation: ready
 commits:
 - hash: 8c6a20af0
   summary: pin remote MCP outputs before catalog unification
@@ -51,6 +51,10 @@ prototyping; then build new ones (Airtable first) within it.
 ### 2026-12-02T05:56:45Z · @jari
 
 (via conductor) Jari 2.12.2026 on round 2 (phone comparison): card actions on the phone open as Valikko (a menu). Questions 2-4 (account-menu dot shapes, line in the conversation after renewed sign-in, level on its own row on the phone) not yet answered.
+
+### 2026-12-22T12:33:05Z · @conductor
+
+Jari 22.12.2026 on round 3: direction 1 Asetuksissa. The agent's reply links to the connection's card in Settings, renewal happens there and nothing returns to the conversation; the account menu shows one filled dot for both expired and expiring. Paluulinkki rejected because keeping the return link working would be hard to maintain; Keskustelussa not chosen. Next action: implement whatever of direction 1 production still lacks (agent guide/link to the card, account-menu dot).
 
 ## Comments
 
