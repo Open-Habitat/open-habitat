@@ -1,8 +1,8 @@
 ---
 created: 2026-12-17
-updated: 2026-12-21
+updated: 2026-12-22
 type: feature
-status: open
+status: deferred
 priority: normal
 provenance: chat
 source_ref: taskfleet:01ma20evdv8s14k6ftkg70y7j3/follow-up:shared-output-responses
@@ -23,6 +23,10 @@ A recipient using @share-within-server has to leave Habitat to give their approv
 ### 2026-12-21T20:38:04Z · @jari
 
 Jari 21.12.2026: not decided whether to build this. Next action is a prototype round only (the four shared-output follow-ups together in one round); implementation waits for Jari's choice after seeing it.
+
+### 2026-12-22T12:40:32Z · @conductor
+
+Jari 22.12.2026 after prototype round 1: he does not believe approve/request-changes responses on a shared output can be made to work well as the comment path. Not built; deferred.
 
 ## Comments
 
