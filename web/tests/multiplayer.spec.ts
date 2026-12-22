@@ -336,7 +336,11 @@ for (const width of [1440, 390]) {
           .getByTestId("message-input")
           .fill("synthetic direct replies");
         await alice.getByTestId("send").click();
-        await expect.poll(runState).toBe("running");
+        // Bob is just watching: the owner’s turn must arrive through the
+        // share stream, not the slower fallback poll.
+        await expect(bob.getByTestId("shared-stop")).toBeVisible({
+          timeout: 8000,
+        });
         const picker = bob.waitForEvent("filechooser");
         await bob.getByTestId("attach-file").click();
         await (await picker).setFiles(file("picker.png"));

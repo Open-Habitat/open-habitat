@@ -12,7 +12,10 @@ import { PageNotice } from "../components/PageNotice";
 import { useText } from "../i18n";
 import { multiplayerText } from "../text/multiplayer";
 import { useExperimentalFeature } from "./accountPreferences";
-import { parseConversationEvent } from "./conversationEvents";
+import {
+  conversationEventKinds,
+  parseConversationEvent,
+} from "./conversationEvents";
 import { type LiveTurnInput, TurnText, timelineItems } from "./HistoryView";
 import type { HistoryEntry } from "./history";
 import {
@@ -383,10 +386,13 @@ function SharedConversationView({
       if (tail && first.run.state === "running") setLive({ text: tail });
       if (!first.journal_cursor) return;
       source = new EventSource(guestEventsURL(share, first.journal_cursor));
-      source.onmessage = (message) => {
+      const onEvent = (message: Event) => {
+        if (!(message instanceof MessageEvent)) return;
         let frame: ReturnType<typeof parseConversationEvent>;
         try {
           frame = parseConversationEvent(message.data);
+          if (frame.kind !== message.type)
+            throw new Error("mismatched SSE kind");
         } catch {
           soon();
           return;
@@ -421,6 +427,10 @@ function SharedConversationView({
           setLive({ text: "" });
         soon();
       };
+      // The guest relay preserves named SSE events; onmessage cannot see
+      // queue invalidations or the settled history revision.
+      for (const kind of conversationEventKinds)
+        source.addEventListener(kind, onEvent);
       // The browser reconnects by itself with the last cursor; a refusal
       // (removed, archived) shows when the state is read again.
       source.onerror = () => soon();

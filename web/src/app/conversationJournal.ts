@@ -1,8 +1,8 @@
-import eventSchema from "../../../contracts/v1/event.schema.json";
 import { liveText } from "../i18n";
 import { conversationJournalText } from "../text/conversationJournal";
 import {
   type ConversationEvent,
+  conversationEventKinds,
   parseConversationEvent,
   provisionalItems,
 } from "./conversationEvents";
@@ -18,7 +18,6 @@ const txt = liveText(conversationJournalText);
 
 import { subscriptionLimitsLearned } from "./subscriptionUsage";
 
-const kinds = eventSchema.properties.kind.enum;
 const statusKinds = new Set([
   "process.changed",
   "process.output",
@@ -466,7 +465,7 @@ export class ConversationJournal {
     source.addEventListener("heartbeat", () => {
       if (epoch === this.generation) this.heardAt = Date.now();
     });
-    for (const kind of kinds)
+    for (const kind of conversationEventKinds)
       source.addEventListener(kind, (message) => {
         if (this.stopped || epoch !== this.generation) return;
         this.heardAt = Date.now();

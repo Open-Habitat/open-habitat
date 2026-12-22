@@ -21,6 +21,8 @@ import type { BashFailure } from "./bashFailure";
 import type { HistoryEntry } from "./history";
 import { LazyAjv } from "./lazyAjv";
 
+export const conversationEventKinds = eventSchema.properties.kind.enum;
+
 const txt = liveText(conversationEventsText);
 
 const ajv = new LazyAjv({ strict: false, addFormats: true });
