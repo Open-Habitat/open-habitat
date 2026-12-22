@@ -8,7 +8,6 @@ provenance: chat
 source_ref: taskfleet:01ma20evdv8s14k6ftkg70y7j3/follow-up:shared-output-responses
 originating_run: 01ma20evdv8s14k6ftkg70y7j3
 originating_run_kind: spinoff
-lane: shared-output-proto
 preparation: pending
 ---
 
