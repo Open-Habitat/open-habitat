@@ -1,8 +1,8 @@
 ---
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-22
 type: task
-status: untriaged
+status: deferred
 priority: normal
 provenance: other
 provenance_detail: conductor brief
@@ -40,3 +40,9 @@ for a later implementation item.
 - Round 1: `design-system/prototypes/rounds/2026-12-16-toimintojen-etusivut-1/`
   (build with `node design-system/prototypes/build-round.mjs rounds/2026-12-16-toimintojen-etusivut-1`).
 - Result and questions: `result.md` in this directory.
+
+## Comments
+
+### 2026-12-22T12:29:13Z · @conductor
+
+Jari 22.12.2026: deferred. Nobody has yet worked out who the function home pages are for and why; reopen only when a real user need names that.
