@@ -1,6 +1,6 @@
 ---
 created: 2026-12-12
-updated: 2026-12-21
+updated: 2026-12-22
 type: feature
 reporter: jari
 status: open
@@ -41,3 +41,7 @@ Feature comparison (December 2026): three of four comparable workspaces offer a 
 Open choice: when does a detour deserve its own conversation? `jatka-erikseen-1` recommended Viestistä; the later 12 December decision asked for a choice, not implementation. The 16 December side question was not in that comparison.
 
 Next round: from the same running conversation, compare a temporary side answer with starting a linked conversation. Show asking, the original continuing, reading and dismissing the answer versus returning to a saved branch. Use Viestistä as a reference, not a verdict. Keep the editable earlier message, latest-point copy and shared-file warning constant; distinguish rewind and file restore from both paths. Do not redesign the rail or imply the running session can already fork in place.
+
+### 2026-12-22T12:44:07Z · @conductor
+
+Jari 22.12.2026 on round sivukysymys-1: leaning to direction 1 Sivuvastaus, asked how the side question is started (own command?). Conductor proposal sent: the 'Kysy sivussa' button above the field while the agent works (as drawn) plus a '/sivu' command in the field; awaiting his answer before implementation.
