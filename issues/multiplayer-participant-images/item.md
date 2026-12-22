@@ -2,7 +2,7 @@
 created: 2026-12-07
 updated: 2026-12-22
 type: feature
-status: open
+status: testing
 priority: normal
 related: ['@multiplayer-own-conversation-kind']
 provenance: maintainer
@@ -27,3 +27,9 @@ Jari 22.12.2026: participants attach exactly as in any other conversation (same 
 ### 2026-12-22T12:49:07Z · @conductor
 
 Conductor 22.12.2026: guest images travel with the membership-gated participant Send and live in the attributed Pi message history; the owner's account-wide attachment store stays closed to guests. Same composer controls for the person.
+
+### 2026-12-22T13:42:22Z · @agent
+
+A joined participant can use the normal Liitä button, paste or drop, remove the draft chip, and send with or without a caption. Try it at desktop or phone width, including while the agent is busy: the owner and joined participants can see the queued picture before Pi takes it, then load it in history.
+
+One PNG, JPEG, GIF, or WebP image up to 2 MiB per Send. General file attachments remain out of scope. The pinned Pi test confirmed that the provider receives native image input without granting tools. Browser acceptance exercises both viewer roles at 1440 and 390 px and checks that the owner’s private attachment cannot be read or sent by reference.
