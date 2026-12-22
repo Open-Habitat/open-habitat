@@ -672,11 +672,18 @@ func (c *ConversationController) changeMember(id string, in memberControl) (map[
 	defer c.mu.Unlock()
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
+	removal := in.Action == "take_back" || in.Action == "remove"
+	if err == nil && !removal {
+		// A workspace moved to Trash ends memberships under memberMu.
+		// A place resolved before the move must not recreate one on restore.
+		if info, statErr := os.Stat(cwd); statErr != nil || !info.IsDir() {
+			err = errConversationMissing
+		}
+	}
 	archived := false
 	if err == nil {
 		archived, err = c.shareableArchive(id)
 	}
-	removal := in.Action == "take_back" || in.Action == "remove"
 	// Taking rights away is always possible while the record is readable;
 	// giving them needs a live, unarchived conversation.
 	if err != nil && !(removal && errors.Is(err, errConversationMissing)) {

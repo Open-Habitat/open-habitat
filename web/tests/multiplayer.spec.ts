@@ -279,6 +279,10 @@ for (const width of [1440, 390]) {
       if (request.method() === "POST" && path.endsWith("/send"))
         sharedSends.push(path);
     });
+    const runState = async () => {
+      const response = await bob.request.get(`/api/v1/shared/${share}/state`);
+      return (await response.json()).run?.state;
+    };
     const field = bob.getByTestId("message-input");
     const chip = bob.getByTestId("attachment-chip");
     const dragOrPaste = (kind: "paste" | "drop") =>
@@ -332,14 +336,7 @@ for (const width of [1440, 390]) {
           .getByTestId("message-input")
           .fill("synthetic direct replies");
         await alice.getByTestId("send").click();
-        await expect
-          .poll(async () => {
-            const response = await bob.request.get(
-              `/api/v1/shared/${share}/state`,
-            );
-            return (await response.json()).run?.state;
-          })
-          .toBe("running");
+        await expect.poll(runState).toBe("running");
         const picker = bob.waitForEvent("filechooser");
         await bob.getByTestId("attach-file").click();
         await (await picker).setFiles(file("picker.png"));
@@ -381,17 +378,26 @@ for (const width of [1440, 390]) {
         const row = viewer.getByTestId("participant-message").nth(index);
         await expect(row).toContainText("Bob Example", { timeout: 20000 });
         if (caption) await expect(row).toContainText(caption);
-        await row.getByTestId("history-block-load").click();
+        // The block reader pins a native revision. Wait for Pi to finish;
+        // the browser may still be catching up to that revision.
+        await expect.poll(runState).toBe("idle");
+        const load = row.getByTestId("history-block-load");
         const picture = row.locator("img.ah-history-image");
-        await expect(picture).toHaveAttribute(
-          "src",
-          `data:image/png;base64,${png}`,
-        );
-        await expect
-          .poll(() =>
-            picture.evaluate((img: HTMLImageElement) => img.naturalWidth),
-          )
-          .toBeGreaterThan(0);
+        await expect(async () => {
+          if (await load.isVisible()) await load.click({ timeout: 1000 });
+          await expect(picture).toHaveAttribute(
+            "src",
+            `data:image/png;base64,${png}`,
+            { timeout: 1500 },
+          );
+          await expect
+            .poll(
+              () =>
+                picture.evaluate((img: HTMLImageElement) => img.naturalWidth),
+              { timeout: 1500 },
+            )
+            .toBeGreaterThan(0);
+        }).toPass({ timeout: 10000 });
       }
     }
     expect(attachmentTraffic).toEqual([]);
