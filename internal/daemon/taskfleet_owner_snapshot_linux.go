@@ -10,13 +10,16 @@ import (
 )
 
 type taskfleetOwnerWindow struct {
-	Schema  int    `json:"schema_version"`
-	Run     string `json:"run_id"`
-	Role    string `json:"role"`
-	Status  string `json:"status"`
-	History string `json:"history"`
-	Session string `json:"session_id"`
-	Cursor  struct {
+	Schema   int                           `json:"schema_version"`
+	Run      string                        `json:"run_id"`
+	Role     string                        `json:"role"`
+	Status   string                        `json:"status"`
+	History  string                        `json:"history"`
+	Session  string                        `json:"session_id"`
+	Version  *int                          `json:"conversation_contract_version"`
+	Checkout *taskfleetOwnerNativeCheckout `json:"checkout"`
+	Proof    *taskfleetOwnerWindowProof    `json:"conversation"`
+	Cursor   struct {
 		Seq         uint64  `json:"seq"`
 		Attempt     *uint32 `json:"attempt"`
 		Generation  string  `json:"generation"`
@@ -47,6 +50,9 @@ func (s *taskfleetOwnerWindow) readable() bool {
 }
 
 func (s *taskfleetOwnerWindow) boundTo(t taskfleetOwnerTarget) bool {
+	if taskfleetOwnerV2(s.Version) {
+		return s.Proof != nil && s.Proof.Target != nil && *s.Proof.Target == t
+	}
 	return s.Run == t.Epoch.Run && s.Cursor.Attempt != nil && *s.Cursor.Attempt == t.Epoch.Attempt &&
 		s.Cursor.Generation == t.Epoch.Generation && s.Cursor.Seq >= t.Revision
 }
@@ -59,8 +65,14 @@ func (c taskfleetOwnerCLI) snapshot(ctx context.Context, r taskfleetOwnerRoute) 
 	if err != nil {
 		return nil, err
 	}
+	return decodeTaskfleetOwnerWindow(b, r, c.home)
+}
+
+func decodeTaskfleetOwnerWindow(b []byte, r taskfleetOwnerRoute, home string) (*taskfleetOwnerWindow, error) {
 	var s taskfleetOwnerWindow
-	if decodeTaskfleetOwnerData(b, &s, true) != nil || s.Schema != 1 || s.Run != r.Run || s.Role != "interactive" || s.Entries == nil || len(s.Entries) > 96 {
+	if decodeTaskfleetOwnerData(b, &s, true) != nil || s.Schema != 1 || s.Run != r.Run || s.Role != "interactive" || s.Entries == nil || len(s.Entries) > 96 ||
+		(s.Version != nil && (!taskfleetOwnerV2(s.Version) || !s.Checkout.matches(r.Checkout) || !s.Proof.valid(r.Run, home))) ||
+		(s.Version == nil && (s.Checkout != nil || s.Proof != nil)) {
 		return nil, errTaskfleetOwnerUnavailable
 	}
 	switch s.History {

@@ -1,0 +1,247 @@
+{
+  "preview": {
+    "schema_version": 1,
+    "data": {
+      "schema_version": 1,
+      "profile": "chat",
+      "harness": "pi",
+      "native_sign_in": "present",
+      "native_sign_in_probe": {
+        "qualification": "qualified",
+        "native_store": {
+          "kind": "pi_agent_dir",
+          "owner_uid": 1000,
+          "relative_path": ".pi/agent",
+          "id": "fs-v1:2049:12345"
+        }
+      },
+      "interactive": true,
+      "worker": false,
+      "automated_input": false,
+      "conversation_policy": "manual_only",
+      "interactive_features": {
+        "interactive": true,
+        "worker": false,
+        "automated_input": false,
+        "resume": true,
+        "history": true,
+        "tools": true,
+        "questions": true,
+        "interrupt": true,
+        "steer": false,
+        "follow_up": false
+      },
+      "worker_features": null,
+      "model": "example/chat-model",
+      "expected_launch_supported": true,
+      "expected_launch": {
+        "harness": "pi",
+        "profile": "chat",
+        "executable_path": "/opt/pi/pi",
+        "executable_sha256": "751cbf0ae60a3783a90c9490798cfdd79fa2e49fda1125ea8a87658af6a1b4f2",
+        "provider": "example",
+        "model": "chat-model",
+        "extensions": [
+          {
+            "path": "/home/alice/private/guard.mjs",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "path": "/home/alice/private/process.mjs",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "extension_launch_identity": null,
+        "native_store_path": "/home/alice/.pi/agent"
+      },
+      "conversation_contract_version": 2
+    },
+    "warnings": []
+  },
+  "old_preview": {
+    "schema_version": 1,
+    "data": {
+      "schema_version": 1,
+      "profile": "chat",
+      "harness": "pi",
+      "native_sign_in": "present",
+      "native_sign_in_probe": {
+        "qualification": "qualified",
+        "native_store": {
+          "kind": "pi_agent_dir",
+          "owner_uid": 1000,
+          "relative_path": ".pi/agent",
+          "id": "fs-v1:2049:12345"
+        }
+      },
+      "interactive": true,
+      "worker": false,
+      "automated_input": false,
+      "conversation_policy": "manual_only",
+      "interactive_features": {
+        "interactive": true,
+        "worker": false,
+        "automated_input": false,
+        "resume": true,
+        "history": true,
+        "tools": true,
+        "questions": true,
+        "interrupt": true,
+        "steer": false,
+        "follow_up": false
+      },
+      "worker_features": null,
+      "model": "example/chat-model",
+      "expected_launch_supported": true,
+      "expected_launch": {
+        "harness": "pi",
+        "profile": "chat",
+        "executable_path": "/opt/pi/pi",
+        "executable_sha256": "751cbf0ae60a3783a90c9490798cfdd79fa2e49fda1125ea8a87658af6a1b4f2",
+        "provider": "example",
+        "model": "chat-model",
+        "extensions": [
+          {
+            "path": "/home/alice/private/guard.mjs",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "path": "/home/alice/private/process.mjs",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "extension_launch_identity": null,
+        "native_store_path": "/home/alice/.pi/agent"
+      }
+    },
+    "warnings": []
+  },
+  "unqualified_preview": {
+    "schema_version": 1,
+    "data": {
+      "schema_version": 1,
+      "profile": "chat",
+      "harness": "pi",
+      "native_sign_in": "unknown",
+      "native_sign_in_probe": {
+        "qualification": "unqualified",
+        "native_store": null
+      },
+      "interactive": false,
+      "worker": false,
+      "automated_input": false,
+      "conversation_policy": "unavailable",
+      "interactive_features": null,
+      "worker_features": null,
+      "model": null,
+      "expected_launch_supported": true,
+      "expected_launch": null,
+      "conversation_contract_version": null
+    },
+    "warnings": []
+  },
+  "ready_window": {
+    "schema_version": 1,
+    "data": {
+      "schema_version": 1,
+      "run_id": "01j00000000000000000000001",
+      "role": "interactive",
+      "status": "running",
+      "history": "available",
+      "entries": [],
+      "cursor": {
+        "seq": 14,
+        "attempt": 0,
+        "generation": "10000000-0000-4000-8000-000000000001",
+        "native_bytes": 150
+      },
+      "conversation_contract_version": 2,
+      "checkout": {
+        "cwd": "/home/alice/workspace",
+        "dev": 2049,
+        "ino": 12346,
+        "created": "2026-01-01T10:00:00.123456789Z"
+      },
+      "conversation": {
+        "target": {
+          "epoch": {
+            "state_home_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "run_id": "01j00000000000000000000001",
+            "node_id": "n-0001",
+            "attempt": 0,
+            "generation": "10000000-0000-4000-8000-000000000001"
+          },
+          "revision": 10
+        },
+        "ready_for_input": true,
+        "startup": {
+          "phase": "ready",
+          "reason": null
+        },
+        "recovery": {
+          "kind": "same_live_invocation",
+          "resume_generation": null
+        }
+      },
+      "session_id": "20000000-0000-4000-8000-000000000001"
+    },
+    "warnings": []
+  },
+  "unsafe_window": {
+    "schema_version": 1,
+    "data": {
+      "schema_version": 1,
+      "run_id": "01j00000000000000000000001",
+      "role": "interactive",
+      "status": "running",
+      "history": "unsafe",
+      "entries": [],
+      "cursor": {
+        "seq": 14,
+        "attempt": 0,
+        "generation": "10000000-0000-4000-8000-000000000001",
+        "native_bytes": 0
+      },
+      "conversation_contract_version": 2,
+      "checkout": {
+        "cwd": "/home/alice/workspace",
+        "dev": 2049,
+        "ino": 12346,
+        "created": "2026-01-01T10:00:00.123456789Z"
+      },
+      "conversation": {
+        "target": {
+          "epoch": {
+            "state_home_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "run_id": "01j00000000000000000000001",
+            "node_id": "n-0001",
+            "attempt": 0,
+            "generation": "10000000-0000-4000-8000-000000000001"
+          },
+          "revision": 10
+        },
+        "ready_for_input": false,
+        "startup": {
+          "phase": "refused",
+          "reason": "native_binding_unavailable"
+        },
+        "recovery": {
+          "kind": "invocation_uncertain",
+          "resume_generation": null
+        }
+      }
+    },
+    "warnings": []
+  },
+  "malformed_window": {
+    "schema_version": 1,
+    "data": {
+      "conversation_contract_version": 2,
+      "conversation": {
+        "ready_for_input": "true",
+        "target": null
+      }
+    },
+    "warnings": []
+  }
+}

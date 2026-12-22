@@ -28,6 +28,7 @@ type taskfleetCapabilities struct {
 	Model                   *string                  `json:"model"`
 	ExpectedLaunchSupported bool                     `json:"expected_launch_supported"`
 	ExpectedLaunch          *taskfleetExpectedLaunch `json:"expected_launch"`
+	ConversationVersion     *int                     `json:"conversation_contract_version"`
 }
 
 // A preview describes the resolved profile. It is not a trusted source for

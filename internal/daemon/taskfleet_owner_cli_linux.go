@@ -132,18 +132,22 @@ func (c taskfleetOwnerCLI) create(ctx context.Context, ws *os.File, route taskfl
 		return "", err
 	}
 	var accepted struct {
-		Run       string `json:"run_id"`
-		Directory string `json:"dir"`
-		Kind      string `json:"kind"`
-		Lifecycle string `json:"lifecycle"`
-		Transport string `json:"transport"`
-		Node      string `json:"node_id"`
-		Phase     string `json:"phase"`
-		Replay    *bool  `json:"idempotent_replay"`
+		Run       string                 `json:"run_id"`
+		Directory string                 `json:"dir"`
+		Kind      string                 `json:"kind"`
+		Lifecycle string                 `json:"lifecycle"`
+		Transport string                 `json:"transport"`
+		Node      string                 `json:"node_id"`
+		Phase     string                 `json:"phase"`
+		Replay    *bool                  `json:"idempotent_replay"`
+		Version   *int                   `json:"conversation_contract_version"`
+		Startup   *taskfleetOwnerStartup `json:"startup"`
 	}
 	if decodeTaskfleetOwnerData(b, &accepted, true) != nil || !taskfleetIDPattern.MatchString(accepted.Run) || accepted.Replay == nil ||
 		accepted.Kind != "conversation" || accepted.Lifecycle != "interactive" || accepted.Transport != "structured" || accepted.Node != "n-0001" ||
-		(accepted.Phase != "published" && accepted.Phase != "supervisor-confirmed") {
+		(accepted.Phase != "published" && accepted.Phase != "supervisor-confirmed") ||
+		(accepted.Version != nil && (!taskfleetOwnerV2(accepted.Version) || !accepted.Startup.valid())) ||
+		(accepted.Version == nil && accepted.Startup != nil) {
 		return "", errTaskfleetOwnerUnavailable
 	}
 	return accepted.Run, nil
@@ -191,6 +195,9 @@ type taskfleetOwnerRunCapabilities struct {
 	State       taskfleetOwnerState        `json:"state"`
 	LastOutcome *string                    `json:"last_outcome"`
 	Ready       *bool                      `json:"ready_for_input"`
+	Version     *int                       `json:"conversation_contract_version"`
+	Startup     *taskfleetOwnerStartup     `json:"startup"`
+	Recovery    *taskfleetOwnerRecovery    `json:"recovery"`
 }
 
 type taskfleetOwnerRun struct {
@@ -218,6 +225,11 @@ func decodeTaskfleetOwnerRun(b []byte, home string, r taskfleetOwnerRoute) (*tas
 		run.Transport != "structured" || run.Harness != "pi" || run.Lost == nil || run.Reconnect == nil || run.RawCapabilities.Kind() != '{' ||
 		json.Unmarshal(run.RawCapabilities, &run.Caps, json.RejectUnknownMembers(true)) != nil || run.Caps.Schema != 1 ||
 		run.Caps.Profile != r.Create.Launch.Profile || !sameTaskfleetOwnerLaunch(run.Caps.Launch, &r.Create.Launch) || !run.Caps.Target.matches(r.Run, home) {
+		return nil, errTaskfleetOwnerUnavailable
+	}
+	if run.Caps.Version != nil && (!taskfleetOwnerV2(run.Caps.Version) ||
+		!(&taskfleetOwnerWindowProof{&run.Caps.Target, run.Caps.Ready, run.Caps.Startup, run.Caps.Recovery}).valid(r.Run, home)) ||
+		run.Caps.Version == nil && (run.Caps.Startup != nil || run.Caps.Recovery != nil) {
 		return nil, errTaskfleetOwnerUnavailable
 	}
 	switch run.Caps.State.Phase {

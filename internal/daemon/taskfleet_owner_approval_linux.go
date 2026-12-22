@@ -42,10 +42,12 @@ func (s taskfleetOwnerScope) approval(ctx context.Context, r taskfleetOwnerRoute
 			Title   string `json:"title"`
 			Message string `json:"message"`
 		} `json:"detail"`
-		Target taskfleetOwnerTarget `json:"target"`
+		Target       taskfleetOwnerTarget `json:"target"`
+		GrantAllowed *bool                `json:"grant_allowed"`
 	}
 	if decodeTaskfleetOwnerData(b, &reply, true) != nil || reply.ID != state.Dialog.ID || reply.Node != "n-0001" || reply.Target != view.Caps.Target ||
 		reply.Attempt != reply.Target.Epoch.Attempt || reply.Generation != reply.Target.Epoch.Generation || reply.Answer.Kind != "confirm" ||
+		(taskfleetOwnerV2(view.Caps.Version) && reply.GrantAllowed == nil) || (reply.GrantAllowed != nil && !*reply.GrantAllowed) ||
 		!reply.Deadline.Equal(state.Dialog.Deadline) || !reply.Deadline.After(time.Now()) {
 		return nil, errTaskfleetOwnerUnavailable
 	}
