@@ -1,10 +1,10 @@
 ---
 created: 2026-11-14
-updated: 2026-11-21
+updated: 2026-12-22
 type: feature
 status: open
 priority: normal
-preparation: pending
+preparation: ready
 lane: worker-ask
 lane_seq: 1
 ---
@@ -56,3 +56,7 @@ Jari 17.11.2026: a worker's question to its parent agent is behind the scenes. T
 ### 2026-11-21T07:51:26Z · @jari
 
 Jari 21.11.2026: the Taskfleet proposal (node ask / run answer, appendix of design.md) sounds good; start the implementation in Taskfleet now.
+
+### 2026-12-22T12:30:35Z · @conductor
+
+Jari 22.12.2026 (prototype round 1): Hiljainen. Habitat shows nothing of its own about a worker's questions; the agent tells the person when it wants to. Following the 17.11 decision and this choice: no Habitat row on timeout, the agent's own answers are read from the worker's final report, and the worker-sourced question text now shown on the Workers panel card, strip and open-questions list is removed; after escalation the agent writes its own open question. Next action: implement that removal.
