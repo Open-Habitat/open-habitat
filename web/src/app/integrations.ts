@@ -421,6 +421,16 @@ export const sameAccount = (
   a.address === b.address &&
   (a.tenant_id ?? "") === (b.tenant_id ?? "");
 
+/** Stable Settings row fragments; keep in sync with uiroutes.AgentDataConnection. */
+export function connectionRow(...parts: string[]): string {
+  const encode = (part: string) =>
+    encodeURIComponent(part).replace(
+      /[!'()*]/g,
+      (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+  return `connection/${parts.map(encode).join("/")}`;
+}
+
 export const listedProvider = (a: Account): ProviderId =>
   a.apple_id ? "apple" : a.provider;
 

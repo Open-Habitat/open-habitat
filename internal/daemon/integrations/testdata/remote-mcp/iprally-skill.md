@@ -1,6 +1,6 @@
 ---
 name: personal-data
-description: "The person's own IPRally patent searches across their connected accounts:  (patents). Use when they ask about their mail, calendar, contacts, cloud files, Jira issues, Confluence pages or Trello cards, or for patent and prior-art search; says which account is which, which tool or directory reaches it, and what is at stake in changing it. Not for repository or source files."
+description: "The person's own IPRally patent searches across their connected accounts: open_habitat_iprally (patents). Use when they ask about their mail, calendar, contacts, cloud files, Jira issues, Confluence pages or Trello cards, or for patent and prior-art search; says which account is which, which tool or directory reaches it, and what is at stake in changing it. Not for repository or source files."
 ---
 <!-- open-habitat: generated from Asetukset › Integraatiot. Rewritten whenever an account is added or removed; edits here are lost. -->
 
@@ -11,6 +11,14 @@ agents can work with their mail, calendars, contacts and files. This file says
 which account is which and which tool or directory reaches it. Syntax lives in
 each tool's own `--help` or tool descriptions, which are newer than any
 example here.
+
+If a call fails because its sign-in has expired, stop using that connection
+and link to its Settings card in your reply. Prepend the `site.origin` from
+`open-habitat agent environment show --json` to the card path below. If
+there is no origin, name the Settings section and account instead. The person
+renews the sign-in there; do not start a sign-in or promise that the conversation
+will resume automatically. In a shared conversation, say only that the owner
+needs to renew it; do not include the owner's account address or card link.
 
 ## What is at stake
 
@@ -41,7 +49,7 @@ credentials stay where they are.
 
 ## Accounts
 
-###  — IPRally
+### open_habitat_iprally — IPRally
 
 Patent and prior-art search is reached through the Pi MCP server `open_habitat_iprally`, signed in with the person's own IPRally account; their IPRally licence and their company's MCP permission decide what it can do (a Lite licence returns fewer results and fewer Boolean features than Professional).
 
@@ -51,4 +59,6 @@ How to use it well: describe the invention as a concrete technical text (problem
 
 What it is not: results are research input for the person or their patent attorney, never a legal opinion on novelty, validity, infringement or freedom to operate; say so when the person asks for such a conclusion. IPRally does not save the queries sent through MCP, but a description of an unpublished invention is still confidential: send only what the search needs. `sendFeedback` sends a message to IPRally's team; use it only when the person asks you to.
 
-When a call answers that the sign-in has expired or is unauthorised, or that MCP access is not enabled, stop using IPRally and tell the person: renewing is Settings → Integrations → IPRally, and MCP access is enabled by their company's IPRally administrator. Do not start a sign-in yourself, and do not reach IPRally another way.
+When a call says the sign-in has expired, stop and point the person to this connection's Settings card to renew. If MCP access is not enabled, tell them that their company's IPRally administrator enables it. Do not start a sign-in yourself, and do not reach IPRally another way.
+
+Settings card: `/settings/agent-data#connection/iprally/open_habitat_iprally`

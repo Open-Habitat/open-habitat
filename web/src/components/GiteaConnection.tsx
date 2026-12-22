@@ -15,6 +15,7 @@ import {
   host,
   usable,
 } from "../app/gitea";
+import { connectionRow } from "../app/integrations";
 import { ControlButton } from "./ControlElements";
 import { forgeFailureStatus } from "./forgeFailure";
 import { Icon } from "./Icon";
@@ -106,10 +107,14 @@ export function GiteaCard({
       {txt.replace}
     </ControlButton>
   );
+  const row = connectionRow(c.id);
   return (
     <Surface
       as="article"
       pad="none"
+      id={row}
+      data-settings-row={row}
+      tabIndex={-1}
       data-testid="gitea-connection"
       data-connection={c.id}
       data-git={c.git}

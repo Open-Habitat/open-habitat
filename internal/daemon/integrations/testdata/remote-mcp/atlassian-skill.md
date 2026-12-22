@@ -1,6 +1,6 @@
 ---
 name: personal-data
-description: "The person's own Jira issues and Confluence pages across their connected accounts:  (jira, confluence). Use when they ask about their mail, calendar, contacts, cloud files, Jira issues, Confluence pages or Trello cards, or for patent and prior-art search; says which account is which, which tool or directory reaches it, and what is at stake in changing it. Not for repository or source files."
+description: "The person's own Jira issues and Confluence pages across their connected accounts: open_habitat_atlassian (jira, confluence). Use when they ask about their mail, calendar, contacts, cloud files, Jira issues, Confluence pages or Trello cards, or for patent and prior-art search; says which account is which, which tool or directory reaches it, and what is at stake in changing it. Not for repository or source files."
 ---
 <!-- open-habitat: generated from Asetukset › Integraatiot. Rewritten whenever an account is added or removed; edits here are lost. -->
 
@@ -11,6 +11,14 @@ agents can work with their mail, calendars, contacts and files. This file says
 which account is which and which tool or directory reaches it. Syntax lives in
 each tool's own `--help` or tool descriptions, which are newer than any
 example here.
+
+If a call fails because its sign-in has expired, stop using that connection
+and link to its Settings card in your reply. Prepend the `site.origin` from
+`open-habitat agent environment show --json` to the card path below. If
+there is no origin, name the Settings section and account instead. The person
+renews the sign-in there; do not start a sign-in or promise that the conversation
+will resume automatically. In a shared conversation, say only that the owner
+needs to renew it; do not include the owner's account address or card link.
 
 ## What is at stake
 
@@ -41,6 +49,8 @@ credentials stay where they are.
 
 ## Accounts
 
-###  — Atlassian
+### open_habitat_atlassian — Atlassian
 
 Jira issues and Confluence pages are reached through the Pi MCP server `open_habitat_atlassian`. The sign-in decided which Atlassian account and sites it reaches, and nothing here records them: ask the server's identity and accessible-resources tools before choosing a site, since a site named in the conversation may not be one this connection reaches. The organisation's policy and the person's project and page permissions apply as they do in the browser. The level the person chose is what the sign-in asked for, not a ceiling: Pi also accepts further scopes the server asks for, so the tools may be able to change more than the person meant. Go by what they asked you to do, not by what the tools allow, and when a tool answers with a request for a new sign-in or wider consent, pass that decision to the person instead of starting it.
+
+Settings card: `/settings/agent-data#connection/atlassian/open_habitat_atlassian`

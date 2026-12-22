@@ -157,6 +157,14 @@ func TestAppleConnectsChosenServicesAndReusesThePassword(t *testing.T) {
 	if members != 3 {
 		t.Fatalf("Apple card: %v", list["accounts"])
 	}
+	skill, err := os.ReadFile(filepath.Join(home, SkillDir, "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(skill), "Settings card: `/settings/agent-data#connection/apple/person%40icloud.test`") != 3 ||
+		!strings.Contains(string(skill), "Settings card: `/settings/agent-data#connection/carddav/nc%40example.test`") {
+		t.Fatal("Apple services must link to their shared card and Nextcloud to its own")
+	}
 
 	// A new password Apple refuses replaces nothing.
 	if code, out, _ := call(t, h, "POST", AccountsPath, "", map[string]any{"action": "password", "provider": "apple", "address": "person@icloud.test", "password": "revoked"}); code != 422 || errorCode(out) != "credentials_rejected" {

@@ -11,6 +11,8 @@ const fi = {
   themeContrast: "Korkea kontrasti",
   accountMenu: "Tilivalikko",
   accountMenuOf: (name: string) => `${name}, Tilivalikko`,
+  integrationAttention: (label: string) =>
+    `${label}. Yhteyden kirjautuminen on vanhentunut tai vanhenemassa.`,
   theme: "Teema",
   agentWork: "Agentin työ",
   hidden: "Piilossa",
@@ -66,6 +68,8 @@ export const accountText = catalog(fi, {
   themeContrast: "High contrast",
   accountMenu: "Account menu",
   accountMenuOf: (name) => `${name}, Account menu`,
+  integrationAttention: (label) =>
+    `${label}. A connected service’s sign-in has expired or will expire soon.`,
   theme: "Theme",
   agentWork: "Agent's work",
   hidden: "Hidden",

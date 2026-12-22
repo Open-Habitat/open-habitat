@@ -235,7 +235,7 @@ func (c *Catalog) list(w http.ResponseWriter, r *http.Request) {
 	// reconcile does not rewrite it then either.
 	view.Skill = SkillFailed
 	if len(unread) == 0 {
-		view.Skill = skillState(c.env.Home, skillAccounts(c.env, accounts))
+		view.Skill = skillState(c.env.Home, c.skillAccounts(accounts))
 	}
 	reply(w, view)
 }

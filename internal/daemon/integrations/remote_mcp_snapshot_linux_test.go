@@ -114,7 +114,8 @@ func TestRemoteMCPMigrationSnapshots(t *testing.T) {
 				}
 				snapshotCatalog(t, string(tc.p)+"-"+string(level)+"-connected.json", env, []Entry{tc.e})
 			}
-			remoteSnapshot(t, string(tc.p)+"-skill.md", renderSkill([]SkillAccount{tc.e.Skill(env, tc.m.base)}))
+			c := Catalog{env: env}
+			remoteSnapshot(t, string(tc.p)+"-skill.md", renderSkill(c.skillAccounts([]listed{{tc.e, tc.m.base}})))
 		})
 	}
 	remoteSnapshot(t, "full-skill.md", []byte(fullSkill(t)))

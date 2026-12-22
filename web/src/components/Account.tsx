@@ -47,6 +47,7 @@ import { DefaultModelImpact } from "../app/DefaultModelImpact";
 import { Devices } from "../app/Devices";
 import { GitIdentity } from "../app/GitIdentity";
 import { IntegrationsSettings } from "../app/IntegrationsSettings";
+import { useIntegrationAttention } from "../app/integrationAttention";
 import type { ProviderId } from "../app/integrations";
 import { LanguageSettings } from "../app/LanguageSettings";
 import { OnboardingAdministration } from "../app/OnboardingAdministration";
@@ -166,7 +167,11 @@ export function AccountShelf({
   onSettings,
   onAdministration,
   onLogout,
+  integrationSession,
+  settingsOpen,
 }: {
+  integrationSession?: string;
+  settingsOpen?: boolean;
   profile?: AccountProfile;
   name?: string;
   onSettings: (path?: string) => void;
@@ -204,11 +209,19 @@ export function AccountShelf({
   // A forgotten mute shows without opening anything; off and night are
   // standing choices and get no mark.
   const mutedMark = soundStatus === "muted";
+  const integrationMark = useIntegrationAttention(
+    integrationSession,
+    settingsOpen,
+  );
   const person = profile ?? { name: name ?? "", email: "", avatar_url: "" };
   const compactName =
     accountLabel(person.name) === t.ownAccount
       ? t.ownAccount
       : accountLabel(person.name).split(/\s+/)[0];
+  const menuName = t.accountMenuOf(compactName);
+  const soundLabel = mutedMark
+    ? soundText.menuOf(menuName, soundText.stateMuted)
+    : menuName;
   const themes: {
     id: ThemeChoice;
     label: string;
@@ -235,17 +248,19 @@ export function AccountShelf({
         label={t.accountMenu}
         buttonRef={accountButton}
         triggerLabel={
-          mutedMark
-            ? soundText.menuOf(
-                t.accountMenuOf(compactName),
-                soundText.stateMuted,
-              )
-            : t.accountMenuOf(compactName)
+          integrationMark ? t.integrationAttention(soundLabel) : soundLabel
         }
         triggerPresentation="account"
         trigger={
           <span className="ah-account-trigger">
             <AccountIdentity profile={person} compact />
+            {integrationMark && (
+              <span
+                className="ah-integration-dot"
+                data-testid="integration-attention-dot"
+                aria-hidden="true"
+              />
+            )}
             {mutedMark ? (
               <span className="ah-sound-badge" data-testid="sound-muted-badge">
                 <Speaker muted />

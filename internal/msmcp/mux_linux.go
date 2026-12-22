@@ -37,6 +37,8 @@ type Binding struct {
 	Dir     string
 	// SharedMail requires the mail area and an explicit delegated read grant.
 	SharedMail bool
+	// SettingsPath identifies the card to check when this account's child cannot start.
+	SettingsPath string
 }
 
 // Resolver turns an account into its binding, or refuses it. It is
@@ -311,6 +313,13 @@ var (
 	errUnknownTool = &rpcError{-32602, "That tool is not in this area. describeNamespace on the area lists its tools; another area of the same account may have it."}
 )
 
+func startError(b Binding) *rpcError {
+	if b.SettingsPath == "" {
+		return errStart
+	}
+	return &rpcError{errStart.Code, "The Microsoft server could not be started for this account. Its Settings card shows whether it needs a new sign-in: " + b.SettingsPath}
+}
+
 type rpcError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
@@ -397,6 +406,9 @@ func (c *call) fail(e *rpcError) {
 		outcome := microsoftToolOutcome(e)
 		if e == errUpstream && c.sent {
 			outcome = c.lostOutcome
+		}
+		if e == errStart {
+			e = startError(c.binding)
 		}
 		c.c.toolOrError(c.id, c.method, e, outcome)
 	}
@@ -1045,9 +1057,8 @@ func (s *Server) metaFor(ctx context.Context, cl *client, b Binding) (*meta, *rp
 	select {
 	case result := <-c.ready:
 		if result.meta == nil {
-			// Preserve the existing agent-facing error while keeping the
-			// actual cause distinct from a start failure in the transcript.
-			return nil, errStart, microsoftToolOutcome(result.err)
+			// Keep the actual cause distinct from a start failure in the transcript.
+			return nil, startError(b), microsoftToolOutcome(result.err)
 		}
 		return result.meta, nil, ""
 	case <-ctx.Done():

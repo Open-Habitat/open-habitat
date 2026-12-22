@@ -35,11 +35,12 @@ const (
 // ("mail", "calendar", "contacts", "files"); Body is Markdown that tells an
 // agent which tool or directory reaches the account and how to use it.
 type SkillAccount struct {
-	Provider Provider
-	Address  string
-	Label    string
-	Kinds    []string
-	Body     string
+	Provider     Provider
+	Address      string
+	Label        string
+	Kinds        []string
+	Body         string
+	SettingsPath string
 	// Synced is true when the account has a two-way synced directory,
 	// Mirrored when it has a one-way mirror of the cloud; the skill explains
 	// each kind once, for the accounts that have it.
@@ -81,6 +82,14 @@ agents can work with their mail, calendars, contacts and files. This file says
 which account is which and which tool or directory reaches it. Syntax lives in
 each tool's own ` + "`--help`" + ` or tool descriptions, which are newer than any
 example here.
+
+If a call fails because its sign-in has expired, stop using that connection
+and link to its Settings card in your reply. Prepend the ` + "`site.origin`" + ` from
+` + "`open-habitat agent environment show --json`" + ` to the card path below. If
+there is no origin, name the Settings section and account instead. The person
+renews the sign-in there; do not start a sign-in or promise that the conversation
+will resume automatically. In a shared conversation, say only that the owner
+needs to renew it; do not include the owner's account address or card link.
 
 ## What is at stake
 
@@ -144,6 +153,9 @@ work on a copy somewhere else.
 	b.WriteString("\n## Accounts\n")
 	for _, a := range accounts {
 		fmt.Fprintf(&b, "\n### %s — %s\n\n%s\n", a.Address, a.Label, strings.TrimSpace(a.Body))
+		if a.SettingsPath != "" {
+			fmt.Fprintf(&b, "\nSettings card: `%s`\n", a.SettingsPath)
+		}
 	}
 	return []byte(b.String())
 }

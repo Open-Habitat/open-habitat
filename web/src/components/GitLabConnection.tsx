@@ -17,6 +17,7 @@ import {
   tokenPage,
   usableGitLab,
 } from "../app/gitlab";
+import { connectionRow } from "../app/integrations";
 import { ControlButton, ExternalLink } from "./ControlElements";
 import { forgeFailureStatus } from "./forgeFailure";
 import { Icon } from "./Icon";
@@ -130,10 +131,14 @@ export function GitLabCard({
       {txt.replace}
     </ControlButton>
   );
+  const row = connectionRow(c.id);
   return (
     <Surface
       as="article"
       pad="none"
+      id={row}
+      data-settings-row={row}
+      tabIndex={-1}
       data-testid="gitlab-connection"
       data-connection={c.id}
       data-git={c.git}

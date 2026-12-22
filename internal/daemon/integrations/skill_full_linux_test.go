@@ -22,9 +22,8 @@ func fullSkill(t *testing.T) string {
 	var accounts []SkillAccount
 	add := func(e Entry, env Env, address string) {
 		t.Helper()
-		s := e.Skill(env, address)
-		s.Provider, s.Address = e.Provider(), address
-		accounts = append(accounts, s)
+		c := Catalog{env: env}
+		accounts = append(accounts, c.skillAccounts([]listed{{e, address}})...)
 	}
 	bare := Env{Home: newHome(t)}
 	add(&himalaya{}, bare, "person@icloud.com")
@@ -44,7 +43,7 @@ func fullSkill(t *testing.T) string {
 				t.Fatal(err)
 			}
 		}
-		accounts = append(accounts, skillAccounts(env, []listed{{&dropbox{}, testDropboxID}})...)
+		add(&dropbox{}, env, testDropboxID)
 	}
 	{
 		env := googleEnv(t)

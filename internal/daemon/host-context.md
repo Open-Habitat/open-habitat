@@ -377,6 +377,23 @@ them, and what is at stake in changing them. Cloud files live under
 write or deletion there reaches the cloud and the person's other devices; the
 skill says which, and is worth reading before you change anything there.
 
+If a call fails because a connection's sign-in expired, stop using that
+connection and link to its exact Settings card in your reply. Prepend the
+`site.origin` from `open-habitat agent environment show --json` to the
+card path printed for the account in `personal-data` or in the tool's hint.
+If neither prints it, get the connection from `agent integration list --json`:
+- Data accounts: `/settings/agent-data#connection/<provider>/<address>`.
+  For Microsoft, append `/<tenant_id>` when present. For an Apple group, use
+  `apple` and its `apple_id` instead of the service's provider and address.
+  Percent-encode each value separately (spaces as `%20`).
+- Gitea and GitLab: `/settings/code-hosts#connection/<connection-id>`.
+
+Without a known origin or a uniquely identified connection, name the Settings
+section and account rather than guessing a link. The person renews it there:
+do not start sign-in yourself or promise an automatic return to the conversation.
+In a shared conversation, say only that the owner needs to renew the
+connection; the card path can expose the owner's connected account address.
+
 Gitea clones authenticate through the registered Git credential helper with
 the person's own token, so a token never needs to be in a remote URL or Git
 configuration. Pushing needs `write:repository` on that token. A push refused

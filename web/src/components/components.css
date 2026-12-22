@@ -2017,6 +2017,20 @@ details[open] > summary:not([class])::before {
 .ah-account-trigger {
   position: relative;
 }
+.ah-integration-dot {
+  position: absolute;
+  left: 19px;
+  top: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ah-err);
+  box-shadow: 0 0 0 2px var(--ah-surface);
+}
+.ah-integration-dot:has(+ .ah-sound-badge) {
+  top: auto;
+  bottom: -2px;
+}
 .ah-sound-badge {
   position: absolute;
   left: 17px;

@@ -8,7 +8,7 @@ priority: normal
 provenance: conductor
 provenance_detail: Jari 1.12.2026, conductor conversation
 lane: unlaned
-preparation: ready
+preparation: pending
 commits:
 - hash: 8c6a20af0
   summary: pin remote MCP outputs before catalog unification
@@ -34,10 +34,9 @@ prototyping; then build new ones (Airtable first) within it.
 1. Decide the nine questions at the end of [design.md](design.md); 1, 2, 4
    and 5 shape the contract and card work, 8 is an authority change shared
    with `iprally-integration`.
-2. Prototype the five surfaces in design.md section 3. Rounds 1–2 settled
-   the card, list and phone menu; round 3 (`2026-12-21-integraatiot-3`,
-   [result.md](result.md) "Kierros 3") waits for Jari's choice of how an
-   ended sign-in is met and renewed from a conversation.
+2. Rounds 1–2 settled the card, list and phone menu. Round 3
+   (`2026-12-21-integraatiot-3`, [result.md](result.md) "Kierros 3") settled
+   renewal in Settings; the card links and account-menu dot are implemented.
 3. Migrate in the order of design.md section 4; steps 2 and 3 can start
    beside the prototype once IPRally has landed. Airtable's read level is
    step 8. What was decided by judgement is in [result.md](result.md).
@@ -61,3 +60,7 @@ Jari 22.12.2026 on round 3: direction 1 Asetuksissa. The agent's reply links to 
 ### 2026-12-02T04:27:48Z · @jari
 
 (via conductor) Jari 2.12.2026 on round 2: he could not see any difference between the picker directions (Valikko / Alalaatikko / Alarivi). The differences exist only on the phone width, so the default desktop view shows identical pages. Fix the round so the difference is visible on the default view, then he answers the four questions.
+
+### 2026-12-22T12:46:57Z · @worker
+
+Kierroksen 3 Asetuksissa-suunta on toteutettu: päättyneen kirjautumisen ohje linkittää juuri kyseisen yhteyden korttiin. Uusiminen tehdään asetuksissa eikä keskustelu jatku itsestään. Tilivalikossa on sama täytetty piste vanhentuneesta ja enintään 14 päivän sisällä vanhenevasta yhteydestä; itsestään uusiutuva Pi-tunniste ei yksin sytytä pistettä. Vaiheen 2 katalogityö ja muut vaiheet eivät kuulu tähän muutokseen.

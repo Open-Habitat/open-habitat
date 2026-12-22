@@ -27,6 +27,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/storagequota"
+	"github.com/open-habitat/open-habitat/internal/uiroutes"
 	"golang.org/x/sys/unix"
 
 	"github.com/open-habitat/open-habitat/internal/integrationapps"
@@ -1284,20 +1285,31 @@ func (c *Catalog) reconcile() SkillState {
 		c.log.Warn("integration_skill", "outcome", "skipped", "reason", "inventory_unavailable")
 		return SkillFailed
 	}
-	state := writeSkill(c.env.Home, skillAccounts(c.env, accounts))
+	state := writeSkill(c.env.Home, c.skillAccounts(accounts))
 	if state != SkillCurrent && state != SkillNone {
 		c.log.Warn("integration_skill", "outcome", string(state), "reason", "skill_not_written")
 	}
 	return state
 }
 
-func skillAccounts(env Env, accounts []listed) []SkillAccount {
+func microsoftSettingsPath(account string) string {
+	return uiroutes.AgentDataConnection(string(Microsoft), catalogAddress(Microsoft, account), microsoftTenantOf(account))
+}
+
+func (c *Catalog) skillAccounts(accounts []listed) []SkillAccount {
 	var out []SkillAccount
 	for _, a := range accounts {
-		s := a.entry.Skill(env, a.address)
-		s.Provider, s.Address = a.entry.Provider(), catalogAddress(a.entry.Provider(), a.address)
-		if a.entry.Provider() == Dropbox {
-			if email := dropboxDisplayEmail(env, a.address); email != "" {
+		p := a.entry.Provider()
+		s := a.entry.Skill(c.env, a.address)
+		s.Provider, s.Address = p, catalogAddress(p, a.address)
+		s.SettingsPath = uiroutes.AgentDataConnection(string(p), s.Address, "")
+		if appleID, ok := c.appleMember(a.entry, a.address); ok {
+			s.SettingsPath = uiroutes.AgentDataConnection(string(Apple), appleID, "")
+		} else if p == Microsoft {
+			s.SettingsPath = microsoftSettingsPath(a.address)
+		}
+		if p == Dropbox {
+			if email := dropboxDisplayEmail(c.env, a.address); email != "" {
 				s.Address = email
 			}
 		}

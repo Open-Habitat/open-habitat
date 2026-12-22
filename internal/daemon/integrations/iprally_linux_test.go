@@ -370,7 +370,7 @@ func TestIPRallyRegistrationPreservesNativeSettingsAndState(t *testing.T) {
 
 func TestIPRallySkillSaysWhatItIsAndIsNot(t *testing.T) {
 	body := iprallyEntry.Skill(Env{Home: newHome(t)}, iprallyServer).Body
-	for _, want := range []string{"`" + iprallyServer + "`", "`searchPatents`", "`booleanSearch`", "`getPatentDocument`", "`readIprallyDoc`", "never a legal opinion", "Settings → Integrations → IPRally", "`sendFeedback`", "rate limit"} {
+	for _, want := range []string{"`" + iprallyServer + "`", "`searchPatents`", "`booleanSearch`", "`getPatentDocument`", "`readIprallyDoc`", "never a legal opinion", "this connection's Settings card to renew", "`sendFeedback`", "rate limit"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("skill lacks %q", want)
 		}

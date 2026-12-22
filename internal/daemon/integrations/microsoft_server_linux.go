@@ -569,7 +569,7 @@ func microsoftBinding(env Env, account string) (msmcp.Binding, error) {
 	}
 	full := append(append([]string{"HOME=" + env.Home, "PATH=/usr/bin:/bin", "LANG=C.UTF-8"}, cmd.Env...), extraToolEnv...)
 	key, _ := json.Marshal([]any{account, cmd.Path, cmd.Args, cmd.Env})
-	return msmcp.Binding{Account: account, Key: string(key), Path: cmd.Path, Args: cmd.Args, Env: full, Dir: env.Home, SharedMail: sharedMail}, nil
+	return msmcp.Binding{Account: account, Key: string(key), Path: cmd.Path, Args: cmd.Args, Env: full, Dir: env.Home, SharedMail: sharedMail, SettingsPath: microsoftSettingsPath(account)}, nil
 }
 
 // microsoftNamedOf are the named connections with entries whose address is

@@ -12,6 +12,14 @@ which account is which and which tool or directory reaches it. Syntax lives in
 each tool's own `--help` or tool descriptions, which are newer than any
 example here.
 
+If a call fails because its sign-in has expired, stop using that connection
+and link to its Settings card in your reply. Prepend the `site.origin` from
+`open-habitat agent environment show --json` to the card path below. If
+there is no origin, name the Settings section and account instead. The person
+renews the sign-in there; do not start a sign-in or promise that the conversation
+will resume automatically. In a shared conversation, say only that the owner
+needs to renew it; do not include the owner's account address or card link.
+
 ## What is at stake
 
 Through these accounts you act as the person, towards real people and in data
@@ -78,6 +86,8 @@ drafts from their own mail client. `account check --backend smtp --json`
 tells whether SMTP works without sending anything, so a test message is never
 needed.
 
+Settings card: `/settings/agent-data#connection/imap/person%40icloud.com`
+
 ### person@icloud.com — calendars (CalDAV)
 
 Calendars over CalDAV with curl. Nothing is synced or cached locally: every read
@@ -114,6 +124,8 @@ instead of being overwritten; after a 412, read again rather than force.
 Saving an event that has attendees can make the server send them invitations,
 which is the person's call just as sending mail is.
 
+Settings card: `/settings/agent-data#connection/caldav/person%40icloud.com`
+
 ### person@icloud.com — contacts (CardDAV)
 
 Contacts over CardDAV with curl. Nothing is synced or cached locally: every read
@@ -148,9 +160,13 @@ A change lands in the person's real data at once. Sending the ETag you read
 as If-Match makes a change made elsewhere in the meantime come back as 412
 instead of being overwritten; after a 412, read again rather than force.
 
+Settings card: `/settings/agent-data#connection/carddav/person%40icloud.com`
+
 ### person@example.test — Dropbox
 
 Dropbox files are ordinary files under `~/cloud/dropbox/person@example.test/`, synced both ways. Local files that the first sync replaced or removed are kept under `~/.local/share/rclone/dropbox-backups/person@example.test/`.
+
+Settings card: `/settings/agent-data#connection/dropbox/dbid%3ASynthetic_Account`
 
 ### person@example.test — Google
 
@@ -163,6 +179,8 @@ followed by the gog command: `gmail`, `calendar`, `contacts`, `drive` for Google
 An error saying an API "has not been used in project", "is disabled" or "is not enabled for this OAuth project" is not missing permission, and the person cannot fix it by signing in again: the server's administrator must enable that API in the Google Cloud project, at https://console.cloud.google.com/apis/enableflow?apiid=gmail.googleapis.com,calendar-json.googleapis.com,drive.googleapis.com,people.googleapis.com,sheets.googleapis.com,docs.googleapis.com,slides.googleapis.com or the link Google's error names. Tell the person exactly that.
 
 Ordinary Drive files sync both ways under `~/cloud/google-drive/person@example.test/`. Google-native documents and shortcuts are not ordinary files and are left out: reach those online with gog. Local files that the first sync replaced or removed are kept under `~/.local/share/rclone/google-backups/person@example.test/`.
+
+Settings card: `/settings/agent-data#connection/google/person%40example.test`
 
 ### person@example.test — Microsoft
 
@@ -184,15 +202,21 @@ Synced directories:
 - `~/cloud/onedrive/person@example.test/`
 - `~/cloud/sharepoint/contoso-sharepoint-com-7a1c9c0666ec--person@example.test/contoso-sharepoint-com-2c712604-1370-44e-037a5f7777a9/library-drive-documents-34e8a9984b92/`
 
+Settings card: `/settings/agent-data#connection/microsoft/person%40example.test`
+
 ### open_habitat_atlassian — Atlassian
 
 Jira issues and Confluence pages are reached through the Pi MCP server `open_habitat_atlassian`. The sign-in decided which Atlassian account and sites it reaches, and nothing here records them: ask the server's identity and accessible-resources tools before choosing a site, since a site named in the conversation may not be one this connection reaches. The organisation's policy and the person's project and page permissions apply as they do in the browser. The level the person chose is what the sign-in asked for, not a ceiling: Pi also accepts further scopes the server asks for, so the tools may be able to change more than the person meant. Go by what they asked you to do, not by what the tools allow, and when a tool answers with a request for a new sign-in or wider consent, pass that decision to the person instead of starting it.
 
 This account's access is narrower than full: Jira issues: read only; Confluence pages: read only. The provider enforces it, so a refused request is the answer and not an obstacle to get around; the person can widen the access in Settings → Integrations.
 
+Settings card: `/settings/agent-data#connection/atlassian/open_habitat_atlassian`
+
 ### open_habitat_trello — Trello
 
 Trello boards and cards are reached through the Pi MCP server `open_habitat_trello`. Each Trello connection is a sign-in of its own, and Trello's consent screen decided which Workspaces it reaches; the connection's name does not say. Ask the server for the signed-in member and the accessible Workspaces and boards before acting, and when the person has several Trello connections, use the one whose Workspace holds the board. Workspace and board permissions and the organisation's Atlassian MCP policy apply as they do in the browser. The level the person chose is what the sign-in asked for, not a ceiling: Pi also accepts further scopes the server asks for, so the tools may be able to change more than the person meant. Go by what they asked you to do, not by what the tools allow, and when a tool answers with a request for a new sign-in or wider consent, pass that decision to the person instead of starting it.
+
+Settings card: `/settings/agent-data#connection/trello/open_habitat_trello`
 
 ### open_habitat_iprally — IPRally
 
@@ -204,4 +228,6 @@ How to use it well: describe the invention as a concrete technical text (problem
 
 What it is not: results are research input for the person or their patent attorney, never a legal opinion on novelty, validity, infringement or freedom to operate; say so when the person asks for such a conclusion. IPRally does not save the queries sent through MCP, but a description of an unpublished invention is still confidential: send only what the search needs. `sendFeedback` sends a message to IPRally's team; use it only when the person asks you to.
 
-When a call answers that the sign-in has expired or is unauthorised, or that MCP access is not enabled, stop using IPRally and tell the person: renewing is Settings → Integrations → IPRally, and MCP access is enabled by their company's IPRally administrator. Do not start a sign-in yourself, and do not reach IPRally another way.
+When a call says the sign-in has expired, stop and point the person to this connection's Settings card to renew. If MCP access is not enabled, tell them that their company's IPRally administrator enables it. Do not start a sign-in yourself, and do not reach IPRally another way.
+
+Settings card: `/settings/agent-data#connection/iprally/open_habitat_iprally`

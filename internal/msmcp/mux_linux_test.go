@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/tooloutcome"
+	"github.com/open-habitat/open-habitat/internal/uiroutes"
 	"golang.org/x/sys/unix"
 )
 
@@ -210,7 +211,7 @@ func startHarness(t *testing.T, opt Options) *harness {
 		if !ok {
 			return Binding{}, errors.New("unknown account")
 		}
-		return Binding{Account: account, Key: account + "\x00" + extra, Path: exe, Env: []string{"FAKE_MCP_DIR=" + dir, "FAKE_ACCOUNT=" + account + extra, "PATH=/usr/bin:/bin"}, Dir: dir, SharedMail: extra == "-shared"}, nil
+		return Binding{Account: account, Key: account + "\x00" + extra, Path: exe, Env: []string{"FAKE_MCP_DIR=" + dir, "FAKE_ACCOUNT=" + account + extra, "PATH=/usr/bin:/bin"}, Dir: dir, SharedMail: extra == "-shared", SettingsPath: uiroutes.AgentDataConnection("microsoft", account, "")}, nil
 	}
 	if opt.Stop == 0 {
 		opt.Stop = 300 * time.Millisecond
@@ -840,9 +841,10 @@ func TestToolStartAndQueueOutcomesDoNotDispatch(t *testing.T) {
 	h.accounts["b@example.test"] = "-start-failure"
 	h.mu.Unlock()
 	b := h.dial("b@example.test", "mail")
-	assertToolOutcome(t, b.call(1, "list-mail-messages", nil), tooloutcome.MicrosoftStart, errStart.Message)
+	const hint = "The Microsoft server could not be started for this account. Its Settings card shows whether it needs a new sign-in: /settings/agent-data#connection/microsoft/b%40example.test"
+	assertToolOutcome(t, b.call(1, "list-mail-messages", nil), tooloutcome.MicrosoftStart, hint)
 	b.request(2, "initialize", nil)
-	if got := errMessage(b.next(5 * time.Second)); got != errStart.Message {
+	if got := errMessage(b.next(5 * time.Second)); got != hint {
 		t.Fatalf("discovery failure should remain an RPC error, got %q", got)
 	}
 

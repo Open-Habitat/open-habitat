@@ -4220,6 +4220,7 @@ export function App() {
                       >
                         {(places) => (
                           <WorkspaceRailView
+                            settingsOpen={isSettingsRoute(location.pathname)}
                             onPlaceNavigate={navigatePlace}
                             phoneLayout={mobileLayout}
                             places={places}

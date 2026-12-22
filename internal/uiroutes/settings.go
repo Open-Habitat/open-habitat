@@ -6,6 +6,8 @@ package uiroutes
 import (
 	_ "embed"
 	"encoding/json"
+	"net/url"
+	"strings"
 )
 
 //go:embed settings.json
@@ -18,6 +20,17 @@ var settings = func() map[string]string {
 	}
 	return sections
 }()
+
+// AgentDataConnection is the exact Settings card, not the provider group.
+// Keep the fragment format in sync with connectionRow in the web client.
+func AgentDataConnection(provider, address, tenant string) string {
+	escape := func(s string) string { return strings.ReplaceAll(url.QueryEscape(s), "+", "%20") }
+	path := "/settings/" + settings["tiedot"] + "#connection/" + provider + "/" + escape(address)
+	if tenant != "" {
+		path += "/" + escape(tenant)
+	}
+	return path
+}
 
 func IsSettings(path string) bool {
 	if path == "/settings" {

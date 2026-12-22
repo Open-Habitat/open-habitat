@@ -172,7 +172,9 @@ export function WorkspaceRailView({
   places,
   phoneLayout,
   onPlaceNavigate,
+  settingsOpen,
 }: {
+  settingsOpen?: boolean;
   onPlaceNavigate?: (href: string) => void;
   phoneLayout: boolean;
   /** Desktop places; the phone drawer and collapsed rail use their own rows. */
@@ -290,6 +292,12 @@ export function WorkspaceRailView({
       connectionTone={connectionStatus(phase, source).tone}
       sessionActions={
         <AccountShelf
+          integrationSession={
+            phase === "authenticated" && source === "confirmed"
+              ? `${snapshot.identity.web_identity_id}:${snapshot.server_instance_id}`
+              : undefined
+          }
+          settingsOpen={settingsOpen}
           profile={
             profile ?? {
               name: snapshot.identity.display_name,

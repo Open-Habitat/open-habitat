@@ -25,6 +25,7 @@ import {
   appleServiceOf,
   appleServices,
   clockTime,
+  connectionRow,
   type Folder,
   type Grant,
   gigabytes,
@@ -786,10 +787,18 @@ export function AccountCard({
         ? "sharepoint"
         : "onedrive"
       : undefined;
+  const row = connectionRow(
+    account.provider,
+    account.address,
+    ...(account.tenant_id ? [account.tenant_id] : []),
+  );
   return (
     <Surface
       as="article"
       pad="none"
+      id={row}
+      data-settings-row={row}
+      tabIndex={-1}
       data-testid={`integration-account-${account.provider}`}
       className="ig-card"
       data-tenant={account.tenant_id}
@@ -1043,10 +1052,14 @@ export function AppleCard({
     (s) => !accounts.some((a) => appleServiceOf(a) === s),
   );
   const rejected = accounts.some(needsSignIn);
+  const row = connectionRow("apple", appleId);
   return (
     <Surface
       as="article"
       pad="none"
+      id={row}
+      data-settings-row={row}
+      tabIndex={-1}
       data-testid="integration-apple-card"
       className="ig-card"
       aria-label={`${providerCopy.apple.name} · ${appleId}`}
