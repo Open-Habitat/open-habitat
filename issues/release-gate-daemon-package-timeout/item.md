@@ -65,3 +65,7 @@ v0.1.23 candidate measurements on Ubuntu 24.04 amd64 CCX43 release VMs, using th
 ### 2026-12-22T00:14:36Z · @release-driver
 
 On the v0.1.23 candidate (391b197c2), the Ubuntu 24.04 amd64 CCX43 clean gate recorded 1148.022 s in the terminal `go test -json -race` event for `internal/daemon` (`go-daemon-race`, pass), with normal Chromium and packaging overlap. Go/contracts, packaging and ordinary Chromium passed; one lab reading-position test failed. This is another normal-schedule observation, not the controlled same-tree parallel-versus-isolated comparison.
+
+### 2026-12-22T01:02:11Z · @release-driver
+
+On the corrected v0.1.23 candidate (1c0f43a13), the Ubuntu 24.04 amd64 CCX43 clean gate recorded 1016.597 s in the terminal `go test -json -race` event for `internal/daemon` (`go-daemon-race`, pass), with normal Chromium and packaging overlap. This is another standard-schedule point, not the controlled same-tree parallel-versus-isolated comparison.
