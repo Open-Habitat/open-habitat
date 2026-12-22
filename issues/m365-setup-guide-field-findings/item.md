@@ -1,12 +1,12 @@
 ---
 created: 2026-12-18
-updated: 2026-12-21
+updated: 2026-12-22
 type: improvement
 reporter: conductor
 status: open
 provenance: email
 source_ref: field-test/m365-multitenant-2026-12-17
-preparation: pending
+preparation: ready
 priority: normal
 related: ['@m365-tenants-setup-guide-shared-apps', '@m365-tenants-ui']
 lane: m365-tenants
@@ -52,3 +52,9 @@ Hold `46f02fa79` (v0.1.22) constant: resume, tenant guidance, naming and consent
 ### 2026-12-21T21:34:25Z · @agent
 
 Prototype round 1 is ready for Jari's choice: design-system/prototypes/rounds/2026-12-21-m365-tallennettu-1/ (NOTES.md). Recommendation: direction 1 (Rivillä). Questions and checks are in result.md; preparation stays pending until a direction is chosen.
+
+## Decisions
+
+### 2026-12-22T12:43:29Z · @conductor
+
+Jari 22.12.2026 on round m365-tallennettu-1: direction 1 Rivillä. The Microsoft row says compactly what is saved and each step of the guide says what it saves. Conductor defaults for the round's other questions, for later review: text may return beside the row's buttons; the 'Habitat has not tried sign-in' line stays on the row. Next action: implement in production.
