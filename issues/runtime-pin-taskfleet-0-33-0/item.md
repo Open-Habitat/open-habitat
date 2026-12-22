@@ -3,7 +3,7 @@ created: 2026-12-22
 updated: 2026-12-22
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels:
 - runtime-pin
@@ -11,6 +11,9 @@ labels:
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:taskfleet@0.33.0
+lane: runtime-pins
+lane_seq: 110
+preparation: pending
 ---
 
 # Runtime pin: taskfleet 0.33.0 is available (pinned 0.32.0)
