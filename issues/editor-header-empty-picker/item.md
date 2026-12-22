@@ -2,7 +2,7 @@
 created: 2026-12-13
 updated: 2026-12-22
 type: improvement
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: chat:editor-header-empty-picker
