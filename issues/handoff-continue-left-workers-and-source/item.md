@@ -3,7 +3,7 @@ created: 2026-12-22
 updated: 2026-12-22
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: high
 lane: handoff-continue-left-workers-and-source
 preparation: ready
@@ -30,7 +30,21 @@ On a pilot installation running v0.1.23, a conductor conversation with four acti
 
 ## Acceptance Criteria
 
-- [ ] Root cause established on the real path and written in the issue.
-- [ ] Regression test with a real (or real-shaped) Taskfleet run in a repository other than the conversation's workspace, continued after the source agent has stopped its waits: workers listed in the successor, not the source.
-- [ ] Source conversation no longer asks for the person after a successful continuation (archived or quiet with a pointer), covered by a browser test.
-- [ ] Guide text checked against the behaviour.
+- [x] Root cause established on the real path and written in the issue.
+- [x] Regression test with a real (or real-shaped) Taskfleet run in a repository other than the conversation's workspace, continued after the source agent has stopped its waits: workers listed in the successor, not the source.
+- [x] Source conversation no longer asks for the person after a successful continuation (archived or quiet with a pointer), covered by a browser test.
+- [x] Guide text checked against the behaviour.
+
+## Comments
+
+### 2026-12-22T10:22:30Z · @worker
+
+On a pilot installation Pi had saved the correct handoff opening and Habitat had already identified both active runs, including their separate repository. The native history placed a 132,242-byte provider system record before that opening. The proof reader stopped after 128 KiB, so it never saw the opening: the same deadline left ownership unchanged and skipped the separate source archive. The stopped waits did not prevent dispatch, and the proof path was unchanged between v0.1.23 and main.
+
+### 2026-12-22T10:52:59Z · @worker
+
+Verified with a 132 KB native system record, a worker in another repository and a stopped wait. The worker stays on the source until Pi proves the successor opened, then appears only on the successor. A source with no remaining work is archived; a source with unanswered questions stays open, moves to Hiljaiset and names the successor. The guide now distinguishes Taskfleet creator attribution from Habitat ownership and explains the read-only takeover check.
+
+### 2026-12-22T10:52:59Z · @worker
+
+All 14 handoff Chromium tests passed, including desktop and phone worker transfer and source retirement. Focused race-enabled Go, CLI and browser-host tests, contract validation, typecheck, lint, 278 focused web tests and 199 Pi companion tests passed. The full daemon package run had one unrelated inherited-router fixture failure, tracked as pi-companion-tests-inherit-taskfleet-router; its Go wrapper passed with the router variables unset. Independent review hardened the ownership retirement fence and confirmed the separate late-opening case, tracked as jatkumo-late-opening-keeps-source. No installed system was changed.
