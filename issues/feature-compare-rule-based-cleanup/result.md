@@ -1,6 +1,41 @@
 # Which finished work can Habitat put away?
 
-**Proposal for review, not implemented.** Let each person opt in to removing
+## Implemented for trial: advisory only
+
+The experiment is off by default. Storage offers a preview and a separate
+opt-in. After opting in, the daemon checks worktrees and shows advisory review
+dates, Keep/Undo, Stop, and a start-page report. Dates start from observed
+local facts, not from Git commit dates. Ignored and untracked files, live use
+and known Taskfleet ownership (including terminal and preserved work) are not
+candidates. The existing manual batch is separate and unchanged.
+
+There is no automatic removal path. A pinned directory and a rename do not
+exclude native writers with open handles, and neither a process scan nor the
+Habitat workspace fence fills that gap. The advisory dates do not attest fresh
+publication or continuous inactivity. No timer removes Git state, and no
+pass creates a removal receipt; a vanished checkout is not counted as removed
+by Habitat. Restore was built and tested separately with synthetic completed
+receipts: it creates a fresh checkout from a retained branch, never reuses the
+old path, and does not restore uncommitted local files or a Trash copy.
+
+Before enabling automatic cleanup, prove exclusion or preservation of a late
+native write through the final destructive step, recovery after interruption,
+and every removal condition below. A pilot of this build should test the
+review and Keep/Undo flows, not expect files or quota to disappear.
+
+Evidence: focused Go worktree tests cover opt-in, late writes, Git and
+Taskfleet blockers, and restore without overwriting a file. The new Go cases
+also pass with the race detector. The synthetic browser journey covers
+Storage, the workspace and the start page at 1440 and 390 CSS pixels; the
+existing manual worktree cleanup spec is separate. Web type checks, lint,
+focused units and contract validation passed. Independent review confirmed
+that there is no removal path; its consent-race, native filter, restore
+interruption and wording findings were addressed. The broader question of
+native exclusion is still open, not a passed safety test.
+
+## Design for automatic cleanup
+
+Let each person opt in to removing
 merged, published worktree **checkouts** after seven days. Keep the local
 branch. After 30 days, offer to review hidden workspaces, never delete them
 on a timer. Leave Taskfleet's checkouts to Taskfleet.
