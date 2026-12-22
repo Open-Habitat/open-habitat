@@ -1267,7 +1267,9 @@ test("@browser-conversation late steering is marked undelivered and can be resto
   await send.and(page.locator('[data-mode="steer"]')).click();
 
   const queue = page.getByTestId("composer-queue");
-  const undelivered = queue.getByText("Viesti ei mennyt agentille");
+  const undelivered = queue.getByText(
+    "Ei vielä agentilla. Palauta viesti kenttään",
+  );
   await expect(undelivered).toBeVisible();
   await expect(queue).not.toContainText("seuraavassa välivaiheessa");
   await expect(queue.getByTestId("composer-restore-queue")).toBeEnabled();
@@ -1349,7 +1351,7 @@ test("@browser-conversation steer, follow-up and clear return only removed texts
   );
   await expect(queue.getByRole("listitem").last()).toContainText("jonoon yksi");
   await expect(queue).toContainText("seuraavassa välivaiheessa");
-  await expect(queue).not.toContainText("Viesti ei mennyt agentille");
+  await expect(queue).not.toContainText("Ei vielä agentilla");
   await page.screenshot({ path: "test-results/queue-before-clear.png" });
   await queue.getByTestId("composer-restore-queue").click();
   await expect(editor).toHaveValue("ohjaus kaksi\n\njonoon yksi");

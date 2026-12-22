@@ -404,6 +404,7 @@
   white-space: nowrap;
 }
 .ah-cq-row[data-stuck] .ah-cq-when {
+  max-inline-size: 15em;
   white-space: normal;
 }
 .ah-cq-unknown {
@@ -1026,6 +1027,7 @@
   .ah-cq-row[data-stuck] .ah-cq-when {
     display: inline-flex;
     grid-column: 2;
+    max-inline-size: none;
   }
   .ah-choice-keys {
     display: none;

@@ -88,7 +88,8 @@ const fi = {
   restore: "Palauta kenttään",
   atNextStep: "seuraavassa välivaiheessa",
   messageQueue: "Viestijono",
-  steeringUndelivered: "Viesti ei mennyt agentille",
+  steeringUndelivered:
+    "Ei vielä agentilla. Palauta viesti kenttään ennen kuin lähetät sen uudelleen.",
   whenTurnEnds: "kun vuoro päättyy",
   queueUnknown: "Jonon tila ei tiedossa",
   commandIn: (workspace: ReactNode) => <>Komento työtilassa {workspace}</>,
@@ -197,7 +198,8 @@ export const composerText = catalog(fi, {
   restore: "Back to the field",
   atNextStep: "at the next step",
   messageQueue: "Message queue",
-  steeringUndelivered: "The message did not reach the agent",
+  steeringUndelivered:
+    "Not yet delivered. Restore the queued message to the field before resending.",
   whenTurnEnds: "when the turn ends",
   queueUnknown: "Queue state unknown",
   commandIn: (workspace) => <>Command in {workspace}</>,

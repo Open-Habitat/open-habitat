@@ -329,10 +329,11 @@ describe("composer keys and controls", () => {
     const props = { ...base, value: "", queue, stuckSteeringCount: 1 };
     const view = render(<Composer {...props} activity="idle" />);
     const [stuck, optimistic, followUp] = view.getAllByRole("listitem");
-    expect(stuck.textContent).toContain("Viesti ei mennyt agentille");
+    expect(stuck.textContent).toContain("Ei vielä agentilla");
+    expect(stuck.textContent).toContain("Palauta viesti kenttään");
     expect(stuck.textContent).not.toContain("seuraavassa välivaiheessa");
-    expect(optimistic.textContent).not.toContain("Viesti ei mennyt agentille");
-    expect(followUp.textContent).not.toContain("Viesti ei mennyt agentille");
+    expect(optimistic.textContent).not.toContain("Ei vielä agentilla");
+    expect(followUp.textContent).not.toContain("Ei vielä agentilla");
     view.rerender(<Composer {...props} activity="working" />);
     expect(stuck.textContent).toContain("seuraavassa välivaiheessa");
   });
