@@ -2153,15 +2153,23 @@ export function App() {
           });
         }
       },
-      refused: archived
-        ? t.app.archiveConversationRefused
-        : t.app.restoreRefused,
+      refused: (reason, code) => {
+        if (code === "archive_stale") return t.app.archiveStale;
+        if (code === "handoff_in_progress") return t.app.archiveHandoffPending;
+        return archived
+          ? t.app.archiveConversationRefused(reason)
+          : t.app.restoreRefused(reason);
+      },
       reverted: archived
         ? t.app.archiveConversationReverted
         : t.app.restoreConversationReverted,
     });
     if (result.outcome === "login") requireLogin();
-    if (result.outcome === "uncertain") refresh();
+    if (
+      result.outcome === "uncertain" ||
+      (result.outcome === "refused" && result.code === "archive_stale")
+    )
+      refresh();
     // The notice, if any, stays and says why; the conversation is back. A
     // home card shows its own refusal.
     // A refusal shows in the view that asked, or where this conversation's

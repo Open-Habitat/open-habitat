@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { workerHostPort } from "../test-ports.mjs";
+import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
 
 const test = createHostTest(false, { BROWSER_HOST_VIEWS: "1" });
@@ -661,6 +662,18 @@ test("@handoff keeps a source with unanswered questions quiet and links to the s
     links.getByRole("link", { name: `Työ jatkuu keskustelussa: ${title}` }),
   ).toHaveAttribute("href", new RegExp(`conversation=${dest}$`));
   await expect(page.getByTestId("archived-foot")).toHaveCount(0);
+
+  await prepareHeaderAction(page);
+  const archived = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/workspaces") &&
+      response.request().postDataJSON()?.action === "conversation_archive",
+  );
+  await headerAction(page, "archive").click();
+  expect((await archived).ok()).toBe(true);
+  await expect(page.getByTestId("archive-notice")).toBeVisible();
+  await expect(page.getByTestId("archive-error")).toHaveCount(0);
+  expect((await state(page, dest)).previous_state).toBe("archived");
 });
 
 test("@handoff leaves a bound background process under the original conversation", async ({

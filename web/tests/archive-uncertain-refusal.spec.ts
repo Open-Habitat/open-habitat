@@ -118,6 +118,52 @@ test("@archive archive refusal shows in the workspace it left for and stays ther
   await expect(page.getByTestId("archive-error")).toHaveCount(0);
 });
 
+test("@archive a stale observation refreshes the list and lets the person retry", async ({
+  page,
+}) => {
+  await openConversation(page);
+  let attempts = 0;
+  await page.route("**/api/v1/workspaces", (route) => {
+    if (!isArchive(route.request())) return route.fallback();
+    if (++attempts !== 1) return route.fallback();
+    return route.continue({
+      postData: {
+        ...route.request().postDataJSON(),
+        observation_token: "obs_stale123",
+      },
+    });
+  });
+  const refused = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/workspaces") &&
+      isArchive(response.request()),
+  );
+  const refreshed = refused.then(() =>
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/snapshot") && response.ok(),
+    ),
+  );
+  await headerAction(page, "archive").click();
+  expect((await (await refused).json()).error.code).toBe("archive_stale");
+  await refreshed;
+  await expect(page.getByTestId("archive-error")).toBeVisible();
+  await expect(page.getByTestId(`agent-item-${agent}`)).toBeVisible();
+  expect(attempts).toBe(1);
+  await page.getByTestId(`agent-item-${agent}`).click();
+  await prepareHeaderAction(page);
+  const archived = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/workspaces") &&
+      isArchive(response.request()),
+  );
+  await headerAction(page, "archive").click();
+  expect((await (await archived).json()).archive).toBe("archived");
+  await expect(page.getByTestId("archive-error")).toHaveCount(0);
+  await expect(page.getByTestId(`agent-item-${agent}`)).toHaveCount(0);
+  expect(attempts).toBe(2);
+});
+
 test("@archive the workspace is rendered before the archive request leaves", async ({
   page,
 }) => {

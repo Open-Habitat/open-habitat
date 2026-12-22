@@ -87,7 +87,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		return
 	}
 	if in.ObservationToken != archiveObservation(*native) {
-		snapshotError(w, 409, "control_uncertain")
+		snapshotError(w, 409, "archive_stale")
 		return
 	}
 	// A readable header alone does not establish a native history. Prove both
@@ -170,7 +170,9 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		return
 	}
 	if in.handoff == nil && in.Archived && session != nil && session.handoff != nil && session.handoff.starting {
-		snapshotError(w, 409, "writer_conflict")
+		// Manual archive cancels wakes that the in-progress handoff may
+		// still move to the successor. This is not a native writer conflict.
+		snapshotError(w, 409, "handoff_in_progress")
 		return
 	}
 	if in.Archived && session != nil && (session.workspace != in.WorkspaceID || session.cwd != cwd) {
@@ -233,15 +235,11 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			return
 		}
 	}
-	if actual != in.PreviousArchive {
-		snapshotError(w, 409, "control_uncertain")
+	if actual != in.PreviousArchive || (!in.Archived && actual != "archived") {
+		snapshotError(w, 409, "archive_stale")
 		return
 	}
 	key := "pi:" + id
-	if !in.Archived && archiveFact(state, nil, key) != "archived" {
-		snapshotError(w, 409, "control_uncertain")
-		return
-	}
 	var annotation map[string]json.RawMessage
 	if raw, ok := state.Conversations[key]; ok {
 		if json.Unmarshal(raw, &annotation) != nil || annotation == nil {

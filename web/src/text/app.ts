@@ -56,6 +56,10 @@ const fi = {
   renameReverted: "Uusi nimi ei tallentunut. Aiempi nimi palautettiin.",
   archiveConversationRefused: (reason: string) =>
     `Arkistointia ei tehty: ${reason} Keskustelu palautettiin listaan.`,
+  archiveStale:
+    "Keskustelun tila muuttui. Päivitä sivu ja yritä uudelleen, jos toiminto on vielä tarjolla.",
+  archiveHandoffPending:
+    "Jatkumo on vielä kesken. Odota hetki. Jos edellinen keskustelu jää auki, kokeile arkistointia uudelleen.",
   archiveConversationReverted:
     "Arkistointi ei tallentunut. Keskustelu on yhä listassa.",
   restoreConversationReverted:
@@ -162,6 +166,10 @@ export const appText = catalog(fi, {
   renameReverted: "The new name was not saved. The previous name is back.",
   archiveConversationRefused: (reason) =>
     `Not archived: ${reason} The conversation is back in the list.`,
+  archiveStale:
+    "The conversation changed. Reload the page and try again if the action is still available.",
+  archiveHandoffPending:
+    "The handoff is still in progress. Wait a moment. If the previous conversation is still open, try archiving it again.",
   archiveConversationReverted:
     "Archiving was not saved. The conversation is still listed.",
   restoreConversationReverted:

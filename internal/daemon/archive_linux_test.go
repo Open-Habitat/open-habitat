@@ -154,8 +154,18 @@ func TestArchiveKeepsNativeHistoryAndRejectsUnknownWriters(t *testing.T) {
 	}
 	c.mu.Lock()
 	c.sessions[id].state = "idle"
+	attempt := &handoffAttempt{starting: true}
+	source := c.sessions[id]
+	source.handoff = attempt
 	c.mu.Unlock()
-	if status, code := requestDetail(true, "obs_stale123"); status != 409 || code != "control_uncertain" {
+	if status, code := requestDetail(true, fresh); status != 409 || code != "handoff_in_progress" {
+		t.Fatalf("pending handoff archive rejection: %d (%s)", status, code)
+	}
+	if state, err := loadVisibility(home); archiveFact(state, err, "pi:"+id) != "active" {
+		t.Fatal("pending handoff must leave the source active")
+	}
+	c.handoffFinished(source, attempt, "")
+	if status, code := requestDetail(true, "obs_stale123"); status != 409 || code != "archive_stale" {
 		t.Fatalf("stale view archive rejection: %d (%s)", status, code)
 	}
 	// Finishing an abort writes native entries after the browser observed the
@@ -171,7 +181,7 @@ func TestArchiveKeepsNativeHistoryAndRejectsUnknownWriters(t *testing.T) {
 	if err != nil || archiveFact(state, nil, "pi:"+id) != "archived" {
 		t.Fatalf("archive missing: %v %v", state, err)
 	}
-	if status, code := requestDetail(true, token); status != 409 || code != "control_uncertain" {
+	if status, code := requestDetail(true, token); status != 409 || code != "archive_stale" {
 		t.Fatalf("stale archive view rejection: %d (%s)", status, code)
 	}
 	message := httptest.NewRequest("POST", "http://unix/send", bytes.NewBufferString(`{"message":"should stay hidden","command_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}`))
