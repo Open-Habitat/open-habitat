@@ -100,7 +100,7 @@ test("qualified presentation fixture replaces history and reopens the original o
     id,
     workspace_id: workspace,
     state,
-    ...(state !== "ended" && { target: revision }),
+    ...(state !== "ended" && { target: revision, can_end: state !== "ending" }),
     history: "available",
     messages:
       state === "ended"

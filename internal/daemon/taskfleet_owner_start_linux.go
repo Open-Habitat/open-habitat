@@ -91,15 +91,20 @@ func (s taskfleetOwnerScope) reserve(ctx context.Context, id, workspace string, 
 	if err != nil {
 		return nil, err
 	}
-	preview, err := runTaskfleetOwnerPreview(ctx, cli.guard, cli.home, cli.uid, p.Profile)
-	if err != nil || !preview.matchesExpectedLaunch(launch) || preview.piSettingsProbeStatus(c.home, uint32(c.cfg.UID)) != "present" {
-		return nil, errTaskfleetOwnerUnavailable
-	}
-	return &taskfleetOwnerRoute{
+	route := &taskfleetOwnerRoute{
 		Schema: 1, ID: id, Subject: c.cfg.QualifiedSubject(), UID: c.cfg.UID,
 		Workspace: workspace, Checkout: checkout,
 		Create: taskfleetOwnerCreate{Key: newTaskfleetOwnerKey(), Title: taskfleetOwnerCreateTitle, Launch: *launch},
-	}, nil
+	}
+	if s.recheck(ctx, *route) != nil {
+		return nil, errTaskfleetOwnerUnavailable
+	}
+	preview, err := runTaskfleetOwnerPreview(ctx, cli.guard, cli.home, cli.uid, p.Profile)
+	if err != nil || !preview.matchesExpectedLaunch(launch) || !taskfleetOwnerV2(preview.ConversationVersion) ||
+		preview.piSettingsProbeStatus(c.home, uint32(c.cfg.UID)) != "present" || s.recheck(ctx, *route) != nil {
+		return nil, errTaskfleetOwnerUnavailable
+	}
+	return route, nil
 }
 
 func (p taskfleetOwnerPolicy) permitsStoredCreate(r taskfleetOwnerRoute) bool {
@@ -123,7 +128,7 @@ func (s taskfleetOwnerScope) start(ctx context.Context, id, workspace string, p 
 				return errTaskfleetOwnerUnavailable
 			}
 		}
-		if r.Workspace != workspace || !p.permitsStoredCreate(*r) || d.Sync() != nil {
+		if r.Workspace != workspace || !p.permitsStoredCreate(*r) || !s.launchPermitted(*r) || d.Sync() != nil {
 			return errTaskfleetOwnerUnavailable
 		}
 		ws, err := s.open(ctx, *r)
@@ -132,9 +137,25 @@ func (s taskfleetOwnerScope) start(ctx context.Context, id, workspace string, p 
 		}
 		defer ws.Close()
 		if r.Run == "" {
+			if r.CreateBlocked {
+				return s.recheck(ctx, *r)
+			}
+			if !s.launchPermitted(*r) {
+				return errTaskfleetOwnerUnavailable
+			}
 			run, err := cli.create(ctx, ws, *r)
 			if err != nil {
-				return err
+				var reserved taskfleetOwnerReserved
+				if errors.As(err, &reserved) {
+					r.Reserved = reserved.Run
+				} else if err != taskfleetOwnerRefusal("idempotency_key_conflict") {
+					return err
+				}
+				r.CreateBlocked = true
+				if saveTaskfleetOwnerRoute(d, *r, false) != nil {
+					return errTaskfleetOwnerUnavailable
+				}
+				return s.recheck(ctx, *r)
 			}
 			// Publication already occurred. Retain the binding even if the
 			// browser disconnected while the guarded command was returning.
@@ -170,6 +191,9 @@ func (s taskfleetOwnerScope) awaitTaskfleetOwner(ctx context.Context, id string,
 			if err != nil {
 				return err
 			}
+			if view.Caps.Startup.Phase == "refused" || view.Caps.Startup.Phase == "retired" {
+				return errTaskfleetOwnerUnavailable
+			}
 			if view.inputReady() {
 				if err := s.recheck(ctx, *r); err != nil {
 					return err
@@ -178,7 +202,7 @@ func (s taskfleetOwnerScope) awaitTaskfleetOwner(ctx context.Context, id string,
 				if err != nil {
 					return err
 				}
-				ready = window.boundTo(view.Caps.Target) && window.readable() && window.Status == view.Status
+				ready = window.boundTo(view.Caps.Target) && *window.Proof.Ready && window.readable() && window.Status == view.Status
 				return s.recheck(ctx, *r)
 			}
 			return nil

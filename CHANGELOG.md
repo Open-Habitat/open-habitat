@@ -18,7 +18,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Changed
 
 - Habitat bundles Taskfleet 0.34.0. Upgrades from 0.32.0 keep the same run stores and leave existing runs with their original launchers.
-- **Experiment: Private Pi trial.** Settings shows the trial, off by default. It cannot start a conversation until the server can verify that the trial session is ready. Regular Pi conversations are unchanged.
+- **Experiment: Private Pi trial.** On a server where the installer has provisioned it, the owner can start a private Pi conversation in the selected workspace, reopen it in another tab, and check a lost action response without sending it again. The trial is off by default. Regular Pi conversations are unchanged.
 
 <!-- oss-changelog:unreleased-end -->
 

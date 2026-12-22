@@ -32,6 +32,7 @@ export const parts: Record<CardId, Part> = {
   TP05: { kind: "once", sel: '[data-testid="taskfleet-pi-end"]' },
   TP06: { kind: "once", sel: '[data-testid="taskfleet-pi-reconcile"]' },
   TP07: { kind: "once", sel: '[data-testid="taskfleet-pi-reopen"]' },
+  TP08: { kind: "once", sel: '[data-testid="taskfleet-pi-recover"]' },
   SA01: {
     kind: "panel",
     sel: '[data-testid="site-api-keys"], [data-testid="experimental-site-api-keys"]',
@@ -1204,6 +1205,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "TP05",
   "TP06",
   "TP07",
+  "TP08",
   "SA03",
   "SA04",
   "SA05",

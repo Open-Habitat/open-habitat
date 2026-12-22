@@ -55,16 +55,21 @@ type taskfleetOwnerCreate struct {
 }
 
 type taskfleetOwnerRoute struct {
-	Schema         int                      `json:"schema_version"`
-	ID             string                   `json:"id"`
-	Subject        string                   `json:"subject"`
-	UID            int                      `json:"uid"`
-	Workspace      string                   `json:"workspace"`
-	Checkout       taskfleetOwnerCheckout   `json:"checkout"`
-	Create         taskfleetOwnerCreate     `json:"create"`
-	Run            string                   `json:"run_id,omitempty"`
-	Operation      *taskfleetOwnerOperation `json:"operation,omitempty"`
-	DisplacedInput *taskfleetOwnerOperation `json:"displaced_input,omitempty"`
+	Schema            int                      `json:"schema_version"`
+	ID                string                   `json:"id"`
+	Subject           string                   `json:"subject"`
+	UID               int                      `json:"uid"`
+	Workspace         string                   `json:"workspace"`
+	Checkout          taskfleetOwnerCheckout   `json:"checkout"`
+	Create            taskfleetOwnerCreate     `json:"create"`
+	Run               string                   `json:"run_id,omitempty"`
+	Reserved          string                   `json:"reserved_run_id,omitempty"`
+	CreateBlocked     bool                     `json:"create_blocked,omitempty"`
+	Operation         *taskfleetOwnerOperation `json:"operation,omitempty"`
+	DisplacedInput    *taskfleetOwnerOperation `json:"displaced_input,omitempty"`
+	DisplacedSend     *taskfleetOwnerOperation `json:"displaced_send,omitempty"`
+	DisplacedStop     *taskfleetOwnerOperation `json:"displaced_stop,omitempty"`
+	DisplacedRecovery *taskfleetOwnerOperation `json:"displaced_recovery,omitempty"`
 }
 
 func (r taskfleetOwnerRoute) validFor(id, subject string, uid int) bool {
@@ -76,8 +81,17 @@ func (r taskfleetOwnerRoute) validFor(id, subject string, uid int) bool {
 		p.Harness == "pi" && taskfleetOwnerLabel(p.Profile) && taskfleetOwnerLabel(p.Provider) && taskfleetOwnerLabel(p.Model) &&
 		filepath.IsAbs(p.NativeStorePath) && filepath.IsAbs(p.ExecutablePath) && len(p.ExecutableSHA256) == 64 &&
 		len(p.Extensions) == 2 && p.ExtensionLaunchIdentity != nil && *p.ExtensionLaunchIdentity == "open-habitat" &&
-		(r.Run == "" || taskfleetIDPattern.MatchString(r.Run)) && (r.Operation == nil || r.Operation.valid()) &&
-		(r.DisplacedInput == nil || r.DisplacedInput.isInput() && r.DisplacedInput.valid())
+		(r.Run == "" || taskfleetIDPattern.MatchString(r.Run)) &&
+		(r.Reserved == "" || r.Run == "" && r.CreateBlocked && taskfleetIDPattern.MatchString(r.Reserved)) &&
+		(r.Operation == nil || r.Operation.valid()) &&
+		(r.DisplacedInput == nil || r.DisplacedInput.isInput() && r.DisplacedInput.valid()) &&
+		(r.DisplacedSend == nil || r.DisplacedSend.Verb == "send" && r.DisplacedSend.valid()) &&
+		(r.DisplacedStop == nil || r.DisplacedStop.Verb == "stop" && r.DisplacedStop.valid()) &&
+		(r.DisplacedRecovery == nil || r.DisplacedRecovery.isRecovery() && r.DisplacedRecovery.valid())
+}
+
+func (r taskfleetOwnerRoute) operations() [5]*taskfleetOwnerOperation {
+	return [5]*taskfleetOwnerOperation{r.Operation, r.DisplacedInput, r.DisplacedSend, r.DisplacedStop, r.DisplacedRecovery}
 }
 
 func (r taskfleetOwnerRoute) reopen(c *ConversationController) (*os.File, error) {

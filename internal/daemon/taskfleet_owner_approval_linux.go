@@ -32,7 +32,7 @@ func (s taskfleetOwnerScope) approval(ctx context.Context, r taskfleetOwnerRoute
 	var reply struct {
 		ID         string    `json:"id"`
 		Node       string    `json:"node_id"`
-		Attempt    uint32    `json:"attempt"`
+		Attempt    *uint32   `json:"attempt"`
 		Generation string    `json:"generation"`
 		Deadline   time.Time `json:"deadline"`
 		Answer     struct {
@@ -46,7 +46,7 @@ func (s taskfleetOwnerScope) approval(ctx context.Context, r taskfleetOwnerRoute
 		GrantAllowed *bool                `json:"grant_allowed"`
 	}
 	if decodeTaskfleetOwnerData(b, &reply, true) != nil || reply.ID != state.Dialog.ID || reply.Node != "n-0001" || reply.Target != view.Caps.Target ||
-		reply.Attempt != reply.Target.Epoch.Attempt || reply.Generation != reply.Target.Epoch.Generation || reply.Answer.Kind != "confirm" ||
+		reply.Attempt == nil || *reply.Attempt != reply.Target.Epoch.Attempt || reply.Generation != reply.Target.Epoch.Generation || reply.Answer.Kind != "confirm" ||
 		(taskfleetOwnerV2(view.Caps.Version) && reply.GrantAllowed == nil) || (reply.GrantAllowed != nil && !*reply.GrantAllowed) ||
 		!reply.Deadline.Equal(state.Dialog.Deadline) || !reply.Deadline.After(time.Now()) {
 		return nil, errTaskfleetOwnerUnavailable

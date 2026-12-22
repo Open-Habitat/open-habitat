@@ -14,19 +14,14 @@ import (
 const taskfleetOwnerBase = "/api/v1/conversations/taskfleet-pi"
 const taskfleetOwnerExperiment = "taskfleet-owner-pi"
 
-// 0.33.0 can report Pi idle without proving that the bound invocation is
-// still live and authorized to consume a new input. Until the managed pin
-// negotiates that proof, do not probe, reserve a route, or launch a run.
-func taskfleetOwnerReadinessContract() bool { return false }
-
 func (c *ConversationController) taskfleetOwnerHTTP(w http.ResponseWriter, r *http.Request) {
-	c.taskfleetOwnerRequest(w, r, taskfleetOwnerReadinessContract, loadTaskfleetOwnerPolicy, taskfleetOwnerGuard)
+	c.taskfleetOwnerRequest(w, r, loadTaskfleetOwnerPolicy, taskfleetOwnerGuard)
 }
 
-// The three installation inputs are separable for a disposable HTTP fixture.
-// Production never selects a guard, policy or readiness contract from request
-// data, environment overrides, or the user's configuration.
-func (c *ConversationController) taskfleetOwnerRequest(w http.ResponseWriter, r *http.Request, readyContract func() bool, policy func() (taskfleetOwnerPolicy, error), guard func() (string, error)) {
+// Production never selects a guard or installer policy from request data,
+// environment overrides, or the user's configuration. The profile preview and
+// private run/window negotiate v2; installing a policy alone is not readiness.
+func (c *ConversationController) taskfleetOwnerRequest(w http.ResponseWriter, r *http.Request, policy func() (taskfleetOwnerPolicy, error), guard func() (string, error)) {
 	if !historyAuthorized(c.cfg, c.trusted, r) || r.Header.Get("X-Agent-Host-Owner-Trial") != "1" {
 		snapshotError(w, 403, "cross_user_denied")
 		return
@@ -39,7 +34,7 @@ func (c *ConversationController) taskfleetOwnerRequest(w http.ResponseWriter, r 
 		id, verb, _ = strings.Cut(strings.TrimPrefix(r.URL.Path, taskfleetOwnerBase+"/"), "/")
 	}
 	if r.URL.EscapedPath() != r.URL.Path || r.URL.RawQuery != "" || r.URL.ForceQuery || r.RequestURI != r.URL.RequestURI() || len(r.TransferEncoding) != 0 ||
-		(!base && (!taskfleetOwnerRouteID.MatchString(id) || !(read && verb == "open" || write && (verb == "send" || verb == "reply" || verb == "stop" || verb == "end" || verb == "reconcile")))) ||
+		(!base && (!taskfleetOwnerRouteID.MatchString(id) || !(read && verb == "open" || write && (verb == "send" || verb == "reply" || verb == "stop" || verb == "end" || verb == "resume" || verb == "replace-supervisor" || verb == "reconcile")))) ||
 		(base && !read && !write) {
 		snapshotError(w, 404, "resource_not_found")
 		return
@@ -55,7 +50,7 @@ func (c *ConversationController) taskfleetOwnerRequest(w http.ResponseWriter, r 
 	selected := false
 	var p taskfleetOwnerPolicy
 	var cli taskfleetOwnerCLI
-	if readyContract() && scope.current(ctx) {
+	if scope.current(ctx) {
 		var err error
 		p, err = policy()
 		if err == nil {
@@ -71,7 +66,7 @@ func (c *ConversationController) taskfleetOwnerRequest(w http.ResponseWriter, r 
 		pi := "unavailable"
 		if selected {
 			preview, err := runTaskfleetOwnerPreview(ctx, cli.guard, cli.home, cli.uid, p.Profile)
-			if err == nil && preview.matchesExpectedLaunch(p.taskfleetOwnerLaunchTuple(c.home)) && scope.current(ctx) {
+			if err == nil && taskfleetOwnerV2(preview.ConversationVersion) && preview.matchesExpectedLaunch(p.taskfleetOwnerLaunchTuple(c.home)) && scope.current(ctx) {
 				switch preview.piSettingsProbeStatus(c.home, uint32(c.cfg.UID)) {
 				case "present":
 					pi = "available"
@@ -146,7 +141,7 @@ func (c *ConversationController) taskfleetOwnerRequest(w http.ResponseWriter, r 
 		}
 		state, err = scope.action(ctx, id, verb, input, cli)
 	}
-	if err != nil && state == "" {
+	if err != nil {
 		taskfleetOwnerHTTPError(w, err)
 		return
 	}
@@ -157,8 +152,6 @@ func taskfleetOwnerHTTPError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, errTaskfleetOwnerBusy), errors.Is(err, errTaskfleetOwnerStale):
 		snapshotError(w, 409, "taskfleet_owner_conflict")
-	case errors.Is(err, taskfleetOwnerRefusal("conversation_reserved")):
-		snapshotError(w, 503, "taskfleet_owner_unavailable")
 	default:
 		snapshotError(w, 404, "resource_not_found")
 	}

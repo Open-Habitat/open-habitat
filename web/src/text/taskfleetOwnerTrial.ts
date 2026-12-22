@@ -13,6 +13,7 @@ const fi = {
     stopping: "Pi pysähtyy.",
     ending: "Keskustelua päätetään.",
     ended: "Keskustelu on päättynyt.",
+    invocation_dead: "Pi ei enää käy. Keskustelua ei voi jatkaa tästä.",
     invocation_uncertain: "Pi:n tilaa ei voitu varmistaa.",
     supervisor_replacement_required:
       "Keskustelun valvonta on käynnistettävä uudelleen.",
@@ -23,6 +24,8 @@ const fi = {
   send: "Lähetä",
   stop: "Pysäytä",
   end: "Päätä keskustelu",
+  resume: "Jatka keskustelua",
+  reconnect: "Palauta yhteys Pi:hin",
   allowOnce: "Salli kerran",
   check: "Tarkista toiminnon tila",
   partial: "Tässä näkyy vain osa keskusteluhistoriasta.",
@@ -34,6 +37,26 @@ const fi = {
     written_unconfirmed: "Vastaus lähti. Pi ei kuittaa tällaisia vastauksia.",
     refused: "Toiminto hylättiin. Tarkista keskustelun tila.",
     settled: "Toiminto on päättynyt.",
+    not_admitted: "Toimintoa ei otettu vastaan.",
+    retired: "Toiminto peruttiin ennen lähetystä.",
+    uncertain:
+      "Ei tiedetä, ehtikö toiminto perille. Älä lähetä sitä uudelleen.",
+    operator_required: "Toiminto odottaa järjestelmän ylläpitäjää.",
+  },
+  settlement: {
+    acknowledged: "Toiminto on kuitattu.",
+    completed: "Pi sai työn valmiiksi.",
+    failed: "Pi ei saanut työtä valmiiksi.",
+    interrupted: "Työ keskeytettiin.",
+    rejected: "Pi hylkäsi toiminnon.",
+    settled: "Toiminto on päättynyt.",
+    ended: "Keskustelu on päättynyt.",
+    sent_without_ack: "Vastaus lähti. Pi ei kuittaa tällaisia vastauksia.",
+    withdrawn_before_dispatch: "Toiminto peruttiin ennen lähetystä.",
+    same_invocation_verified: "Yhteys käynnissä olevaan Pi:hin palautui.",
+    parking_supervisor_verified:
+      "Yhteys palautui. Pi on siirtymässä lepotilaan.",
+    bound_session_verified: "Sama keskustelu jatkuu.",
   },
 };
 
@@ -50,6 +73,7 @@ export const taskfleetOwnerTrialText = catalog(fi, {
     stopping: "Pi is stopping.",
     ending: "The conversation is ending.",
     ended: "The conversation has ended.",
+    invocation_dead: "Pi is no longer running. You cannot resume here.",
     invocation_uncertain: "Pi's state could not be verified.",
     supervisor_replacement_required:
       "Conversation supervision must be restarted.",
@@ -60,6 +84,8 @@ export const taskfleetOwnerTrialText = catalog(fi, {
   send: "Send",
   stop: "Stop",
   end: "End conversation",
+  resume: "Resume conversation",
+  reconnect: "Reconnect to Pi",
   allowOnce: "Allow once",
   check: "Check action status",
   partial: "Only part of the conversation history is shown.",
@@ -73,5 +99,25 @@ export const taskfleetOwnerTrialText = catalog(fi, {
       "The answer was sent. Pi doesn't acknowledge these answers.",
     refused: "The action was refused. Check the conversation's state.",
     settled: "The action has finished.",
+    not_admitted: "The action was not accepted.",
+    retired: "The action was withdrawn before delivery.",
+    uncertain:
+      "The action may or may not have reached Pi. Do not send it again.",
+    operator_required: "An administrator needs to finish this action.",
+  },
+  settlement: {
+    acknowledged: "The action was acknowledged.",
+    completed: "Pi finished the work.",
+    failed: "Pi could not finish the work.",
+    interrupted: "The work was interrupted.",
+    rejected: "Pi rejected the action.",
+    settled: "The action has finished.",
+    ended: "The conversation has ended.",
+    sent_without_ack:
+      "The answer was sent. Pi doesn't acknowledge these answers.",
+    withdrawn_before_dispatch: "The action was withdrawn before delivery.",
+    same_invocation_verified: "Reconnected to the running Pi.",
+    parking_supervisor_verified: "Reconnected. Pi is going to sleep.",
+    bound_session_verified: "The same conversation has resumed.",
   },
 });

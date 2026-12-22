@@ -46,6 +46,10 @@ type taskfleetOwnerRefusal string
 
 func (e taskfleetOwnerRefusal) Error() string { return string(e) }
 
+type taskfleetOwnerReserved struct{ Run string }
+
+func (taskfleetOwnerReserved) Error() string { return "conversation_reserved" }
+
 func (c taskfleetOwnerCLI) invoke(ctx context.Context, workspace *os.File, input []byte, limit int, args ...string) ([]byte, error) {
 	if !filepath.IsAbs(c.guard) || filepath.Clean(c.guard) != c.guard || !taskfleetOwnerHome(c.home, c.uid) || ctx.Err() != nil {
 		return nil, errTaskfleetOwnerUnavailable
@@ -81,14 +85,24 @@ func (c taskfleetOwnerCLI) invoke(ctx context.Context, workspace *os.File, input
 	var refused struct {
 		Schema int `json:"schema_version"`
 		Error  *struct {
-			Code string `json:"code"`
+			Code    string         `json:"code"`
+			Details jsontext.Value `json:"details"`
 		} `json:"error"`
 	}
 	if json.Unmarshal(diagnostic.data, &refused) != nil || refused.Schema != 1 || refused.Error == nil {
 		return nil, errTaskfleetOwnerUnavailable
 	}
 	switch refused.Error.Code {
-	case "conversation_reserved", "expected_launch_mismatch", "idempotency_key_conflict",
+	case "conversation_reserved":
+		var details struct {
+			Run   string `json:"run_id"`
+			Phase string `json:"phase"`
+		}
+		if json.Unmarshal(refused.Error.Details, &details, json.RejectUnknownMembers(true)) != nil || details.Phase != "reserved" || !taskfleetIDPattern.MatchString(details.Run) {
+			return nil, errTaskfleetOwnerUnavailable
+		}
+		return nil, taskfleetOwnerReserved{Run: details.Run}
+	case "expected_launch_mismatch", "expected_checkout_mismatch", "idempotency_key_conflict",
 		"conversation_target_stale", "conversation_inactive", "conversation_not_busy", "conversation_not_parked",
 		"conversation_policy_denied", "dialog_closed", "delivery_key_conflict", "receipt_not_found",
 		"delivery_queue_full", "delivery_unavailable":
@@ -127,7 +141,11 @@ func (c taskfleetOwnerCLI) create(ctx context.Context, ws *os.File, route taskfl
 	if err != nil {
 		return "", errTaskfleetOwnerUnavailable
 	}
-	b, err := c.invoke(ctx, ws, nil, 64<<10, "create", "--kind=conversation", "--interactive", "--profile="+a.Launch.Profile, "--title="+a.Title, "--idempotency-key="+a.Key, "--expected-launch="+string(tuple))
+	binding, err := json.Marshal(route.Checkout.native())
+	if err != nil {
+		return "", errTaskfleetOwnerUnavailable
+	}
+	b, err := c.invoke(ctx, ws, nil, 64<<10, "create", "--kind=conversation", "--interactive", "--profile="+a.Launch.Profile, "--title="+a.Title, "--idempotency-key="+a.Key, "--expected-launch="+string(tuple), "--expected-checkout="+string(binding))
 	if err != nil {
 		return "", err
 	}
@@ -146,8 +164,7 @@ func (c taskfleetOwnerCLI) create(ctx context.Context, ws *os.File, route taskfl
 	if decodeTaskfleetOwnerData(b, &accepted, true) != nil || !taskfleetIDPattern.MatchString(accepted.Run) || accepted.Replay == nil ||
 		accepted.Kind != "conversation" || accepted.Lifecycle != "interactive" || accepted.Transport != "structured" || accepted.Node != "n-0001" ||
 		(accepted.Phase != "published" && accepted.Phase != "supervisor-confirmed") ||
-		(accepted.Version != nil && (!taskfleetOwnerV2(accepted.Version) || !accepted.Startup.valid())) ||
-		(accepted.Version == nil && accepted.Startup != nil) {
+		!taskfleetOwnerV2(accepted.Version) || !accepted.Startup.valid() {
 		return "", errTaskfleetOwnerUnavailable
 	}
 	return accepted.Run, nil
@@ -162,6 +179,21 @@ type taskfleetOwnerTarget struct {
 		Generation string `json:"generation"`
 	} `json:"epoch"`
 	Revision uint64 `json:"revision"`
+}
+
+func (t *taskfleetOwnerTarget) UnmarshalJSON(b []byte) error {
+	// Attempt zero is valid, but an absent or null attempt does not identify
+	// the first invocation. Keep the decoded value comparable across cuts.
+	var required struct {
+		Epoch struct {
+			Attempt *uint32 `json:"attempt"`
+		} `json:"epoch"`
+	}
+	type value taskfleetOwnerTarget
+	if json.Unmarshal(b, &required) != nil || required.Epoch.Attempt == nil || json.Unmarshal(b, (*value)(t), json.RejectUnknownMembers(true)) != nil {
+		return errTaskfleetOwnerUnavailable
+	}
+	return nil
 }
 
 func (t taskfleetOwnerTarget) matches(run, home string) bool {
@@ -227,9 +259,21 @@ func decodeTaskfleetOwnerRun(b []byte, home string, r taskfleetOwnerRoute) (*tas
 		run.Caps.Profile != r.Create.Launch.Profile || !sameTaskfleetOwnerLaunch(run.Caps.Launch, &r.Create.Launch) || !run.Caps.Target.matches(r.Run, home) {
 		return nil, errTaskfleetOwnerUnavailable
 	}
-	if run.Caps.Version != nil && (!taskfleetOwnerV2(run.Caps.Version) ||
-		!(&taskfleetOwnerWindowProof{&run.Caps.Target, run.Caps.Ready, run.Caps.Startup, run.Caps.Recovery}).valid(r.Run, home)) ||
-		run.Caps.Version == nil && (run.Caps.Startup != nil || run.Caps.Recovery != nil) {
+	if !taskfleetOwnerV2(run.Caps.Version) ||
+		!(&taskfleetOwnerWindowProof{&run.Caps.Target, run.Caps.Ready, run.Caps.Startup, run.Caps.Recovery}).valid(r.Run, home) {
+		return nil, errTaskfleetOwnerUnavailable
+	}
+	if run.Caps.Policy != "permitted" && run.Caps.Policy != "revoked" {
+		return nil, errTaskfleetOwnerUnavailable
+	}
+	switch run.Status {
+	case "pending", "running", "blocked", "failed", "done", "cancelled":
+	default:
+		return nil, errTaskfleetOwnerUnavailable
+	}
+	switch run.Supervisor.State {
+	case "alive", "dead", "not-recorded", "unreadable", "unknown":
+	default:
 		return nil, errTaskfleetOwnerUnavailable
 	}
 	switch run.Caps.State.Phase {

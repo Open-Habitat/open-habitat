@@ -105,8 +105,11 @@ function holds(op?: TrialOperation) {
     !!op &&
     (op.state === "unknown" ||
       op.state === "pending" ||
+      op.state === "uncertain" ||
+      op.state === "operator_required" ||
       (op.state === "acknowledged" &&
-        (op.verb === "stop" || op.verb === "end")))
+        op.verb !== "send" &&
+        op.verb !== "reply"))
   );
 }
 
@@ -153,7 +156,10 @@ function TrialConversation({
     async function read() {
       try {
         const next = await trialView(id, workspace, abort.signal);
-        if (!abort.signal.aborted && !active.current) setView(next);
+        if (!abort.signal.aborted && !active.current) {
+          setView(next);
+          setOperation(undefined);
+        }
       } catch {
         if (!abort.signal.aborted && !active.current) setView(undefined);
       } finally {
@@ -167,20 +173,33 @@ function TrialConversation({
     };
   }, [id, pending, workspace]);
 
-  const operation =
-    localOperation &&
-    localOperation.id !== view?.operation?.id &&
-    (localOperation.state === "unknown" || localOperation.state === "refused")
-      ? localOperation
-      : (view?.operation ?? localOperation);
-  const resolution = [view?.operation, view?.displaced_input, operation].find(
-    holds,
-  );
-  const held = !!resolution;
+  const operation = localOperation ?? view?.operation;
+  const resolution =
+    view?.state === "ended"
+      ? undefined
+      : [
+          view?.operation,
+          view?.displaced_input,
+          view?.displaced_send,
+          view?.displaced_stop,
+          view?.displaced_recovery,
+        ].find(holds);
+  const held = !!resolution || holds(localOperation);
+  const recovery =
+    view?.state === "parked_resume_available"
+      ? "resume"
+      : view?.state === "supervisor_replacement_required"
+        ? "replace-supervisor"
+        : undefined;
   const stopBlocked =
     holds(view?.operation) &&
-    (view?.operation?.verb === "stop" || view?.operation?.verb === "end");
+    view?.operation?.verb !== "send" &&
+    view?.operation?.verb !== "reply";
   const endBlocked = holds(view?.operation) && view?.operation?.verb === "end";
+  const recoveryBlocked =
+    recovery === "replace-supervisor"
+      ? holds(view?.operation) && view?.operation?.verb !== "stop"
+      : held;
   const sizeOK = new TextEncoder().encode(message).length <= 16_384;
   async function act(verb: TrialVerb | "reconcile", allow?: boolean) {
     if (
@@ -188,6 +207,8 @@ function TrialConversation({
       (verb === "send" && !sizeOK) ||
       (verb !== "reconcile" && !view?.target) ||
       ((verb === "reply" || verb === "send") && held) ||
+      ((verb === "resume" || verb === "replace-supervisor") &&
+        recoveryBlocked) ||
       (verb === "stop" && stopBlocked) ||
       (verb === "end" && endBlocked) ||
       (verb === "reconcile" && !resolution)
@@ -241,10 +262,12 @@ function TrialConversation({
       ))}
       {operation && (
         <p role="status" data-testid="taskfleet-pi-action-state">
-          {t.outcome[operation.state]}
+          {operation.state === "settled" && operation.settlement
+            ? t.settlement[operation.settlement]
+            : t.outcome[operation.state]}
         </p>
       )}
-      {held && (
+      {resolution && (
         <ControlButton
           size="row"
           data-testid="taskfleet-pi-reconcile"
@@ -298,7 +321,17 @@ function TrialConversation({
           {t.stop}
         </ControlButton>
       )}
-      {view?.target && (
+      {recovery && view?.target && (
+        <ControlButton
+          size="row"
+          data-testid="taskfleet-pi-recover"
+          onPress={() => void act(recovery)}
+          isDisabled={pending || recoveryBlocked}
+        >
+          {recovery === "resume" ? t.resume : t.reconnect}
+        </ControlButton>
+      )}
+      {view?.target && view.can_end && (
         <ControlButton
           size="row"
           data-testid="taskfleet-pi-end"

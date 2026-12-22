@@ -839,6 +839,18 @@ check fresh and newly bound homes through the built guard and upgrade owner,
 including refusal to manage late legacy work without a retained writer. These
 fixtures do not start production host units or switch host selectors.
 
+`taskfleet-owner-native.spec.ts` is an opt-in disposable browser test, not a
+normal test-host dependency. Give `OH_NATIVE_TRIAL_PI` the independently
+verified absolute standalone Pi path and `OH_NATIVE_TRIAL_TASKFLEET` the
+absolute managed guard path. Provision the installer policy for
+`pi-owner-trial` and `fixture/loopback` inside a private mount namespace or a
+throwaway installation. Its root-owned Pi runtime selector must name the
+rebuilt core's managed Taskfleet guard; the underlying binaries must also be
+visible to the disposable user's systemd manager. Never write a live host's
+selector or policy to run this test. The browser test supplies its own
+synthetic profile, accounts and loopback model. Its two web users share one
+fixture UID, so this is not a foreign-UID isolation test.
+
 `go test ./internal/host -run 'TestReleaseClosure'` covers file/component/licence
 membership, digests/modes and npm/deb lock disagreement. Existing Release tests
 cover the digest pin, target approval, hostile archives and private staging cleanup;

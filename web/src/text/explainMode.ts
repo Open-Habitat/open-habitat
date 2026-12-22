@@ -157,6 +157,11 @@ const fi = {
       lead: "Yrittää avata saman kokeilukeskustelun luomatta toista.",
       know: "Jos Pi ei vielä vastaa, viestin lähettäminen pysyy poissa käytöstä.",
     },
+    TP08: {
+      name: "Jatka keskustelua tai palauta yhteys Pi:hin",
+      lead: "Herättää lepotilassa olevan Pi:n tai palauttaa yhteyden jo käynnissä olevaan Pi:hin.",
+      know: "Sama keskustelu jatkuu. Aiemman viestin lähetys ei toistu.",
+    },
     SA01: {
       name: "Palveluavaimet",
       lead: "Anna agenteille pääsy yhteisiin palveluihin näyttämättä niille avaimia.",
@@ -3196,6 +3201,11 @@ export const explainModeText = catalog(
         name: "Try opening the same conversation again",
         lead: "Tries to open the same trial conversation without starting another one.",
         know: "Sending stays unavailable if Pi isn't ready.",
+      },
+      TP08: {
+        name: "Resume conversation or reconnect to Pi",
+        lead: "Wakes a resting Pi or reconnects to a Pi that's still running.",
+        know: "You stay in the same conversation. No previous message is sent again.",
       },
       SA01: {
         name: "Site API keys",

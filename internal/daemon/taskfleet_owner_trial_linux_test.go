@@ -67,7 +67,7 @@ func TestTaskfleetOwnerTrial(t *testing.T) {
 		write(name, b)
 	}
 	write("guard", []byte(`#!/usr/bin/python3
-import json, os, pathlib, sys
+import datetime, json, os, pathlib, sys
 home = pathlib.Path(os.environ['HOME'])
 assert sys.argv[1] == 'run' and sys.argv[-1] == '--json'
 verb = sys.argv[2]
@@ -75,20 +75,25 @@ args = sys.argv[3:-1]
 with (home/'called').open('a') as log: print(verb, file=log)
 if verb == 'create':
     record = json.loads((home/'.config/open-habitat/taskfleet-owner-routes/tfpi_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json').read_text())
-    assert args[:2] == ['--kind=conversation', '--interactive'] and len(args) == 6
+    assert args[:2] == ['--kind=conversation', '--interactive'] and len(args) == 7
     create = record['create']
     assert args[2] == '--profile=' + create['launch']['profile']
     assert args[3] == '--title=' + create['title']
     assert args[4] == '--idempotency-key=' + create['key']
     assert json.loads(args[5].split('=', 1)[1]) == create['launch']
-    assert os.getcwd() == record['checkout']['path']
+    checkout = record['checkout']
+    start = datetime.datetime.fromtimestamp(checkout['birth_seconds'], datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
+    fraction = ('.%09d' % checkout['birth_nanos']).rstrip('0').rstrip('.')
+    assert json.loads(args[6].split('=', 1)[1]) == {'cwd': checkout['path'], 'dev': checkout['device'], 'ino': checkout['inode'], 'created': start + fraction + 'Z'}
+    assert os.getcwd() == checkout['path']
     prev = home/'same-create'
     current = json.dumps(args)
     if not prev.exists():
         prev.write_text(current)
-        print('{"schema_version":1,"error":{"code":"conversation_reserved","message":"private"}}', file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2) # Publication acknowledgement lost.
     assert prev.read_text() == current
+    print(json.dumps({'schema_version':1,'error':{'code':'conversation_reserved','message':'private', 'details':{'phase':'reserved','run_id':json.loads((home/'create.json').read_text())['data']['run_id']}}}), file=sys.stderr)
+    sys.exit(1)
 if verb == 'message':
     assert len(args) == 5 and '--origin=person' in args
     body = pathlib.Path(next(a.split('=', 1)[1] for a in args if a.startswith('--body-file=')))
@@ -99,9 +104,19 @@ if verb == 'reply':
     verb = 'reply-receipt'
 if verb in ['interrupt','cancel']:
     prior = home/(verb+'-argv')
-    current = json.dumps(args)
-    if prior.exists(): assert prior.read_text() == current
-    else: prior.write_text(current)
+    assert not prior.exists(), 'reconciliation replayed a write'
+    prior.write_text(json.dumps(args))
+if verb == 'reattach':
+    assert len(args) == 3 and args[1].startswith('--target=') and args[2].startswith('--idempotency-key=')
+if verb == 'conversation-operation':
+    route = json.loads((home/'.config/open-habitat/taskfleet-owner-routes/tfpi_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json').read_text())
+    flags = dict(s.split('=', 1) for s in args[2:])
+    key = flags['--idempotency-key']
+    op = next(route[name] for name in ['operation', 'displaced_input', 'displaced_send', 'displaced_stop', 'displaced_recovery'] if name in route and route[name]['key'] == key)
+    assert op['verb'] == args[1] and json.loads(flags['--target']) == op['target'] and route['run_id'] == args[0]
+    assert flags.get('--dialog-id') == op.get('dialog')
+    assert not op.get('payload')
+    verb = 'lookup-' + key
 sys.stdout.write((home/(verb+'.json')).read_text())
 `))
 	if err := os.Chmod(binary, 0700); err != nil {
@@ -116,7 +131,11 @@ sys.stdout.write((home/(verb+'.json')).read_text())
 		}
 		r.Header.Set("X-Agent-Host-Owner-Trial", "1")
 		w := httptest.NewRecorder()
-		c.taskfleetOwnerRequest(w, r, func() bool { return contract }, policy, guard)
+		installer := policy
+		if !contract {
+			installer = func() (taskfleetOwnerPolicy, error) { return taskfleetOwnerPolicy{}, errTaskfleetOwnerUnavailable }
+		}
+		c.taskfleetOwnerRequest(w, r, installer, guard)
 		return w
 	}
 	expect := func(w *httptest.ResponseRecorder, status int, contains string) {
@@ -145,22 +164,45 @@ sys.stdout.write((home/(verb+'.json')).read_text())
 	}
 	pi, relative := "pi", ".pi/agent"
 	uid32 := uint32(uid)
-	fixture("capabilities.json", taskfleetCapabilities{
+	preview := taskfleetCapabilities{
 		Schema: 1, Profile: p.Profile, Harness: &pi, NativeSignIn: "present", Interactive: true, ConversationPolicy: "manual_only", ExpectedLaunchSupported: true, ExpectedLaunch: tuple,
 		Probe: &taskfleetSignInProbe{Qualification: "qualified", Store: &taskfleetNativeStore{Kind: "pi_agent_dir", UID: &uid32, RelativePath: &relative,
 			ID: "fs-v1:" + strconv.FormatUint(uint64(st.Dev), 10) + ":" + strconv.FormatUint(st.Ino, 10)}},
-	})
+	}
+	fixture("capabilities.json", preview)
+	expect(call("GET", "", "", true, true), 200, `"pi":"unavailable"`)
+	expect(call("POST", "", create, true, true), 404, "resource_not_found")
+	v2 := 2
+	preview.ConversationVersion = &v2
+	fixture("capabilities.json", preview)
 	expect(call("GET", "", "", true, true), 200, `"pi":"available"`)
-	fixture("create.json", map[string]any{"run_id": trialRun, "dir": "/unused", "kind": "conversation", "lifecycle": "interactive", "transport": "structured", "node_id": "n-0001", "phase": "published", "idempotent_replay": true})
-	expect(call("POST", "", create, true, true), 503, "taskfleet_owner_unavailable")
+	fixtureProvider := p.Provider
+	p.Provider = "openai-codex"
+	signIn := preview
+	signIn.NativeSignIn = "required"
+	signIn.ExpectedLaunch = p.taskfleetOwnerLaunchTuple(home)
+	c.status = func(context.Context) string { return "missing" }
+	fixture("capabilities.json", signIn)
+	expect(call("GET", "", "", true, true), 200, `"pi":"chatgpt_sign_in_required"`)
+	otherStore := *signIn.Probe.Store
+	otherStore.ID = "fs-v1:1:2"
+	signIn.Probe = &taskfleetSignInProbe{Qualification: "qualified", Store: &otherStore}
+	fixture("capabilities.json", signIn)
+	expect(call("GET", "", "", true, true), 200, `"pi":"unavailable"`)
+	p.Provider = fixtureProvider
+	fixture("capabilities.json", preview)
+	fixture("create.json", map[string]any{"run_id": trialRun, "dir": "/unused", "kind": "conversation", "lifecycle": "interactive", "transport": "structured", "node_id": "n-0001", "phase": "published", "idempotent_replay": true, "conversation_contract_version": 2, "startup": taskfleetOwnerStartup{Phase: "published"}})
+	expect(call("POST", "", create, true, true), 404, "resource_not_found")
 	expect(call("GET", "/"+trialRoute+"/open", "", true, true), 200, `"retry_create":true`)
-	scope := taskfleetOwnerScope{controller: c, current: func(context.Context) bool { return true }}
+	scope := taskfleetOwnerScope{controller: c, current: func(context.Context) bool { return true }, policy: policy}
+	var binding taskfleetOwnerNativeCheckout
 	if err := scope.start(t.Context(), trialRoute, workspace, p, cli); err != nil {
 		t.Fatal(err)
 	}
 	if err := scope.withRoute(t.Context(), trialRoute, false, func(d *os.File, r *taskfleetOwnerRoute) error {
-		if r.Run != trialRun || r.Create.Key == "" {
-			t.Fatalf("binding not retained: %+v", r)
+		binding = r.Checkout.native()
+		if r.Run != "" || r.Reserved != trialRun || !r.CreateBlocked || r.Create.Key == "" {
+			t.Fatalf("reservation not retained: %+v", r)
 		}
 		if _, err := readTaskfleetOwnerRoute(d, r.ID, "different-subject", r.UID); err == nil {
 			t.Fatal("different subject opened route")
@@ -174,10 +216,24 @@ sys.stdout.write((home/(verb+'.json')).read_text())
 	target.Epoch.Home, target.Epoch.Run, target.Epoch.Node, target.Epoch.Generation = hex.EncodeToString(h[:]), trialRun, "n-0001", trialEpoch
 	const dialogID = "dddddddd-2222-4222-8222-dddddddddddd"
 	deadline := time.Now().Add(2 * time.Minute)
+	supervisor := "alive"
 	putView := func(phase, status string, ready *bool, revision uint64) {
 		t.Helper()
 		target.Revision = revision
-		caps := taskfleetOwnerRunCapabilities{Schema: 1, Profile: p.Profile, SignIn: "present", Policy: "permitted", Launch: tuple, Target: target, State: taskfleetOwnerState{Phase: phase}, Ready: ready}
+		falseValue := false
+		if ready == nil {
+			ready = &falseValue
+		}
+		startup := &taskfleetOwnerStartup{Phase: "active"}
+		recovery := &taskfleetOwnerRecovery{Kind: "same_live_invocation"}
+		if *ready {
+			startup.Phase = "ready"
+		}
+		if phase == "ended" {
+			reason := "conversation_ended"
+			startup.Phase, startup.Reason, recovery.Kind = "retired", &reason, "retired"
+		}
+		caps := taskfleetOwnerRunCapabilities{Schema: 1, Profile: p.Profile, SignIn: "present", Policy: "permitted", Launch: tuple, Target: target, State: taskfleetOwnerState{Phase: phase}, Ready: ready, Version: &v2, Startup: startup, Recovery: recovery}
 		if phase == "busy" {
 			caps.Features.Questions = true
 			caps.State.Instruction = trialAction
@@ -193,14 +249,29 @@ sys.stdout.write((home/(verb+'.json')).read_text())
 			caps.LastOutcome = &outcome
 		}
 		fixture("show.json", map[string]any{"run_id": trialRun, "kind": "conversation", "harness": "pi", "lifecycle": "interactive", "transport": "structured", "status": status,
-			"transport_lost": false, "reconnect_unverified": false, "supervisor": map[string]any{"state": "alive"}, "capabilities": caps})
+			"transport_lost": false, "reconnect_unverified": false, "supervisor": map[string]any{"state": supervisor}, "capabilities": caps})
 		fixture("conversation.json", map[string]any{"schema_version": 1, "run_id": trialRun, "role": "interactive", "status": status,
 			"history": "available", "session_id": trialSession, "cursor": map[string]any{"seq": revision, "attempt": 0, "generation": trialEpoch},
+			"conversation_contract_version": 2, "checkout": binding, "conversation": taskfleetOwnerWindowProof{&target, ready, startup, recovery},
 			"entries": []any{map[string]any{"id": "example", "role": "assistant", "content": []any{map[string]string{"kind": "text", "text": "Synthetic reply"}}}}})
 	}
-	putView("idle", "running", nil, 12)
 	read := func() *httptest.ResponseRecorder { return call("GET", "/"+trialRoute+"/open", "", true, true) }
 	expect(read(), 200, `"state":"unavailable"`)
+	if strings.Contains(read().Body.String(), `"retry_create"`) {
+		t.Fatal("an unpublished reservation offered another create")
+	}
+	// The operator publishes the exact original run. No browser write is
+	// involved in opening it again, and idle alone is still insufficient.
+	putView("idle", "running", nil, 12)
+	expect(read(), 200, `"state":"unavailable"`)
+	if err := scope.withRoute(t.Context(), trialRoute, false, func(_ *os.File, r *taskfleetOwnerRoute) error {
+		if r.Run != trialRun || r.Reserved != "" {
+			t.Fatalf("operator publication was not retained: %+v", r)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	staleToken := target.token()
 	ctx, cancel := context.WithTimeout(t.Context(), 250*time.Millisecond)
 	defer cancel()
@@ -228,11 +299,16 @@ sys.stdout.write((home/(verb+'.json')).read_text())
 	}
 	expect(writeAction("send", trialAction, staleToken, `,"text":"/literal input"`), 409, "taskfleet_owner_conflict")
 	expect(writeAction("send", trialAction, target.token(), `,"text":"/literal input"`), 200, `"state":"acknowledged"`)
+	lookup := func(key string, fields map[string]any) {
+		fields["run_id"], fields["conversation_contract_version"] = trialRun, 2
+		fixture("lookup-"+key+".json", fields)
+	}
+	lookup(trialAction, map[string]any{"admission": "accepted", "request_id": trialSession, "settlement": "acknowledged"})
 	expect(call("POST", "/"+trialRoute+"/reconcile", `{"id":"`+trialAction+`"}`, true, true), 200, `"state":"acknowledged"`)
 	putView("busy", "running", nil, 14)
 	expect(writeAction("send", "dddddddd-1111-4111-8111-dddddddddddd", target.token(), `,"text":"/literal input"`), 409, "taskfleet_owner_conflict")
 	fixture("dialog.json", map[string]any{"id": dialogID, "node_id": "n-0001", "attempt": 0, "generation": trialEpoch,
-		"deadline": deadline, "answer": map[string]string{"kind": "confirm"}, "target": target,
+		"deadline": deadline, "answer": map[string]string{"kind": "confirm"}, "target": target, "grant_allowed": true,
 		"detail": map[string]string{"title": `oh-permission:{"action":"Use the synthetic tool","consequence":"Writes a fixture marker","call":{"area":"fixture","tool":"write","arguments":""}}`, "message": "Fixture question"}})
 	fixture("reply-receipt.json", map[string]any{"run_id": trialRun, "node": "n-0001", "attempt": 0, "generation": trialEpoch,
 		"request_id": trialSession, "message_id": trialSession, "target": map[string]any{"kind": "conversation_reply", "revision": 14, "dialog": dialogID},
@@ -251,6 +327,8 @@ sys.stdout.write((home/(verb+'.json')).read_text())
 	// A lost Send response is not a new dispatch opportunity. A human
 	// can still request explicit containment on the fresh native target.
 	putView("idle", "running", &yes, 15)
+	lookup(trialAction, map[string]any{"admission": "accepted", "request_id": trialSession, "settlement": "completed"})
+	expect(read(), 200, `"displaced_send":{"id":"`+trialAction+`","verb":"send","state":"settled"`)
 	if err := os.Remove(filepath.Join(home, "receipt.json")); err != nil {
 		t.Fatal(err)
 	}
@@ -260,16 +338,50 @@ sys.stdout.write((home/(verb+'.json')).read_text())
 	stop := "eeeeeeee-1111-4111-8111-eeeeeeeeeeee"
 	fixture("interrupt.json", map[string]any{"run_id": trialRun, "phase": "stopping", "receipt_seq": 17})
 	expect(writeAction("stop", stop, target.token(), ""), 200, `"state":"acknowledged"`)
+	lookup(stop, map[string]any{"admission": "accepted", "receipt_seq": 17})
 	expect(call("POST", "/"+trialRoute+"/reconcile", `{"id":"`+stop+`"}`, true, true), 200, `"state":"acknowledged"`)
-	putView("idle", "running", &yes, 18)
+	supervisor = "dead"
+	putView("stopping", "running", nil, 17)
+	expect(read(), 200, `"state":"supervisor_replacement_required"`)
+	replace := "abacabad-1111-4111-8111-abacabadabad"
+	fixture("reattach.json", map[string]any{"conversation_contract_version": 2, "run_id": trialRun, "admission": "accepted", "receipt_seq": 18, "settlement": "same_invocation_verified"})
+	expect(writeAction("replace-supervisor", replace, target.token(), ""), 200, `"state":"settled"`)
+	supervisor = "alive"
+	putView("idle", "running", &yes, 19)
+	expect(read(), 200, `"displaced_stop":{"id":"`+stop+`"`)
+	lookup(unknown, map[string]any{"admission": "accepted", "request_id": trialSession, "settlement": "interrupted"})
 	expect(read(), 200, `"displaced_input":{"id":"`+unknown+`"`)
+	expect(call("POST", "/"+trialRoute+"/reconcile", `{"id":"`+unknown+`"}`, true, true), 200, `"state":"settled"`)
+	lookup(stop, map[string]any{"admission": "accepted", "receipt_seq": 17, "settlement": "interrupted"})
 	expect(call("POST", "/"+trialRoute+"/reconcile", `{"id":"`+stop+`"}`, true, true), 200, `"state":"settled"`)
+	// If another supervisor boot cannot be confirmed, that operation must
+	// not prevent the owner from containing the original invocation.
+	if err := scope.withRoute(t.Context(), trialRoute, false, func(d *os.File, r *taskfleetOwnerRoute) error {
+		r.Operation.State, r.Operation.Settlement = "operator_required", ""
+		return saveTaskfleetOwnerRoute(d, *r, false)
+	}); err != nil {
+		t.Fatal(err)
+	}
 	end := "ffffffff-1111-4111-8111-ffffffffffff"
-	fixture("cancel.json", map[string]any{"run_id": trialRun, "phase": "ending", "receipt_seq": 19})
+	fixture("cancel.json", map[string]any{"run_id": trialRun, "phase": "ending", "receipt_seq": 20})
 	expect(writeAction("end", end, target.token(), ""), 200, `"state":"acknowledged"`)
-	putView("ended", "cancelled", nil, 20)
+	supervisor = "dead"
+	putView("ending", "running", nil, 20)
+	expect(read(), 200, `"verb":"end","state":"operator_required"`)
+	expect(read(), 200, `"displaced_recovery":{"id":"`+replace+`"`)
+	putView("ended", "cancelled", nil, 21)
+	lookup(end, map[string]any{"admission": "accepted", "receipt_seq": 20, "settlement": "ended"})
 	expect(call("POST", "/"+trialRoute+"/reconcile", `{"id":"`+end+`"}`, true, true), 200, `"state":"settled"`)
 	expect(read(), 200, "Synthetic reply")
+	calls := 0
+	withdrawing := scope
+	withdrawing.current = func(context.Context) bool {
+		calls++
+		return calls < 4 // Revoke on the final delivery fence for this settled operation.
+	}
+	if delivered, err := withdrawing.reconcile(t.Context(), trialRoute, end, cli); err == nil || delivered != "" {
+		t.Fatalf("delivered operation state across withdrawal: %q, %v", delivered, err)
+	}
 	legacy := c.FixtureSnapshot()
 	req := httptest.NewRequest("GET", "http://unix/api/v1/snapshot", nil)
 	req.Header.Set("Fixture-Owner", "yes")

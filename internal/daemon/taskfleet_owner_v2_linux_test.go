@@ -54,6 +54,7 @@ func TestTaskfleetOwnerV2Exchange(t *testing.T) {
 		"null version":     strings.Replace(frame("ready_window"), `"conversation_contract_version": 2`, `"conversation_contract_version": null`, 1),
 		"unknown version":  strings.Replace(frame("ready_window"), `"conversation_contract_version": 2`, `"conversation_contract_version": 3`, 1),
 		"unknown recovery": strings.Replace(frame("ready_window"), `"same_live_invocation"`, `"unknown_recovery"`, 1),
+		"missing attempt":  strings.Replace(frame("ready_window"), `"node_id": "n-0001",`+"\n            \"attempt\": 0,", `"node_id": "n-0001",`, 1),
 	} {
 		if _, err := decodeTaskfleetOwnerWindow([]byte(body), route, home); err == nil {
 			t.Errorf("accepted %s", name)

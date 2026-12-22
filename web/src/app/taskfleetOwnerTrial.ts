@@ -22,16 +22,21 @@ export type TrialView = {
     | "stopping"
     | "ending"
     | "ended"
+    | "invocation_dead"
     | "invocation_uncertain"
     | "supervisor_replacement_required"
     | "parked_resume_available";
   target?: string;
   retry_create?: boolean;
+  can_end?: boolean;
   history: "unavailable" | "available" | "truncated" | "gap";
   messages: Array<{ key: string; role: "user" | "assistant"; text: string }>;
   approval?: { id: string; permission: Permission };
   operation?: TrialOperation;
   displaced_input?: TrialOperation;
+  displaced_send?: TrialOperation;
+  displaced_stop?: TrialOperation;
+  displaced_recovery?: TrialOperation;
 };
 export type TrialOperationState =
   | "unknown"
@@ -39,12 +44,42 @@ export type TrialOperationState =
   | "acknowledged"
   | "written_unconfirmed"
   | "refused"
-  | "settled";
-export type TrialVerb = "send" | "reply" | "stop" | "end";
+  | "settled"
+  | "not_admitted"
+  | "retired"
+  | "uncertain"
+  | "operator_required";
+export type TrialVerb =
+  | "send"
+  | "reply"
+  | "stop"
+  | "end"
+  | "resume"
+  | "replace-supervisor";
 export type TrialOperation = {
   id: string;
   verb: TrialVerb;
   state: TrialOperationState;
+  admission?:
+    | "not_admitted"
+    | "pending"
+    | "accepted"
+    | "refused"
+    | "uncertain"
+    | "retired";
+  settlement?:
+    | "acknowledged"
+    | "completed"
+    | "failed"
+    | "interrupted"
+    | "rejected"
+    | "settled"
+    | "ended"
+    | "sent_without_ack"
+    | "withdrawn_before_dispatch"
+    | "same_invocation_verified"
+    | "parking_supervisor_verified"
+    | "bound_session_verified";
 };
 const schemas = new LazyAjv().addSchema(contract);
 const statusSchema = schemas.getSchema<{ harnesses: TrialStatus }>(
@@ -96,7 +131,7 @@ async function readView(res: Response, id: string, workspace: string) {
 
 export async function trialOperate(
   route: string,
-  verb: "send" | "reply" | "stop" | "end" | "reconcile",
+  verb: TrialVerb | "reconcile",
   body: object,
   csrf: string,
 ): Promise<TrialOperationState> {

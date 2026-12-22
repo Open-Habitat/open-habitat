@@ -50,11 +50,7 @@ func (s *taskfleetOwnerWindow) readable() bool {
 }
 
 func (s *taskfleetOwnerWindow) boundTo(t taskfleetOwnerTarget) bool {
-	if taskfleetOwnerV2(s.Version) {
-		return s.Proof != nil && s.Proof.Target != nil && *s.Proof.Target == t
-	}
-	return s.Run == t.Epoch.Run && s.Cursor.Attempt != nil && *s.Cursor.Attempt == t.Epoch.Attempt &&
-		s.Cursor.Generation == t.Epoch.Generation && s.Cursor.Seq >= t.Revision
+	return s.Proof != nil && s.Proof.Target != nil && *s.Proof.Target == t
 }
 
 func (c taskfleetOwnerCLI) snapshot(ctx context.Context, r taskfleetOwnerRoute) (*taskfleetOwnerWindow, error) {
@@ -71,8 +67,7 @@ func (c taskfleetOwnerCLI) snapshot(ctx context.Context, r taskfleetOwnerRoute) 
 func decodeTaskfleetOwnerWindow(b []byte, r taskfleetOwnerRoute, home string) (*taskfleetOwnerWindow, error) {
 	var s taskfleetOwnerWindow
 	if decodeTaskfleetOwnerData(b, &s, true) != nil || s.Schema != 1 || s.Run != r.Run || s.Role != "interactive" || s.Entries == nil || len(s.Entries) > 96 ||
-		(s.Version != nil && (!taskfleetOwnerV2(s.Version) || !s.Checkout.matches(r.Checkout) || !s.Proof.valid(r.Run, home))) ||
-		(s.Version == nil && (s.Checkout != nil || s.Proof != nil)) {
+		!taskfleetOwnerV2(s.Version) || !s.Checkout.matches(r.Checkout) || !s.Proof.valid(r.Run, home) {
 		return nil, errTaskfleetOwnerUnavailable
 	}
 	switch s.History {
@@ -119,23 +114,36 @@ func (s *taskfleetOwnerWindow) messages(routeID string) []taskfleetOwnerMessage 
 }
 
 type taskfleetOwnerView struct {
-	Schema         int                          `json:"schema_version"`
-	ID             string                       `json:"id"`
-	Workspace      string                       `json:"workspace_id"`
-	RetryCreate    bool                         `json:"retry_create,omitempty"`
-	State          string                       `json:"state"`
-	Target         string                       `json:"target,omitempty"`
-	History        string                       `json:"history"`
-	Messages       []taskfleetOwnerMessage      `json:"messages"`
-	Approval       *taskfleetOwnerApproval      `json:"approval,omitempty"`
-	Operation      *taskfleetOwnerOperationView `json:"operation,omitempty"`
-	DisplacedInput *taskfleetOwnerOperationView `json:"displaced_input,omitempty"`
+	Schema            int                          `json:"schema_version"`
+	ID                string                       `json:"id"`
+	Workspace         string                       `json:"workspace_id"`
+	RetryCreate       bool                         `json:"retry_create,omitempty"`
+	State             string                       `json:"state"`
+	Target            string                       `json:"target,omitempty"`
+	CanEnd            bool                         `json:"can_end,omitempty"`
+	History           string                       `json:"history"`
+	Messages          []taskfleetOwnerMessage      `json:"messages"`
+	Approval          *taskfleetOwnerApproval      `json:"approval,omitempty"`
+	Operation         *taskfleetOwnerOperationView `json:"operation,omitempty"`
+	DisplacedInput    *taskfleetOwnerOperationView `json:"displaced_input,omitempty"`
+	DisplacedSend     *taskfleetOwnerOperationView `json:"displaced_send,omitempty"`
+	DisplacedStop     *taskfleetOwnerOperationView `json:"displaced_stop,omitempty"`
+	DisplacedRecovery *taskfleetOwnerOperationView `json:"displaced_recovery,omitempty"`
 }
 
 type taskfleetOwnerOperationView struct {
-	ID    string `json:"id"`
-	Verb  string `json:"verb"`
-	State string `json:"state"`
+	ID         string `json:"id"`
+	Verb       string `json:"verb"`
+	State      string `json:"state"`
+	Admission  string `json:"admission,omitempty"`
+	Settlement string `json:"settlement,omitempty"`
+}
+
+func (o *taskfleetOwnerOperation) browserView() *taskfleetOwnerOperationView {
+	if o == nil {
+		return nil
+	}
+	return &taskfleetOwnerOperationView{ID: o.Key, Verb: o.Verb, State: o.State, Admission: o.Admission, Settlement: o.Settlement}
 }
 
 // A fresh window replaces the earlier one. Private history is read only after
@@ -147,28 +155,47 @@ func (s taskfleetOwnerScope) window(ctx context.Context, id string, cli taskflee
 			return errTaskfleetOwnerUnavailable
 		}
 		model.Workspace = r.Workspace
-		if r.Run == "" {
-			model.RetryCreate = s.launchPermitted(*r)
-			return s.recheck(ctx, *r)
-		}
-		for _, op := range []*taskfleetOwnerOperation{r.Operation, r.DisplacedInput} {
-			// Poll a known request, not the original write. A pending
-			// write with no receipt UUID is not safe to resubmit.
-			if op.isInput() && op.State == "pending" && op.Receipt != "" {
-				if s.recheck(ctx, *r) != nil {
+		if r.Run == "" && r.Reserved != "" && s.launchPermitted(*r) {
+			// Only an operator may publish a stranded reservation. Reopen
+			// the exact ID returned by the guarded refusal, without create.
+			candidate := *r
+			candidate.Run, candidate.Reserved = r.Reserved, ""
+			if s.recheck(ctx, candidate) != nil {
+				return errTaskfleetOwnerUnavailable
+			}
+			if run, err := cli.show(ctx, candidate); err == nil {
+				if s.recheck(ctx, candidate) != nil {
 					return errTaskfleetOwnerUnavailable
 				}
-				if cli.runOperation(ctx, d, *r, op, true) == nil && saveTaskfleetOwnerRoute(d, *r, false) != nil {
-					return errTaskfleetOwnerUnavailable
+				if win, err := cli.snapshot(ctx, candidate); err == nil && win.boundTo(run.Caps.Target) && win.Status == run.Status {
+					if s.recheck(ctx, candidate) != nil || saveTaskfleetOwnerRoute(d, candidate, false) != nil {
+						return errTaskfleetOwnerUnavailable
+					}
+					*r = candidate
 				}
 			}
 		}
-		if op := r.Operation; op != nil {
-			model.Operation = &taskfleetOwnerOperationView{ID: op.Key, Verb: op.Verb, State: op.State}
+		if r.Run == "" {
+			model.RetryCreate = !r.CreateBlocked && s.launchPermitted(*r)
+			return s.recheck(ctx, *r)
 		}
-		if op := r.DisplacedInput; op != nil && op.holdsInput() {
-			model.DisplacedInput = &taskfleetOwnerOperationView{ID: op.Key, Verb: op.Verb, State: op.State}
+		for _, op := range r.operations() {
+			if op != r.Operation && r.Operation != nil && r.Operation.Verb == "end" && r.Operation.State == "settled" {
+				// End can displace an operation with no separate settlement.
+				// Keep its evidence without polling it forever or marking it settled.
+				break
+			}
+			if op.shouldLookup() {
+				// A failed read does not prove a write failed. Keep its original
+				// operation and let the next poll reconcile the exact key.
+				_ = s.refreshOperation(ctx, d, r, op, cli)
+			}
 		}
+		model.Operation = r.Operation.browserView()
+		model.DisplacedInput = r.DisplacedInput.browserView()
+		model.DisplacedSend = r.DisplacedSend.browserView()
+		model.DisplacedStop = r.DisplacedStop.browserView()
+		model.DisplacedRecovery = r.DisplacedRecovery.browserView()
 		if s.recheck(ctx, *r) != nil {
 			return errTaskfleetOwnerUnavailable
 		}
@@ -181,20 +208,42 @@ func (s taskfleetOwnerScope) window(ctx context.Context, id string, cli taskflee
 			return err
 		}
 		window, err := cli.snapshot(ctx, *r)
-		if err == nil && window.readable() && window.boundTo(view.Caps.Target) && view.Status == window.Status {
+		if err != nil || !window.boundTo(view.Caps.Target) || view.Status != window.Status {
+			return s.recheck(ctx, *r)
+		}
+		if window.readable() {
 			model.History, model.Messages = window.History, window.messages(r.ID)
 		}
 		model.State = view.projection()
-		if (model.State == "ready" || model.State == "busy") && model.History == "unavailable" {
-			model.State = "unavailable"
+		if model.State == "ending" && (view.Supervisor.State == "dead" || view.Supervisor.State == "not-recorded") &&
+			model.Operation != nil && model.Operation.Verb == "end" && model.Operation.State == "acknowledged" {
+			// Native End can fence the invocation without a supervisor. It
+			// cannot report terminal settlement until supervision returns.
+			model.Operation.State = "operator_required"
 		}
-		if model.State != "ended" && model.State != "ending" {
+		// Containment does not require launch permission or readable history.
+		// It still requires the exact private target, checkout and visibility.
+		model.CanEnd = view.Caps.State.Phase != "ended" && view.Caps.State.Phase != "ending"
+		if model.CanEnd {
 			model.Target = view.Caps.Target.token()
 		}
-		pendingDialogAction := r.Operation != nil && r.Operation.State != "refused" && r.Operation.State != "settled" &&
-			(r.Operation.Verb == "stop" || r.Operation.Verb == "end" ||
-				(r.Operation.Verb == "reply" && r.Operation.Target == view.Caps.Target))
-		if model.State == "busy" && !pendingDialogAction {
+		if model.State == "ready" && !*window.Proof.Ready ||
+			model.State == "busy" && window.Proof.Startup.Phase != "active" ||
+			model.State == "parked_resume_available" && window.Proof.Recovery.Kind != "parked_resume" ||
+			model.State == "supervisor_replacement_required" && window.Proof.Recovery.Kind != view.Caps.Recovery.Kind {
+			model.State = "unavailable"
+		}
+		switch model.State {
+		case "ready", "busy", "parked_resume_available", "supervisor_replacement_required", "stopping":
+			if window.readable() && s.launchPermitted(*r) {
+				model.Target = view.Caps.Target.token()
+			} else {
+				model.State = "unavailable"
+			}
+		}
+		pendingDialogAction := r.Operation.holdsInput() || r.DisplacedInput.holdsInput() ||
+			(r.Operation != nil && r.Operation.Verb == "reply" && r.Operation.Target == view.Caps.Target && r.Operation.State == "written_unconfirmed")
+		if model.State == "busy" && !pendingDialogAction && s.recheck(ctx, *r) == nil {
 			model.Approval, _ = s.approval(ctx, *r, view, cli)
 		}
 		return s.recheck(ctx, *r)
@@ -206,20 +255,25 @@ func (s *taskfleetOwnerRun) projection() string {
 	switch {
 	case s.Caps.State.Phase == "ended" && s.Status == "cancelled":
 		return "ended"
-	case s.Caps.State.Phase == "ending" || s.Caps.State.Phase == "stopping":
-		return s.Caps.State.Phase
-	case *s.Lost || len(s.Unresolved) != 0:
-		return "invocation_uncertain"
-	case s.Supervisor.State == "dead" || *s.Reconnect:
-		return "supervisor_replacement_required"
-	case s.Caps.Policy != "permitted" || s.Supervisor.State != "alive":
+	case s.Caps.State.Phase == "ending":
+		return "ending"
+	case s.Caps.Policy != "permitted":
 		return "unavailable"
-	case s.Caps.State.Phase == "parked":
+	case s.Caps.Recovery.Kind == "parked_resume" && s.Caps.State.Phase == "parked":
 		return "parked_resume_available"
+	case (s.Supervisor.State == "dead" || s.Supervisor.State == "not-recorded") &&
+		(s.Caps.Recovery.Kind == "same_live_invocation" || s.Caps.Recovery.Kind == "parking_reconcile"):
+		return "supervisor_replacement_required"
+	case s.Caps.State.Phase == "stopping":
+		return "stopping"
+	case s.Caps.Recovery.Kind == "invocation_dead":
+		return "invocation_dead"
 	case s.inputReady():
 		return "ready"
-	case s.Caps.State.Phase == "busy":
+	case s.Caps.State.Phase == "busy" && s.Caps.Startup.Phase == "active" && s.Supervisor.State == "alive":
 		return "busy"
+	case s.Caps.Recovery.Kind == "invocation_uncertain":
+		return "invocation_uncertain"
 	default:
 		return "unavailable"
 	}

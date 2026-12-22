@@ -48,12 +48,13 @@
       "type": "object", "additionalProperties": false, "required": ["id"],
       "properties": {"id": {"$ref": "#/$defs/operationId"}}
     },
+    "operationState": {"enum": ["unknown", "pending", "acknowledged", "written_unconfirmed", "refused", "settled", "not_admitted", "retired", "uncertain", "operator_required"]},
     "operation": {
       "description": "Acknowledgement is not turn or containment settlement. An unknown operation is never retried on a fresh target.",
       "type": "object", "additionalProperties": false, "required": ["schema_version", "state"],
       "properties": {
         "schema_version": {"const": 1},
-        "state": {"enum": ["unknown", "pending", "acknowledged", "written_unconfirmed", "refused", "settled"]}
+        "state": {"$ref": "#/$defs/operationState"}
       }
     },
     "view": {
@@ -62,9 +63,10 @@
         "schema_version": {"const": 1},
         "id": {"$ref": "#/$defs/trialId"},
         "workspace_id": {"type": "string", "minLength": 1, "maxLength": 100},
-        "state": {"enum": ["unavailable", "ready", "busy", "stopping", "ending", "ended", "invocation_uncertain", "supervisor_replacement_required", "parked_resume_available"]},
+        "state": {"enum": ["unavailable", "ready", "busy", "stopping", "ending", "ended", "invocation_dead", "invocation_uncertain", "supervisor_replacement_required", "parked_resume_available"]},
         "target": {"$ref": "#/$defs/opaqueRevision"},
         "retry_create": {"type": "boolean"},
+        "can_end": {"type": "boolean"},
         "history": {"enum": ["unavailable", "available", "truncated", "gap"]},
         "messages": {"type": "array", "maxItems": 96, "items": {
           "type": "object", "additionalProperties": false, "required": ["key", "role", "text"],
@@ -75,15 +77,20 @@
         }},
         "approval": {"$ref": "#/$defs/approval"},
         "operation": {"$ref": "#/$defs/currentOperation"},
-        "displaced_input": {"$ref": "#/$defs/currentOperation"}
+        "displaced_input": {"$ref": "#/$defs/currentOperation"},
+        "displaced_send": {"$ref": "#/$defs/currentOperation"},
+        "displaced_stop": {"$ref": "#/$defs/currentOperation"},
+        "displaced_recovery": {"$ref": "#/$defs/currentOperation"}
       }
     },
     "currentOperation": {
       "type": "object", "additionalProperties": false, "required": ["id", "verb", "state"],
       "properties": {
         "id": {"$ref": "#/$defs/operationId"},
-        "verb": {"enum": ["send", "reply", "stop", "end"]},
-        "state": {"enum": ["unknown", "pending", "acknowledged", "written_unconfirmed", "refused", "settled"]}
+        "verb": {"enum": ["send", "reply", "stop", "end", "resume", "replace-supervisor"]},
+        "state": {"$ref": "#/$defs/operationState"},
+        "admission": {"enum": ["not_admitted", "pending", "accepted", "refused", "uncertain", "retired"]},
+        "settlement": {"enum": ["acknowledged", "completed", "failed", "interrupted", "rejected", "settled", "ended", "sent_without_ack", "withdrawn_before_dispatch", "same_invocation_verified", "parking_supervisor_verified", "bound_session_verified"]}
       }
     },
     "approval": {

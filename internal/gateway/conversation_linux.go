@@ -89,7 +89,7 @@ func (a *Auth) conversation(w http.ResponseWriter, r *http.Request) {
 
 const taskfleetOwnerBase = conversationBase + "/taskfleet-pi"
 
-var taskfleetOwnerPath = regexp.MustCompile(`^/api/v1/conversations/taskfleet-pi(?:/(tfpi_[0-9a-f]{32})/(open|send|reply|stop|end|reconcile))?$`)
+var taskfleetOwnerPath = regexp.MustCompile(`^/api/v1/conversations/taskfleet-pi(?:/(tfpi_[0-9a-f]{32})/(open|send|reply|stop|end|resume|replace-supervisor|reconcile))?$`)
 
 func (a *Auth) taskfleetOwnerConversation(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.EscapedPath()

@@ -127,6 +127,46 @@ const fi = {
     page: "Asetussivu",
   },
   cards: {
+    TP01: {
+      name: "Oma Pi-kokeilu",
+      lead: "Näyttää keskustelun, jonka vain sinä voit avata.",
+      know: "Tähän keskusteluun ei voi kutsua muita. Löydät sen uudelleen samasta osoitteesta.",
+    },
+    TP02: {
+      name: "Aloita oma Pi-kokeilu",
+      lead: "Aloittaa erillisen Pi-keskustelun tässä työtilassa.",
+      know: "Voit lähettää viestin, kun Pi ilmoittaa odottavansa sitä.",
+    },
+    TP03: {
+      name: "Lähetä",
+      lead: "Antaa viestisi Pi:lle, kun se odottaa uutta viestiä.",
+      know: "Viestiä ei jätetä jonoon, jos Pi on varattu tai yhteys on poikki.",
+    },
+    TP04: {
+      name: "Pysäytä",
+      lead: "Pyytää Pi:tä keskeyttämään tämän vuoron.",
+      know: "Keskustelu jää auki. Pysäytys ei peru jo tehtyjä muutoksia.",
+    },
+    TP05: {
+      name: "Päätä keskustelu",
+      lead: "Päättää keskustelun ja estää uudet viestit.",
+      know: "Voit lukea aiemmat viestit niin kauan kuin työtila näkyy sinulle.",
+    },
+    TP06: {
+      name: "Tarkista toiminnon tila",
+      lead: "Tarkistaa, mitä viime pyynnöllesi tapahtui.",
+      know: "Tarkistus ei lähetä viestiä uudelleen eikä kohdistu uudempaan vuoroon.",
+    },
+    TP07: {
+      name: "Yritä avata sama keskustelu uudelleen",
+      lead: "Yrittää avata saman kokeilukeskustelun luomatta toista.",
+      know: "Jos Pi ei vielä vastaa, viestin lähettäminen pysyy poissa käytöstä.",
+    },
+    TP08: {
+      name: "Jatka keskustelua tai palauta yhteys Pi:hin",
+      lead: "Herättää lepotilassa olevan Pi:n tai palauttaa yhteyden jo käynnissä olevaan Pi:hin.",
+      know: "Sama keskustelu jatkuu. Aiemman viestin lähetys ei toistu.",
+    },
     SA01: {
       name: "Palveluavaimet",
       lead: "Anna agenteille pääsy yhteisiin palveluihin näyttämättä niille avaimia.",
@@ -3132,6 +3172,46 @@ export const explainModeText = catalog(
       page: "Settings page",
     },
     cards: {
+      TP01: {
+        name: "Private Pi trial",
+        lead: "Shows a conversation that only you can open.",
+        know: "You can't invite other people. Open the same address to come back.",
+      },
+      TP02: {
+        name: "Start a private Pi trial",
+        lead: "Starts a separate Pi conversation in this workspace.",
+        know: "You can send a message once Pi says it's waiting for one.",
+      },
+      TP03: {
+        name: "Send",
+        lead: "Gives Pi your message while it's waiting for one.",
+        know: "Your message isn't queued if Pi is busy or the connection is down.",
+      },
+      TP04: {
+        name: "Stop",
+        lead: "Asks Pi to stop its current turn.",
+        know: "The conversation stays open. Stopping doesn't undo changes already made.",
+      },
+      TP05: {
+        name: "End conversation",
+        lead: "Ends this conversation and prevents new messages.",
+        know: "You can still read past messages while the workspace is visible to you.",
+      },
+      TP06: {
+        name: "Check action status",
+        lead: "Checks what happened to your last request.",
+        know: "Checking doesn't resend a message or act on a newer turn.",
+      },
+      TP07: {
+        name: "Try opening the same conversation again",
+        lead: "Tries to open the same trial conversation without starting another one.",
+        know: "Sending stays unavailable if Pi isn't ready.",
+      },
+      TP08: {
+        name: "Resume conversation or reconnect to Pi",
+        lead: "Wakes a resting Pi or reconnects to a Pi that's still running.",
+        know: "You stay in the same conversation. No previous message is sent again.",
+      },
       SA01: {
         name: "Site API keys",
         lead: "Give agents access to shared services without showing them the keys.",
