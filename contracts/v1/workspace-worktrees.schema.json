@@ -15,11 +15,69 @@
     },
     {
       "$ref": "#/$defs/cleanResult"
+    },
+    {
+      "$ref": "#/$defs/ruleResult"
     }
   ],
   "$defs": {
+    "ruleId": { "type": "string", "pattern": "^wr_[A-Za-z0-9_-]{24}$" },
+    "ruleResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "state", "enabled", "automatic", "preview", "complete", "rows"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "state": { "const": "rule" },
+        "enabled": { "type": "boolean" },
+        "automatic": { "const": false },
+        "preview": { "type": "boolean" },
+        "complete": { "type": "boolean" },
+        "checked_at": { "type": "string", "format": "date-time" },
+        "rows": {
+          "type": "array", "maxItems": 600,
+          "items": { "$ref": "#/$defs/ruleRow" }
+        }
+      }
+    },
+    "ruleRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "workspace_id", "entry", "name", "outcome", "reason"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ruleId" },
+        "workspace_id": { "$ref": "common.schema.json#/$defs/workspaceId" },
+        "entry": { "$ref": "#/$defs/entryName" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "branch": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "outcome": { "enum": ["waiting", "kept", "already_gone", "needs_attention", "removed", "restored"] },
+        "reason": { "enum": ["taskfleet", "hidden", "missing", "locked", "check_incomplete", "changes", "ignored", "not_merged", "review_only", "workspace", "in_use", "nested", "git_state", "exception", "recheck", "not_listed", "removed", "restored"] },
+        "review_on": { "type": "string", "format": "date-time", "description": "Advisory only, never a removal deadline." },
+        "run_id": { "type": "string", "pattern": "^[0-9a-hjkmnp-tv-z]{26}$" },
+        "owner_conversation_id": { "$ref": "common.schema.json#/$defs/agentId" },
+        "observation_token": { "type": "string", "pattern": "^wt_[A-Za-z0-9_-]{24}$" },
+        "size_bytes": { "type": "integer", "minimum": 0, "description": "Estimated checkout size, not guaranteed quota savings." }
+      }
+    },
     "request": {
       "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action"],
+          "properties": {
+            "action": { "enum": ["worktree_rule_status", "worktree_rule_preview", "worktree_rule_enable", "worktree_rule_stop"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action", "entry"],
+          "properties": {
+            "action": { "enum": ["worktree_rule_keep", "worktree_rule_undo", "worktree_rule_restore"] },
+            "entry": { "$ref": "#/$defs/ruleId" }
+          }
+        },
         {
           "type": "object",
           "additionalProperties": false,

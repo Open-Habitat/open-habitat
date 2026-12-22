@@ -19,6 +19,7 @@ const features = [
   "site-text",
   "site-api-keys",
   "taskfleet-owner-pi",
+  "worktree-cleanup-rule",
 ];
 const retired = [
   "iprally-connect",

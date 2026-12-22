@@ -213,7 +213,7 @@ func worktreeListingToken(scope string, obs []worktreeObs) string {
 func listWorktrees(w http.ResponseWriter, cfg transport.Config, c *ConversationController, scope string) {
 	ctx, cancel := context.WithTimeout(context.Background(), deletionCheckLimit)
 	defer cancel()
-	obs, truncated, complete, code := observeWorktrees(ctx, cfg, c, scope, true)
+	obs, truncated, complete, code := observeWorktrees(ctx, cfg, scope, true, false)
 	if code != "" {
 		snapshotError(w, 409, code)
 		return
@@ -232,7 +232,7 @@ func listWorktrees(w http.ResponseWriter, cfg transport.Config, c *ConversationC
 // observeWorktrees reads the registries of the Git workspaces in scope (all
 // of them when scope is empty). complete is false when a workspace's
 // registry could not be read; its worktrees are then missing from the list.
-func observeWorktrees(ctx context.Context, cfg transport.Config, c *ConversationController, scope string, extras bool) ([]worktreeObs, bool, bool, string) {
+func observeWorktrees(ctx context.Context, cfg transport.Config, scope string, extras, advisory bool) ([]worktreeObs, bool, bool, string) {
 	discovery := Discover(cfg)
 	if discovery.State == "error" || discovery.Error != "" {
 		return nil, false, false, "workspace_uncertain"
@@ -282,7 +282,7 @@ func observeWorktrees(ctx context.Context, cfg transport.Config, c *Conversation
 			complete = false
 			continue
 		}
-		ws, ok := observeRegistry(ctx, cfg, entry, wid, fd, "", worktreeListLimit-len(out))
+		ws, ok := observeRegistry(ctx, cfg, entry, wid, fd, "", worktreeListLimit-len(out), advisory)
 		unix.Close(fd)
 		if !ok {
 			complete = false
@@ -329,7 +329,7 @@ func worktreeSize(ctx context.Context, home string, o *worktreeObs, budget *int)
 // observeRegistry reads $GIT_DIR/worktrees of one pinned main checkout, the
 // registry `git worktree list` reads. With only set, it observes that entry
 // alone. ok is false when the registry itself could not be read.
-func observeRegistry(ctx context.Context, cfg transport.Config, entry Workspace, wid string, wsFd int, only string, limit int) ([]worktreeObs, bool) {
+func observeRegistry(ctx context.Context, cfg transport.Config, entry Workspace, wid string, wsFd int, only string, limit int, advisory bool) ([]worktreeObs, bool) {
 	wsPath := filepath.Join(cfg.Home, "src", entry.Name)
 	trees, err := dir(unix.Openat2, wsFd, ".git/worktrees", true)
 	if errors.Is(err, unix.ENOENT) {
@@ -357,7 +357,7 @@ func observeRegistry(ctx context.Context, cfg transport.Config, entry Workspace,
 			break
 		}
 		o := worktreeObs{wsName: entry.Name, wsDev: entry.dev, wsIno: entry.ino, view: worktreeView{WorkspaceID: wid, WorkspaceName: entry.Name, Entry: id, IgnoredPaths: []string{}, Blockers: []deletionBlocker{}}}
-		observeEntry(ctx, cfg.Home, wsPath, trees, wsFd, mainBranch, &o)
+		observeEntry(ctx, cfg.Home, wsPath, trees, wsFd, mainBranch, &o, advisory)
 		out = append(out, o)
 	}
 	if len(out) > 0 {
@@ -389,7 +389,7 @@ func gitExit(e error) int {
 
 // observeEntry fills one registry entry: where Git says its checkout is,
 // whether the checkout still points back to this entry, and its Git state.
-func observeEntry(ctx context.Context, home, wsPath string, trees, wsFd int, mainBranch string, o *worktreeObs) {
+func observeEntry(ctx context.Context, home, wsPath string, trees, wsFd int, mainBranch string, o *worktreeObs, advisory bool) {
 	v := &o.view
 	v.State = "unknown"
 	unknown := func() { v.Blockers = append(v.Blockers, deletionBlocker{Kind: "unknown", Check: "worktrees"}) }
@@ -464,7 +464,7 @@ func observeEntry(ctx context.Context, home, wsPath string, trees, wsFd int, mai
 		unknown()
 		return
 	}
-	readWorktreeGit(ctx, home, fd, mainBranch, o)
+	readWorktreeGit(ctx, home, fd, mainBranch, o, advisory)
 }
 
 // openCheckout pins a directory by descriptor without following symlinks.
@@ -529,9 +529,17 @@ func lockReason(b []byte) string {
 
 // readWorktreeGit reads the worktree's branch, status, base and whether the
 // branch is merged into it. Every read that fails leaves the state unknown.
-func readWorktreeGit(ctx context.Context, home string, fd int, mainBranch string, o *worktreeObs) {
+func readWorktreeGit(ctx context.Context, home string, fd int, mainBranch string, o *worktreeObs, advisory bool) {
 	v := &o.view
 	git := func(args ...string) ([]byte, error) { return worktreeGit(ctx, home, fd, args...) }
+	if advisory {
+		// Git status may invoke configured clean/process filters while
+		// reading a changed file. A background suggestion is not consent
+		// to run a repository's filters; leave these checkouts for review.
+		if _, err := git("config", "--name-only", "--get-regexp", `^filter\.`); gitExit(err) != 1 {
+			return
+		}
+	}
 	if b, e := git("symbolic-ref", "--quiet", "HEAD"); e == nil && len(b) <= 512 {
 		o.branchRef = strings.TrimSpace(string(b))
 		if !strings.HasPrefix(o.branchRef, "refs/heads/") {
@@ -853,7 +861,7 @@ func resolveWorktree(ctx context.Context, cfg transport.Config, wid, entryID str
 		}
 		return worktreeObs{}, Workspace{}, -1, "workspace_changed"
 	}
-	obs, ok := observeRegistry(ctx, cfg, *target, wid, fd, entryID, 1)
+	obs, ok := observeRegistry(ctx, cfg, *target, wid, fd, entryID, 1, false)
 	if !ok || len(obs) != 1 {
 		unix.Close(fd)
 		if !ok {
@@ -982,7 +990,7 @@ func (c *ConversationController) removeWorktree(cfg transport.Config, ws Workspa
 	}
 	defer release()
 	// Facts are read again on the pinned directory, under the fence.
-	again, ok := observeRegistry(ctx, cfg, ws, v.WorkspaceID, wsFd, v.Entry, 1)
+	again, ok := observeRegistry(ctx, cfg, ws, v.WorkspaceID, wsFd, v.Entry, 1, false)
 	if !ok || len(again) != 1 || again[0].view.ObservationToken != v.ObservationToken {
 		return nil, "worktree_changed"
 	}
@@ -1309,7 +1317,7 @@ func cleanMergedWorktrees(w http.ResponseWriter, cfg transport.Config, c *Conver
 	defer cloneWriter.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), deletionCheckLimit)
 	defer cancel()
-	obs, _, _, code := observeWorktrees(ctx, cfg, c, scope, false)
+	obs, _, _, code := observeWorktrees(ctx, cfg, scope, false, false)
 	if code != "" {
 		snapshotError(w, 409, code)
 		return

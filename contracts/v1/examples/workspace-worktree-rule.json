@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "state": "rule",
+  "enabled": true,
+  "automatic": false,
+  "preview": false,
+  "complete": true,
+  "checked_at": "2026-12-22T14:00:00Z",
+  "rows": [
+    {
+      "id": "wr_AAAAAAAAAAAAAAAAAAAAAAAA",
+      "workspace_id": "ws_example123",
+      "entry": "reviewed",
+      "name": "reviewed",
+      "branch": "reviewed",
+      "outcome": "waiting",
+      "reason": "review_only",
+      "observation_token": "wt_AAAAAAAAAAAAAAAAAAAAAAAA",
+      "review_on": "2026-12-29T14:00:00Z",
+      "size_bytes": 4096
+    },
+    {
+      "id": "wr_BBBBBBBBBBBBBBBBBBBBBBBB",
+      "workspace_id": "ws_example123",
+      "entry": "build",
+      "name": "build",
+      "outcome": "kept",
+      "reason": "ignored"
+    }
+  ]
+}

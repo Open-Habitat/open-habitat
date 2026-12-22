@@ -236,6 +236,10 @@ func workspaceHandlerAt(cfg transport.Config, trusted func(*http.Request) bool, 
 			serveWorkspaceDeletion(w, r, cfg, controller, in)
 			return
 		}
+		if worktreeRuleAction(in.Action) {
+			serveWorktreeRule(w, r, cfg, controller, in, b)
+			return
+		}
 		if worktreeAction(in.Action) {
 			serveWorktrees(w, cfg, controller, in)
 			return

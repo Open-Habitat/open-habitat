@@ -1090,6 +1090,47 @@ const fi = {
       lead: "Poistaa kerralla työkopiot, joiden työ on yhdistetty ja joita kukaan ei pidä.",
       know: "Ensin näet listan. Commitoitua työtä ei häviä. Työtilan sivulla painike näkyy vain, kun siivottavaa on.",
     },
+    T48: {
+      name: "Tarkistuspäivä",
+      lead: "Aikaisin päivä, jona tämän työkopion voisi tarkistaa viikon odotuksen jälkeen.",
+      know: "Päivä ei ole poistolupaus. Tämä kokeilu ei poista työkopioita automaattisesti.",
+    },
+    T49: {
+      name: "Pidä",
+      lead: "Jättää tämän työkopion siivoussäännön ulkopuolelle.",
+      know: "Valinta koskee vain Habitatin sääntöä, ei käsin tehtävää siivousta.",
+    },
+    T50: {
+      name: "Kumoa",
+      lead: "Peruu tämän työkopion Pidä-valinnan. Viikko alkaa seuraavasta hyväksytystä tarkistuksesta.",
+    },
+    T51: {
+      name: "Lopeta sääntö",
+      lead: "Lopettaa tarkistukset kaikissa työtiloissasi ja peruu odotusajat.",
+      know: "Pidä-valinnat säilyvät. Taskfleetin oma siivous ei muutu.",
+    },
+    T52: {
+      name: "Näytä tulos",
+      lead: "Näyttää tarkistuksen tuloksen ja kertoo, miksi työkopiot jäivät paikalleen.",
+    },
+    T53: {
+      name: "Palauta…",
+      lead: "Avaa vahvistuksen uuden työkopion luomiseen säilyneestä haarasta.",
+    },
+    T54: {
+      name: "Palauta haarasta",
+      lead: "Luo haarasta uuden työkopion. Aiemman kansion paikallista ympäristöä ei palauteta.",
+    },
+    T55: {
+      name: "Ota sääntö käyttöön",
+      lead: "Aloittaa työkopioiden tarkistukset ja oman viikon odotuksen kullekin ehdokkaalle.",
+      know: "Kokeilu ei poista mitään automaattisesti.",
+    },
+    T56: {
+      name: "Esikatsele sääntöä",
+      lead: "Näyttää tämänhetkiset ehdokkaat ja syyt, joiden vuoksi muut työkopiot jäisivät paikalleen.",
+      know: "Esikatselu ei ota sääntöä käyttöön.",
+    },
     T24: {
       name: "Vaihda kuvake",
       lead: "Avaa työtilan kuvakkeen valinnan: automaattinen, omat kirjaimet tai emoji.",
@@ -4251,6 +4292,47 @@ export const explainModeText = catalog(
         name: "Clean up all merged",
         lead: "Deletes at once the working copies whose work is merged and that nobody keeps.",
         know: "First you see the list. No committed work is lost. On a workspace page the button shows only when there is something to clean up.",
+      },
+      T48: {
+        name: "Review date",
+        lead: "The earliest this checkout could be reviewed after its week-long wait.",
+        know: "This is not a removal deadline. The experiment doesn't remove checkouts automatically.",
+      },
+      T49: {
+        name: "Keep",
+        lead: "Excludes this checkout from Habitat's cleanup rule.",
+        know: "This doesn't change what you can clean up by hand.",
+      },
+      T50: {
+        name: "Undo",
+        lead: "Undoes Keep for this checkout. The week starts again at the next check it passes.",
+      },
+      T51: {
+        name: "Stop rule",
+        lead: "Stops checks in all your workspaces and cancels pending dates.",
+        know: "Keep exceptions stay. Taskfleet's own cleanup is unaffected.",
+      },
+      T52: {
+        name: "Show results",
+        lead: "Shows what the check found and why checkouts stayed.",
+      },
+      T53: {
+        name: "Restore…",
+        lead: "Opens a confirmation to create a fresh checkout from the retained branch.",
+      },
+      T54: {
+        name: "Restore from branch",
+        lead: "Creates a new checkout from the branch. It doesn't restore the old directory's local environment.",
+      },
+      T55: {
+        name: "Enable rule",
+        lead: "Starts checking worktrees and gives each candidate its own week-long wait.",
+        know: "This experiment doesn't remove anything automatically.",
+      },
+      T56: {
+        name: "Preview rule",
+        lead: "Shows the current candidates and why other checkouts would stay.",
+        know: "Previewing doesn't enable the rule.",
       },
       T24: {
         name: "Change icon",

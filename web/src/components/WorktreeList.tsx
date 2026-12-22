@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Heading, Input, Label, TextField } from "react-aria-components";
 import { bytes, conversationsKept } from "../app/trashText";
 import type {
@@ -33,6 +33,7 @@ export function WorktreeList({
   showWorkspace = false,
   busy,
   onAction,
+  renderRule,
 }: {
   worktrees: Worktree[];
   /** Asetukset › Tallennustila lists every workspace's worktrees. */
@@ -40,6 +41,7 @@ export function WorktreeList({
   /** Key (workspace_id/entry) of the worktree being removed; "*" for all. */
   busy?: string;
   onAction: (worktree: Worktree, disposal: WorktreeDisposal) => void;
+  renderRule?: (worktree: Worktree) => ReactNode;
 }) {
   if (!worktrees.length)
     return (
@@ -130,6 +132,7 @@ export function WorktreeList({
                     .join(" ")}
                 </span>
               ) : null}
+              {renderRule?.(w)}
             </div>
             <span className="ah-trash-actions">
               {(liveRun || w.blockers.length ? [] : w.actions).map((a) => (

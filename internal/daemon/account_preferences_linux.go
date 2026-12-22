@@ -618,6 +618,22 @@ func applyPreferences(home string, change preferencesWrite) (accountPreferences,
 	if change.GitHubWorkflow != nil {
 		value.GitHubWorkflow = *change.GitHubWorkflow
 	}
+	if on, changing := change.Experimental[worktreeRuleFeature]; changing && value.Experimental[worktreeRuleFeature] != on {
+		worktreeRuleMu.Lock()
+		defer worktreeRuleMu.Unlock()
+		// Either transition cancels old consent. A broken policy must not
+		// prevent the switch from being turned off (read failure already
+		// stops scans), nor be silently replaced when it is turned back on.
+		p, policyErr := readRulePolicy(home)
+		if policyErr == nil {
+			// Even a disabled policy can have an enable scan in flight.
+			p.stop()
+			policyErr = saveRulePolicy(home, p)
+		}
+		if on && policyErr != nil {
+			return value, policyErr
+		}
+	}
 	for id, on := range change.Experimental {
 		if id == HandoffFeature && !on && value.Experimental[id] {
 			if err := invalidateHandoffOffers(home); err != nil {

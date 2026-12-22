@@ -16,7 +16,8 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "site-text", "landed": true },
     { "id": "site-api-keys", "landed": true },
     { "id": "taskfleet-owner-pi", "landed": true },
-    { "id": "line-review", "landed": true }
+    { "id": "line-review", "landed": true },
+    { "id": "worktree-cleanup-rule", "landed": true }
   ],
   "fi": {
     "features": {
@@ -27,6 +28,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Muutokset ja kommentit keskustelun vieressä. Puhelimella näkymä avautuu koko ruudulle.",
         "needs": "Kommentit voi lähettää, kun agentti odottaa viestiäsi.",
         "caption": "Katselmoi"
+      },
+      "worktree-cleanup-rule": {
+        "name": "Worktreiden siivoussääntö",
+        "desc": "Katso worktreiden tarkistuspäivät ja syyt, joiden vuoksi työkopio jää paikalleen.",
+        "where": "Asetukset › Tallennustila ja työtilan sivu. Tarkistuksen tulos näkyy etusivulla.",
+        "shows": "Tarkistuspäivät, Pidä-valinnat ja syyt jättää worktree paikalleen.",
+        "needs": "Ota sääntö erikseen käyttöön Tallennustilassa. Kokeilu ei poista worktreitä automaattisesti.",
+        "caption": "Siivoussääntö"
       },
       "taskfleet-owner-pi": {
         "name": "Oma Pi-kokeilu",
@@ -149,6 +158,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Changes and comments beside the conversation. On a phone the review takes up the whole screen.",
         "needs": "You can send comments when the agent is waiting for your message.",
         "caption": "Review"
+      },
+      "worktree-cleanup-rule": {
+        "name": "Worktree cleanup rule",
+        "desc": "See worktree review dates and why checkouts stay.",
+        "where": "Settings › Storage and the workspace page. The start page shows the check result.",
+        "shows": "Review dates, Keep exceptions and reasons worktrees stayed.",
+        "needs": "Opt in separately in Storage. This experiment does not remove any worktrees automatically.",
+        "caption": "Cleanup rule"
       },
       "taskfleet-owner-pi": {
         "name": "Private Pi trial",

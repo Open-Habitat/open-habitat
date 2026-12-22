@@ -481,7 +481,7 @@ func measureStorage(ctx context.Context, cfg transport.Config) breakdownResult {
 	}
 	var builds []found
 	taken := map[fileID]bool{}
-	obs, truncated, complete, code := observeWorktrees(ctx, cfg, nil, "", false)
+	obs, truncated, complete, code := observeWorktrees(ctx, cfg, "", false, false)
 	if code != "" || truncated || !complete {
 		res.complete = false
 	}

@@ -131,6 +131,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	go controller.recapRestingConversations(ctx)
 	controller.wakeTimer = newWakeTimerEnv(cfg)
 	go controller.watchScheduledWakes(ctx)
+	go controller.watchWorktreeRule(ctx, cfg)
 	signedIn = func() {
 		controller.ClearPiAuthFailures()
 		journal.appendInvalidation("")

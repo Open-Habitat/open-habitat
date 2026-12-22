@@ -1,0 +1,40 @@
+.ah-rule-panel {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-2, 8px);
+  padding-block: 0.75rem;
+}
+
+.ah-rule-start {
+  margin-block-end: 1rem;
+}
+
+.ah-rule-panel :is(h4, p),
+.ah-rule-start p {
+  margin: 0;
+}
+
+.ah-rule-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.ah-rule-notice summary {
+  cursor: pointer;
+}
+
+.ah-rule-results {
+  padding-inline-start: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.ah-rule-results li + li {
+  margin-block-start: 0.375rem;
+}
+
+.ah-rule-results button {
+  margin-inline-start: 0.5rem;
+}

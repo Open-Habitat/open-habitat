@@ -14,6 +14,11 @@ import {
 import { liveText } from "../i18n";
 import { worktreeAttentionText } from "../text/worktreeAttention";
 import { worktreeCleanupText } from "../text/worktreeCleanup";
+import {
+  RuleRowControl,
+  useWorktreeRule,
+  WorktreeRulePanel,
+} from "./WorktreeRule";
 import { WorkspaceTrashError } from "./workspaceTrash";
 import {
   cleanMergedWorktrees,
@@ -40,6 +45,7 @@ export function WorktreeCleanup({
   csrf,
   workspaceId,
   hideWhenEmpty = false,
+  ruleExperiment = false,
   onChanged,
   conversation,
   onOpenConversation,
@@ -49,6 +55,7 @@ export function WorktreeCleanup({
   workspaceId?: string;
   /** The workspace page shows the section only when there is something. */
   hideWhenEmpty?: boolean;
+  ruleExperiment?: boolean;
   /** Something was removed: storage and the workspace list may differ. */
   onChanged?: () => void;
   /** On a workspace page: the conversation that started a worktree's run.
@@ -57,6 +64,7 @@ export function WorktreeCleanup({
   /** Restores an archived conversation, then opens it. */
   onOpenConversation?: (conversation: OwnerConversation) => void;
 }) {
+  const rule = useWorktreeRule(ruleExperiment ? csrf : undefined);
   const [listing, setListing] = useState<Listing>();
   const [loadProblem, setLoadProblem] = useState("");
   const [read, setRead] = useState(0);
@@ -164,6 +172,17 @@ export function WorktreeCleanup({
       });
   };
   if (hideWhenEmpty && !status && (!listing || !worktrees.length)) return null;
+  const ruleRows = new Map(
+    (rule.report?.enabled ? rule.report.rows : [])
+      .filter((r) => r.observation_token)
+      .map((r) => [worktreeKey(r), r]),
+  );
+  const renderRule = (w: Worktree) => {
+    const row = ruleRows.get(worktreeKey(w));
+    return row?.observation_token === w.observation_token ? (
+      <RuleRowControl row={row} rule={rule} />
+    ) : null;
+  };
   const attention = !!workspaceId && !!conversation;
   return (
     <section
@@ -197,6 +216,9 @@ export function WorktreeCleanup({
       <p className="ah-trash-intro">
         {attention ? attentionTxt.intro : txt.intro(!workspaceId)}
       </p>
+      {ruleExperiment ? (
+        <WorktreeRulePanel rule={rule} storage={!workspaceId} />
+      ) : null}
       {status ? <p role="status">{status}</p> : null}
       {loadProblem ? (
         <p role="alert">
@@ -215,11 +237,13 @@ export function WorktreeCleanup({
           busy={busy}
           onAction={onAction}
           onOpen={onOpenConversation}
+          renderRule={renderRule}
         />
       ) : (
         <WorktreeList
           worktrees={worktrees}
           showWorkspace={!workspaceId}
+          renderRule={renderRule}
           busy={busy}
           onAction={onAction}
         />

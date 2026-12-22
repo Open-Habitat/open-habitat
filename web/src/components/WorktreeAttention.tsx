@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { bytes } from "../app/trashText";
 import type {
   Worktree,
@@ -125,6 +125,7 @@ export function WorktreeAttention({
   busy,
   onAction,
   onOpen,
+  renderRule,
 }: {
   worktrees: Worktree[];
   conversation: (id: string) => OwnerConversation | undefined;
@@ -135,6 +136,7 @@ export function WorktreeAttention({
   onAction: (worktree: Worktree, disposal: WorktreeDisposal) => void;
   /** Restores an archived conversation, then opens it. */
   onOpen?: (conversation: OwnerConversation) => void;
+  renderRule?: (worktree: Worktree) => ReactNode;
 }) {
   useLanguage();
   const t = useText(worktreeAttentionText);
@@ -165,6 +167,7 @@ export function WorktreeAttention({
       busy={busy}
       onAction={onAction}
       onOpen={onOpen}
+      rule={renderRule?.(r.w)}
     />
   );
   return (
@@ -211,6 +214,7 @@ function AttentionRow({
   busy,
   onAction,
   onOpen,
+  rule,
 }: {
   row: Row;
   quiet: boolean;
@@ -218,6 +222,7 @@ function AttentionRow({
   busy?: string;
   onAction: (worktree: Worktree, disposal: WorktreeDisposal) => void;
   onOpen?: (conversation: OwnerConversation) => void;
+  rule?: ReactNode;
 }) {
   const t = useText(worktreeAttentionText);
   const wt = useText(worktreesText);
@@ -354,6 +359,7 @@ function AttentionRow({
           </p>
         ) : null}
         {why ? <p className="ah-wt-keeper ah-wt-why">{why}</p> : null}
+        {rule}
         <button
           type="button"
           className="ah-wt-disclose"

@@ -124,6 +124,10 @@ export const worktreeRefusalCodes = [
   "worktrees_changed",
   "confirmation_mismatch",
   "commit_failed",
+  "worktree_rule_unavailable",
+  "worktree_rule_busy",
+  "worktree_restore_unavailable",
+  "worktree_restore_partial",
   ...writerHolderCodes,
 ] as const;
 const refusals = new Set<string>(worktreeRefusalCodes);
@@ -245,4 +249,83 @@ export async function cleanMergedWorktrees(
   if (stateOf(value) !== "cleaned")
     throw new WorkspaceTrashError("invalid_reply");
   return value as WorktreeCleanResult;
+}
+
+export const worktreeRuleFeature = "worktree-cleanup-rule";
+export type RuleOutcome =
+  | "waiting"
+  | "kept"
+  | "already_gone"
+  | "needs_attention"
+  | "removed"
+  | "restored";
+export type RuleReason =
+  | "taskfleet"
+  | "hidden"
+  | "missing"
+  | "locked"
+  | "check_incomplete"
+  | "changes"
+  | "ignored"
+  | "not_merged"
+  | "review_only"
+  | "workspace"
+  | "in_use"
+  | "nested"
+  | "git_state"
+  | "exception"
+  | "recheck"
+  | "not_listed"
+  | "removed"
+  | "restored";
+export type RuleRow = {
+  id: string;
+  workspace_id: string;
+  entry: string;
+  name: string;
+  branch?: string;
+  outcome: RuleOutcome;
+  reason: RuleReason;
+  run_id?: string;
+  owner_conversation_id?: string;
+  observation_token?: string;
+  review_on?: string;
+  size_bytes?: number;
+};
+export type RuleReport = {
+  schema_version: 1;
+  state: "rule";
+  enabled: boolean;
+  automatic: false;
+  preview: boolean;
+  complete: boolean;
+  checked_at?: string;
+  rows: RuleRow[];
+};
+export type RuleAction =
+  | "status"
+  | "preview"
+  | "enable"
+  | "stop"
+  | "keep"
+  | "undo"
+  | "restore";
+
+export async function worktreeRule(
+  csrf: string,
+  action: RuleAction,
+  id?: string,
+  signal?: AbortSignal,
+): Promise<RuleReport> {
+  const value = await post(
+    { action: `worktree_rule_${action}`, ...(id ? { entry: id } : {}) },
+    csrf,
+    signal,
+  );
+  if (
+    stateOf(value) !== "rule" ||
+    (value as RuleReport).preview !== (action === "preview")
+  )
+    throw new WorkspaceTrashError("invalid_reply");
+  return value as RuleReport;
 }

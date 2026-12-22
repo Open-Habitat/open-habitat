@@ -256,8 +256,10 @@ import type { DeletionOutcome } from "./WorkspaceDeletion";
 import { WorkspaceEditor } from "./WorkspaceEditor";
 import { WorkspacePage } from "./WorkspacePage";
 import { useRailNow, WorkspaceRailView } from "./WorkspaceRailView";
+import { WorktreeRuleNotice } from "./WorktreeRule";
 import { pendingWakeModels, wakesArchiveDetail } from "./wakesArchive";
 import { workspaceIcons } from "./workspaceIcons";
+import { worktreeRuleFeature } from "./workspaceWorktrees";
 import {
   readWorkspaceResult,
   sendWorkspace,
@@ -4040,6 +4042,23 @@ export function App() {
             />
           </div>
         )}
+        {!syntheticDemo &&
+        csrf &&
+        phase === "authenticated" &&
+        confirmedPreferences.experimental[worktreeRuleFeature] ? (
+          <WorktreeRuleNotice
+            key={`worktree-rule:${identity}`}
+            csrf={csrf}
+            onRestored={refresh}
+            runLink={(row) => {
+              if (!row.owner_conversation_id || !row.run_id) return undefined;
+              const owner = ownerConversation(row.owner_conversation_id);
+              return owner?.href.startsWith("/workspaces/")
+                ? `${owner.href}&spinoff=${encodeURIComponent(row.run_id)}`
+                : undefined;
+            }}
+          />
+        ) : null}
         <HomeWorkspaces
           key={identity}
           workspaces={visible}

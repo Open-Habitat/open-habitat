@@ -101,6 +101,7 @@ checks = {
     "workspace-trash-emptied.json": "workspace-deletion.schema.json",
     "workspace-worktrees.json": "workspace-worktrees.schema.json",
     "workspace-worktrees-cleaned.json": "workspace-worktrees.schema.json",
+    "workspace-worktree-rule.json": "workspace-worktrees.schema.json",
     "attachments.json": "attachments.schema.json",
     "pi-message.json": "pi-message.schema.json",
     "pi-message-reply.json": "pi-message.schema.json",
@@ -657,6 +658,9 @@ must_reject("workspace-worktrees.schema.json", {"action": "worktree_remove", "wo
 must_reject("workspace-worktrees.schema.json", {"action": "worktree_remove", "workspace_id": "ws_example123", "entry": "x", "observation_token": "wt_" + "A" * 24, "disposal": "force"})
 must_reject("workspace-worktrees.schema.json", {"action": "worktree_remove", "workspace_id": "ws_example123", "entry": "x", "observation_token": "wt_" + "A" * 24, "disposal": "remove", "confirmation": "x"})
 must_reject("workspace-worktrees.schema.json", {"action": "worktree_remove", "workspace_id": "ws_example123", "entry": "x", "observation_token": "wt_" + "A" * 24, "disposal": "remove", "path": "/home/x"})
+must_reject("workspace-worktrees.schema.json", {"action": "worktree_rule_restore", "entry": "wr_" + "A" * 24, "path": "src/x"})
+must_reject("workspace-worktrees.schema.json", {"action": "worktree_rule_enable", "entry": "wr_" + "A" * 24})
+must_reject("workspace-worktrees.schema.json", {"schema_version": 1, "state": "rule", "enabled": True, "automatic": True, "preview": False, "complete": True, "rows": []})
 
 ai_settings_schema = "server-ai-settings.schema.json"
 for world in ("west", "both"):
