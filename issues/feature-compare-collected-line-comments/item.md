@@ -3,7 +3,7 @@ created: 2026-12-16
 updated: 2026-12-22
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 lane: line-comments-proto
 preparation: ready
@@ -46,3 +46,11 @@ Questions for Jari: one line or a range of lines; may a stale comment be sent as
 Implementation needs line numbers, which the production diff does not show, and a composer that can send places without text.
 
 Build: `node design-system/prototypes/build-round.mjs rounds/2026-12-21-rivikommentit-1`, output in the untracked `design-system/prototypes/dist/2026-12-21-rivikommentit-1/offline.html`. Captures (7 states, 3 directions, light and dark, 1440 and 390 px) and a copy of the page: `/var/tmp/agent-keep/line-comments/`.
+
+### 2026-12-22T13:20:32Z · @review-worker
+
+The first slice is ready to try on a test build. In **Asetukset › Kokeelliset ominaisuudet**, turn on **Muutosten katselmointi** (off by default). In your own Git workspace, let a Pi turn change a text file and finish. Under that reply, open **Muutokset › Katselmoi**. Use a turn with captured changes so numbered lines are available.
+
+Select a line, write a comment and add it. For a range, select the first line, press **Valitse riviväli**, and select the last line on the same side of the change. Reload in the same tab and reopen Katselmoi: both the saved comments and any unfinished comment text should still be there. On a phone, use the arrows to switch between comments. To try the stale state, edit a commented line in the file and reopen the same review. It shows the original and the current text; **Siirrä nykyiseen kohtaan** adopts the current quote, or leave the comment as it is. With the agent idle, **Lähetä kommentit** sends one message even if **Yhteinen viesti** is blank. It does not consume your separate conversation draft.
+
+Verified through the synthetic host at 1440 and 390 CSS pixels. See [result.md](result.md) for the line-number decision and scope. Next slice: show what changed at each quoted place **after** the review message was sent.
