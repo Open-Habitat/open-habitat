@@ -1,10 +1,10 @@
 ---
 created: 2026-12-13
-updated: 2026-12-21
+updated: 2026-12-22
 type: task
 status: open
 priority: normal
-preparation: pending
+preparation: ready
 lane: chat-only-limits
 lane_seq: 4
 collision: [design-system/]
@@ -27,3 +27,9 @@ Compare where the limit appears before opening a plan: dialog only, one Chat onl
 ### 2026-12-21T21:28:37Z · @prototype-worker
 
 Round 1 is built (`result.md`, round `2026-12-21-vain-keskusteluun-tilaukset-1`). Next action: Jari picks a direction; preparation stays pending until then.
+
+## Decisions
+
+### 2026-12-22T12:40:56Z · @conductor
+
+Jari 22.12.2026 on round 1: direction 1 Vasta ikkunassa. The provider buttons carry no chat-only mark; the limit is shown only in the connect dialog before the key is saved (the earlier Seuraukset list stays). Next action: remove the current list marks from production to match.
