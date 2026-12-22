@@ -1934,20 +1934,6 @@ function BrowserConversationContent({
           : undefined,
     });
   }
-  if (spinoffs && !spinoffs.stale && spinoffs.data?.parent_id === id) {
-    for (const run of spinoffs.data?.runs ?? []) {
-      if (!run.parent_ask?.escalated) continue;
-      panelQuestions.push({
-        id: `worker:${run.run_id}`,
-        text: run.parent_ask.question,
-        source: "worker",
-        act: () => {
-          questionsSlot?.close();
-          spinoffs.open(run);
-        },
-      });
-    }
-  }
   const questionsNotice = questionsSlot && (
     <OpenQuestionsNotice
       questions={panelQuestions}

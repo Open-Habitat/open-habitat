@@ -8,7 +8,7 @@ import "./OpenQuestions.css";
 export type PanelQuestion = {
   id: string;
   text: string;
-  source: "agent" | "worker" | "live";
+  source: "agent" | "live";
   options?: readonly string[];
   act?: () => void;
 };
@@ -65,10 +65,8 @@ export function OpenQuestionsList({
           className="ah-question-item"
           data-source={question.source}
         >
-          {question.source !== "agent" ? (
-            <span className="ah-question-source">
-              {question.source === "live" ? t.waiting : t.worker}
-            </span>
+          {question.source === "live" ? (
+            <span className="ah-question-source">{t.waiting}</span>
           ) : null}
           <p>{question.text}</p>
           {question.options?.length ? (

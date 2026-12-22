@@ -81,12 +81,10 @@ type nativeSpinoff struct {
 	Model               string                   `json:"model"`
 	ModelRefusal        *taskfleetModelRefusal   `json:"model_refusal"`
 	ModelRefusalHistory []*taskfleetModelRefusal `json:"model_refusal_history"`
-	// The worker's open blocking question to the conversation that started
-	// it (taskfleet node ask): the parent agent answers it, or passes it on
-	// to the person (escalated).
+	// Only the state is needed to classify worker activity. The question
+	// itself is for the parent agent to read from Taskfleet.
 	OpenAsk *struct {
-		State    string `json:"state"`
-		Question string `json:"question"`
+		State string `json:"state"`
 	} `json:"open_ask"`
 	Manifest struct {
 		Selection struct {
@@ -132,12 +130,6 @@ type spinoffRow struct {
 	Summary       string `json:"summary"`
 	// A named support worker's rounds (resident_linux.go).
 	Resident *spinoffResident `json:"resident,omitempty"`
-	// The question a waiting_parent worker asked its parent conversation.
-	ParentAsk *spinoffAsk `json:"parent_ask,omitempty"`
-}
-type spinoffAsk struct {
-	Question  string `json:"question"`
-	Escalated bool   `json:"escalated"`
 }
 
 // askingParent says whether the worker blocks on a question its parent can
@@ -145,13 +137,6 @@ type spinoffAsk struct {
 // default and Taskfleet accepts no answer, so nobody is waited for.
 func askingParent(r nativeSpinoff) bool {
 	return r.OpenAsk != nil && (r.OpenAsk.State == "open" || r.OpenAsk.State == "escalated") && (r.Status == "pending" || r.Status == "running")
-}
-
-func parentAskRow(r nativeSpinoff, state string) *spinoffAsk {
-	if state != "waiting_parent" || !askingParent(r) {
-		return nil
-	}
-	return &spinoffAsk{Question: prefixBytes(r.OpenAsk.Question, 2000), Escalated: r.OpenAsk.State == "escalated"}
 }
 
 type spinoffView struct {
@@ -447,7 +432,6 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 			row := spinoffRow{ID: r.ID, Title: prefixBytes(r.Title, 200), CreatedAt: nativeTimestamp(r.CreatedAt), State: "unknown", Harness: workerHarness(r.Harness), AwaitingInput: r.AwaitingInput, OtherRepo: otherRepository(r.SourceRepo, parent.cwd), Resident: residentRow(r), Model: workerLaunchedModel(r.Model)}
 			if runID == "" && spinoffFromList(r) {
 				row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, r, now)
-				row.ParentAsk = parentAskRow(r, row.State)
 				row.SourceBranch = prefixBytes(r.SourceBranch, 200)
 				live = append(live, len(rows))
 				rows = append(rows, row)
@@ -490,7 +474,6 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 					continue
 				}
 				row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, detail, now)
-				row.ParentAsk = parentAskRow(detail, row.State)
 				row.Resident = residentRow(detail)
 				row.Model = workerLaunchedModel(detail.Manifest.Model)
 				row.Harness = workerHarness(detail.Harness)
@@ -509,12 +492,10 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				// Keep handled failures explicit even in a partial read.
 				if handledFailure {
 					row.State, row.AwaitingInput = "failed", false
-					row.ParentAsk = nil
 					row.Branch, row.Worktree, worktree = "", "", ""
 				} else if detail.Status == "failed" && !detail.Landed && !kept {
 					availability = "partial"
 					row.State, row.AwaitingInput = "unknown", false
-					row.ParentAsk = nil
 				}
 				if runID == "" && !row.Preserved {
 					// Bound history separately from working and retained rows.

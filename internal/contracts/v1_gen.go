@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "a629f2853d32d867572a354885884f25011de6a35e03f7d882317ec3f71c55f9"
+const V1SchemaFingerprint = "557ce8151480cf554a26577e69eb67d65d3a7fad66863a8d2bcb355393251420"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",

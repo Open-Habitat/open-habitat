@@ -556,7 +556,7 @@ for (const width of [1440, 390]) {
       expect(response.ok(), await response.text()).toBe(true);
       return (await response.json()).runs as {
         run_id: string;
-        parent_ask?: { question: string };
+        state: string;
       }[];
     };
     await expect
@@ -624,16 +624,13 @@ for (const width of [1440, 390]) {
     await expect
       .poll(() => list(dest))
       .toEqual([
-        expect.objectContaining({
-          run_id: run,
-          parent_ask: expect.objectContaining({
-            question: expect.stringContaining("Pudotetaanko v1-rajapinta?"),
-          }),
-        }),
+        expect.objectContaining({ run_id: run, state: "waiting_parent" }),
       ]);
+    expect((await list(dest))[0]).not.toHaveProperty("parent_ask");
     await pill.click();
     await page.getByTestId("spinoff-ui-test-ok").click();
-    await expect(page.getByText(/Pudotetaanko v1-rajapinta\?/)).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`spinoff=${run}`));
+    await expect(page.getByTestId("worker-parent-ask")).toHaveCount(0);
   });
 }
 

@@ -13,7 +13,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
@@ -399,9 +398,8 @@ func TestSpinoffStateHonesty(t *testing.T) {
 }
 
 // A worker that asked its parent (taskfleet node ask) waits for the
-// conversation's agent, never for the browser's person: its state says so,
-// its question travels with the row, and an expired or ended one is nobody's
-// to answer.
+// conversation's agent, never at its own prompt for the browser's person.
+// An expired or ended ask is nobody's to answer.
 func TestSpinoffAskingParentWaitsForParent(t *testing.T) {
 	run := func(raw string) nativeSpinoff {
 		var r nativeSpinoff
@@ -411,32 +409,24 @@ func TestSpinoffAskingParentWaitsForParent(t *testing.T) {
 		return r
 	}
 	open := run(`{"status":"running","open_ask":{"state":"open","question":"Drop the v1 API?"}}`)
-	if got := spinoffState(open); got != "waiting_parent" {
-		t.Fatalf("open ask -> %s", got)
-	}
-	if a := parentAskRow(open, spinoffState(open)); a == nil || a.Question != "Drop the v1 API?" || a.Escalated {
-		t.Fatalf("open ask row: %+v", a)
-	}
 	escalated := run(`{"status":"running","open_ask":{"state":"escalated","question":"q"}}`)
-	if a := parentAskRow(escalated, spinoffState(escalated)); a == nil || !a.Escalated {
-		t.Fatalf("escalated ask row: %+v", a)
+	for _, r := range []nativeSpinoff{open, escalated} {
+		if state, awaiting := liveWorkerState(nil, os.Getuid(), r, time.Now()); state != "waiting_parent" || awaiting {
+			t.Fatalf("%s ask -> state=%s awaiting_input=%v", r.OpenAsk.State, state, awaiting)
+		}
 	}
 	for _, raw := range []string{
 		`{"status":"running","open_ask":{"state":"expired","question":"q"}}`,
 		`{"status":"done","open_ask":{"state":"open","question":"q"}}`,
 	} {
 		r := run(raw)
-		if state := spinoffState(r); state == "waiting_parent" || parentAskRow(r, state) != nil {
+		if state := spinoffState(r); state == "waiting_parent" {
 			t.Fatalf("%s -> %s", raw, state)
 		}
 	}
 	// A dead supervisor's question is no longer waited on by anyone.
 	if got := spinoffState(run(`{"status":"running","supervisor":{"state":"dead"},"open_ask":{"state":"open","question":"q"}}`)); got != "unknown" {
 		t.Fatalf("dead supervisor -> %s", got)
-	}
-	long := run(`{"status":"running","open_ask":{"state":"open","question":"` + strings.Repeat("ä", 1500) + `"}}`)
-	if a := parentAskRow(long, "waiting_parent"); len(a.Question) > 2000 || !utf8.ValidString(a.Question) {
-		t.Fatalf("question not cut on a rune boundary: %d", len(a.Question))
 	}
 	// The conversation's work goes on while its agent owes the answer.
 	parent := nativeSession{id: spinoffParent}

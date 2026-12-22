@@ -228,7 +228,7 @@ describe("background strip facts", () => {
     // A settled run's lingering wait is not the agent waiting.
     expect(tone(run({ state: "merged" }), [wait])).toBe("ok");
   });
-  it("tells a worker at rest at its prompt from one asking its parent, and only the person's own task is yellow", () => {
+  it("distinguishes a stopped worker from one waiting for the main agent", () => {
     const f = facts([run({ state: "idle" })], []);
     expect(f.spin.live).toHaveLength(1);
     expect(f.spin.working).toBe(0);
@@ -239,27 +239,11 @@ describe("background strip facts", () => {
       facts([run({ state: "idle", awaiting_input: true })], []).spin.items[0],
     );
     expect(prompt.text).not.toBe(idle.text);
-    const word = (escalated: boolean) =>
-      stateWord(
-        facts(
-          [
-            run({
-              state: "waiting_parent",
-              parent_ask: { question: "Drop the v1 API?", escalated },
-            }),
-          ],
-          [],
-        ).spin.items[0],
-      );
-    const plain = stateWord(
+    const waiting = stateWord(
       facts([run({ state: "waiting_parent" })], []).spin.items[0],
     );
-    // The main agent answers a question it was asked: nothing for the person.
-    expect(word(false).tone).toBe("muted");
-    expect(word(false).text).not.toBe(plain.text);
-    // Passed on to the person, it is theirs.
-    expect(word(true).tone).toBe("wait");
-    expect(word(true).text).not.toBe(word(false).text);
+    expect(waiting.tone).toBe("muted");
+    expect(waiting.text).not.toBe(idle.text);
   });
   it("is silent about processes while Pi is stopped, unless a restart cut one off", () => {
     const stopped = (interrupted: number) =>

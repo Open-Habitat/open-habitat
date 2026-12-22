@@ -167,7 +167,7 @@ for (const language of ["fi", "en-US"] as const) {
   }
 }
 
-test("only a worker ask escalated to the person belongs in the notice", async ({
+test("an escalated worker ask stays hidden while the agent's own questions show", async ({
   page,
 }) => {
   await open(page);
@@ -176,22 +176,34 @@ test("only a worker ask escalated to the person belongs in the notice", async ({
     .get("conversation")
     ?.replace(/^pi:/, "");
   expect(parent).toMatch(/^[a-f0-9-]{36}$/);
-  const worker = `/fixture/taskfleet?parent=${parent}&workspace=ordinary-dir&harness=claude&status=running&history=ready`;
-  expect((await page.request.get(`${worker}&ask=open`)).status()).toBe(204);
-  await expect(page.getByTestId("background-spinoffs")).toHaveAttribute(
-    "data-count",
-    "1",
-  );
+  const worker = `/fixture/taskfleet?parent=${parent}&workspace=ordinary-dir&harness=claude&status=running&history=ready&ask=escalated`;
+  expect((await page.request.get(worker)).status()).toBe(204);
+  const question = "Pudotetaanko v1-rajapinta?";
+  const pill = page.getByTestId("background-spinoffs");
+  await expect(pill).toHaveAttribute("data-count", "1");
   await expect(notice(page)).toHaveCount(0);
-  expect((await page.request.get(`${worker}&ask=escalated`)).status()).toBe(
-    204,
+  await pill.click();
+  const row = page.getByTestId("spinoff-ui-test-ok");
+  const state = row.locator(".ah-bg-word");
+  await expect(state).toHaveText(
+    /odottaa pääagenttia|waiting for the main agent/,
   );
-  await expect(notice(page)).toContainText(/1 (avoin|open)/);
+  await expect(state).toHaveAttribute("data-tone", "muted");
+  await expect(row).not.toContainText(question);
+  await row.click();
+  const view = page.locator(".ah-worker-frame");
+  await expect(view).toContainText("Kesäajan vaihde puuttuu testeistä.");
+  await expect(view).not.toContainText(question);
+  await expect(view.getByTestId("worker-parent-ask")).toHaveCount(0);
+  await page.getByTestId("parent-top").click();
+
+  await send(page, "Fixture: open two questions");
+  await expect(notice(page)).toContainText(/2 (avointa|open)/);
   await notice(page).click();
-  await expect(panel(page)).toContainText("Pudotetaanko v1-rajapinta?");
-  await panel(page).getByTestId("open-question-jump").click();
-  await expect(page.getByTestId("worker-parent-ask")).toBeVisible();
-  await expect(panel(page)).toBeHidden();
+  await expect(panel(page)).toContainText("What budget should we use?");
+  await expect(panel(page)).not.toContainText(question);
+  await expect(panel(page).locator('[data-source="agent"]')).toHaveCount(2);
+  await expect(panel(page).getByTestId("open-question-jump")).toHaveCount(0);
 });
 
 test("a blocking Pi question is named and opens the existing response control", async ({

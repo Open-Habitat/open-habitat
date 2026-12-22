@@ -35,14 +35,6 @@ const fi = {
       myös perua workerin ja käynnistää sen uudelleen.
     </>
   ),
-  // A worker's question to its parent (taskfleet node ask): the main agent
-  // answers it, or passes it on to the person in the main conversation.
-  askParentTitle: "Worker kysyy pääagentilta",
-  askParentHow:
-    "Pääagentti vastaa kysymykseen pääkeskustelussa ja kysyy sinulta, jos päätös kuuluu sinulle.",
-  askYouTitle: "Pääagentti siirsi workerin kysymyksen sinulle",
-  askYouHow: "Vastaa pääagentille pääkeskustelussa; se välittää vastauksen.",
-  openParent: "Avaa pääkeskustelu",
   terminalLabel: "Workerin pääte",
   terminal: "Pääte",
   readOnly: "vain luku",
@@ -149,13 +141,6 @@ export const spinoffsText = catalog(fi, {
       agent can also cancel the worker and start it again.
     </>
   ),
-  askParentTitle: "The worker is asking the main agent",
-  askParentHow:
-    "The main agent answers the question in the main conversation and asks you if the decision is yours.",
-  askYouTitle: "The main agent passed the worker's question to you",
-  askYouHow:
-    "Answer the main agent in the main conversation; it passes your answer on.",
-  openParent: "Open the main conversation",
   terminalLabel: "Worker's terminal",
   terminal: "Terminal",
   readOnly: "read only",

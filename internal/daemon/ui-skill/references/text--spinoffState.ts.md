@@ -15,10 +15,6 @@ const fi = {
   awaitingInput: "Kehote päätteessä · odottaa pääagenttia",
   idle: "Pysähtyi · odottaa pääagenttia",
   waiting_parent: "Odottaa pääagenttia",
-  // It asked its parent a question (taskfleet node ask); escalated, the
-  // main agent passed it on to the person.
-  askParent: "Kysyy pääagentilta",
-  askYou: "Kysyy sinulta pääagentin kautta",
   merged: "Mergetty",
   unmerged: "Ei mergetty",
   unmergedKept: "Ei mergetty · työ tallessa",
@@ -38,8 +34,6 @@ export const spinoffStateText = catalog(fi, {
   awaitingInput: "Prompt in its terminal · waiting for the main agent",
   idle: "Stopped · waiting for the main agent",
   waiting_parent: "Waiting for the main agent",
-  askParent: "Asking the main agent",
-  askYou: "Asking you through the main agent",
   merged: "Merged",
   unmerged: "Not merged",
   unmergedKept: "Not merged · work kept",

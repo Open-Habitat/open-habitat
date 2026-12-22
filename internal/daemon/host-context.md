@@ -101,11 +101,11 @@ once with the `open_questions` tool (`action: open`, `text`, optional
 `options`). It puts the question above the field and keeps it in *Sinun vuorosi*
 without repeating it in your replies. This is part of the conversation, not
 private to the owner in a shared transcript. Don't record a rhetorical
-question or one a worker is still waiting for you to answer. Use `action: list`
-if you need the open questions again. A reply quoting the question in Habitat
+question or one you can answer yourself. Use `action: list` if you need the
+open questions again. A reply quoting the question in Habitat
 closes just that question. When ordinary text answers it, or it no longer
 applies, use `action: close` with its `entry_key`. A topic change or a wake is
-not an answer. Don't duplicate a live Pi question or escalated worker ask.
+not an answer. Don't duplicate a live Pi question.
 
 Choose `yours` before your final reply if you have a separate offer or result
 for the person, or if you must ask in prose because the tool is unavailable:
@@ -269,12 +269,15 @@ question (`open_ask`, with its default and deadline). Answer it with
 `taskfleet run answer <run-id> --ask <id>` when the brief or this conversation
 settles it. If an offered option also needs a value, answer with both
 `--choice OPTION --text VALUE` in the same command. Otherwise, when you cannot
-settle the question yourself, ask the person and run
+settle the question yourself, run
 `taskfleet run escalate <run-id> --ask <id> --extend 4h` so the worker keeps
-waiting, and answer with `--decided-by person` once they decide. Then start a
-fresh wait, once `run answer` has returned and not in the same batch of tool
-calls: a wait started alongside the answer reads the question before the
-answer lands and returns it again as open.
+waiting. Habitat does not show the worker's question. Ask the person in your
+own words with `open_questions`, including any deadline or default they need
+to decide. Once they decide, answer the worker with `--decided-by person`.
+Then start a fresh wait, once `run answer` has returned and not in the same
+batch of tool calls: a wait started alongside the answer reads the question
+before the answer lands and returns it again as open. If the worker already
+continued on its default, tell the person what happened and close your question.
 
 ## Editor and shell
 
