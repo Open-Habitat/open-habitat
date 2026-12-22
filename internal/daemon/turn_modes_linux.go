@@ -9,6 +9,7 @@ import (
 	"image"
 	"net/http"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
@@ -150,9 +151,7 @@ func (c *ConversationController) cancelParticipantMessage(id string, p guestPart
 			if h.delivering {
 				return nil, 409, "not_held"
 			}
-			copy(s.guestHeld[i:], s.guestHeld[i+1:])
-			s.guestHeld[len(s.guestHeld)-1] = guestHeld{}
-			s.guestHeld = s.guestHeld[:len(s.guestHeld)-1]
+			s.guestHeld = slices.Delete(s.guestHeld, i, i+1)
 			if c.journal != nil {
 				c.journal.appendInvalidation("pi:" + id)
 			}
@@ -160,6 +159,22 @@ func (c *ConversationController) cancelParticipantMessage(id string, p guestPart
 		}
 	}
 	return nil, 409, "not_held"
+}
+
+// Removal ends queued visibility and releases the pixels immediately. A
+// bridge operation already in flight still owns its outcome. Caller holds c.mu.
+func (c *ConversationController) dropGuestQueueLocked(id, subject string) {
+	s := c.sessions[id]
+	if s == nil {
+		return
+	}
+	before := len(s.guestHeld)
+	s.guestHeld = slices.DeleteFunc(s.guestHeld, func(h guestHeld) bool {
+		return h.kind == "participant" && h.subject == subject
+	})
+	if len(s.guestHeld) != before && c.journal != nil {
+		c.journal.appendInvalidation("pi:" + id)
+	}
 }
 
 // enqueueGuest puts an item in the conversation's held order and starts Pi

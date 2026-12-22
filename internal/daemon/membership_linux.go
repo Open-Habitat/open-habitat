@@ -384,10 +384,12 @@ func (c *ConversationController) ownerSubject() string {
 // shareableConversation observes the conversation's native history and its
 // archive annotation. Only a readable, unarchived history whose working
 // directory still exists can be shared.
-func (c *ConversationController) shareableConversation(id string) (cwd string, archived bool, err error) {
+// Resolve the native or browser-origin place before taking memberMu. The
+// browser-origin fallback verifies workspace admission under c.mu.
+func (c *ConversationController) shareablePlace(id string) (cwd string, err error) {
 	source, err := c.noticeSource(id)
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
 	if source == nil {
 		// The owner may invite immediately after explicit start, before
@@ -395,24 +397,39 @@ func (c *ConversationController) shareableConversation(id string) (cwd string, a
 		model, modelErr := readMultiplayerModel(c.home, id)
 		origin, originErr := c.resumableOrigin(id)
 		if modelErr != nil || model == "" || originErr != nil {
-			return "", false, errConversationMissing
+			return "", errConversationMissing
 		}
 		cwd = origin.Cwd
 	} else {
 		cwd = source.cwd
 	}
 	if info, statErr := os.Stat(cwd); statErr != nil || !info.IsDir() {
-		return "", false, errConversationMissing
+		return "", errConversationMissing
 	}
+	return cwd, nil
+}
+
+// Archive removes membership under memberMu. Readers or writers of that
+// record check visibility under the same lock, after resolving the place.
+func (c *ConversationController) shareableArchive(id string) (bool, error) {
 	state, err := loadVisibility(c.home)
 	if err != nil {
-		return "", false, err
+		return false, err
 	}
 	fact := archiveFact(state, nil, "pi:"+id)
 	if fact == "unknown" {
-		return "", false, errMembershipUnreadable
+		return false, errMembershipUnreadable
 	}
-	return cwd, fact == "archived", nil
+	return fact == "archived", nil
+}
+
+func (c *ConversationController) shareableConversation(id string) (string, bool, error) {
+	cwd, err := c.shareablePlace(id)
+	if err != nil {
+		return "", false, err
+	}
+	archived, err := c.shareableArchive(id)
+	return cwd, archived, err
 }
 
 var errConversationMissing = errors.New("conversation missing")
@@ -522,8 +539,12 @@ func (c *ConversationController) members(w http.ResponseWriter, r *http.Request,
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
+		if _, err := c.shareablePlace(id); err != nil {
+			memberSourceError(w, err)
+			return
+		}
 		c.memberMu.Lock()
-		if _, _, err := c.shareableConversation(id); err != nil {
+		if _, err := c.shareableArchive(id); err != nil {
 			c.memberMu.Unlock()
 			memberSourceError(w, err)
 			return
@@ -586,8 +607,12 @@ func (c *ConversationController) sharedState(w http.ResponseWriter, r *http.Requ
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
+	if _, err := c.shareablePlace(id); err != nil {
+		memberSourceError(w, err)
+		return
+	}
 	c.memberMu.Lock()
-	_, _, err := c.shareableConversation(id)
+	_, err := c.shareableArchive(id)
 	var record membershipRecord
 	if err == nil {
 		record, err = loadMembership(c.home)
@@ -640,9 +665,17 @@ func (c *ConversationController) changeMember(id string, in memberControl) (map[
 	if in.Action == "invite" {
 		evict = c.unsharedToEvict()
 	}
+	cwd, err := c.shareablePlace(id)
+	// Archive holds c.mu through its visibility commit, after ending the
+	// memberships. Do not let an invite recreate them between those writes.
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
-	cwd, archived, err := c.shareableConversation(id)
+	archived := false
+	if err == nil {
+		archived, err = c.shareableArchive(id)
+	}
 	removal := in.Action == "take_back" || in.Action == "remove"
 	// Taking rights away is always possible while the record is readable;
 	// giving them needs a live, unarchived conversation.
@@ -755,6 +788,7 @@ func (c *ConversationController) changeMember(id string, in memberControl) (map[
 		// end here, under the same lock that admits new ones.
 		c.endGuestStreamsLocked(key, in.Subject)
 		c.dropPresence(id, in.Subject)
+		c.dropGuestQueueLocked(id, in.Subject)
 	}
 	return membersReply(id, record.Generation, record.Conversations[key]), tell, 0, ""
 }
@@ -774,13 +808,16 @@ func (c *ConversationController) joinMember(id string, p guestParticipant) (map[
 }
 
 func (c *ConversationController) joinMemberLocked(id string, p guestParticipant) (map[string]any, bool, bool) {
+	cwd, err := c.shareablePlace(id)
+	if err != nil {
+		return nil, false, false
+	}
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
 	if model, err := readMultiplayerModel(c.home, id); err != nil || model == "" {
 		return nil, false, false
 	}
-	cwd, archived, err := c.shareableConversation(id)
-	if err != nil || archived {
+	if archived, err := c.shareableArchive(id); err != nil || archived {
 		return nil, false, false
 	}
 	record, err := loadMembership(c.home)
@@ -815,15 +852,14 @@ func (c *ConversationController) joinMemberLocked(id string, p guestParticipant)
 // the person must be a member of this conversation, joined unless the
 // request is the join itself, and the conversation readable, in place and
 // not archived. The caller holds memberMu.
-func (c *ConversationController) authorizeGuestLocked(id string, p guestParticipant, invitedToo bool) (memberRecord, bool) {
+func (c *ConversationController) authorizeGuestLocked(id, cwd string, p guestParticipant, invitedToo bool) (memberRecord, bool) {
 	if model, err := readMultiplayerModel(c.home, id); err != nil || model == "" {
 		return memberRecord{}, false
 	}
 	if !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || p.Subject == c.ownerSubject() {
 		return memberRecord{}, false
 	}
-	cwd, archived, err := c.shareableConversation(id)
-	if err != nil || archived {
+	if archived, err := c.shareableArchive(id); err != nil || archived {
 		return memberRecord{}, false
 	}
 	record, err := loadMembership(c.home)
@@ -842,9 +878,13 @@ func (c *ConversationController) authorizeGuestLocked(id string, p guestParticip
 }
 
 func (c *ConversationController) authorizeGuest(id string, p guestParticipant, invitedToo bool) (memberRecord, bool) {
+	cwd, err := c.shareablePlace(id)
+	if err != nil {
+		return memberRecord{}, false
+	}
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
-	return c.authorizeGuestLocked(id, p, invitedToo)
+	return c.authorizeGuestLocked(id, cwd, p, invitedToo)
 }
 
 // joinedGuestRecordLocked rechecks the mutable record at a live queue
@@ -872,9 +912,13 @@ type guestStream struct{ cancel context.CancelFunc }
 // removal and archiving take, so a stream is either refused or ended by the
 // change: none slips in between the record write and the cancellation.
 func (c *ConversationController) admitGuestStream(parent context.Context, id string, p guestParticipant) (context.Context, func(), bool) {
+	cwd, err := c.shareablePlace(id)
+	if err != nil {
+		return nil, nil, false
+	}
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
-	if _, ok := c.authorizeGuestLocked(id, p, false); !ok {
+	if _, ok := c.authorizeGuestLocked(id, cwd, p, false); !ok {
 		return nil, nil, false
 	}
 	ctx, cancel := context.WithCancel(parent)

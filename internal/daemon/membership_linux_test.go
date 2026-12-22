@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
 const memberConv = "11111111-2222-4333-8444-555555555555"
@@ -33,6 +35,40 @@ func membershipFixture(t *testing.T) (*ConversationController, func(id string, a
 		t.Fatal(err)
 	}
 	return c, archive
+}
+
+func TestGuestOriginResolutionRunsOutsideMembershipLock(t *testing.T) {
+	c, _ := membershipFixture(t)
+	memberCall(t, c, "POST", control("invite", ville.Subject, ville.DisplayName))
+	if _, ok := c.joinMember(memberConv, ville); !ok {
+		t.Fatal("fixture did not join")
+	}
+	// Pi may not have written its session yet even though the workspace
+	// and browser origin are valid. Authorization must use that fallback.
+	if err := os.Remove(filepath.Join(c.home, ".pi", "agent", "sessions", "history-0.jsonl")); err != nil {
+		t.Fatal(err)
+	}
+	owners := filepath.Join(c.home, "pi-owners")
+	if err := os.Mkdir(owners, 0700); err != nil {
+		t.Fatal(err)
+	}
+	origin, _ := json.Marshal(browserOrigin{Workspace: "ws_12345678", Cwd: filepath.Join(c.home, "src", "project")})
+	if err := os.WriteFile(filepath.Join(owners, memberConv+".lock"), origin, 0600); err != nil {
+		t.Fatal(err)
+	}
+	discover, resolved := c.discover, false
+	c.discover = func(cfg transport.Config) Discovery {
+		resolved = true
+		if !c.memberMu.TryLock() {
+			t.Error("resolved a workspace while holding memberMu; workspace admission can take c.mu")
+		} else {
+			c.memberMu.Unlock()
+		}
+		return discover(cfg)
+	}
+	if _, ok := c.authorizeGuest(memberConv, ville, false); !ok || !resolved {
+		t.Fatal("browser origin did not authorize the joined guest")
+	}
 }
 
 func TestLegacyOrdinaryShareIsNotAValidMultiplayerConversation(t *testing.T) {

@@ -473,7 +473,13 @@ func TestGuestSendCancelAbortAndPresence(t *testing.T) {
 		t.Fatal("presence not published", last)
 	}
 	validateAgainstSchema(t, "event.schema.json", "", []byte(last))
+	if code, body := guestDo(t, h, "POST", base+"send", `{"text":"","image":`+image+`}`, header); code != 200 {
+		t.Fatal("image-only send", code, body)
+	}
 	memberCall(t, c, "POST", control("remove", ville.Subject, ""))
+	if len(f.held()) != 0 {
+		t.Fatal("removed participant's image stayed in the queue while Pi was busy")
+	}
 	if p := c.presentIn(memberConv); len(p) != 0 {
 		t.Fatalf("removed person still present: %+v", p)
 	}

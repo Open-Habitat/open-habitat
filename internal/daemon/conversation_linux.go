@@ -40,13 +40,14 @@ type ConversationController struct {
 	nameMu   sync.Mutex // order each name's final native check and its write
 	// Other people in a conversation (membership_linux.go): memberMu orders
 	// the record's read-modify-write with guest stream admission and its
-	// ending; memberLineMu keeps one writer of pending Habitat lines.
+	// ending; memberLineMu keeps one writer of pending Habitat lines. The
+	// lock order is mu, memberMu, presenceMu. Resolve browser-origin workspace
+	// admission (which can take mu) before taking memberMu.
 	memberMu      sync.Mutex
 	memberLineMu  sync.Mutex
 	guestMu       sync.Mutex // one delivery of a participant message or release at a time
 	memberStreams map[string]map[*guestStream]struct{}
-	// Participants' presence, in memory only (guest_routes_linux.go). Lock
-	// order: memberMu, then presenceMu.
+	// Participants' presence, in memory only (guest_routes_linux.go).
 	presenceMu     sync.Mutex
 	presence       map[string]map[string]*presenceEntry
 	presenceTimers map[string]*time.Timer

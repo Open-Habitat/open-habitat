@@ -332,7 +332,14 @@ for (const width of [1440, 390]) {
           .getByTestId("message-input")
           .fill("synthetic direct replies");
         await alice.getByTestId("send").click();
-        await expect(bob.getByTestId("shared-stop")).toBeVisible();
+        await expect
+          .poll(async () => {
+            const response = await bob.request.get(
+              `/api/v1/shared/${share}/state`,
+            );
+            return (await response.json()).run?.state;
+          })
+          .toBe("running");
         const picker = bob.waitForEvent("filechooser");
         await bob.getByTestId("attach-file").click();
         await (await picker).setFiles(file("picker.png"));

@@ -377,8 +377,13 @@ func (c *ConversationController) guestPresence(w http.ResponseWriter, r *http.Re
 		return
 	}
 	// Under memberMu: a removal in between cannot leave presence behind.
+	cwd, err := c.shareablePlace(id)
+	if err != nil {
+		snapshotError(w, 404, "resource_not_found")
+		return
+	}
 	c.memberMu.Lock()
-	if _, ok := c.authorizeGuestLocked(id, p, false); !ok {
+	if _, ok := c.authorizeGuestLocked(id, cwd, p, false); !ok {
 		c.memberMu.Unlock()
 		snapshotError(w, 404, "resource_not_found")
 		return
