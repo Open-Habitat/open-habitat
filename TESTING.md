@@ -829,10 +829,11 @@ router and guard, and a built `open-habitat` from this checkout. For the
 v0.1.22 edge, supply `OH_TEST_TASKFLEET_0291` from that release's core and
 `OH_TEST_TASKFLEET_SUCCESSOR` and `OH_TEST_TASKFLEET_WORKMUX` from the rebuilt
 core. Set `OH_TEST_TASKFLEET_0320` to the released 0.32.0 router to test
-that the router-only preflight accepts ready homes, refuses incomplete
-admission without changing it, and that existing schema-5 records are readable.
-The real binary/Go boundary must accept fresh, quiescent, live and
-waiting-resident replies, including interrupted callback recovery. Set
+that the router-only preflight accepts ready homes and refuses incomplete
+admission without changing it. Both edges exercise fresh, quiescent, live and
+waiting-resident homes, including a resident with no supervisor. The staged edge
+also exercises interrupted callback recovery. The router-only fixture checks
+that successor reads preserve the previous router's record and supervisor identity. Set
 `OH_CORE_ARTIFACT_DIR` and `OH_TEST_TASKFLEET_0281` to also
 check fresh and newly bound homes through the built guard and upgrade owner,
 including refusal to manage late legacy work without a retained writer. These

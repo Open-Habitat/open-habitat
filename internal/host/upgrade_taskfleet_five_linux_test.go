@@ -259,9 +259,17 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 					if id == "" {
 						continue
 					}
-					b := invoke(next, "run", "show", id, "--json")
-					if !strings.Contains(string(b), "formats/5/records/"+id) {
-						t.Fatalf("lost previous router's schema-5 run: %s", b)
+					before := data(previousRouter, "run", "show", id)
+					after := data(next, "run", "show", id)
+					dir, _ := after["run_root"].(string)
+					if dir != "formats/5/records/"+id || before["run_root"] != dir || before["status"] != after["status"] {
+						t.Fatalf("lost previous router's schema-5 run: %+v", after)
+					}
+					oldSupervisor, _ := before["supervisor"].(map[string]any)
+					newSupervisor, _ := after["supervisor"].(map[string]any)
+					if oldSupervisor["pid"] != newSupervisor["pid"] || oldSupervisor["state"] != newSupervisor["state"] ||
+						(id == liveID && newSupervisor["alive"] != true) {
+						t.Fatalf("changed predecessor supervision for %s", tc.name)
 					}
 				}
 				proveFiveCreation()
