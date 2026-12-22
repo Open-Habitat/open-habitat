@@ -116,7 +116,11 @@ export function RuleRowControl({
   const undo = row.reason === "exception";
   const label = undo ? t.undo : t.keep;
   return (
-    <div className="ah-rule-row" data-testid="worktree-rule-row">
+    <div
+      className="ah-rule-row"
+      data-testid="worktree-rule-row"
+      data-reason={row.reason}
+    >
       {row.review_on ? (
         <span data-testid="worktree-rule-date">
           {t.date} <time dateTime={row.review_on}>{date(row.review_on)}</time>

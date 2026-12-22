@@ -62,13 +62,26 @@ for (const [width, locale] of [
       const preview = page.getByTestId("worktree-rule-preview");
       await expect(preview).toBeVisible();
       await expect(page.getByTestId("worktree-rule-date")).toHaveCount(0);
-      await preview.click();
-      await expect(
-        page.getByTestId("worktree-rule-preview-result"),
-      ).toContainText("valmis");
-      await page.getByTestId("worktree-rule-enable").click();
       const row = page.getByTestId("worktree-row-valmis");
+      const ruleRow = row.getByTestId("worktree-rule-row");
       const reviewDate = row.getByTestId("worktree-rule-date");
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await preview.click();
+        await expect(
+          page.getByTestId("worktree-rule-preview-result"),
+        ).toContainText("valmis");
+        await page.getByTestId("worktree-rule-enable").click();
+        await expect(ruleRow).toBeVisible();
+        // The lab host shares a real /proc with other same-UID commands.
+        // If a process couldn't be read, the rule correctly withholds a
+        // date. Retry the observation, never fake a successful check.
+        if (
+          (await ruleRow.getAttribute("data-reason")) !== "check_incomplete" ||
+          attempt === 2
+        )
+          break;
+        await page.getByTestId("worktree-rule-stop").click();
+      }
       await expect(reviewDate).toBeVisible();
       const time = await reviewDate.locator("time").getAttribute("datetime");
       expect(time).toBeTruthy();

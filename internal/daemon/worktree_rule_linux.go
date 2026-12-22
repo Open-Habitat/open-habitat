@@ -517,7 +517,10 @@ func checkRuleLocal(ctx context.Context, cfg transport.Config, o *worktreeObs, c
 	if len(c.busySessions(ctx, o.path)) != 0 {
 		return "", "kept", "in_use"
 	}
-	inside, unreadable, complete := scanWorkspaceProcesses(deletionProcRoot, o.path, cfg.UID, nil)
+	// Retry a process observation once when a same-UID process is
+	// exiting and its details are temporarily unreadable, as in manual
+	// cleanup. Persistent uncertainty still prevents a date.
+	inside, unreadable, complete := settledProcessScan(deletionProcRoot, o.path, cfg.UID, nil)
 	if len(inside) != 0 {
 		return "", "kept", "in_use"
 	}
