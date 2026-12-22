@@ -52,6 +52,7 @@ import { appText } from "../text/app";
 import { archiveNoticeText } from "../text/archiveNotice";
 import { conversationLinkText } from "../text/conversationLink";
 import { multiplayerText } from "../text/multiplayer";
+import { namingText } from "../text/naming";
 import { navigationText } from "../text/navigation";
 import { schedulesText } from "../text/schedules";
 import { sharesText } from "../text/shares";
@@ -89,6 +90,7 @@ import { CloneJobs } from "./cloneJobs";
 import type { StartGoal } from "./composerReads";
 import { useConnectionNotice } from "./connectionNotice";
 import { ConversationJournal } from "./conversationJournal";
+import { conversationName } from "./conversationName";
 import {
   conversationLinkAt,
   findLinkWorkspace,
@@ -106,14 +108,15 @@ import {
   canRecheckCreation,
   createTracked,
   list as listConversations,
-  nameReply,
   readArchiveResult,
   readCloseResult,
+  readConversationName,
   readTurnMarkResult,
   renameConversation,
   type Session,
   sendArchive,
   sendCloseEmpty,
+  sendConversationName,
   sendTurnMark,
   worktreeNameFrom,
 } from "./conversations";
@@ -171,7 +174,6 @@ import {
   observeLoadRead,
 } from "./loadDiagnostic";
 import {
-  jsonWrite,
   MutationLayer,
   mutationFetch,
   refusalReason,
@@ -180,7 +182,7 @@ import {
 } from "./mutations";
 import { NewConversationModelDialog } from "./NewConversationModelDialog";
 import { NewWorkspacePage } from "./NewWorkspacePage";
-import { NameNotSaved, nameRefusal } from "./namingRefusal";
+import { nameRefusal } from "./namingRefusal";
 import { OfflineWork } from "./OfflineWork";
 import { clearOutboxes } from "./outbox";
 import type { Creation } from "./PendingConversation";
@@ -370,6 +372,7 @@ export function App() {
   const {
     phase,
     snapshot: hostSnapshot,
+    changes: hostChanges,
     filter,
   } = useSelector((s: RootState) => s.connection);
   // Every text below follows the language; reading it here rerenders the
@@ -610,6 +613,21 @@ export function App() {
   }, [mutations]);
   const mutationsRef = useRef(mutations);
   mutationsRef.current = mutations;
+  const [nameUndo, setNameUndo] = useState<{
+    layer: MutationLayer;
+    id: string;
+    name: string;
+    previous: string;
+  }>();
+  useEffect(() => {
+    if (!nameUndo) return;
+    const timer = setTimeout(
+      () =>
+        setNameUndo((current) => (current === nameUndo ? undefined : current)),
+      8000,
+    );
+    return () => clearTimeout(timer);
+  }, [nameUndo]);
   const mutationVersion = useMutationLayer(mutations);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the version is the layer's change signal.
   const snapshot = useMemo(
@@ -653,6 +671,7 @@ export function App() {
     setCreationViews({});
     owned.current.mutations?.dispose();
     setArchiveNotice(undefined);
+    setNameUndo(undefined);
     setTrashOutcome(undefined);
     archiveFocusPending.current = undefined;
     // After a reload at the login boundary we no longer know which person
@@ -2747,8 +2766,71 @@ export function App() {
   };
   // Up and down live only in the rail's rows (Jari 7.11.2026).
   const railTurn = { run: changeTurn };
-  // Naming a conversation from the rail. Pi writes the name; a running Pi
-  // directly, a resting one through its settled history.
+  // A rename receipt can arrive before the first snapshot listing a newly
+  // started conversation. Use the same cursor-fenced patch the store will
+  // apply to that snapshot; don't fall back to the unnamed placeholder.
+  const nameReceipt = (id: string) => {
+    const change = hostChanges.find(
+      (c) => c.kind === "name" && c.agent_id === id,
+    );
+    return change?.kind === "name" ? change.name : undefined;
+  };
+  // The shared overlay survives moving between the header and the rail, and
+  // queues subsequent names for the same conversation behind the first.
+  const saveConversationName = async (
+    id: string,
+    name: string,
+    workspaceId?: string,
+    undo = false,
+  ) => {
+    // A just-started conversation may not be listed in the snapshot yet.
+    const agent = hostSnapshot?.agents.find((a) => a.agent_id === id);
+    const place = agent?.worktree_id ?? agent?.workspace_id ?? workspaceId;
+    if (!place || !csrf || !mutations) return;
+    const key = conversationNameKey(id);
+    // Undo must not turn a refused attempt or a generated placeholder
+    // into the conversation's native name. The host cannot clear a name.
+    const previous =
+      agent?.title.source === "native_session"
+        ? agent.title.display
+        : !agent
+          ? nameReceipt(id)
+          : undefined;
+    setNameUndo(
+      !undo &&
+        previous &&
+        previous !== name &&
+        conversationName(previous) === previous
+        ? { layer: mutations, id, name, previous }
+        : undefined,
+    );
+    const result = await mutations.run({
+      command: "conversation.name",
+      key,
+      value: name,
+      send: (_commandId, signal) =>
+        sendConversationName(id, place, name, csrf, signal),
+      read: readConversationName,
+      confirmed: (reply) =>
+        dispatch(
+          hostChanged({
+            kind: "name",
+            agent_id: id,
+            name,
+            cursor: reply.event_cursor,
+          }),
+        ),
+      refused: (reason, code) =>
+        code === "writer_conflict" ||
+        code === "controller_unavailable" ||
+        code === "name_write_failed"
+          ? nameRefusal(code)
+          : t.app.renameRefused(reason),
+      reverted: textNow(namingText).differentSavedName,
+    });
+    if (result.outcome === "login") requireLogin();
+    if (result.outcome === "uncertain") refresh();
+  };
   const railRename = {
     reason: (id: string) => {
       const agent = snapshot?.agents.find((a) => a.agent_id === id);
@@ -2763,45 +2845,48 @@ export function App() {
         return t.app.writerRunning;
       return "";
     },
-    // A conversation just started is open before a snapshot lists it, and
-    // its page knows where it runs: naming it then must not fail in the
-    // browser without asking the host (Jari 11.11.2026).
-    save: async (id: string, name: string, workspaceId?: string) => {
-      const agent = snapshot?.agents.find((a) => a.agent_id === id);
-      const place = agent
-        ? (agent.worktree_id ?? agent.workspace_id)
-        : workspaceId;
-      if (!place || !csrf || !mutations) throw new Error("unavailable");
-      const result = await mutations.run({
-        command: "conversation.name",
-        key: conversationNameKey(id),
-        value: name,
-        send: (_commandId, signal) =>
-          jsonWrite(
-            "conversation.name",
-            `/api/v1/conversations/${encodeURIComponent(id.replace(/^pi:/, ""))}/name`,
-            { workspace_id: place, name },
-            csrf,
-            { signal },
-          ),
-        read: async (response) => nameReply(await response.json()),
-        confirmed: (reply) =>
-          dispatch(
-            hostChanged({
-              kind: "name",
-              agent_id: id,
-              name,
-              cursor: reply.event_cursor,
-            }),
-          ),
-        // The field says why, in naming's own words.
-        refused: (_reason, code) => nameRefusal(code),
-        reverted: t.app.renameReverted,
-      });
-      if (result.outcome === "login") requireLogin();
-      if (result.outcome === "uncertain") refresh();
-      if (result.outcome === "refused") throw new NameNotSaved(result.text);
-      if (result.outcome !== "confirmed") throw new Error("rename_unconfirmed");
+    save: saveConversationName,
+    state: (id: string, workspaceId?: string) => {
+      const key = conversationNameKey(id);
+      const pending = mutations?.get<string>(key);
+      const rejected = mutations?.rejected<string>(key);
+      const observation = hostSnapshot?.agents.find(
+        (a) => a.agent_id === id,
+      )?.title;
+      const confirmedName = observation ? undefined : nameReceipt(id);
+      const actual =
+        observation?.source === "native_session"
+          ? observation.display
+          : confirmedName;
+      return {
+        pending,
+        confirmedName,
+        rejected: rejected && {
+          name: rejected.value,
+          reason: rejected.text,
+          savedName: actual,
+          retry: () =>
+            void saveConversationName(id, rejected.value, workspaceId),
+          dismiss: () => mutations?.dismiss(key),
+        },
+        undo:
+          nameUndo &&
+          nameUndo.layer === mutations &&
+          nameUndo.id === id &&
+          !rejected &&
+          (pending?.value ?? actual) === nameUndo.name
+            ? {
+                name: nameUndo.previous,
+                run: () =>
+                  void saveConversationName(
+                    id,
+                    nameUndo.previous,
+                    workspaceId,
+                    true,
+                  ),
+              }
+            : undefined,
+      };
     },
   };
   // An empty worktree agent (ADR 0025), from the workspace page's icon row.
@@ -3435,7 +3520,7 @@ export function App() {
         onRestore={(origin) => void changeArchive(selectedAgent, false, origin)}
         onArchive={() => void changeArchive(selectedAgent, true)}
         onTitleComplete={refresh}
-        onRename={railRename.save}
+        onRename={railRename}
         csrf={phase === "authenticated" ? csrf : undefined}
         workspaceName={agentWorkspace.display_name ?? agentWorkspace.name}
         workspacePath={agentWorkspace.path}
@@ -3797,7 +3882,7 @@ export function App() {
                         : null
                     }
                     onClose={closeConversation}
-                    onRename={railRename.save}
+                    onRename={railRename}
                     closeBusy={closing.has(id ?? "")}
                     workspace={conversationWorkspace ?? selected}
                     id={id}

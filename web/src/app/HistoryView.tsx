@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   AgentHeader,
+  type RailRename,
   AssistantMessage,
   Button,
   ConversationFrame,
@@ -2193,7 +2194,7 @@ function HistoryViewContent({
   archiveNotice?: React.ReactNode;
   onArchive?: () => void;
   onTitleComplete?: () => void;
-  onRename?: (id: string, name: string) => Promise<void>;
+  onRename?: Pick<RailRename, "save" | "state">;
   csrf?: string;
   restoreBlockedReason?: string;
   archiveBusy?: boolean;
@@ -2629,9 +2630,18 @@ function HistoryViewContent({
                 availability: mayWrite
                   ? { state: "enabled" }
                   : { state: "disabled", reason: blockedReason },
+                state: onRename?.state?.(
+                  agent.agent_id,
+                  agent.worktree_id ?? workspaceId,
+                ),
                 onSave: async (name) => {
                   try {
-                    if (onRename) await onRename(agent.agent_id, name);
+                    if (onRename)
+                      await onRename.save(
+                        agent.agent_id,
+                        name,
+                        agent.worktree_id ?? workspaceId,
+                      );
                     else
                       await renameConversation(
                         agent.agent_id,

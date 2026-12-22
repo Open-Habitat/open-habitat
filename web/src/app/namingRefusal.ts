@@ -17,6 +17,7 @@ export function namingReason(code: string): string {
 
 /** The sentence for a manual name the host refused with this code. */
 export function nameRefusal(code: string): string {
+  if (code === "name_write_failed") return txt.nativeNameFailed;
   return txt.nameRefused(namingReason(code));
 }
 

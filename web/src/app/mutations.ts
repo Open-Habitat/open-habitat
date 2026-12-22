@@ -23,11 +23,11 @@ export const mutationClasses = {
   "workspace.visibility": "optimistic",
   "workspace.rename": "optimistic",
   "conversation.archive": "optimistic",
-  "conversation.name": "optimistic",
   "conversation.turn": "optimistic",
   "pi.default_model": "optimistic",
   "recap.settings": "optimistic",
   // Pending: the result shows dimmed and marked until the host confirms.
+  "conversation.name": "pending",
   "conversation.send": "pending",
   "conversation.queue": "pending",
   "conversation.cancel_held": "pending",
@@ -509,7 +509,7 @@ export type MutationSpec<V, R> = {
   value: V;
   /** Sends the write with this command's id. A thrown error is a lost reply. */
   send: (commandId: string, signal: AbortSignal) => Promise<Response>;
-  /** Validates a 2xx reply. A throw makes the outcome uncertain. */
+  /** Validates a 2xx reply. WriteRefused is a definite refusal; other throws are uncertain. */
   read: (response: Response, commandId: string) => Promise<R>;
   /** Applies the reply's changed resource to the host model. */
   confirmed?: (reply: R) => void;
@@ -539,7 +539,10 @@ export class MutationLayer {
   private readonly inflight = new Map<string, Live<unknown, unknown>>();
   private readonly queued = new Map<string, Live<unknown, unknown>>();
   private readonly uncertain = new Map<string, Live<unknown, unknown>>();
-  private readonly problems = new Map<string, string>();
+  private readonly problems = new Map<
+    string,
+    { text: string; value: unknown }
+  >();
   private readonly listeners = new Set<() => void>();
   private readonly controllers = new Set<AbortController>();
   private seq = 0;
@@ -585,10 +588,15 @@ export class MutationLayer {
       .filter((e): e is PendingEntry<V> => !!e);
   }
   problem(key: string): string | undefined {
-    return this.problems.get(key);
+    return this.problems.get(key)?.text;
+  }
+  rejected<V>(key: string): { text: string; value: V } | undefined {
+    return this.problems.get(key) as { text: string; value: V } | undefined;
   }
   problemsWith(prefix: string): [string, string][] {
-    return [...this.problems].filter(([k]) => k.startsWith(prefix));
+    return [...this.problems]
+      .filter(([k]) => k.startsWith(prefix))
+      .map(([k, problem]) => [k, problem.text]);
   }
   dismiss(key: string) {
     if (this.problems.delete(key)) this.changed();
@@ -655,8 +663,18 @@ export class MutationLayer {
             outcome: "confirmed",
             reply: await spec.read(outcome.response, live.commandId),
           };
-        } catch {
-          settled = { outcome: "uncertain" };
+        } catch (error) {
+          settled =
+            error instanceof WriteRefused
+              ? {
+                  outcome: "refused",
+                  code: error.code,
+                  text: spec.refused(
+                    refusalReason(error.code, error.status),
+                    error.code,
+                  ),
+                }
+              : { outcome: "uncertain" };
         }
       } else if (outcome.kind === "refused") {
         // A busy writer refused before writing anything; the same command
@@ -694,7 +712,7 @@ export class MutationLayer {
       return;
     }
     if (settled.outcome === "refused")
-      this.problems.set(spec.key, settled.text);
+      this.problems.set(spec.key, { text: settled.text, value: spec.value });
     if (settled.outcome === "uncertain") {
       live.phase = "uncertain";
       live.uncertainAt = ++this.seq;
@@ -728,7 +746,10 @@ export class MutationLayer {
     if (verdict === "unknown") return false;
     this.uncertain.delete(live.spec.key);
     if (verdict === "reverted")
-      this.problems.set(live.spec.key, live.spec.reverted ?? txt.reverted);
+      this.problems.set(live.spec.key, {
+        text: live.spec.reverted ?? txt.reverted,
+        value: live.spec.value,
+      });
     return true;
   }
 

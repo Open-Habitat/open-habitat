@@ -67,6 +67,7 @@ import { FileToolCard, fileStat } from "../components/FileToolCard";
 import type { MarkState } from "../components/HabitatMark";
 import { Icon } from "../components/Icon";
 import { ModelChip } from "../components/ModelChip";
+import type { RailRename } from "../components/Navigation";
 import { providerPrefix } from "../components/ModelPicker";
 import { activityMark } from "../components/markState";
 import { NoticeStack, NoticeStackProvider } from "../components/NoticeStack";
@@ -507,7 +508,7 @@ function BrowserConversationContent({
   ) => Promise<boolean>;
   archiveNotice?: ReactNode;
   onClose?: (agent: Agent) => Promise<unknown>;
-  onRename?: (id: string, name: string, workspaceId: string) => Promise<void>;
+  onRename?: Pick<RailRename, "save" | "state">;
   archiveBusy?: boolean;
   closeBusy?: boolean;
   archiving?: boolean;
@@ -3719,9 +3720,18 @@ function BrowserConversationContent({
                               reason: txt.noControl,
                             }
                           : { state: "enabled" },
+                      state: onRename?.state?.(id, workspace.workspace_id),
+                      focusComposer: () => {
+                        const field =
+                          section.current?.querySelector<HTMLTextAreaElement>(
+                            '[data-testid="message-input"]',
+                          );
+                        field?.focus({ preventScroll: true });
+                        return document.activeElement === field;
+                      },
                       onSave: async (name) => {
                         if (onRename)
-                          await onRename(id, name, workspace.workspace_id);
+                          await onRename.save(id, name, workspace.workspace_id);
                         else
                           await renameConversation(
                             id,

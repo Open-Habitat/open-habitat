@@ -490,7 +490,39 @@ export async function renameConversation(
   return nameReply(reply).state;
 }
 
-export function nameReply(reply: unknown): {
+export function sendConversationName(
+  id: string,
+  workspace: string,
+  name: string,
+  csrf: string,
+  signal: AbortSignal,
+): Promise<Response> {
+  if (!ws.test(workspace) || !name || conversationName(name) !== name)
+    throw new Error("invalid name request");
+  return jsonWrite(
+    "conversation.name",
+    `${path(id)}/name`,
+    { workspace_id: workspace, name },
+    csrf,
+    { signal },
+  );
+}
+
+export async function readConversationName(response: Response) {
+  try {
+    const reply = nameReply(await readJSON(response));
+    // Held is an acknowledgement, not a durable name. Read host state
+    // again rather than publishing it as a confirmed change ourselves.
+    if (reply.state === "held") throw new Error("name held");
+    return reply;
+  } catch (error) {
+    if (error instanceof NativeNameWriteFailed)
+      throw new WriteRefused(response.status, error.reason);
+    throw error;
+  }
+}
+
+function nameReply(reply: unknown): {
   state: "done" | "held";
   event_cursor?: string;
 } {

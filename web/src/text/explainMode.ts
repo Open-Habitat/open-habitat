@@ -680,6 +680,30 @@ const fi = {
       lead: "Palaa saman julkaisun tietoihin sulkematta ikkunaa.",
       try: "Palaa julkaisutietoihin",
     },
+    Y35: {
+      name: "Nimen vahvistus viipyy",
+      lead: "Kello kertoo, että Habitat odottaa vielä vahvistusta uudelle nimelle.",
+    },
+    Y36: {
+      name: "Nimeä ei vahvistettu",
+      lead: "Katkoviivalla merkitty nimi on se, jonka kirjoitit. Avaa varoitus nähdäksesi syyn ja vaihtoehdot.",
+    },
+    Y37: {
+      name: "Yritä uudelleen",
+      lead: "Yrittää tallentaa saman nimen uudelleen.",
+    },
+    Y38: {
+      name: "Muokkaa nimeä",
+      lead: "Avaa kentän, jossa kirjoittamasi nimi on valmiina. Enter yrittää tallentaa nimen.",
+    },
+    Y39: {
+      name: "Näytä nykyinen nimi",
+      lead: "Poistaa näkyvistä nimen, jota ei vahvistettu, ja näyttää keskustelun nykyisen nimen.",
+    },
+    Y40: {
+      name: "Kumoa nimen vaihto",
+      lead: "Palauttaa keskustelun edellisen vahvistetun nimen.",
+    },
     S01: {
       name: "Palvelimen nimi",
       lead: "Tämän Habitatin nimi; napsautus vie etusivulle.",
@@ -3746,6 +3770,30 @@ export const explainModeText = catalog(
         name: "Back to release details",
         lead: "Returns to the same release without closing the dialog.",
         try: "Go back to release details",
+      },
+      Y35: {
+        name: "Waiting for the name to be confirmed",
+        lead: "The clock means Habitat is still waiting for confirmation of the new name.",
+      },
+      Y36: {
+        name: "The name wasn’t confirmed",
+        lead: "The dashed underline marks the name you typed. Open the warning to see why and what you can do next.",
+      },
+      Y37: {
+        name: "Try again",
+        lead: "Tries to save the same name again.",
+      },
+      Y38: {
+        name: "Edit name",
+        lead: "Opens the field with the name you typed. Press Enter to try to save the name.",
+      },
+      Y39: {
+        name: "Show current name",
+        lead: "Dismisses the unconfirmed name and shows the conversation’s current name.",
+      },
+      Y40: {
+        name: "Undo rename",
+        lead: "Restores the last confirmed name of this conversation.",
       },
       S01: {
         name: "Server name",

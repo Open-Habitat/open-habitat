@@ -10,15 +10,16 @@ const txt = liveText(overlaysText);
 
 /**
  * A conversation's name edited in place of its title. Enter or leaving the
- * field saves, Escape keeps the old name. A failed save keeps the typed text
- * open with a short reason, so nothing the person wrote is lost or retried
- * behind their back.
+ * field saves, Escape keeps the old name. An immediate owner keeps the
+ * attempt and its outcome beside the title; otherwise a failed save keeps
+ * the typed text and its reason in the field.
  */
 export function NameEditor({
   value,
   label,
   onSave,
   onClose,
+  immediate = false,
   className,
   draft: heldDraft,
   onDraft,
@@ -29,10 +30,11 @@ export function NameEditor({
    * editor (a rail row that moves to another section). */
   draft?: string;
   onDraft?: (draft: string) => void;
-  /** Resolves once the host has the name; rejects when it is not known to. */
+  /** When set, the owner presents the attempted name and its outcome. */
+  immediate?: boolean;
   onSave: (name: string) => Promise<void>;
-  /** Editing ended: saved (with the name) or kept as it was. */
-  onClose: (saved?: string) => void;
+  /** Editing ended, with the submitted name and whether Enter ended it. */
+  onClose: (saved?: string, enter?: boolean) => void;
   className?: string;
 }) {
   const [draft, setOwnDraft] = useState(heldDraft ?? value);
@@ -51,16 +53,22 @@ export function NameEditor({
     field.current?.focus();
     field.current?.select();
   }, []);
-  const close = (saved?: string) => {
+  const close = (saved?: string, enter?: boolean) => {
     if (done.current) return;
     done.current = true;
-    onClose(saved);
+    if (enter) onClose(saved, true);
+    else onClose(saved);
   };
-  const save = async () => {
+  const save = async (enter = false) => {
     if (state === "saving" || done.current) return;
     const name = conversationName(draft);
     if (!name || name === value) {
-      close();
+      close(undefined, immediate && enter);
+      return;
+    }
+    if (immediate) {
+      close(name, enter);
+      await onSave(name);
       return;
     }
     setState("saving");
@@ -100,7 +108,7 @@ export function NameEditor({
           if (isImeKey(event)) return;
           if (event.key === "Enter") {
             event.preventDefault();
-            void save();
+            void save(true);
           } else if (event.key === "Escape") {
             event.preventDefault();
             if (state !== "saving") close();

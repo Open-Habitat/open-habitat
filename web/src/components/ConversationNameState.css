@@ -1,0 +1,79 @@
+.ah-title-row
+  span:is(
+    [data-name-phase="pending"],
+    [data-name-phase="slow"],
+    [data-name-phase="uncertain"]
+  ),
+.ah-agent-item:is(
+    [data-name-phase="pending"],
+    [data-name-phase="slow"],
+    [data-name-phase="uncertain"]
+  )
+  .ah-nav-label {
+  color: var(--ah-muted);
+}
+.ah-title-row span[data-name-phase="rejected"],
+.ah-agent-item[data-name-phase="rejected"] .ah-nav-label {
+  text-decoration: underline dashed var(--ah-err);
+  text-underline-offset: 0.18em;
+}
+.ah-name-marks {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.ah-name-wait {
+  display: inline-grid;
+  place-items: center;
+  width: var(--ah-control-inline);
+  color: var(--ah-muted);
+}
+.ah-name-wait svg {
+  width: var(--ah-control-inline-icon);
+  height: var(--ah-control-inline-icon);
+}
+.ah-name-marks .ah-name-refusal {
+  --i-fg: var(--ah-err);
+}
+.ah-popover.ah-name-refusal-popover {
+  width: min(20rem, calc(100vw - 2 * var(--ah-s3)));
+}
+.ah-name-refusal-dialog {
+  display: grid;
+  gap: var(--ah-s2);
+  padding: var(--ah-s3);
+}
+.ah-name-refusal-dialog :is(h2, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ah-name-refusal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2);
+}
+@media (hover: hover) {
+  /* Keep the marks in the age's place, even when row actions appear. */
+  .ah-now-row:has(.ah-name-marks) .ah-nav-archive {
+    inset-inline-end: calc(var(--ah-control-inline) + var(--ah-s2));
+  }
+  .ah-now-row:has(.ah-name-marks[data-name-marks="2"]) .ah-nav-archive {
+    inset-inline-end: calc(2 * var(--ah-control-inline) + var(--ah-s2));
+  }
+}
+@media (max-width: 800px) {
+  .ah-title-row:has(> .ah-name-marks) {
+    position: relative;
+  }
+  .ah-title-row > .ah-name-marks {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+  }
+  .ah-title-row:has(> .ah-name-marks) h1 {
+    padding-inline-end: var(--ah-control-inline);
+  }
+  .ah-title-row:has(> .ah-name-marks[data-name-marks="2"]) h1 {
+    padding-inline-end: calc(2 * var(--ah-control-inline));
+  }
+}

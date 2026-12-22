@@ -7,6 +7,7 @@ import {
   slowConfirmationMs,
   startProblemReason,
   writeOutcome,
+  WriteRefused,
 } from "./mutations";
 
 // Jari 29.10.2026: a failed start said only start_failed / unproven.
@@ -171,6 +172,34 @@ describe("MutationLayer", () => {
     expect(done).toMatchObject({ outcome: "refused", code: "writer_conflict" });
     expect(layer.get("workspace:ws_a:visibility")).toBeUndefined();
     expect(layer.problem("workspace:ws_a:visibility")).toBeTruthy();
+  });
+  it("keeps a refused value separate from the pending overlay and the host", async () => {
+    const layer = new MutationLayer();
+    const key = "conversation:pi:example:name";
+    const confirmed = vi.fn();
+    const spec = {
+      command: "conversation.name" as const,
+      key,
+      value: "Attempted name",
+      send: async () => json(200, {}),
+      read: async () => {
+        throw new WriteRefused(200, "name_write_failed");
+      },
+      refused: (_reason: string, code: string) => code,
+      confirmed,
+    };
+    await expect(layer.run(spec)).resolves.toMatchObject({
+      outcome: "refused",
+      code: "name_write_failed",
+    });
+    expect(layer.get(key)).toBeUndefined();
+    expect(layer.rejected(key)).toEqual({
+      value: "Attempted name",
+      text: "name_write_failed",
+    });
+    expect(confirmed).not.toHaveBeenCalled();
+    layer.dismiss(key);
+    expect(layer.rejected(key)).toBeUndefined();
   });
   it("keeps an uncertain command presented until a later read decides", async () => {
     const layer = new MutationLayer();
