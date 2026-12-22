@@ -68,6 +68,9 @@ test("a delayed pre-creation snapshot cannot strand a renamed conversation in th
     );
     await page.clock.fastForward(6000);
     expect((await missing).status()).toBe(204);
+    // Only the missing-catalog deadline needs a fake clock. Once the stale
+    // read is released, journal invalidations may need a trailing refresh.
+    await page.clock.resume();
     release();
 
     // No reload, navigation or manual refresh: the events that overtook the
@@ -77,7 +80,6 @@ test("a delayed pre-creation snapshot cannot strand a renamed conversation in th
     await expect(page.getByTestId("workspace-title")).toHaveText(
       "Chosen title",
     );
-    await page.clock.resume();
     await page.reload();
     await expect(row).toContainText("Chosen title");
     await expect(row).toHaveAttribute("data-ball", "you");
