@@ -3,7 +3,7 @@ created: 2026-12-22
 updated: 2026-12-22
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: high
 lane: steer-stuck-after-turn-end
 preparation: ready
@@ -19,13 +19,13 @@ On a pilot installation (v0.1.23) the person sent a steering message ("Ohjaus") 
 
 ## Expected
 
-A steering message that is still queued when the turn ends is delivered as the next turn (as a follow-up would be), without the person doing anything. The queue row never says "next step" for an idle agent.
+Pi should deliver steering still queued at turn end as the next turn, once. Until that upstream fix is available, Habitat reports that the steering message did not reach the agent and keeps **Palauta kenttään** (Restore to field), so the person can send it normally. Steering during a run is unchanged.
 
 ## Acceptance Criteria
 
 - [x] Root cause recorded (Pi steering-queue semantics at turn end vs. Habitat dispatch).
-- [ ] An idle agent with a non-empty steering queue starts a turn with that message, once; no duplicate if Pi itself drains it.
-- [ ] Regression test (Go and browser): steer sent during the final message, turn ends, message is delivered and answered.
+- [x] Habitat shows the undelivered state after native settlement. The Go and browser regressions keep the text queued until the person acts; the browser test restores it and sends it as a new message, answered once.
+- [ ] Pi delivers the stranded steer in a new turn, once, without an extra action from the person (upstream fix pending).
 
 ## Comments
 
@@ -36,3 +36,7 @@ Reproduced with the pinned Pi 1.10.0, a synthetic model, and a settlement hook h
 The Habitat streaming-prompt prototype answered the late steer once when the prompt arrived entirely inside settlement, and left native delivery alone during ordinary streaming. It did not survive the adjacent boundary: with a gated input hook, the new prompt started inference before the prior `agent_settled` and the controller then reported idle while that new response was still streaming. A settlement dialog already open when the prompt is submitted also expired the native receipt instead of waiting for the answer. Keeping slash input on the old path to avoid executing extension commands still strands slash-prefixed messages.
 
 Do not land the prototype. Pi owns the transformed, potentially image-bearing queue. The RPC clear operation removes both queues and returns text, not the original queued messages; clearing and resending cannot preserve the receipt, content, and hooks. The recommended fix is for Pi to make the post-input decision atomically: deliver through its live queue if it still owns an eligible run, otherwise retain the prepared input and start once after settlement (without re-running input handlers or overriding Stop). No live conversation was changed or replayed.
+
+## Habitat mitigation
+
+**Lähetä nyt** (Send now) is deferred. Even for a single plain steer, Pi's `pendingMessageCount` counts only user texts; an extension can queue a custom message that doesn't appear in that count or in the `clear_queue` result. `clear_queue` clears all native steering and follow-up entries, so it could silently remove that other message. Also, a native turn can start between the idle check and the clear. A safe one-click operation would need Pi to check and take the intended entry atomically; Habitat does not clear or resend it automatically.
