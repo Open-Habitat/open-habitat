@@ -21,3 +21,9 @@ Observed: a joined participant who did not start the multiplayer conversation co
 ### 2026-12-22T12:47:28Z · @conductor
 
 Jari 22.12.2026: participants attach exactly as in any other conversation (same composer controls and chips, no special warnings). Next action: implement.
+
+## Comments
+
+### 2026-12-22T12:49:07Z · @conductor
+
+Conductor 22.12.2026: guest images travel with the membership-gated participant Send and live in the attributed Pi message history; the owner's account-wide attachment store stays closed to guests. Same composer controls for the person.
