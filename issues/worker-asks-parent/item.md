@@ -2,7 +2,7 @@
 created: 2026-11-14
 updated: 2026-12-22
 type: feature
-status: open
+status: testing
 priority: normal
 preparation: ready
 lane: worker-ask
@@ -60,3 +60,11 @@ Jari 21.11.2026: the Taskfleet proposal (node ask / run answer, appendix of desi
 ### 2026-12-22T12:30:35Z · @conductor
 
 Jari 22.12.2026 (prototype round 1): Hiljainen. Habitat shows nothing of its own about a worker's questions; the agent tells the person when it wants to. Following the 17.11 decision and this choice: no Habitat row on timeout, the agent's own answers are read from the worker's final report, and the worker-sourced question text now shown on the Workers panel card, strip and open-questions list is removed; after escalation the agent writes its own open question. Next action: implement that removal.
+
+## Comments
+
+### 2026-12-22T12:47:49Z · @habitat-worker
+
+Hiljainen is implemented. A worker’s Taskfleet question, escalation and deadline are not shown in Habitat’s Workers view, background row or Open questions. A worker may still show the ordinary “Waiting for the main agent” status; an ask does not create a request in Your turn. The daemon no longer sends `parent_ask`; the v1 schema still accepts the legacy optional field for compatibility. Taskfleet ask/answer and the parent agent’s `run wait` wake are unchanged. If a person needs to decide, the parent agent asks in its own words and can record its own open question.
+
+To try on the test server: have the parent agent start a worker with one decision it can answer and another it must escalate. The first should stay out of the conversation UI; for the second, only the parent agent’s question should appear above the composer. Answer the agent and check that the worker continues. Also try leaving an ask to time out: Habitat should not add a timeout row. Only pilot verification remains for Hiljainen. Non-blocking worker notes and startup-stall detection were ideas, not part of this decision or implementation.
