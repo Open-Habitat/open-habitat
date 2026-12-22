@@ -15,9 +15,15 @@ const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v)
     ? (v as Record<string, unknown>)
     : {};
-type Phase = "opening" | "archived" | "source_kept";
+type Phase = "opening" | "archived" | "source_kept" | "continued";
+type Problem = Extract<keyof typeof copy.en, `handoff_${string}` | "unknown">;
 const phase = (v: unknown): Phase | undefined =>
-  v === "opening" || v === "archived" || v === "source_kept" ? v : undefined;
+  v === "opening" ||
+  v === "archived" ||
+  v === "source_kept" ||
+  v === "continued"
+    ? v
+    : undefined;
 
 type Offer = {
   idempotency_key: string;
@@ -34,6 +40,7 @@ type Read = {
   previousState?: Phase;
   next?: string;
   nextState?: Phase;
+  nextTitle?: string;
   ancestors: string[];
 };
 const empty: Read = { ancestors: [] };
@@ -87,6 +94,10 @@ function decodeRead(value: unknown, id: string): Read {
         ? to
         : undefined,
     nextState: phase(body.transition_state),
+    nextTitle:
+      typeof transition.continued_title === "string"
+        ? transition.continued_title
+        : undefined,
   };
 }
 
@@ -206,7 +217,11 @@ export function HandoffLinks({
         </Link>
       ) : null}
       {handoff.next ? (
-        <Link to={href(workspace, handoff.next)}>{t.next}</Link>
+        <Link to={href(workspace, handoff.next)}>
+          {handoff.nextState === "continued" && handoff.nextTitle
+            ? t.continued(handoff.nextTitle)
+            : t.next}
+        </Link>
       ) : null}
       {checking || state === "source_kept" ? (
         <span role="status">
@@ -270,7 +285,7 @@ export function HandoffCard({
   const [height, setHeight] = useState<number>();
   const root = useRef<HTMLElement>(null);
   const [dismissed, setDismissed] = useState<string>();
-  const [problem, setProblem] = useState<keyof typeof copy.en>();
+  const [problem, setProblem] = useState<Problem>();
   const last = useRef({ id, csrf, onStarted });
   last.current = { id, csrf, onStarted };
   const mounted = useRef(false);
@@ -311,8 +326,10 @@ export function HandoffCard({
       if (!response.ok) {
         const code = record(body.error).code;
         setProblem(
-          typeof code === "string" && Object.hasOwn(copy.en, code)
-            ? (code as keyof typeof copy.en)
+          typeof code === "string" &&
+            code.startsWith("handoff_") &&
+            Object.hasOwn(copy.en, code)
+            ? (code as Problem)
             : "unknown",
         );
         return;
@@ -330,7 +347,9 @@ export function HandoffCard({
         `pi:${link.from}` !== id ||
         link.key !== key ||
         !isConversation(to) ||
-        (body.state !== "opening" && body.state !== "archived")
+        (body.state !== "opening" &&
+          body.state !== "archived" &&
+          body.state !== "continued")
       ) {
         setProblem("unknown");
         return;

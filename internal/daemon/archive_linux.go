@@ -107,6 +107,14 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		snapshotError(w, 409, "control_uncertain")
 		return
 	}
+	if in.handoff != nil {
+		// A click on Continue is not consent to put unanswered questions
+		// away. Leave the source available if any remain on its branch.
+		if branch, ok := scanBranchFile(native.path, c.cfg.UID); !ok || len(branch.questions) != 0 {
+			snapshotError(w, 409, "handoff_work_unknown")
+			return
+		}
+	}
 	if in.Archived {
 		// Archive must be ordered against browser admission and native writers.
 		// Restore only changes presentation. A terminal Pi must not block it
@@ -205,7 +213,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		c.memberMu.Lock()
 		defer c.memberMu.Unlock()
 		stored, err := readHandoffOffers(state, id)
-		if err != nil || stored.Offer == nil || stored.Offer.Key != link.Key || link != *in.handoff || session == nil || !session.handoff.current(session) || session.handoff.Key != link.Key || !handoffIdle(session) || !handoffPersonal(c.home, id) || !handoffPersonal(c.home, link.To) {
+		if err != nil || stored.Offer == nil || stored.Offer.Key != link.Key || link != *in.handoff || session == nil || !session.handoff.current(session) || session.handoff.Key != link.Key || !handoffIdle(session) || session.question != nil || len(session.queuedQuestions) != 0 || !handoffPersonal(c.home, id) || !handoffPersonal(c.home, link.To) {
 			snapshotError(w, 409, "handoff_stale")
 			return
 		}

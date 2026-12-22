@@ -13,7 +13,10 @@ test('the first model input names inherited workers apart from the prepared prom
   const message = handoffOpeningMessage({ ...offer, worker_run_ids: [run] });
   const [preamble, prompt] = message.content.split('\n\n');
   assert.match(preamble, new RegExp(run));
-  assert.match(preamble, /start your own waits.*handle open worker questions/);
+  assert.match(preamble, /Before telling the person.*taskfleet run list --creator-session current --json/);
+  assert.match(preamble, /not Habitat takeovers.*--dry-run.*unchanged means already yours/);
+  assert.match(preamble, /taken_over with applied: false.*not that it moved.*recheck once/);
+  assert.match(preamble, /Start your own waits and handle open questions for workers you own/);
   assert.equal(prompt, offer.prompt);
   assert.doesNotMatch(handoffOpeningMessage({ ...offer, worker_run_ids: [] }).content, /Taskfleet/);
 });

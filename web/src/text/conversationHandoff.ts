@@ -10,6 +10,7 @@ export const conversationHandoffText = catalog(
     previous: "Edellinen keskustelu",
     openingAuthor: "Edellisen keskustelun agentin aloitusviesti",
     next: "Avaa jatkokeskustelu",
+    continued: (title: string) => `Työ jatkuu keskustelussa: ${title}`,
     opening:
       "Tarkistetaan, että aloitusviesti tallentui ennen edellisen keskustelun arkistointia.",
     sourceKept:
@@ -50,6 +51,7 @@ export const conversationHandoffText = catalog(
     previous: "Previous conversation",
     openingAuthor: "Opening message from the previous conversation’s agent",
     next: "Open the continuation",
+    continued: (title: string) => `Work continues in: ${title}`,
     opening:
       "Checking that the opening prompt was saved before archiving the previous conversation.",
     sourceKept:

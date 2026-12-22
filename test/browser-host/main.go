@@ -194,6 +194,7 @@ func main() {
 	if len(os.Args) != 2 {
 		log.Fatal("usage: browser-host <built web/dist>")
 	}
+	daemon.UseFixtureAgentTools()
 	u, e := user.Current()
 	if e != nil {
 		log.Fatal(e)

@@ -169,7 +169,8 @@ func (b *fakeBridge) handle(conn net.Conn) {
 			b.s.append(map[string]any{"type": "model_change", "provider": "openai-codex", "modelId": "gpt-6.1-sol"})
 			b.s.append(map[string]any{"type": "thinking_level_change", "thinkingLevel": "high"})
 			b.s.append(map[string]any{"type": "session_info", "name": q.Title})
-			b.s.append(map[string]any{"type": "message", "message": map[string]any{"role": "system", "content": "Synthetic provider system section"}})
+			// Real provider system records can exceed the old 128 KiB opening window.
+			b.s.append(map[string]any{"type": "message", "message": map[string]any{"role": "system", "content": strings.Repeat("Synthetic provider system section. ", 3900)}})
 			b.custom("[Open Habitat] The person chose to open a fresh conversation. The following handoff was written by the previous agent, not by the person.\n\n"+q.Prompt, map[string]any{"customType": "oh-conversation-handoff", "id": q.Handoff})
 			reply := "Sain jatkoehdotuksen. En julkaise mitään."
 			if len(q.WorkerRuns) > 0 {
@@ -321,7 +322,11 @@ func (b *fakeBridge) startRailWait(prompt string) {
 	b.emit(map[string]any{"type": "agent_start"})
 	start := time.Now().UnixMilli()
 	b.mu.Lock()
-	b.procs = append(b.procs, &fakeProc{id: "proc_a11a", name: "rail wait", command: "sleep 90", start: start, status: "running", lastOutput: start, wakes: true})
+	command := "sleep 90"
+	if prompt == "fixture taskfleet wait" {
+		command = "taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json"
+	}
+	b.procs = append(b.procs, &fakeProc{id: "proc_a11a", name: "rail wait", command: command, start: start, status: "running", lastOutput: start, wakes: true})
 	b.mu.Unlock()
 	b.s.reply(b.emit, "Fixture progress reply")
 }

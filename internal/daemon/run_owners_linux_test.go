@@ -52,6 +52,29 @@ func takeoverFixture(t *testing.T) (*ConversationController, string) {
 	return c, home
 }
 
+func TestRunTakeoverCannotRefillRetiringHandoffSource(t *testing.T) {
+	c, home := takeoverFixture(t)
+	source := c.sessions[turnTestID]
+	link := handoffLink{From: turnTestID, To: takeoverOld, Key: sectionGeneration}
+	q := agentConversationQuery{id: "pi:" + source.id, workspace: source.workspace, current: true, generation: sectionGeneration}
+	ids := []string{takeoverWorker}
+	source.handoff = &handoffAttempt{starting: true}
+	if _, status, code := c.takeOverRuns(t.Context(), q, ids, false); status != 409 || code != "handoff_in_progress" {
+		t.Fatalf("takeover while the source retires: %d %q", status, code)
+	}
+	state, err := loadVisibility(home)
+	if err != nil || putHandoffField(state, source.id, "archived_at", json.RawMessage(`"2026-01-01T12:00:00Z"`)) != nil || saveVisibility(home, state) != nil {
+		t.Fatalf("save archive: %v", err)
+	}
+	source.handoff = nil // after handoffFinished, but before the idle Pi stops
+	if _, status, code := c.takeOverRuns(t.Context(), q, ids, false); status != 409 || code != "conversation_archived" {
+		t.Fatalf("takeover into archived source: %d %q", status, code)
+	}
+	if workers, code := c.handoffWorkers(t.Context(), link); len(workers) != 0 || code != "" {
+		t.Fatalf("retired source gained a worker: %v %q", workers, code)
+	}
+}
+
 func TestGroupAdoptableRunsKeepsInventoryOrder(t *testing.T) {
 	_, home := takeoverFixture(t)
 	runs, ok := listTaskfleetRuns(t.Context(), home)

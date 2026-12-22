@@ -11,7 +11,7 @@
   "$defs": {
     "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
     "conversation": { "type": "string", "pattern": "^pi:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
-    "phase": { "description": "Observed transition phase; an independently archived source also counts as archived.", "enum": ["opening", "archived", "source_kept"] },
+    "phase": { "description": "Observed transition phase; an independently archived source also counts as archived.", "enum": ["opening", "archived", "source_kept", "continued"] },
     "offer": {
       "type": "object", "additionalProperties": false,
       "required": ["idempotency_key", "title", "preview", "prompt"],
@@ -38,7 +38,8 @@
         "from": { "$ref": "#/$defs/uuid" },
         "to": { "$ref": "#/$defs/uuid" },
         "key": { "$ref": "#/$defs/uuid" },
-        "archived": { "type": "boolean", "description": "The handoff itself completed the source archive; this is not the current archive observation." }
+        "archived": { "type": "boolean", "description": "The handoff itself completed the source archive; this is not the current archive observation." },
+        "continued_title": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Initial title of the proved successor when the source was kept open." }
       }
     },
     "read": {
@@ -70,7 +71,7 @@
       "required": ["schema_version", "state"],
       "properties": {
         "schema_version": { "const": 1 },
-        "state": { "enum": ["dismissed", "opening", "archived", "source_kept", "unconfirmed"] },
+        "state": { "enum": ["dismissed", "opening", "archived", "source_kept", "continued", "unconfirmed"] },
         "transition": { "$ref": "#/$defs/transition" },
         "opening": { "$ref": "#/$defs/opening" }
       },

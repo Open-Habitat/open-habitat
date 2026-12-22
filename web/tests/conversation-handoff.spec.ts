@@ -519,6 +519,33 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const source = await setup(page);
     const run = "01m53wnktnxb4w2xgdd79a66de";
+    const worker = async (ask = "") => {
+      expect(
+        (
+          await page.request.get(
+            `/fixture/taskfleet?parent=${source.slice(3)}&workspace=git-project&status=running&ask=${ask}`,
+          )
+        ).ok(),
+      ).toBe(true);
+    };
+    await worker(width === 390 ? "open" : "");
+    if (width === 1440) {
+      await input(page).fill("fixture taskfleet wait");
+      await page.getByTestId("send").click();
+      await expect(page.getByText("Fixture progress reply")).toBeVisible();
+      await page.getByTestId("background-processes").click();
+      await page
+        .getByTestId("process-open")
+        .and(page.locator('[data-process-id="proc_a11a"]'))
+        .click();
+      await page
+        .getByTestId("process-dialog")
+        .getByTestId(/^(stop-process|process-stop)$/)
+        .filter({ visible: true })
+        .click();
+      await page.getByTestId("process-close").click();
+      await expect(page.getByText("Fixture wake reply")).toBeVisible();
+    }
     await send(page, "fixture jatkumo");
     const list = async (id: string) => {
       const response = await page.request.get(`/api/v1/agents/${id}/spinoffs`);
@@ -528,19 +555,14 @@ for (const width of [1440, 390]) {
         parent_ask?: { question: string };
       }[];
     };
-    const worker = async (ask = "") => {
-      expect(
-        (
-          await page.request.get(
-            `/fixture/taskfleet?parent=${source.slice(3)}&workspace=ordinary-dir&status=running&ask=${ask}`,
-          )
-        ).ok(),
-      ).toBe(true);
-    };
-    await worker(width === 390 ? "open" : "");
     await expect
       .poll(() => list(source))
-      .toEqual([expect.objectContaining({ run_id: run })]);
+      .toEqual([
+        expect.objectContaining({
+          run_id: run,
+          other_repository: "git-project",
+        }),
+      ]);
     await expect(start(page)).toBeEnabled();
     if (width === 1440) {
       const refuse = async (on: boolean) =>
@@ -610,6 +632,35 @@ for (const width of [1440, 390]) {
     await expect(page.getByText(/Pudotetaanko v1-rajapinta\?/)).toBeVisible();
   });
 }
+
+test("@handoff keeps a source with unanswered questions quiet and links to the successor", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const source = await setup(page);
+  await send(page, "Fixture: open two questions");
+  await send(page, "fixture jatkumo");
+  const item = `agent-item-${source}`;
+  await expect(page.getByTestId("rail-yours").getByTestId(item)).toBeVisible();
+  const title = (await state(page, source)).offer.title;
+  await start(page).click();
+  await expect(page.getByTestId("handoff-opening")).toBeVisible();
+  const dest = idOf(page);
+  expect(dest).not.toBe(source);
+  await expect
+    .poll(async () => (await state(page, source)).transition_state)
+    .toBe("continued");
+  await expect(page.getByTestId("rail-yours").getByTestId(item)).toHaveCount(0);
+  const quiet = page.getByTestId("rail-quiet").getByTestId(item);
+  await expect(quiet).toBeVisible();
+  await quiet.click();
+  const links = page.getByTestId("handoff-links");
+  await expect(links).toContainText("Työ jatkuu keskustelussa:");
+  await expect(
+    links.getByRole("link", { name: `Työ jatkuu keskustelussa: ${title}` }),
+  ).toHaveAttribute("href", new RegExp(`conversation=${dest}$`));
+  await expect(page.getByTestId("archived-foot")).toHaveCount(0);
+});
 
 test("@handoff leaves a bound background process under the original conversation", async ({
   page,

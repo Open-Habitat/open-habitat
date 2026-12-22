@@ -5,6 +5,7 @@ package daemon
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -229,11 +230,23 @@ func TestHandoffNativeProofNamesFirstMessage(t *testing.T) {
 {"type":"session_info","id":"name","parentId":"thinking","name":"Synthetic successor"}
 {"type":"message","id":"system","parentId":"name","message":{"role":"system","content":"Synthetic provider section"}}
 `
+	longPrefix := strings.Replace(providerPrefix, "Synthetic provider section", strings.Repeat("a", 132200), 1)
 	opening := strings.Replace(custom, `"parentId":null`, `"parentId":"system"`, 1)
+	bookkeeping := strings.Repeat(`{"type":"custom_message","customType":"other-extension","details":[1]}`+"\n", 70)
 	for _, item := range []struct {
 		records string
 		want    bool
-	}{{custom, true}, {providerPrefix + opening, true}, {providerPrefix + first + opening, false}, {strings.Replace(first, `"user"`, `"assistant"`, 1) + custom, false}, {first, false}} {
+	}{
+		{custom, true},
+		{providerPrefix + opening, true},
+		{longPrefix + opening, true},
+		{bookkeeping + longPrefix + opening, true},
+		{longPrefix + first + opening, false},
+		{longPrefix + strings.TrimSuffix(opening, "\n"), false},
+		{longPrefix + strings.Replace(opening, key, id, 1) + opening, false},
+		{strings.Replace(first, `"user"`, `"assistant"`, 1) + custom, false},
+		{first, false},
+	} {
 		if err := os.WriteFile(path, append(append([]byte{}, header...), []byte("\n"+item.records)...), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -342,23 +355,37 @@ func TestHandoffWakeTransferKeepsOneOwnerAndOriginalTime(t *testing.T) {
 	}
 }
 
-func TestHandoffMovesWorkersEvenIfSourceCannotArchive(t *testing.T) {
+func TestHandoffMovesStoppedWaitWorkers(t *testing.T) {
 	c, home := takeoverFixture(t)
 	c.cfg.UID = os.Geteuid()
+	c.discover = func(transport.Config) Discovery { return Discovery{State: "absent"} }
 	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
 		t.Fatal(err)
 	}
 	link := handoffLink{From: takeoverOld, To: turnTestID, Key: "33333333-3333-4333-8333-333333333333"}
+	o := &handoffAttempt{handoffOffer: handoffOffer{Key: link.Key, Title: "Next phase"}, starting: true, claimed: true}
 	state, err := loadVisibility(home)
-	if err != nil || putHandoff(state, link) != nil || saveVisibility(home, state) != nil {
+	if err != nil || putHandoff(state, link) != nil || putHandoffOffers(state, link.From, handoffOffers{Offer: &o.handoffOffer}) != nil || saveVisibility(home, state) != nil {
 		t.Fatalf("persist claim: %v", err)
 	}
 	source, dest := c.sessions[link.From], c.sessions[link.To]
-	o := &handoffAttempt{handoffOffer: handoffOffer{Key: link.Key}, starting: true, claimed: true}
+	source.cwd = filepath.Join(home, "src", "conductor")
+	dest.cwd = source.cwd
+	source.state = "idle"
 	source.handoff = o
+	source.rpc = testProcessPeer(t, os.Getpid(), func(conn net.Conn) {
+		var q map[string]any
+		if json.NewDecoder(conn).Decode(&q) != nil || q["op"] != "list" {
+			return
+		}
+		_ = json.NewEncoder(conn).Encode(map[string]any{"ok": true, "data": map[string]any{"protocol": 1, "records": []any{map[string]any{
+			"id": "proc_abcd", "name": "wait", "command": "taskfleet run wait " + takeoverWorker, "startTime": 1000, "endTime": 2000, "status": "killed",
+		}}}})
+	})
 	dest.historyPath = filepath.Join(home, "successor.jsonl")
 	opening := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"cwd":%q}`+"\n"+
-		`{"type":"custom_message","id":"opening","customType":"oh-conversation-handoff","details":{"id":%q}}`+"\n", link.To, home, link.Key)
+		`{"type":"message","id":"system","message":{"role":"system","content":%q}}`+"\n"+
+		`{"type":"custom_message","id":"opening","parentId":"system","customType":"oh-conversation-handoff","details":{"id":%q}}`+"\n", link.To, dest.cwd, strings.Repeat("a", 132200), link.Key)
 	if err := os.WriteFile(dest.historyPath, []byte(opening), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -366,16 +393,37 @@ func TestHandoffMovesWorkersEvenIfSourceCannotArchive(t *testing.T) {
 	if code != "" || len(workers) != 2 {
 		t.Fatalf("worker selection: %q %+v", code, workers)
 	}
-	// The source has no process bridge, so its work cannot be proved clear
-	// for archiving. The stored opening means the successor already exists.
-	c.finishHandoff(source, dest, o, link, nativeSession{}, time.Now(), workers)
+	for _, worker := range workers {
+		if worker.SourceRepo == "" || worker.SourceRepo == source.cwd {
+			t.Fatalf("expected a cross-repository worker, got %q", worker.SourceRepo)
+		}
+	}
+	// Even another proved handoff may not refill a conversation that
+	// is itself retiring. Once the attempt is gone, the move may proceed.
+	dest.handoff = &handoffAttempt{starting: true}
+	if c.transferHandoffWorkers(source, dest, o, link, workers) {
+		t.Fatal("moved workers into a retiring successor")
+	}
+	dest.handoff = nil
+	began := time.Now()
+	if code := c.handoffWork(t.Context(), source, began); code != "" {
+		t.Fatalf("a stopped wait must not block handoff: %s", code)
+	}
+	// The source has no archivable native history in this fixture. The
+	// stored opening means the successor still gets the workers.
+	c.finishHandoff(source, dest, o, link, nativeSession{}, began, workers)
 	for _, id := range []string{takeoverWorker, takeoverSecond} {
 		if got := owner(t, c, home, id); got != link.To {
 			t.Fatalf("worker %s belongs to %q, want successor", id, got)
 		}
 	}
-	if got, err := loadVisibility(home); archiveFact(got, err, "pi:"+link.From) != "active" {
-		t.Fatal("source must stay active when its processes cannot be checked")
+	got, err := loadVisibility(home)
+	if archiveFact(got, err, "pi:"+link.From) != "active" || handoffAnnotation(got, link.From).ContinuedTitle != o.Title {
+		t.Fatal("source must stay open with a pointer when archive cannot be proved safe")
+	}
+	marks, err := readTurnMarks(home)
+	if choice := marks.Sections["pi:"+link.From]; err != nil || choice.Section != "quiet" {
+		t.Fatalf("source was not quieted: choice=%+v err=%v", choice, err)
 	}
 }
 

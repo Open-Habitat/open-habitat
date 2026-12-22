@@ -3,7 +3,6 @@
 package daemon
 
 import (
-	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -135,10 +134,11 @@ func (c *ConversationController) retireHandoffLocked(id string) (err error) {
 }
 
 type handoffLink struct {
-	From     string `json:"from"`
-	To       string `json:"to"`
-	Key      string `json:"key"`
-	Archived bool   `json:"archived"`
+	From           string `json:"from"`
+	To             string `json:"to"`
+	Key            string `json:"key"`
+	Archived       bool   `json:"archived"`
+	ContinuedTitle string `json:"continued_title,omitempty"` // proved and transferred, but left open
 }
 
 func ValidHandoffText(preview, prompt string) bool {
@@ -864,7 +864,12 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 	defer cancel()
 	ticker := time.NewTicker(700 * time.Millisecond)
 	defer ticker.Stop()
-	transferred := false
+	transferred, archived := false, false
+	defer func() {
+		if transferred && !archived {
+			c.quietHandoffSource(s, o, link)
+		}
+	}()
 	for {
 		c.mu.Lock()
 		stop := c.closed || !o.current(s) || dest.dead || dest.authError != ""
@@ -880,10 +885,16 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 			transferred = c.transferHandoffWorkers(s, dest, o, link, workers)
 		}
 		if transferred && c.wakeFire.TryLock() {
+			res := new(handoffResponse)
 			if c.handoffWork(ctx, s, began) == "" {
-				c.archiveInput(ctx, new(handoffResponse), s.id, archiveRequest{WorkspaceID: s.workspace, Archived: true, ObservationToken: archiveObservation(native), PreviousArchive: "active", handoff: &link})
+				// Check again after transfer: a worker not in the opening
+				// (for example one adopted since dispatch) must not be hidden.
+				if remaining, code := c.handoffWorkers(ctx, link); code == "" && len(remaining) == 0 {
+					c.archiveInput(ctx, res, s.id, archiveRequest{WorkspaceID: s.workspace, Archived: true, ObservationToken: archiveObservation(native), PreviousArchive: "active", handoff: &link})
+				}
 			}
 			c.wakeFire.Unlock()
+			archived = res.code == http.StatusOK
 			return
 		}
 		select {
@@ -891,6 +902,35 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 			return
 		case <-ticker.C:
 		}
+	}
+}
+
+// Continuing retires the source's old reply, not whatever new turn the
+// person may have started while we were checking whether it can be archived.
+func (c *ConversationController) quietHandoffSource(source *conversation, o *handoffAttempt, link handoffLink) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	visibilityWriter.Lock()
+	defer visibilityWriter.Unlock()
+	c.memberMu.Lock()
+	defer c.memberMu.Unlock()
+	state, err := loadVisibility(c.home)
+	key := "pi:" + link.From
+	if err != nil || c.closed || c.sessions[source.id] != source || !o.current(source) || !handoffIdle(source) ||
+		!handoffEnabled(c.home) || !handoffPersonal(c.home, link.From) || !handoffPersonal(c.home, link.To) ||
+		archiveFact(state, nil, key) != "active" || handoffAnnotation(state, link.From) != link {
+		return
+	}
+	stored, err := readHandoffOffers(state, link.From)
+	if err != nil || stored.Offer == nil || *stored.Offer != o.handoffOffer {
+		return
+	}
+	link.ContinuedTitle = o.Title
+	stored.Offer, stored.Reason = nil, "started"
+	if putHandoff(state, link) == nil && putHandoffOffers(state, link.From, stored) == nil && saveVisibility(c.home, state) == nil {
+		// Reuse the turn-scoped rail choice. The next turn can claim
+		// attention again; an explicit mark from the person still wins.
+		_, _, _ = setAgentSection(c.home, key, "quiet", time.Now())
 	}
 }
 
@@ -936,6 +976,9 @@ func (c *ConversationController) handoffStatus(state workspaceVisibility, link h
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if link.ContinuedTitle != "" {
+		return "continued"
+	}
 	if s := c.sessions[link.From]; s != nil && s.handoff != nil && s.handoff.starting {
 		return "opening"
 	}
@@ -1015,9 +1058,9 @@ func handoffOpeningText(e nativeEntry) (bool, string) {
 	return true, prompt
 }
 
-// Read a small native prefix. The opening must precede any user or assistant
-// message. Pi can persist system prompt sections before it; a positive bridge
-// reply alone doesn't prove Pi persisted the opening.
+// The opening must precede any user or assistant message. Walk complete
+// records with the native per-record bound: Pi can persist a whole provider
+// system prompt before the opening, so a fixed byte window is not proof.
 func confirmedHandoff(path string, uid int, id, key string) bool {
 	if path == "" {
 		return false
@@ -1028,30 +1071,30 @@ func confirmedHandoff(path string, uid int, id, key string) bool {
 	}
 	present := false
 	_, ok := readNativeStream(path, uid, func(r io.Reader) {
-		scanner := bufio.NewScanner(io.LimitReader(r, 128<<10))
-		scanner.Buffer(make([]byte, 4096), 128<<10)
-		for scanner.Scan() {
+		_, _ = eachNativeLine(r, func(line []byte) bool {
 			var e struct {
 				Type    string `json:"type"`
 				Custom  string `json:"customType"`
 				Message struct {
 					Role string `json:"role"`
 				} `json:"message"`
-				Details struct {
-					ID string `json:"id"`
-				} `json:"details"`
+				Details json.RawMessage `json:"details"`
 			}
-			if json.Unmarshal(scanner.Bytes(), &e) != nil {
-				return
+			if json.Unmarshal(line, &e) != nil {
+				return false
 			}
 			if e.Type == "custom_message" && e.Custom == "oh-conversation-handoff" {
-				present = e.Details.ID == key
-				return
+				var details struct {
+					ID string `json:"id"`
+				}
+				present = json.Unmarshal(e.Details, &details) == nil && details.ID == key
+				return false
 			}
 			if e.Type == "message" && (e.Message.Role == "user" || e.Message.Role == "assistant") {
-				return
+				return false
 			}
-		}
+			return true
+		})
 	})
 	return ok && present
 }

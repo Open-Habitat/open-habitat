@@ -29,6 +29,12 @@ var agentSelectedRuntime = func() string {
 	return ""
 }
 
+// UseFixtureAgentTools is called at synthetic browser-host startup, before
+// serving requests. Its fake homes must not use a real installation's tools.
+func UseFixtureAgentTools() {
+	agentSelectedRuntime = func() string { return "" }
+}
+
 // managedTaskfleet names the guarded entry point, not the raw successor.
 // A missing guard in an isolated runtime must not fall through to personal PATH.
 func managedTaskfleet(release, selected string) string {

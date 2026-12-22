@@ -195,11 +195,15 @@ func (c *ConversationController) agentNotices(w http.ResponseWriter, r *http.Req
 // staleLaunch reports a --current context that no longer names this
 // daemon's live launch; it is decided before any native read or body.
 func (c *ConversationController) staleLaunch(q agentConversationQuery) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.staleLaunchLocked(q)
+}
+
+func (c *ConversationController) staleLaunchLocked(q agentConversationQuery) bool {
 	if !q.current {
 		return false
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	s := c.sessions[strings.TrimPrefix(q.id, "pi:")]
 	return s == nil || s.dead || s.rpc == nil || s.workspace != q.workspace || s.rpc.processGeneration != q.generation || s.rpc.closing.Load() || channelClosed(s.rpc.exited)
 }

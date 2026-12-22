@@ -630,7 +630,7 @@ export function wakeInBranch(context, id) {
 
 export function handoffOpeningMessage({ handoff_id, prompt, worker_run_ids }) {
   const workers = worker_run_ids.length
-    ? `\nThese Taskfleet runs are part of your handoff: ${worker_run_ids.join(', ')}. Open Habitat transfers them when it confirms the opening. Inspect their current state, start your own waits for unfinished work, and handle open worker questions here. The old waits were not transferred. If Habitat could not confirm the switch, check which conversation owns the runs before deciding who should handle them.`
+    ? `\nThese Taskfleet runs are part of your handoff: ${worker_run_ids.join(', ')}. Open Habitat moves them only after the opening is saved in Pi history. Before telling the person who owns them, run taskfleet run list --creator-session current --json. That lists native creators, not Habitat takeovers: check the listed handoff IDs with open-habitat agent run update --current --dry-run --run ID --json (unchanged means already yours; taken_over with applied: false means the dry run would move it, not that it moved). If not confirmed, recheck once before saying that it did not move and explaining how to take over the affected active runs with agent run update without --dry-run. Start your own waits and handle open questions for workers you own; the old waits were not transferred.`
     : '';
   return {
     customType: 'oh-conversation-handoff', display: true,

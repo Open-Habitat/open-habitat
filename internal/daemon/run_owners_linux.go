@@ -334,8 +334,23 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 		reply["applied"] = true
 		return reply, 0, ""
 	}
-	if c.staleLaunch(q) {
+	// Order the write against handoff admission and archive as well as
+	// other takeovers. The source must not gain a worker after its final
+	// inventory check or before its archived launch stops.
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.staleLaunchLocked(q) {
 		return nil, 409, "current_context_stale"
+	}
+	if s := c.sessions[me]; s != nil && s.handoff != nil && s.handoff.starting {
+		return nil, 409, "handoff_in_progress"
+	}
+	state, err := loadVisibility(c.home)
+	switch archiveFact(state, err, q.id) {
+	case "archived":
+		return nil, 409, "conversation_archived"
+	case "unknown":
+		return nil, 503, "native_source_unavailable"
 	}
 	if status, code := recordRunOwners(c.home, owners, q.id, results, byID, time.Now()); status != 0 {
 		return nil, status, code
@@ -471,11 +486,11 @@ func (c *ConversationController) transferHandoffWorkers(source, dest *conversati
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
 	if c.closed || c.sessions[source.id] != source || !o.current(source) || c.sessions[dest.id] != dest ||
-		!handoffEnabled(c.home) || !handoffPersonal(c.home, source.id) || !handoffPersonal(c.home, dest.id) {
+		dest.handoff != nil && dest.handoff.starting || !handoffEnabled(c.home) || !handoffPersonal(c.home, source.id) || !handoffPersonal(c.home, dest.id) {
 		return false
 	}
 	state, err := loadVisibility(c.home)
-	if err != nil || handoffAnnotation(state, link.From) != link {
+	if err != nil || handoffAnnotation(state, link.From) != link || archiveFact(state, nil, "pi:"+link.To) != "active" {
 		return false
 	}
 	owners, changed, code := handoffRunOwners(c.home, link, workers)

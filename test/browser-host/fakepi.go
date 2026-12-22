@@ -422,7 +422,7 @@ func runFakePi(args []string) {
 				continue
 			}
 			go func(prompt string) {
-				if prompt == "fixture rail wake wait" {
+				if prompt == "fixture rail wake wait" || prompt == "fixture taskfleet wait" {
 					bridge.startRailWait(prompt)
 				} else if prompt == "fixture display check" {
 					emit(map[string]any{"type": "agent_start"})

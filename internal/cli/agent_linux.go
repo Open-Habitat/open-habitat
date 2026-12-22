@@ -398,6 +398,12 @@ func agentResponseError(method, path string, status int, code string) error {
 	if path == daemon.AgentRunsPath && code == "taskfleet_unavailable" {
 		return &cliError{code: code, message: "Taskfleet is not installed for this account, so there is no run to take over; nothing was changed", exit: 1}
 	}
+	if path == daemon.AgentRunsPath && code == "handoff_in_progress" {
+		return &cliError{code: code, message: "this conversation is handing off; inspect ownership in the successor once it opens; nothing was changed", exit: 1}
+	}
+	if path == daemon.AgentRunsPath && code == "conversation_archived" {
+		return &cliError{code: code, message: "this conversation is archived; take over the run in an active conversation; nothing was changed", exit: 1}
+	}
 	if path == daemon.AgentSectionPath && code == "conversation_not_running" {
 		return &cliError{code: code, message: "the conversation's turn is not running; choose the section during your own turn, after writing the reply it describes", exit: 1}
 	}
