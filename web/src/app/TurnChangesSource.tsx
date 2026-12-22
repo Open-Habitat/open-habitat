@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { FileLinkContext } from "../components/fileRefs";
 import { TurnChanges, TurnChangesUnread } from "../components/TurnChanges";
 import { fullTextBlock, type HistoryEntry } from "./history";
+import type { ReviewTurn } from "./lineReview";
 import {
   readTurnChanges,
   readTurnDiff,
@@ -15,8 +16,11 @@ import {
   workspacePath,
 } from "./turnChanges";
 
-/** The workspace directory a conversation's relative tool paths resolve in. */
-export const TurnChangesRoot = createContext<string | undefined>(undefined);
+export const TurnChangesRoot = createContext<{
+  /** The workspace directory the conversation's relative tool paths resolve in. */
+  path?: string;
+  review?: (turn: ReviewTurn, opener: HTMLButtonElement) => void;
+}>({});
 
 const tools = new Set(["edit", "write", "read", "bash"]);
 
@@ -182,7 +186,7 @@ function scroller(place: Element): Element | null {
  * the page, the area clips the place first and a margin never applies, so a
  * turn was read only when its last pixel was scrolled into sight, and a turn
  * a jump or a restored position passed over showed nothing. */
-export function useNear() {
+export function useNear(rootMargin = "800px 0px") {
   const [place, setPlace] = useState<HTMLSpanElement | null>(null);
   const [near, setNear] = useState(
     () => typeof IntersectionObserver === "undefined",
@@ -193,11 +197,11 @@ export function useNear() {
       (seen) => {
         if (seen.some((e) => e.isIntersecting)) setNear(true);
       },
-      { root: scroller(place), rootMargin: "800px 0px" },
+      { root: scroller(place), rootMargin },
     );
     observer.observe(place);
     return () => observer.disconnect();
-  }, [near, place]);
+  }, [near, place, rootMargin]);
   return [near, setPlace] as const;
 }
 
@@ -242,7 +246,7 @@ export function TurnChangesSource({
   /** Keep a collapsed row's place when opening on an already settled reply. */
   reserveRow?: boolean;
 }) {
-  const root = useContext(TurnChangesRoot);
+  const { path: root, review } = useContext(TurnChangesRoot);
   const links = useContext(FileLinkContext);
   const calls: Call[] = entries.flatMap((entry) =>
     (entry.blocks ?? []).flatMap((block, index) => {
@@ -331,7 +335,7 @@ export function TurnChangesSource({
           files: withSnapshot(
             files,
             snapshot.files,
-            (path) => readTurnDiff(agentId, userKey, path),
+            (path, signal) => readTurnDiff(agentId, userKey, path, signal),
             snapshot.files_more === 0,
           ),
           unrecorded: snapshot.skipped,
@@ -371,6 +375,21 @@ export function TurnChangesSource({
   return (
     <TurnChanges
       files={read.files}
+      onReview={
+        review &&
+        userKey &&
+        read.key === key &&
+        read.files.some(
+          (f) =>
+            f.snapshotDiff || (f.before !== undefined && f.after !== undefined),
+        )
+          ? (opener) =>
+              review(
+                { key: userKey, files: read.files ?? [], more: read.filesMore },
+                opener,
+              )
+          : undefined
+      }
       start={startedAt}
       end={end}
       interims={interims}

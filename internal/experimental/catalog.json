@@ -10,10 +10,19 @@
     { "id": "antigravity-conversations", "landed": true },
     { "id": "site-text", "landed": true },
     { "id": "site-api-keys", "landed": true },
-    { "id": "taskfleet-owner-pi", "landed": true }
+    { "id": "taskfleet-owner-pi", "landed": true },
+    { "id": "line-review", "landed": true }
   ],
   "fi": {
     "features": {
+      "line-review": {
+        "name": "Muutosten katselmointi",
+        "desc": "Kommentoi muuttuneiden tiedostojen rivejä ja lähetä kaikki kohdat agentille yhdessä viestissä.",
+        "where": "Oman keskustelun Muutokset-kortissa, kun rivinumerot ovat tiedossa.",
+        "shows": "Muutokset ja kommentit keskustelun vieressä. Puhelimella näkymä avautuu koko ruudulle.",
+        "needs": "Kommentit voi lähettää, kun agentti odottaa viestiäsi.",
+        "caption": "Katselmoi"
+      },
       "taskfleet-owner-pi": {
         "name": "Oma Pi-kokeilu",
         "desc": "Kokeile Pi:tä erillisessä keskustelussa, jonka vain sinä voit avata.",
@@ -128,6 +137,14 @@
   },
   "en": {
     "features": {
+      "line-review": {
+        "name": "Review changes",
+        "desc": "Comment on lines in changed files and send all the comments to the agent in one message.",
+        "where": "In the Changes card in your own conversation when line numbers are available.",
+        "shows": "Changes and comments beside the conversation. On a phone the review takes up the whole screen.",
+        "needs": "You can send comments when the agent is waiting for your message.",
+        "caption": "Review"
+      },
       "taskfleet-owner-pi": {
         "name": "Private Pi trial",
         "desc": "Try Pi in a separate conversation that only you can open.",

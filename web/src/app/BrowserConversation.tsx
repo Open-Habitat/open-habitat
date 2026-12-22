@@ -66,6 +66,7 @@ import { EditorReplaceNote } from "../components/EditorReplaceNote";
 import { FileToolCard, fileStat } from "../components/FileToolCard";
 import type { MarkState } from "../components/HabitatMark";
 import { Icon } from "../components/Icon";
+import { LineReview } from "../components/LineReview";
 import { ModelChip } from "../components/ModelChip";
 import type { RailRename } from "../components/Navigation";
 import { providerPrefix } from "../components/ModelPicker";
@@ -212,6 +213,7 @@ import {
   useHeldMessages,
 } from "./heldMessages";
 import type { HistoryEntry } from "./history";
+import type { ReviewTurn } from "./lineReview";
 import { latestOutput, latestThought, useLiveWork } from "./liveWork";
 import {
   ApprovalCard,
@@ -830,6 +832,7 @@ function BrowserConversationContent({
     sendObservation,
     draftNow,
     changeDraft,
+    restorationKey: id ? `${draftSource.key}:restored-send` : undefined,
   });
   useReadingPositionLayout({
     entries,
@@ -1275,6 +1278,7 @@ function BrowserConversationContent({
     commandId?: string,
     replyTo?: ReplyTo,
     replyDisplay?: ReplyDisplayHint,
+    onHandoff?: () => void,
   ) => {
     held.setNotice("");
     const sent = await submitDirect(
@@ -1283,6 +1287,7 @@ function BrowserConversationContent({
       commandId,
       replyTo,
       replyDisplay,
+      onHandoff,
     );
     // A held message's lasting outcome notice is over once another send goes.
     if (sent) {
@@ -3582,6 +3587,53 @@ function BrowserConversationContent({
     },
   };
 
+  const reviewEnabled = useExperimentalFeature("line-review");
+  const [reviewTurn, setReviewTurn] = useState<{
+    agent: string;
+    turn: ReviewTurn;
+  }>();
+  const reviewOpener = useRef<HTMLButtonElement>(null);
+  const activeReview =
+    reviewEnabled && reviewTurn?.agent === id && view === "opened"
+      ? reviewTurn?.turn
+      : undefined;
+  useLayoutEffect(() => {
+    if (!activeReview && reviewOpener.current) {
+      reviewOpener.current.focus({ preventScroll: true });
+      reviewOpener.current = null;
+    }
+  }, [activeReview]);
+  const openReview = useCallback(
+    (turn: ReviewTurn, opener: HTMLButtonElement) => {
+      if (!id) return;
+      reviewOpener.current = opener;
+      setReviewTurn({ agent: id, turn });
+    },
+    [id],
+  );
+  const turnChangesScope = useMemo(
+    () => ({
+      path: workspace.path,
+      review: reviewEnabled && id ? openReview : undefined,
+    }),
+    [workspace.path, reviewEnabled, id, openReview],
+  );
+  const reviewSendBlocked =
+    !canSend ||
+    !csrf ||
+    offline ||
+    keeps ||
+    !!outbox.length ||
+    (current?.state !== "idle" && current?.state !== "rejected") ||
+    !!(
+      current.run_active ||
+      current.held?.length ||
+      current.held_others?.length ||
+      current.queue?.steering.length ||
+      current.queue?.follow_up.length ||
+      permission.open
+    );
+
   return (
     <section
       ref={section}
@@ -4033,7 +4085,7 @@ function BrowserConversationContent({
                 {txt.cutOffDetail}
               </WarningBanner>
             )}
-            <TurnChangesRoot.Provider value={workspace.path}>
+            <TurnChangesRoot.Provider value={turnChangesScope}>
               <RewindProvider choose={rewind.choose} controls={rewind.controls}>
                 <ReplyContext.Provider value={replyControls}>
                   <AgentMessageContext.Provider value={agentMessageControls}>
@@ -4942,6 +4994,26 @@ function BrowserConversationContent({
             : null}
         </ConversationFrame>
       )}
+      {activeReview && id ? (
+        <LineReview
+          key={draftSource.key}
+          turn={activeReview}
+          container={section}
+          draftKey={`${draftSource.key}:line-review`}
+          workspace={workspace.workspace_id}
+          revision={historyRevision}
+          blocked={reviewSendBlocked}
+          onClose={() => setReviewTurn(undefined)}
+          onSend={(text, handoff) => {
+            if (reviewSendBlocked) return;
+            void submit(text, true, undefined, undefined, undefined, () => {
+              dismissRecap();
+              rest.onSend();
+              handoff();
+            });
+          }}
+        />
+      ) : null}
       {!id ? notices : null}
     </section>
   );

@@ -9,6 +9,7 @@ import {
   unifiedDiff,
 } from "../app/turnChanges";
 import { liveText } from "../i18n";
+import { lineReviewText } from "../text/lineReview";
 import { turnChangesText } from "../text/turnChanges";
 import { ControlButton } from "./ControlElements";
 import { FileToolCard } from "./FileToolCard";
@@ -17,6 +18,7 @@ import { Surface } from "./Surface";
 import "./TurnChanges.css";
 
 const txt = liveText(turnChangesText);
+const reviewText = liveText(lineReviewText);
 
 // Muutokset (turn-changes; proto-turn-changes round 2, Tiivis
 // with Aikajana on the line, Jari 11.11.2026): one collapsed line under a
@@ -33,6 +35,7 @@ export type TurnChangesProps = {
   interims?: number[];
   /** Opens a workspace file in the editor; absent where none is offered. */
   onOpen?: (path: string, line?: number) => void;
+  onReview?: (opener: HTMLButtonElement) => void;
   /** Files the turn's snapshots could not record, by name, and how many
    * more there were. */
   unrecorded?: string[];
@@ -450,6 +453,7 @@ export function TurnChanges({
   end,
   interims = [],
   onOpen,
+  onReview,
   unrecorded = [],
   unrecordedMore = 0,
   filesMore = 0,
@@ -494,6 +498,17 @@ export function TurnChanges({
             </span>
           </span>
         </button>
+        {onReview ? (
+          <button
+            type="button"
+            className="ah-tc-timeline-button"
+            data-testid="turn-changes-review"
+            onClick={(event) => onReview(event.currentTarget)}
+          >
+            <Icon name="message" aria-hidden="true" />
+            <span>{reviewText.open}</span>
+          </button>
+        ) : null}
         {timed ? (
           <button
             type="button"

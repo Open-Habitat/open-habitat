@@ -1392,6 +1392,80 @@ const fi = {
       know: "Rivi tiedetään, kun vuoro luki tiedoston ennen muutosta. Muuten tiedosto avautuu alusta.",
       try: "Avaa editorissa",
     },
+    LR01: {
+      name: "Katselmoi",
+      lead: "Avaa tämän vuoron muutokset rivinumeroineen keskustelun viereen, puhelimella koko ruudulle.",
+      try: "Avaa katselmointi",
+    },
+    LR02: {
+      name: "Muutosten katselmointi",
+      lead: "Kerää huomiosi riveiltä ja lähetä ne agentille kerralla.",
+      know: "Kommenttiluonnos säilyy tässä välilehdessä, vaikka suljet näkymän tai lataat sivun uudelleen.",
+    },
+    LR03: {
+      name: "Sulje katselmointi",
+      lead: "Palaa keskusteluun. Kommentit jäävät luonnokseen.",
+      try: "Sulje katselmointi",
+    },
+    LR04: {
+      name: "Kommentoi riviä",
+      lead: "Valitse rivi kommentin paikaksi. Numero merkin kohdalla kertoo, mikä kommentti kuuluu riville.",
+      try: "Valitse rivi",
+    },
+    LR05: {
+      name: "Kommentti",
+      lead: "Kirjoita, mitä haluat agentin huomaavan tai muuttavan tässä kohdassa.",
+    },
+    LR06: {
+      name: "Valitse riviväli",
+      lead: "Valitse saman muutoksen osan toinen rivi. Kommentti koskee kaikkia niiden välisiä rivejä samalla puolella muutosta.",
+      try: "Valitse riviväli",
+    },
+    LR07: {
+      name: "Tallenna kommentti",
+      lead: "Lisää tai päivitä kommentti luonnokseen. Vielä ei lähetetä mitään.",
+    },
+    LR08: {
+      name: "Peruuta",
+      lead: "Hylkää tämän kommentin keskeneräinen teksti. Aiemmin tallennettu kommentti jää.",
+    },
+    LR09: {
+      name: "Muokkaa kommenttia",
+      lead: "Avaa luonnoksessa oleva kommentti muokattavaksi.",
+      try: "Muokkaa kommenttia",
+    },
+    LR10: {
+      name: "Poista kommentti",
+      lead: "Poistaa kommentin luonnoksesta. Voit kumota poiston ennen kuin suljet näkymän.",
+    },
+    LR11: {
+      name: "Kumoa poisto",
+      lead: "Palauta viimeksi poistettu kommentti luonnokseen.",
+    },
+    LR12: {
+      name: "Siirrä nykyiseen kohtaan",
+      lead: "Korvaa kommentin alkuperäinen lainaus tiedoston nykyisillä riveillä. Kommenttisi säilyy.",
+      know: "Voit myös lähettää kommentin siirtämättä: viestissä näkyvät sekä alkuperäinen että nykyinen kohta, jos nykyinen kohta löytyi.",
+    },
+    LR13: {
+      name: "Edellinen tai seuraava kommentti",
+      lead: "Selaa kommentteja yksi kerrallaan.",
+      try: "Vaihda kommenttia",
+    },
+    LR14: {
+      name: "Yhteinen viesti",
+      lead: "Kirjoita halutessasi viesti, joka koskee kaikkia kohtia. Voit lähettää myös pelkät kommentit.",
+    },
+    LR15: {
+      name: "Lähetä kommentit",
+      lead: "Lähettää kaikki kommentit yhtenä viestinä. Mukana ovat tiedostot, rivinumerot ja lainaukset.",
+      grey: "Odota, että agentti on valmis vastaanottamaan uuden viestin, ja tallenna keskeneräinen kommentti.",
+    },
+    LR16: {
+      name: "Yritä uudelleen",
+      lead: "Yritä ladata tämän tiedoston muutos uudelleen.",
+      try: "Yritä uudelleen",
+    },
     K33: {
       name: "Vastaa tähän viestiin",
       lead: "Aloittaa vastauksen juuri tähän agentin viestiin. Lainaus tulee kirjoituskenttään.",
@@ -4479,6 +4553,80 @@ export const explainModeText = catalog(
         lead: "Opens the file in the editor beside the conversation at its first changed line.",
         know: "The line is known when the turn read the file before changing it. Otherwise the file opens at the top.",
         try: "Open in editor",
+      },
+      LR01: {
+        name: "Review",
+        lead: "Open this turn’s numbered changes beside the conversation, or full screen on a phone.",
+        try: "Open review",
+      },
+      LR02: {
+        name: "Review changes",
+        lead: "Collect comments on lines and send them to the agent together.",
+        know: "Your review draft stays in this tab when you close the review or reload the page.",
+      },
+      LR03: {
+        name: "Close review",
+        lead: "Return to the conversation. Your comments stay in the draft.",
+        try: "Close review",
+      },
+      LR04: {
+        name: "Comment on a line",
+        lead: "Choose a line to comment on. The badge number shows which comment belongs to that line.",
+        try: "Choose a line",
+      },
+      LR05: {
+        name: "Comment",
+        lead: "Write what you want the agent to notice or change here.",
+      },
+      LR06: {
+        name: "Select a line range",
+        lead: "Choose another line in the same part of the diff. The comment covers all lines between them on that side.",
+        try: "Select a line range",
+      },
+      LR07: {
+        name: "Save comment",
+        lead: "Add or update the comment in the draft. Nothing is sent yet.",
+      },
+      LR08: {
+        name: "Cancel",
+        lead: "Discard your current edit. A previously saved comment stays in the draft.",
+      },
+      LR09: {
+        name: "Edit comment",
+        lead: "Open the draft comment for editing.",
+        try: "Edit comment",
+      },
+      LR10: {
+        name: "Remove comment",
+        lead: "Remove this comment from the draft. You can undo removal before closing the review.",
+      },
+      LR11: {
+        name: "Undo removal",
+        lead: "Put the last removed comment back in the draft.",
+      },
+      LR12: {
+        name: "Move to current location",
+        lead: "Replace the original quote with the current lines. Your comment stays as written.",
+        know: "You can also send without moving it: the message shows both versions if the current location was found.",
+      },
+      LR13: {
+        name: "Previous or next comment",
+        lead: "Browse the comments one at a time.",
+        try: "Go to another comment",
+      },
+      LR14: {
+        name: "Shared message",
+        lead: "Add a message about all the locations if you want to. You can also send the comments on their own.",
+      },
+      LR15: {
+        name: "Send comments",
+        lead: "Send all comments in one message, with file names, line numbers and quotes.",
+        grey: "Wait until the agent is ready for another message and save any comment you are editing.",
+      },
+      LR16: {
+        name: "Try again",
+        lead: "Try to load this file’s changes again.",
+        try: "Try again",
       },
       K33: {
         name: "Reply to this message",

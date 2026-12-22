@@ -370,13 +370,25 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Show the agent which reply endings appeared",
         desc: "Your message can tell the agent how many recent reply endings were visible in this tab.",
       },
+      "line-review": {
+        label: "Review changes",
+        desc: "Comment on lines in changed files.",
+      },
       "internal-sharing": {
         label: "Sharing within the server",
         desc: "Share an output with selected people on the server.",
       },
+      "antigravity-conversations": {
+        label: "Antigravity conversations",
+        desc: "Try Antigravity in conversations.",
+      },
       "site-text": {
         label: "Site rules",
         desc: "Opens the shared site rules editor for an administrator.",
+      },
+      "site-api-keys": {
+        label: "Site API keys",
+        desc: "Show the shared API key settings for a server administrator.",
       },
     },
   },
@@ -402,6 +414,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "server-ai": {
         label: "AI on this server",
         desc: "Server location and the models offered during onboarding.",
+      },
+      "server-site-api-keys": {
+        label: "Site API keys",
+        desc: "Set shared API keys and the addresses where they can be used.",
       },
     },
   },

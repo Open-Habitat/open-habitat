@@ -12,6 +12,7 @@ const features = [
   "conversation-handoff",
   "microsoft-folder-pin",
   "reply-display-hint",
+  "line-review",
   "subscription-usage",
   "internal-sharing",
   "antigravity-conversations",

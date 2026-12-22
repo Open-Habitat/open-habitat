@@ -1,0 +1,202 @@
+/* Desktop review is another column, never part of the chat's scroll area. */
+.ah-reading-view:has(> .ah-review-panel) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 52%);
+  grid-template-rows: minmax(0, 1fr);
+}
+.ah-review-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  border-inline-start: 1px solid var(--ah-line);
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+  outline: none;
+}
+.ah-review-head,
+.ah-review-foot {
+  padding: var(--ah-s2) var(--ah-s3);
+  background: var(--ah-surface);
+}
+.ah-review-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--ah-line);
+}
+.ah-review-head h2,
+.ah-review-file h3,
+.ah-review-elsewhere h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--ah-size-ui);
+}
+.ah-review-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--ah-s3);
+}
+.ah-review-file,
+.ah-review-elsewhere {
+  margin-block-end: var(--ah-s4);
+}
+.ah-review-file h3 {
+  margin-block-end: var(--ah-s2);
+  font: 600 var(--ah-size-code) / 1.4 var(--ah-mono);
+}
+.ah-review-margin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 40%);
+  gap: var(--ah-s2);
+}
+.ah-review-lines {
+  position: relative;
+  min-width: 0;
+  align-self: start;
+  border: 1px solid var(--ah-line-soft);
+  border-radius: var(--ah-r-sm);
+}
+.ah-review-line {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 3.2em 1.2em 1.55em minmax(0, 1fr);
+  width: 100%;
+  cursor: pointer;
+  color: var(--ah-ink);
+  font: var(--ah-size-code) / 1.5 var(--ah-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 1.6em;
+}
+.ah-review-line.ah-diff-add {
+  background: var(--ah-ok-soft);
+}
+.ah-review-line.ah-diff-remove {
+  background: var(--ah-err-soft);
+}
+.ah-review-line > span {
+  text-align: center;
+  color: var(--ah-ink-2);
+  user-select: none;
+}
+.ah-review-line code {
+  font: inherit;
+  padding-inline-end: var(--ah-s1);
+}
+.ah-review-line:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: calc(-1 * var(--ah-focus-width));
+}
+.ah-review-line[data-selected],
+.ah-review-line:hover {
+  box-shadow: inset 3px 0 var(--ah-focus);
+}
+.ah-review-line[data-commented] .ah-review-mark,
+.ah-review-badge {
+  background: var(--ah-accent-soft);
+  border-radius: var(--ah-r-pill);
+  color: var(--ah-ink);
+  font-weight: 600;
+}
+.ah-review-gap {
+  color: var(--ah-muted);
+  padding-inline: var(--ah-s2);
+}
+.ah-review-cards {
+  position: relative;
+}
+.ah-review-cards > [data-review-at] {
+  position: absolute;
+  inset-inline: 0;
+}
+.ah-review-comment {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--ah-size-meta);
+}
+.ah-review-comment-head,
+.ah-review-actions,
+.ah-review-send-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ah-s1) var(--ah-s2);
+}
+.ah-review-comment-head > :first-child {
+  margin-inline-end: auto;
+}
+.ah-review-badge {
+  padding-inline: var(--ah-s1);
+  margin-inline-end: var(--ah-s1);
+}
+.ah-review-comment-text,
+.ah-review-quote pre,
+.ah-review-stale pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-block: var(--ah-s1);
+}
+.ah-review-stale {
+  border-inline-start: 2px solid var(--ah-warn-line);
+  padding-inline-start: var(--ah-s2);
+  margin-block: var(--ah-s2);
+}
+.ah-review-stale span,
+.ah-review-stale strong {
+  display: block;
+}
+.ah-review-comment textarea,
+.ah-review-send-row input {
+  box-sizing: border-box;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-sm);
+  padding: var(--ah-s1) var(--ah-s2);
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+  font: inherit;
+}
+.ah-review-comment textarea {
+  display: block;
+  width: 100%;
+  margin-block: var(--ah-s1);
+  resize: vertical;
+  max-height: 22vh;
+}
+.ah-review-send-row input {
+  flex: 1;
+  min-width: 8rem;
+}
+.ah-review-foot {
+  border-top: 1px solid var(--ah-line);
+  overflow: auto;
+  max-height: 52dvh;
+  font-size: var(--ah-size-meta);
+}
+.ah-review-foot p {
+  margin-block: var(--ah-s1) 0;
+}
+.ah-review-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+}
+.ah-review-modal {
+  width: 100%;
+  height: 100%;
+}
+.ah-review-overlay .ah-review-panel {
+  border: 0;
+}
+.ah-review-overlay .ah-review-margin {
+  display: block;
+}
+.ah-review-overlay .ah-review-line {
+  min-height: 28px;
+  align-items: center;
+}
+.ah-review-tray {
+  margin-block-end: var(--ah-s2);
+}

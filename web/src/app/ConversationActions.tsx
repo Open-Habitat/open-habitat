@@ -438,6 +438,9 @@ export function useConversationActions({
     commandId?: string,
     replyTo?: ReplyTo,
     replyDisplay?: ReplyDisplayHint,
+    // Another editor can hand off its draft once the ordinary send path owns
+    // the text, without waiting for a receipt that may never reach this view.
+    onHandoff?: () => void,
   ): Promise<boolean> => {
     if (
       busy ||
@@ -454,7 +457,7 @@ export function useConversationActions({
       return false;
     const command = commandId ?? crypto.randomUUID();
     setBusy(true);
-    if (!alive.current) return true;
+    if (!alive.current) return false;
     sessionStorage.setItem(submittedKey, text);
     rememberReply(submittedKey, replyTo);
     sessionStorage.setItem(sendKey, command);
@@ -462,6 +465,7 @@ export function useConversationActions({
     sessionStorage.removeItem(resentKey);
     markSent();
     if (!keepDraft) changeDraft("");
+    onHandoff?.();
     onSendOutcome?.("direct-send", command);
     await post(
       current.agent_id,

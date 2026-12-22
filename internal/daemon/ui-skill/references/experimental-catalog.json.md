@@ -14,10 +14,28 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "internal-sharing", "landed": true },
     { "id": "antigravity-conversations", "landed": true },
     { "id": "site-text", "landed": true },
-    { "id": "site-api-keys", "landed": true }
+    { "id": "site-api-keys", "landed": true },
+    { "id": "taskfleet-owner-pi", "landed": true },
+    { "id": "line-review", "landed": true }
   ],
   "fi": {
     "features": {
+      "line-review": {
+        "name": "Muutosten katselmointi",
+        "desc": "Kommentoi muuttuneiden tiedostojen rivejä ja lähetä kaikki kohdat agentille yhdessä viestissä.",
+        "where": "Oman keskustelun Muutokset-kortissa, kun rivinumerot ovat tiedossa.",
+        "shows": "Muutokset ja kommentit keskustelun vieressä. Puhelimella näkymä avautuu koko ruudulle.",
+        "needs": "Kommentit voi lähettää, kun agentti odottaa viestiäsi.",
+        "caption": "Katselmoi"
+      },
+      "taskfleet-owner-pi": {
+        "name": "Oma Pi-kokeilu",
+        "desc": "Kokeile Pi:tä erillisessä keskustelussa, jonka vain sinä voit avata.",
+        "where": "Oman työtilan sivulla, kun kokeilu on saatavilla.",
+        "shows": "Viestit ja kertaluonteiset lupapyynnöt. Keskusteluun ei voi kutsua muita.",
+        "needs": "Palvelimen pitää tukea kokeilua. Tavalliset Pi-keskustelusi eivät muutu.",
+        "caption": "Oma Pi-kokeilu"
+      },
       "site-api-keys": {
         "name": "Palveluavaimet",
         "desc": "Jaa palvelimen agenteille pääsy yhteisiin rajapintoihin näyttämättä niille avainta.",
@@ -124,6 +142,22 @@ Generated from internal/experimental/catalog.json; do not edit.
   },
   "en": {
     "features": {
+      "line-review": {
+        "name": "Review changes",
+        "desc": "Comment on lines in changed files and send all the comments to the agent in one message.",
+        "where": "In the Changes card in your own conversation when line numbers are available.",
+        "shows": "Changes and comments beside the conversation. On a phone the review takes up the whole screen.",
+        "needs": "You can send comments when the agent is waiting for your message.",
+        "caption": "Review"
+      },
+      "taskfleet-owner-pi": {
+        "name": "Private Pi trial",
+        "desc": "Try Pi in a separate conversation that only you can open.",
+        "where": "On your workspace page when the trial is available.",
+        "shows": "Messages and one-time permission requests. You can't invite others.",
+        "needs": "Your server must support the trial. Your regular Pi conversations are unchanged.",
+        "caption": "Private Pi trial"
+      },
       "site-api-keys": {
         "name": "Site API keys",
         "desc": "Give the site's agents access to shared APIs without showing them the keys.",

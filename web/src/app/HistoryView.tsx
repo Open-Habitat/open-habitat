@@ -2712,7 +2712,7 @@ function HistoryViewContent({
             description={txt.cutOffDetail}
           />
         )}
-        <TurnChangesRoot.Provider value={workspacePath}>
+        <TurnChangesRoot.Provider value={{ path: workspacePath }}>
           <AgentMessageContext.Provider value={agentMessageControls}>
             <ConversationTimeline
               state={

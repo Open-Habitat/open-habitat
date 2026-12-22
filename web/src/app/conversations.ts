@@ -943,6 +943,8 @@ export async function sendReceipt(
     throw new Error("invalid receipt");
   return v.state as Receipt;
 }
+export const messageByteLimit = 65536;
+
 export async function send(
   id: string,
   message: string,
@@ -956,7 +958,7 @@ export async function send(
 ): Promise<"pending" | "held"> {
   if (
     !message ||
-    new TextEncoder().encode(message).length > 65536 ||
+    new TextEncoder().encode(message).length > messageByteLimit ||
     !uuid.test(commandId)
   )
     throw new Error("invalid message");

@@ -48,6 +48,7 @@ function Picture({ id, on }: { id: string; on: boolean }) {
     id === "multiplayer" ||
     id === "workspace-header-c2a" ||
     id === "reply-display-hint" ||
+    id === "line-review" ||
     id === "subscription-usage" ||
     id === "internal-sharing" ||
     id === "antigravity-conversations" ||

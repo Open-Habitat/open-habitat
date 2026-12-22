@@ -780,6 +780,12 @@ export const settingsSections = [
         desc: "Viestisi voi kertoa agentille, monenko viime vastauksen loppu näkyi tässä välilehdessä.",
       },
       {
+        id: "line-review",
+        label: "Muutosten katselmointi",
+        kw: ["rivikommentti", "diff", "line comment", "review"],
+        desc: "Kommentoi muuttuneiden tiedostojen rivejä.",
+      },
+      {
         id: "internal-sharing",
         label: "Jakaminen palvelimen sisällä",
         kw: ["tuotokset", "jako", "valitut henkilöt", "outputs", "sharing"],

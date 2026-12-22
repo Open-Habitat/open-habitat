@@ -293,9 +293,12 @@ export function useSentMessages({
   sendObservation,
   draftNow,
   changeDraft,
+  restorationKey,
 }: {
   /** The person and conversation; another scope starts empty. */
   scope: string;
+  /** Per-tab key for an untouched draft before the outstanding send was restored. */
+  restorationKey?: string;
   entries: HistoryEntry[];
   queue: Queue | undefined;
   sendObservation: SendObservationValue | undefined;
@@ -359,7 +362,9 @@ export function useSentMessages({
     );
     return () => window.clearTimeout(timer);
   }, [queued]);
-  const restored = useRef(new Set<string>());
+  const restored = useRef<
+    { scope: string; command: string; before?: string } | undefined
+  >(undefined);
   // biome-ignore lint/correctness/useExhaustiveDependencies: an outcome, not a draft edit, moves the text.
   useEffect(() => {
     const command = sendObservation?.command;
@@ -369,23 +374,59 @@ export function useSentMessages({
     // a text given back on opening, then replaced by the person just before
     // its send proved accepted, cleared what they had typed instead.
     const field = draftNow();
+    let recovery =
+      restored.current?.scope === scope ? restored.current : undefined;
+    if (!recovery && restorationKey) {
+      try {
+        const saved = JSON.parse(
+          sessionStorage.getItem(restorationKey) ?? "null",
+        );
+        if (
+          typeof saved?.command === "string" &&
+          (saved.before === undefined || typeof saved.before === "string")
+        )
+          recovery = { scope, command: saved.command, before: saved.before };
+      } catch {
+        /* Without a record, never remove draft text. */
+      }
+    }
+    const remember = (before?: string, clear = false) => {
+      restored.current = clear ? undefined : { scope, command, before };
+      if (!restorationKey) return;
+      try {
+        if (clear) sessionStorage.removeItem(restorationKey);
+        else
+          sessionStorage.setItem(
+            restorationKey,
+            JSON.stringify({ command, before }),
+          );
+      } catch {
+        /* The in-memory record still protects this view. */
+      }
+    };
+    const same = recovery?.command === command;
+    const before = same ? recovery?.before : undefined;
+    const untouched =
+      before !== undefined && field === restoreToDraft([text], before);
     if (state === "accepted") {
       update((old) =>
         old.map((m) =>
           m.command === command && !m.accepted ? { ...m, accepted: true } : m,
         ),
       );
-      // A text given back as unknown, then shown accepted after all.
-      if (restored.current.has(command) && field === text) changeDraft("");
+      // Take back only the exact field the recovery wrote, including when
+      // it merged the restored text into an independent draft.
+      if (untouched) changeDraft(before);
+      if (same) remember(undefined, true);
       return;
     }
     // Sent again after it proved undelivered: the text moves back into the
     // conversation, unless the person has edited it meanwhile.
     if (state === "pending") {
-      if (restored.current.has(command) && field === text) {
-        changeDraft("");
+      if (untouched) {
+        changeDraft(before);
         // Should this send be lost too, its text comes back again.
-        restored.current.delete(command);
+        remember(undefined, true);
       }
       return;
     }
@@ -394,10 +435,13 @@ export function useSentMessages({
     setState((old) =>
       old.own?.command === command ? { ...old, own: undefined } : old,
     );
-    if (restored.current.has(command)) return;
-    restored.current.add(command);
-    if (!field.includes(text)) changeDraft(restoreToDraft([text], field));
-  }, [sendObservation, update]);
+    if (same) return;
+    if (field.includes(text)) remember();
+    else {
+      remember(field);
+      changeDraft(restoreToDraft([text], field));
+    }
+  }, [sendObservation, update, scope, restorationKey]);
   // Once Pi's message has replaced the bubble, the send is done: a later
   // history without it (Palaa tähän went back before it) must not draw it
   // again.

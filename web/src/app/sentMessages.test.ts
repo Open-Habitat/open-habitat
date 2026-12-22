@@ -311,4 +311,37 @@ describe("a text given back as unknown", () => {
   it("is cleared when it is still the field", () => {
     expect(run("toinen")).toEqual([""]);
   });
+  it.each(["accepted", "pending"] as const)(
+    "takes the restored part out and preserves an independent draft on %s after reopening",
+    (state) => {
+      const restorationKey = `restore-${state}`;
+      let field = "Independent draft";
+      const render = (outcome: SendObservationValue["state"]) =>
+        renderHook(() =>
+          useSentMessages({
+            scope: "person:pi:1",
+            entries: [],
+            queue: undefined,
+            sendObservation: {
+              command: "c1",
+              state: outcome,
+              text: "Review text",
+            },
+            restorationKey,
+            draftNow: () => field,
+            changeDraft: (value) => {
+              field = value;
+            },
+          }),
+        );
+      const before = render("uncertain");
+      expect(field).toContain("Independent draft");
+      expect(field).toContain("Review text");
+      before.unmount();
+      const after = render(state);
+      expect(field).toBe("Independent draft");
+      expect(sessionStorage.getItem(restorationKey)).toBeNull();
+      after.unmount();
+    },
+  );
 });

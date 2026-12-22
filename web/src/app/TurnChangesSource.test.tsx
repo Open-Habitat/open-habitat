@@ -160,7 +160,7 @@ it("shows a native batch edit beside shell scripts, but does not invent changes 
         })
       : JSON.stringify({ command });
   const { rerender } = render(
-    <TurnChangesRoot.Provider value="/workspace/demo">
+    <TurnChangesRoot.Provider value={{ path: "/workspace/demo" }}>
       <TurnChangesSource
         entries={t.entries}
         results={results}
@@ -176,7 +176,7 @@ it("shows a native batch edit beside shell scripts, but does not invent changes 
     "notes.md",
   );
   rerender(
-    <TurnChangesRoot.Provider value="/workspace/demo">
+    <TurnChangesRoot.Provider value={{ path: "/workspace/demo" }}>
       <TurnChangesSource
         key="script-only"
         entries={script.entries}

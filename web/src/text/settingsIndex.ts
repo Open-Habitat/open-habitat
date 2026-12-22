@@ -365,6 +365,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Show the agent which reply endings appeared",
         desc: "Your message can tell the agent how many recent reply endings were visible in this tab.",
       },
+      "line-review": {
+        label: "Review changes",
+        desc: "Comment on lines in changed files.",
+      },
       "internal-sharing": {
         label: "Sharing within the server",
         desc: "Share an output with selected people on the server.",

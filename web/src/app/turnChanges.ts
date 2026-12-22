@@ -78,7 +78,9 @@ export type FileChange = {
   /** A renamed file's earlier path. */
   oldPath?: string;
   /** Reads the turn's diff of this file from its snapshots. */
-  snapshotDiff?: () => Promise<{ diff: string; truncated: boolean }>;
+  snapshotDiff?: (
+    signal?: AbortSignal,
+  ) => Promise<{ diff: string; truncated: boolean }>;
 };
 
 type Op = [" " | "-" | "+", string];
@@ -558,7 +560,10 @@ export type SnapshotFile = {
 export function withSnapshot(
   files: FileChange[],
   snapshot: SnapshotFile[],
-  loadDiff?: (path: string) => Promise<{ diff: string; truncated: boolean }>,
+  loadDiff?: (
+    path: string,
+    signal?: AbortSignal,
+  ) => Promise<{ diff: string; truncated: boolean }>,
   complete = true,
 ): FileChange[] {
   const byPath = new Map(files.map((f) => [f.path, f]));
@@ -588,7 +593,10 @@ export function withSnapshot(
           : undefined,
       binary: s.binary,
       oldPath: s.old_path,
-      snapshotDiff: s.binary || !loadDiff ? undefined : () => loadDiff(s.path),
+      snapshotDiff:
+        s.binary || !loadDiff
+          ? undefined
+          : (signal) => loadDiff(s.path, signal),
     };
   });
   for (const f of files)
