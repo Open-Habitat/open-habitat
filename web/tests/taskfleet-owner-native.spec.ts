@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { createServer } from "node:http";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { hostOrigin } from "../test-ports.mjs";
@@ -39,6 +39,7 @@ test("managed Taskfleet and standalone Pi keep the native trial private and reco
   context,
   browser,
 }, info) => {
+  if (!pi || !guard) throw new Error("native fixture binaries missing");
   test.setTimeout(100_000);
   const marker = createHash("sha256")
     .update(`${info.testId}:${info.retry}`)
@@ -71,7 +72,7 @@ test("managed Taskfleet and standalone Pi keep the native trial private and reco
     }),
     { mode: 0o600 },
   );
-  const args = [pi!, "--agent-dir", store, "--model", "fixture/loopback"];
+  const args = [pi, "--agent-dir", store, "--model", "fixture/loopback"];
   for (const [label, file] of [
     ["process", "process-extension.mjs"],
     ["microsoft-permission", "microsoft-permission.mjs"],
@@ -171,7 +172,8 @@ idle_seconds=15
     const panel = page.getByTestId("taskfleet-pi-conversation");
     await expect(panel.locator("textarea")).toBeVisible({ timeout: 25_000 });
     const id = new URL(page.url()).searchParams.get("trial");
-    expect(id).toMatch(/^tfpi_[0-9a-f]{32}$/);
+    if (!id || !/^tfpi_[0-9a-f]{32}$/.test(id))
+      throw new Error("the trial route ID was not published");
     const open = `${api}/${id}/open`;
     // Lose the response only after the actual guarded write completes.
     let action: string | undefined;
@@ -209,15 +211,15 @@ idle_seconds=15
       })
       .toEqual([action, "completed"]);
     expect(requests).toBe(1);
-    expect(csrf).toBeTruthy();
-    const headers = { "X-Agent-Host-CSRF": csrf!, Origin: hostOrigin };
+    if (!csrf) throw new Error("native fixture request had no CSRF token");
+    const headers = { "X-Agent-Host-CSRF": csrf, Origin: hostOrigin };
     // Isolate the write/write race from the periodic exclusive read slot.
     // Both UI tabs still read the same route before and after the pause.
     const poll = `**${open}`;
     await Promise.all(
       [page, tab].map((actor) => actor.route(poll, (r) => r.abort())),
     );
-    let target: string;
+    let target = "";
     await expect
       .poll(async () => {
         const reply = await tab.request.get(open);
@@ -243,7 +245,7 @@ idle_seconds=15
       (
         await tab.request.post(`${api}/${id}/stop`, {
           headers,
-          data: { id: randomUUID(), target: target! },
+          data: { id: randomUUID(), target },
         })
       ).status(),
     ).toBe(409);
@@ -290,7 +292,7 @@ idle_seconds=15
       ),
     );
     const { stdout } = await promisify(execFile)(
-      guard!,
+      guard,
       ["run", "conversation", binding.run_id, "--json"],
       {
         env: { HOME: home, TASKFLEET_HOME: state, PATH: "/usr/bin:/bin" },
@@ -302,7 +304,7 @@ idle_seconds=15
       const catalog = await (
         await actor.request.get("/api/v1/snapshot")
       ).text();
-      for (const locator of [id!, binding.run_id, nativeSession])
+      for (const locator of [id, binding.run_id, nativeSession])
         expect(catalog).not.toContain(locator);
       expect(
         (
