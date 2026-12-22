@@ -286,8 +286,8 @@ export default function BrowserDocument({
     async (target: FileRef, refresh = false) => {
       const intent = refresh ? openIntent.current : ++openIntent.current;
       const focusBeforeOpen = document.activeElement;
-      if (target.path.endsWith("/")) {
-        // A directory link browses without replacing the open buffer.
+      if (!target.path || target.path.endsWith("/")) {
+        // Browse the root or a linked folder without replacing the buffer.
         reading.current?.abort();
         setReveal({ path: target.path.slice(0, -1) });
         return true;

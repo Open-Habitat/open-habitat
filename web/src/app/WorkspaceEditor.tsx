@@ -434,24 +434,35 @@ function WorkspaceEditorInner({
     setOpen(false);
     closeSlot?.();
   }, [closeSlot]);
-  const mountEditor = useCallback(() => {
-    if (!open) {
-      const selected = window.innerWidth <= 800 ? "codemirror6" : preference;
-      if (selected !== engine) {
-        setFrame(undefined);
-        setPhase("idle");
-        setEngine(selected);
+  const mountEditor = useCallback(
+    (browseBlank = false) => {
+      if (!open) {
+        const selected = window.innerWidth <= 800 ? "codemirror6" : preference;
+        if (
+          browseBlank &&
+          selected === "codemirror6" &&
+          workspaceId &&
+          !pendingOpen.current
+        ) {
+          pendingOpen.current = { ref: { path: "" }, workspace: workspaceId };
+        }
+        if (selected !== engine) {
+          setFrame(undefined);
+          setPhase("idle");
+          setEngine(selected);
+        }
       }
-    }
-    setOpen(true);
-  }, [open, preference, engine]);
+      setOpen(true);
+    },
+    [open, preference, engine, workspaceId],
+  );
   const requested = slot?.requested;
   useLayoutEffect(() => {
     // Restoring visibility reuses a retained editor, or mounts it on reload.
     if (requested && available && !open && !viewing) mountEditor();
   }, [requested, available, open, viewing, mountEditor]);
   const show = useCallback(
-    (next: boolean) => {
+    (next: boolean, browseBlank = false) => {
       if (!next) {
         // Closing saves the document's text; only a failed save asks.
         const handle = browserDocument.current;
@@ -462,13 +473,16 @@ function WorkspaceEditorInner({
           });
         return;
       }
-      const ready = showSlot?.(() => mounted.current);
+      const request = openGeneration.current;
+      const stillWanted = () =>
+        mounted.current && request === openGeneration.current;
+      const ready = showSlot?.(stillWanted);
       if (ready === true) {
-        if (!viewing) mountEditor();
+        if (!viewing) mountEditor(browseBlank);
       } else
         void ready?.then((ok) => {
-          if (ok && mounted.current) {
-            if (!viewing) mountEditor();
+          if (ok && stillWanted()) {
+            if (!viewing) mountEditor(browseBlank);
           } else keyboardOpen.current = false;
         });
     },
@@ -778,7 +792,7 @@ function WorkspaceEditorInner({
       (available || viewing) && reportActivity
         ? {
             open: active,
-            toggleOpen: () => show(!active),
+            toggleOpen: () => show(!active, true),
             reportActivity,
           }
         : null,

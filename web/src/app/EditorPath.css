@@ -29,6 +29,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ah-editor-path nav button[data-path=""] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-family: inherit;
+}
 .ah-editor-path button:hover,
 .ah-editor-path-popup button:not(:disabled):hover,
 .ah-editor-path button[aria-expanded="true"],

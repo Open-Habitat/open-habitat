@@ -30,7 +30,7 @@ const fi = {
     `Näytetään työtilan ${name} tiedostoja linkin kautta.`,
   closeEditor: "Sulje editori",
   editor: "Editori",
-  openEditor: "Avaa työtilan editori keskustelun viereen (Ctrl+Alt+K)",
+  openEditor: "Avaa editori",
 };
 
 export const workspaceEditorText = catalog(fi, {
@@ -59,5 +59,5 @@ export const workspaceEditorText = catalog(fi, {
   linkedWorkspace: (name) => `Showing files of ${name}, from a link.`,
   closeEditor: "Close editor",
   editor: "Editor",
-  openEditor: "Open the workspace editor beside the conversation (Ctrl+Alt+K)",
+  openEditor: "Open editor",
 });

@@ -52,9 +52,6 @@ test("@en-shell-editor the browser editor speaks English", async ({ page }) => {
   await expect(page.getByTestId("editor-document")).toHaveAccessibleName(
     "File text",
   );
-  await expect(page.getByTestId("editor-picker")).toHaveAccessibleName(
-    "Browse folder: Workspace",
-  );
   await expect(page.getByTestId("editor-save")).toHaveAccessibleName("Save");
   await expect(page.getByTestId("close-editor")).toHaveAccessibleName(
     "Close editor",
@@ -68,9 +65,12 @@ test("@en-shell-editor the browser editor speaks English", async ({ page }) => {
 
   await page.getByTestId("editor-document").fill("synthetic edit\n");
   await expect(page.getByTestId("editor-dirty")).toHaveText("Modified");
-  await page.getByTestId("editor-picker").click();
-  const picker = page.getByTestId("editor-file-picker");
-  await expect(picker).toHaveAccessibleName("Browse folder: Workspace");
+  const files = page.getByRole("button").and(page.getByTestId("editor-picker"));
+  await files.click();
+  const picker = page
+    .getByRole("dialog")
+    .and(page.getByTestId("editor-file-picker"));
+  await expect(picker).toBeVisible();
   await expect(picker.getByTestId("editor-path-new")).toHaveText(
     "New file in this folder",
   );

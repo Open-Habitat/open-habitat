@@ -864,6 +864,58 @@ test("@browser-editor a refreshed host preference never interrupts dirty typing"
   }
 });
 
+for (const width of [1440, 390])
+  test(`@browser-editor @blank-editor-picker a blank header launch opens Polku at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await startConversation(page, width === 390);
+    await page.route(
+      "**/api/v1/workspaces/editor/list?**",
+      (route) => route.fulfill({ status: 503, body: "" }),
+      { times: 1 },
+    );
+    const picker = page
+      .getByRole("dialog")
+      .and(page.getByTestId("editor-file-picker"));
+    const files = page
+      .getByRole("button")
+      .and(page.getByTestId("editor-picker"));
+    const doc = page.getByTestId("editor-document");
+    await openHeaderPanel(page, "toggle-editor");
+    await expect(picker).toBeVisible();
+    await picker.getByTestId("editor-directory-retry").click();
+    await expect(editorEntry(page, "cmd")).toBeVisible();
+    await expect(doc).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+    await expect(files).toHaveAttribute("aria-expanded", "false");
+    await files.click();
+    await expect(picker).toBeVisible();
+    await files.click();
+    await expect(picker).toBeHidden();
+    await files.click();
+    await editorEntry(page, "cmd").click();
+    await editorEntry(page, "cmd/main.go").click();
+    await expect(picker).toBeHidden();
+    await expect(doc).toContainText('println("hei")');
+
+    await edit(page, "keep this dirty buffer");
+    if (width === 390) {
+      await page.getByTestId("slot-conversation").click();
+      await expect(doc).toBeHidden();
+      await openHeaderPanel(page, "toggle-editor");
+      await expect(doc).toBeVisible();
+      await expect(picker).toBeHidden();
+    }
+    await files.click();
+    await expect(editorEntry(page, "cmd")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+    await expect(doc).toContainText("keep this dirty buffer");
+    await expect(page.getByTestId("editor-save")).toBeEnabled();
+  });
+
 test("@browser-editor @a11y folder traversal retries failed listings without scanning or replacing a dirty buffer", async ({
   page,
 }) => {
