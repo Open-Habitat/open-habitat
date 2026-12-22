@@ -29,9 +29,15 @@ Where the guided setup was not enough without the person's own agent:
 
 Also reported: the unverified publisher means another organisation always needs administrator consent (Entra: end users cannot consent to new multi-tenant apps without a verified publisher).
 
+## Implementation
+
+Direction 1 (Rivillä): the Microsoft row names saved levels and their app kinds even when the button counts are unchanged. It separates interrupted setup, missing list membership, other administrators' approval and untried sign-in. The guide names the Entra destination, what remains in Entra and what Habitat will store. The restricted-tenants item offers directory IDs from the existing Habitat list. It uses only the existing server view and in-page guide state; setup authority and writes are unchanged.
+
+**Verified:** Chromium against the synthetic host at 1440 and 390 px in Finnish and US English: selected but not saved, saved, administrator approval needed but unobserved, and sign-in untried. The suite also checked resuming Permissions, conversion without changing the level count, and retrying an organisation-list refusal without resaving the app. Typecheck, lint and focused component/catalog tests passed.
+
 ## Next action
 
-Investigate against current main (the tester ran v0.1.18; some of this may have changed since): for each finding, confirm or refute in the code and texts, separate plain defects with one clear expected behaviour (wrong or inconsistent names, lost state that changes the saved tenancy, missing Entra step) from design choices, and propose a prototype round for the design choices.
+The restricted-tenants item still lacks a synthetic Entra illustration. Verify the guide and the resulting sign-in with a second organisation on a pilot installation; the synthetic browser tests do not establish Entra consent or sign-in. The pending decision on who may edit the settings is outside this display change.
 
 ## Comments
 
