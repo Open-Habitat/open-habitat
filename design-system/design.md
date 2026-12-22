@@ -345,6 +345,12 @@ ylläpidolla ei ole muuta linkkiä sivupalkissa. Valikko pysyy auki, vaikka
 keskustelu vierii. Prototyyppikirjastossa valikko on `lib/account.*`.
 Asetusten osiot ovat Tili, Yhteydet tällä palvelimella, Ulkoasu ja Istunto.
 
+Tekoälyasetusten Kytke tilaus -listassa vain keskusteluihin käyvä tilaus
+merkitään varoituskolmiolla samassa kehyksessä kuin tilauksen nimi. Näin merkki
+pysyy tilauksensa mukana rivin vaihtuessa. Selitys aukeaa osoittimella,
+tilauksen nimen näppäimistöfokuksella tai kolmiota koskettamalla. Nimi avaa
+kytkentäikkunan, jossa rajoitukset luetellaan ennen avaimen tallentamista.
+
 ### Palvelimen ylläpito
 
 Palvelimen ylläpidon osiot noudattavat yhtä normia, ja uusi osio kootaan

@@ -2,7 +2,7 @@
 created: 2026-12-13
 updated: 2026-12-22
 type: task
-status: open
+status: testing
 priority: normal
 preparation: ready
 lane: chat-only-limits
@@ -27,6 +27,12 @@ Compare where the limit appears before opening a plan: dialog only, one Chat onl
 ### 2026-12-21T21:28:37Z · @prototype-worker
 
 Round 1 is built (`result.md`, round `2026-12-21-vain-keskusteluun-tilaukset-1`). Next action: Jari picks a direction; preparation stays pending until then.
+
+### 2026-12-22T12:54:05Z · @implementation
+
+To try: in Settings → AI → Connect a subscription, point at Kimi Code or Qwen Token Plan, tab to its name, or tap its triangle. The triangle explains the restriction without opening the connection dialog. Press the name to find the full list before entering or saving a key. Other plans are unmarked and the ordering is unchanged; expand the existing other-services fold if needed.
+
+Synthetic Chromium checks passed at 1440 and 390 px, including the Finnish and English Explain cards and the existing Save guard. Paired lab captures are in `.cache/lab/chat-only-subscription-warning/` (`subscription-warning-*`).
 
 ## Decisions
 

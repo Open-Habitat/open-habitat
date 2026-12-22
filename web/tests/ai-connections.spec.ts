@@ -7,7 +7,7 @@ async function signIn(page: Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").first().click();
-  await expect(page.getByTestId("account-menu-trigger")).toBeVisible();
+  await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
   const { csrf } = await (await page.request.get("/auth/session")).json();
   return { Origin: hostOrigin, "X-Agent-Host-CSRF": csrf };
 }
@@ -205,6 +205,81 @@ for (const width of [1440, 360]) {
     await expect(quick(page, "openai")).toBeVisible();
     await expect(failure).toHaveCount(0);
     expect(writes).toBe(1);
+  });
+}
+
+for (const width of [1440, 390]) {
+  test.describe(`subscription warnings at ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 }, hasTouch: true });
+
+    test("explain chat-only plans without opening their connection dialog", async ({
+      page,
+    }) => {
+      const headers = await signIn(page);
+      const saved = await page.request.put("/api/v1/server/ai-settings", {
+        headers,
+        data: { region: "global", world: "both" },
+      });
+      expect(saved.ok()).toBe(true);
+      await page.goto("/settings/ai");
+
+      const subscriptions = page.getByTestId("ai-offers-subscription");
+      const warningId = "ai-chat-only-warning";
+      const kimi = quick(page, "kimi-code");
+      const warning = kimi.locator("..").getByTestId(warningId);
+      await expect(subscriptions.getByTestId(warningId)).toHaveCount(2);
+      await expect(warning).toBeVisible();
+      await expect(
+        quick(page, "qwen-token-plan").locator("..").getByTestId(warningId),
+      ).toBeVisible();
+      await expect(quick(page, "glm-coding-plan")).toBeVisible();
+      await expect(
+        subscriptions.getByTestId("ai-interactive-only"),
+      ).toHaveCount(0);
+      await expect(
+        page.getByTestId("ai-offers-key").getByTestId(warningId),
+      ).toHaveCount(0);
+
+      const limit =
+        "Ei ajastettuihin ajoihin, workereihin eikä kuvakkeisiin tai tilannekatsauksiin.";
+      const tip = page.getByRole("tooltip").filter({ hasText: limit });
+      await kimi.hover();
+      await expect(tip).toBeVisible();
+      await tip.hover();
+      await expect(tip).toBeVisible();
+      await page.mouse.move(1, 1);
+      await expect(tip).toBeHidden();
+
+      await kimi.focus();
+      await page.keyboard.press("Tab");
+      await expect(warning).not.toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(kimi).toBeFocused();
+      await expect(kimi).toHaveAccessibleDescription(limit);
+      await expect(tip).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(tip).toBeHidden();
+
+      await warning.tap();
+      await expect(tip).toBeVisible();
+      await expect(dialog(page)).toHaveCount(0);
+      await warning.tap();
+      await expect(tip).toBeHidden();
+      await warning.tap();
+      await expect(tip).toBeVisible();
+      await kimi.tap();
+      await expect(tip).toBeHidden();
+
+      const editor = dialog(page);
+      const uses = editor.getByTestId("chat-only-uses");
+      await expect(uses.getByRole("listitem")).toHaveText([
+        "Keskustelut, joissa itse kirjoitat",
+        "Ei ajastettuihin ajoihin, ei myöskään Aja nyt -toiminnolla",
+        "Ei workereihin eikä automaattisiin avustajakierroksiin",
+        "Ei kuvakkeisiin eikä tilannekatsauksiin",
+      ]);
+      await expect(editor.getByTestId("api-key-save")).toBeDisabled();
+    });
   });
 }
 

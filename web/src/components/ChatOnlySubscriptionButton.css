@@ -1,0 +1,23 @@
+.s-ai-chat-only-plan {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-control);
+}
+.s-ai-chat-only-plan > .ah-button.s-ai-quick {
+  --i-bg: transparent;
+  --i-border: transparent;
+  margin: -1px 0 -1px -1px;
+  padding-inline-end: var(--ah-s1);
+}
+.s-ai-chat-only-plan > .ah-button.s-ai-chat-only-warning {
+  --i-fg: var(--ah-warn);
+  --i-hover-fg: var(--ah-warn);
+  --i-pressed-fg: var(--ah-warn);
+  margin: -1px -1px -1px 0;
+  cursor: help;
+}
+.s-ai-chat-only-tooltip strong {
+  display: block;
+}

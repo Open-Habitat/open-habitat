@@ -32,6 +32,7 @@ A label alone does not establish that a control is available to this person.
 - [components/ArchiveNotice.tsx](components--ArchiveNotice.tsx.md)
 - [components/BackgroundStrip.tsx](components--BackgroundStrip.tsx.md)
 - [components/BrowserEditor.tsx](components--BrowserEditor.tsx.md)
+- [components/ChatOnlySubscriptionButton.tsx](components--ChatOnlySubscriptionButton.tsx.md)
 - [components/CodeMirrorEditor.tsx](components--CodeMirrorEditor.tsx.md)
 - [components/ComposerModelPicker.tsx](components--ComposerModelPicker.tsx.md)
 - [components/ContextPage.tsx](components--ContextPage.tsx.md)

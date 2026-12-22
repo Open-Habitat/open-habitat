@@ -2421,6 +2421,12 @@ const fi = {
       name: "Kertakäyttöinen koodi",
       lead: "Liitä Googlen näyttämä koodi, älä salasanaasi.",
     },
+    M102: {
+      name: "Tilauksen varoituskolmio",
+      lead: "Tilaus käy vain keskusteluihin. Kolmio näyttää rajan avaamatta kytkentäikkunaa.",
+      know: "Näet selityksen myös, kun siirryt sarkaimella tilauksen nimeen. Kytkentäikkuna kertoo ennen tallennusta, mihin tilaus käy.",
+      try: "Näytä rajoitus",
+    },
     M23: {
       name: "Levytila",
       lead: "Kotihakemistojen levy ja kunkin käyttäjän tilaraja.",
@@ -5462,6 +5468,12 @@ export const explainModeText = catalog(
       M101: {
         name: "One-time code",
         lead: "Paste the code Google shows you, not your password.",
+      },
+      M102: {
+        name: "Subscription warning triangle",
+        lead: "This subscription is for chat only. The triangle shows the restriction without opening the connection dialog.",
+        know: "You can also see the explanation by tabbing to the subscription name. The connection dialog lists what the subscription supports before you save.",
+        try: "Show restriction",
       },
       M23: {
         name: "Disk space",

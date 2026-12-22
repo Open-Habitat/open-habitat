@@ -41,6 +41,26 @@ for (const language of ["fi", "en-US"]) {
     const qwen = page
       .getByRole("button")
       .and(page.getByTestId("ai-quick-qwen-token-plan"));
+    const warning = qwen.locator("..").getByTestId("ai-chat-only-warning");
+    const out = process.env.OH_AI_CONNECTION_CAPTURE_DIR;
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await warning.hover();
+      await expect(card).toHaveAttribute("data-card", "M102");
+      await expect(card).toContainText(
+        language === "fi"
+          ? "Tilauksen varoituskolmio"
+          : "Subscription warning triangle",
+      );
+      await expect(card).toBeInViewport({ ratio: 1 });
+      if (out && testInfo.repeatEachIndex === 0) {
+        await snapshot(
+          page,
+          join(out, `subscription-warning-${language}-${width}`),
+        );
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     await qwen.hover();
     await expect(card).toHaveAttribute("data-card", "M39");
     await qwen.click();
@@ -54,7 +74,6 @@ for (const language of ["fi", "en-US"]) {
       await editor.getByTestId("ai-plan-limit").hover();
       await expect(card).toHaveAttribute("data-card", "M53");
       await expect(card).toBeInViewport({ ratio: 1 });
-      const out = process.env.OH_AI_CONNECTION_CAPTURE_DIR;
       if (out && testInfo.repeatEachIndex === 0) {
         await snapshot(page, join(out, `qwen-plan-${language}-${width}`));
       }

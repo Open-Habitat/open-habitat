@@ -2,6 +2,7 @@ import { catalog } from "../i18n";
 
 const fi = {
   mark: "Vain keskusteluihin",
+  showLimit: (plan: string) => `Näytä rajoitus: ${plan}`,
   limit:
     "Ei ajastettuihin ajoihin, workereihin eikä kuvakkeisiin tai tilannekatsauksiin.",
   uses: "Mihin tilaus käy",
@@ -16,6 +17,7 @@ const fi = {
 
 export const chatOnlyText = catalog(fi, {
   mark: "Chat only",
+  showLimit: (plan) => `Show restriction: ${plan}`,
   limit: "Not for scheduled runs, workers, or background icons and recaps.",
   uses: "What this plan supports",
   chat: "Conversations you take part in",

@@ -929,6 +929,7 @@ export const parts: Record<CardId, Part> = {
   M99: { kind: "once", sel: '[data-testid="antigravity-sign-out"]' },
   M100: { kind: "nav", sel: '[data-testid="acp-sign-in-settings"]' },
   M101: { kind: "input", sel: '[data-testid="antigravity-code-input"]' },
+  M102: { kind: "panel", sel: '[data-testid="ai-chat-only-warning"]' },
   RK01: {
     kind: "panel",
     sel: '[data-testid^="risky-"][data-testid$="-allow"]',

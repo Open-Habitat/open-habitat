@@ -8,6 +8,7 @@ import {
   routeProviderLink,
 } from "../components/aiRoutePresentation";
 import { ChatOnlyMark, ChatOnlyUses } from "../components/ChatOnlyMark";
+import { ChatOnlySubscriptionButton } from "../components/ChatOnlySubscriptionButton";
 import { ControlButton, ExternalLink } from "../components/ControlElements";
 import { LetterMark } from "../components/Integrations";
 import { refused } from "../components/ModelPicker";
@@ -126,10 +127,7 @@ function Offers({
   const controls = (entries: typeof options) => (
     <div className="s-ai-quicks">
       {entries.map(({ control, route }) => (
-        <div key={route.service}>
-          {control}
-          {route.interactive_only && <ChatOnlyMark />}
-        </div>
+        <div key={route.service}>{control}</div>
       ))}
     </div>
   );
@@ -349,30 +347,44 @@ export function AIConnections({
       const free = missing.filter((r) => !conflictingPlan(r, connected));
       const route = regionFirst(server, free.length ? free : missing);
       const [name, mark] = routePresentation(route);
+      const providerMark = (
+        <RouteProviderMark
+          key={route.provider}
+          route={route.provider}
+          size={22}
+          fallback={
+            <LetterMark
+              mark={mark}
+              tone={group === "subscription" ? 2 : 3}
+              small
+            />
+          }
+        />
+      );
+      const connect = () => open(route, related(route));
       return {
         route,
-        control: (
-          <ControlButton
-            className="s-ai-quick"
-            size="row"
-            data-testid={`ai-quick-${route.service}`}
-            isDisabled={busy || !csrf}
-            onPress={() => open(route, related(route))}
-          >
-            <RouteProviderMark
-              route={route.provider}
-              size={22}
-              fallback={
-                <LetterMark
-                  mark={mark}
-                  tone={group === "subscription" ? 2 : 3}
-                  small
-                />
-              }
+        control:
+          group === "subscription" && route.interactive_only ? (
+            <ChatOnlySubscriptionButton
+              service={route.service}
+              name={name}
+              mark={providerMark}
+              isDisabled={busy || !csrf}
+              onPress={connect}
             />
-            {name}
-          </ControlButton>
-        ),
+          ) : (
+            <ControlButton
+              className="s-ai-quick"
+              size="row"
+              data-testid={`ai-quick-${route.service}`}
+              isDisabled={busy || !csrf}
+              onPress={connect}
+            >
+              {providerMark}
+              {name}
+            </ControlButton>
+          ),
       };
     });
   };
