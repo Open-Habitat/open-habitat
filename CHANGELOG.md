@@ -35,6 +35,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Folders under `~/src` whose names start with a dot no longer appear in workspace lists. Existing conversations in those folders still open.
 - Worker transcripts open from the run’s own store, including runs retained after an upgrade.
 - Archived conversations keep your reading position when older messages finish rendering after you scroll.
+- Open conversations keep your reading position when the history becomes shorter, instead of jumping to the newest messages.
 - Outlook subject filters work when the calendar contains untitled events.
 - Release checks now verify that Microsoft 365 sign-in reaches the shipped adapter and finishes connecting the account. This guards against mismatched daemon and adapter versions; it adds no Microsoft permissions.
 
