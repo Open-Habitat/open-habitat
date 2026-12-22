@@ -2,13 +2,14 @@
 created: 2026-12-22
 updated: 2026-12-22
 type: chore
-status: untriaged
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01madn9nxjw6wap02b4yhf207e/taskfleet-0340-pin
 originating_run: 01madn9nxjw6wap02b4yhf207e
 originating_run_kind: spinoff
 preparation: ready
+lane: runtime-pins
 ---
 
 # Pin and qualify Taskfleet 0.34.0
