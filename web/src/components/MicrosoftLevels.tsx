@@ -8,7 +8,7 @@ import {
 } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import type { Level } from "../app/integrations";
-import { validLabel } from "../app/microsoftOrganisations";
+import { guid, validLabel } from "../app/microsoftOrganisations";
 import {
   type AnySection,
   type AppChange,
@@ -26,8 +26,10 @@ import listImg from "../assets/entra/list.avif";
 import overviewImg from "../assets/entra/overview.avif";
 import permsImg from "../assets/entra/perms.avif";
 import registerImg from "../assets/entra/register.avif";
-import { liveText } from "../i18n";
+import { currentLanguage, liveText, localeOf } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { microsoftLevelsText } from "../text/microsoftLevels";
+import { microsoftOrganisationsText } from "../text/microsoftOrganisations";
 import { ControlButton, ExternalLink, Segmented } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
 import { levelName } from "./Integrations";
@@ -36,6 +38,7 @@ import { ShotBand, useNarrow } from "./ShotBand";
 import "./MicrosoftLevels.css";
 
 const txt = liveText(microsoftLevelsText);
+const orgsTxt = liveText(microsoftOrganisationsText);
 
 // Palvelinintegraatiot: what each account level allows, as one comparison
 // table per provider (proto-integration-levels round 2, ✕ Ei in a cell
@@ -333,6 +336,157 @@ const sectionFor = (kind: MsKind, l: MsLevel): AnySection => {
 };
 const appOf = (apps: IntegrationApp[], section: AnySection) =>
   apps.find((a) => a.provider === section);
+const sameTenant = (a: string | undefined, b: string) =>
+  a?.toLowerCase() === b.trim().toLowerCase();
+const listedTenant = (tenants: IntegrationTenant[], id: string) =>
+  tenants.find((t) => sameTenant(t.tenant_id, id));
+const knownTenant = (apps: IntegrationApp[]) =>
+  msLevels
+    .flatMap((m) => [
+      { level: m.id, a: appOf(apps, m.section) },
+      { level: m.id, a: appOf(apps, m.shared) },
+    ])
+    .find(({ a }) => a?.usable && guid.test(a.tenant_id ?? ""));
+const singleTenantApp = (apps: IntegrationApp[], l: MsLevel) => {
+  const a = appOf(apps, sectionFor("own", l));
+  return a?.usable && guid.test(a.tenant_id ?? "") ? a : undefined;
+};
+// An organisation's own application takes precedence over the shared one
+// at that level. Don't estimate before the guide knows which tenant owns it.
+function approvalTargets(
+  apps: IntegrationApp[],
+  tenants: IntegrationTenant[],
+  level: MsLevel,
+  owner?: string,
+) {
+  const ownerId = owner?.trim();
+  if (!ownerId || !guid.test(ownerId)) return [];
+  const own = singleTenantApp(apps, level);
+  return tenants.filter(
+    (t) =>
+      !sameTenant(ownerId, t.tenant_id) &&
+      !sameTenant(own?.tenant_id, t.tenant_id),
+  );
+}
+const uniqueTenants = (tenants: IntegrationTenant[]) => [
+  ...new Map(tenants.map((t) => [t.tenant_id, t])).values(),
+];
+const listNames = (names: string[]) =>
+  new Intl.ListFormat(localeOf(currentLanguage())).format(names);
+
+function ResultLine({
+  icon,
+  children,
+}: {
+  icon: IconName;
+  children: ReactNode;
+}) {
+  return (
+    <span className="ml-result-line" data-icon={icon}>
+      <Icon name={icon} />
+      <span>{children}</span>
+    </span>
+  );
+}
+
+function ApprovalFacts({
+  tenants,
+  compact,
+}: {
+  tenants: IntegrationTenant[];
+  compact?: boolean;
+}) {
+  const result = txt.result;
+  return (
+    <>
+      {tenants.length > 0 && (
+        <ResultLine icon="question">
+          {compact && tenants.length > 3
+            ? result.approvalMany(tenants.length)
+            : result.approval(listNames(tenants.map((t) => t.label)))}
+        </ResultLine>
+      )}
+      <ResultLine icon="question">{result.untested}</ResultLine>
+    </>
+  );
+}
+
+export type MsResume = { kind: MsKind; level: MsLevel; step: string };
+
+export function MicrosoftSavedFacts({
+  apps,
+  tenants,
+  listInvalid,
+  resume,
+}: {
+  apps: IntegrationApp[];
+  tenants: IntegrationTenant[];
+  listInvalid?: boolean;
+  resume?: MsResume;
+}) {
+  const result = txt.result;
+  const shared = msLevels.filter((m) => appOf(apps, m.shared)?.usable);
+  const saved = msLevels.flatMap((m) => {
+    const own = appOf(apps, m.section)?.usable;
+    const multi = shared.includes(m);
+    return own || multi
+      ? [
+          result.level(
+            txt.short[m.id],
+            own && multi ? result.both : multi ? result.shared : result.own,
+          ),
+        ]
+      : [];
+  });
+  const missing = shared.some((m) => {
+    const id = appOf(apps, m.shared)?.tenant_id;
+    return id && !listedTenant(tenants, id);
+  });
+  const approvals = uniqueTenants(
+    shared.flatMap((m) =>
+      approvalTargets(apps, tenants, m.id, appOf(apps, m.shared)?.tenant_id),
+    ),
+  );
+  const draft =
+    resume && !appOf(apps, sectionFor(resume.kind, resume.level))?.usable
+      ? resume
+      : undefined;
+  if (!saved.length && !draft) return null;
+  const step =
+    draft &&
+    (draft.step === "convert" || draft.step === "save"
+      ? txt.convertSteps[convertIds.indexOf(draft.step)]
+      : txt.steps[stepIds.indexOf(draft.step)]);
+  return (
+    <span className="ml-result" data-testid="si-microsoft-saved">
+      {saved.length > 0 && (
+        <ResultLine icon="check">
+          <strong>{result.rowSaved}</strong> {saved.join(", ")}
+          {!listInvalid && (
+            <>
+              {factSeparator()}
+              {result.listed(tenants.length)}
+            </>
+          )}
+        </ResultLine>
+      )}
+      {(listInvalid || missing) && (
+        <ResultLine icon="warning">
+          {listInvalid ? orgsTxt.listInvalid : result.ownMissing}
+        </ResultLine>
+      )}
+      {draft && step && (
+        <ResultLine icon="clock">
+          {result.resume(txt.short[draft.level], step)}
+        </ResultLine>
+      )}
+      {saved.length > 0 && (
+        <ApprovalFacts compact tenants={listInvalid ? [] : approvals} />
+      )}
+    </span>
+  );
+}
+
 const identity = ["openid", "profile", "User.Read", "offline_access"];
 // Each level's delegated Graph permissions, the set its administrator
 // consents to (microsoftLevelScopes in the daemon). The no-send level is the
@@ -601,6 +755,7 @@ type Ctx = {
    * and the allowed list: the list's label of the own organisation, or
    * typed on the name and publisher sub-item. */
   org: string;
+  tenants: IntegrationTenant[];
   /** Undefined when the allowed list already names the own organisation. */
   setOrg?: (v: string) => void;
   /** The level's existing single-tenant application, when this walk
@@ -640,6 +795,7 @@ const appName = (ctx: Ctx, l: MsLevel) =>
 /** Design section 4, item 2: what a client's administrator sees, once per
  * walk, and where the organisation's name is asked when the list lacks it. */
 function publisher(ctx: Ctx, l: MsLevel, rename: boolean): Part {
+  const result = txt.result;
   return {
     id: "publisher",
     name: txt.publisherItem,
@@ -667,6 +823,9 @@ function publisher(ctx: Ctx, l: MsLevel, rename: boolean): Part {
             <code>{ctx.org}</code>
           </p>
         )}
+        <Note icon="server">
+          {ctx.setOrg ? result.nameNew : result.nameKnown}
+        </Note>
         {rename && (
           <>
             <Act>{txt.renameAct(em("Branding & properties"), em("Name"))}</Act>
@@ -681,8 +840,12 @@ function publisher(ctx: Ctx, l: MsLevel, rename: boolean): Part {
 
 /** Both Entra paths offer the same audience choice, but save it on
  * different screens. Older Entra may not show the choice at all. */
-function allowedTenants(converting: boolean): Part {
+function allowedTenants(
+  converting: boolean,
+  tenants: IntegrationTenant[],
+): Part {
   const only = "Allow only certain tenants";
+  const result = txt.result;
   return {
     id: "tenants",
     name: txt.allowedTenantsItem,
@@ -691,6 +854,25 @@ function allowedTenants(converting: boolean): Part {
     body: (
       <>
         <Act>{txt.restrictTenants(em(only), em("Manage allowed tenants"))}</Act>
+        {tenants.length > 0 && (
+          <div className="ml-result-box" data-testid="ml-directories">
+            <p>{result.tenantsLead}</p>
+            <ul className="ml-directories">
+              {tenants.map((t) => (
+                <li key={t.tenant_id}>
+                  <span>
+                    {t.label}
+                    <code>{t.tenant_id}</code>
+                  </span>
+                  <Copy
+                    value={t.tenant_id}
+                    label={result.directoryOf(t.label)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <Note>{txt.allowAllTenants(em("Allow all tenants"))}</Note>
         <Note>{txt.noTenantChoice}</Note>
         {converting && <Act>{txt.saveAudience(em("Save"))}</Act>}
@@ -765,7 +947,7 @@ function register(ctx: Ctx, l: MsLevel): Part[] {
         </>
       ),
     },
-    ...(shared ? [allowedTenants(false)] : []),
+    ...(shared ? [allowedTenants(false, ctx.tenants)] : []),
     {
       id: "redirect",
       name: "Redirect URI",
@@ -833,7 +1015,7 @@ function convertInEntra(ctx: Ctx, l: MsLevel, app: IntegrationApp): Part[] {
         </>
       ),
     },
-    allowedTenants(true),
+    allowedTenants(true, ctx.tenants),
     ...(first ? [publisher(ctx, l, true)] : []),
     {
       id: "done",
@@ -1087,6 +1269,29 @@ function consent(ctx: Ctx, l: MsLevel): Part[] {
 
 const stepIds = ["register", "public", "permissions", "consent"];
 const convertIds = ["convert", "save"];
+
+/** Arrival hints live where the guide moves to another Entra page. */
+function entraArrival(step: string, part: string) {
+  switch (`${step}.${part}`) {
+    case "register.new":
+    case "convert.find":
+      return "App registrations";
+    case "register.name":
+      return "Register an application";
+    case "convert.accounts":
+    case "public.auth":
+      return authMenu;
+    case "convert.publisher":
+      return "Branding & properties";
+    case "permissions.menu":
+    case "consent.grant":
+      return "API permissions";
+    case "consent.client":
+      return "Overview";
+    default:
+      return undefined;
+  }
+}
 /** The chosen levels, broadest first, each in full: created in four steps,
  * or an existing application converted in two. */
 function groups(ctx: Ctx, order: MsLevel[]): Group[] {
@@ -1108,8 +1313,6 @@ function groups(ctx: Ctx, order: MsLevel[]): Group[] {
   });
 }
 
-const guid =
-  /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 // Two well-formed GUIDs that are neither of the typed ones: appErrors
 // judges a section's pair, and the walk asks each id on its own sub-item.
 const otherA = "00000000-0000-4000-8000-00000000000a";
@@ -1234,6 +1437,7 @@ type WalkState = {
   cursor?: { level: MsLevel; step: string; part: string };
   errors: Errors;
   refusal: string;
+  listUncertain?: boolean;
   saved: MsLevel[];
 };
 const initialWalk: WalkState = { errors: {}, refusal: "", saved: [] };
@@ -1293,6 +1497,7 @@ function Walk({
   onClose: () => void;
 }) {
   const narrow = useNarrow();
+  const result = txt.result;
   const { cursor, errors, refusal, saved } = state;
   const setErrors = (update: (e: Errors) => Errors) =>
     setState((x) => ({ ...x, errors: update(x.errors) }));
@@ -1303,24 +1508,14 @@ function Walk({
   // Every application lives in the operator's one tenant: a saved
   // section's is reused, and only a walk with nothing saved asks it, in its
   // first application.
-  const known = msLevels
-    .flatMap((m) => [
-      { level: m.id, a: appOf(apps, m.section) },
-      { level: m.id, a: appOf(apps, m.shared) },
-    ])
-    .find(({ a }) => a?.usable && guid.test(a.tenant_id ?? ""));
+  const known = knownTenant(apps);
   const tenantFrom = known?.level;
   const tenant = known?.a?.tenant_id ?? typedTenant;
-  const single = (l: MsLevel) => {
-    const a = appOf(apps, sectionFor("own", l));
-    return a?.usable && guid.test(a.tenant_id ?? "") ? a : undefined;
-  };
   const converts = (l: MsLevel) =>
-    kind === "shared" && convert ? single(l) : undefined;
+    kind === "shared" && convert ? singleTenantApp(apps, l) : undefined;
   // The own organisation's place on the allowed list: its label names the
   // shared applications, and the save adds it when it is missing.
-  const listed = (t: string) =>
-    tenants.find((x) => x.tenant_id.toLowerCase() === t.trim().toLowerCase());
+  const listed = (t: string) => listedTenant(tenants, t);
   const ownLabel = guid.test(tenant) ? listed(tenant)?.label : undefined;
   const org = ownLabel ?? typedOrg;
   const ctx: Ctx = {
@@ -1340,6 +1535,7 @@ function Walk({
     },
     tenantFrom,
     org,
+    tenants,
     setOrg:
       ownLabel === undefined
         ? (v) => {
@@ -1374,6 +1570,12 @@ function Walk({
   const part = g.parts[s];
   const lastPart = s === g.parts.length - 1;
   const appEnd = g.n === g.of - 1 && lastPart;
+  const pageHeading = entraArrival(g.step, part.id);
+  const savedHere = isSaved(g.level);
+  const owner = converts(g.level)?.tenant_id ?? tenant;
+  const label = listed(owner)?.label;
+  const approvals =
+    kind === "shared" ? approvalTargets(apps, tenants, g.level, owner) : [];
   const move = (n: number, toSub: number, clearRefusal = false) => {
     const { level, step, parts } = list[n];
     setState((x) => ({
@@ -1445,8 +1647,15 @@ function Walk({
       }
       if (needsList) {
         const listedNow = await onTenant(owner.toLowerCase(), org.trim());
-        if (listedNow.kind === "uncertain")
-          return setRefusal(txt.listUncertain);
+        if (listedNow.kind === "uncertain") {
+          setState((x) => ({
+            ...x,
+            refusal: txt.listUncertain,
+            listUncertain: true,
+          }));
+          return;
+        }
+        setState((x) => ({ ...x, listUncertain: false }));
         if (listedNow.kind !== "changed")
           return setRefusal(
             txt.notListed(
@@ -1566,6 +1775,36 @@ function Walk({
           missing={part.missing}
         />
         <Stepper parts={g.parts} sub={s} label={txt.stepperLabel(g.title)} />
+        {pageHeading && (
+          <ResultLine icon="search">
+            {result.heading(em(pageHeading))}
+          </ResultLine>
+        )}
+        {appEnd && (
+          <div className="ml-result-box" data-testid="ml-save-facts">
+            <h3>{savedHere ? result.savedNow : result.whenSaved}</h3>
+            <ResultLine icon={savedHere ? "check" : "server"}>
+              {(savedHere ? result.stored : result.willSave)(
+                txt.short[g.level],
+                result[kind],
+              )}
+            </ResultLine>
+            {kind === "shared" &&
+              (label ? (
+                <ResultLine icon="check">{result.onList(label)}</ResultLine>
+              ) : !savedHere ? (
+                <ResultLine icon="plus">
+                  {org.trim()
+                    ? result.willList(org.trim())
+                    : result.willListUnnamed}
+                </ResultLine>
+              ) : !saving && !state.listUncertain ? (
+                <ResultLine icon="warning">{result.ownMissing}</ResultLine>
+              ) : null)}
+            {!savedHere && <h3>{result.after}</h3>}
+            <ApprovalFacts tenants={approvals} />
+          </div>
+        )}
         <fieldset
           className="ml-panel"
           data-testid="ml-panel"
@@ -1574,6 +1813,11 @@ function Walk({
           aria-label={part.name}
         >
           {part.body}
+          {!appEnd && part.id !== "publisher" && (
+            <Note icon="server">
+              {part.id === "client" ? result.clientLater : result.entraOnly}
+            </Note>
+          )}
         </fieldset>
         {refusal && (
           <p className="ml-bad" role="alert" data-testid="ml-refusal">
@@ -1636,6 +1880,7 @@ function Start({
   convert,
   setConvert,
   apps,
+  tenants,
   locked,
   justSaved,
   chosen,
@@ -1651,6 +1896,7 @@ function Start({
   convert: boolean;
   setConvert: (on: boolean) => void;
   apps: IntegrationApp[];
+  tenants: IntegrationTenant[];
   locked: boolean;
   justSaved: MsLevel[];
   chosen: Set<MsLevel>;
@@ -1666,6 +1912,28 @@ function Start({
   const order = msLevels
     .map((m) => m.id)
     .filter((l) => chosen.has(l) && !isSet(l));
+  const result = txt.result;
+  const owner = knownTenant(apps)?.a?.tenant_id;
+  const pendingApprovals =
+    kind === "shared"
+      ? order.flatMap((l) =>
+          approvalTargets(
+            apps,
+            tenants,
+            l,
+            (convert ? singleTenantApp(apps, l)?.tenant_id : undefined) ??
+              owner,
+          ),
+        )
+      : [];
+  const needsApproval =
+    kind === "shared"
+      ? uniqueTenants(
+          justSaved.flatMap((l) =>
+            approvalTargets(apps, tenants, l, app(l)?.tenant_id),
+          ),
+        )
+      : [];
   const left = msLevels.filter((m) => !isSet(m.id)).length;
   // Levels whose own-organisation application could serve every
   // organisation once switched in Entra.
@@ -1697,6 +1965,11 @@ function Start({
               </span>
             </p>
           )}
+          {justSaved.length > 0 && (
+            <div className="ml-result">
+              <ApprovalFacts tenants={needsApproval} />
+            </div>
+          )}
           <div className="ml-kind">
             <Segmented
               data-testid="ml-kind"
@@ -1713,6 +1986,28 @@ function Start({
             </p>
           </div>
           <p className="ml-act">{left ? txt.tick : txt.allSet}</p>
+          {left > 0 && (
+            <p className="ml-quiet" data-testid="ml-selection-facts">
+              {result.cost}
+              {order.length > 0 && (
+                <>
+                  {" "}
+                  <strong>
+                    {result.picked(order.length, result[kind])}
+                    {pendingApprovals.length > 0 && (
+                      <>
+                        {" "}
+                        {result.costNow(
+                          uniqueTenants(pendingApprovals).length,
+                          pendingApprovals.length,
+                        )}
+                      </>
+                    )}
+                  </strong>
+                </>
+              )}
+            </p>
+          )}
           <p className="ml-quiet ml-how">
             <Icon name="server" />
             <span>{txt.how}</span>
@@ -1885,7 +2180,7 @@ export function MicrosoftLevelsDialog({
   /** Adds an organisation to the allowed list. */
   onTenantSet: (tenant: string, label: string) => Promise<AppChange>;
   onRemove: (section: AnySection) => void;
-  onClose: () => void;
+  onClose: (resume?: MsResume) => void;
 }) {
   // An installation with a shared application opens on its kind; one
   // without opens exactly as before.
@@ -1928,6 +2223,20 @@ export function MicrosoftLevelsDialog({
     own: missingLevels(apps, "own"),
     shared: missingLevels(apps, "shared"),
   }));
+  const close = () => {
+    const level = walk.cursor?.level ?? order?.[0];
+    const converting =
+      kind === "shared" && convert && level && singleTenantApp(apps, level);
+    onClose(
+      order && level
+        ? {
+            kind,
+            level,
+            step: walk.cursor?.step ?? (converting ? "convert" : "register"),
+          }
+        : undefined,
+    );
+  };
   const save = async (section: AnySection, l: MsLevel, fields: AppFields) => {
     const result = await onSave(section, fields);
     if (result.kind === "changed") {
@@ -1936,7 +2245,7 @@ export function MicrosoftLevelsDialog({
     }
     if (result.kind === "refused") return appRefusal(result.code);
     // Uncertain: the page's row says so and offers a refresh.
-    onClose();
+    close();
     return false as const;
   };
   return (
@@ -1945,7 +2254,7 @@ export function MicrosoftLevelsDialog({
       isOpen={open}
       isDismissable={false}
       isKeyboardDismissDisabled={saving}
-      onOpenChange={(next) => !next && !inFlight.current && onClose()}
+      onOpenChange={(next) => !next && !inFlight.current && close()}
     >
       <Modal className="ah-modal si-modal ml-modal">
         <Dialog
@@ -1975,7 +2284,7 @@ export function MicrosoftLevelsDialog({
                 setOrder(null);
               }}
               onDone={() => setOrder(null)}
-              onClose={onClose}
+              onClose={close}
               client={clients[kind]}
               setClientState={setClientState}
               typedTenant={typedTenant}
@@ -1993,6 +2302,7 @@ export function MicrosoftLevelsDialog({
               convert={convert}
               setConvert={setConvert}
               apps={apps}
+              tenants={tenants}
               locked={locked}
               justSaved={justSaved}
               chosen={chosen[kind]}
@@ -2005,7 +2315,7 @@ export function MicrosoftLevelsDialog({
                 setWalk(initialWalk);
               }}
               onRemove={onRemove}
-              onClose={onClose}
+              onClose={close}
             />
           )}
         </Dialog>

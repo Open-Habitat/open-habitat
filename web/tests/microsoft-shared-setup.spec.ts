@@ -268,6 +268,12 @@ test("@m365-shared @a11y converting the own organisation's applications saves th
   await expect(panel).toHaveAttribute("data-part", "convert.full.accounts");
   await next.click();
   await expect(panel).toHaveAttribute("data-part", "convert.full.tenants");
+  await expect(
+    dialog.getByTestId("ml-directories").getByRole("listitem"),
+  ).toHaveCount(32);
+  await expect(
+    dialog.getByTestId("ml-directories").getByTestId("ml-copy").first(),
+  ).toBeVisible();
   await expect(dialog.getByTestId("ml-nocap")).toBeVisible();
   await next.click();
   await expect(panel).toHaveAttribute("data-part", "convert.full.publisher");
@@ -278,6 +284,9 @@ test("@m365-shared @a11y converting the own organisation's applications saves th
   );
   expect(await walkToSave(dialog)).toEqual(["convert", "save"]);
   await expect(dialog.getByTestId("ml-convert-client")).toHaveText(ownFull);
+  await expect(dialog.getByTestId("ml-save-facts")).toContainText(
+    `${label} lisätään organisaatiolistalle.`,
+  );
   await axe(page, "[data-testid=ml-dialog]");
   const save = dialog.getByRole("button").and(dialog.getByTestId("ml-save"));
   await save.click();
@@ -288,8 +297,29 @@ test("@m365-shared @a11y converting the own organisation's applications saves th
     "full",
   );
   expect(clientOf(await listed(page), "microsoft_shared")).toBe(ownFull);
+  await expect(dialog.getByTestId("ml-save-facts")).toContainText(
+    "Tallessa nyt",
+  );
+  await expect(dialog.getByTestId("ml-save-facts")).toContainText(
+    "Oma organisaatio puuttuu organisaatiolistalta.",
+  );
   await dialog.getByTestId("ml-close").click();
   await expect(dialog).toHaveCount(0);
+  const saved = row.getByTestId("si-microsoft-saved");
+  await expect(saved).toContainText(
+    "Täysi (oma organisaatio + useita organisaatioita)",
+  );
+  await expect(saved).toContainText(
+    "Oma organisaatio puuttuu organisaatiolistalta.",
+  );
+  await expect(saved).toContainText(
+    "Pääkäyttäjän hyväksyntä tarvitaan 32 organisaatiossa.",
+  );
+  await expect(saved).not.toContainText("Kesken, ei tallennettu");
+  await expect(row.getByTestId("si-setup-microsoft")).toHaveAttribute(
+    "data-count",
+    "2/4",
+  );
   await row.getByTestId("si-setup-microsoft").click();
   await expect(panel).toHaveAttribute("data-part", "save.full.ids");
   await expect(dialog.getByTestId("ml-refusal")).toBeVisible();
@@ -328,6 +358,10 @@ test("@m365-shared @a11y converting the own organisation's applications saves th
   const after = await listed(page);
   expect(clientOf(after, "microsoft")).toBe(ownFull);
   expect(clientOf(after, "microsoft_read")).toBe(ownRead);
+  await dialog.getByTestId("ml-close").click();
+  await expect(saved).not.toContainText(
+    "Oma organisaatio puuttuu organisaatiolistalta.",
+  );
 });
 
 test("@m365-shared choosing to create new applications walks the full creation, and the own kind is untouched", async ({
@@ -383,6 +417,157 @@ test("@m365-shared choosing to create new applications walks the full creation, 
     "true",
   );
 });
+
+for (const locale of ["fi-FI", "en-US"]) {
+  for (const width of [1440, 390]) {
+    test.describe(`${locale} at ${width}px`, () => {
+      test.use({ locale, viewport: { width, height: 900 } });
+
+      test("Microsoft 365 distinguishes selected, saved, consent and untested", async ({
+        page,
+      }, info) => {
+        const fi = locale === "fi-FI";
+        await signIn(page);
+        await fixture(page, "clear=microsoft");
+        await fixture(page, "set=microsoft_shared_read");
+        await fixture(page, `tenant=${own}:${label}`);
+        await page.goto("/settings/server-integrations");
+        const row = page.getByTestId("si-row-microsoft");
+        const saved = row.getByTestId("si-microsoft-saved");
+        const levels = row.getByTestId("si-setup-microsoft");
+        const untested = fi
+          ? "Habitat ei ole kokeillut kirjautumista."
+          : "Habitat has not tried a sign-in.";
+        const approval = fi
+          ? "Pääkäyttäjän hyväksyntä tarvitaan:"
+          : "Administrator approval needed:";
+        const drafts = fi ? "Luonnokset" : "Drafts";
+        const read = fi ? "Vain luku" : "Read only";
+        const shared = fi ? "useita organisaatioita" : "several organizations";
+        const shot = async (target: Locator, name: string) => {
+          expect(
+            await target.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+          ).toBe(true);
+          await target.screenshot({ path: info.outputPath(`${name}.png`) });
+        };
+        await expect(saved).toContainText(`${read} (${shared})`);
+        await expect(saved).toContainText(
+          fi ? "1 organisaatio listalla" : "1 organization listed",
+        );
+        await expect(saved).toContainText(untested);
+        await expect(saved).not.toContainText(approval);
+        await shot(row, "read-only-untested");
+
+        await fixture(
+          page,
+          "tenant=0a1b2c3d-0000-4000-8000-000000000001:Example North",
+        );
+        await fixture(
+          page,
+          "tenant=0a1b2c3d-0000-4000-8000-000000000002:Example South",
+        );
+        await page.reload();
+        await expect(saved).toContainText(approval);
+        await expect(saved).toContainText(
+          fi
+            ? "Habitat ei näe, onko se annettu."
+            : "Habitat cannot see whether it has been given.",
+        );
+        await expect(saved).toContainText(/Example North.*Example South/);
+        await shot(row, "administrator-approval");
+        const sent = writes(page);
+        await levels.click();
+        const dialog = page.getByTestId("ml-dialog");
+        await dialog.getByTestId("ml-pick-full").click();
+        await dialog.getByTestId("ml-pick-nosend").click();
+        const selection = dialog.getByTestId("ml-selection-facts");
+        await expect(selection).toContainText(
+          fi ? "Valittu, ei tallennettu: 1 taso" : "Chosen, not saved: 1 level",
+        );
+        await expect(selection).toContainText(
+          fi ? "2 hyväksyntää" : "2 approvals",
+        );
+        await shot(dialog, "chosen-not-saved");
+        await dialog.getByTestId("ml-begin").click();
+        await expect(dialog).toContainText(
+          fi
+            ? "Olet oikeassa paikassa, kun Entran otsikko on App registrations."
+            : "You are in the right place when Entra's heading is App registrations.",
+        );
+        const panel = dialog.getByTestId("ml-panel");
+        const next = dialog.getByTestId("ml-next");
+        await next.click();
+        await expect(panel).toContainText(
+          fi
+            ? "Nimi on jo Habitatin organisaatiolistalla."
+            : "The name is already on Habitat's organization list.",
+        );
+        for (let i = 0; i < 16; i++) {
+          if (
+            (await panel.getAttribute("data-part")) ===
+            "permissions.drafts.menu"
+          )
+            break;
+          await next.click();
+        }
+        await expect(panel).toHaveAttribute(
+          "data-part",
+          "permissions.drafts.menu",
+        );
+        await expect(panel).toContainText(
+          fi
+            ? "Habitat ei tallenna mitään"
+            : "Habitat saves nothing at this point",
+        );
+        await dialog.getByTestId("ml-close").click();
+        await expect(saved).toContainText(
+          fi
+            ? `Kesken, ei tallennettu: ${drafts}, Käyttöoikeudet`
+            : `Under way, not saved: ${drafts}, Permissions`,
+        );
+        await expect(saved).not.toContainText(`${drafts} (${shared})`);
+        expect(sent).toHaveLength(0);
+        await shot(row, "interrupted-permissions");
+        await levels.click();
+        await expect(panel).toHaveAttribute(
+          "data-part",
+          "permissions.drafts.menu",
+        );
+        while (
+          (await panel.getAttribute("data-part")) !== "consent.drafts.client"
+        )
+          await next.click();
+        await dialog
+          .getByTestId("ml-field-client-drafts")
+          .fill("3f2a91c4-7d0e-4b6a-9c15-e8a4b2d7f031");
+        await next.click();
+        const facts = dialog.getByTestId("ml-save-facts");
+        await expect(facts).toContainText(
+          fi
+            ? `Habitatiin tallentuu ${drafts}, ${shared}.`
+            : `Habitat saves ${drafts}, ${shared}.`,
+        );
+        await expect(facts).toContainText(untested);
+        await shot(facts, "what-save-writes");
+        await dialog.getByTestId("ml-save").click();
+        await expect(dialog).toHaveAttribute("data-page", "start");
+        await dialog.getByTestId("ml-close").click();
+        await expect(saved).toContainText(`${drafts} (${shared})`);
+        // The facts use the room beside the controls, not just the name column.
+        const rowWidth = (await row.boundingBox())?.width ?? 0;
+        expect((await saved.boundingBox())?.width ?? 0).toBeGreaterThan(
+          rowWidth / 2,
+        );
+        await expect(saved).toContainText(untested);
+        await expect(saved).not.toContainText(
+          fi ? "Kesken, ei tallennettu" : "Under way, not saved",
+        );
+        expect(sent).toHaveLength(1);
+        await shot(row, "saved-two-levels");
+      });
+    });
+  }
+}
 
 test("refreshes a lost app reply before resuming, without sending the write again", async ({
   page,

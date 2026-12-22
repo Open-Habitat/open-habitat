@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
-import { catalog, plural } from "../i18n";
+import { catalog, formatNumber, plural } from "../i18n";
+
+const count = (n: number) => formatNumber(n);
 
 // Palvelinintegraatiot: what each account level allows (the comparison
 // table) and Microsoft 365's guided setup of its four Entra applications
@@ -7,6 +9,51 @@ import { catalog, plural } from "../i18n";
 // both languages, since the administrator finds them on Entra's pages.
 const fi = {
   title: "Microsoft 365: tasojen sovellukset",
+  result: {
+    own: "oma organisaatio",
+    shared: "useita organisaatioita",
+    both: "oma organisaatio + useita organisaatioita",
+    level: (name: string, kind: string) => `${name} (${kind})`,
+    rowSaved: "Tallennettu:",
+    listed: (n: number) =>
+      `${count(n)} ${plural("fi", n, { one: "organisaatio listalla", other: "organisaatiota listalla" })}`,
+    approval: (names: string) =>
+      `Pääkäyttäjän hyväksyntä tarvitaan: ${names}. Habitat ei näe, onko se annettu.`,
+    approvalMany: (n: number) =>
+      `Pääkäyttäjän hyväksyntä tarvitaan ${count(n)} organisaatiossa. Habitat ei näe, onko se annettu.`,
+    untested: "Habitat ei ole kokeillut kirjautumista.",
+    ownMissing: "Oma organisaatio puuttuu organisaatiolistalta.",
+    resume: (level: string, step: string) =>
+      `Kesken, ei tallennettu: ${level}, ${step}. Tasot jatkaa samasta kohdasta.`,
+    cost: "Pelkkä Vain luku riittää kokeiluun. Jokainen taso on oma sovelluksensa, jonka toisen organisaation pääkäyttäjä hyväksyy erikseen. Tasoja voi lisätä myöhemmin.",
+    picked: (n: number, kind: string) =>
+      `Valittu, ei tallennettu: ${count(n)} ${plural("fi", n, { one: "taso", other: "tasoa" })}, ${kind}.`,
+    costNow: (n: number, a: number) =>
+      `Listalla ${count(n)} ${plural("fi", n, { one: "muu organisaatio", other: "muuta organisaatiota" })}: ${count(a)} ${plural("fi", a, { one: "hyväksyntä", other: "hyväksyntää" })}.`,
+    heading: (h: ReactNode) => (
+      <>Olet oikeassa paikassa, kun Entran otsikko on {h}.</>
+    ),
+    entraOnly:
+      "Tässä kohdassa Habitat ei tallenna mitään. Muutokset tehdään Entrassa.",
+    clientLater:
+      "Tunnus tallentuu Habitatiin vasta, kun tallennat sovelluksen.",
+    nameKnown:
+      "Nimi on jo Habitatin organisaatiolistalla. Entran nimeä Habitat ei muuta eikä näe.",
+    nameNew:
+      "Tallennus lisää nimen Habitatin organisaatiolistalle. Entran nimeä Habitat ei muuta eikä näe.",
+    tenantsLead:
+      "Habitatin organisaatiolistalla ovat nämä hakemistot. Entra ei saa niitä Habitatista.",
+    directoryOf: (name: string) => `Hakemistotunnus: ${name}`,
+    whenSaved: "Kun tallennat",
+    savedNow: "Tallessa nyt",
+    stored: (level: string, kind: string) => `${level}, ${kind}: tallennettu.`,
+    willSave: (level: string, kind: string) =>
+      `Habitatiin tallentuu ${level}, ${kind}.`,
+    willList: (name: string) => `${name} lisätään organisaatiolistalle.`,
+    willListUnnamed: "Oman organisaation nimi lisätään organisaatiolistalle.",
+    onList: (name: string) => `${name} on jo organisaatiolistalla.`,
+    after: "Tallennuksen jälkeen",
+  },
   /** A level's short name, where four of them sit in one row. */
   short: {
     full: "Täysi",
@@ -334,6 +381,51 @@ export const microsoftLevelsText = catalog(
   fi,
   {
     title: "Microsoft 365: the levels' apps",
+    result: {
+      own: "own organization",
+      shared: "several organizations",
+      both: "own organization + several organizations",
+      level: (name, kind) => `${name} (${kind})`,
+      rowSaved: "Saved:",
+      listed: (n) =>
+        `${count(n)} ${plural("en", n, { one: "organization listed", other: "organizations listed" })}`,
+      approval: (names) =>
+        `Administrator approval needed: ${names}. Habitat cannot see whether it has been given.`,
+      approvalMany: (n) =>
+        `Administrator approval needed in ${count(n)} organizations. Habitat cannot see whether it has been given.`,
+      untested: "Habitat has not tried a sign-in.",
+      ownMissing:
+        "Your own organization is missing from the organization list.",
+      resume: (level, step) =>
+        `Under way, not saved: ${level}, ${step}. Levels continues from the same point.`,
+      cost: "Read only is enough for a trial. Each level is its own app, which another organization's administrator approves separately. You can add levels later.",
+      picked: (n, kind) =>
+        `Chosen, not saved: ${count(n)} ${plural("en", n, { one: "level", other: "levels" })}, ${kind}.`,
+      costNow: (n, a) =>
+        `${count(n)} ${plural("en", n, { one: "other organization", other: "other organizations" })} listed: ${count(a)} ${plural("en", a, { one: "approval", other: "approvals" })}.`,
+      heading: (h) => (
+        <>You are in the right place when Entra's heading is {h}.</>
+      ),
+      entraOnly:
+        "Habitat saves nothing at this point. Make the changes in Entra.",
+      clientLater: "Habitat stores the ID only when you save the app.",
+      nameKnown:
+        "The name is already on Habitat's organization list. Habitat neither changes nor sees the name in Entra.",
+      nameNew:
+        "Saving adds the name to Habitat's organization list. Habitat neither changes nor sees the name in Entra.",
+      tenantsLead:
+        "These directories are on Habitat's organization list. Entra does not get them from Habitat.",
+      directoryOf: (name) => `Directory ID: ${name}`,
+      whenSaved: "When you save",
+      savedNow: "Saved now",
+      stored: (level, kind) => `${level}, ${kind}: saved.`,
+      willSave: (level, kind) => `Habitat saves ${level}, ${kind}.`,
+      willList: (name) => `${name} is added to the organization list.`,
+      willListUnnamed:
+        "Your organization's name is added to the organization list.",
+      onList: (name) => `${name} is already on the organization list.`,
+      after: "After saving",
+    },
     short: {
       full: "Full",
       nosend: "No sending",
@@ -642,6 +734,30 @@ export const microsoftLevelsText = catalog(
       "<organisation> is your organisation's name; it is masked in the pictures.",
     grantFor: "Grant admin consent for <organisation>",
     grantedFor: "Granted for <organisation>",
+    result: {
+      own: "own organisation",
+      shared: "several organisations",
+      both: "own organisation + several organisations",
+      listed: (n) =>
+        `${count(n)} ${plural("en-GB", n, { one: "organisation listed", other: "organisations listed" })}`,
+      approvalMany: (n) =>
+        `Administrator approval needed in ${count(n)} organisations. Habitat cannot see whether it has been given.`,
+      ownMissing:
+        "Your own organisation is missing from the organisation list.",
+      cost: "Read only is enough for a trial. Each level is its own app, which another organisation's administrator approves separately. You can add levels later.",
+      costNow: (n, a) =>
+        `${count(n)} ${plural("en-GB", n, { one: "other organisation", other: "other organisations" })} listed: ${count(a)} ${plural("en-GB", a, { one: "approval", other: "approvals" })}.`,
+      nameKnown:
+        "The name is already on Habitat's organisation list. Habitat neither changes nor sees the name in Entra.",
+      nameNew:
+        "Saving adds the name to Habitat's organisation list. Habitat neither changes nor sees the name in Entra.",
+      tenantsLead:
+        "These directories are on Habitat's organisation list. Entra does not get them from Habitat.",
+      willList: (name) => `${name} is added to the organisation list.`,
+      willListUnnamed:
+        "Your organisation's name is added to the organisation list.",
+      onList: (name) => `${name} is already on the organisation list.`,
+    },
     kindOwn: "Own organisation only",
     kindShared: "Several organisations",
     kindOwnNote: "The apps serve only your own organisation's accounts.",

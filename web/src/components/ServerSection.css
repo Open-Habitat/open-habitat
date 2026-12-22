@@ -166,6 +166,26 @@ div.ah-section-subhead > .s-h3 {
   min-width: 0;
   font-size: var(--ah-size-meta);
 }
+.ah-people-summary {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.ah-people-summary:empty {
+  display: none;
+}
+.ah-people-row[data-mark] > .ah-people-summary {
+  padding-inline-start: calc(var(--ah-people-mark) + var(--ah-s2));
+}
+@container people-list (min-width: 560px) {
+  .ah-people-row:has(> .ah-people-end) > .ah-people-summary {
+    grid-column: 1 / -2;
+    grid-row: 2;
+  }
+  .ah-people-row:has(> .ah-people-summary:not(:empty)) > .ah-people-end {
+    grid-column: -2;
+    grid-row: 1 / 3;
+  }
+}
 .ah-people-end {
   display: flex;
   flex-wrap: wrap;

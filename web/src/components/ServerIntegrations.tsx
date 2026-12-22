@@ -51,6 +51,8 @@ import {
   LevelsDisclosure,
   LevelTable,
   MicrosoftLevelsDialog,
+  MicrosoftSavedFacts,
+  type MsResume,
   msLevels,
   type TableProvider,
 } from "./MicrosoftLevels";
@@ -971,8 +973,7 @@ function CountButton({
   );
 }
 
-/** Microsoft's row: Organisaatiot n and Tasot n/4, nothing else. A missing
- * level makes Tasot ask for attention, as the state column does. */
+/** A missing level makes Tasot ask for attention, as the state column does. */
 function MicrosoftRowButtons({
   apps,
   set,
@@ -1077,7 +1078,9 @@ export function ServerIntegrations({
   // Start from the current host view on first open, then keep the guide's
   // draft for the lifetime of this Integrations page, not the modal overlay.
   const [levelsStarted, setLevelsStarted] = useState(false);
+  const [resume, setResume] = useState<MsResume>();
   const openLevels = () => {
+    setResume(undefined);
     setLevelsStarted(true);
     setOpen({ kind: "levels" });
   };
@@ -1188,12 +1191,25 @@ export function ServerIntegrations({
                       )}
                     </span>
                   }
+                  summary={
+                    ms && (
+                      <MicrosoftSavedFacts
+                        apps={apps.apps}
+                        tenants={apps.tenants}
+                        listInvalid={apps.tenants_invalid}
+                        resume={
+                          open?.kind === "levels" ||
+                          locked ||
+                          msPending === "uncertain"
+                            ? undefined
+                            : resume
+                        }
+                      />
+                    )
+                  }
                   detail={
                     ms ? (
                       <>
-                        {/* The levels set are named in the Levels button
-                            and its dialog; with none, the row says what the
-                            levels are (prototype round 4). */}
                         {msSet.length ? null : (
                           <span
                             className="ml-provnote"
@@ -1289,7 +1305,7 @@ export function ServerIntegrations({
                           isDisabled={locked}
                           onPress={openLevels}
                         >
-                          {levelsTxt.createApps}
+                          {resume ? levelsTxt.levels : levelsTxt.createApps}
                         </ControlButton>
                       )
                     ) : s.kind === "uncertain" ? (
@@ -1547,7 +1563,10 @@ export function ServerIntegrations({
               : Promise.resolve({ kind: "refused", code: "admin_required" })
           }
           onRemove={(section) => setOpen({ kind: "remove", provider: section })}
-          onClose={() => setOpen(undefined)}
+          onClose={(draft) => {
+            setResume(draft);
+            setOpen(undefined);
+          }}
         />
       )}
       {open?.kind === "organisations" && (

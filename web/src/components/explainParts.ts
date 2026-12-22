@@ -1087,6 +1087,12 @@ export const parts: Record<CardId, Part> = {
   },
   MS09: { kind: "menu", sel: '[data-testid="integration-organisations"]' },
   MS10: { kind: "menu", sel: '[data-testid="mo-teams"]' },
+  MS11: { kind: "info", sel: '[data-testid="si-microsoft-saved"]' },
+  MS12: { kind: "info", sel: '[data-testid="ml-save-facts"]' },
+  MS13: {
+    kind: "once",
+    sel: '[data-testid="ml-directories"] [data-testid="ml-copy"]',
+  },
   N01: {
     kind: "menu",
     sel: 'fieldset[data-testid="segmented-choice"]:has([data-testid="segment-directory"])',

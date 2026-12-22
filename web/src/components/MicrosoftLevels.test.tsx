@@ -117,9 +117,13 @@ it("keeps Microsoft's four levels in one row, with the levels' count on its Leve
       .filter((t) => t?.startsWith("si-row-microsoft")),
   ).toEqual(["si-row-microsoft"]);
   const row = screen.getByTestId("si-row-microsoft");
-  // Prototype round 4: the set levels are no longer a line on the row, and
-  // the row has no table of its own; Levels counts them and asks for the
-  // missing ones beside Organisations.
+  // The row names what is stored; the Levels button still counts levels,
+  // not applications, and opens the comparison and setup.
+  const saved = within(row).getByTestId("si-microsoft-saved");
+  expect(saved.textContent).toContain(
+    "Täysi (oma organisaatio), Vain luku (oma organisaatio)",
+  );
+  expect(saved.textContent).toContain("0 organisaatiota listalla");
   expect(within(row).queryByTestId("si-levels-note")).toBeNull();
   expect(within(row).queryByTestId("si-levels-microsoft")).toBeNull();
   expect(within(row).getByTestId("si-status-microsoft").textContent).toContain(
@@ -143,6 +147,46 @@ it("keeps Microsoft's four levels in one row, with the levels' count on its Leve
   expect(cell(table, "Lähettää viestejä", "full")).toBe("yes");
   for (const l of ["nosend", "drafts", "read"])
     expect(cell(table, "Lähettää viestejä", l)).toBe("no");
+});
+
+it("reports consent for listed organisations served by a saved shared app, not for own apps or unusable sections", () => {
+  const ownReadTenant = "00000000-0000-4000-8000-000000000001";
+  const sharedReadTenant = "00000000-0000-4000-8000-000000000002";
+  setup({
+    ...two,
+    apps: [
+      section("microsoft_shared_read", readID),
+      section("microsoft_read", fullID, { tenant_id: ownReadTenant }),
+      section("microsoft_shared_drafts", draftsID, { usable: false }),
+    ],
+    tenants: [
+      {
+        tenant_id: tenant.toUpperCase(),
+        label: "Example Owner",
+        source: "operator",
+      },
+      {
+        tenant_id: ownReadTenant,
+        label: "Example Own App",
+        source: "operator",
+      },
+      {
+        tenant_id: sharedReadTenant,
+        label: "Example Shared App",
+        source: "operator",
+      },
+    ],
+  });
+  const line = screen.getByTestId("si-microsoft-saved").textContent;
+  expect(line).toContain(
+    "Vain luku (oma organisaatio + useita organisaatioita)",
+  );
+  expect(line).toContain(
+    "Pääkäyttäjän hyväksyntä tarvitaan: Example Shared App.",
+  );
+  expect(line).not.toContain("Example Own App");
+  expect(line).not.toContain("Oma organisaatio puuttuu");
+  expect(line).not.toContain("Luonnokset");
 });
 
 it("keeps the other providers' tables behind Mitä tasot sallivat", () => {

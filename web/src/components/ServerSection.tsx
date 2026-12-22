@@ -318,6 +318,7 @@ export function PeopleRow({
   detail,
   mark,
   cells,
+  summary,
   end,
   indent,
   row,
@@ -330,6 +331,8 @@ export function PeopleRow({
   /** A tile before the name, such as a service's letter. */
   mark?: ReactNode;
   cells: ReactNode[];
+  /** Facts that need more room than the name column. */
+  summary?: ReactNode;
   end?: ReactNode;
   /** A row that belongs to the one above it. */
   indent?: boolean;
@@ -366,6 +369,7 @@ export function PeopleRow({
           {cell}
         </span>
       ))}
+      {summary ? <span className="ah-people-summary">{summary}</span> : null}
       {end ? <span className="ah-people-end">{end}</span> : null}
     </li>
   );

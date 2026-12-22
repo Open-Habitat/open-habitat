@@ -2922,6 +2922,22 @@ const fi = {
       lead: "Valitse, pyytävätkö hyväksyntälinkit myös Teams-keskustelujen ja -kanavien lukuoikeuden.",
       know: "Ilman sitä posti ja tiedostot toimivat, ja ihmisten korteilla Teams näkyy hyväksymättömänä.",
     },
+    MS11: {
+      name: "Tallennettu",
+      lead: "Näyttää tallennetut tasot ja sen, ovatko ne omia vai jaettuja.",
+      know: "Habitat ei näe Entran hyväksyntöjä eikä kokeile kirjautumista. Kesken jäänyt ohje jatkuu Tasot-painikkeesta.",
+    },
+    MS12: {
+      name: "Kun tallennat",
+      lead: "Kertoo, minkä sovelluksen ja organisaatiotiedon Habitat tallentaa tai on jo tallentanut.",
+      know: "Tallennus ei muuta Entran asetuksia eikä anna pääkäyttäjän hyväksyntää.",
+    },
+    MS13: {
+      name: "Kopioi hakemistotunnus",
+      lead: "Kopioi hakemistotunnuksen Entran sallittujen hakemistojen listaa varten.",
+      know: "Kopiointi ei muuta Habitatin eikä Entran listaa.",
+      try: "Kopioi hakemistotunnus",
+    },
     N01: {
       name: "Työtilan lähde",
       lead: "Valitse, kloonataanko työtila valmiista reposta vai luodaanko uusi tyhjä hakemisto.",
@@ -5970,6 +5986,22 @@ export const explainModeText = catalog(
         lead: "Choose whether the approval links also ask to read Teams chats and channels.",
         know: "Without it mail and files work, and Teams shows as not approved on people's cards.",
       },
+      MS11: {
+        name: "Saved",
+        lead: "Shows the saved levels and whether they are own or shared apps.",
+        know: "Habitat cannot see Entra approvals and does not try to sign in. Use Levels to resume an interrupted guide.",
+      },
+      MS12: {
+        name: "When you save",
+        lead: "Shows the app and organization details Habitat will save or has already saved.",
+        know: "Saving does not change Entra settings or grant administrator approval.",
+      },
+      MS13: {
+        name: "Copy directory ID",
+        lead: "Copies the directory ID for Entra's allowed tenants list.",
+        know: "Copying does not change either the Habitat or Entra list.",
+        try: "Copy directory ID",
+      },
       N01: {
         name: "Workspace source",
         lead: "Choose whether to clone the workspace from an existing repository or create a new empty folder.",
@@ -6168,6 +6200,9 @@ export const explainModeText = catalog(
         name: "Connect organisation",
         lead: "Connects Microsoft 365 to this organisation's data.",
         know: "As a guest, you sign in with your own work account. Each organisation is its own connection and card.",
+      },
+      MS12: {
+        lead: "Shows the app and organisation details Habitat will save or has already saved.",
       },
       MS09: {
         name: "Organisation",
