@@ -40,12 +40,15 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 	t.Logf("router-only preflight uses 0.32.0 executable %s", sum(previousRouter))
 	plan := taskfleetUpgradePlan{Cutover: TaskfleetCutover{1, "isolated-5", "staged-per-home-v2", sum(old), sum(next)}, Legacy: old, Router: next, Owner: owner}
 	for _, tc := range []struct {
-		name                   string
-		live, waiting, recover bool
+		name                               string
+		live, waiting, recover, routerOnly bool
 	}{
 		{name: "fresh"}, {name: "unpartitioned"}, {name: "quiescent"}, {name: "live", live: true},
 		{name: "waiting", waiting: true}, {name: "waiting-without-supervisor", waiting: true},
 		{name: "recover", live: true, waiting: true, recover: true},
+		{name: "router-fresh", routerOnly: true}, {name: "router-quiescent", routerOnly: true},
+		{name: "router-live", routerOnly: true, live: true}, {name: "router-waiting", routerOnly: true, waiting: true},
+		{name: "router-waiting-without-supervisor", routerOnly: true, waiting: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Taskfleet's user sockets need short paths. The caller supplies a
@@ -120,6 +123,22 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 					t.Fatalf("read-only router readiness = %t, want %t; err=%v reply=%s", got, want, e, b)
 				}
 			}
+			proveFiveCreation := func() {
+				t.Helper()
+				id := data(next, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", "native")["run_id"].(string)
+				if _, e := os.Stat(filepath.Join(root, "formats/5/records", id, "manifest.json")); e != nil {
+					t.Fatal(e)
+				}
+			}
+			if tc.name == "router-fresh" {
+				assertRouterHomeReady(true)
+				if _, e := os.Lstat(root); !os.IsNotExist(e) {
+					t.Fatalf("read-only router probe touched the fresh home: %v", e)
+				}
+				data(next, "run", "init-isolated")
+				proveFiveCreation()
+				return
+			}
 			if tc.name == "fresh" {
 				for _, v := range []struct{ path, version string }{{old, "0.29.1"}, {previousRouter, "0.32.0"}, {next, bundledTaskfleet}} {
 					if v.path != "" {
@@ -149,6 +168,10 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 				return
 			}
 			p := plan
+			fixtureWriter := old
+			if tc.routerOnly {
+				fixtureWriter = previousRouter
+			}
 			three := os.Getenv("OH_TEST_TASKFLEET_0281")
 			var legacyID string
 			if tc.name == "live" && three != "" {
@@ -156,7 +179,7 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 				legacyID = data(three, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", "earlier-writer")["run_id"].(string)
 				invoke(old, "run", "upgrade-lock", "--json", "--allow-live-runs", "--target-state-schema", "4", "--legacy-predecessor", three, "--predecessor-sha256", p.ThreeSHA, "--", "/usr/bin/true")
 			} else {
-				data(old, "run", "init-isolated")
+				data(fixtureWriter, "run", "init-isolated")
 			}
 			marker := filepath.Join(root, ".worker-admission-inhibited")
 			if tc.name == "quiescent" {
@@ -184,12 +207,12 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 				createFile(filepath.Join(root, "config.toml"), fmt.Sprintf("[profiles.fixture]\ndescription='fixture'\ncapability='fast'\nresidency='local'\nagents=[{harness='pi',command=[%q],telemetry='worker-v1'}]\n[profile]\ndefault='fixture'\n", worker), 0600)
 				create := func(title string, extra ...string) map[string]any {
 					args := []string{"run", "create", "--kind", "spinoff", "--headless", "--worker-launch", "direct", "--source-repo", repo, "--source-branch", "main", "--title", title, "--task", title}
-					return data(old, append(args, extra...)...)
+					return data(fixtureWriter, append(args, extra...)...)
 				}
 				stop := func(id string) {
 					cleanupCtx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 					defer cancel()
-					_ = command(cleanupCtx, old, "run", "cancel", id, "--json").Run()
+					_ = command(cleanupCtx, fixtureWriter, "run", "cancel", id, "--json").Run()
 				}
 				if tc.live {
 					liveID = create("live")["run_id"].(string)
@@ -199,11 +222,11 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 					resident := create("resident", "--resident", "--name", "resident")
 					residentID = resident["run_id"].(string)
 					defer stop(residentID)
-					data(old, "node", "round-report", residentID, "--summary", "waiting for another round")
+					data(fixtureWriter, "node", "round-report", residentID, "--summary", "waiting for another round")
 					createFile(filepath.Join(resident["worktree_path"].(string), "exit"), "", 0600)
 					deadline := time.Now().Add(8 * time.Second)
 					for {
-						r := data(old, "run", "show", residentID)["resident"].(map[string]any)
+						r := data(fixtureWriter, "run", "show", residentID)["resident"].(map[string]any)
 						if r["round_state"] == "waiting" && r["worker_running"] == false {
 							break
 						}
@@ -212,9 +235,9 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 						}
 						time.Sleep(50 * time.Millisecond)
 					}
-					if tc.name == "waiting-without-supervisor" {
+					if strings.HasSuffix(tc.name, "waiting-without-supervisor") {
 						supervisor := func() map[string]any {
-							return data(old, "run", "show", residentID)["supervisor"].(map[string]any)
+							return data(fixtureWriter, "run", "show", residentID)["supervisor"].(map[string]any)
 						}
 						pid := int(supervisor()["pid"].(float64))
 						if err := syscall.Kill(pid, syscall.SIGTERM); err != nil {
@@ -228,6 +251,21 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 						}
 					}
 				}
+			}
+			if tc.routerOnly {
+				assertRouterHomeReady(true)
+				oldID := data(previousRouter, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", "old")["run_id"].(string)
+				for _, id := range []string{oldID, liveID, residentID} {
+					if id == "" {
+						continue
+					}
+					b := invoke(next, "run", "show", id, "--json")
+					if !strings.Contains(string(b), "formats/5/records/"+id) {
+						t.Fatalf("lost previous router's schema-5 run: %s", b)
+					}
+				}
+				proveFiveCreation()
+				return
 			}
 			if tc.recover {
 				fault := filepath.Join(home, "fail-once")
@@ -318,10 +356,7 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 					t.Fatalf("new router cannot read the previous router's schema-5 run: %s", b)
 				}
 			}
-			id := data(next, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", "native")["run_id"].(string)
-			if _, e := os.Stat(filepath.Join(root, "formats/5/records", id, "manifest.json")); e != nil {
-				t.Fatal(e)
-			}
+			proveFiveCreation()
 			late := data(old, "run", "create", "--kind", "spinoff", "--skip-materialize", "--title", "late-four")["run_id"].(string)
 			for _, id := range []string{liveID, residentID, late} {
 				if id == "" {
