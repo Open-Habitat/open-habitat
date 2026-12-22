@@ -321,6 +321,21 @@ describe("composer keys and controls", () => {
     ).toBeNull();
     expect(view.queryByTestId("composer-restore-queue")).toBeNull();
   });
+  it("marks only Pi's own steering as undelivered after settlement", () => {
+    const queue = {
+      steering: ["Jonoon jäänyt", "Kuittausta odottava"],
+      followUp: ["Työn jälkeen"],
+    };
+    const props = { ...base, value: "", queue, stuckSteeringCount: 1 };
+    const view = render(<Composer {...props} activity="idle" />);
+    const [stuck, optimistic, followUp] = view.getAllByRole("listitem");
+    expect(stuck.textContent).toContain("Viesti ei mennyt agentille");
+    expect(stuck.textContent).not.toContain("seuraavassa välivaiheessa");
+    expect(optimistic.textContent).not.toContain("Viesti ei mennyt agentille");
+    expect(followUp.textContent).not.toContain("Viesti ei mennyt agentille");
+    view.rerender(<Composer {...props} activity="working" />);
+    expect(stuck.textContent).toContain("seuraavassa välivaiheessa");
+  });
   it("keeps an empty or unavailable send from sending, says why, and keeps a rejected draft visible", () => {
     const send = vi.fn();
     const view = render(<Composer {...base} value="" onSendNow={send} />);

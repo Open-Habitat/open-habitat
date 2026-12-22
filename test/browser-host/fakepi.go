@@ -181,6 +181,9 @@ func runFakePi(args []string) {
 	var bashes fakeBashes
 	steering, followUp := []string{}, []string{}
 	var mu sync.Mutex
+	// The late-steer fixture is past its final poll but has not settled.
+	// The next steer releases it without draining the queue again.
+	var lateSettle func()
 	queueUpdate := func() { emit(map[string]any{"type": "queue_update", "steering": steering, "followUp": followUp}) }
 	// As Pi's RPC mode: stdin's end or SIGTERM disposes the runtime, which
 	// aborts a running turn and saves it as aborted before Pi exits. The
@@ -347,8 +350,12 @@ func runFakePi(args []string) {
 				}
 				queueUpdate()
 			}
-			mu.Unlock()
 			emit(map[string]any{"type": "response", "id": req.ID, "command": req.Type, "success": !reject})
+			if lateSettle != nil && req.Type == "steer" {
+				lateSettle()
+				lateSettle = nil
+			}
+			mu.Unlock()
 		case "clear_queue":
 			mu.Lock()
 			removedSteering, removedFollowUp := steering, followUp
@@ -422,6 +429,24 @@ func runFakePi(args []string) {
 				continue
 			}
 			go func(prompt string) {
+				if prompt == "fixture late steer" {
+					s.turn(prompt, run, func(event any) {
+						if frame, _ := event.(map[string]any); frame["type"] != "agent_end" {
+							emit(event)
+							return
+						}
+						mu.Lock()
+						busy = false
+						s.endRun()
+						lateSettle = func() {
+							emit(map[string]any{"type": "agent_settled", "aborted": false})
+							close(idle)
+						}
+						emit(event)
+						mu.Unlock()
+					})
+					return
+				}
 				if prompt == "fixture rail wake wait" || prompt == "fixture taskfleet wait" {
 					bridge.startRailWait(prompt)
 				} else if prompt == "fixture display check" {

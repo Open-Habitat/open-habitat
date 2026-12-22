@@ -551,6 +551,7 @@ export function Composer({
   refusalSubject,
   queue,
   queueKnown = true,
+  stuckSteeringCount = 0,
   onChange: onDraftChange,
   onSendNow,
   onSteer,
@@ -603,6 +604,8 @@ export function Composer({
   /** Pi's queue while it works: shown as a card above the field. */
   queue?: { steering: string[]; followUp: string[] };
   queueKnown?: boolean;
+  /** Pi-owned steering rows before any optimistic rows from this tab. */
+  stuckSteeringCount?: number;
   onChange: (value: string) => void;
   onSendNow: (text?: string) => void;
   onSteer: (text?: string) => void;
@@ -1788,10 +1791,15 @@ export function Composer({
   // Equal texts may repeat in Pi's queue; the nth occurrence is the key.
   const seen = new Map<string, number>();
   const queued = [
-    ...(queue?.steering ?? []).map((text) => ({ kind: "steer" as Mode, text })),
+    ...(queue?.steering ?? []).map((text, i) => ({
+      kind: "steer" as Mode,
+      text,
+      stuck: !working && i < stuckSteeringCount,
+    })),
     ...(queue?.followUp ?? []).map((text) => ({
       kind: "follow_up" as Mode,
       text,
+      stuck: false,
     })),
   ].map((q) => {
     const id = `${q.kind}:${q.text}`;
@@ -1799,16 +1807,19 @@ export function Composer({
     seen.set(id, n);
     return { ...q, key: `${id}:${n}` };
   });
+  const queueLabel = queued.some((q) => q.stuck)
+    ? t.messageQueue
+    : t.waitingForAgent;
   const queueCard =
     queued.length || (!queueKnown && working) ? (
       <section
         data-testid="composer-queue"
         className="ah-cq"
-        aria-label={t.waitingForAgent}
+        aria-label={queueLabel}
       >
         <div className="ah-cq-head">
           <span>
-            {t.waitingForAgent}{" "}
+            {queueLabel}{" "}
             {queueKnown ? (
               <span className="ah-cq-n">{queued.length}</span>
             ) : null}
@@ -1830,7 +1841,11 @@ export function Composer({
         {queueKnown ? (
           <ul className="ah-cq-list">
             {queued.map((q) => (
-              <li key={q.key} className={`ah-cq-row ah-cq-${q.kind}`}>
+              <li
+                key={q.key}
+                className={`ah-cq-row ah-cq-${q.kind}`}
+                data-stuck={q.stuck || undefined}
+              >
                 <span className="ah-cq-kind">
                   <Icon name={modeIcon[q.kind]} />
                   {MODE[q.kind].queued}
@@ -1840,7 +1855,9 @@ export function Composer({
                   <AttachmentChips attachments={attachmentsIn(q.text)} />
                 </div>
                 <span className="ah-cq-when">
-                  {q.kind === "steer" ? (
+                  {q.stuck ? (
+                    t.steeringUndelivered
+                  ) : q.kind === "steer" ? (
                     <>
                       <span className="ah-choice-dot" aria-hidden="true" />
                       {t.atNextStep}

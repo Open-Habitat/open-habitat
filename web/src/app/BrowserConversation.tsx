@@ -2033,14 +2033,22 @@ function BrowserConversationContent({
       : stopAttemptHere?.phase;
   // Queue texts already restored into the field are not shown again from a
   // status read that predates their removal.
-  const shownQueue = withSentQueue(
+  const nativeQueue =
     current?.queue &&
-      restoredQueue?.id === current.agent_id &&
-      restoredQueue.revision === current.queue.revision
+    restoredQueue?.id === current.agent_id &&
+    restoredQueue.revision === current.queue.revision
       ? { ...current.queue, steering: [], follow_up: [] }
-      : current?.queue,
-    queued,
-  );
+      : current?.queue;
+  const shownQueue = withSentQueue(nativeQueue, queued);
+  // Only entries still in Pi's queue after native settlement are stranded.
+  // The card lists those before this tab's unconfirmed or in-transit texts.
+  const stuckSteeringCount =
+    !statusStale &&
+    current?.turn_settled &&
+    current.run_active === false &&
+    (current.state === "idle" || current.state === "rejected")
+      ? (nativeQueue?.steering.length ?? 0)
+      : 0;
   const queueRestoreAvailability =
     !busy &&
     !ambiguous &&
@@ -3367,6 +3375,7 @@ function BrowserConversationContent({
             }
           : undefined,
         queueKnown: !!current?.queue,
+        stuckSteeringCount,
         onRestoreQueue: () => void clearNativeQueue(),
         restoreAvailability: queueRestoreAvailability,
         shell: composerShell,

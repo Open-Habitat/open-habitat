@@ -1233,6 +1233,80 @@ test("@browser-conversation settings does not recheck the Pi gate; returning and
   });
 });
 
+test("@browser-conversation late steering is marked undelivered and can be restored", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  const editor = page.getByTestId("message-input");
+  const send = page.getByTestId("send");
+  await editor.fill("fixture late steer");
+  await send.and(page.locator('[data-mode="send"]')).click();
+  await expect(page).toHaveURL(/[?&]conversation=pi(?::|%3A)/);
+  const id = new URL(page.url()).searchParams.get("conversation");
+  if (!id?.startsWith("pi:")) throw new Error("missing native conversation id");
+  const status = async () =>
+    (
+      await page.request.get(`/api/v1/conversations/${id.slice(3)}/status`)
+    ).json();
+  // The fake is past its final poll, but the page still sees a working
+  // turn. It releases settlement only once the steer enters the queue.
+  await expect
+    .poll(async () => {
+      const current = await status();
+      return (
+        current.run_active === true &&
+        current.events?.some(
+          (event: { type: string }) => event.type === "agent_end",
+        )
+      );
+    })
+    .toBe(true);
+  const text = "Steering from the final reply";
+  await editor.fill(text);
+  await send.and(page.locator('[data-mode="steer"]')).click();
+
+  const queue = page.getByTestId("composer-queue");
+  const undelivered = queue.getByText("Viesti ei mennyt agentille");
+  await expect(undelivered).toBeVisible();
+  await expect(queue).not.toContainText("seuraavassa välivaiheessa");
+  await expect(queue.getByTestId("composer-restore-queue")).toBeEnabled();
+  await expect
+    .poll(async () => {
+      const current = await status();
+      return [current.state, current.run_active, current.queue?.steering];
+    })
+    .toEqual(["idle", false, [text]]);
+  const timeline = page.getByTestId("conversation-timeline");
+  await expectNativeContent(timeline, text, {
+    exact: true,
+    count: 0,
+    visible: false,
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(undelivered).toBeVisible();
+  await queue.getByTestId("composer-restore-queue").click();
+  await expect(editor).toHaveValue(text);
+  await expect(queue).toHaveCount(0);
+  await expectNativeContent(timeline, text, {
+    exact: true,
+    count: 0,
+    visible: false,
+  });
+  await send.and(page.locator('[data-mode="send"]')).click();
+  await expectNativeContent(page, `Selvä. Kysyit: "${text}".`);
+  await expect
+    .poll(async () => {
+      const current = await status();
+      return [current.state, current.run_active, current.queue?.steering];
+    })
+    .toEqual(["idle", false, []]);
+  await expectNativeContent(timeline, text, { exact: true, count: 1 });
+  await expect(queue).toHaveCount(0);
+  await expect(editor).toHaveValue("");
+});
+
 test("@browser-conversation steer, follow-up and clear return only removed texts", async ({
   page,
 }) => {
@@ -1274,6 +1348,8 @@ test("@browser-conversation steer, follow-up and clear return only removed texts
     "ohjaus kaksi",
   );
   await expect(queue.getByRole("listitem").last()).toContainText("jonoon yksi");
+  await expect(queue).toContainText("seuraavassa välivaiheessa");
+  await expect(queue).not.toContainText("Viesti ei mennyt agentille");
   await page.screenshot({ path: "test-results/queue-before-clear.png" });
   await queue.getByTestId("composer-restore-queue").click();
   await expect(editor).toHaveValue("ohjaus kaksi\n\njonoon yksi");
