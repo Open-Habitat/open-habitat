@@ -899,6 +899,7 @@ function BrowserConversationContent({
     rows: presentTranscript ? entries.length : 0,
     opening: positioningHistory,
     wasAtBottom,
+    readingAnchor,
     setAwayFromLatest,
   });
   useEffect(() => {
@@ -3958,6 +3959,7 @@ function BrowserConversationContent({
               if (!el || positioningHistory.current || isReadingIntro(el))
                 return;
               const move = scrolled(el);
+              if (move === "layout-end") return;
               if (move === "end") {
                 wasAtBottom.current = true;
                 setAwayFromLatest(false);

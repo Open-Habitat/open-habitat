@@ -40,7 +40,7 @@ function Reader({
   days?: boolean;
 }) {
   const position = useReadingPosition(entries, next, id, store);
-  useFollowLatest({
+  const { scrolled } = useFollowLatest({
     ...position,
     id,
     opened: true,
@@ -93,14 +93,17 @@ function Reader({
       data-unseen={position.unseen}
       onScroll={() => {
         const viewport = position.feed.current;
-        if (!viewport) return;
-        position.wasAtBottom.current =
-          viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <
-          60;
-        if (position.wasAtBottom.current) {
+        if (!viewport || position.opening.current) return;
+        const move = scrolled(viewport);
+        if (move === "layout-end") return;
+        if (move === "end") {
+          position.wasAtBottom.current = true;
           position.readingAnchor.current = undefined;
           store.savePosition(id);
-        } else position.captureAnchor();
+        } else {
+          if (move === "left") position.wasAtBottom.current = false;
+          position.captureAnchor();
+        }
       }}
     >
       {intro && <div data-reading-intro>Authored guide</div>}
@@ -116,10 +119,11 @@ function Reader({
   );
 }
 
-// jsdom has no layout; each row occupies 100 px, relative to the scroll container.
+// jsdom has no layout; model rows relative to the scroll container.
 function geometry(
   resizes: (() => void)[] = [],
   observations?: Map<Element, { resize: () => void; hasRows: boolean }>,
+  rowHeight = () => 100,
 ) {
   vi.stubGlobal(
     "ResizeObserver",
@@ -150,12 +154,12 @@ function geometry(
     const row = this.matches(".ah-feed > li");
     const keys = [...document.querySelectorAll(".ah-feed > li")];
     const top = row
-      ? keys.indexOf(this as HTMLLIElement) * 100 -
+      ? keys.indexOf(this as HTMLLIElement) * rowHeight() -
         (this.closest(".viewport, .ah-conversation-stream")?.scrollTop ?? 0)
       : 0;
     return {
       top,
-      bottom: top + (row ? 100 : 300),
+      bottom: top + (row ? rowHeight() : 300),
       left: 0,
       right: 0,
       width: 0,
@@ -176,7 +180,7 @@ function geometry(
   Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
     configurable: true,
     get() {
-      return this.querySelectorAll(".ah-feed > li").length * 100;
+      return this.querySelectorAll(".ah-feed > li").length * rowHeight();
     },
   });
   Object.defineProperty(HTMLElement.prototype, "clientHeight", {
@@ -349,6 +353,7 @@ for (const ending of ["click", "pointerCancel", "outside"] as const) {
       expect(viewport.scrollTop).toBe(viewport.scrollHeight);
       expect(store.position("controlled")).toBeUndefined();
       // By contrast an already-reading view stays put through a full press.
+      fireEvent.wheel(viewport, { deltaY: -653 });
       viewport.scrollTop = 47;
       fireEvent.scroll(viewport);
       fireEvent.pointerDown(control);
@@ -412,6 +417,7 @@ for (const { row, offset } of [
       );
       const viewport = view.container.querySelector<HTMLElement>(".viewport");
       if (!viewport) throw new Error("missing viewport");
+      fireEvent.wheel(viewport, { deltaY: -2000 });
       viewport.scrollTop = 50;
       fireEvent.scroll(viewport); // capture before the older page joins
       view.rerender(
@@ -492,6 +498,7 @@ it("keeps reading anchors on native messages rather than day separators", () => 
     );
     const viewport = view.container.querySelector<HTMLElement>(".viewport");
     if (!viewport) throw new Error("missing viewport");
+    fireEvent.wheel(viewport, { deltaY: -1500 });
     viewport.scrollTop = 150;
     fireEvent.scroll(viewport);
     expect(store.position("controlled")).toEqual({
@@ -522,8 +529,11 @@ it("returns to latest, still following, when the reader left at the end", () => 
     );
     const viewport = view.container.querySelector<HTMLElement>(".viewport");
     if (!viewport) throw new Error("missing viewport");
+    fireEvent.wheel(viewport, { deltaY: -500 });
     viewport.scrollTop = 200; // read mid-history, then back to the end
     fireEvent.scroll(viewport);
+    expect(store.position("controlled")?.key).toBe("reply-2");
+    fireEvent.wheel(viewport, { deltaY: 500 });
     viewport.scrollTop = viewport.scrollHeight - viewport.clientHeight;
     fireEvent.scroll(viewport);
     expect(store.position("controlled")).toBeUndefined();
@@ -549,6 +559,57 @@ it("returns to latest, still following, when the reader left at the end", () => 
     restore();
   }
 });
+
+it.each([0, 1000])(
+  "keeps the saved row on a clamp but clears it on a deliberate return (wheel age %d ms)",
+  (elapsed) => {
+    let rowHeight = 100;
+    const restore = geometry([], undefined, () => rowHeight);
+    const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
+    try {
+      const store = new ConversationStore("reader-clamp");
+      const pages = Array.from({ length: 10 }, (_, i) => entry(`reply-${i}`));
+      const view = render(
+        <Reader id="controlled" entries={pages} store={store} />,
+      );
+      const viewport = view.container.querySelector<HTMLElement>(".viewport");
+      if (!viewport) throw new Error("missing viewport");
+      fireEvent.wheel(viewport, { deltaY: -150 });
+      viewport.scrollTop = 550;
+      fireEvent.scroll(viewport);
+      const place = { key: "reply-5", offset: -50, tail: "reply-9" };
+      expect(store.position("controlled")).toEqual(place);
+
+      // Scroll can be delivered before ResizeObserver can repair the shift.
+      // The reader can switch away before that observer ever runs.
+      now.mockReturnValue(10_000 + elapsed);
+      rowHeight = 80;
+      viewport.scrollTop = viewport.scrollHeight - viewport.clientHeight;
+      expect(viewport.scrollTop).toBe(500);
+      fireEvent.scroll(viewport);
+      expect(store.position("controlled")).toEqual(place);
+      view.unmount();
+
+      const returned = render(
+        <Reader id="controlled" entries={pages} store={store} />,
+      );
+      const feed = returned.container.querySelector<HTMLElement>(".viewport");
+      if (!feed) throw new Error("missing returned viewport");
+      expect(feed.scrollTop).toBe(450);
+      // A slow scrollbar drag still moves down from the anchor. It must
+      // resume following even after the initial pointer intent has expired.
+      fireEvent.pointerDown(feed);
+      now.mockReturnValue(12_000 + elapsed);
+      feed.scrollTop = feed.scrollHeight - feed.clientHeight;
+      fireEvent.scroll(feed);
+      expect(store.position("controlled")).toBeUndefined();
+      returned.unmount();
+    } finally {
+      now.mockRestore();
+      restore();
+    }
+  },
+);
 
 it("keeps a reading place across a reload in the same tab, not across identities", () => {
   const store = new ConversationStore("reload-reader");

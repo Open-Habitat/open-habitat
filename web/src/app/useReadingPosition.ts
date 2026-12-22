@@ -660,6 +660,7 @@ export function useFollowLatest({
   rows,
   opening,
   wasAtBottom,
+  readingAnchor,
   setAwayFromLatest,
 }: {
   feed: RefObject<HTMLElement | null>;
@@ -668,6 +669,7 @@ export function useFollowLatest({
   rows: number;
   opening: RefObject<boolean>;
   wasAtBottom: RefObject<boolean>;
+  readingAnchor: RefObject<Anchor | undefined>;
   setAwayFromLatest: Dispatch<SetStateAction<boolean>>;
 }) {
   const userScrollIntent = useRef(0);
@@ -849,22 +851,33 @@ export function useFollowLatest({
   }, [feed, id, opened, rows, opening, wasAtBottom, setAwayFromLatest]);
   // Unmounting the conversation drops a pending hold with it.
   useEffect(() => () => window.clearTimeout(hold.current.timer), []);
-  /** What a scroll event means for following: back at the end, a reader
-   * leaving it, or neither (layout moved the view). */
-  const scrolled = useCallback((viewport: HTMLElement) => {
-    const gap =
-      viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
-    const down = viewport.scrollTop >= lastTop.current;
-    lastTop.current = viewport.scrollTop;
-    // Reaching near the end resumes following, but a reader moving up from
-    // it is reading: snapping them back to the end later is the jump.
-    const reader = Date.now() - userScrollIntent.current < intentWindow;
-    if (gap < 2 || (reader && gap < 60 && down)) {
-      userScrollIntent.current = 0;
-      return "end";
-    }
-    if (reader) return "left";
-    return undefined;
-  }, []);
+  /** Tell the caller which scrolls can update the saved reading place. */
+  const scrolled = useCallback(
+    (viewport: HTMLElement) => {
+      const gap =
+        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+      const previousTop = lastTop.current;
+      const top = viewport.scrollTop;
+      lastTop.current = top;
+      // A shrinking transcript can clamp to its new end before ResizeObserver
+      // repairs the anchor. A return to latest moves *down* from the reading
+      // position, even when a scrollbar drag outlasts the intent timer.
+      if (
+        gap < 2 &&
+        !wasAtBottom.current &&
+        top <= (readingAnchor.current?.scrollTop ?? previousTop)
+      )
+        return "layout-end";
+      const reader = Date.now() - userScrollIntent.current < intentWindow;
+      const down = top >= previousTop;
+      if (gap < 2 || (reader && gap < 60 && down)) {
+        userScrollIntent.current = 0;
+        return "end";
+      }
+      if (reader) return "left";
+      return undefined;
+    },
+    [readingAnchor, wasAtBottom],
+  );
   return { scrolled };
 }
