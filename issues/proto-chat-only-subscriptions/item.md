@@ -33,3 +33,7 @@ Round 1 is built (`result.md`, round `2026-12-21-vain-keskusteluun-tilaukset-1`)
 ### 2026-12-22T12:40:56Z · @conductor
 
 Jari 22.12.2026 on round 1: direction 1 Vasta ikkunassa. The provider buttons carry no chat-only mark; the limit is shown only in the connect dialog before the key is saved (the earlier Seuraukset list stays). Next action: remove the current list marks from production to match.
+
+### 2026-12-22T12:41:09Z · @conductor
+
+Jari 22.12.2026, correction to the previous entry: directions 1 and 3 together. A chat-only subscription's button carries the warning triangle (explanation on pointer, keyboard and touch, as in direction 3), and the full limit is read in the connect dialog before the key is saved (direction 1 / Seuraukset). No separate group (direction 2). Next action: implement this in production.
