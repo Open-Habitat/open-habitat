@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-updated: 2026-12-21
+updated: 2026-12-22
 type: task
 reporter: conductor
 status: open
@@ -63,6 +63,10 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 ### 2026-12-10T18:18:42Z · @jari
 
 (via conductor) Jari 10.12.2026, step 8 round 2 (lupa-palkissa-1): direction 1 Merkki is clearly the best, and the mark's yellow colour is good. Next: one inventory round of every agent status mark and how each is shown, including the new multiplayer states -> proto-status-marks.
+
+### 2026-12-22T12:47:28Z · @conductor
+
+Jari 22.12.2026 on round moninpeli-kuvakaappaus-1: neither direction as drawn; too heavy. A participant attaches a screenshot exactly as in any other conversation: the same attach, paste and drop controls and chip in the composer, no audience or model warnings and no review sheet.
 
 ## Comments
 
