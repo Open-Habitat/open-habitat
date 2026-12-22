@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10
-updated: 2026-12-21
+updated: 2026-12-22
 type: feature
 reporter: jari
 status: open
@@ -70,6 +70,10 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 ### 2026-12-11T11:17:04Z · @jari
 
 (via conductor) Jari 11.12.2026, round F5: Night keeps today's values, I0 indigo #a99dff and G0 green. With F4: Day Syvä taivas #2d5fe0. Final waiting-family colours: Day #2d5fe0, Night #a99dff.
+
+### 2026-12-22T12:38:20Z · @conductor
+
+Jari 22.12.2026 on round 'agentti odottaa muuta kuin sinua' 1: direction 2 Merkissä (the centre of the mark shows what is awaited). Not yet settled: which kind the mark shows when the agent waits on several things at once; Jari wants a preference order designed together before implementation.
 
 ## Comments
 
