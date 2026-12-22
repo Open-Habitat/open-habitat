@@ -544,6 +544,10 @@ for (const width of [1440, 390]) {
         .filter({ visible: true })
         .click();
       await page.getByTestId("process-close").click();
+      await expect(page.getByTestId("process-dialog")).toHaveCount(0);
+      // Closing the process window returns to its floating background panel.
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("ended-runs")).toHaveCount(0);
       await expect(page.getByText("Fixture wake reply")).toBeVisible();
     }
     await send(page, "fixture jatkumo");
