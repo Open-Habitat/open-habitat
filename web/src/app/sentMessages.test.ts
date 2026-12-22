@@ -311,22 +311,24 @@ describe("a text given back as unknown", () => {
   it("is cleared when it is still the field", () => {
     expect(run("toinen")).toEqual([""]);
   });
-  it.each(["accepted", "pending"] as const)(
+  it.each(["accepted", "pending", "held"] as const)(
     "takes the restored part out and preserves an independent draft on %s after reopening",
     (state) => {
       const restorationKey = `restore-${state}`;
       let field = "Independent draft";
-      const render = (outcome: SendObservationValue["state"]) =>
+      const render = (outcome?: SendObservationValue["state"]) =>
         renderHook(() =>
           useSentMessages({
             scope: "person:pi:1",
             entries: [],
             queue: undefined,
-            sendObservation: {
-              command: "c1",
-              state: outcome,
-              text: "Review text",
-            },
+            sendObservation: outcome
+              ? {
+                  command: "c1",
+                  state: outcome,
+                  text: "Review text",
+                }
+              : undefined,
             restorationKey,
             draftNow: () => field,
             changeDraft: (value) => {
@@ -338,7 +340,9 @@ describe("a text given back as unknown", () => {
       expect(field).toContain("Independent draft");
       expect(field).toContain("Review text");
       before.unmount();
-      const after = render(state);
+      const after = render(state === "held" ? undefined : state);
+      if (state === "held")
+        act(() => after.result.current.retractRestored("c1", "Review text"));
       expect(field).toBe("Independent draft");
       expect(sessionStorage.getItem(restorationKey)).toBeNull();
       after.unmount();

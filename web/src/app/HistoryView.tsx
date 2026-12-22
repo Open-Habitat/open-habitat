@@ -2575,6 +2575,10 @@ function HistoryViewContent({
       setBusy(false);
     }
   };
+  const turnChangesScope = useMemo(
+    () => ({ path: workspacePath }),
+    [workspacePath],
+  );
   return (
     <ConversationFrame terminalDock={shell.dock}>
       <AgentHeader
@@ -2712,7 +2716,7 @@ function HistoryViewContent({
             description={txt.cutOffDetail}
           />
         )}
-        <TurnChangesRoot.Provider value={{ path: workspacePath }}>
+        <TurnChangesRoot.Provider value={turnChangesScope}>
           <AgentMessageContext.Provider value={agentMessageControls}>
             <ConversationTimeline
               state={

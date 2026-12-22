@@ -365,69 +365,66 @@ export function useSentMessages({
   const restored = useRef<
     { scope: string; command: string; before?: string } | undefined
   >(undefined);
+  const recovery = () => {
+    if (restored.current?.scope === scope) return restored.current;
+    if (!restorationKey) return;
+    try {
+      const saved = JSON.parse(
+        sessionStorage.getItem(restorationKey) ?? "null",
+      );
+      if (
+        typeof saved?.command === "string" &&
+        (saved.before === undefined || typeof saved.before === "string")
+      )
+        return {
+          scope,
+          command: saved.command as string,
+          before: saved.before as string | undefined,
+        };
+    } catch {
+      /* Without a record, never remove draft text. */
+    }
+  };
+  const remember = (record?: { command: string; before?: string }) => {
+    restored.current = record && { scope, ...record };
+    if (!restorationKey) return;
+    try {
+      if (record)
+        sessionStorage.setItem(restorationKey, JSON.stringify(record));
+      else sessionStorage.removeItem(restorationKey);
+    } catch {
+      /* The in-memory record still protects this view. */
+    }
+  };
+  const retractRestored = (command: string, text: string, final = true) => {
+    const previous = recovery();
+    if (previous?.command !== command) return;
+    // Take back only the exact field recovery wrote, including the case
+    // where it merged the restored text into an independent draft.
+    const { before } = previous;
+    const untouched =
+      before !== undefined && draftNow() === restoreToDraft([text], before);
+    if (untouched) changeDraft(before);
+    // A retry can lose its outcome too. Restore again only if this retry
+    // took the text out of the field.
+    if (final || untouched) remember();
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: an outcome, not a draft edit, moves the text.
   useEffect(() => {
     const command = sendObservation?.command;
     if (!sendObservation || !command) return;
     const { state, text } = sendObservation;
-    // The draft this effect was committed with can be older than the field:
-    // a text given back on opening, then replaced by the person just before
-    // its send proved accepted, cleared what they had typed instead.
-    const field = draftNow();
-    let recovery =
-      restored.current?.scope === scope ? restored.current : undefined;
-    if (!recovery && restorationKey) {
-      try {
-        const saved = JSON.parse(
-          sessionStorage.getItem(restorationKey) ?? "null",
-        );
-        if (
-          typeof saved?.command === "string" &&
-          (saved.before === undefined || typeof saved.before === "string")
-        )
-          recovery = { scope, command: saved.command, before: saved.before };
-      } catch {
-        /* Without a record, never remove draft text. */
-      }
-    }
-    const remember = (before?: string, clear = false) => {
-      restored.current = clear ? undefined : { scope, command, before };
-      if (!restorationKey) return;
-      try {
-        if (clear) sessionStorage.removeItem(restorationKey);
-        else
-          sessionStorage.setItem(
-            restorationKey,
-            JSON.stringify({ command, before }),
-          );
-      } catch {
-        /* The in-memory record still protects this view. */
-      }
-    };
-    const same = recovery?.command === command;
-    const before = same ? recovery?.before : undefined;
-    const untouched =
-      before !== undefined && field === restoreToDraft([text], before);
     if (state === "accepted") {
       update((old) =>
         old.map((m) =>
           m.command === command && !m.accepted ? { ...m, accepted: true } : m,
         ),
       );
-      // Take back only the exact field the recovery wrote, including when
-      // it merged the restored text into an independent draft.
-      if (untouched) changeDraft(before);
-      if (same) remember(undefined, true);
+      retractRestored(command, text);
       return;
     }
-    // Sent again after it proved undelivered: the text moves back into the
-    // conversation, unless the person has edited it meanwhile.
     if (state === "pending") {
-      if (untouched) {
-        changeDraft(before);
-        // Should this send be lost too, its text comes back again.
-        remember(undefined, true);
-      }
+      retractRestored(command, text, false);
       return;
     }
     if (state !== "rejected" && state !== "uncertain") return;
@@ -435,10 +432,11 @@ export function useSentMessages({
     setState((old) =>
       old.own?.command === command ? { ...old, own: undefined } : old,
     );
-    if (same) return;
-    if (field.includes(text)) remember();
+    if (recovery()?.command === command) return;
+    const field = draftNow();
+    if (field.includes(text)) remember({ command });
     else {
-      remember(field);
+      remember({ command, before: field });
       changeDraft(restoreToDraft([text], field));
     }
   }, [sendObservation, update, scope, restorationKey]);
@@ -464,5 +462,5 @@ export function useSentMessages({
             sendObservation.state === "pending",
         }
       : undefined;
-  return { own, onSent, queued, onQueued };
+  return { own, onSent, queued, onQueued, retractRestored };
 }

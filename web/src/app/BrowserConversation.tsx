@@ -825,6 +825,7 @@ function BrowserConversationContent({
     onSent,
     queued,
     onQueued,
+    retractRestored,
   } = useSentMessages({
     scope: `${identity}:${id ?? ""}`,
     entries,
@@ -1671,8 +1672,8 @@ function BrowserConversationContent({
       return;
     const { command, text, replyTo } = lostSend;
     held.submit(text, undefined, true, command, replyTo);
+    retractRestored(command, text);
     endUnknown(command);
-    if (draftNow() === text) changeDraft("");
   }, [lostSend, current, csrf, serverUnavailable, held.busy]);
   const aiNotice =
     !statusStale && refusedHere ? (
