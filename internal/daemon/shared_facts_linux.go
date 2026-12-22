@@ -141,7 +141,11 @@ func sharedProjection(e nativeEntry, out *historyEntry) {
 			if json.Unmarshal(c.Details, &d) != nil || !sessionIDPattern.MatchString(d.MessageID) || !validMemberSubject(d.Subject) || !validMemberName(d.DisplayName) || (d.Role != roleParticipant && d.Role != roleFullRights) {
 				return
 			}
-			text, ok := participantWords(c.Content)
+			var hasImage bool
+			for _, b := range out.Blocks {
+				hasImage = hasImage || b.Type == "image"
+			}
+			text, ok := participantWords(c.Content, hasImage)
 			if !ok {
 				return
 			}
@@ -180,7 +184,7 @@ func validTurnMode(m string) bool {
 // participantWords is the participant's own text: the companion opens the
 // message with Habitat's head and rule lines (participantMessage) and a
 // blank line, and neither of them holds a blank line.
-func participantWords(content json.RawMessage) (string, bool) {
+func participantWords(content json.RawMessage, hasImage bool) (string, bool) {
 	var text string
 	if json.Unmarshal(content, &text) != nil {
 		var blocks []struct {
@@ -197,7 +201,7 @@ func participantWords(content json.RawMessage) (string, bool) {
 		}
 	}
 	_, words, ok := strings.Cut(text, "\n\n")
-	if !ok || !strings.HasPrefix(text, "[Open Habitat] ") || strings.TrimSpace(words) == "" || len(words) > maxParticipantText || !utf8.ValidString(words) {
+	if !ok || !strings.HasPrefix(text, "[Open Habitat] ") || (!hasImage && strings.TrimSpace(words) == "") || len(words) > maxParticipantText || !utf8.ValidString(words) {
 		return "", false
 	}
 	return words, true

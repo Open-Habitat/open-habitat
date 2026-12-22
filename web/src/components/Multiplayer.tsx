@@ -1,7 +1,7 @@
 import { Surface } from "./Surface";
 import "./Multiplayer.css";
 import { createContext, type ReactNode, useContext, useState } from "react";
-import { initials, personHue } from "../app/multiplayer";
+import { type GuestHeld, initials, personHue } from "../app/multiplayer";
 import { useText } from "../i18n";
 import { multiplayerText } from "../text/multiplayer";
 
@@ -84,9 +84,11 @@ export function PersonAvatar({
 export function ParticipantMessage({
   fact,
   at,
+  children,
 }: {
   fact: ParticipantMessageFact;
   at?: string;
+  children?: ReactNode;
 }) {
   const t = useText(multiplayerText);
   const viewer = useContext(SharedViewer);
@@ -109,9 +111,44 @@ export function ParticipantMessage({
         {at ? <time>{at}</time> : null}
       </header>
       <div className="ah-prose">
-        <p className="ah-mp-text">{fact.text}</p>
+        {fact.text ? <p className="ah-mp-text">{fact.text}</p> : null}
+        {children}
       </div>
     </article>
+  );
+}
+
+export function QueuedParticipantMessage({
+  message,
+  children,
+}: {
+  message: GuestHeld;
+  children?: ReactNode;
+}) {
+  const t = useText(multiplayerText);
+  return (
+    <div
+      className="ah-mp-held"
+      data-testid="shared-held"
+      data-message-id={message.message_id}
+    >
+      <p>
+        <strong>
+          {message.display_name} ·{" "}
+          {message.state === "delivering" ? t.delivering : t.heldTitle}
+        </strong>
+        {message.text ? `: ${message.text}` : ""}
+      </p>
+      {message.image ? (
+        <img
+          className="ah-history-image"
+          loading="lazy"
+          alt={t.queuedImage}
+          src={`data:${message.image.media_type};base64,${message.image.data}`}
+        />
+      ) : null}
+      {children}
+    </div>
   );
 }
 

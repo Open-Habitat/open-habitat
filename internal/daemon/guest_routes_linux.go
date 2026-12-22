@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/guestmessage"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
@@ -117,8 +118,7 @@ func (c *ConversationController) workspaceDisplayName(cwd string) string {
 // 8). journal_cursor and live_tail are taken together, so the stream opened
 // at that cursor continues exactly where the tail ends.
 func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Request, id, _ string, p guestParticipant) {
-	member, ok := c.authorizeGuest(id, p, false)
-	if !ok {
+	if _, ok := c.authorizeGuest(id, p, false); !ok {
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
@@ -152,9 +152,20 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 	}
 	title, _ := sessionTitle(c.titleParts(*source))
 	run := map[string]any{"state": "stopped", "aborting": false}
-	held := []map[string]any{}
 	var question any
 	c.mu.Lock()
+	c.memberMu.Lock()
+	// Native history was read without either lock. Recheck before copying
+	// the live queue so a removed member cannot see newer held messages.
+	conv, member, ok := c.joinedGuestRecordLocked(id, source.cwd, p.Subject)
+	if !ok {
+		c.memberMu.Unlock()
+		c.mu.Unlock()
+		snapshotError(w, 404, "resource_not_found")
+		return
+	}
+	held := guestQueueView(c.sessions[id])
+	c.memberMu.Unlock()
 	if s := c.sessions[id]; s != nil {
 		state := "idle"
 		switch {
@@ -168,15 +179,6 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 			state = "running"
 		}
 		run = map[string]any{"state": state, "aborting": s.aborting}
-		for _, h := range s.guestHeld {
-			if h.kind == "participant" && h.subject == p.Subject {
-				st := "held"
-				if h.delivering {
-					st = "delivering"
-				}
-				held = append(held, map[string]any{"message_id": h.id, "text": h.text, "at": h.at, "state": st})
-			}
-		}
 		if s.questionID != "" {
 			// A participant sees that the owner is being asked, never what.
 			question = map[string]any{"question_kind": s.questionKind}
@@ -184,17 +186,11 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 	}
 	c.mu.Unlock()
 	members := []map[string]any{}
-	c.memberMu.Lock()
-	if record, err := loadMembership(c.home); err == nil {
-		if conv := record.Conversations[agent]; conv != nil {
-			for _, x := range conv.Members {
-				if x.State == stateJoined {
-					members = append(members, map[string]any{"subject": x.Subject, "display_name": x.DisplayName, "role": x.Role})
-				}
-			}
+	for _, x := range conv.Members {
+		if x.State == stateJoined {
+			members = append(members, map[string]any{"subject": x.Subject, "display_name": x.DisplayName, "role": x.Role})
 		}
 	}
-	c.memberMu.Unlock()
 	historyJSON(w, map[string]any{
 		"schema_version":   1,
 		"agent_id":         agent,
@@ -275,24 +271,20 @@ func (c *ConversationController) guestEvents(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-// guestSend serves POST .../send {text}: the daemon holds the message until
-// Pi is idle and hands it to the companion (turn_modes_linux.go).
+// guestSend holds text and optional inline pixels until Pi is idle.
 func (c *ConversationController) guestSend(w http.ResponseWriter, r *http.Request, id, _ string, p guestParticipant) {
-	var in struct {
-		Text string `json:"text"`
-	}
+	var in guestmessage.Send
 	// Anyone the record does not admit gets the unknown-conversation answer
 	// before their input is read.
 	if _, ok := c.authorizeGuest(id, p, false); !ok {
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
-	// Go's encoder may escape each byte of the longest message six times.
-	if !guestNoQuery(w, r) || decodeControl(r, &in, 6*maxParticipantText+64) != nil {
+	if !guestNoQuery(w, r) || decodeControl(r, &in, guestmessage.MaxBody) != nil {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
-	reply, status, code := c.holdParticipantMessage(id, p, in.Text)
+	reply, status, code := c.holdParticipantMessage(id, p, in)
 	if status != 0 {
 		snapshotError(w, status, code)
 		return

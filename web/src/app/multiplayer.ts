@@ -132,6 +132,27 @@ export type OwnerShared = {
   waiting_requests: WaitingRequest[];
   release: Release | null;
   present: Present[];
+  held?: GuestHeld[];
+};
+export const guestImageTypes = [
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+] as const;
+export const guestImageLimit = 2 << 20;
+export type GuestImage = {
+  media_type: (typeof guestImageTypes)[number];
+  data: string;
+};
+export type GuestHeld = {
+  message_id: string;
+  subject: string;
+  display_name: string;
+  text: string;
+  image?: GuestImage;
+  at: string;
+  state: "held" | "delivering";
 };
 export type Share = {
   share_id: string;
@@ -157,12 +178,7 @@ export type GuestState = {
   waiting_requests: WaitingRequest[];
   release: Release | null;
   pending_question: { question_kind: string } | null;
-  held: {
-    message_id: string;
-    text: string;
-    at: string;
-    state: "held" | "delivering";
-  }[];
+  held: GuestHeld[];
   members: { subject: string; display_name: string; role: Role }[];
   present: Present[];
   journal_cursor: string;
@@ -219,8 +235,15 @@ export const readPeople = (id: string, signal?: AbortSignal) =>
     512 << 10,
     signal,
   );
+// State counts native facts plus bounded inline images in the shared queue.
+const sharedStateLimit = 13 << 20;
 export const readOwnerShared = (id: string, signal?: AbortSignal) =>
-  read<OwnerShared>(`${own(id)}/shared`, validOwnerShared, 4 << 20, signal);
+  read<OwnerShared>(
+    `${own(id)}/shared`,
+    validOwnerShared,
+    sharedStateLimit,
+    signal,
+  );
 
 /** The owner's change to the record. The gateway rebuilds the body; for an
  * invitation it adds the person's name itself. */
@@ -268,7 +291,12 @@ export const readShares = (signal?: AbortSignal) =>
 export const readInvite = (share: string, signal?: AbortSignal) =>
   read<Invite>(`${shared(share)}/invite`, validInvite, 64 << 10, signal);
 export const readGuestState = (share: string, signal?: AbortSignal) =>
-  read<GuestState>(`${shared(share)}/state`, validState, 4 << 20, signal);
+  read<GuestState>(
+    `${shared(share)}/state`,
+    validState,
+    sharedStateLimit,
+    signal,
+  );
 export const readGuestHistory = (
   share: string,
   signal?: AbortSignal,
@@ -295,15 +323,45 @@ const bare = async (command: MutationCommand, url: string, csrf: string) =>
   );
 export const joinShare = (share: string, csrf: string) =>
   bare("shared.join", `${shared(share)}/join`, csrf);
-export const sendGuest = async (share: string, text: string, csrf: string) =>
+export const sendGuest = async (
+  share: string,
+  text: string,
+  csrf: string,
+  file?: File,
+) =>
   writeOutcome(
-    await jsonWrite(
-      "shared.send",
-      `${shared(share)}/send`,
-      { text },
-      csrf,
-    ).catch(() => undefined),
+    await (async () => {
+      const image = file ? await encodeGuestImage(file) : undefined;
+      return jsonWrite(
+        "shared.send",
+        `${shared(share)}/send`,
+        { text, image },
+        csrf,
+      );
+    })().catch(() => undefined),
   );
+
+function encodeGuestImage(file: File): Promise<GuestImage> {
+  return new Promise((resolve, reject) => {
+    const media_type = guestImageTypes.find((type) => type === file.type);
+    if (!media_type || !file.size || file.size > guestImageLimit) {
+      reject(new Error("invalid image"));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = reader.onabort = reject;
+    reader.onload = () =>
+      resolve({ media_type, data: String(reader.result).split(",", 2)[1] });
+    reader.readAsDataURL(file);
+  });
+}
+
+export function guestImageFile(image: GuestImage) {
+  const bytes = Uint8Array.from(atob(image.data), (c) => c.charCodeAt(0));
+  return new File([bytes], `image.${image.media_type.split("/")[1]}`, {
+    type: image.media_type,
+  });
+}
 export const cancelGuest = async (
   share: string,
   messageId: string,

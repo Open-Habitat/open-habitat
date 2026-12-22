@@ -17,6 +17,8 @@ export type Attachment = {
   url: string;
   /** The reference text exactly as it stands in the message. */
   source: string;
+  /** In-memory draft preview; no server original or thumbnail route. */
+  local?: boolean;
   pending?: boolean;
   /** Sent share of a pending file's bytes, 0–1; 1 while the host saves. */
   progress?: number;
@@ -157,7 +159,9 @@ export function AttachmentChips({
                   data-testid="attachment-progress-ring"
                 />
               ) : item.image ? (
-                <ImageThumbnail src={`${item.url}/thumbnail`} />
+                <ImageThumbnail
+                  src={item.local ? item.url : `${item.url}/thumbnail`}
+                />
               ) : (
                 <Icon name="file" />
               )}
@@ -224,7 +228,8 @@ export function AttachmentChips({
           </li>
         ))}
       </ul>
-      {open ? (
+      {open &&
+      (!open.local || attachments.some((item) => item.url === open.url)) ? (
         <AttachmentPreview attachment={open} onClose={() => setOpen(null)} />
       ) : null}
     </>

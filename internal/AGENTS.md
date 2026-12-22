@@ -512,9 +512,14 @@ Identity and authority:
   is a Habitat line naming the waiting request, never fabricated owner speech;
   newer messages must not silently settle older waiting requests, and giving
   full rights does not release a request already waiting.
-- Outsider links, participant attachments, participant-message search indexing
-  and per-person spend limits need a separate decision; sharing must not grow
-  them implicitly.
+- A participant's image crosses only as bounded inline bytes on the existing
+  membership-gated Send. Participant queue items are shared in that conversation
+  as soon as they are held; only the author can cancel. Delivered pixels live
+  in the attributed native Pi message and use the conversation's history/block
+  reads. Do not resolve owner paths or attachment IDs from participant input,
+  or extend upload routes, allowed content beyond images, or tool rights.
+- Outsider links, participant-message search indexing and per-person spend
+  limits need a separate decision; sharing must not grow them implicitly.
 - A person's own Tailscale node (Omat koneet) is theirs alone: a systemd
   user unit of their account, never a system `tailscaled`, never a host-wide
   tailnet and never a Habitat-owned tailnet, auth key or admin access to

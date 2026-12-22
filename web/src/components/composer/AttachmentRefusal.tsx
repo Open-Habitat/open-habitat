@@ -6,6 +6,9 @@ import { WarningBanner } from "../WarningBanner";
 
 export type AttachmentRefusalReason =
   | "large"
+  | "imageLarge"
+  | "imageType"
+  | "imageCount"
   | "empty"
   | "count"
   | "total"

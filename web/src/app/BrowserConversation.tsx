@@ -71,6 +71,7 @@ import { ModelChip } from "../components/ModelChip";
 import type { RailRename } from "../components/Navigation";
 import { providerPrefix } from "../components/ModelPicker";
 import { activityMark } from "../components/markState";
+import { QueuedParticipantMessage } from "../components/Multiplayer";
 import { NoticeStack, NoticeStackProvider } from "../components/NoticeStack";
 import {
   OpenQuestionsList,
@@ -2944,6 +2945,18 @@ function BrowserConversationContent({
     `${entries.at(-1)?.entry_key ?? ""}:${current?.run_active ?? ""}:${current?.pending_question?.request_id ?? ""}`,
     current?.run_active,
   );
+  const refreshSharedOwner = sharedOwner.refresh;
+  useEffect(() => {
+    if (!multiplayerOn || !id) return;
+    return onStatusEvent((agentId, kind) => {
+      if (agentId === id && kind === "snapshot.invalidated")
+        void refreshSharedOwner();
+    });
+  }, [multiplayerOn, id, onStatusEvent, refreshSharedOwner]);
+  const sharedHeld = sharedOwner.facts?.held?.filter(
+    (h) =>
+      !entries.some((e) => e.participant_message?.message_id === h.message_id),
+  );
   const takeBackOffers = useTakeBackOffers(sharedOwner, id, entries);
   const refreshRewind = useCallback(() => {
     if (id) void store.reconnect(id);
@@ -4914,6 +4927,16 @@ function BrowserConversationContent({
                       view === "opened" && controlled ? (
                         <>
                           {linkNotices}
+                          {sharedHeld?.length ? (
+                            <div className="ah-mp-queue">
+                              {sharedHeld.map((message) => (
+                                <QueuedParticipantMessage
+                                  key={message.message_id}
+                                  message={message}
+                                />
+                              ))}
+                            </div>
+                          ) : null}
                           {id && csrf ? (
                             <HandoffCard
                               key={id}

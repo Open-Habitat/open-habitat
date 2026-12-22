@@ -92,7 +92,7 @@ func (b *fakeBridge) handle(conn net.Conn) {
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
 	scanner := bufio.NewScanner(conn)
-	scanner.Buffer(make([]byte, 4096), 256*1024)
+	scanner.Buffer(make([]byte, 4096), 3<<20)
 	if !scanner.Scan() {
 		return
 	}
@@ -232,7 +232,7 @@ func bridgeText(v map[string]any, key string) string {
 	return s
 }
 
-func (b *fakeBridge) custom(content string, details map[string]any) string {
+func (b *fakeBridge) custom(content any, details map[string]any) string {
 	details["schema_version"] = 1
 	entry := map[string]any{"type": "custom_message", "customType": details["customType"], "display": true, "content": content, "details": stripType(details)}
 	b.s.append(entry)
@@ -370,7 +370,12 @@ func (b *fakeBridge) participant(m map[string]any) map[string]any {
 			rule = "The owner gave this person full rights."
 		}
 		b.emit(map[string]any{"type": "agent_start"})
-		input := b.custom(fmt.Sprintf("[Open Habitat] %q, a participant in the owner's conversation, writes (message %s).\n%s\n\n%s", bridgeText(m, "display_name"), id, rule, words), map[string]any{
+		caption := fmt.Sprintf("[Open Habitat] %q, a participant in the owner's conversation, writes (message %s).\n%s\n\n%s", bridgeText(m, "display_name"), id, rule, words)
+		var content any = caption
+		if picture, ok := m["image"].(map[string]any); ok {
+			content = []map[string]any{{"type": "text", "text": caption}, {"type": "image", "mimeType": picture["media_type"], "data": picture["data"]}}
+		}
+		input := b.custom(content, map[string]any{
 			"customType": "oh-participant-message", "message_id": id, "subject": m["subject"], "display_name": m["display_name"],
 			"role": role, "generation": m["generation"], "at": m["at"],
 		})

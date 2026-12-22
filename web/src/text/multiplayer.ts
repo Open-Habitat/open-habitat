@@ -194,6 +194,7 @@ const fi = {
   heldTitle: "Odottaa, kunnes agentti on vapaa",
   delivering: "Annetaan agentille",
   cancelHeld: "Peru",
+  queuedImage: "Jonossa olevan viestin kuva",
   placeholder: "Kirjoita viesti agentille",
   loadOlder: "Näytä aiemmat viestit",
   sendFailed: "Viestiä ei voitu lähettää. Teksti on yhä kentässä.",
@@ -380,6 +381,7 @@ export const multiplayerText = catalog(
     heldTitle: "Waiting until the agent is free",
     delivering: "Being given to the agent",
     cancelHeld: "Cancel",
+    queuedImage: "Image in queued message",
     placeholder: "Write a message to the agent",
     loadOlder: "Show earlier messages",
     sendFailed:

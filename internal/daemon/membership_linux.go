@@ -613,7 +613,10 @@ func (c *ConversationController) sharedState(w http.ResponseWriter, r *http.Requ
 		}
 		facts = read
 	}
-	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "turn": facts.Turn, "waiting_requests": facts.Waiting, "release": facts.Release, "present": c.presentIn(id)})
+	c.mu.Lock()
+	held := guestQueueView(c.sessions[id])
+	c.mu.Unlock()
+	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "turn": facts.Turn, "waiting_requests": facts.Waiting, "release": facts.Release, "present": c.presentIn(id), "held": held})
 }
 
 func memberSourceError(w http.ResponseWriter, err error) {
@@ -842,6 +845,25 @@ func (c *ConversationController) authorizeGuest(id string, p guestParticipant, i
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
 	return c.authorizeGuestLocked(id, p, invitedToo)
+}
+
+// joinedGuestRecordLocked rechecks the mutable record at a live queue
+// snapshot/commit, after the caller has proved the conversation's source
+// and sharing eligibility. Removal and archive end the record under memberMu.
+func (c *ConversationController) joinedGuestRecordLocked(id, cwd, subject string) (*membershipSettings, memberRecord, bool) {
+	record, err := loadMembership(c.home)
+	if err != nil {
+		return nil, memberRecord{}, false
+	}
+	conv := record.Conversations["pi:"+id]
+	if conv == nil || conv.Cwd != cwd {
+		return nil, memberRecord{}, false
+	}
+	at := conv.member(subject)
+	if at < 0 || conv.Members[at].State != stateJoined {
+		return nil, memberRecord{}, false
+	}
+	return conv, conv.Members[at], true
 }
 
 type guestStream struct{ cancel context.CancelFunc }

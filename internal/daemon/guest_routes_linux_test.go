@@ -371,8 +371,8 @@ func TestGuestStreamFiltersAndEndsOnRemoval(t *testing.T) {
 	}
 }
 
-// A participant sends, sees and cancels only their own held messages, may
-// stop a running turn, and says they are present; removal forgets them.
+// Participant sends are shared while held, but only their author may cancel.
+// A participant may stop a running turn and say they are present.
 func TestGuestSendCancelAbortAndPresence(t *testing.T) {
 	f := newGuestTurnFixture(t)
 	f.busy = true // Pi refuses deliveries as during a run: the message stays held
@@ -382,7 +382,8 @@ func TestGuestSendCancelAbortAndPresence(t *testing.T) {
 	h := guestHandlerFor(c, func(*http.Request) bool { return true })
 	header := villeHeader(t)
 	base := "/guest/v1/conversations/" + memberConv + "/"
-	code, body := guestDo(t, h, "POST", base+"send", `{"text":"Could you check the tests?"}`, header)
+	image := `{"media_type":"image/png","data":"` + toolOrderPNG + `"}`
+	code, body := guestDo(t, h, "POST", base+"send", `{"text":"Could you check the tests?","image":`+image+`}`, header)
 	if code != 200 || !strings.Contains(body, `"state":"held"`) {
 		t.Fatal("send", code, body)
 	}
@@ -406,15 +407,25 @@ func TestGuestSendCancelAbortAndPresence(t *testing.T) {
 	if code, body := guestDo(t, h, "GET", base+"state", "", header); code != 200 || !strings.Contains(body, "Could you check the tests?") {
 		t.Fatal("own held message not in state", code, body)
 	}
-	// Someone else in the conversation sees no held text of another person.
+	// The owner and other joined participants see the same queued pixels.
 	other := guestParticipant{Subject: "github:1002", DisplayName: "Second Participant"}
 	memberCall(t, c, "POST", control("invite", other.Subject, other.DisplayName))
 	if _, ok := c.joinMember(memberConv, other); !ok {
 		t.Fatal("second join")
 	}
 	otherHeader := participantHeader(t, map[string]string{"subject": other.Subject, "display_name": other.DisplayName, "avatar_url": ""})
-	if code, body := guestDo(t, h, "GET", base+"state", "", otherHeader); code != 200 || strings.Contains(body, "Could you check the tests?") {
-		t.Fatal("another person's held text shown", code, body)
+	if code, body := guestDo(t, h, "GET", base+"state", "", otherHeader); code != 200 || !strings.Contains(body, "Could you check the tests?") || !strings.Contains(body, image) {
+		t.Fatal("queued image missing for another participant", code, body)
+	} else {
+		validateAgainstSchema(t, "conversation-guest.schema.json", "", []byte(body))
+	}
+	ownerState := httptest.NewRecorder()
+	c.sharedState(ownerState, httptest.NewRequest("GET", "/api/v1/conversations/"+memberConv+"/shared", nil), memberConv)
+	if ownerState.Code != 200 || !strings.Contains(ownerState.Body.String(), image) {
+		t.Fatal("queued image missing for owner", ownerState.Code, ownerState.Body.String())
+	}
+	if code, _ := guestDo(t, h, "GET", base+"attachments/"+sent.MessageID, "", otherHeader); code != 404 {
+		t.Fatal("guest tried an attachment file read", code)
 	}
 	if code, _ := guestDo(t, h, "POST", base+"cancel", `{"message_id":"`+sent.MessageID+`"}`, otherHeader); code != 409 {
 		t.Fatal("cancelled another person's message", code)
@@ -422,12 +433,31 @@ func TestGuestSendCancelAbortAndPresence(t *testing.T) {
 	if code, body := guestDo(t, h, "POST", base+"cancel", `{"message_id":"`+sent.MessageID+`"}`, header); code != 200 || !strings.Contains(body, `"state":"cancelled"`) {
 		t.Fatal("cancel", code, body)
 	}
+	c.mu.Lock()
+	backing := f.s.guestHeld[:cap(f.s.guestHeld)]
+	retained := len(backing) != 0 && backing[0].image != nil
+	c.mu.Unlock()
+	if retained {
+		t.Fatal("cancelled image stayed in the queue's backing array")
+	}
 	// No turn runs: nothing to stop. Bad input is refused.
 	if code, body := guestDo(t, h, "POST", base+"abort", "", header); code != 409 || !strings.Contains(body, "not_running") {
 		t.Fatal("abort while idle", code, body)
 	}
 	if code, _ := guestDo(t, h, "POST", base+"send", `{"text":"x","role":"full_rights"}`, header); code != 400 {
 		t.Fatal("send with a role claim", code)
+	}
+	for _, invalid := range []string{
+		`{"text":"caption","image":{"media_type":"image/png","attachment_id":"` + sent.MessageID + `"}}`,
+		`{"text":"caption","image":{"media_type":"image/png","data":"L2FwaS92MS9hdHRhY2htZW50cy8="}}`,
+		`{"text":"caption","image":{"media_type":"image/jpeg","data":"` + toolOrderPNG + `"}}`,
+	} {
+		if code, _ := guestDo(t, h, "POST", base+"send", invalid, header); code != 400 {
+			t.Fatal("accepted non-image payload", code)
+		}
+	}
+	if code, body := guestDo(t, h, "GET", base+"state", "", otherHeader); code != 200 || strings.Contains(body, toolOrderPNG) {
+		t.Fatal("cancelled pixels stayed in the queue", code, body)
 	}
 	// Presence: told to every browser of the conversation, gone on removal.
 	if code, _ := guestDo(t, h, "POST", base+"presence", `{"state":"typing"}`, header); code != 200 {

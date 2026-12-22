@@ -479,6 +479,24 @@ test('a participant\'s turn blocks a parallel batch and nested codemode calls, w
   assert.deepEqual(await marks(f), ['owner']);
 });
 
+test('a participant image reaches the provider as native image input without giving tools', async t => {
+  const f = await fixture(t);
+  const pi = await launch(t, f);
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const sent = message({ text: '', image: { media_type: 'image/png', data: png } });
+  f.provider.queue.push({ calls: [{ name: 'mark', args: { label: 'blocked' } }] });
+  const from = pi.settledCount();
+  assert.deepEqual((await pi.bridge({ op: 'participant_message', message: sent })).data, { delivered: true });
+  await pi.waitSettled(from);
+  const user = f.provider.requests.at(0)?.messages.filter(m => m.role === 'user').at(-1);
+  assert.match(user.content[0].text, /Example Guest/);
+  assert.equal(user.content[1].image_url.url, `data:image/png;base64,${png}`);
+  assert.deepEqual(await marks(f), []);
+  const stored = branchOf(f, pi.sessionId).find(e => e.customType === participantMessageType);
+  assert.equal(stored.details.message_id, sent.message_id);
+  assert.deepEqual(stored.content[1], { type: 'image', mimeType: 'image/png', data: png });
+});
+
 test('the longest participant message reaches the companion even as Go escapes it', async t => {
   const f = await fixture(t);
   const pi = await launch(t, f);

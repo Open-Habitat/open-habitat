@@ -12,7 +12,7 @@
   "release": null,
   "pending_question": null,
   "held": [
-    { "message_id": "00000000-0000-4000-8000-000000000011", "text": "One more thing.", "at": "2026-11-21T12:00:00Z", "state": "held" }
+    { "message_id": "00000000-0000-4000-8000-000000000011", "subject": "github:1000002", "display_name": "Example Participant", "text": "One more thing.", "at": "2026-11-21T12:00:00Z", "state": "held" }
   ],
   "members": [
     { "subject": "github:1000002", "display_name": "Example Participant", "role": "participant" }

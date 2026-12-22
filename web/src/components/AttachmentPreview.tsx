@@ -296,23 +296,25 @@ export function AttachmentPreview({
             </ControlButton>
           </div>
           {content ?? facts}
-          <div className="ah-dialog-actions">
-            {filled ? facts : null}
-            <a
-              data-testid="attachment-original"
-              className={controlClassName({
-                variant: "secondary",
-                size: "row",
-                text: true,
-              })}
-              href={attachment.url}
-              download={attachment.image ? undefined : attachment.name}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {attachment.image ? txt.openOriginal : txt.download}
-            </a>
-          </div>
+          {!attachment.local ? (
+            <div className="ah-dialog-actions">
+              {filled ? facts : null}
+              <a
+                data-testid="attachment-original"
+                className={controlClassName({
+                  variant: "secondary",
+                  size: "row",
+                  text: true,
+                })}
+                href={attachment.url}
+                download={attachment.image ? undefined : attachment.name}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {attachment.image ? txt.openOriginal : txt.download}
+              </a>
+            </div>
+          ) : null}
         </AriaDialog>
       </Modal>
     </ModalOverlay>

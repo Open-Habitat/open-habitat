@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/guestmessage"
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
@@ -444,9 +445,6 @@ var (
 	guestMessageID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
-// guestText bounds a participant's message as the owner's daemon does.
-const guestTextBytes = 16000
-
 // readGuestCall checks one operation's grammar and rebuilds its query and
 // body. A request that does not fit is refused like an unknown operation.
 func readGuestCall(r *http.Request, op, tail string) (guestCall, bool) {
@@ -512,11 +510,14 @@ func readGuestCall(r *http.Request, op, tail string) (guestCall, bool) {
 	var body any
 	switch op {
 	case "send":
-		var in struct {
-			Text string `json:"text"`
-		}
-		if !readGuestBody(r, 6*guestTextBytes+64, &in) || in.Text == "" || len(in.Text) > guestTextBytes {
+		var in guestmessage.Send
+		if !readGuestBody(r, guestmessage.MaxBody, &in) || !in.ValidText() {
 			return call, false
+		}
+		if in.Image != nil {
+			if _, ok := in.Image.Decode(); !ok {
+				return call, false
+			}
 		}
 		body = in
 	case "cancel":
@@ -601,17 +602,17 @@ func (a *Auth) shared(w http.ResponseWriter, r *http.Request) {
 		safe(w, 404, "resource_not_found")
 		return
 	}
-	call, ok := readGuestCall(r, op, tail)
-	if !ok {
-		safe(w, 404, "resource_not_found")
-		return
-	}
 	entry, ctx, release, ok := a.shareRequest(r, s, id)
 	if !ok {
 		safe(w, 404, "resource_not_found")
 		return
 	}
 	defer release()
+	call, ok := readGuestCall(r, op, tail)
+	if !ok {
+		safe(w, 404, "resource_not_found")
+		return
+	}
 	if op == "events" {
 		a.guestStream(w, ctx, s, entry, call)
 		return
@@ -732,8 +733,10 @@ func (a *Auth) guestExchange(w http.ResponseWriter, parent context.Context, s se
 	// A history read may wait for a long native file as the owner's does.
 	wait, limit := 15*time.Second, int64(64<<10)
 	switch call.op {
-	case "history", "blocks", "state":
+	case "history", "blocks":
 		wait, limit = 70*time.Second, 4<<20
+	case "state":
+		wait, limit = 70*time.Second, guestmessage.MaxState
 	}
 	ctx, cancel := context.WithTimeout(parent, wait)
 	defer cancel()

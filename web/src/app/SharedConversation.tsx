@@ -3,7 +3,11 @@ import { Link, useNavigate } from "react-router";
 import { Button } from "../components";
 import type { TurnStep } from "../components/AgentTurn";
 import { Composer } from "../components/composer/Composer";
-import { PersonAvatar, SharedViewer } from "../components/Multiplayer";
+import {
+  PersonAvatar,
+  QueuedParticipantMessage,
+  SharedViewer,
+} from "../components/Multiplayer";
 import { PageNotice } from "../components/PageNotice";
 import { useText } from "../i18n";
 import { multiplayerText } from "../text/multiplayer";
@@ -16,6 +20,9 @@ import {
   cancelGuest,
   type GuestState,
   guestEventsURL,
+  guestImageFile,
+  guestImageLimit,
+  guestImageTypes,
   type Invite,
   joinShare,
   presenceGuest,
@@ -288,7 +295,14 @@ function SharedConversationView({
   }>({ entries: [], pending: false });
   const [problem, setProblem] = useState<"gone" | "host">();
   const [live, setLive] = useState<Live>({ text: "" });
-  const [draft, setDraft] = useState("");
+  const [{ text: draft, file: draftImage }, setDraft] = useState<{
+    text: string;
+    file?: File;
+  }>({ text: "" });
+  const setDraftImage = useCallback((file: File | undefined) => {
+    setDraft((d) => ({ ...d, file }));
+    setSendState((s) => (s === "rejected" ? "idle" : s));
+  }, []);
   const [sendState, setSendState] = useState<"idle" | "pending" | "rejected">(
     "idle",
   );
@@ -537,12 +551,15 @@ function SharedConversationView({
   );
   const send = (text = draft) => {
     const body = text.trim();
-    if (!csrf || !body || sendState === "pending") return;
+    if (!csrf || (!body && !draftImage) || sendState === "pending") return;
     setSendState("pending");
-    void sendGuest(share, body, csrf).then((outcome) => {
+    void sendGuest(share, body, csrf, draftImage).then((outcome) => {
       if (outcome.kind === "ok") {
-        // Text typed while it was on its way stays.
-        setDraft((d) => (d.trim() === body ? "" : d));
+        // Edits made while the message was on its way stay.
+        setDraft((d) => ({
+          text: d.text.trim() === body ? "" : d.text,
+          file: d.file === draftImage ? undefined : d.file,
+        }));
         setSendState("idle");
         reread();
       } else {
@@ -551,6 +568,9 @@ function SharedConversationView({
       }
     });
   };
+  const held = state.held.filter(
+    (h) => !all.some((e) => e.participant_message?.message_id === h.message_id),
+  );
   const strip = (
     <div
       className="ah-mp-strip"
@@ -598,40 +618,43 @@ function SharedConversationView({
           />
         </div>
       ) : null}
-      {state.held.map((h) => (
-        <div
-          className="ah-mp-held"
-          key={h.message_id}
-          data-testid="shared-held"
-        >
-          <p>
-            <strong>
-              {h.state === "delivering" ? t.delivering : t.heldTitle}
-            </strong>
-            {": "}
-            {h.text}
-          </p>
-          {h.state === "held" ? (
-            <Button
-              data-testid="shared-held-cancel"
-              size="row"
-              variant="quiet"
-              label={t.cancelHeld}
-              availability={
-                !csrf ? { state: "disabled", reason: t.busy } : undefined
-              }
-              onPress={() => {
-                if (!csrf) return;
-                void cancelGuest(share, h.message_id, csrf).then((outcome) => {
-                  if (outcome.kind === "ok")
-                    setDraft((d) => (d.trim() ? d : h.text));
-                  reread();
-                });
-              }}
-            />
-          ) : null}
+      {held.length ? (
+        <div className="ah-mp-queue">
+          {held.map((h) => (
+            <QueuedParticipantMessage key={h.message_id} message={h}>
+              {h.state === "held" && h.subject === state.you.subject ? (
+                <Button
+                  data-testid="shared-held-cancel"
+                  size="row"
+                  variant="quiet"
+                  label={t.cancelHeld}
+                  availability={
+                    !csrf ? { state: "disabled", reason: t.busy } : undefined
+                  }
+                  onPress={() => {
+                    if (!csrf) return;
+                    void cancelGuest(share, h.message_id, csrf).then(
+                      (outcome) => {
+                        if (outcome.kind === "ok") {
+                          const file = h.image
+                            ? guestImageFile(h.image)
+                            : undefined;
+                          setDraft((d) =>
+                            d.text.trim() || d.file
+                              ? d
+                              : { text: h.text, file },
+                          );
+                        }
+                        reread();
+                      },
+                    );
+                  }}
+                />
+              ) : null}
+            </QueuedParticipantMessage>
+          ))}
         </div>
-      ))}
+      ) : null}
       {sendState === "rejected" ? <p role="alert">{t.sendFailed}</p> : null}
     </div>
   );
@@ -710,7 +733,7 @@ function SharedConversationView({
           readPrompt={loadedPrompts(all, state.you.subject)}
           value={draft}
           onChange={(value) => {
-            setDraft(value);
+            setDraft((d) => ({ ...d, text: value }));
             if (sendState === "rejected") setSendState("idle");
             const now = Date.now();
             if (csrf && value && now - typed.current > 5000) {
@@ -718,8 +741,12 @@ function SharedConversationView({
               void presenceGuest(share, "typing", csrf);
             }
           }}
-          // No csrf: a participant sends text only, so the field offers no
-          // attachments, pasted pictures or dictation into their own account.
+          inlineImage={{
+            file: draftImage,
+            onChange: csrf ? setDraftImage : undefined,
+            types: guestImageTypes,
+            maxBytes: guestImageLimit,
+          }}
           activity={running ? "working" : "idle"}
           selectedWorkingMode="follow_up"
           sendState={sendState}

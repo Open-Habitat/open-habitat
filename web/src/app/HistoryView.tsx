@@ -1927,7 +1927,22 @@ export function prepareSavedTimeline(
           <ParticipantMessage
             fact={entry.participant_message}
             at={at === undefined ? undefined : messageClock(at)}
-          />
+          >
+            {entry.blocks?.map((block, index) =>
+              block.type === "image" ? (
+                <ReadableBlock
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the native block index is its address.
+                  key={`${entry.entry_key}:${index}`}
+                  block={block}
+                  index={index}
+                  entryKey={entry.entry_key}
+                  agentId={agentId}
+                  revision={revision}
+                  onLogin={onLogin}
+                />
+              ) : null,
+            )}
+          </ParticipantMessage>
         ),
       });
       lastDay = dayOf(entry) ?? lastDay;

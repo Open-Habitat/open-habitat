@@ -3,15 +3,17 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"image"
 	"net/http"
 	"os"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/guestmessage"
+	_ "golang.org/x/image/webp"
 )
 
 // Participant messages and the owner's release of a waiting request (ADR
@@ -28,9 +30,8 @@ import (
 // messages: after a restart its outcome is unknown and nothing is resent.
 
 const (
-	// The companion's bridge request line is 32 KiB; one message, joined
-	// with the same person's consecutive ones, stays well inside it.
-	maxParticipantText = 16000
+	maxParticipantText       = guestmessage.MaxText
+	maxDaemonGuestImageBytes = 8 * guestmessage.MaxEncodedImage
 )
 
 // guestHeld is one item waiting for an idle Pi in the conversation's shared
@@ -43,6 +44,7 @@ type guestHeld struct {
 	subject     string // the participant (the request's author for a release)
 	displayName string
 	text        string
+	image       *guestmessage.Image
 	at          string
 	// A release: the request it names and the mode it continues in.
 	request, action string
@@ -67,20 +69,52 @@ func participantFirst(s *conversation) bool {
 	return len(s.held) == 0 || s.guestHeld[0].seq < s.held[0].seq
 }
 
-func validParticipantText(text string) bool {
-	return utf8.ValidString(text) && strings.TrimSpace(text) != "" && len(text) <= maxParticipantText && !strings.ContainsRune(text, 0)
+func validGuestImage(img *guestmessage.Image) bool {
+	data, ok := img.Decode()
+	if !ok || attachmentType(data) != img.MediaType {
+		return false
+	}
+	// Read image dimensions without expanding untrusted compressed pixels.
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	return err == nil && img.MediaType == "image/"+format && cfg.Width > 0 && cfg.Height > 0 &&
+		cfg.Width <= 8192 && cfg.Height <= 8192 && cfg.Width*cfg.Height <= 32<<20
+}
+
+// guestQueueView copies only participant messages, never owner input or
+// release operations. Queued bytes are scoped to this conversation's state;
+// no attachment-store reference is created. Caller holds c.mu.
+func guestQueueView(s *conversation) []map[string]any {
+	held := []map[string]any{}
+	if s != nil {
+		for _, h := range s.guestHeld {
+			if h.kind != "participant" {
+				continue
+			}
+			state := "held"
+			if h.delivering {
+				state = "delivering"
+			}
+			row := map[string]any{"message_id": h.id, "subject": h.subject, "display_name": h.displayName, "text": h.text, "at": h.at, "state": state}
+			if h.image != nil {
+				row["image"] = h.image
+			}
+			held = append(held, row)
+		}
+	}
+	return held
 }
 
 // holdParticipantMessage admits a participant's message. The guest send
 // route (ADR section 6) calls it with the participant the gateway named; the
 // record decides whether they may write. It answers like a guest refusal
 // (resource_not_found) for anyone the record does not admit.
-func (c *ConversationController) holdParticipantMessage(id string, p guestParticipant, text string) (map[string]any, int, string) {
-	if !validParticipantText(text) {
-		return nil, 400, "invalid_request"
-	}
-	if _, ok := c.authorizeGuest(id, p, false); !ok {
+func (c *ConversationController) holdParticipantMessage(id string, p guestParticipant, in guestmessage.Send) (map[string]any, int, string) {
+	member, ok := c.authorizeGuest(id, p, false)
+	if !ok {
 		return nil, 404, "resource_not_found"
+	}
+	if !in.ValidText() || in.Image != nil && !validGuestImage(in.Image) {
+		return nil, 400, "invalid_request"
 	}
 	if model, problem := c.multiplayerReady(context.Background(), id); problem != "" || model == "" {
 		if problem == "" {
@@ -92,7 +126,7 @@ func (c *ConversationController) holdParticipantMessage(id string, p guestPartic
 	if !ok {
 		return nil, 503, "control_uncertain"
 	}
-	item := guestHeld{kind: "participant", id: messageID, subject: p.Subject, displayName: p.DisplayName, text: text, at: time.Now().UTC().Format(time.RFC3339Nano)}
+	item := guestHeld{kind: "participant", id: messageID, subject: member.Subject, displayName: member.DisplayName, text: in.Text, image: in.Image, at: time.Now().UTC().Format(time.RFC3339Nano)}
 	if status, code := c.enqueueGuest(id, item); status != 0 {
 		return nil, status, code
 	}
@@ -116,7 +150,9 @@ func (c *ConversationController) cancelParticipantMessage(id string, p guestPart
 			if h.delivering {
 				return nil, 409, "not_held"
 			}
-			s.guestHeld = append(s.guestHeld[:i:i], s.guestHeld[i+1:]...)
+			copy(s.guestHeld[i:], s.guestHeld[i+1:])
+			s.guestHeld[len(s.guestHeld)-1] = guestHeld{}
+			s.guestHeld = s.guestHeld[:len(s.guestHeld)-1]
 			if c.journal != nil {
 				c.journal.appendInvalidation("pi:" + id)
 			}
@@ -156,8 +192,40 @@ func (c *ConversationController) enqueueGuest(id string, item guestHeld) (int, s
 		c.mu.Unlock()
 		return 409, "control_uncertain"
 	}
+	if item.image != nil {
+		local, total := len(item.image.Data), len(item.image.Data)
+		for _, session := range c.sessions {
+			for _, h := range session.guestHeld {
+				if h.image != nil {
+					total += len(h.image.Data)
+					if session == s {
+						local += len(h.image.Data)
+					}
+				}
+			}
+		}
+		if local > guestmessage.MaxQueueImages || total > maxDaemonGuestImageBytes {
+			c.mu.Unlock()
+			return 409, "control_uncertain"
+		}
+	}
+	if item.kind == "participant" {
+		// The model preflight and origin lookup can take time. Commit the
+		// visible queue item under the same lock as membership removal.
+		c.memberMu.Lock()
+		_, member, ok := c.joinedGuestRecordLocked(id, s.cwd, item.subject)
+		if !ok {
+			c.memberMu.Unlock()
+			c.mu.Unlock()
+			return 404, "resource_not_found"
+		}
+		item.displayName = member.DisplayName
+	}
 	item.seq = s.nextHeldSeq()
 	s.guestHeld = append(s.guestHeld, item)
+	if item.kind == "participant" {
+		c.memberMu.Unlock()
+	}
 	start := (s.state == "stopped" || s.state == "start_failed" || s.dead && s.state != "starting") && !s.waking && !s.compacting
 	if start {
 		s.state = "starting"
@@ -299,11 +367,12 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 	head := s.guestHeld[0]
 	batch := []string{head.id}
 	text := head.text
-	if head.kind == "participant" {
-		// One person's consecutive held messages are one run; never joined
+	if head.kind == "participant" && head.image == nil {
+		// Keep an image with its own caption and message ID. Consecutive
+		// text-only messages from one person are one run; never joined
 		// with the owner's held text or another person's.
 		for _, next := range s.guestHeld[1:] {
-			if next.kind != "participant" || next.subject != head.subject || (len(s.held) > 0 && s.held[0].seq < next.seq) || len(text)+2+len(next.text) > maxParticipantText {
+			if next.kind != "participant" || next.image != nil || next.subject != head.subject || (len(s.held) > 0 && s.held[0].seq < next.seq) || len(text)+2+len(next.text) > maxParticipantText {
 				break
 			}
 			text += "\n\n" + next.text
@@ -331,6 +400,7 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 					kept = append(kept, h)
 				}
 			}
+			clear(s.guestHeld[len(kept):])
 			s.guestHeld = kept
 		}
 		if c.journal != nil {
@@ -348,9 +418,11 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 			go c.deliverHeld(s)
 			return
 		}
-		request = map[string]any{"op": "participant_message", "session_id": s.id, "generation": generation, "message": map[string]any{
-			"message_id": head.id, "subject": member.Subject, "display_name": member.DisplayName, "role": member.Role, "generation": member.Generation, "text": text, "at": head.at,
-		}}
+		message := map[string]any{"message_id": head.id, "subject": member.Subject, "display_name": member.DisplayName, "role": member.Role, "generation": member.Generation, "text": text, "at": head.at}
+		if head.image != nil {
+			message["image"] = head.image
+		}
+		request = map[string]any{"op": "participant_message", "session_id": s.id, "generation": generation, "message": message}
 	} else {
 		line := map[string]any{"line_id": head.id, "kind": "continue", "request": head.request, "subject": head.subject, "display_name": head.displayName, "at": head.at}
 		switch head.action {
@@ -388,6 +460,7 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 			kept = append(kept, h)
 		}
 	}
+	clear(s.guestHeld[len(kept):])
 	s.guestHeld = kept
 	s.lastUsed = time.Now()
 	// A decline starts no run, and a retry that finds the item already in

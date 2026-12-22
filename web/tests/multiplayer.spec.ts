@@ -105,7 +105,7 @@ async function inviteAndJoin(alice: Page, bob: Page) {
   await expect(bob.getByTestId("shared-feed")).toContainText("Mitä täällä on?");
   // Alice's message carries her name, not "Sinä", in Bob's view.
   await expect(bob.getByTestId("shared-feed")).toContainText("Alice Example");
-  await expect(bob.locator(".ah-crow-attach")).toHaveCount(0);
+  await expect(bob.locator(".ah-crow-attach")).toBeVisible();
   await expect(bob.getByTestId("shared-strip")).toHaveAttribute(
     "data-mode",
     "text_only",
@@ -219,6 +219,178 @@ test("@multiplayer other humans have left-aligned bubbles in live and reopened h
   }
   await bob.context().close();
 });
+
+for (const width of [1440, 390]) {
+  test(`@multiplayer participant images use the ordinary composer and shared history at ${width}px`, async ({
+    page: alice,
+    browser,
+  }) => {
+    test.setTimeout(120000);
+    const bob = await bobPage(browser);
+    const png =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+    await aliceConversation(alice);
+    await inviteAndJoin(alice, bob);
+    await Promise.all(
+      [alice, bob].map((page) => page.setViewportSize({ width, height: 844 })),
+    );
+
+    const file = (name: string) => ({
+      name,
+      mimeType: "image/png",
+      buffer: Buffer.from(png, "base64"),
+    });
+    // Alice's real attachment record is not a shared attachment address.
+    await alice
+      .locator('input[type="file"][multiple]')
+      .setInputFiles(file("owner-only.png"));
+    const ownChip = alice.getByTestId("attachment-chip");
+    await expect(ownChip).toHaveAttribute(
+      "data-attachment-url",
+      /^\/api\/v1\/attachments\//,
+    );
+    const ownURL = (await ownChip.getAttribute("data-attachment-url")) ?? "";
+    expect((await alice.request.get(ownURL)).status()).toBe(200);
+    expect((await bob.request.get(ownURL)).status()).toBe(404);
+    const session = await (await bob.request.get("/auth/session")).json();
+    const share = (await (await bob.request.get("/api/v1/shared")).json())
+      .shares[0].share_id;
+    expect(
+      (
+        await bob.request.post(`/api/v1/shared/${share}/send`, {
+          headers: {
+            Origin: new URL(bob.url()).origin,
+            "X-Agent-Host-CSRF": session.csrf,
+          },
+          data: {
+            text: "caption",
+            image: { attachment_id: ownURL.split("/").at(-1) },
+          },
+        })
+      ).status(),
+    ).toBe(404);
+    await ownChip.getByTestId("attachment-remove").click();
+
+    const attachmentTraffic: string[] = [];
+    const sharedSends: string[] = [];
+    bob.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith("/api/v1/attachments")) attachmentTraffic.push(path);
+      if (request.method() === "POST" && path.endsWith("/send"))
+        sharedSends.push(path);
+    });
+    const field = bob.getByTestId("message-input");
+    const chip = bob.getByTestId("attachment-chip");
+    const dragOrPaste = (kind: "paste" | "drop") =>
+      field.evaluate(
+        (target, { kind, png }) => {
+          const transfer = new DataTransfer();
+          transfer.items.add(
+            new File(
+              [Uint8Array.from(atob(png), (c) => c.charCodeAt(0))],
+              `${kind}.png`,
+              { type: "image/png" },
+            ),
+          );
+          target.dispatchEvent(
+            kind === "paste"
+              ? new ClipboardEvent("paste", {
+                  bubbles: true,
+                  cancelable: true,
+                  clipboardData: transfer,
+                })
+              : new DragEvent("drop", {
+                  bubbles: true,
+                  cancelable: true,
+                  dataTransfer: transfer,
+                }),
+          );
+        },
+        { kind, png },
+      );
+
+    // The ordinary chip can open its preview or be removed without sending.
+    await dragOrPaste("paste");
+    await expect(chip).toContainText("paste.png");
+    await chip.getByTestId("attachment-open").click();
+    await expect(bob.getByTestId("image-viewer")).toBeVisible();
+    await bob.getByTestId("attachment-preview-close").click();
+    await chip.getByTestId("attachment-remove").click();
+    await expect(chip).toHaveCount(0);
+    expect(sharedSends).toHaveLength(0);
+
+    for (const [index, kind] of (
+      ["picker", "paste", "drop"] as const
+    ).entries()) {
+      if (kind === "picker") {
+        expect(
+          (
+            await alice.request.get("/fixture/scenario?value=pi-visual-hold")
+          ).status(),
+        ).toBe(204);
+        await alice
+          .getByTestId("message-input")
+          .fill("synthetic direct replies");
+        await alice.getByTestId("send").click();
+        await expect(bob.getByTestId("shared-stop")).toBeVisible();
+        const picker = bob.waitForEvent("filechooser");
+        await bob.getByTestId("attach-file").click();
+        await (await picker).setFiles(file("picker.png"));
+      } else await dragOrPaste(kind);
+      await expect(chip).toHaveAttribute("data-attachment-kind", "image");
+      await expect(chip).toContainText(`${kind}.png`);
+      const caption = kind === "drop" ? "" : `Screenshot by ${kind}`;
+      if (caption) await field.fill(caption);
+      expect(sharedSends).toHaveLength(index);
+      const sending = bob.waitForRequest(
+        (request) =>
+          request.method() === "POST" &&
+          request.url().endsWith(`/shared/${share}/send`),
+      );
+      await bob.getByTestId("send").click();
+      expect((await sending).postDataJSON()).toEqual({
+        text: caption,
+        image: { media_type: "image/png", data: png },
+      });
+      await expect(chip).toHaveCount(0);
+      if (kind === "picker") {
+        for (const viewer of [alice, bob]) {
+          const held = viewer
+            .getByTestId("shared-held")
+            .filter({ hasText: caption });
+          await expect(held.locator("img")).toHaveAttribute(
+            "src",
+            `data:image/png;base64,${png}`,
+          );
+          await expect(held.getByTestId("shared-held-cancel")).toHaveCount(
+            viewer === bob ? 1 : 0,
+          );
+        }
+        expect(
+          (await alice.request.get("/fixture/scenario?value=ready")).status(),
+        ).toBe(204);
+      }
+      for (const viewer of [alice, bob]) {
+        const row = viewer.getByTestId("participant-message").nth(index);
+        await expect(row).toContainText("Bob Example", { timeout: 20000 });
+        if (caption) await expect(row).toContainText(caption);
+        await row.getByTestId("history-block-load").click();
+        const picture = row.locator("img.ah-history-image");
+        await expect(picture).toHaveAttribute(
+          "src",
+          `data:image/png;base64,${png}`,
+        );
+        await expect
+          .poll(() =>
+            picture.evaluate((img: HTMLImageElement) => img.naturalWidth),
+          )
+          .toBeGreaterThan(0);
+      }
+    }
+    expect(attachmentTraffic).toEqual([]);
+    await bob.context().close();
+  });
+}
 
 test("@multiplayer a silent turn keeps the message without a reply, rail raise or sound", async ({
   page: alice,

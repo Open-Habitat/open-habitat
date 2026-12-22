@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
+	"github.com/open-habitat/open-habitat/internal/guestmessage"
 )
 
 // guestTurnFixture is a shared conversation with a joined participant and a fake
@@ -64,7 +65,11 @@ func newGuestTurnFixture(t *testing.T) *guestTurnFixture {
 		f.mu.Unlock()
 		_ = json.NewEncoder(conn).Encode(reply)
 	})
-	f.s = &conversation{id: memberConv, rpc: p, state: "idle", commands: map[string]bool{}}
+	cwd, _, err := c.shareableConversation(memberConv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.s = &conversation{id: memberConv, cwd: cwd, rpc: p, state: "idle", commands: map[string]bool{}}
 	c.sessions[memberConv] = f.s
 	memberCall(t, c, "POST", control("invite", ville.Subject, "Example Participant"))
 	if _, ok := c.joinMember(memberConv, ville); !ok {
@@ -133,10 +138,10 @@ func TestParticipantMessagesWaitForAnIdlePiAndCarryTheRecordsRole(t *testing.T) 
 	f.c.mu.Lock()
 	f.s.runActive = true
 	f.c.mu.Unlock()
-	if _, status, code := f.c.holdParticipantMessage(memberConv, ville, "first"); status != 0 {
+	if _, status, code := f.c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Text: "first"}); status != 0 {
 		t.Fatalf("hold: %d %s", status, code)
 	}
-	if _, status, _ := f.c.holdParticipantMessage(memberConv, ville, "second"); status != 0 {
+	if _, status, _ := f.c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Text: "second"}); status != 0 {
 		t.Fatal("second hold refused")
 	}
 	f.deliver(t)
@@ -170,18 +175,18 @@ func TestParticipantMessagesWaitForAnIdlePiAndCarryTheRecordsRole(t *testing.T) 
 func TestParticipantMessageIsRecheckedAtDeliveryAndRefusedToStrangers(t *testing.T) {
 	f := newGuestTurnFixture(t)
 	stranger := guestParticipant{Subject: "github:2002", DisplayName: "Example Stranger"}
-	if _, status, code := f.c.holdParticipantMessage(memberConv, stranger, "hello"); status != 404 || code != "resource_not_found" {
+	if _, status, code := f.c.holdParticipantMessage(memberConv, stranger, guestmessage.Send{Text: "hello"}); status != 404 || code != "resource_not_found" {
 		t.Fatalf("a non-member: %d %s", status, code)
 	}
 	for _, text := range []string{"", "   ", strings.Repeat("x", maxParticipantText+1), "nul\x00"} {
-		if _, status, _ := f.c.holdParticipantMessage(memberConv, ville, text); status != 400 {
+		if _, status, _ := f.c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Text: text}); status != 400 {
 			t.Fatalf("text %q admitted", text[:min(len(text), 10)])
 		}
 	}
 	f.mu.Lock()
 	f.busy = true
 	f.mu.Unlock()
-	if _, status, _ := f.c.holdParticipantMessage(memberConv, ville, "hello"); status != 0 {
+	if _, status, _ := f.c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Text: "hello"}); status != 0 {
 		t.Fatal("hold refused")
 	}
 	f.deliver(t)
@@ -199,12 +204,31 @@ func TestParticipantMessageIsRecheckedAtDeliveryAndRefusedToStrangers(t *testing
 	}
 }
 
+func TestParticipantImageSendRechecksMembershipAtQueueCommit(t *testing.T) {
+	f := newGuestTurnFixture(t)
+	// The model preflight stands in for the time between initial admission
+	// and making the participant's message visible in the queue.
+	f.c.fixtureMultiplayer = func(model string) (string, string) {
+		if code, _, raw := memberCall(t, f.c, "POST", control("remove", ville.Subject, "")); code != 200 {
+			t.Fatalf("remove: %d %s", code, raw)
+		}
+		return model, ""
+	}
+	image := &guestmessage.Image{MediaType: "image/png", Data: toolOrderPNG}
+	if _, status, code := f.c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Image: image}); status != 404 || code != "resource_not_found" {
+		t.Fatalf("removed sender: %d %s", status, code)
+	}
+	if len(f.held()) != 0 {
+		t.Fatal("removed sender's image entered the queue")
+	}
+}
+
 func TestParticipantAndOwnerHeldTextStayApartInOrder(t *testing.T) {
 	f := newGuestTurnFixture(t)
 	f.c.mu.Lock()
 	f.s.held = []heldMessage{{id: "owner-1", text: "owner first", seq: f.s.nextHeldSeq()}}
 	f.c.mu.Unlock()
-	f.c.holdParticipantMessage(memberConv, ville, "guest after")
+	f.c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Text: "guest after"})
 	f.c.mu.Lock()
 	f.s.held = append(f.s.held, heldMessage{id: "owner-2", text: "owner last", seq: f.s.nextHeldSeq()})
 	_, ok := f.c.takeHeldLocked(f.s)
@@ -424,7 +448,7 @@ func TestGuestDeliveryReservesOrdersAndDoesNotWaitForAnAlreadyDeliveredItem(t *t
 	f.c.mu.Lock()
 	f.s.runActive = true
 	f.c.mu.Unlock()
-	reply, _, _ := f.c.holdParticipantMessage(memberConv, ville, "guest first")
+	reply, _, _ := f.c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Text: "guest first"})
 	id := reply["message_id"].(string)
 	f.c.mu.Lock()
 	f.s.guestHeld[0].delivering = true
