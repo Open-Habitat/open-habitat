@@ -22,3 +22,9 @@ On current main, running the Pi companion tests from a Habitat-launched Taskflee
 Both fixtures manipulate `PATH` to simulate Taskfleet, but the companion prefers an inherited `OH_TASKFLEET_ROUTER` to `PATH`. The tests thus call the host router instead of their fixture. The suite passes with 199 tests after unsetting `OH_TASKFLEET_ROUTER` and `TASKFLEET_HOME` for the Node test process.
 
 Make these tests own the router environment along with their fixture PATH, so running tests from a launched agent neither reads the live router nor reports false failures.
+
+## Comments
+
+### 2026-12-22T10:44:31Z · @worker
+
+The same catch-up assertion is also the only failure in the race-enabled daemon package run from a Habitat worker. Its Go wrapper, `TestProcessCatchUpLogic`, launches `catch-up.test.mjs` with the inherited router environment. This is the same fixture isolation problem, not a second product defect.
