@@ -61,3 +61,7 @@ Keep the package watchdog, browser assertions, and full receipt requirements unc
 ### 2026-12-21T23:20:17Z · @release-driver
 
 v0.1.23 candidate measurements on Ubuntu 24.04 amd64 CCX43 release VMs, using the `go test -json -race` terminal `internal/daemon` package event: 836.722 s (07ee42816; early web checks failed, so Chromium and packaging did not overlap), 1064.439 s (9680fd1d8; normal Chromium and packaging overlap), and 1020.000 s (86d77c1d5; normal overlap). The daemon package passed in all three. These were different candidate trees and VM allocations, not the controlled same-tree parallel-versus-isolated comparison; do not infer a scheduling speedup from them.
+
+### 2026-12-22T00:14:36Z · @release-driver
+
+On the v0.1.23 candidate (391b197c2), the Ubuntu 24.04 amd64 CCX43 clean gate recorded 1148.022 s in the terminal `go test -json -race` event for `internal/daemon` (`go-daemon-race`, pass), with normal Chromium and packaging overlap. Go/contracts, packaging and ordinary Chromium passed; one lab reading-position test failed. This is another normal-schedule observation, not the controlled same-tree parallel-versus-isolated comparison.
