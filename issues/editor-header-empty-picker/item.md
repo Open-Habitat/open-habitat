@@ -1,13 +1,13 @@
 ---
 created: 2026-12-13
-updated: 2026-12-21
+updated: 2026-12-22
 type: improvement
 status: open
 priority: normal
 provenance: chat
 source_ref: chat:editor-header-empty-picker
 lane: editor-picker
-preparation: pending
+preparation: ready
 ---
 
 # Make files discoverable when opening an empty editor from the conversation header
@@ -21,6 +21,10 @@ Confirmed twice on 0.1.17. The opening tooltip describes the split and hard-code
 ### 2026-12-14T09:13:17Z · @maintainer
 
 Interactive prototype only. No production changes before choosing the design.
+
+### 2026-12-22T12:46:21Z · @conductor
+
+Jari 22.12.2026 on round 2026-12-14-tyhja-editori: direction 1 Polku. A blank launch from the conversation header opens the existing EditorPath picker; plus the description's recommendations (Avaa editori / Open editor tooltip without a hard-coded shortcut, recognizable Tiedostot / Files root instead of Työtila). Next action: implement in production.
 
 ## Comments
 
