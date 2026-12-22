@@ -11,6 +11,7 @@ originating_run: 01maekykggjw1vfxt3enxrcjd0
 originating_run_kind: spinoff
 labels:
 - ai-review-model:claude-fable-5-2
+- ai-review-model:gpt-6-astra
 assessment_classification: CONFIRMED
 assessment_outcome: SPIN_OFF
 review_confidence: high on code path; medium on frequency
