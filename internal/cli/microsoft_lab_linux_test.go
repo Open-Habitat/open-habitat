@@ -35,6 +35,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/secrets"
 )
@@ -55,7 +57,13 @@ const (
 	labHome   = "33333333-2222-4333-8444-666666666666.11111111-2222-4333-8444-777777777777"
 	labSite   = "contoso.example.test,44444444-2222-4333-8444-555555555555,55555555-2222-4333-8444-555555555555"
 	labDrive  = "b!synthetic_drive-123"
-	labOrigin = "https://habitat.example.test"
+	labItem   = "01SYNTHETICITEM"
+	labMail   = "AAkSynthetic_mail-1="
+	// The storage host has a public address here, because the companion
+	// refuses any other. The container has no network it could lead to.
+	labStorage   = "contoso.sharepoint.com"
+	labStorageIP = "13.107.136.10"
+	labOrigin    = "https://habitat.example.test"
 
 	labBinary    = "/opt/lab/open-habitat"
 	labUse       = "/run/oh-egress/alice/microsoft.sock"
@@ -145,8 +153,11 @@ type entra struct {
 	issued   int
 	lifetime int
 	requests []string
-	hold     chan struct{} // a refresh waits for it after rotating
-	held     chan struct{}
+	// slow makes the storage host send without end until it is cut off.
+	slow      bool
+	streaming chan struct{}
+	hold      chan struct{} // a refresh waits for it after rotating
+	held      chan struct{}
 }
 
 func (e *entra) approve(q url.Values) string {
@@ -190,7 +201,12 @@ func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer e.mu.Unlock()
 	e.requests = append(e.requests, r.Method+" "+r.Host+r.URL.Path)
 	if r.Host == "graph.microsoft.com" {
-		if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer "+e.bearer {
+		if r.Method == "POST" && r.URL.Path == "/v1.0/me/messages" && r.Header.Get("Authorization") == "Bearer "+e.bearer {
+			w.WriteHeader(201)
+			fmt.Fprintf(w, `{"id":%q,"isDraft":true,"changeKey":"k1"}`, labMail)
+			return
+		}
+		if r.Method != "GET" && r.URL.Path != "/v1.0/search/query" || r.Header.Get("Authorization") != "Bearer "+e.bearer {
 			w.WriteHeader(401)
 			return
 		}
@@ -203,8 +219,40 @@ func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, `{"value":[{"id":%q,"name":"Documents","driveType":"documentLibrary"}]}`, labDrive)
 		case "/v1.0/drives/" + labDrive + "/root/children":
 			fmt.Fprint(w, `{"value":[{"name":"Plan.docx","file":{},"@microsoft.graph.downloadUrl":"https://store.invalid/capability"}]}`)
+		case "/v1.0/search/query":
+			fmt.Fprintf(w, `{"value":[{"hitsContainers":[{"hits":[{"resource":{"@odata.type":"#microsoft.graph.driveItem","id":%q,"name":"Plan.docx","size":14,"parentReference":{"driveId":%q}}},
+				{"resource":{"@odata.type":"#microsoft.graph.message","id":"x","name":"Salary","parentReference":{"driveId":%q}}}]}]}]}`, labItem, labDrive, labDrive)
+		case "/v1.0/drives/" + labDrive + "/items/" + labItem:
+			fmt.Fprint(w, `{"name":"Plan.docx","size":14,"file":{}}`)
+		case "/v1.0/drives/" + labDrive + "/items/" + labItem + "/content":
+			w.Header().Set("Location", "https://"+labStorage+"/download.aspx?tempauth=synthetic-capability")
+			w.WriteHeader(302)
+		case "/v1.0/me/mailFolders/inbox/messages":
+			fmt.Fprintf(w, `{"value":[{"id":%q,"subject":"Offer","bodyPreview":"synthetic mail"}]}`, labMail)
+		case "/v1.0/me/messages/" + labMail:
+			fmt.Fprint(w, `{"subject":"Offer","isDraft":true,"changeKey":"k1","body":{"contentType":"text","content":"synthetic mail"}}`)
 		default:
 			w.WriteHeader(404)
+		}
+		return
+	}
+	if r.Host == labStorage {
+		if r.Header.Get("Authorization") != "" || r.URL.Query().Get("tempauth") == "" {
+			e.t.Errorf("storage was sent %s %v", r.URL, r.Header)
+		}
+		if !e.slow {
+			fmt.Fprint(w, "synthetic file")
+			return
+		}
+		e.mu.Unlock()
+		defer e.mu.Lock()
+		close(e.streaming)
+		for r.Context().Err() == nil {
+			if _, err := w.Write(make([]byte, 64<<10)); err != nil {
+				return
+			}
+			w.(http.Flusher).Flush()
+			time.Sleep(20 * time.Millisecond)
 		}
 		return
 	}
@@ -250,7 +298,7 @@ func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().Unix()
 	uid, utid, _ := strings.Cut(labHome, ".")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"token_type": "Bearer", "scope": "openid profile offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Files.Read.All https://graph.microsoft.com/Sites.Read.All",
+		"token_type": "Bearer", "scope": "openid profile offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Files.Read.All https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Sites.Read.All",
 		"expires_in": e.lifetime, "ext_expires_in": e.lifetime, "access_token": e.bearer, "refresh_token": e.refresh, "client_info": b64(map[string]string{"uid": uid, "utid": utid}),
 		"id_token": b64(map[string]string{"alg": "none"}) + "." + b64(map[string]any{"aud": labClient, "iss": "https://login.microsoftonline.com/" + labTenant + "/v2.0", "iat": now, "nbf": now, "exp": now + 3600,
 			"tid": labTenant, "oid": labObject, "sub": "s", "preferred_username": "aino@example.test", "nonce": nonce}) + ".c2ln",
@@ -282,6 +330,23 @@ func labKeyPair(t *testing.T, names ...string) (certPEM, keyPEM []byte, public *
 	}
 	pkcs8, _ := x509.MarshalPKCS8PrivateKey(key)
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8}), &key.PublicKey
+}
+
+// labAddress gives the loopback interface one more address.
+func labAddress(t *testing.T, address string) {
+	t.Helper()
+	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(fd)
+	r, err := unix.NewIfreq("lo:1")
+	if err != nil || r.SetInet4Addr(net.ParseIP(address).To4()) != nil {
+		t.Fatal("address", err)
+	}
+	if err := unix.IoctlIfreq(fd, unix.SIOCSIFADDR, r); err != nil {
+		t.Fatal("the lab needs NET_ADMIN in its own network namespace:", err)
+	}
 }
 
 func labDir(t *testing.T, path string, uid, gid int, mode uint32) {
@@ -426,7 +491,8 @@ func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
 	labDir(t, "/run/oh-egress/alice", labCompanion, labAlice, 02750)
 	labDir(t, "/home/alice", labAlice, labAlice, 0700)
 
-	webCert, webKey, _ := labKeyPair(t, "login.microsoftonline.com", "graph.microsoft.com", "habitat.example.test")
+	labAddress(t, labStorageIP)
+	webCert, webKey, _ := labKeyPair(t, "login.microsoftonline.com", "graph.microsoft.com", labStorage, "habitat.example.test")
 	labFile(t, "/run/oh-lab/tls.pem", webCert, 0, 0644)
 	labFile(t, "/run/oh-lab/tls.key", webKey, labGateway, 0600)
 	labDir(t, "/etc/ssl/certs", 0, 0, 0755)
@@ -441,7 +507,7 @@ func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tcp, err := net.Listen("tcp", "127.0.0.1:443")
+	tcp, err := net.Listen("tcp", "0.0.0.0:443")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -608,6 +674,85 @@ func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
 	startCompanion()
 	refused("turned off, after a restart", "not_allowed")
 
+	// Opening files, mail and drafts arrive blocked, and allowing names
+	// allows none of them. Then the same three callers with them on, with
+	// some of them on, and with them off again, also after a restart.
+	others := map[string]string{
+		"search_files": `"search":"Plan"`, "recent_mail": "", "search_mail": `"search":"Offer"`, "create_draft": `"text":"Hello"`,
+	}
+	each := func(when, want string, tools ...string) {
+		t.Helper()
+		before, seen := e.dials.Load(), len(e.seen())
+		for _, tool := range tools {
+			args := strings.TrimSuffix(fmt.Sprintf(`{"connection":%q,%s`, id, others[tool]), ",") + "}"
+			body := strings.Replace(args, "{", fmt.Sprintf(`{"operation":%q,`, tool), 1)
+			if tool == "create_draft" {
+				body = strings.Replace(body, `"text":"Hello"`, `"draft":{"text":"Hello"}`, 1)
+			}
+			for who, got := range map[string]string{"conversation": relay(labAlice, tool, args), "worker": worker(tool, args), "direct client": raw(labAlice, body)} {
+				if !strings.Contains(got, want) || strings.Contains(got, "synthetic mail") || strings.Contains(got, "Plan.docx") {
+					t.Errorf("%s, %s, %s: %s", when, tool, who, got)
+				}
+			}
+		}
+		if e.dials.Load() != before || len(e.seen()) != seen {
+			t.Errorf("%s: a refused call reached the network", when)
+		}
+	}
+	b.allow(`"files_read"`)
+	each("only names allowed", "not_allowed", "search_files", "recent_mail", "search_mail", "create_draft")
+	b.allow(`"files_read","files_content","mail_read"`)
+	each("reading allowed, drafts not", "not_allowed", "create_draft")
+	found := relay(labAlice, "search_files", fmt.Sprintf(`{"connection":%q,"search":"Plan"}`, id))
+	if strings.Contains(found, "Salary") || strings.Contains(found, labItem) {
+		t.Fatal("the search passed on more than files:", found)
+	}
+	file := field(found, "files", "reference")
+	fetch := func(uid int, to string) string {
+		return relay(uid, "fetch_file", fmt.Sprintf(`{"connection":%q,"file":%q,"save_to":%q}`, id, file, to))
+	}
+	saved := fetch(labAlice, "/home/alice/Plan.docx")
+	var st syscall.Stat_t
+	if content, err := os.ReadFile("/home/alice/Plan.docx"); err != nil || string(content) != "synthetic file" || syscall.Lstat("/home/alice/Plan.docx", &st) != nil || st.Uid != labAlice || st.Mode&0777 != 0600 {
+		t.Fatalf("fetched file: %q %v %+v: %s", content, err, st, saved)
+	}
+	if strings.Contains(saved, "tempauth") || strings.Contains(saved, "sharepoint") {
+		t.Fatal("the download's address reached the agent:", saved)
+	}
+	message := field(relay(labAlice, "recent_mail", fmt.Sprintf(`{"connection":%q}`, id)), "messages", "reference")
+	if got := relay(labAlice, "read_mail", fmt.Sprintf(`{"connection":%q,"message":%q}`, id, message)); !strings.Contains(got, "synthetic mail") || strings.Contains(got, labMail) {
+		t.Fatal("read mail:", got)
+	}
+	b.allow(`"files_read","files_content","mail_read","mail_drafts"`)
+	if got := relay(labAlice, "create_draft", fmt.Sprintf(`{"connection":%q,"subject":"Offer","text":"Hello","to":["b@example.test"]}`, id)); !strings.Contains(got, `"draft"`) || strings.Contains(got, labMail) {
+		t.Fatal("draft:", got)
+	}
+
+	// A download that is under way when opening files is turned off.
+	file = field(relay(labAlice, "search_files", fmt.Sprintf(`{"connection":%q,"search":"Plan"}`, id)), "files", "reference")
+	streaming := make(chan struct{})
+	e.set(func() { e.slow, e.streaming = true, streaming })
+	stopped := make(chan string, 1)
+	go func() { stopped <- fetch(labAlice, "/home/alice/half") }()
+	<-streaming
+	b.allow(`"files_read","mail_read"`)
+	if got := <-stopped; !strings.Contains(got, "unavailable") {
+		t.Error("a cut download:", got)
+	}
+	if _, err := os.Lstat("/home/alice/half"); !os.IsNotExist(err) {
+		t.Error("half a file was left behind")
+	}
+	e.set(func() { e.slow = false })
+	each("files off, mail on", "not_allowed", "search_files")
+	b.allow("")
+	each("all off", "not_allowed", "search_files", "recent_mail", "search_mail", "create_draft")
+	stop(syscall.SIGTERM)
+	startCompanion()
+	each("all off, after a restart", "not_allowed", "search_files", "recent_mail", "search_mail", "create_draft")
+	if err := os.Remove("/home/alice/Plan.docx"); err != nil {
+		t.Fatal(err)
+	}
+
 	// Another person, and what the person's own programs can reach.
 	b.allow(`"files_read"`)
 	list = walk()
@@ -709,7 +854,7 @@ func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
 		t.Fatal("a credential or provider identity in the logs:\n" + s)
 	}
 	for _, r := range e.seen() {
-		if !strings.HasPrefix(r, "GET graph.microsoft.com/v1.0/") && r != "POST login.microsoftonline.com/"+labTenant+"/oauth2/v2.0/token" {
+		if !strings.HasPrefix(r, "GET graph.microsoft.com/v1.0/") && r != "GET "+labStorage+"/download.aspx" && r != "POST graph.microsoft.com/v1.0/search/query" && r != "POST graph.microsoft.com/v1.0/me/messages" && r != "POST login.microsoftonline.com/"+labTenant+"/oauth2/v2.0/token" {
 			t.Errorf("unexpected request %s", r)
 		}
 	}

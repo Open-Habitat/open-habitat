@@ -3,7 +3,8 @@
 # disposable networkless container: the product binary as the person's secrets
 # companion, the relay as the person, another person and the gateway, with the
 # pinned MSAL against a synthetic Entra and Graph on loopback. No tenant,
-# account or network is involved. Needs npm's cache or registry for the locked
+# account or network is involved: NET_ADMIN only gives the container's own
+# loopback the public address the companion insists on for file storage. Needs npm's cache or registry for the locked
 # modules, or OH_TEST_MICROSOFT_RUNTIME naming a directory that already has
 # the integrations profile's node_modules.
 set -euo pipefail
@@ -38,8 +39,8 @@ WRAPPER
 chmod -R a+rX "$scratch"
 chmod 755 "$lab/microsoft-protected"
 timeout 60 "$lab/node" "$lab/microsoft-protected.test.mjs"
-timeout 600 podman run --rm --network none \
-  --add-host login.microsoftonline.com:127.0.0.1 --add-host graph.microsoft.com:127.0.0.1 \
+timeout 600 podman run --rm --network none --cap-add NET_ADMIN --tmpfs /home \
+  --add-host login.microsoftonline.com:127.0.0.1 --add-host graph.microsoft.com:127.0.0.1 --add-host contoso.sharepoint.com:13.107.136.10 \
   -v "$lab:/opt/lab:ro" docker.io/library/ubuntu:24.04 /bin/sh -ec '
     printf "alice:x:21001:21001::/home/alice:/bin/sh\nbob:x:21002:21002::/nonexistent:/bin/sh\nalice-secrets:x:21101:21101::/nonexistent:/usr/sbin/nologin\nopen-habitat-gateway:x:21900:21900::/nonexistent:/usr/sbin/nologin\n" >> /etc/passwd
     printf "alice:x:21001:\nbob:x:21002:\nalice-secrets:x:21101:\nopen-habitat-gateway:x:21900:\n" >> /etc/group
