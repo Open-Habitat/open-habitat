@@ -368,10 +368,11 @@
       "type": "array",
       "uniqueItems": true,
       "minItems": 1,
-      "maxItems": 8,
+      "maxItems": 9,
       "items": {
         "enum": [
           "microsoft_not_allowed",
+          "microsoft_not_granted",
           "microsoft_sign_in_required",
           "microsoft_write_unknown",
           "microsoft_read_failed",

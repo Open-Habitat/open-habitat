@@ -137,10 +137,11 @@ type server struct {
 	name  string
 	tools []map[string]any
 	call  func(json.RawMessage) map[string]any
+	line  int // the longest request line, when it is not maxLine
 }
 
 func serve(s server, stdin io.Reader, stdout io.Writer) {
-	r := bufio.NewReaderSize(stdin, maxLine)
+	r := bufio.NewReaderSize(stdin, max(s.line, maxLine))
 	enc := json.NewEncoder(stdout)
 	for {
 		line, err := r.ReadSlice('\n')
@@ -248,7 +249,7 @@ func call(app string, params json.RawMessage) map[string]any {
 	default:
 		return toolResult(true, map[string]string{"error": "invalid_arguments"})
 	}
-	status, body, err := post("messaging.sock", usePath, req, 10*time.Second)
+	status, body, err := post("messaging.sock", usePath, req, 10*time.Second, maxReply)
 	switch {
 	case err != nil && p.Name == "send_message":
 		if errors.Is(err, errNotSent) {
@@ -299,28 +300,42 @@ func call(app string, params json.RawMessage) map[string]any {
 
 var errNotSent = errors.New("request not sent")
 
-// post sends one request to the named use socket beside the person's others.
-// errNotSent means no byte left this process.
-func post(socket, path string, req any, timeout time.Duration) (int, []byte, error) {
+// post sends one request to the named use socket beside the person's others
+// and reads its bounded answer. errNotSent means no byte left this process.
+func post(socket, path string, req any, timeout time.Duration, limit int64) (int, []byte, error) {
+	resp, closeConn, err := begin(socket, path, req, timeout)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer closeConn()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil || int64(len(b)) > limit {
+		return 0, nil, errUnavailable
+	}
+	return resp.StatusCode, b, nil
+}
+
+// begin sends one request and returns its answer unread. The caller closes.
+func begin(socket, path string, req any, timeout time.Duration) (*http.Response, func(), error) {
 	ep, err := Resolve()
 	if err != nil {
-		return 0, nil, errNotSent
+		return nil, nil, errNotSent
 	}
 	ep.Socket = filepath.Join(filepath.Dir(ep.Socket), socket)
 	var st unix.Stat_t
 	if unix.Lstat(ep.Socket, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFSOCK || int(st.Uid) != ep.CompanionUID {
-		return 0, nil, errNotSent
+		return nil, nil, errNotSent
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", ep.Socket)
 	if err != nil {
-		return 0, nil, errNotSent
+		return nil, nil, errNotSent
 	}
-	defer conn.Close()
 	if peer(conn.(*net.UnixConn)) != ep.CompanionUID {
 		// Speak only to the companion itself, never a replacement.
-		return 0, nil, errNotSent
+		conn.Close()
+		return nil, nil, errNotSent
 	}
 	deadline, _ := ctx.Deadline()
 	_ = conn.SetDeadline(deadline)
@@ -329,18 +344,15 @@ func post(socket, path string, req any, timeout time.Duration) (int, []byte, err
 	r.Header.Set("Content-Type", "application/json")
 	r.Close = true
 	if err := r.Write(conn); err != nil {
-		return 0, nil, err
+		conn.Close()
+		return nil, nil, err
 	}
 	resp, err := http.ReadResponse(bufio.NewReader(conn), r)
 	if err != nil {
-		return 0, nil, err
+		conn.Close()
+		return nil, nil, err
 	}
-	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, maxReply+1))
-	if err != nil || len(b) > maxReply {
-		return 0, nil, errUnavailable
-	}
-	return resp.StatusCode, b, nil
+	return resp, func() { resp.Body.Close(); conn.Close() }, nil
 }
 
 func peer(c *net.UnixConn) int {

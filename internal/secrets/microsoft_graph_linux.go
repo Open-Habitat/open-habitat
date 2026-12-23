@@ -3,12 +3,14 @@
 package secrets
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"regexp"
 	"slices"
@@ -23,14 +25,23 @@ const (
 	microsoftGraphHost      = "graph.microsoft.com"
 	microsoftGraphPageSize  = 100
 	microsoftGraphBodyLimit = 256 << 10
+	microsoftMailBodyLimit  = 4 << 20
 )
 
 var (
 	errMicrosoftReadRefused = errors.New("Microsoft operation not allowed")
 	errMicrosoftGraph       = errors.New("Microsoft Graph request failed")
+	errMicrosoftNotGranted  = errors.New("not_granted")
+	errMicrosoftOutcome     = errors.New("outcome_unknown")
+	errMicrosoftNoMailbox   = errors.New("no_mailbox")
+	errMicrosoftTooLarge    = errors.New("too_large")
+	errMicrosoftNotAFile    = errors.New("not_a_file")
+	errMicrosoftChanged     = errors.New("changed")
+	errMicrosoftNotOurs     = errors.New("not_agents_draft")
 	microsoftGUID           = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 	microsoftDriveID        = regexp.MustCompile(`^[a-zA-Z0-9!_-]{1,256}$`)
 	microsoftSiteID         = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252},[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12},[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+	microsoftMailID         = regexp.MustCompile(`^[A-Za-z0-9_=-]+$`)
 	microsoftBearer         = regexp.MustCompile(`^[A-Za-z0-9._~+/-]+=*$`)
 )
 
@@ -54,30 +65,129 @@ type microsoftToken struct {
 	bearer   string
 }
 
-// microsoftOperation is one row of the closed table of effects (ADR 0049):
-// the personal switch and the Graph permissions it needs, the only target it
-// takes, and the whole request. Nothing else the companion can send exists.
-type microsoftOperation struct {
-	need   string // personal switch; empty only for the sign-in's own /me
-	scopes []string
-	target *regexp.Regexp // nil: no target
-	path   string         // %s is the target
-	search bool           // takes the one free-text search value
-	query  url.Values
+// microsoftKind is what a reference stands for. A row of the table names the
+// kind it takes, so a reference works only where its thing makes sense.
+type microsoftKind int
+
+const (
+	microsoftNoTarget microsoftKind = iota
+	microsoftSite
+	microsoftLibrary
+	microsoftFile       // library and item
+	microsoftMessage    // a message; version is what its reader saw
+	microsoftAttachment // message and attachment, a file's own bytes only
+)
+
+// microsoftTarget is a provider identifier, or the two that name one thing.
+type microsoftTarget struct {
+	kind       microsoftKind
+	id, within string
+	version    string
 }
 
-var microsoftPage = strconv.Itoa(microsoftGraphPageSize)
+func (t microsoftTarget) valid() bool {
+	switch t.kind {
+	case microsoftNoTarget:
+		return t == microsoftTarget{}
+	case microsoftSite:
+		return microsoftSiteID.MatchString(t.id) && t.within == ""
+	case microsoftLibrary:
+		return microsoftDriveID.MatchString(t.id) && t.within == ""
+	case microsoftFile:
+		return microsoftDriveID.MatchString(t.within) && microsoftDriveID.MatchString(t.id)
+	case microsoftMessage:
+		return validMicrosoftMailID(t.id) && t.within == ""
+	case microsoftAttachment:
+		return validMicrosoftMailID(t.within) && validMicrosoftMailID(t.id)
+	}
+	return false
+}
+
+func validMicrosoftMailID(s string) bool { return len(s) <= 512 && microsoftMailID.MatchString(s) }
+
+// microsoftOperation is one row of the closed table of effects (ADR 0049):
+// the personal switch and the Graph permissions it needs, the only kind of
+// target it takes, and the whole request. Nothing else the companion can
+// send exists. There is no row that sends, moves, shares or deletes.
+type microsoftOperation struct {
+	need string // personal switch; empty only for the sign-in's own /me
+	// scopes are alternatives: every permission of one of them is needed.
+	scopes  [][]string
+	target  microsoftKind
+	method  string // GET when empty
+	path    string // {id} and {within} are the target's
+	query   url.Values
+	search  bool   // takes the one free-text value, as a query parameter
+	quoted  bool   // that value is a mail search phrase
+	body    bool   // takes a body this file constructed
+	prefer  string // fixed Prefer header
+	success int    // 200 when 0
+}
 
 var (
-	microsoftReadMe = &microsoftOperation{scopes: []string{"User.Read"}, path: "/v1.0/me",
-		query: url.Values{"$select": {"id,mail,userPrincipalName"}}}
-	microsoftFindSites = &microsoftOperation{need: MicrosoftFilesRead, scopes: []string{"User.Read", "Sites.Read.All"}, search: true, path: "/v1.0/sites",
-		query: url.Values{"$select": {"id,displayName,name"}, "$top": {microsoftPage}}}
-	microsoftListLibraries = &microsoftOperation{need: MicrosoftFilesRead, scopes: []string{"User.Read", "Files.Read.All", "Sites.Read.All"}, target: microsoftSiteID, path: "/v1.0/sites/%s/drives",
-		query: url.Values{"$select": {"id,name,driveType"}, "$top": {microsoftPage}}}
-	microsoftListLibrary = &microsoftOperation{need: MicrosoftFilesRead, scopes: []string{"User.Read", "Files.Read.All"}, target: microsoftDriveID, path: "/v1.0/drives/%s/root/children",
-		query: url.Values{"$select": {"name,file,folder,remoteItem"}, "$top": {microsoftPage}}}
+	microsoftPage     = strconv.Itoa(microsoftGraphPageSize)
+	microsoftMailPage = strconv.Itoa(microsoftMailPageSize)
 )
+
+const (
+	microsoftMailPageSize = 25
+	// Identifiers that survive a message being moved, and text instead of
+	// HTML, whose links and images could be a sender's.
+	microsoftMailPrefer = `IdType="ImmutableId", outlook.body-content-type="text"`
+	// microsoftDraftMark is a property of our own on every draft made here.
+	// Only a draft that carries it can be changed: what the person wrote is
+	// not the agent's to edit. It lives with the draft at Microsoft, so
+	// nothing here has to remember which ones they were.
+	microsoftDraftMark = "String {7d1f5a3e-0c84-4b1c-9f52-6a3b1e0d9c47} Name OpenHabitatDraft"
+	microsoftMailRow   = "id,subject,from,receivedDateTime,isDraft,hasAttachments,bodyPreview"
+)
+
+var microsoftMailRead = [][]string{{"User.Read", "Mail.Read"}, {"User.Read", "Mail.ReadWrite"}}
+
+var (
+	microsoftReadMe = &microsoftOperation{scopes: [][]string{{"User.Read"}}, path: "/v1.0/me",
+		query: url.Values{"$select": {"id,mail,userPrincipalName"}}}
+
+	microsoftFindSites = &microsoftOperation{need: MicrosoftFilesRead, scopes: [][]string{{"User.Read", "Sites.Read.All"}}, search: true, path: "/v1.0/sites",
+		query: url.Values{"$select": {"id,displayName,name"}, "$top": {microsoftPage}}}
+	microsoftListLibraries = &microsoftOperation{need: MicrosoftFilesRead, scopes: [][]string{{"User.Read", "Files.Read.All", "Sites.Read.All"}}, target: microsoftSite, path: "/v1.0/sites/{id}/drives",
+		query: url.Values{"$select": {"id,name,driveType"}, "$top": {microsoftPage}}}
+	microsoftListLibrary = &microsoftOperation{need: MicrosoftFilesRead, scopes: [][]string{{"User.Read", "Files.Read.All"}}, target: microsoftLibrary, path: "/v1.0/drives/{id}/root/children",
+		query: url.Values{"$select": {"id,name,file,folder,remoteItem"}, "$top": {microsoftPage}}}
+
+	// Search looks inside files, so it belongs to opening them, not to names.
+	microsoftSearchFiles = &microsoftOperation{need: MicrosoftFilesContent, scopes: [][]string{{"User.Read", "Files.Read.All", "Sites.Read.All"}}, method: http.MethodPost, path: "/v1.0/search/query", body: true}
+	microsoftFileFacts   = &microsoftOperation{need: MicrosoftFilesContent, scopes: [][]string{{"User.Read", "Files.Read.All"}}, target: microsoftFile, path: "/v1.0/drives/{within}/items/{id}",
+		query: url.Values{"$select": {"name,size,file,remoteItem"}}}
+	microsoftFileContent = &microsoftOperation{need: MicrosoftFilesContent, scopes: [][]string{{"User.Read", "Files.Read.All"}}, target: microsoftFile, path: "/v1.0/drives/{within}/items/{id}/content", success: http.StatusFound}
+
+	microsoftRecentMail = &microsoftOperation{need: MicrosoftMailRead, scopes: microsoftMailRead, path: "/v1.0/me/mailFolders/inbox/messages", prefer: microsoftMailPrefer,
+		query: url.Values{"$select": {microsoftMailRow}, "$top": {microsoftMailPage}, "$orderby": {"receivedDateTime desc"}}}
+	microsoftSearchMail = &microsoftOperation{need: MicrosoftMailRead, scopes: microsoftMailRead, path: "/v1.0/me/messages", search: true, quoted: true, prefer: microsoftMailPrefer,
+		query: url.Values{"$select": {microsoftMailRow}, "$top": {microsoftMailPage}}}
+	microsoftReadMail = &microsoftOperation{need: MicrosoftMailRead, scopes: microsoftMailRead, target: microsoftMessage, path: "/v1.0/me/messages/{id}", prefer: microsoftMailPrefer,
+		query: url.Values{"$select": {"subject,from,toRecipients,ccRecipients,receivedDateTime,isDraft,hasAttachments,body,changeKey"}}}
+	microsoftListAttachments = &microsoftOperation{need: MicrosoftMailRead, scopes: microsoftMailRead, target: microsoftMessage, path: "/v1.0/me/messages/{id}/attachments", prefer: microsoftMailPrefer,
+		query: url.Values{"$select": {"id,name,contentType,size"}, "$top": {microsoftMailPage}}}
+	microsoftAttachmentContent = &microsoftOperation{need: MicrosoftMailRead, scopes: microsoftMailRead, target: microsoftAttachment, path: "/v1.0/me/messages/{within}/attachments/{id}/$value", prefer: microsoftMailPrefer}
+
+	microsoftDraftScopes = [][]string{{"User.Read", "Mail.ReadWrite"}}
+	microsoftCreateDraft = &microsoftOperation{need: MicrosoftMailDrafts, scopes: microsoftDraftScopes, method: http.MethodPost, path: "/v1.0/me/messages", body: true, prefer: microsoftMailPrefer, success: http.StatusCreated}
+	microsoftDraftFacts  = &microsoftOperation{need: MicrosoftMailDrafts, scopes: microsoftDraftScopes, target: microsoftMessage, path: "/v1.0/me/messages/{id}", prefer: microsoftMailPrefer,
+		query: url.Values{"$select": {"isDraft,changeKey"}, "$expand": {"singleValueExtendedProperties($filter=id eq '" + microsoftDraftMark + "')"}}}
+	microsoftEditDraft = &microsoftOperation{need: MicrosoftMailDrafts, scopes: microsoftDraftScopes, target: microsoftMessage, method: http.MethodPatch, path: "/v1.0/me/messages/{id}", body: true, prefer: microsoftMailPrefer}
+)
+
+func (op *microsoftOperation) covered(scopes []string) bool {
+	return slices.ContainsFunc(op.scopes, func(all []string) bool {
+		return !slices.ContainsFunc(all, func(scope string) bool { return !slices.Contains(scopes, scope) })
+	})
+}
+
+// writes is whether a lost answer leaves the outcome unknown.
+func (op *microsoftOperation) writes() bool {
+	return op == microsoftCreateDraft || op == microsoftEditDraft
+}
 
 // microsoftAuthority is resolved from companion-owned state and the
 // gateway's current application lookup, under the connection's serialization
@@ -97,6 +207,9 @@ func (a microsoftAuthority) permits(op *microsoftOperation) bool {
 type microsoftLibraryEntry struct {
 	Name string `json:"name"`
 	Kind string `json:"kind"`
+	// Reference opens a file, if the person allows opening files.
+	Reference string `json:"reference,omitempty"`
+	target    microsoftTarget
 }
 
 type microsoftLibraryPage struct {
@@ -107,7 +220,10 @@ type microsoftLibraryPage struct {
 
 // microsoftPlace is a site or library with its provider identifier, which
 // stays in the companion: the use plane exchanges it for an opaque handle.
-type microsoftPlace struct{ id, name string }
+type microsoftPlace struct {
+	target microsoftTarget
+	name   string
+}
 
 type microsoftPlaces struct {
 	places        []microsoftPlace
@@ -117,7 +233,10 @@ type microsoftPlaces struct {
 // microsoftGraph has no general-purpose request surface. The companion's
 // Graph methods construct the whole effect; even provider-issued redirects
 // and next links are not additional destinations.
-type microsoftGraph struct{ transport *http.Transport }
+type microsoftGraph struct {
+	transport *http.Transport
+	storage   *http.Transport // where a file's one redirect leads
+}
 
 func newMicrosoftGraph() microsoftGraph {
 	// Use a fresh HTTP/1 connection so transport-level replay on a reused
@@ -133,52 +252,131 @@ func newMicrosoftGraph() microsoftGraph {
 	}}
 }
 
-// get dispatches op once and decodes the bounded answer into wire.
-func (g microsoftGraph) get(ctx context.Context, a microsoftAuthority, token microsoftToken, op *microsoftOperation, target, search string, wire any) error {
+// request checks everything about one dispatch and constructs it. Nothing
+// reaches the network from here.
+func (g microsoftGraph) request(ctx context.Context, a microsoftAuthority, token microsoftToken, op *microsoftOperation, target microsoftTarget, search string, body any) (*http.Request, error) {
 	if ctx.Err() != nil || !a.permits(op) || token.identity != a.pin || token.audience != "https://"+microsoftGraphHost ||
-		(op.target == nil) != (target == "") || op.target != nil && !op.target.MatchString(target) || op.search != (search != "") ||
+		target.kind != op.target || !target.valid() || op.search != (search != "") || op.quoted && strings.ContainsAny(search, `"\`) || op.body != (body != nil) ||
 		!token.expires.After(time.Now()) || len(token.bearer) > 32<<10 || !microsoftBearer.MatchString(token.bearer) {
-		return errMicrosoftReadRefused
+		return nil, errMicrosoftReadRefused
 	}
-	for _, scope := range op.scopes {
-		if !slices.Contains(token.scopes, scope) {
-			return errMicrosoftReadRefused
-		}
+	if !op.covered(token.scopes) {
+		return nil, errMicrosoftNotGranted
 	}
 	if g.transport == nil {
-		return errMicrosoftGraph
+		return nil, errMicrosoftGraph
 	}
 	q := url.Values{}
 	for k, v := range op.query {
 		q[k] = v
 	}
-	if op.search {
+	switch {
+	case op.quoted:
+		q.Set("$search", `"`+search+`"`)
+	case op.search:
 		q.Set("search", search)
 	}
-	destination := url.URL{Scheme: "https", Host: microsoftGraphHost, Path: strings.Replace(op.path, "%s", target, 1), RawQuery: q.Encode()}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, destination.String(), nil)
+	var payload io.Reader
+	if op.body {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return nil, errMicrosoftReadRefused
+		}
+		payload = bytes.NewReader(b)
+	}
+	method := op.method
+	if method == "" {
+		method = http.MethodGet
+	}
+	path := strings.NewReplacer("{id}", target.id, "{within}", target.within).Replace(op.path)
+	destination := url.URL{Scheme: "https", Host: microsoftGraphHost, Path: path, RawQuery: q.Encode()}
+	req, err := http.NewRequestWithContext(ctx, method, destination.String(), payload)
 	if err != nil {
-		return errMicrosoftGraph
+		return nil, errMicrosoftGraph
 	}
 	req.Header.Set("Authorization", "Bearer "+token.bearer)
 	req.Header.Set("Accept", "application/json")
-	// RoundTrip, not Client.Do: a redirect is a provider failure, never an
-	// invitation to build a second request or send the authorization again.
+	if op.body {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if op.prefer != "" {
+		req.Header.Set("Prefer", op.prefer)
+	}
+	return req, nil
+}
+
+// send dispatches a constructed request once. RoundTrip, not Client.Do: a
+// redirect is a provider failure, never an invitation to build a second
+// request or send the authorization again. The one operation whose answer is
+// a redirect says so in its row, and transfer decides about its destination.
+func (g microsoftGraph) send(req *http.Request, op *microsoftOperation) (*http.Response, error) {
+	sent := false
+	if op.writes() {
+		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{WroteHeaders: func() { sent = true }}))
+	}
+	lost := func() error {
+		if sent {
+			return errMicrosoftOutcome
+		}
+		return errMicrosoftGraph
+	}
 	res, err := g.transport.RoundTrip(req)
 	if err != nil {
-		return errMicrosoftGraph
+		return nil, lost()
+	}
+	want := op.success
+	if want == 0 {
+		want = http.StatusOK
+	}
+	if res.StatusCode == want {
+		return res, nil
 	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return errMicrosoftGraph // never return provider error bodies or headers
+	if op.writes() && (res.StatusCode < 400 || res.StatusCode >= 500) {
+		return nil, errMicrosoftOutcome
 	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, microsoftGraphBodyLimit+1))
-	if err != nil || len(body) > microsoftGraphBodyLimit || json.Unmarshal(body, wire) != nil {
-		return errMicrosoftGraph
+	// Only a closed set of codes leaves here, never a provider's own text.
+	if op.need == MicrosoftMailRead || op.need == MicrosoftMailDrafts {
+		var wire struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		body, err := io.ReadAll(io.LimitReader(res.Body, 16<<10))
+		if err == nil && json.Unmarshal(body, &wire) == nil && slices.Contains([]string{"MailboxNotEnabledForRESTAPI", "MailboxNotSupportedForRESTAPI", "MailboxNotFound", "ErrorNonExistentMailbox"}, wire.Error.Code) {
+			return nil, errMicrosoftNoMailbox
+		}
 	}
-	return nil
+	return nil, errMicrosoftGraph
+}
+
+// do dispatches op once and decodes the bounded answer into wire.
+func (g microsoftGraph) do(ctx context.Context, a microsoftAuthority, token microsoftToken, op *microsoftOperation, target microsoftTarget, search string, body, wire any) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := g.request(ctx, a, token, op, target, search, body)
+	if err != nil {
+		return err
+	}
+	res, err := g.send(req, op)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	limit := int64(microsoftGraphBodyLimit)
+	if op == microsoftReadMail {
+		limit = microsoftMailBodyLimit
+	}
+	b, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	switch {
+	case err == nil && int64(len(b)) <= limit && json.Unmarshal(b, wire) == nil:
+		return nil
+	case op.writes():
+		return errMicrosoftOutcome // it happened; what came of it is unread
+	case int64(len(b)) > limit && op == microsoftReadMail:
+		return errMicrosoftTooLarge
+	}
+	return errMicrosoftGraph
 }
 
 // me is the sign-in's verification of the account the token belongs to. The
@@ -189,7 +387,7 @@ func (g microsoftGraph) me(ctx context.Context, a microsoftAuthority, token micr
 		Mail string `json:"mail"`
 		UPN  string `json:"userPrincipalName"`
 	}
-	if err := g.get(ctx, a, token, microsoftReadMe, "", "", &wire); err != nil {
+	if err := g.do(ctx, a, token, microsoftReadMe, microsoftTarget{}, "", nil, &wire); err != nil {
 		return "", err
 	}
 	if strings.ToLower(wire.ID) != a.pin.LocalObject {
@@ -208,7 +406,7 @@ func (g microsoftGraph) findSites(ctx context.Context, a microsoftAuthority, tok
 		Value *[]struct{ ID, DisplayName, Name string } `json:"value"`
 		Next  string                                    `json:"@odata.nextLink"`
 	}
-	if err := g.get(ctx, a, token, microsoftFindSites, "", search, &wire); err != nil {
+	if err := g.do(ctx, a, token, microsoftFindSites, microsoftTarget{}, search, nil, &wire); err != nil {
 		return microsoftPlaces{}, err
 	}
 	if wire.Value == nil || len(*wire.Value) > microsoftGraphPageSize {
@@ -220,17 +418,17 @@ func (g microsoftGraph) findSites(ctx context.Context, a microsoftAuthority, tok
 		if name == "" {
 			name = site.Name
 		}
-		out.add(microsoftSiteID, site.ID, name)
+		out.add(microsoftTarget{kind: microsoftSite, id: site.ID}, name)
 	}
 	return out, nil
 }
 
-func (g microsoftGraph) listLibraries(ctx context.Context, a microsoftAuthority, token microsoftToken, site string) (microsoftPlaces, error) {
+func (g microsoftGraph) listLibraries(ctx context.Context, a microsoftAuthority, token microsoftToken, site microsoftTarget) (microsoftPlaces, error) {
 	var wire struct {
 		Value *[]struct{ ID, Name, DriveType string } `json:"value"`
 		Next  string                                  `json:"@odata.nextLink"`
 	}
-	if err := g.get(ctx, a, token, microsoftListLibraries, site, "", &wire); err != nil {
+	if err := g.do(ctx, a, token, microsoftListLibraries, site, "", nil, &wire); err != nil {
 		return microsoftPlaces{}, err
 	}
 	if wire.Value == nil || len(*wire.Value) > microsoftGraphPageSize {
@@ -242,22 +440,23 @@ func (g microsoftGraph) listLibraries(ctx context.Context, a microsoftAuthority,
 			out.omitted = true
 			continue
 		}
-		out.add(microsoftDriveID, drive.ID, drive.Name)
+		out.add(microsoftTarget{kind: microsoftLibrary, id: drive.ID}, drive.Name)
 	}
 	return out, nil
 }
 
-func (p *microsoftPlaces) add(id *regexp.Regexp, value, name string) {
-	if !id.MatchString(value) || len(name) > 1024 || !microsoftText(name) {
+func (p *microsoftPlaces) add(target microsoftTarget, name string) {
+	if !target.valid() || len(name) > 1024 || !microsoftText(name) {
 		p.omitted = true
 		return
 	}
-	p.places = append(p.places, microsoftPlace{id: value, name: name})
+	p.places = append(p.places, microsoftPlace{target: target, name: name})
 }
 
-func (g microsoftGraph) listLibraryRoot(ctx context.Context, a microsoftAuthority, token microsoftToken, drive string) (microsoftLibraryPage, error) {
+func (g microsoftGraph) listLibraryRoot(ctx context.Context, a microsoftAuthority, token microsoftToken, drive microsoftTarget) (microsoftLibraryPage, error) {
 	var wire struct {
 		Value *[]struct {
+			ID     string          `json:"id"`
 			Name   string          `json:"name"`
 			File   json.RawMessage `json:"file"`
 			Folder json.RawMessage `json:"folder"`
@@ -265,7 +464,7 @@ func (g microsoftGraph) listLibraryRoot(ctx context.Context, a microsoftAuthorit
 		} `json:"value"`
 		Next string `json:"@odata.nextLink"`
 	}
-	if err := g.get(ctx, a, token, microsoftListLibrary, drive, "", &wire); err != nil {
+	if err := g.do(ctx, a, token, microsoftListLibrary, drive, "", nil, &wire); err != nil {
 		return microsoftLibraryPage{}, err
 	}
 	if wire.Value == nil || len(*wire.Value) > microsoftGraphPageSize {
@@ -278,11 +477,14 @@ func (g microsoftGraph) listLibraryRoot(ctx context.Context, a microsoftAuthorit
 			out.Omitted = true // a shortcut may refer to another library or account
 			continue
 		}
-		kind := "file"
-		if folder {
-			kind = "folder"
+		row := microsoftLibraryEntry{Name: entry.Name, Kind: "folder"}
+		if file {
+			row.Kind = "file"
+			if t := (microsoftTarget{kind: microsoftFile, within: drive.id, id: entry.ID}); t.valid() {
+				row.target = t
+			}
 		}
-		out.Entries = append(out.Entries, microsoftLibraryEntry{Name: entry.Name, Kind: kind})
+		out.Entries = append(out.Entries, row)
 	}
 	return out, nil
 }

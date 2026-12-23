@@ -112,6 +112,9 @@ func (w *msWorld) start() {
 		case "/v1.0/drives/" + syntheticDrive + "/root/children":
 			fmt.Fprint(rw, `{"value":[{"name":"Plan.docx","file":{}}]}`)
 		default:
+			if hook != nil {
+				return // the test answered
+			}
 			w.t.Errorf("unexpected Graph request %s", r.URL)
 		}
 	})
@@ -201,7 +204,7 @@ func TestMicrosoftReadsOnlyWhileThePersonAllowsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := w.view()
-	if len(v.Allowed) != 0 || !slices.Equal(v.Granted, []string{MicrosoftFilesRead}) || v.Address != "aino@example.test" {
+	if len(v.Allowed) != 0 || !slices.Equal(v.Granted, []string{MicrosoftFilesRead, MicrosoftFilesContent}) || len(v.New) != 0 || v.Address != "aino@example.test" {
 		t.Fatalf("a new connection is not off: %+v", v)
 	}
 	before := w.dials.Load()

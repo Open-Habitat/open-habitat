@@ -8,7 +8,9 @@ const key = 'open-habitat/tool-outcome';
 const microsoft = new Set([
   'microsoft_write_unknown', 'microsoft_read_failed', 'microsoft_start_failed', 'microsoft_queue_full',
 ]);
-const microsoftProtected = new Set(['microsoft_not_allowed', 'microsoft_sign_in_required']);
+const microsoftProtected = new Set([
+  'microsoft_not_allowed', 'microsoft_not_granted', 'microsoft_sign_in_required', 'microsoft_write_unknown',
+]);
 const microsoftServer = /^ms[0-9]*-(mail|calendar|contacts|files|admin|teams)$/;
 
 function entryAt(path, server) {
@@ -71,7 +73,7 @@ export default function install(pi) {
     // typed evidence. Remove the script-facing structured result so the
     // existing codemode error still rejects rather than resolving as data.
     let changes = {};
-    if (microsoft.has(outcome)) changes = { content: event.content };
+    if (microsoft.has(outcome) && microsoftServer.test(event.details?.server)) changes = { content: event.content };
     else if (outcome) {
       // Messaging and protected Microsoft already returned a tool error as data. Keep that shape too.
       const { structuredContent: _, ...original } = event.structuredContent;

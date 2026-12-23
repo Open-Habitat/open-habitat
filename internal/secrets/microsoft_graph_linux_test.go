@@ -22,6 +22,13 @@ import (
 
 const syntheticDrive = "b!synthetic_drive-123"
 
+// refusedBeforeDispatch is either of the two reasons nothing was sent.
+func refusedBeforeDispatch(err error) bool {
+	return errors.Is(err, errMicrosoftReadRefused) || errors.Is(err, errMicrosoftNotGranted)
+}
+
+func library(id string) microsoftTarget { return microsoftTarget{kind: microsoftLibrary, id: id} }
+
 func syntheticMicrosoftRead() (microsoftAuthority, microsoftToken) {
 	pin := microsoftIdentity{
 		Tenant: "11111111-2222-4333-8444-555555555555", Client: "22222222-2222-4333-8444-555555555555",
@@ -64,7 +71,7 @@ func TestMicrosoftLibraryReadDispatchAndProjection(t *testing.T) {
 			t.Errorf("unexpected effect: %s %s %s (body %d)", r.Method, r.Host, r.URL, r.ContentLength)
 		}
 		q := r.URL.Query()
-		if len(q) != 2 || !reflect.DeepEqual(q["$select"], []string{"name,file,folder,remoteItem"}) || !reflect.DeepEqual(q["$top"], []string{"100"}) {
+		if len(q) != 2 || !reflect.DeepEqual(q["$select"], []string{"id,name,file,folder,remoteItem"}) || !reflect.DeepEqual(q["$top"], []string{"100"}) {
 			t.Errorf("unexpected query: %v", q)
 		}
 		if r.Header.Get("Authorization") != "Bearer synthetic-access" {
@@ -82,7 +89,7 @@ func TestMicrosoftLibraryReadDispatchAndProjection(t *testing.T) {
 		],"@odata.nextLink":"https://graph.microsoft.com/v1.0/next?capability=private"}`)
 	})
 	read, token := syntheticMicrosoftRead()
-	out, err := g.listLibraryRoot(t.Context(), read, token, syntheticDrive)
+	out, err := g.listLibraryRoot(t.Context(), read, token, library(syntheticDrive))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +135,7 @@ func TestMicrosoftLibraryReadRefusalsNeverDispatch(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			read, token := syntheticMicrosoftRead()
 			mutate(&read, &token)
-			if page, err := g.listLibraryRoot(t.Context(), read, token, syntheticDrive); !errors.Is(err, errMicrosoftReadRefused) || page.Entries != nil || page.More || page.Omitted {
+			if page, err := g.listLibraryRoot(t.Context(), read, token, library(syntheticDrive)); !refusedBeforeDispatch(err) || page.Entries != nil || page.More || page.Omitted {
 				t.Fatalf("not refused: %+v, %v", page, err)
 			}
 			if dials.Load() != 0 {
@@ -138,15 +145,15 @@ func TestMicrosoftLibraryReadRefusalsNeverDispatch(t *testing.T) {
 	}
 	for name, call := range map[string]func(microsoftAuthority, microsoftToken) error{
 		"raw drive reference": func(a microsoftAuthority, k microsoftToken) error {
-			_, err := g.listLibraryRoot(t.Context(), a, k, "b!a%2fb/../me")
+			_, err := g.listLibraryRoot(t.Context(), a, k, library("b!a%2fb/../me"))
 			return err
 		},
 		"no drive": func(a microsoftAuthority, k microsoftToken) error {
-			_, err := g.listLibraryRoot(t.Context(), a, k, "")
+			_, err := g.listLibraryRoot(t.Context(), a, k, library(""))
 			return err
 		},
 		"raw site reference": func(a microsoftAuthority, k microsoftToken) error {
-			_, err := g.listLibraries(t.Context(), a, k, "root/../../me")
+			_, err := g.listLibraries(t.Context(), a, k, microsoftTarget{kind: microsoftSite, id: "root/../../me"})
 			return err
 		},
 		"site search without Sites.Read.All": func(a microsoftAuthority, k microsoftToken) error {
@@ -162,7 +169,7 @@ func TestMicrosoftLibraryReadRefusalsNeverDispatch(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			read, token := syntheticMicrosoftRead()
-			if err := call(read, token); !errors.Is(err, errMicrosoftReadRefused) || dials.Load() != 0 {
+			if err := call(read, token); !refusedBeforeDispatch(err) || dials.Load() != 0 {
 				t.Fatalf("not refused before dialling: %v, %d dials", err, dials.Load())
 			}
 		})
@@ -171,7 +178,7 @@ func TestMicrosoftLibraryReadRefusalsNeverDispatch(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		read, token := syntheticMicrosoftRead()
-		if _, err := g.listLibraryRoot(ctx, read, token, syntheticDrive); !errors.Is(err, errMicrosoftReadRefused) || dials.Load() != 0 {
+		if _, err := g.listLibraryRoot(ctx, read, token, library(syntheticDrive)); !errors.Is(err, errMicrosoftReadRefused) || dials.Load() != 0 {
 			t.Fatalf("cancelled read: %v, %d dials", err, dials.Load())
 		}
 	})
@@ -201,7 +208,7 @@ func TestMicrosoftLibraryReadProviderFailures(t *testing.T) {
 				_, _ = io.WriteString(w, tc.body)
 			})
 			read, token := syntheticMicrosoftRead()
-			if page, err := g.listLibraryRoot(t.Context(), read, token, syntheticDrive); !errors.Is(err, errMicrosoftGraph) || page.Entries != nil || page.More {
+			if page, err := g.listLibraryRoot(t.Context(), read, token, library(syntheticDrive)); !errors.Is(err, errMicrosoftGraph) || page.Entries != nil || page.More {
 				t.Fatalf("provider failure escaped: %+v, %v", page, err)
 			}
 			if dispatched.Load() != 1 || dials.Load() != 1 {

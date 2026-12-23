@@ -75,7 +75,17 @@ type microsoftConnection struct {
 // read under the old choice is handed over after the change is acknowledged.
 type microsoftLease struct {
 	c      *microsoftConnection
+	op     *microsoftOperation
 	cancel context.CancelFunc
+}
+
+// refusal is what a call says that a change overtook. A write has happened
+// by then, and saying otherwise would hide a draft that exists.
+func (l *microsoftLease) refusal() error {
+	if l.op.writes() {
+		return errMicrosoftOutcome
+	}
+	return errMicrosoftNotAllowed
 }
 
 // valid is the last look before the answer is written. The lease is still
@@ -104,8 +114,7 @@ type microsoftFlow struct {
 // microsoftHandle is what the agent holds instead of a provider identifier.
 type microsoftHandle struct {
 	connection, generation string
-	op                     *microsoftOperation // the one operation it is a target of
-	target                 string
+	target                 microsoftTarget
 	expires                time.Time
 }
 
@@ -148,7 +157,7 @@ func newMicrosoftHost(ctx context.Context, state string, apps microsoftApps) (*M
 	if err != nil {
 		return nil, err
 	}
-	h := &MicrosoftHost{ctx: ctx, store: store, apps: apps, msal: runMicrosoftMSAL, graph: newMicrosoftGraph(),
+	h := &MicrosoftHost{ctx: ctx, store: store, apps: apps, msal: runMicrosoftMSAL, graph: microsoftGraph{transport: newMicrosoftGraph().transport, storage: newMicrosoftStorage()},
 		conns: map[string]*microsoftConnection{}, flows: map[string]microsoftFlow{}, handles: map[string]microsoftHandle{}, gone: map[string]uint64{}}
 	for _, r := range records {
 		c := newMicrosoftConnection(r)
@@ -279,7 +288,7 @@ func (h *MicrosoftHost) complete(ctx context.Context, session, flow, code string
 		return microsoftSignInError(MicrosoftSignInUnavailable)
 	}
 	rec := microsoftRecord{Version: 1, ID: microsoftConnectionID(f.tenant, result.Object), Tenant: f.tenant, Client: f.client, Home: result.Home, Object: result.Object,
-		Address: address, Scopes: result.Scopes, Allowed: []string{}, Generation: randomMicrosoftID(), SignedIn: time.Now().UTC(), Cache: result.Cache}
+		Address: address, Scopes: result.Scopes, Allowed: []string{}, Known: microsoftSwitchNames(), Generation: randomMicrosoftID(), SignedIn: time.Now().UTC(), Cache: result.Cache}
 
 	h.change.Lock()
 	defer h.change.Unlock()
@@ -304,7 +313,7 @@ func (h *MicrosoftHost) complete(ctx context.Context, session, flow, code string
 		// stored, so there is none to carry over.
 		before, open := old.shut()
 		if open && before.readable() && before.identity() == rec.identity() {
-			rec.Allowed = before.Allowed
+			rec.Allowed, rec.Known = before.Allowed, before.Known
 		}
 	}
 	h.dropHandles(rec.ID)
@@ -363,7 +372,7 @@ func (c *microsoftConnection) shut() (rec microsoftRecord, open bool) {
 // allow replaces the personal policy. generation is the one the person was
 // looking at; anything newer refuses the change.
 func (h *MicrosoftHost) allow(id, generation string, allowed []string) error {
-	if !validMicrosoftSwitches(allowed) {
+	if !validMicrosoftChoice(allowed) {
 		return ErrRefused
 	}
 	h.change.Lock()
@@ -386,7 +395,7 @@ func (h *MicrosoftHost) allow(id, generation string, allowed []string) error {
 	c.quiesce()
 	h.dropHandles(id)
 	next := c.rec // read after the wait: a refresh may have stored a new cache
-	next.Allowed, next.Generation = slices.Clone(allowed), randomMicrosoftID()
+	next.Allowed, next.Known, next.Generation = slices.Clone(allowed), microsoftSwitchNames(), randomMicrosoftID()
 	if h.store.write(next) != nil {
 		return errMicrosoftUnavailable // the gate stays closed
 	}
@@ -450,7 +459,14 @@ func (h *MicrosoftHost) admit(id string, op *microsoftOperation) (microsoftAdmis
 
 func (c *microsoftConnection) permittedLocked(op *microsoftOperation) error {
 	switch {
-	case c.closed || c.blocked || !c.rec.readable() || !slices.Contains(c.rec.Allowed, op.need):
+	case c.closed || c.blocked || !c.rec.readable():
+		return errMicrosoftNotAllowed
+	case !slices.Contains(c.rec.Allowed, op.need):
+		// The person cannot allow what the organisation did not grant, so
+		// that is the answer then, and not their own setting.
+		if !slices.Contains(grantedMicrosoftSwitches(c.rec.Scopes), op.need) {
+			return errMicrosoftNotGranted
+		}
 		return errMicrosoftNotAllowed
 	case c.rec.SignInRequired:
 		return errMicrosoftSignIn
@@ -472,7 +488,7 @@ func (h *MicrosoftHost) dispatch(ctx context.Context, a microsoftAdmission, op *
 		return nil, errMicrosoftUnavailable
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	lease := &microsoftLease{c: c, cancel: cancel}
+	lease := &microsoftLease{c: c, op: op, cancel: cancel}
 	c.mu.Lock()
 	err = c.permittedLocked(op)
 	if err == nil && c.rec.Generation != a.generation {
@@ -491,9 +507,13 @@ func (h *MicrosoftHost) dispatch(ctx context.Context, a microsoftAdmission, op *
 	switch {
 	case err == nil && lease.valid():
 		return lease, nil
+	case err == nil:
+		err = lease.refusal()
+	case errors.Is(err, errMicrosoftOutcome):
+		// Said even after the switch went off: the draft may exist.
 	case !lease.valid(), errors.Is(err, errMicrosoftReadRefused):
 		err = errMicrosoftNotAllowed
-	default:
+	case microsoftUseStatus(err) == 0:
 		err = errMicrosoftUnavailable
 	}
 	lease.release()
@@ -604,29 +624,28 @@ func (h *MicrosoftHost) renew(c *microsoftConnection) (microsoftToken, error) {
 	return microsoftToken{}, errMicrosoftSignIn
 }
 
-// give replaces provider identifiers by handles bound to the connection, its
-// policy generation, the one operation they are for, and an expiry.
-func (h *MicrosoftHost) give(a microsoftAdmission, op *microsoftOperation, places []microsoftPlace) []MicrosoftPlace {
-	out := make([]MicrosoftPlace, 0, len(places))
+// give returns a handle for target, bound to the connection, its policy
+// generation, the kind of thing it is, and an expiry. An empty target has none.
+func (h *MicrosoftHost) give(a microsoftAdmission, target microsoftTarget) string {
+	if target.kind == microsoftNoTarget {
+		return ""
+	}
 	now := time.Now()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.handles)+len(places) > maxMicrosoftHandles {
+	if len(h.handles) >= maxMicrosoftHandles {
 		for id, old := range h.handles {
 			if !old.expires.After(now) {
 				delete(h.handles, id)
 			}
 		}
-	}
-	for _, p := range places {
 		if len(h.handles) >= maxMicrosoftHandles {
 			h.evictHandleLocked()
 		}
-		id := randomMicrosoftID()
-		h.handles[id] = microsoftHandle{connection: a.c.id, generation: a.generation, op: op, target: p.id, expires: now.Add(microsoftHandleTTL)}
-		out = append(out, MicrosoftPlace{Reference: id, Name: p.name})
 	}
-	return out
+	id := randomMicrosoftID()
+	h.handles[id] = microsoftHandle{connection: a.c.id, generation: a.generation, target: target, expires: now.Add(microsoftHandleTTL)}
+	return id
 }
 
 func (h *MicrosoftHost) evictHandleLocked() {
@@ -653,12 +672,12 @@ func (h *MicrosoftHost) dropHandles(connection string) {
 // resolve turns a reference into its target for an admitted call. The
 // admission came first, so an agent whose access was turned off is told that
 // and not that its reference is stale.
-func (h *MicrosoftHost) resolve(a microsoftAdmission, reference string, op *microsoftOperation) (string, error) {
+func (h *MicrosoftHost) resolve(a microsoftAdmission, reference string, kind microsoftKind) (microsoftTarget, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	x, ok := h.handles[reference]
-	if !ok || x.connection != a.c.id || x.generation != a.generation || x.op != op || !x.expires.After(time.Now()) {
-		return "", errMicrosoftUnknown
+	if !ok || x.connection != a.c.id || x.generation != a.generation || x.target.kind != kind || !x.expires.After(time.Now()) {
+		return microsoftTarget{}, errMicrosoftUnknown
 	}
 	return x.target, nil
 }

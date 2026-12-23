@@ -357,7 +357,7 @@ for change in (
 must_reject("messaging-settings.schema.json", {"generation": "0123456789abcdef0123456789abcdef", "chats": ["x"]})
 # A ready connection always names its organisation, and only switches this
 # release enforces exist.
-must_reject("microsoft-protected.schema.json", {"schema_version": 1, "available": True, "organisations": [], "connections": [{"id": "0" * 32, "state": "ready", "granted": [], "allowed": []}]})
+must_reject("microsoft-protected.schema.json", {"schema_version": 1, "available": True, "organisations": [], "connections": [{"id": "0" * 32, "state": "ready", "granted": [], "allowed": [], "new": []}]})
 must_reject("microsoft-protected.schema.json", {"connection": "0" * 32, "generation": "0" * 32, "allowed": ["mail_send"]})
 must_reject("microsoft-protected.schema.json", {"schema_version": 1, "location": "https://login.example.test/authorize"})
 

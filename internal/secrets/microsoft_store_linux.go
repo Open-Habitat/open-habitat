@@ -31,55 +31,83 @@ const (
 	maxMicrosoftConns  = 16
 )
 
-// MicrosoftFilesRead is the first personal switch. A switch names what the
-// agent may do, not a Graph permission; a later release adds switches and
-// never widens this one.
-const MicrosoftFilesRead = "files_read"
+// The personal switches. A switch names what the agent may do, not a Graph
+// permission. A later release adds switches and never widens one that a
+// person may already have turned on: files_read promised names, so opening
+// files came as its own.
+const (
+	MicrosoftFilesRead    = "files_read"    // find sites, list names
+	MicrosoftFilesContent = "files_content" // search in files and open them
+	MicrosoftMailRead     = "mail_read"     // read and search mail, attachments
+	MicrosoftMailDrafts   = "mail_drafts"   // write drafts and change its own
+)
 
-// microsoftSwitches is every switch this release can enforce, with the Graph
-// permissions the organisation must have granted for it to do anything.
-var microsoftSwitches = []struct {
+// microsoftSwitches is every switch this release can enforce, the Graph
+// permissions the organisation must have granted for it to do anything (one
+// of the sets), and the switch it makes no sense without.
+var microsoftSwitches = []microsoftSwitch{
+	{MicrosoftFilesRead, [][]string{{"Files.Read.All", "Sites.Read.All"}}, ""},
+	{MicrosoftFilesContent, [][]string{{"Files.Read.All", "Sites.Read.All"}}, MicrosoftFilesRead},
+	{MicrosoftMailRead, [][]string{{"Mail.Read"}, {"Mail.ReadWrite"}}, ""},
+	{MicrosoftMailDrafts, [][]string{{"Mail.ReadWrite"}}, MicrosoftMailRead},
+}
+
+type microsoftSwitch struct {
 	name   string
-	scopes []string
-}{
-	{MicrosoftFilesRead, []string{"Files.Read.All", "Sites.Read.All"}},
+	scopes [][]string
+	needs  string
+}
+
+func microsoftSwitchNames() []string {
+	out := []string{}
+	for _, s := range microsoftSwitches {
+		out = append(out, s.name)
+	}
+	return out
 }
 
 // grantedMicrosoftSwitches are the switches Microsoft's actual grant covers.
 func grantedMicrosoftSwitches(scopes []string) []string {
 	out := []string{}
 	for _, s := range microsoftSwitches {
-		if !slices.ContainsFunc(s.scopes, func(scope string) bool { return !slices.Contains(scopes, scope) }) {
+		if (&microsoftOperation{scopes: s.scopes}).covered(scopes) {
 			out = append(out, s.name)
 		}
 	}
 	return out
 }
 
-func validMicrosoftSwitches(allowed []string) bool {
-	for i, name := range allowed {
-		if slices.Contains(allowed[:i], name) || !slices.ContainsFunc(microsoftSwitches, func(s struct {
-			name   string
-			scopes []string
-		}) bool {
-			return s.name == name
-		}) {
+func validMicrosoftSwitches(names []string) bool {
+	for i, name := range names {
+		if slices.Contains(names[:i], name) || !slices.Contains(microsoftSwitchNames(), name) {
 			return false
 		}
 	}
-	return allowed != nil
+	return names != nil
+}
+
+// validMicrosoftChoice is a set of switches a person can have allowed: none
+// without the one it needs.
+func validMicrosoftChoice(allowed []string) bool {
+	return validMicrosoftSwitches(allowed) && !slices.ContainsFunc(microsoftSwitches, func(s microsoftSwitch) bool {
+		return s.needs != "" && slices.Contains(allowed, s.name) && !slices.Contains(allowed, s.needs)
+	})
 }
 
 type microsoftRecord struct {
-	Version    int       `json:"version"`
-	ID         string    `json:"id"`
-	Tenant     string    `json:"tenant_id"`
-	Client     string    `json:"client_id"`
-	Home       string    `json:"home_account_id"`
-	Object     string    `json:"object_id"`
-	Address    string    `json:"address"`
-	Scopes     []string  `json:"scopes"`
-	Allowed    []string  `json:"allowed"`
+	Version int      `json:"version"`
+	ID      string   `json:"id"`
+	Tenant  string   `json:"tenant_id"`
+	Client  string   `json:"client_id"`
+	Home    string   `json:"home_account_id"`
+	Object  string   `json:"object_id"`
+	Address string   `json:"address"`
+	Scopes  []string `json:"scopes"`
+	Allowed []string `json:"allowed"`
+	// Known are the switches that existed when the person last chose. One
+	// that is not here is new to them. Records from before it was kept knew
+	// only files_read.
+	Known      []string  `json:"known,omitempty"`
 	Generation string    `json:"generation"`
 	SignedIn   time.Time `json:"signed_in"`
 	// Rotating is written, synced, before a refresh token is presented to
@@ -101,9 +129,18 @@ func (r microsoftRecord) identity() microsoftIdentity {
 	return microsoftIdentity{Tenant: r.Tenant, Client: r.Client, HomeAccount: r.Home, LocalObject: r.Object}
 }
 
+// unseen are the switches that came after the person last chose.
+func (r microsoftRecord) unseen() []string {
+	known := r.Known
+	if known == nil {
+		known = []string{MicrosoftFilesRead}
+	}
+	return slices.DeleteFunc(microsoftSwitchNames(), func(name string) bool { return slices.Contains(known, name) })
+}
+
 func (r microsoftRecord) valid(id string) bool {
 	return r.Version == 1 && r.ID == id && r.ID == microsoftConnectionID(r.Tenant, r.Object) && r.identity().valid() && validMicrosoftHome(r.Home) &&
-		len(r.Address) <= 254 && microsoftText(r.Address) && r.Scopes != nil && len(r.Scopes) <= 64 && validMicrosoftSwitches(r.Allowed) && hexID(r.Generation) &&
+		len(r.Address) <= 254 && microsoftText(r.Address) && r.Scopes != nil && len(r.Scopes) <= 64 && validMicrosoftChoice(r.Allowed) && len(r.Known) <= 64 && hexID(r.Generation) &&
 		!r.SignedIn.IsZero() && (r.Cache == "") == r.SignInRequired && len(r.Cache) <= maxMSALCache
 }
 

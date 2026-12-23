@@ -39,6 +39,7 @@ type MicrosoftConnectionView struct {
 	State      string   `json:"state"`
 	Granted    []string `json:"granted"`
 	Allowed    []string `json:"allowed"`
+	New        []string `json:"new"` // came after the person last chose
 	Generation string   `json:"generation"`
 }
 
@@ -210,7 +211,7 @@ func decodeMicrosoftReply(r io.Reader, operation string) (MicrosoftReply, error)
 	}
 	for _, c := range reply.Connections {
 		unreadable := c.State == MicrosoftBlocked && c.Tenant == "" && c.Client == "" && c.Address == "" && c.Generation == ""
-		if !hexID(c.ID) || !validMicrosoftSwitches(c.Granted) || !validMicrosoftSwitches(c.Allowed) || !slices.Contains([]string{MicrosoftReady, MicrosoftSignInRequired, MicrosoftBlocked}, c.State) ||
+		if !hexID(c.ID) || !validMicrosoftSwitches(c.Granted) || !validMicrosoftChoice(c.Allowed) || !validMicrosoftSwitches(c.New) || !slices.Contains([]string{MicrosoftReady, MicrosoftSignInRequired, MicrosoftBlocked}, c.State) ||
 			!unreadable && (!microsoftGUID.MatchString(c.Tenant) || !microsoftGUID.MatchString(c.Client) || !microsoftText(c.Address) || len(c.Address) > 254 || !hexID(c.Generation)) {
 			return MicrosoftReply{}, ErrRefused
 		}

@@ -3,7 +3,13 @@
 package msgmcp
 
 import (
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -38,16 +44,94 @@ func TestMicrosoftToolsAskOnlyWhatTheyList(t *testing.T) {
 	if want := `POST /v1/microsoft/use {"operation":"list_libraries","connection":"c","reference":"s"}`; len(f.seen()) != 1 || f.seen()[0] != want {
 		t.Fatalf("request %v", f.seen())
 	}
-	body = `{"error":"not_allowed","private":"provider text"}`
-	got := func(t *testing.T) string { return microsoftSay(t, good) }
-	for code, want := range map[int]string{403: "not_allowed", 404: "unknown_reference", 409: "sign_in_required", 503: "unavailable"} {
-		status = code
-		typed := code == 403 && strings.Contains(got(t), "microsoft_not_allowed") || code == 409 && strings.Contains(got(t), "microsoft_sign_in_required")
-		if typed != (code == 403 || code == 409) {
-			t.Errorf("%d: the conversation is told the wrong thing: %s", code, got(t))
-		}
-		if got := microsoftSay(t, good); !strings.Contains(got, want) || !strings.Contains(got, `"isError":true`) || strings.Contains(got, "provider text") {
+	for code, tc := range map[int]struct{ word, outcome string }{
+		403: {"not_allowed", "microsoft_not_allowed"}, 409: {"sign_in_required", "microsoft_sign_in_required"}, 502: {"outcome_unknown", "microsoft_write_unknown"},
+		404: {"no_mailbox", ""}, 413: {"too_large", ""}, 503: {"unavailable", ""}, 500: {"words of its own", ""},
+	} {
+		status, body = code, `{"error":"`+tc.word+`","private":"provider text"}`
+		got := microsoftSay(t, good)
+		if !strings.Contains(got, `"isError":true`) || strings.Contains(got, "provider text") || strings.Contains(got, "words of its own") ||
+			strings.Contains(got, "open-habitat/tool-outcome") != (tc.outcome != "") || !strings.Contains(got, tc.outcome) {
 			t.Errorf("%d: %s", code, got)
+		}
+	}
+	status, body = 403, `{"error":"not_granted"}`
+	if got := microsoftSay(t, good); !strings.Contains(got, "microsoft_not_granted") || strings.Contains(got, "microsoft_not_allowed") {
+		t.Error("a missing grant was called the person's block:", got)
+	}
+}
+
+func microsoftFrames(pieces ...string) string {
+	var b strings.Builder
+	whole := strings.Join(pieces, "")
+	for _, p := range pieces {
+		b.Write(binary.BigEndian.AppendUint32(nil, uint32(len(p))))
+		b.WriteString(p)
+	}
+	sum := sha256.Sum256([]byte(whole))
+	b.Write([]byte{0, 0, 0, 0})
+	b.Write(sum[:])
+	b.Write(binary.BigEndian.AppendUint64(nil, uint64(len(whole))))
+	return b.String()
+}
+
+func TestMicrosoftFileIsSavedWholeOrNotAtAll(t *testing.T) {
+	good := microsoftFrames("synthetic ", "file")
+	status, body := 200, good
+	f := &fakeUse{reply: func(useRequest) (int, string) { return status, body }}
+	serveFakeAs(t, f, "microsoft.sock")
+	dir := t.TempDir()
+	fetch := func(path string) string {
+		return microsoftSay(t, fmt.Sprintf(`{"name":"fetch_file","arguments":{"connection":"c","file":"r","save_to":%q}}`, path))
+	}
+	entries := func() int {
+		e, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(e)
+	}
+	path := filepath.Join(dir, "Plan.docx")
+	if got := fetch(path); !strings.Contains(got, `"isError":false`) {
+		t.Fatal(got)
+	}
+	st, err := os.Stat(path)
+	if b, _ := os.ReadFile(path); err != nil || string(b) != "synthetic file" || st.Mode().Perm() != 0600 || st.Sys().(*syscall.Stat_t).Nlink != 1 {
+		t.Fatalf("saved %q, %v %v", b, st, err)
+	}
+	asked := len(f.seen())
+	os.Symlink("/nonexistent", filepath.Join(dir, "link"))
+	for _, bad := range []string{path, "Plan.docx", dir + "/../x", filepath.Join(dir, "missing", "x"), filepath.Join(dir, "link")} {
+		if got := fetch(bad); !strings.Contains(got, "invalid_save_to") {
+			t.Errorf("%s: %s", bad, got)
+		}
+	}
+	if len(f.seen()) != asked || entries() != 2 {
+		t.Fatal("a refused place was downloaded to")
+	}
+	for name, cut := range map[string]string{
+		"no receipt": good[:len(good)-40], "half a receipt": good[:len(good)-8], "half a frame": good[:7], "nothing": "",
+		"another file's receipt": microsoftFrames("other")[:9] + good[len(good)-44:], "an oversized frame": "\xff\xff\xff\xff" + good,
+	} {
+		body = cut
+		if got := fetch(filepath.Join(dir, "cut")); !strings.Contains(got, `"isError":true`) || entries() != 2 {
+			t.Errorf("%s was saved: %s", name, got)
+		}
+	}
+}
+
+func TestMicrosoftLostDraftIsNotCalledUnmade(t *testing.T) {
+	f := &fakeUse{hangup: true}
+	serveFakeAs(t, f, "microsoft.sock")
+	if got := microsoftSay(t, `{"name":"create_draft","arguments":{"connection":"c","text":"x"}}`); !strings.Contains(got, "microsoft_write_unknown") {
+		t.Fatal(got)
+	}
+	if got := microsoftSay(t, `{"name":"recent_mail","arguments":{"connection":"c"}}`); !strings.Contains(got, "unavailable") {
+		t.Fatal(got)
+	}
+	for _, bad := range []string{`{"connection":"c"}`, `{"connection":"c","text":"x","bcc":["y@example.test"]}`, `{"connection":"c","text":1}`} {
+		if got := microsoftSay(t, `{"name":"create_draft","arguments":`+bad+`}`); !strings.Contains(got, "invalid_arguments") {
+			t.Errorf("%s: %s", bad, got)
 		}
 	}
 }

@@ -78,6 +78,7 @@ type microsoftConnection struct {
 	State      string   `json:"state"`
 	Granted    []string `json:"granted"`
 	Allowed    []string `json:"allowed"`
+	New        []string `json:"new"`
 	Generation string   `json:"generation,omitempty"`
 }
 
@@ -270,7 +271,7 @@ func (m *microsoftSignIns) view(apps []microsoftApp, reply secrets.MicrosoftRepl
 		v.Organisations = append(v.Organisations, microsoftOrganisation{Tenant: app.Tenant, Label: app.Label})
 	}
 	for _, c := range reply.Connections {
-		out := microsoftConnection{ID: c.ID, Tenant: c.Tenant, Address: c.Address, State: c.State, Granted: c.Granted, Allowed: c.Allowed, Generation: c.Generation}
+		out := microsoftConnection{ID: c.ID, Tenant: c.Tenant, Address: c.Address, State: c.State, Granted: c.Granted, Allowed: c.Allowed, New: append([]string{}, c.New...), Generation: c.Generation}
 		if app, ok := microsoftAppFor(apps, c.Tenant); c.State != secrets.MicrosoftBlocked && (!ok || app.Client != c.Client) {
 			out.State = microsoftApplicationChanged
 		}

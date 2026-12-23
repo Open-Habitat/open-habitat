@@ -12,8 +12,10 @@ const (
 	// login needs renewing (ADR 0049). Nothing went to Microsoft.
 	MicrosoftNotAllowed     = "microsoft_not_allowed"
 	MicrosoftSignInRequired = "microsoft_sign_in_required"
-	SignalDelivery          = "signal_delivery_unknown"
-	WhatsAppDelivery        = "whatsapp_delivery_unknown"
+	// The organisation has not granted it, which the person cannot change.
+	MicrosoftNotGranted = "microsoft_not_granted"
+	SignalDelivery      = "signal_delivery_unknown"
+	WhatsAppDelivery    = "whatsapp_delivery_unknown"
 )
 
 // MCP attaches typed evidence alongside the original agent-facing content.

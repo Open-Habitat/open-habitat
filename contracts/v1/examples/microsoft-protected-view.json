@@ -3,8 +3,8 @@
   "available": true,
   "organisations": [{"tenant_id": "11111111-2222-4333-8444-555555555555", "label": "Example Oy"}],
   "connections": [
-    {"id": "0123456789abcdef0123456789abcdef", "tenant_id": "11111111-2222-4333-8444-555555555555", "address": "aino@example.test", "state": "ready", "granted": ["files_read"], "allowed": [], "generation": "abcdef0123456789abcdef0123456789"},
-    {"id": "1123456789abcdef0123456789abcdef", "state": "blocked", "granted": [], "allowed": []}
+    {"id": "0123456789abcdef0123456789abcdef", "tenant_id": "11111111-2222-4333-8444-555555555555", "address": "aino@example.test", "state": "ready", "granted": ["files_read", "files_content"], "allowed": ["files_read"], "new": ["files_content", "mail_read", "mail_drafts"], "generation": "abcdef0123456789abcdef0123456789"},
+    {"id": "1123456789abcdef0123456789abcdef", "state": "blocked", "granted": [], "allowed": [], "new": []}
   ],
   "sign_in": "connected"
 }

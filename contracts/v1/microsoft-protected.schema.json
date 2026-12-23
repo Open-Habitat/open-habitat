@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/microsoft-protected.schema.json",
   "title": "Protected Microsoft connections in Settings (ADR 0049)",
-  "description": "POST /api/v1/account/microsoft/<status|connect|allow|disconnect> with no query. Requires an admitted Settings session, app Origin and X-Agent-Host-CSRF. status has no body; connect answers with the location to send this browser to; the others answer with the view. All no-store. No credential, token, Microsoft identifier of a person or authorization code appears here. granted is what the organisation's grant covers, allowed what the person lets their agent use; every new connection starts with nothing allowed. allow replaces the whole choice and names the generation it was made from; a stale generation, an ungranted switch or an unapproved organisation answers 409 microsoft_refused and changes nothing. A 503 companion_unavailable after allow means the change could not be stored and the connection stays closed to the agent. Microsoft's redirect to /auth/microsoft/callback is not part of this contract: it always ends on Settings, and sign_in in this session's next views says how it went.",
+  "description": "POST /api/v1/account/microsoft/<status|connect|allow|disconnect> with no query. Requires an admitted Settings session, app Origin and X-Agent-Host-CSRF. status has no body; connect answers with the location to send this browser to; the others answer with the view. All no-store. No credential, token, Microsoft identifier of a person or authorization code appears here. granted is what the organisation's grant covers, allowed what the person lets their agent use; every new connection starts with nothing allowed. allow replaces the whole choice and names the generation it was made from; a stale generation, an ungranted switch, a switch without the one it needs or an unapproved organisation answers 409 microsoft_refused and changes nothing. A 503 companion_unavailable after allow means the change could not be stored and the connection stays closed to the agent. Microsoft's redirect to /auth/microsoft/callback is not part of this contract: it always ends on Settings, and sign_in in this session's next views says how it went.",
   "anyOf": [
     {"$ref": "#/$defs/view"},
     {"$ref": "#/$defs/location"},
@@ -13,7 +13,7 @@
   "$defs": {
     "id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
     "tenant": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
-    "switches": {"type": "array", "uniqueItems": true, "items": {"enum": ["files_read"]}},
+    "switches": {"description": "files_read: find sites and list names. files_content: search in files and open them; needs files_read. mail_read: read and search mail and its attachments. mail_drafts: write drafts and change those the agent wrote; needs mail_read. There is none that sends.", "type": "array", "uniqueItems": true, "items": {"enum": ["files_read", "files_content", "mail_read", "mail_drafts"]}},
     "view": {
       "type": "object",
       "additionalProperties": false,
@@ -32,7 +32,7 @@
           "type": "array", "maxItems": 16,
           "items": {
             "type": "object", "additionalProperties": false,
-            "required": ["id", "state", "granted", "allowed"],
+            "required": ["id", "state", "granted", "allowed", "new"],
             "properties": {
               "id": {"$ref": "#/$defs/id"},
               "tenant_id": {"$ref": "#/$defs/tenant"},
@@ -40,6 +40,7 @@
               "state": {"description": "blocked: its state could not be read or stored, so the agent gets nothing. application_changed: the operator removed or replaced the organisation's application.", "enum": ["ready", "sign_in_required", "blocked", "application_changed"]},
               "granted": {"$ref": "#/$defs/switches"},
               "allowed": {"$ref": "#/$defs/switches"},
+              "new": {"description": "Came with a later release than the person's last choice. They are off until chosen.", "$ref": "#/$defs/switches"},
               "generation": {"$ref": "#/$defs/id"}
             },
             "if": {"properties": {"state": {"const": "blocked"}}},
