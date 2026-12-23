@@ -126,6 +126,9 @@ func (d Dir) SiteAIPath() string { return filepath.Join(string(d), siteAIKeyReco
 type listenAddrs struct {
 	Tunnel     string `json:"tunnel"`
 	Management string `json:"management"`
+	// Decision is where the supervisor answers iron about requests to site
+	// API hosts; "" when no decision service runs.
+	Decision string `json:"decision,omitempty"`
 }
 
 func (d Dir) listenAddrs() (listenAddrs, error) {
@@ -182,7 +185,11 @@ func (d Dir) render(addrs listenAddrs) ([]byte, error) {
 	fmt.Fprintf(&b, "dns:\n  enabled: false\nproxy:\n  http_listen: \"127.0.0.1:0\"\n  https_listen: \"127.0.0.1:0\"\n  tunnel_listen: %s\n", q(addrs.Tunnel))
 	fmt.Fprintf(&b, "tls:\n  mode: mitm\n  ca_cert: %s\n  ca_key: %s\n", q(d.caCert()), q(d.caKey()))
 	fmt.Fprintf(&b, "metrics:\n  listen: \"127.0.0.1:0\"\nmanagement:\n  listen: %s\n  api_key_env: IRON_MANAGEMENT_API_KEY\nlog:\n  level: info\n", q(addrs.Management))
-	b.WriteString("transforms:\n  - name: secrets\n    config:\n      secrets:")
+	b.WriteString("transforms:")
+	if err := d.renderDecision(&b, addrs, q); err != nil {
+		return nil, err
+	}
+	b.WriteString("\n  - name: secrets\n    config:\n      secrets:")
 	routes := 0
 	for _, u := range users {
 		for _, svc := range Services {

@@ -386,3 +386,36 @@ func (d Dir) renderSiteAPIs(b *strings.Builder, users []string, tokens map[strin
 	}
 	return len(r.list) * len(users), nil
 }
+
+// renderDecision puts the decision service before the swaps for every site
+// API host, so iron asks it about each request there before substituting. The
+// rule is the host and port alone: a narrower one would let a request the
+// swap rule still matches go unasked. Without a site API there is no such
+// transform, and iron's configuration is what it was without this feature.
+func (d Dir) renderDecision(b *strings.Builder, addrs listenAddrs, q func(string) string) error {
+	if addrs.Decision == "" {
+		return nil
+	}
+	r, err := d.readSiteAPIs()
+	if err != nil {
+		return err
+	}
+	var hosts []string
+	for _, v := range r.list {
+		for _, host := range v.Hosts {
+			if !slices.Contains(hosts, host) {
+				hosts = append(hosts, host)
+			}
+		}
+	}
+	if len(hosts) == 0 {
+		return nil
+	}
+	slices.Sort(hosts)
+	fmt.Fprintf(b, "\n  - name: grpc\n    config:\n      name: site-api-limits\n      target: %s\n      tls: {enabled: true, ca_cert: %s, cert: %s, key: %s}\n      send_request_body: false\n      send_response_body: false\n      rules:",
+		q(addrs.Decision), q(d.decisionCA()), q(d.decisionCert()), q(d.decisionKey()))
+	for _, host := range hosts {
+		fmt.Fprintf(b, "\n        - host: %s\n          ports: [443]", q(host))
+	}
+	return nil
+}
