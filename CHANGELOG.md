@@ -32,6 +32,8 @@ it carries. To upgrade, deliver the successor release and change only
 
 - **Site rule for mail, calendar and contacts accounts.** `mail_accounts` set to `false` pauses IMAP, CalDAV and CardDAV accounts, iCloud included: no new connections or checks, and agents are no longer told about them. Accounts and passwords are kept, people can remove their own, and turning the rule back on restores them. An agent that already knows a command can still run it from a shell.
 
+- **Site rules for sharing.** An administrator can turn public links off for the whole server, also those already sent: whoever opens one reads that links are paused, the owner sees it and can still withdraw the link, and it works again when the rule is lifted, to its original end date. Sharing with named people on the server is not affected. A new rule, `shared_conversations`, limits conversations with other people to talking only, or turns them off: people in an open conversation are cut off within seconds, and memberships are kept.
+
 ### Changed
 
 - A site API key can no longer be saved for a host that model, search or Slack keys already use.

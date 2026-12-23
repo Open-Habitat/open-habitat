@@ -1092,8 +1092,8 @@ deleting schedules:
 
 A value from 1 to 100 sets the active-schedule limit. With the editor
 profile installed, `editor.extensions` takes `"builtin"` or `"gallery"`.
-With views configured, `public_links` sets the maximum days for new or renewed
-publications (1–365); zero pauses public links. These entries use the existing
+With views configured, `public_links` sets the maximum days for public links
+(1–365); zero pauses them. These entries use the existing
 consumers and their current limits. If you already set `scheduled_runs`,
 `editor.extensions` or `views.link_max_days` in their original locations, keep
 that setting **or** move it into `rules`, not both. Further rule IDs are
@@ -1122,6 +1122,24 @@ accounts and passwords stay in the tools' own files and people can still remove
 them. `himalaya` and `curl` run as the person, so an agent that already knows a
 command, or reads those files, is not blocked. Microsoft 365, Google and
 Dropbox are not affected.
+
+`public_links` also covers links people have already sent. At zero, and once a
+shorter maximum chosen on the Rules page has run out for a link, whoever opens
+it reads that public links are paused. Nothing is deleted: the owner sees the
+pause, can still withdraw the link, and it works again when the rule allows, to
+the end date the owner chose. A maximum declared in `site.json` limits only new
+and renewed links. Sharing with named people on the server is another setting
+(`views.internal_sharing`); neither turns the other off.
+
+With the `multiplayer` key configured, `shared_conversations` takes `"full"`,
+`"talk"` or `"off"`. Under `"talk"` invited people read and write, but full
+rights cannot be given and those already given act as a participant's, from the
+next tool call of a run in progress. Under `"off"` nobody but the owner is in a
+shared conversation: an open page is cut off within seconds and says why,
+invitations are refused, and new shared conversations cannot be started. The
+owner continues alone. Memberships, roles and history are kept, and people can
+still be removed. Messages accepted before the rule wait for it in the owner's
+running daemon and are lost if that daemon restarts, like other queued messages.
 
 Without the key proxy, a site key copy given before this release is not marked
 as the site's. When personal keys are turned off, the gateway marks the

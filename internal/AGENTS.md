@@ -311,6 +311,11 @@ The packages divide the work as follows.
   gateway holds one lock across an AI rule edit, the site key and the
   onboarding offer. A site key copy is marked as the site's in Pi's own entry;
   an unmarked key counts as personal.
+  Public links and named sharing are separate permissions: a rule on one never
+  touches the other. The holder of a link that only the rule closes is told so;
+  every other closed link answers alike. The shared-conversation rule limits
+  what the membership record gives and never edits the record, and both the
+  gateway and the owner's daemon read it.
 - `storagebaseline/` and `bootguard/`: read-only home-volume predicates and the
   fixed installed-policy startup check. They must never gain maintenance,
   account, binding or service-start authority; a boot is verification, not repair.
