@@ -2,13 +2,14 @@
 created: 2026-12-23
 updated: 2026-12-23
 type: bug
-status: untriaged
+status: testing
 priority: normal
 provenance: other
 provenance_detail: trial of the installed product on a disposable server
 source_ref: taskfleet:01majcaxkyjkzk2q428p86re8r/finding:multiplayer-image-shows-as-button
 originating_run: 01majcaxkyjkzk2q428p86re8r
 originating_run_kind: spinoff
+related: ['@multiplayer-participant-images']
 ---
 
 # A participant's image shows as a load button instead of a picture
