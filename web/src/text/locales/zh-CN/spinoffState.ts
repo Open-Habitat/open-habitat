@@ -1,0 +1,19 @@
+import { locale } from "../../../i18n";
+import { spinoffStateText } from "../../spinoffState";
+
+export default locale("zh-CN", spinoffStateText, {
+  working: "正在工作",
+  awaitingInput: "终端中有提示待处理 · 等待主智能体",
+  idle: "已停止 · 等待主智能体",
+  waiting_parent: "等待主智能体",
+  merged: "已合并",
+  unmerged: "未合并",
+  unmergedKept: "未合并 · 工作已保留",
+  failed: "失败",
+  failedKept: "失败 · 工作已保留",
+  unknown: "状态未知",
+  roundWorking: (n) => `助手 · 第${n}轮正在进行`,
+  roundRefused: (n) => `助手 · 第${n}轮未启动`,
+  roundWaiting: (n) => `助手 · 共${n}轮 · 等待主智能体`,
+  roundDormant: (n) => `助手 · 共${n}轮 · 正在休眠`,
+});

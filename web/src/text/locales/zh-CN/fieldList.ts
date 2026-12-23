@@ -1,0 +1,38 @@
+import { locale } from "../../../i18n";
+import { fieldListText } from "../../fieldList";
+
+export default locale("zh-CN", fieldListText, {
+  changedCount: (n) => `${n}个已更改`,
+  matchCount: (n) => `${n}个匹配项`,
+  searchFile: "搜索文件",
+  typeAfterAt: "在消息中的@后输入",
+  searchFilePlaceholder: "搜索整个工作区",
+  searchCommand: "搜索命令或技能",
+  preview: "预览",
+  marked: (n) => `已选择${n}个`,
+  clear: "清除",
+  add: (n) => (n === 1 ? "添加路径" : `添加${n}个路径`),
+  folderLoading: "正在加载…",
+  folderMore: "该文件夹中还有更多文件。请按名称搜索。",
+  noFiles: "没有文件。",
+  groups: {
+    skill: "技能",
+    prompt: "模板",
+    extension: "扩展",
+  },
+  keySelect: "选择",
+  keyMark: "标记",
+  keyInsert: "插入",
+  keyRun: "运行",
+  keyShowInFolder: "在文件夹中显示",
+  keyFolder: "展开和收起文件夹",
+  keyBackToText: "返回文本",
+  keyAddToStart: "添加到消息开头",
+  keyAddTop: "插入第一项",
+  keySelects: "选择",
+  keySendsAsIs: "按原文发送",
+  keyClose: "关闭",
+  keySearchAndSeveral: "搜索和多选",
+  keyToFiles: "文件",
+  keyToCommands: "命令",
+});
