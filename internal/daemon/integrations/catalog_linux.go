@@ -165,6 +165,9 @@ type Env struct {
 	Relay string
 	// LoadConfig observes the installation on demand. Nil uses Config for fixtures.
 	LoadConfig func() (Config, error)
+	// MailAccounts reads the site's mail_accounts rule at each use; nil is a
+	// site without rules.
+	MailAccounts func() bool
 	// FixtureTools admits tools that root does not own. Only same-UID tests
 	// and the synthetic browser host set it; the product never does.
 	FixtureTools bool
@@ -635,8 +638,9 @@ type Catalog struct {
 
 	// write serializes everything that changes the tools' files, the skill
 	// and the supervised set, so a removal cannot race a login completing.
-	write    sync.Mutex
-	stopping bool // guarded by write; shutdown must not restart retained clients
+	write      sync.Mutex
+	mailPaused bool // guarded by write; the rule the skill was last written under
+	stopping   bool // guarded by write; shutdown must not restart retained clients
 	// background counts Start's work and the login drivers, which Stop
 	// waits for; cancelStart ends Start's context.
 	background  sync.WaitGroup
@@ -832,6 +836,13 @@ func (c *Catalog) Start(ctx context.Context) {
 		go func() {
 			defer c.background.Done()
 			c.resumeMicrosoftPins(ctx, serving)
+		}()
+	}
+	if c.env.MailAccounts != nil {
+		c.background.Add(1)
+		go func() {
+			defer c.background.Done()
+			c.watchMailRule(ctx)
 		}()
 	}
 	c.background.Add(2)
@@ -1097,7 +1108,11 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 	// asked as usual, and only the file service carries the failure below.
 	// While it runs, the services it does not copy say they are checked
 	// after it; the files it copies become syncing below.
-	if (initial && !failed) || nativeBusy {
+	if c.env.paused(e.Provider()) {
+		for _, id := range e.Services() {
+			services = append(services, Service{ID: id, State: StatePaused})
+		}
+	} else if (initial && !failed) || nativeBusy {
 		for _, id := range e.Services() {
 			services = append(services, Service{ID: id, State: held})
 		}
@@ -1285,7 +1300,11 @@ func (c *Catalog) reconcile() SkillState {
 		c.log.Warn("integration_skill", "outcome", "skipped", "reason", "inventory_unavailable")
 		return SkillFailed
 	}
+	paused := c.env.paused(IMAP)
 	state := writeSkill(c.env.Home, c.skillAccounts(accounts))
+	if state == SkillCurrent || state == SkillNone {
+		c.mailPaused = paused
+	}
 	if state != SkillCurrent && state != SkillNone {
 		c.log.Warn("integration_skill", "outcome", string(state), "reason", "skill_not_written")
 	}
@@ -1298,7 +1317,7 @@ func microsoftSettingsPath(account string) string {
 
 func (c *Catalog) skillAccounts(accounts []listed) []SkillAccount {
 	var out []SkillAccount
-	for _, a := range accounts {
+	for _, a := range c.active(accounts) {
 		p := a.entry.Provider()
 		s := a.entry.Skill(c.env, a.address)
 		s.Provider, s.Address = p, catalogAddress(p, a.address)

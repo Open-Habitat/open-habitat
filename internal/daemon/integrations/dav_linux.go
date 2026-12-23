@@ -141,6 +141,9 @@ func (d *dav) Connect(ctx context.Context, env Env, a PasswordAccount) error {
 	if a.URL = final; !d.ValidAccount(a) {
 		return EndpointRejected
 	}
+	if env.paused(d.provider) {
+		return CapabilityOff // The rule changed during discovery.
+	}
 	// Publish only complete native configurations, without replacing an
 	// account that appeared during verification. A crash can leave a hidden
 	// staging file, never a truncated account in the inventory.
@@ -171,6 +174,9 @@ func (d *dav) ChangePassword(ctx context.Context, env Env, address, password str
 	}
 	if err := d.verify(ctx, env, a); err != nil {
 		return err
+	}
+	if env.paused(d.provider) {
+		return CapabilityOff
 	}
 	dir, err := openHomeDir(env.Home, false, splitPath(d.dir())...)
 	if err != nil {

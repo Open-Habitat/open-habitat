@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/integrationapps"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 const (
@@ -167,11 +168,15 @@ type listView struct {
 func (c *Catalog) list(w http.ResponseWriter, r *http.Request) {
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
 	c.retryDropboxMigration(r.Context())
+	c.followMailRule()
 	view := listView{SchemaVersion: 1, Providers: []providerView{}, Accounts: []Account{}}
 	accounts, unread := c.accounts()
 	for _, p := range providerOrder {
 		if e := c.entry(p); e != nil {
 			reason := UnavailableReason(e, c.env)
+			if c.env.paused(p) {
+				reason = siteRule
+			}
 			var missing []string
 			if reason == "tool_unavailable" {
 				missing = MissingTools(e, c.env)
@@ -190,6 +195,9 @@ func (c *Catalog) list(w http.ResponseWriter, r *http.Request) {
 		if p == Microsoft {
 			if apple, ok := c.appleView(); ok {
 				// Apple's services are the generic tools' accounts.
+				if c.env.paused(Apple) {
+					apple.Available, apple.UnavailableReason, apple.MissingTools = false, siteRule, nil
+				}
 				apple.AccountsUnreadable = unread[IMAP] || unread[CalDAV] || unread[CardDAV]
 				view.Providers = append(view.Providers, apple)
 			}
@@ -287,6 +295,10 @@ func (c *Catalog) accountsRequest(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "invalid_request")
 		return
 	}
+	if r.Method == http.MethodPost && c.env.paused(in.Provider) {
+		failCapabilityOff(w)
+		return
+	}
 	if in.Provider == Apple && in.TenantID == "" {
 		c.appleRequest(w, r, in)
 		return
@@ -373,6 +385,8 @@ func (c *Catalog) refuse(w http.ResponseWriter, p Provider, err error) {
 	switch {
 	case errors.As(err, &f) && (f == CredentialsRejected || f == ServerUnreachable || f == EndpointRejected):
 		fail(w, 422, string(f))
+	case errors.As(err, &f) && f == CapabilityOff:
+		failCapabilityOff(w)
 	case errors.As(err, &f) && (f == AccountExists || f == AccountMissing):
 		fail(w, 409, string(f))
 	default:
@@ -709,7 +723,17 @@ func (c *Catalog) refuseStart(w http.ResponseWriter, owner string, provider Prov
 }
 
 func fail(w http.ResponseWriter, status int, code string) {
-	b, _ := json.Marshal(map[string]any{"schema_version": 1, "error": map[string]any{"code": code, "message": "Request could not be completed", "retryable": false, "correlation_id": "req_00000000"}})
+	failWith(w, status, code, "Request could not be completed")
+}
+
+// failCapabilityOff also reaches an agent's command line, which has no page
+// that would explain the code.
+func failCapabilityOff(w http.ResponseWriter) {
+	failWith(w, 409, siterules.CapabilityOff, "A site rule has paused mail, calendar and contacts accounts. Existing accounts and passwords are kept and can be removed. Ask the site's administrator.")
+}
+
+func failWith(w http.ResponseWriter, status int, code, message string) {
+	b, _ := json.Marshal(map[string]any{"schema_version": 1, "error": map[string]any{"code": code, "message": message, "retryable": false, "correlation_id": "req_00000000"}})
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Length", strconv.Itoa(len(b)))

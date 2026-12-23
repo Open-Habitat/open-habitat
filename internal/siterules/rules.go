@@ -43,6 +43,7 @@ const (
 	FileOfferMaxBytes ID = "file_offers.max_bytes"
 	AIProviders       ID = "ai.providers"
 	AIOwnKeys         ID = "ai.own_keys"
+	MailAccounts      ID = "mail_accounts"
 )
 
 const (
@@ -70,7 +71,7 @@ var fileOfferChoices = []int64{DefaultFileOfferBytes, 1 << 30, 2 << 30, MaxFileO
 // A release that adds rules raises generation, and every rule keeps the
 // generation it arrived in: a snapshot published by an earlier release lists
 // exactly the rules up to its own generation (parseSnapshot).
-const generation = 3
+const generation = 4
 
 var catalog = []spec{
 	{AIOwnKeys, 3, `true`, parseValue(func(bool) bool { return true })},
@@ -79,6 +80,7 @@ var catalog = []spec{
 	{FileOfferMaxBytes, 2, fmt.Sprint(DefaultFileOfferBytes), parseValue(func(v int64) bool {
 		return slices.Contains(fileOfferChoices, v)
 	})},
+	{MailAccounts, 4, `true`, parseValue(func(bool) bool { return true })},
 	{PublicLinks, 1, `0`, parseValue(func(v int) bool { return v >= 0 && v <= MaxPublicLinkDays })},
 	{ScheduledRuns, 1, `20`, parseValue(func(v int) bool { return v >= 0 && v <= MaxScheduleLimit })},
 }

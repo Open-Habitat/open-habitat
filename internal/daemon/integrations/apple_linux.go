@@ -188,7 +188,7 @@ type appleFailure struct {
 
 func appleFailureCode(err error) string {
 	var f Failure
-	if errors.As(err, &f) && (f == CredentialsRejected || f == ServerUnreachable || f == EndpointRejected || f == AccountExists || f == AccountMissing) {
+	if errors.As(err, &f) && (f == CredentialsRejected || f == ServerUnreachable || f == EndpointRejected || f == AccountExists || f == AccountMissing || f == CapabilityOff) {
 		return string(f)
 	}
 	return "native_unavailable"

@@ -44,6 +44,19 @@ func (read siteRulesReader) limits() siterules.AI {
 	return siterules.AILimits(facts, err)
 }
 
+// mailAccounts is the site's mail_accounts rule now, for the integrations
+// catalog (integrations/mail_rule_linux.go).
+func (read siteRulesReader) mailAccounts() bool {
+	if read == nil {
+		read = installed.Read
+	}
+	facts, err := read()
+	if errors.Is(err, core.ErrOperatorFileMissing) {
+		return true
+	}
+	return siterules.MailAccountsAllowed(facts, err)
+}
+
 func (p *PiDevice) aiLimits() siterules.AI {
 	if p.SiteRules == nil && p.FixtureHome {
 		return siterules.Unlimited()

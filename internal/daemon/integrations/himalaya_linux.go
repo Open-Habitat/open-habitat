@@ -317,6 +317,11 @@ func (h *himalaya) install(ctx context.Context, env Env, dir int, a PasswordAcco
 		}
 		return ServerUnreachable
 	}
+	if env.paused(IMAP) {
+		// The rule changed during the check: nothing is put in place.
+		_ = unix.Unlinkat(dir, staged, 0)
+		return CapabilityOff
+	}
 	if !replace {
 		// Never replace an account that appeared meanwhile.
 		if err := unix.Linkat(dir, staged, dir, a.Address+".toml", 0); err != nil {

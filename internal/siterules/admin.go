@@ -85,7 +85,7 @@ func Allowed(id ID) Bounds {
 		return Bounds{Min: &low, Max: &high}
 	case AIProviders:
 		return Bounds{Routes: aiRouteChoices()}
-	case AIOwnKeys:
+	case AIOwnKeys, MailAccounts:
 		return Bounds{Choices: []json.RawMessage{json.RawMessage(`true`), json.RawMessage(`false`)}}
 	case EditorExtensions:
 		return Bounds{Choices: []json.RawMessage{json.RawMessage(`"gallery"`), json.RawMessage(`"builtin"`)}}
@@ -143,7 +143,7 @@ func (s AdminState) Preview(e Edit) (json.RawMessage, bool, error) {
 	switch e.ID {
 	case AIProviders:
 		return v, narrowerAIProviders(f.Value, v), nil
-	case AIOwnKeys:
+	case AIOwnKeys, MailAccounts:
 		return v, string(f.Value) == "true" && string(v) == "false", nil
 	case EditorExtensions:
 		return v, string(f.Value) == `"gallery"` && string(v) == `"builtin"`, nil

@@ -606,7 +606,7 @@ esac
 				log.Fatal(e)
 			}
 		}
-		catalogOptions := []integrations.Option{integrations.WithGitHubCodeHost(githubHost)}
+		catalogOptions := []integrations.Option{integrations.WithMailAccounts(func() bool { return siterules.MailAccountsAllowed(readRules()) }), integrations.WithGitHubCodeHost(githubHost)}
 		nativePin := m.Subject == identities[0].Subject && microsoftPinFixtureEnabled()
 		catalog, forges := fixtureIntegrations(home, repoRoot, self, giteaServer, gitlabServer, nativePin, catalogOptions...)
 		handler := daemon.SnapshotHandlerWithNativeRootAndForges(cfg, func(r *http.Request) bool { return r.Context().Value("peer") == uid }, discover, home, forges)
@@ -2322,7 +2322,7 @@ func (b *fixtureBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) {
 	defer b.mu.Unlock()
 	var s siterules.Snapshot
 	for _, row := range b.ruleStateLocked().Rows {
-		if row.ID == siterules.AIProviders || row.ID == siterules.AIOwnKeys {
+		if row.ID == siterules.AIProviders || row.ID == siterules.AIOwnKeys || row.ID == siterules.MailAccounts {
 			s.Entries = append(s.Entries, row.Fact)
 		}
 	}
