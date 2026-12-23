@@ -1,0 +1,758 @@
+//go:build linux
+
+package cli
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/open-habitat/open-habitat/internal/gateway"
+	"github.com/open-habitat/open-habitat/internal/secrets"
+)
+
+// TestMicrosoftProtectedDistinctUIDs is the end-to-end proof of ADR 0049's
+// first slice, run by scripts/test-microsoft-protected-uids.sh as root of a
+// disposable networkless container. Real: the product binary as companion
+// under its own UID, the installed relay as the person, the gateway's routes
+// and private endpoint under the gateway's UID, pinned MSAL. Synthetic:
+// GitHub sign-in, the broker, Entra and Graph, which this process serves on
+// the providers' own names and counts every connection to.
+const (
+	labAlice, labBob, labCompanion, labGateway = 21001, 21002, 21101, 21900
+
+	labTenant = "11111111-2222-4333-8444-555555555555"
+	labClient = "22222222-2222-4333-8444-555555555555"
+	labObject = "33333333-2222-4333-8444-555555555555"
+	labHome   = "33333333-2222-4333-8444-666666666666.11111111-2222-4333-8444-777777777777"
+	labSite   = "contoso.example.test,44444444-2222-4333-8444-555555555555,55555555-2222-4333-8444-555555555555"
+	labDrive  = "b!synthetic_drive-123"
+	labOrigin = "https://habitat.example.test"
+
+	labBinary    = "/opt/lab/open-habitat"
+	labUse       = "/run/oh-egress/alice/microsoft.sock"
+	labState     = "/var/lib/oh-secrets/alice"
+	labWithdrawn = "/run/oh-lab/withdrawn"
+)
+
+type labProvider struct{}
+
+func (labProvider) AuthorizationURL(state, _ string, _ []string) string {
+	return "https://github.com/login/oauth/authorize?state=" + url.QueryEscape(state)
+}
+func (labProvider) Exchange(context.Context, string, string) (string, string, string, error) {
+	return strings.Repeat("Z", 64), "42", "alice", nil
+}
+
+type labSink struct{}
+
+func (labSink) Deliver(context.Context, gateway.Identity, string, string) (gateway.Handoff, error) {
+	return gateway.HandoffInUse, nil
+}
+
+type labBroker struct{}
+
+func (labBroker) Exchange(_ context.Context, r gateway.BrokerRequest) (gateway.BrokerReply, error) {
+	if _, err := os.Stat(labWithdrawn); err == nil || r.ID != "42" {
+		return gateway.BrokerReply{}, gateway.BrokerDenied
+	}
+	return gateway.BrokerReply{Route: &gateway.BrokerRoute{UID: labAlice, Username: "alice", Socket: "/run/open-habitat/users/alice/daemon.sock"}, Epoch: 1, Generation: 1}, nil
+}
+func (labBroker) ListBound(context.Context) ([]gateway.BoundUser, error) {
+	return []gateway.BoundUser{{ID: "42", Username: "alice"}}, nil
+}
+func (labBroker) LookupBound(context.Context, string) (bool, error) { return true, nil }
+
+// labGatewayProcess is the installed gateway's composition with synthetic
+// sign-in and broker, as the gateway's UID.
+func labGatewayProcess(t *testing.T) {
+	a, err := gateway.NewAuth(gateway.OAuthConfig{ClientID: "fixture", ClientSecret: "fixture", Origin: labOrigin, CallbackURL: labOrigin + "/auth/github/callback"},
+		gateway.AuthOptions{Provider: labProvider{}, Sink: labSink{}, Broker: labBroker{}, MicrosoftAppsFile: gateway.MicrosoftAppsFile, Log: gateway.CallbackLogger(os.Stderr)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	apps, err := listenMicrosoftApps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	go microsoftAppsServer(context.Background(), a, "").Serve(companionsOnly{apps})
+	cert, err := tls.LoadX509KeyPair("/run/oh-lab/tls.pem", "/run/oh-lab/tls.key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := tls.Listen("tcp", "127.0.0.1:8443", &tls.Config{Certificates: []tls.Certificate{cert}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Fatal(http.Serve(ln, gateway.NewWithAuth("", a)))
+}
+
+func labUser(uid int, name string, args ...string) *exec.Cmd {
+	cmd := exec.Command(name, args...)
+	cmd.Dir = "/"
+	cmd.Env = []string{"PATH=/usr/bin:/bin"}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(uid), Groups: []uint32{}}}
+	return cmd
+}
+
+func labRole(uid int, role string, env ...string) *exec.Cmd {
+	self, _ := os.Executable()
+	cmd := labUser(uid, self, "-test.run=^TestMicrosoftProtectedDistinctUIDs$", "-test.count=1")
+	cmd.Env = append(append(cmd.Env, "MICROSOFT_UID_CONTAINER=1", "LAB_ROLE="+role), env...)
+	return cmd
+}
+
+// entra is Microsoft, as far as this slice asks it for anything. It is strict
+// where the real one is: single-use codes, PKCE, the app's own signature. It
+// is stricter with refresh tokens: only the newest is honoured.
+type entra struct {
+	t      *testing.T
+	public *rsa.PublicKey
+	dials  atomic.Int32
+
+	mu       sync.Mutex
+	codes    map[string]url.Values // code → the authorize request it answers
+	refresh  string
+	bearer   string
+	issued   int
+	lifetime int
+	requests []string
+	hold     chan struct{} // a refresh waits for it after rotating
+	held     chan struct{}
+}
+
+func (e *entra) approve(q url.Values) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	code := fmt.Sprintf("synthetic-code-%d", len(e.codes)+1)
+	e.codes[code] = q
+	return code
+}
+
+func (e *entra) set(f func()) { e.mu.Lock(); defer e.mu.Unlock(); f() }
+
+func (e *entra) seen() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return slices.Clone(e.requests)
+}
+
+func (e *entra) assertion(form url.Values) bool {
+	parts := strings.Split(form.Get("client_assertion"), ".")
+	if len(parts) != 3 || form.Get("client_assertion_type") != "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" {
+		return false
+	}
+	sum := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
+	sig, _ := base64.RawURLEncoding.DecodeString(parts[2])
+	raw, _ := base64.RawURLEncoding.DecodeString(parts[1])
+	var claims struct {
+		Aud, Iss string
+		Exp      int64
+	}
+	return json.Unmarshal(raw, &claims) == nil && claims.Iss == labClient && claims.Aud == "https://login.microsoftonline.com/"+labTenant+"/oauth2/v2.0/token" &&
+		claims.Exp > time.Now().Unix() && rsa.VerifyPSS(e.public, crypto.SHA256, sum[:], sig, nil) == nil
+}
+
+func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	refuse := func(code string) {
+		w.WriteHeader(400)
+		fmt.Fprintf(w, `{"error":%q,"error_description":"synthetic"}`, code)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.requests = append(e.requests, r.Method+" "+r.Host+r.URL.Path)
+	if r.Host == "graph.microsoft.com" {
+		if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer "+e.bearer {
+			w.WriteHeader(401)
+			return
+		}
+		switch r.URL.Path {
+		case "/v1.0/me":
+			fmt.Fprintf(w, `{"id":%q,"userPrincipalName":"aino@example.test"}`, labObject)
+		case "/v1.0/sites":
+			fmt.Fprintf(w, `{"value":[{"id":%q,"displayName":"Projects"}]}`, labSite)
+		case "/v1.0/sites/" + labSite + "/drives":
+			fmt.Fprintf(w, `{"value":[{"id":%q,"name":"Documents","driveType":"documentLibrary"}]}`, labDrive)
+		case "/v1.0/drives/" + labDrive + "/root/children":
+			fmt.Fprint(w, `{"value":[{"name":"Plan.docx","file":{},"@microsoft.graph.downloadUrl":"https://store.invalid/capability"}]}`)
+		default:
+			w.WriteHeader(404)
+		}
+		return
+	}
+	if r.Host != "login.microsoftonline.com" || r.Method != "POST" || r.URL.Path != "/"+labTenant+"/oauth2/v2.0/token" || r.ParseForm() != nil {
+		e.t.Errorf("unexpected request %s %s%s", r.Method, r.Host, r.URL.Path)
+		w.WriteHeader(404)
+		return
+	}
+	if !e.assertion(r.PostForm) || r.PostForm.Get("client_id") != labClient {
+		refuse("invalid_client")
+		return
+	}
+	nonce := ""
+	switch r.PostForm.Get("grant_type") {
+	case "authorization_code":
+		q, ok := e.codes[r.PostForm.Get("code")]
+		sum := sha256.Sum256([]byte(r.PostForm.Get("code_verifier")))
+		if !ok || q == nil || base64.RawURLEncoding.EncodeToString(sum[:]) != q.Get("code_challenge") || r.PostForm.Get("redirect_uri") != q.Get("redirect_uri") {
+			refuse("invalid_grant")
+			return
+		}
+		e.codes[r.PostForm.Get("code")] = nil
+		nonce = q.Get("nonce")
+	case "refresh_token":
+		if r.PostForm.Get("refresh_token") != e.refresh {
+			refuse("invalid_grant")
+			return
+		}
+	default:
+		refuse("unsupported_grant_type")
+		return
+	}
+	e.issued++
+	e.refresh, e.bearer = fmt.Sprintf("synthetic-refresh-%d", e.issued), fmt.Sprintf("synthetic-access-%d", e.issued)
+	if hold := e.hold; hold != nil && nonce == "" {
+		e.hold = nil
+		close(e.held)
+		e.mu.Unlock()
+		<-hold
+		e.mu.Lock()
+	}
+	b64 := func(v any) string { b, _ := json.Marshal(v); return base64.RawURLEncoding.EncodeToString(b) }
+	now := time.Now().Unix()
+	uid, utid, _ := strings.Cut(labHome, ".")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"token_type": "Bearer", "scope": "openid profile offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Files.Read.All https://graph.microsoft.com/Sites.Read.All",
+		"expires_in": e.lifetime, "ext_expires_in": e.lifetime, "access_token": e.bearer, "refresh_token": e.refresh, "client_info": b64(map[string]string{"uid": uid, "utid": utid}),
+		"id_token": b64(map[string]string{"alg": "none"}) + "." + b64(map[string]any{"aud": labClient, "iss": "https://login.microsoftonline.com/" + labTenant + "/v2.0", "iat": now, "nbf": now, "exp": now + 3600,
+			"tid": labTenant, "oid": labObject, "sub": "s", "preferred_username": "aino@example.test", "nonce": nonce}) + ".c2ln",
+	})
+}
+
+type countingListener struct {
+	net.Listener
+	n *atomic.Int32
+}
+
+func (l countingListener) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err == nil {
+		l.n.Add(1)
+	}
+	return c, err
+}
+
+func labKeyPair(t *testing.T, names ...string) (certPEM, keyPEM []byte, public *rsa.PublicKey) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: "synthetic"}, DNSNames: names, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true}
+	der, err := x509.CreateCertificate(rand.Reader, c, c, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkcs8, _ := x509.MarshalPKCS8PrivateKey(key)
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8}), &key.PublicKey
+}
+
+func labDir(t *testing.T, path string, uid, gid int, mode uint32) {
+	t.Helper()
+	if err := os.MkdirAll(path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if os.Chown(path, uid, gid) != nil || syscall.Chmod(path, mode) != nil {
+		t.Fatal("prepare", path)
+	}
+}
+
+func labFile(t *testing.T, path string, b []byte, uid int, mode os.FileMode) {
+	t.Helper()
+	if err := os.WriteFile(path, b, 0600); err != nil || os.Chown(path, uid, uid) != nil || os.Chmod(path, mode) != nil {
+		t.Fatal("prepare", path, err)
+	}
+}
+
+// browser is the person's own signed-in browser.
+type browser struct {
+	t       *testing.T
+	client  *http.Client
+	cookies []*http.Cookie
+	csrf    string
+}
+
+func (b *browser) do(method, path, body string) (*http.Response, string) {
+	b.t.Helper()
+	r, _ := http.NewRequest(method, labOrigin+path, strings.NewReader(body))
+	for _, c := range b.cookies {
+		r.AddCookie(c)
+	}
+	if method == "POST" {
+		r.Header.Set("Origin", labOrigin)
+		r.Header.Set("X-Agent-Host-CSRF", b.csrf)
+	}
+	resp, err := b.client.Do(r)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	return resp, string(out)
+}
+
+type labView struct {
+	Available   bool
+	SignIn      string `json:"sign_in"`
+	Connections []struct {
+		ID, State, Generation string
+		Granted, Allowed      []string
+	}
+}
+
+func (b *browser) view() labView {
+	b.t.Helper()
+	resp, body := b.do("POST", "/api/v1/account/microsoft/status", "")
+	var v labView
+	if resp.StatusCode != 200 || json.Unmarshal([]byte(body), &v) != nil {
+		b.t.Fatalf("status %d %s", resp.StatusCode, body)
+	}
+	return v
+}
+
+func (b *browser) allow(switches string) {
+	b.t.Helper()
+	c := b.view().Connections[0]
+	if resp, body := b.do("POST", "/api/v1/account/microsoft/allow", fmt.Sprintf(`{"connection":%q,"generation":%q,"allowed":[%s]}`, c.ID, c.Generation, switches)); resp.StatusCode != 200 {
+		b.t.Fatalf("allow %d %s", resp.StatusCode, body)
+	}
+}
+
+func (b *browser) connect(e *entra) string {
+	b.t.Helper()
+	resp, body := b.do("POST", "/api/v1/account/microsoft/connect", `{"tenant_id":"`+labTenant+`"}`)
+	var reply struct{ Location string }
+	if resp.StatusCode != 200 || json.Unmarshal([]byte(body), &reply) != nil {
+		b.t.Fatalf("connect %d %s", resp.StatusCode, body)
+	}
+	at, _ := url.Parse(reply.Location)
+	back := url.Values{"code": {e.approve(at.Query())}, "state": {at.Query().Get("state")}, "session_state": {"x"}}
+	if resp, body := b.do("GET", "/auth/microsoft/callback?"+back.Encode(), ""); resp.StatusCode != 303 || resp.Header.Get("Location") != "/settings/agent-data" {
+		b.t.Fatalf("callback %d %s", resp.StatusCode, body)
+	}
+	return b.view().SignIn
+}
+
+func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
+	if os.Getenv("MICROSOFT_UID_CONTAINER") != "1" {
+		t.Skip("requires scripts/test-microsoft-protected-uids.sh disposable container")
+	}
+	switch os.Getenv("LAB_ROLE") {
+	case "gateway":
+		labGatewayProcess(t)
+	case "raw-use":
+		// A program that speaks to the socket itself, without the relay.
+		c, err := net.DialTimeout("unix", labUse, time.Second)
+		if err != nil {
+			fmt.Println("LAB unreachable")
+			return
+		}
+		body := os.Getenv("LAB_BODY")
+		fmt.Fprintf(c, "POST /v1/microsoft/use HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: %d\r\n\r\n%s", len(body), body)
+		b, _ := io.ReadAll(c)
+		fmt.Printf("LAB %q\n", b)
+		return
+	case "reach":
+		// What else an account can touch: the control socket, the
+		// gateway's private endpoint and the companion's state.
+		for _, path := range []string{"/run/open-habitat/users/alice/secrets.sock", secrets.MicrosoftAppsSocket} {
+			answer := "none"
+			if c, err := net.DialTimeout("unix", path, time.Second); err == nil {
+				_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+				fmt.Fprintf(c, "POST /v1/microsoft/app HTTP/1.1\r\nHost: x\r\nContent-Length: 52\r\n\r\n{\"tenant_id\":\"%s\"}", labTenant)
+				if b, _ := io.ReadAll(c); len(b) > 0 {
+					answer = string(b)
+				}
+			}
+			fmt.Printf("LAB %s %q\n", path, answer)
+		}
+		for _, path := range []string{labState, labState + "/microsoft", gateway.MicrosoftAppsFile, "/proc/" + os.Getenv("LAB_PID") + "/environ", "/proc/" + os.Getenv("LAB_PID") + "/mem"} {
+			_, err := os.ReadFile(path)
+			fmt.Printf("LAB %s denied=%v\n", path, os.IsPermission(err))
+		}
+		return
+	}
+	if os.Geteuid() != 0 {
+		t.Fatal("container root required")
+	}
+
+	// The host as activation leaves it.
+	labDir(t, "/run/oh-lab", 0, 0, 0755)
+	labDir(t, "/run/open-habitat", 0, labGateway, 0710)
+	labDir(t, "/run/open-habitat/users", 0, labGateway, 0710)
+	labDir(t, "/run/open-habitat/users/alice", 0, labGateway, 0710)
+	labDir(t, "/run/open-habitat-site-services", labGateway, labGateway, 0755)
+	labDir(t, gateway.StateDir, labGateway, labGateway, 0700)
+	labDir(t, "/var/lib/oh-secrets", 0, 0, 0755)
+	labDir(t, labState, labCompanion, labCompanion, 0700)
+	labDir(t, "/run/oh-egress", 0, 0, 0711)
+	labDir(t, "/run/oh-egress/alice", labCompanion, labAlice, 02750)
+	labDir(t, "/home/alice", labAlice, labAlice, 0700)
+
+	webCert, webKey, _ := labKeyPair(t, "login.microsoftonline.com", "graph.microsoft.com", "habitat.example.test")
+	labFile(t, "/run/oh-lab/tls.pem", webCert, 0, 0644)
+	labFile(t, "/run/oh-lab/tls.key", webKey, labGateway, 0600)
+	labDir(t, "/etc/ssl/certs", 0, 0, 0755)
+	labFile(t, "/etc/ssl/certs/ca-certificates.crt", webCert, 0, 0644)
+	appCert, appKey, appPublic := labKeyPair(t)
+	apps, _ := json.Marshal(map[string]any{"version": 1, "apps": []map[string]string{{"tenant_id": labTenant, "label": "Example Oy", "client_id": labClient, "certificate": string(appCert), "private_key": string(appKey)}}})
+	labFile(t, gateway.MicrosoftAppsFile, apps, labGateway, 0600)
+	labFile(t, "/opt/open-habitat/integrations.json", []byte(`{"tools":{"microsoft-protected":"/opt/lab/microsoft-protected"}}`), 0, 0644)
+
+	e := &entra{t: t, public: appPublic, codes: map[string]url.Values{}, lifetime: 3600}
+	pair, err := tls.X509KeyPair(webCert, webKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tcp, err := net.Listen("tcp", "127.0.0.1:443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go http.Serve(tls.NewListener(countingListener{tcp, &e.dials}, &tls.Config{Certificates: []tls.Certificate{pair}}), e)
+
+	var log bytes.Buffer
+	var gw *exec.Cmd
+	startGateway := func() {
+		t.Helper()
+		os.Remove(secrets.MicrosoftAppsSocket)
+		gw = labRole(labGateway, "gateway")
+		gw.Stdout, gw.Stderr = &log, &log
+		if err := gw.Start(); err != nil {
+			t.Fatal(err)
+		}
+		labEventually(t, "gateway", func() bool {
+			c, err := net.Dial("tcp", "127.0.0.1:8443")
+			if err == nil {
+				c.Close()
+			}
+			return err == nil
+		})
+	}
+	startGateway()
+	defer func() { gw.Process.Kill(); gw.Wait() }()
+
+	var companion *exec.Cmd
+	startCompanion := func() {
+		t.Helper()
+		path := secrets.SocketPath("alice")
+		os.Remove(path)
+		os.Remove(labUse)
+		ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ln.SetUnlinkOnClose(false)
+		os.Chown(path, labCompanion, labGateway)
+		os.Chmod(path, 0660)
+		f, _ := ln.File()
+		// systemd's activation: the listener as fd 3, named, for this PID.
+		companion = labUser(labCompanion, "/bin/sh", "-c", `LISTEN_PID=$$ exec "$0" secrets exec --person alice`, labBinary)
+		companion.Env = append(companion.Env, "LISTEN_FDS=1", "LISTEN_FDNAMES=secrets", "OH_SECRETS_PERSON_UID="+strconv.Itoa(labAlice))
+		companion.ExtraFiles = []*os.File{f}
+		companion.Stdout, companion.Stderr = &log, &log
+		if err := companion.Start(); err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+		ln.Close()
+		labEventually(t, "use socket", func() bool { _, err := os.Lstat(labUse); return err == nil })
+	}
+	stop := func(sig syscall.Signal) { t.Helper(); companion.Process.Signal(sig); companion.Wait() }
+	startCompanion()
+	defer func() { stop(syscall.SIGKILL) }()
+
+	b := &browser{t: t, client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "tcp", "127.0.0.1:8443")
+		}}}}
+	signInBrowser := func() {
+		t.Helper()
+		b.cookies = nil
+		resp, _ := b.do("GET", "/auth/github/start", "")
+		at, _ := url.Parse(resp.Header.Get("Location"))
+		b.cookies = resp.Cookies()
+		resp, _ = b.do("GET", "/auth/github/callback?state="+url.QueryEscape(at.Query().Get("state"))+"&code=x", "")
+		b.cookies = resp.Cookies()
+		_, session := b.do("GET", "/auth/session", "")
+		m := regexp.MustCompile(`"csrf":"([^"]+)"`).FindStringSubmatch(session)
+		if m == nil {
+			t.Fatal("session", session)
+		}
+		b.csrf = m[1]
+	}
+	signInBrowser()
+
+	// The three callers of the brief. The kernel sees one UID for all.
+	rpc := func(tool, args string) string {
+		return fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":%q,"arguments":%s}}`+"\n", tool, args)
+	}
+	relay := func(uid int, tool, args string) string {
+		t.Helper()
+		cmd := labUser(uid, labBinary, "mcp-relay", "microsoft-protected")
+		cmd.Stdin = strings.NewReader(rpc(tool, args))
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatal("relay", err)
+		}
+		return labText(t, out)
+	}
+	worker := func(tool, args string) string {
+		t.Helper()
+		cmd := labUser(labAlice, "/bin/sh", "-c", `"$0" mcp-relay microsoft-protected`, labBinary)
+		cmd.Env = append(cmd.Env, "TASKFLEET_RUN_ID=synthetic", "HOME=/home/alice")
+		cmd.SysProcAttr.Setsid = true
+		cmd.Stdin = strings.NewReader(rpc(tool, args))
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatal("worker relay", err)
+		}
+		return labText(t, out)
+	}
+	raw := func(uid int, body string) string {
+		t.Helper()
+		out, err := labRole(uid, "raw-use", "LAB_BODY="+body).Output()
+		if err != nil {
+			t.Fatal("raw", err)
+		}
+		return string(out)
+	}
+	field := func(reply, list, name string) string {
+		t.Helper()
+		var v map[string]json.RawMessage
+		var rows []map[string]any
+		if json.Unmarshal([]byte(reply), &v) != nil || json.Unmarshal(v[list], &rows) != nil || len(rows) != 1 {
+			t.Fatalf("no %s in %s", list, reply)
+		}
+		return rows[0][name].(string)
+	}
+
+	if out := b.connect(e); out != "connected" {
+		t.Fatalf("sign-in: %s\n%s", out, log.String())
+	}
+	id := field(relay(labAlice, "list_connections", "{}"), "connections", "id")
+	search := fmt.Sprintf(`{"connection":%q,"search":"Projects"}`, id)
+	dials := e.dials.Load()
+	if got := relay(labAlice, "find_sites", search); !strings.Contains(got, "not_allowed") || e.dials.Load() != dials {
+		t.Fatal("a new connection was not off:", got)
+	}
+	b.allow(`"files_read"`)
+	walk := func() string {
+		t.Helper()
+		site := field(relay(labAlice, "find_sites", search), "sites", "reference")
+		library := field(relay(labAlice, "list_libraries", fmt.Sprintf(`{"connection":%q,"site":%q}`, id, site)), "libraries", "reference")
+		return fmt.Sprintf(`{"connection":%q,"library":%q}`, id, library)
+	}
+	list := walk()
+	rawList := func() string {
+		return strings.Replace(strings.Replace(list, `"library"`, `"reference"`, 1), "{", `{"operation":"list_library",`, 1)
+	}
+	for who, got := range map[string]string{"conversation": relay(labAlice, "list_library", list), "worker": worker("list_library", list), "direct client": raw(labAlice, rawList())} {
+		if !strings.Contains(got, "Plan.docx") || strings.Contains(got, "store.invalid") || strings.Contains(got, labDrive) {
+			t.Fatalf("%s could not list the library, or saw too much: %s", who, got)
+		}
+	}
+
+	// Off: the same call from each, before and after a restart.
+	b.allow("")
+	refused := func(when, want string) {
+		t.Helper()
+		before, seen := e.dials.Load(), len(e.seen())
+		for who, got := range map[string]string{"conversation": relay(labAlice, "list_library", list), "worker": worker("list_library", list), "direct client": raw(labAlice, rawList())} {
+			if !strings.Contains(got, want) || strings.Contains(got, "Plan.docx") {
+				t.Errorf("%s, %s: %s", when, who, got)
+			}
+		}
+		if e.dials.Load() != before || len(e.seen()) != seen {
+			t.Errorf("%s: a refused call reached the network", when)
+		}
+	}
+	refused("turned off", "not_allowed")
+	stop(syscall.SIGTERM)
+	startCompanion()
+	refused("turned off, after a restart", "not_allowed")
+
+	// Another person, and what the person's own programs can reach.
+	b.allow(`"files_read"`)
+	list = walk()
+	before := e.dials.Load()
+	if got := raw(labBob, rawList()); !strings.Contains(got, "unreachable") {
+		t.Fatal("another person reached the use socket:", got)
+	}
+	if got := relay(labBob, "list_library", list); !strings.Contains(got, "unavailable") {
+		t.Fatal("another person's relay:", got)
+	}
+	if got := raw(labGateway, rawList()); !strings.Contains(got, "unreachable") {
+		t.Fatal("the gateway reached the use socket:", got)
+	}
+	for _, uid := range []int{labAlice, labBob} {
+		out, err := labRole(uid, "reach", "LAB_PID="+strconv.Itoa(companion.Process.Pid)).Output()
+		if err != nil || strings.Count(string(out), `"none"`) != 2 || strings.Count(string(out), "denied=true") != 5 {
+			t.Errorf("uid %d reached more than the use socket:\n%s", uid, out)
+		}
+	}
+	if e.dials.Load() != before {
+		t.Fatal("a refused caller caused a dial")
+	}
+
+	// Silent refresh: tokens that are spent at once, over a restart.
+	e.set(func() { e.lifetime = 90 })
+	stop(syscall.SIGTERM)
+	startCompanion()
+	for range 2 {
+		list = walk() // three calls, each with its own rotation
+	}
+	e.set(func() {
+		if e.issued < 6 {
+			t.Errorf("only %d tokens were issued", e.issued)
+		}
+	})
+
+	// The operator, the gateway and admission each stop the next dispatch.
+	e.set(func() { e.lifetime = 3600 })
+	list = walk()
+	labFile(t, labWithdrawn, nil, 0, 0644)
+	refused("withdrawn", "unavailable")
+	os.Remove(labWithdrawn)
+	labFile(t, gateway.MicrosoftAppsFile, []byte(`{"version":1,"apps":[]}`), labGateway, 0600)
+	refused("application removed", "unavailable")
+	labFile(t, gateway.MicrosoftAppsFile, apps, labGateway, 0600)
+	gw.Process.Kill()
+	gw.Wait()
+	refused("gateway stopped", "unavailable")
+	startGateway()
+	signInBrowser()
+
+	// The companion killed after Microsoft rotated and before it heard so.
+	e.set(func() { e.lifetime = 90 })
+	stop(syscall.SIGTERM)
+	startCompanion()
+	hold, held := make(chan struct{}), make(chan struct{})
+	e.set(func() { e.hold, e.held = hold, held })
+	pending := labUser(labAlice, labBinary, "mcp-relay", "microsoft-protected")
+	pending.Stdin = strings.NewReader(rpc("find_sites", search))
+	if err := pending.Start(); err != nil {
+		t.Fatal(err)
+	}
+	<-held
+	labNothingInProc(t)
+	stop(syscall.SIGKILL)
+	close(hold)
+	pending.Wait()
+	startCompanion()
+	if v := b.view(); v.Connections[0].State != "sign_in_required" {
+		t.Fatalf("after an interrupted rotation: %+v", v)
+	}
+	before = e.dials.Load()
+	if got := relay(labAlice, "find_sites", search); !strings.Contains(got, "sign_in_required") || e.dials.Load() != before {
+		t.Fatal("an interrupted rotation was tried again:", got)
+	}
+	if out := b.connect(e); out != "connected" {
+		t.Fatal("fresh sign-in:", out)
+	}
+	if v := b.view(); len(v.Connections) != 1 || !slices.Equal(v.Connections[0].Allowed, []string{"files_read"}) {
+		t.Fatalf("the same account's choice after a fresh sign-in: %+v", v)
+	}
+	walk()
+
+	// Disconnect leaves nothing here to call with.
+	if resp, body := b.do("POST", "/api/v1/account/microsoft/disconnect", fmt.Sprintf(`{"connection":%q}`, id)); resp.StatusCode != 200 || len(b.view().Connections) != 0 {
+		t.Fatal("disconnect", resp.StatusCode, body)
+	}
+	if entries, err := os.ReadDir(labState + "/microsoft"); err != nil || len(entries) != 0 {
+		t.Fatal("disconnect left state", entries, err)
+	}
+	before = e.dials.Load()
+	if got := relay(labAlice, "find_sites", search); !strings.Contains(got, "unknown_reference") || e.dials.Load() != before {
+		t.Fatal("after disconnect:", got)
+	}
+	if entries, _ := os.ReadDir("/home/alice"); len(entries) != 0 {
+		t.Fatal("something was written in the home", entries)
+	}
+	if s := log.String(); strings.Contains(s, "synthetic-") || strings.Contains(s, labObject) {
+		t.Fatal("a credential or provider identity in the logs:\n" + s)
+	}
+	for _, r := range e.seen() {
+		if !strings.HasPrefix(r, "GET graph.microsoft.com/v1.0/") && r != "POST login.microsoftonline.com/"+labTenant+"/oauth2/v2.0/token" {
+			t.Errorf("unexpected request %s", r)
+		}
+	}
+}
+
+func labText(t *testing.T, out []byte) string {
+	t.Helper()
+	var reply struct {
+		Result struct{ Content []struct{ Text string } }
+	}
+	line, _ := bufio.NewReader(bytes.NewReader(out)).ReadBytes('\n')
+	if json.Unmarshal(line, &reply) != nil || len(reply.Result.Content) != 1 {
+		t.Fatalf("relay said %q", out)
+	}
+	return reply.Result.Content[0].Text
+}
+
+// labNothingInProc looks, as root and while a refresh is running, at every
+// process's arguments and environment.
+func labNothingInProc(t *testing.T) {
+	t.Helper()
+	pids, _ := filepath.Glob("/proc/[0-9]*")
+	adapter := false
+	for _, dir := range pids {
+		for _, name := range []string{"cmdline", "environ"} {
+			b, _ := os.ReadFile(filepath.Join(dir, name))
+			if bytes.Contains(b, []byte("synthetic-refresh")) || bytes.Contains(b, []byte("synthetic-access")) || bytes.Contains(b, []byte("PRIVATE KEY")) {
+				t.Errorf("a credential in %s/%s", dir, name)
+			}
+			adapter = adapter || bytes.Contains(b, []byte("microsoft-protected-cli.mjs"))
+		}
+	}
+	if !adapter {
+		t.Error("the MSAL step was not running while its answer was held")
+	}
+}
+
+func labEventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if ok() {
+			return
+		}
+	}
+	t.Fatal("timed out waiting for", what)
+}
