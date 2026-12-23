@@ -1,8 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
-import { openHeaderPanel } from "./conversation-view";
-import { browseEditorFolder, editorEntry } from "./editor-path";
+import {
+  browseEditorFolder,
+  editorEntry,
+  openBlankEditor,
+} from "./editor-path";
 import { expect, test } from "./lab-host";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
@@ -52,7 +55,7 @@ for (const width of [1440, 390])
           await route.fulfill({ response, json });
         }
       });
-      await openHeaderPanel(page, "toggle-editor");
+      await openBlankEditor(page);
       const entry = (path: string) => editorEntry(page, path);
       await browseEditorFolder(page);
       await entry("cmd").click();

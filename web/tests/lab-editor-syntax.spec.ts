@@ -1,8 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
-import { openHeaderPanel } from "./conversation-view";
-import { openEditorEntry } from "./editor-path";
+import { openBlankEditor, openEditorEntry } from "./editor-path";
 import { expect, test } from "./lab-host";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
@@ -15,9 +14,8 @@ test("@lab editor opening measurement", async ({ page }, testInfo) => {
   const mountTimings: number[] = [];
   for (let i = 0; i < 7; i++) {
     await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
-    await openHeaderPanel(page, "toggle-editor");
+    await openBlankEditor(page);
     await expect(page.getByTestId("editor-document")).toHaveCount(0);
-    await page.getByTestId("editor-picker").click();
     await page
       .getByTestId("editor-file-entry")
       .and(page.locator('[data-path="cmd"]'))
@@ -98,7 +96,7 @@ for (const width of [1440, 390]) {
       "data-theme",
       "contrast",
     );
-    await openHeaderPanel(page, "toggle-editor");
+    await openBlankEditor(page);
     await openEditorEntry(page, "cmd/main.go");
 
     const editor = page.locator(".cm-editor");
@@ -245,7 +243,7 @@ for (const width of [1440, 390])
       await page.locator("html").evaluate((el, value) => {
         el.dataset.theme = value;
       }, theme);
-      await openHeaderPanel(page, "toggle-editor");
+      await openBlankEditor(page);
       const doc = page.getByTestId("editor-document");
       for (const sample of samples) {
         await openEditorEntry(page, sample.path);

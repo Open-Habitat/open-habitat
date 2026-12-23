@@ -3,8 +3,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot as captureSnapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
-import { openHeaderPanel } from "./conversation-view";
-import { editorFile, openEditorEntry } from "./editor-path";
+import { editorFile, openBlankEditor, openEditorEntry } from "./editor-path";
 import { createHostTest, expect } from "./worker-host";
 
 const test = createHostTest(false, { BROWSER_HOST_LAB: "1" });
@@ -43,7 +42,7 @@ for (const width of [1440, 390])
         ).toBe(true);
       }
       await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
-      await openHeaderPanel(page, "toggle-editor");
+      await openBlankEditor(page);
       const state = await (await page.request.get("/api/v1/snapshot")).json();
       const root = state.workspaces.find(
         (w: { name: string }) => w.name === "aurinkokello",

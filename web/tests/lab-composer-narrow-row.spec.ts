@@ -1,8 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
-import { openHeaderPanel } from "./conversation-view";
-import { openEditorEntry } from "./editor-path";
+import { openBlankEditor, openEditorEntry } from "./editor-path";
 import { expect, test } from "./lab-host";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
@@ -110,7 +109,7 @@ for (const width of [1280, 1440, 390]) {
     await page.evaluate(() => document.fonts.ready);
     if (width > 800) {
       const before = await box(page.locator(".ah-crow"));
-      await openHeaderPanel(page, "toggle-editor");
+      await openBlankEditor(page);
       await openEditorEntry(page, "cmd/main.go");
       await expect(page.getByTestId("editor-document")).toBeVisible();
       // The panel narrowed the column, which is the case under test.

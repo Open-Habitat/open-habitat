@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { openHeaderPanel } from "./conversation-view";
 
 export const editorEntry = (page: Page, path: string) =>
   page
@@ -10,6 +11,13 @@ export const editorSegment = (page: Page, path: string) =>
     .and(page.locator(`[data-path=${JSON.stringify(path)}]`));
 export const editorFile = (page: Page) =>
   page.locator('[data-editor-file="true"]');
+
+// A blank browser-editor launch opens Polku by itself once the editor has
+// loaded. Wait for it: a click on the root button before that closes it.
+export async function openBlankEditor(page: Page) {
+  await openHeaderPanel(page, "toggle-editor");
+  await expect(page.getByTestId("editor-file-picker")).toBeVisible();
+}
 
 export async function browseEditorFolder(page: Page, folder = "") {
   const list = page.getByTestId("editor-file-picker");

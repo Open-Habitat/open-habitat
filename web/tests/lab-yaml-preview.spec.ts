@@ -2,8 +2,8 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
-import { openHeaderPanel, pressHeaderRow } from "./conversation-view";
-import { editorEntry } from "./editor-path";
+import { pressHeaderRow } from "./conversation-view";
+import { editorEntry, openBlankEditor } from "./editor-path";
 import { expect, test } from "./lab-host";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
@@ -41,7 +41,7 @@ for (const width of [1440, 390]) {
       // Enable while the conversation controls are visible; opening a panel
       // remains a safe action in Explain mode, also at phone width.
       await pressHeaderRow(page, "explain");
-      await openHeaderPanel(page, "toggle-editor");
+      await openBlankEditor(page);
       const path = page.getByTestId("editor-picker");
       const card = page.getByTestId("explain-card");
       const explain = async (target: typeof path, id: string) => {
@@ -57,7 +57,6 @@ for (const width of [1440, 390]) {
         }
       };
       await explain(path, "D02");
-      await path.click();
       const entry = editorEntry(page, "preview.yml");
       await explain(entry, "D06");
       const newFile = page.getByTestId("editor-path-new");

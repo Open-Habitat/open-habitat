@@ -3,8 +3,12 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot as captureSnapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
-import { openHeaderPanel } from "./conversation-view";
-import { browseEditorFolder, editorEntry, editorFile } from "./editor-path";
+import {
+  browseEditorFolder,
+  editorEntry,
+  editorFile,
+  openBlankEditor,
+} from "./editor-path";
 import { createHostTest, expect } from "./worker-host";
 
 const test = createHostTest(false, { BROWSER_HOST_LAB: "1" });
@@ -47,8 +51,7 @@ for (const width of [1366, 390])
       await page.getByTestId("menu-explain").click();
       if (width === 390)
         await page.locator('[data-testid="close-navigation"]:visible').click();
-      await openHeaderPanel(page, "toggle-editor");
-      await expect(page.getByTestId("editor-picker")).toBeVisible();
+      await openBlankEditor(page);
       await page.locator("html").evaluate((el, theme) => {
         el.dataset.theme = theme;
       }, theme);
