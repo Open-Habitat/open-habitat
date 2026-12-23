@@ -1,0 +1,30 @@
+import { locale } from "../../../i18n";
+import { inviteText } from "../../serverInvites";
+
+export default locale("zh-CN", inviteText, {
+  heading: "邀请",
+  invite: "邀请",
+  invitation: "邀请",
+  note: "邀请谁？（可选）",
+  noteLong: "请缩短备注。",
+  admin: "邀请为管理员",
+  adminLink: "管理员邀请",
+  duration: "链接只能使用一次，有效期为72小时。",
+  mint: "创建邀请链接",
+  once: "请立即复制链接。链接不会再次显示。",
+  address: "邀请链接",
+  copy: "复制链接",
+  copied: "已复制",
+  done: "完成",
+  cancel: "取消",
+  revoke: "撤销邀请",
+  refresh: "刷新邀请",
+  open: "未使用",
+  used: "已使用",
+  revoked: "已撤销",
+  expires: (date) => `有效期至${date}`,
+  createdBy: (name) => (name ? `创建者：${name}` : "无法获取创建者的姓名"),
+  disabled: "服务器运营者尚未在此服务器上启用新邀请。",
+  unavailable: "无法确认邀请的状态。请先刷新列表，再重试。",
+  full: "邀请列表已满。较早的邀请过期后，你可以再创建新链接。",
+});
