@@ -635,7 +635,7 @@ func TestInvitationWorksBeforeTheFirstMessage(t *testing.T) {
 	if code != 200 || !strings.Contains(body, `"entries":[]`) || !strings.Contains(body, `"older_complete":true`) {
 		t.Fatal("history", code, body)
 	}
-	historyMatchesSchema(t, body)
+	validateAgainstSchema(t, "history.schema.json", "historyPage", []byte(body))
 	// The owner's own facts are readable too, not an outage.
 	w := httptest.NewRecorder()
 	c.sharedState(w, httptest.NewRequest("GET", "/api/v1/conversations/"+memberConv+"/shared", nil), memberConv)
