@@ -158,6 +158,7 @@ export default locale("zh-TW", schedulesText, {
   },
   defaultModel: "預設模型",
   chooseModel: "為這個排程選擇模型",
+  changeModel: "變更這個排程的模型",
   modelOnlyHere: "這個選擇只用於這個排程，不會變更你對話的模型。",
   modelPaused: "排程需要另外恢復。錯過的執行不會補做。",
   interactiveModel: (model) =>
