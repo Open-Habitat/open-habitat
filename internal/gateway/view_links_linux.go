@@ -160,7 +160,9 @@ func validViewAddress(v viewAddress) bool {
 	if !validViewRecipients(v) || (v.EndedItem == "") != v.EndedAt.IsZero() || v.EndedItem != "" && !sameItemKind(v, v.EndedItem) || !viewAddressIDPattern.MatchString(v.ID) || !validViewLinkToken(v.Entry) || !validViewLinkToken(v.Token) || v.Entry == v.Token || !validAddressItem(v.ViewID, v.OfferID) || !publication.ValidTitle(v.Title) || v.Created.IsZero() || !v.PublicUntil.IsZero() && !v.PublicUntil.After(v.Created) || v.Frozen != "" && !publication.ValidDigest(v.Frozen) {
 		return false
 	}
-	if !v.PublishedAt.IsZero() && (v.PublishedAt.Before(v.Created) || !v.PublishedAt.Before(v.PublicUntil) || v.Frozen == "") {
+	// A link moved to a newer version keeps its start, which can be before that
+	// version's own address was made.
+	if !v.PublishedAt.IsZero() && (!v.PublishedAt.Before(v.PublicUntil) || v.Frozen == "") {
 		return false
 	}
 	route, ok := brokerIdentity(v.Owner.Subject, BrokerReply{Route: &BrokerRoute{UID: uint32(v.Owner.UID), Username: v.Owner.Username, Socket: v.Owner.Socket}, Epoch: 1, Generation: 1})
@@ -208,15 +210,20 @@ func (v viewAddress) withinLinkRule(now time.Time, days int, clamp bool) bool {
 	return days > 0 && v.public(now) && now.Before(v.linkDeadline(days, clamp))
 }
 
+// termStart is when the current publication began; an old record does not say,
+// and its address's creation is the conservative bound.
+func (v viewAddress) termStart() time.Time {
+	if v.PublishedAt.IsZero() {
+		return v.Created
+	}
+	return v.PublishedAt
+}
+
 func (v viewAddress) linkDeadline(days int, clamp bool) time.Time {
 	if !clamp || days <= 0 || v.PublicUntil.IsZero() {
 		return v.PublicUntil
 	}
-	start := v.PublishedAt
-	if start.IsZero() {
-		start = v.Created
-	} // conservative bound for an old publication
-	if bound := start.Add(time.Duration(days) * 24 * time.Hour); bound.Before(v.PublicUntil) {
+	if bound := v.termStart().Add(time.Duration(days) * 24 * time.Hour); bound.Before(v.PublicUntil) {
 		return bound
 	}
 	return v.PublicUntil
@@ -1190,7 +1197,8 @@ func (a *Auth) deleteViewAddress(w http.ResponseWriter, owner *session, id strin
 			if owner != nil && v.Follow != nil && v.Follow.Current != v.item() {
 				// The owner deletes this version's address, not the share
 				// that began here and shows another version now.
-				v.Entry, v.Token, v.PublicUntil, v.Frozen = entry, token, time.Time{}, ""
+				v.Entry, v.Token = entry, token
+				v.unpublish()
 				next[id] = v
 				return true
 			}

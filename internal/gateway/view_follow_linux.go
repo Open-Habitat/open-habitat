@@ -1070,7 +1070,8 @@ func (a *Auth) moveViewAddress(w http.ResponseWriter, r *http.Request, s session
 	a.mu.Lock()
 	usable := a.viewAddressStoreUsable()
 	from, ok := a.viewAddresses[id]
-	public := ok && from.public(a.now())
+	days, clamp := a.viewLinkRule()
+	public := ok && from.withinLinkRule(a.now(), days, clamp)
 	to, reserved := a.ownedAddressLocked(s, item)
 	a.mu.Unlock()
 	if !usable {
@@ -1130,7 +1131,8 @@ func (a *Auth) moveViewAddress(w http.ResponseWriter, r *http.Request, s session
 	now := a.now()
 	current, ok := a.viewAddresses[id]
 	existing, have := a.ownedAddressLocked(s, item)
-	if have && existing.ID != to.ID || !have && reserved || !ok || current.Token != from.Token || !current.public(now) || !a.viewSharingEnabled() {
+	days, clamp = a.viewLinkRule()
+	if have && existing.ID != to.ID || !have && reserved || !ok || current.Token != from.Token || !current.withinLinkRule(now, days, clamp) {
 		safe(w, 409, "view_address_not_public")
 		return
 	}
@@ -1156,8 +1158,10 @@ func (a *Auth) moveViewAddress(w http.ResponseWriter, r *http.Request, s session
 		safe(w, 503, "view_addresses_unavailable")
 		return
 	}
-	to.Entry, to.Token, to.PublicUntil, to.Frozen = current.Entry, current.Token, current.PublicUntil, digest
-	current.Entry, current.Token, current.PublicUntil, current.Frozen = entry, token, time.Time{}, ""
+	// The link's term goes on: moving it is no new publication.
+	to.Entry, to.Token, to.PublicUntil, to.PublishedAt, to.Frozen = current.Entry, current.Token, current.PublicUntil, current.termStart(), digest
+	current.Entry, current.Token = entry, token
+	current.unpublish()
 	if err := a.changeViewAddresses(func(next map[string]viewAddress) bool {
 		next[current.ID], next[to.ID] = current, to
 		return true

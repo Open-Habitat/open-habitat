@@ -515,6 +515,7 @@ func TestPublicLinkMovesOnlyByItsOwner(t *testing.T) {
 	d := newFollowDesk(t)
 	id := d.share("github:43")
 	public := d.publish(id, 1)
+	published := d.a.viewAddresses[id].PublishedAt
 	d.offer(followV2, "second")
 	d.sync(id)
 	if v := d.a.viewAddresses[id]; v.item() != followV1 || v.Token == "" || !v.public(d.a.now()) {
@@ -534,8 +535,23 @@ func TestPublicLinkMovesOnlyByItsOwner(t *testing.T) {
 	if old.public(d.a.now()) || old.Follow == nil || d.a.viewAddresses[moved.AddressID].Follow != nil {
 		t.Fatal("the link took the share with it, or stayed on the old version")
 	}
+	stored := func(what string) {
+		t.Helper()
+		for _, v := range d.a.viewAddresses {
+			v.Owner.Socket = "/run/open-habitat/users/" + v.Owner.Username + "/daemon.sock"
+			if !validViewAddress(v) {
+				t.Fatalf("%s: the store would not be read again: %+v", what, v)
+			}
+		}
+	}
+	stored("moved")
+	if start := d.a.viewAddresses[moved.AddressID].PublishedAt; !start.Equal(published) {
+		t.Fatalf("moving the link started a new term: %s, was %s", start, published)
+	}
+	d.publish(id, 1)
 	// Deleting the first version's address leaves the share it carries.
 	d.do("POST", "host.test", viewAddressDeletePath, `{"address_id":"`+id+`"}`, appWrite)
+	stored("deleted")
 	if got, _ := d.shows(id); got != followV2 {
 		t.Fatalf("the share ended with an old version's address: %q", got)
 	}
