@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  accountRegionAndPlan,
+  routePresentation,
+} from "../components/aiRoutePresentation";
 import { Callout } from "../components/Callout";
 import {
   ControlButton,
@@ -10,6 +14,7 @@ import { Surface } from "../components/Surface";
 import { formatDate, formatNumber, useLanguage, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { siteRulesText } from "../text/siteRules";
+import { useModelPickerServer } from "./modelPickerRoutes";
 import { shownSettingsSections } from "./settingsIndex";
 import { settingsHref } from "./settingsRoute";
 import {
@@ -18,9 +23,11 @@ import {
   type RuleId,
   type RuleList,
   type RulePreview,
+  type RuleRoute,
   type RuleRow,
   type RuleValue,
   readRules,
+  sameRuleValue,
   saveRule,
 } from "./siteRules";
 import "./SiteRulesSettings.css";
@@ -30,6 +37,8 @@ const ruleRows = {
   scheduled_runs: "rule-schedules",
   public_links: "rule-links",
   "file_offers.max_bytes": "rule-files",
+  "ai.providers": "rule-ai-routes",
+  "ai.own_keys": "rule-own-keys",
 } as const;
 
 type Summary = "aiavain" | "saneluavain" | "keskustelut" | "levy";
@@ -38,7 +47,7 @@ const groups: readonly {
   rules: readonly RuleId[];
   links?: readonly Summary[];
 }[] = [
-  { id: "people", rules: ["editor.extensions"] },
+  { id: "people", rules: ["ai.providers", "ai.own_keys", "editor.extensions"] },
   { id: "agents", rules: ["scheduled_runs"], links: ["keskustelut"] },
   { id: "sharing", rules: ["public_links", "file_offers.max_bytes"] },
   { id: "server", rules: [], links: ["aiavain", "saneluavain", "levy"] },
@@ -52,7 +61,10 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
   );
   const [list, setList] = useState<RuleList>();
   const [readError, setReadError] = useState(false);
-  const [notice, setNotice] = useState<"saved" | "conflict" | "saveError">();
+  const [notice, setNotice] = useState<
+    "saved" | "conflict" | "saveError" | "strandsKey" | "strandsOffer"
+  >();
+  const { server } = useModelPickerServer();
   const [change, setChange] = useState<RuleChange>();
   const [preview, setPreview] = useState<RulePreview>();
   const [previewError, setPreviewError] = useState(false);
@@ -88,21 +100,31 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
         setChange(undefined);
         setNotice("conflict");
         refresh();
+      } else if (
+        result.kind === "strandsKey" ||
+        result.kind === "strandsOffer"
+      ) {
+        setChange(undefined);
+        setNotice(result.kind);
       } else setPreviewError(true);
     });
     return () => controller.abort();
   }, [change, csrf, refresh]);
+  // A route toggled in an open change keeps the focus on its chip.
+  const changing = change?.id;
   useEffect(() => {
-    if (change) previewRegion.current?.focus();
-  }, [change]);
+    if (changing) previewRegion.current?.focus();
+  }, [changing]);
 
   function propose(row: RuleRow, value?: RuleValue) {
     if (
       !list ||
       !csrf ||
-      change ||
+      saving ||
+      (change && !(change.id === row.id && Array.isArray(value))) ||
       row.locked ||
-      value === row.value ||
+      (value !== undefined &&
+        sameRuleValue(value, change?.value ?? row.value)) ||
       (!row.available && value !== undefined)
     )
       return;
@@ -124,12 +146,17 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
       setNotice("saved");
       editRow.current?.focus();
     } else {
-      setNotice(result.kind === "conflict" ? "conflict" : "saveError");
+      setNotice(result.kind === "unavailable" ? "saveError" : result.kind);
       refresh();
     }
   }
 
   function displayValue(id: RuleId, value: RuleValue) {
+    if (Array.isArray(value))
+      return value.length
+        ? t.chosenRoutes(formatNumber(value.length))
+        : t.noRoutes;
+    if (typeof value === "boolean") return value ? t.ownKeysOn : t.off;
     if (typeof value !== "number") return t[value];
     if (value === 0) return t.off;
     if (id === "scheduled_runs") return t.maxSchedules(formatNumber(value));
@@ -142,6 +169,12 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
 
   function consequences(row: RuleRow, value: RuleValue) {
     switch (row.id) {
+      case "ai.providers":
+        return Array.isArray(value) && !value.length
+          ? t.consequences.noRoutes
+          : t.consequences.routes;
+      case "ai.own_keys":
+        return t.consequences.ownKeys;
       case "editor.extensions":
         return t.consequences.editor;
       case "scheduled_runs":
@@ -155,6 +188,73 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
     }
   }
 
+  function routeName(id: string) {
+    const route = server?.routes.find((r) => r.provider === id);
+    return route
+      ? `${routePresentation(route)[0]} · ${accountRegionAndPlan(route)}`
+      : id;
+  }
+
+  /** All routes, or a set of them: subscriptions apart from API keys. */
+  function renderRoutes(
+    row: RuleRow,
+    routes: RuleRoute[],
+    value: RuleValue,
+    disabled: boolean,
+    label: string,
+  ) {
+    const chosen = Array.isArray(value) ? value : undefined;
+    return (
+      <>
+        <Segmented
+          data-testid="rule-route-mode"
+          label={label}
+          value={chosen ? "chosen" : "all"}
+          isDisabled={disabled}
+          options={[
+            { id: "all", label: t.all },
+            { id: "chosen", label: t.onlyChosen },
+          ]}
+          onChange={(mode) =>
+            propose(row, mode === "all" ? "all" : routes.map((r) => r.id))
+          }
+        />
+        {chosen &&
+          (["subscription", "key"] as const).map((group) => (
+            <fieldset key={group} className="sr-routes">
+              <legend className="s-desc">{t.routeGroups[group]}</legend>
+              {routes
+                .filter((r) => (r.payment === "api_key") === (group === "key"))
+                .map((r) => {
+                  const on = chosen.includes(r.id);
+                  return (
+                    <ControlButton
+                      key={r.id}
+                      size="row"
+                      data-testid={`rule-route-${r.id}`}
+                      aria-pressed={on}
+                      isDisabled={disabled}
+                      onPress={() =>
+                        propose(
+                          row,
+                          routes
+                            .map((x) => x.id)
+                            .filter((id) =>
+                              id === r.id ? !on : chosen.includes(id),
+                            ),
+                        )
+                      }
+                    >
+                      {routeName(r.id)}
+                    </ControlButton>
+                  );
+                })}
+            </fieldset>
+          ))}
+      </>
+    );
+  }
+
   function renderRow(row: RuleRow) {
     const id = ruleRows[row.id];
     const name = names?.rows.find((item) => item.id === id);
@@ -163,7 +263,12 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
     const editing = change?.id === row.id;
     const disabled = !csrf || !!change;
     const allowed = row.allowed;
-    const target = editing && preview ? preview.value : row.value;
+    const target =
+      editing && Array.isArray(change.value)
+        ? change.value
+        : editing && preview
+          ? preview.value
+          : row.value;
     return (
       <div
         key={id}
@@ -200,7 +305,22 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
         </div>
         <div className="s-val">
           {row.locked || !row.available ? (
-            <strong>{displayValue(row.id, row.value)}</strong>
+            <>
+              <strong>{displayValue(row.id, row.value)}</strong>
+              {Array.isArray(row.value) && row.value.length > 0 && (
+                <span className="s-desc">
+                  {row.value.map(routeName).join(", ")}
+                </span>
+              )}
+            </>
+          ) : "routes" in allowed ? (
+            renderRoutes(
+              row,
+              allowed.routes,
+              target,
+              !csrf || saving || (!!change && !editing),
+              label,
+            )
           ) : "choices" in allowed ? (
             <Segmented
               data-testid="rule-value-choices"

@@ -80,6 +80,8 @@ const fi = {
   notSaved: "Agentti ei tallentanut valintaa oletukseksi.",
   defaultModel: "Oletusmalli",
   forNew: "Uusille keskusteluille",
+  defaultPaused: (name: string, standIn: boolean) =>
+    `Sivuston sääntö on asettanut oletusmallisi ${name} tauolle. ${standIn ? "Uudet keskustelut alkavat sillä välin yllä olevalla mallilla. Oletuksesi palaa, kun sääntö poistuu." : "Mikään muu kytketty malli ei ole sallittu. Kytke sallittu palvelu tai kysy ylläpitäjältä."}`,
   defaultBroken: (name: string, route: string, signIn: boolean) =>
     `${name} (${route}) ei vastannut viimeksi. Valitse toinen oletus tai korjaa ${signIn ? "kirjautuminen" : "avain"} alla.`,
   thinkingLevelHidden: "· ajattelutaso",
@@ -172,6 +174,8 @@ export const modelsText = catalog(fi, {
   notSaved: "The agent did not save the choice as the default.",
   defaultModel: "Default model",
   forNew: "For new conversations",
+  defaultPaused: (name, standIn) =>
+    `A site rule has paused your default model ${name}. ${standIn ? "Until it is lifted, new conversations start with the model above. Your default then returns." : "No other connected model is allowed. Connect an allowed service or ask your administrator."}`,
   defaultBroken: (name, route, signIn) =>
     `${name} (${route}) did not answer last time. Choose another default or fix the ${signIn ? "sign-in" : "key"} below.`,
   thinkingLevelHidden: "· thinking level",

@@ -131,6 +131,134 @@ for (const width of [1440, 390]) {
         }
       });
 
+      test("AI services: a paused subscription stays, its next turn is refused, and lifting the rule resumes it", async ({
+        page,
+      }, info) => {
+        await login(page);
+        await selectExperiment(page);
+        const headers = await csrfHeaders(page);
+        const create = async (provider: string, model: string) => {
+          const snapshot = await (
+            await page.request.get("/api/v1/snapshot")
+          ).json();
+          return page.request.post("/api/v1/conversations", {
+            headers,
+            data: {
+              workspace_id: snapshot.workspaces[0].workspace_id,
+              provider,
+              model,
+            },
+          });
+        };
+        const made = await create("claude-bridge", "claude-example");
+        expect(made.ok()).toBe(true);
+        const agent = (await made.json()).agent_id;
+        await page.goto("/settings/rules");
+        const routes = page.getByTestId("rule-ai-routes");
+        const preview = routes.getByTestId("rule-preview");
+        await routes.getByTestId("segment-chosen").click();
+        await expect(preview.getByTestId("rule-save")).toBeEnabled();
+        for (const id of ["claude-bridge", "anthropic"]) {
+          await routes.getByTestId(`rule-route-${id}`).click();
+          await expect(routes.getByTestId(`rule-route-${id}`)).toHaveAttribute(
+            "aria-pressed",
+            "false",
+          );
+        }
+        await expect(preview.getByTestId("rule-save")).toBeEnabled();
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        expect(
+          (
+            await new AxeBuilder({ page })
+              .include('[data-testid="site-rules-page"]')
+              .analyze()
+          ).violations,
+        ).toEqual([]);
+        if (process.env.OH_VISUAL_CAPTURE === "1")
+          await page.screenshot({ path: info.outputPath("rules-ai.png") });
+        await preview.getByTestId("rule-save").click();
+        await expect(page.getByTestId("site-rules-notice")).toBeVisible();
+
+        await page.goto(`/conversations/${encodeURIComponent(agent)}`);
+        const refused = await page.request.post(
+          `/api/v1/conversations/${encodeURIComponent(agent)}/messages`,
+          {
+            headers,
+            data: {
+              message: "Synthetic question",
+              command_id: crypto.randomUUID(),
+            },
+          },
+        );
+        expect(refused.status()).toBe(409);
+        expect((await refused.json()).error).toMatchObject({
+          code: "capability_off",
+          details: {
+            provider: "claude-bridge",
+            reason: "provider",
+            alternative: "openai-codex/gpt-6-luna",
+          },
+        });
+        expect((await create("claude-bridge", "claude-example")).status()).toBe(
+          409,
+        );
+        expect((await create("openai-codex", "gpt-6-luna")).ok()).toBe(true);
+
+        await page.goto("/settings/rules");
+        await routes.getByTestId("rule-reset").click();
+        await routes.getByTestId("rule-save").click();
+        await expect(routes.getByTestId("segment-all")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        expect((await create("claude-bridge", "claude-example")).ok()).toBe(
+          true,
+        );
+      });
+
+      test("personal API keys off keeps the saved key, marked as paused and removable", async ({
+        page,
+      }, info) => {
+        await login(page);
+        await selectExperiment(page);
+        const headers = await csrfHeaders(page);
+        expect(
+          (
+            await page.request.post("/api/v1/pi/credentials", {
+              headers,
+              data: { provider: "openai", key: `sk-${"o".repeat(40)}` },
+            })
+          ).ok(),
+        ).toBe(true);
+        await page.goto("/settings/rules");
+        const keys = page.getByTestId("rule-own-keys");
+        await keys.getByTestId("segment-false").click();
+        await keys.getByTestId("rule-save").click();
+        await expect(keys.getByTestId("rule-reset")).toBeVisible();
+        await page.goto("/settings/ai");
+        const row = page.getByTestId("api-key-row-openai");
+        await expect(row.getByTestId("api-key-desc")).toHaveAttribute(
+          "data-paused",
+          "own_key",
+        );
+        await expect(row.getByTestId("api-key-add")).toHaveCount(0);
+        await expect(row.getByTestId("api-key-remove-open")).toBeEnabled();
+        await expect(page.getByTestId("ai-quick-anthropic")).toHaveCount(0);
+        if (process.env.OH_VISUAL_CAPTURE === "1")
+          await page.screenshot({ path: info.outputPath("ai-paused.png") });
+        await page.goto("/settings/rules");
+        await keys.getByTestId("rule-reset").click();
+        await keys.getByTestId("rule-save").click();
+        await expect(keys.getByTestId("rule-reset")).toHaveCount(0);
+        await page.goto("/settings/ai");
+        await expect(row).toBeVisible();
+        await expect(row.locator("[data-paused]")).toHaveCount(0);
+      });
+
       test("Explain describes the rules route and holds back Save", async ({
         page,
       }, info) => {

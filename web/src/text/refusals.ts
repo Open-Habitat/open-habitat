@@ -58,6 +58,18 @@ const fi = {
   workspaceMissing: "Työtilaa ei enää löytynyt.",
   workspaceModelUnavailable:
     "Työtilan oletusmalli ei ole käytettävissä. Vaihda tai poista valinta työtilan Malli-ruudussa.",
+  rule: {
+    off: "Sivuston sääntö on asettanut tämän toiminnon tauolle.",
+    unread:
+      "Sivuston sääntöjä ei voi lukea, joten tekoälymallit ovat tauolla. Pyydä apua ylläpitäjältä.",
+    model: (name?: string) =>
+      name
+        ? `Sivuston sääntö on asettanut mallin ${name} tauolle.`
+        : "Sivuston sääntö on asettanut tämän mallin tauolle.",
+    ownKey: "Sivuston sääntö on asettanut omat API-avaimet tauolle.",
+    use: (name: string) => `Voit aloittaa uuden keskustelun mallilla ${name}.`,
+    none: "Muuta mallia ei ole käytettävissä. Kytke sallittu palvelu kohdassa Asetukset › Tekoäly tai kysy ylläpitäjältä.",
+  },
   workspaceExists: "Samanniminen työtila on jo olemassa.",
   workspaceUncertain: "Työtilojen tilaa ei voitu lukea varmasti.",
   readOnly: "Historia on vain luettavissa.",
@@ -131,6 +143,18 @@ export const refusalsText = catalog(fi, {
   workspaceMissing: "The workspace was no longer found.",
   workspaceModelUnavailable:
     "The workspace default model is unavailable. Change or clear it in the workspace Model tile.",
+  rule: {
+    off: "A site rule has paused this feature.",
+    unread:
+      "The site rules can't be read, so AI models are paused. Ask your administrator for help.",
+    model: (name) =>
+      name
+        ? `A site rule has paused ${name}.`
+        : "A site rule has paused this model.",
+    ownKey: "A site rule has paused personal API keys.",
+    use: (name) => `You can start a new conversation with ${name}.`,
+    none: "No other model is available. Connect an allowed service in Settings › AI or ask your administrator.",
+  },
   workspaceExists: "A workspace with the same name already exists.",
   workspaceUncertain: "The workspaces' state could not be read reliably.",
   readOnly: "The history is read only.",

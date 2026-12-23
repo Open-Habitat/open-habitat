@@ -75,13 +75,13 @@ export function liveHelper(run: Spinoff) {
   );
 }
 export interface WorkerModelRefusal {
-  code: "model_interactive_only";
+  code: "model_interactive_only" | "capability_off";
   message: string;
   at: string;
   detail: {
     provider: string;
     model: string;
-    reason: "chat_only";
+    reason: "chat_only" | "provider" | "own_key" | "unavailable";
     source:
       | "profile"
       | "profile_or_explicit"

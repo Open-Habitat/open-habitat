@@ -246,9 +246,11 @@ export function useHeldMessages({
             if (forKey === latest.current.key) {
               giveBack([next.text]);
               setNotice(
-                messageContentRefused(error.code)
-                  ? refusalReason(error.code, 400)
-                  : txt.notSent,
+                error.code === "capability_off"
+                  ? refusalReason(error.code, 409, error.rule)
+                  : messageContentRefused(error.code)
+                    ? refusalReason(error.code, 400)
+                    : txt.notSent,
               );
             }
           }

@@ -69,6 +69,7 @@ export function onboardingRoutes(
       .filter(
         (r) =>
           !r.existing_only &&
+          !r.rule_off &&
           (personal || !r.interactive_only) &&
           (settings.world === "both" ||
             !!r.us_service === (settings.world === "west")),

@@ -1148,6 +1148,7 @@ export function AccountSettings({
                 thinking={piModels?.default_thinking}
                 models={piModels?.models}
                 chatOnly={chatOnlyDefault}
+                paused={piModels?.paused_default}
                 saveProblem={
                   defaultRefusal ? (
                     <p

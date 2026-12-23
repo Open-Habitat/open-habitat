@@ -66,7 +66,7 @@ export const parts: Record<CardId, Part> = {
   RU01: { kind: "nav", sel: '[data-testid="settings-saannot"]' },
   RU02: {
     kind: "info",
-    sel: '[data-testid="rule-value-choices"], [data-testid="rule-schedules-limit"], [data-testid="rule-links-limit"], [data-testid="rule-off"]',
+    sel: '[data-testid="rule-value-choices"], [data-testid="rule-route-mode"], .sr-routes, [data-testid="rule-schedules-limit"], [data-testid="rule-links-limit"], [data-testid="rule-off"]',
   },
   RU03: { kind: "once", sel: '[data-testid="rule-reset"]', opens: true },
   RU04: { kind: "once", sel: '[data-testid="rule-save"]' },

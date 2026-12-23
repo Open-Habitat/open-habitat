@@ -204,6 +204,7 @@ export function RecapCard({
             unverifiable ||
             uncertain ||
             failure === "model_interactive_only" ||
+            failure === "capability_off" ||
             failure === "outcome_unknown"
               ? undefined
               : failure === "model_timeout"

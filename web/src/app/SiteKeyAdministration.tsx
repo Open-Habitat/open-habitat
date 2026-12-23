@@ -28,6 +28,7 @@ import {
   type SiteKey,
   setSiteKey,
 } from "./onboardingConfig";
+import { RuleConflict, type RuleConflictKind } from "./RuleConflict";
 import type { ServerAIView } from "./serverAI";
 import {
   type CopyCheck,
@@ -46,7 +47,10 @@ const txt = liveText(siteKeyText);
  * who joined earlier with what the site has given them. A write whose
  * outcome is unknown stops the page until the host is read again. */
 export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
-  const [loaded, setLoaded] = useState<{ siteKey?: SiteKey }>();
+  const [loaded, setLoaded] = useState<{
+    siteKey?: SiteKey;
+    conflict?: RuleConflictKind;
+  }>();
   const [aiSettings, setAISettings] = useState<ServerAIView>();
   const [loadError, setLoadError] = useState(false);
   const [copies, setCopies] = useState<SiteKeyCopies | "unavailable">();
@@ -70,7 +74,10 @@ export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
   const load = useCallback(
     async (signal?: AbortSignal) => {
       const config = await readServerOnboarding(signal);
-      setLoaded({ siteKey: config.site_key });
+      setLoaded({
+        siteKey: config.site_key,
+        conflict: config.rule_conflict,
+      });
       setAISettings(config.ai_settings);
       setLoadError(false);
       setProblem(undefined);
@@ -105,7 +112,10 @@ export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
     writing.current = false;
     setBusy(false);
     if (result.kind === "saved") {
-      setLoaded({ siteKey: result.config.site_key });
+      setLoaded({
+        siteKey: result.config.site_key,
+        conflict: result.config.rule_conflict,
+      });
       after?.(result, had);
       void loadCopies();
       return true;
@@ -186,6 +196,7 @@ export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
   return (
     <ServerSection>
       <SectionLead testId="site-key-terms">{txt.terms}</SectionLead>
+      <RuleConflict conflict={loaded.conflict} />
       <SiteKeyPage
         siteKey={siteKey}
         aiSettings={aiSettings}

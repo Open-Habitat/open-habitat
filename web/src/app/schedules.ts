@@ -42,7 +42,8 @@ export type ScheduleRun = {
     | "schedule_model_required"
     | "model_interactive_only"
     | "capacity"
-    | "start_unavailable";
+    | "start_unavailable"
+    | "capability_off";
   refusal?: ScheduleModelRefusal;
   failure_evidence?: {
     cause:
@@ -317,7 +318,7 @@ export async function scheduleAction(
   if (typeof action === "object" && "acknowledgeRun" in action) await refresh;
   if (
     outcome.kind === "refused" &&
-    outcome.code === "model_interactive_only" &&
+    ["model_interactive_only", "capability_off"].includes(outcome.code) &&
     conflict
   ) {
     const reply = (await readJSON(conflict, 4096).catch(() => undefined)) as

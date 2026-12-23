@@ -15,7 +15,11 @@ export function pickerRoutes(
   background = false,
 ): ModelRoute[] {
   return server.routes
-    .filter((r) => !background || !r.interactive_only)
+    .filter(
+      (r) =>
+        (!background || !r.interactive_only) &&
+        (!r.rule_off || r.rule_off === "own_key"),
+    )
     .sort(
       (a, b) => connectionPriority(server, a) - connectionPriority(server, b),
     )

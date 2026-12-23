@@ -15,10 +15,12 @@ import { validBashReply, validBashStatus } from "./composerContract";
 import { conversationName } from "./conversationName";
 import { LazyAjv } from "./lazyAjv";
 import {
+  type AIRuleRefusal,
   jsonWrite,
   type MutationCommand,
   messageContentRefused,
   mutationFetch,
+  readRefusal,
   WriteRefused,
   writeOutcome,
 } from "./mutations";
@@ -158,6 +160,7 @@ export const recapFailureReasons = [
   "no_message",
   "no_model",
   "model_interactive_only",
+  "capability_off",
   "model_error",
   "model_timeout",
   "model_incomplete",
@@ -231,7 +234,10 @@ function session(v: unknown): v is Session & Record<string, unknown> {
 /** A definite refusal: nothing was written. `code` is the host's fixed
  * error code, or "" when the reply did not carry one. */
 export class NotAdmitted extends Error {
-  constructor(readonly code = "") {
+  constructor(
+    readonly code = "",
+    readonly rule?: AIRuleRefusal,
+  ) {
     super("state changed");
   }
 }
@@ -253,8 +259,10 @@ export class ContinuationRefused extends Error {
 async function json(response: Response): Promise<unknown> {
   if (response.status === 401) throw new Error("identity_lost");
   if (response.status === 404) throw new ConversationNotFound("not found");
-  if (response.status === 409)
-    throw new NotAdmitted(await refusalCode(response));
+  if (response.status === 409) {
+    const { code, rule } = await readRefusal(response);
+    throw new NotAdmitted(code, rule);
+  }
   if (response.status === 400) {
     const code = await refusalCode(response);
     if (messageContentRefused(code)) throw new NotAdmitted(code);
@@ -640,7 +648,7 @@ export async function create(
   const outcome = await writeOutcome(response);
   if (outcome.kind === "login") throw new Error("identity_lost");
   if (outcome.kind === "refused")
-    throw new WriteRefused(outcome.status, outcome.code);
+    throw new WriteRefused(outcome.status, outcome.code, outcome.rule);
   if (outcome.kind === "uncertain") throw new Error("unavailable");
   const v = await json(outcome.response);
   if (

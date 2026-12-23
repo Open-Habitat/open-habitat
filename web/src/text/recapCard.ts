@@ -10,6 +10,8 @@ const fi = {
     no_model: "Katsaukselle ei löytynyt mallia, johon on kirjautuminen.",
     model_interactive_only:
       "Katsausta ei tehty: malli käy vain keskusteluihin. Voit valita katsauksille oman mallin tekoälyasetuksissa.",
+    capability_off:
+      "Katsausta ei tehty: sivuston sääntö on asettanut mallin tauolle.",
     model_error: "Malli ei vastannut katsauspyyntöön.",
     model_timeout: "Malli ei vastannut ajoissa.",
     model_incomplete: "Mallin vastaus jäi kesken.",
@@ -50,6 +52,7 @@ export const recapCardText = catalog(fi, {
     no_model: "No model you are signed in to was found for the recap.",
     model_interactive_only:
       "No recap was made: this model is for chat only. You can choose a separate recap model in AI Settings.",
+    capability_off: "No recap was made: a site rule has paused the model.",
     model_error: "The model did not answer the recap request.",
     model_timeout: "The model did not answer in time.",
     model_incomplete: "The model's answer was cut short.",

@@ -113,6 +113,7 @@ const fi = {
       "Valitse ajastukselle oma malli, koska oletusmallia ei saatu selville",
     model_interactive_only: "Ajastuksen malli käy vain keskusteluihin",
     capacity: "Liian monta keskustelua oli jo käynnissä",
+    capability_off: "Sivuston sääntö on asettanut mallin tauolle",
     start_unavailable: "Keskustelua ei voitu aloittaa",
   } satisfies Record<Reason, string>,
   noConversation: "ei keskustelua",
@@ -376,6 +377,7 @@ export const schedulesText = catalog(
       model_interactive_only:
         "The schedule's model is for interactive chat only",
       capacity: "Too many conversations were already working",
+      capability_off: "A site rule has paused the model",
       start_unavailable: "The conversation could not be started",
     },
     noConversation: "no conversation",

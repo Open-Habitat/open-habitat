@@ -10,6 +10,15 @@ export const aiConnectionsText = catalog(
       "Palvelimen ylläpitäjä on valinnut oletukseksi toisen mallimaailman. Voit silti kytkeä nämä palvelut omalla tililläsi. Palvelu laskuttaa sinua.",
     unavailable: "Ei saatavilla Manner-Kiinassa",
     unavailableReason: "Nämä palvelut eivät toimi tältä palvelimelta.",
+    pausedRow: {
+      provider:
+        "Tauolla: sivuston sääntö ei salli tätä palvelua. Kirjautuminen on tallella ja toimii taas, kun palvelu sallitaan.",
+      own_key:
+        "Tauolla: sivuston sääntö ei salli omia API-avaimia. Avain on tallella ja toimii taas, kun sääntö poistuu.",
+      unavailable:
+        "Tauolla: sivuston sääntöjä ei voi lukea. Pyydä apua ylläpitäjältä.",
+    },
+    paused: "Tauolla",
     unavailableRow: "Ei toimi tältä palvelimelta.",
     subscriptionKey: "Tilaus avaimella",
     googleExistingOnly:
@@ -46,6 +55,15 @@ export const aiConnectionsText = catalog(
       "Your administrator has chosen a different model world as the default. You can still connect these providers with your own account. The provider bills you.",
     unavailable: "Unavailable in Mainland China",
     unavailableReason: "These providers do not work from this server.",
+    pausedRow: {
+      provider:
+        "Paused: a site rule doesn't allow this service. Your sign-in is kept and works again once the service is allowed.",
+      own_key:
+        "Paused: a site rule doesn't allow personal API keys. The key is kept and works again once the rule is lifted.",
+      unavailable:
+        "Paused: the site rules can't be read. Ask your administrator for help.",
+    },
+    paused: "Paused",
     unavailableRow: "Does not work from this server.",
     subscriptionKey: "Subscription with a key",
     googleExistingOnly:

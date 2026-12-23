@@ -15,6 +15,7 @@ import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
 import { LazyAjv } from "./lazyAjv";
 import {
+  type AIRuleRefusal,
   refusalReason as hostRefusal,
   mutationFetch,
   slowConfirmationMs,
@@ -36,6 +37,8 @@ export type Models = {
   background_models?: Partial<Record<PiProvider, string>>;
   models: ModelChoice[];
   routes?: RegisteredModelRoute[];
+  /** The saved default while a site rule pauses it (provider/model). */
+  paused_default?: string;
 };
 export async function readModels(response: Response): Promise<Models> {
   if (
@@ -106,16 +109,19 @@ type DefaultCommand = {
   settle: (outcome: DefaultOutcome) => void;
 };
 const confirms = (value: Models, choice: DefaultChoice) =>
+  !value.paused_default &&
   value.default_provider === choice.provider &&
   value.default_model === choice.model &&
   (!choice.thinking || value.default_thinking === choice.thinking);
 // The layer's reading of a refusal (ADR 0023), with this command's wording.
-const refusalReason = (status: number, code: string) =>
-  status === 401 || status === 403
-    ? txt.session
-    : status === 409 || status === 429
-      ? txt.busy
-      : hostRefusal(code, status);
+const refusalReason = (status: number, code: string, rule?: AIRuleRefusal) =>
+  code === "capability_off"
+    ? hostRefusal(code, status, rule)
+    : status === 401 || status === 403
+      ? txt.session
+      : status === 409 || status === 429
+        ? txt.busy
+        : hostRefusal(code, status);
 
 const Context = createContext<{
   data?: Models;
@@ -218,7 +224,7 @@ export function PiModelsProvider({
           // A typed 4xx is a definite refusal; a 5xx or lost reply is not.
           const outcome = await writeOutcome(response);
           if (outcome.kind === "refused")
-            refused = refusalReason(outcome.status, outcome.code);
+            refused = refusalReason(outcome.status, outcome.code, outcome.rule);
           else if (outcome.kind === "login") refused = refusalReason(401, "");
           else if (outcome.kind === "ok")
             value = await readModels(outcome.response);
@@ -323,6 +329,7 @@ export function PiModelsProvider({
             ...data,
             default_provider: overlay.choice.provider,
             default_model: overlay.choice.model,
+            paused_default: undefined,
             default_thinking: overlay.choice.thinking ?? data.default_thinking,
           }
         : data,

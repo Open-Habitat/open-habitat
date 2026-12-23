@@ -14,10 +14,13 @@ export function DefaultModelRow({
   thinking,
   models,
   chatOnly,
+  paused,
   saveProblem,
   loading,
   children,
 }: {
+  /** The saved default (provider/model) that a site rule pauses. */
+  paused?: string;
   provider?: PiProvider | null;
   model?: string | null;
   thinking?: string;
@@ -39,7 +42,14 @@ export function DefaultModelRow({
       thinking={thinking}
       models={models}
       chatOnly={chatOnly}
-      feedback={saveProblem}
+      feedback={
+        saveProblem ??
+        (paused ? (
+          <p className="s-desc" data-testid="default-model-paused">
+            {txt.defaultPaused(paused, !!model)}
+          </p>
+        ) : null)
+      }
       loading={loading}
       problem={
         model && route

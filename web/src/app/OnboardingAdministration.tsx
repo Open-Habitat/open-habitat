@@ -44,6 +44,7 @@ import {
   sameDocument,
   saveServerOnboarding,
 } from "./onboardingConfig";
+import { RuleConflict, type RuleConflictKind } from "./RuleConflict";
 import { SiteTextEditor, useSiteTextEditor } from "./SiteText";
 import type { ServerAIView } from "./serverAI";
 import { settingsHref } from "./settingsRoute";
@@ -263,6 +264,7 @@ export function OnboardingAdministration({
   const siteText = useSiteTextEditor(textEnabled, identity, csrf);
   const [doc, setDoc] = useState<OnboardingDocument>();
   const [siteKey, setSiteKeyView] = useState<SiteKey>();
+  const [conflict, setConflict] = useState<RuleConflictKind>();
   const [aiSettings, setAISettings] = useState<ServerAIView>();
   // A key write replaces the page's state with the host's when it answers,
   // so nothing else is edited meanwhile.
@@ -288,6 +290,7 @@ export function OnboardingAdministration({
     stopped.current = false;
     setDoc(latest.current);
     setSiteKeyView(config.site_key);
+    setConflict(config.rule_conflict);
     if (config.ai_settings) setAISettings(config.ai_settings);
   }, []);
   const load = useCallback(
@@ -455,6 +458,7 @@ export function OnboardingAdministration({
   if (!doc) return <p role="status">{txt.loading}</p>;
   return (
     <>
+      <RuleConflict conflict={conflict} />
       <OnboardingSettings
         doc={doc}
         signIn={signIn}

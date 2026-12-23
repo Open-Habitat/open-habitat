@@ -14,6 +14,8 @@ export type RegisteredModelRoute = {
   existing_only?: boolean;
   exclusive_group?: string;
   exclusive_reason?: string;
+  /** Why a site rule pauses the route; own_key spares the site's own key. */
+  rule_off?: "provider" | "own_key" | "unavailable";
 };
 
 /** How a route is paid: a subscription the person signs in with, or an API

@@ -61,6 +61,8 @@ export type OnboardingConfig = OnboardingDocument & {
   schema_version: 1;
   version: number;
   ai_settings?: ServerAIView;
+  /** What a rule from site.json has suspended until it is repaired. */
+  rule_conflict?: "site_key" | "offer" | "rules_unavailable";
   /** Present exactly while the site holds an AI key (offer site_key). */
   site_key?: SiteKey;
   /** Only in a set's reply: each earlier copy the new key replaced. */

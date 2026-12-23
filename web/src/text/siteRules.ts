@@ -21,6 +21,16 @@ const fi = {
   limit: "Enimmäismäärä",
   days: "pv",
   off: "Ei käytössä",
+  all: "Kaikki",
+  onlyChosen: "Vain valitut",
+  chosenRoutes: (n: string) => `Valittuja palveluja: ${n}`,
+  noRoutes: "Ei yhtään palvelua",
+  routeGroups: { subscription: "Tilaukset", key: "API-avaimet" },
+  ownKeysOn: "Sallittu",
+  strandsKey:
+    "Muutosta ei tehty: se sulkisi pois palvelun, jonka AI-avain on tallennettu tälle sivustolle. Poista tai vaihda avain ensin.",
+  strandsOffer:
+    "Muutosta ei tehty: se sulkisi pois palvelun, jota käyttöönotto ehdottaa. Vaihda ehdotus ensin.",
   gallery: "Laajennusvalikoima",
   builtin: "Vain sisäänrakennetut",
   mib: (n: string) => `${n} MiB`,
@@ -49,6 +59,12 @@ const fi = {
       "Ajastukset jäävät listaan, mutta uusia ajoja ei aloiteta. Käynnissä olevat ajot saavat valmistua.",
     schedules:
       "Vain uusien ajastusten käyttöönotto rajoittuu. Rajoitus ei poista tai keskeytä nykyisiä ajastuksia.",
+    routes:
+      "Pois jätetyt palvelut menevät tauolle kaikilta. Käynnissä oleva vuoro saa valmistua, mutta seuraava ei ala. Kirjautumiset ja avaimet säilyvät ja toimivat taas, kun palvelu sallitaan.",
+    noRoutes:
+      "Kaikki tekoälypalvelut menevät tauolle. Käynnissä olevat vuorot saavat valmistua, mutta uusia ei ala kenelläkään. Kirjautumiset ja avaimet säilyvät.",
+    ownKeys:
+      "Ihmisten omat API-avaimet menevät tauolle, eikä uusia voi lisätä. Tilaukset ja sivuston antama avain toimivat edelleen. Avaimia ei poisteta.",
     editor:
       "Itse asennetut laajennukset eivät lataudu editorin seuraavassa käynnistyksessä. Mitään ei poisteta.",
     links:
@@ -89,6 +105,16 @@ export const siteRulesText = catalog(
     limit: "Maximum",
     days: "days",
     off: "Off",
+    all: "All",
+    onlyChosen: "Only chosen",
+    chosenRoutes: (n) => `Chosen services: ${n}`,
+    noRoutes: "No services",
+    routeGroups: { subscription: "Subscriptions", key: "API keys" },
+    ownKeysOn: "Allowed",
+    strandsKey:
+      "Nothing changed: this would exclude the service of the AI key stored for this site. Remove or replace the key first.",
+    strandsOffer:
+      "Nothing changed: this would exclude the service that onboarding suggests. Change the suggestion first.",
     gallery: "Extension gallery",
     builtin: "Built-in only",
     mib: (n) => `${n} MiB`,
@@ -116,6 +142,12 @@ export const siteRulesText = catalog(
         "Schedules stay listed, but no new runs will start. Runs already in progress can finish.",
       schedules:
         "The limit applies to new activations. It does not remove or pause existing schedules.",
+      routes:
+        "Services you leave out are paused for everyone. A turn in progress can finish, but the next one won't start. Sign-ins and keys are kept and work again once the service is allowed.",
+      noRoutes:
+        "Every AI service is paused. Turns in progress can finish, but nobody can start new ones. Sign-ins and keys are kept.",
+      ownKeys:
+        "People's own API keys are paused and new ones can't be added. Subscriptions and the key this site provides keep working. No keys are removed.",
       editor:
         "Installed extensions won't load the next time the editor starts. Nothing is removed.",
       links:

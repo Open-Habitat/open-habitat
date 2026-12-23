@@ -1052,6 +1052,18 @@ export const settingsSections = [
     kw: ["rules", "site policy", "rajat", "säännöt"],
     rows: [
       {
+        id: "rule-ai-routes",
+        label: "Tekoälypalvelut",
+        kw: ["ai providers", "claude", "openai", "mallit"],
+        desc: "Mitä tilauksia ja API-avaimia Habitatissa voi käyttää.",
+      },
+      {
+        id: "rule-own-keys",
+        label: "Omat API-avaimet",
+        kw: ["own api keys"],
+        desc: "Saavatko ihmiset käyttää omia, käytön mukaan laskutettavia avaimiaan.",
+      },
+      {
         id: "rule-editor",
         label: "Editorin laajennukset",
         kw: ["extensions"],

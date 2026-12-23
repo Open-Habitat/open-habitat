@@ -59,6 +59,12 @@ const aiText = liveText(serverAIText);
 const repairText = liveText(aiSignInText);
 const unavailable = (server: ServerAIView, route: RegisteredModelRoute) =>
   placement(server, route) === "unavailable";
+/** Why a site rule pauses a stored connection. The site's own key is not a
+ * personal one, so only a rule on the route itself pauses it. */
+const pausedReason = (route: RegisteredModelRoute, site = false) =>
+  route.rule_off && !(site && route.rule_off === "own_key")
+    ? t.pausedRow[route.rule_off]
+    : undefined;
 const conflictReason = (route: RegisteredModelRoute) =>
   route.service === "qwen-token-plan" ? t.qwenConflict : t.conflict;
 const mask = (
@@ -320,7 +326,7 @@ export function AIConnections({
     .sort(
       (a, b) => connectionPriority(server, a) - connectionPriority(server, b),
     );
-  const offered = keyRoutes.filter(canOffer);
+  const offered = keyRoutes.filter((r) => canOffer(r) && !r.rule_off);
   const related = (route: RegisteredModelRoute) =>
     offered.filter(
       (r) => r.service === route.service && r.payment === route.payment,
@@ -404,13 +410,14 @@ export function AIConnections({
           ) ?? [];
         const refusedAll = models.length > 0 && models.every((m) => refused(m));
         const away = unavailable(server, route);
+        const paused = away ? undefined : pausedReason(route, !!site);
         const provider = aiProvider(route.provider);
         const repair =
-          provider && aiRefused.includes(provider)
+          !paused && provider && aiRefused.includes(provider)
             ? repairText.services[provider]
             : undefined;
         const changeKey =
-          !away && canOffer(route) ? (
+          !away && canOffer(route) && !route.rule_off ? (
             <ControlButton
               size="row"
               variant={refusedAll ? "primary" : "secondary"}
@@ -468,14 +475,17 @@ export function AIConnections({
               </strong>
               <span className="s-desc">{accountRegionAndPlan(route)}</span>
               <span
-                className={`s-desc${away || (refusedAll && !repair) ? " s-bad" : ""}`}
+                className={`s-desc${away || paused || (refusedAll && !repair) ? " s-bad" : ""}`}
                 data-testid="api-key-desc"
+                data-paused={paused ? route.rule_off : undefined}
               >
                 {away
                   ? t.unavailableRow
-                  : refusedAll && !repair
-                    ? txt.refusedAll(name)
-                    : null}
+                  : paused
+                    ? paused
+                    : refusedAll && !repair
+                      ? txt.refusedAll(name)
+                      : null}
                 {site &&
                   (site.current
                     ? txt.givenCurrent(givenDay(site.at))
@@ -494,6 +504,9 @@ export function AIConnections({
               data-testid="api-key-state"
               data-present="true"
             >
+              {paused && (
+                <StatusMark kind="pill" tone="warning" label={t.paused} />
+              )}
               {!away && refusedAll && !repair && (
                 <StatusMark
                   tone="danger"
@@ -652,9 +665,15 @@ function Subscriptions({
   const claude = nativeRoute("claude-bridge");
   const google = nativeRoute("google-ai-ultra");
   const chatgptConnected = credentials?.subscription.present;
-  const chatgptRefused = chatgptConnected && aiRefused.includes("openai-codex");
+  const chatgptRefused =
+    chatgptConnected &&
+    !chatgpt?.rule_off &&
+    aiRefused.includes("openai-codex");
   const chatgptSignIn =
-    chatgpt && !unavailable(server, chatgpt) && onPiSignIn ? (
+    chatgpt &&
+    !unavailable(server, chatgpt) &&
+    !chatgpt.rule_off &&
+    onPiSignIn ? (
       <ControlButton size="row" data-testid="pi-sign-in" onPress={onPiSignIn}>
         {account.signInAgain}
       </ControlButton>
@@ -665,11 +684,12 @@ function Subscriptions({
   };
   const layout = (claudeConnected: boolean, claudeContent: ReactNode) => {
     const quicks = [...options];
-    if (claude && canOffer(claude) && !claudeConnected)
+    if (claude && canOffer(claude) && !claude.rule_off && !claudeConnected)
       quicks.unshift({ route: claude, control: claudeContent });
     if (
       chatgpt &&
       canOffer(chatgpt) &&
+      !chatgpt.rule_off &&
       !chatgptConnected &&
       (credentials || credentialsUnknown)
     )
@@ -726,13 +746,15 @@ function Subscriptions({
                   className="s-desc"
                   data-testid="openai-credential-state"
                   data-state="signed_in"
+                  data-paused={chatgpt.rule_off}
                 >
                   {unavailable(server, chatgpt)
                     ? t.unavailableRow
-                    : !chatgptRefused &&
-                      account.chatgptSignedIn(
-                        modelsLine(catalog?.models, "openai-codex"),
-                      )}
+                    : (pausedReason(chatgpt) ??
+                      (!chatgptRefused &&
+                        account.chatgptSignedIn(
+                          modelsLine(catalog?.models, "openai-codex"),
+                        )))}
                 </span>
                 <Billing route={chatgpt} />
               </div>
@@ -759,7 +781,11 @@ function Subscriptions({
           {claudeConnected && claudeContent}
           {google && (
             <GoogleSignIn
-              csrf={unavailable(server, google) ? undefined : csrf}
+              csrf={
+                unavailable(server, google) || google.rule_off
+                  ? undefined
+                  : csrf
+              }
               existingOnly={!canOffer(google)}
               missingNotice={
                 showMissingGoogle && (
@@ -773,13 +799,20 @@ function Subscriptions({
                   </p>
                 )
               }
-              refused={aiRefused.includes("google-ai-ultra")}
+              refused={
+                !google.rule_off && aiRefused.includes("google-ai-ultra")
+              }
               onSignedIn={() => signIn("google-ai-ultra")}
               settingsDetails={
                 <>
                   <Billing route={google} />
                   {unavailable(server, google) && (
                     <p className="s-desc s-bad">{t.unavailableRow}</p>
+                  )}
+                  {google.rule_off && !unavailable(server, google) && (
+                    <p className="s-desc s-bad" data-testid="google-paused">
+                      {pausedReason(google)}
+                    </p>
                   )}
                 </>
               }
@@ -804,15 +837,20 @@ function Subscriptions({
   };
   return claude ? (
     <ClaudeSignIn
-      csrf={unavailable(server, claude) ? undefined : csrf}
+      csrf={unavailable(server, claude) || claude.rule_off ? undefined : csrf}
       onSignedIn={() => signIn("claude-bridge")}
-      refused={aiRefused.includes("claude-bridge")}
+      refused={!claude.rule_off && aiRefused.includes("claude-bridge")}
       settingsLayout={layout}
       settingsDetails={
         <>
           <Billing route={claude} />
           {unavailable(server, claude) && (
             <p className="s-desc s-bad">{t.unavailableRow}</p>
+          )}
+          {claude.rule_off && !unavailable(server, claude) && (
+            <p className="s-desc s-bad" data-testid="claude-paused">
+              {pausedReason(claude)}
+            </p>
           )}
         </>
       }

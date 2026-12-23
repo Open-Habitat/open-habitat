@@ -272,16 +272,56 @@ export function jsonWrite(
  * - `uncertain`: it may or may not have happened (transport loss, 5xx, an
  *   unreadable reply, or a code that itself says the outcome is unknown).
  * - `login`: the session ended; the caller opens login. */
+/** Why a site rule refused a model (409 capability_off), and a model the
+ * person can use now, when there is one. */
+export type AIRuleRefusal = {
+  model?: string;
+  reason: "provider" | "own_key" | "unavailable";
+  alternative?: string;
+};
 export type WriteOutcome =
   | { kind: "ok"; response: Response }
-  | { kind: "refused"; status: number; code: string }
+  | { kind: "refused"; status: number; code: string; rule?: AIRuleRefusal }
   | { kind: "uncertain" }
   | { kind: "login" };
 
 // Typed codes whose meaning is "the write may have partly happened".
 const uncertainCodes = new Set(["workspace_partial"]);
 
-async function errorCode(response: Response): Promise<string> {
+const modelPair = (value: unknown) =>
+  typeof value === "string" && /^[a-z0-9._-]+\/[^\s]{1,160}$/.test(value)
+    ? value
+    : undefined;
+
+function aiRule(details: unknown): AIRuleRefusal | undefined {
+  if (!details || typeof details !== "object") return undefined;
+  const { provider, model, reason, alternative } = details as Record<
+    string,
+    unknown
+  >;
+  if (reason !== "provider" && reason !== "own_key" && reason !== "unavailable")
+    return undefined;
+  return {
+    reason,
+    model: modelPair(`${provider}/${model}`),
+    alternative: modelPair(alternative),
+  };
+}
+
+export async function readRefusal(
+  response: Response,
+): Promise<{ code: string; rule?: AIRuleRefusal }> {
+  let rule: AIRuleRefusal | undefined;
+  const code = await errorCode(response, (details) => {
+    rule = aiRule(details);
+  });
+  return code === "capability_off" && rule ? { code, rule } : { code };
+}
+
+async function errorCode(
+  response: Response,
+  onDetails?: (details: unknown) => void,
+): Promise<string> {
   try {
     if (
       response.headers.get("content-type")?.split(";")[0] !== "application/json"
@@ -292,6 +332,8 @@ async function errorCode(response: Response): Promise<string> {
     const value: unknown = JSON.parse(text);
     if (!value || typeof value !== "object") return "";
     const error = (value as { error?: unknown }).error;
+    if (error && typeof error === "object")
+      onDetails?.((error as { details?: unknown }).details);
     const code =
       typeof error === "string"
         ? error
@@ -316,12 +358,17 @@ export async function writeOutcome(
     response.status < 500 &&
     response.status !== 408
   ) {
-    const code = await errorCode(response);
+    const { code, rule } = await readRefusal(response);
     // A refusal without a readable code says nothing about what was written,
     // except a rate limit, which never reaches the writer.
     return uncertainCodes.has(code) || (!code && response.status !== 429)
       ? { kind: "uncertain" }
-      : { kind: "refused", status: response.status, code };
+      : {
+          kind: "refused",
+          status: response.status,
+          code,
+          ...(rule ? { rule } : {}),
+        };
   }
   return { kind: "uncertain" };
 }
@@ -393,9 +440,24 @@ const writerHolders = new Set<string>(writerHolderCodes);
 export const writerHolder = (code: string | undefined) =>
   !!code && writerHolders.has(code);
 
+/** The rule that paused a model, and what the person can use instead. */
+function ruleReason(rule?: AIRuleRefusal) {
+  if (!rule) return txt.rule.off;
+  if (rule.reason === "unavailable") return txt.rule.unread;
+  const why =
+    rule.reason === "own_key" ? txt.rule.ownKey : txt.rule.model(rule.model);
+  return `${why} ${rule.alternative ? txt.rule.use(rule.alternative) : txt.rule.none}`;
+}
+
 /** Why the host said no, in words the person can act on. */
-export function refusalReason(code: string, status = 409): string {
+export function refusalReason(
+  code: string,
+  status = 409,
+  rule?: AIRuleRefusal,
+): string {
   switch (code) {
+    case "capability_off":
+      return ruleReason(rule);
     case "workspace_model_unavailable":
       return txt.workspaceModelUnavailable;
     case "attachments_too_many":
@@ -479,6 +541,7 @@ export class WriteRefused extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    readonly rule?: AIRuleRefusal,
   ) {
     super(code || "refused");
   }
@@ -673,7 +736,7 @@ export class MutationLayer {
                   outcome: "refused",
                   code: error.code,
                   text: spec.refused(
-                    refusalReason(error.code, error.status),
+                    refusalReason(error.code, error.status, error.rule),
                     error.code,
                   ),
                 }
@@ -691,7 +754,7 @@ export class MutationLayer {
           outcome: "refused",
           code: outcome.code,
           text: spec.refused(
-            refusalReason(outcome.code, outcome.status),
+            refusalReason(outcome.code, outcome.status, outcome.rule),
             outcome.code,
           ),
         };

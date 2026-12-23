@@ -2391,7 +2391,9 @@ export function App() {
           if (refusal && modelKey && choice)
             writeDraftModelChoice(modelKey, choice);
           const message = refusal
-            ? t.app.createRefused(refusalReason(error.code, error.status))
+            ? t.app.createRefused(
+                refusalReason(error.code, error.status, error.rule),
+              )
             : sessionStorage.getItem(uncertainKey)
               ? t.app.createUncertainNoResend
               : t.app.createSessionUnconfirmed;

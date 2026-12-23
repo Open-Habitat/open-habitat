@@ -1,14 +1,29 @@
 import schema from "../../../contracts/v1/site-rules.schema.json";
 import { LazyAjv } from "./lazyAjv";
-import { jsonWrite } from "./mutations";
+import { jsonWrite, writeOutcome } from "./mutations";
 import { readJSON } from "./readJSON";
 
 export type RuleId =
   | "scheduled_runs"
   | "editor.extensions"
   | "public_links"
-  | "file_offers.max_bytes";
-export type RuleValue = number | "gallery" | "builtin";
+  | "file_offers.max_bytes"
+  | "ai.providers"
+  | "ai.own_keys";
+/** A route list is in the registry's order; an empty one allows no route. */
+export type RuleValue =
+  | number
+  | boolean
+  | "gallery"
+  | "builtin"
+  | "all"
+  | string[];
+export type RuleRoute = {
+  id: string;
+  payment: "subscription" | "subscription_key" | "api_key";
+};
+export const sameRuleValue = (a: RuleValue, b: RuleValue) =>
+  JSON.stringify(a) === JSON.stringify(b);
 export type RuleRow = {
   for: "everyone";
   id: RuleId;
@@ -16,7 +31,10 @@ export type RuleRow = {
   source: "declared" | "browser" | "default";
   locked: boolean;
   available: boolean;
-  allowed: { min: number; max: number } | { choices: RuleValue[] };
+  allowed:
+    | { min: number; max: number }
+    | { choices: RuleValue[] }
+    | { routes: RuleRoute[] };
   enforcement: "habitat_only";
   by?: string;
   at?: string;
@@ -68,7 +86,24 @@ export async function readRules(signal?: AbortSignal) {
 
 type RuleResult<T> =
   | { kind: "ok"; data: T }
-  | { kind: "conflict" | "unavailable" };
+  | { kind: "conflict" | "unavailable" }
+  /** The change would strand the site's own AI key or onboarding offer. */
+  | { kind: "strandsKey" | "strandsOffer" };
+
+async function refusedRule(
+  response: Response,
+): Promise<{ kind: "conflict" | "strandsKey" | "strandsOffer" }> {
+  const outcome = await writeOutcome(response);
+  const code = outcome.kind === "refused" ? outcome.code : "";
+  return {
+    kind:
+      code === "site_rule_strands_site_key"
+        ? "strandsKey"
+        : code === "site_rule_strands_onboarding"
+          ? "strandsOffer"
+          : "conflict",
+  };
+}
 
 export async function previewRule(
   change: RuleChange,
@@ -83,14 +118,15 @@ export async function previewRule(
       csrf,
       { signal },
     );
-    if (response.status === 409) return { kind: "conflict" };
+    if (response.status === 409) return await refusedRule(response);
     if (!response.ok) return { kind: "unavailable" };
     const preview = await readJSON(response, 1024);
     if (
       !validPreview(preview) ||
       preview.id !== change.id ||
       preview.revision !== change.revision ||
-      (change.value !== undefined && preview.value !== change.value)
+      (change.value !== undefined &&
+        !sameRuleValue(preview.value, change.value))
     )
       return { kind: "unavailable" };
     return { kind: "ok", data: preview };
@@ -107,7 +143,7 @@ export async function saveRule(
     const response = await jsonWrite("server.site_rule", path, change, csrf, {
       method: change.value === undefined ? "DELETE" : "PUT",
     });
-    if (response.status === 409) return { kind: "conflict" };
+    if (response.status === 409) return await refusedRule(response);
     return { kind: "ok", data: await list(response) };
   } catch {
     return { kind: "unavailable" };

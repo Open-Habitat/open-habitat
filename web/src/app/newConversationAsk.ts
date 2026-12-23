@@ -77,7 +77,7 @@ export function useNewConversationAsk({
       if ((error as Error).message === "identity_lost") onLogin();
       setProblem(
         error instanceof WriteRefused
-          ? t.refused(refusalReason(error.code, error.status))
+          ? t.refused(refusalReason(error.code, error.status, error.rule))
           : t.uncertain,
       );
     } finally {

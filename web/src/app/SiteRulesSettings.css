@@ -21,3 +21,12 @@
     justify-content: flex-start;
   }
 }
+.sr-routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

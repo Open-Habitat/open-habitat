@@ -74,7 +74,8 @@ const quietReceipt = (receipt: string) =>
  * means nothing was written: the text is back in the field. (A message the
  * host already took and is sent again is not refused; the daemon answers
  * it as the same message.) */
-function messageRefusal(code: string, kind: "send" | "queue") {
+function messageRefusal({ code, rule }: NotAdmitted, kind: "send" | "queue") {
+  if (code === "capability_off") return refusalReason(code, 409, rule);
   if (code === "read_only_history") return txt.readOnlyRefusal;
   if (messageContentRefused(code)) return refusalReason(code, 400);
   return kind === "send" ? txt.sendRefusal : txt.queueRefusal;
@@ -291,7 +292,9 @@ export function useConversationActions({
       if (alive.current) {
         setReceipt(
           error instanceof WriteRefused
-            ? txt.createRefused(refusalReason(error.code, error.status))
+            ? txt.createRefused(
+                refusalReason(error.code, error.status, error.rule),
+              )
             : sessionStorage.getItem(uncertainKey)
               ? txt.createUncertain
               : txt.createUnconfirmed,
@@ -372,7 +375,7 @@ export function useConversationActions({
         sessionStorage.removeItem(uncertainKey);
         sessionStorage.removeItem(resentKey);
         setSendObservation({ text, state: "rejected", command });
-        setReceipt(messageRefusal(error.code, "send"));
+        setReceipt(messageRefusal(error, "send"));
         void refresh();
       } else if (alive.current && sessionStorage.getItem(sendKey) === command) {
         // A status read while the reply was on its way may have settled the
@@ -546,7 +549,7 @@ export function useConversationActions({
         sessionStorage.removeItem(submittedKey);
         setSendObservation({ text, state: "rejected", command });
         if (alive.current) {
-          setReceipt(messageRefusal(error.code, "queue"));
+          setReceipt(messageRefusal(error, "queue"));
           void refresh();
         }
       } else if (
