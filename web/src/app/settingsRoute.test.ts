@@ -21,6 +21,7 @@ describe("settings URL contract", () => {
       "onboarding",
       "recap",
       "risky-features",
+      "rules",
       "server",
       "server-integrations",
       "sounds",
