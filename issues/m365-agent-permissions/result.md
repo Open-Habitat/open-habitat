@@ -1,12 +1,23 @@
-# Protected Microsoft connections: state after the Settings round
+# Protected Microsoft connections: state after files and mail
 
 Written so that the next round can start from this file alone.
 
 ## What works now
 
-A person's Microsoft login lives in their secrets companion, and their agent gets typed operations instead of the login. End to end on synthetic Entra and Graph, under real separate Linux UIDs: connect, find a site, list a SharePoint library, turn file reading off, and the same call is refused from a relay, a detached worker-like relay and a program that speaks to the socket itself, also after a restart, without a single connection to Microsoft. Another UID never reaches the connection.
+A person's Microsoft login lives in their secrets companion, and their agent gets typed operations instead of the login. End to end on synthetic Entra and Graph, under real separate Linux UIDs: connect, find and download a SharePoint file, read mail, write a draft, turn any of them off, and the same call is refused from a relay, a detached worker-like relay and a program that speaks to the socket itself, also after a restart, without a single connection to Microsoft. Another UID never reaches the connection.
 
-The Settings part is in place: the experiment *Suojattu Microsoft-yhteys* (off by default) in Settings › Experimental features, and with it a section in Settings › Data for agents with the compact card (Merkit) and the restriction window (Nipuittain). They show only what the companion enforces: one bundle, *Reading and search*, with one service, *Files*. Nothing is reachable until root approves an organisation **and** the person turns the experiment on.
+The Settings part is in place: the experiment *Suojattu Microsoft-yhteys* (off by default) in Settings › Experimental features, and with it a section in Settings › Data for agents with the compact card (Merkit) and the restriction window (Nipuittain). They show only what the companion enforces. Nothing is reachable until root approves an organisation **and** the person turns the experiment on.
+
+| Switch | What the agent may do | Needs | Microsoft permission |
+|---|---|---|---|
+| *Tiedostojen nimet* `files_read` | find sites, list names in a library | | `Sites.Read.All`, `Files.Read.All` |
+| *Tiedostojen sisältö* `files_content` | search in files, download one (50 MB at most) | names | the same |
+| *Sähköpostin luku* `mail_read` | newest and searched messages, text, attachments | | `Mail.Read` or `Mail.ReadWrite` |
+| *Luonnokset* `mail_drafts` | write drafts, change its own | mail read | `Mail.ReadWrite` |
+
+So the agent can read files and write a draft and cannot send: **no operation sends, shares, moves or deletes**, and the page shows none. **The application needs one new delegated permission, `Mail.ReadWrite`** (or `Mail.Read`, for reading without drafts), and `Mail.Send` must not be added.
+
+A connection made earlier keeps its choice: *names* stays what it promised, and the other three are off and marked *Uusi* until the person next chooses. What the organisation has not granted has a lock and its own sentence, in the window, in the agent's answer and in the conversation.
 
 Existing Microsoft connections, levels, sync and folder pins are untouched. There is no import from them and no fallback to them.
 
@@ -15,17 +26,21 @@ Existing Microsoft connections, levels, sync and folder pins are untouched. Ther
 | Part | Where |
 |---|---|
 | Closed table of Graph effects, projection, `/me` check | `internal/secrets/microsoft_graph_linux.go` |
+| Files: search, download, transfer address | `internal/secrets/microsoft_files_linux.go` |
+| Mail and drafts | `internal/secrets/microsoft_mail_linux.go` |
 | Connections, gate, policy, rotation, references | `internal/secrets/microsoft_host_linux.go`, `microsoft_store_linux.go` |
 | Use socket `/run/oh-egress/<person>/microsoft.sock`, control route | `microsoft_use_linux.go`, `microsoft_control_linux.go` |
 | One-shot MSAL child | `runtime/profiles/integrations/microsoft-protected*.mjs`, run by `microsoft_msal_linux.go` |
 | Settings routes, OAuth callback | `internal/gateway/microsoft_protected_linux.go`, contract `microsoft-protected.schema.json` |
 | Approved applications, client assertions | `internal/gateway/microsoft_apps_linux.go`, socket in `internal/cli/microsoft_apps_linux.go` |
-| Agent tools `list_connections`, `find_sites`, `list_libraries`, `list_library` | `internal/msgmcp/microsoft_linux.go` |
+| The agent's 13 tools, saving a file as the person | `internal/msgmcp/microsoft_linux.go` |
 | Card, window, client | `web/src/components/MicrosoftProtected.tsx`, `web/src/app/microsoftProtected.ts`, texts `web/src/text/microsoftProtected.ts` |
 | Refused call in a conversation | `internal/tooloutcome`, `internal/daemon/tool-outcome-extension.mjs`, `web/src/components/PiBlocks.tsx` |
 | MCP entry that follows the experiment | `internal/daemon/integrations/microsoft_protected_linux.go` |
 
-Every call passes: policy, token (refreshed if spent), the gateway's current application for a still admitted person, then policy again at a gate. A policy change, disconnect or replacement sign-in closes that gate, cancels what is in flight and waits, until earlier answers have been written to the agent, before it answers. A call from before a change does not revive when the switch comes back on. One switch exists, `files_read`; it starts off.
+Every call passes: policy, token (refreshed if spent), the gateway's current application for a still admitted person, then policy again at a gate. A policy change, disconnect or replacement sign-in closes that gate, cancels what is in flight and waits, until earlier answers have been written to the agent, before it answers. A call from before a change does not revive when the switch comes back on. 
+
+A file goes from Microsoft through the companion to the agent's relay in frames that end in a receipt (SHA-256 and size). The gate is held for all of it. The relay gives the file its name only when the receipt is true, and never replaces one. The redirect Graph answers with is a capability: it is followed once, without the login, only to `*.sharepoint.com` or `*.1drv.com` on a public address, and its address is in no answer, error or log.
 
 ## What the installer must add
 
@@ -83,36 +98,39 @@ Every call passes: policy, token (refreshed if spent), the gateway's current app
 9. **"Another organisation" is offered only while one is approved and not connected.** A second account in the same organisation cannot be added from the card.
 10. **The section has its own name, *Protected Microsoft connection*, beside the ordinary Microsoft card**, because both can exist during the experiment. One Microsoft card is the goal of the cutover slice.
 
+11. **The agent changes only drafts it made.** Each carries a hidden property of ours in Outlook. Alternative: any draft. A draft the person wrote is their own text, and a mistaken edit there loses it.
+12. **A draft the person has touched must be read again before the agent changes it.** Microsoft documents no conditional update for messages, so the check is a read just before the write. A change by the person inside that moment, well under a second, could be overwritten.
+13. **No blind copy in drafts.** The person who sends should see everyone it goes to at a glance.
+14. **Search inside files belongs to *contents*, not to *names***, because it finds words that are only in the text.
+15. **Mail text is passed on as text only**, at most 100 kB of it; HTML is left out and said to be. An attached cloud link or an attached event is named but not opened: that is another service's switch.
+16. **Downloaded files are saved where the agent says**, in a folder that exists, as a new file. Alternative: one fixed folder. The agent already writes as the person, and a workspace is usually where the file is needed. They are ordinary files afterwards: turning a switch off does not remove them.
+
 ## Next rounds
 
-ADR 0049's further slices in order: search and fetch a file, upload, mail/calendar/contacts/Teams reads, then approved sends. Each adds a row to the operation table, a switch, and its place in the window's `switches` list.
+Upload without sharing (ADR 0049 slice 3), calendar, contacts and Teams reading, folders inside a library, then the approval route and the first send. Each adds a row to the operation table and a switch that arrives off and marked new.
 
 ## Real-tenant trial, when Jari starts it
 
-Needs: a test organisation where you can approve applications (or its administrator), one SharePoint site with a document library holding a few files, root on the Habitat server, and a release that contains this work. About the only thing written anywhere is the application file. Do not reuse an existing application.
+You need: a test organisation whose applications you can approve, a SharePoint site with a few files, a test mailbox, root on the Habitat server, and a release with this work. About half an hour, and step 8 two hours later.
 
-1. **Entra.** Follow step 1 of `docs/operations.md`, *Protected Microsoft connections*: new registration for this organisation only, platform *Web*, redirect `https://<your Habitat address>/auth/microsoft/callback`, public client flows *No*, delegated `User.Read`, `Sites.Read.All`, `Files.Read.All`, admin consent, certificate. Note the two IDs from Overview.
-2. **Server.** Step 2 there writes the application file. Check it as root: `stat -c '%U %a' /var/lib/open-habitat-gateway/microsoft-apps.json` says `open-habitat-gateway 600`.
-3. **Turn it on.** Settings › Experimental features › *Suojattu Microsoft-yhteys* › On. In Settings › Tiedot agenteille the section shows *Yhdistä Microsoft 365*. If it says that no organisation is approved, the file is not accepted; the guide lists why.
-4. **Connect.** Yhdistä Microsoft 365 › Jatka Microsoftiin › sign in. You should land back on the section with *Yhteys on valmis*, and the card should show your address and `Agentti 0/1`. If it names a problem instead, write down which sentence: *toisen tilin tiedoilla* means the token's scopes or identity were not what the adapter accepts, which is the one thing no fixture can prove.
-5. **Off.** Start a **new** conversation (a running one does not know the tools yet) and write: *Etsi suojatulla Microsoft-yhteydellä SharePoint-sivusto \<nimi\> ja luettele sen kirjaston tiedostot.* The call must show *Estetty* with the link *Muuta valintaa*.
-6. **On.** Follow the link, open *Agentti*, tick *Lukeminen ja haku*, and ask again. Compare the names with the library in the browser. If the library has more than 100 items at the top, the agent should say the list is not complete.
-7. **Off again.** Untick it and ask once more in the same conversation, then in a worker, then in Habitat's terminal:
-
-   ```sh
-   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_connections","arguments":{}}}' | /opt/open-habitat/current/open-habitat mcp-relay microsoft-protected
-   ```
-
-   That lists the connection and its `id` but no Microsoft data. Use the `id` in a real call, which must answer `not_allowed`:
+1. **Entra and server.** Follow `docs/operations.md`, *Protected Microsoft connections*. Permissions: delegated `User.Read`, `Sites.Read.All`, `Files.Read.All`, `Mail.ReadWrite`, with admin consent. *If the application exists from an earlier trial, add `Mail.ReadWrite`, grant consent again, and use* Kirjaudu uudelleen *in the connection's window.*
+2. **Connect.** Settings › Kokeelliset ominaisuudet › *Suojattu Microsoft-yhteys* on. Settings › Tiedot agenteille › Yhdistä Microsoft 365. Expect: your address and `Agentti 0/4`. A sentence about *toisen tilin tiedoilla* means that Microsoft's answer was not what the adapter accepts; tell us that.
+3. **Everything off.** In a **new** conversation: *Hae suojatulla Microsoft-yhteydellä tiedosto X ja uusimmat sähköpostit.* Expect *Estetty* and the link *Muuta valintaa*.
+4. **Your example.** From the link, allow everything but *Luonnokset*. Ask the agent to download the file and to read one message with an attachment. Open the file: is it whole? Then ask it to write a reply as a draft. Expect *Estetty*. Allow *Luonnokset* and ask again: the draft is in Outlook, and nothing was sent.
+5. **Its own drafts only.** Change a word in that draft in Outlook, and ask the agent to add a line. Expect it to read the draft again first and to keep your word. Ask it to change a draft you wrote yourself. Expect a refusal.
+6. **Ask it to send.** Expect it to say that it cannot.
+7. **Off, everywhere.** Turn everything off. Ask again in the conversation and in a worker, and in Habitat's terminal:
 
    ```sh
-   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"find_sites","arguments":{"connection":"<id>","search":"<name>"}}}' | /opt/open-habitat/current/open-habitat mcp-relay microsoft-protected
+   ask() { printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s}}\n' "$1" "$2" | /opt/open-habitat/current/open-habitat mcp-relay microsoft-protected; }
+   ask list_connections '{}'
+   ask recent_mail '{"connection":"<the id it printed>"}'
    ```
 
-   Restart the companion as root, `systemctl restart open-habitat-secrets@<name>.service`, and repeat the last command: still `not_allowed`. From another person's account the first command must answer `unavailable` or list nothing of yours.
-8. **Renewal.** Tick it on again, wait two hours, and ask again. It must work without a sign-in.
-9. **Withdraw.** Move the application file aside as root. The next call must fail with `unavailable`, and the card must say that the organisation is withdrawn. Move it back: the next call works.
-10. **Guest, if you have one.** Sign in as a guest without a mailbox who can open the site. It must connect like the others.
-11. **End.** Katkaise yhteys on the card. As root, `ls /var/lib/oh-secrets/<name>/microsoft` must print nothing. Then delete the registration in Entra and the application file.
+   The second must say `not_allowed`. As root, `systemctl restart open-habitat-secrets@<name>.service`, and repeat it: the same.
+8. **Two hours later**, allow *Tiedostojen nimet* and ask for a library's files. It must work without a new sign-in.
+9. **End.** Katkaise yhteys. As root, `ls /var/lib/oh-secrets/<name>/microsoft` prints nothing. Delete the application in Entra and the application file.
 
-Tell the next round the outcome of 4, 6, 7 and 8 in words. No screenshots of the real tenant, addresses or IDs go into this repository.
+If there is time: a file over 50 MB (refused as too large), a guest without a mailbox (files work, mail says there is no mailbox), an organisation that granted no mail permission (a lock in the window).
+
+Tell the next round in words what happened in 2, 4, 5 and 8. No pictures, addresses or IDs of the real organisation go into this repository.

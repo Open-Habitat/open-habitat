@@ -259,16 +259,16 @@ func (h *MicrosoftHost) serveContent(w http.ResponseWriter, r *http.Request, req
 				}
 			}
 			if last {
-				return nil
+				// In the call, so that a change can still cut this off, and
+				// waits for it when it cannot.
+				return frame(ctx, binary.BigEndian.AppendUint64(sum.Sum(nil), uint64(size)), true)
 			}
 			idle.Reset(microsoftTransferIdle)
 		}
 	})
 	if err == nil {
-		defer lease.release()
-		if frame(ctx, binary.BigEndian.AppendUint64(sum.Sum(nil), uint64(size)), true) == nil {
-			return
-		}
+		lease.release()
+		return
 	}
 	if begun {
 		// Too late for a status: cut the connection, with no receipt.
@@ -440,7 +440,15 @@ func (h *MicrosoftHost) perform(ctx context.Context, admission microsoftAdmissio
 		if op == microsoftCreateDraft {
 			made, err = h.graph.createDraft(ctx, a, t, *r.Draft)
 		} else {
-			made, err = h.graph.editDraft(ctx, a, t, target, *r.Draft)
+			// One at a time, so that of two calls that saw the same draft
+			// the second finds it changed.
+			select {
+			case admission.c.editing <- struct{}{}:
+				made, err = h.graph.editDraft(ctx, a, t, target, *r.Draft)
+				<-admission.c.editing
+			case <-ctx.Done():
+				err = errMicrosoftUnavailable
+			}
 		}
 		if err != nil {
 			return out, err

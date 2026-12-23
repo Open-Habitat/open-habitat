@@ -66,7 +66,9 @@ type microsoftConnection struct {
 	token    microsoftToken
 	// refresh holds one token while a refresh runs. A channel, so a caller
 	// can give up waiting without giving up the refresh.
-	refresh       chan struct{}
+	refresh chan struct{}
+	// editing is held from looking at a draft to changing it.
+	editing       chan struct{}
 	cancelRefresh context.CancelFunc
 }
 
@@ -170,7 +172,7 @@ func newMicrosoftHost(ctx context.Context, state string, apps microsoftApps) (*M
 }
 
 func newMicrosoftConnection(r microsoftRecord) *microsoftConnection {
-	c := &microsoftConnection{id: r.ID, rec: r, inflight: map[*microsoftLease]struct{}{}, refresh: make(chan struct{}, 1)}
+	c := &microsoftConnection{id: r.ID, rec: r, inflight: map[*microsoftLease]struct{}{}, refresh: make(chan struct{}, 1), editing: make(chan struct{}, 1)}
 	c.idle = sync.NewCond(&c.mu)
 	return c
 }

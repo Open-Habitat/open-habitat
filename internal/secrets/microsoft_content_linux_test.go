@@ -310,6 +310,51 @@ func TestMicrosoftTransferIsCutWhereItStands(t *testing.T) {
 	}
 }
 
+// blockedAtReceipt is an agent's connection that stalls on the last frame.
+type blockedAtReceipt struct {
+	*httptest.ResponseRecorder
+	last    chan struct{}
+	expired chan struct{}
+	once    sync.Once
+}
+
+func (b *blockedAtReceipt) SetReadDeadline(time.Time) error { return nil }
+func (b *blockedAtReceipt) SetWriteDeadline(at time.Time) error {
+	if !at.After(time.Now()) {
+		b.once.Do(func() { close(b.expired) })
+	}
+	return nil
+}
+func (b *blockedAtReceipt) Write(p []byte) (int, error) {
+	if len(p) == MicrosoftReceiptSize {
+		close(b.last)
+		<-b.expired
+		return 0, errors.New("deadline")
+	}
+	return b.ResponseRecorder.Write(p)
+}
+
+func TestMicrosoftChangeCutsEvenTheReceipt(t *testing.T) {
+	c := newContentWorld(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "whole") }, MicrosoftFilesRead, MicrosoftFilesContent)
+	ref := c.fileRef()
+	out := &blockedAtReceipt{ResponseRecorder: httptest.NewRecorder(), last: make(chan struct{}), expired: make(chan struct{})}
+	aborted := make(chan any, 1)
+	go func() {
+		defer func() { aborted <- recover() }()
+		body := fmt.Sprintf(`{"operation":"fetch_file","connection":%q,"reference":%q}`, c.id, ref)
+		c.h.useHandler().ServeHTTP(out, httptest.NewRequest("POST", microsoftUsePath, strings.NewReader(body)))
+	}()
+	<-out.last
+	began := time.Now()
+	c.allow(MicrosoftFilesRead)
+	if took := time.Since(began); took > 5*time.Second {
+		t.Fatalf("the change waited %v for the receipt", took)
+	}
+	if got := <-aborted; got != http.ErrAbortHandler {
+		t.Fatalf("the connection was not cut: %v", got)
+	}
+}
+
 // A reader that takes nothing must not hold a change up.
 func TestMicrosoftStalledReaderDoesNotHoldAChange(t *testing.T) {
 	c := newContentWorld(t, func(w http.ResponseWriter, _ *http.Request) {
@@ -501,6 +546,24 @@ func TestMicrosoftDraftsAreTheAgentsOwnAndNeverSent(t *testing.T) {
 	c.on(facts, 200, `{"isDraft":true,"changeKey":"k2",`+msMark+`}`)
 	if _, err := edit(made.Draft); !errors.Is(err, errMicrosoftChanged) {
 		t.Fatal(err)
+	}
+	// Two calls that saw the same draft: one changes it.
+	key := atomic.Int32{}
+	key.Store(2)
+	c.answers[facts] = func(w http.ResponseWriter, _ *http.Request) {
+		at := key.Load()
+		time.Sleep(20 * time.Millisecond)
+		fmt.Fprintf(w, `{"isDraft":true,"changeKey":"k%d",%s}`, at, msMark)
+	}
+	c.answers[patch] = func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintf(w, `{"isDraft":true,"changeKey":"k%d"}`, key.Add(1))
+	}
+	results := make(chan error, 2)
+	for range 2 {
+		go func() { _, err := edit(next.Draft); results <- err }()
+	}
+	if a, b := <-results, <-results; (a == nil) == (b == nil) || !errors.Is(errors.Join(a, b), errMicrosoftChanged) {
+		t.Fatalf("two edits of one version: %v, %v", a, b)
 	}
 	for name, d := range map[string]MicrosoftDraft{
 		"nothing":        {},
