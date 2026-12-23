@@ -165,7 +165,9 @@ func (p *PiDevice) Start() (string, <-chan PiDeviceEvent, error) {
 		defer func() { p.mu.Lock(); p.active = ""; p.cancel = nil; p.mu.Unlock() }()
 		// Pi stores the sign-in itself as soon as the person approves it, so a
 		// rule that starts to exclude it ends the attempt before that.
-		go p.endWhenExcluded(ctx, cancel, "openai-codex")
+		watched := make(chan struct{})
+		go func() { defer close(watched); p.endWhenExcluded(ctx, cancel, "openai-codex") }()
+		defer func() { cancel(); <-watched }()
 		emit := func(e PiDeviceEvent) {
 			select {
 			case events <- e:
