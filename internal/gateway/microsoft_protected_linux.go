@@ -333,7 +333,16 @@ func (a *Auth) microsoftCallback() http.HandlerFunc {
 			finish(secrets.MicrosoftSignInUnavailable)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), microsoftCallTimeout)
+		// The sign-in belongs to this session: signing out, or losing
+		// admission, while Microsoft answers ends the exchange and the
+		// companion installs nothing.
+		live, release, ok := a.liveRequest(r, s)
+		if !ok {
+			finish(secrets.MicrosoftSignInExpired)
+			return
+		}
+		defer release()
+		ctx, cancel := context.WithTimeout(live, microsoftCallTimeout)
 		defer cancel()
 		if _, _, code := a.companionBinding(ctx, r, s); code != "" {
 			finish(secrets.MicrosoftSignInUnavailable)

@@ -273,6 +273,39 @@ func TestMicrosoftSignInReturnsOnceToTheSessionThatBeganIt(t *testing.T) {
 	}
 }
 
+func TestMicrosoftSignOutEndsTheExchange(t *testing.T) {
+	d := newMSDesk(t)
+	q := d.connect()
+	inside, ended := make(chan struct{}), make(chan struct{})
+	d.a.microsoft.call = func(ctx context.Context, _ string, _ int, c secrets.MicrosoftCall) (secrets.MicrosoftReply, error) {
+		close(inside)
+		select {
+		case <-ctx.Done():
+			close(ended)
+		case <-time.After(10 * time.Second):
+		}
+		return secrets.MicrosoftReply{}, secrets.ErrRefused
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		request(d.h, "GET", microsoftCallbackPath+"?code=synthetic-code&state="+q.Get("state"), d.cookie)
+	}()
+	<-inside
+	r := httptest.NewRequest("POST", "https://host.test/auth/logout", nil)
+	r.AddCookie(d.cookie)
+	r.Header.Set("Origin", "https://host.test")
+	r.Header.Set("X-Agent-Host-CSRF", d.csrf)
+	w := httptest.NewRecorder()
+	d.h.ServeHTTP(w, r)
+	<-done
+	select {
+	case <-ended:
+	default:
+		t.Fatal("the exchange went on without its session", w.Code)
+	}
+}
+
 func TestMicrosoftViewFollowsTheOperatorsApplications(t *testing.T) {
 	d := newMSDesk(t)
 	if v := d.view(); !v.Available || v.Connections[0].State != "ready" || v.Organisations[0].Label != "Example Oy" {

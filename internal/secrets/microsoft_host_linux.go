@@ -300,8 +300,10 @@ func (h *MicrosoftHost) complete(ctx context.Context, session, flow, code string
 			return microsoftSignInError(MicrosoftSignInFailed)
 		}
 	} else {
-		before := old.shut()
-		if before.readable() && before.identity() == rec.identity() {
+		// A gate that was closed held a choice nobody could confirm was
+		// stored, so there is none to carry over.
+		before, open := old.shut()
+		if open && before.readable() && before.identity() == rec.identity() {
 			rec.Allowed = before.Allowed
 		}
 	}
@@ -339,9 +341,11 @@ func (c *microsoftConnection) quiesce() {
 }
 
 // shut ends the connection object for good: nothing in flight, no refresh
-// running, and none that can start or write again.
-func (c *microsoftConnection) shut() microsoftRecord {
+// running, and none that can start or write again. open is whether its
+// policy was in force until now.
+func (c *microsoftConnection) shut() (rec microsoftRecord, open bool) {
 	c.mu.Lock()
+	open = !c.closed && !c.blocked
 	c.closed = true
 	c.quiesce()
 	if c.cancelRefresh != nil {
@@ -353,7 +357,7 @@ func (c *microsoftConnection) shut() microsoftRecord {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.token = microsoftToken{}
-	return c.rec
+	return c.rec, open
 }
 
 // allow replaces the personal policy. generation is the one the person was

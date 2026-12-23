@@ -437,6 +437,11 @@ func TestMicrosoftUnstoredPolicyClosesTheGate(t *testing.T) {
 		t.Fatalf("the old policy still served: %v", err)
 	}
 	os.Chmod(dir, 0700)
+	// Signing in again is not agreeing to the choice that failed to go.
+	if err := w.signIn(); err != nil || len(w.view().Allowed) != 0 {
+		t.Fatalf("a fresh sign-in restored a choice behind a closed gate: %v %+v", err, w.view())
+	}
+	v = w.view()
 	if err := w.h.allow(v.ID, v.Generation, []string{MicrosoftFilesRead}); err != nil {
 		t.Fatal(err)
 	}

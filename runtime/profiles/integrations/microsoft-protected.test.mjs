@@ -15,7 +15,7 @@ const reply = (state, form) => {
   const now = Math.floor(Date.now() / 1000);
   const claims = { aud: client, iss: `https://login.microsoftonline.com/${tenant}/v2.0`, iat: now, nbf: now, exp: now + 3600, tid: tenant, oid,
     sub: 's', preferred_username: 'person@example.test', nonce: form.get('grant_type') === 'authorization_code' ? nonce : undefined, ...state.claims };
-  return { token_type: 'Bearer', scope: state.scope ?? 'openid profile offline_access https://graph.microsoft.com/User.Read Files.Read.All', expires_in: 3600, ext_expires_in: 3600,
+  return { token_type: 'Bearer', scope: state.scope ?? 'openid profile offline_access https://graph.microsoft.com/.default https://graph.microsoft.com/User.Read Files.Read.All', expires_in: 3600, ext_expires_in: 3600,
     access_token: 'synthetic-access-' + state.posts.length, refresh_token: 'synthetic-refresh-' + state.posts.length,
     client_info: b64({ uid: state.uid ?? home, utid: homeTenant }), id_token: `${b64({ alg: 'none' })}.${b64(claims)}.c2ln` };
 };

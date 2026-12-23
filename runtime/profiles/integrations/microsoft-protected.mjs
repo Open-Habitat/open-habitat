@@ -111,12 +111,13 @@ function validate(r) {
 }
 
 // Microsoft spells a Graph scope with or without the resource. Anything of
-// another resource means the token is not what was asked for.
+// another resource means the token is not what was asked for. Entra may echo
+// the .default that asked for them, which is no permission.
 function grantedScopes(scopes) {
   const out = new Set();
   for (const scope of scopes) {
     const name = scope.toLowerCase().startsWith(graph) ? scope.slice(graph.length) : scope;
-    if (oidc.has(name.toLowerCase())) continue;
+    if (oidc.has(name.toLowerCase()) || scope.toLowerCase() === graph + '.default') continue;
     if (!/^[A-Za-z][A-Za-z0-9.-]{0,127}$/.test(name)) throw new ProtectedError('mismatch');
     out.add(name);
   }
