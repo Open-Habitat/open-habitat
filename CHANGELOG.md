@@ -44,6 +44,13 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- Settings › Server administration › Integrations loads again after an administrator who signs in with a passkey or an organization account has saved an app. What was already saved is shown after the upgrade.
+- On a server without GitHub sign-in, onboarding and its administrator preview show the server's own sign-in instead of GitHub and repository steps.
+- A signed-out view or file link no longer offers GitHub sign-in on a server that does not have it.
+- Usage lists only the services you have connected, and says why when one gives no figures.
+- The Microsoft setup guide no longer shows notes about missing pictures.
+- The site API key form says what to correct when a field or the test request is refused.
+- Choosing Back in the repeated sign-in no longer reports a failure when you remove a public address or change invitations or site API keys and limits.
 - Continuing with Jatkumo moves the workers to the new conversation and archives the old one when it has no remaining work or questions. If it stays open, it links to the new conversation.
 - Archiving after a handoff tells you whether the transfer is still in progress or the conversation has changed and needs another try.
 - A steering message left undelivered when the agent stops is marked as such, with instructions for recovering it safely.

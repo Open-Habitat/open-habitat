@@ -2,7 +2,7 @@
 created: 2026-12-23
 updated: 2026-12-23
 type: bug
-status: untriaged
+status: open
 priority: high
 provenance: other
 provenance_detail: Trial of the installed product on a disposable server
@@ -35,5 +35,5 @@ The save succeeds on the server, but the row says its state is uncertain. After 
 
 ## Acceptance criteria
 
-- [ ] Every subject form the product issues is accepted from one shared contract definition.
-- [ ] What affected servers have already saved loads after the upgrade.
+- [x] Every subject form the product issues is accepted from one shared contract definition.
+- [x] What affected servers have already saved loads after the upgrade.
