@@ -51,6 +51,7 @@ function Picture({ id, on }: { id: string; on: boolean }) {
     id === "line-review" ||
     id === "subscription-usage" ||
     id === "internal-sharing" ||
+    id === "following-shares" ||
     id === "antigravity-conversations" ||
     id === "site-text" ||
     id === "site-rules" ||

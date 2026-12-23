@@ -35,3 +35,62 @@
   background: var(--ah-surface);
   border-radius: var(--ah-r-lg);
 }
+.sh-received h3 {
+  margin: var(--ah-s3) 0 0;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.sh-received-state {
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.sh-received-state[data-new] {
+  color: var(--ah-accent-ink);
+  font-weight: 600;
+}
+.sh-received-state[data-new]::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: var(--ah-accent);
+  vertical-align: 1px;
+}
+.sh-received-ended {
+  display: flex;
+  align-items: center;
+}
+.sh-received-ended > .sh-row {
+  flex: 1;
+  min-width: 0;
+  cursor: default;
+}
+.sh-received-ended strong {
+  color: var(--ah-muted);
+  font-weight: 500;
+}
+.sh-received-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s2) var(--ah-s3);
+  padding: var(--ah-s2) var(--ah-s3);
+  border: 1px solid var(--ah-accent-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-accent-soft);
+  font-size: var(--ah-size-meta);
+  overflow-wrap: anywhere;
+}
+.sh-received-update > span {
+  flex: 1 1 16em;
+}
+.sh-received-detail .ah-share-changed {
+  display: flex;
+  gap: 6px;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  overflow-wrap: anywhere;
+}

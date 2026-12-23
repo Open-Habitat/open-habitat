@@ -792,6 +792,12 @@ export const settingsSections = [
         desc: "Jaa tuotos valitsemillesi palvelimen käyttäjille.",
       },
       {
+        id: "following-shares",
+        label: "Jako seuraa uusia versioita",
+        kw: ["tuotokset", "jako", "päivitys", "versio", "update", "version"],
+        desc: "Valitut henkilöt näkevät agentin uuden version samasta jaosta.",
+      },
+      {
         id: "antigravity-conversations",
         label: "Antigravity-keskustelut",
         kw: ["Antigravity", "agy", "keskustelu", "conversation"],

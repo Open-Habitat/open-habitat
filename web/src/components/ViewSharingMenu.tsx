@@ -3,6 +3,7 @@ import { Dialog, DialogTrigger, Popover } from "react-aria-components";
 import type { ItemSharing, SharePerson } from "../app/internalShares";
 import { useText } from "../i18n";
 import { internalSharesText } from "../text/internalShares";
+import { shareFollowText } from "../text/shareFollow";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { PersonAvatar } from "./Multiplayer";
@@ -37,6 +38,7 @@ export function ViewSharingMenu({
   onPublic: () => void;
 }) {
   const t = useText(internalSharesText);
+  const follow = useText(shareFollowText);
   const trigger = useRef<HTMLButtonElement>(null);
   const original = useRef(sharing);
   const search = useRef<HTMLInputElement>(null);
@@ -289,7 +291,9 @@ export function ViewSharingMenu({
                   </ControlButton>
                 </div>
                 {failed && <p role="alert">{t.failed}</p>}
-                <p className="ah-share-level-note">{t.frozen}</p>
+                <p className="ah-share-level-note">
+                  {sharing.follows ? follow.promise : t.frozen}
+                </p>
               </>
             ) : (
               <>

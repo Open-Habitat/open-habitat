@@ -1,0 +1,107 @@
+/* A share that follows its output (shared-output-lifecycle, Voit palata):
+   the status lines on the owner's card, the versions above the opened output
+   and the recipient's update line. */
+.ah-share-changed > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 0.15em;
+}
+.ah-share-lines {
+  display: grid;
+  gap: var(--ah-s1);
+  justify-items: start;
+  margin-top: var(--ah-s1);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.ah-share-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s1) var(--ah-s3);
+}
+.ah-share-line > span:first-child {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.ah-share-line > span:first-child > svg,
+.ah-share-now > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 0.15em;
+}
+.ah-share-line[data-tone="ok"] > span:first-child > svg {
+  color: var(--ah-ok);
+}
+.ah-share-line[data-tone="wait"] > span:first-child > svg {
+  color: var(--ah-warn);
+}
+/* The card's press lies beneath; only its own buttons take the pointer. */
+.ah-offer .ah-share-line-acts,
+.ah-offer .ah-share-line-acts * {
+  pointer-events: auto;
+}
+
+.ah-share-strip {
+  display: grid;
+  flex: none;
+  gap: var(--ah-s2);
+  max-height: 40%;
+  overflow: auto;
+  padding: var(--ah-s3) var(--ah-s4);
+  border-bottom: 1px solid var(--ah-line);
+  background: var(--ah-surface-2);
+  font-size: var(--ah-size-meta);
+}
+.ah-share-strip ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ah-share-strip li {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  min-height: 34px;
+}
+.ah-share-strip li > :first-child {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 var(--ah-s2);
+  min-width: 0;
+  padding: var(--ah-s1) var(--ah-s2);
+  border: 1px solid transparent;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: var(--ah-ink-2);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.ah-share-strip li > button:first-child {
+  cursor: pointer;
+}
+.ah-share-strip li > button:first-child:hover {
+  background: var(--ah-surface);
+}
+.ah-share-strip li > [aria-current] {
+  border-color: var(--ah-line-strong);
+  background: var(--ah-surface);
+}
+.ah-share-strip li strong {
+  color: var(--ah-ink);
+  font-variant-numeric: tabular-nums;
+}
+.ah-share-now {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  padding-inline: var(--ah-s2);
+  color: var(--ah-ok);
+}

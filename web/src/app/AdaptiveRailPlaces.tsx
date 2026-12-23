@@ -4,7 +4,9 @@ import { browserRailWords } from "../components/ServerBrowser";
 import { formatNumber, useText } from "../i18n";
 import { schedulesText } from "../text/schedules";
 import { serverBrowserText } from "../text/serverBrowser";
+import { shareFollowText } from "../text/shareFollow";
 import { sharesText } from "../text/shares";
+import { useFreshShares } from "./internalShares";
 import { useServerBrowserRail } from "./ServerBrowser";
 import { useSchedulesCount } from "./schedules";
 
@@ -35,6 +37,8 @@ export function AdaptiveRailPlaces({
   children: (places: readonly RailPlace[] | undefined) => ReactNode;
 }) {
   const shares = useText(sharesText);
+  const news = useFreshShares();
+  const newsText = useText(shareFollowText).news(news);
   const browserTxt = useText(serverBrowserText);
   const scheduleWords = useText(schedulesText);
   const schedules = useSchedulesCount(on);
@@ -50,6 +54,8 @@ export function AdaptiveRailPlaces({
       href: "/shares",
       onNavigate,
       current: sharesCurrent,
+      count: news ? formatNumber(news) : undefined,
+      said: news ? `${shares.title}, ${newsText}` : undefined,
     },
   ];
   places.push({

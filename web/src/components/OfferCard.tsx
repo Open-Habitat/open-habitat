@@ -11,7 +11,7 @@ import {
 } from "react";
 import { Menu, MenuTrigger, Popover } from "react-aria-components";
 import type { FileKind } from "../app/fileOffers";
-import type { ItemSharing } from "../app/internalShares";
+import type { ItemFollow, ItemSharing } from "../app/internalShares";
 import { daysLabel, defaultExpiry, expiryChoices } from "../app/viewLinks";
 import { liveText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
@@ -25,6 +25,7 @@ import {
 } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
 import { TooltipLink } from "./QuickTooltip";
+import { ShareFollowLines } from "./ShareFollow";
 import { CopyButton } from "./ViewLink";
 import { formatUntil, type ViewVisibility } from "./ViewOffer";
 import { ViewSharingMenu } from "./ViewSharingMenu";
@@ -140,10 +141,10 @@ export function OfferSeen({
 }
 
 export function activeShareNames(sharing?: ItemSharing) {
-  return (
-    sharing?.recipients.filter((p) => !p.removed).map((p) => p.display_name) ??
-    []
-  );
+  if (!sharing?.shown) return [];
+  return sharing.recipients
+    .filter((p) => !p.removed)
+    .map((p) => p.display_name);
 }
 
 const day = 24 * 60 * 60 * 1000;
@@ -558,6 +559,7 @@ export function OfferCard({
   actions,
   media,
   status,
+  follow,
   reply,
   inert = false,
   ...data
@@ -578,6 +580,8 @@ export function OfferCard({
   /** An image's thumbnail or a folder's strip of images. */
   media?: ReactNode;
   status?: ReactNode;
+  /** What this version is to a share that follows its output. */
+  follow?: ItemFollow;
   /** The reply control (reply-view-file), always in the card's top-right
    * corner as on an agent message; the card's own icons float beside it. */
   reply?: ReactNode;
@@ -705,6 +709,7 @@ export function OfferCard({
                 : shareTxt.namedCount(names.length)}
           </span>
         )}
+        {inert ? null : <ShareFollowLines follow={follow} />}
         {media}
         {status}
       </span>

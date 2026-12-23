@@ -221,6 +221,7 @@ export function FileOfferCard({
       facts={removed ? [] : offerFacts(offer, state)}
       until={shown ? visibility?.until : undefined}
       sharing={visibility?.sharing}
+      follow={visibility?.follow}
       open={open}
       inert={removed}
       onToggle={manifest ? onToggle : undefined}

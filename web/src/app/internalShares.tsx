@@ -16,9 +16,19 @@ import {
   useExperimentalFeature,
 } from "./accountPreferences";
 import { LazyAjv } from "./lazyAjv";
-import { jsonWrite } from "./mutations";
+import { jsonWrite, writeOutcome } from "./mutations";
 import { readJSON } from "./readJSON";
-import { ensureViewAddress, refreshViewLinks } from "./viewLinks";
+import { useSharesSeen } from "./shareSeen";
+import {
+  addressOf,
+  ensureViewAddress,
+  isPublic,
+  moveViewLink,
+  refreshViewLinks,
+  setViewPublic,
+  useViewLinks,
+  type ViewAddress,
+} from "./viewLinks";
 
 const path = "/api/v1/view-shares";
 
@@ -34,18 +44,52 @@ type OwnerShare = {
   item_id: string;
   revision: string;
   recipients: ShareRecipient[];
+  follow?: OwnerFollow;
+  ended_at?: string;
+};
+/** One version of an output whose share follows it. */
+export type ShareVersion = {
+  item_id: string;
+  title: string;
+  created_at: string;
+  change?: string;
+  state: "current" | "earlier" | "taken_back" | "unshared";
+};
+export type OwnerFollow = {
+  state: "following" | "paused" | "delayed";
+  changed_at: string;
+  stepped_back: boolean;
+  /** Newest first. */
+  versions: ShareVersion[];
 };
 export type ReceivedShare = {
   id: string;
   owner: string;
   title: string;
   kind: "files" | "view";
+  /** Present while the share follows its output. */
+  update?: {
+    version: number;
+    changed_at: string;
+    stepped_back: boolean;
+    follows: boolean;
+    change?: string;
+  };
+};
+export type EndedShare = {
+  id: string;
+  owner: string;
+  title: string;
+  kind: "files" | "view";
+  reason: "withdrawn" | "deleted";
+  ended_at: string;
 };
 type ShareList = {
   schema_version: 1;
   named: boolean;
   owned: OwnerShare[];
   received: ReceivedShare[];
+  ended: EndedShare[];
 };
 
 const ajv = new LazyAjv({ strict: false, addFormats: true });
@@ -55,7 +99,7 @@ const readers = {
   list: ajv.getSchema(`${shareSchema.$id}#/$defs/list`),
   people: ajv.getSchema(`${shareSchema.$id}#/$defs/people`),
   changed: ajv.getSchema(`${shareSchema.$id}#/$defs/changed`),
-  handoff: ajv.getSchema(`${viewSchema.$id}#/$defs/handoff`),
+  opened: ajv.getSchema(`${shareSchema.$id}#/$defs/opened`),
 };
 
 async function payload<T>(result: Response, kind: keyof typeof readers) {
@@ -69,6 +113,9 @@ type Sharing = {
   list?: ShareList;
   refresh: () => void;
   csrf: string;
+  identity: string;
+  /** A card shows an item the list does not know yet. */
+  noteItem: (itemId: string) => void;
 };
 const SharingContext = createContext<Sharing | undefined>(undefined);
 
@@ -83,16 +130,23 @@ export function AccountWithSharingProvider({
 }) {
   return (
     <AccountPreferencesProvider identity={identity} csrf={csrf}>
-      <InternalSharesProvider csrf={csrf}>{children}</InternalSharesProvider>
+      <InternalSharesProvider csrf={csrf} identity={identity}>
+        {children}
+      </InternalSharesProvider>
     </AccountPreferencesProvider>
   );
 }
 
+// While a share follows its output, its versions change without a press here.
+const pollEvery = 15_000;
+
 function InternalSharesProvider({
   csrf,
+  identity = "",
   children,
 }: {
   csrf?: string;
+  identity?: string;
   children: ReactNode;
 }) {
   const [state, setState] = useState<{ csrf: string; list?: ShareList }>();
@@ -127,14 +181,45 @@ function InternalSharesProvider({
       window.removeEventListener("focus", refresh);
     };
   }, [refresh]);
+  const list = state?.csrf === csrf ? state?.list : undefined;
+  const following =
+    !!list &&
+    (list.owned.some((s) => s.follow) || list.received.some((s) => s.update));
+  useEffect(() => {
+    if (!following) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, pollEvery);
+    return () => window.clearInterval(timer);
+  }, [following, refresh]);
+  // A new offer's card appears before the gateway has recorded the version:
+  // read at once and again when it probably has.
+  const followed = useRef(false);
+  followed.current = !!list?.owned.some((s) => s.follow);
+  const noted = useRef(new Set<string>());
+  const soon = useRef<number[]>([]);
+  const noteItem = useCallback(
+    (itemId: string) => {
+      if (!followed.current || noted.current.has(itemId)) return;
+      noted.current.add(itemId);
+      soon.current.forEach(window.clearTimeout);
+      soon.current = [300, 2500, 6000].map((ms) =>
+        window.setTimeout(refresh, ms),
+      );
+    },
+    [refresh],
+  );
+  useEffect(() => () => soon.current.forEach(window.clearTimeout), []);
   return (
     <SharingContext.Provider
       value={
         csrf
           ? {
-              list: state?.csrf === csrf ? state.list : undefined,
+              list,
               refresh,
               csrf,
+              identity,
+              noteItem,
             }
           : undefined
       }
@@ -148,20 +233,38 @@ export type ItemSharing = {
   named: boolean;
   available: boolean;
   recipients: readonly ShareRecipient[];
+  /** Whether the recipients see this very version. */
+  shown: boolean;
+  /** The menu's promise: later versions reach the recipients too. */
+  follows: boolean;
   directory: (signal: AbortSignal) => Promise<SharePerson[]>;
   save: (recipients: readonly string[], privateOnly?: boolean) => Promise<void>;
 };
 export function useItemSharing(itemId: string): ItemSharing | undefined {
   const enabled = useExperimentalFeature("internal-sharing");
   const context = useContext(SharingContext);
-  const owned = context?.list?.owned.find((s) => s.item_id === itemId);
+  const followOn = useExperimentalFeature("following-shares");
+  const links = useViewLinks();
+  const owned = ownedShareOf(context?.list, itemId);
+  const version = owned?.follow?.versions.find((v) => v.item_id === itemId);
   const named = enabled && !!context?.list?.named;
   if (!context || (!named && !owned)) return undefined;
+  // The output's share is managed on the version people see and on the
+  // newest one; the versions between them have no share of their own.
+  if (
+    version &&
+    version.state !== "current" &&
+    owned?.follow?.versions[0] !== version
+  )
+    return undefined;
   const { csrf, refresh } = context;
+  const fresh = !owned?.recipients.length;
   return {
     named,
     available: !!context.list?.named,
     recipients: owned?.recipients ?? [],
+    shown: owned?.item_id === itemId,
+    follows: owned?.follow ? true : fresh && followOn,
     async directory(signal) {
       if (!named) return [];
       const response = await fetch(`${path}/people`, {
@@ -185,11 +288,19 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
               revision: owned?.revision ?? "",
               recipients,
               private: privateOnly,
+              ...(fresh && followOn && recipients.length
+                ? { follow: true }
+                : {}),
             },
             csrf,
           ),
           "changed",
         );
+        // The share may live on an older version's address; "only you" is
+        // said of this one too.
+        const own = addressOf(links, itemId);
+        if (privateOnly && own && own.address_id !== addressId && isPublic(own))
+          await setViewPublic(csrf, itemId, false, 1);
       } finally {
         refresh();
         void refreshViewLinks().catch(() => {});
@@ -198,8 +309,151 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
   };
 }
 
+/** The share an item belongs to: as what recipients see, as another version
+ * of the shared output, or as where a share was ended. */
+function ownedShareOf(list: ShareList | undefined, itemId: string) {
+  return (
+    list?.owned.find((s) =>
+      s.follow?.versions.some((v) => v.item_id === itemId),
+    ) ?? list?.owned.find((s) => s.item_id === itemId)
+  );
+}
+
+export class ShareVersionError extends Error {
+  constructor(readonly code: string | undefined) {
+    super(code ?? "view_share_unavailable");
+  }
+}
+
+export type ItemFollow =
+  | { kind: "ended"; at: string; isPublic: boolean }
+  | { kind: "frozen"; start: () => Promise<void> }
+  | {
+      kind: "version";
+      share: OwnerFollow;
+      version: ShareVersion;
+      newest: boolean;
+      current: ShareVersion;
+      /** The version one press goes back to. */
+      previous?: ShareVersion;
+      /** The public link, when it shows this older version, or shows one
+       * while this is the newest (move). */
+      link?: { created_at: string; move?: () => Promise<void> };
+      show: (itemId: string, follow: boolean) => Promise<void>;
+    };
+
+/** What the owner is told of one item of a share that follows its output,
+ * undefined when there is nothing to say. */
+export function useItemFollow(itemId: string): ItemFollow | undefined {
+  const enabled = useExperimentalFeature("internal-sharing");
+  const followOn = useExperimentalFeature("following-shares");
+  const context = useContext(SharingContext);
+  const links = useViewLinks();
+  const list = context?.list;
+  const owned = ownedShareOf(list, itemId);
+  const noteItem = context?.noteItem;
+  const unknown = !!list && !owned;
+  useEffect(() => {
+    if (unknown) noteItem?.(itemId);
+  }, [unknown, noteItem, itemId]);
+  if (!context || !list?.named || !owned) return undefined;
+  const { csrf, refresh } = context;
+  const show = async (item: string, follow: boolean) => {
+    try {
+      const outcome = await writeOutcome(
+        await jsonWrite(
+          "view.share",
+          `${path}/version`,
+          { id: owned.address_id, item_id: item, follow },
+          csrf,
+        ).catch(() => undefined),
+      );
+      if (outcome.kind !== "ok")
+        throw new ShareVersionError(
+          outcome.kind === "refused" ? outcome.code : undefined,
+        );
+      await payload(outcome.response, "changed");
+    } finally {
+      refresh();
+    }
+  };
+  const address = addressOf(links, itemId);
+  const canPublish = typeof links === "object" && links.maxDays > 0;
+  const shown = canPublish && !!address && isPublic(address);
+  if (owned.ended_at)
+    return { kind: "ended", at: owned.ended_at, isPublic: shown };
+  if (!owned.follow)
+    return enabled &&
+      followOn &&
+      owned.recipients.some((person) => !person.removed)
+      ? { kind: "frozen", start: () => show(itemId, true) }
+      : undefined;
+  const { versions } = owned.follow;
+  const at = versions.findIndex((v) => v.item_id === itemId);
+  const now = versions.findIndex((v) => v.state === "current");
+  if (at < 0 || now < 0) return undefined;
+  const older = shown
+    ? undefined
+    : versions
+        .slice(1)
+        .map((v) => ({ v, address: addressOf(links, v.item_id) }))
+        .find((x) => canPublish && x.address && isPublic(x.address));
+  const old = at === 0 ? older : undefined;
+  return {
+    kind: "version",
+    share: owned.follow,
+    version: versions[at],
+    newest: at === 0,
+    current: versions[now],
+    previous: versions.slice(now + 1).find((v) => v.state === "earlier"),
+    link:
+      shown && at > 0
+        ? { created_at: versions[at].created_at }
+        : old?.address
+          ? {
+              created_at: old.v.created_at,
+              move: () =>
+                moveViewLink(csrf, old.address as ViewAddress, itemId),
+            }
+          : undefined,
+    show,
+  };
+}
+
 export function useReceivedShares() {
   return useContext(SharingContext);
+}
+
+/** What the recipient is told of a following share: nothing new, or new
+ * since this browser last opened it. One mark covers any number of updates. */
+export function shareNews(share: ReceivedShare, seen: number | undefined) {
+  if (!share.update) return { fresh: false, tookBack: false };
+  const { version, stepped_back } = share.update;
+  const tookBack = stepped_back && seen === version - 1;
+  return {
+    fresh:
+      seen !== version && !(stepped_back && seen !== undefined && !tookBack),
+    tookBack,
+  };
+}
+
+export function useFreshShares(): number {
+  const context = useContext(SharingContext);
+  const seen = useSharesSeen(context?.identity ?? "");
+  return (
+    context?.list?.received.filter((s) => shareNews(s, seen[s.id]).fresh)
+      .length ?? 0
+  );
+}
+
+export async function dismissEndedShare(csrf: string, id: string) {
+  const response = await jsonWrite(
+    "view.share",
+    `${path}/dismiss`,
+    { id },
+    csrf,
+  );
+  if (!response.ok) throw new Error("view_share_unavailable");
 }
 
 export async function openReceivedShare(
@@ -207,9 +461,13 @@ export async function openReceivedShare(
   id: string,
   signal: AbortSignal,
 ) {
-  const reply = await payload<{ schema_version: 1; url: string }>(
+  const reply = await payload<{
+    schema_version: 1;
+    url: string;
+    version?: number;
+  }>(
     await jsonWrite("view.handoff", `${path}/open`, { id }, csrf, { signal }),
-    "handoff",
+    "opened",
   );
   // The host chooses the isolated origin. Never place an app-origin URL in
   // the recipient's frame even if the gateway returns a malformed handoff.
@@ -221,5 +479,5 @@ export async function openReceivedShare(
     handoff.password
   )
     throw new Error("view_share_unavailable");
-  return handoff.href;
+  return { src: handoff.href, version: reply.version };
 }

@@ -494,6 +494,25 @@ export function setViewDuration(
   });
 }
 
+/** The current public link shows another version of the same output from now
+ * on, at the same address and with the same end. Both addresses change. */
+export function moveViewLink(
+  csrf: string,
+  address: ViewAddress,
+  itemId: string,
+): Promise<void> {
+  return pressed(itemId, async () => {
+    const at = epoch;
+    const moved = await addressWrite(
+      "/api/v1/view-addresses/move",
+      { address_id: address.address_id, item_id: itemId },
+      csrf,
+    );
+    if (moved) remember(moved, at);
+    await refreshViewLinks().catch(() => {});
+  });
+}
+
 /** Make an item private in Outputs: its address stays for the next publication. */
 export function stopViewSharing(
   csrf: string,

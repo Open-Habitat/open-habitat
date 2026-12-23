@@ -211,10 +211,13 @@ export function ViewPanel({
   titleRef,
   onToggleExpanded,
   actions,
+  versions,
   onClose,
 }: {
   title: string;
   facts?: ReactNode;
+  /** The shared output's versions, above the content. */
+  versions?: ReactNode;
   /** The one-time URL on the view's host; absent while it is being minted. */
   src?: string;
   failed?: boolean;
@@ -248,6 +251,7 @@ export function ViewPanel({
         actions={actions}
         onClose={onClose}
       />
+      {versions}
       <div className="ah-view-frame">
         {src && !failed ? (
           <ViewFrame key={src} src={src} title={title} onReopen={onReopen} />

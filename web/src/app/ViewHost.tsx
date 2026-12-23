@@ -34,6 +34,7 @@ import {
 } from "../components/OfferCard";
 import { OfferPanel } from "../components/OfferPanel";
 import { OfferReplyButton } from "../components/ReplyQuote";
+import { ShareVersions } from "../components/ShareFollow";
 import {
   ViewOfferCard,
   type ViewOfferState,
@@ -73,7 +74,7 @@ import {
   setGuide,
   useGuide,
 } from "./goalGuide";
-import { useItemSharing } from "./internalShares";
+import { useItemFollow, useItemSharing } from "./internalShares";
 import { offerReplyActive, useOfferReply } from "./offerReply";
 import {
   type PanelSelection,
@@ -265,14 +266,16 @@ function useItemVisibility(
   const mark = useViewAddressMark(id);
   const address = addressOf(links, id);
   const sharing = useItemSharing(id);
+  const follow = useItemFollow(id);
   const shown = !!controls?.maxDays && !!address && isPublic(address);
-  return controls && (controls.maxDays || sharing)
+  return controls && (controls.maxDays || sharing || follow)
     ? {
         public: shown,
         until: shown ? address?.public_until : undefined,
         url: shown ? address?.share_url : undefined,
         maxDays: controls.maxDays ?? 0,
         sharing,
+        follow,
         pending: mark === "busy",
         unknown: mark === "uncertain" || unknownList,
         onPublic: (on) => controls.setPublic(id, on),
@@ -1400,6 +1403,20 @@ function OpenedViewPanel({
       titleRef={titleRef}
       onToggleExpanded={onToggleExpanded}
       actions={<ViewActions view={opened.view} controls={controls} />}
+      versions={
+        <ShareVersions
+          follow={visibility?.follow}
+          onOpen={(id) => {
+            const view = controls
+              .viewsOf(opened.view.conversation_id ?? "")
+              .find((v) => v.view_id === id);
+            return (
+              view &&
+              (() => controls.toggle({ kind: "view", view }, opened.opener))
+            );
+          }}
+        />
+      }
       onClose={onClose}
     />
   );
@@ -1426,8 +1443,27 @@ function OpenedFilePanel({
   const visibility = useItemVisibility(opened.offer.offer_id, controls);
   const offerId = opened.offer.offer_id;
   const reply = useOfferReply();
+  const siblings = useConversationOffers(opened.offer.conversation_id);
   return (
     <OfferPanel
+      versions={
+        <ShareVersions
+          follow={visibility?.follow}
+          onOpen={(id) => {
+            const offer = Array.isArray(siblings)
+              ? siblings.find((o) => o.offer_id === id)
+              : undefined;
+            return (
+              offer &&
+              (() =>
+                controls.toggle(
+                  { kind: "file", offer, state: { state: "loading" } },
+                  opened.opener,
+                ))
+            );
+          }}
+        />
+      }
       rowReply={
         reply?.can(offerId)
           ? (item) => (

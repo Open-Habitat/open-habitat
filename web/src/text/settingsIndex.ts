@@ -373,6 +373,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Sharing within the server",
         desc: "Share an output with selected people on the server.",
       },
+      "following-shares": {
+        label: "Shares that follow new versions",
+        desc: "Selected people see your agent’s new version from the same share.",
+      },
       "antigravity-conversations": {
         label: "Antigravity conversations",
         desc: "Try Antigravity in conversations.",

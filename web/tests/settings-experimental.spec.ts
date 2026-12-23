@@ -15,6 +15,7 @@ const features = [
   "line-review",
   "subscription-usage",
   "internal-sharing",
+  "following-shares",
   "antigravity-conversations",
   "site-text",
   "site-api-keys",

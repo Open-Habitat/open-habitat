@@ -15,11 +15,13 @@ import { Icon } from "../components/Icon";
 import { OfferActions, OfferMark } from "../components/OfferCard";
 import { OfferedFileView, OfferFolder } from "../components/OfferPanel";
 import { PlaceHeader } from "../components/PlaceHeader";
+import { ShareFollowLines } from "../components/ShareFollow";
 import { CopyButton } from "../components/ViewLink";
 import { type ViewSummary, viewFacts } from "../components/ViewOffer";
 import { ViewFrame } from "../components/ViewPanel";
 import { formatDate, formatNumber, useText } from "../i18n";
 import { internalSharesText } from "../text/internalShares";
+import { shareFollowText } from "../text/shareFollow";
 import { sharesText } from "../text/shares";
 import { viewLinksText } from "../text/viewLinks";
 import { agentTitle } from "./agentTitle";
@@ -30,7 +32,12 @@ import {
   useFileOffer,
   useFileOffers,
 } from "./fileOffers";
-import { useItemSharing, useReceivedShares } from "./internalShares";
+import {
+  useFreshShares,
+  useItemFollow,
+  useItemSharing,
+  useReceivedShares,
+} from "./internalShares";
 import { usePlaceNavigation, usePlaceSearchParams } from "./placeNavigation";
 import { OpenReceivedShare, ReceivedShareRows } from "./ReceivedShare";
 import {
@@ -81,6 +88,8 @@ export function SharesRail({
   collapsed: boolean;
 }) {
   const t = useText(sharesText);
+  const news = useFreshShares();
+  const newsText = useText(shareFollowText).news(news);
   return (
     <div className="ah-rail-home-row">
       <LinkRow
@@ -90,11 +99,21 @@ export function SharesRail({
         kind="home"
         current={current}
         className="ah-rail-home"
-        aria-label={collapsed ? t.title : undefined}
+        aria-label={
+          news ? `${t.title}, ${newsText}` : collapsed ? t.title : undefined
+        }
         tooltip={collapsed ? t.title : undefined}
       >
         <Icon name="outputs" />
         <span className="ah-rail-home-label">{t.title}</span>
+        {news ? (
+          <span
+            className="ah-rail-count ah-rail-count-attention"
+            aria-hidden="true"
+          >
+            {formatNumber(news)}
+          </span>
+        ) : null}
       </LinkRow>
     </div>
   );
@@ -508,6 +527,7 @@ function ShareDetail({
   const l = useText(viewLinksText);
   const id = outputItemID(share);
   const internal = useItemSharing(id);
+  const follow = useItemFollow(id);
   const mark = useViewAddressMark(id);
   const unknown = useViewLinksUnknown();
   const [error, setError] = useState("");
@@ -554,6 +574,7 @@ function ShareDetail({
       </header>
       <div className="sh-publication">
         <ShareState share={share} />
+        {share.item && <ShareFollowLines follow={follow} />}
         {pub && maxDays > 0 && !unknown && share.item && share.address && (
           <div className="sh-url" data-testid="shares-address">
             <input
