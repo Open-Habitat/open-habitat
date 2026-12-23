@@ -68,6 +68,9 @@ type viewVersion struct {
 	Frozen string `json:"frozen,omitempty"`
 	// Pulled: the owner stepped back from it, so no open session reads it.
 	Pulled bool `json:"pulled,omitempty"`
+	// Gone: it was out and the daemon no longer lists it. It is remembered
+	// so that the same export, put back later, is not taken for a new one.
+	Gone bool `json:"gone,omitempty"`
 }
 
 type viewFollow struct {
@@ -91,6 +94,16 @@ func (f *viewFollow) version(item string) (viewVersion, bool) {
 	return viewVersion{}, false
 }
 
+// newest is the output's newest version that still exists.
+func (f *viewFollow) newest() viewVersion {
+	for _, v := range f.Versions {
+		if !v.Gone {
+			return v
+		}
+	}
+	return viewVersion{}
+}
+
 func (f *viewFollow) clone() *viewFollow {
 	next := *f
 	next.Versions = slices.Clone(f.Versions)
@@ -106,21 +119,24 @@ func (f *viewFollow) merged(list []viewVersion) *viewFollow {
 	next.Versions = slices.Clone(list)
 	for i, v := range next.Versions {
 		if known, ok := f.version(v.Item); ok {
+			known.Gone = false
 			next.Versions[i] = known
 		}
 	}
+	// A full list was cut, and older versions that were out may still exist.
+	cut := time.Time{}
 	if len(list) == outputVersionsMax {
-		// The list was cut: older versions that were out may still exist.
-		oldest := list[0].Created
+		cut = list[0].Created
 		for _, v := range list {
-			if v.Item != f.Current && v.Created.Before(oldest) {
-				oldest = v.Created
+			if v.Item != f.Current && v.Created.Before(cut) {
+				cut = v.Created
 			}
 		}
-		for _, v := range f.Versions {
-			if _, listed := next.version(v.Item); !listed && v.Frozen != "" && v.Created.Before(oldest) && len(next.Versions) < viewVersionsMax {
-				next.Versions = append(next.Versions, v)
-			}
+	}
+	for _, v := range f.Versions {
+		if _, listed := next.version(v.Item); !listed && v.Frozen != "" && len(next.Versions) < viewVersionsMax {
+			v.Gone = v.Gone || !v.Created.Before(cut)
+			next.Versions = append(next.Versions, v)
 		}
 	}
 	sortVersions(next.Versions)
@@ -135,6 +151,10 @@ func sortVersions(list []viewVersion) {
 func (f *viewFollow) showing(target viewVersion, now time.Time, follow bool) *viewFollow {
 	next := f.clone()
 	next.Paused = !follow
+	if known, ok := f.version(target.Item); ok {
+		// The order that decides what is taken back is the gateway's own.
+		target.Created = known.Created
+	}
 	if target.Item == f.Current {
 		return next
 	}
@@ -153,7 +173,7 @@ func (f *viewFollow) showing(target viewVersion, now time.Time, follow bool) *vi
 		v := &next.Versions[i]
 		switch {
 		case v.Item == target.Item:
-			v.Frozen, v.Pulled = target.Frozen, false
+			v.Frozen, v.Pulled, v.Gone = target.Frozen, false, false
 		case next.Back && v.Frozen != "" && v.Created.After(target.Created):
 			v.Pulled = true
 		}
@@ -174,13 +194,13 @@ func validViewFollow(v viewAddress) bool {
 	}
 	seen := map[string]bool{}
 	for _, x := range f.Versions {
-		if seen[x.Item] || !sameItemKind(v, x.Item) || !publication.ValidTitle(x.Title) || x.Created.IsZero() || x.Change != "" && !publication.ValidTitle(x.Change) || x.Frozen != "" && !publication.ValidDigest(x.Frozen) || x.Pulled && x.Frozen == "" {
+		if seen[x.Item] || !sameItemKind(v, x.Item) || !publication.ValidTitle(x.Title) || x.Created.IsZero() || x.Change != "" && !publication.ValidTitle(x.Change) || x.Frozen != "" && !publication.ValidDigest(x.Frozen) || (x.Pulled || x.Gone) && x.Frozen == "" {
 			return false
 		}
 		seen[x.Item] = true
 	}
 	current, ok := f.version(f.Current)
-	return ok && current.Frozen == v.InternalFrozen && !current.Pulled
+	return ok && current.Frozen == v.InternalFrozen && !current.Pulled && !current.Gone
 }
 
 func sameItemKind(v viewAddress, item string) bool {
@@ -224,7 +244,7 @@ func (v viewAddress) versionReadable(item, frozen string) bool {
 		return item == v.item() && frozen == v.InternalFrozen
 	}
 	x, ok := v.Follow.version(item)
-	return ok && x.Frozen == frozen && !x.Pulled
+	return ok && x.Frozen == frozen && !x.Pulled && !x.Gone
 }
 
 // endedViewShare is one recipient's row of a following share that ended.
@@ -287,7 +307,7 @@ func dropEndedShare(list []endedViewShare, id, recipient string) []endedViewShar
 // output's newest version until it is shared again.
 func (v viewAddress) closeShare(deleted bool, now time.Time) viewAddress {
 	if v.Follow != nil && !deleted {
-		v.EndedItem, v.EndedAt = v.Follow.Versions[0].Item, now
+		v.EndedItem, v.EndedAt = v.Follow.newest().Item, now
 	}
 	v.Recipients, v.InternalFrozen, v.InternalOwnerName, v.Follow = nil, "", "", nil
 	return v
@@ -334,14 +354,14 @@ func (a *Auth) ownedFollowLocked(v viewAddress) *ownedFollow {
 		return nil
 	}
 	out := &ownedFollow{State: "following", ChangedAt: wireTime(f.Changed), SteppedBack: f.Back}
-	newest := f.Versions[0].Item
+	newest := f.newest().Item
 	if f.Paused {
 		out.State = "paused"
 	} else if newest != f.Current && a.followRetry[v.ID].item == newest {
 		out.State = "delayed"
 	}
-	for i, x := range f.Versions {
-		if i >= outputVersionsMax && x.Item != f.Current {
+	for _, x := range f.Versions {
+		if x.Gone || len(out.Versions) == outputVersionsMax && x.Item != f.Current {
 			continue
 		}
 		// The shown version always has its place among the listed ones.
@@ -417,6 +437,9 @@ func (a *Auth) outputVersions(ctx context.Context, owner Identity, item string) 
 	for _, x := range body.Versions {
 		created, err := time.Parse(time.RFC3339Nano, x.CreatedAt)
 		if err != nil || created.IsZero() || !publication.ValidTitle(x.Title) || x.Change != "" && !publication.ValidTitle(x.Change) || viewIDPattern.MatchString(x.ItemID) != viewIDPattern.MatchString(item) || !validAddressItem("", x.ItemID) && !validAddressItem(x.ItemID, "") {
+			return "", nil, 503
+		}
+		if _, twice := pickVersion(out, x.ItemID); twice {
 			return "", nil, 503
 		}
 		found = found || x.ItemID == item
@@ -741,12 +764,16 @@ func (a *Auth) syncFollow(ctx context.Context, id string) error {
 			return same && a == b
 		}) {
 			v.Follow = merged
+			if !validViewFollow(v) {
+				a.mu.Unlock()
+				return errOutputUnavailable
+			}
 			if err := a.changeViewAddresses(func(next map[string]viewAddress) bool { next[id] = v; return true }); err != nil {
 				a.mu.Unlock()
 				return err
 			}
 		}
-		newest := merged.Versions[0]
+		newest := merged.newest()
 		current, _ := merged.version(merged.Current)
 		// Only a version that was never out goes out by itself: one that was
 		// is the owner's to show again.
@@ -800,7 +827,10 @@ func (a *Auth) syncFollow(ctx context.Context, id string) error {
 		if err == nil {
 			newest.Frozen = digest
 			v.Follow, v.InternalFrozen = v.Follow.showing(newest, a.now(), true), digest
-			err = a.changeViewAddresses(func(next map[string]viewAddress) bool { next[id] = v; return true })
+			// Never write what a restart would refuse to read.
+			if err = errOutputUnavailable; validViewFollow(v) {
+				err = a.changeViewAddresses(func(next map[string]viewAddress) bool { next[id] = v; return true })
+			}
 		}
 		if err != nil {
 			a.pruneFrozenLocked()
@@ -850,7 +880,7 @@ func (a *Auth) offerOutcome(owner Identity, item string) *offeredShare {
 			out.State = "updated"
 		case v.Follow.Paused:
 			out.State = "held_by_owner"
-		case v.Follow.Versions[0].Item != item:
+		case v.Follow.newest().Item != item:
 			out.State = "superseded"
 		}
 		return out

@@ -446,6 +446,37 @@ func TestTakenBackVersionStaysBack(t *testing.T) {
 	if v.Follow.Current != followV3 || !pulled.Pulled {
 		t.Fatalf("a rewritten date revived a version: %+v", v.Follow)
 	}
+	// Nor does taking its export away and putting it back.
+	d.versions = []string{followV3, followV1}
+	d.list()
+	d.sync(id)
+	d.versions = []string{followV2, followV3, followV1}
+	d.list()
+	d.sync(id)
+	if got, _ := d.shows(id); got != followV3 {
+		t.Fatalf("an export put back was taken for a new version: %s", got)
+	}
+	// Two rows of one version would be a state no restart accepts.
+	d.versions = []string{followV3, followV3, followV1}
+	d.list()
+	if d.a.syncFollow(context.Background(), id) == nil {
+		t.Fatal("a list naming one version twice passed")
+	}
+}
+
+// Going back takes the later version away whatever its manifest, or the
+// target's, says now.
+func TestStepBackIgnoresRewrittenDates(t *testing.T) {
+	d := newFollowDesk(t)
+	id := d.share("github:43")
+	d.offer(followV2, "second")
+	d.sync(id)
+	opened := d.open(id, shareBrowser("43"))
+	followMinute[followV1] = "59"
+	defer func() { followMinute[followV1] = "02" }()
+	d.list()
+	d.choose(id, followV1, false, appWrite, 200)
+	d.read(opened, "/late.txt", 401, "")
 }
 
 // A long series of offers does not end a session reading an earlier version.

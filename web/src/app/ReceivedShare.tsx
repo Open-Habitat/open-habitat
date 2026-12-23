@@ -304,7 +304,7 @@ function ShareFrame({
             </strong>{" "}
             {update.stepped_back
               ? f.readingGone
-              : `${update.change ? `${f.changed} ${update.change} ` : ""}${f.reading}`}
+              : `${update.change ? `${update.change.replace(/[.!?…]$/u, "")}. ` : ""}${f.reading}`}
           </span>
           <ControlButton
             size="row"
