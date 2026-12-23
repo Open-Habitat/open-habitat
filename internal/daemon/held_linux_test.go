@@ -26,7 +26,8 @@ import (
 // prompt-exit (exit on a prompt without answering it), prompt-hold (keep
 // the turn running until the file is removed), background (answer the
 // process bridge with one running background process; background-state
-// finished answers with none) and wake-decline (refuse Habitat's own wake).
+// finished answers with none), wake-decline (refuse Habitat's own wake) and
+// stop-delay (seconds the bridge takes to record a restart's stop).
 const heldFakePi = `#!/usr/bin/env python3
 import datetime,json,os,sys,time,uuid
 home=os.environ["HOME"]; args=sys.argv[1:]
@@ -123,6 +124,12 @@ if os.path.exists(os.path.join(home,"background")):
                 continue
             if q.get("op")=="shutdown" and q.get("person") is True:
                 append(dict(type="custom",customType="oh-person-stop",data=dict(schema_version=1)))
+            if q.get("op")=="shutdown" and q.get("restart") is True and os.path.exists(os.path.join(home,"prompt-hold")):
+                # The daemon's own stop under a running turn: the companion's
+                # restart mark, written stop-delay seconds into the stop.
+                sd=os.path.join(home,"stop-delay")
+                if os.path.exists(sd): time.sleep(float(open(sd).read()))
+                append(dict(type="custom",customType="oh-restart-stop",data=dict(schema_version=1)))
             statepath=os.path.join(home,"background-state")
             state=open(statepath).read() if os.path.exists(statepath) else "running"
             data=dict(protocol=1,records=[] if state=="finished" else [dict(id="proc_1",name="kääntäjä",command="make",status="running",startTime=1)])

@@ -4,8 +4,12 @@ package daemon
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -188,5 +192,49 @@ func TestBranchScanSeesWhenThePersonBeganTheTurn(t *testing.T) {
 		if got := scanBranch([]byte(strings.Join(tc.lines, "\n"))).turnAt; got != tc.want {
 			t.Errorf("%s: turnAt %d, want %d", tc.name, got, tc.want)
 		}
+	}
+}
+
+// A daemon stop is finished only when every Pi has been stopped through its
+// companion, which is what records the restart mark the wake of a cut turn
+// reads. The stop begins when the daemon's context ends, and the serving
+// function's own shutdown call is what the process waits for before it
+// exits: it must not return while that stop is still under way. With no open
+// connection to hold the listeners (an upgrade stops the gateway first) the
+// daemon otherwise exits at once and systemd kills Pi before the mark exists.
+func TestDaemonStopWaitsForTheRestartMark(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("prompt-hold", "1")
+	h.setFile("stop-delay", "0.6")
+	ctx, cancel := context.WithCancel(context.Background())
+	c := ConversationHandlerWithFixtureRuntime(ctx, h.cfg, func(*http.Request) bool { return true }, func(context.Context) string { return "connected" }, h.root, h.runtime)
+	c.writerProc = t.TempDir()
+	defer func() { h.setFile("prompt-hold", ""); c.shutdown(); c.wakeWork.Wait() }()
+	id := h.create(c)
+	if w := h.send(c, id, "Pitkä työ", heldA); w.Code != 200 {
+		t.Fatalf("send: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("the turn runs", func() bool {
+		_, v := h.status(c, id)
+		return v.State == "accepted" || v.State == "running"
+	})
+	// SIGTERM: the context ends and the stop begins in the background.
+	cancel()
+	h.eventually("the stop began", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.closed
+	})
+	// The serving function returns and runs its deferred shutdown; the
+	// process exits when this call returns.
+	c.shutdown()
+	files, _ := filepath.Glob(filepath.Join(h.root, ".pi/agent/sessions/*/*_"+id+".jsonl"))
+	if len(files) != 1 {
+		t.Fatalf("the daemon would exit before its stop recorded the cut turn: session files %v", files)
+	}
+	b, err := os.ReadFile(files[0])
+	if err != nil || !strings.Contains(string(b), `"customType": "`+restartStopType+`"`) {
+		t.Fatalf("the daemon would exit before its stop recorded the cut turn: %v %s", err, b)
 	}
 }

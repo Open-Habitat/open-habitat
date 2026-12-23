@@ -69,6 +69,8 @@ type ConversationController struct {
 	status    func(context.Context) string
 	trusted   func(*http.Request) bool
 	closed    bool
+	// stopped is closed when the shutdown that set closed has finished.
+	stopped chan struct{}
 	// facts are the snapshot's derived native facts (snapshot_facts_linux.go).
 	facts *snapshotFacts
 	// home is the native root; discover resolves workspaces beneath it.
@@ -489,13 +491,28 @@ func (c *ConversationController) nativeCfg() transport.Config {
 	return n
 }
 
+// shutdown stops every Pi through its companion and returns when that is
+// done, for every caller. The stop begins when the daemon's context ends,
+// on a goroutine of its own, and the serving function's deferred call is
+// what the process waits for before it exits: a call that returned while
+// the first was still at work let the daemon exit at once whenever no open
+// connection held its listeners (an upgrade stops the gateway first), and
+// systemd then killed each Pi before its companion had recorded the stop.
+// A turn cut that way has no restart mark and is never woken (wake_linux.go).
 func (c *ConversationController) shutdown() {
 	c.mu.Lock()
 	if c.closed {
+		done := c.stopped
 		c.mu.Unlock()
+		if done != nil {
+			<-done
+		}
 		return
 	}
 	c.closed = true
+	done := make(chan struct{})
+	c.stopped = done
+	defer close(done)
 	if c.backgroundCancel != nil {
 		c.backgroundCancel()
 	}
@@ -529,10 +546,19 @@ func (c *ConversationController) shutdown() {
 	for _, s := range acp {
 		<-s.released
 	}
+	// Side by side: each close is bounded by itself (pi_rpc_linux.go close),
+	// so the whole stop is too, however many conversations are live, and
+	// stays well inside the unit's stop timeout.
+	var wg sync.WaitGroup
 	for _, s := range list {
-		_ = s.rpc.close()
-		_ = s.owner.release()
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = s.rpc.close()
+			_ = s.owner.release()
+		}()
 	}
+	wg.Wait()
 }
 
 // workspaceFD resolves only a freshly discovered immediate child or a
