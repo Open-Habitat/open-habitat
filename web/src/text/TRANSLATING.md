@@ -83,6 +83,30 @@ A drafted language is `status: "beta"`, marked so in the language row, until
 a native speaker of that variant has reviewed it; then the status becomes
 `reviewed`, and only then may an announcement name the language.
 
+The reviewer need not program or read this repository. Make them a page:
+
+```
+node web/scripts/native-review.mjs --out DIR <tag> [<tag> ...]
+```
+
+It writes `DIR/<tag>.html`, one self-contained file that needs no network and
+reads on a phone. It starts from the glossary's words and goes on in reading
+order: sign-in and getting started, the sidebar and conversation, permissions
+and deletions, then the rest. Each row has the place in the interface, the
+English, the translation and an empty field. A message that takes values is
+shown with made-up ones, once for each wording it can produce. Corrections
+stay in the reviewer's browser until **Copy corrections** puts them on the
+clipboard with their message keys, to be sent back as an ordinary message.
+Apply each one under its key, look for the same mistake elsewhere, and write
+the rule in `GLOSSARY.md` if there is one. The page is output, so it is not
+committed.
+
+`scripts/native-review-places.mjs` holds the reading order and the name of
+each module's place. A new module works without an entry but lands last under
+its file name, and the script says so. It also names a message that it could
+not call with made-up values and shows only that message's words; a
+parameter's sample value goes in `native-review.mjs`.
+
 When an English message changes, a translation may no longer say the same.
 `node web/scripts/catalog-translate.mjs --stale <tag>` lists messages that are
 untranslated and those translated from English that has changed since the
