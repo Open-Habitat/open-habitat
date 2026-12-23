@@ -34,6 +34,33 @@ model is not ours, and the code built for it is removed.
    over TLS (`require_tls`). The token is useless anywhere else: not at the
    provider directly and not on another server. A person's tokens are in
    their own home, so another person's agent does not know them.
+
+   For administrator-defined APIs the swap is admitted first. Iron's own
+   `grpc` transform, placed before `secrets` for those APIs' hosts, asks a
+   decision service about every request there before it substitutes. The
+   service is part of `iron exec`, the supervisor that starts iron and runs
+   under iron's account: no new daemon, no new privilege, and nothing owned
+   by a person or an agent. Iron reaches it on loopback with a client
+   certificate made for that run. It is trusted with keys because iron calls
+   it a second time, with the substituted headers, when the upstream has
+   answered; that call must never go to the gateway, a person's daemon or an
+   outside policy service. The service only decides: it returns no modified
+   request or response. A header in which iron could find a placeholder is
+   either exactly one person's call to one service, in that service's header
+   and form on one of its hosts, or it is refused before the swap; a request
+   with no placeholder passes untouched, which is every model, search and
+   Slack call. A site key has no route in iron unless the decision service is
+   asked first.
+
+   Failure is closed before the swap and tolerated after it. A decision
+   service that is absent, slow or wrong before forwarding costs the call,
+   never an uncounted use. The second call can only lose an answer: when iron
+   cannot make it (it cannot for an answer header that is not UTF-8) the
+   client gets 502 for a call the upstream carried out. The supervisor
+   therefore reads iron's own record of such a failure and refuses site key
+   calls to that host for a while, so that a client's repeat is not carried
+   out as well. An option in iron to ask on requests only would remove the
+   need; until then this is the accepted bound.
 3. **Only the requests that carry a protected key go through iron.** The
    tool that uses the key (for the web search key, the search extension's
    loader) gets the person's token in its normal key place and sends just its
@@ -54,6 +81,19 @@ model is not ours, and the code built for it is removed.
    HTTPS origin, but adding a host or changing the credential header requires
    re-entering the secret. Otherwise a test alone would act as a way to read a
    key back.
+
+   A site API key has a daily request limit: a default per key and a
+   person's own where it differs. The gateway writes the limits into iron's
+   state; the decision service reads them at every call, so a limit binds
+   without waiting for iron to reload, and a limit of 0 also removes the
+   person's route and the service from what their agents are told. The
+   counts belong to iron's account alone, in a database the gateway cannot
+   read: one admitted HTTP attempt is one count, written to disk before the
+   call is let through, per calendar day, person and key, kept for 30 days
+   besides today. A call at the limit gets a local 429 and is counted as a
+   refusal. What the gateway may read is a projection with those totals and
+   nothing of a request: no URL, header, placeholder or content. Who may see
+   whose totals is the gateway's decision, as for everything else it serves.
 5. **Scope: static keys.** Web search, model API keys, administrator-defined
    HTTPS APIs, and non-rotating Slack User OAuth Tokens that a person pastes. Slack is not a Habitat OAuth
    sign-in: the Settings gateway verifies the pasted key against Slack and
