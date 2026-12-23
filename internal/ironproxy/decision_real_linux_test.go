@@ -177,7 +177,7 @@ func startLab(t *testing.T, n *internet, decide func(decisionRequest) decisionRe
 	l.addr = ln.Addr().String()
 	l.serve(ln)
 	t.Cleanup(l.stop)
-	token, addrs, err := Prepare(ctx, l.dir, func(ctx context.Context, outdir string) error {
+	token, addrs, err := Prepare(ctx, l.dir, l.addr, func(ctx context.Context, outdir string) error {
 		return exec.CommandContext(ctx, bin, "generate-ca", "--outdir", outdir, "--name", "lab CA", "--expiry-hours", "24", "--alg", "ed25519").Run()
 	})
 	must(t, err)
@@ -781,4 +781,116 @@ func TestRealIronDecisionLatency(t *testing.T) {
 		fmt.Fprintf(&report, "parallel=%d with decision p50=%s p95=%s; without p50=%s p95=%s\n", parallel, with50, with95, without50, without95)
 	}
 	must(t, os.WriteFile(out, []byte(report.String()), 0600))
+}
+
+// The real `iron exec`: the supervisor answers iron itself, a limit set
+// through the store binds and hides the service, and after iron fails to pass
+// on an answer the host's site key calls are refused before forwarding, so a
+// client's repeat of the failed call is not carried out again.
+func TestRealIronSupervisorLimitsAndHoldsAfterAnUnrelayedAnswer(t *testing.T) {
+	var odd atomic.Bool
+	n := newInternetWithReply(t, func(w http.ResponseWriter, _ *http.Request) {
+		if odd.Load() {
+			w.Header()["X-Odd"] = []string{"caf\xe9"}
+		}
+		w.Write([]byte(`{}`))
+	})
+	dir, store, run, logs := startIronLogs(t, n)
+	ctx := context.Background()
+	draft := demoSiteAPIDraft()
+	saved, err := store.SaveSiteAPI(ctx, draft)
+	must(t, err)
+	list, err := store.SiteAPIsFor(ctx, subjAlice)
+	must(t, err)
+	alice := list[0].Placeholder
+	list, err = store.SiteAPIsFor(ctx, subjBob)
+	must(t, err)
+	bob := list[0].Placeholder
+	proxy, err := os.ReadFile(filepath.Join(run, "proxy"))
+	must(t, err)
+	ca, err := os.ReadFile(filepath.Join(run, "ca.crt"))
+	must(t, err)
+	pool := x509.NewCertPool()
+	pool.AppendCertsFromPEM(ca)
+	u, _ := url.Parse("http://" + strings.TrimSpace(string(proxy)))
+	c := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(u), TLSClientConfig: &tls.Config{RootCAs: pool}, ForceAttemptHTTP2: true}}
+	call := func(what, host, placeholder string, want int, reason string) {
+		t.Helper()
+		req, _ := http.NewRequest("POST", "https://"+host+"/v1/generate", nil)
+		req.Header.Set("X-Api-Key", placeholder)
+		res, err := c.Do(req)
+		must(t, err)
+		res.Body.Close()
+		got := n.take()
+		if res.StatusCode != want || res.Header.Get("X-Open-Habitat-Refusal") != reason || (reason == "") != (len(got) == 1) || (want == 200 && got[0].apiKey != draft.Secret) {
+			t.Fatalf("%s: status %d (%s), upstream %+v", what, res.StatusCode, res.Header.Get("X-Open-Habitat-Refusal"), got)
+		}
+	}
+	two, zero := int64(2), int64(0)
+	must(t, store.SetSiteAPILimit(ctx, saved.ID, "", &two))
+	call("first of two", "api.openai.com", alice, 200, "")
+	call("second of two", "api.anthropic.com", alice, 200, "")
+	call("third", "api.openai.com", alice, 429, refusalLimit)
+	// The person's own limit replaces the default; removing it restores it.
+	five := int64(5)
+	must(t, store.SetSiteAPILimit(ctx, saved.ID, subjAlice, &five))
+	call("own limit", "api.openai.com", alice, 200, "")
+	must(t, store.SetSiteAPILimit(ctx, saved.ID, subjAlice, nil))
+	call("default again", "api.openai.com", alice, 429, refusalLimit)
+	// 0 removes the service: no discovery, no route, and a refusal.
+	must(t, store.SetSiteAPILimit(ctx, saved.ID, subjBob, &zero))
+	if list, err := store.SiteAPIsFor(ctx, subjBob); err != nil || len(list) != 0 {
+		t.Fatalf("a removed service is still offered: %v %v", list, err)
+	}
+	config, err := os.ReadFile(dir.config())
+	must(t, err)
+	if strings.Contains(string(config), bob) || !strings.Contains(string(config), alice) {
+		t.Fatal("limit 0 did not remove exactly that person's route")
+	}
+	call("removed", "api.openai.com", bob, 403, refusalRemoved)
+	must(t, store.SetSiteAPILimit(ctx, saved.ID, subjBob, nil))
+	call("restored", "api.openai.com", bob, 200, "")
+	limits, err := store.SiteAPILimits()
+	if err != nil || len(limits.People) != 0 || limits.Defaults[saved.ID] != 2 {
+		t.Fatalf("limits on file: %+v %v", limits, err)
+	}
+	usage, err := store.SiteAPIUsage(time.Now())
+	for i := 0; err == nil && len(usage.Rows) < 2 && i < 30; i++ {
+		time.Sleep(200 * time.Millisecond)
+		usage, err = store.SiteAPIUsage(time.Now())
+	}
+	if err != nil || len(usage.Rows) != 2 || usage.Rows[0] != (SiteAPIUseRow{usage.Today, subjAlice, saved.ID, 3, 2}) {
+		t.Fatalf("usage: %+v %v", usage, err)
+	}
+
+	// An answer iron cannot pass on: the call is carried out once and fails.
+	must(t, store.SetSiteAPILimit(ctx, saved.ID, "", nil))
+	odd.Store(true)
+	req, _ := http.NewRequest("POST", "https://api.openai.com/v1/generate", nil)
+	req.Header.Set("X-Api-Key", alice)
+	res, err := c.Do(req)
+	must(t, err)
+	res.Body.Close()
+	if got := n.take(); res.StatusCode != 502 || len(got) != 1 {
+		t.Fatalf("unrelayed answer: %d, upstream %d", res.StatusCode, len(got))
+	}
+	// A repeat after the shortest pause a retrying client makes is refused
+	// before forwarding, for both people, on that host only. (A repeat sent
+	// within the moment the supervisor needs to read iron's record can still
+	// be carried out; that window is the bound's known edge.)
+	time.Sleep(500 * time.Millisecond)
+	req, _ = http.NewRequest("POST", "https://api.openai.com/v1/generate", nil)
+	req.Header.Set("X-Api-Key", alice)
+	res, err = c.Do(req)
+	must(t, err)
+	res.Body.Close()
+	if got := n.take(); res.StatusCode != 503 || res.Header.Get("X-Open-Habitat-Refusal") != refusalUnrelayable || res.Header.Get("Retry-After") == "" || len(got) != 0 {
+		t.Fatalf("the repeat: status %d, upstream %d", res.StatusCode, len(got))
+	}
+	call("another person on the held host", "api.openai.com", bob, 503, refusalUnrelayable)
+	odd.Store(false)
+	call("the service's other host", "api.anthropic.com", alice, 200, "")
+	if text := logs(); strings.Contains(text, draft.Secret) || strings.Contains(text, "ohs_") || !strings.Contains(text, `"msg":"request"`) {
+		t.Fatal("iron's log did not pass through the supervisor unchanged and free of credentials")
+	}
 }

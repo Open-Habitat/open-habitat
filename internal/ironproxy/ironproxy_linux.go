@@ -212,7 +212,7 @@ func (d Dir) render(addrs listenAddrs) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	siteRoutes, err := d.renderSiteAPIs(&b, users, tokens, q)
+	siteRoutes, err := d.renderSiteAPIs(&b, addrs, users, tokens, q)
 	if err != nil {
 		return nil, err
 	}
@@ -782,6 +782,9 @@ func (s *Store) Revoke(ctx context.Context, who string) error {
 			return err
 		}
 	}
+	if err := s.dir.forgetSiteAPILimits(who, ""); err != nil {
+		return err
+	}
 	tokens, err := s.dir.readTokens()
 	if err != nil {
 		return err
@@ -970,7 +973,11 @@ func (s *Store) applyLocked(ctx context.Context) (err error) {
 // The chosen addresses are returned, not written to listen.json: that file is
 // what the gateway and people's processes act on, so Run writes it only once
 // the listeners are known to belong to iron.
-func Prepare(ctx context.Context, dir Dir, generateCA func(ctx context.Context, outdir string) error) (mgmtToken string, addrs listenAddrs, err error) {
+//
+// decision is where the caller already answers iron about site API key calls,
+// or "" when it does not; the address is the caller's own listener, bound
+// before iron's ports are picked here.
+func Prepare(ctx context.Context, dir Dir, decision string, generateCA func(ctx context.Context, outdir string) error) (mgmtToken string, addrs listenAddrs, err error) {
 	// systemd made the directory; this only matters where nothing did (tests,
 	// lab runs).
 	if err = os.MkdirAll(string(dir), 0770); err != nil {
@@ -1006,7 +1013,7 @@ func Prepare(ctx context.Context, dir Dir, generateCA func(ctx context.Context, 
 	if err != nil {
 		return "", addrs, err
 	}
-	addrs = listenAddrs{Tunnel: tunnel, Management: mgmt}
+	addrs = listenAddrs{Tunnel: tunnel, Management: mgmt, Decision: decision}
 	cfg, err := dir.render(addrs)
 	if err != nil {
 		return "", addrs, err

@@ -83,7 +83,16 @@ func TestRealIronSiteAPIExactHostAndPerson(t *testing.T) {
 	}
 	check(draft.Hosts[0], draft.Header, bob[0].Placeholder, draft.Secret)
 	check("other.example", draft.Header, alice[0].Placeholder, alice[0].Placeholder)
-	check(draft.Hosts[0], "Authorization", "Bearer "+alice[0].Placeholder, "Bearer "+alice[0].Placeholder)
+	// On a site API host a placeholder that is not exactly its service's call
+	// is refused before iron forwards anything.
+	refused := func(host, header, token string) {
+		t.Helper()
+		status := hostRequest(t, run, "https://"+host+"/check", host, header, token)
+		if got, dials := n.take(), n.takeDialed(); status != http.StatusForbidden || len(got) != 0 || len(dials) != 0 {
+			t.Fatalf("unrecognized placeholder at %s: status %d, upstream %+v", host, status, got)
+		}
+	}
+	refused(draft.Hosts[0], "Authorization", "Bearer "+alice[0].Placeholder)
 	tunnel := ironTunnel(t, run)
 	for _, v := range []struct{ connect, sni, host string }{{draft.Hosts[0], draft.Hosts[0], "other.example"}, {"other.example", draft.Hosts[0], draft.Hosts[0]}} {
 		status, err := tunnel.h1(v.connect, v.sni, "/check", v.host, draft.Header, alice[0].Placeholder)
@@ -112,7 +121,7 @@ func TestRealIronSiteAPIExactHostAndPerson(t *testing.T) {
 	if _, err := store.SiteAPIsFor(ctx, subjAlice); err == nil {
 		t.Fatal("suspension exposed discovery")
 	}
-	check("other.example", "Authorization", "Bearer "+alice[0].Placeholder, "Bearer "+alice[0].Placeholder)
+	refused("other.example", "Authorization", "Bearer "+alice[0].Placeholder)
 	check("other.example", "Authorization", "Bearer "+bob[0].Placeholder, "Bearer "+draft.Secret)
 	must(t, store.DeleteSiteAPI(ctx, saved.ID, saved.Revision))
 	check("other.example", "Authorization", "Bearer "+bob[0].Placeholder, "Bearer "+bob[0].Placeholder)

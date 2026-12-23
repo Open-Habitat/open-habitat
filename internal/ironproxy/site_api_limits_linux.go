@@ -3,10 +3,12 @@
 package ironproxy
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // MaxSiteAPILimit is the largest daily limit that can be set; beyond it,
@@ -70,4 +72,130 @@ func (l SiteAPILimits) For(person, service string) (limit int64, limited, custom
 func (l SiteAPILimits) removed(person, service string) bool {
 	v, limited, _ := l.For(person, service)
 	return limited && v == 0
+}
+
+func (d Dir) writeSiteAPILimits(l SiteAPILimits) error {
+	b, err := json.Marshal(l)
+	if err != nil {
+		return err
+	}
+	return d.writeFile(d.siteAPILimits(), b)
+}
+
+// forgetSiteAPILimits drops a person's own limits, a service's limits, or
+// both when both are named.
+func (d Dir) forgetSiteAPILimits(person, service string) error {
+	l, err := d.readSiteAPILimits()
+	if err != nil {
+		return err
+	}
+	changed := false
+	if person != "" && service == "" {
+		_, changed = l.People[person]
+		delete(l.People, person)
+	}
+	if service != "" {
+		if _, ok := l.Defaults[service]; ok && person == "" {
+			delete(l.Defaults, service)
+			changed = true
+		}
+		for who, own := range l.People {
+			if _, ok := own[service]; ok && (person == "" || person == who) {
+				delete(own, service)
+				changed = true
+				if len(own) == 0 {
+					delete(l.People, who)
+				}
+			}
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return d.writeSiteAPILimits(l)
+}
+
+func (s *Store) SiteAPILimits() (SiteAPILimits, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, err := s.dir.readSiteAPILimits()
+	if err != nil {
+		return l, ErrSiteAPIUnavailable
+	}
+	return l, nil
+}
+
+// SetSiteAPILimit sets the daily limit of a service: its default when person
+// is "", else that person's own. A nil limit removes the entry, which for a
+// default means no limit and for a person means the default again. The
+// decision service reads the file at the next call; iron is reloaded because
+// a limit of 0 has no route.
+func (s *Store) SetSiteAPILimit(ctx context.Context, service, person string, limit *int64) error {
+	if !siteAPIID.MatchString(service) || (person != "" && !validSubject(person)) || (limit != nil && !validLimit(*limit)) {
+		return ErrSiteAPIDraft
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.dir.readSiteAPIs()
+	if err != nil {
+		return err
+	}
+	if r.find(service) < 0 {
+		return ErrSiteAPIChanged
+	}
+	l, err := s.dir.readSiteAPILimits()
+	if err != nil {
+		return ErrSiteAPIUnavailable
+	}
+	switch {
+	case person == "" && limit == nil:
+		delete(l.Defaults, service)
+	case person == "":
+		l.Defaults[service] = *limit
+	case limit == nil:
+		delete(l.People[person], service)
+		if len(l.People[person]) == 0 {
+			delete(l.People, person)
+		}
+	default:
+		if l.People[person] == nil {
+			l.People[person] = map[string]int64{}
+		}
+		l.People[person][service] = *limit
+	}
+	if err = s.dir.writeSiteAPILimits(l); err != nil {
+		return err
+	}
+	// The limit already binds. A reload that fails leaves at worst a route
+	// the decision service refuses, or none where one is now allowed, and
+	// the next change asks iron again.
+	if err = s.applyLocked(ctx); err != nil && !errors.Is(err, ErrReload) {
+		return err
+	}
+	return nil
+}
+
+// SiteAPIUsage is what the decision service last published of its counts.
+// It is read as data from a file another account writes: bounded, shape
+// checked, and without the days retention has passed.
+func (s *Store) SiteAPIUsage(now time.Time) (SiteAPIUsage, error) {
+	out := SiteAPIUsage{Today: now.Format(usageDay), Renews: nextMidnight(now), Rows: []SiteAPIUseRow{}}
+	b, err := s.dir.readFile(s.dir.UsagePath())
+	if errors.Is(err, os.ErrNotExist) {
+		return out, nil
+	}
+	var file SiteAPIUsage
+	if err != nil || json.Unmarshal(b, &file) != nil {
+		return out, ErrSiteAPIUnavailable
+	}
+	oldest := now.AddDate(0, 0, -UsageRetentionDays).Format(usageDay)
+	for _, r := range file.Rows {
+		if _, err := time.Parse(usageDay, r.Day); err != nil || !validSubject(r.Person) || !siteAPIID.MatchString(r.Service) || r.Admitted < 0 || r.Refused < 0 {
+			return out, ErrSiteAPIUnavailable
+		}
+		if r.Day >= oldest && r.Day <= out.Today {
+			out.Rows = append(out.Rows, r)
+		}
+	}
+	return out, nil
 }

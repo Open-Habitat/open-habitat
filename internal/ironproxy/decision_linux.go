@@ -3,9 +3,12 @@
 package ironproxy
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"slices"
@@ -24,6 +27,9 @@ import (
 // service, or refused before iron substitutes. A request with no placeholder
 // in it at all is none of this service's business and passes untouched; that
 // is every model, search and Slack call on a host a site API shares.
+
+// decisionTransform is the name iron's log gives the decision service.
+const decisionTransform = "site-api-limits"
 
 // placeholderShape is what siteAPIPlaceholder makes. The shape, not the list
 // of current placeholders, marks a header: an iron that still runs an older
@@ -148,7 +154,7 @@ type Decider struct {
 	index  *decisionIndex
 	limits SiteAPILimits
 	// held is until when site key calls to a host are refused because iron
-	// could not relay an answer from it (see ObserveLog).
+	// could not relay an answer from it (see observeLog).
 	held map[string]time.Time
 }
 
@@ -244,4 +250,72 @@ func (s *Decider) decide(q decisionRequest) decisionReply {
 			retryAfter(int64(nextMidnight(now).Sub(now).Seconds())+1))
 	}
 	return decisionReply{}
+}
+
+// relayHold is how long site key calls to a host are refused after iron
+// failed to pass on an answer from it.
+const relayHold = 10 * time.Minute
+
+// observeLog copies iron's log to out unchanged and reads one thing from it.
+// Iron asks the decision service a second time when the upstream has
+// answered, and when that call fails (it does for an answer header that is
+// not UTF-8, before the call even leaves iron) the client gets a 502 for a
+// request the upstream carried out. Nothing in iron's configuration prevents
+// the client's repeat from being carried out as well; a site key call that is
+// refused here, before forwarding, is. So the host of such a failure takes no
+// site key calls for a while. Calls without a placeholder are not touched.
+//
+// It returns when in ends, and never stops reading before that: iron must not
+// block on its own log.
+func (s *Decider) observeLog(in io.Reader, out io.Writer) {
+	r := bufio.NewReaderSize(in, 64<<10)
+	var line []byte
+	whole := true
+	for {
+		part, err := r.ReadSlice('\n')
+		if len(part) > 0 {
+			_, _ = out.Write(part)
+			if whole && len(line)+len(part) <= 1<<20 {
+				line = append(line, part...)
+			} else {
+				whole = false // too long to be a record this reads
+			}
+		}
+		if err == bufio.ErrBufferFull {
+			continue
+		}
+		if whole && len(line) > 0 {
+			s.observe(line)
+		}
+		line, whole = line[:0], true
+		if err != nil {
+			return
+		}
+	}
+}
+
+func (s *Decider) observe(line []byte) {
+	if !bytes.Contains(line, []byte(`"response_transforms"`)) || !bytes.Contains(line, []byte(`"error"`)) {
+		return
+	}
+	var record struct {
+		Audit struct {
+			Host string `json:"host"`
+		} `json:"audit"`
+		Response []struct {
+			Name   string `json:"name"`
+			Action string `json:"action"`
+		} `json:"response_transforms"`
+	}
+	if json.Unmarshal(line, &record) != nil || record.Audit.Host == "" {
+		return
+	}
+	for _, t := range record.Response {
+		if t.Name == decisionTransform && t.Action == "error" {
+			s.mu.Lock()
+			s.held[strings.TrimSuffix(strings.ToLower(record.Audit.Host), ":443")] = s.now().Add(relayHold)
+			s.mu.Unlock()
+			return
+		}
+	}
 }

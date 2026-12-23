@@ -428,7 +428,7 @@ func TestPrepareWritesGroupSharedFilesAndLeavesTheDirectoryToSystemd(t *testing.
 	before, err := os.Stat(root)
 	must(t, err)
 	dir := Dir(root)
-	_, _, err = Prepare(context.Background(), dir, func(_ context.Context, out string) error {
+	_, _, err = Prepare(context.Background(), dir, "", func(_ context.Context, out string) error {
 		must(t, os.WriteFile(filepath.Join(out, "ca.crt"), []byte("c"), 0600))
 		return os.WriteFile(filepath.Join(out, "ca.key"), []byte("k"), 0600)
 	})

@@ -322,7 +322,12 @@ func (s *Store) DeleteSiteAPI(ctx context.Context, id, rev string) error {
 	}
 	r.list = slices.Delete(r.list, i, i+1)
 	delete(r.secrets, rev)
-	return s.applySiteAPIs(ctx, r, prev)
+	if err := s.applySiteAPIs(ctx, r, prev); err != nil {
+		return err
+	}
+	// The service is gone; its limits mean nothing and must not meet a later
+	// service. Its counts stay until they age out, for the report.
+	return s.dir.forgetSiteAPILimits("", id)
 }
 
 func (s *Store) applySiteAPIs(ctx context.Context, r siteAPIRecords, prev []byte) error {
@@ -361,30 +366,51 @@ func (s *Store) SiteAPIsFor(ctx context.Context, who string) ([]SiteAPIForAgent,
 	if err != nil || held[who] || !s.Ready() {
 		return nil, ErrSiteAPIUnavailable
 	}
+	limits, err := s.dir.readSiteAPILimits()
+	if err != nil {
+		return nil, ErrSiteAPIUnavailable
+	}
 	token, err := s.tokenLocked(ctx, who)
 	if err != nil {
 		return nil, err
 	}
 	for _, v := range r.list {
-		out = append(out, SiteAPIForAgent{v.Name, v.Purpose, v.Header, v.Prefix, v.Hosts, siteAPIPlaceholder(token, v.ID)})
+		// A limit of 0 takes the service away: the person is not told of it.
+		if !limits.removed(who, v.ID) {
+			out = append(out, SiteAPIForAgent{v.Name, v.Purpose, v.Header, v.Prefix, v.Hosts, siteAPIPlaceholder(token, v.ID)})
+		}
 	}
 	return out, nil
 }
 
-func (d Dir) renderSiteAPIs(b *strings.Builder, users []string, tokens map[string]string, q func(string) string) (int, error) {
+func (d Dir) renderSiteAPIs(b *strings.Builder, addrs listenAddrs, users []string, tokens map[string]string, q func(string) string) (int, error) {
 	r, err := d.readSiteAPIs()
 	if err != nil {
 		return 0, err
 	}
+	// A site key is swapped only where the decision service is asked first:
+	// without one there is no route, never an uncounted one.
+	if addrs.Decision == "" {
+		return 0, nil
+	}
+	limits, err := d.readSiteAPILimits()
+	if err != nil {
+		return 0, err
+	}
+	routes := 0
 	for _, v := range r.list {
 		for _, u := range users {
+			if limits.removed(u, v.ID) {
+				continue
+			}
+			routes++
 			fmt.Fprintf(b, "\n        - source: {type: file, path: %s, json_key: %s}\n          replace:\n            proxy_value: %s\n            match_headers: [%s]\n          rules:", q(d.siteAPIs()), q(v.Revision), q(siteAPIPlaceholder(tokens[u], v.ID)), q(v.Header))
 			for _, host := range v.Hosts {
 				fmt.Fprintf(b, "\n            - host: %s\n              ports: [443]\n              require_tls: true", q(host))
 			}
 		}
 	}
-	return len(r.list) * len(users), nil
+	return routes, nil
 }
 
 // renderDecision puts the decision service before the swaps for every site
@@ -412,8 +438,8 @@ func (d Dir) renderDecision(b *strings.Builder, addrs listenAddrs, q func(string
 		return nil
 	}
 	slices.Sort(hosts)
-	fmt.Fprintf(b, "\n  - name: grpc\n    config:\n      name: site-api-limits\n      target: %s\n      tls: {enabled: true, ca_cert: %s, cert: %s, key: %s}\n      send_request_body: false\n      send_response_body: false\n      rules:",
-		q(addrs.Decision), q(d.decisionCA()), q(d.decisionCert()), q(d.decisionKey()))
+	fmt.Fprintf(b, "\n  - name: grpc\n    config:\n      name: %s\n      target: %s\n      tls: {enabled: true, ca_cert: %s, cert: %s, key: %s}\n      send_request_body: false\n      send_response_body: false\n      rules:",
+		decisionTransform, q(addrs.Decision), q(d.decisionCA()), q(d.decisionCert()), q(d.decisionKey()))
 	for _, host := range hosts {
 		fmt.Fprintf(b, "\n        - host: %s\n          ports: [443]", q(host))
 	}

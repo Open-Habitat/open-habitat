@@ -47,7 +47,24 @@ func Run(stateDir, runDir, iron string) error {
 		return errors.New("iron paths must be absolute")
 	}
 	dir := Dir(stateDir)
-	token, addrs, err := Prepare(context.Background(), dir, func(ctx context.Context, outdir string) error {
+	// systemd made the directory; this only matters where nothing did.
+	if err := os.MkdirAll(stateDir, 0770); err != nil {
+		return err
+	}
+	// The decision service answers before iron exists and for as long as it
+	// lives: it is bound here, before iron's ports are picked, so no port
+	// meant for iron becomes this one.
+	decisions, err := listenDecision(dir)
+	if err != nil {
+		return fmt.Errorf("site API decision service: %w", err)
+	}
+	decider := NewDecider(dir, time.Now)
+	defer decider.Close()
+	if !decider.Counting() {
+		fmt.Fprintln(os.Stderr, "open-habitat iron: site API key counts could not be opened; calls with a site API key are refused")
+	}
+	defer serveDecisions(decisions, decider.decide).Close()
+	token, addrs, err := Prepare(context.Background(), dir, decisions.Addr().String(), func(ctx context.Context, outdir string) error {
 		// iron makes its own CA, valid for ten years: a CA that lapsed would
 		// stop searching without a word.
 		return exec.CommandContext(ctx, iron, "generate-ca", "--outdir", outdir, "--name", "Open Habitat iron CA", "--expiry-hours", "87600", "--alg", "ed25519").Run()
@@ -59,14 +76,25 @@ func Run(stateDir, runDir, iron string) error {
 	_ = os.Remove(filepath.Join(runDir, "proxy"))
 	cmd := exec.Command(iron, "--config", dir.config())
 	cmd.Env = append(os.Environ(), "IRON_MANAGEMENT_API_KEY="+token)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
-	if err = cmd.Start(); err != nil {
+	// Iron's own record of each request passes through here on its way to
+	// the journal, unchanged; the decider reads one thing from it.
+	logRead, logWrite, err := os.Pipe()
+	if err != nil {
 		return err
 	}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, logWrite, logWrite
+	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	err = cmd.Start()
+	logWrite.Close()
+	if err != nil {
+		logRead.Close()
+		return err
+	}
+	logged := make(chan struct{})
+	go func() { decider.observeLog(logRead, os.Stderr); close(logged) }()
 	exited := make(chan struct{})
 	var waitErr error
-	go func() { waitErr = cmd.Wait(); close(exited) }()
+	go func() { waitErr = cmd.Wait(); <-logged; close(exited) }()
 	var stopping atomic.Bool
 	sigs := make(chan os.Signal, 4)
 	signal.Notify(sigs, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)

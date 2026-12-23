@@ -41,7 +41,13 @@ host that a site API shares takes the same path, because the rule is the host.
 - For the header case, the supervisor reads iron's own record of a
   response-call failure and holds site key calls to that host for a while
   (option B). The first affected call is still carried out once and reported
-  as 502; repeats are refused before forwarding.
+  as 502; repeats are refused before forwarding. Observed in
+  `TestRealIronSupervisorLimitsAndHoldsAfterAnUnrelayedAnswer` with the real
+  `iron exec`: a repeat half a second later was refused with no upstream
+  traffic, while a repeat sent at once, within the moment the supervisor
+  needs to read iron's record, was still carried out. The hold therefore
+  stops a client that backs off before retrying, as SDKs do, and not one that
+  repeats immediately.
 
 The options put to the parent were A, stop and land only this report; B, the
 supervisor-side hold; C, enforcement with the limit as the only bound. The

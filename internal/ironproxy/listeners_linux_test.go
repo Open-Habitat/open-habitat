@@ -97,7 +97,7 @@ func TestPrepareDoesNotPublishAddresses(t *testing.T) {
 	if err := dir.writeFile(dir.listen(), []byte(`{"tunnel":"127.0.0.1:9","management":"127.0.0.1:8"}`)); err != nil {
 		t.Fatal(err)
 	}
-	_, addrs, err := Prepare(context.Background(), dir, func(_ context.Context, out string) error {
+	_, addrs, err := Prepare(context.Background(), dir, "", func(_ context.Context, out string) error {
 		must(t, dir.writeFile(dir.caCert(), []byte("c")))
 		return dir.writeFile(dir.caKey(), []byte("k"))
 	})
