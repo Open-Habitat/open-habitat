@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-updated: 2026-12-21
+updated: 2026-12-23
 type: feature
 status: open
 priority: normal
@@ -9,7 +9,7 @@ source_ref: taskfleet:01ma20evdv8s14k6ftkg70y7j3/follow-up:shared-output-lifecyc
 originating_run: 01ma20evdv8s14k6ftkg70y7j3
 originating_run_kind: spinoff
 lane: shared-output-proto
-preparation: pending
+preparation: ready
 ---
 
 # Show withdrawn outputs and carry a share to a new version
@@ -23,6 +23,10 @@ The first @share-within-server slice removes withdrawn shares from the recipient
 ### 2026-12-21T20:38:04Z · @jari
 
 Jari 21.12.2026: not decided whether to build this. Next action is a prototype round only (the four shared-output follow-ups together in one round); implementation waits for Jari's choice after seeing it.
+
+### 2026-12-23T19:15:36Z · @conductor
+
+Jari 23.12.2026: consider making a share dynamic instead of a frozen copy: the share follows the output and the agent updates it, so the recipient always sees the latest version. This reverses the frozen-copy rule of share-within-server for named shares; prototype it before deciding (what the recipient sees when it changes, whether the owner approves each update, what happens to public links).
 
 ## Comments
 
