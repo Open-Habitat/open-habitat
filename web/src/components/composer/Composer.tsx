@@ -1542,7 +1542,7 @@ export function Composer({
           MODE[selectedWorkingMode].label,
           MODE[selectedWorkingMode].long,
           ALT,
-          MODE[other(selectedWorkingMode)].label.toLowerCase(),
+          MODE[other(selectedWorkingMode)].shortcutLabel,
         )
       : dictating
         ? t.dictateAndSend
@@ -1982,7 +1982,11 @@ export function Composer({
     ? ""
     : !canQueue
       ? (idlePlaceholder ?? t.idlePlaceholder)
-      : `${selectedWorkingMode === "steer" ? t.steerPlaceholder : t.followUpPlaceholder}… · ${ALT}+Enter: ${MODE[other(selectedWorkingMode)].label.toLowerCase()}`;
+      : t.workingPlaceholder(
+          selectedWorkingMode === "steer" ? t.steerPlaceholder : t.followUpPlaceholder,
+          ALT,
+          MODE[other(selectedWorkingMode)].shortcutLabel,
+        );
 
   const rowAids = (
     <>

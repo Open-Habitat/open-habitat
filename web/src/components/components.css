@@ -233,7 +233,7 @@ body:has(.ah-app-shell .ah-rail) {
   gap: 10px;
 }
 .ah-rail-collapsed .ah-rail-title > strong {
-  font-size: 11px;
+  font-size: max(11px, var(--ah-size-small-min));
 }
 .ah-rail-collapsed .ah-rail-title .ah-status {
   font-size: 0;
@@ -4935,7 +4935,7 @@ h2.ah-rail-section-head {
   text-transform: none;
 }
 .ah-rail-count-attention {
-  font-size: 11px;
+  font-size: max(11px, var(--ah-size-small-min));
   min-width: 18px;
   padding: 0 6px;
   border-radius: var(--ah-r-pill);
@@ -5064,7 +5064,7 @@ h2.ah-rail-section-head {
   gap: 0;
 }
 [data-kept] .ah-nav-label {
-  font-style: italic;
+  font-style: var(--ah-emphasis-style);
 }
 @media (max-width: 800px) {
   .ah-rail {
@@ -5107,7 +5107,7 @@ h2.ah-rail-section-head {
   border-radius: 50%;
   background: var(--ah-accent);
   color: var(--ah-on-accent);
-  font-size: 11px;
+  font-size: max(11px, var(--ah-size-small-min));
   font-weight: 600;
   line-height: 1;
 }
@@ -5391,7 +5391,7 @@ h2.ah-rail-section-head {
 }
 .ah-now-dot-letters {
   color: var(--ah-ink-2);
-  font-size: 11px;
+  font-size: max(11px, var(--ah-size-small-min));
   font-weight: 600;
 }
 /* Narrow rail N2: the mark's ring round the workspace icon. */
@@ -5413,7 +5413,7 @@ h2.ah-rail-section-head {
   border-radius: 8px;
   background: var(--ah-accent);
   color: var(--ah-on-accent);
-  font-size: 10px;
+  font-size: max(10px, var(--ah-size-small-min));
   font-weight: 600;
   line-height: 16px;
 }

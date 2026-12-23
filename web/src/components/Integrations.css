@@ -81,7 +81,7 @@
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: max(11px, var(--ah-size-small-min));
 }
 .ig-tone-0 {
   background: var(--ah-sunken);

@@ -1,21 +1,28 @@
 /** The languages the onboarding note offers for the agent's answers. Any
  * other language the person writes on the note themselves. */
-export type AnswerLanguage = "fi" | "en" | "sv";
-export const answerLanguages: readonly AnswerLanguage[] = ["fi", "en", "sv"];
+export const answerLanguages = ["fi", "en", "sv", "zh"] as const;
+export type AnswerLanguage = (typeof answerLanguages)[number];
+type InterfaceAnswerLanguage = Exclude<AnswerLanguage, "sv">;
 
-/** The languages spoken where a time zone is, most common first. Only zones
- * that tell suomi and svenska apart are listed; elsewhere the zone says
- * nothing about these three. */
+export function interfaceAnswerLanguage(tag: string): InterfaceAnswerLanguage {
+  const p = primary(tag);
+  return p === "fi" || p === "zh" ? p : "en";
+}
+
+/** Where the zone can break a tie among the offered languages. */
 const zoneLanguages: Readonly<Record<string, readonly AnswerLanguage[]>> = {
   "Europe/Helsinki": ["fi", "sv"],
   "Europe/Mariehamn": ["sv", "fi"],
   "Europe/Stockholm": ["sv", "fi"],
+  "Asia/Shanghai": ["zh"],
+  "Asia/Taipei": ["zh"],
+  "Asia/Hong_Kong": ["zh"],
 };
 
 const primary = (tag: string) => tag.toLowerCase().split(/[-_]/)[0];
 const asAnswer = (tag: string): AnswerLanguage | undefined => {
   const p = primary(tag);
-  return p === "fi" || p === "en" || p === "sv" ? p : undefined;
+  return answerLanguages.find((language) => language === p);
 };
 
 /** The answer language the note preselects (issue
@@ -30,7 +37,7 @@ const asAnswer = (tag: string): AnswerLanguage | undefined => {
  *    language wins, unless the person chose English as Habitat's language
  *    themselves: many Finns run an English computer, but someone who also
  *    picked English here means it.
- * 3. Elsewhere, the first of the three in the browser's language list.
+ * 3. Elsewhere, the first supported language in the browser's list.
  * 4. Otherwise Habitat's interface language.
  *
  * Only a default: the person changes it with one tap. */
@@ -45,7 +52,7 @@ export function guessAnswerLanguage({
   /** Intl.DateTimeFormat().resolvedOptions().timeZone. */
   timeZone: string | undefined;
   /** Habitat's interface language now. */
-  ui: "fi" | "en";
+  ui: InterfaceAnswerLanguage;
   /** Whether the person chose Habitat's language rather than "system". */
   uiChosen: boolean;
 }): AnswerLanguage {
@@ -56,14 +63,14 @@ export function guessAnswerLanguage({
   if (local.length) {
     const named = listed.find((l) => local.includes(l));
     if (named) return named;
-    return uiChosen && ui === "en" ? "en" : local[0];
+    return uiChosen && (ui === "en" || ui === "zh") ? ui : local[0];
   }
   return listed[0] ?? ui;
 }
 
 /** The guess from this browser. */
 export function browserAnswerLanguage(
-  ui: "fi" | "en",
+  ui: InterfaceAnswerLanguage,
   uiChosen: boolean,
 ): AnswerLanguage {
   let timeZone: string | undefined;

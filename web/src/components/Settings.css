@@ -1099,7 +1099,7 @@
   color: var(--ah-muted);
 }
 .s-result-why {
-  font-style: italic;
+  font-style: var(--ah-emphasis-style);
 }
 .s-results mark {
   border-radius: 3px;

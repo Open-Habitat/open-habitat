@@ -28,7 +28,7 @@ async function choose(page: Page, group: string, id: string) {
   await page.getByTestId(`choice-${id}`).click();
 }
 
-for (const language of ["en-US", "en-GB"]) {
+for (const language of ["en-US", "en-GB", "zh-CN"]) {
   test(`@ui-language ${language} switches immediately, persists and follows the person`, async ({
     page,
     browser,
@@ -43,7 +43,13 @@ for (const language of ["en-US", "en-GB"]) {
       (r) =>
         r.url().endsWith("/api/v1/account/preferences") && r.method() === "PUT",
     );
-    await choose(page, "language-choice", language);
+    if (language === "zh-CN") {
+      await page.getByTestId("language-choice").click();
+      const chinese = page.getByTestId("choice-zh-CN");
+      await expect(chinese).toContainText("简体中文");
+      await expect(chinese).toContainText("Beta");
+      await chinese.click();
+    } else await choose(page, "language-choice", language);
     expect((await write).postDataJSON()).toEqual({ language });
     await expect(page.locator("html")).toHaveAttribute("lang", language);
     await page.getByTestId("language-choice").hover();
@@ -131,6 +137,8 @@ for (const [locale, language] of [
   ["en-AU", "en-US"],
   ["sv-SE", "en-US"],
   ["fi-FI", "fi"],
+  ["zh-CN", "zh-CN"],
+  ["zh-TW", "en-US"],
 ]) {
   test(`@ui-language System resolves browser ${locale} before and after sign-in`, async ({
     browser,

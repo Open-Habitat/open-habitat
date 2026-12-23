@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { Link } from "react-router";
+import { interfaceAnswerLanguage } from "../app/answerLanguage";
 import type { ProviderId } from "../app/integrations";
 import {
   maxSiteInstruction,
@@ -292,7 +293,7 @@ function useCompiledNote(d: OnboardingDocument): string {
   return noteInstruction(
     t.instruction,
     d.instructions,
-    t.langName[language.startsWith("en") ? "en" : "fi"],
+    t.langName[interfaceAnswerLanguage(language)],
   );
 }
 

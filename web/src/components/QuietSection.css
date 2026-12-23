@@ -79,7 +79,7 @@ h2.ah-rail-section-head.ah-quiet-head {
   width: 26px;
   height: 26px;
   border-radius: 7px;
-  font-size: 11px;
+  font-size: max(11px, var(--ah-size-small-min));
 }
 
 /* The menu's button: the workspaces' stack, the order when it is not the
@@ -215,7 +215,7 @@ h2.ah-rail-section-head.ah-quiet-head {
   white-space: nowrap;
 }
 .ah-quiet-tile-count {
-  font-size: 10px;
+  font-size: max(10px, var(--ah-size-small-min));
   font-variant-numeric: tabular-nums;
 }
 .ah-quiet-foot {

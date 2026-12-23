@@ -6,7 +6,7 @@ import { InlineNotice } from "../components/Status";
 import { useLanguage, useText } from "../i18n";
 import { agentInstructionsText } from "../text/agentInstructions";
 import { agentNoteText } from "../text/agentNote";
-import { browserAnswerLanguage } from "./answerLanguage";
+import { browserAnswerLanguage, interfaceAnswerLanguage } from "./answerLanguage";
 import { type NoteSiteInstructions, noteInstruction } from "./noteInstruction";
 import "./AgentInstructions.css";
 
@@ -21,7 +21,7 @@ export function useNoteInstruction(
   const t = useText(agentNoteText);
   const language = useLanguage();
   const answer = browserAnswerLanguage(
-    language.startsWith("en") ? "en" : "fi",
+    interfaceAnswerLanguage(language),
     languageChosen,
   );
   return noteInstruction(t.instruction, site, t.langName[answer]);

@@ -54,6 +54,8 @@
   --ah-size-meta: 12.5px;
   --ah-size-label: var(--ah-size-meta);
   --ah-size-code: 12.5px;
+  --ah-size-small-min: 0px;
+  --ah-emphasis-style: italic;
 
   --ah-lh-body: 1.6;
   --ah-lh-ui: 1.55;
@@ -63,6 +65,31 @@
      letter-spacing: calc(0.06em * var(--ah-tracking-caps)). Scripts without
      letter case, written without spaces, are spread apart by it instead. */
   --ah-tracking-caps: 1;
+}
+
+:root:lang(zh-CN) {
+  --ah-font: "Instrument Sans", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Source Han Sans SC", system-ui, sans-serif;
+  --ah-mono: "JetBrains Mono", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Source Han Sans SC", ui-monospace, monospace;
+}
+
+:root:lang(zh) {
+  --ah-lh-body: 1.75;
+  --ah-lh-ui: 1.6;
+  --ah-size-small-min: 12px;
+  --ah-size-label: max(12px, var(--ah-size-meta));
+  --ah-emphasis-style: normal;
+  line-break: strict;
+  text-autospace: normal;
+  text-spacing-trim: normal;
+}
+
+:root:lang(zh) :is(em, i, cite) {
+  font-style: normal;
+  font-weight: 600;
 }
 
 :root:lang(zh),

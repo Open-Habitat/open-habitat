@@ -4,7 +4,7 @@ import { guessAnswerLanguage } from "./answerLanguage";
 const guess = (
   languages: string[],
   timeZone: string | undefined,
-  ui: "fi" | "en" = "fi",
+  ui: "fi" | "en" | "zh" = "fi",
   uiChosen = false,
 ) => guessAnswerLanguage({ languages, timeZone, ui, uiChosen });
 
@@ -20,6 +20,15 @@ describe("guessAnswerLanguage", () => {
     expect(guess(["en-US"], "Europe/Helsinki", "en", false)).toBe("fi");
     expect(guess(["en-US"], "Europe/Helsinki", "en", true)).toBe("en");
     expect(guess(["en-US"], "Europe/Mariehamn", "en", false)).toBe("sv");
+  });
+
+  it("suggests Chinese from the browser, local time zone or interface", () => {
+    expect(guess(["zh-Hant"], "Europe/Berlin")).toBe("zh");
+    for (const zone of ["Asia/Shanghai", "Asia/Taipei", "Asia/Hong_Kong"]) {
+      expect(guess(["en-US"], zone)).toBe("zh");
+      expect(guess(["en-US"], zone, "en", true)).toBe("en");
+    }
+    expect(guess([], undefined, "zh")).toBe("zh");
   });
 
   it("uses the browser elsewhere and Habitat's language last", () => {

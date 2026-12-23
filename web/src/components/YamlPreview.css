@@ -44,7 +44,7 @@
 }
 .ah-yaml-empty {
   color: var(--ah-muted);
-  font-style: italic;
+  font-style: var(--ah-emphasis-style);
 }
 .ah-yaml .ah-yaml-chips {
   display: flex;
