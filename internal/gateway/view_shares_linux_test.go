@@ -207,6 +207,10 @@ func TestNamedShareOnlyYou(t *testing.T) {
 	d.a.mu.Lock()
 	row := d.a.viewAddresses[addr.AddressID]
 	d.a.mu.Unlock()
+	// The HTTP fixture points to a temporary daemon socket. The production
+	// store decoder requires a canonical broker binding.
+	row.Owner.UID = 1001
+	row.Owner.Socket = "/run/open-habitat/users/" + row.Owner.Username + "/daemon.sock"
 	b, err := json.Marshal(viewAddressState{Version: viewLinkStoreVersion, Addresses: []viewAddress{row}})
 	if err != nil {
 		t.Fatal(err)

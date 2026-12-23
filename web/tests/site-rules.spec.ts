@@ -130,6 +130,48 @@ for (const width of [1440, 390]) {
           await expect(rules(page)).toBeVisible();
         }
       });
+
+      test("Explain describes the rules route and holds back Save", async ({
+        page,
+      }, info) => {
+        await login(page);
+        await selectExperiment(page);
+        await page.getByTestId("settings-close").click();
+        const menu = page.getByTestId("account-menu-trigger");
+        await menu.click();
+        await page.getByTestId("menu-explain").click();
+        await expect(page.getByTestId("explain-bar")).toBeVisible();
+        await menu.click();
+        await page.getByTestId("menu-administration").click();
+        await nav(page).hover();
+        await expect(page.getByTestId("explain-card")).toHaveAttribute(
+          "data-card",
+          "RU01",
+        );
+        await nav(page).click();
+        const offers = page.getByTestId("rule-files");
+        await offers.getByTestId("segment-1073741824").click();
+        const save = offers.getByTestId("rule-save");
+        await expect(save).toBeEnabled();
+        await save.hover();
+        await expect(page.getByTestId("explain-card")).toHaveAttribute(
+          "data-card",
+          "RU04",
+        );
+        if (process.env.OH_VISUAL_CAPTURE === "1")
+          await page.screenshot({ path: info.outputPath("rules-explain.png") });
+        await save.press("Enter");
+        await expect(save).toBeVisible();
+        const state = await (await page.request.get(path)).json();
+        expect(
+          state.rows.find(
+            (row: { id: string }) => row.id === "file_offers.max_bytes",
+          ).value,
+        ).toBe(536870912);
+        await page.getByTestId("explain-stop").click();
+        await save.click();
+        await expect(offers.getByTestId("rule-reset")).toBeVisible();
+      });
     });
   }
 }
@@ -182,6 +224,23 @@ test.describe("rules conflicts and access", () => {
       "true",
     );
   });
+  test("a transient rules read failure offers a retry without showing editable defaults", async ({
+    page,
+  }) => {
+    await login(page);
+    await selectExperiment(page);
+    await page.route(`**${path}`, (route) => route.fulfill({ status: 503 }), {
+      times: 1,
+    });
+    await page.goto("/settings/rules");
+    await expect(rules(page).getByRole("alert")).toContainText(
+      "Couldn't read the rules.",
+    );
+    await expect(page.getByTestId("rule-files")).toHaveCount(0);
+    await page.getByTestId("rules-reload").click();
+    await expect(page.getByTestId("rule-files")).toBeVisible();
+  });
+
   test("a non-administrator has no rules experiment, page or API", async ({
     page,
   }) => {

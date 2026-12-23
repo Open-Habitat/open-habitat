@@ -144,6 +144,26 @@ describe("settings search", () => {
   );
 
   it.each([
+    ["fi", "Tiedostotarjoukset"],
+    ["en-US", "File offers"],
+  ] as const)(
+    "indexes rules only for opted-in administrators in %s",
+    (language, query) => {
+      const experiments = { "site-rules": true } as const;
+      const hasRule = (admin: boolean, enabled: boolean) =>
+        searchSettings(query, {
+          admin,
+          language,
+          scope: "server",
+          experiments: enabled ? experiments : undefined,
+        }).some((hit) => hit.section === "saannot" && hit.row === "rule-files");
+      expect(hasRule(true, true)).toBe(true);
+      expect(hasRule(true, false)).toBe(false);
+      expect(hasRule(false, true)).toBe(false);
+    },
+  );
+
+  it.each([
     ["fi", "Palveluavaimet"],
     ["en-US", "Site API keys"],
   ] as const)(
