@@ -16,8 +16,8 @@ export default locale("zh-TW", modelListPickerText, {
     google: "Google Gemini",
   },
   addMore: "新增訂閱或金鑰",
-  emptyTitle: "代理還沒有可用的模型。",
-  emptyText: "在AI設定中連線訂閱或API金鑰，相應的模型就會顯示在這裡。",
-  allOptions: "在AI設定中檢視全部選項",
-  claudeUnconfirmed: "登入尚未得到確認。請在AI設定中重新登入。",
+  emptyTitle: "代理還沒有模型可用。",
+  emptyText: "在「設定 › AI」中連接訂閱或API金鑰，可用的模型就會出現在這裡。",
+  allOptions: "在AI設定中查看所有選項",
+  claudeUnconfirmed: "尚未確認登入。請到「設定 › AI」重新登入。",
 });

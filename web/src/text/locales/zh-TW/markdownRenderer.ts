@@ -6,7 +6,7 @@ export default locale("zh-TW", markdownRendererText, {
   showSource: "顯示Markdown原始碼",
   showPreview: "顯示預覽",
   showAll: "顯示全部",
-  showLess: "收起",
+  showLess: "顯示較少",
   openInEditor: (path) => `在編輯器中開啟：${path}`,
   openAttachment: (name) => `開啟附件${name}`,
   attachment: "附件",
