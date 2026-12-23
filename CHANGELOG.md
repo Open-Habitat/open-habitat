@@ -15,16 +15,39 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Added
+
 ### Changed
 
-- Habitat bundles Taskfleet 0.34.0. Upgrades from 0.32.0 keep the same run stores and leave existing runs with their original launchers.
-- **Experiment: Private Pi trial.** On a server where the installer has provisioned it, the owner can start a private Pi conversation in the selected workspace, reopen it in another tab, and check a lost action response without sending it again. The trial is off by default. Regular Pi conversations are unchanged.
+### Fixed
+<!-- oss-changelog:unreleased-end -->
+
+## [0.1.24] - 2026-12-23
 
 ### Fixed
 
-- Claude subscription sign-in no longer sticks at “Preparing the sign-in” with Claude Code 2.1.354.
+- Claude subscription sign-in no longer sticks at “Preparing the sign-in” with Claude Code 2.1.354 ([#7](https://github.com/Open-Habitat/open-habitat/pull/7)).
+- Continuing with Jatkumo moves the workers to the new conversation and archives the old one when it has no remaining work or questions. If it stays open, it links to the new conversation.
+- Archiving after a handoff tells you whether the transfer is still in progress or the conversation has changed and needs another try.
+- A steering message left undelivered when the agent stops is marked as such, with instructions for recovering it safely.
+- Participants in a shared conversation can attach images to messages and see live updates without reloading. Removed participants’ queued messages are cleared, and stale invitations no longer work.
+- Opening the editor without a file opens the path picker.
 
-<!-- oss-changelog:unreleased-end -->
+### Added
+
+- **Experiment: Line comments.** Collect comments on changed lines and review them together before sending them to the agent.
+- **Experiment: Worktree cleanup advice.** Set a rule to flag worktrees for review; the rule does not remove anything.
+- **Experiment: Private Pi trial.** On a server where the installer has provisioned it, the owner can start a private Pi conversation in the selected workspace, reopen it in another tab, and check a lost action response without sending it again. The trial is off by default. Regular Pi conversations are unchanged.
+
+### Changed
+
+- Draft attachment chips stay beside the message field.
+- Worker questions for the parent agent stay out of the conversation; questions that need your answer still appear there.
+- Expired integration sign-in links lead to the relevant Settings card so you can reconnect.
+- A warning triangle marks subscriptions that can be used only in conversations.
+- The Microsoft 365 Settings row shows which setup details have been saved.
+- Conversation names update as soon as you rename them.
+- Habitat bundles Taskfleet 0.34.0. Upgrades from 0.32.0 keep the same run stores and leave existing runs with their original launchers.
 
 ## [0.1.23] - 2026-12-22
 
@@ -602,6 +625,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.1.24]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.24
 [0.1.22]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.22
 [0.1.15]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.15
 [0.1.14]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.14
