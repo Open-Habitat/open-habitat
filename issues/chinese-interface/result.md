@@ -183,3 +183,96 @@ löydöstä, yksi päätös (5).
   ja `Composer.tsx`:n `.toLowerCase()` luettelon tekstille.
 - Han-merkkien ja yksinkertaistettu/perinteinen -merkkien tarkistukset
   `catalogs.test.ts`:ään (paikka on valmiina).
+
+## Vaihe 2: yksinkertaistettu kiina
+
+**Asetukset › Ulkoasu › Kieli** tarjoaa **简体中文**-valinnan, jossa lukee
+Beta. Valinta seuraa käyttäjää laitteelta toiselle. Kiinaa voi käyttää myös
+palvelimen oletuksena, jolloin se näkyy jo kirjautumisessa. Kun valintana on
+Järjestelmä, yksinkertaistettua kiinaa käyttävä selain saa zh-CN:n; Taiwanin,
+Hongkongin, Macaon ja zh-Hant-selaimet eivät vaihdu yksinkertaistettuun kiinaan.
+
+Kahdeksan Claude Opus -tekijää käänsi luettelot amerikanenglannista, suomi
+rinnalla. Kävin läpi kaikkien ryhmien termit ja vertasin otoksia lähteeseen.
+Claude Fable tarkisti erikseen kirjautumisen, aloituksen, sivupalkin,
+keskustelun, viestikentän ja asetusten nimet sekä poisto- ja lupatekstit.
+Korjauksissa täsmennettiin muun muassa, ettei omistajalta kysytä uudelleen,
+kun vieraalle on annettu täydet käyttöoikeudet. Sovitimme myös näkymien nimet
+ja niihin viittaavat ohjeet yhteen. Tämä ei ole äidinkielisen tekemä tarkastus.
+
+`.source.json` kattaa 10 403 viestiä 238 luettelomoduulista, myös työn aikana
+mainiin tulleen Jatkumon mallivalinnan, palvelimen säännöt ja API-avainten
+päivärajojen tekstit. Puuttuvia tai vanhentuneita viestejä ei ole.
+Suomen ja englannin kielen käytös säilyy. Niihin lisättiin uuden kielen
+valinnan kuvaus, ja palvelimen asetuksista poistettiin vanhentunut kuvaus,
+jonka mukaan muu kuin suomenkielinen selain saisi aina englannin.
+
+### Tarkistukset
+
+- Synteettinen tuotantokäyttöliittymä: 1440 ja 390 CSS-pikseliä, vaalea ja tumma,
+  kirjautuminen, keskustelu, ulkoasu, kielivalikko, repojen aloitus ja
+  uloskirjautumisdialogi. 24 kuvaa skaalalla 2 hakemistossa
+  `/var/tmp/agent-keep/chinese-interface/`. Tarkistin kaikki neljä yhdistelmää:
+  teksti ja napit mahtuivat, kiinan otsikot eivät harventuneet eikä sivu
+  vierinyt vaakasuunnassa. Testikoneen kiinan fontti oli WenQuanYi Zen Hei,
+  ei Noto CJK; fontteja ei asennettu. Kuvissa näkyvät nimet ja aineisto ovat
+  testifixturen tietoja.
+- Playwright: `ui-language` ja `composer-ime` (15 testiä läpi viimeisen
+  rebasen jälkeen). Kuva-ajossa samoista testeistä ja kahdeksasta
+  näkymätarkistuksesta 23/23 läpi. CDP-testissä koostavan Enterin painallus
+  ei lähetä viestiä. Ehdokkaan hyväksymisen jälkeinen Enter lähettää sen kerran.
+- `scripts/test-web-fast.sh`: 2 760 testiä läpi. Tuotantobuild, sopimukset
+  ja kielivalinnan valitut Go-kilpatarkistukset daemonissa, hostissa ja
+  gatewayssa läpi. Koko daemon-paketin lisäajo epäonnistui Taskfleetin
+  ympäristömuuttujan takia; puhtaassa ympäristössä kyseinen testi läpäisi
+  kohdistetun ajon, mutta koko paketin uusinta ylitti ajoajan. Koko gatewayn
+  lisäajo ylitti ajoajan, mutta kielitesti läpäisi kohdistetun ajon.
+- Kiinankielinen vastauskieliehdotus toimii aloitusmuistiossa. Selain lähettää
+  kiinan ja englannin tunnistusvihjeet puheentunnistukseen kiinankielisessä
+  käyttöliittymässä. Simuloitu kiinankielinen vastaus testattiin, ei oikeaa
+  mikrofonia tai palvelun tunnistuslaatua.
+
+### Palvelimen tekstien rajaus
+
+Ajoitusten mallikieltäytymiset rakennetaan käyttöliittymässä koodista ja
+mallitunnisteesta myös keskeytettyjen suunnitelmien ja aiempien ajojen
+näkymissä. Palvelin säilyttää vanhan tekstin natiiviasiakkaita varten.
+Tavallisten lähetys-, liite-, kapasiteetti- ja työtilakieltäytymisten koodit
+olivat jo käytössä; niiden selitteet ovat nyt myös kiinaksi.
+
+Avoimeksi jäivät erillisen näkymäosoitteen virhesivut ja editori-istunnon
+vanhenemissivu, gatewayn varavastaukset, `Koko Google Drive` -oletusrivin
+palvelimelta tuleva nimi sekä Pi:n kaatumisen yksityiskohtaiset diagnoosit.
+Käännös ei muuta natiivin Git-historian aiheita, Pi:n laajennusten viestejä,
+tarjoajien tekstiä eikä käyttäjän omia nimiä, tiedostoja tai keskusteluja.
+
+### Decisions for later review
+
+- **Beta, ei kokeilukytkintä.** Oikea kielivalinta on löydettävissä ilman
+  asetustiedoston muokkausta. Vaihtoehto oli piilottaa kieli tarkastukseen
+  asti; Beta kertoo, mikä tarkastus vielä puuttuu.
+- **Laitefontit, ei uutta fonttilatausta.** Valittiin suunnan B nimetty
+  pino ja suurempi rivikorkeus, vähintään 12 px:n tekstikoko, nollaharvennus
+  ja paino kursiivin tilalle. Valmiiden järjestelmäfonttien hiominen on
+  halvempi ratkaisu kuin kaikkien kiinankielisten kirjainten jakelu; oman
+  fontin tarve selviää, jos laitteilla näkyy oikeita puutteita.
+- **Kattavuus koneellisesti, sanavalinnat ihmisen silmin.** Rakennus ei anna
+  puuttuvan viestin läpi. Han- ja merkkitarkistus etsii teknisiä jäämiä,
+  mutta ei väitä tunnistavansa kaikkia vieraskielisiä katkelmia tai oikeaa
+  merkitystä. Tuotenimet, pikanäppäimet ja tekniset yksiköt säilyvät.
+- **Säilytä johtopäätös suorana hallintateksteissä.** Älä pehmennä, kenen
+  käyttäjänä agentti toimii, mitä selaimesta poistetaan, mitä
+  palvelimelle jää tai milloin osoite lakkaa toimimasta. Nämä tarkistettiin
+  ennen yleistä kielen sujuvuutta.
+
+### Seuraavaksi
+
+Issue jää auki. Seuraava toteutus on vaihe 3, **繁體中文 (zh-TW)**, erillisellä
+Taiwanin sanastolla eikä pelkällä merkkimuunnoksella. Äidinkielinen
+zh-CN-tarkastaja aloittaa kirjautumisesta ja aloituksesta, sitten
+sivupalkista (etenkin 闲置 ja 产出), keskustelusta ja lähetys- ja
+jonotustermeistä. Seuraavaksi tarkistetaan poistot ja palautukset, julkisen
+linkin ja täyden käyttöoikeuden varoitukset, järjestelmän käyttöoikeuskysymykset
+sekä asetusten nimien vastaavuus ohjekortteihin. Kokeile lisäksi lihavointia ja
+rivitystä kiinankielisillä käyttöjärjestelmillä sekä Pinyin-syöttöä ja
+sanelua oikealla laitteella. Beta poistetaan vasta natiivitarkastuksen jälkeen.
