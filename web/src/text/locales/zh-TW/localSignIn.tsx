@@ -13,7 +13,7 @@ export default locale("zh-TW", localSignInText, {
   signInIntro: (host) => `使用通行金鑰登入${host}。`,
   recoveryHelp: (command) => (
     <>
-      遺失通行金鑰？伺服器管理員可以使用{command}
+      遺失通行金鑰？維運人員可以使用{command}
       恢復擁有者的帳號。如果你是透過邀請加入，請試試儲存在其他裝置上的通行金鑰。
     </>
   ),

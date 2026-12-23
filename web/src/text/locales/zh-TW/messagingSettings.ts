@@ -70,7 +70,7 @@ export default locale("zh-TW", messagingSettingsText, {
   retry: "重試",
   state: {
     disabled: "此伺服器不提供",
-    runtime_unavailable: "需要管理員處理",
+    runtime_unavailable: "需要維運人員處理",
     unlinked: "未連接",
     linking: "正在連接",
     linked_no_chats: "已連接，未選擇聊天室",

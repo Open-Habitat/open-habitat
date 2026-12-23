@@ -68,6 +68,7 @@ const sameAsEnglish: Record<string, string> = {
     "Exact Microsoft Entra console labels",
   "microsoftLevels.tsx#microsoftLevelsText.multiTenant":
     "Exact Microsoft Entra supported account type in the walkthrough",
+  "devices.ts#devicesText.qr": "Taiwanese usage keeps QR Code in Latin",
   "spinoffs.tsx#spinoffsText.header.pr": "GitHub pull request reference prefix",
   "composer.tsx#composerText.workingTip":
     "Only interpolated messages, the Enter key and punctuation",

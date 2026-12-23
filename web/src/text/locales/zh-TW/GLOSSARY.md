@@ -29,6 +29,7 @@ Translate meaning from US English with Finnish beside it, for someone using an A
 | Browser / server browser / terminal / editor | 瀏覽器 / 伺服器瀏覽器 / 終端機 / 編輯器 | Shell: Shell; command line: 命令列; command: 指令. |
 | Link (noun) / invite / share | 連結 / 邀請 / 分享 | Shared access between people: 共用. Link an account: 連結帳號. |
 | Owner / participant / administrator | 擁有者 / 參與者 / 管理員 | Read-only: 唯讀. |
+| Operator / passphrase / QR code | 維運人員 / 通關密語 / QR Code | The operator runs the server machine; an administrator (管理員) has the role inside Habitat. Files on the server are 伺服器上的, never 本機, in the browser. |
 | Allow / deny / permission / full access | 允許 / 拒絕 / 權限 / 完整存取權 | Approval: 核准; confirmation: 確認. Preserve who can act and under whose account. |
 | Create / add / save / rename | 建立 / 新增 / 儲存 / 重新命名 | 新增 adds to a list; 建立 makes a new thing. |
 | Remove / delete / archive / restore | 移除 / 刪除 / 封存 / 還原 | Trash: 垃圾桶; empty it: 清空垃圾桶. Removing from a list or device does not delete data. State if irreversible. |

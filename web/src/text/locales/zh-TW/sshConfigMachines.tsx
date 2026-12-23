@@ -99,7 +99,7 @@ export default locale("zh-TW", sshConfigMachinesText, {
           ，因此ssh只嘗試了其他金鑰。
         </>
       ) : (
-        <>這台電腦不接受沒有密碼或金鑰密碼短語的登入。代理無法輸入密碼。</>
+        <>這台電腦不接受沒有密碼或金鑰通關密語的登入。代理無法輸入密碼。</>
       ),
     route_unsupported: (alias) => (
       <>

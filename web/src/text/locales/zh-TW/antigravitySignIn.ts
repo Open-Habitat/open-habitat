@@ -13,9 +13,9 @@ export default locale("zh-TW", antigravitySignInText, {
   expired: "登入已逾時。請重新開始。",
   failed: "登入未完成。請重新開始，並使用新的驗證碼。",
   unavailable:
-    "無法檢查Antigravity登入狀態。請管理員檢查Antigravity CLI的安裝。",
+    "無法檢查Antigravity登入狀態。請維運人員檢查Antigravity CLI的安裝。",
   upgrade_required:
-    "要從設定登入，需要Antigravity CLI 1.5.28或更新版本。請管理員更新。",
+    "要從設定登入，需要Antigravity CLI 1.5.28或更新版本。請維運人員更新。",
   busy: "另一項Antigravity登入操作正在進行中。",
   sign_out_failed: "無法確認是否已登出。請重新檢查狀態。",
   unknown: "無法確認登入狀態。請重新檢查狀態。",
