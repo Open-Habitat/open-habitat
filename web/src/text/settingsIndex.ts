@@ -385,6 +385,14 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Site API keys",
         desc: "Show the shared API key settings for a server administrator.",
       },
+      "taskfleet-owner-pi": {
+        label: "Private Pi trial",
+        desc: "Try Pi in a separate conversation that only you can open.",
+      },
+      "worktree-cleanup-rule": {
+        label: "Worktree cleanup rule",
+        desc: "See worktree review dates and why checkouts stay.",
+      },
     },
   },
   palvelin: {

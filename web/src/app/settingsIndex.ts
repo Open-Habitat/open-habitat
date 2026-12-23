@@ -809,6 +809,18 @@ export const settingsSections = [
         kw: ["api-avaimet", "service keys", "shared api"],
         desc: "Näytä yhteisten API-avainten asetukset palvelimen ylläpitäjälle.",
       },
+      {
+        id: "taskfleet-owner-pi",
+        label: "Oma Pi-kokeilu",
+        kw: ["Pi", "oma keskustelu", "private", "trial"],
+        desc: "Kokeile Pi:tä erillisessä keskustelussa, jonka vain sinä voit avata.",
+      },
+      {
+        id: "worktree-cleanup-rule",
+        label: "Worktreiden siivoussääntö",
+        kw: ["worktree", "työkopio", "siivous", "cleanup", "review date"],
+        desc: "Katso worktreiden tarkistuspäivät ja syyt, joiden vuoksi työkopio jää paikalleen.",
+      },
     ],
   },
   {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import paths from "../../../internal/uiroutes/settings.json";
+import { experimentalFeatureCards } from "../components/ExperimentalFeatures";
 import { explainModeText } from "../text/explainMode";
 import { serverSettingsText } from "../text/serverSettings";
 import { highlight, searchSettings, settingsSections } from "./settingsIndex";
@@ -20,6 +21,15 @@ describe("settings index", () => {
       for (const r of s.rows)
         if ("within" in r)
           expect(s.rows.map((x) => x.id as string)).toContain(r.within);
+  });
+
+  it("names every experiment that has a card, and no other", () => {
+    const section = settingsSections.find((s) => s.id === "kokeelliset");
+    expect(section?.rows.map((r) => r.id as string).sort()).toEqual(
+      experimentalFeatureCards()
+        .map((f) => f.id)
+        .sort(),
+    );
   });
 });
 
