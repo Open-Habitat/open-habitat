@@ -67,6 +67,16 @@ export const languages = [
     browser: /^zh(?:$|-(?!(?:Hant|TW|HK|MO)(?:-|$)))/i,
   },
   {
+    tag: "zh-TW",
+    autonym: "繁體中文",
+    intl: "zh-TW",
+    source: "catalogs",
+    status: "beta",
+    // Hong Kong and Macao read the same script; there is no catalog of
+    // their own vocabulary.
+    browser: /^zh-(?:Hant|TW|HK|MO)(?:-|$)/i,
+  },
+  {
     // Accented, longer and bracketed US English: shows text that bypasses
     // the catalogs and layouts that cannot take a longer language.
     tag: "en-XA",

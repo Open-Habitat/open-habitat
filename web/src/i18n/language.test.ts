@@ -80,7 +80,7 @@ it("reads the browser's first language: Finnish for fi*, English otherwise", () 
   ])
     expect(browserLanguage([tag])).toBe("zh-CN");
   for (const tag of ["zh-TW", "zh-HK", "zh-MO", "zh-Hant", "ZH-Hant-CN"])
-    expect(browserLanguage([tag])).toBe("en-US");
+    expect(browserLanguage([tag])).toBe("zh-TW");
   expect(browserLanguage([])).toBe("en-US");
 });
 
