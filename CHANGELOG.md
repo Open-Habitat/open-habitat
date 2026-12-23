@@ -17,6 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- **Experiment: Rules settings page.** Administrators can see the source of each enforced site rule, preview a change, and save or reset an unlocked rule. The page is off by default.
 - **Experiment: Line comments.** Collect comments on changed lines and review them together before sending them to the agent.
 - **Experiment: Worktree cleanup advice.** Set a rule to flag worktrees for review; the rule does not remove anything.
 - **Experiment: Private Pi trial.** On a server where the installer has provisioned it, the owner can start a private Pi conversation in the selected workspace, reopen it in another tab, and check a lost action response without sending it again. The trial is off by default. Regular Pi conversations are unchanged.
