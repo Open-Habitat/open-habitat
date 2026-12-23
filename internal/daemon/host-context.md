@@ -50,6 +50,15 @@ Never disable certificate verification or install the iron CA system-wide.
 Do not share the placeholder or include it in a reply. Iron substitutes it for
 an API key only for the configured header and hosts over TLS.
 
+A service can have a daily request limit that the site administrator sets
+for each person. An answer with the header `X-Open-Habitat-Refusal` comes
+from this server, not from the service: `site-api-daily-limit` (HTTP 429)
+means the person's limit for today is used up and renews at the server's
+midnight, as `Retry-After` says. Tell the person so and do not retry before
+then; only the administrator can change the limit. `site-api-credential`
+means the request did not carry the placeholder exactly as described above,
+alone in its header. A service the person may not use is not listed.
+
 ## Workspaces
 
 A workspace is a directory under `~/src`, not an entry in a project database.

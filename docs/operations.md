@@ -2128,6 +2128,18 @@ management token and its listen addresses, and renews the addresses at every
 start. Its tunnel and management listeners are on loopback only; iron's other
 listeners are bound to loopback ports nobody is told about.
 
+Daily limits of site API keys are enforced by the same service and need no
+configuration. `iron exec` answers iron on a further loopback port, with a
+certificate made at each start, and keeps the daily counts in
+`site-api-usage.db` in the state directory, private to iron's account, for
+30 days besides today. The gateway files the limits in `site-api-limits.json`
+and reads the totals from `site-api-usage.json`. A day is the server's
+calendar day in the service's time zone. If the counts cannot be opened or
+written, calls with a site API key are refused (HTTP 503 with
+`X-Open-Habitat-Refusal: site-api-unavailable`) and the service says so in
+its journal at start; model, search and Slack calls are not affected. Iron's
+own log lines pass through `iron exec` to the journal unchanged.
+
 It publishes two public files in `/run/open-habitat-iron/` (world-readable,
 removed when the service stops): `proxy`, its tunnel address, and `ca.crt`,
 its CA certificate. The search extension's loader reads them and sends its one

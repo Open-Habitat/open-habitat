@@ -198,6 +198,29 @@ The packages divide the work as follows.
   model routes use the subject's token. A protected model key sits in Pi's
   `auth.json` as that token with the key's last four characters and source,
   never as the literal key. Rotation does not require a new token.
+  Administrator-defined API keys are swapped only after admission: `Run`
+  also is the decision service that iron's `grpc` transform asks before
+  `secrets` for those APIs' hosts, and a site key has no route without it.
+  It stays inside `iron exec` and iron's account, because iron calls it
+  again with the substituted headers when the upstream has answered: never
+  move it, or that call, to the gateway, a person's daemon or anything
+  outside. It only decides, returning no modified request or response, and
+  keeps nothing of a request. Its recognizer must never be narrower than
+  iron's substitution: mark a header by the placeholder's shape (iron
+  substitutes substrings, inside a Basic credential too), charge only a
+  request that is exactly one known placeholder in its service's header and
+  form on one of its hosts over TLS, refuse every other marked request, and
+  pass a request with no placeholder untouched, which is every model,
+  search and Slack call on a shared host. It decides from the files at
+  call time, not from what iron last loaded, admits only after the count is
+  on disk and refuses when it cannot count. The response call must not
+  parse, wait or write: a failure there turns a call the upstream carried
+  out into a 502 the client may repeat, which is also why the supervisor
+  reads iron's record of such a failure and holds that host's site key
+  calls. The counts are private to iron's account; the gateway gets the
+  projection with totals per day, person and key and never a request's URL,
+  headers, placeholder or content. Bind the decision listener before iron's
+  ports are chosen.
   Slack's pasted read-only workspace keys are static keys too. They have a
   separate sentinel per subject, workspace and generation, no site fallback,
   and an explicit TLS method/path allowlist. The gateway probes Slack directly

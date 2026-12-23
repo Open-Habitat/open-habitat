@@ -17,6 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- **Experiment: Site API keys.** A key can have a daily request limit: a default per key and a person's own where it differs. A call over the limit is refused on the server with HTTP 429 before it reaches the service, and a limit of 0 takes the service away from the person. Settings › Server shows a Limits table of people and keys with today's use, where an administrator changes the limits. Counts are kept for 30 days.
 - **Experiment: Rules settings page.** Administrators can see the source of each enforced site rule, preview a change, and save or reset an unlocked rule. The page is off by default.
 - **Experiment: Line comments.** Collect comments on changed lines and review them together before sending them to the agent.
 - **Experiment: Worktree cleanup advice.** Set a rule to flag worktrees for review; the rule does not remove anything.
@@ -24,6 +25,8 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- A site API key can no longer be saved for a host that model, search or Slack keys already use.
+- On a host that a site API key names, a request that carries a site API placeholder anywhere but alone in that key's own header is refused with HTTP 403 instead of being forwarded unchanged.
 - Draft attachment chips stay beside the message field.
 - Worker questions for the parent agent stay out of the conversation; questions that need your answer still appear there.
 - Expired integration sign-in links lead to the relevant Settings card so you can reconnect.
