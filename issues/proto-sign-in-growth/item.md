@@ -1,13 +1,13 @@
 ---
 created: 2026-12-03
-updated: 2026-12-21
+updated: 2026-12-23
 type: feature
-status: open
+status: done
 priority: normal
 provenance: other
 originating_run: conductor
 originating_run_kind: conductor
-lane: local-sign-in-proto
+closed: 2026-12-23
 lane_seq: 2
 preparation: pending
 ---
@@ -67,3 +67,7 @@ Settled and shipped; recommend closing (the maintainer closes). No new prototype
 - Invites shipped in `local-sign-in-invites` (done 12.12.2026). Organisation sign-in is on main (`de4eb636e`) and `oidc-sign-in` is in testing, with its live Entra acceptance outstanding.
 - Linking has no step of its own to draw: on 17.12.2026 the maintainer decided in `oidc-sign-in` that the first OIDC sign-in opens the existing account with the same verified email, and that the owner's passkey stays as the fallback.
 - Not shipped: recovery for an invited person who loses their last passkey, filed as @local-sign-in-invitee-recovery.
+
+### 2026-12-23T19:14:30Z · @conductor
+
+Closed 23.12.2026: shipped or superseded, see the audit comment above.

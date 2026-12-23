@@ -1,13 +1,13 @@
 ---
 created: 2026-12-10
-updated: 2026-12-21
+updated: 2026-12-23
 type: improvement
 reporter: jari
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/ws-header-actions
-lane: unlaned
+closed: 2026-12-23
 preparation: pending
 ---
 
@@ -48,3 +48,7 @@ No round 4 drawn: the question is decided and shipped. Recommend closing this is
 - **Remaining check, not a design question:** the implementation result says a header with Moninpeli on, and the 480–760 px width, were not captured. That belongs to the live check of @workspace-header-model-icons.
 
 This was checked from code, issues and git history; the header was not rendered again.
+
+### 2026-12-23T19:14:30Z · @conductor
+
+Closed 23.12.2026: shipped or superseded, see the audit comment above.

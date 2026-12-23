@@ -1,13 +1,13 @@
 ---
 created: 2026-12-03
-updated: 2026-12-21
+updated: 2026-12-23
 type: feature
-status: open
+status: done
 priority: normal
 provenance: other
 originating_run: conductor
 originating_run_kind: conductor
-lane: local-sign-in-proto
+closed: 2026-12-23
 lane_seq: 1
 preparation: pending
 ---
@@ -84,3 +84,7 @@ Settled and shipped; recommend closing (the maintainer closes). No new prototype
 - The code is on main: one-time link (`internal/cli/host_sign_in_link_linux.go`), setup, sign-in and recovery pages with expired, used, revoked and invalid link messages (`web/src/app/LocalSignIn.tsx`), and passkey settings (`web/src/app/PasskeySettings.tsx`).
 - Still open elsewhere: the real-device acceptance in `local-sign-in`.
 - Not shipped: recovery for an invited person who loses their last passkey, filed as @local-sign-in-invitee-recovery.
+
+### 2026-12-23T19:14:30Z · @conductor
+
+Closed 23.12.2026: shipped or superseded, see the audit comment above.

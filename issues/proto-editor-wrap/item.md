@@ -1,11 +1,11 @@
 ---
 created: 2026-12-12
-updated: 2026-12-21
+updated: 2026-12-23
 type: task
 reporter: jari
-status: open
+status: done
 priority: normal
-lane: unlaned
+closed: 2026-12-23
 preparation: pending
 ---
 
@@ -24,3 +24,7 @@ Jari 12.12.2026: a household user finds that the workspace editor has to be scro
 ### 2026-12-21T21:21:37Z · @audit
 
 Shipped; recommend closing. The code-server alternatives in `editorin-rivitys-1` targeted the wrong editor. `d2514c8d7` (v0.1.16) adds `EditorView.lineWrapping` to the shared `CodeMirrorEditor.tsx` extensions without a width or file-type condition. No code-server preference or toggle is needed.
+
+### 2026-12-23T19:14:31Z · @conductor
+
+Closed 23.12.2026: shipped or superseded, see the audit comment above.

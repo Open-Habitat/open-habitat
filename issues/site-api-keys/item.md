@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-updated: 2026-12-21
+updated: 2026-12-23
 type: feature
 reporter: jari
 status: testing
@@ -63,3 +63,7 @@ Maintainer 20.12.2026 chose round 2 direction Yhteenvedot. Defaults as in the ro
 ### 2026-12-21T20:23:14Z · @jari
 
 Key custody (Jari 21.12.2026): same boundary as today's site AI keys under ADR 0044. 'The gateway cannot read it' means no read-back to anyone through the API or UI; the gateway process account may technically read the stored key. Stricter separation, if any, comes with the gateway/iron separation and covers all site keys alike. Implementation of round 2 Yhteenvedot may proceed; amend ADR 0044 to state this explicitly.
+
+### 2026-12-23T19:14:38Z · @conductor
+
+Jari 23.12.2026: build per-person counting, but question putting it in iron: consider our own counting proxy in front of (or beside) iron that can also do other Habitat policy such as blocking some calls; check existing open-source solutions first. Next action: research.

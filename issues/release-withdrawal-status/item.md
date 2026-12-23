@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-updated: 2026-12-21
+updated: 2026-12-23
 type: feature
 status: open
 priority: normal
@@ -31,3 +31,7 @@ Jari 21.12.2026: scheduled for implementation (triage).
 ### 2026-12-21T21:23:03Z · @conductor
 
 Implementation is complete and verified offline but held back from main: it makes the published install and upgrade guide require the official release-status snapshot, which does not exist yet, so landing it now would block every installation. Before landing: maintainer approves the first snapshot's seed (already-verified official releases incl. the current predecessor) and the designated publisher identity; rehearse the publisher in a disposable repository; bootstrap the protected status branch and verify update vs. deletion/force-push protection; then land the held implementation.
+
+### 2026-12-23T19:14:38Z · @conductor
+
+Jari 23.12.2026: sounds odd; the starting point is that the newest version is installed. Asked how other software handles withdrawing a release. Conductor proposed a lighter yank-style design (see conversation); held branch stays held until he decides.

@@ -1,13 +1,13 @@
 ---
 created: 2026-12-10
-updated: 2026-12-21
+updated: 2026-12-23
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/new-since-away
-lane: unlaned
+closed: 2026-12-23
 preparation: pending
 ---
 
@@ -26,3 +26,9 @@ Maintainer 10.12.2026, from multiplayer step 8 round 1 (`design-system/prototype
 ### 2026-12-10T19:07:08Z · @jari
 
 (via conductor) Jari 10.12.2026, round 2: direction 1 Paikallaan. Together with round 1's Lukukohta this is the specification; next: implementation.
+
+## Comments
+
+### 2026-12-23T19:14:30Z · @conductor
+
+Closed 23.12.2026: shipped or superseded, see the audit comment above.

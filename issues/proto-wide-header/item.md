@@ -1,13 +1,13 @@
 ---
 created: 2026-12-13
-updated: 2026-12-21
+updated: 2026-12-23
 type: task
 reporter: conductor
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:2026-12-13/bb-header-wide
-lane: unlaned
+closed: 2026-12-23
 preparation: pending
 ---
 
@@ -38,3 +38,7 @@ Prototype how a wide column uses its room: which actions earn a place in the hea
 ### 2026-12-21T21:21:38Z · @audit
 
 Shipped; recommend closing. `levea-otsake-3` Sanat landed in `64a87560d` (v0.1.17). `Navigation.tsx` gives Explain and Archive direct controls (words or icons as space permits), rename on the title and the overflow menu only in compact mode. `HeaderLayout.tsx` keeps phones and columns below 520 px compact. The automatic recap moved into the stream separately (`f08378ea8`).
+
+### 2026-12-23T19:14:31Z · @conductor
+
+Closed 23.12.2026: shipped or superseded, see the audit comment above.

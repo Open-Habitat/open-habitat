@@ -1,13 +1,13 @@
 ---
 created: 2026-12-08
-updated: 2026-12-21
+updated: 2026-12-23
 type: task
 reporter: conductor
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/proto-messaging-apps
-lane: unlaned
+closed: 2026-12-23
 preparation: pending
 ---
 
@@ -40,3 +40,7 @@ No round 3 drawn: the question is decided, and the UI that was kept is in the co
 - **Remaining work, not a design question here:** Signal is offered only where the operator has installed signal-cli, and its live check is in @messaging-signal-linked-device. The agent's tools are not yet registered in Pi (@messaging-pi-entry). WhatsApp has no adapter (@messaging-whatsapp-linked-device); its same-phone linking by number is drawn in round 1 but not built, so keep that round until then.
 
 This was checked from code, issues and git history; Settings was not rendered again.
+
+### 2026-12-23T19:14:31Z · @conductor
+
+Closed 23.12.2026: shipped or superseded, see the audit comment above.

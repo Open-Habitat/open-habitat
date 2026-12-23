@@ -1,8 +1,8 @@
 ---
 created: 2026-12-07
-updated: 2026-12-09
+updated: 2026-12-23
 type: feature
-status: open
+status: deferred
 priority: normal
 provenance: maintainer
 ---
@@ -52,6 +52,10 @@ Round 2 decision: the panel has two views, not one mode chosen from list / queue
 The panel is driven by the agent as well as the person, so the agent's work is visible and can be followed: when the agent starts going through messages it opens the panel with the relevant list, and its acts show up live (for example, a message it archives disappears from the list).
 
 Round 3 prototypes this two-view panel with the agent driving it.
+
+### 2026-12-23T19:14:38Z · @conductor
+
+Jari 23.12.2026: paused until a customer needs it.
 
 ## Comments
 

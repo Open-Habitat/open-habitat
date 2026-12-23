@@ -1,12 +1,12 @@
 ---
 created: 2026-12-04
-updated: 2026-12-21
+updated: 2026-12-23
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 provenance: maintainer
-lane: connect-dialog-diet
+closed: 2026-12-23
 lane_seq: 1
 preparation: pending
 ---
@@ -44,3 +44,7 @@ IPRally implementation verified in run 01m969ca6101zvgaqvwprv55r5. Focused web c
 ### 2026-12-21T21:21:39Z · @audit
 
 Shipped; recommend closing. `yhdista-tili-1` led to the existing shell with help at the relevant step: IPRally `01d7eed87` (`Integrations.tsx`: read-only opening, paste/help later). All five ranked openings in `dialog-inventory.md` followed by v0.1.14: Atlassian/Trello `9c2c0e9bb`, Microsoft/Google `780a052c9`, Google audience `cd9add46a`, Apple `ef7ea4377`, conversation links `44d743416`. Gitea/GitLab already collapsed instructions. This did not deliver same-level consent repair (`proto-mcp-connect-dialog`). Keep the shared card, phone menu and expired-login return path with `integrations-unification` (`integraatiot-1` through `-3`), not another copy round.
+
+### 2026-12-23T19:14:31Z · @conductor
+
+Closed 23.12.2026: shipped or superseded, see the audit comment above.

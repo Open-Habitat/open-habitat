@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-updated: 2026-12-21
+updated: 2026-12-23
 type: feature
 status: testing
 priority: normal
@@ -39,3 +39,7 @@ Jari 21.12.2026: ADR 0049 accepted on condition that agents cannot see the Micro
 ### 2026-12-21T20:38:35Z · @jari
 
 Jari 21.12.2026: scheduled for implementation (triage).
+
+### 2026-12-23T19:14:38Z · @conductor
+
+Jari 23.12.2026: option 1. Ordinary owner sessions plus the shipped server-browser hostname block are the authority for protected Microsoft Settings changes; no separate trusted-device proof or step-up. Scope: owner sessions exposed to other agent-controlled browsers are out of scope.
