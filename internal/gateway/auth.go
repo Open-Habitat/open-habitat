@@ -359,10 +359,14 @@ type Auth struct {
 	// accessMu serializes admission changes, which span broker exchanges
 	// and so cannot hold mu throughout.
 	accessMu sync.Mutex
-	pending  map[string]pending
-	serial   uint64
-	revoked  map[string]uint64
-	live     map[string]map[*liveRelay]struct{}
+	// aiRulesMu keeps the AI rules, the site key and the onboarding offer
+	// consistent while a rule edit spans a broker exchange. Take it before mu
+	// and after the site key's own operation lock.
+	aiRulesMu sync.Mutex
+	pending   map[string]pending
+	serial    uint64
+	revoked   map[string]uint64
+	live      map[string]map[*liveRelay]struct{}
 	// shareLive holds the relays of each conversation share by share ID
 	// (ADR 0038), so removing a participant ends theirs.
 	shareLive map[string]map[*liveRelay]struct{}

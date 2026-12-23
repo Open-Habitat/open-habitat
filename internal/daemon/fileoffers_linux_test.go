@@ -115,7 +115,7 @@ func fileOfferFixture(t *testing.T) viewFx {
 }
 
 func defaultFileOfferFixturePolicy(c *ConversationController) {
-	c.fileOfferRules = func() (siterules.Snapshot, error) {
+	c.siteRules = func() (siterules.Snapshot, error) {
 		facts, err := siterules.Resolve(siterules.EmptyDeclarations(), siterules.EmptyBrowser())
 		return siterules.Snapshot{Revision: 1, Entries: facts}, err
 	}
@@ -126,7 +126,7 @@ func defaultFileOfferFixturePolicy(c *ConversationController) {
 func TestFileOfferLimitAndQuotaPreflight(t *testing.T) {
 	h := fileOfferFixture(t)
 	limit := int64(512 << 20)
-	h.c.fileOfferRules = func() (siterules.Snapshot, error) {
+	h.c.siteRules = func() (siterules.Snapshot, error) {
 		entries := []siterules.Entry{{Key: siterules.Key{For: siterules.Everyone, ID: siterules.FileOfferMaxBytes}, Value: json.RawMessage(strconv.FormatInt(limit, 10))}}
 		facts, err := siterules.Resolve(siterules.Declarations{Version: 1, Entries: entries}, siterules.EmptyBrowser())
 		return siterules.Snapshot{Revision: 1, Entries: facts}, err
@@ -186,7 +186,7 @@ func TestFileOfferLimitAndQuotaPreflight(t *testing.T) {
 		t.Fatalf("raised limit dry run: %d %+v", code, got)
 	}
 	// An unreadable or invalid snapshot fails closed, including for previews.
-	h.c.fileOfferRules = func() (siterules.Snapshot, error) { return siterules.Snapshot{}, siterules.ErrUnavailable }
+	h.c.siteRules = func() (siterules.Snapshot, error) { return siterules.Snapshot{}, siterules.ErrUnavailable }
 	if code, got := offerFiles(t, h.c, h.q, body); code != 503 || got.Error.Code != "site_rules_unavailable" {
 		t.Fatalf("unavailable rules: %d %+v", code, got)
 	}
@@ -200,7 +200,7 @@ func TestFileOfferUpgradeWithoutApply(t *testing.T) {
 	]}`
 	for name, read := range map[string]func() (siterules.Snapshot, error){
 		"predecessor catalog": func() (siterules.Snapshot, error) {
-			return siterules.ParsePreFileOfferSnapshot([]byte(predecessor))
+			return siterules.ParseEarlierSnapshot([]byte(predecessor))
 		},
 		"no published rules": func() (siterules.Snapshot, error) {
 			return siterules.Snapshot{}, fmt.Errorf("%w: %w", siterules.ErrUnavailable, core.ErrOperatorFileMissing)
@@ -208,7 +208,7 @@ func TestFileOfferUpgradeWithoutApply(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := fileOfferFixture(t)
-			h.c.fileOfferRules = read
+			h.c.siteRules = read
 			body := map[string]any{"idempotency_key": "00000000-0000-4000-8000-000000000035", "workspace_id": h.ws, "paths": []string{"raportti.pdf"}}
 			if code, got := offerFiles(t, h.c, h.q, body); code != 200 || got.Offer.ID == "" || got.Offer.Files != 1 || got.Reused {
 				t.Fatalf("new offer without apply: %d %+v", code, got)
@@ -256,7 +256,7 @@ func TestLargeFrozenOfferSurvivesLoweredLimit(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(store, id, "manifest.json"), b, 0600); err != nil {
 		t.Fatal(err)
 	}
-	h.c.fileOfferRules = func() (siterules.Snapshot, error) {
+	h.c.siteRules = func() (siterules.Snapshot, error) {
 		t.Fatal("existing offers do not consult the site limit")
 		return siterules.Snapshot{}, nil
 	}

@@ -298,6 +298,13 @@ The packages divide the work as follows.
   not repair or removal. Legacy defaults apply only before the root publisher
   marks the installation as rules-aware; losing a snapshot must not widen a
   rule on restart. Do not offer a rule until its enforcement is in place.
+  A release that adds a rule raises the catalog's generation, so a snapshot
+  from an earlier release stays readable with the new rule at its default.
+  An AI rule is checked where new work starts, never inside a running turn,
+  and a refusal names an allowed model instead of moving the work to it. The
+  gateway holds one lock across an AI rule edit, the site key and the
+  onboarding offer. A site key copy is marked as the site's in Pi's own entry;
+  an unmarked key counts as personal.
 - `storagebaseline/` and `bootguard/`: read-only home-volume predicates and the
   fixed installed-policy startup check. They must never gain maintenance,
   account, binding or service-start authority; a boot is verification, not repair.

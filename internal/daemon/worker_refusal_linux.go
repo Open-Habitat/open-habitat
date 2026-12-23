@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
@@ -54,12 +55,14 @@ func workerRefusalMessage(pair string, finnish bool) string {
 // Read only this resolver's structured policy refusal. Other resolvers' opaque
 // details and Taskfleet's raw argv never enter the browser contract.
 func (r *taskfleetModelRefusal) browserRefusal() *workerRefusal {
-	if r == nil || r.Code != providerregistry.ModelInteractiveOnly || len(r.Detail) > 16<<10 || r.Selection == nil || r.Launch == nil {
+	if r == nil || r.Code != providerregistry.ModelInteractiveOnly && r.Code != siterules.CapabilityOff || len(r.Detail) > 16<<10 || r.Selection == nil || r.Launch == nil {
 		return nil
 	}
 	var detail workerModelRefusalDetail
-	if json.Unmarshal(r.Detail, &detail) != nil || detail.Reason != "chat_only" ||
-		!scheduleModel.MatchString(detail.Provider+"/"+detail.Model) || !providerregistry.IsInteractiveOnly(detail.Provider) ||
+	byRule := r.Code == siterules.CapabilityOff
+	if json.Unmarshal(r.Detail, &detail) != nil || !scheduleModel.MatchString(detail.Provider+"/"+detail.Model) ||
+		!byRule && (detail.Reason != "chat_only" || !providerregistry.IsInteractiveOnly(detail.Provider)) ||
+		byRule && detail.Reason != siterules.RouteOff && detail.Reason != siterules.OwnKeyOff && detail.Reason != siterules.RulesUnknown ||
 		detail.Alternatives == nil || len(detail.Alternatives) > maxWorkerAlternatives {
 		return nil
 	}
@@ -71,7 +74,13 @@ func (r *taskfleetModelRefusal) browserRefusal() *workerRefusal {
 	// Keep Habitat's exact recorded sentence, even if the user's language
 	// changed, but never relay arbitrary text from a personal resolver.
 	pair := detail.Provider + "/" + detail.Model
-	if r.Message != workerRefusalMessage(pair, false) && r.Message != workerRefusalMessage(pair, true) {
+	words := func(finnish bool) string {
+		if byRule {
+			return workerRuleMessage(pair, detail.Reason, finnish)
+		}
+		return workerRefusalMessage(pair, finnish)
+	}
+	if r.Message != words(false) && r.Message != words(true) {
 		return nil
 	}
 	for _, pair := range detail.Alternatives {

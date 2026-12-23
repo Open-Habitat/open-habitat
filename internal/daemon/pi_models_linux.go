@@ -57,6 +57,9 @@ type piModelsResponse struct {
 	Routes          []providerregistry.Route `json:"routes,omitempty"`
 	// The recap's automatic model per provider (background-model.mjs).
 	BackgroundModels map[string]string `json:"background_models,omitempty"`
+	// PausedDefault is the person's saved default while a site rule pauses its
+	// route; the default fields then name a stand-in, or nothing.
+	PausedDefault string `json:"paused_default,omitempty"`
 }
 
 // The native helper also reports scheduling provenance. It is not part of
@@ -64,6 +67,8 @@ type piModelsResponse struct {
 type piModelSettingsResult struct {
 	piModelsResponse
 	DefaultSource string `json:"default_source"`
+	// Pi's own default model of each provider with models.
+	ProviderDefaults map[string]string `json:"provider_defaults"`
 }
 
 // A goal is a suggestion, unlike an explicit picker choice. Skip an
@@ -125,7 +130,7 @@ func (c *ConversationController) conversationCatalogModel(ctx context.Context, p
 	if c.runtime == nil {
 		return "", false, errors.New("native Pi runtime unavailable")
 	}
-	device := &PiDevice{Home: c.home, Node: c.runtime.Node, Entry: c.runtime.Entry, Manifest: c.runtime.Manifest, TrustedRuntime: true}
+	device := c.piDevice()
 	catalog, err := device.catalog(ctx, "")
 	if err != nil {
 		return "", false, err
@@ -217,12 +222,12 @@ func (p *PiDevice) modelSettingsAt(ctx context.Context, dir, action, selected st
 			return piModelSettingsResult{}, errors.New("invalid native background model")
 		}
 	}
-	result.Routes = providerregistry.Routes()
 	for _, m := range result.Models {
 		if m.Provider != "" && !piConversationProvider(m.Provider) || m.ID == "" || len(m.ID) > 160 || len(m.Name) > 200 || m.ContextWindow < 0 || m.ContextWindow > 100_000_000 || m.CompactionReserve != nil && (*m.CompactionReserve < 0 || *m.CompactionReserve > 100_000_000) {
 			return piModelSettingsResult{}, errors.New("invalid native Pi model")
 		}
 	}
+	result.applyAIRules(ctx, p, action)
 	return result, nil
 }
 
@@ -249,6 +254,7 @@ func (p *PiDevice) models(ctx context.Context, selected string, thinking ...stri
 	}
 	observations := modelObservations(ctx, p.Home)
 	if result.CatalogStatus == "unavailable" {
+		limits := p.aiLimits()
 		for id, o := range observations {
 			if len(result.Models) >= maxPiModels {
 				break
@@ -257,6 +263,9 @@ func (p *PiDevice) models(ctx context.Context, selected string, thinking ...stri
 			if strings.HasPrefix(id, "claude-bridge/") {
 				provider = "claude-bridge"
 				id = strings.TrimPrefix(id, "claude-bridge/")
+			}
+			if limits.Limited() && aiRouteOff(limits, p.Home, provider) != "" {
+				continue
 			}
 			result.Models = append(result.Models, piModel{Provider: provider, ID: id, Name: id, Outcome: o.Outcome, ObservedAt: o.At})
 		}
@@ -330,6 +339,12 @@ func servePiModels(w http.ResponseWriter, r *http.Request, pi *PiDevice) {
 		return
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(14 * time.Second))
+	if selected != "" {
+		if reason := aiRouteOff(pi.aiLimits(), pi.Home, provider); reason != "" {
+			writeAIRuleRefusal(w, aiRuleRefusalFor(r.Context(), pi.Home, pi, provider, selected, reason, false))
+			return
+		}
+	}
 	response, err := pi.models(r.Context(), selected, thinking, provider)
 	if errors.Is(err, errModelUnavailable) {
 		snapshotError(w, 409, "model_unavailable")

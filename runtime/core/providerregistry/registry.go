@@ -27,6 +27,9 @@ type Route struct {
 	ExistingOnly    bool   `json:"existing_only,omitempty"`
 	ExclusiveGroup  string `json:"exclusive_group,omitempty"`
 	ExclusiveReason string `json:"exclusive_reason,omitempty"`
+	// RuleOff is never in the catalogue: a reply sets it on a route that a
+	// site rule pauses (siterules.AI).
+	RuleOff string `json:"rule_off,omitempty"`
 }
 
 type binding struct {

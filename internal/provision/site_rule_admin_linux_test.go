@@ -25,7 +25,7 @@ func TestSiteRuleBrokerGrammar(t *testing.T) {
 		`{"revision":2,"for":"everyone","id":"scheduled_runs","by":"42","value":0}`,
 		`{"revision":2,"for":"everyone","id":"scheduled_runs","at":"2026-01-02T03:04:05Z"}`,
 		`{"revision":2,"for":"group","id":"scheduled_runs"}`,
-		`{"revision":2,"for":"everyone","id":"ai.providers","value":[]}`,
+		`{"revision":2,"for":"everyone","id":"ai.providers","value":["example"]}`,
 		`{"revision":2,"for":"everyone","id":"scheduled_runs","value":1,"value":2}`,
 	} {
 		var envelope map[string]json.RawMessage

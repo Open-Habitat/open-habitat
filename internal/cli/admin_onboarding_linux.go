@@ -56,6 +56,8 @@ var onboardingReasons = map[string]string{
 	"site_key_stored":           "ai_account.offer stays site_key while the site AI key is stored; delete the key with admin ai-key delete --offer <offer>",
 	"invalid_key":               "the site AI key must be one literal sk-… key, sk-ant-… exactly for anthropic",
 	"subject_unavailable":       "that GitHub id is not a joined, admitted person",
+	"onboarding_rules_conflict": "a site rule (ai.providers or ai.own_keys) excludes this offer or site key; choose an allowed route or change the rule",
+	"site_rules_unavailable":    "the applied site rules cannot be read, so AI routes are paused; run host plan and the approved host apply, then retry",
 	"onboarding_world_conflict": "the offer or site key must belong to the server's onboarding model world; change the choice or the model world in Server settings",
 	"site_key_busy":             "another site key change is running",
 	"site_key_changed":          "the site key changed meanwhile",

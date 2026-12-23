@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 	"golang.org/x/sys/unix"
 )
@@ -22,7 +23,7 @@ import (
 // route: check every applicable endpoint source before handing off unchanged
 // argv. Don't assume an override is active or inactive based on Claude's
 // project trust prompt or on which environment tmux carries into the pane.
-func resolveClaudeWorkerModel(home, cwd, managed string, req workerModelRequest, unresolved workerModelReply, warnUnknown func()) workerModelReply {
+func resolveClaudeWorkerModel(home, cwd, managed string, req workerModelRequest, unresolved workerModelReply, warnUnknown func(), limits siterules.AI) workerModelReply {
 	if filepath.Base(req.Executable) != "claude" || req.Resume != nil && req.Resume.Harness != "claude" {
 		return unresolved
 	}
@@ -123,6 +124,17 @@ func resolveClaudeWorkerModel(home, cwd, managed string, req workerModelRequest,
 			provider = "claude-gateway"
 		} else if !unknown {
 			provider = route
+		}
+	}
+	// Claude Code signs in with the person's Claude subscription unless its
+	// endpoint is a registered plan. An unregistered endpoint is on no list.
+	if limits.Limited() {
+		route := provider
+		if route == "anthropic" {
+			route = "claude-bridge"
+		}
+		if r := workerRuleRefusal(home, route, model, "gateway", aiRouteOff(limits, home, route)); r.Code != "" {
+			return r
 		}
 	}
 	if unknown {

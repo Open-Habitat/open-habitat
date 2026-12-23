@@ -34,10 +34,10 @@ const fingerprint = (salt, value) => createHmac('sha256', Buffer.from(salt, 'hex
 const siteInput = () => {
   const input = JSON.parse(readFileSync(0, 'utf8'));
   const keys = Object.keys(input).sort().join(',');
-  const shape = action === 'site_check' ? 'current,earlier,salt' : 'earlier,key,salt';
+  const shape = action !== 'site_seed' ? 'current,earlier,salt' : 'earlier,key,salt';
   if (keys !== shape || !hex64.test(input.salt) || !Array.isArray(input.earlier) || input.earlier.length > 32 || !input.earlier.every(f => typeof f === 'string' && hex64.test(f))) throw Error('input');
-  if (action === 'site_check' ? !hex64.test(input.current) : typeof input.key !== 'string' || !(literalKey(provider, input.key) || tokenKey.test(input.key))) throw Error('input');
-  const current = action === 'site_check' ? input.current : fingerprint(input.salt, input.key);
+  if (action !== 'site_seed' ? !hex64.test(input.current) : typeof input.key !== 'string' || !(literalKey(provider, input.key) || tokenKey.test(input.key))) throw Error('input');
+  const current = action !== 'site_seed' ? input.current : fingerprint(input.salt, input.key);
   if (input.earlier.includes(current)) throw Error('input');
   // One word about the provider's entry: none, exactly the site's current or
   // an earlier site key, or anything else, which is the person's own.
@@ -109,13 +109,22 @@ try {
   }
   if (action === 'site_check') {
     site = siteInput().classify(readStoredCredential(provider, path));
+  } else if (action === 'site_mark') {
+    // Adds only the mark, and only to exactly a site copy; the key stays.
+    const { classify } = siteInput();
+    await AuthStorage.create(path).modify(provider, async current => {
+      site = classify(current);
+      return (site === 'current' || site === 'earlier') && current.source !== 'site' ? { ...current, source: 'site' } : undefined;
+    });
   } else if (action === 'site_seed') {
     const { key, classify } = siteInput();
     await AuthStorage.create(path).modify(provider, async current => {
       const state = classify(current);
       site = { absent: 'seeded', earlier: 'replaced', current: 'already_current', own: 'kept' }[state];
       seeded = state === 'absent';
-      return state === 'absent' || state === 'earlier' ? { type: 'api_key', key, ...(tokenKey.test(key) ? { source: 'site' } : {}) } : undefined;
+      // The mark tells a site copy from a personal key once a site rule
+      // pauses personal ones; a copy given before it existed gets it here.
+      return state === 'own' || state === 'current' && current.source === 'site' ? undefined : { type: 'api_key', key, source: 'site' };
     });
   } else if (action === 'save_token') {
     // The person's proxy token as their key, saved by the gateway after it
@@ -143,7 +152,7 @@ try {
     await AuthStorage.create(path).modify(provider, async current => {
       if (current) return undefined;
       seeded = true;
-      return { type: 'api_key', key, ...(tokenKey.test(key) ? { source: 'site' } : {}) };
+      return { type: 'api_key', key, source: 'site' };
     });
   } else if (action === 'remove') {
     // AuthStorage.delete removes any kind; do its locked write with the same check.

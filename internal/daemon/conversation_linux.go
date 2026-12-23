@@ -84,7 +84,7 @@ type ConversationController struct {
 	fixtureMultiplayer func(string) (string, string)
 	iconSuggester      iconSuggester                           // unit fixture only
 	site               func() (siteFacts, error)               // unit fixture only; nil reads the published site file
-	fileOfferRules     func() (siterules.Snapshot, error)      // unit fixture only
+	siteRules          siteRulesReader                         // fixture only; nil reads the installed rules
 	fileOfferQuota     func() (storagequota.Quota, error)      // unit fixture only
 	fileOfferCapacity  func() (storagequota.Filesystem, error) // unit fixture only
 	journal            *eventJournal
@@ -164,7 +164,8 @@ type ConversationController struct {
 	// browser host only. Protected by mu.
 	fixtureLimits func() ([]byte, error)
 	// The synthetic model lookup defaults to accepting arbitrary fixture IDs.
-	fixtureCatalogModel func(provider, id, thinking string) (string, bool, error)
+	fixtureCatalogModel  func(provider, id, thinking string) (string, bool, error)
+	fixtureAIAlternative func(siterules.AI) string
 	// fixtureSnapshotGate, in the synthetic browser host only, runs inside
 	// a snapshot read after it has begun observing and before it takes its
 	// journal cursor: a test lands a write inside that window with it.
@@ -878,6 +879,10 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
+		if refusal := c.aiRefusal(ctx, scheduled.Provider, scheduled.Model, handoffID == ""); refusal != nil {
+			writeAIRuleRefusal(w, refusal)
+			return
+		}
 		if scheduled.Source == "workspace_default" {
 			source = "workspace"
 		}
@@ -889,9 +894,24 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 		} else if body.Model != "" {
 			requested = &piStartupChoice{Provider: body.Provider, Model: body.Model, Thinking: body.Thinking}
 		}
+		if requested != nil && goalModel == "" {
+			if refusal := c.aiRefusal(ctx, requested.Provider, requested.Model, false); refusal != nil {
+				writeAIRuleRefusal(w, refusal)
+				return
+			}
+		}
 		choice, missedGoal, code := resolveConversationModel(ctx, requested, func() (*piStartupChoice, error) {
 			return c.workspaceModel(body.WorkspaceID)
 		}, c.conversationModelAvailable)
+		if code == "workspace_model_unavailable" {
+			// A rule pauses the workspace's own choice; it is not broken.
+			if saved, err := c.workspaceModel(body.WorkspaceID); err == nil && saved != nil {
+				if refusal := c.aiRefusal(ctx, saved.Provider, saved.Model, false); refusal != nil {
+					writeAIRuleRefusal(w, refusal)
+					return
+				}
+			}
+		}
 		if code != "" {
 			status := 400
 			if code == "native_source_unavailable" {
@@ -901,6 +921,17 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 			return
 		}
 		goalModelUnavailable = missedGoal
+		if choice == nil {
+			var refusal *aiRuleRefusal
+			var err error
+			if choice, refusal, err = c.defaultStandIn(ctx); err != nil {
+				snapshotError(w, 503, "native_source_unavailable")
+				return
+			} else if refusal != nil {
+				writeAIRuleRefusal(w, refusal)
+				return
+			}
+		}
 		body.Model = ""
 		if choice != nil {
 			body.Provider, body.Model, body.Thinking, source = choice.Provider, choice.Model, choice.Thinking, choice.Source
@@ -1227,7 +1258,13 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		// answering a repeat as the message it already is.
 		excerpt, _ = c.replyBody(id, body.ReplyTo.EntryKey, body.ReplyTo.Path)
 	}
-	if body.FirstChoice != nil {
+	// Read before the lock, answered after a repeat: a message that was already
+	// taken stays what it was, whatever the rules say now.
+	var paused *aiRuleRefusal
+	if model == "" {
+		paused = c.turnRefusal(r.Context(), id, body.FirstChoice)
+	}
+	if body.FirstChoice != nil && paused == nil {
 		if kind != "send" || !c.validFirstChoice(r.Context(), body.FirstChoice) {
 			snapshotError(w, 400, "invalid_request")
 			return
@@ -1324,6 +1361,11 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		c.mu.Unlock()
 		diagnostic.New(os.Stderr, "daemon").Info("conversation_message_repeated", "agent_id", "pi:"+id, "kind", kind, "command_id", body.CommandID, "receipt", receipt, "request_id", diagnostic.RequestID(r.Context()))
 		historyJSON(w, map[string]any{"schema_version": 1, "command_id": body.CommandID, "state": state})
+		return
+	}
+	if paused != nil {
+		c.mu.Unlock()
+		writeAIRuleRefusal(w, paused)
 		return
 	}
 	reply := body.ReplyTo != nil

@@ -39,6 +39,8 @@ type PiDevice struct {
 	// FixtureHome permits the same-UID browser host's per-identity synthetic root.
 	// Production constructors never set this; the process HOME must match there.
 	FixtureHome bool
+	// SiteRules reads the applied site rules; nil reads the installed ones.
+	SiteRules siteRulesReader
 	// Test seams count startup checks without invoking a host installation.
 	selectorCheck func() error
 	runtimeCheck  func() error

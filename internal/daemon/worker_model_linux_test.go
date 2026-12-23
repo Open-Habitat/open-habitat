@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
 )
@@ -49,12 +50,13 @@ func TestWorkerModelResolver(t *testing.T) {
 	cfg, runtime, root := workerTestRuntime(t)
 	t.Chdir(root)
 	req := workerModelRequest{SchemaVersion: 1, Harness: "pi", Profile: "default", Executable: "pi", Args: []string{}, LaunchDir: root, Interaction: "autonomous"}
+	rules := noSiteRules
 	resolve := func(args ...string) workerModelReply {
 		t.Helper()
 		req.Args = append([]string{}, args...)
 		var out bytes.Buffer
 		b, _ := json.Marshal(req)
-		if err := resolveWorkerModelWire(context.Background(), cfg, bytes.NewReader(b), &out, func() (*core.PiRuntimeConfig, error) { return runtime, nil }); err != nil {
+		if err := resolveWorkerModelWire(context.Background(), cfg, bytes.NewReader(b), &out, func() (*core.PiRuntimeConfig, error) { return runtime, nil }, rules); err != nil {
 			t.Fatal(err)
 		}
 		var reply workerModelReply
@@ -144,8 +146,9 @@ func TestClaudeWorkerChecksNativeGatewayWithoutRewritingSelection(t *testing.T) 
 	req := workerModelRequest{Harness: "claude", Executable: "claude", Args: []string{"--model", "sonnet", "--permission-mode", "plan"}}
 	managed := t.TempDir()
 	warnings := 0
+	limits := siterules.Unlimited()
 	resolve := func() workerModelReply {
-		return resolveClaudeWorkerModel(home, cwd, managed, req, unresolved, func() { warnings++ })
+		return resolveClaudeWorkerModel(home, cwd, managed, req, unresolved, func() { warnings++ }, limits)
 	}
 	if got := resolve(); got.Model != "anthropic/sonnet" || !slices.Equal(got.Args, req.Args) {
 		t.Fatalf("native Claude should keep its alias and profile argv: %+v", got)
@@ -173,7 +176,7 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 		cfg := transport.Config{Home: os.Getenv("HOME"), UID: os.Geteuid(), Provider: "local", Subject: "synthetic"}
 		err := resolveWorkerModelWire(context.Background(), cfg, os.Stdin, os.Stdout, func() (*core.PiRuntimeConfig, error) {
 			return &core.PiRuntimeConfig{Node: os.Getenv("OH_WORKER_TEST_NODE"), Entry: os.Getenv("OH_WORKER_TEST_ENTRY"), Manifest: os.Getenv("OH_WORKER_TEST_MANIFEST")}, nil
-		})
+		}, noSiteRules)
 		if err != nil {
 			os.Exit(1)
 		}

@@ -10,7 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 // The site onboarding configuration (ADR 0030) is gateway administration
@@ -277,7 +277,7 @@ func (a *Auth) onboardingWithKey() (onboardingConfig, *siteKeyView, bool) {
 
 // checkOnboarding validates a replacement against the current version without
 // writing: the shared dry-run and the first half of every write.
-func (a *Auth) checkOnboardingLocked(caller string, expected int, d onboardingDocument) (onboardingConfig, error) {
+func (a *Auth) checkOnboardingLocked(caller string, expected int, d onboardingDocument, limits siterules.AI) (onboardingConfig, error) {
 	if !a.administrationHealthy() {
 		return onboardingConfig{}, ErrAdministrationState
 	}
@@ -295,6 +295,13 @@ func (a *Auth) checkOnboardingLocked(caller string, expected int, d onboardingDo
 	}
 	if !a.settings.aiSettings().allowsOffer(n.AIAccount.Offer) {
 		return onboardingConfig{}, onboardingInvalid("onboarding_world_conflict")
+	}
+	// An unchanged suggestion that site.json excludes does not block the rest
+	// of the document; it is suspended, and only a new one is refused.
+	if offer := n.AIAccount.Offer; offer != "all" && offer != "site_key" && offer != current.AIAccount.Offer {
+		if err := checkAIChoice(limits, offer, true); err != nil {
+			return onboardingConfig{}, err
+		}
 	}
 	// offer is site_key exactly while a site key is stored (site_key.go): a
 	// replacement keeps it, and only ai-key set and delete change it.
@@ -315,9 +322,12 @@ func (a *Auth) updateOnboardingFor(caller string, expected int, d onboardingDocu
 }
 
 func (a *Auth) updateOnboardingWithKey(caller string, expected int, d onboardingDocument) (onboardingConfig, *siteKeyView, error) {
+	a.aiRulesMu.Lock()
+	defer a.aiRulesMu.Unlock()
+	limits := a.aiLimits()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	next, e := a.checkOnboardingLocked(caller, expected, d)
+	next, e := a.checkOnboardingLocked(caller, expected, d, limits)
 	if e != nil {
 		return onboardingConfig{}, nil, e
 	}
@@ -330,9 +340,10 @@ func (a *Auth) updateOnboardingWithKey(caller string, expected int, d onboarding
 }
 
 func (a *Auth) checkOnboarding(expected int, d onboardingDocument) (onboardingConfig, error) {
+	limits := a.aiLimits()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.checkOnboardingLocked("", expected, d)
+	return a.checkOnboardingLocked("", expected, d, limits)
 }
 
 // decodeOnboardingDocument reads one strict JSON object. version is the
@@ -381,12 +392,14 @@ type onboardingReply struct {
 	// SiteKey is the stored site AI key as it is ever read back.
 	SiteKey    *siteKeyView   `json:"site_key,omitempty"`
 	AISettings *serverAIReply `json:"ai_settings,omitempty"`
+	// RuleConflict is what a site rule has suspended here (aiConflictLocked).
+	RuleConflict string `json:"rule_conflict,omitempty"`
 }
 
-func replyOnboarding(w http.ResponseWriter, c onboardingConfig, k *siteKeyView, ai *serverAIReply) {
+func (a *Auth) replyOnboarding(w http.ResponseWriter, c onboardingConfig, k *siteKeyView, ai *serverAIReply) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(onboardingReply{1, c, k, ai})
+	json.NewEncoder(w).Encode(onboardingReply{1, c, k, ai, a.aiConflict()})
 }
 
 // siteOnboarding is the person-side read: the steps and the offer, never the
@@ -414,12 +427,12 @@ type siteOnboarding struct {
 // steps, and the names the site fetches for this person, only their own
 // readable ones from the sign-in that created their account
 // (onboarding_plan.go).
-func personOnboarding(c onboardingConfig, r *onboardingReceipt) siteOnboarding {
+func personOnboarding(c onboardingConfig, r *onboardingReceipt, limits siterules.AI) siteOnboarding {
 	v := siteOnboarding{SchemaVersion: 1, Integrations: c.Integrations, AIAccount: c.AIAccount, Instructions: c.Instructions}
 	// The site key is seeded at the sign-in that created the account, and
 	// native Pi status decides whether the step shows at all. When it does
 	// the seed did not give a usable key, so every option is offered.
-	if v.AIAccount.Offer == "site_key" {
+	if v.AIAccount.Offer == "site_key" || !offerWithin(limits, v.AIAccount.Offer) {
 		v.AIAccount.Offer = "all"
 	}
 	// Usable Pi credentials then come from that seed, not from the person
@@ -442,6 +455,8 @@ func onboardingStatus(e error) (int, string) {
 		return 403, "admin_required"
 	case errors.As(e, &oe) && oe == errOnboardingConflict:
 		return 409, oe.Reason
+	case errors.Is(e, errSiteRulesUnavailable):
+		return 503, errSiteRulesUnavailable.Reason
 	case errors.As(e, &oe):
 		return 400, oe.Reason
 	}
@@ -477,11 +492,12 @@ func (a *Auth) siteOnboardingHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
-	v := personOnboarding(c, receipt)
+	limits := a.aiLimits()
+	v := personOnboarding(c, receipt, limits)
 	if receipt != nil && receipt.SiteTextOnRoute {
 		v.SiteText = a.pendingSiteText(s)
 	}
-	v.AISettings = &serverAIReply{1, ai, providerregistry.Routes()}
+	v.AISettings = &serverAIReply{1, ai, limits.Routes()}
 	v.SiteKeyCopy = a.keys.CopyView(s.identity.Subject)
 	json.NewEncoder(w).Encode(v)
 }
@@ -519,7 +535,7 @@ func (a *Auth) serverOnboardingHTTP(w http.ResponseWriter, r *http.Request) {
 			safe(w, 503, "administration_unavailable")
 			return
 		}
-		replyOnboarding(w, c, k, &serverAIReply{1, ai, providerregistry.Routes()})
+		a.replyOnboarding(w, c, k, &serverAIReply{1, ai, a.aiLimits().Routes()})
 		return
 	}
 	if reason := a.authorizeWrite(r, s); reason != "" {
@@ -545,7 +561,7 @@ func (a *Auth) serverOnboardingHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, status, code)
 		return
 	}
-	replyOnboarding(w, next, k, nil)
+	a.replyOnboarding(w, next, k, nil)
 }
 
 // onboardingControl serves root's admin onboarding commands. onboarding_check

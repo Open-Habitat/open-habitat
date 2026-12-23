@@ -68,6 +68,8 @@ type Bounds struct {
 	Min     *int              `json:"min,omitempty"`
 	Max     *int              `json:"max,omitempty"`
 	Choices []json.RawMessage `json:"choices,omitempty"`
+	// Routes are the members a set may name; "all" is the unlimited value.
+	Routes []RouteChoice `json:"routes,omitempty"`
 }
 
 const MaxScheduleLimit = 100
@@ -81,6 +83,10 @@ func Allowed(id ID) Bounds {
 			high = MaxPublicLinkDays
 		}
 		return Bounds{Min: &low, Max: &high}
+	case AIProviders:
+		return Bounds{Routes: aiRouteChoices()}
+	case AIOwnKeys:
+		return Bounds{Choices: []json.RawMessage{json.RawMessage(`true`), json.RawMessage(`false`)}}
 	case EditorExtensions:
 		return Bounds{Choices: []json.RawMessage{json.RawMessage(`"gallery"`), json.RawMessage(`"builtin"`)}}
 	case FileOfferMaxBytes:
@@ -134,7 +140,12 @@ func (s AdminState) Preview(e Edit) (json.RawMessage, bool, error) {
 	if f.Source == Declared {
 		return nil, false, ErrDeclared
 	}
-	if e.ID == EditorExtensions {
+	switch e.ID {
+	case AIProviders:
+		return v, narrowerAIProviders(f.Value, v), nil
+	case AIOwnKeys:
+		return v, string(f.Value) == "true" && string(v) == "false", nil
+	case EditorExtensions:
 		return v, string(f.Value) == `"gallery"` && string(v) == `"builtin"`, nil
 	}
 	var before, after int64

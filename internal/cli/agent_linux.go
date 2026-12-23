@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/daemon"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/slackread"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 	"golang.org/x/sys/unix"
@@ -242,7 +243,8 @@ func agentJSONReply(method, path string, status int, retryAfter string, body []b
 			return nil, &cliError{code: "slack_rate_limited", message: "Slack limited reads; wait and tell the person, do not poll", details: details, exit: 1}
 		}
 		route, _, _ := strings.Cut(path, "?")
-		if scheduleAgentPath(route) && wire.Error.Code == daemon.ScheduleModelInteractiveOnly && wire.Error.Message != "" ||
+		if wire.Error.Code == siterules.CapabilityOff && wire.Error.Message != "" ||
+			scheduleAgentPath(route) && wire.Error.Code == daemon.ScheduleModelInteractiveOnly && wire.Error.Message != "" ||
 			method == "POST" && route == daemon.AgentFileOffersPath && wire.Error.Message != "" && fileOfferRefusal(wire.Error.Code) {
 			return nil, &cliError{code: wire.Error.Code, message: wire.Error.Message, details: wire.Error.Details, exit: 1}
 		}

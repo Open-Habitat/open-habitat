@@ -334,9 +334,9 @@ func (p offerPlan) limitDetails(limit int64, storage *fileOfferStorage) fileOffe
 }
 
 func (c *ConversationController) fileOfferLimit() (int64, error) {
-	read := installed.Read
-	if c.fileOfferRules != nil {
-		read = c.fileOfferRules
+	read := c.siteRules
+	if read == nil {
+		read = installed.Read
 	}
 	snapshot, err := read()
 	// No rules have been published on this installation. A present but

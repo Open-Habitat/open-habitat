@@ -44,12 +44,27 @@ func (a *Auth) modelKeyGuard(caller string) sitekeys.Guard {
 	}
 }
 
+// modelGiveGuard also needs the key's route to be allowed: a copy given while a
+// rule excludes it could not be used. Checking and removing stay possible.
+func (a *Auth) modelGiveGuard(caller string) sitekeys.Guard {
+	guard, limits := a.modelKeyGuard(caller), a.aiLimits()
+	return func() error {
+		if err := guard(); err != nil {
+			return err
+		}
+		if key := a.keys.ModelViewLocked(); key != nil {
+			return checkAIChoice(limits, key.Provider, false)
+		}
+		return nil
+	}
+}
+
 func (a *Auth) checkSiteKeyFor(ctx context.Context, caller, subject string) (string, error) {
 	return a.keys.CheckModelFor(ctx, caller, subject, a.modelKeyGuard(caller), a.keyRoute)
 }
 
 func (a *Auth) giveSiteKeyTo(ctx context.Context, caller, subject string, expect *siteKeyView) (string, error) {
-	return a.keys.GiveModelTo(ctx, caller, subject, a.modelKeyGuard(caller), a.keyRoute, expect)
+	return a.keys.GiveModelTo(ctx, caller, subject, a.modelGiveGuard(caller), a.keyRoute, expect)
 }
 
 func (a *Auth) setSiteKeyAndReplace(ctx context.Context, caller, provider, key string) (onboardingConfig, *siteKeyView, []sitekeys.Rotation, error) {
@@ -58,7 +73,7 @@ func (a *Auth) setSiteKeyAndReplace(ctx context.Context, caller, provider, key s
 	}
 	var next onboardingConfig
 	var k *siteKeyView
-	rotation, err := a.keys.RotateModel(ctx, caller, a.modelKeyGuard(caller), a.keyRoute, func() (err error) {
+	rotation, err := a.keys.RotateModel(ctx, caller, a.modelGiveGuard(caller), a.keyRoute, func() (err error) {
 		next, k, err = a.setSiteKey(caller, provider, key, false)
 		return err
 	})

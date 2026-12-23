@@ -113,6 +113,10 @@
         "unavailable"
       ]
     },
+    "paused_default": {
+      "description": "The person's saved default (provider/model) while a site rule pauses its route. It is not changed; default_provider and default_model then name a stand-in for new conversations, or are null when nothing else is available.",
+      "type": "string", "minLength": 3, "maxLength": 321
+    },
     "background_models": {
       "description": "The model background work (the conversation recap) uses automatically for a conversation of each provider, by the shared background-model policy. A provider with no usable model is absent.",
       "type": "object",
@@ -149,7 +153,11 @@
         "interactive_only": {"type": "boolean"},
         "existing_only": {"description": "A supported connection that is not offered for new onboarding.", "type": "boolean"},
         "exclusive_group": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}(?![\\s\\S])"},
-        "exclusive_reason": {"type": "string", "minLength": 1, "maxLength": 240}
+        "exclusive_reason": {"type": "string", "minLength": 1, "maxLength": 240},
+        "rule_off": {
+          "description": "A site rule pauses this route now. provider: the site does not allow the route. own_key: the route is allowed, a personal API key on it is not; a copy of the site's key still works. unavailable: the site's rules cannot be read. Its credential is kept, its models are left out of the catalog and new work on it is refused with 409 capability_off, whose details are {provider, model, reason, alternative}.",
+          "enum": ["provider", "own_key", "unavailable"]
+        }
       },
       "dependentRequired": {"exclusive_group": ["exclusive_reason"], "exclusive_reason": ["exclusive_group"]},
       "if": {"properties": {"payment": {"const": "subscription"}}},

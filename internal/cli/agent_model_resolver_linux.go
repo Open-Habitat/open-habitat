@@ -9,6 +9,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/daemon"
@@ -29,6 +30,21 @@ func agentModelResolver(in io.Reader, out, stderr io.Writer) int {
 	}
 	if err := daemon.ResolveWorkerModel(context.Background(), *cfg.Handoff, in, out); err != nil {
 		return emitError(system("model_resolver_io_failed", "could not complete the Taskfleet model check; retry after verifying the native runtime and settings are readable"), options{json: true}, stderr)
+	}
+	return 0
+}
+
+// PiTurnRule is the managed Pi extension's private stdout protocol.
+func PiTurnRule(provider, model string, out io.Writer) int {
+	uid := os.Geteuid()
+	u, err := user.LookupId(strconv.Itoa(uid))
+	if uid == 0 || os.Getuid() != uid || err != nil || !filepath.IsAbs(u.HomeDir) || u.HomeDir == "/" || os.Setenv("HOME", u.HomeDir) != nil {
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 18*time.Second)
+	defer cancel()
+	if daemon.PiTurnRule(ctx, u.HomeDir, provider, model, out) != nil {
+		return 1
 	}
 	return 0
 }

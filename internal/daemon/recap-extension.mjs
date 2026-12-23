@@ -138,7 +138,10 @@ export default function (pi) {
       try {
         const deadline = Date.now() + BUDGET_MS;
         const settings = recapSettings();
-        const automatic = args?.trim() === 'automatic';
+        // The daemon names the routes a site rule pauses at each request.
+        const words = args?.trim().split(' ') ?? [];
+        const automatic = words.includes('automatic');
+        const without = new Set(words.find(w => w.startsWith('without='))?.slice(8).split(','));
         if (automatic && !settings.automatic) return report(ctx, 'fenced');
         const branch = ctx.sessionManager.getBranch();
         // A manual recap reads what people said in silence too; neither
@@ -166,9 +169,13 @@ export default function (pi) {
         const conversation = backgroundRefusal(recorded) ? recorded : ctx.model ?? recorded;
         const refusal = backgroundRefusal(settings.model ?? conversation);
         if (refusal) return report(ctx, refusal.code, refusal.model);
+        // Neither a paused recap model nor a paused chat's own model moves
+        // the recap to another account.
+        const paused = [settings.model, conversation].find(m => m && without.has(m.provider));
+        if (paused && (!settings.model || paused === settings.model)) return report(ctx, 'capability_off', name(paused));
         const prompt = promptFor(before, settings);
         if (!prompt) return report(ctx, 'no_message');
-        const models = candidates(ctx, conversation, settings.model);
+        const models = candidates(ctx, conversation, settings.model).filter(m => !without.has(m.provider));
         if (!models.length) return report(ctx, 'no_model');
         let result, model;
         for (const [index, candidate] of models.entries()) {

@@ -17,6 +17,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
@@ -68,10 +69,10 @@ var workerCheckUnavailable = workerModelReply{unavailable: true}
 // ResolveWorkerModel is Taskfleet's same-UID stdin protocol, not an agent HTTP
 // endpoint. The caller cannot select a different home, registry or native runtime.
 func ResolveWorkerModel(ctx context.Context, cfg transport.Config, in io.Reader, out io.Writer) error {
-	return resolveWorkerModelWire(ctx, cfg, in, out, core.LoadSharedPiRuntime)
+	return resolveWorkerModelWire(ctx, cfg, in, out, core.LoadSharedPiRuntime, nil)
 }
 
-func resolveWorkerModelWire(ctx context.Context, cfg transport.Config, in io.Reader, out io.Writer, runtime func() (*core.PiRuntimeConfig, error)) error {
+func resolveWorkerModelWire(ctx context.Context, cfg transport.Config, in io.Reader, out io.Writer, runtime func() (*core.PiRuntimeConfig, error), rules siteRulesReader) error {
 	b, err := io.ReadAll(io.LimitReader(in, workerModelWireLimit+1))
 	if err != nil {
 		return err
@@ -87,7 +88,7 @@ func resolveWorkerModelWire(ctx context.Context, cfg transport.Config, in io.Rea
 	// Leave Taskfleet time to receive our structured refusal before its 10s cap.
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	reply := checkWorkerModel(ctx, cfg, req, runtime)
+	reply := checkWorkerModel(ctx, cfg, req, runtime, rules)
 	if reply.unavailable || ctx.Err() != nil && reply.Detail == nil {
 		// Taskfleet distinguishes a policy decision from a check that did not
 		// complete; only the latter releases a create's idempotency key.
@@ -96,8 +97,9 @@ func resolveWorkerModelWire(ctx context.Context, cfg transport.Config, in io.Rea
 	return json.NewEncoder(out).Encode(reply)
 }
 
-func checkWorkerModel(ctx context.Context, cfg transport.Config, req workerModelRequest, loadRuntime func() (*core.PiRuntimeConfig, error)) workerModelReply {
+func checkWorkerModel(ctx context.Context, cfg transport.Config, req workerModelRequest, loadRuntime func() (*core.PiRuntimeConfig, error), rules siteRulesReader) workerModelReply {
 	home := cfg.Home
+	limits := rules.limits()
 	unresolved := workerModelReply{Code: "worker_model_required", Message: "Cannot verify the worker's model; choose an available, concrete provider/model in a Pi profile."}
 	if p, err := readPreferences(home); err == nil && p.Language == "fi" {
 		unresolved.Message = "Työagentin mallia ei voitu varmistaa; valitse Pi-profiilissa käytettävissä oleva tarjoaja ja malli."
@@ -114,7 +116,7 @@ func checkWorkerModel(ctx context.Context, cfg transport.Config, req workerModel
 		return unresolved
 	}
 	if req.Harness == "claude" {
-		return resolveClaudeWorkerModel(home, cwd, "/etc/claude-code", req, unresolved, warnUnknownClaudeWorkerGateway)
+		return resolveClaudeWorkerModel(home, cwd, "/etc/claude-code", req, unresolved, warnUnknownClaudeWorkerGateway, limits)
 	}
 	if req.Harness != "pi" || filepath.Base(req.Executable) != "pi" || os.Getenv("PI_CODING_AGENT_DIR") != "" {
 		return unresolved
@@ -190,10 +192,14 @@ func checkWorkerModel(ctx context.Context, cfg transport.Config, req workerModel
 	if options.thinking != "" {
 		choice.thinking = options.thinking
 	}
-	device := &PiDevice{Home: home, Node: runtime.Node, Entry: runtime.Entry, Manifest: runtime.Manifest, TrustedRuntime: true}
+	device := &PiDevice{Home: home, Node: runtime.Node, Entry: runtime.Entry, Manifest: runtime.Manifest, TrustedRuntime: true, SiteRules: rules}
 	// Report the policy restriction even if the pair subsequently lost its key.
 	if scheduleModel.MatchString(choice.pair()) {
-		if r := workerRouteRefusal(home, choice.Provider, choice.Model, source); r.Code != "" {
+		r := workerRouteRefusal(home, choice.Provider, choice.Model, source)
+		if r.Code == "" && limits.Limited() {
+			r = workerRuleRefusal(home, choice.Provider, choice.Model, source, aiRouteOff(limits, home, choice.Provider))
+		}
+		if r.Code != "" {
 			r.Detail.Alternatives = workerModelAlternatives(ctx, device, choice.thinking)
 			return r
 		}
@@ -266,6 +272,30 @@ func workerRouteRefusal(home, provider, model, source string) workerModelReply {
 	message := workerRefusalMessage(provider+"/"+model, err == nil && p.Language == "fi")
 	return workerModelReply{Code: providerregistry.ModelInteractiveOnly, Message: message,
 		Detail: &workerModelRefusalDetail{Provider: provider, Model: model, Reason: "chat_only", Source: source, Alternatives: []string{}}}
+}
+
+func workerRuleMessage(pair, reason string, finnish bool) string {
+	if reason == siterules.OwnKeyOff {
+		if finnish {
+			return pair + ": sivuston sääntö on asettanut omat API-avaimet tauolle; valitse jokin sallituista malleista."
+		}
+		return pair + ": a site rule has paused personal API keys; choose one of the allowed models."
+	}
+	if finnish {
+		return pair + ": sivuston sääntö on asettanut mallin tauolle; valitse jokin sallituista malleista."
+	}
+	return pair + ": a site rule has paused this model; choose one of the allowed models."
+}
+
+// workerRuleRefusal is a definite refusal while the rules pause the route. The
+// worker is never started on another model instead.
+func workerRuleRefusal(home, provider, model, source, reason string) workerModelReply {
+	if reason == "" {
+		return workerModelReply{}
+	}
+	p, err := readPreferences(home)
+	return workerModelReply{Code: siterules.CapabilityOff, Message: workerRuleMessage(provider+"/"+model, reason, err == nil && p.Language == "fi"),
+		Detail: &workerModelRefusalDetail{Provider: provider, Model: model, Reason: reason, Source: source, Alternatives: []string{}}}
 }
 
 func workerExplicitChoice(provider, model string) scheduleModelChoice {

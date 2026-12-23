@@ -175,12 +175,36 @@ func (a *Auth) adminSiteRulesHTTP(w http.ResponseWriter, r *http.Request) {
 			siteRuleError(w, err)
 			return
 		}
+		if edit.ID == siterules.AIProviders || edit.ID == siterules.AIOwnKeys {
+			if conflict, err := a.aiEditConflict(state, edit); err != nil {
+				siteRuleError(w, err)
+				return
+			} else if conflict != "" {
+				safe(w, 409, aiConflictCodes[conflict])
+				return
+			}
+		}
 		writeJSON(w, map[string]any{"schema_version": 1, "revision": strconv.FormatUint(state.Revision, 10), "id": edit.ID, "value": value, "narrowing": narrowing, "affected": nil})
 		return
 	}
 	// Do not hold the gateway state lock during a call that takes the host
 	// operation lock. The broker decides conflicts at the publication boundary.
+	// aiRulesMu may be held over it: it only orders the site's own AI choices.
+	if edit.ID == siterules.AIProviders || edit.ID == siterules.AIOwnKeys {
+		a.aiRulesMu.Lock()
+		defer a.aiRulesMu.Unlock()
+		if conflict, err := a.checkAIRuleEdit(r.Context(), p, edit); err != nil {
+			siteRuleError(w, err)
+			return
+		} else if conflict != "" {
+			safe(w, 409, aiConflictCodes[conflict])
+			return
+		}
+	}
 	state, err := p.EditSiteRule(r.Context(), edit, s.identity.Subject)
+	if err == nil && edit.ID == siterules.AIOwnKeys && string(edit.Value) == "false" {
+		go a.markSiteCopies(context.WithoutCancel(r.Context()))
+	}
 	if ar := requestAudit(r.Context()); ar != nil && err == nil {
 		// Publication succeeded even if the session cannot receive the
 		// administrator-only list that follows it.

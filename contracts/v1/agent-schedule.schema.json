@@ -92,7 +92,7 @@
       }
     },
     "modelRefusal": {
-      "description": "An interactive-only route was refused before launch. The HTTP error carries the same code and message, with choice in error.details.",
+      "description": "An interactive-only route was refused before launch. A route that a site rule pauses is refused with HTTP 409 capability_off in the same way, but is never stored here. The HTTP error carries the same code and message, with choice in error.details.",
       "type": "object", "additionalProperties": false,
       "required": ["code", "message", "choice"],
       "properties": {
@@ -102,7 +102,7 @@
       }
     },
     "run": {
-      "description": "One run. n is the run's number; a skipped run has none, no conversation, a reason (missed: Habitat could not start it on time, previous_running: the previous run still went) and catch_up_run naming the late run made instead. state running while its conversation's turn goes on, asks while it waits on the person's answer, failed (reason start_failed, turn_error, interrupted, workspace_missing, model_unavailable, capacity, start_unavailable) or done when the model's answer ends the turn. late_seconds when it started more than two minutes after due_at. trigger person for the person's Aja nyt, agent for schedule-run create.",
+      "description": "One run. n is the run's number; a skipped run has none, no conversation, a reason (missed: Habitat could not start it on time, previous_running: the previous run still went, capability_off: a site rule pauses the model; the schedule stays active) and catch_up_run naming the late run made instead. state running while its conversation's turn goes on, asks while it waits on the person's answer, failed (reason start_failed, turn_error, interrupted, workspace_missing, model_unavailable, capacity, start_unavailable) or done when the model's answer ends the turn. late_seconds when it started more than two minutes after due_at. trigger person for the person's Aja nyt, agent for schedule-run create.",
       "type": "object",
       "additionalProperties": false,
       "required": ["due_at", "state"],
@@ -112,7 +112,7 @@
         "started_at": { "$ref": "common.schema.json#/$defs/timestamp" },
         "ended_at": { "$ref": "common.schema.json#/$defs/timestamp" },
         "state": { "enum": ["running", "done", "asks", "failed", "skipped"] },
-        "reason": { "enum": ["missed", "previous_running", "start_failed", "turn_error", "interrupted", "workspace_missing", "model_unavailable", "schedule_model_required", "model_interactive_only", "capacity", "start_unavailable"] },
+        "reason": { "enum": ["missed", "previous_running", "start_failed", "turn_error", "interrupted", "workspace_missing", "model_unavailable", "schedule_model_required", "model_interactive_only", "capacity", "start_unavailable", "capability_off"] },
         "refusal": { "$ref": "#/$defs/modelRefusal" },
         "failure_evidence": { "$ref": "#/$defs/failureEvidence" },
         "agent_id": { "$ref": "common.schema.json#/$defs/agentId" },

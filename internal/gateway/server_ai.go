@@ -137,5 +137,5 @@ func (a *Auth) serverAIHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(serverAIReply{1, ai, providerregistry.Routes()})
+	json.NewEncoder(w).Encode(serverAIReply{1, ai, a.aiLimits().Routes()})
 }

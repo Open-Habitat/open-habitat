@@ -61,7 +61,7 @@ func (a *Manager) askDaemon(ctx context.Context, target Person, req siteKeyDaemo
 	if dec.Decode(&reply) != nil || dec.Decode(new(any)) != io.EOF || reply.SchemaVersion != 1 {
 		return "", errors.New("site key reply invalid")
 	}
-	if req.Action == "check" && reply.Outcome == "" && slices.Contains(siteKeyChecks[:4], reply.State) {
+	if (req.Action == "check" || req.Action == "mark") && reply.Outcome == "" && slices.Contains(siteKeyChecks[:4], reply.State) {
 		return reply.State, nil
 	}
 	if req.Action == "seed" && reply.State == "" && slices.Contains(siteKeyGiven, reply.Outcome) {
@@ -255,4 +255,45 @@ func (a *Manager) RotateModel(ctx context.Context, caller string, guard Guard, r
 	ctx = context.WithoutCancel(ctx)
 	a.ApplyIron(ctx, "site_ai_key_set")
 	return a.replaceCopies(ctx, caller, guard, route), nil
+}
+
+// MarkModelCopies asks the daemon of each person with a recorded copy to mark
+// it as the site's. No key is sent: the daemon compares fingerprints, as in a
+// check, and changes nothing but the mark.
+func (a *Manager) MarkModelCopies(ctx context.Context, guard Guard, route Route) (marked, missed int) {
+	k, m, err := a.storedSiteKey(guard)
+	if err != nil {
+		return 0, 0
+	}
+	holders := a.CopyHolders()
+	results := make([]bool, len(holders))
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, 4)
+	for i, subject := range holders {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			target, _, err := route(ctx, subject)
+			if err != nil {
+				return
+			}
+			_, m, err := a.keyForPerson(ctx, subject, k, m, false)
+			if err != nil {
+				return
+			}
+			_, err = a.askDaemon(ctx, target, siteKeyDaemonRequest{SchemaVersion: 1, Action: "mark", Provider: k.Provider, Salt: m.Salt, Current: m.Current, Earlier: m.Earlier})
+			results[i] = err == nil
+		}()
+	}
+	wg.Wait()
+	for _, ok := range results {
+		if ok {
+			marked++
+		} else {
+			missed++
+		}
+	}
+	return marked, missed
 }

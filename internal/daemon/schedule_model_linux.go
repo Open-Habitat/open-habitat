@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/core"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
@@ -31,7 +32,7 @@ type scheduleModelRefusal struct {
 }
 
 func (r scheduleModelRefusal) valid() bool {
-	return r.Code == ScheduleModelInteractiveOnly && len(r.Message) > 0 && len(r.Message) <= 500 && scheduleModel.MatchString(r.Choice.pair()) &&
+	return (r.Code == ScheduleModelInteractiveOnly || r.Code == siterules.CapabilityOff) && len(r.Message) > 0 && len(r.Message) <= 500 && scheduleModel.MatchString(r.Choice.pair()) &&
 		(r.Choice.Source == "explicit" || r.Choice.Source == "workspace_default" || r.Choice.Source == "pi_native")
 }
 
@@ -93,6 +94,8 @@ func (c *ConversationController) resolveScheduleModel(ctx context.Context, works
 }
 
 func nativeBackgroundModel(ctx context.Context, home string, runtime *core.PiRuntimeConfig, dir *os.File, approval string) (scheduleModelChoice, string) {
+	// The rule check names the native default even when a rule pauses it: a
+	// schedule never moves to another model by itself.
 	device := &PiDevice{Home: home, Node: runtime.Node, Entry: runtime.Entry, Manifest: runtime.Manifest, TrustedRuntime: true}
 	// Pi derives its project directory from real cwd, not from an unverified
 	// second traversal of the directory name supplied by the caller.
@@ -113,6 +116,9 @@ func (c *ConversationController) checkScheduleModel(ctx context.Context, workspa
 	}
 	if !scheduleModel.MatchString(choice.pair()) || !piConversationProvider(choice.Provider) {
 		return scheduleModelChoice{}, "model_unavailable", nil
+	}
+	if off := c.aiRefusal(ctx, choice.Provider, choice.Model, true); off != nil {
+		return choice, siterules.CapabilityOff, &scheduleModelRefusal{Code: siterules.CapabilityOff, Message: off.Message, Choice: choice}
 	}
 	available, err := c.conversationModelAvailable(ctx, choice.Provider, choice.Model, choice.thinking)
 	if err != nil {
@@ -135,7 +141,7 @@ func scheduleModelStatus(code string) int {
 		return http.StatusServiceUnavailable
 	case "workspace_missing", "schedule_not_found":
 		return http.StatusNotFound
-	case ScheduleModelInteractiveOnly:
+	case ScheduleModelInteractiveOnly, siterules.CapabilityOff:
 		return http.StatusConflict
 	default:
 		return http.StatusBadRequest
@@ -144,7 +150,7 @@ func scheduleModelStatus(code string) int {
 
 func scheduleHTTPError(w http.ResponseWriter, status int, code string, reply map[string]any) {
 	refusal, _ := reply["refusal"].(*scheduleModelRefusal)
-	if code != ScheduleModelInteractiveOnly || refusal == nil {
+	if code != ScheduleModelInteractiveOnly && code != siterules.CapabilityOff || refusal == nil {
 		snapshotError(w, status, code)
 		return
 	}

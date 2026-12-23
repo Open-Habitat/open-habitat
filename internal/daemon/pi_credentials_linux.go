@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/ironproxy"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
@@ -131,6 +132,9 @@ func (p *PiDevice) ExportKeys(ctx context.Context) (map[string]string, error) {
 // already_present or failed. The helper writes the key before its settings
 // step, so failed may still have left a usable key.
 func (p *PiDevice) SeedSiteKey(ctx context.Context, provider, key string) string {
+	if p.aiLimits().Off(provider, false) != "" {
+		return "failed"
+	}
 	out, err := p.credentialsHelper(ctx, "seed", provider, key)
 	if err != nil || out.seed != "seeded" && out.seed != "already_present" {
 		return "failed"
@@ -172,11 +176,21 @@ func (in SiteKeyInput) valid(provider string, seed bool) bool {
 // absent, current or earlier (exactly a site key) or own (anything else,
 // a subscription included). It writes nothing.
 func (p *PiDevice) CheckSiteKey(ctx context.Context, provider string, in SiteKeyInput) (string, error) {
+	return p.siteKeyState(ctx, "site_check", provider, in)
+}
+
+// MarkSiteKey answers as CheckSiteKey and marks a current or earlier site copy
+// as the site's in Pi's own entry, which tells it from a personal key.
+func (p *PiDevice) MarkSiteKey(ctx context.Context, provider string, in SiteKeyInput) (string, error) {
+	return p.siteKeyState(ctx, "site_mark", provider, in)
+}
+
+func (p *PiDevice) siteKeyState(ctx context.Context, action, provider string, in SiteKeyInput) (string, error) {
 	if !in.valid(provider, false) {
 		return "", errors.New("invalid site key check")
 	}
 	b, _ := json.Marshal(in)
-	out, err := p.credentialsHelper(ctx, "site_check", provider, string(b))
+	out, err := p.credentialsHelper(ctx, action, provider, string(b))
 	if err != nil || !slices.Contains([]string{"absent", "current", "earlier", "own"}, out.site) {
 		return "", errors.New("native Pi credentials unavailable")
 	}
@@ -204,14 +218,14 @@ func (p *PiDevice) GiveSiteKey(ctx context.Context, provider string, in SiteKeyI
 func (p *PiDevice) credentialsHelper(parent context.Context, action, provider, stdin string) (helperResult, error) {
 	var result piCredentials
 	fail := errors.New("native Pi credentials unavailable")
-	if !slices.Contains([]string{"read", "save", "save_local", "save_token", "export", "export_all", "remove", "remove_local", "seed", "site_check", "site_seed"}, action) {
+	if !slices.Contains([]string{"read", "save", "save_local", "save_token", "export", "export_all", "remove", "remove_local", "seed", "site_check", "site_mark", "site_seed"}, action) {
 		return helperResult{}, fail
 	}
 	allProviders := action == "read" || action == "export_all"
 	if allProviders && provider != "" || !allProviders && !piKeyProvider(provider) {
 		return helperResult{}, fail
 	}
-	if (action == "seed" || action == "site_seed" || action == "site_check") && !providerregistry.SiteKeyRoute(provider) {
+	if (action == "seed" || action == "site_seed" || action == "site_check" || action == "site_mark") && !providerregistry.SiteKeyRoute(provider) {
 		return helperResult{}, fail
 	}
 	if action == "seed" && !providerregistry.ValidSiteKey(provider, stdin) && !proxyToken.MatchString(stdin) {
@@ -350,6 +364,9 @@ func piCredentialsHandlerAt(cfg transport.Config, trusted func(*http.Request) bo
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
+		if action == "save" && pi.refuseNewConnection(w, provider) {
+			return
+		}
 		if (action == "save" || action == "remove") && listPath == AgentCredentialsPath && modelKeyBehindIron(provider) {
 			// The CLI cannot change iron's records. Settings changes both sides.
 			snapshotError(w, 409, KeyKeptByProxyCode)
@@ -446,18 +463,26 @@ func SiteKeyHandler(cfg transport.Config, trusted func(*http.Request) bool, pi *
 		}
 		decoder := json.NewDecoder(io.LimitReader(r.Body, 4097))
 		decoder.DisallowUnknownFields()
-		if decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF || body.SchemaVersion != 1 || !piKeyProvider(body.Provider) || (body.Action != "check" && body.Action != "seed") || !body.SiteKeyInput.valid(body.Provider, body.Action == "seed") {
+		if decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF || body.SchemaVersion != 1 || !piKeyProvider(body.Provider) || (body.Action != "check" && body.Action != "mark" && body.Action != "seed") || !body.SiteKeyInput.valid(body.Provider, body.Action == "seed") {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(14 * time.Second))
-		if body.Action == "check" {
-			state, err := pi.CheckSiteKey(r.Context(), body.Provider, body.SiteKeyInput)
+		if body.Action != "seed" {
+			ask := pi.CheckSiteKey
+			if body.Action == "mark" {
+				ask = pi.MarkSiteKey
+			}
+			state, err := ask(r.Context(), body.Provider, body.SiteKeyInput)
 			if err != nil {
 				snapshotError(w, 503, "native_unavailable")
 				return
 			}
 			historyJSON(w, map[string]any{"schema_version": 1, "state": state})
+			return
+		}
+		if pi.aiLimits().Off(body.Provider, false) != "" {
+			snapshotError(w, 409, siterules.CapabilityOff)
 			return
 		}
 		outcome, err := pi.GiveSiteKey(r.Context(), body.Provider, body.SiteKeyInput)
@@ -523,6 +548,10 @@ func KeyHandler(cfg transport.Config, trusted func(*http.Request) bool, pi *PiDe
 			}
 			historyJSON(w, map[string]any{"schema_version": 1, "key": key})
 		case body.Action == "save":
+			// Moving a key Pi already holds behind iron (expect) adds nothing.
+			if body.Expect == "" && pi.refuseNewConnection(w, body.Provider) {
+				return
+			}
 			outcome, err := pi.SaveProxyToken(r.Context(), body.Provider, body.Token, body.Suffix, body.Expect)
 			if err != nil {
 				snapshotError(w, 503, "native_unavailable")

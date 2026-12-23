@@ -15,6 +15,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 // The agent's and the person's operations on schedules, firing runs and
@@ -659,7 +660,7 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 		return nil, 503, "native_source_unavailable"
 	}
 	switch problem {
-	case ScheduleModelInteractiveOnly, "schedule_model_required", "model_unavailable":
+	case ScheduleModelInteractiveOnly, siterules.CapabilityOff, "schedule_model_required", "model_unavailable":
 		return map[string]any{"refusal": plan.run.Refusal}, scheduleModelStatus(problem), problem
 	}
 	run := plan.run
@@ -690,6 +691,13 @@ func (c *ConversationController) recordRunStart(plan plannedRun, agentID, proble
 				}
 				r.Model, r.Refusal = run.Model, run.Refusal
 				saved = true
+				if problem == siterules.CapabilityOff {
+					// The schedule stays active, so the first run after the
+					// rule is lifted goes as before. The run is a skipped one:
+					// it did not fail and does not count toward a pause.
+					*r = scheduleRun{DueAt: r.DueAt, State: "skipped", Reason: problem}
+					return true, nil
+				}
 				if problem == "" {
 					r.AgentID = agentID
 				} else {
@@ -719,6 +727,8 @@ func (c *ConversationController) recordRunStart(plan plannedRun, agentID, proble
 	log := diagnostic.New(os.Stderr, "daemon")
 	if err != nil {
 		log.Warn("schedule_run", "outcome", "not_recorded", "reason", "schedules_unwritable", "schedule_id", id, "run", run.N)
+	} else if problem == siterules.CapabilityOff {
+		log.Info("schedule_run", "outcome", "skipped", "reason", problem, "schedule_id", id)
 	} else if problem != "" {
 		log.Warn("schedule_run", "outcome", "failed", "reason", problem, "schedule_id", id, "run", run.N)
 	} else {
@@ -769,6 +779,8 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run *
 			return "", "model_unavailable"
 		case status == 404:
 			return "", "workspace_missing"
+		case failure.Error.Code == siterules.CapabilityOff:
+			return "", siterules.CapabilityOff
 		case status == 429 || status == 409:
 			return "", "capacity"
 		}

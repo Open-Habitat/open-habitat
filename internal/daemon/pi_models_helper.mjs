@@ -189,7 +189,13 @@ async function main() {
       if (choice?.provider === provider) backgroundModels[provider] = choice.id;
     }
   } catch { backgroundModels = undefined; }
-  const result = { schema_version: 1, background_models: backgroundModels, default_provider: stored.getDefaultProvider() ?? null, default_model: stored.getDefaultModel() ?? null,
+  // Which model of a provider stands in when a site rule pauses the default.
+  let providerDefaults;
+  try {
+    const { defaultModelPerProvider } = await import(new URL('./core/model-resolver.js', pathToFileURL(entry)).href);
+    providerDefaults = Object.fromEntries([...new Set(models.map(m => m.provider))].flatMap(p => defaultModelPerProvider[p] ? [[p, defaultModelPerProvider[p]]] : []));
+  } catch { providerDefaults = undefined; }
+  const result = { schema_version: 1, provider_defaults: providerDefaults, background_models: backgroundModels, default_provider: stored.getDefaultProvider() ?? null, default_model: stored.getDefaultModel() ?? null,
     default_thinking: stored.getModelThinkingLevel(stored.getDefaultProvider(), stored.getDefaultModel()) ?? stored.getDefaultThinkingLevel() ?? 'off',
     catalog_status: catalogStatus, auto_compaction: autoCompaction,
     models: models.map(m => ({ provider: m.provider, id: m.id, name: m.name, thinking_levels: levels(m),

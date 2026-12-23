@@ -123,7 +123,7 @@ func SiteRulesApplied(d siterules.Declarations) bool {
 	defer unix.Close(private)
 	defer unix.Close(public)
 	state, err := s.observe(private, public)
-	if err != nil || state.current == nil || state.pending != nil || state.repair || state.preFileOffer || !s.rulesRequired(public) {
+	if err != nil || state.current == nil || state.pending != nil || state.repair || state.earlierCatalog || !s.rulesRequired(public) {
 		return false
 	}
 	p, err := state.project(d)
@@ -154,7 +154,7 @@ type rulesObservation struct {
 	current, pending *rulesRecordData
 	committed        *rulesRecordData
 	repair           bool // regenerate the exact committed public revision before editing
-	preFileOffer     bool // original catalog; publish a new revision even if all choices are unchanged
+	earlierCatalog   bool // an earlier release's catalog; publish a new revision even if all choices are unchanged
 }
 
 func (s rulesStore) observe(private, public int) (rulesObservation, error) {
@@ -176,9 +176,9 @@ func (s rulesStore) observe(private, public int) (rulesObservation, error) {
 	}
 	snap, snapErr := siterules.ParseSnapshot(data)
 	if snapErr != nil {
-		if old, err := siterules.ParsePreFileOfferSnapshot(data); err == nil {
+		if old, err := siterules.ParseEarlierSnapshot(data); err == nil {
 			snap, snapErr = old, nil
-			o.preFileOffer = true
+			o.earlierCatalog = true
 		}
 	}
 	matches := func(r *rulesRecordData) bool {
@@ -186,9 +186,9 @@ func (s rulesStore) observe(private, public int) (rulesObservation, error) {
 			return false
 		}
 		facts := r.snapshot.Entries
-		if o.preFileOffer {
+		if o.earlierCatalog {
 			facts = slices.DeleteFunc(slices.Clone(facts), func(f siterules.Fact) bool {
-				return f.ID == siterules.FileOfferMaxBytes && f.Source == siterules.Default
+				return f.Source == siterules.Default && !slices.ContainsFunc(snap.Entries, func(old siterules.Fact) bool { return old.Key == f.Key })
 			})
 		}
 		return siterules.EqualFacts(snap.Entries, facts)
@@ -205,9 +205,9 @@ func (s rulesStore) observe(private, public int) (rulesObservation, error) {
 		switch {
 		case matches(o.pending):
 			o.committed = o.pending
-			o.repair = !o.preFileOffer && mode != 0644
+			o.repair = !o.earlierCatalog && mode != 0644
 		case matches(o.current):
-			o.repair = !o.preFileOffer && mode != 0644
+			o.repair = !o.earlierCatalog && mode != 0644
 		case o.current == nil && data == nil:
 			// Publication never took effect. Preserve the previous record.
 		default:
@@ -218,7 +218,7 @@ func (s rulesStore) observe(private, public int) (rulesObservation, error) {
 		return o, nil
 	}
 	if matches(o.current) {
-		o.repair = !o.preFileOffer && mode != 0644
+		o.repair = !o.earlierCatalog && mode != 0644
 		return o, nil
 	}
 	if o.current == nil && data == nil {
@@ -293,7 +293,7 @@ func (s rulesStore) publish(ctx context.Context, d siterules.Declarations) error
 	browser := marshal(siterules.EmptyBrowser())
 	var choice *siteTextChoice
 	if o.committed != nil {
-		if !o.preFileOffer && siterules.EqualFacts(p.Entries, o.committed.snapshot.Entries) {
+		if !o.earlierCatalog && siterules.EqualFacts(p.Entries, o.committed.snapshot.Entries) {
 			return s.requireRules(public)
 		}
 		browser, choice = o.committed.browserBytes, o.committed.siteText
@@ -345,7 +345,7 @@ func (s rulesStore) editText(ctx context.Context, edit SiteTextEdit, actor strin
 		return 0, err
 	}
 	// Only host apply may migrate the older capability catalog.
-	if o.committed == nil || o.preFileOffer || o.committed.snapshot.Revision == math.MaxUint64 {
+	if o.committed == nil || o.earlierCatalog || o.committed.snapshot.Revision == math.MaxUint64 {
 		return 0, siterules.ErrUnavailable
 	}
 	if err := ctx.Err(); err != nil {

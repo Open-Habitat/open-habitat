@@ -300,6 +300,10 @@ func (c *ConversationController) offerHandoff(w http.ResponseWriter, r *http.Req
 	// Native catalog work must not hold turn admission or visibility locks.
 	// Recheck the launch, turn and offer before writing anything.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(25 * time.Second))
+	if refusal := c.handoffRuleRefusal(r.Context(), in.Choice); refusal != nil {
+		writeAIRuleRefusal(w, refusal)
+		return
+	}
 	name, code := c.checkHandoffModel(r.Context(), in.Choice)
 	if code != "" {
 		handoffModelError(w, code)
@@ -321,6 +325,13 @@ func (c *ConversationController) checkHandoffModel(ctx context.Context, choice *
 		return "", "handoff_model_unavailable"
 	}
 	return name, ""
+}
+
+func (c *ConversationController) handoffRuleRefusal(ctx context.Context, choice *handoffModelChoice) *aiRuleRefusal {
+	if choice == nil {
+		return nil
+	}
+	return c.aiRefusal(ctx, choice.Provider, choice.Model, false)
 }
 
 func handoffModelError(w http.ResponseWriter, code string) {
@@ -787,6 +798,10 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	}
 	var model *piStartupChoice
 	if choice := offer.Choice; choice != nil {
+		if refusal := c.handoffRuleRefusal(ctx, choice); refusal != nil {
+			writeAIRuleRefusal(w, refusal)
+			return
+		}
 		if _, code := c.checkHandoffModel(ctx, choice); code != "" {
 			handoffModelError(w, code)
 			return
@@ -797,6 +812,10 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		model = modelState.Choice
 		if err != nil || !modelState.Accepted || model == nil || !piConversationProvider(model.Provider) || model.Model == "" || !validThinking(model.Thinking) {
 			snapshotError(w, 409, "handoff_model_unavailable")
+			return
+		}
+		if refusal := c.aiRefusal(ctx, model.Provider, model.Model, false); refusal != nil {
+			writeAIRuleRefusal(w, refusal)
 			return
 		}
 	}

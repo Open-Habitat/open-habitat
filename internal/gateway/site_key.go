@@ -28,12 +28,17 @@ func (a *Auth) siteKeyReadyLocked() bool {
 // siteKeySeed is the copy for a binding-creating login, or nil when the site
 // offers none.
 func (a *Auth) siteKeySeed() *SiteKeySeed {
+	limits := a.aiLimits()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.administrationHealthy() || a.onboardingLocked().AIAccount.Offer != "site_key" {
 		return nil
 	}
-	return a.keys.ModelSeedLocked()
+	seed := a.keys.ModelSeedLocked()
+	if seed != nil && limits.Off(seed.Provider, false) != "" {
+		return nil // site.json excludes the key's route: nothing is given out.
+	}
+	return seed
 }
 
 func (a *Auth) siteKeyView() *siteKeyView {
@@ -68,6 +73,9 @@ func (a *Auth) checkSiteKey(ctx context.Context, caller, provider, key string) (
 // caller is the browser
 // administrator, or "" for root. dry checks without writing.
 func (a *Auth) setSiteKey(caller, provider, key string, dry bool) (onboardingConfig, *siteKeyView, error) {
+	a.aiRulesMu.Lock()
+	defer a.aiRulesMu.Unlock()
+	limits := a.aiLimits()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.siteKeyReadyLocked() {
@@ -81,6 +89,9 @@ func (a *Auth) setSiteKey(caller, provider, key string, dry bool) (onboardingCon
 	}
 	if !a.settings.aiSettings().allows(provider) {
 		return onboardingConfig{}, nil, onboardingInvalid("onboarding_world_conflict")
+	}
+	if err := checkAIChoice(limits, provider, false); err != nil {
+		return onboardingConfig{}, nil, err
 	}
 	current := a.onboardingLocked()
 	next := current
@@ -115,6 +126,9 @@ func (a *Auth) setSiteKey(caller, provider, key string, dry bool) (onboardingCon
 // deleteSiteKey removes the key and sets the replacement offer. Seeded people
 // keep their copies; only revoking the key at the provider stops them.
 func (a *Auth) deleteSiteKey(caller, offer string, dry bool) (onboardingConfig, *siteKeyView, error) {
+	a.aiRulesMu.Lock()
+	defer a.aiRulesMu.Unlock()
+	limits := a.aiLimits()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.siteKeyReadyLocked() {
@@ -129,6 +143,12 @@ func (a *Auth) deleteSiteKey(caller, offer string, dry bool) (onboardingConfig, 
 	}
 	if !a.settings.aiSettings().allowsOffer(offer) {
 		return onboardingConfig{}, nil, onboardingInvalid("onboarding_world_conflict")
+	}
+	// Removing the key stays possible whatever the rules say: "all" always fits.
+	if offer != "all" {
+		if err := checkAIChoice(limits, offer, true); err != nil {
+			return onboardingConfig{}, nil, err
+		}
 	}
 	current := a.onboardingLocked()
 	// An offer whose key file is gone (removed by hand) is left the same way,
@@ -225,10 +245,10 @@ func (a *Auth) siteKeyHTTP(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(struct {
 			onboardingReply
 			Rotation []sitekeys.Rotation `json:"rotation"`
-		}{onboardingReply{1, next, k, nil}, rotation})
+		}{onboardingReply{1, next, k, nil, a.aiConflict()}, rotation})
 		return
 	}
-	replyOnboarding(w, next, k, nil)
+	a.replyOnboarding(w, next, k, nil)
 }
 
 // siteKeyControl serves root's admin ai-key commands. The *_check operations

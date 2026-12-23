@@ -437,6 +437,14 @@ esac
 	if e := os.WriteFile(gitProgram, []byte(strings.ReplaceAll(gitScript, "__CTL__", tmp)), 0700); e != nil {
 		log.Fatal(e)
 	}
+	// The broker is made after the daemons that read its rules.
+	var rulesBroker atomic.Pointer[fixtureBroker]
+	readRules := func() (siterules.Snapshot, error) {
+		if b := rulesBroker.Load(); b != nil {
+			return b.ReadSiteRulesSnapshot()
+		}
+		return siterules.Snapshot{}, nil
+	}
 	var pinCatalog *integrations.Catalog
 	for _, m := range identities {
 		home := filepath.Join(tmp, m.Username)
@@ -621,11 +629,11 @@ esac
 			}
 			mux.Handle("/api/v1/pi/models", catalogHandler)
 		} else {
-			mux.Handle("/api/v1/pi/models", piModelsFixture(home, trusted))
+			mux.Handle("/api/v1/pi/models", piModelsFixture(home, trusted, readRules))
 		}
 		nativePkg, _ := filepath.Abs(filepath.Join(os.Args[1], "../..", "internal/daemon/pi-device-test/node_modules/@earendil-works/pi-coding-agent"))
 		nativeNode, _ := exec.LookPath("node")
-		credentialDevice := &daemon.PiDevice{Home: home, Node: nativeNode, Entry: filepath.Join(nativePkg, "dist/index.js"), Manifest: filepath.Join(nativePkg, "package.json"), FixtureHome: true}
+		credentialDevice := &daemon.PiDevice{Home: home, Node: nativeNode, Entry: filepath.Join(nativePkg, "dist/index.js"), Manifest: filepath.Join(nativePkg, "package.json"), FixtureHome: true, SiteRules: readRules}
 		seedTargets[m.Subject] = credentialDevice
 		attachmentCfg := cfg
 		attachmentCfg.Home = home
@@ -679,6 +687,13 @@ esac
 					return "GPT-6 Astra", scenario.Load() != "handoff-model-removed", nil
 				}
 				return id, true, nil
+			})
+			c.FixtureSetSiteRules(readRules)
+			c.FixtureSetAIAlternative(func(l siterules.AI) string {
+				if l.Off("openai-codex", false) == "" {
+					return "openai-codex/gpt-6-luna"
+				}
+				return ""
 			})
 			c.FixtureSetMultiplayerModel("gpt-example")
 			c.FixtureSetAGY(filepath.Join(repoRoot, "test", "fixtures", "fake-acp.py"))
@@ -925,6 +940,7 @@ esac
 		log.Fatal(err)
 	}
 	broker := &fixtureBroker{identities: identities, created: map[string]bool{}, access: newFixtureAccess()}
+	rulesBroker.Store(broker)
 	var localBroker *localFixtureBroker
 	gatewayBroker := gateway.Broker(broker)
 	now := func() time.Time {
@@ -2296,6 +2312,21 @@ func (b *fixtureBroker) ReadSiteRules(context.Context) (siterules.AdminState, er
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.ruleStateLocked(), nil
+}
+
+// ReadSiteRulesSnapshot is what the synthetic gateway and daemons enforce. Only
+// the rules this host applies for real are in it, with no revision, so the
+// switches it configures itself (editor, public links) keep their settings.
+func (b *fixtureBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var s siterules.Snapshot
+	for _, row := range b.ruleStateLocked().Rows {
+		if row.ID == siterules.AIProviders || row.ID == siterules.AIOwnKeys {
+			s.Entries = append(s.Entries, row.Fact)
+		}
+	}
+	return s, nil
 }
 
 func (b *fixtureBroker) EditSiteRule(_ context.Context, edit siterules.Edit, actor string) (siterules.AdminState, error) {

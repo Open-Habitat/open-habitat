@@ -176,6 +176,10 @@ func (c *ConversationController) compact(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	instructions := strings.TrimSpace(body.Instructions)
+	if refusal := c.turnRefusal(r.Context(), id, nil); refusal != nil {
+		writeAIRuleRefusal(w, refusal)
+		return
+	}
 	c.mu.Lock()
 	s := c.sessions[id]
 	if s == nil || (notRunning(s) && s.state != "starting") {

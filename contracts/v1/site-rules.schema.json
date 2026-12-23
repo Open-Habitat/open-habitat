@@ -2,24 +2,29 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/site-rules.schema.json",
   "title": "SiteRules",
-  "description": "Administrator only. GET /api/v1/server/site-rules lists applied rules. POST /api/v1/server/site-rules/preview compares one change with the observed revision without writing. PUT and DELETE /api/v1/server/site-rules set and reset one rule respectively and return a fresh list. The revision is a compare-and-swap token, including for reset.",
+  "description": "Administrator only. GET /api/v1/server/site-rules lists applied rules. POST /api/v1/server/site-rules/preview compares one change with the observed revision without writing. PUT and DELETE /api/v1/server/site-rules set and reset one rule respectively and return a fresh list. The revision is a compare-and-swap token, including for reset. A preview or a write of an AI rule that would exclude the stored site AI key or the suggested onboarding route is refused with 409 site_rule_strands_site_key or site_rule_strands_onboarding; nothing is changed.",
   "$ref": "#/$defs/list",
   "$defs": {
     "revision": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$"},
-    "id": {"enum": ["scheduled_runs", "editor.extensions", "public_links", "file_offers.max_bytes"]},
-    "value": {"oneOf": [{"type": "integer", "minimum": 0, "maximum": 5368709120}, {"enum": ["gallery", "builtin"]}]},
+    "id": {"enum": ["scheduled_runs", "editor.extensions", "public_links", "file_offers.max_bytes", "ai.providers", "ai.own_keys"]},
+    "route_id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}(?![\\s\\S])"},
+    "value": {"oneOf": [{"type": "integer", "minimum": 0, "maximum": 5368709120}, {"enum": ["gallery", "builtin", "all"]}, {"type": "boolean"}, {"$ref": "#/$defs/route_ids"}]},
+    "route_ids": {"description": "Distinct IDs from the host's route registry, in its order. An empty list allows no route.", "type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/route_id"}},
     "value_for_rule": {
       "oneOf": [
         {"properties": {"id": {"const": "scheduled_runs"}, "value": {"type": "integer", "minimum": 0, "maximum": 100}}},
         {"properties": {"id": {"const": "public_links"}, "value": {"type": "integer", "minimum": 0, "maximum": 365}}},
         {"properties": {"id": {"const": "editor.extensions"}, "value": {"enum": ["gallery", "builtin"]}}},
-        {"properties": {"id": {"const": "file_offers.max_bytes"}, "value": {"enum": [536870912, 1073741824, 2147483648, 5368709120]}}}
+        {"properties": {"id": {"const": "file_offers.max_bytes"}, "value": {"enum": [536870912, 1073741824, 2147483648, 5368709120]}}},
+        {"properties": {"id": {"const": "ai.providers"}, "value": {"oneOf": [{"const": "all"}, {"$ref": "#/$defs/route_ids"}]}}},
+        {"properties": {"id": {"const": "ai.own_keys"}, "value": {"type": "boolean"}}}
       ]
     },
     "allowed": {
       "oneOf": [
         {"type": "object", "additionalProperties": false, "required": ["min", "max"], "properties": {"min": {"type": "integer"}, "max": {"type": "integer"}}},
-        {"type": "object", "additionalProperties": false, "required": ["choices"], "properties": {"choices": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/value"}}}}
+        {"type": "object", "additionalProperties": false, "required": ["choices"], "properties": {"choices": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/value"}}}},
+        {"description": "The value is all, or a set of these routes. payment tells a subscription (also one that connects with a key) from an API key billed by use.", "type": "object", "additionalProperties": false, "required": ["routes"], "properties": {"routes": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "object", "additionalProperties": false, "required": ["id", "payment"], "properties": {"id": {"$ref": "#/$defs/route_id"}, "payment": {"enum": ["subscription", "subscription_key", "api_key"]}}}}}}
       ]
     },
     "row": {
@@ -40,7 +45,7 @@
     },
     "list": {
       "type": "object", "additionalProperties": false, "required": ["schema_version", "revision", "rows"],
-      "properties": {"schema_version": {"const": 1}, "revision": {"$ref": "#/$defs/revision"}, "rows": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/row"}}}
+      "properties": {"schema_version": {"const": 1}, "revision": {"$ref": "#/$defs/revision"}, "rows": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"$ref": "#/$defs/row"}}}
     },
     "set": {
       "allOf": [{"$ref": "#/$defs/value_for_rule"}],

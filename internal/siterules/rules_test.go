@@ -30,7 +30,7 @@ func TestDeclarationsAreStrict(t *testing.T) {
 		{row("editor.extensions", `""`), ErrInvalid},
 		{row("editor.extensions", `"none"`), ErrInvalid},
 		{row("read_page", "false"), ErrUnsupported},
-		{row("ai.providers", "[]"), ErrUnsupported},
+		{row("ai.providers", "[]"), nil},
 		{row("scheduled_runs", "20") + "," + row("scheduled_runs", "1"), ErrInvalid},
 		{`{"for":"group","id":"scheduled_runs","value":20}`, ErrInvalid},
 		{`{"for":"everyone","id":"scheduled_runs"}`, ErrInvalid},

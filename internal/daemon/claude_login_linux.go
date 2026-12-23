@@ -311,6 +311,11 @@ func (a *claudeLogin) handlerAt(cfg transport.Config, trusted func(*http.Request
 			snapshotError(w, 405, "method_not_allowed")
 			return
 		}
+		// Completing is checked as well as starting: a rule may have changed
+		// while the person was signing in elsewhere.
+		if (r.Method == "POST" || r.Method == "PUT") && a.device.refuseNewConnection(w, "claude-bridge") {
+			return
+		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if a.owner != "" && time.Now().After(a.until) {

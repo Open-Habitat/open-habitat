@@ -43,7 +43,7 @@ func (s rulesStore) list() (siterules.AdminState, error) {
 	defer unix.Close(private)
 	defer unix.Close(public)
 	o, err := s.observe(private, public)
-	if err != nil || o.committed == nil || o.preFileOffer || o.repair {
+	if err != nil || o.committed == nil || o.earlierCatalog || o.repair {
 		return siterules.AdminState{}, siterules.ErrUnavailable
 	}
 	r := o.committed
@@ -99,7 +99,7 @@ func (s rulesStore) editRule(ctx context.Context, edit siterules.Edit, actor str
 	if err != nil {
 		return none, err
 	}
-	if o.committed == nil || o.preFileOffer {
+	if o.committed == nil || o.earlierCatalog {
 		return none, siterules.ErrUnavailable
 	}
 	if err := ctx.Err(); err != nil {

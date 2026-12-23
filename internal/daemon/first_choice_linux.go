@@ -23,8 +23,7 @@ func (c *ConversationController) validFirstChoice(ctx context.Context, choice *p
 	if c.runtime == nil {
 		return false
 	}
-	device := &PiDevice{Home: c.home, Node: c.runtime.Node, Entry: c.runtime.Entry, Manifest: c.runtime.Manifest, TrustedRuntime: true}
-	catalog, err := device.catalog(ctx, "")
+	catalog, err := c.piDevice().catalog(ctx, "")
 	if err != nil || catalog.CatalogStatus == "unavailable" {
 		return false
 	}

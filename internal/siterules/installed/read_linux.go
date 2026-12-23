@@ -44,8 +44,8 @@ func parseRuntimeSnapshot(data []byte) (siterules.Snapshot, error) {
 		return snapshot, nil
 	}
 	// Upgrade does not publish rules. An intact predecessor catalog still
-	// attests to its original facts; only the new offer limit uses a default.
-	if old, oldErr := siterules.ParsePreFileOfferSnapshot(data); oldErr == nil {
+	// attests to its original facts; only rules it predates use a default.
+	if old, oldErr := siterules.ParseEarlierSnapshot(data); oldErr == nil {
 		return old, nil
 	}
 	return siterules.Snapshot{}, errors.Join(siterules.ErrUnavailable, err)

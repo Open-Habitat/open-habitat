@@ -96,6 +96,9 @@ func (c *ConversationController) antigravity(w http.ResponseWriter, r *http.Requ
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
+			if c.antigravityOff(w) {
+				return
+			}
 			records, err := readACPBindings(c.home)
 			if err != nil {
 				snapshotError(w, 503, "acp_unavailable")
@@ -411,6 +414,9 @@ func (c *ConversationController) acpControl(w http.ResponseWriter, r *http.Reque
 		}
 		if decodeControl(r, &req, 66000) != nil || !sessionIDPattern.MatchString(req.Command) || strings.TrimSpace(req.Message) == "" || len(req.Message) > acpBlockBytes || strings.HasPrefix(strings.TrimSpace(req.Message), "/") || strings.HasPrefix(strings.TrimSpace(req.Message), "!") {
 			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		if c.antigravityOff(w) {
 			return
 		}
 		if req.Instance != s.view.Instance {

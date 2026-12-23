@@ -8,7 +8,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 // piModelsFixture is deliberately synthetic: the browser host runs fake Pi,
@@ -32,7 +35,7 @@ func keyModel(provider, id string) bool {
 	return false
 }
 
-func piModelsFixture(home string, trusted func(*http.Request) bool) http.Handler {
+func piModelsFixture(home string, trusted func(*http.Request) bool, readRules func() (siterules.Snapshot, error)) http.Handler {
 	path := filepath.Join(home, ".pi", "agent", "settings.json")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !trusted(r) || r.URL.Path != "/api/v1/pi/models" || r.URL.RawQuery != "" || r.Host != "unix" {
@@ -129,6 +132,22 @@ func piModelsFixture(home string, trusted func(*http.Request) bool) http.Handler
 			if credentials[provider] != nil {
 				for _, m := range fixtureKeyModels[provider] {
 					models = append(models, map[string]any{"provider": provider, "id": m[0], "name": m[1], "thinking_levels": []string{"off", "high"}, "older": m[2] == "older", "context_window": 1000000, "compaction_reserve_tokens": 16384})
+				}
+			}
+		}
+		// The same outcome as the daemon's own rule check, on synthetic models.
+		limits := siterules.AILimits(readRules())
+		response["routes"] = limits.Routes()
+		if limits.Limited() {
+			off := func(provider string) bool {
+				entry, _ := credentials[provider].(map[string]any)
+				return limits.Off(provider, entry["source"] != "site") != ""
+			}
+			models = slices.DeleteFunc(models, func(m map[string]any) bool { return off(m["provider"].(string)) })
+			if provider != nil && model != nil && off(*provider) {
+				response["paused_default"], response["default_provider"], response["default_model"] = *provider+"/"+*model, nil, nil
+				if len(models) > 0 {
+					response["default_provider"], response["default_model"] = models[0]["provider"], models[0]["id"]
 				}
 			}
 		}

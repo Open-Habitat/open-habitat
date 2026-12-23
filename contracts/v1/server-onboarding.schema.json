@@ -52,6 +52,7 @@
         "instructions": {"$ref": "#/$defs/instructions"},
         "site_key": {"$ref": "#/$defs/site_key"},
         "ai_settings": {"description": "On GET, the server's model world and registry observed with this document.", "$ref": "server-ai-settings.schema.json#/$defs/view"},
+        "rule_conflict": {"description": "What the applied site rules have suspended here until it is repaired; set from site.json, since a browser change that would cause it is refused (onboarding_rules_conflict). site_key: the stored key's route is excluded, so it is not given to anyone. offer: the suggested route is excluded, so people are offered every allowed route. rules_unavailable: the rules cannot be read.", "enum": ["site_key", "offer", "rules_unavailable"]},
         "rotation": {"description": "Only in the reply of a set that replaced the site key: each person whose recorded copy was of an earlier key of the same provider, with their daemon's answer.", "type": "array", "maxItems": 4096, "items": {"$ref": "#/$defs/rotation_result"}}
       }
     },

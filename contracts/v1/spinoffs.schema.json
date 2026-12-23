@@ -17,7 +17,7 @@
       "additionalProperties": false,
       "required": ["code", "message", "at", "detail", "selection", "launch"],
       "properties": {
-        "code": { "const": "model_interactive_only" },
+        "code": { "enum": ["model_interactive_only", "capability_off"] },
         "message": { "type": "string", "minLength": 1, "maxLength": 4096 },
         "at": { "type": "string", "format": "date-time" },
         "detail": {
@@ -27,7 +27,7 @@
           "properties": {
             "provider": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,39}$" },
             "model": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$" },
-            "reason": { "const": "chat_only" },
+            "reason": { "description": "chat_only with model_interactive_only; otherwise the site rule that pauses the route.", "enum": ["chat_only", "provider", "own_key", "unavailable"] },
             "source": {
               "description": "The resolver's model source, not the layer that chose the Taskfleet profile. Ambiguous sources are identified without guessing.",
               "enum": ["profile", "profile_or_explicit", "workspace_default", "person_default", "native_default", "explicit", "gateway"]

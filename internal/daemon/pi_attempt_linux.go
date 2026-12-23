@@ -62,6 +62,9 @@ func (a *piAttempt) handlerAt(cfg transport.Config, trusted func(*http.Request) 
 			}
 			owner = tokens[0]
 		}
+		if r.Method == "POST" && a.device.refuseNewConnection(w, "openai-codex") {
+			return
+		}
 		a.mu.Lock()
 		if a.owner != "" && time.Now().After(a.until) {
 			a.device.Cancel(a.id)

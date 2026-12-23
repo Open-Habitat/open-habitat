@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
@@ -91,6 +92,11 @@ func (c *ConversationController) piArgs() ([]string, error) {
 			if err != nil {
 				return nil, err
 			}
+			rule, err := installAIRuleExtension(filepath.Dir(c.recapPath))
+			if err != nil {
+				return nil, err
+			}
+			args = append(args, rule...)
 			args = append(args, "--extension", c.recapPath, "--extension", companion, "--extension", rewind, "--extension", permission, "--extension", order, "--extension", outcomes, "--skill", skill, "--skill", ui)
 			args = append(args, turnSnapshotArgs(filepath.Dir(c.recapPath))...)
 			if browser, ok := c.browser.installSkill(filepath.Dir(c.recapPath)); ok {
@@ -141,6 +147,11 @@ func (c *ConversationController) piArgs() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	rule, err := installAIRuleExtension(dir)
+	if err != nil {
+		return nil, err
+	}
+	args = append(args, rule...)
 	args = append(args, "--extension", path, "--extension", companion, "--extension", rewind, "--extension", permission, "--extension", order, "--extension", outcomes, "--skill", skill, "--skill", ui)
 	args = append(args, turnSnapshotArgs(dir)...)
 	if browser, ok := c.browser.installSkill(dir); ok {
@@ -422,6 +433,7 @@ type recapFailure struct{ Reason, Through, Trigger string }
 var recapReasons = map[string]bool{
 	"no_message": true, "no_model": true, "model_error": true, "model_timeout": true,
 	providerregistry.ModelInteractiveOnly: true,
+	siterules.CapabilityOff:               true,
 	"model_incomplete":                    true, "invalid_response": true, "superseded": true, "busy": true,
 	"write_failed": true, "history_unavailable": true, "command_unavailable": true,
 	"controller_unavailable": true, "outcome_unknown": true, "not_written": true,
@@ -512,6 +524,8 @@ func (c *ConversationController) recordRecapOutcome(s *conversation, trigger str
 	case providerregistry.ModelInteractiveOnly:
 		message := c.interactiveOnlyMessage(out.Model, "choose a separate recap model in AI Settings.", "valitse katsauksille oma malli tekoälyasetuksissa.")
 		log.Info("conversation_recap", "outcome", "skipped", "reason", out.Reason, "trigger", trigger, "model", out.Model, "message", message, "agent_id", "pi:"+s.id)
+	case siterules.CapabilityOff:
+		log.Info("conversation_recap", "outcome", "skipped", "reason", out.Reason, "trigger", trigger, "model", out.Model, "agent_id", "pi:"+s.id)
 	default:
 		log.Warn("conversation_recap", "outcome", "failed", "reason", out.Reason, "trigger", trigger, "model", out.Model, "detail", out.Detail, "agent_id", "pi:"+s.id)
 	}
@@ -572,6 +586,9 @@ func (c *ConversationController) generateRecap(s *conversation, trigger string, 
 	command := "/oh-conversation-recap"
 	if trigger == "automatic" {
 		command += " automatic"
+	}
+	if off := c.offProviders(); len(off) > 0 {
+		command += " without=" + strings.Join(off, ",")
 	}
 	_ = s.rpc.takeRecapOutcome()
 	// The longest request the RPC channel takes; the extension's model budget

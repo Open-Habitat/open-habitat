@@ -231,6 +231,9 @@ func (c *ConversationController) agyAccount(w http.ResponseWriter, r *http.Reque
 		snapshotError(w, 405, "method_not_allowed")
 		return
 	}
+	if (r.Method == http.MethodPost && !logout || r.Method == http.MethodPut) && c.antigravityOff(w) {
+		return
+	}
 	a := &c.agyLogin
 	a.mu.Lock()
 	p := a.attempt

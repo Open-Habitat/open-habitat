@@ -41,6 +41,8 @@ const (
 	EditorExtensions  ID = "editor.extensions"
 	PublicLinks       ID = "public_links"
 	FileOfferMaxBytes ID = "file_offers.max_bytes"
+	AIProviders       ID = "ai.providers"
+	AIOwnKeys         ID = "ai.own_keys"
 )
 
 const (
@@ -57,6 +59,7 @@ const (
 
 type spec struct {
 	id    ID
+	since int    // catalog generation that first published this rule
 	value string // canonical default JSON
 	parse func(json.RawMessage) (json.RawMessage, error)
 }
@@ -64,13 +67,20 @@ type spec struct {
 var fileOfferChoices = []int64{DefaultFileOfferBytes, 1 << 30, 2 << 30, MaxFileOfferBytes}
 
 // Register a rule only when both operator and browser values are enforced.
+// A release that adds rules raises generation, and every rule keeps the
+// generation it arrived in: a snapshot published by an earlier release lists
+// exactly the rules up to its own generation (parseSnapshot).
+const generation = 3
+
 var catalog = []spec{
-	{EditorExtensions, `"gallery"`, parseValue(func(v ExtensionMode) bool { return v == Gallery || v == Builtin })},
-	{FileOfferMaxBytes, fmt.Sprint(DefaultFileOfferBytes), parseValue(func(v int64) bool {
+	{AIOwnKeys, 3, `true`, parseValue(func(bool) bool { return true })},
+	{AIProviders, 3, `"all"`, parseAIProviders},
+	{EditorExtensions, 1, `"gallery"`, parseValue(func(v ExtensionMode) bool { return v == Gallery || v == Builtin })},
+	{FileOfferMaxBytes, 2, fmt.Sprint(DefaultFileOfferBytes), parseValue(func(v int64) bool {
 		return slices.Contains(fileOfferChoices, v)
 	})},
-	{PublicLinks, `0`, parseValue(func(v int) bool { return v >= 0 && v <= MaxPublicLinkDays })},
-	{ScheduledRuns, `20`, parseValue(func(v int) bool { return v >= 0 && v <= MaxScheduleLimit })},
+	{PublicLinks, 1, `0`, parseValue(func(v int) bool { return v >= 0 && v <= MaxPublicLinkDays })},
+	{ScheduledRuns, 1, `20`, parseValue(func(v int) bool { return v >= 0 && v <= MaxScheduleLimit })},
 }
 
 var (
@@ -275,21 +285,31 @@ func (b *Browser) UnmarshalJSON(data []byte) error {
 }
 
 func ParseSnapshot(b []byte) (Snapshot, error) {
-	return parseSnapshot(b, false)
+	return parseSnapshot(b, generation)
 }
 
-// ParsePreFileOfferSnapshot recognizes the exact predecessor catalog for
-// runtime reads before apply and for the broker's catalog migration.
-func ParsePreFileOfferSnapshot(b []byte) (Snapshot, error) {
-	return parseSnapshot(b, true)
+// ParseEarlierSnapshot recognizes the exact catalog of an earlier release, for
+// runtime reads before apply and for the broker's catalog migration. A rule it
+// does not list did not exist when it was published, so its default applies.
+func ParseEarlierSnapshot(b []byte) (Snapshot, error) {
+	for g := generation - 1; g > 0; g-- {
+		if s, err := parseSnapshot(b, g); err == nil {
+			return s, nil
+		}
+	}
+	return Snapshot{}, ErrInvalid
 }
 
-func parseSnapshot(b []byte, preFileOffer bool) (Snapshot, error) {
+func parseSnapshot(b []byte, through int) (Snapshot, error) {
 	var s Snapshot
-	want, optional := len(catalog), "site_text"
-	if preFileOffer {
-		// Only the original v1 catalog (which had no text) can migrate.
-		want, optional = 3, ""
+	want, optional := 0, "site_text"
+	for _, rule := range catalog {
+		if rule.since <= through {
+			want++
+		}
+	}
+	if through == 1 {
+		optional = "" // The original catalog had no text.
 	}
 	if err := decodeSectionWithOptional(b, &s, optional, []string{"version", "revision", "entries"}, "for", "id", "value", "source"); err != nil {
 		return Snapshot{}, err
@@ -298,7 +318,7 @@ func parseSnapshot(b []byte, preFileOffer bool) (Snapshot, error) {
 		return Snapshot{}, ErrInvalid
 	}
 	if err := validateEntries(s.Entries, func(f *Fact) (*Entry, bool) {
-		if preFileOffer && f.ID != EditorExtensions && f.ID != PublicLinks && f.ID != ScheduledRuns {
+		if slices.ContainsFunc(catalog, func(s spec) bool { return s.id == f.ID && s.since > through }) {
 			return &f.Entry, false
 		}
 		return &f.Entry, f.Source == Declared || f.Source == FromBrowser || f.Source == Default

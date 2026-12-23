@@ -108,6 +108,10 @@ func (c *ConversationController) multiplayerPolicy(ctx context.Context, requeste
 		return multiplayerLaunch{model: model, provider: "openai"}, problem
 	}
 	model, provider, problem := resolveMultiplayerModel(ctx, requested, c.cfg.GatewayUID, multiplayerSocket)
+	// The operator's key, never the person's, but still one of the site's routes.
+	if problem == "" && c.aiLimits().Off(provider, false) != "" {
+		return multiplayerLaunch{}, multiplayerUnavailable
+	}
 	return multiplayerLaunch{model: model, provider: provider}, problem
 }
 

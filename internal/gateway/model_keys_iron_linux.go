@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/open-habitat/open-habitat/internal/ironproxy"
 	"github.com/open-habitat/open-habitat/internal/sitekeys"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 	"io"
 	"net/http"
@@ -66,6 +67,11 @@ func (a *Auth) modelKeySave(w http.ResponseWriter, r *http.Request, s session) {
 	dec.DisallowUnknownFields()
 	if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF || !validModelKey(body.Provider, body.Key) {
 		safe(w, 400, "invalid_request")
+		return
+	}
+	if off := a.aiLimits().Off(body.Provider, true); off != "" {
+		a.log.Info("pi_key", "outcome", "refused", "reason", siterules.CapabilityOff, "subject", s.identity.Subject)
+		safe(w, 409, siterules.CapabilityOff)
 		return
 	}
 	svc, _ := ironproxy.ModelService(body.Provider)

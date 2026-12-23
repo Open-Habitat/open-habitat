@@ -312,6 +312,9 @@ func (a *googleLogin) handlerAt(cfg transport.Config, trusted func(*http.Request
 			snapshotError(w, 405, "method_not_allowed")
 			return
 		}
+		if (r.Method == "POST" || r.Method == "PUT") && a.device.refuseNewConnection(w, "google-ai-ultra") {
+			return
+		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if a.owner != "" && time.Now().After(a.until) {

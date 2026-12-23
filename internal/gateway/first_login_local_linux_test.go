@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 const localOwner = "local:abcdefghijklmnopqrstuvwxyz"
@@ -152,7 +154,7 @@ func TestLocalFirstLoginGivesTheSiteKeysWithoutAToken(t *testing.T) {
 	}
 	// The site's defaults are never this person's: nothing is imported,
 	// and the gateway adds nothing to their repository list.
-	view := personOnboarding(x.auth.onboardingCopy(t), &receipt)
+	view := personOnboarding(x.auth.onboardingCopy(t), &receipt, siterules.Unlimited())
 	if len(view.Repositories.Imports) != 0 || !view.AIKeySeeded || x.auth.catalogQuery(localOwner) != "" {
 		t.Fatalf("person view %+v, catalog %q", view, x.auth.catalogQuery(localOwner))
 	}
