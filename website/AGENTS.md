@@ -157,11 +157,26 @@ a broken image or sideways scrolling. The script's header has the full list;
 
 Add `src/content/blog/<slug>.md` with `title`, `description`, `date`
 (`YYYY-MM-DD`), `draft`, and optionally `author` (defaults to Jari
-Mustonen). Keep the Markdown short and let the scene show the work. Set
+Mustonen), and optionally `video`: a post without it is text and figures
+only. Keep the Markdown short and let the scene show the work. Set
 `draft: true` until the post is approved: the dev server can preview its
 URL, but production emits neither the page nor an entry in `/blog/` or
 `/blog/rss.xml`. The index and feed share one newest-first list so readers
 and subscribers see the same posts.
+
+`date` is a calendar day. The feed's `pubDate` and the page's
+`article:published_time` need a moment, and use noon UTC of that day
+(`publishedAt` in `src/blog.ts`): midnight UTC is the previous evening in the
+Americas and makes an afternoon post look most of a day old, while noon falls
+on the post's own date in nearly every time zone. A post that goes out before
+noon UTC is briefly dated a few hours ahead.
+
+The feed carries each post in `content:encoded` as a feed reader can show it
+(`src/pages/blog/rss.xml.ts`): site links absolute, a code block as plain
+preformatted text, an inline SVG replaced by its `<title>` and a link to the
+post, and the demo as its poster linking to the post. So give an inline
+figure a `<title>` that says what it shows; it is all a subscriber gets of
+it.
 
 `video.placement` is `top` (default: the post opens with the demo) or `end`
 (the text sets up the point and the demo follows it).
@@ -177,12 +192,23 @@ for the readout on a phone. Show the contents in the scene itself rather
 than repeating them beside the video. Scenes without seek support should
 omit this field.
 
+The post's page and feed item show the demo's Day poster as a 1200 × 675
+JPEG, `/blog/<slug>/share.jpg`, rendered from `video.poster` at build time
+(`src/pages/blog/[slug]/share.jpg.ts`). It is the post's `og:image`, described
+by `video.alt`, because link previews and feed readers often do not take
+WebP, and it is generated so that no second file can drift from the poster.
+Without JavaScript the demo cannot play; a `<noscript>` line under it says so
+and links to the poster.
+
 The publish job runs `check-landing.mjs` against the production blog and
 against `npm run build:blog-check` (`dist-blog-check/`, never published),
-which enables the one draft fixture so playback is tested even before the
-first post. Each built post is checked for off-origin requests and working
-playback; the fixture also checks that the chapter bar can start the scene
-by keyboard and follows playback. `npx playwright install chromium` supplies
+which enables the two draft fixtures (one with a demo, one without) so
+playback and a text-only page are tested whatever is published. Each built
+post is checked for off-origin requests, its share image and publication
+time, and, when it has a demo, working playback and the no-script note; the
+feed must parse and carry each post without relative links or markup a
+reader cannot show. The demo fixture also checks that the chapter bar can
+start the scene by keyboard and follows playback. `npx playwright install chromium` supplies
 the browser locally.
 
 ## Translation review pages
@@ -217,7 +243,8 @@ link, clipboard, reload and phone width.
 ## Share image
 
 What a shared link shows is in `src/share.ts`: the site's description and one
-share image for every page, used by the front page and blog's shared head (`src/components/SiteHead.astro`)
+share image for every page except a blog post with a demo, which shows that
+demo's poster (see Blog), used by the front page and blog's shared head (`src/components/SiteHead.astro`)
 and the documentation's route middleware (`src/routeData.ts`); Starlight writes the
 rest of the documentation's tags. `public/og.png` and
 `public/apple-touch-icon.png` are rendered by `node scripts/og-image.mjs` from

@@ -6,6 +6,7 @@ import { themeChoice } from '@landing-round/theme.mjs';
 import '../styles/brand.css';
 import SiteHead from './SiteHead.astro';
 import { mark } from './mark';
+import type { ShareImage } from '../share';
 
 interface Props {
   title: string;
@@ -13,6 +14,8 @@ interface Props {
   pathname: string;
   type?: 'website' | 'article';
   noindex?: boolean;
+  image?: ShareImage;
+  published?: Date;
 }
 const { pathname } = Astro.props;
 ---

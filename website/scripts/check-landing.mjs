@@ -1,7 +1,15 @@
 // node scripts/check-landing.mjs <site-dir> <shots-dir> [--blog-only|--blog-fixture] [<landing-path>...]
 // Checks the blog index, feed and every built post as well as the landing page.
-// --blog-only skips the landing checks; --blog-fixture expects the draft page
-// in a separate test build, but never in the index or feed.
+// --blog-only skips the landing checks; --blog-fixture expects the draft pages
+// (one with a demo, one without) in a separate test build, but never in the
+// index or feed. A shared post shows its own demo poster as a JPEG of the
+// declared size with the poster's description, or the site's image when it
+// has no demo, and states when it was published. Without JavaScript a demo
+// says that it cannot play and still shows its poster. The feed parses, and
+// each item carries the post as plain HTML a reader can show (absolute
+// links, no scripts, styles, frames or inline drawings), the demo's poster
+// linking to the post, and a publication time on the post's own date that is
+// not midnight. The front page announces the feed as the blog pages do.
 // Serves a built site (dist/) on 127.0.0.1 and opens each path (default /)
 // in Chromium at 1440 and 390 px, once with the system asking for Päivä
 // (light) and once for Yö (dark); the page must follow it. In each theme the
@@ -52,7 +60,7 @@ if (!dir || !shots || paths.some((p) => !p.startsWith('/')) || (blogOnly && path
 }
 mkdirSync(shots, { recursive: true });
 
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.mp4': 'video/mp4', '.vtt': 'text/vtt', '.woff2': 'font/woff2', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.vtt': 'text/vtt', '.woff2': 'font/woff2', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain' };
 const root = path.resolve(dir);
 const server = createServer((req, res) => {
   let p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
@@ -275,14 +283,44 @@ for (const width of [1440, 390])
     await ctx.close();
   }
 
+// Without JavaScript a demo cannot play: the page says so in place, the
+// poster is still shown, no play button is offered, and the still it links to exists.
+async function checkNoScript(browser, url, tag) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false });
+  const page = await ctx.newPage();
+  watch(page, `${tag} without JavaScript`);
+  try {
+    await page.goto(origin + url, { timeout: 10000 });
+    const note = page.locator('.demo-noscript');
+    if (await note.count() !== 1) throw new Error('the demo has no <noscript> note');
+    await note.scrollIntoViewIfNeeded({ timeout: 5000 });
+    if (!(await note.isVisible()) || !/JavaScript/.test(await note.textContent())) fail(`${tag}: no visible note that the demo needs JavaScript`);
+    const poster = page.locator('.demo-poster');
+    if (!(await poster.isVisible()) || await page.locator('.demo button:visible').count()) fail(`${tag}: without JavaScript the demo must show its poster and no buttons`);
+    const still = await note.locator('a').getAttribute('href');
+    if (still !== await poster.getAttribute('src')) fail(`${tag}: the no-script note does not link to the poster`);
+    const response = await page.goto(origin + still, { timeout: 10000 });
+    if (!response?.ok() || !/^image\//.test(response.headers()['content-type'] || '')) fail(`${tag}: the no-script still ${still} is not an image`);
+    await page.goBack();
+    await note.scrollIntoViewIfNeeded({ timeout: 5000 });
+    await page.screenshot({ path: path.join(shots, `blog-${url.split('/')[2]}-noscript.png`) });
+  } catch (error) {
+    fail(`${tag} without JavaScript: ${error.message}`);
+  } finally {
+    await ctx.close();
+  }
+}
+
 async function checkBlog(browser) {
-  const fixture = '/blog/demo-fixture/';
+  const fixture = '/blog/demo-fixture/', textFixture = '/blog/text-fixture/';
+  const head = (page, selector) => page.locator(`head ${selector}`).getAttribute('content', { timeout: 5000 });
+  let feedItems = {};
   const posts = readdirSync(path.join(root, 'blog'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && existsSync(path.join(root, 'blog', entry.name, 'index.html')))
     .map(({ name }) => `/blog/${name}/`);
   const fixtureScene = existsSync(path.join(root, 'blog', 'fixtures', 'playback.html'));
-  if (posts.includes(fixture) !== fixtureBuild || fixtureScene !== fixtureBuild) fail('blog: draft fixture or its scene is missing from the test build or leaked into production');
-  const expected = posts.filter((post) => post !== fixture).sort();
+  if ([fixture, textFixture].some((draft) => posts.includes(draft) !== fixtureBuild) || fixtureScene !== fixtureBuild) fail('blog: a draft fixture or its scene is missing from the test build or leaked into production');
+  const expected = posts.filter((post) => post !== fixture && post !== textFixture).sort();
   for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: theme });
     // Record attempts but never send a test visit to an external server.
@@ -315,13 +353,66 @@ async function checkBlog(browser) {
             const feed = await page.evaluate(async () => {
               const response = await fetch('/blog/rss.xml');
               const doc = new DOMParser().parseFromString(await response.text(), 'application/xml');
-              return response.ok && doc.documentElement.tagName === 'rss' && [...doc.querySelectorAll('item > link')].map((link) => new URL(link.textContent).pathname);
+              if (!response.ok || doc.documentElement.tagName !== 'rss' || doc.querySelector('parsererror')) return null;
+              return [...doc.querySelectorAll('item')].map((item) => {
+                const link = item.querySelector('link').textContent;
+                const encoded = item.getElementsByTagNameNS('http://purl.org/rss/1.0/modules/content/', 'encoded')[0];
+                const body = new DOMParser().parseFromString(encoded?.textContent || '', 'text/html').body;
+                const published = new Date(item.querySelector('pubDate').textContent);
+                return {
+                  path: new URL(link).pathname,
+                  published: Number.isNaN(+published) ? '' : published.toISOString(),
+                  text: body.textContent.trim().length,
+                  // What a feed reader would drop, break or show as stray text.
+                  unreadable: [...body.querySelectorAll('script, style, link, iframe, svg, button')].map((node) => node.tagName.toLowerCase()),
+                  relative: [...body.querySelectorAll('[href], [src]')].map((node) => node.getAttribute('href') ?? node.getAttribute('src')).filter((url) => !/^https?:\/\//.test(url)),
+                  // Images that link to the post, as paths on this site.
+                  posters: [...body.querySelectorAll('a > img')].filter((img) => img.parentElement.href === link).map((img) => ({ path: new URL(img.src).pathname, alt: img.alt })),
+                };
+              });
             });
-            if (JSON.stringify(feed) !== JSON.stringify(links)) fail(`${tag}: feed and index disagree`);
+            if (JSON.stringify(feed?.map((item) => item.path)) !== JSON.stringify(links)) fail(`${tag}: feed and index disagree`);
+            feedItems = Object.fromEntries((feed || []).map((item) => [item.path, item]));
+            for (const [i, item] of (feed || []).entries()) {
+              if (!item.text) fail(`${tag}: the feed item ${item.path} has no content:encoded text`);
+              if (item.unreadable.length) fail(`${tag}: the feed item ${item.path} carries markup a feed reader cannot show: ${[...new Set(item.unreadable)].join(', ')}`);
+              if (item.relative.length) fail(`${tag}: the feed item ${item.path} has relative URLs: ${item.relative.join(', ')}`);
+              if (item.published.slice(0, 10) !== dates[i] || item.published.slice(11, 19) === '00:00:00') fail(`${tag}: the feed item ${item.path} must be dated on the post's day, not at midnight (${item.published})`);
+            }
           } else {
             if (scenes.length || await page.locator('.demo-frame').count()) fail(`${tag}: a scene loaded before play`);
-            if (url === fixture && await page.locator('head meta[name=robots]').getAttribute('content', { timeout: 5000 }) !== 'noindex, nofollow') {
+            if ((url === fixture || url === textFixture) && await head(page, 'meta[name=robots]') !== 'noindex, nofollow') {
               fail(`${tag}: the draft fixture can be indexed`);
+            }
+            const published = await head(page, 'meta[property="article:published_time"]');
+            if (Number.isNaN(+new Date(published)) || published.slice(0, 10) !== await page.locator('article time').getAttribute('datetime') || published.slice(11, 19) === '00:00:00') {
+              fail(`${tag}: article:published_time must be a time on the post's date, not midnight (${published})`);
+            }
+            // A shared link shows the post's own demo poster, or the site's image when it has no demo.
+            const hasDemo = await page.locator('.demo').count() === 1;
+            if (url === fixture && !hasDemo || url === textFixture && hasDemo) fail(`${tag}: ${hasDemo ? 'a demo on the text-only fixture' : 'no demo on the demo fixture'}`);
+            const shared = new URL(await head(page, 'meta[property="og:image"]'));
+            const sharedAlt = await head(page, 'meta[property="og:image:alt"]');
+            if (shared.href !== await head(page, 'meta[name="twitter:image"]') || sharedAlt !== await head(page, 'meta[name="twitter:image:alt"]')) fail(`${tag}: og:image and twitter:image disagree`);
+            if (shared.pathname !== (hasDemo ? `${url}share.jpg` : '/og.png')) fail(`${tag}: wrong share image ${shared.pathname}`);
+            if (hasDemo && sharedAlt !== await page.locator('.demo-poster').getAttribute('alt')) fail(`${tag}: the share image is not described as the demo's poster`);
+            const image = await page.evaluate(async (src) => {
+              const response = await fetch(src);
+              const bitmap = response.ok && await createImageBitmap(await response.blob()).catch(() => null);
+              return { type: response.headers.get('content-type'), size: bitmap ? `${bitmap.width}x${bitmap.height}` : '' };
+            }, shared.pathname);
+            // Preview crawlers widely take JPEG and PNG, not WebP or AVIF.
+            if (image.type !== (hasDemo ? 'image/jpeg' : 'image/png') || !image.size || image.size !== `${await head(page, 'meta[property="og:image:width"]')}x${await head(page, 'meta[property="og:image:height"]')}`) {
+              fail(`${tag}: the share image is ${image.type} ${image.size}, not the declared size in a format previews accept`);
+            }
+            const item = feedItems[url];
+            if (item && hasDemo && !item.posters.some((poster) => poster.path === shared.pathname && poster.alt === sharedAlt)) fail(`${tag}: the feed item does not show the demo's poster linking to the post`);
+            if (hasDemo && theme === 'light') await checkNoScript(browser, url, tag);
+            if (!hasDemo) {
+              if (await page.locator('noscript').count()) fail(`${tag}: a no-script note without a demo`);
+              if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) fail(`${tag}: sideways scrolling`);
+              await page.screenshot({ path: path.join(shots, `blog-${url.split('/')[2]}-${theme}.png`) });
+              continue;
             }
             const fig = page.locator('.demo');
             const chapters = fig.getByRole('group', { name: 'Demo chapters' }).getByRole('button');
@@ -394,6 +485,7 @@ for (const p of blogOnly ? [] : paths.length ? paths : ['/']) {
     await page.goto(origin + p, { waitUntil: 'load' });
     await page.waitForTimeout(500);
     if ((await themeOf(page)) !== theme) fail(`${tag}: the page shows ${await themeOf(page)}, the system asks for ${theme}`);
+    if (await page.locator('head link[rel=alternate][type="application/rss+xml"]').getAttribute('href').catch(() => null) !== '/blog/rss.xml') fail(`${tag}: no RSS autodiscovery`);
     const other = theme === 'light' ? 'dark' : 'light';
     const switchTo = (t) => page.locator(`[data-theme-choice="${t}"]`).evaluate((b) => b.click()); // keep the demo in view
     const hero = page.locator('.hero-img');

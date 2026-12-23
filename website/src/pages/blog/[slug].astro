@@ -1,38 +1,34 @@
 ---
-import { getCollection, getEntry, render, type CollectionEntry } from 'astro:content';
+import { render, type CollectionEntry } from 'astro:content';
 import '@landing-round/demo.css';
 import { demo } from '@landing-round/demo.mjs';
 import demoClient from '@landing-round/demo-client.js?raw';
 import BlogLayout from '../../components/BlogLayout.astro';
-import { blogTitle, dateLabel, dateValue, fixtureSlug, postPath, publishedPosts } from '../../blog';
+import { blogTitle, builtPosts, dateLabel, dateValue, postPath, publishedAt, sharePath, shareSize } from '../../blog';
 
 export async function getStaticPaths() {
-  const posts = await publishedPosts();
-  // Preview drafts locally; the isolated browser-check build gets only its fixture.
-  if (import.meta.env.DEV) {
-    posts.push(...await getCollection('blog', ({ data }) => data.draft));
-  } else if (import.meta.env.MODE === 'blog-check') {
-    const fixture = await getEntry('blog', fixtureSlug);
-    if (!fixture?.data.draft) throw new Error('The blog browser-test fixture must be a draft');
-    posts.push(fixture);
-  }
-  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+  return (await builtPosts()).map((post) => ({ params: { slug: post.id }, props: { post } }));
 }
 
 const { post } = Astro.props as { post: CollectionEntry<'blog'> };
 const { title, description, date, author, draft, video } = post.data;
 const { Content } = await render(post);
+// A shared link to a post with a demo shows that demo's poster.
+const image = video && { path: sharePath(post.id), ...shareSize, alt: video.alt };
+// The demo needs scripts; without them the reader is told so and keeps the still.
+const demoHtml = video && `${demo(video)}
+<noscript><p class="demo-noscript">This demo needs JavaScript to play; without it you see a still, which you can <a href="${video.poster}">open at full size</a>.</p></noscript>`;
 ---
-<BlogLayout title={`${title} · ${blogTitle}`} {description} pathname={postPath(post.id)} type="article" noindex={draft}>
+<BlogLayout title={`${title} · ${blogTitle}`} {description} pathname={postPath(post.id)} type="article" noindex={draft} {image} published={publishedAt(date)}>
   <article>
     <h1>{title}</h1>
     <p class="byline">{author} · <time datetime={dateValue(date)}>{dateLabel(date)}</time></p>
-    {video.placement === 'top' && <Fragment set:html={demo(video)} />}
+    {video?.placement === 'top' && <Fragment set:html={demoHtml} />}
     <div class="prose"><Content /></div>
-    {video.placement === 'end' && <div class="demo-end"><Fragment set:html={demo(video)} /></div>}
+    {video?.placement === 'end' && <div class="demo-end"><Fragment set:html={demoHtml} /></div>}
     <p class="follow">New posts on Tuesdays. <a href="/blog/rss.xml">Subscribe with RSS</a> or see <a href="/blog/">all posts</a>.</p>
   </article>
-  <script is:inline set:html={demoClient}></script>
+  {video && <script is:inline set:html={demoClient}></script>}
 </BlogLayout>
 
 <style>
@@ -42,6 +38,7 @@ const { Content } = await render(post);
   .byline { margin-block: 10px 24px; color: var(--ah-ink-2); }
   .prose { margin-top: 28px; overflow-wrap: anywhere; }
   .demo-end { margin-top: 32px; }
+  article :global(.demo-noscript) { margin: 10px 0 0; font-size: .9rem; color: var(--ah-ink-2); }
   .follow { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--ah-line); color: var(--ah-ink-2); }
   .prose :global(img) { max-width: 100%; height: auto; }
   .prose :global(pre) { overflow-x: auto; padding: 14px; border-radius: var(--ah-r-lg); background: var(--ah-surface); }

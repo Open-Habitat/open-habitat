@@ -21,6 +21,7 @@ export const collections = {
         .refine((date) => +date % 86_400_000 === 0, 'Use a calendar date (YYYY-MM-DD)'),
       author: z.string().trim().min(1).default('Jari Mustonen'),
       draft: z.boolean(),
+      // A post without a demo is text and figures only.
       video: z.object({
         live: publicFile(/\.html$/),
         poster: publicFile(/\.(webp|avif|png|jpe?g)$/),
@@ -36,7 +37,7 @@ export const collections = {
       }).refine(({ length, chapters }) => !chapters || chapters.every(({ start }, i) =>
         start < length && (i === 0 ? start === 0 : start > chapters[i - 1].start)), {
         path: ['chapters'], message: 'Chapters must start at zero and increase to less than the video length',
-      }),
+      }).optional(),
     }),
   }),
   docs: defineCollection({ loader: docsCollectionLoader(), schema: docsSchema() }),
