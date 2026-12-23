@@ -7,6 +7,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/slackgrant"
 	"net/url"
 	"sync"
+	"time"
 )
 
 func (a *Manager) SiteAPIs() ([]ironproxy.SiteAPI, error) {
@@ -192,4 +193,25 @@ func (a *Manager) SlackWorkspaces(who string) ([]ironproxy.SlackWorkspace, error
 		return []ironproxy.SlackWorkspace{}, nil
 	}
 	return a.iron.SlackWorkspaces(who)
+}
+
+func (a *Manager) SiteAPILimits() (ironproxy.SiteAPILimits, error) {
+	if a.iron == nil {
+		return ironproxy.SiteAPILimits{}, ironproxy.ErrSiteAPIUnavailable
+	}
+	return a.iron.SiteAPILimits()
+}
+
+func (a *Manager) SetSiteAPILimit(ctx context.Context, service, person string, limit *int64) error {
+	if a.iron == nil {
+		return ironproxy.ErrSiteAPIUnavailable
+	}
+	return a.iron.SetSiteAPILimit(ctx, service, person, limit)
+}
+
+func (a *Manager) SiteAPIUsage(now time.Time) (ironproxy.SiteAPIUsage, error) {
+	if a.iron == nil {
+		return ironproxy.SiteAPIUsage{}, ironproxy.ErrSiteAPIUnavailable
+	}
+	return a.iron.SiteAPIUsage(now)
 }

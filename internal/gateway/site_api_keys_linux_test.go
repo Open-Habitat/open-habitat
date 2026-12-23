@@ -10,9 +10,11 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/ironproxy"
 )
@@ -135,5 +137,126 @@ func TestSiteAPIProbeAllowsOnlyPublicAddresses(t *testing.T) {
 		if !publicProbeIP(netip.MustParseAddr(v)) {
 			t.Errorf("refused public address %s", v)
 		}
+	}
+}
+
+func TestSiteAPILimitsTableAndChanges(t *testing.T) {
+	x := newAccessHarness(t)
+	ironDir := filepath.Join(x.dir, "iron")
+	newFakeIron(t, ironDir)
+	alice := x.login("42", "alice")
+	bob := x.login("43", "bob")
+	csrf := x.csrf(alice)
+	x.auth.siteAPIProbe = func(context.Context, *url.URL, string, string) error { return nil }
+	send := func(c *http.Cookie, proof, path string, body any, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		r := httptest.NewRequest(http.MethodPost, "https://host.test"+path, bytes.NewReader(b))
+		r.AddCookie(c)
+		r.Header.Set("Origin", "https://host.test")
+		r.Header.Set("X-Agent-Host-CSRF", proof)
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		x.h.ServeHTTP(w, r)
+		if w.Code != status {
+			t.Fatalf("%s %v: status %d, want %d: %s", path, body, w.Code, status, w.Body)
+		}
+		return w
+	}
+	d := ironproxy.SiteAPIDraft{SiteAPI: ironproxy.SiteAPI{Name: "Demo", Purpose: "Generate examples", Header: "X-Api-Key", Hosts: []string{"api.example.test"}, TestPath: "/check"}, Secret: "SYNTHETIC-DEMO-KEY-012345"}
+	var tested struct{ Receipt string }
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(json.Unmarshal(send(alice, csrf, siteAPIKeysPath+"/test", map[string]any{"draft": d}, 200).Body.Bytes(), &tested))
+	var saved struct{ Service ironproxy.SiteAPI }
+	must(json.Unmarshal(send(alice, csrf, siteAPIKeysPath+"/save", map[string]any{"draft": d, "receipt": tested.Receipt}, 200).Body.Bytes(), &saved))
+	id := saved.Service.ID
+	set := siteAPILimitsPath + "/set"
+
+	// Only an administrator's confirmed write changes a limit.
+	send(bob, x.csrf(bob), set, map[string]any{"service": id, "limit": 5}, 403)
+	send(alice, "wrong", set, map[string]any{"service": id, "limit": 5}, 403)
+	for _, bad := range []map[string]any{
+		{"service": id},                              // neither a limit nor a reset
+		{"service": id, "reset": true},               // a default has nothing to reset to
+		{"service": id, "limit": 5, "reset": true},   // both
+		{"service": id, "limit": -1},                 // the internal marker is not on the wire
+		{"service": id, "limit": 1000001},            // beyond the largest limit
+		{"service": id, "limit": "5"},                // not a number
+		{"service": id, "limit": 5, "person": "x y"}, // not a person
+		{"service": "not-an-id", "limit": 5},         // not a key
+		{"service": id, "limit": 5, "extra": true},   // unknown field
+	} {
+		send(alice, csrf, set, bad, 400)
+	}
+	send(alice, csrf, set, map[string]any{"service": "0123456789abcdef01234567", "limit": 5}, 409)
+
+	send(alice, csrf, set, map[string]any{"service": id, "limit": 50}, 200)
+	send(alice, csrf, set, map[string]any{"service": id, "person": "43", "limit": 0}, 200)
+	// The projection is another account's file: only its counts are taken.
+	today := x.auth.now().In(time.Local).Format("2006-01-02")
+	usage, _ := json.Marshal(map[string]any{"today": today, "rows": []map[string]any{
+		{"day": today, "person": "42", "service": id, "admitted": 12, "refused": 3},
+		{"day": "2020-01-01", "person": "42", "service": id, "admitted": 999, "refused": 999},
+	}})
+	must(os.WriteFile(filepath.Join(ironDir, "site-api-usage.json"), usage, 0600))
+	type table struct {
+		Today, Counts string
+		Services      []struct {
+			ID, Name string
+			Limit    *int64
+		}
+		People []struct {
+			ID, Name string
+			Cells    []struct {
+				Service       string
+				Used, Refused int64
+				Limit         *int64
+				Own           bool
+			}
+		}
+	}
+	read := func() table {
+		t.Helper()
+		w := request(x.h, "GET", siteAPILimitsPath, alice)
+		var v table
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &v) != nil || strings.Contains(w.Body.String(), "SYNTHETIC") || strings.Contains(w.Body.String(), "ohs_") {
+			t.Fatalf("table: %d %s", w.Code, w.Body)
+		}
+		return v
+	}
+	v := read()
+	if v.Today != today || v.Counts != "available" || len(v.Services) != 1 || v.Services[0].Limit == nil || *v.Services[0].Limit != 50 || len(v.People) != 2 {
+		t.Fatalf("table: %+v", v)
+	}
+	a, b := v.People[0].Cells[0], v.People[1].Cells[0]
+	if v.People[0].ID != "42" || a.Used != 12 || a.Refused != 3 || a.Limit == nil || *a.Limit != 50 || a.Own ||
+		v.People[1].ID != "43" || b.Used != 0 || b.Limit == nil || *b.Limit != 0 || !b.Own {
+		t.Fatalf("cells: %+v %+v", a, b)
+	}
+	// A person's own "no limit", and back to the default.
+	send(alice, csrf, set, map[string]any{"service": id, "person": "43", "limit": nil}, 200)
+	if c := read().People[1].Cells[0]; c.Limit != nil || !c.Own {
+		t.Fatalf("own no limit: %+v", c)
+	}
+	send(alice, csrf, set, map[string]any{"service": id, "person": "43", "reset": true}, 200)
+	if c := read().People[1].Cells[0]; c.Limit == nil || *c.Limit != 50 || c.Own {
+		t.Fatalf("reset to default: %+v", c)
+	}
+	send(alice, csrf, set, map[string]any{"service": id, "limit": nil}, 200)
+	if v := read(); v.Services[0].Limit != nil || v.People[0].Cells[0].Limit != nil {
+		t.Fatalf("no default limit: %+v", v)
+	}
+	// Unreadable counts are said, not shown as zero use.
+	must(os.WriteFile(filepath.Join(ironDir, "site-api-usage.json"), []byte(`{"rows":[{"day":"x"}]}`), 0600))
+	if v := read(); v.Counts != "unavailable" || v.People[0].Cells[0].Used != 0 {
+		t.Fatalf("unreadable counts: %+v", v)
+	}
+	if w := request(x.h, "GET", siteAPILimitsPath, bob); w.Code != 403 {
+		t.Fatal("a non-administrator read the table")
 	}
 }

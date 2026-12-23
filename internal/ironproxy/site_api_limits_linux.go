@@ -15,9 +15,12 @@ import (
 // "no limit" says what is meant.
 const MaxSiteAPILimit = 1_000_000
 
+// NoSiteAPILimit is a person's own "no limit", where the default has one.
+const NoSiteAPILimit = -1
+
 // SiteAPILimits are the daily request limits of site API keys: a default per
-// service and a person's own where it differs. A service or person not named
-// has no limit; 0 takes the service away. The gateway writes the file; the
+// service and a person's own where it differs. A service with no default has
+// no limit, a person not named has the default; 0 takes the service away. The gateway writes the file; the
 // decision service reads it at every call, so a change needs no reload to
 // bind, and iron's own route for a person at 0 goes at the next one.
 type SiteAPILimits struct {
@@ -50,7 +53,7 @@ func (d Dir) readSiteAPILimits() (SiteAPILimits, error) {
 			return l, errSiteAPILimits
 		}
 		for id, v := range own {
-			if !siteAPIID.MatchString(id) || !validLimit(v) {
+			if !siteAPIID.MatchString(id) || (v != NoSiteAPILimit && !validLimit(v)) {
 				return l, errSiteAPILimits
 			}
 		}
@@ -62,7 +65,7 @@ func (d Dir) readSiteAPILimits() (SiteAPILimits, error) {
 // is none; custom reports that it is the person's own, not the default.
 func (l SiteAPILimits) For(person, service string) (limit int64, limited, custom bool) {
 	if v, ok := l.People[person][service]; ok {
-		return v, true, true
+		return max(v, 0), v != NoSiteAPILimit, true
 	}
 	v, ok := l.Defaults[service]
 	return v, ok, false
@@ -127,11 +130,12 @@ func (s *Store) SiteAPILimits() (SiteAPILimits, error) {
 
 // SetSiteAPILimit sets the daily limit of a service: its default when person
 // is "", else that person's own. A nil limit removes the entry, which for a
-// default means no limit and for a person means the default again. The
+// default means no limit and for a person means the default again; a person's
+// own "no limit" is NoSiteAPILimit. The
 // decision service reads the file at the next call; iron is reloaded because
 // a limit of 0 has no route.
 func (s *Store) SetSiteAPILimit(ctx context.Context, service, person string, limit *int64) error {
-	if !siteAPIID.MatchString(service) || (person != "" && !validSubject(person)) || (limit != nil && !validLimit(*limit)) {
+	if !siteAPIID.MatchString(service) || (person != "" && !validSubject(person)) || (limit != nil && !validLimit(*limit) && (person == "" || *limit != NoSiteAPILimit)) {
 		return ErrSiteAPIDraft
 	}
 	s.mu.Lock()

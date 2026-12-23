@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/site-api-limits.schema.json",
+  "title": "Site API key daily limits",
+  "description": "Administrator only. GET /api/v1/server/site-api-keys/limits is the people by keys table: each key's default daily request limit and, per person, today's admitted and refused calls with the limit that applies. POST /limits/set changes one default or one person's limit. Counts are requests admitted before forwarding, by calendar day of the server; nothing of a request is included.",
+  "oneOf": [{"$ref": "#/$defs/table"}, {"$ref": "#/$defs/changed"}],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[0-9a-f]{24}$"},
+    "person": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-z0-9:]+$"},
+    "limit": {
+      "description": "Requests per day; null is no limit. 0 takes the service away from the person.",
+      "type": ["integer", "null"], "minimum": 0, "maximum": 1000000
+    },
+    "count": {"type": "integer", "minimum": 0},
+    "table": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "today", "renews", "counts", "services", "people"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "today": {"type": "string", "format": "date"},
+        "renews": {"description": "When today's counts start again: the server's next midnight.", "type": "string", "format": "date-time"},
+        "counts": {"description": "unavailable: the counts could not be read; used and refused are then 0 and say nothing.", "enum": ["available", "unavailable"]},
+        "services": {
+          "type": "array", "maxItems": 32,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "name", "limit"],
+            "properties": {"id": {"$ref": "#/$defs/id"}, "name": {"type": "string", "minLength": 1, "maxLength": 120}, "limit": {"$ref": "#/$defs/limit"}}
+          }
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "name", "cells"],
+            "properties": {
+              "id": {"$ref": "#/$defs/person"},
+              "name": {"type": "string", "minLength": 1, "maxLength": 100},
+              "cells": {
+                "description": "One per service, in the order of services.",
+                "type": "array", "maxItems": 32,
+                "items": {
+                  "type": "object", "additionalProperties": false, "required": ["service", "used", "refused", "limit", "own"],
+                  "properties": {
+                    "service": {"$ref": "#/$defs/id"},
+                    "used": {"$ref": "#/$defs/count"},
+                    "refused": {"description": "Calls refused today because the limit was reached.", "$ref": "#/$defs/count"},
+                    "limit": {"$ref": "#/$defs/limit"},
+                    "own": {"description": "The limit is this person's own, not the key's default.", "type": "boolean"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "set": {
+      "description": "Without person, limit is the key's default. With person, limit is that person's own, and reset true returns them to the default instead.",
+      "type": "object", "additionalProperties": false, "required": ["service"],
+      "properties": {
+        "service": {"$ref": "#/$defs/id"},
+        "person": {"$ref": "#/$defs/person"},
+        "limit": {"$ref": "#/$defs/limit"},
+        "reset": {"const": true}
+      },
+      "oneOf": [
+        {"required": ["limit"], "not": {"required": ["reset"]}},
+        {"required": ["reset", "person"], "not": {"required": ["limit"]}}
+      ]
+    },
+    "changed": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version"],
+      "properties": {"schema_version": {"const": 1}}
+    }
+  }
+}
