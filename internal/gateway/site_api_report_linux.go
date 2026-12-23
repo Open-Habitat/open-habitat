@@ -44,9 +44,12 @@ const (
 
 type siteAPIVerdict struct {
 	revision string
-	checked  time.Time
-	refused  bool
-	testing  bool
+	// since is the start of the run the verdict is about: another run is
+	// another question.
+	since   time.Time
+	checked time.Time
+	refused bool
+	testing bool
 }
 
 type siteAPIHealth struct {
@@ -66,24 +69,22 @@ type siteAPIFailing struct {
 // siteAPIRefused reports a test the service answered 401 or 403.
 func siteAPIRefused(err error) bool { return errors.Is(err, errSiteAPIProbeRefused) }
 
-// noteSiteAPITest records what a test of the stored key, unchanged, found.
+// noteSiteAPITest takes in what the administrator's own test of the stored
+// key on its saved route found. A passing test clears the key; a refused one
+// makes the next read ask at once, so that the finding is still the run's.
 func (a *Auth) noteSiteAPITest(v ironproxy.SiteAPI, err error) {
 	h := &a.siteHealth
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.verdicts == nil {
-		h.verdicts = map[string]*siteAPIVerdict{}
-	}
 	verdict := h.verdicts[v.ID]
 	if verdict == nil || verdict.revision != v.Revision {
-		verdict = &siteAPIVerdict{revision: v.Revision}
-		h.verdicts[v.ID] = verdict
+		return
 	}
 	switch {
 	case err == nil:
 		verdict.refused, verdict.checked = false, a.now()
 	case siteAPIRefused(err):
-		verdict.refused, verdict.checked = true, a.now()
+		verdict.checked = time.Time{}
 	}
 }
 
@@ -112,9 +113,12 @@ func (a *Auth) siteAPIFailures(services []ironproxy.SiteAPI, usage ironproxy.Sit
 			h.verdicts[v.ID] = verdict
 		}
 		run, running := runs[v.ID]
-		if !running {
-			// The service has taken the key since: whatever a test said is over.
-			verdict.refused = false
+		if !running || !run.Since.Equal(verdict.since) {
+			// The service has taken the key since, or this is another run:
+			// whatever a test said of the earlier one is over.
+			verdict.refused, verdict.checked, verdict.since = false, time.Time{}, run.Since
+		}
+		if !running || run.Failed < siteAPIRunCalls || now.Sub(run.Since) < siteAPIRunAge {
 			continue
 		}
 		if verdict.refused {
@@ -124,22 +128,24 @@ func (a *Auth) siteAPIFailures(services []ironproxy.SiteAPI, usage ironproxy.Sit
 		if verdict.checked.IsZero() {
 			wait = 0
 		}
-		if !confirm || verdict.testing || run.Failed < siteAPIRunCalls || now.Sub(run.Since) < siteAPIRunAge || now.Sub(verdict.checked) < wait {
+		if !confirm || verdict.testing || now.Sub(verdict.checked) < wait {
 			continue
 		}
 		verdict.testing = true
 		h.tests.Add(1)
-		go a.confirmSiteAPI(v, verdict)
+		go a.confirmSiteAPI(v, verdict, run.Since)
 	}
+	// Only a read of every key may forget one: a person's list leaves out
+	// the keys that are not theirs.
 	for id := range h.verdicts {
-		if !known[id] {
+		if confirm && !known[id] {
 			delete(h.verdicts, id)
 		}
 	}
 	return out
 }
 
-func (a *Auth) confirmSiteAPI(v ironproxy.SiteAPI, verdict *siteAPIVerdict) {
+func (a *Auth) confirmSiteAPI(v ironproxy.SiteAPI, verdict *siteAPIVerdict, since time.Time) {
 	h := &a.siteHealth
 	defer h.tests.Done()
 	ctx, cancel := context.WithTimeout(context.Background(), siteAPITestTimeout)
@@ -157,6 +163,9 @@ func (a *Auth) confirmSiteAPI(v ironproxy.SiteAPI, verdict *siteAPIVerdict) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	verdict.testing = false
+	if !verdict.since.Equal(since) {
+		return // the run the test was about has ended meanwhile
+	}
 	switch {
 	case err == nil:
 		verdict.refused, verdict.checked = false, now

@@ -17,6 +17,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os/user"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -285,9 +286,16 @@ func (a *Auth) siteAPIKeysHTTP(w http.ResponseWriter, r *http.Request) {
 		err := a.keys.SiteAPIProbe(body.Draft, func(target *url.URL, header, value string) error {
 			return probe(r.Context(), target, header, value)
 		})
-		if body.Draft.ID != "" && body.Draft.Secret == "" {
-			// The stored key on its saved route: what the bell goes by.
-			a.noteSiteAPITest(body.Draft.SiteAPI, err)
+		if body.Draft.Secret == "" {
+			// Only the stored key on exactly its saved route says anything
+			// of the key the bell is about; an edited draft is a draft's test.
+			if stored, listErr := a.keys.SiteAPIs(); listErr == nil {
+				for _, v := range stored {
+					if reflect.DeepEqual(v, body.Draft.SiteAPI) {
+						a.noteSiteAPITest(v, err)
+					}
+				}
+			}
 		}
 		if err != nil {
 			siteAPIKeysError(w, err)

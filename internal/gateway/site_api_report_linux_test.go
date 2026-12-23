@@ -34,7 +34,7 @@ func TestSiteAPIReportOwnUseAndKeyHealth(t *testing.T) {
 	// What the service says to the test of the stored key.
 	var answer atomic.Pointer[error]
 	var tests atomic.Int64
-	x.auth.siteAPIProbe = func(_ context.Context, target *url.URL, header, value string) error {
+	probe := func(_ context.Context, target *url.URL, header, value string) error {
 		tests.Add(1)
 		if target.String() != "https://api.example.test/check" || header != "X-Api-Key" || value != secret {
 			t.Errorf("the test left the saved route: %s %s", target, header)
@@ -44,6 +44,7 @@ func TestSiteAPIReportOwnUseAndKeyHealth(t *testing.T) {
 		}
 		return nil
 	}
+	x.auth.siteAPIProbe = probe
 	say := func(err error) { answer.Store(&err) }
 	send := func(c *http.Cookie, proof, path string, body any, status int) *httptest.ResponseRecorder {
 		t.Helper()
@@ -260,6 +261,34 @@ func TestSiteAPIReportOwnUseAndKeyHealth(t *testing.T) {
 	if read(); tests.Load() != asked {
 		t.Fatal("the test was repeated at once")
 	}
+	// A person the key is not for reads their use: the finding and the
+	// pause before the next test stay.
+	send(alice, csrf, set, map[string]any{"service": id, "person": "43", "limit": 0}, 200)
+	get(siteAPIOwnUsePath, bob, &mine)
+	if h := read(); len(h.Failing) != 1 || tests.Load() != asked {
+		t.Fatalf("a person's read forgot the finding or retested: %+v", h)
+	}
+	send(alice, csrf, set, map[string]any{"service": id, "person": "43", "limit": 5}, 200)
+	// A test of an edited draft, on a path the key may not use, says nothing
+	// of the stored key; nor does a passing one clear it.
+	edited := ironproxy.SiteAPIDraft{SiteAPI: demo}
+	edited.TestPath = "/other"
+	x.auth.siteAPIProbe = func(context.Context, *url.URL, string, string) error { return nil }
+	send(alice, csrf, siteAPIKeysPath+"/test", map[string]any{"draft": edited}, 200)
+	x.auth.siteAPIProbe = probe
+	if h := read(); len(h.Failing) != 1 {
+		t.Fatalf("a draft's test cleared the stored key: %+v", h)
+	}
+	// Another run that has only begun is not the confirmed one.
+	project(run(now.Add(-5*time.Second), 1))
+	if h := read(); len(h.Failing) != 0 || tests.Load() != asked {
+		t.Fatalf("a new short run inherited the finding: %+v", h)
+	}
+	project(run(since, 14))
+	if h := read(); len(h.Failing) != 1 {
+		t.Fatalf("the lasting run was not confirmed again: %+v", h)
+	}
+	asked = tests.Load()
 	get(siteAPIReportPath, alice, &v)
 	if f := v.Services[0].Failing; f == nil || f.Failed != 14 {
 		t.Fatalf("the report does not say the key stopped: %+v", v.Services[0])

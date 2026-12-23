@@ -122,6 +122,7 @@ func openUsageLedger(dir Dir, now func() time.Time) (*usageLedger, error) {
 		db.Close()
 		return nil, err
 	}
+	l.saveHealth() // drops what readRuns did not keep
 	_ = l.publish()
 	go l.run()
 	return l, nil
@@ -295,6 +296,7 @@ func (l *usageLedger) readRuns() error {
 		return err
 	}
 	defer rows.Close()
+	oldest := l.now().AddDate(0, 0, -UsageRetentionDays).Format(usageDay)
 	l.healthMu.Lock()
 	defer l.healthMu.Unlock()
 	for rows.Next() {
@@ -305,8 +307,12 @@ func (l *usageLedger) readRuns() error {
 		}
 		run.since, _ = time.Parse(time.RFC3339Nano, since)
 		run.last, _ = time.Parse(time.RFC3339Nano, last)
-		if !run.since.IsZero() && !run.last.IsZero() && run.failed > 0 {
+		// The same retention turn applies: a run older than the kept days
+		// is not brought back by a restart.
+		if !run.since.IsZero() && !run.last.IsZero() && run.failed > 0 && run.last.Format(usageDay) >= oldest {
 			l.runs[service] = run
+		} else {
+			l.runsDirty[service] = true
 		}
 	}
 	return rows.Err()

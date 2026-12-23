@@ -57,6 +57,12 @@ func TestKeyHealthCountsOnlyAnswersToASwappedSiteKey(t *testing.T) {
 	if !s.Counting() {
 		t.Fatal("the counts did not open")
 	}
+	// Nothing is attributed before admission has read the services: the
+	// log's reader reads no file itself.
+	s.observe([]byte(auditLine("images.example", "/v1/x", 401, dir.siteAPIs(), "X-Api-Key", answeredOK)))
+	if _, _, err := s.snapshot(); err != nil {
+		t.Fatal(err)
+	}
 	file := dir.siteAPIs()
 	state := func() SiteAPIUsage {
 		t.Helper()
@@ -116,6 +122,9 @@ func TestKeyHealthCountsOnlyAnswersToASwappedSiteKey(t *testing.T) {
 	s.Close()
 	s = NewDecider(dir, func() time.Time { return *clock.Load() })
 	defer s.Close()
+	if _, _, err := s.snapshot(); err != nil {
+		t.Fatal(err)
+	}
 	if got := run(state(), demo.ID); got.Failed != 4 || !got.Since.Equal(start) {
 		t.Fatalf("after a restart: %+v", got)
 	}
@@ -139,6 +148,19 @@ func TestKeyHealthCountsOnlyAnswersToASwappedSiteKey(t *testing.T) {
 	}
 	if u = state(); len(u.Denying) != 0 || len(u.Denied) != 0 {
 		t.Fatalf("kept past retention: %+v", u)
+	}
+	// Nor does a restart after the retention bring an old run back.
+	set(start)
+	s.observe([]byte(auditLine("images.example", "/v1/x", 401, file, "X-Api-Key", answeredOK)))
+	if u = state(); run(u, demo.ID).Failed != 1 {
+		t.Fatalf("a new run: %+v", u.Denying)
+	}
+	s.Close()
+	set(start.AddDate(0, 0, UsageRetentionDays+2))
+	s = NewDecider(dir, func() time.Time { return *clock.Load() })
+	defer s.Close()
+	if u = state(); len(u.Denying) != 0 {
+		t.Fatalf("a restart brought back an expired run: %+v", u.Denying)
 	}
 	// Nothing of a request is in what the gateway reads.
 	b, err := os.ReadFile(dir.UsagePath())

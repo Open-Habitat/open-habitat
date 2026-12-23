@@ -153,6 +153,9 @@ type Decider struct {
 	stamp  string
 	index  *decisionIndex
 	limits SiteAPILimits
+	// known is the last index admission read, for the reader of iron's log,
+	// which must not read files itself.
+	known *decisionIndex
 	// held is until when site key calls to a host are refused because iron
 	// could not relay an answer from it (see observeLog).
 	held map[string]time.Time
@@ -206,7 +209,7 @@ func (s *Decider) snapshot() (*decisionIndex, SiteAPILimits, error) {
 	}
 	// The stamp is from before the read: a file replaced meanwhile differs
 	// from it at the next call, which then reads again.
-	s.stamp, s.index, s.limits = stamp.String(), index, limits
+	s.stamp, s.index, s.limits, s.known = stamp.String(), index, limits, index
 	return index, limits, nil
 }
 
@@ -381,8 +384,12 @@ func (s *Decider) observeAnswer(line []byte) {
 	if len(headers) == 0 {
 		return
 	}
-	index, _, err := s.snapshot()
-	if err != nil {
+	// What admission last read: the call this record is of was admitted from
+	// it or from a later one. The log's reader touches no file.
+	s.mu.Lock()
+	index := s.known
+	s.mu.Unlock()
+	if index == nil {
 		return
 	}
 	host := strings.TrimSuffix(strings.ToLower(record.Audit.Host), ":443")
