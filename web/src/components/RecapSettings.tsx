@@ -6,7 +6,8 @@ import { RecapCard } from "./RecapCard";
 import { ScaleSlider } from "./ScaleSlider";
 import { Surface } from "./Surface";
 import "./Settings.css";
-import { liveText } from "../i18n";
+import { liveText, textNow } from "../i18n";
+import { factsText } from "../text/facts";
 import { recapSettingsText } from "../text/recapSettings";
 
 const txt = liveText(recapSettingsText);
@@ -94,8 +95,9 @@ export const recapDelayStops = [
 export function formatDelay(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
-  if (!minutes) return `${rest} s`;
-  return rest ? `${minutes} min ${rest} s` : `${minutes} min`;
+  const t = textNow(factsText);
+  if (!minutes) return t.seconds(rest);
+  return rest ? t.minutesSeconds(minutes, rest) : t.minutes(minutes);
 }
 
 type NumberRow = {

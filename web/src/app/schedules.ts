@@ -249,7 +249,7 @@ export type ScheduleAction =
   | { acknowledgeRun: number };
 export type ActionOutcome =
   | { kind: "ok"; run?: ScheduleRun }
-  | { kind: "refused"; code: string; message?: string }
+  | { kind: "refused"; code: string; model?: string }
   | { kind: "uncertain" }
   | { kind: "login" };
 
@@ -321,10 +321,16 @@ export async function scheduleAction(
     conflict
   ) {
     const reply = (await readJSON(conflict, 4096).catch(() => undefined)) as
-      | { error?: { message?: unknown } }
+      | { error?: { details?: { provider?: unknown; model?: unknown } } }
       | undefined;
-    if (typeof reply?.error?.message === "string")
-      return { ...outcome, message: reply.error.message };
+    const choice = reply?.error?.details;
+    if (
+      typeof choice?.provider === "string" &&
+      typeof choice.model === "string" &&
+      choice.provider.length > 0 &&
+      choice.model.length > 0
+    )
+      return { ...outcome, model: `${choice.provider}/${choice.model}` };
   } else {
     void conflict?.body?.cancel().catch(() => {});
   }

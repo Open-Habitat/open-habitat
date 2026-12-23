@@ -6,8 +6,17 @@ import { catalog } from "../i18n";
 // language may choose another.
 const fi = {
   separator: " · ",
+  seconds: (seconds: number) => `${seconds} s`,
+  minutes: (minutes: number) => `${minutes} min`,
+  minutesSeconds: (minutes: number, seconds: number) =>
+    `${minutes} min ${seconds} s`,
+  hoursMinutes: (hours: number, minutes: number) => `${hours} h ${minutes} min`,
 };
 
 export const factsText = catalog(fi, {
   separator: " · ",
+  seconds: (seconds) => `${seconds} s`,
+  minutes: (minutes) => `${minutes} min`,
+  minutesSeconds: (minutes, seconds) => `${minutes} min ${seconds} s`,
+  hoursMinutes: (hours, minutes) => `${hours} h ${minutes} min`,
 });

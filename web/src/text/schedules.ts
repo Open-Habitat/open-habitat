@@ -196,6 +196,8 @@ const fi = {
   modelOnlyHere:
     "Valinta koskee vain tätä ajastusta. Keskustelujen malli ei vaihdu.",
   modelPaused: "Jatka ajastusta erikseen. Väliin jääneitä ajoja ei tehdä.",
+  interactiveModel: (model: string) =>
+    `${model} käy vain keskusteluihin; valitse malli, joka tukee ajastettuja ajoja.`,
   modelSaved: "Ajastuksen malli tallennettu.",
   saveModel: "Tallenna malli",
   closeModel: "Sulje mallivalinta",
@@ -484,6 +486,8 @@ export const schedulesText = catalog(
     resumed: (name) => `${name} resumed.`,
     runStarted:
       "Run started as a new conversation. It shows in Runs and in Running.",
+    interactiveModel: (model) =>
+      `${model} is for interactive chat only; choose a model that supports scheduled runs.`,
     runFailed: (reason) => `The run could not start: ${reason}.`,
     deleted: (name) => `${name} deleted. Its runs stay as conversations.`,
     copied: (id) => `Id ${id} copied.`,

@@ -16,6 +16,7 @@ import {
 import { checksWord, prName, workClause } from "../app/workSentence";
 import { formatDate, textNow, useText } from "../i18n";
 import { backgroundStripText } from "../text/backgroundStrip";
+import { factsText } from "../text/facts";
 import { ControlButton, LinkRow } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
 import {
@@ -81,11 +82,12 @@ const LEAVE_MS = 1500;
 
 const duration = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
+  const t = textNow(factsText);
   return s < 60
-    ? `${s} s`
+    ? t.seconds(s)
     : s < 3600
-      ? `${Math.floor(s / 60)} min`
-      : `${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min`;
+      ? t.minutes(Math.floor(s / 60))
+      : t.hoursMinutes(Math.floor(s / 3600), Math.floor(s / 60) % 60);
 };
 const clock = (ms: number) =>
   formatDate(ms, { hour: "2-digit", minute: "2-digit" });

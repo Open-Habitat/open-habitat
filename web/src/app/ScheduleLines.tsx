@@ -164,7 +164,9 @@ export function ScheduleChangeLine({ fact }: { fact: ScheduleChangeFact }) {
     const outcome = await scheduleAction(csrf, fact.schedule_id, action);
     setRefusal(
       outcome.kind === "refused"
-        ? (outcome.message ?? t.failed[outcome.code as keyof typeof t.failed])
+        ? outcome.code === "model_interactive_only" && outcome.model
+          ? t.interactiveModel(outcome.model)
+          : t.failed[outcome.code as keyof typeof t.failed]
         : undefined,
     );
     setBusy(false);

@@ -309,7 +309,11 @@ function ListRow({
         <span className="sc-row-meta">
           {s.state === "active" && s.next_run_at && enabled
             ? `${t.nextRun} ${fullTime(s.next_run_at)}`
-            : (s.model_refusal?.message ?? noRunsText(s, enabled))}
+            : s.model_refusal
+              ? t.interactiveModel(
+                  `${s.model_refusal.choice.provider}/${s.model_refusal.choice.model}`,
+                )
+              : noRunsText(s, enabled)}
         </span>
       </button>
     </li>
@@ -394,9 +398,9 @@ function Detail({
         );
     } else if (outcome.kind === "refused") {
       onSaid(
-        outcome.message ??
-          t.failed[outcome.code as keyof typeof t.failed] ??
-          t.failed.other,
+        outcome.code === "model_interactive_only" && outcome.model
+          ? t.interactiveModel(outcome.model)
+          : (t.failed[outcome.code as keyof typeof t.failed] ?? t.failed.other),
       );
       if (
         action === "resume" &&
@@ -543,7 +547,9 @@ function Detail({
           <ServiceFailureRow
             data-testid="schedule-model-refusal"
             status="waiting"
-            message={s.model_refusal.message}
+            message={t.interactiveModel(
+              `${s.model_refusal.choice.provider}/${s.model_refusal.choice.model}`,
+            )}
             detail={t.modelPaused}
           />
         ) : null}
@@ -809,13 +815,15 @@ function RunsPane({
           const showModel =
             r.model !== undefined && r.model !== (s.model ?? "");
           const modelId = `sc-run-model-${s.id}-${r.n}`;
-          const what: ReactNode =
-            r.refusal?.message ??
-            (r.state === "skipped"
+          const what: ReactNode = r.refusal
+            ? t.interactiveModel(
+                `${r.refusal.choice.provider}/${r.refusal.choice.model}`,
+              )
+            : r.state === "skipped"
               ? `${r.reason ? t.reason[r.reason] : t.state.skipped}; ${r.catch_up_run ? t.catchUp(r.catch_up_run) : t.noConversation}`
               : r.state === "failed"
                 ? `${failureTitle(r)}${duration(r) ? `${factSeparator()}${duration(r)}` : ""}`
-                : duration(r));
+                : duration(r);
           const body = (
             <>
               <span className="sc-run-icon" aria-hidden="true">
