@@ -1261,6 +1261,11 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	// Read before the lock, answered after a repeat: a message that was already
 	// taken stays what it was, whatever the rules say now.
 	var paused *aiRuleRefusal
+	if strings.HasPrefix(body.Message, recapCommand) && c.aiLimits().Limited() {
+		// The daemon's own command, which names the paused routes with it.
+		snapshotError(w, 400, "invalid_request")
+		return
+	}
 	if model == "" {
 		paused = c.turnRefusal(r.Context(), id, body.FirstChoice)
 	}

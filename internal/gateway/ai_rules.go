@@ -26,7 +26,13 @@ func (a *Auth) aiLimits() siterules.AI {
 	if !ok {
 		return siterules.Unlimited()
 	}
-	return siterules.AILimits(p.ReadSiteRulesSnapshot())
+	limits := siterules.AILimits(p.ReadSiteRulesSnapshot())
+	if !limits.Unknown() {
+		if off := limits.OwnKeysOff(); a.ownKeysOff.Swap(off) != off && off {
+			go a.markSiteCopies(context.Background())
+		}
+	}
+	return limits
 }
 
 // aiConflictLocked names the setting of the site's own that limits exclude:
@@ -110,11 +116,12 @@ func (a *Auth) aiEditConflict(state siterules.AdminState, edit siterules.Edit) (
 
 var aiConflictCodes = map[string]string{"site_key": "site_rule_strands_site_key", "offer": "site_rule_strands_onboarding"}
 
-// markSiteCopies follows an administrator's change that pauses personal keys:
-// each person with a recorded copy of the site's key has their daemon mark it,
+// markSiteCopies runs when this process first sees personal keys off, whether
+// an administrator or site.json turned them off: each person with a recorded copy of the site's key has their daemon mark it,
 // where Pi still holds exactly that copy. Copies given by earlier releases
 // carry no mark and would otherwise be taken for personal keys. It runs once
-// and nothing retries; giving the key again marks it too.
+// for each such change, and again after a restart, which reaches a person it
+// missed; giving the key again marks it too.
 func (a *Auth) markSiteCopies(ctx context.Context) {
 	marked, missed := a.keys.MarkModelCopies(ctx, a.modelKeyGuard(""), a.keyRoute)
 	if marked+missed > 0 {

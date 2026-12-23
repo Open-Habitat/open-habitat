@@ -375,3 +375,35 @@ func TestAIRuleRefusesWorkersByName(t *testing.T) {
 		t.Fatalf("the named alternative: %+v", got)
 	}
 }
+
+// One proxy token stands for a person's own key and the site's. Neither giving
+// nor marking the site key may relabel the token of a personal key.
+func TestSiteKeyDoesNotRelabelAPersonalProxyToken(t *testing.T) {
+	p, home := piFixture(t)
+	ctx := context.Background()
+	token := "ohp_" + strings.Repeat("t", 32)
+	if got, err := p.SaveProxyToken(ctx, "openai", token, "abcd", ""); err != nil || got != "saved" {
+		t.Fatalf("personal token: %s %v", got, err)
+	}
+	if got, err := p.MarkSiteKey(ctx, "openai", SiteKeyInput{Salt: testSalt, Current: testFingerprint(token), Earlier: []string{}}); err != nil || got != "own" {
+		t.Fatalf("mark: %s %v", got, err)
+	}
+	if got, err := p.GiveSiteKey(ctx, "openai", SiteKeyInput{Salt: testSalt, Key: token, Earlier: []string{}}); err != nil || got != "kept" {
+		t.Fatalf("give: %s %v", got, err)
+	}
+	if siteKeyCopy(home, "openai") {
+		t.Fatal("a personal key passes for the site's")
+	}
+}
+
+func TestExcludedRouteEndsAPendingSignIn(t *testing.T) {
+	rules := &ruleSwitch{}
+	rules.set(t, `["openai"]`, `true`)
+	p := &PiDevice{Home: t.TempDir(), SiteRules: rules.read}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	p.endWhenExcluded(ctx, cancel, "openai-codex")
+	if ctx.Err() != context.Canceled {
+		t.Fatal(ctx.Err())
+	}
+}

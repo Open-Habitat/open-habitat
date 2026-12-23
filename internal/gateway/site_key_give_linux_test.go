@@ -76,7 +76,7 @@ func (f *fakePi) serve(t *testing.T, path string) {
 			state = "earlier"
 		}
 		w.Header().Set("Content-Type", "application/json")
-		if body["action"] == "check" {
+		if body["action"] == "check" || body["action"] == "mark" {
 			json.NewEncoder(w).Encode(map[string]any{"schema_version": 1, "state": state})
 			return
 		}

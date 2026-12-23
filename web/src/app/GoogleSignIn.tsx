@@ -50,11 +50,15 @@ export function GoogleSignIn({
   window: inWindow,
   onboarding = false,
   refused = false,
+  blocked = false,
   existingOnly = false,
   settingsDetails,
   missingNotice,
 }: {
   csrf?: string;
+  /** Nothing new may be connected here now. A pending attempt can still be
+   * cancelled. */
+  blocked?: boolean;
   onSignedIn?: () => void;
   /** In the sign-in window over a conversation (AISignIn.tsx): the person
    * asked to sign in again by opening it, so the attempt starts at once,
@@ -264,7 +268,7 @@ export function GoogleSignIn({
                     size="row"
                     variant="primary"
                     type="submit"
-                    isDisabled={busy || !csrf || !addressValid}
+                    isDisabled={busy || !csrf || blocked || !addressValid}
                   >
                     {txt.confirm}
                   </ControlButton>
@@ -287,7 +291,7 @@ export function GoogleSignIn({
             size="row"
             variant="primary"
             type="button"
-            isDisabled={busy || !csrf}
+            isDisabled={busy || !csrf || blocked}
             data-testid="google-sign-in-start"
             onPress={() => void action("POST")}
           >
@@ -338,6 +342,7 @@ export function GoogleSignIn({
       isDisabled={
         busy ||
         !csrf ||
+        blocked ||
         !login ||
         login.state === "unavailable" ||
         (existingOnly && !existing && !refused)
@@ -453,7 +458,7 @@ export function GoogleSignIn({
                   data-testid="google-address-confirm"
                   size="row"
                   type="submit"
-                  isDisabled={busy || !csrf || !addressValid}
+                  isDisabled={busy || !csrf || blocked || !addressValid}
                 >
                   {txt.confirm}
                 </ControlButton>

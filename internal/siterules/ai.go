@@ -115,6 +115,9 @@ func AILimits(s Snapshot, err error) AI {
 // Limited reports whether any rule could pause anything.
 func (a AI) Limited() bool { return !a.all || !a.ownKeys }
 
+// OwnKeysOff reports whether personal API keys are paused by a rule that was read.
+func (a AI) OwnKeysOff() bool { return !a.unknown && !a.ownKeys }
+
 // Unknown reports that the rules could not be read, so nothing is allowed.
 func (a AI) Unknown() bool { return a.unknown }
 

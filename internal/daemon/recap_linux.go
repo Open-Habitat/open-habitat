@@ -449,6 +449,7 @@ type recapExtensionOutcome struct {
 	Detail  string `json:"detail"`
 }
 
+const recapCommand = "/oh-conversation-recap"
 const recapOutcomePrefix = "oh-conversation-recap:"
 
 // noteRecapOutcome keeps the recap extension's report out of the live stream:
@@ -583,7 +584,7 @@ func (c *ConversationController) generateRecap(s *conversation, trigger string, 
 		}
 		return recapOutcome{Reason: "superseded", Through: latest.ID}
 	}
-	command := "/oh-conversation-recap"
+	command := recapCommand
 	if trigger == "automatic" {
 		command += " automatic"
 	}

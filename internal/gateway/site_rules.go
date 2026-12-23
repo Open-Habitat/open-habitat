@@ -202,8 +202,8 @@ func (a *Auth) adminSiteRulesHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	state, err := p.EditSiteRule(r.Context(), edit, s.identity.Subject)
-	if err == nil && edit.ID == siterules.AIOwnKeys && string(edit.Value) == "false" {
-		go a.markSiteCopies(context.WithoutCancel(r.Context()))
+	if err == nil && edit.ID == siterules.AIOwnKeys {
+		a.aiLimits() // Notices the change at once.
 	}
 	if ar := requestAudit(r.Context()); ar != nil && err == nil {
 		// Publication succeeded even if the session cannot receive the

@@ -1124,9 +1124,9 @@ command, or reads those files, is not blocked. Microsoft 365, Google and
 Dropbox are not affected.
 
 Without the key proxy, a site key copy given before this release is not marked
-as the site's. Turning personal keys off in the browser marks the recorded
-copies. If you declare the rule in `site.json` instead, give the site key again
-to people whose copy shows as paused.
+as the site's. When personal keys are turned off, the gateway marks the
+recorded copies. If a person could not be reached, their copy shows as paused
+until the gateway restarts or you give them the site key again.
 
 Read the current values and sources with `open-habitat admin rules list
 --json` as root. An administrator can turn on **Rules settings page** under

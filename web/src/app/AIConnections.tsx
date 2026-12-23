@@ -781,11 +781,8 @@ function Subscriptions({
           {claudeConnected && claudeContent}
           {google && (
             <GoogleSignIn
-              csrf={
-                unavailable(server, google) || google.rule_off
-                  ? undefined
-                  : csrf
-              }
+              csrf={csrf}
+              blocked={unavailable(server, google) || !!google.rule_off}
               existingOnly={!canOffer(google)}
               missingNotice={
                 showMissingGoogle && (
@@ -837,7 +834,8 @@ function Subscriptions({
   };
   return claude ? (
     <ClaudeSignIn
-      csrf={unavailable(server, claude) || claude.rule_off ? undefined : csrf}
+      csrf={csrf}
+      blocked={unavailable(server, claude) || !!claude.rule_off}
       onSignedIn={() => signIn("claude-bridge")}
       refused={!claude.rule_off && aiRefused.includes("claude-bridge")}
       settingsLayout={layout}

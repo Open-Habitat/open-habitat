@@ -41,10 +41,14 @@ export function ClaudeSignIn({
   onboarding = false,
   window: inWindow,
   refused = false,
+  blocked = false,
   settingsLayout,
   settingsDetails,
 }: {
   csrf?: string;
+  /** Nothing new may be connected here now. A pending attempt can still be
+   * cancelled. */
+  blocked?: boolean;
   /** Stacked inside the onboarding AI step's Claude row, which owns the
    * heading: numbered steps like the ChatGPT sign-in. Settings keeps its row. */
   onboarding?: boolean;
@@ -263,7 +267,7 @@ export function ClaudeSignIn({
                     size="row"
                     variant="primary"
                     type="submit"
-                    isDisabled={busy || !csrf || !codeValid}
+                    isDisabled={busy || !csrf || blocked || !codeValid}
                   >
                     {txt.confirmCode}
                   </ControlButton>
@@ -286,7 +290,7 @@ export function ClaudeSignIn({
             size="row"
             variant="primary"
             type="button"
-            isDisabled={busy || !csrf}
+            isDisabled={busy || !csrf || blocked}
             data-testid="claude-sign-in-start"
             onPress={() => void action("POST")}
           >
@@ -385,7 +389,7 @@ export function ClaudeSignIn({
                     size="row"
                     variant="primary"
                     type="submit"
-                    isDisabled={busy || !csrf || !codeValid}
+                    isDisabled={busy || !csrf || blocked || !codeValid}
                   >
                     {txt.confirmCode}
                   </ControlButton>
@@ -419,7 +423,7 @@ export function ClaudeSignIn({
               size="page"
               variant={login?.state === "completed" ? "secondary" : "primary"}
               type="button"
-              isDisabled={busy || !csrf || !login}
+              isDisabled={busy || !csrf || blocked || !login}
               data-testid="claude-sign-in-start"
               onPress={() => void action("POST")}
             >
@@ -450,7 +454,7 @@ export function ClaudeSignIn({
         data-testid="claude-sign-in-start"
         className="s-ai-quick"
         size="row"
-        isDisabled={busy || !csrf}
+        isDisabled={busy || !csrf || blocked}
         onPress={() => {
           fromQuickChoice.current = true;
           void action("POST");
@@ -466,7 +470,9 @@ export function ClaudeSignIn({
     <ControlButton
       size="row"
       type="button"
-      isDisabled={busy || !csrf || !login || login.state === "unavailable"}
+      isDisabled={
+        busy || !csrf || blocked || !login || login.state === "unavailable"
+      }
       data-testid="claude-sign-in-start"
       onPress={() => void action("POST")}
     >
@@ -579,7 +585,7 @@ export function ClaudeSignIn({
                   data-testid="claude-code-confirm"
                   size="row"
                   type="submit"
-                  isDisabled={busy || !csrf || !codeValid}
+                  isDisabled={busy || !csrf || blocked || !codeValid}
                 >
                   {txt.confirmClaudeCode}
                 </ControlButton>

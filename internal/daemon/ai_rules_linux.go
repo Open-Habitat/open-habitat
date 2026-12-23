@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -235,6 +236,24 @@ func (p *PiDevice) refuseNewConnection(w http.ResponseWriter, provider string) b
 	}
 	writeAIRuleRefusal(w, r)
 	return true
+}
+
+const pendingSignInCheck = 2 * time.Second
+
+func (p *PiDevice) endWhenExcluded(ctx context.Context, cancel context.CancelFunc, provider string) {
+	tick := time.NewTicker(pendingSignInCheck)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			if p.aiLimits().Off(provider, false) != "" {
+				cancel()
+				return
+			}
+		}
+	}
 }
 
 // applyAIRules leaves out the models of paused routes and marks the routes. The

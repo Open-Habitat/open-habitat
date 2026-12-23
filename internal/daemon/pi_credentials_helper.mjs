@@ -44,6 +44,9 @@ const siteInput = () => {
   const classify = entry => {
     if (!entry) return 'absent';
     if (entry.type !== 'api_key' || typeof entry.key !== 'string') return 'own';
+    // One proxy token serves both keys of a person, so it cannot say whose
+    // key iron uses. The mark the personal save left can.
+    if (tokenKey.test(entry.key) && entry.source === 'own') return 'own';
     const f = fingerprint(input.salt, entry.key);
     return f === current ? 'current' : input.earlier.includes(f) ? 'earlier' : 'own';
   };

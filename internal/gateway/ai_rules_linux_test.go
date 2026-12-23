@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/siterules"
 )
@@ -143,5 +144,43 @@ func TestPersonSeesOnlyAllowedOnboardingRoutes(t *testing.T) {
 	}
 	if got := personOnboarding(c, nil, siterules.Unlimited()).AIAccount.Offer; got != "openai" {
 		t.Fatalf("changed the suggestion without a rule: %s", got)
+	}
+}
+
+// site.json, not only the browser, has existing copies marked, once.
+func TestDeclaredOwnKeysOffMarksExistingCopies(t *testing.T) {
+	x, daemons, b := aiRuleDesk(t)
+	a := x.auth
+	if _, _, err := a.setSiteKey("", "deepseek", "sk-"+strings.Repeat("d", 40), false); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := a.giveSiteKeyTo(context.Background(), "", "43", nil); err != nil || got != "seeded" {
+		t.Fatalf("give: %s %v", got, err)
+	}
+	marks := func() int {
+		daemons["43"].mu.Lock()
+		defer daemons["43"].mu.Unlock()
+		n := 0
+		for _, r := range daemons["43"].requests {
+			if r["action"] == "mark" {
+				if _, sent := r["key"]; sent {
+					t.Error("marking sent the key")
+				}
+				n++
+			}
+		}
+		return n
+	}
+	b.declare(siterules.AIOwnKeys, `false`)
+	for deadline := time.Now().Add(10 * time.Second); marks() == 0; time.Sleep(10 * time.Millisecond) {
+		a.aiLimits()
+		if time.Now().After(deadline) {
+			t.Fatal("nobody asked for the copy to be marked")
+		}
+	}
+	a.aiLimits()
+	time.Sleep(50 * time.Millisecond)
+	if marks() != 1 {
+		t.Fatalf("asked %d times", marks())
 	}
 }
