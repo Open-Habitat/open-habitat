@@ -203,6 +203,15 @@ func TestClaudeAuthorizationURLRejectsRedirects(t *testing.T) {
 			t.Fatal("unsafe URL", bad)
 		}
 	}
+	short := "https://claude.ai/oauth/authorize?synthetic_Short-Link_Token_0123456789abcdef"
+	if !claudeAuthorizationURI(short) {
+		t.Fatal("short native URL rejected")
+	}
+	for _, bad := range []string{strings.Replace(short, "claude.ai", "claude.ai.evil.invalid", 1), strings.Replace(short, "https://", "http://", 1), strings.Replace(short, "/oauth/authorize", "/oauth/elsewhere", 1), short + "#fragment", short + "&redirect_uri=https%3A%2F%2Fevil.invalid", "https://claude.ai/oauth/authorize?short", "https://claude.ai/oauth/authorize", "https://user@claude.ai/oauth/authorize?synthetic_Short-Link_Token_0123456789abcdef"} {
+		if claudeAuthorizationURI(bad) {
+			t.Fatal("unsafe short URL", bad)
+		}
+	}
 }
 func TestClaudeModelFamilyGrouping(t *testing.T) {
 	models := []piModel{

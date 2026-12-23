@@ -159,12 +159,24 @@ func (b *limitedOutput) Write(p []byte) (int, error) {
 
 var claudeCode = regexp.MustCompile(`^[A-Za-z0-9_~.\-#]+$`)
 
+// Claude Code 2.1.354 prints a short link whose query is one opaque token
+// (https://claude.ai/oauth/authorize?<token>); earlier releases print the
+// full authorization request. The short link carries no parameters to check,
+// so its shape is pinned instead.
+var claudeShortAuthorization = regexp.MustCompile(`^[A-Za-z0-9_-]{16,256}$`)
+
 func claudeAuthorizationURI(raw string) bool {
 	if len(raw) > 4096 {
 		return false
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Host != "claude.com" || u.Path != "/cai/oauth/authorize" || u.User != nil || u.Fragment != "" {
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Fragment != "" {
+		return false
+	}
+	if u.Host == "claude.ai" && u.Path == "/oauth/authorize" {
+		return claudeShortAuthorization.MatchString(u.RawQuery)
+	}
+	if u.Host != "claude.com" || u.Path != "/cai/oauth/authorize" {
 		return false
 	}
 	q := u.Query()
