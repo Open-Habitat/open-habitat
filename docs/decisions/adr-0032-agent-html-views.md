@@ -193,7 +193,8 @@ not involved, and there is no agent operation for making or managing shares.
   opt-in. An administrator may withdraw shares but does not acquire read
   access. Internal shares have no default expiry; any owner-selected expiry
   is separate from the public-link cap.
-- A share never follows later exports. Approval or a request for changes
+- A share never follows later exports, unless its owner lets it follow its
+  output (the next amendment). Approval or a request for changes
   belongs to the reviewed copy, not a future version, and is gateway state,
   not an agent message. The recipient is told before opening whenever the
   owner can see that they opened it. Receipts and responses do not authorize
@@ -202,3 +203,37 @@ not involved, and there is no agent operation for making or managing shares.
   receipts, responses or the everyone level. Until those controls exist,
   it must neither record an owner-visible receipt nor accept or imply a
   response or a wider grant.
+
+## Amendment: a named share may follow its output (2026-12-23, Jari)
+
+The previous amendment said that a share never follows later exports. For
+named recipients on the same server the owner may now share the output rather
+than one copy of it: when the owner's agent offers a new version, the
+recipients see it from the same share at once, and the owner can go back.
+
+- **What the agent gains.** It may replace content that recipients already
+  see, by offering a new version. A misled agent could therefore show them
+  something the owner did not check. Removing the version they see ends the
+  share. The agent still cannot add, change or remove recipients, start a
+  share, resume a paused one, or move or change a public link, and it learns
+  only whether the version went out and to how many people, never to whom.
+- **Same output** means the same owner, conversation and source path (and a
+  view's entry file). The owner's daemon decides that from its own manifests
+  and gives the gateway an opaque key; the gateway never learns the path.
+- **The gateway owns the share:** which version is current, whether updates
+  are paused, and the digests of each version that went out. Each version is
+  still an immutable export, recorded and verified as before. A recipient's
+  open session is bound to the version it opened, so content never changes
+  under a reader; a version the owner took back stops answering at once.
+- **Going back pauses updates** until the owner resumes them, and wins over an
+  update that is being recorded at that moment. Recipients see the current
+  version, when it changed and the agent's optional one-line note, not
+  earlier versions.
+- **The daemon still cannot call the gateway.** While an owner has a following
+  share, the gateway keeps one bounded request waiting at that owner's daemon,
+  with no person's request behind it. It may only list versions of a followed
+  output, freeze the newest one and answer the waiting offer.
+- **Public links stay frozen.** The owner may move a link to a newer version of
+  the same output with one press; the address stays the same.
+- Shares made before this keep their frozen promise until their owner switches
+  them. Starting to follow is a default-off experiment of the sharer.

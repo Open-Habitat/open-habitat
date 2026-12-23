@@ -984,6 +984,19 @@
     "fixtures": ["examples/view-shares.json", "examples/view-handoff.json"]
   },
   {
+    "id": "CT-055",
+    "covers": ["shared output follows its owner's offers"],
+    "given": ["the sharer opted in to following shares and shared an output with a named recipient, who has it open"],
+    "when": ["the owner's agent offers a new version of the same output in the same conversation, and the owner goes back to the earlier version"],
+    "then": [
+      "the recipient's list names the new version and time, and the open frame keeps the version it opened until the recipient asks for the current one",
+      "going back shows the earlier recorded version, holds later offers until the owner resumes, and ends reads of the version taken back",
+      "the agent's offer reply says whether the version went out and to how many people, never to whom",
+      "ending the share or removing the shown version leaves the recipient one dismissible row that says why"
+    ],
+    "fixtures": ["examples/view-shares.json"]
+  },
+  {
     "id": "CT-053",
     "covers": ["agent title and person rename"],
     "given": ["a verified current Pi launch and a conversation that starts unnamed"],

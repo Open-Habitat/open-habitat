@@ -7,11 +7,76 @@
       "item_id": "vabcdefghijklmnopqrstuvwxyz",
       "revision": "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
       "recipients": [
-        { "subject": "github:101", "display_name": "Example Reader", "login": "example-reader", "removed": false }
+        {
+          "subject": "github:101",
+          "display_name": "Example Reader",
+          "login": "example-reader",
+          "removed": false
+        }
       ]
+    },
+    {
+      "address_id": "abbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "item_id": "v2bcdefghijklmnopqrstuvwxyz",
+      "revision": "abcdef7890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+      "recipients": [
+        {
+          "subject": "github:101",
+          "display_name": "Example Reader",
+          "removed": false
+        }
+      ],
+      "follow": {
+        "state": "paused",
+        "changed_at": "2026-01-02T12:25:00Z",
+        "stepped_back": true,
+        "versions": [
+          {
+            "item_id": "v3bcdefghijklmnopqrstuvwxyz",
+            "title": "Example price list",
+            "created_at": "2026-01-02T12:20:00Z",
+            "change": "Bag price corrected",
+            "state": "taken_back"
+          },
+          {
+            "item_id": "v2bcdefghijklmnopqrstuvwxyz",
+            "title": "Example price list",
+            "created_at": "2026-01-02T11:02:00Z",
+            "state": "current"
+          }
+        ]
+      }
     }
   ],
   "received": [
-    { "id": "azzzzzzzzzzzzzzzzzzzzzzzzzz", "title": "Example files", "owner": "Example Owner", "kind": "files" }
+    {
+      "id": "azzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "title": "Example files",
+      "owner": "Example Owner",
+      "kind": "files"
+    },
+    {
+      "id": "acccccccccccccccccccccccccc",
+      "title": "Example price list",
+      "owner": "Example Owner",
+      "kind": "view",
+      "update": {
+        "version": 2,
+        "changed_at": "2026-01-02T12:20:00Z",
+        "stepped_back": false,
+        "follows": true,
+        "change": "Bag price corrected"
+      }
+    }
+  ],
+  "ended": [
+    {
+      "id": "adddddddddddddddddddddddddd",
+      "title": "Example plan",
+      "owner": "Example Owner",
+      "kind": "view",
+      "reason": "withdrawn",
+      "ended_at": "2026-01-02T12:30:00Z"
+    }
   ]
 }

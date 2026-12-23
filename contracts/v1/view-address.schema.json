@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/view-address.schema.json",
   "title": "Stable view and file offer addresses (ADR 0035)",
-  "description": "One address per person and frozen view or file offer, reserved when the browser first needs it and kept until deleted. It starts private; publishing makes it readable by anyone who has it until the publication expires or is made private, and publishing again revives the same URLs. Only the person's app session reserves, publishes, changes and deletes; the administrator sees current publications' metadata and deletes any address. App-origin messages: GET /api/v1/view-addresses (the person's addresses; an empty 204 when the installation offers no views), POST /api/v1/view-addresses (ensure the view's or offer's one reservation), POST /api/v1/view-addresses/publish, /duration and /private (each answers the address), POST /api/v1/view-addresses/delete (204), POST /api/v1/view-addresses/open (which of the person's addresses an entry secret names), GET /api/v1/server/view-publications and POST /api/v1/server/view-publications/delete (administrator, 204).",
+  "description": "One address per person and frozen view or file offer, reserved when the browser first needs it and kept until deleted. It starts private; publishing makes it readable by anyone who has it until the publication expires or is made private, and publishing again revives the same URLs. Only the person's app session reserves, publishes, changes and deletes; the administrator sees current publications' metadata and deletes any address. App-origin messages: GET /api/v1/view-addresses (the person's addresses; an empty 204 when the installation offers no views), POST /api/v1/view-addresses (ensure the view's or offer's one reservation), POST /api/v1/view-addresses/publish, /duration and /private (each answers the address), POST /api/v1/view-addresses/move (the public link shows another version of the same output), POST /api/v1/view-addresses/delete (204), POST /api/v1/view-addresses/open (which of the person's addresses an entry secret names), GET /api/v1/server/view-publications and POST /api/v1/server/view-publications/delete (administrator, 204).",
   "oneOf": [
     {"$ref": "#/$defs/list"},
     {"$ref": "#/$defs/reply"},
@@ -10,9 +10,17 @@
     {"$ref": "#/$defs/daysRequest"},
     {"$ref": "#/$defs/addressRequest"},
     {"$ref": "#/$defs/openRequest"},
+    {"$ref": "#/$defs/moveRequest"},
     {"$ref": "#/$defs/adminList"}
   ],
   "$defs": {
+    "moveRequest": {
+      "description": "POST /api/v1/view-addresses/move: the owner's current public link, with its address and end date, shows item_id from now on: another version of the same output, recorded as it is now. The answer is that version's address. The version that had the link becomes private with new secrets.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["address_id", "item_id"],
+      "properties": {"address_id": {"$ref": "#/$defs/addressId"}, "item_id": {"type": "string", "pattern": "^[vf][a-z2-7]{26}$"}}
+    },
     "addressId": {"type": "string", "pattern": "^a[a-z2-7]{26}$"},
     "viewId": {"type": "string", "pattern": "^v[a-z2-7]{26}$"},
     "offerId": {"type": "string", "pattern": "^f[a-z2-7]{26}$"},

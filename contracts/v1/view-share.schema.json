@@ -2,9 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/view-share.schema.json",
   "title": "Authenticated sharing of frozen views and file offers",
-  "description": "GET /api/v1/view-shares lists the caller's grants and received shares. GET /api/v1/view-shares/people lists eligible people for the opted-in owner. POST /api/v1/view-shares replaces one owned address's named grants at the given revision. POST /api/v1/view-shares/open takes the recipient's id and returns the view contract's one-time handoff; the id is never a bearer token.",
+  "description": "GET /api/v1/view-shares lists the caller's grants and received shares. GET /api/v1/view-shares/people lists eligible people for the opted-in owner. POST /api/v1/view-shares replaces one owned address's named grants at the given revision. POST /api/v1/view-shares/open takes the recipient's id and returns a one-time handoff and the version it opens; the id is never a bearer token. A share may follow its output (ADR 0032): the owner's later offers of the same output replace what recipients see. POST /api/v1/view-shares/version is the owner's choice of the version shown and whether later ones follow; POST /api/v1/view-shares/dismiss clears a recipient's own row of an ended share (204).",
   "oneOf": [
-    { "$ref": "#/$defs/list" }, { "$ref": "#/$defs/people" }, { "$ref": "#/$defs/replace" }, { "$ref": "#/$defs/changed" }, { "$ref": "#/$defs/open" }
+    { "$ref": "#/$defs/list" }, { "$ref": "#/$defs/people" }, { "$ref": "#/$defs/replace" }, { "$ref": "#/$defs/changed" }, { "$ref": "#/$defs/open" },
+    { "$ref": "#/$defs/opened" }, { "$ref": "#/$defs/version" }
   ],
   "$defs": {
     "id": { "type": "string", "pattern": "^a[a-z2-7]{26}$" },
@@ -34,24 +35,68 @@
     "owned": {
       "type": "object", "additionalProperties": false, "required": ["address_id", "item_id", "revision", "recipients"],
       "properties": {
-        "address_id": { "$ref": "#/$defs/id" }, "item_id": { "type": "string", "pattern": "^[vf][a-z2-7]{26}$" },
+        "address_id": { "$ref": "#/$defs/id" }, "item_id": { "$ref": "#/$defs/item" },
+        "follow": { "$ref": "#/$defs/follow" },
+        "ended_at": { "description": "When the owner last ended a share that followed its output. No recipients remain.", "$ref": "common.schema.json#/$defs/timestamp" },
         "revision": { "$ref": "#/$defs/revision" },
         "recipients": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/grant" } }
+      }
+    },
+    "item": { "type": "string", "pattern": "^[vf][a-z2-7]{26}$" },
+    "note": { "description": "The agent's one line on what changed. Data, never markup.", "type": "string", "minLength": 1, "maxLength": 200 },
+    "follow": {
+      "description": "A share that follows its output, for its owner. item_id is the version recipients see. versions are the output's known versions, newest first.",
+      "type": "object", "additionalProperties": false, "required": ["state", "changed_at", "stepped_back", "versions"],
+      "properties": {
+        "state": { "description": "following: later versions go out by themselves. paused: they wait for the owner. delayed: the newest could not be taken yet, and is tried again.", "enum": ["following", "paused", "delayed"] },
+        "changed_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "stepped_back": { "description": "The owner's last choice was an older version.", "type": "boolean" },
+        "versions": {
+          "type": "array", "minItems": 1, "maxItems": 20,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["item_id", "title", "created_at", "state"],
+            "properties": {
+              "item_id": { "$ref": "#/$defs/item" }, "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "created_at": { "$ref": "common.schema.json#/$defs/timestamp" }, "change": { "$ref": "#/$defs/note" },
+              "state": { "description": "current: recipients see it. earlier: it was out. taken_back: the owner stepped back from it. unshared: it was never out.", "enum": ["current", "earlier", "taken_back", "unshared"] }
+            }
+          }
+        }
+      }
+    },
+    "update": {
+      "description": "Present on a share that follows its output. version grows with every change of what recipients see.",
+      "type": "object", "additionalProperties": false, "required": ["version", "changed_at", "stepped_back", "follows"],
+      "properties": {
+        "version": { "$ref": "#/$defs/versionNumber" }, "changed_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "stepped_back": { "type": "boolean" }, "follows": { "type": "boolean" }, "change": { "$ref": "#/$defs/note" }
+      }
+    },
+    "versionNumber": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "ended": {
+      "description": "A share that followed its output and no longer opens for this recipient, until they dismiss it.",
+      "type": "object", "additionalProperties": false, "required": ["id", "title", "owner", "kind", "reason", "ended_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "owner": { "$ref": "#/$defs/name" }, "kind": { "enum": ["view", "files"] },
+        "reason": { "enum": ["withdrawn", "deleted"] }, "ended_at": { "$ref": "common.schema.json#/$defs/timestamp" }
       }
     },
     "received": {
       "type": "object", "additionalProperties": false, "required": ["id", "title", "owner", "kind"],
       "properties": {
+        "update": { "$ref": "#/$defs/update" },
         "id": { "$ref": "#/$defs/id" }, "title": { "type": "string", "minLength": 1, "maxLength": 200 },
         "owner": { "$ref": "#/$defs/name" }, "kind": { "enum": ["view", "files"] }
       }
     },
     "list": {
-      "type": "object", "additionalProperties": false, "required": ["schema_version", "named", "owned", "received"],
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "named", "owned", "received", "ended"],
       "properties": {
         "schema_version": { "const": 1 }, "named": { "type": "boolean" },
         "owned": { "type": "array", "items": { "$ref": "#/$defs/owned" } },
-        "received": { "type": "array", "items": { "$ref": "#/$defs/received" } }
+        "received": { "type": "array", "items": { "$ref": "#/$defs/received" } },
+        "ended": { "type": "array", "items": { "$ref": "#/$defs/ended" } }
       }
     },
     "replace": {
@@ -59,6 +104,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" }, "revision": { "$ref": "#/$defs/revision" },
         "recipients": { "type": "array", "maxItems": 64, "uniqueItems": true, "items": { "$ref": "conversation-members.schema.json#/$defs/subject" } },
+        "follow": { "type": "boolean", "description": "Let a new share follow its output. Read only when the share has no recipients yet; needs the sharer's following-shares experiment." },
         "private": { "type": "boolean", "description": "Also unpublish the public address. Allowed only when clearing all named grants." }
       },
       "if": { "required": ["private"], "properties": { "private": { "const": true } } },
@@ -68,6 +114,19 @@
       "type": "object", "additionalProperties": false, "required": ["schema_version", "share"],
       "properties": { "schema_version": { "const": 1 }, "share": { "$ref": "#/$defs/owned" } }
     },
-    "open": { "type": "object", "additionalProperties": false, "required": ["id"], "properties": { "id": { "$ref": "#/$defs/id" } } }
+    "open": { "type": "object", "additionalProperties": false, "required": ["id"], "properties": { "id": { "$ref": "#/$defs/id" } } },
+    "opened": {
+      "description": "The view contract's one-time URL. version is present on a share that follows its output: the frame keeps showing that version.",
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "url"],
+      "properties": {
+        "schema_version": { "const": 1 }, "url": { "$ref": "view.schema.json#/$defs/handoff/properties/url" },
+        "version": { "$ref": "#/$defs/versionNumber" }
+      }
+    },
+    "version": {
+      "description": "Show this version of the output. follow false holds the share there until the owner resumes; true lets later versions go out by themselves, and switches a frozen share to following.",
+      "type": "object", "additionalProperties": false, "required": ["id", "item_id", "follow"],
+      "properties": { "id": { "$ref": "#/$defs/id" }, "item_id": { "$ref": "#/$defs/item" }, "follow": { "type": "boolean" } }
+    }
   }
 }

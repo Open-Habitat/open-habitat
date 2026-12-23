@@ -617,6 +617,16 @@ share_change = {"id": share_id, "revision": "", "recipients": ["github:101"]}
 must_reject("view-share.schema.json", {**share_change, "private": True})
 must_reject("view-share.schema.json", {**share_change, "recipients": ["github:101", "github:101"]})
 must_reject("view-share.schema.json", {"id": share_id, "owner": "github:101"})
+share_version = {"id": share_id, "item_id": "vabcdefghijklmnopqrstuvwxyz", "follow": False}
+must_accept("view-share.schema.json", share_version)
+must_reject("view-share.schema.json", {k: v for k, v in share_version.items() if k != "follow"})
+must_accept("view-share.schema.json", {**share_change, "follow": True})
+share_list = json.loads((BASE / "examples" / "view-shares.json").read_text())
+following = share_list["received"][1]
+# A recipient is never told which export they read or that others exist.
+must_reject("view-share.schema.json", {**share_list, "received": [{**following, "item_id": share_version["item_id"]}]})
+must_reject("view-share.schema.json", {**share_list, "received": [{**following, "update": {**following["update"], "versions": []}}]})
+must_accept("view-address.schema.json", {"address_id": share_id, "item_id": share_version["item_id"]})
 admin_publications = json.loads((BASE / "examples" / "server-view-publications.json").read_text())
 for field in ["url", "content_url", "token"]:
     must_reject("view-address.schema.json", {**admin_publications, "publications": [{**admin_publications["publications"][0], field: address.get(field, "A" * 43)}]})
