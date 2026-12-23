@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/publication"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
 
@@ -100,6 +101,7 @@ type viewAddress struct {
 	// PublicUntil is zero while private. Past, the publication has expired:
 	// the address stays and anonymous reads end.
 	PublicUntil time.Time `json:"public_until,omitzero"`
+	PublishedAt time.Time `json:"published_at,omitzero"`
 	// Frozen is the digest of the record of what was published
 	// (view_frozen_linux.go), taken anew by every publication. An address
 	// without one is never public.
@@ -135,6 +137,9 @@ func validViewAddress(v viewAddress) bool {
 	if !validViewRecipients(v) || !viewAddressIDPattern.MatchString(v.ID) || !validViewLinkToken(v.Entry) || !validViewLinkToken(v.Token) || v.Entry == v.Token || !validAddressItem(v.ViewID, v.OfferID) || !publication.ValidTitle(v.Title) || v.Created.IsZero() || !v.PublicUntil.IsZero() && !v.PublicUntil.After(v.Created) || v.Frozen != "" && !publication.ValidDigest(v.Frozen) {
 		return false
 	}
+	if !v.PublishedAt.IsZero() && (v.PublishedAt.Before(v.Created) || !v.PublishedAt.Before(v.PublicUntil) || v.Frozen == "") {
+		return false
+	}
 	route, ok := brokerIdentity(v.Owner.Subject, BrokerReply{Route: &BrokerRoute{UID: uint32(v.Owner.UID), Username: v.Owner.Username, Socket: v.Owner.Socket}, Epoch: 1, Generation: 1})
 	return ok && v.Owner.UID > 0 && route == v.Owner
 }
@@ -152,8 +157,38 @@ func (a *Auth) viewAddressesEnabled() bool {
 
 // viewSharingEnabled is the operator's switch for public access. Off, it
 // pauses every publication without changing it.
-func (a *Auth) viewSharingEnabled() bool {
-	return a.cfg.ViewOrigin != "" && a.cfg.ViewLinkMaxDays > 0
+func (a *Auth) viewSharingEnabled() bool { return a.viewMaxDays() > 0 }
+
+func (a *Auth) viewLinkRule() (days int, clamp bool) {
+	if !a.viewAddressesEnabled() {
+		return 0, false
+	}
+	facts, err := a.readSiteText()
+	if err != nil {
+		return 0, false
+	}
+	if facts.Revision == 0 {
+		return a.cfg.ViewLinkMaxDays, false
+	}
+	days, source, err := siterules.Value[int](facts, siterules.PublicLinks)
+	if err != nil {
+		return 0, false
+	}
+	return days, source == siterules.FromBrowser
+}
+
+func (v viewAddress) withinLinkRule(now time.Time, days int, clamp bool) bool {
+	if days <= 0 || !v.public(now) {
+		return false
+	}
+	if !clamp {
+		return true
+	}
+	start := v.PublishedAt
+	if start.IsZero() {
+		start = v.Created
+	} // conservative bound for an old publication
+	return now.Before(start.Add(time.Duration(days) * 24 * time.Hour))
 }
 
 func (a *Auth) viewLinkFile() string {
@@ -241,7 +276,11 @@ func (a *Auth) viewEntryLocked(entry string) (viewAddress, bool) {
 // usable, the site shares, the publication is current and its owner is not
 // denied. Entry and content requests both ask it, every time. Call under mu.
 func (a *Auth) servableLocked(v viewAddress) bool {
-	return a.viewAddressStoreUsable() && a.viewSharingEnabled() && v.public(a.now()) && !a.deniedLocked(v.Owner.Subject)
+	if !a.viewAddressStoreUsable() || a.deniedLocked(v.Owner.Subject) {
+		return false
+	}
+	days, clamp := a.viewLinkRule()
+	return v.withinLinkRule(a.now(), days, clamp)
 }
 
 // publicViewAccess serves only the anonymous reads exempt from oauth.access.
@@ -660,10 +699,8 @@ func sameOwner(v viewAddress, id Identity) bool {
 }
 
 func (a *Auth) viewMaxDays() int {
-	if !a.viewSharingEnabled() {
-		return 0
-	}
-	return a.cfg.ViewLinkMaxDays
+	days, _ := a.viewLinkRule()
+	return days
 }
 
 // viewLinksHTTP is the person's own addresses and their writes on the app
@@ -760,20 +797,27 @@ func (a *Auth) viewLinksHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, 400, "invalid_request")
 		return
 	}
-	if withDays && !a.viewSharingEnabled() {
-		safe(w, 409, "view_sharing_off")
-		return
-	}
-	if withDays && *body.Days > a.cfg.ViewLinkMaxDays {
-		safe(w, 400, "invalid_request")
-		return
+	if withDays {
+		maxDays := a.viewMaxDays()
+		if maxDays == 0 {
+			safe(w, 409, "view_sharing_off")
+			return
+		}
+		if *body.Days > maxDays {
+			safe(w, 400, "invalid_request")
+			return
+		}
 	}
 	switch path {
 	case viewAddressPublishPath:
 		a.publishViewAddress(w, r, s, body.AddressID, *body.Days)
 	case viewAddressDurationPath:
 		a.changeViewAddress(w, s, body.AddressID, "duration", func(v *viewAddress, now time.Time) string {
-			if !v.public(now) {
+			maxDays, clamp := a.viewLinkRule()
+			if maxDays == 0 {
+				return "view_sharing_off"
+			}
+			if *body.Days > maxDays || !v.withinLinkRule(now, maxDays, clamp) {
 				return "view_address_not_public"
 			}
 			v.PublicUntil = now.Add(time.Duration(*body.Days) * 24 * time.Hour)
@@ -781,7 +825,7 @@ func (a *Auth) viewLinksHTTP(w http.ResponseWriter, r *http.Request) {
 		})
 	case viewAddressPrivatePath:
 		a.changeViewAddress(w, s, body.AddressID, "private", func(v *viewAddress, _ time.Time) string {
-			v.PublicUntil, v.Frozen = time.Time{}, ""
+			v.PublicUntil, v.PublishedAt, v.Frozen = time.Time{}, time.Time{}, ""
 			return ""
 		})
 	case viewAddressDeletePath:
@@ -980,7 +1024,12 @@ func (a *Auth) publishViewAddress(w http.ResponseWriter, r *http.Request, s sess
 			refusal = "view_publications_limited"
 			return false
 		}
+		if maxDays := a.viewMaxDays(); days > maxDays {
+			refusal = "view_sharing_off"
+			return false
+		}
 		v.PublicUntil = now.Add(time.Duration(days) * 24 * time.Hour)
+		v.PublishedAt = now
 		v.Frozen = digest
 		next[id], changed = v, v
 		return true
@@ -995,6 +1044,8 @@ func (a *Auth) publishViewAddress(w http.ResponseWriter, r *http.Request, s sess
 		safe(w, 503, "view_addresses_unavailable")
 	case refusal == "view_address_not_found":
 		safe(w, 404, refusal)
+	case refusal == "view_sharing_off":
+		safe(w, 409, refusal)
 	case refusal != "":
 		safe(w, 429, refusal)
 	default:

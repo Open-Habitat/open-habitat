@@ -27,6 +27,8 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
+	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/siterules/installed"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
 )
@@ -419,6 +421,16 @@ func (h *editorHost) ensure(ctx context.Context) (bool, error) {
 	// to launch a second editor and lose the first process group.
 	if h.child != nil {
 		return false, errors.New("editor starting or stopping")
+	}
+	if h.loadConfig != nil {
+		facts, err := installed.Read()
+		if !errors.Is(err, core.ErrOperatorFileMissing) {
+			mode, _, modeErr := siterules.Value[siterules.ExtensionMode](facts, siterules.EditorExtensions)
+			if err != nil || modeErr != nil {
+				return false, errEditorUnavailable
+			}
+			h.extensions = string(mode)
+		}
 	}
 	survives := h.survives()
 	dir := h.dir()

@@ -55,6 +55,8 @@ func (a *Auth) administratorRoutes() []adminRoute {
 		{serverAIPath, a.serverAIHTTP},
 		{"/api/v1/server/onboarding", a.serverOnboardingHTTP},
 		{adminSiteTextPath, a.adminSiteTextHTTP},
+		{adminSiteRulesPath, a.adminSiteRulesHTTP},
+		{adminSiteRulesPreview, a.adminSiteRulesHTTP},
 		{siteKeyPath + "/set", a.siteKeyHTTP},
 		{siteKeyPath + "/delete", a.siteKeyHTTP},
 		{siteKeyPath + "/copies", a.siteKeyCopiesHTTP},

@@ -671,7 +671,7 @@ func skillInstall(args []string) (any, error) {
 	return envelope(map[string]any{"dry_run": dry, "would": would}), nil
 }
 func helpOutput() any {
-	return envelope(map[string]any{"name": "open-habitat", "subcommands": []string{"version", "config path|show", "doctor", "gateway exec", "daemon exec", "broker exec", "admin readiness show", "admin settings show|update", "admin onboarding show|update", "admin ai-key show|copies|set|delete|seed", "admin access list|lookup|add|remove", "admin integrations list|set|clear|tenants list|add|remove|consent-link", "admin users list", "admin role update", "admin storage list|update", "maintenance enter|leave", "revoke subject", "skill list|print|install"}, "global_flags": []string{"--json", "--verbose", "--version"}})
+	return envelope(map[string]any{"name": "open-habitat", "subcommands": []string{"version", "config path|show", "doctor", "gateway exec", "daemon exec", "broker exec", "admin readiness show", "admin settings show|update", "admin onboarding show|update", "admin ai-key show|copies|set|delete|seed", "admin access list|lookup|add|remove", "admin integrations list|set|clear|tenants list|add|remove|consent-link", "admin rules list", "admin users list", "admin role update", "admin storage list|update", "maintenance enter|leave", "revoke subject", "skill list|print|install"}, "global_flags": []string{"--json", "--verbose", "--version"}})
 }
 
 type gatewayBroker struct{}
@@ -1091,6 +1091,32 @@ func liveLimits(p provision.LiveLimitPage) gateway.LiveLimits {
 		out.People = append(out.People, gateway.LiveLimitPerson{ID: x.ID, Limit: x.Limit})
 	}
 	return out
+}
+
+func (b gatewayBroker) ReadSiteRules(ctx context.Context) (siterules.AdminState, error) {
+	return b.siteRulesExchange(ctx, provision.Request{Version: 1, Operation: provision.OpSiteRulesList, Provider: "github", ID: "0"})
+}
+
+func (b gatewayBroker) EditSiteRule(ctx context.Context, edit siterules.Edit, actor string) (siterules.AdminState, error) {
+	return b.siteRulesExchange(ctx, provision.Request{Version: 1, Operation: provision.OpSiteRuleEdit, Provider: "github", ID: "0", Actor: actor, SiteRule: &edit})
+}
+
+func (b gatewayBroker) siteRulesExchange(ctx context.Context, request provision.Request) (siterules.AdminState, error) {
+	r, err := b.brokerAccess(ctx, request)
+	if err != nil {
+		return siterules.AdminState{}, siterules.ErrUnavailable
+	}
+	switch r.Failure {
+	case provision.SiteRuleDeclared:
+		return siterules.AdminState{}, siterules.ErrDeclared
+	case provision.SiteRuleConflict:
+		return siterules.AdminState{}, siterules.ErrConflict
+	case "":
+		if r.SiteRules != nil {
+			return *r.SiteRules, nil
+		}
+	}
+	return siterules.AdminState{}, siterules.ErrUnavailable
 }
 
 func (b gatewayBroker) ReadSiteText() (siterules.Snapshot, error) {

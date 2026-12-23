@@ -58,15 +58,16 @@ type spec struct {
 	parse func(json.RawMessage) (json.RawMessage, error)
 }
 
-// Register a rule only when its operator value has an enforcement path. The
-// browser writer must separately wait for live consumer enforcement.
+var fileOfferChoices = []int64{DefaultFileOfferBytes, 1 << 30, 2 << 30, MaxFileOfferBytes}
+
+// Register a rule only when both operator and browser values are enforced.
 var catalog = []spec{
 	{EditorExtensions, `"gallery"`, parseValue(func(v ExtensionMode) bool { return v == Gallery || v == Builtin })},
 	{FileOfferMaxBytes, fmt.Sprint(DefaultFileOfferBytes), parseValue(func(v int64) bool {
-		return v == DefaultFileOfferBytes || v == 1<<30 || v == 2<<30 || v == MaxFileOfferBytes
+		return slices.Contains(fileOfferChoices, v)
 	})},
-	{PublicLinks, `0`, parseValue(func(v int) bool { return v >= 0 && v <= 365 })},
-	{ScheduledRuns, `20`, parseValue(func(v int) bool { return v >= 0 && v <= 100 })},
+	{PublicLinks, `0`, parseValue(func(v int) bool { return v >= 0 && v <= MaxPublicLinkDays })},
+	{ScheduledRuns, `20`, parseValue(func(v int) bool { return v >= 0 && v <= MaxScheduleLimit })},
 }
 
 var (
@@ -74,6 +75,7 @@ var (
 	ErrVersion     = errors.New("unsupported site rules version")
 	ErrUnsupported = errors.New("unsupported site rule")
 	ErrDeclared    = errors.New("rule_declared_in_site")
+	ErrConflict    = errors.New("site rules snapshot changed")
 	ErrUnavailable = errors.New("site rules unavailable")
 )
 

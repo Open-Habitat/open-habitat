@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
@@ -83,9 +84,10 @@ type Request struct {
 	When string `json:"when,omitempty"`
 	// Secret is a sign-in grant's secret, as the link carried it; only the
 	// grant operations have it, and nothing logs or stores it.
-	Secret   string         `json:"secret,omitempty"`
-	Invite   *InviteRequest `json:"invite,omitempty"`
-	SiteText *SiteTextEdit  `json:"site_text,omitempty"`
+	Secret   string          `json:"secret,omitempty"`
+	Invite   *InviteRequest  `json:"invite,omitempty"`
+	SiteText *SiteTextEdit   `json:"site_text,omitempty"`
+	SiteRule *siterules.Edit `json:"site_rule,omitempty"`
 }
 type Route struct {
 	UID      uint32 `json:"uid"`
@@ -153,9 +155,10 @@ type Reply struct {
 	// account is in the way; no other reply carries it.
 	Name string `json:"name,omitempty"`
 	// Grant answers the sign-in grant operations (ADR 0041).
-	Grant            *GrantReply  `json:"grant,omitempty"`
-	Invites          *InviteReply `json:"invites,omitempty"`
-	SiteTextRevision uint64       `json:"site_text_revision,omitempty"`
+	Grant            *GrantReply           `json:"grant,omitempty"`
+	Invites          *InviteReply          `json:"invites,omitempty"`
+	SiteTextRevision uint64                `json:"site_text_revision,omitempty"`
+	SiteRules        *siterules.AdminState `json:"site_rules,omitempty"`
 }
 
 // numericID is a canonical nonzero decimal that is not a person: a GitHub
@@ -296,7 +299,7 @@ func validLimit(n uint64) bool { return n >= 1<<20 && n <= 1<<50 && n%1024 == 0 
 
 func ParseRequest(b []byte) (Request, error) {
 	var r Request
-	raw, err := object(b, "version", "operation", "provider", "id", "candidate", "default_limit_bytes", "limit_bytes", "login_hint", "actor", "fields", "slug", "teams", "live_limit", "when", "secret", "invite", "keep_account", "site_text")
+	raw, err := object(b, "version", "operation", "provider", "id", "candidate", "default_limit_bytes", "limit_bytes", "login_hint", "actor", "fields", "slug", "teams", "live_limit", "when", "secret", "invite", "keep_account", "site_text", "site_rule")
 	if err != nil {
 		return Request{}, err
 	}
@@ -306,6 +309,12 @@ func ParseRequest(b []byte) (Request, error) {
 		}
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
+		return Request{}, ErrInvalid
+	}
+	if r.Operation == OpSiteRulesList || r.Operation == OpSiteRuleEdit {
+		return parseSiteRuleRequest(raw, r)
+	}
+	if _, present := raw["site_rule"]; present {
 		return Request{}, ErrInvalid
 	}
 	if r.Operation == OpSiteTextSet {
@@ -406,7 +415,7 @@ func ParseRequest(b []byte) (Request, error) {
 }
 func ParseReply(b []byte) (Reply, error) {
 	var r Reply
-	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name", "grant", "invites", "link_owner", "site_text_revision")
+	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name", "grant", "invites", "link_owner", "site_text_revision", "site_rules")
 	if err != nil {
 		return Reply{}, err
 	}
@@ -415,6 +424,12 @@ func ParseReply(b []byte) (Reply, error) {
 	}
 	if r.Version != 1 {
 		return Reply{}, ErrInvalid
+	}
+	if _, present := raw["site_rules"]; present {
+		if len(raw) != 2 || r.SiteRules == nil || !r.SiteRules.Valid() {
+			return Reply{}, ErrInvalid
+		}
+		return r, nil
 	}
 	if _, present := raw["site_text_revision"]; present {
 		if len(raw) != 2 || r.SiteTextRevision == 0 {
@@ -441,7 +456,7 @@ func ParseReply(b []byte) (Reply, error) {
 	}
 	if r.Failure != "" {
 		switch r.Failure {
-		case Denied, Invalid, StateUnavailable, NameCollision, Drift, UIDsExhausted, RuntimeDisabled, RuntimeFull, AdmissionOpen, OperatorOwned, BrowserSetupOff, HostBusy, IntegrationsFile, TenantsFull, QuotaNotInUse, RemovalPending, RemovalStarted, GrantInvalid, GrantExpired, GrantUsed, GrantRevoked, InviteFull, AdmissionUnconfirmed, SiteTextConflict:
+		case Denied, Invalid, StateUnavailable, NameCollision, Drift, UIDsExhausted, RuntimeDisabled, RuntimeFull, AdmissionOpen, OperatorOwned, BrowserSetupOff, HostBusy, IntegrationsFile, TenantsFull, QuotaNotInUse, RemovalPending, RemovalStarted, GrantInvalid, GrantExpired, GrantUsed, GrantRevoked, InviteFull, AdmissionUnconfirmed, SiteTextConflict, SiteRuleConflict, SiteRuleDeclared:
 		default:
 			return Reply{}, ErrInvalid
 		}

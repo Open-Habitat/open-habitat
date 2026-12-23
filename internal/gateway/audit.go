@@ -225,6 +225,20 @@ func (a *Auth) auditLinkManagement(id string) bool {
 
 func (a *Auth) auditAdmin(path string, handler http.HandlerFunc) http.HandlerFunc {
 	audited := a.auditedHTTP("administrator", strings.TrimPrefix(path, "/api/v1/server/"), "", handler)
+	if path == adminSiteRulesPath {
+		set := a.auditedHTTP("administrator", "site-rule-set", "", handler)
+		reset := a.auditedHTTP("administrator", "site-rule-reset", "", handler)
+		return func(w http.ResponseWriter, r *http.Request) {
+			switch r.Method {
+			case http.MethodPut:
+				set(w, r)
+			case http.MethodDelete:
+				reset(w, r)
+			default:
+				handler(w, r)
+			}
+		}
+	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch || r.Method == http.MethodDelete {
 			audited(w, r)

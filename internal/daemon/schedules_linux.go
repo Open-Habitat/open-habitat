@@ -19,7 +19,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
+	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/siterules/installed"
 )
 
 // Scheduled agent runs: recurring work an agent does for the person without
@@ -521,6 +524,11 @@ func (c *ConversationController) scheduleGate() (bool, string, int) {
 	limit := defaultMaxSchedules
 	read := c.site
 	if read == nil {
+		facts, err := installed.Read()
+		if !errors.Is(err, core.ErrOperatorFileMissing) {
+			return scheduleRuleGate(facts, err)
+		}
+		// An older installation can upgrade before its first rules apply.
 		read = func() (siteFacts, error) { return loadSite(siteOriginPath) }
 	}
 	if site, err := read(); err == nil {
@@ -530,6 +538,17 @@ func (c *ConversationController) scheduleGate() (bool, string, int) {
 		if site.MaxSchedules > 0 {
 			limit = site.MaxSchedules
 		}
+	}
+	return true, "", limit
+}
+
+func scheduleRuleGate(facts siterules.Snapshot, err error) (bool, string, int) {
+	if err != nil {
+		return false, "site_disabled", defaultMaxSchedules
+	}
+	limit, _, err := siterules.Value[int](facts, siterules.ScheduledRuns)
+	if limit == 0 || err != nil {
+		return false, "site_disabled", defaultMaxSchedules
 	}
 	return true, "", limit
 }

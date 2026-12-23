@@ -443,6 +443,9 @@ func (w Writer) Handle(ctx context.Context, r Request) Reply {
 		}
 		return reply
 	}
+	if r.Operation == OpSiteRulesList || r.Operation == OpSiteRuleEdit {
+		return w.handleSiteRuleAdmin(ctx, r)
+	}
 	if r.Operation == OpSiteTextSet {
 		return w.handleSiteText(ctx, r)
 	}

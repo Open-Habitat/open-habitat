@@ -17,6 +17,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/internal/gateway"
+	"github.com/open-habitat/open-habitat/internal/provision"
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
@@ -144,6 +145,18 @@ func adminServerCommand(args []string) (any, error) {
 		return adminAccessCommand(args[1:])
 	case "integrations":
 		return adminIntegrationsCommand(args[1:])
+	case "rules":
+		if args[1] != "list" || len(args) != 2 {
+			return nil, usage("expected admin rules list")
+		}
+		if os.Geteuid() != 0 {
+			return nil, system("permission_denied", "root required to read site rules with administrator attribution")
+		}
+		state, err := provision.InspectSiteRules()
+		if err != nil {
+			return nil, system("site_rules_unavailable", "could not read applied site rules; inspect the host plan and converge with host apply")
+		}
+		return envelope(map[string]any{"revision": strconv.FormatUint(state.Revision, 10), "rows": state.Rows}), nil
 	case "settings":
 		switch args[1] {
 		case "show":
