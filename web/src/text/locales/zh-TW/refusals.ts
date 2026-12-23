@@ -40,6 +40,15 @@ export default locale("zh-TW", refusalsText, {
   workspaceMissing: "找不到工作區。",
   workspaceModelUnavailable:
     "無法使用工作區的預設模型。請在工作區的「模型」方塊中變更或清除選擇。",
+  rule: {
+    off: "本站規則已暫停此功能。",
+    unread: "無法讀取本站規則，因此AI模型已暫停使用。請聯絡管理員。",
+    model: (name) =>
+      name ? `本站規則已暫停使用${name}。` : "本站規則已暫停使用此模型。",
+    ownKey: "本站規則已暫停使用個人API金鑰。",
+    use: (name) => `你可以使用${name}開始新對話。`,
+    none: "沒有其他可用的模型。請在「設定 › AI」中連接允許的服務，或聯絡管理員。",
+  },
   workspaceExists: "已有同名的工作區。",
   workspaceUncertain: "無法可靠地讀取工作區的狀態。",
   readOnly: "歷史記錄是唯讀。",

@@ -230,6 +230,7 @@ locale("zh-TW", integrationsText, {
     sync_restarting: "同步已停止，正在重新啟動",
     quota_full: "配額已滿，同步已停止",
     unknown: "無法得知狀態",
+    paused: "已暫停",
     pending_first_sync: "第一次同步後檢查",
   },
   failure: {
@@ -309,6 +310,9 @@ locale("zh-TW", integrationsText, {
     "無法更新代理的資料對照表（~/.agents/skills/personal-data）。新增或移除帳號時就會修正。",
 
   waitingAdmin: "管理員必須先設定應用程式，你才能連接。",
+  ruleOffersNone: "本站規則不允許使用這類帳號。",
+  rulePausesAccount:
+    "本站規則已暫停使用此帳號。帳號和密碼都會保留，規則取消後即可繼續使用。你也可以移除此帳號。",
   unavailableHere: "無法從此伺服器連接這項服務。",
   connect: "連接…",
   intro: "連接你在其他服務的帳號，代理就能使用其中的檔案、郵件和日曆。",

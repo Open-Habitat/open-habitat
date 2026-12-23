@@ -10,6 +10,14 @@ export default locale("zh-TW", aiConnectionsText, {
     "管理員預設採用另一個地區的模型供應商。你仍然可以用自己的帳號連接這些供應商，費用由供應商向你收取。",
   unavailable: "在中國大陸無法使用",
   unavailableReason: "這些供應商無法從此伺服器使用。",
+  pausedRow: {
+    provider:
+      "已暫停：本站規則不允許使用此服務。登入資訊會保留，重新允許此服務後即可繼續使用。",
+    own_key:
+      "已暫停：本站規則不允許使用個人API金鑰。金鑰會保留，規則取消後即可繼續使用。",
+    unavailable: "已暫停：無法讀取本站規則。請聯絡管理員。",
+  },
+  paused: "已暫停",
   unavailableRow: "無法從此伺服器使用。",
   subscriptionKey: "使用金鑰的訂閱",
   googleExistingOnly:

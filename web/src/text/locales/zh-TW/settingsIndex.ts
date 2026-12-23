@@ -548,6 +548,18 @@ export default settingsIndexLocale("zh-TW", {
   saannot: {
     label: "規則",
     rows: {
+      "rule-ai-routes": {
+        label: "AI服務",
+        desc: "Habitat中可以使用哪些訂閱和API金鑰。",
+      },
+      "rule-own-keys": {
+        label: "個人API金鑰",
+        desc: "使用者是否可以使用自己依用量計費的金鑰。",
+      },
+      "rule-mail": {
+        label: "郵件、行事曆和聯絡人",
+        desc: "Habitat中是否可以使用IMAP、CalDAV和CardDAV帳號（包括iCloud）。",
+      },
       "rule-editor": {
         label: "編輯器擴充功能",
         desc: "Habitat編輯器可以載入哪些擴充功能。",

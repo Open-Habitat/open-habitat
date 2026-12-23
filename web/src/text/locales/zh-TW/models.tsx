@@ -62,6 +62,8 @@ export default locale("zh-TW", modelsText, {
   notSaved: "代理沒有將這個選擇存為預設。",
   defaultModel: "預設模型",
   forNew: "用於新對話",
+  defaultPaused: (name, standIn) =>
+    `本站規則已暫停使用你的預設模型${name}。${standIn ? "在規則取消之前，新對話會使用上方的模型。規則取消後會恢復你的預設模型。" : "沒有其他已連接的模型可用。請連接允許的服務，或聯絡管理員。"}`,
   defaultBroken: (name, route, signIn) =>
     `${name}（${route}）上次沒有回應。請選擇其他預設模型，或在下方修正${signIn ? "登入" : "金鑰"}。`,
   thinkingLevelHidden: "· 推理強度",

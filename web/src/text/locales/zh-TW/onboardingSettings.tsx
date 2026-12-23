@@ -177,6 +177,9 @@ export default locale("zh-TW", onboardingSettingsText, {
     invalid_key: "這組金鑰不適用於所選的服務。",
     anthropic_workspace_key_required:
       "這組Anthropic金鑰沒有限定於單一工作區。請在Claude Console選擇工作區，並使用限定於該工作區的金鑰。",
+    onboarding_rules_conflict:
+      "本站規則排除了此服務。請選擇允許的服務，或變更規則。",
+    site_rules_unavailable: "無法讀取本站規則，因此AI服務已暫停。",
     onboarding_world_conflict:
       "這項服務不在伺服器設定的模型範圍內。請檢查「伺服器」設定，並選擇範圍內的服務。",
     admin_required: "你的管理員權限已被移除。",

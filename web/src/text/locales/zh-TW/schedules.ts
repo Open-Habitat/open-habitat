@@ -87,6 +87,7 @@ export default locale("zh-TW", schedulesText, {
     schedule_model_required: "無法確認預設模型，請為這個排程選擇模型",
     model_interactive_only: "排程的模型僅限對話使用",
     capacity: "已有太多對話在工作中",
+    capability_off: "本站規則已暫停使用此模型",
     start_unavailable: "無法開始對話",
   },
   noConversation: "沒有對話",

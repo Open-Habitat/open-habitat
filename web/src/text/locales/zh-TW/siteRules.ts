@@ -21,6 +21,16 @@ export default locale("zh-TW", siteRulesText, {
   limit: "上限",
   days: "天",
   off: "關閉",
+  all: "全部",
+  onlyChosen: "僅限所選",
+  chosenRoutes: (n) => `已選擇${n}項服務`,
+  noRoutes: "不允許任何服務",
+  routeGroups: { subscription: "訂閱", key: "API金鑰" },
+  ownKeysOn: "允許",
+  strandsKey:
+    "未變更任何內容：此變更會排除本站已儲存的AI金鑰所屬的服務。請先移除或更換該金鑰。",
+  strandsOffer:
+    "未變更任何內容：此變更會排除初始設定所建議的服務。請先變更建議的服務。",
   gallery: "擴充功能庫",
   builtin: "只限內建",
   mib: (n) => `${n} MiB`,
@@ -45,6 +55,13 @@ export default locale("zh-TW", siteRulesText, {
     schedulesOff:
       "排程仍會留在清單中，但不會開始新的執行。已在進行的執行可以完成。",
     schedules: "此上限只套用於新啟用的排程。現有排程不會被移除或暫停。",
+    routes:
+      "未選取的服務會對所有人暫停。正在執行的回合可以完成，但不會開始下一個回合。登入資訊和金鑰都會保留，重新允許該服務後即可繼續使用。",
+    noRoutes:
+      "所有AI服務都會暫停。正在執行的回合可以完成，但任何人都無法開始新的回合。登入資訊和金鑰都會保留。",
+    ownKeys:
+      "使用者自己的API金鑰會暫停使用，也無法新增金鑰。訂閱和本站提供的金鑰仍可使用。不會移除任何金鑰。",
+    mail: "IMAP、CalDAV和CardDAV帳號（包括iCloud）會暫停使用，也無法連接新帳號。Habitat不再向代理提供這些帳號的資訊。帳號和密碼都會保留，使用者可以移除自己的帳號。已經知道相關指令的代理仍可在Shell中執行該指令。",
     editor: "下次啟動編輯器時，不會載入自行安裝的擴充功能。不會移除任何內容。",
     links:
       "已經分享出去的連結也可能暫停公開。此上限絕不會延長連結原本的到期日。",

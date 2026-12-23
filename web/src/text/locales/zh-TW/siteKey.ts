@@ -4,6 +4,14 @@ import { siteKeyText } from "../../siteKey";
 export default locale("zh-TW", siteKeyText, {
   and: "和",
   github: (id) => `GitHub ${id}`,
+  ruleConflict: {
+    site_key:
+      "本站規則排除了此處所存金鑰所屬的服務。此金鑰不會提供給任何人，已提供的複本也已暫停使用。請更換或移除金鑰，或變更規則。",
+    offer:
+      "本站規則排除了初始設定所建議的服務。新使用者會看到所有允許的服務。請變更建議的服務或規則。",
+    rules_unavailable:
+      "無法讀取本站規則，因此AI服務已暫停，也不會將金鑰提供給任何人。",
+  },
   apiKey: (name, replacing) => `${replacing ? "新的" : ""}${name} API金鑰`,
   replace: "更換金鑰…",
   remove: "移除金鑰…",

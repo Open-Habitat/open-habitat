@@ -11,6 +11,7 @@ export default locale("zh-TW", integrationsSettingsText, {
       "在這個DAV網址找不到日曆或聯絡人，或是伺服器重新導向到另一個網域。請檢查網址。沒有儲存任何內容。",
     account_exists: "這個帳號已經連接。",
     account_missing: "這個帳號已不存在。頁面會重新整理。",
+    capability_off: "本站規則不允許使用這類帳號。未儲存任何內容。",
     provider_unavailable: "此伺服器無法使用這項整合。",
     level_unavailable:
       "此伺服器無法使用這個等級。請選擇其他等級，或要求管理員啟用。",

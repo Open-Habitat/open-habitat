@@ -7,6 +7,7 @@ export default locale("zh-TW", recapCardText, {
     no_model: "找不到已登入且可用來產生進展摘要的模型。",
     model_interactive_only:
       "沒有產生進展摘要：這個模型只能用於對話。你可以在「設定 › AI」中為進展摘要另外選擇模型。",
+    capability_off: "沒有產生進展摘要：本站規則已暫停使用此模型。",
     model_error: "模型沒有回應進展摘要的要求。",
     model_timeout: "模型沒有及時回應。",
     model_incomplete: "模型的回覆不完整。",
