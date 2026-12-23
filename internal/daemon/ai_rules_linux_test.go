@@ -385,10 +385,10 @@ func TestSiteKeyDoesNotRelabelAPersonalProxyToken(t *testing.T) {
 	if got, err := p.SaveProxyToken(ctx, "openai", token, "abcd", ""); err != nil || got != "saved" {
 		t.Fatalf("personal token: %s %v", got, err)
 	}
-	if got, err := p.MarkSiteKey(ctx, "openai", SiteKeyInput{Salt: testSalt, Current: testFingerprint(token), Earlier: []string{}}); err != nil || got != "own" {
+	if got, err := p.MarkSiteKey(ctx, "openai", SiteKeyInput{Salt: testSalt, Current: testFingerprint(token), Earlier: []string{}}); err != nil || got != "current" {
 		t.Fatalf("mark: %s %v", got, err)
 	}
-	if got, err := p.GiveSiteKey(ctx, "openai", SiteKeyInput{Salt: testSalt, Key: token, Earlier: []string{}}); err != nil || got != "kept" {
+	if got, err := p.GiveSiteKey(ctx, "openai", SiteKeyInput{Salt: testSalt, Key: token, Earlier: []string{}}); err != nil || got != "already_current" {
 		t.Fatalf("give: %s %v", got, err)
 	}
 	if siteKeyCopy(home, "openai") {

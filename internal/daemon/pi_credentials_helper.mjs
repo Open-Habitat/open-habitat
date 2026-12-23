@@ -44,9 +44,6 @@ const siteInput = () => {
   const classify = entry => {
     if (!entry) return 'absent';
     if (entry.type !== 'api_key' || typeof entry.key !== 'string') return 'own';
-    // One proxy token serves both keys of a person, so it cannot say whose
-    // key iron uses. The mark the personal save left can.
-    if (tokenKey.test(entry.key) && entry.source === 'own') return 'own';
     const f = fingerprint(input.salt, entry.key);
     return f === current ? 'current' : input.earlier.includes(f) ? 'earlier' : 'own';
   };
@@ -113,11 +110,14 @@ try {
   if (action === 'site_check') {
     site = siteInput().classify(readStoredCredential(provider, path));
   } else if (action === 'site_mark') {
-    // Adds only the mark, and only to exactly a site copy; the key stays.
+    // Adds only the mark, and only to exactly a site copy; the key stays. One
+    // proxy token serves both keys of a person, so a token matches the site's
+    // even when their own key is behind it. An entry that says whose it is
+    // keeps saying so, here and in site_seed.
     const { classify } = siteInput();
     await AuthStorage.create(path).modify(provider, async current => {
       site = classify(current);
-      return (site === 'current' || site === 'earlier') && current.source !== 'site' ? { ...current, source: 'site' } : undefined;
+      return (site === 'current' || site === 'earlier') && !current.source ? { ...current, source: 'site' } : undefined;
     });
   } else if (action === 'site_seed') {
     const { key, classify } = siteInput();
@@ -127,7 +127,7 @@ try {
       seeded = state === 'absent';
       // The mark tells a site copy from a personal key once a site rule
       // pauses personal ones; a copy given before it existed gets it here.
-      return state === 'own' || state === 'current' && current.source === 'site' ? undefined : { type: 'api_key', key, source: 'site' };
+      return state === 'own' || state === 'current' && current.source ? undefined : { type: 'api_key', key, source: 'site' };
     });
   } else if (action === 'save_token') {
     // The person's proxy token as their key, saved by the gateway after it
