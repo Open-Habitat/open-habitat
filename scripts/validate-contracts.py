@@ -47,6 +47,9 @@ checks = {
     "antigravity-waiting.json": "antigravity.schema.json",
     "antigravity-login.json": "antigravity-login.schema.json",
     "secrets-status.json": "secrets-status.schema.json",
+    "microsoft-protected-view.json": "microsoft-protected.schema.json",
+    "microsoft-protected-location.json": "microsoft-protected.schema.json",
+    "microsoft-protected-allow.json": "microsoft-protected.schema.json",
     "messaging-settings-linking.json": "messaging-settings.schema.json",
     "messaging-settings-available.json": "messaging-settings.schema.json",
     "messaging-settings-selection.json": "messaging-settings.schema.json",
@@ -352,6 +355,11 @@ for change in (
     bad = {k: v for k, v in bad.items() if v is not None}
     must_reject("messaging-settings.schema.json", bad)
 must_reject("messaging-settings.schema.json", {"generation": "0123456789abcdef0123456789abcdef", "chats": ["x"]})
+# A ready connection always names its organisation, and only switches this
+# release enforces exist.
+must_reject("microsoft-protected.schema.json", {"schema_version": 1, "available": True, "organisations": [], "connections": [{"id": "0" * 32, "state": "ready", "granted": [], "allowed": []}]})
+must_reject("microsoft-protected.schema.json", {"connection": "0" * 32, "generation": "0" * 32, "allowed": ["mail_send"]})
+must_reject("microsoft-protected.schema.json", {"schema_version": 1, "location": "https://login.example.test/authorize"})
 
 # A permission question has its typed parts, and only a permission question does.
 permission_event = next(e for e in events if e["kind"] == "question.requested" and e["payload"]["question_kind"] == "permission")

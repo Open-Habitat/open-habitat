@@ -271,6 +271,11 @@ type AuthOptions struct {
 	SnapshotDial     func(context.Context, string) (net.Conn, error) // test seam; production uses one Unix dial
 	SnapshotPeerUID  func(*net.UnixConn) int                         // test seam; production reads SO_PEERCRED
 	MessagingFixture messagingCaller                                 // synthetic host only; production uses the control socket
+	MicrosoftFixture microsoftCaller                                 // synthetic host only; production uses the control socket
+	// MicrosoftAppsFile is root's gateway-private record of the approved
+	// protected Microsoft applications and their certificate keys
+	// (microsoft_apps_linux.go); a missing file means there are none.
+	MicrosoftAppsFile string
 }
 type pending struct {
 	verifier, nonce, browser, returnTo, attempt, accessEmail string
@@ -326,6 +331,7 @@ type Auth struct {
 	// (publishSessions).
 	endMessaging               func(session)
 	messagingFixture           messagingCaller
+	microsoft                  microsoftSignIns
 	githubExpiryFile           string
 	githubExpiryMu             sync.Mutex
 	version                    string
@@ -496,7 +502,7 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err != nil {
 		return nil, errors.New("oauth.sign_in_client_ip: " + err.Error())
 	}
-	a := &Auth{serverReleases: serverrelease.NewCache(opts.ReleaseTransport), messagingFixture: opts.MessagingFixture, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
+	a := &Auth{serverReleases: serverrelease.NewCache(opts.ReleaseTransport), messagingFixture: opts.MessagingFixture, microsoft: microsoftSignIns{call: opts.MicrosoftFixture, appsFile: opts.MicrosoftAppsFile}, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
 	a.absoluteTTL = sessionAbsolute
 	if cfg.SessionAbsoluteDays != nil {
 		a.absoluteTTL = time.Duration(*cfg.SessionAbsoluteDays) * sessionDay

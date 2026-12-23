@@ -15,6 +15,7 @@ func registerSecretsStatus(mux *http.ServeMux, a *Auth) {
 		call = a.messagingFixture
 	}
 	mux.HandleFunc(messagingPrefix, a.messagingSettings(call))
+	a.microsoftRoutes(mux)
 	a.endMessaging = func(s session) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -90,21 +91,29 @@ func (a *Auth) secretsStatus(read func(context.Context, string, int) (secrets.Co
 // itself is still the same. The companion is derived from that binding only,
 // never from the request. A refusal has already been written.
 func (a *Auth) companionAuthorize(ctx context.Context, w http.ResponseWriter, r *http.Request, s session) (BrokerReply, bool) {
-	if a.broker == nil {
-		safe(w, http.StatusServiceUnavailable, "temporarily_unavailable")
+	reply, status, code := a.companionBinding(ctx, r, s)
+	if code != "" {
+		safe(w, status, code)
 		return BrokerReply{}, false
+	}
+	return reply, true
+}
+
+// companionBinding is companionAuthorize without the reply: a refusal is its
+// status and code.
+func (a *Auth) companionBinding(ctx context.Context, r *http.Request, s session) (BrokerReply, int, string) {
+	if a.broker == nil {
+		return BrokerReply{}, http.StatusServiceUnavailable, "temporarily_unavailable"
 	}
 	reply, err := a.broker.Exchange(ctx, BrokerRequest{Operation: "authorize", ID: s.identity.Subject})
 	m, valid := brokerIdentity(s.identity.Subject, reply)
 	if err != nil || !valid || m != s.identity {
 		status, code := brokerCallbackCode(brokerReason(err, valid))
-		safe(w, status, code)
-		return BrokerReply{}, false
+		return BrokerReply{}, status, code
 	}
 	current, alive := a.authenticated(r)
 	if !alive || current.id != s.id || current.identity != s.identity {
-		safe(w, http.StatusUnauthorized, "authentication_required")
-		return BrokerReply{}, false
+		return BrokerReply{}, http.StatusUnauthorized, "authentication_required"
 	}
-	return reply, true
+	return reply, 0, ""
 }

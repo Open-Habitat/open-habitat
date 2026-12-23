@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/microsoft-protected.schema.json",
+  "title": "Protected Microsoft connections in Settings (ADR 0049)",
+  "description": "POST /api/v1/account/microsoft/<status|connect|allow|disconnect> with no query. Requires an admitted Settings session, app Origin and X-Agent-Host-CSRF. status has no body; connect answers with the location to send this browser to; the others answer with the view. All no-store. No credential, token, Microsoft identifier of a person or authorization code appears here. granted is what the organisation's grant covers, allowed what the person lets their agent use; every new connection starts with nothing allowed. allow replaces the whole choice and names the generation it was made from; a stale generation, an ungranted switch or an unapproved organisation answers 409 microsoft_refused and changes nothing. A 503 companion_unavailable after allow means the change could not be stored and the connection stays closed to the agent. Microsoft's redirect to /auth/microsoft/callback is not part of this contract: it always ends on Settings, and sign_in in this session's next views says how it went.",
+  "anyOf": [
+    {"$ref": "#/$defs/view"},
+    {"$ref": "#/$defs/location"},
+    {"$ref": "#/$defs/connect"},
+    {"$ref": "#/$defs/allow"},
+    {"$ref": "#/$defs/disconnect"}
+  ],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "tenant": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "switches": {"type": "array", "uniqueItems": true, "items": {"enum": ["files_read"]}},
+    "view": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "available", "organisations", "connections"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "available": {"description": "Whether the operator has approved an application here. Without one nothing can be connected.", "type": "boolean"},
+        "organisations": {
+          "type": "array", "maxItems": 32,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["tenant_id", "label"],
+            "properties": {"tenant_id": {"$ref": "#/$defs/tenant"}, "label": {"type": "string", "minLength": 1, "maxLength": 64}}
+          }
+        },
+        "connections": {
+          "type": "array", "maxItems": 16,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "state", "granted", "allowed"],
+            "properties": {
+              "id": {"$ref": "#/$defs/id"},
+              "tenant_id": {"$ref": "#/$defs/tenant"},
+              "address": {"description": "A label. Equal addresses in two organisations are two connections.", "type": "string", "minLength": 1, "maxLength": 254},
+              "state": {"description": "blocked: its state could not be read or stored, so the agent gets nothing. application_changed: the operator removed or replaced the organisation's application.", "enum": ["ready", "sign_in_required", "blocked", "application_changed"]},
+              "granted": {"$ref": "#/$defs/switches"},
+              "allowed": {"$ref": "#/$defs/switches"},
+              "generation": {"$ref": "#/$defs/id"}
+            },
+            "if": {"properties": {"state": {"const": "blocked"}}},
+            "else": {"required": ["tenant_id", "address", "generation"]}
+          }
+        },
+        "sign_in": {"enum": ["connected", "declined", "expired", "application", "account_mismatch", "unavailable", "failed"]}
+      }
+    },
+    "location": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "location"],
+      "properties": {"schema_version": {"const": 1}, "location": {"type": "string", "maxLength": 4096, "pattern": "^https://login\\.microsoftonline\\.com/"}}
+    },
+    "connect": {
+      "type": "object", "additionalProperties": false, "required": ["tenant_id"],
+      "properties": {"tenant_id": {"$ref": "#/$defs/tenant"}}
+    },
+    "allow": {
+      "type": "object", "additionalProperties": false, "required": ["connection", "generation", "allowed"],
+      "properties": {"connection": {"$ref": "#/$defs/id"}, "generation": {"$ref": "#/$defs/id"}, "allowed": {"$ref": "#/$defs/switches"}}
+    },
+    "disconnect": {
+      "type": "object", "additionalProperties": false, "required": ["connection"],
+      "properties": {"connection": {"$ref": "#/$defs/id"}}
+    }
+  }
+}

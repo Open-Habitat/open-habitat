@@ -363,7 +363,7 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 			if cfg.OAuth.SignIn == "" || cfg.OAuth.SignIn == gateway.SignInGitHub {
 				provider = gateway.GitHubProvider{ClientID: cfg.OAuth.ClientID, ClientSecret: cfg.OAuth.ClientSecret, CallbackURL: cfg.OAuth.CallbackURL}
 			}
-			a, e := gateway.NewAuth(*cfg.OAuth, gateway.AuthOptions{AuditDir: gateway.StateDir, GitHubExpiryFile: gateway.GitHubExpiryFile, Version: version, Commit: runningCommit(), Provider: provider, Sink: transport.NewSink(), Broker: gatewayBroker{}, SessionFile: "/var/lib/open-habitat-gateway/sessions.json", LocalFile: "/var/lib/open-habitat-gateway/local-identities.json", IdentityFile: "/var/lib/open-habitat-gateway/sign-in-identities.json", AdminFile: "/var/lib/open-habitat-gateway/administration.json", SiteKeyFile: "/var/lib/open-habitat-gateway/site-ai-key.json", SiteKeyScopeProbe: anthropickey.Probe, Log: gateway.CallbackLogger(stderr)})
+			a, e := gateway.NewAuth(*cfg.OAuth, gateway.AuthOptions{AuditDir: gateway.StateDir, GitHubExpiryFile: gateway.GitHubExpiryFile, Version: version, Commit: runningCommit(), Provider: provider, Sink: transport.NewSink(), Broker: gatewayBroker{}, SessionFile: "/var/lib/open-habitat-gateway/sessions.json", LocalFile: "/var/lib/open-habitat-gateway/local-identities.json", IdentityFile: "/var/lib/open-habitat-gateway/sign-in-identities.json", AdminFile: "/var/lib/open-habitat-gateway/administration.json", SiteKeyFile: "/var/lib/open-habitat-gateway/site-ai-key.json", SiteKeyScopeProbe: anthropickey.Probe, MicrosoftAppsFile: gateway.MicrosoftAppsFile, Log: gateway.CallbackLogger(stderr)})
 			if e != nil {
 				if errors.Is(e, gateway.ErrAdministrationState) {
 					return nil, system("invalid_administration_state", "private gateway administration state requires operator repair")
@@ -392,6 +392,16 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 				}()
 			} else {
 				diagnostic.New(stderr, role).Info("site_api_discovery", "outcome", "unavailable")
+			}
+			if ln, err := listenMicrosoftApps(); err == nil {
+				defer ln.Close()
+				go func() {
+					if microsoftAppsServer(controlCtx, a, cfg.EntryGate).Serve(companionsOnly{ln}) != nil && controlCtx.Err() == nil {
+						diagnostic.New(stderr, role).Info("microsoft_apps", "outcome", "unavailable")
+					}
+				}()
+			} else {
+				diagnostic.New(stderr, role).Info("microsoft_apps", "outcome", "unavailable")
 			}
 			if cfg.Multiplayer != nil {
 				ln, err := listenMultiplayer()
