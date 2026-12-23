@@ -3,7 +3,7 @@ created: 2026-12-23
 updated: 2026-12-23
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@handoff-continue-left-workers-and-source']
 lane: handoff-continue-left-workers-and-source
@@ -24,7 +24,7 @@ The agent can offer a handoff that continues on a different model (`agent handof
 
 ## Acceptance Criteria
 
-- [ ] CLI and contract accept an optional model choice on handoff create; unknown or unavailable model is refused with a clear error at offer time, and at continue time falls back to refusing with a message (never silently another model).
-- [ ] Card shows the successor's model when it differs.
-- [ ] Guide text tells agents how to offer a handoff to another model when the person asks.
+- [x] CLI and contract accept an optional model choice on handoff create; unknown or unavailable model is refused with a clear error at offer time, and at continue time falls back to refusing with a message (never silently another model).
+- [x] Card shows the successor's model when it differs.
+- [x] Guide text tells agents how to offer a handoff to another model when the person asks.
 - [ ] Go and browser tests.
