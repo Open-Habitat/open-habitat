@@ -1,6 +1,6 @@
 ---
 created: 2026-11-24
-updated: 2026-11-29
+updated: 2026-12-23
 type: feature
 reporter: Jari
 status: open
@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:2026-11-24/chinese-interface
 lane: i18n
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # Chinese interface (zh-CN, zh-TW), after opening the text catalogs to more languages
@@ -74,3 +74,9 @@ Jari 29.11.2026: the system font (B). Use established terms (智能体 in zh-CN)
 ### 2026-11-29T06:45:11Z · @conductor
 
 29.11.2026: stages 0–1 landed (catalogs open to more languages, en-XA pseudo-locale, build refuses an incomplete language); stage 2 (zh-CN) waits for Jari's go. See result.md.
+
+## Decisions
+
+### 2026-12-23T19:29:26Z · @jari
+
+(via conductor) Jari 23.12.2026: go for the Chinese translation as unattended night work. Stage 2 (zh-CN) first, complete and marked Beta; stage 3 (zh-TW) follows once stage 2 has landed. Stage 4, native review, stays external.
