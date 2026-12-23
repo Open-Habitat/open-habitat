@@ -37,6 +37,8 @@ Translate meaning from US English with Finnish beside it, for someone using an A
 | Repository / clone / branch / commit | 程式碼儲存庫 / 複製 / 分支 / 提交 | 儲存庫 after the first mention or in a label. If copying is ambiguous: 複製（clone）. Pull request stays `pull request` (PR), merge request `merge request`: Taiwanese developers use the English. Merge: 合併; worktree: 工作樹; push/pull/fetch: 推送/拉取/擷取. |
 | Profile / run / task / schedule | 設定檔 / 執行 / 工作 / 排程 | Personal profile: 個人檔案. A run as a record: 執行記錄. An assignment given to an agent: 任務. |
 | Explain mode / example / onboarding | 說明模式 / 範例 / 初始設定 | A sign-in or setup prompt says what to do next. |
+| Steer / follow-up / compact | 引導 / 後續訊息 / 壓縮 | Message modes in the composer. Conversation handoff: 對話交接. System prompt: 系統提示詞. |
+| Issue / diff / vendor console | 議題 / 差異 / 主控台 | `daemon` stays in English where an administrator reads it. |
 | Beta / experimental | Beta / 實驗功能 | Keep the badge `Beta`. |
 | Voice input / dictation / recording | 語音輸入 / 聽寫 / 錄音 | Transcription: 轉錄. |
 | Offline / reconnect / refresh / reload | 離線 / 重新連線 / 重新整理 / 重新載入 | Not connected and not signed in are different states. |
