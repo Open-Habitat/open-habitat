@@ -37,8 +37,8 @@ A snapshot from an earlier release stays readable, with the new rules at their d
 
 ## Evidence
 
-GPT-6 Astra reviewed the diff and raised five defects, all confirmed and fixed; three have regression tests. VERIFIER_LINE
+GPT-6 Astra raised five defects. An independent verifier, Claude Fable 5.2, confirmed those fixes and raised three more. All eight were real and are fixed; the first fix was later narrowed so that the answer to the gateway stays as it was; five have regression tests. The verifier did not see the last three fixes.
 
-CHECKS_LINE
+Race-enabled Go suites pass for the rules, broker, host, site key, gateway, CLI and integrations packages. The daemon package passes except `TestScheduleWillNotSendOnSubstitutedPiModel`, which fails the same way on main and is filed as @schedule-substitution-test-fixture. A test in the pinned Pi 1.11 shows that a paused run sends no model request and that a started one finishes. Contracts, the web suite and all 23 rules browser cases pass, in Finnish and US or UK English at 1440 and 390 px. Two cases per size and language cover AI routes and personal keys.
 
 No installation was changed and no live trial has been run.

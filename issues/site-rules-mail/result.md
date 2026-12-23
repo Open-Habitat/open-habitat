@@ -23,8 +23,8 @@ The rule is read at each request and again before a verified account is put in p
 
 ## Evidence
 
-A native test drives real curl and the himalaya test double against a synthetic iCloud. It covers all three protocols beside another provider, a daemon restart while off, unchanged files, and re-enabling with the same accounts. A second test changes the rule while a password is being checked. VERIFIER_LINE
+A native test drives real curl and the himalaya test double against a synthetic iCloud. It covers all three protocols beside another provider, a daemon restart while off, unchanged files, and re-enabling with the same accounts. A second test changes the rule while a password is being checked. The independent verifier of the AI rules, Claude Fable 5.2, also read this change and found no defect in it.
 
-CHECKS_LINE
+The integrations package passes with the race detector. The rules browser specs include a paused and restored mail account in Finnish and US or UK English at 1440 and 390 px.
 
 No installation was changed and no live trial has been run.
