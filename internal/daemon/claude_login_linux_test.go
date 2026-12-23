@@ -22,6 +22,7 @@ func TestClaudeNativeLoginLeaseAndStore(t *testing.T) {
 	}
 	p, home := piFixture(t)
 	binary := filepath.Join(home, "native-claude")
+	const link = "https://claude.ai/oauth/authorize?synthetic_Short-Link_Token_0123456789abcdef"
 	// The fake native CLI alone writes synthetic credentials; neither handler nor
 	// test sees a real login. Any inherited token variable would fail the fixture.
 	script := `#!/bin/sh
@@ -29,7 +30,7 @@ func TestClaudeNativeLoginLeaseAndStore(t *testing.T) {
 [ "$DISABLE_TELEMETRY" = 1 ] && [ "$CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" = 1 ] || exit 8
 case "$2" in
 status) if [ -f "$HOME/.claude/.credentials.json" ]; then printf '%s\n' '{"loggedIn":true,"authMethod":"claude.ai"}'; else printf '%s\n' '{"loggedIn":false,"authMethod":"none"}'; exit 1; fi ;;
-login) printf '%s\n' 'If the browser did not open, visit: https://claude.com/cai/oauth/authorize?code=true&response_type=code&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback&code_challenge_method=S256&state=synthetic&code_challenge=synthetic'
+login) printf '%s\n' 'If the browser did not open, visit: ` + link + `'
 read -r code
 [ "$code" = 'synthetic-code#state' ] || exit 9
 mkdir -m 700 -p "$HOME/.claude"
@@ -78,6 +79,9 @@ esac
 		var out claudeLoginResponse
 		_ = json.Unmarshal(w.Body.Bytes(), &out)
 		if out.State == "code" {
+			if out.VerificationURI != link {
+				t.Fatal("short native URL not relayed unchanged")
+			}
 			break
 		}
 		if time.Now().After(deadline) {
@@ -203,13 +207,35 @@ func TestClaudeAuthorizationURLRejectsRedirects(t *testing.T) {
 			t.Fatal("unsafe URL", bad)
 		}
 	}
-	short := "https://claude.ai/oauth/authorize?synthetic_Short-Link_Token_0123456789abcdef"
-	if !claudeAuthorizationURI(short) {
-		t.Fatal("short native URL rejected")
+}
+
+func TestClaudeShortAuthorizationURL(t *testing.T) {
+	const prefix = "https://claude.ai/oauth/authorize?"
+	const token = "synthetic_Short-Link_Token_0123456789abcdef"
+	for _, query := range []string{token, strings.Repeat("a", 16), strings.Repeat("a", 256)} {
+		if !claudeAuthorizationURI(prefix + query) {
+			t.Fatalf("short native URL rejected (token length %d)", len(query))
+		}
 	}
-	for _, bad := range []string{strings.Replace(short, "claude.ai", "claude.ai.evil.invalid", 1), strings.Replace(short, "https://", "http://", 1), strings.Replace(short, "/oauth/authorize", "/oauth/elsewhere", 1), short + "#fragment", short + "&redirect_uri=https%3A%2F%2Fevil.invalid", "https://claude.ai/oauth/authorize?short", "https://claude.ai/oauth/authorize", "https://user@claude.ai/oauth/authorize?synthetic_Short-Link_Token_0123456789abcdef"} {
+	for name, bad := range map[string]string{
+		"subdomain":     "https://claude.ai.example.invalid/oauth/authorize?" + token,
+		"scheme":        "http://claude.ai/oauth/authorize?" + token,
+		"port":          "https://claude.ai:443/oauth/authorize?" + token,
+		"userinfo":      "https://user@claude.ai/oauth/authorize?" + token,
+		"path":          "https://claude.ai/oauth/elsewhere?" + token,
+		"escaped path":  "https://claude.ai/oauth%2Fauthorize?" + token,
+		"fragment":      prefix + token + "#fragment",
+		"bare hash":     prefix + token + "#",
+		"parameter":     prefix + token + "&redirect_uri=https%3A%2F%2Fexample.invalid",
+		"key-value":     prefix + "token=" + token,
+		"escaped token": prefix + "%61" + token,
+		"too short":     prefix + strings.Repeat("a", 15),
+		"too long":      prefix + strings.Repeat("a", 257),
+		"no query":      "https://claude.ai/oauth/authorize",
+		"empty query":   prefix,
+	} {
 		if claudeAuthorizationURI(bad) {
-			t.Fatal("unsafe short URL", bad)
+			t.Errorf("accepted short URL with %s", name)
 		}
 	}
 }

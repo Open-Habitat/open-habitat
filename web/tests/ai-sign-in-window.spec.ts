@@ -29,6 +29,9 @@ async function newConversation(page: Page) {
 const send = (page: Page) =>
   page.getByTestId("send").and(page.locator('[data-mode="send"]')).click();
 
+const claudeShortLink =
+  "https://claude.ai/oauth/authorize?synthetic_Short-Link_Token_0123456789abcdef";
+
 /** Claude's own sign-in, as the daemon's claude-login route answers it; the
  * code's confirmation is the sign-in, which ends the fixture's refusal. */
 async function claudeLogin(page: Page) {
@@ -49,8 +52,7 @@ async function claudeLogin(page: Page) {
         attempt_id: attempt,
         ...(state === "code"
           ? {
-              verification_uri:
-                "https://claude.com/cai/oauth/authorize?code=true&state=synthetic",
+              verification_uri: claudeShortLink,
             }
           : {}),
       }),
@@ -116,6 +118,10 @@ test("@ai-sign-in an expired Claude sign-in is repaired in the window and the wa
   const waiting = window.getByTestId("window-waiting").locator("li");
   await expect(waiting).toHaveCount(2);
   await expect(window.getByTestId("window-waiting")).toContainText("muokattu");
+  await expect(window.getByTestId("claude-sign-in-link")).toHaveAttribute(
+    "href",
+    claudeShortLink,
+  );
   await window.getByTestId("claude-code-input").fill("synthetic-code#state");
   // Until a status read after the resend is answered, the status held
   // still reports the refusal; under load history can show the resent

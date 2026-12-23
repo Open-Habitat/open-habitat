@@ -169,14 +169,11 @@ func claudeAuthorizationURI(raw string) bool {
 	if len(raw) > 4096 {
 		return false
 	}
+	if token, ok := strings.CutPrefix(raw, "https://claude.ai/oauth/authorize?"); ok {
+		return claudeShortAuthorization.MatchString(token)
+	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.User != nil || u.Fragment != "" {
-		return false
-	}
-	if u.Host == "claude.ai" && u.Path == "/oauth/authorize" {
-		return claudeShortAuthorization.MatchString(u.RawQuery)
-	}
-	if u.Host != "claude.com" || u.Path != "/cai/oauth/authorize" {
+	if err != nil || u.Scheme != "https" || u.Host != "claude.com" || u.Path != "/cai/oauth/authorize" || u.User != nil || u.Fragment != "" {
 		return false
 	}
 	q := u.Query()
