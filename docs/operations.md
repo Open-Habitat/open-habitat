@@ -2142,6 +2142,17 @@ written, calls with a site API key are refused (HTTP 503 with
 its journal at start; model, search and Slack calls are not affected. Iron's
 own log lines pass through `iron exec` to the journal unchanged.
 
+From those log lines `iron exec` also counts, per key and day, the calls a
+service answered 401 or 403 to a site API key, and keeps the current unbroken
+run of such answers; both are in the same database and projection, as totals
+with nothing of a request. When such a run has lasted, the gateway sends the
+key's own test request (the saved test path on the key's first host, from the
+gateway, as when an administrator tests a key) and tells administrators that
+the key has stopped working only if that is refused too. The test is repeated
+at most every 15 minutes while the run goes on and only while an
+administrator has Open Habitat open. A gateway restart forgets the finding
+until the next such test.
+
 It publishes two public files in `/run/open-habitat-iron/` (world-readable,
 removed when the service stops): `proxy`, its tunnel address, and `ca.crt`,
 its CA certificate. The search extension's loader reads them and sends its one

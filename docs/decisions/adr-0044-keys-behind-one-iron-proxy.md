@@ -98,6 +98,18 @@ model is not ours, and the code built for it is removed.
    refusal. What the gateway may read is a projection with those totals and
    nothing of a request: no URL, header, placeholder or content. Who may see
    whose totals is the gateway's decision, as for everything else it serves.
+
+   The same projection says whether a service still takes a key: per day
+   and key, how many calls it answered 401 or 403, and the current unbroken
+   run of such answers. The supervisor reads this from iron's record after
+   the call, not in the response call. It is a reason to test and not a
+   finding, because one path can be forbidden to a good key and iron names
+   only the host and header of a swap. The gateway tells administrators that
+   a key has stopped working when a run that has lasted is confirmed by its
+   own bounded test of the stored key on the saved route. Administrators
+   read the breakdown by person and key; a person reads their own totals and
+   the limit that applies to them. Reaching a daily limit is told to that
+   person and shown in the administrators' report, and is never an alert.
 5. **Scope: static keys.** Web search, model API keys, administrator-defined
    HTTPS APIs, and non-rotating Slack User OAuth Tokens that a person pastes. Slack is not a Habitat OAuth
    sign-in: the Settings gateway verifies the pasted key against Slack and

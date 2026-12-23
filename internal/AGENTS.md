@@ -259,6 +259,17 @@ The packages divide the work as follows.
   and Slack hosts closed to site API keys, so their calls never pass the
   decision service, and do not reload iron for a change that alters no
   route: a reload fails the response call of every site API call in flight.
+  Whether a service still takes a key is read from iron's own record after
+  the call (the status of an answer to a request in which iron swapped a
+  site key), never in the response call. The log's reader reads no file for
+  it (it uses the index admission last read), and the note is kept in memory
+  and saved at the ledger's tick, so neither a call nor iron's log waits. Iron
+  names the host and header of a swap, not the service, so that count is only
+  a reason to test: the gateway says a key has stopped working when a lasting
+  run of refused calls is confirmed by its own bounded test of the stored key
+  on the saved route, and a person at their daily limit is never that. A
+  person reads only their own totals; whose totals a session may read is
+  decided in the gateway from the session, never from the request.
   Slack's pasted read-only workspace keys are static keys too. They have a
   separate sentinel per subject, workspace and generation, no site fallback,
   and an explicit TLS method/path allowlist. The gateway probes Slack directly
