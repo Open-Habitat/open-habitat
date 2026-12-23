@@ -16,4 +16,6 @@ The production Settings route follows Users and access. It shows the four enforc
 
 ## Evidence
 
-Browser specs cover the new surface at desktop and 390 px. Test-server trial remains pending; no installation was changed.
+All 11 focused Chromium cases passed, covering Finnish and US/UK English at desktop and 390 px, light and dark themes, keyboard navigation, lock, cancel, save, reset, stale confirmation, an unavailable read and non-admin exclusion. Explain cards were captured at both widths; pressing Save in Explain mode did not publish. The focused web suite passed 2,754 tests. The checked-in UI reference has pre-existing drift on main; the changed rule entries are included and the release packager regenerates all UI references.
+
+Test-server trial remains pending; no installation was changed.
