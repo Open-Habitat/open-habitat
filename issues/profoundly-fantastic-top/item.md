@@ -2,12 +2,14 @@
 created: 2026-12-23
 updated: 2026-12-23
 type: bug
-status: untriaged
+status: duplicate
 priority: normal
 provenance: other
 source_ref: taskfleet:01maj67h7cna8ce94d76mykvg5/schedule-substitution-fixture
 originating_run: 01maj67h7cna8ce94d76mykvg5
 originating_run_kind: spinoff
+closed: 2026-12-23
+duplicate_of: schedule-substitution-test-fixture
 ---
 
 # Schedule model substitution test fails since the handoff model change
@@ -23,3 +25,9 @@ Reproduce: `go test -run '^TestScheduleWillNotSendOnSubstitutedPiModel$' ./inter
 Impact: the daemon package and the Go gate are red, and nothing currently proves that a scheduled run refuses to send when Pi came up on a different model than the schedule names.
 
 Likely fix: update the replaced text to the script's current form.
+
+## Comments
+
+### 2026-12-23T21:17:35Z · @intake
+
+Duplicate of schedule-substitution-test-fixture
