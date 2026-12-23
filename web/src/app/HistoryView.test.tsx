@@ -1750,3 +1750,63 @@ it("reserves today's separator for an unsaved message only when the saved one wi
     ]).toEqual(arrived);
   }
 });
+
+it("shows a participant's picture without a press and keeps it as the conversation goes on", async () => {
+  const png = "iVBORw0KGgo=";
+  const agentId = "pi:11111111-1111-4111-8111-111111111111";
+  const fetch = vi.fn(async (url: string) => {
+    const revision = new URL(url, "https://host.test").searchParams.get(
+      "revision",
+    );
+    const body =
+      revision === "rev-1"
+        ? { error: { code: "content_revision_gone" } }
+        : {
+            schema_version: 1,
+            agent_id: agentId,
+            native_revision: revision,
+            entry_key: "sent",
+            block_index: 0,
+            offset: 0,
+            chunk: { data: png, media_type: "image/png", complete: true },
+          };
+    return new Response(JSON.stringify(body), {
+      status: revision === "rev-1" ? 404 : 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const sent: HistoryEntry = {
+    entry_key: "sent",
+    kind: "user",
+    content: { media_type: "text/plain", text: "", complete: true },
+    blocks: [
+      { type: "image", mime_type: "image/png", bytes: 9, readable: true },
+    ],
+    participant_message: {
+      message_id: "aaaaaaaa-0000-4000-8000-000000000001",
+      subject: "github:1001",
+      display_name: "Example Participant",
+      role: "participant",
+      text: "",
+    },
+  };
+  const view = (revision: string) => (
+    <ol>
+      {timelineItems([sent], undefined, agentId, revision).map((item) => (
+        <li key={item.id}>{item.content}</li>
+      ))}
+    </ol>
+  );
+  // The conversation moved on while the first read was under way: it is
+  // refused, and nothing asks the person to do anything about it.
+  const { rerender } = render(view("rev-1"));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  expect(screen.queryByTestId("history-block-load")).toBeNull();
+  rerender(view("rev-2"));
+  const picture = await screen.findByRole("img");
+  expect(picture.getAttribute("src")).toBe(`data:image/png;base64,${png}`);
+  rerender(view("rev-3"));
+  expect(screen.getByRole("img")).toBe(picture);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

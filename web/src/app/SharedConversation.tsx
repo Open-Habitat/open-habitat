@@ -715,6 +715,11 @@ function SharedConversationView({
           className="ah-conversation-stream"
           ref={feed}
           tabIndex={-1}
+          // A picture gets its height when it loads, after the message.
+          onLoadCapture={() => {
+            const el = feed.current;
+            if (el && atEnd.current) el.scrollTop = el.scrollHeight;
+          }}
           onScroll={() => {
             const el = feed.current;
             if (el)

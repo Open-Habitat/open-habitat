@@ -1,4 +1,5 @@
 import {
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
@@ -124,6 +125,7 @@ import {
   useReturnToPlace,
   visibleEntryKeys,
 } from "./useReadingPosition";
+import { useSettledWarning } from "./useSettledWarning";
 import { useTranscriptOpening } from "./useTranscriptOpening";
 import { NoticeEntry, useAssetsControl } from "./ViewHost";
 import { EditorHeaderControls } from "./WorkspaceEditor";
@@ -194,6 +196,25 @@ const scheduler = () => scheduleWords.scheduler;
 
 // A tab-local preference changes presentation only, never the native block.
 const resultEdge = new Map<string, "head" | "tail">();
+
+/** Whether the element has come into view; it stays true after that. */
+function useSeen(place: RefObject<HTMLElement | null>, wanted: boolean) {
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!wanted || seen || !place.current) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setSeen(true);
+      return;
+    }
+    const observer = new IntersectionObserver((rows) => {
+      if (rows.some((row) => row.isIntersecting)) setSeen(true);
+    });
+    observer.observe(place.current);
+    return () => observer.disconnect();
+  }, [place, wanted, seen]);
+  return seen;
+}
+
 function ReadableBlock({
   block,
   index,
@@ -206,8 +227,12 @@ function ReadableBlock({
   hasImage = false,
   part,
   loadMissingPreview = false,
+  picture = false,
 }: {
   loadMissingPreview?: boolean;
+  /** An image somebody sent: it is read when it comes into view and
+   * shows as the picture alone. Other image blocks wait for a press. */
+  picture?: boolean;
   hasImage?: boolean;
   part?: "skill_arguments";
   plainText?: boolean | "user" | "command";
@@ -244,9 +269,13 @@ function ReadableBlock({
   const [loadedFor, setLoadedFor] = useState(source);
   const current = useRef(source);
   current.current = source;
+  const place = useRef<HTMLDivElement>(null);
+  const seen = useSeen(place, picture);
   if (loadedFor !== source) {
     setLoadedFor(source);
-    setLoaded(undefined);
+    // A sent message does not change when the conversation goes on, so its
+    // picture stays instead of being read again for every new revision.
+    if (!picture || !loaded?.complete) setLoaded(undefined);
     setPending(false);
     setFailed(false);
   }
@@ -317,8 +346,11 @@ function ReadableBlock({
       if ((error as Error).message === "identity_lost") onLogin?.();
       else setFailed(true);
     } finally {
-      request.current = null;
-      setPending(false);
+      // A read that a newer source replaced leaves that one's state alone.
+      if (request.current === controller) {
+        request.current = null;
+        setPending(false);
+      }
     }
   };
   // Thinking can consume the entry's entire preview budget. A saved reply
@@ -336,6 +368,13 @@ function ReadableBlock({
     agentId,
     revision,
   ]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: as above; a failed read waits for the next revision or a press.
+  useEffect(() => {
+    if (picture && seen && block.readable && !loaded?.complete) void more();
+  }, [picture, seen, source, block.readable]);
+  // A read of a revision the conversation has just passed is refused, and
+  // the next revision reads again: that is not a failure to show.
+  const pictureFailed = useSettledWarning(picture && failed, source);
   const control =
     block.readable && agentId && revision && !loaded?.complete ? (
       <Button
@@ -418,25 +457,30 @@ function ReadableBlock({
           {warning}
         </div>
       );
-    case "image":
+    case "image": {
+      const shown =
+        loaded?.complete &&
+        loaded.data &&
+        ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(
+          loaded.mediaType,
+        ) ? (
+          <img
+            className="ah-history-image"
+            alt={txt.imageAlt}
+            src={`data:${loaded.mediaType};base64,${loaded.data}`}
+          />
+        ) : null;
       return (
-        <div>
-          <p>{txt.image(block.mime_type || txt.unknownFormat)}</p>
-          {loaded?.complete &&
-          loaded.data &&
-          ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(
-            loaded.mediaType,
-          ) ? (
-            <img
-              className="ah-history-image"
-              alt={txt.imageAlt}
-              src={`data:${loaded.mediaType};base64,${loaded.data}`}
-            />
-          ) : null}
-          {control}
-          {warning}
+        <div ref={place}>
+          {picture && shown ? null : (
+            <p>{txt.image(block.mime_type || txt.unknownFormat)}</p>
+          )}
+          {shown}
+          {!picture || pictureFailed ? control : null}
+          {!picture || pictureFailed ? warning : null}
         </div>
       );
+    }
     case "toolCall":
       return (
         <details>
@@ -1933,6 +1977,7 @@ export function prepareSavedTimeline(
                 <ReadableBlock
                   // biome-ignore lint/suspicious/noArrayIndexKey: the native block index is its address.
                   key={`${entry.entry_key}:${index}`}
+                  picture
                   block={block}
                   index={index}
                   entryKey={entry.entry_key}
