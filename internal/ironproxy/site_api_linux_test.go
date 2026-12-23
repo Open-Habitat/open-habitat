@@ -4,8 +4,10 @@ package ironproxy
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -35,6 +37,39 @@ func TestSiteAPIRejectsNonliteralRoutes(t *testing.T) {
 		if d.Validate() == nil {
 			t.Errorf("accepted unsafe test path %q", v)
 		}
+	}
+}
+
+// The placeholder is useless without the proxy, so the two arrive together or
+// not at all.
+func TestSiteAPIDiscoveryNamesTheProxy(t *testing.T) {
+	run := t.TempDir()
+	services := []SiteAPIForAgent{{Name: "Demo", Placeholder: "ohs_synthetic"}}
+	if _, err := DiscoverSiteAPIs(run, services); err == nil {
+		t.Fatal("described a call while iron publishes no proxy")
+	}
+	must(t, os.WriteFile(filepath.Join(run, "proxy"), []byte("127.0.0.1:4321\n"), 0600))
+	if _, err := DiscoverSiteAPIs(run, services); err == nil {
+		t.Fatal("described a call without the CA it needs")
+	}
+	must(t, os.WriteFile(filepath.Join(run, "ca.crt"), []byte("synthetic"), 0600))
+	found, err := DiscoverSiteAPIs(run, services)
+	must(t, err)
+	b, err := json.Marshal(found)
+	must(t, err)
+	var reply map[string]any
+	must(t, json.Unmarshal(b, &reply))
+	if reply["schema_version"] != 1.0 || reply["proxy_url"] != "http://127.0.0.1:4321" || reply["ca_file"] != filepath.Join(run, "ca.crt") || len(reply["services"].([]any)) != 1 {
+		t.Fatalf("discovery reply %s", b)
+	}
+	for _, bad := range []string{"", "127.0.0.1", "proxy.example.test:80", "192.0.2.1:80", "127.0.0.1:0"} {
+		must(t, os.WriteFile(filepath.Join(run, "proxy"), []byte(bad), 0600))
+		if _, err := DiscoverSiteAPIs(run, services); err == nil {
+			t.Fatalf("accepted proxy address %q", bad)
+		}
+	}
+	if found, err := DiscoverSiteAPIs(t.TempDir(), []SiteAPIForAgent{}); err != nil || found.ProxyURL != "" || found.Services == nil {
+		t.Fatalf("no services: %+v %v", found, err)
 	}
 }
 

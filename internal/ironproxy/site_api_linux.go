@@ -14,8 +14,10 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -71,6 +73,40 @@ type SiteAPIForAgent struct {
 	Prefix      string   `json:"prefix"`
 	Hosts       []string `json:"hosts"`
 	Placeholder string   `json:"placeholder"`
+}
+
+// SiteAPIDiscovery is what a person's agent is told about its services. The
+// placeholder only means something to iron: a call that skips the proxy sends
+// it to the service as if it were a key, so the reply that carries it also
+// says where iron listens and which CA the call has to trust.
+type SiteAPIDiscovery struct {
+	SchemaVersion int               `json:"schema_version"`
+	ProxyURL      string            `json:"proxy_url,omitempty"`
+	CAFile        string            `json:"ca_file,omitempty"`
+	Services      []SiteAPIForAgent `json:"services"`
+}
+
+// DiscoverSiteAPIs reads the proxy from run, where iron publishes it. With
+// services but no proxy there is no working call to describe, so it fails.
+func DiscoverSiteAPIs(run string, services []SiteAPIForAgent) (SiteAPIDiscovery, error) {
+	out := SiteAPIDiscovery{SchemaVersion: 1, Services: services}
+	if len(services) == 0 {
+		return out, nil
+	}
+	b, err := os.ReadFile(filepath.Join(run, "proxy"))
+	if err != nil {
+		return SiteAPIDiscovery{}, ErrSiteAPIUnavailable
+	}
+	addr, err := netip.ParseAddrPort(strings.TrimSpace(string(b)))
+	if err != nil || !addr.Addr().IsLoopback() || addr.Port() == 0 {
+		return SiteAPIDiscovery{}, ErrSiteAPIUnavailable
+	}
+	ca := filepath.Join(run, "ca.crt")
+	if info, err := os.Stat(ca); err != nil || !info.Mode().IsRegular() {
+		return SiteAPIDiscovery{}, ErrSiteAPIUnavailable
+	}
+	out.ProxyURL, out.CAFile = "http://"+addr.String(), ca
+	return out, nil
 }
 
 func siteAPIPlaceholder(token, id string) string {

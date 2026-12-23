@@ -39,13 +39,19 @@ curl --fail --silent --show-error --max-time 15 \
   http://localhost/v1/site-api-keys
 ```
 
-Each entry names the service, what it is used for, its exact HTTPS hosts,
-credential header, optional prefix (such as `Bearer`), and your placeholder.
-Use that placeholder where the SDK expects the API key. For a manually built
-header, put one space after a nonempty prefix. Route only the call to that API
-through `http://$(tr -d '\n' </run/open-habitat-iron/proxy)`, and trust
-`/run/open-habitat-iron/ca.crt` for that call. For an SDK that reads
-`HTTPS_PROXY`, set it for that command only; set its CA option as needed.
+The reply gives `proxy_url` and `ca_file` once for all services, and each
+entry in `services` names the service, what it is used for, its exact HTTPS
+hosts, credential header, optional prefix (such as `Bearer`), and your
+placeholder. Use that placeholder where the SDK expects the API key. For a
+manually built header, put one space after a nonempty prefix.
+
+Every call to the service has to go through `proxy_url` and trust `ca_file`
+(with curl, `--proxy` and `--cacert`). The placeholder is not a key: a call
+that goes directly sends the service the placeholder itself, and an answer of
+200 does not prove that the key was used. Route only the call to that API this
+way. For an SDK that reads `HTTPS_PROXY`, set it for that command only; set
+its CA option as needed. Read both values from the reply each time, because
+the proxy's port can change.
 Never disable certificate verification or install the iron CA system-wide.
 Do not share the placeholder or include it in a reply. Iron substitutes it for
 an API key only for the configured header and hosts over TLS.

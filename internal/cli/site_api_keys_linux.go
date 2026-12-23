@@ -12,6 +12,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/daemon"
 	"github.com/open-habitat/open-habitat/internal/gateway"
+	"github.com/open-habitat/open-habitat/internal/ironproxy"
 )
 
 const siteAPISocket = "/run/open-habitat-site-services/discovery.sock"
@@ -43,8 +44,13 @@ func siteAPIServer(ctx context.Context, a *gateway.Auth, gate string) *http.Serv
 			w.WriteHeader(status)
 			return
 		}
+		found, err := ironproxy.DiscoverSiteAPIs(ironproxy.RunDirectory, services)
+		if err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"schema_version": 1, "services": services})
+		_ = json.NewEncoder(w).Encode(found)
 	})
 	var handler http.Handler = h
 	if gate != "" {
