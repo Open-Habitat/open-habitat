@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -31,6 +32,10 @@ type viewDesk struct {
 	seen  chan *http.Request
 	mu    *sync.Mutex
 	files map[string]string
+	// before runs in the daemon for every request, ahead of its answer.
+	before *atomic.Pointer[func(string)]
+	// missing names the error code of a path the daemon answers 404.
+	missing map[string]string
 }
 
 func newViewDesk(t *testing.T) *viewDesk {
@@ -53,8 +58,13 @@ func newViewDesk(t *testing.T) *viewDesk {
 		"/api/v1/file-offers/" + offerPageB + "/files/secret.html":         "other offer",
 	}
 	var mu sync.Mutex
+	missing := map[string]string{}
+	before := &atomic.Pointer[func(string)]{}
 	daemon := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen <- r.Clone(context.Background())
+		if f := before.Load(); f != nil {
+			(*f)(r.URL.Path)
+		}
 		mu.Lock()
 		body, ok := files[r.URL.Path]
 		if ok && strings.HasPrefix(r.URL.Path, "/view-export/") && strings.HasSuffix(r.URL.Path, "/") {
@@ -75,7 +85,13 @@ func newViewDesk(t *testing.T) *viewDesk {
 		mu.Unlock()
 		if !ok {
 			w.WriteHeader(404)
-			io.WriteString(w, `{"schema_version":1,"error":{"code":"view_file_not_found"}}`)
+			mu.Lock()
+			code := missing[r.URL.Path]
+			mu.Unlock()
+			if code == "" {
+				code = "view_file_not_found"
+			}
+			io.WriteString(w, `{"schema_version":1,"error":{"code":"`+code+`"}}`)
 			return
 		}
 		if r.Header.Get("Range") != "" && strings.Contains(r.URL.Path, "/files/") {
@@ -100,7 +116,7 @@ func newViewDesk(t *testing.T) *viewDesk {
 	d := newEditorDesk(t, daemon)
 	d.a.cfg.ViewOrigin = "https://oh-view-*.test"
 	d.server.Client().CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &viewDesk{d, seen, &mu, files}
+	return &viewDesk{d, seen, &mu, files, before, missing}
 }
 
 func (d *viewDesk) host(id string) string {

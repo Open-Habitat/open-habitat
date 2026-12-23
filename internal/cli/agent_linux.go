@@ -274,7 +274,7 @@ func agentRequestTimeout(path string) time.Duration {
 		timeout = 22 * time.Second
 	}
 	if path == daemon.AgentFileOffersPath {
-		timeout = daemon.MaxFileOfferDuration + 10*time.Second
+		timeout = daemon.MaxFileOfferDuration + 35*time.Second // The copy, then what became of a following share.
 	}
 	if path == daemon.AgentCredentialsPath || strings.HasPrefix(path, daemon.AgentCredentialsPath+"/") {
 		timeout = 16 * time.Second

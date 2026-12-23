@@ -338,8 +338,23 @@ makes the view fail, and so does framing the view's entry page. It opens
 with `#ah-theme=light` or `#ah-theme=dark` in its URL fragment, Habitat's
 current theme, so a page with a theme switch can start from it. Where `site.views` in the environment output is
 false, the offer fails with `views_unavailable`: say so and offer the file
-instead. Only the person can share a view with others, with the globe button
-(*Julkinen* / *Public*) on its card where the site allows it.
+instead. Only the person can share a view with others, from its card where the
+site allows it.
+
+A share with named people may follow the output: your next offer from the same
+source in the same conversation then replaces what they see, at once. The
+reply says so in `data.result.share`: `state` is `updated`, `held_by_owner`
+(the person went back to an earlier version and new ones wait for them),
+`superseded` (a newer offer took its place), `not_updated` or `unconfirmed`,
+and `people` is how many can open it. Tell the person what happened to the
+share in your reply, for example that the new version also went to the two
+people they share it with and that they can go back from the card. Without
+`share` nobody follows this output; say nothing about sharing. So check a
+corrected version before offering it, and give `--change "…"`, one line on
+what is new; the recipients see that line. Keep the old version (`view
+remove` of the one being shown ends the share), and never offer a version only
+to test whether it is shared. You cannot choose recipients, resume a held
+share or touch a public link; those stay as they are until the person acts.
 
 To give them files you made (charts, spreadsheets, documents, a zip, a folder
 of photos), offer the files:
@@ -349,7 +364,8 @@ open-habitat agent file offer --current --source out/report.pdf --title "Quarter
 ```
 
 Repeat `--source` for several. The card has a preview and a download, and the
-conversation's file panel lists every offer. This too is a frozen copy.
+conversation's file panel lists every offer. This too is a frozen copy, and a
+share of it may follow your next offer of the same files the same way.
 
 Make and print the key first as for a notice: a retry of the same offer
 passes that key, an uncertain result is checked with `view list` or `file list`

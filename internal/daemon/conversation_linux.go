@@ -35,6 +35,8 @@ type ConversationController struct {
 	// browser is the person's server browser, shared with the agent
 	// listener; nil where the daemon offers none (tests).
 	browser  *browserHost
+	outputs  outputWatch // offers and the gateway's waiting request
+	life     context.Context
 	viewMu   sync.Mutex // serialize view and file offer idempotency observation and export
 	noticeMu sync.Mutex // serialize native notice idempotency observation and append
 	nameMu   sync.Mutex // order each name's final native check and its write
@@ -336,7 +338,7 @@ func (c *ConversationController) siteTextForLaunch() string {
 }
 
 func newConversationController(ctx context.Context, cfg transport.Config, runtime *core.PiRuntimeConfig, trusted func(*http.Request) bool, status func(context.Context) string) *ConversationController {
-	c := &ConversationController{started: time.Now().UnixMilli(), cfg: cfg, runtime: runtime, trusted: trusted, status: status, sessions: make(map[string]*conversation), home: cfg.Home, discover: Discover, facts: newSnapshotFacts(ctx)}
+	c := &ConversationController{life: ctx, started: time.Now().UnixMilli(), cfg: cfg, runtime: runtime, trusted: trusted, status: status, sessions: make(map[string]*conversation), home: cfg.Home, discover: Discover, facts: newSnapshotFacts(ctx)}
 	go func() { <-ctx.Done(); c.shutdown() }()
 	go c.watchIdlePi(ctx)
 	go c.watchWaitingRests(ctx)

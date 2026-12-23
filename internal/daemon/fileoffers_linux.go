@@ -28,6 +28,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -116,6 +117,10 @@ type fileOfferManifest struct {
 	Paths          []string        `json:"paths"`
 	SkippedHidden  int             `json:"skipped_hidden"`
 	Items          []fileOfferItem `json:"items"`
+	// Sources are Paths resolved when offered; Change is the agent's one
+	// line on what is new (output_versions_linux.go).
+	Sources []string `json:"sources,omitempty"`
+	Change  string   `json:"change,omitempty"`
 }
 
 type fileOfferRequest struct {
@@ -123,6 +128,7 @@ type fileOfferRequest struct {
 	WorkspaceID string   `json:"workspace_id"`
 	Paths       []string `json:"paths"`
 	Title       string   `json:"title,omitempty"`
+	Change      string   `json:"change,omitempty"`
 	DryRun      bool     `json:"dry_run"`
 }
 
@@ -410,7 +416,7 @@ func exportFileOffer(home string, root int, req fileOfferRequest, plan offerPlan
 		}
 		items = append(items, frozenFacts(files, f.rel, f.size))
 	}
-	m := fileOfferManifest{SchemaVersion: 1, fileOfferSummary: summary, IdempotencyKey: req.Key, WorkspaceID: req.WorkspaceID, Paths: req.Paths, SkippedHidden: plan.skipped, Items: items}
+	m := fileOfferManifest{SchemaVersion: 1, fileOfferSummary: summary, IdempotencyKey: req.Key, WorkspaceID: req.WorkspaceID, Paths: req.Paths, SkippedHidden: plan.skipped, Items: items, Sources: offeredSources(root, req.Paths), Change: req.Change}
 	b, _ := json.Marshal(m)
 	if len(b) > maxOfferManifest {
 		for i := range m.Items {
@@ -616,7 +622,7 @@ func readFileOfferManifest(store int, id string) (fileOfferManifest, error) {
 	var m fileOfferManifest
 	d := json.NewDecoder(io.LimitReader(f, maxOfferManifest))
 	d.DisallowUnknownFields()
-	if d.Decode(&m) != nil || m.SchemaVersion != 1 || m.ID != id || !validFileOfferSummary(m.fileOfferSummary) || len(m.Items) != m.Files {
+	if d.Decode(&m) != nil || m.SchemaVersion != 1 || m.ID != id || !validFileOfferSummary(m.fileOfferSummary) || !validChangeNote(m.Change) || len(m.Items) != m.Files {
 		return fileOfferManifest{}, errors.New("invalid file offer manifest")
 	}
 	for _, i := range m.Items {
@@ -636,6 +642,8 @@ type fileOfferHead struct {
 	WorkspaceID    string   `json:"workspace_id"`
 	Paths          []string `json:"paths"`
 	SkippedHidden  int      `json:"skipped_hidden"`
+	Sources        []string `json:"sources"`
+	Change         string   `json:"change"`
 }
 
 func readFileOfferHead(store int, id string) (fileOfferHead, error) {
@@ -651,7 +659,7 @@ func readFileOfferHead(store int, id string) (fileOfferHead, error) {
 	}
 	var h fileOfferHead
 	// The items are skipped here; the offer's own read validates them.
-	if json.NewDecoder(io.LimitReader(f, maxOfferManifest)).Decode(&h) != nil || h.SchemaVersion != 1 || h.ID != id || !validFileOfferSummary(h.fileOfferSummary) {
+	if json.NewDecoder(io.LimitReader(f, maxOfferManifest)).Decode(&h) != nil || h.SchemaVersion != 1 || h.ID != id || !validFileOfferSummary(h.fileOfferSummary) || !validChangeNote(h.Change) {
 		return fileOfferHead{}, errors.New("invalid file offer manifest")
 	}
 	return h, nil
@@ -970,6 +978,7 @@ func (c *ConversationController) agentFileOffers(w http.ResponseWriter, r *http.
 			}
 			return
 		}
+		c.outputs.changed()
 		historyJSON(w, map[string]any{"schema_version": 1, "offer_id": req.ID, "removed": true, "dry_run": false})
 		return
 	}
@@ -1003,7 +1012,7 @@ func (c *ConversationController) agentFileOffers(w http.ResponseWriter, r *http.
 		return
 	}
 	var req fileOfferRequest
-	if !strictViewBody(w, r, &req) || !sessionIDPattern.MatchString(req.Key) || !idPattern.MatchString(req.WorkspaceID) || len(req.Paths) == 0 || len(req.Paths) > maxOfferSources || req.Title != "" && !validViewTitle(req.Title) || len(req.Paths) > 1 && req.Title == "" {
+	if !strictViewBody(w, r, &req) || !sessionIDPattern.MatchString(req.Key) || !idPattern.MatchString(req.WorkspaceID) || len(req.Paths) == 0 || len(req.Paths) > maxOfferSources || req.Title != "" && !validViewTitle(req.Title) || len(req.Paths) > 1 && req.Title == "" || !validChangeNote(req.Change) {
 		snapshotError(w, 400, "invalid_arguments")
 		return
 	}
@@ -1016,13 +1025,14 @@ func (c *ConversationController) agentFileOffers(w http.ResponseWriter, r *http.
 	// Include time waiting for the export lock, not just time copying.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(MaxFileOfferDuration))
 	c.viewMu.Lock()
-	defer c.viewMu.Unlock()
+	unlock := sync.OnceFunc(c.viewMu.Unlock)
+	defer unlock()
 	existing, err := findFileOfferByKey(home, req.Key)
 	if err != nil {
 		snapshotError(w, 503, "file_store_unavailable")
 		return
 	}
-	if existing != nil && (existing.WorkspaceID != req.WorkspaceID || strings.Join(existing.Paths, "\x00") != strings.Join(req.Paths, "\x00") || req.Title != "" && existing.Title != req.Title || existing.ConversationID != q.id) {
+	if existing != nil && (existing.WorkspaceID != req.WorkspaceID || strings.Join(existing.Paths, "\x00") != strings.Join(req.Paths, "\x00") || req.Title != "" && existing.Title != req.Title || req.Change != "" && existing.Change != req.Change || existing.ConversationID != q.id) {
 		snapshotError(w, 409, "idempotency_conflict")
 		return
 	}
@@ -1165,7 +1175,13 @@ func (c *ConversationController) agentFileOffers(w http.ResponseWriter, r *http.
 	// kept as a deprecated alias through the 0.2 release line (CHANGELOG
 	// "Deprecated"); nothing in the product reads it.
 	offer := fileOfferReplyOffer{fileOfferSummary: summary, AgentID: q.id, Persistence: n.Persistence}
-	historyJSON(w, map[string]any{"schema_version": 1, "dry_run": false, "reused": existing != nil, "offer": offer, "skipped_hidden": skipped, "notice": map[string]any{"agent_id": q.id, "persistence": n.Persistence}})
+	reply := map[string]any{"schema_version": 1, "dry_run": false, "reused": existing != nil, "offer": offer, "skipped_hidden": skipped, "notice": map[string]any{"agent_id": q.id, "persistence": n.Persistence}}
+	unlock()
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(outputShareTime + 5*time.Second))
+	if share := c.outputs.offered(r.Context(), summary.ID, outputShareTime); share != nil {
+		reply["share"] = share
+	}
+	historyJSON(w, reply)
 }
 
 // fileOfferReplyOffer is the offer object of a file offer's reply: the frozen

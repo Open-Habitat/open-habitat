@@ -46,9 +46,20 @@ The packages divide the work as follows.
   A recipient is not an owner of a view and may not open it using the owner's
   live-export route. The recipient's daemon does not participate, and
   adding internal readers neither publishes a link nor extends the public
-  access-policy exemption. An address is never moved to another view or
-  given a new secret; it is only made public, private or deleted. Only the
-  person's app session reserves, publishes, changes or deletes one; the
+  access-policy exemption. A share may follow its output
+  (`view_follow_linux.go`): the owner's later offer of the same output, which
+  only the owner's daemon decides and names by an opaque key, becomes the
+  version recipients see. The gateway keeps the pause and each version's
+  digest; an owner's step back wins over an update being recorded, only the
+  owner's session resumes, and a recipient's session stays on the version it
+  opened. That daemon cannot call the gateway: while an owner has such a
+  share, one bounded request of the gateway waits at their daemon with no
+  person behind it, and it may list versions, record the newest and answer
+  the offer with a state and a number of people, never names. Give it no
+  other use. An address is never moved to another view; the owner may move a
+  public link's secrets to another version of the same output, where they are
+  published with a new record, and otherwise an address is only made public,
+  private or deleted. Only the person's app session reserves, publishes, changes or deletes one; the
   agent listener never gains an address operation or learns an address.
   The entry route `/n/<entry>` on the app origin answers only with product
   UI or a redirect built from gateway state, never export bytes, and a

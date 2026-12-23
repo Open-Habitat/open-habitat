@@ -228,6 +228,11 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	offers := refuseParticipantHeader(FileOffersHandler(cfg, server.TrustedPeer))
 	outer.Handle(FileOffersPath, offers)
 	outer.Handle(FileOffersPath+"/", offers)
+	// The gateway's own waiting request and version reads for following
+	// shares; the wait is not a slow request worth a log line.
+	outputs := refuseParticipantHeader(controller.OutputHandler(cfg, server.TrustedPeer))
+	outer.Handle(OutputOffersPath, outputs)
+	outer.Handle(OutputVersionsPath, outputs)
 	// Share this controller, not the browser mux or its trusted-peer capability.
 	if len(agents) > 0 {
 		agent := agents[0]

@@ -780,6 +780,11 @@ esac
 			mux.Handle(daemon.ViewsPath, views)
 			mux.Handle(daemon.ViewsPath+"/", views)
 			mux.Handle(daemon.ViewExportPrefix, daemon.ViewExportHandler(fixtureWorkspaceCfg, trusted))
+			outputs := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				current.Load().(*daemon.ConversationController).OutputHandler(fixtureWorkspaceCfg, trusted).ServeHTTP(w, r)
+			})
+			mux.Handle(daemon.OutputOffersPath, outputs)
+			mux.Handle(daemon.OutputVersionsPath, outputs)
 		}
 		// The person's server browser: a stand-in host (browser.go), or the
 		// real one where BROWSER_HOST_REAL_BROWSER names Xvnc and Chrome.
@@ -937,6 +942,7 @@ esac
 	// a release switch does; the main loop reads both only when it restarts.
 	var release atomic.Int32
 	webDir := os.Args[1]
+	var stopFollowing context.CancelFunc
 	newProduct := func() http.Handler {
 		version := "0.0.0-lab"
 		if n := release.Load(); n > 0 {
@@ -963,6 +969,15 @@ esac
 			log.Fatal(err)
 		}
 		currentAuth.Store(auth)
+		if viewInternalSharing != "" {
+			// A restarted gateway's predecessor must not keep following.
+			if stopFollowing != nil {
+				stopFollowing()
+			}
+			var ctx context.Context
+			ctx, stopFollowing = context.WithCancel(context.Background())
+			go auth.RunFollowingShares(ctx, func() bool { return true })
+		}
 		return gateway.NewWithAuth(webDir, auth)
 	}
 	product := newProduct()
@@ -1345,6 +1360,17 @@ esac
 				}
 				w.Header().Set("Content-Type", "application/json")
 				fmt.Fprintf(w, `{"view_id":%q}`, id)
+				return
+			case "/fixture/output":
+				q := r.URL.Query()
+				page := "<!doctype html><title>Example price list</title><body data-version=\"" + html.EscapeString(q.Get("version")) + "\"><h1>Example price list</h1><p id=\"version\">" + html.EscapeString(q.Get("version")) + "</p></body>"
+				id, reply, ok := conversationHandlers[0].Load().(*daemon.ConversationController).FixtureOutput(q.Get("target"), page, q.Get("change"), q.Get("remove"))
+				if !ok {
+					http.Error(w, "fixture failed", 400)
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{"view_id": id, "reply": reply})
 				return
 			case "/fixture/files":
 				controller := conversationHandlers[0].Load().(*daemon.ConversationController)

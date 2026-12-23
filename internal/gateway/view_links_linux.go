@@ -43,9 +43,10 @@ import (
 // that one frozen export through the owner's daemon and its fixed export-read
 // route, or that one offer through its fixed offer routes, while the
 // publication is valid. No cookie is set or read on the
-// content host. Only the person's app session reserves, publishes, changes
-// and deletes; the agent listener has no route here and never learns an
-// address.
+// content host. Only the person's app session reserves, publishes, changes,
+// deletes and moves a publication to another version of the same output
+// (moveViewAddress); the agent listener has no route here and never learns
+// an address.
 
 const (
 	viewAddressesPath       = "/api/v1/view-addresses"
@@ -54,6 +55,7 @@ const (
 	viewAddressPrivatePath  = "/api/v1/view-addresses/private"
 	viewAddressDeletePath   = "/api/v1/view-addresses/delete"
 	viewAddressOpenPath     = "/api/v1/view-addresses/open"
+	viewAddressMovePath     = "/api/v1/view-addresses/move"
 	adminPublicationsPath   = "/api/v1/server/view-publications"
 	adminPublicationsDelete = "/api/v1/server/view-publications/delete"
 	viewEntryPrefix         = "/n/"
@@ -109,6 +111,12 @@ type viewAddress struct {
 	InternalFrozen    string          `json:"internal_frozen,omitempty"`
 	InternalOwnerName string          `json:"internal_owner_name,omitempty"`
 	Recipients        []viewRecipient `json:"recipients,omitempty"`
+	// Follow is set while the named share follows its output
+	// (view_follow_linux.go). EndedItem and EndedAt remember, for the owner's
+	// card only, that such a share was ended and where.
+	Follow    *viewFollow `json:"follow,omitempty"`
+	EndedItem string      `json:"ended_item,omitempty"`
+	EndedAt   time.Time   `json:"ended_at,omitzero"`
 }
 
 // item is the frozen view or offer the address reads.
@@ -149,7 +157,7 @@ func validViewLinkToken(token string) bool {
 }
 
 func validViewAddress(v viewAddress) bool {
-	if !validViewRecipients(v) || !viewAddressIDPattern.MatchString(v.ID) || !validViewLinkToken(v.Entry) || !validViewLinkToken(v.Token) || v.Entry == v.Token || !validAddressItem(v.ViewID, v.OfferID) || !publication.ValidTitle(v.Title) || v.Created.IsZero() || !v.PublicUntil.IsZero() && !v.PublicUntil.After(v.Created) || v.Frozen != "" && !publication.ValidDigest(v.Frozen) {
+	if !validViewRecipients(v) || (v.EndedItem == "") != v.EndedAt.IsZero() || v.EndedItem != "" && !sameItemKind(v, v.EndedItem) || !viewAddressIDPattern.MatchString(v.ID) || !validViewLinkToken(v.Entry) || !validViewLinkToken(v.Token) || v.Entry == v.Token || !validAddressItem(v.ViewID, v.OfferID) || !publication.ValidTitle(v.Title) || v.Created.IsZero() || !v.PublicUntil.IsZero() && !v.PublicUntil.After(v.Created) || v.Frozen != "" && !publication.ValidDigest(v.Frozen) {
 		return false
 	}
 	if !v.PublishedAt.IsZero() && (v.PublishedAt.Before(v.Created) || !v.PublishedAt.Before(v.PublicUntil) || v.Frozen == "") {
@@ -390,41 +398,43 @@ func (a *Auth) viewAddressStoreFailed(reason string) {
 	}
 	a.viewAddressFault = reason
 	a.publishViewAddresses(map[string]viewAddress{})
+	a.viewEnded = nil
 }
 
 type viewAddressState struct {
-	Version   int           `json:"version"`
-	Addresses []viewAddress `json:"addresses"`
+	Version   int              `json:"version"`
+	Addresses []viewAddress    `json:"addresses"`
+	Ended     []endedViewShare `json:"ended,omitempty"`
 }
 
 // decodeViewAddressStore reads the store's bytes, or names why it is not one.
-func decodeViewAddressStore(data []byte) ([]viewAddress, string) {
+func decodeViewAddressStore(data []byte) (viewAddressState, string) {
 	var head struct {
 		Version int `json:"version"`
 	}
 	if json.Unmarshal(data, &head) == nil && head.Version == 1 {
-		return nil, "legacy_view_link_store"
+		return viewAddressState{}, "legacy_view_link_store"
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()
 	var state viewAddressState
-	if d.Decode(&state) != nil || state.Version != viewLinkStoreVersion || state.Addresses == nil || d.Decode(new(any)) != io.EOF || len(state.Addresses) > viewAddressesMax {
-		return nil, "invalid_view_address_store"
+	if d.Decode(&state) != nil || state.Version != viewLinkStoreVersion || state.Addresses == nil || d.Decode(new(any)) != io.EOF || len(state.Addresses) > viewAddressesMax || !validEndedShares(state.Ended) {
+		return viewAddressState{}, "invalid_view_address_store"
 	}
 	ids, entries, tokens, views := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	rows := 0
 	for _, v := range state.Addresses {
 		rows += len(v.Recipients)
 		if rows > viewShareRowsMax {
-			return nil, "invalid_view_address_store"
+			return viewAddressState{}, "invalid_view_address_store"
 		}
 		key := v.Owner.Provider + "\x00" + v.Owner.Subject + "\x00" + v.item()
 		if !validViewAddress(v) || ids[v.ID] || entries[v.Entry] || tokens[v.Token] || views[key] {
-			return nil, "invalid_view_address_store"
+			return viewAddressState{}, "invalid_view_address_store"
 		}
 		ids[v.ID], entries[v.Entry], tokens[v.Token], views[key] = true, true, true, true
 	}
-	return state.Addresses, ""
+	return state, ""
 }
 
 func readViewAddressFile(path string) ([]byte, error) {
@@ -453,6 +463,7 @@ func readViewAddressFile(path string) ([]byte, error) {
 func (a *Auth) loadViewLinks() {
 	a.viewAddressFault = ""
 	a.publishViewAddresses(map[string]viewAddress{})
+	a.viewEnded = nil
 	path := a.viewLinkFile()
 	if path == "" {
 		return
@@ -465,14 +476,14 @@ func (a *Auth) loadViewLinks() {
 		a.viewAddressStoreFailed("invalid_view_address_store")
 		return
 	}
-	list, reason := decodeViewAddressStore(data)
+	state, reason := decodeViewAddressStore(data)
 	if reason != "" {
 		a.viewAddressStoreFailed(reason)
 		return
 	}
-	next := make(map[string]viewAddress, len(list))
+	next := make(map[string]viewAddress, len(state.Addresses))
 	unrecorded := 0
-	for _, v := range list {
+	for _, v := range state.Addresses {
 		// A publication from before publications were recorded has no
 		// record of what was published, and its export may have changed
 		// since: it is private until its owner publishes it again, which
@@ -484,6 +495,7 @@ func (a *Auth) loadViewLinks() {
 		next[v.ID] = v
 	}
 	a.publishViewAddresses(next)
+	a.viewEnded = state.Ended
 	if unrecorded > 0 && a.log != nil {
 		a.log.Warn("view_address", "outcome", "rejected", "reason", "republish_required", "count", unrecorded)
 	}
@@ -508,13 +520,13 @@ func (a *Auth) viewAddressStoreUsable() bool {
 	return true
 }
 
-func writeViewAddressFile(path string, list []viewAddress) error {
+func writeViewAddressFile(path string, list []viewAddress, ended []endedViewShare) error {
 	// An empty store is an empty list: the reader refuses a null one.
 	if list == nil {
 		list = []viewAddress{}
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
-	data, err := json.Marshal(viewAddressState{viewLinkStoreVersion, list})
+	data, err := json.Marshal(viewAddressState{viewLinkStoreVersion, list, ended})
 	if err != nil {
 		return err
 	}
@@ -545,23 +557,34 @@ func writeViewAddressFile(path string, list []viewAddress) error {
 // and publishes it. change returns false to leave the store as it is. Call
 // under mu.
 func (a *Auth) changeViewAddresses(change func(map[string]viewAddress) bool) error {
+	return a.changeViewShares(func(next map[string]viewAddress, _ *[]endedViewShare) bool { return change(next) })
+}
+
+// changeViewShares is changeViewAddresses with the recipients' ended rows,
+// written together so that a share never ends without them.
+func (a *Auth) changeViewShares(change func(map[string]viewAddress, *[]endedViewShare) bool) error {
 	if !a.viewAddressStoreUsable() {
 		return errViewAddressStore
 	}
-	next := maps.Clone(a.viewAddresses)
-	if !change(next) {
+	next, ended := maps.Clone(a.viewAddresses), slices.Clone(a.viewEnded)
+	if next == nil {
+		next = map[string]viewAddress{}
+	}
+	if !change(next, &ended) {
 		return nil
 	}
 	if path := a.viewLinkFile(); path != "" {
-		if err := writeViewAddressFile(path, slices.Collect(maps.Values(next))); err != nil {
+		if err := writeViewAddressFile(path, slices.Collect(maps.Values(next)), ended); err != nil {
 			return err
 		}
 		a.publishViewAddresses(next)
+		a.viewEnded = ended
 		err := syncDir(filepath.Dir(path))
 		a.pruneFrozenLocked()
 		return err
 	}
 	a.publishViewAddresses(next)
+	a.viewEnded = ended
 	a.pruneFrozenLocked()
 	return nil
 }
@@ -591,7 +614,7 @@ func ResetLegacyViewLinks(dir string) (string, error) {
 	default:
 		return "unusable_left_unchanged", nil
 	}
-	if err := writeViewAddressFile(path, []viewAddress{}); err != nil {
+	if err := writeViewAddressFile(path, []viewAddress{}, nil); err != nil {
 		return "", err
 	}
 	if err := syncDir(dir); err != nil {
@@ -607,7 +630,11 @@ func ResetLegacyViewLinks(dir string) (string, error) {
 // revive. Call under mu.
 func (a *Auth) removeViewLinksLocked(subject string) (int, error) {
 	removed := 0
-	err := a.changeViewAddresses(func(next map[string]viewAddress) bool {
+	err := a.changeViewShares(func(next map[string]viewAddress, ended *[]endedViewShare) bool {
+		rows := len(*ended)
+		*ended = slices.DeleteFunc(*ended, func(e endedViewShare) bool {
+			return e.Owner == subject || e.Recipient == qualifiedSubject(subject)
+		})
 		for id, v := range next {
 			if v.Owner.Subject == subject {
 				delete(next, id)
@@ -619,7 +646,7 @@ func (a *Auth) removeViewLinksLocked(subject string) (int, error) {
 					v.Recipients = slices.Clone(v.Recipients)
 					v.Recipients[i].Grant = ""
 					if !hasViewGrants(v.Recipients) {
-						v.InternalFrozen = ""
+						v.InternalFrozen, v.Follow = "", nil
 					}
 					next[id] = v
 					removed++
@@ -627,7 +654,7 @@ func (a *Auth) removeViewLinksLocked(subject string) (int, error) {
 				}
 			}
 		}
-		return removed > 0
+		return removed > 0 || len(*ended) != rows
 	})
 	return removed, err
 }
@@ -740,7 +767,7 @@ func (a *Auth) viewMaxDays() int {
 func (a *Auth) viewLinksHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	path := r.URL.Path
-	if !a.exact(r, path) || path != viewAddressesPath && path != viewAddressPublishPath && path != viewAddressDurationPath && path != viewAddressPrivatePath && path != viewAddressDeletePath && path != viewAddressOpenPath {
+	if !a.exact(r, path) || path != viewAddressesPath && path != viewAddressPublishPath && path != viewAddressDurationPath && path != viewAddressPrivatePath && path != viewAddressDeletePath && path != viewAddressOpenPath && path != viewAddressMovePath {
 		safe(w, 400, "invalid_request")
 		return
 	}
@@ -762,7 +789,9 @@ func (a *Auth) viewLinksHTTP(w http.ResponseWriter, r *http.Request) {
 		usable := a.viewAddressStoreUsable()
 		var mine []viewAddress
 		for _, v := range a.viewAddresses {
-			if sameOwner(v, s.identity) {
+			// A private reservation that only carries a share now showing
+			// another version is that version's to show, not a row here.
+			if sameOwner(v, s.identity) && !(v.showsItem() != v.item() && v.PublicUntil.IsZero()) {
 				mine = append(mine, v)
 			}
 		}
@@ -818,6 +847,22 @@ func (a *Auth) viewLinksHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.openViewEntry(w, s, body.Entry)
+		return
+	}
+	if path == viewAddressMovePath {
+		var body struct {
+			AddressID string `json:"address_id"`
+			ItemID    string `json:"item_id"`
+		}
+		if !jsonBody(w, r, &body) || !viewAddressIDPattern.MatchString(body.AddressID) || !validAddressItem(body.ItemID, "") && !validAddressItem("", body.ItemID) {
+			safe(w, 400, "invalid_request")
+			return
+		}
+		if !a.viewSharingEnabled() {
+			safe(w, 409, "view_sharing_off")
+			return
+		}
+		a.moveViewAddress(w, r, s, body.AddressID, body.ItemID)
 		return
 	}
 	var body struct {
@@ -1134,13 +1179,28 @@ func (a *Auth) deleteViewAddress(w http.ResponseWriter, owner *session, id strin
 			return
 		}
 	}
-	err := a.changeViewAddresses(func(next map[string]viewAddress) bool {
-		if v, ok := next[id]; ok && allowed(v) {
-			delete(next, id)
+	entry, entryErr := a.secret()
+	token, tokenErr := a.secret()
+	err := errors.Join(entryErr, tokenErr)
+	if err == nil {
+		err = a.changeViewShares(func(next map[string]viewAddress, ended *[]endedViewShare) bool {
+			v, ok := next[id]
+			if !ok || !allowed(v) {
+				return false
+			}
 			found = true
-		}
-		return found
-	})
+			if owner != nil && v.Follow != nil && v.Follow.Current != v.item() {
+				// The owner deletes this version's address, not the share
+				// that began here and shows another version now.
+				v.Entry, v.Token, v.PublicUntil, v.Frozen = entry, token, time.Time{}, ""
+				next[id] = v
+				return true
+			}
+			*ended = addEndedShares(*ended, v, v.Recipients, false, a.now())
+			delete(next, id)
+			return true
+		})
+	}
 	a.mu.Unlock()
 	if err != nil {
 		safe(w, 503, "view_addresses_unavailable")

@@ -87,13 +87,22 @@ type viewGrant struct {
 	accessEmail      string
 	viewID, entry    string
 	shareID, grant   string
-	until            time.Time
+	// The version a recipient opened: its item (empty for the share's own)
+	// and the digest of its record. shareVersion only tells the browser.
+	shareItem, shareFrozen string
+	shareVersion           int64
+	until                  time.Time
 }
 
 type viewSession = viewGrant
 
 func (a *Auth) viewSessionOrigin(v viewSession) string {
 	if v.shareID != "" {
+		// Another version has another origin: one browser holds one view
+		// cookie per host, and an open frame must not read a later version.
+		if v.shareItem != "" {
+			return a.viewOrigin(v.identity, "share:"+v.shareID+":"+v.shareItem)
+		}
 		return a.viewOrigin(v.identity, "share:"+v.shareID)
 	}
 	return a.viewOrigin(v.identity, v.viewID)
@@ -107,7 +116,7 @@ func (a *Auth) viewSessionValidLocked(v viewSession) bool {
 	}
 	if v.shareID != "" {
 		p, ok := a.viewRecipientLocked(a.viewAddresses[v.shareID], v.identity)
-		return ok && p.Grant == v.grant
+		return ok && p.Grant == v.grant && a.viewAddresses[v.shareID].versionReadable(v.shareItem, v.shareFrozen)
 	}
 	return true
 }
@@ -338,7 +347,11 @@ func (a *Auth) issueViewHandoff(w http.ResponseWriter, g viewGrant) {
 	}
 	a.viewGrants[editorKey("view-grant", token)] = g
 	a.mu.Unlock()
-	writeJSON(w, map[string]any{"schema_version": 1, "url": a.viewSessionOrigin(g) + viewHandoffRoute + "?token=" + token})
+	reply := map[string]any{"schema_version": 1, "url": a.viewSessionOrigin(g) + viewHandoffRoute + "?token=" + token}
+	if g.shareVersion > 0 {
+		reply["version"] = g.shareVersion
+	}
+	writeJSON(w, reply)
 }
 
 // viewList is the app origin's list of the person's views, one page at a

@@ -601,7 +601,7 @@ func TestViewAddressStoreRoundTripAndFaults(t *testing.T) {
 	dup := private
 	dup.ID = "a" + strings.Repeat("d", 26)
 	dup.Entry, dup.Token = strings.Repeat("H", 43), strings.Repeat("D", 43)
-	data, _ := json.Marshal(viewAddressState{viewLinkStoreVersion, []viewAddress{private, dup}})
+	data, _ := json.Marshal(viewAddressState{viewLinkStoreVersion, []viewAddress{private, dup}, nil})
 	if _, reason := decodeViewAddressStore(data); reason != "invalid_view_address_store" {
 		t.Fatalf("duplicate reservation of one view: %q", reason)
 	}

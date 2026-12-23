@@ -61,7 +61,7 @@ func hasViewGrants(people []viewRecipient) bool {
 
 func validViewRecipients(v viewAddress) bool {
 	if len(v.Recipients) == 0 {
-		return v.InternalFrozen == "" && v.InternalOwnerName == ""
+		return v.InternalFrozen == "" && v.InternalOwnerName == "" && v.Follow == nil
 	}
 	if len(v.Recipients) > viewSharePeopleMax || v.InternalOwnerName == "" || memberName(v.InternalOwnerName) != v.InternalOwnerName {
 		return false
@@ -77,7 +77,7 @@ func validViewRecipients(v viewAddress) bool {
 		}
 		previous = p.Subject
 	}
-	return true
+	return validViewFollow(v)
 }
 
 // viewRecipientLocked is the authority for a recipient open. Public state
@@ -108,6 +108,8 @@ type ownedViewShare struct {
 	ItemID     string             `json:"item_id"`
 	Revision   string             `json:"revision"`
 	Recipients []viewRecipientRow `json:"recipients"`
+	Follow     *ownedFollow       `json:"follow,omitempty"`
+	EndedAt    string             `json:"ended_at,omitempty"`
 }
 
 type receivedViewShare struct {
@@ -115,6 +117,8 @@ type receivedViewShare struct {
 	Title string `json:"title"`
 	Owner string `json:"owner"`
 	Kind  string `json:"kind"`
+
+	Update *receivedUpdate `json:"update,omitempty"`
 }
 
 // The revision detects another tab (or account removal) changing the picker
@@ -128,11 +132,14 @@ func viewShareRevision(people []viewRecipient) string {
 	return hex.EncodeToString(digest[:])
 }
 
-func ownedViewShareOf(v viewAddress) ownedViewShare {
-	out := ownedViewShare{AddressID: v.ID, ItemID: v.item(), Revision: viewShareRevision(v.Recipients), Recipients: []viewRecipientRow{}}
+func (a *Auth) ownedViewShareLocked(v viewAddress) ownedViewShare {
+	out := ownedViewShare{AddressID: v.ID, ItemID: v.showsItem(), Follow: a.ownedFollowLocked(v), Revision: viewShareRevision(v.Recipients), Recipients: []viewRecipientRow{}}
 	for _, p := range v.Recipients {
 		row := viewRecipientRow{viewSharePerson: p.viewSharePerson, Removed: p.Grant == ""}
 		out.Recipients = append(out.Recipients, row)
+	}
+	if !v.EndedAt.IsZero() {
+		out.ItemID, out.EndedAt = v.EndedItem, wireTime(v.EndedAt)
 	}
 	return out
 }
@@ -147,8 +154,8 @@ func (a *Auth) listViewShares(w http.ResponseWriter, s session, key string) {
 		return
 	}
 	for _, v := range a.viewAddresses {
-		if sameOwner(v, s.identity) && len(v.Recipients) != 0 {
-			owned = append(owned, ownedViewShareOf(v))
+		if sameOwner(v, s.identity) && (len(v.Recipients) != 0 || !v.EndedAt.IsZero()) {
+			owned = append(owned, a.ownedViewShareLocked(v))
 		}
 		if !a.namedViewSharing() || v.InternalFrozen == "" || a.deniedLocked(v.Owner.Subject) {
 			continue
@@ -158,10 +165,30 @@ func (a *Auth) listViewShares(w http.ResponseWriter, s session, key string) {
 			if v.OfferID != "" {
 				kind = "files"
 			}
-			received = append(received, receivedViewShare{v.ID, v.Title, v.InternalOwnerName, kind})
+			title := v.Title
+			if v.Follow != nil {
+				current, _ := v.Follow.version(v.Follow.Current)
+				title = current.Title
+			}
+			received = append(received, receivedViewShare{v.ID, title, v.InternalOwnerName, kind, receivedUpdateOf(v)})
 		}
 	}
+	ended := []endedViewShareRow{}
+	for _, e := range a.viewEnded {
+		if e.Recipient != qualifiedSubject(s.identity.Subject) || a.now().Sub(e.At) > viewEndedLifetime {
+			continue
+		}
+		row := endedViewShareRow{e.ID, e.Title, e.OwnerName, "view", "withdrawn", wireTime(e.At)}
+		if e.Files {
+			row.Kind = "files"
+		}
+		if e.Deleted {
+			row.Reason = "deleted"
+		}
+		ended = append(ended, row)
+	}
 	a.mu.Unlock()
+	slices.Reverse(ended)
 	sort.Slice(owned, func(i, j int) bool { return owned[i].AddressID < owned[j].AddressID })
 	sort.Slice(received, func(i, j int) bool {
 		if received[i].Title != received[j].Title {
@@ -169,7 +196,7 @@ func (a *Auth) listViewShares(w http.ResponseWriter, s session, key string) {
 		}
 		return received[i].ID < received[j].ID
 	})
-	writeJSON(w, map[string]any{"schema_version": 1, "named": a.namedViewSharing(), "owned": owned, "received": received})
+	writeJSON(w, map[string]any{"schema_version": 1, "named": a.namedViewSharing(), "owned": owned, "received": received, "ended": ended})
 }
 
 func (a *Auth) viewShareDirectory(ctx context.Context, owner Identity) ([]viewSharePerson, error) {
@@ -192,7 +219,7 @@ func (a *Auth) viewShareDirectory(ctx context.Context, owner Identity) ([]viewSh
 func (a *Auth) viewSharesHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	path := r.URL.Path
-	get := r.Method == http.MethodGet && path != viewShareOpenPath
+	get := r.Method == http.MethodGet && (path == viewSharesPath || path == viewSharePeoplePath)
 	post := r.Method == http.MethodPost && path != viewSharePeoplePath
 	if !a.exact(r, path) || !get && !post || len(r.TransferEncoding) != 0 || get && r.ContentLength != 0 {
 		safe(w, 400, "invalid_request")
@@ -237,13 +264,32 @@ func (a *Auth) viewSharesHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.mu.Lock()
-		p, allowed := a.viewRecipientLocked(a.viewAddresses[body.ID], s.identity)
+		v := a.viewAddresses[body.ID]
+		p, allowed := a.viewRecipientLocked(v, s.identity)
+		g := viewGrant{parent: key, parentID: s.id, identity: s.identity, accessEmail: s.accessEmail, shareID: body.ID, grant: p.Grant, shareFrozen: v.InternalFrozen}
+		if v.Follow != nil {
+			g.shareVersion = v.Follow.Serial
+			if v.Follow.Current != v.item() {
+				g.shareItem = v.Follow.Current
+			}
+		}
 		a.mu.Unlock()
 		if !allowed {
 			safe(w, 404, "view_not_found")
 			return
 		}
-		a.issueViewHandoff(w, viewGrant{parent: key, parentID: s.id, identity: s.identity, accessEmail: s.accessEmail, shareID: body.ID, grant: p.Grant})
+		a.issueViewHandoff(w, g)
+	case post && path == viewShareVersionPath:
+		a.chooseViewVersion(w, r, s, key)
+	case post && path == viewShareDismissPath:
+		var body struct {
+			ID string `json:"id"`
+		}
+		if !jsonBody(w, r, &body) || !viewAddressIDPattern.MatchString(body.ID) {
+			safe(w, 400, "invalid_request")
+			return
+		}
+		a.dismissEndedShare(w, s, key, body.ID)
 	case post && path == viewSharesPath:
 		a.replaceViewRecipients(w, r, s, key)
 	default:
@@ -256,6 +302,7 @@ type viewShareChange struct {
 	Revision   *string  `json:"revision"`
 	Recipients []string `json:"recipients"`
 	Private    bool     `json:"private,omitempty"`
+	Follow     bool     `json:"follow,omitempty"`
 }
 
 func readViewShareChange(w http.ResponseWriter, r *http.Request) (viewShareChange, bool) {
@@ -314,6 +361,7 @@ func (a *Auth) replaceViewRecipients(w http.ResponseWriter, r *http.Request, s s
 		}
 	}
 	var rec *publication.Record
+	var follow *viewFollow
 	if len(additions) != 0 {
 		if !a.namedViewSharing() {
 			safe(w, 403, "view_sharing_off")
@@ -358,13 +406,26 @@ func (a *Auth) replaceViewRecipients(w http.ResponseWriter, r *http.Request, s s
 				return
 			}
 			rec = &frozen
+			if in.Follow {
+				if !a.experimentOn(w, r, s, viewFollowExperiment) {
+					return
+				}
+				output, list, status := a.outputVersions(r.Context(), s.identity, old.item())
+				if status != 200 {
+					safe(w, status, "view_unavailable")
+					return
+				}
+				// An export without a recorded source has no later versions
+				// to follow: it is shared as it is, and the reply says so.
+				follow, _ = startFollow(output, list, old.item(), "", a.now())
+			}
 		}
 	}
 	people := make([]viewRecipient, 0, len(in.Recipients))
 	for _, sub := range in.Recipients {
 		people = append(people, prior[sub])
 	}
-	changed, status, code := a.saveInternalViewShare(s, key, in, people, additions, serial, rec)
+	changed, status, code := a.saveInternalViewShare(s, key, in, people, additions, serial, rec, follow)
 	if status != 200 {
 		safe(w, status, code)
 		return
@@ -375,10 +436,16 @@ func (a *Auth) replaceViewRecipients(w http.ResponseWriter, r *http.Request, s s
 		removed := len(old.Recipients) + len(additions) - len(changed.Recipients)
 		a.log.Info("view_share", "outcome", "accepted", "level", "named", "address", in.ID, "added", len(additions), "removed", removed)
 	}
-	writeJSON(w, map[string]any{"schema_version": 1, "share": ownedViewShareOf(changed)})
+	if changed.Follow != nil {
+		a.kickFollowing()
+	}
+	a.mu.Lock()
+	share := a.ownedViewShareLocked(changed)
+	a.mu.Unlock()
+	writeJSON(w, map[string]any{"schema_version": 1, "share": share})
 }
 
-func (a *Auth) saveInternalViewShare(s session, key string, in viewShareChange, people []viewRecipient, additions []string, serial uint64, rec *publication.Record) (viewAddress, int, string) {
+func (a *Auth) saveInternalViewShare(s session, key string, in viewShareChange, people []viewRecipient, additions []string, serial uint64, rec *publication.Record, follow *viewFollow) (viewAddress, int, string) {
 	unpublished := false
 	defer func() {
 		if unpublished && a.log != nil {
@@ -430,16 +497,37 @@ func (a *Auth) saveInternalViewShare(s session, key string, in viewShareChange, 
 		if mine >= viewPublicationsPerPerson || total >= viewPublicationsMax {
 			return v, 429, "view_addresses_limited"
 		}
+		if follow != nil && a.followedElsewhereLocked(v.ID, s.identity, follow.Output) {
+			return v, 409, "view_output_followed"
+		}
 		digest, err := a.publications().SaveLocked(*rec)
 		if err != nil {
 			return v, 503, "view_shares_unavailable"
 		}
 		v.InternalFrozen = digest
+		if follow != nil {
+			for i := range follow.Versions {
+				if follow.Versions[i].Item == follow.Current {
+					follow.Versions[i].Frozen = digest
+				}
+			}
+			v.Follow = follow
+		}
+	}
+	before := v
+	var gone []viewRecipient
+	for _, p := range v.Recipients {
+		if !slices.ContainsFunc(people, func(q viewRecipient) bool { return q.Subject == p.Subject }) {
+			gone = append(gone, p)
+		}
+	}
+	if hasViewGrants(people) {
+		v.EndedItem, v.EndedAt = "", time.Time{}
+	} else {
+		v = v.closeShare(false, a.now())
+		v.InternalOwnerName = before.InternalOwnerName
 	}
 	v.Recipients = people
-	if !hasViewGrants(people) {
-		v.InternalFrozen = ""
-	}
 	if len(people) == 0 {
 		v.InternalOwnerName = ""
 	} else if v.InternalOwnerName == "" {
@@ -459,7 +547,11 @@ func (a *Auth) saveInternalViewShare(s session, key string, in viewShareChange, 
 		a.pruneFrozenLocked()
 		return v, 503, "view_shares_unavailable"
 	}
-	if err := a.changeViewAddresses(func(next map[string]viewAddress) bool {
+	if err := a.changeViewShares(func(next map[string]viewAddress, ended *[]endedViewShare) bool {
+		*ended = addEndedShares(*ended, before, gone, false, a.now())
+		for _, sub := range additions {
+			*ended = dropEndedShare(*ended, v.ID, sub)
+		}
 		next[v.ID] = v
 		return true
 	}); err != nil {
@@ -486,6 +578,13 @@ func (a *Auth) internalViewServe(w http.ResponseWriter, r *http.Request, s viewS
 		return
 	}
 	defer release()
+	// The version this session opened, never the one that is current now.
+	item := s.shareItem
+	if item == "" {
+		item = v.item()
+	}
+	v = v.at(item, s.shareFrozen)
+	v.Follow = nil
 	if r.Method == http.MethodHead {
 		if status := publication.ItemStatus(r.Context(), a.publicationDaemon(v.Owner), v.publicationKey()); status != 200 {
 			offerGone(w, r, status)

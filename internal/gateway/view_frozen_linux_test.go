@@ -209,7 +209,7 @@ func TestPublicationsFromBeforeRecordsWaitForRepublishing(t *testing.T) {
 	a.loadViewLinks()
 	// A store written before publications were recorded: public, no record.
 	legacy := viewAddress{ID: "a" + strings.Repeat("a", 26), Entry: strings.Repeat("E", 43), Token: strings.Repeat("A", 43), Owner: owner, ViewID: viewTestA, Title: "Kassavirta", Created: now, PublicUntil: now.Add(24 * time.Hour)}
-	if err := writeViewAddressFile(filepath.Join(dir, viewLinkStoreName), []viewAddress{legacy}); err != nil {
+	if err := writeViewAddressFile(filepath.Join(dir, viewLinkStoreName), []viewAddress{legacy}, nil); err != nil {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer

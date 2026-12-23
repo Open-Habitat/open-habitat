@@ -380,6 +380,11 @@ type Auth struct {
 	viewAddressFault string                 // why the address store is unusable
 	viewLinkTraffic  viewLinkTraffic
 	viewShareTraffic viewLinkTraffic
+	viewEnded        []endedViewShare       // recipients' rows of ended following shares
+	followRetry      map[string]followRetry // keyed by reservation ID
+	followFreeze     sync.Mutex             // one background recording at a time; taken before mu
+	followOnce       sync.Once
+	followKick       chan struct{}
 	publicationOnce  sync.Once
 	publicationStore *publication.Store
 	shares           map[string]shareEntry // participation index, keyed by share ID

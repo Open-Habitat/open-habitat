@@ -29,7 +29,7 @@ func runAgentFileCommand(args []string, exchange func(string, string, []byte) (j
 	}
 	op := args[0]
 	allowed := map[string][]string{
-		"offer":  {"--workspace", "--source", "--title", "--conversation", "--idempotency-key"},
+		"offer":  {"--workspace", "--source", "--title", "--change", "--conversation", "--idempotency-key"},
 		"list":   {"--output"},
 		"remove": {"--offer-id"},
 	}[op]
@@ -158,6 +158,12 @@ func runAgentFileCommand(args []string, exchange func(string, string, []byte) (j
 	if hasTitle {
 		request["title"] = title
 	}
+	if change, ok := values["--change"]; ok {
+		if strings.TrimSpace(change) == "" || len(change) > 200 {
+			return nil, usage("--change must be one nonempty line, at most 200 bytes")
+		}
+		request["change"] = change
+	}
 	body, _ := json.Marshal(request)
 	data, err := exchange("POST", daemon.AgentFileOffersPath+"?"+query, body)
 	if err != nil {
@@ -170,6 +176,9 @@ func runAgentFileCommand(args []string, exchange func(string, string, []byte) (j
 			Offer         struct {
 				Persistence string `json:"persistence"`
 			} `json:"offer"`
+			Share struct {
+				State string `json:"state"`
+			} `json:"share"`
 		}
 		if json.Unmarshal(data, &reply) != nil {
 			return nil, system("invalid_agent_response", "invalid file offer result")
@@ -177,6 +186,9 @@ func runAgentFileCommand(args []string, exchange func(string, string, []byte) (j
 		warnings = append(warnings, "the offer was published to the person's open browsers; that is not proof anyone downloaded or saw it")
 		if reply.Offer.Persistence != "persisted" {
 			warnings = append(warnings, "the offer card's persistence is "+reply.Offer.Persistence+"; it may not reappear after reload; do not retry with a new key")
+		}
+		if reply.Share.State == "unconfirmed" {
+			warnings = append(warnings, "the person shares outputs that follow new versions, and whether this one reached recipients is not known yet; do not offer it again to find out, and tell the person to check its card")
 		}
 		if reply.SkippedHidden > 0 {
 			warnings = append(warnings, fmt.Sprintf("%d hidden entries (names starting with a dot) were not offered", reply.SkippedHidden))

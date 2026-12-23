@@ -142,10 +142,10 @@ func (s *Server) routes() http.Handler {
 				s.index(w, r)
 			}
 		})
-		for _, path := range []string{viewAddressesPath, viewAddressPublishPath, viewAddressDurationPath, viewAddressPrivatePath, viewAddressDeletePath, viewAddressOpenPath} {
+		for _, path := range []string{viewAddressesPath, viewAddressPublishPath, viewAddressDurationPath, viewAddressPrivatePath, viewAddressDeletePath, viewAddressOpenPath, viewAddressMovePath} {
 			mux.HandleFunc(path, s.auth.viewLinksHTTP)
 		}
-		for _, path := range []string{viewSharesPath, viewSharePeoplePath, viewShareOpenPath} {
+		for _, path := range []string{viewSharesPath, viewSharePeoplePath, viewShareOpenPath, viewShareVersionPath, viewShareDismissPath} {
 			mux.HandleFunc(path, s.auth.viewSharesHTTP)
 		}
 		mux.HandleFunc(adminPublicationsPath, s.auth.adminViewLinksHTTP)

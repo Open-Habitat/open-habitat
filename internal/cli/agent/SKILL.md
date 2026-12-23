@@ -215,17 +215,28 @@ a frame of anything else (Habitat, another view, an outside address, `data:`
 or `blob:`) is refused and the whole view is replaced by a notice.
 Where `site.views` is false the offer fails with `views_unavailable`; say the
 page cannot be shown here and hand it over as a file offer. The person can
-share a view with others through the globe on its card where the site
-allows; publication is theirs alone to change. A new version has its own
-address: an existing address cannot be pointed at it. Under a link the files
+share a view with others from its card where the site allows; recipients and
+publication are theirs alone to change. A new version has its own address, and
+a public link stays on the version it was made for until the person moves it.
+Under a link the files
 sit below the link's key, which is one more reason for relative paths.
-Removing a view (`view remove`) ends its link.
+Removing a view (`view remove`) ends its link, and ends a share that shows it.
+
+A share with named people may follow the output (view or files): the next
+offer from the same source in the same conversation replaces what they see.
+`data.result.share` then reports `state` (`updated`, `held_by_owner`,
+`superseded`, `not_updated`, `unconfirmed`) and `people`, a number and never
+names; without it no share is concerned. Tell the person what happened to the
+share. `--change "Bag price corrected"` is one line on what is new, shown to
+the recipients. Only the person adds or removes recipients, goes back to an
+earlier version, resumes a held share or moves a public link.
 
 **A file offer** (`file offer`, `--source` repeatable) hands over files you
 made, such as a chart, a spreadsheet, a PDF or a folder: a card with preview
 and download, also listed in the conversation's file panel. It is frozen like
 a view. Use it instead of pasting attachment links, and remove an offer that
-is wrong or outdated (`file remove`); its card then says so.
+is wrong (`file remove`); its card then says so. Do not remove an outdated
+version that a share still shows: that ends the share.
 
 There is a site limit for each whole file offer (512 MiB by default). On
 `file_offer_too_large`, tell the person the proposed size and the current

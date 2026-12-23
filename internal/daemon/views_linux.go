@@ -20,6 +20,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -83,6 +84,9 @@ type viewManifest struct {
 	WorkspaceID    string `json:"workspace_id"`
 	Path           string `json:"path"`
 	SkippedHidden  int    `json:"skipped_hidden"`
+	// Change is the agent's one line on what is new. Only the gateway asks
+	// for it, for people the owner shared the output with.
+	Change string `json:"change,omitempty"`
 }
 
 type viewRequest struct {
@@ -91,6 +95,7 @@ type viewRequest struct {
 	Path        string `json:"path"`
 	Entry       string `json:"entry,omitempty"`
 	Title       string `json:"title,omitempty"`
+	Change      string `json:"change,omitempty"`
 	DryRun      bool   `json:"dry_run"`
 }
 
@@ -439,7 +444,7 @@ func exportView(home string, root int, req viewRequest, plan viewPlan, summary v
 			return err
 		}
 	}
-	m := viewManifest{SchemaVersion: 1, viewSummary: summary, IdempotencyKey: req.Key, WorkspaceID: req.WorkspaceID, Path: req.Path, SkippedHidden: plan.skipped}
+	m := viewManifest{SchemaVersion: 1, viewSummary: summary, IdempotencyKey: req.Key, WorkspaceID: req.WorkspaceID, Path: req.Path, SkippedHidden: plan.skipped, Change: req.Change}
 	b, _ := json.Marshal(m)
 	if err := writeViewFile(stage, "manifest.json", b); err != nil {
 		return err
@@ -546,7 +551,7 @@ func readViewManifest(views int, id string) (viewManifest, error) {
 	var m viewManifest
 	d := json.NewDecoder(io.LimitReader(f, 64<<10))
 	d.DisallowUnknownFields()
-	if d.Decode(&m) != nil || m.SchemaVersion != 1 || m.ID != id || !validViewSummary(m.viewSummary) {
+	if d.Decode(&m) != nil || m.SchemaVersion != 1 || m.ID != id || !validViewSummary(m.viewSummary) || !validChangeNote(m.Change) {
 		return viewManifest{}, errors.New("invalid view manifest")
 	}
 	return m, nil
@@ -983,6 +988,7 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 			}
 			return
 		}
+		c.outputs.changed()
 		historyJSON(w, map[string]any{"schema_version": 1, "view_id": req.ID, "removed": true, "dry_run": false})
 		return
 	}
@@ -1013,7 +1019,7 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var req viewRequest
-	if !strictViewBody(w, r, &req) || !sessionIDPattern.MatchString(req.Key) || !idPattern.MatchString(req.WorkspaceID) || !validViewSource(req.Path) || req.Entry != "" && !validViewPath(req.Entry) || req.Title != "" && !validViewTitle(req.Title) {
+	if !strictViewBody(w, r, &req) || !sessionIDPattern.MatchString(req.Key) || !idPattern.MatchString(req.WorkspaceID) || !validViewSource(req.Path) || req.Entry != "" && !validViewPath(req.Entry) || req.Title != "" && !validViewTitle(req.Title) || !validChangeNote(req.Change) {
 		snapshotError(w, 400, "invalid_arguments")
 		return
 	}
@@ -1025,14 +1031,17 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 		snapshotError(w, 409, "views_unavailable")
 		return
 	}
+	// The export, the wait for its turn and the share's answer together.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(time.Minute))
 	c.viewMu.Lock()
-	defer c.viewMu.Unlock()
+	unlock := sync.OnceFunc(c.viewMu.Unlock)
+	defer unlock()
 	existing, err := findViewByKey(c.viewCfg().Home, req.Key)
 	if err != nil {
 		snapshotError(w, 503, "view_store_unavailable")
 		return
 	}
-	if existing != nil && (existing.WorkspaceID != req.WorkspaceID || existing.Path != req.Path || req.Entry != "" && existing.Entry != req.Entry || req.Title != "" && existing.Title != req.Title || existing.ConversationID != q.id) {
+	if existing != nil && (existing.WorkspaceID != req.WorkspaceID || existing.Path != req.Path || req.Entry != "" && existing.Entry != req.Entry || req.Title != "" && existing.Title != req.Title || req.Change != "" && existing.Change != req.Change || existing.ConversationID != q.id) {
 		snapshotError(w, 409, "idempotency_conflict")
 		return
 	}
@@ -1123,7 +1132,13 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	offer := map[string]any{"agent_id": q.id, "persistence": n.Persistence}
-	historyJSON(w, map[string]any{"schema_version": 1, "dry_run": false, "reused": existing != nil, "view": summary, "skipped_hidden": skipped, "offer": offer})
+	reply := map[string]any{"schema_version": 1, "dry_run": false, "reused": existing != nil, "view": summary, "skipped_hidden": skipped, "offer": offer}
+	unlock()
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(outputShareTime + 5*time.Second))
+	if share := c.outputs.offered(r.Context(), summary.ID, outputShareTime); share != nil {
+		reply["share"] = share
+	}
+	historyJSON(w, reply)
 }
 
 func (c *ConversationController) siteFacts() (siteFacts, error) {
@@ -1224,6 +1239,10 @@ func (c *ConversationController) FixtureViewOf(target, workspace, dir, entry, ti
 }
 
 func (c *ConversationController) fixtureOffer(target, workspace, dir, entry, title string, native bool) (string, bool) {
+	return c.fixtureOfferNoted(target, workspace, dir, entry, title, "", native)
+}
+
+func (c *ConversationController) fixtureOfferNoted(target, workspace, dir, entry, title, change string, native bool) (string, bool) {
 	home := c.viewCfg().Home
 	root, err := unix.Open(workspace, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
 	if err != nil {
@@ -1231,7 +1250,7 @@ func (c *ConversationController) fixtureOffer(target, workspace, dir, entry, tit
 	}
 	defer unix.Close(root)
 	key, _ := uuid()
-	req := viewRequest{Key: key, WorkspaceID: "ws_viewfixture", Path: dir, Entry: entry}
+	req := viewRequest{Key: key, WorkspaceID: "ws_viewfixture", Path: dir, Entry: entry, Change: change}
 	plan, err := planView(root, req)
 	if err != nil {
 		return "", false
@@ -1244,7 +1263,38 @@ func (c *ConversationController) fixtureOffer(target, workspace, dir, entry, tit
 	if !c.fixtureNotice(target, n, native) {
 		return "", false
 	}
+	c.outputs.changed()
 	return summary.ID, true
+}
+
+// FixtureOutput offers `page` as a new version of one report, or removes the
+// version `remove`, through the real export and removal, and answers what the
+// agent's command would say of the share. Fixture-only, like FixtureView.
+func (c *ConversationController) FixtureOutput(target, page, change, remove string) (string, map[string]any, bool) {
+	if !c.fixture || c.journal == nil || !viewConversationPattern.MatchString(target) || !validChangeNote(change) {
+		return "", nil, false
+	}
+	home := c.viewCfg().Home
+	if remove != "" {
+		if !viewIDPattern.MatchString(remove) || removeView(home, remove) != nil {
+			return "", nil, false
+		}
+		c.outputs.changed()
+		return remove, nil, true
+	}
+	dir := filepath.Join(home, "src", "view-fixture", "report")
+	if os.MkdirAll(dir, 0700) != nil || os.WriteFile(filepath.Join(dir, "report.html"), []byte(page), 0600) != nil {
+		return "", nil, false
+	}
+	id, ok := c.fixtureOfferNoted(target, filepath.Join(home, "src", "view-fixture"), "report/report.html", "", "Example price list", change, false)
+	if !ok {
+		return "", nil, false
+	}
+	reply := map[string]any{}
+	if share := c.outputs.offered(context.Background(), id, outputShareTime); share != nil {
+		reply["share"] = share
+	}
+	return id, reply, true
 }
 
 // The fixture page reports what its sandbox allowed as data attributes.

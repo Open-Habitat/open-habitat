@@ -22,7 +22,7 @@ func (v viewAddress) publicationRef() publication.Ref {
 }
 
 func (v viewAddress) internalPublicationRef() publication.Ref {
-	return publication.Ref{Key: v.publicationKey(), Digest: v.InternalFrozen}
+	return publication.Ref{Key: v.at(v.showsItem(), "").publicationKey(), Digest: v.InternalFrozen}
 }
 
 func (a *Auth) publications() *publication.Store {
@@ -58,6 +58,13 @@ func (a *Auth) pruneFrozenLocked() {
 		}
 		if v.InternalFrozen != "" {
 			refs = append(refs, v.internalPublicationRef())
+		}
+		if v.Follow != nil {
+			for _, x := range v.Follow.Versions {
+				if x.Frozen != "" {
+					refs = append(refs, publication.Ref{Key: v.at(x.Item, "").publicationKey(), Digest: x.Frozen})
+				}
+			}
 		}
 	}
 	a.publications().PruneLocked(refs)
