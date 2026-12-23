@@ -1,0 +1,128 @@
+/* Review frame: the lab bar, the production shell, the phones, the picker.
+   The production shell locks the document; this page scrolls to the phones. */
+html:root:has(.ah-app-shell .ah-rail), html:root:has(.ah-app-shell .ah-rail) body { height: auto; overflow: visible; overscroll-behavior: auto; }
+html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); }
+.lab {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ah-s2);
+  padding: var(--ah-s2) var(--ah-s4);
+  background: var(--ah-surface); border-bottom: 1px solid var(--ah-line);
+  font: var(--ah-size-meta) / 1.45 var(--ah-font); color: var(--ah-ink-2);
+}
+.lab-lines { list-style: none; margin: 0; padding: 0; }
+.lab-lines li { padding-inline-start: var(--ah-s2); border-inline-start: 3px solid transparent; }
+.lab-lines li[aria-current] { border-color: var(--ah-accent); color: var(--ah-ink); }
+.lab-row { display: flex; gap: 6px; overflow-x: auto; min-width: 0; scrollbar-width: thin; }
+.lab-l { align-self: center; color: var(--ah-muted); }
+.lab-sep { flex: none; width: 1px; background: var(--ah-line); margin: 4px; }
+.lab button {
+  flex: none; min-height: 30px; padding: 4px 8px;
+  border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md);
+  background: var(--ah-bg); color: inherit; font: inherit; white-space: nowrap; cursor: pointer;
+}
+.lab button[aria-pressed="true"] { background: var(--ah-accent-soft); border-color: var(--ah-accent); }
+.proto-picker-item { white-space: nowrap; }
+.kv-app { position: relative; height: max(560px, calc(100dvh - var(--lab-h, 130px) - 76px)); overflow: hidden; border-bottom: 1px solid var(--ah-line); }
+.kv-app .ah-app-shell:has(.ah-rail) { position: absolute; inset: 0; height: auto; }
+.kv-frame .kv-app { height: 100dvh; border: 0; }
+.kv-quiet { margin: var(--ah-s2) var(--ah-s3); color: var(--ah-muted); font-size: var(--ah-size-meta); }
+.kv-phones { padding: var(--ah-s5) var(--ah-s4) 110px; }
+.kv-phones h2 { margin: 0 0 var(--ah-s3); font: 600 var(--ah-size-title) / 1.3 var(--ah-font); }
+.kv-phones > div { display: flex; flex-wrap: wrap; gap: var(--ah-s5); }
+.kv-phones figure { margin: 0; }
+.kv-phones figcaption { margin-bottom: var(--ah-s2); color: var(--ah-ink-2); font-size: var(--ah-size-ui); }
+.kv-phones :is(iframe, .kv-phone-wait) { display: block; box-sizing: border-box; width: 392px; height: 780px; border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-xl); background: var(--ah-bg); }
+@media (max-width: 760px) {
+  /* The app above is already a phone. */
+  .kv-phones { display: none; }
+  .kv-app { height: calc(100dvh - 84px); margin-bottom: 84px; }
+}
+
+/* ---------- The question's pieces ---------- */
+.kv-card { grid-template-columns: minmax(0, 1fr); gap: var(--ah-s3); padding: var(--ah-s4); }
+.kv-card[data-current] { border-color: var(--ah-accent); box-shadow: inset 0 0 0 1px var(--ah-accent); }
+.kv-app .kv-list .ah-question-list { gap: var(--ah-s3); }
+.kv-card h3, .kv-talk h3 { margin: 0; font: 600 var(--ah-size-body) / var(--ah-lh-ui) var(--ah-font); text-wrap: pretty; }
+.kv-links { display: flex; flex-wrap: wrap; gap: var(--ah-s2); }
+.kv-answers { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ah-s2); min-width: 0; }
+.kv-answers > .kv-own { justify-self: start; }
+.kv-choice {
+  display: grid; gap: 2px; width: 100%; min-height: var(--ah-touch, 44px); padding: var(--ah-s2) var(--ah-s3);
+  border: 1px solid var(--ah-control-line, var(--ah-line-strong)); border-radius: var(--ah-r-md);
+  background: var(--ah-control); color: var(--ah-ink); font: inherit; text-align: start; cursor: pointer;
+}
+.kv-choice:hover { background: var(--ah-control-hover); }
+.kv-choice:active { background: var(--ah-control-press); }
+.kv-choice[data-recommended] { border-color: var(--ah-accent); }
+.kv-choice-label { font-weight: 600; font-size: var(--ah-size-ui); line-height: var(--ah-lh-ui); }
+.kv-choice-effect { color: var(--ah-ink-2); font-size: var(--ah-size-meta); line-height: var(--ah-lh-ui); }
+.kv-rec {
+  display: inline-block; margin-inline-start: var(--ah-s2); padding: 0 6px;
+  border-radius: var(--ah-r-pill); background: var(--ah-accent-soft); color: var(--ah-accent-ink);
+  font: 600 var(--ah-size-meta) / 1.5 var(--ah-font); white-space: nowrap;
+}
+.kv-field { display: grid; gap: var(--ah-s2); width: 100%; }
+.kv-field-foot { display: flex; justify-content: flex-end; gap: var(--ah-s2); }
+.kv-explanation { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ah-s4); min-width: 0; }
+.kv-card .kv-explanation { padding: var(--ah-s3); border-radius: var(--ah-r-md); background: var(--ah-surface-2); }
+.kv-prose { min-width: 0; font-size: var(--ah-size-ui); line-height: var(--ah-lh-body); color: var(--ah-ink); }
+.kv-app .kv-card .kv-prose p { margin: 0 0 var(--ah-s3); white-space: normal; }
+.kv-prose > :first-child, .kv-prose > :first-child > :first-child { margin-top: 0; }
+.kv-app .kv-prose > :last-child, .kv-app .kv-prose > :first-child > :last-child { margin-bottom: 0; }
+.kv-thread { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ah-s3); padding-top: var(--ah-s4); border-top: 1px solid var(--ah-line); }
+.kv-turn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: var(--ah-size-ui); line-height: var(--ah-lh-body); }
+.kv-turn > p { margin: 0; overflow-wrap: anywhere; }
+.kv-turn[data-who="you"] { justify-self: end; max-width: 88%; padding: var(--ah-s2) var(--ah-s3); border-radius: var(--ah-r-md); background: var(--ah-accent-soft); }
+.kv-who { color: var(--ah-ink-2); font: 600 var(--ah-size-meta) / 1.4 var(--ah-font); }
+.kv-app :is(.kv-wait, .kv-still) { margin: 0; color: var(--ah-ink-2); font-size: var(--ah-size-meta); line-height: var(--ah-lh-ui); }
+.kv-arrived {
+  display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px var(--ah-s3);
+  border: 1px solid var(--ah-accent-line); border-radius: var(--ah-r-md); background: var(--ah-accent-soft); color: var(--ah-ink);
+  font: 600 var(--ah-size-meta) / 1.4 var(--ah-font); text-align: start; cursor: pointer;
+}
+.kv-arrived svg { flex: none; width: 14px; height: 14px; }
+:is(.kv-choice, .kv-arrived):focus-visible { outline: var(--ah-focus-width) solid var(--ah-focus); outline-offset: var(--ah-focus-offset); }
+.kv-receipt {
+  display: flex; gap: var(--ah-s2); margin: 12px 16px 0; padding: var(--ah-s2) var(--ah-s3);
+  border-radius: var(--ah-r-md); background: var(--ah-ok-soft); color: var(--ah-ink);
+  font-size: var(--ah-size-meta); line-height: var(--ah-lh-ui); overflow-wrap: anywhere;
+}
+.kv-receipt[hidden] { display: none; }
+.kv-receipt svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--ah-ok); }
+.kv-receipt-q { display: block; color: var(--ah-ink-2); }
+
+/* ---------- 2 Sivu, and the reading in 3 ---------- */
+.kv-reading { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.kv-reading article { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ah-s4); box-sizing: border-box; max-width: 760px; margin: 0 auto; padding: var(--ah-s4) var(--ah-s5) var(--ah-s6); }
+.kv-reading h2 { margin: 0; font: 600 var(--ah-size-title) / 1.3 var(--ah-font); outline: none; text-wrap: pretty; }
+.kv-end { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ah-s3); padding-top: var(--ah-s4); border-top: 1px solid var(--ah-line); }
+.kv-end h3 { margin: 0; font: 600 var(--ah-size-body) / 1.4 var(--ah-font); }
+
+/* ---------- 3 Vieressä ---------- */
+.kv-talk-side { display: contents; }
+.ah-view-open .kv-talk-side > * { flex: 1; min-height: 0; }
+.kv-app .ah-view-conversation { position: relative; }
+.kv-over { position: absolute; inset: 0; z-index: 4; display: flex; padding-inline-start: 40px; background: var(--ah-scrim); }
+.kv-sheet {
+  display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0;
+  background: var(--ah-surface); box-shadow: var(--ah-shadow-dialog);
+  animation: kv-in 180ms ease-out;
+}
+@keyframes kv-in { from { opacity: 0; transform: translateX(12px); } }
+.kv-sheet > header { display: flex; align-items: center; justify-content: space-between; padding: var(--ah-s2) var(--ah-s2) var(--ah-s2) var(--ah-s5); border-bottom: 1px solid var(--ah-line); color: var(--ah-ink-2); font-size: var(--ah-size-meta); font-weight: 600; }
+
+/* ---------- 4 Keskustelu ---------- */
+.kv-talk { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ah-s3); padding: var(--ah-s4); }
+.kv-talk > header { display: flex; align-items: flex-start; gap: var(--ah-s2); }
+.kv-talk > header h3 { flex: 1; min-width: 0; padding-top: 4px; }
+.kv-talk-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ah-s3); }
+
+@media (max-width: 760px) {
+  .kv-reading article { padding-inline: var(--ah-s4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kv-sheet { animation: none; }
+}
+
+/* The production list packs its rows to the start; the buttons fill the card. */
+.kv-app .kv-card { justify-items: stretch; }
+.kv-prose :is(table, :has(> table)) + p { margin-top: var(--ah-s3) !important; }

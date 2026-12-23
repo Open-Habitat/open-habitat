@@ -57,6 +57,31 @@ Agent side, sketched in NOTES.md: `details` (Markdown), `effect` per option, `re
 
 `check-round.mjs` passed (164 captures, light/dark, 1440/390). Typed free answers, Escape and double-click were checked separately in all three directions as they apply.
 
+### 2026-12-23T19:53:45Z · @agent
+
+Prototype round 2 is ready for Jari's choice: `design-system/prototypes/rounds/2026-12-23-kysymyksiin-vastaaminen-2/` (NOTES.md), built page `design-system/prototypes/dist/2026-12-23-kysymyksiin-vastaaminen-2/offline.html`.
+
+Axis: where the explanation of a question opens from the panel's card.
+
+1. Kortti: inside the card, in place.
+2. Sivu: the panel turns to the question's own page with a way back; the buttons end the explanation.
+3. Vieressä: a wide reading pane over the conversation; the list and the buttons stay beside it. On a phone it is the same as 2.
+4. Keskustelu: at the end of the conversation; the clarification is written in the ordinary message field.
+
+Recommendation: 2. It works the same for two lines and two screens, on desktop and phone, and wide tables can use the panel's existing expand button. Easy questions are still answered straight from the list.
+
+Kysy selvennystä in every direction: the question goes to the agent as an ordinary message quoting the open question, the reply appears under the explanation, and the question stays open with its buttons usable. If the person has moved on, the card says that the agent replied.
+
+Questions for Jari:
+
+1. Which direction?
+2. Do the clarification and its reply also show in the conversation? (Recommended: yes, they are the agent's own history.)
+3. After answering on the page, back to the list or on to the next question? (Recommended: the list.)
+
+Agent side: today a message quoting an open question closes it, so a clarification has to be told apart from an answer, and the reply needs a link to its question. NOTES.md proposes a new `open_questions` action. The state where the agent replies only in the conversation is not drawn.
+
+`check-round.mjs` passed (208 captures, light/dark, 1440/390). Escape and focus return, double-click, typed clarification, a reply arriving with the panel closed, and the phone frames inside a sandboxed frame were checked separately.
+
 ## Decisions
 
 ### 2026-12-23T19:18:37Z · @conductor
