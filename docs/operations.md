@@ -1115,6 +1115,14 @@ is not given out, the suggestion is dropped, and **Settings › AI key** and
 **Onboarding** say what to repair. The browser refuses a change that would
 cause the same conflict.
 
+`mail_accounts` set to `false` pauses IMAP and SMTP, CalDAV and CardDAV
+accounts, iCloud included. Habitat stops connecting, renewing and checking them
+and removes them from the guidance agents read, within half a minute. The
+accounts and passwords stay in the tools' own files and people can still remove
+them. `himalaya` and `curl` run as the person, so an agent that already knows a
+command, or reads those files, is not blocked. Microsoft 365, Google and
+Dropbox are not affected.
+
 Without the key proxy, a site key copy given before this release is not marked
 as the site's. Turning personal keys off in the browser marks the recorded
 copies. If you declare the rule in `site.json` instead, give the site key again

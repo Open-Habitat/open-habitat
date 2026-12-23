@@ -30,6 +30,8 @@ it carries. To upgrade, deliver the successor release and change only
 
 - **Site rules for AI services.** An administrator can limit which subscriptions and API keys Habitat uses (`ai.providers`) and turn off personal API keys (`ai.own_keys`), in `site.json` or on the Rules settings page. A turn in progress finishes; the next one on a paused service is refused and names an allowed model. Scheduled runs are skipped, not moved to another model. Sign-ins and keys are kept and work again when the rule is lifted. A site without these rules works as before.
 
+- **Site rule for mail, calendar and contacts accounts.** `mail_accounts` set to `false` pauses IMAP, CalDAV and CardDAV accounts, iCloud included: no new connections or checks, and agents are no longer told about them. Accounts and passwords are kept, people can remove their own, and turning the rule back on restores them. An agent that already knows a command can still run it from a shell.
+
 ### Changed
 
 - A site API key can no longer be saved for a host that model, search or Slack keys already use.
