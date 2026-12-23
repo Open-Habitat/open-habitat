@@ -9,7 +9,7 @@ export default locale("zh-TW", openQuestionsText, {
   close: "關閉",
   answer: "回答",
   jump: "前往問題",
-  waiting: "Pi正在等待你回答",
+  waiting: "Pi正在等待你的回答",
   empty: "沒有待回答的問題。",
   asked: "代理的問題",
   replying: "正在回答問題",

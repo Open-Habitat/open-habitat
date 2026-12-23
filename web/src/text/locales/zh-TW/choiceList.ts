@@ -11,8 +11,8 @@ export default locale("zh-TW", choiceListText, {
     conflict: "衝突",
   },
   marked: "（已標記）",
-  terminalOnly: "僅在代理的終端機中可用",
+  terminalOnly: "只能在代理的終端機使用",
   folderOpen: "（已展開）",
-  folderClosed: "（已收起）",
+  folderClosed: "（已收合）",
   changedBeneath: (n) => `${n}個已變更的檔案`,
 });

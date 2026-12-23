@@ -3,21 +3,21 @@ import { languageSettingsText } from "../../languageSettings";
 
 export default locale("zh-TW", languageSettingsText, {
   label: "語言",
-  desc: "介面語言。適用於你的所有裝置。「跟隨系統」會優先使用伺服器的預設語言，其次使用瀏覽器的語言。",
+  desc: "介面語言。套用於你的所有裝置。「跟隨系統」會先採用伺服器的預設語言，其次是瀏覽器的語言。",
   system: "跟隨系統",
-  systemNote: "先使用伺服器預設語言，再使用瀏覽器語言。",
-  serverSystemNote: "跟隨每個瀏覽器的語言。",
+  systemNote: "先採用伺服器的預設語言，其次是瀏覽器的語言。",
+  serverSystemNote: "依各瀏覽器的語言而定。",
   notes: {
-    fi: "芬蘭語介面。",
-    "en-US": "美式英語拼寫和數字格式。",
-    "en-GB": "英式英語拼寫和數字格式。",
-    "zh-TW": "簡體中文。",
+    fi: "芬蘭文介面。",
+    "en-US": "美式英文拼字和數字格式。",
+    "en-GB": "英式英文拼字和數字格式。",
+    "zh-CN": "簡體中文。",
   },
-  beta: (note) => `${note}Beta：由AI起草，母語者審校尚未完成。`,
+  beta: (note) => `${note}Beta：由AI撰寫初稿，母語人士審校中。`,
   error: "無法確認語言選擇。請先重新讀取已儲存的選擇，再重試。",
   reload: "讀取已儲存的選擇",
   serverLabel: "預設語言",
   serverDesc:
-    "用於尚未選擇語言的使用者和登入頁面。「跟隨系統」會使用每個瀏覽器的語言。",
-  serverError: "未能儲存預設語言。請重試。",
+    "尚未自行選擇語言的使用者，以及登入頁面所使用的語言。「跟隨系統」會依各瀏覽器的語言而定。",
+  serverError: "無法儲存預設語言。請再試一次。",
 });

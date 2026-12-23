@@ -8,9 +8,9 @@ export default locale("zh-TW", guideText, {
   close: "關閉指南",
   show: "顯示指南",
   hide: "隱藏指南",
-  steps: "操作步驟",
-  outcome: "你將得到",
-  note: "這是操作說明，不代表代理的進度：Habitat不知道代理進行到哪一步。",
+  steps: "進行方式",
+  outcome: "你會得到什麼",
+  note: "這是操作說明，不是代理的進度：Habitat不知道代理進行到哪個步驟。",
   allGoals: "← 所有目標",
   guideEyebrow: "指南",
 });
