@@ -1,0 +1,45 @@
+import { locale } from "../../../i18n";
+import { viewLinksText } from "../../viewLinks";
+
+export default locale("zh-CN", viewLinksText, {
+  viewGone: "该项目已不存在。可能已被智能体移除。",
+  linkGone: "该地址已不存在：它已被移除。",
+  tooMany: "你的公开视图和文件已达到数量上限。请先将其中一个设为私有。",
+  tooManyAddresses: "你的地址已达到数量上限。请在“成果”页面移除旧地址。",
+  notPublic: "该项目已不再公开。",
+  unavailable: "目前无法在此服务器上共享视图和文件。",
+  saveFailed: "无法保存更改。请重试。",
+  uncertain: "无法确认更改结果。已重新读取状态；重试前请先检查。",
+  removeFailed: "无法移除该地址。请重试。",
+  busy: "上一项更改仍在处理中。请稍候。",
+  days: (days) => `${days}天`,
+  atMost: (days) => `${days}（最长）`,
+  copyLink: "复制链接",
+  copied: "已复制",
+  copyBlocked: "复制被阻止",
+  addresses: "视图和文件地址",
+  addressesDesc:
+    "你在单独标签页中打开过或发布过的每个视图和文件都有自己的地址。任何拥有公开项目地址的人无需登录即可打开它。移除的地址将永远失效；项目本身会保留。",
+  noAddresses: "你的视图和文件还没有地址。",
+  addressesUnknown: "无法读取地址。请稍后重试。",
+  isPrivate: "仅限你自己",
+  publicUntil: (date) => `公开至${date}`,
+  paused: (date) => `公开至${date}，但服务器目前不共享任何内容`,
+  checking: "正在检查状态…",
+  open: "打开",
+  stop: "设为私有",
+  remove: "移除",
+  removeTitle: "要永久移除该地址吗？",
+  removeDesc: (title) =>
+    `“${title}”的地址将永久失效，对所有收到过该地址的人也是如此。项目本身会保留。如果以后再打开它，它会获得新地址。`,
+  removeConfirm: "永久移除",
+  cancel: "取消",
+  shared: "已共享的链接",
+  deleteShort: "移除",
+  adminUnavailable: "无法加载已共享的链接。",
+  adminDesc:
+    "用户共享的视图和文件。任何收到链接的人都可以打开它们。如果链接被滥用，请将其移除：它将永久失效。",
+  adminOff: "此服务器目前未启用链接。",
+  adminNone: "目前没有人共享视图或文件。",
+  adminRow: (user, until) => `${user} · 有效期至${until}`,
+});
