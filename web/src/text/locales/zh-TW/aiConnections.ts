@@ -2,35 +2,36 @@ import { locale } from "../../../i18n";
 import { aiConnectionsText } from "../../aiConnections";
 
 export default locale("zh-TW", aiConnectionsText, {
-  availableSubscriptions: "連線訂閱",
+  availableSubscriptions: "連接訂閱",
   availableKeys: "新增API金鑰",
   otherChinese: "其他供應商：中國",
   otherWestern: "其他供應商：歐美",
   otherReason:
-    "管理員將另一類模型服務設為了預設選項。你仍可使用自己的帳號連線這些供應商，費用由供應商向你收取。",
-  unavailable: "在中國大陸不可用",
-  unavailableReason: "無法從此伺服器使用這些供應商的服務。",
+    "管理員預設採用另一個地區的模型供應商。你仍然可以用自己的帳號連接這些供應商，費用由供應商向你收取。",
+  unavailable: "在中國大陸無法使用",
+  unavailableReason: "這些供應商無法從此伺服器使用。",
   unavailableRow: "無法從此伺服器使用。",
   subscriptionKey: "使用金鑰的訂閱",
-  googleExistingOnly: "不支援新增Google AI Ultra連線。此處僅顯示已有的連線。",
+  googleExistingOnly:
+    "目前不提供新的Google AI Ultra連線，這裡只會顯示既有的連線。",
   superGrok: (apiAvailable) =>
     apiAvailable
-      ? "不支援連線SuperGrok訂閱，因為xAI的條款未明確是否允許在Pi中使用。你可以使用API金鑰連線Grok。"
-      : "不支援連線SuperGrok訂閱，因為xAI的條款未明確是否允許在Pi中使用。",
+      ? "不提供連接SuperGrok訂閱，因為xAI的條款沒有清楚說明能否搭配Pi使用。你可以改用API金鑰連接Grok。"
+      : "不提供連接SuperGrok訂閱，因為xAI的條款沒有清楚說明能否搭配Pi使用。",
   bills: (name) => `由${name}向你收費。`,
   serviceSite: "供應商網站",
   serviceLink: (name) => `開啟供應商網站：${name}`,
-  region: "你的帳號所屬區域",
+  region: "你的帳號所屬地區",
   providerId: "Pi供應商ID",
-  connectedRegion: (region) => `${region}（已連線）`,
+  connectedRegion: (region) => `${region}（已連接）`,
   qwenConflict:
-    "每個區域只能連線一個Qwen Token Plan。請先移除目前方案，再連線另一個。",
-  conflict: "此供應商已存有另一種型別的憑證。金鑰未變更。",
-  qwenLimit: "每個區域只能連線一個Qwen Token Plan。",
-  notOffered: "無法從這些設定中再次新增此連線。",
+    "每個地區只能連接一個Qwen Token Plan。請先移除目前的方案，再連接另一個。",
+  conflict: "這家供應商已經存有另一種憑證。金鑰沒有變更。",
+  qwenLimit: "每個地區只能連接一個Qwen Token Plan。",
+  notOffered: "無法再從這些設定加入這個連線。",
   retry: "重新檢查",
-  catalogFailed: "無法檢查有哪些可用的供應商。",
-  loading: "正在檢查可用的供應商…",
-  add: (name) => `連線${name}`,
+  catalogFailed: "無法確認有哪些供應商可用。",
+  loading: "正在確認有哪些供應商可用…",
+  add: (name) => `連接${name}`,
   plan: { personal: "個人方案", team: "團隊方案" },
 });

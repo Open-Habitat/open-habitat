@@ -2,63 +2,62 @@ import { locale } from "../../../i18n";
 import { googleConnectText } from "../../googleConnect";
 
 export default locale("zh-TW", googleConnectText, {
-  note: "Google可能會警告，它尚未驗證此伺服器的應用。",
-  noteCheck: (host) => `僅當你認識伺服器${host}時才繼續。`,
+  note: "Google可能會警告，此伺服器的應用程式尚未經過驗證。",
+  noteCheck: (host) => `只有在你認得伺服器${host}時才繼續。`,
   blocked:
-    "如果Google顯示「Access blocked」（存取被阻止），請讓此伺服器的管理員允許個人帳號。",
-  more: "如果Google發出警告或阻止我怎麼辦？",
-  less: "隱藏幫助",
-  waitLink: "Google發出了警告或阻止了你？",
-  stoppedGroup: "Google阻止了你",
+    "如果Google顯示「Access blocked」（已封鎖存取權），請聯絡此伺服器的管理員，要求允許個人帳號。",
+  more: "如果Google發出警告或擋下我，該怎麼辦？",
+  less: "隱藏說明",
+  waitLink: "Google發出警告或擋下你了嗎？",
+  stoppedGroup: "Google擋下了你",
   who: {
     self: "你可以自行繼續",
     server: "聯絡此伺服器的管理員",
     org: "聯絡工作或學校帳號的管理員",
-    wait: "等待一段時間後重試",
+    wait: "等一段時間再試",
   },
   help: {
-    warning: "Google警告尚未驗證此應用",
-    unfamiliar: "名稱或頁面看起來不熟悉",
-    org: "你的組織不允許使用此應用",
-    internal: "此應用僅供其所屬組織的帳號使用",
-    testing: "此應用僅供測試人員使用",
-    cap: "此應用不再接受更多使用者",
-    rate: "新登入次數過多",
+    warning: "Google警告應用程式尚未經過驗證",
+    unfamiliar: "名稱或頁面看起來很陌生",
+    org: "你的組織不允許此應用程式",
+    internal: "此應用程式只供所屬組織的帳號使用",
+    testing: "此應用程式只供測試人員使用",
+    cap: "此應用程式不再接受更多使用者",
+    rate: "新的登入次數過多",
   },
   warningBody:
-    "伺服器管理員在Google註冊了自己的應用，但Google尚未稽核。出現警告並不代表有任何故障。",
-  warningCheck: "僅當分頁的地址以下列內容開頭時才繼續：",
-  pathLead: "在英文版Google頁面中：",
+    "伺服器管理員在Google註冊了自己的應用程式，而Google尚未審查它。出現警告並不代表有任何故障。",
+  warningCheck: "只有在分頁的網址以下列內容開頭時才繼續：",
+  pathLead: "英文版Google頁面的路徑：",
   pathNote:
-    "「…」處為應用的名稱或識別符號。其他語言的Google頁面可能使用不同的文字，具體措辭未經確認。",
-  noWarning: "如果沒有出現警告，也不代表缺少什麼。",
+    "「…」的位置是應用程式的名稱或識別碼。其他語言的Google頁面用字可能不同，尚未經過確認。",
+  noWarning: "如果沒有出現警告，也不代表少了什麼。",
   unfamiliarBody:
-    "不要繼續。請關閉Google分頁，取消此對話方塊，並詢問伺服器管理員該應用在Google中顯示的名稱。",
-  noShare:
-    "任何人都不需要你的Google密碼或返回地址。不要將它們提供給任何人，包括代理。",
+    "不要繼續。請關閉Google的分頁、取消此對話方塊，並詢問伺服器管理員，應用程式在Google上顯示的名稱是什麼。",
+  noShare: "沒有人需要你的Google密碼或返回網址。不要交給任何人，包括代理。",
   orgBody:
-    "工作或學校帳號的管理員可以在Google管理控制台中使用此識別符號信任該應用。核准可能需要一天才能生效。這不會影響個人Gmail帳號。",
-  clientId: "應用識別符號（client ID）",
+    "你的工作或學校帳號管理員，可以在Google管理控制台中用這個識別碼將應用程式設為信任。核准後最多可能要一天才會生效。這不會影響個人Gmail帳號。",
+  clientId: "應用程式識別碼（client ID）",
   internalBody:
-    "此應用目前只接受管理員所在組織的帳號。請使用組織帳號登入，或讓管理員同時允許個人帳號。",
+    "此應用程式目前只接受管理員所屬組織的帳號。請使用組織帳號登入，或要求管理員一併允許個人帳號。",
   testingBody:
-    "此應用仍處於測試階段。請讓伺服器管理員將你的帳號新增為測試人員，或釋出該應用。",
+    "此應用程式仍在測試階段。請要求伺服器管理員將你的帳號加入測試人員，或發布應用程式。",
   capBody:
-    "Google限制了可以連線到未驗證應用的新使用者總數，且此配額不會重置。請告知伺服器管理員。",
+    "Google會限制能連接未驗證應用程式的新使用者人數，而且這個上限不會重設。請通知伺服器管理員。",
   rateBody:
-    "Google限制了新使用者加入的速度。請稍後重試。如果再次發生，請告知伺服器管理員。",
-  code: "Google錯誤程式碼：",
-  retryNoHelp: "重試無法解決問題。",
+    "Google會限制新使用者加入的速度。請稍後再試。如果再次發生，請通知伺服器管理員。",
+  code: "Google的錯誤代碼：",
+  retryNoHelp: "再試一次也沒有用。",
   stoppedAtGoogle:
-    "你在Google頁面上中止了登入，未連線任何帳號。你可以重新開啟Google繼續，或取消。",
+    "你在Google的頁面上中止了登入，沒有連接任何帳號。你可以重新開啟Google繼續，或是取消。",
   googleError: (code) =>
-    `Google因錯誤${code}終止了登入，未連線任何帳號。你可以重新開啟Google，或取消。`,
+    `Google因為錯誤${code}結束了登入，沒有連接任何帳號。你可以重新開啟Google，或是取消。`,
   grantLead: "代理現在可以使用",
   grantNo: "未授予",
-  grantPartial: "你可以稍後重新登入，授予缺少的權限。",
-  placeholder: "示意圖，並非Google的真實介面。",
+  grantPartial: "之後重新登入，就可以授予缺少的權限。",
+  placeholder: "示意圖，不是Google的實際畫面。",
   alt: {
-    warning: "Google警告示意圖：Advanced連結",
-    warningOpen: "Google警告示意圖：Go to … (unsafe)連結",
+    warning: "Google警告的示意圖：Advanced連結",
+    warningOpen: "Google警告的示意圖：Go to … (unsafe)連結",
   },
 });
