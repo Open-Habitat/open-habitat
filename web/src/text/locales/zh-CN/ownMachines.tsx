@@ -294,7 +294,8 @@ export default locale("zh-CN", ownMachinesText, {
     </>
   ),
   lineParts: "仅显示密钥行，并说明各部分的含义",
-  restrict: "不允许转发端口、代理或显示，也不提供终端。可以运行命令。",
+  restrict:
+    "不允许转发端口、SSH密钥代理或图形显示，也不提供终端。可以运行命令。",
   from: (address) =>
     `仅当从你的Tailscale网络中Habitat的地址${address}连接时有效。`,
   expiry: (date) => `电脑将于${date}停止接受该密钥。`,
