@@ -34,5 +34,10 @@ export default locale("zh-TW", agentNoteText, {
     site: "## 伺服器管理員的指示",
     siteLead: "此伺服器的管理員加入了以下指示。請在這次對話中遵守。",
   },
-  langName: { fi: "芬蘭文", en: "英文", sv: "瑞典文", zh: "中文" },
+  langName: {
+    fi: "芬蘭文",
+    en: "英文",
+    sv: "瑞典文",
+    zh: "繁體中文（台灣用語）",
+  },
 });

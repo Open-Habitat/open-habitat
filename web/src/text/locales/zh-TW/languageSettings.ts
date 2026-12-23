@@ -12,6 +12,7 @@ export default locale("zh-TW", languageSettingsText, {
     "en-US": "美式英文拼字和數字格式。",
     "en-GB": "英式英文拼字和數字格式。",
     "zh-CN": "簡體中文。",
+    "zh-TW": "繁體中文，台灣用語。",
   },
   beta: (note) => `${note}Beta：由AI撰寫初稿，母語人士審校中。`,
   error: "無法確認語言選擇。請先重新讀取已儲存的選擇，再重試。",
