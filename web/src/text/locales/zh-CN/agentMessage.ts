@@ -7,8 +7,8 @@ export default locale("zh-CN", agentMessageText, {
   sentAction: "发送了一条消息",
   status: {
     sent: "已发送",
-    queued: "排队中",
-    held: "等待送达",
+    queued: "已加入队列",
+    held: "已暂存待送达",
   },
   quote: (who, time) =>
     who && time

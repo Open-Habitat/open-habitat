@@ -44,17 +44,17 @@ it("opens the Markdown and quote without taking the destination link", async () 
 });
 
 it.each([
-  ["pending", "send", "Lähetetty"],
-  ["pending", "steer", "Lähetetty"],
-  ["pending", "follow-up", "Jonossa"],
-  ["held", "follow-up", "Odottaa toimitusta"],
-] as const)("shows the receipt for %s / %s", (state, delivery, label) => {
+  ["pending", "send", "sent"],
+  ["pending", "steer", "sent"],
+  ["pending", "follow-up", "queued"],
+  ["held", "follow-up", "held"],
+] as const)("shows the receipt for %s / %s", (state, delivery, status) => {
   render(
     <MemoryRouter>
       <SentAgentMessageRow {...message} state={state} delivery={delivery} />
     </MemoryRouter>,
   );
-  expect(screen.getByTestId("agent-sent-state").textContent).toBe(label);
+  expect(screen.getByTestId("agent-sent-state").dataset.status).toBe(status);
 });
 
 it("does not show the destination title or route to a shared viewer", () => {

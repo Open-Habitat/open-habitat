@@ -242,7 +242,11 @@ export function SentAgentMessageRow({
               {factSeparator()}
             </>
           ) : null}
-          <span data-testid="agent-sent-state" className="ah-agent-sent-state">
+          <span
+            data-testid="agent-sent-state"
+            data-status={status}
+            className="ah-agent-sent-state"
+          >
             <Icon name={status === "sent" ? "arrowUp" : "queue"} />
             {t.status[status]}
           </span>

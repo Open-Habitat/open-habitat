@@ -88,15 +88,19 @@ for (const { width, theme } of layouts) {
       "Viesti keskusteluun Synthetic charts",
     );
     const short = message(page, 6);
-    await expect(short.getByTestId("agent-sent-state")).toHaveText(
-      "Odottaa toimitusta",
+    await expect(short.getByTestId("agent-sent-state")).toHaveAttribute(
+      "data-status",
+      "held",
     );
     await expect(short).toContainText("Synthetic thanks");
     const long = message(page, 1);
     const toggle = long.getByRole("button", { name: "Lähetti viestin" });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(long.locator("time")).toHaveText(/^\d{1,2}\.\d{2}$/);
-    await expect(long.getByTestId("agent-sent-state")).toHaveText("Lähetetty");
+    await expect(long.getByTestId("agent-sent-state")).toHaveAttribute(
+      "data-status",
+      "sent",
+    );
     await expect(long).toContainText("Synthetic Q3 figures are ready");
     await expect(long).not.toContainText("Keep the monthly breakdown");
     await toggle.focus();
@@ -200,9 +204,9 @@ for (const { width, theme } of layouts) {
     await expect(
       message(page, 6).getByTestId("agent-letter-quote"),
     ).toHaveCount(1);
-    await expect(message(page, 3).getByTestId("agent-sent-state")).toHaveText(
-      "Jonossa",
-    );
+    await expect(
+      message(page, 3).getByTestId("agent-sent-state"),
+    ).toHaveAttribute("data-status", "queued");
     await expect(message(page, 2)).toHaveAttribute(
       "aria-label",
       "Viesti keskusteluun Synthetic report",
