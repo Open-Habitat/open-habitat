@@ -2,7 +2,7 @@
 created: 2026-12-23
 updated: 2026-12-23
 type: bug
-status: open
+status: testing
 priority: high
 provenance: other
 provenance_detail: Trial of the installed product on a disposable server
