@@ -962,7 +962,22 @@ must_reject("pi-startup-choice.schema.json", {"model":"example","thinking":"unli
 
 
 
-must_reject("claude-login.schema.json", {"schema_version":1,"state":"code","attempt_id":"20261016T120000.000000001","verification_uri":"https://evil.invalid/"})
+claude_login = json.loads((BASE / "examples" / "claude-login.json").read_text())
+claude_short_prefix = "https://claude.ai/oauth/authorize?"
+claude_short_token = "synthetic_Short-Link_Token_0123456789abcdef"
+claude_login_schema = "claude-login.schema.json"
+Draft202012Validator(schemas[claude_login_schema], registry=registry).validate(
+    {**claude_login, "verification_uri": claude_short_prefix + claude_short_token}
+)
+for uri in (
+    "https://elsewhere.invalid/",
+    claude_short_prefix + "a" * 15,
+    claude_short_prefix + "a" * 257,
+    claude_short_prefix + claude_short_token + "#",
+    claude_short_prefix + claude_short_token + "\n",
+    claude_short_prefix + claude_short_token + "&code=true",
+):
+    must_reject(claude_login_schema, {**claude_login, "verification_uri": uri})
 must_reject("claude-login-code.schema.json", {"attempt_id":"20261016T120000.000000001","code":"line1\nline2"})
 must_reject("antigravity-login.schema.json", {"schema_version":1,"state":"code","attempt_id":"aabbccdd-1111-4111-8111-001122334455","verification_uri":"https://elsewhere.invalid/"})
 must_reject("antigravity-login.schema.json", {"schema_version":1,"state":"signed_in","code":"not-echoed"})

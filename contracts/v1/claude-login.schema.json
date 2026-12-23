@@ -8,7 +8,14 @@
     "schema_version": {"const": 1},
     "state": {"enum": ["missing", "unavailable", "unknown", "pending", "code", "completed"]},
     "attempt_id": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}\\.[0-9]{9}$"},
-    "verification_uri": {"type": "string", "maxLength": 4096, "pattern": "^https://claude\\.com/cai/oauth/authorize\\?"}
+    "verification_uri": {
+      "type": "string",
+      "maxLength": 4096,
+      "anyOf": [
+        {"pattern": "^https://claude\\.com/cai/oauth/authorize\\?"},
+        {"pattern": "^https://claude\\.ai/oauth/authorize\\?[A-Za-z0-9_-]{16,256}(?![\\s\\S])"}
+      ]
+    }
   },
   "allOf": [{"if": {"properties": {"state": {"const": "code"}}}, "then": {"required": ["attempt_id", "verification_uri"]}, "else": {"not": {"required": ["verification_uri"]}}}],
   "additionalProperties": false
