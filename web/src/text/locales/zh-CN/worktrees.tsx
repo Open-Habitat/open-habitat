@@ -1,0 +1,102 @@
+import { locale } from "../../../i18n";
+import { worktreesText } from "../../worktrees";
+
+export default locale("zh-CN", worktreesText, {
+  state: {
+    merged: "已合并",
+    unmerged: "未合并",
+    dirty: "有更改",
+    missing: "目录缺失",
+    locked: "已锁定",
+    unknown: "状态未知",
+  },
+  action: {
+    remove: "删除…",
+    commit: "保存并删除…",
+    force: "强制删除…",
+    prune: "清理条目",
+  },
+  none: "没有链接的工作树。",
+  list: "工作树",
+  detached: "分离的HEAD",
+  over: "超过",
+  conversations: (n) => `${n}个对话`,
+  locked: "Git已锁定此工作树",
+  lockedEnd: "。已锁定的工作树不会被删除。",
+  ignoredLost: "以下被Git忽略的文件将会丢失：",
+  ignoredMore: (n) => `，以及另外${n}项`,
+  titleCommit: (name) => `保存更改并删除${name}？`,
+  titleForce: (name) => `强制删除${name}？`,
+  titleRemove: (name) => `删除${name}？`,
+  runState: {
+    working: "工作智能体正在工作。无法删除此工作树。",
+    waiting: "工作智能体正在等待你的决定。无法删除此工作树。",
+    attention: "工作智能体需要你关注。无法删除此工作树。",
+    ended: "已结束的运行遗留的工作树。",
+  },
+  askParent: "请在启动该工作智能体的对话中继续。让智能体完成或取消此次运行。",
+  askCleanup: "在此状态下无法通过浏览器删除。请让工作区的智能体清理。",
+  leadCommit:
+    "删除工作副本之前，会先保存更改和新文件。已保存的工作会保留。你可以让工作区的智能体将其恢复。",
+  leadForce: "目录将被删除，以下内容会永久丢失。此操作无法撤销。",
+  forceBranchKept: "之前已保存的工作会保留。你可以让工作区的智能体将其恢复。",
+  leadMerged: "工作副本将被删除。已保存的工作已合并到工作区，并会保留在那里。",
+  leadRemove: "工作副本将被删除。",
+  branchKept: "已保存的工作会保留。你可以让工作区的智能体将其恢复。",
+  typeName: (name) => <>输入{name}进行确认</>,
+  inUse: "未删除，因为以下各项正在使用此工作树：",
+  cancel: "取消",
+  confirmCommit: "保存并删除",
+  confirmForce: "强制删除",
+  confirmRemove: "删除",
+  cleanTitle: "清理已合并的工作树？",
+  cleanLead: (n) =>
+    n === 1
+      ? "此工作树的目录和分支将被删除。"
+      : `这${n}个工作树的目录和分支将被删除。`,
+  cleanSafe: "这些分支已合并，因此不会丢失任何已提交的内容。",
+  ignoredLostFrom: "以下工作树中被Git忽略的文件将会丢失：",
+  cleanConfirm: (n) => `清理${n}个工作树`,
+  fileOperation: "文件操作正在进行。",
+  fileOperationHow: "请等待操作结束。",
+  process: "进程",
+  processEnd: "位于工作树的目录中。",
+  processHow: "请让智能体检查是否可以关闭此进程。",
+  run: "Taskfleet运行",
+  runEnd: "拥有此工作树。",
+  runHow: "工作树如何处理由该运行自行决定。请等待其结束，或将其取消：",
+  nestedWorktree: "工作树中包含另一个工作树：",
+  nestedWorktreeHow: "请先删除内层的工作树。",
+  nestedRepo: "工作树中包含另一个Git代码仓库：",
+  nestedRepoHow: "其历史记录和更改不会保存到分支中。请先将其移走或删除。",
+  outsideHome: "工作树位于主目录之外：",
+  outsideHomeHow:
+    "浏览器只能删除主目录中的工作树。请使用git worktree remove删除此工作树。",
+  mount: "工作树下有挂载点：",
+  mountHow: "请先将其卸载。",
+  unknown: "无法读取工作树，或者该目录已不再属于此工作树。",
+  unknownHow: "请使用git worktree list检查情况。",
+  changed: (n) => `${n}个已更改的文件`,
+  untracked: (n) => `${n}个新文件`,
+  ahead: (n, base) => `${n}个提交不在分支${base}上`,
+  unreachable: "分离的HEAD，其提交不属于任何分支",
+  refusals: {
+    worktree_missing: "此工作树已不存在。列表已更新。",
+    worktree_changed:
+      "读取列表后，工作树发生了变化。未删除任何内容；请查看列表并重试。",
+    worktrees_changed:
+      "已合并的工作树集合发生了变化。未删除任何内容；请查看列表并重新确认。",
+    commit_failed:
+      "无法将更改保存到分支，因此未删除任何内容。请检查你的Git姓名和邮箱，或自行提交。",
+  },
+  pruned: (name) => `${name}：已从Git列表中移除过时的条目。`,
+  blocked: (name, why) => `${name}未删除：${why}`,
+  partial: (name, n) =>
+    `${name}：部分内容未删除（${n}项）。它会显示在列表中，可以再次删除。`,
+  committed: "删除前已保存更改。",
+  branchDeleted: "已保存的工作已合并到工作区，会继续保留。",
+  branchStays: "已保存的工作会保留。你可以让工作区的智能体将其恢复。",
+  branchStayed: (moved) =>
+    `已保存的工作会单独保留，因为${moved ? "它在删除过程中发生了变化" : "它正在另一个工作副本中使用"}。你可以让工作区的智能体将其恢复。`,
+  removed: (name) => `${name}已删除。`,
+});
