@@ -3,6 +3,7 @@ import { conversationHandoffText } from "../../conversationHandoff";
 
 export default locale("zh-CN", conversationHandoffText, {
   label: "建议的下一步",
+  continuesOn: (name) => `使用${name}继续`,
   inspect: "显示开场消息",
   start: "在新对话中继续",
   stay: "在此继续",
@@ -25,7 +26,10 @@ export default locale("zh-CN", conversationHandoffText, {
   handoff_wake_pending:
     "之前的一次唤醒可能已在此触发。请等待它完成或将其取消，然后再切换。",
   handoff_work_unknown: "无法检查正在进行的工作。请在此继续，或稍后重试。",
-  handoff_model_unavailable: "无法确认能否使用同一模型。未启动后续对话。",
+  handoff_model_unavailable:
+    "后续对话所选的模型或推理强度不可用。你可以在此对话中继续。",
+  handoff_model_catalog_unavailable:
+    "无法确认有哪些模型可用。未启动后续对话，请稍后重试。",
   handoff_stale: "此建议已过时。请在此继续。",
   handoff_unavailable: "此对话不支持转到新对话继续。",
   handoff_in_progress:
