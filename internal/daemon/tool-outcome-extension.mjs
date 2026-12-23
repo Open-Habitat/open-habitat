@@ -8,6 +8,7 @@ const key = 'open-habitat/tool-outcome';
 const microsoft = new Set([
   'microsoft_write_unknown', 'microsoft_read_failed', 'microsoft_start_failed', 'microsoft_queue_full',
 ]);
+const microsoftProtected = new Set(['microsoft_not_allowed', 'microsoft_sign_in_required']);
 const microsoftServer = /^ms[0-9]*-(mail|calendar|contacts|files|admin|teams)$/;
 
 function entryAt(path, server) {
@@ -45,6 +46,7 @@ function relayOutcome(event, ctx) {
       args[1] === '--account' && args[3] === '--area' && args[4] === area) {
     return outcome;
   }
+  if (args.length === 1 && args[0] === 'microsoft-protected' && microsoftProtected.has(outcome)) return outcome;
   if (args.length === 3 && args[0] === 'messaging' && args[1] === '--app' && tool === 'send_message' &&
       ((args[2] === 'signal' && outcome === 'signal_delivery_unknown') ||
        (args[2] === 'whatsapp' && outcome === 'whatsapp_delivery_unknown'))) {
@@ -71,7 +73,7 @@ export default function install(pi) {
     let changes = {};
     if (microsoft.has(outcome)) changes = { content: event.content };
     else if (outcome) {
-      // Messaging already returned a tool error as data. Keep that shape too.
+      // Messaging and protected Microsoft already returned a tool error as data. Keep that shape too.
       const { structuredContent: _, ...original } = event.structuredContent;
       changes = { structuredContent: original };
     }

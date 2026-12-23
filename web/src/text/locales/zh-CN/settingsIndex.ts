@@ -204,6 +204,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "Microsoft 365",
         desc: "Outlook、日历、通讯录、OneDrive和SharePoint。",
       },
+      "protected-microsoft": {
+        label: "受保护的Microsoft连接",
+        desc: "决定智能体可以在你的Microsoft账号中做什么。",
+      },
       apple: {
         label: "Apple（iCloud）",
         desc: "使用App专用密码访问iCloud邮件、日历和通讯录。",
@@ -341,6 +345,10 @@ export default settingsIndexLocale("zh-CN", {
       "conversation-handoff": {
         label: "对话交接",
         desc: "你的智能体可以在同一工作区的新对话中准备下一阶段的工作。",
+      },
+      "microsoft-protected": {
+        label: "受保护的Microsoft连接",
+        desc: "登录时不让智能体看到登录信息，并限制它能做什么。",
       },
       "microsoft-folder-pin": {
         label: "服务器上的Microsoft文件夹",

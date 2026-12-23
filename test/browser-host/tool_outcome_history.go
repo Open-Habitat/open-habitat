@@ -26,6 +26,8 @@ func seedToolOutcomeHistory(path, cwd string) error {
 		{"mcp__ms_calendar__get_schedule", tooloutcome.MicrosoftQueue},
 		{"mcp__signal__send_message", tooloutcome.SignalDelivery},
 		{"mcp__whatsapp__send_message", tooloutcome.WhatsAppDelivery},
+		{"mcp__ms_protected__find_sites", tooloutcome.MicrosoftNotAllowed},
+		{"mcp__ms_protected__list_library", tooloutcome.MicrosoftSignInRequired},
 		{"mcp__other__send_message", ""},
 	} {
 		id := tool.name

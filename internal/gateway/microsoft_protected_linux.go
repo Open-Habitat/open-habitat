@@ -23,9 +23,9 @@ import (
 const (
 	microsoftPrefix       = "/api/v1/account/microsoft/"
 	microsoftCallbackPath = "/auth/microsoft/callback"
-	// microsoftReturn is Settings › Data for agents. The callback always
-	// ends there; what happened is in the next status, never in a URL.
-	microsoftReturn       = "/settings/agent-data"
+	// microsoftReturn is the connections in Settings › Data for agents. The
+	// callback always ends there; what happened is in the next status, never in a URL.
+	microsoftReturn       = "/settings/agent-data#protected-microsoft"
 	microsoftFlowTTL      = 10 * time.Minute
 	maxMicrosoftFlows     = 256
 	microsoftCallTimeout  = 80 * time.Second

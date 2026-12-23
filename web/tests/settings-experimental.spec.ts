@@ -11,6 +11,7 @@ const features = [
   "multiplayer",
   "conversation-handoff",
   "microsoft-folder-pin",
+  "microsoft-protected",
   "reply-display-hint",
   "line-review",
   "subscription-usage",

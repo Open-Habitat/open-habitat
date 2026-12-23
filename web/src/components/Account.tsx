@@ -90,6 +90,7 @@ import { GeneralFeedback } from "./GeneralFeedback";
 import { usePhone } from "./GitStatus";
 import { Icon } from "./Icon";
 import { MessagingSettings } from "./MessagingSettings";
+import { MicrosoftProtected } from "./MicrosoftProtected";
 import { Menu } from "./Overlays";
 import { Button } from "./Primitives";
 import {
@@ -596,6 +597,9 @@ export function AccountSettings({
   const usageDisabled =
     preferences.loaded && !usagePreferenceReadFailed && !usageShown;
   const rulesEnabled = useExperimentalFeature("site-rules");
+  const microsoftProtectedEnabled = useExperimentalFeature(
+    "microsoft-protected",
+  );
   const allSettingsSections = shownSettingsSections(language);
   const settingsSections = allSettingsSections.filter(
     ({ id }) =>
@@ -1236,6 +1240,9 @@ export function AccountSettings({
         {section === "tiedot" && (
           <>
             <IntegrationsSettings csrf={csrf} except={codeHosts} webSearch />
+            {csrf && microsoftProtectedEnabled && (
+              <MicrosoftProtected key={`microsoft-${csrf}`} csrf={csrf} />
+            )}
             {csrf && <SlackSettings key={`slack-${csrf}`} csrf={csrf} />}
             {csrf && <MessagingSettings key={csrf} csrf={csrf} />}
           </>

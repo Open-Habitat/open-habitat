@@ -364,7 +364,7 @@ func (b *browser) connect(e *entra) string {
 	}
 	at, _ := url.Parse(reply.Location)
 	back := url.Values{"code": {e.approve(at.Query())}, "state": {at.Query().Get("state")}, "session_state": {"x"}}
-	if resp, body := b.do("GET", "/auth/microsoft/callback?"+back.Encode(), ""); resp.StatusCode != 303 || resp.Header.Get("Location") != "/settings/agent-data" {
+	if resp, body := b.do("GET", "/auth/microsoft/callback?"+back.Encode(), ""); resp.StatusCode != 303 || resp.Header.Get("Location") != "/settings/agent-data#protected-microsoft" {
 		b.t.Fatalf("callback %d %s", resp.StatusCode, body)
 	}
 	return b.view().SignIn

@@ -84,6 +84,7 @@ export const mutationClasses = {
   "antigravity.login": "confirmed",
   "integrations.account": "confirmed",
   "integrations.messaging": "confirmed",
+  "integrations.microsoft_protected": "confirmed",
   "integrations.slack": "confirmed",
   "integrations.login": "confirmed",
   "integrations.github_disconnect": "confirmed",

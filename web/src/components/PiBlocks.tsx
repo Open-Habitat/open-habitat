@@ -1,12 +1,18 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { Link, useInRouterContext } from "react-router";
 import { type BashFailure, failureLabel } from "../app/bashFailure";
 import type { ToolTiming } from "../app/conversationEvents";
 import { useOwnMachine } from "../app/ownMachineUse";
 import { useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { piBlocksText } from "../text/piBlocks";
-import { type ToolOutcome, toolOutcomeText } from "../text/toolOutcome";
+import {
+  type ToolOutcome,
+  toolOutcomeActionText,
+  toolOutcomeText,
+} from "../text/toolOutcome";
 import { ToolRow } from "./Conversation";
+import { SharedViewer } from "./Multiplayer";
 import { ServiceFailureRow } from "./ServiceFailureRow";
 
 export function toolDuration(seconds: number): string {
@@ -40,6 +46,34 @@ function ToolElapsed({ startedAt, finishedAt }: ToolTiming) {
         {toolDuration(seconds)}
       </time>
     </>
+  );
+}
+
+function outcomeStatus(outcome: ToolOutcome) {
+  if (outcome === "microsoft_not_allowed") return "blocked";
+  if (outcome === "microsoft_sign_in_required") return "waiting";
+  return outcome.endsWith("_unknown") ? "uncertain" : "info";
+}
+
+/** The settings are the owner's, so only the owner's own view leads there. */
+function OutcomeAction({ outcome }: { outcome: ToolOutcome }) {
+  const actions = useText(toolOutcomeActionText);
+  const shared = useContext(SharedViewer);
+  const routed = useInRouterContext();
+  if (
+    shared ||
+    !routed ||
+    (outcome !== "microsoft_not_allowed" &&
+      outcome !== "microsoft_sign_in_required")
+  )
+    return null;
+  return (
+    <Link
+      to="/settings/agent-data#protected-microsoft"
+      data-testid="tool-outcome-settings"
+    >
+      {actions[outcome]}
+    </Link>
   );
 }
 
@@ -158,8 +192,9 @@ export function PiToolUse({
         Object.hasOwn(outcomes, outcome) ? (
           <ServiceFailureRow
             key={outcome}
-            status={outcome.endsWith("_unknown") ? "uncertain" : "info"}
+            status={outcomeStatus(outcome)}
             message={outcomes[outcome]}
+            action={<OutcomeAction outcome={outcome} />}
           />
         ) : null,
       )}

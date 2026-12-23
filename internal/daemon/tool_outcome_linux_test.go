@@ -23,9 +23,9 @@ for await (const line of createInterface({input: process.stdin})) {
   if (id === undefined) continue;
   let result = {};
   if (method === 'initialize') result = {protocolVersion: '2025-06-18', capabilities: {tools: {}}, serverInfo: {name: 'fixture', version: '1'}};
-  if (method === 'tools/list') result = {tools: ['list-mail-messages', 'send_message'].map(name => ({name, inputSchema: {type: 'object'}}))};
+  if (method === 'tools/list') result = {tools: ['list-mail-messages', 'send_message', 'find_sites'].map(name => ({name, inputSchema: {type: 'object'}}))};
   if (method === 'tools/call') {
-    const outcome = params.name === 'send_message' ? 'signal_delivery_unknown' : 'microsoft_read_failed';
+    const outcome = {send_message: 'signal_delivery_unknown', find_sites: 'microsoft_not_allowed'}[params.name] ?? 'microsoft_read_failed';
     const content = [{type: 'text', text: 'synthetic original error'}];
     result = {isError: true, content, structuredContent: {'open-habitat/tool-outcome': outcome}};
   }
@@ -41,7 +41,9 @@ for await (const line of createInterface({input: process.stdin})) {
 	config := map[string]any{"mcpServers": map[string]any{
 		"ms-mail": map[string]any{"command": fixture, "args": []string{"mcp-relay", "microsoft", "--account", "synthetic", "--area", "mail"}},
 		"signal":  map[string]any{"command": fixture, "exposure": "direct", "args": []string{"mcp-relay", "messaging", "--app", "signal"}},
-		"other":   map[string]any{"command": nativeNodePath(t), "exposure": "direct", "args": []string{server}},
+		// The person's setting refused it, as the entry this daemon writes answers.
+		"ms-protected": map[string]any{"command": fixture, "exposure": "direct", "args": []string{"mcp-relay", "microsoft-protected"}},
+		"other":        map[string]any{"command": nativeNodePath(t), "exposure": "direct", "args": []string{server}},
 	}}
 	if err := os.WriteFile(filepath.Join(home, ".pi", "agent", "mcp.json"), []byte(toolOrderJSON(config)), 0600); err != nil {
 		t.Fatal(err)
@@ -63,11 +65,15 @@ text(result.isError ? 'send returned its error result' : 'unexpected send result
 `})},
 		{"send", "mcp__signal__send_message", "{}"},
 		{"other", "mcp__other__send_message", "{}"},
+		{"refused", "mcp__ms_protected__find_sites", "{}"},
+		{"spoofed", "mcp__other__find_sites", "{}"},
 	})
 	want := map[string][]string{
-		"script": {tooloutcome.MicrosoftRead, tooloutcome.SignalDelivery},
-		"send":   {tooloutcome.SignalDelivery},
-		"other":  nil,
+		"script":  {tooloutcome.MicrosoftRead, tooloutcome.SignalDelivery},
+		"send":    {tooloutcome.SignalDelivery},
+		"other":   nil,
+		"refused": {tooloutcome.MicrosoftNotAllowed},
+		"spoofed": nil,
 	}
 	for id, outcomes := range want {
 		if result := results[id]; !slices.Equal(result.outcomes, outcomes) {

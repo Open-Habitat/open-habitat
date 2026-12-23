@@ -215,7 +215,7 @@ func TestMicrosoftSignInReturnsOnceToTheSessionThatBeganIt(t *testing.T) {
 	}
 	back := func(cookie *http.Cookie, query string) *httptest.ResponseRecorder {
 		w := request(d.h, "GET", microsoftCallbackPath+"?"+query, cookie)
-		if w.Code == 303 && (w.Header().Get("Location") != "/settings/agent-data" || w.Header().Get("Referrer-Policy") != "no-referrer" || w.Header().Get("Cache-Control") != "no-store") {
+		if w.Code == 303 && (w.Header().Get("Location") != "/settings/agent-data#protected-microsoft" || w.Header().Get("Referrer-Policy") != "no-referrer" || w.Header().Get("Cache-Control") != "no-store") {
 			t.Fatalf("callback left something behind: %v", w.Header())
 		}
 		return w

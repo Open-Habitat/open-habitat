@@ -3503,6 +3503,75 @@ when the person's last session ends. Crash reports under `/var/crash`
 (written by the host's crash handler, not the product) are not removed;
 delete files there owned by a removed UID if the host collects them.
 
+### Protected Microsoft connections (experimental, off by default)
+
+A person can connect Microsoft 365 so that their agents never hold the
+sign-in: it stays with the person's secrets companion, and the person chooses
+in Settings what the agents may do. In this release that is finding
+SharePoint sites and listing the files and folders at the top of a library.
+It is separate from the Microsoft accounts and levels above, which keep
+working as they are; nothing is moved between the two.
+
+It takes two switches. Root approves an organisation, and each person turns on
+*Protected Microsoft connection* in Settings › Experimental features.
+
+**1. Register the application** in the organisation's own Entra admin center.
+Do not reuse an application of the account levels: this one has a certificate
+and its own redirect.
+
+1. App registrations › New registration. *Supported account types*: this
+   organization only. Redirect URI: platform **Web**, exactly
+   `https://<your Habitat address>/auth/microsoft/callback`.
+2. Leave *Allow public client flows* at **No**.
+3. API permissions › Microsoft Graph › **Delegated**: `User.Read`,
+   `Sites.Read.All`, `Files.Read.All`. Nothing else. Then *Grant admin consent*.
+4. Make a certificate on the server, as root, where nobody else can read it:
+
+   ```sh
+   umask 077; d=$(mktemp -d /root/microsoft-app.XXXXXX); cd "$d"
+   openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 365 \
+     -subj "/CN=open-habitat-microsoft" -keyout key.pem -out cert.pem
+   ```
+
+   Upload `cert.pem`, never `key.pem`, under Certificates & secrets ›
+   Certificates. Create no client secret.
+
+**2. Approve it on the server.** Continue in the same shell, with the two
+values from the application's Overview page in lowercase:
+
+```sh
+tenant="<Directory (tenant) ID>" client="<Application (client) ID>" label="Example Ltd"
+jq -n --arg t "$tenant" --arg c "$client" --arg l "$label" \
+  --rawfile cert cert.pem --rawfile key key.pem \
+  '{version: 1, apps: [{tenant_id: $t, label: $l, client_id: $c, certificate: $cert, private_key: $key}]}' > apps.json
+state=/var/lib/open-habitat-gateway
+install -o open-habitat-gateway -g open-habitat-gateway -m 0600 apps.json "$state/microsoft-apps.json.new"
+mv "$state/microsoft-apps.json.new" "$state/microsoft-apps.json"
+```
+
+The gateway reads the file at every use, so nothing is restarted. For another
+organisation add an entry to `apps`, at most one per tenant. The gateway
+refuses the whole file, and people see that no organisation is approved, when
+it has another owner or a wider mode, an unknown field, an uppercase or
+repeated ID, or a label that is empty or over 64 characters. When it can be
+read but an organisation's certificate has expired, is not RSA of 2048 bits or
+more, or does not match its key, that organisation's sign-ins and renewals
+fail and the gateway log says `invalid_certificate`. Remove the working
+directory once people can sign in.
+
+**Changing things later.** To renew a certificate, upload the new one to Entra
+beside the old, replace the file, and delete the old one from Entra a day
+later. To withdraw an organisation, remove its entry: the next call from any
+agent is refused, and people are asked to disconnect. To remove a person's
+access at Microsoft as well, revoke their sessions in Entra; disconnecting in
+Habitat deletes the sign-in from the server but does not tell Microsoft.
+
+A person's sign-in is in `/var/lib/oh-secrets/<name>/microsoft`, readable only
+by their companion. Leave it, and `microsoft-apps.json`, out of ordinary
+backups: restoring an old copy brings back a sign-in that has since been
+renewed, and the person signs in again anyway. A stopped gateway also stops
+these connections for agents.
+
 ### Signal linked devices (experimental, off by default)
 
 People can link their own Signal account to their secrets companion as a

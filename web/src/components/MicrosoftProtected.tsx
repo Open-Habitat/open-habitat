@@ -1,0 +1,817 @@
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  Dialog as AriaDialog,
+  Heading,
+  Modal,
+  ModalOverlay,
+} from "react-aria-components";
+import {
+  type MicrosoftConnection,
+  MicrosoftError,
+  type MicrosoftProblem,
+  type MicrosoftSwitch,
+  type MicrosoftView,
+  microsoftProblem,
+  microsoftProtected,
+  microsoftSignInLocation,
+} from "../app/microsoftProtected";
+import { useText } from "../i18n";
+import { microsoftProtectedText } from "../text/microsoftProtected";
+import { ControlButton } from "./ControlElements";
+import { Icon, type IconName } from "./Icon";
+import { ProviderMark } from "./Integrations";
+import { Checkbox, RadioGroup } from "./Primitives";
+import { ServiceFailureRow } from "./ServiceFailureRow";
+import { Surface } from "./Surface";
+import "./Integrations.css";
+import "./MicrosoftProtected.css";
+
+type Text = ReturnType<typeof useText<typeof microsoftProtectedText.fi>>;
+type Service = keyof Text["service"];
+type Bundle = keyof Text["bundle"];
+
+/** What the companion enforces today, by bundle (Nipuittain) and service. A
+ * bundle or service without a switch here is not on the page at all. */
+const switches: readonly {
+  id: MicrosoftSwitch;
+  bundle: Bundle;
+  service: Service;
+}[] = [{ id: "files_read", bundle: "read", service: "files" }];
+const bundles: readonly { id: Bundle; icon: IconName }[] = [
+  { id: "read", icon: "eye" },
+];
+const services: readonly { id: Service; icon: IconName }[] = [
+  { id: "files", icon: "folder" },
+];
+
+type Mark = keyof Text["serviceState"];
+const marks: Record<Mark, IconName> = {
+  allowed: "check",
+  blocked: "slash",
+  notGranted: "lock",
+  problem: "warning",
+};
+
+/** Settings › Data for agents: the protected connections (Merkit), the
+ * choice of what the agent may do (Nipuittain), and every state in between
+ * with the one thing to do about it. Only the host's confirmed state shows. */
+export function MicrosoftProtected({
+  csrf,
+  leave = (location) => window.location.assign(location),
+}: {
+  csrf: string;
+  /** Takes this browser to Microsoft's sign-in page. */
+  leave?: (location: string) => void;
+}) {
+  const t = useText(microsoftProtectedText);
+  const [view, setView] = useState<MicrosoftView>();
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ message: string; on?: string }>();
+  const [open, setOpen] = useState<
+    | { dialog: "connect" }
+    | { dialog: "agent" | "disconnect"; connection: string }
+  >();
+  const scope = useRef<AbortController | null>(null);
+  const work = useRef(false);
+
+  const read = useCallback(async () => {
+    const signal = scope.current?.signal;
+    if (!signal) return undefined;
+    try {
+      const next = await microsoftProtected({ op: "status" }, csrf, signal);
+      if (signal.aborted) return undefined;
+      setView(next);
+      setFailed(false);
+      return next;
+    } catch {
+      if (!signal.aborted) setFailed(true);
+      return undefined;
+    }
+  }, [csrf]);
+  useEffect(() => {
+    const controller = new AbortController();
+    scope.current = controller;
+    void read();
+    return () => controller.abort();
+  }, [read]);
+
+  /** One change at a time; `act` returns the words for what went wrong. */
+  async function run(
+    on: string | undefined,
+    act: (signal: AbortSignal) => Promise<string | undefined>,
+  ) {
+    const signal = scope.current?.signal;
+    if (!signal || signal.aborted || work.current) return;
+    work.current = true;
+    setBusy(true);
+    setNote(undefined);
+    const message = await act(signal);
+    if (signal.aborted) return;
+    work.current = false;
+    setBusy(false);
+    if (message) setNote({ message, on });
+  }
+
+  const signIn = (tenant: string, on?: string) =>
+    run(on, async (signal) => {
+      try {
+        const location = await microsoftSignInLocation(tenant, csrf, signal);
+        if (!signal.aborted) leave(location);
+        return undefined;
+      } catch {
+        return t.connectFailed;
+      }
+    });
+  const allow = (c: MicrosoftConnection, allowed: MicrosoftSwitch[]) =>
+    run(c.id, async (signal) => {
+      try {
+        const body = { connection: c.id, generation: c.generation ?? "" };
+        setView(
+          await microsoftProtected(
+            { op: "allow", body: { ...body, allowed } },
+            csrf,
+            signal,
+          ),
+        );
+        return undefined;
+      } catch (e) {
+        // Whatever happened, only a fresh read says what is in force now.
+        await read();
+        return e instanceof MicrosoftError && e.status === 409
+          ? t.changedElsewhere
+          : t.changeFailed;
+      }
+    });
+  const disconnect = (c: MicrosoftConnection) =>
+    run(c.id, async (signal) => {
+      const body = { connection: c.id };
+      try {
+        setView(
+          await microsoftProtected({ op: "disconnect", body }, csrf, signal),
+        );
+      } catch {
+        const now = await read();
+        if (!now || now.connections.some((x) => x.id === c.id))
+          return t.disconnectFailed;
+      }
+      setOpen(undefined);
+      return undefined;
+    });
+  const show = (next: typeof open) => {
+    setNote(undefined);
+    setOpen(next);
+  };
+
+  const outcome = view?.sign_in;
+  const failure = outcome && outcome !== "connected" ? outcome : undefined;
+  // "Another" organisation means one that is not here yet. Trying a failed
+  // sign-in again may be about one that is.
+  const missing = (view?.organisations ?? []).filter(
+    (o) => !view?.connections.some((c) => c.tenant_id === o.tenant_id),
+  );
+  const shown =
+    open && open.dialog !== "connect"
+      ? view?.connections.find((c) => c.id === open.connection)
+      : undefined;
+  const connectButton = (label: string, testId: string) => (
+    <ControlButton
+      size="row"
+      variant="secondary"
+      data-testid={testId}
+      onPress={() => show({ dialog: "connect" })}
+    >
+      {label}
+    </ControlButton>
+  );
+  return (
+    <section
+      className="ig mp"
+      data-testid="microsoft-protected"
+      data-settings-row="protected-microsoft"
+      tabIndex={-1}
+      aria-label={t.title}
+      aria-busy={(!view && !failed) || busy || undefined}
+    >
+      <h2>{t.title}</h2>
+      <p className="ig-intro">{t.intro}</p>
+      {!view && !failed ? (
+        <p className="ig-meta" role="status">
+          {t.loading}
+        </p>
+      ) : null}
+      {failed ? (
+        <ServiceFailureRow
+          status="info"
+          announce="status"
+          data-testid="microsoft-protected-unread"
+          message={t.statusFailed}
+          action={
+            <ControlButton
+              size="row"
+              data-testid="microsoft-protected-retry"
+              onPress={() =>
+                void run(undefined, async () => void (await read()))
+              }
+            >
+              {t.retry}
+            </ControlButton>
+          }
+        />
+      ) : null}
+      {view && failure ? (
+        <ServiceFailureRow
+          status="waiting"
+          announce="status"
+          data-testid="microsoft-protected-sign-in"
+          data-outcome={failure}
+          message={t.signIn[failure]}
+          action={
+            view.available
+              ? connectButton(t.retry, "microsoft-protected-sign-in-retry")
+              : undefined
+          }
+        />
+      ) : null}
+      {view?.connections.map((c) => (
+        <ConnectionCard
+          key={c.id}
+          view={view}
+          connection={c}
+          busy={busy}
+          note={!open && note?.on === c.id ? note.message : undefined}
+          justConnected={outcome === "connected"}
+          onAgent={() => show({ dialog: "agent", connection: c.id })}
+          onDisconnect={() => show({ dialog: "disconnect", connection: c.id })}
+          onSignIn={() => void signIn(c.tenant_id ?? "", c.id)}
+          onRefresh={() => void run(c.id, async () => void (await read()))}
+        />
+      ))}
+      {view && !view.available && !view.connections.length ? (
+        <ServiceFailureRow
+          status="info"
+          data-testid="microsoft-protected-no-application"
+          message={t.noApplication}
+          action={
+            <ControlButton
+              size="row"
+              isPending={busy}
+              data-testid="microsoft-protected-check"
+              onPress={() =>
+                void run(undefined, async () => void (await read()))
+              }
+            >
+              {t.refresh}
+            </ControlButton>
+          }
+        />
+      ) : null}
+      {missing.length && !failure ? (
+        <div className="mp-connect">
+          {connectButton(
+            view?.connections.length ? t.connectAnother : t.connect,
+            "microsoft-protected-connect",
+          )}
+        </div>
+      ) : null}
+      {open?.dialog === "connect" && view ? (
+        <ConnectDialog
+          organisations={failure ? view.organisations : missing}
+          busy={busy}
+          error={note?.message}
+          onContinue={(tenant) => void signIn(tenant)}
+          onClose={() => show(undefined)}
+        />
+      ) : null}
+      {open?.dialog === "agent" && shown ? (
+        <AgentWindow
+          connection={shown}
+          busy={busy}
+          error={note?.message}
+          onChange={(allowed) => void allow(shown, allowed)}
+          onClose={() => show(undefined)}
+        />
+      ) : null}
+      {open?.dialog === "disconnect" && shown ? (
+        <DisconnectDialog
+          address={shown.address ?? t.unknownAccount}
+          busy={busy}
+          error={note?.message}
+          onConfirm={() => void disconnect(shown)}
+          onClose={() => show(undefined)}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+const choices = (c: MicrosoftConnection) =>
+  switches.filter((s) => c.granted.includes(s.id));
+
+function ConnectionCard({
+  view,
+  connection: c,
+  busy,
+  note,
+  justConnected,
+  onAgent,
+  onDisconnect,
+  onSignIn,
+  onRefresh,
+}: {
+  view: MicrosoftView;
+  connection: MicrosoftConnection;
+  busy: boolean;
+  note?: string;
+  justConnected: boolean;
+  onAgent: () => void;
+  onDisconnect: () => void;
+  onSignIn: () => void;
+  onRefresh: () => void;
+}) {
+  const t = useText(microsoftProtectedText);
+  const [detail, setDetail] = useState<Service>();
+  const problem = microsoftProblem(view, c);
+  const organisation = view.organisations.find(
+    (o) => o.tenant_id === c.tenant_id,
+  )?.label;
+  const granted = choices(c);
+  const on = granted.filter((s) => c.allowed.includes(s.id)).length;
+  const markOf = (service: Service): Mark => {
+    if (problem) return "problem";
+    const own = switches.filter((s) => s.service === service);
+    if (!own.some((s) => c.granted.includes(s.id))) return "notGranted";
+    return own.some((s) => c.allowed.includes(s.id)) ? "allowed" : "blocked";
+  };
+  const actions: Record<MicrosoftProblem, ReactNode> = {
+    sign_in: <SignIn label={t.signInAgain} busy={busy} onPress={onSignIn} />,
+    application: (
+      <SignIn label={t.signInAgain} busy={busy} onPress={onSignIn} />
+    ),
+    unsaved: (
+      <ControlButton
+        size="row"
+        variant="primary"
+        data-testid="microsoft-protected-choose-again"
+        onPress={onAgent}
+      >
+        {t.choose}
+      </ControlButton>
+    ),
+    withdrawn: <Disconnect label={t.disconnect} onPress={onDisconnect} />,
+    unreadable: <Disconnect label={t.disconnect} onPress={onDisconnect} />,
+  };
+  // A problem whose only answer is to disconnect has the button beside it.
+  const headDisconnect = problem !== "withdrawn" && problem !== "unreadable";
+  return (
+    <Surface
+      as="article"
+      pad="none"
+      className="ig-card mp-card"
+      data-testid="microsoft-protected-card"
+      data-state={problem ?? "ready"}
+      aria-label={c.address ?? t.unknownAccount}
+    >
+      <div className="ig-acc">
+        <ProviderMark provider="microsoft" />
+        <div>
+          <span className="ig-rn">Microsoft 365</span>
+          <span className="ig-meta">{c.address ?? t.unknownAccount}</span>
+          {organisation ? (
+            <span className="ig-meta ig-cardorg">{organisation}</span>
+          ) : null}
+        </div>
+        <ControlButton
+          size="row"
+          variant="quiet"
+          presentation="icon"
+          aria-label={t.refresh}
+          isPending={busy}
+          data-testid="microsoft-protected-refresh"
+          onPress={onRefresh}
+        >
+          <Icon name="refresh" />
+        </ControlButton>
+        {headDisconnect ? (
+          <Disconnect label={t.disconnect} onPress={onDisconnect} />
+        ) : null}
+      </div>
+      {problem || note || (justConnected && !on) ? (
+        <div className="mp-note">
+          {problem ? (
+            <ServiceFailureRow
+              status="waiting"
+              data-testid="microsoft-protected-problem"
+              message={t.problem[problem]}
+              action={actions[problem]}
+            />
+          ) : justConnected && !on && granted.length ? (
+            <ServiceFailureRow
+              status="waiting"
+              announce="status"
+              data-testid="microsoft-protected-connected"
+              message={t.connected}
+              action={
+                <ControlButton
+                  size="row"
+                  variant="primary"
+                  data-testid="microsoft-protected-choose"
+                  onPress={onAgent}
+                >
+                  {t.choose}
+                </ControlButton>
+              }
+            />
+          ) : null}
+          {note ? (
+            <p role="alert" data-testid="microsoft-protected-note">
+              {note}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {problem === "unreadable" ? null : (
+        <>
+          <fieldset className="mp-chips" aria-label={t.services}>
+            {services.map((s) => {
+              const mark = markOf(s.id);
+              return (
+                <ControlButton
+                  key={s.id}
+                  size="row"
+                  presentation="pill"
+                  className="mp-chip"
+                  data-mark={mark}
+                  data-testid={`microsoft-protected-service-${s.id}`}
+                  aria-expanded={detail === s.id}
+                  onPress={() => setDetail(detail === s.id ? undefined : s.id)}
+                >
+                  <Icon name={s.icon} />
+                  {t.service[s.id]}
+                  <Icon
+                    name={marks[mark]}
+                    className="mp-mark"
+                    aria-label={t.serviceState[mark]}
+                  />
+                </ControlButton>
+              );
+            })}
+            <span className="mp-sep" aria-hidden="true" />
+            <ControlButton
+              size="row"
+              presentation="pill"
+              className="mp-chip"
+              data-testid="microsoft-protected-agent"
+              aria-label={t.agentCount(on, granted.length)}
+              onPress={onAgent}
+            >
+              <Icon name="agent" />
+              {t.agent}
+              <span className="mp-count">
+                {on}/{granted.length}
+              </span>
+            </ControlButton>
+          </fieldset>
+          {detail ? (
+            <Surface
+              level="sunken"
+              pad="row"
+              className="mp-detail"
+              data-testid="microsoft-protected-detail"
+            >
+              <strong>
+                {t.service[detail]}{" "}
+                <span className="mp-state" data-mark={markOf(detail)}>
+                  <Icon name={marks[markOf(detail)]} aria-hidden="true" />
+                  {t.serviceState[markOf(detail)]}
+                </span>
+              </strong>
+              <p className="ig-meta">{t.serviceDetail[detail]}</p>
+            </Surface>
+          ) : null}
+        </>
+      )}
+    </Surface>
+  );
+}
+
+const SignIn = (p: { label: string; busy: boolean; onPress: () => void }) => (
+  <ControlButton
+    size="row"
+    variant="primary"
+    isPending={p.busy}
+    data-testid="microsoft-protected-sign-in-again"
+    onPress={p.onPress}
+  >
+    {p.label}
+  </ControlButton>
+);
+const Disconnect = (p: { label: string; onPress: () => void }) => (
+  <ControlButton
+    size="row"
+    variant="quiet"
+    data-testid="microsoft-protected-disconnect"
+    onPress={p.onPress}
+  >
+    {p.label}
+  </ControlButton>
+);
+
+function Frame({
+  testId,
+  title,
+  alert,
+  locked,
+  onClose,
+  children,
+}: {
+  testId: string;
+  title: string;
+  alert?: boolean;
+  /** Set while a change is on its way: its answer belongs in this window. */
+  locked?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const t = useText(microsoftProtectedText);
+  return (
+    <ModalOverlay
+      className="ah-overlay"
+      isOpen
+      isDismissable={!locked}
+      isKeyboardDismissDisabled={locked}
+      onOpenChange={(open) => !open && onClose()}
+    >
+      <Modal className="ah-modal ig-dlg">
+        <AriaDialog
+          className="ah-dialog mp-dialog"
+          data-testid={testId}
+          role={alert ? "alertdialog" : "dialog"}
+        >
+          <div className="ig-dh">
+            <ProviderMark provider="microsoft" small />
+            <Heading slot="title">{title}</Heading>
+            <ControlButton
+              size="row"
+              variant="quiet"
+              presentation="icon"
+              aria-label={t.close}
+              isDisabled={locked}
+              data-testid={`${testId}-close`}
+              onPress={onClose}
+            >
+              <Icon name="cross" />
+            </ControlButton>
+          </div>
+          <div className="ig-flow">{children}</div>
+        </AriaDialog>
+      </Modal>
+    </ModalOverlay>
+  );
+}
+
+function ConnectDialog({
+  organisations,
+  busy,
+  error,
+  onContinue,
+  onClose,
+}: {
+  organisations: MicrosoftView["organisations"];
+  busy: boolean;
+  error?: string;
+  onContinue: (tenant: string) => void;
+  onClose: () => void;
+}) {
+  const t = useText(microsoftProtectedText);
+  const [tenant, setTenant] = useState(organisations[0]?.tenant_id ?? "");
+  return (
+    <Frame
+      testId="microsoft-protected-connect-dialog"
+      title={t.connectTitle}
+      locked={busy}
+      onClose={onClose}
+    >
+      <p>{t.connectLead}</p>
+      {organisations.length > 1 ? (
+        <RadioGroup
+          label={t.organisation}
+          value={tenant}
+          disabled={busy}
+          options={organisations.map((o) => ({
+            value: o.tenant_id,
+            label: o.label,
+          }))}
+          onChange={setTenant}
+        />
+      ) : (
+        <p className="ig-rn">{organisations[0]?.label}</p>
+      )}
+      {error ? <p role="alert">{error}</p> : null}
+      <div className="ig-row">
+        <ControlButton size="page" isDisabled={busy} onPress={onClose}>
+          {t.cancel}
+        </ControlButton>
+        <ControlButton
+          size="page"
+          variant="primary"
+          isPending={busy}
+          isDisabled={!tenant}
+          data-testid="microsoft-protected-continue"
+          onPress={() => onContinue(tenant)}
+        >
+          {t.continue}
+        </ControlButton>
+      </div>
+    </Frame>
+  );
+}
+
+function AgentWindow({
+  connection: c,
+  busy,
+  error,
+  onChange,
+  onClose,
+}: {
+  connection: MicrosoftConnection;
+  busy: boolean;
+  error?: string;
+  onChange: (allowed: MicrosoftSwitch[]) => void;
+  onClose: () => void;
+}) {
+  const t = useText(microsoftProtectedText);
+  const set = (ids: MicrosoftSwitch[], on: boolean) =>
+    onChange(
+      switches
+        .map((s) => s.id)
+        .filter((id) => (ids.includes(id) ? on : c.allowed.includes(id))),
+    );
+  return (
+    <Frame
+      testId="microsoft-protected-window"
+      title={t.windowTitle}
+      locked={busy}
+      onClose={onClose}
+    >
+      <p className="ig-meta">
+        <strong className="mp-account">{c.address ?? t.unknownAccount}</strong>
+        {t.windowLead}
+      </p>
+      {bundles.map((b) => {
+        const own = switches.filter((s) => s.bundle === b.id);
+        const granted = own.filter((s) => c.granted.includes(s.id));
+        const on = granted.filter((s) => c.allowed.includes(s.id));
+        const all = granted.length > 0 && on.length === granted.length;
+        return (
+          <div
+            className="mp-bundle"
+            key={b.id}
+            data-testid={`microsoft-protected-bundle-${b.id}`}
+          >
+            <div className="mp-bhead">
+              <span className="ig-ic sm">
+                <Icon name={b.icon} />
+              </span>
+              <div>
+                <span className="ig-rn">{t.bundle[b.id].name}</span>
+                <span className="ig-meta">{t.bundle[b.id].detail}</span>
+              </div>
+              {granted.length ? (
+                <Checkbox
+                  data-testid={`microsoft-protected-allow-${b.id}`}
+                  label={
+                    all
+                      ? t.allowed
+                      : on.length
+                        ? t.partial(on.length, granted.length)
+                        : t.blocked
+                  }
+                  checked={all}
+                  onChange={(next) =>
+                    !busy &&
+                    set(
+                      granted.map((s) => s.id),
+                      next,
+                    )
+                  }
+                />
+              ) : (
+                <span className="mp-state" data-mark="notGranted">
+                  <Icon name="lock" aria-hidden="true" />
+                  {t.notGranted}
+                </span>
+              )}
+            </div>
+            <fieldset
+              className="mp-chips"
+              aria-label={t.bundleServices(t.bundle[b.id].name)}
+            >
+              {own.map((s) => {
+                const can = c.granted.includes(s.id);
+                const yes = can && c.allowed.includes(s.id);
+                const mark: Mark = !can
+                  ? "notGranted"
+                  : yes
+                    ? "allowed"
+                    : "blocked";
+                return (
+                  <ControlButton
+                    key={s.id}
+                    size="row"
+                    presentation="pill"
+                    className="mp-chip"
+                    data-mark={mark}
+                    data-testid={`microsoft-protected-switch-${s.id}`}
+                    aria-pressed={yes}
+                    isDisabled={!can}
+                    onPress={() => !busy && set([s.id], !yes)}
+                  >
+                    <Icon
+                      name={marks[mark]}
+                      className="mp-mark"
+                      aria-hidden="true"
+                    />
+                    {t.service[s.service]}
+                  </ControlButton>
+                );
+              })}
+            </fieldset>
+            {granted.length < own.length ? (
+              <p className="ig-meta">{t.notGrantedReason}</p>
+            ) : null}
+          </div>
+        );
+      })}
+      {error ? (
+        <p role="alert" data-testid="microsoft-protected-window-error">
+          {error}
+        </p>
+      ) : null}
+      <div className="ig-row">
+        <ControlButton
+          size="page"
+          variant="primary"
+          isPending={busy}
+          data-testid="microsoft-protected-done"
+          onPress={onClose}
+        >
+          {t.done}
+        </ControlButton>
+      </div>
+    </Frame>
+  );
+}
+
+function DisconnectDialog({
+  address,
+  busy,
+  error,
+  onConfirm,
+  onClose,
+}: {
+  address: string;
+  busy: boolean;
+  error?: string;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const t = useText(microsoftProtectedText);
+  return (
+    <Frame
+      testId="microsoft-protected-disconnect-dialog"
+      title={t.disconnectTitle(address)}
+      alert
+      locked={busy}
+      onClose={onClose}
+    >
+      <p>{t.disconnectLead}</p>
+      {error ? <p role="alert">{error}</p> : null}
+      <div className="ig-row">
+        <ControlButton
+          size="page"
+          autoFocus
+          isDisabled={busy}
+          onPress={onClose}
+        >
+          {t.cancel}
+        </ControlButton>
+        <ControlButton
+          size="page"
+          variant="danger"
+          isPending={busy}
+          data-testid="microsoft-protected-disconnect-confirm"
+          onPress={onConfirm}
+        >
+          {t.disconnect}
+        </ControlButton>
+      </div>
+    </Frame>
+  );
+}

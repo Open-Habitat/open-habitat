@@ -214,7 +214,11 @@ func (h *MicrosoftHost) views() []MicrosoftConnectionView {
 		v := MicrosoftConnectionView{ID: r.ID, Tenant: r.Tenant, Client: r.Client, Address: r.Address, State: MicrosoftReady,
 			Granted: grantedMicrosoftSwitches(r.Scopes), Allowed: slices.Clone(r.Allowed), Generation: r.Generation}
 		switch {
-		case !r.readable() || c.blocked || c.closed:
+		case !r.readable() || c.closed:
+			// Nothing but a disconnect is left to do with it, so it names
+			// no generation a change could be made from.
+			v = MicrosoftConnectionView{ID: r.ID, State: MicrosoftBlocked, Granted: []string{}, Allowed: []string{}}
+		case c.blocked:
 			v.State, v.Allowed = MicrosoftBlocked, []string{}
 		case r.SignInRequired:
 			v.State = MicrosoftSignInRequired

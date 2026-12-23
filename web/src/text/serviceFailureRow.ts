@@ -5,6 +5,7 @@ const fi = {
   waiting: "Odottaa sinua",
   uncertain: "Tulos epävarma",
   info: "Tiedoksi",
+  blocked: "Estetty",
 };
 
 export const serviceFailureRowText = catalog(fi, {
@@ -12,4 +13,5 @@ export const serviceFailureRowText = catalog(fi, {
   waiting: "Waiting for you",
   uncertain: "Outcome unknown",
   info: "For your information",
+  blocked: "Blocked",
 });

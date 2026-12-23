@@ -3,13 +3,17 @@
 package tooloutcome
 
 const (
-	Key              = "open-habitat/tool-outcome"
-	MicrosoftWrite   = "microsoft_write_unknown"
-	MicrosoftRead    = "microsoft_read_failed"
-	MicrosoftStart   = "microsoft_start_failed"
-	MicrosoftQueue   = "microsoft_queue_full"
-	SignalDelivery   = "signal_delivery_unknown"
-	WhatsAppDelivery = "whatsapp_delivery_unknown"
+	Key            = "open-habitat/tool-outcome"
+	MicrosoftWrite = "microsoft_write_unknown"
+	MicrosoftRead  = "microsoft_read_failed"
+	MicrosoftStart = "microsoft_start_failed"
+	MicrosoftQueue = "microsoft_queue_full"
+	// The person's own setting refused the call, or their protected Microsoft
+	// login needs renewing (ADR 0049). Nothing went to Microsoft.
+	MicrosoftNotAllowed     = "microsoft_not_allowed"
+	MicrosoftSignInRequired = "microsoft_sign_in_required"
+	SignalDelivery          = "signal_delivery_unknown"
+	WhatsAppDelivery        = "whatsapp_delivery_unknown"
 )
 
 // MCP attaches typed evidence alongside the original agent-facing content.

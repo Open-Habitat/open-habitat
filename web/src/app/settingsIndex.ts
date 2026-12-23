@@ -491,6 +491,13 @@ export const settingsSections = [
         desc: "Outlook, kalenteri, yhteystiedot, OneDrive ja SharePoint.",
       },
       {
+        id: "protected-microsoft",
+        label: "Suojattu Microsoft-yhteys",
+        kw: ["sharepoint", "m365", "oikeudet", "rajaus", "permissions"],
+        desc: "Päätä, mitä agentti saa tehdä Microsoft-tililläsi.",
+        requiresExperiment: "microsoft-protected",
+      },
+      {
         id: "apple",
         label: "Apple (iCloud)",
         kw: [
@@ -774,6 +781,12 @@ export const settingsSections = [
           "new conversation",
         ],
         desc: "Agentti voi ehdottaa seuraavaa työvaihetta uudessa keskustelussa samassa työtilassa.",
+      },
+      {
+        id: "microsoft-protected",
+        label: "Suojattu Microsoft-yhteys",
+        kw: ["sharepoint", "m365", "oikeudet", "permissions"],
+        desc: "Kirjaudu niin, ettei agentti näe kirjautumista, ja rajaa sen toiminnot.",
       },
       {
         id: "microsoft-folder-pin",

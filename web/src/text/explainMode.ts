@@ -2975,6 +2975,54 @@ const fi = {
       lead: "Estää agenttia lukemasta tätä työtilaa Habitatissa.",
       know: "Jos haluat mitätöidä tunnisteen, tee se erikseen Slackissa.",
     },
+    PM01: {
+      name: "Suojattu Microsoft-yhteys",
+      lead: "Microsoft-tili, jonka kirjautumista agentti ei näe. Se saa vain ne toiminnot, jotka olet sallinut.",
+      know: "Rajaus koskee kaikkia käyttäjätunnuksellasi toimivia ohjelmia: keskusteluja, työntekijöitä ja komentotulkkia.",
+    },
+    PM02: {
+      name: "Yhdistäminen",
+      lead: "Avaa ikkunan, josta jatkat Microsoftin kirjautumissivulle. Aluksi agentti ei saa tehdä mitään.",
+    },
+    PM03: {
+      name: "Kirjautuminen Microsoftiin",
+      lead: "Vie sinut Microsoftin omalle sivulle ja tuo sieltä takaisin tähän.",
+      know: "Saman tilin uusi kirjautuminen säilyttää valintasi.",
+    },
+    PM04: {
+      name: "Palvelun tila",
+      lead: "Oikomerkki: sallittu. Vinoviiva: estetty. Lukko: Microsoft ei myönnä. Kolmio: ei käytössä. Painallus näyttää, mitä agentti palvelussa saa.",
+    },
+    PM05: {
+      name: "Agentin käyttö",
+      lead: "Kertoo, montako toimintoa on sallittu. Painallus avaa valinnat.",
+    },
+    PM06: {
+      name: "Salli tai estä",
+      lead: "Muutos tulee voimaan heti. Kun estät toiminnon, myös kesken olevat kutsut keskeytyvät.",
+      know: "Microsoftin jo vastaanottamaa pyyntöä ei voi perua, ja keskusteluun jo haetut tiedot jäävät siihen.",
+    },
+    PM07: {
+      name: "Katkaise yhteys",
+      lead: "Avaa vahvistuksen yhteyden katkaisemiselle.",
+    },
+    PM08: {
+      name: "Vahvista katkaisu",
+      lead: "Poistaa kirjautumisen ja valinnat tältä palvelimelta. Tiedostoihisi se ei koske.",
+      know: "Sovellus voi yhä näkyä Microsoft-tilisi sovelluksissa. Voit poistaa sen sieltä.",
+    },
+    PM09: {
+      name: "Tarkista tila",
+      lead: "Lukee yhteyden tilan uudelleen.",
+    },
+    PM10: {
+      name: "Microsoft-yhteyden ikkuna",
+      lead: "Yhdistäminen, agentin valinnat tai yhteyden katkaisu. Sulkeminen ei peru jo tehtyjä valintoja.",
+    },
+    PM11: {
+      name: "Asetukset estetystä kutsusta",
+      lead: "Vie yhteyden asetuksiin, joissa voit muuttaa valintaa tai kirjautua uudelleen.",
+    },
     MG01: {
       name: "Viestisovellus",
       lead: "Signal tai WhatsApp linkitettynä laitteena: agentti voi lukea valitsemiasi keskusteluja ja lähettää niihin viestejä nimissäsi.",
@@ -6209,6 +6257,54 @@ export const explainModeText = catalog(
         name: "Disconnect",
         lead: "Stops your agent from reading this workspace through Habitat.",
         know: "To revoke the token itself, do that separately in Slack.",
+      },
+      PM01: {
+        name: "Protected Microsoft connection",
+        lead: "A Microsoft account whose sign-in the agent never sees. The agent gets only what you have allowed.",
+        know: "This applies to every program running under your user account: conversations, workers and the shell.",
+      },
+      PM02: {
+        name: "Connecting",
+        lead: "Opens a window that takes you on to Microsoft's sign-in page. At first the agent may not do anything.",
+      },
+      PM03: {
+        name: "Signing in to Microsoft",
+        lead: "Takes you to Microsoft's own page and brings you back here.",
+        know: "Signing in again with the same account keeps your choices.",
+      },
+      PM04: {
+        name: "Service status",
+        lead: "Check mark: allowed. Slash: blocked. Lock: not granted by Microsoft. Triangle: not in use. Press to see what the agent gets from the service.",
+      },
+      PM05: {
+        name: "Agent access",
+        lead: "Shows how many operations are allowed. Press to open the choices.",
+      },
+      PM06: {
+        name: "Allow or block",
+        lead: "The change takes effect immediately. Blocking also stops calls already under way.",
+        know: "A request Microsoft has already received can't be taken back, and what was already fetched into a conversation stays there.",
+      },
+      PM07: {
+        name: "Disconnect",
+        lead: "Opens the confirmation to disconnect.",
+      },
+      PM08: {
+        name: "Confirm disconnect",
+        lead: "Removes the sign-in and your choices from this server. Your files are not touched.",
+        know: "The app may still be listed among your Microsoft account's apps. You can remove it there.",
+      },
+      PM09: {
+        name: "Check status",
+        lead: "Reads the connection's status again.",
+      },
+      PM10: {
+        name: "Microsoft connection window",
+        lead: "Connecting, the agent's choices, or disconnecting. Closing it doesn't undo choices already made.",
+      },
+      PM11: {
+        name: "Settings for a blocked call",
+        lead: "Takes you to the connection's settings, where you can change the choice or sign in again.",
       },
       MG01: {
         name: "Messaging app",

@@ -39,8 +39,13 @@ func TestMicrosoftToolsAskOnlyWhatTheyList(t *testing.T) {
 		t.Fatalf("request %v", f.seen())
 	}
 	body = `{"error":"not_allowed","private":"provider text"}`
+	got := func(t *testing.T) string { return microsoftSay(t, good) }
 	for code, want := range map[int]string{403: "not_allowed", 404: "unknown_reference", 409: "sign_in_required", 503: "unavailable"} {
 		status = code
+		typed := code == 403 && strings.Contains(got(t), "microsoft_not_allowed") || code == 409 && strings.Contains(got(t), "microsoft_sign_in_required")
+		if typed != (code == 403 || code == 409) {
+			t.Errorf("%d: the conversation is told the wrong thing: %s", code, got(t))
+		}
 		if got := microsoftSay(t, good); !strings.Contains(got, want) || !strings.Contains(got, `"isError":true`) || strings.Contains(got, "provider text") {
 			t.Errorf("%d: %s", code, got)
 		}

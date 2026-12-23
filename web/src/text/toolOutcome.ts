@@ -1,6 +1,10 @@
 import { catalog } from "../i18n";
 
 const fi = {
+  microsoft_not_allowed:
+    "Asetuksesi eivät salli tätä agentille, joten kutsu ei lähtenyt Microsoftille.",
+  microsoft_sign_in_required:
+    "Microsoft-kirjautuminen on uusittava, joten kutsu ei lähtenyt Microsoftille.",
   microsoft_write_unknown:
     "Microsoft ei vahvistanut muutosta. Se on voinut toteutua. Tarkista tulos ennen uutta yritystä.",
   microsoft_read_failed: "Microsoftilta ei saatu haettua tietoja.",
@@ -16,6 +20,10 @@ const fi = {
 export type ToolOutcome = keyof typeof fi;
 
 export const toolOutcomeText = catalog(fi, {
+  microsoft_not_allowed:
+    "Your settings don't allow the agent to do this, so nothing was sent to Microsoft.",
+  microsoft_sign_in_required:
+    "You need to sign in to Microsoft again, so nothing was sent to Microsoft.",
   microsoft_write_unknown:
     "Microsoft did not confirm the change. It may have gone through. Check the result before trying again.",
   microsoft_read_failed: "The read from Microsoft returned no result.",
@@ -26,4 +34,15 @@ export const toolOutcomeText = catalog(fi, {
     "Signal did not confirm the send. Check the message before sending again.",
   whatsapp_delivery_unknown:
     "WhatsApp did not confirm the send. Check the message before sending again.",
+});
+
+const actions = {
+  microsoft_not_allowed: "Muuta valintaa",
+  microsoft_sign_in_required: "Kirjaudu uudelleen",
+};
+
+/** The one next step beside an outcome the person can settle in Settings. */
+export const toolOutcomeActionText = catalog(actions, {
+  microsoft_not_allowed: "Change the setting",
+  microsoft_sign_in_required: "Sign in again",
 });

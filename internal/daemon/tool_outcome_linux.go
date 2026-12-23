@@ -33,7 +33,7 @@ func projectedToolOutcomes(raw json.RawMessage, name string, failed bool) []stri
 			Outcomes []string `json:"open-habitat/tool-outcome"`
 		} `json:"details"`
 	}
-	if json.Unmarshal(raw, &result) != nil || len(result.Details.Outcomes) > 6 {
+	if json.Unmarshal(raw, &result) != nil || len(result.Details.Outcomes) > 8 {
 		return nil
 	}
 	var out []string
@@ -41,6 +41,10 @@ func projectedToolOutcomes(raw json.RawMessage, name string, failed bool) []stri
 		switch outcome {
 		case tooloutcome.MicrosoftWrite, tooloutcome.MicrosoftRead, tooloutcome.MicrosoftStart, tooloutcome.MicrosoftQueue:
 			if name != "codemode" && !strings.HasPrefix(name, "mcp__ms") {
+				continue
+			}
+		case tooloutcome.MicrosoftNotAllowed, tooloutcome.MicrosoftSignInRequired:
+			if name != "codemode" && !strings.HasPrefix(name, "mcp__ms_protected__") {
 				continue
 			}
 		case tooloutcome.SignalDelivery, tooloutcome.WhatsAppDelivery:

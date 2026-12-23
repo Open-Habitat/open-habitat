@@ -225,6 +225,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Microsoft 365",
         desc: "Outlook, calendar, contacts, OneDrive and SharePoint.",
       },
+      "protected-microsoft": {
+        label: "Protected Microsoft connection",
+        desc: "Decide what the agent may do in your Microsoft account.",
+      },
       apple: {
         label: "Apple (iCloud)",
         desc: "iCloud Mail, Calendar and Contacts with an app-specific password.",
@@ -364,6 +368,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "conversation-handoff": {
         label: "Conversation handoff",
         desc: "Your agent can prepare the next phase in a fresh conversation in the same workspace.",
+      },
+      "microsoft-protected": {
+        label: "Protected Microsoft connection",
+        desc: "Sign in without the agent seeing it, and limit what the agent may do.",
       },
       "microsoft-folder-pin": {
         label: "Microsoft folder on the server",

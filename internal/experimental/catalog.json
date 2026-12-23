@@ -4,6 +4,7 @@
     { "id": "workspace-header-c2a", "landed": true },
     { "id": "conversation-handoff", "landed": true },
     { "id": "microsoft-folder-pin", "landed": true },
+    { "id": "microsoft-protected", "landed": true },
     { "id": "reply-display-hint", "landed": true },
     { "id": "subscription-usage", "landed": true },
     { "id": "internal-sharing", "landed": true },
@@ -105,6 +106,14 @@
         "shows": "Vastaanottaja näkee vain jaetun version. Voit perua jaon samasta valikosta.",
         "needs": "Ylläpitäjän pitää sallia sisäinen jakaminen. Vastaanottajan ei tarvitse kytkeä kokeilua päälle. Kokeilun sammuttaminen ei peru jakoja.",
         "caption": "Valitut henkilöt"
+      },
+      "microsoft-protected": {
+        "name": "Suojattu Microsoft-yhteys",
+        "desc": "Kirjaudu Microsoftiin niin, ettei agentti näe kirjautumista, ja päätä itse, mitä se saa tehdä.",
+        "where": "Asetukset › Tiedot agenteille › Suojattu Microsoft-yhteys.",
+        "shows": "Yhteyden tila ja agentille sallitut toiminnot. Aluksi mitään ei ole sallittu.",
+        "needs": "Ylläpitäjän hyväksymä organisaatio. Nykyiset Microsoft-yhteydet eivät muutu. Kokeilun sammuttaminen piilottaa yhteyden mutta ei katkaise sitä.",
+        "caption": "Mitä agentti saa"
       },
       "microsoft-folder-pin": {
         "name": "Microsoft-kansio palvelimella",
@@ -251,6 +260,14 @@
         "shows": "Recipients see only the version you shared. You can withdraw access from the same menu.",
         "needs": "Your administrator must allow internal sharing. Recipients don’t need to turn on the experiment. Turning it off doesn’t withdraw existing shares.",
         "caption": "Selected people"
+      },
+      "microsoft-protected": {
+        "name": "Protected Microsoft connection",
+        "desc": "Sign in to Microsoft without the agent ever seeing the sign-in, and decide what it may do.",
+        "where": "Settings › Data for agents › Protected Microsoft connection.",
+        "shows": "The connection's status and what the agent is allowed to do. Nothing is allowed at first.",
+        "needs": "Your administrator must have approved your workplace. Your current Microsoft connections don't change. Turning the experiment off hides the connection but does not disconnect it.",
+        "caption": "What the agent may do"
       },
       "microsoft-folder-pin": {
         "name": "Microsoft folder on the server",

@@ -1,0 +1,120 @@
+/* The compact Microsoft account card (Merkit) and its window (Nipuittain). */
+.mp {
+  display: grid;
+  gap: var(--ah-s3);
+  margin-block: var(--ah-s6, var(--ah-s5));
+  scroll-margin-block: var(--ah-s5);
+}
+.mp > h2,
+.mp > .ig-intro {
+  margin: 0;
+}
+.mp-connect {
+  display: flex;
+}
+.mp-note {
+  padding-inline: var(--ah-s5);
+  border-top: 1px solid var(--ah-line-soft);
+}
+.mp-note p {
+  margin: 0;
+  padding-bottom: var(--ah-s2);
+}
+.mp-chips {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+.mp-card > .mp-chips {
+  padding: var(--ah-s2) var(--ah-s5) var(--ah-s3);
+  border-top: 1px solid var(--ah-line-soft);
+}
+.mp-chip svg,
+.mp-state svg {
+  width: 13px;
+  height: 13px;
+}
+.mp-chip[aria-expanded="true"] {
+  border-color: var(--ah-accent-line);
+  background: var(--ah-accent-soft);
+}
+[data-mark="allowed"] .mp-mark,
+.mp-state[data-mark="allowed"] {
+  color: var(--ah-ok);
+}
+[data-mark="blocked"] .mp-mark,
+[data-mark="problem"] .mp-mark,
+.mp-state[data-mark="problem"] {
+  color: var(--ah-err);
+}
+.mp-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  font-weight: 400;
+}
+.mp-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--ah-line);
+}
+.mp-count {
+  color: var(--ah-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.mp-detail {
+  margin: 0 var(--ah-s5) var(--ah-s4);
+}
+.mp-detail p {
+  margin: var(--ah-s1) 0 0;
+}
+.mp-account {
+  display: block;
+  color: var(--ah-ink);
+  overflow-wrap: anywhere;
+}
+.mp-bundle {
+  display: grid;
+  gap: var(--ah-s3);
+  padding: var(--ah-s3);
+  border: 1px solid var(--ah-line-soft);
+  border-radius: var(--ah-r-md);
+}
+.mp-bhead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ah-s3);
+}
+.mp-bhead > div {
+  flex: 1;
+  min-width: 0;
+}
+.mp-bundle > .mp-chips,
+.mp-bundle > p {
+  padding-left: calc(28px + var(--ah-s3));
+}
+@media (max-width: 600px) {
+  .mp-note,
+  .mp-card > .mp-chips {
+    padding-inline: var(--ah-s4);
+  }
+  .mp-detail {
+    margin-inline: var(--ah-s4);
+  }
+  .mp-bhead {
+    flex-wrap: wrap;
+  }
+  .mp-bhead > div {
+    flex-basis: calc(100% - 28px - var(--ah-s3));
+  }
+  .mp-bhead > :last-child {
+    margin-left: calc(28px + var(--ah-s3));
+  }
+}

@@ -1091,6 +1091,51 @@ export const parts: Record<CardId, Part> = {
   SL02: { kind: "once", sel: '[data-testid="slack-verify"]' },
   SL03: { kind: "once", sel: '[data-testid="slack-save"]' },
   SL04: { kind: "once", sel: '[data-testid="slack-remove"]' },
+  PM01: {
+    kind: "panel",
+    sel: '[data-testid="microsoft-protected"], [data-testid="microsoft-protected-card"]',
+  },
+  PM02: {
+    kind: "panel",
+    sel: '[data-testid="microsoft-protected-connect"], [data-testid="microsoft-protected-sign-in-retry"]',
+    opens: true,
+  },
+  PM03: {
+    kind: "once",
+    sel: '[data-testid="microsoft-protected-continue"], [data-testid="microsoft-protected-sign-in-again"]',
+  },
+  PM04: {
+    kind: "panel",
+    sel: '[data-testid^="microsoft-protected-service-"], [data-testid="microsoft-protected-detail"]',
+    opens: true,
+  },
+  PM05: {
+    kind: "panel",
+    sel: '[data-testid="microsoft-protected-agent"], [data-testid="microsoft-protected-choose"], [data-testid="microsoft-protected-choose-again"]',
+    opens: true,
+  },
+  PM06: {
+    kind: "once",
+    sel: '[data-testid^="microsoft-protected-allow-"], [data-testid^="microsoft-protected-switch-"]',
+  },
+  PM07: {
+    kind: "panel",
+    sel: '[data-testid="microsoft-protected-disconnect"]',
+    opens: true,
+  },
+  PM08: {
+    kind: "once",
+    sel: '[data-testid="microsoft-protected-disconnect-confirm"]',
+  },
+  PM09: {
+    kind: "once",
+    sel: '[data-testid="microsoft-protected-refresh"], [data-testid="microsoft-protected-check"], [data-testid="microsoft-protected-retry"]',
+  },
+  PM10: {
+    kind: "panel",
+    sel: '[data-testid="microsoft-protected-window"], [data-testid="microsoft-protected-connect-dialog"], [data-testid="microsoft-protected-disconnect-dialog"]',
+  },
+  PM11: { kind: "panel", sel: '[data-testid="tool-outcome-settings"]' },
   MG01: { kind: "panel", sel: '[data-testid^="messaging-tile-"]' },
   MG02: {
     kind: "once",
@@ -1412,6 +1457,9 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "MP07",
   "MP11",
   "MP12",
+  "PM03",
+  "PM06",
+  "PM08",
 ]);
 
 /** Controls that production shows only under the pointer. */

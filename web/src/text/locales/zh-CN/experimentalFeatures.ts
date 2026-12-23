@@ -101,6 +101,15 @@ export default locale("zh-CN", experimentalFeaturesText, {
         "管理员必须允许内部共享。接收者无需开启此实验功能。关闭此功能不会撤回已有的共享。",
       caption: "指定的人",
     },
+    "microsoft-protected": {
+      name: "受保护的Microsoft连接",
+      desc: "登录Microsoft时不让智能体看到登录信息，并由你决定它可以做什么。",
+      where: "设置 › 智能体可用数据 › 受保护的Microsoft连接。",
+      shows: "连接状态，以及允许智能体执行的操作。一开始不允许任何操作。",
+      needs:
+        "管理员必须已批准你的组织。你现有的Microsoft连接不会改变。关闭此实验功能会隐藏连接，但不会断开连接。",
+      caption: "智能体可以做什么",
+    },
     "microsoft-folder-pin": {
       name: "服务器上的Microsoft文件夹",
       desc: "每个Microsoft连接可在服务器上保留一个OneDrive或SharePoint文件夹。",

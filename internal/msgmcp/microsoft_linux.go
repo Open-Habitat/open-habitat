@@ -10,6 +10,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/tooloutcome"
 )
 
 const (
@@ -65,6 +67,13 @@ var microsoftErrors = map[int][2]string{
 }
 
 func microsoftFailure(code, message string) map[string]any {
+	b, _ := json.Marshal(map[string]string{"error": code, "message": message})
+	switch code {
+	case "not_allowed":
+		return tooloutcome.MCP(tooloutcome.MicrosoftNotAllowed, string(b))
+	case "sign_in_required":
+		return tooloutcome.MCP(tooloutcome.MicrosoftSignInRequired, string(b))
+	}
 	return toolResult(true, map[string]string{"error": code, "message": message})
 }
 
