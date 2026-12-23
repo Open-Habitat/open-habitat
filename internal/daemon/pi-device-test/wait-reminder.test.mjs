@@ -152,12 +152,14 @@ test('more than twenty runs: the command stays within the wait grammar', () => {
 test('agent_before_settle: reminds once, not when covered, not on Taskfleet error or timeout', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'oh-wait-reminder-test-'));
   const fake = join(directory, 'taskfleet');
-  const previous = { path: process.env.PATH, socket: process.env.OH_PROCESS_SOCKET };
-  process.env.PATH = `${directory}:${previous.path}`;
-  delete process.env.OH_PROCESS_SOCKET;
+  const inherited = ['OH_PROCESS_SOCKET', 'OH_TASKFLEET_ROUTER', 'TASKFLEET_HOME'];
+  const previous = Object.fromEntries(['PATH', ...inherited].map(k => [k, process.env[k]]));
   const taskfleet = async body => { await writeFile(fake, `#!/bin/sh\n${body}\n`); await chmod(fake, 0o700); };
-  await writeFile(join(directory, 'list.json'), JSON.stringify({ schema_version: 1, data: { runs } }));
   try {
+    // The host router would take precedence over the fake on PATH.
+    for (const k of inherited) delete process.env[k];
+    process.env.PATH = `${directory}:/usr/bin:/bin`;
+    await writeFile(join(directory, 'list.json'), JSON.stringify({ schema_version: 1, data: { runs } }));
     const hooks = new Map(), bus = new Map();
     const api = { on: (k, f) => hooks.set(k, f), events: { on(k, f) { bus.set(k, [...(bus.get(k) ?? []), f]); }, emit(k, q) { for (const f of bus.get(k) ?? []) f(q); } } };
     companion(api);
@@ -204,8 +206,7 @@ test('agent_before_settle: reminds once, not when covered, not on Taskfleet erro
     api.events.on('processes:request:list', q => q.reply([]));
     assert.equal(await settle(), undefined, 'an ambiguous process inventory is no reminder');
   } finally {
-    process.env.PATH = previous.path;
-    if (previous.socket !== undefined) process.env.OH_PROCESS_SOCKET = previous.socket;
+    for (const [k, value] of Object.entries(previous)) value === undefined ? delete process.env[k] : process.env[k] = value;
     await rm(directory, { recursive: true, force: true });
   }
 });

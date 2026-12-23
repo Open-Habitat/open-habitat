@@ -85,21 +85,17 @@ test('cache warming does not make an unseen worker failure old news', async () =
   assert.deepEqual((await inspect([reply, warming, { ...reply, timestamp: '2026-10-16T13:00:00Z' }])).settled, []);
 });
 
-test('without Taskfleet installed no run exists, which is an empty inventory, not an unread one', async () => {
-  const path = process.env.PATH;
-  process.env.PATH = '/nonexistent-oh-test';
-  try {
-    assert.deepEqual(await readSpinoffs({ sessionId: 's1', cwd: '/', since: 0, waited: new Set(), reported: new Set() }), { settled: [], rearm: [], available: true });
-  } finally { process.env.PATH = path; }
-});
+test('without Taskfleet installed no run exists, which is an empty inventory, not an unread one', () => withLaunchEnv({}, async () => {
+  assert.deepEqual(await readSpinoffs({ sessionId: 's1', cwd: '/', since: 0, waited: new Set(), reported: new Set() }), { settled: [], rearm: [], available: true });
+}));
 
-// Each test owns the variables the daemon passes at launch: this suite may
-// itself run under a Habitat Pi, whose own stop must not leak in.
-const launchEnv = ['OH_PROCESS_SOCKET', 'OPEN_HABITAT_STOP_CAUSE', 'OPEN_HABITAT_STOPPED_AT', 'OPEN_HABITAT_STOP_DETAIL', 'OPEN_HABITAT_CONVERSATION_ID', 'OPEN_HABITAT_LAUNCH_GENERATION'];
+// The caller may be a Habitat Pi inside Taskfleet. Neither its launch state
+// nor its router (which takes precedence over PATH) belongs to this fixture.
+const launchEnv = ['OH_PROCESS_SOCKET', 'OPEN_HABITAT_STOP_CAUSE', 'OPEN_HABITAT_STOPPED_AT', 'OPEN_HABITAT_STOP_DETAIL', 'OPEN_HABITAT_CONVERSATION_ID', 'OPEN_HABITAT_LAUNCH_GENERATION', 'OH_TASKFLEET_ROUTER', 'TASKFLEET_HOME', 'PATH'];
 async function withLaunchEnv(env, body) {
   const previous = Object.fromEntries(launchEnv.map(k => [k, process.env[k]]));
   for (const k of launchEnv) delete process.env[k];
-  Object.assign(process.env, env);
+  Object.assign(process.env, { PATH: '/nonexistent-oh-test', ...env });
   try { await body(); } finally {
     for (const k of launchEnv) previous[k] === undefined ? delete process.env[k] : process.env[k] = previous[k];
   }
