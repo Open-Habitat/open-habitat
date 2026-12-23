@@ -511,30 +511,6 @@
 }
 
 /* A screen nobody captured: said under the band, on a quiet surface. */
-.ml-nocap {
-  display: flex;
-  gap: 6px;
-  align-items: flex-start;
-  margin-top: 4px;
-  padding: 4px 8px;
-  border: 1px dashed var(--ah-line);
-  border-radius: var(--ah-r-sm);
-  background: var(--ah-sunken);
-  font-size: var(--ah-size-meta);
-  line-height: 1.35;
-  color: var(--ah-ink-2);
-}
-.ml-nocap svg {
-  width: 13px;
-  height: 13px;
-  flex: none;
-  margin-top: 1px;
-}
-.ml-nocap strong {
-  font-weight: 600;
-  color: var(--ah-ink);
-}
-
 /* The sub-items: a numbered line that only shows the position. */
 .ml-stepper {
   display: flex;

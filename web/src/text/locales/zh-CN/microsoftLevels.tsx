@@ -142,18 +142,6 @@ export default locale("zh-CN", microsoftLevelsText, {
       {rest}
     </>
   ),
-  missing: (what) => (
-    <>
-      <strong>没有图片：</strong>
-      {what}。
-    </>
-  ),
-  missingFrom: "图中显示的是打开它的页面。",
-  missingPlatform: "Add Redirect URI › Mobile and desktop applications面板",
-  missingRequest:
-    "Request API permissions面板（Microsoft Graph › Delegated permissions）",
-  missingSelect: "Select permissions搜索框和Add permissions",
-  missingConsent: "Grant admin consent确认对话框（Yes）",
   alt: {
     register: "Entra：Register an application",
     list: "Entra：App registrations，All applications",
@@ -270,15 +258,11 @@ export default locale("zh-CN", microsoftLevelsText, {
   ),
   unverified:
     "如果发布者未经验证（unverified），请将“组织”中的同意授权链接发送给其他每个组织的管理员。他们必须批准其组织将使用的每个应用。你自己的组织的批准对其他组织无效。即使发布者已经过验证，部分权限仍需要管理员同意。",
-  missingPublisher: "其他组织的管理员看到的同意授权页面",
-  missingBranding: "Branding & properties页面",
   chooseMulti: "打开菜单并选择",
   multiTenant: "Multiple Entra ID tenants",
   multiNote:
     "不要选择包含个人Microsoft账号的选项。在旧版界面中，对应的选项是Accounts in any organizational directory。",
-  missingMulti: "Supported account types中的Multiple Entra ID tenants选项",
   findApp: "使用应用的ID在列表中搜索，然后打开该应用。",
-  missingSupported: "Authentication (Preview) › Supported accounts标签页",
   convertAccounts: (auth, tab, multi) => (
     <>
       在应用的左侧菜单中选择{auth}，再选择{tab}标签页。选择{multi}。

@@ -132,7 +132,11 @@ test("@m365-shared @a11y an administrator creates the shared applications in the
   await expect(panel).toHaveAttribute("data-part", "register.full.accounts");
   await next.click();
   await expect(panel).toHaveAttribute("data-part", "register.full.tenants");
-  await expect(dialog.getByTestId("ml-nocap")).toBeVisible();
+  await expect(dialog.getByTestId("ml-band")).toBeVisible();
+  // The picture carries no note about a picture that is still to be made.
+  await expect(dialog.getByTestId("ml-band").locator("figcaption")).toHaveCount(
+    0,
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await axe(page, "[data-testid=ml-dialog]");
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -274,7 +278,11 @@ test("@m365-shared @a11y converting the own organisation's applications saves th
   await expect(
     dialog.getByTestId("ml-directories").getByTestId("ml-copy").first(),
   ).toBeVisible();
-  await expect(dialog.getByTestId("ml-nocap")).toBeVisible();
+  await expect(dialog.getByTestId("ml-band")).toBeVisible();
+  // The picture carries no note about a picture that is still to be made.
+  await expect(dialog.getByTestId("ml-band").locator("figcaption")).toHaveCount(
+    0,
+  );
   await next.click();
   await expect(panel).toHaveAttribute("data-part", "convert.full.publisher");
   await dialog.getByTestId("ml-field-org").fill(label);

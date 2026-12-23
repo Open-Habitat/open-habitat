@@ -168,18 +168,6 @@ const fi = {
       <strong>Valmis, kun</strong> {rest}
     </>
   ),
-  missing: (what: string) => (
-    <>
-      <strong>Kuva puuttuu:</strong> {what}.
-    </>
-  ),
-  missingFrom: "Kuvassa sivu, josta se avautuu.",
-  missingPlatform:
-    "Add Redirect URI › Mobile and desktop applications -paneeli",
-  missingRequest:
-    "Request API permissions -paneeli (Microsoft Graph › Delegated permissions)",
-  missingSelect: "Select permissions -haku ja Add permissions",
-  missingConsent: "Grant admin consent -vahvistus (Yes)",
   alt: {
     register: "Entra: Register an application",
     list: "Entra: App registrations, All applications",
@@ -321,17 +309,11 @@ const fi = {
   ),
   unverified:
     "Jos julkaisija on vahvistamaton (unverified), lähetä Organisaatiot-kohdan hyväksyntälinkit jokaisen muun organisaation pääkäyttäjälle. Hänen pitää hyväksyä jokainen sovellus, jota organisaatio käyttää. Oman organisaation hyväksyntä ei päde muualla. Osa oikeuksista vaatii pääkäyttäjän hyväksynnän myös vahvistetulta julkaisijalta.",
-  missingPublisher:
-    "hyväksyntäsivu, jonka toisen organisaation pääkäyttäjä näkee",
-  missingBranding: "Branding & properties -sivu",
   chooseMulti: "Avaa valikko ja valitse",
   multiTenant: "Multiple Entra ID tenants",
   multiNote:
     "Ei vaihtoehtoa, jossa ovat mukana henkilökohtaiset Microsoft-tilit. Vanhemmassa näkymässä sama vaihtoehto on Accounts in any organizational directory.",
-  missingMulti:
-    "Supported account types -valikon vaihtoehto Multiple Entra ID tenants",
   findApp: "Hae listasta sovelluksen tunnuksella ja avaa sovellus.",
-  missingSupported: "Authentication (Preview) › Supported accounts -välilehti",
   convertAccounts: (auth: ReactNode, tab: ReactNode, multi: ReactNode) => (
     <>
       Valitse sovelluksen vasemmasta valikosta {auth} ja välilehti {tab}.
@@ -530,18 +512,6 @@ export const microsoftLevelsText = catalog(
         <strong>Done when</strong> {rest}
       </>
     ),
-    missing: (what) => (
-      <>
-        <strong>No picture:</strong> {what}.
-      </>
-    ),
-    missingFrom: "The picture shows the page it opens from.",
-    missingPlatform:
-      "the Add Redirect URI › Mobile and desktop applications panel",
-    missingRequest:
-      "the Request API permissions panel (Microsoft Graph › Delegated permissions)",
-    missingSelect: "the Select permissions search and Add permissions",
-    missingConsent: "the Grant admin consent confirmation (Yes)",
     alt: {
       register: "Entra: Register an application",
       list: "Entra: App registrations, All applications",
@@ -671,17 +641,11 @@ export const microsoftLevelsText = catalog(
     ),
     unverified:
       "If the publisher is unverified, send the consent links from Organizations to an administrator in each other organization. They must approve each app their organization will use. Approval in your own organization does not carry over. Some permissions still need administrator consent with a verified publisher.",
-    missingPublisher:
-      "the consent page another organization's administrator sees",
-    missingBranding: "the Branding & properties page",
     chooseMulti: "Open the menu and choose",
     multiTenant: "Multiple Entra ID tenants",
     multiNote:
       "Not the option that includes personal Microsoft accounts. In the older view the same option is Accounts in any organizational directory.",
-    missingMulti:
-      "the Multiple Entra ID tenants option of Supported account types",
     findApp: "Search the list by the app's id and open the app.",
-    missingSupported: "the Authentication (Preview) › Supported accounts tab",
     convertAccounts: (auth, tab, multi) => (
       <>
         Choose {auth} in the app's left menu and the {tab} tab. Choose {multi}.
@@ -773,8 +737,6 @@ export const microsoftLevelsText = catalog(
     orgHint:
       "Goes into the apps' names and onto the organisation list as your own organisation's name. Visible to this server's users.",
     errOrg: "Enter the organisation's name (at most 64 characters).",
-    missingPublisher:
-      "the consent page another organisation's administrator sees",
     unverified:
       "If the publisher is unverified, send the consent links from Organisations to an administrator in each other organisation. They must approve each app their organisation will use. Approval in your own organisation does not carry over. Some permissions still need administrator consent with a verified publisher.",
     restrictTenants: (only, manage) => (

@@ -571,6 +571,9 @@ const consentURL = (tenant: string, client: string) =>
 
 /* ---------- the band: the masked Entra screenshots ---------- */
 
+// A sub-item whose own screen has not been captured shows the page it opens
+// from; the image's text says which page that is.
+
 type CropName = keyof typeof entraCrops;
 const src: Record<CropName, string> = {
   register: registerImg,
@@ -584,14 +587,10 @@ function Band({
   crop,
   t,
   narrow,
-  missing,
 }: {
   crop: CropName;
   t: string;
   narrow: boolean;
-  /** The screen this sub-item happens on, when nobody has captured it: the
-   * band shows the page it opens from, and the gap is said. */
-  missing?: string;
 }) {
   return (
     <ShotBand
@@ -601,19 +600,9 @@ function Band({
       alt={txt.alt[crop]}
       crop={entraCrops[crop]}
       t={t}
-      aspect={missing ? (narrow ? 3 : 4.4) : narrow ? 2.3 : 3.7}
+      aspect={narrow ? 2.3 : 3.7}
       narrow={narrow}
-    >
-      {missing && (
-        <figcaption className="ml-nocap" data-testid="ml-nocap">
-          <Icon name="image" />
-          <span>
-            {txt.missing(missing)}
-            {!narrow && ` ${txt.missingFrom}`}
-          </span>
-        </figcaption>
-      )}
-    </ShotBand>
+    />
   );
 }
 
@@ -767,7 +756,6 @@ type Part = {
   id: string;
   name: string;
   at: [CropName, string];
-  missing?: string;
   fields?: string[];
   /** Field errors that keep the walk on this sub-item. */
   check?: () => Errors;
@@ -800,7 +788,6 @@ function publisher(ctx: Ctx, l: MsLevel, rename: boolean): Part {
     id: "publisher",
     name: txt.publisherItem,
     at: rename ? ["overview", "menu"] : ["register", "name"],
-    missing: rename ? txt.missingBranding : txt.missingPublisher,
     fields: ["org"],
     check: () =>
       ctx.setOrg && !validLabel(ctx.org.trim()) ? { org: txt.errOrg } : {},
@@ -850,7 +837,6 @@ function allowedTenants(
     id: "tenants",
     name: txt.allowedTenantsItem,
     at: converting ? ["auth", "tabs"] : ["register", "accounts"],
-    missing: txt.allowedTenantsItem,
     body: (
       <>
         <Act>{txt.restrictTenants(em(only), em("Manage allowed tenants"))}</Act>
@@ -924,7 +910,6 @@ function register(ctx: Ctx, l: MsLevel): Part[] {
       id: "accounts",
       name: "Supported account types",
       at: ["register", "accounts"],
-      missing: shared ? txt.missingMulti : undefined,
       body: shared ? (
         <>
           <Act>{txt.chooseMulti}</Act>
@@ -999,7 +984,6 @@ function convertInEntra(ctx: Ctx, l: MsLevel, app: IntegrationApp): Part[] {
       id: "accounts",
       name: "Supported accounts",
       at: ["auth", "tabs"],
-      missing: txt.missingSupported,
       body: (
         <>
           <Where crumbs={[authMenu, "Supported accounts"]} />
@@ -1063,7 +1047,6 @@ function publicClient(): Part[] {
       id: "add",
       name: "Add Redirect URI",
       at: ["auth", "add"],
-      missing: txt.missingPlatform,
       body: (
         <>
           <Act>
@@ -1124,7 +1107,6 @@ function permissions(l: MsLevel): Part[] {
       id: "add",
       name: "Add a permission",
       at: ["perms", "add"],
-      missing: txt.missingRequest,
       body: (
         <Act>
           {txt.addPermission(
@@ -1139,7 +1121,6 @@ function permissions(l: MsLevel): Part[] {
       id: "perms",
       name: txt.permissionsName(n - 1),
       at: ["perms", "configured"],
-      missing: txt.missingSelect,
       body: (
         <>
           <Act>
@@ -1253,7 +1234,6 @@ function consent(ctx: Ctx, l: MsLevel): Part[] {
       id: "grant",
       name: "Grant admin consent",
       at: ["perms", "grant"],
-      missing: txt.missingConsent,
       body: (
         <>
           <Act>{txt.grant(em(txt.grantFor), em("Yes"))}</Act>
@@ -1768,12 +1748,7 @@ function Walk({
         </p>
       </div>
       <div className="ml-stepbody" data-testid={`ml-step-${g.step}`}>
-        <Band
-          crop={part.at[0]}
-          t={part.at[1]}
-          narrow={narrow}
-          missing={part.missing}
-        />
+        <Band crop={part.at[0]} t={part.at[1]} narrow={narrow} />
         <Stepper parts={g.parts} sub={s} label={txt.stepperLabel(g.title)} />
         {pageHeading && (
           <ResultLine icon="search">
