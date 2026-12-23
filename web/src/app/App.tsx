@@ -479,6 +479,9 @@ export function App() {
     scopeRoute: string;
     placement?: "foot";
     problem?: string;
+    /** What the refused change asked for: once the host shows it (a handoff
+     * archived the source after all), the problem is no longer true. */
+    wanted?: "archived" | "active";
     /** What went with it: its scheduled wakes and named helpers. */
     detail?: string;
     /** The helper read behind the archive has not answered yet. */
@@ -2191,6 +2194,7 @@ export function App() {
               scopeRoute: view,
               placement: origin === "foot" ? "foot" : undefined,
               problem: result.text,
+              wanted: archived ? "archived" : "active",
             }
           : notice,
       );
@@ -3267,6 +3271,18 @@ export function App() {
         notice?.seq === undoneSeq ? undefined : notice,
       );
   }, [undoneSeq, restoredElsewhere]);
+  const settledSeq =
+    archiveNotice?.wanted &&
+    !archiveWrite &&
+    archivedAgent?.archive === archiveNotice.wanted
+      ? archiveNotice.seq
+      : undefined;
+  useEffect(() => {
+    if (settledSeq !== undefined)
+      setArchiveNotice((notice) =>
+        notice?.seq === settledSeq && notice.wanted ? undefined : notice,
+      );
+  }, [settledSeq]);
   // The departure notice (and its Undo) belongs outside the archived
   // conversation. Reopening it should show only its own Restore controls,
   // not a second action and a header that resizes as helper details arrive.
