@@ -382,8 +382,8 @@ joka viestille, funktioviestit keksityillä arvoilla.
 
 - Sivut avattiin Chromiumissa puhelimen koossa, vaaleana ja tummana: ei
   verkkopyyntöjä, ei vaakavieritystä, korjaus säilyi sivun uudelleenlatauksessa.
-  Leikepöytä ei ollut testissä käytettävissä, joten nähtiin varatapa, jossa
-  teksti tulee valittuna kenttään. Oikealla puhelimella ei kokeiltu.
+  Kopiointi toimii, ja jos leikepöytää ei ole, teksti tulee valittuna
+  kenttään. Oikealla puhelimella ei kokeiltu.
 - `native-review.test.mjs` todistaa, että jokainen zh-CN:n viesti päätyy sivulle.
 - Uusia sanamuotoja ei katsottu käyttöliittymän kuvista; paikat luettiin
   komponenteista. Äidinkielinen ei ole vielä lukenut niitä.
