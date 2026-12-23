@@ -188,13 +188,7 @@ func TestScheduleObsoleteRefusalDoesNotUndoCorrection(t *testing.T) {
 
 func TestScheduleWillNotSendOnSubstitutedPiModel(t *testing.T) {
 	h := newHeldHarness(t)
-	script := strings.Replace(heldFakePi, `model=dict(provider=provider,id=model),thinkingLevel="off"`, `model=dict(provider="kimi-coding",id="other"),thinkingLevel="off"`, 1)
-	if script == heldFakePi {
-		t.Fatal("fixture did not substitute the ready model")
-	}
-	if err := os.WriteFile(h.runtime.Node, []byte(script), 0700); err != nil {
-		t.Fatal(err)
-	}
+	h.setFile("ready-model-fallback", "on") // Reports openai-codex/fake instead of the requested model.
 	c, stop := h.daemon()
 	defer stop()
 	created, status, code := c.createSchedule(context.Background(), agentConversationQuery{workspace: h.workspace}, scheduleInput{Name: new("Example"), Prompt: new("Check the output"), Every: new("daily"), Time: new("06:00"), Zone: new("UTC"), Model: new("openai-codex/example")})

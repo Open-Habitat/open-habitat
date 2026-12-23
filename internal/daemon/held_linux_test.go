@@ -137,7 +137,7 @@ for line in sys.stdin:
         provider=args[args.index("--provider")+1] if "--provider" in args else "openai-codex"
         model=args[args.index("--model")+1] if "--model" in args else "fake"
         thinking=args[args.index("--thinking")+1] if "--thinking" in args else "off"
-        if "--model" in args and os.path.exists(os.path.join(home,"handoff-model-fallback")):
+        if "--model" in args and os.path.exists(os.path.join(home,"ready-model-fallback")):
             provider,model="openai-codex","fake"
         out(dict(type="response",id=r["id"],command="get_state",success=True,data=dict(model=dict(provider=provider,id=model),thinkingLevel=thinking)))
     elif r["type"]=="prompt":

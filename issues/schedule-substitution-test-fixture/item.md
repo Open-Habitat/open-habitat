@@ -2,13 +2,14 @@
 created: 2026-12-23
 updated: 2026-12-23
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: worker run
 source_ref: taskfleet:01maj8v1tr3088eqj2c09rpaxy/schedule-substitution-test-fixture
 originating_run: 01maj8v1tr3088eqj2c09rpaxy
 originating_run_kind: spinoff
+closed: 2026-12-23
 ---
 
 # Schedule model substitution test fails: its fixture text no longer matches
@@ -23,4 +24,12 @@ Effect: `scripts/test-focused.sh --area go --go-package ./internal/daemon` is re
 
 Reproduce: `go test -count=1 ./internal/daemon -run TestScheduleWillNotSendOnSubstitutedPiModel`.
 
-Done when the fixture replacement matches again and the test proves the refusal.
+## Acceptance Criteria
+
+- [x] The fake Pi reports a different ready model, and the schedule test verifies startup refusal without prompt delivery.
+
+## Resolution
+
+### 2026-12-23T21:16:31Z · @issuectl
+
+The repaired fixture passed the focused verification; see result.md.

@@ -256,7 +256,7 @@ func TestHandoffModelChoice(t *testing.T) {
 			case "removed":
 				available.Store(false)
 			case "fallback":
-				h.setFile("handoff-model-fallback", "on")
+				h.setFile("ready-model-fallback", "on")
 			}
 			w := httptest.NewRecorder()
 			c.startHandoff(w, t.Context(), from, key)
