@@ -115,6 +115,8 @@ for (const width of [1440, 390]) {
       await sheet.getByTestId("confirm-back").click();
       await expect(sheet).toHaveCount(0);
       await expect(made).toHaveCount(0);
+      await expect(invites.getByTestId("invite-mint")).toBeEnabled();
+      await expect(invites.getByTestId("invite-problem")).toHaveCount(0);
       const before = await (
         await page.request.get(`${host}/api/v1/server/access/invites`)
       ).json();

@@ -12,6 +12,7 @@ import { NumberStepper } from "../components/NumberStepper";
 import { Surface } from "../components/Surface";
 import { useText } from "../i18n";
 import { siteAPIKeysText } from "../text/siteAPIKeys";
+import { signInDeclined } from "./adminConfirmation";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite } from "./mutations";
 import { readJSON } from "./readJSON";
@@ -420,7 +421,7 @@ function LimitEditor({
         csrf,
         { signal: controller.signal },
       );
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || (await signInDeclined(response))) return;
       if (!response.ok || !changed(await readJSON(response, 4 * 1024)))
         throw new Error("request not confirmed");
       saved();

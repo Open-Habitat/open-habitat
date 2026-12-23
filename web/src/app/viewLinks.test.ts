@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addressItem,
+  adminDeleteViewAddress,
   ensureViewAddress,
   publicAddress,
   publishViewAddress,
@@ -271,5 +272,42 @@ describe("view address store", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("an administrator's removal of an address", () => {
+  const answer = (code: string, status: number, details?: object) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json(
+          {
+            schema_version: 1,
+            error: {
+              code,
+              message: "Request could not be completed",
+              retryable: false,
+              correlation_id: "req_00000000",
+              ...(details ? { details } : {}),
+            },
+          },
+          status,
+        ),
+      ),
+    );
+  it("is no failure when the person goes back from the sign-in", async () => {
+    answer("reauthentication_required", 403, {
+      sign_in: "passkey",
+      purpose: "/api/v1/server/view-publications/delete",
+    });
+    await expect(
+      adminDeleteViewAddress("csrf", `a${"b".repeat(26)}`),
+    ).resolves.toBeUndefined();
+  });
+  it("still reports a refusal", async () => {
+    answer("admin_required", 403);
+    await expect(
+      adminDeleteViewAddress("csrf", `a${"b".repeat(26)}`),
+    ).rejects.toThrow();
   });
 });

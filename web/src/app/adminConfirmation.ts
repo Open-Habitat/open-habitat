@@ -85,6 +85,12 @@ export async function confirmRefusal(
   }
 }
 
+/** Whether this answer is the write the person chose not to confirm: they
+ * closed the sheet, nothing was written and nothing failed, so the page has
+ * nothing to report. */
+export const signInDeclined = async (response: Response) =>
+  (await confirmRefusal(response)) !== undefined;
+
 /** Waits for the person to sign in; true when the write may go again. One
  * write waits at a time: a second one while the sheet is up is refused as
  * the gateway refused it. */

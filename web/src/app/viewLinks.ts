@@ -645,7 +645,13 @@ export async function adminDeleteViewAddress(
   ).catch(() => undefined);
   const outcome = await writeOutcome(response);
   if (outcome.kind === "ok") return;
-  if (outcome.kind === "refused" && outcome.code === "view_address_not_found")
+  // Gone already, or the person went back from the sign-in it asked for.
+  if (
+    outcome.kind === "refused" &&
+    ["view_address_not_found", "reauthentication_required"].includes(
+      outcome.code,
+    )
+  )
     return;
   throw new Error(txt.removeFailed);
 }
