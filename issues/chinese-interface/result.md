@@ -282,7 +282,7 @@ ja poistot. Se korjasi 25 viestiä, muun muassa kohdat, joissa ”palaa tähän�
 luki kuin tavallinen Takaisin-painike ja ”viestiä ei lähetetty” kuin viesti
 lähtisi vielä itsestään. Tämäkään ei ole äidinkielisen tarkastus.
 
-`.source.json` kattaa 10 404 viestiä molemmissa kiinoissa; puuttuvia tai
+`.source.json` kattaa 10 541 viestiä molemmissa kiinoissa; puuttuvia tai
 vanhentuneita ei ole. Mukana ovat myös työn aikana mainiin tulleet jaettujen tuotosten ja
 sivuston API-avainten käytön tekstit.
 
@@ -300,7 +300,8 @@ sivuston API-avainten käytön tekstit.
 - Go: `internal/host` ja `internal/gateway` kokonaan läpi. `internal/daemon`
   kaatui ennen viimeistä rebasea kahteen testiin, joista mainissa oli jo
   ilmoitus (mallin korvaamisen fixture ja workerin ympäristömuuttuja) ja
-  jotka eivät koske kieltä; kielivalinnan testi läpäisi.
+  jotka eivät koske kieltä; kielivalinnan testi läpäisi. Molemmat on sen
+  jälkeen korjattu mainissa; koko pakettia ei ajettu uudelleen.
 
 ### Decisions for later review
 
