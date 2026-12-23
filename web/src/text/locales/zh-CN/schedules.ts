@@ -157,6 +157,7 @@ export default locale("zh-CN", schedulesText, {
   },
   defaultModel: "默认模型",
   chooseModel: "为此计划选择模型",
+  changeModel: "更改此计划的模型",
   modelOnlyHere: "此选择仅适用于此计划，不会更改对话使用的模型。",
   modelPaused: "请另行恢复计划。错过的运行不会补做。",
   interactiveModel: (model) =>

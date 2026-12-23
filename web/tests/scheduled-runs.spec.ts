@@ -108,9 +108,12 @@ test("@scheduled-runs the place counts a new schedule, and the person pauses, re
   await expect(page).toHaveURL(/\/schedules/);
   const detail = page.getByTestId("schedule-detail");
   await expect(detail).toHaveAttribute("data-schedule", id);
-  await expect(
-    page.getByTestId(`schedule-open-${id}`).getByTestId("schedule-model"),
-  ).toHaveText(schedule.model);
+  // The model by the pickers' name; its id is only the element's title.
+  const chosen = page
+    .getByTestId(`schedule-open-${id}`)
+    .getByTestId("schedule-model");
+  await expect(chosen).toHaveAttribute("title", schedule.model);
+  await expect(chosen).not.toContainText("/");
   // The cadence in words and the prompt as the Ajastin's message.
   await expect(page.getByTestId("schedule-when")).toContainText(
     "Joka maanantai klo 6.00",
@@ -254,9 +257,9 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   const attempt = page.getByTestId("schedule-run-1");
   await expect(attempt).toContainText("Ei aloitettu · Aja nyt");
   await expect(attempt).toContainText(sentence);
-  await expect(attempt.getByTestId("schedule-run-model")).toHaveText(
-    "kimi-coding/chat-fixture",
-  );
+  const attempted = attempt.getByTestId("schedule-run-model");
+  await expect(attempted).toHaveAttribute("title", "kimi-coding/chat-fixture");
+  await expect(attempted).not.toContainText("/");
   await expect(attempt.getByRole("button")).toHaveCount(0);
   await page.getByTestId("schedule-resume").click();
   await expect(page.getByTestId("schedule-model-setting")).toBeVisible();
@@ -285,6 +288,7 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   const card = page.getByTestId("explain-card");
   const edit = page.getByTestId("schedule-model-edit");
   const close = page.getByTestId("schedule-model-close");
+  const unchosen = await edit.innerText();
   await edit.hover();
   await expect(card).toHaveAttribute("data-card", "SR13");
   await save.hover();
@@ -310,9 +314,12 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   } finally {
     releaseList();
   }
-  await expect(row.getByTestId("schedule-model")).toHaveText(
+  await expect(row.getByTestId("schedule-model")).toHaveAttribute(
+    "title",
     "openai-codex/gpt-6-astra",
   );
+  // With a model chosen the control offers to change it, not to choose one.
+  expect(await edit.innerText()).not.toBe(unchosen);
   await page.reload();
   await edit.click();
   await expect(astra).toBeChecked();

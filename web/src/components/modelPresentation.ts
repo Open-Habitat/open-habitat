@@ -100,7 +100,7 @@ export function modelDescription(id?: string) {
   return family ? txt.families[family] : undefined;
 }
 
-export function modelDisplayName(model?: string, models: ModelChoice[] = []) {
+function knownModelName(model?: string, models: ModelChoice[] = []) {
   const id = model?.replace(/^[^/]+\//, "");
   const provider = model?.includes("/") ? model.split("/")[0] : undefined;
   const metadata = models.find(
@@ -121,7 +121,16 @@ export function modelDisplayName(model?: string, models: ModelChoice[] = []) {
   const gpt = /^gpt-([\d.]+)-(astra|sol|terra|luna)$/.exec(id ?? "");
   if (gpt) return `GPT-${gpt[1]} ${gpt[2][0].toUpperCase()}${gpt[2].slice(1)}`;
   if (id && /^gpt-/i.test(id)) return id.replace(/^gpt-/i, "GPT ");
-  return txt.modelUnknown;
+}
+
+export function modelDisplayName(model?: string, models: ModelChoice[] = []) {
+  return knownModelName(model, models) ?? txt.modelUnknown;
+}
+
+/** The name of a model that was chosen by its id: one we have no name for
+ * keeps its bare id, because the choice itself is known. */
+export function chosenModelName(model: string, models: ModelChoice[] = []) {
+  return knownModelName(model, models) ?? model.replace(/^[^/]+\//, "");
 }
 
 export function thinkingDisplayName(level?: string) {

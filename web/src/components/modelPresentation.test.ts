@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { ModelChoice } from "./ModelPicker";
 import {
+  chosenModelName,
   modelCapabilityRank,
   modelDescription,
   modelDisplayName,
@@ -74,4 +75,14 @@ it("ranks OpenAI families by capability and describes only known families", () =
   );
   expect(modelDescription("gpt-5.5")).toBeUndefined();
   expect(modelDescription("custom-model")).toBeUndefined();
+});
+
+it("names a chosen model, or keeps its bare id when the name is unknown", () => {
+  expect(chosenModelName("openai/gpt-6-luna")).toBe("GPT-6 Luna");
+  expect(
+    chosenModelName("example/vendor/model", [
+      { id: "vendor/model", name: "Listed name", provider: "example" },
+    ]),
+  ).toBe("Listed name");
+  expect(chosenModelName("example/unlisted")).toBe("unlisted");
 });

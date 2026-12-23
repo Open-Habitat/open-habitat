@@ -4,6 +4,7 @@ import { ControlButton, LinkRow } from "../components/ControlElements";
 import { UserMessage } from "../components/Conversation";
 import { Icon } from "../components/Icon";
 import { Markdown } from "../components/Markdown";
+import { chosenModelName } from "../components/modelPresentation";
 import { Menu } from "../components/Overlays";
 import { PlaceHeader } from "../components/PlaceHeader";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
@@ -12,6 +13,7 @@ import { formatNumber, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { schedulesText } from "../text/schedules";
 import { agentTitle } from "./agentTitle";
+import { usePiModels } from "./PiModels";
 import { usePlaceNavigation, usePlaceSearchParams } from "./placeNavigation";
 import { ScheduleDeleteDialog } from "./ScheduleLines";
 import { ScheduleModelSetting } from "./ScheduleModelSetting";
@@ -267,6 +269,16 @@ function StateBadges({
   );
 }
 
+/** What a schedule's or run's own model is called, as the model pickers call
+ * it; the id with its route stays in the element's title. A refusal or a
+ * failed run names the id itself, because there the route is the reason. */
+function useModelName() {
+  const t = useText(schedulesText);
+  const { data } = usePiModels();
+  return (model?: string) =>
+    model ? chosenModelName(model, data?.models) : t.defaultModel;
+}
+
 function ListRow({
   s,
   current,
@@ -281,6 +293,7 @@ function ListRow({
   onOpen: () => void;
 }) {
   const t = useText(schedulesText);
+  const modelName = useModelName();
   return (
     <li>
       <button
@@ -302,9 +315,9 @@ function ListRow({
           <code>{workspace}</code>
         </span>
         <span className="sc-row-meta">
-          <code data-testid="schedule-model" title={s.model}>
-            {s.model ?? t.defaultModel}
-          </code>
+          <span data-testid="schedule-model" title={s.model}>
+            {modelName(s.model)}
+          </span>
         </span>
         <span className="sc-row-meta">
           {s.state === "active" && s.next_run_at && enabled
@@ -346,6 +359,7 @@ function Detail({
   onOpenConversation: (agentId: string, workspaceId: string) => void;
 }) {
   const t = useText(schedulesText);
+  const modelName = useModelName();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [editingModel, setEditingModel] = useState(false);
@@ -435,10 +449,7 @@ function Detail({
       shortDay(s.created_by.at),
       s.changed_by ? shortDay(s.changed_by.at) : undefined,
     ),
-    settings: t.settingsSummary(
-      s.model ?? t.defaultModel,
-      s.notify === "attention",
-    ),
+    settings: t.settingsSummary(modelName(s.model), s.notify === "attention"),
   };
   return (
     <article
@@ -562,7 +573,7 @@ function Detail({
           isDisabled={!csrf || busy}
           onPress={() => (editingModel ? closeModel() : setEditingModel(true))}
         >
-          {t.chooseModel}
+          {s.model ? t.changeModel : t.chooseModel}
         </ControlButton>
         {editingModel ? (
           <ScheduleModelSetting
@@ -799,6 +810,7 @@ function RunsPane({
   onOpen: (r: ScheduleRun) => void;
 }) {
   const t = useText(schedulesText);
+  const modelName = useModelName();
   const runs = s.runs ?? [];
   if (!runs.length)
     return (
@@ -844,13 +856,14 @@ function RunsPane({
               <span className="sc-run-what">
                 {what}
                 {showModel ? (
-                  <code
+                  <span
                     className="sc-run-model"
                     id={modelId}
+                    title={r.model || undefined}
                     data-testid="schedule-run-model"
                   >
-                    {r.model || t.defaultModel}
-                  </code>
+                    {modelName(r.model)}
+                  </span>
                 ) : null}
               </span>
             </>
@@ -973,8 +986,14 @@ function SettingsPane({
   workspace: string;
 }) {
   const t = useText(schedulesText);
+  const modelName = useModelName();
   const facts: [string, ReactNode][] = [
-    [t.facts.model, <code key="m">{s.model ?? t.defaultModel}</code>],
+    [
+      t.facts.model,
+      <span key="m" title={s.model}>
+        {modelName(s.model)}
+      </span>,
+    ],
     [
       t.facts.notify,
       s.notify === "attention" ? t.notifyAttention : t.notifyAlways,

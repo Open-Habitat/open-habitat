@@ -193,6 +193,7 @@ const fi = {
   },
   defaultModel: "oletusmalli",
   chooseModel: "Valitse ajastukselle malli",
+  changeModel: "Vaihda ajastuksen malli",
   modelOnlyHere:
     "Valinta koskee vain tätä ajastusta. Keskustelujen malli ei vaihdu.",
   modelPaused: "Jatka ajastusta erikseen. Väliin jääneitä ajoja ei tehdä.",
@@ -453,6 +454,7 @@ export const schedulesText = catalog(
     },
     defaultModel: "default model",
     chooseModel: "Choose a model for this schedule",
+    changeModel: "Change this schedule’s model",
     modelOnlyHere:
       "This choice is only for this schedule. It does not change your chat model.",
     modelPaused:
