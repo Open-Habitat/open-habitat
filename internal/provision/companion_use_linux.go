@@ -89,8 +89,8 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 	if !valid {
 		return false, errCompanion
 	}
-	// The only entries that may exist are the companion's own messaging
-	// use socket, which may outlive a stopped companion, and what a
+	// The only entries that may exist are the companion's own use
+	// sockets, which may outlive a stopped companion, and what a
 	// release that served other routes left (leftoverUse). Anything else,
 	// even a socket of another name with correct mode and ownership, is an
 	// unknown route, never inherited or cleaned up here. An unfinished
@@ -103,7 +103,7 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 		switch {
 		case unfinished:
 			return false, errCompanion
-		case name == messagingUseName && companionSocket(fd, name, i):
+		case useSockets[name] && companionSocket(fd, name, i):
 		case leftoverUse[name] && leftover(fd, name, i):
 		default:
 			return false, errCompanion
@@ -112,13 +112,13 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 	return true, nil
 }
 
-// messagingUseName is the companion's own messaging use listener (secrets
-// package, ADR 0043).
-const messagingUseName = "messaging.sock"
+// useSockets are the companion's own use listeners (secrets package):
+// messaging (ADR 0043) and protected Microsoft (ADR 0049).
+var useSockets = map[string]bool{"messaging.sock": true, "microsoft.sock": true}
 
 // leftoverUse are the names an earlier release's removed routes (a
-// Microsoft use socket, a key proxy's socket and route description) may
-// have left in a use directory. Nothing serves them any more; they are
+// root-owned Microsoft use socket, a key proxy's socket and route
+// description) may have left in a use directory. Nothing serves them; they are
 // tolerated so an upgrade and `host check` pass, and removed with the
 // directory.
 var leftoverUse = map[string]bool{"microsoft.sock": true, "proxy.sock": true, "egress.json": true}
@@ -272,9 +272,11 @@ func retireUseSocket(base int, i ExecutorIdentity) error {
 		return err
 	}
 	defer unix.Close(fd)
-	if companionSocket(fd, messagingUseName, i) {
-		if err := unix.Unlinkat(fd, messagingUseName, 0); err != nil {
-			return err
+	for name := range useSockets {
+		if companionSocket(fd, name, i) {
+			if err := unix.Unlinkat(fd, name, 0); err != nil {
+				return err
+			}
 		}
 	}
 	for name := range leftoverUse {

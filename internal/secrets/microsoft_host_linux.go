@@ -1,0 +1,628 @@
+//go:build linux
+
+package secrets
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+// MicrosoftHost holds the person's protected Microsoft connections (ADR
+// 0049). The gateway's control route signs in, sets the personal policy and
+// disconnects; the person's use route asks for typed operations. Every
+// dispatch passes one gate per connection, and a policy change or disconnect
+// closes that gate, cancels what is in flight and waits for it before it
+// answers, so a call acknowledged as off cannot still go out.
+type MicrosoftHost struct {
+	ctx   context.Context
+	store *microsoftStore
+	apps  microsoftApps
+	msal  microsoftMSAL
+	graph microsoftGraph
+
+	// change serializes sign-in installs, policy changes and disconnects.
+	change sync.Mutex
+	// wg counts token exchanges, which outlive the call that needed them.
+	wg sync.WaitGroup
+
+	mu      sync.Mutex
+	stopped bool
+	conns   map[string]*microsoftConnection
+	flows   map[string]microsoftFlow
+	handles map[string]microsoftHandle
+}
+
+// microsoftApps is the gateway's private endpoint: the application the
+// operator has approved for a tenant now, for a person who is still
+// admitted, and a short-lived client assertion for it.
+type microsoftApps interface {
+	App(ctx context.Context, tenant string) (client string, err error)
+	Assertion(ctx context.Context, tenant, client string) (assertion string, err error)
+}
+
+type microsoftConnection struct {
+	mu   sync.Mutex
+	idle *sync.Cond // signalled when an in-flight dispatch ends
+	rec  microsoftRecord
+	// blocked closes the gate: a change is in progress, or one could not be
+	// stored and nobody knows which policy a restart would read.
+	blocked  bool
+	closed   bool
+	inflight map[*microsoftLease]struct{}
+	token    microsoftToken
+	// refresh holds one token while a refresh runs. A channel, so a caller
+	// can give up waiting without giving up the refresh.
+	refresh       chan struct{}
+	cancelRefresh context.CancelFunc
+}
+
+type microsoftLease struct{ cancel context.CancelFunc }
+
+type microsoftFlow struct {
+	session, tenant, client, redirect string
+	verifier, nonce                   string
+	expires                           time.Time
+}
+
+// microsoftHandle is what the agent holds instead of a provider identifier.
+type microsoftHandle struct {
+	connection, generation string
+	op                     *microsoftOperation // the one operation it is a target of
+	target                 string
+	expires                time.Time
+}
+
+const (
+	microsoftFlowTTL    = 10 * time.Minute
+	microsoftHandleTTL  = time.Hour
+	maxMicrosoftFlows   = 8
+	maxMicrosoftHandles = 4096
+	// A token this close to its end is refreshed before use.
+	microsoftTokenMargin = 2 * time.Minute
+)
+
+// Use-plane refusals, in the vocabulary the relay shows.
+var (
+	errMicrosoftNotAllowed  = errors.New("not_allowed")
+	errMicrosoftSignIn      = errors.New("sign_in_required")
+	errMicrosoftUnknown     = errors.New("unknown_reference")
+	errMicrosoftUnavailable = errors.New("unavailable")
+)
+
+// Why a sign-in failed, for Settings. Microsoft's own text never crosses.
+const (
+	MicrosoftSignInExpired     = "expired"
+	MicrosoftSignInApplication = "application"
+	MicrosoftSignInMismatch    = "account_mismatch"
+	MicrosoftSignInUnavailable = "unavailable"
+	MicrosoftSignInFailed      = "failed"
+)
+
+type microsoftSignInError string
+
+func (e microsoftSignInError) Error() string { return string(e) }
+
+func newMicrosoftHost(ctx context.Context, state string, apps microsoftApps) (*MicrosoftHost, error) {
+	store, err := newMicrosoftStore(state)
+	if err != nil {
+		return nil, err
+	}
+	records, err := store.load()
+	if err != nil {
+		return nil, err
+	}
+	h := &MicrosoftHost{ctx: ctx, store: store, apps: apps, msal: runMicrosoftMSAL, graph: newMicrosoftGraph(),
+		conns: map[string]*microsoftConnection{}, flows: map[string]microsoftFlow{}, handles: map[string]microsoftHandle{}}
+	for _, r := range records {
+		c := newMicrosoftConnection(r)
+		if r.Rotating {
+			c.requireSignIn(store)
+		}
+		h.conns[r.ID] = c
+	}
+	return h, nil
+}
+
+func newMicrosoftConnection(r microsoftRecord) *microsoftConnection {
+	c := &microsoftConnection{rec: r, inflight: map[*microsoftLease]struct{}{}, refresh: make(chan struct{}, 1)}
+	c.idle = sync.NewCond(&c.mu)
+	return c
+}
+
+// readable is false for a record that could not be read back.
+func (r microsoftRecord) readable() bool { return r.Version == 1 }
+
+// requireSignIn drops the login. If the write fails the record on disk
+// still says Rotating, which reads the same at the next start.
+func (c *microsoftConnection) requireSignIn(store *microsoftStore) {
+	c.token = microsoftToken{}
+	c.rec.Cache, c.rec.Rotating, c.rec.SignInRequired = "", false, true
+	_ = store.write(c.rec)
+}
+
+// wait ends when no token exchange is running. New ones are refused first.
+func (h *MicrosoftHost) wait() {
+	h.mu.Lock()
+	h.stopped = true
+	h.mu.Unlock()
+	h.wg.Wait()
+}
+
+func (h *MicrosoftHost) starting() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.stopped || h.ctx.Err() != nil {
+		return false
+	}
+	h.wg.Add(1)
+	return true
+}
+
+func (h *MicrosoftHost) connection(id string) *microsoftConnection {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.conns[id]
+}
+
+// begin opens a sign-in for the Settings session. The verifier stays here;
+// the gateway learns only its challenge and the nonce it must send.
+func (h *MicrosoftHost) begin(session, tenant, client, redirect string) (flow, challenge, nonce string, err error) {
+	if !validSession(session) || !microsoftGUID.MatchString(tenant) || !microsoftGUID.MatchString(client) || !microsoftRedirect.MatchString(redirect) {
+		return "", "", "", ErrRefused
+	}
+	secret := func() string {
+		b := make([]byte, 32)
+		_, _ = rand.Read(b)
+		return base64.RawURLEncoding.EncodeToString(b)
+	}
+	f := microsoftFlow{session: session, tenant: tenant, client: client, redirect: redirect, verifier: secret(), nonce: secret(), expires: time.Now().Add(microsoftFlowTTL)}
+	flow = randomMicrosoftID()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id, old := range h.flows {
+		if old.session == session || !old.expires.After(time.Now()) {
+			delete(h.flows, id)
+		}
+	}
+	if len(h.flows) >= maxMicrosoftFlows {
+		return "", "", "", ErrRefused
+	}
+	h.flows[flow] = f
+	sum := sha256.Sum256([]byte(f.verifier))
+	return flow, base64.RawURLEncoding.EncodeToString(sum[:]), f.nonce, nil
+}
+
+var microsoftRedirect = regexp.MustCompile(`^https://[A-Za-z0-9.:\[\]-]{1,253}/auth/microsoft/callback$`)
+
+// complete redeems the code of a flow once, verifies whose login it is, and
+// installs the connection. A new connection starts with everything off; a
+// fresh sign-in of the same verified account through the same application
+// keeps the person's choices.
+func (h *MicrosoftHost) complete(ctx context.Context, session, flow, code string) error {
+	h.mu.Lock()
+	f, ok := h.flows[flow]
+	if ok && f.session == session {
+		delete(h.flows, flow)
+	}
+	h.mu.Unlock()
+	if !ok || f.session != session || !f.expires.After(time.Now()) {
+		return microsoftSignInError(MicrosoftSignInExpired)
+	}
+	if !h.starting() {
+		return microsoftSignInError(MicrosoftSignInUnavailable)
+	}
+	defer h.wg.Done()
+	assertion, err := h.assertion(ctx, f.tenant, f.client)
+	if err != nil {
+		return microsoftSignInError(MicrosoftSignInUnavailable)
+	}
+	result, reason := h.msal(ctx, microsoftMSALRequest{Op: "exchange", Client: f.client, Tenant: f.tenant, Assertion: assertion, Code: code, Verifier: f.verifier, Nonce: f.nonce, Redirect: f.redirect})
+	switch reason {
+	case "":
+	case msalTemporary:
+		return microsoftSignInError(MicrosoftSignInUnavailable)
+	case msalApplication:
+		return microsoftSignInError(MicrosoftSignInApplication)
+	case msalMismatch:
+		return microsoftSignInError(MicrosoftSignInMismatch)
+	default:
+		return microsoftSignInError(MicrosoftSignInFailed)
+	}
+	token, ok := result.token(f.client, f.tenant)
+	if !ok {
+		return microsoftSignInError(MicrosoftSignInFailed)
+	}
+	address, err := h.graph.me(ctx, microsoftAuthority{pin: token.identity, effectiveTenant: f.tenant, client: f.client}, token)
+	switch {
+	case errors.Is(err, errMicrosoftReadRefused):
+		return microsoftSignInError(MicrosoftSignInMismatch)
+	case err != nil:
+		return microsoftSignInError(MicrosoftSignInUnavailable)
+	}
+	rec := microsoftRecord{Version: 1, ID: microsoftConnectionID(f.tenant, result.Object), Tenant: f.tenant, Client: f.client, Home: result.Home, Object: result.Object,
+		Address: address, Scopes: result.Scopes, Allowed: []string{}, Generation: randomMicrosoftID(), SignedIn: time.Now().UTC(), Cache: result.Cache}
+
+	h.change.Lock()
+	defer h.change.Unlock()
+	// A sign-out that ended the request while Microsoft answered must not
+	// leave a login behind.
+	if ctx.Err() != nil {
+		return microsoftSignInError(MicrosoftSignInExpired)
+	}
+	old := h.connection(rec.ID)
+	if old == nil {
+		h.mu.Lock()
+		full := len(h.conns) >= maxMicrosoftConns
+		h.mu.Unlock()
+		if full {
+			return microsoftSignInError(MicrosoftSignInFailed)
+		}
+	} else {
+		before := old.shut()
+		if before.readable() && before.identity() == rec.identity() {
+			rec.Allowed = before.Allowed
+		}
+	}
+	h.dropHandles(rec.ID)
+	if h.store.write(rec) != nil {
+		return microsoftSignInError(MicrosoftSignInFailed)
+	}
+	c := newMicrosoftConnection(rec)
+	c.token = token
+	h.mu.Lock()
+	h.conns[rec.ID] = c
+	h.mu.Unlock()
+	return nil
+}
+
+// assertion asks for the approved application first: a changed or removed
+// one never gets as far as a signature.
+func (h *MicrosoftHost) assertion(ctx context.Context, tenant, client string) (string, error) {
+	current, err := h.apps.App(ctx, tenant)
+	if err != nil || current != client {
+		return "", errMicrosoftUnavailable
+	}
+	return h.apps.Assertion(ctx, tenant, client)
+}
+
+// quiesce closes the gate and returns once nothing is in flight. c.mu is held.
+func (c *microsoftConnection) quiesce() {
+	c.blocked = true
+	for l := range c.inflight {
+		l.cancel()
+	}
+	for len(c.inflight) > 0 {
+		c.idle.Wait()
+	}
+}
+
+// shut ends the connection object for good: nothing in flight, no refresh
+// running, and none that can start or write again.
+func (c *microsoftConnection) shut() microsoftRecord {
+	c.mu.Lock()
+	c.closed = true
+	c.quiesce()
+	if c.cancelRefresh != nil {
+		c.cancelRefresh()
+	}
+	c.mu.Unlock()
+	c.refresh <- struct{}{} // the running refresh, if any, has ended
+	defer func() { <-c.refresh }()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.token = microsoftToken{}
+	return c.rec
+}
+
+// allow replaces the personal policy. generation is the one the person was
+// looking at; anything newer refuses the change.
+func (h *MicrosoftHost) allow(id, generation string, allowed []string) error {
+	if !validMicrosoftSwitches(allowed) {
+		return ErrRefused
+	}
+	h.change.Lock()
+	defer h.change.Unlock()
+	c := h.connection(id)
+	if c == nil {
+		return ErrRefused
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed || !c.rec.readable() || c.rec.Generation != generation {
+		return ErrRefused
+	}
+	granted := grantedMicrosoftSwitches(c.rec.Scopes)
+	for _, name := range allowed {
+		if !slices.Contains(granted, name) {
+			return ErrRefused
+		}
+	}
+	c.quiesce()
+	h.dropHandles(id)
+	next := c.rec // read after the wait: a refresh may have stored a new cache
+	next.Allowed, next.Generation = slices.Clone(allowed), randomMicrosoftID()
+	if h.store.write(next) != nil {
+		return errMicrosoftUnavailable // the gate stays closed
+	}
+	c.rec, c.blocked = next, false
+	return nil
+}
+
+// disconnect destroys the local login. It cannot recall what Microsoft has
+// already accepted.
+func (h *MicrosoftHost) disconnect(id string) error {
+	h.change.Lock()
+	defer h.change.Unlock()
+	c := h.connection(id)
+	if c == nil {
+		return ErrRefused
+	}
+	if !c.isClosed() {
+		c.shut()
+	}
+	h.dropHandles(id)
+	if h.store.remove(id) != nil {
+		return errMicrosoftUnavailable // stays closed; the person can try again
+	}
+	h.mu.Lock()
+	delete(h.conns, id)
+	h.mu.Unlock()
+	return nil
+}
+
+func (c *microsoftConnection) isClosed() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.closed
+}
+
+// permitted is the first check of every call, before a token, the gateway or
+// a handle is touched.
+func (c *microsoftConnection) permitted(op *microsoftOperation) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.permittedLocked(op)
+}
+
+func (c *microsoftConnection) permittedLocked(op *microsoftOperation) error {
+	switch {
+	case c.closed || c.blocked || !c.rec.readable() || !slices.Contains(c.rec.Allowed, op.need):
+		return errMicrosoftNotAllowed
+	case c.rec.SignInRequired:
+		return errMicrosoftSignIn
+	}
+	return nil
+}
+
+// dispatch runs one operation: policy, token, current application, then
+// policy again at the gate that a change closes. call makes the request.
+func (h *MicrosoftHost) dispatch(ctx context.Context, id string, op *microsoftOperation, call func(context.Context, microsoftAuthority, microsoftToken) error) (generation string, err error) {
+	c := h.connection(id)
+	if c == nil {
+		return "", errMicrosoftUnknown
+	}
+	if err := c.permitted(op); err != nil {
+		return "", err
+	}
+	token, err := h.token(ctx, c)
+	if err != nil {
+		return "", err
+	}
+	client, err := h.apps.App(ctx, token.identity.Tenant)
+	if err != nil {
+		return "", errMicrosoftUnavailable
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	lease := &microsoftLease{cancel: cancel}
+	c.mu.Lock()
+	if err := c.permittedLocked(op); err != nil {
+		c.mu.Unlock()
+		return "", err
+	}
+	authority := microsoftAuthority{pin: c.rec.identity(), effectiveTenant: token.identity.Tenant, client: client, allowed: slices.Clone(c.rec.Allowed)}
+	generation = c.rec.Generation
+	c.inflight[lease] = struct{}{}
+	c.mu.Unlock()
+
+	err = call(ctx, authority, token)
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.inflight, lease)
+	c.idle.Broadcast()
+	switch {
+	case c.blocked || c.closed:
+		// Turned off while Microsoft answered: the agent gets nothing.
+		return "", errMicrosoftNotAllowed
+	case errors.Is(err, errMicrosoftReadRefused):
+		return "", errMicrosoftNotAllowed
+	case err != nil:
+		return "", errMicrosoftUnavailable
+	}
+	return generation, nil
+}
+
+// token returns a usable access token, refreshing when the last one is
+// spent. The refresh does not belong to the caller: once a refresh token is
+// presented, its answer must be stored even if nobody waits for it any more.
+func (h *MicrosoftHost) token(ctx context.Context, c *microsoftConnection) (microsoftToken, error) {
+	select {
+	case c.refresh <- struct{}{}:
+	case <-ctx.Done():
+		return microsoftToken{}, errMicrosoftUnavailable
+	}
+	c.mu.Lock()
+	token := c.token
+	c.mu.Unlock()
+	if token.expires.After(time.Now().Add(microsoftTokenMargin)) {
+		<-c.refresh
+		return token, nil
+	}
+	if !h.starting() {
+		<-c.refresh
+		return microsoftToken{}, errMicrosoftUnavailable
+	}
+	type answer struct {
+		token microsoftToken
+		err   error
+	}
+	done := make(chan answer, 1)
+	go func() {
+		defer h.wg.Done()
+		defer func() { <-c.refresh }()
+		token, err := h.renew(c)
+		done <- answer{token, err}
+	}()
+	select {
+	case a := <-done:
+		return a.token, a.err
+	case <-ctx.Done():
+		return microsoftToken{}, errMicrosoftUnavailable
+	}
+}
+
+// renew presents the refresh token once. The record says so, on disk, first.
+func (h *MicrosoftHost) renew(c *microsoftConnection) (microsoftToken, error) {
+	// Detached from the companion's stop as well: wait lets it finish.
+	ctx, cancel := context.WithTimeout(context.Background(), msalTimeout+10*time.Second)
+	defer cancel()
+	c.mu.Lock()
+	if c.closed || c.rec.SignInRequired {
+		c.mu.Unlock()
+		return microsoftToken{}, errMicrosoftSignIn
+	}
+	c.cancelRefresh = cancel
+	rec := c.rec
+	c.mu.Unlock()
+	assertion, err := h.assertion(ctx, rec.Tenant, rec.Client)
+	if err != nil {
+		return microsoftToken{}, errMicrosoftUnavailable
+	}
+	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		return microsoftToken{}, errMicrosoftSignIn
+	}
+	marked := c.rec
+	marked.Rotating = true
+	if h.store.write(marked) != nil {
+		c.mu.Unlock()
+		return microsoftToken{}, errMicrosoftUnavailable
+	}
+	c.rec = marked
+	c.mu.Unlock()
+
+	result, reason := h.msal(ctx, microsoftMSALRequest{Op: "refresh", Client: rec.Client, Tenant: rec.Tenant, Assertion: assertion, Home: rec.Home, Object: rec.Object, Cache: rec.Cache})
+	token, ok := microsoftToken{}, false
+	if reason == "" {
+		token, ok = result.token(rec.Client, rec.Tenant)
+		ok = ok && token.identity == rec.identity()
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	next := c.rec // the policy may have changed meanwhile
+	next.Rotating = false
+	switch {
+	case ok:
+		next.Cache, next.Scopes = result.Cache, result.Scopes
+		if h.store.write(next) != nil {
+			// The new token exists and could not be kept.
+			c.requireSignIn(h.store)
+			return microsoftToken{}, errMicrosoftSignIn
+		}
+		c.rec, c.token = next, token
+		return token, nil
+	case reason == msalTemporary || reason == msalApplication || reason == msalInvalid:
+		// Microsoft redeemed nothing, so the stored cache is still current.
+		if h.store.write(next) != nil {
+			c.requireSignIn(h.store)
+			return microsoftToken{}, errMicrosoftSignIn
+		}
+		c.rec, c.token = next, microsoftToken{}
+		return microsoftToken{}, errMicrosoftUnavailable
+	}
+	c.requireSignIn(h.store)
+	return microsoftToken{}, errMicrosoftSignIn
+}
+
+// give replaces provider identifiers by handles bound to the connection, its
+// policy generation, the one operation they are for, and an expiry.
+func (h *MicrosoftHost) give(connection, generation string, op *microsoftOperation, places []microsoftPlace) []MicrosoftPlace {
+	out := make([]MicrosoftPlace, 0, len(places))
+	now := time.Now()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.handles)+len(places) > maxMicrosoftHandles {
+		for id, old := range h.handles {
+			if !old.expires.After(now) {
+				delete(h.handles, id)
+			}
+		}
+	}
+	for _, p := range places {
+		if len(h.handles) >= maxMicrosoftHandles {
+			h.evictHandleLocked()
+		}
+		id := randomMicrosoftID()
+		h.handles[id] = microsoftHandle{connection: connection, generation: generation, op: op, target: p.id, expires: now.Add(microsoftHandleTTL)}
+		out = append(out, MicrosoftPlace{Reference: id, Name: p.name})
+	}
+	return out
+}
+
+func (h *MicrosoftHost) evictHandleLocked() {
+	var oldest string
+	var at time.Time
+	for id, x := range h.handles {
+		if oldest == "" || x.expires.Before(at) {
+			oldest, at = id, x.expires
+		}
+	}
+	delete(h.handles, oldest)
+}
+
+func (h *MicrosoftHost) dropHandles(connection string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id, x := range h.handles {
+		if x.connection == connection {
+			delete(h.handles, id)
+		}
+	}
+}
+
+// resolve checks the switch before the handle, so an agent whose access was
+// turned off is told that and not that its reference is stale.
+func (h *MicrosoftHost) resolve(connection, reference string, op *microsoftOperation) (string, error) {
+	c := h.connection(connection)
+	if c == nil {
+		return "", errMicrosoftUnknown
+	}
+	if err := c.permitted(op); err != nil {
+		return "", err
+	}
+	h.mu.Lock()
+	x, ok := h.handles[reference]
+	h.mu.Unlock()
+	c.mu.Lock()
+	current := c.rec.Generation
+	c.mu.Unlock()
+	if !ok || x.connection != connection || x.generation != current || x.op != op || !x.expires.After(time.Now()) {
+		return "", errMicrosoftUnknown
+	}
+	return x.target, nil
+}
+
+func validMicrosoftSearch(s string) bool {
+	return len(s) <= 200 && microsoftText(s) && strings.TrimSpace(s) == s
+}

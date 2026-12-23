@@ -121,11 +121,14 @@ func (h *MessagingHost) controlHandler() http.Handler {
 	})
 }
 
-// listenMessagingUse creates the person's use socket in the broker's use
+func listenMessagingUse(c Config) (*net.UnixListener, error) {
+	return listenUse(c, messagingUseSocket(c.Person))
+}
+
+// listenUse creates one of the person's use sockets in the broker's use
 // directory (companion-owned, the person's group, setgid 02750). Only a
 // socket this companion left behind is replaced; anything else refuses.
-func listenMessagingUse(c Config) (*net.UnixListener, error) {
-	path := messagingUseSocket(c.Person)
+func listenUse(c Config, path string) (*net.UnixListener, error) {
 	var st unix.Stat_t
 	if unix.Lstat(filepath.Dir(path), &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFDIR || int(st.Uid) != c.UID || int(st.Gid) != c.PersonUID || st.Mode&07777 != 02750 {
 		return nil, ErrRefused

@@ -7,7 +7,7 @@
 // account; systemd runs this service from open-habitat-secrets@.service with
 // the companion socket open-habitat-secrets@.socket.
 //
-// Its one listener is the control socket in the person's root-owned runtime
+// Its first listener is the control socket in the person's root-owned runtime
 // directory, owned by the companion in the gateway's group (0660), and every
 // accepted peer must be the gateway's kernel UID: the person, their agents,
 // root and every other account are closed before a byte is read. The control
@@ -276,10 +276,11 @@ type Status struct {
 	Connections []string `json:"connections"`
 }
 
-// Handler is the control route table. It is default-deny: the status read
-// and the messaging Settings operations, and no route returns stored
-// material. Every request has already passed the gateway peer check.
-func Handler(c Config, messaging *MessagingHost) http.Handler {
+// Handler is the control route table. It is default-deny: the status read,
+// the messaging and the protected Microsoft Settings operations, and no
+// route returns stored material. Every request has already passed the
+// gateway peer check.
+func Handler(c Config, messaging *MessagingHost, microsoft *MicrosoftHost) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.RawPath != "" || strings.Contains(r.URL.Path, "%") {
 			http.NotFound(w, r)
@@ -287,6 +288,10 @@ func Handler(c Config, messaging *MessagingHost) http.Handler {
 		}
 		if messaging != nil && strings.HasPrefix(r.URL.Path, messagingControlPrefix) {
 			messaging.controlHandler().ServeHTTP(w, r)
+			return
+		}
+		if microsoft != nil && strings.HasPrefix(r.URL.Path, microsoftControlPrefix) {
+			microsoft.controlHandler().ServeHTTP(w, r)
 			return
 		}
 		if r.URL.Path != "/v1/status" {
@@ -355,6 +360,10 @@ func Run(ctx context.Context, person string) error {
 	// Native programs write the caches; nothing the companion or they
 	// create is for anyone else, whatever umask the unit gave.
 	unix.Umask(0o077)
+	// A core file of the companion or a child would hold what they hold.
+	if unix.Setrlimit(unix.RLIMIT_CORE, &unix.Rlimit{}) != nil {
+		return ErrRefused
+	}
 	c, err := Resolve(person)
 	if err != nil {
 		return err
@@ -394,5 +403,21 @@ func Run(ctx context.Context, person string) error {
 			}()
 		}
 	}
-	return Serve(ctx, ln, c, Handler(c, messaging))
+	// Unusable Microsoft state fails that connection closed, not the rest.
+	microsoft, err := newMicrosoftHost(ctx, c.State, gatewayApps{socket: MicrosoftAppsSocket, gatewayUID: c.GatewayUID})
+	if err != nil {
+		return Serve(ctx, ln, c, Handler(c, messaging, nil))
+	}
+	// A stopping companion still stores a rotation Microsoft has answered.
+	defer func() {
+		cancel()
+		microsoft.wait()
+	}()
+	if use, err := listenUse(c, microsoftUseSocket(c.Person)); err == nil {
+		defer use.Close()
+		go func() {
+			_ = serveMicrosoftUse(ctx, use, c, microsoft)
+		}()
+	}
+	return Serve(ctx, ln, c, Handler(c, messaging, microsoft))
 }

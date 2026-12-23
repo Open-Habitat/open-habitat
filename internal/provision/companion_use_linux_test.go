@@ -183,7 +183,7 @@ func TestUsePlaneLifecycleAsRoot(t *testing.T) {
 	}
 	// The companion's own use sockets may outlive it; the same name owned by
 	// anyone else is still an unknown route.
-	for _, name := range []string{messagingUseName} {
+	for _, name := range []string{"messaging.sock", "microsoft.sock"} {
 		sock := filepath.Join(dir, name)
 		for _, owner := range []struct {
 			uid, gid int

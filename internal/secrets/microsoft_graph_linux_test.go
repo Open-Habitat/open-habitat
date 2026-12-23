@@ -20,12 +20,14 @@ import (
 	"time"
 )
 
-func syntheticMicrosoftRead() (microsoftLibraryRead, microsoftToken) {
+const syntheticDrive = "b!synthetic_drive-123"
+
+func syntheticMicrosoftRead() (microsoftAuthority, microsoftToken) {
 	pin := microsoftIdentity{
 		Tenant: "11111111-2222-4333-8444-555555555555", Client: "22222222-2222-4333-8444-555555555555",
 		HomeAccount: "home-account", LocalObject: "33333333-2222-4333-8444-555555555555",
 	}
-	return microsoftLibraryRead{pin: pin, effectiveTenant: pin.Tenant, client: pin.Client, drive: "b!synthetic_drive-123", filesRead: true},
+	return microsoftAuthority{pin: pin, effectiveTenant: pin.Tenant, client: pin.Client, allowed: []string{MicrosoftFilesRead}},
 		microsoftToken{identity: pin, scopes: []string{"User.Read", "Files.Read.All", "Sites.Read.All"},
 			audience: "https://graph.microsoft.com", bearer: "synthetic-access", expires: time.Now().Add(time.Hour)}
 }
@@ -80,7 +82,7 @@ func TestMicrosoftLibraryReadDispatchAndProjection(t *testing.T) {
 		],"@odata.nextLink":"https://graph.microsoft.com/v1.0/next?capability=private"}`)
 	})
 	read, token := syntheticMicrosoftRead()
-	out, err := g.listLibraryRoot(t.Context(), read, token)
+	out, err := g.listLibraryRoot(t.Context(), read, token, syntheticDrive)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,36 +100,35 @@ func TestMicrosoftLibraryReadRefusalsNeverDispatch(t *testing.T) {
 		t.Error("denied call reached Graph")
 		w.WriteHeader(http.StatusBadRequest)
 	})
-	cases := map[string]func(*microsoftLibraryRead, *microsoftToken){
-		"off by default":   func(r *microsoftLibraryRead, _ *microsoftToken) { r.filesRead = false },
-		"withdrawn tenant": func(r *microsoftLibraryRead, _ *microsoftToken) { r.effectiveTenant = "" },
-		"app replaced":     func(r *microsoftLibraryRead, _ *microsoftToken) { r.client = r.pin.LocalObject },
-		"no pinned object": func(r *microsoftLibraryRead, k *microsoftToken) { r.pin.LocalObject, k.identity.LocalObject = "", "" },
-		"no home account":  func(r *microsoftLibraryRead, k *microsoftToken) { r.pin.HomeAccount, k.identity.HomeAccount = "", "" },
-		"non-GUID authority": func(r *microsoftLibraryRead, k *microsoftToken) {
+	cases := map[string]func(*microsoftAuthority, *microsoftToken){
+		"off by default":   func(r *microsoftAuthority, _ *microsoftToken) { r.allowed = nil },
+		"withdrawn tenant": func(r *microsoftAuthority, _ *microsoftToken) { r.effectiveTenant = "" },
+		"app replaced":     func(r *microsoftAuthority, _ *microsoftToken) { r.client = r.pin.LocalObject },
+		"no pinned object": func(r *microsoftAuthority, k *microsoftToken) { r.pin.LocalObject, k.identity.LocalObject = "", "" },
+		"no home account":  func(r *microsoftAuthority, k *microsoftToken) { r.pin.HomeAccount, k.identity.HomeAccount = "", "" },
+		"non-GUID authority": func(r *microsoftAuthority, k *microsoftToken) {
 			r.pin.Tenant, r.effectiveTenant, k.identity.Tenant = "common", "common", "common"
 		},
-		"raw drive reference":  func(r *microsoftLibraryRead, _ *microsoftToken) { r.drive = "b!a%2fb/../me" },
-		"another token tenant": func(r *microsoftLibraryRead, k *microsoftToken) { k.identity.Tenant = r.pin.Client },
-		"another token client": func(r *microsoftLibraryRead, k *microsoftToken) { k.identity.Client = r.pin.Tenant },
-		"another home account": func(_ *microsoftLibraryRead, k *microsoftToken) { k.identity.HomeAccount = "other" },
-		"another local object": func(r *microsoftLibraryRead, k *microsoftToken) { k.identity.LocalObject = r.pin.Client },
-		"another audience":     func(_ *microsoftLibraryRead, k *microsoftToken) { k.audience = "https://site.invalid" },
-		"narrower grant":       func(_ *microsoftLibraryRead, k *microsoftToken) { k.scopes = []string{"User.Read", "Sites.Read.All"} },
-		"broader not inferred": func(_ *microsoftLibraryRead, k *microsoftToken) {
+		"another token tenant": func(r *microsoftAuthority, k *microsoftToken) { k.identity.Tenant = r.pin.Client },
+		"another token client": func(r *microsoftAuthority, k *microsoftToken) { k.identity.Client = r.pin.Tenant },
+		"another home account": func(_ *microsoftAuthority, k *microsoftToken) { k.identity.HomeAccount = "other" },
+		"another local object": func(r *microsoftAuthority, k *microsoftToken) { k.identity.LocalObject = r.pin.Client },
+		"another audience":     func(_ *microsoftAuthority, k *microsoftToken) { k.audience = "https://site.invalid" },
+		"narrower grant":       func(_ *microsoftAuthority, k *microsoftToken) { k.scopes = []string{"User.Read", "Sites.Read.All"} },
+		"broader not inferred": func(_ *microsoftAuthority, k *microsoftToken) {
 			k.scopes = []string{"User.Read", "Files.ReadWrite.All"}
 		},
-		"no identity scope": func(_ *microsoftLibraryRead, k *microsoftToken) { k.scopes = []string{"Files.Read.All"} },
-		"empty bearer":      func(_ *microsoftLibraryRead, k *microsoftToken) { k.bearer = "" },
-		"oversized bearer":  func(_ *microsoftLibraryRead, k *microsoftToken) { k.bearer = strings.Repeat("a", (32<<10)+1) },
-		"invalid bearer":    func(_ *microsoftLibraryRead, k *microsoftToken) { k.bearer = "not\r\na-token" },
-		"expired":           func(_ *microsoftLibraryRead, k *microsoftToken) { k.expires = time.Now().Add(-time.Second) },
+		"no identity scope": func(_ *microsoftAuthority, k *microsoftToken) { k.scopes = []string{"Files.Read.All"} },
+		"empty bearer":      func(_ *microsoftAuthority, k *microsoftToken) { k.bearer = "" },
+		"oversized bearer":  func(_ *microsoftAuthority, k *microsoftToken) { k.bearer = strings.Repeat("a", (32<<10)+1) },
+		"invalid bearer":    func(_ *microsoftAuthority, k *microsoftToken) { k.bearer = "not\r\na-token" },
+		"expired":           func(_ *microsoftAuthority, k *microsoftToken) { k.expires = time.Now().Add(-time.Second) },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
 			read, token := syntheticMicrosoftRead()
 			mutate(&read, &token)
-			if page, err := g.listLibraryRoot(t.Context(), read, token); !errors.Is(err, errMicrosoftReadRefused) || page.Entries != nil || page.More || page.Omitted {
+			if page, err := g.listLibraryRoot(t.Context(), read, token, syntheticDrive); !errors.Is(err, errMicrosoftReadRefused) || page.Entries != nil || page.More || page.Omitted {
 				t.Fatalf("not refused: %+v, %v", page, err)
 			}
 			if dials.Load() != 0 {
@@ -135,11 +136,42 @@ func TestMicrosoftLibraryReadRefusalsNeverDispatch(t *testing.T) {
 			}
 		})
 	}
+	for name, call := range map[string]func(microsoftAuthority, microsoftToken) error{
+		"raw drive reference": func(a microsoftAuthority, k microsoftToken) error {
+			_, err := g.listLibraryRoot(t.Context(), a, k, "b!a%2fb/../me")
+			return err
+		},
+		"no drive": func(a microsoftAuthority, k microsoftToken) error {
+			_, err := g.listLibraryRoot(t.Context(), a, k, "")
+			return err
+		},
+		"raw site reference": func(a microsoftAuthority, k microsoftToken) error {
+			_, err := g.listLibraries(t.Context(), a, k, "root/../../me")
+			return err
+		},
+		"site search without Sites.Read.All": func(a microsoftAuthority, k microsoftToken) error {
+			k.scopes = []string{"User.Read", "Files.Read.All"}
+			_, err := g.findSites(t.Context(), a, k, "reports")
+			return err
+		},
+		"site search switched off": func(a microsoftAuthority, k microsoftToken) error {
+			a.allowed = nil
+			_, err := g.findSites(t.Context(), a, k, "reports")
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			read, token := syntheticMicrosoftRead()
+			if err := call(read, token); !errors.Is(err, errMicrosoftReadRefused) || dials.Load() != 0 {
+				t.Fatalf("not refused before dialling: %v, %d dials", err, dials.Load())
+			}
+		})
+	}
 	t.Run("cancelled", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		read, token := syntheticMicrosoftRead()
-		if _, err := g.listLibraryRoot(ctx, read, token); !errors.Is(err, errMicrosoftReadRefused) || dials.Load() != 0 {
+		if _, err := g.listLibraryRoot(ctx, read, token, syntheticDrive); !errors.Is(err, errMicrosoftReadRefused) || dials.Load() != 0 {
 			t.Fatalf("cancelled read: %v, %d dials", err, dials.Load())
 		}
 	})
@@ -169,7 +201,7 @@ func TestMicrosoftLibraryReadProviderFailures(t *testing.T) {
 				_, _ = io.WriteString(w, tc.body)
 			})
 			read, token := syntheticMicrosoftRead()
-			if page, err := g.listLibraryRoot(t.Context(), read, token); !errors.Is(err, errMicrosoftGraph) || page.Entries != nil || page.More {
+			if page, err := g.listLibraryRoot(t.Context(), read, token, syntheticDrive); !errors.Is(err, errMicrosoftGraph) || page.Entries != nil || page.More {
 				t.Fatalf("provider failure escaped: %+v, %v", page, err)
 			}
 			if dispatched.Load() != 1 || dials.Load() != 1 {
