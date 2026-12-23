@@ -102,6 +102,15 @@ export default locale("zh-TW", experimentalFeaturesText, {
         "還需要開啟「伺服器內共用」。開啟後，你的代理可以替換其他人已經看得到的內容，但無法變更誰看得到。公開連結和現有的分享不會自動開始更新。關閉這項功能不會暫停已在跟隨新版本的分享：請從卡片暫停。",
       caption: "改回某個版本",
     },
+    "microsoft-protected": {
+      name: "受保護的Microsoft連線",
+      desc: "登入Microsoft時不讓代理看到登入資訊，並由你決定代理可以做什麼。",
+      where: "設定 › 代理可用的資料 › 受保護的Microsoft連線。",
+      shows: "連線狀態，以及代理可以執行的操作。一開始不允許任何操作。",
+      needs:
+        "管理員必須已核准你的組織。你現有的Microsoft連線不會改變。關閉這項實驗功能會隱藏連線，但不會中斷連線。",
+      caption: "代理可以做什麼",
+    },
     "microsoft-folder-pin": {
       name: "伺服器上的Microsoft資料夾",
       desc: "每個Microsoft連線可以在伺服器上保留一個OneDrive或SharePoint資料夾。",

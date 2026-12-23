@@ -51,7 +51,7 @@ Every call passes: policy, token (refreshed if spent), the gateway's current app
 
 ## Proof
 
-- `web/tests/microsoft-protected.spec.ts`: the states above in Finnish and US English at 1280 and 390 px with axe, through the real gateway routes; a change the host did not confirm is never shown as made. Pictures at scale 2: `/var/tmp/agent-keep/m365-permissions/` (`fi-FI-1280`, `fi-FI-390`, `en-US-1280`, `en-US-390`, `conversation-*.png`). Texts also exist in UK English and Simplified Chinese; those have no pictures.
+- `web/tests/microsoft-protected.spec.ts`: the states above in Finnish and US English at 1280 and 390 px with axe, through the real gateway routes; a change the host did not confirm is never shown as made. Pictures at scale 2: `/var/tmp/agent-keep/m365-permissions/` (`fi-FI-1280`, `fi-FI-390`, `en-US-1280`, `en-US-390`, `conversation-*.png`). Texts also exist in UK English and both Chinese variants; those have no pictures.
 - Real Pi carries the typed refusal to the live view and to saved history, also from a script, and another server that sends the same marker is not believed (`internal/daemon`, `TestToolOutcome…`).
 - Review of this round by GPT-6 Astra: two findings fixed with a spec each (an old choice called current when it could not be read again; *nothing allowed* could not be saved after a failed save). One dropped: a project the person trusts can replace the `ms-protected` entry with its own program named `open-habitat` and so make the same notice appear. All relay notices are recognised this way, the notice gives no authority, and the link goes to the person's own settings.
 

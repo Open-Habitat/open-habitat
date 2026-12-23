@@ -204,6 +204,10 @@ export default settingsIndexLocale("zh-TW", {
         label: "Microsoft 365",
         desc: "Outlook、日曆、聯絡人、OneDrive和SharePoint。",
       },
+      "protected-microsoft": {
+        label: "受保護的Microsoft連線",
+        desc: "決定代理可以在你的Microsoft帳號中做什麼。",
+      },
       apple: {
         label: "Apple（iCloud）",
         desc: "使用App專用密碼存取iCloud郵件、日曆和聯絡人。",
@@ -341,6 +345,10 @@ export default settingsIndexLocale("zh-TW", {
       "conversation-handoff": {
         label: "對話交接",
         desc: "代理可以在同一工作區的新對話中準備下一階段的工作。",
+      },
+      "microsoft-protected": {
+        label: "受保護的Microsoft連線",
+        desc: "登入時不讓代理看到登入資訊，並限制代理可以做什麼。",
       },
       "microsoft-folder-pin": {
         label: "伺服器上的Microsoft資料夾",
