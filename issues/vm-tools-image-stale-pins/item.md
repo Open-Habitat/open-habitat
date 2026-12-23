@@ -2,13 +2,14 @@
 created: 2026-12-23
 updated: 2026-12-23
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: worker run
 source_ref: taskfleet:01maj8v1tr3088eqj2c09rpaxy/vm-tools-image-stale-pins
 originating_run: 01maj8v1tr3088eqj2c09rpaxy
 originating_run_kind: spinoff
+closed: 2026-12-23
 ---
 
 # VM tools image cannot be built: pinned Ubuntu package versions are gone
@@ -23,4 +24,12 @@ Effect: `scripts/vm-test.sh`, `scripts/test-native-pi-notice.sh` and the default
 
 Reproduce: `podman build -f test/vm/Containerfile test/vm`.
 
-Done when a clean host can build the image and the recipe does not break each time Ubuntu replaces a package version.
+## Acceptance Criteria
+
+- [x] A no-cache rootless build succeeds from the pinned base, installs the exact tool versions from a dated archive, and retains the checksum-verified quota modules.
+
+## Resolution
+
+### 2026-12-23T21:19:53Z · @issuectl
+
+Clean rootless image build and networkless image smoke passed using the pinned Ubuntu snapshot. See result.md.
