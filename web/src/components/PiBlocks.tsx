@@ -64,6 +64,7 @@ function OutcomeAction({ outcome }: { outcome: ToolOutcome }) {
     shared ||
     !routed ||
     (outcome !== "microsoft_not_allowed" &&
+      outcome !== "microsoft_not_granted" &&
       outcome !== "microsoft_sign_in_required")
   )
     return null;

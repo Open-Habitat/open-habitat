@@ -105,7 +105,8 @@ export default locale("zh-CN", experimentalFeaturesText, {
       name: "受保护的Microsoft连接",
       desc: "登录Microsoft时不让智能体看到登录信息，并由你决定它可以做什么。",
       where: "设置 › 智能体可用数据 › 受保护的Microsoft连接。",
-      shows: "连接状态，以及允许智能体执行的操作。一开始不允许任何操作。",
+      shows:
+        "在此版本中，智能体可以查找和下载SharePoint文件、读取邮件以及撰写草稿，但无法发送邮件。你可以分别允许每一项，一开始全部阻止。",
       needs:
         "管理员必须已批准你的组织。你现有的Microsoft连接不会改变。关闭此实验功能会隐藏连接，但不会断开连接。",
       caption: "智能体可以做什么",

@@ -41,11 +41,26 @@ export default locale("zh-TW", microsoftProtectedText, {
   },
 
   services: "連線狀態",
-  service: { files: "檔案" },
-  serviceDetail: {
-    files:
-      "代理可以尋找SharePoint網站，並查看文件庫中檔案和資料夾的名稱，但無法開啟檔案內容。",
+  service: { files: "檔案", mail: "郵件" },
+  switch: {
+    files_read: {
+      name: "檔案名稱",
+      detail: "尋找SharePoint網站，並查看文件庫中檔案和資料夾的名稱。",
+    },
+    files_content: {
+      name: "檔案內容",
+      detail: "搜尋檔案內容，並將檔案下載到此伺服器。",
+    },
+    mail_read: {
+      name: "讀取郵件",
+      detail: "讀取和搜尋郵件，並下載郵件附件。",
+    },
+    mail_drafts: {
+      name: "草稿",
+      detail: "撰寫草稿，並修改它自己撰寫的草稿。",
+    },
   },
+  newBadge: "新",
   serviceState: {
     allowed: "已允許",
     blocked: "已封鎖",
@@ -61,15 +76,20 @@ export default locale("zh-TW", microsoftProtectedText, {
   bundle: {
     read: {
       name: "讀取與搜尋",
-      detail: "尋找網站，以及查看文件庫中檔案和資料夾的名稱。不包含檔案內容。",
+      detail: "代理可以查看並帶入對話的內容。",
+    },
+    change: {
+      name: "變更",
+      detail: "草稿保留在Outlook的「草稿」資料夾中，由你自己寄出。",
     },
   },
   bundleServices: (bundle) => `${bundle}：服務`,
   allowed: "已允許",
   blocked: "已封鎖",
-  partial: (on, all) => `部分允許：${on}項服務，共${all}項`,
+  partial: (on, all) => `部分允許：${on}項，共${all}項`,
   notGranted: "Microsoft未授予",
-  notGrantedReason: "你的組織沒有授予這項權限。管理員可以在Microsoft中新增。",
+  notGrantedReason:
+    "你的組織沒有授予標示鎖頭的權限。管理員在Microsoft中新增後，請重新登入。",
   changedElsewhere: "這個選擇已在其他地方變更。現在顯示的是最新狀態。",
   changeFailed: "未能儲存你的選擇。",
 

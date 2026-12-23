@@ -41,11 +41,26 @@ export default locale("zh-CN", microsoftProtectedText, {
   },
 
   services: "连接状态",
-  service: { files: "文件" },
-  serviceDetail: {
-    files:
-      "智能体可以查找SharePoint站点，并查看文档库中文件和文件夹的名称，但无法打开文件内容。",
+  service: { files: "文件", mail: "邮件" },
+  switch: {
+    files_read: {
+      name: "文件名称",
+      detail: "查找SharePoint站点，并查看文档库中文件和文件夹的名称。",
+    },
+    files_content: {
+      name: "文件内容",
+      detail: "搜索文件内容，并将文件下载到此服务器。",
+    },
+    mail_read: {
+      name: "读取邮件",
+      detail: "读取和搜索邮件，并下载邮件附件。",
+    },
+    mail_drafts: {
+      name: "草稿",
+      detail: "撰写草稿，并修改它自己撰写的草稿。",
+    },
   },
+  newBadge: "新",
   serviceState: {
     allowed: "已允许",
     blocked: "已阻止",
@@ -61,15 +76,20 @@ export default locale("zh-CN", microsoftProtectedText, {
   bundle: {
     read: {
       name: "读取和搜索",
-      detail: "查找站点，以及查看文档库中文件和文件夹的名称。不包括文件内容。",
+      detail: "智能体可以查看并带入对话的内容。",
+    },
+    change: {
+      name: "更改",
+      detail: "草稿保存在Outlook的“草稿”文件夹中，由你自己发送。",
     },
   },
   bundleServices: (bundle) => `${bundle}：服务`,
   allowed: "已允许",
   blocked: "已阻止",
-  partial: (on, all) => `部分允许：${on}项服务，共${all}项`,
+  partial: (on, all) => `部分允许：${on}项，共${all}项`,
   notGranted: "Microsoft未授予",
-  notGrantedReason: "你的组织未授予此权限。管理员可以在Microsoft中添加。",
+  notGrantedReason:
+    "你的组织未授予带锁标记的权限。管理员在Microsoft中添加后，请重新登录。",
   changedElsewhere: "该选择已在其他地方更改。现在显示的是最新状态。",
   changeFailed: "未能保存你的选择。",
 

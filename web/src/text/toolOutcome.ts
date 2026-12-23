@@ -3,6 +3,8 @@ import { catalog } from "../i18n";
 const fi = {
   microsoft_not_allowed:
     "Asetuksesi eivät salli tätä agentille, joten kutsu ei lähtenyt Microsoftille.",
+  microsoft_not_granted:
+    "Organisaatiosi ei ole antanut tähän lupaa Microsoftissa, joten kutsu ei lähtenyt.",
   microsoft_sign_in_required:
     "Microsoft-kirjautuminen on uusittava, joten kutsu ei lähtenyt Microsoftille.",
   microsoft_write_unknown:
@@ -22,6 +24,8 @@ export type ToolOutcome = keyof typeof fi;
 export const toolOutcomeText = catalog(fi, {
   microsoft_not_allowed:
     "Your settings don't allow the agent to do this, so nothing was sent to Microsoft.",
+  microsoft_not_granted:
+    "Your organization has not granted this in Microsoft, so nothing was sent.",
   microsoft_sign_in_required:
     "You need to sign in to Microsoft again, so nothing was sent to Microsoft.",
   microsoft_write_unknown:
@@ -38,11 +42,13 @@ export const toolOutcomeText = catalog(fi, {
 
 const actions = {
   microsoft_not_allowed: "Muuta valintaa",
+  microsoft_not_granted: "Näytä yhteys",
   microsoft_sign_in_required: "Kirjaudu uudelleen",
 };
 
 /** The one next step beside an outcome the person can settle in Settings. */
 export const toolOutcomeActionText = catalog(actions, {
   microsoft_not_allowed: "Change the setting",
+  microsoft_not_granted: "Show the connection",
   microsoft_sign_in_required: "Sign in again",
 });

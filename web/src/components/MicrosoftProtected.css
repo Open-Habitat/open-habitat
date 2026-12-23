@@ -72,9 +72,6 @@
 .mp-detail {
   margin: 0 var(--ah-s5) var(--ah-s4);
 }
-.mp-detail p {
-  margin: var(--ah-s1) 0 0;
-}
 .mp-account {
   display: block;
   color: var(--ah-ink);
@@ -96,11 +93,57 @@
   flex: 1;
   min-width: 0;
 }
-.mp-bundle > .mp-chips,
-.mp-bundle > p {
-  padding-left: calc(28px + var(--ah-s3));
+.mp-switches {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--ah-s2) var(--ah-s3);
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 calc(28px + var(--ah-s3));
+  border: 0;
+}
+.mp-switch {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.mp-switch > button {
+  justify-self: start;
+}
+.mp-new {
+  padding: 0 6px;
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-ok-soft);
+  color: var(--ah-ok);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.mp-ungranted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s2) var(--ah-s3);
+}
+.mp-ungranted > p {
+  flex: 1 1 16rem;
+}
+.mp-detail ul {
+  display: grid;
+  gap: var(--ah-s2);
+  margin: var(--ah-s2) 0 0;
+  padding: 0;
+  list-style: none;
 }
 @media (max-width: 600px) {
+  .mp-switches {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mp-switch {
+    row-gap: var(--ah-s1);
+  }
   .mp-note,
   .mp-card > .mp-chips {
     padding-inline: var(--ah-s4);

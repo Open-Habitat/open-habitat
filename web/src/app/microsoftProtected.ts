@@ -9,7 +9,11 @@ import { boundedJSON } from "./speech";
 
 /** What this release can enforce. An operation that is not here does not
  * exist for the agent, so the page never shows it as a disabled choice. */
-export type MicrosoftSwitch = "files_read";
+export type MicrosoftSwitch =
+  | "files_read"
+  | "files_content"
+  | "mail_read"
+  | "mail_drafts";
 
 export type MicrosoftConnection = {
   id: string;
@@ -18,6 +22,8 @@ export type MicrosoftConnection = {
   state: "ready" | "sign_in_required" | "blocked" | "application_changed";
   granted: MicrosoftSwitch[];
   allowed: MicrosoftSwitch[];
+  /** Came with a release after the person's last choice; off until chosen. */
+  new: MicrosoftSwitch[];
   generation?: string;
 };
 

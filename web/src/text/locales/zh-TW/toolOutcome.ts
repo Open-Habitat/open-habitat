@@ -4,6 +4,8 @@ import { toolOutcomeActionText, toolOutcomeText } from "../../toolOutcome";
 export default locale("zh-TW", toolOutcomeText, {
   microsoft_not_allowed:
     "你的設定不允許代理執行這項操作，因此沒有向Microsoft傳送任何要求。",
+  microsoft_not_granted:
+    "你的組織沒有在Microsoft中授予這項權限，因此沒有傳送任何要求。",
   microsoft_sign_in_required:
     "你需要重新登入Microsoft，因此沒有向Microsoft傳送任何要求。",
   microsoft_write_unknown:
@@ -20,5 +22,6 @@ export default locale("zh-TW", toolOutcomeText, {
 
 locale("zh-TW", toolOutcomeActionText, {
   microsoft_not_allowed: "變更設定",
+  microsoft_not_granted: "檢視連線",
   microsoft_sign_in_required: "重新登入",
 });

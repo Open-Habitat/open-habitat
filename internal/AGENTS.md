@@ -185,7 +185,13 @@ The packages divide the work as follows.
   closed operation table (`microsoft_graph_linux.go`), never a path, URL or
   provider identifier; a new effect is a new row with its personal switch and
   a test that a denied call dials nothing, and it never widens an existing
-  switch. Policy, disconnect and sign-in go through the one gate that cancels
+  switch: a switch promised what its text said on the day a person turned it
+  on, so a later ability arrives as its own, off and marked new. A file's
+  bytes cross in frames under the lease, the one redirect that leads to them
+  is followed only to Microsoft's storage on a public address, and its address
+  is a capability that no reply, error or log may hold. A write whose answer
+  was lost is reported as unknown, never as undone. The agent changes only
+  drafts it made. No row sends, shares, moves or deletes. Policy, disconnect and sign-in go through the one gate that cancels
   and drains what is in flight before they answer. A refresh token is
   presented only after the record on disk says so, and its answer is stored
   before the token is used; anything uncertain needs a fresh sign-in, never a

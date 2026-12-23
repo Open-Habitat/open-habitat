@@ -46,11 +46,29 @@ const fi = {
   },
 
   services: "Yhteyden tila",
-  service: { files: "Tiedostot" },
-  serviceDetail: {
-    files:
-      "Agentti voi etsiä SharePoint-sivustoja ja nähdä kirjaston tiedostojen ja kansioiden nimet. Tiedostojen sisältöä se ei voi avata.",
+  service: { files: "Tiedostot", mail: "Sähköposti" },
+  switch: {
+    files_read: {
+      name: "Tiedostojen nimet",
+      detail:
+        "Etsiä SharePoint-sivustoja ja nähdä kirjastojen tiedostojen ja kansioiden nimet.",
+    },
+    files_content: {
+      name: "Tiedostojen sisältö",
+      detail:
+        "Hakea tiedostojen sisällöstä ja ladata tiedostoja tälle palvelimelle.",
+    },
+    mail_read: {
+      name: "Sähköpostin luku",
+      detail: "Lukea ja hakea viestejä ja ladata niiden liitteitä.",
+    },
+    mail_drafts: {
+      name: "Luonnokset",
+      detail:
+        "Kirjoittaa luonnoksia ja muuttaa niitä, jotka se on itse tehnyt.",
+    },
   },
+  newBadge: "Uusi",
   serviceState: {
     allowed: "Sallittu",
     blocked: "Estetty",
@@ -67,17 +85,21 @@ const fi = {
   bundle: {
     read: {
       name: "Lukeminen ja haku",
+      detail: "Mitä agentti saa nähdä ja tuoda keskusteluun.",
+    },
+    change: {
+      name: "Muutokset",
       detail:
-        "Sivustojen haku sekä kirjastojen tiedostojen ja kansioiden nimet. Ei tiedostojen sisältöä.",
+        "Luonnokset jäävät Outlookin Luonnokset-kansioon, ja sinä lähetät ne itse.",
     },
   },
   bundleServices: (bundle: string) => `${bundle}: palvelut`,
   allowed: "Sallittu",
   blocked: "Estetty",
-  partial: (on: number, all: number) => `Osittain: ${on}/${all} palvelua`,
+  partial: (on: number, all: number) => `Osittain: ${on}/${all}`,
   notGranted: "Microsoft ei myönnä",
   notGrantedReason:
-    "Organisaatiosi ei ole myöntänyt tätä oikeutta. Ylläpitäjä voi lisätä sen Microsoftissa.",
+    "Lukolla merkittyihin organisaatiosi ei ole antanut lupaa. Kun ylläpitäjä on lisännyt luvan Microsoftissa, kirjaudu uudelleen.",
   changedElsewhere:
     "Valinta oli jo muuttunut toisaalla. Näet nyt ajantasaisen tilan.",
   changeFailed: "Valintaa ei saatu tallennettua.",
@@ -144,11 +166,27 @@ export const microsoftProtectedText = catalog(
     },
 
     services: "Connection status",
-    service: { files: "Files" },
-    serviceDetail: {
-      files:
-        "The agent can find SharePoint sites and see the names of the files and folders in a library. It cannot open a file's contents.",
+    service: { files: "Files", mail: "Mail" },
+    switch: {
+      files_read: {
+        name: "File names",
+        detail:
+          "Find SharePoint sites and see the names of files and folders in libraries.",
+      },
+      files_content: {
+        name: "File contents",
+        detail: "Search inside files and download files to this server.",
+      },
+      mail_read: {
+        name: "Read mail",
+        detail: "Read and search messages and download their attachments.",
+      },
+      mail_drafts: {
+        name: "Drafts",
+        detail: "Write drafts, and change the ones it wrote itself.",
+      },
     },
+    newBadge: "New",
     serviceState: {
       allowed: "Allowed",
       blocked: "Blocked",
@@ -164,17 +202,21 @@ export const microsoftProtectedText = catalog(
     bundle: {
       read: {
         name: "Reading and search",
+        detail: "What the agent may see and bring into a conversation.",
+      },
+      change: {
+        name: "Changes",
         detail:
-          "Finding sites, and the names of files and folders in libraries. Not file contents.",
+          "Drafts stay in Outlook's Drafts folder, and you send them yourself.",
       },
     },
     bundleServices: (bundle) => `${bundle}: services`,
     allowed: "Allowed",
     blocked: "Blocked",
-    partial: (on, all) => `Partly: ${on} of ${all} services`,
+    partial: (on, all) => `Partly: ${on} of ${all}`,
     notGranted: "Not granted by Microsoft",
     notGrantedReason:
-      "Your organization has not granted this permission. Your administrator can add it in Microsoft.",
+      "Your organization has not granted what is marked with a lock. When your administrator has added it in Microsoft, sign in again.",
     changedElsewhere:
       "The choice had already changed somewhere else. You now see the current state.",
     changeFailed: "Your choice could not be saved.",
@@ -203,7 +245,7 @@ export const microsoftProtectedText = catalog(
         "Your administrator has replaced the organisation's application. Sign in again, then choose what the agent may do.",
     },
     notGrantedReason:
-      "Your organisation has not granted this permission. Your administrator can add it in Microsoft.",
+      "Your organisation has not granted what is marked with a lock. When your administrator has added it in Microsoft, sign in again.",
     organisation: "Organisation",
   },
 );

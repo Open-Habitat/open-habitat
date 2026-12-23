@@ -106,7 +106,8 @@ export default locale("zh-TW", experimentalFeaturesText, {
       name: "受保護的Microsoft連線",
       desc: "登入Microsoft時不讓代理看到登入資訊，並由你決定代理可以做什麼。",
       where: "設定 › 代理可用的資料 › 受保護的Microsoft連線。",
-      shows: "連線狀態，以及代理可以執行的操作。一開始不允許任何操作。",
+      shows:
+        "在這個版本中，代理可以尋找和下載SharePoint檔案、讀取郵件以及撰寫草稿，但無法寄出郵件。你可以分別允許每一項，一開始全部封鎖。",
       needs:
         "管理員必須已核准你的組織。你現有的Microsoft連線不會改變。關閉這項實驗功能會隱藏連線，但不會中斷連線。",
       caption: "代理可以做什麼",

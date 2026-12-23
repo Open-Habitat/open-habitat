@@ -92,12 +92,12 @@ func (f *fixtureMicrosoft) call(_ context.Context, person string, _ int, c secre
 			return v.Tenant == tenant
 		})
 		f.conns = append(f.conns, secrets.MicrosoftConnectionView{ID: f.id(), Tenant: tenant, Client: f.client(), Address: "aino@example.test", State: secrets.MicrosoftReady,
-			Granted: []string{secrets.MicrosoftFilesRead}, Allowed: allowed, Generation: f.id()})
+			Granted: []string{secrets.MicrosoftFilesRead, secrets.MicrosoftFilesContent, secrets.MicrosoftMailRead, secrets.MicrosoftMailDrafts}, Allowed: allowed, New: []string{}, Generation: f.id()})
 	case "allow":
 		if at < 0 || f.conns[at].Generation != c.Generation {
 			return secrets.MicrosoftReply{}, secrets.ErrMicrosoftRefused
 		}
-		f.conns[at].Allowed, f.conns[at].Generation = append([]string{}, c.Allowed...), f.id()
+		f.conns[at].Allowed, f.conns[at].New, f.conns[at].Generation = append([]string{}, c.Allowed...), []string{}, f.id()
 		if f.conns[at].State == secrets.MicrosoftBlocked {
 			f.conns[at].State = secrets.MicrosoftReady
 		}
@@ -143,14 +143,18 @@ func (f *fixtureMicrosoft) serve(w http.ResponseWriter, r *http.Request) {
 		f.reason = value
 	case "fail":
 		f.fail = value
-	case "ungranted":
+	case "ungranted": // the organisation approved files alone
 		for i := range f.conns {
-			f.conns[i].Granted, f.conns[i].Allowed = []string{}, []string{}
+			f.conns[i].Granted, f.conns[i].Allowed = []string{secrets.MicrosoftFilesRead, secrets.MicrosoftFilesContent}, []string{}
+		}
+	case "upgraded": // the choice was made in the first release
+		for i := range f.conns {
+			f.conns[i].Allowed, f.conns[i].New = []string{secrets.MicrosoftFilesRead}, []string{secrets.MicrosoftFilesContent, secrets.MicrosoftMailRead, secrets.MicrosoftMailDrafts}
 		}
 	case "state":
 		for i := range f.conns {
 			if value == "unreadable" {
-				f.conns[i] = secrets.MicrosoftConnectionView{ID: f.conns[i].ID, State: secrets.MicrosoftBlocked, Granted: []string{}, Allowed: []string{}}
+				f.conns[i] = secrets.MicrosoftConnectionView{ID: f.conns[i].ID, State: secrets.MicrosoftBlocked, Granted: []string{}, Allowed: []string{}, New: []string{}}
 				continue
 			}
 			f.conns[i].State = value

@@ -36,19 +36,56 @@ type Text = ReturnType<typeof useText<typeof microsoftProtectedText.fi>>;
 type Service = keyof Text["service"];
 type Bundle = keyof Text["bundle"];
 
-/** What the companion enforces today, by bundle (Nipuittain) and service. A
- * bundle or service without a switch here is not on the page at all. */
+/** What the companion enforces today, by bundle (Nipuittain) and service. An
+ * operation without a switch here is not on the page at all. `needs` is the
+ * switch one makes no sense without; the host refuses the pair otherwise. */
 const switches: readonly {
   id: MicrosoftSwitch;
   bundle: Bundle;
   service: Service;
-}[] = [{ id: "files_read", bundle: "read", service: "files" }];
+  needs?: MicrosoftSwitch;
+}[] = [
+  { id: "files_read", bundle: "read", service: "files" },
+  {
+    id: "files_content",
+    bundle: "read",
+    service: "files",
+    needs: "files_read",
+  },
+  { id: "mail_read", bundle: "read", service: "mail" },
+  { id: "mail_drafts", bundle: "change", service: "mail", needs: "mail_read" },
+];
 const bundles: readonly { id: Bundle; icon: IconName }[] = [
   { id: "read", icon: "eye" },
+  { id: "change", icon: "pencil" },
 ];
 const services: readonly { id: Service; icon: IconName }[] = [
   { id: "files", icon: "folder" },
+  { id: "mail", icon: "mail" },
 ];
+
+/** The whole choice after turning some switches on or off: on brings what
+ * they need, off takes what needed them. */
+export function chosen(
+  c: Pick<MicrosoftConnection, "allowed" | "granted">,
+  ids: readonly MicrosoftSwitch[],
+  on: boolean,
+): MicrosoftSwitch[] {
+  const next = new Set(c.allowed);
+  for (const id of ids) {
+    if (on) {
+      next.add(id);
+      const needs = switches.find((s) => s.id === id)?.needs;
+      if (needs) next.add(needs);
+    } else {
+      next.delete(id);
+      for (const s of switches) if (s.needs === id) next.delete(s.id);
+    }
+  }
+  return switches
+    .map((s) => s.id)
+    .filter((id) => next.has(id) && c.granted.includes(id));
+}
 
 type Mark = keyof Text["serviceState"];
 const marks: Record<Mark, IconName> = {
@@ -306,6 +343,7 @@ export function MicrosoftProtected({
           connection={shown}
           busy={busy}
           error={note?.message}
+          onSignIn={() => void signIn(shown.tenant_id ?? "", shown.id)}
           onChange={(allowed) => void allow(shown, allowed)}
           onClose={() => show(undefined)}
         />
@@ -361,6 +399,14 @@ function ConnectionCard({
     if (!own.some((s) => c.granted.includes(s.id))) return "notGranted";
     return own.some((s) => c.allowed.includes(s.id)) ? "allowed" : "blocked";
   };
+  const markOfSwitch = (id: MicrosoftSwitch): Mark =>
+    problem
+      ? "problem"
+      : !c.granted.includes(id)
+        ? "notGranted"
+        : c.allowed.includes(id)
+          ? "allowed"
+          : "blocked";
   const actions: Record<MicrosoftProblem, ReactNode> = {
     sign_in: <SignIn label={t.signInAgain} busy={busy} onPress={onSignIn} />,
     application: (
@@ -488,6 +534,9 @@ function ConnectionCard({
               <span className="mp-count">
                 {on}/{granted.length}
               </span>
+              {c.new.length ? (
+                <span className="mp-new">{t.newBadge}</span>
+              ) : null}
             </ControlButton>
           </fieldset>
           {detail ? (
@@ -497,14 +546,24 @@ function ConnectionCard({
               className="mp-detail"
               data-testid="microsoft-protected-detail"
             >
-              <strong>
-                {t.service[detail]}{" "}
-                <span className="mp-state" data-mark={markOf(detail)}>
-                  <Icon name={marks[markOf(detail)]} aria-hidden="true" />
-                  {t.serviceState[markOf(detail)]}
-                </span>
-              </strong>
-              <p className="ig-meta">{t.serviceDetail[detail]}</p>
+              <strong>{t.service[detail]}</strong>
+              <ul>
+                {switches
+                  .filter((x) => x.service === detail)
+                  .map((x) => (
+                    <li key={x.id}>
+                      <span className="ig-rn">{t.switch[x.id].name}</span>{" "}
+                      <span className="mp-state" data-mark={markOfSwitch(x.id)}>
+                        <Icon
+                          name={marks[markOfSwitch(x.id)]}
+                          aria-hidden="true"
+                        />
+                        {t.serviceState[markOfSwitch(x.id)]}
+                      </span>
+                      <span className="ig-meta">{t.switch[x.id].detail}</span>
+                    </li>
+                  ))}
+              </ul>
             </Surface>
           ) : null}
         </>
@@ -649,12 +708,14 @@ function AgentWindow({
   connection: c,
   busy,
   error,
+  onSignIn,
   onChange,
   onClose,
 }: {
   connection: MicrosoftConnection;
   busy: boolean;
   error?: string;
+  onSignIn: () => void;
   onChange: (allowed: MicrosoftSwitch[]) => void;
   onClose: () => void;
 }) {
@@ -663,11 +724,7 @@ function AgentWindow({
   // included, is then a choice still to be made.
   const unsaved = c.state === "blocked";
   const set = (ids: MicrosoftSwitch[], on: boolean) =>
-    onChange(
-      switches
-        .map((s) => s.id)
-        .filter((id) => (ids.includes(id) ? on : c.allowed.includes(id))),
-    );
+    onChange(chosen(c, ids, on));
   return (
     <Frame
       testId="microsoft-protected-window"
@@ -725,7 +782,7 @@ function AgentWindow({
               )}
             </div>
             <fieldset
-              className="mp-chips"
+              className="mp-switches"
               aria-label={t.bundleServices(t.bundle[b.id].name)}
             >
               {own.map((s) => {
@@ -737,33 +794,59 @@ function AgentWindow({
                     ? "allowed"
                     : "blocked";
                 return (
-                  <ControlButton
-                    key={s.id}
-                    size="row"
-                    presentation="pill"
-                    className="mp-chip"
-                    data-mark={mark}
-                    data-testid={`microsoft-protected-switch-${s.id}`}
-                    aria-pressed={yes}
-                    isDisabled={!can}
-                    onPress={() => !busy && set([s.id], !yes)}
-                  >
-                    <Icon
-                      name={marks[mark]}
-                      className="mp-mark"
-                      aria-hidden="true"
-                    />
-                    {t.service[s.service]}
-                  </ControlButton>
+                  <div key={s.id} className="mp-switch">
+                    <ControlButton
+                      size="row"
+                      presentation="pill"
+                      className="mp-chip"
+                      data-mark={mark}
+                      data-testid={`microsoft-protected-switch-${s.id}`}
+                      aria-pressed={yes}
+                      isDisabled={!can}
+                      onPress={() => !busy && set([s.id], !yes)}
+                    >
+                      <Icon
+                        name={marks[mark]}
+                        className="mp-mark"
+                        aria-hidden="true"
+                      />
+                      {t.switch[s.id].name}
+                      {c.new.includes(s.id) ? (
+                        <span
+                          className="mp-new"
+                          data-testid={`microsoft-protected-new-${s.id}`}
+                        >
+                          {t.newBadge}
+                        </span>
+                      ) : null}
+                    </ControlButton>
+                    <span className="ig-meta">
+                      {t.switch[s.id].detail}
+                      {can ? null : ` ${t.notGranted}.`}
+                    </span>
+                  </div>
                 );
               })}
             </fieldset>
-            {granted.length < own.length ? (
-              <p className="ig-meta">{t.notGrantedReason}</p>
-            ) : null}
           </div>
         );
       })}
+      {switches.some((s) => !c.granted.includes(s.id)) ? (
+        <div
+          className="mp-ungranted"
+          data-testid="microsoft-protected-ungranted"
+        >
+          <p className="ig-meta">{t.notGrantedReason}</p>
+          <ControlButton
+            size="row"
+            isDisabled={busy}
+            data-testid="microsoft-protected-sign-in-grant"
+            onPress={onSignIn}
+          >
+            {t.signInAgain}
+          </ControlButton>
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" data-testid="microsoft-protected-window-error">
           {error}

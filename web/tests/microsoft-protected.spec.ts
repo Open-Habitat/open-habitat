@@ -127,7 +127,7 @@ for (const locale of ["fi-FI", "en-US"] as const)
         // Only what is enforced today is offered.
         await expect(
           page.locator('[data-testid^="microsoft-protected-switch-"]'),
-        ).toHaveCount(1);
+        ).toHaveCount(4);
         await id(page, "-allow-read").click();
         await expect(box).toBeChecked();
         await expect(id(page, "-switch-files_read")).toHaveAttribute(
@@ -136,7 +136,7 @@ for (const locale of ["fi-FI", "en-US"] as const)
         );
         await look(page, "05-window-allowed", true);
         await id(page, "-done").click();
-        await expect(id(page, "-agent")).toContainText("1/1");
+        await expect(id(page, "-agent")).toContainText("3/4");
         await id(page, "-service-files").click();
         await look(page, "06-allowed");
         await page.reload();
@@ -145,10 +145,27 @@ for (const locale of ["fi-FI", "en-US"] as const)
           "allowed",
         );
         await id(page, "-agent").click();
+        // The example this was made for: read files, write a draft.
+        await id(page, "-switch-mail_drafts").click();
+        await expect(id(page, "-switch-mail_drafts")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await look(page, "08-window-all", true);
+        // Names off takes contents along, mail off its drafts.
         await id(page, "-switch-files_read").click();
+        await expect(id(page, "-switch-files_content")).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
         await expect(box).not.toBeChecked();
+        await id(page, "-switch-mail_read").click();
+        await expect(id(page, "-switch-mail_drafts")).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
         await id(page, "-done").click();
-        await expect(id(page, "-agent")).toContainText("0/1");
+        await expect(id(page, "-agent")).toContainText("0/4");
         await id(page, "-disconnect").click();
         await look(page, "07-disconnect", true);
         await id(page, "-disconnect-confirm").click();
@@ -247,7 +264,7 @@ test("a change whose fate cannot be read leaves no choice on the page", async ({
   await expect(id(page, "-card")).toHaveCount(0);
   await page.unroute("**/account/microsoft/status");
   await id(page, "-retry").click();
-  await expect(id(page, "-agent")).toContainText("0/1");
+  await expect(id(page, "-agent")).toContainText("0/4");
 });
 
 test("allowing nothing can be saved after a choice was not stored", async ({
@@ -268,6 +285,27 @@ test("allowing nothing can be saved after a choice was not stored", async ({
   await expect(id(page, "-window")).toHaveCount(0);
 });
 
+test("what came with a later version is off and marked new until chosen", async ({
+  page,
+}) => {
+  await open(page);
+  await connect(page);
+  await world(page, "upgraded");
+  await id(page, "-refresh").click();
+  await expect(id(page, "-agent")).toContainText("1/4");
+  await id(page, "-agent").click();
+  const fresh = page.locator('[data-testid^="microsoft-protected-new-"]');
+  await expect(fresh).toHaveCount(3);
+  await expect(id(page, "-new-files_read")).toHaveCount(0);
+  if (captures) await page.screenshot({ path: `${captures}/new.png` });
+  await id(page, "-switch-files_content").click();
+  await expect(fresh).toHaveCount(0);
+  await expect(id(page, "-switch-mail_read")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+});
+
 test("a permission Microsoft did not grant cannot be allowed", async ({
   page,
 }) => {
@@ -276,8 +314,25 @@ test("a permission Microsoft did not grant cannot be allowed", async ({
   await world(page, "ungranted");
   await id(page, "-refresh").click();
   await id(page, "-agent").click();
-  await expect(id(page, "-switch-files_read")).toBeDisabled();
-  await expect(id(page, "-allow-read")).toHaveCount(0);
+  await expect(id(page, "-switch-mail_read")).toBeDisabled();
+  await expect(id(page, "-switch-mail_drafts")).toBeDisabled();
+  await expect(id(page, "-allow-change")).toHaveCount(0);
+  // Everything that was granted can still be allowed at once.
+  const sent = page.waitForRequest((r) =>
+    r.url().endsWith("/account/microsoft/allow"),
+  );
+  await id(page, "-allow-read").click();
+  expect((await sent).postDataJSON().allowed).toEqual([
+    "files_read",
+    "files_content",
+  ]);
+  await expect(id(page, "-allow-read").getByRole("checkbox")).toBeChecked();
+  if (captures) await page.screenshot({ path: `${captures}/ungranted.png` });
+  // After the administrator adds it, a new sign-in brings it.
+  await id(page, "-sign-in-grant").click();
+  await expect(id(page, "-card")).toBeVisible();
+  await id(page, "-agent").click();
+  await expect(id(page, "-switch-mail_read")).toBeEnabled();
 });
 
 test("with several organisations the person picks one", async ({ page }) => {
@@ -316,7 +371,7 @@ for (const width of [1280, 390])
       await stage.click();
     const row = turn.locator('[data-service-status="blocked"]');
     await expect(row).toHaveCount(1);
-    await expect(turn.getByTestId("tool-outcome-settings")).toHaveCount(2);
+    await expect(turn.getByTestId("tool-outcome-settings")).toHaveCount(3);
     if (captures) {
       mkdirSync(captures, { recursive: true });
       await row.scrollIntoViewIfNeeded();

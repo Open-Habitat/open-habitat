@@ -3536,8 +3536,9 @@ delete files there owned by a removed UID if the host collects them.
 
 A person can connect Microsoft 365 so that their agents never hold the
 sign-in: it stays with the person's secrets companion, and the person chooses
-in Settings what the agents may do. In this release that is finding
-SharePoint sites and listing the files and folders at the top of a library.
+in Settings what the agents may do. In this release that is finding files in
+SharePoint and downloading them, reading and searching the person's own mail,
+and writing drafts. Agents cannot send, share, move or delete anything.
 It is separate from the Microsoft accounts and levels above, which keep
 working as they are; nothing is moved between the two.
 
@@ -3553,7 +3554,13 @@ and its own redirect.
    `https://<your Habitat address>/auth/microsoft/callback`.
 2. Leave *Allow public client flows* at **No**.
 3. API permissions › Microsoft Graph › **Delegated**: `User.Read`,
-   `Sites.Read.All`, `Files.Read.All`. Nothing else. Then *Grant admin consent*.
+   `Sites.Read.All`, `Files.Read.All` and `Mail.ReadWrite`. Then *Grant admin
+   consent*. `Mail.ReadWrite` is what drafts need; Microsoft has no narrower
+   permission for them. Use `Mail.Read` instead to allow reading mail without
+   drafts, or neither to leave mail out. Never add `Mail.Send`. People see what
+   was left out as not granted by Microsoft. After adding a permission later,
+   grant consent again and ask people to press *Sign in again* in the
+   connection's window.
 4. Make a certificate on the server, as root, where nobody else can read it:
 
    ```sh
