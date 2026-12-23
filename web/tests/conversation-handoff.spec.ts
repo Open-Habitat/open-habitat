@@ -271,6 +271,7 @@ for (const width of [1440, 390]) {
 test("@handoff names the chosen model and never substitutes after it becomes unavailable", async ({
   page,
 }) => {
+  test.setTimeout(60000);
   const source = await setup(page);
   await send(page, "fixture jatkumo model");
   await expect(start(page)).toBeEnabled();
@@ -299,6 +300,12 @@ test("@handoff names the chosen model and never substitutes after it becomes una
   } finally {
     await scenario("ready");
   }
+  // Read the same durable offer from a newly observed conversation state.
+  await page.reload();
+  await expect(card(page)).toHaveAttribute(
+    "data-offer-id",
+    offered.idempotency_key,
+  );
   await start(page).click();
   await expect(page.getByTestId("handoff-opening")).toContainText(prompt);
   const successor = idOf(page);
