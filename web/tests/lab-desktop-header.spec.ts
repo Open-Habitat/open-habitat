@@ -320,7 +320,11 @@ async function expectReadingHeader(page: Page, header: Locator, width: number) {
     await expect(header.getByTestId("toggle-editor")).toBeHidden();
     await expect(header.getByTestId("toggle-terminal")).toBeHidden();
     await menu.click();
-    const items = page.getByRole("menu");
+    const items = page.getByRole("menu", {
+      name: "Keskustelun toiminnot",
+      exact: true,
+    });
+    const actionsPopover = page.locator(".ah-popover").filter({ has: items });
     for (const id of [
       "details",
       "rename",
@@ -332,7 +336,7 @@ async function expectReadingHeader(page: Page, header: Locator, width: number) {
       await expect(items.getByTestId(`menu-${id}`)).toBeVisible();
     await expect(items.getByTestId("menu-recap")).toHaveCount(0);
     await expect(items.getByTestId("menu-retitle")).toHaveCount(0);
-    const popover = await page.locator(".ah-popover").boundingBox();
+    const popover = await actionsPopover.boundingBox();
     expect(popover && popover.x + popover.width).toBeLessThanOrEqual(width);
     await page.keyboard.press("Escape");
     await expect(items).toHaveCount(0);

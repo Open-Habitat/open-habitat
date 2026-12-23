@@ -1,0 +1,3 @@
+The test measures only the popover containing the named conversation actions menu. The viewport-edge assertion and Escape check remain, and the editor picker still opens automatically.
+
+The four focused specs (desktop header, editor syntax, file tree and YAML preview) passed all 19 tests. Web typecheck and lint passed. The full lab run used the default four workers and timed out after starting 321 of 408 tests; it reported other failures before timing out. Follow-up runs covered the remaining specs, including a retry with a private Chromium install after the shared executable disappeared. No further picker strict-mode collisions were observed. The desktop-header spec passed again, but the wider release gate was not green.
