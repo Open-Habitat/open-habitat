@@ -2,14 +2,14 @@
 created: 2026-12-16
 updated: 2026-12-23
 type: feature
-status: testing
+status: in-progress
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9zn5sfnv44088mpb1bvt1df/implementation:m365-agent-permissions
 originating_run: 01m9zn5sfnv44088mpb1bvt1df
 originating_run_kind: technical-decision
 lane: m365-tenants
-preparation: pending
+preparation: ready
 ---
 
 # Enforce personal Microsoft permissions outside the agent account before consolidating Entra apps

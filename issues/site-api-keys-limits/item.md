@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20
-updated: 2026-12-21
+updated: 2026-12-23
 type: feature
 status: open
 priority: normal
@@ -33,3 +33,7 @@ Follow-on to `site-api-keys`: the first slice is the experimental key list, test
 ### 2026-12-21T20:38:35Z · @jari
 
 Jari 21.12.2026: scheduled for implementation (triage).
+
+### 2026-12-23T19:32:09Z · @jari
+
+(via conductor) Jari 23.12.2026, after the counting-proxy research: take the daily limits beyond the lab qualification. If the pinned iron qualifies, implement them under the existing site API keys experiment.
