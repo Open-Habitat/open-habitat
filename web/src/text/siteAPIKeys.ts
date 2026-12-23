@@ -29,6 +29,41 @@ const fi = {
   testFirst: "Lähetä onnistunut testipyyntö ennen tallennusta.",
   testFailed:
     "Testipyyntö ei onnistunut. Tarkista kentät ja kokeile uudelleen.",
+  reasons: {
+    site_api_name_invalid:
+      "Nimi on liian pitkä tai siinä on merkkejä, joita ei voi käyttää.",
+    site_api_purpose_invalid:
+      "Käyttötarkoitus on liian pitkä tai siinä on rivinvaihtoja.",
+    site_api_header_invalid:
+      "Tätä otsaketta ei voi käyttää avaimelle. Tarkista nimi palvelun ohjeesta.",
+    site_api_prefix_invalid:
+      "Alkuosassa voi olla vain yksi sana, esimerkiksi Bearer.",
+    site_api_prefix_basic:
+      "Basic ei käy alkuosaksi: se vaatii käyttäjätunnuksen ja salasanan koodattuna, ei pelkkää avainta.",
+    site_api_hosts_invalid:
+      "Tarkista osoitteet: yksi palvelimen nimi riville, enintään kahdeksan, ilman https://-alkua, polkua tai porttia.",
+    site_api_host_in_use:
+      "Malli-, haku- tai Slack-avaimet käyttävät jo tätä osoitetta.",
+    site_api_path_invalid:
+      "Polun pitää alkaa /-merkillä, eikä siinä voi olla kyselyä (?) tai merkkejä % ja #.",
+    site_api_secret_invalid:
+      "Avaimessa on välilyönti tai muu merkki, jota ei voi lähettää.",
+    site_api_secret_in_text:
+      "Avain on myös jossakin toisessa kentässä. Poista se sieltä.",
+    site_api_key_secret_required:
+      "Syötä avain uudelleen, koska muutit osoitteita, otsaketta tai alkuosaa.",
+    site_api_key_changed:
+      "Avainta on muutettu tai se on poistettu. Palaa listaan ja avaa se uudelleen.",
+    site_api_keys_full: "Avaimia on jo enimmäismäärä. Poista jokin ensin.",
+    site_api_test_key_refused:
+      "Palvelu ei hyväksynyt avainta. Tarkista avain, otsake ja alkuosa.",
+    site_api_test_path_missing:
+      "Palvelussa ei ole tätä polkua. Tarkista testipyynnön polku.",
+    site_api_test_unreachable:
+      "Ensimmäiseen osoitteeseen ei saatu yhteyttä. Tarkista palvelimen nimi.",
+    site_api_test_failed:
+      "Palvelu vastasi, mutta ei hyväksynyt testipyyntöä. Kokeile toista polkua tai yritä myöhemmin uudelleen.",
+  },
   save: "Tallenna avain",
   needTest: "Testaa nämä asetukset uudelleen ennen tallennusta.",
   saveFailed:
@@ -196,6 +231,8 @@ const fi = {
   tonightAt: (time: string) => `tänä yönä klo ${time}`,
 };
 
+export type SiteAPIKeysText = typeof fi;
+
 export const siteAPIKeysText = catalog(fi, {
   title: "Site API keys",
   add: "Add key",
@@ -224,6 +261,38 @@ export const siteAPIKeysText = catalog(fi, {
   passed: "Test request succeeded.",
   testFirst: "Run a successful test before saving.",
   testFailed: "The test request failed. Check the fields and try again.",
+  reasons: {
+    site_api_name_invalid:
+      "The name is too long or has characters that can't be used.",
+    site_api_purpose_invalid: "The purpose is too long or has line breaks.",
+    site_api_header_invalid:
+      "This header can't carry a key. Check its name in the service's instructions.",
+    site_api_prefix_invalid: "The prefix can only be one word, such as Bearer.",
+    site_api_prefix_basic:
+      "Basic can't be the prefix: it needs an encoded username and password, not just a key.",
+    site_api_hosts_invalid:
+      "Check the hosts: one hostname per line, at most eight, without https://, a path or a port.",
+    site_api_host_in_use: "Model, search or Slack keys already use this host.",
+    site_api_path_invalid:
+      "The path must start with / and can't have a query (?) or the characters % and #.",
+    site_api_secret_invalid:
+      "The key has a space or another character that can't be sent.",
+    site_api_secret_in_text:
+      "The key is also in another field. Remove it from there.",
+    site_api_key_secret_required:
+      "Enter the key again, because you changed the hosts, the header or the prefix.",
+    site_api_key_changed:
+      "The key has been changed or removed. Go back to the list and open it again.",
+    site_api_keys_full: "The list of keys is full. Remove one first.",
+    site_api_test_key_refused:
+      "The service did not accept the key. Check the key, the header and the prefix.",
+    site_api_test_path_missing:
+      "The service has no such path. Check the test request path.",
+    site_api_test_unreachable:
+      "The first host could not be reached. Check the hostname.",
+    site_api_test_failed:
+      "The service answered but did not accept the test request. Try another path, or try again later.",
+  },
   save: "Save key",
   needTest: "Test these settings again before saving.",
   saveFailed:

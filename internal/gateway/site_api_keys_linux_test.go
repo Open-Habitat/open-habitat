@@ -127,6 +127,65 @@ func TestSiteAPIKeySaveRequiresCurrentTest(t *testing.T) {
 	}
 }
 
+// Every refusal names what to correct and nothing the service answered.
+func TestSiteAPIKeyRefusalsNameTheirReason(t *testing.T) {
+	x := newAccessHarness(t)
+	newFakeIron(t, filepath.Join(x.dir, "iron"))
+	alice := x.login("42", "alice")
+	csrf := x.csrf(alice)
+	const secret = "SYNTHETIC-DEMO-KEY-012345"
+	good := ironproxy.SiteAPIDraft{SiteAPI: ironproxy.SiteAPI{Name: "Demo", Purpose: "Generate examples", Header: "Authorization", Prefix: "Bearer", Hosts: []string{"api.example.test"}, TestPath: "/check"}, Secret: secret}
+	answer := 0
+	x.auth.siteAPIProbe = func(context.Context, *url.URL, string, string) error { return siteAPIAnswer(answer) }
+	code := func(edit func(*ironproxy.SiteAPIDraft)) string {
+		t.Helper()
+		d := good
+		edit(&d)
+		b, _ := json.Marshal(map[string]any{"draft": d})
+		r := httptest.NewRequest(http.MethodPost, "https://host.test"+siteAPIKeysPath+"/test", bytes.NewReader(b))
+		r.AddCookie(alice)
+		r.Header.Set("Origin", "https://host.test")
+		r.Header.Set("X-Agent-Host-CSRF", csrf)
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		x.h.ServeHTTP(w, r)
+		var v struct{ Error struct{ Code string } }
+		if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil || strings.Contains(w.Body.String(), secret) {
+			t.Fatalf("reply %s: %v", w.Body, err)
+		}
+		return v.Error.Code
+	}
+	for want, edit := range map[string]func(*ironproxy.SiteAPIDraft){
+		"site_api_name_invalid":    func(d *ironproxy.SiteAPIDraft) { d.Name = strings.Repeat("n", 121) },
+		"site_api_purpose_invalid": func(d *ironproxy.SiteAPIDraft) { d.Purpose = strings.Repeat("p", 801) },
+		"site_api_header_invalid":  func(d *ironproxy.SiteAPIDraft) { d.Header = "Host" },
+		"site_api_prefix_invalid":  func(d *ironproxy.SiteAPIDraft) { d.Prefix = "two words" },
+		"site_api_prefix_basic":    func(d *ironproxy.SiteAPIDraft) { d.Prefix = "Basic" },
+		"site_api_hosts_invalid":   func(d *ironproxy.SiteAPIDraft) { d.Hosts = []string{"https://api.example.test"} },
+		"site_api_host_in_use":     func(d *ironproxy.SiteAPIDraft) { d.Hosts = []string{"slack.com"} },
+		"site_api_path_invalid":    func(d *ironproxy.SiteAPIDraft) { d.TestPath = "/check?key=1" },
+		"site_api_secret_invalid":  func(d *ironproxy.SiteAPIDraft) { d.Secret = "two words" },
+		"site_api_secret_in_text":  func(d *ironproxy.SiteAPIDraft) { d.Purpose = "Key " + secret },
+	} {
+		if got := code(edit); got != want {
+			t.Errorf("draft refusal = %s, want %s", got, want)
+		}
+	}
+	for status, want := range map[int]string{
+		401: "site_api_test_key_refused", 403: "site_api_test_key_refused", 404: "site_api_test_path_missing",
+		302: "site_api_test_failed", 500: "site_api_test_failed",
+	} {
+		answer = status
+		if got := code(func(*ironproxy.SiteAPIDraft) {}); got != want {
+			t.Errorf("service answer %d = %s, want %s", status, got, want)
+		}
+	}
+	x.auth.siteAPIProbe = func(context.Context, *url.URL, string, string) error { return errSiteAPIUnreachable }
+	if got := code(func(*ironproxy.SiteAPIDraft) {}); got != "site_api_test_unreachable" {
+		t.Errorf("no answer = %s", got)
+	}
+}
+
 func TestSiteAPIProbeAllowsOnlyPublicAddresses(t *testing.T) {
 	for _, v := range []string{"127.0.0.1", "10.0.0.1", "100.64.0.1", "169.254.169.254", "192.0.2.1", "::1", "::ffff:127.0.0.1", "64:ff9b::7f00:1", "fc00::1", "fe80::1", "2002:7f00:1::"} {
 		if publicProbeIP(netip.MustParseAddr(v)) {

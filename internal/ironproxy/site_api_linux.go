@@ -37,6 +37,13 @@ var (
 	headerWord             = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,63}$`)
 )
 
+// SiteAPIDraftError is ErrSiteAPIDraft with what to correct, as the browser's
+// error code after "site_api_". It never carries a value from the draft.
+type SiteAPIDraftError string
+
+func (e SiteAPIDraftError) Error() string        { return "invalid site API key: " + string(e) }
+func (e SiteAPIDraftError) Is(target error) bool { return target == ErrSiteAPIDraft }
+
 // SiteAPI is safe metadata. The revision is a compare-and-swap value, not a credential.
 // A blank ID and revision describe a new service.
 type SiteAPI struct {
@@ -117,20 +124,32 @@ func (d SiteAPIDraft) HeaderValue(secret string) string {
 }
 
 func (d SiteAPIDraft) Validate() error {
-	if (d.ID == "") != (d.Revision == "") || (d.ID != "" && (!siteAPIID.MatchString(d.ID) || !siteAPIID.MatchString(d.Revision))) ||
-		!visible(d.Name, 120) || d.Name == "" || !visible(d.Purpose, 800) || d.Purpose == "" || !siteAPIHeader(d.Header) ||
-		(d.Prefix != "" && (!schemeWord.MatchString(d.Prefix) || strings.EqualFold(d.Prefix, "basic"))) || len(d.Hosts) == 0 || len(d.Hosts) > 8 ||
-		!visible(d.TestPath, 512) || !strings.HasPrefix(d.TestPath, "/") || strings.HasPrefix(d.TestPath, "//") || strings.ContainsAny(d.TestPath, "?%#\\") {
+	switch {
+	case (d.ID == "") != (d.Revision == "") || (d.ID != "" && (!siteAPIID.MatchString(d.ID) || !siteAPIID.MatchString(d.Revision))):
 		return ErrSiteAPIDraft
+	case !visible(d.Name, 120) || d.Name == "":
+		return SiteAPIDraftError("name_invalid")
+	case !visible(d.Purpose, 800) || d.Purpose == "":
+		return SiteAPIDraftError("purpose_invalid")
+	case !siteAPIHeader(d.Header):
+		return SiteAPIDraftError("header_invalid")
+	case strings.EqualFold(d.Prefix, "basic"):
+		return SiteAPIDraftError("prefix_basic")
+	case d.Prefix != "" && !schemeWord.MatchString(d.Prefix):
+		return SiteAPIDraftError("prefix_invalid")
+	case len(d.Hosts) == 0 || len(d.Hosts) > 8:
+		return SiteAPIDraftError("hosts_invalid")
+	case !visible(d.TestPath, 512) || !strings.HasPrefix(d.TestPath, "/") || strings.HasPrefix(d.TestPath, "//") || strings.ContainsAny(d.TestPath, "?%#\\"):
+		return SiteAPIDraftError("path_invalid")
 	}
 	for segment := range strings.SplitSeq(d.TestPath, "/") {
 		if segment == "." || segment == ".." {
-			return ErrSiteAPIDraft
+			return SiteAPIDraftError("path_invalid")
 		}
 	}
 	for i, host := range d.Hosts {
 		if !exactDNSHost(host) || slices.Contains(d.Hosts[:i], host) {
-			return ErrSiteAPIDraft
+			return SiteAPIDraftError("hosts_invalid")
 		}
 	}
 	if d.Secret == "" && d.ID != "" {
@@ -142,13 +161,13 @@ func (d SiteAPIDraft) Validate() error {
 func (d SiteAPIDraft) validateSecret(secret string) error {
 	if secret == "" || len(secret) > 4096 || strings.Contains(secret, "ohs_") || strings.Contains(secret, TokenPrefix) ||
 		strings.IndexFunc(secret, func(r rune) bool { return r < '!' || r > '~' }) >= 0 {
-		return ErrSiteAPIDraft
+		return SiteAPIDraftError("secret_invalid")
 	}
 	// Never read back a credential accidentally entered in the same draft's
 	// visible metadata. Short keys may appear coincidentally in normal words.
 	for _, field := range append([]string{d.Name, d.Purpose, d.Header, d.Prefix, d.TestPath}, d.Hosts...) {
 		if field == secret || (len(secret) >= 8 && strings.Contains(field, secret)) {
-			return ErrSiteAPIDraft
+			return SiteAPIDraftError("secret_in_text")
 		}
 	}
 	return nil
@@ -213,7 +232,7 @@ func (r siteAPIRecords) secret(d SiteAPIDraft) (string, error) {
 		return "", err
 	}
 	if slices.ContainsFunc(d.Hosts, builtInHost) {
-		return "", ErrSiteAPIDraft
+		return "", SiteAPIDraftError("host_in_use")
 	}
 	if d.ID != "" {
 		i := r.find(d.ID)

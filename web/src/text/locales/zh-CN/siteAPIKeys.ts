@@ -28,6 +28,29 @@ export default locale("zh-CN", siteAPIKeysText, {
   passed: "测试请求成功。",
   testFirst: "请先成功完成测试，再保存。",
   testFailed: "测试请求失败。请检查各字段并重试。",
+  reasons: {
+    site_api_name_invalid: "名称过长，或包含无法使用的字符。",
+    site_api_purpose_invalid: "用途说明过长，或包含换行。",
+    site_api_header_invalid:
+      "此标头不能用于携带密钥。请根据服务的说明检查标头名称。",
+    site_api_prefix_invalid: "前缀只能是一个单词，例如Bearer。",
+    site_api_prefix_basic:
+      "不能使用Basic作为前缀：它需要编码后的用户名和密码，而不只是密钥。",
+    site_api_hosts_invalid:
+      "请检查主机：每行一个主机名，最多八个，不含https://、路径或端口。",
+    site_api_host_in_use: "模型、搜索或Slack密钥已在使用此主机。",
+    site_api_path_invalid: "路径必须以/开头，且不能包含查询（?）或字符%和#。",
+    site_api_secret_invalid: "密钥包含空格或其他无法发送的字符。",
+    site_api_secret_in_text: "密钥也出现在其他字段中。请将其从该字段中删除。",
+    site_api_key_secret_required: "你更改了主机、标头或前缀，请重新输入密钥。",
+    site_api_key_changed: "此密钥已被更改或删除。请返回列表并重新打开。",
+    site_api_keys_full: "密钥数量已达上限。请先删除一个。",
+    site_api_test_key_refused: "服务未接受此密钥。请检查密钥、标头和前缀。",
+    site_api_test_path_missing: "服务中没有此路径。请检查测试请求路径。",
+    site_api_test_unreachable: "无法连接到第一个主机。请检查主机名。",
+    site_api_test_failed:
+      "服务有响应，但未接受测试请求。请尝试其他路径，或稍后重试。",
+  },
   save: "保存密钥",
   needTest: "保存之前，请重新测试这些设置。",
   saveFailed: "无法确认是否已保存。请返回列表并检查设置。",

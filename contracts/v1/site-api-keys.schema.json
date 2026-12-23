@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/site-api-keys.schema.json",
   "title": "Site API keys",
-  "description": "Administrator only. GET /api/v1/server/site-api-keys lists metadata. POST /test returns a short-lived receipt for a successful HTTPS GET with the exact draft; POST /save requires that receipt. POST /delete requires the current revision. Responses never include stored credentials, placeholders, or upstream headers or content.",
+  "description": "Administrator only. GET /api/v1/server/site-api-keys lists metadata. POST /test returns a short-lived receipt for a successful HTTPS GET with the exact draft; POST /save requires that receipt. POST /delete requires the current revision. A refused draft answers 400 with what to correct: site_api_ followed by name_invalid, purpose_invalid, header_invalid, prefix_invalid, prefix_basic (Basic needs an encoded user and password, not a key), hosts_invalid, host_in_use, path_invalid, secret_invalid or secret_in_text. A failed test answers 422: site_api_test_key_refused (the service answered 401 or 403), site_api_test_path_missing (404), site_api_test_unreachable (no answer) or site_api_test_failed (any other answer). Responses never include stored credentials, placeholders, or upstream headers or content.",
   "oneOf": [
     {"$ref": "#/$defs/list"}, {"$ref": "#/$defs/tested"}, {"$ref": "#/$defs/saved"}, {"$ref": "#/$defs/deleted"}
   ],

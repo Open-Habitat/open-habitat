@@ -10,9 +10,10 @@ import {
 } from "../components/ServerSection";
 import { Surface } from "../components/Surface";
 import { formatNumber, useText } from "../i18n";
-import { siteAPIKeysText } from "../text/siteAPIKeys";
+import { type SiteAPIKeysText, siteAPIKeysText } from "../text/siteAPIKeys";
+import { signInDeclined } from "./adminConfirmation";
 import { LazyAjv } from "./lazyAjv";
-import { jsonWrite } from "./mutations";
+import { jsonWrite, writeOutcome } from "./mutations";
 import { readJSON } from "./readJSON";
 import {
   limitsSummary,
@@ -59,6 +60,9 @@ const tested = ajv.getSchema<{ receipt: string }>(
 const saved = ajv.getSchema<{ service: Key }>(`${schema.$id}#/$defs/saved`);
 const deleted = ajv.getSchema(`${schema.$id}#/$defs/deleted`);
 
+/** The refusals that name what to correct (site-api-keys.schema.json). */
+type Reason = keyof SiteAPIKeysText["reasons"];
+
 type Activity = "test" | "save" | "delete";
 
 // The key the bell asked to open, kept until the list that holds it has
@@ -83,7 +87,7 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
   const [receipt, setReceipt] = useState<{ form: Form; value: string }>();
   const [busy, setBusy] = useState<Activity>();
   const [problem, setProblem] = useState<
-    "testFailed" | "needTest" | "saveFailed" | "deleteFailed"
+    "testFailed" | "needTest" | "saveFailed" | "deleteFailed" | Reason
   >();
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   // The limits table is its own page, opened from the list's summary row
@@ -204,7 +208,16 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
         setProblem("needTest");
         return;
       }
-      if (!response.ok) throw new Error("request not confirmed");
+      if (await signInDeclined(response)) return;
+      if (!response.ok) {
+        const outcome = await writeOutcome(response);
+        if (controller.signal.aborted) return;
+        if (outcome.kind === "refused" && outcome.code in t.reasons) {
+          setProblem(outcome.code as Reason);
+          return;
+        }
+        throw new Error("request not confirmed");
+      }
       const value = await readJSON(response, 16 * 1024);
       if (controller.signal.aborted) return;
       if (action === "test" && tested(value))
@@ -437,8 +450,15 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
             {busy === "test" ? t.testing : passing ? t.passed : t.testFirst}
           </p>
           {problem && (
-            <p className="s-bad" role="alert" data-testid="site-api-key-error">
-              {t[problem]}
+            <p
+              className="s-bad"
+              role="alert"
+              data-testid="site-api-key-error"
+              data-reason={problem}
+            >
+              {problem in t.reasons
+                ? t.reasons[problem as Reason]
+                : t[problem as Exclude<typeof problem, Reason>]}
             </p>
           )}
           <div className="ah-dialog-actions">

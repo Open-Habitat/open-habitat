@@ -97,8 +97,24 @@ var (
 	// The service answered the test 401 or 403: it does not take the key.
 	// Every other failure says nothing of the key.
 	errSiteAPIProbeRefused = fmt.Errorf("%w: credential refused", errSiteAPIProbe)
+	errSiteAPIUnreachable  = errors.New("site API test got no answer")
+	errSiteAPIPathMissing  = errors.New("site API has no such path")
 	siteAPIProbeSlots      = make(chan struct{}, 4)
 )
+
+// siteAPIAnswer is what the service's status says about the draft. Only this
+// class leaves the gateway, never the status, headers or content.
+func siteAPIAnswer(status int) error {
+	switch {
+	case status >= 200 && status < 300:
+		return nil
+	case status == http.StatusUnauthorized || status == http.StatusForbidden:
+		return errSiteAPIProbeRefused
+	case status == http.StatusNotFound:
+		return errSiteAPIPathMissing
+	}
+	return errSiteAPIProbe
+}
 
 // Address checks run on the IPs we actually dial, not a preliminary DNS lookup
 // that the transport can re-resolve. Test requests never enter private address
@@ -170,20 +186,20 @@ func probeSiteAPI(ctx context.Context, target *url.URL, header, value string) er
 	}
 	res, err := t.RoundTrip(req)
 	if err != nil {
-		return errSiteAPIProbe
+		// One answer for a name that does not resolve, an address the probe
+		// must not reach and a failed connection: the difference would map
+		// the server's own network.
+		return errSiteAPIUnreachable
 	}
 	res.Body.Close()
-	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
-		return errSiteAPIProbeRefused
-	}
-	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return errSiteAPIProbe
-	}
-	return nil
+	return siteAPIAnswer(res.StatusCode)
 }
 
 func siteAPIKeysError(w http.ResponseWriter, err error) {
+	var draft ironproxy.SiteAPIDraftError
 	switch {
+	case errors.As(err, &draft):
+		safe(w, 400, "site_api_"+string(draft))
 	case errors.Is(err, ironproxy.ErrSiteAPIDraft):
 		safe(w, 400, "invalid_request")
 	case errors.Is(err, ironproxy.ErrSiteAPISecretNeeded):
@@ -192,8 +208,14 @@ func siteAPIKeysError(w http.ResponseWriter, err error) {
 		safe(w, 409, "site_api_key_changed")
 	case errors.Is(err, ironproxy.ErrSiteAPIFull):
 		safe(w, 409, "site_api_keys_full")
+	case errors.Is(err, errSiteAPIProbeRefused): // wraps the general failure
+		safe(w, 422, "site_api_test_key_refused")
 	case errors.Is(err, errSiteAPIProbe):
 		safe(w, 422, "site_api_test_failed")
+	case errors.Is(err, errSiteAPIUnreachable):
+		safe(w, 422, "site_api_test_unreachable")
+	case errors.Is(err, errSiteAPIPathMissing):
+		safe(w, 422, "site_api_test_path_missing")
 	default:
 		safe(w, 503, "site_api_keys_unavailable")
 	}
@@ -269,8 +291,12 @@ func (a *Auth) siteAPIKeysHTTP(w http.ResponseWriter, r *http.Request) {
 		Draft   ironproxy.SiteAPIDraft `json:"draft"`
 		Receipt string                 `json:"receipt,omitempty"`
 	}
-	if !decode(&body) || body.Draft.Validate() != nil {
+	if !decode(&body) {
 		safe(w, 400, "invalid_request")
+		return
+	}
+	if err := body.Draft.Validate(); err != nil {
+		siteAPIKeysError(w, err)
 		return
 	}
 	switch path {
