@@ -163,7 +163,13 @@ func (a *Auth) viewLinkRule() (days int, clamp bool) {
 	if !a.viewAddressesEnabled() {
 		return 0, false
 	}
-	facts, err := a.readSiteText()
+	p, ok := a.broker.(interface {
+		ReadSiteRulesSnapshot() (siterules.Snapshot, error)
+	})
+	if !ok {
+		return a.cfg.ViewLinkMaxDays, false
+	}
+	facts, err := p.ReadSiteRulesSnapshot()
 	if err != nil {
 		return 0, false
 	}

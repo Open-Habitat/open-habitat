@@ -508,11 +508,11 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 	if c.home == "" {
 		return 0
 	}
+	c.scheduleFire.Lock()
+	defer c.scheduleFire.Unlock()
 	if ok, _, _ := c.scheduleGate(); !ok {
 		return 0
 	}
-	c.scheduleFire.Lock()
-	defer c.scheduleFire.Unlock()
 	c.settleRuns()
 	now := c.wakeNow()
 	var plans []plannedRun
@@ -602,11 +602,11 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 // runNow starts a run outside the schedule's time: the person's Aja nyt or
 // an agent's schedule-run create. It does not move the next run.
 func (c *ConversationController) runNow(id, trigger string) (map[string]any, int, string) {
+	c.scheduleFire.Lock()
+	defer c.scheduleFire.Unlock()
 	if ok, reason, _ := c.scheduleGate(); !ok {
 		return nil, 409, reason
 	}
-	c.scheduleFire.Lock()
-	defer c.scheduleFire.Unlock()
 	c.settleRuns()
 	now := c.wakeNow()
 	var plan *plannedRun

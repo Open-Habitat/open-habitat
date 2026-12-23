@@ -8,6 +8,14 @@
     "revision": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$"},
     "id": {"enum": ["scheduled_runs", "editor.extensions", "public_links", "file_offers.max_bytes"]},
     "value": {"oneOf": [{"type": "integer", "minimum": 0, "maximum": 5368709120}, {"enum": ["gallery", "builtin"]}]},
+    "value_for_rule": {
+      "oneOf": [
+        {"properties": {"id": {"const": "scheduled_runs"}, "value": {"type": "integer", "minimum": 0, "maximum": 100}}},
+        {"properties": {"id": {"const": "public_links"}, "value": {"type": "integer", "minimum": 0, "maximum": 365}}},
+        {"properties": {"id": {"const": "editor.extensions"}, "value": {"enum": ["gallery", "builtin"]}}},
+        {"properties": {"id": {"const": "file_offers.max_bytes"}, "value": {"enum": [536870912, 1073741824, 2147483648, 5368709120]}}}
+      ]
+    },
     "allowed": {
       "oneOf": [
         {"type": "object", "additionalProperties": false, "required": ["min", "max"], "properties": {"min": {"type": "integer"}, "max": {"type": "integer"}}},
@@ -16,6 +24,11 @@
     },
     "row": {
       "type": "object", "additionalProperties": false,
+      "allOf": [
+        {"$ref": "#/$defs/value_for_rule"},
+        {"if": {"properties": {"source": {"const": "declared"}}}, "then": {"properties": {"locked": {"const": true}}}, "else": {"properties": {"locked": {"const": false}}}},
+        {"if": {"properties": {"source": {"const": "browser"}}}, "then": {"required": ["by", "at"]}, "else": {"not": {"anyOf": [{"required": ["by"]}, {"required": ["at"]}]}}}
+      ],
       "required": ["for", "id", "value", "source", "locked", "available", "allowed", "enforcement"],
       "properties": {
         "for": {"const": "everyone"}, "id": {"$ref": "#/$defs/id"}, "value": {"$ref": "#/$defs/value"},
@@ -27,9 +40,10 @@
     },
     "list": {
       "type": "object", "additionalProperties": false, "required": ["schema_version", "revision", "rows"],
-      "properties": {"schema_version": {"const": 1}, "revision": {"$ref": "#/$defs/revision"}, "rows": {"type": "array", "items": {"$ref": "#/$defs/row"}}}
+      "properties": {"schema_version": {"const": 1}, "revision": {"$ref": "#/$defs/revision"}, "rows": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/row"}}}
     },
     "set": {
+      "allOf": [{"$ref": "#/$defs/value_for_rule"}],
       "type": "object", "additionalProperties": false, "required": ["revision", "for", "id", "value"],
       "properties": {"revision": {"$ref": "#/$defs/revision"}, "for": {"const": "everyone"}, "id": {"$ref": "#/$defs/id"}, "value": {"$ref": "#/$defs/value"}}
     },
@@ -39,6 +53,7 @@
     },
     "preview_request": {"oneOf": [{"$ref": "#/$defs/set"}, {"$ref": "#/$defs/reset"}]},
     "preview": {
+      "allOf": [{"$ref": "#/$defs/value_for_rule"}],
       "type": "object", "additionalProperties": false, "required": ["schema_version", "revision", "id", "value", "narrowing", "affected"],
       "properties": {
         "schema_version": {"const": 1}, "revision": {"$ref": "#/$defs/revision"}, "id": {"$ref": "#/$defs/id"},

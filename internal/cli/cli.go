@@ -1119,14 +1119,16 @@ func (b gatewayBroker) siteRulesExchange(ctx context.Context, request provision.
 	return siterules.AdminState{}, siterules.ErrUnavailable
 }
 
-func (b gatewayBroker) ReadSiteText() (siterules.Snapshot, error) {
+func (b gatewayBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) {
 	snapshot, err := installed.Read()
 	if errors.Is(err, core.ErrOperatorFileMissing) {
-		// An installation which has never published site rules has no text.
+		// Older installations can upgrade without publishing site rules.
 		return siterules.Snapshot{}, nil
 	}
 	return snapshot, err
 }
+
+func (b gatewayBroker) ReadSiteText() (siterules.Snapshot, error) { return b.ReadSiteRulesSnapshot() }
 
 func (b gatewayBroker) SetSiteText(ctx context.Context, revision uint64, text, actor string) (uint64, error) {
 	r, err := b.brokerAccess(ctx, provision.Request{
