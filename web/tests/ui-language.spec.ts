@@ -28,7 +28,11 @@ async function choose(page: Page, group: string, id: string) {
   await page.getByTestId(`choice-${id}`).click();
 }
 
-for (const language of ["en-US", "en-GB", "zh-CN"]) {
+const autonyms: Record<string, string | undefined> = {
+  "zh-CN": "简体中文",
+  "zh-TW": "繁體中文",
+};
+for (const language of ["en-US", "en-GB", "zh-CN", "zh-TW"]) {
   test(`@ui-language ${language} switches immediately, persists and follows the person`, async ({
     page,
     browser,
@@ -43,10 +47,11 @@ for (const language of ["en-US", "en-GB", "zh-CN"]) {
       (r) =>
         r.url().endsWith("/api/v1/account/preferences") && r.method() === "PUT",
     );
-    if (language === "zh-CN") {
+    const autonym = autonyms[language];
+    if (autonym) {
       await page.getByTestId("language-choice").click();
-      const chinese = page.getByTestId("choice-zh-CN");
-      await expect(chinese).toContainText("简体中文");
+      const chinese = page.getByTestId(`choice-${language}`);
+      await expect(chinese).toContainText(autonym);
       await expect(chinese).toContainText("Beta");
       await chinese.click();
     } else await choose(page, "language-choice", language);
@@ -138,7 +143,8 @@ for (const [locale, language] of [
   ["sv-SE", "en-US"],
   ["fi-FI", "fi"],
   ["zh-CN", "zh-CN"],
-  ["zh-TW", "en-US"],
+  ["zh-TW", "zh-TW"],
+  ["zh-HK", "zh-TW"],
 ]) {
   test(`@ui-language System resolves browser ${locale} before and after sign-in`, async ({
     browser,

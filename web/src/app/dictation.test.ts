@@ -146,26 +146,29 @@ describe("Dictation", () => {
     });
   });
 
-  it("hints Chinese and keeps a Chinese transcript in a Chinese interface", async () => {
-    const language = vi.spyOn(i18n, "currentLanguage").mockReturnValue("zh-CN");
-    try {
-      const h = harness([session(1)]);
-      await h.d.start();
-      const ws = h.socket(0);
-      ws.open();
-      expect(JSON.parse(ws.texts()[0])).toMatchObject({
-        language_hints: ["zh", "en"],
-      });
-      ws.reply({
-        tokens: [
-          { text: "你好，世界。", start_ms: 0, end_ms: 500, is_final: true },
-        ],
-      });
-      expect(h.d.view.final).toBe("你好，世界。");
-    } finally {
-      language.mockRestore();
-    }
-  });
+  it.each(["zh-CN", "zh-TW"] as const)(
+    "hints Chinese and keeps a Chinese transcript in a %s interface",
+    async (tag) => {
+      const language = vi.spyOn(i18n, "currentLanguage").mockReturnValue(tag);
+      try {
+        const h = harness([session(1)]);
+        await h.d.start();
+        const ws = h.socket(0);
+        ws.open();
+        expect(JSON.parse(ws.texts()[0])).toMatchObject({
+          language_hints: ["zh", "en"],
+        });
+        ws.reply({
+          tokens: [
+            { text: "你好，世界。", start_ms: 0, end_ms: 500, is_final: true },
+          ],
+        });
+        expect(h.d.view.final).toBe("你好，世界。");
+      } finally {
+        language.mockRestore();
+      }
+    },
+  );
 
   it("sends a keepalive when nothing has gone to Soniox for a while", async () => {
     const h = harness([session(1)]);

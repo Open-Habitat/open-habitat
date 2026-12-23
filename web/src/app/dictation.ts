@@ -279,8 +279,9 @@ export class Dictation {
           sample_rate: this.sampleRate,
           num_channels: 1,
           // Hints guide recognition without restricting what may be spoken.
-          language_hints:
-            currentLanguage() === "zh-CN" ? ["zh", "en"] : ["fi", "en"],
+          language_hints: currentLanguage().startsWith("zh-")
+            ? ["zh", "en"]
+            : ["fi", "en"],
         }),
       );
       this.wsReady = true;
