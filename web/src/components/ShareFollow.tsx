@@ -40,7 +40,9 @@ function useShareAction() {
             ? t.versionGone
             : code === "view_output_unknown"
               ? t.notFollowable
-              : t.failed,
+              : code === "view_output_followed"
+                ? t.alreadyFollowed
+                : t.failed,
         );
       })
       .finally(() => setBusy(false));
@@ -153,7 +155,10 @@ export function ShareFollowLines({ follow }: { follow?: ItemFollow }) {
               : t.follows}
         </Line>,
       );
-    } else if (newest)
+    } else if (
+      newest &&
+      !(version.state === "taken_back" && share.state !== "paused")
+    )
       lines.push(
         <Line
           key="share"
@@ -185,6 +190,7 @@ export function ShareFollowLines({ follow }: { follow?: ItemFollow }) {
                 ? "eyeOff"
                 : "clock"
           }
+          action={newest ? act(t.resume, "share-resume", resume) : null}
         >
           {version.state === "taken_back"
             ? t.takenBack

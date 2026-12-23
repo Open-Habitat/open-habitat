@@ -424,6 +424,62 @@ func TestFollowingShareSurvivesRestart(t *testing.T) {
 	d.read(d.open(id, shareBrowser("43")), "/late.txt", 409, "")
 }
 
+// The owner's agent can rewrite the exports' manifests: a later date there
+// must not bring back a version its owner took from the share, nor new bytes
+// under a version that was out.
+func TestTakenBackVersionStaysBack(t *testing.T) {
+	d := newFollowDesk(t)
+	id := d.share("github:43")
+	d.offer(followV2, "second")
+	d.sync(id)
+	d.choose(id, followV1, false, appWrite, 200)
+	d.offer(followV3, "third")
+	d.choose(id, followV3, true, appWrite, 200)
+	followMinute[followV2] = "59"
+	defer func() { followMinute[followV2] = "20" }()
+	d.offer(followV2, "forged")
+	d.versions = []string{followV2, followV3, followV1}
+	d.list()
+	d.sync(id)
+	v := d.a.viewAddresses[id]
+	pulled, _ := v.Follow.version(followV2)
+	if v.Follow.Current != followV3 || !pulled.Pulled {
+		t.Fatalf("a rewritten date revived a version: %+v", v.Follow)
+	}
+}
+
+// A long series of offers does not end a session reading an earlier version.
+func TestManyVersionsKeepAnOpenSession(t *testing.T) {
+	d := newFollowDesk(t)
+	id := d.share("github:43")
+	first := d.open(id, shareBrowser("43"))
+	at := time.Date(2026, 1, 2, 11, 0, 0, 0, time.UTC)
+	var list []viewVersion
+	oldest := d.a.viewAddresses[id].Follow.Versions[0]
+	for i := range outputVersionsMax + 5 {
+		item := "v" + strings.Repeat("c", 24) + string(rune('a'+i/26)) + string(rune('a'+i%26))
+		list = append([]viewVersion{{Item: item, Title: "Prices", Created: at.Add(time.Duration(i) * time.Minute)}}, list...)
+		d.a.mu.Lock()
+		v := d.a.viewAddresses[id]
+		target := list[0]
+		target.Frozen = strings.Repeat("0", 64)
+		v.Follow = v.Follow.merged(slices.Concat(list, []viewVersion{oldest})[:min(len(list)+1, outputVersionsMax)]).showing(target, at, true)
+		v.InternalFrozen = target.Frozen
+		if !validViewFollow(v) {
+			t.Fatalf("invalid state after %d versions", i)
+		}
+		if err := d.a.changeViewAddresses(func(next map[string]viewAddress) bool { next[id] = v; return true }); err != nil {
+			t.Fatal(err)
+		}
+		rows := d.a.ownedFollowLocked(v).Versions
+		d.a.mu.Unlock()
+		if len(rows) > outputVersionsMax || rows[0].State != "current" {
+			t.Fatalf("owner's list: %d rows, first %s", len(rows), rows[0].State)
+		}
+	}
+	d.read(first, "/site/app.js", 200, "1")
+}
+
 func TestPublicLinkMovesOnlyByItsOwner(t *testing.T) {
 	d := newFollowDesk(t)
 	id := d.share("github:43")

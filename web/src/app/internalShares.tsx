@@ -245,7 +245,10 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
   const context = useContext(SharingContext);
   const followOn = useExperimentalFeature("following-shares");
   const links = useViewLinks();
-  const owned = ownedShareOf(context?.list, itemId);
+  // Grants made on this very version stay manageable here even when another
+  // share of the output follows it.
+  const owned =
+    frozenShareOf(context?.list, itemId) ?? ownedShareOf(context?.list, itemId);
   const version = owned?.follow?.versions.find((v) => v.item_id === itemId);
   const named = enabled && !!context?.list?.named;
   if (!context || (!named && !owned)) return undefined;
@@ -258,11 +261,13 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
   )
     return undefined;
   const { csrf, refresh } = context;
-  const fresh = !owned?.recipients.length;
+  // An ended share leaves only its line: sharing again starts from this item.
+  const live = owned?.ended_at ? undefined : owned;
+  const fresh = !live?.recipients.length;
   return {
     named,
     available: !!context.list?.named,
-    recipients: owned?.recipients ?? [],
+    recipients: live?.recipients ?? [],
     shown: owned?.item_id === itemId,
     follows: owned?.follow ? true : fresh && followOn,
     async directory(signal) {
@@ -277,7 +282,7 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
     async save(recipients, privateOnly = false) {
       try {
         const addressId =
-          owned?.address_id ??
+          live?.address_id ??
           (await ensureViewAddress(csrf, itemId)).address_id;
         await payload(
           await jsonWrite(
@@ -285,7 +290,7 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
             path,
             {
               id: addressId,
-              revision: owned?.revision ?? "",
+              revision: owned?.address_id === addressId ? owned.revision : "",
               recipients,
               private: privateOnly,
               ...(fresh && followOn && recipients.length
@@ -316,6 +321,17 @@ function ownedShareOf(list: ShareList | undefined, itemId: string) {
     list?.owned.find((s) =>
       s.follow?.versions.some((v) => v.item_id === itemId),
     ) ?? list?.owned.find((s) => s.item_id === itemId)
+  );
+}
+
+/** A share of this one version that does not follow the output. */
+function frozenShareOf(list: ShareList | undefined, itemId: string) {
+  return list?.owned.find(
+    (s) =>
+      s.item_id === itemId &&
+      !s.follow &&
+      !s.ended_at &&
+      s.recipients.some((person) => !person.removed),
   );
 }
 
@@ -389,6 +405,12 @@ export function useItemFollow(itemId: string): ItemFollow | undefined {
       ? { kind: "frozen", start: () => show(itemId, true) }
       : undefined;
   const { versions } = owned.follow;
+  if (
+    frozenShareOf(list, itemId) &&
+    versions[0].item_id !== itemId &&
+    owned.item_id !== itemId
+  )
+    return undefined;
   const at = versions.findIndex((v) => v.item_id === itemId);
   const now = versions.findIndex((v) => v.state === "current");
   if (at < 0 || now < 0) return undefined;
@@ -425,15 +447,15 @@ export function useReceivedShares() {
 }
 
 /** What the recipient is told of a following share: nothing new, or new
- * since this browser last opened it. One mark covers any number of updates. */
+ * since this browser last opened it. One mark covers any number of updates,
+ * and going back is one too: what is shown now may be a version they never
+ * opened. */
 export function shareNews(share: ReceivedShare, seen: number | undefined) {
   if (!share.update) return { fresh: false, tookBack: false };
   const { version, stepped_back } = share.update;
-  const tookBack = stepped_back && seen === version - 1;
   return {
-    fresh:
-      seen !== version && !(stepped_back && seen !== undefined && !tookBack),
-    tookBack,
+    fresh: seen !== version,
+    tookBack: stepped_back && seen === version - 1,
   };
 }
 

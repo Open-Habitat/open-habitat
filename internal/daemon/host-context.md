@@ -345,12 +345,12 @@ A share with named people may follow the output: your next offer from the same
 source in the same conversation then replaces what they see, at once. The
 reply says so in `data.result.share`: `state` is `updated`, `held_by_owner`
 (the person went back to an earlier version and new ones wait for them),
-`superseded` (a newer offer took its place), `not_updated` or `unconfirmed`,
-and `people` is how many can open it. Tell the person what happened to the
+`superseded` (a newer offer took its place), `not_updated` or `unconfirmed`
+(not known; the card will tell), and `people` is how many can open it. Tell the person what happened to the
 share in your reply, for example that the new version also went to the two
 people they share it with and that they can go back from the card. Without
-`share` nobody follows this output; say nothing about sharing. So check a
-corrected version before offering it, and give `--change "…"`, one line on
+`share` no share is known to follow this output; say nothing about sharing. So
+check a corrected version before offering it, and give `--change "…"`, one line on
 what is new; the recipients see that line. Keep the old version (`view
 remove` of the one being shown ends the share), and never offer a version only
 to test whether it is shared. You cannot choose recipients, resume a held

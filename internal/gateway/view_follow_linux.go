@@ -37,7 +37,12 @@ const (
 	daemonOutputVersions = "/api/v1/output-versions/"
 	daemonOutputOffers   = "/api/v1/output-offers"
 
-	viewVersionsMax = 20
+	// The daemon names this many of an output's newest versions, which is
+	// also what the owner's list shows. The store keeps more of those that
+	// were out, so that a long series of offers does not end a session
+	// reading an earlier one.
+	outputVersionsMax = 20
+	viewVersionsMax   = 60
 	// Ended rows wait for their recipient to dismiss them, but not forever.
 	viewEndedMax       = 4096
 	viewEndedPerPerson = 50
@@ -46,6 +51,7 @@ const (
 	followTick      = 5 * time.Second
 	followResync    = 10 * time.Minute
 	followPollLimit = 40 * time.Second
+	followSyncRetry = 20 * time.Second
 	followRetryMin  = time.Minute
 	followRetryMax  = time.Hour
 )
@@ -91,17 +97,38 @@ func (f *viewFollow) clone() *viewFollow {
 	return &next
 }
 
-// merged takes the daemon's list as the output's versions, keeping what the
-// gateway knows of each.
+// merged takes the daemon's list as the output's versions. A version is an
+// immutable export, so what the gateway already knows of one stands: the
+// owner's agent can rewrite a manifest, and a later date there must not bring
+// back a version its owner took from the share.
 func (f *viewFollow) merged(list []viewVersion) *viewFollow {
 	next := f.clone()
 	next.Versions = slices.Clone(list)
 	for i, v := range next.Versions {
 		if known, ok := f.version(v.Item); ok {
-			next.Versions[i].Frozen, next.Versions[i].Pulled = known.Frozen, known.Pulled
+			next.Versions[i] = known
 		}
 	}
+	if len(list) == outputVersionsMax {
+		// The list was cut: older versions that were out may still exist.
+		oldest := list[0].Created
+		for _, v := range list {
+			if v.Item != f.Current && v.Created.Before(oldest) {
+				oldest = v.Created
+			}
+		}
+		for _, v := range f.Versions {
+			if _, listed := next.version(v.Item); !listed && v.Frozen != "" && v.Created.Before(oldest) && len(next.Versions) < viewVersionsMax {
+				next.Versions = append(next.Versions, v)
+			}
+		}
+	}
+	sortVersions(next.Versions)
 	return next
+}
+
+func sortVersions(list []viewVersion) {
+	slices.SortStableFunc(list, func(a, b viewVersion) int { return b.Created.Compare(a.Created) })
 }
 
 // showing makes target the version recipients see.
@@ -113,7 +140,7 @@ func (f *viewFollow) showing(target viewVersion, now time.Time, follow bool) *vi
 	}
 	if _, known := next.version(target.Item); !known {
 		next.Versions = append(next.Versions, target)
-		slices.SortStableFunc(next.Versions, func(a, b viewVersion) int { return b.Created.Compare(a.Created) })
+		sortVersions(next.Versions)
 		for i := len(next.Versions) - 1; i >= 0 && len(next.Versions) > viewVersionsMax; i-- {
 			if next.Versions[i].Item != target.Item {
 				next.Versions = slices.Delete(next.Versions, i, i+1)
@@ -313,7 +340,14 @@ func (a *Auth) ownedFollowLocked(v viewAddress) *ownedFollow {
 	} else if newest != f.Current && a.followRetry[v.ID].item == newest {
 		out.State = "delayed"
 	}
-	for _, x := range f.Versions {
+	for i, x := range f.Versions {
+		if i >= outputVersionsMax && x.Item != f.Current {
+			continue
+		}
+		// The shown version always has its place among the listed ones.
+		if len(out.Versions) == outputVersionsMax {
+			out.Versions = out.Versions[:outputVersionsMax-1]
+		}
 		state := "unshared"
 		switch {
 		case x.Item == f.Current:
@@ -375,7 +409,7 @@ func (a *Auth) outputVersions(ctx context.Context, owner Identity, item string) 
 	if res.StatusCode == 404 && body.Error.Code == "view_not_found" {
 		return "", nil, 404
 	}
-	if res.StatusCode != 200 || body.Output != "" && !publication.ValidDigest(body.Output) || len(body.Versions) == 0 || len(body.Versions) > viewVersionsMax {
+	if res.StatusCode != 200 || body.Output != "" && !publication.ValidDigest(body.Output) || len(body.Versions) == 0 || len(body.Versions) > outputVersionsMax {
 		return "", nil, 503
 	}
 	out := make([]viewVersion, 0, len(body.Versions))
@@ -525,11 +559,7 @@ func (a *Auth) chooseViewVersion(w http.ResponseWriter, r *http.Request, s sessi
 	}
 	if *in.Follow {
 		// Later versions that waited go out now, without the owner waiting.
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
-			defer cancel()
-			_ = a.syncFollow(ctx, in.ID)
-		}()
+		a.syncSoon(in.ID)
 		a.kickFollowing()
 	}
 	a.mu.Lock()
@@ -572,6 +602,9 @@ func (a *Auth) saveViewVersion(s session, key, id string, starting bool, output 
 			return v, 503, "view_shares_unavailable"
 		}
 		target.Frozen = digest
+	} else if known, ok := f.version(target.Item); !ok || known.Frozen != target.Frozen {
+		// The version was removed since it was read, and its record with it.
+		return v, 404, "view_version_gone"
 	}
 	v.Follow = f.showing(target, now, follow)
 	current, _ := v.Follow.version(v.Follow.Current)
@@ -611,6 +644,39 @@ type followRetry struct {
 	item string
 	at   time.Time
 	wait time.Duration
+}
+
+// syncSoon syncs one share in the background, at most one such run at a time
+// for each: a press during a run makes it look once more.
+func (a *Auth) syncSoon(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.followSoon == nil {
+		a.followSoon = map[string]bool{}
+	}
+	if _, running := a.followSoon[id]; running {
+		a.followSoon[id] = true
+		return
+	}
+	a.followSoon[id] = false
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+		defer cancel()
+		for {
+			_ = a.syncFollow(ctx, id)
+			a.mu.Lock()
+			again := a.followSoon[id] && ctx.Err() == nil
+			if again {
+				a.followSoon[id] = false
+			} else {
+				delete(a.followSoon, id)
+			}
+			a.mu.Unlock()
+			if !again {
+				return
+			}
+		}
+	}()
 }
 
 func (a *Auth) followLiveLocked(v viewAddress) bool {
@@ -682,7 +748,9 @@ func (a *Auth) syncFollow(ctx context.Context, id string) error {
 		}
 		newest := merged.Versions[0]
 		current, _ := merged.version(merged.Current)
-		if v.Follow.Paused || !newest.Created.After(current.Created) {
+		// Only a version that was never out goes out by itself: one that was
+		// is the owner's to show again.
+		if v.Follow.Paused || newest.Frozen != "" || !newest.Created.After(current.Created) {
 			delete(a.followRetry, id)
 			a.mu.Unlock()
 			return nil
@@ -696,9 +764,14 @@ func (a *Auth) syncFollow(ctx context.Context, id string) error {
 
 		// One background read at a time, so that owners' own presses always
 		// find a free reader.
-		a.followFreeze.Lock()
+		a.followOnce.Do(a.followInit)
+		select {
+		case a.followFreeze <- struct{}{}:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 		rec, status := a.publications().Freeze(ctx, a.publicationDaemon(v.Owner), v.at(newest.Item, "").publicationKey())
-		a.followFreeze.Unlock()
+		<-a.followFreeze
 		if status == 404 {
 			continue
 		}
@@ -746,7 +819,7 @@ func (a *Auth) syncFollow(ctx context.Context, id string) error {
 
 type offeredShare struct {
 	State  string `json:"state"`
-	People int    `json:"people"`
+	People int    `json:"people,omitempty"`
 }
 
 type offerResult struct {
@@ -797,8 +870,12 @@ func (a *Auth) followedSharesLocked() map[Identity][]string {
 	return out
 }
 
+func (a *Auth) followInit() {
+	a.followKick, a.followFreeze = make(chan struct{}, 1), make(chan struct{}, 1)
+}
+
 func (a *Auth) followKicks() chan struct{} {
-	a.followOnce.Do(func() { a.followKick = make(chan struct{}, 1) })
+	a.followOnce.Do(a.followInit)
 	return a.followKick
 }
 
@@ -855,7 +932,7 @@ func (a *Auth) RunFollowingShares(ctx context.Context, open func() bool) {
 func (a *Auth) followOwner(ctx context.Context, open func() bool, owner Identity) {
 	var results []offerResult
 	var offers []offeredItem
-	synced := time.Time{}
+	synced, again := time.Time{}, time.Time{}
 	backoff := time.Second
 	for ctx.Err() == nil && open() {
 		a.mu.Lock()
@@ -866,13 +943,23 @@ func (a *Auth) followOwner(ctx context.Context, open func() bool, owner Identity
 			retry = retry || waiting && !time.Now().Before(r.at)
 		}
 		a.mu.Unlock()
+		retry = retry || !again.IsZero() && time.Now().After(again)
 		if synced.IsZero() || retry || time.Since(synced) > followResync {
+			again = time.Time{}
 			for _, id := range ids {
-				_ = a.syncFollow(ctx, id)
+				if a.syncFollow(ctx, id) != nil {
+					// Not the ordinary interval: news may be waiting there.
+					again = time.Now().Add(followSyncRetry)
+				}
 			}
 			synced = time.Now()
 			for _, o := range offers {
-				results = append(results, offerResult{o.ID, a.offerOutcome(owner, o.ItemID)})
+				share := a.offerOutcome(owner, o.ItemID)
+				if share == nil && !again.IsZero() {
+					// The share that failed may be this output's.
+					share = &offeredShare{State: "unconfirmed"}
+				}
+				results = append(results, offerResult{o.ID, share})
 			}
 			offers = nil
 		}

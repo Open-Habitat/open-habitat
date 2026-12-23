@@ -1270,7 +1270,7 @@ func (c *ConversationController) fixtureOfferNoted(target, workspace, dir, entry
 // FixtureOutput offers `page` as a new version of one report, or removes the
 // version `remove`, through the real export and removal, and answers what the
 // agent's command would say of the share. Fixture-only, like FixtureView.
-func (c *ConversationController) FixtureOutput(target, page, change, remove string) (string, map[string]any, bool) {
+func (c *ConversationController) FixtureOutput(target, page, change, remove string, native bool) (string, map[string]any, bool) {
 	if !c.fixture || c.journal == nil || !viewConversationPattern.MatchString(target) || !validChangeNote(change) {
 		return "", nil, false
 	}
@@ -1286,7 +1286,7 @@ func (c *ConversationController) FixtureOutput(target, page, change, remove stri
 	if os.MkdirAll(dir, 0700) != nil || os.WriteFile(filepath.Join(dir, "report.html"), []byte(page), 0600) != nil {
 		return "", nil, false
 	}
-	id, ok := c.fixtureOfferNoted(target, filepath.Join(home, "src", "view-fixture"), "report/report.html", "", "Example price list", change, false)
+	id, ok := c.fixtureOfferNoted(target, filepath.Join(home, "src", "view-fixture"), "report/report.html", "", "Example price list", change, native)
 	if !ok {
 		return "", nil, false
 	}

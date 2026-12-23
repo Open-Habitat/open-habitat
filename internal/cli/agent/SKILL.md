@@ -226,7 +226,7 @@ A share with named people may follow the output (view or files): the next
 offer from the same source in the same conversation replaces what they see.
 `data.result.share` then reports `state` (`updated`, `held_by_owner`,
 `superseded`, `not_updated`, `unconfirmed`) and `people`, a number and never
-names; without it no share is concerned. Tell the person what happened to the
+names; without it no share is known to be concerned. Tell the person what happened to the
 share. `--change "Bag price corrected"` is one line on what is new, shown to
 the recipients. Only the person adds or removes recipients, goes back to an
 earlier version, resumes a held share or moves a public link.

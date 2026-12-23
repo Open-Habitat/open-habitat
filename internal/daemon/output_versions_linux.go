@@ -42,9 +42,10 @@ const (
 	outputPollTime    = 25 * time.Second
 	// How long an offer waits for the gateway to record and show it.
 	outputShareTime = 20 * time.Second
-	// How long the gateway may be away, recording a version, before an
-	// offer stops expecting it.
-	outputLease      = 90 * time.Second
+	// How long after its last request the gateway is still expected back: it
+	// may be recording a version or restarting. It says itself when no share
+	// follows this person's outputs anymore.
+	outputLease      = 10 * time.Minute
 	maxWaitingOffers = 64
 )
 
@@ -179,7 +180,7 @@ type offerShare struct {
 	People int    `json:"people,omitempty"`
 }
 
-var offerShareStates = map[string]bool{"updated": true, "held_by_owner": true, "superseded": true, "not_updated": true}
+var offerShareStates = map[string]bool{"updated": true, "held_by_owner": true, "superseded": true, "not_updated": true, "unconfirmed": true}
 
 // offerShareUnconfirmed: somebody follows an output of this person, but the
 // gateway did not answer in time.
@@ -221,7 +222,7 @@ func (o *outputWatch) changed() {
 }
 
 // offered tells the gateway of a new export and waits for what became of the
-// share, nil when no share is concerned.
+// share, nil when none is known to be concerned.
 func (o *outputWatch) offered(ctx context.Context, item string, wait time.Duration) *offerShare {
 	o.mu.Lock()
 	o.signalLocked()
@@ -272,6 +273,7 @@ func (o *outputWatch) poll(ctx context.Context, wait time.Duration) (bool, []out
 	defer timer.Stop()
 	o.mu.Lock()
 	o.polls++
+	o.lease = time.Now().Add(outputLease)
 	for !o.news && ctx.Err() == nil {
 		if o.wake == nil {
 			o.wake = make(chan struct{})
@@ -292,12 +294,11 @@ func (o *outputWatch) poll(ctx context.Context, wait time.Duration) (bool, []out
 	}
 	defer o.mu.Unlock()
 	o.polls--
+	o.lease = time.Now().Add(outputLease)
 	if ctx.Err() != nil {
 		// The gateway went away; nothing it was told has been received.
-		o.lease = time.Time{}
 		return false, nil
 	}
-	o.lease = time.Now().Add(outputLease)
 	news := o.news
 	o.news = false
 	events := []outputEvent{}
@@ -367,7 +368,7 @@ func (c *ConversationController) outputOffers(w http.ResponseWriter, r *http.Req
 		return
 	}
 	for _, result := range req.Results {
-		if s := result.Share; s != nil && (!offerShareStates[s.State] || s.People < 1 || s.People > 64) {
+		if s := result.Share; s != nil && (!offerShareStates[s.State] || s.People > 64 || (s.People < 1) != (s.State == "unconfirmed")) {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}

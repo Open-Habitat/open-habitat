@@ -1,7 +1,8 @@
 /* A share that follows its output (shared-output-lifecycle, Voit palata):
    the status lines on the owner's card, the versions above the opened output
    and the recipient's update line. */
-.ah-share-changed > svg {
+.ah-share-changed > svg,
+.ah-share-now > svg {
   flex: none;
   width: 14px;
   height: 14px;
@@ -26,8 +27,7 @@
   align-items: flex-start;
   gap: 6px;
 }
-.ah-share-line > span:first-child > svg,
-.ah-share-now > svg {
+.ah-share-line > span:first-child > svg {
   flex: none;
   width: 14px;
   height: 14px;

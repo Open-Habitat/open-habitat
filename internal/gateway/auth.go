@@ -382,7 +382,8 @@ type Auth struct {
 	viewShareTraffic viewLinkTraffic
 	viewEnded        []endedViewShare       // recipients' rows of ended following shares
 	followRetry      map[string]followRetry // keyed by reservation ID
-	followFreeze     sync.Mutex             // one background recording at a time; taken before mu
+	followSoon       map[string]bool        // syncs a press started; true: look once more
+	followFreeze     chan struct{}          // one background recording at a time
 	followOnce       sync.Once
 	followKick       chan struct{}
 	publicationOnce  sync.Once

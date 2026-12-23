@@ -40,6 +40,8 @@ const fi = {
     "Tätä versiota ei enää ole, joten siihen ei voi palata. Jako pysyi ennallaan.",
   notFollowable:
     "Tästä tuotoksesta ei tiedetä, mikä on sen uusi versio. Jako pysyi ennallaan.",
+  alreadyFollowed:
+    "Tämän tuotoksen toinen jako päivittyy jo uusilla versioilla. Jako pysyi ennallaan.",
   failed: "Muutosta ei voitu vahvistaa. Tarkista tila hetken päästä.",
   updating: "Uudet versiot menevät jakoon itsestään",
   paused: "Päivitykset ovat pysähdyksissä",
@@ -114,6 +116,8 @@ export const shareFollowText = catalog(fi, {
     "This version no longer exists, so you can’t go back to it. Sharing hasn’t changed.",
   notFollowable:
     "Habitat can’t tell which output is a new version of this one. Sharing hasn’t changed.",
+  alreadyFollowed:
+    "Another share of this output already follows new versions. Sharing hasn’t changed.",
   failed: "Couldn’t confirm the change. Check the status in a moment.",
   updating: "New versions are shared automatically",
   paused: "Updates are paused",

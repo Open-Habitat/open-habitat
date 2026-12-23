@@ -40,7 +40,11 @@ async function turnOn(page: Page, id: string) {
 }
 
 async function violations(page: Page, part: string) {
-  const result = await new AxeBuilder({ page }).include(part).analyze();
+  // The frame holds the owner's document, not the app's.
+  const result = await new AxeBuilder({ page })
+    .include(part)
+    .exclude("iframe")
+    .analyze();
   return result.violations;
 }
 
@@ -223,9 +227,16 @@ test("a frozen share is switched by its owner, and a public link moves on a pres
     viewport: { width: 1440, height: 844 },
     locale: "fi-FI",
   });
+  // The people to choose from are those who have signed in.
+  const other = await browser.newContext({
+    baseURL: app,
+    ignoreHTTPSErrors: true,
+    locale: "fi-FI",
+  });
   try {
     const page = await context.newPage();
     await page.request.get("/fixture/scenario?value=ready");
+    await signIn(await other.newPage(), "43");
     await signIn(page, "42");
     await page.goto("/settings/experimental");
     await turnOn(page, "internal-sharing");
@@ -241,7 +252,7 @@ test("a frozen share is switched by its owner, and a public link moves on a pres
       (
         await (
           await page.request.get(
-            `/fixture/output?${new URLSearchParams({ target, version })}`,
+            `/fixture/output?${new URLSearchParams({ target, version, native: "1" })}`,
           )
         ).json()
       ).view_id as string;
@@ -278,5 +289,6 @@ test("a frozen share is switched by its owner, and a public link moves on a pres
     await expect(card(one)).toHaveAttribute("data-public", "false");
   } finally {
     await context.close();
+    await other.close();
   }
 });

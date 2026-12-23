@@ -123,12 +123,13 @@ func TestOutputWatchAnswersEveryOffer(t *testing.T) {
 	if share := <-done; share == nil || share.State != "unconfirmed" {
 		t.Fatalf("an unanswered offer: %+v", share)
 	}
-	// A vanished gateway ends its lease, so the next offer does not wait.
+	// A gateway that vanished may only be restarting: nobody has said that no
+	// share follows, so the agent is not left to believe it.
 	gone, cancel := context.WithCancel(ctx)
 	cancel()
 	o.poll(gone, time.Second)
-	if share := o.offered(ctx, "v5", 10*time.Second); share != nil {
-		t.Fatalf("waited for a vanished gateway: %+v", share)
+	if share := o.offered(ctx, "v5", 50*time.Millisecond); share == nil || share.State != "unconfirmed" {
+		t.Fatalf("a vanished gateway: %+v", share)
 	}
 	o.poll(ctx, time.Second)
 	o.detach()

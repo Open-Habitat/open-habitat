@@ -1364,7 +1364,7 @@ esac
 			case "/fixture/output":
 				q := r.URL.Query()
 				page := "<!doctype html><title>Example price list</title><body data-version=\"" + html.EscapeString(q.Get("version")) + "\"><h1>Example price list</h1><p id=\"version\">" + html.EscapeString(q.Get("version")) + "</p></body>"
-				id, reply, ok := conversationHandlers[0].Load().(*daemon.ConversationController).FixtureOutput(q.Get("target"), page, q.Get("change"), q.Get("remove"))
+				id, reply, ok := conversationHandlers[0].Load().(*daemon.ConversationController).FixtureOutput(q.Get("target"), page, q.Get("change"), q.Get("remove"), q.Get("native") == "1")
 				if !ok {
 					http.Error(w, "fixture failed", 400)
 					return
