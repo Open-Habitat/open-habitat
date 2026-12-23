@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/site-api-report.schema.json",
+  "title": "Site API key use and health",
+  "description": "GET /api/v1/server/site-api-keys/report (administrator) is every kept day's admitted and refused calls by person and key, the days a service refused a key, and the keys that have stopped working. GET /api/v1/server/site-api-keys/health (administrator) is only the keys that have stopped working. GET /api/v1/account/site-api-usage is the signed-in person's own use and limits and nobody else's. All of it is counts by calendar day of the server: no request, path, header or content, and no credential or placeholder.",
+  "oneOf": [{"$ref": "#/$defs/report"}, {"$ref": "#/$defs/health"}, {"$ref": "#/$defs/own"}],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[0-9a-f]{24}$"},
+    "person": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-z0-9:]+$"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 120},
+    "limit": {
+      "description": "Requests per day; null is no limit.",
+      "type": ["integer", "null"], "minimum": 0, "maximum": 1000000
+    },
+    "count": {"type": "integer", "minimum": 0},
+    "counts": {"description": "unavailable: the counts could not be read; every count is then absent or 0 and says nothing.", "enum": ["available", "unavailable"]},
+    "failing": {
+      "description": "The key has stopped working: the service has refused every call with it since then, and the server's own test of the stored key was refused as well. A person at their daily limit is never this.",
+      "type": "object", "additionalProperties": false, "required": ["since", "failed"],
+      "properties": {
+        "since": {"type": "string", "format": "date-time"},
+        "failed": {"description": "Agents' calls the service has answered 401 or 403 since then.", "type": "integer", "minimum": 1}
+      }
+    },
+    "report": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "today", "days", "counts", "services", "people", "rows", "denied"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "today": {"type": "string", "format": "date"},
+        "days": {"description": "How many days besides today the rows can reach back.", "type": "integer", "minimum": 30, "maximum": 366},
+        "counts": {"$ref": "#/$defs/counts"},
+        "services": {
+          "type": "array", "maxItems": 32,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "name", "limit", "failing"],
+            "properties": {
+              "id": {"$ref": "#/$defs/id"},
+              "name": {"$ref": "#/$defs/name"},
+              "limit": {"description": "The key's default daily limit.", "$ref": "#/$defs/limit"},
+              "failing": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/failing"}]}
+            }
+          }
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "name"],
+            "properties": {"id": {"$ref": "#/$defs/person"}, "name": {"type": "string", "minLength": 1, "maxLength": 100}}
+          }
+        },
+        "rows": {
+          "description": "One per day, person and key with any call, oldest day first. person is empty for people who have left and service is empty for removed keys; each such group is summed per day.",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["day", "person", "service", "used", "refused"],
+            "properties": {
+              "day": {"type": "string", "format": "date"},
+              "person": {"oneOf": [{"const": ""}, {"$ref": "#/$defs/person"}]},
+              "service": {"oneOf": [{"const": ""}, {"$ref": "#/$defs/id"}]},
+              "used": {"$ref": "#/$defs/count"},
+              "refused": {"description": "Calls refused because the person's daily limit was reached.", "$ref": "#/$defs/count"}
+            }
+          }
+        },
+        "denied": {
+          "description": "Per day and key, the agents' calls the service itself answered 401 or 403.",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["day", "service", "denied"],
+            "properties": {
+              "day": {"type": "string", "format": "date"},
+              "service": {"$ref": "#/$defs/id"},
+              "denied": {"type": "integer", "minimum": 1}
+            }
+          }
+        }
+      }
+    },
+    "health": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "counts", "failing"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "counts": {"$ref": "#/$defs/counts"},
+        "failing": {
+          "type": "array", "maxItems": 32,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "name", "since", "failed"],
+            "properties": {
+              "id": {"$ref": "#/$defs/id"},
+              "name": {"$ref": "#/$defs/name"},
+              "since": {"type": "string", "format": "date-time"},
+              "failed": {"type": "integer", "minimum": 1}
+            }
+          }
+        }
+      }
+    },
+    "own": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "today", "renews", "counts", "services", "hidden"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "today": {"type": "string", "format": "date"},
+        "renews": {"description": "When today's counts start again: the server's next midnight.", "type": "string", "format": "date-time"},
+        "counts": {"$ref": "#/$defs/counts"},
+        "services": {
+          "description": "The services this person may use. One whose limit for them is 0 is not listed.",
+          "type": "array", "maxItems": 32,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["name", "purpose", "hosts", "limit", "used", "refused", "week", "month", "working"],
+            "properties": {
+              "name": {"$ref": "#/$defs/name"},
+              "purpose": {"type": "string", "minLength": 1, "maxLength": 800},
+              "hosts": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "string", "minLength": 1, "maxLength": 253}},
+              "limit": {"description": "The daily limit that applies to this person; never 0.", "type": ["integer", "null"], "minimum": 1, "maximum": 1000000},
+              "used": {"description": "This person's calls today.", "$ref": "#/$defs/count"},
+              "refused": {"description": "This person's calls refused today at the limit.", "$ref": "#/$defs/count"},
+              "week": {"description": "This person's calls in the last 7 days, today included.", "$ref": "#/$defs/count"},
+              "month": {"description": "This person's calls in every kept day.", "$ref": "#/$defs/count"},
+              "working": {"description": "false: the key has stopped working, which only an administrator can repair.", "type": "boolean"}
+            }
+          }
+        },
+        "hidden": {"description": "How many services this person may not use.", "type": "integer", "minimum": 0, "maximum": 32}
+      }
+    }
+  }
+}

@@ -74,6 +74,8 @@ func (a *Auth) administratorRoutes() []adminRoute {
 		{siteAPIKeysPath + "/delete", a.siteAPIKeysHTTP},
 		{siteAPILimitsPath, a.siteAPILimitsHTTP},
 		{siteAPILimitsPath + "/set", a.siteAPILimitsHTTP},
+		{siteAPIReportPath, a.siteAPIReportHTTP},
+		{siteAPIHealthPath, a.siteAPIHealthHTTP},
 		{integrationAppsPath, a.integrationAppsHTTP},
 		{integrationAppsPath + "/set", a.integrationAppsHTTP},
 		{integrationAppsPath + "/clear", a.integrationAppsHTTP},

@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -91,8 +92,11 @@ func validSiteAPIReceipt(s session, d ironproxy.SiteAPIDraft, receipt string, no
 }
 
 var (
-	errSiteAPIProbe   = errors.New("site API test did not succeed")
-	siteAPIProbeSlots = make(chan struct{}, 4)
+	errSiteAPIProbe = errors.New("site API test did not succeed")
+	// The service answered the test 401 or 403: it does not take the key.
+	// Every other failure says nothing of the key.
+	errSiteAPIProbeRefused = fmt.Errorf("%w: credential refused", errSiteAPIProbe)
+	siteAPIProbeSlots      = make(chan struct{}, 4)
 )
 
 // Address checks run on the IPs we actually dial, not a preliminary DNS lookup
@@ -168,6 +172,9 @@ func probeSiteAPI(ctx context.Context, target *url.URL, header, value string) er
 		return errSiteAPIProbe
 	}
 	res.Body.Close()
+	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
+		return errSiteAPIProbeRefused
+	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return errSiteAPIProbe
 	}
@@ -278,6 +285,10 @@ func (a *Auth) siteAPIKeysHTTP(w http.ResponseWriter, r *http.Request) {
 		err := a.keys.SiteAPIProbe(body.Draft, func(target *url.URL, header, value string) error {
 			return probe(r.Context(), target, header, value)
 		})
+		if body.Draft.ID != "" && body.Draft.Secret == "" {
+			// The stored key on its saved route: what the bell goes by.
+			a.noteSiteAPITest(body.Draft.SiteAPI, err)
+		}
 		if err != nil {
 			siteAPIKeysError(w, err)
 			return
