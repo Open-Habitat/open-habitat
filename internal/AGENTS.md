@@ -75,6 +75,15 @@ The packages divide the work as follows.
   from a request or while holding an authentication lock. Give each new
   administrator mutation a fixed audit action so investigations can tell
   what was attempted without recording the request body.
+  For protected Microsoft connections (`microsoft_protected_linux.go`,
+  `microsoft_apps_linux.go`) the gateway sends the browser to Microsoft and
+  passes the returned code to the person's companion; it holds the
+  installation's application key but no user token. Its private endpoint
+  signs only an assertion it builds itself, for the application root has
+  approved for that tenant, and only for the kernel UID of an admitted
+  person's companion, asked of the broker each time. Never sign a caller's
+  bytes there or answer a person's own UID. The callback's query never
+  reaches a log, a page or the address the person ends on.
 - `publication/`: in-process content checks and private digest-record storage
   for published views and file offers. It gets an item selected by the gateway
   and a read callback bound to the owner's daemon, not sessions, cookies,
@@ -143,8 +152,9 @@ The packages divide the work as follows.
   the gateway or root, so the person's agents cannot read what it holds. Its
   control listener is the socket in the person's root-owned runtime
   directory, and every accepted peer must be the gateway's kernel UID; the
-  browser never sees a token and the daemon never relays one. Today it holds
-  only what linked messaging devices need (ADR 0043): the use socket it
+  browser never sees a token and the daemon never relays one. It holds
+  what linked messaging devices need (ADR 0043) and the login of protected
+  Microsoft connections (ADR 0049). For messaging, the use socket it
   creates itself in its `/run/oh-egress/<person>` directory admits exactly
   the person's kernel UID, mounts no control route, and serves only typed
   list, read and send on chats the person selected. API keys are not its
@@ -159,9 +169,21 @@ The packages divide the work as follows.
   (`secrets signal-adapter`) driving the operator-installed signal-cli that
   matches the pin in `operator-pins/signal-cli`. It links only by QR and
   never registers a number. Sends go only to a canonical ACI, and a reply it
-  cannot classify is delivery unknown. Giving the companion a group, a
-  capability, home access or a peer other than the gateway and the person on
-  its use socket is a security decision for Jari.
+  cannot classify is delivery unknown. Protected Microsoft has its own use
+  socket for the same UID and its own state. A call names one row of the
+  closed operation table (`microsoft_graph_linux.go`), never a path, URL or
+  provider identifier; a new effect is a new row with its personal switch and
+  a test that a denied call dials nothing, and it never widens an existing
+  switch. Policy, disconnect and sign-in go through the one gate that cancels
+  and drains what is in flight before they answer. A refresh token is
+  presented only after the record on disk says so, and its answer is stored
+  before the token is used; anything uncertain needs a fresh sign-in, never a
+  second try. MSAL runs as a fixed one-shot child that gets everything on
+  stdin and opens no file. A process of the person's proves nothing by being
+  a conversation, so an effect that needs the person's approval cannot be
+  offered on the use socket. Giving the companion a group, a capability, home
+  access or a peer other than the gateway and the person on its use sockets
+  is a security decision for Jari.
 - `sitekeys/`: the installation's service-key records, copy ledger,
   distribution and iron lifecycle, in the gateway process. The gateway owns
   HTTP and control requests, administrator and admission decisions, and the
@@ -235,7 +257,7 @@ The packages divide the work as follows.
   keeps only retry metadata, not the credential for a restart to republish.
   Iron ships unpatched and is configured, never carried changes for. No
   per-person account, peer check or approval flow belongs here (ADR 0044).
-- `msgmcp/`: the agent's messaging tools, an MCP stdio server run as the
+- `msgmcp/`: the agent's messaging and protected Microsoft tools, an MCP stdio server run as the
   person through `open-habitat mcp-relay messaging`. Each tool call is one
   typed request on the companion's messaging use socket, after checking
   that the socket and its kernel peer are the companion's UID. It holds no

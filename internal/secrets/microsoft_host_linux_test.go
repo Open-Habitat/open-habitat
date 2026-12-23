@@ -251,7 +251,11 @@ func TestMicrosoftPolicyChangeStopsWhatIsInFlight(t *testing.T) {
 		result <- err
 	}()
 	<-arrived
-	w.allow() // returns only once the call has ended
+	began := time.Now()
+	w.allow() // returns only once the call has ended, and ends it itself
+	if took := time.Since(began); took > 5*time.Second {
+		t.Fatalf("the change waited %v for Microsoft", took)
+	}
 	select {
 	case err := <-result:
 		if !errors.Is(err, errMicrosoftNotAllowed) {
@@ -261,6 +265,31 @@ func TestMicrosoftPolicyChangeStopsWhatIsInFlight(t *testing.T) {
 		t.Fatal("the change was acknowledged with a call still in flight")
 	}
 	close(release)
+}
+
+func TestMicrosoftPolicyChangeDuringARefreshStopsTheCallThatNeededIt(t *testing.T) {
+	w := newMSWorld(t)
+	id := w.connect(MicrosoftFilesRead)
+	w.expire(id)
+	inside, release := make(chan struct{}), make(chan struct{})
+	w.mu.Lock()
+	w.refresh = func(context.Context, microsoftMSALRequest) string { close(inside); <-release; return "" }
+	w.mu.Unlock()
+	before := w.dials.Load()
+	result := make(chan error, 1)
+	go func() {
+		_, err := w.sites(id)
+		result <- err
+	}()
+	<-inside
+	w.allow() // does not wait for the refresh
+	close(release)
+	if err := <-result; !errors.Is(err, errMicrosoftNotAllowed) || w.dials.Load() != before {
+		t.Fatalf("a call admitted before the change went out after it: %v", err)
+	}
+	if rec, ok := w.h.store.read(id); !ok || len(rec.Allowed) != 0 || rec.Cache != "synthetic-cache-2" || rec.Rotating {
+		t.Fatalf("the policy and the rotation overwrote each other: %+v", rec)
+	}
 }
 
 func TestMicrosoftPolicyChangeRefusesAStaleOrUngrantedChoice(t *testing.T) {
