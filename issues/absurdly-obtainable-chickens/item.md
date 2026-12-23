@@ -2,12 +2,13 @@
 created: 2026-12-23
 updated: 2026-12-23
 type: bug
-status: untriaged
+status: cannot-reproduce
 priority: normal
 provenance: test-run
 source_ref: taskfleet:01maj65mhh3zaxgg5tg1zbyqa3/test-observation:fast-web-timeouts
 originating_run: 01maj65mhh3zaxgg5tg1zbyqa3
 originating_run_kind: spinoff
+closed: 2026-12-23
 ---
 
 # Fast web suite times out in unrelated specs under concurrent verification
@@ -25,3 +26,9 @@ On a loaded Linux test host, run `scripts/test-focused.sh --area web`. Two runs 
 ## Expected
 
 The fast check should distinguish a stalled interaction from a slow fixture or runner under normal concurrent verification. Establish which waits need deterministic fixture boundaries and whether the suite's worker default is appropriate under that load; do not infer a production preview or sign-in bug from these results alone.
+
+## Resolution
+
+### 2026-12-23T21:16:05Z · @issuectl
+
+The affected spec passed all three two-worker reruns under normal load. See result.md for scope and limits.
