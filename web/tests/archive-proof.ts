@@ -92,10 +92,12 @@ export async function archiveFromConfirmedView(
         return;
       }
       expect(reply.status()).toBe(409);
-      expect(refusal).toBe("control_uncertain");
+      // Both refuse before anything is written: the census was not proven, or
+      // the view's observation is out of date. Any other code still fails.
+      expect(["control_uncertain", "archive_stale"]).toContain(refusal);
       await expect(page.getByTestId("archive-error")).toBeVisible();
       if (attempt === 2)
-        throw new Error("archive census stayed uncertain after rediscovery");
+        throw new Error(`archive stayed ${refusal} after rediscovery`);
     } finally {
       // The browser can receive the reply before fulfill() itself resolves.
       // Unrouting an in-flight handler can fall it through and handle it twice.

@@ -302,8 +302,10 @@ for (const width of [1440, 390]) {
         const warning = header.getByTestId("name-refusal");
         await expect(warning).toBeVisible();
         await pressHeaderRow(page, "explain");
-        // The opening state card can cover the warning in a narrow header.
-        await page.getByTestId("message-input").hover();
+        // In a narrow view the opening state card has no free place: it covers
+        // the header or the composer, depending on the length of its text. Its
+        // own row moves on to the message field wherever the card lies.
+        await page.getByTestId("explain-can-V01").click();
         await expect(page.getByTestId("explain-state-card")).toHaveCount(0);
         await warning.hover();
         const card = page.getByTestId("explain-card");
