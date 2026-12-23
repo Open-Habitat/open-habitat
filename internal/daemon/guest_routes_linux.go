@@ -5,8 +5,11 @@ package daemon
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -74,16 +77,84 @@ func (c *ConversationController) guestInvite(w http.ResponseWriter, r *http.Requ
 	if !guestNoQuery(w, r) {
 		return
 	}
-	source, err := c.noticeSource(id)
-	if err != nil || source == nil {
+	source, err := c.sharedSource(id)
+	if err != nil {
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
 	// Only the conversation's name: an untitled conversation's fallback is
 	// its first message, and nothing of the conversation shows before
 	// joining.
-	_, name := c.titleParts(*source)
+	name := c.unwrittenName(id)
+	if source != nil {
+		_, name = c.titleParts(*source)
+	}
+	// The name was read after the check: somebody removed meanwhile does not
+	// get it.
+	if member, ok = c.authorizeGuest(id, p, true); !ok {
+		snapshotError(w, 404, "resource_not_found")
+		return
+	}
 	historyJSON(w, map[string]any{"schema_version": 1, "title": name, "role": member.Role, "state": member.State})
+}
+
+// sharedSource is the native history of a shared conversation, or nil while
+// nobody has written in it: Pi creates the file with the first message, and
+// people may be invited before that. A history that was there and is gone,
+// or that discovery passes over because it is damaged, is an error and never
+// an empty conversation.
+func (c *ConversationController) sharedSource(id string) (*nativeSession, error) {
+	// Twice, because the first message may arrive between the two looks.
+	for range 2 {
+		source, err := c.noticeSource(id)
+		if err != nil || source != nil {
+			return source, err
+		}
+		if c.unwritten(id) {
+			return nil, nil
+		}
+	}
+	return nil, errConversationMissing
+}
+
+// unwritten says that no session file is named after the conversation and
+// that this daemon has not seen one.
+func (c *ConversationController) unwritten(id string) bool {
+	c.mu.Lock()
+	s := c.sessions[id]
+	seen := s != nil && s.historyPath != ""
+	c.mu.Unlock()
+	if seen {
+		return false
+	}
+	for _, tree := range []string{historyRoot, multiplayerHistoryRoot} {
+		paths, omitted, err := sessionFilePaths(filepath.Join(c.home, tree), currentHistoryLimits())
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil || omitted.Listing || omitted.Dirs > 0 || omitted.Unreadable > 0 || omitted.omittedIDs[strings.ToLower(id)] {
+			return false
+		}
+		for _, path := range paths {
+			if sessionIDFromName(path) == strings.ToLower(id) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// unwrittenName is the name the owner gave a conversation nobody has written
+// in yet.
+func (c *ConversationController) unwrittenName(id string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s := c.sessions[id]
+	if s == nil {
+		return ""
+	}
+	_, name := s.inMemoryTitleInputs()
+	return name
 }
 
 func (c *ConversationController) titleParts(s nativeSession) (string, string) {
@@ -128,10 +199,19 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 	// The facts are read from the whole branch, which may take longer than
 	// the socket's write deadline, as a long history read does.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(historyReadWait))
-	source, err := c.noticeSource(id)
-	if err != nil || source == nil {
+	source, err := c.sharedSource(id)
+	if err != nil {
 		snapshotError(w, 404, "resource_not_found")
 		return
+	}
+	// Before the first message there is no history: the conversation is
+	// empty, and its origin says where it is.
+	facts, cwd, title := sharedFacts{Waiting: []waitingRequest{}}, "", c.unwrittenName(id)
+	if source == nil {
+		if cwd, err = c.shareablePlace(id); err != nil {
+			snapshotError(w, 404, "resource_not_found")
+			return
+		}
 	}
 	agent := "pi:" + id
 	cursor := ""
@@ -145,19 +225,22 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 			}
 		}
 	}
-	facts, ok := readSharedFacts(source.path, c.cfg.UID)
-	if !ok {
-		snapshotError(w, 503, "native_source_unavailable")
-		return
+	if source != nil {
+		read, ok := readSharedFacts(source.path, c.cfg.UID)
+		if !ok {
+			snapshotError(w, 503, "native_source_unavailable")
+			return
+		}
+		facts, cwd = read, source.cwd
+		title, _ = sessionTitle(c.titleParts(*source))
 	}
-	title, _ := sessionTitle(c.titleParts(*source))
 	run := map[string]any{"state": "stopped", "aborting": false}
 	var question any
 	c.mu.Lock()
 	c.memberMu.Lock()
 	// Native history was read without either lock. Recheck before copying
 	// the live queue so a removed member cannot see newer held messages.
-	conv, member, ok := c.joinedGuestRecordLocked(id, source.cwd, p.Subject)
+	conv, member, ok := c.joinedGuestRecordLocked(id, cwd, p.Subject)
 	if !ok {
 		c.memberMu.Unlock()
 		c.mu.Unlock()
@@ -195,7 +278,7 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 		"schema_version":   1,
 		"agent_id":         agent,
 		"title":            title,
-		"workspace_name":   c.workspaceDisplayName(source.cwd),
+		"workspace_name":   c.workspaceDisplayName(cwd),
 		"you":              map[string]any{"subject": member.Subject, "role": member.Role},
 		"run":              run,
 		"turn":             facts.Turn,
@@ -216,6 +299,12 @@ func (c *ConversationController) guestHistory(w http.ResponseWriter, r *http.Req
 	if _, ok := c.authorizeGuest(id, p, false); !ok {
 		snapshotError(w, 404, "resource_not_found")
 		return
+	}
+	if q := r.URL.Query(); !q.Has("before") && !q.Has("after") {
+		if source, err := c.sharedSource(id); err == nil && source == nil {
+			historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "native_revision": opaque("rev_", "unwritten"), "entries": []historyEntry{}, "older_complete": true, "boundary_found": true, "cut_off": false})
+			return
+		}
 	}
 	c.serveGuestRead(w, r, "/api/v1/agents/pi:"+id+"/history")
 }

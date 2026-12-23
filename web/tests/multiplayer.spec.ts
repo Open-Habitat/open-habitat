@@ -141,6 +141,70 @@ async function expectBubble(
   expect(edges[side === "left" ? "right" : "left"]).toBeGreaterThan(2);
 }
 
+test("@multiplayer an invitation opens, joins and reloads before anybody has written", async ({
+  page: alice,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  const bob = await bobPage(browser);
+  await signIn(alice, "42");
+  const outages: string[] = [];
+  alice.on("response", (response) => {
+    if (response.status() >= 500 && response.url().endsWith("/shared"))
+      outages.push(response.url());
+  });
+  const snapshot = await (await alice.request.get("/api/v1/snapshot")).json();
+  const workspace = snapshot.workspaces.find(
+    (w: { name: string }) => w.name === "ordinary-dir",
+  );
+  await alice.goto(`/workspaces/${workspace.workspace_id}`);
+  // Pi takes its time to start, and has not said what model it runs.
+  expect(
+    (await alice.request.get("/fixture/scenario?value=pi-slow-start")).status(),
+  ).toBe(204);
+  await alice.getByTestId("start-multiplayer").click();
+  const dialog = alice.getByTestId("invite-dialog");
+  await dialog
+    .getByTestId("invite-person")
+    .filter({ hasText: "Bob Example" })
+    .getByTestId("invite-person-add")
+    .click();
+  await expect(dialog.getByTestId("invite-person-add")).toHaveCount(0);
+  await dialog.getByTestId("invite-dialog-close").click();
+  await expect(
+    alice.locator('.ah-agent-header [data-model="openai/gpt-example"]').first(),
+  ).toBeVisible({ timeout: 4000 });
+  expect(
+    (await alice.request.get("/fixture/scenario?value=ready")).status(),
+  ).toBe(204);
+
+  const share = (await (await bob.request.get("/api/v1/shared")).json())
+    .shares[0].share_id;
+  // Bob follows the address signed out, and comes back to it.
+  await bob.context().clearCookies();
+  await bob.goto(`/shared/${share}`);
+  await bob.getByTestId("github-sign-in").click();
+  await bob.getByRole("link").and(bob.locator('a[href*="code=43"]')).click();
+  await expect(bob).toHaveURL(new RegExp(`/shared/${share}$`));
+  await expect(bob.getByTestId("shared-invite")).toContainText("Alice Example");
+  expect((await bob.reload())?.status()).toBe(200);
+  await bob.getByTestId("shared-join").click();
+  await expect(bob.getByTestId("shared-conversation")).toBeVisible();
+  expect((await bob.reload())?.status()).toBe(200);
+  await expect(bob.getByTestId("shared-conversation")).toBeVisible();
+  await expect(bob.getByTestId("shared-feed").locator("li")).toHaveCount(0);
+
+  // The owner's first message arrives in the page Bob already has open.
+  await alice.getByTestId("message-input").fill("Mitä täällä on?");
+  await alice.getByTestId("send").click();
+  await expect(bob.getByTestId("shared-feed")).toContainText(
+    "Mitä täällä on?",
+    { timeout: 20000 },
+  );
+  expect(outages).toEqual([]);
+  await bob.context().close();
+});
+
 test("@multiplayer other humans have left-aligned bubbles in live and reopened history", async ({
   page: alice,
   browser,

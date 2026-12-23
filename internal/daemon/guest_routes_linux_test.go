@@ -575,3 +575,105 @@ func TestGuestStreamCarriesNothingAfterItsEnd(t *testing.T) {
 		t.Fatalf("an ended stream carried a later frame:\n%s", body)
 	}
 }
+
+// The owner may invite people before anybody has written: Pi has no history
+// file yet, and the conversation's origin proves its place. The invited
+// person opens the invitation and joins, everyone reads an empty
+// conversation, and somebody without an invitation still learns nothing.
+func TestInvitationWorksBeforeTheFirstMessage(t *testing.T) {
+	c, h, header := joinedGuest(t)
+	c.journal = newEventJournal()
+	history := filepath.Join(c.home, ".pi", "agent", "sessions", "history-0.jsonl")
+	written, err := os.ReadFile(history)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(history); err != nil {
+		t.Fatal(err)
+	}
+	owners := filepath.Join(c.home, "pi-owners")
+	if err := os.Mkdir(owners, 0700); err != nil {
+		t.Fatal(err)
+	}
+	origin, _ := json.Marshal(browserOrigin{Workspace: "ws_12345678", Cwd: filepath.Join(c.home, "src", "project")})
+	if err := os.WriteFile(filepath.Join(owners, memberConv+".lock"), origin, 0600); err != nil {
+		t.Fatal(err)
+	}
+	base := "/guest/v1/conversations/" + memberConv + "/"
+	reads := []string{"state", "history?messages=50", "blocks/u1/0?revision=rev_x&offset=0&limit_bytes=100"}
+
+	code, body := guestDo(t, h, "GET", base+"invite", "", header)
+	if code != 200 || !strings.Contains(body, `"title":""`) || !strings.Contains(body, `"state":"invited"`) {
+		t.Fatal("invitation", code, body)
+	}
+	validateAgainstSchema(t, "conversation-guest.schema.json", "invite", []byte(body))
+	for _, op := range reads {
+		if code, _ := guestDo(t, h, "GET", base+op, "", header); code != 404 {
+			t.Fatal("invited person read", op, code)
+		}
+	}
+	// Somebody the record does not name gets the answer of a conversation
+	// that does not exist, on every read.
+	stranger := strangerHeader(t)
+	for _, op := range append([]string{"invite"}, reads...) {
+		code, body := guestDo(t, h, "GET", base+op, "", stranger)
+		otherCode, other := guestDo(t, h, "GET", "/guest/v1/conversations/99999999-9999-4999-8999-999999999999/"+op, "", stranger)
+		if code != 404 || code != otherCode || body != other {
+			t.Fatal("a stranger can tell the conversation exists:", op, code, body, otherCode, other)
+		}
+	}
+
+	if _, ok := c.joinMember(memberConv, ville); !ok {
+		t.Fatal("join")
+	}
+	code, body = guestDo(t, h, "GET", base+"state", "", header)
+	if code != 200 || !strings.Contains(body, `"title":""`) || !strings.Contains(body, `"workspace_name":"project"`) || !strings.Contains(body, `"waiting_requests":[]`) || strings.Contains(body, c.home) {
+		t.Fatal("state", code, body)
+	}
+	validateAgainstSchema(t, "conversation-guest.schema.json", "", []byte(body))
+	code, body = guestDo(t, h, "GET", base+"history?messages=50", "", header)
+	if code != 200 || !strings.Contains(body, `"entries":[]`) || !strings.Contains(body, `"older_complete":true`) {
+		t.Fatal("history", code, body)
+	}
+	historyMatchesSchema(t, body)
+	// The owner's own facts are readable too, not an outage.
+	w := httptest.NewRecorder()
+	c.sharedState(w, httptest.NewRequest("GET", "/api/v1/conversations/"+memberConv+"/shared", nil), memberConv)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"waiting_requests":[]`) {
+		t.Fatal("owner facts", w.Code, w.Body.String())
+	}
+	validateAgainstSchema(t, "conversation-guest.schema.json", "ownerShared", w.Body.Bytes())
+
+	// A history that is there but cannot be read is an outage, never an
+	// empty conversation.
+	damaged := filepath.Join(filepath.Dir(history), "2026-11-21T10-00-00-000Z_"+memberConv+".jsonl")
+	if err := os.WriteFile(damaged, []byte("{broken\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, op := range []string{"invite", "state", "history?messages=50"} {
+		if code, body := guestDo(t, h, "GET", base+op, "", header); code == 200 {
+			t.Fatal("damaged history read as empty:", op, body)
+		}
+	}
+	w = httptest.NewRecorder()
+	c.sharedState(w, httptest.NewRequest("GET", "/api/v1/conversations/"+memberConv+"/shared", nil), memberConv)
+	if w.Code != 503 {
+		t.Fatal("owner facts of a damaged history", w.Code, w.Body.String())
+	}
+	if err := os.Remove(damaged); err != nil {
+		t.Fatal(err)
+	}
+	// Neither is a history this daemon has seen and that is gone.
+	c.sessions[memberConv] = &conversation{id: memberConv, dead: true, historyPath: history}
+	if code, body := guestDo(t, h, "GET", base+"state", "", header); code != 404 {
+		t.Fatal("deleted history read as empty:", code, body)
+	}
+	delete(c.sessions, memberConv)
+	// The first message arrives in the same view.
+	if err := os.WriteFile(history, written, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := guestDo(t, h, "GET", base+"history?messages=50", "", header); code != 200 || strings.Contains(body, `"entries":[]`) {
+		t.Fatal("first message", code, body)
+	}
+}

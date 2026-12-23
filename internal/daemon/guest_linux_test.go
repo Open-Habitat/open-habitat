@@ -24,6 +24,11 @@ func villeHeader(t *testing.T) string {
 	return participantHeader(t, map[string]string{"subject": ville.Subject, "display_name": ville.DisplayName, "avatar_url": "https://avatars.githubusercontent.com/u/1001"})
 }
 
+// strangerHeader names somebody no conversation's record mentions.
+func strangerHeader(t *testing.T) string {
+	return participantHeader(t, map[string]string{"subject": "github:9009", "display_name": "Example Stranger", "avatar_url": ""})
+}
+
 func guestCall(t *testing.T, h http.Handler, method, path string, header []string) (int, string) {
 	t.Helper()
 	req := httptest.NewRequest(method, path, nil)

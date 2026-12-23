@@ -626,17 +626,20 @@ func (c *ConversationController) sharedState(w http.ResponseWriter, r *http.Requ
 	if record.Conversations["pi:"+id] != nil {
 		// The whole branch is read, as a long history read is.
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(historyReadWait))
-		source, err := c.noticeSource(id)
-		if err != nil || source == nil {
+		source, err := c.sharedSource(id)
+		if err != nil {
 			snapshotError(w, 503, "native_source_unavailable")
 			return
 		}
-		read, ok := readSharedFacts(source.path, c.cfg.UID)
-		if !ok {
-			snapshotError(w, 503, "native_source_unavailable")
-			return
+		// Without a history nobody has written yet: there are no facts.
+		if source != nil {
+			read, ok := readSharedFacts(source.path, c.cfg.UID)
+			if !ok {
+				snapshotError(w, 503, "native_source_unavailable")
+				return
+			}
+			facts = read
 		}
-		facts = read
 	}
 	c.mu.Lock()
 	held := guestQueueView(c.sessions[id])
