@@ -33,7 +33,11 @@ const txt = liveText(siteKeyText);
 const prefix = (k: SiteKey) =>
   k.provider === "anthropic" ? "sk-ant-…" : "sk-…";
 export const at = (p: JoinedPerson) =>
-  p.login_hint ? `@${p.login_hint}` : txt.github(p.id);
+  p.login_hint
+    ? `@${p.login_hint}`
+    : /^\d+$/.test(p.id)
+      ? txt.github(p.id)
+      : (p.username ?? p.id);
 export const day = (iso: string) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())

@@ -7,6 +7,7 @@ import {
   RepoFinder,
 } from "../components/ClonePage";
 import { ControlButton } from "../components/ControlElements";
+import type { SignInProvider } from "../components/OnboardingFrame";
 import {
   OnboardingSettings,
   type OnboardingStep,
@@ -246,8 +247,11 @@ export function OnboardingAdministration({
   csrf,
   nativeState,
   onReconnect,
+  signIn = "github",
 }: {
   csrf?: string;
+  /** How people sign in here; only GitHub's route has repositories. */
+  signIn?: SignInProvider;
   /** The administrator's own GitHub connection, which the finder uses. */
   nativeState?: NativeState;
   onReconnect?: () => void;
@@ -453,8 +457,15 @@ export function OnboardingAdministration({
     <>
       <OnboardingSettings
         doc={doc}
+        signIn={signIn}
         availability={availability}
-        step={step === "site-text" && !textEnabled ? "instructions" : step}
+        step={
+          step === "site-text" && !textEnabled
+            ? "instructions"
+            : step === "repositories" && signIn !== "github"
+              ? "ai"
+              : step
+        }
         siteText={
           textEnabled
             ? {

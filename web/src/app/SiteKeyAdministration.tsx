@@ -89,7 +89,7 @@ export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
   const people = copies && copies !== "unavailable" ? copies : undefined;
   const nameOf = (subject: string) => {
     const p = people?.people.find((x) => x.id === subject);
-    return p ? at(p) : txt.github(subject);
+    return at(p ?? { id: subject });
   };
   const keyWrite = async (
     write: (csrf: string) => Promise<SaveResult>,

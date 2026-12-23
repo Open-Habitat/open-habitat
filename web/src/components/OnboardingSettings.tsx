@@ -30,6 +30,7 @@ import {
 } from "../app/onboardingConfig";
 import { preferredRegion, type ServerAIView } from "../app/serverAI";
 import { settingsHref } from "../app/settingsRoute";
+import { onboardingFrameText } from "../text/onboardingFrame";
 import {
   AIOfferList,
   type AIOption,
@@ -47,6 +48,9 @@ import {
   OnboardingFrame,
   OnboardingRoute,
   type OnboardingRouteStep,
+  type SignInProvider,
+  signInStep,
+  stepLabel,
 } from "./OnboardingFrame";
 import { TextArea } from "./Primitives";
 import {
@@ -67,6 +71,7 @@ import { siteTextCopy } from "../text/siteText";
 import { SiteTextPreview } from "./SiteText";
 
 const txt = liveText(onboardingSettingsText);
+const frameTxt = liveText(onboardingFrameText);
 const siteCopy = liveText(siteTextCopy);
 const aiText = liveText(serverAIText);
 const AISettingsContext = createContext<ServerAIView | undefined>(undefined);
@@ -80,6 +85,8 @@ const AISettingsContext = createContext<ServerAIView | undefined>(undefined);
 
 export type OnboardingStep =
   | "github"
+  | "passkey"
+  | "organisation"
   | "repositories"
   | "add-integration"
   | "ai"
@@ -168,8 +175,8 @@ function integrationHint(i: OnboardingIntegration, available?: boolean) {
 }
 
 const stepName = (step: OnboardingStep) =>
-  step === "github"
-    ? "GitHub"
+  step === "github" || step === "passkey" || step === "organisation"
+    ? stepLabel(step)
     : step === "repositories"
       ? txt.repositories
       : step === "ai"
@@ -191,12 +198,14 @@ function RouteList({
   onStep,
   siteKey,
   siteText,
+  signIn,
 }: {
   doc: OnboardingDocument;
   availability: ProviderAvailability;
   step: OnboardingStep;
   onStep: (step: OnboardingStep) => void;
   siteKey?: SiteKey;
+  signIn: SignInProvider;
   siteText?: { published?: string };
 }) {
   const aiSettings = useContext(AISettingsContext);
@@ -239,13 +248,14 @@ function RouteList({
     <Surface pad="row" divided className="s-card ob-listcol">
       <p className="ob-eyebrow">{txt.route}</p>
       <ol className="ob-steplist" aria-label={txt.routeSteps}>
-        {row("github", txt.signIn, true)}
-        {row(
-          "repositories",
-          repositoryHint(doc),
-          doc.repositories.mode !== "skip",
-          doc.repositories.mode === "skip" ? "ob-skipped" : undefined,
-        )}
+        {row(signInStep[signIn], txt.signIn, true)}
+        {signIn === "github" &&
+          row(
+            "repositories",
+            repositoryHint(doc),
+            doc.repositories.mode !== "skip",
+            doc.repositories.mode === "skip" ? "ob-skipped" : undefined,
+          )}
         {doc.integrations.map((i) =>
           row(
             `integration:${i.provider}`,
@@ -921,6 +931,10 @@ export function OnboardingStepSettings({
       <h3>{stepName(step)}</h3>
       {step === "github" ? (
         <p className="ob-muted">{txt.githubStep}</p>
+      ) : step === "passkey" ? (
+        <p className="ob-muted">{frameTxt.passkeyStep}</p>
+      ) : step === "organisation" ? (
+        <p className="ob-muted">{frameTxt.organisationStep}</p>
       ) : step === "repositories" ? (
         <RepositorySettings
           doc={doc}
@@ -1055,6 +1069,7 @@ export function OnboardingSettings({
   keyActions,
   keyLink,
   siteText,
+  signIn = "github",
 }: {
   doc: OnboardingDocument;
   availability: ProviderAvailability;
@@ -1076,6 +1091,9 @@ export function OnboardingSettings({
   keyActions?: Pick<SiteKeyActions, "remove">;
   keyLink?: SiteKeyLink;
   siteText?: { published?: string; editor: ReactNode };
+  /** How people sign in here. The repository step follows a GitHub sign-in
+   * and nothing else, so it is no part of another server's route. */
+  signIn?: SignInProvider;
 }) {
   const settings =
     step === "site-text" && siteText ? (
@@ -1138,6 +1156,7 @@ export function OnboardingSettings({
             onStep={onStep}
             siteKey={siteKey}
             siteText={siteText}
+            signIn={signIn}
           />
           <Surface className="s-card ob-cfg-card">
             {preview ? <p className="ob-muted">{txt.inPanel}</p> : settings}
@@ -1146,10 +1165,11 @@ export function OnboardingSettings({
         <OnboardingPreview
           open={preview}
           onClose={() => onPreview(false)}
-          doc={doc}
+          doc={signIn === "github" ? doc : withoutRepositories(doc)}
           availability={availability}
           host={host}
           siteText={siteText?.published}
+          signIn={signIn}
         >
           {step === "site-text" ? null : status}
           {settings}
@@ -1159,6 +1179,11 @@ export function OnboardingSettings({
     </AISettingsContext.Provider>
   );
 }
+
+const withoutRepositories = (doc: OnboardingDocument): OnboardingDocument => ({
+  ...doc,
+  repositories: { mode: "skip", defaults: [] },
+});
 
 // ---------- Preview mode ----------
 
@@ -1193,19 +1218,20 @@ export function previewSteps(
   ];
 }
 
-/** The person's route for the shared Kartta frame: GitHub passed, the Repot
+/** The person's route for the shared Kartta frame: the sign-in passed, the Repot
  * row also when the site fetches without a chooser, and the integrations
  * the preview passed without connecting marked skipped. */
 function previewRoute(
   doc: OnboardingDocument,
   availability: ProviderAvailability,
   skipped: ProviderId[],
+  signIn: SignInProvider,
   siteText?: string,
 ): OnboardingRouteStep[] {
   const { mode, defaults } = doc.repositories;
   const n = defaults.length;
   return [
-    { id: "github", note: txt.signedIn },
+    { id: signInStep[signIn], note: txt.signedIn },
     ...(hasRepositoryStep(mode, n)
       ? [
           {
@@ -1403,10 +1429,12 @@ function PreviewScreen({
   doc,
   availability,
   siteText,
+  signIn,
 }: {
   doc: OnboardingDocument;
   availability: ProviderAvailability;
   siteText?: string;
+  signIn: SignInProvider;
 }) {
   const steps = previewSteps(doc, availability, siteText);
   const [at, setAt] = useState(0);
@@ -1419,7 +1447,7 @@ function PreviewScreen({
       data-at={step.id === "integration" ? step.provider : step.id}
     >
       <OnboardingRoute
-        steps={previewRoute(doc, availability, skipped, siteText)}
+        steps={previewRoute(doc, availability, skipped, signIn, siteText)}
       >
         <OnboardingFrame
           step={step.id === "integration" ? step.provider : step.id}
@@ -1451,6 +1479,7 @@ export function OnboardingPreview({
   host,
   children,
   siteText,
+  signIn,
 }: {
   open: boolean;
   onClose: () => void;
@@ -1459,6 +1488,7 @@ export function OnboardingPreview({
   host: string;
   children: ReactNode;
   siteText?: string;
+  signIn: SignInProvider;
 }) {
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   const [run, setRun] = useState(0);
@@ -1536,6 +1566,7 @@ export function OnboardingPreview({
                     doc={doc}
                     availability={availability}
                     siteText={siteText}
+                    signIn={signIn}
                   />
                 </div>
               </div>

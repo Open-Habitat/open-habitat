@@ -317,3 +317,15 @@ it("holds every other edit while a key write is on its way, then starts from the
     screen.getByTestId("onboarding-route-ai").getAttribute("data-shown"),
   ).toBe("true");
 });
+
+it("shows the route a new person walks on a server with its own sign-in", async () => {
+  mockHost(() => new Response("", { status: 503 }));
+  page(undefined, { signIn: "local" });
+  await screen.findByTestId("onboarding-route-passkey");
+  expect(screen.queryByTestId("onboarding-route-github")).toBeNull();
+  expect(screen.queryByTestId("onboarding-route-repositories")).toBeNull();
+  fireEvent.click(screen.getByTestId("onboarding-preview-open"));
+  await screen.findByTestId("onboarding-step-passkey");
+  expect(screen.queryByTestId("onboarding-step-github")).toBeNull();
+  expect(screen.queryByTestId("onboarding-step-repositories")).toBeNull();
+});

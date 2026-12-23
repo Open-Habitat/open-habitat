@@ -123,7 +123,13 @@ function start(
     microsoft: true,
     dropbox: false,
   },
-  { seeded = false, onUsable = () => {} } = {},
+  {
+    seeded = false,
+    onUsable = () => {},
+    ...props
+  }: { seeded?: boolean } & Partial<
+    Parameters<typeof GitHubOnboarding>[0]
+  > = {},
 ) {
   vi.mocked(readSiteOnboarding).mockResolvedValue({
     schema_version: 1,
@@ -140,6 +146,7 @@ function start(
       onLogin={() => {}}
       onLogout={async () => {}}
       onSessionChanged={() => {}}
+      {...props}
     />,
   );
 }
@@ -302,3 +309,15 @@ it("a mark still being written when the session ends does not end the next perso
   await new Promise((r) => setTimeout(r, 0));
   expect(onUsable).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["local", "passkey"],
+  ["oidc", "organisation"],
+] as const)(
+  "a sign-in from another page names the server's own %s sign-in and no GitHub step",
+  async (signIn, step) => {
+    start([], undefined, { signIn, skipChooser: true });
+    await screen.findByTestId("pi-stub");
+    expect(route()).toEqual([`${step}:done`, "ai:current"]);
+  },
+);

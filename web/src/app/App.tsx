@@ -3374,7 +3374,7 @@ export function App() {
     ) : phase === "authenticated" &&
       new URLSearchParams(location.search).has("pi_sign_in") ? (
       <GitHubOnboarding
-        localSignIn={signInProvider !== "github"}
+        signIn={signInProvider ?? "local"}
         preferredName={profile?.name}
         preferredEmail={profile?.email}
         clones={cloneJobs}
@@ -3453,7 +3453,7 @@ export function App() {
       settingsView
     ) : phase === "pi_required" ? (
       <GitHubOnboarding
-        localSignIn={signInProvider !== "github"}
+        signIn={signInProvider ?? "local"}
         preferredName={profile?.name}
         preferredEmail={profile?.email}
         clones={cloneJobs}

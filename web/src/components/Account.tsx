@@ -1301,6 +1301,7 @@ export function AccountSettings({
         {adminSections.some(({ id }) => id === section) &&
           (admin && section === "kayttoonotto" ? (
             <OnboardingAdministration
+              signIn={signInProvider}
               csrf={csrf}
               nativeState={nativeState}
               onReconnect={onReconnect}

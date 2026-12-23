@@ -11,11 +11,20 @@ import styles from "./OnboardingFrame.module.css";
 export type OnboardingStepId =
   | "github"
   | "passkey"
+  | "organisation"
   | "repositories"
   | ProviderId
   | "ai"
   | "site-text"
   | "instructions";
+
+/** The route's first step, already passed: the sign-in this server has. */
+export type SignInProvider = "github" | "local" | "oidc";
+export const signInStep = {
+  github: "github",
+  local: "passkey",
+  oidc: "organisation",
+} as const satisfies Record<SignInProvider, OnboardingStepId>;
 
 /** One step of this person's route and, once passed, how it ended. */
 export type OnboardingRouteStep = {
@@ -31,20 +40,22 @@ export type OnboardingRouteStep = {
   detail?: ReactNode;
 };
 
-const label = (id: OnboardingStepId) =>
+export const stepLabel = (id: OnboardingStepId) =>
   id === "github"
     ? "GitHub"
     : id === "passkey"
       ? textNow(onboardingFrameText).passkey
-      : id === "repositories"
-        ? textNow(onboardingFrameText).repositories
-        : id === "ai"
-          ? textNow(onboardingFrameText).ai
-          : id === "site-text"
-            ? textNow(siteTextCopy).title
-            : id === "instructions"
-              ? textNow(onboardingFrameText).instructions
-              : providerCopy[id].name;
+      : id === "organisation"
+        ? textNow(onboardingFrameText).organisation
+        : id === "repositories"
+          ? textNow(onboardingFrameText).repositories
+          : id === "ai"
+            ? textNow(onboardingFrameText).ai
+            : id === "site-text"
+              ? textNow(siteTextCopy).title
+              : id === "instructions"
+                ? textNow(onboardingFrameText).instructions
+                : providerCopy[id].name;
 const plainRoute: OnboardingRouteStep[] = [
   { id: "github" },
   { id: "repositories" },
@@ -118,7 +129,7 @@ export function OnboardingFrame({
                     {state === "done" ? <Icon name="check" /> : i + 1}
                   </span>
                   <span className={styles.label}>
-                    <strong>{label(s.id)}</strong>
+                    <strong>{stepLabel(s.id)}</strong>
                     <small>
                       {state === "current"
                         ? t.now

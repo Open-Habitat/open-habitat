@@ -14,6 +14,8 @@ import {
   OnboardingFrame,
   OnboardingRoute,
   type OnboardingRouteStep,
+  type SignInProvider,
+  signInStep,
 } from "../components/OnboardingFrame";
 import { Button } from "../components/Primitives";
 import { InlineNotice } from "../components/Status";
@@ -83,7 +85,7 @@ export function GitHubOnboarding({
   preferredName,
   preferredEmail,
   skipChooser = false,
-  localSignIn = false,
+  signIn = "github",
   forceSignIn = false,
   onReturn,
   clones,
@@ -100,12 +102,14 @@ export function GitHubOnboarding({
   preferredName?: string;
   preferredEmail?: string;
   skipChooser?: boolean;
-  localSignIn?: boolean;
+  /** How this person signed in. Repositories are chosen only after GitHub. */
+  signIn?: SignInProvider;
   forceSignIn?: boolean;
   onLogin: () => void;
   onLogout: () => Promise<void>;
   onSessionChanged: () => void;
 }) {
+  const localSignIn = signIn !== "github";
   const [exitOpen, setExitOpen] = useState(false);
   const cloneView = useCloneView(clones);
   const [step, setStep] = useState<
@@ -665,7 +669,7 @@ export function GitHubOnboarding({
     };
   });
   const route: OnboardingRouteStep[] = [
-    { id: localSignIn ? "passkey" : "github", note: txt.signedIn },
+    { id: signInStep[signIn], note: txt.signedIn },
     ...(localSignIn ||
     (site && !hasRepositoryStep(site.repositories.mode, imports.length))
       ? []
@@ -910,10 +914,15 @@ export function GitHubOnboarding({
         {exit}
       </>
     );
-  // A sign-in from Settings is not onboarding: it shows the plain route.
-  return skipChooser ? (
+  // A sign-in from Settings is not onboarding: it shows the plain route, on
+  // a server without a GitHub sign-in only its own sign-in and the AI account.
+  return skipChooser && !localSignIn ? (
     content
   ) : (
-    <OnboardingRoute steps={route}>{content}</OnboardingRoute>
+    <OnboardingRoute
+      steps={skipChooser ? [{ id: signInStep[signIn] }, { id: "ai" }] : route}
+    >
+      {content}
+    </OnboardingRoute>
   );
 }
