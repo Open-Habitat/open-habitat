@@ -38,6 +38,11 @@ type MicrosoftHost struct {
 	conns   map[string]*microsoftConnection
 	flows   map[string]microsoftFlow
 	handles map[string]microsoftHandle
+	// steps orders sign-in starts against disconnects, and gone holds the
+	// step at which each connection was last disconnected: a sign-in begun
+	// before that must not bring the login back.
+	steps uint64
+	gone  map[string]uint64
 }
 
 // microsoftApps is the gateway's private endpoint: the application the
@@ -49,6 +54,7 @@ type microsoftApps interface {
 }
 
 type microsoftConnection struct {
+	id   string // rec.ID, readable without mu
 	mu   sync.Mutex
 	idle *sync.Cond // signalled when an in-flight dispatch ends
 	rec  microsoftRecord
@@ -64,12 +70,35 @@ type microsoftConnection struct {
 	cancelRefresh context.CancelFunc
 }
 
-type microsoftLease struct{ cancel context.CancelFunc }
+// microsoftLease is one admitted call, from the gate until its answer has
+// been written to the agent. A change waits for all of it, so nothing a call
+// read under the old choice is handed over after the change is acknowledged.
+type microsoftLease struct {
+	c      *microsoftConnection
+	cancel context.CancelFunc
+}
+
+// valid is the last look before the answer is written. The lease is still
+// held, so a change that comes after it waits for the writing.
+func (l *microsoftLease) valid() bool {
+	l.c.mu.Lock()
+	defer l.c.mu.Unlock()
+	return !l.c.blocked && !l.c.closed
+}
+
+func (l *microsoftLease) release() {
+	l.cancel()
+	l.c.mu.Lock()
+	defer l.c.mu.Unlock()
+	delete(l.c.inflight, l)
+	l.c.idle.Broadcast()
+}
 
 type microsoftFlow struct {
 	session, tenant, client, redirect string
 	verifier, nonce                   string
 	expires                           time.Time
+	step                              uint64
 }
 
 // microsoftHandle is what the agent holds instead of a provider identifier.
@@ -120,7 +149,7 @@ func newMicrosoftHost(ctx context.Context, state string, apps microsoftApps) (*M
 		return nil, err
 	}
 	h := &MicrosoftHost{ctx: ctx, store: store, apps: apps, msal: runMicrosoftMSAL, graph: newMicrosoftGraph(),
-		conns: map[string]*microsoftConnection{}, flows: map[string]microsoftFlow{}, handles: map[string]microsoftHandle{}}
+		conns: map[string]*microsoftConnection{}, flows: map[string]microsoftFlow{}, handles: map[string]microsoftHandle{}, gone: map[string]uint64{}}
 	for _, r := range records {
 		c := newMicrosoftConnection(r)
 		if r.Rotating {
@@ -132,7 +161,7 @@ func newMicrosoftHost(ctx context.Context, state string, apps microsoftApps) (*M
 }
 
 func newMicrosoftConnection(r microsoftRecord) *microsoftConnection {
-	c := &microsoftConnection{rec: r, inflight: map[*microsoftLease]struct{}{}, refresh: make(chan struct{}, 1)}
+	c := &microsoftConnection{id: r.ID, rec: r, inflight: map[*microsoftLease]struct{}{}, refresh: make(chan struct{}, 1)}
 	c.idle = sync.NewCond(&c.mu)
 	return c
 }
@@ -195,6 +224,8 @@ func (h *MicrosoftHost) begin(session, tenant, client, redirect string) (flow, c
 	if len(h.flows) >= maxMicrosoftFlows {
 		return "", "", "", ErrRefused
 	}
+	h.steps++
+	f.step = h.steps
 	h.flows[flow] = f
 	sum := sha256.Sum256([]byte(f.verifier))
 	return flow, base64.RawURLEncoding.EncodeToString(sum[:]), f.nonce, nil
@@ -257,11 +288,14 @@ func (h *MicrosoftHost) complete(ctx context.Context, session, flow, code string
 	if ctx.Err() != nil {
 		return microsoftSignInError(MicrosoftSignInExpired)
 	}
+	h.mu.Lock()
+	disconnected, full := h.gone[rec.ID] > f.step, len(h.conns) >= maxMicrosoftConns
+	h.mu.Unlock()
+	if disconnected {
+		return microsoftSignInError(MicrosoftSignInExpired)
+	}
 	old := h.connection(rec.ID)
 	if old == nil {
-		h.mu.Lock()
-		full := len(h.conns) >= maxMicrosoftConns
-		h.mu.Unlock()
 		if full {
 			return microsoftSignInError(MicrosoftSignInFailed)
 		}
@@ -365,6 +399,10 @@ func (h *MicrosoftHost) disconnect(id string) error {
 	if c == nil {
 		return ErrRefused
 	}
+	h.mu.Lock()
+	h.steps++
+	h.gone[id] = h.steps
+	h.mu.Unlock()
 	if !c.isClosed() {
 		c.shut()
 	}
@@ -384,12 +422,26 @@ func (c *microsoftConnection) isClosed() bool {
 	return c.closed
 }
 
-// permitted is the first check of every call, before a token, the gateway or
-// a handle is touched.
-func (c *microsoftConnection) permitted(op *microsoftOperation) error {
+// microsoftAdmission is a call's first check: the connection and the policy
+// generation it was allowed under. The gate accepts only that same pair, so
+// turning something off and on again does not revive a call from before.
+type microsoftAdmission struct {
+	c          *microsoftConnection
+	generation string
+}
+
+// admit runs before a token, the gateway or a reference is touched.
+func (h *MicrosoftHost) admit(id string, op *microsoftOperation) (microsoftAdmission, error) {
+	c := h.connection(id)
+	if c == nil {
+		return microsoftAdmission{}, errMicrosoftUnknown
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.permittedLocked(op)
+	if err := c.permittedLocked(op); err != nil {
+		return microsoftAdmission{}, err
+	}
+	return microsoftAdmission{c, c.rec.Generation}, nil
 }
 
 func (c *microsoftConnection) permittedLocked(op *microsoftOperation) error {
@@ -402,53 +454,46 @@ func (c *microsoftConnection) permittedLocked(op *microsoftOperation) error {
 	return nil
 }
 
-// dispatch runs one operation: policy, token, current application, then
-// policy again at the gate that a change closes. call makes the request.
-func (h *MicrosoftHost) dispatch(ctx context.Context, id string, op *microsoftOperation, call func(context.Context, microsoftAuthority, microsoftToken) error) (generation string, err error) {
-	c := h.connection(id)
-	if c == nil {
-		return "", errMicrosoftUnknown
-	}
-	if err := c.permitted(op); err != nil {
-		return "", err
-	}
+// dispatch runs one admitted operation: token, current application, then the
+// policy again at the gate that a change closes. call makes the request. On
+// success the caller holds the lease and releases it once it has answered.
+func (h *MicrosoftHost) dispatch(ctx context.Context, a microsoftAdmission, op *microsoftOperation, call func(context.Context, microsoftAuthority, microsoftToken) error) (*microsoftLease, error) {
+	c := a.c
 	token, err := h.token(ctx, c)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	client, err := h.apps.App(ctx, token.identity.Tenant)
 	if err != nil {
-		return "", errMicrosoftUnavailable
+		return nil, errMicrosoftUnavailable
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	lease := &microsoftLease{cancel: cancel}
+	lease := &microsoftLease{c: c, cancel: cancel}
 	c.mu.Lock()
-	if err := c.permittedLocked(op); err != nil {
+	err = c.permittedLocked(op)
+	if err == nil && c.rec.Generation != a.generation {
+		err = errMicrosoftNotAllowed
+	}
+	if err != nil {
 		c.mu.Unlock()
-		return "", err
+		cancel()
+		return nil, err
 	}
 	authority := microsoftAuthority{pin: c.rec.identity(), effectiveTenant: token.identity.Tenant, client: client, allowed: slices.Clone(c.rec.Allowed)}
-	generation = c.rec.Generation
 	c.inflight[lease] = struct{}{}
 	c.mu.Unlock()
 
 	err = call(ctx, authority, token)
-
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	delete(c.inflight, lease)
-	c.idle.Broadcast()
 	switch {
-	case c.blocked || c.closed:
-		// Turned off while Microsoft answered: the agent gets nothing.
-		return "", errMicrosoftNotAllowed
-	case errors.Is(err, errMicrosoftReadRefused):
-		return "", errMicrosoftNotAllowed
-	case err != nil:
-		return "", errMicrosoftUnavailable
+	case err == nil && lease.valid():
+		return lease, nil
+	case !lease.valid(), errors.Is(err, errMicrosoftReadRefused):
+		err = errMicrosoftNotAllowed
+	default:
+		err = errMicrosoftUnavailable
 	}
-	return generation, nil
+	lease.release()
+	return nil, err
 }
 
 // token returns a usable access token, refreshing when the last one is
@@ -557,7 +602,7 @@ func (h *MicrosoftHost) renew(c *microsoftConnection) (microsoftToken, error) {
 
 // give replaces provider identifiers by handles bound to the connection, its
 // policy generation, the one operation they are for, and an expiry.
-func (h *MicrosoftHost) give(connection, generation string, op *microsoftOperation, places []microsoftPlace) []MicrosoftPlace {
+func (h *MicrosoftHost) give(a microsoftAdmission, op *microsoftOperation, places []microsoftPlace) []MicrosoftPlace {
 	out := make([]MicrosoftPlace, 0, len(places))
 	now := time.Now()
 	h.mu.Lock()
@@ -574,7 +619,7 @@ func (h *MicrosoftHost) give(connection, generation string, op *microsoftOperati
 			h.evictHandleLocked()
 		}
 		id := randomMicrosoftID()
-		h.handles[id] = microsoftHandle{connection: connection, generation: generation, op: op, target: p.id, expires: now.Add(microsoftHandleTTL)}
+		h.handles[id] = microsoftHandle{connection: a.c.id, generation: a.generation, op: op, target: p.id, expires: now.Add(microsoftHandleTTL)}
 		out = append(out, MicrosoftPlace{Reference: id, Name: p.name})
 	}
 	return out
@@ -601,23 +646,14 @@ func (h *MicrosoftHost) dropHandles(connection string) {
 	}
 }
 
-// resolve checks the switch before the handle, so an agent whose access was
-// turned off is told that and not that its reference is stale.
-func (h *MicrosoftHost) resolve(connection, reference string, op *microsoftOperation) (string, error) {
-	c := h.connection(connection)
-	if c == nil {
-		return "", errMicrosoftUnknown
-	}
-	if err := c.permitted(op); err != nil {
-		return "", err
-	}
+// resolve turns a reference into its target for an admitted call. The
+// admission came first, so an agent whose access was turned off is told that
+// and not that its reference is stale.
+func (h *MicrosoftHost) resolve(a microsoftAdmission, reference string, op *microsoftOperation) (string, error) {
 	h.mu.Lock()
+	defer h.mu.Unlock()
 	x, ok := h.handles[reference]
-	h.mu.Unlock()
-	c.mu.Lock()
-	current := c.rec.Generation
-	c.mu.Unlock()
-	if !ok || x.connection != connection || x.generation != current || x.op != op || !x.expires.After(time.Now()) {
+	if !ok || x.connection != a.c.id || x.generation != a.generation || x.op != op || !x.expires.After(time.Now()) {
 		return "", errMicrosoftUnknown
 	}
 	return x.target, nil

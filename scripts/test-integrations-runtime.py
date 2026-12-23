@@ -115,6 +115,9 @@ with tempfile.TemporaryDirectory(prefix='oh-ms-package-', dir=os.environ.get('TM
     assert subprocess.check_output([runtime / 'bin/node', '--version'], env=env, text=True).strip() == 'v22.24.0'
     result = subprocess.run([runtime / 'bin/microsoft-native'], input='{}', text=True, env=env, capture_output=True, timeout=30)
     assert result.returncode == 1 and json.loads(result.stdout) == {'success': False, 'reason': 'native_failed'}
+    # The secrets companion's MSAL step, with the environment it gets there.
+    protected = subprocess.check_output([runtime / 'bin/microsoft-protected'], input='{}', text=True, env={'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8'}, timeout=30)
+    assert json.loads(protected) == {'reason': 'invalid'}
     accounts = subprocess.check_output([runtime / 'bin/ms-365-mcp-server', '--list-accounts'], env=env, text=True, stderr=subprocess.DEVNULL, timeout=30)
     assert json.loads(accounts)['accounts'] == []
 print('PASS sealed native tools, Microsoft npm closure, notices, modes, wrappers and pinned interpreter')

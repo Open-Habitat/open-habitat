@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,6 +20,9 @@ import (
 const (
 	microsoftUsePath     = "/v1/microsoft/use"
 	microsoftUseDeadline = 75 * time.Second // a token refresh and one request
+	// A caller that does not read its answer holds up a policy change no
+	// longer than this.
+	microsoftAnswerDeadline = 2 * time.Second
 )
 
 func microsoftUseSocket(person string) string {
@@ -92,7 +96,13 @@ func (h *MicrosoftHost) useHandler() http.Handler {
 		extendDeadlines(w, microsoftUseDeadline)
 		ctx, cancel := context.WithTimeout(r.Context(), microsoftUseDeadline-5*time.Second)
 		defer cancel()
-		reply, err := h.use(ctx, req)
+		reply, lease, err := h.use(ctx, req)
+		if lease != nil {
+			defer lease.release()
+			if !lease.valid() {
+				reply, err = microsoftUseReply{}, errMicrosoftNotAllowed
+			}
+		}
 		status := http.StatusOK
 		switch {
 		case err == nil:
@@ -111,16 +121,24 @@ func (h *MicrosoftHost) useHandler() http.Handler {
 		if err != nil {
 			reply = microsoftUseReply{Error: err.Error()}
 		}
+		b, _ := json.Marshal(reply)
+		rc := http.NewResponseController(w)
+		_ = rc.SetWriteDeadline(time.Now().Add(microsoftAnswerDeadline))
 		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(reply)
+		_, _ = w.Write(b)
+		_ = rc.Flush() // out before the lease goes, not after the handler
 	})
 }
 
-func (h *MicrosoftHost) use(ctx context.Context, r microsoftUseRequest) (microsoftUseReply, error) {
+// use runs one request. A returned lease covers what the reply holds; the
+// caller releases it when the reply has been written.
+func (h *MicrosoftHost) use(ctx context.Context, r microsoftUseRequest) (microsoftUseReply, *microsoftLease, error) {
+	none := microsoftUseReply{}
 	if r.Operation == "list_connections" {
 		if r.Connection != "" || r.Reference != "" || r.Search != "" {
-			return microsoftUseReply{}, ErrRefused
+			return none, nil, ErrRefused
 		}
 		out := []MicrosoftUseConnection{}
 		for _, c := range h.views() {
@@ -128,56 +146,56 @@ func (h *MicrosoftHost) use(ctx context.Context, r microsoftUseRequest) (microso
 				out = append(out, MicrosoftUseConnection{ID: c.ID, Address: c.Address, Tenant: c.Tenant, State: c.State, Allowed: c.Allowed})
 			}
 		}
-		return microsoftUseReply{Connections: &out}, nil
+		return microsoftUseReply{Connections: &out}, nil, nil
 	}
-	if !hexID(r.Connection) {
-		return microsoftUseReply{}, ErrRefused
-	}
-	var reply microsoftUseReply
+	var op *microsoftOperation
 	switch {
+	case !hexID(r.Connection):
 	case r.Operation == "find_sites" && r.Reference == "" && validMicrosoftSearch(r.Search):
-		var places microsoftPlaces
-		generation, err := h.dispatch(ctx, r.Connection, microsoftFindSites, func(ctx context.Context, a microsoftAuthority, t microsoftToken) (err error) {
-			places, err = h.graph.findSites(ctx, a, t, r.Search)
-			return err
-		})
-		if err != nil {
-			return microsoftUseReply{}, err
-		}
-		sites := h.give(r.Connection, generation, microsoftListLibraries, places.places)
-		reply = microsoftUseReply{Sites: &sites, More: places.more, Omitted: places.omitted}
+		op = microsoftFindSites
 	case r.Operation == "list_libraries" && hexID(r.Reference) && r.Search == "":
-		site, err := h.resolve(r.Connection, r.Reference, microsoftListLibraries)
-		if err != nil {
-			return microsoftUseReply{}, err
-		}
-		var places microsoftPlaces
-		generation, err := h.dispatch(ctx, r.Connection, microsoftListLibraries, func(ctx context.Context, a microsoftAuthority, t microsoftToken) (err error) {
-			places, err = h.graph.listLibraries(ctx, a, t, site)
-			return err
-		})
-		if err != nil {
-			return microsoftUseReply{}, err
-		}
-		libraries := h.give(r.Connection, generation, microsoftListLibrary, places.places)
-		reply = microsoftUseReply{Libraries: &libraries, More: places.more, Omitted: places.omitted}
+		op = microsoftListLibraries
 	case r.Operation == "list_library" && hexID(r.Reference) && r.Search == "":
-		drive, err := h.resolve(r.Connection, r.Reference, microsoftListLibrary)
-		if err != nil {
-			return microsoftUseReply{}, err
-		}
-		var page microsoftLibraryPage
-		if _, err := h.dispatch(ctx, r.Connection, microsoftListLibrary, func(ctx context.Context, a microsoftAuthority, t microsoftToken) (err error) {
-			page, err = h.graph.listLibraryRoot(ctx, a, t, drive)
-			return err
-		}); err != nil {
-			return microsoftUseReply{}, err
-		}
-		reply = microsoftUseReply{Entries: &page.Entries, More: page.More, Omitted: page.Omitted}
-	default:
-		return microsoftUseReply{}, ErrRefused
+		op = microsoftListLibrary
 	}
-	return reply, nil
+	if op == nil {
+		return none, nil, ErrRefused
+	}
+	admission, err := h.admit(r.Connection, op)
+	if err != nil {
+		return none, nil, err
+	}
+	target := ""
+	if op.target != nil {
+		if target, err = h.resolve(admission, r.Reference, op); err != nil {
+			return none, nil, err
+		}
+	}
+	var places microsoftPlaces
+	var page microsoftLibraryPage
+	lease, err := h.dispatch(ctx, admission, op, func(ctx context.Context, a microsoftAuthority, t microsoftToken) (err error) {
+		switch op {
+		case microsoftFindSites:
+			places, err = h.graph.findSites(ctx, a, t, r.Search)
+		case microsoftListLibraries:
+			places, err = h.graph.listLibraries(ctx, a, t, target)
+		default:
+			page, err = h.graph.listLibraryRoot(ctx, a, t, target)
+		}
+		return err
+	})
+	if err != nil {
+		return none, nil, err
+	}
+	switch op {
+	case microsoftFindSites:
+		sites := h.give(admission, microsoftListLibraries, places.places)
+		return microsoftUseReply{Sites: &sites, More: places.more, Omitted: places.omitted}, lease, nil
+	case microsoftListLibraries:
+		libraries := h.give(admission, microsoftListLibrary, places.places)
+		return microsoftUseReply{Libraries: &libraries, More: places.more, Omitted: places.omitted}, lease, nil
+	}
+	return microsoftUseReply{Entries: &page.Entries, More: page.More, Omitted: page.Omitted}, lease, nil
 }
 
 // views lists the connections, in a stable order, without a credential,

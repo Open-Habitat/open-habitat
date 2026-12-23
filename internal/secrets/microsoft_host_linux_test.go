@@ -156,8 +156,17 @@ func (w *msWorld) connect(switches ...string) string {
 	return w.view().ID
 }
 
+// use answers like the handler, without a socket.
+func (w *msWorld) use(h *MicrosoftHost, ctx context.Context, r microsoftUseRequest) (microsoftUseReply, error) {
+	reply, lease, err := h.use(ctx, r)
+	if lease != nil {
+		lease.release()
+	}
+	return reply, err
+}
+
 func (w *msWorld) sites(id string) (microsoftUseReply, error) {
-	return w.h.use(w.t.Context(), microsoftUseRequest{Operation: "find_sites", Connection: id, Search: "north"})
+	return w.use(w.h, w.t.Context(), microsoftUseRequest{Operation: "find_sites", Connection: id, Search: "north"})
 }
 
 // library walks from a search to a library reference as an agent does.
@@ -167,7 +176,7 @@ func (w *msWorld) library(id string) string {
 	if err != nil || len(*sites.Sites) != 1 || !sites.Omitted {
 		w.t.Fatalf("sites: %+v %v", sites, err)
 	}
-	libs, err := w.h.use(w.t.Context(), microsoftUseRequest{Operation: "list_libraries", Connection: id, Reference: (*sites.Sites)[0].Reference})
+	libs, err := w.use(w.h, w.t.Context(), microsoftUseRequest{Operation: "list_libraries", Connection: id, Reference: (*sites.Sites)[0].Reference})
 	if err != nil || len(*libs.Libraries) != 1 {
 		w.t.Fatalf("libraries: %+v %v", libs, err)
 	}
@@ -175,7 +184,7 @@ func (w *msWorld) library(id string) string {
 }
 
 func (w *msWorld) list(id, ref string) (microsoftUseReply, error) {
-	return w.h.use(w.t.Context(), microsoftUseRequest{Operation: "list_library", Connection: id, Reference: ref})
+	return w.use(w.h, w.t.Context(), microsoftUseRequest{Operation: "list_library", Connection: id, Reference: ref})
 }
 
 // expire makes the next call refresh.
@@ -210,7 +219,7 @@ func TestMicrosoftReadsOnlyWhileThePersonAllowsIt(t *testing.T) {
 		t.Fatal("a provider identifier reached the agent")
 	}
 	// A site reference is not a library reference.
-	if _, err := w.h.use(t.Context(), microsoftUseRequest{Operation: "list_libraries", Connection: v.ID, Reference: ref}); !errors.Is(err, errMicrosoftUnknown) {
+	if _, err := w.use(w.h, t.Context(), microsoftUseRequest{Operation: "list_libraries", Connection: v.ID, Reference: ref}); !errors.Is(err, errMicrosoftUnknown) {
 		t.Fatalf("a reference worked for another operation: %v", err)
 	}
 
@@ -268,6 +277,12 @@ func TestMicrosoftPolicyChangeStopsWhatIsInFlight(t *testing.T) {
 }
 
 func TestMicrosoftPolicyChangeDuringARefreshStopsTheCallThatNeededIt(t *testing.T) {
+	t.Run("off", func(t *testing.T) { policyChangeDuringRefresh(t, false) })
+	// Turning it on again allows new calls, not the one from before.
+	t.Run("off and on", func(t *testing.T) { policyChangeDuringRefresh(t, true) })
+}
+
+func policyChangeDuringRefresh(t *testing.T, again bool) {
 	w := newMSWorld(t)
 	id := w.connect(MicrosoftFilesRead)
 	w.expire(id)
@@ -283,12 +298,106 @@ func TestMicrosoftPolicyChangeDuringARefreshStopsTheCallThatNeededIt(t *testing.
 	}()
 	<-inside
 	w.allow() // does not wait for the refresh
+	if again {
+		w.allow(MicrosoftFilesRead)
+	}
 	close(release)
 	if err := <-result; !errors.Is(err, errMicrosoftNotAllowed) || w.dials.Load() != before {
 		t.Fatalf("a call admitted before the change went out after it: %v", err)
 	}
-	if rec, ok := w.h.store.read(id); !ok || len(rec.Allowed) != 0 || rec.Cache != "synthetic-cache-2" || rec.Rotating {
+	if rec, ok := w.h.store.read(id); !ok || (len(rec.Allowed) != 0) != again || rec.Cache != "synthetic-cache-2" || rec.Rotating {
 		t.Fatalf("the policy and the rotation overwrote each other: %+v", rec)
+	}
+}
+
+// slowWriter is an agent's connection whose answer is caught mid-write.
+type slowWriter struct {
+	*httptest.ResponseRecorder
+	writing, release chan struct{}
+}
+
+func (s *slowWriter) Write(b []byte) (int, error) {
+	close(s.writing)
+	<-s.release
+	return s.ResponseRecorder.Write(b)
+}
+
+func TestMicrosoftChangeIsAcknowledgedOnlyAfterAnswersAreOut(t *testing.T) {
+	w := newMSWorld(t)
+	id := w.connect(MicrosoftFilesRead)
+	out := &slowWriter{httptest.NewRecorder(), make(chan struct{}), make(chan struct{})}
+	served, changed := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(served)
+		w.h.useHandler().ServeHTTP(out, httptest.NewRequest("POST", microsoftUsePath, strings.NewReader(`{"operation":"find_sites","connection":"`+id+`","search":"north"}`)))
+	}()
+	<-out.writing
+	go func() { defer close(changed); w.allow() }()
+	select {
+	case <-changed:
+		t.Fatal("the change was acknowledged while an answer was being written")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(out.release)
+	<-changed
+	<-served
+
+	// A change that comes between Microsoft's answer and the writing wins.
+	w.allow(MicrosoftFilesRead)
+	_, lease, err := w.h.use(t.Context(), microsoftUseRequest{Operation: "find_sites", Connection: id, Search: "north"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- w.h.disconnect(id) }()
+	for lease.valid() {
+		time.Sleep(time.Millisecond)
+	}
+	select {
+	case <-done:
+		t.Fatal("disconnected with an unanswered call still holding its result")
+	case <-time.After(50 * time.Millisecond):
+	}
+	lease.release()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMicrosoftDisconnectOutlivesASignInAlreadyOnItsWay(t *testing.T) {
+	w := newMSWorld(t)
+	id := w.connect(MicrosoftFilesRead)
+	flow, _, _, err := w.h.begin(msSession, msTenant, msClient, msReturn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked, release := make(chan struct{}), make(chan struct{})
+	w.mu.Lock()
+	w.graph = func(_ http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1.0/me" {
+			close(asked)
+			<-release
+		}
+	}
+	w.mu.Unlock()
+	done := make(chan error, 1)
+	go func() { done <- w.h.complete(t.Context(), msSession, flow, "code") }()
+	<-asked
+	if err := w.h.disconnect(id); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	if err := <-done; err == nil || len(w.h.views()) != 0 {
+		t.Fatalf("a sign-in begun before the disconnect brought the login back: %v", err)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(w.state, microsoftStoreDir)); len(entries) != 0 {
+		t.Fatal("a login on disk after disconnect", entries)
+	}
+	w.mu.Lock()
+	w.graph = nil
+	w.mu.Unlock()
+	if err := w.signIn(); err != nil || len(w.view().Allowed) != 0 {
+		t.Fatalf("a new sign-in after the disconnect: %v", err)
 	}
 }
 
@@ -408,7 +517,7 @@ func TestMicrosoftCompanionDeathDuringRotationNeedsSignIn(t *testing.T) {
 	old := w.h
 	go func() {
 		defer close(done)
-		_, _ = old.use(ctx, microsoftUseRequest{Operation: "find_sites", Connection: id, Search: "north"})
+		_, _ = w.use(old, ctx, microsoftUseRequest{Operation: "find_sites", Connection: id, Search: "north"})
 	}()
 	<-inside
 	// What a killed companion leaves is the marked record on disk.
