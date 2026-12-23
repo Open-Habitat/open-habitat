@@ -354,6 +354,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "Antigravity对话",
         desc: "在对话中试用Antigravity。",
       },
+      "site-rules": {
+        label: "规则设置页面",
+        desc: "查看当前生效的规则及其来源。管理员可编辑规则。",
+      },
       "site-text": {
         label: "站点规则",
         desc: "为管理员打开共用的站点规则编辑器。",
@@ -518,6 +522,27 @@ export default settingsIndexLocale("zh-CN", {
       "user-limits": {
         label: "用户存储限额",
         desc: "每个用户的存储用量和限额。",
+      },
+    },
+  },
+  saannot: {
+    label: "规则",
+    rows: {
+      "rule-editor": {
+        label: "编辑器扩展",
+        desc: "Habitat编辑器可以加载哪些扩展。",
+      },
+      "rule-schedules": {
+        label: "计划运行",
+        desc: "每位用户可以启用的计划数量。",
+      },
+      "rule-links": {
+        label: "公开链接",
+        desc: "视图和所提供文件的公开链接能保持有效多久。",
+      },
+      "rule-files": {
+        label: "提供文件",
+        desc: "一次提供的文件总大小上限。",
       },
     },
   },

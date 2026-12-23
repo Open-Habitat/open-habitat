@@ -36,6 +36,15 @@ export default locale("zh-CN", experimentalFeaturesText, {
         "需要管理员权限。关闭此实验功能会隐藏设置，但已保存的密钥仍然有效。",
       caption: "服务器API密钥",
     },
+    "site-rules": {
+      name: "规则设置页面",
+      desc: "查看Habitat向所有人开放的功能，并逐项修改规则。",
+      where: "设置 › 服务器管理 › 规则。",
+      shows: "当前生效的值及其来源。配置文件中指定的值无法在浏览器中更改。",
+      needs:
+        "需要管理员权限。关闭此实验功能会隐藏页面，但已保存的限制仍然有效。",
+      caption: "规则",
+    },
     "site-text": {
       name: "服务器规则",
       desc: "撰写一份统一的文本，供服务器上的所有人阅读，并纳入智能体的指令。",

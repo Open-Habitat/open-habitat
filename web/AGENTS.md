@@ -59,7 +59,7 @@ change or another identity replacing it wipes that record and the previous
 person's outbox. The precache list is read from the built `index.html`, not
 kept by hand, so a file the shell loads cannot be missing from it.
 
-The UI is in Finnish and English (below) and desktop-first.
+The UI is desktop-first.
 `design-system/AGENTS.md` holds the visual decisions and the token source, and
 `design-system/design.md` the agreed design of each view. `src/components/`
 holds the production components that both the app and Storybook import, so a
@@ -108,8 +108,9 @@ or getter rather than a string fixed at import. Identifiers are not
 translated: route slugs (`/settings/tili`), test ids, settings row ids and
 anything another program compares stay as they are, and a comparison against
 a displayed word (a status in the rail) accepts both languages.
-`src/i18n/catalogs.test.ts` checks every catalog for parity and Finnish
-letters in English. `scripts/catalog-review.test.mjs`, included in the fast
+`src/i18n/catalogs.test.ts` checks every catalog for parity, Finnish letters
+in English, and Simplified Chinese script. `src/i18n/unitScan.test.ts` catches
+visible unit suffixes bypassing the catalogs. `scripts/catalog-review.test.mjs`, included in the fast
 web checks, also checks literal text inside every function branch and JSX
 message, a small fixed catalog-derived vocabulary in both directions, and
 regional spelling. It is a leftover detector, not a semantic translation
@@ -174,12 +175,10 @@ that card, not as a permanent line in the panel. Presses keep working in the
 mode; only lasting effects (archive, delete, sign out, send, stop, close,
 save) wait, so exploring never changes anything by accident.
 
-The language resolves as the person's choice (System, Suomi, English (US),
-English (UK), kept in
-their daemon's account preferences so it follows them), then the server's
-default (the administrator's choice in Settings › Palvelin, else the
-installation's `ui.default_language`), then the browser: a first preference of
-`fi`/`fi-*` is Finnish, `en-GB` is UK English, anything else US English.
+The language resolves as the person's choice (stored in their daemon's
+account preferences so it follows them), then the server's default (the
+administrator's choice in Settings › Palvelin, else `ui.default_language`),
+then the first browser preference matched by `src/i18n/languages.ts`.
 The legacy `en` choice is a UK alias, preserving its earlier formatting. Before sign-in only the server
 default and the browser are known; `public/landing-bootstrap.js` paints the
 static landing in the last load's language, remembered as `nah:language`.

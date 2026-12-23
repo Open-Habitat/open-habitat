@@ -57,7 +57,7 @@ language in the same change. Three things enforce it:
 `node web/scripts/catalog-translate.mjs --extract <tag>` lists every message
 in Finnish, US and UK English beside the language's own, as the source of a
 translation pass; translate from US English with Finnish beside it for
-meaning.
+meaning. Before the new language is registered, `node web/scripts/catalog-translate.mjs --check <tag> <module.ts>...` checks that the named modules provide all their messages. The complete build and type check still run once every module is present.
 
 ## Writing messages
 
