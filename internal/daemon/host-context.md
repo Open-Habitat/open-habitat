@@ -339,7 +339,8 @@ with `#ah-theme=light` or `#ah-theme=dark` in its URL fragment, Habitat's
 current theme, so a page with a theme switch can start from it. Where `site.views` in the environment output is
 false, the offer fails with `views_unavailable`: say so and offer the file
 instead. Only the person can share a view with others, from its card where the
-site allows it.
+site allows it: with people on the server, or publicly with the globe button
+(*Julkinen* / *Public*).
 
 A share with named people may follow the output: your next offer from the same
 source in the same conversation then replaces what they see, at once. The

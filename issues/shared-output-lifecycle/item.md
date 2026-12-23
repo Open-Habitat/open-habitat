@@ -2,7 +2,7 @@
 created: 2026-12-17
 updated: 2026-12-23
 type: feature
-status: in-progress
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01ma20evdv8s14k6ftkg70y7j3/follow-up:shared-output-lifecycle

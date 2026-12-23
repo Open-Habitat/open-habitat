@@ -72,3 +72,76 @@ going back pauses updates (yes); whether recipients see earlier versions
 and dark, 1440 and 390 px). Built with
 `node design-system/prototypes/build-round.mjs rounds/2026-12-23-elava-jako-1`
 into the untracked `design-system/prototypes/dist/2026-12-23-elava-jako-1/offline.html`.
+
+# Implementation: direction 2, Voit palata
+
+Behind the sharer's default-off experiment `following-shares` (*Jako seuraa
+uusia versioita*), which also needs `internal-sharing`. ADR 0032 has the
+amendment. Recipients need no switch.
+
+**What changed**
+
+- The owner's daemon decides what is the same output (conversation, source,
+  and a view's entry file) and gives the gateway an opaque key, never a path.
+  An offer waits up to 20 s for what became of the share, and the reply carries
+  `share: {state, people}`: `updated`, `held_by_owner`, `superseded`,
+  `not_updated` or `unconfirmed`. `--change` is the optional one-line note.
+- The gateway owns the share, its versions with their digests, and the pause.
+  While an owner has a following share, one bounded request waits at their
+  daemon. A step back is immediate, wins over an update being recorded and
+  holds later versions until the owner resumes.
+- A recipient's session is bound to the version it opened, on an origin of its
+  own. A replaced version stays readable in that session; one taken back does
+  not.
+- The owner's card says which version others see, with *Palauta klo …* or *Jaa
+  tämä ja jatka*; the opened output lists the versions. A frozen share follows
+  only after *Päivitä jakoa uusilla versioilla*.
+- The recipient sees the update line with *Näytä nykyinen*, a mark until the
+  version is opened, and a dismissible row when the share ends or the output
+  is removed.
+- A public link stays put; *Vie linkkiin* moves it, with its address and end
+  date, to the newest version.
+
+**Proof**
+
+- Go: gateway, daemon and CLI packages in full. New cases, also under the race
+  detector: two offers at once, going back, ending and removing a recipient
+  during an update, an older version deleted from the home, restart, rewritten
+  manifests, link move.
+- Browser: `view-share-follow.spec.ts`, two signed-in people, Finnish and
+  English at 1440 and 390 px with axe, plus switching a frozen share and moving
+  a link. `view-shares` and `settings-experimental` still pass.
+- Independent review: GPT-6 Astra as finder, Claude Fable 5.2 as verifier. Ten
+  confirmed findings: nine fixed, one is a limit below (old content address).
+
+**Limits**
+
+- The browser host's two people share one Unix user. Separate accounts and a
+  real installation are untried, as are WebKit and phones other than by width.
+- A person with a following share keeps their daemon running.
+- An older release cannot read `view-links.json` while it holds a following
+  share (`docs/operations.md`).
+- Right after a daemon restart, an offer can go out before the gateway is back,
+  and the reply then has no `share`. The card is right.
+- An output over 1 GiB cannot be shared, so such a version never goes out; the
+  card says it has not reached the share.
+- Without `views.link_origin`, a moved link's earlier *content* address stops
+  working. The address Habitat shows and copies keeps working.
+
+## Decisions for later review
+
+| Choice | Alternative | Why |
+| --- | --- | --- |
+| A replaced version stays readable in a session that has it open (at most 12 h); a taken-back one ends at once | End every older session at each update | Content must not break under a reader; the owner's step back is the tool for mistakes |
+| Removing the version others see ends the share, even if a newer one exists | Move on to the newer version | Removal is the clearest sign to stop, and showing less is the safe side |
+| Turning the experiment off does not pause shares that already follow | Pause them | Same rule as the internal sharing experiment; the card still pauses |
+| Sharing an older version starts held there | Show the newest at once | The owner pressed share on that version |
+| Which version a recipient has opened stays in their browser | Keep it in the gateway | The gateway would hold a read receipt, which is undecided; the mark is per device |
+| Ended rows only for following shares, for 90 days | For every named share | Outside the experiment nothing changes |
+| A view's entry file is part of what makes the same output | Source path alone | Two pages of one folder are two reports, as the conversation's list already treats them |
+| Moving a link gives its address to the newer version's own reservation | Let one address change what it reads | An address still names one frozen copy |
+
+## What to try
+
+Turn on both experiments, share a view with someone on the server, ask the
+agent to change it, and go back from the card.
