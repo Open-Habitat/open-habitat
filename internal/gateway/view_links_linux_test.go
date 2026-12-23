@@ -633,6 +633,18 @@ func TestViewAddressStoreRoundTripAndFaults(t *testing.T) {
 	}
 }
 
+// A store that an earlier release left with a moved link's old start is read,
+// with that address private.
+func TestViewAddressStoreReadsAMovedLinksFormerAddress(t *testing.T) {
+	now := time.Date(2026, 12, 24, 1, 0, 0, 0, time.UTC)
+	v := viewAddress{ID: "a" + strings.Repeat("b", 26), Entry: strings.Repeat("E", 43), Token: strings.Repeat("T", 43), Owner: Identity{Provider: "github", Subject: "42", UID: 1001, Username: "alice", Socket: "/run/open-habitat/users/alice/daemon.sock"}, ViewID: viewTestA, Title: "Prices", Created: now, PublishedAt: now}
+	data, _ := json.Marshal(viewAddressState{Version: viewLinkStoreVersion, Addresses: []viewAddress{v}})
+	state, reason := decodeViewAddressStore(data)
+	if reason != "" || len(state.Addresses) != 1 || !state.Addresses[0].PublishedAt.IsZero() || state.Addresses[0].public(now) {
+		t.Fatalf("%q %+v", reason, state)
+	}
+}
+
 func TestViewAddressLegacyStoreWaitsForTheUpgrade(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()

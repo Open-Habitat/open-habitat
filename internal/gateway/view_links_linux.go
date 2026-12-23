@@ -428,7 +428,13 @@ func decodeViewAddressStore(data []byte) (viewAddressState, string) {
 	}
 	ids, entries, tokens, views := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	rows := 0
-	for _, v := range state.Addresses {
+	for i := range state.Addresses {
+		// Moving a link once left its former address with a start and no
+		// publication. It means private.
+		if state.Addresses[i].PublicUntil.IsZero() && state.Addresses[i].Frozen == "" {
+			state.Addresses[i].PublishedAt = time.Time{}
+		}
+		v := state.Addresses[i]
 		rows += len(v.Recipients)
 		if rows > viewShareRowsMax {
 			return viewAddressState{}, "invalid_view_address_store"
