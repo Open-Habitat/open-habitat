@@ -43,6 +43,16 @@ the issue is in `testing` for that.
   search and model calls through the real `iron exec` under the service
   sandbox are unchanged.
 
+- GPT-6 Astra reviewed the security-relevant Go as an independent finder.
+  Three of its six candidates were confirmed and fixed: another swap could
+  put a site placeholder into a header after the decision (a limit bypass on
+  a shared host), a reload fails calls in flight after their upstream
+  answered, and the administrator check ran before the body was read. Three
+  were true of iron before this work or accepted in ADR 0044 and were left:
+  iron journals request paths, a blocked journal blocks iron's log, and a
+  service that echoes its credential discloses it. Review receipt:
+  `2026-12-23-llm-review-site-api-key-daily-limits`.
+
 ## Limits of what was done
 
 - **Not built:** the Report (7 and 30 days, refusal days, outages), the
