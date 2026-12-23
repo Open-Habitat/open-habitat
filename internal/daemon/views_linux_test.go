@@ -27,6 +27,7 @@ type viewReply struct {
 	DryRun        bool        `json:"dry_run"`
 	View          viewSummary `json:"view"`
 	SkippedHidden int         `json:"skipped_hidden"`
+	MissingFiles  []string    `json:"missing_files"`
 	Offer         offerCard   `json:"offer"`
 	Error         struct {
 		Code string `json:"code"`
@@ -246,6 +247,40 @@ func TestViewOfferFreezesOnlyWhatItNames(t *testing.T) {
 	}
 	if w := readExport(export, ViewExportPath(single.View.ID, "report.html")); w.Code != 404 {
 		t.Fatalf("removed view still served: %d", w.Code)
+	}
+}
+
+// A page offered without the files beside it opens broken, and the reply is
+// where its agent can learn that.
+func TestViewOfferNamesFilesThePageLacks(t *testing.T) {
+	h := viewFixture(t)
+	dir := filepath.Join(h.root, "src", "project", "sivusto")
+	for name, body := range map[string]string{
+		"index.html": `<!doctype html><link rel="stylesheet" href="tyyli.css"><img src="kuvat/a%20b.png?v=1"><img src="kuvat/a%20b.png">
+<a href="osa/">Osa</a><a href="#alku">Alku</a><a href="/">Etusivu</a><a href="./">Etusivu</a><a href="index.html#x">Tämä</a>
+<a href="https://example.test/x">Ulos</a><a href="//example.test/y">Ulos</a><a href="mailto:a@example.test">Posti</a><img src="data:image/gif;base64,AAAA">
+<script>var s = '<img src="skripti.png">';</script><!-- <img src="kommentti.png"> --><a href="../muu.html">Muu</a>`,
+		"tyyli.css":      "",
+		"kuvat/a b.png":  "",
+		"osa/index.html": "",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	single := map[string]any{"idempotency_key": "00000000-0000-4000-8000-000000000031", "workspace_id": h.ws, "path": "sivusto/index.html"}
+	want := "tyyli.css|kuvat/a b.png|osa/index.html|muu.html"
+	for _, reused := range []bool{false, true} {
+		if code, v := offerView(t, h.c, h.q, single); code != 200 || v.Reused != reused || strings.Join(v.MissingFiles, "|") != want {
+			t.Fatalf("single file (reused %v): %d %q %+v", reused, code, v.MissingFiles, v)
+		}
+	}
+	whole := map[string]any{"idempotency_key": "00000000-0000-4000-8000-000000000032", "workspace_id": h.ws, "path": "sivusto", "entry": "index.html"}
+	if code, v := offerView(t, h.c, h.q, whole); code != 200 || strings.Join(v.MissingFiles, "|") != "muu.html" {
+		t.Fatalf("directory: %d %q", code, v.MissingFiles)
 	}
 }
 

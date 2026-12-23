@@ -90,3 +90,21 @@ func TestViewOfferViewsUnavailableIsRelayable(t *testing.T) {
 		t.Fatalf("views_unavailable: %#v", err)
 	}
 }
+
+func TestViewOfferWarnsOfMissingFiles(t *testing.T) {
+	for _, tc := range []struct {
+		data string
+		dry  bool
+		want int
+	}{
+		{`{"dry_run":true,"plan":{"missing_files":["kuva.png"]}}`, true, 1},
+		{`{"dry_run":true,"plan":{"missing_files":[]}}`, true, 0},
+		{`{"missing_files":["kuva.png"],"offer":{"persistence":"persisted"}}`, false, 2},
+		{`{"missing_files":[],"offer":{"persistence":"persisted"}}`, false, 1},
+	} {
+		got, err := viewOfferWarnings([]byte(tc.data), tc.dry)
+		if err != nil || len(got) != tc.want || strings.Contains(strings.Join(got, "\n"), "kuva.png") != strings.Contains(tc.data, "kuva.png") {
+			t.Fatalf("%s: %q %v", tc.data, got, err)
+		}
+	}
+}

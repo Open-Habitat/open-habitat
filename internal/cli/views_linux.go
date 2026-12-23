@@ -157,20 +157,38 @@ func runAgentViewCommand(args []string, exchange func(string, string, []byte) (j
 	if err != nil {
 		return nil, offerNotFoundNamesPaths(err, "view", []string{source})
 	}
-	warnings := []string{}
-	if !dry {
-		var reply struct {
-			SkippedHidden int `json:"skipped_hidden"`
-			Offer         struct {
-				Persistence string `json:"persistence"`
-			} `json:"offer"`
-			Share struct {
-				State string `json:"state"`
-			} `json:"share"`
-		}
-		if json.Unmarshal(data, &reply) != nil {
-			return nil, system("invalid_agent_response", "invalid view offer result")
-		}
+	warnings, err := viewOfferWarnings(data, dry)
+	if err != nil {
+		return nil, err
+	}
+	result := envelope(map[string]any{"cli_version": version, "result": data})
+	result["warnings"] = warnings
+	return result, nil
+}
+
+// viewOfferWarnings says what the offer's own reply gives the agent to act on.
+func viewOfferWarnings(data []byte, dry bool) ([]string, error) {
+	type facts struct {
+		SkippedHidden int      `json:"skipped_hidden"`
+		MissingFiles  []string `json:"missing_files"`
+	}
+	var reply struct {
+		facts
+		Plan  facts `json:"plan"`
+		Offer struct {
+			Persistence string `json:"persistence"`
+		} `json:"offer"`
+		Share struct {
+			State string `json:"state"`
+		} `json:"share"`
+	}
+	if json.Unmarshal(data, &reply) != nil {
+		return nil, system("invalid_agent_response", "invalid view offer result")
+	}
+	warnings, missing := []string{}, reply.MissingFiles
+	if dry {
+		missing = reply.Plan.MissingFiles
+	} else {
 		warnings = append(warnings, "the offer was published to the person's open browsers; that is not proof anyone opened or saw it")
 		if reply.Offer.Persistence != "persisted" {
 			warnings = append(warnings, "the offer card's persistence is "+reply.Offer.Persistence+"; it may not reappear after reload; do not retry with a new key")
@@ -182,7 +200,8 @@ func runAgentViewCommand(args []string, exchange func(string, string, []byte) (j
 			warnings = append(warnings, fmt.Sprintf("%d hidden entries (names starting with a dot) were not exported", reply.SkippedHidden))
 		}
 	}
-	result := envelope(map[string]any{"cli_version": version, "result": data})
-	result["warnings"] = warnings
-	return result, nil
+	if len(missing) > 0 {
+		warnings = append(warnings, fmt.Sprintf("the page refers to files the view does not hold, so they will not open: %s; inline them, or offer the directory that holds them with --entry-file", strings.Join(missing, ", ")))
+	}
+	return warnings, nil
 }

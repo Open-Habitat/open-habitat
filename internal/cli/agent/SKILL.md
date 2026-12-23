@@ -209,6 +209,9 @@ The view is a frozen copy: later edits do not reach it, so offer again with a
 new key after a change. It runs sandboxed on its own origin with scripts but
 without network, so everything it needs is inline or in the offered directory
 and referenced by relative path (no CDN, `fetch`, forms, popups or storage).
+A single `--source` file takes nothing beside it along: `missing_files` in the
+reply names what the page refers to but the view does not hold. If it is not
+empty, offer the directory with `--entry-file`, or inline the files.
 A nested frame may load another file of the same view by relative URL
 (`<iframe src="phone.html">`, not the entry page) or be `<iframe srcdoc=…>`;
 a frame of anything else (Habitat, another view, an outside address, `data:`

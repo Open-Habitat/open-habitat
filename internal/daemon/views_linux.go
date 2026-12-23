@@ -87,6 +87,9 @@ type viewManifest struct {
 	// Change is the agent's one line on what is new. Only the gateway asks
 	// for it, for people the owner shared the output with.
 	Change string `json:"change,omitempty"`
+	// MissingFiles are the files the entry refers to that the export does
+	// not hold (missingViewFiles), kept so a repeated offer says so again.
+	MissingFiles []string `json:"missing_files,omitempty"`
 }
 
 type viewRequest struct {
@@ -218,6 +221,7 @@ type viewPlan struct {
 	files   []viewFile
 	bytes   int64
 	skipped int
+	missing []string
 }
 
 type viewError struct {
@@ -292,7 +296,9 @@ func planView(root int, req viewRequest) (viewPlan, error) {
 		if st.Size > maxViewBytes {
 			return viewPlan{}, viewFail(413, "view_too_large")
 		}
-		return viewPlan{single: true, entry: name, files: []viewFile{{name, st.Size}}, bytes: st.Size}, nil
+		plan := viewPlan{single: true, entry: name, files: []viewFile{{name, st.Size}}, bytes: st.Size}
+		plan.missing = missingViewFiles(fd, plan)
+		return plan, nil
 	case unix.S_IFDIR:
 		if req.Entry == "" {
 			return viewPlan{}, viewFail(400, "view_entry_required")
@@ -309,6 +315,10 @@ func planView(root int, req viewRequest) (viewPlan, error) {
 		}
 		for _, f := range plan.files {
 			if f.rel == req.Entry {
+				if entry, err := open(unix.Openat2, fd, req.Entry, unix.O_RDONLY|unix.O_NONBLOCK, true); err == nil {
+					plan.missing = missingViewFiles(entry, plan)
+					unix.Close(entry)
+				}
 				return plan, nil
 			}
 		}
@@ -444,7 +454,7 @@ func exportView(home string, root int, req viewRequest, plan viewPlan, summary v
 			return err
 		}
 	}
-	m := viewManifest{SchemaVersion: 1, viewSummary: summary, IdempotencyKey: req.Key, WorkspaceID: req.WorkspaceID, Path: req.Path, SkippedHidden: plan.skipped, Change: req.Change}
+	m := viewManifest{SchemaVersion: 1, viewSummary: summary, IdempotencyKey: req.Key, WorkspaceID: req.WorkspaceID, Path: req.Path, SkippedHidden: plan.skipped, Change: req.Change, MissingFiles: plan.missing}
 	b, _ := json.Marshal(m)
 	if err := writeViewFile(stage, "manifest.json", b); err != nil {
 		return err
@@ -1060,9 +1070,9 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	var summary viewSummary
-	skipped := 0
+	skipped, missing := 0, []string{}
 	if existing != nil {
-		summary, skipped = existing.viewSummary, existing.SkippedHidden
+		summary, skipped, missing = existing.viewSummary, existing.SkippedHidden, append(missing, existing.MissingFiles...)
 	} else {
 		target, _, status, code := composerTarget(c.viewCfg(), req.WorkspaceID)
 		if target == nil {
@@ -1093,9 +1103,9 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 			}
 		}
 		summary = viewSummary{Title: title, Entry: plan.entry, Files: len(plan.files), Bytes: plan.bytes, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano), ConversationID: q.id, Source: offeredSource(root, req.Path)}
-		skipped = plan.skipped
+		skipped, missing = plan.skipped, append(missing, plan.missing...)
 		if req.DryRun {
-			historyJSON(w, map[string]any{"schema_version": 1, "dry_run": true, "plan": map[string]any{"title": summary.Title, "entry": summary.Entry, "files": summary.Files, "bytes": summary.Bytes, "skipped_hidden": skipped, "conversation_id": q.id}})
+			historyJSON(w, map[string]any{"schema_version": 1, "dry_run": true, "plan": map[string]any{"title": summary.Title, "entry": summary.Entry, "files": summary.Files, "bytes": summary.Bytes, "skipped_hidden": skipped, "missing_files": missing, "conversation_id": q.id}})
 			return
 		}
 		if summary.ID, err = newViewID(); err != nil {
@@ -1118,7 +1128,7 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	if req.DryRun {
-		historyJSON(w, map[string]any{"schema_version": 1, "dry_run": true, "plan": map[string]any{"title": summary.Title, "entry": summary.Entry, "files": summary.Files, "bytes": summary.Bytes, "skipped_hidden": skipped, "conversation_id": q.id}})
+		historyJSON(w, map[string]any{"schema_version": 1, "dry_run": true, "plan": map[string]any{"title": summary.Title, "entry": summary.Entry, "files": summary.Files, "bytes": summary.Bytes, "skipped_hidden": skipped, "missing_files": missing, "conversation_id": q.id}})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -1132,7 +1142,7 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	offer := map[string]any{"agent_id": q.id, "persistence": n.Persistence}
-	reply := map[string]any{"schema_version": 1, "dry_run": false, "reused": existing != nil, "view": summary, "skipped_hidden": skipped, "offer": offer}
+	reply := map[string]any{"schema_version": 1, "dry_run": false, "reused": existing != nil, "view": summary, "skipped_hidden": skipped, "missing_files": missing, "offer": offer}
 	unlock()
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(outputShareTime + 5*time.Second))
 	if share := c.outputs.offered(r.Context(), summary.ID, outputShareTime); share != nil {
