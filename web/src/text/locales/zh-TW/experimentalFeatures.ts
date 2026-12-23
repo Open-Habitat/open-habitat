@@ -93,7 +93,7 @@ export default locale("zh-TW", experimentalFeaturesText, {
       caption: "選定的人",
     },
     "following-shares": {
-      name: "分享跟隨新版本",
+      name: "跟隨新版本的分享",
       desc: "產出只需要分享一次。你的代理在同一個對話中做出新版本後，你選定的人會立刻看到。",
       where: "在伺服器內共用時，位於產出的卡片和分享選單中。",
       shows:

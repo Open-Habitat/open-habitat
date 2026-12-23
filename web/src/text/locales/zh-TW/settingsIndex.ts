@@ -359,7 +359,7 @@ export default settingsIndexLocale("zh-TW", {
         desc: "與伺服器上選定的人共用產出。",
       },
       "following-shares": {
-        label: "分享跟隨新版本",
+        label: "跟隨新版本的分享",
         desc: "選定的人可以從同一個分享看到代理的新版本。",
       },
       "antigravity-conversations": {

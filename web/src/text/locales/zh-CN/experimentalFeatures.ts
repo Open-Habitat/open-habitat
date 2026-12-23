@@ -83,7 +83,7 @@ export default locale("zh-CN", experimentalFeaturesText, {
       caption: "随下一条消息发送的提示",
     },
     "following-shares": {
-      name: "共享随新版本更新",
+      name: "随新版本更新的共享",
       desc: "产出只需共享一次。你的智能体在同一对话中制作新版本后，指定的人会立即看到。",
       where: "在服务器内共享时，位于产出的卡片和共享菜单中。",
       shows:

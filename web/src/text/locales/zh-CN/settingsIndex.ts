@@ -359,7 +359,7 @@ export default settingsIndexLocale("zh-CN", {
         desc: "与服务器上的指定人员共享产出内容。",
       },
       "following-shares": {
-        label: "共享随新版本更新",
+        label: "随新版本更新的共享",
         desc: "指定的人可从同一共享中看到智能体的新版本。",
       },
       "antigravity-conversations": {
@@ -550,11 +550,11 @@ export default settingsIndexLocale("zh-CN", {
       },
       "rule-links": {
         label: "公开链接",
-        desc: "视图和所提供文件的公开链接能保持有效多久。",
+        desc: "视图和智能体所提供文件的公开链接最多可保持有效多久。",
       },
       "rule-files": {
-        label: "提供文件",
-        desc: "一次提供的文件总大小上限。",
+        label: "智能体提供的文件",
+        desc: "智能体一次提供的文件总大小上限。",
       },
     },
   },

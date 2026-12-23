@@ -56,6 +56,10 @@ Translate meaning from US English with Finnish beside it, for someone using an A
 - Keep the TypeScript function signature, branch behavior, JSX slots, value formatting and return type; translate only the wording. Chinese does not inflect plural nouns, but keep branches that distinguish states. Add a measure word when natural (個、則、份、台、項); messages are counted with 則, files with 個.
 - Keep the tone consistent: `無法…` for a limitation, `未能…` or `…失敗` when an attempt failed, `正在…` or `…中` for ongoing work, `還沒有…` for an empty state. A destructive prompt names the affected object and scope. A permission prompt states what access is granted, to whom, and whether it applies to the agent, browser or system account.
 - Section and setting names are the labels in `settingsIndex.ts`; a sentence that points to one uses that exact label, in `「」`.
+- A bare `返回` is the Back button: it leaves a view and changes nothing. An action that moves the conversation or its files to an earlier point is `回到這裡`, also in its confirmation, its errors and any combined button.
+- A button that stops, removes or restores something names it, even where the English leaves it out: `停止背景工作並重新載入`.
+- A name of a setting or a section must not read as a command or a sentence: `代理提供的檔案`, `跟隨新版本的分享`.
+- `有效` means valid (a link, a sign-in, a key). Something merely present or in force now, such as an active notice, is `目前`.
 - What a conversion from zh-CN typically leaves behind, and the wording to use:
 
 | Left behind | Write |

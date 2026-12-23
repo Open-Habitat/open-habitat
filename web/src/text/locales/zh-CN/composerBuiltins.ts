@@ -13,7 +13,7 @@ export default locale("zh-CN", composerBuiltinsText, {
   reloadUnknown: "Habitat无法确认Pi是否已重新加载。",
   reloadJobs: "要重新加载Pi吗？",
   reloadJobsDetail: "正在运行的后台任务会停止。此对话会保留。",
-  reloadConfirm: "停止任务并重新加载",
+  reloadConfirm: "停止后台任务并重新加载",
   reloadCancel: "取消",
   busy: "智能体等待你的消息时才能压缩。",
   compacting: "智能体已经在压缩对话。",

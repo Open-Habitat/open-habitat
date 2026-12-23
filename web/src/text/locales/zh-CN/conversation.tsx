@@ -91,8 +91,8 @@ export default locale("zh-CN", conversationText, {
   unifiedDiff: "统一格式的文本更改",
   accessibleDiff: "显示无障碍统一差异视图",
   visualDiff: "显示可视化差异视图",
-  addedLine: "新增行：",
-  removedLine: "删除行：",
+  addedLine: "新增的行：",
+  removedLine: "删除的行：",
   copyDiff: "复制差异",
   liveStates: {
     running: "正在运行",

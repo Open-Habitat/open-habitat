@@ -139,7 +139,7 @@ export default locale("zh-CN", statusText, {
   clearSearch: "清除搜索",
   unavailableAction: "此操作不可用。",
   bellLabel: (n, danger) =>
-    `通知：${n ? `${n}条有效` : "没有有效通知"}${danger ? `，${danger}` : ""}`,
+    `通知：${n ? `当前${n}条` : "当前没有"}${danger ? `，${danger}` : ""}`,
   notices: "通知",
   ownGroup: "你的",
   serverGroup: "服务器",
