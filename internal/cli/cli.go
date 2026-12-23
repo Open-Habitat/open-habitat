@@ -382,6 +382,7 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 			defer controlStop()
 			go serveRevocations(controlCtx, control, a)
 			go a.CheckStoredSiteKey(controlCtx)
+			go a.WatchAIRules(controlCtx)
 			go a.RunAdmissionRechecks(controlCtx, func() bool { return entryGateOpen(cfg.EntryGate, 0) })
 			go a.RunFollowingShares(controlCtx, func() bool { return entryGateOpen(cfg.EntryGate, 0) })
 			if ln, err := listenSiteAPIs(); err == nil {

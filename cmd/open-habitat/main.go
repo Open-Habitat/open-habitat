@@ -94,8 +94,8 @@ func main() {
 	}
 	// The managed Pi's own check of the site's AI rules before a run it starts
 	// itself. Read-only, as the person; it grants nothing.
-	if len(os.Args) == 4 && os.Args[1] == "pi-turn-rule" {
-		os.Exit(cli.PiTurnRule(os.Args[2], os.Args[3], os.Stdout))
+	if len(os.Args) == 5 && os.Args[1] == "pi-turn-rule" {
+		os.Exit(cli.PiTurnRule(os.Args[2], os.Args[3], os.Args[4], os.Stdout))
 	}
 	os.Exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr))
 }

@@ -1125,8 +1125,8 @@ Dropbox are not affected.
 
 Without the key proxy, a site key copy given before this release is not marked
 as the site's. When personal keys are turned off, the gateway marks the
-recorded copies. If a person could not be reached, their copy shows as paused
-until the gateway restarts or you give them the site key again.
+recorded copies within a minute and repeats for people it could not reach.
+Until then such a copy is treated as a personal key.
 
 Read the current values and sources with `open-habitat admin rules list
 --json` as root. An administrator can turn on **Rules settings page** under

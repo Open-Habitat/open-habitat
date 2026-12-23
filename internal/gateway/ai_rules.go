@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/siterules"
 )
@@ -117,14 +118,37 @@ func (a *Auth) aiEditConflict(state siterules.AdminState, edit siterules.Edit) (
 var aiConflictCodes = map[string]string{"site_key": "site_rule_strands_site_key", "offer": "site_rule_strands_onboarding"}
 
 // markSiteCopies runs when this process first sees personal keys off, whether
-// an administrator or site.json turned them off: each person with a recorded copy of the site's key has their daemon mark it,
-// where Pi still holds exactly that copy. Copies given by earlier releases
-// carry no mark and would otherwise be taken for personal keys. It runs once
-// for each such change, and again after a restart, which reaches a person it
-// missed; giving the key again marks it too.
+// an administrator or site.json turned them off: each person with a recorded
+// copy of the site's key has their daemon mark it, where Pi still holds exactly
+// that copy. Copies given by earlier releases carry no mark and would otherwise
+// be taken for personal keys. No key is sent, and only a person who could not
+// be reached is a reason to ask again (WatchAIRules).
 func (a *Auth) markSiteCopies(ctx context.Context) {
-	marked, missed := a.keys.MarkModelCopies(ctx, a.modelKeyGuard(""), a.keyRoute)
-	if marked+missed > 0 {
-		a.log.Info("site_ai_key_mark", "marked", marked, "not_reached", missed)
+	if !a.marking.CompareAndSwap(false, true) {
+		return
+	}
+	defer a.marking.Store(false)
+	answered, missed := a.keys.MarkModelCopies(ctx, a.modelKeyGuard(""), a.keyRoute)
+	a.unmarked.Store(missed > 0)
+	if answered+missed > 0 {
+		a.log.Info("site_ai_key_mark", "answered", answered, "not_reached", missed)
+	}
+}
+
+// WatchAIRules notices a rule that site.json changed without anyone opening a
+// page, and repeats a marking pass that missed somebody, less often.
+func (a *Auth) WatchAIRules(ctx context.Context) {
+	tick := time.NewTicker(time.Minute)
+	defer tick.Stop()
+	for n := 1; ; n++ {
+		limits := a.aiLimits()
+		if n%10 == 0 && limits.OwnKeysOff() && a.unmarked.Load() {
+			a.markSiteCopies(ctx)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
 	}
 }

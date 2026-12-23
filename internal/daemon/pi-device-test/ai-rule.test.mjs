@@ -19,7 +19,7 @@ const cli = resolve(here, 'node_modules/@earendil-works/pi-coding-agent/dist/bun
 test('a check that cannot run, or answers nonsense, refuses the run', async () => {
   const model = { provider: 'openai', id: 'example' };
   const run = (error, stdout) => (_file, args, options, done) => {
-    assert.deepEqual(args, ['pi-turn-rule', 'openai', 'example']);
+    assert.deepEqual(args, ['pi-turn-rule', '/* key owner */', 'openai', 'example']);
     assert.deepEqual(Object.keys(options.env), ['HOME']);
     done(error, stdout);
   };

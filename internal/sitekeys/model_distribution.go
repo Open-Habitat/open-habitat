@@ -260,7 +260,7 @@ func (a *Manager) RotateModel(ctx context.Context, caller string, guard Guard, r
 // MarkModelCopies asks the daemon of each person with a recorded copy to mark
 // it as the site's. No key is sent: the daemon compares fingerprints, as in a
 // check, and changes nothing but the mark.
-func (a *Manager) MarkModelCopies(ctx context.Context, guard Guard, route Route) (marked, missed int) {
+func (a *Manager) MarkModelCopies(ctx context.Context, guard Guard, route Route) (answered, missed int) {
 	k, m, err := a.storedSiteKey(guard)
 	if err != nil {
 		return 0, 0
@@ -290,10 +290,10 @@ func (a *Manager) MarkModelCopies(ctx context.Context, guard Guard, route Route)
 	wg.Wait()
 	for _, ok := range results {
 		if ok {
-			marked++
+			answered++
 		} else {
 			missed++
 		}
 	}
-	return marked, missed
+	return answered, missed
 }

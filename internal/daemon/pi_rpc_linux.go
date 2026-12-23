@@ -232,6 +232,9 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 			}
 			ext := prefix[i+1]
 			switch filepath.Base(ext) {
+			case "ai-rule-extension.mjs":
+				// The companion starts turns here too, on the operator's key.
+				args = append(args, "--extension", filepath.Join(filepath.Dir(ext), operatorRuleExtension))
 			case "process-extension.mjs", "microsoft-permission.mjs", "tool-order-extension.mjs", "tool-outcome-extension.mjs":
 				args = append(args, "--extension", ext)
 			}

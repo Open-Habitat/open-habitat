@@ -117,6 +117,10 @@ func resolveClaudeWorkerModel(home, cwd, managed string, req workerModelRequest,
 			if r := workerRouteRefusal(home, registered.Provider, model, "gateway"); r.Code != "" {
 				return r
 			}
+			// Any of the sources may be the one in effect.
+			if r := workerRuleRefusal(home, registered.Provider, model, "gateway", aiRouteOff(limits, home, registered.Provider)); r.Code != "" {
+				return r
+			}
 			route = registered.Provider
 		}
 		if route == "" {

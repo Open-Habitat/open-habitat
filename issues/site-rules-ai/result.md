@@ -22,7 +22,7 @@ A snapshot from an earlier release stays readable, with the new rules at their d
 - These are product rules. A native client in a shell, including a Pi the person starts in a terminal, is not stopped, and the key proxy still accepts the person's token from such a client.
 - A message already queued in a running turn is part of that turn.
 - A ChatGPT sign-in approved within two seconds of its route being excluded is stored, but paused.
-- Without the key proxy, a site key copy from an earlier release counts as personal until the gateway has marked it. A person the gateway cannot reach is asked again after a gateway restart.
+- Without the key proxy, a site key copy from an earlier release counts as personal until the gateway has marked it. That takes up to a minute, or about ten minutes for a person it could not reach.
 - A release that dropped a route ID would make a stored list invalid, so route IDs are not removed from the registry.
 
 ## Decisions for later review

@@ -367,10 +367,13 @@ type Auth struct {
 	// ownKeysOff is whether this process has seen personal keys off and asked
 	// for the site's copies to be marked (ai_rules.go).
 	ownKeysOff atomic.Bool
-	pending    map[string]pending
-	serial     uint64
-	revoked    map[string]uint64
-	live       map[string]map[*liveRelay]struct{}
+	// marking keeps one marking pass at a time; unmarked is that the latest
+	// one could not reach everybody.
+	marking, unmarked atomic.Bool
+	pending           map[string]pending
+	serial            uint64
+	revoked           map[string]uint64
+	live              map[string]map[*liveRelay]struct{}
 	// shareLive holds the relays of each conversation share by share ID
 	// (ADR 0038), so removing a participant ends theirs.
 	shareLive map[string]map[*liveRelay]struct{}

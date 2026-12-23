@@ -400,6 +400,14 @@ func (c *ConversationController) turnRefusal(ctx context.Context, id string, fir
 	if !c.aiLimits().Limited() {
 		return nil
 	}
+	if model, err := readMultiplayerModel(c.home, id); err != nil || model != "" {
+		// Its own policy checks the route against the operator's key.
+		launch, problem := c.multiplayerContinuation(ctx, id)
+		if problem == "" || launch.provider == "" {
+			return nil // Not a rule: the turn reports its own problem.
+		}
+		return &aiRuleRefusal{Provider: launch.provider, Model: model, Reason: c.aiLimits().Off(launch.provider, false), Message: "The model of this shared conversation is not available. Ask your administrator."}
+	}
 	route := first
 	if route == nil {
 		if route = c.conversationRoute(id); route == nil {
@@ -445,8 +453,25 @@ func (c *ConversationController) antigravityOff(w http.ResponseWriter) bool {
 // PiTurnRule answers the managed Pi's own check before a run it starts itself
 // (a finished process, a wake): nothing when the route may be used, otherwise
 // the text for the conversation. It runs as the person and grants nothing.
-func PiTurnRule(ctx context.Context, home, provider, model string, out io.Writer) error {
-	limits := siteRulesReader(nil).limits()
+// key is "operator" where the installation's key pays, not the person.
+func PiTurnRule(ctx context.Context, home, key, provider, model string, out io.Writer) error {
+	return piTurnRule(ctx, nil, home, key, provider, model, out)
+}
+
+func piTurnRule(ctx context.Context, rules siteRulesReader, home, key, provider, model string, out io.Writer) error {
+	limits := rules.limits()
+	if key == "operator" {
+		reason := limits.Off(provider, false)
+		if reason == "" {
+			return json.NewEncoder(out).Encode(struct{}{})
+		}
+		p, err := readPreferences(home)
+		message := "A site rule has paused the model of shared conversations. Ask your administrator."
+		if err == nil && p.Language == "fi" {
+			message = "Sivuston sääntö on asettanut yhteisten keskustelujen mallin tauolle. Kysy ylläpitäjältä."
+		}
+		return json.NewEncoder(out).Encode(map[string]any{"message": message, "refusal": &aiRuleRefusal{Provider: provider, Model: model, Reason: reason}})
+	}
 	reason := ""
 	if limits.Limited() {
 		reason = aiRouteOff(limits, home, provider)
@@ -467,8 +492,11 @@ func PiTurnRule(ctx context.Context, home, provider, model string, out io.Writer
 //go:embed ai-rule-extension.mjs
 var aiRuleExtension []byte
 
-func aiRuleExtensionFor(host string) []byte {
-	return bytes.Replace(aiRuleExtension, []byte("/* host binary */"), []byte(host), 1)
+// operatorRuleExtension is the same check for a multiplayer conversation.
+const operatorRuleExtension = "ai-rule-operator-extension.mjs"
+
+func aiRuleExtensionFor(host, key string) []byte {
+	return bytes.Replace(bytes.Replace(aiRuleExtension, []byte("/* host binary */"), []byte(host), 1), []byte("/* key owner */"), []byte(key), 1)
 }
 
 const installedHost = "/opt/open-habitat/current/open-habitat"
@@ -481,5 +509,8 @@ func installAIRuleExtension(dir string) ([]string, error) {
 		return nil, nil
 	}
 	path := filepath.Join(dir, "ai-rule-extension.mjs")
-	return []string{"--extension", path}, os.WriteFile(path, aiRuleExtensionFor(installedHost), 0600)
+	if err := os.WriteFile(filepath.Join(dir, operatorRuleExtension), aiRuleExtensionFor(installedHost, "operator"), 0600); err != nil {
+		return nil, err
+	}
+	return []string{"--extension", path}, os.WriteFile(path, aiRuleExtensionFor(installedHost, "person"), 0600)
 }

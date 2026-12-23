@@ -76,7 +76,7 @@ func TestSiteRulesLegacyNormalizationAndBridge(t *testing.T) {
 			t.Fatalf("%s: %v", key.field, err)
 		}
 	}
-	for _, invalid := range []string{`null`, `{"version":1,"entries":[{"for":"everyone","id":"read_page","value":false}]}`, `{"version":1,"entries":[{"for":"everyone","id":"ai.providers","value":[]}]}`} {
+	for _, invalid := range []string{`null`, `{"version":1,"entries":[{"for":"everyone","id":"read_page","value":false}]}`, `{"version":1,"entries":[{"for":"everyone","id":"ai.providers","value":["example"]}]}`} {
 		if _, err := parse(base, invalid); err == nil {
 			t.Fatalf("accepted %s", invalid)
 		}

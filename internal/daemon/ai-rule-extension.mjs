@@ -5,11 +5,13 @@
 import { execFile } from 'node:child_process';
 
 const host = '/* host binary */';
+// "operator" in a multiplayer conversation, which runs on the installation's key.
+const key = '/* key owner */';
 const unread = 'Habitat could not check this site’s rules, so this turn was not run. Ask your administrator.';
 
 export function routeRule(model, run = execFile) {
   return new Promise(resolve => {
-    run(host, ['pi-turn-rule', model.provider, model.id], {
+    run(host, ['pi-turn-rule', key, model.provider, model.id], {
       cwd: '/', env: { HOME: process.env.HOME ?? '' }, encoding: 'utf8', timeout: 20000, maxBuffer: 16 * 1024,
     }, (error, stdout) => {
       if (error) return resolve({ message: unread });

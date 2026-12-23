@@ -407,3 +407,44 @@ func TestExcludedRouteEndsAPendingSignIn(t *testing.T) {
 		t.Fatal(ctx.Err())
 	}
 }
+
+// A multiplayer conversation runs on the operator's key: personal keys off
+// leaves it alone, and an excluded route stops the turns its Pi starts itself.
+func TestTurnRuleKnowsWhoseKeyPays(t *testing.T) {
+	home := t.TempDir()
+	rules := &ruleSwitch{}
+	ask := func(key string) string {
+		t.Helper()
+		var out bytes.Buffer
+		if err := piTurnRule(context.Background(), rules.read, home, key, "openai", "example", &out); err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(out.String())
+	}
+	rules.set(t, `"all"`, `false`)
+	if got := ask("operator"); got != "{}" {
+		t.Fatalf("the operator's key was taken for a personal one: %s", got)
+	}
+	rules.set(t, `["openai-codex"]`, `true`)
+	if got := ask("operator"); !strings.Contains(got, siterules.RouteOff) {
+		t.Fatalf("an excluded route: %s", got)
+	}
+	rules.bad.Store(true)
+	if got := ask("operator"); !strings.Contains(got, siterules.RulesUnknown) {
+		t.Fatalf("unreadable rules: %s", got)
+	}
+}
+
+func TestClaudeWorkerChecksEveryEndpointSource(t *testing.T) {
+	home, cwd := t.TempDir(), t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("ANTHROPIC_BASE_URL", "https://api.z.ai/anthropic")
+	workerTestFile(t, filepath.Join(cwd, ".claude", "settings.json"), `{"env":{"ANTHROPIC_BASE_URL":"https://api.minimax.io/anthropic"}}`, 0600)
+	rules := &ruleSwitch{}
+	rules.set(t, `["minimax"]`, `true`)
+	req := workerModelRequest{Harness: "claude", Executable: "claude", Args: []string{"--model", "example"}}
+	got := resolveClaudeWorkerModel(home, cwd, t.TempDir(), req, workerModelReply{Code: "worker_model_required"}, func() {}, siteRulesReader(rules.read).limits())
+	if got.Code != siterules.CapabilityOff || got.Detail.Provider != "zai" {
+		t.Fatalf("one of two endpoints is paused: %+v", got)
+	}
+}

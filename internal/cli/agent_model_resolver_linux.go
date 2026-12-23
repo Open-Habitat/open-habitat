@@ -35,7 +35,7 @@ func agentModelResolver(in io.Reader, out, stderr io.Writer) int {
 }
 
 // PiTurnRule is the managed Pi extension's private stdout protocol.
-func PiTurnRule(provider, model string, out io.Writer) int {
+func PiTurnRule(key, provider, model string, out io.Writer) int {
 	uid := os.Geteuid()
 	u, err := user.LookupId(strconv.Itoa(uid))
 	if uid == 0 || os.Getuid() != uid || err != nil || !filepath.IsAbs(u.HomeDir) || u.HomeDir == "/" || os.Setenv("HOME", u.HomeDir) != nil {
@@ -43,7 +43,7 @@ func PiTurnRule(provider, model string, out io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 18*time.Second)
 	defer cancel()
-	if daemon.PiTurnRule(ctx, u.HomeDir, provider, model, out) != nil {
+	if daemon.PiTurnRule(ctx, u.HomeDir, key, provider, model, out) != nil {
 		return 1
 	}
 	return 0
