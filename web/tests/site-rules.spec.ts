@@ -138,10 +138,15 @@ for (const width of [1440, 390]) {
         await selectExperiment(page);
         await page.getByTestId("settings-close").click();
         const menu = page.getByTestId("account-menu-trigger");
-        await menu.click();
+        const openMenu = async () => {
+          if (width === 390 && !(await menu.isVisible()))
+            await page.locator("#main").getByTestId("navigation-open").click();
+          await menu.click();
+        };
+        await openMenu();
         await page.getByTestId("menu-explain").click();
         await expect(page.getByTestId("explain-bar")).toBeVisible();
-        await menu.click();
+        await openMenu();
         await page.getByTestId("menu-administration").click();
         await nav(page).hover();
         await expect(page.getByTestId("explain-card")).toHaveAttribute(
