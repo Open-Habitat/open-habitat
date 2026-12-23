@@ -110,8 +110,9 @@ export function modelDisplayName(model?: string, models: ModelChoice[] = []) {
   if (metadata?.name.trim())
     return metadata.name.replace(/^Claude\s+/, "").replace(/\s+1M$/, "");
   // Native history may outlive its catalog. Recognized ids retain readable names.
+  // A site names its multiplayer model itself, often by its dated id.
   const claude =
-    /^claude-(fable|opus|sonnet|haiku)-(\d+)(?:[.-](\d+))?(?:-latest)?$/.exec(
+    /^claude-(fable|opus|sonnet|haiku)-(\d+)(?:[.-](\d{1,2}))?(?:-latest|-\d{8})?$/.exec(
       id ?? "",
     );
   if (claude)

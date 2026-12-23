@@ -51,6 +51,13 @@ it("uses the matching provider's metadata rather than guessing from the id", () 
   expect(modelDisplayName("openai-codex/gpt-6.1-terra")).toBe("GPT-6.1 Terra");
   expect(modelDisplayName("openai-codex/gpt-6-astra")).toBe("GPT-6 Astra");
   expect(modelDisplayName("openai-codex/gpt-5.5")).toBe("GPT 5.5");
+  // A site may name its multiplayer model by the dated id.
+  expect(modelDisplayName("anthropic/claude-haiku-4-5-20251001")).toBe(
+    "Haiku 4.5",
+  );
+  expect(modelDisplayName("anthropic/claude-sonnet-4-20250514")).toBe(
+    "Sonnet 4",
+  );
   expect(modelDisplayName("custom/unknown-id")).not.toContain("unknown-id");
 });
 it("ranks OpenAI families by capability and describes only known families", () => {

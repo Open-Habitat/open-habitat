@@ -989,6 +989,8 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 		s.startupChoice = &piStartupChoice{Provider: body.Provider, Model: body.Model, Thinking: body.Thinking, Source: source}
 		s.launchChoice = s.startupChoice
 		s.scheduledModel = scheduled != nil && handoffID == ""
+	} else if multiplayer {
+		s.startupChoice = multiplayerSelected.choice()
 	}
 	s.handoffOpening = handoffID != ""
 	c.sessions[id] = s

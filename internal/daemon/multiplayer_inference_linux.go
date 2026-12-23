@@ -32,6 +32,15 @@ type multiplayerLaunch struct {
 	model, provider string
 }
 
+// choice is what the conversation's state says of the model from its start,
+// before Pi has reported its own: nil for an ordinary conversation.
+func (l multiplayerLaunch) choice() *piStartupChoice {
+	if l.model == "" {
+		return nil
+	}
+	return &piStartupChoice{Provider: l.provider, Model: l.model}
+}
+
 func resolveMultiplayerModel(ctx context.Context, requested string, gatewayUID int, socket string) (string, string, string) {
 	// Verify the listener's authority before accepting its policy. The
 	// systemd RuntimeDirectory beneath /run is not writable by users.
