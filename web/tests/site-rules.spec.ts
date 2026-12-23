@@ -134,6 +134,8 @@ for (const width of [1440, 390]) {
       test("AI services: a paused subscription stays, its next turn is refused, and lifting the rule resumes it", async ({
         page,
       }, info) => {
+        // Settings asks the native credential helper on each visit.
+        test.setTimeout(120_000);
         await login(page);
         await selectExperiment(page);
         const headers = await csrfHeaders(page);
@@ -152,7 +154,14 @@ for (const width of [1440, 390]) {
         };
         const made = await create("claude-bridge", "claude-example");
         expect(made.ok()).toBe(true);
-        const agent = (await made.json()).agent_id;
+        const { agent_id, workspace_id } = await made.json();
+        const conversation = `/workspaces/${workspace_id}?conversation=${encodeURIComponent(agent_id)}`;
+        await page.goto(conversation);
+        await page.getByTestId("message-input").fill("First question");
+        await page.getByTestId("send").click();
+        await expect(
+          page.getByText("First question", { exact: true }),
+        ).toBeVisible();
         await page.goto("/settings/rules");
         const routes = page.getByTestId("rule-ai-routes");
         const preview = routes.getByTestId("rule-preview");
@@ -183,26 +192,17 @@ for (const width of [1440, 390]) {
         await preview.getByTestId("rule-save").click();
         await expect(page.getByTestId("site-rules-notice")).toBeVisible();
 
-        await page.goto(`/conversations/${encodeURIComponent(agent)}`);
-        const refused = await page.request.post(
-          `/api/v1/conversations/${encodeURIComponent(agent)}/messages`,
-          {
-            headers,
-            data: {
-              message: "Synthetic question",
-              command_id: crypto.randomUUID(),
-            },
-          },
+        await page.goto(conversation);
+        const field = page.getByTestId("message-input");
+        await field.fill("Second question");
+        await page.getByTestId("send").click();
+        // The alternative is the host's data, not wording.
+        await expect(page.locator("#main")).toContainText(
+          "openai-codex/gpt-6-luna",
         );
-        expect(refused.status()).toBe(409);
-        expect((await refused.json()).error).toMatchObject({
-          code: "capability_off",
-          details: {
-            provider: "claude-bridge",
-            reason: "provider",
-            alternative: "openai-codex/gpt-6-luna",
-          },
-        });
+        await expect(field).toHaveValue("Second question");
+        if (process.env.OH_VISUAL_CAPTURE === "1")
+          await page.screenshot({ path: info.outputPath("refused.png") });
         expect((await create("claude-bridge", "claude-example")).status()).toBe(
           409,
         );
@@ -223,6 +223,8 @@ for (const width of [1440, 390]) {
       test("personal API keys off keeps the saved key, marked as paused and removable", async ({
         page,
       }, info) => {
+        // Settings asks the native credential helper on each visit.
+        test.setTimeout(120_000);
         await login(page);
         await selectExperiment(page);
         const headers = await csrfHeaders(page);
@@ -241,6 +243,7 @@ for (const width of [1440, 390]) {
         await expect(keys.getByTestId("rule-reset")).toBeVisible();
         await page.goto("/settings/ai");
         const row = page.getByTestId("api-key-row-openai");
+        await expect(row).toBeVisible({ timeout: 30_000 });
         await expect(row.getByTestId("api-key-desc")).toHaveAttribute(
           "data-paused",
           "own_key",
@@ -255,13 +258,15 @@ for (const width of [1440, 390]) {
         await keys.getByTestId("rule-save").click();
         await expect(keys.getByTestId("rule-reset")).toHaveCount(0);
         await page.goto("/settings/ai");
-        await expect(row).toBeVisible();
+        await expect(row).toBeVisible({ timeout: 30_000 });
         await expect(row.locator("[data-paused]")).toHaveCount(0);
       });
 
       test("mail accounts off pauses a connected account, offers no new one and restores it", async ({
         page,
       }, info) => {
+        // Settings asks the native credential helper on each visit.
+        test.setTimeout(120_000);
         await login(page);
         await selectExperiment(page);
         const headers = await csrfHeaders(page);

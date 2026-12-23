@@ -9,6 +9,7 @@ import {
   LinkRow,
   Segmented,
 } from "../components/ControlElements";
+import { Icon } from "../components/Icon";
 import { NumberStepper } from "../components/NumberStepper";
 import { Surface } from "../components/Surface";
 import { formatDate, formatNumber, useLanguage, useText } from "../i18n";
@@ -242,6 +243,7 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
                     <ControlButton
                       key={r.id}
                       size="row"
+                      variant={on ? "secondary" : "quiet"}
                       data-testid={`rule-route-${r.id}`}
                       aria-pressed={on}
                       isDisabled={disabled}
@@ -256,6 +258,7 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
                         )
                       }
                     >
+                      {on && <Icon name="check" />}
                       {routeName(r.id)}
                     </ControlButton>
                   );
