@@ -37,3 +37,9 @@ Jari 21.12.2026: scheduled for implementation (triage).
 ### 2026-12-23T19:32:09Z · @jari
 
 (via conductor) Jari 23.12.2026, after the counting-proxy research: take the daily limits beyond the lab qualification. If the pinned iron qualifies, implement them under the existing site API keys experiment.
+
+## Comments
+
+### 2026-12-23T19:40:56Z · @conductor
+
+For later review: iron v0.65.0 turns a provider response with a non-UTF-8 header into a 502 after the call was executed, once the decision hook is configured. The conductor chose to build enforcement with a breaker that refuses further calls to that key and host for 10 minutes, rather than stop or rely on the daily cap alone. Residual: the first call runs once and is reported as failed.
