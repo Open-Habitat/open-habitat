@@ -7,6 +7,7 @@ export default locale("zh-CN", recapCardText, {
     no_model: "没有找到可用于生成进展摘要的已登录模型。",
     model_interactive_only:
       "未生成进展摘要：此模型仅用于对话。你可以在AI设置中为进展摘要另选模型。",
+    capability_off: "未生成回顾：本站规则已暂停使用该模型。",
     model_error: "模型没有回应生成进展摘要的请求。",
     model_timeout: "模型没有及时回应。",
     model_incomplete: "模型的回复不完整。",

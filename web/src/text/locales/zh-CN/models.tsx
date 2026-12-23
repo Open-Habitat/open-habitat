@@ -62,6 +62,8 @@ export default locale("zh-CN", modelsText, {
   notSaved: "智能体未将该选择保存为默认设置。",
   defaultModel: "默认模型",
   forNew: "用于新对话",
+  defaultPaused: (name, standIn) =>
+    `本站规则已暂停使用你的默认模型${name}。${standIn ? "在规则取消之前，新对话将使用上面的模型。规则取消后会恢复你的默认模型。" : "没有其他已连接的模型可用。请连接允许的服务，或联系管理员。"}`,
   defaultBroken: (name, route, signIn) =>
     `${name}（${route}）上次没有响应。请选择其他默认模型，或在下方修复${signIn ? "登录" : "密钥"}。`,
   thinkingLevelHidden: "· 推理强度",

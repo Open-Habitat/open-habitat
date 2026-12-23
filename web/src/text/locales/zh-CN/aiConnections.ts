@@ -10,6 +10,14 @@ export default locale("zh-CN", aiConnectionsText, {
     "管理员将另一类模型服务设为了默认选项。你仍可使用自己的账号连接这些提供商，费用由提供商向你收取。",
   unavailable: "在中国大陆不可用",
   unavailableReason: "无法从此服务器使用这些提供商的服务。",
+  pausedRow: {
+    provider:
+      "已暂停：本站规则不允许使用此服务。登录信息会保留，重新允许该服务后即可继续使用。",
+    own_key:
+      "已暂停：本站规则不允许使用个人API密钥。密钥会保留，规则取消后即可继续使用。",
+    unavailable: "已暂停：无法读取本站规则。请联系管理员。",
+  },
+  paused: "已暂停",
   unavailableRow: "无法从此服务器使用。",
   subscriptionKey: "使用密钥的订阅",
   googleExistingOnly: "不支持新建Google AI Ultra连接。此处仅显示已有的连接。",

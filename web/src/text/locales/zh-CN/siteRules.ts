@@ -21,6 +21,16 @@ export default locale("zh-CN", siteRulesText, {
   limit: "上限",
   days: "天",
   off: "关闭",
+  all: "全部",
+  onlyChosen: "仅限所选",
+  chosenRoutes: (n) => `已选择${n}项服务`,
+  noRoutes: "不允许任何服务",
+  routeGroups: { subscription: "订阅", key: "API密钥" },
+  ownKeysOn: "允许",
+  strandsKey:
+    "未做任何更改：此更改会排除本站已保存AI密钥所属的服务。请先移除或更换该密钥。",
+  strandsOffer:
+    "未做任何更改：此更改会排除入门设置所推荐的服务。请先更改推荐的服务。",
   gallery: "扩展库",
   builtin: "仅限内置扩展",
   mib: (n) => `${n} MiB`,
@@ -45,6 +55,13 @@ export default locale("zh-CN", siteRulesText, {
     schedulesOff:
       "计划仍会显示在列表中，但不会启动新的运行。已开始的运行可以完成。",
     schedules: "此限制仅在启用新计划时生效。现有计划不会被移除或暂停。",
+    routes:
+      "未选中的服务将对所有人暂停。正在进行的轮次可以完成，但不会开始下一轮。登录信息和密钥都会保留，重新允许该服务后即可继续使用。",
+    noRoutes:
+      "所有AI服务都将暂停。正在进行的轮次可以完成，但任何人都无法开始新的轮次。登录信息和密钥都会保留。",
+    ownKeys:
+      "用户自己的API密钥将暂停使用，也无法添加新的密钥。订阅和本站提供的密钥仍可使用。不会删除任何密钥。",
+    mail: "IMAP、CalDAV和CardDAV账号（包括iCloud）将暂停使用，也无法连接新账号。Habitat不再向智能体提供这些账号的信息。账号和密码都会保留，用户可以移除自己的账号。已经知道相关命令的智能体仍可在Shell中执行该命令。",
     editor: "下次启动编辑器时，不会加载自行安装的扩展。不会删除任何内容。",
     links: "已经分享的链接也可能暂停公开访问。此限制不会延长原有有效期。",
     files: "此限制仅适用于新提供的文件。已提供的文件仍然可以访问。",

@@ -231,6 +231,7 @@ locale("zh-CN", integrationsText, {
     sync_restarting: "同步已停止，正在重新启动",
     quota_full: "配额已满，同步已停止",
     unknown: "无法获取状态",
+    paused: "已暂停",
     pending_first_sync: "首次同步后检查",
   },
   failure: {
@@ -311,6 +312,9 @@ locale("zh-CN", integrationsText, {
     "未能更新智能体的数据地图（~/.agents/skills/personal-data）。添加或移除账号时会修复此问题。",
 
   waitingAdmin: "管理员需要先配置应用，你才能连接。",
+  ruleOffersNone: "本站规则不允许使用这类账号。",
+  rulePausesAccount:
+    "本站规则已暂停使用此账号。账号和密码都会保留，规则取消后即可继续使用。你也可以移除此账号。",
   unavailableHere: "无法从此服务器连接到该服务。",
   connect: "连接…",
   intro:

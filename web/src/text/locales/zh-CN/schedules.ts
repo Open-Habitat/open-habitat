@@ -87,6 +87,7 @@ export default locale("zh-CN", schedulesText, {
     schedule_model_required: "无法确定默认模型，请为此计划选择模型",
     model_interactive_only: "计划使用的模型仅适用于交互式对话",
     capacity: "已有过多对话正在运行",
+    capability_off: "本站规则已暂停使用该模型",
     start_unavailable: "无法启动对话",
   },
   noConversation: "没有对话",

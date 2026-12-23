@@ -10,6 +10,7 @@ export default locale("zh-CN", integrationsSettingsText, {
       "在该DAV地址没有找到日历或联系人，或服务器重定向到了另一个域名。请检查地址。未保存任何内容。",
     account_exists: "此账号已连接。",
     account_missing: "该账号已不存在。页面将刷新。",
+    capability_off: "本站规则不允许使用这类账号。未保存任何内容。",
     provider_unavailable: "此集成在此服务器上不可用。",
     level_unavailable:
       "此级别在此服务器上不可用。请选择其他级别，或让管理员启用它。",
