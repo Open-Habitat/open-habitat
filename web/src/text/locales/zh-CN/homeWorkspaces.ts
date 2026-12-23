@@ -1,0 +1,37 @@
+import { locale } from "../../../i18n";
+import { homeWorkspacesText } from "../../homeWorkspaces";
+
+export default locale("zh-CN", homeWorkspacesText, {
+  readReply: "阅读回复",
+  reply: "回复",
+  open: "打开",
+  newReply: "新回复",
+  noMessages: "还没有消息",
+  readOnly: "只读",
+  archive: "归档",
+  waitingBackground: "正在等待后台工作",
+  waitingOn: (names) => `：${names} · 等待结束后我会继续。`,
+  working: "智能体正在工作",
+  usingTool: " · 正在使用工具",
+  writing: " · 正在撰写回复",
+  next: "下一步",
+  recapUnreadable: "无法读取进展摘要",
+  recapSoon: "刚刚完成 · 即将生成进展摘要",
+  archiveFailed: "未能归档。对话已放回列表。",
+  gitUnknown: "Git状态未知",
+  merged: (base) => `已合并到${base}`,
+  ahead: (n) => `领先${n}个提交`,
+  behind: (n) => `落后${n}个提交`,
+  changes: (n) => `${n}处更改`,
+  worktreeBranch: "工作树智能体，分支",
+  archiving: "正在归档。",
+  archiveUnavailable: "无法归档。",
+  title: "工作区",
+  summary: (workspaces, waiting, working) =>
+    `${workspaces}个工作区 · ${waiting}个等待你回应 · ${working}个正在运行`,
+  summaryBackground: (n) => ` · ${n}个正在等待后台工作`,
+  newWorkspace: "新建工作区",
+  done: (n) => `${n}个已完成`,
+  noOpenWork: "没有未完成的工作",
+  noConversations: "没有对话",
+});
