@@ -18,6 +18,7 @@ const features = [
   "following-shares",
   "antigravity-conversations",
   "site-text",
+  "site-rules",
   "site-api-keys",
   "taskfleet-owner-pi",
   "worktree-cleanup-rule",
