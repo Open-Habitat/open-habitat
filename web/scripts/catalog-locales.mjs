@@ -185,9 +185,15 @@ export function localeCalls(file, source, textDir) {
 
 /** Problems that make the build refuse `tags`, the languages whose
  * messages live in text/locales/<tag>/. Empty when every one is complete. */
-export function checkLocales(textDir, tags) {
+export function checkLocales(textDir, tags, files) {
   const problems = [];
   const catalogs = sourceCatalogs(textDir);
+  // A translator can validate assigned modules before the language is offered
+  // or other translators' modules are present. The build always checks all.
+  const selected = files && new Set(files);
+  if (selected)
+    for (const id of catalogs.keys())
+      if (!selected.has(id.split("#")[0])) catalogs.delete(id);
   for (const tag of tags) {
     const dir = join(textDir, "locales", tag);
     if (!existsSync(dir)) {
@@ -195,13 +201,17 @@ export function checkLocales(textDir, tags) {
       continue;
     }
     const index = join(dir, "index.ts");
-    if (!existsSync(index) || readFileSync(index, "utf8") !== localeIndex)
+    if (!selected && (!existsSync(index) || readFileSync(index, "utf8") !== localeIndex))
       problems.push(
         `${tag}: locales/${tag}/index.ts must be the standard chunk index (scripts/catalog-locales.mjs localeIndex)`,
       );
     const supplied = new Map();
-    for (const name of moduleFiles(dir)) {
+    for (const name of selected ?? moduleFiles(dir)) {
       if (name === "index.ts") continue;
+      if (!existsSync(join(dir, name))) {
+        problems.push(`${tag}/${name}: no translation file`);
+        continue;
+      }
       const file = join(dir, name);
       for (const call of localeCalls(
         file,
@@ -212,6 +222,8 @@ export function checkLocales(textDir, tags) {
           problems.push(`${tag}/${name}: translates ${call.id} as ${call.tag}`);
           continue;
         }
+        if (selected && !call.id.startsWith(`${name}#`))
+          problems.push(`${tag}/${name}: translates ${call.id} from another file`);
         if (supplied.has(call.id))
           problems.push(`${tag}/${name}: ${call.id} is translated twice`);
         supplied.set(call.id, { name, messages: call.messages });

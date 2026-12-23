@@ -124,6 +124,15 @@ it("refuses a language with a missing message, catalog or chunk index", () => {
   expect(() => checkLocales(deferred, ["xx"])).toThrow(/must run when/);
 });
 
+it("checks assigned modules before the rest of the language is present", () => {
+  const text = tree({ "demo.ts": complete["demo.ts"] });
+  rmSync(join(text, "locales/xx/index.ts"));
+  expect(checkLocales(text, ["xx"], ["demo.ts"])).toEqual([]);
+  expect(checkLocales(text, ["xx"], ["settingsIndex.ts"])).toContain(
+    "xx/settingsIndex.ts: no translation file",
+  );
+});
+
 it("fails vite build on an incomplete language", () => {
   const text = tree({
     ...complete,
