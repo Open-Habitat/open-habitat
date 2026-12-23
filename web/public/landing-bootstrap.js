@@ -15,7 +15,7 @@
   } catch {
     /* Storage may be disabled. */
   }
-  const later = [];
+  const later = ["zh-CN"];
   if (language === "en") language = "en-GB";
   if (later.includes(language)) language = "en-US";
   if (!["fi", "en-US", "en-GB"].includes(language)) {

@@ -58,6 +58,15 @@ export const languages = [
     browser: /^en-GB(-|$)/i,
   },
   {
+    tag: "zh-CN",
+    autonym: "简体中文",
+    intl: "zh-CN",
+    source: "catalogs",
+    status: "beta",
+    // Do not infer Simplified Chinese from a Traditional Chinese preference.
+    browser: /^zh(?:$|-(?!(?:Hant|TW|HK|MO)(?:-|$))(?!.*-(?:TW|HK|MO)(?:-|$)))/i,
+  },
+  {
     // Accented, longer and bracketed US English: shows text that bypasses
     // the catalogs and layouts that cannot take a longer language.
     tag: "en-XA",

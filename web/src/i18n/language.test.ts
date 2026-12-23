@@ -70,6 +70,10 @@ it("reads the browser's first language: Finnish for fi*, English otherwise", () 
   expect(browserLanguage(["sv-SE", "fi"])).toBe("en-US");
   expect(browserLanguage(["de-DE"])).toBe("en-US");
   expect(browserLanguage(["fil-PH"])).toBe("en-US");
+  for (const tag of ["zh", "zh-CN", "zh-SG", "zh-Hans", "zh-Hans-CN"])
+    expect(browserLanguage([tag])).toBe("zh-CN");
+  for (const tag of ["zh-TW", "zh-HK", "zh-MO", "zh-Hant", "ZH-Hant-CN"])
+    expect(browserLanguage([tag])).toBe("en-US");
   expect(browserLanguage([])).toBe("en-US");
 });
 
