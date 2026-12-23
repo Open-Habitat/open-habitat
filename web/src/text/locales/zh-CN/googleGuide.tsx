@@ -76,7 +76,7 @@ export default locale("zh-CN", googleGuideText, {
   readyPersonal: [
     "在“设置 › 智能体可用数据 › Google”中连接一个个人Gmail账号。",
     "Google会显示警告。请继续：Advanced › Go to … (unsafe)。",
-    "分别试用完整和只读两种级别。它们使用同一个客户端。",
+    "分别试用“完全”和“只读”两种级别。它们使用同一个客户端。",
     "让智能体读取最新的一封邮件。",
   ],
   readyOrg: [
