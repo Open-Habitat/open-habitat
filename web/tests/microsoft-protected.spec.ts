@@ -233,6 +233,41 @@ test("a choice the host did not confirm is never shown as made", async ({
   await expect(id(page, "-window-error")).toHaveCount(0);
 });
 
+test("a change whose fate cannot be read leaves no choice on the page", async ({
+  page,
+}) => {
+  await open(page);
+  await connect(page);
+  await id(page, "-choose").click();
+  await page.route("**/account/microsoft/status", (route) => route.abort());
+  await world(page, "fail", "stale-allow");
+  await id(page, "-allow-read").click();
+  await expect(id(page, "-unread")).toBeVisible();
+  await expect(id(page, "-window")).toHaveCount(0);
+  await expect(id(page, "-card")).toHaveCount(0);
+  await page.unroute("**/account/microsoft/status");
+  await id(page, "-retry").click();
+  await expect(id(page, "-agent")).toContainText("0/1");
+});
+
+test("allowing nothing can be saved after a choice was not stored", async ({
+  page,
+}) => {
+  await open(page);
+  await connect(page);
+  await world(page, "state", "blocked");
+  await id(page, "-refresh").click();
+  await id(page, "-choose-again").click();
+  const sent = page.waitForRequest((r) =>
+    r.url().endsWith("/account/microsoft/allow"),
+  );
+  await id(page, "-done").click();
+  expect((await sent).postDataJSON().allowed).toEqual([]);
+  await expect(id(page, "-problem")).toHaveCount(0);
+  await id(page, "-done").click();
+  await expect(id(page, "-window")).toHaveCount(0);
+});
+
 test("a permission Microsoft did not grant cannot be allowed", async ({
   page,
 }) => {

@@ -102,6 +102,17 @@ export function MicrosoftProtected({
     return () => controller.abort();
   }, [read]);
 
+  /** After a change whose fate is unknown: the state as it is now, or, when
+   * even that cannot be read, nothing but the offer to read it again. */
+  const settle = async () => {
+    const now = await read();
+    if (!now && !scope.current?.signal.aborted) {
+      setView(undefined);
+      setOpen(undefined);
+    }
+    return now;
+  };
+
   /** One change at a time; `act` returns the words for what went wrong. */
   async function run(
     on: string | undefined,
@@ -143,7 +154,7 @@ export function MicrosoftProtected({
         return undefined;
       } catch (e) {
         // Whatever happened, only a fresh read says what is in force now.
-        await read();
+        if (!(await settle())) return undefined;
         return e instanceof MicrosoftError && e.status === 409
           ? t.changedElsewhere
           : t.changeFailed;
@@ -157,8 +168,9 @@ export function MicrosoftProtected({
           await microsoftProtected({ op: "disconnect", body }, csrf, signal),
         );
       } catch {
-        const now = await read();
-        if (!now || now.connections.some((x) => x.id === c.id))
+        const now = await settle();
+        if (!now) return undefined;
+        if (now.connections.some((x) => x.id === c.id))
           return t.disconnectFailed;
       }
       setOpen(undefined);
@@ -647,6 +659,9 @@ function AgentWindow({
   onClose: () => void;
 }) {
   const t = useText(microsoftProtectedText);
+  // The last choice was not stored. What the window shows, nothing allowed
+  // included, is then a choice still to be made.
+  const unsaved = c.state === "blocked";
   const set = (ids: MicrosoftSwitch[], on: boolean) =>
     onChange(
       switches
@@ -760,9 +775,9 @@ function AgentWindow({
           variant="primary"
           isPending={busy}
           data-testid="microsoft-protected-done"
-          onPress={onClose}
+          onPress={unsaved ? () => onChange(c.allowed) : onClose}
         >
-          {t.done}
+          {unsaved ? t.save : t.done}
         </ControlButton>
       </div>
     </Frame>

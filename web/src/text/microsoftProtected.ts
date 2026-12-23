@@ -15,6 +15,7 @@ const fi = {
   cancel: "Peruuta",
   close: "Sulje",
   done: "Valmis",
+  save: "Tallenna valinta",
   unknownAccount: "Tuntematon tili",
 
   statusFailed: "Yhteyksien tilaa ei saatu luettua.",
@@ -111,6 +112,7 @@ export const microsoftProtectedText = catalog(
     cancel: "Cancel",
     close: "Close",
     done: "Done",
+    save: "Save this choice",
     unknownAccount: "Unknown account",
 
     statusFailed: "The connections' status could not be read.",

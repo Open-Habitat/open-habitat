@@ -16,6 +16,7 @@ export default locale("zh-CN", microsoftProtectedText, {
   cancel: "取消",
   close: "关闭",
   done: "完成",
+  save: "保存此选择",
   unknownAccount: "未知账号",
 
   statusFailed: "未能读取连接状态。",
