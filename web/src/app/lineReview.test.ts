@@ -105,14 +105,37 @@ describe("formatReviewMessage", () => {
         "Lines 10–11 in the reviewed version\n\n````\nfirst\n  ```\n````",
         "Location changed: current lines 10–11\n\n```\nfirst\nreplacement\n```",
         "Comment a.",
-        "Lines 5 in the reviewed version\n\n```\none\n```",
+        "Line 5 in the reviewed version\n\n```\none\n```",
         "Comment c.",
         '### "gone.md"',
-        "Deleted lines 3 in the version before the change\n\n```\nremoved\n```",
+        "Deleted line 3 in the version before the change\n\n```\nremoved\n```",
         "Comment b.",
         "Check them together.",
       ].join("\n\n"),
     );
+  });
+
+  it("names one line as one line in every language and place", () => {
+    const draft = {
+      comments: [
+        comment("a", "f", 2, ["x"]),
+        comment("b", "f", 3, ["x"], "before"),
+        comment("c", "f", 4, ["x"]),
+      ],
+      note: "",
+    };
+    draft.comments[2].place.updated = true;
+    const checks = new Map<string, ReviewCheck>([
+      ["a", { kind: "changed", line: 5, lines: ["y"] }],
+      ["c", { kind: "moved", line: 6, lines: ["x"] }],
+    ]);
+    for (const [language, plural] of [
+      ["fi", /rivit|riveillä/i],
+      ["en-US", /lines/i],
+    ] as const)
+      expect(
+        formatReviewMessage(draft, checks, lineReviewText[language].message),
+      ).not.toMatch(plural);
   });
 
   it("keeps attachment addresses from quoted file content literal", () => {
@@ -140,7 +163,7 @@ describe("formatReviewMessage", () => {
       ]),
       labels,
     );
-    expect(result).toContain("The same text is now at lines 5.");
+    expect(result).toContain("The same text is now at line 5.");
     expect(result).toContain(
       "The original location no longer exists in the current file.",
     );

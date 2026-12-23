@@ -48,12 +48,16 @@ const fi = {
     "Kommentit ja lainaukset eivät mahdu yhteen viestiin. Poista jokin kohta tai lyhennä viestiä.",
   message: {
     heading: "## Katselmoinnin kommentit",
-    original: (range: string) => `Rivit ${range} katselmoidussa versiossa`,
-    updated: (range: string) => `Rivit ${range} päivitetyssä kohdassa`,
-    historical: (range: string) =>
-      `Poistetut rivit ${range} muutosta edeltävässä versiossa`,
-    current: (range: string) => `Kohta on muuttunut: nykyiset rivit ${range}`,
-    moved: (range: string) => `Sama teksti on nyt riveillä ${range}.`,
+    original: (range: string, count: number) =>
+      `${count === 1 ? "Rivi" : "Rivit"} ${range} katselmoidussa versiossa`,
+    updated: (range: string, count: number) =>
+      `${count === 1 ? "Rivi" : "Rivit"} ${range} päivitetyssä kohdassa`,
+    historical: (range: string, count: number) =>
+      `${count === 1 ? "Poistettu rivi" : "Poistetut rivit"} ${range} muutosta edeltävässä versiossa`,
+    current: (range: string, count: number) =>
+      `Kohta on muuttunut: ${count === 1 ? "nykyinen rivi" : "nykyiset rivit"} ${range}`,
+    moved: (range: string, count: number) =>
+      `Sama teksti on nyt ${count === 1 ? "rivillä" : "riveillä"} ${range}.`,
     missing: "Alkuperäinen paikka ei ole enää tiedoston nykyisillä riveillä.",
     unavailable: "Kohtaa ei voitu tarkistaa tiedoston nykyisestä versiosta.",
     literalAttachment:
@@ -109,12 +113,16 @@ export const lineReviewText = catalog(fi, {
     "The comments and quotes are too long for one message. Remove a location or shorten your message.",
   message: {
     heading: "## Review comments",
-    original: (range: string) => `Lines ${range} in the reviewed version`,
-    updated: (range: string) => `Lines ${range} at the updated location`,
-    historical: (range: string) =>
-      `Deleted lines ${range} in the version before the change`,
-    current: (range: string) => `Location changed: current lines ${range}`,
-    moved: (range: string) => `The same text is now at lines ${range}.`,
+    original: (range: string, count: number) =>
+      `${count === 1 ? "Line" : "Lines"} ${range} in the reviewed version`,
+    updated: (range: string, count: number) =>
+      `${count === 1 ? "Line" : "Lines"} ${range} at the updated location`,
+    historical: (range: string, count: number) =>
+      `Deleted ${count === 1 ? "line" : "lines"} ${range} in the version before the change`,
+    current: (range: string, count: number) =>
+      `Location changed: current ${count === 1 ? "line" : "lines"} ${range}`,
+    moved: (range: string, count: number) =>
+      `The same text is now at ${count === 1 ? "line" : "lines"} ${range}.`,
     missing: "The original location no longer exists in the current file.",
     unavailable: "The location could not be checked against the current file.",
     literalAttachment:

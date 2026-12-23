@@ -188,7 +188,7 @@ for (const width of [1440, 390]) {
     await expect(message).toContainText("Explain the result.");
     expect(sent).toHaveLength(1);
     expect(sent[0]).toContain(
-      '### "analyysi.py"\n\nRivit 1 päivitetyssä kohdassa\n\n```\nsecond revision\n```',
+      '### "analyysi.py"\n\nRivi 1 päivitetyssä kohdassa\n\n```\nsecond revision\n```',
     );
     expect(sent[0]).toContain(
       '### "data.csv"\n\nRivit 1–2 katselmoidussa versiossa\n\n```\nsynteettinen sisältö\n4,2\n```',

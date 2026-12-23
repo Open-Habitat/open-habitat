@@ -224,13 +224,14 @@ function quote(lines: string[]) {
   return `${fence}\n${lines.join("\n")}\n${fence}`;
 }
 
+/** A place's label gets its line numbers and how many lines they name. */
 export type ReviewMessageLabels = {
   heading: string;
-  original: (range: string) => string;
-  historical: (range: string) => string;
-  updated: (range: string) => string;
-  current: (range: string) => string;
-  moved: (range: string) => string;
+  original: (range: string, count: number) => string;
+  historical: (range: string, count: number) => string;
+  updated: (range: string, count: number) => string;
+  current: (range: string, count: number) => string;
+  moved: (range: string, count: number) => string;
   missing: string;
   unavailable: string;
   literalAttachment: string;
@@ -261,16 +262,27 @@ export function formatReviewMessage(
     sections.push(`### ${literal(JSON.stringify(path))}`);
     for (const { id, place, text } of comments) {
       const range = reviewRange(place.line, place.lines.length);
+      const where =
+        place.side === "before"
+          ? labels.historical
+          : place.updated
+            ? labels.updated
+            : labels.original;
       sections.push(
-        `${place.side === "before" ? labels.historical(range) : place.updated ? labels.updated(range) : labels.original(range)}\n\n${literal(quote(place.lines))}`,
+        `${where(range, place.lines.length)}\n\n${literal(quote(place.lines))}`,
       );
       const now = checks.get(id);
       if (now?.kind === "changed")
         sections.push(
-          `${labels.current(reviewRange(now.line, now.lines.length))}\n\n${literal(quote(now.lines))}`,
+          `${labels.current(reviewRange(now.line, now.lines.length), now.lines.length)}\n\n${literal(quote(now.lines))}`,
         );
       else if (now?.kind === "moved")
-        sections.push(labels.moved(reviewRange(now.line, now.lines.length)));
+        sections.push(
+          labels.moved(
+            reviewRange(now.line, now.lines.length),
+            now.lines.length,
+          ),
+        );
       else if (now?.kind === "missing") sections.push(labels.missing);
       else if (now?.kind === "unavailable") sections.push(labels.unavailable);
       sections.push(text.trim());
