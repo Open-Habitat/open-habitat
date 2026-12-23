@@ -1,9 +1,9 @@
 ---
 created: 2026-11-24
-updated: 2026-12-23
+updated: 2026-12-24
 type: feature
 reporter: Jari
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: chat:2026-11-24/chinese-interface

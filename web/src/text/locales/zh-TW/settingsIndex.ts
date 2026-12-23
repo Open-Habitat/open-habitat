@@ -157,7 +157,15 @@ export default settingsIndexLocale("zh-TW", {
       },
     },
   },
-  kaytto: { label: "用量", rows: {} },
+  kaytto: {
+    label: "用量",
+    rows: {
+      "site-api-own-use": {
+        label: "伺服器服務",
+        desc: "你自己使用伺服器服務的用量，以及適用於你的每日上限。",
+      },
+    },
+  },
   koodipalvelut: {
     label: "程式碼託管服務",
     intro: "工作區從這些服務複製而來，代理也會推送到這些服務。",
@@ -349,6 +357,10 @@ export default settingsIndexLocale("zh-TW", {
       "internal-sharing": {
         label: "伺服器內共用",
         desc: "與伺服器上選定的人共用產出。",
+      },
+      "following-shares": {
+        label: "分享跟隨新版本",
+        desc: "選定的人可以從同一個分享看到代理的新版本。",
       },
       "antigravity-conversations": {
         label: "Antigravity對話",
