@@ -62,3 +62,7 @@ Agent side, sketched in NOTES.md: `details` (Markdown), `effect` per option, `re
 ### 2026-12-23T19:18:37Z · @conductor
 
 Jari 23.12.2026 on round 1: direction 1 Paneeli (all questions in the side panel, buttons and own answer). Looks good, but the Lisätietoa part needs riffing before implementation.
+
+### 2026-12-23T19:21:08Z · @conductor
+
+Jari 23.12.2026 (riff on Lisätietoa): the agent has a free hand to write the explanation in a way the person understands (no fixed structure); a short effect line under each answer button is good; add a 'Kysy selvennystä' button. Where the explanation opens is still open: round 2 draws the alternatives.
