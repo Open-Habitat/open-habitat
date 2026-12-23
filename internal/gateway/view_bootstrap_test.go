@@ -45,7 +45,7 @@ func TestViewHTMLBootstrap(t *testing.T) {
 	} {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
 			var out bytes.Buffer
-			bootstrap := viewBootstrap("https://app.example")
+			bootstrap := viewBootstrap("https://app.example", "")
 			writeViewHTML(&out, strings.NewReader(input), bootstrap)
 			if got := strings.Replace(out.String(), bootstrap, "", 1); got != input {
 				t.Fatalf("export bytes changed: %q != %q", got, input)

@@ -25,8 +25,15 @@ import (
 // file or an error, all of which keep frame-ancestors) shows as a URL frame
 // that loaded without its document announcing itself; a srcdoc or non-URL
 // frame is not fetched, and one sandboxed without scripts cannot announce.
-func viewBootstrap(origin string) string {
+//
+// base is the path a public view's files sit under, "" where the view has a
+// host of its own. There "/" is above the view, so a Home link written for a
+// site's root leads to base instead. Only that one link of the view's own
+// host is changed, and the request it makes passes every check of any other;
+// a click the page handles itself is left alone.
+func viewBootstrap(origin, base string) string {
 	parent, _ := json.Marshal(origin)
+	home, _ := json.Marshal(base)
 	// Match the frame's scheme before the view paints: a mismatched child
 	// otherwise gets an opaque browser canvas. Leave background propagation
 	// alone so a view's own html/body backgrounds still paint as authored.
@@ -64,6 +71,13 @@ func viewBootstrap(origin string) string {
   seen.push({w: w, ready: 0, loads: 0});
   return seen[seen.length - 1];
  }
+ var base = ` + string(home) + `;
+ function goHome(event) {
+  if (event.defaultPrevented) return;
+  var link = event.composedPath().find(function (n) { return n instanceof HTMLAnchorElement || n instanceof HTMLAreaElement; });
+  if (link && link.hasAttribute("href") && link.origin === location.origin && link.pathname === "/") link.pathname = base + "/";
+ }
+ if (base) ["click", "auxclick"].forEach(function (name) { addEventListener(name, goHome); });
  if (parent !== window) parent.postMessage({type: "oh-view-frame-ready"}, "*");
  addEventListener("message", function (event) {
   var data = event.data;

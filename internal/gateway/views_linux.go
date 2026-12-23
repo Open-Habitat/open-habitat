@@ -755,7 +755,7 @@ func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity
 	if offer {
 		isEntry = rel == entry
 	}
-	a.presentViewFile(w, r, rel, isEntry, size, res.Body, charge != nil)
+	a.presentViewFile(w, r, rel, base, isEntry, size, res.Body, charge != nil)
 }
 
 // Chromium refuses HTTP redirects initiated by a document with the view's
@@ -781,9 +781,10 @@ func openViewRoot(w http.ResponseWriter, r *http.Request, base, entry string) {
 	}
 }
 
-// presentViewFile sends size bytes of src as the view file rel. A public
+// presentViewFile sends size bytes of src as the view file rel, which sits
+// under base on this host. A public
 // read bounds the whole response.
-func (a *Auth) presentViewFile(w http.ResponseWriter, r *http.Request, rel string, isEntry bool, size int64, src io.Reader, public bool) {
+func (a *Auth) presentViewFile(w http.ResponseWriter, r *http.Request, rel, base string, isEntry bool, size int64, src io.Reader, public bool) {
 	kind, ok := viewContentTypes[strings.ToLower(path.Ext(rel))]
 	if !ok {
 		kind = "application/octet-stream"
@@ -799,7 +800,7 @@ func (a *Auth) presentViewFile(w http.ResponseWriter, r *http.Request, rel strin
 	}
 	bootstrap := ""
 	if strings.HasPrefix(kind, "text/html") {
-		bootstrap = viewBootstrap(a.cfg.Origin)
+		bootstrap = viewBootstrap(a.cfg.Origin, base)
 		if viewFrameable(r, isEntry) {
 			w.Header().Set("Content-Security-Policy", a.viewCSP(r, false))
 		}
@@ -869,7 +870,7 @@ func (a *Auth) frozenViewRelay(w http.ResponseWriter, r *http.Request, target Id
 			return
 		}
 	}
-	a.presentViewFile(w, r, rel, rel == rec.Entry, f.Bytes, src, true)
+	a.presentViewFile(w, r, rel, base, rel == rec.Entry, f.Bytes, src, true)
 }
 
 // countedReader counts the bytes read through it.

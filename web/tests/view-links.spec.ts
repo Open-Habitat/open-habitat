@@ -185,6 +185,17 @@ test("anyone with the link opens the view without a session while it is public",
   await reader.locator("#home").click();
   await expect(reader).toHaveURL(content);
   await expect(body).toHaveAttribute("data-image", "loaded");
+  // So does a Home link written for the site's own root, by pointer and
+  // keyboard; on this host "/" is above the view.
+  for (const follow of ["click", "Enter"]) {
+    await reader.locator("#bundle").click();
+    await expect(body).toHaveAttribute("data-rendered", "yes");
+    const root = reader.locator("#home-root");
+    if (follow === "click") await root.click();
+    else await root.press(follow);
+    await expect(reader).toHaveURL(content);
+    await expect(body).toHaveAttribute("data-image", "loaded");
+  }
   expect(await recipient.cookies()).toEqual([]);
   expect(sent.every((c) => c === "")).toBe(true);
   await reader.screenshot({ path: info.outputPath("recipient.png") });
