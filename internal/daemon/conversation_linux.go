@@ -116,13 +116,16 @@ type ConversationController struct {
 	// and the delivery in unit tests. wakeWork counts the reconciles and
 	// firings started without a caller to wait for them; the daemon's exit
 	// ends those, and a test joins them before its home goes.
-	wakeWork    sync.WaitGroup
-	wakeFire    sync.Mutex
-	wakeSync    sync.Mutex
-	wakeMu      sync.Mutex
-	wakeNext    time.Time
-	wakeKick    chan struct{}
-	wakeTimer   *wakeTimerEnv
+	wakeWork  sync.WaitGroup
+	wakeFire  sync.Mutex
+	wakeSync  sync.Mutex
+	wakeMu    sync.Mutex
+	wakeNext  time.Time
+	wakeKick  chan struct{}
+	wakeTimer *wakeTimerEnv
+	// syncTools makes Pi's MCP entries follow the experiment switches; nil
+	// where a test runs no daemon.
+	syncTools   func()
 	wakeClock   func() time.Time
 	wakeDeliver func(scheduledWake, int64) (string, bool)
 	// Scheduled runs (schedules_linux.go) share the wakes' timers:

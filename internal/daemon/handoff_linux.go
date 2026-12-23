@@ -130,6 +130,8 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	go controller.watchUpgradeNotice(ctx)
 	go controller.recapRestingConversations(ctx)
 	controller.wakeTimer = newWakeTimerEnv(cfg)
+	controller.syncTools = func() { syncMicrosoftProtected(ctx, cfg, integrationEnv) }
+	go controller.syncTools()
 	go controller.watchScheduledWakes(ctx)
 	go controller.watchWorktreeRule(ctx, cfg)
 	signedIn = func() {
@@ -141,7 +143,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(WorkspaceGitFetchPath, WorkspaceGitFetchHandler(cfg, server.TrustedPeer, forges))
 	mux.Handle(EditorFilesPrefix, controller.EditorFiles())
 	mux.Handle(FileViewPrefix, FileViewHandler(cfg, server.TrustedPeer))
-	mux.Handle(AccountPreferencesPath, accountPreferencesHandler(cfg, server.TrustedPeer, controller.stopACPIfDisabled))
+	mux.Handle(AccountPreferencesPath, accountPreferencesHandler(cfg, server.TrustedPeer, controller.experimentsChanged))
 	mux.Handle(AccountKeysPath, AccountKeysHandler(cfg, server.TrustedPeer))
 	mux.Handle(StorageBreakdownPath, StorageBreakdownHandler(cfg, server.TrustedPeer))
 	mux.Handle(SubscriptionUsagePath, subscriptionUsageHandler(cfg, server.TrustedPeer,

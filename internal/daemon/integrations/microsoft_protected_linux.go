@@ -1,0 +1,70 @@
+//go:build linux
+
+package integrations
+
+import (
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"slices"
+)
+
+// Protected Microsoft connections (ADR 0049) live in the person's secrets
+// companion, not in this catalog: the daemon holds no account, grant or
+// choice of theirs. All it does is name the relay in Pi's mcp.json, where
+// conversations and workers alike find it, while the person has the
+// experiment on. The entry is a way to ask, not a permission; without it the
+// companion's use socket answers the same UID just the same.
+const microsoftProtectedServer = "ms-protected"
+
+func microsoftProtectedEntry(relay string) map[string]any {
+	return map[string]any{
+		"command":     relay,
+		"args":        []string{"mcp-relay", "microsoft-protected"},
+		"description": "SharePoint libraries of the person's protected Microsoft connections, limited to what the person allows agents in Settings. Start from list_connections.",
+	}
+}
+
+// ownsMicrosoftProtected recognises the entry by what it runs, so one the
+// person made under the same name is left alone.
+func ownsMicrosoftProtected(raw json.RawMessage) bool {
+	var entry struct {
+		Command string   `json:"command"`
+		Args    []string `json:"args"`
+	}
+	return raw != nil && json.Unmarshal(raw, &entry) == nil && filepath.Base(entry.Command) == "open-habitat" && slices.Equal(entry.Args, []string{"mcp-relay", "microsoft-protected"})
+}
+
+// SyncMicrosoftProtected makes mcp.json name the relay exactly when on.
+func SyncMicrosoftProtected(ctx context.Context, env Env, on bool) error {
+	if on && (env.Relay == "" || !filepath.IsAbs(env.Relay)) {
+		return ToolFailed
+	}
+	piMCPNative.Lock()
+	defer piMCPNative.Unlock()
+	root, servers, err := microsoftPiServers(env)
+	if err != nil {
+		return err
+	}
+	want, _ := json.Marshal(microsoftProtectedEntry(env.Relay))
+	changed, present := false, false
+	for name, raw := range servers {
+		switch {
+		case on && name == microsoftProtectedServer && sameEntry(raw, want):
+			present = true
+		case ownsMicrosoftProtected(raw):
+			delete(servers, name)
+			changed = true
+		case folded(name) == folded(microsoftProtectedServer) && on:
+			return ToolFailed // the person's own server has the name
+		}
+	}
+	if on && !present {
+		servers[microsoftProtectedServer] = want
+		changed = true
+	}
+	if !changed {
+		return nil
+	}
+	return writePiServers(ctx, env, "register", root, servers)
+}

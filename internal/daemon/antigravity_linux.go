@@ -30,6 +30,15 @@ func (c *ConversationController) acpEnabled() bool {
 	return err == nil && p.Experimental[acpFeature]
 }
 
+// experimentsChanged applies what the person's experiment switches decide
+// outside the browser, after any write of their preferences.
+func (c *ConversationController) experimentsChanged() {
+	c.stopACPIfDisabled()
+	if c.syncTools != nil {
+		c.syncTools()
+	}
+}
+
 func (c *ConversationController) stopACPIfDisabled() {
 	if c.acpEnabled() {
 		return

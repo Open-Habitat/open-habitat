@@ -1,10 +1,12 @@
 //go:build linux
 
-// Package msgmcp is the agent's messaging tools (ADR 0043): a small MCP
-// stdio server run as the person by open-habitat mcp-relay messaging. Each
-// tool call becomes one typed request on the person's companion use socket,
-// whose kernel peer check, not anything said here, decides who may read and
-// send. It holds no state, credential or provider identity, and it cannot
+// Package msgmcp is the agent's tools for what the person's secrets companion
+// holds: linked messaging devices (ADR 0043) and protected Microsoft
+// connections (ADR 0049, microsoft_linux.go). It is a small MCP stdio server
+// run as the person by open-habitat mcp-relay. Each tool call becomes one
+// typed request on the companion's use socket for that service, whose kernel
+// peer check and stored choices, not anything said here, decide what is
+// allowed. It holds no state, credential or provider identity, and it cannot
 // reach the companion's control listener.
 package msgmcp
 
@@ -20,6 +22,7 @@ import (
 	"net/http"
 	"os"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -127,6 +130,16 @@ var tools = []map[string]any{
 // Serve answers MCP requests until stdin ends. Requests are handled in
 // order: a send finishes before the next call is read.
 func Serve(app string, stdin io.Reader, stdout io.Writer) {
+	serve(server{name: "open-habitat-messaging-" + app, tools: tools, call: func(p json.RawMessage) map[string]any { return call(app, p) }}, stdin, stdout)
+}
+
+type server struct {
+	name  string
+	tools []map[string]any
+	call  func(json.RawMessage) map[string]any
+}
+
+func serve(s server, stdin io.Reader, stdout io.Writer) {
 	r := bufio.NewReaderSize(stdin, maxLine)
 	enc := json.NewEncoder(stdout)
 	for {
@@ -140,7 +153,7 @@ func Serve(app string, stdin io.Reader, stdout io.Writer) {
 			continue
 		}
 		if len(bytes.TrimSpace(line)) > 0 {
-			if reply, ok := handle(app, line); ok {
+			if reply, ok := handle(s, line); ok {
 				_ = enc.Encode(reply)
 			}
 		}
@@ -150,7 +163,7 @@ func Serve(app string, stdin io.Reader, stdout io.Writer) {
 	}
 }
 
-func handle(app string, line []byte) (rpcReply, bool) {
+func handle(s server, line []byte) (rpcReply, bool) {
 	var req rpcRequest
 	if json.Unmarshal(line, &req) != nil || req.JSONRPC != "2.0" {
 		return rpcReply{JSONRPC: "2.0", ID: json.RawMessage("null"), Error: &rpcError{-32700, "parse error"}}, true
@@ -169,13 +182,13 @@ func handle(app string, line []byte) (rpcReply, bool) {
 		if p.ProtocolVersion == "2024-11-05" || p.ProtocolVersion == "2025-03-26" {
 			version = p.ProtocolVersion
 		}
-		reply.Result = map[string]any{"protocolVersion": version, "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": "open-habitat-messaging-" + app, "version": "1"}}
+		reply.Result = map[string]any{"protocolVersion": version, "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": s.name, "version": "1"}}
 	case "ping":
 		reply.Result = map[string]any{}
 	case "tools/list":
-		reply.Result = map[string]any{"tools": tools}
+		reply.Result = map[string]any{"tools": s.tools}
 	case "tools/call":
-		reply.Result = call(app, req.Params)
+		reply.Result = s.call(req.Params)
 	default:
 		reply.Error = &rpcError{-32601, "method not found"}
 	}
@@ -235,7 +248,7 @@ func call(app string, params json.RawMessage) map[string]any {
 	default:
 		return toolResult(true, map[string]string{"error": "invalid_arguments"})
 	}
-	status, body, err := post(req)
+	status, body, err := post("messaging.sock", usePath, req, 10*time.Second)
 	switch {
 	case err != nil && p.Name == "send_message":
 		if errors.Is(err, errNotSent) {
@@ -286,17 +299,19 @@ func call(app string, params json.RawMessage) map[string]any {
 
 var errNotSent = errors.New("request not sent")
 
-// post sends one request. errNotSent means no byte left this process.
-func post(req useRequest) (int, []byte, error) {
+// post sends one request to the named use socket beside the person's others.
+// errNotSent means no byte left this process.
+func post(socket, path string, req any, timeout time.Duration) (int, []byte, error) {
 	ep, err := Resolve()
 	if err != nil {
 		return 0, nil, errNotSent
 	}
+	ep.Socket = filepath.Join(filepath.Dir(ep.Socket), socket)
 	var st unix.Stat_t
 	if unix.Lstat(ep.Socket, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFSOCK || int(st.Uid) != ep.CompanionUID {
 		return 0, nil, errNotSent
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", ep.Socket)
 	if err != nil {
@@ -310,7 +325,7 @@ func post(req useRequest) (int, []byte, error) {
 	deadline, _ := ctx.Deadline()
 	_ = conn.SetDeadline(deadline)
 	body, _ := json.Marshal(req)
-	r, _ := http.NewRequest(http.MethodPost, "http://companion"+usePath, bytes.NewReader(body))
+	r, _ := http.NewRequest(http.MethodPost, "http://companion"+path, bytes.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
 	r.Close = true
 	if err := r.Write(conn); err != nil {

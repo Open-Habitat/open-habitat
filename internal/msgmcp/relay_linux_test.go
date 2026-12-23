@@ -25,7 +25,12 @@ type fakeUse struct {
 
 func serveFake(t *testing.T, f *fakeUse) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "use.sock")
+	serveFakeAs(t, f, "messaging.sock")
+}
+
+func serveFakeAs(t *testing.T, f *fakeUse, socket string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), socket)
 	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
 		t.Fatal(err)

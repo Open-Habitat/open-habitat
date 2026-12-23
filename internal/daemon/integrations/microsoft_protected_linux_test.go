@@ -1,0 +1,53 @@
+//go:build linux
+
+package integrations
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestSyncMicrosoftProtectedOwnsOnlyItsEntry(t *testing.T) {
+	env := Env{Home: newHome(t), Relay: "/opt/open-habitat/current/open-habitat"}
+	path := filepath.Join(env.Home, ".pi", "agent", "mcp.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(s string) {
+		if err := os.WriteFile(path, []byte(s), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sync := func(on bool) (string, error) {
+		err := SyncMicrosoftProtected(context.Background(), env, on)
+		b, _ := os.ReadFile(path)
+		return string(b), err
+	}
+	own := `{"keep":1,"mcpServers":{"mine":{"command":"mine"}}}`
+	write(own)
+	if got, err := sync(false); err != nil || got != own {
+		t.Fatalf("off rewrote the person's file: %v %s", err, got)
+	}
+	on, err := sync(true)
+	if err != nil || !strings.Contains(on, `"microsoft-protected"`) || !strings.Contains(on, `"mine"`) || !strings.Contains(on, `"keep"`) {
+		t.Fatalf("on: %v %s", err, on)
+	}
+	if again, err := sync(true); err != nil || again != on {
+		t.Fatal("a repeated sync rewrote mcp.json", err)
+	}
+	env.Relay = "/opt/open-habitat/other/open-habitat"
+	if moved, err := sync(true); err != nil || strings.Contains(moved, "/current/") || strings.Count(moved, "microsoft-protected") != 1 {
+		t.Fatalf("a moved relay: %v %s", err, moved)
+	}
+	if off, err := sync(false); err != nil || strings.Contains(off, "microsoft-protected") || !strings.Contains(off, `"mine"`) {
+		t.Fatalf("off: %v %s", err, off)
+	}
+	taken := `{"mcpServers":{"ms_protected":{"command":"mine"}}}`
+	write(taken)
+	if got, err := sync(true); err == nil || got != taken {
+		t.Fatal("took a name the person uses")
+	}
+}
