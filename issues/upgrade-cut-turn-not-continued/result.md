@@ -65,6 +65,24 @@ left when a person stops a Pi too hung to record the stop.
     `unmarked`): stop 0.03 s, systemd killed the command with SIGKILL, no
     mark, no wake within 80 s. This is the reported failure.
 
+- An independent review of the change by a model of another family
+  (gpt-6-astra) returned no findings; nothing was triaged.
+- A release archive packaged from this tree passes `scripts/verify-release.sh`
+  (the web bundle came from another checkout of the same repository; this
+  change touches no web source).
+
+- The `internal/daemon` package under the race detector: everything passes
+  except `TestProcessCatchUpLogic` and
+  `TestScheduleWillNotSendOnSubstitutedPiModel`, which fail the same way
+  without this change and are filed separately (a worker's environment, and
+  a stale fixture text).
+
+## What remains
+
+One announced `host upgrade` from a release that carries this change, on an
+installed host with a turn running a long foreground command: the
+conversation should wake by itself with the reason `turn_cut`.
+
 ## Limits
 
 - The container proves what the unit's stop does to a running turn. The
