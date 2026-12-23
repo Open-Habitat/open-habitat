@@ -157,7 +157,15 @@ export default settingsIndexLocale("zh-CN", {
       },
     },
   },
-  kaytto: { label: "用量", rows: {} },
+  kaytto: {
+    label: "用量",
+    rows: {
+      "site-api-own-use": {
+        label: "服务器服务",
+        desc: "你自己对服务器服务的用量，以及适用于你的每日限额。",
+      },
+    },
+  },
   koodipalvelut: {
     label: "代码托管服务",
     intro: "工作区从这些服务克隆，智能体也向这些服务推送。",
