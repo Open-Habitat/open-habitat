@@ -1,4 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ViewOpenPage } from "./ViewOpenPage";
 
@@ -58,6 +64,45 @@ describe("a view at its stable address", () => {
       screen.getByText("Kirjaudu sisään avataksesi näkymän."),
     ).toBeTruthy();
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/auth/session"]);
+  });
+
+  it("keeps the server's own sign-in on offer after a passkey is put away", async () => {
+    at(`/n/${secret}`);
+    const ceremony = {
+      schema_version: 1,
+      ceremony: "C".repeat(43),
+      options: {
+        challenge: "c".repeat(43),
+        timeout: 300000,
+        rpId: "habitat.example.org",
+        userVerification: "required",
+      },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url === "/auth/session"
+          ? new Response(null, { status: 401 })
+          : url === "/api/v1/site/sign-in"
+            ? json({ schema_version: 1, source: "local" })
+            : json(ceremony),
+      ),
+    );
+    const get = vi.fn(async () => {
+      throw new DOMException("dismissed", "NotAllowedError");
+    });
+    vi.stubGlobal("navigator", { ...navigator, credentials: { get } });
+    vi.stubGlobal("PublicKeyCredential", {
+      parseRequestOptionsFromJSON: (o: unknown) => o,
+    });
+    render(<ViewOpenPage />);
+    const button = await screen.findByTestId("view-sign-in");
+    // Before sign-in the page does not know the server's sign-in source.
+    expect(button.textContent).not.toContain("GitHub");
+    fireEvent.click(button);
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.getByTestId("view-sign-in")).toBeTruthy();
   });
 
   it("frames the owner's view after resolving the secret in a body", async () => {

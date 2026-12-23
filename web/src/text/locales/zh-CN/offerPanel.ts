@@ -12,7 +12,7 @@ export default locale("zh-CN", offerPanelText, {
   failed:
     "无法打开文件。文件可能已被移除，或者你已退出登录。请从Habitat重新打开。",
   signIn: "请登录以打开文件。",
-  signInAction: "使用GitHub登录",
+  signInAction: "登录",
   show: "显示",
   page: "页面",
   source: "源代码和详细信息",

@@ -7,7 +7,7 @@ const fi = {
     "Näkymää ei voitu avata. Se on ehkä poistettu, tai olet kirjautunut ulos. Avaa se uudelleen Habitatista.",
   opening: "Avataan näkymää…",
   signIn: "Kirjaudu sisään avataksesi näkymän.",
-  signInAction: "Kirjaudu GitHubilla",
+  signInAction: "Kirjaudu sisään",
   unavailable: "Tämä näkymä ei ole saatavilla.",
 };
 
@@ -16,6 +16,6 @@ export const viewOpenPageText = catalog(fi, {
     "The view could not be opened. It may have been removed, or you have signed out. Open it again from Habitat.",
   opening: "Opening the view…",
   signIn: "Sign in to open the view.",
-  signInAction: "Sign in with GitHub",
+  signInAction: "Sign in",
   unavailable: "This view is not available.",
 });

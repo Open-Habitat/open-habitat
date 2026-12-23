@@ -14,7 +14,7 @@ import { useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { offerPanelText } from "../text/offerPanel";
 import { fileOfferIdPattern, offerTabPath, useFileOffer } from "./fileOffers";
-import { signInFromEntry } from "./passkeys";
+import { passkeyErrorCode, signInFromEntry } from "./passkeys";
 import { accountSession } from "./pi";
 import { ensureViewAddress } from "./viewLinks";
 
@@ -83,9 +83,9 @@ export function OfferOpenPage() {
           size="page"
           label={t.signInAction}
           onPress={() => {
-            void signInFromEntry(offerTabPath(offerId, path)).catch(() =>
-              setSession("failed"),
-            );
+            void signInFromEntry(offerTabPath(offerId, path)).catch((e) => {
+              if (passkeyErrorCode(e) !== "cancelled") setSession("failed");
+            });
           }}
         />
       </main>

@@ -4,7 +4,7 @@ import { ViewFrame } from "../components/ViewPanel";
 import { useText } from "../i18n";
 import { viewOpenPageText } from "../text/viewOpenPage";
 import { OfferAtAddress } from "./OfferOpenPage";
-import { signInFromEntry } from "./passkeys";
+import { passkeyErrorCode, signInFromEntry } from "./passkeys";
 import { accountSession } from "./pi";
 import { ensureViewAddress, openViewEntry } from "./viewLinks";
 import { findView, mintViewURL, viewIdPattern } from "./views";
@@ -133,10 +133,11 @@ export function ViewOpenPage() {
           label={t.signInAction}
           onPress={() => {
             // The gateway keeps the address with the pending sign-in; the
-            // provider never sees it.
-            void signInFromEntry(window.location.pathname).catch(() =>
-              show({ kind: "failed" }),
-            );
+            // provider never sees it. A passkey put away is no failure: the
+            // sign-in stays on offer.
+            void signInFromEntry(window.location.pathname).catch((e) => {
+              if (passkeyErrorCode(e) !== "cancelled") show({ kind: "failed" });
+            });
           }}
         />
       </main>
