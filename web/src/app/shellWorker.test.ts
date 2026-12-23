@@ -239,6 +239,11 @@ describe("what the worker answers", () => {
     expect(
       await (await w.ask("/workspaces/ws_abc", { mode: "navigate" }))?.text(),
     ).toContain('id="root"');
+    expect(
+      await (
+        await w.ask(`/shared/s${"a".repeat(26)}`, { mode: "navigate" })
+      )?.text(),
+    ).toContain('id="root"');
     mode = "bad";
     expect(
       await (await w.ask("/settings", { mode: "navigate" }))?.text(),

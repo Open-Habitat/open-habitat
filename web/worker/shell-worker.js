@@ -40,7 +40,7 @@ const SHELL_ROUTES = [
   /^\/workspaces(\/|$)/,
   /^\/settings(\/|$)/,
   /^\/agents\/pi:/,
-  /^\/operations\//,
+  /^\/shared\//,
   /^\/(administration|resources|shares|schedules)$/,
 ];
 

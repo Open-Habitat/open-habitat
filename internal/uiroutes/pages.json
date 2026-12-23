@@ -1,0 +1,20 @@
+{
+  "app": [
+    "/",
+    "/workspaces/*",
+    "/agents/*",
+    "/new/*",
+    "/shared/*",
+    "/settings/*",
+    "/administration",
+    "/resources",
+    "/shares",
+    "/schedules"
+  ],
+  "standalone": {
+    "/link": "phone sign-in",
+    "/view": "a view's own tab",
+    "/offer": "a file offer's own tab",
+    "/setup": "first passkey of a server that signs people in itself"
+  }
+}

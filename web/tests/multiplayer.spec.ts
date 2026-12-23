@@ -196,9 +196,7 @@ test("@multiplayer other humans have left-aligned bubbles in live and reopened h
       [alice, bob].map((page) => page.setViewportSize({ width, height: 900 })),
     );
     await checkBubbles();
-    await Promise.all([alice.reload(), bob.goto("/workspaces")]);
-    if (width === 390) await bob.getByTestId("navigation-open").click();
-    await bob.getByTestId("shared-with-you-item").click({ timeout: 20000 });
+    await Promise.all([alice.reload(), bob.reload()]);
     await checkBubbles();
   }
   for (const [page, ownText] of [

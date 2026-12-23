@@ -772,6 +772,9 @@ func uiReturn(path string) bool {
 	if entry, ok := strings.CutPrefix(path, viewEntryPrefix); ok {
 		return validViewLinkToken(entry)
 	}
+	if share, ok := strings.CutPrefix(path, "/shared/"); ok {
+		return shareIDPattern.MatchString(share)
+	}
 	if raw, ok := strings.CutPrefix(path, "/offer?"); ok && len(raw) < 4096 && !strings.ContainsAny(raw, "#\r\n") {
 		q, err := url.ParseQuery(raw)
 		return err == nil && len(q["id"]) == 1 && validAddressItem("", q.Get("id")) && (len(q) == 1 || len(q) == 2 && len(q["path"]) == 1)

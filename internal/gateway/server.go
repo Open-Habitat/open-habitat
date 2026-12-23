@@ -12,6 +12,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/slackread"
+	"github.com/open-habitat/open-habitat/internal/uiroutes"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
@@ -321,11 +322,9 @@ func (s *Server) ui(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, candidate)
 		return
 	}
-	if r.URL.Path == "/setup" && s.auth != nil && !s.auth.githubSignIn() {
-		s.index(w, r)
-		return
-	}
-	if !knownUIRoute(r.URL.Path) {
+	// Only a server that signs people in itself has the setup page.
+	noSetup := r.URL.Path == "/setup" && (s.auth == nil || s.auth.githubSignIn())
+	if noSetup || !uiroutes.IsPage(r.URL.Path) {
 		http.NotFound(w, r)
 		return
 	}
@@ -341,11 +340,4 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeFile(w, r, filepath.Join(s.staticDir, "index.html"))
-}
-
-// knownUIRoute: `/new/<workspace>` is a conversation link; the browser finds
-// the workspace and reads the message from the fragment, which never reaches
-// the host.
-func knownUIRoute(path string) bool {
-	return path == "/" || path == "/link" || path == "/view" || path == "/offer" || (path == "/settings" || strings.HasPrefix(path, "/settings/")) || path == "/administration" || path == "/resources" || path == "/shares" || path == "/schedules" || path == "/workspaces" || strings.HasPrefix(path, "/workspaces/") || strings.HasPrefix(path, "/agents/pi:") || strings.HasPrefix(path, "/operations/") || strings.HasPrefix(path, "/new/")
 }

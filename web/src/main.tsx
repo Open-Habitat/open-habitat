@@ -18,6 +18,11 @@ import {
 import { LinkPage, takeLinkToken } from "./app/LinkPage";
 import { SetupEntry, takeSetupSecret } from "./app/LocalSignIn";
 import { OfferOpenPage } from "./app/OfferOpenPage";
+import {
+  appRoutes,
+  type StandalonePage,
+  standalonePage,
+} from "./app/pageRoutes";
 import { registerShellWorker } from "./app/shellWorker";
 import { store } from "./app/store";
 import { atViewEntry, ViewOpenPage } from "./app/ViewOpenPage";
@@ -29,44 +34,38 @@ registerShellWorker();
 // runs (app/conversationLink.ts).
 takeConversationLink();
 watchConversationLinks();
-const viewTab = window.location.pathname === "/view" || atViewEntry();
-const offerTab = window.location.pathname === "/offer";
-const setupTab = window.location.pathname === "/setup";
-const setupSecret = setupTab ? takeSetupSecret() : "";
-const standalone =
-  setupTab || window.location.pathname === "/link" || viewTab || offerTab;
-const router = standalone
+// These pages stand alone. The phone sign-in page has no session yet, and
+// the app's session and snapshot reads must not run before the code is
+// redeemed. The view tab page only replaces itself with the view, at
+// `/view?id=…` or at the view's stable address `/n/<entry>`; so does a file
+// offer's own tab at `/offer?id=…`. Each is made once, because reading a
+// link's secret also takes it out of the address bar.
+const standalone: Record<StandalonePage, () => React.ReactElement> = {
+  "/setup": () => <SetupEntry secret={takeSetupSecret()} />,
+  "/link": () => <LinkPage token={takeLinkToken()} />,
+  "/view": () => <ViewOpenPage />,
+  "/offer": () => <OfferOpenPage />,
+};
+const alone =
+  standalonePage(window.location.pathname) ??
+  (atViewEntry() ? "/view" : undefined);
+const page = alone && standalone[alone]();
+const router = page
   ? undefined
-  : createBrowserRouter([
-      {
-        path: "*",
-        errorElement: <AppRouteError />,
-        element: (
-          <ChunkLoadBoundary>
-            <App />
-          </ChunkLoadBoundary>
-        ),
-      },
-    ]);
+  : createBrowserRouter(
+      appRoutes(
+        <ChunkLoadBoundary>
+          <App />
+        </ChunkLoadBoundary>,
+        <AppRouteError />,
+      ),
+    );
 const root = document.getElementById("root");
 if (!root) throw new Error("missing #root application mount");
-// The phone sign-in page stands alone: it has no session yet, and the app's
-// session and snapshot reads must not run before the code is redeemed. The
-// view tab page stands alone too: it only replaces itself with the view, at
-// `/view?id=…` or at the view's stable address `/n/<entry>`; so does a file
-// offer's own tab at `/offer?id=…`.
 ReactDOM.createRoot(root).render(
   <React.StrictMode>
     <AppErrorBoundary>
-      {setupTab ? (
-        <SetupEntry secret={setupSecret} />
-      ) : window.location.pathname === "/link" ? (
-        <LinkPage token={takeLinkToken()} />
-      ) : viewTab ? (
-        <ViewOpenPage />
-      ) : offerTab ? (
-        <OfferOpenPage />
-      ) : (
+      {page ?? (
         <Provider store={store}>
           {router && <RouterProvider router={router} />}
         </Provider>
