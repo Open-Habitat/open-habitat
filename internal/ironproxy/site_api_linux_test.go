@@ -11,7 +11,7 @@ import (
 )
 
 func demoSiteAPIDraft() SiteAPIDraft {
-	return SiteAPIDraft{SiteAPI: SiteAPI{Name: "Demo", Purpose: "Generate examples", Header: "X-Api-Key", Hosts: []string{"api.openai.com", "api.anthropic.com"}, TestPath: "/check"}, Secret: "SYNTHETIC-DEMO-KEY-012345"}
+	return SiteAPIDraft{SiteAPI: SiteAPI{Name: "Demo", Purpose: "Generate examples", Header: "X-Api-Key", Hosts: []string{"images.example", "video.example"}, TestPath: "/check"}, Secret: "SYNTHETIC-DEMO-KEY-012345"}
 }
 
 func TestSiteAPIRejectsNonliteralRoutes(t *testing.T) {
@@ -115,7 +115,7 @@ func TestRealIronSiteAPIExactHostAndPerson(t *testing.T) {
 	draft.Hosts, draft.Header, draft.Prefix, draft.Secret = []string{"other.example"}, "Authorization", "Bearer", "SYNTHETIC-ROTATED-KEY"
 	saved, err = store.SaveSiteAPI(ctx, draft)
 	must(t, err)
-	check("api.openai.com", "X-Api-Key", alice[0].Placeholder, alice[0].Placeholder)
+	check("images.example", "X-Api-Key", alice[0].Placeholder, alice[0].Placeholder)
 	check("other.example", "Authorization", "Bearer "+alice[0].Placeholder, "Bearer "+draft.Secret)
 	must(t, store.Suspend(ctx, subjAlice))
 	if _, err := store.SiteAPIsFor(ctx, subjAlice); err == nil {

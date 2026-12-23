@@ -20,7 +20,7 @@ const fi = {
     "Esimerkiksi Bearer. Jätä tyhjäksi, jos otsakkeeseen tulee pelkkä avain.",
   hosts: "Sallitut osoitteet",
   hostsHint:
-    "Kirjoita yksi palvelimen nimi riville, ilman https://-alkua, polkua tai porttia.",
+    "Kirjoita yksi palvelimen nimi riville, ilman https://-alkua, polkua tai porttia. Osoite ei voi olla sama, jota malli-, haku- tai Slack-avaimet jo käyttävät.",
   path: "Testipyynnön polku",
   pathHint: "Testi lähettää GET-pyynnön ensimmäiseen sallittuun osoitteeseen.",
   test: "Lähetä testipyyntö",
@@ -121,7 +121,8 @@ export const siteAPIKeysText = catalog(fi, {
   prefixHint:
     "For example, Bearer. Leave blank if the header takes only the key.",
   hosts: "Allowed hosts",
-  hostsHint: "Enter one hostname per line, without https://, a path or a port.",
+  hostsHint:
+    "Enter one hostname per line, without https://, a path or a port. It cannot be a host that model, search or Slack keys already use.",
   path: "Test request path",
   pathHint: "The test sends a GET request to the first allowed host.",
   test: "Send test request",

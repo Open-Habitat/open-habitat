@@ -200,9 +200,20 @@ func (r siteAPIRecords) find(id string) int {
 	return slices.IndexFunc(r.list, func(v SiteAPI) bool { return v.ID == id })
 }
 
+// builtInHost reports a host whose calls iron already serves with model,
+// search or Slack keys. A site API key may not name one: every call to a
+// site API host passes the decision service in both of iron's calls, and the
+// built-in calls must stay exactly as they are without it.
+func builtInHost(host string) bool {
+	return host == "slack.com" || slices.ContainsFunc(Services, func(svc Service) bool { return svc.Host == host })
+}
+
 func (r siteAPIRecords) secret(d SiteAPIDraft) (string, error) {
 	if err := d.Validate(); err != nil {
 		return "", err
+	}
+	if slices.ContainsFunc(d.Hosts, builtInHost) {
+		return "", ErrSiteAPIDraft
 	}
 	if d.ID != "" {
 		i := r.find(d.ID)
@@ -325,9 +336,11 @@ func (s *Store) DeleteSiteAPI(ctx context.Context, id, rev string) error {
 	if err := s.applySiteAPIs(ctx, r, prev); err != nil {
 		return err
 	}
-	// The service is gone; its limits mean nothing and must not meet a later
-	// service. Its counts stay until they age out, for the report.
-	return s.dir.forgetSiteAPILimits("", id)
+	// The service is gone and its identifier is never used again, so its
+	// limits bind nothing; removing them is tidying. Its counts stay until
+	// they age out, for the report.
+	_ = s.dir.forgetSiteAPILimits("", id)
+	return nil
 }
 
 func (s *Store) applySiteAPIs(ctx context.Context, r siteAPIRecords, prev []byte) error {

@@ -51,7 +51,7 @@ func internetCert(t *testing.T) ([]byte, tls.Certificate) {
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "synthetic internet"},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true, IsCA: true,
-		DNSNames: []string{SearchHost, "api.anthropic.com", "api.openai.com", "api.deepseek.com", "generativelanguage.googleapis.com", "api.moonshot.cn", "api.moonshot.ai", "other.example", "slack.com"}}
+		DNSNames: []string{SearchHost, "api.anthropic.com", "api.openai.com", "api.deepseek.com", "generativelanguage.googleapis.com", "api.moonshot.cn", "api.moonshot.ai", "other.example", "slack.com", "images.example", "video.example", "speech.example"}}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	must(t, err)
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}

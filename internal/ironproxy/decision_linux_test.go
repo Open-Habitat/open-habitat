@@ -176,7 +176,7 @@ func TestRenderAsksTheDecisionServiceOnlyForSiteAPIHosts(t *testing.T) {
 	if ask < 0 || ask > swap || strings.Count(text, "- name: grpc") != 1 ||
 		!strings.Contains(text[ask:swap], `target: "127.0.0.1:3"`) || !strings.Contains(text[ask:swap], "tls: {enabled: true") ||
 		!strings.Contains(text[ask:swap], "send_request_body: false") || !strings.Contains(text[ask:swap], "send_response_body: false") ||
-		!strings.Contains(text[ask:swap], "- host: \"api.anthropic.com\"\n          ports: [443]\n        - host: \"api.openai.com\"\n          ports: [443]\n") ||
+		!strings.Contains(text[ask:swap], "- host: \"images.example\"\n          ports: [443]\n        - host: \"video.example\"\n          ports: [443]\n") ||
 		strings.Contains(text[ask:swap], SearchHost) || strings.Contains(text[ask:swap], "paths") || strings.Contains(text[ask:swap], "methods") {
 		t.Fatalf("decision transform:\n%s", text)
 	}

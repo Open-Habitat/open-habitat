@@ -190,6 +190,13 @@ func (d Dir) render(addrs listenAddrs) ([]byte, error) {
 		return nil, err
 	}
 	b.WriteString("\n  - name: secrets\n    config:\n      secrets:")
+	// Site API swaps come first. Iron applies the swaps in order to the same
+	// headers, so a swap rendered before them could put a site placeholder
+	// into a header after the decision service looked at it.
+	siteRoutes, err := d.renderSiteAPIs(&b, addrs, users, tokens, q)
+	if err != nil {
+		return nil, err
+	}
 	routes := 0
 	for _, u := range users {
 		for _, svc := range Services {
@@ -209,10 +216,6 @@ func (d Dir) render(addrs listenAddrs) ([]byte, error) {
 		}
 	}
 	slackRoutes, err := d.renderSlack(&b, q)
-	if err != nil {
-		return nil, err
-	}
-	siteRoutes, err := d.renderSiteAPIs(&b, addrs, users, tokens, q)
 	if err != nil {
 		return nil, err
 	}
@@ -782,9 +785,9 @@ func (s *Store) Revoke(ctx context.Context, who string) error {
 			return err
 		}
 	}
-	if err := s.dir.forgetSiteAPILimits(who, ""); err != nil {
-		return err
-	}
+	// Tidying only: limits of a subject without a token bind nobody, and an
+	// unreadable limits file must not stand in the way of a revocation.
+	_ = s.dir.forgetSiteAPILimits(who, "")
 	tokens, err := s.dir.readTokens()
 	if err != nil {
 		return err

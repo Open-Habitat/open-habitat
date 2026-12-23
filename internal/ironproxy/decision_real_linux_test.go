@@ -261,7 +261,7 @@ func (l *lab) do(c *http.Client, method, target string, headers ...string) (int,
 	return res.StatusCode, string(b), res.Header, nil
 }
 
-const labURL = "https://api.openai.com/v1/generate"
+const labURL = "https://images.example/v1/generate"
 
 // Exactly the limit is admitted when many requests arrive at once over one
 // HTTP/2 connection, the next is refused before iron forwards anything, and
@@ -354,15 +354,15 @@ func TestRealIronChargesOrRefusesEveryPlaceholder(t *testing.T) {
 	n := newInternet(t)
 	l := startLab(t, n, nil)
 	ctx := context.Background()
-	first := demoSiteAPIDraft() // api.openai.com and api.anthropic.com
+	first := demoSiteAPIDraft() // images.example and video.example
 	a, err := l.store.SaveSiteAPI(ctx, first)
 	must(t, err)
 	second := demoSiteAPIDraft()
-	second.Name, second.Hosts, second.Secret = "Second", []string{"api.openai.com"}, "SYNTHETIC-SECOND-KEY-54321"
+	second.Name, second.Hosts, second.Secret = "Second", []string{"images.example"}, "SYNTHETIC-SECOND-KEY-54321"
 	b, err := l.store.SaveSiteAPI(ctx, second)
 	must(t, err)
 	bearer := demoSiteAPIDraft()
-	bearer.Name, bearer.Header, bearer.Prefix, bearer.Hosts, bearer.Secret = "Bearer", "Authorization", "Bearer", []string{"api.deepseek.com"}, "SYNTHETIC-BEARER-KEY-11111"
+	bearer.Name, bearer.Header, bearer.Prefix, bearer.Hosts, bearer.Secret = "Bearer", "Authorization", "Bearer", []string{"speech.example"}, "SYNTHETIC-BEARER-KEY-11111"
 	_, err = l.store.SaveSiteAPI(ctx, bearer)
 	must(t, err)
 	aliceA, aliceB, aliceC, bobA := l.placeholder(subjAlice, 0), l.placeholder(subjAlice, 1), l.placeholder(subjAlice, 2), l.placeholder(subjBob, 0)
@@ -387,9 +387,9 @@ func TestRealIronChargesOrRefusesEveryPlaceholder(t *testing.T) {
 	}{
 		{"first service", labURL, []string{"X-Api-Key", aliceA}, first.Secret, subjAlice, a.ID},
 		{"second service, same host and header", labURL, []string{"X-Api-Key", aliceB}, second.Secret, subjAlice, b.ID},
-		{"first service's other host", "https://api.anthropic.com/v1/generate", []string{"X-Api-Key", aliceA}, first.Secret, subjAlice, a.ID},
+		{"first service's other host", "https://video.example/v1/generate", []string{"X-Api-Key", aliceA}, first.Secret, subjAlice, a.ID},
 		{"another person", labURL, []string{"X-Api-Key", bobA}, first.Secret, subjBob, a.ID},
-		{"bearer form", "https://api.deepseek.com/v1/generate", []string{"Authorization", "Bearer " + aliceC}, bearer.Secret, subjAlice, ""},
+		{"bearer form", "https://speech.example/v1/generate", []string{"Authorization", "Bearer " + aliceC}, bearer.Secret, subjAlice, ""},
 	} {
 		before := total()
 		status, _, _, err := l.do(c, "POST", v.target, v.headers...)
@@ -420,12 +420,12 @@ func TestRealIronChargesOrRefusesEveryPlaceholder(t *testing.T) {
 		{"another header as well", labURL, []string{"X-Api-Key", aliceA, "X-Other", aliceB}},
 		{"another header only", labURL, []string{"X-Other", aliceA}},
 		{"inside a Basic credential", labURL, []string{"Authorization", basic("user:" + aliceA)}},
-		{"inside a Basic credential on a bearer service", "https://api.deepseek.com/v1/generate", []string{"Authorization", basic(aliceC + ":")}},
-		{"bearer service without its scheme", "https://api.deepseek.com/v1/generate", []string{"Authorization", aliceC}},
-		{"bearer scheme in another case", "https://api.deepseek.com/v1/generate", []string{"Authorization", "bearer " + aliceC}},
+		{"inside a Basic credential on a bearer service", "https://speech.example/v1/generate", []string{"Authorization", basic(aliceC + ":")}},
+		{"bearer service without its scheme", "https://speech.example/v1/generate", []string{"Authorization", aliceC}},
+		{"bearer scheme in another case", "https://speech.example/v1/generate", []string{"Authorization", "bearer " + aliceC}},
 		{"a placeholder nobody holds", labURL, []string{"X-Api-Key", unknown}},
-		{"a service's placeholder on a host it does not name", "https://api.anthropic.com/v1/generate", []string{"X-Api-Key", aliceB}},
-		{"another service's placeholder in this one's header form", "https://api.deepseek.com/v1/generate", []string{"Authorization", "Bearer " + aliceA}},
+		{"a service's placeholder on a host it does not name", "https://video.example/v1/generate", []string{"X-Api-Key", aliceB}},
+		{"another service's placeholder in this one's header form", "https://speech.example/v1/generate", []string{"Authorization", "Bearer " + aliceA}},
 	} {
 		before := total()
 		status, _, h, err := l.do(c, "POST", v.target, v.headers...)
@@ -436,28 +436,49 @@ func TestRealIronChargesOrRefusesEveryPlaceholder(t *testing.T) {
 	}
 	// Over HTTP/1.1 and in plain HTTP inside the tunnel the answer is the same.
 	tunnel := ironTunnel(t, l.run)
-	status, err := tunnel.h1("api.openai.com", "api.openai.com", "/v1/generate", "api.openai.com", "x-api-key", aliceA)
+	status, err := tunnel.h1("images.example", "images.example", "/v1/generate", "images.example", "x-api-key", aliceA)
 	must(t, err)
 	if got := n.take(); status != 200 || keys(got) != 1 {
 		t.Fatalf("HTTP/1.1 call: %d %+v", status, got)
 	}
 	before := total()
-	status, err = tunnel.plain("api.openai.com:443", "/v1/generate", "api.openai.com:443", "X-Api-Key", aliceA)
+	status, err = tunnel.plain("images.example:443", "/v1/generate", "images.example:443", "X-Api-Key", aliceA)
 	if got := n.take(); (err == nil && status == 200) || keys(got) != 0 || total() != before {
 		t.Fatalf("plain HTTP in the tunnel: %d %v %+v", status, err, got)
 	}
 }
 
-// A model call on a host that a site API shares passes through the decision
-// service unchanged and uncharged, and a call to a host no site API names
-// never reaches it.
+// legacyShared files a site API on a built-in provider's host, which a save
+// no longer allows but an earlier one may have left.
+func legacyShared(t *testing.T, l *lab, host, header, secret string) SiteAPI {
+	t.Helper()
+	v := SiteAPI{ID: strings.Repeat("a", 24), Revision: strings.Repeat("b", 24), Name: "Legacy", Purpose: "Shared host", Header: header, Hosts: []string{host}, TestPath: "/"}
+	b, err := json.Marshal(map[string]any{"services": []SiteAPI{v}, v.Revision: secret})
+	must(t, err)
+	must(t, l.dir.writeFile(l.dir.siteAPIs(), b))
+	must(t, l.store.Apply(context.Background()))
+	return v
+}
+
+// A site API key cannot be saved for a host that model, search or Slack keys
+// use, so those calls never meet the decision service. Where an earlier save
+// left such a key, a model call there still passes unchanged and uncharged,
+// a call to a host no site API names never reaches the service, and a
+// person's own key that is itself a site placeholder is not swapped again
+// for the site key behind the service's back.
 func TestRealIronLeavesCallsWithoutPlaceholderAlone(t *testing.T) {
 	n := newInternet(t)
 	l := startLab(t, n, nil)
 	ctx := context.Background()
-	saved, err := l.store.SaveSiteAPI(ctx, demoSiteAPIDraft())
-	must(t, err)
-	l.limits(SiteAPILimits{Defaults: map[string]int64{saved.ID: 0}})
+	for _, host := range []string{"api.openai.com", SearchHost, "slack.com"} {
+		d := demoSiteAPIDraft()
+		d.Hosts = []string{"images.example", host}
+		if _, err := l.store.SaveSiteAPI(ctx, d); err != ErrSiteAPIDraft {
+			t.Fatalf("a site API key was saved for %s: %v", host, err)
+		}
+	}
+	const siteKey = "SYNTHETIC-LEGACY-SITE-KEY-1"
+	saved := legacyShared(t, l, "api.openai.com", "Authorization", siteKey)
 	token, err := l.store.Token(ctx, subjAlice)
 	must(t, err)
 	openai, _ := ModelService("openai")
@@ -475,6 +496,15 @@ func TestRealIronLeavesCallsWithoutPlaceholderAlone(t *testing.T) {
 	must(t, err)
 	if got := n.take(); status != 200 || len(got) != 1 || got[0].token != "ALICE-SEARCH-KEY-0123456789" || l.calls[0].Load() != asked {
 		t.Fatalf("search call: %d %+v, asked %d", status, got, l.calls[0].Load()-asked)
+	}
+	// Alice's own "model key" is her site placeholder: her model token becomes
+	// the placeholder in iron, after the decision service saw no placeholder.
+	// The site swap has already run by then, so the site key is not used.
+	must(t, l.store.SetOwn(ctx, subjAlice, openai, siteAPIPlaceholder(token, saved.ID)))
+	status, _, _, err = l.do(c, "POST", "https://api.openai.com/v1/responses", "Authorization", "Bearer "+token)
+	must(t, err)
+	if got := n.take(); status != 200 || len(got) != 1 || strings.Contains(got[0].authorization, siteKey) {
+		t.Fatalf("a site key was swapped in without a charge: %d %+v", status, got)
 	}
 	var sum int64
 	must(t, l.decider.ledger.db.QueryRow(`SELECT COUNT(*) FROM usage`).Scan(&sum))
@@ -615,6 +645,13 @@ func TestRealIronDecisionServiceFailures(t *testing.T) {
 	call("the client's repeat finds it still gone", 502, 0)
 	l.restart()
 	recovered()
+	// Iron closes its connection to the service when it reloads, also for
+	// the calls already forwarded: any reload does this to them.
+	reload := func() { must(t, l.store.Apply(ctx)) }
+	during.Store(&reload)
+	call("iron reloaded while the upstream worked", 502, 1)
+	during.Store(nil)
+	recovered()
 	odd.Store(true)
 	call("a response header that is not UTF-8", 502, 1)
 	call("and again: nothing in iron stops the repeat", 502, 1)
@@ -653,7 +690,7 @@ func TestRealIronStreamsPastTheDecisionService(t *testing.T) {
 	for _, h2 := range []bool{true, false} {
 		c := l.client(h2)
 		c.Timeout = 60 * time.Second
-		req, _ := http.NewRequest("GET", "https://api.openai.com/events", nil)
+		req, _ := http.NewRequest("GET", "https://images.example/events", nil)
 		req.Header.Set("X-Api-Key", alice)
 		res, err := c.Do(req)
 		must(t, err)
@@ -669,7 +706,7 @@ func TestRealIronStreamsPastTheDecisionService(t *testing.T) {
 		if !strings.Contains(string(rest), "data: two") {
 			t.Fatalf("second event: %q", rest)
 		}
-		req, _ = http.NewRequest("GET", "https://api.openai.com/download", nil)
+		req, _ = http.NewRequest("GET", "https://images.example/download", nil)
 		req.Header.Set("X-Api-Key", alice)
 		res, err = c.Do(req)
 		must(t, err)
@@ -678,7 +715,7 @@ func TestRealIronStreamsPastTheDecisionService(t *testing.T) {
 		if err != nil || sum(b) != sum(big) {
 			t.Fatalf("download: %d bytes, %v", len(b), err)
 		}
-		req, _ = http.NewRequest("POST", "https://api.openai.com/upload", strings.NewReader(string(big)))
+		req, _ = http.NewRequest("POST", "https://images.example/upload", strings.NewReader(string(big)))
 		req.Header.Set("X-Api-Key", alice)
 		res, err = c.Do(req)
 		must(t, err)
@@ -828,15 +865,15 @@ func TestRealIronSupervisorLimitsAndHoldsAfterAnUnrelayedAnswer(t *testing.T) {
 	}
 	two, zero := int64(2), int64(0)
 	must(t, store.SetSiteAPILimit(ctx, saved.ID, "", &two))
-	call("first of two", "api.openai.com", alice, 200, "")
-	call("second of two", "api.anthropic.com", alice, 200, "")
-	call("third", "api.openai.com", alice, 429, refusalLimit)
+	call("first of two", "images.example", alice, 200, "")
+	call("second of two", "video.example", alice, 200, "")
+	call("third", "images.example", alice, 429, refusalLimit)
 	// The person's own limit replaces the default; removing it restores it.
 	five := int64(5)
 	must(t, store.SetSiteAPILimit(ctx, saved.ID, subjAlice, &five))
-	call("own limit", "api.openai.com", alice, 200, "")
+	call("own limit", "images.example", alice, 200, "")
 	must(t, store.SetSiteAPILimit(ctx, saved.ID, subjAlice, nil))
-	call("default again", "api.openai.com", alice, 429, refusalLimit)
+	call("default again", "images.example", alice, 429, refusalLimit)
 	// 0 removes the service: no discovery, no route, and a refusal.
 	must(t, store.SetSiteAPILimit(ctx, saved.ID, subjBob, &zero))
 	if list, err := store.SiteAPIsFor(ctx, subjBob); err != nil || len(list) != 0 {
@@ -847,9 +884,9 @@ func TestRealIronSupervisorLimitsAndHoldsAfterAnUnrelayedAnswer(t *testing.T) {
 	if strings.Contains(string(config), bob) || !strings.Contains(string(config), alice) {
 		t.Fatal("limit 0 did not remove exactly that person's route")
 	}
-	call("removed", "api.openai.com", bob, 403, refusalRemoved)
+	call("removed", "images.example", bob, 403, refusalRemoved)
 	must(t, store.SetSiteAPILimit(ctx, saved.ID, subjBob, nil))
-	call("restored", "api.openai.com", bob, 200, "")
+	call("restored", "images.example", bob, 200, "")
 	limits, err := store.SiteAPILimits()
 	if err != nil || len(limits.People) != 0 || limits.Defaults[saved.ID] != 2 {
 		t.Fatalf("limits on file: %+v %v", limits, err)
@@ -866,7 +903,7 @@ func TestRealIronSupervisorLimitsAndHoldsAfterAnUnrelayedAnswer(t *testing.T) {
 	// An answer iron cannot pass on: the call is carried out once and fails.
 	must(t, store.SetSiteAPILimit(ctx, saved.ID, "", nil))
 	odd.Store(true)
-	req, _ := http.NewRequest("POST", "https://api.openai.com/v1/generate", nil)
+	req, _ := http.NewRequest("POST", "https://images.example/v1/generate", nil)
 	req.Header.Set("X-Api-Key", alice)
 	res, err := c.Do(req)
 	must(t, err)
@@ -879,7 +916,7 @@ func TestRealIronSupervisorLimitsAndHoldsAfterAnUnrelayedAnswer(t *testing.T) {
 	// within the moment the supervisor needs to read iron's record can still
 	// be carried out; that window is the bound's known edge.)
 	time.Sleep(500 * time.Millisecond)
-	req, _ = http.NewRequest("POST", "https://api.openai.com/v1/generate", nil)
+	req, _ = http.NewRequest("POST", "https://images.example/v1/generate", nil)
 	req.Header.Set("X-Api-Key", alice)
 	res, err = c.Do(req)
 	must(t, err)
@@ -887,9 +924,9 @@ func TestRealIronSupervisorLimitsAndHoldsAfterAnUnrelayedAnswer(t *testing.T) {
 	if got := n.take(); res.StatusCode != 503 || res.Header.Get("X-Open-Habitat-Refusal") != refusalUnrelayable || res.Header.Get("Retry-After") == "" || len(got) != 0 {
 		t.Fatalf("the repeat: status %d, upstream %d", res.StatusCode, len(got))
 	}
-	call("another person on the held host", "api.openai.com", bob, 503, refusalUnrelayable)
+	call("another person on the held host", "images.example", bob, 503, refusalUnrelayable)
 	odd.Store(false)
-	call("the service's other host", "api.anthropic.com", alice, 200, "")
+	call("the service's other host", "video.example", alice, 200, "")
 	if text := logs(); strings.Contains(text, draft.Secret) || strings.Contains(text, "ohs_") || !strings.Contains(text, `"msg":"request"`) {
 		t.Fatal("iron's log did not pass through the supervisor unchanged and free of credentials")
 	}

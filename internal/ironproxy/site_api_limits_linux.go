@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
@@ -151,6 +152,20 @@ func (s *Store) SetSiteAPILimit(ctx context.Context, service, person string, lim
 	if err != nil {
 		return ErrSiteAPIUnavailable
 	}
+	tokens, err := s.dir.readTokens()
+	if err != nil {
+		return err
+	}
+	removed := func() (out []string) {
+		for who := range tokens {
+			if l.removed(who, service) {
+				out = append(out, who)
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	before := removed()
 	switch {
 	case person == "" && limit == nil:
 		delete(l.Defaults, service)
@@ -170,9 +185,14 @@ func (s *Store) SetSiteAPILimit(ctx context.Context, service, person string, lim
 	if err = s.dir.writeSiteAPILimits(l); err != nil {
 		return err
 	}
-	// The limit already binds. A reload that fails leaves at worst a route
-	// the decision service refuses, or none where one is now allowed, and
-	// the next change asks iron again.
+	// The limit already binds. Iron is reloaded only when someone's route
+	// comes or goes, because a reload fails the calls then in flight on site
+	// API hosts after their upstream has answered. A reload that fails leaves
+	// at worst a route the decision service refuses, or none where one is now
+	// allowed, and the next change asks iron again.
+	if slices.Equal(before, removed()) && !s.stale {
+		return nil
+	}
 	if err = s.applyLocked(ctx); err != nil && !errors.Is(err, ErrReload) {
 		return err
 	}

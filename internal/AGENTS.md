@@ -220,7 +220,12 @@ The packages divide the work as follows.
   calls. The counts are private to iron's account; the gateway gets the
   projection with totals per day, person and key and never a request's URL,
   headers, placeholder or content. Bind the decision listener before iron's
-  ports are chosen.
+  ports are chosen. Render the site swaps before every other swap: iron
+  applies swaps in order to the same headers, and a later one must not be
+  able to put a placeholder there after the decision. Keep model, search
+  and Slack hosts closed to site API keys, so their calls never pass the
+  decision service, and do not reload iron for a change that alters no
+  route: a reload fails the response call of every site API call in flight.
   Slack's pasted read-only workspace keys are static keys too. They have a
   separate sentinel per subject, workspace and generation, no site fallback,
   and an explicit TLS method/path allowlist. The gateway probes Slack directly

@@ -81,6 +81,13 @@ func (a *Auth) siteAPILimitsHTTP(w http.ResponseWriter, r *http.Request) {
 				limit = &none
 			}
 		}
+		// The body may have arrived long after the checks above: whoever
+		// writes must still be an administrator now.
+		if !a.isAdministrator(s.identity.Subject) {
+			w.Header().Del("Content-Type")
+			safe(w, 403, "admin_required")
+			return
+		}
 		if err := a.keys.SetSiteAPILimit(r.Context(), body.Service, body.Person, limit); err != nil {
 			w.Header().Del("Content-Type")
 			siteAPIKeysError(w, err)

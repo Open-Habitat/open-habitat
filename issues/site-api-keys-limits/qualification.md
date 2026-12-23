@@ -21,7 +21,10 @@ be configured away, and it fails in a way the service has no part in.
 UTF-8 (one Latin-1 byte is enough), iron cannot marshal its own response call.
 The client gets `502 bad gateway` although the upstream carried the request
 out, and the same happens on every repeat. The same 502 follows when the
-service breaks the response call off or disappears while the upstream works.
+service breaks the response call off or disappears while the upstream works,
+and when iron reloads its configuration while the upstream works: a reload
+closes the old rules' connection to the service at once, also for calls
+already forwarded (found by the review, then observed).
 A response call that hangs leaves the client waiting until its own timeout.
 
 **Inferred.** An SDK that retries a 502 repeats a paid, possibly
@@ -35,6 +38,10 @@ host that a site API shares takes the same path, because the rule is the host.
   refused: a daily limit bounds repeats, a key without one does not.
 - A service that is gone refuses the repeat before forwarding (observed: 502
   with no upstream traffic), so an outage cannot multiply calls.
+- Iron is reloaded when a key, a person's token, a suspension or a limit of
+  0 changes, not for other limit changes, so reloads are occasional.
+- A site API key cannot be saved for a host that model, search or Slack keys
+  use, so those calls never pass the decision service and stay as they were.
 - The production service does nothing in the response call that can fail: it
   does not parse, wait or write. It runs in the supervisor that iron dies
   with, so "the service is gone while iron lives" is not a production state.
@@ -75,11 +82,13 @@ Each line names the pinned-binary test that keeps it
 | Two services sharing a host and header; a service with two hosts; a bearer service | a placeholder is charged to its own service and person; the upstream gets that service's key | `TestRealIronChargesOrRefusesEveryPlaceholder` |
 | 16 malformed, duplicate, embedded and misplaced placeholders (text before or after, wrong scheme, header twice, two placeholders, inside a Basic credential, another header, unknown placeholder, wrong host, another service's form) | all refused with 403 before forwarding, none charged, none reached the upstream | same |
 | Plain HTTP inside the tunnel | not substituted, not charged | same |
-| Model call on a host a site API shares; search call on its own host | the first passes the service uncharged and gets its model key; the second never reaches the service | `TestRealIronLeavesCallsWithoutPlaceholderAlone` |
+| A site API key for a model, search or Slack host | cannot be saved | `TestRealIronLeavesCallsWithoutPlaceholderAlone` |
+| Model call on a host that an earlier site API key shares; search call on its own host | the first passes the service uncharged and gets its model key; the second never reaches the service | same |
+| A person's own model key that is itself their site placeholder, on such a shared host | the site key is not swapped in: site swaps are rendered before all others, so no other swap can put a placeholder into a header after the service looked at it | same |
 | No site API at all | iron's configuration is byte for byte what it is without the feature | `TestRenderAsksTheDecisionServiceOnlyForSiteAPIHosts` |
 | Limit 0, suspension and a removed service while iron still runs its old rules | refused at once, before forwarding; unreadable limits refuse with 503 | `TestRealIronStaleRulesGiveNoFreeRoute` |
 | Request call hung, slow, broken off, service gone; request header not UTF-8 | hung: client times out; slow: answered late; the rest: 502. No upstream traffic in any of them | `TestRealIronDecisionServiceFailures` |
-| Response call slow, broken off, hung, service gone during the upstream's work; response header not UTF-8 | slow: answered. The rest: 502 or client timeout **after the upstream carried the call out** | same |
+| Response call slow, broken off, hung, service gone or iron reloaded during the upstream's work; response header not UTF-8 | slow: answered. The rest: 502 or client timeout **after the upstream carried the call out** | same |
 | Counts that cannot be written; a second writer | nobody is admitted; the second cannot open the counts | `TestUsageLedgerFailsClosed` |
 | Event stream; 24 MB download; 24 MB upload, HTTP/2 and HTTP/1.1 | the first event arrives while the upstream holds the second; bodies arrive unchanged | `TestRealIronStreamsPastTheDecisionService` |
 | Canaries in request header, query, answer header and answer body, and an echoing upstream; admitted, refused and failed calls | iron's log, its rendered configuration and the projection hold no key, placeholder or canary | `TestRealIronLogsAndStateCarryNoCredential` |
@@ -132,3 +141,5 @@ share a commit.
 4. Admit only after the count is on disk; refuse when it cannot be.
 5. Never parse, wait or write in the response call.
 6. Bind its listener before iron's ports are chosen.
+7. Render the site swaps before every other swap, and reload iron as seldom
+   as the routes allow.

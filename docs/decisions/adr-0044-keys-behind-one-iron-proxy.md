@@ -55,8 +55,12 @@ model is not ours, and the code built for it is removed.
    Failure is closed before the swap and tolerated after it. A decision
    service that is absent, slow or wrong before forwarding costs the call,
    never an uncounted use. The second call can only lose an answer: when iron
-   cannot make it (it cannot for an answer header that is not UTF-8) the
-   client gets 502 for a call the upstream carried out. The supervisor
+   cannot make it (it cannot for an answer header that is not UTF-8, or
+   after a reload closed the old rules' connection) the client gets 502 for
+   a call the upstream carried out. Model, search and Slack hosts are
+   therefore closed to administrator-defined keys, so that their calls never
+   pass the decision service, and iron is reloaded only when a route
+   changes. The supervisor
    therefore reads iron's own record of such a failure and refuses site key
    calls to that host for a while, so that a client's repeat is not carried
    out as well. An option in iron to ask on requests only would remove the
