@@ -39,6 +39,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Participants in a shared conversation can attach images to messages and see live updates without reloading. Removed participants’ queued messages are cleared, and stale invitations no longer work.
 - Opening the editor without a file opens the path picker.
 - The Workers panel clears stale attention and Handle actions after a worker lands and cleans up, even if the rest of the refresh is incomplete.
+- Claude’s web searches in multiplayer include clickable sources in the answer and when you reopen the conversation.
 
 <!-- oss-changelog:unreleased-end -->
 

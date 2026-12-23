@@ -6,6 +6,9 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+// Load the real Markdown renderer before the tests start, not during a
+// link assertion's wait for the lazy view to finish rendering.
+import "../components/MarkdownRenderer";
 import {
   Entry,
   prepareSavedTimeline,
@@ -185,6 +188,33 @@ it.each([
     expect(copy).toHaveBeenLastCalledWith(text);
   },
 );
+
+it("keeps citations in the final reply and its copy action, outside an unfinished fence", async () => {
+  const copy = vi.fn();
+  vi.stubGlobal("navigator", { clipboard: { writeText: copy } });
+  const answer = "Synthetic answer\n\n```text\nunfinished example";
+  const text = `[1](<https://source.example/a(b)?x=1&amp;copy;>)\n\n${answer}`;
+  const items = timelineItems([
+    entry,
+    {
+      entry_key: "synthetic-answer",
+      kind: "assistant",
+      stop_reason: "stop",
+      content: { media_type: "text/plain", text, complete: true },
+      blocks: [{ type: "text", text }],
+    },
+  ]);
+  render(items.map((item) => <div key={item.id}>{item.content}</div>));
+  const reply = screen.getByTestId("stage-reply");
+  expect(reply.getAttribute("data-reply-role")).toBe("final");
+  expect(reply.textContent).toContain("Synthetic answer");
+  const link = await within(reply).findByRole("link");
+  expect(link.getAttribute("href")).toBe(
+    "https://source.example/a(b)?x=1&copy;",
+  );
+  fireEvent.click(within(reply).getByTestId("message-copy"));
+  expect(copy).toHaveBeenLastCalledWith(text);
+});
 
 it("does not claim a projected assistant message completed the Pi turn", () => {
   const assistant: HistoryEntry = {

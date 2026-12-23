@@ -119,6 +119,8 @@ func testMultiplayerPiAnthropicSearch(t *testing.T, model string) {
 	home, boot := t.TempDir(), t.TempDir()
 	socket := filepath.Join(boot, "mp.sock")
 	var scopeRefused atomic.Bool
+	const sourceURL = "https://source.example/a(b)?x=1&copy;"
+	const unsafeURL = "javascript:alert(1)"
 	ln, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
@@ -165,6 +167,9 @@ func testMultiplayerPiAnthropicSearch(t *testing.T, model string) {
 			`{"type":"content_block_stop","index":0}`,
 			`{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}`,
 			`{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"synthetic search answer"}}`,
+			fmt.Sprintf(`{"type":"content_block_delta","index":1,"delta":{"type":"citations_delta","citation":{"type":"web_search_result_location","url":%q,"title":"UNTRUSTED_TITLE","encrypted_index":"PRIVATE_CITATION_METADATA","cited_text":"UNTRUSTED_QUOTE"}}}`, sourceURL),
+			fmt.Sprintf(`{"type":"content_block_delta","index":1,"delta":{"type":"citations_delta","citation":{"type":"web_search_result_location","url":%q}}}`, sourceURL),
+			fmt.Sprintf(`{"type":"content_block_delta","index":1,"delta":{"type":"citations_delta","citation":{"type":"web_search_result_location","url":%q}}}`, unsafeURL),
 			`{"type":"content_block_stop","index":1}`,
 			`{"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":4}}`,
 			`{"type":"message_stop"}`,
@@ -200,19 +205,59 @@ func testMultiplayerPiAnthropicSearch(t *testing.T, model string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	argv := append(append(append([]string{cli}, ext...), args...), "--no-session", "--thinking", "low", "--print", "synthetic prompt")
-	printTurn := func() ([]byte, error) {
+	base := append(append(append([]string{cli}, ext...), args...), "--thinking", "low")
+	printTurn := func(mode ...string) ([]byte, error) {
+		argv := append(append(slices.Clone(base), mode...), "--print", "synthetic prompt")
 		cmd := exec.CommandContext(ctx, nativeNodePath(t), argv...)
 		cmd.Dir = home
 		cmd.Env = []string{"HOME=" + home, "PI_CODING_AGENT_DIR=" + boot, "PI_OFFLINE=1", "OH_MULTIPLAYER_MODEL=" + model, "OH_MULTIPLAYER_PROVIDER=anthropic", "PATH=/usr/bin:/bin"}
 		return cmd.CombinedOutput()
 	}
-	out, err := printTurn()
-	if err != nil || !strings.Contains(string(out), "synthetic search answer") {
+	sessionPath := filepath.Join(args[slices.Index(args, "--session-dir")+1], "search.jsonl")
+	out, err := printTurn("--mode", "json", "--session", sessionPath)
+	if err != nil {
 		t.Fatalf("Pi did not consume the Anthropic SSE stream: %v %s", err, out)
 	}
+	var live []historyBlock
+	for _, line := range strings.Split(string(out), "\n") {
+		var frame struct {
+			Type    string
+			Message struct {
+				Role    string
+				Content []historyBlock
+			}
+		}
+		if json.Unmarshal([]byte(line), &frame) == nil && frame.Type == "message_end" && frame.Message.Role == "assistant" {
+			live = frame.Message.Content
+		}
+	}
+	checkCitations := func(where string, blocks []historyBlock) {
+		t.Helper()
+		var textBlocks []string
+		for _, block := range blocks {
+			if block.Type == "text" {
+				textBlocks = append(textBlocks, block.Text)
+			}
+		}
+		const answer = "[1](<https://source.example/a(b)?x=1&amp;copy;>)\n\nsynthetic search answer"
+		if !slices.Equal(textBlocks, []string{answer}) {
+			t.Errorf("%s: expected one reply with the escaped source link and the answer, got %q", where, textBlocks)
+		}
+	}
+	checkCitations("live", live)
+	reopened := readNativeRetaining(sessionPath, os.Geteuid(), func(_ string, project func() historyEntry) (historyEntry, bool) { return project(), true })
+	if reopened.state != "readable" {
+		t.Fatalf("could not reopen native history: %s", reopened.state)
+	}
+	var stored []historyBlock
+	for _, entry := range reopened.entries {
+		if entry.Kind == "assistant" {
+			stored = entry.Blocks
+		}
+	}
+	checkCitations("reopened", stored)
 	scopeRefused.Store(true)
-	out, err = printTurn()
+	out, err = printTurn("--no-session")
 	if !strings.Contains(string(out), "server_model_key_refused: The server's model key was refused. Ask your administrator.") {
 		t.Fatalf("Pi discarded the refusal from the holder: %v %s", err, out)
 	}
