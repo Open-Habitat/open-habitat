@@ -69,8 +69,7 @@ func (c *ConversationController) workspaceUsable(id string) bool {
 // the stored schedule (replayed) when it is the same and is refused when
 // it is not.
 func (c *ConversationController) createSchedule(ctx context.Context, q agentConversationQuery, in scheduleInput) (map[string]any, int, string) {
-	ok, reason, limit := c.scheduleGate()
-	if !ok {
+	if ok, reason, _ := c.scheduleGate(); !ok {
 		return nil, 409, reason
 	}
 	if in.State != nil || in.Name == nil || in.Prompt == nil || in.Every == nil || in.Time == nil || in.Zone == nil || in.IdempotencyKey != "" && !sessionIDPattern.MatchString(in.IdempotencyKey) {
@@ -122,6 +121,12 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 			status, code = modelStatus, modelCode
 			return false, nil
 		}
+		// Model validation could have outlived an administrator's change.
+		ok, reason, limit := c.scheduleGate()
+		if !ok {
+			status, code = 409, reason
+			return false, nil
+		}
 		if activeSchedules(*value) >= limit || len(value.Schedules) >= maxStoredSchedules {
 			status, code = 409, "schedule_limit_reached"
 			return false, nil
@@ -156,7 +161,6 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 	if in.IdempotencyKey != "" {
 		return nil, 400, "invalid_arguments"
 	}
-	_, _, limit := c.scheduleGate()
 	now := c.wakeNow()
 	if in.WorkspaceID != nil && !c.workspaceUsable(*in.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
@@ -230,6 +234,7 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 				switch *in.State {
 				case "active":
 					if s.State != "active" {
+						_, _, limit := c.scheduleGate()
 						if activeSchedules(*value) >= limit {
 							status, code = 409, "schedule_limit_reached"
 							return false, nil
@@ -335,7 +340,6 @@ func (c *ConversationController) personSchedule(ctx context.Context, id, action 
 			return reply, status, code
 		}
 	}
-	_, _, limit := c.scheduleGate()
 	now := c.wakeNow()
 	var out schedule
 	status, code := 0, ""
@@ -363,6 +367,7 @@ func (c *ConversationController) personSchedule(ctx context.Context, id, action 
 					out = *s
 					return false, nil
 				}
+				_, _, limit := c.scheduleGate()
 				if activeSchedules(*value) >= limit {
 					status, code = 409, "schedule_limit_reached"
 					return false, nil
