@@ -28,6 +28,8 @@ it carries. To upgrade, deliver the successor release and change only
 - **Experiment: Worktree cleanup advice.** Set a rule to flag worktrees for review; the rule does not remove anything.
 - **Experiment: Private Pi trial.** On a server where the installer has provisioned it, the owner can start a private Pi conversation in the selected workspace, reopen it in another tab, and check a lost action response without sending it again. The trial is off by default. Regular Pi conversations are unchanged.
 
+- **Site rules for AI services.** An administrator can limit which subscriptions and API keys Habitat uses (`ai.providers`) and turn off personal API keys (`ai.own_keys`), in `site.json` or on the Rules settings page. A turn in progress finishes; the next one on a paused service is refused and names an allowed model. Scheduled runs are skipped, not moved to another model. Sign-ins and keys are kept and work again when the rule is lifted. A site without these rules works as before.
+
 ### Changed
 
 - A site API key can no longer be saved for a host that model, search or Slack keys already use.

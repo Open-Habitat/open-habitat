@@ -1099,6 +1099,27 @@ consumers and their current limits. If you already set `scheduled_runs`,
 that setting **or** move it into `rules`, not both. Further rule IDs are
 rejected until there is an enforcement path.
 
+`ai.providers` takes `"all"` or a list of route IDs, such as
+`["openai-codex","openai"]`; an empty list allows none. A subscription and an
+API key of the same service are separate routes: `claude-bridge` is the Claude
+subscription, `anthropic` an Anthropic API key. An unknown ID is refused with
+the plan. `ai.own_keys` set to `false` pauses people's own API keys; the site's
+key, subscriptions and plans that connect with a key keep working.
+
+Both rules pause and never delete. They apply to work Habitat starts:
+conversations, scheduled runs, Taskfleet workers and background recaps. They
+do not stop a person from running a native client from a shell; for a firm
+limit, control outbound traffic as well. If a list in `site.json` excludes the
+stored site AI key or the suggested onboarding service, the list wins: the key
+is not given out, the suggestion is dropped, and **Settings › AI key** and
+**Onboarding** say what to repair. The browser refuses a change that would
+cause the same conflict.
+
+Without the key proxy, a site key copy given before this release is not marked
+as the site's. Turning personal keys off in the browser marks the recorded
+copies. If you declare the rule in `site.json` instead, give the site key again
+to people whose copy shows as paused.
+
 Read the current values and sources with `open-habitat admin rules list
 --json` as root. An administrator can turn on **Rules settings page** under
 **Settings › Experimental features**, then set or reset an unlocked rule
