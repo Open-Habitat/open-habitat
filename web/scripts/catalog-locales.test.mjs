@@ -161,7 +161,10 @@ it("reads every catalog of the real tree", () => {
 
 it("reads the languages the build checks from src/i18n/languages.ts", () => {
   // Bundled languages and en-XA are not loaded from text/locales.
-  expect(catalogLanguages(resolve("src/i18n/languages.ts"))).toEqual(["zh-CN", "zh-TW"]);
+  expect(catalogLanguages(resolve("src/i18n/languages.ts"))).toEqual([
+    "zh-CN",
+    "zh-TW",
+  ]);
   const file = join(mkdtempSync(join(tmpdir(), "languages-")), "languages.ts");
   writeFileSync(
     file,
