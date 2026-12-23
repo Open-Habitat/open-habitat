@@ -321,6 +321,17 @@ func (a *Auth) servableLocked(v viewAddress) bool {
 	return v.withinLinkRule(a.now(), days, clamp)
 }
 
+// pausedLocked: v is published and its owner's to share, and only the site's
+// rule on public links keeps it closed now. The holder of the address is told
+// so; it opens again, until its original end, when the rule allows. Call
+// under mu.
+func (a *Auth) pausedLocked(v viewAddress) bool {
+	if !v.public(a.now()) || !a.viewAddressStoreUsable() || a.deniedLocked(v.Owner.Subject) {
+		return false
+	}
+	return !a.servableLocked(v)
+}
+
 // publicViewAccess serves only the anonymous reads exempt from oauth.access.
 // Dispatch directly, never to the app mux or owner view handler: publication
 // can end between checks, and that must not become private-session access.
@@ -345,9 +356,9 @@ func (a *Auth) publicViewAccess(w http.ResponseWriter, r *http.Request) bool {
 		id, linked = a.viewTokens[viewTokenKey(token)]
 	}
 	v, ok := a.viewAddresses[id]
-	public := linked && ok && subtle.ConstantTimeCompare([]byte(token), []byte(v.Token)) == 1 && a.servableLocked(v)
+	known := linked && ok && subtle.ConstantTimeCompare([]byte(token), []byte(v.Token)) == 1 && (a.servableLocked(v) || a.pausedLocked(v))
 	a.mu.Unlock()
-	if !public {
+	if !known {
 		return false
 	}
 	a.viewLinkServe(w, r, id)
@@ -358,7 +369,8 @@ func (a *Auth) publicViewAccess(w http.ResponseWriter, r *http.Request) bool {
 // public one redirects to its content address (the public link host's when
 // configured, so links copied before it keep working), the owner's own open included,
 // so every public read goes through the content host's checks and budgets.
-// Anything else (private, expired, paused, deleted, unknown or malformed)
+// One that the site's rule pauses says so to everyone but its owner.
+// Anything else (private, expired, deleted, unknown or malformed)
 // reports false and the caller serves the app's own page, the same bytes
 // for everyone: that page asks the gateway, as the signed-in person, whether
 // the address is theirs, and frames the view only for its owner. Never
@@ -385,7 +397,15 @@ func (a *Auth) viewEntry(w http.ResponseWriter, r *http.Request) bool {
 	a.mu.Lock()
 	v, ok := a.viewEntryLocked(entry)
 	public := ok && a.servableLocked(v)
+	paused := ok && !public && a.pausedLocked(v)
 	a.mu.Unlock()
+	if paused {
+		if s, in := a.authenticated(r); in && sameOwner(v, s.identity) {
+			return false
+		}
+		viewFailure(w, r, http.StatusForbidden, viewLinkPaused)
+		return true
+	}
 	if !public {
 		return false
 	}
@@ -754,11 +774,18 @@ func (a *Auth) viewAddressReply(v viewAddress) viewAddressReply {
 func (a *Auth) viewAddressReplyUnder(v viewAddress, days int, clamp bool) viewAddressReply {
 	reply := viewAddressReply{AddressID: v.ID, ViewID: v.ViewID, OfferID: v.OfferID, Title: v.Title, URL: a.viewEntryURL(v), ContentURL: a.viewContentURL(v), ShareURL: a.viewShareURL(v), State: "private", CreatedAt: v.Created.UTC().Format(time.RFC3339)}
 	if !v.PublicUntil.IsZero() {
-		reply.State, reply.PublicUntil = "expired", v.linkDeadline(days, clamp).UTC().Format(time.RFC3339)
 		now := a.now()
-		if (!clamp && v.public(now)) || (clamp && v.withinLinkRule(now, days, true)) {
-			reply.State = "public"
+		until := v.PublicUntil
+		switch {
+		case !v.public(now):
+			reply.State = "expired"
+		case v.withinLinkRule(now, days, clamp):
+			reply.State, until = "public", v.linkDeadline(days, clamp)
+		default:
+			// The end the owner chose, which holds again without the rule.
+			reply.State = "paused"
 		}
+		reply.PublicUntil = until.UTC().Format(time.RFC3339)
 	}
 	return reply
 }
@@ -1333,8 +1360,8 @@ func (a *Auth) viewLinkHostServe(w http.ResponseWriter, r *http.Request) {
 // export's files under the content secret while it is public. Publication,
 // expiry, the site's switch and the owner's denial are checked on every
 // request, so a cached redirect or a bookmarked content URL bypasses
-// nothing. Unknown, private, expired, deleted and disabled addresses answer
-// alike.
+// nothing. Unknown, private, expired and deleted addresses answer alike; one
+// that only the site's rule keeps closed says that it is paused.
 func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) {
 	w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
 	if r.URL.Path == "/robots.txt" {
@@ -1350,8 +1377,15 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 	}
 	a.mu.Lock()
 	l, ok := a.viewAddresses[id]
-	valid := ok && subtle.ConstantTimeCompare([]byte(token), []byte(l.Token)) == 1 && a.servableLocked(l)
+	ok = ok && subtle.ConstantTimeCompare([]byte(token), []byte(l.Token)) == 1
+	valid := ok && a.servableLocked(l)
+	paused := ok && !valid && a.pausedLocked(l)
 	a.mu.Unlock()
+	if paused {
+		w.Header().Set("Cache-Control", "no-store")
+		viewFailure(w, r, http.StatusForbidden, viewLinkPaused)
+		return
+	}
 	if !valid {
 		gone()
 		return

@@ -463,6 +463,7 @@ var (
 	viewSessionEnded   = viewText{"Näkymän istunto on päättynyt. Avaa näkymä uudelleen Habitatista.", "The view's session has ended. Open the view again from Habitat."}
 	viewShareGone      = viewText{"Jaettu näkymä ei ole enää saatavilla.", "The shared view is no longer available."}
 	viewLinkInvalid    = viewText{"Linkki ei ole voimassa.", "The link is not valid."}
+	viewLinkPaused     = viewText{"Tämän palvelimen ylläpito on asettanut julkiset linkit tauolle. Linkkiä ei ole poistettu; kysy sen lähettäjältä.", "This server's administrator has paused public links. The link has not been removed; ask the person who sent it."}
 	viewFileMissing    = viewText{"Tiedostoa ei löydy tästä näkymästä.", "The file is not in this view."}
 	viewReadOnly       = viewText{"Näkymää voi vain lukea.", "The view can only be read."}
 	viewLinkBusy       = viewText{"Linkkiä luetaan juuri nyt liian monesta paikasta. Yritä hetken päästä uudelleen.", "The link is being read from too many places right now. Try again in a moment."}

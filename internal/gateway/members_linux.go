@@ -18,6 +18,7 @@ import (
 	"unicode"
 
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
@@ -202,6 +203,10 @@ type daemonMembers struct {
 // person sees the directory only while inviting into a conversation of
 // their own.
 func (a *Auth) invitePeople(w http.ResponseWriter, r *http.Request, s session, id string) {
+	if a.sharedMode() == siterules.SharedOff {
+		safe(w, 409, siterules.CapabilityOff)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	status, body, err := a.daemonSend(ctx, s.identity, http.MethodGet, "/api/v1/conversations/"+id+"/members", nil)
@@ -247,6 +252,11 @@ func (a *Auth) changeMember(w http.ResponseWriter, r *http.Request, s session, i
 	dec.DisallowUnknownFields()
 	if err != nil || int64(len(raw)) != r.ContentLength || !jsoncheck.NoDuplicates(raw) || dec.Decode(&in) != nil || dec.More() || !validQualifiedSubject(in.Subject) {
 		safe(w, 400, "invalid_request")
+		return
+	}
+	// Removing people and taking rights back stay possible under every rule.
+	if mode := a.sharedMode(); mode == siterules.SharedOff && in.Action == "invite" || mode != siterules.SharedFull && in.Action == "full_rights" {
+		safe(w, 409, siterules.CapabilityOff)
 		return
 	}
 	out := map[string]string{"action": in.Action, "subject": in.Subject}

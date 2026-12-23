@@ -87,6 +87,8 @@ func Allowed(id ID) Bounds {
 		return Bounds{Routes: aiRouteChoices()}
 	case AIOwnKeys, MailAccounts:
 		return Bounds{Choices: []json.RawMessage{json.RawMessage(`true`), json.RawMessage(`false`)}}
+	case SharedConversations:
+		return Bounds{Choices: []json.RawMessage{json.RawMessage(`"full"`), json.RawMessage(`"talk"`), json.RawMessage(`"off"`)}}
 	case EditorExtensions:
 		return Bounds{Choices: []json.RawMessage{json.RawMessage(`"gallery"`), json.RawMessage(`"builtin"`)}}
 	case FileOfferMaxBytes:
@@ -145,6 +147,8 @@ func (s AdminState) Preview(e Edit) (json.RawMessage, bool, error) {
 		return v, narrowerAIProviders(f.Value, v), nil
 	case AIOwnKeys, MailAccounts:
 		return v, string(f.Value) == "true" && string(v) == "false", nil
+	case SharedConversations:
+		return v, narrowerShared(f.Value, v), nil
 	case EditorExtensions:
 		return v, string(f.Value) == `"gallery"` && string(v) == `"builtin"`, nil
 	}

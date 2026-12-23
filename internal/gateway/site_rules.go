@@ -33,6 +33,8 @@ func (a *Auth) ruleAvailable(id siterules.ID) bool {
 		return a.cfg.EditorOrigin != ""
 	case siterules.PublicLinks:
 		return a.cfg.ViewOrigin != ""
+	case siterules.SharedConversations:
+		return a.multiplayer
 	default:
 		return true
 	}

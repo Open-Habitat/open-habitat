@@ -982,7 +982,7 @@ esac
 			cfg.OIDC = &gateway.OIDCConfig{Issuer: oidcFixture.Issuer, ClientID: testoidc.ClientID, ClientSecret: testoidc.ClientSecret, OrganisationRestricted: true, MigrationEmails: map[string]string{"42": "alice@example.invalid"}}
 			oidcHTTP = oidcFixture.Client()
 		}
-		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{IdentityFile: filepath.Join(tmp, "sign-in-identities.json"), OIDCHTTPClient: oidcHTTP, MessagingFixture: messaging, MicrosoftFixture: microsoftProtected.call, MicrosoftAppsFile: microsoftProtected.apps, Version: version, ReleaseTransport: noFixtureReleases{}, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, AuditDir: tmp, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
+		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{Multiplayer: true, IdentityFile: filepath.Join(tmp, "sign-in-identities.json"), OIDCHTTPClient: oidcHTTP, MessagingFixture: messaging, MicrosoftFixture: microsoftProtected.call, MicrosoftAppsFile: microsoftProtected.apps, Version: version, ReleaseTransport: noFixtureReleases{}, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, AuditDir: tmp, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", paths[p])
 		}, SnapshotPeerUID: func(c *net.UnixConn) int { return peers[c.RemoteAddr().String()] }})
 		if err != nil {
@@ -2322,8 +2322,13 @@ func (b *fixtureBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) {
 	defer b.mu.Unlock()
 	var s siterules.Snapshot
 	for _, row := range b.ruleStateLocked().Rows {
-		if row.ID == siterules.AIProviders || row.ID == siterules.AIOwnKeys || row.ID == siterules.MailAccounts {
+		if row.ID == siterules.AIProviders || row.ID == siterules.AIOwnKeys || row.ID == siterules.MailAccounts || row.ID == siterules.SharedConversations {
 			s.Entries = append(s.Entries, row.Fact)
+		}
+		// A chosen limit on public links is enforced; until then the host's own
+		// configuration is the site's.
+		if row.ID == siterules.PublicLinks && row.Source == siterules.FromBrowser {
+			s.Entries, s.Revision = append(s.Entries, row.Fact), 1
 		}
 	}
 	return s, nil

@@ -1189,6 +1189,24 @@ export function grantHolds(recordPath, conversationId, subject, generation, read
     return x?.role === 'full_rights' && x.state === 'joined' && x.generation === generation;
   } catch { return false; }
 }
+// Whether the site lets a participant's messages have tools (ADR 0050,
+// shared_conversations): the root-published snapshot at the moment of a call,
+// as the daemon reads it. Unreadable rules give none; a site where none were
+// ever published, and a snapshot from before the rule, give what they did.
+export function siteAllowsFullRights(dir = '/opt/open-habitat', read = p => readFileSync(p, 'utf8')) {
+  let raw;
+  try { raw = read(`${dir}/site-rules.json`); }
+  catch (error) {
+    if (error?.code !== 'ENOENT') return false;
+    try { read(`${dir}/site-rules-required`); return false; } catch (e) { return e?.code === 'ENOENT'; }
+  }
+  try {
+    const entries = JSON.parse(raw).entries;
+    if (!Array.isArray(entries)) return false;
+    const rule = entries.find(e => e?.id === 'shared_conversations');
+    return !rule || rule.value === 'full';
+  } catch { return false; }
+}
 // The approval question: the call's ID, tool and complete arguments, which
 // the daemon keeps as the owner's approval detail (pi_approval_linux.go).
 export function approvalQuestion(event, request) {
@@ -1589,7 +1607,7 @@ export default function (pi) {
     if (turn.by !== 'participant' || turn.mode !== 'tools') return false;
     const told = grants.get(turn.subject);
     if (told && told.generation > turn.generation && told.role !== 'full_rights') return true;
-    return !grantHolds(membersRecord, conversationKey(), turn.subject, turn.generation);
+    return !siteAllowsFullRights() || !grantHolds(membersRecord, conversationKey(), turn.subject, turn.generation);
   }
   async function approveCall(event, ctx) {
     const prior = approvalChain;
@@ -2136,7 +2154,7 @@ export default function (pi) {
     if (m?.customType === participantMessageType) {
       const d = m.details;
       // Tools only for full rights that the record still gives now.
-      if (d?.role === 'full_rights' && grantHolds(membersRecord, conversationKey(), d.subject, d.generation)) setTurn({ mode: 'tools', by: 'participant', subject: d.subject, generation: d.generation, request: d.message_id });
+      if (d?.role === 'full_rights' && siteAllowsFullRights() && grantHolds(membersRecord, conversationKey(), d.subject, d.generation)) setTurn({ mode: 'tools', by: 'participant', subject: d.subject, generation: d.generation, request: d.message_id });
       else setTurn({ mode: 'text_only', by: 'participant', subject: d?.subject, generation: d?.generation, request: d?.message_id });
       return;
     }

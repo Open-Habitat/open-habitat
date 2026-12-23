@@ -37,13 +37,14 @@ func ValidSiteText(text string) bool {
 type ID string
 
 const (
-	ScheduledRuns     ID = "scheduled_runs"
-	EditorExtensions  ID = "editor.extensions"
-	PublicLinks       ID = "public_links"
-	FileOfferMaxBytes ID = "file_offers.max_bytes"
-	AIProviders       ID = "ai.providers"
-	AIOwnKeys         ID = "ai.own_keys"
-	MailAccounts      ID = "mail_accounts"
+	ScheduledRuns       ID = "scheduled_runs"
+	EditorExtensions    ID = "editor.extensions"
+	PublicLinks         ID = "public_links"
+	FileOfferMaxBytes   ID = "file_offers.max_bytes"
+	AIProviders         ID = "ai.providers"
+	AIOwnKeys           ID = "ai.own_keys"
+	MailAccounts        ID = "mail_accounts"
+	SharedConversations ID = "shared_conversations"
 )
 
 const (
@@ -71,7 +72,7 @@ var fileOfferChoices = []int64{DefaultFileOfferBytes, 1 << 30, 2 << 30, MaxFileO
 // A release that adds rules raises generation, and every rule keeps the
 // generation it arrived in: a snapshot published by an earlier release lists
 // exactly the rules up to its own generation (parseSnapshot).
-const generation = 4
+const generation = 5
 
 var catalog = []spec{
 	{AIOwnKeys, 3, `true`, parseValue(func(bool) bool { return true })},
@@ -83,6 +84,7 @@ var catalog = []spec{
 	{MailAccounts, 4, `true`, parseValue(func(bool) bool { return true })},
 	{PublicLinks, 1, `0`, parseValue(func(v int) bool { return v >= 0 && v <= MaxPublicLinkDays })},
 	{ScheduledRuns, 1, `20`, parseValue(func(v int) bool { return v >= 0 && v <= MaxScheduleLimit })},
+	{SharedConversations, 5, `"full"`, parseValue(func(v SharedMode) bool { return slices.Contains(sharedModes, v) })},
 }
 
 var (

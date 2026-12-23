@@ -324,7 +324,7 @@ func TestViewAddressMissingExportAndSitePolicy(t *testing.T) {
 	// returns while it is still unexpired.
 	l := d.publish(d.ensure(viewTestA).AddressID, 7)
 	d.a.cfg.ViewLinkMaxDays = 0
-	if res := d.open(l.ContentURL, "site/app.js"); res.StatusCode != 404 {
+	if res := d.open(l.ContentURL, "site/app.js"); res.StatusCode != 403 {
 		t.Fatalf("address with sharing off: %d", res.StatusCode)
 	}
 	res = d.do("GET", "host.test", viewAddressesPath, "", appCookie)
@@ -917,7 +917,9 @@ func TestViewEntryAddressOpensPrivatelyOrPublicly(t *testing.T) {
 		}
 	}
 	d.a.cfg.ViewLinkMaxDays = 0
-	private("sharing paused")
+	if res, body := d.entryOpen(entry, nil); res.StatusCode != 403 || res.Header.Get("Location") != "" || strings.TrimSpace(body) != viewLinkPaused.en {
+		t.Fatalf("sharing paused: %d %q", res.StatusCode, body)
+	}
 	d.a.cfg.ViewLinkMaxDays = 90
 	d.a.mu.Lock()
 	d.a.settings.Denied = []string{"42"}

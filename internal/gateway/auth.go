@@ -251,6 +251,7 @@ type AuthOptions struct {
 	Commit             string            // 40-hex source commit of the running binary; empty when unknown
 	ReleaseTransport   http.RoundTripper // synthetic release source; nil uses public GitHub
 	Broker             Broker
+	Multiplayer        bool                               // the operator configured the key of shared conversations
 	AdmissionRechecker AdmissionRechecker                 // optional external admission source refresh
 	AdminFile          string                             // gateway-private name and browser roles; empty only in synthetic tests
 	SiteKeyFile        string                             // gateway-private site AI key (site_key.go); empty: the site holds none
@@ -428,6 +429,7 @@ type Auth struct {
 	clientDiagnosticLog admission
 	snapshotDial        func(context.Context, string) (net.Conn, error)
 	snapshotPeerUID     func(*net.UnixConn) int
+	multiplayer         bool // configured; the shared_conversations rule applies
 	access              *accessVerifier
 }
 type admission struct {
@@ -520,7 +522,7 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err != nil {
 		return nil, errors.New("oauth.sign_in_client_ip: " + err.Error())
 	}
-	a := &Auth{serverReleases: serverrelease.NewCache(opts.ReleaseTransport), messagingFixture: opts.MessagingFixture, microsoft: microsoftSignIns{call: opts.MicrosoftFixture, appsFile: opts.MicrosoftAppsFile}, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
+	a := &Auth{serverReleases: serverrelease.NewCache(opts.ReleaseTransport), messagingFixture: opts.MessagingFixture, microsoft: microsoftSignIns{call: opts.MicrosoftFixture, appsFile: opts.MicrosoftAppsFile}, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, multiplayer: opts.Multiplayer, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
 	a.absoluteTTL = sessionAbsolute
 	if cfg.SessionAbsoluteDays != nil {
 		a.absoluteTTL = time.Duration(*cfg.SessionAbsoluteDays) * sessionDay

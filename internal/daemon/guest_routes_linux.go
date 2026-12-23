@@ -271,7 +271,7 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 	members := []map[string]any{}
 	for _, x := range conv.Members {
 		if x.State == stateJoined {
-			members = append(members, map[string]any{"subject": x.Subject, "display_name": x.DisplayName, "role": x.Role})
+			members = append(members, map[string]any{"subject": x.Subject, "display_name": x.DisplayName, "role": c.effectiveRole(x.Role)})
 		}
 	}
 	historyJSON(w, map[string]any{

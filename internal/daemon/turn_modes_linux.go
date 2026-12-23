@@ -85,22 +85,27 @@ func validGuestImage(img *guestmessage.Image) bool {
 // release operations. Queued bytes are scoped to this conversation's state;
 // no attachment-store reference is created. Caller holds c.mu.
 func guestQueueView(s *conversation) []map[string]any {
+	if s == nil {
+		return []map[string]any{}
+	}
+	return guestRows(s.guestHeld)
+}
+
+func guestRows(items []guestHeld) []map[string]any {
 	held := []map[string]any{}
-	if s != nil {
-		for _, h := range s.guestHeld {
-			if h.kind != "participant" {
-				continue
-			}
-			state := "held"
-			if h.delivering {
-				state = "delivering"
-			}
-			row := map[string]any{"message_id": h.id, "subject": h.subject, "display_name": h.displayName, "text": h.text, "at": h.at, "state": state}
-			if h.image != nil {
-				row["image"] = h.image
-			}
-			held = append(held, row)
+	for _, h := range items {
+		if h.kind != "participant" {
+			continue
 		}
+		state := "held"
+		if h.delivering {
+			state = "delivering"
+		}
+		row := map[string]any{"message_id": h.id, "subject": h.subject, "display_name": h.displayName, "text": h.text, "at": h.at, "state": state}
+		if h.image != nil {
+			row["image"] = h.image
+		}
+		held = append(held, row)
 	}
 	return held
 }
@@ -164,6 +169,9 @@ func (c *ConversationController) cancelParticipantMessage(id string, p guestPart
 // Removal ends queued visibility and releases the pixels immediately. A
 // bridge operation already in flight still owns its outcome. Caller holds c.mu.
 func (c *ConversationController) dropGuestQueueLocked(id, subject string) {
+	if parked := c.guestParked[id]; len(parked) > 0 {
+		c.guestParked[id] = slices.DeleteFunc(parked, func(h guestHeld) bool { return h.subject == subject })
+	}
 	s := c.sessions[id]
 	if s == nil {
 		return
@@ -377,6 +385,12 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 	c.mu.Lock()
 	if c.closed || c.sessions[s.id] != s || s.dead || !liveChild(s) || notRunning(s) || s.state == "stopping" || s.waking || s.compacting || s.reloading || s.rewinding || s.aborting || s.runActive || s.questionID != "" || (s.state != "idle" && s.state != "rejected") || !participantFirst(s) {
 		c.mu.Unlock()
+		return
+	}
+	if s.guestHeld[0].kind == "participant" && c.guestsPaused() {
+		c.parkGuestsLocked(s)
+		c.mu.Unlock()
+		go c.deliverHeld(s)
 		return
 	}
 	head := s.guestHeld[0]

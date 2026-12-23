@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/subject"
 	"io"
 	"io/fs"
@@ -510,14 +511,18 @@ func (c *ConversationController) publishMembers(key string, conv *membershipSett
 	c.journal.appendEvent("members.changed", key, map[string]any{"members": members})
 }
 
-func membersReply(id string, generation uint64, conv *membershipSettings) map[string]any {
+func (c *ConversationController) membersReply(id string, generation uint64, conv *membershipSettings) map[string]any {
 	members := []map[string]any{}
 	if conv != nil {
 		for _, x := range conv.Members {
 			members = append(members, memberView(x))
 		}
 	}
-	return map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "generation": generation, "members": members}
+	reply := map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "generation": generation, "members": members}
+	if mode := c.sharedMode(); mode != siterules.SharedFull {
+		reply["site_rule"] = mode
+	}
+	return reply
 }
 
 // members serves GET and POST /api/v1/conversations/<id>/members on the
@@ -555,7 +560,7 @@ func (c *ConversationController) members(w http.ResponseWriter, r *http.Request,
 			snapshotError(w, 503, "native_source_unavailable")
 			return
 		}
-		historyJSON(w, membersReply(id, record.Generation, record.Conversations["pi:"+id]))
+		historyJSON(w, c.membersReply(id, record.Generation, record.Conversations["pi:"+id]))
 		return
 	}
 	var in memberControl
@@ -642,7 +647,7 @@ func (c *ConversationController) sharedState(w http.ResponseWriter, r *http.Requ
 		}
 	}
 	c.mu.Lock()
-	held := guestQueueView(c.sessions[id])
+	held := append(guestQueueView(c.sessions[id]), guestRows(c.guestParked[id])...)
 	c.mu.Unlock()
 	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "turn": facts.Turn, "waiting_requests": facts.Waiting, "release": facts.Release, "present": c.presentIn(id), "held": held})
 }
@@ -697,6 +702,9 @@ func (c *ConversationController) changeMember(id string, in memberControl) (map[
 	}
 	if archived && !removal {
 		return nil, nil, 409, "conversation_archived"
+	}
+	if mode := c.sharedMode(); mode == siterules.SharedOff && in.Action == "invite" || mode != siterules.SharedFull && in.Action == "full_rights" {
+		return nil, nil, 409, siterules.CapabilityOff
 	}
 	record, err := loadMembership(c.home)
 	if err != nil {
@@ -800,14 +808,14 @@ func (c *ConversationController) changeMember(id string, in memberControl) (map[
 		c.dropPresence(id, in.Subject)
 		c.dropGuestQueueLocked(id, in.Subject)
 	}
-	return membersReply(id, record.Generation, record.Conversations[key]), tell, 0, ""
+	return c.membersReply(id, record.Generation, record.Conversations[key]), tell, 0, ""
 }
 
 // joinMember marks an invitation joined. It is the one operation an invited
 // person may perform; every refusal looks the same as an unknown
 // conversation, so a guest learns nothing about what else exists.
 func (c *ConversationController) joinMember(id string, p guestParticipant) (map[string]any, bool) {
-	if !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || !validMemberName(p.DisplayName) || p.Subject == c.ownerSubject() {
+	if c.sharedMode() == siterules.SharedOff || !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || !validMemberName(p.DisplayName) || p.Subject == c.ownerSubject() {
 		return nil, false
 	}
 	reply, joined, ok := c.joinMemberLocked(id, p)
@@ -855,7 +863,7 @@ func (c *ConversationController) joinMemberLocked(id string, p guestParticipant)
 		c.publishMembers("pi:"+id, conv)
 		joined = true
 	}
-	return map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "subject": x.Subject, "role": x.Role, "state": x.State, "generation": x.Generation}, joined, true
+	return map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "subject": x.Subject, "role": c.effectiveRole(x.Role), "state": x.State, "generation": x.Generation}, joined, true
 }
 
 // authorizeGuest is the check every guest request makes against the record:
@@ -866,7 +874,7 @@ func (c *ConversationController) authorizeGuestLocked(id, cwd string, p guestPar
 	if model, err := readMultiplayerModel(c.home, id); err != nil || model == "" {
 		return memberRecord{}, false
 	}
-	if !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || p.Subject == c.ownerSubject() {
+	if c.sharedMode() == siterules.SharedOff || !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || p.Subject == c.ownerSubject() {
 		return memberRecord{}, false
 	}
 	if archived, err := c.shareableArchive(id); err != nil || archived {
@@ -884,7 +892,9 @@ func (c *ConversationController) authorizeGuestLocked(id, cwd string, p guestPar
 	if at < 0 || (conv.Members[at].State != stateJoined && !invitedToo) {
 		return memberRecord{}, false
 	}
-	return conv.Members[at], true
+	member := conv.Members[at]
+	member.Role = c.effectiveRole(member.Role)
+	return member, true
 }
 
 func (c *ConversationController) authorizeGuest(id string, p guestParticipant, invitedToo bool) (memberRecord, bool) {
@@ -910,10 +920,12 @@ func (c *ConversationController) joinedGuestRecordLocked(id, cwd, subject string
 		return nil, memberRecord{}, false
 	}
 	at := conv.member(subject)
-	if at < 0 || conv.Members[at].State != stateJoined {
+	if at < 0 || conv.Members[at].State != stateJoined || c.sharedMode() == siterules.SharedOff {
 		return nil, memberRecord{}, false
 	}
-	return conv, conv.Members[at], true
+	member := conv.Members[at]
+	member.Role = c.effectiveRole(member.Role)
+	return conv, member, true
 }
 
 type guestStream struct{ cancel context.CancelFunc }

@@ -2,12 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/conversation-shares.schema.json",
   "title": "Other people in a person's conversation: what is shared with me",
-  "description": "Root: the reply of GET /api/v1/shared, the conversations other people on the server have invited the signed-in person into. It comes from the gateway's participation index: metadata only, never a message, a role or a permission, and never the owner's Unix name or the conversation's ID. A participant reaches a share only through /api/v1/shared/<share_id>/<operation>; the gateway routes that to the owner's guest socket, whose daemon decides from its own membership record. An unknown, removed or foreign share_id is resource_not_found, the same as a missing one.",
+  "description": "Root: the reply of GET /api/v1/shared, the conversations other people on the server have invited the signed-in person into. It comes from the gateway's participation index: metadata only, never a message, a role or a permission, and never the owner's Unix name or the conversation's ID. A participant reaches a share only through /api/v1/shared/<share_id>/<operation>; the gateway routes that to the owner's guest socket, whose daemon decides from its own membership record. An unknown, removed or foreign share_id is resource_not_found, the same as a missing one. Where the site's rule turns shared conversations off, the list stays and every operation on a share answers 409 capability_off.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "shares"],
   "properties": {
     "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "site_rule": { "$ref": "conversation-members.schema.json#/$defs/siteRule" },
     "shares": {
       "type": "array",
       "maxItems": 32768,

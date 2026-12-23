@@ -178,8 +178,8 @@ func TestViewLinkHostKeepsOldLinksAndEndsWithThePublication(t *testing.T) {
 	}
 	d.publish(a.AddressID, 1)
 	d.a.cfg.ViewLinkMaxDays = 0
-	if open() != 404 {
-		t.Fatal("served while the site shares nothing")
+	if open() != 403 {
+		t.Fatal("served, or not told apart from a missing link, while the site shares nothing")
 	}
 	d.a.cfg.ViewLinkMaxDays = 90
 	if open() != 200 {

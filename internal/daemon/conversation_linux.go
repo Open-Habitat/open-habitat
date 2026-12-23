@@ -84,6 +84,7 @@ type ConversationController struct {
 	fixtureMultiplayer func(string) (string, string)
 	iconSuggester      iconSuggester                           // unit fixture only
 	site               func() (siteFacts, error)               // fixtures only; nil reads the installed site's facts
+	guestParked        map[string][]guestHeld                  // participants' messages a site rule holds back; under mu
 	siteRules          siteRulesReader                         // fixture only; nil reads the installed rules
 	fileOfferQuota     func() (storagequota.Quota, error)      // unit fixture only
 	fileOfferCapacity  func() (storagequota.Filesystem, error) // unit fixture only
@@ -844,6 +845,10 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 	multiplayer := body.Multiplayer != nil
 	if multiplayer && (!*body.Multiplayer || body.Provider != "" || body.Thinking != "") {
 		snapshotError(w, 400, "invalid_request")
+		return
+	}
+	if multiplayer && multiplayerEnabled(c.home) && c.sharedMode() == siterules.SharedOff {
+		snapshotError(w, 409, siterules.CapabilityOff)
 		return
 	}
 	if multiplayer && !multiplayerEnabled(c.home) {

@@ -283,7 +283,7 @@ func TestSharesRouteParticipantsOnlyThroughTheIndexAndTheRecord(t *testing.T) {
 
 	// Removal deletes the share and ends that participant's relays, under
 	// the lock new relays are admitted under.
-	entry, ctx, release, ok := f.a.shareRequest(shareCookieRequest("b"), f.a.sessions["b"], share)
+	entry, ctx, release, ok := f.a.shareRequest(shareCookieRequest("b"), f.a.sessions["b"], share, false)
 	if !ok || entry.Participant != "github:43" {
 		t.Fatal("relay not admitted")
 	}
@@ -300,7 +300,7 @@ func TestSharesRouteParticipantsOnlyThroughTheIndexAndTheRecord(t *testing.T) {
 	if w := f.send("b", "POST", join, ""); w.Code != missing.Code || w.Body.String() != missing.Body.String() {
 		t.Fatal("removed person: ", w.Code, w.Body.String())
 	}
-	if _, _, _, ok := f.a.shareRequest(shareCookieRequest("b"), f.a.sessions["b"], share); ok {
+	if _, _, _, ok := f.a.shareRequest(shareCookieRequest("b"), f.a.sessions["b"], share, false); ok {
 		t.Fatal("a relay was admitted after removal")
 	}
 }
@@ -351,7 +351,7 @@ func TestWithdrawalDeletesSharesForGood(t *testing.T) {
 	f.invite(t, "invite", "github:43")
 	f.invite(t, "invite", "github:46")
 	old := f.shares(t, "b")[0].ShareID
-	_, ctx, release, ok := f.a.shareRequest(shareCookieRequest("b"), f.a.sessions["b"], old)
+	_, ctx, release, ok := f.a.shareRequest(shareCookieRequest("b"), f.a.sessions["b"], old, false)
 	if !ok {
 		t.Fatal("relay not admitted")
 	}

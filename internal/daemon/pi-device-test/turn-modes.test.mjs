@@ -15,7 +15,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { approvalPrefix, branchFacts, grantHolds, participantMessage, participantMessageType, releaseLineMessage, turnModeFromBranch, turnModeType, turnReasons, validParticipantMessage, validReleaseLine, waitingRequests } from '../process-extension.mjs';
+import { approvalPrefix, branchFacts, grantHolds, participantMessage, participantMessageType, releaseLineMessage, siteAllowsFullRights, turnModeFromBranch, turnModeType, turnReasons, validParticipantMessage, validReleaseLine, waitingRequests } from '../process-extension.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const cli = resolve(here, 'node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js');
@@ -742,4 +742,18 @@ test('pure rules: messages, release lines, branch rebuild, waiting requests and 
   assert.equal(grantHolds('/r', 'pi:x', subject, 9, () => { throw new Error('gone'); }), false, 'an unreadable record fails closed');
   assert.equal(grantHolds(null, 'pi:x', subject, 9, read('full_rights')), false);
   assert.match(turnReasons.textOnly, /no tools/);
+});
+
+test('a site rule that limits shared conversations takes the tools of full rights', () => {
+  const missing = () => { throw Object.assign(new Error('gone'), { code: 'ENOENT' }); };
+  const facts = (...entries) => () => JSON.stringify({ version: 1, revision: 2, entries });
+  const rule = value => ({ for: 'everyone', id: 'shared_conversations', value, source: 'browser' });
+  assert.equal(siteAllowsFullRights('/x', facts(rule('full'))), true);
+  assert.equal(siteAllowsFullRights('/x', facts(rule('talk'))), false);
+  assert.equal(siteAllowsFullRights('/x', facts(rule('off'))), false);
+  assert.equal(siteAllowsFullRights('/x', facts({ for: 'everyone', id: 'ai.own_keys', value: true, source: 'default' })), true, 'a snapshot from before the rule');
+  assert.equal(siteAllowsFullRights('/x', missing), true, 'a site where no rules were ever published');
+  assert.equal(siteAllowsFullRights('/x', path => path.endsWith('.json') ? missing() : 'required'), false, 'a lost snapshot');
+  assert.equal(siteAllowsFullRights('/x', () => 'not json'), false);
+  assert.equal(siteAllowsFullRights('/x', () => { throw Object.assign(new Error('no'), { code: 'EACCES' }); }), false);
 });

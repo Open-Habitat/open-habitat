@@ -26,6 +26,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/guestmessage"
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
 
@@ -372,7 +373,9 @@ func (a *Auth) shareForLocked(s session, id string) (shareEntry, bool) {
 // share, under mu: the share is checked under the same lock that removing a
 // participant or withdrawing a person takes to cancel its relays, so no
 // request starts after its share is gone.
-func (a *Auth) shareRequest(r *http.Request, authenticated session, id string) (shareEntry, context.Context, func(), bool) {
+// A stream also ends when the site's rule closes shared conversations; an
+// exchange that has begun finishes.
+func (a *Auth) shareRequest(r *http.Request, authenticated session, id string, stream bool) (shareEntry, context.Context, func(), bool) {
 	c, err := r.Cookie(cookieName)
 	if err != nil {
 		return shareEntry{}, nil, nil, false
@@ -394,9 +397,22 @@ func (a *Auth) shareRequest(r *http.Request, authenticated session, id string) (
 			return false
 		}
 		now, ok := a.shareForLocked(current, id)
+		if stream && a.sharedMode() == siterules.SharedOff {
+			return false
+		}
 		return ok && now.Owner == entry.Owner && now.Conversation == entry.Conversation
 	})
 	return entry, ctx, release, true
+}
+
+// sharedMode is the site's shared_conversations rule now. Memberships and the
+// index stay as they are under every value.
+func (a *Auth) sharedMode() siterules.SharedMode {
+	p, ok := a.broker.(siteRuleSnapshots)
+	if !ok {
+		return siterules.SharedFull
+	}
+	return siterules.SharedConversationsMode(p.ReadSiteRulesSnapshot())
 }
 
 type sharedOwner struct {
@@ -602,12 +618,17 @@ func (a *Auth) shared(w http.ResponseWriter, r *http.Request) {
 		safe(w, 404, "resource_not_found")
 		return
 	}
-	entry, ctx, release, ok := a.shareRequest(r, s, id)
+	entry, ctx, release, ok := a.shareRequest(r, s, id, op == "events")
 	if !ok {
 		safe(w, 404, "resource_not_found")
 		return
 	}
 	defer release()
+	// Only somebody the share names learns that the rule pauses it.
+	if a.sharedMode() == siterules.SharedOff {
+		safe(w, 409, siterules.CapabilityOff)
+		return
+	}
 	call, ok := readGuestCall(r, op, tail)
 	if !ok {
 		safe(w, 404, "resource_not_found")
@@ -627,6 +648,7 @@ func (a *Auth) listShared(w http.ResponseWriter, s session) {
 		safe(w, 503, "shares_unavailable")
 		return
 	}
+	mode := a.sharedMode()
 	items, owners := []sharedItem{}, []string{}
 	for _, v := range a.shares {
 		if _, ok := a.shareForLocked(s, v.ID); !ok {
@@ -649,7 +671,11 @@ func (a *Auth) listShared(w http.ResponseWriter, s session) {
 		}
 		return items[i].ShareID < items[j].ShareID
 	})
-	writeJSON(w, map[string]any{"schema_version": 1, "shares": items})
+	reply := map[string]any{"schema_version": 1, "shares": items}
+	if mode != siterules.SharedFull {
+		reply["site_rule"] = mode
+	}
+	writeJSON(w, reply)
 }
 
 func githubAvatar(id string) string {

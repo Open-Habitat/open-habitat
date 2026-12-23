@@ -40,7 +40,7 @@
         "url": {"type": "string", "maxLength": 400, "pattern": "^https://[a-z0-9.-]+(:[0-9]{1,5})?/n/[A-Za-z0-9_-]{43}$"},
         "content_url": {"type": "string", "maxLength": 400, "pattern": "^https://[a-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_-]{43}/$"},
         "share_url": {"type": "string", "maxLength": 400, "pattern": "^https://[a-z0-9.-]+(:[0-9]{1,5})?/(n/[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{43}/)$"},
-        "state": {"description": "private: never published, made private, or published before publications recorded their content (publishing again revives it); public: anyone with it reads the view as it was published until public_until; expired: the publication ended, the address stays.", "enum": ["private", "public", "expired"]},
+        "state": {"description": "private: never published, made private, or published before publications recorded their content (publishing again revives it); public: anyone with it reads the view as it was published until public_until; expired: the publication ended, the address stays; paused: only the site's rule on public links keeps it closed now, public_until is the end the owner chose, and until then it opens again when the rule allows. Making it private and deleting it stay possible.", "enum": ["private", "public", "expired", "paused"]},
         "created_at": {"$ref": "common.schema.json#/$defs/timestamp"},
         "public_until": {"$ref": "common.schema.json#/$defs/timestamp"}
       },
@@ -49,7 +49,7 @@
       "else": {"required": ["public_until"]}
     },
     "list": {
-      "description": "GET /api/v1/view-addresses: every reservation the person has, newest first, private, public and expired alike, and the operator's longest publication in days. max_days 0: the site shares nothing publicly now; private addresses still work.",
+      "description": "GET /api/v1/view-addresses: every reservation the person has, newest first, whatever its state, and the operator's longest publication in days. max_days 0: the site shares nothing publicly now; private addresses still work.",
       "type": "object",
       "additionalProperties": false,
       "required": ["schema_version", "max_days", "addresses"],

@@ -10,7 +10,9 @@
     "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
     "agent_id": { "$ref": "common.schema.json#/$defs/agentId" },
     "generation": { "$ref": "#/$defs/generation" },
+    "site_rule": { "$ref": "#/$defs/siteRule" },
     "members": {
+      "description": "The record as it is kept. site_rule can limit what it gives now.",
       "type": "array",
       "maxItems": 16,
       "items": { "$ref": "#/$defs/member" }
@@ -21,6 +23,10 @@
     }
   },
   "$defs": {
+    "siteRule": {
+      "description": "The site's shared_conversations rule now, absent where it limits nothing. talk: people read and write; full rights are paused and act as participant, and giving them is refused. off: only the owner; reading, joining, inviting and writing are refused, and an open stream ends. A refused request answers 409 capability_off. Memberships and roles are kept, and removing people and taking rights back stay possible.",
+      "enum": ["talk", "off"]
+    },
     "generation": {
       "description": "The record's change counter. A member's generation is the record's at that member's latest change, so a grant handed to a running Pi can be told apart from a later one.",
       "type": "integer",
