@@ -11,7 +11,7 @@ export default locale("zh-TW", offerPanelText, {
   opening: "正在開啟…",
   failed: "無法開啟檔案。檔案可能已移除，或你已登出。請從Habitat重新開啟。",
   signIn: "請登入以開啟檔案。",
-  signInAction: "使用GitHub登入",
+  signInAction: "登入",
   show: "顯示",
   page: "頁面",
   source: "原始碼和詳細資訊",

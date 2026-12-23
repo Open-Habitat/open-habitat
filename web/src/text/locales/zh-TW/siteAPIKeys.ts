@@ -28,6 +28,29 @@ export default locale("zh-TW", siteAPIKeysText, {
   passed: "測試請求成功。",
   testFirst: "測試成功後才能儲存。",
   testFailed: "測試請求失敗。請檢查各欄位，再試一次。",
+  reasons: {
+    site_api_name_invalid: "名稱太長，或包含無法使用的字元。",
+    site_api_purpose_invalid: "用途說明太長，或包含換行。",
+    site_api_header_invalid:
+      "這個標頭不能用來傳送金鑰。請依服務的說明檢查標頭名稱。",
+    site_api_prefix_invalid: "前綴只能是一個單字，例如Bearer。",
+    site_api_prefix_basic:
+      "不能以Basic作為前綴：它需要編碼後的使用者名稱和密碼，而不只是金鑰。",
+    site_api_hosts_invalid:
+      "請檢查主機：每行一個主機名稱，最多八個，不要包含https://、路徑或連接埠。",
+    site_api_host_in_use: "模型、搜尋或Slack金鑰已在使用這個主機。",
+    site_api_path_invalid: "路徑必須以/開頭，而且不能包含查詢（?）或字元%和#。",
+    site_api_secret_invalid: "金鑰包含空格或其他無法傳送的字元。",
+    site_api_secret_in_text: "金鑰也出現在其他欄位中。請把它從那裡移除。",
+    site_api_key_secret_required: "你變更了主機、標頭或前綴，請重新輸入金鑰。",
+    site_api_key_changed: "這組金鑰已變更或移除。請返回清單，再重新開啟。",
+    site_api_keys_full: "金鑰數量已達上限。請先移除一組。",
+    site_api_test_key_refused: "服務不接受這組金鑰。請檢查金鑰、標頭和前綴。",
+    site_api_test_path_missing: "服務沒有這個路徑。請檢查測試請求的路徑。",
+    site_api_test_unreachable: "無法連線到第一個主機。請檢查主機名稱。",
+    site_api_test_failed:
+      "服務有回應，但不接受測試請求。請改用其他路徑，或稍後再試。",
+  },
   save: "儲存金鑰",
   needTest: "儲存之前，請重新測試這些設定。",
   saveFailed: "無法確認是否已儲存。請返回清單檢查設定。",

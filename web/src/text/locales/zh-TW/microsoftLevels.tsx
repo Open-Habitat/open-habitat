@@ -142,18 +142,6 @@ export default locale("zh-TW", microsoftLevelsText, {
       {rest}
     </>
   ),
-  missing: (what) => (
-    <>
-      <strong>沒有圖片：</strong>
-      {what}。
-    </>
-  ),
-  missingFrom: "圖片顯示的是開啟它的那個頁面。",
-  missingPlatform: "Add Redirect URI › Mobile and desktop applications面板",
-  missingRequest:
-    "Request API permissions面板（Microsoft Graph › Delegated permissions）",
-  missingSelect: "Select permissions搜尋欄位和Add permissions",
-  missingConsent: "Grant admin consent的確認視窗（Yes）",
   alt: {
     register: "Entra：Register an application",
     list: "Entra：App registrations，All applications",
@@ -270,15 +258,11 @@ export default locale("zh-TW", microsoftLevelsText, {
   ),
   unverified:
     "如果發行者未經驗證（unverified），請將「組織」中的同意連結傳給其他每個組織的管理員。他們必須核准自己組織要使用的每個應用程式。你自己組織的核准不適用於其他組織。即使發行者已通過驗證，部分權限仍然需要管理員同意。",
-  missingPublisher: "其他組織的管理員看到的同意頁面",
-  missingBranding: "Branding & properties頁面",
   chooseMulti: "開啟選單，然後選擇",
   multiTenant: "Multiple Entra ID tenants",
   multiNote:
     "不是包含個人Microsoft帳號的那個選項。在舊版畫面中，相同的選項是Accounts in any organizational directory。",
-  missingMulti: "Supported account types中的Multiple Entra ID tenants選項",
   findApp: "用應用程式的ID搜尋清單，然後開啟它。",
-  missingSupported: "Authentication (Preview) › Supported accounts分頁",
   convertAccounts: (auth, tab, multi) => (
     <>
       在應用程式的左側選單選擇{auth}，再選擇{tab}分頁。選擇{multi}。
