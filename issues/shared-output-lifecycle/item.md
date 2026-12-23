@@ -2,14 +2,14 @@
 created: 2026-12-17
 updated: 2026-12-23
 type: feature
-status: open
+status: in-progress
 priority: normal
 provenance: chat
 source_ref: taskfleet:01ma20evdv8s14k6ftkg70y7j3/follow-up:shared-output-lifecycle
 originating_run: 01ma20evdv8s14k6ftkg70y7j3
 originating_run_kind: spinoff
 lane: shared-output-proto
-preparation: pending
+preparation: ready
 ---
 
 # Show withdrawn outputs and carry a share to a new version
@@ -27,6 +27,10 @@ Jari 21.12.2026: not decided whether to build this. Next action is a prototype r
 ### 2026-12-23T19:15:36Z · @conductor
 
 Jari 23.12.2026: consider making a share dynamic instead of a frozen copy: the share follows the output and the agent updates it, so the recipient always sees the latest version. This reverses the frozen-copy rule of share-within-server for named shares; prototype it before deciding (what the recipient sees when it changes, whether the owner approves each update, what happens to public links).
+
+### 2026-12-23T19:34:43Z · @jari
+
+(via conductor) Jari 23.12.2026 on round 2026-12-23-elava-jako-1: direction 2, Voit palata. A new version reaches the named recipients at once and the owner can go back. This lets the owner's agent change content that recipients already see, so ADR 0032 is amended. Conductor follows the round's recommendations for the rest, for later review: going back pauses updates until the owner resumes; recipients do not see earlier versions; public links stay frozen, with one press to move them; existing shares do not start following by themselves. Next action: implement as a default-off experiment.
 
 ## Comments
 
