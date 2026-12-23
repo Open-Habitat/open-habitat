@@ -12,8 +12,8 @@ export default locale("zh-CN", spinoffStateText, {
   failed: "失败",
   failedKept: "失败 · 工作已保留",
   unknown: "状态未知",
-  roundWorking: (n) => `助手 · 第${n}轮正在进行`,
-  roundRefused: (n) => `助手 · 第${n}轮未启动`,
-  roundWaiting: (n) => `助手 · 共${n}轮 · 等待主智能体`,
-  roundDormant: (n) => `助手 · 共${n}轮 · 正在休眠`,
+  roundWorking: (n) => `协助智能体 · 第${n}轮正在进行`,
+  roundRefused: (n) => `协助智能体 · 第${n}轮未启动`,
+  roundWaiting: (n) => `协助智能体 · 共${n}轮 · 等待主智能体`,
+  roundDormant: (n) => `协助智能体 · 共${n}轮 · 正在休眠`,
 });

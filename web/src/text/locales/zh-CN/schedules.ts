@@ -146,7 +146,7 @@ export default locale("zh-CN", schedulesText, {
   conversationGone: "已不存在的对话",
   originSummary: (made, changed) =>
     `由智能体创建于${made}${changed ? `，更改于${changed}` : ""}`,
-  settingsSummary: (model, quiet) => `${model} · ${quiet ? "静默" : "轮到你"}`,
+  settingsSummary: (model, quiet) => `${model} · ${quiet ? "闲置" : "轮到你"}`,
   facts: {
     model: "模型",
     notify: "运行完成时",
@@ -174,8 +174,8 @@ export default locale("zh-CN", schedulesText, {
   defaultWith: (model, source) => `默认：${model}（${source}）`,
   workspaceModel: "工作区默认值",
   piModel: "Pi默认值",
-  notifyAlways: "每次运行完成后都轮到你",
-  notifyAttention: "静默，除非智能体提问或运行失败",
+  notifyAlways: "每次运行完成后都进入“轮到你”",
+  notifyAttention: "进入“闲置”，除非智能体提问或运行失败",
   limits: (active, max) =>
     `已启用${active}/${max}个计划。每天最多运行一次；数量上限由管理员设置。`,
   deleteTitle: (name) => `删除“${name}”？`,

@@ -17,6 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- Choose 简体中文 (Simplified Chinese) in Settings › Appearance, or use a Simplified Chinese browser with System selected. The translation is marked Beta pending native-speaker review.
 - **Experiment: Site API keys.** A key can have a daily request limit: a default per key and a person's own where it differs. A call over the limit is refused on the server with HTTP 429 before it reaches the service, and a limit of 0 takes the service away from the person. Settings › Server shows a Limits table of people and keys with today's use, where an administrator changes the limits. Counts are kept for 30 days.
 - **Experiment: Rules settings page.** Administrators can see the source of each enforced site rule, preview a change, and save or reset an unlocked rule. The page is off by default.
 - **Experiment: Line comments.** Collect comments on changed lines and review them together before sending them to the agent.

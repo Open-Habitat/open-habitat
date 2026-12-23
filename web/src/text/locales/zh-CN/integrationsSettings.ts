@@ -54,7 +54,7 @@ export default locale("zh-CN", integrationsSettingsText, {
   },
   apple: {
     credentials_rejected:
-      "Apple不接受此Apple ID和密码。请确认你输入的是App专用密码，而不是Apple账户本身的密码。未保存任何内容。",
+      "Apple不接受此Apple ID和密码。请确认你输入的是App专用密码，而不是Apple账号本身的密码。未保存任何内容。",
     server_unreachable: "无法连接到Apple。请稍后重试。未保存任何内容。",
     endpoint_rejected: "iCloud未提供日历或通讯录的地址。未保存任何内容。",
     account_exists: "所选服务已连接。",

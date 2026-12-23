@@ -21,7 +21,7 @@ export default locale("zh-CN", conversationText, {
   jumpReplyLabel: (count) => `跳到最新，有新回复（${count}）`,
   mainAgentTask: "主智能体 · 任务",
   mainAgent: "主智能体",
-  worker: (speaker) => `子智能体 · ${speaker}`,
+  worker: (speaker) => `工作智能体 · ${speaker}`,
   workerReply: "回复",
   copyMessage: (speaker) => `复制消息：${speaker}`,
   copy: "复制",
@@ -50,7 +50,7 @@ export default locale("zh-CN", conversationText, {
   sendStates: {
     pending: "正在发送 · 等待智能体确认",
     accepted: "智能体已接受 · 本轮可以继续",
-    rejected: "已拒绝 · 文本已保留",
+    rejected: "发送被拒绝 · 文本已保留",
     uncertain: "? 无法确认智能体是否收到了消息。系统不会自动重新发送。",
   },
   copyText: "复制文本",

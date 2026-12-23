@@ -12,5 +12,5 @@ export default locale("zh-CN", onboardingFrameText, {
   required: "必需",
   next: "下一步",
   skipped: "已跳过",
-  done: "完成",
+  done: "已完成",
 });

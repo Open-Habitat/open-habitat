@@ -512,12 +512,12 @@ export default settingsIndexLocale("zh-CN", {
     rows: {
       disk: { label: "磁盘", desc: "主目录所在的磁盘。" },
       "default-limit": {
-        label: "默认上限",
-        desc: "新用户的上限。不会更改现有用户的上限。",
+        label: "默认存储限额",
+        desc: "新用户的存储限额。不影响现有用户。",
       },
       "user-limits": {
-        label: "用户上限",
-        desc: "每个用户的存储用量和上限。",
+        label: "用户存储限额",
+        desc: "每个用户的存储用量和限额。",
       },
     },
   },

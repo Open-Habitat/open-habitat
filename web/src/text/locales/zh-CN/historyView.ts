@@ -8,7 +8,7 @@ export default locale("zh-CN", historyViewText, {
     key_proxy_down:
       "服务器的密钥服务未运行。你的消息未被处理。请让管理员启动密钥服务，然后重新发送消息。",
     server_model_key_refused:
-      "AI提供商拒绝了保存在此服务器上的模型密钥。如果你在此对话中使用自己的Anthropic密钥，请在“设置 › AI”中将其更换为仅限工作区使用的密钥。否则，请联系管理员。",
+      "AI提供商拒绝了保存在此服务器上的模型密钥。如果你在此对话中使用自己的Anthropic密钥，请在“设置 › AI”中将其更换为限定于单个Anthropic工作区的密钥。否则，请联系管理员。",
   },
   unclassifiedFailure: "本轮因错误而结束。",
   providerLimit: (route) => `已达到使用限额：${route}`,

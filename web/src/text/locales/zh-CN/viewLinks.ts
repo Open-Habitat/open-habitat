@@ -5,7 +5,7 @@ export default locale("zh-CN", viewLinksText, {
   viewGone: "该项目已不存在。可能已被智能体移除。",
   linkGone: "该地址已不存在：它已被移除。",
   tooMany: "你的公开视图和文件已达到数量上限。请先将其中一个设为私有。",
-  tooManyAddresses: "你的地址已达到数量上限。请在“成果”页面移除旧地址。",
+  tooManyAddresses: "你的地址已达到数量上限。请在“产出”页面移除旧地址。",
   notPublic: "该项目已不再公开。",
   unavailable: "目前无法在此服务器上共享视图和文件。",
   saveFailed: "无法保存更改。请重试。",

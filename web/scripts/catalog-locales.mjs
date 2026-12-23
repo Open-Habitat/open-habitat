@@ -198,9 +198,12 @@ export function checkLocales(textDir, tags, files) {
   // or other translators' modules are present. The build always checks all.
   const selected = files && new Set(files);
   if (selected) {
-    const sourceFiles = new Set([...catalogs.keys()].map((id) => id.split("#")[0]));
+    const sourceFiles = new Set(
+      [...catalogs.keys()].map((id) => id.split("#")[0]),
+    );
     for (const name of selected)
-      if (!sourceFiles.has(name)) problems.push(`${name}: no source catalog module`);
+      if (!sourceFiles.has(name))
+        problems.push(`${name}: no source catalog module`);
     for (const id of catalogs.keys())
       if (!selected.has(id.split("#")[0])) catalogs.delete(id);
   }
@@ -211,7 +214,10 @@ export function checkLocales(textDir, tags, files) {
       continue;
     }
     const index = join(dir, "index.ts");
-    if (!selected && (!existsSync(index) || readFileSync(index, "utf8") !== localeIndex))
+    if (
+      !selected &&
+      (!existsSync(index) || readFileSync(index, "utf8") !== localeIndex)
+    )
       problems.push(
         `${tag}: locales/${tag}/index.ts must be the standard chunk index (scripts/catalog-locales.mjs localeIndex)`,
       );
@@ -233,7 +239,9 @@ export function checkLocales(textDir, tags, files) {
           continue;
         }
         if (selected && !call.id.startsWith(`${name}#`))
-          problems.push(`${tag}/${name}: translates ${call.id} from another file`);
+          problems.push(
+            `${tag}/${name}: translates ${call.id} from another file`,
+          );
         if (supplied.has(call.id))
           problems.push(`${tag}/${name}: ${call.id} is translated twice`);
         supplied.set(call.id, { name, messages: call.messages });

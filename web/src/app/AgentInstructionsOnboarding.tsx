@@ -6,7 +6,10 @@ import { InlineNotice } from "../components/Status";
 import { useLanguage, useText } from "../i18n";
 import { agentInstructionsText } from "../text/agentInstructions";
 import { agentNoteText } from "../text/agentNote";
-import { browserAnswerLanguage, interfaceAnswerLanguage } from "./answerLanguage";
+import {
+  browserAnswerLanguage,
+  interfaceAnswerLanguage,
+} from "./answerLanguage";
 import { type NoteSiteInstructions, noteInstruction } from "./noteInstruction";
 import "./AgentInstructions.css";
 

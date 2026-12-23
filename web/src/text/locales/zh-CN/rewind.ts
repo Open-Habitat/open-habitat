@@ -25,7 +25,7 @@ export default locale("zh-CN", rewindText, {
   readFailed: "无法读取详细信息；对话仍可返回此处。",
   commandsStay: "仅通过命令更改的文件保持不变。",
   restoreWarning:
-    "这些文件之后的所有更改都会被替换，包括你自己的更改。当前内容会先保存，以便你撤销恢复。",
+    "这些文件此后的所有更改都会被覆盖，包括你自己所做的更改。当前内容会先保存，以便你撤销此次恢复。",
   showFiles: "显示文件",
   hideFiles: "隐藏文件",
   created: "新建",

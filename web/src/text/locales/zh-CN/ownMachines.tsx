@@ -66,7 +66,7 @@ export default locale("zh-CN", ownMachinesText, {
   incoming: "传入连接",
   shieldsUp: "已阻止：你网络中的设备无法访问此服务器",
   shieldsDown:
-    "已允许！有人绕过Habitat更改了该设置。请断开Habitat与你网络的连接，然后重新连接。",
+    "已放行！有人绕过Habitat更改了该设置。请断开Habitat与你网络的连接，然后重新连接。",
   disconnectQuestion: (node) => (
     <>
       <b>断开Habitat与你网络的连接？</b>

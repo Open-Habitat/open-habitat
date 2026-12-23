@@ -69,7 +69,7 @@ export default locale("zh-CN", localSignInText, {
   verifyTitle: "请先使用通行密钥确认",
   verify: "确认并继续",
   verifyRemove: "确认并移除",
-  why: "你上次在此浏览器中使用通行密钥已是10分钟以前，因此Habitat需要确认是你本人在操作，而不是有人在使用未关闭的浏览器。",
+  why: "距你上次在此浏览器中使用通行密钥已超过10分钟，因此Habitat需要确认是你本人在操作，而不是有人在使用未关闭的浏览器。",
   verifyStep: "使用你已有的通行密钥确认。",
   createStep: "选择新通行密钥的保存位置。",
   removeTitle: (name) => `移除${name}？`,

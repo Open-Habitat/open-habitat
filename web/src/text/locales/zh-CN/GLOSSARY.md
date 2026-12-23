@@ -5,10 +5,12 @@ Translate meaning from US English with Finnish beside it. Write for someone usin
 | Concept | Preferred wording | Distinction |
 |---|---|---|
 | Agent / assistant | 智能体 / 助手 | 智能体 for the product entity; not 代理 or 机器人. Network proxy is 代理. |
+| Worker / named helper | 工作智能体 / 协助智能体 | A named helper is not a generic 助手. Parent agent: 主智能体. |
 | Workspace / project / folder | 工作区 / 项目 / 文件夹 | Directory in a technical context: 目录. |
 | Conversation / message / reply | 对话 / 消息 / 回复 | The sign-in session is 登录会话, not 对话. A session of an external tool can be 会话. |
 | New conversation / composer / draft | 新建对话 / 消息输入框 / 草稿 | 写消息 for the action or prompt. |
 | Turn / your turn / agent running | 轮次 / 轮到你 / 正在运行 | For a complete turn of work, 一轮 or 本轮 often reads better. |
+| Quiet / Outputs / agent instructions | 闲置 / 产出 / 智能体指令 | Use these exact section names when pointing someone to them. |
 | Waiting for you / question / answer | 等待你回应 / 问题 / 回答 | Distinguish an answer from approving an action. |
 | Thinking / reasoning / response | 正在思考 / 推理 / 回复 | Reasoning effort: 推理强度. |
 | Tool / tool call / skill / extension | 工具 / 工具调用 / 技能 / 扩展 | MCP server: MCP 服务器. |
@@ -21,6 +23,7 @@ Translate meaning from US English with Finnish beside it. Write for someone usin
 | Light / dark theme / contrast | 浅色 / 深色 / 对比度 | Theme: 主题. |
 | Sign in / sign out / account / identity | 登录 / 退出登录 / 账号 / 身份 | Account name is 账号名; username for a system user is 用户名. |
 | Host / server / connection / device | 主机 / 服务器 / 连接 / 设备 | Host as a verb: 托管. Distinguish this device from the server. |
+| Storage quota / numeric limit | 存储限额 / 上限 | Refer to a user's quota as 限额, not a generic control maximum. |
 | Browser / server browser / terminal / editor | 浏览器 / 服务器浏览器 / 终端 / 编辑器 | Shell: Shell (name) or 命令行 (generic activity), not a physical shell. |
 | Link (noun) / invite / share | 链接 / 邀请 / 共享 | Link an account: 关联. Share a link: 分享链接. |
 | Owner / participant / administrator | 所有者 / 参与者 / 管理员 | Shared access: 共享访问权限. Read-only: 只读. |

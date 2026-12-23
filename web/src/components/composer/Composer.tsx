@@ -1983,7 +1983,9 @@ export function Composer({
     : !canQueue
       ? (idlePlaceholder ?? t.idlePlaceholder)
       : t.workingPlaceholder(
-          selectedWorkingMode === "steer" ? t.steerPlaceholder : t.followUpPlaceholder,
+          selectedWorkingMode === "steer"
+            ? t.steerPlaceholder
+            : t.followUpPlaceholder,
           ALT,
           MODE[other(selectedWorkingMode)].shortcutLabel,
         );

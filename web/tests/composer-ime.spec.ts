@@ -33,7 +33,8 @@ test("@composer-ime Enter belongs to Chinese composition until it commits", asyn
   });
   const input = await page.context().newCDPSession(page);
   const isSend = (r: { method(): string; url(): string }) =>
-    r.method() === "POST" && /\/api\/v1\/conversations\/[^/]+\/send$/.test(r.url());
+    r.method() === "POST" &&
+    /\/api\/v1\/conversations\/[^/]+\/send$/.test(r.url());
   const sent: unknown[] = [];
   page.on("request", (r) => {
     if (isSend(r)) sent.push(r.postDataJSON());

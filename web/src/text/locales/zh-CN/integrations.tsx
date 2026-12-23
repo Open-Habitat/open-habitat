@@ -302,7 +302,7 @@ locale("zh-CN", integrationsText, {
   },
   newPassword: "提供新密码",
   appleWhy:
-    "更改Apple账户的密码后，Apple会使App专用密码失效。只需一个新密码，即可恢复所有服务。",
+    "更改Apple账号的密码后，Apple会使App专用密码失效。只需一个新密码，即可恢复所有服务。",
   notConnected: (services) => `${services}未连接。`,
   addService: "添加服务…",
   skillBlocked:

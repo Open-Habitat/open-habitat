@@ -47,7 +47,12 @@ const fi = {
     siteLead:
       "Tämän palvelimen ylläpitäjä on lisännyt seuraavan ohjeen. Noudata sitä tässä keskustelussa.",
   },
-  langName: { fi: "suomi", en: "englanti", sv: "ruotsi", zh: "kiina" } satisfies Record<AnswerLanguage, string>,
+  langName: {
+    fi: "suomi",
+    en: "englanti",
+    sv: "ruotsi",
+    zh: "kiina",
+  } satisfies Record<AnswerLanguage, string>,
 };
 
 export const agentNoteText = catalog(fi, {

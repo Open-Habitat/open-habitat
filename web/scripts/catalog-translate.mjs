@@ -35,7 +35,8 @@ if (
   !tag ||
   !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(tag) ||
   (option === "--check"
-    ? !rest.length || rest.some((name) => name === "index.ts" || !/^\w+\.tsx?$/.test(name))
+    ? !rest.length ||
+      rest.some((name) => name === "index.ts" || !/^\w+\.tsx?$/.test(name))
     : rest.length || !["--extract", "--stale", "--record"].includes(option))
 ) {
   console.error(`error: expected one option and a language tag\n${usage}`);
@@ -44,7 +45,9 @@ if (
 const textDir = fileURLToPath(new URL("../src/text/", import.meta.url));
 if (option === "--check") {
   const problems = checkLocales(textDir, [tag], rest);
-  console.log(JSON.stringify({ language: tag, modules: rest, problems }, null, 2));
+  console.log(
+    JSON.stringify({ language: tag, modules: rest, problems }, null, 2),
+  );
   process.exitCode = problems.length ? 1 : 0;
 } else await translate(option, tag);
 

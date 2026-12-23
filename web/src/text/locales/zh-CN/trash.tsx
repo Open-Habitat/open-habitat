@@ -27,7 +27,7 @@ export default locale("zh-CN", trashText, {
   fileOperationHow: "请等待操作结束。",
   terminal: "此工作区中有打开的终端。",
   terminalHow: "请关闭终端及其中正在运行的命令，然后重新检查。",
-  editor: "编辑器正在此工作区中打开。",
+  editor: "此工作区中有打开的编辑器。",
   editorHow:
     "请先保存文件。停止编辑器会关闭所有工作区中的编辑器。然后重新检查。",
   processBefore: "进程",

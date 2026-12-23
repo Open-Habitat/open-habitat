@@ -21,7 +21,7 @@ export default locale("zh-CN", devicesText, {
   viaPasskey: "通过通行密钥登录",
   viaQr: "通过二维码登录",
   logout: "退出登录…",
-  endNamed: (name) => `将${name}退出登录`,
+  endNamed: (name) => `让${name}退出登录`,
   end: "退出登录…",
   ownAccount: "你的账号",
   askName: (name) => `以${name}的身份登录？`,
@@ -35,6 +35,6 @@ export default locale("zh-CN", devicesText, {
   unknownBrowser: "未知浏览器",
   listFailed: "无法获取设备列表。请重试。",
   endFailed: "退出登录失败。请重试。",
-  endQuestion: (name) => `将${name}退出登录？`,
+  endQuestion: (name) => `让${name}退出登录？`,
   endConfirm: "退出登录",
 });

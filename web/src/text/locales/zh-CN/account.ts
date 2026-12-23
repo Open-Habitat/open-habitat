@@ -29,7 +29,7 @@ export default locale("zh-CN", accountText, {
   aiIntro: "智能体使用的模型，以及提供这些模型的订阅或密钥。",
   agentWorkDesc: "对话中是否默认显示思考过程和工具。",
   subscriptions: "订阅",
-  agentInstructions: "给智能体的指令",
+  agentInstructions: "智能体指令",
   chatgpt: "ChatGPT订阅",
   chatgptSignedIn: (models) => `已登录。${models}`,
   chatgptChecking: "正在检查ChatGPT登录状态…",
