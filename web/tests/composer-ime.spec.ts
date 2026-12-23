@@ -46,7 +46,11 @@ test("@composer-ime Enter belongs to Chinese composition until it commits", asyn
     selectionStart: text.length,
     selectionEnd: text.length,
   });
-  await page.keyboard.press("Enter");
+  // Drive the key event, not Chromium's synthetic Return character. The
+  // IME, not the browser's textarea editing default, commits the candidate.
+  const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+  await input.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...enter });
+  await input.send("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
   await expect(field).toHaveAttribute("data-ime-enter", "true");
   await expect(field).toHaveValue(text);
   expect(sent).toHaveLength(0);
