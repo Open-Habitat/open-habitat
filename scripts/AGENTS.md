@@ -149,6 +149,28 @@ not prove systemd lifecycle, Chromium interaction, real OAuth/provider, or a
 live host. The tested revision and limits belong in the result of the issue
 that runs it.
 
+## Daemon stop under the shipped unit
+
+`test-daemon-stop-units.sh` is opt-in. It boots systemd as PID 1 in a
+disposable rootless Podman container without network, installs the shipped
+daemon service and its three listener templates unchanged, and runs the
+product binary with the pinned Pi and its companion for one synthetic account.
+`test/daemon-stop-units/proof.py` speaks to the daemon socket as the gateway
+UID, lets a synthetic model start a long foreground command, and then stops
+the service and its listeners in one `systemctl stop` with no connection
+open, which is how `host upgrade` stops a daemon after the gateway. It passes
+when the native history holds the restart mark, systemd killed no Pi, and the
+restarted daemon woke the cut turn exactly once. `unmarked` as its argument
+expects the opposite, and `OH_DAEMON_STOP_BINARY` runs another build of the
+product, so an earlier commit's stop can be compared.
+
+The `/proc` remount, storage and the broker's binding gate are stand-in units,
+and there is no gateway, broker, upgrade operation or real provider: it proves
+what the unit's stop does to a running turn, not an upgrade. The container
+needs `CAP_SYS_ADMIN` inside its own user namespace so that systemd can give
+the unit its mounts. The image is built on first use and is not part of the
+clean gate.
+
 ## Carried patches
 
 `core-runtime-build.py` patches pi-claude-bridge at build time

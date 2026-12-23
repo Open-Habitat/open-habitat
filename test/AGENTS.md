@@ -34,6 +34,13 @@ fresh Pi JSONL and gateway control/history, but not systemd, Chromium, a real
 provider or a live host. Artifacts are checksum-pinned at script preflight;
 the binary and fixtures are never installed outside the disposable container.
 
+`scripts/test-daemon-stop-units.sh` runs `test/daemon-stop-units/` in a
+rootless networkless container whose PID 1 is systemd: the shipped daemon
+service and listener units, the product binary and the pinned Pi for one
+synthetic account, with stand-in units for the rest of the host. It is
+evidence of what a unit stop does to a running turn, not of an upgrade, a
+gateway or a live host.
+
 `scripts/test-pi-attempt-uids.sh` runs a focused Go integration test inside a
 networkless rootless Podman container with three actual synthetic UIDs. The
 rootless namespace and its homes/sockets are disposable; it tests Pi attempt

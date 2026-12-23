@@ -1,0 +1,6 @@
+# amd64 Ubuntu 24.04 manifest, not a moving tag. Disposable rootless build
+# only: systemd as PID 1 for scripts/test-daemon-stop-units.sh.
+FROM docker.io/library/ubuntu@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends systemd systemd-sysv python3 acl && apt-get clean && rm -rf /var/lib/apt/lists/*
+CMD ["/sbin/init"]
