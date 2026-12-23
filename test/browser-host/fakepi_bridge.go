@@ -166,8 +166,10 @@ func (b *fakeBridge) handle(conn net.Conn) {
 				}
 			}
 			// Provider system sections can precede the opening in real Pi history.
-			b.s.append(map[string]any{"type": "model_change", "provider": "openai-codex", "modelId": "gpt-6.1-sol"})
-			b.s.append(map[string]any{"type": "thinking_level_change", "thinkingLevel": "high"})
+			b.s.append(map[string]any{"type": "model_change", "provider": b.s.provider, "modelId": b.s.model})
+			if b.s.thinking != "" {
+				b.s.append(map[string]any{"type": "thinking_level_change", "thinkingLevel": b.s.thinking})
+			}
 			b.s.append(map[string]any{"type": "session_info", "name": q.Title})
 			// Real provider system records can exceed the old 128 KiB opening window.
 			b.s.append(map[string]any{"type": "message", "message": map[string]any{"role": "system", "content": strings.Repeat("Synthetic provider system section. ", 3900)}})

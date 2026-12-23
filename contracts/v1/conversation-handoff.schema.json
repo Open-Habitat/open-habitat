@@ -12,14 +12,27 @@
     "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
     "conversation": { "type": "string", "pattern": "^pi:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
     "phase": { "description": "Observed transition phase; an independently archived source also counts as archived.", "enum": ["opening", "archived", "source_kept", "continued"] },
+    "model_choice": {
+      "description": "A concrete model on the person's native Pi route. Omit thinking to use Pi's level for the chosen model.",
+      "type": "object", "additionalProperties": false,
+      "required": ["provider", "model"],
+      "properties": {
+        "provider": { "$ref": "https://open-habitat.invalid/contracts/v1/pi-models.schema.json#/$defs/provider" },
+        "model": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "thinking": { "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"] }
+      }
+    },
     "offer": {
       "type": "object", "additionalProperties": false,
       "required": ["idempotency_key", "title", "preview", "prompt"],
+      "dependentRequired": { "model_name": ["model_choice"] },
       "properties": {
         "idempotency_key": { "$ref": "#/$defs/uuid" },
         "title": { "type": "string", "minLength": 1, "maxLength": 160 },
         "preview": { "type": "string", "minLength": 1, "maxLength": 360 },
-        "prompt": { "type": "string", "minLength": 1, "maxLength": 12000 }
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "model_choice": { "$ref": "#/$defs/model_choice" },
+        "model_name": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Daemon-provided display name when the selected model differs from the source." }
       }
     },
     "opening": {

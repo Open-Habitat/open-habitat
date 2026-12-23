@@ -91,6 +91,13 @@ if os.path.exists(os.path.join(home,"background")):
                 append(dict(type="custom_message",customType="oh-resume-catch-up",display=True,content="woken",details=dict(schema_version=1,woke=q["reason"],processes=[],spinoffs=[])))
                 out(dict(type="agent_end")); out(dict(type="agent_settled"))
                 continue
+            if q.get("op")=="conversation_handoff":
+                out(dict(type="agent_start"))
+                append(dict(type="custom_message",customType="oh-conversation-handoff",display=True,
+                    content="[Open Habitat] Synthetic handoff\n\n"+q["prompt"],details=dict(id=q["handoff_id"])))
+                out(dict(type="agent_end")); out(dict(type="agent_settled"))
+                conn.sendall((json.dumps(dict(ok=True,data=dict(delivered=True)))+"\n").encode()); conn.close()
+                continue
             if q.get("op")=="scheduled_wake":
                 # A scheduled wake: logged, and its message becomes a turn as
                 # the companion's sendMessage does.
@@ -129,7 +136,10 @@ for line in sys.stdin:
         if os.path.exists(p): time.sleep(float(open(p).read()))
         provider=args[args.index("--provider")+1] if "--provider" in args else "openai-codex"
         model=args[args.index("--model")+1] if "--model" in args else "fake"
-        out(dict(type="response",id=r["id"],command="get_state",success=True,data=dict(model=dict(provider=provider,id=model),thinkingLevel="off")))
+        thinking=args[args.index("--thinking")+1] if "--thinking" in args else "off"
+        if "--model" in args and os.path.exists(os.path.join(home,"handoff-model-fallback")):
+            provider,model="openai-codex","fake"
+        out(dict(type="response",id=r["id"],command="get_state",success=True,data=dict(model=dict(provider=provider,id=model),thinkingLevel=thinking)))
     elif r["type"]=="prompt":
         if os.path.exists(os.path.join(home,"prompt-reject")):
             out(dict(type="response",id=r["id"],command="prompt",success=False)); continue

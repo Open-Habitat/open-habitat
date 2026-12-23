@@ -320,7 +320,7 @@ func (c *ConversationController) awaitReady(s *conversation) {
 		c.mu.Unlock()
 		return
 	}
-	modelMismatch := (s.scheduledModel || s.handoffOpening) && (initial.Choice == nil || s.launchChoice == nil || initial.Choice.Provider != s.launchChoice.Provider || initial.Choice.Model != s.launchChoice.Model || s.handoffOpening && initial.Choice.Thinking != s.launchChoice.Thinking)
+	modelMismatch := (s.scheduledModel || s.handoffOpening) && (initial.Choice == nil || s.launchChoice == nil || initial.Choice.Provider != s.launchChoice.Provider || initial.Choice.Model != s.launchChoice.Model || s.handoffOpening && s.launchChoice.Thinking != "" && initial.Choice.Thinking != s.launchChoice.Thinking)
 	if err != nil || !initial.Accepted || s.dead || modelMismatch {
 		// EOF is not a reap: publishing failure first lets an immediate retry
 		// race the old child (and its writer lock). Finish bounded cleanup
@@ -349,7 +349,12 @@ func (c *ConversationController) awaitReady(s *conversation) {
 				c.heldFailed(s)
 				failure = startFailureDetail(s, err, initial.Accepted)
 				if modelMismatch && err == nil && initial.Accepted {
-					failure = []any{"detail", "scheduled_model_mismatch"}
+					if s.handoffOpening {
+						s.startProblem = "handoff_model_unavailable"
+						failure = []any{"detail", "handoff_model_mismatch"}
+					} else {
+						failure = []any{"detail", "scheduled_model_mismatch"}
+					}
 				}
 			}
 		}

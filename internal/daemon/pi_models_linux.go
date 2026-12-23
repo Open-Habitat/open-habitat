@@ -108,34 +108,45 @@ func resolveConversationModel(ctx context.Context, requested *piStartupChoice, w
 // conversationModelAvailable checks the same native catalog for one-off and
 // scheduled conversations, without changing the account's default.
 func (c *ConversationController) conversationModelAvailable(ctx context.Context, provider, id, thinking string) (bool, error) {
+	_, available, err := c.conversationCatalogModel(ctx, provider, id, thinking)
+	return available, err
+}
+
+func (c *ConversationController) conversationCatalogModel(ctx context.Context, provider, id, thinking string) (string, bool, error) {
 	if !piConversationProvider(provider) {
-		return false, nil
+		return "", false, nil
 	}
 	if c.fixture {
-		return true, nil
+		if c.fixtureCatalogModel != nil {
+			return c.fixtureCatalogModel(provider, id, thinking)
+		}
+		return id, true, nil
 	}
 	if c.runtime == nil {
-		return false, errors.New("native Pi runtime unavailable")
+		return "", false, errors.New("native Pi runtime unavailable")
 	}
 	device := &PiDevice{Home: c.home, Node: c.runtime.Node, Entry: c.runtime.Entry, Manifest: c.runtime.Manifest, TrustedRuntime: true}
 	catalog, err := device.catalog(ctx, "")
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
 	if catalog.CatalogStatus == "unavailable" {
-		return false, errors.New("native Pi catalog unavailable")
+		return "", false, errors.New("native Pi catalog unavailable")
 	}
 	for _, model := range catalog.Models {
 		if model.Provider == provider && model.ID == id && (thinking == "" || slices.Contains(model.ThinkingLevels, thinking)) {
 			// The bridge registers its models even before the separate Claude
 			// subscription is connected. Catalog presence alone is not enough.
-			if provider == "claude-bridge" {
-				return (&claudeLogin{device: device}).status(ctx) == "completed", nil
+			if provider == "claude-bridge" && (&claudeLogin{device: device}).status(ctx) != "completed" {
+				return "", false, nil
 			}
-			return true, nil
+			if strings.TrimSpace(model.Name) == "" {
+				return model.ID, true, nil
+			}
+			return model.Name, true, nil
 		}
 	}
-	return false, nil
+	return "", false, nil
 }
 
 // Models are Pi's catalog and default, never a host-owned preference.

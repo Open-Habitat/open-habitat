@@ -404,6 +404,17 @@ for change in ({"lifecycle": "idle"}, {"lifecycle": None}, {"title": None}, {"ui
 for missing in ("title", "lifecycle", "agent_id", "workspace_id"):
     must_reject("agent-conversation-list.schema.json", {**conversation_list, "sessions": [{k: v for k, v in conversation_row.items() if k != missing}]})
 
+handoff_offer = {"idempotency_key": "00000000-0000-4000-8000-000000000003", "title": "Review", "preview": "Review the draft", "prompt": "Check the examples."}
+handoff_choice = {"provider": "anthropic", "model": "example", "thinking": "high"}
+handoff_request = {**handoff_offer, "model_choice": handoff_choice}
+handoff_read = {"schema_version": 1, "ancestors": [], "offer": {**handoff_request, "model_name": "Synthetic Example"}}
+for schema, data in (("agent-handoff.schema.json", handoff_offer), ("agent-handoff.schema.json", handoff_request), ("conversation-handoff.schema.json", handoff_read)):
+    Draft202012Validator(schemas[schema], registry=registry).validate(data)
+for choice in (None, {"provider": "anthropic"}, {"model": "example"}, {**handoff_choice, "thinking": "turbo"}):
+    must_reject("agent-handoff.schema.json", {**handoff_offer, "model_choice": choice})
+must_reject("agent-handoff.schema.json", handoff_read["offer"])
+must_reject("conversation-handoff.schema.json", {**handoff_read, "offer": {**handoff_offer, "model_name": "Synthetic Example"}})
+
 work = json.loads((BASE / "examples/agent-work.json").read_text())
 work_row = work["conversations"][1]
 for change in ({"activities": []}, {"activities": ["idle"]}, {"processes": [{"id": "p", "name": "x", "command": "make"}]}, {"workspace_id": ""}, {"uid": 123}):

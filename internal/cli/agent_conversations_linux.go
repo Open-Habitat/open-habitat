@@ -137,7 +137,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		action = "archive"
 		allowed = "--conversation"
 	case "handoff create":
-		allowed = "--current --title --preview --text-file --idempotency-key"
+		allowed = "--current --title --preview --text-file --idempotency-key --provider --model --thinking"
 	case "handoff show":
 		req.method = "GET"
 		allowed = "--current"
@@ -185,7 +185,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 			continue
 		}
 		i++
-		if i == len(args) || (flag == "--archived" || flag == "--title") && strings.HasPrefix(args[i], "--") {
+		if i == len(args) || (flag == "--archived" || flag == "--title" || flag == "--provider" || flag == "--model" || flag == "--thinking") && strings.HasPrefix(args[i], "--") {
 			return req, usage("missing value for " + flag)
 		}
 		if args[i] == "" || strings.TrimSpace(args[i]) != args[i] {
@@ -240,6 +240,14 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		if values["--current"] == "" || values["--title"] == "" || values["--preview"] == "" || values["--text-file"] == "" || !launchPattern.MatchString(values["--idempotency-key"]) {
 			return req, usage("handoff create requires --current, --title, --preview, --text-file FILE|- and a UUID --idempotency-key")
 		}
+		provider, model, thinking := values["--provider"], values["--model"], values["--thinking"]
+		modelRequested := provider != "" || model != "" || thinking != ""
+		if modelRequested && (provider == "" || model == "") {
+			return req, usage("handoff model choice requires both --provider and --model; omit all three options to keep the current model")
+		}
+		if modelRequested && !daemon.ValidHandoffModelChoice(provider, model, thinking) {
+			return req, usage(fmt.Sprintf("invalid handoff model choice: provider %q, model %q, thinking %q; use a native provider, catalog ID and optional thinking level from agent model list --json", provider, model, thinking))
+		}
 		if os.Getenv("TASKFLEET_RUN_ID") != "" {
 			return req, &cliError{code: "handoff_unavailable", message: "a Taskfleet worker cannot offer a handoff for its conductor", exit: 1}
 		}
@@ -264,6 +272,13 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		}
 		req.path = daemon.AgentHandoffPath + "?" + query
 		body = map[string]any{"title": values["--title"], "preview": values["--preview"], "prompt": string(text), "idempotency_key": values["--idempotency-key"]}
+		if modelRequested {
+			choice := map[string]string{"provider": provider, "model": model}
+			if thinking != "" {
+				choice["thinking"] = thinking
+			}
+			body["model_choice"] = choice
+		}
 	}
 	if action != "" {
 		id := values["--conversation"]

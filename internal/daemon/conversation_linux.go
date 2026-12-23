@@ -156,6 +156,8 @@ type ConversationController struct {
 	// fixtureLimits stands in for root's live-limits file in the synthetic
 	// browser host only. Protected by mu.
 	fixtureLimits func() ([]byte, error)
+	// The synthetic model lookup defaults to accepting arbitrary fixture IDs.
+	fixtureCatalogModel func(provider, id, thinking string) (string, bool, error)
 	// fixtureSnapshotGate, in the synthetic browser host only, runs inside
 	// a snapshot read after it has begun observing and before it takes its
 	// journal cursor: a test lands a write inside that window with it.
@@ -350,6 +352,13 @@ func ConversationHandlerWithFixtureRuntime(ctx context.Context, cfg transport.Co
 	watchCfg := c.nativeCfg()
 	go watchNativeHistory(ctx, watchCfg, c.journal, nil)
 	return c
+}
+
+// FixtureSetCatalogModel installs synthetic model availability before serving requests.
+func (c *ConversationController) FixtureSetCatalogModel(lookup func(provider, id, thinking string) (string, bool, error)) {
+	if c.fixture {
+		c.fixtureCatalogModel = lookup
+	}
 }
 
 // FixtureShutdown reaps native children before a browser-host incarnation is

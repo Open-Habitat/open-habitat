@@ -30,6 +30,7 @@ type Offer = {
   title: string;
   preview: string;
   prompt: string;
+  modelName?: string;
 };
 type Opening = { title: string; prompt: string };
 type Read = {
@@ -67,7 +68,7 @@ function decodeRead(value: unknown, id: string): Read {
   const body = record(value);
   if (body.schema_version !== 1) return empty;
   const parsed = record(body.offer);
-  const { idempotency_key, title, preview, prompt } = parsed;
+  const { idempotency_key, title, preview, prompt, model_name } = parsed;
   const transition = record(body.transition);
   const to = `pi:${transition.to}`;
   return {
@@ -77,7 +78,13 @@ function decodeRead(value: unknown, id: string): Read {
       typeof title === "string" &&
       typeof preview === "string" &&
       typeof prompt === "string"
-        ? { idempotency_key, title, preview, prompt }
+        ? {
+            idempotency_key,
+            title,
+            preview,
+            prompt,
+            modelName: typeof model_name === "string" ? model_name : undefined,
+          }
         : undefined,
     opening: isConversation(body.previous)
       ? openingOf(body.opening)
@@ -401,6 +408,7 @@ export function HandoffCard({
           <div className="ah-handoff-summary">
             <h3 className="ah-handoff-title">{offer.title}</h3>
             <p>{offer.preview}</p>
+            {offer.modelName ? <p>{t.continuesOn(offer.modelName)}</p> : null}
           </div>
           <details key={offer.idempotency_key}>
             <summary data-testid="handoff-inspect">{t.inspect}</summary>

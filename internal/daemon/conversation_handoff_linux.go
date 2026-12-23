@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -23,11 +24,28 @@ const handoffRecordKey = "conversation_handoff"
 
 const handoffOfferKey = "conversation_handoff_offer"
 
+type handoffModelChoice struct {
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
+	Thinking string `json:"thinking,omitempty"`
+}
+
+func ValidHandoffModelChoice(provider, model, thinking string) bool {
+	return piConversationProvider(provider) && model != "" && len(model) <= 160 && utf8.ValidString(model) &&
+		strings.TrimSpace(model) == model && strings.IndexFunc(model, unicode.IsControl) < 0 && (thinking == "" || validThinking(thinking))
+}
+
+type handoffOfferRequest struct {
+	Key     string              `json:"idempotency_key"`
+	Title   string              `json:"title"`
+	Preview string              `json:"preview"`
+	Prompt  string              `json:"prompt"`
+	Choice  *handoffModelChoice `json:"model_choice,omitempty"`
+}
+
 type handoffOffer struct {
-	Key     string `json:"idempotency_key"`
-	Title   string `json:"title"`
-	Preview string `json:"preview"`
-	Prompt  string `json:"prompt"`
+	handoffOfferRequest
+	ModelName string `json:"model_name,omitempty"` // only when the model differs from the source
 }
 
 type handoffAttempt struct {
@@ -47,10 +65,15 @@ type handoffOffers struct {
 	Spent     map[string]string `json:"spent"`
 }
 
-func offerDigest(o handoffOffer) string {
+func offerDigest(o handoffOfferRequest) string {
 	b, _ := json.Marshal(o)
 	digest := sha256.Sum256(b)
 	return hex.EncodeToString(digest[:])
+}
+
+// Offers read from disk have different pointers even when the choice agrees.
+func (o *handoffOffer) matches(other handoffOffer) bool {
+	return o != nil && o.ModelName == other.ModelName && offerDigest(o.handoffOfferRequest) == offerDigest(other.handoffOfferRequest)
 }
 
 func readHandoffOffers(state workspaceVisibility, id string) (handoffOffers, error) {
@@ -219,24 +242,106 @@ func handoffObservation(w http.ResponseWriter, status int, code string, offer *h
 	historyJSON(w, view)
 }
 
+type handoffOfferCheck struct {
+	source     *conversation
+	generation uint64
+	commands   int
+	name       string
+}
+
+func decodeHandoffOffer(r *http.Request) (handoffOfferRequest, bool) {
+	var wire struct {
+		handoffOfferRequest
+		ModelChoice json.RawMessage `json:"model_choice"`
+	}
+	if decodeControl(r, &wire, 76000) != nil || !attachmentID.MatchString(wire.Key) || !validTitle(wire.Title) || !ValidHandoffText(wire.Preview, wire.Prompt) {
+		return handoffOfferRequest{}, false
+	}
+	if wire.ModelChoice != nil {
+		var model struct {
+			Provider string          `json:"provider"`
+			Model    string          `json:"model"`
+			Thinking json.RawMessage `json:"thinking"`
+		}
+		decoder := json.NewDecoder(bytes.NewReader(wire.ModelChoice))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&model) != nil {
+			return handoffOfferRequest{}, false
+		}
+		var thinking string
+		if model.Thinking != nil && (json.Unmarshal(model.Thinking, &thinking) != nil || !validThinking(thinking)) ||
+			!ValidHandoffModelChoice(model.Provider, model.Model, thinking) {
+			return handoffOfferRequest{}, false
+		}
+		wire.Choice = &handoffModelChoice{Provider: model.Provider, Model: model.Model, Thinking: thinking}
+	}
+	return wire.handoffOfferRequest, true
+}
+
 func (c *ConversationController) offerHandoff(w http.ResponseWriter, r *http.Request) {
 	q, invalid := parseAgentConversation(r)
-	var in handoffOffer
 	show := r.Method == http.MethodGet
-	if invalid || !q.current || show && (r.ContentLength > 0 || len(r.TransferEncoding) != 0) ||
-		!show && (decodeControl(r, &in, 76000) != nil || !attachmentID.MatchString(in.Key) || !validTitle(in.Title) || !ValidHandoffText(in.Preview, in.Prompt)) {
+	if invalid || !q.current || show && (r.ContentLength > 0 || len(r.TransferEncoding) != 0) {
 		snapshotError(w, 400, "invalid_arguments")
 		return
 	}
+	var in handoffOfferRequest
+	if !show {
+		var valid bool
+		if in, valid = decodeHandoffOffer(r); !valid {
+			snapshotError(w, 400, "invalid_arguments")
+			return
+		}
+	}
+	check := c.recordHandoffOffer(w, q, show, in, nil)
+	if check == nil {
+		return
+	}
+	// Native catalog work must not hold turn admission or visibility locks.
+	// Recheck the launch, turn and offer before writing anything.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(25 * time.Second))
+	name, code := c.checkHandoffModel(r.Context(), in.Choice)
+	if code != "" {
+		handoffModelError(w, code)
+		return
+	}
+	check.name = name
+	c.recordHandoffOffer(w, q, false, in, check)
+}
+
+func (c *ConversationController) checkHandoffModel(ctx context.Context, choice *handoffModelChoice) (string, string) {
+	if !ValidHandoffModelChoice(choice.Provider, choice.Model, choice.Thinking) {
+		return "", "handoff_model_unavailable"
+	}
+	name, ok, err := c.conversationCatalogModel(ctx, choice.Provider, choice.Model, choice.Thinking)
+	if err != nil {
+		return "", "handoff_model_catalog_unavailable"
+	}
+	if !ok {
+		return "", "handoff_model_unavailable"
+	}
+	return name, ""
+}
+
+func handoffModelError(w http.ResponseWriter, code string) {
+	if code == "handoff_model_catalog_unavailable" {
+		writeSnapshotProblem(w, 503, code, "The available models could not be checked. Nothing was started on another model.", nil)
+		return
+	}
+	writeSnapshotProblem(w, 409, code, "The chosen model or thinking level is unavailable. No other model was used.", nil)
+}
+
+func (c *ConversationController) recordHandoffOffer(w http.ResponseWriter, q agentConversationQuery, show bool, in handoffOfferRequest, check *handoffOfferCheck) *handoffOfferCheck {
 	id := strings.TrimPrefix(q.id, "pi:")
 	preferencesLock.Lock()
 	defer preferencesLock.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := c.sessions[id]
-	if c.closed || s == nil || !liveChild(s) || s.dead || s.rpc.closing.Load() || s.rpc.processGeneration != q.generation || s.workspace != q.workspace || s.state == "starting" || s.state == "stopping" {
+	if c.closed || s == nil || !liveChild(s) || s.dead || s.rpc.closing.Load() || s.rpc.processGeneration != q.generation || s.workspace != q.workspace || s.state == "starting" || s.state == "stopping" ||
+		check != nil && (check.source != s || check.generation != s.turnGeneration || check.commands != len(s.commands)) {
 		snapshotError(w, 409, "current_context_stale")
-		return
+		return nil
 	}
 	if !show {
 		visibilityWriter.Lock()
@@ -245,54 +350,74 @@ func (c *ConversationController) offerHandoff(w http.ResponseWriter, r *http.Req
 	state, err := loadVisibility(c.home)
 	if err != nil {
 		snapshotError(w, 503, "native_source_unavailable")
-		return
+		return nil
 	}
 	visible, reason := c.handoffViewLocked(state, id)
 	if show {
 		handoffObservation(w, 200, "", visible, reason)
-		return
+		return nil
 	}
 	if reason == "disabled" || reason == "unavailable" {
 		snapshotError(w, 409, "handoff_unavailable")
-		return
+		return nil
 	}
 	o, err := readHandoffOffers(state, id)
 	if err != nil {
 		snapshotError(w, 503, "native_source_unavailable")
-		return
+		return nil
 	}
 	digest := offerDigest(in)
 	if prior, spent := o.Spent[in.Key]; spent {
 		if prior != digest {
 			snapshotError(w, 409, "idempotency_conflict")
-			return
+			return nil
 		}
 		if o.Offer == nil || o.Offer.Key != in.Key || reason == "started" {
 			handoffObservation(w, 409, "handoff_stale", visible, reason)
-			return
+			return nil
 		}
 		historyJSON(w, map[string]any{"schema_version": 1, "offer_id": in.Key})
-		return
+		return nil
 	}
 	if reason == "started" || len(o.Spent) >= 128 {
 		snapshotError(w, 409, "handoff_unavailable")
-		return
+		return nil
+	}
+	// A held message has already superseded the offering turn, even before
+	// the child takes it. Its admission cannot retire an offer made later.
+	if len(s.held) != 0 {
+		snapshotError(w, 409, "handoff_busy")
+		return nil
 	}
 	// Dismissing a proposal hides it, but does not permit another in that turn.
 	if o.Offer != nil || o.Reason == "dismissed" || s.handoff != nil && s.handoff.starting {
 		handoffObservation(w, 409, "handoff_already_offered", visible, reason)
-		return
+		return nil
+	}
+	offer := &handoffOffer{handoffOfferRequest: in}
+	if in.Choice != nil {
+		if check == nil {
+			// A held message is admitted before its turn starts.
+			return &handoffOfferCheck{source: s, generation: s.turnGeneration, commands: len(s.commands)}
+		}
+		// The model observed at Pi readiness (or the first-send choice) is
+		// fixed for this conversation in Habitat. Do not query a busy source
+		// just to label the card: a timed-out RPC can close its writer.
+		if chosen := s.startupChoice; chosen == nil || chosen.Provider != in.Choice.Provider || chosen.Model != in.Choice.Model {
+			offer.ModelName = check.name
+		}
 	}
 	if o.Spent == nil {
 		o.Spent = make(map[string]string)
 	}
-	o.Spent[in.Key], o.Offer, o.OfferedAt, o.Reason = digest, &in, time.Now().UTC(), ""
+	o.Spent[in.Key], o.Offer, o.OfferedAt, o.Reason = digest, offer, time.Now().UTC(), ""
 	if putHandoffOffers(state, id, o) != nil || saveVisibility(c.home, state) != nil {
 		snapshotError(w, 503, "native_source_unavailable")
-		return
+		return nil
 	}
 	c.handoffChanged(id)
 	historyJSON(w, map[string]any{"schema_version": 1, "offer_id": in.Key})
+	return nil
 }
 
 func handoffAnnotation(state workspaceVisibility, id string) handoffLink {
@@ -597,8 +722,8 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		c.mu.Unlock()
 		deferWake = false
 		c.wakeFire.Unlock()
-		// Use the ordinary continuation ownership proof and startup path. An
-		// inventory and the current model still have to come from a live Pi.
+		// Use the ordinary continuation ownership proof and startup path. The
+		// process inventory and any inherited model still come from live Pi.
 		release, ok := c.proofPermit(ctx)
 		if !ok {
 			snapshotError(w, 409, "handoff_busy")
@@ -660,11 +785,20 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		snapshotError(w, 409, code)
 		return
 	}
-	modelState, err := s.rpc.requestQueue("get_state", "", 3*time.Second)
-	model := modelState.Choice
-	if err != nil || !modelState.Accepted || model == nil || !piConversationProvider(model.Provider) || model.Model == "" || !validThinking(model.Thinking) {
-		snapshotError(w, 409, "handoff_model_unavailable")
-		return
+	var model *piStartupChoice
+	if choice := offer.Choice; choice != nil {
+		if _, code := c.checkHandoffModel(ctx, choice); code != "" {
+			handoffModelError(w, code)
+			return
+		}
+		model = &piStartupChoice{Provider: choice.Provider, Model: choice.Model, Thinking: choice.Thinking}
+	} else {
+		modelState, err := s.rpc.requestQueue("get_state", "", 3*time.Second)
+		model = modelState.Choice
+		if err != nil || !modelState.Accepted || model == nil || !piConversationProvider(model.Provider) || model.Model == "" || !validThinking(model.Thinking) {
+			snapshotError(w, 409, "handoff_model_unavailable")
+			return
+		}
 	}
 	to, ok := uuid()
 	if !ok {
@@ -711,12 +845,18 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	}()
 	for dest != nil {
 		c.mu.Lock()
-		state, dead := dest.state, dest.dead
+		state, dead, problem := dest.state, dest.dead, dest.startProblem
 		c.mu.Unlock()
+		if problem == "handoff_model_unavailable" {
+			handoffModelError(w, problem)
+			return
+		}
 		if state == "idle" && !dead {
 			break
 		}
-		if state != "starting" || dead || !handoffPause(ctx) {
+		// The watcher can reap the child before awaitReady publishes its
+		// startup result. Wait for that result, including a model refusal.
+		if state != "starting" || !handoffPause(ctx) {
 			snapshotError(w, 409, "handoff_start_failed")
 			return
 		}
@@ -800,7 +940,7 @@ func (c *ConversationController) claimHandoff(ctx context.Context, source, dest 
 		return "handoff_unavailable"
 	}
 	stored, err := readHandoffOffers(state, source.id)
-	if err != nil || stored.Offer == nil || *stored.Offer != o.handoffOffer || !o.current(source) || !handoffIdle(source) || c.sessions[source.id] != source || archiveFact(state, nil, "pi:"+source.id) != "active" || handoffAnnotation(state, source.id).To != "" {
+	if err != nil || !stored.Offer.matches(o.handoffOffer) || !o.current(source) || !handoffIdle(source) || c.sessions[source.id] != source || archiveFact(state, nil, "pi:"+source.id) != "active" || handoffAnnotation(state, source.id).To != "" {
 		return "handoff_stale"
 	}
 	if c.sessions[dest.id] != dest || !liveChild(dest) || !handoffIdle(dest) || dest.dead || !dest.handoffOpening || dest.cwd != source.cwd || dest.workspace != source.workspace {
@@ -922,7 +1062,7 @@ func (c *ConversationController) quietHandoffSource(source *conversation, o *han
 		return
 	}
 	stored, err := readHandoffOffers(state, link.From)
-	if err != nil || stored.Offer == nil || *stored.Offer != o.handoffOffer {
+	if err != nil || !stored.Offer.matches(o.handoffOffer) {
 		return
 	}
 	link.ContinuedTitle = o.Title

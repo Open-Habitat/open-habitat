@@ -19,10 +19,12 @@ import (
 	"github.com/open-habitat/open-habitat/internal/cli"
 )
 
+const handoffFixtureModel = "gpt-6-astra"
+
 // Only the synthetic Pi invokes this. Reading the generated launch extension
 // proves the real launch delivered the instructions; the fixture is not a
 // model, and does not prove that a model would follow them unprompted.
-func syntheticHandoffOffer(args []string, home string) {
+func syntheticHandoffOffer(args []string, home string, chooseModel bool) {
 	for i := 1; i < len(args); i++ {
 		if args[i-1] != "--extension" || filepath.Base(args[i]) != "host-context.mjs" {
 			continue
@@ -43,6 +45,9 @@ func syntheticHandoffOffer(args []string, home string) {
 		}
 		key := strings.ToLower(randomFakeID())
 		flags := []string{"--current", "--title", "Puhelinnäkymän tarkistus", "--preview", "Tarkista valmis reittisivu puhelimella.", "--text-file", f.Name(), "--idempotency-key", key}
+		if chooseModel {
+			flags = append(flags, "--provider", "openai-codex", "--model", handoffFixtureModel, "--thinking", "xhigh")
+		}
 		transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", filepath.Join(home, "agent.sock"))
 		}}

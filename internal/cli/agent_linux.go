@@ -300,6 +300,9 @@ func agentRequestTimeout(path string) time.Duration {
 	if path == daemon.AgentModelsPath {
 		timeout = 16 * time.Second // Native catalog lookup has a 12-second deadline.
 	}
+	if path == daemon.AgentHandoffPath {
+		timeout = 28 * time.Second // Explicit choice: native catalog and optional Claude status.
+	}
 	if path == daemon.AgentSchedulesPath || strings.HasPrefix(path, daemon.AgentSchedulesPath+"/") {
 		timeout = 35 * time.Second // Create checks the workspace; list reads run outcomes.
 	}
@@ -366,6 +369,14 @@ func agentResponseError(method, path string, status int, code string) error {
 		switch code {
 		case "handoff_unavailable":
 			return &cliError{code: code, message: "handoff is available only in the current personal conversation with Conversation handoff enabled; continue here", exit: 1}
+		case "handoff_model_unavailable":
+			return &cliError{code: code, message: "the requested handoff model or thinking level is not available; no offer was published; check agent model list --json and do not substitute a different model", exit: 1}
+		case "handoff_model_catalog_unavailable":
+			return system(code, "the available models could not be checked; no offer was published")
+		case "handoff_busy":
+			return &cliError{code: code, message: "a new message is waiting; no offer was published; let that turn run before offering again", exit: 1}
+		case "current_context_stale":
+			return &cliError{code: code, message: "the current launch or its work changed; do not offer the previous turn's handoff", exit: 1}
 		case "handoff_stale", "handoff_already_offered":
 			return &cliError{code: code, message: "inspect what the person currently sees with agent handoff show --current --json; do not make a probe offer", exit: 1}
 		}

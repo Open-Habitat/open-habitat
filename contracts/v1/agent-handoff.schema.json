@@ -4,7 +4,10 @@
   "title": "AgentHandoff",
   "description": "GET or POST /agent/v1/handoff in a verified current launch. GET observes the card the person can see without changing it. POST offers, but never starts, a next conversation.",
   "oneOf": [
-    { "$ref": "conversation-handoff.schema.json#/$defs/offer" },
+    {
+      "$ref": "conversation-handoff.schema.json#/$defs/offer",
+      "not": { "required": ["model_name"] }
+    },
     {
       "type": "object", "additionalProperties": false,
       "required": ["schema_version", "offer_id"],

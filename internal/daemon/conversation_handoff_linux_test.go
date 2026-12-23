@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -128,6 +129,166 @@ func TestHandoffOfferSurvivesPiRestart(t *testing.T) {
 	}
 	call(c, second, "GET", "", 200, `"reason":"experiment_reset"`)
 	call(c, second, "POST", body(nextKey, "Changed"), 409, `"idempotency_conflict"`)
+}
+
+func TestHandoffModelChoice(t *testing.T) {
+	for _, tc := range []struct {
+		name, request, provider, model, thinking, display, refusal string
+	}{
+		{name: "inherited", provider: "openai-codex", model: "fake", thinking: "off"},
+		{name: "explicit", request: `,"model_choice":{"provider":"anthropic","model":"example","thinking":"high"}`, provider: "anthropic", model: "example", thinking: "high", display: "Synthetic Example"},
+		{name: "native thinking", request: `,"model_choice":{"provider":"anthropic","model":"example"}`, provider: "anthropic", model: "example", thinking: "off", display: "Synthetic Example"},
+		{name: "same model", request: `,"model_choice":{"provider":"openai-codex","model":"fake"}`, provider: "openai-codex", model: "fake", thinking: "off"},
+		{name: "removed", request: `,"model_choice":{"provider":"anthropic","model":"example"}`, display: "Synthetic Example", refusal: "removed"},
+		{name: "native fallback", request: `,"model_choice":{"provider":"anthropic","model":"example"}`, display: "Synthetic Example", refusal: "fallback"},
+		{name: "new held turn", request: `,"model_choice":{"provider":"anthropic","model":"example"}`, refusal: "held"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHeldHarness(t)
+			h.setFile("background", "on")
+			h.setFile("background-state", "finished")
+			c, stop := h.daemon()
+			defer stop()
+			var available atomic.Bool
+			available.Store(true)
+			var duringLookup func()
+			c.FixtureSetCatalogModel(func(provider, id, thinking string) (string, bool, error) {
+				if provider == "openai-codex" && id == "fake" && thinking == "" {
+					return "Synthetic Source", true, nil
+				}
+				if !available.Load() || provider != "anthropic" || id != "example" || thinking != "" && thinking != "high" {
+					return "", false, nil
+				}
+				if duringLookup != nil {
+					duringLookup()
+				}
+				return "Synthetic Example", true, nil
+			})
+			if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+				t.Fatal(err)
+			}
+			from := h.create(c)
+			c.mu.Lock()
+			source := c.sessions[from]
+			c.mu.Unlock()
+			if w := h.send(c, from, "Synthetic first turn", heldA); w.Code != 200 {
+				t.Fatal(w.Code, w.Body)
+			}
+			h.eventually("source idle with native history", func() bool {
+				c.mu.Lock()
+				settled := source.settled && handoffIdle(source)
+				c.mu.Unlock()
+				return settled && h.receipt(c, from, heldA) == "accepted" && c.handoffNativePath(source) != ""
+			})
+			const key = "22222222-2222-4222-8222-222222222222"
+			base := `{"idempotency_key":"` + key + `","title":"Next","preview":"Review the draft","prompt":"Synthetic opening"`
+			create := func(choice string) *httptest.ResponseRecorder {
+				path := fmt.Sprintf("%s?current=true&id=pi:%s&workspace_id=%s&generation=%s", AgentHandoffPath, from, h.workspace, source.rpc.processGeneration)
+				r := httptest.NewRequest("POST", path, strings.NewReader(base+choice+"}"))
+				r.Header.Set("Content-Type", "application/json")
+				w := httptest.NewRecorder()
+				c.offerHandoff(w, r)
+				return w
+			}
+			for _, invalid := range []string{
+				`,"model_choice":null`,
+				`,"model_choice":{"provider":"anthropic","model":"example","thinking":null}`,
+				`,"model_choice":{"model":"example"}`,
+				`,"model_choice":{"provider":"anthropic","model":"example","thinking":"turbo"}`,
+				`,"model_choice":{"provider":"unknown","model":"example"}`,
+			} {
+				if w := create(invalid); w.Code != 400 {
+					t.Fatalf("malformed choice: %d %s", w.Code, w.Body)
+				}
+			}
+			for _, unavailable := range []string{
+				`,"model_choice":{"provider":"anthropic","model":"missing"}`,
+				`,"model_choice":{"provider":"anthropic","model":"example","thinking":"max"}`,
+			} {
+				if w := create(unavailable); w.Code != 409 || !strings.Contains(w.Body.String(), `"code":"handoff_model_unavailable"`) {
+					t.Fatalf("unavailable choice: %d %s", w.Code, w.Body)
+				}
+			}
+			if tc.refusal == "held" {
+				c.mu.Lock()
+				source.compacting = true
+				generation := source.turnGeneration
+				c.mu.Unlock()
+				duringLookup = func() {
+					// Simulate message admission while the catalog is being read.
+					w := h.send(c, from, "New direction", heldB)
+					c.mu.Lock()
+					stillSameTurn := generation == source.turnGeneration
+					c.mu.Unlock()
+					if w.Code != 200 || h.receipt(c, from, heldB) != "held" || !stillSameTurn {
+						t.Fatalf("expected a held message before its turn: %d %s", w.Code, w.Body)
+					}
+				}
+				if w := create(tc.request); w.Code != 409 || !strings.Contains(w.Body.String(), `"code":"current_context_stale"`) {
+					t.Fatalf("held message did not fence the old offer: %d %s", w.Code, w.Body)
+				}
+				duringLookup = nil
+				for _, choice := range []string{tc.request, ""} {
+					if w := create(choice); w.Code != 409 || !strings.Contains(w.Body.String(), `"code":"handoff_busy"`) {
+						t.Fatalf("offer after held admission: %d %s", w.Code, w.Body)
+					}
+				}
+				state, err := loadVisibility(h.root)
+				offers, readErr := readHandoffOffers(state, from)
+				if err != nil || readErr != nil || offers.Offer != nil || len(offers.Spent) != 0 {
+					t.Fatal("the stale request committed an offer or spent its key")
+				}
+				return
+			}
+			if w := create(tc.request); w.Code != 200 {
+				t.Fatalf("offer: %d %s", w.Code, w.Body)
+			}
+			if w := create(`,"model_choice":{"provider":"anthropic","model":"different"}`); w.Code != 409 || !strings.Contains(w.Body.String(), "idempotency_conflict") {
+				t.Fatalf("changed choice under spent key: %d %s", w.Code, w.Body)
+			}
+			observed := httptest.NewRecorder()
+			c.readHandoff(observed, from)
+			var read struct{ Offer *handoffOffer }
+			if err := json.Unmarshal(observed.Body.Bytes(), &read); err != nil || read.Offer == nil || read.Offer.ModelName != tc.display || (read.Offer.Choice == nil) != (tc.request == "") {
+				t.Fatalf("persisted card: %s (%v)", observed.Body, err)
+			}
+			switch tc.refusal {
+			case "removed":
+				available.Store(false)
+			case "fallback":
+				h.setFile("handoff-model-fallback", "on")
+			}
+			w := httptest.NewRecorder()
+			c.startHandoff(w, t.Context(), from, key)
+			if tc.refusal != "" {
+				if w.Code != 409 || !strings.Contains(w.Body.String(), `"code":"handoff_model_unavailable"`) {
+					t.Fatalf("continue refusal: %d %s", w.Code, w.Body)
+				}
+				state, err := loadVisibility(h.root)
+				if err != nil || handoffAnnotation(state, from).To != "" || archiveFact(state, err, "pi:"+from) != "active" {
+					t.Fatal("refusal moved or retired the source", err)
+				}
+				if tc.refusal == "removed" && len(h.lines("launches.log")) != 1 {
+					t.Fatal("launched a successor after catalog refusal")
+				}
+				return
+			}
+			var started struct{ Transition handoffLink }
+			if err := json.Unmarshal(w.Body.Bytes(), &started); w.Code != 200 || err != nil || started.Transition.To == "" {
+				t.Fatalf("continue: %d %s (%v)", w.Code, w.Body, err)
+			}
+			c.mu.Lock()
+			actual := *c.sessions[started.Transition.To].startupChoice
+			c.mu.Unlock()
+			if actual.Provider != tc.provider || actual.Model != tc.model || actual.Thinking != tc.thinking {
+				t.Fatalf("ready successor choice: %+v", actual)
+			}
+			h.eventually("source archived after native proof", func() bool {
+				state, err := loadVisibility(h.root)
+				return err == nil && handoffAnnotation(state, from).Archived
+			})
+		})
+	}
 }
 
 func TestHandoffLinkCanShareArchiveAnnotation(t *testing.T) {
@@ -304,7 +465,7 @@ func TestHandoffClaimAfterDaemonRestartKeepsSourceUntilArchive(t *testing.T) {
 		}
 	}
 	absent()
-	offer := handoffOffer{Key: key, Title: "Jatko", Preview: "Esikatselu", Prompt: "Avaava viesti"}
+	offer := handoffOffer{handoffOfferRequest: handoffOfferRequest{Key: key, Title: "Jatko", Preview: "Esikatselu", Prompt: "Avaava viesti"}}
 	c.sessions = map[string]*conversation{from: {id: from, handoff: &handoffAttempt{handoffOffer: offer, starting: true, claimed: true}}}
 	read(to, `"previous_state":"opening"`, `"opening":{"prompt":"Avaava viesti","title":"Jatko"}`)
 	c.sessions[from].handoff.Key = "44444444-4444-4444-8444-444444444444"
@@ -363,7 +524,7 @@ func TestHandoffMovesStoppedWaitWorkers(t *testing.T) {
 		t.Fatal(err)
 	}
 	link := handoffLink{From: takeoverOld, To: turnTestID, Key: "33333333-3333-4333-8333-333333333333"}
-	o := &handoffAttempt{handoffOffer: handoffOffer{Key: link.Key, Title: "Next phase"}, starting: true, claimed: true}
+	o := &handoffAttempt{handoffOffer: handoffOffer{handoffOfferRequest: handoffOfferRequest{Key: link.Key, Title: "Next phase"}}, starting: true, claimed: true}
 	state, err := loadVisibility(home)
 	if err != nil || putHandoff(state, link) != nil || putHandoffOffers(state, link.From, handoffOffers{Offer: &o.handoffOffer}) != nil || saveVisibility(home, state) != nil {
 		t.Fatalf("persist claim: %v", err)
@@ -433,7 +594,7 @@ func TestHandoffUndeliveredSuccessorStopsWorking(t *testing.T) {
 	const from = "11111111-1111-4111-8111-111111111111"
 	const to = "22222222-2222-4222-8222-222222222222"
 	c := &ConversationController{home: t.TempDir(), closed: true}
-	o := &handoffAttempt{handoffOffer: handoffOffer{Key: "33333333-3333-4333-8333-333333333333"}, starting: true, claimed: true}
+	o := &handoffAttempt{handoffOffer: handoffOffer{handoffOfferRequest: handoffOfferRequest{Key: "33333333-3333-4333-8333-333333333333"}}, starting: true, claimed: true}
 	source := &conversation{id: from, handoff: o}
 	dest := &conversation{id: to, handoffStarting: true}
 	c.sessions = map[string]*conversation{from: source, to: dest}

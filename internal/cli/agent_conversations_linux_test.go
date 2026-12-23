@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/daemon"
 )
@@ -185,6 +186,45 @@ func TestAgentHandoffShowCurrent(t *testing.T) {
 	for _, flags := range [][]string{nil, {"--current", "--title", "X"}, {"--current", "--current"}} {
 		if _, err := parseConversationRequest(append([]string{"handoff", "show"}, flags...)); err == nil {
 			t.Fatalf("accepted %q", flags)
+		}
+	}
+}
+
+func TestAgentHandoffCreateModel(t *testing.T) {
+	t.Setenv("TASKFLEET_RUN_ID", "")
+	t.Setenv("OPEN_HABITAT_CONVERSATION_ID", "pi:00000000-0000-4000-8000-000000000001")
+	t.Setenv("OPEN_HABITAT_WORKSPACE_ID", "ws_example123")
+	t.Setenv("OPEN_HABITAT_LAUNCH_GENERATION", "00000000-0000-4000-8000-000000000002")
+	file := filepath.Join(t.TempDir(), "handoff.txt")
+	if err := os.WriteFile(file, []byte("Read the draft."), 0600); err != nil {
+		t.Fatal(err)
+	}
+	base := []string{"handoff", "create", "--current", "--title", "Review", "--preview", "Check the draft", "--text-file", file, "--idempotency-key", "00000000-0000-4000-8000-000000000003"}
+	for _, tc := range []struct {
+		flags []string
+		want  string
+	}{
+		{},
+		{[]string{"--provider", "anthropic", "--model", "example"}, `{"model":"example","provider":"anthropic"}`},
+		{[]string{"--provider", "anthropic", "--model", "example", "--thinking", "high"}, `{"model":"example","provider":"anthropic","thinking":"high"}`},
+	} {
+		req, err := parseConversationRequest(append(base, tc.flags...))
+		var body map[string]json.RawMessage
+		if err != nil || json.Unmarshal(req.body, &body) != nil || string(body["model_choice"]) != tc.want {
+			t.Fatalf("handoff model flags %q: %s (%v)", tc.flags, req.body, err)
+		}
+		if budget := agentRequestTimeout(req.path); budget < 20*time.Second {
+			t.Fatalf("handoff request deadline %s cannot cover native catalog and provider checks", budget)
+		}
+	}
+	for _, invalid := range [][]string{
+		{"--model", "example"}, {"--provider", "anthropic"}, {"--thinking", "high"},
+		{"--provider", "anthropic", "--model", "--thinking"},
+		{"--provider", "unknown", "--model", "example"},
+		{"--provider", "anthropic", "--model", "example", "--thinking", "turbo"},
+	} {
+		if _, err := parseConversationRequest(append(base, invalid...)); err == nil {
+			t.Fatalf("accepted invalid handoff model flags %q", invalid)
 		}
 	}
 }

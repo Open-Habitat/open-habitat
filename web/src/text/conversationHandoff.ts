@@ -3,6 +3,7 @@ import { catalog } from "../i18n";
 export const conversationHandoffText = catalog(
   {
     label: "Ehdotus seuraavaksi",
+    continuesOn: (name: string) => `Jatkuu mallilla ${name}`,
     inspect: "Näytä aloitusviesti",
     start: "Jatka uudessa keskustelussa",
     stay: "Jatka tässä",
@@ -34,7 +35,9 @@ export const conversationHandoffText = catalog(
     handoff_work_unknown:
       "Käynnissä olevaa työtä ei voitu tarkistaa. Jatka tässä tai yritä myöhemmin uudelleen.",
     handoff_model_unavailable:
-      "Samaa mallia ei voitu varmistaa. Jatkoa ei aloitettu.",
+      "Jatkon malli tai päättelytaso ei ole käytettävissä. Voit jatkaa tässä keskustelussa.",
+    handoff_model_catalog_unavailable:
+      "Käytettävissä olevia malleja ei voitu tarkistaa. Jatkoa ei aloitettu. Yritä myöhemmin uudelleen.",
     handoff_stale: "Ehdotus ei ole enää ajantasainen. Jatka tässä.",
     handoff_unavailable: "Jatkumo ei ole käytössä tässä keskustelussa.",
     handoff_in_progress:
@@ -44,6 +47,7 @@ export const conversationHandoffText = catalog(
   },
   {
     label: "Suggested next step",
+    continuesOn: (name: string) => `Continues on ${name}`,
     inspect: "Show opening prompt",
     start: "Continue in a new conversation",
     stay: "Continue here",
@@ -75,7 +79,9 @@ export const conversationHandoffText = catalog(
     handoff_work_unknown:
       "Active work couldn't be checked. Continue here or try again later.",
     handoff_model_unavailable:
-      "The same model couldn't be verified. No continuation was started.",
+      "The continuation’s model or thinking level is unavailable. You can continue here.",
+    handoff_model_catalog_unavailable:
+      "Available models couldn't be checked. No continuation was started. Try again later.",
     handoff_stale: "The offer is no longer current. Continue here.",
     handoff_unavailable: "Conversation handoff is not available here.",
     handoff_in_progress:

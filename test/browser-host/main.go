@@ -670,6 +670,12 @@ esac
 		newConversations := func() (http.Handler, context.CancelFunc) {
 			ctx, cancel := context.WithCancel(context.Background())
 			c := daemon.ConversationHandlerWithFixtureRuntime(ctx, cfg, trusted, status, home, &core.PiRuntimeConfig{Node: self, Entry: "/synthetic/pi/dist/index.js", Manifest: "/synthetic/pi/package.json"})
+			c.FixtureSetCatalogModel(func(provider, id, thinking string) (string, bool, error) {
+				if provider == "openai-codex" && id == handoffFixtureModel {
+					return "GPT-6 Astra", scenario.Load() != "handoff-model-removed", nil
+				}
+				return id, true, nil
+			})
 			c.FixtureSetMultiplayerModel("gpt-example")
 			c.FixtureSetAGY(filepath.Join(repoRoot, "test", "fixtures", "fake-acp.py"))
 			subject := cfg.Subject
@@ -1792,7 +1798,7 @@ esac
 			case "/fixture/scenario":
 				name := r.URL.Query().Get("value")
 				switch name {
-				case "ready", "empty", "missing", "error", "partial", "malformed", "oversize", "delay", "native-error", "pi-blocked", "pi-onboarding", "pi-deltas", "pi-typed", "pi-visual-hold", "pi-no-reply", "pi-auth-failure", "pi-server-model-key-refused", "pi-model-unsupported", "pi-recap", "pi-recap-unsupported", "pi-recap-failing", "pi-rewind", "pi-reload", "pi-snapshots", "pi-slow-start", "pi-start-fail", "pi-slow-intake":
+				case "ready", "empty", "missing", "error", "partial", "malformed", "oversize", "delay", "native-error", "pi-blocked", "pi-onboarding", "pi-deltas", "pi-typed", "pi-visual-hold", "pi-no-reply", "pi-auth-failure", "pi-server-model-key-refused", "pi-model-unsupported", "pi-recap", "pi-recap-unsupported", "pi-recap-failing", "pi-rewind", "pi-reload", "pi-snapshots", "pi-slow-start", "pi-start-fail", "pi-slow-intake", "handoff-model-removed":
 					// Read by the fake Pi child at turn start. Switching back to ready
 					// keeps subsequent lab cases on the old, faster fixture.
 					if err := os.Remove(filepath.Join(tmp, "fakepi-start-fail")); err != nil && !os.IsNotExist(err) {

@@ -397,6 +397,11 @@ short preview:
 
     open-habitat agent handoff create --current --title 'Review examples' --preview 'Check the remaining examples against the draft.' --text-file handoff.txt --idempotency-key 00000000-0000-4000-8000-000000000001 --json
 
+Keep the current model unless the person asks to switch. Only then add
+`--provider P --model M [--thinking T]`, using the exact provider and model ID
+from `open-habitat agent model list --json`. If that choice is refused, say so;
+do not substitute another model.
+
 The command presents a card above the person's composer. Only the person can
 start it. A Pi stop does not retire the offer; the next turn does. Inspect it
 with `open-habitat agent handoff show --current --json`, which returns the

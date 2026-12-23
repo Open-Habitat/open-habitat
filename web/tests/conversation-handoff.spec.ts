@@ -99,6 +99,8 @@ for (const width of [1440, 390]) {
     await input(page).fill(draft);
     const offered = (await state(page, source)).offer;
     expect(offered.prompt).toContain(prompt);
+    expect(offered.model_choice).toBeUndefined();
+    await expect(card(page)).not.toContainText("Jatkuu mallilla");
     await expect(card(page)).not.toContainText(prompt, { useInnerText: true });
     await inspect.click();
     await expect(inspect).toHaveCSS("outline-style", "none");
@@ -265,6 +267,48 @@ for (const width of [1440, 390]) {
     }
   });
 }
+
+test("@handoff names the chosen model and never substitutes after it becomes unavailable", async ({
+  page,
+}) => {
+  const source = await setup(page);
+  await send(page, "fixture jatkumo model");
+  await expect(start(page)).toBeEnabled();
+  await expect(card(page)).toContainText("Jatkuu mallilla GPT-6 Astra");
+  const offered = (await state(page, source)).offer;
+  const choice = {
+    provider: "openai-codex",
+    model: "gpt-6-astra",
+    thinking: "xhigh",
+  };
+  expect(offered.model_choice).toEqual(choice);
+
+  const scenario = async (value: string) => {
+    expect(
+      (await page.request.get(`/fixture/scenario?value=${value}`)).ok(),
+    ).toBe(true);
+  };
+  await scenario("handoff-model-removed");
+  try {
+    await start(page).click();
+    await expect(card(page).getByRole("status")).toContainText(
+      "Jatkon malli tai päättelytaso ei ole käytettävissä",
+    );
+    expect(idOf(page)).toBe(source);
+    expect((await state(page, source)).transition).toBeUndefined();
+  } finally {
+    await scenario("ready");
+  }
+  await start(page).click();
+  await expect(page.getByTestId("handoff-opening")).toContainText(prompt);
+  const successor = idOf(page);
+  expect(successor).not.toBe(source);
+  const status = await page.request.get(
+    `/api/v1/conversations/${successor.slice(3)}/status`,
+  );
+  expect(status.ok()).toBe(true);
+  expect((await status.json()).startup_choice).toMatchObject(choice);
+});
 
 test("@handoff a stopped source still offers and starts the same continuation", async ({
   page,
