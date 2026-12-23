@@ -65,6 +65,7 @@ const fi = {
       "Kaikki tekoälypalvelut menevät tauolle. Käynnissä olevat vuorot saavat valmistua, mutta uusia ei ala kenelläkään. Kirjautumiset ja avaimet säilyvät.",
     ownKeys:
       "Ihmisten omat API-avaimet menevät tauolle, eikä uusia voi lisätä. Tilaukset ja sivuston antama avain toimivat edelleen. Avaimia ei poisteta.",
+    mail: "IMAP-, CalDAV- ja CardDAV-tilit, myös iCloud, menevät tauolle, eikä uusia voi yhdistää. Habitat ei enää kerro niistä agenteille. Tilit ja salasanat säilyvät, ja jokainen voi poistaa omansa. Agentti, joka jo tuntee komennon, voi silti ajaa sen komentorivillä.",
     editor:
       "Itse asennetut laajennukset eivät lataudu editorin seuraavassa käynnistyksessä. Mitään ei poisteta.",
     links:
@@ -148,6 +149,7 @@ export const siteRulesText = catalog(
         "Every AI service is paused. Turns in progress can finish, but nobody can start new ones. Sign-ins and keys are kept.",
       ownKeys:
         "People's own API keys are paused and new ones can't be added. Subscriptions and the key this site provides keep working. No keys are removed.",
+      mail: "IMAP, CalDAV and CardDAV accounts, including iCloud, are paused and new ones can't be connected. Habitat stops telling agents about them. Accounts and passwords are kept, and people can remove their own. An agent that already knows a command can still run it from a shell.",
       editor:
         "Installed extensions won't load the next time the editor starts. Nothing is removed.",
       links:

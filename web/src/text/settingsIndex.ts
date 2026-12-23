@@ -548,6 +548,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Personal API keys",
         desc: "Whether people can use their own keys, billed by use.",
       },
+      "rule-mail": {
+        label: "Mail, calendar and contacts",
+        desc: "Whether IMAP, CalDAV and CardDAV accounts, including iCloud, can be used in Habitat.",
+      },
       "rule-editor": {
         label: "Editor extensions",
         desc: "Which extensions the Habitat editor can load.",

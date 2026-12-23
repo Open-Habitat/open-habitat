@@ -255,6 +255,7 @@ const fi = {
     sync_restarting: "Synkronointi pysähtyi, käynnistetään uudelleen",
     quota_full: "Kiintiö täynnä, synkronointi pysähtyi",
     unknown: "Tilaa ei saatu selville",
+    paused: "Tauolla",
     pending_first_sync: "Tarkistetaan ensimmäisen synkronoinnin jälkeen",
   } as Record<string, string>,
   failure: {
@@ -340,6 +341,9 @@ const fi = {
     "Agenttien tietokarttaa (~/.agents/skills/personal-data) ei saatu ajan tasalle. Se korjautuu, kun lisäät tai poistat tilin.",
 
   waitingAdmin: "Yhdistämiseen tarvitaan ylläpitäjän sovellusasetukset.",
+  ruleOffersNone: "Sivuston sääntö ei salli näitä tilejä.",
+  rulePausesAccount:
+    "Sivuston sääntö on asettanut tilin tauolle. Tili ja salasana ovat tallella ja toimivat taas, kun sääntö poistuu. Voit myös poistaa tilin.",
   unavailableHere: "Tähän palveluun ei voi yhdistää tältä palvelimelta.",
   connect: "Yhdistä…",
   intro:
@@ -950,6 +954,7 @@ export const integrationsText = catalog(
       sync_restarting: "Synchronization stopped, restarting",
       quota_full: "Quota full, synchronization stopped",
       unknown: "The state could not be found out",
+      paused: "Paused",
       pending_first_sync: "Checked after the first sync",
     },
     failure: {
@@ -1033,6 +1038,9 @@ export const integrationsText = catalog(
 
     waitingAdmin:
       "The administrator needs to configure the app before you can connect.",
+    ruleOffersNone: "A site rule doesn't allow these accounts.",
+    rulePausesAccount:
+      "A site rule has paused this account. The account and its password are kept and work again once the rule is lifted. You can also remove it.",
     unavailableHere: "You can't connect to this service from this server.",
     connect: "Connect…",
     intro:

@@ -9,7 +9,8 @@ export type RuleId =
   | "public_links"
   | "file_offers.max_bytes"
   | "ai.providers"
-  | "ai.own_keys";
+  | "ai.own_keys"
+  | "mail_accounts";
 /** A route list is in the registry's order; an empty one allows no route. */
 export type RuleValue =
   | number

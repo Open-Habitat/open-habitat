@@ -11,6 +11,8 @@ const fi = {
       "DAV-osoitteesta ei löytynyt kalentereita tai yhteystietoja, tai palvelin ohjasi toiseen verkkotunnukseen. Tarkista osoite. Mitään ei tallennettu.",
     account_exists: "Tämä tili on jo yhdistetty.",
     account_missing: "Tiliä ei enää ole. Sivu päivitetään.",
+    capability_off:
+      "Sivuston sääntö ei salli näitä tilejä. Mitään ei tallennettu.",
     provider_unavailable:
       "Tämä integraatio ei ole käytettävissä tällä palvelimella.",
     level_unavailable:
@@ -123,6 +125,8 @@ export const integrationsSettingsText = catalog(
         "No calendars or contacts were found at the DAV address, or the server redirected to another domain. Check the address. Nothing was saved.",
       account_exists: "This account is already connected.",
       account_missing: "The account no longer exists. The page is refreshed.",
+      capability_off:
+        "A site rule doesn't allow these accounts. Nothing was saved.",
       provider_unavailable: "This integration is not available on this server.",
       level_unavailable:
         "This level is not available on this server. Choose another level or ask the administrator to enable it.",

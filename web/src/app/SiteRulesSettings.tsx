@@ -39,6 +39,7 @@ const ruleRows = {
   "file_offers.max_bytes": "rule-files",
   "ai.providers": "rule-ai-routes",
   "ai.own_keys": "rule-own-keys",
+  mail_accounts: "rule-mail",
 } as const;
 
 type Summary = "aiavain" | "saneluavain" | "keskustelut" | "levy";
@@ -47,7 +48,15 @@ const groups: readonly {
   rules: readonly RuleId[];
   links?: readonly Summary[];
 }[] = [
-  { id: "people", rules: ["ai.providers", "ai.own_keys", "editor.extensions"] },
+  {
+    id: "people",
+    rules: [
+      "ai.providers",
+      "ai.own_keys",
+      "mail_accounts",
+      "editor.extensions",
+    ],
+  },
   { id: "agents", rules: ["scheduled_runs"], links: ["keskustelut"] },
   { id: "sharing", rules: ["public_links", "file_offers.max_bytes"] },
   { id: "server", rules: [], links: ["aiavain", "saneluavain", "levy"] },
@@ -175,6 +184,8 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
           : t.consequences.routes;
       case "ai.own_keys":
         return t.consequences.ownKeys;
+      case "mail_accounts":
+        return t.consequences.mail;
       case "editor.extensions":
         return t.consequences.editor;
       case "scheduled_runs":

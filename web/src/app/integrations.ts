@@ -60,7 +60,9 @@ export type ServiceState =
   | "sync_restarting"
   | "quota_full"
   | "unknown"
-  | "pending_first_sync";
+  | "pending_first_sync"
+  /** A site rule pauses the service; it was not checked. */
+  | "paused";
 export type LoginKind =
   | "app_password"
   | "pasted_redirect"
@@ -71,7 +73,10 @@ export type SkillState = "current" | "none" | "blocked" | "failed";
 export type Provider = {
   id: ProviderId;
   available: boolean;
-  unavailable_reason?: "app_credentials_required" | "tool_unavailable";
+  unavailable_reason?:
+    | "app_credentials_required"
+    | "tool_unavailable"
+    | "site_rule";
   /** With tool_unavailable: the catalog's tools the installation lacks. */
   missing_tools?: string[];
   /** The tool's own account files could not be read safely, so its

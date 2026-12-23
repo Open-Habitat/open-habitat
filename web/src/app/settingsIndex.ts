@@ -1064,6 +1064,12 @@ export const settingsSections = [
         desc: "Saavatko ihmiset käyttää omia, käytön mukaan laskutettavia avaimiaan.",
       },
       {
+        id: "rule-mail",
+        label: "Sähköposti, kalenteri ja yhteystiedot",
+        kw: ["imap", "caldav", "carddav", "icloud", "mail accounts"],
+        desc: "Voiko Habitatissa käyttää IMAP-, CalDAV- ja CardDAV-tilejä, myös iCloudia.",
+      },
+      {
         id: "rule-editor",
         label: "Editorin laajennukset",
         kw: ["extensions"],

@@ -878,7 +878,9 @@ export function AccountCard({
           message={
             unavailable === "app_credentials_required"
               ? txt.appCredentialsMissing(copy.name)
-              : txt.toolMissing(copy.name)
+              : unavailable === "site_rule"
+                ? txt.rulePausesAccount
+                : txt.toolMissing(copy.name)
           }
         />
       ) : null}
@@ -1099,6 +1101,15 @@ export function AppleCard({
           {txt.remove}
         </ControlButton>
       </div>
+      {accounts.some((a) => a.services[0]?.state === "paused") ? (
+        <ServiceFailureRow
+          className="ig-service-notice"
+          announce="status"
+          data-testid="integration-account-unavailable"
+          status="info"
+          message={txt.rulePausesAccount}
+        />
+      ) : null}
       {rejected && !checking ? (
         <p className="ig-why" data-testid="integration-apple-why">
           {txt.appleWhy}
@@ -1333,7 +1344,9 @@ export function IntegrationsOverview({
           message={
             p.unavailable_reason === "app_credentials_required"
               ? txt.waitingAdmin
-              : txt.unavailableHere
+              : p.unavailable_reason === "site_rule"
+                ? txt.ruleOffersNone
+                : txt.unavailableHere
           }
         />
       ) : null}

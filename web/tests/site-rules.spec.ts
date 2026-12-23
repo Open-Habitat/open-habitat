@@ -259,6 +259,63 @@ for (const width of [1440, 390]) {
         await expect(row.locator("[data-paused]")).toHaveCount(0);
       });
 
+      test("mail accounts off pauses a connected account, offers no new one and restores it", async ({
+        page,
+      }, info) => {
+        await login(page);
+        await selectExperiment(page);
+        const headers = await csrfHeaders(page);
+        expect(
+          (
+            await page.request.post("/api/v1/integrations/accounts", {
+              headers,
+              data: {
+                action: "connect",
+                provider: "imap",
+                address: "person@example.test",
+                server: "imap.example.test",
+                port: 993,
+                security: "tls",
+                username: "person@example.test",
+                password: "synthetic-password",
+              },
+            })
+          ).ok(),
+        ).toBe(true);
+        const mail = page.getByTestId("rule-mail");
+        const account = page.getByTestId("integration-account-imap");
+        await page.goto("/settings/rules");
+        await mail.getByTestId("segment-false").click();
+        await mail.getByTestId("rule-save").click();
+        await expect(mail.getByTestId("rule-reset")).toBeVisible();
+        await page.goto("/settings/agent-data");
+        await expect(account.locator('[data-state="paused"]')).toBeVisible();
+        await expect(
+          account.getByTestId("integration-account-unavailable"),
+        ).toBeVisible();
+        await expect(
+          account.getByTestId("integration-remove-open"),
+        ).toBeEnabled();
+        await expect(
+          page
+            .getByTestId("integration-tile-apple")
+            .getByTestId("integration-connect-open"),
+        ).toBeDisabled();
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        if (process.env.OH_VISUAL_CAPTURE === "1")
+          await page.screenshot({ path: info.outputPath("mail-paused.png") });
+        await page.goto("/settings/rules");
+        await mail.getByTestId("rule-reset").click();
+        await mail.getByTestId("rule-save").click();
+        await expect(mail.getByTestId("rule-reset")).toHaveCount(0);
+        await page.goto("/settings/agent-data");
+        await expect(account.locator('[data-state="ok"]')).toBeVisible();
+      });
+
       test("Explain describes the rules route and holds back Save", async ({
         page,
       }, info) => {
