@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
+import { selectableLanguages } from "../src/i18n/languages";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
 
@@ -8,6 +9,11 @@ const test = createHostTest(false, {
 });
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
+
+// The menu offers the system choice and then every selectable language in
+// catalog order; languages.test.tsx holds that catalog to the contract.
+const languageChoices = ["system", ...selectableLanguages.map((l) => l.tag)];
+const lastLanguage = languageChoices[languageChoices.length - 1];
 
 for (const locale of ["fi-FI", "en-US"]) {
   test(`settings selectors fit and remain keyboard accessible in ${locale}`, async ({
@@ -62,7 +68,13 @@ for (const locale of ["fi-FI", "en-US"]) {
         await expect(theme).toHaveAttribute("data-value", "system");
         const before = await trigger.getAttribute("data-value");
         await trigger.click();
-        await expect(page.getByRole("menuitemradio")).toHaveCount(4);
+        const offered = page.getByRole("menuitemradio");
+        await expect(offered).toHaveCount(languageChoices.length);
+        expect(
+          await offered.evaluateAll((items) =>
+            items.map((item) => item.getAttribute("data-testid")),
+          ),
+        ).toEqual(languageChoices.map((choice) => `choice-${choice}`));
         const selected = page.getByRole("menuitemradio", { checked: true });
         await expect(selected).toHaveCount(1);
         await expect(selected).toHaveAttribute(
@@ -102,11 +114,11 @@ for (const locale of ["fi-FI", "en-US"]) {
       await expect(page.getByRole("menu")).toBeVisible();
       await page.keyboard.press("End");
       await page.keyboard.press("Enter");
-      await expect(trigger).toHaveAttribute("data-value", "en-GB");
+      await expect(trigger).toHaveAttribute("data-value", lastLanguage);
       await expect(trigger).toBeFocused();
       await expect(page.getByRole("menu")).toHaveCount(0);
       await trigger.tap();
-      await expect(page.getByTestId("choice-en-GB")).toHaveAttribute(
+      await expect(page.getByTestId(`choice-${lastLanguage}`)).toHaveAttribute(
         "aria-checked",
         "true",
       );
