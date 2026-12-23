@@ -181,6 +181,11 @@ func (a *Auth) adminSiteRulesHTTP(w http.ResponseWriter, r *http.Request) {
 	// Do not hold the gateway state lock during a call that takes the host
 	// operation lock. The broker decides conflicts at the publication boundary.
 	state, err := p.EditSiteRule(r.Context(), edit, s.identity.Subject)
+	if ar := requestAudit(r.Context()); ar != nil && err == nil {
+		// Publication succeeded even if the session cannot receive the
+		// administrator-only list that follows it.
+		ar.status = http.StatusOK
+	}
 	if !a.siteRuleStillAdmin(w, r, s, true) {
 		return
 	}

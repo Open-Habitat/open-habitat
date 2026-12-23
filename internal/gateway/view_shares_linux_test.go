@@ -204,6 +204,16 @@ func TestNamedShareOnlyYou(t *testing.T) {
 	if res := d.do("GET", u.Host, "/site/app.js", "", withCookie(c)); res.StatusCode != 401 {
 		t.Fatalf("an old session survived Only you: %d", res.StatusCode)
 	}
+	d.a.mu.Lock()
+	row := d.a.viewAddresses[addr.AddressID]
+	d.a.mu.Unlock()
+	b, err := json.Marshal(viewAddressState{Version: viewLinkStoreVersion, Addresses: []viewAddress{row}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, reason := decodeViewAddressStore(b); reason != "" {
+		t.Fatalf("unpublished address could not be loaded on restart: %s", reason)
+	}
 }
 
 func TestNamedSharePolicy(t *testing.T) {

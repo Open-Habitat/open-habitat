@@ -120,6 +120,21 @@ func (v viewAddress) public(now time.Time) bool {
 	return !v.PublicUntil.IsZero() && now.Before(v.PublicUntil) && v.Frozen != ""
 }
 
+func (v *viewAddress) unpublish() {
+	v.PublicUntil, v.PublishedAt, v.Frozen = time.Time{}, time.Time{}, ""
+}
+
+// A fresh term starts both when publishing and when the owner changes the
+// duration; choosing days has always meant days from now. Keep the term
+// after reservation even if the wall clock moved backwards meanwhile.
+func (v *viewAddress) renewPublicFor(now time.Time, days int) {
+	if now.Before(v.Created) {
+		now = v.Created
+	}
+	v.PublishedAt = now
+	v.PublicUntil = now.Add(time.Duration(days) * 24 * time.Hour)
+}
+
 // viewLinkTraffic is the in-memory relay accounting of public reads.
 type viewLinkTraffic struct {
 	day      string
@@ -463,7 +478,7 @@ func (a *Auth) loadViewLinks() {
 		// since: it is private until its owner publishes it again, which
 		// records the content then and revives the same address.
 		if !v.PublicUntil.IsZero() && v.Frozen == "" {
-			v.PublicUntil = time.Time{}
+			v.unpublish()
 			unrecorded++
 		}
 		next[v.ID] = v
@@ -837,12 +852,12 @@ func (a *Auth) viewLinksHTTP(w http.ResponseWriter, r *http.Request) {
 			if *body.Days > maxDays || !v.withinLinkRule(now, maxDays, clamp) {
 				return "view_address_not_public"
 			}
-			v.PublicUntil = now.Add(time.Duration(*body.Days) * 24 * time.Hour)
+			v.renewPublicFor(now, *body.Days)
 			return ""
 		})
 	case viewAddressPrivatePath:
 		a.changeViewAddress(w, s, body.AddressID, "private", func(v *viewAddress, _ time.Time) string {
-			v.PublicUntil, v.PublishedAt, v.Frozen = time.Time{}, time.Time{}, ""
+			v.unpublish()
 			return ""
 		})
 	case viewAddressDeletePath:
@@ -1045,8 +1060,7 @@ func (a *Auth) publishViewAddress(w http.ResponseWriter, r *http.Request, s sess
 			refusal = "view_sharing_off"
 			return false
 		}
-		v.PublicUntil = now.Add(time.Duration(days) * 24 * time.Hour)
-		v.PublishedAt = now
+		v.renewPublicFor(now, days)
 		v.Frozen = digest
 		next[id], changed = v, v
 		return true

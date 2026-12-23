@@ -453,7 +453,7 @@ func (a *Auth) saveInternalViewShare(s session, key string, in viewShareChange, 
 	}
 	wasPublished := in.Private && !v.PublicUntil.IsZero()
 	if in.Private {
-		v.PublicUntil, v.Frozen = time.Time{}, ""
+		v.unpublish()
 	}
 	if !validViewRecipients(v) {
 		a.pruneFrozenLocked()
