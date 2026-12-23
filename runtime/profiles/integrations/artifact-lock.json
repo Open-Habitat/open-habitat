@@ -53,15 +53,15 @@
     },
     {
       "target": "linux-amd64",
-      "filename": "gogcli_0.49.0_linux_amd64.tar.gz",
-      "url": "https://github.com/openclaw/gogcli/releases/download/v0.49.0/gogcli_0.49.0_linux_amd64.tar.gz",
-      "sha256": "f9e382a102ea6e0a4d5138b1f756768f9bc8b08e7d9fd84e22915cbd70ab5244"
+      "filename": "gogcli_0.50.1_linux_amd64.tar.gz",
+      "url": "https://github.com/openclaw/gogcli/releases/download/v0.50.1/gogcli_0.50.1_linux_amd64.tar.gz",
+      "sha256": "cf1607e54111459a5c5724c6e4e23dcf90d741ef60040b4d34e49792a06c4308"
     },
     {
       "target": "linux-arm64",
-      "filename": "gogcli_0.49.0_linux_arm64.tar.gz",
-      "url": "https://github.com/openclaw/gogcli/releases/download/v0.49.0/gogcli_0.49.0_linux_arm64.tar.gz",
-      "sha256": "200c935e4d9fdc52106d7e29cdd0a845cfe27a15815cb6a47d9470a204487105"
+      "filename": "gogcli_0.50.1_linux_arm64.tar.gz",
+      "url": "https://github.com/openclaw/gogcli/releases/download/v0.50.1/gogcli_0.50.1_linux_arm64.tar.gz",
+      "sha256": "158d497866baa8a915fda5266edc64c227260478e3eb6509f5c4d5ac81a16f83"
     },
     {
       "target": "linux-amd64",
@@ -172,12 +172,12 @@
     {
       "target": "linux-amd64",
       "name": "gog",
-      "version": "0.49.0",
+      "version": "0.50.1",
       "license": "MIT",
       "source": "https://github.com/openclaw/gogcli",
-      "archive": "gogcli_0.49.0_linux_amd64.tar.gz",
+      "archive": "gogcli_0.50.1_linux_amd64.tar.gz",
       "member": "./gog",
-      "sha256": "8e4db5df0a250b12e7c3df3068c26661d2862693716fd1b88f9a7d01f09b25cb",
+      "sha256": "d828a35010373738b44b2308cfeb85e65d21598338f52169b6edd9b5148de157",
       "license_files": [
         "gog-THIRD-PARTY-NOTICES"
       ],
@@ -186,12 +186,12 @@
     {
       "target": "linux-arm64",
       "name": "gog",
-      "version": "0.49.0",
+      "version": "0.50.1",
       "license": "MIT",
       "source": "https://github.com/openclaw/gogcli",
-      "archive": "gogcli_0.49.0_linux_arm64.tar.gz",
+      "archive": "gogcli_0.50.1_linux_arm64.tar.gz",
       "member": "./gog",
-      "sha256": "f160e249dd07afa34e0c5ffa118a5b7881413036af05d002a6bd6177c67a3011",
+      "sha256": "542235049df6687c91a47c7196e15d8cdc0bf2cbaf71215292d89004781929c2",
       "license_files": [
         "gog-THIRD-PARTY-NOTICES"
       ],
