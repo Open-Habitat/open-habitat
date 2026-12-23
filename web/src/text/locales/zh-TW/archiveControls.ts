@@ -2,11 +2,11 @@ import { locale } from "../../../i18n";
 import { archiveControlsText } from "../../archiveControls";
 
 export default locale("zh-TW", archiveControlsText, {
-  busy: "正在處理請求。",
-  unknown: "封存狀態未知。",
-  waitTurn: "請等待代理完成本回合。",
+  busy: "正在處理要求。",
+  unknown: "無法得知封存狀態。",
+  waitTurn: "請等待代理結束本回合。",
   close: "關閉",
-  closeOnlyEmpty: "只能關閉在瀏覽器中新增的空對話。",
-  restore: "恢復",
+  closeOnlyEmpty: "只能關閉從瀏覽器開始的空白對話。",
+  restore: "還原",
   archive: "封存",
 });

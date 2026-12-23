@@ -3,8 +3,8 @@ import { bashToolCardText } from "../../bashToolCard";
 
 export default locale("zh-TW", bashToolCardText, {
   lines: (n) => `${n}行`,
-  firstLineOnly: "僅顯示第一行",
+  firstLineOnly: "只顯示第一行",
   showAll: "顯示完整指令",
-  copied: "指令已複製",
+  copied: "已複製指令",
   copy: "複製指令",
 });

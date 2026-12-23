@@ -3,8 +3,8 @@ import { agentMessageText } from "../../agentMessage";
 
 export default locale("zh-TW", agentMessageText, {
   from: (name) => `來自「${name}」的訊息`,
-  to: (name) => `發給「${name}」的訊息`,
-  sentAction: "傳送了一則訊息",
+  to: (name) => `傳給「${name}」的訊息`,
+  sentAction: "傳送了訊息",
   status: {
     sent: "已傳送",
     queued: "排隊中",
@@ -16,7 +16,7 @@ export default locale("zh-TW", agentMessageText, {
       : who
         ? `引用：${who}。前往該訊息。`
         : "引用。前往該訊息。",
-  thisAgent: "此代理",
+  thisAgent: "這個代理",
   ownersOther: "擁有者的另一個對話",
-  outside: "你的對話之外的代理",
+  outside: "不在你對話中的代理",
 });

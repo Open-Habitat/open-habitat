@@ -3,9 +3,9 @@ import { attachmentChipsText } from "../../attachmentChips";
 
 export default locale("zh-TW", attachmentChipsText, {
   attachment: "附件",
-  overLimit: "超出此訊息的附件限制",
+  overLimit: "這則訊息放不下",
   waiting: "等待儲存",
-  saving: "正在儲存",
+  saving: "儲存中",
   saved: "已儲存",
   failed: "上傳中斷",
   cancel: (name) => `取消加入附件${name}`,
