@@ -16,6 +16,12 @@ it carries. To upgrade, deliver the successor release and change only
 ## [Unreleased]
 <!-- oss-changelog:unreleased-end -->
 
+## [0.1.24] - 2026-12-23
+
+### Fixed
+
+- Claude subscription sign-in no longer sticks at “Preparing the sign-in” with Claude Code 2.1.354 ([#7](https://github.com/Open-Habitat/open-habitat/pull/7)).
+
 ## [0.1.23] - 2026-12-22
 
 ### Added
@@ -592,6 +598,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.1.24]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.24
 [0.1.22]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.22
 [0.1.15]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.15
 [0.1.14]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.14
