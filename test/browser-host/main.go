@@ -2205,12 +2205,13 @@ func upgradedWeb(source, dir string, n int) (string, error) {
 }
 
 type fixtureBroker struct {
-	access     *fixtureAccess
-	identities []gateway.Identity
-	limits     sync.Map
-	mu         sync.Mutex
-	created    map[string]bool
-	siteText   siterules.Snapshot
+	access      *fixtureAccess
+	identities  []gateway.Identity
+	limits      sync.Map
+	mu          sync.Mutex
+	created     map[string]bool
+	siteText    siterules.Snapshot
+	ruleChoices []siterules.Choice
 	// refusal is the broker failure every ensure answers with, as set by
 	// /fixture/broker-refusal; empty answers normally.
 	refusal atomic.Value
@@ -2234,6 +2235,48 @@ func (b *fixtureBroker) SetSiteText(_ context.Context, revision uint64, text, ac
 	b.siteText.Revision++
 	b.siteText.SiteText = text
 	return b.siteText.Revision, nil
+}
+
+func (b *fixtureBroker) ruleStateLocked() siterules.AdminState {
+	if b.siteText.Revision == 0 {
+		b.siteText.Revision = 1
+	}
+	applied := siterules.EmptyDeclarations()
+	applied.Entries = append(applied.Entries, siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.EditorExtensions}, Value: json.RawMessage(`"builtin"`)})
+	browser := siterules.EmptyBrowser()
+	browser.Entries = append(browser.Entries, b.ruleChoices...)
+	facts, _ := siterules.Resolve(applied, browser)
+	state := siterules.AdminState{Revision: b.siteText.Revision}
+	for _, f := range facts {
+		row := siterules.AdminFact{Fact: f}
+		for _, c := range b.ruleChoices {
+			if f.Source == siterules.FromBrowser && c.Key == f.Key {
+				row.By, row.At = c.By, c.At
+			}
+		}
+		state.Rows = append(state.Rows, row)
+	}
+	return state
+}
+
+func (b *fixtureBroker) ReadSiteRules(context.Context) (siterules.AdminState, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.ruleStateLocked(), nil
+}
+
+func (b *fixtureBroker) EditSiteRule(_ context.Context, edit siterules.Edit, actor string) (siterules.AdminState, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if _, _, err := b.ruleStateLocked().Preview(edit); err != nil {
+		return siterules.AdminState{}, err
+	}
+	b.ruleChoices = slices.DeleteFunc(b.ruleChoices, func(c siterules.Choice) bool { return c.Key == edit.Key })
+	if edit.Value != nil {
+		b.ruleChoices = append(b.ruleChoices, siterules.Choice{Entry: siterules.Entry{Key: edit.Key, Value: edit.Value}, By: actor, At: "2026-01-02T03:04:05Z"})
+	}
+	b.siteText.Revision++
+	return b.ruleStateLocked(), nil
 }
 
 // Exchange binds each synthetic person at their first ensure on this host,

@@ -377,6 +377,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Antigravity conversations",
         desc: "Try Antigravity in conversations.",
       },
+      "site-rules": {
+        label: "Rules settings page",
+        desc: "Effective rules and where they come from, with editing for administrators.",
+      },
       "site-text": {
         label: "Site rules",
         desc: "Opens the shared site rules editor for an administrator.",
@@ -510,6 +514,27 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "view-links-admin": {
         label: "Shared links",
         desc: "View links people have shared; remove one that is misused.",
+      },
+    },
+  },
+  saannot: {
+    label: "Rules",
+    rows: {
+      "rule-editor": {
+        label: "Editor extensions",
+        desc: "Which extensions the Habitat editor can load.",
+      },
+      "rule-schedules": {
+        label: "Scheduled runs",
+        desc: "The number of active schedules per person.",
+      },
+      "rule-links": {
+        label: "Public links",
+        desc: "How long public links to views and file offers can last.",
+      },
+      "rule-files": {
+        label: "File offers",
+        desc: "The largest total size of one file offer.",
       },
     },
   },

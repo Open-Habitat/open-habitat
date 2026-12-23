@@ -103,6 +103,7 @@ export const mutationClasses = {
   "server.onboarding": "confirmed",
   "server.onboarding.ai-key": "confirmed",
   "server.site_text": "confirmed",
+  "server.site_rule": "confirmed",
   "account.site_text_ack": "confirmed",
   "editor.handoff": "confirmed",
   "editor.open": "confirmed",

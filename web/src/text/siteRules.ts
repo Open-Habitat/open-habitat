@@ -1,0 +1,142 @@
+import { catalog } from "../i18n";
+
+const fi = {
+  intro:
+    "Säännöt rajaavat sitä, mitä Habitat tarjoaa kaikille tällä palvelimella.",
+  groups: {
+    people: "Mitä ihmiset voivat liittää",
+    agents: "Mitä agentit voivat tehdä",
+    sharing: "Mitä voi jakaa",
+    server: "Mitä palvelin antaa",
+  },
+  everyone: "Kaikilla",
+  source: {
+    declared: "Asetustiedosto (site.json)",
+    browser: "Ylläpitäjän valinta",
+    default: "Oletus",
+  },
+  locked: "Lukittu asetustiedostossa",
+  unavailable: "Ei käytettävissä tällä palvelimella",
+  native: "Habitatin sääntö ei rajoita komentoriviä.",
+  limit: "Enimmäismäärä",
+  days: "pv",
+  off: "Ei käytössä",
+  gallery: "Laajennusvalikoima",
+  builtin: "Vain sisäänrakennetut",
+  mib: (n: string) => `${n} MiB`,
+  gib: (n: string) => `${n} GiB`,
+  maxDays: (n: string) => `Enintään ${n} pv`,
+  maxSchedules: (n: string) => `Enintään ${n} aktiivista ajastusta`,
+  attribution: (who: string, date: string) => `Tallentaja: ${who} · ${date}`,
+  reset: "Palauta oletus",
+  cancel: "Peruuta",
+  save: "Tallenna sääntö",
+  saved: "Sääntö tallennettu.",
+  saving: "Tallennetaan sääntöä…",
+  loading: "Ladataan sääntöjä…",
+  previewing: "Tarkistetaan muutosta…",
+  retry: "Lataa uudelleen",
+  readError:
+    "Sääntöjä ei saatu luettua. Kokeile ladata sivun tiedot uudelleen.",
+  conflict:
+    "Sääntöjen tila muuttui. Tarkista nykyinen arvo ennen uutta muutosta.",
+  previewError: "Muutosta ei saatu tarkistettua. Mitään ei tallennettu.",
+  saveError:
+    "Tallennusta ei voitu vahvistaa. Tarkista sivulta, mikä arvo on voimassa.",
+  compare: (before: string, after: string) => `${before} → ${after}`,
+  consequences: {
+    schedulesOff:
+      "Ajastukset jäävät listaan, mutta uusia ajoja ei aloiteta. Käynnissä olevat ajot saavat valmistua.",
+    schedules:
+      "Vain uusien ajastusten käyttöönotto rajoittuu. Rajoitus ei poista tai keskeytä nykyisiä ajastuksia.",
+    editor:
+      "Itse asennetut laajennukset eivät lataudu editorin seuraavassa käynnistyksessä. Mitään ei poisteta.",
+    links:
+      "Julkinen käyttö voi keskeytyä myös jo jaetuista linkeistä. Raja ei pidennä alkuperäistä voimassaoloaikaa.",
+    files:
+      "Raja koskee uusia tiedostotarjouksia. Jo tarjotut tiedostot pysyvät saatavilla.",
+  },
+  unknown: "Ei tiedetä, kuinka moneen muutos vaikuttaa.",
+  affected: (n: string) => `Muutoksen kohteita: ${n}.`,
+  summaries: {
+    aiavain: "AI-avain",
+    saneluavain: "Saneluavain",
+    keskustelut: "Samanaikaiset keskustelut",
+    levy: "Levytila",
+  },
+  elsewhere: "Muissa asetuksissa",
+};
+
+export const siteRulesText = catalog(
+  fi,
+  {
+    intro: "Rules limit what Habitat offers everyone on this server.",
+    groups: {
+      people: "What people can connect",
+      agents: "What agents can do",
+      sharing: "What can be shared",
+      server: "What the server provides",
+    },
+    everyone: "Everyone",
+    source: {
+      declared: "Configuration file (site.json)",
+      browser: "Administrator choice",
+      default: "Default",
+    },
+    locked: "Locked by the configuration file",
+    unavailable: "Not available on this server",
+    native: "Habitat rules don't restrict what people do from a shell.",
+    limit: "Maximum",
+    days: "days",
+    off: "Off",
+    gallery: "Extension gallery",
+    builtin: "Built-in only",
+    mib: (n) => `${n} MiB`,
+    gib: (n) => `${n} GiB`,
+    maxDays: (n) => `Up to ${n} days`,
+    maxSchedules: (n) => `Up to ${n} active schedules`,
+    attribution: (who, date) => `Saved by ${who} · ${date}`,
+    reset: "Restore default",
+    cancel: "Cancel",
+    save: "Save rule",
+    saved: "Rule saved.",
+    saving: "Saving rule…",
+    loading: "Loading rules…",
+    previewing: "Checking the change…",
+    retry: "Reload",
+    readError: "Couldn't read the rules. Try reloading them.",
+    conflict:
+      "The rules changed. Check the current value before making another change.",
+    previewError: "Couldn't check the change. Nothing was saved.",
+    saveError:
+      "Couldn't confirm the save. Check the page for the effective value.",
+    compare: (before, after) => `${before} → ${after}`,
+    consequences: {
+      schedulesOff:
+        "Schedules stay listed, but no new runs will start. Runs already in progress can finish.",
+      schedules:
+        "The limit applies to new activations. It does not remove or pause existing schedules.",
+      editor:
+        "Installed extensions won't load the next time the editor starts. Nothing is removed.",
+      links:
+        "Links people already shared may pause. The limit never extends a link's original expiration date.",
+      files:
+        "The limit applies to new file offers. Files already offered remain available.",
+    },
+    unknown: "We don't know how many will be affected.",
+    affected: (n) => `Affected: ${n}.`,
+    summaries: {
+      aiavain: "AI key",
+      saneluavain: "Dictation key",
+      keskustelut: "Concurrent conversations",
+      levy: "Disk space",
+    },
+    elsewhere: "In other settings",
+  },
+  {
+    consequences: {
+      links:
+        "Links people already shared may pause. The limit never extends a link's original expiry date.",
+    },
+  },
+);

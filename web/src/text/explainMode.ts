@@ -216,6 +216,28 @@ const fi = {
       lead: "Lukee palvelimella nyt olevan tekstin.",
       know: "Tallentamaton luonnos korvautuu tallennetulla tekstillä.",
     },
+    RU01: {
+      name: "Säännöt",
+      lead: "Avaa kaikille yhteiset Habitatin rajat ja näyttää, mistä kukin arvo tulee.",
+      try: "Avaa säännöt",
+    },
+    RU02: {
+      name: "Säännön arvo",
+      lead: "Valitse uusi arvo ja tarkista sen vaikutus ennen tallennusta.",
+      know: "Asetustiedostossa määrättyä arvoa ei voi muuttaa täällä.",
+    },
+    RU03: {
+      name: "Palauta oletus",
+      lead: "Näyttää, mikä arvo tulee tilalle, jos poistat selaimessa tallennetun valinnan.",
+    },
+    RU04: {
+      name: "Tallenna sääntö",
+      lead: "Ottaa tämän yhden muutoksen käyttöön koko palvelimella.",
+    },
+    RU05: {
+      name: "Peruuta",
+      lead: "Sulkee esikatselun. Voimassa oleva sääntö ei muutu.",
+    },
     SR01: {
       name: "Ajastukset",
       lead: "Avaa työn, jonka agentit tekevät puolestasi toistuvasti.",
@@ -3421,6 +3443,28 @@ export const explainModeText = catalog(
         name: "Read published text",
         lead: "Reads the text currently published on the site.",
         know: "The published text replaces any unsaved draft.",
+      },
+      RU01: {
+        name: "Rules",
+        lead: "Open the Habitat limits that apply to everyone and see where each value comes from.",
+        try: "Open rules",
+      },
+      RU02: {
+        name: "Rule value",
+        lead: "Choose a new value and check its effect before saving.",
+        know: "A value set in the configuration file can't be changed here.",
+      },
+      RU03: {
+        name: "Restore default",
+        lead: "See what value will take effect if you remove the choice saved in the browser.",
+      },
+      RU04: {
+        name: "Save rule",
+        lead: "Apply this one change to the whole server.",
+      },
+      RU05: {
+        name: "Cancel",
+        lead: "Close the preview without changing the rule in effect.",
       },
       SR01: {
         name: "Schedules",

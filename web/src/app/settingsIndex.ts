@@ -798,6 +798,13 @@ export const settingsSections = [
         desc: "Kokeile Antigravityä keskusteluissa.",
       },
       {
+        id: "site-rules",
+        label: "Säännöt-asetussivu",
+        kw: ["rules", "säännöt", "ylläpito"],
+        desc: "Voimassa olevat säännöt, niiden lähteet ja muokkaus ylläpitäjälle.",
+        admin: true,
+      },
+      {
         id: "site-text",
         label: "Palvelimen säännöt",
         kw: ["sääntöteksti", "käyttöönotto", "site rules", "onboarding"],
@@ -1006,6 +1013,40 @@ export const settingsSections = [
         kw: ["linkki", "link", "jaa", "share", "väärinkäyttö", "abuse"],
         desc: "Henkilöiden jakamat näkymälinkit; poista väärinkäytetty.",
         when: "the site offers shared view links or some remain",
+      },
+    ],
+  },
+  {
+    id: "saannot",
+    label: "Säännöt",
+    icon: "shield",
+    admin: true,
+    experimental: "site-rules",
+    kw: ["rules", "site policy", "rajat", "säännöt"],
+    rows: [
+      {
+        id: "rule-editor",
+        label: "Editorin laajennukset",
+        kw: ["extensions"],
+        desc: "Mitä laajennuksia Habitatin editori voi ladata.",
+      },
+      {
+        id: "rule-schedules",
+        label: "Ajastetut ajot",
+        kw: ["schedules"],
+        desc: "Aktiivisten ajastusten määrä henkilöä kohden.",
+      },
+      {
+        id: "rule-links",
+        label: "Julkiset linkit",
+        kw: ["public links"],
+        desc: "Näkymien ja tiedostotarjousten julkisten linkkien voimassaoloaika.",
+      },
+      {
+        id: "rule-files",
+        label: "Tiedostotarjoukset",
+        kw: ["file offers"],
+        desc: "Yhden tiedostotarjouksen suurin kokonaiskoko.",
       },
     ],
   },
@@ -1228,6 +1269,7 @@ export function searchSettings(
   const where = settingsSearchText[language];
   for (const section of shownSettingsSections(language)) {
     if (section.id === "kaytto" && !subscriptionUsage) continue;
+    if (section.id === "saannot" && !experiments?.["site-rules"]) continue;
     if (section.admin ? !admin || scope === "personal" : scope === "server")
       continue;
     const entries = [

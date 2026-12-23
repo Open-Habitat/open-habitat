@@ -62,6 +62,7 @@ import { ServerConversations } from "../app/ServerConversations";
 import { ServerIntegrationsSettings } from "../app/ServerIntegrationsSettings";
 import { ServerVersionLine } from "../app/ServerVersion";
 import { SiteKeyAdministration } from "../app/SiteKeyAdministration";
+import { SiteRulesSettings } from "../app/SiteRulesSettings";
 import { SlackSettings } from "../app/SlackSettings";
 import { SoundSettings } from "../app/SoundSettings";
 import { SpeechKeyAdministration, SpeechSettings } from "../app/SpeechSettings";
@@ -590,9 +591,11 @@ export function AccountSettings({
   const usagePreferenceReadFailed = preferences.error === "read";
   const usageDisabled =
     preferences.loaded && !usagePreferenceReadFailed && !usageEnabled;
+  const rulesEnabled = useExperimentalFeature("site-rules");
   const allSettingsSections = shownSettingsSections(language);
   const settingsSections = allSettingsSections.filter(
-    ({ id }) => usageEnabled || id !== "kaytto",
+    ({ id }) =>
+      (usageEnabled || id !== "kaytto") && (rulesEnabled || id !== "saannot"),
   );
   useEffect(() => {
     // A failed read is not a confirmed opt-out. Keep the requested route
@@ -661,6 +664,21 @@ export function AccountSettings({
     return () => bundleChecks.removeEventListener("checked", next);
   }, []);
   const [admin, setAdmin] = useState<boolean | null>();
+  useEffect(() => {
+    if (
+      routeSection === "saannot" &&
+      (admin === false ||
+        (preferences.loaded && !usagePreferenceReadFailed && !rulesEnabled))
+    )
+      onNavigate?.("/settings", { replace: true });
+  }, [
+    admin,
+    routeSection,
+    preferences.loaded,
+    usagePreferenceReadFailed,
+    rulesEnabled,
+    onNavigate,
+  ]);
   const sections = settingsSections.filter((entry) => !entry.admin);
   const adminSections = settingsSections.filter((entry) => entry.admin);
   const inServerArea =
@@ -1221,7 +1239,11 @@ export function AccountSettings({
           <EditorSettings identity={editorIdentity} csrf={csrf} />
         )}
         {section === "kokeelliset" && (
-          <ExperimentalFeatures identity={editorIdentity} csrf={csrf} />
+          <ExperimentalFeatures
+            identity={editorIdentity}
+            csrf={csrf}
+            administrator={admin === true}
+          />
         )}
         {section === "aanet" && (
           <SoundSettings
@@ -1276,6 +1298,8 @@ export function AccountSettings({
             />
           ) : admin && section === "palvelinintegraatiot" ? (
             <ServerIntegrationsSettings csrf={csrf} />
+          ) : admin && section === "saannot" && rulesEnabled ? (
+            <SiteRulesSettings key={editorIdentity} csrf={csrf} />
           ) : admin && section === "keskustelut" ? (
             <ServerConversations csrf={csrf} />
           ) : admin && section === "aiavain" ? (

@@ -54,6 +54,14 @@ export const parts: Record<CardId, Part> = {
   ST04: { kind: "once", sel: '[data-testid="site-text-read"]' },
   ST05: { kind: "once", sel: '[data-testid="site-text-continue"]' },
   ST06: { kind: "once", sel: '[data-testid="site-text-reload"]' },
+  RU01: { kind: "nav", sel: '[data-testid="settings-saannot"]' },
+  RU02: {
+    kind: "info",
+    sel: '[data-testid="rule-value-choices"], [data-testid="rule-schedules-limit"], [data-testid="rule-links-limit"], [data-testid="rule-off"]',
+  },
+  RU03: { kind: "once", sel: '[data-testid="rule-reset"]', opens: true },
+  RU04: { kind: "once", sel: '[data-testid="rule-save"]' },
+  RU05: { kind: "once", sel: '[data-testid="rule-cancel"]' },
   SR01: {
     kind: "nav",
     sel: '[data-testid="rail-schedules"], [data-testid="schedule-back"]',
@@ -1265,6 +1273,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "ST03",
   "ST05",
   "ST06",
+  "RU04",
   "FP03",
   "FP08",
   "FP09",

@@ -19,15 +19,19 @@ const known = (id: string): id is ExperimentalFeatureId =>
 export function ExperimentalFeatures({
   identity,
   csrf,
+  administrator,
 }: {
   identity?: string;
   csrf?: string;
+  administrator?: boolean;
 }) {
   const state = useAccountPreferences(identity, csrf);
   useText(experimentalFeaturesText);
   return (
     <ExperimentalFeaturesControl
-      features={experimentalFeatureCards()}
+      features={experimentalFeatureCards().filter(
+        (feature) => feature.id !== "site-rules" || administrator,
+      )}
       enabled={(id) => !!state.experimental[id]}
       disabled={!identity || !csrf || !state.loaded || !!state.busy}
       busy={state.busy}

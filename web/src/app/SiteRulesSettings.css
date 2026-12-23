@@ -1,0 +1,23 @@
+.sr-rule .sr-attribution {
+  overflow-wrap: anywhere;
+}
+.sr-rule > .sr-preview {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.sr-rule > .s-val > .sr-segments[data-ah-primitive="segmented"] {
+  flex-wrap: wrap;
+}
+@container settings-main (max-width: 400px) {
+  .sr-rule {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .sr-rule > .s-lbl,
+  .sr-rule > .s-val {
+    flex-basis: 100%;
+  }
+  .sr-rule > .s-val {
+    justify-content: flex-start;
+  }
+}

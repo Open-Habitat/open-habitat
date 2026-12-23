@@ -14,6 +14,7 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "internal-sharing", "landed": true },
     { "id": "antigravity-conversations", "landed": true },
     { "id": "site-text", "landed": true },
+    { "id": "site-rules", "landed": true },
     { "id": "site-api-keys", "landed": true },
     { "id": "taskfleet-owner-pi", "landed": true },
     { "id": "line-review", "landed": true },
@@ -52,6 +53,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Avaimet ja niiden sallitut osoitteet. Testaa yhteys ennen tallennusta.",
         "needs": "Ylläpitäjän oikeudet. Kokeilun sammuttaminen piilottaa asetukset, mutta ei poista tallennettuja avaimia käytöstä.",
         "caption": "Palveluavaimet"
+      },
+      "site-rules": {
+        "name": "Säännöt-asetussivu",
+        "desc": "Katso, mitä Habitat sallii kaikille, ja muuta yksittäistä sääntöä.",
+        "where": "Asetukset › Palvelimen ylläpito › Säännöt.",
+        "shows": "Voimassa olevat arvot ja niiden lähteet. Asetustiedoston arvoja ei voi muuttaa selaimessa.",
+        "needs": "Ylläpitäjän oikeudet. Kokeilun sammuttaminen piilottaa sivun, mutta tallennetut rajat pysyvät voimassa.",
+        "caption": "Säännöt"
       },
       "site-text": {
         "name": "Palvelimen säännöt",
@@ -182,6 +191,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Keys and their allowed hosts. Test the connection before saving.",
         "needs": "Administrator rights. Turning off the experiment hides the settings, but saved keys still work.",
         "caption": "Site API keys"
+      },
+      "site-rules": {
+        "name": "Rules settings page",
+        "desc": "See what Habitat allows for everyone and change one rule at a time.",
+        "where": "Settings › Server administration › Rules.",
+        "shows": "Effective values and where they come from. Values set in the configuration file cannot be changed in the browser.",
+        "needs": "Administrator access. Turning off the experiment hides the page but leaves saved limits in effect.",
+        "caption": "Rules"
       },
       "site-text": {
         "name": "Site rules",
