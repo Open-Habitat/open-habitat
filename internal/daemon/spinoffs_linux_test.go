@@ -304,18 +304,46 @@ func TestSpinoffEndedRowFacts(t *testing.T) {
 			}
 		})
 	}
+	// An unrelated inventory warning must not keep an old actionable row
+	// once the very same run shows landing and verified absence.
+	unmerged := kept
+	unmerged.Status = "done"
+	partialList, _ := json.Marshal(map[string]any{"schema_version": 1, "warnings": []string{"transcript discovery incomplete"}, "data": map[string]any{"runs": []nativeSpinoff{unmerged}}})
+	got := readInventory(t, unmerged, "", partialList)
+	if got.Availability != "partial" || len(got.Discarded) != 0 || len(got.Runs) != 1 || got.Runs[0]["state"] != "unmerged" || got.Runs[0]["preserved"] != true {
+		t.Fatalf("expected actionable unmerged row: %+v", got)
+	}
+	landed := gone
+	landed.Status, landed.Landed = "done", true
+	got = readInventory(t, landed, "", partialList)
+	if got.Availability != "partial" || len(got.Runs) != 0 || len(got.Discarded) != 1 || got.Discarded[0] != unmerged.ID {
+		t.Fatalf("expected positive cleanup evidence: %+v", got)
+	}
+	for _, work := range [][]spinoffPreserved{nil, {{Verification: "unverifiable"}}} {
+		uncertain := landed
+		uncertain.Preserved = work
+		got := readInventory(t, uncertain, "", b)
+		if got.Availability != "partial" || len(got.Discarded) != 0 {
+			t.Fatalf("unverified cleanup must not signal removal: %+v", got)
+		}
+	}
+	landedBranch := landed
+	landedBranch.Preserved = kept.Preserved
+	got = readInventory(t, landedBranch, "", partialList)
+	if len(got.Discarded) != 0 || len(got.Runs) != 1 || got.Runs[0]["state"] != "merged" || got.Runs[0]["preserved"] != true {
+		t.Fatalf("expected merged run with retained branch: %+v", got)
+	}
 	// A merged run whose worktree is still on disk stays for its cleanup; a
 	// symlink in the worktree's place is not a worktree.
-	landed := gone
-	landed.Landed = true
 	if e := os.MkdirAll(filepath.Dir(gone.WorktreePath), 0700); e != nil {
 		t.Fatal(e)
 	}
 	if e := os.Symlink(cfg.Home, gone.WorktreePath); e != nil {
 		t.Fatal(e)
 	}
-	if rows := read(t, landed, ""); len(rows) != 0 {
-		t.Fatalf("symlinked worktree counted: %v", rows)
+	got = readInventory(t, landed, "", partialList)
+	if len(got.Runs) != 0 || len(got.Discarded) != 1 || got.Discarded[0] != landed.ID {
+		t.Fatalf("symlinked worktree counted: %+v", got)
 	}
 	if e := os.Remove(gone.WorktreePath); e != nil {
 		t.Fatal(e)

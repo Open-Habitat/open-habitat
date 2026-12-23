@@ -1,8 +1,8 @@
 ---
 created: 2026-12-09
-updated: 2026-12-12
+updated: 2026-12-23
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m9e96xrwrbc64c7qvvsh90m2/review-finding:sha1:ae80a67dcf4d827a41a59bc735f4f25d48f458d6

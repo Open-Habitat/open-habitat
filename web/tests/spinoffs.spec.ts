@@ -539,7 +539,11 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
         parent_id: url.pathname.split("/agents/")[1].split("/spinoffs")[0],
         availability: preserved || run ? "available" : "partial",
         ...(!preserved && !run ? { discarded_run_ids: [unmerged] } : {}),
-        runs: run ? runs.filter((r) => r.run_id === run) : runs,
+        // The partial inventory lost sight of the working row. It has no
+        // positive removal evidence, unlike the worker that just landed.
+        runs: runs.filter((r) =>
+          run ? r.run_id === run : preserved || r.run_id !== waited,
+        ),
         transcripts: [],
       },
     });
@@ -652,13 +656,14 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
   await expect(
     page.getByTestId("notice-stack").getByTestId("background-notice"),
   ).toBeVisible();
-  // A partial refresh removes the discarded unmerged row and mutes the
+  // A partial refresh clears the landed-and-cleaned row and mutes the
   // discarded failed row, which stays available to open.
   preserved = false;
   await expect(pill).toHaveAttribute("data-unfinished", "0");
   await expect(unmergedRow).toHaveAttribute("data-leaving", "true");
   await expect(unmergedRow.getByTestId("ask-agent")).toHaveCount(0);
   await expect(unmergedRow).toHaveCount(0);
+  await expect(panel.getByTestId("spinoff-ui-test-ok")).toBeVisible();
   await expect(failedRow).toHaveAttribute("data-state", "failed");
   await expect(failedRow.getByTestId("ask-agent")).toHaveCount(0);
   await failedRow

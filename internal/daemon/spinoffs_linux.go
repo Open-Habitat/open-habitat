@@ -461,14 +461,14 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				kept, branch, worktree := preservedWork(detail)
 				handledFailure := failedWorkGone(detail)
 				if runID == "" && !kept && !handledFailure {
-					if !detail.Landed && (detail.Status == "done" || detail.Status == "cancelled") {
-						// Report verified absence without building a history row.
+					if detail.Landed || detail.Status == "done" || detail.Status == "cancelled" {
+						// Report verified cleanup or discard without building a history row.
 						if observedWorkGone(detail.Preserved) {
 							discardedRunIDs = append(discardedRunIDs, row.ID)
 						} else {
 							availability = "partial"
 						}
-					} else if detail.Status == "failed" && !detail.Landed {
+					} else if detail.Status == "failed" {
 						availability = "partial"
 					}
 					continue

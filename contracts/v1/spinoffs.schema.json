@@ -117,7 +117,7 @@
       }
     },
     "discarded_run_ids": {
-      "description": "List only: completed or cancelled unlanded runs whose retained branch and worktree were observed absent. Unlike omission from runs, this is positive evidence even when availability is partial. Failed runs without retained work are returned as history rows instead.",
+      "description": "List only: landed runs, or completed or cancelled unlanded runs, whose retained branch and worktree were observed absent. Unlike omission from runs, this is positive evidence even when availability is partial. Failed unlanded runs without retained work are returned as history rows instead.",
       "type": "array",
       "items": {
         "type": "string",
