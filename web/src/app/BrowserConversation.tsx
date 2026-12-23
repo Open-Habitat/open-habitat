@@ -68,10 +68,10 @@ import type { MarkState } from "../components/HabitatMark";
 import { Icon } from "../components/Icon";
 import { LineReview } from "../components/LineReview";
 import { ModelChip } from "../components/ModelChip";
-import type { RailRename } from "../components/Navigation";
 import { providerPrefix } from "../components/ModelPicker";
-import { activityMark } from "../components/markState";
 import { QueuedParticipantMessage } from "../components/Multiplayer";
+import { activityMark } from "../components/markState";
+import type { RailRename } from "../components/Navigation";
 import { NoticeStack, NoticeStackProvider } from "../components/NoticeStack";
 import {
   OpenQuestionsList,

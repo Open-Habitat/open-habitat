@@ -9,7 +9,6 @@ import {
 } from "react";
 import {
   AgentHeader,
-  type RailRename,
   AssistantMessage,
   Button,
   ConversationFrame,
@@ -17,6 +16,7 @@ import {
   ConversationTimeline,
   InlineNotice,
   Markdown,
+  type RailRename,
   UnknownEvent,
   UserMessage,
 } from "../components";

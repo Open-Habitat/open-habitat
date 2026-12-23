@@ -6,8 +6,8 @@ import {
   mutationClasses,
   slowConfirmationMs,
   startProblemReason,
-  writeOutcome,
   WriteRefused,
+  writeOutcome,
 } from "./mutations";
 
 // Jari 29.10.2026: a failed start said only start_failed / unproven.

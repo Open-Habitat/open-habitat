@@ -90,7 +90,6 @@ import { CloneJobs } from "./cloneJobs";
 import type { StartGoal } from "./composerReads";
 import { useConnectionNotice } from "./connectionNotice";
 import { ConversationJournal } from "./conversationJournal";
-import { conversationName } from "./conversationName";
 import {
   conversationLinkAt,
   findLinkWorkspace,
@@ -103,6 +102,7 @@ import {
   releaseHeldLinks,
   setLinkArrival,
 } from "./conversationLink";
+import { conversationName } from "./conversationName";
 import { ConversationStore } from "./conversationStore";
 import {
   canRecheckCreation,
