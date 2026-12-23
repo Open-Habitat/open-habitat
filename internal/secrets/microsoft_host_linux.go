@@ -68,7 +68,10 @@ type microsoftConnection struct {
 	// can give up waiting without giving up the refresh.
 	refresh chan struct{}
 	// editing is held from looking at a draft to changing it.
-	editing       chan struct{}
+	editing chan struct{}
+	// unsettled are the draft versions a change went out from without an
+	// answer, until when. Microsoft may still apply it. Held under editing.
+	unsettled     map[microsoftTarget]time.Time
 	cancelRefresh context.CancelFunc
 }
 
@@ -172,7 +175,7 @@ func newMicrosoftHost(ctx context.Context, state string, apps microsoftApps) (*M
 }
 
 func newMicrosoftConnection(r microsoftRecord) *microsoftConnection {
-	c := &microsoftConnection{id: r.ID, rec: r, inflight: map[*microsoftLease]struct{}{}, refresh: make(chan struct{}, 1), editing: make(chan struct{}, 1)}
+	c := &microsoftConnection{id: r.ID, rec: r, inflight: map[*microsoftLease]struct{}{}, refresh: make(chan struct{}, 1), editing: make(chan struct{}, 1), unsettled: map[microsoftTarget]time.Time{}}
 	c.idle = sync.NewCond(&c.mu)
 	return c
 }
@@ -457,6 +460,25 @@ func (h *MicrosoftHost) admit(id string, op *microsoftOperation) (microsoftAdmis
 		return microsoftAdmission{}, err
 	}
 	return microsoftAdmission{c, c.rec.Generation}, nil
+}
+
+// editDraft runs one change of a draft version, unless an earlier one from
+// the same version may still be on its way. The caller holds editing.
+func (c *microsoftConnection) editDraft(draft microsoftTarget, change func() (microsoftTarget, error)) (microsoftTarget, error) {
+	now := time.Now()
+	for t, until := range c.unsettled {
+		if !until.After(now) {
+			delete(c.unsettled, t)
+		}
+	}
+	if _, waiting := c.unsettled[draft]; waiting {
+		return microsoftTarget{}, errMicrosoftChanged
+	}
+	made, err := change()
+	if errors.Is(err, errMicrosoftOutcome) {
+		c.unsettled[draft] = time.Now().Add(microsoftDraftUnsettled)
+	}
+	return made, err
 }
 
 func (c *microsoftConnection) permittedLocked(op *microsoftOperation) error {

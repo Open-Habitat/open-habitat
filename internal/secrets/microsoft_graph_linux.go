@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -289,7 +290,7 @@ func (g microsoftGraph) request(ctx context.Context, a microsoftAuthority, token
 		method = http.MethodGet
 	}
 	path := strings.NewReplacer("{id}", target.id, "{within}", target.within).Replace(op.path)
-	destination := url.URL{Scheme: "https", Host: microsoftGraphHost, Path: path, RawQuery: q.Encode()}
+	destination := url.URL{Scheme: "https", Host: microsoftGraphHost, Path: path, RawQuery: strings.ReplaceAll(q.Encode(), "+", "%20")}
 	req, err := http.NewRequestWithContext(ctx, method, destination.String(), payload)
 	if err != nil {
 		return nil, errMicrosoftGraph
@@ -310,12 +311,12 @@ func (g microsoftGraph) request(ctx context.Context, a microsoftAuthority, token
 // request or send the authorization again. The one operation whose answer is
 // a redirect says so in its row, and transfer decides about its destination.
 func (g microsoftGraph) send(req *http.Request, op *microsoftOperation) (*http.Response, error) {
-	sent := false
+	var sent atomic.Bool // set by the transport's own goroutine
 	if op.writes() {
-		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{WroteHeaders: func() { sent = true }}))
+		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{WroteHeaders: func() { sent.Store(true) }}))
 	}
 	lost := func() error {
-		if sent {
+		if sent.Load() {
 			return errMicrosoftOutcome
 		}
 		return errMicrosoftGraph

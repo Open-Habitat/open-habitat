@@ -4,8 +4,10 @@ package secrets
 
 import (
 	"context"
+	"net/http/httptrace"
 	"net/mail"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -17,6 +19,10 @@ const (
 	maxMicrosoftMailText   = 100_000 // bytes of one message's text passed on
 	maxMicrosoftRecipients = 50
 	maxMicrosoftDraftText  = 100_000
+	// How old a look at a draft may be when the change to it goes out.
+	microsoftDraftFresh = 2 * time.Second
+	// How long a change that got no answer may still be on its way.
+	microsoftDraftUnsettled = 2 * time.Minute
 )
 
 type microsoftPerson struct {
@@ -102,6 +108,15 @@ func microsoftLine(s string, max int) string {
 		}
 		return r
 	}, s), max)
+}
+
+// microsoftFileName is a sender's name for a file, as a name and not a path.
+func microsoftFileName(s string) string {
+	s = strings.NewReplacer("/", "_", "\\", "_").Replace(microsoftLine(s, 1024))
+	if !microsoftEntryName(s) {
+		return "attachment"
+	}
+	return s
 }
 
 func microsoftBounded(s string, max int) string {
@@ -217,7 +232,7 @@ func (g microsoftGraph) listAttachments(ctx context.Context, a microsoftAuthorit
 	}
 	rows = []microsoftMailAttachment{}
 	for _, x := range *wire.Value {
-		row := microsoftMailAttachment{Name: microsoftLine(x.Name, 1024), Size: max(x.Size, 0)}
+		row := microsoftMailAttachment{Name: microsoftFileName(x.Name), Size: max(x.Size, 0)}
 		switch strings.TrimPrefix(x.Type, "#") {
 		case "microsoft.graph.fileAttachment":
 			row.Kind = "file"
@@ -324,8 +339,21 @@ func (g microsoftGraph) editDraft(ctx context.Context, a microsoftAuthority, tok
 	case draft.version == "" || now.ChangeKey != draft.version:
 		return microsoftTarget{}, errMicrosoftChanged
 	}
+	// The check is only as good as it is fresh, and a slow connection comes
+	// in between. One that took too long is closed before it is written to.
+	checked, stale := time.Now(), false
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(c httptrace.GotConnInfo) {
+		if time.Since(checked) > microsoftDraftFresh {
+			stale = true
+			c.Conn.Close()
+		}
+	}})
 	var wire microsoftWireDraft
-	if err := g.do(ctx, a, token, microsoftEditDraft, draft, "", body, &wire); err != nil {
+	err := g.do(ctx, a, token, microsoftEditDraft, draft, "", body, &wire)
+	if stale {
+		return microsoftTarget{}, errMicrosoftGraph
+	}
+	if err != nil {
 		return microsoftTarget{}, err
 	}
 	if wire.ChangeKey == "" {

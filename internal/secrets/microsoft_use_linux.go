@@ -444,7 +444,9 @@ func (h *MicrosoftHost) perform(ctx context.Context, admission microsoftAdmissio
 			// the second finds it changed.
 			select {
 			case admission.c.editing <- struct{}{}:
-				made, err = h.graph.editDraft(ctx, a, t, target, *r.Draft)
+				made, err = admission.c.editDraft(target, func() (microsoftTarget, error) {
+					return h.graph.editDraft(ctx, a, t, target, *r.Draft)
+				})
 				<-admission.c.editing
 			case <-ctx.Done():
 				err = errMicrosoftUnavailable

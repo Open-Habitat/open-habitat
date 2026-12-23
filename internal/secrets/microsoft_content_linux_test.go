@@ -502,6 +502,33 @@ func TestMicrosoftAttachmentsOpenOnlyWhatIsMail(t *testing.T) {
 	}
 }
 
+// The look at a draft is spent before a connection that took long is used.
+func TestMicrosoftStaleLookChangesNothing(t *testing.T) {
+	c := newContentWorld(t, nil, MicrosoftMailRead, MicrosoftMailDrafts)
+	c.on("GET /v1.0/me/messages/"+msMail, 200, `{"isDraft":true,"changeKey":"k1",`+msMark+`}`)
+	dial, dials := c.h.graph.transport.DialContext, 0
+	c.h.graph.transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if dials++; dials == 2 {
+			time.Sleep(microsoftDraftFresh + 200*time.Millisecond)
+		}
+		return dial(ctx, network, addr)
+	}
+	conn := c.h.connection(c.id)
+	target := microsoftTarget{kind: microsoftMessage, id: msMail, version: "k1"}
+	_, err := c.h.graph.editDraft(t.Context(), microsoftAuthority{pin: conn.rec.identity(), effectiveTenant: msTenant, client: msClient, allowed: conn.rec.Allowed}, conn.token, target, MicrosoftDraft{Text: text("x")})
+	if !errors.Is(err, errMicrosoftGraph) || slices.Contains(c.seen(), "PATCH /v1.0/me/messages/"+msMail) {
+		t.Fatalf("a late change went out: %v %v", err, c.seen())
+	}
+}
+
+func TestMicrosoftAttachmentNameIsNotAPath(t *testing.T) {
+	for in, want := range map[string]string{"offer.pdf": "offer.pdf", "/etc/passwd": "_etc_passwd", `..\..\x`: ".._.._x", "..": "attachment", "": "attachment", "a\nb": "a b"} {
+		if got := microsoftFileName(in); got != want {
+			t.Errorf("%q became %q", in, got)
+		}
+	}
+}
+
 func text(s string) *string { return &s }
 
 func TestMicrosoftDraftsAreTheAgentsOwnAndNeverSent(t *testing.T) {
@@ -564,6 +591,22 @@ func TestMicrosoftDraftsAreTheAgentsOwnAndNeverSent(t *testing.T) {
 	}
 	if a, b := <-results, <-results; (a == nil) == (b == nil) || !errors.Is(errors.Join(a, b), errMicrosoftChanged) {
 		t.Fatalf("two edits of one version: %v, %v", a, b)
+	}
+	// A change whose answer was lost may still arrive, so nothing else goes
+	// out from the version it was made from, however it was seen.
+	c.on("GET /v1.0/me/messages/"+msMail, 200, `{"isDraft":true,"changeKey":"k3","body":{"contentType":"text","content":""},`+msMark+`}`)
+	read, err := c.ask(microsoftUseRequest{Operation: "read_mail", Reference: c.messageRef()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.answers[patch] = func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }
+	if _, err := edit(read.Message.Reference); !errors.Is(err, errMicrosoftOutcome) {
+		t.Fatal(err)
+	}
+	read, _ = c.ask(microsoftUseRequest{Operation: "read_mail", Reference: c.messageRef()})
+	sent := len(c.seen())
+	if _, err := edit(read.Message.Reference); !errors.Is(err, errMicrosoftChanged) || len(c.seen()) != sent {
+		t.Fatalf("a second change beside an unsettled one: %v", err)
 	}
 	for name, d := range map[string]MicrosoftDraft{
 		"nothing":        {},
