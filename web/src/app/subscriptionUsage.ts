@@ -15,6 +15,8 @@ export type UsageMeter = {
 export type Subscription = {
   provider: string;
   state: "fresh" | "stale" | "unknown" | "signed_out";
+  /** Why an unknown subscription has no figures. */
+  reason?: "login_unreadable" | "no_report";
   measured_at?: string;
   meters: UsageMeter[];
 };
@@ -25,12 +27,6 @@ const validate = new LazyAjv({
 }).compile<Report>(schema);
 const path = "/api/v1/account/subscription-usage";
 export const subscriptionLimitsLearned = new EventTarget();
-const unavailable: Subscription[] = [
-  "claude",
-  "codex",
-  "opencode-go",
-  "antigravity",
-].map((provider) => ({ provider, state: "unknown", meters: [] }));
 
 // The daemon, not the browser, decides whether an old observation is still
 // tied to the same Claude credentials. Never carry data across sessions or
@@ -41,7 +37,8 @@ export function useSubscriptionUsage(active: boolean) {
   const [read, setRead] = useState<{
     identity: string;
     csrf: string;
-    value: Subscription[];
+    /** Absent when the read failed: nothing is known about any service. */
+    value?: Subscription[];
     revision: number;
   }>();
   const refresh = () => setRevision((n) => n + 1);
@@ -62,7 +59,7 @@ export function useSubscriptionUsage(active: boolean) {
       const task = new AbortController();
       controller = task;
       void (async () => {
-        let value = unavailable;
+        let value: Subscription[] | undefined;
         try {
           const response = await fetch(path, {
             credentials: "same-origin",
@@ -108,7 +105,11 @@ export function useSubscriptionUsage(active: boolean) {
     read?.revision === revision
       ? read
       : undefined;
-  return { subscriptions: current?.value, refresh };
+  return {
+    subscriptions: current?.value,
+    failed: !!current && !current.value,
+    refresh,
+  };
 }
 
 export function meterPace(meter: UsageMeter, measuredAt?: string) {

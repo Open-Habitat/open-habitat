@@ -92,7 +92,7 @@ printf '%s' '` + string(usageFixture(t, "agy")) + `'`
 	if got.State != "fresh" || len(got.Meters) != 3 || got.Meters[0].Percent != 87.5 || got.Meters[0].Scope != "Fixture models" || got.Meters[0].Kind != "weekly_all" || got.Meters[1].Percent != 0 || got.Meters[1].ResetsAt != "" || got.Meters[2].Percent != 100 {
 		t.Fatalf("Antigravity fractions, unknown reset or unsupported buckets: %+v", got)
 	}
-	if err := os.WriteFile(filepath.Join(home, ".local/bin/agy"), []byte("#!/bin/sh\nexit 1\n"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(home, ".local/bin/agy"), []byte("#!/bin/sh\n[ \"$1\" = login ]\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	if got := probe(context.Background()); got.State != "unknown" || len(got.Meters) != 0 {
@@ -140,10 +140,10 @@ func TestOpenCodeGoUsageKeySource(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ data, key, state string }{
-		{`{"opencode":{"type":"api_key","key":"oc_sk_non_go"}}`, "", "signed_out"},
+		{`{"opencode":{"type":"api_key","key":"oc_sk_non_go"}}`, "", "absent"},
 		{`{"opencode-go":{"type":"api_key","key":"oc_sk_fixture"}}`, "oc_sk_fixture", ""},
-		{`{"opencode-go":{"type":"api_key","key":"!echo do-not-execute"}}`, "", "unknown"},
-		{`{"opencode-go":{"type":"oauth","access":"never-read"}}`, "", "unknown"},
+		{`{"opencode-go":{"type":"api_key","key":"!echo do-not-execute"}}`, "", "unreadable"},
+		{`{"opencode-go":{"type":"oauth","access":"never-read"}}`, "", "unreadable"},
 	} {
 		if err := os.WriteFile(auth, []byte(tc.data), 0600); err != nil {
 			t.Fatal(err)
@@ -162,7 +162,7 @@ func TestOpenCodeGoUsageKeySource(t *testing.T) {
 	if err := os.Symlink(outside, auth); err != nil {
 		t.Fatal(err)
 	}
-	if key, state := openCodeGoKey(home); key != "" || state != "unknown" {
+	if key, state := openCodeGoKey(home); key != "" || state != "unreadable" {
 		t.Fatalf("followed symlink or misclassified it: %s", state)
 	}
 }

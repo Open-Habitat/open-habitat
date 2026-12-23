@@ -29,7 +29,7 @@ var openCodeGoBearer = regexp.MustCompile(`^[A-Za-z0-9._~+/-]+={0,2}$`)
 func openCodeGoKey(home string) (key, state string) {
 	dir, err := unix.Open(home, unix.O_PATH|unix.O_DIRECTORY|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0)
 	if err != nil {
-		return "", "unknown"
+		return "", usageUnreadable
 	}
 	defer unix.Close(dir)
 	fd, err := unix.Openat2(dir, ".pi/agent/auth.json", &unix.OpenHow{
@@ -37,33 +37,33 @@ func openCodeGoKey(home string) (key, state string) {
 		Resolve: unix.RESOLVE_BENEATH | unix.RESOLVE_NO_SYMLINKS,
 	})
 	if errors.Is(err, os.ErrNotExist) {
-		return "", "signed_out"
+		return "", usageAbsent
 	}
 	if err != nil {
-		return "", "unknown"
+		return "", usageUnreadable
 	}
 	file := os.NewFile(uintptr(fd), "Pi auth storage")
 	defer file.Close()
 	var stat unix.Stat_t
 	if unix.Fstat(fd, &stat) != nil || stat.Mode&unix.S_IFMT != unix.S_IFREG || stat.Mode&0077 != 0 || stat.Uid != uint32(os.Geteuid()) || stat.Nlink != 1 {
-		return "", "unknown"
+		return "", usageUnreadable
 	}
 	const limit = 1 << 20
 	data, err := io.ReadAll(io.LimitReader(file, limit+1))
 	if err != nil || len(data) > limit {
-		return "", "unknown"
+		return "", usageUnreadable
 	}
 	var auth map[string]json.RawMessage
 	if json.Unmarshal(data, &auth) != nil || auth == nil {
-		return "", "unknown"
+		return "", usageUnreadable
 	}
 	raw, ok := auth[openCodeGoSubscription]
 	if !ok {
-		return "", "signed_out"
+		return "", usageAbsent
 	}
 	var goAuth struct{ Type, Key string }
 	if json.Unmarshal(raw, &goAuth) != nil || goAuth.Type != "api_key" || len(goAuth.Key) > 2048 || !openCodeGoBearer.MatchString(goAuth.Key) {
-		return "", "unknown"
+		return "", usageUnreadable
 	}
 	return goAuth.Key, ""
 }

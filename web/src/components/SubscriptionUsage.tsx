@@ -74,10 +74,11 @@ function providerName(s: Subscription) {
   }
 }
 
-function signedOut(s: Subscription, t: ReturnType<typeof useUsageWords>["t"]) {
-  if (s.provider === "codex") return t.signedOutCodex;
-  if (s.provider === "opencode-go") return t.signedOutGo;
-  return s.provider === "claude" ? t.signedOut : t.unknown;
+/** Why a connected subscription shows no figures. */
+function problem(s: Subscription, t: ReturnType<typeof useUsageWords>["t"]) {
+  if (s.state === "signed_out") return t.refused;
+  if (s.state !== "unknown") return undefined;
+  return s.reason === "login_unreadable" ? t.unreadable : t.noReport;
 }
 
 function UsageRing({ sub, size }: { sub: Subscription; size: 24 | 36 }) {
@@ -209,7 +210,7 @@ function MenuUsageRing({
 }
 
 export function useUsageMenu(active: boolean) {
-  const { subscriptions } = useSubscriptionUsage(active);
+  const { subscriptions, failed } = useSubscriptionUsage(active);
   const { t, label, at, pct } = useUsageWords();
   const rows = subscriptions?.toSorted(usageAttentionOrder).map((sub) => {
     const meter = followedMeter(sub);
@@ -218,7 +219,7 @@ export function useUsageMenu(active: boolean) {
     const old = isOld(sub);
     const note =
       sub.state === "signed_out"
-        ? signedOut(sub, t)
+        ? `${name}: ${t.refused}`
         : old && sub.measured_at
           ? t.menuOld(name, at(sub.measured_at))
           : pace?.full
@@ -242,11 +243,8 @@ export function useUsageMenu(active: boolean) {
           .join(", ");
       }),
       note ??
-        (sub.state === "unknown"
-          ? t.unknown
-          : sub.measured_at
-            ? t.measured(at(sub.measured_at))
-            : ""),
+        problem(sub, t) ??
+        (sub.measured_at ? t.measured(at(sub.measured_at)) : ""),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -255,7 +253,11 @@ export function useUsageMenu(active: boolean) {
   const attention = rows?.find((x) => x.note);
   return {
     displayLabel: t.usage,
-    label: [t.usage, ...(rows?.map((x) => x.summary) ?? [])].join(". "),
+    label: [
+      t.usage,
+      ...(failed ? [t.unknown] : []),
+      ...(rows?.map((x) => x.summary) ?? []),
+    ].join(". "),
     description: rows?.length ? (
       <>
         <span className="usage-menu-rings">
@@ -273,13 +275,7 @@ export function useUsageMenu(active: boolean) {
   };
 }
 
-function SubscriptionCard({
-  sub,
-  onSignIn,
-}: {
-  sub: Subscription;
-  onSignIn: () => void;
-}) {
+function SubscriptionCard({ sub }: { sub: Subscription }) {
   const { t, pct, at, label } = useUsageWords();
   const followed = followedMeter(sub);
   const old = isOld(sub);
@@ -310,17 +306,7 @@ function SubscriptionCard({
                   : t.paceUnknown}
         </p>
       )}
-      {sub.state === "signed_out" && (
-        <p>
-          {signedOut(sub, t)}{" "}
-          {sub.provider === "claude" && (
-            <ControlButton size="row" onPress={onSignIn}>
-              {t.reconnect}
-            </ControlButton>
-          )}
-        </p>
-      )}
-      {sub.state === "unknown" && <p>{t.unknown}</p>}
+      {problem(sub, t) && <p>{problem(sub, t)}</p>}
       {sub.state === "fresh" && sub.meters.length === 0 && <p>{t.empty}</p>}
       {sub.meters.length > 0 && (
         <ul className="usage-meters">
@@ -396,8 +382,8 @@ function SubscriptionCard({
   );
 }
 
-export function SubscriptionUsage({ onSignIn }: { onSignIn: () => void }) {
-  const { subscriptions, refresh } = useSubscriptionUsage(true);
+export function SubscriptionUsage() {
+  const { subscriptions, failed, refresh } = useSubscriptionUsage(true);
   const { t } = useUsageWords();
   return (
     <div className="s-stack" data-testid="subscription-usage">
@@ -408,26 +394,26 @@ export function SubscriptionUsage({ onSignIn }: { onSignIn: () => void }) {
           data-testid="usage-refresh"
           size="row"
           onPress={refresh}
-          isDisabled={!subscriptions}
+          isDisabled={!subscriptions && !failed}
         >
           <Icon name="refresh" />
           {t.refresh}
         </ControlButton>
       </div>
-      {!subscriptions ? (
+      {failed ? (
+        <p role="alert" data-testid="usage-failed">
+          {t.unknown}
+        </p>
+      ) : !subscriptions ? (
         <p role="status">{t.loading}</p>
+      ) : !subscriptions.length ? (
+        <p data-testid="usage-none">{t.none}</p>
       ) : (
         subscriptions
           .toSorted(usageAttentionOrder)
-          .map((sub) => (
-            <SubscriptionCard
-              key={sub.provider}
-              sub={sub}
-              onSignIn={onSignIn}
-            />
-          ))
+          .map((sub) => <SubscriptionCard key={sub.provider} sub={sub} />)
       )}
-      <p className="usage-meta">{t.legend}</p>
+      {!!subscriptions?.length && <p className="usage-meta">{t.legend}</p>}
       <details className="usage-how">
         <summary>{t.how}</summary>
         <p>{t.howBody}</p>

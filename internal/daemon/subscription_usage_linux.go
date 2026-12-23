@@ -36,9 +36,18 @@ type subscriptionMeter struct {
 	IsActive bool    `json:"is_active,omitempty"`
 }
 
+// What a probe can say beside the contract's states. A service the person has
+// no credential for is no subscription of theirs, so its row is left out;
+// a credential that could not be read is an unknown row that says so.
+const (
+	usageAbsent     = "absent"
+	usageUnreadable = "unreadable"
+)
+
 type subscriptionSnapshot struct {
 	Provider   string              `json:"provider"`
 	State      string              `json:"state"`
+	Reason     string              `json:"reason,omitempty"`
 	MeasuredAt string              `json:"measured_at,omitempty"`
 	Meters     []subscriptionMeter `json:"meters"`
 }
@@ -70,19 +79,19 @@ func newClaudeUsage(device *PiDevice) *claudeUsage {
 	login := &claudeLogin{device: device}
 	return &claudeUsage{
 		native: func() (claudeUsageStamp, string) {
-			if login.validate() != nil {
-				return claudeUsageStamp{}, "unknown"
-			}
 			file := filepath.Join(device.Home, ".claude", ".credentials.json")
 			info, err := os.Lstat(file)
 			if os.IsNotExist(err) {
-				return claudeUsageStamp{}, "signed_out"
+				return claudeUsageStamp{}, usageAbsent
 			}
 			if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
-				return claudeUsageStamp{}, "unknown"
+				return claudeUsageStamp{}, usageUnreadable
 			}
 			stat, ok := info.Sys().(*syscall.Stat_t)
 			if !ok || stat.Uid != uint32(os.Geteuid()) {
+				return claudeUsageStamp{}, usageUnreadable
+			}
+			if login.validate() != nil {
 				return claudeUsageStamp{}, "unknown"
 			}
 			return claudeUsageStamp{stat.Dev, stat.Ino, stat.Ctim, stat.Mtim}, ""
@@ -286,6 +295,24 @@ func subscriptionUsageHandler(cfg transport.Config, trusted func(*http.Request) 
 			group.Go(func() { rows[i] = probe(ctx) })
 		}
 		group.Wait()
-		historyJSON(w, map[string]any{"schema_version": 1, "subscriptions": rows})
+		historyJSON(w, map[string]any{"schema_version": 1, "subscriptions": connectedUsage(rows)})
 	})
+}
+
+// connectedUsage is the rows of the services the person has connected, each
+// unknown one with its reason.
+func connectedUsage(rows []subscriptionSnapshot) []subscriptionSnapshot {
+	out := make([]subscriptionSnapshot, 0, len(rows))
+	for _, row := range rows {
+		switch row.State {
+		case usageAbsent:
+			continue
+		case usageUnreadable:
+			row.State, row.Reason = "unknown", "login_unreadable"
+		case "unknown":
+			row.Reason = "no_report"
+		}
+		out = append(out, row)
+	}
+	return out
 }

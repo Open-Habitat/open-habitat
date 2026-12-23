@@ -230,3 +230,50 @@ func TestSubscriptionUsageRoute(t *testing.T) {
 		t.Fatalf("providers did not settle independently: %+v (%v)", response, err)
 	}
 }
+
+// Only what the person has connected is listed, and an unknown row says why.
+func TestSubscriptionUsageListsConnectedServices(t *testing.T) {
+	// A stub that knows Codex with an API key, and a CLI with no sign-in.
+	home := usageNativeFixture(t, "codex", `
+read -r _; printf '%s\n' '{"id":1,"result":{}}'
+read -r _; read -r _
+printf '%s\n' '{"id":2,"result":{"account":{"type":"apiKey"}}}'
+read -r _ || true
+`)
+	if err := os.WriteFile(filepath.Join(home, ".local/bin/agy"), []byte("#!/bin/sh\nexit 1\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{subscriptionUsageFeature: true}}); err != nil {
+		t.Fatal(err)
+	}
+	read := func() string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		subscriptionUsageHandler(transport.Config{UID: os.Geteuid(), Home: home}, func(*http.Request) bool { return true },
+			newClaudeUsage(&PiDevice{Home: home, FixtureHome: true}).snapshot, codexUsage(home), openCodeGoUsage(home), antigravityUsage(home),
+		).ServeHTTP(w, httptest.NewRequest("GET", "http://unix"+SubscriptionUsagePath, nil))
+		matchesSchema(t, "subscription-usage.schema.json", w.Body.String())
+		return w.Body.String()
+	}
+	if got := read(); !strings.Contains(got, `"subscriptions":[]`) {
+		t.Fatalf("a service without a credential was listed: %s", got)
+	}
+	// A stored key the daemon must not read, and a CLI that is signed in but
+	// gives no report.
+	auth := filepath.Join(home, ".pi", "agent", "auth.json")
+	if err := os.MkdirAll(filepath.Dir(auth), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(auth, []byte(`{"opencode-go":{"type":"api_key","key":"!synthetic"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".local/bin/agy"), []byte("#!/bin/sh\n[ \"$1\" = login ]\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var report struct{ Subscriptions []subscriptionSnapshot }
+	if err := json.Unmarshal([]byte(read()), &report); err != nil || len(report.Subscriptions) != 2 ||
+		report.Subscriptions[0].Provider != openCodeGoSubscription || report.Subscriptions[0].Reason != "login_unreadable" ||
+		report.Subscriptions[1].Provider != antigravitySubscription || report.Subscriptions[1].Reason != "no_report" {
+		t.Fatalf("connected services or their reasons: %+v (%v)", report, err)
+	}
+}

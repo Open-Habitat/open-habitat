@@ -1204,9 +1204,7 @@ export function AccountSettings({
         {section === "kaytto" &&
           (usageShown ? (
             <div className="s-stack">
-              {usageEnabled && (
-                <SubscriptionUsage onSignIn={() => go("tekoaly", "claude")} />
-              )}
+              {usageEnabled && <SubscriptionUsage />}
               {serviceUsageEnabled && <SiteAPIOwnUse />}
             </div>
           ) : usagePreferenceReadFailed ? (

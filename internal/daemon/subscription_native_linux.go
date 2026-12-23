@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -98,7 +99,7 @@ func codexUsage(home string) subscriptionProbe {
 		cmd := nativeUsageCommand(ctx, home, "codex", "app-server", "--listen", "stdio://",
 			"-c", `model_provider="openai"`, "-c", "analytics.enabled=false")
 		if cmd == nil {
-			return nativeUsageSnapshot(codexSubscription, "unknown", nil)
+			return nativeUsageSnapshot(codexSubscription, usageAbsent, nil)
 		}
 		state, meters := readCodexUsage(ctx, cmd)
 		return nativeUsageSnapshot(codexSubscription, state, meters)
@@ -163,12 +164,18 @@ func readCodexUsage(ctx context.Context, cmd *exec.Cmd) (string, []subscriptionM
 		return "unknown", nil
 	}
 	if bytes.Equal(account.Account, []byte("null")) {
-		return "signed_out", nil
+		return usageAbsent, nil
 	}
 	var auth struct {
 		Type string `json:"type"`
 	}
-	if json.Unmarshal(account.Account, &auth) != nil || auth.Type != "chatgpt" || !send(`{"id":3,"method":"account/rateLimits/read"}`) {
+	if json.Unmarshal(account.Account, &auth) != nil || auth.Type == "" {
+		return "unknown", nil
+	}
+	if auth.Type != "chatgpt" { // an API key has no subscription
+		return usageAbsent, nil
+	}
+	if !send(`{"id":3,"method":"account/rateLimits/read"}`) {
 		return "unknown", nil
 	}
 	return "unknown", decodeCodexMeters(reply(3))
@@ -240,26 +247,42 @@ func antigravityUsage(home string) subscriptionProbe {
 		ctx, cancel := context.WithTimeout(ctx, usageProbeTimeout)
 		defer cancel()
 		cmd := nativeUsageCommand(ctx, home, "agy", "usage", "--json")
+		if cmd == nil {
+			return nativeUsageSnapshot(antigravitySubscription, usageAbsent, nil)
+		}
 		var meters []subscriptionMeter
-		if cmd != nil {
-			out, err := cmd.StdoutPipe()
-			if err == nil {
-				defer out.Close()
-				deadline, _ := ctx.Deadline()
-				_ = out.(*os.File).SetReadDeadline(deadline)
+		out, err := cmd.StdoutPipe()
+		if err == nil {
+			defer out.Close()
+			deadline, _ := ctx.Deadline()
+			_ = out.(*os.File).SetReadDeadline(deadline)
+		}
+		if err == nil && cmd.Start() == nil {
+			data, readErr := io.ReadAll(io.LimitReader(out, usageOutputLimit+1))
+			if readErr != nil || len(data) > usageOutputLimit {
+				_ = cmd.Cancel()
 			}
-			if err == nil && cmd.Start() == nil {
-				data, readErr := io.ReadAll(io.LimitReader(out, usageOutputLimit+1))
-				if readErr != nil || len(data) > usageOutputLimit {
-					_ = cmd.Cancel()
-				}
-				if cmd.Wait() == nil && readErr == nil && len(data) <= usageOutputLimit {
-					meters = decodeAntigravityMeters(data)
-				}
+			if cmd.Wait() == nil && readErr == nil && len(data) <= usageOutputLimit {
+				meters = decodeAntigravityMeters(data)
 			}
 		}
-		return nativeUsageSnapshot(antigravitySubscription, "unknown", meters)
+		state := "unknown"
+		if len(meters) == 0 && antigravitySignedOut(ctx, home) {
+			state = usageAbsent
+		}
+		return nativeUsageSnapshot(antigravitySubscription, state, meters)
 	}
+}
+
+// antigravitySignedOut asks the CLI itself, as the sign-in settings do: exit
+// 1 says there is no sign-in, and any other failure says nothing.
+func antigravitySignedOut(ctx context.Context, home string) bool {
+	cmd := nativeUsageCommand(ctx, home, "agy", "login", "--status")
+	if cmd == nil {
+		return false
+	}
+	var exit *exec.ExitError
+	return errors.As(cmd.Run(), &exit) && ctx.Err() == nil && exit.ExitCode() == 1
 }
 
 func decodeAntigravityMeters(data []byte) []subscriptionMeter {

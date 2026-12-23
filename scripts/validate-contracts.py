@@ -751,9 +751,11 @@ must_reject("site-onboarding.schema.json", {**site_onboarding, "ai_key_seeded": 
 usage = json.loads((BASE / "examples" / "subscription-usage.json").read_text())
 subscription = usage["subscriptions"][0]
 usage_validator = Draft202012Validator(schemas["subscription-usage.schema.json"], registry=registry)
-for state in ("unknown", "signed_out"):
-    usage_validator.validate({**usage, "subscriptions": [{"provider": "claude", "state": state, "meters": []}]})
+for state, reason in (("unknown", {"reason": "no_report"}), ("signed_out", {})):
+    usage_validator.validate({**usage, "subscriptions": [{"provider": "claude", "state": state, **reason, "meters": []}]})
     must_reject("subscription-usage.schema.json", {**usage, "subscriptions": [{**subscription, "state": state}]})
+# An unknown row always says why.
+must_reject("subscription-usage.schema.json", {**usage, "subscriptions": [{"provider": "claude", "state": "unknown", "meters": []}]})
 usage_validator.validate({**usage, "subscriptions": [{**subscription, "state": "stale"}]})
 must_reject("subscription-usage.schema.json", {**usage, "subscriptions": [{**subscription, "meters": [{"kind": "session", "percent": 101}]}]})
 

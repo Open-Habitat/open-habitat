@@ -12,7 +12,9 @@ const report = (state: "fresh" | "stale" | "unknown", percent = 92) => {
       {
         provider: "claude",
         state,
-        ...(state !== "unknown" ? { measured_at: at(0) } : {}),
+        ...(state !== "unknown"
+          ? { measured_at: at(0) }
+          : { reason: "no_report" }),
         meters:
           state === "unknown"
             ? []
@@ -194,5 +196,16 @@ for (const phone of [false, true]) {
     await expect(claude.getByRole("meter")).toHaveCount(0);
     await expect(claude.locator("time")).toHaveCount(0);
     await expect(usage.getByRole("meter")).toHaveCount(4);
+    // Only connected services have a card, and a failed read claims nothing
+    // about any service.
+    value = { schema_version: 1, subscriptions: [] };
+    await refresh.click();
+    await expect(usage.getByTestId("usage-none")).toBeVisible();
+    await expect(usage.locator(".usage-ring")).toHaveCount(0);
+    await page.unroute(path);
+    await page.route(path, (route) => route.fulfill({ status: 503, body: "" }));
+    await refresh.click();
+    await expect(usage.getByTestId("usage-failed")).toBeVisible();
+    await expect(usage.locator(".usage-ring")).toHaveCount(0);
   });
 }
