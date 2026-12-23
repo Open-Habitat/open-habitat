@@ -101,6 +101,8 @@ amendment. Recipients need no switch.
   is removed.
 - A public link stays put; *Vie linkkiin* moves it, with its address and end
   date, to the newest version.
+- Texts in Finnish, US and UK English and Simplified Chinese (the Chinese has
+  not been read by a native speaker).
 
 **Proof**
 
@@ -143,5 +145,6 @@ amendment. Recipients need no switch.
 
 ## What to try
 
-Turn on both experiments, share a view with someone on the server, ask the
+Needs an installation with `views.internal_sharing` set to `named` and two
+accounts. Turn on both experiments, share a view with someone on the server, ask the
 agent to change it, and go back from the card.
