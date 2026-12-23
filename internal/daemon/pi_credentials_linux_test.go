@@ -384,7 +384,7 @@ func TestPiCredentialsAnthropicAndDeepSeekNative(t *testing.T) {
 			offered[m.Provider+"/"+m.ID] = true
 		}
 	}
-	if !offered["anthropic/claude-opus-5-5"] || offered["anthropic/claude-opus-4-8"] || !offered["deepseek/deepseek-v4-pro"] {
+	if !offered["anthropic/claude-opus-5-6"] || offered["anthropic/claude-opus-5-5"] || offered["anthropic/claude-opus-4-8"] || !offered["deepseek/deepseek-v4-pro"] {
 		t.Fatalf("chooser lacks provider models or newest grouping: %v", offered)
 	}
 	raw, _ := os.ReadFile(filepath.Join(home, ".pi/agent/auth.json"))

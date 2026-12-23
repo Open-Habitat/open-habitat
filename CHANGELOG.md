@@ -34,6 +34,7 @@ it carries. To upgrade, deliver the successor release and change only
 - A warning triangle marks subscriptions that can be used only in conversations.
 - The Microsoft 365 Settings row shows which setup details have been saved.
 - Conversation names update as soon as you rename them.
+- Conversations run on Pi 1.11.0. Claude Opus 5.6 and Sonnet 5.6 are available with an Anthropic API key, and Gemini Helium with Google. Pi no longer lists GPT-5, GPT-5 mini, nano and Pro, o3 or o3-pro with an OpenAI key, or GLM-4.7, GLM-5-Turbo, GLM-5.2 and the GLM Highspeed models on the GLM Coding Plan. If one of these was your default, choose another model.
 - Habitat bundles Taskfleet 0.34.0. Upgrades from 0.32.0 keep the same run stores and leave existing runs with their original launchers.
 
 ### Fixed

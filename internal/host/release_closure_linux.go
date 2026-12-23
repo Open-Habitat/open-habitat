@@ -175,7 +175,7 @@ func validCoreRuntime(a ReleaseArtifact) bool {
 			return false
 		}
 	}
-	for name, version := range map[string]string{"@earendil-works/pi-coding-agent": "1.10.0", "@aliou/pi-processes": "0.10.9", "@open-habitat/pi-web-search": "0.2.0", "@open-habitat/pi-page-reader": "0.2.0", "pi-claude-bridge": "0.13.3", "@aliou/sh": "0.3.4", "playwright-core": "1.66.0", "@mozilla/readability": "0.6.0", "turndown": "7.2.0"} {
+	for name, version := range map[string]string{"@earendil-works/pi-coding-agent": "1.11.0", "@aliou/pi-processes": "0.10.9", "@open-habitat/pi-web-search": "0.2.0", "@open-habitat/pi-page-reader": "0.2.0", "pi-claude-bridge": "0.13.3", "@aliou/sh": "0.3.4", "playwright-core": "1.66.0", "@mozilla/readability": "0.6.0", "turndown": "7.2.0"} {
 		// npm may nest the overridden parser below its consumer.
 		found := false
 		for id, p := range components {

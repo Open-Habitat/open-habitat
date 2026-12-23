@@ -54,7 +54,7 @@ const reportStorage = error => {
   if (code) process.stderr.write(code + '\n');
 };
 try {
-  if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.10.0') throw Error('version');
+  if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.11.0') throw Error('version');
   if (!['read', 'export_all'].includes(action) && !byId.has(provider)) throw Error('provider');
   const { SettingsManager, ModelRuntime } = await import(pathToFileURL(entry).href);
   const { AuthStorage, ReadOnlyAuthStorage, readStoredCredential } = await import(new URL('./core/auth-storage.js', pathToFileURL(entry)).href);

@@ -2468,7 +2468,7 @@ profile carries **himalaya 2.2.1** (IMAP), **rclone 1.76.0**, **gog
 0.49.0**, **tea 0.16.0** (Gitea), **glab 1.140.0** (GitLab), **sops 3.13.3**
 (the person's own SOPS, at `/opt/open-habitat/profiles/integrations/bin/sops`), **tailscale/tailscaled 1.106.6** (each person's own Tailscale node, below), **@softeria/ms-365-mcp-server 0.207.0** with the `microsoft-native`
 adapter, **MSAL 7.2.4** and their own **Node 22.24.0**, and a Pi wrapper that
-runs the same release's core **Pi 1.10.0** for native `pi mcp add/remove`. Each
+runs the same release's core **Pi 1.11.0** for native `pi mcp add/remove`. Each
 upstream executable is pinned by archive and file SHA-256 with its upstream
 licence texts as a component of the manifest's closure. CalDAV and CardDAV use
 Ubuntu's `/usr/bin/curl`, which the profile declares as an Ubuntu requirement.

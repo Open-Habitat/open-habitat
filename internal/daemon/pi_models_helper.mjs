@@ -16,7 +16,7 @@ const reportStorage = error => {
 };
 let rejection;
 async function main() {
-  if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.10.0') throw Error('version');
+  if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.11.0') throw Error('version');
   if (!['list', 'select', 'initialize-claude', 'schedule-default', 'worker-catalog'].includes(action)) throw Error('action');
   const { ModelRuntime, SettingsManager } = await import(pathToFileURL(entry).href);
   if (action === 'schedule-default') {
