@@ -45,6 +45,15 @@ export const parts: Record<CardId, Part> = {
   SA03: { kind: "once", sel: '[data-testid="site-api-key-test"]' },
   SA04: { kind: "once", sel: '[data-testid="site-api-key-save"]' },
   SA05: { kind: "once", sel: '[data-testid="site-api-key-remove"]' },
+  SA06: {
+    kind: "nav",
+    sel: '[data-testid="site-api-limits-open"], [data-testid="site-api-key-limits"]',
+    opens: true,
+  },
+  SA07: {
+    kind: "once",
+    sel: '[data-testid="site-api-limit-save"], [data-testid="site-api-limit-off"], [data-testid="site-api-limit-reset"]',
+  },
   ST01: { kind: "nav", sel: '[data-testid="onboarding-route-site-text"]' },
   ST02: {
     kind: "info",
@@ -1270,6 +1279,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "SA03",
   "SA04",
   "SA05",
+  "SA07",
   "ST03",
   "ST05",
   "ST06",

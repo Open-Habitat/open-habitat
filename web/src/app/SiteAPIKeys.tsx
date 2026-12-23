@@ -13,6 +13,11 @@ import { siteAPIKeysText } from "../text/siteAPIKeys";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite } from "./mutations";
 import { readJSON } from "./readJSON";
+import {
+  limitsSummary,
+  SiteAPILimits,
+  useSiteAPILimits,
+} from "./SiteAPILimits";
 import "./SiteAPIKeys.css";
 
 const path = "/api/v1/server/site-api-keys";
@@ -64,6 +69,10 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
     "testFailed" | "needTest" | "saveFailed" | "deleteFailed"
   >();
   const [confirmRemoval, setConfirmRemoval] = useState(false);
+  // The limits table is its own page, opened from the list's summary row
+  // or from a key, which then is the column it opens at.
+  const [limitsOpen, setLimitsOpen] = useState<{ focus?: string }>();
+  const limits = useSiteAPILimits(!!services?.length);
   const pending = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -93,6 +102,8 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
     setConfirmRemoval(false);
   }
   function back() {
+    setLimitsOpen(undefined);
+    limits.reload();
     setForm(undefined);
     setProblem(undefined);
     setReceipt(undefined);
@@ -199,6 +210,7 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
       <SectionSubhead
         aside={
           !form &&
+          !limitsOpen &&
           services && (
             <ControlButton
               variant="primary"
@@ -214,7 +226,20 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
       >
         {t.title}
       </SectionSubhead>
-      {form ? (
+      {limitsOpen ? (
+        <div className="s-stack" data-testid="site-api-limits-page">
+          <div className="ah-dialog-actions">
+            <ControlButton
+              data-testid="site-api-limits-back"
+              size="row"
+              onPress={back}
+            >
+              {t.limitsBack}
+            </ControlButton>
+          </div>
+          <SiteAPILimits csrf={csrf} limits={limits} focus={limitsOpen.focus} />
+        </div>
+      ) : form ? (
         <Surface
           className="s-stack"
           data-testid="site-api-key-form"
@@ -333,6 +358,19 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
             >
               {t.save}
             </ControlButton>
+            {form.id && (
+              <ControlButton
+                size="row"
+                isDisabled={!!busy}
+                data-testid="site-api-key-limits"
+                onPress={() => {
+                  setForm(undefined);
+                  setLimitsOpen({ focus: form.id });
+                }}
+              >
+                {t.limits}
+              </ControlButton>
+            )}
             {form.id && !confirmRemoval && (
               <ControlButton
                 variant="danger"
@@ -377,42 +415,67 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
           )}
         </Surface>
       ) : (
-        <SectionCard testId="site-api-key-list">
-          {loadFailed ? (
-            <SectionRow label={<span role="alert">{t.unavailable}</span>}>
-              <ControlButton
-                size="row"
-                data-testid="site-api-key-reload"
-                onPress={back}
-              >
-                {t.reload}
-              </ControlButton>
-            </SectionRow>
-          ) : !services?.length ? (
-            <SectionRow
-              label={
-                <span role="status">{services ? t.empty : t.loading}</span>
-              }
-            />
-          ) : (
-            services.map((key) => (
+        <>
+          {!!services?.length && (
+            <SectionCard testId="site-api-key-summaries">
               <SectionRow
-                key={key.id}
-                testId="site-api-key-row"
-                label={key.name}
-                description={key.hosts.join(", ")}
+                testId="site-api-limits-summary"
+                label={t.limits}
+                description={
+                  limits.value
+                    ? limitsSummary(limits.value, t)
+                    : limits.failed
+                      ? t.limitsUnavailable
+                      : t.limitsLoading
+                }
               >
                 <ControlButton
                   size="row"
-                  data-testid="site-api-key-edit"
-                  onPress={() => open(key)}
+                  data-testid="site-api-limits-open"
+                  onPress={() => setLimitsOpen({})}
                 >
-                  {t.edit}
+                  {t.limitsOpen}
                 </ControlButton>
               </SectionRow>
-            ))
+            </SectionCard>
           )}
-        </SectionCard>
+          <SectionCard testId="site-api-key-list">
+            {loadFailed ? (
+              <SectionRow label={<span role="alert">{t.unavailable}</span>}>
+                <ControlButton
+                  size="row"
+                  data-testid="site-api-key-reload"
+                  onPress={back}
+                >
+                  {t.reload}
+                </ControlButton>
+              </SectionRow>
+            ) : !services?.length ? (
+              <SectionRow
+                label={
+                  <span role="status">{services ? t.empty : t.loading}</span>
+                }
+              />
+            ) : (
+              services.map((key) => (
+                <SectionRow
+                  key={key.id}
+                  testId="site-api-key-row"
+                  label={key.name}
+                  description={key.hosts.join(", ")}
+                >
+                  <ControlButton
+                    size="row"
+                    data-testid="site-api-key-edit"
+                    onPress={() => open(key)}
+                  >
+                    {t.edit}
+                  </ControlButton>
+                </SectionRow>
+              ))
+            )}
+          </SectionCard>
+        </>
       )}
     </section>
   );

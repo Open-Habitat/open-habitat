@@ -187,6 +187,16 @@ const fi = {
       lead: "Katkaisee agenttien pääsyn palveluun tällä avaimella.",
       know: "Poistoa ei voi perua. Voit lisätä avaimen myöhemmin uudelleen.",
     },
+    SA06: {
+      name: "Rajat",
+      lead: "Avaa taulukon, jossa näet jokaisen henkilön tämän päivän käytön ja päivärajan avaimittain.",
+      know: "Rajat ovat pyyntöjä vuorokaudessa ja uusiutuvat keskiyöllä.",
+    },
+    SA07: {
+      name: "Muuta rajaa",
+      lead: "Tallentaa valitun solun päivärajan.",
+      know: "Raja tulee voimaan heti. Raja 0 ottaa palvelun pois henkilöltä.",
+    },
     ST01: {
       name: "Palvelimen säännöt",
       lead: "Avaa yhteisen sääntötekstin asetukset.",
@@ -3414,6 +3424,16 @@ export const explainModeText = catalog(
         name: "Remove key",
         lead: "Stops agents from using this key to access the service.",
         know: "You can't undo removal. You can add the key again later.",
+      },
+      SA06: {
+        name: "Limits",
+        lead: "Opens the table showing each person's use today and their daily limit for every key.",
+        know: "Limits are requests per day and renew at midnight.",
+      },
+      SA07: {
+        name: "Change limit",
+        lead: "Saves the daily limit of the selected cell.",
+        know: "The limit applies at once. A limit of 0 takes the service away from the person.",
       },
       ST01: {
         name: "Site rules",

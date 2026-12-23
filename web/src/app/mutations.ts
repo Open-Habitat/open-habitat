@@ -138,6 +138,7 @@ export const mutationClasses = {
   "web_search.key": "confirmed",
   "server.search_key": "confirmed",
   "server.site-api-keys": "confirmed",
+  "server.site-api-limits": "confirmed",
 } as const satisfies Record<string, MutationClass>;
 export type MutationCommand = keyof typeof mutationClasses;
 

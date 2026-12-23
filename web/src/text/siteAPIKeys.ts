@@ -38,6 +38,68 @@ const fi = {
   cancel: "Peruuta",
   deleteFailed:
     "Poistoa ei voitu vahvistaa. Palaa listaan ja tarkista, näkyykö avain vielä.",
+  limits: "Rajat",
+  limitsOpen: "Avaa rajat",
+  limitsBack: "Takaisin avaimiin",
+  limitsLoading: "Luetaan rajoja…",
+  limitsUnavailable: "Rajoja ei voitu lukea.",
+  countsUnavailable:
+    "Tämän päivän käyttöä ei voitu lukea. Rajat ovat silti voimassa.",
+  summaryDefaults: (n: number) =>
+    n === 0
+      ? "Ei oletusrajoja"
+      : n === 1
+        ? "Oletusraja 1 avaimella"
+        : `Oletusraja ${n} avaimella`,
+  summaryOwn: (n: number) => (n === 1 ? "1 oma raja" : `${n} omaa rajaa`),
+  summaryOff: (n: number) => `${n} ilman palvelua`,
+  summaryFull: (names: string) => `Täynnä tänään: ${names}`,
+  show: "Näytä",
+  showAll: (n: number) => `Kaikki (${n})`,
+  showExceptions: (n: number) => `Poikkeukset (${n})`,
+  legend:
+    "Solussa on tämän päivän pyynnöt ja päiväraja. Oma tarkoittaa henkilön omaa rajaa; muut seuraavat avaimen oletusta. Raja 0 ottaa palvelun pois.",
+  hint: "Valitse solu muuttaaksesi henkilön rajaa tai Oletus-rivin solu muuttaaksesi avaimen oletusta. Rajat ovat pyyntöjä vuorokaudessa ja uusiutuvat keskiyöllä.",
+  tableLabel: "Päivärajat henkilöittäin ja avaimittain",
+  person: "Henkilö",
+  key: "Avain",
+  defaultRow: "Oletus",
+  defaultLimit: "Oletusraja",
+  noLimit: "ei rajaa",
+  notInUse: "Ei käytössä",
+  own: "oma",
+  full: "täynnä",
+  perDay: "/ vrk",
+  noPeople: "Ei poikkeuksia.",
+  cellLabel: (
+    person: string,
+    key: string,
+    used: number,
+    limit: string,
+    own: boolean,
+    full: boolean,
+  ) =>
+    `${person}, ${key}: tänään ${used} pyyntöä, raja ${limit}${own ? " (oma)" : " (oletus)"}${full ? ", täynnä" : ""}`,
+  defaultCellLabel: (key: string, limit: string) =>
+    `${key}: oletusraja ${limit}`,
+  editDefault: (key: string) => `${key} · oletusraja`,
+  editDefaultNote:
+    "Koskee kaikkia, joilla ei ole omaa rajaa. Raja 0 ottaa palvelun pois heiltä.",
+  editPerson: (person: string, key: string) => `${person} · ${key}`,
+  editPersonNote: (used: number, refused: number, follows: string) =>
+    `Tänään ${used} pyyntöä${refused ? `, rajalla hylätty ${refused}` : ""} · ${follows}`,
+  followsOwn: "oma raja",
+  followsDefault: (limit: string) => `seuraa oletusta (${limit})`,
+  limitKind: "Raja",
+  kindNone: "Ei rajaa",
+  kindLimit: "Päiväraja",
+  limitValue: "Päiväraja",
+  saveLimit: "Tallenna raja",
+  takeAway: "Ota pois",
+  takenAway: "Palvelu ei näy henkilölle, ja hänen pyyntönsä hylätään.",
+  toDefault: (limit: string) => `Oletukseen (${limit})`,
+  done: "Valmis",
+  limitFailed: "Rajan muutosta ei voitu vahvistaa. Tarkista taulukosta.",
 };
 
 export const siteAPIKeysText = catalog(fi, {
@@ -77,4 +139,66 @@ export const siteAPIKeysText = catalog(fi, {
   cancel: "Cancel",
   deleteFailed:
     "Could not confirm removal. Go back to the list to see if the key is still there.",
+  limits: "Limits",
+  limitsOpen: "Open limits",
+  limitsBack: "Back to keys",
+  limitsLoading: "Loading limits…",
+  limitsUnavailable: "Could not load limits.",
+  countsUnavailable: "Could not read today's use. The limits still apply.",
+  summaryDefaults: (n: number) =>
+    n === 0
+      ? "No default limits"
+      : n === 1
+        ? "Default limit on 1 key"
+        : `Default limit on ${n} keys`,
+  summaryOwn: (n: number) => (n === 1 ? "1 own limit" : `${n} own limits`),
+  summaryOff: (n: number) => `${n} without the service`,
+  summaryFull: (names: string) => `Full today: ${names}`,
+  show: "Show",
+  showAll: (n: number) => `Everyone (${n})`,
+  showExceptions: (n: number) => `Exceptions (${n})`,
+  legend:
+    "Each cell shows today's requests and the daily limit. Own marks a person's own limit; the others follow the key's default. A limit of 0 takes the service away.",
+  hint: "Select a cell to change a person's limit, or a cell in the Default row to change the key's default. Limits are requests per day and renew at midnight.",
+  tableLabel: "Daily limits by person and key",
+  person: "Person",
+  key: "Key",
+  defaultRow: "Default",
+  defaultLimit: "Default limit",
+  noLimit: "no limit",
+  notInUse: "Not in use",
+  own: "own",
+  full: "full",
+  perDay: "/ day",
+  noPeople: "No exceptions.",
+  cellLabel: (
+    person: string,
+    key: string,
+    used: number,
+    limit: string,
+    own: boolean,
+    full: boolean,
+  ) =>
+    `${person}, ${key}: ${used} requests today, limit ${limit}${own ? " (own)" : " (default)"}${full ? ", full" : ""}`,
+  defaultCellLabel: (key: string, limit: string) =>
+    `${key}: default limit ${limit}`,
+  editDefault: (key: string) => `${key} · default limit`,
+  editDefaultNote:
+    "Applies to everyone without a limit of their own. A limit of 0 takes the service away from them.",
+  editPerson: (person: string, key: string) => `${person} · ${key}`,
+  editPersonNote: (used: number, refused: number, follows: string) =>
+    `${used} requests today${refused ? `, ${refused} refused at the limit` : ""} · ${follows}`,
+  followsOwn: "own limit",
+  followsDefault: (limit: string) => `follows the default (${limit})`,
+  limitKind: "Limit",
+  kindNone: "No limit",
+  kindLimit: "Daily limit",
+  limitValue: "Daily limit",
+  saveLimit: "Save limit",
+  takeAway: "Remove access",
+  takenAway:
+    "The person does not see the service, and their requests are refused.",
+  toDefault: (limit: string) => `Reset to default (${limit})`,
+  done: "Done",
+  limitFailed: "Could not confirm the limit change. Check the table.",
 });
