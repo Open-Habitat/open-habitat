@@ -331,7 +331,7 @@ export default locale("zh-TW", ownMachinesText, {
     machine_exists: "這台電腦已經新增過了。",
     too_many: "電腦數量已達到上限。",
     key_unusable:
-      "無法使用帳號的SSH金鑰~/.ssh/id_ed25519。如果它有密碼短語保護，Habitat就無法使用。",
+      "無法使用帳號的SSH金鑰~/.ssh/id_ed25519。如果金鑰設有通關密語（passphrase），Habitat就無法使用。",
     host_key_mismatch: "電腦現在顯示的身分與你比對過的不同。沒有儲存任何內容。",
     busy: "另一項變更正在進行中。請稍候。",
     failed: "請求失敗。請再試一次。",

@@ -32,7 +32,7 @@ export default locale("zh-TW", microsoftPinText, {
   keep: "將檔案留在伺服器上",
   keepHint: "副本會留在原處，但停止同步。",
   remove: "停用本機副本並移到一旁",
-  removeHint: "副本會另外存放以便復原，仍會占用空間。",
+  removeHint: "副本會另外存放以便復原，仍會佔用空間。",
   stopConfirm: "停止同步",
   stopHelp: "同步會先嘗試上傳新檔案。不會刪除或取代雲端的任何內容。",
   archiveHelp: "封存同步記錄和可復原的副本。之後就可以選擇新的資料夾。",

@@ -54,7 +54,7 @@ export default locale("zh-TW", attachmentRefusalText, {
     failed: "未儲存",
   },
   progress: (sent: string, total: string, waiting: number) =>
-    `已上傳${sent} / ${total}。還有${formatNumber(waiting)}個檔案在等待。訊息尚未傳送。`,
+    `已上傳${sent} / ${total}。還有${formatNumber(waiting)}個檔案在等待。訊息未傳送。`,
   retry: "重試",
   dismiss: "關閉",
 });

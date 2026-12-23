@@ -4,11 +4,11 @@ import { githubText } from "../../github";
 export default locale("zh-TW", githubText, {
   expired: {
     title: "GitHub連線已過期或遭撤銷",
-    text: "GitHub不再接受伺服器的授權，伺服器也無法自行更新授權。請重新連線：GitHub會將你帶回這裡，通常不會再詢問任何事項。",
+    text: "GitHub不再接受伺服器的授權，伺服器也無法自行更新授權。請重新連接：GitHub會將你帶回這裡，通常不會再詢問任何事項。",
     short: "無法使用推送和gh。伺服器無法自行更新授權。",
     place:
       "GitHub不再接受儲存在伺服器上的授權：授權已過期或遭撤銷。無法取得儲存庫清單，也無法複製儲存庫。",
-    fix: "重新連線",
+    fix: "重新連接",
   },
   disconnected: {
     title: "尚未連接GitHub",
@@ -32,9 +32,9 @@ export default locale("zh-TW", githubText, {
   oauthFix: "在GitHub申請核准",
   samlTitle: (owner) => `組織${owner}要求單一登入`,
   samlText: (owner) =>
-    `組織${owner}使用SAML單一登入，但伺服器的GitHub授權尚未通過該組織的核准，因此無法在其儲存庫使用推送、複製和gh。請在GitHub完成該組織的單一登入，然後重新連線。`,
-  samlShort: (owner) => `請完成組織${owner}的單一登入，然後重新連線。`,
+    `組織${owner}使用SAML單一登入，但伺服器的GitHub授權尚未通過該組織的核准，因此無法在其儲存庫使用推送、複製和gh。請在GitHub完成該組織的單一登入，然後重新連接。`,
+  samlShort: (owner) => `請完成組織${owner}的單一登入，然後重新連接。`,
   samlPlace: (owner) =>
-    `組織${owner}要求SAML單一登入，但伺服器的GitHub授權尚未完成這個步驟。請在GitHub完成該組織的單一登入，然後重新連線。`,
-  reconnect: "重新連線",
+    `組織${owner}要求SAML單一登入，但伺服器的GitHub授權尚未完成這個步驟。請在GitHub完成該組織的單一登入，然後重新連接。`,
+  reconnect: "重新連接",
 });

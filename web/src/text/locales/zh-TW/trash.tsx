@@ -59,7 +59,7 @@ export default locale("zh-TW", trashText, {
     workspace_uncertain: "無法確認工作區的狀態。沒有移動任何內容。",
     workspace_not_clean: "工作區又有了變更，因此沒有刪除。請重新檢查。",
     workspace_exists:
-      "原本的名稱已被占用。請先將占用名稱的項目重新命名或移除；還原時不會重新命名任何項目。",
+      "原本的名稱已被佔用。請先將佔用名稱的項目重新命名或移除；還原時不會重新命名任何項目。",
     workspace_partial: "無法確認移動的結果。請檢查原本的位置和垃圾桶。",
     trash_parent_missing:
       "找不到要還原到的資料夾。請先重建原本的資料夾，再還原。",
@@ -136,7 +136,7 @@ export default locale("zh-TW", trashText, {
   usageOther: "其他檔案",
   trash: "垃圾桶",
   empty: "垃圾桶是空的。",
-  nameTaken: (path) => `${path}已被占用。請先重新命名或移除。`,
+  nameTaken: (path) => `${path}已被佔用。請先重新命名或移除。`,
   parentMissing: "找不到要還原到的資料夾。請先重建原本的資料夾，再還原。",
   unknownPlace: "不知道原本的位置，因此只能刪除。",
   restoreUnknown: "目前無法檢查能不能還原。",
@@ -160,7 +160,7 @@ export default locale("zh-TW", trashText, {
     `會永久刪除${count}個項目${size ? `，並釋出${size}` : ""}。刪除後無法復原。`,
   emptyTrash: "清空垃圾桶",
 
-  usage: "使用情況",
+  usage: "使用狀況",
   usageFailed: "無法取得儲存空間資訊。",
   usageLoading: "正在取得儲存空間資訊…",
   sharedFree: (free, capacity) => (

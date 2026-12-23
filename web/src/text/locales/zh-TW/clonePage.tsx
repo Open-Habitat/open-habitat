@@ -4,7 +4,7 @@ import { clonePageText } from "../../clonePage";
 export default locale("zh-TW", clonePageText, {
   private: "私人",
   archived: "已封存",
-  empty: "空白",
+  empty: "空的",
   sizeUnknown: "大小不明",
   large: "大型",
   hiddenByTime: (n) => `${n}個在所選期間內沒有更新`,
@@ -49,7 +49,7 @@ export default locale("zh-TW", clonePageText, {
   bloblessText: (filter, log, blame) => (
     <>
       包含所有提交，但只在需要時才從GitHub擷取舊的檔案版本（{filter}
-      ）。速度更快、占用空間更少；{log}和{blame}需要網路連線。
+      ）。速度更快、佔用空間更少；{log}和{blame}需要網路連線。
     </>
   ),
   push: {
@@ -100,7 +100,7 @@ export default locale("zh-TW", clonePageText, {
   jobShown: "這個儲存庫的複製進度顯示在頁面頂端。",
   bigTitle: "大型儲存庫。",
   big: (size, percent) =>
-    `完整複製約占用${size}${percent === undefined ? "" : `，也就是可用空間的${percent}%`}，依連線狀況而定，下載可能需要數十分鐘。`,
+    `完整複製約佔用${size}${percent === undefined ? "" : `，也就是可用空間的${percent}%`}，依連線狀況而定，下載可能需要數十分鐘。`,
   clone: "複製為工作區",
   viaGitLab: "使用此GitLab連線的權杖複製。即使離開此頁面，伺服器仍會繼續複製。",
   viaGitea: "使用此Gitea連線的權杖複製。即使離開此頁面，伺服器仍會繼續複製。",
@@ -112,7 +112,7 @@ export default locale("zh-TW", clonePageText, {
     deadline_exceeded: "未能在45分鐘內完成複製。",
     verification_failed:
       "Git已執行完畢，但無法驗證複製結果（例如儲存庫是空的）。",
-    destination_exists: "複製期間，目的地目錄已經出現。",
+    destination_exists: "複製途中，目的地出現了同名的目錄。",
     source_unavailable: "無法從GitHub讀取這個儲存庫。",
     daemon_stopping: "伺服器在複製途中停止。",
     cancelled: "已取消複製。",

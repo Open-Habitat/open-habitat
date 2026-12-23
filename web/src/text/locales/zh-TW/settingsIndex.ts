@@ -308,7 +308,7 @@ export default settingsIndexLocale("zh-TW", {
     label: "儲存空間",
     rows: {
       usage: {
-        label: "使用情況",
+        label: "使用狀況",
         desc: "你的家目錄用了多少空間，還剩多少空間。",
       },
       trash: {
@@ -538,11 +538,11 @@ export default settingsIndexLocale("zh-TW", {
       },
       "rule-links": {
         label: "公開連結",
-        desc: "檢視畫面和提供檔案的公開連結最多可以保持有效多久。",
+        desc: "檢視畫面和代理所提供檔案的公開連結，最多可以保持有效多久。",
       },
       "rule-files": {
-        label: "提供檔案",
-        desc: "一次提供的檔案總大小上限。",
+        label: "代理提供的檔案",
+        desc: "代理一次提供的檔案總大小上限。",
       },
     },
   },

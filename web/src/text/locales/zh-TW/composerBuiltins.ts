@@ -13,7 +13,7 @@ export default locale("zh-TW", composerBuiltinsText, {
   reloadUnknown: "Habitat無法確認Pi是否已重新載入。",
   reloadJobs: "要重新載入Pi嗎？",
   reloadJobsDetail: "執行中的背景工作會停止。這個對話會保持開啟。",
-  reloadConfirm: "停止工作並重新載入",
+  reloadConfirm: "停止背景工作並重新載入",
   reloadCancel: "取消",
   busy: "代理等待你的訊息時才能壓縮。",
   compacting: "代理已經在壓縮對話。",

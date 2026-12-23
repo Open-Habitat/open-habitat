@@ -57,7 +57,7 @@ export default locale("zh-TW", adminConfirmationText, {
     "/api/v1/server/conversations": "變更對話數量上限",
     "/api/v1/server/view-publications/delete": "移除已發布的內容",
     "/api/v1/server/access/add": "授予存取權",
-    "/api/v1/server/access/restore": "恢復存取權",
+    "/api/v1/server/access/restore": "還原存取權",
     "/api/v1/server/access/remove": "移除存取權",
     "/api/v1/server/access/remove-person": "移除使用者",
     "/api/v1/server/access/cancel-removal": "取消移除",
