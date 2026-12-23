@@ -29,12 +29,14 @@ var ErrIntegrationsConfig = errors.New("integrations_config_invalid: inspect /op
 // relative to its runtime. Every one is required in the pinned closure, so a
 // release cannot leave a catalog entry silently unavailable.
 var integrationProfileTools = map[string]string{
-	"gog":               "bin/gog",
-	"himalaya":          "bin/himalaya",
-	"microsoft-native":  "bin/microsoft-native",
-	"ms-365-mcp-server": "bin/ms-365-mcp-server",
-	"pi":                "bin/pi",
-	"rclone":            "bin/rclone",
+	"gog":              "bin/gog",
+	"himalaya":         "bin/himalaya",
+	"microsoft-native": "bin/microsoft-native",
+	// Run only by a person's secrets companion, never by the daemon.
+	"microsoft-protected": "bin/microsoft-protected",
+	"ms-365-mcp-server":   "bin/ms-365-mcp-server",
+	"pi":                  "bin/pi",
+	"rclone":              "bin/rclone",
 	// tea is not run by the product: its presence offers Gitea, whose
 	// connections are tea's own file (ADR 0031), so a person's tea and the
 	// daemon share one store.

@@ -196,9 +196,9 @@ def build(inputs, installed, node_archive, out, target):
     components.append(dict(name='integrations-lock', version='1.0.0', kind='lock', license_files=['runtime/artifact-lock.json']))
     put(inputs / 'ubuntu-packages.json', 'ubuntu-packages.json', 'ubuntu-requirements')
     components.append(dict(name='ubuntu-requirements', version='24.04', kind='lock', license_files=['ubuntu-packages.json']))
-    for name in ['microsoft-native.mjs', 'microsoft-native-cli.mjs', 'NOTICE']:
+    for name in ['microsoft-native.mjs', 'microsoft-native-cli.mjs', 'microsoft-protected.mjs', 'microsoft-protected-cli.mjs', 'NOTICE']:
         put(inputs / name, 'runtime/' + name, 'microsoft-native')
-    for name, entry in [('microsoft-native', 'microsoft-native-cli.mjs'), ('ms-365-mcp-server', 'node_modules/@softeria/ms-365-mcp-server/dist/index.js')]:
+    for name, entry in [('microsoft-native', 'microsoft-native-cli.mjs'), ('microsoft-protected', 'microsoft-protected-cli.mjs'), ('ms-365-mcp-server', 'node_modules/@softeria/ms-365-mcp-server/dist/index.js')]:
         dest = 'runtime/bin/' + name
         target = root / dest
         target.write_text('#!/bin/sh\nhere=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\nexec "$here/node" "$here/../' + entry + '" "$@"\n')
