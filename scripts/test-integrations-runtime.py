@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='oh-ms-package-', dir=os.environ.get('TM
     for name, change in patch['tools'].items():
         assert all(endpoints[name].get(k) == v for k, v in change['to'].items()), name
     runtime = root / 'runtime'
-    pins = {'himalaya': '2.2.1', 'rclone': '1.76.0', 'gog': '0.50.1', 'tea': '0.16.0', 'glab': '1.140.0', 'sops': '3.13.3', 'tailscale': '1.106.6', 'tailscaled': '1.106.6'}
+    pins = {'himalaya': '2.2.1', 'rclone': '1.76.0', 'gog': '0.50.1', 'tea': '0.16.0', 'glab': '1.141.0', 'sops': '3.13.3', 'tailscale': '1.106.6', 'tailscaled': '1.106.6'}
     for name, version in pins.items():
         assert components[name]['kind'] == 'native' and components[name]['version'] == version
         assert records['runtime/bin/' + name]['component'] == name and records['runtime/bin/' + name]['mode'] == 0o755
@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory(prefix='oh-ms-package-', dir=os.environ.get('TM
             go_notices.check((root / 'licenses' / name / 'THIRD-PARTY-NOTICES').read_text(), data)
     tool_env = {'HOME': str(root / 'home'), 'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8'}
     (root / 'home').mkdir()
-    for argv, expected in [(['himalaya', '--version'], 'v2.2.1'), (['rclone', 'version'], 'v1.76.0'), (['gog', '--version'], '0.50.1'), (['tea', '--version'], '0.16.0'), (['glab', '--version'], '1.140.0'), (['sops', '--disable-version-check', '--version'], '3.13.3'), (['tailscale', 'version'], '1.106.6'), (['tailscaled', '--version'], '1.106.6')]:
+    for argv, expected in [(['himalaya', '--version'], 'v2.2.1'), (['rclone', 'version'], 'v1.76.0'), (['gog', '--version'], '0.50.1'), (['tea', '--version'], '0.16.0'), (['glab', '--version'], '1.141.0'), (['sops', '--disable-version-check', '--version'], '3.13.3'), (['tailscale', 'version'], '1.106.6'), (['tailscaled', '--version'], '1.106.6')]:
         out = subprocess.check_output([runtime / 'bin' / argv[0], *argv[1:]], env=tool_env, text=True, timeout=30)
         assert expected in out, (argv, out)
     # The Pi wrapper resolves core through the stable profile link, as host
