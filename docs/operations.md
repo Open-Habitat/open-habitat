@@ -1458,7 +1458,9 @@ serving; a new attempt announces a fresh full lead time. The first upgrade into
 the release that brings this cannot announce, because its predecessor's
 daemons do not read the schedule. A turn the stop cut is started again after
 the restart with a message saying what was cut off, as after any graceful
-restart of a person's daemon. Do not wait for agents to go quiet before
+restart of a person's daemon. The daemon being stopped records the cut, and
+releases up to 0.1.24 end before they have done so: an upgrade from one of
+them leaves a cut turn resting until its person writes to it. Do not wait for agents to go quiet before
 upgrading, and let the operator's tooling wait for the command's terminal
 result instead; a published release is not permission to restart an
 installation.

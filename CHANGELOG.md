@@ -48,6 +48,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Opening the editor without a file opens the path picker.
 - The Workers panel clears stale attention and Handle actions after a worker lands and cleans up, even if the rest of the refresh is incomplete.
 - Claude’s web searches in multiplayer include clickable sources in the answer and when you reopen the conversation.
+- A turn that an upgrade cuts off continues by itself after the upgrade. Before, the server could stop before recording the cut, and the conversation rested until you wrote to it. The fix takes effect from the upgrade after the one that installs it, because the release being replaced does the stopping.
 
 <!-- oss-changelog:unreleased-end -->
 
