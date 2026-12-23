@@ -1097,8 +1097,13 @@ publications (1–365); zero pauses public links. These entries use the existing
 consumers and their current limits. If you already set `scheduled_runs`,
 `editor.extensions` or `views.link_max_days` in their original locations, keep
 that setting **or** move it into `rules`, not both. Further rule IDs are
-rejected until there is an enforcement path. The browser does not edit these
-capability switches.
+rejected until there is an enforcement path.
+
+Read the current values and sources with `open-habitat admin rules list
+--json` as root. An administrator can turn on **Rules settings page** under
+**Settings › Experimental features**, then set or reset an unlocked rule
+under **Server administration › Rules**. The browser never changes values
+declared in `site.json`. Hiding the page does not disable saved rules.
 
 Read `site_rules.entries` and `site_rules.unlocks` in `host plan --json` before
 applying: the plan shows the value and source that each row will have, and
