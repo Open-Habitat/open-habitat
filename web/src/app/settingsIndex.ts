@@ -387,7 +387,15 @@ export const settingsSections = [
     icon: "gauge",
     experimental: "subscription-usage",
     kw: ["tilaukset", "kiintiö", "Claude", "subscription", "quota"],
-    rows: [],
+    rows: [
+      {
+        id: "site-api-own-use",
+        label: "Palvelimen palvelut",
+        kw: ["päiväraja", "pyyntöraja", "daily limit", "429"],
+        desc: "Oma käyttösi palvelimen palveluista ja päiväraja, joka sinua koskee.",
+        requiresExperiment: "site-api-keys",
+      },
+    ],
   },
   {
     id: "koodipalvelut",
@@ -1274,7 +1282,12 @@ export function searchSettings(
   const hits: SettingsHit[] = [];
   const where = settingsSearchText[language];
   for (const section of shownSettingsSections(language)) {
-    if (section.id === "kaytto" && !subscriptionUsage) continue;
+    if (
+      section.id === "kaytto" &&
+      !subscriptionUsage &&
+      !experiments?.["site-api-keys"]
+    )
+      continue;
     if (section.id === "saannot" && !experiments?.["site-rules"]) continue;
     if (section.admin ? !admin || scope === "personal" : scope === "server")
       continue;

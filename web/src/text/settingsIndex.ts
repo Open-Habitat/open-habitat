@@ -178,7 +178,15 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       },
     },
   },
-  kaytto: { label: "Usage", rows: {} },
+  kaytto: {
+    label: "Usage",
+    rows: {
+      "site-api-own-use": {
+        label: "Server services",
+        desc: "Your own use of the server's services and the daily limit that applies to you.",
+      },
+    },
+  },
   koodipalvelut: {
     label: "Code hosts",
     intro: "The services workspaces are cloned from and that agents push to.",

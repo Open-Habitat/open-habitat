@@ -1,9 +1,11 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { StatusBellProvider, type StatusItem } from "../components/StatusBell";
-import { liveText } from "../i18n";
+import { formatNumber, liveText } from "../i18n";
+import { siteAPIKeysText } from "../text/siteAPIKeys";
 import { statusText } from "../text/status";
 import { aiBellItem, useAISignIn } from "./AISignIn";
+import { useExperimentalFeature } from "./accountPreferences";
 import {
   dismissBundlePrompt,
   reloadForNewBundle,
@@ -14,6 +16,8 @@ import {
   ServerReleaseProvider,
   useServerReleaseItem,
 } from "./ServerReleaseNotice";
+import { openSiteAPIKey } from "./SiteAPIKeys";
+import { sinceTime } from "./SiteAPIReport";
 import { StoragePressureProvider, useStorageStatus } from "./StoragePressure";
 import {
   type ServerInfo,
@@ -21,6 +25,7 @@ import {
   serverInformationChanges,
 } from "./serverAdministration";
 import { settingsHref } from "./settingsRoute";
+import { type Health, useSiteAPIHealth } from "./siteAPIUse";
 import {
   bytes,
   type StorageAdministration,
@@ -137,6 +142,36 @@ function overcommitItem(
   };
 }
 
+const keysText = liveText(siteAPIKeysText);
+
+/** A site API key that has stopped working is the server's condition, for
+ * every administrator until the key works again. Someone at their daily
+ * limit is not: that is the limit doing its work, and the report says it. */
+function siteKeyItems(
+  health: Health | undefined,
+  open: (id: string) => void,
+): StatusItem[] {
+  return (health?.failing ?? []).map((key) => ({
+    key: `site-api-key-${key.id}`,
+    tone: "danger",
+    icon: "key",
+    group: "server",
+    short: keysText.bellShort(key.name),
+    title: keysText.bellTitle(key.name),
+    meta: keysText.bellMeta(sinceTime(key.since), formatNumber(key.failed)),
+    body: keysText.bellBody,
+    data: { service: key.id },
+    actions: [
+      {
+        testId: "status-site-api-key",
+        label: keysText.bellOpen(key.name),
+        primary: true,
+        onPress: () => open(key.id),
+      },
+    ],
+  }));
+}
+
 function githubItem(
   warning: GitHubWarning | undefined,
   onReconnect?: () => void,
@@ -192,6 +227,9 @@ function useStatusItems({
   const serverStorage = useServerStorage(administrator);
   const release = useServerReleaseItem();
   const aiSignIn = useAISignIn();
+  const siteKeys = useSiteAPIHealth(
+    useExperimentalFeature("site-api-keys") && administrator,
+  );
   const version: StatusItem | undefined =
     bundle.status === "newer" && !bundle.dismissed
       ? {
@@ -224,6 +262,10 @@ function useStatusItems({
     ...aiSignIn.refused.map((p) => aiBellItem(p, () => aiSignIn.open(p))),
     githubItem(github, onReconnect),
     version,
+    ...siteKeyItems(siteKeys.value, (id) => {
+      openSiteAPIKey(id);
+      navigate(settingsHref("palvelin", "server-site-api-keys"));
+    }),
     overcommitItem(serverStorage, () => navigate(settingsHref("levy"))),
     release,
   ].filter((i): i is StatusItem => !!i);

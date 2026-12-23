@@ -45,9 +45,9 @@
       "site-api-keys": {
         "name": "Palveluavaimet",
         "desc": "Jaa palvelimen agenteille pääsy yhteisiin rajapintoihin näyttämättä niille avainta.",
-        "where": "Asetukset › Palvelin.",
-        "shows": "Avaimet ja niiden sallitut osoitteet. Testaa yhteys ennen tallennusta.",
-        "needs": "Ylläpitäjän oikeudet. Kokeilun sammuttaminen piilottaa asetukset, mutta ei poista tallennettuja avaimia käytöstä.",
+        "where": "Asetukset › Palvelin ja Asetukset › Käyttö.",
+        "shows": "Ylläpitäjälle avaimet, niiden sallitut osoitteet, päivärajat ja käyttöraportti. Jokaiselle oma käyttö ja päiväraja sekä ilmoitus keskustelussa, kun raja on täynnä.",
+        "needs": "Avainten ja rajojen hallintaan ylläpitäjän oikeudet. Kokeilun sammuttaminen piilottaa näkymät, mutta ei poista tallennettuja avaimia tai rajoja käytöstä.",
         "caption": "Palveluavaimet"
       },
       "site-rules": {
@@ -191,9 +191,9 @@
       "site-api-keys": {
         "name": "Site API keys",
         "desc": "Give the site's agents access to shared APIs without showing them the keys.",
-        "where": "Settings › Server.",
-        "shows": "Keys and their allowed hosts. Test the connection before saving.",
-        "needs": "Administrator rights. Turning off the experiment hides the settings, but saved keys still work.",
+        "where": "Settings › Server and Settings › Usage.",
+        "shows": "For administrators, the keys, their allowed hosts, daily limits and a usage report. For everyone, their own use and daily limit, and a notice in the conversation when the limit is reached.",
+        "needs": "Administrator rights to manage keys and limits. Turning off the experiment hides these views, but saved keys and limits still apply.",
         "caption": "Site API keys"
       },
       "site-rules": {

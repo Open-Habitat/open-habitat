@@ -15,6 +15,7 @@ import { siteAPIKeysText } from "../text/siteAPIKeys";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite } from "./mutations";
 import { readJSON } from "./readJSON";
+import { siteAPIChanged } from "./siteAPIUse";
 
 const path = "/api/v1/server/site-api-keys/limits";
 const maxLimit = 1_000_000;
@@ -107,17 +108,20 @@ export function SiteAPILimits({
   csrf,
   limits,
   focus,
+  cell,
 }: {
   csrf?: string;
   limits: ReturnType<typeof useSiteAPILimits>;
   focus?: string;
+  /** The cell whose editor is open from the start, as the report asks. */
+  cell?: { person: string; service: string };
 }) {
   const t = useText(siteAPIKeysText);
   const root = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(1000);
   const [rows, setRows] = useState<"all" | "own">("all");
-  const [chosen, setChosen] = useState<Chosen>();
-  const [column, setColumn] = useState(focus);
+  const [chosen, setChosen] = useState<Chosen | undefined>(cell);
+  const [column, setColumn] = useState(cell?.service ?? focus);
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -357,7 +361,11 @@ export function SiteAPILimits({
           chosen={chosen}
           limitText={limitText}
           done={() => setChosen(undefined)}
-          saved={limits.reload}
+          saved={() => {
+            limits.reload();
+            // The bell and a conversation's notice follow the new limit.
+            siteAPIChanged();
+          }}
         />
       ) : (
         <p className="s-desc">{t.hint}</p>

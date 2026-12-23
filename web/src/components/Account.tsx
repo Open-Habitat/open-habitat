@@ -61,6 +61,7 @@ import { ServerAdministration } from "../app/ServerAdministration";
 import { ServerConversations } from "../app/ServerConversations";
 import { ServerIntegrationsSettings } from "../app/ServerIntegrationsSettings";
 import { ServerVersionLine } from "../app/ServerVersion";
+import { SiteAPIOwnUse } from "../app/SiteAPIOwnUse";
 import { SiteKeyAdministration } from "../app/SiteKeyAdministration";
 import { SiteRulesSettings } from "../app/SiteRulesSettings";
 import { SlackSettings } from "../app/SlackSettings";
@@ -588,14 +589,17 @@ export function AccountSettings({
   const antigravityEnabled = useExperimentalFeature(
     "antigravity-conversations",
   );
+  // Usage also holds the person's own use of the site's API keys.
+  const serviceUsageEnabled = useExperimentalFeature("site-api-keys");
+  const usageShown = usageEnabled || serviceUsageEnabled;
   const usagePreferenceReadFailed = preferences.error === "read";
   const usageDisabled =
-    preferences.loaded && !usagePreferenceReadFailed && !usageEnabled;
+    preferences.loaded && !usagePreferenceReadFailed && !usageShown;
   const rulesEnabled = useExperimentalFeature("site-rules");
   const allSettingsSections = shownSettingsSections(language);
   const settingsSections = allSettingsSections.filter(
     ({ id }) =>
-      (usageEnabled || id !== "kaytto") && (rulesEnabled || id !== "saannot"),
+      (usageShown || id !== "kaytto") && (rulesEnabled || id !== "saannot"),
   );
   useEffect(() => {
     // A failed read is not a confirmed opt-out. Keep the requested route
@@ -1198,8 +1202,13 @@ export function AccountSettings({
           </div>
         )}
         {section === "kaytto" &&
-          (usageEnabled ? (
-            <SubscriptionUsage onSignIn={() => go("tekoaly", "claude")} />
+          (usageShown ? (
+            <div className="s-stack">
+              {usageEnabled && (
+                <SubscriptionUsage onSignIn={() => go("tekoaly", "claude")} />
+              )}
+              {serviceUsageEnabled && <SiteAPIOwnUse />}
+            </div>
           ) : usagePreferenceReadFailed ? (
             <p
               className="s-bad"

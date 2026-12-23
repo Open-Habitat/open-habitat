@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import schema from "../../../contracts/v1/site-api-keys.schema.json";
+import { Callout } from "../components/Callout";
 import { ControlButton } from "../components/ControlElements";
 import { TextArea, TextField } from "../components/Primitives";
 import {
@@ -8,7 +9,7 @@ import {
   SectionSubhead,
 } from "../components/ServerSection";
 import { Surface } from "../components/Surface";
-import { useText } from "../i18n";
+import { formatNumber, useText } from "../i18n";
 import { siteAPIKeysText } from "../text/siteAPIKeys";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite } from "./mutations";
@@ -18,6 +19,13 @@ import {
   SiteAPILimits,
   useSiteAPILimits,
 } from "./SiteAPILimits";
+import { reportSummary, SiteAPIReport, sinceTime } from "./SiteAPIReport";
+import {
+  siteAPIChanged,
+  siteAPIChanges,
+  spanDays,
+  useSiteAPIReport,
+} from "./siteAPIUse";
 import "./SiteAPIKeys.css";
 
 const path = "/api/v1/server/site-api-keys";
@@ -52,6 +60,15 @@ const saved = ajv.getSchema<{ service: Key }>(`${schema.$id}#/$defs/saved`);
 const deleted = ajv.getSchema(`${schema.$id}#/$defs/deleted`);
 
 type Activity = "test" | "save" | "delete";
+
+// The key the bell asked to open, kept until the list that holds it has
+// been read.
+let wanted: string | undefined;
+/** Opens this key's page once the site API keys are shown. */
+export function openSiteAPIKey(id: string) {
+  wanted = id;
+  siteAPIChanges.dispatchEvent(new Event("open"));
+}
 const normalizedHosts = (value: string) =>
   value
     .split(/\s+/)
@@ -71,8 +88,14 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   // The limits table is its own page, opened from the list's summary row
   // or from a key, which then is the column it opens at.
-  const [limitsOpen, setLimitsOpen] = useState<{ focus?: string }>();
+  const [limitsOpen, setLimitsOpen] = useState<{
+    focus?: string;
+    cell?: { person: string; service: string };
+  }>();
+  // The report is the other page: the last 7 or 30 days, all keys or one.
+  const [reportOpen, setReportOpen] = useState<{ focus?: string }>();
   const limits = useSiteAPILimits(!!services?.length);
+  const report = useSiteAPIReport(!!services?.length);
   const pending = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -94,6 +117,22 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
     return () => controller.abort();
   }, [services, loadFailed]);
   useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    const take = () => {
+      const key = services?.find((k) => k.id === wanted);
+      if (!key) return;
+      wanted = undefined;
+      setLimitsOpen(undefined);
+      setReportOpen(undefined);
+      setForm({ ...key, hosts: key.hosts.join("\n"), secret: "" });
+      setProblem(undefined);
+      setReceipt(undefined);
+      setConfirmRemoval(false);
+    };
+    take();
+    siteAPIChanges.addEventListener("open", take);
+    return () => siteAPIChanges.removeEventListener("open", take);
+  }, [services]);
 
   function open(key?: Key) {
     setForm(key ? { ...key, hosts: key.hosts.join("\n"), secret: "" } : empty);
@@ -103,7 +142,9 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
   }
   function back() {
     setLimitsOpen(undefined);
+    setReportOpen(undefined);
     limits.reload();
+    report.reload();
     setForm(undefined);
     setProblem(undefined);
     setReceipt(undefined);
@@ -171,9 +212,11 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
       else if (
         (action === "save" && saved(value)) ||
         (action === "delete" && deleted(value))
-      )
+      ) {
         back();
-      else throw new Error("invalid reply");
+        // A replaced or removed key may be the one the bell is about.
+        siteAPIChanged();
+      } else throw new Error("invalid reply");
     } catch {
       if (!controller.signal.aborted)
         setProblem(
@@ -199,6 +242,20 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
       form.test_path.trim() &&
       (!needsSecret || form.secret)
     );
+  const formService = report.value?.services.find((s) => s.id === form?.id);
+  const formUse = (() => {
+    const v = report.value;
+    if (!v || !form?.id || v.counts !== "available") return undefined;
+    const week = new Set(spanDays(v.today, 7));
+    const use = { today: 0, week: 0, refused: 0 };
+    for (const r of v.rows) {
+      if (r.service !== form.id || !week.has(r.day)) continue;
+      use.week += r.used;
+      use.refused += r.refused;
+      if (r.day === v.today) use.today += r.used;
+    }
+    return use;
+  })();
   return (
     <section
       className="s-stack"
@@ -211,6 +268,7 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
         aside={
           !form &&
           !limitsOpen &&
+          !reportOpen &&
           services && (
             <ControlButton
               variant="primary"
@@ -237,7 +295,38 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
               {t.limitsBack}
             </ControlButton>
           </div>
-          <SiteAPILimits csrf={csrf} limits={limits} focus={limitsOpen.focus} />
+          <SiteAPILimits
+            csrf={csrf}
+            limits={limits}
+            focus={limitsOpen.focus}
+            cell={limitsOpen.cell}
+          />
+        </div>
+      ) : reportOpen ? (
+        <div className="s-stack" data-testid="site-api-report-page">
+          <div className="ah-dialog-actions">
+            <ControlButton
+              data-testid="site-api-report-back"
+              size="row"
+              onPress={back}
+            >
+              {t.limitsBack}
+            </ControlButton>
+          </div>
+          <SiteAPIReport
+            report={report}
+            limits={limits.value}
+            focus={reportOpen.focus}
+            onFocus={(focus) => setReportOpen({ focus })}
+            onOpenKey={(id) => {
+              setReportOpen(undefined);
+              open(services?.find((key) => key.id === id));
+            }}
+            onChangeLimit={(person, service) => {
+              setReportOpen(undefined);
+              setLimitsOpen({ focus: service, cell: { person, service } });
+            }}
+          />
         </div>
       ) : form ? (
         <Surface
@@ -255,6 +344,18 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
               {t.back}
             </ControlButton>
           </div>
+          {formService?.failing && (
+            <Callout
+              tone="danger"
+              data-testid="site-api-key-failing"
+              title={t.ownBrokenTitle}
+            >
+              {t.keyFailing(
+                sinceTime(formService.failing.since),
+                formatNumber(formService.failing.failed),
+              )}
+            </Callout>
+          )}
           <fieldset
             className="s-stack oh-site-api-fields"
             disabled={busy === "save" || busy === "delete"}
@@ -358,19 +459,6 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
             >
               {t.save}
             </ControlButton>
-            {form.id && (
-              <ControlButton
-                size="row"
-                isDisabled={!!busy}
-                data-testid="site-api-key-limits"
-                onPress={() => {
-                  setForm(undefined);
-                  setLimitsOpen({ focus: form.id });
-                }}
-              >
-                {t.limits}
-              </ControlButton>
-            )}
             {form.id && !confirmRemoval && (
               <ControlButton
                 variant="danger"
@@ -413,6 +501,49 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
               </div>
             </Surface>
           )}
+          {form.id && (
+            <SectionCard testId="site-api-key-usage">
+              <SectionRow
+                label={t.usageAndLimits}
+                description={
+                  formUse
+                    ? t.usageLine(
+                        formatNumber(formUse.today),
+                        formatNumber(formUse.week),
+                        formatNumber(formUse.refused),
+                      )
+                    : report.failed || report.value
+                      ? t.reportCountsUnavailable
+                      : t.reportLoading
+                }
+              >
+                <span className="sl-controls">
+                  <ControlButton
+                    size="row"
+                    isDisabled={!!busy}
+                    data-testid="site-api-key-limits"
+                    onPress={() => {
+                      setForm(undefined);
+                      setLimitsOpen({ focus: form.id });
+                    }}
+                  >
+                    {t.limits}
+                  </ControlButton>
+                  <ControlButton
+                    size="row"
+                    isDisabled={!!busy}
+                    data-testid="site-api-key-report"
+                    onPress={() => {
+                      setForm(undefined);
+                      setReportOpen({ focus: form.id });
+                    }}
+                  >
+                    {t.report}
+                  </ControlButton>
+                </span>
+              </SectionRow>
+            </SectionCard>
+          )}
         </Surface>
       ) : (
         <>
@@ -435,6 +566,25 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
                   onPress={() => setLimitsOpen({})}
                 >
                   {t.limitsOpen}
+                </ControlButton>
+              </SectionRow>
+              <SectionRow
+                testId="site-api-report-summary"
+                label={t.report}
+                description={
+                  report.value
+                    ? reportSummary(report.value, t)
+                    : report.failed
+                      ? t.reportUnavailable
+                      : t.reportLoading
+                }
+              >
+                <ControlButton
+                  size="row"
+                  data-testid="site-api-report-open"
+                  onPress={() => setReportOpen({})}
+                >
+                  {t.reportOpen}
                 </ControlButton>
               </SectionRow>
             </SectionCard>

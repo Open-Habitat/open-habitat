@@ -216,6 +216,7 @@ import {
   sharedRoute,
 } from "./SharedConversation";
 import { SharesPage, SharesRail } from "./SharesPage";
+import { SiteAPICapNotice } from "./SiteAPIOwnUse";
 import { SwitcherHost } from "./SwitcherHost";
 import { resetSchedules } from "./schedules";
 import { clearReleaseQuiet } from "./serverRelease";
@@ -3850,28 +3851,31 @@ export function App() {
                         : undefined
                     }
                     github={
-                      <GitHubConnectionNotice
-                        warning={
-                          concerns(githubWarning, {
-                            provider: snapshot?.auth?.provider,
-                            // A worktree's place has the workspace's origin.
-                            githubWorkspace:
-                              !!selected.git_summary?.github_repo,
-                          })
-                            ? githubWarning
-                            : // An organisation's restriction only where its
-                              // repository is worked on: others still work.
-                              githubOrgFault(
-                                nativeGitHub?.restricted_orgs,
-                                selected.git_summary?.github_repo,
-                              )
-                        }
-                        progress={githubAttempt}
-                        recovery={githubRecovery}
-                        onReconnect={
-                          syntheticDemo ? undefined : reconnectGitHub
-                        }
-                      />
+                      <>
+                        <GitHubConnectionNotice
+                          warning={
+                            concerns(githubWarning, {
+                              provider: snapshot?.auth?.provider,
+                              // A worktree's place has the workspace's origin.
+                              githubWorkspace:
+                                !!selected.git_summary?.github_repo,
+                            })
+                              ? githubWarning
+                              : // An organisation's restriction only where its
+                                // repository is worked on: others still work.
+                                githubOrgFault(
+                                  nativeGitHub?.restricted_orgs,
+                                  selected.git_summary?.github_repo,
+                                )
+                          }
+                          progress={githubAttempt}
+                          recovery={githubRecovery}
+                          onReconnect={
+                            syntheticDemo ? undefined : reconnectGitHub
+                          }
+                        />
+                        <SiteAPICapNotice />
+                      </>
                     }
                     csrf={
                       priorIdentity.current &&

@@ -221,3 +221,172 @@
   align-items: center;
   gap: 8px;
 }
+
+/* Report: use over 7 or 30 days, refusals at the limit and refused keys. */
+.sr-report {
+  display: grid;
+  gap: var(--ah-s4);
+  min-width: 0;
+}
+.sr-figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ah-s3);
+  margin: 0;
+}
+.sr-figures > div {
+  display: grid;
+  gap: 2px;
+  padding: var(--ah-s3) var(--ah-s4);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+}
+.sr-figures > div[data-warn] {
+  border-color: var(--ah-warn-line, var(--ah-line));
+  background: var(--ah-warn-soft);
+}
+.sr-figures > div[data-fail] {
+  border-color: var(--ah-err-line);
+  background: var(--ah-err-soft);
+}
+.sr-big {
+  font-size: var(--ah-size-title);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sl-num[data-warn] {
+  font-weight: 600;
+}
+.sr-focus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 2px 2px 10px;
+  border: 1px solid var(--ah-current-line);
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-current);
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+}
+.sr-x {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ah-ink-2);
+  cursor: pointer;
+}
+.sr-x:hover {
+  background: var(--ah-hover);
+  color: var(--ah-ink);
+}
+.sr-x:focus-visible {
+  outline: 2px solid var(--ah-focus, var(--ah-accent));
+  outline-offset: 1px;
+}
+.sr-x svg {
+  width: 14px;
+  height: 14px;
+}
+.sr-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 28px;
+  width: 100%;
+  min-width: 120px;
+}
+.sr-bars[data-span="month"] {
+  gap: 1px;
+}
+.sr-bar {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 2px solid transparent;
+}
+.sr-fill {
+  display: block;
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--ah-accent);
+  opacity: 0.75;
+}
+.sr-bar[data-refused] {
+  border-bottom-color: var(--ah-warn);
+}
+.sr-bar[data-refused] .sr-fill {
+  background: var(--ah-warn);
+  opacity: 1;
+}
+.sr-bar[data-denied] .sr-fill,
+.sr-mark[data-denied] {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--ah-err) 0 2px,
+    transparent 2px 4px
+  );
+  border: 1px solid var(--ah-err-line);
+}
+.sr-bar[data-denied] .sr-fill {
+  opacity: 1;
+  min-height: 100%;
+}
+.sr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: calc(-1 * var(--ah-s2));
+}
+.sr-mark {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.sr-mark[data-refused] {
+  background: var(--ah-warn);
+}
+
+/* A person's own use of the server's services. */
+.so-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--ah-s4);
+}
+.so-card {
+  display: grid;
+  align-content: start;
+  gap: var(--ah-s3);
+  padding: var(--ah-s4);
+}
+.so-head,
+.so-figure {
+  display: grid;
+  gap: 4px;
+}
+.so-card[data-full] .s-bar > span {
+  background: var(--ah-warn);
+}
+.so-hosts {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.so-notices {
+  display: grid;
+  gap: var(--ah-s2);
+}
+@media (max-width: 700px) {
+  .sr-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .so-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
