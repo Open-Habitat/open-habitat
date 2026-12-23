@@ -129,6 +129,7 @@ func TestAccountPreferencesHTTPBoundary(t *testing.T) {
 		{"PUT", "", `{"experimental":{"worker-row-sentence":null}}`, 400}, {"PUT", "", `{"engine":"vscode","experimental":null}`, 400},
 		{"PUT", "", `{"language":"en"}`, 200},
 		{"PUT", "", `{"language":"en-US"}`, 200}, {"PUT", "", `{"language":"en-GB"}`, 200},
+		{"PUT", "", `{"language":"zh-CN"}`, 200}, {"PUT", "", `{"language":"zh-TW"}`, 400},
 		{"PUT", "", `{"language":"en-AU"}`, 400}, {"PUT", "", `{"language":"system"}`, 200},
 		{"PUT", "", `{"language":"sv"}`, 400}, {"PUT", "", `{"language":""}`, 400}, {"PUT", "", `{"language":null}`, 400},
 		{"PUT", "", `{"language":"en","engine":"vscode"}`, 400}, {"PUT", "", `{"Language":"en"}`, 400},

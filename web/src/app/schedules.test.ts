@@ -142,7 +142,7 @@ it("shares one read between callers when nothing was written meanwhile", async (
   expect(reads).toBe(1);
 });
 
-it("retains the daemon's sentence on a model refusal and refreshes the paused row", async () => {
+it("takes the refused model from structured details and refreshes the paused row", async () => {
   const refusal = {
     code: "model_interactive_only" as const,
     message:
@@ -174,14 +174,24 @@ it("retains the daemon's sentence on a model refusal and refreshes the paused ro
       action: "set_model",
       model: "",
     });
-    return json({ schema_version: 1, error: refusal }, 409);
+    return json(
+      {
+        schema_version: 1,
+        error: {
+          code: refusal.code,
+          message: refusal.message,
+          details: refusal.choice,
+        },
+      },
+      409,
+    );
   });
   vi.stubGlobal("fetch", fetch);
   const { result } = view();
   expect(await scheduleAction("csrf", id, { setModel: "" })).toMatchObject({
     kind: "refused",
     code: refusal.code,
-    message: refusal.message,
+    model: "kimi-coding/example",
   });
   await vi.waitFor(() =>
     expect(result.current).toMatchObject({

@@ -1,3 +1,4 @@
+import { currentLanguage } from "../i18n";
 import type { SpeechFailure, SpeechSession } from "./speech";
 import { SpeechError } from "./speech";
 
@@ -277,7 +278,9 @@ export class Dictation {
           audio_format: "pcm_s16le",
           sample_rate: this.sampleRate,
           num_channels: 1,
-          language_hints: ["fi", "en"],
+          // Hints guide recognition without restricting what may be spoken.
+          language_hints:
+            currentLanguage() === "zh-CN" ? ["zh", "en"] : ["fi", "en"],
         }),
       );
       this.wsReady = true;

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadLanguage, resetLanguageForTests } from "../i18n";
 import {
   AudioInput,
   chainAtMs,
@@ -121,6 +122,7 @@ describe("Dictation", () => {
       audio_format: "pcm_s16le",
       sample_rate: 48_000,
       num_channels: 1,
+      language_hints: ["fi", "en"],
     });
     expect(ws?.sent[1]).toBeInstanceOf(ArrayBuffer);
     expect(h.d.view.phase).toBe("live");
@@ -142,6 +144,24 @@ describe("Dictation", () => {
       final: "Hei maailma.\n\nUusi",
       interim: "",
     });
+  });
+
+  it("hints Chinese and keeps a Chinese transcript in a Chinese interface", async () => {
+    await loadLanguage("zh-CN");
+    resetLanguageForTests("zh-CN");
+    try {
+      const h = harness([session(1)]);
+      await h.d.start();
+      const ws = h.socket(0);
+      ws.open();
+      expect(JSON.parse(ws.texts()[0])).toMatchObject({
+        language_hints: ["zh", "en"],
+      });
+      ws.reply({ tokens: [{ text: "你好，世界。", is_final: true }] });
+      expect(h.d.view.final).toBe("你好，世界。");
+    } finally {
+      resetLanguageForTests();
+    }
   });
 
   it("sends a keepalive when nothing has gone to Soniox for a while", async () => {

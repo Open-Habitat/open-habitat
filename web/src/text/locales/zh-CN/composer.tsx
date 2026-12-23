@@ -5,11 +5,13 @@ export default locale("zh-CN", composerText, {
   modes: {
     steer: {
       label: "引导",
+      shortcutLabel: "引导",
       queued: "引导",
       long: "智能体会在工作步骤之间收到消息",
     },
     follow_up: {
       label: "后续消息",
+      shortcutLabel: "后续消息",
       queued: "后续消息",
       long: "消息会在智能体的本轮结束后发送",
     },
@@ -88,6 +90,8 @@ export default locale("zh-CN", composerText, {
   file: "文件",
   steerPlaceholder: "引导智能体",
   followUpPlaceholder: "写下智能体完成当前工作后要做的事",
+  workingPlaceholder: (instruction, alt, mode) =>
+    `${instruction}…（${alt}+Enter：${mode}）`,
   modeLabel: (mode, other) => `消息方式：${mode}。切换为：${other}`,
   modeTip: (mode, long, alt) =>
     `${mode}：${long}。点击可切换；按${alt}+Enter可用另一种方式发送一次。`,

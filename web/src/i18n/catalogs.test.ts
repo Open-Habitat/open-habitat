@@ -1,4 +1,6 @@
+import { resolve } from "node:path";
 import { expect, it } from "vitest";
+import { localeTexts } from "../../scripts/catalog-locales.mjs";
 import { type Catalog, type LoadedLanguage, loadLanguage } from ".";
 import { languages } from "./languages";
 
@@ -58,7 +60,90 @@ it.each(catalogs)("%s has an English message for every Finnish one", (_, c) => {
 // Finnish once its chunk has loaded, and none left in English by copying.
 // A message that is the same in every language (a product or key name)
 // is listed here by catalog and key with its reason.
-const sameAsEnglish: Record<string, string> = {};
+const sameAsEnglish: Record<string, string> = {
+  "slack.tsx#slackText.apps": "Exact Slack console label",
+  "microsoftLevels.tsx#microsoftLevelsText.alt.register":
+    "Exact Microsoft Entra console label",
+  "microsoftLevels.tsx#microsoftLevelsText.alt.list":
+    "Exact Microsoft Entra console labels",
+  "composer.tsx#composerText.workingTip":
+    "Only interpolated messages, the Enter key and punctuation",
+  "composer.tsx#composerText.workingPlaceholder":
+    "Only interpolated messages, the Enter key and punctuation",
+};
+// Exact external names, key legends and standard units, not an exemption
+// for prose merely containing one. Key-specific exceptions are above.
+const names = new Set([
+  "AI",
+  "API",
+  "Antigravity",
+  "Anthropic",
+  "Apple",
+  "Apple（iCloud）",
+  "Atlassian",
+  "B",
+  "ChatGPT",
+  "Claude",
+  "DeepSeek",
+  "Dropbox",
+  "GB",
+  "Git",
+  "GitHub",
+  "GitHub ID",
+  "GitLab",
+  "Gitea",
+  "Gmail",
+  "Google",
+  "Google AI Ultra",
+  "Google Drive",
+  "Google Gemini",
+  "Habitat",
+  "IPRally",
+  "KB",
+  "MB",
+  "Markdown",
+  "Microsoft",
+  "Microsoft 365",
+  "OneDrive",
+  "OpenAI",
+  "Qwen Token Plan",
+  "SharePoint",
+  "Slack",
+  "SuperGrok",
+  "Tailscale",
+  "Trello",
+  "iCloud",
+  "my-project",
+  "node_modules",
+  "/compact",
+  "/new",
+  "/reload",
+]);
+const hasHan = /\p{Script=Han}/u;
+// Deliberately conservative: homographs like 著 and 乾 can be valid in
+// Simplified Chinese. This is a leftover detector, not a script converter.
+const traditionalOnly =
+  /[體國語簡對話設網關閉選擇檔權訊錄複刪啟線顯隱開無帳認連結載傳雲應試敗運續將進務請現並檢說覽碼錯處點數頁區個與發這為還聽讓變後轉導報曆標號雜庫組態龍僅證預時長東門]/u;
+const identifier = (parts: string[]) =>
+  parts
+    .filter((part) => /\p{L}/u.test(part))
+    .every((part) => names.has(part.trim()));
+const excepted = (key: string) => Object.hasOwn(sameAsEnglish, key);
+
+it("uses Simplified Chinese in text, including function and settings-index messages", () => {
+  const messages = localeTexts(resolve("src/text"), "zh-CN");
+  expect(messages.size).toBeGreaterThan(8000);
+  expect(
+    [...messages].flatMap(([key, parts]) => {
+      const text = parts.join(" ");
+      if (traditionalOnly.test(text))
+        return [`${key}: Traditional Chinese: ${text}`];
+      if (!hasHan.test(text) && !identifier(parts) && !excepted(key))
+        return [`${key}: no Han text: ${text}`];
+      return [];
+    }),
+  ).toEqual([]);
+});
 const further = languages.filter(
   (l) => (l.source as string) === "catalogs",
 ) as readonly { tag: LoadedLanguage }[];
@@ -74,7 +159,8 @@ it.each(further.map((l) => [l.tag] as const))(
         ([path, s]) =>
           /\p{L}{3}/u.test(s) &&
           english.get(path) === s &&
-          !(`${name}${path}` in sameAsEnglish),
+          !excepted(`${name.replace("../text/", "")}${path}`) &&
+          !(tag === "zh-CN" && identifier([s])),
       );
       expect(copied, name).toEqual([]);
     }
