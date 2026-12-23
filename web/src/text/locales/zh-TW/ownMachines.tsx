@@ -316,7 +316,7 @@ export default locale("zh-TW", ownMachinesText, {
   readFailed: "無法讀取電腦清單。",
   retry: "重試",
   reading: "正在讀取電腦…",
-  unknown: "未知",
+  unknown: "不明",
   justNow: "剛剛",
   minutesAgo: (n) => `${n}分鐘前`,
   hoursAgo: (n) => `${n}小時前`,

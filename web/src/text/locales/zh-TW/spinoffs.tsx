@@ -92,7 +92,7 @@ export default locale("zh-TW", spinoffsText, {
   },
   stale: "無法讀取工作代理的狀態。Habitat會再次檢查。",
   lastKnown: "你看到的是最後一次已知的狀態。",
-  back: "回到對話",
+  back: "返回對話",
   conversation: "工作代理的對話",
   empty: "還沒有工作代理的詳細資料。",
   runContext: "Taskfleet給工作代理的執行指示",

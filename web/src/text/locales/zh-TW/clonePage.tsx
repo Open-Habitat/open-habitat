@@ -63,7 +63,7 @@ export default locale("zh-TW", clonePageText, {
   allRepos: "所有儲存庫",
   source: "來源",
   group: "群組",
-  visibility: "瀏覽權限",
+  visibility: "可見度",
   internal: "內部：所有登入該伺服器的使用者",
   public: "公開",
   state: "狀態",

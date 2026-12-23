@@ -79,7 +79,7 @@ export default locale("zh-TW", aiSignInText, {
   windowNone: "輸入框中沒有等待傳送的訊息。",
   edited: "已編輯",
   goes: "會傳送",
-  untitled: "未命名對話",
+  untitled: "未命名的對話",
   cancel: "取消",
   sent: (done) => `${done}你的訊息已傳送。`,
 });

@@ -164,7 +164,7 @@ export default locale("zh-TW", schedulesText, {
     `${model}僅限對話使用；請選擇支援排程執行的模型。`,
   modelSaved: "已儲存排程的模型。",
   saveModel: "儲存模型",
-  closeModel: "關閉模型選擇",
+  closeModel: "關閉模型選單",
   modelLoading: "正在載入模型…",
   noEligibleModel: "請在「設定 › AI」中連接支援排程執行的模型。",
   aiSettings: "開啟AI設定",

@@ -12,7 +12,7 @@ export default locale("zh-TW", serverIntegrationsText, {
     tools ? `未提供 · 缺少${tools}` : "未提供 · 缺少工具",
   waiting: "正在等待伺服器",
   uncertain: "狀態不確定",
-  unknown: "狀態未知",
+  unknown: "狀態不明",
   invalidAudience: (tenant) =>
     `可登入的對象設為${tenant}，但應用程式現在只供單一組織使用。請提供該組織的Directory (tenant) ID。`,
   invalidTenant: "缺少Directory (tenant) ID，或格式不正確。",

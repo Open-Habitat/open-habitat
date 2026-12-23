@@ -132,7 +132,7 @@ export default locale("zh-TW", experimentalFeaturesText, {
     waiting: "3個等待你回應",
     waitingWhy: "圖片壓縮、…",
     goThrough: "開啟下一個",
-    composer: "寫訊息給代理…",
+    composer: "傳訊息給代理…",
     iconRows: "圖示原型的設計方向",
     railIcons: "側邊欄圖示",
     pilot: "將pilot.16部署到測試伺服器",

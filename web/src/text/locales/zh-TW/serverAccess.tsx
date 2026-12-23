@@ -216,7 +216,7 @@ export default locale("zh-TW", serverAccessText, {
   },
   scheduledMark: (day) => `將於${day}移除`,
   runningMark: "正在移除…",
-  scheduledNote: "存取權已關閉，服務已中斷連接。家目錄目前仍保留。",
+  scheduledNote: "存取權已關閉，服務已中斷連線。家目錄目前仍保留。",
   cancelRemoval: "取消移除",
   cancelRemovalNamed: (who) => `取消移除${who}`,
   retryHourly: "伺服器每小時會重試一次。",
@@ -235,7 +235,7 @@ export default locale("zh-TW", serverAccessText, {
   accessNow: "存取權會立即結束，對方會從所有裝置登出。",
   accessGone: "存取權先前已移除。對方會從所有裝置登出。",
   servicesNow:
-    "已連接的服務會立即中斷連接。如果你取消移除，對方需要重新連接這些服務。",
+    "已連接的服務會立即中斷連線。如果你取消移除，對方需要重新連接這些服務。",
   linksNow: "對方分享的連結會立即失效。",
   homeOn: (day, size) =>
     size

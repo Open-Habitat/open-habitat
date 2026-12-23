@@ -36,11 +36,11 @@ export default locale("zh-TW", speechSettingsText, {
   stored: (file) => <>金鑰會儲存在檔案{file}中，你的代理可以使用。</>,
   given: {
     seeded: "人已收到金鑰",
-    replaced: "人已收到新金鑰，取代原本的金鑰",
+    replaced: "人已收到新金鑰，取代先前的金鑰",
     already_current: "人原本就有這組金鑰",
     kept: "人使用自己的金鑰",
-    not_reached: "人未能送達",
-    unknown: "人的結果未確認",
+    not_reached: "人未能收到",
+    unknown: "人的結果無法確認",
   },
   siteReading: "正在讀取聽寫金鑰…",
   siteReadFailed: "無法讀取聽寫金鑰。",
@@ -50,7 +50,7 @@ export default locale("zh-TW", speechSettingsText, {
     `…${suffix}（${region}），${date}開始使用。`,
   siteNone: "沒有共用的金鑰。",
   giving: "正在檢查金鑰，並提供給已加入的人…",
-  missed: " 再次儲存金鑰時，未能送達的人就會收到。",
+  missed: " 再次儲存金鑰時，未能收到的人就會收到。",
   siteCopy:
     "每個人的家目錄都會有一份金鑰副本，他們的代理可以使用。除非在Soniox主控台更換金鑰，否則無法撤銷副本。",
   siteJoined: "已加入的人會立即收到金鑰，新加入的人會在第一次登入時收到。",

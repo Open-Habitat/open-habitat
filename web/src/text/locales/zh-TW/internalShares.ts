@@ -6,7 +6,7 @@ export default locale("zh-TW", internalSharesText, {
   named: "選定的人",
   server: "伺服器上的所有人",
   public: "公開連結",
-  levels: "誰可以看到？",
+  levels: "誰看得到？",
   namedHelp: "選擇誰可以看到。",
   publicStays: "公開連結仍然有效。",
   frozen: "你分享的是這個版本。之後的版本不會出現在這裡。",

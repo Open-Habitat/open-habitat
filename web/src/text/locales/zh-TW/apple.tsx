@@ -54,7 +54,7 @@ export default locale("zh-TW", appleText, {
   back: "返回",
   cancel: "取消",
   connecting: "正在連接…",
-  changePassword: "更換密碼",
+  changePassword: "變更密碼",
   connect: "連接",
   next: "下一步",
   removeQuestion: (id) => `要移除${id}嗎？`,

@@ -4,7 +4,7 @@ import { viewLinksText } from "../../viewLinks";
 export default locale("zh-TW", viewLinksText, {
   viewGone: "這個項目已不存在。代理可能已將它移除。",
   linkGone: "這個網址已不存在：它已被移除。",
-  tooMany: "你公開的檢視畫面和檔案已達上限。請先將其中一個設為私人。",
+  tooMany: "你公開的檢視畫面和檔案已達上限。請先將其中一個設為不公開。",
   tooManyAddresses: "你的網址數量已達上限。請在「產出」頁面移除舊網址。",
   notPublic: "這個項目已不再公開。",
   unavailable: "目前無法在這台伺服器上分享檢視畫面和檔案。",
@@ -27,7 +27,7 @@ export default locale("zh-TW", viewLinksText, {
   paused: (date) => `公開至${date}，但伺服器目前不提供任何分享`,
   checking: "正在檢查狀態…",
   open: "開啟",
-  stop: "設為私人",
+  stop: "設為不公開",
   remove: "移除",
   removeTitle: "要永久移除網址嗎？",
   removeDesc: (title) =>

@@ -18,7 +18,7 @@ export default locale("zh-TW", giteaText, {
   teaLogin: "tea登入",
   check: "檢查",
   replace: "更換權杖…",
-  disconnectOpen: "中斷連接…",
+  disconnectOpen: "中斷連線…",
   ambiguous:
     "tea的設定中，這個帳號有兩筆登入。請用tea移除其中一筆，在那之前兩筆都不會使用。",
   noToken:
@@ -77,8 +77,8 @@ export default locale("zh-TW", giteaText, {
   checking: "正在檢查…",
   replaceToken: "更換權杖",
   connectAccount: "連接帳號",
-  disconnectTitle: "中斷連接Gitea帳號",
+  disconnectTitle: "中斷連線Gitea帳號",
   disconnectEffect:
     "權杖會從你在此伺服器上的tea設定中移除。已複製（clone）的工作區會保留，但擷取更新時不再使用這個權杖。權杖在Gitea中不會撤銷：如果不再需要，請到Gitea的設定中移除。已經取得權杖的代理仍可繼續使用，直到你在Gitea中移除為止。",
-  disconnect: "中斷連接",
+  disconnect: "中斷連線",
 });

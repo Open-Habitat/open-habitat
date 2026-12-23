@@ -15,7 +15,7 @@ export default locale("zh-TW", multiplayerText, {
     invited: (names) => `已邀請${names}，尚未加入`,
     nobodyHere: "沒有人在這裡",
   },
-  people: "對話中的人",
+  people: "對話成員",
   present: (n) => `${formatNumber(n)}人在這裡`,
   nobody: "只有你",
   invite: "邀請",

@@ -80,9 +80,9 @@ export default locale("zh-TW", integrationsSettingsText, {
   giteaCheckUnread: "沒有收到Gitea連線檢查的結果。",
   noReply: "沒有收到回應。頁面會重新整理，請先檢查狀態再重試。",
   giteaDisconnected:
-    "已中斷連接Gitea帳號。已複製（clone）的工作區會保留；如有需要，也請到Gitea移除權杖。",
+    "已中斷連線Gitea帳號。已複製（clone）的工作區會保留；如有需要，也請到Gitea移除權杖。",
   disconnectUncertain:
-    "沒有收到中斷連接的結果。頁面會重新整理，請先檢查狀態再重試。",
+    "沒有收到中斷連線的結果。頁面會重新整理，請先檢查狀態再重試。",
   listFailed: "無法取得整合。請稍後再試。",
   reading: "正在從工具中讀取整合…",
   stale: "無法檢查狀態。目前顯示先前的資訊。",

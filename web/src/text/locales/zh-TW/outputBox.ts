@@ -15,7 +15,7 @@ export default locale("zh-TW", outputBoxText, {
   top: "移至開頭",
   bottom: "移至結尾",
   noWrap: "長行不換行",
-  wrap: "長行自動換行",
+  wrap: "自動換行",
   window: "在獨立視窗中開啟",
   output: "輸出",
   copy: "複製",

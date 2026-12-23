@@ -42,10 +42,10 @@ export default locale("zh-TW", explainModeText, {
     needText: "請先寫下需要修正的地方。",
     tooLong: (max: string) => `最多${max}個字元。`,
     send: "在GitHub開啟",
-    newTab: "（在新分頁開啟）",
+    newTab: "（在新分頁中開啟）",
     cancel: "取消",
     facts:
-      "會在新分頁開啟已填好的issue。在GitHub按下Submit後才會送出，而且內容是公開的。這台伺服器不會留下任何資料。",
+      "會在新分頁中開啟已填好的issue。在GitHub按下Submit後才會送出，而且內容是公開的。這台伺服器不會留下任何資料。",
     what: "顯示要送出的內容",
     whatLead:
       "會在GitHub開啟，內容只有你寫的文字、卡片的名稱和ID、Open Habitat版本，以及語言：",
@@ -282,7 +282,7 @@ export default locale("zh-TW", explainModeText, {
       lead: "經你確認後刪除排程，執行過的內容仍會保留為對話。",
     },
     SR13: {
-      name: "選擇這個排程的模型",
+      name: "為這個排程選擇模型",
       lead: "開啟這個排程的模型清單。「預設」會顯示排程沿用哪個模型。",
       know: "這項選擇不會變更你對話使用的模型。",
       try: "開啟模型清單",
@@ -302,9 +302,9 @@ export default locale("zh-TW", explainModeText, {
       lead: "關閉清單，不儲存新的選擇。",
     },
     SR17: {
-      name: "開啟「AI」設定",
+      name: "開啟AI設定",
       lead: "開啟設定，連接支援排程執行的模型。",
-      try: "開啟「AI」設定",
+      try: "開啟AI設定",
     },
     SR18: {
       name: "執行失敗",
@@ -317,7 +317,7 @@ export default locale("zh-TW", explainModeText, {
       know: "這不會開始另一次執行，也不會變更排程。",
     },
     WK01: {
-      name: "喚醒",
+      name: "預定喚醒",
       lead: "顯示下一次喚醒的時間。+N是其他待執行喚醒的數量。",
       know: "開啟所有喚醒。你可以個別變更時間或取消。",
       try: "開啟喚醒清單",
@@ -342,11 +342,11 @@ export default locale("zh-TW", explainModeText, {
       lead: "將這次喚醒改到你選擇的未來時間。",
     },
     WK06: {
-      name: "保持不變",
+      name: "不變更",
       lead: "關閉時間編輯，不變更這次喚醒。",
     },
     WK07: {
-      name: "關閉喚醒清單",
+      name: "關閉預定喚醒",
       lead: "關閉清單。喚醒仍會照排定的時間進行。",
     },
     WK08: {
@@ -389,7 +389,7 @@ export default locale("zh-TW", explainModeText, {
       know: "工作流程可以讀取儲存庫的密鑰。如果沒有這項權限，含有工作流程變更的推送會被擋下。",
     },
     GH08: {
-      name: "在GitHub允許",
+      name: "在GitHub上允許",
       lead: "向GitHub要求變更工作流程的權限。",
       know: "會在同一個分頁開啟登入。如果登入沒完成，可以再試一次。",
     },
@@ -410,7 +410,7 @@ export default locale("zh-TW", explainModeText, {
     },
     GH12: {
       name: "GitHub設定",
-      lead: "在新分頁開啟GitHub的應用程式授權。",
+      lead: "在新分頁中開啟GitHub的應用程式授權。",
       know: "你可以自行在那裡移除Open Habitat的授權。",
     },
     GH13: {
@@ -427,12 +427,12 @@ export default locale("zh-TW", explainModeText, {
       lead: "從GitHub取得代碼，讓你授權這台伺服器上的gh。",
     },
     GH16: {
-      name: "複製代碼",
-      lead: "複製要在GitHub輸入的一次性代碼。",
+      name: "複製驗證碼",
+      lead: "複製要在GitHub輸入的一次性驗證碼。",
     },
     GH17: {
       name: "開啟GitHub",
-      lead: "在新分頁開啟輸入代碼的頁面。",
+      lead: "在新分頁中開啟輸入代碼的頁面。",
     },
     GH18: {
       name: "取消或關閉",
@@ -446,7 +446,7 @@ export default locale("zh-TW", explainModeText, {
       name: "關閉",
       lead: "「×」會關閉這個畫面，回到你原本的位置。",
       know: "對話和草稿都不受影響。如果是直接開啟這個畫面，則會回到首頁。",
-      try: "關閉畫面",
+      try: "關閉檢視畫面",
     },
     J01: {
       name: "產出",
@@ -534,7 +534,7 @@ export default locale("zh-TW", explainModeText, {
     },
     Y04: {
       name: "Git狀態",
-      lead: "顯示工作區的分支：「↑」是尚未推送，「↓」是有待拉取，另外還有變更的檔案數。",
+      lead: "顯示工作區的分支：「↑」是尚未推送，「↓」是有待併入，另外還有變更的檔案數。",
       know: "開啟Git詳細資訊，查看提交和變更的檔案。只是查看不會改變任何內容。",
       try: "開啟Git詳細資訊",
     },
@@ -657,7 +657,7 @@ export default locale("zh-TW", explainModeText, {
       know: "你可以隨時在「伺服器管理」中立即還原通知。",
     },
     Y29: {
-      name: "忽略此版本",
+      name: "略過這個版本",
       lead: "在這個瀏覽器中，不再從鈴鐺顯示這個版本，但之後的版本仍會顯示。",
       know: "你仍可在「伺服器管理」中找到這個版本，並還原通知。",
     },
@@ -919,10 +919,10 @@ export default locale("zh-TW", explainModeText, {
       know: "對話只有在放不下時，才會在自己的區域內捲動。工作區一律在自己的區域內捲動，因此瀏覽工作區時對話不會移動。側邊欄滿了之後，「閒置」會自動收合，直到你自己展開或收合。",
     },
     S39: {
-      name: "代理資源",
+      name: "代理可用資源",
       lead: "依類型列出你的代理使用的服務和資料夾。",
       know: "每一項都會說明包含哪些內容，以及代理能做什麼。所有操作都以你自己的帳號執行。",
-      try: "開啟「代理資源」",
+      try: "開啟「代理可用資源」",
     },
     S40: {
       name: "工作區圖塊",
@@ -965,7 +965,7 @@ export default locale("zh-TW", explainModeText, {
       try: "開啟對話",
     },
     E07: {
-      name: "沒有進行中的工作",
+      name: "沒有未完成的工作",
       lead: "目前沒有開啟中對話的工作區。",
       know: "點選該列的「+」即可開始新對話。",
     },
@@ -984,12 +984,12 @@ export default locale("zh-TW", explainModeText, {
     },
     T02: {
       name: "複製路徑",
-      lead: "複製工作區資料夾的位置，例如用來貼到終端機。",
+      lead: "複製作業區資料夾的位置，例如用來貼到終端機。",
       try: "複製",
     },
     T03: {
       name: "在GitHub開啟",
-      lead: "在新分頁開啟工作區在GitHub上的儲存庫。",
+      lead: "在新分頁中開啟工作區在GitHub上的儲存庫。",
       grey: "如果工作區不是從GitHub複製（clone）而來，就會呈灰色。",
     },
     T04: {
@@ -1036,7 +1036,7 @@ export default locale("zh-TW", explainModeText, {
     T12: {
       name: "Git",
       lead: "工作區的分支和變更數量，點選即可開啟Git詳細資訊。",
-      know: "「↑」是尚未推送，「↓」是遠端有內容待拉取。",
+      know: "「↑」是尚未推送，「↓」是遠端有內容待併入。",
     },
     T13: {
       name: "開啟中的對話",
@@ -1085,7 +1085,7 @@ export default locale("zh-TW", explainModeText, {
       know: "未合併的工作會留在分支上。「儲存並刪除」會先將變更提交到分支。",
     },
     T22: {
-      name: "清除項目",
+      name: "清理項目",
       lead: "如果工作副本的目錄已不存在，就將它從Git的清單中移除。",
       know: "不會遺失檔案，因為檔案早已不存在。",
     },
@@ -1150,7 +1150,7 @@ export default locale("zh-TW", explainModeText, {
       lead: "輸入1–3個字母，按Enter就會立即設為圖示。",
     },
     T27: {
-      name: "請模型建議…",
+      name: "請模型提供建議…",
       lead: "請模型依工作區的名稱和簡介建議圖示。",
       know: "建議會顯示在工作區頁面；在你選擇之前，不會有任何變更。",
     },
@@ -1181,7 +1181,7 @@ export default locale("zh-TW", explainModeText, {
     T33: {
       name: "暫時不要",
       lead: "隱藏建議，圖示維持不變。",
-      know: "想再看到建議，請在圖示選項中選擇「請模型建議…」。",
+      know: "想再看到建議，請在圖示選項中選擇「請模型提供建議…」。",
     },
     T34: {
       name: "已完成",
@@ -1547,7 +1547,7 @@ export default locale("zh-TW", explainModeText, {
       try: "移除",
     },
     CL03: {
-      name: "加到你的訊息後面",
+      name: "加在你的訊息後面",
       lead: "將連結的訊息加到輸入框現有文字的後面。",
       know: "不會傳送任何內容。傳送前，你可以編輯合併後的訊息。",
       try: "加到後面",
@@ -1644,7 +1644,7 @@ export default locale("zh-TW", explainModeText, {
       know: "距離兩小時上限還有一分鐘和十秒時，以及到達上限時，都會響起提示音。你的文字會保留，之後可以繼續。",
     },
     V39: {
-      name: "代理要求權限",
+      name: "代理請求你允許",
       lead: "代理已停下來詢問，能否在你連接的帳號中執行操作，例如刪除內容或分享日曆。",
       know: "你回答之前，這個問題會取代訊息輸入框。對話中會留下一列，記錄你的決定。只有在你允許後，才會執行這項操作。",
     },
@@ -1675,10 +1675,10 @@ export default locale("zh-TW", explainModeText, {
     V49: {
       name: "在新對話中繼續",
       lead: "在同一個工作區開啟全新的對話，並以代理準備好的提示詞開始。",
-      know: "確認後續對話已開始後，才會封存先前的對話。你的草稿不會傳送。",
+      know: "確認後續對話已開始後，才會封存上一個對話。你的草稿不會傳送。",
     },
     V50: {
-      name: "顯示開頭提示詞",
+      name: "顯示開場訊息",
       lead: "顯示代理準備的內容。只是閱讀不會開始對話。",
     },
     V51: {
@@ -1686,7 +1686,7 @@ export default locale("zh-TW", explainModeText, {
       lead: "關閉這項建議，這個對話和你的草稿都維持原狀。",
     },
     V52: {
-      name: "先前的對話",
+      name: "上一個對話",
       lead: "開啟代理撰寫這則開頭訊息的對話。",
     },
     V53: {
@@ -1711,8 +1711,8 @@ export default locale("zh-TW", explainModeText, {
       try: "取消分享",
     },
     V57: {
-      name: "與你分享",
-      lead: "開啟這台伺服器上其他人與你分享的版本。",
+      name: "與你共用",
+      lead: "開啟這台伺服器上其他人與你共用的版本。",
     },
     V58: {
       name: "公開連結",
@@ -1730,7 +1730,7 @@ export default locale("zh-TW", explainModeText, {
       know: "帳號中不會有任何變更。",
     },
     V42: {
-      name: "技術細節",
+      name: "技術呼叫內容",
       lead: "顯示代理會執行哪個工具，以及使用哪些資料。",
       know: "這些識別碼來自服務本身。上方的說明以白話表達相同的內容。",
     },
@@ -1790,7 +1790,7 @@ export default locale("zh-TW", explainModeText, {
     V14: {
       name: "提供的產出",
       lead: "代理提供的檢視畫面或檔案。點選卡片會在對話旁開啟，再點選一次即可關閉。",
-      know: "角落的圖示可以發布產出、在新分頁開啟和下載。任何拿到公開產出連結的人，不必登入就能開啟；資料夾會整個分享出去。",
+      know: "角落的圖示可以發布產出、在新分頁中開啟和下載。任何拿到公開產出連結的人，不必登入就能開啟；資料夾會整個分享出去。",
     },
     V15: {
       name: "協助代理",
@@ -1838,7 +1838,7 @@ export default locale("zh-TW", explainModeText, {
       try: "複製連結",
     },
     V24: {
-      name: "在新分頁開啟",
+      name: "在新分頁中開啟",
       lead: "點選斜箭頭，在瀏覽器的獨立分頁開啟這項產出。",
       know: "開啟並不會發布這項產出。",
     },
@@ -1888,13 +1888,13 @@ export default locale("zh-TW", explainModeText, {
       know: "樣式低調的視窗圖示表示代理正在工作。加上外框並寫著「瀏覽器」的標記，表示它在等你。",
     },
     B03: {
-      name: "觀看",
-      lead: "放大開啟瀏覽器觀看，不會接管控制權。",
+      name: "查看",
+      lead: "放大開啟瀏覽器查看，不會接手控制。",
     },
     B04: {
-      name: "接管控制權",
+      name: "接手控制",
       lead: "將瀏覽器的控制權交給你，這段期間代理會等待。",
-      know: "在畫面上點選或按鍵，同樣會接管控制權。處理完後，請按「完成」。",
+      know: "在畫面上點選或按鍵，同樣會接手控制。處理完後，請按「完成」。",
       grey: "控制權仍在切換，或瀏覽器無法使用。",
     },
     B05: {
@@ -1913,14 +1913,14 @@ export default locale("zh-TW", explainModeText, {
       know: "列尾會顯示瀏覽器的狀態：視窗數量、代理正在使用、等待你回應，或由你控制。",
     },
     B08: {
-      name: "關閉畫面",
+      name: "關閉檢視畫面",
       lead: "關閉瀏覽器畫面。代理會繼續工作，瀏覽器也會繼續在伺服器上執行。",
-      try: "關閉畫面",
+      try: "關閉檢視畫面",
     },
     B09: {
       name: "完成",
-      lead: "將瀏覽器交還給代理、清空遠端剪貼簿，並關閉畫面。",
-      know: "由你控制時，以其他方式關閉畫面，同樣會交還瀏覽器。",
+      lead: "將瀏覽器交還給代理、清空遠端剪貼簿，並關閉檢視畫面。",
+      know: "由你控制時，以其他方式關閉檢視畫面，同樣會交還瀏覽器。",
     },
     B10: {
       name: "更多",
@@ -1997,7 +1997,7 @@ export default locale("zh-TW", explainModeText, {
       lead: "在這個對話中使用所選的模型和推理強度。",
     },
     L12: {
-      name: "「AI」設定",
+      name: "AI設定",
       lead: "開啟設定，登入模型服務或新增金鑰。",
     },
     L13: {
@@ -2013,12 +2013,12 @@ export default locale("zh-TW", explainModeText, {
     },
     L15: {
       name: "連接服務",
-      lead: "前往「AI」設定中登入這項訂閱或新增這組金鑰的位置。",
+      lead: "前往AI設定中登入這項訂閱或新增這組金鑰的位置。",
       know: "連接後，服務的模型會出現在模型選單中。",
     },
     L16: {
       name: "新增訂閱或金鑰",
-      lead: "開啟「AI」設定，連接其他訂閱或API金鑰。",
+      lead: "開啟AI設定，連接其他訂閱或API金鑰。",
     },
     L17: {
       name: "/reload",
@@ -2033,7 +2033,7 @@ export default locale("zh-TW", explainModeText, {
     P02: {
       name: "上游分支",
       lead: "這個分支推送和拉取變更時對應的遠端分支。",
-      know: "「↑」是尚未推送，「↓」是有待拉取。",
+      know: "「↑」是尚未推送，「↓」是有待併入。",
     },
     P03: {
       name: "尚未推送",
@@ -2041,7 +2041,7 @@ export default locale("zh-TW", explainModeText, {
       know: "想將提交送到遠端時，請代理推送即可。",
     },
     P04: {
-      name: "待拉取",
+      name: "待併入",
       lead: "遠端已有，但這個分支還沒有的提交。",
       know: "數字來自上一次擷取，「更新狀態」會重新擷取。",
     },
@@ -2189,9 +2189,9 @@ export default locale("zh-TW", explainModeText, {
       know: `按${terminalCopyKey}也能複製相同的內容。`,
     },
     R11: {
-      name: "終端機提供的網址",
+      name: "來自終端機的網址",
       lead: "終端機中的程式要求開啟網址，卡片會顯示網址通往哪裡。",
-      know: "只有在你按下後，才會在新分頁開啟網址。「忽略」會關閉這張卡片。",
+      know: "只有在你按下後，才會在新分頁中開啟網址。「略過」會關閉這張卡片。",
     },
     D01: {
       name: "編輯器",
@@ -2266,9 +2266,9 @@ export default locale("zh-TW", explainModeText, {
       know: "資料夾清單只顯示一層。在這個畫面中無法編輯檔案。",
     },
     D17: {
-      name: "返回編輯器",
+      name: "回到編輯器",
       lead: "回到編輯器，從你上次停下的地方繼續。",
-      try: "返回編輯器",
+      try: "回到編輯器",
     },
     D08: {
       name: "沒有開啟的檔案",
@@ -2289,7 +2289,7 @@ export default locale("zh-TW", explainModeText, {
       lead: "工作代理使用哪個代理和哪些設定來工作。",
     },
     W04: {
-      name: "唯讀 · 透過主代理詢問",
+      name: "唯讀 · 請透過主代理詢問",
       lead: "你無法直接傳訊息給工作代理；點選後會前往主對話，在那裡詢問。",
       try: "詢問主代理",
     },
@@ -2403,8 +2403,8 @@ export default locale("zh-TW", explainModeText, {
       lead: "伺服器的名稱、預設語言、AI設定和目前執行的版本。",
     },
     M31: {
-      name: "伺服器位置",
-      lead: "選擇伺服器是否位於中國大陸。如果服務有多個區域可選，這項設定會決定新使用者的預設帳號區域。",
+      name: "伺服器所在地",
+      lead: "選擇伺服器是否位於中國大陸。如果服務有多個區域可選，這項設定會決定新使用者的預設帳號地區。",
     },
     M32: {
       name: "模型範圍",
@@ -2425,8 +2425,8 @@ export default locale("zh-TW", explainModeText, {
       lead: "選擇共用的網站金鑰來自哪項服務和哪個區域。",
     },
     M36: {
-      name: "帳號區域",
-      lead: "選擇你的訂閱或金鑰來自哪個區域。預設值由伺服器位置決定。",
+      name: "帳號地區",
+      lead: "選擇你的訂閱或金鑰來自哪個區域。預設值由伺服器所在地決定。",
     },
     M37: {
       name: "重新讀取",
@@ -2434,7 +2434,7 @@ export default locale("zh-TW", explainModeText, {
     },
     M38: {
       name: "開啟供應商的網站",
-      lead: "在新分頁開啟供應商在所選區域的網站。",
+      lead: "在新分頁中開啟供應商在所選區域的網站。",
     },
     M39: {
       name: "使用金鑰連接",
@@ -2446,7 +2446,7 @@ export default locale("zh-TW", explainModeText, {
       know: "伺服器的預設設定不會阻止你使用自己的帳號，不過有些供應商無法從位於中國大陸的伺服器使用。",
     },
     M41: {
-      name: "帳號區域和方案",
+      name: "帳號地區和方案",
       lead: "選擇你的金鑰來自哪個區域；如果有要求，也請選擇方案。變更選擇會清除金鑰欄位。",
     },
     M42: {
@@ -2463,7 +2463,7 @@ export default locale("zh-TW", explainModeText, {
     },
     M45: {
       name: "供應商網站",
-      lead: "在新分頁開啟供應商在所選區域的網站。",
+      lead: "在新分頁中開啟供應商在所選區域的網站。",
     },
     M46: {
       name: "使用金鑰的訂閱",
@@ -2536,12 +2536,12 @@ export default locale("zh-TW", explainModeText, {
       lead: "向Antigravity要求可在Google登入的連結。",
     },
     M96: {
-      name: "開啟Google登入",
-      lead: "在新分頁開啟Google。取得一次性代碼後，請回到這裡。",
+      name: "開啟Google登入頁面",
+      lead: "在新分頁中開啟Google。取得一次性驗證碼後，請回到這裡。",
     },
     M97: {
-      name: "確認代碼",
-      lead: "將一次性代碼傳送給Antigravity，以完成登入。",
+      name: "確認驗證碼",
+      lead: "將一次性驗證碼傳送給Antigravity，以完成登入。",
     },
     M98: {
       name: "取消",
@@ -2556,7 +2556,7 @@ export default locale("zh-TW", explainModeText, {
       lead: "帶你前往可以登入Antigravity的設定。",
     },
     M101: {
-      name: "一次性代碼",
+      name: "一次性驗證碼",
       lead: "貼上Google顯示的代碼，不是你的密碼。",
     },
     M102: {
@@ -2733,7 +2733,7 @@ export default locale("zh-TW", explainModeText, {
     M73: {
       name: "登入Atlassian",
       lead: "開始登入，或用你貼上的返回網址完成登入。",
-      know: "變更權限層級時，會先移除先前的登入，再要求新的授權。",
+      know: "變更權限等級時，會先移除先前的登入，再要求新的授權。",
     },
     M74: {
       name: "要求的權限",
@@ -2771,7 +2771,7 @@ export default locale("zh-TW", explainModeText, {
       know: "只移除存取權：這個人無法登入，Unix帳號會鎖定（SSH和背景工作會結束，除非你讓帳號維持可用），檔案會保留，之後可以恢復存取權。移除整個使用者：服務和連結會終止；輸入登入名稱後，家目錄會在14天後或立即刪除。",
     },
     MP01: {
-      name: "對話中的成員",
+      name: "對話成員",
       lead: "顯示誰加入了你的對話，以及誰現在在場。點選即可開啟窗格，變更他們能做什麼。",
       know: "代理、模型、額度和連線都是你的。在你允許繼續之前，代理回覆參與者時不會使用工具。",
     },
@@ -2826,7 +2826,7 @@ export default locale("zh-TW", explainModeText, {
       know: "代理屬於邀請你的人：使用的是對方的模型、額度和連線。",
     },
     MP12: {
-      name: "停止這一回合",
+      name: "停止本回合",
       lead: "停止代理進行中的回合，不論是誰開始的。",
     },
     FP01: {
@@ -2855,12 +2855,12 @@ export default locale("zh-TW", explainModeText, {
       know: "檢查會將雲端檔案與已送出的版本比對，不會重新傳送檔案。",
     },
     FP06: {
-      name: "封存…",
+      name: "封存內容…",
       lead: "尋找這項連線在伺服器上封存的資料夾。",
       know: "即使封存資料夾時沒有收到回應，也會顯示路徑。",
     },
     FP07: {
-      name: "找回編輯內容…",
+      name: "取回編輯內容…",
       lead: "查看另存檔案的路徑，以及如何將檔案移到安全的地方。",
       know: "開啟說明不會移動任何檔案。",
     },
@@ -2915,7 +2915,7 @@ export default locale("zh-TW", explainModeText, {
       know: "你儲存在IPRally中的成果不會刪除。你可以重新連接這個帳號。",
     },
     IP06: {
-      name: "登入遇到問題？",
+      name: "遇到問題嗎？",
       lead: "選擇符合狀況的說明。開啟說明不會開始新的登入。",
     },
     IP07: {
@@ -2988,17 +2988,17 @@ export default locale("zh-TW", explainModeText, {
       lead: "用來連線、選擇聊天或中斷連線。「取消」會關閉對話方塊，並取消等待中的QR Code。",
     },
     MG10: {
-      name: "搜尋聊天",
+      name: "搜尋聊天室",
       lead: "篩選清單。在Signal中，可依聯絡人姓名、Signal個人檔案名稱或至少三位數字搜尋。",
       know: "搜尋不會改變選擇，即使已選擇的聊天沒有出現在結果中。",
     },
     MG11: {
-      name: "偵測到的訊息時間",
+      name: "偵測到訊息的時間",
       lead: "顯示過去7天或30天內偵測到訊息的聊天。",
       know: "沒有偵測到時間的聊天仍可能有人在用，可以在「沒有偵測到時間」中找到。",
     },
     MG12: {
-      name: "選取所有符合項目",
+      name: "選擇所有符合的項目",
       lead: "選取目前符合的聊天。先前的選擇會保留，之後才符合的聊天不會自動加入。",
       know: "儲存前，你可以取消選取個別聊天。",
     },
@@ -3021,9 +3021,9 @@ export default locale("zh-TW", explainModeText, {
       know: "數字是組織的數量。你可以在對話方塊中新增組織、取得核准訊息或移除組織。",
     },
     MS02: {
-      name: "層級",
-      lead: "顯示Microsoft 365的各個層級及其應用程式。",
-      know: "數字表示四個層級中已設定了幾個。如果有缺少，按鈕會提醒你，並可在對話方塊中設定其餘層級。",
+      name: "等級",
+      lead: "顯示Microsoft 365的各個等級及其應用程式。",
+      know: "數字表示四個等級中已設定了幾個。如果有缺少，按鈕會提醒你，並可在對話方塊中設定其餘等級。",
     },
     MS03: {
       name: "核准",
@@ -3067,8 +3067,8 @@ export default locale("zh-TW", explainModeText, {
     },
     MS11: {
       name: "已儲存",
-      lead: "顯示已儲存的層級，以及使用的是自有還是共用的應用程式。",
-      know: "Habitat看不到Entra中的核准，也不會嘗試登入。從「層級」可以繼續未完成的指南。",
+      lead: "顯示已儲存的等級，以及使用的是自有還是共用的應用程式。",
+      know: "Habitat看不到Entra中的核准，也不會嘗試登入。從「等級」可以繼續未完成的指南。",
     },
     MS12: {
       name: "儲存時",
@@ -3086,7 +3086,7 @@ export default locale("zh-TW", explainModeText, {
       lead: "選擇從現有的儲存庫複製（clone）工作區，或建立新的空白資料夾。",
     },
     N02: {
-      name: "搜尋程式碼儲存庫",
+      name: "搜尋儲存庫",
       lead: "依名稱篩選清單。輸入owner/repo可以查詢其他任何儲存庫。",
     },
     N03: {
@@ -3096,7 +3096,7 @@ export default locale("zh-TW", explainModeText, {
     N04: {
       name: "程式碼儲存庫",
       lead: "選擇儲存庫並顯示詳細資訊。這時還不會複製任何內容。",
-      know: "這一列會顯示最近的變更和大小；鎖頭表示私有儲存庫。",
+      know: "這一列會顯示最近的變更和大小；鎖頭表示私人儲存庫。",
     },
     N05: {
       name: "擁有者",
@@ -3122,7 +3122,7 @@ export default locale("zh-TW", explainModeText, {
       know: "GitHub儲存庫會使用已連接的GitHub帳號。即使離開這個頁面，複製仍會繼續。",
     },
     N10: {
-      name: "複製工作",
+      name: "複製作業",
       lead: "進行中、排隊中和最近結束的複製。",
       know: "複製期間，側邊欄會顯示對應的一列，點選即可前往這個頁面。",
     },

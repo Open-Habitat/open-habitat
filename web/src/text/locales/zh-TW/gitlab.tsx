@@ -28,7 +28,7 @@ export default locale("zh-TW", gitlabText, {
   glabLogin: "glab登入",
   check: "檢查",
   replace: "更換權杖…",
-  disconnectOpen: "中斷連接…",
+  disconnectOpen: "中斷連線…",
   ambiguous:
     "glab的設定中，這台伺服器有兩筆項目。在你移除其中一筆之前，兩筆都不會使用。",
   keyring:
@@ -69,7 +69,7 @@ export default locale("zh-TW", gitlabText, {
   addressHint:
     "請輸入GitLab的HTTPS網址，例如https://gitlab.com或https://gitlab.example.com。",
   taken: (server, user) =>
-    `伺服器${server}已經連接帳號${user}。glab在每台伺服器只能保留一個帳號：請先更換它的權杖，或中斷連接。`,
+    `伺服器${server}已經連接帳號${user}。glab在每台伺服器只能保留一個帳號：請先更換它的權杖，或中斷連線。`,
   tokenMissing: "請輸入存取權杖。",
   replaced: "已更換權杖",
   connected: "已連接帳號",
@@ -128,10 +128,10 @@ export default locale("zh-TW", gitlabText, {
   checking: "正在檢查…",
   replaceToken: "更換權杖",
   connectAccount: "連接帳號",
-  disconnectTitle: "中斷連接GitLab帳號",
+  disconnectTitle: "中斷連線GitLab帳號",
   disconnectEffect:
     "權杖會從你在此伺服器上的glab設定中移除。已複製（clone）的工作區會保留，但拉取和推送時不再使用這個權杖。權杖在GitLab中不會撤銷：如果不再需要，請到GitLab的Access tokens頁面撤銷。已經取得權杖的代理仍可繼續使用，直到你撤銷為止。",
-  disconnect: "中斷連接",
+  disconnect: "中斷連線",
   e_forbidden: "無法連線到這個位址。請輸入GitLab伺服器本身的網址。",
   e_unreachable:
     "伺服器沒有回應。請檢查網址。如果GitLab在公司內部網路，此伺服器的管理員必須允許連線到那裡。",
@@ -147,7 +147,7 @@ export default locale("zh-TW", gitlabText, {
     "權杖缺少read_api權限範圍，因此Habitat看不到你的專案。請建立具有read_api和write_repository的權杖。",
   e_account: "權杖所屬的GitLab帳號與此連線的帳號不同。",
   e_exists:
-    "此伺服器已經連接一個帳號，或是同一個權杖已在使用中。glab在每台伺服器只能保留一個帳號：請先更換它的權杖，或中斷連接。",
+    "此伺服器已經連接一個帳號，或是同一個權杖已在使用中。glab在每台伺服器只能保留一個帳號：請先更換它的權杖，或中斷連線。",
   e_insecure:
     "你的glab設定中，這台伺服器有Habitat不採用的設定（例如略過TLS憑證檢查，或使用代理伺服器）。請從glab的設定中移除，然後再試一次。",
   e_ambiguous:
@@ -165,7 +165,7 @@ export default locale("zh-TW", gitlabText, {
   e_checkUnread: "沒有收到GitLab連線檢查的結果。",
   e_noReply: "沒有收到回應。頁面會重新整理，請先檢查狀態再重試。",
   e_noDisconnectReply:
-    "沒有收到中斷連接的結果。頁面會重新整理，請先檢查狀態再重試。",
+    "沒有收到中斷連線的結果。頁面會重新整理，請先檢查狀態再重試。",
   disconnected: (host) =>
-    `已中斷連接GitLab ${host}。已複製（clone）的工作區會保留；如有需要，也請到GitLab撤銷權杖。`,
+    `已中斷連線GitLab ${host}。已複製（clone）的工作區會保留；如有需要，也請到GitLab撤銷權杖。`,
 });
