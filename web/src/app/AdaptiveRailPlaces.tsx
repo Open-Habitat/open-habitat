@@ -38,7 +38,7 @@ export function AdaptiveRailPlaces({
 }) {
   const shares = useText(sharesText);
   const news = useFreshShares();
-  const newsText = useText(shareFollowText).news(news);
+  const newsText = useText(shareFollowText).news(shares.title, news);
   const browserTxt = useText(serverBrowserText);
   const scheduleWords = useText(schedulesText);
   const schedules = useSchedulesCount(on);
@@ -55,7 +55,7 @@ export function AdaptiveRailPlaces({
       onNavigate,
       current: sharesCurrent,
       count: news ? formatNumber(news) : undefined,
-      said: news ? `${shares.title}, ${newsText}` : undefined,
+      said: news ? newsText : undefined,
     },
   ];
   places.push({

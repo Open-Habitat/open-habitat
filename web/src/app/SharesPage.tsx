@@ -89,7 +89,7 @@ export function SharesRail({
 }) {
   const t = useText(sharesText);
   const news = useFreshShares();
-  const newsText = useText(shareFollowText).news(news);
+  const newsText = useText(shareFollowText).news(t.title, news);
   return (
     <div className="ah-rail-home-row">
       <LinkRow
@@ -99,9 +99,7 @@ export function SharesRail({
         kind="home"
         current={current}
         className="ah-rail-home"
-        aria-label={
-          news ? `${t.title}, ${newsText}` : collapsed ? t.title : undefined
-        }
+        aria-label={news ? newsText : collapsed ? t.title : undefined}
         tooltip={collapsed ? t.title : undefined}
       >
         <Icon name="outputs" />

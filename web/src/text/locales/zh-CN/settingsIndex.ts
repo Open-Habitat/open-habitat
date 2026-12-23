@@ -350,6 +350,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "服务器内共享",
         desc: "与服务器上的指定人员共享产出内容。",
       },
+      "following-shares": {
+        label: "共享随新版本更新",
+        desc: "指定的人可从同一共享中看到智能体的新版本。",
+      },
       "antigravity-conversations": {
         label: "Antigravity对话",
         desc: "在对话中试用Antigravity。",

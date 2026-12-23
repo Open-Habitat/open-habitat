@@ -284,9 +284,7 @@ export function ShareVersions({
                   data-testid="share-show-version"
                   data-item={v.item_id}
                   aria-label={
-                    index === 0
-                      ? `${t.resume}: ${from}`
-                      : t.restoreVersion(from)
+                    index === 0 ? t.resumeVersion(from) : t.restoreVersion(from)
                   }
                   isDisabled={busy}
                   onPress={() => run(() => follow.show(v.item_id, index === 0))}

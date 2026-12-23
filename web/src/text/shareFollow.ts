@@ -24,6 +24,7 @@ const fi = {
   delayed: (from: string) =>
     `Ei ole vielä päässyt jakoon. Muut näkevät version ${from}.`,
   resume: "Jaa tämä ja jatka",
+  resumeVersion: (from: string) => `Jaa versio ${from} ja jatka`,
   resumeHere: "Jatka päivityksiä",
   retry: "Yritä uudelleen",
   takenBack: "Vedit takaisin jaosta",
@@ -62,6 +63,7 @@ const fi = {
     `Päivittyy itsestään, kun ${owner} saa agentilta uuden version. Voit katsoa, et muuttaa.`,
   viewOnly: "Voit katsoa, et muuttaa.",
   reading: "Luet aiempaa versiota.",
+  readingChange: (change: string) => `${change}. Luet aiempaa versiota.`,
   readingGone: "Näkemäsi versio ei ole enää jaossa.",
   showCurrent: "Näytä nykyinen",
   changed: "Muuttui:",
@@ -72,10 +74,10 @@ const fi = {
   endedHelp: (owner: string) =>
     `${owner} voi jakaa sen uudelleen, jos tarvitset sitä.`,
   dismiss: (title: string) => `Poista listalta: ${title}`,
-  news: (count: number) =>
+  news: (place: string, count: number) =>
     count === 1
-      ? "1 uusi tai päivitetty jako"
-      : `${count} uutta tai päivitettyä jakoa`,
+      ? `${place}, 1 uusi tai päivitetty jako`
+      : `${place}, ${count} uutta tai päivitettyä jakoa`,
 };
 
 export const shareFollowText = catalog(fi, {
@@ -98,6 +100,8 @@ export const shareFollowText = catalog(fi, {
   delayed: (from: string) =>
     `Couldn’t be shared yet. Others see the version ${from}.`,
   resume: "Share this and resume updates",
+  resumeVersion: (from: string) =>
+    `Share the version ${from} and resume updates`,
   resumeHere: "Resume updates",
   retry: "Try again",
   takenBack: "You took this back from the share",
@@ -137,6 +141,8 @@ export const shareFollowText = catalog(fi, {
     `Updates automatically when ${owner}’s agent makes a new version. You can view it but not change it.`,
   viewOnly: "You can view this but not change it.",
   reading: "You’re reading an earlier version.",
+  readingChange: (change: string) =>
+    `${change}. You’re reading an earlier version.`,
   readingGone: "The version you’re looking at is no longer shared.",
   showCurrent: "Show current version",
   changed: "What changed:",
@@ -148,6 +154,8 @@ export const shareFollowText = catalog(fi, {
   endedHelp: (owner: string) =>
     `${owner} can share it with you again if you need it.`,
   dismiss: (title: string) => `Remove ${title} from the list`,
-  news: (count: number) =>
-    count === 1 ? "1 new or updated share" : `${count} new or updated shares`,
+  news: (place: string, count: number) =>
+    count === 1
+      ? `${place}, 1 new or updated share`
+      : `${place}, ${count} new or updated shares`,
 });
