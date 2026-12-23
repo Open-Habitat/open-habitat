@@ -1,0 +1,30 @@
+import { locale } from "../../../i18n";
+import { inviteText } from "../../serverInvites";
+
+export default locale("zh-TW", inviteText, {
+  heading: "邀請",
+  invite: "邀請",
+  invitation: "邀請",
+  note: "邀請誰？（可選）",
+  noteLong: "請縮短備註。",
+  admin: "邀請為管理員",
+  adminLink: "管理員邀請",
+  duration: "連結只能使用一次，有效期為72小時。",
+  mint: "建立邀請連結",
+  once: "請立即複製連結。連結不會再次顯示。",
+  address: "邀請連結",
+  copy: "複製連結",
+  copied: "已複製",
+  done: "完成",
+  cancel: "取消",
+  revoke: "撤銷邀請",
+  refresh: "重新整理邀請",
+  open: "未使用",
+  used: "已使用",
+  revoked: "已撤銷",
+  expires: (date) => `有效期至${date}`,
+  createdBy: (name) => (name ? `建立者：${name}` : "無法獲取建立者的姓名"),
+  disabled: "伺服器運營者尚未在此伺服器上啟用新邀請。",
+  unavailable: "無法確認邀請的狀態。請先重新整理列表，再重試。",
+  full: "邀請列表已滿。較早的邀請過期後，你可以再建立新連結。",
+});

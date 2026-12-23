@@ -1,0 +1,60 @@
+import { formatNumber, locale } from "../../../i18n";
+import { attachmentRefusalText } from "../../attachmentRefusal";
+
+export default locale("zh-TW", attachmentRefusalText, {
+  size: (bytes) =>
+    `${formatNumber(Math.ceil(bytes / 104857.6) / 10, { maximumFractionDigits: 1 })} MB`,
+  title: {
+    large: (name) => `${name}過大`,
+    imageLarge: (name) => `${name}過大`,
+    imageType: (name) => `未新增${name}`,
+    imageCount: (name) => `此訊息無法再容納${name}`,
+    empty: (name) => `${name}是空檔案`,
+    count: (name) => `此訊息無法再容納${name}`,
+    total: (name) => `此訊息無法再容納${name}`,
+    quota: (name) => `未新增${name}`,
+    disk: (name) => `未新增${name}`,
+    failed: (name) => `${name}未儲存`,
+  },
+  many: (n) => `${formatNumber(n)}個檔案未新增為附件`,
+  why: {
+    large: (size) => `檔案大小為${size}，而單個附件不能超過20 MB。`,
+    imageLarge: "圖片不能超過2 MB。",
+    imageType: "請使用PNG、JPEG、GIF或WebP圖片。",
+    imageCount: "一則訊息只能包含一張圖片。",
+    empty: "檔案沒有內容。",
+    count: "一則訊息最多可包含30個檔案。",
+    total: (used) => `一則訊息的附件總大小不能超過100 MB，目前已有${used}。`,
+    quota: "你的1 GB附件空間已滿。",
+    disk: "伺服器的磁碟已滿。",
+    failed: "儲存過程中斷。",
+  },
+  todo: {
+    large: "請縮小或壓縮檔案，或將其拆分成幾部分。",
+    imageLarge: "請縮小或壓縮圖片。",
+    imageType: "請選擇圖片。",
+    imageCount: "請先傳送此訊息，再將下一張圖片新增到新訊息中。",
+    empty: "請檢查是否選擇了正確的檔案。",
+    count: "請先傳送此訊息，再將其餘檔案新增到下一則訊息中。",
+    total: "請先傳送此訊息，再將其餘檔案新增到下一則訊息中。",
+    quota: "請讓代理刪除你不再需要的舊附件。",
+    disk: "請告知伺服器管理員。",
+    failed: "請重試。",
+  },
+  short: {
+    large: "超過20 MB",
+    imageLarge: "超過2 MB",
+    imageType: "不支援的圖片型別",
+    imageCount: "只能有一張圖片",
+    empty: "空檔案",
+    count: "超過30個檔案",
+    total: "總計超過100 MB",
+    quota: "附件空間已滿",
+    disk: "磁碟已滿",
+    failed: "未儲存",
+  },
+  progress: (sent: string, total: string, waiting: number) =>
+    `已上傳${sent} / ${total}。${formatNumber(waiting)}個檔案正在等待。訊息未傳送。`,
+  retry: "重試",
+  dismiss: "關閉",
+});

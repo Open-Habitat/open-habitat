@@ -1,0 +1,102 @@
+import { locale } from "../../../i18n";
+import { worktreesText } from "../../worktrees";
+
+export default locale("zh-TW", worktreesText, {
+  state: {
+    merged: "已合併",
+    unmerged: "未合併",
+    dirty: "有變更",
+    missing: "目錄缺失",
+    locked: "已鎖定",
+    unknown: "狀態未知",
+  },
+  action: {
+    remove: "刪除…",
+    commit: "儲存並刪除…",
+    force: "強制刪除…",
+    prune: "清理條目",
+  },
+  none: "沒有連結的工作樹。",
+  list: "工作樹",
+  detached: "分離的HEAD",
+  over: "超過",
+  conversations: (n) => `${n}個對話`,
+  locked: "Git已鎖定此工作樹",
+  lockedEnd: "。已鎖定的工作樹不會被刪除。",
+  ignoredLost: "以下被Git忽略的檔案將會丟失：",
+  ignoredMore: (n) => `，以及另外${n}項`,
+  titleCommit: (name) => `儲存變更並刪除${name}？`,
+  titleForce: (name) => `強制刪除${name}？`,
+  titleRemove: (name) => `刪除${name}？`,
+  runState: {
+    working: "工作代理正在工作。無法刪除此工作樹。",
+    waiting: "工作代理正在等待你的決定。無法刪除此工作樹。",
+    attention: "工作代理需要你關注。無法刪除此工作樹。",
+    ended: "已結束的執行遺留的工作樹。",
+  },
+  askParent: "請在啟動該工作代理的對話中繼續。讓代理完成或取消此次執行。",
+  askCleanup: "在此狀態下無法通過瀏覽器刪除。請讓工作區的代理清理。",
+  leadCommit:
+    "刪除工作副本之前，會先儲存變更和新檔案。已儲存的工作會保留。你可以讓工作區的代理將其恢復。",
+  leadForce: "目錄將被刪除，以下內容會永久丟失。此操作無法撤銷。",
+  forceBranchKept: "之前已儲存的工作會保留。你可以讓工作區的代理將其恢復。",
+  leadMerged: "工作副本將被刪除。已儲存的工作已合併到工作區，並會保留在那裡。",
+  leadRemove: "工作副本將被刪除。",
+  branchKept: "已儲存的工作會保留。你可以讓工作區的代理將其恢復。",
+  typeName: (name) => <>輸入{name}進行確認</>,
+  inUse: "未刪除，因為以下各項正在使用此工作樹：",
+  cancel: "取消",
+  confirmCommit: "儲存並刪除",
+  confirmForce: "強制刪除",
+  confirmRemove: "刪除",
+  cleanTitle: "清理已合併的工作樹？",
+  cleanLead: (n) =>
+    n === 1
+      ? "此工作樹的目錄和分支將被刪除。"
+      : `這${n}個工作樹的目錄和分支將被刪除。`,
+  cleanSafe: "這些分支已合併，因此不會丟失任何已提交的內容。",
+  ignoredLostFrom: "以下工作樹中被Git忽略的檔案將會丟失：",
+  cleanConfirm: (n) => `清理${n}個工作樹`,
+  fileOperation: "檔案操作正在進行。",
+  fileOperationHow: "請等待操作結束。",
+  process: "處理程序",
+  processEnd: "位於工作樹的目錄中。",
+  processHow: "請讓代理檢查是否可以關閉此處理程序。",
+  run: "Taskfleet執行",
+  runEnd: "擁有此工作樹。",
+  runHow: "工作樹如何處理由該執行自行決定。請等待其結束，或將其取消：",
+  nestedWorktree: "工作樹中包含另一個工作樹：",
+  nestedWorktreeHow: "請先刪除內層的工作樹。",
+  nestedRepo: "工作樹中包含另一個Git程式碼儲存庫：",
+  nestedRepoHow: "其歷史記錄和變更不會儲存到分支中。請先將其移走或刪除。",
+  outsideHome: "工作樹位於家目錄之外：",
+  outsideHomeHow:
+    "瀏覽器只能刪除家目錄中的工作樹。請使用git worktree remove刪除此工作樹。",
+  mount: "工作樹下有掛載點：",
+  mountHow: "請先將其解除安裝。",
+  unknown: "無法讀取工作樹，或者該目錄已不再屬於此工作樹。",
+  unknownHow: "請使用git worktree list檢查情況。",
+  changed: (n) => `${n}個已變更的檔案`,
+  untracked: (n) => `${n}個新檔案`,
+  ahead: (n, base) => `${n}個提交不在分支${base}上`,
+  unreachable: "分離的HEAD，其提交不屬於任何分支",
+  refusals: {
+    worktree_missing: "此工作樹已不存在。列表已更新。",
+    worktree_changed:
+      "讀取列表後，工作樹發生了變化。未刪除任何內容；請檢視列表並重試。",
+    worktrees_changed:
+      "已合併的工作樹集合發生了變化。未刪除任何內容；請檢視列表並重新確認。",
+    commit_failed:
+      "無法將變更儲存到分支，因此未刪除任何內容。請檢查你的Git姓名和電子郵件，或自行提交。",
+  },
+  pruned: (name) => `${name}：已從Git列表中移除過時的條目。`,
+  blocked: (name, why) => `${name}未刪除：${why}`,
+  partial: (name, n) =>
+    `${name}：部分內容未刪除（${n}項）。它會顯示在列表中，可以再次刪除。`,
+  committed: "刪除前已儲存變更。",
+  branchDeleted: "已儲存的工作已合併到工作區，會繼續保留。",
+  branchStays: "已儲存的工作會保留。你可以讓工作區的代理將其恢復。",
+  branchStayed: (moved) =>
+    `已儲存的工作會單獨保留，因為${moved ? "它在刪除過程中發生了變化" : "它正在另一個工作副本中使用"}。你可以讓工作區的代理將其恢復。`,
+  removed: (name) => `${name}已刪除。`,
+});

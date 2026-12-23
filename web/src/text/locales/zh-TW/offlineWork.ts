@@ -1,0 +1,10 @@
+import { locale } from "../../../i18n";
+import { offlineWorkText } from "../../offlineWork";
+
+export default locale("zh-TW", offlineWorkText, {
+  waitingTitle: "等待傳送",
+  waitingNote: "恢復連線後，這些訊息會傳送到對話中。",
+  draftTitle: "未寫完的訊息",
+  edit: "編輯",
+  cancel: "取消",
+});

@@ -1,0 +1,41 @@
+import { locale } from "../../../i18n";
+import { githubRepoChooserText } from "../../githubRepoChooser";
+
+export default locale("zh-TW", githubRepoChooserText, {
+  eyebrow: "初始設定",
+  title: "選擇要獲取的GitHub程式碼儲存庫",
+  instructions:
+    "選擇你想在這裡使用的程式碼儲存庫。在你繼續登入AI帳號時，它們會在背景獲取併成為工作區。你也可以不選擇程式碼儲存庫，直接繼續，以後再從工作區檢視中獲取。",
+  loading: "正在獲取GitHub程式碼儲存庫…",
+  noAuthTitle: "尚未登入GitHub",
+  noAuth:
+    "登入GitHub後才能顯示程式碼儲存庫。你可以不選擇程式碼儲存庫，直接繼續。",
+  unavailableTitle: "無法獲取程式碼儲存庫",
+  unavailable: "請檢查連線後重試，或不選擇程式碼儲存庫直接繼續，以後再獲取。",
+  recheck: "重新檢查",
+  filter: "按名稱查詢程式碼儲存庫",
+  updated: "更新時間",
+  range: "時間範圍",
+  anyTime: "不限時間",
+  week: "最近一週",
+  month: "最近一個月",
+  quarter: "最近三個月",
+  year: "最近一年",
+  hidden: (n) => `已隱藏${n}個`,
+  unselectVisible: "取消選擇所有可見項",
+  selectVisible: "選擇所有可見項",
+  movingOn: "正在進入下一步。",
+  none: "沒有找到程式碼儲存庫。你可以不選擇程式碼儲存庫，直接繼續。",
+  noMatches: "沒有符合搜尋條件的程式碼儲存庫。",
+  listLabel: "GitHub程式碼儲存庫",
+  private: "私有",
+  noOtherMatches: "沒有其他符合搜尋條件的程式碼儲存庫。",
+  lastUpdated: (date) => `上次更新：${date}`,
+  unknown: "未知",
+  selected: (n) => `已選擇${n}個程式碼儲存庫。`,
+  alsoSite: (n) => `網站還會獲取${n}個。`,
+  fetchMore: (n) => `再獲取${n}個程式碼儲存庫並繼續`,
+  fetchBackground: (n) => `在背景獲取${n}個程式碼儲存庫並繼續`,
+  continue: "繼續",
+  continueWithout: "不選擇程式碼儲存庫，繼續",
+});

@@ -1,0 +1,65 @@
+import { locale } from "../../../i18n";
+import { worktreeRuleText } from "../../worktreeRule";
+
+export default locale("zh-TW", worktreeRuleText, {
+  title: "工作樹清理規則",
+  advisory: "在此實驗功能中，Habitat只檢查工作樹，不會自動移除它們。",
+  preview: "預覽規則",
+  previewIntro:
+    "最早的檢查日期是一週之後。檢查日期不代表允許移除任何內容。如果以後推出自動清理，分支會保留，但不會在垃圾桶中儲存工作副本。",
+  enable: "啟用規則",
+  stop: "停用規則",
+  close: "關閉預覽",
+  keep: "保留",
+  undo: "撤銷",
+  date: "最早檢查日期",
+  none: "沒有需要檢查的工作樹。",
+  incomplete: "檢查未完成。列表中可能缺少一些工作樹。",
+  pending: "等待下次檢查。",
+  notice: "工作樹清理結果",
+  checkNotice: "工作樹檢查結果",
+  noRemoval: "Habitat沒有移除任何工作樹。",
+  removed: (n) => `Habitat移除了${n}個工作樹。`,
+  details: "顯示結果",
+  estimated: "工作副本的估算大小",
+  restore: "恢復…",
+  confirm: "從分支恢復",
+  cancel: "取消",
+  restoreIntro: (branch) =>
+    `Habitat會從${branch}建立新的工作副本，但不會恢復舊目錄中的本地環境。`,
+  error: "無法讀取或更新清理規則。請先重新整理結果，再重試。",
+  retry: "重新整理結果",
+  restoreUnavailable:
+    "無法恢復此分支或工作區。請檢查Git的工作樹列表，並確認分支仍然存在。",
+  restorePartial:
+    "恢復未完成。可能已建立目錄或Git工作樹條目。請先檢查這些內容，再重試。",
+  state: {
+    waiting: "等待中",
+    kept: "已保留",
+    already_gone: "已不存在",
+    needs_attention: "需要處理",
+    removed: "已移除",
+    restored: "已恢復",
+  },
+  reason: {
+    taskfleet: "此工作樹由Taskfleet管理。",
+    hidden: "工作區已隱藏。",
+    missing: "Git仍列出此工作樹，但目錄已不存在。",
+    locked: "工作樹已鎖定。",
+    check_incomplete: "Habitat未能檢查所有條件。",
+    changes: "工作樹中有變更或未跟蹤的檔案。",
+    ignored: "工作樹中有被Git忽略的檔案。",
+    not_merged: "整合分支未包含全部工作。",
+    review_only: "本地檢查已通過。尚未確認是否已釋出，以及是否一直未使用。",
+    workspace: "此工作樹本身也是一個工作區。",
+    in_use: "工作樹正在使用中。",
+    nested: "工作樹中包含另一個Git儲存庫或已掛載的檔案系統。",
+    git_state: "Git中有未完成的操作或隱藏的工作。",
+    exception:
+      "你選擇了「保留」。撤銷該選擇且下次檢查通過後，將重新開始計算一週。",
+    recheck: "已撤銷「保留」。下次檢查時會設定日期。",
+    not_listed: "Git不再列出此工作樹。Habitat沒有移除它。",
+    removed: "分支仍然可用。你可以從該分支建立新的工作副本。",
+    restored: "已從分支建立新的工作副本。",
+  },
+});

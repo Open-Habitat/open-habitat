@@ -135,6 +135,15 @@ const hasHan = /\p{Script=Han}/u;
 // Simplified Chinese. This is a leftover detector, not a script converter.
 const traditionalOnly =
   /[體國語簡對話設網關閉選擇檔權訊錄複刪啟線顯隱開無帳認連結載傳雲應試敗運續將進務請現並檢說覽碼錯處點數頁區個與發這為還聽讓變後轉導報曆標號雜庫組態龍僅證預時長東門]/u;
+// The other direction, equally conservative: 后, 里, 云, 台, 准, 只 and the
+// like are also Traditional characters and are left out.
+const simplifiedOnly =
+  /[体国语简对话设网关闭选择权讯录删启线显隐开无帐账认连结载传应试败运续将进务请现并检说览码错处点数页区个与发这为还听让变转导报历标号杂库组态龙仅证预时长东门档储规则务贴图钥栏终执间题团队际类样费额读写过边临级统维护异测评]/u;
+// Mainland product vocabulary that a character conversion leaves behind, with
+// the Taiwanese word in locales/zh-TW/GLOSSARY.md. A short list of words with
+// no ordinary Taiwanese use in this interface, not a judgment of the prose.
+const mainlandTerms =
+  /智能|智慧體|默認|服務器|軟件|硬件|文件夾|信息|賬號|賬戶|登錄|退出登|屏幕|鼠標|網絡|數據(?!機)|源代碼|代碼庫|鏈接|支持|質量|視頻|設置|保存|刷新|加載|歸檔|菜單|標籤頁|側欄|用戶(?!端)|創建|新建|緩存|進程|線程|插件|配置|倉庫|克隆|拉取請求|優化|硬盤|內存|剪貼板|搜索|回收站|令牌|提供商|界面|當前|隊列|發件箱|郵箱|調用|日誌|端口|域名|粘貼|激活|實時|兼容|窗口|響應|運行|會話|訪問|發送|身份|套餐|滾動|站點|導航|主目錄|通訊錄|共享|後台|臺|[“”‘’]/u;
 const identifier = (parts: string[]) =>
   parts
     .filter((part) => /\p{L}/u.test(part))
@@ -151,6 +160,25 @@ it("uses Simplified Chinese in text, including function and settings-index messa
       const text = parts.join(" ");
       if (traditionalOnly.test(text))
         return [`${key}: Traditional Chinese: ${text}`];
+      if (!hasHan.test(text) && !identifier(parts) && !excepted(key))
+        return [`${key}: no Han text: ${text}`];
+      return [];
+    }),
+  ).toEqual([]);
+});
+
+it("uses Traditional Chinese and Taiwanese vocabulary in every zh-TW message", {
+  timeout: 30_000,
+}, () => {
+  const messages = localeTexts(resolve("src/text"), "zh-TW");
+  expect(messages.size).toBeGreaterThan(8000);
+  expect(
+    [...messages].flatMap(([key, parts]) => {
+      const text = parts.join(" ");
+      if (simplifiedOnly.test(text))
+        return [`${key}: Simplified Chinese: ${text}`];
+      const term = mainlandTerms.exec(text)?.[0];
+      if (term) return [`${key}: mainland term ${term}: ${text}`];
       if (!hasHan.test(text) && !identifier(parts) && !excepted(key))
         return [`${key}: no Han text: ${text}`];
       return [];
@@ -174,7 +202,7 @@ it.each(further.map((l) => [l.tag] as const))(
           /\p{L}{3}/u.test(s) &&
           english.get(path) === s &&
           !excepted(`${name.replace("../text/", "")}${path}`) &&
-          !(tag === "zh-CN" && identifier([s])),
+          !(tag.startsWith("zh-") && identifier([s])),
       );
       expect(copied, name).toEqual([]);
     }
