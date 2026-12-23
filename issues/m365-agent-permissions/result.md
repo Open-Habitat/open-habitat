@@ -26,7 +26,7 @@ Existing Microsoft connections, levels, sync and folder pins are untouched. Ther
 | Agent tools `list_connections`, `find_sites`, `list_libraries`, `list_library` | `internal/msgmcp/microsoft_linux.go` |
 | MCP entry that follows the experiment | `internal/daemon/integrations/microsoft_protected_linux.go` |
 
-Every call passes: policy, token (refreshed if spent), the gateway's current application for a still admitted person, then policy again at a gate. A policy change, disconnect or replacement sign-in closes that gate, cancels what is in flight and waits for it before it answers. One switch exists, `files_read`; it starts off.
+Every call passes: policy, token (refreshed if spent), the gateway's current application for a still admitted person, then policy again at a gate. A policy change, disconnect or replacement sign-in closes that gate, cancels what is in flight and waits, until earlier answers have been written to the agent, before it answers. A call from before a change does not revive when the switch comes back on. One switch exists, `files_read`; it starts off.
 
 ## What the installer must add
 
@@ -44,6 +44,8 @@ Every call passes: policy, token (refreshed if spent), the gateway's current app
 
 - `./scripts/test-microsoft-protected-uids.sh`: product binaries with the race detector and pinned MSAL, as four UIDs in a networkless container. Beyond the paragraph above it covers: a refresh token that only its newest value redeems, across restart; the companion killed after Microsoft rotated and before it heard so (fresh sign-in needed, no second try, the person's choice kept); a withdrawn person, a removed application and a stopped gateway, each refused without a dial; no credential in any process's arguments or environment while a refresh runs, in the logs or in the home; disconnect leaves an empty directory.
 - `internal/secrets`, `internal/gateway`, `internal/msgmcp`, `internal/daemon/integrations`, `internal/provision`, `internal/host` package tests, and `microsoft-protected.test.mjs` against the pinned MSAL.
+- The integrations profile was built and checked sealed (`build-profile-runtime.sh integrations`, `test-integrations-runtime.py`), and a package passed `verify-release.sh`.
+- Independent review at critical level: GPT-6 Astra found three ordering defects (a disconnect undone by a sign-in on its way, a call reviving after off and on, a change acknowledged before earlier answers were written). Claude Fable confirmed the fixes and found two narrower ones (a choice restored from behind a closed gate, a sign-in outliving its session) and one doubt about a real response, below. All are fixed, the five defects with a test each.
 - Removing the drain, the in-flight cancel, the rotation marker, the start-up check of it, the application comparison or the wait for a running refresh each makes a test fail.
 
 ## Limits
@@ -51,6 +53,8 @@ Every call passes: policy, token (refreshed if spent), the gateway's current app
 - Not run: a real tenant, a real Pi conversation or Taskfleet worker (the relay ran as the same UID in separate process trees, which is all the kernel can tell apart), and systemd's sandbox around the companion and its Node child.
 - This limits this connection. It does not stop an agent that has another credential, an owner session in another browser, or files already downloaded.
 - Microsoft cannot be asked to forget a request it already accepted, and disconnect does not revoke the refresh token at Microsoft; it destroys the only copy here.
+
+- No live token response has been seen. The adapter accepts Graph scopes with or without the resource prefix and an echoed `.default`; step 3 of the trial settles whether that is enough.
 
 ## Decisions for later review
 
