@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-24
 type: feature
 status: open
 priority: normal
@@ -9,8 +9,8 @@ source_ref: taskfleet:01ma1s0ce3yzgyy6vkzwnne5q2/decision:site-rules-experiments
 originating_run: 01ma1s0ce3yzgyy6vkzwnne5q2
 originating_run_kind: technical-decision
 preparation: ready
-blocked_by: ['@site-rules-sharing']
 lane: site-rules
+blocked_by: ['@site-rules-settings']
 ---
 
 # Limit experiment availability without changing personal opt-ins
