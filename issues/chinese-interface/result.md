@@ -325,11 +325,6 @@ sivuston API-avainten käytön tekstit.
 
 ### Avoimet havainnot
 
-- zh-CN:ssä on samoja merkitysvirheitä, jotka korjattiin vain zh-TW:hen, koska
-  zh-CN pidettiin ennallaan: `rewind.goBoth` ja `rewind.stopAndReturn` (返回
-  lukee kuin Takaisin), `composerBuiltins.reloadConfirm` (ei kerro, että
-  taustatyöt pysähtyvät), `settingsIndex` `rule-files` (提供文件 on verbi) ja
-  `status.bellLabel` (有效通知).
 - Englannin ja suomen `pendingConversation.worktreeDirty` puhuu
   tallentamattomista muutoksista; kiinat sanovat ”ei kommitoitu”, mikä on se,
   mitä uudesta työpuusta jää pois.
@@ -355,5 +350,51 @@ järjestyksessä:
    (`messagingSettings`), Windowsin asetukset; niitä ei verrattu oikeisiin
    näyttöihin.
 
+Tarkastaja saa kielestään yhden HTML-sivun, jota voi lukea puhelimella ilman
+verkkoa: `node web/scripts/native-review.mjs --out HAKEMISTO zh-CN zh-TW`
+(ohje `TRANSLATING.md`:ssä). Sivu noudattaa yllä olevaa järjestystä, ja
+tarkastaja kopioi korjauksensa viestiin yhdellä painikkeella.
+
 Kokeile samalla lihavointia ja rivitystä kiinankielisillä käyttöjärjestelmillä
 sekä Pinyin- ja Zhuyin-syöttöä ja sanelua oikealla laitteella.
+
+## Sanamuotojen korjaus ja tarkastussivu
+
+Vaiheen 3 aikana löytyneet zh-CN:n merkitysvirheet on korjattu, samoin niiden
+sisarukset:
+
+- **Palaa tähän** on kaikkialla 回到此处, myös virheilmoituksissa. Pelkkä 返回
+  on vain Takaisin. Painikkeet kertovat, että tiedostot palautetaan
+  (回到此处并恢复文件, 停止并恢复文件); sama täydennys tehtiin zh-TW:hen.
+- **Pi:n uudelleenlataus**: 停止后台任务并重新加载 kertoo, että taustatyöt
+  pysähtyvät.
+- **Nimi, joka luki kuin käsky tai lause**: 智能体提供的文件 (sääntö
+  tiedostotarjouksille), 随新版本更新的共享 / 跟隨新版本的分享 (kokeilun nimi
+  molemmissa kiinoissa), 新增的行 ja 删除的行 (diffin rivit), 新文件.
+- **有效** tarkoittaa vain pätevää: kellossa on nyt 当前3条 / 当前没有, ja
+  GitHub-tiimin jäsen on 已加入.
+
+Säännöt ovat molemmissa sanastoissa. `web/scripts/native-review.mjs` tekee
+tarkastussivun kummallekin kielelle: paikka, englanti, kiina ja tyhjä kenttä
+joka viestille, funktioviestit keksityillä arvoilla.
+
+### Tarkistukset
+
+- Sivut avattiin Chromiumissa puhelimen koossa, vaaleana ja tummana: ei
+  verkkopyyntöjä, ei vaakavieritystä, korjaus säilyi sivun uudelleenlatauksessa.
+  Leikepöytä ei ollut testissä käytettävissä, joten nähtiin varatapa, jossa
+  teksti tulee valittuna kenttään. Oikealla puhelimella ei kokeiltu.
+- `native-review.test.mjs` todistaa, että jokainen zh-CN:n viesti päätyy sivulle.
+- Uusia sanamuotoja ei katsottu käyttöliittymän kuvista; paikat luettiin
+  komponenteista. Äidinkielinen ei ole vielä lukenut niitä.
+
+### Decisions for later review
+
+- **Kaikki viestit samalla sivulla**, suljetuissa osissa (noin 5 Mt).
+  Vaihtoehto oli vain tärkeimmät ryhmät; nyt tarkastaja voi lopettaa mihin
+  tahansa, ja sivun haku voi löytää ruudulla nähdyn tekstin.
+- **Paikat käsin kirjoitettuna luettelona**, moduulin tarkkuudella. Rivin
+  tarkempi paikka tulee viestin avaimesta, joka on englantia ja joskus
+  kankeaa. Uusi moduuli ilman nimeä ei kaada mitään, vaan jää viimeiseksi.
+- **`‹reason›`** ja vastaavat merkit jäävät, kun arvo on toinen lause, jota
+  luettelo ei tunne. Vaihtoehto oli keksiä lauseita, jotka eivät ehkä esiinny.
