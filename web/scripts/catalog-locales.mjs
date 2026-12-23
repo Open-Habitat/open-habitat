@@ -178,6 +178,12 @@ export function localeCalls(file, source, textDir) {
           row.fi.source,
         ]),
       ),
+      texts: new Map(
+        rows.map((row) => [
+          row.key.slice(catalogId(row.key).length + 1),
+          row.fi.texts,
+        ]),
+      ),
     });
   });
   return calls;
@@ -191,9 +197,13 @@ export function checkLocales(textDir, tags, files) {
   // A translator can validate assigned modules before the language is offered
   // or other translators' modules are present. The build always checks all.
   const selected = files && new Set(files);
-  if (selected)
+  if (selected) {
+    const sourceFiles = new Set([...catalogs.keys()].map((id) => id.split("#")[0]));
+    for (const name of selected)
+      if (!sourceFiles.has(name)) problems.push(`${name}: no source catalog module`);
     for (const id of catalogs.keys())
       if (!selected.has(id.split("#")[0])) catalogs.delete(id);
+  }
   for (const tag of tags) {
     const dir = join(textDir, "locales", tag);
     if (!existsSync(dir)) {
@@ -302,6 +312,21 @@ export function localeMessages(textDir, tag) {
       if (call.tag === tag)
         for (const [key, source] of call.sources)
           out.set(`${call.id}.${key}`, source);
+  }
+  return out;
+}
+
+/** Text fragments (also inside functions and JSX) by full message key. */
+export function localeTexts(textDir, tag) {
+  const dir = join(textDir, "locales", tag);
+  const out = new Map();
+  for (const name of moduleFiles(dir)) {
+    if (name === "index.ts") continue;
+    const file = join(dir, name);
+    for (const call of localeCalls(file, readFileSync(file, "utf8"), textDir))
+      if (call.tag === tag)
+        for (const [key, texts] of call.texts)
+          out.set(`${call.id}.${key}`, texts);
   }
   return out;
 }

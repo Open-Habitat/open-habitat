@@ -182,6 +182,8 @@ export async function readCatalogs(
   // for that module, not a second interpreter for application expressions.
   const server = await createServer({
     configFile: false,
+    logLevel: "error",
+    optimizeDeps: { noDiscovery: true, include: [] },
     root: fileURLToPath(new URL("../../", dir)),
     server: { middlewareMode: true, watch: null, ws: false },
     appType: "custom",

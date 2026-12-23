@@ -117,13 +117,13 @@ export function sourceFiles(srcDir: string) {
   return out.sort();
 }
 
-/** Every Finnish text in the source, by file relative to srcDir. */
-export function scan(srcDir: string, words: ReadonlySet<string>) {
+/** Text-literal findings in the interface sources outside the catalogs. */
+export function scanText(srcDir: string, matches: (text: string) => boolean) {
   const findings: Finding[] = [];
   for (const path of sourceFiles(srcDir)) {
     const source = readFileSync(path, "utf8");
     for (const { start, text } of textNodes(parse(path, source)))
-      if (isFinnish(text, words))
+      if (matches(text))
         findings.push({
           file: relative(srcDir, path),
           line: lineOf(source, start),
@@ -131,4 +131,9 @@ export function scan(srcDir: string, words: ReadonlySet<string>) {
         });
   }
   return findings;
+}
+
+/** Every Finnish text in the source, by file relative to srcDir. */
+export function scan(srcDir: string, words: ReadonlySet<string>) {
+  return scanText(srcDir, (text) => isFinnish(text, words));
 }
