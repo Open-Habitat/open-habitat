@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,6 +21,12 @@ import (
 // admitted only after its count is on disk, so a crash or restart can lose an
 // answer but never a charge. What leaves is the projection the gateway reads,
 // which holds totals per day, person and service and nothing about a request.
+//
+// Beside them is whether the service still takes a key: how many calls it
+// answered 401 or 403 per day and service, and the run of such answers that
+// nothing but another one has followed. That is read from iron's own record
+// after the call, so it is kept loosely: in memory first and on disk at the
+// next tick, never in the way of a call or of iron's log.
 
 // UsageRetentionDays is how many complete days are kept besides today.
 const UsageRetentionDays = 30
@@ -44,14 +52,29 @@ type admitReply struct {
 	err      error
 }
 
+// keyRun is an unbroken run of calls a service answered 401 or 403.
+type keyRun struct {
+	since, last time.Time
+	failed      int64
+}
+
 type usageLedger struct {
 	dir  Dir
 	db   *sql.DB
 	now  func() time.Time
 	reqs chan admitRequest
-	stop chan struct{}
-	done chan struct{}
-	once sync.Once
+	// flush asks run to save and publish now instead of at the next tick.
+	flush chan chan struct{}
+	stop  chan struct{}
+	done  chan struct{}
+	once  sync.Once
+
+	// What the services said of their keys, written by whoever reads iron's
+	// log and saved by run.
+	healthMu  sync.Mutex
+	runs      map[string]keyRun   // service to its current run
+	runsDirty map[string]bool     // services whose run is not on disk
+	denied    map[[2]string]int64 // day and service to refusals not on disk
 
 	// Owned by run.
 	day       string
@@ -77,8 +100,25 @@ func openUsageLedger(dir Dir, now func() time.Time) (*usageLedger, error) {
 		db.Close()
 		return nil, err
 	}
-	l := &usageLedger{dir: dir, db: db, now: now, reqs: make(chan admitRequest), stop: make(chan struct{}), done: make(chan struct{})}
+	for _, table := range []string{
+		`CREATE TABLE IF NOT EXISTS key_denied(
+		day TEXT NOT NULL, service TEXT NOT NULL, denied INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY(day, service)) WITHOUT ROWID`,
+		`CREATE TABLE IF NOT EXISTS key_runs(
+		service TEXT PRIMARY KEY, since TEXT NOT NULL, last TEXT NOT NULL, failed INTEGER NOT NULL) WITHOUT ROWID`,
+	} {
+		if _, err = db.Exec(table); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
+	l := &usageLedger{dir: dir, db: db, now: now, reqs: make(chan admitRequest), flush: make(chan chan struct{}), stop: make(chan struct{}), done: make(chan struct{}),
+		runs: map[string]keyRun{}, runsDirty: map[string]bool{}, denied: map[[2]string]int64{}}
 	if err = l.turn(now()); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err = l.readRuns(); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -112,6 +152,19 @@ func (l *usageLedger) turn(now time.Time) error {
 	if _, err := l.db.Exec(`DELETE FROM usage WHERE day < ?`, oldest); err != nil {
 		return err
 	}
+	if _, err := l.db.Exec(`DELETE FROM key_denied WHERE day < ?`, oldest); err != nil {
+		return err
+	}
+	// A run nothing has added to for that long is of a service that is gone
+	// or unused; it says nothing of the key now.
+	l.healthMu.Lock()
+	for service, run := range l.runs {
+		if run.last.Format(usageDay) < oldest {
+			delete(l.runs, service)
+			l.runsDirty[service] = true
+		}
+	}
+	l.healthMu.Unlock()
 	rows, err := l.db.Query(`SELECT person, service, admitted, refused FROM usage WHERE day = ?`, day)
 	if err != nil {
 		return err
@@ -140,11 +193,17 @@ func (l *usageLedger) run() {
 	for {
 		select {
 		case <-l.stop:
+			l.saveHealth()
 			if l.dirty {
 				_ = l.publish()
 			}
 			return
+		case flushed := <-l.flush:
+			l.saveHealth()
+			_ = l.publish()
+			close(flushed)
 		case <-tick.C:
+			l.saveHealth()
 			// The day turns for the projection's readers even with no calls.
 			if l.day != "" && l.now().Format(usageDay) != l.day && l.turn(l.now()) == nil {
 				l.dirty = true
@@ -230,13 +289,148 @@ func (l *usageLedger) commit(batch []admitRequest) {
 	}
 }
 
+func (l *usageLedger) readRuns() error {
+	rows, err := l.db.Query(`SELECT service, since, last, failed FROM key_runs`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	l.healthMu.Lock()
+	defer l.healthMu.Unlock()
+	for rows.Next() {
+		var service, since, last string
+		var run keyRun
+		if err = rows.Scan(&service, &since, &last, &run.failed); err != nil {
+			return err
+		}
+		run.since, _ = time.Parse(time.RFC3339Nano, since)
+		run.last, _ = time.Parse(time.RFC3339Nano, last)
+		if !run.since.IsZero() && !run.last.IsZero() && run.failed > 0 {
+			l.runs[service] = run
+		}
+	}
+	return rows.Err()
+}
+
+// answered records how a service answered one call made with its key:
+// denied when the answer was 401 or 403, which adds to the service's run, and
+// otherwise an answer that ends it. It only notes the fact in memory, so the
+// reader of iron's log never waits for the disk.
+func (l *usageLedger) answered(service string, denied bool) {
+	now := l.now()
+	l.healthMu.Lock()
+	defer l.healthMu.Unlock()
+	run, running := l.runs[service]
+	switch {
+	case denied:
+		if !running {
+			run.since = now
+		}
+		run.last, run.failed = now, run.failed+1
+		l.runs[service] = run
+		l.denied[[2]string{now.Format(usageDay), service}]++
+	case running:
+		delete(l.runs, service)
+	default:
+		return
+	}
+	l.runsDirty[service] = true
+}
+
+// saveHealth writes what answered noted since the last tick. A failure keeps
+// it for the next one.
+func (l *usageLedger) saveHealth() {
+	l.healthMu.Lock()
+	if len(l.runsDirty) == 0 && len(l.denied) == 0 {
+		l.healthMu.Unlock()
+		return
+	}
+	denied, dirty := l.denied, l.runsDirty
+	runs := map[string]keyRun{}
+	for service := range dirty {
+		if run, ok := l.runs[service]; ok {
+			runs[service] = run
+		}
+	}
+	l.denied, l.runsDirty = map[[2]string]int64{}, map[string]bool{}
+	l.healthMu.Unlock()
+	err := func() error {
+		tx, err := l.db.Begin()
+		if err != nil {
+			return err
+		}
+		for k, n := range denied {
+			if _, err = tx.Exec(`INSERT INTO key_denied(day, service, denied) VALUES(?,?,?)
+				ON CONFLICT(day, service) DO UPDATE SET denied = denied + excluded.denied`, k[0], k[1], n); err != nil {
+				_ = tx.Rollback()
+				return err
+			}
+		}
+		for service := range dirty {
+			if run, ok := runs[service]; ok {
+				_, err = tx.Exec(`INSERT INTO key_runs(service, since, last, failed) VALUES(?,?,?,?)
+					ON CONFLICT(service) DO UPDATE SET since = excluded.since, last = excluded.last, failed = excluded.failed`,
+					service, run.since.Format(time.RFC3339Nano), run.last.Format(time.RFC3339Nano), run.failed)
+			} else {
+				_, err = tx.Exec(`DELETE FROM key_runs WHERE service = ?`, service)
+			}
+			if err != nil {
+				_ = tx.Rollback()
+				return err
+			}
+		}
+		return tx.Commit()
+	}()
+	if err != nil {
+		l.healthMu.Lock()
+		for k, n := range denied {
+			l.denied[k] += n
+		}
+		for service := range dirty {
+			l.runsDirty[service] = true
+		}
+		l.healthMu.Unlock()
+		return
+	}
+	l.dirty = true
+}
+
+// saveHealthNow returns when what was noted so far is in the projection.
+func (l *usageLedger) saveHealthNow() {
+	flushed := make(chan struct{})
+	select {
+	case l.flush <- flushed:
+		<-flushed
+	case <-l.stop:
+	}
+}
+
 // SiteAPIUsage is the projection: one row per day, person and service that
-// had any call.
+// had any call, and what the services said of their keys.
 type SiteAPIUsage struct {
 	Today string `json:"today"`
 	// Renews is when today's counts start again: the next local midnight.
 	Renews time.Time       `json:"renews"`
 	Rows   []SiteAPIUseRow `json:"rows"`
+	// Denied is how many calls a service answered 401 or 403, per day.
+	Denied []SiteAPIDeniedRow `json:"denied"`
+	// Denying lists the services whose latest answers were all 401 or 403.
+	Denying []SiteAPIDenying `json:"denying"`
+}
+
+type SiteAPIDeniedRow struct {
+	Day     string `json:"day"`
+	Service string `json:"service"`
+	Denied  int64  `json:"denied"`
+}
+
+// SiteAPIDenying is a service's unbroken run of 401 and 403 answers: when it
+// began, its latest answer and how many there were.
+type SiteAPIDenying struct {
+	Service string    `json:"service"`
+	Since   time.Time `json:"since"`
+	Last    time.Time `json:"last"`
+	Failed  int64     `json:"failed"`
 }
 
 type SiteAPIUseRow struct {
@@ -256,9 +450,9 @@ func nextMidnight(now time.Time) time.Time {
 
 func (l *usageLedger) publish() error {
 	now := l.now()
-	out := SiteAPIUsage{Today: now.Format(usageDay), Renews: nextMidnight(now), Rows: []SiteAPIUseRow{}}
-	rows, err := l.db.Query(`SELECT day, person, service, admitted, refused FROM usage WHERE day >= ? ORDER BY day, person, service`,
-		now.AddDate(0, 0, -UsageRetentionDays).Format(usageDay))
+	oldest := now.AddDate(0, 0, -UsageRetentionDays).Format(usageDay)
+	out := SiteAPIUsage{Today: now.Format(usageDay), Renews: nextMidnight(now), Rows: []SiteAPIUseRow{}, Denied: []SiteAPIDeniedRow{}, Denying: []SiteAPIDenying{}}
+	rows, err := l.db.Query(`SELECT day, person, service, admitted, refused FROM usage WHERE day >= ? ORDER BY day, person, service`, oldest)
 	if err != nil {
 		return err
 	}
@@ -273,6 +467,27 @@ func (l *usageLedger) publish() error {
 	if err = rows.Err(); err != nil {
 		return err
 	}
+	denied, err := l.db.Query(`SELECT day, service, denied FROM key_denied WHERE day >= ? ORDER BY day, service`, oldest)
+	if err != nil {
+		return err
+	}
+	defer denied.Close()
+	for denied.Next() {
+		var r SiteAPIDeniedRow
+		if err = denied.Scan(&r.Day, &r.Service, &r.Denied); err != nil {
+			return err
+		}
+		out.Denied = append(out.Denied, r)
+	}
+	if err = denied.Err(); err != nil {
+		return err
+	}
+	l.healthMu.Lock()
+	for service, run := range l.runs {
+		out.Denying = append(out.Denying, SiteAPIDenying{service, run.since, run.last, run.failed})
+	}
+	l.healthMu.Unlock()
+	slices.SortFunc(out.Denying, func(a, b SiteAPIDenying) int { return strings.Compare(a.Service, b.Service) })
 	b, err := json.Marshal(out)
 	if err != nil {
 		return err

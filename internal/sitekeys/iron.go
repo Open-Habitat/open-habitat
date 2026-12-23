@@ -215,3 +215,10 @@ func (a *Manager) SiteAPIUsage(now time.Time) (ironproxy.SiteAPIUsage, error) {
 	}
 	return a.iron.SiteAPIUsage(now)
 }
+
+func (a *Manager) SiteAPIsOf(subject string) ([]ironproxy.SiteAPIOwn, int, error) {
+	if a.iron == nil {
+		return []ironproxy.SiteAPIOwn{}, 0, nil
+	}
+	return a.iron.SiteAPIsOf(subject)
+}

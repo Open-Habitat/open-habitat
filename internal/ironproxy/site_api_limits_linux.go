@@ -203,23 +203,74 @@ func (s *Store) SetSiteAPILimit(ctx context.Context, service, person string, lim
 // It is read as data from a file another account writes: bounded, shape
 // checked, and without the days retention has passed.
 func (s *Store) SiteAPIUsage(now time.Time) (SiteAPIUsage, error) {
-	out := SiteAPIUsage{Today: now.Format(usageDay), Renews: nextMidnight(now), Rows: []SiteAPIUseRow{}}
+	out := SiteAPIUsage{Today: now.Format(usageDay), Renews: nextMidnight(now), Rows: []SiteAPIUseRow{}, Denied: []SiteAPIDeniedRow{}, Denying: []SiteAPIDenying{}}
 	b, err := s.dir.readFile(s.dir.UsagePath())
 	if errors.Is(err, os.ErrNotExist) {
 		return out, nil
 	}
 	var file SiteAPIUsage
+	empty := out
 	if err != nil || json.Unmarshal(b, &file) != nil {
 		return out, ErrSiteAPIUnavailable
 	}
 	oldest := now.AddDate(0, 0, -UsageRetentionDays).Format(usageDay)
 	for _, r := range file.Rows {
 		if _, err := time.Parse(usageDay, r.Day); err != nil || !validSubject(r.Person) || !siteAPIID.MatchString(r.Service) || r.Admitted < 0 || r.Refused < 0 {
-			return out, ErrSiteAPIUnavailable
+			return empty, ErrSiteAPIUnavailable
 		}
 		if r.Day >= oldest && r.Day <= out.Today {
 			out.Rows = append(out.Rows, r)
 		}
 	}
+	for _, r := range file.Denied {
+		if _, err := time.Parse(usageDay, r.Day); err != nil || !siteAPIID.MatchString(r.Service) || r.Denied < 0 {
+			return empty, ErrSiteAPIUnavailable
+		}
+		if r.Day >= oldest && r.Day <= out.Today {
+			out.Denied = append(out.Denied, r)
+		}
+	}
+	for _, r := range file.Denying {
+		if !siteAPIID.MatchString(r.Service) || r.Failed <= 0 || r.Since.IsZero() || r.Last.Before(r.Since) {
+			return empty, ErrSiteAPIUnavailable
+		}
+		out.Denying = append(out.Denying, r)
+	}
 	return out, nil
+}
+
+// SiteAPIOwn is a service as one person has it: the safe description their
+// agents are told and the daily limit that applies to them.
+type SiteAPIOwn struct {
+	SiteAPI
+	Limit   int64
+	Limited bool
+}
+
+// SiteAPIsOf lists the services who may use, with their limit, and how many
+// they may not. It reads only: nobody gets a token by looking.
+func (s *Store) SiteAPIsOf(who string) (list []SiteAPIOwn, hidden int, err error) {
+	if !validSubject(who) {
+		return nil, 0, ErrSiteAPIUnavailable
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.dir.readSiteAPIs()
+	if err != nil {
+		return nil, 0, err
+	}
+	limits, err := s.dir.readSiteAPILimits()
+	if err != nil {
+		return nil, 0, ErrSiteAPIUnavailable
+	}
+	list = []SiteAPIOwn{}
+	for _, v := range r.list {
+		limit, limited, _ := limits.For(who, v.ID)
+		if limited && limit == 0 {
+			hidden++
+			continue
+		}
+		list = append(list, SiteAPIOwn{v, limit, limited})
+	}
+	return list, hidden, nil
 }

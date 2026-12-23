@@ -295,6 +295,7 @@ func (s *Decider) observeLog(in io.Reader, out io.Writer) {
 }
 
 func (s *Decider) observe(line []byte) {
+	s.observeAnswer(line)
 	if !bytes.Contains(line, []byte(`"response_transforms"`)) || !bytes.Contains(line, []byte(`"error"`)) {
 		return
 	}
@@ -316,6 +317,79 @@ func (s *Decider) observe(line []byte) {
 			s.held[strings.TrimSuffix(strings.ToLower(record.Audit.Host), ":443")] = s.now().Add(relayHold)
 			s.mu.Unlock()
 			return
+		}
+	}
+}
+
+// observeAnswer reads from iron's record of a call whether the service took
+// the site key iron put in: the status of an answer the upstream gave to a
+// request in which iron swapped a site key. 401 and 403 count against the
+// key, any other answer below 500 for it; an answer iron made itself or could
+// not pass on says nothing. Iron's record names the host and the header of
+// the swap, not the service, so services that share both are counted
+// together: this is a signal for the gateway to test the key, never by
+// itself the finding that a key stopped working. Nothing of the request is
+// kept: not its path, its person or its time beyond the run's first and last.
+func (s *Decider) observeAnswer(line []byte) {
+	if s.ledger == nil || !bytes.Contains(line, []byte(`"swapped"`)) {
+		return
+	}
+	var record struct {
+		Audit struct {
+			Host   string `json:"host"`
+			Action string `json:"action"`
+			Status int    `json:"status_code"`
+		} `json:"audit"`
+		Request []struct {
+			Name        string `json:"name"`
+			Annotations struct {
+				Swapped []struct {
+					Secret    string   `json:"secret"`
+					Locations []string `json:"locations"`
+				} `json:"swapped"`
+			} `json:"annotations"`
+		} `json:"request_transforms"`
+		Response []struct {
+			Action string `json:"action"`
+		} `json:"response_transforms"`
+	}
+	if json.Unmarshal(line, &record) != nil || record.Audit.Action != "allow" || len(record.Response) == 0 ||
+		record.Audit.Status < 200 || record.Audit.Status >= 500 {
+		return
+	}
+	for _, t := range record.Response {
+		if t.Action != "allow" {
+			return
+		}
+	}
+	var headers []string
+	for _, t := range record.Request {
+		if t.Name != "secrets" {
+			continue
+		}
+		for _, swap := range t.Annotations.Swapped {
+			if swap.Secret != s.dir.siteAPIs() {
+				continue
+			}
+			for _, location := range swap.Locations {
+				if name, ok := strings.CutPrefix(location, "header:"); ok {
+					headers = append(headers, name)
+				}
+			}
+		}
+	}
+	if len(headers) == 0 {
+		return
+	}
+	index, _, err := s.snapshot()
+	if err != nil {
+		return
+	}
+	host := strings.TrimSuffix(strings.ToLower(record.Audit.Host), ":443")
+	denied := record.Audit.Status == 401 || record.Audit.Status == 403
+	for id, svc := range index.services {
+		if slices.Contains(svc.Hosts, host) && slices.ContainsFunc(headers, func(name string) bool { return strings.EqualFold(name, svc.Header) }) {
+			s.ledger.answered(id, denied)
 		}
 	}
 }
