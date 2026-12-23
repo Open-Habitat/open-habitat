@@ -56,3 +56,9 @@ Questions for Jari:
 Agent side, sketched in NOTES.md: `details` (Markdown), `effect` per option, `recommended`, and guide text. The implementation has to bound or lazily load `details`, because twelve long ones would travel in every snapshot.
 
 `check-round.mjs` passed (164 captures, light/dark, 1440/390). Typed free answers, Escape and double-click were checked separately in all three directions as they apply.
+
+## Decisions
+
+### 2026-12-23T19:18:37Z · @conductor
+
+Jari 23.12.2026 on round 1: direction 1 Paneeli (all questions in the side panel, buttons and own answer). Looks good, but the Lisätietoa part needs riffing before implementation.
