@@ -171,30 +171,34 @@ func (a *Auth) viewLinkRule() (days int, clamp bool) {
 	}
 	facts, err := p.ReadSiteRulesSnapshot()
 	if err != nil {
-		return 0, false
+		return 0, true
 	}
 	if facts.Revision == 0 {
 		return a.cfg.ViewLinkMaxDays, false
 	}
 	days, source, err := siterules.Value[int](facts, siterules.PublicLinks)
 	if err != nil {
-		return 0, false
+		return 0, true
 	}
 	return days, source == siterules.FromBrowser
 }
 
 func (v viewAddress) withinLinkRule(now time.Time, days int, clamp bool) bool {
-	if days <= 0 || !v.public(now) {
-		return false
-	}
-	if !clamp {
-		return true
+	return days > 0 && v.public(now) && now.Before(v.linkDeadline(days, clamp))
+}
+
+func (v viewAddress) linkDeadline(days int, clamp bool) time.Time {
+	if !clamp || days <= 0 || v.PublicUntil.IsZero() {
+		return v.PublicUntil
 	}
 	start := v.PublishedAt
 	if start.IsZero() {
 		start = v.Created
 	} // conservative bound for an old publication
-	return now.Before(start.Add(time.Duration(days) * 24 * time.Hour))
+	if bound := start.Add(time.Duration(days) * 24 * time.Hour); bound.Before(v.PublicUntil) {
+		return bound
+	}
+	return v.PublicUntil
 }
 
 func (a *Auth) viewLinkFile() string {
@@ -690,10 +694,16 @@ type viewAddressReply struct {
 }
 
 func (a *Auth) viewAddressReply(v viewAddress) viewAddressReply {
+	days, clamp := a.viewLinkRule()
+	return a.viewAddressReplyUnder(v, days, clamp)
+}
+
+func (a *Auth) viewAddressReplyUnder(v viewAddress, days int, clamp bool) viewAddressReply {
 	reply := viewAddressReply{AddressID: v.ID, ViewID: v.ViewID, OfferID: v.OfferID, Title: v.Title, URL: a.viewEntryURL(v), ContentURL: a.viewContentURL(v), ShareURL: a.viewShareURL(v), State: "private", CreatedAt: v.Created.UTC().Format(time.RFC3339)}
 	if !v.PublicUntil.IsZero() {
-		reply.State, reply.PublicUntil = "expired", v.PublicUntil.UTC().Format(time.RFC3339)
-		if v.public(a.now()) {
+		reply.State, reply.PublicUntil = "expired", v.linkDeadline(days, clamp).UTC().Format(time.RFC3339)
+		now := a.now()
+		if (!clamp && v.public(now)) || (clamp && v.withinLinkRule(now, days, true)) {
 			reply.State = "public"
 		}
 	}
@@ -752,11 +762,12 @@ func (a *Auth) viewLinksHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			return mine[i].ID < mine[j].ID
 		})
+		days, clamp := a.viewLinkRule()
 		list := []viewAddressReply{}
 		for _, v := range mine {
-			list = append(list, a.viewAddressReply(v))
+			list = append(list, a.viewAddressReplyUnder(v, days, clamp))
 		}
-		writeJSON(w, map[string]any{"schema_version": 1, "max_days": a.viewMaxDays(), "addresses": list})
+		writeJSON(w, map[string]any{"schema_version": 1, "max_days": days, "addresses": list})
 		return
 	}
 	if r.Method != http.MethodPost {

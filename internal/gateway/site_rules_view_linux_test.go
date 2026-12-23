@@ -34,6 +34,9 @@ func TestSiteRulePublicLinksPauseAndClampExistingPublications(t *testing.T) {
 	assert(10, true) // installed configuration remains the pre-snapshot fallback
 	b.facts = siterules.Snapshot{Revision: 2, Entries: []siterules.Fact{{Entry: siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.PublicLinks}, Value: json.RawMessage(`2`)}, Source: siterules.FromBrowser}}}
 	assert(2, false)
+	if got := a.viewAddressReply(row); got.State != "expired" || got.PublicUntil != start.Add(48*time.Hour).Format(time.RFC3339) {
+		t.Fatalf("owner did not see the effective deadline: %+v", got)
+	}
 	b.facts.Entries[0].Value = json.RawMessage(`4`)
 	assert(4, true) // publication time, not address creation
 	row.PublishedAt = time.Time{}

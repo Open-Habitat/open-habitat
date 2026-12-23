@@ -62,6 +62,9 @@ func TestSiteRuleEditApplyResetAndFailedPublication(t *testing.T) {
 		t.Fatal("failed publication reported success")
 	}
 	readRuleSnapshot(t, s, 1)
+	if marker, err := os.ReadFile(filepath.Join(filepath.Dir(s.publicPath), siterules.RequiredName)); err != nil || string(marker) != rulesRequiredBody {
+		t.Fatalf("rules-awareness marker: %q, %v", marker, err)
+	}
 	if err := os.Remove(obstruction); err != nil {
 		t.Fatal(err)
 	}
@@ -73,10 +76,6 @@ func TestSiteRuleEditApplyResetAndFailedPublication(t *testing.T) {
 		t.Fatalf("%+v %v", out, err)
 	}
 	public := string(readRuleSnapshot(t, s, 2))
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(public), &fields); err != nil {
-		t.Fatal(err)
-	}
 	snap, err := siterules.ParseSnapshot([]byte(public))
 	if err != nil {
 		t.Fatal(err)

@@ -123,7 +123,7 @@ func SiteRulesApplied(d siterules.Declarations) bool {
 	defer unix.Close(private)
 	defer unix.Close(public)
 	state, err := s.observe(private, public)
-	if err != nil || state.current == nil || state.pending != nil || state.repair || state.preFileOffer {
+	if err != nil || state.current == nil || state.pending != nil || state.repair || state.preFileOffer || !s.rulesRequired(public) {
 		return false
 	}
 	p, err := state.project(d)
@@ -294,7 +294,7 @@ func (s rulesStore) publish(ctx context.Context, d siterules.Declarations) error
 	var choice *siteTextChoice
 	if o.committed != nil {
 		if !o.preFileOffer && siterules.EqualFacts(p.Entries, o.committed.snapshot.Entries) {
-			return nil
+			return s.requireRules(public)
 		}
 		browser, choice = o.committed.browserBytes, o.committed.siteText
 	}
@@ -422,6 +422,24 @@ func finalizeRules(private int) error {
 	return unix.Fsync(private)
 }
 
+const rulesRequiredBody = "required\n"
+
+func (s rulesStore) rulesRequired(public int) bool {
+	b, mode, err := readRootFileMode(public, siterules.RequiredName, s.owner, 16)
+	return err == nil && mode == 0644 && string(b) == rulesRequiredBody
+}
+
+// A durable deny-only marker distinguishes this installation from an upgrade
+// that has never applied rules. Publish it first: an interrupted first apply
+// may refuse a missing snapshot, but must never restore legacy permissions
+// after successfully publishing one.
+func (s rulesStore) requireRules(public int) error {
+	if s.rulesRequired(public) {
+		return nil
+	}
+	return publishRootFile(public, "."+siterules.RequiredName+".next", siterules.RequiredName, []byte(rulesRequiredBody))
+}
+
 func (s rulesStore) commit(private, public int, d siterules.Declarations, browser []byte, revision uint64, choice *siteTextChoice) error {
 	var b siterules.Browser
 	if err := json.Unmarshal(browser, &b); err != nil {
@@ -434,6 +452,9 @@ func (s rulesStore) commit(private, public int, d siterules.Declarations, browse
 	snapshot := siterules.Snapshot{Version: siterules.Version, Revision: revision, Entries: entries}
 	if choice != nil {
 		snapshot.SiteText = choice.Text
+	}
+	if err := s.requireRules(public); err != nil {
+		return err
 	}
 	if err := stageRules(private, d, browser, revision, choice); err != nil {
 		return err

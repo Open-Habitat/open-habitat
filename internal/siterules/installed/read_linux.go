@@ -6,6 +6,7 @@ package installed
 
 import (
 	"errors"
+	"path/filepath"
 
 	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/siterules"
@@ -18,7 +19,19 @@ import (
 func Read() (siterules.Snapshot, error) { return read(siterules.Path) }
 
 func read(path string) (siterules.Snapshot, error) {
-	data, err := core.ReadOperatorFile(path, siterules.MaxBytes)
+	return readWith(path, core.ReadOperatorFile)
+}
+
+func readWith(path string, open func(string, int64) ([]byte, error)) (siterules.Snapshot, error) {
+	data, err := open(path, siterules.MaxBytes)
+	if errors.Is(err, core.ErrOperatorFileMissing) {
+		// Only absence of both files permits an older installation's
+		// fallback. An unreadable marker does not establish absence.
+		_, requiredErr := open(filepath.Join(filepath.Dir(path), siterules.RequiredName), 16)
+		if !errors.Is(requiredErr, core.ErrOperatorFileMissing) {
+			return siterules.Snapshot{}, siterules.ErrUnavailable
+		}
+	}
 	if err != nil {
 		return siterules.Snapshot{}, errors.Join(siterules.ErrUnavailable, err)
 	}

@@ -1113,10 +1113,12 @@ the default.
 
 `host apply` publishes `/opt/open-habitat/site-rules.json` even with no rules
 declared; upgrading the binary alone does not initialize it. No unit, socket
-or installer-owned policy file is needed. The public file contains no actors;
-keep `/var/lib/open-habitat/broker/site-rules.json` private in broker backups.
-Do not edit either file. A retry resolves an interrupted publication from the
-published revision. With no pending publication, apply can recreate a missing
+or manually managed policy file is needed. The publisher leaves a fixed
+`/opt/open-habitat/site-rules-required` marker so a missing snapshot can't
+restore older defaults on a rules-aware installation. The public files contain
+no actors; keep `/var/lib/open-habitat/broker/site-rules.json` private in broker
+backups. Do not edit these files. A retry resolves an interrupted publication
+from the published revision. With no pending publication, apply can recreate a missing
 or truncated public file from the private record. If the public revision
 cannot identify which pending record took effect, leave both private records
 intact and restore the known-good public snapshot before retrying. When

@@ -15,6 +15,33 @@ import (
 	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
+func TestMissingSnapshotFallsBackOnlyBeforeRulesAreRequired(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		markerErr error
+		legacy    bool
+	}{
+		{"older installation", core.ErrOperatorFileMissing, true},
+		{"initialized installation", nil, false},
+		{"marker cannot be trusted", syscall.EACCES, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := readWith(siterules.Path, func(path string, _ int64) ([]byte, error) {
+				if path == siterules.Path {
+					return nil, core.ErrOperatorFileMissing
+				}
+				if path != filepath.Join(filepath.Dir(siterules.Path), siterules.RequiredName) {
+					t.Fatal(path)
+				}
+				return nil, tc.markerErr
+			})
+			if !errors.Is(err, siterules.ErrUnavailable) || errors.Is(err, core.ErrOperatorFileMissing) != tc.legacy {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestRuntimeSnapshotBeforeFileOfferRule(t *testing.T) {
 	const predecessor = `{"version":1,"revision":7,"entries":[
 		{"for":"everyone","id":"editor.extensions","value":"gallery","source":"default"},

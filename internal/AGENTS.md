@@ -223,8 +223,9 @@ The packages divide the work as follows.
   both publish under the host operation lock, and shadowed browser bytes
   survive apply. Runtime consumers read only the root-owned public snapshot,
   never gateway state or private attribution. Unavailable facts refuse use,
-  not repair or removal, and an operator or browser rule must not be offered
-  until its corresponding enforcement is in place.
+  not repair or removal. Legacy defaults apply only before the root publisher
+  marks the installation as rules-aware; losing a snapshot must not widen a
+  rule on restart. Do not offer a rule until its enforcement is in place.
 - `storagebaseline/` and `bootguard/`: read-only home-volume predicates and the
   fixed installed-policy startup check. They must never gain maintenance,
   account, binding or service-start authority; a boot is verification, not repair.

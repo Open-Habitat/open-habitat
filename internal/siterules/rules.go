@@ -21,7 +21,10 @@ const (
 	Version  = 1
 	Everyone = "everyone"
 	Path     = "/opt/open-habitat/site-rules.json"
-	MaxBytes = 32 << 10
+	// RequiredName records that legacy fallback must not resume if the
+	// snapshot later disappears. It contains no configuration or revision.
+	RequiredName = "site-rules-required"
+	MaxBytes     = 32 << 10
 	// Keep the typed edit within the broker's existing frame, even after JSON escaping.
 	MaxTextBytes = 600
 )
