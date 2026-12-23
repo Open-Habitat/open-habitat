@@ -109,7 +109,7 @@ function Tab(props: Partial<Parameters<typeof ServerIntegrations>[0]>) {
         providers={googleSet}
         apps={google}
         steps={["google", "microsoft", "apple"]}
-        names={{ "51234000": "kaisa-admin" }}
+        names={{ "51234000": "@kaisa-admin" }}
         onboardingHref="#kayttoonotto"
         onSave={save}
         onRemove={() => {}}

@@ -1,3 +1,4 @@
+import common from "../../../contracts/v1/common.schema.json";
 import accessSchema from "../../../contracts/v1/server-access.schema.json";
 import { liveText } from "../i18n";
 import { serverAccessText } from "../text/serverAccess";
@@ -12,6 +13,7 @@ const txt = liveText(serverAccessText);
 // change as in force once the reply that confirms it has arrived.
 
 const ajv = new LazyAjv({ strict: false, addFormats: true });
+ajv.addSchema(common);
 ajv.addSchema(accessSchema);
 const def = <T = unknown>(name: string) =>
   ajv.compile<T>({
@@ -93,6 +95,12 @@ export type AccessEntry = {
    * held; providers are what the person's daemon answered. */
   removal?: AccessRemoval;
 };
+/** The person as the site can name them: their GitHub login, or the name or
+ * account of someone who signs in another way. */
+export const personName = (
+  e: Pick<AccessEntry, "login_hint" | "display_name" | "username">,
+): string | undefined =>
+  e.login_hint ? `@${e.login_hint}` : e.display_name || e.username;
 export type AccessRemoval = {
   stage: "scheduled" | "removing";
   due: string;

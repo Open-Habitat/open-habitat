@@ -84,7 +84,7 @@ function setup(
         provider("dropbox", true),
       ]}
       apps={apps}
-      names={{ "42": "kaisa-admin" }}
+      names={{ "42": "@kaisa-admin" }}
       onboardingHref="/settings/onboarding"
       {...calls}
       {...props}

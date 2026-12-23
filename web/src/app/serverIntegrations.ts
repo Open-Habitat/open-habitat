@@ -1,3 +1,4 @@
+import common from "../../../contracts/v1/common.schema.json";
 import schema from "../../../contracts/v1/server-integrations.schema.json";
 import { liveText } from "../i18n";
 import { serverIntegrationsText } from "../text/serverIntegrations";
@@ -14,6 +15,7 @@ const txt = liveText(serverIntegrationsText);
 // that confirms it has arrived. A secret is sent once and never comes back.
 
 const ajv = new LazyAjv({ strict: false, addFormats: true });
+ajv.addSchema(common);
 ajv.addSchema(schema);
 const validList = ajv.compile({
   $ref: "https://open-habitat.invalid/contracts/v1/server-integrations.schema.json#/$defs/list",

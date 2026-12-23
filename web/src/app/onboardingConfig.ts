@@ -1,3 +1,4 @@
+import common from "../../../contracts/v1/common.schema.json";
 import cloneSchema from "../../../contracts/v1/github-clone.schema.json";
 import cloneProgressSchema from "../../../contracts/v1/github-clone-progress.schema.json";
 import githubReposSchema from "../../../contracts/v1/github-repos.schema.json";
@@ -26,6 +27,7 @@ const txt = liveText(onboardingSettingsText);
 // default repositories. Every reply is checked against the contract.
 
 const ajv = new LazyAjv({ strict: false, addFormats: true });
+ajv.addSchema(common);
 ajv.addSchema(integrationsSchema);
 ajv.addSchema(githubReposSchema);
 ajv.addSchema(cloneSchema);

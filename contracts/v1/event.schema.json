@@ -1148,8 +1148,7 @@
                   ],
                   "properties": {
                     "subject": {
-                      "type": "string",
-                      "pattern": "^(github:[1-9][0-9]{0,19}|local:[a-z2-7]{26}|oidc:[0-9a-f]{64})$"
+                      "$ref": "common.schema.json#/$defs/qualifiedSubject"
                     },
                     "display_name": {
                       "type": "string",
@@ -1207,8 +1206,7 @@
                   ],
                   "properties": {
                     "subject": {
-                      "type": "string",
-                      "pattern": "^(github:[1-9][0-9]{0,19}|local:[a-z2-7]{26}|oidc:[0-9a-f]{64})$"
+                      "$ref": "common.schema.json#/$defs/qualifiedSubject"
                     },
                     "display_name": {
                       "type": "string",

@@ -44,6 +44,35 @@ async function owner(page: Page) {
   await expect(page).not.toHaveURL(/\/setup/);
 }
 
+local(
+  "integrations saved by a passkey administrator load again",
+  async ({ page }) => {
+    await owner(page);
+    const csrf = (await (await page.request.get(`${host}/auth/session`)).json())
+      .csrf as string;
+    const saved = await page.request.post(
+      `${host}/api/v1/server/integrations/set`,
+      {
+        headers: { Origin: host, "X-Agent-Host-CSRF": csrf },
+        data: {
+          provider: "google",
+          fields: {
+            client_id:
+              "915508263417-a8d2kq0zr7m3vh1ts9pe5wybc6lfnjxu.apps.googleusercontent.com",
+            client_secret: "GOCSPX-synthetic",
+          },
+        },
+      },
+    );
+    expect(saved.status()).toBe(200);
+    await page.goto("/settings/server-integrations");
+    await expect(page.getByTestId("si-row-google")).toHaveAttribute(
+      "data-status",
+      "ready",
+    );
+  },
+);
+
 for (const width of [1440, 390]) {
   local(
     `an invitation waits for the passkey and is made after it at ${width}px`,

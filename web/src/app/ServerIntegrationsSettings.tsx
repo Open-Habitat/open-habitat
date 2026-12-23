@@ -15,7 +15,7 @@ import {
   readIntegrations,
 } from "./integrations";
 import { readServerOnboarding } from "./onboardingConfig";
-import { readAccess } from "./serverAccess";
+import { personName, readAccess } from "./serverAccess";
 import {
   type AnySection,
   type AppChange,
@@ -105,9 +105,10 @@ export function ServerIntegrationsSettings({ csrf }: { csrf?: string }) {
       .then((v) =>
         setNames(
           Object.fromEntries(
-            v.entries
-              .filter((e) => e.login_hint)
-              .map((e) => [e.id, e.login_hint as string]),
+            v.entries.flatMap((e) => {
+              const name = personName(e);
+              return name ? [[e.id, name]] : [];
+            }),
           ),
         ),
       )

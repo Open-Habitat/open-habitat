@@ -16,7 +16,7 @@
         "tenant_id": {"$ref": "#/$defs/tenant_id"},
         "label": {"$ref": "#/$defs/label"},
         "source": {"description": "site_admin: the broker set exactly this label for actor at at; operator: root wrote or changed it.", "enum": ["site_admin", "operator"]},
-        "actor": {"description": "The administrator's GitHub id or root, as the gateway reported it.", "type": "string", "pattern": "^(?:root|[1-9][0-9]{0,19})$"},
+        "actor": {"description": "The administrator's subject or root, as the gateway reported it.", "$ref": "common.schema.json#/$defs/actor"},
         "at": {"type": "string", "format": "date-time"}
       }
     },
@@ -31,7 +31,7 @@
         "tenant_id": {"description": "Microsoft sections only: a single-tenant section's organisation, its Directory (tenant) ID and only sign-in authority; a shared section's owning tenant, which is never a sign-in authority on its own account. Shown as root wrote it, so an unusable hand-written audience keyword is visible.", "$ref": "#/$defs/public_id"},
         "usable": {"description": "Whether every person's daemon uses this section; false sections are ignored there.", "type": "boolean"},
         "source": {"description": "site_admin: the broker wrote exactly these bytes for actor at at; operator: root wrote or changed them.", "enum": ["site_admin", "operator"]},
-        "actor": {"description": "The administrator's GitHub id or root, as the gateway reported it.", "type": "string", "pattern": "^(?:root|[1-9][0-9]{0,19})$"},
+        "actor": {"description": "The administrator's subject or root, as the gateway reported it.", "$ref": "common.schema.json#/$defs/actor"},
         "at": {"type": "string", "format": "date-time"}
       }
     },

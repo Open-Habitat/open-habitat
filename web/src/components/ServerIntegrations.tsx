@@ -269,12 +269,17 @@ function AppLine({
   app: IntegrationApp;
   names: Record<string, string>;
 }) {
+  // An administrator this page cannot name is a number only on GitHub; the
+  // other sign-in sources' ids say nothing to a reader, so only the day stays.
+  const actor =
+    names[app.actor ?? ""] ??
+    (/^\d+$/.test(app.actor ?? "") ? txt.githubId(app.actor ?? "") : "");
   const by =
     app.source === "operator"
       ? txt.setOnServer
       : app.actor === "root"
         ? txt.setOnServerOn(day(app.at))
-        : `${day(app.at)} · ${names[app.actor ?? ""] ? `@${names[app.actor ?? ""]}` : txt.githubId(app.actor ?? "")}`;
+        : [day(app.at), actor].filter(Boolean).join(" · ");
   return (
     <span className="si-app" data-testid={`si-app-${app.provider}`}>
       {where[sectionProvider(app.provider)]}
@@ -1056,7 +1061,7 @@ export function ServerIntegrations({
   pending?: Partial<Record<ProviderId | AnySection, PendingApp>>;
   /** A definite refusal of the last removal, shown on its row. */
   problem?: { provider: ProviderId | AnySection; text: string };
-  /** GitHub logins of known actors, by id. */
+  /** Known actors as the page names them, by subject. */
   names?: Record<string, string>;
   canWrite?: boolean;
   onboardingHref: string;

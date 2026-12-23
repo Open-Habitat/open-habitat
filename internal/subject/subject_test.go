@@ -2,6 +2,9 @@ package subject
 
 import (
 	"bytes"
+	"encoding/json"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -101,6 +104,33 @@ func TestFormsDoNotCollide(t *testing.T) {
 	}
 	if GitHub(localID) || Local("1") || strings.HasPrefix(Qualified("1"), "local:") {
 		t.Fatal("providers overlap")
+	}
+}
+
+// The browser contract admits every form this package issues. A reply whose
+// schema knew only some of them made a whole settings page unreadable.
+func TestContractAdmitsEveryForm(t *testing.T) {
+	body, err := os.ReadFile("../../contracts/v1/common.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var common struct {
+		Defs map[string]struct{ Pattern string } `json:"$defs"`
+	}
+	if err := json.Unmarshal(body, &common); err != nil {
+		t.Fatal(err)
+	}
+	bare := regexp.MustCompile(common.Defs["subject"].Pattern)
+	qualified := regexp.MustCompile(common.Defs["qualifiedSubject"].Pattern)
+	for _, s := range []string{"1", "18446744073709551615", NewLocal(make([]byte, LocalHandleLen)), NewOIDC("https://id.example.test", "person")} {
+		if !Valid(s) || !bare.MatchString(s) || !qualified.MatchString(Qualified(s)) {
+			t.Errorf("the contract refuses the subject %q", s)
+		}
+	}
+	for _, s := range []string{"", "0", "root", "local:someone", "oidc:0a"} {
+		if bare.MatchString(s) || qualified.MatchString(s) {
+			t.Errorf("the contract admits %q", s)
+		}
 	}
 }
 
