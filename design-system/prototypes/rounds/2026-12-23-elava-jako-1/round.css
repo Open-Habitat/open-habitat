@@ -1,0 +1,357 @@
+/* Review frame: the lab bar, the production shell below it, the picker. The
+   rest is the round's own update parts, on the production tokens. */
+html,
+body {
+  margin: 0;
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+}
+.lab {
+  position: relative;
+  z-index: 6;
+  display: grid;
+  gap: var(--ah-s1);
+  padding: var(--ah-s2) var(--ah-s4);
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line);
+  font: var(--ah-size-meta) / 1.4 var(--ah-font);
+  color: var(--ah-ink-2);
+}
+.lab-axis {
+  margin: 0;
+  color: var(--ah-ink);
+}
+.lab-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lab-l,
+.lab-sep,
+.lab-facts {
+  flex: none;
+}
+.lab-l {
+  min-width: 5.5em;
+  color: var(--ah-muted);
+}
+.lab-sep {
+  width: 10px;
+}
+.lab button {
+  flex: none;
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-bg);
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lab button[aria-pressed="true"] {
+  background: var(--ah-accent-soft);
+  border-color: var(--ah-accent);
+  color: var(--ah-ink);
+}
+.lab button:disabled {
+  color: var(--ah-muted);
+  cursor: default;
+}
+.lab small {
+  color: var(--ah-muted);
+}
+.proto-picker-item {
+  white-space: nowrap;
+}
+.lj-app {
+  position: relative;
+  height: calc(100dvh - var(--lab-h, 130px) - 72px);
+}
+.lj-app .ah-app-shell:has(.ah-rail) {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+
+/* ---------- the owner's card ---------- */
+.lj-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s1) var(--ah-s3);
+  margin-top: var(--ah-s1);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.lj-line > span:first-child {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.lj-line > span:first-child > svg,
+.lj-now svg,
+.lj-change svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 0.15em;
+}
+.lj-line[data-tone="ok"] > span:first-child > svg {
+  color: var(--ah-ok);
+}
+.lj-line[data-tone="wait"] > span:first-child > svg {
+  color: var(--ah-warn);
+}
+.lj-line-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s1);
+}
+.ah-offer .lj-line-acts,
+.ah-offer .lj-line-acts * {
+  pointer-events: auto;
+}
+
+/* ---------- over the opened output ---------- */
+.lj-strip {
+  display: grid;
+  gap: var(--ah-s2);
+  justify-items: start;
+  padding: var(--ah-s3) var(--ah-s4);
+  border-bottom: 1px solid var(--ah-line);
+  background: var(--ah-surface-2);
+  font-size: var(--ah-size-meta);
+}
+.lj-strip p {
+  margin: 0;
+}
+.lj-versions {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lj-versions li {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  min-height: 34px;
+}
+.lj-versions li > button:first-child {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 var(--ah-s2);
+  min-width: 0;
+  padding: var(--ah-s1) var(--ah-s2);
+  border: 1px solid transparent;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: var(--ah-ink-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lj-versions li > button:first-child:hover {
+  background: var(--ah-surface);
+}
+.lj-versions li > button:first-child[aria-current] {
+  border-color: var(--ah-line-strong);
+  background: var(--ah-surface);
+}
+.lj-versions strong {
+  color: var(--ah-ink);
+  font-variant-numeric: tabular-nums;
+}
+.lj-now {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  padding-inline: var(--ah-s2);
+  color: var(--ah-ok);
+}
+.lj-frame {
+  overflow: auto;
+}
+.lj-doc {
+  max-width: 560px;
+  padding: var(--ah-s5);
+}
+.lj-doc h3 {
+  margin: 0 0 var(--ah-s3);
+  font-size: 1.4em;
+}
+.lj-doc p {
+  margin: 0 0 var(--ah-s1);
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.lj-doc table {
+  width: 100%;
+  margin-bottom: var(--ah-s3);
+  border-collapse: collapse;
+}
+.lj-doc :is(th, td) {
+  padding: var(--ah-s2) var(--ah-s2) var(--ah-s2) 0;
+  border-bottom: 1px solid var(--ah-line);
+  text-align: left;
+}
+.lj-doc :is(th, td):last-child {
+  padding-inline-end: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the recipient ---------- */
+.lj-row {
+  display: flex;
+  align-items: center;
+}
+.lj-row > .sh-row {
+  flex: 1;
+  min-width: 0;
+}
+.lj-row > div.sh-row {
+  cursor: default;
+}
+.lj-row .sh-row-text {
+  flex: 1;
+}
+.lj-row-state {
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.lj-row-state[data-new] {
+  color: var(--ah-accent-ink);
+  font-weight: 600;
+}
+.lj-row-state[data-new]::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: var(--ah-accent);
+  vertical-align: 1px;
+}
+.lj-row[data-ended] strong {
+  color: var(--ah-muted);
+  font-weight: 500;
+}
+.lj-ended {
+  margin: var(--ah-s3) 0 0;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+}
+.lj-own {
+  display: grid;
+  place-items: center;
+}
+.lj-detail {
+  flex: 1;
+  overflow: auto;
+  padding: var(--ah-s4) var(--ah-s5);
+}
+.lj-detail > :not(header) {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+}
+.sh-received-detail.lj-detail header .lj-when {
+  color: var(--ah-ink);
+}
+.lj-paper {
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+}
+.lj-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s2) var(--ah-s3);
+  padding: var(--ah-s2) var(--ah-s3);
+  border: 1px solid var(--ah-accent-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-accent-soft);
+  font-size: var(--ah-size-meta);
+}
+.lj-bar > span {
+  flex: 1 1 16em;
+}
+.lj-bar strong {
+  display: block;
+}
+.sh-received-detail .lj-change {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.lj-earlier {
+  font-size: var(--ah-size-meta);
+}
+.lj-earlier h3 {
+  margin: 0 0 var(--ah-s1);
+  font-size: inherit;
+}
+.lj-files {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+  list-style: none;
+}
+.lj-files li {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  padding: var(--ah-s2) var(--ah-s3);
+}
+.lj-files li + li {
+  border-top: 1px solid var(--ah-line);
+}
+.lj-files svg {
+  width: 16px;
+  height: 16px;
+  color: var(--ah-muted);
+}
+.lj-files span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lj-files b {
+  color: var(--ah-accent-ink);
+  font-size: var(--ah-size-meta);
+}
+
+@media (max-width: 760px) {
+  .lab {
+    padding: var(--ah-s2) var(--ah-s3);
+  }
+  /* Review frame only: the sheet ends above the variant picker. */
+  .ah-share-level-popover.ah-choice-popover {
+    /* biome-ignore lint/complexity/noImportantStyles: overrides the sheet's own important inset. */
+    inset: auto 0 76px !important;
+  }
+  .lj-detail {
+    padding: var(--ah-s3);
+  }
+  .lj-own {
+    display: none;
+  }
+}

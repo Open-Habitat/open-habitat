@@ -9,7 +9,7 @@ source_ref: taskfleet:01ma20evdv8s14k6ftkg70y7j3/follow-up:shared-output-lifecyc
 originating_run: 01ma20evdv8s14k6ftkg70y7j3
 originating_run_kind: spinoff
 lane: shared-output-proto
-preparation: ready
+preparation: pending
 ---
 
 # Show withdrawn outputs and carry a share to a new version
@@ -33,3 +33,7 @@ Jari 23.12.2026: consider making a share dynamic instead of a frozen copy: the s
 ### 2026-12-21T21:19:34Z · @agent
 
 Prototype round 1 is ready for Jari's choice: design-system/prototypes/rounds/2026-12-21-jaon-jatko-1/ (NOTES.md), covering the four shared-output follow-ups in one story. Recommendation: direction 2 (Tuotoksen yllä); build this one first, with Update share as its core. Questions and checks are in result.md.
+
+### 2026-12-23T19:31:40Z · @agent
+
+Prototype round 2 (dynamic share) is ready for Jari's choice: design-system/prototypes/rounds/2026-12-23-elava-jako-1/ (NOTES.md). Axis: how much the owner controls each update. Directions: 1 Seuraa aina (new versions go out at once), 2 Voit palata (they go out by themselves, the owner's card says so and can go back), 3 Agentti ehdottaa (the owner presses Julkaise). Recommendation: 2, with public links staying frozen. Questions for Jari: which direction; may the agent change what named recipients already see without the owner's press (needs an ADR 0032 amendment for 1 and 2); does going back pause updates; do recipients see earlier versions; do public links stay frozen. Details and recommendations in result.md.
