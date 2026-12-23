@@ -265,14 +265,94 @@ tarjoajien tekstiä eikä käyttäjän omia nimiä, tiedostoja tai keskusteluja.
   palvelimelle jää tai milloin osoite lakkaa toimimasta. Nämä tarkistettiin
   ennen yleistä kielen sujuvuutta.
 
-### Seuraavaksi
+## Vaihe 3: perinteinen kiina (Taiwan)
 
-Issue jää auki. Seuraava toteutus on vaihe 3, **繁體中文 (zh-TW)**, erillisellä
-Taiwanin sanastolla eikä pelkällä merkkimuunnoksella. Äidinkielinen
-zh-CN-tarkastaja aloittaa kirjautumisesta ja aloituksesta, sitten
-sivupalkista (etenkin 闲置 ja 产出), keskustelusta ja lähetys- ja
-jonotustermeistä. Seuraavaksi tarkistetaan poistot ja palautukset, julkisen
-linkin ja täyden käyttöoikeuden varoitukset, järjestelmän käyttöoikeuskysymykset
-sekä asetusten nimien vastaavuus ohjekortteihin. Kokeile lisäksi lihavointia ja
-rivitystä kiinankielisillä käyttöjärjestelmillä sekä Pinyin-syöttöä ja
-sanelua oikealla laitteella. Beta poistetaan vasta natiivitarkastuksen jälkeen.
+**Asetukset › Ulkoasu › Kieli** tarjoaa nyt myös **繁體中文**-valinnan (Beta).
+Se kelpaa omaksi valinnaksi ja palvelimen oletukseksi. Järjestelmä-valinta
+antaa sen selaimelle, jonka kieli on zh-TW, zh-HK, zh-MO tai zh-Hant;
+Hongkongille ja Macaolle ei ole omaa sanastoa. Suomi ja englanti ovat
+ennallaan, ja zh-CN sai vain uuden kielen kuvauksen.
+
+`locales/zh-TW/GLOSSARY.md` kirjoitettiin ensin. Luonnos syntyi zh-CN:stä
+merkkimuunnoksella, ja kuusi Claude Opus -tekijää kirjoitti sen uudelleen
+viesti kerrallaan englannista, suomi rinnalla. Sen jälkeen yhtenäistin samat
+painikkeet ryhmien välillä. Claude Fable luki erikseen noin 85 moduulia:
+kirjautumisen, aloituksen, sivupalkin, keskustelun, viestikentän, lupakysymykset
+ja poistot. Se korjasi 25 viestiä, muun muassa kohdat, joissa ”palaa tähän”
+luki kuin tavallinen Takaisin-painike ja ”viestiä ei lähetetty” kuin viesti
+lähtisi vielä itsestään. Tämäkään ei ole äidinkielisen tarkastus.
+
+`.source.json` kattaa 10 404 viestiä molemmissa kiinoissa; puuttuvia tai
+vanhentuneita ei ole. Mukana ovat myös työn aikana mainiin tulleet jaettujen tuotosten ja
+sivuston API-avainten käytön tekstit.
+
+### Tarkistukset
+
+- Oikeat näkymät synteettisellä palvelimella: 1440 ja 390 CSS-pikseliä, vaalea
+  ja tumma, 58 kuvaa skaalalla 2 hakemistossa
+  `/var/tmp/agent-keep/chinese-interface-tw/`: kirjautuminen, aloituksen kolme
+  vaihetta, työtila, keskustelu, viestikenttä, ulkoasu ja kielivalikko,
+  tallennustila, palvelin, kokeilut, agenttien tiedot ja uloskirjautuminen.
+  Yksikään ei vieri vaakasuunnassa. Testikoneen kiinan fontti on WenQuanYi
+  Zen Hei, joten PingFang TC:n ja Microsoft JhengHein piirto jäi näkemättä.
+- Playwright `ui-language` ja `composer-ime` läpi (19 testiä).
+- `scripts/test-web-fast.sh`, tuotantobuild ja sopimukset läpi.
+- Go: `internal/host` ja `internal/gateway` kokonaan läpi. `internal/daemon`
+  kaatui ennen viimeistä rebasea kahteen testiin, joista mainissa oli jo
+  ilmoitus (mallin korvaamisen fixture ja workerin ympäristömuuttuja) ja
+  jotka eivät koske kieltä; kielivalinnan testi läpäisi.
+
+### Decisions for later review
+
+- **Agentti on 代理.** Googlen Taiwanin tekoälytuotteet kirjoittavat AI 代理,
+  ja OpenAI:n perinteisen kiinan ohjeissa ovat sekä 代理 että 智慧體.
+  Vaihtoehdot: 代理程式 (Microsoft, Oracle; pitkä ja tarkoittaa myös
+  taustaohjelmaa) ja 智慧體 (seuraa mantereen sanaa). Välityspalvelin on aina
+  代理伺服器.
+- **Merkkimuunnos vain luonnoksena.** Testi hylkää zh-TW:stä yksinkertaistetut
+  merkit ja lyhyen listan mantereen sanoja (默認, 服務器, 用戶…). Se ei arvioi
+  tyyliä. Vaihtoehto olisi ollut kirjoittaa kaikki tyhjästä.
+- **Hongkong ja Macao saavat zh-TW:n.** Vaihtoehto oli englanti; sama
+  kirjoitusjärjestelmä on lukijalle lähempänä.
+- **Vastauskielen ehdotus** on zh-TW-käyttöliittymässä 繁體中文（台灣用語）,
+  jotta agentti ei vastaa yksinkertaistetulla. Muistion kielilista ei kasvanut:
+  englanninkielisessä käyttöliittymässä ehdotus on edelleen ”Chinese”.
+- **`pull request`, `token` ja `QR Code` jäävät englanniksi**, koska
+  taiwanilaiset kehittäjät käyttävät niitä niin.
+- **Zhuyin-testi** lisättiin `composer-ime`-testiin: koostettava teksti on
+  foneettisia merkkejä ja poikkeaa hyväksytystä, ja nuoli alas avaa ehdokkaat.
+
+### Avoimet havainnot
+
+- zh-CN:ssä on samoja merkitysvirheitä, jotka korjattiin vain zh-TW:hen, koska
+  zh-CN pidettiin ennallaan: `rewind.goBoth` ja `rewind.stopAndReturn` (返回
+  lukee kuin Takaisin), `composerBuiltins.reloadConfirm` (ei kerro, että
+  taustatyöt pysähtyvät), `settingsIndex` `rule-files` (提供文件 on verbi) ja
+  `status.bellLabel` (有效通知).
+- Englannin ja suomen `pendingConversation.worktreeDirty` puhuu
+  tallentamattomista muutoksista; kiinat sanovat ”ei kommitoitu”, mikä on se,
+  mitä uudesta työpuusta jää pois.
+
+### Seuraavaksi: natiivitarkastus
+
+Issue on `testing`-tilassa. Jäljellä on vain äidinkielisen tarkastus
+kummallekin muunnelmalle; Beta poistuu kieleltä vasta sen jälkeen. Lue tässä
+järjestyksessä:
+
+1. **Sanasto**: `locales/<kieli>/GLOSSARY.md`, etenkin agentin nimi (智能体 /
+   代理), 闲置 / 閒置, 产出 / 產出 ja 轮到你 / 輪到你.
+2. **Kirjautuminen ja aloitus**: `signIn`, `githubOnboarding`,
+   `githubRepoChooser`, `aiSignIn`, `agentNote`.
+3. **Sivupalkki, keskustelu ja viestikenttä**: `navigation`, `status`,
+   `conversation`, `composer` (引导 / 引導, 后续 / 後續訊息), `rewind`.
+4. **Luvat, jakaminen ja poistot**: `permissionQuestion`, `multiplayer`,
+   `serverAccess`, `viewLinks`, `trash`, `workspaceDeletion`, `worktrees`.
+5. **Asetusten nimet** (`settingsIndex`) ja selitystila (`explainMode`), joka
+   on pisin yksittäinen teksti.
+6. zh-TW:ssä lisäksi muiden toimittajien valikkojen nimet: macOS:n
+   järjestelmäasetukset (`ownMachines`), Signal ja WhatsApp
+   (`messagingSettings`), Windowsin asetukset; niitä ei verrattu oikeisiin
+   näyttöihin.
+
+Kokeile samalla lihavointia ja rivitystä kiinankielisillä käyttöjärjestelmillä
+sekä Pinyin- ja Zhuyin-syöttöä ja sanelua oikealla laitteella.
