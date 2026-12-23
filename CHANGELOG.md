@@ -61,6 +61,13 @@ it carries. To upgrade, deliver the successor release and change only
 - Images that participants send in a shared conversation show at once, without a button to load them.
 - A multiplayer conversation names its model from the start instead of saying that the model is unknown.
 - Opening the editor without a file opens the path picker.
+- A Home link to `/` in a published view opens the view's front page.
+- When an agent offers a page without the files it refers to, the agent is told which ones are missing.
+- **Experiment: Site API keys.** An agent that looks up its services also gets the address of the proxy and its certificate, which every call needs.
+- The notice that a conversation could not be archived goes when the conversation is archived after all.
+- Line review writes “Line 2” for a single line.
+- The Schedules page shows models by name, and the button offers to change a model that is already chosen.
+- The status of a message an agent sent to another conversation no longer reads as still waiting after it has been answered.
 - The Workers panel clears stale attention and Handle actions after a worker lands and cleans up, even if the rest of the refresh is incomplete.
 - Claude’s web searches in multiplayer include clickable sources in the answer and when you reopen the conversation.
 - A turn that an upgrade cuts off continues by itself after the upgrade. Before, the server could stop before recording the cut, and the conversation rested until you wrote to it. The fix takes effect from the upgrade after the one that installs it, because the release being replaced does the stopping.
