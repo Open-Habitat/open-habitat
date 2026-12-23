@@ -64,8 +64,7 @@ export const languages = [
     source: "catalogs",
     status: "beta",
     // Do not infer Simplified Chinese from a Traditional Chinese preference.
-    browser:
-      /^zh(?:$|-(?!(?:Hant|TW|HK|MO)(?:-|$))(?!.*-(?:TW|HK|MO)(?:-|$)))/i,
+    browser: /^zh(?:$|-(?!(?:Hant|TW|HK|MO)(?:-|$)))/i,
   },
   {
     // Accented, longer and bracketed US English: shows text that bypasses
