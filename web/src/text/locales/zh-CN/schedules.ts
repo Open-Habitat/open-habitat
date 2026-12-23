@@ -159,6 +159,8 @@ export default locale("zh-CN", schedulesText, {
   chooseModel: "为此计划选择模型",
   modelOnlyHere: "此选择仅适用于此计划，不会更改对话使用的模型。",
   modelPaused: "请另行恢复计划。错过的运行不会补做。",
+  interactiveModel: (model) =>
+    `${model}仅支持交互式对话。请选择支持按计划运行的模型。`,
   modelSaved: "计划使用的模型已保存。",
   saveModel: "保存模型",
   closeModel: "关闭模型选择器",

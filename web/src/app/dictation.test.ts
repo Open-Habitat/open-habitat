@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadLanguage, resetLanguageForTests } from "../i18n";
+import * as i18n from "../i18n";
 import {
   AudioInput,
   chainAtMs,
@@ -147,8 +147,7 @@ describe("Dictation", () => {
   });
 
   it("hints Chinese and keeps a Chinese transcript in a Chinese interface", async () => {
-    await loadLanguage("zh-CN");
-    resetLanguageForTests("zh-CN");
+    const language = vi.spyOn(i18n, "currentLanguage").mockReturnValue("zh-CN");
     try {
       const h = harness([session(1)]);
       await h.d.start();
@@ -157,10 +156,14 @@ describe("Dictation", () => {
       expect(JSON.parse(ws.texts()[0])).toMatchObject({
         language_hints: ["zh", "en"],
       });
-      ws.reply({ tokens: [{ text: "你好，世界。", is_final: true }] });
+      ws.reply({
+        tokens: [
+          { text: "你好，世界。", start_ms: 0, end_ms: 500, is_final: true },
+        ],
+      });
       expect(h.d.view.final).toBe("你好，世界。");
     } finally {
-      resetLanguageForTests();
+      language.mockRestore();
     }
   });
 

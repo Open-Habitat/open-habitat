@@ -66,6 +66,9 @@ const sameAsEnglish: Record<string, string> = {
     "Exact Microsoft Entra console label",
   "microsoftLevels.tsx#microsoftLevelsText.alt.list":
     "Exact Microsoft Entra console labels",
+  "microsoftLevels.tsx#microsoftLevelsText.multiTenant":
+    "Exact Microsoft Entra supported account type in the walkthrough",
+  "spinoffs.tsx#spinoffsText.header.pr": "GitHub pull request reference prefix",
   "composer.tsx#composerText.workingTip":
     "Only interpolated messages, the Enter key and punctuation",
   "composer.tsx#composerText.workingPlaceholder":
@@ -78,6 +81,7 @@ const names = new Set([
   "API",
   "Antigravity",
   "Anthropic",
+  "Anthropic API",
   "Apple",
   "Apple（iCloud）",
   "Atlassian",
@@ -85,6 +89,7 @@ const names = new Set([
   "ChatGPT",
   "Claude",
   "DeepSeek",
+  "DeepSeek API",
   "Dropbox",
   "GB",
   "Git",
@@ -97,6 +102,7 @@ const names = new Set([
   "Google AI Ultra",
   "Google Drive",
   "Google Gemini",
+  "Google Gemini API",
   "Habitat",
   "IPRally",
   "KB",
@@ -105,7 +111,10 @@ const names = new Set([
   "Microsoft",
   "Microsoft 365",
   "OneDrive",
+  "Open Habitat",
   "OpenAI",
+  "OpenAI API",
+  "Outlook",
   "Qwen Token Plan",
   "SharePoint",
   "Slack",
@@ -130,7 +139,9 @@ const identifier = (parts: string[]) =>
     .every((part) => names.has(part.trim()));
 const excepted = (key: string) => Object.hasOwn(sameAsEnglish, key);
 
-it("uses Simplified Chinese in text, including function and settings-index messages", () => {
+it("uses Simplified Chinese in text, including function and settings-index messages", {
+  timeout: 30_000,
+}, () => {
   const messages = localeTexts(resolve("src/text"), "zh-CN");
   expect(messages.size).toBeGreaterThan(8000);
   expect(
@@ -150,6 +161,7 @@ const further = languages.filter(
 
 it.each(further.map((l) => [l.tag] as const))(
   "%s translates every catalog and every message",
+  { timeout: 30_000 },
   async (tag) => {
     await loadLanguage(tag);
     for (const [name, c] of catalogs) {

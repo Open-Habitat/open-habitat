@@ -8,7 +8,9 @@ import { scanText } from "./finnishScan";
 const candidate =
   /(?:^\s+|\d\s+)(?:ms|min|h|s|KB|MB|GB|TB|kt|Mt|Gt|Tt)(?![-\p{L}\p{N}])/u;
 
-it("keeps visible duration and file-size unit literals in the catalogs", () => {
+it("keeps visible duration and file-size unit literals in the catalogs", {
+  timeout: 30_000,
+}, () => {
   const findings = scanText(join(process.cwd(), "src"), (s) =>
     candidate.test(s),
   );

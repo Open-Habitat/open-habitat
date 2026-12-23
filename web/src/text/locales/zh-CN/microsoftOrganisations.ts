@@ -32,7 +32,7 @@ export default locale("zh-CN", microsoftOrganisationsText, {
   addTitle: "添加组织",
   labelField: "名称",
   labelHint: "对此服务器的用户可见。",
-  tenantField: "Tenant ID",
+  tenantField: "租户 ID",
   errLabel: "请输入名称。",
   errTenant: "请输入Tenant ID（GUID）。",
   errDuplicate: (label) => `已在列表中：${label}。`,

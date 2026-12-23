@@ -40,7 +40,7 @@ export default locale("zh-CN", agentResourcesText, {
     gmail: "Gmail",
     calendar: "日历",
     contacts: "通讯录",
-    drive: "Drive",
+    drive: "Google Drive",
     dropbox: "Dropbox",
     github: "GitHub",
     gitea: "Gitea",
