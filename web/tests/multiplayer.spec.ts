@@ -192,7 +192,8 @@ test("@multiplayer an invitation opens, joins and reloads before anybody has wri
   await expect(bob.getByTestId("shared-conversation")).toBeVisible();
   expect((await bob.reload())?.status()).toBe(200);
   await expect(bob.getByTestId("shared-conversation")).toBeVisible();
-  await expect(bob.getByTestId("shared-feed").locator("li")).toHaveCount(0);
+  // At most Habitat's own line of his joining.
+  await expect(bob.getByTestId("message")).toHaveCount(0);
 
   // The owner's first message arrives in the page Bob already has open.
   await alice.getByTestId("message-input").fill("Mitä täällä on?");
