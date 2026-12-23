@@ -259,6 +259,7 @@ export function OwnerPeopleBand({
   const [confirming, setConfirming] = useState<Member>();
   if (!owner.members) return null;
   const members = owner.members.members;
+  const rule = owner.members.site_rule;
   const present = new Map(
     (owner.facts?.present ?? []).map((p) => [p.subject, p]),
   );
@@ -291,9 +292,15 @@ export function OwnerPeopleBand({
             ))}
           </span>
         ) : null}
-        <span>{members.length ? t.present(here) : t.nobody}</span>
+        <span>
+          {rule === "off" && members.length
+            ? t.pausedBadge
+            : members.length
+              ? t.present(here)
+              : t.nobody}
+        </span>
         {members
-          .filter((m) => m.role === "full_rights")
+          .filter((m) => m.role === "full_rights" && !rule)
           .map((m) => (
             <span
               key={m.subject}
@@ -306,13 +313,15 @@ export function OwnerPeopleBand({
             </span>
           ))}
       </button>
-      <Button
-        data-testid="people-invite"
-        size="row"
-        variant="quiet"
-        label={t.invite}
-        onPress={() => setInviting(true)}
-      />
+      {rule === "off" ? null : (
+        <Button
+          data-testid="people-invite"
+          size="row"
+          variant="quiet"
+          label={t.invite}
+          onPress={() => setInviting(true)}
+        />
+      )}
       {offers ? <TakeBackReminders offers={offers} /> : null}
       {owner.notice ? <span role="status">{owner.notice}</span> : null}
       <OwnerModal
@@ -322,6 +331,11 @@ export function OwnerPeopleBand({
         testId="people-panel"
       >
         <p>{t.panelLead}</p>
+        {rule ? (
+          <p data-testid="people-site-rule">
+            {rule === "off" ? t.ruleOff : t.ruleTalk}
+          </p>
+        ) : null}
         {members.length ? (
           <ul className="ah-mp-list">
             {members.map((m) => {
@@ -343,7 +357,10 @@ export function OwnerPeopleBand({
                   <span className="ah-mp-person">
                     <strong>{m.display_name}</strong>
                     <span>
-                      {t.roles[m.role]} ·{" "}
+                      {rule && m.role === "full_rights"
+                        ? t.fullPaused
+                        : t.roles[m.role]}{" "}
+                      ·{" "}
                       {m.state === "invited"
                         ? t.states.invited
                         : p?.typing
@@ -354,7 +371,9 @@ export function OwnerPeopleBand({
                     </span>
                   </span>
                   <span className="ah-mp-row-actions">
-                    {m.state === "joined" && m.role === "participant" ? (
+                    {m.state === "joined" &&
+                    m.role === "participant" &&
+                    !rule ? (
                       <Button
                         data-testid="people-full-rights"
                         size="row"
@@ -401,16 +420,18 @@ export function OwnerPeopleBand({
         ) : (
           <p>{t.noMembers}</p>
         )}
-        <Button
-          data-testid="people-panel-invite"
-          size="row"
-          variant="secondary"
-          label={t.invite}
-          onPress={() => {
-            setPanel(false);
-            setInviting(true);
-          }}
-        />
+        {rule === "off" ? null : (
+          <Button
+            data-testid="people-panel-invite"
+            size="row"
+            variant="secondary"
+            label={t.invite}
+            onPress={() => {
+              setPanel(false);
+              setInviting(true);
+            }}
+          />
+        )}
       </OwnerModal>
       <OwnerModal
         open={!!confirming}

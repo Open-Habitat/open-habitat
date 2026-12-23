@@ -1,7 +1,7 @@
 import type { ViewSummary } from "../components/ViewOffer";
 import type { FileOfferSummary } from "./fileOffers";
 import type { Agent, Snapshot } from "./snapshot";
-import { isPublic, type ViewAddress } from "./viewLinks";
+import { isPaused, isPublic, type ViewAddress } from "./viewLinks";
 
 export type Share = {
   address?: ViewAddress;
@@ -31,10 +31,10 @@ export function shareCategory(
   named = false,
 ): "public" | "named" | "private" | "past" {
   if (!s.item) return "past";
-  if (s.address && isPublic(s.address)) return "public";
+  if (s.address && (isPublic(s.address) || isPaused(s.address)))
+    return "public";
   if (named) return "named";
-  if (s.address?.state === "expired" || s.address?.state === "public")
-    return "past";
+  if (s.address && s.address.state !== "private") return "past";
   return "private";
 }
 

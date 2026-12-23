@@ -24,7 +24,7 @@ export default locale("zh-TW", viewLinksText, {
   addressesUnknown: "無法讀取網址。請稍後再試。",
   isPrivate: "只有你",
   publicUntil: (date) => `公開至${date}`,
-  paused: (date) => `公開至${date}，但伺服器目前不提供任何分享`,
+  paused: (date) => `伺服器規則已暫停此連結，有效期限至${date}`,
   checking: "正在檢查狀態…",
   open: "開啟",
   stop: "設為不公開",

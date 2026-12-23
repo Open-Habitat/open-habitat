@@ -564,6 +564,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Public links",
         desc: "How long public links to views and file offers can last.",
       },
+      "rule-shared": {
+        label: "Shared conversations",
+        desc: "Whether people can invite others into a conversation, and whether they can give them full rights.",
+      },
       "rule-files": {
         label: "File offers",
         desc: "The largest total size of one file offer.",

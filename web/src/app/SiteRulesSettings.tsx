@@ -41,6 +41,7 @@ const ruleRows = {
   "ai.providers": "rule-ai-routes",
   "ai.own_keys": "rule-own-keys",
   mail_accounts: "rule-mail",
+  shared_conversations: "rule-shared",
 } as const;
 
 type Summary = "aiavain" | "saneluavain" | "keskustelut" | "levy";
@@ -59,7 +60,10 @@ const groups: readonly {
     ],
   },
   { id: "agents", rules: ["scheduled_runs"], links: ["keskustelut"] },
-  { id: "sharing", rules: ["public_links", "file_offers.max_bytes"] },
+  {
+    id: "sharing",
+    rules: ["public_links", "shared_conversations", "file_offers.max_bytes"],
+  },
   { id: "server", rules: [], links: ["aiavain", "saneluavain", "levy"] },
 ];
 
@@ -194,7 +198,11 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
           ? t.consequences.schedulesOff
           : t.consequences.schedules;
       case "public_links":
-        return t.consequences.links;
+        return value === 0 ? t.consequences.linksOff : t.consequences.links;
+      case "shared_conversations":
+        return value === "off"
+          ? t.consequences.sharedOff
+          : t.consequences.sharedTalk;
       case "file_offers.max_bytes":
         return t.consequences.files;
     }

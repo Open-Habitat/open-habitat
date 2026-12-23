@@ -572,6 +572,10 @@ export default settingsIndexLocale("zh-TW", {
         label: "公開連結",
         desc: "檢視畫面和代理所提供檔案的公開連結，最多可以保持有效多久。",
       },
+      "rule-shared": {
+        label: "共用對話",
+        desc: "是否可以邀請他人加入對話，以及是否可以授予對方完整存取權。",
+      },
       "rule-files": {
         label: "代理提供的檔案",
         desc: "代理一次提供的檔案總大小上限。",

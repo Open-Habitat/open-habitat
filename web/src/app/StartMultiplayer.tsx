@@ -48,9 +48,12 @@ export function StartMultiplayer({
     } catch (error) {
       if (!controller.signal.aborted)
         setProblem(
-          error instanceof WriteRefused &&
-            error.code === "multiplayer_unavailable"
-            ? "unavailable"
+          error instanceof WriteRefused
+            ? error.code === "multiplayer_unavailable"
+              ? "unavailable"
+              : error.code === "capability_off"
+                ? "rule"
+                : "failed"
             : "failed",
         );
     } finally {
@@ -75,7 +78,11 @@ export function StartMultiplayer({
       )}
       {problem && (
         <p role="alert" className="ah-c2a-problem">
-          {problem === "unavailable" ? t.startWithoutKey : t.startFailed}
+          {problem === "unavailable"
+            ? t.startWithoutKey
+            : problem === "rule"
+              ? t.startRule
+              : t.startFailed}
         </p>
       )}
       {id && (

@@ -12,7 +12,7 @@ const address = {
   url: `https://${window.location.host}/n/${"A".repeat(43)}`,
   content_url: `https://oh-view-${"a".repeat(52)}.example.invalid/${"A".repeat(43)}/`,
   share_url: `https://${window.location.host}/n/${"A".repeat(43)}`,
-  state: "public",
+  state: "paused",
   created_at: "2026-01-01T00:00:00Z",
   public_until: "2999-01-01T00:00:00Z",
 };
@@ -67,6 +67,7 @@ it("retains the non-destructive private action while site sharing is paused", as
     </MemoryRouter>,
   );
   await page.findByTestId("view-address-private");
+  expect(page.getByTestId("shares-state").dataset.paused).toBe("true");
   expect(page.queryByTestId("shares-copy")).toBeNull();
   fireEvent.click(page.getByTestId("view-address-private"));
   await waitFor(() =>

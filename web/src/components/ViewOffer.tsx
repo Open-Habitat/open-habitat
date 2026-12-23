@@ -41,6 +41,8 @@ export type ViewVisibility = {
   public: boolean;
   /** The end of the current publication, while public. */
   until?: string;
+  /** The end the person chose, while only the site's rule keeps it closed. */
+  paused?: string;
   /** The stable address Kopioi linkki copies, while public. */
   url?: string;
   maxDays: number;
@@ -136,6 +138,7 @@ export function ViewOfferCard({
       title={view.title}
       facts={viewFacts(view)}
       until={shown ? visibility?.until : undefined}
+      paused={visibility?.paused}
       sharing={visibility?.sharing}
       follow={visibility?.follow}
       open={open}

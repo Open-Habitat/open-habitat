@@ -1088,6 +1088,12 @@ export const settingsSections = [
         desc: "Näkymien ja tiedostotarjousten julkisten linkkien voimassaoloaika.",
       },
       {
+        id: "rule-shared",
+        label: "Yhteiset keskustelut",
+        kw: ["multiplayer", "moninpeli", "shared conversations", "kutsu"],
+        desc: "Voiko keskusteluun kutsua muita, ja voiko heille antaa täydet oikeudet.",
+      },
+      {
         id: "rule-files",
         label: "Tiedostotarjoukset",
         kw: ["file offers"],

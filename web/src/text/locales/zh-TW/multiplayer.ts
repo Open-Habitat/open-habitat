@@ -173,5 +173,15 @@ export default locale("zh-TW", multiplayerText, {
   placeholder: "寫訊息給代理",
   loadOlder: "顯示較早的訊息",
   sendFailed: "無法傳送訊息。文字仍在輸入框中。",
+  pausedBadge: "已暫停",
+  pausedTitle: "共用對話已暫停",
+  pausedDetail:
+    "管理員已在此伺服器上關閉共用對話。你的邀請和對話都會保留，重新允許後即可繼續參與。",
+  startRule: "管理員已在此伺服器上關閉共用對話。",
+  ruleOff:
+    "管理員已關閉共用對話。其他人目前看不到此對話，你也無法邀請任何人。參與者仍保留在清單中，你可以將其移除。你自己可以繼續此對話。",
+  ruleTalk:
+    "管理員只允許在共用對話中交談。完整存取權已暫停：代理回覆參與者時不使用工具。",
+  fullPaused: "完整存取權（已暫停）",
   liveLost: "連線中斷。正在重新讀取對話。",
 });

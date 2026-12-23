@@ -27,12 +27,15 @@ export function sharePersonMatches(person: SharePerson, query: string) {
 export function ViewSharingMenu({
   sharing,
   isPublic,
+  paused = false,
   publicAvailable,
   disabled,
   onPublic,
 }: {
   sharing: ItemSharing;
   isPublic: boolean;
+  /** Published, and closed only by the site's rule. */
+  paused?: boolean;
   publicAvailable: boolean;
   disabled?: boolean;
   onPublic: () => void;
@@ -245,7 +248,7 @@ export function ViewSharingMenu({
                     data-testid="view-sharing-private"
                     autoFocus
                     onPress={() =>
-                      isPublic || baseline.length
+                      isPublic || paused || baseline.length
                         ? void save([], true)
                         : closeToTrigger()
                     }

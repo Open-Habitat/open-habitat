@@ -10,7 +10,8 @@ export type RuleId =
   | "file_offers.max_bytes"
   | "ai.providers"
   | "ai.own_keys"
-  | "mail_accounts";
+  | "mail_accounts"
+  | "shared_conversations";
 /** A route list is in the registry's order; an empty one allows no route. */
 export type RuleValue =
   | number
@@ -18,6 +19,9 @@ export type RuleValue =
   | "gallery"
   | "builtin"
   | "all"
+  | "full"
+  | "talk"
+  | "off"
   | string[];
 export type RuleRoute = {
   id: string;
@@ -66,7 +70,7 @@ const validPreview = new LazyAjv({ strict: false }).compile<RulePreview>({
 
 async function list(response: Response): Promise<RuleList> {
   if (!response.ok) throw new Error("site rules unavailable");
-  const value = await readJSON(response, 8192);
+  const value = await readJSON(response, 32 << 10);
   if (
     !validList(value) ||
     new Set(value.rows.map((r) => r.id)).size !== value.rows.length

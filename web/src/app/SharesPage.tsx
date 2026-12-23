@@ -54,11 +54,11 @@ import {
   defaultExpiry,
   deleteViewAddressForGood,
   formatExpiry,
+  isPaused,
   isPublic,
   refreshViewLinks,
   setViewDuration,
   setViewPublic,
-  stopViewSharing,
   useViewAddressMark,
   useViewLinks,
   useViewLinksUnknown,
@@ -477,10 +477,14 @@ function ShareState({ share }: { share: Share }) {
         ?.recipients.filter((p) => !p.removed).length ?? 0)
     : 0;
   const category = shareCategory(share, count > 0);
-  const links = useViewLinks();
-  const sharing = !!links && typeof links === "object" && links.maxDays > 0;
+  const paused = !!share.address && isPaused(share.address);
   return (
-    <span className="sh-state" data-testid="shares-state" data-state={category}>
+    <span
+      className="sh-state"
+      data-testid="shares-state"
+      data-state={category}
+      data-paused={paused || undefined}
+    >
       <Icon
         name={
           !share.item
@@ -499,7 +503,7 @@ function ShareState({ share }: { share: Share }) {
         : !share.item
           ? t.gone
           : category === "public"
-            ? (sharing ? l.publicUntil : l.paused)(
+            ? (paused ? l.paused : l.publicUntil)(
                 formatExpiry(share.address?.public_until ?? ""),
               )
             : category === "past"
@@ -538,6 +542,10 @@ function ShareDetail({
     };
   }, []);
   const pub = !!share.address && isPublic(share.address);
+  const paused =
+    share.address && isPaused(share.address)
+      ? share.address.public_until
+      : undefined;
   const act = (write: Promise<void>) => {
     setError("");
     void write.catch((error: Error) =>
@@ -591,13 +599,14 @@ function ShareDetail({
           <OfferActions
             label={outputTitle(share)}
             publish={
-              share.item && (maxDays > 0 || internal)
+              share.item && (maxDays > 0 || internal || paused)
                 ? {
                     public: pub && maxDays > 0,
                     until:
                       pub && maxDays > 0
                         ? share.address?.public_until
                         : undefined,
+                    paused,
                     maxDays,
                     sharing: internal,
                     pending: mark === "busy" || !csrf,
@@ -627,22 +636,6 @@ function ShareDetail({
                 : undefined
             }
           >
-            {pub && maxDays === 0 && (
-              <ControlButton
-                className="ah-offer-ib"
-                size="row"
-                variant="quiet"
-                data-testid="view-address-private"
-                aria-label={l.stop}
-                isDisabled={!csrf || mark === "busy"}
-                onPress={() => {
-                  if (csrf && share.address)
-                    act(stopViewSharing(csrf, share.address));
-                }}
-              >
-                <Icon name="lock" />
-              </ControlButton>
-            )}
             {share.address && (
               <ControlButton
                 className="ah-offer-ib"

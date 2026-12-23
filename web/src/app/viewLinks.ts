@@ -39,7 +39,7 @@ export type ViewAddress = {
   /** The address to show and copy: content_url where the operator has a
    * public link host, the entry url otherwise. */
   share_url: string;
-  state: "private" | "public" | "expired";
+  state: "private" | "public" | "expired" | "paused";
   created_at: string;
   public_until?: string;
 };
@@ -513,16 +513,6 @@ export function moveViewLink(
   });
 }
 
-/** Make an item private in Outputs: its address stays for the next publication. */
-export function stopViewSharing(
-  csrf: string,
-  address: ViewAddress,
-): Promise<void> {
-  return pressed(addressItem(address), () =>
-    makeViewAddressPrivate(csrf, address.address_id),
-  );
-}
-
 /** Outputs' permanent deletion of the address, never of the view. */
 export function deleteViewAddressForGood(
   csrf: string,
@@ -576,7 +566,12 @@ export function useViewLinksFreshness(active: boolean) {
     let next = Number.POSITIVE_INFINITY;
     for (const a of links.addresses) {
       const until = a.public_until ? Date.parse(a.public_until) : Number.NaN;
-      if (a.state === "public" && until > now && until < next) next = until;
+      if (
+        (a.state === "public" || a.state === "paused") &&
+        until > now &&
+        until < next
+      )
+        next = until;
     }
     if (!Number.isFinite(next)) return;
     const timer = window.setTimeout(
@@ -602,6 +597,15 @@ export function useViewLinksFreshness(active: boolean) {
 export function isPublic(address: ViewAddress, now = Date.now()): boolean {
   return (
     address.state === "public" &&
+    !!address.public_until &&
+    Date.parse(address.public_until) > now
+  );
+}
+
+/** Whether the person published it and only the site's rule keeps it closed. */
+export function isPaused(address: ViewAddress, now = Date.now()): boolean {
+  return (
+    address.state === "paused" &&
     !!address.public_until &&
     Date.parse(address.public_until) > now
   );

@@ -572,6 +572,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "公开链接",
         desc: "视图和智能体所提供文件的公开链接最多可保持有效多久。",
       },
+      "rule-shared": {
+        label: "共享对话",
+        desc: "是否可以邀请他人加入对话，以及是否可以授予对方完全访问权限。",
+      },
       "rule-files": {
         label: "智能体提供的文件",
         desc: "智能体一次提供的文件总大小上限。",

@@ -63,6 +63,7 @@ export function SharedWithYouRail({
   const t = useText(multiplayerText);
   const on = useExperimentalFeature("multiplayer");
   const [shares, setShares] = useState<Share[]>([]);
+  const [paused, setPaused] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a move to another page reads the list again.
   useEffect(() => {
     setShares([]);
@@ -74,7 +75,9 @@ export function SharedWithYouRail({
       const signal = controller.signal;
       void readShares(signal)
         .then((v) => {
-          if (!signal.aborted) setShares(v.shares);
+          if (signal.aborted) return;
+          setShares(v.shares);
+          setPaused(v.site_rule === "off");
         })
         .catch(() => {
           /* The list stays as it was; the next read tries again. */
@@ -111,7 +114,11 @@ export function SharedWithYouRail({
             avatarUrl={s.owner.avatar_url}
           />
           <span>{s.owner.display_name}</span>
-          {s.state === "invited" ? (
+          {paused ? (
+            <span className="ah-mp-badge" data-testid="shared-item-paused">
+              {t.pausedBadge}
+            </span>
+          ) : s.state === "invited" ? (
             <span className="ah-mp-badge">{t.inviteBadge}</span>
           ) : null}
         </Link>
@@ -133,7 +140,7 @@ export function SharedPage({
 }) {
   const t = useText(multiplayerText);
   const [entry, setEntry] = useState<Share | null>();
-  const [invite, setInvite] = useState<Invite | "gone" | "host">();
+  const [invite, setInvite] = useState<Invite | "gone" | "paused" | "host">();
   const [generation, setGeneration] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: generation reads again after joining.
   useEffect(() => {
@@ -145,6 +152,10 @@ export function SharedPage({
         const found = v.shares.find((s) => s.share_id === share) ?? null;
         setEntry(found);
         if (!found) return;
+        if (v.site_rule === "off") {
+          setInvite("paused");
+          return;
+        }
         const read = await readInvite(share, controller.signal);
         setInvite(read);
       })
@@ -152,14 +163,26 @@ export function SharedPage({
         if (controller.signal.aborted) return;
         if (error instanceof Unavailable && error.reason === "login") onLogin();
         setInvite(
-          error instanceof Unavailable && error.reason === "gone"
-            ? "gone"
+          error instanceof Unavailable &&
+            (error.reason === "gone" || error.reason === "paused")
+            ? error.reason
             : "host",
         );
       });
     return () => controller.abort();
     // generation: read again after joining.
   }, [share, generation, onLogin]);
+  const paused = invite === "paused";
+  useEffect(() => {
+    if (!paused) return;
+    const timer = globalThis.setTimeout(
+      () => setGeneration((g) => g + 1),
+      sharesPoll,
+    );
+    return () => globalThis.clearTimeout(timer);
+  }, [paused]);
+  if (invite === "paused")
+    return <SharedPaused onRetry={() => setGeneration((g) => g + 1)} />;
   if (entry === undefined && invite === undefined)
     return (
       <p role="status" className="ah-mp-invite">
@@ -213,6 +236,28 @@ function SharedUnavailable() {
       <h1>{t.unavailable}</h1>
       <p>{t.unavailableDetail}</p>
       <Link to="/workspaces">{t.toAll}</Link>
+    </div>
+  );
+}
+
+/** The site's rule has paused every shared conversation. The invitation and
+ * the conversation are kept. */
+function SharedPaused({ onRetry }: { onRetry: () => void }) {
+  const t = useText(multiplayerText);
+  return (
+    <div className="ah-mp-invite" data-testid="shared-paused">
+      <h1>{t.pausedTitle}</h1>
+      <p>{t.pausedDetail}</p>
+      <div className="ah-mp-card-actions">
+        <Button
+          data-testid="shared-paused-retry"
+          size="page"
+          variant="secondary"
+          label={t.retry}
+          onPress={onRetry}
+        />
+        <Link to="/workspaces">{t.toAll}</Link>
+      </div>
     </div>
   );
 }
@@ -296,7 +341,10 @@ function SharedConversationView({
     before?: string;
     pending: boolean;
   }>({ entries: [], pending: false });
-  const [problem, setProblem] = useState<"gone" | "host">();
+  const [problem, setProblem] = useState<"gone" | "paused" | "host">();
+  // A refused stream does not reconnect: opening again after a pause does.
+  const [opening, setOpening] = useState(0);
+  const wasPaused = useRef(false);
   const [live, setLive] = useState<Live>({ text: "" });
   const [{ text: draft, file: draftImage }, setDraft] = useState<{
     text: string;
@@ -324,6 +372,10 @@ function SharedConversationView({
       ]);
       if (!alive.current) return;
       setProblem(undefined);
+      if (wasPaused.current) {
+        wasPaused.current = false;
+        setOpening((n) => n + 1);
+      }
       setState(next);
       setEntries(page.entries);
       setRevision(page.native_revision);
@@ -344,7 +396,12 @@ function SharedConversationView({
       if (!alive.current) return;
       if (error instanceof Unavailable) {
         if (error.reason === "login") onLogin();
-        setProblem(error.reason === "gone" ? "gone" : "host");
+        wasPaused.current = error.reason === "paused";
+        setProblem(
+          error.reason === "gone" || error.reason === "paused"
+            ? error.reason
+            : "host",
+        );
       }
     }
   }, [share, onLogin]);
@@ -363,6 +420,7 @@ function SharedConversationView({
     });
   }, [read]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: opening starts the stream again.
   useEffect(() => {
     alive.current = true;
     let source: EventSource | undefined;
@@ -441,7 +499,7 @@ function SharedConversationView({
       clearTimeout(timer);
       source?.close();
     };
-  }, [share, read, reread]);
+  }, [share, read, reread, opening]);
 
   // Being here: said while the view is open, and left when it closes.
   useEffect(() => {
@@ -466,6 +524,7 @@ function SharedConversationView({
   }, [entries, live, state?.held.length]);
 
   if (problem === "gone") return <SharedUnavailable />;
+  if (problem === "paused") return <SharedPaused onRetry={reread} />;
   if (!state)
     return problem === "host" ? (
       <div className="ah-mp-invite">

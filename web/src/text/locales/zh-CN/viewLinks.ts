@@ -24,7 +24,7 @@ export default locale("zh-CN", viewLinksText, {
   addressesUnknown: "无法读取地址。请稍后重试。",
   isPrivate: "仅限你自己",
   publicUntil: (date) => `公开至${date}`,
-  paused: (date) => `公开至${date}，但服务器目前不共享任何内容`,
+  paused: (date) => `服务器规则已暂停此链接，有效期至${date}`,
   checking: "正在检查状态…",
   open: "打开",
   stop: "设为私有",

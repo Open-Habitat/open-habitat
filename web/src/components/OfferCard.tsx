@@ -103,16 +103,26 @@ export function OfferMark({
   );
 }
 
-/** Who sees the item: a lock for the person only, a globe while public. */
+/** Who sees the item: a lock for the person only, a globe while public. A
+ * public link the site's rule pauses says so in words. */
 export function OfferSeen({
   until,
+  paused,
   words = false,
   named = 0,
 }: {
   until?: string;
+  paused?: string;
   words?: boolean;
   named?: number;
 }) {
+  if (paused)
+    return (
+      <span className="ah-offer-seen" data-testid="link-paused">
+        <Icon name="clock" />
+        <span>{linkTxt.paused(formatUntil(paused))}</span>
+      </span>
+    );
   const label = until
     ? txt.publicUntil(formatUntil(until))
     : named
@@ -276,11 +286,12 @@ export function OfferActions({
         <ViewSharingMenu
           sharing={publish.sharing}
           isPublic={shown}
+          paused={!!publish.paused && !publish.unknown}
           publicAvailable={publish.maxDays > 0}
           disabled={publish.pending || publish.unknown}
           onPublic={() => publish.onPublic(true)}
         />
-      ) : publish ? (
+      ) : publish && publish.maxDays > 0 ? (
         <ControlButton
           size="row"
           variant="quiet"
@@ -300,6 +311,20 @@ export function OfferActions({
           onPress={() => publish.onPublic(!publish.public)}
         >
           <Icon name="globe" />
+        </ControlButton>
+      ) : null}
+      {publish?.paused && !publish.unknown ? (
+        <ControlButton
+          size="row"
+          variant="quiet"
+          className="ah-offer-ib"
+          data-testid="view-address-private"
+          aria-label={linkTxt.stop}
+          title={linkTxt.stop}
+          isDisabled={publish.pending}
+          onPress={() => publish.onPublic(false)}
+        >
+          <Icon name="lock" />
         </ControlButton>
       ) : null}
       {shown && publish?.until ? <DurationMenu visibility={publish} /> : null}
@@ -552,6 +577,7 @@ export function OfferCard({
   title,
   facts,
   until,
+  paused,
   sharing,
   open = false,
   onToggle,
@@ -570,6 +596,8 @@ export function OfferCard({
   facts: string[];
   /** The end of the item's publication while it is public. */
   until?: string;
+  /** The end the person chose, while the site's rule pauses the link. */
+  paused?: string;
   sharing?: ItemSharing;
   /** The item is the one open in the panel. */
   open?: boolean;
@@ -692,6 +720,7 @@ export function OfferCard({
               {facts.length ? factSeparator() : null}
               <OfferSeen
                 until={until}
+                paused={paused}
                 named={sharing?.available ? names.length : 0}
               />
             </>

@@ -31,6 +31,8 @@ const fi = {
     "Muutosta ei tehty: se sulkisi pois palvelun, jonka AI-avain on tallennettu tälle sivustolle. Poista tai vaihda avain ensin.",
   strandsOffer:
     "Muutosta ei tehty: se sulkisi pois palvelun, jota käyttöönotto ehdottaa. Vaihda ehdotus ensin.",
+  full: "Täydet oikeudet sallittu",
+  talk: "Vain keskustelu",
   gallery: "Laajennusvalikoima",
   builtin: "Vain sisäänrakennetut",
   mib: (n: string) => `${n} MiB`,
@@ -68,6 +70,12 @@ const fi = {
     mail: "IMAP-, CalDAV- ja CardDAV-tilit, myös iCloud, menevät tauolle, eikä uusia voi yhdistää. Habitat ei enää kerro niistä agenteille. Tilit ja salasanat säilyvät, ja jokainen voi poistaa omansa. Agentti, joka jo tuntee komennon, voi silti ajaa sen komentorivillä.",
     editor:
       "Itse asennetut laajennukset eivät lataudu editorin seuraavassa käynnistyksessä. Mitään ei poisteta.",
+    linksOff:
+      "Kaikki julkiset linkit menevät tauolle heti, myös jo lähetetyt. Linkin avaaja näkee, että linkit ovat tauolla. Omistaja voi perua linkin, ja muut toimivat taas, kun sääntö sallii, alkuperäiseen päivään asti. Palvelimen sisällä nimetyille jaettuihin tämä ei vaikuta.",
+    sharedOff:
+      "Muut kuin omistaja poistuvat yhteisistä keskusteluista muutamassa sekunnissa, eikä uusia voi kutsua. Omistaja voi jatkaa omaa keskusteluaan. Osallistujat, kutsut ja historia säilyvät.",
+    sharedTalk:
+      "Osallistujat voivat lukea ja kirjoittaa, mutta täydet oikeudet menevät tauolle, eikä niitä voi antaa. Osallistujan pyytämä ajo menettää työkalut seuraavasta kutsusta alkaen.",
     links:
       "Julkinen käyttö voi keskeytyä myös jo jaetuista linkeistä. Raja ei pidennä alkuperäistä voimassaoloaikaa.",
     files:
@@ -116,6 +124,8 @@ export const siteRulesText = catalog(
       "Nothing changed: this would exclude the service of the AI key stored for this site. Remove or replace the key first.",
     strandsOffer:
       "Nothing changed: this would exclude the service that onboarding suggests. Change the suggestion first.",
+    full: "Full rights allowed",
+    talk: "Talking only",
     gallery: "Extension gallery",
     builtin: "Built-in only",
     mib: (n) => `${n} MiB`,
@@ -152,6 +162,12 @@ export const siteRulesText = catalog(
       mail: "IMAP, CalDAV and CardDAV accounts, including iCloud, are paused and new ones can't be connected. Habitat stops telling agents about them. Accounts and passwords are kept, and people can remove their own. An agent that already knows a command can still run it from a shell.",
       editor:
         "Installed extensions won't load the next time the editor starts. Nothing is removed.",
+      linksOff:
+        "Every public link is paused at once, including links already sent. Anyone who opens one sees that links are paused. The owner can withdraw a link, and the others work again when the rule allows, until their original end date. Sharing with named people on the server is not affected.",
+      sharedOff:
+        "Everyone but the owner leaves shared conversations within seconds, and nobody new can be invited. Owners can keep working in their own conversations. Participants, invitations and history are kept.",
+      sharedTalk:
+        "Participants can read and write, but full rights are paused and can't be given. A run that a participant started loses its tools from the next call on.",
       links:
         "Links people already shared may pause. The limit never extends a link's original expiration date.",
       files:

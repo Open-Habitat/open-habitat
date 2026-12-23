@@ -374,6 +374,7 @@ export function OfferPanel({
             <OfferSeen
               words
               until={shown ? visibility?.until : undefined}
+              paused={visibility?.paused}
               named={
                 visibility?.sharing?.available
                   ? activeShareNames(visibility.sharing).length

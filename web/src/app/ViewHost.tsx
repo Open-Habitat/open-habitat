@@ -94,6 +94,7 @@ import {
 import {
   addressOf,
   defaultExpiry,
+  isPaused,
   isPublic,
   refreshViewLinks,
   setViewDuration,
@@ -268,10 +269,13 @@ function useItemVisibility(
   const sharing = useItemSharing(id);
   const follow = useItemFollow(id);
   const shown = !!controls?.maxDays && !!address && isPublic(address);
-  return controls && (controls.maxDays || sharing || follow)
+  const paused =
+    address && isPaused(address) ? address.public_until : undefined;
+  return controls && (controls.maxDays || sharing || follow || paused)
     ? {
         public: shown,
         until: shown ? address?.public_until : undefined,
+        paused,
         url: shown ? address?.share_url : undefined,
         maxDays: controls.maxDays ?? 0,
         sharing,
@@ -1388,6 +1392,7 @@ function OpenedViewPanel({
           <OfferSeen
             words
             until={shown ? visibility?.until : undefined}
+            paused={visibility?.paused}
             named={
               visibility?.sharing?.available
                 ? activeShareNames(visibility.sharing).length

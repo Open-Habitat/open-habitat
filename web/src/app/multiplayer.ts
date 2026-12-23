@@ -67,6 +67,8 @@ const validInvite = check(`${guestSchema.$id}#/$defs/invite`);
 const validState = check(guestSchema.$id);
 const validHistory = check(`${historySchema.$id}#/$defs/historyPage`);
 
+/** talk: full rights are paused. off: only the owner is in. */
+export type SharedRule = "talk" | "off";
 export type Role = "participant" | "full_rights";
 export type Member = {
   subject: string;
@@ -80,6 +82,8 @@ export type Member = {
 export type Members = {
   agent_id: string;
   generation: number;
+  /** The site's limit on shared conversations; absent: none. */
+  site_rule?: SharedRule;
   members: Member[];
   revocation?: "delivered" | "not_running" | "failed";
 };
@@ -186,9 +190,10 @@ export type GuestState = {
 };
 
 /** A read the person cannot act on: the share or the conversation is not
- * there for them (removed, archived, owner withdrawn), or the host is not. */
+ * there for them (removed, archived, owner withdrawn), the site's rule has
+ * paused shared conversations, or the host is not there. */
 export class Unavailable extends Error {
-  constructor(readonly reason: "gone" | "host" | "login") {
+  constructor(readonly reason: "gone" | "paused" | "host" | "login") {
     super(reason);
   }
 }
@@ -212,6 +217,14 @@ async function read<T>(
   }
   if (response.status === 401) throw new Unavailable("login");
   if (response.status === 404) throw new Unavailable("gone");
+  if (response.status === 409) {
+    const outcome = await writeOutcome(response);
+    throw new Unavailable(
+      outcome.kind === "refused" && outcome.code === "capability_off"
+        ? "paused"
+        : "host",
+    );
+  }
   if (!response.ok) throw new Unavailable("host");
   const value = await readJSON(response, limit).catch(() => {
     throw new Unavailable("host");
@@ -287,7 +300,12 @@ export async function releaseRequest(
 
 // The participant's reads and writes, through one share.
 export const readShares = (signal?: AbortSignal) =>
-  read<{ shares: Share[] }>("/api/v1/shared", validShares, 4 << 20, signal);
+  read<{ site_rule?: SharedRule; shares: Share[] }>(
+    "/api/v1/shared",
+    validShares,
+    4 << 20,
+    signal,
+  );
 export const readInvite = (share: string, signal?: AbortSignal) =>
   read<Invite>(`${shared(share)}/invite`, validInvite, 64 << 10, signal);
 export const readGuestState = (share: string, signal?: AbortSignal) =>

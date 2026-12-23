@@ -198,6 +198,18 @@ const fi = {
   placeholder: "Kirjoita viesti agentille",
   loadOlder: "Näytä aiemmat viestit",
   sendFailed: "Viestiä ei voitu lähettää. Teksti on yhä kentässä.",
+  // The site's shared_conversations rule.
+  pausedBadge: "Tauolla",
+  pausedTitle: "Yhteiset keskustelut ovat tauolla",
+  pausedDetail:
+    "Ylläpitäjä on poistanut yhteiset keskustelut käytöstä tällä palvelimella. Kutsusi ja keskustelu ovat tallessa, ja pääset takaisin, kun ne sallitaan taas.",
+  startRule:
+    "Ylläpitäjä on poistanut yhteiset keskustelut käytöstä tällä palvelimella.",
+  ruleOff:
+    "Ylläpitäjä on poistanut yhteiset keskustelut käytöstä. Muut eivät nyt näe tätä keskustelua, eikä ketään voi kutsua. Osallistujat pysyvät listassa, ja voit poistaa heidät. Sinä voit jatkaa keskustelua.",
+  ruleTalk:
+    "Ylläpitäjä sallii yhteisissä keskusteluissa vain keskustelun. Täydet oikeudet ovat tauolla: osallistujien viesteihin agentti vastaa ilman työkaluja.",
+  fullPaused: "Täydet oikeudet, tauolla",
   liveLost: "Yhteys katkesi. Keskustelu luetaan uudelleen.",
 };
 
@@ -386,6 +398,17 @@ export const multiplayerText = catalog(
     loadOlder: "Show earlier messages",
     sendFailed:
       "The message could not be sent. The text is still in the field.",
+    pausedBadge: "Paused",
+    pausedTitle: "Shared conversations are paused",
+    pausedDetail:
+      "The administrator has turned off shared conversations on this server. Your invitation and the conversation are kept, and you can return once they are allowed again.",
+    startRule:
+      "The administrator has turned off shared conversations on this server.",
+    ruleOff:
+      "The administrator has turned off shared conversations. Other people can't see this conversation now, and you can't invite anyone. Participants stay on the list, and you can remove them. You can keep working here yourself.",
+    ruleTalk:
+      "The administrator allows only talking in shared conversations. Full rights are paused: the agent answers participants without tools.",
+    fullPaused: "Full rights, paused",
     liveLost: "The connection dropped. The conversation is read again.",
   },
   { answers: { cancelled: "Cancelled" } },

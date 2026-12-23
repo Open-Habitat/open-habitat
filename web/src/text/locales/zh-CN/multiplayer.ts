@@ -174,5 +174,15 @@ export default locale("zh-CN", multiplayerText, {
   placeholder: "给智能体写消息",
   loadOlder: "显示更早的消息",
   sendFailed: "未能发送消息。文本仍在输入框中。",
+  pausedBadge: "已暂停",
+  pausedTitle: "共享对话已暂停",
+  pausedDetail:
+    "管理员已在此服务器上关闭共享对话。你的邀请和对话都会保留，重新允许后即可继续参与。",
+  startRule: "管理员已在此服务器上关闭共享对话。",
+  ruleOff:
+    "管理员已关闭共享对话。其他人目前看不到此对话，你也无法邀请任何人。参与者仍保留在列表中，你可以将其移除。你自己可以继续此对话。",
+  ruleTalk:
+    "管理员只允许在共享对话中交谈。完全访问权限已暂停：智能体回复参与者时不使用工具。",
+  fullPaused: "完全访问权限（已暂停）",
   liveLost: "连接已断开。正在重新读取对话。",
 });

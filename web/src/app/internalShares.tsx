@@ -22,6 +22,7 @@ import { useSharesSeen } from "./shareSeen";
 import {
   addressOf,
   ensureViewAddress,
+  isPaused,
   isPublic,
   moveViewLink,
   refreshViewLinks,
@@ -304,7 +305,12 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
         // The share may live on an older version's address; "only you" is
         // said of this one too.
         const own = addressOf(links, itemId);
-        if (privateOnly && own && own.address_id !== addressId && isPublic(own))
+        if (
+          privateOnly &&
+          own &&
+          own.address_id !== addressId &&
+          (isPublic(own) || isPaused(own))
+        )
           await setViewPublic(csrf, itemId, false, 1);
       } finally {
         refresh();
