@@ -54,7 +54,6 @@
   --ah-size-meta: 12.5px;
   --ah-size-label: var(--ah-size-meta);
   --ah-size-code: 12.5px;
-  --ah-size-small-min: 0px;
   --ah-emphasis-style: italic;
 
   --ah-lh-body: 1.6;
@@ -79,7 +78,6 @@
 :root:lang(zh) {
   --ah-lh-body: 1.75;
   --ah-lh-ui: 1.6;
-  --ah-size-small-min: 12px;
   --ah-size-label: max(12px, var(--ah-size-meta));
   --ah-emphasis-style: normal;
   line-break: strict;

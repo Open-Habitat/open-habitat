@@ -5,7 +5,7 @@
   flex: none;
 }
 .ah-assets-count-view {
-  font: 600 max(10px, var(--ah-size-small-min)) var(--ah-mono);
+  font: 600 10px var(--ah-mono);
   color: var(--ah-accent-ink);
 }
 .ah-assets-chip[aria-expanded="true"] {

@@ -36,7 +36,7 @@
 }
 .ah-wsi[data-size="m"][data-kind="glyph"] {
   border-radius: 6px;
-  font-size: max(10px, var(--ah-size-small-min));
+  font-size: 10px;
 }
 .ah-wsi[data-size="l"] {
   width: 40px;

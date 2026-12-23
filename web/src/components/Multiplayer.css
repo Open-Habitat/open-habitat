@@ -12,7 +12,7 @@
   border: 2px solid var(--ah-mp-hue);
   background: var(--ah-surface);
   color: var(--ah-ink);
-  font-size: max(10px, var(--ah-size-small-min));
+  font-size: 10px;
   font-weight: 600;
   overflow: hidden;
   position: relative;

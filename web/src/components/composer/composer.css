@@ -600,7 +600,7 @@
   flex: none;
   width: 10px;
   color: var(--ah-accent);
-  font-size: max(10px, var(--ah-size-small-min));
+  font-size: 10px;
 }
 .ah-choice-keys {
   display: flex;
@@ -811,7 +811,7 @@
   flex: none;
   padding: 0 5px;
   border-radius: 4px;
-  font: 600 max(11px, var(--ah-size-small-min)) var(--ah-mono);
+  font: 600 11px var(--ah-mono);
   color: var(--ah-source-2);
   background: color-mix(in srgb, var(--ah-source-2) 14%, transparent);
 }
