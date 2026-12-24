@@ -1,6 +1,6 @@
 ---
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 type: improvement
 status: open
 priority: normal
@@ -8,7 +8,7 @@ related: ['@conversation-owns-what-runs']
 preparation: ready
 lane: conversation-owns-what-runs
 lane_seq: 20
-blocked_by: ['@archive-stops-processes']
+blocked_by: ['@archive-stop-longer-grace']
 ---
 
 # A handoff stops background processes with a list instead of refusing
