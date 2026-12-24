@@ -1,7 +1,7 @@
 package integrations
 
 import (
-	"maps"
+	stdmaps "maps"
 	"slices"
 
 	"github.com/open-habitat/open-habitat/internal/msmcp"
@@ -83,7 +83,7 @@ func (c *Catalog) followMicrosoftRule() {
 		c.reconcile()
 	} else if limit != siterules.MicrosoftFull {
 		accounts, _ := c.accounts()
-		if !maps.Equal(c.microsoftHeld, c.microsoftPausedAccounts(accounts)) {
+		if !stdmaps.Equal(c.microsoftHeld, c.microsoftPausedAccounts(accounts)) {
 			c.reconcile()
 		}
 	}
