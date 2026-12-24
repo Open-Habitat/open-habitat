@@ -2,12 +2,13 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: release-gate
 source_ref: taskfleet:01majn4ybs7q7st98ymy5jwg4d/gate-ai-rule-tests-use-installed-rules
 originating_run: 01majn4ybs7q7st98ymy5jwg4d
 originating_run_kind: spinoff
+closed: 2026-12-24
 ---
 
 # AI rule tests read the host's installed rules and fail on a clean host
@@ -50,5 +51,5 @@ Run the tests with an empty `/opt` in a private mount namespace (`unshare -m`, t
 
 ## Acceptance Criteria
 
-- [ ] The listed tests pass on a host with no `/opt/open-habitat` and on one with an installation.
-- [ ] The production reader and its fail-closed behaviour are unchanged.
+- [x] The listed tests pass on a host with no `/opt/open-habitat` and on one with an installation.
+- [x] The production reader and its fail-closed behaviour are unchanged.

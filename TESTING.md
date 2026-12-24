@@ -10,11 +10,12 @@ All repository tests use synthetic homes, histories, identities and credentials.
 Real homes, Pi history, SSH agents, browser profiles and the live host stay out
 of these runs.
 
-Site-rule tests supply their own facts. Daemon package tests default to an
-empty snapshot; set `SiteRules` on a `PiDevice` or `siteRules` on a controller
-to exercise a particular rule or read error. The schedule fixture supplies
-its own `site` facts. Browser fixtures feed the synthetic broker snapshot to
-the daemon and gateway. Other nil readers may consult `/opt/open-habitat`.
+Site-rule tests supply their own facts. The daemon's shared rule reader defaults
+to an empty snapshot in package tests; set `SiteRules` on a `PiDevice` or
+`siteRules` on a controller to exercise a rule or read error. The schedule
+fixture supplies its own `site` facts. Browser fixtures feed the synthetic
+broker snapshot to the daemon and gateway. Other nil readers may consult
+`/opt/open-habitat`.
 Check changed fixtures as the ordinary user in a private mount namespace with
 an empty tmpfs over `/opt`, so an installed site's settings cannot mask a
 missing fixture.
