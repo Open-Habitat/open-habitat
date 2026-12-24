@@ -51,8 +51,8 @@ language in the same change. Three things enforce it:
    already use for AI tools, not literal translations.
 5. Typography that the language needs goes under `:lang(<tag>)` in
    `design-system/tokens/typography.css`: a named system font stack after
-   Instrument Sans, line heights, and `--ah-tracking-caps: 0` for a script
-   without letter case.
+   Instrument Sans, line heights, and `--ah-tracking-caps: 0` with
+   `--ah-caps: none` for a script without letter case.
 
 `node web/scripts/catalog-translate.mjs --extract <tag>` lists every message
 in Finnish, US and UK English beside the language's own, as the source of a
@@ -66,6 +66,11 @@ meaning. Before the new language is registered, `node web/scripts/catalog-transl
   component adds no words, spaces or punctuation around it, because word
   order and punctuation differ between languages (a full-width colon carries
   its own space).
+- Where a component does set two whole sentences, or a label and an element,
+  one after another, `sentences()` and `gapAfter()` in `i18n/facts.ts` put the
+  space between them, because full-width punctuation carries its own;
+  `listComma()`, `clauseComma()`, `quoted()`, `fullStop()` and `colon()` are
+  the marks around elements.
 - Units, clock words, separators and date styles are messages too: a stage
   takes `seconds(14)`, not `` `${s} s` `` in a component; facts on one line
   are joined with `factSeparator()`.
