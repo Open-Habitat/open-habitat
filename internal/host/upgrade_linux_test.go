@@ -294,8 +294,7 @@ func TestUpgradeAcceptanceIsOwnerBoundAndSplitSafe(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer l.Close()
-	n := &nativeUpgrade{}
-	if ok, e := n.accepted(l, *r.Operation); e != nil || ok {
+	if ok, e := l.acceptedUpgrade(*r.Operation); e != nil || ok {
 		t.Fatal(ok, e)
 	}
 	name := r.Operation.ID + "-upgrade-accepted.json"
@@ -303,18 +302,18 @@ func TestUpgradeAcceptanceIsOwnerBoundAndSplitSafe(t *testing.T) {
 	if e = replacePrivateAt(l.fd, name+".next", b); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = n.accepted(l, *r.Operation); !errors.Is(e, ErrRecovery) {
+	if _, e = l.acceptedUpgrade(*r.Operation); !errors.Is(e, ErrRecovery) {
 		t.Fatal("split acceptance was replay permission", e)
 	}
 	if e = unix.Renameat(l.fd, name+".next", l.fd, name); e != nil {
 		t.Fatal(e)
 	}
-	if ok, e := n.accepted(l, *r.Operation); e != nil || !ok {
+	if ok, e := l.acceptedUpgrade(*r.Operation); e != nil || !ok {
 		t.Fatal(ok, e)
 	}
 	foreign := *r.Operation
 	foreign.OwnerGeneration = strings.Repeat("e", 64)
-	if _, e = n.accepted(l, foreign); !errors.Is(e, ErrRecovery) {
+	if _, e = l.acceptedUpgrade(foreign); !errors.Is(e, ErrRecovery) {
 		t.Fatal("foreign owner accepted", e)
 	}
 }

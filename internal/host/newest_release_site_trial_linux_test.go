@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -49,7 +50,7 @@ func TestNewestReleaseTrialPlanBinding(t *testing.T) {
 }
 
 func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
-	for _, scenario := range []string{"before site rename", "after site rename", "before selector switch", "after selector switch", "unknown site", "unknown selector", "changed original binary", "other owner", "unfinished prior operation", "completed operation with pending home", "known target before fresh start", "changed source before fresh start", "changed target before journal", "changed writer before probe", "invalid site endpoint", "missing current switch", "stop before journal", "changed work before quiescing", "changed doctor before quiescing", "socket still open", "doctor failed", "wrong running bytes", "missing listeners", "worker guard missing", "inactive source"} {
+	for _, scenario := range []string{"before site rename", "after site rename", "before selector switch", "after selector switch", "unknown site", "unknown selector", "changed original binary", "other owner", "unfinished prior operation", "completed operation with pending home", "known target before fresh start", "changed source before fresh start", "changed target before journal", "changed writer before probe", "invalid site endpoint", "missing current switch", "stop before journal", "changed work before quiescing", "changed doctor before quiescing", "socket still open", "doctor failed", "wrong running bytes", "missing listeners", "worker guard missing", "inactive source", "home blocker while serving", "late home after closure", "home reply lost", "home continuity missing", "home guard unverified"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := t.Context()
 			d, req, events, owner := upgradeTestDriver(t)
@@ -156,6 +157,17 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 			priorPending := scenario == "completed operation with pending home"
 			sourceWriter := filepath.Join(sourceGen, "core", member)
 			homes := []upgradeUser{{Name: "fixture", UID: 12345}}
+			withHomes := strings.HasPrefix(scenario, "home ") || scenario == "late home after closure"
+			if withHomes {
+				homes[0].UID, homes[0].GID = d.owner, uint32(os.Getgid())
+				dir := filepath.Join(root, "native-plans")
+				mustSelector(t, os.Mkdir(dir, 0711))
+				s.Taskfleet = &trialHomePlans{
+					Dir: dir, Nonce: strings.Repeat("d", 32),
+					Target: trialHomeArtifact{filepath.Join(targetGen, "core", member), pin.Writer.SHA, pin.Writer.Version},
+					Homes:  []trialBoundHome{{Name: homes[0].Name, UID: homes[0].UID, GID: homes[0].GID, Home: "/home/fixture/.taskfleet", Identity: "fixture mount"}},
+				}
+			}
 			s.WorkDigest = trialWorkDigest(homes)
 			doctor := DoctorReport{Serving: "gateway_active_unfenced", Ready: true, Findings: []Finding{}}
 			if scenario == "inactive source" {
@@ -343,6 +355,107 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 				}
 				n, err := trialSwitchEndpoints(stored, d.owner)
 				return n == len(links)+1, err
+			}
+			if withHomes {
+				pending := scenario == "home reply lost" || scenario == "home continuity missing"
+				d.finishAccepted = func(context.Context, *Lock, Operation) (bool, error) {
+					t.Fatal("an unaccepted operation entered accepted recovery")
+					return false, nil
+				}
+				var state []trialHomeResult
+				applyCalls := 0
+				bind := func(_ context.Context, h trialBoundHome) error {
+					if h.Identity != "fixture mount" || h.Home != "/home/fixture/.taskfleet" {
+						return ErrTrust
+					}
+					return nil
+				}
+				d = withTrialHomeAdmission(d, draft, trialHomeChecks{
+					binding: bind,
+					guard: func(context.Context, trialSwitch) error {
+						if scenario == "home guard unverified" {
+							return ErrTrust
+						}
+						return nil
+					},
+					run: func(_ context.Context, who upgradeUser, exe string, args ...string) ([]byte, []byte, error) {
+						if who.Name != homes[0].Name || who.UID != homes[0].UID || exe != "/bin/sh" || args[4] != s.Taskfleet.Target.Path {
+							t.Fatalf("wrong native invocation %v %q %v", who, exe, args)
+						}
+						dry := args[len(args)-1] == "--dry-run"
+						if !dry {
+							applyCalls++
+							if pending {
+								return nil, nil, interrupted
+							}
+						} else if code := scenario; code == "home blocker while serving" || code == "home continuity missing" && applyCalls > 0 && pending {
+							return nil, []byte(`{"schema_version":1,"error":{"code":"foreign_inhibit","details":{"contract":1,"next":"original-owner","inhibited":true}}}`), interrupted
+						}
+						status := "done"
+						if dry && applyCalls > 0 && !pending {
+							status = "current"
+						} else if dry {
+							status = "ready"
+						}
+						operation := s.Taskfleet.plan(s.Taskfleet.Homes[0]).Operation
+						return fmt.Appendf(nil, `{"schema_version":1,"data":{"contract":1,"dry_run":%t,"operation":%q,"state":%q,"after":"isolated-5","required":[],"would":[],"inhibited":false}}`, dry, operation, status), nil, nil
+					},
+				}, func(context.Context) ([]upgradeUser, error) {
+					if scenario == "late home after closure" {
+						return append(homes[:len(homes):len(homes)], upgradeUser{Name: "new-fixture", UID: 23456, GID: 23456}), nil
+					}
+					return homes, nil
+				}, func(results []trialHomeResult) { state = results })
+				r, err := executeUpgrade(ctx, req, d)
+				switch scenario {
+				case "home blocker while serving":
+					if err == nil || len(*events) != 0 || applyCalls != 0 || len(state) != 1 || state[0].Reason != "foreign_inhibit" {
+						t.Fatalf("serving preview did not report native refusal: %+v %v %v %+v", r, err, *events, state)
+					}
+				case "late home after closure", "home continuity missing", "home guard unverified":
+					if err == nil || opened || r.EntryClosure != "verified_closed" || scenario == "late home after closure" && applyCalls != 0 {
+						t.Fatalf("unproved acceptance escaped the site fence: %+v %v %v", r, err, *events)
+					}
+					if scenario == "home continuity missing" {
+						if r.Operation.Phase != "verified" {
+							t.Fatalf("fixture did not reach pre-acceptance: %+v", r)
+						}
+						pending = false
+						resumed, err := executeUpgrade(ctx, req, d)
+						if err != nil || !opened || resumed.Operation.ID != r.Operation.ID || applyCalls != 2 {
+							t.Fatalf("unaccepted retry deadlocked behind acceptance: %+v %v", resumed, err)
+						}
+					}
+				case "home reply lost":
+					if err != nil || !opened || r.Outcome != "upgraded" || applyCalls != 1 || len(state) != 1 || state[0].State != "pending" {
+						t.Fatalf("safe deferral held the site closed: %+v %v %+v", r, err, state)
+					}
+					s.Operation = r.Operation.ID
+					h := s.Taskfleet.Homes[0]
+					denied, e := s.Taskfleet.launch(ctx, s, d.owner, h, bind)
+					if e == nil || denied.Retry != trialHomeRetry(s) {
+						t.Fatalf("pending home started or lost its retry: %+v %v", denied, e)
+					}
+					l, err := openOperationLock(ctx, d.journal, d.owner, d.now)
+					mustSelector(t, err)
+					other, err := l.Begin("apply", strings.Repeat("e", 64), s.Pins.Target)
+					mustSelector(t, err)
+					other, err = l.Advance(other, "completed", "completed", "")
+					mustSelector(t, err)
+					if err := checkTrialPriorAdmission(ctx, l, other, &s, homes, run); !errors.Is(err, ErrTaskfleetCutover) {
+						t.Fatalf("another journal operation hid pending admission: %v", err)
+					}
+					mustSelector(t, l.Close())
+					pending = false
+					*events = nil
+					r, err = executeTrialUpgrade(ctx, req, d)
+					if err != nil || r.Outcome != "no_change" || applyCalls != 2 || len(*events) != 0 {
+						t.Fatalf("home retry took another outage: %+v %v %v", r, err, *events)
+					}
+					_, err = s.Taskfleet.launch(ctx, s, d.owner, h, bind)
+					mustSelector(t, err)
+				}
+				return
 			}
 			r, err := executeUpgrade(ctx, req, d)
 			if !errors.Is(err, interrupted) || r.Operation == nil || (r.Operation.Phase != "activating" && r.Operation.Phase != "verifying") || r.EntryClosure != "verified_closed" || opened {

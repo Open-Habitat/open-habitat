@@ -407,8 +407,8 @@ type upgradeAcceptance struct {
 	OwnerGeneration string `json:"owner_generation"`
 }
 
-func (n *nativeUpgrade) accepted(l *Lock, o Operation) (bool, error) {
-	b, e := readPrivateAt(l.fd, o.ID+"-upgrade-accepted.json", 0)
+func (l *Lock) acceptedUpgrade(o Operation) (bool, error) {
+	b, e := readPrivateAt(l.fd, o.ID+"-upgrade-accepted.json", l.owner)
 	if errors.Is(e, os.ErrNotExist) {
 		if unix.Fstatat(l.fd, o.ID+"-upgrade-accepted.json.next", &unix.Stat_t{}, unix.AT_SYMLINK_NOFOLLOW) != unix.ENOENT {
 			return false, upgradeRecovery("publication_split")
@@ -440,7 +440,7 @@ func (n *nativeUpgrade) open(ctx context.Context, l *Lock, o Operation) error {
 	return removeUpgradeFence()
 }
 func (n *nativeUpgrade) finishAccepted(ctx context.Context, l *Lock, o Operation) (bool, error) {
-	accepted, e := n.accepted(l, o)
+	accepted, e := l.acceptedUpgrade(o)
 	if e != nil || !accepted {
 		return false, e
 	}
@@ -489,7 +489,7 @@ func (n *nativeUpgrade) finishAccepted(ctx context.Context, l *Lock, o Operation
 	return true, nil
 }
 func (n *nativeUpgrade) complete(ctx context.Context, l *Lock, o Operation) (bool, error) {
-	accepted, e := n.accepted(l, o)
+	accepted, e := l.acceptedUpgrade(o)
 	if e != nil || !accepted {
 		return false, e
 	}

@@ -430,7 +430,11 @@ func verifyPayloadTree(ctx context.Context, dir string, a ReleaseArtifact, platf
 // selector stops collection without removing anything. An entry is renamed
 // into staging before deletion, so an interrupted removal never leaves a
 // partial tree under its content name.
-func collectPayloads(prefix string, keep map[string]bool, owner uint32) error {
+func collectPayloads(prefix string, keep map[string]bool, owner uint32, keepPaths ...string) error {
+	trialPaths, err := trialPayloadPaths(prefix, owner)
+	if err != nil {
+		return err
+	}
 	store := prefix + "/payloads"
 	entries, e := os.ReadDir(store)
 	if errors.Is(e, os.ErrNotExist) {
@@ -456,6 +460,19 @@ func collectPayloads(prefix string, keep map[string]bool, owner uint32) error {
 	refer := func(path string) {
 		if rest, ok := strings.CutPrefix(path, store+"/"); ok {
 			refs[strings.SplitN(rest, "/", 2)[0]] = true
+		}
+	}
+	for _, path := range append(keepPaths, trialPaths...) {
+		refer(path)
+		// A runtime path under a retained generation may use its payload
+		// link, even when it did not appear as a physical path in the plan.
+		if rest, ok := strings.CutPrefix(path, prefix+"/generations/"); ok {
+			name, _, _ := strings.Cut(rest, "/")
+			target, err := os.Readlink(filepath.Join(prefix, "generations", name, "payloads"))
+			if err != nil {
+				return err
+			}
+			refer(target)
 		}
 	}
 	gens, e := os.ReadDir(prefix + "/generations")

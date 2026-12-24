@@ -24,6 +24,7 @@ type trialSwitch struct {
 	Machine, WorkDigest, DoctorDigest    string
 	Pins                                 trialPins
 	Selectors                            []trialSelector
+	Taskfleet                            *trialHomePlans `json:",omitempty"`
 }
 
 type trialSelector struct{ Path, Before, After string }
@@ -93,6 +94,9 @@ func recordTrialSwitch(l *Lock, o Operation, s trialSwitch) error {
 		return err
 	}
 	if err := verifyTrialGeneration(s.TargetGeneration, s.TargetRuntime, s.Pins.TargetBinary, s.Pins.Target, s.Pins.Writer, l.owner); err != nil {
+		return err
+	}
+	if err := s.verifyTrialTaskfleet(l.owner); err != nil {
 		return err
 	}
 	name := o.ID + "-trial-switch.json"
@@ -209,6 +213,9 @@ func bindTrialSwitch(ctx context.Context, journal, approval, sitePath, machine s
 		if s.WorkDigest != trialWorkDigest(work) {
 			return ErrStalePlan
 		}
+		if s.Taskfleet != nil {
+			return s.Taskfleet.matchScope(work)
+		}
 		return trialPriorHomes(ctx, s.Pins.SourceWriter, s.SourceRuntime, owner, work, run)
 	}
 	fd, err := openDir(journal, owner, true)
@@ -248,6 +255,9 @@ func bindTrialSwitch(ctx context.Context, journal, approval, sitePath, machine s
 			if o.Status != "completed" {
 				return "", ErrRecovery
 			}
+			if err := checkTrialPriorAdmission(ctx, l, o, draft, work, run); err != nil {
+				return "", err
+			}
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return "", err
 		}
@@ -286,6 +296,8 @@ func checkTrialBeforeQuiescing(ctx context.Context, l *Lock, o Operation, work [
 	}
 	if s.WorkDigest != trialWorkDigest(work) || !doctor.Ready || s.DoctorDigest != doctorDigest(doctor) {
 		err = ErrStalePlan
+	} else if s.Taskfleet != nil {
+		err = s.Taskfleet.matchScope(work)
 	} else {
 		err = trialPriorHomes(ctx, s.Pins.SourceWriter, s.SourceRuntime, l.owner, work, run)
 	}

@@ -177,7 +177,7 @@ func (n *nativeApply) stageGeneration(ctx context.Context, activate bool) error 
 	keep := map[string]bool{payloadsName(artifacts): true}
 	// Reclaiming space is not part of the upgrade's promise; a refusal to
 	// collect (anything unreadable) removes nothing and must not block it.
-	_ = collectPayloads(installPrefix, keep, 0)
+	_ = collectPayloads(installPrefix, keep, 0, n.keepPayloadPaths...)
 	payloads, timings, e := r.ensurePayloads(ctx, artifacts, installPrefix, parent, func(name string) (io.ReadCloser, error) { return source.Open(name) }, 0, func() int64 { return time.Now().UnixMilli() })
 	if e != nil {
 		return errors.Join(ErrRuntimeStage, e)

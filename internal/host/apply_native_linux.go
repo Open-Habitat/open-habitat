@@ -487,6 +487,9 @@ type nativeApply struct {
 	// Same-release repair verifies the installed release, not staging left by
 	// a different invocation.
 	verifySelectedRelease bool
+	// The tagged direct trial supplies its authenticated inventory before
+	// the operation journal exists. The named-source path leaves this nil.
+	keepPayloadPaths []string
 }
 
 func (n *nativeApply) structureRelease() (AuthenticatedRelease, error) {
