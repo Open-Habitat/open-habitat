@@ -914,6 +914,11 @@ export function Composer({
           draft.current = { ...current, value: next };
           if (item.focus) attachFocus.current = uploaded.reference;
           showSaved(uploaded.reference);
+          // Saving the attachment edits the draft after the picker, paste or
+          // drop event has gone. This is not an unsolicited footer closure.
+          field.current?.dispatchEvent(
+            new Event("ah:draft-edit", { bubbles: true }),
+          );
           current.onChange(next);
         }
         updatePending(pending.current.filter((entry) => entry.id !== item.id));

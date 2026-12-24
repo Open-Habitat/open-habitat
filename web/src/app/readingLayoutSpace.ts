@@ -271,7 +271,10 @@ export function useReadingLayoutSpace({
           !["Enter", " ", "Escape"].includes((event as KeyboardEvent).key)
         )
           return;
-        const draft = event.type === "input" || event.type === "beforeinput";
+        const draft =
+          event.type === "input" ||
+          event.type === "beforeinput" ||
+          event.type === "ah:draft-edit";
         if (
           !draft &&
           (!(event.target instanceof Element) ||
@@ -293,6 +296,7 @@ export function useReadingLayoutSpace({
       };
       frame?.addEventListener("beforeinput", userAction, true);
       frame?.addEventListener("input", userAction, true);
+      frame?.addEventListener("ah:draft-edit", userAction, true);
       frame?.addEventListener("click", userAction, true);
       frame?.addEventListener("pointerup", userAction, true);
       frame?.addEventListener("keydown", userAction, true);
@@ -303,6 +307,7 @@ export function useReadingLayoutSpace({
         stop: () => {
           frame?.removeEventListener("beforeinput", userAction, true);
           frame?.removeEventListener("input", userAction, true);
+          frame?.removeEventListener("ah:draft-edit", userAction, true);
           frame?.removeEventListener("click", userAction, true);
           frame?.removeEventListener("pointerup", userAction, true);
           frame?.removeEventListener("keydown", userAction, true);

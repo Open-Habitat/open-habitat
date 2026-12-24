@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
@@ -43,7 +44,7 @@ for (const width of [1440, 1024, 800, 390]) {
   test(`composer stack gaps and edges at ${width}`, async ({
     page,
     browser,
-  }) => {
+  }, info) => {
     test.setTimeout(180000);
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -175,6 +176,34 @@ for (const width of [1440, 1024, 800, 390]) {
       await send(page, "A queued steer");
       await expect(page.getByTestId("composer-queue")).toBeVisible();
       await measure("queued");
+      const attachmentFrame = () =>
+        page.locator(".ah-conversation-stream").evaluate((feed) => {
+          const box = (selector: string) => {
+            const el = document.querySelector(selector);
+            return el?.getClientRects().length
+              ? el.getBoundingClientRect().toJSON()
+              : null;
+          };
+          return {
+            stream: feed.getBoundingClientRect().toJSON(),
+            work: box(".ah-turn-working"),
+            queue: box('[data-testid="composer-queue"]'),
+            offer: box('[data-testid="next-waiting"]'),
+            chips: box(".ah-attachment-chips"),
+            retained: (feed as HTMLElement).style.getPropertyValue(
+              "--ah-reading-space",
+            ),
+          };
+        });
+      const before = await attachmentFrame();
+      let releaseUpload = () => {};
+      const uploadHeld = new Promise<void>((resolve) => {
+        releaseUpload = resolve;
+      });
+      await page.route("**/api/v1/attachments", async (route) => {
+        await uploadHeld;
+        await route.continue();
+      });
       const chooser = page.waitForEvent("filechooser");
       await page.getByTestId("attach-file").click();
       await (await chooser).setFiles({
@@ -182,10 +211,29 @@ for (const width of [1440, 1024, 800, 390]) {
         mimeType: "text/plain",
         buffer: Buffer.from("Synthetic attachment"),
       });
-      await expect(
-        page.locator(".ah-composer > .ah-attachment-chips"),
-      ).toBeVisible();
+      let pending: Awaited<ReturnType<typeof attachmentFrame>>;
+      try {
+        await expect(page.getByTestId("attachment-cancel")).toBeVisible();
+        // Observe the pending chip after the picker input has had its frame.
+        await page.evaluate(
+          () =>
+            new Promise<void>((done) => requestAnimationFrame(() => done())),
+        );
+        pending = await attachmentFrame();
+      } finally {
+        releaseUpload();
+      }
+      await expect(page.getByTestId("attachment-remove")).toBeVisible();
       await expect(page.getByTestId("next-waiting")).toHaveCount(0);
+      const path = info.outputPath("attachment-frames.json");
+      await writeFile(
+        path,
+        JSON.stringify({ before, pending, saved: await attachmentFrame() }),
+      );
+      await info.attach("attachment-frames", {
+        path,
+        contentType: "application/json",
+      });
       await measure("attachment");
       await page.getByTestId("attachment-remove").click();
       await page.getByTestId("composer-restore-queue").click();

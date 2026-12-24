@@ -106,6 +106,14 @@ function layout() {
       fireEvent.input(view.getByRole("textbox"));
       act(resize);
     },
+    applyUploadedAttachment: (space: number) => {
+      fireEvent(
+        view.getByRole("textbox"),
+        new Event("ah:draft-edit", { bubbles: true }),
+      );
+      height += space;
+      act(resize);
+    },
     space: () => [tail(), inline()],
   };
 }
@@ -145,6 +153,17 @@ it("does not hold a shrinking draft and releases on new reply text even on the s
   editDraft(30);
   expect(space()).toEqual([0, 0]);
   view.unmount();
+});
+
+it("treats a delayed attachment write as drafting, not as an automatic closure", async () => {
+  const { applyUploadedAttachment, visualChange, space } = layout();
+  applyUploadedAttachment(48);
+  expect(space()).toEqual([0, 0]);
+  await act(
+    () => new Promise<void>((done) => requestAnimationFrame(() => done())),
+  );
+  visualChange(42, 0);
+  expect(space()).toEqual([42, 0]);
 });
 
 it("does not hold a fitting first conversation or keep the space after a new message", () => {
