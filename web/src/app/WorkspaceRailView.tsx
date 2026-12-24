@@ -41,7 +41,7 @@ import {
   useQuietFoldChoice,
 } from "./quietFold";
 import { railKeyboardOrder, useRailKeyboard } from "./railKeyboard";
-import { type RailNow, railNow } from "./railNow";
+import { type RailNow, type RailProjection, railNow } from "./railNow";
 import { openSwitcher } from "./SwitcherHost";
 import { switcherKey } from "./searchJump";
 import { serverInfo, serverInformationChanges } from "./serverAdministration";
@@ -109,9 +109,17 @@ export function useRailNow({
   store?: ConversationStore;
   snapshot?: Snapshot;
   names?: ReadonlyMap<string, string>;
-}): RailNow {
+}): RailProjection {
   const metadata = useConversationMetadata(store);
-  if (!snapshot) return { yours: [], running: [], quiet: [], hints: new Map() };
+  if (!snapshot)
+    return {
+      yours: [],
+      running: [],
+      quiet: [],
+      hints: new Map(),
+      statuses: new Map(),
+      counts: new Map(),
+    };
   return railNow({
     ...rest,
     snapshot,

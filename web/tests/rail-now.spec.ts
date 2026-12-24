@@ -143,6 +143,73 @@ test("@rail-now a new conversation waits in Sinun vuorosi until its first messag
   await expect(row.getByTestId("rail-close-conversation")).toHaveCount(0);
 });
 
+for (const width of [1440, 390]) {
+  test(`@state-agreement a resting reply after restart has one state at ${width}px`, async ({
+    page,
+  }) => {
+    await page.request.get("/fixture/conversations-reset");
+    await page.request.get("/fixture/scenario?value=ready");
+    await page.request.get("/fixture/keep-workspaces?names=ordinary-dir");
+    await page.goto("/workspaces");
+    await page.getByTestId("github-sign-in").click();
+    await page.locator('a[href*="code=42"]').click();
+    const nav = page.getByTestId("workspace-navigation");
+    const workspace = await nav
+      .getByTestId("rail-only-workspace-link")
+      .getAttribute("href");
+    if (!workspace) throw new Error("Missing workspace link");
+    await nav.getByTestId("rail-only-workspace-link").click();
+    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await page.getByTestId("message-input").fill("Sample checklist");
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    const id = new URL(page.url()).searchParams.get("conversation");
+    const row = nav.getByTestId("rail-yours").getByTestId(`agent-item-${id}`);
+    await expect(row.getByTestId("rail-mark")).toHaveAttribute(
+      "data-state",
+      "read",
+      { timeout: 30000 },
+    );
+
+    // The restarted daemon knows the last reply and its read receipt, but
+    // no longer has the previous process's command observation.
+    await page.route("**/api/v1/snapshot", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const agent = body.agents.find(
+        (a: { agent_id: string }) => a.agent_id === id,
+      );
+      if (agent) {
+        agent.process = "unknown";
+        agent.activity = "unknown";
+      }
+      await route.fulfill({ response, json: body });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(workspace);
+    if (width === 390) {
+      await page.getByTestId("navigation-open").click();
+      await expect(nav.getByTestId("rail-yours")).toBeInViewport();
+    }
+    await expect(row).toBeVisible();
+    const waiting = await nav
+      .getByTestId("rail-yours")
+      .locator('[data-testid^="agent-item-"]')
+      .count();
+    const card = page.getByTestId(`conversation-card-${id}`);
+    const readLabel = /odottaa vastaustasi|waiting for your reply/i;
+    await expect(card).toContainText(readLabel);
+    await expect(page.locator(".ah-workspace-summary")).toContainText(
+      new RegExp(`^${waiting} (odottaa sinua|waiting for you)`),
+    );
+    await page.goto("/workspaces");
+    await expect(card).toBeVisible();
+    await expect(card).toContainText(readLabel);
+  });
+}
+
 test("@rail-now an unsent conversation is reachable before creation replies and closes from its rail row", async ({
   page,
 }) => {

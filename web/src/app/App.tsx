@@ -33,7 +33,10 @@ import {
   LinkSignInNotice,
 } from "../components/ConversationLink";
 import { ExplainMode } from "../components/ExplainMode";
-import { HomeWorkspaces } from "../components/HomeWorkspaces";
+import {
+  type HomeConversation,
+  HomeWorkspaces,
+} from "../components/HomeWorkspaces";
 import { Landing } from "../components/Landing";
 import { LoginErrorNotice } from "../components/LoginCard";
 import { refused } from "../components/ModelPicker";
@@ -1814,7 +1817,7 @@ export function App() {
     ),
     store: conversationStore,
     snapshot,
-    workspaces: visible,
+    workspaces: listedWorkspaces,
     daemonSessions,
     // The rows say a lost connection only once its banner does, so a brief
     // drop does not flash every row.
@@ -2655,69 +2658,62 @@ export function App() {
     }
     void navigate(ownerConversation(id)?.href ?? `/agents/${id}`);
   };
-  const returnConversations: (ReturnConversation & { workspaceId: string })[] =
-    (snapshot?.agents ?? [])
-      .filter(
-        (a) =>
-          a.archive !== "archived" &&
-          snapshot?.workspaces.some(
-            (w) =>
-              w.workspace_id === a.workspace_id && w.presence === "present",
-          ),
-      )
-      .map((a) => {
-        const workspace = snapshot?.workspaces.find(
-          (w) => w.workspace_id === a.workspace_id,
-        );
-        const daemonSession = browserOwned(a, daemonSessions);
-        return {
-          id: a.agent_id,
-          workspaceId: a.workspace_id,
-          revision: a.changed_at ?? a.observation_token,
-          href: daemonSession
-            ? `/workspaces/${a.workspace_id}?conversation=${a.agent_id}`
-            : `/agents/${a.agent_id}`,
-          title: agentTitle(a.title),
-          workspace: workspace?.display_name ?? workspace?.name ?? "",
-          browserSession: daemonSession,
-          history: a.history,
-          process: phase === "stale" ? "stale" : a.process,
-          command:
-            phase === "stale"
-              ? undefined
-              : a.activity === "running"
-                ? "accepted"
-                : a.activity === "idle"
-                  ? "idle"
-                  : undefined,
-          liveActivity:
-            phase === "stale"
-              ? undefined
-              : a.activity === "running"
-                ? a.live_tail.at(-1)?.kind
-                : undefined,
-          runActive: phase === "stale" ? undefined : a.run_active,
-          waitingOn: phase === "stale" ? undefined : a.waiting_on,
-          pendingQuestion: phase !== "stale" && !!a.pending_question,
-          pendingLabel: closing.has(a.agent_id) ? t.app.closing : undefined,
-          worktree: a.worktree_id
-            ? (() => {
-                const place = workspace?.worktrees?.find(
-                  (w) => w.worktree_id === a.worktree_id,
-                );
-                const git = place?.git_summary;
-                return {
-                  branch: place?.branch ?? git?.branch,
-                  base: git?.base?.name,
-                  ahead: git?.base?.ahead,
-                  behind: git?.base?.behind,
-                  dirty: git?.dirty_count,
-                  merged: worktreeMerged(place),
-                };
-              })()
-            : undefined,
-        };
-      });
+  const returnConversations: HomeConversation[] = (snapshot?.agents ?? [])
+    .filter(
+      (a) =>
+        a.archive !== "archived" &&
+        snapshot?.workspaces.some(
+          (w) => w.workspace_id === a.workspace_id && w.presence === "present",
+        ),
+    )
+    .map((a) => {
+      const workspace = snapshot?.workspaces.find(
+        (w) => w.workspace_id === a.workspace_id,
+      );
+      const daemonSession = browserOwned(a, daemonSessions);
+      const status = now.statuses.get(a.agent_id);
+      return {
+        id: a.agent_id,
+        workspaceId: a.workspace_id,
+        status,
+        revision: a.changed_at ?? a.observation_token,
+        href: daemonSession
+          ? `/workspaces/${a.workspace_id}?conversation=${a.agent_id}`
+          : `/agents/${a.agent_id}`,
+        title: agentTitle(a.title),
+        workspace: workspace?.display_name ?? workspace?.name ?? "",
+        browserSession: daemonSession,
+        history: a.history,
+        process: phase === "stale" ? "stale" : a.process,
+        command: status?.command,
+        liveActivity:
+          phase === "stale"
+            ? undefined
+            : a.activity === "running"
+              ? a.live_tail.at(-1)?.kind
+              : undefined,
+        runActive: status?.runActive ?? a.run_active,
+        waitingOn: phase === "stale" ? undefined : a.waiting_on,
+        pendingQuestion: phase !== "stale" && !!a.pending_question,
+        pendingLabel: closing.has(a.agent_id) ? t.app.closing : undefined,
+        worktree: a.worktree_id
+          ? (() => {
+              const place = workspace?.worktrees?.find(
+                (w) => w.worktree_id === a.worktree_id,
+              );
+              const git = place?.git_summary;
+              return {
+                branch: place?.branch ?? git?.branch,
+                base: git?.base?.name,
+                ahead: git?.base?.ahead,
+                behind: git?.base?.behind,
+                dirty: git?.dirty_count,
+                merged: worktreeMerged(place),
+              };
+            })()
+          : undefined,
+      };
+    });
   const cardArchiveReason = (conversation: ReturnConversation) => {
     const agent = snapshot?.agents.find((a) => a.agent_id === conversation.id);
     if (
@@ -3031,7 +3027,7 @@ export function App() {
         conversations={returnConversations.filter(
           (c) => c.workspaceId === ws.workspace_id,
         )}
-        store={conversationStore}
+        turns={now.counts.get(ws.workspace_id)}
         csrf={
           phase === "authenticated" && snapshot?.write_state !== "read_only"
             ? csrf
@@ -4204,7 +4200,19 @@ export function App() {
             visible.some((w) => w.workspace_id === c.workspaceId),
           )}
           newReason={interactiveCreateReason}
-          store={conversationStore}
+          turns={visible.reduce(
+            (total, w) => {
+              const counts = now.counts.get(w.workspace_id);
+              return counts
+                ? {
+                    yours: total.yours + counts.yours,
+                    working: total.working + counts.working,
+                    background: total.background + counts.background,
+                  }
+                : total;
+            },
+            { yours: 0, working: 0, background: 0 },
+          )}
           archiveReason={cardArchiveReason}
           onArchive={archiveFromCard}
           onNew={

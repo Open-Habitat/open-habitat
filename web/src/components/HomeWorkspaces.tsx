@@ -1,11 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
-import {
-  type ConversationStore,
-  heldStatus,
-  useConversationMetadata,
-} from "../app/conversationStore";
 import type { RecapRead } from "../app/conversations";
 import { currentRecap, readRecap } from "../app/conversations";
+import type { ConversationStatus, WorkspaceTurns } from "../app/railNow";
 import type { Workspace } from "../app/snapshot";
 import { liveText } from "../i18n";
 import { homeWorkspacesText } from "../text/homeWorkspaces";
@@ -27,7 +23,30 @@ const txt = liveText(homeWorkspacesText);
 export type HomeConversation = ReturnConversation & {
   workspaceId: string;
   revision?: string;
+  status?: ConversationStatus;
 };
+
+export type ConversationCounts = Pick<
+  WorkspaceTurns,
+  "yours" | "working" | "background"
+>;
+const newReply = (c: HomeConversation) =>
+  c.status?.newReply ?? c.attention === "new";
+const activityOf = (c: HomeConversation) =>
+  c.status?.activity ?? agentPresentation(c).activity;
+export function cardCounts(
+  conversations: HomeConversation[],
+): ConversationCounts {
+  const counts = { yours: 0, working: 0, background: 0 };
+  for (const c of conversations) {
+    const activity = activityOf(c);
+    if (c.status?.yourTurn ?? (newReply(c) || activity === "waiting"))
+      counts.yours++;
+    else if (activity === "working") counts.working++;
+    else if (activity === "waiting_background") counts.background++;
+  }
+  return counts;
+}
 export type HomeSection = {
   workspace: Workspace;
   open: HomeConversation[];
@@ -43,7 +62,9 @@ export function homeSections(
         (c) => c.workspaceId === workspace.workspace_id,
       );
       const open = all.filter(
-        (c) => c.process !== "confirmed_exited" || c.attention === "new",
+        (c) =>
+          c.process !== "confirmed_exited" ||
+          (c.status?.yourTurn ?? newReply(c)),
       );
       open.sort((a, b) => rank(a) - rank(b));
       return { workspace, open, done: all.length - open.length };
@@ -51,8 +72,8 @@ export function homeSections(
     .sort((a, b) => score(b.open) - score(a.open));
 }
 function rank(c: HomeConversation): number {
-  if (c.attention === "new") return 0;
-  const activity = agentPresentation(c).activity;
+  if (newReply(c)) return 0;
+  const activity = activityOf(c);
   return activity === "working"
     ? 1
     : activity === "waiting_background"
@@ -100,25 +121,25 @@ export function HomeCard({
       active = false;
     };
   }, [conversation.id, conversation.revision, unwritten]);
-  const activity = agentPresentation(conversation).activity;
+  const activity = activityOf(conversation);
+  const unread = newReply(conversation);
   // An outdated recap is not shown as the current situation; the daemon
   // writes a new one once the conversation has been idle.
   const recap = state
     ? currentRecap(state.recap, state.latest_message, activity === "working")
     : null;
-  const label =
-    conversation.attention === "new"
-      ? txt.readReply
-      : activity === "waiting"
-        ? txt.reply
-        : txt.open;
+  const label = unread
+    ? txt.readReply
+    : (conversation.status?.yourTurn ?? activity === "waiting")
+      ? txt.reply
+      : txt.open;
   return (
     <Surface
       as="article"
-      state={conversation.attention === "new" ? "attention" : undefined}
+      state={unread ? "attention" : undefined}
       data-testid={`conversation-card-${conversation.id}`}
       data-agent-id={conversation.id}
-      className={`ah-home-card ah-home-card-${activity}${conversation.attention === "new" ? " ah-home-card-new" : ""}${conversation.pendingLabel ? " ah-pending-item" : ""}`}
+      className={`ah-home-card ah-home-card-${activity}${unread ? " ah-home-card-new" : ""}${conversation.pendingLabel ? " ah-pending-item" : ""}`}
       aria-busy={conversation.pendingLabel ? true : undefined}
     >
       <div className="ah-home-card-head">
@@ -130,11 +151,7 @@ export function HomeCard({
         >
           <HabitatMark
             className="ah-home-dot"
-            state={
-              conversation.attention === "new"
-                ? "waiting"
-                : activityMark(activity)
-            }
+            state={unread ? "waiting" : activityMark(activity)}
             size={16}
           />
           <span className="ah-home-card-title">{conversation.title}</span>
@@ -142,7 +159,8 @@ export function HomeCard({
         <div className="ah-home-card-meta">
           <span>
             {conversation.pendingLabel ??
-              (conversation.attention === "new"
+              conversation.status?.label ??
+              (unread
                 ? txt.newReply
                 : unwritten && activity === "unknown"
                   ? txt.noMessages
@@ -343,7 +361,7 @@ export function HomeConversationGrid({
 export function HomeWorkspaces({
   workspaces,
   conversations,
-  store,
+  turns,
   onNew,
   newReason,
   onCreate,
@@ -352,7 +370,7 @@ export function HomeWorkspaces({
 }: {
   workspaces: Workspace[];
   conversations: HomeConversation[];
-  store?: ConversationStore;
+  turns?: ConversationCounts;
   onNew?: (id: string) => void;
   newReason?: (id: string) => string;
   onCreate?: () => void;
@@ -360,31 +378,12 @@ export function HomeWorkspaces({
   archiveReason?: (conversation: HomeConversation) => string;
 }) {
   const archiveAction = useCardArchiveAction(onArchive);
-  const metadata = useConversationMetadata(store);
-  conversations = conversations.map((c) => {
-    // An invalidated status newer than the snapshot is still the newest
-    // observation of the turn (heldStatus).
-    const status = heldStatus(metadata, c.id);
-    const lost = !status && metadata.staleStatuses.has(c.id);
-    return {
-      ...c,
-      command: status?.state ?? c.command,
-      runActive: status?.run_active ?? c.runActive,
-      pendingQuestion:
-        !lost && (!!status?.pending_question || !!c.pendingQuestion),
-      attention: metadata.attention.get(c.id) ?? c.attention,
-    };
-  });
   const sections = homeSections(workspaces, conversations);
-  const waiting = conversations.filter(
-    (c) => c.attention === "new" || agentPresentation(c).activity === "waiting",
-  ).length;
-  const working = conversations.filter(
-    (c) => agentPresentation(c).activity === "working",
-  ).length;
-  const background = conversations.filter(
-    (c) => agentPresentation(c).activity === "waiting_background",
-  ).length;
+  const {
+    yours: waiting,
+    working,
+    background,
+  } = turns ?? cardCounts(conversations);
   return (
     <div className="ah-home">
       <header className="ah-home-head">

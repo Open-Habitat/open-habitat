@@ -1,4 +1,6 @@
 import {
+  type AgentFacts,
+  type AgentPresentation,
   agentPresentation,
   backgroundServices,
   waitingName,
@@ -37,6 +39,20 @@ function questionKind(question: unknown): string | undefined {
 
 const txt = liveText(statusText);
 
+export type ConversationStatus = Pick<AgentFacts, "command" | "runActive"> & {
+  activity: AgentPresentation["activity"];
+  label: string;
+  yourTurn: boolean;
+  newReply: boolean;
+};
+
+export type WorkspaceTurns = {
+  yours: number;
+  working: number;
+  background: number;
+  waiting: number;
+};
+
 export interface RailNow {
   /** A new reply, a question or a new conversation: the person's turn. */
   yours: AgentNavModel[];
@@ -46,6 +62,12 @@ export interface RailNow {
   /** Every other listed conversation (Hiljaiset), newest first. */
   quiet: AgentNavModel[];
   hints: ReadonlyMap<string, WorkspaceHint>;
+}
+
+/** The sidebar and cards use one projection of conversation state. */
+export interface RailProjection extends RailNow {
+  statuses: ReadonlyMap<string, ConversationStatus>;
+  counts: ReadonlyMap<string, WorkspaceTurns>;
 }
 
 /**
@@ -87,14 +109,12 @@ export function railNow({
   search?: string;
   /** Workspace icons by workspace_id (workspace-icons, experimental). */
   icons?: ReadonlyMap<string, WorkspaceIconModel>;
-}): RailNow {
+}): RailProjection {
   const yours: AgentNavModel[] = [];
   const running: AgentNavModel[] = [];
   const quiet: AgentNavModel[] = [];
-  const counts = new Map<
-    string,
-    { yours: number; working: number; background: number; waiting: number }
-  >();
+  const statuses = new Map<string, ConversationStatus>();
+  const counts = new Map<string, WorkspaceTurns>();
   const openConversation = new URLSearchParams(search).get("conversation");
   const raisedTimes = new Map<string, number>();
   for (const a of agents) {
@@ -125,7 +145,13 @@ export function railNow({
       waitingOn: a.waiting_on,
       process: managed ? "daemon_managed_live" : a.process,
       control: managed ? "writable" : a.control,
-      command: turnStatus?.state,
+      command:
+        turnStatus?.state ??
+        (a.activity === "running"
+          ? "accepted"
+          : a.activity === "idle"
+            ? "idle"
+            : undefined),
       attention: metadata.attention.get(a.agent_id),
       pendingQuestion:
         !!a.pending_question || turnStatus?.pending_question != null,
@@ -319,21 +345,23 @@ export function railNow({
               ? txt.rail.raised
               : read
                 ? txt.rail.readReply
-                : facts.pendingQuestion
+                : facts.pendingQuestion || openQuestion
                   ? txt.rail.asks
-                  : crashed
-                    ? txt.rail.crashed
-                    : cut
-                      ? txt.rail.turnCut
-                      : observed.activity === "working"
-                        ? txt.rail.working
-                        : observed.activity === "waiting_background"
-                          ? (wait?.label ?? txt.rail.background)
-                          : workerBusy
-                            ? txt.rail.workerWorking
-                            : workerIdle
-                              ? txt.rail.workerWaiting
-                              : observed.activityLabel;
+                  : unanswered
+                    ? txt.activity.waiting
+                    : crashed
+                      ? txt.rail.crashed
+                      : cut
+                        ? txt.rail.turnCut
+                        : observed.activity === "working"
+                          ? txt.rail.working
+                          : observed.activity === "waiting_background"
+                            ? (wait?.label ?? txt.rail.background)
+                            : workerBusy
+                              ? txt.rail.workerWorking
+                              : workerIdle
+                                ? txt.rail.workerWaiting
+                                : observed.activityLabel;
     const waitDetail = wait && state !== wait.label ? wait.label : undefined;
     // A process the agent left running behind an ended turn does not keep
     // the conversation in Käynnissä; the row still says it runs.
@@ -461,9 +489,20 @@ export function railNow({
         a.agent_id === selectedAgentId ||
         (selectedId === w.workspace_id && openConversation === a.agent_id),
     };
+    statuses.set(a.agent_id, {
+      command: facts.command,
+      runActive: facts.runActive,
+      activity: turn ? "waiting" : presentation.activity,
+      label: state,
+      yourTurn: turn,
+      newReply: attention && !dismissed && turn,
+    });
+    // Hidden workspaces still have pages but don't contribute rows or hints
+    // to the rail. Their cards use the same observation as everything else.
+    const listed = w.visibility !== "hidden";
     if (raised && mark) raisedTimes.set(a.agent_id, Date.parse(mark.at));
     if (isQuiet) {
-      quiet.push(model);
+      if (listed) quiet.push(model);
       continue;
     }
     const count = counts.get(w.workspace_id) ?? {
@@ -474,10 +513,10 @@ export function railNow({
     };
     counts.set(w.workspace_id, count);
     if (turn) {
-      yours.push(model);
+      if (listed) yours.push(model);
       count.yours++;
     } else {
-      running.push(model);
+      if (listed) running.push(model);
       if (failed) continue;
       if (observed.activity === "working") count.working++;
       else if (observed.activity === "waiting_background") count.background++;
@@ -487,7 +526,7 @@ export function railNow({
   }
   for (const creation of creations) {
     const w = workspaces.find((w) => w.workspace_id === creation.workspaceId);
-    if (!w) continue;
+    if (!w || w.visibility === "hidden") continue;
     const id = creation.agentId ?? `new:${w.workspace_id}`;
     if ([...yours, ...running, ...quiet].some((row) => row.agentId === id))
       continue;
@@ -519,7 +558,11 @@ export function railNow({
   const hints = new Map<string, WorkspaceHint>();
   for (const [id, c] of counts) {
     const live = c.working + c.background + c.waiting;
-    if (!c.yours && !live) continue;
+    if (
+      (!c.yours && !live) ||
+      workspaces.find((w) => w.workspace_id === id)?.visibility === "hidden"
+    )
+      continue;
     hints.set(
       id,
       c.yours
@@ -552,5 +595,5 @@ export function railNow({
       (b.changedAt ?? 0) - (a.changedAt ?? 0) ||
       a.agentId.localeCompare(b.agentId),
   );
-  return { yours, running, quiet, hints };
+  return { yours, running, quiet, hints, statuses, counts };
 }

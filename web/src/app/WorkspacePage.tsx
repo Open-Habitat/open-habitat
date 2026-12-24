@@ -1,13 +1,14 @@
 import { type ComponentProps, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { ArchiveNotice } from "../components/ArchiveNotice";
-import { agentPresentation } from "../components/agentPresentation";
 import { ControlButton, LinkRow } from "../components/ControlElements";
 import {
   GitStatusDetails,
   type GitSummaryFacts,
 } from "../components/GitStatus";
 import {
+  type ConversationCounts,
+  cardCounts,
   type HomeConversation,
   HomeConversationGrid,
   homeSections,
@@ -37,10 +38,6 @@ import {
 } from "./accountPreferences";
 import { playSound } from "./attentionSound";
 import { useGitStatus } from "./ConversationGitStatus";
-import {
-  type ConversationStore,
-  useConversationMetadata,
-} from "./conversationStore";
 import type { PendingPhase } from "./mutations";
 import { type Choice, PiModelSelector } from "./PiModelSelector";
 import { StartMultiplayer } from "./StartMultiplayer";
@@ -130,7 +127,7 @@ function IconWrittenNotice({
 export function WorkspacePage({
   workspace,
   conversations,
-  store,
+  turns,
   csrf,
   identity,
   onNew,
@@ -164,7 +161,7 @@ export function WorkspacePage({
 }: {
   workspace: Workspace;
   conversations: HomeConversation[];
-  store: ConversationStore;
+  turns?: ConversationCounts;
   csrf?: string;
   /** The person whose new-conversation draft a chosen goal prepares. */
   identity?: string;
@@ -213,22 +210,8 @@ export function WorkspacePage({
   const taskfleetOwnerTrial = useExperimentalFeature("taskfleet-owner-pi");
   const ruleExperiment = useExperimentalFeature(worktreeRuleFeature);
   const archiveAction = useCardArchiveAction(onArchive);
-  const metadata = useConversationMetadata(store);
-  const decorated = conversations.map((c) => ({
-    ...c,
-    attention: metadata.attention.get(c.id) ?? c.attention,
-    command: metadata.staleStatuses.has(c.id)
-      ? c.command
-      : (metadata.statuses.get(c.id)?.state ?? c.command),
-    runActive: metadata.staleStatuses.has(c.id)
-      ? c.runActive
-      : (metadata.statuses.get(c.id)?.run_active ?? c.runActive),
-    pendingQuestion:
-      !metadata.staleStatuses.has(c.id) &&
-      (!!metadata.statuses.get(c.id)?.pending_question || !!c.pendingQuestion),
-  }));
-  const section = homeSections([workspace], decorated)[0];
-  const done = decorated.filter(
+  const section = homeSections([workspace], conversations)[0];
+  const done = conversations.filter(
     (c) => !section.open.some((open) => open.id === c.id),
   );
   const [recoveryOpen, setRecoveryOpen] = useState(false);
@@ -290,14 +273,11 @@ export function WorkspacePage({
   const displayPath = workspace.path?.endsWith(`/src/${workspace.name}`)
     ? `~/src/${workspace.name}`
     : (workspace.path ?? workspace.name);
-  const activities = decorated.map((c) => agentPresentation(c).activity);
-  const waiting = decorated.filter(
-    (c) => c.attention === "new" || agentPresentation(c).activity === "waiting",
-  ).length;
-  const working = activities.filter((a) => a === "working").length;
-  const background = activities.filter(
-    (a) => a === "waiting_background",
-  ).length;
+  const {
+    yours: waiting,
+    working,
+    background,
+  } = turns ?? cardCounts(conversations);
   const summary = !gitStatus.readError ? gitStatus.facts : undefined;
   const label = summary
     ? `${txt.gitLabel(summary.branch, summary.dirty_count)}${summary.ahead ? ` ↑${summary.ahead}` : ""}${summary.behind ? ` ↓${summary.behind}` : ""}`
@@ -477,7 +457,9 @@ export function WorkspacePage({
             onDeleted(outcome);
           }}
           refresh={refresh}
-          conversation={(agentId) => decorated.find((c) => c.id === agentId)}
+          conversation={(agentId) =>
+            conversations.find((c) => c.id === agentId)
+          }
         />
       ) : null}
       {hideNotice && hidden ? (
