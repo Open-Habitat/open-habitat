@@ -1,12 +1,14 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-24
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 preparation: ready
 lane: share-within-server
+closed: 2026-12-24
+closed_by: audit
 ---
 
 # Share a view or files with named people on the same server
@@ -86,3 +88,9 @@ The live test server was not exercised end to end because no approved synthetic 
 ### 2026-12-17T12:42:58Z · @jari
 
 (via conductor) Implementation of the chosen design (round 4, Sirut, no recent/frequent groups) approved 17.12.2026, as a default-off experiment.
+
+## Resolution
+
+### 2026-12-24T03:20:30Z · @audit
+
+a465a1507 and d7441ff44 implement and exercise named recipients. 9defea0a0 adds the later approved follow mode.

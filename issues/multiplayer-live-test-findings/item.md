@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-24
 type: task
 reporter: conductor
 status: open
@@ -49,3 +49,9 @@ Observations from the first live two-person test on a pilot installation (v0.1.9
 **Integration status "Käyttöönotossa"** for Microsoft was misleading; integration-state-in-onboarding-label (testing) probably fixed it on main.
 
 **Architecture idea (for discussion, not agreed).** Keys in server settings are visible to the agent. Proposal: the agent gets a sentinel key and a proxy swaps in the real key and enforces a per-user or shared allowlist down to individual API calls (for example read Teams channels, never send). New relative to secret-egress-isolation: the operation-level allowlist.
+
+## Comments
+
+### 2026-12-24T03:20:30Z · @audit
+
+75f58c1bc assessed the findings; e9b7bd6d3 and 3454e72f5 cover server credentials and pictures, not the whole two-person journey. Recheck stale invitations, own bubbles, owner notification, presence, header and rail orientation, scrolling and sound in two sessions. Separate remaining addressing, verbosity and approval choices from reproducible defects before implementation.

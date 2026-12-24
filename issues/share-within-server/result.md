@@ -1,3 +1,9 @@
+**Decisions for later review — version behaviour.** The original frozen
+copy trial below is not the only mode now. Under amended ADR 0032 and
+9defea0a0 a named share can follow the same output, and its owner can go
+back. This avoids resending each revision without silently moving public
+links. Access to a named share still requires the intended recipient.
+
 # Round 1: sharing within the server
 
 Design note: [design.md](design.md). Prototype round:

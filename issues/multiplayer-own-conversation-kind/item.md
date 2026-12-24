@@ -1,9 +1,9 @@
 ---
 created: 2026-11-24
-updated: 2026-12-11
+updated: 2026-12-24
 type: feature
 reporter: Jari
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:2026-11-24/multiplayer-own-kind
@@ -11,6 +11,8 @@ lane: multiplayer
 lane_seq: 1
 preparation: ready
 blocked_by: ['@workspace-header-model-icons']
+closed: 2026-12-24
+closed_by: audit
 ---
 
 # Multiplayer conversations are their own kind, started with a multiplayer button, always on an API-key model
@@ -145,3 +147,9 @@ The server-held inference draft was restored onto the worker branch, preserving 
 ### 2026-12-09T23:04:34Z · @agent
 
 Round 3 completed the critical review and resolved its two confirmed findings. Focused Go, contracts, web and Finnish/US English browser verification passed on the rebased branch. No live deployment was attempted; see result.md for evidence and scope.
+
+## Resolution
+
+### 2026-12-24T03:20:30Z · @audit
+
+e9b7bd6d3 implements explicit workspace creation; 884e8f31f and 06dd8d3f2 cover native resume, Anthropic and hosted search under the server model.

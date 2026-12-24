@@ -1,5 +1,11 @@
 # Multiplayer: inventory of prototypes and round Moninpeli 1
 
+**Decisions for later review — final scope.** The workspace action starts a
+separate conversation on the server model (e9b7bd6d3). The later decision
+supersedes the private resume catalog and the hosted-search ban below:
+884e8f31f allows ordinary owner resume, Anthropic and hosted search. An
+owner continuing alone is not a participant using the owner's subscription.
+
 ## Lyhyesti Jarille
 
 Vanhat 21.11. kierrokset (omistaja, osallistuja, oikeuksien ja prosessien

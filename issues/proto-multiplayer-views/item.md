@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-updated: 2026-12-22
+updated: 2026-12-24
 type: task
 reporter: conductor
 status: open
@@ -79,3 +79,7 @@ Keep Merkki in the chip row, Kentässä for a blocking request and ordinary name
 ### 2026-12-21T21:39:05Z · @agent
 
 Step 9 round 1 is ready for Jari's choice: design-system/prototypes/rounds/2026-12-21-moninpeli-kuvakaappaus-1/ (NOTES.md). Recommendation: direction 1, review in the message field. Open conflict: multiplayer-participant-images keeps a queued screenshot sender-only, while the 9.12. choice shows queued messages to everyone at once; the round follows the latter and asks.
+
+### 2026-12-24T03:20:30Z · @audit
+
+1931ed0c1 explored screenshots; the later ordinary-attachment decision landed in 3454e72f5. The combined prototype sequence is unfinished. Prototype removal and edge cases next, covering a queued message and a waiting request when membership ends. Keep addressing and remembered permission choices explicit; do not reopen screenshot design.
