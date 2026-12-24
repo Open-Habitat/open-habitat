@@ -4,7 +4,11 @@
 
 The question page has a separate clarification field. A request can wait in Pi's normal follow-up queue while the agent works. It neither settles the question nor replaces an answer draft. Each request and reply appears in the conversation, and the question page groups them into exchanges. The page shows a changed recommendation without reordering choices, a withdrawal with its reason, or that a turn finished without replying. A reply received after the decision reaches Pi remains in the conversation. Participants in a shared conversation can read delivered exchanges, not ask or answer from the page.
 
-Independent review found three problems in the initial patch: withdrawals still counted as outstanding decisions, requests could disappear between leaving the queue and becoming native history, and multiple queued requests appeared in reverse order. These were fixed and checked by the daemon tests. Focused race-enabled Go checks, the Pi tool tests, typed web checks, and contract generation and validation passed. Browser verification is in progress.
+Independent review found three problems in the initial patch: withdrawals still counted as outstanding decisions, requests could disappear between leaving the queue and becoming native history, and multiple queued requests appeared in reverse order. All three were fixed and checked by focused race-enabled daemon tests. The Pi tool tests, web checks, generated-contract checks and schema validation passed.
+
+The host-backed browser journeys at 1440 and 390 CSS pixels use synthetic Pi. They show a queued request in a second window and after reload, the reply reaching both the page and the conversation, the recommendation moving without reordering choices, a second request sent only after reconnecting, a turn that finishes without an answer, and a final answer sent by choosing an option. A separate shared-conversation case reads the exchange with no ask or answer controls. Explain mode's clarification card fits at both widths in the checked English and Finnish layouts.
+
+The reply screenshots at both widths were compared with *Ketju* by eye. The production page keeps Habitat's shared panel header and uses expandable exchange cards rather than timestamped chat bubbles inside the panel. It keeps the same reading order: explanation, prepared answers, replies, separate asking control, then the decision and the changed recommendation. The examples and their copy differ, so this is not a pixel match. The browser cases produce `ketju-queued-*`, `ketju-reply-*` and `ketju-explain-*` captures. No installation was touched; the conductor tracks the human trial separately.
 
 ## Answers during a turn
 
@@ -26,7 +30,7 @@ Focused Go and contract checks and the Pi device tool test passed. The web stati
 
 The desktop and phone captures were compared with *Ketju*. The production panel keeps its shared header, and the back-to-list button is at the top of the page body. The explanation and prepared replies stay above the answer section. Unlike the prototype, this slice has no live clarification action to show there.
 
-Independent review checked the native record, experiment masking, reply path and offer resolution. It caught an unmasked duplicate-open result, wrong-typed details hiding the base question, repeatable queued answers, missing send guards, and draft loss on panel changes. Those were addressed in this slice. Status is `testing` for the first part, not completion of the thread.
+Independent review checked the native record, experiment masking, reply path and offer resolution. It caught an unmasked duplicate-open result, wrong-typed details hiding the base question, repeatable queued answers, missing send guards, and draft loss on panel changes. Those were addressed in this slice. This earlier proof did not cover live clarifications.
 
 Reopening the panel after following an output or after reload starts from the list. Unsent drafts survive panel changes in the open conversation, but not a reload. A loaded page stays readable offline; no question text or clarification is saved in an offline cache.
 
