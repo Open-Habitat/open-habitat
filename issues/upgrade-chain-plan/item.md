@@ -10,7 +10,7 @@ originating_run: 01ma2173nz03ygmm9275qzjdp2
 originating_run_kind: technical-decision
 blocked_by: ['@upgrade-repair-edges']
 lane: release-runtime
-preparation: ready
+preparation: pending
 ---
 
 # Preview and verify every step to a named release before maintenance

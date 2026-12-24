@@ -10,7 +10,7 @@ originating_run: 01ma2173nz03ygmm9275qzjdp2
 originating_run_kind: technical-decision
 blocked_by: ['@release-withdrawal-status']
 lane: release-runtime
-preparation: ready
+preparation: pending
 ---
 
 # Qualify a fix from both sides of a withdrawn release

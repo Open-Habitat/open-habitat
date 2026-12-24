@@ -10,7 +10,7 @@ originating_run: 01ma2173nz03ygmm9275qzjdp2
 originating_run_kind: technical-decision
 blocked_by: ['@upgrade-chain-plan']
 lane: release-runtime
-preparation: ready
+preparation: pending
 ---
 
 # Run an approved upgrade route and resume at the first unfinished step
