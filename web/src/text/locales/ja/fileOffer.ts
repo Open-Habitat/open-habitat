@@ -25,7 +25,7 @@ export default locale("ja", fileOfferText, {
   rows: (n) => `${n}行`,
   columns: (n) => `${n}列`,
   files: (_n, shown) => `ファイル${shown}個`,
-  unpacked: (size) => `展開後 ${size}`,
+  unpacked: (size) => `展開後${size}`,
   label: (title) => `エージェントの提供ファイル：${title}`,
   cannotShow: (ext) =>
     `${ext ? `.${ext}ファイル` : "このファイル"}はブラウザで表示できません。ダウンロードして、手元のアプリで開いてください。`,

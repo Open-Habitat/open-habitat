@@ -186,7 +186,7 @@ export default locale("ja", schedulesText, {
   modelOnlyHere:
     "この選択はこのスケジュールだけに適用されます。会話のモデルは変わりません。",
   modelPaused:
-    "スケジュールは別途再開してください。実行されなかった分は、あとから実行されません。",
+    "スケジュールは別途再開してください。スキップされた実行が、あとから行われることはありません。",
   interactiveModel: (model) =>
     `${model}はチャットのみに対応しています。スケジュール実行に対応したモデルを選んでください。`,
   modelSaved: "スケジュールのモデルを保存しました。",
@@ -207,7 +207,7 @@ export default locale("ja", schedulesText, {
   notifyAttention:
     "「休止中」に置く。エージェントが質問したときと実行が失敗したときを除く",
   limits: (active, max) =>
-    `有効なスケジュールは${active}/${max}件です。実行できるのは最多で1日1回です。件数の上限は管理者が決めます。`,
+    `有効なスケジュールは${active}/${max}件です。1つのスケジュールの実行は最多で1日1回です。件数の上限は管理者が決めます。`,
   deleteTitle: (name) => `「${name}」を削除しますか？`,
   deleteBody: (runs, workspace) =>
     runs
