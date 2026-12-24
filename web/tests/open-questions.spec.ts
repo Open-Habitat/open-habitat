@@ -224,6 +224,12 @@ for (const width of [1440, 390]) {
       .press("Enter");
     await expect(questionPage).toBeVisible();
     await page.getByTestId("explain-stop").click();
+    const [fileTab] = await Promise.all([
+      page.waitForEvent("popup"),
+      questionPage.getByTestId("open-question-offer-tab").last().click(),
+    ]);
+    await expect(fileTab).toHaveURL(new RegExp(`/offer\\?id=${file}`));
+    await fileTab.close();
     await outputs.first().click();
     await expect(
       page.frameLocator('[data-testid="view-frame"]').locator("body"),
@@ -249,13 +255,17 @@ for (const width of [1440, 390]) {
         .filter({ hasText: /Did you mean|Oliko tämä/ }),
     ).toBeVisible();
     await expect(questionPage).toBeVisible();
-    await questionPage.getByTestId("open-question-choice").first().click();
+    const answer =
+      width === 390 ? "Keep both archives for now." : "Keep the backups";
+    if (width === 390) {
+      await field.fill(answer);
+      await questionPage.getByTestId("open-question-send-answer").click();
+    } else
+      await questionPage.getByTestId("open-question-choice").first().click();
     await expect(questionPage).toHaveCount(0);
     if (width === 390) await page.getByTestId("slot-conversation").click();
     await expect(notice(page)).toHaveCount(0);
-    await expect(
-      page.getByText("Keep the backups", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText(answer, { exact: true })).toBeVisible();
   });
 }
 

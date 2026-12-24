@@ -1957,6 +1957,7 @@ function BrowserConversationContent({
               effects: q.effects,
               recommended: q.recommended,
               ready: q.ready,
+              offline,
               offers:
                 id &&
                 q.offers?.map((offer) => (

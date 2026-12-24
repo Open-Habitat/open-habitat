@@ -12,6 +12,7 @@ export default locale("zh-CN", openQuestionsText, {
   sendAnswer: "发送回答",
   checkQuestion: "你是想向智能体提问吗？作为回答发送会关闭这个待答问题。",
   sendAnyway: "作为回答发送",
+  offline: "当前离线，暂时无法发送回答。",
   offerTab: (title) => `在新标签页中打开：${title}`,
   offerStatus: {
     loading: "正在检查产出…",

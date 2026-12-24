@@ -27,6 +27,7 @@ const fi = {
   checkQuestion:
     "Oliko tämä kysymys agentille? Vastauksen lähettäminen sulkee avoimen kysymyksen.",
   sendAnyway: "Lähetä vastauksena",
+  offline: "Yhteys on poikki. Vastausta ei voi lähettää.",
   offerTab: (title: string) => `Avaa uudessa välilehdessä: ${title}`,
   offerStatus: {
     loading: "Tarkistetaan tuotosta…",
@@ -62,6 +63,7 @@ export const openQuestionsText = catalog(fi, {
   checkQuestion:
     "Did you mean to ask the agent something? Sending this as an answer closes the open question.",
   sendAnyway: "Send as an answer",
+  offline: "You’re offline. You can’t send an answer yet.",
   offerTab: (title) => `Open in a new tab: ${title}`,
   offerStatus: {
     loading: "Checking the output…",

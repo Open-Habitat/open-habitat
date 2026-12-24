@@ -18,6 +18,7 @@ export type PanelQuestion = {
   linkText?: boolean;
   page?: {
     offers?: ReactNode;
+    offline?: boolean;
     details?: string;
     effects?: readonly string[];
     recommended?: number;
@@ -198,7 +199,8 @@ function QuestionChoices({ question }: { question: PanelQuestion }) {
     <div className="ah-question-choices">
       {question.options.map((label, index) => (
         <ControlButton
-          key={`${index}:${label}`}
+          // biome-ignore lint/suspicious/noArrayIndexKey: The native option's immutable position is its identity, even if labels repeat.
+          key={index}
           size="row"
           className="ah-question-choice"
           data-testid="open-question-choice"
@@ -263,7 +265,8 @@ function QuestionPage({
         <section>
           <h3>{t.prepared}</h3>
           {page.ready.map((pair, index) => (
-            <details key={`${index}:${pair.question}`}>
+            // biome-ignore lint/suspicious/noArrayIndexKey: Prepared answers are written once with the question and keep their positions.
+            <details key={index}>
               <summary data-testid="open-question-prepared">
                 {pair.question}
               </summary>
@@ -274,6 +277,7 @@ function QuestionPage({
       )}
       <section className="ah-question-answers">
         <h3>{t.yourAnswer}</h3>
+        {page.offline && <p role="status">{t.offline}</p>}
         <QuestionChoices question={question} />
         {!answering && !!question.options?.length && (
           <ControlButton
