@@ -11,6 +11,7 @@ import {
   Modal,
   ModalOverlay,
 } from "react-aria-components";
+import { clockTime } from "../app/integrations";
 import {
   type MicrosoftConnection,
   MicrosoftError,
@@ -115,6 +116,9 @@ export function MicrosoftProtected({
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ message: string; on?: string }>();
+  /** The last check found the state it already showed: when, and where the
+   * check was asked for. */
+  const [same, setSame] = useState<{ at: string; on?: string }>();
   const [open, setOpen] = useState<
     | { dialog: "connect" }
     | { dialog: "agent" | "disconnect"; connection: string }
@@ -164,6 +168,7 @@ export function MicrosoftProtected({
     work.current = true;
     setBusy(true);
     setNote(undefined);
+    setSame(undefined);
     const message = await act(signal);
     if (signal.aborted) return;
     work.current = false;
@@ -171,6 +176,15 @@ export function MicrosoftProtected({
     if (message) setNote({ message, on });
   }
 
+  /** Reads the state again because the person asked. What changed shows by
+   * itself; when nothing did, the page says that it checked. */
+  const check = (on?: string) =>
+    run(on, async () => {
+      const next = await read();
+      if (next && view && stateOf(next) === stateOf(view))
+        setSame({ at: clockTime(new Date().toISOString()), on });
+      return undefined;
+    });
   const signIn = (tenant: string, on?: string) =>
     run(on, async (signal) => {
       try {
@@ -309,7 +323,8 @@ export function MicrosoftProtected({
           onAgent={() => show({ dialog: "agent", connection: c.id })}
           onDisconnect={() => show({ dialog: "disconnect", connection: c.id })}
           onSignIn={() => void signIn(c.tenant_id ?? "", c.id)}
-          onRefresh={() => void run(c.id, async () => void (await read()))}
+          unchanged={same?.on === c.id ? same.at : undefined}
+          onRefresh={() => void check(c.id)}
         />
       ))}
       {view && !view.available && !view.connections.length ? (
@@ -322,15 +337,14 @@ export function MicrosoftProtected({
               size="row"
               isPending={busy}
               data-testid="microsoft-protected-check"
-              onPress={() =>
-                void run(undefined, async () => void (await read()))
-              }
+              onPress={() => void check()}
             >
               {t.refresh}
             </ControlButton>
           }
         />
       ) : null}
+      {same && !same.on ? <Unchanged at={same.at} /> : null}
       {missing.length && !failure ? (
         <div className="mp-connect">
           {connectButton(
@@ -371,6 +385,24 @@ export function MicrosoftProtected({
   );
 }
 
+/** What a check can find changed: everything but how a sign-in ended, which
+ * the host tells once. */
+const stateOf = ({ sign_in: _, ...state }: MicrosoftView) =>
+  JSON.stringify(state);
+
+function Unchanged({ at }: { at: string }) {
+  const t = useText(microsoftProtectedText);
+  return (
+    <p
+      className="ig-meta"
+      role="status"
+      data-testid="microsoft-protected-unchanged"
+    >
+      {t.unchanged(at)}
+    </p>
+  );
+}
+
 const choices = (c: MicrosoftConnection) =>
   switches.filter((s) => c.granted.includes(s.id));
 
@@ -379,6 +411,7 @@ function ConnectionCard({
   connection: c,
   busy,
   note,
+  unchanged,
   justConnected,
   onAgent,
   onDisconnect,
@@ -389,6 +422,8 @@ function ConnectionCard({
   connection: MicrosoftConnection;
   busy: boolean;
   note?: string;
+  /** When a check found nothing changed. */
+  unchanged?: string;
   justConnected: boolean;
   onAgent: () => void;
   onDisconnect: () => void;
@@ -470,7 +505,7 @@ function ConnectionCard({
           <Disconnect label={t.disconnect} onPress={onDisconnect} />
         ) : null}
       </div>
-      {problem || note || (justConnected && !on) ? (
+      {problem || note || unchanged || (justConnected && !on) ? (
         <div className="mp-note">
           {problem ? (
             <ServiceFailureRow
@@ -502,6 +537,7 @@ function ConnectionCard({
               {note}
             </p>
           ) : null}
+          {unchanged ? <Unchanged at={unchanged} /> : null}
         </div>
       ) : null}
       {problem === "unreadable" ? null : (

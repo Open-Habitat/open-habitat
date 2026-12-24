@@ -22,6 +22,7 @@ export default locale("zh-CN", microsoftProtectedText, {
   unknownAccount: "未知账号",
 
   statusFailed: "未能读取连接状态。",
+  unchanged: (time) => `检查于${time}，没有变化。`,
   noApplication: "管理员还没有在此服务器上批准任何组织。",
   connected: "连接已就绪。智能体目前还不能执行任何操作。",
   signIn: {

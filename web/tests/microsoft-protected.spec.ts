@@ -178,6 +178,9 @@ for (const locale of ["fi-FI", "en-US"] as const)
         await open(page);
         await expect(id(page, "-no-application")).toBeVisible();
         await expect(id(page, "-connect")).toHaveCount(0);
+        await expect(id(page, "-unchanged")).toHaveCount(0);
+        await id(page, "-check").click();
+        await expect(id(page, "-unchanged")).toBeVisible();
         await look(page, "10-no-application");
         await world(page, "apps", "one");
         await id(page, "-check").click();
@@ -190,6 +193,12 @@ for (const locale of ["fi-FI", "en-US"] as const)
           await id(page, "-refresh").click();
           await expect(id(page, "-problem").getByRole("button")).toHaveCount(1);
           await expect(id(page, action)).toBeVisible();
+          // What changed shows by itself; the same state again is said.
+          await expect(id(page, "-unchanged")).toHaveCount(0);
+          await id(page, "-refresh").click();
+          await expect(
+            id(page, "-card").getByTestId("microsoft-protected-unchanged"),
+          ).toBeVisible();
           await look(page, name);
         }
         await world(page, "state", "ready");

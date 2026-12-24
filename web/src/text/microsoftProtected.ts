@@ -21,6 +21,7 @@ const fi = {
   unknownAccount: "Tuntematon tili",
 
   statusFailed: "Yhteyksien tilaa ei saatu luettua.",
+  unchanged: (time: string) => `Tarkistettu klo ${time}. Mikään ei muuttunut.`,
   noApplication:
     "Ylläpitäjä ei ole vielä hyväksynyt yhtään organisaatiota tällä palvelimella.",
   connected: "Yhteys on valmis. Agentti ei saa vielä tehdä mitään.",
@@ -142,6 +143,7 @@ export const microsoftProtectedText = catalog(
     unknownAccount: "Unknown account",
 
     statusFailed: "The connections' status could not be read.",
+    unchanged: (time) => `Checked at ${time}. Nothing has changed.`,
     noApplication:
       "Your administrator has not approved any organization on this server yet.",
     connected: "The connection is ready. The agent may not do anything yet.",

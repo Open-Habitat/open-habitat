@@ -92,6 +92,7 @@ it carries. To upgrade, deliver the successor release and change only
 - A page loads in the language you chose instead of showing Finnish or English first, and a language changed on another device is in use from the first view.
 - A GPT model has the same name everywhere, for example “GPT-5.4 mini”.
 - The first setup no longer suggests “root” as your name when the sign-in link was made by root.
+- **Experiment: Protected Microsoft connection.** Check says when it checked and that nothing has changed.
 
 <!-- oss-changelog:unreleased-end -->
 
