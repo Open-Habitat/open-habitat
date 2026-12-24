@@ -177,6 +177,49 @@ it("names the rule that pauses mail accounts, not a missing tool", () => {
   expect(screen.queryByTestId("si-rule-imap")).toBeNull();
 });
 
+it("keeps Dropbox registrations editable when the site rule offers none of them", () => {
+  const configured: IntegrationApps = {
+    ...apps,
+    apps: ["dropbox", "dropbox_app_folder"].map((p) => ({
+      provider: p as "dropbox" | "dropbox_app_folder",
+      client_id: `synthetic-${p}`,
+      source: "site_admin",
+      actor: "42",
+      at: "2026-10-24T12:00:00Z",
+      usable: true,
+    })),
+  };
+  setup({
+    apps: configured,
+    cloudRuleHrefs: {
+      google: "/settings/rules#rule-google",
+      dropbox: "/settings/rules#rule-dropbox",
+    },
+    providers: providers.map((p) =>
+      p.id === "dropbox"
+        ? provider("dropbox", false, {
+            unavailable_reason: "site_rule",
+            cloud_max_level: "off",
+            levels: [
+              { id: "full", available: false, reason: "site_rule" },
+              { id: "app_folder", available: false, reason: "site_rule" },
+            ],
+          })
+        : p,
+    ),
+  });
+  expect(row("dropbox").dataset.status).toBe("site_rule");
+  expect(screen.getByTestId("si-row-dropbox_app_folder").dataset.status).toBe(
+    "site_rule",
+  );
+  expect(screen.getByTestId("si-rule-dropbox").getAttribute("href")).toBe(
+    "/settings/rules#rule-dropbox",
+  );
+  expect(screen.getByTestId("si-menu-dropbox")).toBeTruthy();
+  expect(screen.getByTestId("si-menu-dropbox_app_folder")).toBeTruthy();
+  expect(screen.queryByTestId("si-fix-dropbox")).toBeNull();
+});
+
 it("counts offered Microsoft levels separately from saved registrations", () => {
   const configured: IntegrationApps = {
     ...apps,
