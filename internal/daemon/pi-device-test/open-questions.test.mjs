@@ -86,6 +86,10 @@ test('question pages preserve legacy question keys while recording bounded optio
     const stale = await execute({ action: 'clarify', entry_key: opened.entry_key, clarification_id: request(1), reply: 'Use the other option.' });
     assert.equal(stale.isError, true);
     assert.match(stale.content[0].text, /recommended.*null/);
+    const exampleIn = text => JSON.parse(text.slice(text.indexOf('Example: ') + 'Example: '.length));
+    // Agents copy the example, so it must not change what they did not mention.
+    assert.equal(exampleIn(stale.content[0].text).recommended, 0);
+    assert.equal(exampleIn(await clarify(1, { recommended: 2 })).recommended, 0);
     assert.equal(openOwnerQuestions(branch)[0].recommended, 0);
     assert.match(await clarify(2), /No unanswered clarification/);
     assert.match(await clarify(1, { entry_key: 'entry-1' }), /No unanswered clarification/);
@@ -99,6 +103,7 @@ test('question pages preserve legacy question keys while recording bounded optio
     assert.equal(branch.at(-1).data.recommended, null);
     assert.equal(openOwnerQuestions(branch)[0].recommended, undefined);
     ask(2);
+    assert.equal(exampleIn(await clarify(2)).recommended, null);
     const reason = 'They are already backed up elsewhere.';
     assert.match(await clarify(2, { reply: undefined, withdrawal: reason }), /question page/);
     assert.equal(branch.at(-1).data.reply, reason);

@@ -1663,9 +1663,14 @@ export default function (pi) {
         if ((reply !== undefined || withdrawal === undefined) && !questionText(reply, 4000)) return invalid('reply', 'use 1–4000 bytes of Markdown');
         if (!clarificationOnBranch(branch, entry_key, clarification_id)) return invalid('entry_key / clarification_id', 'No unanswered clarification with those IDs on this branch');
         const q = open.find(q => q.entry_key === entry_key);
-        const example = { ...examples.clarify, ...(q?.options.length ? { recommended: null } : {}) };
+        // The agent copies this example, so it carries what stands now: a null
+        // here would withdraw a recommendation nobody meant to withdraw.
+        const current = q?.recommended ?? null;
+        const example = { ...examples.clarify, ...(q?.options.length ? { recommended: current } : {}) };
         if (q?.options.length && withdrawal === undefined && recommended === undefined) {
-          return invalid('recommended', 'give the current option index (zero-based), or null for no recommendation', example);
+          return invalid('recommended', current === null
+            ? 'you recommend no option now; repeat null, or give the zero-based index of the option you now recommend'
+            : `you now recommend option ${current} (zero-based); repeat it unless this reply changes it, and use null only to withdraw it`, example);
         }
         if (recommended !== undefined && recommended !== null && (!Number.isInteger(recommended) || recommended < 0 || recommended >= (q?.options.length ?? 6))) {
           return invalid('recommended', 'use the zero-based index of an existing option, or null for no recommendation', example);
