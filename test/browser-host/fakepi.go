@@ -899,47 +899,9 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "agent_settled", "aborted": false})
 		return
 	}
-	holdVisual := func() (aborted bool) {
-		deadline := time.Now().Add(30 * time.Second)
-		for visualHold && time.Now().Before(deadline) {
-			current, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
-			if strings.TrimSpace(string(current)) != "pi-visual-hold" {
-				break
-			}
-			if s.pause(run, 30*time.Millisecond) {
-				return true
-			}
-		}
-		return false
-	}
+	holdVisual := func() bool { return s.holdVisual(run, visualHold) }
 	if profile, ok := strings.CutPrefix(prompt, "Synthetic position check: "); ok {
-		emit(map[string]any{"type": "turn_start"})
-		text := "Route report: " + profile + "."
-		if strings.HasPrefix(profile, "long") {
-			text = strings.Repeat("Follow the marked path along the river.\n\n", 42) + text
-		}
-		var content []map[string]any
-		if profile == "one line alone" {
-			delta(text)
-		} else {
-			// With work to summarize, the live work strip and saved summary
-			// occupy the same space. Isolate the composer offer's departure.
-			const thought = "Checking the route."
-			emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "thinking_delta", "contentIndex": 0, "delta": thought}})
-			emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "text_delta", "contentIndex": 1, "delta": text}})
-			content = append(content, map[string]any{"type": "thinking", "thinking": thought})
-		}
-		if holdVisual() {
-			emit(map[string]any{"type": "agent_end"})
-			return
-		}
-		content = append(content, map[string]any{"type": "text", "text": text})
-		entry := message("assistant", content, map[string]any{"provider": "synthetic", "model": "fake-pi", "stopReason": "stop"})
-		s.append(entry)
-		emit(map[string]any{"type": "message_end", "message": entry["message"]})
-		emit(map[string]any{"type": "turn_end", "message": entry["message"]})
-		emit(map[string]any{"type": "agent_end", "willRetry": false})
-		emit(map[string]any{"type": "agent_settled", "aborted": false})
+		s.positionReply(profile, run, visualHold, emit)
 		return
 	}
 	if prompt == "synthetic direct replies" || prompt == "synthetic reply after work" {
@@ -1393,6 +1355,63 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 // as a long task with git and issue calls is: Pi starts the agent once, saves
 // each message as it ends, and settles only after the last answer. Its 130
 // turns, eight live frames each, outgrow the daemon's 1000-frame live tail once.
+func (s *fakeSession) holdVisual(run chan struct{}, enabled bool) bool {
+	deadline := time.Now().Add(30 * time.Second)
+	for enabled && time.Now().Before(deadline) {
+		current, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
+		if strings.TrimSpace(string(current)) != "pi-visual-hold" {
+			break
+		}
+		if s.pause(run, 30*time.Millisecond) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *fakeSession) positionReply(profile string, run chan struct{}, hold bool, emit func(any)) {
+	emit(map[string]any{"type": "turn_start"})
+	text := "Route report: " + profile + "."
+	if strings.HasPrefix(profile, "long") {
+		text = strings.Repeat("Follow the marked path along the river.\n\n", 42) + text
+	}
+	var content []map[string]any
+	switch profile {
+	case "one line alone", "wake", "stopped", "error", "queued":
+	case "tool rows":
+		const id = "position-check-tool"
+		args := map[string]any{"path": "map.txt"}
+		call := message("assistant", []map[string]any{{"type": "toolCall", "id": id, "name": "read", "arguments": args}}, map[string]any{"stopReason": "toolUse"})
+		s.append(call)
+		emit(map[string]any{"type": "message_end", "message": call["message"]})
+		emit(map[string]any{"type": "tool_execution_start", "toolName": "read", "toolCallId": id, "args": args})
+		result := []map[string]any{{"type": "text", "text": "Synthetic route notes"}}
+		s.append(message("toolResult", result, map[string]any{"toolCallId": id, "toolName": "read"}))
+		emit(map[string]any{"type": "tool_execution_end", "toolName": "read", "toolCallId": id, "result": map[string]any{"content": result}})
+	default:
+		// With work to summarize, the live strip and saved summary occupy
+		// the same space. Isolate the composer offer's departure.
+		const thought = "Checking the route."
+		emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "thinking_delta", "contentIndex": 0, "delta": thought}})
+		content = append(content, map[string]any{"type": "thinking", "thinking": thought})
+	}
+	emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "text_delta", "contentIndex": len(content), "delta": text}})
+	aborted := s.holdVisual(run, hold)
+	meta := map[string]any{"provider": "synthetic", "model": "fake-pi", "stopReason": "stop"}
+	if aborted {
+		meta["stopReason"], meta["errorMessage"] = "aborted", "Request was aborted"
+	} else if profile == "error" {
+		meta["stopReason"], meta["errorMessage"] = "error", "529 overloaded"
+	}
+	content = append(content, map[string]any{"type": "text", "text": text})
+	entry := message("assistant", content, meta)
+	s.append(entry)
+	emit(map[string]any{"type": "message_end", "message": entry["message"]})
+	emit(map[string]any{"type": "turn_end", "message": entry["message"]})
+	emit(map[string]any{"type": "agent_end", "willRetry": false})
+	emit(map[string]any{"type": "agent_settled", "aborted": aborted})
+}
+
 func (s *fakeSession) longRun(run chan struct{}, emit func(any), interval time.Duration) {
 	for n := 0; n < 130; n++ {
 		if s.pause(run, interval) {

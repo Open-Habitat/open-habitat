@@ -61,6 +61,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- Finishing a direct reply no longer drops the sent message when the work strip disappears.
 - Closing the offer to open another waiting conversation no longer pushes the conversation text down.
 - A message sent right after opening a resting conversation is no longer refused with a notice that Habitat could not make sure the conversation is not being written elsewhere.
 - Opening Settings › Storage, or measuring again there, no longer kills an agent that is working. The same fault could end a terminal, the editor, the server browser or a sign-in in progress.

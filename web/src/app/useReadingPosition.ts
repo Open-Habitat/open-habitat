@@ -643,20 +643,55 @@ export function useReadingPositionLayout({
   ]);
 }
 
-/** Transfer a departing offer's height to the scrolling tail before the
- * layout/follow code positions it. This changes geometry, not scroll intent. */
-export function useWaitingRowHold({
+type WorkLeadIn = {
+  row: HTMLElement;
+  previous: Element;
+  offset: number;
+  width: number;
+};
+
+// A fitting first turn grows down from the top, so it cannot make the
+// earlier text fall. Once it scrolls, it follows just like a reopened turn.
+function growsFromTop(viewport: HTMLElement) {
+  return (
+    viewport.closest("[data-created-here]") &&
+    viewport.scrollHeight <= viewport.clientHeight
+  );
+}
+
+function workLeadIn(viewport: HTMLElement): WorkLeadIn | undefined {
+  const strip = viewport.querySelector(".ah-turn-working[data-empty-work]");
+  const reply = strip?.nextElementSibling;
+  const row = strip?.closest<HTMLElement>("li[data-kind=assistant]");
+  const previous = row?.previousElementSibling;
+  if (!row || !previous || !reply?.matches('[data-reply-role="streaming"]'))
+    return;
+  return {
+    row,
+    previous,
+    offset:
+      reply.getBoundingClientRect().top -
+      previous.getBoundingClientRect().bottom,
+    width: viewport.clientWidth,
+  };
+}
+
+/** Carry space that actually went away across settlement, before the normal
+ * reading-position pass. This changes geometry, not scroll intent. */
+export function useTurnEndHold({
   feed,
   scope,
   entries,
   working,
   settledKey,
+  wasAtBottom,
 }: {
   feed: RefObject<HTMLElement | null>;
   scope: string;
   entries: HistoryEntry[];
   working: boolean;
   settledKey?: string;
+  wasAtBottom: RefObject<boolean>;
 }) {
   const held = useRef<
     | {
@@ -664,23 +699,23 @@ export function useWaitingRowHold({
         scope: string;
         previousSettlement?: string;
         nativeTail?: string;
+        reply?: HTMLElement;
       }
     | undefined
   >(undefined);
+  const leadIn = useRef<
+    { scope: string; settledKey?: string; work: WorkLeadIn } | undefined
+  >(undefined);
   const clear = useCallback(() => {
     held.current?.viewport.style.removeProperty("--ah-waiting-hold");
+    held.current?.reply?.style.removeProperty("--ah-work-hold");
     held.current = undefined;
+    leadIn.current = undefined;
   }, []);
   const prepare = useCallback(
     (height: number) => {
       const viewport = feed.current;
-      if (!viewport || isReadingIntro(viewport)) return;
-      // A new conversation grows down from the top until it needs to
-      // scroll. If it still fits, removing the offer won't move its text.
-      if (
-        viewport.closest("[data-created-here]") &&
-        viewport.scrollHeight <= viewport.clientHeight
-      )
+      if (!viewport || isReadingIntro(viewport) || growsFromTop(viewport))
         return;
       return (previousSettlement?: string) => {
         if (viewport !== feed.current) return;
@@ -691,13 +726,54 @@ export function useWaitingRowHold({
     [feed, scope],
   );
   useLayoutEffect(() => {
+    const viewport = feed.current;
+    if (
+      held.current &&
+      (held.current.viewport !== viewport ||
+        held.current.scope !== scope ||
+        working)
+    )
+      clear();
+    if (viewport && wasAtBottom.current && !isReadingIntro(viewport)) {
+      if (working) {
+        const work = growsFromTop(viewport) ? undefined : workLeadIn(viewport);
+        leadIn.current = work && { scope, settledKey, work };
+      } else if (leadIn.current) {
+        const previous = leadIn.current;
+        leadIn.current = undefined;
+        const { row, previous: sibling, offset, width } = previous.work;
+        const reply = row.querySelector<HTMLElement>(
+          '.ah-agent-turn > [data-reply-role="final"]',
+        );
+        if (
+          previous.scope === scope &&
+          viewport.contains(row) &&
+          sibling === row.previousElementSibling &&
+          width === viewport.clientWidth &&
+          reply
+        ) {
+          // Hold the lost lead-in just above the reply, not below the whole
+          // transcript: bottom following then keeps both cards still. Measure
+          // the net loss, including the wider feed gap for a workless answer.
+          const height =
+            offset -
+            (reply.getBoundingClientRect().top -
+              sibling.getBoundingClientRect().bottom);
+          if (height >= 1) {
+            held.current ??= {
+              viewport,
+              scope,
+              previousSettlement: previous.settledKey,
+            };
+            held.current.reply = reply;
+            reply.style.setProperty("--ah-work-hold", `${height}px`);
+          }
+        }
+      }
+    } else leadIn.current = undefined;
     const state = held.current;
     if (!state) return;
-    if (state.viewport !== feed.current || state.scope !== scope || working) {
-      clear();
-      return;
-    }
-    // Status can retire the offer before the just-finished answer arrives
+    // Status can retire live controls before the just-finished answer arrives
     // in native history. That answer is not the next content.
     if (!settledKey || settledKey === state.previousSettlement) return;
     if (!entries.some((entry) => entry.entry_key === settledKey)) return;
@@ -733,7 +809,7 @@ export function useFollowLatest({
   wasAtBottom,
   readingAnchor,
   setAwayFromLatest,
-  clearWaitingHold,
+  clearTurnEndHold,
 }: {
   feed: RefObject<HTMLElement | null>;
   id: string | undefined;
@@ -743,7 +819,7 @@ export function useFollowLatest({
   wasAtBottom: RefObject<boolean>;
   readingAnchor: RefObject<Anchor | undefined>;
   setAwayFromLatest: Dispatch<SetStateAction<boolean>>;
-  clearWaitingHold?: () => void;
+  clearTurnEndHold?: () => void;
 }) {
   const userScrollIntent = useRef(0);
   // Growth that arrived during a reader gesture and still has to be followed.
@@ -789,7 +865,7 @@ export function useFollowLatest({
       viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 1;
     const wheel = (event: WheelEvent) => {
       if (event.deltaY < 0 || !atEnd()) intent();
-      if (event.deltaY) clearWaitingHold?.();
+      if (event.deltaY) clearTurnEndHold?.();
     };
     let touchY = 0;
     const touchstart = (event: TouchEvent) => {
@@ -798,14 +874,14 @@ export function useFollowLatest({
     const touchmove = (event: TouchEvent) => {
       const y = event.touches[0]?.clientY ?? 0;
       if (y > touchY || !atEnd()) intent();
-      if (y !== touchY) clearWaitingHold?.();
+      if (y !== touchY) clearTurnEndHold?.();
       touchY = y;
     };
     const keys = (event: KeyboardEvent) => {
       const up = ["ArrowUp", "PageUp", "Home"].includes(event.key);
       const down = ["ArrowDown", "PageDown", "End", " "].includes(event.key);
       if (up || (down && !atEnd())) intent();
-      if (up || down) clearWaitingHold?.();
+      if (up || down) clearTurnEndHold?.();
     };
     const toggle = () => {
       userScrollIntent.current = 0;
@@ -818,7 +894,7 @@ export function useFollowLatest({
     const scrollbar = (event: PointerEvent) => {
       if (event.target !== viewport) return;
       intent();
-      clearWaitingHold?.();
+      clearTurnEndHold?.();
     };
     viewport.addEventListener("wheel", wheel, { passive: true });
     viewport.addEventListener("touchstart", touchstart, { passive: true });
@@ -842,7 +918,7 @@ export function useFollowLatest({
     opening,
     wasAtBottom,
     setAwayFromLatest,
-    clearWaitingHold,
+    clearTurnEndHold,
   ]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Rebind when native rows mount the stream; the ref itself is stable.
   useEffect(() => {

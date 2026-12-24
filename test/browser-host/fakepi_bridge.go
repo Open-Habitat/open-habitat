@@ -185,11 +185,16 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		id := bridgeText(q.Wake, "id")
 		woken := q.Session == b.s.id && q.Generation == os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") && b.idle() && id != ""
 		if woken && b.once(id) {
-			woken = b.start(func(_ chan struct{}) {
+			woken = b.start(func(run chan struct{}) {
 				b.emit(map[string]any{"type": "agent_start"})
 				q.Wake["customType"] = "oh-scheduled-wake"
-				b.custom("Synteettinen herätys: "+bridgeText(q.Wake, "note"), q.Wake)
-				b.s.reply(b.emit, "Herätys käsitelty.")
+				note := bridgeText(q.Wake, "note")
+				b.custom("Synteettinen herätys: "+note, q.Wake)
+				if note == "Synthetic position check: wake" {
+					b.s.positionReply("wake", run, true, b.emit)
+				} else {
+					b.s.reply(b.emit, "Herätys käsitelty.")
+				}
 			})
 		}
 		data = map[string]any{"woken": woken}

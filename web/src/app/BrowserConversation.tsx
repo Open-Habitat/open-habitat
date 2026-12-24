@@ -304,7 +304,7 @@ import {
   useOpeningPosition,
   useReadingPositionLayout,
   useReturnToPlace,
-  useWaitingRowHold,
+  useTurnEndHold,
 } from "./useReadingPosition";
 import { useSettledWarning } from "./useSettledWarning";
 import { useTranscriptOpening } from "./useTranscriptOpening";
@@ -840,13 +840,18 @@ function BrowserConversationContent({
     changeDraft,
     restorationKey: id ? `${draftSource.key}:restored-send` : undefined,
   });
-  const { prepare: prepareWaitingHold, clear: clearWaitingHold } =
-    useWaitingRowHold({
+  const liveWorking = !!(
+    current?.run_active ??
+    (current?.state === "working" || current?.state === "accepted")
+  );
+  const { prepare: prepareWaitingHold, clear: clearTurnEndHold } =
+    useTurnEndHold({
       feed,
       scope: `${identity}/${id ?? ""}/${contextOpen}`,
       entries,
-      working: !!current?.run_active,
+      working: liveWorking,
       settledKey: current?.turn_settled?.native_key,
+      wasAtBottom,
     });
   useReadingPositionLayout({
     entries,
@@ -879,7 +884,7 @@ function BrowserConversationContent({
   );
   const holdForJump = useCallback(
     (anchor: { key: string; offset: number }) => {
-      clearWaitingHold();
+      clearTurnEndHold();
       wasAtBottom.current = false;
       readingAnchor.current = anchor;
       if (id) store.savePosition(id, anchor);
@@ -890,7 +895,7 @@ function BrowserConversationContent({
       id,
       store,
       entries,
-      clearWaitingHold,
+      clearTurnEndHold,
       wasAtBottom,
       readingAnchor,
       restoreAnchor,
@@ -921,7 +926,7 @@ function BrowserConversationContent({
     wasAtBottom,
     readingAnchor,
     setAwayFromLatest,
-    clearWaitingHold,
+    clearTurnEndHold,
   });
   useEffect(() => {
     if (!finishedInBackground) return;
@@ -1225,10 +1230,10 @@ function BrowserConversationContent({
   );
   const waitingOutcome = useCallback(
     (event: SendWindowEvent, command?: string) => {
-      if (event === "pending" || event === "direct-send") clearWaitingHold();
+      if (event === "pending" || event === "direct-send") clearTurnEndHold();
       waitingWindow.outcome(event, command);
     },
-    [waitingWindow.outcome, clearWaitingHold],
+    [waitingWindow.outcome, clearTurnEndHold],
   );
   const {
     start,
@@ -2615,10 +2620,6 @@ function BrowserConversationContent({
       bash.state === "running" ||
       (bashOutput !== "" &&
         (bash.state === "finished" || bash.state === "cancelled")));
-  const liveWorking = !!(
-    current?.run_active ??
-    (current?.state === "working" || current?.state === "accepted")
-  );
   // A message whose tool call was saved was saved whole. Don't show its
   // streamed text and reasoning again while the native turn is still live.
   const provisional = useMemo(() => {
@@ -4609,7 +4610,7 @@ function BrowserConversationContent({
                       latestDuration={duration}
                       showJumpToLatest={awayFromLatest}
                       onJumpToLatest={() => {
-                        clearWaitingHold();
+                        clearTurnEndHold();
                         wasAtBottom.current = true;
                         readingAnchor.current = undefined;
                         if (id) store.savePosition(id);

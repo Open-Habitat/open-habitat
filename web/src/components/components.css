@@ -3060,6 +3060,9 @@ details[open] > summary:not([class])::before {
 .ah-agent-turn > :is(.ah-turn-attachment, .ah-turn-changes):not(:first-child) {
   margin-top: calc(var(--ah-feed-gap) - var(--ah-turn-gap));
 }
+.ah-turn-reply {
+  margin-block-start: var(--ah-work-hold, 0px);
+}
 /* biome-ignore lint/style/noDescendingSpecificity: Turn styles override generic component rules. */
 .ah-turn-reply > .ah-message {
   grid-column: 2;

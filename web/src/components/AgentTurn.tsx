@@ -539,7 +539,10 @@ export function AgentTurn({
               </div>
             ) : null}
             {running ? (
-              <div className="ah-turn-strip ah-turn-working">
+              <div
+                className="ah-turn-strip ah-turn-working"
+                data-empty-work={(!reserved && !stage.work.length) || undefined}
+              >
                 <ControlButton
                   ref={button}
                   data-testid={reserved ? undefined : "turn-work-toggle"}

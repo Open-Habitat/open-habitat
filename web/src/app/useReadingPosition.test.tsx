@@ -13,7 +13,7 @@ import {
   useReadingPosition,
   useReadingPositionLayout,
   useReturnToPlace,
-  useWaitingRowHold,
+  useTurnEndHold,
 } from "./useReadingPosition";
 
 // Reading places persist in session storage; each case starts without them.
@@ -36,7 +36,13 @@ it("does not hold a waiting offer below a first answer that still fits", () => {
   });
   const feed = { current: viewport };
   const { result } = renderHook(() =>
-    useWaitingRowHold({ feed, scope: "new", entries: [], working: false }),
+    useTurnEndHold({
+      feed,
+      scope: "new",
+      entries: [],
+      working: false,
+      wasAtBottom: { current: true },
+    }),
   );
   expect(result.current.prepare(45)).toBeUndefined();
   content = 300;
@@ -58,12 +64,13 @@ it("keeps the offer's space through native settlement but not later content", ()
       entries: HistoryEntry[];
       settledKey: string;
     }) =>
-      useWaitingRowHold({
+      useTurnEndHold({
         feed,
         scope: "thread",
         entries,
         working: false,
         settledKey,
+        wasAtBottom: { current: true },
       }),
     { initialProps: { entries: [entry("older")], settledKey: "older" } },
   );
@@ -91,6 +98,51 @@ it("keeps the offer's space through native settlement but not later content", ()
     settledKey: "answer",
   });
   expect(held()).toBe("");
+});
+
+it("shares settlement and release between the offer and a disappearing work strip", () => {
+  const viewport = document.createElement("div");
+  const list = viewport.appendChild(document.createElement("ol"));
+  const prompt = list.appendChild(document.createElement("li"));
+  const row = list.appendChild(document.createElement("li"));
+  row.dataset.kind = "assistant";
+  const turn = row.appendChild(document.createElement("section"));
+  turn.className = "ah-agent-turn";
+  const strip = turn.appendChild(document.createElement("div"));
+  strip.className = "ah-turn-working";
+  strip.dataset.emptyWork = "true";
+  const reply = turn.appendChild(document.createElement("div"));
+  reply.dataset.replyRole = "streaming";
+  vi.spyOn(prompt, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, 60, 30),
+  );
+  vi.spyOn(reply, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(0, strip.parentElement ? 68 : 52, 60, 30),
+  );
+  const feed = { current: viewport };
+  const wasAtBottom = { current: true };
+  const { result, rerender } = renderHook(
+    ({ working }) =>
+      useTurnEndHold({
+        feed,
+        scope: "thread",
+        entries: [],
+        working,
+        wasAtBottom,
+      }),
+    { initialProps: { working: true } },
+  );
+  const workSpace = () => reply.style.getPropertyValue("--ah-work-hold");
+  expect(workSpace()).toBe("");
+  strip.remove();
+  reply.dataset.replyRole = "final";
+  result.current.prepare(45)?.();
+  rerender({ working: false });
+  expect(workSpace()).toBe("16px");
+  expect(viewport.style.getPropertyValue("--ah-waiting-hold")).toBe("45px");
+  result.current.clear();
+  expect(workSpace()).toBe("");
+  expect(viewport.style.getPropertyValue("--ah-waiting-hold")).toBe("");
 });
 
 function Reader({

@@ -207,6 +207,10 @@ function tracePosition(page: Page, marker: { text: string; bubble?: boolean }) {
       offer: boolean;
       bottom: number;
       scroll: number;
+      work: number;
+      reply: number | undefined;
+      transcript: number;
+      queued: boolean;
     }[] = [];
     let raf = 0;
     const sample = () => {
@@ -224,6 +228,15 @@ function tracePosition(page: Page, marker: { text: string; bubble?: boolean }) {
           offer: !!document.querySelector('[data-testid="next-waiting"]'),
           bottom: feed.getBoundingClientRect().bottom,
           scroll: feed.scrollTop,
+          work:
+            feed.querySelector(".ah-turn-working")?.getBoundingClientRect()
+              .height ?? 0,
+          reply: [...feed.querySelectorAll('[data-testid="stage-reply"] p')]
+            .at(-1)
+            ?.getBoundingClientRect().top,
+          transcript:
+            feed.querySelector(".ah-feed")?.getBoundingClientRect().height ?? 0,
+          queued: !!document.querySelector('[data-testid="composer-queue"]'),
         });
     };
     const step = () => {
@@ -468,12 +481,117 @@ for (const viewport of sizes) {
           Math.max(...alone.map((f) => f.top - alone[0].top)),
         ).toBeLessThan(2);
         expect(Math.abs((await gap(text)) - normalGap)).toBeLessThan(2);
-        if (directBubble)
-          await recordFrames(
-            info,
-            "direct-bubble-without-offer",
-            await directBubble.evaluate((stop) => stop()),
-          );
+        if (directBubble) {
+          const frames = await directBubble.evaluate((stop) => stop());
+          await recordFrames(info, "direct-bubble-without-offer", frames);
+          expect(frames[0].work).toBeGreaterThan(0);
+          expect(frames.at(-1)?.work).toBe(0);
+          expect(
+            frames.every((f) => !f.offer && f.bottom === frames[0].bottom),
+          ).toBe(true);
+          expect(
+            Math.max(...frames.map((f) => Math.abs(f.top - frames[0].top))),
+          ).toBeLessThan(2);
+          expect(
+            Math.max(...alone.map((f) => Math.abs(f.top - alone[0].top))),
+          ).toBeLessThan(2);
+        }
+      }
+    } finally {
+      await writer.context().close();
+    }
+  });
+}
+
+for (const profile of [
+  "one line alone",
+  "tool rows",
+  "stopped",
+  "error",
+  "queued",
+  "wake",
+] as const) {
+  test(`@settlement-frames ${profile}`, async ({ page, browser }, info) => {
+    test.setTimeout(90000);
+    const writer = await elsewhere(browser);
+    try {
+      await setup(page, writer, 0);
+      await sendSettled(page, "Earlier message");
+      await page.reload();
+      await expect(page.getByTestId("stage-reply").last()).toBeVisible();
+      await hold(page);
+      const prompt = positionPrompt(profile);
+      if (profile === "wake") {
+        const due = Date.now() + 3000;
+        const wake = new URLSearchParams({
+          id: conversationNow(page) ?? "",
+          at: new Date(due).toISOString(),
+          note: prompt,
+        });
+        expect((await page.request.get(`/fixture/wake?${wake}`)).ok()).toBe(
+          true,
+        );
+        await expect
+          .poll(
+            async () =>
+              (await (await page.request.get("/fixture/due-wakes")).json())
+                .fired,
+          )
+          .toBe(1);
+      } else {
+        await send(page, prompt);
+      }
+      await expect(
+        page.getByText(positionReply(profile), { exact: true }),
+      ).toBeInViewport();
+      await expect(page.getByTestId("turn-progress")).toBeVisible();
+      if (profile === "queued") {
+        await send(page, "Check the bridge next");
+        await expect(page.getByTestId("composer-queue")).toContainText(
+          "Check the bridge next",
+        );
+      }
+      const trace = await tracePosition(page, {
+        text: profile === "wake" ? "Earlier message" : prompt,
+        bubble: true,
+      });
+      if (profile === "stopped") {
+        await page.getByTestId("composer-stop").click();
+        await expect(page.getByTestId("turn-stopped")).toBeVisible();
+      }
+      await finish(page);
+      if (profile === "tool rows")
+        await expect(
+          page
+            .locator(
+              '[data-testid="history-stage-toggle"][data-tool-count="1"]',
+            )
+            .last(),
+        ).toBeVisible();
+      if (profile === "error")
+        await expect(
+          page.locator('[data-reply-role="failed"]').last(),
+        ).toBeVisible();
+      if (profile === "queued") {
+        await expect(page.getByTestId("composer-queue")).toHaveCount(0);
+        await expect(
+          page.getByText('Selvä. Kysyit: "Check the bridge next".', {
+            exact: true,
+          }),
+        ).toBeVisible();
+      }
+      const frames = await trace.evaluate((stop) => stop());
+      await recordFrames(info, profile, frames);
+      expect(frames.length).toBeGreaterThan(1);
+      expect(frames[0].work).toBeGreaterThan(0);
+      expect(frames.at(-1)?.work).toBe(0);
+      expect(frames.every((f) => !f.offer)).toBe(true);
+      if (profile === "one line alone") {
+        expect(frames[0].scroll).toBe(0);
+        expect(frames.every((f) => f.bottom === frames[0].bottom)).toBe(true);
+        expect(
+          Math.max(...frames.map((f) => Math.abs(f.top - frames[0].top))),
+        ).toBeLessThan(2);
       }
     } finally {
       await writer.context().close();
