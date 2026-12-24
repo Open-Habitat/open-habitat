@@ -294,9 +294,16 @@ func trialCanDefer(r trialHomeResult) bool {
 	return r.Reason == "busy" || r.Reason == "unfinished_create" || r.Reason == "taskfleet_reply_unverified"
 }
 
-func (p trialHomePlans) safeToOpen(ctx context.Context, s trialSwitch, owner uint32, checks trialHomeChecks) error {
-	if checks.guard == nil || checks.guard(ctx, s) != nil {
+func (c trialHomeChecks) verifyGuard(ctx context.Context, s trialSwitch) error {
+	if c.guard == nil || c.guard(ctx, s) != nil {
 		return ErrTaskfleetCutover
+	}
+	return nil
+}
+
+func (p trialHomePlans) safeToOpen(ctx context.Context, s trialSwitch, owner uint32, checks trialHomeChecks) error {
+	if err := checks.verifyGuard(ctx, s); err != nil {
+		return err
 	}
 	for _, h := range p.Homes {
 		r, err := p.status(s, h, owner)

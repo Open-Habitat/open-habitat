@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -35,15 +36,18 @@ func (s trialSwitch) verifyTrialTaskfleet(owner uint32) error {
 }
 
 func (p trialHomePlans) matchScope(users []upgradeUser) error {
-	if len(users) != len(p.Homes) {
-		return ErrStalePlan
-	}
+	remaining := make(map[uint32]trialBoundHome, len(p.Homes))
 	for _, h := range p.Homes {
-		if !slices.ContainsFunc(users, func(u upgradeUser) bool {
-			return u.UID == h.UID && u.GID == h.GID && u.Name == h.Name
-		}) {
-			return ErrStalePlan
+		remaining[h.UID] = h
+	}
+	for _, u := range users {
+		if h, ok := remaining[u.UID]; !ok || h.Name != u.Name || h.GID != u.GID {
+			return fmt.Errorf("%w: taskfleet_home_binding_added_or_changed (%s)", ErrStalePlan, u.Name)
 		}
+		delete(remaining, u.UID)
+	}
+	if len(remaining) != 0 {
+		return fmt.Errorf("%w: taskfleet_home_binding_missing", ErrStalePlan)
 	}
 	return nil
 }
@@ -91,8 +95,11 @@ func withTrialHomeAdmission(d upgradeDriver, draft *trialSwitch, checks trialHom
 	plan, preQuiesce := d.plan, d.preQuiesce
 	d.plan = func(ctx context.Context, path string) (UpgradePlan, error) {
 		p, err := plan(ctx, path)
-		if draft == nil || draft.Taskfleet == nil || draft.Site != path || draft.Plan != p.PlanID {
+		if draft == nil || draft.Site != path || draft.Plan != p.PlanID {
 			return p, err
+		}
+		if draft.Taskfleet == nil {
+			return p, ErrRecovery
 		}
 		if e := draft.verifyTrialTaskfleet(d.owner); e != nil {
 			return p, e
@@ -144,17 +151,32 @@ func withTrialHomeAdmission(d upgradeDriver, draft *trialSwitch, checks trialHom
 				return err
 			}
 		}
+		if retry && d.removing != nil {
+			busy, err := d.removing(ctx)
+			if err != nil {
+				return err
+			}
+			if busy {
+				return ErrRemovalUnderWay
+			}
+		}
 		results, err := s.Taskfleet.run(ctx, s, l.owner, false, checks)
 		report(results)
 		return err
 	}
-	safe := func(ctx context.Context, l *Lock, o Operation) error {
+	safe := func(ctx context.Context, l *Lock, o Operation, accepted bool) error {
 		s, err := readTrialSwitch(l, o)
 		if err != nil || s.Taskfleet == nil {
 			return errors.Join(ErrRecovery, err)
 		}
 		if err := s.verifyTrialTaskfleet(l.owner); err != nil {
 			return err
+		}
+		if accepted {
+			// The durable acceptance already proved continuity. A home
+			// that changed afterward must not re-fence unrelated users;
+			// its own launch still consults its binding and durable grant.
+			return checks.verifyGuard(ctx, s)
 		}
 		return s.Taskfleet.safeToOpen(ctx, s, l.owner, checks)
 	}
@@ -182,7 +204,7 @@ func withTrialHomeAdmission(d upgradeDriver, draft *trialSwitch, checks trialHom
 			}
 		case "verified":
 			d.steps[i].run = func(ctx context.Context, l *Lock, o Operation) error {
-				if err := safe(ctx, l, o); err != nil {
+				if err := safe(ctx, l, o, false); err != nil {
 					return err
 				}
 				return step.run(ctx, l, o)
@@ -195,7 +217,7 @@ func withTrialHomeAdmission(d upgradeDriver, draft *trialSwitch, checks trialHom
 			if err != nil || !accepted {
 				return false, err
 			}
-			if err := safe(ctx, l, o); err != nil {
+			if err := safe(ctx, l, o, true); err != nil {
 				return false, err
 			}
 			return finish(ctx, l, o)

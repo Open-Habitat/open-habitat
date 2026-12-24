@@ -5,6 +5,7 @@ package host
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -50,7 +51,7 @@ func TestNewestReleaseTrialPlanBinding(t *testing.T) {
 }
 
 func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
-	for _, scenario := range []string{"before site rename", "after site rename", "before selector switch", "after selector switch", "unknown site", "unknown selector", "changed original binary", "other owner", "unfinished prior operation", "completed operation with pending home", "known target before fresh start", "changed source before fresh start", "changed target before journal", "changed writer before probe", "invalid site endpoint", "missing current switch", "stop before journal", "changed work before quiescing", "changed doctor before quiescing", "socket still open", "doctor failed", "wrong running bytes", "missing listeners", "worker guard missing", "inactive source", "home blocker while serving", "late home after closure", "home reply lost", "home continuity missing", "home guard unverified"} {
+	for _, scenario := range []string{"before site rename", "after site rename", "before selector switch", "after selector switch", "unknown site", "unknown selector", "changed original binary", "other owner", "unfinished prior operation", "completed operation with pending home", "known target before fresh start", "changed source before fresh start", "changed target before journal", "changed writer before probe", "invalid site endpoint", "missing current switch", "stop before journal", "changed work before quiescing", "changed doctor before quiescing", "socket still open", "doctor failed", "wrong running bytes", "missing listeners", "worker guard missing", "inactive source", "home blocker while serving", "late home after closure", "home reply lost", "home continuity missing", "home guard unverified", "home already accepted"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := t.Context()
 			d, req, events, owner := upgradeTestDriver(t)
@@ -357,10 +358,23 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 				return n == len(links)+1, err
 			}
 			if withHomes {
-				pending := scenario == "home reply lost" || scenario == "home continuity missing"
+				pending := scenario == "home reply lost" || scenario == "home continuity missing" || scenario == "home already accepted"
+				accepted := false
+				if scenario == "home already accepted" {
+					d.steps[3].run = func(_ context.Context, l *Lock, o Operation) error {
+						b, err := json.Marshal(upgradeAcceptance{1, o.ID, o.OwnerGeneration})
+						mustSelector(t, err)
+						mustSelector(t, replacePrivateAt(l.fd, o.ID+"-upgrade-accepted.json", b))
+						accepted = true
+						return interrupted
+					}
+				}
 				d.finishAccepted = func(context.Context, *Lock, Operation) (bool, error) {
-					t.Fatal("an unaccepted operation entered accepted recovery")
-					return false, nil
+					if !accepted {
+						t.Fatal("an unaccepted operation entered accepted recovery")
+					}
+					opened = true
+					return true, nil
 				}
 				var state []trialHomeResult
 				applyCalls := 0
@@ -388,7 +402,7 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 							if pending {
 								return nil, nil, interrupted
 							}
-						} else if code := scenario; code == "home blocker while serving" || code == "home continuity missing" && applyCalls > 0 && pending {
+						} else if accepted || scenario == "home blocker while serving" || scenario == "home continuity missing" && applyCalls > 0 && pending {
 							return nil, []byte(`{"schema_version":1,"error":{"code":"foreign_inhibit","details":{"contract":1,"next":"original-owner","inhibited":true}}}`), interrupted
 						}
 						status := "done"
@@ -425,6 +439,15 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 						if err != nil || !opened || resumed.Operation.ID != r.Operation.ID || applyCalls != 2 {
 							t.Fatalf("unaccepted retry deadlocked behind acceptance: %+v %v", resumed, err)
 						}
+					}
+				case "home already accepted":
+					if !errors.Is(err, interrupted) || !accepted || opened {
+						t.Fatalf("did not stop after durable acceptance: %+v %v", r, err)
+					}
+					*events = nil
+					r, err = executeUpgrade(ctx, req, d)
+					if err != nil || !opened || r.Outcome != "upgraded" || applyCalls != 1 || len(*events) != 0 {
+						t.Fatalf("accepted recovery re-fenced on the pending home: %+v %v %v", r, err, *events)
 					}
 				case "home reply lost":
 					if err != nil || !opened || r.Outcome != "upgraded" || applyCalls != 1 || len(state) != 1 || state[0].State != "pending" {
