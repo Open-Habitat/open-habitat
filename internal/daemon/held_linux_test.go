@@ -707,7 +707,7 @@ func TestHeldStopEndsWithARefusedPrompt(t *testing.T) {
 	if w := h.send(c, id, "Held example", heldA); w.Code != 200 || !strings.Contains(w.Body.String(), `"held"`) {
 		t.Fatalf("held send: %d %s", w.Code, w.Body.String())
 	}
-	h.eventually("the held prompt is refused", func() bool { return h.receipt(c, id, heldA) == "rejected" })
+	h.eventually("the held prompt is refused", func() bool { _, v := h.status(c, id); return v.State == "rejected" })
 	c.mu.Lock()
 	s := c.sessions[id]
 	c.mu.Unlock()
