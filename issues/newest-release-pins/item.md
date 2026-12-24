@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: task
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mak546ja0vkwf1zvgf0mqvze/slice:pins
@@ -12,6 +12,8 @@ preparation: ready
 related: ['@newest-release-and-doctor']
 blocked_by: ['@newest-release-fixtures']
 collision: [scripts/successor-descriptors.py, internal/host/release.go, internal/host/upgrade_linux.go, internal/host/upgrade_native_linux.go]
+lane: newest-release
+lane_seq: 2
 ---
 
 # Authenticate the installed release independently of the newest target

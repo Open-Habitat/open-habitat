@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: improvement
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mak49dx0x0wsgdkhhm87nsct/decision:newest-release-and-doctor

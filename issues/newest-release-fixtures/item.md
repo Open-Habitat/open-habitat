@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: task
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mak546ja0vkwf1zvgf0mqvze/slice:fixtures
@@ -11,6 +11,8 @@ originating_run_kind: technical-decision
 preparation: ready
 related: ['@newest-release-and-doctor']
 collision: [scripts/test-focused.sh, TESTING.md]
+lane: newest-release
+lane_seq: 1
 ---
 
 # Report three upgrade regressions separately during v0.1.26 preparation

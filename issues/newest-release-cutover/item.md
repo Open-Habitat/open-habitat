@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: task
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mak546ja0vkwf1zvgf0mqvze/slice:cutover
@@ -12,6 +12,8 @@ preparation: ready
 related: ['@newest-release-and-doctor']
 blocked_by: ['@newest-release-writers']
 collision: [scripts/prepare-release.sh, scripts/successor-descriptors.py, internal/cli/help.go, docs/operations.md, TESTING.md, internal/host/upgrade_linux.go]
+lane: newest-release
+lane_seq: 5
 ---
 
 # Qualify and ship direct installation from earlier releases

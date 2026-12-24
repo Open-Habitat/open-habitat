@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: task
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mak546ja0vkwf1zvgf0mqvze/slice:doctor
@@ -12,6 +12,8 @@ preparation: ready
 related: ['@newest-release-and-doctor']
 blocked_by: ['@newest-release-pins']
 collision: [internal/cli/cli.go, internal/cli/help.go, internal/host/upgrade_linux.go, internal/host/upgrade_native_linux.go, internal/host/upgrade_baseline_linux.go]
+lane: newest-release
+lane_seq: 3
 ---
 
 # Run host doctor inside approved maintenance before allowing entry

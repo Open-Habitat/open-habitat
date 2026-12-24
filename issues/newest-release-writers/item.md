@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: task
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mak546ja0vkwf1zvgf0mqvze/slice:writers
@@ -12,6 +12,8 @@ preparation: ready
 related: ['@newest-release-and-doctor']
 blocked_by: ['@newest-release-doctor']
 collision: [internal/host/upgrade_taskfleet_linux.go, internal/host/upgrade_taskfleet_home_linux.go, internal/host/runtime_payload_linux.go, runtime/core/artifact-lock.json, scripts/successor-descriptors.py]
+lane: newest-release
+lane_seq: 4
 ---
 
 # Keep dormant homes and live Taskfleet workers usable across a skipped release
