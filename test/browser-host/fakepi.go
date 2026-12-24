@@ -491,6 +491,11 @@ func runFakePi(args []string) {
 						close(idle)
 						break
 					}
+					// The queue update and the next native user entry are separate
+					// events. Give the browser a frame between them in the probe.
+					if prompt == "Synthetic position check: queued" && s.pause(run, 350*time.Millisecond) {
+						continue
+					}
 					s.turn(next, run, emit)
 				}
 			}(req.Message)
