@@ -712,8 +712,11 @@ func (h *browserHost) serveView(w http.ResponseWriter, r *http.Request) {
 func (h *browserHost) agentRoutes() map[string]http.Handler {
 	status := func(w http.ResponseWriter, r *http.Request) {
 		v := h.view(r.Context())
-		if v.State == "unavailable" {
-			snapshotError(w, 404, host.BrowserUnavailableCode)
+		// An explicit agent status read should agree with start about an
+		// installed but unverified runtime. The UI's frequent polls don't
+		// rescan the package bytes; a refused start carries that condition.
+		if v.State == "unavailable" || (v.State == "stopped" && h.start == nil && host.ServerBrowserCheck(r.Context()).Status != "pass") {
+			writeSnapshotProblem(w, 404, host.BrowserUnavailableCode, host.BrowserUnavailableHint, nil)
 			return
 		}
 		out := map[string]any{"schema_version": 1, "state": v.State, "agent_connected": v.AgentConnected, "windows": v.Windows,

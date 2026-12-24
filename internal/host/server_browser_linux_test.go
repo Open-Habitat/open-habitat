@@ -95,7 +95,10 @@ func fixtureChromeFiles(root string) error {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(p, nil, 0o755); err != nil {
+		if err := os.WriteFile(p, nil, 0o700); err != nil {
+			return err
+		}
+		if err := os.Chmod(p, 0o755); err != nil {
 			return err
 		}
 	}
@@ -327,6 +330,17 @@ func TestBrowserAcquisitionHasOneNetworkDeadlineAndNoDPKG(t *testing.T) {
 				t.Fatalf("unusable source left behind: %v", err)
 			}
 		})
+	}
+}
+
+func TestBrowserRefusesSameVersionFromFlatRepository(t *testing.T) {
+	version := "158.0.8127.36-1"
+	base := "google-chrome-stable:\n  Installed: " + version + "\n  Candidate: " + version + "\n  Version table:\n *** " + version + " 500\n        500 https://dl.google.com/linux/chrome-stable/deb stable/main amd64 Packages\n        100 /var/lib/dpkg/status\n"
+	if !googleChromeCandidate(base, version, "amd64") {
+		t.Fatal("Google candidate was refused")
+	}
+	if googleChromeCandidate(base+"        500 file:/srv/example-apt ./ Packages\n", version, "amd64") {
+		t.Fatal("an alternative source for the selected version was accepted")
 	}
 }
 

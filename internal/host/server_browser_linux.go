@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -497,26 +498,43 @@ func installObservedServerBrowser(ctx context.Context, root string, owner uint32
 // including another source of the very same version. Accept only Google
 // entries for the selected version (other versions and dpkg status are fine).
 func googleChromeCandidate(policy, version, arch string) bool {
+	_, table, ok := strings.Cut(policy, "\n  Version table:\n")
+	if !ok {
+		return false
+	}
 	var selected, found bool
-	for _, line := range strings.Split(policy, "\n") {
+	for _, line := range strings.Split(table, "\n") {
 		fields := strings.Fields(strings.TrimPrefix(strings.TrimSpace(line), "*** "))
-		switch len(fields) {
-		case 2:
-			if fields[1] != "/var/lib/dpkg/status" {
+		if len(fields) == 0 {
+			continue
+		}
+		if len(fields) == 2 {
+			if _, err := strconv.Atoi(fields[1]); err == nil && packageVersionRE.MatchString(fields[0]) {
 				selected = fields[0] == version
-			}
-		case 5:
-			if !selected {
 				continue
 			}
-			source := strings.TrimSuffix(fields[1], "/")
-			source = strings.TrimPrefix(strings.TrimPrefix(source, "https://"), "http://")
-			if (source != "dl.google.com/linux/chrome-stable/deb" && source != "dl.google.com/linux/chrome/deb") ||
-				fields[2] != "stable/main" || fields[3] != arch || fields[4] != "Packages" {
-				return false
-			}
-			found = true
 		}
+		if !selected {
+			continue
+		}
+		if _, err := strconv.Atoi(fields[0]); err != nil {
+			return false
+		}
+		if len(fields) == 2 && fields[1] == "/var/lib/dpkg/status" {
+			continue
+		}
+		// Flat repositories omit the architecture column; they must not be
+		// silently ignored as another possible source of this exact version.
+		if len(fields) != 5 {
+			return false
+		}
+		source := strings.TrimSuffix(fields[1], "/")
+		source = strings.TrimPrefix(strings.TrimPrefix(source, "https://"), "http://")
+		if (source != "dl.google.com/linux/chrome-stable/deb" && source != "dl.google.com/linux/chrome/deb") ||
+			fields[2] != "stable/main" || fields[3] != arch || fields[4] != "Packages" {
+			return false
+		}
+		found = true
 	}
 	return found
 }

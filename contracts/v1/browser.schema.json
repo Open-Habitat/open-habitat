@@ -89,7 +89,7 @@
       "properties": {"window": {"$ref": "#/$defs/windowId"}}
     },
     "agentStatus": {
-      "description": "GET /agent/v1/browser and the replies of start and request: what the agent needs to drive the browser. cdp_endpoint is a ws+unix DevTools address reachable only by the person's account.",
+      "description": "GET /agent/v1/browser and the replies of start and request: what the agent needs to drive the browser. If the server has no usable browser these routes return HTTP 404 with the common error code browser_unavailable. cdp_endpoint is a ws+unix DevTools address reachable only by the person's account.",
       "type": "object",
       "additionalProperties": false,
       "required": ["schema_version", "state", "agent_connected", "windows"],

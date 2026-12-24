@@ -86,7 +86,7 @@ func hostCommand(args []string) (any, error) {
 		return envelope(o), nil
 	}
 	if len(args) != 3 || (args[0] != "check" && args[0] != "plan") || args[1] != "--site" || !filepath.IsAbs(args[2]) || filepath.Clean(args[2]) != args[2] || args[2] == "/" {
-		return nil, usage("expected host check|plan --site /absolute/site.json, host sign-in-link, or host operation show ID; no environment overrides, output files or mutation flags")
+		return nil, usage("expected host check|plan --site /absolute/site.json, host browser check|install, host sign-in-link, or host operation show ID; no environment overrides or output files")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()

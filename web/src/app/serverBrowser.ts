@@ -69,6 +69,7 @@ type State = {
   error?: {
     operation: "start" | "stop" | "control" | "closeWindow";
     uncertain: boolean;
+    browserUnavailable?: true;
   };
   /** The live view is open in the right-hand panel. */
   sheet?: SheetMode;
@@ -196,6 +197,11 @@ function observe(status: BrowserStatus) {
   set({
     status,
     failed: false,
+    ...(state.error?.browserUnavailable &&
+    (status.state === "running" ||
+      (before?.state === "unavailable" && status.state === "stopped"))
+      ? { error: undefined }
+      : {}),
     ...(exited
       ? {
           sheet: undefined,
@@ -345,7 +351,15 @@ async function write(
     error:
       outcome.kind === "ok"
         ? undefined
-        : { operation: kind, uncertain: outcome.kind === "uncertain" },
+        : {
+            operation: kind,
+            uncertain: outcome.kind === "uncertain",
+            ...(kind === "start" &&
+            outcome.kind === "refused" &&
+            outcome.code === "browser_unavailable"
+              ? { browserUnavailable: true }
+              : {}),
+          },
     ...(status ? { status } : {}),
   });
   if (!status) void read();

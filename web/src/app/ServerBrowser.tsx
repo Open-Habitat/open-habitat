@@ -33,6 +33,7 @@ import {
   giveBrowserBack,
   leaveBrowserView,
   openBrowserView,
+  readServerBrowser,
   startBrowser,
   stopBrowser,
   summarize,
@@ -107,7 +108,12 @@ export function useServerBrowserRail({
     conversation: owner ? titleOf?.(owner) : undefined,
     onOpen: async () => {
       const stillHere = browserViewIntent();
-      if (summary.kind === "stopped" && !(await startBrowser())) return;
+      if (
+        summary.kind === "stopped" &&
+        !(await startBrowser()) &&
+        !readServerBrowser().error?.browserUnavailable
+      )
+        return;
       if (!stillHere()) return;
       openBrowserView(
         browser.status?.control === "person" ? "control" : "view",
@@ -161,7 +167,11 @@ export function ServerBrowserKeeper({
 export function ServerBrowserSettingsNotice() {
   const txt = useText(serverBrowserText);
   const browser = useServerBrowserState();
-  if (browser.status?.state !== "unavailable") return null;
+  if (
+    browser.status?.state !== "unavailable" &&
+    !browser.error?.browserUnavailable
+  )
+    return null;
   return (
     <ServiceFailureRow
       status="info"
@@ -185,19 +195,23 @@ export function ServerBrowserPanel({
   const txt = useText(serverBrowserText);
   const browser = useServerBrowserState();
   const running = browser.status?.state === "running";
-  const error = browser.error ? (
-    <ServiceFailureRow
-      announce="alert"
-      status={browser.error.uncertain ? "uncertain" : "info"}
-      className="sb-pane-error"
-      data-testid="browser-error"
-      message={
-        (browser.error.uncertain ? txt.uncertain : txt.errors)[
-          browser.error.operation
-        ]
-      }
-    />
-  ) : null;
+  const unavailable =
+    browser.status?.state === "unavailable" ||
+    browser.error?.browserUnavailable;
+  const error =
+    browser.error && !browser.error.browserUnavailable ? (
+      <ServiceFailureRow
+        announce="alert"
+        status={browser.error.uncertain ? "uncertain" : "info"}
+        className="sb-pane-error"
+        data-testid="browser-error"
+        message={
+          (browser.error.uncertain ? txt.uncertain : txt.errors)[
+            browser.error.operation
+          ]
+        }
+      />
+    ) : null;
   const stop = async () => {
     if (await stopBrowser()) closeBrowserView("stopped");
   };
@@ -278,7 +292,7 @@ export function ServerBrowserPanel({
       }
     >
       {error}
-      {browser.status?.state === "unavailable" ? (
+      {unavailable ? (
         <ServiceFailureRow
           status="info"
           announce="status"
@@ -288,7 +302,9 @@ export function ServerBrowserPanel({
         />
       ) : (
         <p className="sb-viewer-note sb-pane-note">
-          {browser.busy === "start" ? txt.sheet.connecting : txt.sheet.notRunning}
+          {browser.busy === "start"
+            ? txt.sheet.connecting
+            : txt.sheet.notRunning}
         </p>
       )}
     </BrowserPanel>

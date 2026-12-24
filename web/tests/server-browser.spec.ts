@@ -200,18 +200,55 @@ test("@server-browser explains unavailable Chrome and notices it added without a
   });
   await row.click();
   const panel = page.getByTestId("browser-panel-unavailable");
-  await expect(panel).toContainText("Tällä palvelimella ei ole käyttövalmista selainta");
-  await expect(panel).toContainText("Ylläpitäjä voi asentaa tai korjata selaimen");
+  await expect(panel).toContainText(
+    "Tällä palvelimella ei ole käyttövalmista selainta",
+  );
+  await expect(panel).toContainText(
+    "Ylläpitäjä voi asentaa tai korjata selaimen",
+  );
   await expect(panel).not.toContainText("host browser install");
   expect(starts).toBe(0);
   await button(page, "browser-close").click();
   await button(page, "account-menu-trigger").click();
   await page.getByTestId("menu-settings").click();
   const setting = page.getByTestId("browser-settings-unavailable");
-  await expect(setting).toContainText("Ylläpitäjä voi asentaa tai korjata selaimen");
+  await expect(setting).toContainText(
+    "Ylläpitäjä voi asentaa tai korjata selaimen",
+  );
   await expect(setting).not.toContainText("host browser install");
   await fixture(page, "installed=on");
   await expect(setting).toHaveCount(0, { timeout: 15000 });
+});
+
+test("@server-browser explains a Chrome preflight refusal even when the status said stopped", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/browser", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        state: "stopped",
+        survives_restart: false,
+        agent_connected: false,
+        windows: [],
+      },
+    }),
+  );
+  await page.route("**/api/v1/browser/start", (route) =>
+    route.fulfill({
+      status: 404,
+      json: { error: { code: "browser_unavailable" } },
+    }),
+  );
+  await signIn(page, true);
+  const row = button(page, "browser-rail-row");
+  await expect(row).toHaveAttribute("data-state", "stopped");
+  await row.click();
+  await expect(page.getByTestId("browser-panel-unavailable")).toBeVisible();
+  await button(page, "browser-close").click();
+  await button(page, "account-menu-trigger").click();
+  await page.getByTestId("menu-settings").click();
+  await expect(page.getByTestId("browser-settings-unavailable")).toBeVisible();
 });
 
 test("@server-browser opens in the right panel; looking sends no input, a click takes control and widens it, Valmis gives it back and closes", async ({

@@ -15,7 +15,6 @@ import {
 import { createPortal } from "react-dom";
 import { AccountKeys } from "../app/AccountKeys";
 import { AgentInstructionsSettings } from "../app/AgentInstructionsSettings";
-import { ServerBrowserSettingsNotice } from "../app/ServerBrowser";
 import { AIConnections } from "../app/AIConnections";
 import {
   useExperimentalFeature,
@@ -25,6 +24,7 @@ import {
 import { EditorSettings } from "../app/EditorSettings";
 import { ExperimentalFeatures } from "../app/ExperimentalFeatures";
 import { OwnMachines } from "../app/OwnMachines";
+import { ServerBrowserSettingsNotice } from "../app/ServerBrowser";
 import { SoundSummary } from "../app/SoundStatus";
 import { modelsText } from "../text/models";
 import { serverSettingsText } from "../text/serverSettings";
