@@ -2,13 +2,14 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: in-progress
 priority: low
 provenance: other
 provenance_detail: synthetic browser observation
 source_ref: taskfleet:01mak758vvwxvfxg7037n45stw/observed:error-settlement-extra-work-strip-fall
 originating_run: 01mak758vvwxvfxg7037n45stw
 originating_run_kind: spinoff
+preparation: ready
 ---
 
 # A failed reply briefly adds a second work strip and drops the sent bubble
