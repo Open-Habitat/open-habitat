@@ -103,8 +103,15 @@ func (c *ConversationController) resumeParked(id string) bool {
 	parked := c.guestParked[id]
 	delete(c.guestParked, id)
 	c.mu.Unlock()
-	for _, item := range parked {
+	for i, item := range parked {
 		if _, code := c.enqueueGuest(id, item); code != "" {
+			if c.guestsPaused() {
+				// Closed again meanwhile: the rest wait on, as they were.
+				c.mu.Lock()
+				c.guestParked[id] = append(parked[i:], c.guestParked[id]...)
+				c.mu.Unlock()
+				return false
+			}
 			diagnostic.New(os.Stderr, "daemon").Info("participant_message", "outcome", "dropped", "reason", code, "agent_id", "pi:"+id)
 		}
 	}
