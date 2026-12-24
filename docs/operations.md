@@ -1219,8 +1219,8 @@ next tool call of a run in progress. Under `"off"` nobody but the owner is in a
 shared conversation: an open page is cut off within seconds and says why,
 invitations are refused, and new shared conversations cannot be started. The
 owner continues alone. Memberships, roles and history are kept, and people can
-still be removed. Messages accepted before the rule wait for it in the owner's
-running daemon and are lost if that daemon restarts, like other queued messages.
+still be removed. Messages accepted before the rule wait for it, also over a
+restart of the owner's daemon.
 
 `experiments` takes `"all"` or a list of the experiments people may turn on for
 themselves, by the IDs that `open-habitat agent experimental list` shows; an
@@ -1618,7 +1618,23 @@ daemons do not read the schedule. A turn the stop cut is started again after
 the restart with a message saying what was cut off, as after any graceful
 restart of a person's daemon. The daemon being stopped records the cut, and
 releases up to 0.1.24 end before they have done so: an upgrade from one of
-them leaves a cut turn resting until its person writes to it. Do not wait for agents to go quiet before
+them leaves a cut turn resting until its person writes to it.
+
+Messages people have sent and that still wait, in an agent's queue or for an
+agent that is starting, are kept over the stop and follow the continued turn in
+their order, each once, about a minute after the successor's daemon starts. The
+daemon keeps their text in the person's own home (`~/pi-owners/<id>.unsent`,
+mode 0600) only until the conversation's history has it. After a crash or a
+reboot without a graceful stop, or when history cannot prove what the agent
+got, nothing is sent: the message stands in its conversation as not delivered,
+with a button to send it, and the conversation is raised to the person. A shell
+command typed with `!` is never run again by a restart. The daemon being stopped
+does the keeping, so an upgrade **from** 0.1.25 or earlier still loses messages
+that wait in an agent's queue. Before that one upgrade, ask people to let queued
+messages go through or to copy them; a turn it cut then says in the
+conversation that a queued message may be missing.
+
+Do not wait for agents to go quiet before
 upgrading, and let the operator's tooling wait for the command's terminal
 result instead; a published release is not permission to restart an
 installation.

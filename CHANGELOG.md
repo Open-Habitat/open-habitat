@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Upgrade from 0.1.25
+
+- Before upgrading from 0.1.25, ask people to let queued messages reach the agent, or to copy them. Version 0.1.25 does not save messages that wait in an agent's queue, so this one upgrade can lose them. A conversation whose turn was cut then says that a queued message may be missing. Later upgrades keep them.
+
 ### Added
 
 - **Japanese interface (Beta).** Choose 日本語 under Settings › Appearance › Language, or set `ja` as the server's default; a browser that prefers Japanese gets it on System. AI drafted the text and native readers have not checked it yet. A Japanese interface also hints Japanese to dictation and suggests Japanese as the agent's answer language.
@@ -42,6 +46,8 @@ it carries. To upgrade, deliver the successor release and change only
 - The server browser and agent page screenshots can display Chinese, Japanese, Korean, Arabic, Hebrew, Indic and Thai text, and colour emoji, on minimal Ubuntu hosts. Installs and upgrades add fallback fonts when available and give administrators a retry command if any are missing.
 - `host check` and `doctor --host` now report when a managed service or account listener is unavailable, who is affected, and how to start it again. A stopped model-key proxy can no longer look healthy while agent messages fail.
 - `doctor --host` names the affected systemd unit and file when it encounters a local override, including template drop-ins. Its inspection command shows the difference in contents or reports the file owner and mode when there is no content difference.
+- **Messages you have sent survive an upgrade.** A message that waits for its turn, or for an agent that is starting, is kept when Habitat restarts. After an upgrade the interrupted turn continues and the waiting messages follow in order, each once. After a crash, or when it is not certain what the agent got, the message stands in the conversation as not delivered, and you choose whether to send, edit or remove it. The conversation is also raised in the list.
+- A turn that an upgrade interrupts now continues also when a steering message was waiting. Before, it looked as if you had stopped the agent.
 - Onboarding and launchers no longer offer choices a site rule has paused. Personal settings say what still works, keep saved connections and schedules visible, and distinguish a pause from missing setup.
 - Turning off scheduled runs stops new runs, including those waiting to start in the current batch. Running jobs can finish and one-off wakes still go ahead.
 - On upgraded sites that have not yet published their rules, scheduled runs stay paused if the site-origin record is malformed or untrusted. Apply the site configuration to publish the scheduling rule.
