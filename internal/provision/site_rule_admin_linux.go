@@ -43,8 +43,13 @@ func (s rulesStore) list() (siterules.AdminState, error) {
 	defer unix.Close(private)
 	defer unix.Close(public)
 	o, err := s.observe(private, public)
-	if err != nil || o.committed == nil || o.earlierCatalog || o.repair {
+	if err != nil {
 		return siterules.AdminState{}, siterules.ErrUnavailable
+	}
+	// Apply publishes the first record, an earlier release's catalog and a
+	// missing public file. What observe refuses above needs an operator's eye.
+	if o.committed == nil || o.earlierCatalog || o.repair {
+		return siterules.AdminState{}, siterules.ErrApplyRequired
 	}
 	r := o.committed
 	return adminRuleState(r.snapshot.Revision, r.snapshot.Entries, r.browser), nil
@@ -54,6 +59,9 @@ func (w Writer) handleSiteRuleAdmin(ctx context.Context, r Request) Reply {
 	store := installedRules()
 	if r.Operation == OpSiteRulesList {
 		state, err := store.list()
+		if errors.Is(err, siterules.ErrApplyRequired) {
+			return failure(SiteRulesApply)
+		}
 		if err != nil {
 			return failure(StateUnavailable)
 		}
@@ -71,6 +79,8 @@ func (w Writer) handleSiteRuleAdmin(ctx context.Context, r Request) Reply {
 	switch {
 	case errors.Is(err, siterules.ErrConflict):
 		return failure(SiteRuleConflict)
+	case errors.Is(err, siterules.ErrApplyRequired):
+		return failure(SiteRulesApply)
 	case errors.Is(err, siterules.ErrDeclared):
 		return failure(SiteRuleDeclared)
 	case errors.Is(err, siterules.ErrInvalid), errors.Is(err, siterules.ErrUnsupported):
@@ -100,7 +110,7 @@ func (s rulesStore) editRule(ctx context.Context, edit siterules.Edit, actor str
 		return none, err
 	}
 	if o.committed == nil || o.earlierCatalog {
-		return none, siterules.ErrUnavailable
+		return none, siterules.ErrApplyRequired
 	}
 	if err := ctx.Err(); err != nil {
 		return none, err

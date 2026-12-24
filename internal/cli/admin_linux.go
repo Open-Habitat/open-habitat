@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -18,6 +19,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/provision"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
@@ -153,6 +155,9 @@ func adminServerCommand(args []string) (any, error) {
 			return nil, system("permission_denied", "root required to read site rules with administrator attribution")
 		}
 		state, err := provision.InspectSiteRules()
+		if errors.Is(err, siterules.ErrApplyRequired) {
+			return nil, siteRulesApplyRequired()
+		}
 		if err != nil {
 			return nil, system("site_rules_unavailable", "could not read applied site rules; inspect the host plan and converge with host apply")
 		}
@@ -349,4 +354,8 @@ func parseQuotaArg(raw string) (uint64, error) {
 		return 0, usage("invalid quota limit; expected 1048576..1125899906842624 bytes in 1024-byte steps")
 	}
 	return n, nil
+}
+
+func siteRulesApplyRequired() *cliError {
+	return system("site_rules_apply_required", "this release's site rules are not published yet; run "+siterules.ApplyCommand+" and approve its plan; the rules already in force stay in force")
 }

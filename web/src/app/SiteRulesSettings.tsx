@@ -9,6 +9,7 @@ import {
   LinkRow,
   Segmented,
 } from "../components/ControlElements";
+import { CopyCommand } from "../components/CopyCommand";
 import { Icon } from "../components/Icon";
 import { NumberStepper } from "../components/NumberStepper";
 import { Surface } from "../components/Surface";
@@ -26,8 +27,10 @@ import {
   type RuleList,
   type RulePreview,
   type RuleRow,
+  RulesApplyRequired,
   type RuleValue,
   readRules,
+  rulesApplyCommand,
   sameRuleValue,
   saveRule,
 } from "./siteRules";
@@ -80,7 +83,7 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
     ({ id }) => id === "saannot",
   );
   const [list, setList] = useState<RuleList>();
-  const [readError, setReadError] = useState(false);
+  const [readError, setReadError] = useState<"unavailable" | "apply">();
   const [notice, setNotice] = useState<
     "saved" | "conflict" | "saveError" | "strandsKey" | "strandsOffer"
   >();
@@ -94,7 +97,7 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
 
   const refresh = useCallback(() => {
     setList(undefined);
-    setReadError(false);
+    setReadError(undefined);
   }, []);
   useEffect(() => {
     if (list || readError) return;
@@ -103,8 +106,11 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
       (data) => {
         if (!controller.signal.aborted) setList(data);
       },
-      () => {
-        if (!controller.signal.aborted) setReadError(true);
+      (error: unknown) => {
+        if (!controller.signal.aborted)
+          setReadError(
+            error instanceof RulesApplyRequired ? "apply" : "unavailable",
+          );
       },
     );
     return () => controller.abort();
@@ -502,7 +508,14 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
       {!list ? (
         readError ? (
           <Callout tone="warning">
-            <p role="alert">{t.readError}</p>
+            {readError === "apply" ? (
+              <div role="alert" data-testid="rules-apply-required">
+                <p>{t.applyRequired}</p>
+                <CopyCommand command={rulesApplyCommand} />
+              </div>
+            ) : (
+              <p role="alert">{t.readError}</p>
+            )}
             <ControlButton
               onPress={refresh}
               size="row"

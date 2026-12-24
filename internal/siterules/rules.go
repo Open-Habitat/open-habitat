@@ -34,6 +34,10 @@ func ValidSiteText(text string) bool {
 		!strings.ContainsFunc(text, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' })
 }
 
+// ApplyCommand previews the apply that publishes the rules; the site file is
+// where the operator guide keeps it.
+const ApplyCommand = "open-habitat host apply --site /etc/open-habitat/site.json --dry-run --json"
+
 type ID string
 
 const (
@@ -96,6 +100,9 @@ var (
 	ErrDeclared    = errors.New("rule_declared_in_site")
 	ErrConflict    = errors.New("site rules snapshot changed")
 	ErrUnavailable = errors.New("site rules unavailable")
+	// ErrApplyRequired says that the record is sound but host apply has not
+	// published it for this release yet.
+	ErrApplyRequired = errors.New("site rules need host apply")
 )
 
 func parseValue[T any](valid func(T) bool) func(json.RawMessage) (json.RawMessage, error) {

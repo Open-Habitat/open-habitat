@@ -1,0 +1,14 @@
+.ah-copy-cmd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 2px 2px 8px;
+  border-radius: var(--ah-r-sm, 6px);
+  background: var(--ah-sunken);
+}
+.ah-copy-cmd code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--ah-size-meta);
+}

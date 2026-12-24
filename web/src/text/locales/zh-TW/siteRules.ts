@@ -55,6 +55,8 @@ export default locale("zh-TW", siteRulesText, {
   previewing: "正在檢查變更…",
   retry: "重新載入",
   readError: "無法讀取規則。請試著重新載入。",
+  applyRequired:
+    "這個版本的規則還沒有發布，重新載入沒有幫助。請在伺服器上執行這個指令，並核准它顯示的計畫。目前生效的規則會繼續生效。",
   conflict: "規則已有變動。請先檢查目前的值，再進行其他變更。",
   previewError: "無法檢查變更。沒有儲存任何內容。",
   saveError: "無法確認是否已儲存。請在此頁面查看目前生效的值。",

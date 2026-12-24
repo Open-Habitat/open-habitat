@@ -13,12 +13,13 @@ import (
 type adminRuleBroker struct {
 	*adminBroker
 	state siterules.AdminState
+	err   error
 	edits int
 	actor string
 }
 
 func (b *adminRuleBroker) ReadSiteRules(context.Context) (siterules.AdminState, error) {
-	return b.state, nil
+	return b.state, b.err
 }
 
 func (b *adminRuleBroker) EditSiteRule(_ context.Context, e siterules.Edit, actor string) (siterules.AdminState, error) {
@@ -75,6 +76,16 @@ func TestAdminSiteRuleRoutes(t *testing.T) {
 	if w := request(h, "GET", adminSiteRulesPath, cookie); w.Code != 200 || !strings.Contains(w.Body.String(), `"revision":"7"`) {
 		t.Fatalf("list: %d %s", w.Code, w.Body)
 	}
+	for _, c := range []struct {
+		err  error
+		code string
+	}{{siterules.ErrApplyRequired, "site_rules_apply_required"}, {siterules.ErrUnavailable, "site_rules_unavailable"}} {
+		b.err = c.err
+		if w := request(h, "GET", adminSiteRulesPath, cookie); !strings.Contains(w.Body.String(), `"`+c.code+`"`) {
+			t.Fatalf("%v: %d %s", c.err, w.Code, w.Body)
+		}
+	}
+	b.err = nil
 	if w := mutate("PUT", adminSiteRulesPath, payload, "incorrect"); w.Code != 403 {
 		t.Fatalf("CSRF: %d", w.Code)
 	}

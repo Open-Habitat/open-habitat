@@ -1186,7 +1186,11 @@ row. Removing a declaration reveals a saved browser choice, if any, otherwise
 the default.
 
 `host apply` publishes `/opt/open-habitat/site-rules.json` even with no rules
-declared; upgrading the binary alone does not initialize it. No unit, socket
+declared; upgrading the binary alone does not initialize it. After an upgrade
+to a release with new rules, the installed ones stay in force but the Rules
+page and `admin rules list` cannot read them until apply runs. Both then name
+the command, as do the `site_rules_apply_required` warnings of `host check`
+and of a completed `host upgrade` (`warnings` in its result). No unit, socket
 or manually managed policy file is needed. The publisher leaves a fixed
 `/opt/open-habitat/site-rules-required` marker so a missing snapshot can't
 restore older defaults on a rules-aware installation. The public files contain

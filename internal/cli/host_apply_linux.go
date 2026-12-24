@@ -169,6 +169,7 @@ func hostMaintenanceMode(args []string, opts options, stdout, stderr io.Writer, 
 			if e := json.NewEncoder(stdout).Encode(hostMaintenanceEvent{SchemaVersion: 1, Event: "result", Seq: seq + 1, Component: "host", Phase: "completed", Data: result}); e != nil {
 				return emitError(system("host_output_unavailable", "cannot write maintenance result; inspect operation before retry"), opts, stderr)
 			}
+			printWarnings(result, stderr)
 			return 0
 		}
 		if e := json.NewEncoder(stdout).Encode(envelope(result)); e != nil {

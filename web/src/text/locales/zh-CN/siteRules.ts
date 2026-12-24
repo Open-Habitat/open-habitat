@@ -55,6 +55,8 @@ export default locale("zh-CN", siteRulesText, {
   previewing: "正在检查更改…",
   retry: "重新加载",
   readError: "无法读取规则，请尝试重新加载。",
+  applyRequired:
+    "此版本的规则尚未发布，重新加载不会解决问题。请在服务器上运行此命令，并批准它显示的方案。当前生效的规则会继续生效。",
   conflict: "规则已发生变化。请先检查当前值，再进行更改。",
   previewError: "无法检查更改。未保存任何内容。",
   saveError: "无法确认是否已保存。请在此页面查看当前生效的值。",

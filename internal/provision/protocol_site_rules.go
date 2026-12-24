@@ -12,6 +12,7 @@ const (
 	OpSiteRuleEdit           = "site_rule_edit"
 	SiteRuleConflict Failure = "site_rule_conflict"
 	SiteRuleDeclared Failure = "rule_declared_in_site"
+	SiteRulesApply   Failure = "site_rules_apply_required"
 )
 
 func parseSiteRuleRequest(raw map[string]json.RawMessage, r Request) (Request, error) {

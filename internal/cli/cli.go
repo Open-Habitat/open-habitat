@@ -1121,6 +1121,8 @@ func (b gatewayBroker) siteRulesExchange(ctx context.Context, request provision.
 	switch r.Failure {
 	case provision.SiteRuleDeclared:
 		return siterules.AdminState{}, siterules.ErrDeclared
+	case provision.SiteRulesApply:
+		return siterules.AdminState{}, siterules.ErrApplyRequired
 	case provision.SiteRuleConflict:
 		return siterules.AdminState{}, siterules.ErrConflict
 	case "":

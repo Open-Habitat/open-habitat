@@ -56,6 +56,8 @@ const fi = {
   retry: "Lataa uudelleen",
   readError:
     "Sääntöjä ei saatu luettua. Kokeile ladata sivun tiedot uudelleen.",
+  applyRequired:
+    "Tämän version sääntöjä ei ole vielä julkaistu, eikä sivun lataaminen uudelleen auta. Aja palvelimella tämä komento ja hyväksy sen näyttämä suunnitelma. Voimassa olevat säännöt pysyvät voimassa.",
   conflict:
     "Sääntöjen tila muuttui. Tarkista nykyinen arvo ennen uutta muutosta.",
   previewError: "Muutosta ei saatu tarkistettua. Mitään ei tallennettu.",
@@ -156,6 +158,8 @@ export const siteRulesText = catalog(
     previewing: "Checking the change…",
     retry: "Reload",
     readError: "Couldn't read the rules. Try reloading them.",
+    applyRequired:
+      "This release's rules haven't been published yet, and reloading won't help. Run this command on the server and approve the plan it shows. The rules already in force stay in force.",
     conflict:
       "The rules changed. Check the current value before making another change.",
     previewError: "Couldn't check the change. Nothing was saved.",

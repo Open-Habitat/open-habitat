@@ -99,6 +99,7 @@ func hostCommand(args []string) (any, error) {
 			}
 		}
 		r.Warnings = append(r.Warnings, host.BindingWarnings(ctx)...)
+		r.Warnings = append(r.Warnings, host.SiteRulesWarnings(args[2])...)
 		if !r.Ready {
 			return nil, hostBlocked("host_check_blocked", "host checks failed or are unavailable; inspect error.result.data.checks", r)
 		}

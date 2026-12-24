@@ -141,6 +141,7 @@ func upgradeNative(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 		if e != nil {
 			r.Outcome = "server_browser_failed"
 		}
+		r.Warnings = SiteRulesWarnings(req.SitePath)
 	}
 	return r, e
 }

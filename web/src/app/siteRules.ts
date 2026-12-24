@@ -2,6 +2,7 @@ import schema from "../../../contracts/v1/site-rules.schema.json";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite, writeOutcome } from "./mutations";
 import { readJSON } from "./readJSON";
+import { errorCode } from "./speech";
 
 export type RuleId =
   | "scheduled_runs"
@@ -70,8 +71,18 @@ const validPreview = new LazyAjv({ strict: false }).compile<RulePreview>({
   $ref: `${schema.$id}#/$defs/preview`,
 });
 
+/** The host holds an earlier release's rules until host apply publishes this
+ * release's; reloading does not help. */
+export class RulesApplyRequired extends Error {}
+export const rulesApplyCommand =
+  "sudo open-habitat host apply --site /etc/open-habitat/site.json --dry-run --json";
+
 async function list(response: Response): Promise<RuleList> {
-  if (!response.ok) throw new Error("site rules unavailable");
+  if (!response.ok) {
+    if ((await errorCode(response)) === "site_rules_apply_required")
+      throw new RulesApplyRequired();
+    throw new Error("site rules unavailable");
+  }
   const value = await readJSON(response, 32 << 10);
   if (
     !validList(value) ||

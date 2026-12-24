@@ -81,6 +81,8 @@ func siteRuleError(w http.ResponseWriter, err error) {
 		safe(w, 409, "site_rule_conflict")
 	case errors.Is(err, siterules.ErrDeclared):
 		safe(w, 409, "rule_declared_in_site")
+	case errors.Is(err, siterules.ErrApplyRequired):
+		safe(w, 409, "site_rules_apply_required")
 	default:
 		safe(w, 503, "site_rules_unavailable")
 	}

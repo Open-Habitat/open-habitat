@@ -76,6 +76,8 @@ type UpgradeResult struct {
 	Recovery        *UpgradeRecovery       `json:"recovery,omitempty"`
 	TaskfleetPolicy string                 `json:"taskfleet_policy,omitempty"`
 	TaskfleetHomes  []taskfleetHomeOutcome `json:"taskfleet_homes,omitempty"`
+	// Warnings is what a completed upgrade leaves for the operator to do.
+	Warnings []Warning `json:"warnings,omitempty"`
 }
 
 func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error) {

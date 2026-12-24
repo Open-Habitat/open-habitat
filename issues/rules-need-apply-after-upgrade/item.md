@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: testing
 priority: normal
 provenance: other
 provenance_detail: Trial of the installed product on a disposable server
