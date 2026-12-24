@@ -18,6 +18,7 @@ import { factSeparator } from "../i18n/facts";
 import { experimentalFeaturesText } from "../text/experimentalFeatures";
 import { siteRulesText } from "../text/siteRules";
 import { useModelPickerServer } from "./modelPickerRoutes";
+import { usePeopleNames } from "./peopleNames";
 import { shownSettingsSections } from "./settingsIndex";
 import { settingsHref } from "./settingsRoute";
 import {
@@ -88,6 +89,7 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
     "saved" | "conflict" | "saveError" | "strandsKey" | "strandsOffer"
   >();
   const { server } = useModelPickerServer();
+  const people = usePeopleNames();
   const [change, setChange] = useState<RuleChange>();
   const [preview, setPreview] = useState<RulePreview>();
   const [previewError, setPreviewError] = useState(false);
@@ -341,10 +343,10 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
               .filter(Boolean)
               .join(factSeparator())}
           </span>
-          {row.by && row.at && (
+          {people && row.by && row.at && (
             <span className="s-desc sr-attribution">
               {t.attribution(
-                row.by,
+                people[row.by] ?? row.by,
                 formatDate(new Date(row.at), {
                   dateStyle: "medium",
                   timeStyle: "short",

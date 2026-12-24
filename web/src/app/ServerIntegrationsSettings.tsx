@@ -16,7 +16,7 @@ import {
   readIntegrations,
 } from "./integrations";
 import { readServerOnboarding } from "./onboardingConfig";
-import { personName, readAccess } from "./serverAccess";
+import { usePeopleNames } from "./peopleNames";
 import {
   type AnySection,
   type AppChange,
@@ -43,7 +43,7 @@ export function ServerIntegrationsSettings({ csrf }: { csrf?: string }) {
   const [providers, setProviders] = useState<Provider[]>();
   const [catalogFailed, setCatalogFailed] = useState(false);
   const [steps, setSteps] = useState<ProviderId[]>([]);
-  const [names, setNames] = useState<Record<string, string>>({});
+  const names = usePeopleNames();
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState<
     Partial<Record<ProviderId | AnySection, PendingApp>>
@@ -98,22 +98,9 @@ export function ServerIntegrationsSettings({ csrf }: { csrf?: string }) {
   useEffect(() => {
     const controller = new AbortController();
     void reload(controller.signal);
-    // Which providers have an onboarding step, and who the actors are; the
-    // page works without either.
+    // Which providers have an onboarding step; the page works without it.
     void readServerOnboarding(controller.signal)
       .then((c) => setSteps(c.integrations.map((i) => i.provider)))
-      .catch(() => {});
-    void readAccess(controller.signal)
-      .then((v) =>
-        setNames(
-          Object.fromEntries(
-            v.entries.flatMap((e) => {
-              const name = personName(e);
-              return name ? [[e.id, name]] : [];
-            }),
-          ),
-        ),
-      )
       .catch(() => {});
     return () => controller.abort();
   }, [reload]);

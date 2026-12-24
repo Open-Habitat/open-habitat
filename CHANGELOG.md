@@ -86,6 +86,7 @@ it carries. To upgrade, deliver the successor release and change only
 - After an upgrade that brings new site rules, the Rules page, `admin rules list`, `host check` and the result of `host upgrade` say that `host apply` is needed and name the command.
 - **Experiment: Shares that follow new versions.** When you go back to an earlier version while a public link shows the newer one, the card says that anyone with the link still sees it, and offers to turn the link off or move it to the version others see.
 - Settings › Server administration › Integrations says that a site rule pauses mail, calendar and contacts accounts, with a way to the rule, instead of reporting a missing tool.
+- **Experiment: Rules settings page.** A rule names the administrator who last changed it, not their internal id.
 
 <!-- oss-changelog:unreleased-end -->
 
