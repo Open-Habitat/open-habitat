@@ -99,3 +99,7 @@ Jari 23.12.2026 (riff on Lisätietoa): the agent has a free hand to write the ex
 ### 2026-12-24T02:59:40Z · @jari
 
 (via conductor) Jari 24.12.2026: round 2, direction 2 Sivu. Next: riff how asking the agent for clarification happens on that page.
+
+### 2026-12-24T04:19:04Z · @jari
+
+(via conductor) Jari 24.12.2026 on round 3: also prototype an alternative where asking more happens in the main conversation. Round 4.
