@@ -13,6 +13,7 @@ const features = [
   "microsoft-folder-pin",
   "microsoft-protected",
   "reply-display-hint",
+  "open-question-pages",
   "line-review",
   "subscription-usage",
   "internal-sharing",
