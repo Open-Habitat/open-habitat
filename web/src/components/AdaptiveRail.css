@@ -143,12 +143,19 @@
 }
 .ah-place-label {
   max-width: 100%;
-  /* Break between words only, never inside one. A Chinese label marks its
-     own break with a zero-width space, as its words have none between. */
+  /* Break between words only, never inside one. A Chinese or Japanese
+     label marks its own break with a zero-width space, as its words have none
+     between. */
   word-break: keep-all;
   color: var(--ah-ink);
   font-weight: 600;
   line-height: 1.1;
+}
+/* Kana words are long: five tiles share the rail only at the smallest
+   readable size and without the side padding. */
+:root:lang(ja) .ah-places .ah-place.ah-place-tile {
+  padding-inline: 0;
+  font-size: 12px;
 }
 .ah-place-count {
   position: absolute;

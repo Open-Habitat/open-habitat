@@ -2,7 +2,7 @@ import { locale } from "../../../i18n";
 import { conversationArchiveText } from "../../conversationArchive";
 
 const workers = (n: number, what: string) =>
-  n === 1 ? `ワーカー：${what}` : `ワーカー${n}個：${what}`;
+  n === 1 ? `ワーカー：${what}` : `ワーカー${n}件：${what}`;
 
 export default locale("ja", conversationArchiveText, {
   heading: "アーカイブ",

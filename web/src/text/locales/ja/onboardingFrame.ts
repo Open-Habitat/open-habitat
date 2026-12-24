@@ -15,7 +15,7 @@ export default locale("ja", onboardingFrameText, {
   route: "自分の手順",
   now: "現在",
   required: "必須",
-  next: "次",
+  next: "これから",
   skipped: "スキップ済み",
   done: "完了",
 });

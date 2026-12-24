@@ -2,7 +2,7 @@ import { formatNumber, locale } from "../../../i18n";
 import { serverBrowserText } from "../../serverBrowser";
 
 export default locale("ja", serverBrowserText, {
-  ownBrowser: "自分のブラウザ",
+  ownBrowser: "自分の​ブラウザ",
   runtimeMissing:
     "このサーバーには、使えるブラウザがありません。サーバーの管理者がインストールまたは修復できます。",
   windows: (n) => `ウィンドウ${n}個`,

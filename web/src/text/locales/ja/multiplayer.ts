@@ -99,10 +99,10 @@ export default locale("ja", multiplayerText, {
   stoppedRow: "停止済み",
   exitedRow: (label) => `自然に終了 · ${label}`,
   others: (n) =>
-    `ほかに実行中のプロセス（${formatNumber(n)}個）は、あなたまたはほかの人の依頼によるもので、この一覧には含まれません。`,
+    `ほかに実行中のプロセス（${formatNumber(n)}件）は、あなたまたはほかの人の依頼によるもので、この一覧には含まれません。`,
   leftRunning: (commands) => `実行したままにしました：${commands}`,
   show: "表示",
-  reminder: (name, n) => `${name}：プロセス${formatNumber(n)}個が実行中`,
+  reminder: (name, n) => `${name}：プロセス${formatNumber(n)}件が実行中`,
   stop: "停止",
   stopping: "停止しています",
   waitingTitle: "エージェントが停止しました：依頼にはツールが必要です",

@@ -4,11 +4,11 @@ import { backgroundStripText } from "../../backgroundStrip";
 export default locale("ja", backgroundStripText, {
   waitingNotice:
     "ワーカーがターミナルの入力待ちで止まっています。ブラウザからは応答できないため、エージェントに対応を頼んでください。",
-  ended: (n) => `${n}個が終了`,
+  ended: (n) => `${n}件が終了`,
   leftOne: (title) =>
     `「${title}」がワーカーの一覧から外れました。ブランチとワークツリーはもうありません。`,
   leftMany: (n) =>
-    `ワーカー${n}個が一覧から外れました。ブランチとワークツリーはもうありません。`,
+    `ワーカー${n}件が一覧から外れました。ブランチとワークツリーはもうありません。`,
   wentToNew:
     "この会話にはブラウザから書き込めないため、依頼は新しい会話に送信しました。",
   unavailable: {
@@ -19,25 +19,25 @@ export default locale("ja", backgroundStripText, {
     bridge_unavailable: "プロセスの情報に接続できません",
   },
   spin: {
-    head: (n) => `ワーカー：${n ? `${n}個が作業中` : "作業中なし"}`,
-    other: (n) => `${n}個は別の状態`,
+    head: (n) => `ワーカー：${n ? `${n}件が作業中` : "作業中なし"}`,
+    other: (n) => `${n}件は別の状態`,
     waited: (names) => `エージェントが待っているワーカー：${names}`,
-    unwaited: (n) => `${n}個はエージェントが待っていません`,
-    unfinished: (n) => `${n}個が未完了（作業は残っています）`,
-    handled: (n) => `${n}個はエージェントが対応中`,
+    unwaited: (n) => `${n}件はエージェントが待っていません`,
+    unfinished: (n) => `${n}件が未完了（作業は残っています）`,
+    handled: (n) => `${n}件はエージェントが対応中`,
   },
   proc: {
-    cutOff: (n) => `プロセス：${n}個が中断`,
+    cutOff: (n) => `プロセス：${n}件が中断`,
     unknown: (why) => `プロセス：不明（${why}）`,
-    head: (n) => `プロセス：${n ? `${n}個が実行中` : "実行中なし"}`,
+    head: (n) => `プロセス：${n ? `${n}件が実行中` : "実行中なし"}`,
     agentWaits: (names) => `エージェントが待っているプロセス：${names}`,
-    cut: (n) => `${n}個が中断`,
+    cut: (n) => `${n}件が中断`,
   },
   workers: "ワーカー",
   processes: "プロセス",
   helpers: "ヘルパー",
   help: {
-    head: (n) => `ヘルパー：${n}個`,
+    head: (n) => `ヘルパー：${n}件`,
     one: (name, state) => `${name}（${state}）`,
     rounds: (n) => `${n}ラウンド`,
     working: (n) => `ラウンド${n}を作業中`,
@@ -52,7 +52,7 @@ export default locale("ja", backgroundStripText, {
     running: "ヘルパー",
   },
   askMany: (n, toNew) =>
-    `${toNew ? "新しい会話" : "この会話"}に依頼を1件送信します。エージェントがワーカー${n}個に対応します。`,
+    `${toNew ? "新しい会話" : "この会話"}に依頼を1件送信します。エージェントがワーカー${n}件に対応します。`,
   askOne: (toNew) =>
     `${toNew ? "新しい会話" : "この会話"}に依頼を送信します。エージェントがワーカーに対応します。`,
   attention: "対応が必要",

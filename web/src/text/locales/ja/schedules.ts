@@ -3,8 +3,8 @@ import { schedulesText } from "../../schedules";
 
 export default locale("ja", schedulesText, {
   title: "スケジュール",
-  place: "スケジュール",
-  placeSaid: (n) => `スケジュール、${n}件が要確認`,
+  place: "予定",
+  placeSaid: (n) => `予定、${n}件が要確認`,
   lead: (active, attention) =>
     `エージェントがスケジュールに沿って行う作業です。有効${active}件${attention ? `、要確認${attention}件` : ""}。新しいスケジュールは、どの会話からでもエージェントに頼んで作成できます。`,
   empty:

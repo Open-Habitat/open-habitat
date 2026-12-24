@@ -48,6 +48,13 @@
   line-height: 16px;
   white-space: nowrap;
 }
+/* Katakana sits on full squares; set close, "アイコン" fits the phone's tile. */
+:root:lang(ja) :is(.ws-label, .ws-value) {
+  font-feature-settings: "palt";
+}
+:root:lang(ja) .ws-square .ws-value {
+  font-size: 12.5px;
+}
 .ws-label svg {
   width: 14px;
   height: 14px;

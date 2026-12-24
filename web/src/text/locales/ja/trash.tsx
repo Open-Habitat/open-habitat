@@ -118,19 +118,19 @@ export default locale("ja", trashText, {
   openNamed: (title) => `「${title}」を開く`,
   openConversation: "会話を開く",
   labelBlocked: (name) => `現在、ワークスペース「${name}」は削除できません`,
-  labelPermanent: (name) => `${name}を削除しますか？`,
-  labelTrash: (name) => `${name}をゴミ箱に移動しますか？`,
-  labelDelete: (name) => `${name}を削除`,
+  labelPermanent: (name) => `「${name}」を削除しますか？`,
+  labelTrash: (name) => `「${name}」をゴミ箱に移動しますか？`,
+  labelDelete: (name) => `「${name}」を削除`,
   checking: (name) => (
-    <>ワークスペース{name}が使われていないか確認しています…</>
+    <>ワークスペース「{name}」が使われていないか確認しています…</>
   ),
-  checkFailedTitle: (name) => <>ワークスペース{name}を確認できませんでした</>,
+  checkFailedTitle: (name) => <>ワークスペース「{name}」を確認できませんでした</>,
   close: "閉じる",
   recheck: "もう一度確認",
-  blockedTitle: (name) => <>現在、ワークスペース{name}は削除できません</>,
+  blockedTitle: (name) => <>現在、ワークスペース「{name}」は削除できません</>,
   inUse: "ワークスペースは次のもので使われています。何も移動していません。",
   notBlocking: "会話やGitの変更があっても、削除はできます。",
-  permanentTitle: (name) => <>{name}を削除しますか？</>,
+  permanentTitle: (name) => <>「{name}」を削除しますか？</>,
   allRemote: (remote) => (
     <>
       すべてリモート{remote}
@@ -149,7 +149,7 @@ export default locale("ja", trashText, {
   deletePermanently: "完全に削除",
   notGit:
     "このディレクトリはGitリポジトリではないため、内容はここにしかありません。",
-  trashTitle: (name) => <>{name}をゴミ箱に移動しますか？</>,
+  trashTitle: (name) => <>「{name}」をゴミ箱に移動しますか？</>,
   restoreFrom: (place, size, more) =>
     `「${place}」から復元できます${size ? `（${size}${more ? "超" : ""}）` : ""}。`,
   onlyHereLead:
@@ -170,12 +170,12 @@ export default locale("ja", trashText, {
   size: (size, more) => `${size}${more ? "超" : ""}`,
   conversations: (n) => `会話${n}件`,
   onlyHereChip: "ここだけ",
-  restoreNamed: (name) => `${name}を復元`,
+  restoreNamed: (name) => `「${name}」を復元`,
   restore: "復元",
-  purgeNamed: (name) => `${name}を完全に削除…`,
+  purgeNamed: (name) => `「${name}」を完全に削除…`,
   purge: "完全に削除…",
-  purgeLabel: (name) => `${name}を完全に削除しますか？`,
-  purgeTitle: (name) => <>{name}を完全に削除しますか？</>,
+  purgeLabel: (name) => `「${name}」を完全に削除しますか？`,
+  purgeTitle: (name) => <>「{name}」を完全に削除しますか？</>,
   cannotUndo: (size) =>
     `この操作は元に戻せません。${size ? `${size}の空きができます。` : ""}`,
   reading: "内容を読み込んでいます…",
@@ -197,7 +197,7 @@ export default locale("ja", trashText, {
   ),
   sharedNote:
     "このサーバーには、ユーザーごとのストレージの上限がありません。全員のホームディレクトリが同じディスクにあるため、誰のファイルでもディスクをいっぱいにする可能性があります。",
-  restored: (name, path) => `${name}を復元しました：${path}`,
+  restored: (name, path) => `「${name}」を復元しました：${path}`,
   restoredOther: (name, path) =>
     `${name}を復元しましたが、現在その名前の場所には別のものがあります。${path}を確認してください。`,
   purged: (name, size) =>

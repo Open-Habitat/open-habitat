@@ -80,8 +80,8 @@ export default locale("ja", statusText, {
   wait: {
     for: (what) => `待っているもの：${what}`,
     since: (at) => `${at}から`,
-    workers: (n) => `ワーカー${formatNumber(n)}個`,
-    processes: (n) => `プロセス${formatNumber(n)}個`,
+    workers: (n) => `ワーカー${formatNumber(n)}件`,
+    processes: (n) => `プロセス${formatNumber(n)}件`,
     worker: "ワーカー",
   },
   operation: {

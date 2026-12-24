@@ -65,6 +65,7 @@ The product's words were checked against the Japanese texts of VS Code, GitLab, 
 - **会話, not チャット or セッション.** The conversation is where the work is done and is kept; チャット sounds like small talk, and セッション is a tool's technical word.
 - **休止中 for Quiet.** 待機中 would read as waiting for something, 停止中 as stopped and アーカイブ as put away. A quiet conversation simply has nothing going on.
 - **途中で指示 for steer.** ステアリング and 誘導 say nothing to a reader; 割り込み suggests that the work stops, which it does not.
+- **The sidebar's places are 予定, 接続先 and 自分の|ブラウザ** (`|` is a zero-width space). Five tiles share its width, and a tile breaks only between words: スケジュール and エージェントの接続先, as the pages themselves are called, push the last tile out of the rail.
 - **成果物 for outputs.** It is the established word for what a build or an agent produces.
 
 ## Style

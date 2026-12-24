@@ -36,7 +36,7 @@ export default locale("ja", githubRepoChooserText, {
   selected: (n) => `リポジトリを${n}個選択しました。`,
   alsoSite: (n) => `このほかに、サイトが${n}個を取得します。`,
   fetchMore: (n) => `リポジトリをさらに${n}個取得して続ける`,
-  fetchBackground: (n) => `リポジトリ${n}個をバックグラウンドで取得して続ける`,
+  fetchBackground: (n) => `リポジトリ${n}個を取得しながら続ける`,
   continue: "続ける",
   continueWithout: "リポジトリなしで続ける",
 });

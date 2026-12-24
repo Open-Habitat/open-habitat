@@ -21,5 +21,5 @@ export default locale("ja", workerRequestsText, {
   manyStartedBy: (parent) =>
     `これらのワーカーは会話「${parent}」が起動しました。\n`,
   many: (n, list, from) =>
-    `終了した次の${n}個のワーカーを処理してください：\n${list}\n${from}\nワーカーごとに個別に処理してください。${actions}`,
+    `終了した次の${n}件のワーカーを処理してください：\n${list}\n${from}\nワーカーごとに個別に処理してください。${actions}`,
 });

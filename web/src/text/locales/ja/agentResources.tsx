@@ -3,7 +3,7 @@ import { agentResourcesText } from "../../agentResources";
 
 export default locale("ja", agentResourcesText, {
   title: "エージェントの接続先",
-  railLabel: "エージェントの接続先",
+  railLabel: "接続先",
   summary: (connections, sources, changing) =>
     `接続${connections}件、情報源${sources}件。エージェントはこのうち${changing}件を変更できます。操作はすべてあなたの認証情報で行われます。`,
   connectMore: "サービスを接続",
