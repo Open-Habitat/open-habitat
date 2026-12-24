@@ -3,11 +3,13 @@ created: 2026-12-23
 updated: 2026-12-24
 type: improvement
 reporter: jari
-status: testing
+status: done
 priority: normal
 related: ['@rail-open-questions-yours']
 lane: proto-open-question-answers
 preparation: pending
+closed: 2026-12-24
+closed_by: conductor
 ---
 
 # Prototype: answer open questions with buttons, a free answer and more information
@@ -103,3 +105,13 @@ Jari 23.12.2026 (riff on Lisätietoa): the agent has a free hand to write the ex
 ### 2026-12-24T04:19:04Z · @jari
 
 (via conductor) Jari 24.12.2026 on round 3: also prototype an alternative where asking more happens in the main conversation. Round 4.
+
+### 2026-12-24T04:20:12Z · @jari
+
+(via conductor) Jari 24.12.2026: Ketju. It already is what was asked for round 4, because the questions and answers show on the page and in the main conversation, and having the answer in two places is fine. Round 4 is not needed. Next: implement.
+
+## Resolution
+
+### 2026-12-24T04:20:37Z · @conductor
+
+Rounds 1-3 chosen: Paneeli, Sivu, Ketju. Implementation: open-question-page-and-thread.
