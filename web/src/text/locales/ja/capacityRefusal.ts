@@ -5,7 +5,7 @@ export default locale("ja", capacityRefusalText, {
   installation: (limit, n) =>
     `管理者が設定した、同時に作業できる会話の上限は${limit}件です。すでに${n}件が作業中です。`,
   own: (limit, n) =>
-    `管理者が設定した自分の上限では、同時に作業できる会話は${limit}件までです。すでに${n}件が作業中です。`,
+    `管理者があなたに設定した上限では、同時に作業できる会話は${limit}件までです。すでに${n}件が作業中です。`,
   server: (limit, n) =>
     `このサーバーで同時に作業できる会話の上限は${limit}件です。すでに${n}件が作業中です。`,
   scope:

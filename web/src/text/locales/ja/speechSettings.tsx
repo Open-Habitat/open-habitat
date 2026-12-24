@@ -55,7 +55,7 @@ export default locale("ja", speechSettingsText, {
   siteReading: "音声入力のキーを読み取っています…",
   siteReadFailed: "音声入力のキーを読み取れませんでした。",
   siteIntro:
-    "自分のキーを持っていない全員が、音声入力にこのキーを使います。利用料金は自分に請求されます。",
+    "自分のキーを持っていない全員が、音声入力にこのキーを使います。利用料金はあなたに請求されます。",
   siteKey: "共有Sonioxキー",
   siteKeyState: (suffix, region, date) =>
     `…${suffix}（${region}）、${date}から使用中。`,

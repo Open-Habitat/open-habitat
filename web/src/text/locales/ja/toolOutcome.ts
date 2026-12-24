@@ -3,7 +3,7 @@ import { toolOutcomeActionText, toolOutcomeText } from "../../toolOutcome";
 
 export default locale("ja", toolOutcomeText, {
   microsoft_not_allowed:
-    "自分の設定でエージェントに許可していない操作のため、Microsoftには何も送信していません。",
+    "あなたの設定でエージェントに許可していない操作のため、Microsoftには何も送信していません。",
   microsoft_not_granted:
     "組織がMicrosoftでこの操作を許可していないため、何も送信していません。",
   microsoft_sign_in_required:

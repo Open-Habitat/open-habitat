@@ -254,7 +254,7 @@ export default settingsIndexLocale("ja", {
   omatkoneet: {
     label: "自分のコンピューター",
     intro:
-      "エージェントは、自分のTailscaleネットワークを通じて、自分のコンピューターをSSHで使えます。",
+      "エージェントは、あなたのTailscaleネットワークを通じて、あなたのコンピューターをSSHで使えます。",
     rows: {
       "own-machines-tailscale": {
         label: "Tailscale",

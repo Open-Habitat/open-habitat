@@ -111,7 +111,7 @@ export default locale("ja", ownMachinesText, {
   changed: () => (
     <>
       <b>コンピューターの識別情報が、保存されているものと異なります。</b>
-      Habitatは接続しません。コンピューターを再インストールした場合は、ここから削除して追加し直してください。そうでない場合、このアドレスで応答しているのは自分のコンピューターではありません。
+      Habitatは接続しません。コンピューターを再インストールした場合は、ここから削除して追加し直してください。そうでない場合、このアドレスで応答しているのはあなたのコンピューターではありません。
     </>
   ),
   machineUnreachable: (name) => `${name}に接続できませんでした。`,
@@ -153,7 +153,7 @@ export default locale("ja", ownMachinesText, {
   removeQuestion: (name, until) => (
     <>
       <b>{name}を削除しますか？</b>
-      Habitatは、このコンピューターの接続設定と識別情報を自分のアカウントから削除します。ただし、コンピューターは
+      Habitatは、このコンピューターの接続設定と識別情報をあなたのアカウントから削除します。ただし、コンピューターは
       {until ? `${until}まで` : "行を削除するまで"}
       この行を受け付けるため、誰かがキーをコピーしていれば接続できます。コンピューターからも行を削除してください：
     </>
@@ -164,7 +164,7 @@ export default locale("ja", ownMachinesText, {
   renew: "アクセスを更新",
   remove: "削除",
   intro:
-    "エージェントは、自分のTailscaleネットワークを通じて、自分のコンピューターにSSHで接続できます。たとえば、設定の確認やファイルを開く作業に使えます。Habitat独自のものは、コンピューターに何もインストールしません。",
+    "エージェントは、あなたのTailscaleネットワークを通じて、あなたのコンピューターにSSHで接続できます。たとえば、設定の確認やファイルを開く作業に使えます。Habitat独自のものは、コンピューターに何もインストールしません。",
   machines: "コンピューター",
   removed: (name) => (
     <>
@@ -236,7 +236,7 @@ export default locale("ja", ownMachinesText, {
   ),
   joined: (name, address) => (
     <>
-      <b>Habitatは自分のネットワークに接続されています。</b>デバイス名は{name}（
+      <b>Habitatはあなたのネットワークに接続されています。</b>デバイス名は{name}（
       {address}）です。
     </>
   ),
@@ -251,8 +251,8 @@ export default locale("ja", ownMachinesText, {
   starting: "Habitatのデバイスを起動しています…",
   joins: () => (
     <>
-      Habitatは、<b>自分の</b>
-      Tailscaleネットワークに1台のデバイスとして参加し、エージェントはそのデバイスを通じてコンピューターに接続します。Habitat自身のネットワークはなく、Habitatがこのネットワークの管理機能にアクセスすることもありません。
+      Habitatは、<b>あなたの</b>
+      Tailscaleネットワークに1台のデバイスとして参加し、エージェントはそのデバイスを通じてあなたのコンピューターに接続します。Habitat独自のネットワークはなく、あなたのネットワークの管理機能へのアクセス権もありません。
     </>
   ),
   connectTailscale: "Tailscaleに接続",
@@ -337,7 +337,7 @@ export default locale("ja", ownMachinesText, {
   mismatch: () => (
     <>
       <b>続けないでください。</b>
-      Habitatは何も保存していません。このアドレスで応答しているのは、自分のコンピューターではありません。正しいコンピューターを選んだか、ネットワークのデバイスが自分のものかを確認してください。
+      Habitatは何も保存していません。このアドレスで応答しているのは、あなたのコンピューターではありません。正しいコンピューターを選んだか、ネットワークのデバイスが自分のものかを確認してください。
     </>
   ),
   restart: "最初からやり直す",
@@ -370,7 +370,7 @@ export default locale("ja", ownMachinesText, {
     tailscale_unavailable: "このサーバーではTailscaleを利用できません。",
     services_unavailable:
       "このサーバーで、自分のアカウントのサービスを起動できませんでした。サーバーの管理者が修正できます。",
-    tailscale_off: "Habitatは自分のTailscaleネットワークに接続されていません。",
+    tailscale_off: "HabitatはあなたのTailscaleネットワークに接続されていません。",
     peer_missing:
       "このコンピューターは、もう自分のTailscaleネットワークにありません。",
     machine_missing: "このコンピューターは、もうHabitatにありません。",

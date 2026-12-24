@@ -5,7 +5,7 @@ export default locale("ja", agentResourcesText, {
   title: "エージェントの接続先",
   railLabel: "エージェントの接続先",
   summary: (connections, sources, changing) =>
-    `接続${connections}件、情報源${sources}件。エージェントはこのうち${changing}件を変更できます。操作はすべて自分の認証情報で行われます。`,
+    `接続${connections}件、情報源${sources}件。エージェントはこのうち${changing}件を変更できます。操作はすべてあなたの認証情報で行われます。`,
   connectMore: "サービスを接続",
   back: "エージェントの接続先",
   choose: "情報源を選んでください。",
@@ -62,7 +62,7 @@ export default locale("ja", agentResourcesText, {
   out: "対象外",
   allowed: "エージェントができること",
   noLimits:
-    "制限はありません。自分に見えるものは、エージェントにもすべて見えます。",
+    "制限はありません。あなたに見えるものは、エージェントにもすべて見えます。",
   notSeen: "見えません",
   saa: "できる",
   eiSaa: "できない",

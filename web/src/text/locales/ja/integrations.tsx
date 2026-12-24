@@ -67,9 +67,9 @@ export default locale("ja", integrationsText, {
     iprally: { patents: "特許検索" },
     google: {
       mail: "Gmail",
-      calendar: "Googleカレンダー",
-      contacts: "Google連絡先",
-      drive: "Googleドライブ",
+      calendar: "カレンダー",
+      contacts: "連絡先",
+      drive: "ドライブ",
     },
     microsoft: {
       mail: "Outlookメール",
@@ -89,8 +89,8 @@ export default locale("ja", integrationsText, {
     dropbox: { dropbox: "Dropbox" },
     apple: {
       mail: "iCloudメール",
-      calendar: "iCloudカレンダー",
-      contacts: "iCloud連絡先",
+      calendar: "カレンダー",
+      contacts: "連絡先",
     },
     gitea: { git: "Gitリポジトリをワークスペースとして使用" },
     gitlab: { git: "gitlab.comまたは会社のGitLab" },
@@ -125,7 +125,7 @@ export default locale("ja", integrationsText, {
       },
       full: {
         name: "読み取りと編集",
-        sum: "Jiraの課題とConfluenceのページを読み取り、編集する権限を要求します。組織と対象ごとの権限による制限は、引き続き適用されます。",
+        sum: "Jiraの課題とConfluenceのページを読み取り、編集する権限を要求します。アカウントと対象ごとの権限による制限は、引き続き適用されます。",
       },
     },
     trello: {
@@ -280,7 +280,7 @@ export default locale("ja", integrationsText, {
   notChosenHelp:
     "フォルダが選ばれていないため、ファイルはコピーしていません。もう一度サインインすると選べます。",
   deleteLimitHelp:
-    "同期によってファイルの半数以上が削除されるところだったため、同期を停止しました。何も削除していません。意図してファイルを削除した場合は、削除を承認するよう管理者に依頼してください。",
+    "同期によって半数を超えるファイルが削除されるところだったため、同期を停止しました。何も削除していません。意図してファイルを削除した場合は、削除を承認するよう管理者に依頼してください。",
   resyncHelp:
     "前回の同期の記録がないため、同期は自動では再開しません。ファイルは両方の場所に残っています。状況を確認するよう管理者に依頼してください。",
   batch: "現在の処理：",
@@ -427,7 +427,7 @@ export default locale("ja", integrationsText, {
     <>フォルダ{directory}に、どのフォルダを同期しますか？</>
   ),
   foldersStay:
-    "フォルダは、ブラウザを閉じている間も常に最新の状態に保たれます。ホームディレクトリの割り当てを使います。",
+    "フォルダは、ブラウザを閉じている間も常に最新の状態に保たれます。ホームディレクトリに割り当てられた容量を使います。",
   wholeOver: (name, estimated, size, free, choose, skip) => (
     <>
       <b>

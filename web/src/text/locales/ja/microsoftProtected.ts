@@ -4,7 +4,7 @@ import { microsoftProtectedText } from "../../microsoftProtected";
 export default locale("ja", microsoftProtectedText, {
   title: "保護されたMicrosoft接続",
   pausedByRule:
-    "管理者がこのサーバーの保護されたMicrosoft接続を一時停止しています。エージェントは使えず、新しい接続も追加できません。接続と選択内容は残っており、接続の解除はできます。",
+    "管理者がこのサーバーの保護されたMicrosoft接続を一時停止しています。エージェントはこれらの接続を使えず、新しい接続も追加できません。接続と選択内容は残っており、接続の解除はできます。",
   intro:
     "エージェントにサインイン情報が見えることはありません。自分のMicrosoftアカウントでエージェントに何を許可するかは、自分で決めます。",
   loading: "接続を読み込んでいます…",

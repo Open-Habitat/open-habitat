@@ -128,7 +128,8 @@
    ("ワークスペ/ース") is hard to read. Where the browser knows the phrases, a
    short text breaks between them; running text keeps its even right edge. */
 :root:lang(ja)
-:is(h1, h2, h3, h4, button, [role="button"], [role="tab"], label, strong) {
+:is(h1, h2, h3, h4, button, [role="button"], [role="tab"], label),
+:root:lang(ja) strong:not(p *, li *) {
   word-break: auto-phrase;
 }
 

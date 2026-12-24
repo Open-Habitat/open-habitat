@@ -11,7 +11,7 @@ export default locale("ja", attentionSoundText, {
     lasit: ["グラス", "2つのグラスが触れ合う音。"],
     tuulikello: ["ウィンドチャイム", "風に揺れる5本の管。"],
     kuplat: ["泡", "水面に上がってくる泡。"],
-    kulho: ["シンギングボウル", "低く響くシンギングボウル。"],
+    kulho: ["ボウル", "低く響くシンギングボウル。"],
     jaapuikot: ["つらら", "3本のつららが鳴る澄んだ音。"],
   },
   intro:

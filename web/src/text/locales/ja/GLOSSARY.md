@@ -69,7 +69,7 @@ The product's words were checked against the Japanese texts of VS Code, GitLab, 
 
 ## Style
 
-- Sentences are です・ます and end in 。, also in descriptions of a setting. Address the reader without あなた: leave the subject out, or write 自分の for what is theirs. あなたの番 is the one fixed exception; あなた is also allowed where a sentence must tell the reader apart from the agent or another person.
+- Sentences are です・ます and end in 。, also in descriptions of a setting. Address the reader without あなた: leave the subject out, or write 自分の for what is theirs. 自分 points to the subject of its sentence, so where the agent, Habitat, an administrator or another person is the subject, the reader is あなた: エージェントは、あなたのユーザーとして動きます (自分の would be the agent's own). A cost says あなたに請求されます. あなたの番 is a fixed name.
 - Buttons, menu items, headings and labels are short noun or verb forms without 。: 送信, 名前を変更, ゴミ箱を空にする. Not してください or する where the noun is enough (保存, not 保存する). A button that stops, deletes or restores something names it: ワークスペースを削除.
 - A question before an action asks plainly: 「…を削除しますか？」. Requests are …してください. Avoid …していただく, …させていただきます, お…ください and ございます.
 - `…できません` for a limitation, `…できませんでした` when an attempt failed, `…しています…` or `…中` for ongoing work, `…はありません` or `まだ…ありません` for an empty state. Prefer the active する/します to されます when the agent or the person is the one who acts, and say who: エージェントが, 所有者が, このサーバーのユーザー全員が.

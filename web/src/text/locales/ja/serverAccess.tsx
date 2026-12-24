@@ -94,7 +94,7 @@ export default locale("ja", serverAccessText, {
   maxBatch: (n) => `一度に指定できるのは${n}件までです。`,
   sameAccount: (login) => `@${login}と同じアカウントです。`,
   allowTitle: "GitHubアカウントまたはチームを許可",
-  placeholder: "GitHubのユーザー名、または組織/チーム",
+  placeholder: "ユーザー名か組織/チーム",
   allowN: (n) => `${n}件を許可`,
   allow: "許可",
   check: "確認",

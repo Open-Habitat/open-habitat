@@ -67,9 +67,9 @@ export default locale("ja", microsoftLevelsText, {
     },
     google: {
       mail: "Gmail",
-      calendar: "Googleカレンダー",
-      contacts: "Google連絡先",
-      files: "Googleドライブ",
+      calendar: "カレンダー",
+      contacts: "連絡先",
+      files: "ドライブ",
     },
     dropbox: { mail: "", calendar: "", contacts: "", files: "Dropbox" },
   },
@@ -165,7 +165,7 @@ export default locale("ja", microsoftLevelsText, {
     "Cloud Application Administrator、Application Administrator、Privileged Role Administratorのいずれかのロールが必要です。",
   typeName: "名前を入力します",
   ownApp:
-    "Microsoftは、サインインのたびに、アプリに同意済みの権限をすべて与えます。そのため、レベルごとに別のアプリにします。",
+    "Microsoftは、アプリに同意済みの権限を、そのアプリのサインインに常にすべて与えます。そのため、レベルごとに別のアプリにします。",
   chooseIfNot: "まだ選ばれていなければ選びます",
   singleTenant: "Single tenant only - <組織>",
   orgMasked: "<組織>には自分の組織の名前が入ります。画像では隠してあります。",
@@ -307,7 +307,7 @@ export default locale("ja", microsoftLevelsText, {
     "以前のEntraの画面にこの選択肢がなく、ポリシーでも制限が求められていなければ、そのまま進んでください。Habitatの「組織」の一覧は、これとは別のものです。組織を追加するときは、必要に応じて、この一覧と、その組織が使う各アプリのEntraでの許可テナントの両方を更新してください。",
   saveAudience: (save) => (
     <>
-      制限を使う場合、一覧が空のままでは保存できません。追加したら{save}
+      アクセスを制限する場合、一覧が空のままでは保存できません。そのあと{save}
       を選びます。
     </>
   ),

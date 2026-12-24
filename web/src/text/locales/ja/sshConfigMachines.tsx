@@ -3,7 +3,7 @@ import { sshConfigMachinesText } from "../../sshConfigMachines";
 
 export default locale("ja", sshConfigMachinesText, {
   intro:
-    "エージェントは、自分のTailscaleネットワークまたは自分のSSH設定を使って、自分のコンピューターにSSHで接続できます。たとえば、設定の確認やファイルを開く作業に使えます。Habitat独自のものは、コンピューターに何もインストールしません。",
+    "エージェントは、あなたのTailscaleネットワークまたはSSH設定を使って、あなたのコンピューターにSSHで接続できます。たとえば、設定の確認やファイルを開く作業に使えます。Habitat独自のものは、コンピューターに何もインストールしません。",
   group: "~/.ssh/configで見つかったコンピューター",
   groupIntro: (file) => (
     <>
@@ -66,7 +66,7 @@ export default locale("ja", sshConfigMachinesText, {
       jump ? (
         <>
           <code>{jump}</code>
-          経由で接続しましたが、10秒以内に応答がありませんでした。コンピューターの電源が切れているか、
+          経由では、10秒以内に応答がありませんでした。コンピューターの電源が切れているか、
           {jump}から接続できない可能性があります。
         </>
       ) : (
@@ -138,7 +138,7 @@ export default locale("ja", sshConfigMachinesText, {
   knows: (file) => (
     <>
       この行は自分の{file}
-      のものです。Habitatは読み取るだけで、変更はせず、ホストキーの承認もキーの移動もしません。エージェントは、ここに表示される前からこのコンピューターを使えました。このページは、表示と、求められたときの接続確認だけを行います。
+      のものです。Habitatは読み取るだけで、変更はせず、ホストキーの承認もキーの移動もしません。エージェントは、ここに表示される前からこのコンピューターを使っていました。このページは、表示と、求められたときの接続確認だけを行います。
     </>
   ),
   errors: {
