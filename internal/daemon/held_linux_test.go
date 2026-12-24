@@ -655,6 +655,74 @@ func TestHeldStopEndsWithItsTurn(t *testing.T) {
 	}
 }
 
+// Messages kept apart are separate prompts: while Pi works on the first, the
+// daemon still holds the second. The same target takes back what is held and
+// interrupts the turn.
+func TestHeldStopEndsBothPartsOfASplitBatch(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("start-delay", "1")
+	h.setFile("prompt-hold", "1")
+	c, stop := h.daemon()
+	defer stop()
+	defer h.setFile("prompt-hold", "")
+	id := h.create(c)
+	for _, m := range [][2]string{{heldA, "First example"}, {heldB, "Second example"}} {
+		if w := h.send(c, id, m[1], m[0]); w.Code != 200 {
+			t.Fatalf("held send: %d %s", w.Code, w.Body.String())
+		}
+	}
+	c.mu.Lock()
+	c.sessions[id].held[0].alone = true // as one restored from Pi's queue is
+	c.mu.Unlock()
+	h.eventually("Pi works on the first alone", func() bool {
+		_, v := h.status(c, id)
+		return v.State == "accepted" && len(v.Held) == 1 && v.Held[0].CommandID == heldB
+	})
+	stopBody := func(command string) string {
+		return fmt.Sprintf(`{"command_id":%q,"stop_target":{"instance":%q,"messages":[%q,%q]}}`, command, c.journal.instance, heldA, heldB)
+	}
+	w := h.post(func(w http.ResponseWriter, r *http.Request) { c.cancelHeld(w, r, id) }, stopBody(heldC))
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Second example") || strings.Contains(w.Body.String(), "First example") {
+		t.Fatalf("cancel: %d %s", w.Code, w.Body.String())
+	}
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.abort(w, r, id) }, stopBody(heldD)); w.Code != 200 {
+		t.Fatalf("abort: %d %s", w.Code, w.Body.String())
+	}
+	h.setFile("prompt-hold", "")
+	h.eventually("the turn ends", func() bool { _, v := h.status(c, id); return v.State == "idle" })
+	if prompts := h.prompts(); len(prompts) != 1 || prompts[0] != "First example" {
+		t.Fatalf("prompts: %q", prompts)
+	}
+}
+
+// A held prompt Pi refused has no turn and no settlement. A turn Pi then
+// starts by itself is not the one a deferred Stop named.
+func TestHeldStopEndsWithARefusedPrompt(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("start-delay", "0.5")
+	h.setFile("prompt-reject", "1")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	if w := h.send(c, id, "Held example", heldA); w.Code != 200 || !strings.Contains(w.Body.String(), `"held"`) {
+		t.Fatalf("held send: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("the held prompt is refused", func() bool { return h.receipt(c, id, heldA) == "rejected" })
+	c.mu.Lock()
+	s := c.sessions[id]
+	c.mu.Unlock()
+	s.rpc.events <- json.RawMessage(`{"type":"agent_start"}`)
+	h.eventually("a native turn runs", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return s.runActive && s.state == "accepted"
+	})
+	body := fmt.Sprintf(`{"command_id":%q,"stop_target":{"instance":%q,"messages":[%q]}}`, heldC, c.journal.instance, heldA)
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.abort(w, r, id) }, body); w.Code != 409 || !strings.Contains(w.Body.String(), `"stop_target_changed"`) {
+		t.Fatalf("abort reached a native turn: %d %s", w.Code, w.Body.String())
+	}
+}
+
 // The same race before the held start has replaced the dead handle with a
 // child: taking the message back after the wake leaves the start running.
 func TestAWakeBeforeTheHeldChildExistsKeepsTheStart(t *testing.T) {

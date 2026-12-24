@@ -1848,6 +1848,11 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 			}
 		}
 	}
+	if kind == "send" && s.state != "accepted" {
+		// Refused, uncertain or handled without a turn: whatever Pi runs
+		// next is not the turn a deferred Stop named.
+		s.heldStopTurn = false
+	}
 	// Native settlement can publish before this acknowledgement takes the
 	// lock. It could not schedule while pending. A rejected queue message
 	// also returns to idle without another native event to schedule for it.
