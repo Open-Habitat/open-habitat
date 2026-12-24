@@ -233,27 +233,20 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 // The driver is fixed by product code. Each action has a native postcondition;
 // phase records grant no permission to replay uncertain side effects.
 type upgradeDriver struct {
-	journal  string
-	owner    uint32
-	now      func() time.Time
-	plan     func(context.Context, string) (UpgradePlan, error)
-	binding  func(context.Context, string) (string, error)
-	stage    func(context.Context) error
-	payloads func() []PayloadTiming
-	isOwner  func() bool
-	prepare  func(context.Context, *Lock, Operation) error
-	// recordInputs attaches any additional approval-bound input before the
-	// active journal can require resumption. The named-source driver needs
-	// only the ordinary upgrade intent.
-	recordInputs func(*Lock, Operation) error
-	// The trial may close a never-quiesced intent on pre-outage drift. The
-	// named-source driver does not use this hook.
-	beforeQuiescing func(context.Context, *Lock, Operation) (Operation, error)
-	steps           []upgradeStep
-	fence           func(context.Context) error
-	verifyComplete  func(context.Context, *Lock, Operation) (bool, error)
-	retryTaskfleet  func(context.Context, *Lock, Operation) error
-	finishAccepted  func(context.Context, *Lock, Operation) (bool, error)
+	journal        string
+	owner          uint32
+	now            func() time.Time
+	plan           func(context.Context, string) (UpgradePlan, error)
+	binding        func(context.Context, string) (string, error)
+	stage          func(context.Context) error
+	payloads       func() []PayloadTiming
+	isOwner        func() bool
+	prepare        func(context.Context, *Lock, Operation) error
+	steps          []upgradeStep
+	fence          func(context.Context) error
+	verifyComplete func(context.Context, *Lock, Operation) (bool, error)
+	retryTaskfleet func(context.Context, *Lock, Operation) error
+	finishAccepted func(context.Context, *Lock, Operation) (bool, error)
 	// notice is the advisory record's path; empty announces nothing (unit
 	// drivers that do not exercise the countdown). wait counts the lead
 	// down.
@@ -268,6 +261,11 @@ type upgradeDriver struct {
 	// removing reports a person's removal under way, checked again at the
 	// countdown's deadline; nil checks nothing (unit drivers).
 	removing func(context.Context) (bool, error)
+	// The independent-pin trial records its approval-bound inputs before
+	// publishing the operation and may close a never-quiesced intent on
+	// drift. The named-source driver supplies neither hook.
+	recordInputs func(*Lock, Operation) error
+	preQuiesce   func(context.Context, *Lock, Operation) (Operation, error)
 }
 type upgradeStep struct {
 	phase string
@@ -574,8 +572,8 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 			return r, e
 		}
 	}
-	if o.Phase == "started" && d.beforeQuiescing != nil {
-		o, e = d.beforeQuiescing(ctx, l, o)
+	if o.Phase == "started" && d.preQuiesce != nil {
+		o, e = d.preQuiesce(ctx, l, o)
 		r.Operation = &o
 		if e != nil {
 			if o.Status == "completed" {

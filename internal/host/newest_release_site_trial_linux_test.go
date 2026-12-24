@@ -204,7 +204,7 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 				_, err := readTrialSwitch(l, o)
 				return err
 			}
-			d.beforeQuiescing = func(ctx context.Context, l *Lock, o Operation) (Operation, error) {
+			d.preQuiesce = func(ctx context.Context, l *Lock, o Operation) (Operation, error) {
 				return checkTrialBeforeQuiescing(ctx, l, o, homes, run)
 			}
 			if scenario == "unfinished prior operation" || scenario == "completed operation with pending home" {
