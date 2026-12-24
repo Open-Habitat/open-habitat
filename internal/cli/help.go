@@ -119,7 +119,7 @@ var helpSpecs = []helpSpec{
 	{"version", "Show binary and skill provenance", "version --json", nil},
 	{"config path", "Locate personal native settings (or explicit operator component)", "config path --json", []string{"--component"}},
 	{"config show", "Inspect non-secret configuration and sources", "config show --json", []string{"--component"}},
-	{"doctor", "Check personal settings and socket (or explicit operator component)", "doctor --json", []string{"--component"}},
+	{"doctor", "Check personal setup, or inspect the server with --host (read-only by default)", "doctor --host --json", []string{"--component", "--host", "--site"}},
 	{"gateway exec", "Run the gateway service", "gateway exec --config /etc/open-habitat/gateway.json --verbose", []string{"--config"}},
 	{"daemon exec", "Run the per-user daemon with both activated sockets", "daemon exec --config /etc/open-habitat/daemon.json --verbose", []string{"--config"}},
 	{"daemon browser-host", "Run the person's server browser; their daemon starts it as them with every path chosen", "daemon browser-host --dir /run/user/1000/open-habitat/browser --xvnc /usr/bin/Xtigervnc --chrome /opt/google/chrome/google-chrome --profile /home/a/.local/share/open-habitat/browser/profile --cache /home/a/.cache/open-habitat/browser", []string{"--dir", "--xvnc", "--chrome", "--profile", "--cache", "--idle-seconds", "--block-host"}},
@@ -253,8 +253,22 @@ func commandHelp(args []string) (any, error) {
 	description := "Open Habitat: personal agent operations and explicit operator services"
 	if exact != nil {
 		description = exact.description
-		for _, f := range exact.flags {
+		commandFlags := exact.flags
+		if key == "doctor" {
+			commandFlags = doctorHelpFlags(commandFlags)
+		}
+		for _, f := range commandFlags {
 			flag := helpFlag(f)
+			if key == "doctor" {
+				switch f {
+				case "--host":
+					flag["description"] = "Inspect the server as root without changing it; cannot be combined with --component"
+				case "--site":
+					flag["description"] = "Site declaration for --host (defaults to /etc/open-habitat/site.json in read-only mode; required for --repair)"
+				case "--repair":
+					flag["description"] = "Trial only: doctor --host --repair --site PATH --dry-run --json previews bounded repairs to the selected release. Live repair requires the plan, maintenance approval, applicable interruption approval, and --output=jsonl."
+				}
+			}
 			if key == "agent attachment create" && f == "--input-file" {
 				flag["description"] = "Required: regular file or - for stdin containing raw attachment bytes, 1 byte to 20 MiB; not JSON"
 			}
@@ -447,7 +461,7 @@ func helpFlag(name string) map[string]any {
 	v := map[string]any{"long": name, "description": name, "default": nil, "env": nil, "possible_values": []string{}, "deprecated": false, "takes_value": true}
 	// Value-taking options are the default; these are the parser's switches.
 	switch name {
-	case "--json", "--verbose", "--help", "--version", "--dry-run", "--expect-download", "--force", "--finished-only", "--current", "--all", "--on", "--off", "--clear", "--now", "--keep-account", "--approve-maintenance", "--approve-interruption", "--approve-disruption", "--immediate", "--deletion", "--checkout", "--merged-only", "--interrupted-only", "--empty-only", "--held":
+	case "--json", "--verbose", "--help", "--version", "--dry-run", "--expect-download", "--force", "--finished-only", "--current", "--all", "--on", "--off", "--clear", "--now", "--keep-account", "--approve-maintenance", "--approve-interruption", "--approve-disruption", "--immediate", "--deletion", "--checkout", "--merged-only", "--interrupted-only", "--empty-only", "--held", "--host", "--repair":
 		v["takes_value"] = false
 	}
 	switch name {
@@ -601,6 +615,8 @@ func helpFlag(name string) map[string]any {
 		v["description"] = "Explicit UUID for notice/view-offer/file-offer/message/control intent; spent control IDs are refused, never replayed; never use a new key to retry uncertain work"
 	case "--output":
 		v["description"] = "Export to a new FILE.jsonl (refuses overwrite; stdout reports path and count), or - for JSONL records only on stdout, even with --json. Omit --output for the normal inline result. A failed stream may be partial: check exit status"
+	case "--host":
+		v["description"] = "Inspect the server"
 	case "--component":
 		v["possible_values"] = []string{"gateway", "daemon"}
 		v["description"] = "Explicit operator component; omit for personal native configuration"

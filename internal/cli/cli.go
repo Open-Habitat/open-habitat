@@ -118,6 +118,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		case "config":
 			out, err = configCommand(rest[1:])
 		case "doctor":
+			if doctorRepair != nil && slices.Contains(rest[1:], "--repair") {
+				if len(rest) < 3 || rest[1] != "--host" || rest[2] != "--repair" {
+					return emitError(usage("expected doctor --host --repair before maintenance flags"), opts, stderr)
+				}
+				return hostMaintenanceMode(rest[3:], opts, stdout, stderr, false, doctorRepair)
+			}
 			out, err = doctorCommand(rest[1:])
 		case "gateway", "daemon":
 			if rest[0] == "daemon" && len(rest) >= 2 && rest[1] == "browser-host" {
@@ -328,6 +334,9 @@ func configCommand(args []string) (any, error) {
 	}
 }
 func doctorCommand(args []string) (any, error) {
+	if slices.Contains(args, "--host") {
+		return hostDoctorCommand(args)
+	}
 	if !hasComponent(args) {
 		return personalDoctor(args)
 	}

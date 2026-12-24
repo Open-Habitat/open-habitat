@@ -23,6 +23,7 @@ type hostMaintenanceOptions struct {
 	stream              bool
 	prepare             bool
 	upgrade             bool
+	upgradeExecutor     func(context.Context, host.UpgradeRequest) (host.UpgradeResult, error)
 	approveInterruption bool
 	approveDisruption   bool
 	leadTime            time.Duration
@@ -95,7 +96,7 @@ type hostMaintenanceEvent struct {
 }
 
 func hostUpgradeCommand(args []string, opts options, stdout, stderr io.Writer) int {
-	return hostMaintenanceMode(args, opts, stdout, stderr, false, true)
+	return hostMaintenanceMode(args, opts, stdout, stderr, false, host.Upgrade)
 }
 
 func hostApplyCommand(args []string, opts options, stdout, stderr io.Writer) int {
@@ -103,14 +104,15 @@ func hostApplyCommand(args []string, opts options, stdout, stderr io.Writer) int
 }
 
 func hostMaintenanceCommand(args []string, opts options, stdout, stderr io.Writer, prepare bool) int {
-	return hostMaintenanceMode(args, opts, stdout, stderr, prepare, false)
+	return hostMaintenanceMode(args, opts, stdout, stderr, prepare, nil)
 }
 
-func hostMaintenanceMode(args []string, opts options, stdout, stderr io.Writer, prepare, upgrade bool) int {
+func hostMaintenanceMode(args []string, opts options, stdout, stderr io.Writer, prepare bool, upgrade func(context.Context, host.UpgradeRequest) (host.UpgradeResult, error)) int {
 	var o hostMaintenanceOptions
 	var err error
-	if upgrade {
+	if upgrade != nil {
 		o, err = parseHostUpgrade(args, opts.json)
+		o.upgradeExecutor = upgrade
 	} else {
 		o, err = parseHostMaintenance(args, opts.json, prepare)
 	}
@@ -222,7 +224,11 @@ func runHostMaintenance(ctx context.Context, o hostMaintenanceOptions, w io.Writ
 		}
 	}
 	if o.upgrade {
-		r, e := host.Upgrade(ctx, host.UpgradeRequest{SitePath: o.request.SitePath, ApprovedPlan: o.request.ApprovedPlan, DryRun: o.request.DryRun, ApproveMaintenance: o.approveDisruption, ApproveInterruption: o.approveInterruption, LeadTime: o.leadTime, Immediate: o.immediate, Progress: progress, Announced: announced})
+		execute := o.upgradeExecutor
+		if execute == nil {
+			execute = host.Upgrade
+		}
+		r, e := execute(ctx, host.UpgradeRequest{SitePath: o.request.SitePath, ApprovedPlan: o.request.ApprovedPlan, DryRun: o.request.DryRun, ApproveMaintenance: o.approveDisruption, ApproveInterruption: o.approveInterruption, LeadTime: o.leadTime, Immediate: o.immediate, Progress: progress, Announced: announced})
 		return r, e
 	}
 	if o.prepare {
