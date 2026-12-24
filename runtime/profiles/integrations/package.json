@@ -6,6 +6,6 @@
   "license": "MIT",
   "dependencies": {
     "@azure/msal-node": "7.2.5",
-    "@softeria/ms-365-mcp-server": "0.207.1"
+    "@softeria/ms-365-mcp-server": "0.207.4"
   }
 }

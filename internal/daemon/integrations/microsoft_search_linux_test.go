@@ -262,6 +262,7 @@ func TestMicrosoftMCPToolsPinnedServer(t *testing.T) {
 		t.Fatalf("the pinned presets changed; review microsoftOutlookTools:\n%q", names)
 	}
 
+	deltaTools := []string{"list-mail-folder-messages-delta", "list-calendar-events-delta", "list-calendar-view-delta"}
 	tools := func(args []string, refused ...string) []string {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -283,7 +284,13 @@ func TestMicrosoftMCPToolsPinnedServer(t *testing.T) {
 				ID     int `json:"id"`
 				Result struct {
 					Tools []struct {
-						Name string `json:"name"`
+						Name        string `json:"name"`
+						InputSchema struct {
+							Properties map[string]struct {
+								Type string `json:"type"`
+							} `json:"properties"`
+							Required []string `json:"required"`
+						} `json:"inputSchema"`
 					} `json:"tools"`
 				} `json:"result"`
 			}
@@ -291,6 +298,24 @@ func TestMicrosoftMCPToolsPinnedServer(t *testing.T) {
 				var out []string
 				for _, tool := range reply.Result.Tools {
 					out = append(out, tool.Name)
+					if !slices.Contains(deltaTools, tool.Name) {
+						continue
+					}
+					props, required := tool.InputSchema.Properties, tool.InputSchema.Required
+					for _, cursor := range []string{"token", "skiptoken"} {
+						if props[cursor].Type != "string" || slices.Contains(required, cursor) {
+							t.Errorf("%s: %s must be an optional string cursor", tool.Name, cursor)
+						}
+					}
+					if tool.Name == deltaTools[0] {
+						for _, removed := range []string{"search", "skip", "count"} {
+							if _, present := props[removed]; present {
+								t.Errorf("%s: offers ignored argument %s", tool.Name, removed)
+							}
+						}
+					} else if slices.Contains(required, "startDateTime") || slices.Contains(required, "endDateTime") {
+						t.Errorf("%s: resuming with a cursor must not require dates", tool.Name)
+					}
 				}
 				slices.Sort(out)
 				for _, name := range refused {
@@ -320,6 +345,19 @@ func TestMicrosoftMCPToolsPinnedServer(t *testing.T) {
 		t.Fatal("no tools/list reply", args)
 		return nil
 	}
+	// Even if an existing grant carries Tasks.ReadWrite, a new upstream To Do
+	// delta tool must not become visible or callable without explicit approval.
+	const todoDelta = "list-todo-task-lists-delta"
+	offered := tools(microsoftMCPArgs("User.Read Mail.Read Calendars.Read Tasks.ReadWrite"), todoDelta)
+	for _, name := range deltaTools {
+		if !slices.Contains(offered, name) {
+			t.Errorf("%s not offered with a read grant", name)
+		}
+	}
+	if slices.Contains(offered, todoDelta) {
+		t.Errorf("unapproved To Do tool %s offered", todoDelta)
+	}
+
 	// The native server and the daemon both have an exact shared-mail
 	// surface. Even a full personal grant must not expose shared tools.
 	for _, scopes := range []string{microsoftLevelScopes[LevelFull], "User.Read Mail.Read Mail.Read.Shared", "User.Read Mail.Read.Shared"} {
