@@ -43,3 +43,7 @@ See [ADR 0053](../../docs/decisions/adr-0053-newest-release-and-doctor.md) and [
 ### 2026-12-24T04:30:45Z · @jari
 
 (via conductor) Jari 24.12.2026: in practice an agent performs the upgrade and runs doctor; a person does not start it. So the primary reader of `host upgrade` and `doctor` is an agent with administrator rights: each finding says in structured form what was seen, what is safe to run next as an exact command, and how to verify it. What needs judgment is handed to that agent with evidence instead of being automated or ending at "manual inspection". The person approves the maintenance window and hears the outcome. Revise ADR 0053 for this before implementation, and use it to remove automation that only existed because nobody was assumed to be there.
+
+### 2026-12-24T04:32:07Z · @jari
+
+(via conductor) Jari 24.12.2026: accepted. "Kyllä. Tämä on se tapa toimia." Install the newest release directly over what is there; doctor, run by the upgrading agent, repairs observed legacy state; a bad release is answered by a fixed newer one. The recommendations on the three open points stand. Start: simplify ADR 0053 for an agent operator, then implement in slices.
