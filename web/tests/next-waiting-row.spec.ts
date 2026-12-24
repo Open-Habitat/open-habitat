@@ -715,13 +715,16 @@ for (const viewport of sizes) {
           );
           return remove;
         });
-      const close = await mountRows();
-      await expect(page.getByText("Synthetic row")).toHaveCount(2);
       const marker = { text: reply };
-      const trace = await tracePosition(page, marker);
-      await close.evaluate((remove) => setTimeout(remove, 70));
-      await expect(page.getByText("Synthetic row")).toHaveCount(0);
-      const frames = await trace.evaluate((stop) => stop());
+      const autoClose = async () => {
+        const close = await mountRows();
+        await expect(page.getByText("Synthetic row")).toHaveCount(2);
+        const trace = await tracePosition(page, marker);
+        await close.evaluate((remove) => setTimeout(remove, 70));
+        await expect(page.getByText("Synthetic row")).toHaveCount(0);
+        return trace.evaluate((stop) => stop());
+      };
+      const frames = await autoClose();
       await recordFrames(info, "unregistered-row", frames);
       const closed = frames.at(-1);
       if (!closed) throw new Error("Missing closure frame");
@@ -740,6 +743,16 @@ for (const viewport of sizes) {
       if (!manualClose) throw new Error("Missing manual closure frame");
       expect(manualClose.retained).toBe(0);
       expect(manualClose.top - action[0].top).toBeCloseTo(lost, 0);
+
+      // Negative control: the same automatic closure without the spacer's
+      // layout effect must visibly drop the already-rendered answer.
+      await page.addStyleTag({
+        content:
+          ".ah-conversation-stream::after { padding-bottom: 0 !important; }",
+      });
+      const unprotected = await autoClose();
+      await recordFrames(info, "unregistered-row-without-space", unprotected);
+      expect(largestFall(unprotected)).toBeCloseTo(lost, 0);
     } finally {
       await writer.context().close();
     }
