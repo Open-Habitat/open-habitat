@@ -1,5 +1,11 @@
 # Server release notice: verification
 
+**After graduation (f0f82d4fa):** the administrator notice no longer needs
+an experiment. Skip the opt-in below. The publication check remains advisory;
+it cannot attest to a machine's upgrade readiness.
+
+## Original experiment
+
 As an administrator, turn on **New server releases** in **Settings → Experimental features**. A newer published version appears in the existing bell. **Server administration → General** shows the last check and provides a way back to details and a way to restore a hidden notice. Reminders use the browser's calendar; snoozing or hiding affects only that release in that browser. The experiment is off by default.
 
 The notice compares the running version to a public publication, not to an upgrade manifest. It cannot verify the predecessor or run a host preflight. **Prepare update** offers advice and a link to the named release's operator guide, plus the two follow-up questions from Kello: a sample maintenance message, and what to do if the browser stops responding during an upgrade. The answers are local to the dialog; they cannot send a message, ask a model, approve maintenance or start an upgrade.

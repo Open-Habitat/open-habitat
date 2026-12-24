@@ -1,14 +1,16 @@
 ---
 created: 2026-12-14
-updated: 2026-12-17
+updated: 2026-12-24
 type: feature
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:server-update-bell
 lane: server-update
 lane_seq: 1
 preparation: ready
+closed: 2026-12-24
+closed_by: audit
 ---
 
 # Notify administrators about new server releases in the bell
@@ -29,3 +31,9 @@ Two design questions remain if we want to go beyond the current publication-only
 - Should Habitat ever display a verified upgrade path or a successful machine preflight, and what trusted evidence would back each claim? Today the browser explicitly leaves both unverified; a newer published tag is not that evidence.
 
 The prototype also shows a transient Undo receipt; the current recovery route is the persistent Restore notice control in Server administration. Is an immediate receipt needed as well, and where should it appear without interrupting the conversation?
+
+## Resolution
+
+### 2026-12-24T03:20:30Z · @audit
+
+300e268ef and c0e623a2c implement the advisory administrator bell, preparation answers and restore action in ServerReleaseNotice.tsx. f0f82d4fa graduated it.

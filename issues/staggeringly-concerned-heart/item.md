@@ -1,8 +1,8 @@
 ---
 created: 2026-12-13
-updated: 2026-12-14
+updated: 2026-12-24
 type: feature
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: chat:conductor-1213/agent-set-title-2
@@ -32,3 +32,7 @@ Implement ADR 0047 as a per-person, default-off experiment. When on, agent namin
 ### 2026-12-14T09:49:36Z · @implementation
 
 The opt-in launch prompt and agent skill now teach a short first-reply title, topic-shift retitling, title_given, and the explicit personal rename path. Synthetic tests checked prompt selection and native command behavior. An already-running agent gets the prompt after stop/resume. Still open: measure unprompted naming and wording on real conversation models with the switch enabled; no real providers or accounts were used in implementation.
+
+### 2026-12-24T03:20:30Z · @audit
+
+8d4499737 and f0f82d4fa ship agent-title-context.md and the agent skill without an opt-in gate. Check unprompted first-reply naming on real models and whether the wording needs adjustment.
