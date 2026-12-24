@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: testing
 priority: low
 provenance: test
 source_ref: taskfleet:01makt7dsdk22zsgqr4e64cj2m/observed:error-settlement-frame-witness-can-miss-strip
