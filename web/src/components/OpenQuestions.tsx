@@ -272,11 +272,12 @@ function QuestionChoices({ question }: { question: PanelQuestion }) {
           >
             <span>
               <strong>{label}</strong>{" "}
-              {question.page?.recommended === index && (
-                <span className="ah-question-recommendation">
-                  {t.recommended}
-                </span>
-              )}
+              <span
+                className="ah-question-recommendation"
+                data-empty={question.page?.recommended !== index || undefined}
+              >
+                {t.recommended}
+              </span>
             </span>
             {question.page?.effects?.[index] && (
               <span className="ah-question-effect">
@@ -330,6 +331,7 @@ function QuestionPage({
     (exchange) => exchange.reply_id,
   )?.reply_id;
   const previous = useRef(latest);
+  const answerGuard = useRef(0);
   useLayoutEffect(() => {
     scroller.current =
       heading.current?.closest<HTMLElement>(
@@ -339,12 +341,17 @@ function QuestionPage({
     heading.current?.focus({ preventScroll: true });
   }, []);
   useLayoutEffect(() => {
+    const arrived = previous.current !== latest;
+    previous.current = latest;
+    if (arrived) answerGuard.current = performance.now() + 500;
     const box = scroller.current;
     if (!box) return;
-    const button = () =>
-      choices.current?.querySelector('[data-testid="open-question-choice"]');
+    const decision = () =>
+      choices.current?.querySelector(
+        '.ah-question-choices, [data-testid="open-question-send-answer"]',
+      );
     const measure = () => {
-      const target = button()?.getBoundingClientRect();
+      const target = decision()?.getBoundingClientRect();
       const bounds = box.getBoundingClientRect();
       position.current =
         target && target.bottom > bounds.top && target.top < bounds.bottom
@@ -353,15 +360,14 @@ function QuestionPage({
     };
     // If the person is looking at their choices, the arriving reply above
     // them must not move those choices under the pointer.
-    if (previous.current !== latest && position.current !== undefined) {
-      const target = button();
+    if (arrived && position.current !== undefined) {
+      const target = decision();
       if (target)
         box.scrollTop +=
           target.getBoundingClientRect().top -
           box.getBoundingClientRect().top -
           position.current;
     }
-    previous.current = latest;
     measure();
     box.addEventListener("scroll", measure, { passive: true });
     return () => box.removeEventListener("scroll", measure);
@@ -486,6 +492,7 @@ function QuestionPage({
                   data-testid="open-question-send-answer"
                   isDisabled={!page.draft.trim() || !page.send}
                   onPress={() => {
+                    if (performance.now() < answerGuard.current) return;
                     const answer = page.draft.trim();
                     if (/[?？]$/.test(answer) && !checkQuestion)
                       setCheckQuestion(true);

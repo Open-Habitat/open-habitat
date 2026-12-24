@@ -142,6 +142,9 @@
   padding-inline: 5px;
   font-size: var(--ah-size-meta);
 }
+.ah-question-recommendation[data-empty] {
+  visibility: hidden;
+}
 .ah-question-field textarea {
   border-width: 2px;
 }
