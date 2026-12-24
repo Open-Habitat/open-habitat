@@ -2,7 +2,7 @@ import { locale } from "../../../i18n";
 import { processArchiveText } from "../../processArchive";
 
 export default locale("ja", processArchiveText, {
-  dialogTitle: "アーカイブして停止",
+  dialogTitle: "この会話をアーカイブしますか？",
   dialogLead:
     "この会話には実行中のバックグラウンドプロセスがあります。アーカイブする前に次を停止します：",
   commandNote: "プロセスの進行中の作業とログは失われることがあります。",

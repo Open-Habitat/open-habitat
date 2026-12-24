@@ -310,6 +310,55 @@ test('archive_stop asks with SIGTERM and verifies a real child ended before retu
   }
 });
 
+test('archive_stop gives a stopping process about ten seconds, and a quick one ends at once', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'oh-archive-grace-'));
+  const path = join(directory, 'p.sock');
+  const previous = process.env.OH_PROCESS_SOCKET;
+  process.env.OH_PROCESS_SOCKET = path;
+  const hooks = new Map(), bus = new Map();
+  const api = { on: (k, f) => hooks.set(k, f), appendEntry() {}, events: {
+    on(k, f) { bus.set(k, [...(bus.get(k) ?? []), f]); },
+    emit(k, q) { for (const f of bus.get(k) ?? []) f(q); },
+  } };
+  companion(api);
+  const now = Date.now();
+  const records = [{ id: 'proc_a11a', name: 'slow', command: 'npm run dev', startTime: now, status: 'running' }];
+  const kills = [];
+  const child = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => setTimeout(() => process.exit(0), 1200)); console.log('ready'); setInterval(() => {}, 1000);"], { stdio: ['ignore', 'pipe', 'ignore'] });
+  await once(child.stdout, 'data');
+  api.events.on('processes:request:list', q => q.reply(records));
+  api.events.on('processes:command:kill', q => {
+    kills.push(q);
+    try { process.kill(child.pid, q.signal); } catch { /* already gone */ }
+    const deadline = Date.now() + Math.min(q.timeoutMs ?? 3000, 1400);
+    const poll = () => {
+      if (child.exitCode !== null || child.signalCode !== null) {
+        records[0] = { ...records[0], status: 'exited' };
+        q.reply({ ok: true });
+      } else if (Date.now() >= deadline) {
+        q.reply({ ok: false, reason: 'timeout' });
+      } else setTimeout(poll, 25);
+    };
+    setTimeout(poll, 25);
+  });
+  try {
+    await hooks.get('session_start')({}, { sessionManager: { _persist() {}, getBranch: () => [] } });
+    const began = Date.now();
+    const stopped = await request(path, { op: 'archive_stop', processes: [{ id: 'proc_a11a', token: `pt_${now}` }] });
+    assert.equal(stopped.data.result, 'stopped');
+    assert.equal(kills.length, 1);
+    assert.equal(kills[0].signal, 'SIGTERM');
+    assert.ok(kills[0].timeoutMs >= 10000, `grace was ${kills[0].timeoutMs}ms`);
+    assert.ok(Date.now() - began < 5000, 'the slow child did not get its grace');
+    assert.throws(() => process.kill(child.pid, 0), /ESRCH/);
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await once(child, 'exit'); }
+    hooks.get('session_shutdown')();
+    if (previous === undefined) delete process.env.OH_PROCESS_SOCKET; else process.env.OH_PROCESS_SOCKET = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('archive_stop leaves a process that ignores SIGTERM in remaining instead of killing it', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'oh-archive-ignore-'));
   const path = join(directory, 'p.sock');

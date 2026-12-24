@@ -1822,7 +1822,7 @@ export default function (pi) {
   const ask =(channel, args = {}, allOwners = false) => new Promise((resolve, reject) => {
     let done = false;
     const replies = [];
-    const timer = setTimeout(() => { if (!done) { done = true; reject(new Error('extension_missing')); } }, channel === 'command:kill' ? 4500 : 200);
+    const timer = setTimeout(() => { if (!done) { done = true; reject(new Error('extension_missing')); } }, channel === 'command:kill' ? 15000 : 200);
     pi.events.emit(`processes:${channel}`, { ...args, reply(value) {
       if (done) return;
       replies.push(value);
@@ -2131,24 +2131,44 @@ export default function (pi) {
       const targets = liveRecords;
       const workIDs = new Set(work.map(p => p.id));
       // As the person's own stop button does, ask each work process to end
-      // with SIGTERM and verify it on the next list; an ignored request stays
-      // in the archive refusal rather than being killed outright. Automatic
-      // waits have no in-memory work to lose and stop with SIGKILL. The
-      // shorter work timeout keeps the archive lock below a queued archive's
-      // wait while still giving a graceful process time to exit.
-      await Promise.all(targets.map(async p => {
-        const signal = workIDs.has(p.id) ? 'SIGTERM' : 'SIGKILL';
-        const timeoutMs = signal === 'SIGKILL' ? 200 : 1000;
-        try { await ask('command:kill', { id: p.id, signal, timeoutMs }); } catch { /* verified by the next list */ }
-      }));
-      let after;
-      try { after = await ask('request:list'); } catch { archiving = false; throw new Error('inventory_unavailable'); }
-      if (!Array.isArray(after) || after.length > 200) { archiving = false; throw new Error('inventory_unavailable'); }
-      const still = new Map(after.filter(recordAlive).map(p => [p.id, p]));
+      // with SIGTERM and verify it ended; an ignored request stays in the
+      // archive refusal rather than being killed outright. Automatic waits
+      // have no in-memory work to lose and stop with SIGKILL. A work process
+      // gets about ten seconds, while a quick exit ends the wait at once:
+      // pi-processes reports a kill only after its whole grace period, so the
+      // companion watches the process groups and returns as soon as they end.
+      const graceMs = workIDs.size ? 10000 : 250;
+      const killReplies = new Map(), killSettled = new Map();
+      for (const p of targets) {
+        const work = workIDs.has(p.id);
+        const signal = work ? 'SIGTERM' : 'SIGKILL';
+        const timeoutMs = work ? graceMs : 250;
+        killReplies.set(p.id, ask('command:kill', { id: p.id, signal, timeoutMs }).then(r => r).catch(() => null));
+        void killReplies.get(p.id).then(r => { killSettled.set(p.id, r); });
+      }
+      const aliveForStop = p => recordAlive(p) && groupAlive(p);
+      const deadline = Date.now() + graceMs + 300;
+      let after = inventories;
+      while (true) {
+        await new Promise(r => setTimeout(r, 25));
+        try { after = await ask('request:list'); } catch { archiving = false; throw new Error('inventory_unavailable'); }
+        if (!Array.isArray(after) || after.length > 200) { archiving = false; throw new Error('inventory_unavailable'); }
+        const still = new Map(after.filter(aliveForStop).map(p => [p.id, p]));
+        const stillTargets = targets.filter(p => {
+          const now = still.get(p.id);
+          return now && token(now) === token(p);
+        });
+        if (!stillTargets.length) break;
+        // A bridge that answered the kill without the record changing (a
+        // timeout or an error) has already decided; do not wait the grace.
+        if (stillTargets.every(p => killSettled.has(p.id))) break;
+        if (Date.now() >= deadline) break;
+      }
+      const still = new Map(after.filter(aliveForStop).map(p => [p.id, p]));
       const stopped = [], remaining = [];
       for (const p of targets) {
         const now = still.get(p.id);
-        if (now && token(now) === token(p)) remaining.push(p);
+        if (now && token(now) === token(p) && aliveForStop(now)) remaining.push(p);
         else stopped.push(p);
       }
       if (remaining.length) {

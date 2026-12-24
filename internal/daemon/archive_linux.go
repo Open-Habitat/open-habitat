@@ -132,11 +132,25 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		return
 	}
 	// Archives clicked in quick succession queue here instead of refusing.
+	// The writer covers the checks before stopping and the commit after; the
+	// conversation's own fence covers the stops, so other conversations do not
+	// wait behind a process's grace period.
 	if code := cloneWriter.waitBriefly(ctx, "workspace_archive_running"); code != "" {
 		snapshotError(w, 409, code)
 		return
 	}
-	defer cloneWriter.Unlock()
+	writerHeld := true
+	releaseWriter := func() {
+		if writerHeld {
+			writerHeld = false
+			cloneWriter.Unlock()
+		}
+	}
+	defer func() {
+		if writerHeld {
+			cloneWriter.Unlock()
+		}
+	}()
 	// Discovery and the native header, not a browser-supplied workspace or ID,
 	// establish that this session belongs to the selected workspace.
 	ws, cwd, err := c.workspaceFD(in.WorkspaceID)
@@ -252,6 +266,11 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			snapshotError(w, 409, "control_uncertain")
 			return
 		}
+		if c.archivingLocked(id) {
+			c.mu.Unlock()
+			snapshotError(w, 409, "archive_in_progress")
+			return
+		}
 		if in.handoff == nil && old != nil && old.handoff != nil && old.handoff.starting {
 			c.mu.Unlock()
 			snapshotError(w, 409, "handoff_in_progress")
@@ -351,9 +370,11 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			archiveFenced = true
 			c.mu.Unlock()
 			// The conversation is closed to starts by the fence; let other
-			// conversations use the proof permit while its processes stop.
+			// conversations use the proof permit and the writer while its
+			// processes stop.
 			releasePermit()
 			permitHeld = false
+			releaseWriter()
 
 			if session != nil {
 				c.mu.Lock()
@@ -491,6 +512,34 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			}
 		}
 	}
+	if !writerHeld {
+		// Stopping ran outside the writer; take it again for the commit and
+		// check what another operation may have changed meanwhile.
+		if code := cloneWriter.waitBriefly(ctx, "workspace_archive_running"); code != "" {
+			if stoppedAnything {
+				writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), map[string]any{"stopped_processes": stoppedProcesses})
+			} else {
+				snapshotError(w, 409, code)
+			}
+			return
+		}
+		writerHeld = true
+		if in.Archived {
+			ws2, cwd2, err := c.workspaceFD(in.WorkspaceID)
+			if err != nil || cwd2 != cwd {
+				if ws2 != nil {
+					_ = ws2.Close()
+				}
+				if stoppedAnything {
+					writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), map[string]any{"stopped_processes": stoppedProcesses})
+				} else {
+					snapshotError(w, 409, "control_uncertain")
+				}
+				return
+			}
+			_ = ws2.Close()
+		}
+	}
 	failCommit := func() {
 		if stoppedAnything {
 			writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), map[string]any{"stopped_processes": stoppedProcesses})
@@ -588,7 +637,11 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		}
 	}
 	if actual != in.PreviousArchive || (!in.Archived && actual != "archived") {
-		snapshotError(w, 409, "archive_stale")
+		if stoppedAnything {
+			writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), map[string]any{"stopped_processes": stoppedProcesses})
+		} else {
+			snapshotError(w, 409, "archive_stale")
+		}
 		return
 	}
 	key := "pi:" + id

@@ -3,7 +3,7 @@ import { catalog } from "../i18n";
 // Archiving a conversation with running background processes: the
 // confirmation that names them and the notice that says what stopped.
 const fi = {
-  dialogTitle: "Arkistoi ja pysäytä",
+  dialogTitle: "Arkistoidaanko keskustelu?",
   dialogLead:
     "Keskustelulla on käynnissä olevia taustaprosesseja. Ne pysäytetään ennen arkistointia:",
   commandNote: "Prosessien keskeneräinen työ ja lokit voivat kadota.",
@@ -31,7 +31,7 @@ const fi = {
 };
 
 export const processArchiveText = catalog(fi, {
-  dialogTitle: "Archive and stop",
+  dialogTitle: "Archive this conversation?",
   dialogLead:
     "This conversation has background processes running. They will stop before it is archived:",
   commandNote: "Unfinished work and logs from these processes can be lost.",

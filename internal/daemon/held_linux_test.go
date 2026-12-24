@@ -167,6 +167,10 @@ if os.path.exists(os.path.join(home,"background")):
                 continue
             if q.get("op")=="archive_stop":
                 recs=background_records() or []
+                delay_path=os.path.join(home,"background-stop-delay")
+                if os.path.exists(delay_path):
+                    open(os.path.join(home,"background-stop-started"),"w").write("1")
+                    time.sleep(float(open(delay_path).read()))
                 if os.path.exists(os.path.join(home,"background-arrives")):
                     extra=dict(id="proc_3c4d",name="myöhäinen",command="sleep 99",status="running",startTime=3)
                     recs=recs+[extra]

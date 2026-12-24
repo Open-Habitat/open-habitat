@@ -33,7 +33,7 @@ const wording: Record<
 > = {
   fi: {
     locale: "fi-FI",
-    dialogTitle: "Arkistoi ja pysäytä",
+    dialogTitle: "Arkistoidaanko keskustelu?",
     cancel: "Peruuta",
     confirm: "Arkistoi ja pysäytä",
     stoppedSentence: "Palautus ei käynnistä pysäytettyjä prosesseja uudelleen.",
@@ -41,7 +41,7 @@ const wording: Record<
   },
   en: {
     locale: "en-US",
-    dialogTitle: "Archive and stop",
+    dialogTitle: "Archive this conversation?",
     cancel: "Cancel",
     confirm: "Archive and stop",
     stoppedSentence: "Restore does not start stopped processes again.",
@@ -252,6 +252,14 @@ for (const width of [1440, 390]) {
         await expect(error).toContainText("tests");
         await expect(error).toContainText("npm test -- --watch");
         await expect(error).toContainText(text.stopFailedSentence);
+        await expect(page).toHaveURL(url);
+        const message = (await error.textContent()) ?? "";
+        expect(message.split(text.stopFailedSentence)).toHaveLength(2);
+        expect(message).not.toContain(
+          lang === "fi"
+            ? "Arkiston muutosta ei tehty"
+            : "The archive was not changed",
+        );
         expect(await archiveState(page, id)).toBe("active");
         await screenshot(page, "failure", width, lang);
       });

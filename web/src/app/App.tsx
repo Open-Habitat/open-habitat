@@ -511,6 +511,8 @@ export function App() {
     scopeRoute: string;
     placement?: "foot";
     problem?: string;
+    /** The problem already says the outcome in its own words. */
+    problemOnly?: boolean;
     /** What the refused change asked for: once the host shows it (a handoff
      * archived the source after all), the problem is no longer true. */
     wanted?: "archived" | "active";
@@ -2319,6 +2321,22 @@ export function App() {
       (result.outcome === "refused" && result.code === "archive_stale")
     )
       refresh();
+    const refusedAfterStops =
+      result.outcome === "refused" &&
+      archived &&
+      (result.code === "archive_process_stop_failed" ||
+        result.code === "archive_pi_stop_failed" ||
+        result.code === "archive_commit_failed");
+    if (
+      refusedAfterStops &&
+      origin === "conversation" &&
+      currentView() === scopeRoute
+    )
+      void navigate(fromRoute, { replace: true, flushSync: true });
+    const processSpecific =
+      archived &&
+      result.outcome === "refused" &&
+      archiveProcessRefusal(result.code, result.details) !== undefined;
     // The notice, if any, stays and says why; the conversation is back. A
     // home card shows its own refusal.
     // A refusal shows in the view that asked, or where this conversation's
@@ -2339,6 +2357,7 @@ export function App() {
               scopeRoute: view,
               placement: origin === "foot" ? "foot" : undefined,
               problem: result.text,
+              problemOnly: processSpecific,
               wanted: archived ? "archived" : "active",
             }
           : notice,
@@ -3451,6 +3470,7 @@ export function App() {
         key={archiveNotice.id}
         title={archiveNotice.title}
         message={archiveProblem ? t.app.archiveChangeFailed : undefined}
+        problemOnly={archiveNotice.problemOnly}
         detail={
           archiveProblem
             ? undefined

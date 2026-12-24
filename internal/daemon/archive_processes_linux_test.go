@@ -5,12 +5,14 @@ package daemon
 import (
 	"encoding/json"
 	"errors"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 type archiveRefusalBody struct {
@@ -331,5 +333,51 @@ func TestArchiveRefusesUnreadableProcessState(t *testing.T) {
 	state, err := loadVisibility(h.root)
 	if err != nil || archiveFact(state, nil, "pi:"+id) != "active" {
 		t.Fatalf("unknown process state archived the conversation: %v %v", state, err)
+	}
+}
+
+// While one conversation's archive waits for its process to stop, another
+// conversation can still be archived, created and renamed without waiting.
+func TestArchiveStopsOutsideWriterSoOtherConversationsContinue(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-stop-delay", "2")
+	c, stop := h.daemon()
+	defer stop()
+	first := h.create(c)
+	h.converse(c, first, "Ensimmäinen", activityCommand(1))
+	h.quiescent(c, first)
+	second := h.create(c)
+	h.converse(c, second, "Toinen", activityCommand(2))
+	h.quiescent(c, second)
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		done <- h.archiveAttempt(c, first, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}})
+	}()
+	h.eventually("first archive stop began", func() bool {
+		_, err := os.Stat(filepath.Join(h.root, "background-stop-started"))
+		return err == nil
+	})
+	// The first archive already read its process list; finishing the fixture
+	// leaves the second conversation with nothing running.
+	h.setFile("background-state", "finished")
+	began := time.Now()
+	if w := h.archiveAttempt(c, second, nil); w.Code != 200 {
+		t.Fatalf("second archive while first stops: %d %s", w.Code, w.Body.String())
+	}
+	third := h.create(c)
+	if code, state := h.rename(c, third, h.workspace, "Kolmas"); code != 200 || state != "held" && state != "done" {
+		t.Fatalf("create and rename while first stops: %d %s", code, state)
+	}
+	if elapsed := time.Since(began); elapsed > time.Second {
+		t.Fatalf("other operations waited %s for the first archive's stop", elapsed)
+	}
+	select {
+	case w := <-done:
+		t.Fatalf("first archive finished before its stop delay: %d %s", w.Code, w.Body.String())
+	default:
+	}
+	if w := <-done; w.Code != 200 {
+		t.Fatalf("first archive: %d %s", w.Code, w.Body.String())
 	}
 }

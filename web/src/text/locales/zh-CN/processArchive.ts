@@ -2,7 +2,7 @@ import { locale } from "../../../i18n";
 import { processArchiveText } from "../../processArchive";
 
 export default locale("zh-CN", processArchiveText, {
-  dialogTitle: "归档并停止",
+  dialogTitle: "要归档此对话吗？",
   dialogLead: "此对话有正在运行的后台进程。归档前将停止以下进程：",
   commandNote: "进程未完成的工作和日志可能会丢失。",
   cancel: "取消",

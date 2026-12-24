@@ -2,7 +2,7 @@ import { locale } from "../../../i18n";
 import { processArchiveText } from "../../processArchive";
 
 export default locale("zh-TW", processArchiveText, {
-  dialogTitle: "封存並停止",
+  dialogTitle: "要封存這個對話嗎？",
   dialogLead: "此對話有正在執行的背景處理程序。封存前會停止以下處理程序：",
   commandNote: "處理程序尚未完成的工作和記錄檔可能會遺失。",
   cancel: "取消",
