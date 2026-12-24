@@ -2,12 +2,13 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: in-progress
 priority: normal
 provenance: other
 source_ref: taskfleet:01majx3vbfcava6czfhmb5v72j/finding:site-rules-spec-title-race
 originating_run: 01majx3vbfcava6czfhmb5v72j
 originating_run_kind: spinoff
+preparation: ready
 ---
 
 # The AI services rule test fails when the conversation title arrives early

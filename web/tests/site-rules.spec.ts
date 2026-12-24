@@ -160,7 +160,9 @@ for (const width of [1440, 390]) {
         await page.getByTestId("message-input").fill("First question");
         await page.getByTestId("send").click();
         await expect(
-          page.getByText("First question", { exact: true }),
+          page
+            .getByTestId("user-content")
+            .filter({ hasText: /^First question$/ }),
         ).toBeVisible();
         await page.goto("/settings/rules");
         const routes = page.getByTestId("rule-ai-routes");
