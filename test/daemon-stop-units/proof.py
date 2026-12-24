@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """Daemon stop under the shipped unit: real systemd, product binary and pinned Pi; synthetic account and model."""
+import datetime
 import http.client
 import http.server
 import json
@@ -112,12 +113,13 @@ def restarts():
     for how, command in (('restart', ('restart', '--no-block', SERVICE)), ('kill', ('kill', '--signal=KILL', '--kill-whom=main', SERVICE))):
         put(slow, '[Service]\nExecStopPost=/bin/sleep 6\n')
         check(run('systemctl', 'daemon-reload').returncode == 0, 'daemon-reload')
-        since = time.strftime('%Y-%m-%d %H:%M:%S')
+        since = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')
         before = show(SERVICE, 'MainPID')
         check(run('systemctl', *command).returncode == 0, how)
         wait(lambda: show(SERVICE, 'SubState') == 'stop-post', how + ': the slow part of the stop', 60)
         burst = subprocess.Popen(['/usr/bin/python3', '-c', BURST, SOCKET], preexec_fn=drop, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         check(burst.stdout.readline().strip() == '100', how + ': requests queued')
+        check(show(SERVICE, 'SubState') == 'stop-post', how + ': requests queued while the daemon is down')
         # Only this stop is slow: a daemon that refuses to start then fails
         # as fast as an installed one and reaches systemd's start limit.
         slow.unlink()
