@@ -169,8 +169,7 @@ func ValidHandoffText(preview, prompt string) bool {
 }
 
 func handoffEnabled(home string) bool {
-	p, err := readPreferences(home)
-	return err == nil && p.Experimental[HandoffFeature]
+	return experimentOn(home, HandoffFeature)
 }
 
 func handoffPersonal(home, id string) bool {

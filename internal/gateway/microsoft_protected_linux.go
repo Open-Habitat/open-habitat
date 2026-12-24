@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/secrets"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 // The Settings control of protected Microsoft connections (ADR 0049). The
@@ -20,6 +21,8 @@ import (
 // gateway never sees a user token: it sends the browser to Microsoft and
 // hands the returned code to the person's companion, which holds the PKCE
 // verifier and so is the only one that can redeem it.
+const microsoftProtectedExperiment = "microsoft-protected"
+
 const (
 	microsoftPrefix       = "/api/v1/account/microsoft/"
 	microsoftCallbackPath = "/auth/microsoft/callback"
@@ -168,6 +171,10 @@ func (a *Auth) microsoftSettings() http.HandlerFunc {
 		c := secrets.MicrosoftCall{Operation: op}
 		switch op {
 		case "connect":
+			if !a.experiments().Allows(microsoftProtectedExperiment) {
+				safe(w, http.StatusConflict, siterules.CapabilityOff)
+				return
+			}
 			app, ok := microsoftAppFor(apps, *req.Tenant)
 			if !ok {
 				safe(w, http.StatusConflict, "microsoft_refused")
@@ -346,6 +353,10 @@ func (a *Auth) microsoftCallback() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(live, microsoftCallTimeout)
 		defer cancel()
 		if _, _, code := a.companionBinding(ctx, r, s); code != "" {
+			finish(secrets.MicrosoftSignInUnavailable)
+			return
+		}
+		if !a.experiments().Allows(microsoftProtectedExperiment) {
 			finish(secrets.MicrosoftSignInUnavailable)
 			return
 		}

@@ -140,8 +140,7 @@ func saveRulePolicy(home string, p rulePolicy) error {
 }
 
 func ruleExperiment(home string) bool {
-	p, err := readPreferences(home)
-	return err == nil && p.Experimental[worktreeRuleFeature]
+	return experimentOn(home, worktreeRuleFeature)
 }
 
 func (p *rulePolicy) stop() {

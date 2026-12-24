@@ -18,6 +18,8 @@ const AgentExperimentalPath = "/agent/v1/experimental"
 type experimentalChoice struct {
 	experimental.Feature
 	Enabled bool `json:"enabled"`
+	// Paused: a site rule leaves the experiment out, whatever was chosen.
+	Paused bool `json:"paused_by_site_rule,omitempty"`
 }
 
 // AgentExperimentalHandler reads and changes only the listener owner's switches.
@@ -54,6 +56,9 @@ func agentExperimentalHandler(cfg transport.Config, onWrite func()) http.Handler
 				snapshotError(w, 400, "unknown_experimental_feature")
 				return
 			}
+			if refuseExperiment(w, cfg.Home, map[string]bool{id: *enabled}) {
+				return
+			}
 			value, err = applyPreferences(cfg.Home, preferencesWrite{Experimental: map[string]bool{id: *enabled}})
 		} else {
 			value, err = readPreferences(cfg.Home)
@@ -65,9 +70,10 @@ func agentExperimentalHandler(cfg transport.Config, onWrite func()) http.Handler
 		if r.Method == http.MethodPut && onWrite != nil {
 			onWrite()
 		}
+		limits := homeRules(cfg.Home).experiments()
 		choices := []experimentalChoice{}
 		for _, feature := range experimental.List() {
-			choices = append(choices, experimentalChoice{Feature: feature, Enabled: value.Experimental[feature.ID]})
+			choices = append(choices, experimentalChoice{Feature: feature, Enabled: value.Experimental[feature.ID] && limits.Allows(feature.ID), Paused: !limits.Allows(feature.ID)})
 		}
 		historyJSON(w, map[string]any{"schema_version": 1, "features": choices})
 	})

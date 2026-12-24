@@ -23,13 +23,19 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/ironproxy"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
+
+const siteAPIKeysExperiment = "site-api-keys"
 
 const siteAPIKeysPath = "/api/v1/server/site-api-keys"
 
 // AgentSiteAPIs is called only with the kernel peer of the gateway's local
 // discovery socket. No caller-supplied identity can select an iron token.
 func (a *Auth) AgentSiteAPIs(ctx context.Context, uid uint32) ([]ironproxy.SiteAPIForAgent, int) {
+	if uid != 0 && !a.experiments().Allows(siteAPIKeysExperiment) {
+		return []ironproxy.SiteAPIForAgent{}, http.StatusOK
+	}
 	br, ok := a.broker.(BrokerReader)
 	if !ok || uid == 0 {
 		return nil, http.StatusForbidden
@@ -285,6 +291,10 @@ func (a *Auth) siteAPIKeysHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reply(map[string]any{})
+		return
+	}
+	if !a.experiments().Allows(siteAPIKeysExperiment) {
+		safe(w, 409, siterules.CapabilityOff)
 		return
 	}
 	var body struct {

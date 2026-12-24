@@ -181,3 +181,24 @@ func TestRenderAsksTheDecisionServiceOnlyForSiteAPIHosts(t *testing.T) {
 		t.Fatalf("decision transform:\n%s", text)
 	}
 }
+
+// A site rule pauses calls with a site key before anything is counted, and
+// leaves calls without one alone.
+func TestDecisionUnderASiteRule(t *testing.T) {
+	s := NewDecider(Dir(t.TempDir()), time.Now)
+	defer s.Close()
+	paused := true
+	s.paused = func() bool { return paused }
+	plain := decisionRequest{}
+	if got := s.decide(plain); got.status != 0 {
+		t.Fatalf("a call without a site key: %+v", got)
+	}
+	keyed := decisionRequest{headers: []decisionHeader{{"X-Api-Key", []string{siteAPIPlaceholder("token", "service")}}}}
+	if got := s.decide(keyed); got.status != 403 || !strings.Contains(got.body, refusalPaused) {
+		t.Fatalf("under the rule: %+v", got)
+	}
+	paused = false
+	if got := s.decide(keyed); strings.Contains(got.body, refusalPaused) {
+		t.Fatalf("after the rule: %+v", got)
+	}
+}

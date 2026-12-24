@@ -29,7 +29,7 @@ func secretsCommand(args []string) (any, error) {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	if secrets.Run(ctx, args[2]) != nil {
+	if secrets.Run(ctx, args[2], experimentLeftOut("microsoft-protected")) != nil {
 		return nil, system("companion_unavailable", "secrets companion refused: wrong account, socket, state directory or activation")
 	}
 	return nil, nil

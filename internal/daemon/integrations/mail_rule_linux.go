@@ -59,6 +59,7 @@ func (c *Catalog) watchMailRule(ctx context.Context) {
 			return
 		case <-tick.C:
 			c.followMailRule()
+			c.followPinRule(ctx)
 		}
 	}
 }

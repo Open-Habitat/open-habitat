@@ -43,6 +43,7 @@ const (
 	refusalUnavailable = "site-api-unavailable"
 	refusalRemoved     = "site-api-removed" // the person's limit is 0
 	refusalLimit       = "site-api-daily-limit"
+	refusalPaused      = "site-api-paused" // a site rule leaves site API keys out
 	// Iron could not pass on an answer from this host a moment ago.
 	refusalUnrelayable = "site-api-answer-not-relayed"
 )
@@ -148,6 +149,9 @@ type Decider struct {
 	dir    Dir
 	now    func() time.Time
 	ledger *usageLedger // nil when the counts could not be opened
+	// paused reads the site's rule at each call with a site key; nil where
+	// there is none. Keys, limits and counts stay as they are.
+	paused func() bool
 
 	mu     sync.Mutex
 	stamp  string
@@ -217,6 +221,9 @@ func (s *Decider) decide(q decisionRequest) decisionReply {
 	found := marked(q)
 	if len(found) == 0 {
 		return decisionReply{}
+	}
+	if s.paused != nil && s.paused() {
+		return refusal(403, refusalPaused, "The site administrator has paused site API keys.")
 	}
 	unavailable := refusal(503, refusalUnavailable, "Site API keys cannot be used right now.", retryAfter(30))
 	if s.ledger == nil {

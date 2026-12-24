@@ -23,7 +23,7 @@ import (
 // people's processes only once its listeners are verified to be iron's own. Paths default to what systemd gives the
 // service (STATE_DIRECTORY, RUNTIME_DIRECTORY) and the iron-proxy beside this
 // executable, which the release authenticates with it.
-func Run(stateDir, runDir, iron string) error {
+func Run(stateDir, runDir, iron string, siteAPIsPaused func() bool) error {
 	// Pdeathsig below fires when the thread that started iron exits.
 	runtime.LockOSThread()
 	if os.Geteuid() == 0 {
@@ -60,6 +60,7 @@ func Run(stateDir, runDir, iron string) error {
 	}
 	decider := NewDecider(dir, time.Now)
 	defer decider.Close()
+	decider.paused = siteAPIsPaused
 	if !decider.Counting() {
 		fmt.Fprintln(os.Stderr, "open-habitat iron: site API key counts could not be opened; calls with a site API key are refused")
 	}

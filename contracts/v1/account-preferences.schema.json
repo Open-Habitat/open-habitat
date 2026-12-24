@@ -290,8 +290,16 @@
         "language": {
           "$ref": "#/$defs/language"
         },
+        "experimental_paused": {
+          "description": "The experiments a site rule leaves out, each with what the person had chosen. Such a feature is absent from experimental whatever its value here; the choice applies again when the rule is lifted. Turning one on is refused with 409 capability_off, turning it off is possible. Absent when the rule leaves nothing out.",
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 32,
+          "propertyNames": {"$ref": "#/$defs/feature_id"},
+          "additionalProperties": {"type": "boolean"}
+        },
         "experimental": {
-          "description": "The experimental features the person turned on. A feature that is off is absent.",
+          "description": "The experimental features in effect: the person turned them on and no site rule leaves them out. A feature that is off is absent.",
           "type": "object",
           "maxProperties": 32,
           "propertyNames": {

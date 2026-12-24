@@ -356,7 +356,7 @@ func pinnedPersonUID(person, pin string) (int, error) {
 }
 
 // Run serves the gateway control protocol on the single inherited listener.
-func Run(ctx context.Context, person string) error {
+func Run(ctx context.Context, person string, microsoftPaused func() bool) error {
 	// Native programs write the caches; nothing the companion or they
 	// create is for anyone else, whatever umask the unit gave.
 	unix.Umask(0o077)
@@ -408,6 +408,7 @@ func Run(ctx context.Context, person string) error {
 	if err != nil {
 		return Serve(ctx, ln, c, Handler(c, messaging, nil))
 	}
+	microsoft.paused = microsoftPaused
 	// A stopping companion still stores a rotation Microsoft has answered.
 	defer func() {
 		cancel()

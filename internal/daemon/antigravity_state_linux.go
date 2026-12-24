@@ -110,6 +110,17 @@ func (s *acpSession) idleLocked() {
 	s.idle = timer
 }
 
+// inTurn: the session is doing something its person asked for.
+func (s *acpSession) inTurn() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch s.view.State {
+	case "idle", "closed", "interrupted":
+		return false
+	}
+	return true
+}
+
 func (s *acpSession) finish() {
 	s.mu.Lock()
 	defer s.mu.Unlock()

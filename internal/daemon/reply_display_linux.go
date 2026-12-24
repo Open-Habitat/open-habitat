@@ -40,8 +40,7 @@ func bindReplyDisplay(s *conversation, h *replyDisplayHint) *replyDisplayHint {
 }
 
 func (c *ConversationController) privateReplyDisplay(id string) bool {
-	prefs, err := readPreferences(c.home)
-	if err != nil || !prefs.Experimental["reply-display-hint"] {
+	if !experimentOn(c.home, "reply-display-hint") {
 		return false
 	}
 	c.memberMu.Lock()

@@ -80,6 +80,9 @@ type microsoftUseReply struct {
 	Error       string                     `json:"error,omitempty"`
 }
 
+// errMicrosoftPaused: a site rule, not the person, closed the connections.
+var errMicrosoftPaused = errors.New("paused_by_site_rule")
+
 // microsoftUseStatus is the closed set of refusals this route can give. The
 // words are the errors'; 0 is an error that has none.
 func microsoftUseStatus(err error) int {
@@ -90,6 +93,7 @@ func microsoftUseStatus(err error) int {
 		http.StatusRequestEntityTooLarge: {errMicrosoftTooLarge, errMicrosoftNotAFile},
 		http.StatusBadGateway:            {errMicrosoftOutcome},
 		http.StatusServiceUnavailable:    {errMicrosoftUnavailable},
+		http.StatusLocked:                {errMicrosoftPaused},
 	} {
 		if slices.ContainsFunc(errs, func(e error) bool { return errors.Is(err, e) }) {
 			return status
@@ -118,6 +122,12 @@ func (h *MicrosoftHost) useHandler() http.Handler {
 		d.DisallowUnknownFields()
 		if r.Method != http.MethodPost || r.URL.RawQuery != "" || r.URL.ForceQuery || d.Decode(&req) != nil || d.Decode(new(json.RawMessage)) != io.EOF {
 			http.Error(w, "invalid request", http.StatusBadRequest)
+			return
+		}
+		// A site rule that leaves the experiment out pauses every connection
+		// from the next call on. The connections and the choices are kept.
+		if h.paused != nil && h.paused() {
+			answerMicrosoft(w, microsoftUseReply{}, errMicrosoftPaused)
 			return
 		}
 		if req.Operation == "fetch_file" || req.Operation == "fetch_attachment" {

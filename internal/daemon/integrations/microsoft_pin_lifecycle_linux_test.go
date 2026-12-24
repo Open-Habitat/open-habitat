@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,10 +16,12 @@ import (
 )
 
 func TestMicrosoftPinCatalogRestartAndRemoval(t *testing.T) {
-	for _, name := range []string{"restart", "changed-copy-restart", "remove-account", "stop-keep", "stop-remove", "stop-keep-restart", "stop-remove-restart", "stop-disconnect", "stop-readback", "poll-readback"} {
+	for _, name := range []string{"restart", "changed-copy-restart", "remove-account", "stop-keep", "stop-remove", "stop-keep-restart", "stop-remove-restart", "stop-disconnect", "stop-readback", "poll-readback", "site-rule"} {
 		remove := name == "remove-account"
 		t.Run(name, func(t *testing.T) {
 			env := microsoftEnv(t)
+			var paused atomic.Bool
+			env.PinsPaused = paused.Load
 			const address = "person@example.test"
 			m := syntheticMicrosoft(t, address, "")
 			login := msLogin(t, m, env, "")
@@ -126,6 +129,10 @@ esac
 			c.write.Unlock()
 			if err := c.startMicrosoftPin(t.Context(), q); !errors.Is(err, unix.EWOULDBLOCK) {
 				t.Fatal("a second job obtained the state lease", err)
+			}
+			if name == "site-rule" {
+				microsoftPinUnderRule(t, c, env, key, q, &paused)
+				return
 			}
 			var stateName = microsoftPinConfirmed
 			if remove {

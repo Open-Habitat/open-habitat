@@ -18,6 +18,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
 	"github.com/open-habitat/open-habitat/internal/publication"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
@@ -37,8 +38,25 @@ func ValidViewInternalSharing(value string) bool {
 	return value == "" || value == "off" || value == "named" || value == "server"
 }
 
-func (a *Auth) namedViewSharing() bool {
+func (a *Auth) namedSharingConfigured() bool {
 	return a.cfg.ViewOrigin != "" && (a.cfg.ViewInternalSharing == "named" || a.cfg.ViewInternalSharing == "server")
+}
+
+// namedViewSharing: named shares are read and made now. Off, whether by the
+// operator's setting or by a site rule that leaves the experiment out, every
+// grant stays and can be withdrawn. Public links are another permission.
+func (a *Auth) namedViewSharing() bool {
+	return a.namedSharingConfigured() && a.experiments().Allows(viewShareExperiment)
+}
+
+// experiments is the site's limit on experiments now; each person's own choice
+// is their daemon's to report, already masked by the same rule.
+func (a *Auth) experiments() siterules.Experiments {
+	p, ok := a.broker.(siteRuleSnapshots)
+	if !ok {
+		return siterules.EveryExperiment()
+	}
+	return siterules.ExperimentsAllowed(p.ReadSiteRulesSnapshot())
 }
 
 type viewSharePerson struct {
@@ -83,10 +101,11 @@ func validViewRecipients(v viewAddress) bool {
 // viewRecipientLocked is the authority for a recipient open. Public state
 // and the owner's private session deliberately do not participate. Call under mu.
 func (a *Auth) viewRecipientLocked(v viewAddress, who Identity) (viewRecipient, bool) {
-	if !a.namedViewSharing() || v.InternalFrozen == "" || !a.viewAddressStoreUsable() || a.deniedLocked(v.Owner.Subject) || a.deniedLocked(who.Subject) {
-		return viewRecipient{}, false
+	// The cheap checks first: a list asks this of every address.
+	if p, ok := grantedViewRecipient(v, who); ok && v.InternalFrozen != "" && a.viewAddressStoreUsable() && !a.deniedLocked(v.Owner.Subject) && !a.deniedLocked(who.Subject) && a.namedViewSharing() {
+		return p, true
 	}
-	return grantedViewRecipient(v, who)
+	return viewRecipient{}, false
 }
 
 func grantedViewRecipient(v viewAddress, who Identity) (viewRecipient, bool) {
@@ -609,6 +628,9 @@ func (a *Auth) internalViewServe(w http.ResponseWriter, r *http.Request, s viewS
 var errAccountPreferences = errors.New("account preferences unavailable")
 
 func (a *Auth) accountExperimentEnabled(ctx context.Context, target Identity, experiment string) (bool, error) {
+	if !a.experiments().Allows(experiment) {
+		return false, nil
+	}
 	if a.snapshotDial == nil && udssecure.Mapped(target.Socket, target.UID) != nil {
 		return false, errAccountPreferences
 	}

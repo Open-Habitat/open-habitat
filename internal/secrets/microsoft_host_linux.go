@@ -27,6 +27,8 @@ type MicrosoftHost struct {
 	apps  microsoftApps
 	msal  microsoftMSAL
 	graph microsoftGraph
+	// paused reads the site's rule at each use; nil where there is none.
+	paused func() bool
 
 	// change serializes sign-in installs, policy changes and disconnects.
 	change sync.Mutex

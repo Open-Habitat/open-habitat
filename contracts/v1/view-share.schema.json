@@ -48,7 +48,7 @@
       "description": "A share that follows its output, for its owner. item_id is the version recipients see. versions are the output's known versions, newest first.",
       "type": "object", "additionalProperties": false, "required": ["state", "changed_at", "stepped_back", "versions"],
       "properties": {
-        "state": { "description": "following: later versions go out by themselves. paused: they wait for the owner. delayed: the newest could not be taken yet, and is tried again.", "enum": ["following", "paused", "delayed"] },
+        "state": { "description": "following: later versions go out by themselves. paused: they wait for the owner. delayed: the newest could not be taken yet, and is tried again. rule_paused: a site rule leaves the experiment out; the recipients keep the version they see, and later ones wait for the rule.", "enum": ["following", "paused", "delayed", "rule_paused"] },
         "changed_at": { "$ref": "common.schema.json#/$defs/timestamp" },
         "stepped_back": { "description": "The owner's last choice was an older version.", "type": "boolean" },
         "versions": {

@@ -232,7 +232,7 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		if err := Run(ctx, "alice"); err != nil {
+		if err := Run(ctx, "alice", nil); err != nil {
 			t.Fatal("companion refused", err)
 		}
 		return

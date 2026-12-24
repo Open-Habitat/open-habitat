@@ -448,6 +448,7 @@ esac
 	var pinCatalog *integrations.Catalog
 	for _, m := range identities {
 		home := filepath.Join(tmp, m.Username)
+		daemon.FixtureSetHomeRules(home, readRules)
 		if e := os.MkdirAll(filepath.Join(home, "src"), 0700); e != nil {
 			log.Fatal(e)
 		}
@@ -2322,7 +2323,7 @@ func (b *fixtureBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) {
 	defer b.mu.Unlock()
 	var s siterules.Snapshot
 	for _, row := range b.ruleStateLocked().Rows {
-		if row.ID == siterules.AIProviders || row.ID == siterules.AIOwnKeys || row.ID == siterules.MailAccounts || row.ID == siterules.SharedConversations {
+		if row.ID == siterules.AIProviders || row.ID == siterules.AIOwnKeys || row.ID == siterules.MailAccounts || row.ID == siterules.SharedConversations || row.ID == siterules.ExperimentSet {
 			s.Entries = append(s.Entries, row.Fact)
 		}
 		// A chosen limit on public links is enforced; until then the host's own

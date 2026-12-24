@@ -278,8 +278,7 @@ func subscriptionUsageHandler(cfg transport.Config, trusted func(*http.Request) 
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
-		prefs, err := readPreferences(cfg.Home)
-		if err != nil || !prefs.Experimental[subscriptionUsageFeature] {
+		if !experimentOn(cfg.Home, subscriptionUsageFeature) {
 			snapshotError(w, 404, "not_found")
 			return
 		}

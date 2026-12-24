@@ -357,6 +357,8 @@ func (a *Auth) ownedFollowLocked(v viewAddress) *ownedFollow {
 	newest := f.newest().Item
 	if f.Paused {
 		out.State = "paused"
+	} else if !a.experiments().Allows(viewFollowExperiment) {
+		out.State = "rule_paused"
 	} else if newest != f.Current && a.followRetry[v.ID].item == newest {
 		out.State = "delayed"
 	}
@@ -703,7 +705,7 @@ func (a *Auth) syncSoon(id string) {
 }
 
 func (a *Auth) followLiveLocked(v viewAddress) bool {
-	return v.Follow != nil && v.InternalFrozen != "" && a.namedViewSharing() && !a.deniedLocked(v.Owner.Subject)
+	return v.Follow != nil && v.InternalFrozen != "" && !a.deniedLocked(v.Owner.Subject) && a.namedViewSharing() && a.experiments().Allows(viewFollowExperiment)
 }
 
 // syncFollow brings one following share up to date with the owner's daemon:
@@ -920,7 +922,7 @@ func (a *Auth) kickFollowing() {
 // composition root's read-only maintenance predicate: a daemon being upgraded
 // is left alone.
 func (a *Auth) RunFollowingShares(ctx context.Context, open func() bool) {
-	if !a.namedViewSharing() {
+	if !a.namedSharingConfigured() {
 		return
 	}
 	done := make(chan Identity)

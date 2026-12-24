@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 
 	"github.com/open-habitat/open-habitat/internal/siterules"
 )
@@ -50,6 +51,9 @@ func (s Site) ruleDeclarations() (siterules.Declarations, error) {
 	for _, e := range d.Entries {
 		if e.ID == siterules.PublicLinks && s.Views == nil {
 			return d, siteError("$.rules", "public_links requires configured views")
+		}
+		if id := siterules.UnknownExperiment(e); id != "" {
+			return d, siteError("$.rules", "experiments names "+strconv.Quote(id)+", which this release does not have; remove it from the list")
 		}
 		if e.ID == siterules.SharedConversations && s.Multiplayer == nil {
 			return d, siteError("$.rules", "shared_conversations requires the configured multiplayer key")

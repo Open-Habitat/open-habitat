@@ -30,7 +30,7 @@ func ironCommand(args []string) (any, error) {
 			return nil, usage("expected iron exec [--state-dir DIR] [--run-dir DIR] [--iron PATH]")
 		}
 	}
-	if err := ironproxy.Run(state, run, iron); err != nil {
+	if err := ironproxy.Run(state, run, iron, experimentLeftOut("site-api-keys")); err != nil {
 		return nil, system("iron_unavailable", "iron-proxy did not start: "+err.Error())
 	}
 	return nil, nil

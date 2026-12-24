@@ -63,7 +63,9 @@ means the person's limit for today is used up and renews at the server's
 midnight, as `Retry-After` says. Tell the person so and do not retry before
 then; only the administrator can change the limit. `site-api-credential`
 means the request did not carry the placeholder exactly as described above,
-alone in its header. A service the person may not use is not listed.
+alone in its header. `site-api-paused` means the site administrator has paused
+site API keys for everyone; do not retry, tell the person. A service the person
+may not use is not listed.
 
 ## Workspaces
 

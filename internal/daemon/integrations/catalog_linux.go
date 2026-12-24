@@ -168,6 +168,8 @@ type Env struct {
 	// MailAccounts reads the site's mail_accounts rule at each use; nil is a
 	// site without rules.
 	MailAccounts func() bool
+	// PinsPaused reports a site rule that leaves the folder experiment out.
+	PinsPaused func() bool
 	// FixtureTools admits tools that root does not own. Only same-UID tests
 	// and the synthetic browser host set it; the product never does.
 	FixtureTools bool
@@ -676,6 +678,7 @@ type Catalog struct {
 	pinPolicy     microsoftPinQuotaPolicy
 	pinContext    context.Context
 	pinJobs       map[string]*microsoftPinJob
+	pinsHeld      bool // a site rule paused them
 	pinFetches    map[string]*microsoftFetchJob
 	pinChoices    map[string]*microsoftPinChoices
 	pinNavigation map[string]*microsoftPinNavigation
@@ -838,7 +841,7 @@ func (c *Catalog) Start(ctx context.Context) {
 			c.resumeMicrosoftPins(ctx, serving)
 		}()
 	}
-	if c.env.MailAccounts != nil {
+	if c.env.MailAccounts != nil || c.env.PinsPaused != nil {
 		c.background.Add(1)
 		go func() {
 			defer c.background.Done()

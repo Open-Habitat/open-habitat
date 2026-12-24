@@ -26,8 +26,7 @@ func (c *ConversationController) FixtureSetAGY(path string) {
 }
 
 func (c *ConversationController) acpEnabled() bool {
-	p, err := readPreferences(c.home)
-	return err == nil && p.Experimental[acpFeature]
+	return experimentOn(c.home, acpFeature)
 }
 
 // experimentsChanged applies what the person's experiment switches decide
@@ -44,6 +43,9 @@ func (c *ConversationController) stopACPIfDisabled() {
 		return
 	}
 	c.agyLogin.cancelActive()
+	// Turning the switch off is the person's own stop. A site rule lets a turn
+	// in progress end first (watchExperimentRules looks again).
+	ruled := experimentChosen(c.home, acpFeature)
 	c.mu.Lock()
 	if c.acpRunning == 0 || c.acpEnabled() {
 		c.mu.Unlock()
@@ -55,14 +57,30 @@ func (c *ConversationController) stopACPIfDisabled() {
 	}
 	c.mu.Unlock()
 	for _, s := range children {
+		if ruled && s.inTurn() {
+			continue
+		}
 		s.finish()
 	}
+}
+
+// acpEnding: while a site rule lets a turn in progress end, its own page still
+// follows it, answers its permission requests and stops it.
+func (c *ConversationController) acpEnding(r *http.Request) bool {
+	id, action, ok := strings.Cut(strings.TrimPrefix(r.URL.Path, acpPath+"/"), "/")
+	if !ok || !experimentChosen(c.home, acpFeature) {
+		return false
+	}
+	c.mu.Lock()
+	s := c.acpSessions[id]
+	c.mu.Unlock()
+	return s != nil && (action == "updates" || (action == "permission" || action == "cancel") && s.inTurn())
 }
 
 // There is no agent or guest dispatch for this lane. In particular these IDs
 // never enter the Pi catalog, sharing, sleep/recap, or worker queues.
 func (c *ConversationController) antigravity(w http.ResponseWriter, r *http.Request) {
-	if !c.acpEnabled() {
+	if !c.acpEnabled() && !c.acpEnding(r) {
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
@@ -588,7 +606,7 @@ func (c *ConversationController) acpWaitChange(w http.ResponseWriter, r *http.Re
 		case <-r.Context().Done():
 			return false
 		case <-heartbeat.C:
-			if !c.acpEnabled() {
+			if !experimentChosen(c.home, acpFeature) {
 				return false
 			}
 			_ = ctl.SetWriteDeadline(time.Now().Add(5 * time.Second))
@@ -601,7 +619,7 @@ func (c *ConversationController) acpWaitChange(w http.ResponseWriter, r *http.Re
 			case <-r.Context().Done():
 				return false
 			case <-time.After(150 * time.Millisecond):
-				return c.acpEnabled()
+				return experimentChosen(c.home, acpFeature)
 			}
 		}
 	}

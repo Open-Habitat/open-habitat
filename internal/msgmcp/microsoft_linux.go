@@ -123,19 +123,20 @@ type microsoftRequest struct {
 // the person instead of trying another route. outcome, when there is one, is
 // what the conversation shows the person.
 var microsoftErrors = map[string]struct{ message, outcome string }{
-	"not_allowed":       {"The person has not allowed this for agents. They can change it in Settings, Data for agents. Do not look for another way.", tooloutcome.MicrosoftNotAllowed},
-	"not_granted":       {"The person's organisation has not granted Habitat this permission in Microsoft. Only its administrator can. Do not look for another way.", tooloutcome.MicrosoftNotGranted},
-	"sign_in_required":  {"The person must sign in to Microsoft again in Settings, Data for agents.", tooloutcome.MicrosoftSignInRequired},
-	"outcome_unknown":   {"Microsoft did not confirm the draft. It may have been saved. Look for it with search_mail before trying again.", tooloutcome.MicrosoftWrite},
-	"unknown_reference": {"The connection or reference is not valid any more. Get a new one from the tool that returned it.", ""},
-	"unavailable":       {"Microsoft or the connection is not available now. Try again later.", ""},
-	"no_mailbox":        {"This account has no mailbox in this organisation.", ""},
-	"too_large":         {"It is too large to fetch here. The person can open it in Microsoft.", ""},
-	"not_a_file":        {"That is not a file that can be downloaded.", ""},
-	"changed":           {"The draft has been changed since you saw it. Read it again with read_mail and use the reference that returns.", ""},
-	"not_agents_draft":  {"Only an unsent draft made with create_draft can be changed. Make a new draft instead.", ""},
-	"invalid_arguments": {"Use exactly the arguments the tool lists.", ""},
-	"invalid_save_to":   {"save_to must be the absolute path of a new file in a folder that exists and that you can write to.", ""},
+	"not_allowed":         {"The person has not allowed this for agents. They can change it in Settings, Data for agents. Do not look for another way.", tooloutcome.MicrosoftNotAllowed},
+	"not_granted":         {"The person's organisation has not granted Habitat this permission in Microsoft. Only its administrator can. Do not look for another way.", tooloutcome.MicrosoftNotGranted},
+	"sign_in_required":    {"The person must sign in to Microsoft again in Settings, Data for agents.", tooloutcome.MicrosoftSignInRequired},
+	"outcome_unknown":     {"Microsoft did not confirm the draft. It may have been saved. Look for it with search_mail before trying again.", tooloutcome.MicrosoftWrite},
+	"unknown_reference":   {"The connection or reference is not valid any more. Get a new one from the tool that returned it.", ""},
+	"paused_by_site_rule": {"The server's administrator has paused protected Microsoft connections. Tell the person; only the administrator can allow them again. Do not look for another way.", ""},
+	"unavailable":         {"Microsoft or the connection is not available now. Try again later.", ""},
+	"no_mailbox":          {"This account has no mailbox in this organisation.", ""},
+	"too_large":           {"It is too large to fetch here. The person can open it in Microsoft.", ""},
+	"not_a_file":          {"That is not a file that can be downloaded.", ""},
+	"changed":             {"The draft has been changed since you saw it. Read it again with read_mail and use the reference that returns.", ""},
+	"not_agents_draft":    {"Only an unsent draft made with create_draft can be changed. Make a new draft instead.", ""},
+	"invalid_arguments":   {"Use exactly the arguments the tool lists.", ""},
+	"invalid_save_to":     {"save_to must be the absolute path of a new file in a folder that exists and that you can write to.", ""},
 }
 
 func microsoftFailure(code string) map[string]any {

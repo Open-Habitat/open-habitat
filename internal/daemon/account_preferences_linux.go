@@ -799,6 +799,9 @@ func accountPreferencesHandler(cfg transport.Config, trusted func(*http.Request)
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
+			if refuseExperiment(w, cfg.Home, change.Experimental) {
+				return
+			}
 			value, err = applyPreferences(cfg.Home, change)
 		} else {
 			value, err = readPreferences(cfg.Home)
@@ -822,7 +825,11 @@ func accountPreferencesHandler(cfg transport.Config, trusted func(*http.Request)
 		if value.QuietWorkspace != "" {
 			workspace = value.QuietWorkspace
 		}
-		reply := map[string]any{"schema_version": 1, "web_identity_id": opaque("wid_", cfg.QualifiedSubject()), "engine": value.Engine, "language": language, "quiet_sort": sort, "quiet_workspace": workspace, "github_workflow": value.GitHubWorkflow, "experimental": value.Experimental}
+		experiments, paused := maskExperiments(value.Experimental, homeRules(cfg.Home).experiments())
+		reply := map[string]any{"schema_version": 1, "web_identity_id": opaque("wid_", cfg.QualifiedSubject()), "engine": value.Engine, "language": language, "quiet_sort": sort, "quiet_workspace": workspace, "github_workflow": value.GitHubWorkflow, "experimental": experiments}
+		if len(paused) > 0 {
+			reply["experimental_paused"] = paused
+		}
 		for _, key := range sectionWorkspaceKeys {
 			reply[key] = nil
 			if id := *value.sectionWorkspace(key); id != "" {

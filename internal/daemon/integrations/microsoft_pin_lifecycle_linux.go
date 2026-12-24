@@ -146,6 +146,7 @@ type microsoftPinJob struct {
 	health   atomic.Pointer[microsoftPinHealth]
 	progress atomic.Pointer[microsoftPinCopyProgress]
 	checking atomic.Bool
+	paused   func() bool // the site's rule, before each pass
 	busy     atomic.Bool // a pass and an explicit check cannot both claim the next turn
 }
 
@@ -173,6 +174,9 @@ func (job *microsoftPinJob) waitPoll(ctx context.Context, delay time.Duration) e
 	case <-timer.C:
 		if !job.busy.CompareAndSwap(false, true) {
 			return context.Canceled // a check is taking over the lease
+		}
+		if ctx.Err() == nil && job.paused != nil && job.paused() {
+			return errMicrosoftPinPaused
 		}
 		return ctx.Err()
 	}
@@ -213,6 +217,9 @@ func (c *Catalog) startMicrosoftPinLocked(ctx context.Context, q microsoftPinQuo
 	m, ok := c.entry(Microsoft).(*microsoft)
 	if !ok || c.stopping || c.pinContext == nil || c.pinContext.Err() != nil || !validMicrosoftName(q.key) || !c.pinPolicy.configured() {
 		return errMicrosoftPinBinding
+	}
+	if c.env.pinsPaused() {
+		return errMicrosoftPinPaused
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -319,7 +326,7 @@ func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed mic
 
 func (c *Catalog) launchMicrosoftPinJob(m *microsoft, account string, confirmed microsoftPinConfirmation, home, state int, readBack bool) {
 	ctx, cancel := context.WithCancel(c.pinContext)
-	job := &microsoftPinJob{cancel: cancel, done: make(chan struct{}), copied: make(chan struct{})}
+	job := &microsoftPinJob{cancel: cancel, done: make(chan struct{}), copied: make(chan struct{}), paused: c.env.pinsPaused}
 	if c.pinJobs == nil {
 		c.pinJobs = make(map[string]*microsoftPinJob)
 	}
@@ -406,8 +413,16 @@ func (c *Catalog) resumeMicrosoftPins(ctx context.Context, serving <-chan struct
 	}
 	c.write.Lock()
 	defer c.write.Unlock()
+	c.resumeMicrosoftPinsLocked(ctx)
+}
+
+func (c *Catalog) resumeMicrosoftPinsLocked(ctx context.Context) {
 	m, ok := c.entry(Microsoft).(*microsoft)
 	if !ok || ctx.Err() != nil || c.stopping {
+		return
+	}
+	if c.env.pinsPaused() {
+		c.pinsHeld = true
 		return
 	}
 	accounts, err := m.Accounts(c.env)
@@ -422,6 +437,10 @@ func (c *Catalog) resumeMicrosoftPins(ctx context.Context, serving <-chan struct
 // Caller holds c.write. Take the same lease used by start so a previous
 // daemon's interrupted job, or a concurrent credential change, wins safely.
 func (c *Catalog) resumeMicrosoftPin(m *microsoft, account string) {
+	if c.env.pinsPaused() {
+		c.pinsHeld = true
+		return
+	}
 	if !c.pinPolicy.configured() || !validMicrosoftName(account) || c.stopping || c.pinContext == nil || c.pinContext.Err() != nil || c.pinJobs[account] != nil {
 		return
 	}

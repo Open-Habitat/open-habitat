@@ -44,6 +44,7 @@ const (
 	AIProviders         ID = "ai.providers"
 	AIOwnKeys           ID = "ai.own_keys"
 	MailAccounts        ID = "mail_accounts"
+	ExperimentSet       ID = "experiments"
 	SharedConversations ID = "shared_conversations"
 )
 
@@ -72,12 +73,13 @@ var fileOfferChoices = []int64{DefaultFileOfferBytes, 1 << 30, 2 << 30, MaxFileO
 // A release that adds rules raises generation, and every rule keeps the
 // generation it arrived in: a snapshot published by an earlier release lists
 // exactly the rules up to its own generation (parseSnapshot).
-const generation = 5
+const generation = 6
 
 var catalog = []spec{
 	{AIOwnKeys, 3, `true`, parseValue(func(bool) bool { return true })},
 	{AIProviders, 3, `"all"`, parseAIProviders},
 	{EditorExtensions, 1, `"gallery"`, parseValue(func(v ExtensionMode) bool { return v == Gallery || v == Builtin })},
+	{ExperimentSet, 6, `"all"`, parseExperiments},
 	{FileOfferMaxBytes, 2, fmt.Sprint(DefaultFileOfferBytes), parseValue(func(v int64) bool {
 		return slices.Contains(fileOfferChoices, v)
 	})},

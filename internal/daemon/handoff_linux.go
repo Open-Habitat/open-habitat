@@ -134,6 +134,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	go controller.syncTools()
 	go controller.watchScheduledWakes(ctx)
 	go controller.watchWorktreeRule(ctx, cfg)
+	go controller.watchExperimentRules(ctx)
 	signedIn = func() {
 		controller.ClearPiAuthFailures()
 		journal.appendInvalidation("")
@@ -312,7 +313,7 @@ func newIntegrationEnv(cfg transport.Config) integrations.Env {
 	if executable, err := os.Executable(); err == nil {
 		relay = launchedExecutable(executable, os.Args[0])
 	}
-	return integrations.Env{Home: cfg.Home, LoadConfig: load, Relay: relay, MailAccounts: siteRulesReader(nil).mailAccounts}
+	return integrations.Env{Home: cfg.Home, LoadConfig: load, Relay: relay, MailAccounts: siteRulesReader(nil).mailAccounts, PinsPaused: func() bool { return !experimentAllowed(cfg.Home, microsoftPinFeature) }}
 }
 
 // newGitea is the one Gitea adapter the integrations routes and the clone

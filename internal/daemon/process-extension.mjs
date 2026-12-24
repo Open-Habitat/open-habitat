@@ -1203,8 +1203,10 @@ export function siteAllowsFullRights(dir = '/opt/open-habitat', read = p => read
   try {
     const entries = JSON.parse(raw).entries;
     if (!Array.isArray(entries)) return false;
-    const rule = entries.find(e => e?.id === 'shared_conversations');
-    return !rule || rule.value === 'full';
+    const value = id => entries.find(e => e?.id === id)?.value;
+    const experiments = value('experiments') ?? 'all';
+    return (value('shared_conversations') ?? 'full') === 'full' &&
+      (experiments === 'all' || Array.isArray(experiments) && experiments.includes('multiplayer'));
   } catch { return false; }
 }
 // The approval question: the call's ID, tool and complete arguments, which

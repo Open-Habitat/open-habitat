@@ -35,7 +35,7 @@ import (
 // real thing replaces its process with iron-proxy, so it needs its own.
 func TestMain(m *testing.M) {
 	if os.Getenv("OH_IRON_HELPER") == "1" {
-		if err := Run(os.Getenv("OH_IRON_STATE"), os.Getenv("OH_IRON_RUN"), os.Getenv("OH_IRON_BINARY")); err != nil {
+		if err := Run(os.Getenv("OH_IRON_STATE"), os.Getenv("OH_IRON_RUN"), os.Getenv("OH_IRON_BINARY"), nil); err != nil {
 			os.Stderr.WriteString(err.Error() + "\n")
 		}
 		os.Exit(3)

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 const MicrosoftPinPath = "/api/v1/integrations/microsoft-pin"
@@ -19,13 +21,15 @@ type microsoftPinRequest struct {
 }
 
 // MicrosoftPinHandler belongs only on the browser's own daemon transport.
-// The experiment gates the controls, not jobs the person already confirmed.
+// The experiment gates the controls, not jobs the person already confirmed. While
+// a site rule pauses those, only their status is read.
 func (c *Catalog) MicrosoftPinHandler(authorized func(*http.Request) bool, enabled func() bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !authorized(r) {
 			fail(w, http.StatusForbidden, "cross_user_denied")
 			return
 		}
+		paused := c.env.pinsPaused()
 		if !enabled() {
 			fail(w, http.StatusNotFound, "not_found")
 			return
@@ -46,6 +50,12 @@ func (c *Catalog) MicrosoftPinHandler(authorized func(*http.Request) bool, enabl
 		case http.MethodPost:
 			if r.RequestURI != MicrosoftPinPath || !in.read(r) || !in.validAction() {
 				fail(w, http.StatusBadRequest, "invalid_request")
+				return
+			}
+			if paused {
+				// A stop uploads what is not in the cloud yet. Removing the
+				// account ends the sync without that and keeps the copy.
+				fail(w, http.StatusConflict, siterules.CapabilityOff)
 				return
 			}
 		default:

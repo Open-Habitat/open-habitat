@@ -1,0 +1,91 @@
+package siterules
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/open-habitat/open-habitat/internal/experimental"
+)
+
+func TestExperimentRuleValues(t *testing.T) {
+	key := Key{Everyone, ExperimentSet}
+	for in, want := range map[string]string{
+		`"all"`: `"all"`, `[]`: `[]`, `["site-text","multiplayer"]`: `["multiplayer","site-text"]`,
+		`["never-shipped"]`: "", `["multiplayer","never-shipped"]`: "", `["multiplayer","multiplayer"]`: "", `"multiplayer"`: "", `[null]`: "", `null`: "", `true`: "",
+	} {
+		got, err := Edit{Revision: 1, Key: key, Value: json.RawMessage(in)}.EffectiveValue()
+		if string(got) != want || (err != nil) != (want == "") {
+			t.Errorf("%s: %s %v", in, got, err)
+		}
+	}
+	every, _ := json.Marshal(Allowed(ExperimentSet).Members)
+	if got, err := (Edit{Revision: 1, Key: key, Value: every}).EffectiveValue(); err != nil || string(got) != string(every) || len(every) > 1000 {
+		t.Errorf("the whole set as one choice: %s %v", got, err)
+	}
+}
+
+// Experiments end. A rule stored when one existed keeps the rest readable.
+func TestExperimentRuleOutlivesAnExperiment(t *testing.T) {
+	d := EmptyDeclarations()
+	d.Entries = append(d.Entries, Entry{Key{Everyone, ExperimentSet}, json.RawMessage(`["ended-experiment","multiplayer"]`)})
+	facts, err := Resolve(d, EmptyBrowser())
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(Snapshot{Version: Version, Revision: 3, Entries: facts})
+	s, err := ParseSnapshot(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits := ExperimentsAllowed(s, nil)
+	if !limits.Allows("multiplayer") || limits.Allows("site-text") || limits.Allows("ended-experiment") {
+		t.Fatalf("%+v", limits)
+	}
+	if UnknownExperiment(d.Entries[0]) != "ended-experiment" {
+		t.Fatal("a new declaration of an ended experiment is not named")
+	}
+}
+
+func TestExperimentsAllowed(t *testing.T) {
+	unread := ExperimentsAllowed(Snapshot{}, ErrUnavailable)
+	earlier := ExperimentsAllowed(Snapshot{Revision: 1}, nil)
+	for _, f := range experimental.List() {
+		if !earlier.Allows(f.ID) {
+			t.Errorf("%s limited by a snapshot from before the rule", f.ID)
+		}
+		if unread.Allows(f.ID) != (f.ID == RulesPageExperiment || f.ID == standardExperiment) {
+			t.Errorf("%s under unreadable rules", f.ID)
+		}
+	}
+	for _, tc := range []struct {
+		before, after string
+		narrower      bool
+	}{{`"all"`, `["multiplayer"]`, true}, {`["multiplayer"]`, `"all"`, false}, {`["multiplayer"]`, `["multiplayer","site-text"]`, false}, {`["multiplayer"]`, `["site-text"]`, true}} {
+		if narrowerExperiments(json.RawMessage(tc.before), json.RawMessage(tc.after)) != tc.narrower {
+			t.Errorf("%+v", tc)
+		}
+	}
+}
+
+func TestSharedConversationsMode(t *testing.T) {
+	at := func(value string) Snapshot {
+		return Snapshot{Revision: 1, Entries: []Fact{{Entry: Entry{Key{Everyone, SharedConversations}, json.RawMessage(value)}}}}
+	}
+	for _, tc := range []struct {
+		s    Snapshot
+		err  error
+		want SharedMode
+	}{{at(`"full"`), nil, SharedFull}, {at(`"talk"`), nil, SharedTalk}, {at(`"off"`), nil, SharedOff}, {at(`"other"`), nil, SharedOff}, {Snapshot{}, nil, SharedFull}, {Snapshot{}, ErrUnavailable, SharedOff}} {
+		if got := SharedConversationsMode(tc.s, tc.err); got != tc.want {
+			t.Errorf("%+v: %s", tc, got)
+		}
+	}
+	for _, tc := range []struct {
+		before, after string
+		narrower      bool
+	}{{`"full"`, `"talk"`, true}, {`"talk"`, `"off"`, true}, {`"off"`, `"full"`, false}, {`"talk"`, `"full"`, false}} {
+		if narrowerShared(json.RawMessage(tc.before), json.RawMessage(tc.after)) != tc.narrower {
+			t.Errorf("%+v", tc)
+		}
+	}
+}

@@ -44,8 +44,7 @@ func (c *ConversationController) taskfleetOwnerRequest(w http.ResponseWriter, r 
 		if ctx.Err() != nil {
 			return false
 		}
-		prefs, err := readPreferences(c.home)
-		return err == nil && prefs.Experimental[taskfleetOwnerExperiment]
+		return experimentOn(c.home, taskfleetOwnerExperiment)
 	}, policy: policy}
 	selected := false
 	var p taskfleetOwnerPolicy

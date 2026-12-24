@@ -60,10 +60,8 @@ func launchContext(home, launchWorkspace string) string {
 		return hostContext
 	}
 	text := hostContext + helpersContext + agentTitleContext
-	if p, err := readPreferences(home); err == nil {
-		if p.Experimental[MultiplayerFeature] {
-			text += multiplayerContext
-		}
+	if experimentOn(home, MultiplayerFeature) {
+		text += multiplayerContext
 	}
 	return text
 }

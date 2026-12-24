@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/experimental-features.schema.json",
   "title": "The release's experimental features and the person's saved switches",
-  "$comment": "GET /agent/v1/experimental lists the Settings catalog in card order, ignoring stale saved ids. PUT changes exactly one known id through the same preference writer as the browser and returns the catalog with saved switches. Unknown ids are refused with unknown_experimental_feature (400); malformed input with invalid_arguments (400); unreadable or unwritable preferences with preferences_unavailable (503). No input selects an identity.",
+  "$comment": "GET /agent/v1/experimental lists the Settings catalog in card order, ignoring stale saved ids. PUT changes exactly one known id through the same preference writer as the browser and returns the catalog with saved switches. Unknown ids are refused with unknown_experimental_feature (400); malformed input with invalid_arguments (400); unreadable or unwritable preferences with preferences_unavailable (503). Turning on an experiment that a site rule leaves out is refused with capability_off (409). No input selects an identity.",
   "oneOf": [
     { "$ref": "#/$defs/result" },
     { "$ref": "#/$defs/update" }
@@ -32,7 +32,8 @@
               "title": { "$ref": "#/$defs/text" },
               "description": { "$ref": "#/$defs/text" },
               "landed": { "type": "boolean" },
-              "enabled": { "type": "boolean" }
+              "enabled": { "description": "In effect: the person turned it on and no site rule leaves it out.", "type": "boolean" },
+              "paused_by_site_rule": { "const": true }
             }
           }
         }

@@ -70,6 +70,8 @@ type Bounds struct {
 	Choices []json.RawMessage `json:"choices,omitempty"`
 	// Routes are the members a set may name; "all" is the unlimited value.
 	Routes []RouteChoice `json:"routes,omitempty"`
+	// Members is the same for a set of plain IDs.
+	Members []string `json:"members,omitempty"`
 }
 
 const MaxScheduleLimit = 100
@@ -87,6 +89,8 @@ func Allowed(id ID) Bounds {
 		return Bounds{Routes: aiRouteChoices()}
 	case AIOwnKeys, MailAccounts:
 		return Bounds{Choices: []json.RawMessage{json.RawMessage(`true`), json.RawMessage(`false`)}}
+	case ExperimentSet:
+		return Bounds{Members: experimentIDs()}
 	case SharedConversations:
 		return Bounds{Choices: []json.RawMessage{json.RawMessage(`"full"`), json.RawMessage(`"talk"`), json.RawMessage(`"off"`)}}
 	case EditorExtensions:
@@ -121,6 +125,9 @@ func (e Edit) EffectiveValue() (json.RawMessage, error) {
 		if e.Value == nil {
 			return json.RawMessage(s.value), nil
 		}
+		if UnknownExperiment(Entry{e.Key, e.Value}) != "" {
+			return nil, ErrInvalid
+		}
 		return s.parse(e.Value)
 	}
 	return nil, ErrUnsupported
@@ -147,6 +154,8 @@ func (s AdminState) Preview(e Edit) (json.RawMessage, bool, error) {
 		return v, narrowerAIProviders(f.Value, v), nil
 	case AIOwnKeys, MailAccounts:
 		return v, string(f.Value) == "true" && string(v) == "false", nil
+	case ExperimentSet:
+		return v, narrowerExperiments(f.Value, v), nil
 	case SharedConversations:
 		return v, narrowerShared(f.Value, v), nil
 	case EditorExtensions:
