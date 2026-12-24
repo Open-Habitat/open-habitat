@@ -244,7 +244,7 @@ for (const width of [1440, 390]) {
     await expect(questionPage).toBeVisible();
     await page.getByTestId("explain-stop").click();
     const [fileTab] = await Promise.all([
-      page.waitForEvent("popup"),
+      page.context().waitForEvent("page"),
       questionPage.getByTestId("open-question-offer-tab").last().click(),
     ]);
     await expect(fileTab).toHaveURL(new RegExp(`/offer\\?id=${file}`));
