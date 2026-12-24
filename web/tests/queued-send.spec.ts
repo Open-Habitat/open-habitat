@@ -479,14 +479,69 @@ test("@queued-send Luo työtila gives the new workspace one conversation with fo
   expect(sessions.filter((s) => s.workspace_id === wsId)).toHaveLength(1);
 });
 
+/** A waiting message the daemon keeps apart from the next one, as it does
+ * with one behind a participant's message. This tab alone sees it: the stub
+ * holds it and gives it back; everything else reaches the real daemon. The
+ * daemon's own half is TestHeldStopEndsBothPartsOfASplitBatch. */
+async function keepApart(
+  page: Page,
+  id: string,
+  text: string,
+  untilCancel: Promise<void> = Promise.resolve(),
+) {
+  const path = `**/api/v1/conversations/${id.slice(3)}`;
+  let command = "";
+  let state = "held";
+  await page.route(`${path}/send`, async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.message !== text) return route.fallback();
+    command = body.command_id;
+    return route.fulfill({
+      json: { schema_version: 1, command_id: command, state: "held" },
+    });
+  });
+  await page.route(`${path}/receipt*`, (route) =>
+    command && route.request().url().includes(command)
+      ? route.fulfill({
+          json: { schema_version: 1, command_id: command, state },
+        })
+      : route.fallback(),
+  );
+  await page.route(`${path}/status*`, async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const json = await response.json();
+    if (command && state === "held")
+      json.held = [...(json.held ?? []), { command_id: command, text }];
+    return route.fulfill({ response, json });
+  });
+  await page.route(`${path}/cancel_held`, async (route) => {
+    await untilCancel;
+    state = "cancelled";
+    return route.fulfill({
+      json: {
+        schema_version: 1,
+        command_id: route.request().postDataJSON().command_id,
+        state: "accepted",
+        returned: [{ command_id: command, text }],
+      },
+    });
+  });
+}
+
 /** Press Stop while the status invalidated by the send is still in flight. */
 async function stopWhileReading(
   page: Page,
   text: string,
   {
     pressTwice = false,
-    firstReply,
-  }: { pressTwice?: boolean; firstReply?: string } = {},
+    apart,
+    untilCancel,
+  }: {
+    pressTwice?: boolean;
+    apart?: string;
+    untilCancel?: Promise<void>;
+  } = {},
 ) {
   const id = await answeredConversation(page, "ennen pysäytystä");
   expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
@@ -502,34 +557,13 @@ async function stopWhileReading(
     return response.ok() && (await response.json()).state === "starting";
   });
   // Wake Pi by typing, then hold the status read invalidated by the send.
-  await editor(page).fill(text);
+  if (apart) await keepApart(page, id, apart, untilCancel);
+  await editor(page).fill(apart ?? text);
   await starting;
-  if (firstReply) {
-    // A reply stands on its own instead of being joined with the next text.
-    const history = await (
-      await page.request.get(`/api/v1/agents/${id}/history?limit=100&after=`)
-    ).json();
-    const entry = history.entries.find(
-      (row: { kind: string }) => row.kind === "assistant",
-    );
-    const auth = await (await page.request.get("/auth/session")).json();
-    const reply = await page.request.post(
-      `/api/v1/conversations/${id.slice(3)}/send`,
-      {
-        headers: {
-          Origin: new URL(page.url()).origin,
-          "X-Agent-Host-CSRF": auth.csrf,
-        },
-        data: {
-          command_id: crypto.randomUUID(),
-          message: firstReply,
-          reply_to: { entry_key: entry.entry_key },
-        },
-      },
-    );
-    expect(reply.ok()).toBe(true);
-    expect((await reply.json()).state).toBe("held");
+  if (apart) {
+    await send(page).click();
     await expect(waiting(page)).toHaveCount(1);
+    await editor(page).fill(text);
   }
   let releaseStatus!: () => void;
   const reading = new Promise<void>((resolve) => {
@@ -537,11 +571,11 @@ async function stopWhileReading(
   });
   await page.route(statusPath, async (route) => {
     await reading;
-    await route.continue();
+    await route.fallback();
   });
   try {
     await send(page).click();
-    await expect(waiting(page)).toHaveCount(firstReply ? 2 : 1);
+    await expect(waiting(page)).toHaveCount(apart ? 2 : 1);
     await expect(page.getByTestId("conversation-stale")).toBeVisible();
     const stop = page
       .getByTestId("composer-stop")
@@ -669,21 +703,18 @@ test("@queued-send a deferred Stop takes back the remaining message and interrup
       .match(/\/(cancel_held|clear_queue|abort)$/)?.[1];
     if (request.method() === "POST" && action) writes.push(action);
   });
-  const { id, releaseStatus } = await stopWhileReading(page, second, {
-    firstReply: "hidas vastaus edelliseen",
-  });
+  const { id, releaseStatus } = await stopWhileReading(
+    page,
+    "hidas valmistelu",
+    { apart: second },
+  );
   try {
     await expect
-      .poll(
-        async () => {
-          const current = await status(page, id);
-          return (
-            current.state === "accepted" && current.held?.[0]?.text === second
-          );
-        },
-        { timeout: 15000, intervals: [50, 100, 200] },
-      )
-      .toBe(true);
+      .poll(async () => (await status(page, id)).state, {
+        timeout: 15000,
+        intervals: [50, 100, 200],
+      })
+      .toBe("accepted");
   } finally {
     releaseStatus();
   }
@@ -692,7 +723,92 @@ test("@queued-send a deferred Stop takes back the remaining message and interrup
     .poll(() => writes)
     .toEqual(["cancel_held", "clear_queue", "abort"]);
   await expect.poll(async () => (await status(page, id)).state).toBe("idle");
-  expect(await nativeUserTexts(page, id)).not.toContain(second);
+});
+
+/** Release the status while Pi still starts, but let the cancellation it
+ * sends reach the daemon only after Pi has taken the message. */
+async function stopOvertakenByPi(page: Page, apart?: string) {
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    const action = request
+      .url()
+      .match(/\/(cancel_held|clear_queue|abort)$/)?.[1];
+    if (request.method() === "POST" && action) writes.push(action);
+  });
+  let releaseCancel!: () => void;
+  const taken = new Promise<void>((resolve) => {
+    releaseCancel = resolve;
+  });
+  await page.route("**/cancel_held", async (route) => {
+    await taken;
+    await route.continue();
+  });
+  const { id, releaseStatus } = await stopWhileReading(
+    page,
+    "hidas valmistelu",
+    { apart, untilCancel: taken },
+  );
+  releaseStatus();
+  try {
+    await expect.poll(() => writes).toEqual(["cancel_held"]);
+    await expect
+      .poll(async () => (await status(page, id)).state, {
+        timeout: 15000,
+        intervals: [50, 100, 200],
+      })
+      .toBe("accepted");
+  } catch (error) {
+    releaseCancel();
+    throw error;
+  }
+  return { id, writes, releaseCancel };
+}
+
+test("@queued-send Stop interrupts the turn if Pi took the message before the cancellation arrived", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const { id, writes, releaseCancel } = await stopOvertakenByPi(page);
+  releaseCancel();
+  await expect
+    .poll(() => writes)
+    .toEqual(["cancel_held", "clear_queue", "abort"]);
+  await expect.poll(async () => (await status(page, id)).state).toBe("idle");
+  await expect(page.getByTestId("held-message-notice")).toHaveCount(0);
+});
+
+test("@queued-send Stop finishes both parts if Pi took one of them before the cancellation arrived", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const second = "toinen odottava viesti";
+  const { id, writes, releaseCancel } = await stopOvertakenByPi(page, second);
+  releaseCancel();
+  await expect(editor(page)).toHaveValue(second);
+  await expect
+    .poll(() => writes)
+    .toEqual(["cancel_held", "clear_queue", "abort"]);
+  await expect.poll(async () => (await status(page, id)).state).toBe("idle");
+});
+
+test("@queued-send leaving while half of a Stop is under way says that the rest was not sent", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const { writes, releaseCancel } = await stopOvertakenByPi(
+    page,
+    "toinen odottava viesti",
+  );
+  await page
+    .getByTestId("workspace-navigation")
+    .getByTestId("workspace-without-metadata")
+    .click();
+  await expect(editor(page)).toHaveCount(0);
+  releaseCancel();
+  await expect(page.getByTestId("toast")).toHaveText(
+    "Pysäytyspyyntö ei lähtenyt ennen kuin poistuit keskustelusta.",
+  );
+  expect(writes).toEqual(["cancel_held"]);
 });
 
 type HandoverSample = { waiting: number; native: boolean; processes: boolean };

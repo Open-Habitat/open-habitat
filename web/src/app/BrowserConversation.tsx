@@ -2283,9 +2283,16 @@ function BrowserConversationContent({
   );
   // This intent belongs to the mounted conversation, not to the send outbox.
   // Its IDs fence both the held batch and, if already handed over, its turn.
+  // rest: the held part has been dealt with; only the turn is left to stop.
   const deferredStop = useRef<
-    { id: string; target: HeldStopTarget } | undefined
+    | {
+        id: string;
+        target: HeldStopTarget;
+        rest?: { returned: boolean };
+      }
+    | undefined
   >(undefined);
+  const [, resumeStop] = useState(0);
   useEffect(
     () => () => {
       if (!deferredStop.current) return;
@@ -2331,25 +2338,38 @@ function BrowserConversationContent({
     }
     if (statusStale || busy || held.busy || current?.state === "pending")
       return;
+    const running = current?.run_active ?? current?.state === "accepted";
+    // Pi has the message but its run has not been seen to start: that run,
+    // or the end of the turn, comes next and decides.
+    if (current?.state === "accepted" && !running) return;
     const selected = (m: { command_id: string }) =>
       wanted.target.messages.includes(m.command_id);
-    const running = current?.run_active ?? current?.state === "accepted";
-    if (
+    if (wanted.rest) {
+      deferredStop.current = undefined;
+      if (running) {
+        if (!stopAttemptHere) stopNow(wanted.target);
+      } else if (!wanted.rest.returned) notDone();
+    } else if (
       !hasQueuedClarification &&
       (current?.held?.some(selected) ||
         (current?.state === "starting" && held.waiting.some(selected)))
     ) {
       deferredStop.current = undefined;
-      // Held replies can be separate prompts. If part of the batch reached
-      // Pi, take the rest back first, then let the turn fence decide whether
-      // the running prompt is also ours to interrupt.
-      const partlyDelivered =
-        running &&
-        wanted.target.messages.some(
-          (command) => !current?.held?.some((m) => m.command_id === command),
-        );
-      void held.cancel(wanted.target).then(() => {
-        if (partlyDelivered && alive.current) stopNow(wanted.target);
+      // Pi can take the messages, or the first of several separate prompts,
+      // at any moment before the cancel arrives. Its answer says what came
+      // back; the turn fence decides whether the rest is ours to interrupt.
+      void held.cancel(wanted.target).then((back) => {
+        if (!back || wanted.target.messages.every((m) => back.includes(m)))
+          return;
+        if (!alive.current) {
+          onDeferredStopAbandoned?.(identity);
+          return;
+        }
+        deferredStop.current = {
+          ...wanted,
+          rest: { returned: back.length > 0 },
+        };
+        resumeStop((n) => n + 1);
       });
     } else if (running) {
       deferredStop.current = undefined;

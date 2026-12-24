@@ -449,13 +449,17 @@ export function useHeldMessages({
     );
     return () => window.clearTimeout(timer);
   }, [local, entries, key, update]);
-  /** Stop before Pi runs: the daemon gives back exactly what it held. */
+  /** Stop before Pi runs: the daemon gives back exactly what it held. With a
+   * target, resolves once a status read after the cancel has come, to the
+   * command IDs given back; none means what is held is no longer the target.
+   * Resolves to undefined when the outcome has already been told. */
   const cancel = useCallback(
-    async (target?: HeldStopTarget) => {
+    async (target?: HeldStopTarget): Promise<string[] | undefined> => {
       if (!id || !csrf || busy || cancelling.current) return;
       cancelling.current = true;
       setBusy(true);
       const forKey = key;
+      let back: string[] | undefined;
       try {
         // A message still being posted must reach the daemon before the cancel,
         // or it would be held after the cancel and start Pi.
@@ -467,6 +471,7 @@ export function useHeldMessages({
           target,
         );
         const ids = new Set(returned.map((r) => r.command_id));
+        back = [...ids];
         for (const command of ids) {
           ownSends.current.get(command)?.("failed");
           ownSends.current.delete(command);
@@ -484,14 +489,17 @@ export function useHeldMessages({
         }
       } catch (error) {
         if ((error as Error).message === "identity_lost") onLogin();
-        else if (target && error instanceof NotAdmitted)
-          setNotice(txt.stopNotDone, true);
-        else setNotice(txt.stopUncertain);
+        else if (target && error instanceof NotAdmitted) {
+          if (error.code === "stop_target_changed") back = [];
+          else setNotice(txt.stopNotDone, true);
+        } else setNotice(txt.stopUncertain);
       } finally {
         cancelling.current = false;
         setBusy(false);
-        void refresh();
+        const read = refresh();
+        if (target) await read;
       }
+      return back;
     },
     [id, csrf, busy, key, update, giveBack, onLogin, refresh, setNotice],
   );
