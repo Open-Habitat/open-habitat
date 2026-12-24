@@ -39,7 +39,7 @@ export type ViewAddress = {
   /** The address to show and copy: content_url where the operator has a
    * public link host, the entry url otherwise. */
   share_url: string;
-  state: "private" | "public" | "expired" | "paused";
+  state: "private" | "public" | "expired" | "expired_by_rule" | "paused";
   created_at: string;
   public_until?: string;
 };

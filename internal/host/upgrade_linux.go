@@ -55,6 +55,8 @@ type UpgradePlan struct {
 	Work                 []upgradeUser `json:"work"`
 	Actions              []Action      `json:"actions"`
 	binding              string
+
+	PublicLinksPastSiteLimit *int `json:"public_links_past_site_limit,omitempty"`
 }
 type UpgradeResult struct {
 	DryRun       bool        `json:"dry_run"`
@@ -122,7 +124,9 @@ func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error)
 		p.Actions = append(p.Actions, Action{"upgrade.taskfleet_cutover", "planned", reason})
 	}
 	p.Actions = append(p.Actions, serverBrowserAction(), chromeUpdatesAction())
-	if legacyViewLinks(s.Gateway.UID) {
+	pastLimit, legacy := publicLinkImpact(s.Gateway.UID, upgradePublicLinkDays(s))
+	p.PublicLinksPastSiteLimit = pastLimit
+	if legacy {
 		p.Actions = append(p.Actions, Action{"upgrade.view_addresses", "planned", "old_share_links_stop_working"})
 	}
 	inspection, e := Inspect(ctx, sitePath)

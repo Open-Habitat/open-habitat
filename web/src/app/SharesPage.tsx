@@ -502,15 +502,17 @@ function ShareState({ share }: { share: Share }) {
         ? l.checking
         : !share.item
           ? t.gone
-          : category === "public"
-            ? (paused ? l.paused : l.publicUntil)(
-                formatExpiry(share.address?.public_until ?? ""),
-              )
-            : category === "past"
-              ? t.ended(formatExpiry(share.address?.public_until ?? ""))
-              : category === "named"
-                ? internal.namedCount(count)
-                : l.isPrivate}
+          : share.address?.state === "expired_by_rule"
+            ? l.expiredByRule
+            : category === "public"
+              ? (paused ? l.paused : l.publicUntil)(
+                  formatExpiry(share.address?.public_until ?? ""),
+                )
+              : category === "past"
+                ? t.ended(formatExpiry(share.address?.public_until ?? ""))
+                : category === "named"
+                  ? internal.namedCount(count)
+                  : l.isPrivate}
     </span>
   );
 }
@@ -607,6 +609,7 @@ function ShareDetail({
                         ? share.address?.public_until
                         : undefined,
                     paused,
+                    expiredByRule: share.address?.state === "expired_by_rule",
                     maxDays,
                     sharing: internal,
                     pending: mark === "busy" || !csrf,

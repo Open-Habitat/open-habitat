@@ -609,6 +609,7 @@ must_reject("view-address.schema.json", {**address_reply, "address": {**address,
 must_reject("view-address.schema.json", {**address_reply, "address": {**address, "content_url": "https://oh-view-a.example.invalid/" + "A" * 43 + "/index.html"}})
 must_reject("view-address.schema.json", {**address_reply, "address": {k: v for k, v in address.items() if k != "public_until"}})
 must_reject("view-address.schema.json", {**address_reply, "address": {**address, "state": "private"}})
+must_accept("view-address.schema.json", {**address_reply, "address": {**address, "state": "expired_by_rule"}})
 must_reject("view-address.schema.json", {**address_reply, "address": {**address, "state": "revoked"}})
 must_reject("view-address.schema.json", {**address_reply, "address": {**address, "offer_id": "fabcdefghijklmnopqrstuvwxyz"}})
 must_reject("view-address.schema.json", {**address_reply, "address": {k: v for k, v in address.items() if k != "view_id"}})

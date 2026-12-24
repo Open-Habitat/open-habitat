@@ -87,7 +87,7 @@ const fi = {
     sharedTalk:
       "Osallistujat voivat lukea ja kirjoittaa, mutta täydet oikeudet menevät tauolle, eikä niitä voi antaa. Osallistujan pyytämä ajo menettää työkalut seuraavasta kutsusta alkaen.",
     links:
-      "Julkinen käyttö voi keskeytyä myös jo jaetuista linkeistä. Raja ei pidennä alkuperäistä voimassaoloaikaa.",
+      "Raja lasketaan julkaisun alusta. Jo jaettu linkki vanhenee heti, jos enimmäisaika on kulunut. Raja ei pidennä alkuperäistä voimassaoloaikaa.",
     files:
       "Raja koskee uusia tiedostotarjouksia. Jo tarjotut tiedostot pysyvät saatavilla.",
   },
@@ -189,7 +189,7 @@ export const siteRulesText = catalog(
       sharedTalk:
         "Participants can read and write, but full rights are paused and can't be given. A run that a participant started loses its tools from the next call on.",
       links:
-        "Links people already shared may pause. The limit never extends a link's original expiration date.",
+        "The limit counts from the start of publication. A link already shared expires immediately if it is past the limit. The limit never extends its original expiration date.",
       files:
         "The limit applies to new file offers. Files already offered remain available.",
     },
@@ -206,7 +206,7 @@ export const siteRulesText = catalog(
   {
     consequences: {
       links:
-        "Links people already shared may pause. The limit never extends a link's original expiry date.",
+        "The limit counts from the start of publication. A link already shared expires immediately if it is past the limit. The limit never extends its original expiry date.",
     },
   },
 );

@@ -29,6 +29,7 @@ const fi = {
   addressesUnknown: "Osoitteita ei voitu lukea. Yritä myöhemmin uudelleen.",
   isPrivate: "Vain sinä",
   publicUntil: (date: string) => `Julkinen ${date} asti`,
+  expiredByRule: "Linkki on vanhentunut palvelimen aikarajan takia.",
   paused: (date: string) =>
     `Linkki tauolla palvelimen säännön vuoksi, voimassa ${date} asti`,
   checking: "Tilaa tarkistetaan…",
@@ -77,6 +78,7 @@ export const viewLinksText = catalog(fi, {
   addressesUnknown: "The addresses could not be read. Try again later.",
   isPrivate: "Only you",
   publicUntil: (date) => `Public until ${date}`,
+  expiredByRule: "The link expired because of the server’s time limit.",
   paused: (date) => `Link paused by a server rule, valid until ${date}`,
   checking: "Checking the state…",
   open: "Open",

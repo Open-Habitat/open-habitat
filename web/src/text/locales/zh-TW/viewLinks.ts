@@ -24,6 +24,7 @@ export default locale("zh-TW", viewLinksText, {
   addressesUnknown: "無法讀取網址。請稍後再試。",
   isPrivate: "只有你",
   publicUntil: (date) => `公開至${date}`,
+  expiredByRule: "連結已超過伺服器規定的有效期限。",
   paused: (date) => `伺服器規則已暫停此連結，有效期限至${date}`,
   checking: "正在檢查狀態…",
   open: "開啟",

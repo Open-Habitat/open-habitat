@@ -1092,8 +1092,8 @@ func (a *Auth) moveViewAddress(w http.ResponseWriter, r *http.Request, s session
 	a.mu.Lock()
 	usable := a.viewAddressStoreUsable()
 	from, ok := a.viewAddresses[id]
-	days, clamp := a.viewLinkRule()
-	public := ok && from.withinLinkRule(a.now(), days, clamp)
+	days := a.viewMaxDays()
+	public := ok && from.withinLinkRule(a.now(), days)
 	to, reserved := a.ownedAddressLocked(s, item)
 	a.mu.Unlock()
 	if !usable {
@@ -1153,8 +1153,8 @@ func (a *Auth) moveViewAddress(w http.ResponseWriter, r *http.Request, s session
 	now := a.now()
 	current, ok := a.viewAddresses[id]
 	existing, have := a.ownedAddressLocked(s, item)
-	days, clamp = a.viewLinkRule()
-	if have && existing.ID != to.ID || !have && reserved || !ok || current.Token != from.Token || !current.withinLinkRule(now, days, clamp) {
+	days = a.viewMaxDays()
+	if have && existing.ID != to.ID || !have && reserved || !ok || current.Token != from.Token || !current.withinLinkRule(now, days) {
 		safe(w, 409, "view_address_not_public")
 		return
 	}

@@ -70,6 +70,8 @@ type Plan struct {
 	// made. Apply carries both over and converges neither.
 	SignInLink *SignInLinkReport              `json:"sign_in_link,omitempty"`
 	SiteRules  *provision.SiteRulesProjection `json:"site_rules,omitempty"`
+	// PublicLinksPastSiteLimit is an advisory count, not an approval input.
+	PublicLinksPastSiteLimit *int `json:"public_links_past_site_limit,omitempty"`
 }
 
 // IntegrationsReport is the broker's browser_setup switch as published and as
@@ -487,7 +489,13 @@ func buildPlanMode(ctx context.Context, sitePath string, src inspectSources, pre
 			}
 		}
 	}
-	return Plan{Inspection: r, Protocol: ApplyProtocol, PlanID: hex.EncodeToString(sum[:]), Approvable: r.Ready, Actions: actions, Continuation: continuation, RuntimeAdmission: runtime, Integrations: integrations, SignInLink: link, SiteRules: rules}, nil
+	var pastLimit *int
+	if src.journal == operationDir && rules != nil {
+		if days := declaredPublicLinkDays(siterules.Snapshot{Entries: rules.Entries}); days > 0 {
+			pastLimit, _ = publicLinkImpact(r.gatewayUID, days)
+		}
+	}
+	return Plan{Inspection: r, Protocol: ApplyProtocol, PlanID: hex.EncodeToString(sum[:]), Approvable: r.Ready, Actions: actions, Continuation: continuation, RuntimeAdmission: runtime, Integrations: integrations, SignInLink: link, SiteRules: rules, PublicLinksPastSiteLimit: pastLimit}, nil
 }
 
 // Bind this observation to the machine and boot without disclosing machine IDs.

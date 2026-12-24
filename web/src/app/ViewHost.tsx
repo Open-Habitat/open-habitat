@@ -276,6 +276,7 @@ function useItemVisibility(
         public: shown,
         until: shown ? address?.public_until : undefined,
         paused,
+        expiredByRule: address?.state === "expired_by_rule",
         url: shown ? address?.share_url : undefined,
         maxDays: controls.maxDays ?? 0,
         sharing,
@@ -1393,6 +1394,7 @@ function OpenedViewPanel({
             words
             until={shown ? visibility?.until : undefined}
             paused={visibility?.paused}
+            expiredByRule={!visibility?.unknown && visibility?.expiredByRule}
             named={
               visibility?.sharing?.available
                 ? activeShareNames(visibility.sharing).length

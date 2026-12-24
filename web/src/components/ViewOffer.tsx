@@ -43,6 +43,7 @@ export type ViewVisibility = {
   until?: string;
   /** The end the person chose, while only the site's rule keeps it closed. */
   paused?: string;
+  expiredByRule?: boolean;
   /** The stable address Kopioi linkki copies, while public. */
   url?: string;
   maxDays: number;
@@ -139,6 +140,7 @@ export function ViewOfferCard({
       facts={viewFacts(view)}
       until={shown ? visibility?.until : undefined}
       paused={visibility?.paused}
+      expiredByRule={!visibility?.unknown && visibility?.expiredByRule}
       sharing={visibility?.sharing}
       follow={visibility?.follow}
       open={open}

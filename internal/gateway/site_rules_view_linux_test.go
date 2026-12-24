@@ -47,16 +47,19 @@ func TestSiteRulePublicLinksPauseAndClampExistingPublications(t *testing.T) {
 	a := &Auth{cfg: OAuthConfig{ViewOrigin: "https://view-*.example.test", ViewLinkMaxDays: 10}, broker: b, now: func() time.Time { return now }}
 	assert := func(expectedDays int, allowed bool) {
 		t.Helper()
-		days, clamp := a.viewLinkRule()
-		if days != expectedDays || row.withinLinkRule(now, days, clamp) != allowed {
-			t.Fatalf("days=%d clamp=%v want days=%d allowed=%v", days, clamp, expectedDays, allowed)
+		days := a.viewMaxDays()
+		if days != expectedDays || row.withinLinkRule(now, days) != allowed {
+			t.Fatalf("days=%d want days=%d allowed=%v", days, expectedDays, allowed)
 		}
 	}
 	assert(10, true) // installed configuration remains the pre-snapshot fallback
+	a.cfg.ViewLinkMaxDays = 2
+	assert(2, false) // fallback configuration also caps existing links
+	a.cfg.ViewLinkMaxDays = 10
 	b.facts = siterules.Snapshot{Revision: 2, Entries: []siterules.Fact{{Entry: siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.PublicLinks}, Value: json.RawMessage(`2`)}, Source: siterules.FromBrowser}}}
 	assert(2, false)
-	if got := a.viewAddressReply(row); got.State != "paused" || got.PublicUntil != row.PublicUntil.Format(time.RFC3339) {
-		t.Fatalf("owner did not see the pause and the end it keeps: %+v", got)
+	if got := a.viewAddressReply(row); got.State != "expired_by_rule" || got.PublicUntil != start.Add(48*time.Hour).Format(time.RFC3339) {
+		t.Fatalf("owner did not see the site limit end the link: %+v", got)
 	}
 	b.facts.Entries[0].Value = json.RawMessage(`4`)
 	assert(4, true) // publication time, not address creation
@@ -152,6 +155,84 @@ func TestSiteRulePausesASentLinkAndNothingElse(t *testing.T) {
 		if status, body := content("GET"); status != 404 || body != viewLinkInvalid.en+"\n" {
 			t.Fatalf("withdrawn under %s: %d %q", days, status, body)
 		}
+	}
+}
+
+func TestSiteLimitEndsPublicViewAndOfferAtTheDeadline(t *testing.T) {
+	for _, source := range []siterules.Source{siterules.Declared, siterules.FromBrowser} {
+		t.Run(string(source), func(t *testing.T) {
+			d := newOfferLinkDesk(t)
+			b := &viewRuleBroker{Broker: d.a.broker, facts: publicLinkFacts("7")}
+			b.facts.Entries[0].Source = source
+			d.a.broker = b
+			// These addresses predate the publication, but their term does not.
+			view := d.ensure(viewTestA)
+			offer := d.ensureOffer(pubOfferB)
+			start := d.a.now().UTC().Truncate(time.Second).Add(48 * time.Hour)
+			now := start
+			d.a.now = func() time.Time { return now }
+			view = d.publish(view.AddressID, 7)
+			offer = d.publish(offer.AddressID, 7)
+			b.facts.Entries[0].Value = json.RawMessage(`1`)
+			end := start.Add(24 * time.Hour)
+			now = end.Add(-time.Nanosecond)
+			for _, link := range []addressReply{view, offer} {
+				if res := d.do("GET", "host.test", pathOf(t, link.URL), "", nil); res.StatusCode != 302 {
+					t.Fatalf("before the deadline: %d", res.StatusCode)
+				}
+			}
+			now = end
+			// The operator forecast counts only capped, otherwise-current
+			// publications, without seeing owners' exports.
+			older := d.a.viewAddresses[offer.AddressID]
+			older.PublishedAt = time.Time{}
+			current := d.a.viewAddresses[view.AddressID]
+			private := d.a.viewAddresses[d.ensure(viewTestB).AddressID]
+			data, err := json.Marshal(viewAddressState{Version: viewLinkStoreVersion, Addresses: []viewAddress{older, current, private}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, tc := range []struct {
+				at   time.Time
+				want int
+			}{{end.Add(-time.Nanosecond), 1}, {end, 2}, {current.PublicUntil, 0}} {
+				if n, known := CountPublicLinksPastSiteLimit(data, tc.at, 1); !known || n != tc.want {
+					t.Fatalf("forecast at %v: got %d (known %v), want %d", tc.at, n, known, tc.want)
+				}
+			}
+			if _, known := CountPublicLinksPastSiteLimit([]byte(`{"version":1}`), now, 1); known {
+				t.Fatal("an unreadable or legacy store must not report zero")
+			}
+			d.drain()
+			for _, method := range []string{"GET", "HEAD"} {
+				for _, tc := range []struct {
+					link addressReply
+					file string
+				}{{view, "site/app.js"}, {offer, "d/taulu.csv"}} {
+					res := d.do(method, hostOf(t, tc.link.ContentURL), pathOf(t, tc.link.ContentURL)+tc.file, "", nil)
+					if res.StatusCode != 404 || res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Set-Cookie") != "" {
+						t.Fatalf("expired %s content: %d %v", method, res.StatusCode, res.Header)
+					}
+					res = d.do(method, "host.test", pathOf(t, tc.link.URL), "", nil)
+					if res.StatusCode == 302 || res.StatusCode == 403 {
+						t.Fatalf("expired %s entry: %d", method, res.StatusCode)
+					}
+				}
+			}
+			if d.drain() != 0 {
+				t.Fatal("an expired link reached its owner's daemon")
+			}
+			if got := d.ensure(viewTestA); got.State != "expired_by_rule" || got.PublicUntil != end.Format(time.RFC3339) {
+				t.Fatalf("owner did not see the reason and end: %+v", got)
+			}
+			d.addressCall(viewAddressDurationPath, `{"address_id":"`+view.AddressID+`","days":1}`, 409)
+			if got := d.publish(view.AddressID, 1); got.State != "public" || got.ContentURL != view.ContentURL {
+				t.Fatalf("republishing did not reopen the same link: %+v", got)
+			}
+			if res := d.open(view.ContentURL, "site/app.js"); res.StatusCode != 200 {
+				t.Fatalf("republished content: %d", res.StatusCode)
+			}
+		})
 	}
 }
 

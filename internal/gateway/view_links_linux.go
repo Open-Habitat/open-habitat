@@ -124,6 +124,8 @@ func (v viewAddress) item() string {
 	return v.ViewID + v.OfferID
 }
 
+// public reports the stored publication's own term. Keep it for quotas and
+// moderation even when the site rule keeps it closed; reads need withinLinkRule.
 func (v viewAddress) public(now time.Time) bool {
 	return !v.PublicUntil.IsZero() && now.Before(v.PublicUntil) && v.Frozen != ""
 }
@@ -184,30 +186,30 @@ func (a *Auth) viewAddressesEnabled() bool {
 // pauses every publication without changing it.
 func (a *Auth) viewSharingEnabled() bool { return a.viewMaxDays() > 0 }
 
-func (a *Auth) viewLinkRule() (days int, clamp bool) {
+func (a *Auth) viewMaxDays() int {
 	if !a.viewAddressesEnabled() {
-		return 0, false
+		return 0
 	}
 	p, ok := a.broker.(siteRuleSnapshots)
 	if !ok {
-		return a.cfg.ViewLinkMaxDays, false
+		return a.cfg.ViewLinkMaxDays
 	}
 	facts, err := p.ReadSiteRulesSnapshot()
 	if err != nil {
-		return 0, true
+		return 0
 	}
 	if facts.Revision == 0 {
-		return a.cfg.ViewLinkMaxDays, false
+		return a.cfg.ViewLinkMaxDays
 	}
-	days, source, err := siterules.Value[int](facts, siterules.PublicLinks)
+	days, _, err := siterules.Value[int](facts, siterules.PublicLinks)
 	if err != nil {
-		return 0, true
+		return 0
 	}
-	return days, source == siterules.FromBrowser
+	return days
 }
 
-func (v viewAddress) withinLinkRule(now time.Time, days int, clamp bool) bool {
-	return days > 0 && v.public(now) && now.Before(v.linkDeadline(days, clamp))
+func (v viewAddress) withinLinkRule(now time.Time, days int) bool {
+	return days > 0 && v.Frozen != "" && now.Before(v.linkDeadline(days))
 }
 
 // termStart is when the current publication began; an old record does not say,
@@ -219,8 +221,8 @@ func (v viewAddress) termStart() time.Time {
 	return v.PublishedAt
 }
 
-func (v viewAddress) linkDeadline(days int, clamp bool) time.Time {
-	if !clamp || days <= 0 || v.PublicUntil.IsZero() {
+func (v viewAddress) linkDeadline(days int) time.Time {
+	if days <= 0 || v.PublicUntil.IsZero() {
 		return v.PublicUntil
 	}
 	if bound := v.termStart().Add(time.Duration(days) * 24 * time.Hour); bound.Before(v.PublicUntil) {
@@ -310,26 +312,16 @@ func (a *Auth) viewEntryLocked(entry string) (viewAddress, bool) {
 	return v, true
 }
 
-// servableLocked is whether anyone may read v's content now: the store is
-// usable, the site shares, the publication is current and its owner is not
-// denied. Entry and content requests both ask it, every time. Call under mu.
-func (a *Auth) servableLocked(v viewAddress) bool {
-	if !a.viewAddressStoreUsable() || a.deniedLocked(v.Owner.Subject) {
-		return false
+// publicLinkStatusLocked reads the current rule once per check. A zero limit
+// pauses a still-current publication; an elapsed positive limit is expiry,
+// which looks just like a private or unknown address to an anonymous reader.
+func (a *Auth) publicLinkStatusLocked(v viewAddress) (public, paused bool) {
+	now := a.now()
+	if !v.public(now) || !a.viewAddressStoreUsable() || a.deniedLocked(v.Owner.Subject) {
+		return false, false
 	}
-	days, clamp := a.viewLinkRule()
-	return v.withinLinkRule(a.now(), days, clamp)
-}
-
-// pausedLocked: v is published and its owner's to share, and only the site's
-// rule on public links keeps it closed now. The holder of the address is told
-// so; it opens again, until its original end, when the rule allows. Call
-// under mu.
-func (a *Auth) pausedLocked(v viewAddress) bool {
-	if !v.public(a.now()) || !a.viewAddressStoreUsable() || a.deniedLocked(v.Owner.Subject) {
-		return false
-	}
-	return !a.servableLocked(v)
+	days := a.viewMaxDays()
+	return v.withinLinkRule(now, days), days == 0
 }
 
 // publicViewAccess serves only the anonymous reads exempt from oauth.access.
@@ -356,7 +348,11 @@ func (a *Auth) publicViewAccess(w http.ResponseWriter, r *http.Request) bool {
 		id, linked = a.viewTokens[viewTokenKey(token)]
 	}
 	v, ok := a.viewAddresses[id]
-	known := linked && ok && subtle.ConstantTimeCompare([]byte(token), []byte(v.Token)) == 1 && (a.servableLocked(v) || a.pausedLocked(v))
+	known := false
+	if linked && ok && subtle.ConstantTimeCompare([]byte(token), []byte(v.Token)) == 1 {
+		public, paused := a.publicLinkStatusLocked(v)
+		known = public || paused
+	}
 	a.mu.Unlock()
 	if !known {
 		return false
@@ -395,9 +391,8 @@ func (a *Auth) viewEntry(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	a.mu.Lock()
-	v, ok := a.viewEntryLocked(entry)
-	public := ok && a.servableLocked(v)
-	paused := ok && !public && a.pausedLocked(v)
+	v, _ := a.viewEntryLocked(entry)
+	public, paused := a.publicLinkStatusLocked(v)
 	a.mu.Unlock()
 	if paused {
 		if s, in := a.authenticated(r); in && sameOwner(v, s.identity) {
@@ -466,6 +461,25 @@ func decodeViewAddressStore(data []byte) (viewAddressState, string) {
 		ids[v.ID], entries[v.Entry], tokens[v.Token], views[key] = true, true, true, true
 	}
 	return state, ""
+}
+
+// CountPublicLinksPastSiteLimit returns only the number of recorded
+// publications still within their owner's term but past the given site cap.
+// This is an operator forecast from the address store, not a content probe.
+func CountPublicLinksPastSiteLimit(data []byte, now time.Time, days int) (count int, known bool) {
+	if days < 1 || days > viewLinkMaxDays || len(data) > viewLinkStoreBytes {
+		return 0, false
+	}
+	state, reason := decodeViewAddressStore(data)
+	if reason != "" {
+		return 0, false
+	}
+	for _, v := range state.Addresses {
+		if v.public(now) && !v.withinLinkRule(now, days) {
+			count++
+		}
+	}
+	return count, true
 }
 
 func readViewAddressFile(path string) ([]byte, error) {
@@ -767,23 +781,23 @@ type viewAddressReply struct {
 }
 
 func (a *Auth) viewAddressReply(v viewAddress) viewAddressReply {
-	days, clamp := a.viewLinkRule()
-	return a.viewAddressReplyUnder(v, days, clamp)
+	return a.viewAddressReplyUnder(v, a.viewMaxDays())
 }
 
-func (a *Auth) viewAddressReplyUnder(v viewAddress, days int, clamp bool) viewAddressReply {
+func (a *Auth) viewAddressReplyUnder(v viewAddress, days int) viewAddressReply {
 	reply := viewAddressReply{AddressID: v.ID, ViewID: v.ViewID, OfferID: v.OfferID, Title: v.Title, URL: a.viewEntryURL(v), ContentURL: a.viewContentURL(v), ShareURL: a.viewShareURL(v), State: "private", CreatedAt: v.Created.UTC().Format(time.RFC3339)}
 	if !v.PublicUntil.IsZero() {
 		now := a.now()
-		until := v.PublicUntil
+		until := v.linkDeadline(days)
 		switch {
+		case v.Frozen != "" && until.Before(v.PublicUntil) && !now.Before(until):
+			reply.State = "expired_by_rule"
 		case !v.public(now):
 			reply.State = "expired"
-		case v.withinLinkRule(now, days, clamp):
-			reply.State, until = "public", v.linkDeadline(days, clamp)
-		default:
-			// The end the owner chose, which holds again without the rule.
+		case days == 0:
 			reply.State = "paused"
+		default:
+			reply.State = "public"
 		}
 		reply.PublicUntil = until.UTC().Format(time.RFC3339)
 	}
@@ -792,11 +806,6 @@ func (a *Auth) viewAddressReplyUnder(v viewAddress, days int, clamp bool) viewAd
 
 func sameOwner(v viewAddress, id Identity) bool {
 	return v.Owner.Provider == id.Provider && v.Owner.Subject == id.Subject
-}
-
-func (a *Auth) viewMaxDays() int {
-	days, _ := a.viewLinkRule()
-	return days
 }
 
 // viewLinksHTTP is the person's own addresses and their writes on the app
@@ -844,10 +853,10 @@ func (a *Auth) viewLinksHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			return mine[i].ID < mine[j].ID
 		})
-		days, clamp := a.viewLinkRule()
+		days := a.viewMaxDays()
 		list := []viewAddressReply{}
 		for _, v := range mine {
-			list = append(list, a.viewAddressReplyUnder(v, days, clamp))
+			list = append(list, a.viewAddressReplyUnder(v, days))
 		}
 		writeJSON(w, map[string]any{"schema_version": 1, "max_days": days, "addresses": list})
 		return
@@ -928,11 +937,11 @@ func (a *Auth) viewLinksHTTP(w http.ResponseWriter, r *http.Request) {
 		a.publishViewAddress(w, r, s, body.AddressID, *body.Days)
 	case viewAddressDurationPath:
 		a.changeViewAddress(w, s, body.AddressID, "duration", func(v *viewAddress, now time.Time) string {
-			maxDays, clamp := a.viewLinkRule()
+			maxDays := a.viewMaxDays()
 			if maxDays == 0 {
 				return "view_sharing_off"
 			}
-			if *body.Days > maxDays || !v.withinLinkRule(now, maxDays, clamp) {
+			if *body.Days > maxDays || !v.withinLinkRule(now, maxDays) {
 				return "view_address_not_public"
 			}
 			v.renewPublicFor(now, *body.Days)
@@ -1377,9 +1386,10 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 	}
 	a.mu.Lock()
 	l, ok := a.viewAddresses[id]
-	ok = ok && subtle.ConstantTimeCompare([]byte(token), []byte(l.Token)) == 1
-	valid := ok && a.servableLocked(l)
-	paused := ok && !valid && a.pausedLocked(l)
+	var valid, paused bool
+	if ok && subtle.ConstantTimeCompare([]byte(token), []byte(l.Token)) == 1 {
+		valid, paused = a.publicLinkStatusLocked(l)
+	}
 	a.mu.Unlock()
 	if paused {
 		w.Header().Set("Cache-Control", "no-store")

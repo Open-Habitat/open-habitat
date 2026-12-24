@@ -108,19 +108,26 @@ export function OfferMark({
 export function OfferSeen({
   until,
   paused,
+  expiredByRule,
   words = false,
   named = 0,
 }: {
   until?: string;
   paused?: string;
+  expiredByRule?: boolean;
   words?: boolean;
   named?: number;
 }) {
-  if (paused)
+  if (paused || expiredByRule)
     return (
-      <span className="ah-offer-seen" data-testid="link-paused">
+      <span
+        className="ah-offer-seen"
+        data-testid={expiredByRule ? "link-expired-by-rule" : "link-paused"}
+      >
         <Icon name="clock" />
-        <span>{linkTxt.paused(formatUntil(paused))}</span>
+        <span>
+          {paused ? linkTxt.paused(formatUntil(paused)) : linkTxt.expiredByRule}
+        </span>
       </span>
     );
   const label = until
@@ -313,7 +320,9 @@ export function OfferActions({
           <Icon name="globe" />
         </ControlButton>
       ) : null}
-      {publish?.paused && !publish.unknown ? (
+      {publish &&
+      (publish.paused || publish.expiredByRule) &&
+      !publish.unknown ? (
         <ControlButton
           size="row"
           variant="quiet"
@@ -578,6 +587,7 @@ export function OfferCard({
   facts,
   until,
   paused,
+  expiredByRule,
   sharing,
   open = false,
   onToggle,
@@ -598,6 +608,7 @@ export function OfferCard({
   until?: string;
   /** The end the person chose, while the site's rule pauses the link. */
   paused?: string;
+  expiredByRule?: boolean;
   sharing?: ItemSharing;
   /** The item is the one open in the panel. */
   open?: boolean;
@@ -721,6 +732,7 @@ export function OfferCard({
               <OfferSeen
                 until={until}
                 paused={paused}
+                expiredByRule={expiredByRule}
                 named={sharing?.available ? names.length : 0}
               />
             </>

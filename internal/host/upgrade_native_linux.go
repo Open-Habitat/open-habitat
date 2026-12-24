@@ -604,22 +604,6 @@ func (n *nativeUpgrade) preserved(ctx context.Context) error {
 	return nil
 }
 
-// legacyViewLinks says whether the gateway still holds ADR 0033's shared
-// links, which the upgrade resets: the plan announces that their URLs stop
-// working. Only the format version is read, never a link.
-func legacyViewLinks(uid uint32) bool {
-	fd, e := openDir("/var/lib/open-habitat-gateway", uid, true)
-	if e != nil {
-		return false
-	}
-	defer unix.Close(fd)
-	b, e := readPrivateAtLimit(fd, "view-links.json", uid, 32<<20)
-	var head struct {
-		Version int `json:"version"`
-	}
-	return e == nil && json.Unmarshal(b, &head) == nil && head.Version == 1
-}
-
 func gatewayStateDigest(name string, uid uint32) (string, error) {
 	if name != "sessions.json" && name != "administration.json" && name != "local-identities.json" && name != "sign-in-identities.json" {
 		return "", ErrTrust
