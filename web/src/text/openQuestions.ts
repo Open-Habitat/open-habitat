@@ -16,6 +16,23 @@ const fi = {
   empty: "Ei avoimia kysymyksiä.",
   asked: "Agentin kysymys",
   replying: "Vastaat kysymykseen",
+  details: "Lisätietoa",
+  list: "Lista",
+  recommended: "Suositus",
+  prepared: "Agentti vastasi näihin valmiiksi",
+  yourAnswer: "Vastauksesi",
+  ownAnswer: "Oma vastaus",
+  answerMeaning: "Vastaat. Avoin kysymys sulkeutuu.",
+  sendAnswer: "Lähetä vastaus",
+  checkQuestion:
+    "Oliko tämä kysymys agentille? Vastauksen lähettäminen sulkee avoimen kysymyksen.",
+  sendAnyway: "Lähetä vastauksena",
+  offerTab: (title: string) => `Avaa uudessa välilehdessä: ${title}`,
+  offerStatus: {
+    loading: "Tarkistetaan tuotosta…",
+    missing: "Tuotos puuttuu tai se on poistettu.",
+    unavailable: "Tuotosta ei voitu tarkistaa.",
+  },
 };
 
 export const openQuestionsText = catalog(fi, {
@@ -34,4 +51,21 @@ export const openQuestionsText = catalog(fi, {
   empty: "No open questions.",
   asked: "Agent question",
   replying: "Replying to a question",
+  details: "More details",
+  list: "List",
+  recommended: "Recommended",
+  prepared: "The agent answered these in advance",
+  yourAnswer: "Your answer",
+  ownAnswer: "Answer in your own words",
+  answerMeaning: "You’re answering. This closes the open question.",
+  sendAnswer: "Send answer",
+  checkQuestion:
+    "Did you mean to ask the agent something? Sending this as an answer closes the open question.",
+  sendAnyway: "Send as an answer",
+  offerTab: (title) => `Open in a new tab: ${title}`,
+  offerStatus: {
+    loading: "Checking the output…",
+    missing: "The output is missing or has been removed.",
+    unavailable: "Could not check the output.",
+  },
 });

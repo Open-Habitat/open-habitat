@@ -354,6 +354,10 @@ export default settingsIndexLocale("zh-TW", {
         label: "伺服器上的Microsoft資料夾",
         desc: "將一個OneDrive或SharePoint資料夾保留在伺服器上。",
       },
+      "open-question-pages": {
+        label: "待答問題頁面",
+        desc: "閱讀代理的說明，按下按鈕或用自己的話回答。",
+      },
       "reply-display-hint": {
         label: "告訴代理哪些回覆的結尾已顯示",
         desc: "你的訊息可以告訴代理，最近有幾則回覆的結尾曾在此分頁中顯示。",

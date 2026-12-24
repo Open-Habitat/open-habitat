@@ -311,6 +311,7 @@ import { useTranscriptOpening } from "./useTranscriptOpening";
 import {
   GuideHeaderControl,
   NoticeEntry,
+  QuestionOffer,
   useAssetsControl,
   usePanelInheritance,
   useQuestionsSlot,
@@ -1914,6 +1915,7 @@ function BrowserConversationContent({
   // A request during a turn waits as a follow-up; a steer would redirect
   // the turn the person started.
   const spinoffs = useContext(SpinoffContext);
+  const questionPages = useExperimentalFeature("open-question-pages");
   const questionsSlot = useQuestionsSlot();
   const questionText = useText(openQuestionsText);
   const panelQuestions: PanelQuestion[] = [];
@@ -1942,6 +1944,46 @@ function BrowserConversationContent({
       text: q.text,
       options: q.options,
       source: "agent",
+      linkText: questionPages,
+      page:
+        questionPages &&
+        (q.details ||
+          q.effects?.length ||
+          q.recommended !== undefined ||
+          q.ready?.length ||
+          q.offers?.length)
+          ? {
+              details: q.details,
+              effects: q.effects,
+              recommended: q.recommended,
+              ready: q.ready,
+              offers:
+                id &&
+                q.offers?.map((offer) => (
+                  <QuestionOffer
+                    key={`${id}:${offer}`}
+                    id={offer}
+                    conversation={id}
+                  />
+                )),
+              send:
+                id &&
+                controlled &&
+                !offline &&
+                !permission.open &&
+                !tellBlocked &&
+                !refusedHere &&
+                !keeps
+                  ? (answer) =>
+                      tell(
+                        answer,
+                        { entry_key: q.entry_key },
+                        undefined,
+                        "follow_up",
+                      )
+                  : undefined,
+            }
+          : undefined,
       act:
         id && controlled && !offline && !permission.open
           ? () => {

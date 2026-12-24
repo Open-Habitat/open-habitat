@@ -172,6 +172,11 @@ export interface Agent {
     opened_at: string;
     text: string;
     options?: string[];
+    details?: string;
+    effects?: string[];
+    offers?: string[];
+    recommended?: number;
+    ready?: { question: string; answer: string }[];
   }[];
   run_active?: boolean;
   /** This conversation's own Taskfleet spinoffs working now, wait or no wait. */

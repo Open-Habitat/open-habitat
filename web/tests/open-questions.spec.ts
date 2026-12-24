@@ -133,6 +133,132 @@ for (const viewport of [
   });
 }
 
+for (const width of [1440, 390]) {
+  test(`question page links only to its own outputs and takes an answer (${width}px)`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, width === 390 ? "fi" : "en-US");
+    const conversation = () =>
+      new URL(page.url()).searchParams.get("conversation") ?? "";
+    const offerFile = async () => {
+      const answer = await page.request.get(
+        `/fixture/files?target=${encodeURIComponent(conversation())}&set=single`,
+      );
+      expect(answer.ok()).toBe(true);
+      return (await answer.json()).offer_ids[0];
+    };
+    const other = await offerFile();
+    await page.goto(new URL(page.url()).pathname);
+    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+    const file = await offerFile();
+    const viewResponse = await page.request.get(
+      `/fixture/view?target=${encodeURIComponent(conversation())}`,
+    );
+    expect(viewResponse.ok()).toBe(true);
+    const view = (await viewResponse.json()).view_id;
+    await send(page, `Fixture: ask about backups ${view} ${file} ${other}`);
+    await notice(page).click();
+    // The feature is off by default, even for an enriched native record.
+    await expect(panel(page)).toContainText("May I delete");
+    await expect(panel(page).getByTestId("open-question-details")).toHaveCount(
+      0,
+    );
+    await expect(panel(page).getByTestId("open-question-web-link")).toHaveCount(
+      0,
+    );
+    const session = await (await page.request.get("/auth/session")).json();
+    const saved = await page.request.put("/api/v1/account/preferences", {
+      headers: {
+        Origin: new URL(page.url()).origin,
+        "X-Agent-Host-CSRF": session.csrf,
+      },
+      data: { experimental: { "open-question-pages": true } },
+    });
+    expect(saved.ok()).toBe(true);
+    await page.reload();
+    const detail = panel(page).getByTestId("open-question-details");
+    const questionPage = panel(page).getByTestId("open-question-page");
+    const outputs = panel(page).getByTestId("open-question-offer");
+    const unavailable = panel(page).getByTestId("open-question-offer-status");
+    const missing = /missing or has been removed|puuttuu tai se on poistettu/;
+    await expect(outputs).toHaveCount(2);
+    await expect(unavailable).toHaveText(missing);
+    await expect(
+      panel(page).getByTestId("open-question-web-link"),
+    ).toHaveAttribute("href", "https://example.com/backups");
+    await detail.click();
+    await expect(questionPage.getByRole("heading", { level: 2 })).toBeFocused();
+    await expect(
+      questionPage.locator("strong").filter({ hasText: "two archives" }),
+    ).toBeVisible();
+    await questionPage.getByTestId("open-question-prepared").click();
+    await expect(questionPage).toContainText("Copies of the sample catalog.");
+    await expect(
+      questionPage.getByTestId("open-question-choice").first(),
+    ).toHaveAttribute("data-recommended", "true");
+    await info.attach(`question-page-${width}`, {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    if (width === 390) await page.getByTestId("slot-conversation").click();
+    await pressHeaderRow(page, "explain");
+    if (width === 390) {
+      await notice(page).press("Enter");
+      await detail.press("Enter");
+    }
+    await questionPage.getByTestId("open-question-choice").first().hover();
+    await expect(page.getByTestId("explain-card")).toHaveAttribute(
+      "data-card",
+      "P27",
+    );
+    await expect(page.getByTestId("explain-card")).toBeInViewport();
+    await info.attach(`answer-explain-${width}`, {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    await questionPage
+      .getByTestId("open-question-choice")
+      .first()
+      .press("Enter");
+    await expect(questionPage).toBeVisible();
+    await page.getByTestId("explain-stop").click();
+    await outputs.first().click();
+    await expect(
+      page.frameLocator('[data-testid="view-frame"]').locator("body"),
+    ).toHaveAttribute("data-script", "yes");
+    await page.getByTestId("slot-back").click();
+    await expect(outputs).toHaveCount(2);
+    expect(
+      (await page.request.get(`/fixture/files-remove?id=${file}`)).status(),
+    ).toBe(204);
+    await page.reload();
+    await expect(outputs).toHaveCount(1);
+    await expect(unavailable.filter({ hasText: missing })).toHaveCount(2);
+    await detail.click();
+    await questionPage.getByTestId("open-question-own").click();
+    const field = questionPage.getByTestId("open-question-answer-input");
+    await field.fill("Could we keep both?");
+    await field.press("Enter");
+    await expect(field).toHaveValue("Could we keep both?\n");
+    await questionPage.getByTestId("open-question-send-answer").click();
+    await expect(
+      questionPage
+        .getByRole("status")
+        .filter({ hasText: /Did you mean|Oliko tämä/ }),
+    ).toBeVisible();
+    await expect(questionPage).toBeVisible();
+    await questionPage.getByTestId("open-question-choice").first().click();
+    await expect(questionPage).toHaveCount(0);
+    if (width === 390) await page.getByTestId("slot-conversation").click();
+    await expect(notice(page)).toHaveCount(0);
+    await expect(
+      page.getByText("Keep the backups", { exact: true }),
+    ).toBeVisible();
+  });
+}
+
 for (const language of ["fi", "en-US"] as const) {
   for (const width of [1440, 390]) {
     test(`Explain maps the notice and safe navigation in ${language} at ${width}px`, async ({

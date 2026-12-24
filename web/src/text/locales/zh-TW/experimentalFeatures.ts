@@ -73,6 +73,14 @@ export default locale("zh-TW", experimentalFeaturesText, {
       needs: "需要你自己的Claude訂閱，並已登入Claude。",
       caption: "用量",
     },
+    "open-question-pages": {
+      name: "待答問題頁面",
+      desc: "瞭解代理為何提問，以及各個選項意味著什麼。",
+      where: "訊息輸入框上方：待答問題。",
+      shows: "代理的說明和回答按鈕。你也可以用自己的話回答。",
+      needs: "下次啟動 Pi 時，代理才會取得新欄位。",
+      caption: "更多詳情",
+    },
     "reply-display-hint": {
       name: "告訴代理哪些回覆的結尾已顯示",
       desc: "你傳送訊息時，代理可以得知最近有幾則回覆的結尾曾在此分頁中顯示至少一秒。",

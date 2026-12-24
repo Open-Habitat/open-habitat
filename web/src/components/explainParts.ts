@@ -839,6 +839,29 @@ export const parts: Record<CardId, Part> = {
   P22: { kind: "panel", sel: '[data-testid="open-questions-panel"]' },
   P23: { kind: "nav", sel: '[data-testid="open-question-reply"]' },
   P24: { kind: "nav", sel: '[data-testid="open-question-jump"]' },
+  P25: {
+    kind: "nav",
+    sel: '[data-testid="open-question-details"]',
+    opens: true,
+  },
+  P26: { kind: "nav", sel: '[data-testid="open-question-list-back"]' },
+  P27: { kind: "once", sel: '[data-testid="open-question-choice"]' },
+  P28: { kind: "nav", sel: '[data-testid="open-question-own"]', opens: true },
+  P29: {
+    kind: "once",
+    sel: '[data-testid="open-question-send-answer"], [data-testid="open-question-answer-input"]',
+  },
+  P30: {
+    kind: "nav",
+    sel: '[data-testid="open-question-prepared"]',
+    opens: true,
+  },
+  P31: { kind: "nav", sel: '[data-testid="open-question-offer"]', opens: true },
+  P32: {
+    kind: "nav",
+    sel: '[data-testid="open-question-offer-tab"], [data-testid="open-question-web-link"]',
+    opens: true,
+  },
   R01: {
     kind: "panel",
     sel: '[data-testid="terminal-panel"] .xterm, [data-testid="terminal-panel"] [class*="screen"]',
@@ -1316,6 +1339,8 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "P27",
+  "P29",
   "TP02",
   "TP03",
   "TP04",

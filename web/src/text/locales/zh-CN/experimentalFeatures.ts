@@ -72,6 +72,14 @@ export default locale("zh-CN", experimentalFeaturesText, {
       needs: "需要你自己的Claude订阅，并已登录Claude。",
       caption: "用量",
     },
+    "open-question-pages": {
+      name: "待答问题页面",
+      desc: "了解智能体为什么提问，以及各个选项意味着什么。",
+      where: "消息输入框上方：待答问题。",
+      shows: "智能体的说明和回答按钮。你也可以用自己的话回答。",
+      needs: "下次启动 Pi 时，智能体才会获得新的字段。",
+      caption: "更多详情",
+    },
     "reply-display-hint": {
       name: "告知智能体哪些回复的结尾已显示",
       desc: "你发送消息时，智能体可以得知最近有多少条回复的结尾在此标签页中显示了至少一秒。",

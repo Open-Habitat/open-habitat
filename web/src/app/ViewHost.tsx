@@ -1527,6 +1527,129 @@ export function NoticeEntry({ notice }: { notice: AgentNotice }) {
   );
 }
 
+/** Question references are selectors, never an address or proof of ownership.
+ * Resolve before showing a title or using either of the normal offer actions. */
+export function QuestionOffer({
+  id,
+  conversation,
+}: {
+  id: string;
+  conversation: string;
+}) {
+  return id.startsWith("v") ? (
+    <QuestionViewOffer
+      key={`${conversation}:${id}`}
+      id={id}
+      conversation={conversation}
+    />
+  ) : (
+    <QuestionFileOffer id={id} conversation={conversation} />
+  );
+}
+
+function QuestionViewOffer({
+  id,
+  conversation,
+}: {
+  id: string;
+  conversation: string;
+}) {
+  const [result, setResult] = useState<
+    ViewSummary | "missing" | "unavailable"
+  >();
+  useEffect(() => {
+    const request = new AbortController();
+    void findView(id, request.signal, conversation).then(
+      (view) => {
+        if (!request.signal.aborted)
+          setResult(view?.conversation_id === conversation ? view : "missing");
+      },
+      () => {
+        if (!request.signal.aborted) setResult("unavailable");
+      },
+    );
+    return () => request.abort();
+  }, [id, conversation]);
+  return typeof result === "object" ? (
+    <QuestionOfferActions
+      item={{ kind: "view", view: result }}
+      title={result.title}
+    />
+  ) : (
+    <QuestionOfferStatus state={result ?? "loading"} />
+  );
+}
+
+function QuestionFileOffer({
+  id,
+  conversation,
+}: {
+  id: string;
+  conversation: string;
+}) {
+  const state = useFileOffer(id);
+  if (state.state !== "ready")
+    return (
+      <QuestionOfferStatus
+        state={state.state === "removed" ? "missing" : state.state}
+      />
+    );
+  const offer = state.manifest.offer;
+  if (offer.conversation_id !== conversation)
+    return <QuestionOfferStatus state="missing" />;
+  return (
+    <QuestionOfferActions
+      item={{ kind: "file", offer, state }}
+      title={offer.title}
+    />
+  );
+}
+
+function QuestionOfferStatus({
+  state,
+}: {
+  state: "missing" | "loading" | "unavailable";
+}) {
+  const t = useText(openQuestionsText);
+  return (
+    <span data-testid="open-question-offer-status" role="status">
+      {t.offerStatus[state]}
+    </span>
+  );
+}
+
+function QuestionOfferActions({
+  item,
+  title,
+}: {
+  item: AssetItem;
+  title: string;
+}) {
+  const controls = useContext(OfferContext);
+  const t = useText(openQuestionsText);
+  if (!controls) return <QuestionOfferStatus state="unavailable" />;
+  return (
+    <div className="ah-question-offer">
+      <ControlButton
+        size="row"
+        data-testid="open-question-offer"
+        onPress={(event) => controls.toggle(item, event.target as HTMLElement)}
+      >
+        <Icon name={item.kind === "view" ? "external" : "file"} /> {title}
+      </ControlButton>
+      <ControlButton
+        size="row"
+        variant="quiet"
+        data-testid="open-question-offer-tab"
+        aria-label={t.offerTab(title)}
+        onPress={() => controls.openTab(item)}
+      >
+        <Icon name="external" />
+      </ControlButton>
+    </div>
+  );
+}
+
 /** One view offer card. Every card of the same view shows the one address
  * state the person's store holds, and waits with the others while a change
  * to it is on its way. */

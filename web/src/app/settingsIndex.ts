@@ -797,6 +797,17 @@ export const settingsSections = [
         desc: "Pidä yksi OneDrive- tai SharePoint-kansio palvelimella.",
       },
       {
+        id: "open-question-pages",
+        label: "Avoimen kysymyksen sivu",
+        kw: [
+          "avoimet kysymykset",
+          "lisätietoa",
+          "open questions",
+          "answer options",
+        ],
+        desc: "Lue agentin selitys ja vastaa napilla tai omin sanoin.",
+      },
+      {
         id: "reply-display-hint",
         label: "Vihje agentille näytetyistä vastauksista",
         kw: ["vastauksen loppu", "näkyvyys", "reply ending", "reply display"],

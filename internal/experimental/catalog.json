@@ -6,6 +6,7 @@
     { "id": "microsoft-folder-pin", "landed": true },
     { "id": "microsoft-protected", "landed": true },
     { "id": "reply-display-hint", "landed": true },
+    { "id": "open-question-pages", "landed": true },
     { "id": "subscription-usage", "landed": true },
     { "id": "internal-sharing", "landed": true },
     { "id": "following-shares", "landed": true },
@@ -90,6 +91,14 @@
         "shows": "Vihje auttaa agenttia aloittamaan tuloksesta, joka voi olla sinulle uusi. Näkyminen ei tarkoita, että luit vastauksen tai hyväksyit jotain.",
         "needs": "Vihje välittyy mallipalvelulle viestisi yhteydessä. Claude-tilausyhteydessä vihjettä ei käytetä. Pelkkä lukeminen ei lähetä vihjettä eikä käynnistä agenttia.",
         "caption": "Vihje seuraavan viestin mukana"
+      },
+      "open-question-pages": {
+        "name": "Avoimen kysymyksen sivu",
+        "desc": "Lue, miksi agentti kysyy ja mitä vaihtoehdoista seuraa.",
+        "where": "Viestikentän yläpuolella: Avoimet kysymykset.",
+        "shows": "Agentin selitys ja vastausnapit. Voit vastata myös omin sanoin.",
+        "needs": "Agentti saa uudet kentät seuraavan kerran, kun sen Pi käynnistyy.",
+        "caption": "Lisätietoa"
       },
       "following-shares": {
         "name": "Jako seuraa uusia versioita",
@@ -245,6 +254,14 @@
         "shows": "The hint helps the agent lead with a result that may be new to you. Display doesn't imply that you read or approved anything.",
         "needs": "The hint goes to the model provider with your message. It isn't used with a Claude subscription connection. Reading alone doesn't send a hint or start the agent.",
         "caption": "Hint with your next message"
+      },
+      "open-question-pages": {
+        "name": "Open question pages",
+        "desc": "Read why the agent is asking and what each choice would mean.",
+        "where": "Above the message field: Open questions.",
+        "shows": "The agent’s explanation and answer buttons. You can also answer in your own words.",
+        "needs": "The agent gets the new fields the next time its Pi starts.",
+        "caption": "More details"
       },
       "following-shares": {
         "name": "Shares that follow new versions",

@@ -377,6 +377,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Microsoft folder on the server",
         desc: "Keep one OneDrive or SharePoint folder on the server.",
       },
+      "open-question-pages": {
+        label: "Open question pages",
+        desc: "Read the agent’s explanation and answer with a button or in your own words.",
+      },
       "reply-display-hint": {
         label: "Show the agent which reply endings appeared",
         desc: "Your message can tell the agent how many recent reply endings were visible in this tab.",
