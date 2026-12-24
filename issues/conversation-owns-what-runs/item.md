@@ -65,3 +65,7 @@ Each slice is its own issue once ADR 0052 is accepted.
 ### 2026-12-24T04:15:06Z · @jari
 
 (via conductor) Jari 24.12.2026: the fix ships to everyone directly, not as an experiment (question 4). Question 3 is changed: refusing to archive because the workers' state cannot be read needs a way past it, some kind of force option. Idea to work out: an agent could archive its own conversation. Questions 1 and 2 are not answered yet.
+
+### 2026-12-24T20:23:30Z · @jari
+
+24.12.2026 (via conductor): archiving a conversation without a successor stops its unfinished worker. The person is told first what stops, and the work stays in its branch. In a handoff workers move, as before. This was the last open choice before implementation; it ships to everyone, not as an experiment.
