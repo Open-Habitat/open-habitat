@@ -53,6 +53,28 @@ func (r *ruleSwitch) read() (siterules.Snapshot, error) {
 	return siterules.Snapshot{}, nil
 }
 
+func TestMicrosoftCeilingReadsAppliedRulesAtUse(t *testing.T) {
+	rules := &ruleSwitch{}
+	ceiling := siteRulesReader(rules.read).microsoftCeiling
+	if got := ceiling(); got != siterules.MicrosoftFull {
+		t.Fatal("an earlier snapshot should retain Full", got)
+	}
+	rules.now.Store(&siterules.Snapshot{Revision: 7, Entries: []siterules.Fact{{Entry: siterules.Entry{
+		Key: siterules.Key{ID: siterules.MicrosoftMaxLevel, For: siterules.Everyone}, Value: json.RawMessage(`"read"`),
+	}}}})
+	if got := ceiling(); got != siterules.MicrosoftRead {
+		t.Fatal("did not reread the ceiling", got)
+	}
+	rules.bad.Store(true)
+	if got := ceiling(); got != siterules.MicrosoftOff {
+		t.Fatal("unreadable rules didn't fail closed", got)
+	}
+	legacy := siteRulesReader(func() (siterules.Snapshot, error) { return siterules.Snapshot{}, core.ErrOperatorFileMissing })
+	if got := legacy.microsoftCeiling(); got != siterules.MicrosoftFull {
+		t.Fatal("a pre-rules installation did not retain Full", got)
+	}
+}
+
 func modelProviders(r piModelsResponse) []string {
 	out := []string{}
 	for _, m := range r.Models {
