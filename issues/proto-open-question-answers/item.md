@@ -1,6 +1,6 @@
 ---
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 type: improvement
 reporter: jari
 status: open
@@ -91,3 +91,7 @@ Jari 23.12.2026 on round 1: direction 1 Paneeli (all questions in the side panel
 ### 2026-12-23T19:21:08Z · @conductor
 
 Jari 23.12.2026 (riff on Lisätietoa): the agent has a free hand to write the explanation in a way the person understands (no fixed structure); a short effect line under each answer button is good; add a 'Kysy selvennystä' button. Where the explanation opens is still open: round 2 draws the alternatives.
+
+### 2026-12-24T02:59:40Z · @jari
+
+(via conductor) Jari 24.12.2026: round 2, direction 2 Sivu. Next: riff how asking the agent for clarification happens on that page.

@@ -30,3 +30,9 @@ Changing a sharing button cannot pause an already distributed URL or an open gue
 ### 2026-12-23T23:23:07Z · @conductor
 
 Taken before the Microsoft, cloud and browser rules: the order in the lane was only sequencing, and pausing public links is what administrators ask for first.
+
+## Decisions
+
+### 2026-12-24T02:59:40Z · @jari
+
+(via conductor) Jari 24.12.2026: every public link whose time limit has run out closes at once, whichever way the limit was set. This reverses the exception for a maximum declared in site.json.

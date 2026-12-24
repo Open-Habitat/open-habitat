@@ -80,3 +80,7 @@ Jari 29.11.2026: the system font (B). Use established terms (智能体 in zh-CN)
 ### 2026-12-23T19:29:26Z · @jari
 
 (via conductor) Jari 23.12.2026: go for the Chinese translation as unattended night work. Stage 2 (zh-CN) first, complete and marked Beta; stage 3 (zh-TW) follows once stage 2 has landed. Stage 4, native review, stays external.
+
+### 2026-12-24T02:59:40Z · @jari
+
+(via conductor) Jari 24.12.2026: have the screens of both variants gone through one at a time for how they look, and ask for native readers publicly as part of the release work.
