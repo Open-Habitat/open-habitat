@@ -182,6 +182,14 @@ export function ServerIntegrationsSettings({ csrf }: { csrf?: string }) {
       microsoftRuleHref={
         rulesShown ? settingsHref("saannot", "rule-microsoft") : undefined
       }
+      cloudRuleHrefs={
+        rulesShown
+          ? {
+              google: settingsHref("saannot", "rule-google"),
+              dropbox: settingsHref("saannot", "rule-dropbox"),
+            }
+          : undefined
+      }
       onboardingHref={settingsHref("kayttoonotto")}
       onOpenOnboarding={() => navigate(settingsHref("kayttoonotto"))}
       onSave={(provider, fields) => change(provider, fields)}

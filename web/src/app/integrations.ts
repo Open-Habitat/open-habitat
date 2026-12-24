@@ -71,6 +71,7 @@ export type LoginKind =
 export type SkillState = "current" | "none" | "blocked" | "failed";
 
 export type MicrosoftLimit = "nosend" | "drafts" | "read" | "off";
+export type CloudLimit = "read" | "app_folder" | "off";
 
 export type Provider = {
   id: ProviderId;
@@ -93,12 +94,13 @@ export type Provider = {
   levels?: {
     id: Level;
     available: boolean;
-    reason?: "application_missing" | "not_offered";
+    reason?: "application_missing" | "not_offered" | "site_rule";
   }[];
   /** Microsoft, while available: the organisations a new connection can be
    * made in, the operator's own first. With one there is nothing to choose. */
   organisations?: Organisation[];
   microsoft_max_level?: MicrosoftLimit;
+  cloud_max_level?: CloudLimit;
 };
 /** An organisation a Microsoft connection can be made in. */
 export type Organisation = {
@@ -163,7 +165,8 @@ export type SyncFailure =
   | "app_changed"
   | "tenant_removed"
   | "outside_tenant"
-  | "microsoft_site_rule";
+  | "microsoft_site_rule"
+  | "cloud_site_rule";
 export type Account = {
   provider: ProviderId;
   address: string;
@@ -225,6 +228,7 @@ export type Folder = {
 };
 export type LoginFailure =
   | "microsoft_site_rule"
+  | "cloud_site_rule"
   | "expired"
   | "permission_refused"
   | "redirect_rejected"

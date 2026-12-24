@@ -564,6 +564,14 @@ export default settingsIndexLocale("zh-TW", {
         label: "Microsoft 365 存取上限",
         desc: "Habitat 允許的最高 Microsoft 365 存取等級。",
       },
+      "rule-google": {
+        label: "Google存取限制",
+        desc: "允許完整或唯讀存取Google，也可以停用Google連線。",
+      },
+      "rule-dropbox": {
+        label: "Dropbox存取限制",
+        desc: "唯讀可檢視整個Dropbox，但不能修改。只限應用程式資料夾則可修改該資料夾的內容，但無法存取其他資料夾。",
+      },
       "rule-mail": {
         label: "郵件、行事曆和聯絡人",
         desc: "Habitat中是否可以使用IMAP、CalDAV和CardDAV帳號（包括iCloud）。",

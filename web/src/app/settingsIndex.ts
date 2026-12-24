@@ -1084,6 +1084,18 @@ export const settingsSections = [
         desc: "Korkein Microsoft 365 -taso, jonka Habitat sallii.",
       },
       {
+        id: "rule-google",
+        label: "Googlen käyttöraja",
+        kw: ["google", "gmail", "drive"],
+        desc: "Salli täydet oikeudet tai vain luku tai poista Google-yhteydet käytöstä.",
+      },
+      {
+        id: "rule-dropbox",
+        label: "Dropboxin käyttöraja",
+        kw: ["dropbox", "sync", "sovelluskansio"],
+        desc: "Vain luku kattaa koko Dropboxin ilman kirjoitusoikeutta. Vain sovelluskansio sallii muutokset siinä kansiossa, mutta ei pääsyä muihin kansioihin.",
+      },
+      {
         id: "rule-mail",
         label: "Sähköposti, kalenteri ja yhteystiedot",
         kw: ["imap", "caldav", "carddav", "icloud", "mail accounts"],

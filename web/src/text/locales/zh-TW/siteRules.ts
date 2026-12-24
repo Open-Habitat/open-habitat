@@ -55,6 +55,25 @@ export default locale("zh-TW", siteRulesText, {
     mirror:
       "不會再上傳。開始唯讀同步時，本機差異會備份到 ~/.local/share/rclone/microsoft-backups/。",
   },
+  cloud: {
+    full: "完整存取",
+    read: "唯讀",
+    app_folder: "只限應用程式資料夾",
+    off: "停用",
+    above: "本站的存取限制不允許使用這個等級。",
+    paused: (level) =>
+      `本站的存取限制是「${level}」。這個連線與同步已暫停，登入和伺服器上的檔案都會保留。`,
+    consequences:
+      "不符合此限制的連線會暫停，不會在暫停前再上傳一次。登入和伺服器上的檔案會保留。若要變更帳號的存取等級，請重新登入。",
+    boundary:
+      "此限制只適用於Habitat，不影響其他應用程式，也不會撤銷服務已授予的權限。",
+    noFinal: "切換前，已暫停的連線不會上傳伺服器上的變更。",
+    mirrorBackup: "開始鏡像同步時，會備份將被取代的檔案。",
+    replacementFolder:
+      "如果已換用其他應用程式，就會同步到另一個資料夾。舊資料夾會保留。",
+    alreadyConnected:
+      "這個帳號已連接。請在帳號卡片上點選「變更等級…」，再選擇存取等級。",
+  },
   full: "允許完整存取權",
   talk: "僅限交談",
   gallery: "擴充功能庫",

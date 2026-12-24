@@ -24,6 +24,7 @@ import {
   appleGroups,
   appleServiceOf,
   appleServices,
+  type CloudLimit,
   clockTime,
   connectionRow,
   type Folder,
@@ -77,6 +78,10 @@ const rules = liveText(siteRulesText);
 const microsoftSitePaused = (a: Account) =>
   a.services.some(
     (s) => s.state === "paused" && s.failure === "microsoft_site_rule",
+  );
+const cloudSitePaused = (a: Account) =>
+  a.services.some(
+    (s) => s.state === "paused" && s.failure === "cloud_site_rule",
   );
 
 /** Microsoft serves several organisations here, so the person chooses one
@@ -348,7 +353,7 @@ function gets(
   service: Service,
   grant?: Account["grant"],
 ): ReactNode {
-  if (service.state === "paused" && provider === "microsoft")
+  if (service.state === "paused")
     return service.directory
       ? txt.folder(<code>{service.directory}</code>)
       : null;
@@ -778,9 +783,11 @@ export function AccountCard({
   pinCSRF,
   pinPaused,
   microsoftLimit,
+  cloudLimit,
 }: {
   account: Account;
   microsoftLimit?: MicrosoftLimit;
+  cloudLimit?: CloudLimit;
   pinCSRF?: string;
   /** A site rule has paused folder sync. */
   pinPaused?: boolean;
@@ -886,7 +893,15 @@ export function AccountCard({
           {txt.remove}
         </ControlButton>
       </div>
-      {microsoftLimit && microsoftSitePaused(account) ? (
+      {cloudLimit && cloudSitePaused(account) ? (
+        <ServiceFailureRow
+          className="ig-service-notice"
+          announce="status"
+          data-testid="integration-cloud-paused"
+          status="info"
+          message={rules.cloud.paused(rules.cloud[cloudLimit])}
+        />
+      ) : microsoftLimit && microsoftSitePaused(account) ? (
         <ServiceFailureRow
           className="ig-service-notice"
           announce="status"
@@ -937,7 +952,7 @@ export function AccountCard({
           {txt.dropboxIdentityPending}
         </p>
       )}
-      <GrantNotice account={account} />
+      {!cloudSitePaused(account) && <GrantNotice account={account} />}
       <SignInLine account={account} />
       {account.services.map((s) => (
         <Fragment key={s.id}>
@@ -1016,6 +1031,7 @@ export function AccountCard({
                 </span>
               ) : // Not checked now: a check time would say it was.
               s.state !== "pending_first_sync" &&
+                s.state !== "paused" &&
                 clockTime(account.checked_at) ? (
                 <span data-testid="integration-checked-at" className="ig-meta">
                   {txt.checkedAt(clockTime(account.checked_at) ?? "")}
@@ -1377,7 +1393,9 @@ export function IntegrationsOverview({
               : p.unavailable_reason === "site_rule"
                 ? p.microsoft_max_level
                   ? rules.microsoft.above
-                  : txt.ruleOffersNone
+                  : p.cloud_max_level
+                    ? rules.cloud.above
+                    : txt.ruleOffersNone
                 : txt.unavailableHere
           }
         />
@@ -1541,6 +1559,7 @@ export function IntegrationsOverview({
                     pinCSRF={pinCSRF}
                     pinPaused={pinPaused}
                     microsoftLimit={p.microsoft_max_level}
+                    cloudLimit={p.cloud_max_level}
                     organisation={
                       several && a.tenant_id
                         ? organisationLabel(a.tenant_id, p, a.organisation)
@@ -1554,13 +1573,17 @@ export function IntegrationsOverview({
                     checking={isChecking(a)}
                     onCheck={() => onCheck(a)}
                     onSignInAgain={
-                      p.available && !microsoftSitePaused(a)
+                      p.available &&
+                      !microsoftSitePaused(a) &&
+                      !cloudSitePaused(a)
                         ? () => onSignInAgain(a)
                         : undefined
                     }
                     onChangeLevel={
                       p.available &&
                       p.levels &&
+                      (!cloudSitePaused(a) ||
+                        p.levels.some((level) => level.available)) &&
                       onChangeLevel &&
                       (!microsoftSitePaused(a) ||
                         !a.tenant_id ||
@@ -2679,6 +2702,14 @@ function FailedStep({
           {restart}
         </>
       );
+    case "cloud_site_rule":
+      return (
+        <ServiceFailureRow
+          announce="alert"
+          status="info"
+          message={rules.cloud.above}
+        />
+      );
     case "microsoft_site_rule":
       return (
         <ServiceFailureRow
@@ -2732,7 +2763,11 @@ function FailedStep({
             data-testid="integration-already-connected"
           >
             <Icon name="warning" />
-            <span>{txt.alreadyConnected()}</span>
+            <span>
+              {view.provider === "dropbox"
+                ? rules.cloud.alreadyConnected
+                : txt.alreadyConnected()}
+            </span>
           </p>
           {restart}
         </>
@@ -3154,7 +3189,9 @@ function LevelChoice({
                     ? rules.microsoft.above
                     : l.reason === "not_offered"
                       ? notOffered(provider.id, l.id)
-                      : txt.levelNeedsApp(copy.name)}
+                      : l.reason === "site_rule"
+                        ? rules.cloud.above
+                        : txt.levelNeedsApp(copy.name)}
               </span>
               {l.available && level === l.id ? (
                 <ul className="ig-level-svc">
@@ -3218,8 +3255,21 @@ function LevelChange({
     const name = serviceName(provider.id, file);
     const after = levelAccess(level, file);
     const rootChanges = appFolder(account.level) !== appFolder(level);
-    if (before === "full" && (after !== "full" || rootChanges))
+    const cloudPaused = cloudSitePaused(account);
+    if (cloudPaused && synced) items.push(["refresh", rules.cloud.noFinal]);
+    else if (
+      !cloudPaused &&
+      before === "full" &&
+      (after !== "full" || rootChanges)
+    )
       items.push(["refresh", txt.finalSync(name)]);
+    if (
+      cloudPaused &&
+      synced &&
+      account.level === "app_folder" &&
+      level === "app_folder"
+    )
+      items.push(["folder", rules.cloud.replacementFolder]);
     if (rootChanges)
       items.push([
         "folder",
@@ -3234,6 +3284,8 @@ function LevelChange({
             ? txt.becomesMirrorKept(name)
             : txt.becomesMirror(name),
       ]);
+    if (after === "read" && cloudPaused && synced && before !== "read")
+      items.push(["folder", rules.cloud.mirrorBackup]);
     if (after === "full" && before === "read" && !rootChanges)
       items.push([
         "folder",
@@ -3357,7 +3409,10 @@ function Intro({
       variant="primary"
       isDisabled={
         provider.levels !== undefined &&
-        (!level || (account !== undefined && level === current))
+        (!offered.some((l) => l.id === level) ||
+          (account !== undefined &&
+            level === current &&
+            !cloudSitePaused(account)))
       }
       onPress={() => onContinue(level)}
     >

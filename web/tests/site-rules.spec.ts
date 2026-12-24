@@ -41,6 +41,61 @@ for (const width of [1440, 390]) {
         locale,
         reducedMotion: "reduce",
       });
+      test("@cloud-ceilings Google and Dropbox offer different limits, preview the pause and restore defaults", async ({
+        page,
+      }) => {
+        await login(page);
+        await selectExperiment(page);
+        await page.goto("/settings/rules");
+        const google = page.getByTestId("rule-google");
+        const dropbox = page.getByTestId("rule-dropbox");
+        await expect(google.getByTestId("segment-app_folder")).toHaveCount(0);
+        await expect(google.getByTestId("segment-full")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await expect(dropbox.getByTestId("segment-app_folder")).toBeVisible();
+        await dropbox.getByTestId("segment-read").click();
+        await expect(dropbox.getByTestId("rule-preview")).toContainText(
+          locale === "fi-FI"
+            ? "ilman viimeistä lähetystä"
+            : "without a final upload",
+        );
+        await dropbox.getByTestId("rule-save").click();
+        await expect(dropbox.getByTestId("segment-read")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await dropbox.getByTestId("segment-app_folder").click();
+        await dropbox.getByTestId("rule-save").click();
+        await expect(dropbox.getByTestId("segment-app_folder")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await google.getByTestId("segment-off").click();
+        await google.getByTestId("rule-save").click();
+        await expect(google.getByTestId("segment-off")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await page.reload();
+        await expect(dropbox.getByTestId("segment-app_folder")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await google.getByTestId("rule-reset").click();
+        await google.getByTestId("rule-save").click();
+        await expect(google.getByTestId("segment-full")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+      });
+
       test("rules navigation, lock, inline preview, cancel, save and reset", async ({
         page,
       }) => {
@@ -424,6 +479,71 @@ test.describe("rules conflicts and access", () => {
     locale: "en-US",
     reducedMotion: "reduce",
   });
+  test("@cloud-ceilings a paused Dropbox account shows its separate-root choice without a final upload", async ({
+    page,
+  }) => {
+    await login(page);
+    // The catalog's rule enforcement is exercised separately against the
+    // native entry. This projection keeps the browser from needing OAuth.
+    await page.route("**/api/v1/integrations", (route) =>
+      route.fulfill({
+        json: {
+          schema_version: 1,
+          providers: [
+            {
+              id: "dropbox",
+              available: true,
+              login: "pasted_redirect",
+              services: ["dropbox"],
+              cloud_max_level: "app_folder",
+              levels: [
+                { id: "full", available: false, reason: "site_rule" },
+                { id: "app_folder", available: true },
+                { id: "read", available: false, reason: "site_rule" },
+              ],
+            },
+          ],
+          accounts: [
+            {
+              provider: "dropbox",
+              address: "dbid:Synthetic_Account",
+              email: "folder@example.test",
+              level: "full",
+              checked_at: "2026-12-01T10:00:00Z",
+              services: [
+                {
+                  id: "dropbox",
+                  access: "full",
+                  state: "paused",
+                  failure: "cloud_site_rule",
+                  directory: "~/cloud/dropbox/dbid:Synthetic_Account",
+                },
+              ],
+            },
+          ],
+          skill: "none",
+        },
+      }),
+    );
+    await page.goto("/settings/agent-data");
+    const card = page.getByTestId("integration-account-dropbox");
+    await expect(card.getByTestId("integration-cloud-paused")).toContainText(
+      "App folder only",
+    );
+    await expect(card.getByTestId("integration-remove-open")).toBeVisible();
+    await expect(card.getByTestId("integration-reauth")).toHaveCount(0);
+    await card.getByTestId("integration-change-level").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByTestId("integration-level-read")).toContainText(
+      "not allowed by the site's access limit",
+    );
+    await expect(dialog).toContainText(
+      "will not upload local changes before switching",
+    );
+    await expect(dialog).toContainText("in its own folder");
+    await expect(dialog.getByTestId("integration-continue")).toBeEnabled();
+  });
+
   test("a competing change discards stale confirmation and reloads the applied value", async ({
     page,
   }) => {

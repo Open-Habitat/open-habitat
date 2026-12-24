@@ -564,6 +564,14 @@ export default settingsIndexLocale("zh-CN", {
         label: "Microsoft 365 访问上限",
         desc: "Habitat 允许的最高 Microsoft 365 访问级别。",
       },
+      "rule-google": {
+        label: "Google访问限制",
+        desc: "允许完全访问或只读访问Google，或停用Google连接。",
+      },
+      "rule-dropbox": {
+        label: "Dropbox访问限制",
+        desc: "只读可以查看整个Dropbox，但不能修改。仅应用文件夹可以修改该文件夹的内容，但不能访问其他文件夹。",
+      },
       "rule-mail": {
         label: "邮件、日历和通讯录",
         desc: "Habitat中是否可以使用IMAP、CalDAV和CardDAV账号（包括iCloud）。",

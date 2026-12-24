@@ -55,6 +55,27 @@ const fi = {
     mirror:
       "Viimeistä lähetystä ei tehdä. Kun vain luku -synkronointi alkaa, paikalliset erot varmuuskopioidaan kansioon ~/.local/share/rclone/microsoft-backups/.",
   },
+  cloud: {
+    full: "Täysi",
+    read: "Vain luku",
+    app_folder: "Vain sovelluskansio",
+    off: "Ei käytössä",
+    above: "Sivuston käyttöraja ei salli tätä tasoa.",
+    paused: (level: string) =>
+      `Sivuston käyttöraja on ${level}. Yhteys ja sen synkronointi ovat tauolla. Kirjautuminen ja paikalliset tiedostot säilyvät.`,
+    consequences:
+      "Tähän rajaan sopimattomat yhteydet menevät tauolle ilman viimeistä lähetystä. Kirjautumiset ja paikalliset tiedostot säilyvät. Käyttötaso vaihtuu vain kirjautumalla uudelleen.",
+    boundary:
+      "Raja koskee Habitatia, ei muualla toimivia sovelluksia eikä palvelun jo myöntämiä oikeuksia.",
+    noFinal:
+      "Tauolla olevasta yhteydestä ei lähetetä paikallisia muutoksia ennen vaihtoa.",
+    mirrorBackup:
+      "Kun peilaus alkaa, korvattavat paikalliset tiedostot varmuuskopioidaan.",
+    replacementFolder:
+      "Jos sovellus on vaihtunut, se synkronoituu eri kansioon. Vanha kansio säilyy.",
+    alreadyConnected:
+      "Tili on jo yhdistetty. Valitse uusi kirjautumistaso tilin kortista kohdasta Vaihda taso….",
+  },
   full: "Täydet oikeudet sallittu",
   talk: "Vain keskustelu",
   gallery: "Laajennusvalikoima",
@@ -175,6 +196,27 @@ export const siteRulesText = catalog(
       above: "This level is above the site's Microsoft 365 limit.",
       mirror:
         "There is no final upload. When read-only sync starts, local differences are backed up in ~/.local/share/rclone/microsoft-backups/.",
+    },
+    cloud: {
+      full: "Full",
+      read: "Read only",
+      app_folder: "App folder only",
+      off: "Off",
+      above: "This level is not allowed by the site's access limit.",
+      paused: (level) =>
+        `The site's access limit is ${level}. This connection and its sync are paused. Your sign-in and local files are kept.`,
+      consequences:
+        "Connections that don't fit this limit pause without a final upload. Sign-ins and local files are kept. Changing an account's level requires signing in again.",
+      boundary:
+        "This limits Habitat, not other apps or permissions the provider has already granted.",
+      noFinal:
+        "The paused connection will not upload local changes before switching.",
+      mirrorBackup:
+        "When the mirror starts, it backs up local files it replaces.",
+      replacementFolder:
+        "If the app has changed, it syncs to a separate folder. The old folder is kept.",
+      alreadyConnected:
+        "This account is already connected. Choose a level through Change level on the account's card.",
     },
     full: "Full rights allowed",
     talk: "Talking only",

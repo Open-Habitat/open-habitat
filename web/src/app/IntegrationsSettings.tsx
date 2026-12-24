@@ -482,6 +482,27 @@ export function IntegrationsSettings({
         stage: { stage: "login", view: next },
       });
     } catch (e) {
+      if (
+        e instanceof Refused &&
+        e.code === "capability_off" &&
+        (provider.id === "google" || provider.id === "dropbox")
+      ) {
+        setFlow({
+          provider,
+          level,
+          tenant,
+          stage: {
+            stage: "login",
+            view: {
+              schema_version: 1,
+              state: "failed",
+              provider: provider.id,
+              failure: "cloud_site_rule",
+            },
+          },
+        });
+        return;
+      }
       // An organisation the server stopped serving since the page was read
       // is named by its label, as the other refusals in it are.
       const text =

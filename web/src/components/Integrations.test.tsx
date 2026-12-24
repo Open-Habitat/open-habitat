@@ -1252,6 +1252,112 @@ describe("account levels", () => {
   });
 });
 
+describe("site access limit on a cloud connection", () => {
+  const account: Account = {
+    provider: "dropbox",
+    address: "dbid:Synthetic_Account",
+    email: "folder@example.test",
+    checked_at: "2026-12-01T10:00:00Z",
+    level: "app_folder",
+    services: [
+      {
+        id: "dropbox",
+        access: "full",
+        state: "paused",
+        failure: "cloud_site_rule",
+        directory: "~/cloud/dropbox-app-folder/synthetic",
+      },
+    ],
+  };
+  const provider: Provider = {
+    id: "dropbox",
+    available: true,
+    login: "pasted_redirect",
+    cloud_max_level: "app_folder",
+    services: ["dropbox"],
+    levels: [
+      { id: "full", available: false, reason: "site_rule" },
+      { id: "app_folder", available: true },
+      { id: "read", available: false, reason: "site_rule" },
+    ],
+  };
+
+  it("keeps removal and explicit reauthorization, but not a check timestamp or implicit renewal", () => {
+    const view = render(
+      <IntegrationsOverview
+        list={{
+          schema_version: 1,
+          skill: "none",
+          accounts: [account],
+          providers: [provider],
+        }}
+        checking={new Set()}
+        onCheck={noop}
+        onConnect={noop}
+        onSignInAgain={noop}
+        onChangeLevel={noop}
+        onRemove={noop}
+      />,
+    );
+    const card = within(view.getByTestId("integration-account-dropbox"));
+    expect(card.getByTestId("integration-cloud-paused").textContent).toContain(
+      "Tauolla".toLowerCase(),
+    );
+    expect(card.getByText(account.services[0].directory ?? "")).toBeTruthy();
+    expect(card.queryByTestId("integration-checked-at")).toBeNull();
+    expect(card.queryByTestId("integration-reauth")).toBeNull();
+    expect(card.getByTestId("integration-remove-open")).toBeTruthy();
+    expect(card.getByTestId("integration-change-level")).toBeTruthy();
+    view.rerender(
+      <IntegrationsOverview
+        list={{
+          schema_version: 1,
+          skill: "none",
+          accounts: [account],
+          providers: [
+            {
+              ...provider,
+              available: false,
+              unavailable_reason: "site_rule",
+              cloud_max_level: "off",
+            },
+          ],
+        }}
+        checking={new Set()}
+        onCheck={noop}
+        onConnect={noop}
+        onSignInAgain={noop}
+        onChangeLevel={noop}
+        onRemove={noop}
+      />,
+    );
+    expect(card.getByTestId("integration-remove-open")).toBeTruthy();
+    expect(card.queryByTestId("integration-change-level")).toBeNull();
+  });
+
+  it("allows explicit sign-in at the same permitted mode after an app change without promising a last sync", () => {
+    const start = vi.fn();
+    const view = render(
+      <ConnectDialog
+        provider={provider}
+        stage={{ stage: "intro", account }}
+        onContinue={start}
+        onPassword={noop}
+        onPaste={noop}
+        onFolders={noop}
+        onRestart={noop}
+        onClose={noop}
+      />,
+    );
+    const intro = view.getByTestId("integration-level-change").parentElement;
+    expect(intro?.textContent).toContain("Vanha kansio säilyy.");
+    expect(intro?.textContent).toContain("ei lähetetä paikallisia muutoksia");
+    expect(intro?.textContent).not.toContain("vielä kerran");
+    view.getByTestId("integration-continue").click();
+    expect(start).toHaveBeenCalledWith("app_folder");
+  });
+});
+
 describe("Microsoft without a folder step", () => {
   const microsoft: Provider = {
     id: "microsoft",

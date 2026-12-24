@@ -52,6 +52,10 @@ const allRules = (first: object) => [
   fixed("microsoft.max_level", "full", {
     choices: ["full", "nosend", "drafts", "read", "off"],
   }),
+  fixed("google.max_level", "full", { choices: ["full", "read", "off"] }),
+  fixed("dropbox.max_level", "full", {
+    choices: ["full", "read", "app_folder", "off"],
+  }),
   fixed("shared_conversations", "full", { choices: ["full", "talk", "off"] }),
   fixed("experiments", "all", { members: [] }),
 ];

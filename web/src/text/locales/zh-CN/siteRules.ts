@@ -55,6 +55,24 @@ export default locale("zh-CN", siteRulesText, {
     mirror:
       "不会再上传。开始只读同步时，本地差异会备份到 ~/.local/share/rclone/microsoft-backups/。",
   },
+  cloud: {
+    full: "完全访问",
+    read: "只读",
+    app_folder: "仅应用文件夹",
+    off: "停用",
+    above: "本站的访问限制不允许使用此级别。",
+    paused: (level) =>
+      `本站的访问限制为「${level}」。此连接及其同步已暂停。登录和服务器上的文件会保留。`,
+    consequences:
+      "不符合此限制的连接会暂停，不会再上传一次。登录和服务器上的文件会保留。要更改账号的访问级别，必须重新登录。",
+    boundary:
+      "此限制只适用于Habitat，不影响其他应用，也不会撤销服务已授予的权限。",
+    noFinal: "切换前，已暂停的连接不会上传服务器上的更改。",
+    mirrorBackup: "镜像同步开始时，会备份将被替换的文件。",
+    replacementFolder: "如果应用已更换，会同步到另一个文件夹。旧文件夹会保留。",
+    alreadyConnected:
+      "此账号已连接。请在账号卡片上点选「更改级别…」，然后选择访问级别。",
+  },
   full: "允许完全访问权限",
   talk: "仅限交谈",
   gallery: "扩展库",

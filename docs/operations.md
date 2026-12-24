@@ -1159,6 +1159,26 @@ Register only the acceptable levels for a firm legacy grant limit, and
 retire and revoke broader applications already in use at Microsoft. Habitat
 does not revoke tokens or remove local files because of a site rule.
 
+`google.max_level` accepts `"full"` (default), `"read"`, or `"off"`.
+`dropbox.max_level` also accepts `"app_folder"`. Dropbox `"read"` means
+read-only access to the whole account, while `"app_folder"` allows changes in
+one app's folder and no access to the rest of Dropbox. Neither includes the
+other. Full offers all registered modes; a Dropbox App folder registration
+works without a Full Dropbox registration.
+
+An incompatible Google or Dropbox connection pauses as a whole, including
+its sync. Habitat keeps the sign-in and local files and does not upload one
+last time. Restoring a compatible rule resumes an otherwise valid login.
+The person can remove a paused connection or explicitly sign in again at an
+allowed level. Dropbox uses a separate local folder when the remote root
+changes. A legacy Dropbox connection whose identity was never verified may
+need the previous rule restored before Habitat can identify it for renewal;
+it can still be removed without deleting its local files.
+
+These rules stop activity Habitat manages, not a native client run from the
+shell. They do not narrow or revoke grants at Google or Dropbox: use the
+provider's registration and grant controls to enforce that boundary.
+
 `public_links` also covers links people have already sent. At zero, public
 links are paused and whoever opens a still-current link reads why. Under a
 positive limit, a link expires at the earlier of the owner's chosen end and

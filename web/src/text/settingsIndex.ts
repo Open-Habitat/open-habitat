@@ -556,6 +556,14 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Microsoft 365 access limit",
         desc: "The highest Microsoft 365 level Habitat allows.",
       },
+      "rule-google": {
+        label: "Google access limit",
+        desc: "Allow full or read-only Google access, or turn Google connections off.",
+      },
+      "rule-dropbox": {
+        label: "Dropbox access limit",
+        desc: "Read only covers the whole Dropbox without allowing changes. App folder only allows changes in that folder but no access to other folders.",
+      },
       "rule-mail": {
         label: "Mail, calendar and contacts",
         desc: "Whether IMAP, CalDAV and CardDAV accounts, including iCloud, can be used in Habitat.",

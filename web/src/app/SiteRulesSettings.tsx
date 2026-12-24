@@ -22,6 +22,9 @@ import { usePeopleNames } from "./peopleNames";
 import { shownSettingsSections } from "./settingsIndex";
 import { settingsHref } from "./settingsRoute";
 import {
+  type CloudLevel,
+  dropboxLevels,
+  googleLevels,
   type MicrosoftLevel,
   microsoftLevels,
   previewRule,
@@ -48,6 +51,8 @@ const ruleRows = {
   "ai.own_keys": "rule-own-keys",
   mail_accounts: "rule-mail",
   "microsoft.max_level": "rule-microsoft",
+  "google.max_level": "rule-google",
+  "dropbox.max_level": "rule-dropbox",
   shared_conversations: "rule-shared",
   experiments: "rule-experiments",
 } as const;
@@ -65,6 +70,8 @@ const groups: readonly {
       "ai.own_keys",
       "mail_accounts",
       "microsoft.max_level",
+      "google.max_level",
+      "dropbox.max_level",
       "editor.extensions",
     ],
   },
@@ -197,6 +204,9 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
     if (typeof value === "string") {
       if (id === "microsoft.max_level")
         return t.microsoft[value as MicrosoftLevel];
+      if (id === "google.max_level" || id === "dropbox.max_level")
+        return t.cloud[value as CloudLevel];
+      if (value === "app_folder") return t.cloud.app_folder;
       if (value === "nosend" || value === "drafts" || value === "read")
         return t.microsoft[value];
       return t[value];
@@ -222,6 +232,9 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
         return t.consequences.mail;
       case "microsoft.max_level":
         return t.microsoft.consequences;
+      case "google.max_level":
+      case "dropbox.max_level":
+        return t.cloud.consequences;
       case "editor.extensions":
         return t.consequences.editor;
       case "scheduled_runs":
@@ -328,6 +341,16 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
     const editing = change?.id === row.id;
     const disabled = !csrf || !!change;
     const allowed = row.allowed;
+    const cloud =
+      row.id === "google.max_level" || row.id === "dropbox.max_level";
+    const accessOptions =
+      row.id === "microsoft.max_level"
+        ? microsoftLevels.map((id) => ({ id, label: t.microsoft[id] }))
+        : cloud
+          ? (row.id === "google.max_level" ? googleLevels : dropboxLevels).map(
+              (id) => ({ id, label: t.cloud[id] }),
+            )
+          : undefined;
     const target =
       editing && Array.isArray(change.value)
         ? change.value
@@ -349,6 +372,7 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
           {row.id === "microsoft.max_level" && (
             <span className="s-desc">{t.microsoft.boundary}</span>
           )}
+          {cloud && <span className="s-desc">{t.cloud.boundary}</span>}
           <span className="s-desc">
             {[
               t.everyone,
@@ -372,18 +396,15 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
           )}
         </div>
         <div className="s-val">
-          {row.id === "microsoft.max_level" ? (
+          {accessOptions ? (
             <Segmented
               data-testid="rule-value-choices"
               label={label}
               className="sr-segments"
               value={String(target)}
               isDisabled={disabled || row.locked || !row.available}
-              options={microsoftLevels.map((id) => ({
-                id,
-                label: t.microsoft[id],
-              }))}
-              onChange={(v) => propose(row, v as MicrosoftLevel)}
+              options={accessOptions}
+              onChange={(v) => propose(row, v as MicrosoftLevel | CloudLevel)}
             />
           ) : row.locked || !row.available ? (
             <>

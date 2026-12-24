@@ -1057,6 +1057,7 @@ export function ServerIntegrations({
   canWrite = true,
   rulesHref,
   microsoftRuleHref,
+  cloudRuleHrefs,
   onboardingHref,
   onOpenOnboarding,
   onSave,
@@ -1082,6 +1083,7 @@ export function ServerIntegrations({
    * shown to this administrator. */
   rulesHref?: string;
   microsoftRuleHref?: string;
+  cloudRuleHrefs?: { google: string; dropbox: string };
   onboardingHref: string;
   onOpenOnboarding?: () => void;
   onSave: (provider: AnySection, fields: AppFields) => Promise<AppChange>;
@@ -1162,6 +1164,9 @@ export function ServerIntegrations({
             const app = isAppProvider(p)
               ? apps.apps.find((a) => a.provider === p)
               : undefined;
+            const cloud = p === "google" || p === "dropbox" ? p : undefined;
+            const cloudRuleHref = cloud ? cloudRuleHrefs?.[cloud] : undefined;
+            const cloudPaused = cloud !== undefined && s.kind === "site_rule";
             const step = steps.includes(p);
             const hidden = s.kind !== "ready";
             // A provider's narrower levels are separate applications, offered
@@ -1169,7 +1174,7 @@ export function ServerIntegrations({
             const levels =
               !ms &&
               isAppProvider(p) &&
-              (s.kind === "ready" || s.kind === "needs_app")
+              (s.kind === "ready" || s.kind === "needs_app" || cloudPaused)
                 ? (levelSections[p] ?? [])
                 : [];
             const table = isAppProvider(p) ? (p as TableProvider) : undefined;
@@ -1287,6 +1292,15 @@ export function ServerIntegrations({
                             testId={`si-levels-${p}`}
                           />
                         )}
+                        {catalog?.cloud_max_level && cloudRuleHref && (
+                          <LinkRow
+                            href={cloudRuleHref}
+                            kind="inline"
+                            data-testid={`si-rule-${p}`}
+                          >
+                            {txt.openRule}
+                          </LinkRow>
+                        )}
                         {app && !pending[p] && invalidApp(app) && (
                           <span
                             className="si-bad"
@@ -1356,7 +1370,7 @@ export function ServerIntegrations({
                         <Icon name="refresh" />
                         {txt.refresh}
                       </ControlButton>
-                    ) : s.kind === "site_rule" ? (
+                    ) : s.kind === "site_rule" && !cloudPaused ? (
                       rulesHref ? (
                         <LinkRow
                           href={rulesHref}
@@ -1377,7 +1391,11 @@ export function ServerIntegrations({
                       >
                         {txt.fix}
                       </ControlButton>
-                    ) : s.kind === "needs_app" && isAppProvider(p) ? (
+                    ) : (s.kind === "needs_app" ||
+                        (cloud &&
+                          (cloudPaused || s.kind === "ready") &&
+                          !app?.usable)) &&
+                      isAppProvider(p) ? (
                       <ControlButton
                         data-testid={`si-setup-${p}`}
                         size="row"
@@ -1387,7 +1405,9 @@ export function ServerIntegrations({
                       >
                         {txt.setCredentials}
                       </ControlButton>
-                    ) : s.kind === "ready" && app && isAppProvider(p) ? (
+                    ) : (s.kind === "ready" || cloudPaused) &&
+                      app &&
+                      isAppProvider(p) ? (
                       <span data-testid={`si-menu-${p}`}>
                         <Menu
                           label={txt.credentialsOf(name(p))}
@@ -1476,7 +1496,20 @@ export function ServerIntegrations({
                               msSet.some((x) => x.level === l)
                                 ? levelsTxt.offered
                                 : levelsTxt.noCredentials
-                          : undefined
+                          : catalog?.cloud_max_level
+                            ? (l) => {
+                                const option = catalog.levels?.find(
+                                  (level) => level.id === l,
+                                );
+                                return option?.reason === "site_rule"
+                                  ? txt.ruled
+                                  : option?.available
+                                    ? levelsTxt.offered
+                                    : option?.reason === "application_missing"
+                                      ? levelsTxt.noCredentials
+                                      : "";
+                              }
+                            : undefined
                       }
                     />
                   </li>
@@ -1490,12 +1523,20 @@ export function ServerIntegrations({
                     : levelApp?.usable
                       ? { kind: "ready" }
                       : { kind: "needs_app" };
+                  const offerStatus: Status =
+                    ls.kind === "ready" &&
+                    catalog?.levels?.some(
+                      (option) =>
+                        option.id === level && option.reason === "site_rule",
+                    )
+                      ? { kind: "site_rule" }
+                      : ls;
                   return (
                     <PeopleRow
                       key={section}
                       className="si-row si-level"
                       testId={`si-row-${section}`}
-                      data-status={ls.kind}
+                      data-status={offerStatus.kind}
                       indent
                       name={
                         <span className="si-name">
@@ -1534,7 +1575,7 @@ export function ServerIntegrations({
                             label={txt.notInUse}
                           />
                         ) : (
-                          <Mark key="state" p={section} s={ls} />
+                          <Mark key="state" p={section} s={offerStatus} />
                         ),
                       ]}
                       end={

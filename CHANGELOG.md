@@ -22,6 +22,7 @@ it carries. To upgrade, deliver the successor release and change only
 - **Experiment: Open question pages.** Read why the agent needs a decision, see what each choice would do, and answer with a button or in your own words. Open related views and files straight from the question. Off by default.
 - **Public link time limits.** A positive maximum in `site.json` now applies to links already sent, just like a maximum set on the Rules page. After upgrade, links past that limit close immediately. The address and content are not deleted; owners see why the link expired and can publish it again. The host plan and upgrade report show a count when the gateway’s address store can be read.
 - **Site rule for Microsoft 365.** Set the highest level Habitat offers, from Full to Off. You can offer Read without a Full application. Connections above the limit pause without a final folder upload; sign-ins and local files are kept. The limit also applies to the agent's actions through protected Microsoft connections.
+- **Site rules for Google and Dropbox.** Limit Google to read-only access or turn it off. For Dropbox, choose between reading the whole account, allowing changes in the app's own folder only, or turning access off. Connections outside the rule pause without a final upload. Sign-ins and local files stay, and changing a connection's access requires signing in again.
 
 ### Changed
 

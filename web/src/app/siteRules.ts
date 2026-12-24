@@ -14,6 +14,8 @@ export type RuleId =
   | "ai.own_keys"
   | "mail_accounts"
   | "microsoft.max_level"
+  | "google.max_level"
+  | "dropbox.max_level"
   | "shared_conversations"
   | "experiments";
 /** A list is in the host's own order; an empty one allows none. */
@@ -24,6 +26,7 @@ export type RuleValue =
   | "builtin"
   | "all"
   | MicrosoftLevel
+  | CloudLevel
   | "talk"
   | string[];
 export const microsoftLevels = [
@@ -34,6 +37,9 @@ export const microsoftLevels = [
   "off",
 ] as const;
 export type MicrosoftLevel = (typeof microsoftLevels)[number];
+export const googleLevels = ["full", "read", "off"] as const;
+export const dropboxLevels = ["full", "read", "app_folder", "off"] as const;
+export type CloudLevel = (typeof dropboxLevels)[number];
 export type RuleRoute = {
   id: string;
   payment: "subscription" | "subscription_key" | "api_key";
