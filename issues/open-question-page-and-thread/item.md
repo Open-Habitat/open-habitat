@@ -28,4 +28,5 @@ Situation: the agent asks whether old backups may be deleted. The person opens t
 - [ ] Every clarification and its reply is an ordinary part of the conversation and also shows on the question's page. Each has its own id, so that a reply reaches the right question.
 - [ ] After a clarification the agent may move the recommendation or withdraw the question with a reason, and the page always says so. The buttons keep their order and place.
 - [ ] Waiting while the agent is busy, a reply arriving while the person is elsewhere, a turn that ends without a reply, offline, reload, a second window and a phone behave as the round shows. No waiting time is estimated.
+- [ ] The agent can link up to three of this conversation’s offered views or files by ID. The card and page open them like their conversation offers, or say the offer is missing or withdrawn. The short question text makes web addresses pressable; the explanation uses Markdown links.
 - [ ] Off by default behind its own experiment.
