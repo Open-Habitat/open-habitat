@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { liveText } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { statusText } from "../text/status";
 import { Callout, type CalloutTone } from "./Callout";
 import { HabitatMark, type MarkState } from "./HabitatMark";
@@ -310,8 +311,7 @@ export function ConnectionBanner({
         ) : null
       }
     >
-      {connectionDetail ? `${connectionDetail} ` : ""}
-      {value.detail}
+      {sentences(connectionDetail, value.detail)}
       {hostWriteState === "read_only" &&
       visibleState !== "host-read-only" &&
       visibleState !== "stale"
