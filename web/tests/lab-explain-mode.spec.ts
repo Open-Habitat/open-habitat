@@ -61,6 +61,11 @@ async function answered(page: Page) {
   await expect(page.getByTestId("history-stage-toggle").last()).toBeVisible({
     timeout: 20000,
   });
+  // The turn has settled, so its final reply will not scroll the feed under
+  // a card the test is about to point at.
+  await expect(
+    page.locator('[data-testid="stage-reply"][data-reply-kind="final"]').last(),
+  ).toBeVisible({ timeout: 20000 });
 }
 
 test("@lab explain mode suppresses hover and focus help and restores it on exit", async ({
@@ -685,6 +690,18 @@ test.describe("phone", () => {
     await page.getByTestId("explain-feedback-send").tap();
     await expect(page.getByTestId("explain-feedback-need")).toBeVisible();
     await page.getByTestId("explain-feedback-text").fill("Puhelimella toisin.");
+    // The feed moving below the open report keeps its card and what was typed.
+    await page.getByTestId("conversation-stream").evaluate(
+      (el) =>
+        new Promise<void>((resolve) => {
+          el.scrollTop = el.scrollHeight;
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+    await expect(card(page)).toHaveAttribute("data-card", "K01");
+    await expect(page.getByTestId("explain-feedback-text")).toHaveValue(
+      "Puhelimella toisin.",
+    );
     const [tab] = await Promise.all([
       page.context().waitForEvent("page"),
       page.getByTestId("explain-feedback-send").tap(),

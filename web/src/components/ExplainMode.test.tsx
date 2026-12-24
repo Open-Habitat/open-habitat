@@ -228,6 +228,53 @@ describe("explain-follow", () => {
       screen.getByTestId<HTMLTextAreaElement>("explain-feedback-text").value,
     ).toBe("Note");
   });
+
+  it("a pinned report keeps its card and draft when its part scrolls out or goes", async () => {
+    const user = userEvent.setup();
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    Object.defineProperty(document, "elementsFromPoint", {
+      configurable: true,
+      value: () => [],
+    });
+    let rect = new DOMRect(100, 100, 120, 40);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => rect,
+    );
+    const { rerender } = render(
+      <>
+        <button key="part" type="button" data-testid="context-ring">
+          Context
+        </button>
+        <ExplainMode key="mode" />
+      </>,
+    );
+    act(() => start());
+    await user.tab();
+    expect(screen.getByTestId("explain-card").dataset.card).toBe("Y05");
+    await user.keyboard("fDraft");
+    const field = screen.getByTestId<HTMLTextAreaElement>(
+      "explain-feedback-text",
+    );
+    expect(field.value).toBe("Draft");
+    // A late scroll moves the part out of view.
+    rect = new DOMRect(100, -500, 120, 40);
+    act(() => window.dispatchEvent(new Event("scroll")));
+    expect(screen.getByTestId("explain-card").dataset.card).toBe("Y05");
+    expect(
+      screen.getByTestId<HTMLTextAreaElement>("explain-feedback-text").value,
+    ).toBe("Draft");
+    // A re-render removes the part altogether; the report still holds.
+    act(() => rerender(<ExplainMode key="mode" />));
+    act(() => window.dispatchEvent(new Event("scroll")));
+    expect(screen.getByTestId("explain-card").dataset.card).toBe("Y05");
+    expect(
+      screen.getByTestId<HTMLTextAreaElement>("explain-feedback-text").value,
+    ).toBe("Draft");
+    // Sending keeps its confirmation even though the part is gone.
+    await user.click(screen.getByTestId("explain-feedback-send"));
+    expect(open).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("explain-feedback-done")).not.toBeNull();
+  });
 });
 
 describe("placeBeside", () => {
