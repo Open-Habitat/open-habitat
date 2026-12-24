@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Observed while running focused daemon race checks
@@ -11,6 +11,10 @@ originating_run: 01mak16whrydqxab5e4vzywp9w
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+closed: 2026-12-24
+commits:
+- hash: b24339d656c6bc195abbc70e643f4a622fca2670
+  summary: 'test(daemon): make worker model alternatives deterministic'
 ---
 
 # Worker model resolver test flakes when optional alternatives are unavailable
