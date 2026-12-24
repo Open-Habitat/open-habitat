@@ -29,6 +29,14 @@ export default locale("ja", workspaceEditorText, {
   linkedWorkspace: (name) =>
     `リンクから、ワークスペース「${name}」のファイルを表示しています。`,
   closeEditor: "エディターを閉じる",
+  site_off:
+    "管理者がワークスペースのVS Codeをオフにしました。保存済みのファイルとインストール済みの拡張機能は残ります。",
+  rules_unavailable:
+    "サイトのルールを確認できなかったため、VS Codeを閉じました。",
+  disconnectedTitle: "VS Codeとの接続が切れました",
+  disconnectedBody:
+    "保存していないテキストが見える場合は、再起動する前にコピーしてください。",
+  restartDisconnected: "VS Codeを再起動",
   editor: "エディター",
   openEditor: "エディターを開く",
 });

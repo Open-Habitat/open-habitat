@@ -102,6 +102,8 @@ export default locale("ja", schedulesText, {
       "スケジュールのモデルはチャットのみに対応しています",
     capacity: "作業中の会話がすでに多すぎました",
     capability_off: "サイトのルールにより、モデルは一時停止中です",
+    site_disabled:
+      "この実行が始まる前に、管理者がスケジュール実行を一時停止しました",
     start_unavailable: "会話を開始できませんでした",
   },
   noConversation: "会話なし",

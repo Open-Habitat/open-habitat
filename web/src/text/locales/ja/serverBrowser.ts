@@ -3,6 +3,16 @@ import { serverBrowserText } from "../../serverBrowser";
 
 export default locale("ja", serverBrowserText, {
   ownBrowser: "自分の​ブラウザ",
+  rule: {
+    nosave:
+      "ルール：保存しない。サインイン状態、閲覧履歴、既定のフォルダにダウンロードしたファイルは、セッションの終了時に破棄されます。自分で別の場所に保存したファイルは残ります。",
+    browser_site_off:
+      "管理者がサーバーブラウザをオフにしました。通常のセッションのサインイン状態は残ります。",
+    site_rules_unavailable:
+      "サーバーブラウザのルールを確認できませんでした。もう一度試すか、サイトのルールを確認するよう管理者に依頼してください。",
+    browser_nosave_unavailable:
+      "サーバーで、使い捨てのブラウザセッションを開始できません。ユーザーサービスを確認するよう管理者に依頼してください。",
+  },
   runtimeMissing:
     "このサーバーには、使えるブラウザがありません。サーバーの管理者がインストールまたは修復できます。",
   windows: (n) => `ウィンドウ${n}個`,

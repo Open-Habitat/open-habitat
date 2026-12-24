@@ -57,6 +57,7 @@ export default locale("ja", ownMachinesText, {
   removeAsAdmin: "管理者の場合は、管理者として開いたPowerShellで実行します：",
   tsPill: {
     unavailable: "利用できません",
+    site_paused: "管理者が一時停止",
     off: "未接続",
     stopped: "停止中",
     login: "サインイン待ち",
@@ -68,6 +69,8 @@ export default locale("ja", ownMachinesText, {
   tsDesc: "自分のネットワークへのHabitatの接続",
   tsUnavailable:
     "このサーバーでは、まだTailscaleを利用できません。サーバーの管理者が有効にします。自分で何かをインストールする必要はありません。",
+  tsPaused:
+    "管理者がHabitatのTailscale接続を一時停止しています。保存したコンピューターは一覧に残ります。接続先のコンピューターにあるSSHキーの行は削除されません。削除コマンドは下にあります。",
   tsStopped:
     "Habitat用のTailscaleデバイスは自分のアカウントにありますが、動いていません。",
   start: "起動",

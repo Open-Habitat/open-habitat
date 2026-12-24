@@ -560,6 +560,22 @@ export default settingsIndexLocale("ja", {
         label: "メール、カレンダー、連絡先",
         desc: "iCloudを含むIMAP、CalDAV、CardDAVのアカウントをHabitatで使えるかどうか。",
       },
+      "rule-server-browser": {
+        label: "サーバーブラウザ",
+        desc: "通常のブラウザセッションを許可するか、使い捨てのセッションを使うか、サーバーブラウザをオフにします。",
+      },
+      "rule-own-machines": {
+        label: "自分のコンピューター",
+        desc: "ユーザーがHabitatのTailscale接続で自分のコンピューターに接続できるかどうか。",
+      },
+      "rule-read-page": {
+        label: "ページリーダー",
+        desc: "ウェブページを読む専用のツールをエージェントが使えるかどうか。",
+      },
+      "rule-vscode": {
+        label: "ワークスペースのVS Code",
+        desc: "ワークスペースをサーバーのVS Codeで開けるかどうか。テキストエディターには影響しません。",
+      },
       "rule-editor": {
         label: "エディターの拡張機能",
         desc: "Habitatのエディターが読み込める拡張機能。",

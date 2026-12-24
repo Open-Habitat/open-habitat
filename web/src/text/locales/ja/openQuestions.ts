@@ -17,6 +17,23 @@ export default locale("ja", openQuestionsText, {
   list: "一覧",
   recommended: "推奨",
   prepared: "エージェントがあらかじめ答えた項目",
+  clarifications: "エージェントへの確認",
+  askClarification: "詳しく質問",
+  clarificationMeaning:
+    "エージェントに質問しています。元の質問は未回答のままです。",
+  clarificationTooLong: "質問が長すぎます。",
+  clarificationSlash: "コマンドではなく、質問を入力してください。",
+  ask: "質問する",
+  clarificationQueued:
+    "キューに入っています。エージェントはまだほかの作業をしています。",
+  clarificationWorking: "エージェントが質問を受け取りました。",
+  clarificationUnanswered:
+    "エージェントは返信せずに作業を終えました。もう一度質問できます。",
+  clarificationReplied: "エージェントから説明が届きました",
+  recommendationChanged: "おすすめが変わりました。",
+  recommendationWas: (prior) =>
+    `おすすめが変わりました。以前のおすすめ：${prior}。`,
+  withdrawn: "エージェントが質問を取り下げました。",
   yourAnswer: "自分の回答",
   ownAnswer: "自分の言葉で回答",
   answerMeaning: "回答として送信します。この質問は回答済みになります。",
