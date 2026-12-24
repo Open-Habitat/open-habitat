@@ -111,6 +111,7 @@ export const reviewGroups = [
       trello: "Connect Trello",
       iprally: "Connect IPRally",
       slack: "Connect Slack",
+      microsoftProtected: "Settings › Protected Microsoft connection",
       microsoftPin: "Microsoft folder on the server",
       googleGuide: "Server settings › Google setup guide",
       serverIntegrations: "Server settings › Integrations",

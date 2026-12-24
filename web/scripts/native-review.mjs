@@ -23,12 +23,13 @@ import { reviewGroups } from "./native-review-places.mjs";
 // source: a message that takes values is called with made-up ones, once
 // for each wording it can produce.
 
-const usage = `Usage: node web/scripts/native-review.mjs --out DIR TAG [TAG ...]
+const usage = `Usage: node web/scripts/native-review.mjs --out DIR [--web DIR --release NAME] TAG [TAG ...]
 Writes DIR/<TAG>.html for each language of text/locales/. The page needs no
-network. text/TRANSLATING.md says how it is used.`;
+network. --web reads the catalogs of another checkout's web directory, whose
+node_modules must resolve, and --release is the version the page then names.
+text/TRANSLATING.md says how the page is used.`;
 
-const webDir = resolve(import.meta.dirname, "..");
-const textDir = join(webDir, "src/text");
+const ownWebDir = resolve(import.meta.dirname, "..");
 
 // ---- Made-up values ----
 
@@ -364,7 +365,8 @@ function spot(module, path, en) {
 }
 
 /** Every message of the languages in reading order. */
-export async function readReview(tags) {
+export async function readReview(tags, webDir = ownWebDir) {
+  const textDir = join(webDir, "src/text");
   const server = await createServer({
     configFile: false,
     logLevel: "error",
@@ -494,11 +496,20 @@ async function main(args) {
     console.log(usage);
     return 0;
   }
-  const [option, out, ...tags] = args;
+  const options = {};
+  let rest = args;
+  while (["--out", "--web", "--release"].includes(rest[0])) {
+    options[rest[0].slice(2)] = rest[1];
+    rest = rest.slice(2);
+  }
+  const { out, web, release } = options;
+  const tags = rest;
+  const webDir = web ? resolve(web) : ownWebDir;
+  const textDir = join(webDir, "src/text");
   const known = readdirSync(join(textDir, "locales")).sort();
   if (
-    option !== "--out" ||
     !out ||
+    !!web !== !!release ||
     !tags.length ||
     tags.some((tag) => !known.includes(tag))
   ) {
@@ -509,18 +520,23 @@ async function main(args) {
   }
   // Dates in messages are the same wherever the page is made.
   process.env.TZ = "UTC";
-  const { groups, autonyms, unplaced, problems } = await readReview(tags);
+  const { groups, autonyms, unplaced, problems } = await readReview(
+    tags,
+    webDir,
+  );
   for (const name of unplaced)
     console.error(`warning: ${name} has no place in native-review-places.mjs`);
   for (const problem of problems) console.error(`warning: ${problem}`);
-  let commit = "";
-  try {
-    commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
-      cwd: webDir,
-      encoding: "utf8",
-    }).trim();
-  } catch {
-    // Outside a checkout the page only lacks the version it names.
+  let version = release ?? "";
+  if (!version) {
+    try {
+      version = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+        cwd: webDir,
+        encoding: "utf8",
+      }).trim();
+    } catch {
+      // Outside a checkout the page only lacks the version it names.
+    }
   }
   mkdirSync(resolve(out), { recursive: true });
   for (const tag of tags) {
@@ -543,7 +559,7 @@ async function main(args) {
     const file = resolve(out, `${tag}.html`);
     writeFileSync(
       file,
-      reviewPage({ tag, autonym: autonyms[tag], commit, groups: all }),
+      reviewPage({ tag, autonym: autonyms[tag], version, groups: all }),
     );
     const count = all
       .flatMap((g) => g.parts)
