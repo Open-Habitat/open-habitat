@@ -3,7 +3,7 @@ created: 2026-12-24
 updated: 2026-12-24
 type: improvement
 reporter: jari
-status: in-progress
+status: testing
 priority: high
 preparation: ready
 provenance: maintainer

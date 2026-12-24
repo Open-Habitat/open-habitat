@@ -19,16 +19,30 @@
 ## Proof and limits
 
 - Disposable Ubuntu 24.04 amd64: absent check refused; the repair command
-  installed Google Chrome in about 30 s; a non-root verification passed and a
+  installed Google Chrome in about 28 s; a non-root verification passed and a
   repeat returned `present`. A changed launcher was refused, then the repair
-  command reinstalled it and non-root verification passed again.
+  command reinstalled it in about 18 s and non-root verification passed again.
+  The dry run left the operation, source and policy files absent.
 - Disposable Ubuntu package transport: unreachable local repository, a
   stalled TCP connection and HTTP 403 each returned a named unavailable
   result; the slow case returned in 12 s. No installation was touched.
+- Focused Go checks cover both successful host transition outcomes, repair,
+  package replacement with a running browser, and JSONL progress, results and
+  cancellation. Selected Playwright cases cover absent Chrome, its appearance
+  without reloading, and the same notice after a refused launch. A mocked
+  loader smoke test covers the stable `read_page` error and retry after repair;
+  it does not launch Chrome.
 - Actual site sign-in, a full installation/upgrade on an unreachable network,
   and the AppArmor launch on the supported systemd host remain live trials.
-  Focused host tests cover both successful transition outcomes plus the same
-  browser-repair function, but do not replace that end-to-end trial.
+  The broad daemon suite was time-bounded and not completed; the browser
+  daemon tests passed. No arm64 native package trial or full release gate was
+  run. The updated page-reader adapter is a core runtime build input; the
+  runtime archive verification contract is unchanged.
+- Independent `/llm-review`: Astra finder and Fable 5.2 verifier. Fixed mixed
+  APT origins, missing explanation after a refused launch, loss of a running
+  browser during package replacement, a runtime import of the host operator,
+  and unduly short deadlines for local APT work. Kept distinct errors for
+  independently broken sandbox/startup conditions. No follow-up issue filed.
 
 ## Decisions for later review
 
