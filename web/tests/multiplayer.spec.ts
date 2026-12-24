@@ -927,3 +927,38 @@ test("@multiplayer a rule that pauses the shared model is named to everyone, and
     await bob.context().close();
   }
 });
+
+test("@multiplayer a participant without an AI account joins, reads and writes", async ({
+  page: alice,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  const bob = await bobPage(browser);
+  await aliceConversation(alice);
+  await alice.request.get("/fixture/ai-missing?user=bob");
+  await alice.getByTestId("people-invite").click();
+  const dialog = alice.getByTestId("invite-dialog");
+  await dialog
+    .getByTestId("invite-person")
+    .filter({ hasText: "Bob Example" })
+    .getByTestId("invite-person-add")
+    .click();
+  await expect(
+    alice.locator('.ah-mp-band [data-presence="invited"]'),
+  ).toHaveCount(1);
+  // From onboarding through the outputs place, whose rail has the invitation.
+  await bob.goto("/workspaces");
+  await bob.getByTestId("open-shared").click();
+  await bob.getByTestId("shared-with-you-item").click();
+  await bob.getByTestId("shared-join").click();
+  const feed = bob.getByTestId("shared-feed");
+  await expect(feed).toContainText("Mitä täällä on?");
+  await bob.reload();
+  await expect(feed).toContainText("Mitä täällä on?");
+  // The turn runs on Alice's side; Bob's own account is not asked for.
+  await bob.getByTestId("message-input").fill("Terveisiä Bobilta");
+  await bob.getByTestId("send").click();
+  await expect(feed).toContainText("Terveisiä Bobilta", { timeout: 20000 });
+  await expect(bob.getByTestId("onboarding-abort")).toHaveCount(0);
+  await bob.context().close();
+});

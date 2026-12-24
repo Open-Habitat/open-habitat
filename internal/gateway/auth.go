@@ -785,6 +785,9 @@ func uiReturn(path string) bool {
 	if entry, ok := strings.CutPrefix(path, viewEntryPrefix); ok {
 		return validViewLinkToken(entry)
 	}
+	if id, ok := strings.CutPrefix(path, "/shares?received="); ok {
+		return viewAddressIDPattern.MatchString(id)
+	}
 	if share, ok := strings.CutPrefix(path, "/shared/"); ok {
 		return shareIDPattern.MatchString(share)
 	}

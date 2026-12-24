@@ -1,0 +1,5 @@
+/* As wide as the onboarding frame it stands above. */
+.ah-shared-first {
+  width: min(100%, 860px);
+  margin: 0 auto var(--ah-s5);
+}

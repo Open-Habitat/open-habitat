@@ -94,7 +94,9 @@ version. No person, daemon or agent has a text mutation operation. This is
 public-to-the-installation guidance, not a place to store confidential material.
 
 New people whose account-creating sign-in observes published text acknowledge
-it once, after the AI account and before the note conversation. The gateway
+it once, after the AI account and before the note conversation. A person who
+opens something shared with them before that, with or without an AI account,
+acknowledges it first. The gateway
 records the authenticated person and time in a durable acknowledgement in its
 private audit store. The first-login receipt can say the onboarding step applies;
 it does not store the text or the acknowledgement. People already joined see

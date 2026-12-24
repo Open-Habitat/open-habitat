@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
   type Location,
@@ -36,6 +37,7 @@ import { HomeWorkspaces } from "../components/HomeWorkspaces";
 import { Landing } from "../components/Landing";
 import { LoginErrorNotice } from "../components/LoginCard";
 import { refused } from "../components/ModelPicker";
+import { OnboardingRoute, signInStep } from "../components/OnboardingFrame";
 import { PageNotice } from "../components/PageNotice";
 import type { ReturnConversation } from "../components/ReturnView";
 import type { SectionChoice } from "../components/SectionFilter";
@@ -185,6 +187,7 @@ import { NewConversationModelDialog } from "./NewConversationModelDialog";
 import { NewWorkspacePage } from "./NewWorkspacePage";
 import { nameRefusal } from "./namingRefusal";
 import { OfflineWork } from "./OfflineWork";
+import { readSiteOnboarding } from "./onboardingConfig";
 import { clearOutboxes } from "./outbox";
 import type { Creation } from "./PendingConversation";
 import { type Choice, loadPiModels, PiModelSelector } from "./PiModelSelector";
@@ -202,6 +205,8 @@ import {
   usePlaceEscape,
   usePlaceNavigation,
 } from "./placeNavigation";
+import { OnboardingOffer, SharedBeforeOnboarding } from "./ReadingWithoutAI";
+import { opensWithoutAI } from "./readingRoute";
 import { reconnectDiagnostic, reconnectFetch } from "./reconnectDiagnostic";
 import { WorkspaceNames } from "./ScheduleLines";
 import { SchedulesPage, SchedulesRail } from "./SchedulesPage";
@@ -214,6 +219,7 @@ import {
 import { SharedPage, SharedWithYouRail } from "./SharedConversation";
 import { SharesPage, SharesRail } from "./SharesPage";
 import { SiteAPICapNotice } from "./SiteAPIOwnUse";
+import { SiteTextOnboarding } from "./SiteText";
 import { SwitcherHost } from "./SwitcherHost";
 import { resetSchedules } from "./schedules";
 import { clearReleaseQuiet } from "./serverRelease";
@@ -222,7 +228,8 @@ import {
   settingsHref,
   settingsSection,
 } from "./settingsRoute";
-import { safeRoute, sharedRoute } from "./signInReturn";
+import { safeRoute, sharedRoute, signInReturn } from "./signInReturn";
+import type { SiteTextView } from "./siteText";
 import {
   browserOwned,
   isListedWorkspace,
@@ -275,6 +282,14 @@ const CatalogPreview =
 function Redirect({ held, ...props }: NavigateProps & { held: boolean }) {
   return held ? null : <Navigate {...props} />;
 }
+/** The path of the view the person is in; Settings lies over a view. */
+const viewUnderSettings = (
+  route: Pick<Location, "pathname">,
+  outside: Location | undefined,
+) =>
+  isSettingsRoute(route.pathname)
+    ? (outside?.pathname ?? route.pathname)
+    : route.pathname;
 // Two reads that run side by side. A 401 from either wins over the other's
 // failure; otherwise either failure fails both.
 type SnapshotFailure =
@@ -357,11 +372,23 @@ export function App() {
   const defaultSettingsOpen = isSettingsRoute(route.pathname);
   const piSignInOpen = new URLSearchParams(route.search).has("pi_sign_in");
   const {
-    phase,
+    phase: hostPhase,
     snapshot: hostSnapshot,
     changes: hostChanges,
     filter,
   } = useSelector((s: RootState) => s.connection);
+  // A person without a usable AI account of their own still opens what
+  // others shared with them. The snapshot then stands behind those views,
+  // and every other view is onboarding, there and back without a new load.
+  const [aiGap, setAiGap] = useState<"missing" | "unconfirmed">();
+  const [siteTextFirst, setSiteTextFirst] = useState<SiteTextView>();
+  const reading = opensWithoutAI(viewUnderSettings(route, outside.current));
+  const phase =
+    aiGap &&
+    !reading &&
+    (hostPhase === "authenticated" || hostPhase === "stale")
+      ? "pi_required"
+      : hostPhase;
   // Every text below follows the language; reading it here rerenders the
   // frame when it changes.
   const language = useLanguage();
@@ -415,6 +442,8 @@ export function App() {
   const [csrf, setCSRF] = useState<string>();
   // First load only. A successful onboarding attempt has already checked Pi.
   const piChecked = useRef(false);
+  // The site's text was read and has nothing for this person to acknowledge.
+  const siteTextClear = useRef(false);
   // The cookie is HttpOnly. Its session-bound CSRF is the browser's observable
   // fence across a logout/login in another tab, including while Pi is missing.
   const sessionBinding = useRef<string | undefined>(undefined);
@@ -698,6 +727,9 @@ export function App() {
     setSignInProvider(undefined);
     setProfileSkipped(false);
     piChecked.current = false;
+    siteTextClear.current = false;
+    setAiGap(undefined);
+    setSiteTextFirst(undefined);
     personLanguage.current = undefined;
   }, []);
   useLayoutEffect(() => {
@@ -732,6 +764,11 @@ export function App() {
       setRefreshKey((n) => n + 1);
     }
   }, []);
+  // Onboarding was left for something shared, or the site's text was
+  // acknowledged: the view needs the snapshot onboarding did without.
+  useEffect(() => {
+    if (hostPhase === "pi_required" && reading && !siteTextFirst) refresh();
+  }, [hostPhase, reading, siteTextFirst, refresh]);
   const landingRetry = useLandingRetry(
     landingAttempting && phase === "daemon_unavailable" ? "loading" : phase,
     landingFailure,
@@ -1145,6 +1182,7 @@ export function App() {
     };
     const load = async () => {
       if (!ready()) return;
+      let gap: "missing" | "unconfirmed" | undefined;
       try {
         // Read the session on every refresh, because another tab can replace
         // the cookie without notifying this tab, but beside the snapshot, not
@@ -1232,10 +1270,32 @@ export function App() {
               setRefreshKey((n) => n + 1);
               return;
             }
-            if (status === "missing")
-              sessionStorage.removeItem("nah:github-step");
-            setPiCheckFailed(status !== "missing");
+            gap = status === "missing" ? "missing" : "unconfirmed";
+          }
+          const readingNow = opensWithoutAI(
+            viewUnderSettings(window.location, outside.current),
+          );
+          if (gap && !readingNow) {
+            if (gap === "missing") sessionStorage.removeItem("nah:github-step");
+            setPiCheckFailed(gap === "unconfirmed");
             return fail("pi");
+          }
+          // What the site asks of a new person comes before anything others
+          // shared with them. Without an AI account no other step has asked
+          // yet, so an unreadable answer fails this load instead of passing.
+          if (readingNow && session && !siteTextClear.current) {
+            try {
+              const site = await readSiteOnboarding(controller.signal);
+              if (!ready()) return;
+              const text = site.site_text;
+              if (text?.web_identity_id === session.webIdentityId) {
+                flushSync(() => setSiteTextFirst(text));
+                return fail("pi");
+              }
+              siteTextClear.current = true;
+            } catch (error) {
+              if (gap) throw error;
+            }
           }
           // A seeded key or an outstanding site-text acknowledgement can
           // leave onboarding open despite usable Pi credentials. As before,
@@ -1256,7 +1316,7 @@ export function App() {
             return fail("pi");
           }
           if (!ready()) return;
-          piChecked.current = true;
+          piChecked.current = !gap;
         }
         diagnosticRead = "snapshot";
         const reads = await bothReads(
@@ -1334,7 +1394,11 @@ export function App() {
         identityMismatches.current = 0;
         quietRetry.current.failures = 0;
         setVersionChanged(false);
-        setPiCheckFailed(false);
+        setPiCheckFailed(gap === "unconfirmed");
+        // Known before the snapshot shows, so a view that needs an AI account
+        // never appears without one.
+        if (gap) flushSync(() => setAiGap(gap));
+        else setAiGap(undefined);
         dispatch(authenticated(next));
         mutationsRef.current?.reconcile(receiptMark, (entry) => {
           const { kind, id, field } = parseKey(entry.key);
@@ -2275,6 +2339,7 @@ export function App() {
   const interactiveCreateReason = (workspaceId: string) =>
     canChooseACP(workspaceId) ? "" : createReason(workspaceId);
   const startInteractive = (workspaceId: string) => {
+    if (aiGap) return void navigate("/workspaces");
     if (canChooseACP(workspaceId)) setNewChoiceWorkspace(workspaceId);
     else startFromHome(workspaceId);
   };
@@ -2306,6 +2371,10 @@ export function App() {
     newWorktree?: string,
     startedGoal?: StartGoal,
   ) => {
+    if (aiGap) {
+      navigate("/workspaces");
+      return false;
+    }
     if (
       !csrf ||
       railStarting.current.has(workspaceId) ||
@@ -3092,6 +3161,10 @@ export function App() {
   const [noteProblem, setNoteProblem] = useState("");
   const startNoteConversation = async (instruction: string) => {
     if (noteStarting.current) return false;
+    if (aiGap) {
+      navigate("/workspaces");
+      return false;
+    }
     if (!identity || !csrf || phase !== "authenticated") {
       setNoteProblem(agentNoteText[language].conversationError);
       return false;
@@ -3427,7 +3500,7 @@ export function App() {
           if (syntheticDemo) return;
           keepConversationLinkForSignIn(location.pathname);
           window.location.assign(
-            `/auth/github/start?return_to=${encodeURIComponent(safeRoute(location.pathname))}`,
+            `/auth/github/start?return_to=${encodeURIComponent(signInReturn(location))}`,
           );
         }}
         notice={
@@ -3479,32 +3552,48 @@ export function App() {
     ) : isSettingsRoute(location.pathname) &&
       (phase === "authenticated" || phase === "stale" || settingsFromMenu) ? (
       settingsView
+    ) : phase === "pi_required" && siteTextFirst && csrf ? (
+      <OnboardingRoute
+        steps={[
+          { id: signInStep[signInProvider ?? "local"] },
+          { id: "site-text" },
+        ]}
+      >
+        <SiteTextOnboarding
+          initial={siteTextFirst}
+          csrf={csrf}
+          onDone={() => setSiteTextFirst(undefined)}
+        />
+      </OnboardingRoute>
     ) : phase === "pi_required" ? (
-      <GitHubOnboarding
-        signIn={signInProvider ?? "local"}
-        preferredName={profile?.name}
-        preferredEmail={profile?.email}
-        clones={cloneJobs}
-        onSessionChanged={sessionChanged}
-        skipChooser={
-          piCheckFailed ||
-          (location.pathname !== "/" && location.pathname !== "/workspaces")
-        }
-        onUsable={() => {
-          piChecked.current = true;
-          refresh();
-        }}
-        onNoteConversation={(instruction) =>
-          setNoteRequest({
-            instruction,
-            identity,
-            generation: identityGeneration.current,
-            until: Date.now() + 15000,
-          })
-        }
-        onLogin={requireLogin}
-        onLogout={logout}
-      />
+      <>
+        <SharedBeforeOnboarding />
+        <GitHubOnboarding
+          signIn={signInProvider ?? "local"}
+          preferredName={profile?.name}
+          preferredEmail={profile?.email}
+          clones={cloneJobs}
+          onSessionChanged={sessionChanged}
+          skipChooser={
+            piCheckFailed ||
+            (location.pathname !== "/" && location.pathname !== "/workspaces")
+          }
+          onUsable={() => {
+            piChecked.current = true;
+            refresh();
+          }}
+          onNoteConversation={(instruction) =>
+            setNoteRequest({
+              instruction,
+              identity,
+              generation: identityGeneration.current,
+              until: Date.now() + 15000,
+            })
+          }
+          onLogin={requireLogin}
+          onLogout={logout}
+        />
+      </>
     ) : phase === "daemon_unavailable" ? (
       <Landing
         state="failed"
@@ -3521,7 +3610,7 @@ export function App() {
           }
           keepConversationLinkForSignIn(location.pathname);
           window.location.assign(
-            `/auth/github/start?return_to=${encodeURIComponent(safeRoute(location.pathname))}`,
+            `/auth/github/start?return_to=${encodeURIComponent(signInReturn(location))}`,
           );
         }}
       >
@@ -3598,7 +3687,12 @@ export function App() {
     ) : location.pathname === "/shares" &&
       snapshot &&
       (phase === "authenticated" || phase === "stale") ? (
-      <SharesPage key={identity} snapshot={snapshot} csrf={csrf} />
+      <SharesPage
+        key={identity}
+        snapshot={snapshot}
+        csrf={csrf}
+        notice={aiGap === "missing" ? <OnboardingOffer /> : undefined}
+      />
     ) : location.pathname === "/schedules" &&
       snapshot &&
       (phase === "authenticated" || phase === "stale") ? (
@@ -4571,6 +4665,11 @@ export function App() {
                                   key={identity}
                                   snapshot={snapshot}
                                   csrf={csrf}
+                                  notice={
+                                    aiGap === "missing" ? (
+                                      <OnboardingOffer />
+                                    ) : undefined
+                                  }
                                 />
                               ) : visibleRoute.pathname === "/schedules" &&
                                 snapshot ? (

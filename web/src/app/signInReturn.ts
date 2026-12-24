@@ -18,3 +18,22 @@ export function safeRoute(path: string) {
     ? path
     : "/workspaces";
 }
+
+/** The address of one received share, which a sign-in returns to whole. The
+ * gateway accepts this one query and no other (uiReturn in auth.go). */
+export function receivedShareRoute({
+  pathname,
+  search,
+}: {
+  pathname: string;
+  search: string;
+}): string | undefined {
+  const id = new URLSearchParams(search).get("received") ?? "";
+  return pathname === "/shares" && /^a[a-z2-7]{26}$/.test(id)
+    ? `/shares?received=${id}`
+    : undefined;
+}
+
+/** Where a sign-in started at this address returns to. */
+export const signInReturn = (at: { pathname: string; search: string }) =>
+  receivedShareRoute(at) ?? safeRoute(at.pathname);

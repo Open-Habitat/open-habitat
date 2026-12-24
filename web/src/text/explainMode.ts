@@ -1748,6 +1748,16 @@ const fi = {
       lead: "Julkaisee tuotoksen. Linkin saanut voi avata sen kirjautumatta.",
       try: "Julkaise",
     },
+    V61: {
+      name: "Sinulle jaetut",
+      lead: "Avaa sen, mitä muut palvelimen käyttäjät ovat jakaneet sinulle.",
+      know: "Käyttöönotto jää odottamaan. Pääset siihen takaisin Tuotoksista.",
+    },
+    V62: {
+      name: "Käyttöönotto",
+      lead: "Vie käyttöönottoon, jossa yhdistät AI-tilin.",
+      know: "Sinulle jaetut tuotokset pysyvät Tuotoksissa, teitpä käyttöönoton tai et.",
+    },
     V40: {
       name: "Salli",
       lead: "Antaa agentin tehdä kysytyn toimen.",
@@ -5075,6 +5085,16 @@ export const explainModeText = catalog(
         name: "Public link",
         lead: "Publishes the output. Anyone with the link can open it without signing in.",
         try: "Publish",
+      },
+      V61: {
+        name: "Shared with you",
+        lead: "Opens what other people on this server have shared with you.",
+        know: "Setup waits for you. You can go back to it from Outputs.",
+      },
+      V62: {
+        name: "Setup",
+        lead: "Takes you to setup, where you connect an AI account.",
+        know: "What’s shared with you stays in Outputs whether or not you finish setup.",
       },
       V40: {
         name: "Allow",

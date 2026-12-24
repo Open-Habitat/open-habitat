@@ -17,7 +17,7 @@ import {
 } from "./passkeys";
 import "./LocalSignIn.css";
 import { isLinkRoute, keepConversationLinkForSignIn } from "./conversationLink";
-import { safeRoute } from "./signInReturn";
+import { receivedShareRoute, signInReturn } from "./signInReturn";
 
 export function LocalFrame({ children }: { children: ReactNode }) {
   return (
@@ -118,7 +118,7 @@ export function PasskeySignIn({
               const path = window.location.pathname;
               keepConversationLinkForSignIn(path);
               window.location.assign(
-                `/auth/oidc/start?${new URLSearchParams({ return_to: safeRoute(path) })}`,
+                `/auth/oidc/start?${new URLSearchParams({ return_to: signInReturn(window.location) })}`,
               );
             }}
           />
@@ -192,7 +192,10 @@ export function SiteLoginCard(props: {
         onSignedIn={() => {
           const path = window.location.pathname;
           keepConversationLinkForSignIn(path);
-          window.location.replace(isLinkRoute(path) ? "/workspaces" : path);
+          window.location.replace(
+            receivedShareRoute(window.location) ??
+              (isLinkRoute(path) ? "/workspaces" : path),
+          );
         }}
       />
     );

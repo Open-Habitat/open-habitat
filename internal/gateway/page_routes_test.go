@@ -44,6 +44,20 @@ func TestEveryBrowserPageSurvivesReload(t *testing.T) {
 	}
 }
 
+// Signing in from a shared output's address returns to that output. The one
+// query is accepted only in the exact form of a share's ID.
+func TestSignInReturnsToReceivedShare(t *testing.T) {
+	share := "/shares?received=a" + strings.Repeat("b", 26)
+	if !uiReturn(share) {
+		t.Fatal("a shared output's address was refused")
+	}
+	for _, path := range []string{"/shares?", "/shares?received=", "/shares?received=x", share + "b", share + "&share=x", share + "&received=x", share + "#x", share + "\r\nX: y", "/shares?share=x", "/shares/?received=a" + strings.Repeat("b", 26), "/shares?received=A" + strings.Repeat("b", 26)} {
+		if uiReturn(path) {
+			t.Errorf("unsafe %q", path)
+		}
+	}
+}
+
 // Signing in from a shared conversation's address returns to it. Only the
 // exact form of a share's address is a return target, whether or not the
 // share exists.

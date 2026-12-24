@@ -32,6 +32,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- A person without an AI account can open what others on the server have shared with them. Onboarding shows what was shared one press away and says that setup is needed for talking with an agent; the address of a shared output opens it directly, also after signing in. Shared conversations can be read, joined and written in the same way. A site text that new people must acknowledge comes first.
 - Finishing a direct reply no longer drops the sent message when the work strip disappears.
 - Closing the offer to open another waiting conversation no longer pushes the conversation text down.
 - Choosing Back when Server administration asks you to sign in again drops the pending change without reporting a failure.

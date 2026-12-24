@@ -326,6 +326,7 @@ esac
 	var scenario atomic.Value
 	scenario.Store("ready")
 	var snapshotHeld snapshotHold
+	var aiMissing sync.Map
 	fakePiScenario := filepath.Join(tmp, "fakepi-scenario")
 	// The pi-snapshots scenario runs the recorder's module with this node,
 	// from this checkout (snapshots.go).
@@ -582,6 +583,9 @@ esac
 		trusted := func(r *http.Request) bool { return r.Context().Value("peer") == uid }
 		device := newAttemptDevice()
 		status := func(ctx context.Context) string {
+			if gone, _ := aiMissing.Load(m.Username); gone == true {
+				return "missing"
+			}
 			if scenario.Load() == "pi-onboarding" {
 				return device.StatusContext(ctx)
 			}
@@ -2103,6 +2107,11 @@ esac
 					http.Error(w, "fixture failed", 500)
 					return
 				}
+				w.WriteHeader(204)
+			case "/fixture/ai-missing":
+				// One person has no AI account while the others work: value=0
+				// gives it back.
+				aiMissing.Store(r.URL.Query().Get("user"), r.URL.Query().Get("value") != "0")
 				w.WriteHeader(204)
 			case "/fixture/pi-state":
 				state := r.URL.Query().Get("value")

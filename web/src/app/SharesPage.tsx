@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   Dialog as AriaDialog,
   Heading,
@@ -120,9 +120,12 @@ export function SharesRail({
 export function SharesPage({
   snapshot,
   csrf,
+  notice,
 }: {
   snapshot: Pick<Snapshot, "agents" | "workspaces">;
   csrf?: string;
+  /** Said above the list; an opened output has the page to itself. */
+  notice?: ReactNode;
 }) {
   const t = useText(sharesText);
   const navigatePlace = usePlaceNavigation();
@@ -257,6 +260,7 @@ export function SharesPage({
           </p>
         ) : null}
       </PlaceHeader>
+      {receivedId ? null : notice}
       {receivedId ? (
         <OpenReceivedShare id={receivedId} onClose={() => setParams({})} />
       ) : loading ? (
