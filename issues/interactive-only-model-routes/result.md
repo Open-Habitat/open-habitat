@@ -453,10 +453,12 @@ filed upstream. Review and assessment:
   `scripts/verify-release.sh` for the packaged amd64 product passed. No live
   installation was changed.
 
-## Part (d): Settings and model-picker marks
+## Part (d): Settings, model-picker and conversation marks
 
 Round 1's consequences preview and chat-only marks are implemented. The
-remaining [browser and agent work](../chat-only-browser-marks/result.md) is
-still open. Commit 695e4fb43 supplies structured refusal history, so the
-browser can offer one-round alternatives without parsing a translated
-sentence. The refusal line, helper mark and agent guidance remain.
+[browser and agent delivery](../chat-only-browser-marks/result.md) shows one
+refusal in the owning conversation, offers a model reply for a new worker's
+task, marks a blocked helper, and leaves the billing choice to the person.
+This stays open for the same helper to resume with a model choice for that
+round only. Until Taskfleet supports that choice, the conversation can offer
+a separate worker without changing the helper or its defaults.
