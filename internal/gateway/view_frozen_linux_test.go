@@ -221,7 +221,7 @@ func TestPublicationsFromBeforeRecordsWaitForRepublishing(t *testing.T) {
 		t.Fatalf("legacy publication after the upgrade: %q %+v %s", b.viewAddressFault, got, logs.String())
 	}
 	b.mu.Lock()
-	servable, _ := b.publicLinkStatusLocked(got)
+	servable, _, _ := b.publicLinkStatusLocked(got)
 	b.mu.Unlock()
 	if servable {
 		t.Fatal("a publication without a record is servable")

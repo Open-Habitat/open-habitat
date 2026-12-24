@@ -462,7 +462,6 @@ var (
 	viewHandoffExpired = viewText{"Avauslinkki on vanhentunut. Avaa näkymä uudelleen Habitatista.", "The opening link has expired. Open the view again from Habitat."}
 	viewSessionEnded   = viewText{"Näkymän istunto on päättynyt. Avaa näkymä uudelleen Habitatista.", "The view's session has ended. Open the view again from Habitat."}
 	viewShareGone      = viewText{"Jaettu näkymä ei ole enää saatavilla.", "The shared view is no longer available."}
-	viewLinkInvalid    = viewText{"Linkki ei ole voimassa.", "The link is not valid."}
 	viewLinkPaused     = viewText{"Tämän palvelimen ylläpito on asettanut julkiset linkit tauolle. Linkkiä ei ole poistettu; kysy sen lähettäjältä.", "This server's administrator has paused public links. The link has not been removed; ask the person who sent it."}
 	viewFileMissing    = viewText{"Tiedostoa ei löydy tästä näkymästä.", "The file is not in this view."}
 	viewReadOnly       = viewText{"Näkymää voi vain lukea.", "The view can only be read."}
@@ -477,10 +476,37 @@ func viewFailure(w http.ResponseWriter, r *http.Request, status int, text viewTe
 	if lang == "fi" {
 		body = text.fi
 	}
+	writeViewFailure(w, status, lang, body)
+}
+
+func writeViewFailure(w http.ResponseWriter, status int, lang, body string) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Language", lang)
 	w.WriteHeader(status)
 	_, _ = io.WriteString(w, body+"\n")
+}
+
+// The same notice for expired, withdrawn and unknown public content links
+// does not confirm whether a link still belongs to somebody or ever did.
+func closedPublicLink(w http.ResponseWriter, r *http.Request) {
+	first, _, _ := strings.Cut(r.Header.Get("Accept-Language"), ",")
+	first, _, _ = strings.Cut(first, ";")
+	tag := strings.ToLower(strings.TrimSpace(first))
+	base, _, _ := strings.Cut(tag, "-")
+	lang, body := "en", "This link has expired or been closed."
+	switch base {
+	case "fi":
+		lang, body = "fi", "Linkki on vanhentunut tai suljettu."
+	case "ja":
+		lang, body = "ja", "このリンクは期限切れか、公開が終了しています。"
+	case "zh":
+		lang, body = "zh-CN", "此链接已过期或已关闭。"
+		if strings.HasPrefix(tag, "zh-hant") || tag == "zh-tw" || tag == "zh-hk" || tag == "zh-mo" {
+			lang, body = "zh-TW", "此連結已過期或已關閉。"
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeViewFailure(w, http.StatusNotFound, lang, body)
 }
 
 // viewServe is the whole of a view host. It never serves the app, its API,
@@ -513,7 +539,7 @@ func (a *Auth) viewServe(w http.ResponseWriter, r *http.Request) {
 	if token, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/"); !ok && validViewLinkToken(token) {
 		// A revoked link's host is an ordinary view host again; its
 		// recipient has no view session to be told about.
-		viewFailure(w, r, 404, viewLinkInvalid)
+		closedPublicLink(w, r)
 		return
 	}
 	if !ok {

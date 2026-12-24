@@ -929,7 +929,20 @@ func TestViewEntryAddressOpensPrivatelyOrPublicly(t *testing.T) {
 	d.a.settings.Denied = nil
 	d.a.mu.Unlock()
 	*d.now = d.now.Add(8 * 24 * time.Hour)
-	private("expired")
+	for _, edit := range []func(*http.Request){nil, bob} {
+		res, body := d.entryOpen(entry, edit)
+		if res.StatusCode != 404 || res.Header.Get("Location") != "" || strings.TrimSpace(body) != "This link has expired or been closed." {
+			t.Fatalf("expired entry: %d %q", res.StatusCode, body)
+		}
+	}
+	if res, body := d.entryOpen(entry, appCookie); res.StatusCode != 200 || body != shell {
+		t.Fatalf("owner's expired entry: %d %q", res.StatusCode, body)
+	}
+	if res, body := d.entryOpen(entry, func(r *http.Request) {
+		r.Header.Set("Accept-Language", "zh-Hant-HK,zh;q=0.9")
+	}); res.StatusCode != 404 || res.Header.Get("Content-Language") != "zh-TW" || strings.TrimSpace(body) != "此連結已過期或已關閉。" {
+		t.Fatalf("expired entry in Traditional Chinese: %d %q", res.StatusCode, body)
+	}
 	d.publish(a.AddressID, 1)
 	d.addressCall(viewAddressPrivatePath, `{"address_id":"`+a.AddressID+`"}`, 200)
 	private("made private")

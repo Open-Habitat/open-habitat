@@ -140,7 +140,7 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc(viewsPath, s.auth.viewList)
 		mux.HandleFunc(viewsPath+"/", s.auth.viewZip)
 		mux.HandleFunc(viewEntryPrefix, func(w http.ResponseWriter, r *http.Request) {
-			if !s.auth.viewEntry(w, r) {
+			if !s.auth.viewEntry(w, r, true) {
 				s.index(w, r)
 			}
 		})

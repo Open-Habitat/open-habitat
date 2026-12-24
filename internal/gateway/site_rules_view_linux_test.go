@@ -152,7 +152,7 @@ func TestSiteRulePausesASentLinkAndNothingElse(t *testing.T) {
 	}
 	for _, days := range []string{"0", "30"} {
 		b.facts = publicLinkFacts(days)
-		if status, body := content("GET"); status != 404 || body != viewLinkInvalid.en+"\n" {
+		if status, body := content("GET"); status != 404 || body != "This link has expired or been closed.\n" {
 			t.Fatalf("withdrawn under %s: %d %q", days, status, body)
 		}
 	}
@@ -220,8 +220,8 @@ func TestSiteLimitEndsPublicViewAndOfferAtTheDeadline(t *testing.T) {
 						t.Fatalf("expired %s content: %d %v", method, res.StatusCode, res.Header)
 					}
 					res = d.do(method, "host.test", pathOf(t, tc.link.URL), "", nil)
-					if res.StatusCode == 302 || res.StatusCode == 403 {
-						t.Fatalf("expired %s entry: %d", method, res.StatusCode)
+					if res.StatusCode != 404 || res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Location") != "" {
+						t.Fatalf("expired %s entry: %d %v", method, res.StatusCode, res.Header)
 					}
 				}
 			}

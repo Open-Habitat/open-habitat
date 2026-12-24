@@ -313,15 +313,21 @@ func (a *Auth) viewEntryLocked(entry string) (viewAddress, bool) {
 }
 
 // publicLinkStatusLocked reads the current rule once per check. A zero limit
-// pauses a still-current publication; an elapsed positive limit is expiry,
-// which looks just like a private or unknown address to an anonymous reader.
-func (a *Auth) publicLinkStatusLocked(v viewAddress) (public, paused bool) {
-	if !v.public(a.now()) || !a.viewAddressStoreUsable() || a.deniedLocked(v.Owner.Subject) {
-		return false, false
+// pauses a still-current publication; an elapsed positive limit is expiry.
+func (a *Auth) publicLinkStatusLocked(v viewAddress) (public, paused, expired bool) {
+	if v.PublicUntil.IsZero() || v.Frozen == "" || !a.viewAddressStoreUsable() || a.deniedLocked(v.Owner.Subject) {
+		return false, false, false
+	}
+	now := a.now()
+	if !v.public(now) {
+		return false, false, true
 	}
 	days := a.viewMaxDays()
-	now := a.now()
-	return v.withinLinkRule(now, days), days == 0 && v.public(now)
+	if days == 0 {
+		return false, true, false
+	}
+	public = v.withinLinkRule(now, days)
+	return public, false, !public
 }
 
 // publicViewAccess serves only the anonymous reads exempt from oauth.access.
@@ -332,7 +338,8 @@ func (a *Auth) publicViewAccess(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	if r.Host == strings.TrimPrefix(a.cfg.Origin, "https://") {
-		return strings.HasPrefix(r.URL.Path, viewEntryPrefix) && a.viewEntry(w, r)
+		// An expired entry's notice must not extend the access exemption.
+		return strings.HasPrefix(r.URL.Path, viewEntryPrefix) && a.viewEntry(w, r, false)
 	}
 	linkHost := a.isViewLinkHost(r.Host)
 	if !linkHost && !a.isViewHost(r.Host) {
@@ -350,7 +357,7 @@ func (a *Auth) publicViewAccess(w http.ResponseWriter, r *http.Request) bool {
 	v, ok := a.viewAddresses[id]
 	known := false
 	if linked && ok && subtle.ConstantTimeCompare([]byte(token), []byte(v.Token)) == 1 {
-		public, paused := a.publicLinkStatusLocked(v)
+		public, paused, _ := a.publicLinkStatusLocked(v)
 		known = public || paused
 	}
 	a.mu.Unlock()
@@ -366,7 +373,8 @@ func (a *Auth) publicViewAccess(w http.ResponseWriter, r *http.Request) bool {
 // configured, so links copied before it keep working), the owner's own open included,
 // so every public read goes through the content host's checks and budgets.
 // One that the site's rule pauses says so to everyone but its owner.
-// Anything else (private, expired, deleted, unknown or malformed)
+// A past publication shows a neutral notice except to its signed-in owner.
+// Anything else (private, deleted, unknown or malformed)
 // reports false and the caller serves the app's own page, the same bytes
 // for everyone: that page asks the gateway, as the signed-in person, whether
 // the address is theirs, and frames the view only for its owner. Never
@@ -375,7 +383,7 @@ func (a *Auth) publicViewAccess(w http.ResponseWriter, r *http.Request) bool {
 // "ui"; these responses are neither cached nor indexed and send no referrer
 // onward, so the address does not leak to the assets, the API calls, the
 // view frame or a sign-in provider.
-func (a *Auth) viewEntry(w http.ResponseWriter, r *http.Request) bool {
+func (a *Auth) viewEntry(w http.ResponseWriter, r *http.Request, showExpired bool) bool {
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "no-referrer")
@@ -392,13 +400,17 @@ func (a *Auth) viewEntry(w http.ResponseWriter, r *http.Request) bool {
 	}
 	a.mu.Lock()
 	v, _ := a.viewEntryLocked(entry)
-	public, paused := a.publicLinkStatusLocked(v)
+	public, paused, expired := a.publicLinkStatusLocked(v)
 	a.mu.Unlock()
-	if paused {
+	if paused || (showExpired && expired) {
 		if s, in := a.authenticated(r); in && sameOwner(v, s.identity) {
 			return false
 		}
-		viewFailure(w, r, http.StatusForbidden, viewLinkPaused)
+		if expired {
+			closedPublicLink(w, r)
+		} else {
+			viewFailure(w, r, http.StatusForbidden, viewLinkPaused)
+		}
 		return true
 	}
 	if !public {
@@ -1379,7 +1391,7 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 		return
 	}
 	token, rel, slash := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
-	gone := func() { viewFailure(w, r, 404, viewLinkInvalid) }
+	gone := func() { closedPublicLink(w, r) }
 	if !validViewLinkToken(token) {
 		gone()
 		return
@@ -1388,7 +1400,7 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 	l, ok := a.viewAddresses[id]
 	var valid, paused bool
 	if ok && subtle.ConstantTimeCompare([]byte(token), []byte(l.Token)) == 1 {
-		valid, paused = a.publicLinkStatusLocked(l)
+		valid, paused, _ = a.publicLinkStatusLocked(l)
 	}
 	a.mu.Unlock()
 	if paused {
