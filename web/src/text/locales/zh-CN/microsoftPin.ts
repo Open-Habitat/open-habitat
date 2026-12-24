@@ -4,7 +4,7 @@ import { microsoftPinText } from "../../microsoftPin";
 export default locale("zh-CN", microsoftPinText, {
   row: "服务器上的文件夹",
   pausedByRule:
-    "同步已暂停：管理员已排除此实验功能。服务器上的副本会保留，双向都不会传输更改。移除Microsoft账号会结束同步，但保留副本。",
+    "本站规则已暂停文件夹同步。服务器上的副本会保留，双向都不会传输更改。移除Microsoft账号会结束同步，但保留副本。",
   none: "没有固定的文件夹",
   add: "添加文件夹…",
   stop: "停止…",
