@@ -2313,7 +2313,11 @@ func (b *fixtureBroker) ruleStateLocked() siterules.AdminState {
 		b.siteText.Revision = 1
 	}
 	applied := siterules.EmptyDeclarations()
-	applied.Entries = append(applied.Entries, siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.EditorExtensions}, Value: json.RawMessage(`"builtin"`)})
+	// The Rules layout normally shows a locked example alongside editable
+	// rules. The personal journey exercises a browser-editable ceiling.
+	if os.Getenv("BROWSER_HOST_EDITOR_RULES") != "1" {
+		applied.Entries = append(applied.Entries, siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.EditorExtensions}, Value: json.RawMessage(`"builtin"`)})
+	}
 	browser := siterules.EmptyBrowser()
 	browser.Entries = append(browser.Entries, b.ruleChoices...)
 	facts, _ := siterules.Resolve(applied, browser)
