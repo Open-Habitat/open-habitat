@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: browser checks of the Chinese visual review
