@@ -117,9 +117,11 @@ func confirmedRecently(s session, now time.Time) bool {
 }
 
 // adminReadPath names the administrator routes that take a POST body but
-// change nothing: looking up a GitHub login and the site key's dry run.
+// change nothing: looking up a GitHub login, the site key's dry run, and the
+// preview of a site rule, which answers only from what the rules page and
+// the site's AI settings already show an administrator.
 func adminReadPath(path string) bool {
-	return path == accessPath+"/lookup" || path == siteKeyPath+"/check"
+	return path == accessPath+"/lookup" || path == siteKeyPath+"/check" || path == adminSiteRulesPreview
 }
 
 // confirmedAdminWrite is every administrator route's recency rule. It

@@ -139,6 +139,13 @@ func TestEveryAdministratorWriteNeedsARecentSignIn(t *testing.T) {
 	t.Run("github", func(t *testing.T) {
 		g := newGitHubAdmin(t)
 		check(t, g.a, "github", func(path string) *httptest.ResponseRecorder { return g.write("POST", path, `{}`) }, func(d time.Duration) { *g.now = g.now.Add(d) })
+		// A rule's preview changes nothing; saving the same rule does.
+		if w := g.write("POST", adminSiteRulesPreview, `{}`); codeOf(w) == "reauthentication_required" {
+			t.Fatalf("rule preview: %d %s", w.Code, w.Body.String())
+		}
+		if w := g.write("PUT", adminSiteRulesPath, `{}`); codeOf(w) != "reauthentication_required" {
+			t.Fatalf("rule change: %d %s", w.Code, w.Body.String())
+		}
 		// Reads stay open, and a refusal the handler owns stays its own:
 		// a missing CSRF token or a person who is no administrator is not
 		// told to sign in again.
