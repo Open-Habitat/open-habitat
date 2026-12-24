@@ -31,6 +31,13 @@ const widths = [
   ]),
 ].sort((a, b) => b - a);
 
+// Pages behind an experiment. Fresh accounts have none of them on, and opening
+// such a page then leads back to /settings once the preferences are read.
+const experiments: Partial<Record<string, string>> = {
+  kaytto: "subscription-usage",
+  saannot: "site-rules",
+};
+
 for (const [section, path] of Object.entries(paths)) {
   test(`${section}: narrowing settings never moves a value back beside its label`, async ({
     page,
@@ -43,12 +50,12 @@ for (const [section, path] of Object.entries(paths)) {
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    if (section === "kaytto") {
-      // Fresh accounts do not have Usage until they opt in.
+    const experiment = experiments[section];
+    if (experiment) {
       await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
       await page.goto(`/settings/${paths.kokeelliset}`);
       const on = page
-        .getByTestId("experimental-subscription-usage-choice")
+        .getByTestId(`experimental-${experiment}-choice`)
         .getByTestId("segment-on");
       await on.click();
       await expect(on).toHaveAttribute("aria-pressed", "true");
@@ -57,6 +64,9 @@ for (const [section, path] of Object.entries(paths)) {
     await expect(page.getByTestId(`settings-section-${section}`)).toBeVisible();
     if (section === "kaytto") {
       await expect(page.getByTestId("subscription-usage")).toBeVisible();
+    }
+    if (section === "saannot") {
+      await expect(page.getByTestId("site-rules-page")).toBeVisible();
     }
     await page.evaluate(() => document.fonts.ready);
     const stacked = new Set<number>();
@@ -109,5 +119,8 @@ for (const [section, path] of Object.entries(paths)) {
         }
       }
     }
+    // A page that led elsewhere on the way would have measured another one.
+    await expect(page).toHaveURL(new RegExp(`/settings/${path}$`));
+    await expect(page.getByTestId(`settings-section-${section}`)).toBeVisible();
   });
 }
