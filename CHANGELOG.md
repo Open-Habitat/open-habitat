@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Fixed
+
+- The sharing search finds a given name in a Japanese, Chinese or other unspaced-script name wherever it appears, while Latin names still match from the beginning of a word.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.26] - 2026-12-24
