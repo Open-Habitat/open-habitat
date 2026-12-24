@@ -589,6 +589,9 @@ func (c *ConversationController) drain(s *conversation) {
 		if frame.Type == "agent_start" && s.state == "accepted" && len(s.held) > 0 && s.held[0].kind != "" {
 			go c.feedQueue(s)
 		}
+		if frame.Type == "agent_settled" && s.runAborted {
+			c.leaveQueuedLocked(s)
+		}
 		// Messages held while a native run was active go out once it settles.
 		drain := settled && !s.aborting && len(s.held)+len(s.guestHeld)+len(c.strandedLocked(s)) > 0 && s.state == "idle"
 		lines := settled && !s.aborting && !drain && s.state == "idle"

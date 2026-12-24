@@ -345,6 +345,26 @@ func TestStopTakesBackRestoredMessagesNotYetQueued(t *testing.T) {
 	}
 }
 
+// A press while the agent works steers, and a clear takes it back for good.
+// When Pi refuses the clear, the stop still starts nothing: it stands in the
+// conversation.
+func TestAStoppedTurnLeavesWhatWaitedForItsQueue(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	s := &conversation{id: heldA, rpc: stoppedRPC(), state: "idle", commands: map[string]bool{heldB: true}}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.keepUnsentLocked(s, unsentMessage{ID: heldB, Kind: "steer", Text: "Ohjaus"}, nil); err == nil {
+		s.held = []heldMessage{{id: heldB, text: "Ohjaus", kind: "steer", alone: true}, {id: heldC, text: "Tavallinen"}}
+	}
+	c.leaveQueuedLocked(s)
+	left := s.undeliveredView(c.home)
+	if len(s.held) != 1 || s.held[0].id != heldC || len(left) != 1 || left[0]["text"] != "Ohjaus" || s.receipts[heldB] != "kept" {
+		t.Fatalf("held %+v, undelivered %v, receipts %v", s.held, left, s.receipts)
+	}
+}
+
 // The sender of a message that arrived just before the restart learns so
 // from its key, while another still waits.
 func TestADeliveredAgentMessagesKeyAnswersAfterARestart(t *testing.T) {

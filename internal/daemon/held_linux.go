@@ -503,6 +503,14 @@ func (c *ConversationController) takeHeldLocked(s *conversation) (heldBatch, boo
 	}
 	s.heldChoice, s.lazy = nil, false
 	c.markSentLocked(s, b.ids, b.text)
+	for _, id := range b.ids {
+		// A refusal now has no page to go back to: the one that sent it may
+		// be long gone.
+		if m := s.unsent.find(id); m != nil {
+			// What waited for the queue goes as a prompt now.
+			m.restored, m.Kind, m.Alone = true, "send", m.Alone || m.Kind != "send"
+		}
+	}
 	c.beginPrompt(s, "send", b.ids)
 	return b, true
 }

@@ -44,6 +44,10 @@ const restartStopType = "oh-restart-stop"
 // the turn is decided by the mark, not by what Pi wrote after it.
 const restartEndType = "oh-restart-end"
 
+// restartStopWindow (ms) outlasts any stop: a Pi is killed within ten seconds
+// of the mark (piRPC.close).
+const restartStopWindow = 30_000
+
 // Reload stops these jobs by the person's choice without ending Pi.
 const reloadStopType = "oh-reload-process-stop"
 
@@ -355,6 +359,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 	order := []*branchProcess{}
 	reported := map[string]bool{}
 	scan := branchScan{runs: map[string]bool{}, refused: map[string]int64{}, works: map[string]int64{}}
+	var restartedAt int64
 	// The daemon's restart mark is ahead of the reply Pi aborted on its way
 	// down, within the run it cut; the first such reply uses it up, as does the
 	// end entry of the Pi that started next.
@@ -400,7 +405,12 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			}
 		}
 		if f.restartStop {
-			restarted = true
+			restarted, restartedAt = true, f.at
+		}
+		if f.person && restarted && restartedAt > 0 && f.at > restartedAt+restartStopWindow {
+			// Long after that Pi was gone: a Pi without the companion, in a
+			// terminal, went on with the session.
+			restarted = false
 		}
 		if f.restartEnd {
 			scan.restartCut = scan.restartCut || restarted && scan.turnCut

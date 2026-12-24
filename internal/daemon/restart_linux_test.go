@@ -117,6 +117,8 @@ func TestBranchScanSeesACutTurn(t *testing.T) {
 		{"shell after the answer", []string{line("e1", "", prompt), line("e2", "e1", answer), line("e3", "e2", shell)}, false},
 		// Only the active leaf's ancestry counts.
 		{"cut sibling branch", []string{line("e1", "", prompt), line("e2", "e1", answer), line("e3", "e2", prompt), line("e4", "e2", "")}, false},
+		// Continued in a terminal, whose Pi writes no end entry.
+		{"person's stop in a terminal later", []string{line("e1", "", prompt), line("e2", "e1", answer), line("e3", "e2", "restart"), strings.ReplaceAll(line("e4", "e3", prompt), "00:00:00Z", "00:05:00Z"), strings.ReplaceAll(line("e5", "e4", aborted), "00:00:00Z", "00:05:09Z")}, false},
 	} {
 		scan := scanBranch([]byte(strings.Join(tc.lines, "\n")))
 		if strings.Contains(tc.name, "steer") || strings.Contains(tc.name, "opened") {

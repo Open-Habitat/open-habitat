@@ -277,6 +277,7 @@ type conversation struct {
 	// they are on disk (unsent_linux.go), and that one of them may be there now.
 	unsent     *unsentRecord
 	unsentSeen bool
+	unsentRead *sync.Mutex     // taken before c.mu, never under it
 	running    map[string]bool // tool calls under way, by Pi's events
 	runAborted bool            // the last run ended by a Stop, as Pi said when it settled
 	// restored: a planned stop left messages waiting here, which go on by
@@ -558,6 +559,9 @@ func (c *ConversationController) shutdown() {
 		}
 		s.state = "uncertain"
 		stopFor(s, "restart")
+		if personal[s] {
+			s.rpc.restartStop.Store(false) // the turn was stopped by the person
+		}
 		if c.journal != nil {
 			c.journal.appendInvalidation("pi:" + s.id)
 		}
@@ -1850,7 +1854,9 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 			outcome = "undelivered"
 		}
 		for _, id := range ids {
-			c.receipt(s, id, outcome)
+			if s.receipts[id] != "kept" { // the conversation shows it already
+				c.receipt(s, id, outcome)
+			}
 		}
 		if s.ack == "accepted" {
 			s.acceptedMessages++
@@ -2110,7 +2116,7 @@ func (c *ConversationController) answerQuestion(w http.ResponseWriter, r *http.R
 			return
 		}
 	}
-	if text, ok := value.(string); ok && kind != "approval" && strings.TrimSpace(text) != "" {
+	if text, ok := value.(string); ok && kind != "approval" && strings.TrimSpace(text) != "" && s.runActive {
 		// The tool that asked may be cut off before its result is in
 		// history; the words are the person's all the same. A yes or no, and
 		// an approval, are not kept: they are asked again.

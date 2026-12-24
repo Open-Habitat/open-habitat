@@ -19,6 +19,9 @@ func (c *ConversationController) beginAbort(s *conversation, complete func(bool,
 		defer c.mu.Unlock()
 		s.aborting, s.abortDialogs = false, nil
 		complete(accepted, err)
+		if accepted {
+			c.leaveQueuedLocked(s)
+		}
 		if c.journal != nil {
 			c.journal.appendInvalidation("pi:" + s.id)
 		}

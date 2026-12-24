@@ -252,6 +252,13 @@ test("a held message stays waiting over a restart and goes once", async ({
   });
   await expect(page.getByTestId("send-uncertain")).toHaveCount(0);
   await expect(field).toHaveValue("");
+  // The bubble was this page's own until the restarted daemon answers.
+  await expect
+    .poll(async () => (await statusOf()).held?.length, { timeout: 30000 })
+    .toBe(1);
+  await expect
+    .poll(async () => (await statusOf()).state, { timeout: 30000 })
+    .toBe("stopped");
   await page.request.get("/fixture/scenario?value=ready");
   expect((await page.request.get("/fixture/wake-resting")).status()).toBe(204);
   await expect

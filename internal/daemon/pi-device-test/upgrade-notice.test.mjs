@@ -148,6 +148,8 @@ test('a turn the restart cut is woken with its own catch-up, and only then', () 
   assert.equal(branchFacts([prompt, call, mark, end]).restartCut, true, 'opened after a kill');
   assert.equal(branchFacts([prompt, answer, mark, end, prompt, aborted]).restartCut, false, 'the person\'s stop in the next Pi');
   assert.equal(branchFacts([prompt, answer, mark]).restartOpen, true);
+  const later = e => ({ ...e, timestamp: '2026-11-23T12:10:00Z' });
+  assert.equal(branchFacts([prompt, answer, { ...mark, timestamp: '2026-11-23T12:03:10Z' }, later(prompt), later(aborted)]).restartCut, false, 'continued in a terminal');
   assert.equal(branchFacts([prompt, call, mark, end]).restartOpen, false);
   // Only an earlier release's mark leaves the queue in doubt.
   const kept = { ...mark, data: { schema_version: 1, queue: 'kept' } };

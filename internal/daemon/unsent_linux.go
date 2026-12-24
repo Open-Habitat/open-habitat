@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -77,6 +78,7 @@ type unsentMessage struct {
 	At            string           `json:"at"`
 	Seq           uint64           `json:"seq,omitempty"`
 	QuestionReply bool             `json:"question_reply,omitempty"`
+	Alone         bool             `json:"alone,omitempty"`    // never joined into one prompt with others
 	Question      string           `json:"question,omitempty"` // what an answer answers
 	Calls         []string         `json:"calls,omitempty"`    // the tool calls that may have asked it
 	Delivery      string           `json:"delivery,omitempty"` // an agent message's own choice
@@ -384,8 +386,12 @@ func (c *ConversationController) noteUnsentEvent(s *conversation, typ string, ra
 		}
 		_ = json.Unmarshal(raw, &e)
 		switch e.Message.Role {
-		case "user", "toolResult":
+		case "user":
 			s.unsentSeen = true
+		case "toolResult":
+			for _, m := range s.unsent.Messages {
+				s.unsentSeen = s.unsentSeen || m.Kind == "answer" && m.Problem == ""
+			}
 		case "custom":
 			s.unsentSeen = e.Message.CustomType == participantMessageType || e.Message.CustomType == conversationLineType
 		}
@@ -467,7 +473,7 @@ func (c *ConversationController) consumedLocked(s *conversation) map[string]bool
 	}
 	queued := append(append([]string{}, s.queueSteering...), s.queueFollowUp...)
 	for _, m := range s.unsent.Messages {
-		if m.Sent == nil || m.Problem != "" || !(m.acked && m.begun) && m.Kind != "answer" {
+		if m.Sent == nil || m.Problem != "" || m.Taken || !(m.acked && m.begun) && m.Kind != "answer" {
 			continue
 		}
 		waits := false
@@ -509,6 +515,14 @@ func (c *ConversationController) unsentDeliveries(id, path string, rec unsentRec
 			}
 			path = n.path
 		}
+		if path == "" {
+			// The listing is bounded: a file named for it is not "none".
+			for _, tree := range []string{historyRoot, multiplayerHistoryRoot} {
+				if files, err := filepath.Glob(filepath.Join(c.home, tree, "*", "*_"+id+".jsonl")); err != nil || len(files) > 0 {
+					return unsentDeliveries{}, false
+				}
+			}
+		}
 	}
 	return readUnsentDeliveries(path, c.cfg.UID, rec)
 }
@@ -537,7 +551,8 @@ func readUnsentDeliveries(path string, uid int, rec unsentRecord) (unsentDeliver
 		return out, false
 	}
 	defer f.Close()
-	offset := int64(0)
+	// Nothing before the oldest write can be one of them.
+	offset := unsentReadFrom(f, info.Size(), writes)
 	visit := func(line []byte) bool {
 		start := offset
 		offset += int64(len(line)) + 1
@@ -598,7 +613,7 @@ func readUnsentDeliveries(path string, uid int, rec unsentRecord) (unsentDeliver
 		}
 		return true
 	}
-	tail, err := eachNativeLine(io.LimitReader(f, info.Size()), visit)
+	tail, err := eachNativeLine(io.LimitReader(f, info.Size()-offset), visit)
 	if err != nil {
 		return out, false
 	}
@@ -606,6 +621,25 @@ func readUnsentDeliveries(path string, uid int, rec unsentRecord) (unsentDeliver
 		visit(tail)
 	}
 	return out, true
+}
+
+// unsentReadFrom moves f to the first record that can matter and returns its
+// place: the smallest known offset, when it is the start of a record.
+func unsentReadFrom(f *os.File, size int64, writes []unsentMessage) int64 {
+	from := size
+	for _, m := range writes {
+		from = min(from, m.Sent.Offset)
+	}
+	var before [1]byte
+	if from > 0 {
+		if _, err := f.ReadAt(before[:], from-1); err == nil && before[0] == '\n' {
+			if _, err := f.Seek(from, io.SeekStart); err == nil {
+				return from
+			}
+		}
+	}
+	_, _ = f.Seek(0, io.SeekStart)
+	return 0
 }
 
 // absent decides an undelivered write: unsentUndelivered when history proves
@@ -662,6 +696,14 @@ func (c *ConversationController) applyDeliveriesLocked(s *conversation, found ma
 // writes a settled Pi is done with even if history shows another text.
 func (c *ConversationController) settleUnsent(s *conversation, consumed map[string]bool) {
 	c.mu.Lock()
+	if s.unsentRead == nil {
+		s.unsentRead = &sync.Mutex{}
+	}
+	one := s.unsentRead
+	c.mu.Unlock()
+	one.Lock() // one read of a long history at a time
+	defer one.Unlock()
+	c.mu.Lock()
 	if c.closed || s.unsent.empty() {
 		c.mu.Unlock()
 		return
@@ -670,7 +712,8 @@ func (c *ConversationController) settleUnsent(s *conversation, consumed map[stri
 	c.mu.Unlock()
 	seen, ok := c.unsentDeliveries(s.id, path, rec)
 	if !ok {
-		return // the next event, or this Pi's end, reads it again
+		// The next event, or this Pi's end, reads it again.
+		seen.found = map[string]bool{}
 	}
 	for batch := range consumed {
 		seen.found[batch] = true
@@ -899,7 +942,7 @@ func (c *ConversationController) restoreConversationUnsent(id string, rec *unsen
 			waiting++
 		default:
 			m.restored = true
-			h := heldMessage{id: m.ID, text: m.Text, seq: m.Seq, questionReply: m.QuestionReply}
+			h := heldMessage{id: m.ID, text: m.Text, seq: m.Seq, questionReply: m.QuestionReply, alone: m.Alone}
 			if m.Kind != "send" {
 				h.kind, h.alone = m.Kind, true
 			}
@@ -1041,7 +1084,10 @@ func (c *ConversationController) resolveUndelivered(w http.ResponseWriter, r *ht
 	if m.Kind == "answer" {
 		m.Text, m.Question = answerMessage(*m), ""
 	}
-	m.Kind, m.Problem, m.Taken, m.restored = "send", "", false, true
+	m.Kind, m.Problem, m.Taken, m.Alone, m.restored = "send", "", false, true, true
+	if s.state == "accepted" && s.runActive {
+		m.Kind = "steer" // as a message the person writes while the agent works
+	}
 	m.Seq = s.nextHeldSeq()
 	if err := c.saveUnsentLocked(s); err != nil {
 		*m = before
@@ -1051,8 +1097,8 @@ func (c *ConversationController) resolveUndelivered(w http.ResponseWriter, r *ht
 	}
 	s.commands[m.ID] = true
 	h := heldMessage{id: m.ID, text: m.Text, seq: m.Seq, questionReply: m.QuestionReply, alone: true}
-	if s.state == "accepted" && s.runActive {
-		h.kind = "steer" // as a message the person writes while the agent works
+	if m.Kind == "steer" {
+		h.kind = m.Kind
 	}
 	s.held = append(s.held, h)
 	c.receipt(s, m.ID, "held")
@@ -1195,6 +1241,36 @@ func (r *unsentRecord) messages() []unsentMessage {
 	return r.Messages
 }
 
+// leaveQueuedLocked leaves what still waited for Pi's queue in the
+// conversation as not delivered: the turn it was for was stopped, and a stop
+// starts no other. Caller holds c.mu.
+func (c *ConversationController) leaveQueuedLocked(s *conversation) {
+	if !heldQueued(s.held) || c.closed {
+		return
+	}
+	var rest []heldMessage
+	for _, h := range s.held {
+		m := s.unsent.find(h.id)
+		if h.kind == "" || m == nil {
+			rest = append(rest, h)
+			continue
+		}
+		c.failUnsentLocked(s, m, unsentUndelivered)
+	}
+	s.held = rest
+	_ = c.saveUnsentLocked(s)
+	c.invalidateLocked(s)
+}
+
+func heldQueued(held []heldMessage) bool {
+	for _, h := range held {
+		if h.kind != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // startRestored starts Pi for messages a planned stop left waiting when no
 // turn was cut, as the person's send would have.
 func (c *ConversationController) startRestored(ctx context.Context, s *conversation) {
@@ -1205,6 +1281,7 @@ func (c *ConversationController) startRestored(ctx context.Context, s *conversat
 	c.mu.Lock()
 	if c.closed || c.sessions[s.id] != s || !s.restored || s.state != "stopped" || liveChild(s) || c.liveCount() >= c.liveLimit() {
 		// Every place busy: the next check tries again.
+		s.waitChecked = false
 		c.mu.Unlock()
 		return
 	}

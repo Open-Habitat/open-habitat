@@ -319,6 +319,14 @@ func waitOutcome(waits []branchProcess, runs map[string]nativeSpinoff, id string
 	return reason
 }
 
+// settleRestored takes up messages that waited for a wake which cannot come:
+// their own start delivers them or says what is wrong.
+func (c *ConversationController) settleRestored(ctx context.Context, w waitingRest) {
+	if w.handle != nil {
+		c.startRestored(ctx, w.handle)
+	}
+}
+
 // wakeRest starts the conversation's Pi as typing does and asks the companion
 // to give the agent its catch-up as a turn. A wake that finds the person
 // already there, or nothing left to tell, leaves things as they are: a Pi the
@@ -336,6 +344,7 @@ func (c *ConversationController) wakeRest(ctx context.Context, w waitingRest, re
 	origin, err := c.resumableOrigin(w.id)
 	if err != nil {
 		c.waitSettledFor(w)
+		c.settleRestored(ctx, w)
 		skip("read_only_history")
 		return
 	}
@@ -348,6 +357,7 @@ func (c *ConversationController) wakeRest(ctx context.Context, w waitingRest, re
 	if !active() {
 		release()
 		c.waitSettledFor(w)
+		c.settleRestored(ctx, w)
 		skip("not_active")
 		return
 	}
@@ -379,13 +389,7 @@ func (c *ConversationController) wakeRest(ctx context.Context, w waitingRest, re
 			// Busy places or a passing failure: the next check tries again.
 		default:
 			c.waitSettledFor(waitingRest{id: w.id, handle: old})
-			c.mu.Lock()
-			restored := old.restored
-			c.mu.Unlock()
-			if restored {
-				// Messages wait too: their start says what is wrong.
-				c.startRestored(ctx, old)
-			}
+			c.settleRestored(ctx, waitingRest{id: w.id, handle: old})
 		}
 		skip(problem)
 		return

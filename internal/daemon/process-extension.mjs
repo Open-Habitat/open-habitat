@@ -203,7 +203,7 @@ export function silentTurns(branch) {
 
 export function branchFacts(branch) {
   const open = new Map(), order = [], reported = new Set(), runs = new Set();
-  let turnCut = false, restartStop = false, restartCut = false, queueUnsaved = false, activityAt = 0;
+  let turnCut = false, restartStop = false, restartCut = false, queueUnsaved = false, activityAt = 0, restartAt = 0;
   const turns = silentTurns(branch);
   const silentMarks = new Set(turns.map(t => t.mark));
   const silentOutput = new Set(turns.flatMap(t => [t.assistant, t.result]));
@@ -220,6 +220,7 @@ export function branchFacts(branch) {
     if (custom?.customType === participantMessageType) { turnCut = true; restartCut = false; }
     if (entry?.type === 'custom' && entry.customType === restartStopType) {
       restartStop = true;
+      restartAt = Date.parse(entry.timestamp ?? '') || 0;
       // An earlier release's daemon lost what waited in Pi's queue.
       queueUnsaved = entry.data?.queue !== 'kept';
     }
@@ -233,7 +234,9 @@ export function branchFacts(branch) {
     // the restart, not stopped by the person.
     if (entry?.type === 'message' && ['user', 'assistant', 'toolResult'].includes(m?.role)) {
       // A user message leaves the mark open: Pi takes a queued steer into
-      // history while it stops, which is no new prompt.
+      // history while it stops, which is no new prompt. One long after that Pi
+      // was killed (process_interrupted_linux.go restartStopWindow) is.
+      if (m.role === 'user' && restartAt && Date.parse(entry.timestamp ?? '') > restartAt + 30_000) restartStop = false;
       const cut = restartStop && m.role === 'assistant' && (m.stopReason === 'aborted' || m.stopReason === 'error');
       if (cut) restartStop = false;
       turnCut = m.role !== 'assistant' || m.stopReason === 'toolUse' || cut;
