@@ -78,6 +78,7 @@ export default locale("zh-CN", siteRulesText, {
   talk: "仅限交谈",
   gallery: "扩展库",
   builtin: "仅限内置扩展",
+  browserFull: "常规使用",
   nosave: "不保存",
   mib: (n) => `${n} MiB`,
   gib: (n) => `${n} GiB`,

@@ -83,6 +83,7 @@ export default locale("ja", siteRulesText, {
   talk: "会話のみ",
   gallery: "拡張機能ギャラリー",
   builtin: "内蔵のみ",
+  browserFull: "通常利用",
   nosave: "保存しない",
   mib: (n) => `${n} MiB`,
   gib: (n) => `${n} GiB`,

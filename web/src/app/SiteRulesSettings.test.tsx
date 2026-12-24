@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { SiteRulesSettings } from "./SiteRulesSettings";
@@ -70,6 +70,23 @@ const accessList = (entries: object[]) => ({
   teams: [],
   entries,
 });
+it("uses different full-access labels for the browser and shared conversations", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const body = String(input).endsWith("/site-rules")
+      ? { schema_version: 1, revision: "2", rows: allRules(rule) }
+      : accessList([]);
+    return Response.json(body);
+  });
+  render(<SiteRulesSettings csrf="csrf" />, { wrapper: MemoryRouter });
+  const browser = await screen.findByTestId("rule-server-browser");
+  expect(within(browser).getByText("Tavallinen käyttö")).toBeTruthy();
+  expect(
+    within(screen.getByTestId("rule-shared")).getByText(
+      "Täydet oikeudet sallittu",
+    ),
+  ).toBeTruthy();
+});
+
 const person = (extra: object) => ({
   source: "none",
   state: "joined",

@@ -79,6 +79,7 @@ export default locale("zh-TW", siteRulesText, {
   talk: "僅限交談",
   gallery: "擴充功能庫",
   builtin: "只限內建",
+  browserFull: "一般使用",
   nosave: "不儲存",
   mib: (n) => `${n} MiB`,
   gib: (n) => `${n} GiB`,

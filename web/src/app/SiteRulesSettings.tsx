@@ -217,6 +217,7 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
         return t.microsoft[value as MicrosoftLevel];
       if (id === "google.max_level" || id === "dropbox.max_level")
         return t.cloud[value as CloudLevel];
+      if (id === "server_browser" && value === "full") return t.browserFull;
       if (value === "app_folder") return t.cloud.app_folder;
       if (value === "nosend" || value === "drafts" || value === "read")
         return t.microsoft[value];

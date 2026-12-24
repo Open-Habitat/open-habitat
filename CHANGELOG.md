@@ -41,6 +41,7 @@ it carries. To upgrade, deliver the successor release and change only
 - `doctor --host` names the affected systemd unit and file when it encounters a local override, including template drop-ins. Its inspection command shows the difference in contents or reports the file owner and mode when there is no content difference.
 - Onboarding and launchers no longer offer choices a site rule has paused. Personal settings say what still works, keep saved connections and schedules visible, and distinguish a pause from missing setup.
 - Turning off scheduled runs stops new runs, including those waiting to start in the current batch. Running jobs can finish and one-off wakes still go ahead.
+- The Rules page calls the server browser’s first choice Standard use, not Full rights allowed.
 - Simplified and Traditional Chinese are set for Chinese reading: paragraphs avoid ending in a single character, punctuation leaves no gap inside a sentence, the narrow sidebar labels break between words, and names such as GitHub keep their own letters in section titles. Several wordings that did not fit their place are corrected.
 - On a phone, the two buttons of the "What is on the screen?" card stay together instead of leaving the close button alone on its own row.
 - After changing the interface language, an open worker's conversation and the captions inside replies follow at once.
