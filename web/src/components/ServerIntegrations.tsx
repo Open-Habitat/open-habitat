@@ -20,7 +20,7 @@ import {
   sectionProvider,
   shortClientID,
 } from "../app/serverIntegrations";
-import { ControlButton, ExternalLink } from "./ControlElements";
+import { ControlButton, ExternalLink, LinkRow } from "./ControlElements";
 import {
   type Audience,
   AudienceChoice,
@@ -173,7 +173,16 @@ const labels: Record<AppProvider, [string, string]> = {
 const name = (p: ProviderId) => providerCopy[p].name;
 
 type Status =
-  | { kind: "ready" | "needs_app" | "unknown" | "set" | "clear" | "uncertain" }
+  | {
+      kind:
+        | "ready"
+        | "needs_app"
+        | "site_rule"
+        | "unknown"
+        | "set"
+        | "clear"
+        | "uncertain";
+    }
   | { kind: "tool_missing"; tools: string[] };
 
 function statusOf(
@@ -189,6 +198,7 @@ function statusOf(
     isAppProvider(p)
   )
     return { kind: "needs_app" };
+  if (catalog.unavailable_reason === "site_rule") return { kind: "site_rule" };
   return { kind: "tool_missing", tools: catalog.missing_tools ?? [] };
 }
 
@@ -210,6 +220,8 @@ function Mark({ p, s }: { p: ProviderId | AnySection; s: Status }) {
       return (
         <StatusMark data-testid={id} tone="warning" label={txt.notOffered} />
       );
+    case "site_rule":
+      return <StatusMark data-testid={id} tone="warning" label={txt.ruled} />;
     case "tool_missing":
       return (
         <StatusMark
@@ -1043,6 +1055,7 @@ export function ServerIntegrations({
   problem,
   names = {},
   canWrite = true,
+  rulesHref,
   onboardingHref,
   onOpenOnboarding,
   onSave,
@@ -1064,6 +1077,9 @@ export function ServerIntegrations({
   /** Known actors as the page names them, by subject. */
   names?: Record<string, string>;
   canWrite?: boolean;
+  /** The rule that pauses mail accounts; absent while the Rules page is not
+   * shown to this administrator. */
+  rulesHref?: string;
   onboardingHref: string;
   onOpenOnboarding?: () => void;
   onSave: (provider: AnySection, fields: AppFields) => Promise<AppChange>;
@@ -1323,6 +1339,16 @@ export function ServerIntegrations({
                         <Icon name="refresh" />
                         {txt.refresh}
                       </ControlButton>
+                    ) : s.kind === "site_rule" ? (
+                      rulesHref ? (
+                        <LinkRow
+                          href={rulesHref}
+                          kind="inline"
+                          data-testid={`si-rule-${p}`}
+                        >
+                          {txt.openRule}
+                        </LinkRow>
+                      ) : null
                     ) : s.kind === "tool_missing" ? (
                       <ControlButton
                         data-testid={`si-fix-${p}`}

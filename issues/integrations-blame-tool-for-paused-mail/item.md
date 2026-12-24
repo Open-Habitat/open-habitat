@@ -2,13 +2,14 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Trial of the installed product on a disposable server
 source_ref: taskfleet:01majs5410bp8e4vb4fbrc8qyw/finding:integrations-blame-tool-for-paused-mail
 originating_run: 01majs5410bp8e4vb4fbrc8qyw
 originating_run_kind: spinoff
+closed: 2026-12-24
 ---
 
 # Paused mail accounts are shown to administrators as a missing tool

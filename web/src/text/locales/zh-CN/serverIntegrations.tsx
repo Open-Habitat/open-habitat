@@ -7,6 +7,8 @@ export default locale("zh-CN", serverIntegrationsText, {
   dropboxLimit: "开发模式：连接人数达到50人后，请在两周内申请转为生产模式。",
   offered: "已提供",
   notOffered: "未提供",
+  ruled: "未提供 · 本站规则",
+  openRule: "打开规则",
   toolMissing: (tools) =>
     tools ? `未提供 · 缺少${tools}` : "未提供 · 缺少工具",
   waiting: "正在等待服务器",

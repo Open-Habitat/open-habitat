@@ -1,11 +1,13 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
 import type { Provider, ProviderId } from "../app/integrations";
 import {
@@ -78,6 +80,7 @@ function setup(
       {...calls}
       {...props}
     />,
+    { wrapper: MemoryRouter },
   );
   return calls;
 }
@@ -149,6 +152,29 @@ it("takes Apple's missing-tool status from the catalog and hides its onboarding 
   expect(screen.queryByTestId("si-menu-apple")).toBeNull();
   fireEvent.click(screen.getByTestId("si-fix-apple"));
   expect(screen.getByTestId("si-fix-dialog")).toBeTruthy();
+});
+
+it("names the rule that pauses mail accounts, not a missing tool", () => {
+  const ruled = {
+    providers: providers.map((p) =>
+      p.id === "apple" || p.id === "imap"
+        ? provider(p.id, false, { unavailable_reason: "site_rule" })
+        : p,
+    ),
+  };
+  setup({ ...ruled, rulesHref: "/settings/rules#rule-mail" });
+  for (const id of ["apple", "imap"] as const) {
+    expect(row(id).dataset.status).toBe("site_rule");
+    expect(screen.queryByTestId(`si-fix-${id}`)).toBeNull();
+    expect(screen.getByTestId(`si-rule-${id}`).getAttribute("href")).toBe(
+      "/settings/rules#rule-mail",
+    );
+  }
+  cleanup();
+  // The Rules page is an experiment: without it the row only says why.
+  setup(ruled);
+  expect(row("imap").dataset.status).toBe("site_rule");
+  expect(screen.queryByTestId("si-rule-imap")).toBeNull();
 });
 
 /** Walks the guide to its last step, checking every step opens its console

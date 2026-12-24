@@ -8,6 +8,8 @@ export default locale("zh-TW", serverIntegrationsText, {
     "開發模式：連接人數達到50人後，請在兩週內申請正式使用（production）。",
   offered: "已提供",
   notOffered: "未提供",
+  ruled: "未提供 · 本站規則",
+  openRule: "開啟規則",
   toolMissing: (tools) =>
     tools ? `未提供 · 缺少${tools}` : "未提供 · 缺少工具",
   waiting: "正在等待伺服器",
