@@ -46,7 +46,7 @@ export default locale("zh-CN", siteRulesText, {
     paused: (level) =>
       `本站的 Microsoft 365 访问上限为「${level}」。此连接及其文件夹同步已暂停。登录状态和文件仍会保留。`,
     protected: (level) =>
-      `本站的 Microsoft 365 访问上限为「${level}」。此限制也适用于代理通过受保护连接执行的操作。你的选择会保留。`,
+      `本站的 Microsoft 365 访问上限为「${level}」。此限制也适用于智能体通过受保护连接执行的操作。你的选择会保留。`,
     consequences:
       "超过上限的连接将暂停，暂停前不会再上传。受保护的连接将停止提供超过上限的操作。登录状态、个人选择和本地文件都会保留。",
     boundary:

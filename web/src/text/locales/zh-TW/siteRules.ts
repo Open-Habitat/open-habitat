@@ -46,7 +46,7 @@ export default locale("zh-TW", siteRulesText, {
     paused: (level) =>
       `本站的 Microsoft 365 存取上限為「${level}」。這個連線及其資料夾同步已暫停。登入狀態和檔案仍會保留。`,
     protected: (level) =>
-      `本站的 Microsoft 365 存取上限為「${level}」。這項限制也適用於代理程式透過受保護連線執行的操作。你的選擇會保留。`,
+      `本站的 Microsoft 365 存取上限為「${level}」。這項限制也適用於 AI 代理透過受保護連線執行的操作。你的選擇會保留。`,
     consequences:
       "超過上限的連線會暫停，暫停前不會再上傳。受保護的連線會停止提供超過上限的操作。登入狀態、個人選擇和本機檔案都會保留。",
     boundary:
