@@ -1,0 +1,117 @@
+import { locale } from "../../../i18n";
+import { backgroundStripText } from "../../backgroundStrip";
+
+export default locale("ja", backgroundStripText, {
+  waitingNotice:
+    "ワーカーがターミナルの入力待ちで止まっています。ブラウザからは応答できないため、エージェントに対応を頼んでください。",
+  ended: (n) => `${n}個が終了`,
+  leftOne: (title) =>
+    `「${title}」がワーカーの一覧から外れました。ブランチとワークツリーはもうありません。`,
+  leftMany: (n) =>
+    `ワーカー${n}個が一覧から外れました。ブランチとワークツリーはもうありません。`,
+  wentToNew:
+    "この会話にはブラウザから書き込めないため、依頼は新しい会話に送信しました。",
+  unavailable: {
+    failed: "プロセスの情報を読み取れませんでした",
+    pi_not_running: "エージェントが動作していません",
+    terminal_control: "エージェントはターミナルから操作されています",
+    extension_missing: "プロセス用の拡張機能がありません",
+    bridge_unavailable: "プロセスの情報に接続できません",
+  },
+  spin: {
+    head: (n) => `ワーカー：${n ? `${n}個が作業中` : "作業中なし"}`,
+    other: (n) => `${n}個は別の状態`,
+    waited: (names) => `エージェントが待っているワーカー：${names}`,
+    unwaited: (n) => `${n}個はエージェントが待っていません`,
+    unfinished: (n) => `${n}個が未完了（作業は残っています）`,
+    handled: (n) => `${n}個はエージェントが対応中`,
+  },
+  proc: {
+    cutOff: (n) => `プロセス：${n}個が中断`,
+    unknown: (why) => `プロセス：不明（${why}）`,
+    head: (n) => `プロセス：${n ? `${n}個が実行中` : "実行中なし"}`,
+    agentWaits: (names) => `エージェントが待っているプロセス：${names}`,
+    cut: (n) => `${n}個が中断`,
+  },
+  workers: "ワーカー",
+  processes: "プロセス",
+  helpers: "ヘルパー",
+  help: {
+    head: (n) => `ヘルパー：${n}個`,
+    one: (name, state) => `${name}（${state}）`,
+    rounds: (n) => `${n}ラウンド`,
+    working: (n) => `ラウンド${n}を作業中`,
+    reported: (n) => `ラウンド${n}を報告済み`,
+    waiting: "親エージェントを待っています",
+    dormant: "休止中 · 親エージェントのメッセージで再開",
+    refused: (n) => `ラウンド${n}を開始できませんでした`,
+    unlanded: "ブランチに未完了の作業あり",
+    ended: "停止済み",
+    report: (n, line) => `ラウンド${n}：${line}`,
+    open: "ヘルパーの会話を開く",
+    running: "ヘルパー",
+  },
+  askMany: (n, toNew) =>
+    `${toNew ? "新しい会話" : "この会話"}に依頼を1件送信します。エージェントがワーカー${n}個に対応します。`,
+  askOne: (toNew) =>
+    `${toNew ? "新しい会話" : "この会話"}に依頼を送信します。エージェントがワーカーに対応します。`,
+  attention: "対応が必要",
+  clearTitle:
+    "終了したプロセスとそのログを削除します。終了したワーカーはTaskfleetの実行履歴なので残ります。",
+  clear: "終了分を削除",
+  handleAll: (n) => `すべて対応（${n}）`,
+  handle: "対応",
+  endedGroup: (kind) => `${kind}：終了`,
+  gone: "ブランチとワークツリーは削除済み",
+  openWorker: "ワーカーの画面を開く",
+  otherRepository: "この会話とは別のリポジトリ",
+  stopWait: (title) => `待機をやめる：${title}`,
+  stopWaitTitle:
+    "エージェントの待機を終了します。ワーカーは作業を続けますが、完了してもエージェントは再開しません。",
+  open: "開く",
+  show: "表示",
+  conversation: "（会話）",
+  tell: "エージェントに伝える",
+  code: (n) => `コード${n}`,
+  waitsThis: "エージェントがこれを待っています",
+  waitsThisTitle: "これが終了すると、エージェントが作業を続けます",
+  stop: (name) => `「${name}」を停止`,
+  stopTitle: (name) =>
+    `プロセス「${name}」を停止します。エージェントには通知されません。`,
+  connectGitHub: "GitHubに接続",
+  taskfleetRead:
+    "ワーカーの状態を読み取れませんでした。Habitatがもう一度確認します。",
+  workersRunning: "ワーカー：実行中",
+  noWorkers: "作業中のワーカーはありません。",
+  unavailableNote: (why) =>
+    `${why}。情報がないだけで、プロセスがないという意味ではありません。`,
+  processesRunning: "プロセス：実行中",
+  noProcesses: "実行中のプロセスはありません。",
+  background: "バックグラウンド処理",
+  close: "閉じる",
+  state: {
+    kept: " · 作業は残っています",
+    mergedKept: "マージ済み · ワークツリーは残っています",
+    landed: "マージ済み",
+    failed: (kept) => `失敗${kept}`,
+    failedHandled: "失敗 · 対応済み",
+    unmerged: (kept) => `未マージ${kept}`,
+    waitingParent: "親エージェントを待っています",
+    awaitingInput: "ターミナルの入力待ち · 親エージェントを待っています",
+    idle: "停止 · 親エージェントを待っています",
+    unknown: "状態不明",
+    waitedWith: (state) => `エージェントが待機中 · ${state}`,
+    waited: "エージェントが待機中",
+    notWaited: "エージェントは待っていません",
+  },
+  phase: {
+    inNew: "新しい会話",
+    inHere: "この会話",
+    queued: "依頼はキューにあります · ターンが終わると送信",
+    sentNew: "依頼を送信済み · 新しい会話",
+    sent: "依頼を送信済み",
+    answer: (where) => `回答を待っています · ${where}`,
+    acting: (where) => `回答に沿ってエージェントが作業中 · ${where}`,
+    checking: (where) => `エージェントが確認中 · ${where}`,
+  },
+});
