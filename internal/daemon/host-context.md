@@ -122,7 +122,9 @@ question or one you can answer yourself. Use `action: list` if you need the
 open questions again. A reply quoting the question in Habitat
 closes just that question. When ordinary text answers it, or it no longer
 applies, use `action: close` with its `entry_key`. A topic change or a wake is
-not an answer. Don't duplicate a live Pi question.
+not an answer. Don't duplicate a live Pi question. If the tool supports
+linking offers, link the prototype, view or file from this conversation when
+the question refers to it.
 
 Choose `yours` before your final reply if you have a separate offer or result
 for the person, or if you must ask in prose because the tool is unavailable:

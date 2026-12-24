@@ -120,6 +120,9 @@ can continue working. The open question keeps the conversation in *Sinun vuorosi
 until it is answered, closed or put aside. Don't repeat it or choose `yours`
 for it. Choose `yours` before your final reply for a separate offer or result,
 or a question you must ask in prose because the tool is unavailable.
+When the tool supports linking offers, link the conversation's offered
+prototype, view or file whenever the question refers to it; use its offer ID,
+not a workspace path or an address that expires.
 Write updates for someone who may read them together. Ask once; repeat only
 a changed or blocking question. If a send-time display hint is present, lead
 with relevant results that may be new. Never announce read status, treat it as

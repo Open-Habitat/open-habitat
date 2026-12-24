@@ -74,6 +74,47 @@ func TestOpenQuestionsFollowActiveNativeBranch(t *testing.T) {
 	}
 }
 
+func TestQuestionPageProjectionKeepsNativeSummaryAndBoundsExtras(t *testing.T) {
+	const stamp = "2026-12-17T10:00:00Z"
+	view := "v" + strings.Repeat("a", 26)
+	entry := func(offers []string, details any) questionChange {
+		t.Helper()
+		raw, err := json.Marshal(map[string]any{"customType": openQuestionType, "data": map[string]any{
+			"schema_version": 1, "action": "open", "text": "Delete the backups?", "options": []string{"Keep"},
+			"details": details, "effects": []string{"Keep both."}, "recommended": 0,
+			"ready": []preparedAnswer{{Question: "What is inside?", Answer: "Two sample archives."}}, "offers": offers,
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		q, ok := readQuestionChange(nativeEntry{ID: "question", Type: "custom", Timestamp: stamp, Raw: raw})
+		if !ok || q.Text != "Delete the backups?" {
+			t.Fatalf("optional details corrupted the summary: %+v", q)
+		}
+		return q
+	}
+	q := entry([]string{view}, "Keep the <sample> backups.")
+	if q.Recommended == nil || *q.Recommended != 0 || q.Offers[0] != view || len(q.Ready) != 1 || q.Effects[0] != "Keep both." {
+		t.Fatalf("valid details lost: %+v", q)
+	}
+	for _, bad := range []questionChange{entry([]string{view, view}, "duplicate"), entry([]string{"../outside"}, "invalid"), entry([]string{view}, strings.Repeat("界", 1334)), entry([]string{view}, 4)} {
+		if bad.Details != "" || len(bad.Offers) != 0 {
+			t.Fatalf("invalid details reached the view: %+v", bad)
+		}
+	}
+	branch := []openQuestion{q.openQuestion, q.openQuestion}
+	encoded, _ := json.Marshal(q.openQuestion)
+	budget := len(encoded)
+	off := snapshotQuestions(branch, false, &budget)
+	if off[0].Details != "" || off[0].Offers != nil || budget != len(encoded) {
+		t.Fatalf("details leaked while off: %+v", off)
+	}
+	on := snapshotQuestions(branch, true, &budget)
+	if on[0].Details != q.Details || on[1].Details != "" || on[1].Text != q.Text || budget != 0 || branch[1].Details != q.Details {
+		t.Fatalf("budget changed cached native facts or lost a summary: %+v", on)
+	}
+}
+
 func TestOpenQuestionReplyTargetWorksOnlyWhileOpen(t *testing.T) {
 	home := t.TempDir()
 	const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"

@@ -1400,6 +1400,38 @@ const maxOpenQuestions = 12;
 const questionKey = /^[A-Za-z0-9_-]{1,128}$/;
 const questionText = (value, limit) => typeof value === 'string' && value.trim() !== '' && Buffer.byteLength(value) <= limit;
 const questionOptions = options => Array.isArray(options) && options.length <= 6 && options.every(option => questionText(option, 160));
+const questionEffect = value => questionText(value, 240) && !/[\r\n]/.test(value);
+const questionReady = ready => Array.isArray(ready) && ready.length <= 3 && ready.every(item =>
+  item && Object.keys(item).length === 2 && questionText(item.question, 480) && questionText(item.answer, 1600));
+const questionOffers = offers => Array.isArray(offers) && offers.length <= 3 &&
+  new Set(offers).size === offers.length && offers.every(id => typeof id === 'string' && /^[fv][a-z2-7]{26}$/.test(id));
+function questionDetails({ details, recommended, ready, offers }, options, effects) {
+  if ((details !== undefined && !questionText(details, 4000)) ||
+      (recommended !== undefined && (!Number.isInteger(recommended) || recommended < 0 || recommended >= options.length)) ||
+      (ready !== undefined && !questionReady(ready)) ||
+      (offers !== undefined && !questionOffers(offers))) return null;
+  return {
+    ...(details !== undefined ? { details: details.trim() } : {}),
+    ...(effects.some(Boolean) ? { effects } : {}),
+    ...(recommended !== undefined ? { recommended } : {}),
+    ...(offers?.length ? { offers } : {}),
+    ...(ready?.length ? { ready: ready.map(({ question, answer }) => ({ question: question.trim(), answer: answer.trim() })) } : {}),
+  };
+}
+function questionChoices(choices, expanded) {
+  if (!Array.isArray(choices) || choices.length > 6) return null;
+  const options = [], effects = [];
+  for (const choice of choices) {
+    if (questionText(choice, 160)) {
+      options.push(choice.trim());
+      effects.push('');
+    } else if (expanded && choice && Object.keys(choice).length === 2 && questionText(choice.label, 160) && questionEffect(choice.effect)) {
+      options.push(choice.label.trim());
+      effects.push(choice.effect.trim());
+    } else return null;
+  }
+  return { options, effects };
+}
 
 // A quoted owner reply is an explicit answer even while the agent continues
 // working. Unquoted messages don't close anything unless the agent says so.
@@ -1409,7 +1441,10 @@ export function openOwnerQuestions(branch) {
     if (entry.type === 'custom' && entry.customType === openQuestionType && entry.data?.schema_version === 1) {
       const { action, entry_key, text, options = [] } = entry.data;
       if (action === 'open' && questionKey.test(entry.id ?? '') && Number.isFinite(Date.parse(entry.timestamp)) && questionText(text, 480) && questionOptions(options) && open.size < maxOpenQuestions) {
-        open.set(entry.id, { entry_key: entry.id, text, options });
+        const effects = entry.data.effects ?? [];
+        const extra = Array.isArray(effects) && (!effects.length || effects.length === options.length) && effects.every(x => x === '' || questionEffect(x))
+          ? questionDetails(entry.data, options, effects) : null;
+        open.set(entry.id, { entry_key: entry.id, text, options, ...extra });
       } else if (action === 'close') open.delete(entry_key);
     } else if (entry.type === 'message' && entry.message?.role === 'user') {
       const content = entry.message.content;
@@ -1430,8 +1465,10 @@ export default function (pi) {
   trackProviderRetries(pi);
   const launchFacts = globalThis[launchFactsKey] ??= Object.freeze({
     at: Date.now(), membersRecord: process.env.OPEN_HABITAT_MEMBERS_RECORD || null,
+    questionPages: process.env.OPEN_HABITAT_QUESTION_PAGES === 'true',
   });
   delete process.env.OPEN_HABITAT_MEMBERS_RECORD;
+  delete process.env.OPEN_HABITAT_QUESTION_PAGES;
   // Registered at load, so a hook in an extension loaded before or after this
   // one finds it when its first tool call comes.
   globalThis[permissionApiKey] = Object.freeze({ ask: askPermission, block: permissionBlock });
@@ -1524,6 +1561,11 @@ export default function (pi) {
       return { content: [{ type: 'text', text: 'Cannot finish silently on this turn. Answer normally.' }], details: null };
     },
   });
+  const { questionPages } = launchFacts;
+  const visibleQuestion = q => questionPages ? q : { entry_key: q.entry_key, text: q.text, options: q.options };
+  const optionLabel = { type: 'string', maxLength: 160 };
+  const optionWithEffect = { type: 'object', additionalProperties: false, required: ['label', 'effect'],
+    properties: { label: optionLabel, effect: { type: 'string', maxLength: 60 } } };
   pi.registerTool?.({
     name: 'open_questions', label: 'Open questions', exposure: 'model-only',
     description: 'List, ask or close non-blocking questions for the conversation owner. Use open to ask once, with optional choices. Close when answered in ordinary text or withdrawn. An answer quoting the question in Habitat already closes it.',
@@ -1532,7 +1574,16 @@ export default function (pi) {
       properties: {
         action: { type: 'string', enum: ['list', 'open', 'close'] },
         entry_key: { type: 'string', maxLength: 128 }, text: { type: 'string', maxLength: 480 },
-        options: { type: 'array', maxItems: 6, items: { type: 'string', maxLength: 160 } },
+        options: { type: 'array', maxItems: 6, items: questionPages ? { anyOf: [optionLabel, optionWithEffect] } : optionLabel },
+        ...(questionPages ? {
+          details: { type: 'string', maxLength: 4000, description: 'Free-form Markdown explaining the decision.' },
+          recommended: { type: 'integer', minimum: 0, maximum: 5, description: 'Index of the recommended option (zero-based).' },
+          offers: { type: 'array', maxItems: 3, uniqueItems: true, description: 'IDs of views or file offers from this conversation that the owner needs for this question.', items: { type: 'string', pattern: '^[fv][a-z2-7]{26}$' } },
+          ready: { type: 'array', maxItems: 3, items: {
+            type: 'object', additionalProperties: false, required: ['question', 'answer'],
+            properties: { question: { type: 'string', maxLength: 480 }, answer: { type: 'string', maxLength: 1600 } },
+          } },
+        } : {}),
       },
     },
     async execute(_id, args, signal, _update, ctx) {
@@ -1541,17 +1592,23 @@ export default function (pi) {
         return result('Open questions belong to the owner in a Habitat conversation.');
       }
       const open = openOwnerQuestions(ctx.sessionManager.getBranch());
+      const hasDetails = ['details', 'recommended', 'ready', 'offers'].some(key => args[key] !== undefined);
+      if (hasDetails && (!questionPages || args.action !== 'open')) return result('Invalid arguments for this action.');
       if (args.action === 'list' && args.text === undefined && args.options === undefined && args.entry_key === undefined) {
-        return result(JSON.stringify(open));
+        return result(JSON.stringify(open.map(visibleQuestion)));
       }
-      if (args.action === 'open' && args.entry_key === undefined && questionText(args.text, 480) && questionOptions(args.options ?? [])) {
+      if (args.action === 'open' && args.entry_key === undefined && questionText(args.text, 480)) {
+        const choices = questionChoices(args.options ?? [], questionPages);
+        if (!choices) return result('Use short choices and a single short line for each effect.');
+        const { options, effects } = choices;
+        const extra = questionDetails(args, options, effects);
+        if (!extra) return result('The explanation, recommendation, prepared answers or offer IDs are invalid.');
         const text = args.text.trim();
-        const options = (args.options ?? []).map(option => option.trim());
         const same = open.find(q => q.text === text && JSON.stringify(q.options) === JSON.stringify(options));
-        if (same) return result(JSON.stringify(same));
+        if (same) return result(JSON.stringify(visibleQuestion(same)));
         if (open.length >= maxOpenQuestions) return result('Too many open questions. Close one before asking another.');
-        pi.appendEntry(openQuestionType, { schema_version: 1, action: 'open', text, options });
-        return result(JSON.stringify({ entry_key: ctx.sessionManager.getLeafId(), text, options }));
+        pi.appendEntry(openQuestionType, { schema_version: 1, action: 'open', text, options, ...extra });
+        return result(JSON.stringify({ entry_key: ctx.sessionManager.getLeafId(), text, options, ...extra }));
       }
       if (args.action === 'close' && args.text === undefined && args.options === undefined && typeof args.entry_key === 'string' && questionKey.test(args.entry_key)) {
         if (open.some(q => q.entry_key === args.entry_key)) pi.appendEntry(openQuestionType, { schema_version: 1, action: 'close', entry_key: args.entry_key });

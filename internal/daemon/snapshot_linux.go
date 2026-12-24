@@ -661,6 +661,8 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		// The branches read here also tell whether an AI provider refuses the
 		// person's sign-in now.
 		scans := []branchScan{}
+		questionDetailBudget := 512 << 10
+		questionPages := experimentOn(cfg.Home, questionPagesFeature)
 		for _, raw := range agents {
 			agent := raw.(map[string]any)
 			session, ok := readable[agent["agent_id"].(string)]
@@ -679,7 +681,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			if ok {
 				scans = append(scans, scan)
 				if len(scan.questions) > 0 && agent["archive"] == "active" {
-					agent["open_questions"] = scan.questions
+					agent["open_questions"] = snapshotQuestions(scan.questions, questionPages, &questionDetailBudget)
 				}
 			}
 			if ok && scan.turnError {

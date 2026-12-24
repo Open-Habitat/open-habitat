@@ -20,11 +20,15 @@ test('owner tool records one question per ask and closes it by native key', asyn
     const ctx = { sessionManager: { getBranch: () => branch, getLeafId: () => branch.at(-1)?.id, getSessionId: () => 'fixture' } };
     const run = async args => (await tools.get('open_questions').execute('call', args, undefined, undefined, ctx)).content[0].text;
     const args = { action: 'open', text: 'Which day?', options: ['Tuesday', 'Wednesday'] };
+    assert.equal(tools.get('open_questions').parameters.properties.details, undefined);
+    assert.match(await run({ ...args, details: 'Until the deadline.' }), /Invalid arguments/);
     const opened = JSON.parse(await run(args));
     assert.equal(opened.entry_key, 'entry-0');
     assert.deepEqual(JSON.parse(await run(args)), opened);
     assert.equal(branch.length, 1);
+    Object.assign(branch[0].data, { details: 'Previously available.', recommended: 0 });
     assert.deepEqual(JSON.parse(await run({ action: 'list' })), [opened]);
+    assert.deepEqual(JSON.parse(await run(args)), opened);
     await run({ action: 'close', entry_key: opened.entry_key });
     assert.deepEqual(JSON.parse(await run({ action: 'list' })), []);
     process.env.OPEN_HABITAT_CONVERSATION_ID = 'pi:other';
@@ -33,6 +37,45 @@ test('owner tool records one question per ask and closes it by native key', asyn
   } finally {
     if (env === undefined) delete process.env.OPEN_HABITAT_CONVERSATION_ID;
     else process.env.OPEN_HABITAT_CONVERSATION_ID = env;
+  }
+});
+
+test('question pages preserve legacy question keys while recording bounded optional facts', async () => {
+  const key = Symbol.for('open-habitat:companion-launch-facts');
+  const previous = globalThis[key];
+  const savedID = process.env.OPEN_HABITAT_CONVERSATION_ID;
+  delete globalThis[key];
+  process.env.OPEN_HABITAT_CONVERSATION_ID = 'pi:fixture';
+  process.env.OPEN_HABITAT_QUESTION_PAGES = 'true';
+  try {
+    const branch = [];
+    let questions;
+    load({
+      on() {}, events: { on() {}, emit() {} },
+      registerTool: tool => { if (tool.name === 'open_questions') questions = tool; },
+      appendEntry: (customType, data) => branch.push({ type: 'custom', customType, data, id: `entry-${branch.length}`, timestamp: stamp }),
+    });
+    const ctx = { sessionManager: { getBranch: () => branch, getLeafId: () => branch.at(-1)?.id, getSessionId: () => 'fixture' } };
+    const run = async args => (await questions.execute('call', args, undefined, undefined, ctx)).content[0].text;
+    const prepared = { question: 'What is inside?', answer: 'Two sample archives.' };
+    const view = `v${'a'.repeat(26)}`;
+    const args = { action: 'open', text: 'Delete the old backups?', details: 'The archives take **4 GB**.',
+      options: ['Keep', { label: 'Delete', effect: 'Free up 4 GB.' }], recommended: 0, ready: [prepared], offers: [view] };
+    for (const invalid of [{ details: '界'.repeat(1334) }, { recommended: 2 }, { ready: Array(4).fill(prepared) },
+      { options: [{ label: 'Delete', effect: 'one\ntwo' }] }, { offers: [view, view] }, { offers: ['../other-file'] }]) {
+      assert.doesNotMatch(await run({ ...args, ...invalid }), /^\{/);
+    }
+    assert.equal(branch.length, 0);
+    const opened = JSON.parse(await run(args));
+    assert.deepEqual(opened, { entry_key: 'entry-0', text: args.text, options: ['Keep', 'Delete'], effects: ['', 'Free up 4 GB.'],
+      details: args.details, recommended: 0, ready: [prepared], offers: [view] });
+    assert.deepEqual(JSON.parse(await run({ action: 'list' })), [opened]);
+    assert.deepEqual(JSON.parse(await run({ action: 'open', text: 'A legacy question', options: ['Now'] })),
+      { entry_key: 'entry-1', text: 'A legacy question', options: ['Now'] });
+  } finally {
+    if (previous === undefined) delete globalThis[key]; else globalThis[key] = previous;
+    if (savedID === undefined) delete process.env.OPEN_HABITAT_CONVERSATION_ID; else process.env.OPEN_HABITAT_CONVERSATION_ID = savedID;
+    delete process.env.OPEN_HABITAT_QUESTION_PAGES;
   }
 });
 

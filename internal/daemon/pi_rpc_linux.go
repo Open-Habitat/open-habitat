@@ -47,6 +47,9 @@ var agentTitleContext string
 //go:embed handoff-context.md
 var handoffContext string
 
+//go:embed question-pages-context.md
+var questionPagesContext string
+
 func personalHandoffContext(home string, launchWorkspace string, multiplayer bool) string {
 	text := launchContext(home, launchWorkspace)
 	if launchWorkspace != "" && !multiplayer && handoffEnabled(home) {
@@ -64,6 +67,9 @@ func launchContext(home, launchWorkspace string) string {
 	text := hostContext + helpersContext + agentTitleContext
 	if experimentOn(home, MultiplayerFeature) {
 		text += multiplayerContext
+	}
+	if experimentOn(home, questionPagesFeature) {
+		text += questionPagesContext
 	}
 	return text
 }
@@ -381,6 +387,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 			// grant blocks the next call even if the revoke message was lost.
 			// It removes the variable from its environment at load.
 			"OPEN_HABITAT_MEMBERS_RECORD="+filepath.Join(home, ".local", "state", "open-habitat", membershipFile))
+		cmd.Env = append(cmd.Env, "OPEN_HABITAT_QUESTION_PAGES="+strconv.FormatBool(experimentOn(home, questionPagesFeature)))
 	}
 
 	cmd.Env = append(cmd.Env, "OH_PROCESS_SOCKET="+processSocket)
