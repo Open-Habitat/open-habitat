@@ -33,7 +33,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
-- Simplified and Traditional Chinese are set for Chinese reading: a line no longer ends in a single character, punctuation leaves no gap inside a sentence, the narrow sidebar labels break between words, and names such as GitHub keep their own letters in section titles. Several wordings that did not fit their place are corrected.
+- Simplified and Traditional Chinese are set for Chinese reading: paragraphs avoid ending in a single character, punctuation leaves no gap inside a sentence, the narrow sidebar labels break between words, and names such as GitHub keep their own letters in section titles. Several wordings that did not fit their place are corrected.
 - On a phone, the two buttons of the "What is on the screen?" card stay together instead of leaving the close button alone on its own row.
 - After changing the interface language, an open worker's conversation and the captions inside replies follow at once.
 - A person without an AI account can open what others on the server have shared with them. Onboarding shows what was shared one press away and says that setup is needed for talking with an agent; the address of a shared output opens it directly, also after signing in. Shared conversations can be read, joined and written in the same way. A site text that new people must acknowledge comes first.
