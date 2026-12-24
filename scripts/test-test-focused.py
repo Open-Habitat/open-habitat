@@ -79,6 +79,7 @@ if os.environ.get('FOCUSED_RELEASE'):
 if os.environ.get('FOCUSED_HANG'):
     import time
     time.sleep(float(os.environ['FOCUSED_HANG']))
+print(os.environ.get('FOCUSED_STDOUT', ''), end='')
 sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
 ''')
         node.chmod(0o700)
@@ -194,6 +195,42 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
         for package in ('./cmd/../internal/host', './cmd/...', '-exec=bad', './other/pkg'):
             result = self.run_area('go', '--go-package', package)
             self.assertEqual(result.returncode, 2, result.stderr)
+
+    def test_upgrade_regressions_report_distinct_outcomes(self):
+        names = ('TestUpgradeNamedAddsOptionalBrowserRuntime', 'TestUpgradeIronMigrationOwnership',
+                 'TestTaskfleetUpgradeReleasedProbes', 'TestTaskfleetUpgradeReleasedGates',
+                 'TestUpgradeReleaseAuthentication', 'TestTaskfleetUpgradeEdge')
+        for iron, gates, code, want in (('pass', 'pass', 0, 'PASS'), ('skip', 'pass', 0, 'PASS'),
+                                       ('skip', None, 1, 'MISSING'), ('skip', 'fail', 1, 'FAIL')):
+            with self.subTest(iron=iron, gates=gates):
+                events = [{'Action': action, 'Test': test}
+                          for test, action in zip(names, ('pass', iron, 'pass', gates, 'pass', 'pass'))
+                          if action is not None]
+                self.env['FOCUSED_STDOUT'] = '\n'.join(map(json.dumps, events))
+                self.env['FOCUSED_EXIT'] = '1' if gates == 'fail' else '0'
+                result = self.run_area('go', '--upgrade-regressions', 'all')
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertIn('selector: PASS', result.stdout)
+                self.assertIn(f'iron: {iron.upper()}', result.stdout)
+                self.assertIn(f'taskfleet: {want}', result.stdout)
+                self.assertIn('named-source: PASS', result.stdout)
+                if iron == 'skip':
+                    self.assertIn('--upgrade-regressions iron)', result.stdout)
+                if code:
+                    self.assertIn('--upgrade-regressions taskfleet)', result.stdout)
+        result = self.run_area('go', '--upgrade-regressions', 'taskfleet')
+        argv = json.loads(self.log.read_text().splitlines()[-1])
+        self.assertEqual(argv, ['test', '-race', '-timeout', '20m', '-count=1', '-json', '-run',
+                                '^(TestTaskfleetUpgradeReleasedGates|TestTaskfleetUpgradeReleasedProbes)$',
+                                './internal/host'])
+        self.assertNotIn('iron:', result.stdout)
+
+    def test_upgrade_regressions_reject_invalid_selectors(self):
+        for area, args in (('web', ('all',)), ('go', ('unknown',)),
+                           ('go', ('all', '--go-package', './internal/gateway'))):
+            with self.subTest(area=area, args=args):
+                self.assertEqual(self.run_area(area, '--upgrade-regressions', *args).returncode, 2)
+        self.assertFalse(self.log.exists())
 
     def test_go_area_gets_the_validator_python(self):
         result = self.run_area('go', '--go-package', './internal/host')

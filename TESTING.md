@@ -984,6 +984,24 @@ paths, digests, notices and versions. These are builder checks. No repository
 test runs the profiles' native workflows (editor, containers, browser, uv/python)
 under mapped users; a real installation is the only evidence for them.
 
+### Advisory upgrade regressions before the v0.1.26 cut
+
+From the candidate checkout, run as an ordinary user:
+
+```sh
+(umask 077; ./scripts/test-focused.sh --area go --upgrade-regressions all)
+```
+
+Record the checkout revision and the four results separately: optional browser
+selector, iron migration ownership, Taskfleet released probes and gates
+(including nullable replies), and the existing named-source authentication and
+edge checks. This is synthetic evidence, not a package check, an installed trial,
+or a release gate. It does not read installed homes. `SKIP` is not a pass and
+is advisory; a missing, incomplete or failed test or a broken Go runner returns
+nonzero. The summary includes the command to rerun an individual group. Report
+the iron result as skipped unless the distinct-UID test passed in a disposable
+isolated root fixture. Never elevate the host runner for it.
+
 ### Release qualification on a cloud VM
 
 Release qualification installs the release exactly as a customer would, on a

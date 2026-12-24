@@ -16,8 +16,8 @@ done
 unset OH_TEST_LOCK_FDS
 repo=$(cd "$(dirname "$0")/.." && pwd)
 cd "$repo"
-area=$1 package=$2
-shift 2
+area=$1 package=$2 regressions=$3
+shift 3
 browser_args=("$@")
 umask 077
 # Keep Go's socket paths short, independently of the queue's lock location.
@@ -53,7 +53,9 @@ case "$area" in
       bash scripts/prepare-pi-test-deps.sh
     fi
     # Match the gate's race detector so a focused pass cannot hide fixture races.
-    if [[ -n $package ]]; then
+    if [[ -n $regressions ]]; then
+      python3 scripts/upgrade-regressions.py "$regressions"
+    elif [[ -n $package ]]; then
       go test -race -timeout 20m -count=1 "$package"
     else
       go test -race -timeout 20m -count=1 ./internal/...
