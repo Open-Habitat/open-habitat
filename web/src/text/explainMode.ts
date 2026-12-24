@@ -1847,6 +1847,11 @@ const fi = {
       lead: "Lähettää agentille mallivalintasi vain tähän tehtävään. Oletukset eivät muutu.",
       know: "Uusi työagentti ei jatka avustajan omaa keskustelua eikä muuta sen raporttia.",
     },
+    V63: {
+      name: "Valitse muu malli",
+      lead: "Avaa työagenteille sopivien mallien valikoiman. Valinta lähtee vasta, kun painat Lähetä valinta.",
+      know: "Valinta koskee vain estynyttä tehtävää. Oletukset eivät muutu.",
+    },
     V60: {
       name: "Katso syy keskustelussa",
       lead: "Yliviivattu rengas kertoo, ettei avustajan seuraava kierros käynnistynyt. Painike vie keskustelussa näkyvään syyhyn.",
@@ -5198,6 +5203,11 @@ export const explainModeText = catalog(
         name: "Reply with a model",
         lead: "Sends your model choice to the agent for this task only. Defaults stay as they are.",
         know: "A new worker doesn't resume the helper's conversation or change its report.",
+      },
+      V63: {
+        name: "Choose another model",
+        lead: "Opens the picker for models that can run workers. Nothing is sent until you press Send choice.",
+        know: "Your choice is only for the blocked task. Defaults stay as they are.",
       },
       V60: {
         name: "See why in the conversation",

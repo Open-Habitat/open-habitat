@@ -275,6 +275,10 @@ func workerRouteRefusal(home, provider, model, source string) workerModelReply {
 }
 
 func workerRuleMessage(pair, reason string, finnish bool) string {
+	return legacyWorkerRuleMessage(pair, reason, finnish) + workerFreshKeyAdvice(finnish)
+}
+
+func legacyWorkerRuleMessage(pair, reason string, finnish bool) string {
 	if reason == siterules.OwnKeyOff {
 		if finnish {
 			return pair + ": sivuston sääntö on asettanut omat API-avaimet tauolle; valitse jokin sallituista malleista."

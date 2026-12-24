@@ -56,11 +56,12 @@ export function modelPickerEmptyReason(
   return offered.length ? "paused" : "not_set_up";
 }
 
-export function useModelPickerServer() {
+export function useModelPickerServer(enabled = true) {
   const [server, setServer] = useState<ServerAIView | null>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     void attempt;
+    if (!enabled) return;
     const controller = new AbortController();
     let pending = false;
     const read = () => {
@@ -85,7 +86,7 @@ export function useModelPickerServer() {
       controller.abort();
       window.removeEventListener("focus", read);
     };
-  }, [attempt]);
+  }, [attempt, enabled]);
   return {
     server,
     retry: () => {

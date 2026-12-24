@@ -2565,7 +2565,9 @@ function HistoryViewContent({
   });
   const state =
     agent.history !== "readable" ? "error" : (window?.state ?? "loading");
-  const workerRefusalRows = useWorkerRefusalRows(agent.agent_id);
+  const workerRefusalRows = useWorkerRefusalRows(agent.agent_id, entries, {
+    before: window?.next,
+  });
   const timeline = timelineItems(
     entries,
     onLogin,

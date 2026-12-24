@@ -67,7 +67,7 @@ func TestWorkerModelResolver(t *testing.T) {
 	}
 	assertRefusal := func(got workerModelReply, source string) {
 		t.Helper()
-		if got.Code != ScheduleModelInteractiveOnly || !strings.Contains(got.Message, restrictedWorkerModel+" käy vain keskusteluihin") ||
+		if got.Code != ScheduleModelInteractiveOnly || !strings.Contains(got.Message, restrictedWorkerModel+" käy vain keskusteluihin") || !strings.Contains(got.Message, "uutta idempotenssiavainta") ||
 			got.Detail == nil || got.Detail.Provider+"/"+got.Detail.Model != restrictedWorkerModel || got.Detail.Source != source || got.Detail.Reason != "chat_only" ||
 			!slices.Contains(got.Detail.Alternatives, eligibleWorkerModel) || slices.Contains(got.Detail.Alternatives, restrictedWorkerModel) {
 			t.Fatalf("expected structured %s refusal: %+v (detail %+v)", source, got, got.Detail)
@@ -243,8 +243,8 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 	if _, err := applyPreferences(home, preferencesWrite{WorkspaceModel: &workspaceModelChange{id: workspace, choice: &piStartupChoice{Provider: "kimi-coding", Model: "example", Thinking: "medium"}}}); err != nil {
 		t.Fatal(err)
 	}
-	create := func(model string) ([]byte, []byte, error) {
-		args := []string{"run", "create", "--kind", "spinoff", "--title", "Worker fixture", "--task", "Observe fixture only.", "--source-branch", "main", "--headless", "--no-hooks", "--agent-startup-timeout", "15", "--json"}
+	create := func(model, key string) ([]byte, []byte, error) {
+		args := []string{"run", "create", "--kind", "spinoff", "--title", "Worker fixture", "--task", "Observe fixture only.", "--source-branch", "main", "--headless", "--no-hooks", "--agent-startup-timeout", "15", "--idempotency-key", key, "--json"}
 		if model != "" {
 			args = append(args, "--model-fallback", model, "--resident", "--name", "synthetic-helper")
 		}
@@ -254,7 +254,7 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 		b, err := c.Output()
 		return b, stderr.Bytes(), err
 	}
-	_, refusal, err := create("")
+	_, refusal, err := create("", "synthetic-initial")
 	var rejected struct {
 		Error struct {
 			Code    string `json:"code"`
@@ -279,20 +279,23 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 			t.Fatalf("Taskfleet retains the refusal without a worker row: %v %s", err, b)
 		}
 		fact := show.Data.browserRefusals().Current
+		// Taskfleet must keep the refusal and the fresh-key instruction even
+		// when the resolver's optional alternatives lookup runs out of time.
 		if fact == nil || fact.Launch.Kind != kind || fact.Detail.Source != "workspace_default" ||
-			fact.Detail.Provider+"/"+fact.Detail.Model != restrictedWorkerModel || !slices.Contains(fact.Detail.Alternatives, eligibleWorkerModel) {
+			fact.Detail.Provider+"/"+fact.Detail.Model != restrictedWorkerModel || !strings.Contains(fact.Message, "new idempotency key") {
 			t.Fatalf("Taskfleet did not retain the structured %s refusal: %s", kind, b)
 		}
 	}
-	assertRetained(rejected.Error.Details.ID, "create")
-	out, stderr, err := create(eligibleWorkerModel)
+	refusedID := rejected.Error.Details.ID
+	assertRetained(refusedID, "create")
+	out, stderr, err := create(eligibleWorkerModel, "choice-worker-refusal-"+refusedID+"-create-0")
 	var started struct {
 		Data struct {
 			ID         string `json:"run_id"`
 			Supervisor int    `json:"supervisor"`
 		} `json:"data"`
 	}
-	if err != nil || json.Unmarshal(out, &started) != nil || !taskfleetIDPattern.MatchString(started.Data.ID) {
+	if err != nil || json.Unmarshal(out, &started) != nil || !taskfleetIDPattern.MatchString(started.Data.ID) || started.Data.ID == refusedID {
 		t.Fatalf("eligible create: %v %s %s", err, out, stderr)
 	}
 	supervisorFD, pidErr := unix.PidfdOpen(started.Data.Supervisor, 0)

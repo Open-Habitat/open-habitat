@@ -159,7 +159,7 @@ export function InlineNotice({
   "data-state"?: string;
   "data-testid"?: string;
   title: string;
-  description?: string;
+  description?: ReactNode;
   tone?: Tone;
   problem?: ProblemView;
   actions?: Action[];

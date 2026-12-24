@@ -1516,8 +1516,9 @@ function BrowserConversationContent({
         command,
         replyTo,
       );
-    else if (tellWorking) void submitQueue(mode, text, true, replyTo, command);
-    else void submit(text, true, command, replyTo);
+    else if (tellWorking)
+      return submitQueue(mode, text, true, replyTo, command);
+    else return submit(text, true, command, replyTo);
   };
   // An AI provider refusing the person's sign-in (aiSignIn.ts). This
   // conversation is refused when its own newest reply was refused and the
@@ -3468,18 +3469,30 @@ function BrowserConversationContent({
     creation &&
     (creationBlock(creation) ||
       (modelBlocked ? txt.chooseOtherModel : undefined));
-  const workerRefusalRows = useWorkerRefusalRows(
-    id,
-    csrf &&
+  const workerWorkspaceModel =
+    preferences.workspaceModels[workspace.workspace_id];
+  const workerRefusalRows = useWorkerRefusalRows(id, entries, {
+    before: next,
+    pending: [
+      ...(current?.queue?.follow_up ?? []),
+      ...(sendObservation?.state === "accepted" ? [sendObservation.text] : []),
+    ],
+    reply:
+      csrf &&
+      opened &&
+      !historyError &&
       !notStarted &&
       !offline &&
       !keeps &&
       !outbox.length &&
       !tellBlocked &&
       !replyNow?.question
-      ? (text) => tell(text, undefined, undefined, "follow_up")
-      : undefined,
-  );
+        ? (text) => tell(text, undefined, undefined, "follow_up")
+        : undefined,
+    workspaceModel:
+      workerWorkspaceModel &&
+      `${workerWorkspaceModel.provider}/${workerWorkspaceModel.model}`,
+  });
   const composer: Omit<ComponentProps<typeof Composer>, "value"> = creating &&
   creation
     ? {

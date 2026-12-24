@@ -656,6 +656,11 @@ export const parts: Record<CardId, Part> = {
   V60: { kind: "nav", sel: '[data-testid="helper-refusal-link"]', opens: true },
   V61: { kind: "nav", sel: '[data-testid="open-shared"]', opens: true },
   V62: { kind: "nav", sel: '[data-testid="start-onboarding"]', opens: true },
+  V63: {
+    kind: "nav",
+    sel: '[data-testid="worker-refusal-other"]',
+    opens: true,
+  },
   V21: { kind: "menu", sel: '[data-testid="view-public-until"]', opens: true },
   V22: { kind: "once", sel: '[data-testid^="view-duration-"]' },
   V23: { kind: "once", sel: '[data-testid="view-copy-link"]' },

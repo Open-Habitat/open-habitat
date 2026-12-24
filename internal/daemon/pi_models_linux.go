@@ -255,27 +255,21 @@ func (p *PiDevice) models(ctx context.Context, selected string, thinking ...stri
 	observations := modelObservations(ctx, p.Home)
 	if result.CatalogStatus == "unavailable" {
 		limits := p.aiLimits()
-		for id, o := range observations {
+		for pair, o := range observations {
 			if len(result.Models) >= maxPiModels {
 				break
 			}
-			provider := "openai-codex"
-			if strings.HasPrefix(id, "claude-bridge/") {
-				provider = "claude-bridge"
-				id = strings.TrimPrefix(id, "claude-bridge/")
-			}
-			if limits.Limited() && aiRouteOff(limits, p.Home, provider) != "" {
+			provider, id, _ := strings.Cut(pair, "/")
+			// Only these routes can show familiar models without the catalog.
+			if provider != "openai-codex" && provider != "claude-bridge" || limits.Limited() && aiRouteOff(limits, p.Home, provider) != "" {
 				continue
 			}
 			result.Models = append(result.Models, piModel{Provider: provider, ID: id, Name: id, Outcome: o.Outcome, ObservedAt: o.At})
 		}
 	}
 	for i := range result.Models {
-		key := result.Models[i].ID
-		if result.Models[i].Provider == "claude-bridge" {
-			key = "claude-bridge/" + key
-		}
-		if o, ok := observations[key]; ok && (result.Models[i].Provider == "openai-codex" || result.Models[i].Provider == "claude-bridge") {
+		key := result.Models[i].Provider + "/" + result.Models[i].ID
+		if o, ok := observations[key]; ok {
 			result.Models[i].Outcome = o.Outcome
 			result.Models[i].ObservedAt = o.At
 		}

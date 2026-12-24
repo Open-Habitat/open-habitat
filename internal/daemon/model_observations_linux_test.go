@@ -56,7 +56,10 @@ func TestModelObservationsNativeOnly(t *testing.T) {
 	old := "2026-01-01T00:00:00Z"
 	recent := "2026-01-02T00:00:00Z"
 	id := "11111111-1111-4111-8111-111111111111"
+	apiReply := observationRow("sol", "stop", "answer via API", "", recent)
+	apiReply["message"].(map[string]any)["provider"] = "openai"
 	path := observationFixture(t, home, id,
+		apiReply,
 		observationRow("sol", "stop", "answer", "", old),
 		observationRow("sol", "error", "", "This model is not supported with this ChatGPT account secret=DO-NOT-EXPOSE", recent),
 		observationRow("rate", "error", "", "429 rate limited", recent),
@@ -67,7 +70,7 @@ func TestModelObservationsNativeOnly(t *testing.T) {
 	start := time.Now()
 	got := modelObservations(context.Background(), home)
 	t.Logf("synthetic history read: %s", time.Since(start))
-	if len(got) != 2 || got["sol"].Outcome != "refused" || got["sol"].At != recent || got["answer"].Outcome != "answered" {
+	if len(got) != 3 || got["openai-codex/sol"].Outcome != "refused" || got["openai-codex/sol"].At != recent || got["openai-codex/answer"].Outcome != "answered" || got["openai/sol"] != (modelObservation{Outcome: "answered", At: recent}) {
 		t.Fatalf("observations=%+v", got)
 	}
 	// Freshly derive again: no process-local cache can hide a native change.
@@ -77,7 +80,7 @@ func TestModelObservationsNativeOnly(t *testing.T) {
 	}
 	_ = json.NewEncoder(f).Encode(observationRow("sol", "stop", "works now", "", "2026-01-03T00:00:00Z"))
 	_ = f.Close()
-	if got = modelObservations(context.Background(), home); got["sol"].Outcome != "answered" {
+	if got = modelObservations(context.Background(), home); got["openai-codex/sol"].Outcome != "answered" {
 		t.Fatal("stale observation cache")
 	}
 	if err := os.Remove(path); err != nil {
@@ -107,7 +110,7 @@ func TestModelObservationsBoundedTail(t *testing.T) {
 	start := time.Now()
 	got := modelObservations(context.Background(), home)
 	t.Logf("%d bytes bounded scan: %s", mustSize(t, path), time.Since(start))
-	if len(got) != 1 || got["new"].Outcome != "answered" {
+	if len(got) != 1 || got["openai-codex/new"].Outcome != "answered" {
 		t.Fatalf("tail observations=%+v", got)
 	}
 }
@@ -138,7 +141,7 @@ func BenchmarkModelObservations32Sessions(b *testing.B) {
 	}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if got := modelObservations(context.Background(), home); got["sol"].Outcome != "answered" {
+		if got := modelObservations(context.Background(), home); got["openai-codex/sol"].Outcome != "answered" {
 			b.Fatal("missing observation")
 		}
 	}
@@ -155,7 +158,7 @@ func TestModelObservationsRecentActivityWindow(t *testing.T) {
 		}
 	}
 	got := modelObservations(context.Background(), home)
-	if len(got) != 32 || got["m0"].Outcome != "" || got["m1"].Outcome != "answered" {
+	if len(got) != 32 || got["openai-codex/m0"].Outcome != "" || got["openai-codex/m1"].Outcome != "answered" {
 		t.Fatalf("wrong recent window: %+v", got)
 	}
 	// An old session with recent native activity belongs in the recent window.
@@ -164,7 +167,7 @@ func TestModelObservationsRecentActivityWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = modelObservations(context.Background(), home)
-	if len(got) != 32 || got["m0"].Outcome != "answered" || got["m1"].Outcome != "" {
+	if len(got) != 32 || got["openai-codex/m0"].Outcome != "answered" || got["openai-codex/m1"].Outcome != "" {
 		t.Fatalf("creation time used instead of native activity: %+v", got)
 	}
 }

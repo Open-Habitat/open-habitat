@@ -186,7 +186,7 @@ func scanModelObservations(path string, result map[string]modelObservation) {
 				} `json:"content"`
 			} `json:"message"`
 		}
-		if json.Unmarshal(scanner.Bytes(), &e) != nil || e.Type != "message" || e.Message.Role != "assistant" || (e.Message.Provider != "openai-codex" && e.Message.Provider != "claude-bridge") || e.Message.Model == "" || len(e.Message.Model) > 160 {
+		if json.Unmarshal(scanner.Bytes(), &e) != nil || e.Type != "message" || e.Message.Role != "assistant" || !piConversationProvider(e.Message.Provider) || !scheduleModel.MatchString(e.Message.Provider+"/"+e.Message.Model) {
 			continue
 		}
 		at, err := time.Parse(time.RFC3339Nano, e.Timestamp)
@@ -194,7 +194,7 @@ func scanModelObservations(path string, result map[string]modelObservation) {
 			continue
 		}
 		outcome := ""
-		if e.Message.StopReason == "error" && modelUnsupported(e.Message.ErrorMessage) {
+		if (e.Message.Provider == "openai-codex" || e.Message.Provider == "claude-bridge") && e.Message.StopReason == "error" && modelUnsupported(e.Message.ErrorMessage) {
 			outcome = "refused"
 		} else if (e.Message.StopReason == "stop" || e.Message.StopReason == "length" || e.Message.StopReason == "toolUse") && e.Message.ErrorMessage == "" {
 			for _, b := range e.Message.Content {
@@ -208,10 +208,7 @@ func scanModelObservations(path string, result map[string]modelObservation) {
 			continue
 		}
 		observation := modelObservation{Outcome: outcome, At: at.UTC().Format(time.RFC3339Nano)}
-		key := e.Message.Model
-		if e.Message.Provider == "claude-bridge" {
-			key = "claude-bridge/" + key
-		}
+		key := e.Message.Provider + "/" + e.Message.Model
 		previous := found[key]
 		if previous.At == "" || newerObservation(observation, previous) {
 			found[key] = observation

@@ -49,7 +49,18 @@ type workerRefusal struct {
 }
 
 func workerRefusalMessage(pair string, finnish bool) string {
+	return legacyWorkerRefusalMessage(pair, finnish) + workerFreshKeyAdvice(finnish)
+}
+
+func legacyWorkerRefusalMessage(pair string, finnish bool) string {
 	return interactiveOnlySentence(pair, "choose a model that supports delegated work.", "valitse malli, joka tukee työagentteja.", finnish)
+}
+
+func workerFreshKeyAdvice(finnish bool) string {
+	if finnish {
+		return " Käytä uudessa käynnistyspyynnössä uutta idempotenssiavainta; vanha avain voi palauttaa tämän eston."
+	}
+	return " Use a new idempotency key for the new launch request; the old key can return this refusal."
 }
 
 // Read only this resolver's structured policy refusal. Other resolvers' opaque
@@ -76,11 +87,15 @@ func (r *taskfleetModelRefusal) browserRefusal() *workerRefusal {
 	pair := detail.Provider + "/" + detail.Model
 	words := func(finnish bool) string {
 		if byRule {
-			return workerRuleMessage(pair, detail.Reason, finnish)
+			return legacyWorkerRuleMessage(pair, detail.Reason, finnish)
 		}
-		return workerRefusalMessage(pair, finnish)
+		return legacyWorkerRefusalMessage(pair, finnish)
 	}
-	if r.Message != words(false) && r.Message != words(true) {
+	matches := func(finnish bool) bool {
+		original := words(finnish)
+		return r.Message == original || r.Message == original+workerFreshKeyAdvice(finnish)
+	}
+	if !matches(false) && !matches(true) {
 		return nil
 	}
 	for _, pair := range detail.Alternatives {

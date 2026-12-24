@@ -94,6 +94,29 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
     };
     return route.fulfill({ json: reply });
   });
+  let noEligibleModels = false;
+  await page.context().route("**/api/v1/pi/models", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const catalog = await response.json();
+    const recency = [
+      "gpt-6-astra",
+      "gpt-6.1-sol",
+      "gpt-6-luna",
+      "gpt-5.6-terra",
+    ];
+    for (const model of catalog.models) {
+      const rank = recency.indexOf(model.id);
+      if (rank < 0) continue;
+      model.outcome = "answered";
+      model.observed_at = new Date(
+        Date.now() - (rank + 1) * 60_000,
+      ).toISOString();
+    }
+    if (noEligibleModels) catalog.models = [];
+    return route.fulfill({ response, json: catalog });
+  });
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
@@ -153,23 +176,43 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
   await expect(other).not.toHaveURL(conversation);
   await expect.poll(() => otherRead).toBe(true);
   await expect(other.getByTestId("worker-model-refusal")).toHaveCount(0);
-  await other.close();
+  await other.goto(conversation);
 
-  const alternative = create.getByRole("button", {
-    name: "Vastaa: käytä mallia anthropic/example",
-  });
-  const replacement = blocked.getByRole("button", {
-    name: "Vastaa: uusi työagentti mallilla anthropic/example",
-  });
+  const alternative = create.getByRole("button", { name: "GPT-6 Astra" });
+  const replacement = blocked.getByRole("button", { name: "GPT-6 Astra" });
   await expect(alternative).toBeVisible();
   await expect(replacement).toBeVisible();
-  await expect(blocked.getByRole("button")).toHaveCount(1);
+  await expect(create.getByTestId("worker-refusal-reply")).toHaveText([
+    "GPT-6 Astra",
+    "GPT-6.1 Sol",
+    "GPT-6 Luna",
+  ]);
+  const more = create.getByRole("button", { name: "Valitse muu malli" });
+  await more.click();
+  const picker = page.getByRole("dialog", { name: "Valitse muu malli" });
+  await expect(
+    picker.getByTestId("model-openai-codex-gpt-5.6-terra"),
+  ).toBeAttached();
+  await expect(picker.getByTestId("model-openai-codex-gpt-5.5")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
   const axe = await new AxeBuilder({ page })
     .include('[data-testid="worker-model-refusal"]')
     .analyze();
   expect(axe.violations).toEqual([]);
   await pressHeaderRow(page, "explain");
-  await alternative.hover();
+  // The situation card can cover this row when Explain mode opens. Use the
+  // supported keyboard path to point at the picker, then at a lasting action.
+  await page.keyboard.press("Tab");
+  await more.focus();
+  await expect(page.getByTestId("explain-card")).toHaveAttribute(
+    "data-card",
+    "V63",
+  );
+  await page.screenshot({
+    path: testInfo.outputPath("refusal-other-explain-fi.png"),
+  });
+  await alternative.focus();
   await expect(page.getByTestId("explain-card")).toHaveAttribute(
     "data-card",
     "V59",
@@ -182,7 +225,7 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
     )
       replies.push(req.postDataJSON().message);
   });
-  await alternative.click();
+  await alternative.press("Enter");
   await expect(
     page.getByText(/Selitystilassa tämä ei tee mitään/),
   ).toBeVisible();
@@ -197,11 +240,27 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
   );
   await draft.fill("My unfinished draft");
   await alternative.click();
-  expect((await outgoing).postDataJSON().message).toBe(
-    `Käytä mallia anthropic/example vain työagentin ${worker} estyneeseen tehtävään. Älä muuta oletuksia.`,
+  const sent = (await outgoing).postDataJSON().message;
+  expect(sent).toContain(
+    `Käytä mallia openai-codex/gpt-6-astra vain työagentin ${worker}`,
   );
+  expect(sent).toContain("uutta idempotenssiavainta");
+  expect(sent).toContain(
+    `--idempotency-key choice-worker-refusal-${worker}-create-0`,
+  );
+  expect(sent).toContain("--model-fallback openai-codex/gpt-6-astra");
   await expect(draft).toHaveValue("My unfinished draft");
-  await expect(create).toHaveCount(1);
+  await expect(create).toContainText("Valitsit mallin GPT-6 Astra");
+  await expect(create.getByRole("button")).toHaveCount(0);
+  const otherCreate = other
+    .getByTestId("worker-model-refusal")
+    .filter({ hasText: "Fix the search filter" });
+  await expect(otherCreate).toContainText("Valitsit mallin GPT-6 Astra");
+  await expect(otherCreate.getByRole("button")).toHaveCount(0);
+  await other.reload();
+  await expect(otherCreate).toContainText("Valitsit mallin GPT-6 Astra");
+  await expect(otherCreate.getByRole("button")).toHaveCount(0);
+  await other.close();
 
   await page.goto("/settings/appearance");
   await page.getByTestId("language-choice").click();
@@ -214,11 +273,18 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
     "This helper can't continue on this plan",
   );
   await pressHeaderRow(page, "explain");
-  await blocked.getByTestId("worker-refusal-reply").hover();
+  await page.keyboard.press("Tab");
+  await replacement.focus();
   const card = page.getByTestId("explain-card");
   await expect(card).toHaveAttribute("data-card", "V59");
   await expect(card).toBeInViewport({ ratio: 1 });
   await page.screenshot({
     path: testInfo.outputPath("refusal-explain-en-gb.png"),
   });
+  noEligibleModels = true;
+  await page.reload();
+  await expect(blocked.getByRole("button")).toHaveCount(0);
+  await expect(
+    blocked.getByRole("link", { name: "AI settings" }),
+  ).toBeVisible();
 });
