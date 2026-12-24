@@ -131,8 +131,8 @@ for (const width of [1440, 390]) {
         const sent = await mine();
 
         const customer = await second(browser, width, locale);
-        const open = async () => {
-          const response = await customer.goto(sent.share_url);
+        const open = async (address = sent.share_url) => {
+          const response = await customer.goto(address);
           return response?.status();
         };
         expect(await open()).toBe(200);
@@ -178,7 +178,9 @@ for (const width of [1440, 390]) {
         await expect.poll(async () => (await mine()).state).toBe("private");
         await expect(page.getByTestId("view-address-private")).toHaveCount(0);
         await setRule(page, "public_links", 30);
-        expect(await open()).toBe(404);
+        // The app's own address answers with the sign-in page, as for any
+        // address that is not public; the content is gone.
+        expect(await open(sent.content_url)).toBe(404);
         await customer.context().close();
       });
 
