@@ -77,6 +77,14 @@ export const languages = [
     browser: /^zh-(?:Hant|TW|HK|MO)(?:-|$)/i,
   },
   {
+    tag: "ja",
+    autonym: "日本語",
+    intl: "ja-JP",
+    source: "catalogs",
+    status: "beta",
+    browser: /^ja(-|$)/i,
+  },
+  {
     // Accented, longer and bracketed US English: shows text that bypasses
     // the catalogs and layouts that cannot take a longer language.
     tag: "en-XA",

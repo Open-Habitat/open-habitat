@@ -84,6 +84,8 @@ it("paints the static landing in the remembered language, or the browser's", asy
     "zh-Hant",
     "zh-HK",
     "zh-TW",
+    "ja",
+    "ja-JP",
   ]) {
     localStorage.clear();
     expect(await paintLanding(null, browser), browser).toEqual(

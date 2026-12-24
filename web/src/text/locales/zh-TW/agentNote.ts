@@ -39,5 +39,6 @@ export default locale("zh-TW", agentNoteText, {
     en: "英文",
     sv: "瑞典文",
     zh: "繁體中文（台灣用語）",
+    ja: "日文",
   },
 });

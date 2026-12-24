@@ -34,6 +34,10 @@
       connecting: "正在連線到伺服器…",
       slow: "連線時間比平常久。仍在等待中，你可以讓這個頁面保持開啟。",
     },
+    ja: {
+      connecting: "サーバーに接続しています…",
+      slow: "接続に普段より時間がかかっています。引き続き待機しています。ページは開いたままで構いません。",
+    },
   };
   if (language === "en") language = "en-GB";
   if (!Object.hasOwn(texts, language ?? "")) {
@@ -46,7 +50,9 @@
           ? "zh-TW"
           : /^zh(-|$)/i.test(first)
             ? "zh-CN"
-            : "en-US";
+            : /^ja(-|$)/i.test(first)
+              ? "ja"
+              : "en-US";
   }
   const text = texts[language];
   document.documentElement.lang = language;

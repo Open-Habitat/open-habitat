@@ -281,7 +281,9 @@ export class Dictation {
           // Hints guide recognition without restricting what may be spoken.
           language_hints: currentLanguage().startsWith("zh-")
             ? ["zh", "en"]
-            : ["fi", "en"],
+            : currentLanguage() === "ja"
+              ? ["ja", "en"]
+              : ["fi", "en"],
         }),
       );
       this.wsReady = true;

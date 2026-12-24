@@ -16,6 +16,7 @@ const fi = {
     "en-GB": "Brittienglannin kirjoitusasu ja lukumuodot.",
     "zh-CN": "Yksinkertaistettu kiina.",
     "zh-TW": "Perinteinen kiina, Taiwanin sanasto.",
+    ja: "Japaninkielinen käyttöliittymä.",
   } satisfies Record<SelectableLanguage, string>,
   /** A language whose messages native speakers have not yet reviewed. */
   beta: (note: string) =>
@@ -41,6 +42,7 @@ export const languageSettingsText = catalog(fi, {
     "en-GB": "UK English spelling and number formats.",
     "zh-CN": "Simplified Chinese.",
     "zh-TW": "Traditional Chinese, Taiwanese vocabulary.",
+    ja: "Japanese interface.",
   },
   beta: (note) => `${note} Beta: an AI draft, native review in progress.`,
   error:

@@ -33,5 +33,11 @@ export default locale("zh-CN", agentNoteText, {
     site: "## 服务器管理员的指令",
     siteLead: "此服务器的管理员添加了以下指令。请在本次对话中遵循。",
   },
-  langName: { fi: "芬兰语", en: "英语", sv: "瑞典语", zh: "中文" },
+  langName: {
+    fi: "芬兰语",
+    en: "英语",
+    sv: "瑞典语",
+    zh: "中文",
+    ja: "日语",
+  },
 });

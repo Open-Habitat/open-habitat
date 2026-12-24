@@ -1,12 +1,12 @@
 /** The languages the onboarding note offers for the agent's answers. Any
  * other language the person writes on the note themselves. */
-export const answerLanguages = ["fi", "en", "sv", "zh"] as const;
+export const answerLanguages = ["fi", "en", "sv", "zh", "ja"] as const;
 export type AnswerLanguage = (typeof answerLanguages)[number];
 type InterfaceAnswerLanguage = Exclude<AnswerLanguage, "sv">;
 
 export function interfaceAnswerLanguage(tag: string): InterfaceAnswerLanguage {
   const p = primary(tag);
-  return p === "fi" || p === "zh" ? p : "en";
+  return p === "fi" || p === "zh" || p === "ja" ? p : "en";
 }
 
 /** Where the zone can break a tie among the offered languages. */
@@ -17,6 +17,7 @@ const zoneLanguages: Readonly<Record<string, readonly AnswerLanguage[]>> = {
   "Asia/Shanghai": ["zh"],
   "Asia/Taipei": ["zh"],
   "Asia/Hong_Kong": ["zh"],
+  "Asia/Tokyo": ["ja"],
 };
 
 const primary = (tag: string) => tag.toLowerCase().split(/[-_]/)[0];
@@ -63,7 +64,7 @@ export function guessAnswerLanguage({
   if (local.length) {
     const named = listed.find((l) => local.includes(l));
     if (named) return named;
-    return uiChosen && (ui === "en" || ui === "zh") ? ui : local[0];
+    return uiChosen && ui !== "fi" ? ui : local[0];
   }
   return listed[0] ?? ui;
 }

@@ -404,7 +404,7 @@ func TestDefaultLanguage(t *testing.T) {
 	if e := a.changeRole(context.Background(), "42", true); e != nil {
 		t.Fatal(e)
 	}
-	for _, bad := range []string{`{"default_language":"sv"}`, `{"default_language":"zh-HK"}`, `{"default_language":null}`, `{"default_language":"en","name":"x"}`} {
+	for _, bad := range []string{`{"default_language":"sv"}`, `{"default_language":"zh-HK"}`, `{"default_language":"ja-JP"}`, `{"default_language":null}`, `{"default_language":"en","name":"x"}`} {
 		if code := adminPut(h, cookie, session.CSRF, bad); code != 400 {
 			t.Fatalf("%s: %d", bad, code)
 		}
@@ -419,7 +419,7 @@ func TestDefaultLanguage(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"default_language":"en"`) {
 		t.Fatalf("administration view: %d %s", w.Code, w.Body.String())
 	}
-	for _, language := range []string{"system", "fi", "en", "en-US", "en-GB", "zh-CN", "zh-TW"} {
+	for _, language := range []string{"system", "fi", "en", "en-US", "en-GB", "zh-CN", "zh-TW", "ja"} {
 		if code := adminPut(h, cookie, session.CSRF, `{"default_language":"`+language+`"}`); code != 204 {
 			t.Fatalf("%s administrator write: %d", language, code)
 		}

@@ -8,7 +8,7 @@
     },
     "languageChoice": {
       "description": "An interface language a person or a server may choose, or system for the browser's. The one list of selectable languages: contractgen generates it for Go and the browser, and web/src/i18n/languages.ts must name the same ones. en is the legacy alias of en-GB.",
-      "enum": ["system", "fi", "en", "en-US", "en-GB", "zh-CN", "zh-TW"]
+      "enum": ["system", "fi", "en", "en-US", "en-GB", "zh-CN", "zh-TW", "ja"]
     },
     "uuid": {
       "type": "string",

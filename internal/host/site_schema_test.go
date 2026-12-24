@@ -168,7 +168,7 @@ func TestSiteSchemaDrift(t *testing.T) {
 	for _, v := range []string{"https://share.example.org", "https://s.example.org", "https://share.example.org:443", "https://share.example.org/", "https://*.example.org", "http://share.example.org", "https://share", "https://Share.example.org", "https://-share.example.org"} {
 		change("views.link_origin", v)
 	}
-	for _, v := range []string{"system", "fi", "en", "en-US", "en-GB", "zh-CN", "zh-TW", "zh-HK", "en-AU", "sv", "EN", "fi-FI"} {
+	for _, v := range []string{"system", "fi", "en", "en-US", "en-GB", "zh-CN", "zh-TW", "ja", "ja-JP", "zh-HK", "en-AU", "sv", "EN", "fi-FI"} {
 		change("ui.default_language", v)
 	}
 	for _, v := range []string{"/bin/bash", "/usr/bin/zsh", "/opt/fish-3.7/bin/fish", "bin/bash", "/bin/bash/", "//bin/bash", "/bin/../bin/bash", "/bin/./bash", "/usr/sbin/nologin", "/sbin/nologin", "/bin/false", "/usr/bin/false", "/bin/nologin.sh", "/bin/ba sh", "/bin/ba:sh", "/bin/bash\n", "/" + strings.Repeat("a", 127), "/" + strings.Repeat("a", 128)} {

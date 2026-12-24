@@ -43,7 +43,7 @@
   writing-mode: vertical-rl;
 }
 /* Upright characters under one another touch without a little air. */
-:root:lang(zh) .ah-editor-strip-label {
+:root:is(:lang(zh), :lang(ja)) .ah-editor-strip-label {
   letter-spacing: 0.15em;
 }
 /* The editor's own chrome over the frame: starting, a failure, the rail. */

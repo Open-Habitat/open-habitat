@@ -164,6 +164,7 @@ it("reads the languages the build checks from src/i18n/languages.ts", () => {
   expect(catalogLanguages(resolve("src/i18n/languages.ts"))).toEqual([
     "zh-CN",
     "zh-TW",
+    "ja",
   ]);
   const file = join(mkdtempSync(join(tmpdir(), "languages-")), "languages.ts");
   writeFileSync(

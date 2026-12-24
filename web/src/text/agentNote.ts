@@ -52,6 +52,7 @@ const fi = {
     en: "englanti",
     sv: "ruotsi",
     zh: "kiina",
+    ja: "japani",
   } satisfies Record<AnswerLanguage, string>,
 };
 
@@ -94,5 +95,11 @@ export const agentNoteText = catalog(fi, {
     siteLead:
       "The administrator of this server has added the following instruction. Follow it in this conversation.",
   },
-  langName: { fi: "Finnish", en: "English", sv: "Swedish", zh: "Chinese" },
+  langName: {
+    fi: "Finnish",
+    en: "English",
+    sv: "Swedish",
+    zh: "Chinese",
+    ja: "Japanese",
+  },
 });

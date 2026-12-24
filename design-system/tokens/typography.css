@@ -93,7 +93,18 @@
     ui-monospace, monospace;
 }
 
-:root:lang(zh) {
+:root:lang(ja) {
+  --ah-font:
+    "Instrument Sans", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP",
+    "Source Han Sans JP", system-ui, sans-serif;
+  --ah-mono:
+    "JetBrains Mono", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP",
+    "Source Han Sans JP", ui-monospace, monospace;
+}
+
+:root:is(:lang(zh), :lang(ja)) {
   --ah-lh-body: 1.75;
   --ah-lh-ui: 1.6;
   --ah-size-label: max(12px, var(--ah-size-meta));
@@ -108,21 +119,30 @@
 
 /* A short text on two lines divides evenly instead of leaving one or two
    characters on the second. */
-:root:lang(zh) :is(h1, h2, h3, h4, button, [role="button"], [role="tab"]) {
+:root:is(:lang(zh), :lang(ja))
+:is(h1, h2, h3, h4, button, [role="button"], [role="tab"]) {
   text-wrap-style: balance;
 }
 
-:root:lang(zh) :is(h1, h2, h3) {
-  letter-spacing: normal; /* Latin titles are drawn tighter; Han are not. */
+/* Japanese phrases end in kana, and a title or a label that breaks inside one
+   ("ワークスペ/ース") is hard to read. Where the browser knows the phrases, a
+   short text breaks between them; running text keeps its even right edge. */
+:root:lang(ja)
+:is(h1, h2, h3, h4, button, [role="button"], [role="tab"], label, strong) {
+  word-break: auto-phrase;
+}
+
+:root:is(:lang(zh), :lang(ja)) :is(h1, h2, h3) {
+  letter-spacing: normal; /* Latin titles are drawn tighter; these are not. */
 }
 
 /* The browser's own "smaller" takes Han below a readable size; a component
    that sets a size of its own still wins. */
-:where(:root:lang(zh) small) {
+:where(:root:is(:lang(zh), :lang(ja)) small) {
   font-size: var(--ah-size-meta);
 }
 
-:root:lang(zh) :is(em, i, cite) {
+:root:is(:lang(zh), :lang(ja)) :is(em, i, cite) {
   font-style: normal;
   font-weight: 600;
 }

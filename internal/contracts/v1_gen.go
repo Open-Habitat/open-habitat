@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "ec4557c35ecfb548353cdc6df65beb6ecdd28f7193a19152070a3e35d536dbf3"
+const V1SchemaFingerprint = "f5e018083f1ee8f7717865a7cf3b976d1f4370933e8108807316c2a537c64552"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -162,6 +162,7 @@ var V1LanguageChoices = []string{
 	"en-GB",
 	"zh-CN",
 	"zh-TW",
+	"ja",
 }
 
 // Wire families remain opaque until validated against their canonical JSON Schema.
