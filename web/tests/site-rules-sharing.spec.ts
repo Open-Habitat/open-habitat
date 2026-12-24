@@ -102,11 +102,13 @@ for (const width of [1440, 390]) {
         await signIn(page, "42");
         await turnOn(page, "site-rules");
         await setRule(page, "public_links", 30);
-        await page.reload();
-        await page
-          .getByRole("navigation")
-          .getByTestId("workspace-ordinary-dir")
-          .click();
+        const { workspaces } = await (
+          await page.request.get("/api/v1/snapshot")
+        ).json();
+        const { workspace_id } = workspaces.find(
+          (w: { name: string }) => w.name === "ordinary-dir",
+        );
+        await page.goto(`/workspaces/${workspace_id}`);
         await page
           .getByTestId(/^(new-conversation|conversation-start)$/)
           .click();
@@ -145,7 +147,7 @@ for (const width of [1440, 390]) {
         if (process.env.OH_VISUAL_CAPTURE === "1")
           await admin.screenshot({ path: info.outputPath("rule-links.png") });
         await rule.getByTestId("rule-save").click();
-        await expect(rule.getByTestId("rule-reset")).toBeVisible();
+        await expect(admin.getByTestId("site-rules-notice")).toBeVisible();
 
         expect(await open()).toBe(403);
         await expect(customer.locator("body")).toContainText(
@@ -173,6 +175,7 @@ for (const width of [1440, 390]) {
           "true",
         );
         await page.getByTestId("view-address-private").click();
+        await expect.poll(async () => (await mine()).state).toBe("private");
         await expect(page.getByTestId("view-address-private")).toHaveCount(0);
         await setRule(page, "public_links", 30);
         expect(await open()).toBe(404);

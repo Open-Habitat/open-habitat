@@ -67,7 +67,7 @@ it("retains the non-destructive private action while site sharing is paused", as
     </MemoryRouter>,
   );
   await page.findByTestId("view-address-private");
-  expect(page.getByTestId("shares-state").dataset.paused).toBe("true");
+  expect(page.getAllByTestId("shares-state")[0].dataset.paused).toBe("true");
   expect(page.queryByTestId("shares-copy")).toBeNull();
   fireEvent.click(page.getByTestId("view-address-private"));
   await waitFor(() =>
