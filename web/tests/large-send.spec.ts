@@ -209,10 +209,9 @@ test("about 90 MB of pictures arrive and settle as an ordinary send", async ({
   ).toHaveLength(1);
 });
 
-// A held message whose outcome a server restart made unknown: its text is
-// back in the field, one warning says so, and no dashed bubble remains.
-// The check visibly runs each time, and sending the text again ends it.
-test("a held message a restart made unknown waits in the field under one warning", async ({
+// A held message is the daemon's, also over a restart: it stays in the
+// conversation as waiting, not in the field under a warning, and goes once.
+test("a held message stays waiting over a restart and goes once", async ({
   page,
 }) => {
   test.setTimeout(120000);
@@ -248,23 +247,13 @@ test("a held message a restart made unknown waits in the field under one warning
   await field.fill("Pidä tämä.");
   await expect(send).toBeEnabled({ timeout: 30000 });
   await send.click();
-  const warning = page.getByTestId("send-uncertain");
-  await expect(warning).toBeVisible({ timeout: 30000 });
-  await expect(warning).toHaveAttribute("data-reason", "held");
-  await expect(warning).toContainText("Teksti on kirjoituskentässä");
-  await expect(field).toHaveValue("Pidä tämä.");
-  await expect(page.getByTestId("waiting-message")).toHaveCount(0);
-  // Each check says when it ran.
-  await warning.getByTestId("conversation-recheck").click();
-  await expect(warning).toContainText("Tarkistettu klo", { timeout: 30000 });
-  // It claims the text is in the field only while it is.
-  await field.fill("");
-  await expect(warning).not.toContainText("Teksti on kirjoituskentässä");
-  // Sent again by the person, it goes once and the warning ends.
+  await expect(page.getByTestId("waiting-message")).toHaveCount(1, {
+    timeout: 30000,
+  });
+  await expect(page.getByTestId("send-uncertain")).toHaveCount(0);
+  await expect(field).toHaveValue("");
   await page.request.get("/fixture/scenario?value=ready");
-  await field.fill("Pidä tämä.");
-  await send.click();
-  await expect(warning).toHaveCount(0);
+  expect((await page.request.get("/fixture/wake-resting")).status()).toBe(204);
   await expect
     .poll(
       async () =>
@@ -278,5 +267,5 @@ test("a held message a restart made unknown waits in the field under one warning
   });
   await expect(page.getByTestId("waiting-message")).toHaveCount(0);
   await expect(field).toHaveValue("");
-  expect(posts).toBe(2);
+  expect(posts).toBe(1);
 });

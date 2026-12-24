@@ -559,3 +559,35 @@ func TestAnAnswerCutOffByARestartIsKept(t *testing.T) {
 	q.eventuallyWithin(60*time.Second, "settled", func() bool { return q.rested(second, id) })
 	q.once(id, "Paint it", "> Which colour?\n\nDeep blue")
 }
+
+// A restored steer that reaches Pi as the turn settles would stay in its
+// queue until a later prompt, and go behind it. It is taken out again and
+// goes first, once.
+func TestARestoredSteerStrandedAtSettlementStillGoesFirst(t *testing.T) {
+	q := newQueueHost(t)
+	c, stop := q.daemon()
+	defer stop()
+	id := q.create(c)
+	if w := q.send(c, id, "Opening", heldA); w.Code != 200 {
+		t.Fatalf("send: %d %s", w.Code, w.Body.String())
+	}
+	q.eventuallyWithin(40*time.Second, "settled", func() bool { return q.rested(c, id) })
+	c.mu.Lock()
+	s := c.sessions[id]
+	_ = c.keepUnsentLocked(s, unsentMessage{ID: heldB, Kind: "steer", Text: "Steer first"}, nil)
+	_ = c.keepUnsentLocked(s, unsentMessage{ID: heldC, Kind: "follow_up", Text: "Then this"}, nil)
+	s.commands[heldB], s.commands[heldC] = true, true
+	c.markSentLocked(s, []string{heldB}, "Steer first")
+	s.unsent.find(heldB).restored = true
+	c.mu.Unlock()
+	if reply, err := s.rpc.requestQueue("steer", "Steer first", 5*time.Second); err != nil || !reply.Accepted {
+		t.Fatal(reply, err)
+	}
+	c.mu.Lock()
+	s.unsent.find(heldB).acked = true
+	s.held = []heldMessage{{id: heldC, text: "Then this", kind: "follow_up", alone: true}}
+	c.mu.Unlock()
+	c.deliverHeld(s)
+	q.eventuallyWithin(40*time.Second, "delivered", func() bool { return q.rested(c, id) && len(q.userTexts(id)) == 3 })
+	q.once(id, "Opening", "Steer first", "Then this")
+}

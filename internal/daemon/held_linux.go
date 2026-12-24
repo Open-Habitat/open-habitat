@@ -536,6 +536,7 @@ func heldAlone(held []heldMessage) bool {
 // deliverHeld sends what is still held once Pi is idle again: the owner's
 // held text, or a participant's message or release when one is older.
 func (c *ConversationController) deliverHeld(s *conversation) {
+	c.takeStranded(s)
 	c.mu.Lock()
 	b, ok := c.takeHeldLocked(s)
 	guest := !ok && participantFirst(s)

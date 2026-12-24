@@ -1831,7 +1831,7 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 			s.state = "idle"
 			// Settlement cannot drain held work while the receipt is pending;
 			// a handled command may have no settlement event at all.
-			if len(s.held)+len(s.guestHeld) > 0 {
+			if len(s.held)+len(s.guestHeld)+len(c.strandedLocked(s)) > 0 {
 				go c.deliverHeld(s)
 			} else {
 				go c.deliverMemberLines(s)

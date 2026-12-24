@@ -590,7 +590,7 @@ func (c *ConversationController) drain(s *conversation) {
 			go c.feedQueue(s)
 		}
 		// Messages held while a native run was active go out once it settles.
-		drain := settled && !s.aborting && len(s.held)+len(s.guestHeld) > 0 && s.state == "idle"
+		drain := settled && !s.aborting && len(s.held)+len(s.guestHeld)+len(c.strandedLocked(s)) > 0 && s.state == "idle"
 		lines := settled && !s.aborting && !drain && s.state == "idle"
 		c.mu.Unlock()
 		if drain {

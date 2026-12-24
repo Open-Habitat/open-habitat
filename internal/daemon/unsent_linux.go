@@ -1102,6 +1102,99 @@ func (c *ConversationController) feedQueue(s *conversation) {
 	}
 }
 
+// strandedLocked names restored messages Pi acknowledged for its queue and
+// still has with no turn to take them: a steer or follow-up that arrives as
+// the turn settles stays there until some later prompt, which would then
+// overtake it. Caller holds c.mu.
+func (c *ConversationController) strandedLocked(s *conversation) []string {
+	if s.unsent.empty() || c.closed || s.dead || s.state != "idle" || s.runActive || s.runAborted || s.aborting || s.waking || s.compacting || s.reloading || s.rewinding || s.rpc.overflow.Load() {
+		return nil
+	}
+	var out []string
+	for _, m := range s.unsent.Messages {
+		if m.restored && m.acked && m.Sent != nil && m.Problem == "" && (m.Kind == "steer" || m.Kind == "follow_up") {
+			out = append(out, m.ID)
+		}
+	}
+	return out
+}
+
+// takeStranded takes such messages out of Pi's queue again, to go first as
+// prompts of their own. Pi's correlated reply says exactly what it still had;
+// one it does not return was taken by a turn, and history has it.
+func (c *ConversationController) takeStranded(s *conversation) {
+	c.mu.Lock()
+	ids := c.strandedLocked(s)
+	if len(ids) == 0 {
+		c.mu.Unlock()
+		return
+	}
+	for _, id := range ids {
+		s.unsent.find(id).restored = false // looked at once
+	}
+	s.state = "pending"
+	s.clearStop, s.clearReturn = false, nil
+	c.mu.Unlock()
+	reply, err := s.rpc.requestQueue("clear_queue", "", 4*time.Second)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s.state == "pending" {
+		if s.state = "idle"; err != nil {
+			s.state = "uncertain" // Pi ends, and its history decides (endUnsent)
+		}
+	}
+	if err != nil || !reply.Accepted || c.closed {
+		return
+	}
+	var back []heldMessage
+	for _, q := range []struct {
+		kind  string
+		texts []string
+	}{{"steer", reply.Steering}, {"follow_up", reply.FollowUp}} {
+		for _, text := range q.texts {
+			var m *unsentMessage
+			for i := range s.unsent.messages() {
+				if x := &s.unsent.Messages[i]; x.Kind == q.kind && x.Sent != nil && x.Problem == "" && x.Sent.matches(text) {
+					m = x
+					break
+				}
+			}
+			if m == nil {
+				// Queued by someone else: it goes on all the same.
+				id, ok := uuid()
+				if !ok {
+					continue
+				}
+				s.commands[id] = true
+				_ = c.keepUnsentLocked(s, unsentMessage{ID: id, Kind: q.kind, Text: text, Seq: s.nextHeldSeq()}, nil)
+				if m = s.unsent.find(id); m == nil {
+					back = append(back, heldMessage{id: id, text: text, seq: s.nextHeldSeq(), kind: q.kind, alone: true})
+					continue
+				}
+			}
+			m.Sent, m.acked, m.begun, m.restored = nil, false, false, true
+			if s.runActive {
+				// A turn of the agent's own began meanwhile and may have taken
+				// it at that moment.
+				c.failUnsentLocked(s, m, unsentUnknown)
+				continue
+			}
+			c.receipt(s, m.ID, "held")
+			back = append(back, heldMessage{id: m.ID, text: m.Text, seq: m.Seq, questionReply: m.QuestionReply, kind: m.Kind, alone: true})
+		}
+	}
+	s.held = append(back, s.held...)
+	_ = c.saveUnsentLocked(s)
+	c.invalidateLocked(s)
+}
+
+func (r *unsentRecord) messages() []unsentMessage {
+	if r == nil {
+		return nil
+	}
+	return r.Messages
+}
+
 // startRestored starts Pi for messages a planned stop left waiting when no
 // turn was cut, as the person's send would have.
 func (c *ConversationController) startRestored(ctx context.Context, s *conversation) {
