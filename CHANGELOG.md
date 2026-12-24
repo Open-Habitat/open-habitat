@@ -49,6 +49,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- On a phone, a menu opened right after choosing a conversation stays open when the conversation appears, and a name being edited there is no longer hidden. Going back before the chosen page has appeared closes the menu.
 - Settings › Server administration › Integrations loads again after an administrator who signs in with a passkey or an organization account has saved an app. What was already saved is shown after the upgrade.
 - On a server without GitHub sign-in, onboarding and its administrator preview show the server's own sign-in instead of GitHub and repository steps.
 - A signed-out view or file link no longer offers GitHub sign-in on a server that does not have it.
