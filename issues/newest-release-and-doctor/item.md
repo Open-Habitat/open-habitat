@@ -37,3 +37,9 @@ See [ADR 0053](../../docs/decisions/adr-0053-newest-release-and-doctor.md) and [
 3. **2–4 days:** share host findings with doctor, explicit repair and upgrade. Exercise closed proof, recognised managed files, broker and gateway preservation, key moves, sharing effects, rules and exact repeat. Keep existing authorities.
 4. **3–5 days:** package and qualify the compatibility writer, guarded admission by UID, old owner retry, retained links and interrupted mixed homes. Prove real continuations on both platforms. This is a release blocker, not a promise that a newer router understands every store.
 5. **2–4 days:** run direct candidate trials, include pre-floor supervised instructions, update delivery, guide, CLI help and gates together. Remove source coupling and retire the proposed chain work only after approval and proof. Total **9½–17 days**, excluding infrastructure waits and any upstream writer changes.
+
+## Decisions
+
+### 2026-12-24T04:30:45Z · @jari
+
+(via conductor) Jari 24.12.2026: in practice an agent performs the upgrade and runs doctor; a person does not start it. So the primary reader of `host upgrade` and `doctor` is an agent with administrator rights: each finding says in structured form what was seen, what is safe to run next as an exact command, and how to verify it. What needs judgment is handed to that agent with evidence instead of being automated or ending at "manual inspection". The person approves the maintenance window and hears the outcome. Revise ADR 0053 for this before implementation, and use it to remove automation that only existed because nobody was assumed to be there.
