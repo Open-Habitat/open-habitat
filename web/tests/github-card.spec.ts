@@ -160,18 +160,28 @@ test("@first-login GitHub workspace creation keeps its reconnect action", async 
   page,
 }) => {
   await login(page);
-  await cardState(page, "disconnected");
   await page.route("**/api/v1/onboarding/github/repos", (route) =>
     route.fulfill({
       status: 409,
       json: { error: { code: "github_auth_unavailable" } },
     }),
   );
-  for (const region of ["main", "navigation"] as const) {
-    await page.goto("/workspaces");
-    await page.getByRole(region).getByTestId("workspace-create").click();
-    await expect(page).toHaveURL(/\/workspaces\/new$/);
-    await expect(page.getByTestId("github-place-fix")).toBeVisible();
+  // An expired sign-in keeps the page on cloning, with the repair in sight.
+  // Without a connection the page starts from an empty folder, and the
+  // repair is where the person chooses to clone.
+  for (const state of ["expired", "disconnected"]) {
+    await cardState(page, state);
+    for (const region of ["main", "navigation"] as const) {
+      await page.goto("/workspaces");
+      await page.getByRole(region).getByTestId("workspace-create").click();
+      await expect(page).toHaveURL(/\/workspaces\/new$/);
+      if (state === "disconnected") {
+        await expect(page.getByTestId("directory-name")).toBeVisible();
+        await page.getByText("Kloonaa GitHubista", { exact: true }).click();
+        await expect(page).toHaveURL(/\/workspaces\/new\?source=github$/);
+      }
+      await expect(page.getByTestId("github-place-fix")).toBeVisible();
+    }
   }
   const reconnect = page.waitForRequest(
     (r) =>
