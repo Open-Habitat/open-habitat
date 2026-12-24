@@ -174,6 +174,39 @@ func TestAgentConversationTitleRequest(t *testing.T) {
 	}
 }
 
+func TestAgentArchiveStopProcessRequest(t *testing.T) {
+	const id = "00000000-0000-4000-8000-000000000001"
+	const workspace = "ws_example123"
+	base := []string{"conversation", "update", "--workspace", workspace, "--conversation", "pi:" + id, "--archived", "true", "--previous-archive", "active", "--observation-token", "obs_example"}
+	req, err := parseConversationRequest(append(append([]string{}, base...), "--stop-process", "proc_a11a:pt_1780000000000", "--stop-process", "proc_b22b:pt_2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		StopProcesses []map[string]string `json:"stop_processes"`
+	}
+	if err := json.Unmarshal(req.body, &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.StopProcesses) != 2 || body.StopProcesses[0]["id"] != "proc_a11a" || body.StopProcesses[0]["process_token"] != "pt_1780000000000" || len(body.StopProcesses[0]) != 2 {
+		t.Fatalf("stop_processes wire shape: %s", req.body)
+	}
+	for _, extra := range [][]string{
+		{"--stop-process", "proc_a11a"},
+		{"--stop-process", "proc_a11a:"},
+		{"--stop-process", "PROC_A11A:pt_1"},
+		{"--stop-process", "proc_a11a:pt_1", "--stop-process", "proc_a11a:pt_2"},
+	} {
+		if _, err := parseConversationRequest(append(append([]string{}, base...), extra...)); err == nil {
+			t.Fatalf("accepted stop process arguments %q", extra)
+		}
+	}
+	restore := []string{"conversation", "update", "--workspace", workspace, "--conversation", "pi:" + id, "--archived", "false", "--previous-archive", "archived", "--observation-token", "obs_example", "--stop-process", "proc_a11a:pt_1"}
+	if _, err := parseConversationRequest(restore); err == nil {
+		t.Fatal("accepted --stop-process on a restore")
+	}
+}
+
 func TestAgentHandoffShowCurrent(t *testing.T) {
 	t.Setenv("TASKFLEET_RUN_ID", "")
 	t.Setenv("OPEN_HABITAT_CONVERSATION_ID", "pi:00000000-0000-4000-8000-000000000001")

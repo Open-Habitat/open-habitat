@@ -414,7 +414,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 					return req, usage("--stop-process requires ordered proc_HEX:process_token from process list, once per instance")
 				}
 				seen[id] = true
-				stops = append(stops, map[string]string{"id": id, "token": tok})
+				stops = append(stops, map[string]string{"id": id, "process_token": tok})
 			}
 			body["stop_processes"] = stops
 		}
@@ -458,6 +458,8 @@ func conversationRefusal(code string) error {
 		message = "the conversation has no native history (its Pi never started or failed to start), so there is nothing to archive or continue; read conversation show (state, start_problem, held_others), then remove it with conversation delete --empty-only"
 	case "process_stop_required":
 		message = "the conversation has running process-tool instances that need agreement; nothing was archived or stopped. Read them with agent process list --conversation pi:UUID (each row's id and process_token), then repeat with --stop-process ID:TOKEN for every exact instance the person agrees to stop"
+	case "archive_in_progress":
+		message = "another archive of this conversation is already running; nothing was changed. Read archive show and try again when it settles"
 	case "process_state_unknown":
 		message = "the conversation's process state could not be read, so nothing was archived; try again shortly, or inspect agent process list --conversation pi:UUID"
 	case "archive_process_stop_failed":
