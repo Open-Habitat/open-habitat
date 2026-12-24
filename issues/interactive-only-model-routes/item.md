@@ -1,6 +1,6 @@
 ---
 created: 2026-12-12
-updated: 2026-12-13
+updated: 2026-12-24
 type: task
 status: open
 priority: normal
@@ -55,3 +55,9 @@ is in `design-system/prototypes/rounds/2026-12-13-vain-keskusteluun-3/`,
 with its two directions, recommendation (Viestissä), a proposed cut of the
 implementation and the question in [result.md](result.md). Preparation
 stays pending until Jari chooses.
+
+## Comments
+
+### 2026-12-24T03:20:30Z · @audit
+
+03e92e2dd, 8981afc71 and 4d62924a8 cover scheduling, worker admission and background helpers. 695e4fb43 now supplies the structured refusal facts. Complete part (d) through chat-only-browser-marks: conversation refusal, one-round alternatives, blocked helper mark and agent guidance; check one refusal per launch.

@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-24
 type: feature
 reporter: conductor
 status: open
@@ -23,3 +23,9 @@ Waits for Taskfleet's `conversation-pi`. Start off behind an experimental switch
 - [ ] Timeline renders from snapshot + follow stream, reloading on gaps; missing/truncated history is marked.
 - [ ] Controls follow the capability preview; absent means hidden.
 - [ ] Pi trial on the test server before any default change.
+
+## Comments
+
+### 2026-12-24T03:20:30Z · @audit
+
+b84122a25 qualifies the owner-only Pi trial. TaskfleetOwnerTrial.tsx polls a separate view every 1.6 seconds and marks incomplete history. Connect the shared timeline to snapshot plus cursor follow, resnapshot on gaps, gate controls by profile, carry typed dialog choices and trial Pi before changing defaults.

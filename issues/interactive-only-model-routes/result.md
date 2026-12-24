@@ -1,4 +1,7 @@
-## Part 2: proposed decision
+**Current position:** ADR 0046 and rounds 1–3 were accepted. The schedule,
+worker and background checks landed. The last browser step is below.
+
+## Part 2: original proposal
 
 [ADR 0046](../../docs/decisions/adr-0046-model-choice-limits-features.md)
 awaits Jari's review before prototyping. This proposal does not enforce the
@@ -454,5 +457,6 @@ filed upstream. Review and assessment:
 
 Round 1's consequences preview and chat-only marks are implemented. The
 remaining [browser and agent work](../chat-only-browser-marks/result.md) is
-still open: Taskfleet 0.27.0 retains a refusal code and a sentence, not the
-structured refused choice needed for the Viestissä line and its replies.
+still open. Commit 695e4fb43 supplies structured refusal history, so the
+browser can offer one-round alternatives without parsing a translated
+sentence. The refusal line, helper mark and agent guidance remain.
