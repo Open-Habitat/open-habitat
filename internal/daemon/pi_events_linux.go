@@ -201,8 +201,9 @@ func (c *ConversationController) drain(s *conversation) {
 			continue
 		}
 		var frame struct {
-			Type  string `json:"type"`
-			Entry struct {
+			Type    string `json:"type"`
+			Aborted bool   `json:"aborted"`
+			Entry   struct {
 				Type string `json:"type"`
 			} `json:"entry"`
 		}
@@ -514,6 +515,9 @@ func (c *ConversationController) drain(s *conversation) {
 			}
 		}
 
+		if frame.Type == "agent_start" || frame.Type == "agent_settled" {
+			s.runAborted = frame.Aborted
+		}
 		if frame.Type == "agent_start" {
 			// A new turn's reply is judged afresh: the agent's section choice
 			// belonged to the turn before it.

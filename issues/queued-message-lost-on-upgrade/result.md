@@ -1,0 +1,106 @@
+# Result
+
+## The rule
+
+What a person has sent is never lost silently. The daemon records every
+message before it answers the sender, and drops the record only when Pi's own
+history has the message or the person has it back.
+
+- **After a planned stop** (upgrade, service restart) the cut turn continues
+  once and the waiting messages follow in their order, each once.
+- **After a crash, or where history cannot prove non-delivery**, the text
+  stands in the conversation as *not delivered*. Only a press sends it. It can
+  also go back to the field or be removed. The conversation is raised in the
+  rail.
+
+## What lived only in memory
+
+| The person's words | Now after a planned stop | After a crash |
+| --- | --- | --- |
+| Follow-up or steer in Pi's queue | goes on by itself, in order | not delivered, press to send |
+| Message held while Pi starts, compacts, reloads or wakes, also the first one of a new conversation | goes on by itself; the conversation itself is restored too | not delivered |
+| Prompt on its way to Pi | goes on by itself if history lacks it | not delivered, or delivery unknown |
+| Quoted answer to an open question, a clarification | same as a message; the question stays open until it is delivered | not delivered |
+| Text answer to a dialog whose tool was cut off | stands as an answer with its question; the agent that asked is gone | same |
+| Message from another conversation | goes on by itself, never joined with the person's; the sender's key still answers | not delivered, named as another agent's |
+| Participant's message in a shared conversation | goes on by itself | waits for the conversation's next start and starts no tools |
+| Scheduled run's prompt | goes on by itself; the run stays running | not delivered |
+| Scheduled wake being delivered | was already kept as pending; it now counts as fired only when history has it | fired again, once |
+| Typed `!` command | kept as text, never run again | same |
+| Yes/no and approval answers | not kept: the agent asks again | same |
+
+## How
+
+- `internal/daemon/unsent_linux.go` keeps the record in
+  `~/pi-owners/<id>.unsent` (0600, directory 0700), beside the conversation's
+  owner lock and browser origin. The file goes with its last message.
+- **History decides delivery.** Pi appends a user message before it asks the
+  model, so once Pi is reaped a message that history lacks never reached the
+  agent. Each native write is named by a digest, the history's size before it
+  and its time, so an equal earlier message does not pass for it. A user
+  message no known write explains makes the outcome unknown, not a resend.
+- The next daemon restores the records before it serves anyone. The existing
+  minute check continues the cut turn first and then hands the messages to
+  Pi's queue or sends them as prompts of their own.
+- Status carries `undelivered`; `POST …/undelivered` sends or discards one.
+  The daemon owns the text, so a second press finds nothing.
+
+## Upgrading from 0.1.25
+
+The old daemon does the stopping, and it keeps nothing. The new side continues
+the cut turn, also one a steering message had left standing, and says in the
+conversation that a queued message may be missing. A follow-up queued then is
+lost; the changelog and the operator guide say what to do before that upgrade.
+
+## Proof
+
+- Pinned Pi 1.11.0 with the shipped companion and a synthetic provider
+  (`unsent_native_linux_test.go`):
+  - none, one and two messages of each kind and mixed, with the turn in a tool
+    and in the middle of a streamed answer; stopped, stopped again before the
+    check, and stopped again under the continued turn. Every message once and
+    in order, the turn continued once per cut, the record gone.
+  - the same after a crash and a second crash: all shown, nothing sent until
+    pressed, a second press refused.
+  - a stop and a crash at 60 moments 9 ms apart around enqueue, consumption
+    and settlement (10 in the ordinary run).
+  - a queued skill, an answered dialog and the person's own Stop just before.
+- The same scenario on the parent commit: turns without a queue or with a
+  follow-up continued and lost the follow-up; turns with a steer were not
+  continued.
+- The first daemon with the companion of v0.1.25 and no record: every cut turn
+  continued once and carried the "may be missing" sentence.
+- `unsent_linux_test.go`: first message before any history, another agent's
+  message, order with a newer message, damaged record, unwritable record,
+  shell command, taken-back message, Pi ending while the daemon lives.
+- Browser: `web/tests/queued-upgrade.spec.ts`, page open and reloaded, at
+  1280 and 390 px.
+
+REVIEW_PLACEHOLDER
+
+## Limits
+
+- No installed host was upgraded with this. That trial is what remains.
+- If Pi refuses a message while the daemon lives (for example no usable
+  model), the text goes back to the field of the page that sent it, as before.
+  A page closed in between does not get it.
+- A steering message that a person's own Pi extension rewrites is shown as
+  *delivery unknown* when that Pi stops, because history shows other words.
+- A record that cannot be written (full disk) refuses the message; its text
+  stays in the field.
+
+## Decisions for later review
+
+- **Record beside the owner lock, not in the Pi branch.** The branch does not
+  exist before the first message, only a running Pi can write it, and text
+  taken back would stay in it for good.
+- **After a crash nothing is sent by itself**, although history proves the
+  same as after a planned stop. A crash wakes nothing today, and a message
+  may be old when the daemon returns. Same after 24 hours of downtime.
+- **Queued messages stay separate** after a restart; messages held for a
+  starting Pi are still joined, as without a restart.
+- **A queue that outlived the person's Stop** is shown as not delivered. A
+  restart is not the person's next message.
+- **No experiment switch.** This repairs a promise the product already makes.
+- **Undelivered raises the conversation** to the person's turn. The
+  alternative was to show it only inside the conversation.

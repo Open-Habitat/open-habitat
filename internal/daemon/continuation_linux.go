@@ -388,7 +388,7 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 		s.command = old.command
 		s.held, s.heldChoice, s.lazy, s.interrupted = old.held, old.heldChoice, old.lazy, old.interrupted
 		s.guestHeld, s.heldSeq = old.guestHeld, old.heldSeq
-		s.unsent = old.unsent
+		s.unsent, old.unsent = old.unsent, nil // one handle writes the file
 		old.guestHeld = nil
 		s.bash = old.bash
 		old.held, old.heldChoice, old.bash = nil, nil, nil

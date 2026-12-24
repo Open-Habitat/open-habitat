@@ -277,6 +277,7 @@ type conversation struct {
 	// they are on disk (unsent_linux.go), and that one of them may be there now.
 	unsent     *unsentRecord
 	unsentSeen bool
+	runAborted bool // the last run ended by a Stop, as Pi said when it settled
 	// restored: a planned stop left messages waiting here, which go on by
 	// themselves. wakeFirst: this Pi was started to finish a turn the stop
 	// cut, which comes before them.
@@ -550,7 +551,7 @@ func (c *ConversationController) shutdown() {
 		// So is a queue that outlived a stopped turn: Pi keeps it for the
 		// person's next message, and a restart is not one.
 		personal[s] = s.stopCause == "person" || s.aborting ||
-			s.state == "idle" && !s.runActive && len(s.queueSteering)+len(s.queueFollowUp) > 0
+			s.runAborted && s.state == "idle" && !s.runActive && len(s.queueSteering)+len(s.queueFollowUp) > 0
 		if s.recapTimer != nil {
 			s.recapTimer.Stop()
 		}
@@ -1789,7 +1790,9 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 		if kind == "send" {
 			s.interrupted = false
 			for _, id := range ids {
-				c.receipt(s, id, "undelivered")
+				if s.receipts[id] != "kept" { // the conversation shows it already
+					c.receipt(s, id, "undelivered")
+				}
 			}
 		}
 		return
@@ -2171,7 +2174,7 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 	taken := []string{}
 	if !s.unsent.empty() {
 		for i := range s.unsent.Messages {
-			if m := &s.unsent.Messages[i]; m.Sent != nil && (m.Kind == "steer" || m.Kind == "follow_up" || body.Unanswered) && m.Problem == "" && s.commands[m.ID] {
+			if m := &s.unsent.Messages[i]; m.Sent != nil && (m.Kind == "steer" || m.Kind == "follow_up") && m.Problem == "" && s.commands[m.ID] {
 				m.Taken = true
 				taken = append(taken, m.ID)
 			}

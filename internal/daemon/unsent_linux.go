@@ -409,7 +409,7 @@ func (c *ConversationController) noteUnsentEvent(s *conversation, typ string, ra
 // reach the daemon beside them. A slash command arrives as the text Pi made
 // of it (a skill, a prompt template), which is what history will show.
 func (c *ConversationController) beginUnsentLocked(s *conversation, text string, kinds ...string) {
-	var slash *unsentMessage
+	var changed *unsentMessage
 	for i := range s.unsent.Messages {
 		m := &s.unsent.Messages[i]
 		if m.Sent == nil || m.begun || !containsString(kinds, m.Kind) {
@@ -423,11 +423,12 @@ func (c *ConversationController) beginUnsentLocked(s *conversation, text string,
 			}
 			return
 		}
-		if slash == nil && strings.HasPrefix(m.Text, "/") {
-			slash = m
+		// The turn's own prompt can also have been rewritten by an extension.
+		if changed == nil && (strings.HasPrefix(m.Text, "/") || m.Kind == "send") {
+			changed = m
 		}
 	}
-	if slash == nil {
+	if changed == nil {
 		return
 	}
 	for _, m := range s.unsent.Messages {
@@ -436,8 +437,8 @@ func (c *ConversationController) beginUnsentLocked(s *conversation, text string,
 		}
 	}
 	sum := sha256.Sum256([]byte(text))
-	slash.begun = true
-	slash.Sent.Digest, slash.Sent.Bytes = hex.EncodeToString(sum[:]), len(text)
+	changed.begun = true
+	changed.Sent.Digest, changed.Sent.Bytes = hex.EncodeToString(sum[:]), len(text)
 	_ = c.saveUnsentLocked(s)
 }
 
@@ -487,6 +488,27 @@ type unsentDeliveries struct {
 		offset int64
 		at     time.Time
 	}
+}
+
+// unsentDeliveries reads the conversation's history, or proves that Pi wrote
+// none. A history that exists and cannot be read proves nothing.
+func (c *ConversationController) unsentDeliveries(id, path string, rec unsentRecord) (unsentDeliveries, bool) {
+	if path == "" {
+		sessions, err := nativeSessions(c.nativeCfg())
+		if err != nil {
+			return unsentDeliveries{}, false
+		}
+		for _, n := range sessions {
+			if n.id != id {
+				continue
+			}
+			if path != "" || n.state != "readable" {
+				return unsentDeliveries{}, false
+			}
+			path = n.path
+		}
+	}
+	return readUnsentDeliveries(path, c.cfg.UID, rec)
 }
 
 func readUnsentDeliveries(path string, uid int, rec unsentRecord) (unsentDeliveries, bool) {
@@ -643,10 +665,7 @@ func (c *ConversationController) settleUnsent(s *conversation, consumed map[stri
 	}
 	rec, path := s.unsent.clone(), s.historyPath
 	c.mu.Unlock()
-	if path == "" {
-		path, _ = c.rewindSessionPath(s.id)
-	}
-	seen, ok := readUnsentDeliveries(path, c.cfg.UID, rec)
+	seen, ok := c.unsentDeliveries(s.id, path, rec)
 	if !ok {
 		return // the next event, or this Pi's end, reads it again
 	}
@@ -692,10 +711,7 @@ func (c *ConversationController) endUnsent(id string, writes map[string]bool) {
 	}
 	rec, path := s.unsent.clone(), s.historyPath
 	c.mu.Unlock()
-	if path == "" {
-		path, _ = c.rewindSessionPath(id)
-	}
-	seen, ok := readUnsentDeliveries(path, c.cfg.UID, rec)
+	seen, ok := c.unsentDeliveries(id, path, rec)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	// A start meanwhile passed the record on to its own handle.
@@ -750,10 +766,7 @@ func (c *ConversationController) stopUnsent(s *conversation, personal bool) {
 	}
 	rec, path := s.unsent.clone(), s.historyPath
 	c.mu.Unlock()
-	if path == "" {
-		path, _ = c.rewindSessionPath(s.id)
-	}
-	seen, ok := readUnsentDeliveries(path, c.cfg.UID, rec)
+	seen, ok := c.unsentDeliveries(s.id, path, rec)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if s.unsent.empty() {
@@ -829,7 +842,7 @@ func (c *ConversationController) restoreConversationUnsent(id string, rec *unsen
 		// A crash: the lock says that the Pi which had them is gone.
 		for deadline := time.Now().Add(unsentLockWait); ; time.Sleep(50 * time.Millisecond) {
 			if owner, err := acquirePiOwnership(c.home, id); err == nil {
-				seen, ok = readUnsentDeliveries(path, c.cfg.UID, *rec)
+				seen, ok = c.unsentDeliveries(id, path, *rec)
 				_ = owner.release()
 				break
 			}

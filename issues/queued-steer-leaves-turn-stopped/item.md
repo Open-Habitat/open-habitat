@@ -17,8 +17,6 @@ related: ['@queued-message-lost-on-upgrade']
 
 ## Description
 
-## Description
-
 A turn that an upgrade cuts does not continue when a steering message was
 queued at that moment. The conversation then reads as if the person had
 stopped the agent.

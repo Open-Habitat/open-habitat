@@ -310,7 +310,7 @@ func (c *ConversationController) relaunchFresh(old *conversation) string {
 	if s.pendingName == "" {
 		s.pendingName = old.givenName
 	}
-	old.held, old.heldChoice, old.bash, old.guestHeld = nil, nil, nil, nil
+	old.held, old.heldChoice, old.bash, old.guestHeld, old.unsent = nil, nil, nil, nil, nil
 	c.sessions[old.id] = s
 	releaseOwner = false
 	if c.journal != nil {

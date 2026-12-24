@@ -16,8 +16,6 @@ preparation: ready
 
 ## Description
 
-## Description
-
 A message a person had queued to follow the running turn (Alt+Enter while the
 agent works) disappears when an upgrade restarts Habitat. The turn itself
 continues by itself after the upgrade, but the queued text is in no history,
