@@ -474,13 +474,9 @@ func applyNative(ctx context.Context, req ApplyRequest) (ApplyResult, error) {
 	}
 	r, e := executeApply(ctx, req, d)
 	r.Administrators = n.roles
-	// Required, but after entries reopen: apt never lengthens downtime.
-	// A failed postcondition is retried even on an otherwise no-change apply.
-	if e == nil && !req.DryRun && (r.Outcome == "applied" || r.Outcome == "no_change") {
-		r.ServerBrowser, e = requireServerBrowser(ctx, req.Progress)
-		if e != nil {
-			r.Outcome = "server_browser_failed"
-		}
+	r.ServerBrowser, e = browserAfterTransition(ctx, req.DryRun, r.Outcome, e, req.Progress, InstallServerBrowser)
+	if r.ServerBrowser != nil && r.ServerBrowser.Condition != "" {
+		r.Warnings = append(r.Warnings, r.ServerBrowser.Warning())
 	}
 	return r, e
 }

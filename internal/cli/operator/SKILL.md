@@ -131,10 +131,12 @@ What particular signals mean:
   `verified_closed` the HTTP entry points are fenced. With `unavailable` the
   closure could not be persisted (the binary tries to stop the gateway as a
   last resort): keep external ingress closed and inspect the gateway.
-  A later `server_browser_required` failure is different: entry is already
-  open and the generation transition complete. After an apply, retry with a
-  fresh apply plan; after an upgrade, repeat the owner's command, which
-  returns `no_change` and runs the Chrome step again.
+- A `server_browser` warning in a completed apply or upgrade means the site
+  is serving, but optional Chrome needs attention. Inspect the condition and
+  reason. To add or repair it on the running host, use the result's command,
+  `sudo /opt/open-habitat/current/open-habitat host browser install --json`.
+  Verify with `/opt/open-habitat/current/open-habitat host browser check --json`.
+  Do not repeat maintenance just for Chrome.
 - Exit 2 is a system or native action failure, so the cause is on the host:
   find and repair it, then continue. Signals exit 130 and 143.
 - `recovery_required` says the durable state does not permit continuing as

@@ -38,6 +38,8 @@ type fakeApt struct {
 	status    string
 	queryErr  error
 	noRepair  bool
+	altered   bool
+	foreign   bool
 }
 
 func (f *fakeApt) query(context.Context) ([]byte, error) {
@@ -66,31 +68,52 @@ func (f *fakeApt) run(_ context.Context, _ time.Duration, path string, args ...s
 	case f.fail != "" && slices.Contains(call, f.fail):
 		return nil, ErrNativeApply
 	case call[0] == "apt-cache":
-		return []byte(serverBrowserPackage + ":\n  Installed: (none)\n  Candidate: " + f.candidate + "\n"), nil
-	case call[0] == "apt-get" && call[1] != "--simulate" && slices.Contains(call, "install"):
+		_, arch, _ := strings.Cut(args[1], ":")
+		source := "https://dl.google.com/linux/chrome-stable/deb"
+		if f.foreign {
+			source = "https://packages.example.org/deb"
+		}
+		return []byte(serverBrowserPackage + ":\n  Installed: (none)\n  Candidate: " + f.candidate + "\n  Version table:\n     " + f.candidate + " 500\n        500 " + source + " stable/main " + arch + " Packages\n"), nil
+	case call[0] == "dpkg-query":
+		digest := strings.Repeat("0", 32)
+		return []byte(digest + "  " + ServerBrowserLauncher[1:] + "\n" + digest + "  " + serverBrowserBinary[1:] + "\n"), nil
+	case call[0] == "dpkg" && f.altered:
+		return []byte("??5??????   " + serverBrowserBinary + "\n"), nil
+	case call[0] == "apt-get" && call[1] == "--no-download" && slices.Contains(call, "install"):
 		if f.noRepair {
 			return nil, nil
 		}
-		f.version, f.status = f.candidate, "install ok installed"
-		p := filepath.Join(f.root, serverBrowserChrome)
-		_ = os.MkdirAll(filepath.Dir(p), 0o755)
-		return nil, os.WriteFile(p, nil, 0o755)
+		f.version, f.status, f.altered = f.candidate, "install ok installed", false
+		return nil, fixtureChromeFiles(f.root)
 	}
 	return nil, nil
 }
 
-func TestServerBrowserLeavesAnInstalledChromeToApt(t *testing.T) {
-	root := t.TempDir()
-	p := filepath.Join(root, serverBrowserChrome)
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		t.Fatal(err)
+func fixtureChromeFiles(root string) error {
+	for _, path := range []string{ServerBrowserLauncher, serverBrowserBinary} {
+		p := filepath.Join(root, path)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, nil, 0o755); err != nil {
+			return err
+		}
 	}
-	if err := os.WriteFile(p, nil, 0o755); err != nil {
+	return nil
+}
+
+func installTestBrowser(ctx context.Context, root string, owner uint32, arch string, run ubuntuCommand, query packageQuery) (bool, error) {
+	return installObservedServerBrowser(ctx, root, owner, arch, run, query, observeServerBrowser(ctx, root, owner, arch, query, run))
+}
+
+func TestServerBrowserLeavesAnInstalledChromeToApt(t *testing.T) {
+	root, owner := operationFixture(t)
+	if err := fixtureChromeFiles(root); err != nil {
 		t.Fatal(err)
 	}
 	apt := &fakeApt{root: root, version: "158.0.8127.36-1"}
-	installed, err := installServerBrowser(context.Background(), root, 0, "arm64", apt.run, apt.query)
-	if installed || err != nil || len(apt.calls) != 0 {
+	installed, err := installTestBrowser(context.Background(), root, owner, "arm64", apt.run, apt.query)
+	if installed || err != nil || len(apt.calls) != 2 || apt.calls[1][0] != "dpkg" {
 		t.Fatalf("installed=%v err=%v calls=%v", installed, err, apt.calls)
 	}
 }
@@ -107,7 +130,7 @@ func TestServerBrowserInstallsFromTheExistingGoogleSource(t *testing.T) {
 		{"158.0.8127.36-1", "update", errServerBrowserSource},
 		{"158.0.8127.36-1", "--simulate", errServerBrowserSolve},
 	} {
-		root := t.TempDir()
+		root, owner := operationFixture(t)
 		list := filepath.Join(root, googleChromeLegacyList)
 		if err := os.MkdirAll(filepath.Dir(list), 0o755); err != nil {
 			t.Fatal(err)
@@ -116,7 +139,7 @@ func TestServerBrowserInstallsFromTheExistingGoogleSource(t *testing.T) {
 			t.Fatal(err)
 		}
 		apt := &fakeApt{root: root, candidate: tc.candidate, fail: tc.fail}
-		installed, err := installServerBrowser(context.Background(), root, 0, "amd64", apt.run, apt.query)
+		installed, err := installTestBrowser(context.Background(), root, owner, "amd64", apt.run, apt.query)
 		if !errors.Is(err, tc.want) || installed != (tc.want == nil) {
 			t.Fatalf("%+v: installed=%v err=%v", tc, installed, err)
 		}
@@ -125,7 +148,7 @@ func TestServerBrowserInstallsFromTheExistingGoogleSource(t *testing.T) {
 			t.Fatalf("update touches more than Google's index: %v", update)
 		}
 		for _, c := range apt.calls {
-			if c[0] == "apt-get" && slices.Contains(c, "install") && (!slices.Contains(c, "--no-remove") || c[len(c)-1] != serverBrowserPackage) {
+			if c[0] == "apt-get" && slices.Contains(c, "install") && (!slices.Contains(c, "--no-remove") || !slices.Contains(c, serverBrowserPackage+":amd64="+tc.candidate)) {
 				t.Fatalf("unsafe install: %v", c)
 			}
 		}
@@ -139,10 +162,10 @@ func TestServerBrowserInstallsFromTheExistingGoogleSource(t *testing.T) {
 // every later apt update fail or stop apt reading its sources. A Google source
 // that works is written exactly as Chrome's package will rewrite it.
 func TestServerBrowserWithdrawsAGoogleSourceThatDoesNotWork(t *testing.T) {
-	for _, fail := range []string{"update", "--simulate", ""} {
+	for _, fail := range []string{"update", "--simulate", "--download-only", ""} {
 		root, owner := operationFixture(t)
 		apt := &fakeApt{root: root, candidate: "158.0.8127.36-1", fail: fail}
-		installed, err := installServerBrowser(context.Background(), root, owner, "arm64", apt.run, apt.query)
+		installed, err := installTestBrowser(context.Background(), root, owner, "arm64", apt.run, apt.query)
 		if installed != (fail == "") || (err == nil) != (fail == "") {
 			t.Fatalf("fail=%q: installed=%v err=%v", fail, installed, err)
 		}
@@ -160,37 +183,34 @@ func TestServerBrowserWithdrawsAGoogleSourceThatDoesNotWork(t *testing.T) {
 
 func TestServerBrowserRepairsAndVerifiesRequiredRuntime(t *testing.T) {
 	for _, tc := range []struct {
-		name, version, status string
-		executable, noRepair  bool
-		queryErr              error
-		wantReason            string
-		wantErr               error
+		name, version, status         string
+		executable, noRepair, altered bool
+		queryErr                      error
+		wantReason                    string
+		wantErr                       error
 	}{
 		{name: "missing", wantReason: "google_chrome_not_installed"},
-		{name: "stray executable", executable: true, wantReason: "google_chrome_not_installed"},
+		{name: "stray executable", executable: true, wantReason: "google_chrome_not_configured"},
 		{name: "old", version: "120.0.6099.71-1", executable: true, wantReason: "google_chrome_below_minimum"},
-		{name: "broken", version: "158.0.8127.36-1", status: "install ok unpacked", executable: true, wantReason: "google_chrome_not_installed"},
-		{name: "missing executable", version: "158.0.8127.36-1", wantReason: "google_chrome_executable_missing"},
+		{name: "broken", version: "158.0.8127.36-1", status: "install ok unpacked", executable: true, wantReason: "google_chrome_not_configured"},
+		{name: "missing executable", version: "158.0.8127.36-1", wantReason: "google_chrome_executable_unverified"},
+		{name: "altered executable", version: "158.0.8127.36-1", executable: true, altered: true, wantReason: "google_chrome_integrity_unverified"},
 		{name: "lying apt", noRepair: true, wantReason: "google_chrome_not_installed", wantErr: errServerBrowserInstall},
 		{name: "unreadable database", queryErr: ErrRuntimePackageObservation, wantReason: "package_observation_unavailable", wantErr: errServerBrowserObservation},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root, owner := operationFixture(t)
-			apt := &fakeApt{root: root, candidate: "158.0.8127.36-1", version: tc.version, status: tc.status, noRepair: tc.noRepair, queryErr: tc.queryErr}
+			apt := &fakeApt{root: root, candidate: "158.0.8127.36-1", version: tc.version, status: tc.status, noRepair: tc.noRepair, altered: tc.altered, queryErr: tc.queryErr}
 			if tc.executable {
-				p := filepath.Join(root, serverBrowserChrome)
-				if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(p, nil, 0755); err != nil {
+				if err := fixtureChromeFiles(root); err != nil {
 					t.Fatal(err)
 				}
 			}
-			check := observeServerBrowser(context.Background(), root, "arm64", apt.query)
+			check := observeServerBrowser(context.Background(), root, owner, "arm64", apt.query, apt.run)
 			if check.Status == "pass" || check.Reason != tc.wantReason {
 				t.Fatalf("check=%+v", check)
 			}
-			installed, err := installServerBrowser(context.Background(), root, owner, "arm64", apt.run, apt.query)
+			installed, err := installTestBrowser(context.Background(), root, owner, "arm64", apt.run, apt.query)
 			if !errors.Is(err, tc.wantErr) || installed != (tc.wantErr == nil) {
 				t.Fatalf("installed=%v err=%v", installed, err)
 			}
@@ -198,10 +218,10 @@ func TestServerBrowserRepairsAndVerifiesRequiredRuntime(t *testing.T) {
 				t.Fatalf("mutated with unreadable database: %v", apt.calls)
 			}
 			if tc.wantErr == nil {
-				if check := observeServerBrowser(context.Background(), root, "arm64", apt.query); check.Status != "pass" {
+				if check := observeServerBrowser(context.Background(), root, owner, "arm64", apt.query, apt.run); check.Status != "pass" {
 					t.Fatal(check)
 				}
-				if tc.wantReason == "google_chrome_executable_missing" {
+				if tc.wantReason == "google_chrome_executable_unverified" || tc.wantReason == "google_chrome_integrity_unverified" {
 					for _, call := range apt.calls {
 						if slices.Contains(call, "install") && !slices.Contains(call, "--reinstall") {
 							t.Fatalf("did not repair deleted executable: %v", call)
@@ -210,6 +230,111 @@ func TestServerBrowserRepairsAndVerifiesRequiredRuntime(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestOptionalBrowserAfterCompletedTransition(t *testing.T) {
+	for _, outcome := range []string{"applied", "upgraded", "no_change"} {
+		t.Run(outcome, func(t *testing.T) {
+			root, owner := operationFixture(t)
+			apt := &fakeApt{root: root, candidate: "158.0.8127.36-1", fail: "update"}
+			install := func(ctx context.Context) *ServerBrowserOutcome {
+				return convergeServerBrowser(ctx, root, owner, "amd64", apt.run, apt.query)
+			}
+			result, err := browserAfterTransition(context.Background(), false, outcome, nil, nil, install)
+			if err != nil || result == nil || result.Outcome != "unavailable" || result.Reason != "google_source_unavailable" {
+				t.Fatalf("%s: result=%+v err=%v", outcome, result, err)
+			}
+			if result.FixSuggestion != ServerBrowserInstallCommand || result.Verification != ServerBrowserVerifyCommand {
+				t.Fatalf("repair instructions incomplete: %+v", result)
+			}
+			apt.fail = ""
+			if result := install(context.Background()); result.Outcome != "installed" {
+				t.Fatalf("adding Chrome afterwards: %+v", result)
+			}
+			if result := install(context.Background()); result.Outcome != "present" {
+				t.Fatalf("repeat repair: %+v", result)
+			}
+			for _, call := range apt.calls {
+				if call[0] == "systemctl" {
+					t.Fatalf("unexpected service action: %v", call)
+				}
+			}
+			apt.altered, apt.fail = true, "update"
+			if result := install(context.Background()); result.Outcome != "verification_failed" || result.Condition != "google_chrome_integrity_unverified" {
+				t.Fatalf("an altered installed browser must not look absent: %+v", result)
+			}
+		})
+	}
+	install := func(context.Context) *ServerBrowserOutcome { t.Fatal("unexpected browser install"); return nil }
+	for _, tc := range []struct {
+		dryRun  bool
+		outcome string
+		err     error
+	}{
+		{true, "applied", nil}, {false, "staged", nil}, {false, "applied", ErrRecovery},
+	} {
+		if result, err := browserAfterTransition(context.Background(), tc.dryRun, tc.outcome, tc.err, nil, install); result != nil || err != tc.err {
+			t.Fatalf("result=%+v err=%v", result, err)
+		}
+	}
+}
+
+func TestBrowserWarningIsNotHostFailureOrBrowserPass(t *testing.T) {
+	for _, ready := range []bool{false, true} {
+		for _, reason := range []string{"google_chrome_not_installed", "google_chrome_integrity_unverified"} {
+			r := Inspection{Ready: ready}
+			addBrowserInspection(&r, Check{"server_browser.chrome", "fail", reason})
+			if r.Ready != ready || r.Checks[0].Status != "warning" || r.ServerBrowser.Condition != reason || len(r.Warnings) != 1 || r.Warnings[0].FixSuggestion != ServerBrowserInstallCommand {
+				t.Fatalf("inspection %+v", r)
+			}
+		}
+	}
+}
+
+func TestBrowserAcquisitionHasOneNetworkDeadlineAndNoDPKG(t *testing.T) {
+	for _, stage := range []string{"update", "--download-only"} {
+		t.Run(stage, func(t *testing.T) {
+			root, owner := operationFixture(t)
+			apt := &fakeApt{root: root, candidate: "158.0.8127.36-1"}
+			var deadline time.Time
+			run := func(ctx context.Context, budget time.Duration, path string, args ...string) ([]byte, error) {
+				if slices.Contains(args, "--no-download") {
+					t.Fatal("mutating apt phase reached after a failed download")
+				}
+				until, ok := ctx.Deadline()
+				if !ok || time.Until(until) > 45*time.Second || budget > 45*time.Second {
+					t.Fatalf("unbounded acquisition: %s %v", budget, args)
+				}
+				if deadline.IsZero() {
+					deadline = until
+				}
+				if !deadline.Equal(until) {
+					t.Fatalf("acquisition deadline reset: %s", stage)
+				}
+				if slices.Contains(args, stage) {
+					if !slices.Contains(args, "Acquire::Retries=0") || !slices.Contains(args, "Acquire::https::Timeout=6") {
+						t.Fatalf("missing bounded network settings: %v", args)
+					}
+					return nil, context.DeadlineExceeded
+				}
+				return apt.run(ctx, budget, path, args...)
+			}
+			if installed, err := installTestBrowser(context.Background(), root, owner, "amd64", run, apt.query); installed || err == nil {
+				t.Fatalf("installed=%v err=%v", installed, err)
+			}
+			if _, err := os.Stat(filepath.Join(root, googleChromeSourcesPath)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("unusable source left behind: %v", err)
+			}
+		})
+	}
+}
+
+func TestBrowserRefusesCandidateFromDifferentSource(t *testing.T) {
+	root, owner := operationFixture(t)
+	apt := &fakeApt{root: root, candidate: "158.0.8127.36-1", foreign: true}
+	if installed, err := installTestBrowser(context.Background(), root, owner, "amd64", apt.run, apt.query); installed || !errors.Is(err, errServerBrowserCandidate) || len(apt.calls) != 2 {
+		t.Fatalf("installed=%v err=%v calls=%v", installed, err, apt.calls)
 	}
 }
 
@@ -222,7 +347,7 @@ func TestServerBrowserChromeAptContainer(t *testing.T) {
 	if b, err := os.ReadFile("/etc/os-release"); err != nil || !strings.Contains(string(b), "Ubuntu") || os.Geteuid() != 0 {
 		t.Fatal("requires root in disposable Ubuntu")
 	}
-	installed, err := installServerBrowser(context.Background(), "/", 0, runtime.GOARCH, nativeCommandTimeout, queryRuntimePackages)
+	installed, err := installTestBrowser(context.Background(), "/", 0, runtime.GOARCH, nativeCommandTimeout, queryRuntimePackages)
 	if err != nil || !installed {
 		t.Fatalf("installed=%v err=%v", installed, err)
 	}
@@ -234,10 +359,10 @@ func TestServerBrowserChromeAptContainer(t *testing.T) {
 			t.Fatalf("%s differs from Chrome's own: %v", p.Path, err)
 		}
 	}
-	if !trustedOperatorExecutableForTest(serverBrowserChrome) {
+	if !trustedOperatorExecutableForTest(ServerBrowserLauncher) {
 		t.Fatal("installed Chrome is not a root-owned executable")
 	}
-	if installed, err = installServerBrowser(context.Background(), "/", 0, runtime.GOARCH, nativeCommandTimeout, queryRuntimePackages); installed || err != nil {
+	if installed, err = installTestBrowser(context.Background(), "/", 0, runtime.GOARCH, nativeCommandTimeout, queryRuntimePackages); installed || err != nil {
 		t.Fatalf("second run: installed=%v err=%v", installed, err)
 	}
 }
@@ -346,7 +471,7 @@ func TestServerBrowserChromePolicyContainer(t *testing.T) {
 	if c := ServerBrowserPolicyCheck(); c.Status != "pass" {
 		t.Fatal(c)
 	}
-	got := chromePolicyStatus(t, serverBrowserChrome)
+	got := chromePolicyStatus(t, ServerBrowserLauncher)
 	for name := range serverBrowserPolicies {
 		p, ok := got[name]
 		if !ok {

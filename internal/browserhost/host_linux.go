@@ -41,6 +41,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/deathsig"
+	hostruntime "github.com/open-habitat/open-habitat/internal/host"
 	"github.com/open-habitat/open-habitat/internal/wsframe"
 	"golang.org/x/sys/unix"
 )
@@ -312,6 +313,12 @@ func (h *host) relaunchIfDue(cur *chromeProcess, display, cookie string, opening
 		return cur, false
 	}
 	started := time.Now()
+	// Do not launch an unverified replacement, or close the verified process
+	// already serving the person just because apt is in the middle of a write.
+	if h.cfg.Chrome == hostruntime.ServerBrowserLauncher && hostruntime.ServerBrowserCheck(context.Background()).Status != "pass" {
+		h.log.Warn("browser_relaunch", "outcome", "refused", "reason", "chrome_unverified")
+		return cur, false
+	}
 	cur.close(h.log)
 	next, err := startChrome(h.cfg, display, cookie, h.log)
 	if err != nil {

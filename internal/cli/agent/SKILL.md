@@ -80,7 +80,10 @@ approve a deletion, an answer or any other action. The person does.
 `git config --global`), `gh`, `tmux` and `taskfleet` own their own state, and
 this CLI does not wrap them. Gateway sign-in, account provisioning and server
 administration are the operator's and are not here. The signed-in server
-browser has its own guide: `open-habitat skill print browser`.
+browser has its own guide: `open-habitat skill print browser`. If browser
+commands or `read_page` report `browser_unavailable`, fetch a public page
+normally if that suffices. Otherwise tell the person that the server
+administrator can install or repair the browser.
 
 ## Environment and storage
 

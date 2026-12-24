@@ -26,7 +26,7 @@ var ErrUnstable = errors.New("observation_unstable: inputs changed during observ
 
 type Check struct {
 	Code   string `json:"code"`
-	Status string `json:"status"` // pass, fail, unavailable
+	Status string `json:"status"` // pass, fail, unavailable, warning
 	Reason string `json:"reason"`
 }
 type Action struct {
@@ -37,11 +37,12 @@ type Action struct {
 type Inspection struct {
 	Warnings        []Warning `json:"-"`
 	gatewayUID      uint32
-	SiteID          string            `json:"site_id"`
-	Target          Release           `json:"target"`
-	Inputs          map[string]string `json:"inputs"`
-	Checks          []Check           `json:"checks"`
-	Ready           bool              `json:"ready"`
+	SiteID          string                `json:"site_id"`
+	Target          Release               `json:"target"`
+	Inputs          map[string]string     `json:"inputs"`
+	Checks          []Check               `json:"checks"`
+	Ready           bool                  `json:"ready"`
+	ServerBrowser   *ServerBrowserOutcome `json:"server_browser,omitempty"`
 	storageIdentity string
 	// userQuota is the site's storage mode, carried for preparation planning.
 	userQuota bool
@@ -134,15 +135,28 @@ func Inspect(ctx context.Context, sitePath string) (Inspection, error) {
 	r, err := inspect(ctx, sitePath, productionSources())
 	if err == nil {
 		inspectGitHubExpiry(&r)
-		for _, check := range []Check{ServerBrowserCheck(ctx), ServerBrowserPolicyCheck(), checkChromeUpdates(ctx, queryRuntimePackages, nativeCommandTimeout)} {
-			r.Checks = append(r.Checks, check)
-			if check.Status != "pass" {
-				r.Ready = false
-			}
+		chrome := ServerBrowserCheck(ctx)
+		addBrowserInspection(&r, chrome)
+		if chrome.Status == "pass" {
+			addBrowserInspection(&r, ServerBrowserPolicyCheck())
+			addBrowserInspection(&r, checkChromeUpdates(ctx, queryRuntimePackages, nativeCommandTimeout))
 		}
 	}
 	return r, err
 }
+func addBrowserInspection(r *Inspection, check Check) {
+	if check.Status != "pass" {
+		check.Status = "warning"
+		if check.Code == "server_browser.chrome" {
+			r.ServerBrowser = serverBrowserProblem(check.Reason, check.Reason)
+			r.Warnings = append(r.Warnings, r.ServerBrowser.Warning())
+		} else {
+			r.Warnings = append(r.Warnings, Warning{check.Code, check.Reason, ServerBrowserInstallCommand})
+		}
+	}
+	r.Checks = append(r.Checks, check)
+}
+
 func inspect(ctx context.Context, sitePath string, src inspectSources) (Inspection, error) {
 	s, e := loadSite(sitePath, src.owner)
 	if e != nil {

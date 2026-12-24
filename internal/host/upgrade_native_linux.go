@@ -135,13 +135,12 @@ func upgradeNative(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 		r.TaskfleetPolicy = n.taskfleetPlan.Cutover.Policy
 		r.TaskfleetHomes = n.taskfleetHomes
 	}
-	// As in apply: after the upgrade, never inside its downtime or journal.
-	if e == nil && !req.DryRun && (r.Outcome == "upgraded" || r.Outcome == "no_change") {
-		r.ServerBrowser, e = requireServerBrowser(ctx, req.Progress)
-		if e != nil {
-			r.Outcome = "server_browser_failed"
-		}
+	r.ServerBrowser, e = browserAfterTransition(ctx, req.DryRun, r.Outcome, e, req.Progress, InstallServerBrowser)
+	if r.ServerBrowser != nil {
 		r.Warnings = SiteRulesWarnings(req.SitePath)
+		if r.ServerBrowser.Condition != "" {
+			r.Warnings = append(r.Warnings, r.ServerBrowser.Warning())
+		}
 	}
 	return r, e
 }

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/daemon"
+	"github.com/open-habitat/open-habitat/internal/host"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/slackread"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
@@ -402,8 +403,8 @@ func agentResponseError(method, path string, status int, code string) error {
 	if (strings.HasPrefix(path, daemon.AgentHistoryPath) || path == daemon.AgentViewsPath || path == daemon.AgentViewRemovePath || path == daemon.AgentFileOffersPath || path == daemon.AgentFileOfferRemovePath || strings.HasPrefix(path, daemon.AgentAttachmentsPath) || path == daemon.AgentCredentialsPath || strings.HasPrefix(path, daemon.AgentCredentialsPath+"/") || path == daemon.AgentIntegrationsPath || path == daemon.AgentIntegrationAccountsPath || path == daemon.AgentIntegrationLoginPath || path == daemon.AgentGiteaPath || path == daemon.AgentGitLabPath || path == daemon.AgentSpeechKeyPath || path == daemon.AgentRecapSettingsPath || path == daemon.AgentExperimentalPath || path == daemon.AgentPiLoginPath || path == daemon.AgentClaudeLoginPath || path == daemon.AgentGoogleLoginPath || strings.HasPrefix(path, daemon.AgentConversationsPath) || path == daemon.AgentWorkspaceOperationsPath || path == daemon.AgentClonesPath || strings.HasPrefix(path, daemon.AgentRepositoryPath) || strings.HasPrefix(path, daemon.AgentRepositoriesPath) || strings.HasPrefix(path, daemon.AgentCheckoutPath)) && status >= 400 && status < 500 && code != "" {
 		return &cliError{code: code, message: "daemon refused personal operation; inspect input and native state; do not replay uncertain work", exit: 1}
 	}
-	if path == daemon.AgentBrowserStartPath && code == "browser_unavailable" {
-		return &cliError{code: code, message: daemon.BrowserUnavailableHint, exit: 1}
+	if code == host.BrowserUnavailableCode && (path == daemon.AgentBrowserPath || path == daemon.AgentBrowserStartPath || path == daemon.AgentBrowserRequestPath) {
+		return &cliError{code: code, message: host.BrowserUnavailableHint, exit: 1}
 	}
 	if path == daemon.AgentRunsPath && code == "run_owners_full" {
 		return &cliError{code: code, message: "the person's record of taken-over runs is full of runs that still exist; nothing was changed; hand some runs back to the conversations that created them, or let them end, then run the command again", exit: 1}

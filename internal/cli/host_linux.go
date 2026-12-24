@@ -39,6 +39,9 @@ func hostCommand(args []string) (any, error) {
 	if len(args) >= 1 && args[0] == "sign-in-link" {
 		return hostSignInLinkCommand(args[1:])
 	}
+	if len(args) >= 1 && args[0] == "browser" {
+		return hostBrowserCommand(args[1:])
+	}
 
 	if len(args) >= 2 && args[0] == "config" && (args[1] == "path" || args[1] == "show") {
 		path := "/etc/open-habitat/site.json"
@@ -114,6 +117,28 @@ func hostCommand(args []string) (any, error) {
 	}
 	return envelope(p), nil
 }
+func hostBrowserCommand(args []string) (any, error) {
+	if len(args) != 1 || (args[0] != "check" && args[0] != "install") {
+		return nil, usage("expected host browser check|install [--json]")
+	}
+	ctx := context.Background()
+	if args[0] == "check" {
+		check := host.ServerBrowserCheck(ctx)
+		if check.Status != "pass" {
+			return nil, hostBlocked(host.BrowserUnavailableCode, host.BrowserUnavailableHint, check)
+		}
+		return envelope(check), nil
+	}
+	if os.Geteuid() != 0 {
+		return nil, &cliError{code: "root_required", message: "host browser install must be run as root on the Habitat host", exit: 1}
+	}
+	result := host.InstallServerBrowser(ctx)
+	if result.Condition != "" {
+		return nil, hostBlocked("server_browser_install_incomplete", result.Warning().Message+" Inspect error.result.data.reason before retrying.", result)
+	}
+	return envelope(result), nil
+}
+
 func hostCheckEnvelope(r host.Inspection) map[string]any {
 	out := envelope(r)
 	if len(r.Warnings) > 0 {
@@ -194,8 +219,6 @@ func hostErrorBase(e error) *cliError {
 		return &cliError{code: "release_profile_unavailable", message: "the release lacks a selected profile or dependency, or its core or integrations do not carry what this binary pins; obtain a release built from this binary's commit", exit: 1}
 	case errors.Is(e, host.ErrRelease):
 		return &cliError{code: "invalid_release", message: "a release manifest (the target's, or the installed predecessor's during an upgrade) is not one this binary accepts; inspect which manifest before continuing", exit: 1}
-	case errors.Is(e, host.ErrServerBrowser):
-		return &cliError{code: "server_browser_required", message: "required Google Chrome installation or verification failed after entries reopened; inspect result.server_browser.reason, host apt state and Google repository access; obtain a fresh host apply plan and retry; the completed generation transition is not rolled back", exit: 2}
 	case errors.Is(e, context.DeadlineExceeded):
 		code := "host_deadline_exceeded"
 		if errors.Is(e, host.ErrRuntimeStage) {

@@ -22,11 +22,13 @@ not hidden from you; leave them out of commands and output for the same reason.
 
 ## Whether it is there
 
-`open-habitat agent browser status --json` says. The browser is available when
-its runtime is installed on the server. `start` starts a stopped one. If
-it is unavailable, tell the person: the point is their signed-in session, and
-nothing you could install has it. `open-habitat skill print browser` prints
-this guidance in a conversation that began before the skill was there.
+`open-habitat agent browser status --json` says. `start` starts a stopped
+browser. If a browser command or `read_page` answers `browser_unavailable`,
+use an ordinary HTTP fetch for a public page if it answers the question. If
+you need a rendered page or the person's signed-in session, tell them that
+the server administrator can install or repair the browser. Don't retry or
+install a personal copy: it cannot take the place of their signed-in browser.
+`open-habitat skill print browser` prints this guidance even without Chrome.
 
 In the status, `windows` shows what the person has open, which is a good
 starting point for a vague request. `agent: true` marks the last tab an agent

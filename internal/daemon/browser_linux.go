@@ -24,6 +24,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/browserhost"
 	"github.com/open-habitat/open-habitat/internal/deathsig"
+	"github.com/open-habitat/open-habitat/internal/host"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"github.com/open-habitat/open-habitat/internal/wsframe"
 	"golang.org/x/sys/unix"
@@ -49,13 +50,9 @@ const (
 	AgentBrowserStartPath   = "/agent/v1/browser/start"
 	AgentBrowserRequestPath = "/agent/v1/browser/request"
 
-	// Install and upgrade provide these: TigerVNC as a core Ubuntu
-	// requirement, Chrome from Google's apt repository (internal/host's
-	// server_browser_linux.go says why). Their presence is what offers the
-	// browser on a server; without them it is "unavailable", which the app and
-	// the agent's CLI explain as the administrator's matter.
+	// TigerVNC is a core Ubuntu requirement; the operator can add Chrome later.
 	browserXvnc   = "/usr/bin/Xtigervnc"
-	browserChrome = "/opt/google/chrome/google-chrome"
+	browserChrome = host.ServerBrowserLauncher
 
 	browserUnit      = "open-habitat-browser"
 	browserStartTime = 40 * time.Second
@@ -74,10 +71,6 @@ var browserSkill []byte
 func BrowserSkill() string { return string(browserSkill) }
 
 var errBrowserUnavailable = errors.New("browser unavailable")
-
-// BrowserUnavailableHint is what the agent tells the person when this server
-// has no browser runtime: nothing they or the agent can do fixes it.
-const BrowserUnavailableHint = "the server browser is not installed on this server (TigerVNC and Google Chrome are missing); installing it is the administrator's matter, and upgrading or re-applying Open Habitat does it; tell the person so and do not retry"
 
 type browserHost struct {
 	cfg        transport.Config
@@ -138,11 +131,11 @@ func (h *browserHost) mount(mux *http.ServeMux, trusted func(*http.Request) bool
 	}
 }
 
-func (h *browserHost) available() bool {
+func (h *browserHost) available(ctx context.Context) bool {
 	if h.start != nil {
 		return h.installed == nil || h.installed()
 	}
-	return h.self != "" && h.trusted(h.xvnc) && h.trusted(h.chrome)
+	return h.self != "" && h.trusted(h.xvnc) && host.ServerBrowserAvailable(ctx)
 }
 
 // survives is the editor's rule: a user service only when the person
@@ -252,7 +245,7 @@ func (h *browserHost) ensure(ctx context.Context) error {
 	startedAt := time.Now()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if !h.available() {
+	if !h.available(ctx) {
 		return errBrowserUnavailable
 	}
 	if err := ctx.Err(); err != nil {
@@ -260,6 +253,9 @@ func (h *browserHost) ensure(ctx context.Context) error {
 	}
 	if h.running(ctx) {
 		return nil
+	}
+	if h.start == nil && host.ServerBrowserCheck(ctx).Status != "pass" {
+		return errBrowserUnavailable
 	}
 	// A host that answers slowly still holds the browser; only one that is
 	// gone may be replaced.
@@ -412,7 +408,7 @@ func clipRunes(s string, n int) string {
 
 func (h *browserHost) view(ctx context.Context) browserView {
 	v := browserView{SchemaVersion: 1, State: "stopped", SurvivesRestart: h.survives(), Windows: []browserWindow{}}
-	if !h.available() {
+	if !h.available(ctx) {
 		v.State = "unavailable"
 		return v
 	}
@@ -716,13 +712,13 @@ func (h *browserHost) serveView(w http.ResponseWriter, r *http.Request) {
 func (h *browserHost) agentRoutes() map[string]http.Handler {
 	status := func(w http.ResponseWriter, r *http.Request) {
 		v := h.view(r.Context())
+		if v.State == "unavailable" {
+			snapshotError(w, 404, host.BrowserUnavailableCode)
+			return
+		}
 		out := map[string]any{"schema_version": 1, "state": v.State, "agent_connected": v.AgentConnected, "windows": v.Windows,
 			"skill_command":              "open-habitat skill print browser",
 			"default_download_directory": browserhost.DefaultDownloadDirectory(filepath.Join(h.cfg.Home, ".local", "share", "open-habitat", "browser", "profile"))}
-		if v.State == "unavailable" {
-			out["reason"] = "runtime_not_installed"
-			out["hint"] = BrowserUnavailableHint
-		}
 		if v.State == "running" {
 			out["control"] = v.Control
 			out["socket_path"] = filepath.Join(h.dir(), browserhost.CDPSocket)
@@ -777,6 +773,10 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 			defer cancel()
+			if !h.available(ctx) {
+				snapshotError(w, 404, host.BrowserUnavailableCode)
+				return
+			}
 			_, code, err := h.hostPost(ctx, browserhost.RequestPath, body)
 			switch {
 			case code == 404:
@@ -796,7 +796,7 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 
 // installBrowserSkill writes the agent's browser skill when the runtime is available.
 func (h *browserHost) installSkill(dir string) (string, bool) {
-	if h == nil || !h.available() {
+	if h == nil || !h.available(h.ctx) {
 		return "", false
 	}
 	path := filepath.Join(dir, "browser", "SKILL.md")

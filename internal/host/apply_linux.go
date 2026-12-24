@@ -30,9 +30,9 @@ type ApplyResult struct {
 	Outcome        string                 `json:"outcome"`
 	Operation      *Operation             `json:"operation,omitempty"`
 	Administrators []AdministratorOutcome `json:"administrators,omitempty"`
-	// ServerBrowser says whether the server browser's Chrome was found or
-	// installed after entries reopened; failure fails apply without refencing.
+	// Browser provisioning is advisory and runs after entries reopen.
 	ServerBrowser *ServerBrowserOutcome `json:"server_browser,omitempty"`
+	Warnings      []Warning             `json:"warnings,omitempty"`
 }
 type AdministratorOutcome struct {
 	Subject string `json:"subject"`

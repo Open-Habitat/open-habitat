@@ -91,6 +91,15 @@ below. Configure [sign-in behind a proxy or tunnel](#sign-in-behind-a-proxy-or-t
 so visitors do not share the proxy's sign-in budget. Keep a second SSH
 connection available for recovery.
 
+For installation, allow the server to reach its configured Ubuntu APT mirrors
+(including `universe`). For release downloads, allow GitHub's API
+(`api.github.com`), `github.com` and its release asset redirects, or use the
+[HTTPS release mirror](#using-a-release-mirror). Local passkeys need no identity
+provider; GitHub sign-in and model providers need their own service access.
+Google's package host (`dl.google.com`) is optional: without Chrome, only
+Oma selain (the server browser) and the agent's `read_page` tool are unavailable.
+The browser you use to sign in to Habitat does not depend on host Chrome.
+
 In a December 9, 2026 trial of v0.1.13 on 4 vCPU and 8 GB RAM, it took
 about 7 minutes from requesting the VM to signing in with a passkey and
 reaching AI account setup. Live prepare took 23 seconds; apply took just under
@@ -201,7 +210,8 @@ approvals and provider authorization can add time.
    can say `ready: false` with `storage.boot_policy: preparation_required`:
    that is what prepare is about to fix. Check `approvable` and read the full
    plan before proceeding. Require a ready, approvable apply preview. `host
-   check` helps diagnose failures; Chrome can be missing before apply.
+   check` helps diagnose failures. Missing Chrome is a warning, not a
+   failed installation. Its result tells you how to add the browser later.
 
    ```bash
    ./bin/open-habitat host prepare --site /etc/open-habitat/site.json --dry-run --json
@@ -1349,11 +1359,10 @@ they stand, so they are left as found
 the same preview/approval procedure. Successful continuation returns `prepared`;
 verify the operation is completed and run `host check` before apply. Missing
 runtime inputs may still block installation independently of preparation.
-A fresh host normally reports `server_browser.chrome: google_chrome_not_installed`
-and `host check` exits nonzero until apply installs Chrome. This named check
-alone does not block a plan: use `host apply --dry-run` to determine whether
-apply is approvable, rather than gating the first apply on `host check` success.
-After apply, all required checks must pass.
+A fresh host normally warns `server_browser.chrome: google_chrome_not_installed`.
+This check is not a pass for the server browser, but does not affect host
+readiness. Use `host apply --dry-run` to determine whether apply is approvable;
+after apply, all required checks must pass.
 
 Apply reopens inputs and compares approval under the shared root lock, stages
 and authenticates immutable runtime generations, installs unmet Ubuntu minimum-version
@@ -1643,10 +1652,9 @@ show <id> --json`, run with the owner binary, gives the phase; the operation's
   own plan and unchanged inputs, and announces a fresh full lead time.
 - From `quiescing` onwards HTTP and native entry are closed and stay closed
   through any failure, and nobody can work until the operation completes.
-- A completed operation whose command still failed with
-  `server_browser_required` is not closed: the successor is serving, and only
-  the Chrome requirement is unmet
-  ([Reading web pages](#reading-web-pages)).
+- A completed operation with a `server_browser` warning has reopened entries
+  and the successor is serving. Use the result's repair command if you need
+  [the server browser or `read_page`](#reading-web-pages).
 
 A stopped upgrade is continued by running the same command again: the exact
 `plan.owner_binary`, the same `--approved-plan` and the same approvals, with
@@ -2418,9 +2426,11 @@ profile, and a private Playwright pipe. It does not use a person's signed-in
 browser or find a browser on the agent's `PATH`. Chrome's background requests
 have a non-forwarding proxy; the page context has only the read's proxy. The
 Ubuntu 24.04 AppArmor profile for `/opt/google/chrome/chrome` grants the user
-namespaces Chrome needs. If Chrome is missing, too old or cannot start its
-sandbox, the tool refuses the read instead of using a fallback browser. A
-Chrome package update takes effect on the next launch, even in a running agent.
+namespaces Chrome needs. If Chrome is missing, too old, altered, or cannot
+start its sandbox, the tool refuses the read instead of using a fallback
+browser. For `browser_unavailable`, fetch a public page directly if possible;
+otherwise tell the person that the administrator can install or repair Chrome.
+A Chrome package update takes effect on the next launch, even in a running agent.
 
 The server browser (a person's own Chrome on the server, which
 they watch and sign in to and their agents drive) runs Google Chrome on a
@@ -2428,18 +2438,20 @@ TigerVNC display. TigerVNC (`tigervnc-standalone-server`, from Ubuntu's
 universe component) is a core Ubuntu requirement like the others. Chrome
 comes from Google's own apt repository, because no Chromium build that may
 be redistributed exists for both architectures and a browser people sign in
-to must take security updates as they appear. Both are required on every
-installation, independent of whether anyone uses the browser.
-After apply or upgrade reopens entries (also on a no-change run), the operator
-checks Chrome's installed package state, minimum version and executable. If
+to must take security updates as they appear. Chrome is optional.
+After apply or upgrade reopens entries (also on a no-change run), it checks
+Chrome's installed package state, minimum version and package files. If
 missing, broken or too old, it writes
 `/etc/apt/sources.list.d/google-chrome.sources` and Google's signing key
 `/usr/share/keyrings/google-chrome.gpg` exactly as Chrome's own package
-writes them, refreshes only that source's index and installs
-`google-chrome-stable` with the same no-removal, no-downgrade rules as
-Ubuntu requirements. An existing `google-chrome.list` of the administrator's
-is used as it is. From then on Chrome's package owns its source and key and
-APT updates Chrome. Apply and upgrade install
+writes them, refreshes only that source's index, and checks that the
+candidate comes from Google's Chrome stable repository. It installs
+`google-chrome-stable` with the same authentication, no-removal and
+no-downgrade rules as Ubuntu requirements. An existing administrator
+`google-chrome.list` is not overwritten. The index refresh and package
+download share a 45-second budget; package configuration starts only once the
+archives are present. From then on Chrome's package owns its source and key
+and APT updates Chrome. Apply, upgrade and `host browser install` install
 `/etc/apt/apt.conf.d/52open-habitat-google-chrome` to allow Google's Chrome
 stable repository in unattended-upgrades. This adds an origin; it does not
 install unattended-upgrades, enable APT's periodic jobs, or edit other APT
@@ -2485,10 +2497,10 @@ a file or directory that is not root-owned or that others can write, which
 apply refuses to replace, or `chrome_policy_unreadable` for a directory on
 the path that people's browsers cannot enter or list, which apply does not
 widen, or `chrome_policy_staged` for an `open-habitat.json.next` left by an
-interrupted write, which Chrome reads too. Apply publishes a stage that
-matches; any other makes it fail with `chrome_policy_unavailable` until you
-remove it. A failing check does not block an apply plan; apply then fails
-with the same reason.
+interrupted write, which Chrome reads too. The browser step publishes a stage
+that matches, but refuses to replace an unexpected stage or unsafe file.
+Apply and upgrade report the browser configuration problem without failing the
+site operation. Inspect the managed file or stage as root before repairing it.
 
 The server browser does not open the site's own address. The person's daemon
 passes the host of `/opt/open-habitat/site-origin.json` to the browser host,
@@ -2501,34 +2513,29 @@ a session of the site itself. Views live on their own origin and are
 unaffected. Without a published site address nothing is blocked. A browser
 already running follows after its next start.
 
-Chrome installation adds no closed-entry downtime, but it is a required part
-of the command. The result's `server_browser` says `present`, `installed` or
-`failed` with a named reason (`google_source_unavailable`,
-`apt_candidate_cannot_meet_minimum`, `apt_solution_refused`,
-`apt_install_failed`, `package_observation_unavailable`, or
-`chrome_policy_unavailable` when the policy file cannot be written, or a
-`chrome_policy_*` check reason). Failure returns
-nonzero with `server_browser_required` and outcome `server_browser_failed`;
-the generation transition remains completed and entries remain open, but the
-installation is not accepted. `host check` reports
-`server_browser.chrome` as failed or unavailable, and `doctor` also fails its
-Chrome check. These reads never contact Google or install anything.
+`host check` reports `server_browser.chrome` as a warning when Chrome cannot
+be used. Apply and upgrade still finish; `server_browser` records `present`,
+`installed`, `unavailable`, `verification_failed` or `configuration_failed`.
+A warning gives the observed condition, the repair step that stopped (if
+any), the features affected and the repair and verification commands. An
+installed package that is stale, incomplete or altered is not reported as
+simply missing. The qualified minimum is 157.0.8103.38-1; newer packages are
+accepted and never downgraded. Browser launches still require a usable,
+verified package and the Chrome sandbox. Read-only checks never contact Google.
 
-Resolve Google access or native apt/dpkg problems, obtain a **fresh host apply
-plan**, then apply again. After an upgrade, repeat the owner's upgrade command
-instead: it returns `no_change` and runs the Chrome step again without
-converging anything else. Even an otherwise no-change apply retries Chrome,
-and upgrading an existing installation without Chrome installs it the same
-way. The qualified minimum is 157.0.8103.38-1; newer versions are accepted and
-never downgraded. There is no site.json opt-out. An air-gapped host must have
-a qualifying Chrome package installed through its administrator's package
-supply before acceptance; otherwise installation fails rather than silently
-omitting the browser.
+Once APT and the Google source are reachable, the administrator can repair or
+add Chrome on the running host, without a new apply plan or service restart:
 
-Without Chrome or TigerVNC the browser remains unavailable and its row is
-absent from the rail. An agent's `open-habitat agent browser start` answers
-`browser_unavailable`, explaining that the environment must be installed by
-the administrator.
+```bash
+sudo /opt/open-habitat/current/open-habitat host browser install --json
+/opt/open-habitat/current/open-habitat host browser check --json
+```
+
+On an offline host it is fine to leave Chrome absent, or to install a qualifying
+package through the administrator's package distribution. Until it is
+available, the Oma selain panel and account settings say the administrator can
+add it. Agent browser commands and `read_page` report `browser_unavailable`;
+ordinary public HTTP fetches do not need Chrome.
 
 The proc exemption group must have no ordinary members. Only logind and polkit
 receive it through the installed drop-ins; never exempt the gateway, daemons,

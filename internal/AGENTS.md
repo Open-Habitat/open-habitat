@@ -361,13 +361,13 @@ The packages divide the work as follows.
   downgrades or holds. A non-Ubuntu package from a vendor apt repository that the
   host keeps updated (Google Chrome) is treated the same way: a qualified
   minimum version, updated as the OS delivers it, because a browser that opens
-  the web goes stale within days. Apply and upgrade add Google's repository
-  only as its own package would. Chrome and TigerVNC are required on every
-  installation. Chrome's
-  apt step runs after entries reopen so Google availability cannot extend
-  downtime; failure must fail the command and host readiness, never silently
-  waive the requirement. Other non-Ubuntu components, archives with no
-  OS update channel, remain exact pinned archives.
+  the web goes stale within days. Add Google's repository only as its own
+  package would. TigerVNC is a core Ubuntu requirement; Chrome is optional.
+  Bound any Google network work and keep it outside closed-entry time, because
+  the rest of the site must work without Google. Report failures as browser
+  conditions, never as a verified browser or as a failed site transition.
+  Other non-Ubuntu components without an OS update channel remain exact
+  pinned archives.
   Release trust is the site's exact manifest digest/version, which the operator
   takes from the SHA-256 GitHub states for the release's manifest asset. The
   digest is compared before the manifest is parsed, and nothing supplied by the
