@@ -20,6 +20,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 )
 
 // The Signal adapter is the companion's Signal child (ADR 0043). It speaks
@@ -393,10 +395,9 @@ func (a *signalAdapter) probe() (signalAccount, bool, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, a.cli, a.args("-o", "json", "listAccounts")...)
 	cmd.Dir, cmd.Env = a.dir, a.env()
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	out := &limitedBuffer{limit: signalProbeLimit}
 	cmd.Stdout = out
-	if err := cmd.Run(); err != nil || out.over {
+	if err := deathsig.Run(cmd, syscall.SIGKILL); err != nil || out.over {
 		return signalAccount{}, false, ErrRefused
 	}
 	var accounts []struct {
@@ -1020,7 +1021,6 @@ func startSignalRPC(cli string, args []string, dir string, env []string) (*signa
 	cmd.Dir, cmd.Env = dir, env
 	// signal-cli stays in the adapter's process group, so the companion's
 	// group kill reaches it; the death signal covers an adapter crash.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -1029,7 +1029,7 @@ func startSignalRPC(cli string, args []string, dir string, env []string) (*signa
 	if err != nil {
 		return nil, err
 	}
-	if err := cmd.Start(); err != nil {
+	if err := deathsig.Start(cmd, syscall.SIGKILL); err != nil {
 		return nil, err
 	}
 	c := &signalRPC{cmd: cmd, stdin: stdin, notes: make(chan json.RawMessage, 256), done: make(chan struct{}), pending: map[int64]chan signalReply{}}

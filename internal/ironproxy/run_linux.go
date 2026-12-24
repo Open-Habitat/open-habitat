@@ -11,11 +11,12 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 )
 
 // Run is `open-habitat iron exec`: prepare the state directory, run the pinned
@@ -24,8 +25,6 @@ import (
 // service (STATE_DIRECTORY, RUNTIME_DIRECTORY) and the iron-proxy beside this
 // executable, which the release authenticates with it.
 func Run(stateDir, runDir, iron string, siteAPIsPaused func() bool) error {
-	// Pdeathsig below fires when the thread that started iron exits.
-	runtime.LockOSThread()
 	if os.Geteuid() == 0 {
 		return errors.New("iron must not run as root")
 	}
@@ -84,8 +83,7 @@ func Run(stateDir, runDir, iron string, siteAPIsPaused func() bool) error {
 		return err
 	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, logWrite, logWrite
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
-	err = cmd.Start()
+	err = deathsig.Start(cmd, syscall.SIGKILL)
 	logWrite.Close()
 	if err != nil {
 		logRead.Close()

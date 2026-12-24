@@ -9,6 +9,8 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 )
 
 // openPTY allocates a pseudo-terminal pair from /dev/ptmx. The controller is
@@ -71,8 +73,8 @@ func startOnPTY(cmd *exec.Cmd, cols, rows int) (*os.File, error) {
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = terminal, terminal, terminal
 	// The terminal client ends with the daemon; the tmux server it attaches to
 	// does not, which is the point.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0, Pdeathsig: syscall.SIGKILL}
-	if err := cmd.Start(); err != nil {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0}
+	if err := deathsig.Start(cmd, syscall.SIGKILL); err != nil {
 		controller.Close()
 		return nil, err
 	}

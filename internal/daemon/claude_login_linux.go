@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
@@ -112,7 +113,6 @@ func (a *claudeLogin) command(ctx context.Context, args ...string) *exec.Cmd {
 	cmd.Env = append(claudeCommandEnv(a.device.Home), "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
 	cmd.Stderr = io.Discard
 	cmd.WaitDelay = time.Second
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
 	return cmd
 }
 func (a *claudeLogin) status(ctx context.Context) string {
@@ -124,7 +124,7 @@ func (a *claudeLogin) status(ctx context.Context) string {
 	var out limitedOutput
 	cmd := a.command(ctx, "auth", "status", "--json")
 	cmd.Stdout = &out
-	err := cmd.Run()
+	err := deathsig.Run(cmd, syscall.SIGTERM)
 	var result struct {
 		LoggedIn   bool   `json:"loggedIn"`
 		AuthMethod string `json:"authMethod"`
@@ -207,7 +207,7 @@ func (a *claudeLogin) start(owner string) error {
 		_ = input.Close()
 		return err
 	}
-	if err = cmd.Start(); err != nil {
+	if err = deathsig.Start(cmd, syscall.SIGTERM); err != nil {
 		cancel()
 		_ = input.Close()
 		return err

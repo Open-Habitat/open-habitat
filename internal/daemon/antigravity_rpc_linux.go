@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -19,6 +18,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 )
 
 // ACP v1 (schema 1.32.0 subset), newline-delimited JSON-RPC over stdio. Keep the reader independent
@@ -91,7 +92,7 @@ func launchAGY(binary, home, username, cwd, dir string, args ...string) (*agyChi
 	if args[0] != "acp" {
 		cmd.Env = append(cmd.Env, "AGY_CLI_DISABLE_AUTO_UPDATE=true")
 	}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL, Setpgid: true}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	outR, outW, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -105,23 +106,12 @@ func launchAGY(binary, home, username, cwd, dir string, args ...string) (*agyChi
 	defer inR.Close()
 	cmd.Stdout, cmd.Stdin = outW, inR
 	p := &agyChild{cmd: cmd, in: inW, out: outR, done: make(chan struct{}), reaped: make(chan struct{})}
-	started := make(chan error, 1)
-	go func() {
-		// Linux Pdeathsig follows the spawning thread, not just the daemon.
-		// Keep that thread alive until the direct child has been reaped.
-		runtime.LockOSThread()
-		defer runtime.UnlockOSThread()
-		err := cmd.Start()
-		started <- err
-		if err == nil {
-			p.wait()
-		}
-	}()
-	if err = <-started; err != nil {
+	if err = deathsig.Start(cmd, syscall.SIGKILL); err != nil {
 		outR.Close()
 		inW.Close()
 		return nil, err
 	}
+	go p.wait()
 	return p, nil
 }
 

@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
@@ -108,12 +109,12 @@ func newClaudeUsage(device *PiDevice) *claudeUsage {
 			// The broad traffic opt-out also blocks Claude's explicit /usage
 			// request, leaving the report without subscription limits.
 			cmd.Env = append(claudeCommandEnv(device.Home), "DISABLE_AUTOUPDATER=1", "DISABLE_ERROR_REPORTING=1")
-			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 			cmd.WaitDelay = time.Second
 			var out limitedOutput
 			cmd.Stdout, cmd.Stderr = &out, io.Discard
-			if err := cmd.Run(); err != nil || out.overflow {
+			if err := deathsig.Run(cmd, syscall.SIGTERM); err != nil || out.overflow {
 				return nil
 			}
 			return decodeClaudeMeters(out.data)

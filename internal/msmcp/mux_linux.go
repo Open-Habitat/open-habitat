@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 	"github.com/open-habitat/open-habitat/internal/tooloutcome"
 )
 
@@ -604,14 +605,14 @@ func (s *Server) pruneQueue() {
 func (s *Server) startChild(b Binding) {
 	cmd := exec.Command(b.Path, b.Args...)
 	cmd.Env, cmd.Dir = b.Env, b.Dir
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	stdin, err1 := cmd.StdinPipe()
 	stdout, err2 := cmd.StdoutPipe()
 	// The native server's diagnostics can name the account and its mail;
 	// they are not kept.
 	cmd.Stderr = io.Discard
 	ch := &child{binding: b, account: b.Account, cmd: cmd, in: make(chan []byte, 256), quit: make(chan struct{}), inflight: map[int64]*call{}, tokens: map[string]*call{}, lastUse: time.Now(), exited: make(chan struct{}), reaped: make(chan struct{})}
-	if err1 != nil || err2 != nil || cmd.Start() != nil {
+	if err1 != nil || err2 != nil || deathsig.Start(cmd, syscall.SIGKILL) != nil {
 		s.log.Warn("microsoft_mcp", "outcome", "start_failed")
 		s.failKey(b.Key, errStart)
 		return

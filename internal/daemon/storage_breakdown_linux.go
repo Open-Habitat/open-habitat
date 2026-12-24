@@ -98,7 +98,10 @@ func (b *storageBreakdown) start(force bool) {
 		// The walk runs on its own thread at the lowest CPU and I/O
 		// priority, so the person's agents and builds go first. The thread
 		// is never unlocked: it ends with the goroutine and takes its
-		// priority with it.
+		// priority with it, since a person's process may not raise its
+		// priority back. That is safe only because no child that must
+		// outlive a thread is ever started from an ordinary one
+		// (internal/deathsig).
 		runtime.LockOSThread()
 		tid := unix.Gettid()
 		_ = unix.Setpriority(unix.PRIO_PROCESS, tid, 19)

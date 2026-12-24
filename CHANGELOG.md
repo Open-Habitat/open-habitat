@@ -53,6 +53,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- Opening Settings › Storage, or measuring again there, no longer kills an agent that is working. The same fault could end a terminal, the editor, the server browser or a sign-in in progress.
 - On a phone, a menu opened right after choosing a conversation stays open when the conversation appears, and a name being edited there is no longer hidden. Going back before the chosen page has appeared closes the menu.
 - Moving a public link to a newer version, or deleting an older version of a share that follows new versions, no longer makes the server refuse every view and file address after its next restart. A server left in that state reads its addresses again after the upgrade. A moved link also keeps its original start, so a site limit is counted from there.
 - Settings › Server administration › Integrations loads again after an administrator who signs in with a passkey or an organization account has saved an app. What was already saved is shown after the upgrade.

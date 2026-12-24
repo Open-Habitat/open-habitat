@@ -102,9 +102,8 @@ func (a *googleLogin) command(ctx context.Context, action string) (*exec.Cmd, er
 	cmd.Env = append(env, "HOME="+a.device.Home, "PI_OFFLINE=1")
 	cmd.Dir = a.device.Home
 	cmd.Stderr = &storageDiagnostics{operation: "pi_google_login"} // Native errors may contain secrets.
-	// No Pdeathsig: it fires when the forking OS thread exits, which Go does
-	// to a thread another goroutine locked and left. The helper ends when its
-	// stdin closes, which also covers a killed daemon.
+	// No parent-death signal is needed: the helper ends when its stdin
+	// closes, which also covers a killed daemon.
 	cmd.WaitDelay = time.Second
 	return cmd, nil
 }

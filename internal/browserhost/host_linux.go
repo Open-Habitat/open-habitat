@@ -40,6 +40,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 	"github.com/open-habitat/open-habitat/internal/wsframe"
 	"golang.org/x/sys/unix"
 )
@@ -223,8 +224,8 @@ func startChrome(cfg Config, display, cookie string, log *slog.Logger) (*chromeP
 	cmd.Dir = filepath.Dir(cfg.Profile)
 	// Chrome reads commands from fd 3 and writes to fd 4.
 	cmd.ExtraFiles = []*os.File{toChrome, fromChrome}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
-	err = cmd.Start()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	err = deathsig.Start(cmd, syscall.SIGKILL)
 	toChrome.Close()
 	fromChrome.Close()
 	if err != nil {
@@ -443,8 +444,8 @@ func startXvnc(ctx context.Context, cfg Config, cookie string) (string, *exec.Cm
 	cmd.Env = cfg.Env
 	cmd.Dir = cfg.Dir
 	cmd.ExtraFiles = []*os.File{w}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
-	if err := cmd.Start(); err != nil {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := deathsig.Start(cmd, syscall.SIGKILL); err != nil {
 		w.Close()
 		return "", nil, err
 	}

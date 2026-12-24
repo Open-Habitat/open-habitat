@@ -13,6 +13,8 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 )
 
 // End before systemd's DynamicUser allocator (61184..65519). An interrupted
@@ -136,8 +138,8 @@ func ProbeFD(ctx context.Context, home int, file *os.File, r ProbeRecord, execut
 	cmd := exec.CommandContext(ctx, "/proc/self/fd/4", "quota-probe-write")
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
 	cmd.ExtraFiles = []*os.File{file, program}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: r.UID, Gid: r.UID, Groups: []uint32{}}, Pdeathsig: syscall.SIGKILL}
-	err := cmd.Run()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: r.UID, Gid: r.UID, Groups: []uint32{}}}
+	err := deathsig.Run(cmd, syscall.SIGKILL)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

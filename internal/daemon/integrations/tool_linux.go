@@ -10,6 +10,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 )
 
 // command builds a tool process as the person with a minimal environment:
@@ -21,11 +23,16 @@ func (env Env) command(ctx context.Context, c Command) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, c.Path, c.Args...)
 	cmd.Dir = env.Home
 	cmd.Env = append(append([]string{"HOME=" + env.Home, "PATH=/usr/bin:/bin", "LANG=C.UTF-8"}, c.Env...), extraToolEnv...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
 	cmd.WaitDelay = 2 * time.Second
 	return cmd
 }
+
+// startTool and runTool start what command built, so that the tool is
+// signalled if the daemon dies.
+func startTool(cmd *exec.Cmd) error { return deathsig.Start(cmd, syscall.SIGTERM) }
+func runTool(cmd *exec.Cmd) error   { return deathsig.Run(cmd, syscall.SIGTERM) }
 
 // extraToolEnv lets a test trust its synthetic CA; the product leaves it empty.
 var extraToolEnv []string
@@ -64,7 +71,7 @@ func (env Env) runBounded(ctx context.Context, c Command, stdin io.Reader, limit
 	cmd := env.command(ctx, c)
 	out := &boundedOutput{limit: limit}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, out, io.Discard
-	err := cmd.Run()
+	err := runTool(cmd)
 	killGroup(cmd)
 	if out.overflow {
 		return nil, ToolFailed
@@ -96,7 +103,7 @@ func (env Env) StartLineTool(ctx context.Context, c Command) (*LineTool, error) 
 	}
 	pr, pw := io.Pipe()
 	cmd.Stdout, cmd.Stderr = pw, pw
-	if err := cmd.Start(); err != nil {
+	if err := startTool(cmd); err != nil {
 		cancel()
 		return nil, err
 	}

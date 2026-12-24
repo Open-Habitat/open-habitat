@@ -487,6 +487,15 @@ The packages divide the work as follows.
   like `egress/`, not a provider abstraction: file formats, path rules,
   account models and API reads stay in each adapter, where the providers
   differ.
+- `deathsig/` is the only place a child process is given a parent-death
+  signal, which is what keeps an orphan from surviving a dead daemon,
+  companion or host. Linux delivers that signal when the *thread* that forked
+  the child ends, and Go ends a thread whenever a goroutine returns while
+  locked to it, so a child forked from an ordinary goroutine can be killed by
+  unrelated code that later ran on the same thread. Every such child is
+  therefore forked from a thread that is never released. Start a child
+  that must die with its parent through this package, never set `Pdeathsig`
+  anywhere else, and never let a keeper goroutine return or unlock.
 - `egress/` is the dial-time destination rule shared by the daemon's
   credential-bearing requests (the Gitea and GitLab clients, DAV discovery). It holds no
   authority and is not same-UID egress isolation.

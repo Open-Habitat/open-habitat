@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 )
 
 // MessagingRuntime is one app's fixed, operator-controlled adapter: an
@@ -102,8 +104,8 @@ func startAdapter(rt MessagingRuntime, dir string, open adapterFrame, onEvent fu
 	// person UID, systemd's listen variables) are none of the adapter's.
 	cmd.Env = []string{"HOME=" + dir, "LANG=C.UTF-8", "PATH=/usr/bin:/bin", "TMPDIR=" + dir}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = inR, outW, nil
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
-	if err := cmd.Start(); err != nil {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := deathsig.Start(cmd, syscall.SIGKILL); err != nil {
 		inR.Close()
 		inW.Close()
 		outR.Close()

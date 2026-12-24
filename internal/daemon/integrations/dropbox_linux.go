@@ -243,7 +243,7 @@ func dropboxStatus(ctx context.Context, env Env, c Command) (error, bool) {
 	cmd := env.command(ctx, c)
 	out, diagnostics := &boundedOutput{limit: 64 << 10}, &boundedOutput{limit: 64 << 10}
 	cmd.Stdout, cmd.Stderr = out, diagnostics
-	err := cmd.Run()
+	err := runTool(cmd)
 	killGroup(cmd)
 	if diagnostics.overflow || out.overflow {
 		return ToolFailed, false

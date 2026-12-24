@@ -114,7 +114,7 @@ func (m *microsoft) microsoftPinTransfer(ctx context.Context, env Env, key strin
 		return errMicrosoftPinIncomplete
 	}
 	defer out.Close()
-	if err := cmd.Start(); err != nil {
+	if err := startTool(cmd); err != nil {
 		return errMicrosoftPinIncomplete
 	}
 	waited := false

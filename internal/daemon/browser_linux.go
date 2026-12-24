@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/browserhost"
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"github.com/open-habitat/open-habitat/internal/wsframe"
 	"golang.org/x/sys/unix"
@@ -298,8 +299,8 @@ func (h *browserHost) ensure(ctx context.Context) error {
 	default:
 		cmd := exec.Command(h.self, h.args(dir)...)
 		cmd.Env, cmd.Dir = h.env(), h.cfg.Home
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
-		if err := cmd.Start(); err != nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		if err := deathsig.Start(cmd, syscall.SIGTERM); err != nil {
 			return err
 		}
 		h.child = cmd

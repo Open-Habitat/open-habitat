@@ -83,7 +83,7 @@ func (env Env) runInitialSync(ctx context.Context, c Command, service string) er
 	emit(SyncProgress{Service: service, Phase: "preparing"})
 	cmd := env.command(ctx, c)
 	cmd.Stdout, cmd.Stderr = io.Discard, out
-	err := cmd.Run()
+	err := runTool(cmd)
 	killGroup(cmd)
 	return err
 }

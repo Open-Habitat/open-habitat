@@ -14,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 )
 
 // The composer's `/` list is Pi's own `get_commands`: extension commands,
@@ -243,7 +245,7 @@ func listOnlyPi(ctx context.Context, node string, prefix []string, home string, 
 	cmd.ExtraFiles = []*os.File{workspace}
 	cmd.Dir = fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), workspace.Fd())
 	cmd.Env = append(append([]string(nil), env...), "HOME="+home)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL, Setpgid: true}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, false
@@ -252,7 +254,7 @@ func listOnlyPi(ctx context.Context, node string, prefix []string, home string, 
 	if err != nil {
 		return nil, false
 	}
-	if cmd.Start() != nil {
+	if deathsig.Start(cmd, syscall.SIGKILL) != nil {
 		return nil, false
 	}
 	pid := cmd.Process.Pid

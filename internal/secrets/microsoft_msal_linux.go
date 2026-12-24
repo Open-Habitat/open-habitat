@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 	"github.com/open-habitat/open-habitat/internal/integrationapps"
 )
 
@@ -150,10 +151,10 @@ func runMicrosoftMSAL(ctx context.Context, r microsoftMSALRequest) (microsoftMSA
 	cmd.Stdin = bytes.NewReader(in)
 	out := &boundedBuffer{limit: maxMSALMessage}
 	cmd.Stdout = out
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = time.Second
-	if cmd.Start() != nil {
+	if deathsig.Start(cmd, syscall.SIGKILL) != nil {
 		return microsoftMSALResult{}, msalTemporary
 	}
 	if cmd.Wait() != nil || out.over {

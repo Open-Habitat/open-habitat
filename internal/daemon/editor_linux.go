@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/siterules/installed"
 	"github.com/open-habitat/open-habitat/internal/transport"
@@ -470,8 +471,8 @@ func (h *editorHost) ensure(ctx context.Context) (bool, error) {
 	default:
 		cmd := exec.Command(h.binary, h.args(dir)...)
 		cmd.Env, cmd.Dir = h.env(dir), h.cfg.Home
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
-		if err := cmd.Start(); err != nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		if err := deathsig.Start(cmd, syscall.SIGKILL); err != nil {
 			return false, err
 		}
 		// code-server runs its server in a child of its own, which the

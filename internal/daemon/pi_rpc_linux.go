@@ -20,6 +20,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 )
 
 // The release binary is the root-owned, read-only source: no persistent
@@ -399,7 +401,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		}
 	}()
 	cmd.Stderr = stderrW
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL, Setpgid: true}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	outR, outW, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -416,7 +418,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	if owner != nil {
 		p.processParentID = owner.id
 	}
-	if err = cmd.Start(); err != nil {
+	if err = deathsig.Start(cmd, syscall.SIGKILL); err != nil {
 		inR.Close()
 		inW.Close()
 		outR.Close()

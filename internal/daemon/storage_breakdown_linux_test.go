@@ -290,3 +290,44 @@ func TestStorageBreakdownHandlerNeverWaits(t *testing.T) {
 		t.Fatalf("contract: %s: %v", out, err)
 	}
 }
+
+// A measurement ends the OS thread it ran on, and Linux delivers a child's
+// parent-death signal when the thread that started it ends. Agents started
+// before a measurement, on whichever thread, must outlive it.
+func TestStorageMeasurementLeavesRunningAgentsAlive(t *testing.T) {
+	cfg, _ := cloneFixture(t)
+	home := t.TempDir()
+	cfg.Home = home
+	script := filepath.Join(home, "resting-pi")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexec cat\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	b := newStorageBreakdown(cfg)
+	b.measure = func(context.Context, transport.Config) breakdownResult { return breakdownResult{complete: true} }
+	var agents []*piRPC
+	for round := 0; round < 40; round++ {
+		p, err := launchPiRPC(script, home, home, "", []string{"PATH=/usr/bin:/bin"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = p.close() })
+		agents = append(agents, p)
+		b.mu.Lock()
+		b.started = time.Time{} // the person asks again, past the minimum interval
+		b.mu.Unlock()
+		b.start(true)
+		b.mu.Lock()
+		done := b.done
+		b.mu.Unlock()
+		<-done
+	}
+	// The thread ends just after its goroutine; give the signal time to land.
+	time.Sleep(300 * time.Millisecond)
+	for i, p := range agents {
+		select {
+		case <-p.exited:
+			t.Fatalf("agent %d of %d died during a storage measurement", i+1, len(agents))
+		default:
+		}
+	}
+}

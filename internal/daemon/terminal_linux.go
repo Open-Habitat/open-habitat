@@ -25,6 +25,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"github.com/open-habitat/open-habitat/internal/wsframe"
 )
@@ -281,8 +282,8 @@ func MountTerminalFixture(ctx context.Context, mux *http.ServeMux, cfg transport
 	h.startServer = func(socket string) error {
 		cmd := exec.Command(tmux, "-D", "-S", socket)
 		cmd.Env, cmd.Dir = h.env(), cfg.Home
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Pdeathsig: syscall.SIGKILL}
-		if err := cmd.Start(); err != nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		if err := deathsig.Start(cmd, syscall.SIGKILL); err != nil {
 			return err
 		}
 		go func() { _ = cmd.Wait() }()

@@ -17,6 +17,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 )
 
 const (
@@ -65,7 +67,7 @@ func nativeUsageCommand(ctx context.Context, home, name string, args ...string) 
 		// Use only the mapped user's native keyring session, if it exists.
 		runtime := "/run/user/" + strconv.Itoa(os.Geteuid())
 		cmd.Env = append(cmd.Env, "XDG_RUNTIME_DIR="+runtime, "DBUS_SESSION_BUS_ADDRESS=unix:path="+runtime+"/bus")
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 		cmd.WaitDelay = time.Second
 		return cmd
@@ -122,7 +124,7 @@ func readCodexUsage(ctx context.Context, cmd *exec.Cmd) (string, []subscriptionM
 		_ = input.(*os.File).SetWriteDeadline(deadline)
 		_ = output.(*os.File).SetReadDeadline(deadline)
 	}
-	if err := cmd.Start(); err != nil {
+	if err := deathsig.Start(cmd, syscall.SIGTERM); err != nil {
 		return "unknown", nil
 	}
 	defer func() {
@@ -257,7 +259,7 @@ func antigravityUsage(home string) subscriptionProbe {
 			deadline, _ := ctx.Deadline()
 			_ = out.(*os.File).SetReadDeadline(deadline)
 		}
-		if err == nil && cmd.Start() == nil {
+		if err == nil && deathsig.Start(cmd, syscall.SIGTERM) == nil {
 			data, readErr := io.ReadAll(io.LimitReader(out, usageOutputLimit+1))
 			if readErr != nil || len(data) > usageOutputLimit {
 				_ = cmd.Cancel()
@@ -282,7 +284,7 @@ func antigravitySignedOut(ctx context.Context, home string) bool {
 		return false
 	}
 	var exit *exec.ExitError
-	return errors.As(cmd.Run(), &exit) && ctx.Err() == nil && exit.ExitCode() == 1
+	return errors.As(deathsig.Run(cmd, syscall.SIGTERM), &exit) && ctx.Err() == nil && exit.ExitCode() == 1
 }
 
 func decodeAntigravityMeters(data []byte) []subscriptionMeter {

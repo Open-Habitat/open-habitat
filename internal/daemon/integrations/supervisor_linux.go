@@ -96,7 +96,7 @@ func (s *Supervisor) run(ctx context.Context, k key, c *child) {
 			out = c.passes.output()
 			cmd.Stderr = out
 		}
-		err := cmd.Start()
+		err := startTool(cmd)
 		if err == nil {
 			s.setFailing(c, false)
 			err = cmd.Wait()
