@@ -1019,5 +1019,16 @@
       "the daemon loads the bound native session and replay never creates a live permission request"
     ],
     "fixtures": ["examples/antigravity-waiting.json"]
+  },
+  {
+    "id": "CT-056",
+    "covers": ["archive stops process-tool instances"],
+    "given": ["a conversation whose Pi runs a process-tool instance"],
+    "when": ["the browser archives without agreement, then repeats the archive naming that exact process id and start token"],
+    "then": [
+      "without agreement or with another running instance the archive is refused with the list and nothing is stopped",
+      "with agreement the daemon stops exactly those instances, reads that each ended, stops Pi and only then commits the archive annotation"
+    ],
+    "fixtures": ["examples/conversation-archive-request.json", "examples/conversation-archive-reply.json", "examples/conversation-archive-refusal.json"]
   }
 ]

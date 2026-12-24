@@ -1,0 +1,15 @@
+{
+  "action": "conversation_archive",
+  "agent_id": "pi:00000000-0000-4000-8000-000000000001",
+  "workspace_id": "ws_example123",
+  "observation_token": "obs_example123",
+  "archived": true,
+  "previous_archive": "active",
+  "client_command_id": "00000000-0000-4000-8000-000000000002",
+  "stop_processes": [
+    {
+      "id": "proc_a11a",
+      "process_token": "pt_1780000000000"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "agent_id": "pi:00000000-0000-4000-8000-000000000001",
+  "archive": "archived",
+  "client_command_id": "00000000-0000-4000-8000-000000000002",
+  "stopped_processes": [
+    {
+      "id": "proc_a11a",
+      "name": "preview",
+      "command_preview": "npm run dev",
+      "process_token": "pt_1780000000000",
+      "status": "running"
+    }
+  ]
+}

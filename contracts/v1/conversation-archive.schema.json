@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/conversation-archive.schema.json",
+  "title": "Conversation archive",
+  "description": "POST /api/v1/workspaces action conversation_archive changes the person's archive annotation. An archive request may name the exact running process instances the person agreed to stop; anything else running is refused with the list, so the browser shows the confirmation from that list. A refusal's details carry processes, stopped_processes or remaining_processes.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/reply"
+    },
+    {
+      "$ref": "#/$defs/refusal"
+    }
+  ],
+  "$defs": {
+    "processInstance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "command_preview",
+        "process_token",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^proc_[a-f0-9]{4}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "command_preview": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "process_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "enum": [
+            "running",
+            "terminating",
+            "terminate_timeout",
+            "exited",
+            "killed"
+          ]
+        }
+      }
+    },
+    "stopProcess": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "process_token"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^proc_[a-f0-9]{4}$"
+        },
+        "process_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "agent_id",
+        "workspace_id",
+        "observation_token",
+        "archived",
+        "previous_archive"
+      ],
+      "properties": {
+        "action": {
+          "const": "conversation_archive"
+        },
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/agentId"
+        },
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/workspaceId"
+        },
+        "observation_token": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "previous_archive": {
+          "enum": [
+            "active",
+            "archived"
+          ]
+        },
+        "client_command_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "restore_wakes": {
+          "type": "boolean"
+        },
+        "stop_processes": {
+          "description": "Exact running process-tool instances the person agreed to stop, each by its id and start token. Absent or empty means agreement to nothing.",
+          "type": "array",
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/stopProcess"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "archived": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "stop_processes"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "restore_wakes": {
+                "const": true
+              }
+            },
+            "required": [
+              "restore_wakes"
+            ]
+          },
+          "then": {
+            "properties": {
+              "archived": {
+                "const": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "reply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "agent_id",
+        "archive"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "agent_id": {
+          "$ref": "common.schema.json#/$defs/agentId"
+        },
+        "archive": {
+          "enum": [
+            "active",
+            "archived"
+          ]
+        },
+        "event_cursor": {
+          "$ref": "common.schema.json#/$defs/cursor"
+        },
+        "client_command_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "stopped_processes": {
+          "description": "The process-tool instances that were running and stopped before the archive committed.",
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/processInstance"
+          }
+        }
+      }
+    },
+    "refusal": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "processes": {
+          "description": "Running process-tool instances that need agreement or whose state could not be read.",
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/processInstance"
+          }
+        },
+        "stopped_processes": {
+          "description": "Process-tool instances that stopped before the archive failed or refused.",
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/processInstance"
+          }
+        },
+        "remaining_processes": {
+          "description": "Process-tool instances that were still running when the stop failed.",
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/processInstance"
+          }
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "processes"
+          ]
+        },
+        {
+          "required": [
+            "stopped_processes"
+          ]
+        },
+        {
+          "required": [
+            "remaining_processes"
+          ]
+        }
+      ]
+    }
+  }
+}

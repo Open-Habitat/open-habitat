@@ -201,6 +201,9 @@ checks = {
     "recap-settings-update.json": "recap-settings.schema.json",
     "pi-conversation-create.json": "pi-conversation-create.schema.json",
     "workspace-change.json": "workspace-change.schema.json",
+    "conversation-archive-request.json": "conversation-archive.schema.json",
+    "conversation-archive-reply.json": "conversation-archive.schema.json",
+    "conversation-archive-refusal.json": "conversation-archive.schema.json",
     "github-repos.json": "github-repos.schema.json",
     "github-repository.json": "github-repository.schema.json",
     "github-clones.json": "github-clone.schema.json",
@@ -659,6 +662,16 @@ must_reject("notice.schema.json", {**notice_offer, "notice": {**notice_offer["no
 # A deletion request names an entry, never a path.
 must_reject("workspace-deletion.schema.json", {"action": "trash_restore", "entry": "../x"})
 must_reject("workspace-deletion.schema.json", {"action": "delete", "workspace_id": "ws_example123", "observation_token": "obs_example123", "disposal": "shred"})
+archive_request = json.loads((BASE / "examples" / "conversation-archive-request.json").read_text())
+for change in (
+    {"stop_processes": [{"id": "preview", "process_token": "pt_1"}]},
+    {"stop_processes": [{"id": "proc_a11a", "process_token": "pt_1", "name": "guess"}]},
+    {"stop_processes": [{"id": "proc_a11a", "process_token": "pt_1"}] * 2},
+    {"archived": False},
+    {"restore_wakes": True},
+):
+    must_reject("conversation-archive.schema.json", {**archive_request, **change})
+must_accept("conversation-archive.schema.json", {k: v for k, v in archive_request.items() if k != "stop_processes"})
 must_reject("workspace-deletion.schema.json", {"action": "trash_empty"})
 must_reject("editor.schema.json", {"workspace_id": "ws_example123", "path": "a.go", "folder": "/home/x"})
 must_reject("editor.schema.json", {"schema_version": 1, "token": "short", "origin": "https://code.example.invalid"})

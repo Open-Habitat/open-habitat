@@ -1,0 +1,13 @@
+{
+  "processes": [
+    {
+      "id": "proc_a11a",
+      "name": "preview",
+      "command_preview": "npm run dev",
+      "process_token": "pt_1780000000000",
+      "status": "running"
+    }
+  ],
+  "stopped_processes": [],
+  "remaining_processes": []
+}

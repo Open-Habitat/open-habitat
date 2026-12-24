@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "68d732ede20b6113c43352e7137a96ca4637349c7afedbce316c0d27cb2dc927"
+const V1SchemaFingerprint = "e87108aa42ce916fd9579cc4e74e5da51ee4136ea61edff3381d6dce7be0d709"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -42,6 +42,7 @@ var V1SchemaFiles = []string{
 	"compaction.schema.json",
 	"composer.schema.json",
 	"context-detail.schema.json",
+	"conversation-archive.schema.json",
 	"conversation-capacity.schema.json",
 	"conversation-guest.schema.json",
 	"conversation-handoff.schema.json",
@@ -202,6 +203,7 @@ type Common = json.RawMessage
 type Compaction = json.RawMessage
 type Composer = json.RawMessage
 type ContextDetail = json.RawMessage
+type ConversationArchive = json.RawMessage
 type ConversationCapacity = json.RawMessage
 type ConversationGuest = json.RawMessage
 type ConversationHandoff = json.RawMessage
