@@ -4,7 +4,7 @@ The applied `scheduled_runs` rule is now the only source of the live schedule al
 
 Dispatch checks the rule again for each reserved job, including after model validation. Already-running jobs settle normally. Existing schedules are listed and can still be cleaned up. A lower cap does not evict schedules; it restricts activation. The shared timer still delivers one-off wakes.
 
-The daemon test lowers the rule between two reserved jobs, proves that only the first started, settles it while the rule is off, delivers a one-off wake, restarts while off, and shows restoration at a lower cap without duplicate dispatch. Existing activation tests cover the cap and a concurrent rule change before save.
+Focused race-enabled daemon tests, host and broker tests, generated contracts, and the scheduled-runs browser spec pass. The daemon test lowers the rule between two reserved jobs, proves that only the first started, settles it while the rule is off, delivers a one-off wake, restarts while off, and shows restoration at a lower cap without duplicate dispatch. Existing activation tests cover the cap and a concurrent rule change before save.
 
 ## Decisions for later review
 
