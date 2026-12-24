@@ -59,7 +59,8 @@ func (c *ConversationController) listNativeConversations(w http.ResponseWriter, 
 		}
 		return ""
 	}
-	processes := snapshotPiWriters(sessions, c.cfg.UID, c.ownPiPIDs())
+	var processes map[string]string
+	c.censusOwnPIDs(func(own map[int]bool) { processes = snapshotPiWriters(sessions, c.cfg.UID, own) })
 	rows := map[string]map[string]any{}
 	for _, s := range sessions {
 		ws := workspace(s.cwd)

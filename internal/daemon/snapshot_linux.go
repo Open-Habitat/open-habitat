@@ -373,11 +373,12 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		<-sessionsDone
 		if historyErr == nil {
 			runsByOwner := groupAdoptableRuns(taskRuns)
-			var ownPIDs map[int]bool
+			var processes map[string]string
 			if controller != nil {
-				ownPIDs = controller.ownPiPIDs()
+				controller.censusOwnPIDs(func(own map[int]bool) { processes = snapshotPiWriters(sessions, cfg.UID, own) })
+			} else {
+				processes = snapshotPiWriters(sessions, cfg.UID, nil)
 			}
-			processes := snapshotPiWriters(sessions, cfg.UID, ownPIDs)
 			// A live worker's own session says whether it is at work.
 			homeDir, _ := os.Open(nativeHome)
 			if homeDir != nil {

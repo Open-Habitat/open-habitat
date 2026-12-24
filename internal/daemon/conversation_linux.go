@@ -56,6 +56,8 @@ type ConversationController struct {
 
 	mu            sync.Mutex
 	sessions      map[string]*conversation
+	helperPIDs    map[int]bool           // session-less Pi helpers, each while the kernel keeps its PID for our child (ownHelper), under mu
+	helperCensus  sync.RWMutex           // held for reading by a census that skips helperPIDs; a helper is forgotten and reaped only under it
 	acpSessions   map[string]*acpSession // owner-only; never published as Pi IDs
 	acpRunning    int                    // live-child places held until reap, under mu
 	acpSigningOut bool                   // native logout fences new ACP children, under mu

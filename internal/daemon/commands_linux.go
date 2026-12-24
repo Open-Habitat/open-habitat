@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/deathsig"
+	"golang.org/x/sys/unix"
 )
 
 // The composer's `/` list is Pi's own `get_commands`: extension commands,
@@ -225,7 +226,7 @@ func (c *ConversationController) helperCommands(w http.ResponseWriter, r *http.R
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(commandHelperTimeout + 5*time.Second))
 	ctx, cancel := context.WithTimeout(r.Context(), commandHelperTimeout)
 	defer cancel()
-	commands, ok := listOnlyPi(ctx, c.runtime.Node, prefix, c.home, ws, []string{agentPath(c.home), "USER=" + c.cfg.Username})
+	commands, ok := c.listCommands(ctx, prefix, ws)
 	if !ok {
 		snapshotError(w, 503, "native_source_unavailable")
 		return
@@ -235,10 +236,17 @@ func (c *ConversationController) helperCommands(w http.ResponseWriter, r *http.R
 	historyJSON(w, view)
 }
 
+// listCommands runs the list-only Pi as a helper of this daemon.
+func (c *ConversationController) listCommands(ctx context.Context, prefix []string, workspace *os.File) ([]piCommand, bool) {
+	return listOnlyPi(ctx, c.runtime.Node, prefix, c.home, workspace, []string{agentPath(c.home), "USER=" + c.cfg.Username}, c.ownHelper)
+}
+
 // listOnlyPi runs `pi --mode rpc --no-session` in the held workspace
 // directory, asks `get_commands` and ends the process group. Pi's stderr goes
-// to the null device; only the correlated reply is read.
-func listOnlyPi(ctx context.Context, node string, prefix []string, home string, workspace *os.File, env []string) ([]piCommand, bool) {
+// to the null device; only the correlated reply is read. own, when given,
+// is told the helper's PID for as long as the kernel keeps that number for
+// this child, and returns what to call when that ends.
+func listOnlyPi(ctx context.Context, node string, prefix []string, home string, workspace *os.File, env []string, own func(pid int) (forget func())) ([]piCommand, bool) {
 	args := append(append([]string{}, prefix...), "--mode", "rpc", "--no-session")
 	args = append(args, projectTrustArgs(home, "", workspace)...)
 	cmd := exec.Command(node, args...)
@@ -258,8 +266,20 @@ func listOnlyPi(ctx context.Context, node string, prefix []string, home string, 
 		return nil, false
 	}
 	pid := cmd.Process.Pid
+	forget := func() {}
+	if own != nil {
+		forget = own(pid)
+	}
 	exited := make(chan struct{})
-	go func() { _ = cmd.Wait(); close(exited) }()
+	go func() {
+		// Learn of the exit without reaping: until Wait below, the kernel
+		// cannot give this number to another process.
+		for unix.Waitid(unix.P_PID, pid, nil, unix.WEXITED|unix.WNOWAIT, nil) == unix.EINTR {
+		}
+		forget()
+		_ = cmd.Wait()
+		close(exited)
+	}()
 	defer func() {
 		_ = stdin.Close()
 		_ = syscall.Kill(-pid, syscall.SIGTERM)

@@ -187,7 +187,7 @@ func TestListOnlyPinnedPiLoadsTrustedWorkspaceSkills(t *testing.T) {
 		defer f.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		commands, ok := listOnlyPi(ctx, node, []string{cli}, home, f, []string{"PATH=/usr/bin:/bin"})
+		commands, ok := listOnlyPi(ctx, node, []string{cli}, home, f, []string{"PATH=/usr/bin:/bin"}, nil)
 		if !ok {
 			t.Fatalf("the pinned Pi did not answer get_commands in %s", dir)
 		}
