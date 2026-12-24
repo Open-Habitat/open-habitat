@@ -2333,14 +2333,25 @@ function BrowserConversationContent({
       return;
     const selected = (m: { command_id: string }) =>
       wanted.target.messages.includes(m.command_id);
+    const running = current?.run_active ?? current?.state === "accepted";
     if (
       !hasQueuedClarification &&
       (current?.held?.some(selected) ||
         (current?.state === "starting" && held.waiting.some(selected)))
     ) {
       deferredStop.current = undefined;
-      void held.cancel(wanted.target);
-    } else if (current?.run_active ?? current?.state === "accepted") {
+      // Held replies can be separate prompts. If part of the batch reached
+      // Pi, take the rest back first, then let the turn fence decide whether
+      // the running prompt is also ours to interrupt.
+      const partlyDelivered =
+        running &&
+        wanted.target.messages.some(
+          (command) => !current?.held?.some((m) => m.command_id === command),
+        );
+      void held.cancel(wanted.target).then(() => {
+        if (partlyDelivered && alive.current) stopNow(wanted.target);
+      });
+    } else if (running) {
       deferredStop.current = undefined;
       stopNow(wanted.target);
     } else notDone();

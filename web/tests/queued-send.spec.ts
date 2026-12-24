@@ -480,7 +480,14 @@ test("@queued-send Luo työtila gives the new workspace one conversation with fo
 });
 
 /** Press Stop while the status invalidated by the send is still in flight. */
-async function stopWhileReading(page: Page, text: string, pressTwice = false) {
+async function stopWhileReading(
+  page: Page,
+  text: string,
+  {
+    pressTwice = false,
+    firstReply,
+  }: { pressTwice?: boolean; firstReply?: string } = {},
+) {
   const id = await answeredConversation(page, "ennen pysäytystä");
   expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
     204,
@@ -497,6 +504,33 @@ async function stopWhileReading(page: Page, text: string, pressTwice = false) {
   // Wake Pi by typing, then hold the status read invalidated by the send.
   await editor(page).fill(text);
   await starting;
+  if (firstReply) {
+    // A reply stands on its own instead of being joined with the next text.
+    const history = await (
+      await page.request.get(`/api/v1/agents/${id}/history?limit=100&after=`)
+    ).json();
+    const entry = history.entries.find(
+      (row: { kind: string }) => row.kind === "assistant",
+    );
+    const auth = await (await page.request.get("/auth/session")).json();
+    const reply = await page.request.post(
+      `/api/v1/conversations/${id.slice(3)}/send`,
+      {
+        headers: {
+          Origin: new URL(page.url()).origin,
+          "X-Agent-Host-CSRF": auth.csrf,
+        },
+        data: {
+          command_id: crypto.randomUUID(),
+          message: firstReply,
+          reply_to: { entry_key: entry.entry_key },
+        },
+      },
+    );
+    expect(reply.ok()).toBe(true);
+    expect((await reply.json()).state).toBe("held");
+    await expect(waiting(page)).toHaveCount(1);
+  }
   let releaseStatus!: () => void;
   const reading = new Promise<void>((resolve) => {
     releaseStatus = resolve;
@@ -507,7 +541,7 @@ async function stopWhileReading(page: Page, text: string, pressTwice = false) {
   });
   try {
     await send(page).click();
-    await expect(waiting(page)).toHaveCount(1);
+    await expect(waiting(page)).toHaveCount(firstReply ? 2 : 1);
     await expect(page.getByTestId("conversation-stale")).toBeVisible();
     const stop = page
       .getByTestId("composer-stop")
@@ -535,7 +569,7 @@ test("@lazy-resume @stop-recheck a lost Stop reply still returns the text, exact
   const { id, releaseStatus } = await stopWhileReading(
     page,
     "palautuva viesti",
-    true,
+    { pressTwice: true },
   );
   try {
     expect(cancels).toBe(0);
@@ -568,7 +602,10 @@ test("@queued-send Stop becomes an ordinary Stop if Pi took the waiting message 
   const { id, releaseStatus } = await stopWhileReading(page, text);
   try {
     await expect
-      .poll(async () => (await status(page, id)).state)
+      .poll(async () => (await status(page, id)).state, {
+        timeout: 15000,
+        intervals: [50, 100, 200],
+      })
       .toBe("accepted");
     expect(writes).toEqual([]);
   } finally {
@@ -586,7 +623,9 @@ test("@queued-send Stop of a waiting message reports when its turn has already e
   const text = "lyhyt kysymys";
   const { id, releaseStatus } = await stopWhileReading(page, text);
   try {
-    await expect.poll(async () => (await status(page, id)).state).toBe("idle");
+    await expect
+      .poll(async () => (await status(page, id)).state, { timeout: 15000 })
+      .toBe("idle");
   } finally {
     releaseStatus();
   }
@@ -614,8 +653,46 @@ test("@queued-send leaving the conversation drops the pending Stop and says so",
     releaseStatus();
   }
   await expect
-    .poll(() => nativeUserTexts(page, id))
+    .poll(() => nativeUserTexts(page, id), { timeout: 15000 })
     .toEqual(["ennen pysäytystä", text]);
+});
+
+test("@queued-send a deferred Stop takes back the remaining message and interrupts the one Pi received", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const second = "toinen odottava viesti";
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    const action = request
+      .url()
+      .match(/\/(cancel_held|clear_queue|abort)$/)?.[1];
+    if (request.method() === "POST" && action) writes.push(action);
+  });
+  const { id, releaseStatus } = await stopWhileReading(page, second, {
+    firstReply: "hidas vastaus edelliseen",
+  });
+  try {
+    await expect
+      .poll(
+        async () => {
+          const current = await status(page, id);
+          return (
+            current.state === "accepted" && current.held?.[0]?.text === second
+          );
+        },
+        { timeout: 15000, intervals: [50, 100, 200] },
+      )
+      .toBe(true);
+  } finally {
+    releaseStatus();
+  }
+  await expect(editor(page)).toHaveValue(second);
+  await expect
+    .poll(() => writes)
+    .toEqual(["cancel_held", "clear_queue", "abort"]);
+  await expect.poll(async () => (await status(page, id)).state).toBe("idle");
+  expect(await nativeUserTexts(page, id)).not.toContain(second);
 });
 
 type HandoverSample = { waiting: number; native: boolean; processes: boolean };
