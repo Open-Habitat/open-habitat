@@ -49,6 +49,8 @@ export function browserRailWords(
 ): { shown: ReactNode; said: string } {
   const count = txt.windows(windows);
   switch (summary.kind) {
+    case "unavailable":
+      return { shown: txt.rail.unavailable, said: txt.rail.said.unavailable };
     case "stopped":
       return busy === "start"
         ? { shown: txt.rail.starting, said: txt.rail.said.starting }

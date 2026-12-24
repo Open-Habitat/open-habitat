@@ -410,6 +410,7 @@ export function closeBrowserWindow(window: string) {
 /** What the browser is doing, for the chip, the rail and the strip. */
 export type BrowserSummary =
   | { kind: "off" }
+  | { kind: "unavailable" }
   | { kind: "stopped" }
   | { kind: "ask"; window?: BrowserWindow; text: string }
   | { kind: "person" }
@@ -417,7 +418,8 @@ export type BrowserSummary =
   | { kind: "idle" };
 
 export function summarize(status?: BrowserStatus): BrowserSummary {
-  if (!status || status.state === "unavailable") return { kind: "off" };
+  if (!status) return { kind: "off" };
+  if (status.state === "unavailable") return { kind: "unavailable" };
   if (status.state === "stopped") return { kind: "stopped" };
   if (status.control === "person") return { kind: "person" };
   if (status.request) {

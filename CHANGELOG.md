@@ -44,6 +44,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- Installation and upgrades finish without Google Chrome. The server browser and agent page reading stay unavailable until an administrator adds or repairs Chrome; the host result gives a command that needs no service restart.
 - The Microsoft 365 setup guide illustrates where to allow all Entra tenants or add specific tenants, both when registering and when converting an app.
 - A site API key can no longer be saved for a host that model, search or Slack keys already use.
 - On a host that a site API key names, a request that carries a site API placeholder anywhere but alone in that key's own header is refused with HTTP 403 instead of being forwarded unchanged.

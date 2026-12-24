@@ -3,17 +3,20 @@ import { serverBrowserText } from "../../serverBrowser";
 
 export default locale("zh-TW", serverBrowserText, {
   ownBrowser: "你的瀏覽器",
+  runtimeMissing: "這台伺服器沒有可用的瀏覽器。管理員可以安裝或修復瀏覽器。",
   windows: (n: number) => `${n}個視窗`,
   stop: "關閉瀏覽器",
   takeControl: "接手控制",
   rail: {
     stopped: "已關閉",
+    unavailable: "無法使用",
     starting: "正在啟動…",
     agent: "代理",
     ask: "等待你回應",
     control: "由你控制",
     said: {
       stopped: "你的瀏覽器，已關閉。按一下即可開啟。",
+      unavailable: "你的瀏覽器目前無法使用。按一下查看原因。",
       starting: "你的瀏覽器正在啟動",
       idle: (windows: string) => `你的瀏覽器，${windows}，代理沒有在使用`,
       agent: (windows: string) => `你的瀏覽器，代理正在使用，${windows}`,

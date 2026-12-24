@@ -15,6 +15,7 @@ import {
 import { createPortal } from "react-dom";
 import { AccountKeys } from "../app/AccountKeys";
 import { AgentInstructionsSettings } from "../app/AgentInstructionsSettings";
+import { ServerBrowserSettingsNotice } from "../app/ServerBrowser";
 import { AIConnections } from "../app/AIConnections";
 import {
   useExperimentalFeature,
@@ -1136,6 +1137,7 @@ export function AccountSettings({
             </Surface>
           </>
         )}
+        {section === "tili" && <ServerBrowserSettingsNotice />}
         {section === "laitteet" && <Devices csrf={csrf} onLogout={onLogout} />}
         {section === "avaimet" && <AccountKeys csrf={csrf} />}
         {section === "vaaralliset" && (

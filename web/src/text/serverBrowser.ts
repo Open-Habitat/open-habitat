@@ -6,6 +6,8 @@ import { catalog, formatNumber, plural } from "../i18n";
 // agent's request come in as arguments and stay as they are.
 const fi = {
   ownBrowser: "Oma selain",
+  runtimeMissing:
+    "Tällä palvelimella ei ole käyttövalmista selainta. Ylläpitäjä voi asentaa tai korjata selaimen.",
   windows: (n: number) => (n === 1 ? "1 ikkuna" : `${n} ikkunaa`),
   stop: "Sulje selain",
   takeControl: "Ota ohjaus",
@@ -13,12 +15,14 @@ const fi = {
   // state for a screen reader.
   rail: {
     stopped: "ei auki",
+    unavailable: "ei käytettävissä",
     starting: "käynnistyy…",
     agent: "agentti",
     ask: "odottaa sinua",
     control: "sinä ohjaat",
     said: {
       stopped: "Oma selain, ei auki. Avaa painamalla.",
+      unavailable: "Oma selain ei ole käytettävissä. Katso syy painamalla.",
       starting: "Oma selain käynnistyy",
       idle: (windows: string) => `Oma selain, ${windows}, agentti ei käytä`,
       agent: (windows: string) => `Oma selain, agentti käyttää, ${windows}`,
@@ -197,17 +201,21 @@ const fi = {
 
 export const serverBrowserText = catalog(fi, {
   ownBrowser: "Your browser",
+  runtimeMissing:
+    "This server has no browser ready to use. The administrator can install or repair it.",
   windows: (n: number) => (n === 1 ? "1 window" : `${n} windows`),
   stop: "Close browser",
   takeControl: "Take control",
   rail: {
     stopped: "off",
+    unavailable: "unavailable",
     starting: "starting…",
     agent: "agent",
     ask: "waiting for you",
     control: "you control",
     said: {
       stopped: "Your browser, off. Press to open.",
+      unavailable: "Your browser is unavailable. Press to find out why.",
       starting: "Your browser is starting",
       idle: (windows: string) =>
         `Your browser, ${windows}, the agent is not using it`,

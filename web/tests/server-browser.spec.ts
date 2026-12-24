@@ -187,19 +187,31 @@ test("@server-browser is available despite a retired off choice", async ({
   await expect(page.getByTestId("browser-rail-row")).toBeVisible();
 });
 
-// Runtime availability, not a preference, determines whether the rail offers it.
-test("@server-browser is offered only where the runtime is installed", async ({
+test("@server-browser explains unavailable Chrome and notices it added without a reload", async ({
   page,
 }) => {
   await fixture(page, "installed=off");
   await signIn(page, true);
-  await expect(page.getByTestId("browser-rail-row")).toHaveCount(0);
+  const row = button(page, "browser-rail-row");
+  await expect(row).toHaveAttribute("data-state", "unavailable");
+  let starts = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/browser/start") starts++;
+  });
+  await row.click();
+  const panel = page.getByTestId("browser-panel-unavailable");
+  await expect(panel).toContainText("Tällä palvelimella ei ole käyttövalmista selainta");
+  await expect(panel).toContainText("Ylläpitäjä voi asentaa tai korjata selaimen");
+  await expect(panel).not.toContainText("host browser install");
+  expect(starts).toBe(0);
+  await button(page, "browser-close").click();
+  await button(page, "account-menu-trigger").click();
+  await page.getByTestId("menu-settings").click();
+  const setting = page.getByTestId("browser-settings-unavailable");
+  await expect(setting).toContainText("Ylläpitäjä voi asentaa tai korjata selaimen");
+  await expect(setting).not.toContainText("host browser install");
   await fixture(page, "installed=on");
-  await page.reload();
-  await expect(page.getByTestId("browser-rail-row")).toBeVisible();
-  await fixture(page, "installed=off");
-  await page.reload();
-  await expect(page.getByTestId("browser-rail-row")).toHaveCount(0);
+  await expect(setting).toHaveCount(0, { timeout: 15000 });
 });
 
 test("@server-browser opens in the right panel; looking sends no input, a click takes control and widens it, Valmis gives it back and closes", async ({

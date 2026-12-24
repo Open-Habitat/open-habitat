@@ -80,7 +80,7 @@ export function ServerBrowserRowMarks({
   );
 }
 
-/** What the rail's Oma selain shows and does when the runtime is available.
+/** What the rail's Oma selain shows and does once runtime state is known.
  * `titleOf` names the conversation an open request
  * belongs to, when one of the conversation's own commands named its
  * window. A press opens the live view, and starts a stopped browser first. */
@@ -96,8 +96,7 @@ export function useServerBrowserRail({
   const browser = useServerBrowser(identity, csrf);
   useBrowserConversations();
   const summary = summarize(browser.status);
-  if (!browser.status || browser.status.state === "unavailable")
-    return undefined;
+  if (!browser.status) return undefined;
   const asked =
     summary.kind === "ask" ? browser.status?.request?.window : undefined;
   const owner = asked ? ownerOfWindow(asked) : undefined;
@@ -156,6 +155,19 @@ export function ServerBrowserKeeper({
     >
       {txt.toast[notice.kind]}
     </p>
+  );
+}
+
+export function ServerBrowserSettingsNotice() {
+  const txt = useText(serverBrowserText);
+  const browser = useServerBrowserState();
+  if (browser.status?.state !== "unavailable") return null;
+  return (
+    <ServiceFailureRow
+      status="info"
+      data-testid="browser-settings-unavailable"
+      message={txt.runtimeMissing}
+    />
   );
 }
 
@@ -266,9 +278,19 @@ export function ServerBrowserPanel({
       }
     >
       {error}
-      <p className="sb-viewer-note sb-pane-note">
-        {browser.busy === "start" ? txt.sheet.connecting : txt.sheet.notRunning}
-      </p>
+      {browser.status?.state === "unavailable" ? (
+        <ServiceFailureRow
+          status="info"
+          announce="status"
+          className="sb-pane-error"
+          data-testid="browser-panel-unavailable"
+          message={txt.runtimeMissing}
+        />
+      ) : (
+        <p className="sb-viewer-note sb-pane-note">
+          {browser.busy === "start" ? txt.sheet.connecting : txt.sheet.notRunning}
+        </p>
+      )}
     </BrowserPanel>
   );
 }
