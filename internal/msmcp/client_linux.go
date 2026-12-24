@@ -26,11 +26,11 @@ type client struct {
 	// Guarded call (Options.Asks); only such a client's Guarded calls run.
 	asked bool
 
-	out    chan []byte
-	mu     sync.Mutex
-	closed bool
-	// outstanding are the ids of requests not yet answered; cancelled are
-	// those the client withdrew, whose late answers are dropped.
+	enqueue func([]byte) // nonblocking handoff to the writer, called under mu
+	mu      sync.Mutex
+	closed  bool
+	// outstanding are the ids of admitted requests not yet completed;
+	// withdrawn are those the client withdrew, whose late answers are dropped.
 	outstanding map[string]bool
 	withdrawn   map[string]bool
 	downloads   map[string]context.CancelFunc
@@ -61,7 +61,15 @@ func (s *Server) serveConn(conn *net.UnixConn) {
 	_ = conn.SetReadDeadline(time.Time{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cl := &client{s: s, conn: conn, hello: h, area: AreaTools(h.Area), ctx: ctx, asked: asked, out: make(chan []byte, 256), outstanding: map[string]bool{}, withdrawn: map[string]bool{}}
+	out := make(chan []byte, 256)
+	enqueue := func(line []byte) {
+		select {
+		case out <- line:
+		default:
+			conn.Close()
+		}
+	}
+	cl := &client{s: s, conn: conn, hello: h, area: AreaTools(h.Area), ctx: ctx, asked: asked, enqueue: enqueue, outstanding: map[string]bool{}, withdrawn: map[string]bool{}}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -77,11 +85,11 @@ func (s *Server) serveConn(conn *net.UnixConn) {
 	writerDone := make(chan struct{})
 	go func() {
 		defer close(writerDone)
-		for line := range cl.out {
+		for line := range out {
 			_ = conn.SetWriteDeadline(time.Now().Add(30 * time.Second))
 			if _, err := conn.Write(append(line, '\n')); err != nil {
 				conn.Close()
-				for range cl.out {
+				for range out {
 				}
 				return
 			}
@@ -96,6 +104,7 @@ func (s *Server) serveConn(conn *net.UnixConn) {
 	}
 	cancel()
 	cl.close()
+	close(out)
 	<-writerDone
 }
 
@@ -112,9 +121,6 @@ func (c *client) close() {
 	for _, id := range ids {
 		c.s.cancel(c, json.RawMessage(id), "client disconnected")
 	}
-	c.mu.Lock()
-	close(c.out)
-	c.mu.Unlock()
 	c.s.signal()
 }
 
@@ -132,27 +138,31 @@ func (c *client) send(line []byte) {
 	if c.closed {
 		return
 	}
-	select {
-	case c.out <- line:
-	default:
-		c.conn.Close()
-	}
+	c.enqueue(line)
 }
 
 func (c *client) reply(id json.RawMessage, result any) {
 	out, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
-	c.send(out)
-	c.finish(id)
+	c.complete(id, out)
 }
 
 func (c *client) errorReply(id json.RawMessage, e *rpcError) {
-	if c.cancelled(id) {
-		c.finish(id)
-		return
-	}
 	out, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "error": e})
-	c.send(out)
-	c.finish(id)
+	c.complete(id, out)
+}
+
+// complete retires an admitted request before the writer can expose its
+// reply. Keep both under mu so a new admission cannot overtake the handoff.
+func (c *client) complete(id json.RawMessage, line []byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	key := string(id)
+	drop := c.closed || c.withdrawn[key]
+	delete(c.outstanding, key)
+	delete(c.withdrawn, key)
+	if !drop {
+		c.enqueue(line)
+	}
 }
 
 // cancelled says the request was withdrawn or its client is gone.

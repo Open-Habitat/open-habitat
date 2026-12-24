@@ -835,6 +835,62 @@ func TestCrashIsNotReplayed(t *testing.T) {
 	}
 }
 
+// The writer can pick up a reply as soon as it is enqueued. Inspect the
+// slot at that handoff, rather than relying on a socket scheduling race.
+func TestReplyReleasesSlotBeforeHandoff(t *testing.T) {
+	id := json.RawMessage(`1`)
+	for _, tc := range []struct {
+		name string
+		run  func(*client)
+	}{
+		{"result", func(c *client) { c.reply(id, struct{}{}) }},
+		{"error", func(c *client) { c.errorReply(id, errStart) }},
+		{"managed tool error", func(c *client) { c.toolOrError(id, "tools/call", errStart, tooloutcome.MicrosoftStart) }},
+		{"upstream", func(c *client) {
+			ch := &child{inflight: map[int64]*call{2: {c: c, id: id}}}
+			c.s.routeResponse(ch, json.RawMessage(`2`), []byte(`{"jsonrpc":"2.0","id":2,"result":{}}`))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &client{
+				s: NewServer(nil, Options{PerClient: 1}), asked: true,
+				outstanding: map[string]bool{}, withdrawn: map[string]bool{},
+			}
+			handoffs := 0
+			c.enqueue = func(line []byte) {
+				handoffs++
+				if len(c.outstanding) != 0 {
+					t.Errorf("reply handed off with its slot still held: %s", line)
+				}
+			}
+			if e := c.begin(id); e != nil {
+				t.Fatal(e)
+			}
+			if e := c.begin(id); e == nil || e.Message != "duplicate request id" {
+				t.Fatalf("duplicate while outstanding: got %v", e)
+			}
+			if e := c.begin(json.RawMessage(`2`)); e != errTooMany {
+				t.Fatalf("concurrent request at capacity: got %v", e)
+			}
+			tc.run(c)
+			if handoffs != 1 {
+				t.Fatalf("got %d replies, want one", handoffs)
+			}
+			if e := c.begin(id); e != nil {
+				t.Fatalf("sequential request reusing the ID: %v", e)
+			}
+			c.withdrawn[string(id)] = true
+			tc.run(c)
+			if handoffs != 1 {
+				t.Fatal("reply handed off for a withdrawn request")
+			}
+			if e := c.begin(id); e != nil || c.cancelled(id) {
+				t.Fatalf("withdrawn request still owns the ID: %v", e)
+			}
+		})
+	}
+}
+
 func TestToolStartAndQueueOutcomesDoNotDispatch(t *testing.T) {
 	h := newHarness(t, Options{PerClient: 1})
 	h.mu.Lock()
@@ -1188,7 +1244,7 @@ func TestGoneClientIsNotAdmitted(t *testing.T) {
 	c := h.dial("a@example.test", "files")
 	text(t, c.call(1, "search-query", map[string]any{}))
 	b, _ := h.srv.resolve("a@example.test")
-	gone := &client{s: h.srv, closed: true, out: make(chan []byte, 1), outstanding: map[string]bool{"9": true}, withdrawn: map[string]bool{}}
+	gone := &client{s: h.srv, closed: true, outstanding: map[string]bool{"9": true}, withdrawn: map[string]bool{}}
 	h.srv.submit(&call{c: gone, id: json.RawMessage("9"), method: "tools/call", params: json.RawMessage(`{"name":"search-query","arguments":{"tag":"ghost"}}`), binding: b})
 	time.Sleep(200 * time.Millisecond)
 	for _, call := range h.lines("calls") {

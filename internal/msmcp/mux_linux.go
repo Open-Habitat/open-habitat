@@ -877,10 +877,6 @@ func (s *Server) routeResponse(ch *child, rawID json.RawMessage, line []byte) {
 	if c.c == nil {
 		return
 	}
-	if c.c.cancelled(c.id) {
-		c.c.finish(c.id)
-		return
-	}
 	var resp map[string]json.RawMessage
 	if json.Unmarshal(line, &resp) != nil {
 		c.fail(errUpstream)
@@ -906,8 +902,7 @@ func (s *Server) routeResponse(ch *child, rawID json.RawMessage, line []byte) {
 	resp["id"] = c.id
 	resp["jsonrpc"] = json.RawMessage(`"2.0"`)
 	out, _ := json.Marshal(resp)
-	c.c.send(out)
-	c.c.finish(c.id)
+	c.c.complete(c.id, out)
 }
 
 func (s *Server) routeProgress(ch *child, params json.RawMessage) {
