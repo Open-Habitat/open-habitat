@@ -20,9 +20,28 @@ async function uncertainSend(page: Page) {
   const send = page.getByTestId("send").and(page.locator('[data-mode="send"]'));
   await field.fill("A synthetic first message");
   await send.click();
+  // The agent's row is drawn at the press, before the host has the message. A
+  // second one pressed before the first is answered waits in the page and is
+  // then steered into the running turn, past the /send answered below. So the
+  // first turn has to be over, for the host and in this page.
+  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+  await expect
+    .poll(
+      async () => {
+        const response = await page.request.get(
+          `/api/v1/conversations/${id.replace(/^pi:/, "")}/status`,
+        );
+        if (!response.ok()) return undefined;
+        const status = await response.json();
+        return `${status.state}/${status.run_active}/${status.turn_settled?.state}`;
+      },
+      { timeout: 20000 },
+    )
+    .toBe("idle/false/settled");
   await expect(
-    page.locator('.ah-feed > li[data-kind="assistant"]'),
-  ).toHaveCount(1);
+    page.locator('[data-testid="stage-reply"][data-reply-role="final"]'),
+  ).toHaveCount(1, { timeout: 20000 });
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0);
   let attempts = 0;
   await page.route("**/api/v1/conversations/*/send", async (route) => {
     attempts++;
