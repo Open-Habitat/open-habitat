@@ -1474,6 +1474,7 @@ export function openOwnerQuestions(branch) {
       else if (action === 'clarify' && open.has(entry_key)) {
         const q = open.get(entry_key);
         if (questionText(entry.data.withdrawal, 1000)) open.delete(entry_key);
+        else if (entry.data.recommended === null) delete q.recommended;
         else if (Number.isInteger(entry.data.recommended) && entry.data.recommended >= 0 && entry.data.recommended < q.options.length) q.recommended = entry.data.recommended;
       }
     } else if (entry.type === 'message' && entry.message?.role === 'user') {
@@ -1607,9 +1608,10 @@ export default function (pi) {
         ...(questionPages ? {
           clarification_id: { type: 'string', maxLength: 36, description: 'The request ID from the question-clarification message.' },
           reply: { type: 'string', maxLength: 4000, description: 'Your Markdown reply to that request.' },
-          withdrawal: { type: 'string', maxLength: 1000, description: 'If withdrawing the question, give the reason instead of a recommendation.' },
+          withdrawal: { type: 'string', maxLength: 1000, description: 'Reason for withdrawing; replaces reply and recommended.' },
           details: { type: 'string', maxLength: 4000, description: 'Free-form Markdown explaining the decision.' },
-          recommended: { type: 'integer', minimum: 0, maximum: 5, description: 'Index of the recommended option (zero-based).' },
+          recommended: { anyOf: [{ type: 'integer', minimum: 0, maximum: 5 }, { type: 'null' }],
+            description: 'Zero-based option index; for clarification of an open question with choices, required (null for no recommendation).' },
           offers: { type: 'array', maxItems: 3, uniqueItems: true, description: 'IDs of views or file offers from this conversation that the owner needs for this question.', items: { type: 'string', pattern: '^[fv][a-z2-7]{26}$' } },
           ready: { type: 'array', maxItems: 3, items: {
             type: 'object', required: ['question', 'answer'],
@@ -1648,8 +1650,12 @@ export default function (pi) {
         if ((reply !== undefined || withdrawal === undefined) && !questionText(reply, 4000)) return invalid('reply', 'use 1–4000 bytes of Markdown');
         if (!clarificationOnBranch(branch, entry_key, clarification_id)) return invalid('entry_key / clarification_id', 'No unanswered clarification with those IDs on this branch');
         const q = open.find(q => q.entry_key === entry_key);
-        if (recommended !== undefined && (!Number.isInteger(recommended) || recommended < 0 || recommended >= (q?.options.length ?? 6))) {
-          return invalid('recommended', 'use the zero-based index of an existing option', q?.options.length === 0 ? examples.clarify : { ...examples.clarify, recommended: 0 });
+        const example = { ...examples.clarify, ...(q?.options.length ? { recommended: null } : {}) };
+        if (q?.options.length && withdrawal === undefined && recommended === undefined) {
+          return invalid('recommended', 'give the current option index (zero-based), or null for no recommendation', example);
+        }
+        if (recommended !== undefined && recommended !== null && (!Number.isInteger(recommended) || recommended < 0 || recommended >= (q?.options.length ?? 6))) {
+          return invalid('recommended', 'use the zero-based index of an existing option, or null for no recommendation', example);
         }
         pi.appendEntry(openQuestionType, { schema_version: 1, action, entry_key, clarification_id, reply: (reply ?? withdrawal).trim(),
           ...(q && recommended !== undefined ? { recommended } : {}), ...(q && withdrawal !== undefined ? { withdrawal: withdrawal.trim() } : {}) });

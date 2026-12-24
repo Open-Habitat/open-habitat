@@ -83,6 +83,10 @@ test('question pages preserve legacy question keys while recording bounded optio
     const clarify = (n, extra = {}) => run({ action: 'clarify', entry_key: opened.entry_key,
       clarification_id: request(n), reply: 'Two sample archives.', ...extra });
     ask(1);
+    const stale = await execute({ action: 'clarify', entry_key: opened.entry_key, clarification_id: request(1), reply: 'Use the other option.' });
+    assert.equal(stale.isError, true);
+    assert.match(stale.content[0].text, /recommended.*null/);
+    assert.equal(openOwnerQuestions(branch)[0].recommended, 0);
     assert.match(await clarify(2), /No unanswered clarification/);
     assert.match(await clarify(1, { entry_key: 'entry-1' }), /No unanswered clarification/);
     assert.match(await clarify(1, { recommended: 2 }), /existing option/);
@@ -90,6 +94,10 @@ test('question pages preserve legacy question keys while recording bounded optio
     assert.match(await clarify(1, { recommended: 1, extra: true }), /question page/);
     assert.equal(openOwnerQuestions(branch)[0].recommended, 1);
     assert.match(await clarify(1), /No unanswered clarification/);
+    ask(4);
+    assert.match(await clarify(4, { recommended: null }), /question page/);
+    assert.equal(branch.at(-1).data.recommended, null);
+    assert.equal(openOwnerQuestions(branch)[0].recommended, undefined);
     ask(2);
     const reason = 'They are already backed up elsewhere.';
     assert.match(await clarify(2, { reply: undefined, withdrawal: reason }), /question page/);

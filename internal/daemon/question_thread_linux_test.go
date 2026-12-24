@@ -67,6 +67,10 @@ func TestQuestionClarificationFollowsNativeBranch(t *testing.T) {
 		t.Fatalf("wrong id changed the thread: %+v", got)
 	}
 	gone := custom("gone", "progress", "clarify", map[string]any{"entry_key": "question", "clarification_id": second, "reply": "Yes.", "withdrawal": "The archives are elsewhere."})
+	clear := custom("clear", "again", "clarify", map[string]any{"entry_key": "question", "clarification_id": second, "reply": "Either is fine.", "recommended": nil})
+	if got := project(opened+ask+confirm+again+clear, 1)[0]; got.Recommended != nil || !got.Changed || got.PriorRecommendation == nil || *got.PriorRecommendation != 0 || got.Thread[1].ReplyID != "clear" {
+		t.Fatalf("explicitly clearing the recommendation did not update the page: %+v", got)
+	}
 	closing := message("answered", "progress", "user", replyblock.Build("question", question, "Keep."))
 	late := custom("late", "answered", "clarify", map[string]any{"entry_key": "question", "clarification_id": second, "reply": "From last week."})
 	if got := project(opened+ask+confirm+again+ignored+gone, 1)[0]; got.Withdrawn == "" || hasOpenQuestion([]openQuestion{got}) {

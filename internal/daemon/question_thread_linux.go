@@ -62,18 +62,29 @@ type questionThread struct {
 }
 
 type clarificationReply struct {
-	Request     string `json:"clarification_id"`
-	Reply       string `json:"reply"`
-	Recommended *int   `json:"recommended"`
-	Withdrawal  string `json:"withdrawal"`
-	id          string
+	Request            string `json:"clarification_id"`
+	Reply              string `json:"reply"`
+	Withdrawal         string `json:"withdrawal"`
+	Recommended        *int
+	setsRecommendation bool // explicit null clears the mark; an absent field is unchanged
+	id                 string
 }
 
 func readClarificationReply(data json.RawMessage, id string) (*clarificationReply, bool) {
-	var reply clarificationReply
-	if !entryIDPattern.MatchString(id) || json.Unmarshal(data, &reply) != nil ||
-		!clarificationID.MatchString(reply.Request) || !boundedQuestionText(reply.Reply, 4000) ||
-		reply.Withdrawal != "" && (!boundedQuestionText(reply.Withdrawal, 1000) || reply.Recommended != nil) ||
+	var record struct {
+		clarificationReply
+		Recommendation json.RawMessage `json:"recommended"`
+	}
+	if !entryIDPattern.MatchString(id) || json.Unmarshal(data, &record) != nil {
+		return nil, false
+	}
+	reply := record.clarificationReply
+	reply.setsRecommendation = len(record.Recommendation) != 0
+	if reply.setsRecommendation && json.Unmarshal(record.Recommendation, &reply.Recommended) != nil {
+		return nil, false
+	}
+	if !clarificationID.MatchString(reply.Request) || !boundedQuestionText(reply.Reply, 4000) ||
+		reply.Withdrawal != "" && (!boundedQuestionText(reply.Withdrawal, 1000) || reply.setsRecommendation) ||
 		reply.Recommended != nil && (*reply.Recommended < 0 || *reply.Recommended > 5) {
 		return nil, false
 	}
@@ -103,13 +114,20 @@ func (q *openQuestion) applyClarification(c questionChange) {
 				return
 			}
 			ask.Reply, ask.ReplyID, ask.State = reply.Reply, reply.id, "replied"
-			if reply.Recommended != nil && (q.Recommended == nil || *q.Recommended != *reply.Recommended) {
+			if reply.setsRecommendation && !sameRecommendation(q.Recommended, reply.Recommended) {
 				q.PriorRecommendation, q.Recommended, q.Changed = q.Recommended, reply.Recommended, true
 			}
 			q.Withdrawn = reply.Withdrawal
 			return
 		}
 	}
+}
+
+func sameRecommendation(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 func (s *conversation) queuedClarifications() map[string][]questionExchange {
