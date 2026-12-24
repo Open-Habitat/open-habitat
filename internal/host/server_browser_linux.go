@@ -193,7 +193,10 @@ func policyStaged(root string, owner uint32) bool {
 
 // ServerBrowserOutcome separates the observed condition from the repair
 // step that stopped. No native diagnostics or repository configuration escape.
-type ServerBrowserOutcome Finding
+type ServerBrowserOutcome struct {
+	Finding
+	FontWarnings []Warning `json:"font_warnings,omitempty"`
+}
 
 func serverBrowserProblem(condition, reason string) *ServerBrowserOutcome {
 	outcome, effect := "verification_failed", serverBrowserEffect
@@ -204,8 +207,8 @@ func serverBrowserProblem(condition, reason string) *ServerBrowserOutcome {
 		outcome, condition = "configuration_failed", reason
 		effect = "Chrome is verified, but its managed configuration could not be applied."
 	}
-	return &ServerBrowserOutcome{Outcome: outcome, Condition: condition, Reason: reason, Effect: effect,
-		Scope: "agents using the server browser", FixSuggestion: ServerBrowserInstallCommand, Verification: ServerBrowserVerifyCommand}
+	return &ServerBrowserOutcome{Finding: Finding{Outcome: outcome, Condition: condition, Reason: reason, Effect: effect,
+		Scope: "agents using the server browser", FixSuggestion: ServerBrowserInstallCommand, Verification: ServerBrowserVerifyCommand}}
 }
 
 // Warning is advisory for the host, never a successful browser check.
@@ -218,6 +221,16 @@ func (r ServerBrowserOutcome) Warning() Warning {
 		message = "Chrome could not be verified (" + r.Condition + "). " + r.Effect
 	}
 	return Warning{"server_browser_" + r.Outcome, message, r.FixSuggestion}
+}
+
+func (r *ServerBrowserOutcome) appendWarnings(warnings []Warning) []Warning {
+	if r == nil {
+		return warnings
+	}
+	if r.Condition != "" {
+		warnings = append(warnings, r.Warning())
+	}
+	return append(warnings, r.FontWarnings...)
 }
 
 var (
@@ -285,6 +298,10 @@ func PreviewServerBrowserInstall(ctx context.Context) ServerBrowserPlan {
 			p.Would = append(p.Would, Action{"server_browser.chrome", "planned", "try_install_or_repair"})
 			p.UnknownUntilApply = append(p.UnknownUntilApply, "google_source_reachable", "apt_candidate", "apt_solution")
 		}
+		if missing, err := missingBrowserFonts(ctx, queryRuntimePackages); err != nil || len(missing) > 0 {
+			p.Would = append(p.Would, Action{"server_browser.fonts", "planned", "try_install_optional_fonts_after_chrome"})
+			p.UnknownUntilApply = append(p.UnknownUntilApply, "font_packages_available")
+		}
 	}
 	return p
 }
@@ -340,10 +357,12 @@ func convergeServerBrowser(ctx context.Context, root string, owner uint32, arch 
 		}
 		return serverBrowserProblem(before.Reason, err.Error())
 	}
+	result := &ServerBrowserOutcome{Finding: Finding{Outcome: "present"}}
 	if installed {
-		return &ServerBrowserOutcome{Outcome: "installed"}
+		result.Outcome = "installed"
 	}
-	return &ServerBrowserOutcome{Outcome: "present"}
+	result.FontWarnings = installBrowserFonts(ctx, run, query)
+	return result
 }
 
 // ServerBrowserCheck observes installed Chrome without writes or network. It
@@ -484,11 +503,9 @@ func installObservedServerBrowser(ctx context.Context, root string, owner uint32
 	// left exactly as the administrator's apt keeps them. apt reports a
 	// failed fetch as success unless told otherwise. HTTPS to Google needs
 	// ca-certificates, a core Ubuntu requirement.
-	network := []string{"-o", "Acquire::Retries=0", "-o", "Acquire::https::Timeout=6", "-o", "Acquire::http::Timeout=6",
-		"-o", "Acquire::AllowInsecureRepositories=false", "-o", "Acquire::AllowDowngradeToInsecureRepositories=false"}
 	if _, err := run(ctx, serverBrowserIndexBudget, "/usr/bin/apt-get", append([]string{"-q", "--error-on=any", "update",
 		"-o", "Dir::Etc::SourceList=" + source, "-o", "Dir::Etc::SourceParts=-",
-		"-o", "APT::Get::List-Cleanup=false"}, network...)...); err != nil {
+		"-o", "APT::Get::List-Cleanup=false"}, browserAPTNetworkOptions...)...); err != nil {
 		return fail(errServerBrowserSource)
 	}
 	name := serverBrowserPackage + ":" + arch
@@ -509,7 +526,7 @@ func installObservedServerBrowser(ctx context.Context, root string, owner uint32
 	}
 	// Bound all package-server waiting without timing out dpkg mid-write.
 	// The install phase may configure dependencies but cannot fetch packages.
-	if _, err := run(ctx, serverBrowserDownloadBudget, "/usr/bin/apt-get", append(append([]string{"--download-only"}, network...), args...)...); err != nil || ctx.Err() != nil {
+	if _, err := run(ctx, serverBrowserDownloadBudget, "/usr/bin/apt-get", browserAPTDownloadArgs(args)...); err != nil || ctx.Err() != nil {
 		return fail(errServerBrowserDownload)
 	}
 	if _, err := run(ctx, 30*time.Minute, "/usr/bin/apt-get", append([]string{"--no-download"}, args...)...); err != nil {

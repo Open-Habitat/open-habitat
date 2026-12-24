@@ -1917,6 +1917,10 @@ candidate refuses with `ubuntu_package_requirement_unsatisfied`; refresh the
 customer repositories or resolve pins/holds. Before an operation starts, obtain a
 fresh plan; continue an incomplete operation with its original approval. Newer installed
 Ubuntu packages satisfy the requirement and do not block check/apply/upgrade.
+The optional server-browser download is separate from the release manifest:
+Google Chrome from Google APT, and `fonts-noto-cjk`, `fonts-noto-core` (with
+`fonts-noto-mono`) and `fonts-noto-color-emoji` from Ubuntu APT. See
+[the browser installation details](#reading-web-pages).
 
 ### Troubleshooting host apt failures
 
@@ -2486,6 +2490,21 @@ install unattended-upgrades, enable APT's periodic jobs, or edit other APT
 files. When removing Habitat, remove only that drop-in (and its `.next`
 staging file, if present); leave the scheduler and other APT policy alone.
 
+Once Chrome is usable, the same step attempts each missing Ubuntu Noto font
+package, on fresh installs and upgrades (including from v0.1.25). The Ubuntu
+24.04 set is about 85 MB to download and 149 MB installed, including the Mono
+dependency. It covers Chinese, Japanese, Korean, Arabic, Hebrew, Indic and
+Thai text, and colour emoji, in both the server browser and agent page reader.
+Chrome's normal fallback respects the page's language when choosing among the
+regional CJK faces; Habitat sets no global font preference. Reopen an already
+running browser if it still shows boxes after the fonts are installed.
+
+Missing fonts do not stop the installation, upgrade or repair command. The
+result's `server_browser.font_warnings` (or `data.font_warnings` from
+`host browser install`) names missing packages and gives the same command to
+retry. If the Ubuntu indexes are stale, refresh them with `sudo apt-get update`
+first. A missing font does not make `host browser check` fail.
+
 `host check` reports whether unattended-upgrades is installed, whether APT's
 periodic refresh and upgrade are scheduled with active timers and loadable
 services, and whether the effective origin lists cover Chrome. An operator
@@ -2552,7 +2571,8 @@ accepted and never downgraded. Browser launches still require a usable,
 verified package and the Chrome sandbox. Read-only checks never contact Google.
 
 Once APT and the Google source are reachable, the administrator can repair or
-add Chrome on the running host, without a new apply plan or service restart:
+add Chrome and its fallback fonts on the running host, without a new apply
+plan or service restart:
 
 ```bash
 sudo /opt/open-habitat/current/open-habitat host browser install --output=jsonl

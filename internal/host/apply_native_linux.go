@@ -475,9 +475,7 @@ func applyNative(ctx context.Context, req ApplyRequest) (ApplyResult, error) {
 	r, e := executeApply(ctx, req, d)
 	r.Administrators = n.roles
 	r.ServerBrowser, e = browserAfterTransition(ctx, req.DryRun, r.Outcome, e, req.Progress, InstallServerBrowser)
-	if r.ServerBrowser != nil && r.ServerBrowser.Condition != "" {
-		r.Warnings = append(r.Warnings, r.ServerBrowser.Warning())
-	}
+	r.Warnings = r.ServerBrowser.appendWarnings(r.Warnings)
 	return r, e
 }
 

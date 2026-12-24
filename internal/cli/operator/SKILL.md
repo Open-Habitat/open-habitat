@@ -136,7 +136,8 @@ What particular signals mean:
   reason. To add or repair it on the running host, use the result's command,
   `sudo /opt/open-habitat/current/open-habitat host browser install --output=jsonl`.
   Verify with `/opt/open-habitat/current/open-habitat host browser check --json`.
-  Do not repeat maintenance just for Chrome.
+  If only `font_warnings` appear, Chrome is usable; retry the same install
+  command when Ubuntu APT is reachable. Do not repeat maintenance for either.
 - Exit 2 is a system or native action failure, so the cause is on the host:
   find and repair it, then continue. Signals exit 130 and 143.
 - `recovery_required` says the durable state does not permit continuing as
@@ -156,7 +157,7 @@ What particular signals mean:
   other than its owner.
 - An exact repeat of a finished apply verifies the native postconditions and
   returns `no_change` without rewriting a receipt or restarting anything;
-  the required Chrome check/install still runs afterwards.
+  the optional browser provisioning still runs afterwards.
 
 If the same refusal returns on unchanged state after the cause you found is
 repaired, the supported commands cannot finish this operation and the
@@ -291,10 +292,10 @@ versions pass. Plans list unmet `ubuntu.package.<name>` actions and simulate
 apt, and refuse on an unavailable or too-old candidate. The binary does not
 update indexes, set holds or ship Ubuntu debs, so bring the apt indexes up to
 date before planning, resolve holds or pins on the customer's side, then take
-a fresh plan. Installing needs repository access. Required Google Chrome is
-an exception: apply and upgrade add its apt repository and install its minimum
-after entry reopens, updating that repository's index. Non-Ubuntu archives are
-exact and pinned by the manifest.
+a fresh plan. Installing needs repository access. After entry reopens, the
+optional browser step adds Google's APT repository for Chrome and uses the
+host's existing Ubuntu indexes for its Noto fonts. Neither download blocks
+maintenance. Non-Ubuntu runtime archives are exact and pinned by the manifest.
 
 ## Preparing, applying, verifying
 

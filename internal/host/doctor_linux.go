@@ -141,9 +141,9 @@ func inspectDoctor(ctx context.Context, s Site, path, serving string) DoctorRepo
 		r.add(doctorRulesFinding(path, err))
 	}
 	if c := ServerBrowserCheck(ctx); c.Status != "pass" {
-		r.add(Finding(*serverBrowserProblem(c.Reason, "")))
+		r.add(serverBrowserProblem(c.Reason, "").Finding)
 	} else if c := ServerBrowserPolicyCheck(); c.Status != "pass" {
-		r.add(Finding(*serverBrowserProblem("google_chrome_minimum_satisfied", c.Reason)))
+		r.add(serverBrowserProblem("google_chrome_minimum_satisfied", c.Reason).Finding)
 	}
 	return r
 }

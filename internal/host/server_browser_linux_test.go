@@ -30,16 +30,18 @@ func TestPageReaderChromeMinimumMatchesRequiredPackage(t *testing.T) {
 }
 
 type fakeApt struct {
-	root      string
-	candidate string
-	fail      string
-	calls     [][]string
-	version   string
-	status    string
-	queryErr  error
-	noRepair  bool
-	altered   bool
-	foreign   bool
+	root             string
+	candidate        string
+	fail             string
+	calls            [][]string
+	version          string
+	status           string
+	queryErr         error
+	noRepair         bool
+	altered          bool
+	foreign          bool
+	fonts            map[string]string
+	fontFetchFailure string
 }
 
 func (f *fakeApt) query(context.Context) ([]byte, error) {
@@ -47,6 +49,9 @@ func (f *fakeApt) query(context.Context) ([]byte, error) {
 		return nil, f.queryErr
 	}
 	base := "base-files\tarm64\t13ubuntu10\tinstall ok installed\n"
+	for name, status := range f.fonts {
+		base += name + "\tall\t1.0-1\t" + status + "\n"
+	}
 	if f.version == "" {
 		return []byte(base), nil
 	}
@@ -64,6 +69,19 @@ func (f *fakeApt) query(context.Context) ([]byte, error) {
 func (f *fakeApt) run(_ context.Context, _ time.Duration, path string, args ...string) ([]byte, error) {
 	call := append([]string{filepath.Base(path)}, args...)
 	f.calls = append(f.calls, call)
+	if len(args) > 0 && strings.HasPrefix(args[len(args)-1], "fonts-noto-") {
+		name := args[len(args)-1]
+		if slices.Contains(args, "--download-only") && name == f.fontFetchFailure {
+			return nil, context.DeadlineExceeded
+		}
+		if slices.Contains(args, "--no-download") {
+			if f.fonts == nil {
+				f.fonts = make(map[string]string)
+			}
+			f.fonts[name] = "install ok installed"
+		}
+		return nil, nil
+	}
 	switch {
 	case f.fail != "" && slices.Contains(call, f.fail):
 		return nil, ErrNativeApply
@@ -280,6 +298,60 @@ func TestOptionalBrowserAfterCompletedTransition(t *testing.T) {
 		if result, err := browserAfterTransition(context.Background(), tc.dryRun, tc.outcome, tc.err, nil, install); result != nil || err != tc.err {
 			t.Fatalf("result=%+v err=%v", result, err)
 		}
+	}
+}
+
+func TestServerBrowserFontsRemainOptionalOnFreshInstallAndUpgrade(t *testing.T) {
+	for _, outcome := range []string{"applied", "upgraded", "no_change"} {
+		t.Run(outcome, func(t *testing.T) {
+			root, owner := operationFixture(t)
+			apt := &fakeApt{root: root, candidate: "158.0.8127.36-1", fonts: map[string]string{}, fontFetchFailure: "fonts-noto-cjk"}
+			wantBrowser := "installed"
+			if outcome != "applied" {
+				apt.version, wantBrowser = apt.candidate, "present"
+				apt.fonts["fonts-noto-color-emoji"] = "hold ok installed"
+				apt.fonts["fonts-noto-core"] = "install ok unpacked"
+				if err := fixtureChromeFiles(root); err != nil {
+					t.Fatal(err)
+				}
+			}
+			install := func(ctx context.Context) *ServerBrowserOutcome {
+				return convergeServerBrowser(ctx, root, owner, "amd64", apt.run, apt.query)
+			}
+			result, err := browserAfterTransition(context.Background(), false, outcome, nil, nil, install)
+			if err != nil || result.Condition != "" || result.Outcome != wantBrowser || len(result.FontWarnings) != 1 {
+				t.Fatalf("result=%+v err=%v", result, err)
+			}
+			warnings := result.appendWarnings(nil)
+			if len(warnings) != 1 || !strings.Contains(warnings[0].Message, "fonts-noto-cjk") || warnings[0].FixSuggestion != ServerBrowserInstallCommand {
+				t.Fatalf("missing font repair instructions: %+v", warnings)
+			}
+			if apt.fonts["fonts-noto-core"] != "install ok installed" || apt.fonts["fonts-noto-color-emoji"] == "" {
+				t.Fatalf("a failed font prevented other scripts from being installed: %v", apt.fonts)
+			}
+			for _, call := range apt.calls {
+				last := call[len(call)-1]
+				if !strings.HasPrefix(last, "fonts-noto-") {
+					continue
+				}
+				if (last == "fonts-noto-cjk" && slices.Contains(call, "--no-download")) ||
+					(last == "fonts-noto-color-emoji" && outcome != "applied") ||
+					!slices.Contains(call, "--no-remove") || !slices.Contains(call, "--no-install-recommends") {
+					t.Fatalf("unsafe or unnecessary font attempt: %v", call)
+				}
+			}
+			apt.fontFetchFailure = ""
+			if result := install(context.Background()); result.Outcome != "present" || len(result.FontWarnings) != 0 || apt.fonts["fonts-noto-cjk"] == "" {
+				t.Fatalf("retry did not add CJK: %+v (%v)", result, apt.fonts)
+			}
+			apt.calls = nil
+			install(context.Background())
+			for _, call := range apt.calls {
+				if call[0] == "apt-get" {
+					t.Fatalf("converged packages should not call apt: %v", call)
+				}
+			}
+		})
 	}
 }
 

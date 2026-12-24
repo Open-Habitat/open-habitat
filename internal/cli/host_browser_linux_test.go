@@ -20,8 +20,9 @@ func TestBrowserInstallStream(t *testing.T) {
 		signal         os.Signal
 		code           int
 	}{
-		{name: "installed", result: host.ServerBrowserOutcome{Outcome: "installed"}, terminal: "result"},
-		{name: "unreachable", result: host.ServerBrowserOutcome{Outcome: "unavailable", Condition: "google_chrome_not_installed", Reason: "google_source_unavailable", FixSuggestion: host.ServerBrowserInstallCommand}, terminal: "error", code: 1},
+		{name: "installed", result: host.ServerBrowserOutcome{Finding: host.Finding{Outcome: "installed"}}, terminal: "result"},
+		{name: "font missing", result: host.ServerBrowserOutcome{Finding: host.Finding{Outcome: "present"}, FontWarnings: []host.Warning{{Code: "server_browser_font_missing", Message: "Browser font package fonts-noto-cjk is not installed", FixSuggestion: host.ServerBrowserInstallCommand}}}, terminal: "result"},
+		{name: "unreachable", result: host.ServerBrowserOutcome{Finding: host.Finding{Outcome: "unavailable", Condition: "google_chrome_not_installed", Reason: "google_source_unavailable", FixSuggestion: host.ServerBrowserInstallCommand}}, terminal: "error", code: 1},
 		{name: "interrupted", terminal: "cancelled", signal: syscall.SIGINT, code: 130},
 		{name: "terminated", terminal: "cancelled", signal: syscall.SIGTERM, code: 143},
 	} {
@@ -47,6 +48,9 @@ func TestBrowserInstallStream(t *testing.T) {
 			var final hostMaintenanceEvent
 			if len(rows) != 2 || json.Unmarshal(rows[1], &final) != nil || final.Event != tc.terminal || final.Seq != 2 {
 				t.Fatalf("output=%q", rows)
+			}
+			if tc.name == "font missing" && (!bytes.Contains(rows[1], []byte(`"font_warnings"`)) || !bytes.Contains(rows[1], []byte(host.ServerBrowserInstallCommand))) {
+				t.Fatalf("missing font retry not reported: %s", rows[1])
 			}
 		})
 	}

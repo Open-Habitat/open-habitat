@@ -37,6 +37,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- The server browser and agent page screenshots can display Chinese, Japanese, Korean, Arabic, Hebrew, Indic and Thai text, and colour emoji, on minimal Ubuntu hosts. Installs and upgrades add fallback fonts when available and give administrators a retry command if any are missing.
 - `host check` and `doctor --host` now report when a managed service or account listener is unavailable, who is affected, and how to start it again. A stopped model-key proxy can no longer look healthy while agent messages fail.
 - `doctor --host` names the affected systemd unit and file when it encounters a local override, including template drop-ins. Its inspection command shows the difference in contents or reports the file owner and mode when there is no content difference.
 - Onboarding and launchers no longer offer choices a site rule has paused. Personal settings say what still works, keep saved connections and schedules visible, and distinguish a pause from missing setup.

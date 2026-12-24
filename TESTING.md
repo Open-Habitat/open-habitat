@@ -569,6 +569,24 @@ outside `/opt/google/chrome` gets no sandbox from Ubuntu's AppArmor profile,
 so that case runs with `--no-sandbox`: it is relaunch evidence, never sandbox
 qualification.
 
+For font coverage, use an Ubuntu 24.04 fixture with the browser's Noto packages,
+or unpack the same Ubuntu debs and point `FONTCONFIG_FILE` at an isolated
+configuration containing their font directories and the packaged CJK rules.
+Use an existing, disposable directory for `OH_BROWSER_NATIVE_FONT_CAPTURE`.
+
+```sh
+umask 077
+OH_BROWSER_NATIVE=/usr/bin/Xtigervnc:/opt/google/chrome/google-chrome \
+OH_BROWSER_NATIVE_FONTS=1 OH_BROWSER_NATIVE_FONT_CAPTURE="$TMPDIR" \
+GOFLAGS='-run=^TestNativeBrowserFontFallback$ -v' \
+  ./scripts/test-focused.sh --area go --go-package ./internal/browserhost
+```
+
+The fixture reads a synthetic page, checks the actual fonts Chrome used (including
+regional variants of the same Han text), and saves `font-fallback.png` for visual
+inspection of text shaping and colour emoji. It does not install packages or
+qualify a live upgrade.
+
 ### Inspect Playwright traces
 
 Record a trace for a focused run with Playwright's `--trace on` (including lab
