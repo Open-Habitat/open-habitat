@@ -46,8 +46,33 @@ func workerTestFile(t *testing.T, path, text string, mode os.FileMode) {
 	}
 }
 
+const deterministicWorkerCatalog = `{"schema_version":1,"catalog_status":"native_cached","models":[` +
+	`{"provider":"anthropic","id":"claude-opus-5-5","name":"Synthetic eligible","thinking_levels":["medium"]},` +
+	`{"provider":"kimi-coding","id":"example","name":"Synthetic restricted","thinking_levels":["medium"]}]}`
+
+// workerCatalogNode short-circuits the native helper's optional catalog lookup
+// so a loaded host cannot turn the fixture's catalog into an empty suggestion
+// list. Every other action still reaches the pinned Pi fixture.
+func workerCatalogNode(t *testing.T, delegate, response string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "node")
+	body := "#!/bin/sh\nfind_action() { while [ $# -gt 3 ]; do shift; done; printf '%s' \"$1\"; }\n" +
+		"if [ \"$(find_action \"$@\")\" = worker-catalog ]; then\n"
+	if response == "" {
+		body += "  exit 1\n"
+	} else {
+		catalog := filepath.Join(t.TempDir(), "catalog.json")
+		workerTestFile(t, catalog, response, 0600)
+		body += "  cat '" + catalog + "'\n  exit 0\n"
+	}
+	body += "fi\nexec '" + delegate + "' \"$@\"\n"
+	workerTestFile(t, path, body, 0700)
+	return path
+}
+
 func TestWorkerModelResolver(t *testing.T) {
 	cfg, runtime, root := workerTestRuntime(t)
+	runtime.Node = workerCatalogNode(t, runtime.Node, deterministicWorkerCatalog)
 	t.Chdir(root)
 	req := workerModelRequest{SchemaVersion: 1, Harness: "pi", Profile: "default", Executable: "pi", Args: []string{}, LaunchDir: root, Interaction: "autonomous"}
 	rules := noSiteRules
@@ -91,10 +116,59 @@ func TestWorkerModelResolver(t *testing.T) {
 	writeWorkspace(&piStartupChoice{Provider: "kimi-coding", Model: "example", Thinking: "medium"})
 	assertRefusal(resolve(), "workspace_default")
 	writeWorkspace(nil)
-	assertRefusal(resolve(), "person_default")
 	if got := resolve("--name", "example worker", "--provider", "anthropic", "--model", "claude-opus-5-5"); got.Model != eligibleWorkerModel || !slices.Equal(got.Args, []string{"--name", "example worker", "--provider", "anthropic", "--model", eligibleWorkerModel}) {
 		t.Fatalf("explicit eligible model preserves other args: %+v", got)
 	}
+	for _, args := range [][]string{{"--model", "anthropic/no-such-model"}, {"--", "--model", eligibleWorkerModel}, {"--agent-dir", cfg.Home}, {"--models", "anthropic/*"}} {
+		if got := resolve(args...); got.Code != "worker_model_required" || got.Model != "" {
+			t.Fatalf("unresolved %v: %+v", args, got)
+		}
+	}
+	workerTestFile(t, settings, `{}`, 0600)
+	const sessionID = "11111111-1111-4111-8111-111111111111"
+	session := filepath.Join(cfg.Home, "worker.jsonl")
+	workerTestFile(t, session, `{"type":"session","version":3,"id":"`+sessionID+`","cwd":`+strconvQuote(root)+`}`+"\n"+`{"type":"model_change","id":"abcd1234","parentId":null,"provider":"kimi-coding","modelId":"example"}`+"\n", 0600)
+	if err := json.Unmarshal([]byte(`{"harness":"pi","session_id":"`+sessionID+`","path":`+strconvQuote(session)+`}`), &req.Resume); err != nil {
+		t.Fatal(err)
+	}
+	// A resident's recorded model, not its original argv, must be checked.
+	assertRefusal(resolve("--model", eligibleWorkerModel), "explicit")
+}
+
+func TestWorkerModelResolverNativeDefaults(t *testing.T) {
+	cfg, runtime, root := workerTestRuntime(t)
+	runtime.Node = workerCatalogNode(t, runtime.Node, deterministicWorkerCatalog)
+	t.Chdir(root)
+	req := workerModelRequest{SchemaVersion: 1, Harness: "pi", Profile: "default", Executable: "pi", Args: []string{}, LaunchDir: root, Interaction: "autonomous"}
+	resolve := func(args ...string) workerModelReply {
+		t.Helper()
+		req.Args = append([]string{}, args...)
+		var out bytes.Buffer
+		b, _ := json.Marshal(req)
+		if err := resolveWorkerModelWire(context.Background(), cfg, bytes.NewReader(b), &out, func() (*core.PiRuntimeConfig, error) { return runtime, nil }, noSiteRules); err != nil {
+			t.Fatal(err)
+		}
+		var reply workerModelReply
+		if err := json.Unmarshal(out.Bytes(), &reply); err != nil {
+			t.Fatal(err)
+		}
+		return reply
+	}
+	assertRefusal := func(got workerModelReply, source string) {
+		t.Helper()
+		if got.Code != ScheduleModelInteractiveOnly || !strings.Contains(got.Message, restrictedWorkerModel+" käy vain keskusteluihin") || !strings.Contains(got.Message, "uutta idempotenssiavainta") ||
+			got.Detail == nil || got.Detail.Provider+"/"+got.Detail.Model != restrictedWorkerModel || got.Detail.Source != source || got.Detail.Reason != "chat_only" ||
+			!slices.Contains(got.Detail.Alternatives, eligibleWorkerModel) || slices.Contains(got.Detail.Alternatives, restrictedWorkerModel) {
+			t.Fatalf("expected structured %s refusal: %+v (detail %+v)", source, got, got.Detail)
+		}
+	}
+	settings := filepath.Join(cfg.Home, ".pi", "agent", "settings.json")
+	workerTestFile(t, settings, `{"defaultProvider":"kimi-coding","defaultModel":"example"}`, 0600)
+	id := workspaceID(cfg, Workspace{Name: "project"})
+	if _, err := applyPreferences(cfg.Home, preferencesWrite{Language: new("fi"), WorkspaceModel: &workspaceModelChange{id: id, choice: nil}}); err != nil {
+		t.Fatal(err)
+	}
+	assertRefusal(resolve(), "person_default")
 	workerTestFile(t, settings, `{"defaultProvider":"anthropic","defaultModel":"claude-opus-5-5"}`, 0600)
 	if got := resolve(); got.Model != eligibleWorkerModel {
 		t.Fatalf("native eligible default: %+v", got)
@@ -111,23 +185,47 @@ func TestWorkerModelResolver(t *testing.T) {
 	if err := os.Remove(projectSettings); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"--model", "anthropic/no-such-model"}, {"--", "--model", eligibleWorkerModel}, {"--agent-dir", cfg.Home}, {"--models", "anthropic/*"}} {
-		if got := resolve(args...); got.Code != "worker_model_required" || got.Model != "" {
-			t.Fatalf("unresolved %v: %+v", args, got)
-		}
-	}
 	workerTestFile(t, settings, `{}`, 0600)
 	if got := resolve(); got.Code != "worker_model_required" {
 		t.Fatalf("ambiguous native default: %+v", got)
 	}
-	const sessionID = "11111111-1111-4111-8111-111111111111"
-	session := filepath.Join(cfg.Home, "worker.jsonl")
-	workerTestFile(t, session, `{"type":"session","version":3,"id":"`+sessionID+`","cwd":`+strconvQuote(root)+`}`+"\n"+`{"type":"model_change","id":"abcd1234","parentId":null,"provider":"kimi-coding","modelId":"example"}`+"\n", 0600)
-	if err := json.Unmarshal([]byte(`{"harness":"pi","session_id":"`+sessionID+`","path":`+strconvQuote(session)+`}`), &req.Resume); err != nil {
-		t.Fatal(err)
+}
+
+func TestWorkerModelResolverKeepsRefusalWithoutCatalog(t *testing.T) {
+	for name, response := range map[string]string{
+		"unavailable": `{"schema_version":1,"catalog_status":"unavailable","models":[]}`,
+		"failed read": "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg, runtime, root := workerTestRuntime(t)
+			runtime.Node = workerCatalogNode(t, runtime.Node, response)
+			t.Chdir(root)
+			writeWorkspace := func() {
+				t.Helper()
+				id := workspaceID(cfg, Workspace{Name: "project"})
+				if _, err := applyPreferences(cfg.Home, preferencesWrite{Language: new("fi"), WorkspaceModel: &workspaceModelChange{id: id, choice: &piStartupChoice{Provider: "kimi-coding", Model: "example", Thinking: "medium"}}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			writeWorkspace()
+			req := workerModelRequest{SchemaVersion: 1, Harness: "pi", Profile: "default", Executable: "pi", Args: []string{}, LaunchDir: root, Interaction: "autonomous"}
+			b, _ := json.Marshal(req)
+			var out bytes.Buffer
+			if err := resolveWorkerModelWire(context.Background(), cfg, bytes.NewReader(b), &out, func() (*core.PiRuntimeConfig, error) { return runtime, nil }, noSiteRules); err != nil {
+				t.Fatal(err)
+			}
+			var reply workerModelReply
+			if err := json.Unmarshal(out.Bytes(), &reply); err != nil {
+				t.Fatal(err)
+			}
+			if reply.Code != ScheduleModelInteractiveOnly || !strings.Contains(reply.Message, restrictedWorkerModel+" käy vain keskusteluihin") ||
+				reply.Detail == nil || reply.Detail.Provider+"/"+reply.Detail.Model != restrictedWorkerModel ||
+				reply.Detail.Source != "workspace_default" || reply.Detail.Reason != "chat_only" ||
+				reply.Detail.Alternatives == nil || len(reply.Detail.Alternatives) != 0 {
+				t.Fatalf("unavailable catalog changed the refusal: %+v (detail %+v)", reply, reply.Detail)
+			}
+		})
 	}
-	// A resident's recorded model, not its original argv, must be checked.
-	assertRefusal(resolve("--model", eligibleWorkerModel), "explicit")
 }
 
 func TestWorkerModelPinRoundTripsProviderPrefixedID(t *testing.T) {
