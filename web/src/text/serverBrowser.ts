@@ -7,7 +7,7 @@ import { catalog, formatNumber, plural } from "../i18n";
 const fi = {
   ownBrowser: "Oma selain",
   runtimeMissing:
-    "Tällä palvelimella ei ole käyttövalmista selainta. Ylläpitäjä voi asentaa tai korjata selaimen.",
+    "Tällä palvelimella ei ole käyttövalmista selainta. Palvelimen ylläpitäjä voi asentaa tai korjata selaimen.",
   windows: (n: number) => (n === 1 ? "1 ikkuna" : `${n} ikkunaa`),
   stop: "Sulje selain",
   takeControl: "Ota ohjaus",
@@ -202,7 +202,7 @@ const fi = {
 export const serverBrowserText = catalog(fi, {
   ownBrowser: "Your browser",
   runtimeMissing:
-    "This server has no browser ready to use. The administrator can install or repair it.",
+    "This server has no browser ready to use. The server administrator can install or repair it.",
   windows: (n: number) => (n === 1 ? "1 window" : `${n} windows`),
   stop: "Close browser",
   takeControl: "Take control",

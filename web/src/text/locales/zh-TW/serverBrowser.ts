@@ -3,7 +3,8 @@ import { serverBrowserText } from "../../serverBrowser";
 
 export default locale("zh-TW", serverBrowserText, {
   ownBrowser: "你的瀏覽器",
-  runtimeMissing: "這台伺服器沒有可用的瀏覽器。管理員可以安裝或修復瀏覽器。",
+  runtimeMissing:
+    "這台伺服器沒有可用的瀏覽器。請伺服器的維運人員安裝或修復瀏覽器。",
   windows: (n: number) => `${n}個視窗`,
   stop: "關閉瀏覽器",
   takeControl: "接手控制",

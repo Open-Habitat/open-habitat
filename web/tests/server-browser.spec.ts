@@ -204,7 +204,7 @@ test("@server-browser explains unavailable Chrome and notices it added without a
     "Tällä palvelimella ei ole käyttövalmista selainta",
   );
   await expect(panel).toContainText(
-    "Ylläpitäjä voi asentaa tai korjata selaimen",
+    "Palvelimen ylläpitäjä voi asentaa tai korjata selaimen",
   );
   await expect(panel).not.toContainText("host browser install");
   expect(starts).toBe(0);
@@ -213,7 +213,7 @@ test("@server-browser explains unavailable Chrome and notices it added without a
   await page.getByTestId("menu-settings").click();
   const setting = page.getByTestId("browser-settings-unavailable");
   await expect(setting).toContainText(
-    "Ylläpitäjä voi asentaa tai korjata selaimen",
+    "Palvelimen ylläpitäjä voi asentaa tai korjata selaimen",
   );
   await expect(setting).not.toContainText("host browser install");
   await fixture(page, "installed=on");

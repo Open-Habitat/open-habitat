@@ -3,7 +3,8 @@ import { serverBrowserText } from "../../serverBrowser";
 
 export default locale("zh-CN", serverBrowserText, {
   ownBrowser: "你的浏览器",
-  runtimeMissing: "此服务器没有可用的浏览器。管理员可以安装或修复浏览器。",
+  runtimeMissing:
+    "此服务器没有可用的浏览器。服务器管理员可以安装或修复浏览器。",
   windows: (n: number) => `${n}个窗口`,
   stop: "关闭浏览器",
   takeControl: "接管控制",
