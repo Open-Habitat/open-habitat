@@ -472,6 +472,7 @@ function BrowserConversationContent({
   archive,
   onArchive,
   archiveNotice,
+  onDeferredStopAbandoned,
   onClose,
   onRename,
   archiveBusy,
@@ -520,6 +521,7 @@ function BrowserConversationContent({
     origin?: "foot",
   ) => Promise<boolean>;
   archiveNotice?: ReactNode;
+  onDeferredStopAbandoned?: (identity: string) => void;
   onClose?: (agent: Agent) => Promise<unknown>;
   onRename?: Pick<RailRename, "save" | "state">;
   archiveBusy?: boolean;
@@ -2284,6 +2286,14 @@ function BrowserConversationContent({
   const deferredStop = useRef<
     { id: string; target: HeldStopTarget } | undefined
   >(undefined);
+  useEffect(
+    () => () => {
+      if (!deferredStop.current) return;
+      deferredStop.current = undefined;
+      onDeferredStopAbandoned?.(identity);
+    },
+    [identity, onDeferredStopAbandoned],
+  );
   const instance = statusInstance(current);
   const canDeferStop = !!(
     id &&

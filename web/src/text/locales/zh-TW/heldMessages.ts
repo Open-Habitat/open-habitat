@@ -10,6 +10,7 @@ export default locale("zh-TW", heldMessagesText, {
   manyNotDelivered: "這些訊息沒有送出，已放回輸入框。",
   alreadyTaken: "代理已經收下這則訊息。",
   stopNotDone: "未能停止這則等待中的訊息。",
+  stopLeft: "離開對話前，停止請求未送出。",
   stopUncertain: "無法確認是否已停止。伺服器確認之前，訊息會繼續保留。",
   restartFailed: "無法重新啟動代理。你的訊息都還在。",
 });

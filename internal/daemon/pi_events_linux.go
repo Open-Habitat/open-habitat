@@ -542,7 +542,6 @@ func (c *ConversationController) drain(s *conversation) {
 			if s.state == "idle" || s.state == "rejected" {
 				s.handoffTurnUnknown = c.retireHandoffLocked(s.id) != nil
 				s.state = "accepted"
-				s.promptIDs = nil // a deferred Stop of the preceding prompt cannot act here
 				s.turnGeneration++
 			}
 		}
@@ -571,6 +570,9 @@ func (c *ConversationController) drain(s *conversation) {
 		settled := frame.Type == "agent_settled"
 		turn := s.turnGeneration
 		if settled {
+			// Settlement retires the Stop target even if a queue write is
+			// still pending and a native extension starts the next turn.
+			s.heldStopTurn = false
 			s.runActive = false
 			s.lastUsed = time.Now()
 			s.question = nil // any unanswered UI request is no longer pending after Pi settled

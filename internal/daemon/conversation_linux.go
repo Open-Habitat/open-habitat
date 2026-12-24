@@ -296,6 +296,7 @@ type conversation struct {
 	launchChoice *piStartupChoice // explicit model flags of a created conversation, reused if its first start fails
 	interrupted  bool             // the child ended during a turn; its end is unconfirmed until the next prompt
 	promptIDs    []string         // every command ID the outstanding native prompt carries
+	heldStopTurn bool             // a held prompt is still this turn, even if a queue write changes s.command
 	idleSince    time.Time        // first consecutive idle observation; reset by busy observations
 	lastUsed     time.Time        // last start or prompt; makeRoom stops the longest unused idle child first
 	presentAt    time.Time        // the browser's latest report that the person is here (POST .../presence)
@@ -1698,7 +1699,7 @@ func (c *ConversationController) beginPrompt(s *conversation, kind string, ids [
 		for _, id := range ids {
 			c.receipt(s, id, "pending")
 		}
-		s.promptIDs = ids
+		s.promptIDs, s.heldStopTurn = ids, false
 	}
 	s.command = ids[len(ids)-1]
 	c.pauseRecap(s)
@@ -2173,7 +2174,7 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 		snapshotError(w, 409, "control_uncertain")
 		return
 	}
-	if body.Target != nil && (s.state != "accepted" || s.settled || !body.Target.matches(c, s.promptIDs)) {
+	if body.Target != nil && !body.Target.matchesTurn(c, s) {
 		c.mu.Unlock()
 		snapshotError(w, 409, "stop_target_changed")
 		return
@@ -2310,7 +2311,7 @@ func (c *ConversationController) abort(w http.ResponseWriter, r *http.Request, i
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
-	if body.Target != nil && (s.state != "accepted" || s.settled || !body.Target.matches(c, s.promptIDs)) {
+	if body.Target != nil && !body.Target.matchesTurn(c, s) {
 		c.mu.Unlock()
 		snapshotError(w, 409, "stop_target_changed")
 		return

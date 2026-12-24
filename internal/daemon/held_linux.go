@@ -513,6 +513,7 @@ func (c *ConversationController) takeHeldLocked(s *conversation) (heldBatch, boo
 		}
 	}
 	c.beginPrompt(s, "send", b.ids)
+	s.heldStopTurn = true
 	return b, true
 }
 
@@ -589,6 +590,10 @@ func (t *heldStopTarget) matches(c *ConversationController, ids []string) bool {
 		}
 	}
 	return true
+}
+
+func (t *heldStopTarget) matchesTurn(c *ConversationController, s *conversation) bool {
+	return s.heldStopTurn && s.state == "accepted" && !s.settled && t.matches(c, s.promptIDs)
 }
 
 // cancelHeld removes every held message and returns exactly those texts, in

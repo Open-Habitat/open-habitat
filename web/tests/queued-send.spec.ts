@@ -596,6 +596,28 @@ test("@queued-send Stop of a waiting message reports when its turn has already e
   expect(await nativeUserTexts(page, id)).toEqual(["ennen pysäytystä", text]);
 });
 
+test("@queued-send leaving the conversation drops the pending Stop and says so", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const text = "tämä viesti jää keskusteluun";
+  const { id, releaseStatus } = await stopWhileReading(page, text);
+  try {
+    await page
+      .getByTestId("workspace-navigation")
+      .getByTestId("workspace-without-metadata")
+      .click();
+    await expect(page.getByTestId("toast")).toHaveText(
+      "Pysäytyspyyntö ei lähtenyt ennen kuin poistuit keskustelusta.",
+    );
+  } finally {
+    releaseStatus();
+  }
+  await expect
+    .poll(() => nativeUserTexts(page, id))
+    .toEqual(["ennen pysäytystä", text]);
+});
+
 type HandoverSample = { waiting: number; native: boolean; processes: boolean };
 
 /** Samples every 25 ms whether the message is drawn as waiting, as native

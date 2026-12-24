@@ -13,6 +13,7 @@ const fi = {
   manyNotDelivered: "Viestit eivät lähteneet. Ne ovat taas kentässä.",
   alreadyTaken: "Agentti ehti jo ottaa viestin.",
   stopNotDone: "Odottavan viestin pysäytys ei onnistunut.",
+  stopLeft: "Pysäytyspyyntö ei lähtenyt ennen kuin poistuit keskustelusta.",
   stopUncertain:
     "Pysäytyksen tulos on epävarma. Viestejä ei palautettu ilman daemonin kuittausta.",
   restartFailed:
@@ -28,6 +29,7 @@ export const heldMessagesText = catalog(fi, {
   manyNotDelivered: "The messages did not go out. They are back in the field.",
   alreadyTaken: "The agent had already taken the message.",
   stopNotDone: "The waiting message could not be stopped.",
+  stopLeft: "Stop was not sent before you left the conversation.",
   stopUncertain:
     "It is unclear whether stopping worked. The messages stay held until the server confirms.",
   restartFailed: "The agent could not be restarted. Your messages are safe.",

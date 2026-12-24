@@ -680,7 +680,7 @@ export function useConversationActions({
     void runStop(wanted.command, wanted.target);
   });
   const stopNow = (target?: HeldStopTarget) => {
-    if (!current || !csrf) return;
+    if (!current || !csrf || stopWanted.current) return;
     const wanted = {
       id: current.agent_id,
       command: crypto.randomUUID(),

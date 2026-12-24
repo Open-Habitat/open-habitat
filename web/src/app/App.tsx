@@ -44,6 +44,7 @@ import { OnboardingRoute, signInStep } from "../components/OnboardingFrame";
 import { PageNotice } from "../components/PageNotice";
 import type { ReturnConversation } from "../components/ReturnView";
 import type { SectionChoice } from "../components/SectionFilter";
+import { ToastRegion } from "../components/Status";
 import { StatusBell } from "../components/StatusBell";
 import {
   UpgradeBanner,
@@ -56,6 +57,7 @@ import { agentResourcesText } from "../text/agentResources";
 import { appText } from "../text/app";
 import { archiveNoticeText } from "../text/archiveNotice";
 import { conversationLinkText } from "../text/conversationLink";
+import { heldMessagesText } from "../text/heldMessages";
 import { multiplayerText } from "../text/multiplayer";
 import { namingText } from "../text/naming";
 import { navigationText } from "../text/navigation";
@@ -591,6 +593,12 @@ export function App() {
   >();
   const [profileSkipped, setProfileSkipped] = useState(false);
   const identity = hostSnapshot?.identity.web_identity_id;
+  const [abandonedStop, setAbandonedStop] = useState<string>();
+  useEffect(() => {
+    if (!abandonedStop) return;
+    const timer = window.setTimeout(() => setAbandonedStop(undefined), 6000);
+    return () => window.clearTimeout(timer);
+  }, [abandonedStop]);
   // Whom a page opened without a connection may show the unsent writing of.
   useEffect(() => {
     if (identity && (phase === "authenticated" || phase === "stale"))
@@ -4014,6 +4022,7 @@ export function App() {
                     archiveBusy={!!pendingArchive}
                     archiving={pendingArchive?.value === "archived"}
                     onArchive={changeArchive}
+                    onDeferredStopAbandoned={setAbandonedStop}
                     archiveNotice={
                       archiveNotice?.placement === "foot"
                         ? archiveFeedback
@@ -4348,6 +4357,11 @@ export function App() {
                 modeBar={
                   <>
                     <ExplainMode />
+                    {identity && abandonedStop === identity ? (
+                      <ToastRegion
+                        message={textNow(heldMessagesText).stopLeft}
+                      />
+                    ) : null}
                     <ServerBrowserKeeper identity={identity} csrf={csrf} />
                     <SwitcherHost
                       snapshot={snapshot}

@@ -2085,7 +2085,7 @@ export function Composer({
       aria-busy={agentStopping || undefined}
       title={stopTarget.tip}
       // TooltipButton replaces its trigger for native disabled buttons.
-      // A recheck keeps this trigger mounted and has no click or key action.
+      // Keep the trigger mounted during a recheck, even when it cannot act.
       aria-disabled={!stopTarget.run || undefined}
       disabled={stopping === "pending" || stopping === "uncertain"}
       onClick={stopTarget.run}
