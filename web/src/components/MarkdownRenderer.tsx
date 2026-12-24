@@ -14,7 +14,7 @@ import ReactMarkdown, {
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { attachmentURL } from "../app/attachments";
-import { liveText } from "../i18n";
+import { liveText, useLanguage } from "../i18n";
 import { markdownRendererText } from "../text/markdownRenderer";
 import { AttachmentPreview } from "./AttachmentPreview";
 import { ControlButton, ExternalLink, IconButton } from "./ControlElements";
@@ -470,6 +470,9 @@ const MarkdownRenderer = memo(function MarkdownRenderer({
   breaks?: boolean;
   document?: boolean;
 }) {
+  // Its buttons and captions are read when it renders, and nothing else would
+  // render it again when the person changes the language.
+  useLanguage();
   const home = useContext(FileLinkHome);
   const { frontmatter, body } = document
     ? splitFrontmatter(text)

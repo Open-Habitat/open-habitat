@@ -14,7 +14,7 @@ import {
   WorkerVoice,
   workerLive,
 } from "../components/Spinoffs";
-import { textNow, useText } from "../i18n";
+import { textNow, useLanguage, useText } from "../i18n";
 import { spinoffConversationText } from "../text/spinoffConversation";
 import { spinoffsText } from "../text/spinoffs";
 import { contextUsage } from "./contextUsage";
@@ -279,6 +279,8 @@ function WorkerConversation({
   }, [availability]);
   const working = run?.state === "working";
   const entries = transcript?.entries;
+  const language = useLanguage();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the rows keep catalog labels.
   const items = useMemo(() => {
     if (!timeline || !entries || availability !== "available") return [];
     const list = timeline(
@@ -307,6 +309,7 @@ function WorkerConversation({
     }
     return list;
   }, [
+    language,
     timeline,
     entries,
     availability,
