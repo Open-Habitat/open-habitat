@@ -2,13 +2,14 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: in-progress
 priority: normal
 provenance: other
 provenance_detail: browser spec run
 source_ref: taskfleet:01maks9gxyj197khpk4h1pp47y/finding:stop-press-lost-while-status-stale
 originating_run: 01maks9gxyj197khpk4h1pp47y
 originating_run_kind: spinoff
+preparation: ready
 ---
 
 # Stop pressed while the status is read again does nothing
