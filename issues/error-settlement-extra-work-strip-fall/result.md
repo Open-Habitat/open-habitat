@@ -6,7 +6,7 @@ The reading-position code now measures the rendered loss around a following read
 
 `web/tests/next-waiting-row.spec.ts` checks consecutive Chromium frames at 1440 and 390 CSS pixels; the error can lift the bubble first and hide a fall in a before-and-after check. The trace witnesses the extra strip below the error, then records 49 px of retained space and no downward frame at either width. The waiting offer, direct answer, queue and wake also show no downward frame. A fitting first answer needs no spacer and an older message stays still in a scrolled-up view. The artificial closure loses 66 px at both widths: it holds with the rule and falls the full 66 px with the spacer disabled.
 
-The focused Chromium run passed 19 cases, including the shared reader at both widths. Biome, TypeScript and 2,818 web tests passed. Independent Astra review found two release issues (native input can resize before `input`, and new reply text need not resize). Both were fixed with focused regression tests in `web/src/app/readingLayoutSpace.test.tsx`. Browser evidence is synthetic; it does not exercise a live provider or mobile Safari.
+The focused Chromium run passed 19 reading-position cases, including the shared reader at both widths. Biome, TypeScript and the web unit and component suite passed. Independent Astra review found two release issues (native input can resize before `input`, and new reply text need not resize). Both were fixed with focused regression tests in `web/src/app/readingLayoutSpace.test.tsx`. Browser evidence is synthetic; it does not exercise a live provider or mobile Safari.
 
 ## Decisions for later review
 
