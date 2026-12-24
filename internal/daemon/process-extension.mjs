@@ -1659,7 +1659,8 @@ export default function (pi) {
         }
         pi.appendEntry(openQuestionType, { schema_version: 1, action, entry_key, clarification_id, reply: (reply ?? withdrawal).trim(),
           ...(q && recommended !== undefined ? { recommended } : {}), ...(q && withdrawal !== undefined ? { withdrawal: withdrawal.trim() } : {}) });
-        return result(q ? 'Clarification posted to the conversation and question page.' : 'The question is closed. Clarification posted to the conversation only.');
+        const where = q ? 'the conversation and question page' : 'the conversation only';
+        return result(`The response is already visible in ${where}. Do not repeat it in your assistant message.`);
       }
       const unused = ['clarification_id', 'reply', 'withdrawal',
         ...(!questionPages || action !== 'open' ? ['details', 'recommended', 'ready', 'offers'] : []),

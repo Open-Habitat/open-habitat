@@ -91,7 +91,7 @@ test('question pages preserve legacy question keys while recording bounded optio
     assert.match(await clarify(1, { entry_key: 'entry-1' }), /No unanswered clarification/);
     assert.match(await clarify(1, { recommended: 2 }), /existing option/);
     assert.match(await clarify(1, { recommended: 1, withdrawal: 'No longer needed.' }), /withdrawal/);
-    assert.match(await clarify(1, { recommended: 1, extra: true }), /question page/);
+    assert.match(await clarify(1, { recommended: 1, extra: true }), /already visible.*Do not repeat/);
     assert.equal(openOwnerQuestions(branch)[0].recommended, 1);
     assert.match(await clarify(1), /No unanswered clarification/);
     ask(4);
@@ -105,7 +105,7 @@ test('question pages preserve legacy question keys while recording bounded optio
     assert.equal(branch.at(-1).data.withdrawal, reason);
     assert.equal(openOwnerQuestions(branch).some(q => q.entry_key === opened.entry_key), false);
     ask(3);
-    assert.match(await clarify(3, { recommended: 0 }), /conversation only/);
+    assert.match(await clarify(3, { recommended: 0 }), /conversation only.*Do not repeat/);
     assert.equal(branch.at(-1).data.recommended, undefined);
   } finally {
     if (previous === undefined) delete globalThis[key]; else globalThis[key] = previous;
