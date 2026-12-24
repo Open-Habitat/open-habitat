@@ -21,7 +21,7 @@ test('owner tool records one question per ask and closes it by native key', asyn
     const run = async args => (await tools.get('open_questions').execute('call', args, undefined, undefined, ctx)).content[0].text;
     const args = { action: 'open', text: 'Which day?', options: ['Tuesday', 'Wednesday'] };
     assert.equal(tools.get('open_questions').parameters.properties.details, undefined);
-    assert.match(await run({ ...args, details: 'Until the deadline.' }), /Invalid arguments/);
+    assert.match(await run({ ...args, details: 'Until the deadline.' }), /details/);
     const opened = JSON.parse(await run(args));
     assert.equal(opened.entry_key, 'entry-0');
     assert.deepEqual(JSON.parse(await run(args)), opened);
@@ -56,7 +56,8 @@ test('question pages preserve legacy question keys while recording bounded optio
       appendEntry: (customType, data) => branch.push({ type: 'custom', customType, data, id: `entry-${branch.length}`, timestamp: stamp }),
     });
     const ctx = { sessionManager: { getBranch: () => branch, getLeafId: () => branch.at(-1)?.id, getSessionId: () => 'fixture' } };
-    const run = async args => (await questions.execute('call', args, undefined, undefined, ctx)).content[0].text;
+    const execute = args => questions.execute('call', args, undefined, undefined, ctx);
+    const run = async args => (await execute(args)).content[0].text;
     const prepared = { question: 'What is inside?', answer: 'Two sample archives.' };
     const view = `v${'a'.repeat(26)}`;
     const args = { action: 'open', text: 'Delete the old backups?', details: 'The archives take **4 GB**.',
@@ -66,7 +67,11 @@ test('question pages preserve legacy question keys while recording bounded optio
       assert.doesNotMatch(await run({ ...args, ...invalid }), /^\{/);
     }
     assert.equal(branch.length, 0);
-    const opened = JSON.parse(await run(args));
+    const refused = await execute({ action: 'open', text: ' ' });
+    assert.equal(refused.isError, true);
+    assert.match(refused.content[0].text, /text.*\{"action":"open","text":/);
+    assert.notEqual(questions.parameters.additionalProperties, false);
+    const opened = JSON.parse(await run({ ...args, entry_key: 'model-invented', extra: 'ignored' }));
     assert.deepEqual(opened, { entry_key: 'entry-0', text: args.text, options: ['Keep', 'Delete'], effects: ['', 'Free up 4 GB.'],
       details: args.details, recommended: 0, ready: [prepared], offers: [view] });
     assert.deepEqual(JSON.parse(await run({ action: 'list' })), [opened]);
@@ -81,8 +86,8 @@ test('question pages preserve legacy question keys while recording bounded optio
     assert.match(await clarify(2), /No unanswered clarification/);
     assert.match(await clarify(1, { entry_key: 'entry-1' }), /No unanswered clarification/);
     assert.match(await clarify(1, { recommended: 2 }), /existing option/);
-    assert.match(await clarify(1, { recommended: 1, withdrawal: 'No longer needed.' }), /Invalid/);
-    assert.match(await clarify(1, { recommended: 1 }), /question page/);
+    assert.match(await clarify(1, { recommended: 1, withdrawal: 'No longer needed.' }), /withdrawal/);
+    assert.match(await clarify(1, { recommended: 1, extra: true }), /question page/);
     assert.equal(openOwnerQuestions(branch)[0].recommended, 1);
     assert.match(await clarify(1), /No unanswered clarification/);
     ask(2);

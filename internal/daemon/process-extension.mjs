@@ -1402,14 +1402,18 @@ const questionText = (value, limit) => typeof value === 'string' && value.trim()
 const questionOptions = options => Array.isArray(options) && options.length <= 6 && options.every(option => questionText(option, 160));
 const questionEffect = value => questionText(value, 240) && [...value].length <= 60 && !/[\r\n]/.test(value);
 const questionReady = ready => Array.isArray(ready) && ready.length <= 3 && ready.every(item =>
-  item && Object.keys(item).length === 2 && questionText(item.question, 480) && questionText(item.answer, 1600));
+  item && questionText(item.question, 480) && questionText(item.answer, 1600));
 const questionOffers = offers => Array.isArray(offers) && offers.length <= 3 &&
   new Set(offers).size === offers.length && offers.every(id => typeof id === 'string' && /^[fv][a-z2-7]{26}$/.test(id));
+function questionDetailsError({ details, recommended, ready, offers }, options) {
+  if (details !== undefined && !questionText(details, 4000)) return ['details', 'use 1–4000 bytes of Markdown'];
+  if (recommended !== undefined && (!Number.isInteger(recommended) || recommended < 0 || recommended >= options.length)) return ['recommended', 'use the zero-based index of an existing option'];
+  if (ready !== undefined && !questionReady(ready)) return ['ready', 'use up to three {question, answer} pairs with non-empty text'];
+  if (offers !== undefined && !questionOffers(offers)) return ['offers', 'use up to three distinct view or file offer IDs'];
+  return null;
+}
 function questionDetails({ details, recommended, ready, offers }, options, effects) {
-  if ((details !== undefined && !questionText(details, 4000)) ||
-      (recommended !== undefined && (!Number.isInteger(recommended) || recommended < 0 || recommended >= options.length)) ||
-      (ready !== undefined && !questionReady(ready)) ||
-      (offers !== undefined && !questionOffers(offers))) return null;
+  if (questionDetailsError({ details, recommended, ready, offers }, options)) return null;
   return {
     ...(details !== undefined ? { details: details.trim() } : {}),
     ...(effects.some(Boolean) ? { effects } : {}),
@@ -1425,7 +1429,7 @@ function questionChoices(choices, expanded) {
     if (questionText(choice, 160)) {
       options.push(choice.trim());
       effects.push('');
-    } else if (expanded && choice && Object.keys(choice).length === 2 && questionText(choice.label, 160) && questionEffect(choice.effect)) {
+    } else if (expanded && choice && questionText(choice.label, 160) && questionEffect(choice.effect)) {
       options.push(choice.label.trim());
       effects.push(choice.effect.trim());
     } else return null;
@@ -1589,13 +1593,13 @@ export default function (pi) {
   const { questionPages } = launchFacts;
   const visibleQuestion = q => questionPages ? q : { entry_key: q.entry_key, text: q.text, options: q.options };
   const optionLabel = { type: 'string', maxLength: 160 };
-  const optionWithEffect = { type: 'object', additionalProperties: false, required: ['label', 'effect'],
+  const optionWithEffect = { type: 'object', required: ['label', 'effect'],
     properties: { label: optionLabel, effect: { type: 'string', maxLength: 60 } } };
   pi.registerTool?.({
     name: 'open_questions', label: 'Open questions', exposure: 'model-only',
     description: 'List, ask or close non-blocking questions for the conversation owner. Use open to ask once, with optional choices. Close when answered in ordinary text. An answer quoting the question in Habitat already closes it.' + (questionPages ? ' Use clarify to answer a question-clarification request in the conversation and on the question page.' : ''),
     parameters: {
-      type: 'object', additionalProperties: false, required: ['action'],
+      type: 'object', required: ['action'],
       properties: {
         action: { type: 'string', enum: ['list', 'open', 'close', ...(questionPages ? ['clarify'] : [])] },
         entry_key: { type: 'string', maxLength: 128 }, text: { type: 'string', maxLength: 480 },
@@ -1608,7 +1612,7 @@ export default function (pi) {
           recommended: { type: 'integer', minimum: 0, maximum: 5, description: 'Index of the recommended option (zero-based).' },
           offers: { type: 'array', maxItems: 3, uniqueItems: true, description: 'IDs of views or file offers from this conversation that the owner needs for this question.', items: { type: 'string', pattern: '^[fv][a-z2-7]{26}$' } },
           ready: { type: 'array', maxItems: 3, items: {
-            type: 'object', additionalProperties: false, required: ['question', 'answer'],
+            type: 'object', required: ['question', 'answer'],
             properties: { question: { type: 'string', maxLength: 480 }, answer: { type: 'string', maxLength: 1600 } },
           } },
         } : {}),
@@ -1616,49 +1620,65 @@ export default function (pi) {
     },
     async execute(_id, args, signal, _update, ctx) {
       const result = text => ({ content: [{ type: 'text', text }], details: null });
+      const fail = text => ({ ...result(text), isError: true });
       if (signal?.aborted || turn.mode === 'text_only' || turn.subject || turn.by === 'participant' || process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${ctx.sessionManager.getSessionId()}`) {
-        return result('Open questions belong to the owner in a Habitat conversation.');
+        return fail('Open questions belong to the owner in a Habitat conversation.');
       }
       const branch = ctx.sessionManager.getBranch();
       const open = openOwnerQuestions(branch);
       const { action, entry_key, clarification_id, reply, recommended, withdrawal } = args;
+      const examples = {
+        open: { action: 'open', text: 'Which day?' },
+        list: { action: 'list' },
+        close: { action: 'close', entry_key: '<question key from list>' },
+        clarify: { action: 'clarify', entry_key: '<question key>', clarification_id: '<request ID>', reply: 'Here is why.' },
+      };
+      const invalid = (field, why, example = Object.hasOwn(examples, action) ? examples[action] : examples.list) =>
+        fail(`${field}: ${why}. Example: ${JSON.stringify(example)}`);
+      if (!Object.hasOwn(examples, action) || action === 'clarify' && !questionPages) {
+        return invalid('action', questionPages ? 'use list, open, close or clarify' : 'use list, open or close', examples.list);
+      }
       if (action === 'clarify') {
-        if (!questionPages || Object.keys(args).some(key => !['action', 'entry_key', 'clarification_id', 'reply', 'recommended', 'withdrawal'].includes(key)) ||
-            typeof entry_key !== 'string' || !questionKey.test(entry_key) || typeof clarification_id !== 'string' || !clarificationID.test(clarification_id) ||
-            (reply !== undefined || withdrawal === undefined) && !questionText(reply, 4000) ||
-            (withdrawal !== undefined && (!questionText(withdrawal, 1000) || recommended !== undefined)) ||
-            (recommended !== undefined && (!Number.isInteger(recommended) || recommended < 0 || recommended > 5))) return result('Invalid clarification reply.');
-        if (!clarificationOnBranch(branch, entry_key, clarification_id)) return result('No unanswered clarification with those IDs on this branch.');
+        if (typeof entry_key !== 'string' || !questionKey.test(entry_key)) return invalid('entry_key', 'copy the question key from the clarification request');
+        if (typeof clarification_id !== 'string' || !clarificationID.test(clarification_id)) return invalid('clarification_id', 'copy the request ID from the clarification request');
+        if (withdrawal !== undefined && (!questionText(withdrawal, 1000) || recommended !== undefined)) {
+          const { reply: _, ...ids } = examples.clarify;
+          return invalid('withdrawal', 'give a reason of 1–1000 bytes without recommended', { ...ids, withdrawal: 'This decision was made elsewhere.' });
+        }
+        if ((reply !== undefined || withdrawal === undefined) && !questionText(reply, 4000)) return invalid('reply', 'use 1–4000 bytes of Markdown');
+        if (!clarificationOnBranch(branch, entry_key, clarification_id)) return invalid('entry_key / clarification_id', 'No unanswered clarification with those IDs on this branch');
         const q = open.find(q => q.entry_key === entry_key);
-        if (q && recommended !== undefined && recommended >= q.options.length) return result('The recommendation must name an existing option.');
+        if (recommended !== undefined && (!Number.isInteger(recommended) || recommended < 0 || recommended >= (q?.options.length ?? 6))) {
+          return invalid('recommended', 'use the zero-based index of an existing option', q?.options.length === 0 ? examples.clarify : { ...examples.clarify, recommended: 0 });
+        }
         pi.appendEntry(openQuestionType, { schema_version: 1, action, entry_key, clarification_id, reply: (reply ?? withdrawal).trim(),
           ...(q && recommended !== undefined ? { recommended } : {}), ...(q && withdrawal !== undefined ? { withdrawal: withdrawal.trim() } : {}) });
         return result(q ? 'Clarification posted to the conversation and question page.' : 'The question is closed. Clarification posted to the conversation only.');
       }
-      if (clarification_id !== undefined || reply !== undefined || withdrawal !== undefined) return result('Invalid arguments for this action.');
-      const hasDetails = ['details', 'recommended', 'ready', 'offers'].some(key => args[key] !== undefined);
-      if (hasDetails && (!questionPages || args.action !== 'open')) return result('Invalid arguments for this action.');
-      if (args.action === 'list' && args.text === undefined && args.options === undefined && args.entry_key === undefined) {
-        return result(JSON.stringify(open.map(visibleQuestion)));
-      }
-      if (args.action === 'open' && args.entry_key === undefined && questionText(args.text, 480)) {
-        const choices = questionChoices(args.options ?? [], questionPages);
-        if (!choices) return result('Use short choices and a single short line for each effect.');
+      const unused = ['clarification_id', 'reply', 'withdrawal',
+        ...(!questionPages || action !== 'open' ? ['details', 'recommended', 'ready', 'offers'] : []),
+        ...(action !== 'open' ? ['text', 'options'] : []), ...(action === 'list' ? ['entry_key'] : [])];
+      const wrong = unused.find(key => args[key] !== undefined);
+      if (wrong) return invalid(wrong, `leave it out for ${action}`);
+      if (action === 'list') return result(JSON.stringify(open.map(visibleQuestion)));
+      if (action === 'open') {
+        if (!questionText(args.text, 480)) return invalid('text', 'use a non-empty question of at most 480 bytes');
+        const choices = questionChoices(args.options === undefined ? [] : args.options, questionPages);
+        if (!choices) return invalid('options', 'use up to six short choices and a single short line for each effect', { ...examples.open, options: ['Tuesday', 'Wednesday'] });
         const { options, effects } = choices;
+        const wrongDetail = questionDetailsError(args, options);
+        if (wrongDetail) return invalid(...wrongDetail, { ...examples.open, text: args.text, ...(options.length ? { options } : {}) });
         const extra = questionDetails(args, options, effects);
-        if (!extra) return result('The explanation, recommendation, prepared answers or offer IDs are invalid.');
         const text = args.text.trim();
         const same = open.find(q => q.text === text && JSON.stringify(q.options) === JSON.stringify(options));
         if (same) return result(JSON.stringify(visibleQuestion(same)));
-        if (open.length >= maxOpenQuestions) return result('Too many open questions. Close one before asking another.');
+        if (open.length >= maxOpenQuestions) return fail('Too many open questions. Close one before asking another.');
         pi.appendEntry(openQuestionType, { schema_version: 1, action: 'open', text, options, ...extra });
         return result(JSON.stringify({ entry_key: ctx.sessionManager.getLeafId(), text, options, ...extra }));
       }
-      if (args.action === 'close' && args.text === undefined && args.options === undefined && typeof args.entry_key === 'string' && questionKey.test(args.entry_key)) {
-        if (open.some(q => q.entry_key === args.entry_key)) pi.appendEntry(openQuestionType, { schema_version: 1, action: 'close', entry_key: args.entry_key });
-        return result('Question is no longer open.');
-      }
-      return result('Use list, open with a short question and optional short choices, or close with the question entry_key.');
+      if (typeof entry_key !== 'string' || !questionKey.test(entry_key)) return invalid('entry_key', 'use a question key from list');
+      if (open.some(q => q.entry_key === entry_key)) pi.appendEntry(openQuestionType, { schema_version: 1, action: 'close', entry_key });
+      return result('Question is no longer open.');
     },
   });
   const ownerSource = s => s === 'rpc' || s === 'interactive';
