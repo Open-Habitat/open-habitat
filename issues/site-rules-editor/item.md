@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-24
 type: feature
 status: open
 priority: normal
@@ -24,3 +24,9 @@ An installed editor should be pausable without dismantling its origin or deletin
 - [ ] Honor profile and origin prerequisites and the existing file lock. Check gateway entry, handoff and relay plus daemon launch. Off closes active relays and stops the managed editor without touching workspaces.
 - [ ] Gallery remains the default; builtin suppresses the gallery and personal extensions on next launch, not merely their installation UI. Preserve installed files. Show restart timing before saving.
 - [ ] Test existing and stale sessions, direct launch, missing profile, file precedence, next-start flags and restoration of personal extensions.
+
+## Comments
+
+### 2026-12-24T03:20:31Z · @audit
+
+rules.go registers editor.extensions and the editor already supports builtin mode. The managed editor on/off rule is absent. Add the editor switch, enforce it at entry, relay and launch, stop active sessions and read extension policy from effective facts on restart. Prove restoration without deleting files.
