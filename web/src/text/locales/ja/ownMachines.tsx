@@ -58,7 +58,7 @@ export default locale("ja", ownMachinesText, {
   tsPill: {
     unavailable: "利用できません",
     site_paused: "管理者が一時停止",
-    rules_unavailable: "利用制限を確認できません",
+    rules_unavailable: "利用制限を確認できませんでした",
     off: "未接続",
     stopped: "停止中",
     login: "サインイン待ち",

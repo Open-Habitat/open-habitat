@@ -13,7 +13,7 @@ export default locale("ja", schedulesText, {
     site_disabled:
       "管理者がこのサーバーのスケジュール実行をオフにしています。保存したスケジュールの確認、一時停止、削除は引き続きできます。",
     site_rules_unavailable:
-      "スケジュール実行の上限を確認できませんでした。スケジュールは引き続き表示されます。もう一度試すか、管理者に相談してください。",
+      "スケジュール実行の制限を確認できませんでした。スケジュールは引き続き表示されます。もう一度試すか、管理者に相談してください。",
   },
   loading: "スケジュールを読み込んでいます…",
   loadFailed: "スケジュールを読み込めませんでした。",
@@ -106,7 +106,7 @@ export default locale("ja", schedulesText, {
     capability_off: "サイトのルールにより、モデルは一時停止中です",
     site_disabled:
       "この実行が始まる前に、管理者がスケジュール実行を一時停止しました",
-    site_rules_unavailable: "スケジュール実行の上限を確認できませんでした",
+    site_rules_unavailable: "スケジュール実行の制限を確認できませんでした",
     start_unavailable: "会話を開始できませんでした",
   },
   noConversation: "会話なし",

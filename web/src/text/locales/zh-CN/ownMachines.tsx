@@ -60,9 +60,9 @@ export default locale("zh-CN", ownMachinesText, {
   tsUnavailable:
     "此服务器尚未提供Tailscale。它由服务器管理员启用；你无需安装任何东西。",
   tsPaused:
-    "管理员已暂停 Habitat 的 Tailscale 连接。已保存的电脑仍在列表中。远程电脑上的 SSH 密钥条目不会被删除。请在下方查看删除命令。",
+    "管理员已暂停Habitat的Tailscale连接。仍可查看已保存的电脑，以及用于移除远程电脑上SSH密钥条目的命令。",
   tsRulesUnavailable:
-    "无法检查Tailscale的使用限制。仍可查看保存的设备和移除SSH密钥的命令。请重试或联系管理员。",
+    "无法检查Tailscale的使用限制。仍可查看已保存的电脑，以及用于移除远程电脑上SSH密钥条目的命令。请重试或联系管理员。",
   tsStopped: "Habitat的Tailscale设备已在你的账号中，但没有运行。",
   start: "启动",
   tsPending: "正在登录Tailscale，尚未完成。",
