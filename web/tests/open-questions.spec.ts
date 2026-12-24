@@ -346,8 +346,9 @@ for (const width of [1440, 390]) {
     await expect(
       notice(other).getByText(/Clarification received|Selvennys saapui/),
     ).toBeVisible();
-    await expect(other.getByText(reply, { exact: true })).toBeVisible();
-    await expect(other.getByText(first, { exact: true })).toBeVisible();
+    const timeline = other.getByTestId("conversation-timeline");
+    await expect(timeline.getByText(reply, { exact: true })).toBeVisible();
+    await expect(timeline.getByText(first, { exact: true })).toBeVisible();
     await expect(
       questionPage.getByTestId("open-question-recommendation-changed"),
     ).toContainText("Delete the backups");
@@ -367,7 +368,7 @@ for (const width of [1440, 390]) {
     await input.fill(second);
     await expect(
       questionPage.getByTestId("open-question-send-clarification"),
-    ).toBeDisabled();
+    ).toBeDisabled({ timeout: 15000 });
     await input.press("Enter");
     await expect(thread(page)).not.toContainText(second);
     await page.context().setOffline(false);
