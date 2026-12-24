@@ -39,7 +39,8 @@ export default locale("ja", trashText, {
     "先にファイルを保存してください。停止すると、自分のすべてのワークスペースでエディターが閉じます。そのあと、もう一度確認してください。",
   processBefore: "プロセス",
   processAfter: "が、ワークスペースのディレクトリの中で動作しています。",
-  processHow: "プロセスを終了するか、プロセスの作業場所を別のディレクトリに移してください。",
+  processHow:
+    "プロセスを終了するか、プロセスの作業場所を別のディレクトリに移してください。",
   runBefore: "Taskfleetの実行",
   runAfter: "が、リポジトリを使っています。",
   runHow: "実行が終わるまで待つか、次のコマンドでキャンセルしてください：",
@@ -124,7 +125,9 @@ export default locale("ja", trashText, {
   checking: (name) => (
     <>ワークスペース「{name}」が使われていないか確認しています…</>
   ),
-  checkFailedTitle: (name) => <>ワークスペース「{name}」を確認できませんでした</>,
+  checkFailedTitle: (name) => (
+    <>ワークスペース「{name}」を確認できませんでした</>
+  ),
   close: "閉じる",
   recheck: "もう一度確認",
   blockedTitle: (name) => <>現在、ワークスペース「{name}」は削除できません</>,
@@ -213,8 +216,8 @@ export default locale("ja", trashText, {
   emptyOpen: "ゴミ箱を空にする…",
   trashIntro: (dir, tool) => (
     <>
-      削除したフォルダは、完全に削除するまで、そのままここに残ります。これは自分のホームディレクトリのゴミ箱（
-      {dir}）で、{tool}からも見えます。
+      削除したフォルダは、完全に削除するまで、そのままここに残ります。場所は
+      {dir}（自分のホームディレクトリのゴミ箱）で、{tool}からも見えます。
     </>
   ),
   trashReadFailed: "ゴミ箱を読み込めませんでした。",

@@ -236,8 +236,8 @@ export default locale("ja", ownMachinesText, {
   ),
   joined: (name, address) => (
     <>
-      <b>Habitatはあなたのネットワークに接続されています。</b>デバイス名は{name}（
-      {address}）です。
+      <b>Habitatはあなたのネットワークに接続されています。</b>デバイス名は{name}
+      （{address}）です。
     </>
   ),
   signInTailscale: (phone) =>
@@ -370,7 +370,8 @@ export default locale("ja", ownMachinesText, {
     tailscale_unavailable: "このサーバーではTailscaleを利用できません。",
     services_unavailable:
       "このサーバーで、自分のアカウントのサービスを起動できませんでした。サーバーの管理者が修正できます。",
-    tailscale_off: "HabitatはあなたのTailscaleネットワークに接続されていません。",
+    tailscale_off:
+      "HabitatはあなたのTailscaleネットワークに接続されていません。",
     peer_missing:
       "このコンピューターは、もう自分のTailscaleネットワークにありません。",
     machine_missing: "このコンピューターは、もうHabitatにありません。",
