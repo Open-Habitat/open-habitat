@@ -23,3 +23,9 @@ The page https://open-habitat.ai/translate/ja.html is published. The GitHub form
 ### 2026-12-24T21:13:51Z · @issuectl
 
 Linked the Japanese review page in the translation form, README and CONTRIBUTING; verified YAML parsing and HTTP 200 on all three review pages and the form.
+
+## Decisions
+
+### 2026-12-24T21:14:18Z · @conductor
+
+Only the form keeps the Japanese link. The request to Japanese readers in README and CONTRIBUTING.md is withdrawn again: TRANSLATING.md says it waits for the first feedback on the Chinese versions, and the brief for this fix overlooked that.

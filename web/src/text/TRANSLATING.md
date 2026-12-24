@@ -92,9 +92,11 @@ readers names it earlier, because it says what is missing.
 The reviewer need not program or read this repository. Native readers are
 wanted for every Beta language, and the request to them is public: the
 website's pages <https://open-habitat.ai/translate/zh-CN.html>,
-<https://open-habitat.ai/translate/zh-TW.html> and
-<https://open-habitat.ai/translate/ja.html>. The README and `CONTRIBUTING.md`
-ask for readers of each Beta language. Wherever we ask, we say that
+<https://open-habitat.ai/translate/zh-TW.html> and, from the first release
+that has the language, <https://open-habitat.ai/translate/ja.html>. The README
+and `CONTRIBUTING.md` ask for Chinese readers; a language is added there when
+its readers are asked for, which for Japanese waits for the first feedback on
+the Chinese versions. Wherever we ask, we say that
 AI drafted the translation and that it is marked Beta, that the first parts
 matter most and that ten minutes help. Corrections come back through the
 GitHub issue form "Review a translation", with the reader's language and
