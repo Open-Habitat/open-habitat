@@ -600,6 +600,61 @@ func TestHeldStopCannotActOnLaterMessages(t *testing.T) {
 	}
 }
 
+// A steer can still await its receipt when the held turn settles and an
+// extension starts the next one. The receipt makes that turn accepted while
+// promptIDs still names the held message, so only settlement ends the target.
+func TestHeldStopEndsWithItsTurn(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("start-delay", "0.5")
+	h.setFile("prompt-hold", "1")
+	c, stop := h.daemon()
+	defer stop()
+	defer h.setFile("prompt-hold", "")
+	id := h.create(c)
+	if w := h.send(c, id, "Held example", heldA); w.Code != 200 || !strings.Contains(w.Body.String(), `"held"`) {
+		t.Fatalf("held send: %d %s", w.Code, w.Body.String())
+	}
+	target := &heldStopTarget{Instance: c.journal.instance, Messages: []string{heldA}}
+	h.eventually("the held turn is the target", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		s := c.sessions[id]
+		return s.runActive && target.matchesTurn(c, s)
+	})
+	c.mu.Lock()
+	s := c.sessions[id]
+	c.beginPrompt(s, "steer", []string{heldB})
+	c.mu.Unlock()
+	h.setFile("prompt-hold", "")
+	h.eventually("the held turn settles under the pending steer", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return s.settled && s.state == "pending"
+	})
+	s.rpc.events <- json.RawMessage(`{"type":"agent_start"}`)
+	h.eventually("the next turn runs", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return s.runActive && !s.settled
+	})
+	c.finishPrompt(s, "steer", []string{heldB}, "Steer example", nil, "accepted", false, nil)
+	c.mu.Lock()
+	state, ids := s.state, strings.Join(s.promptIDs, ",")
+	c.mu.Unlock()
+	if state != "accepted" || ids != heldA {
+		t.Fatalf("next turn: state=%s prompt=%s", state, ids)
+	}
+	body := fmt.Sprintf(`{"command_id":%q,"stop_target":{"instance":%q,"messages":[%q]}`, heldC, target.Instance, heldA)
+	for name, w := range map[string]*httptest.ResponseRecorder{
+		"clear": h.post(func(w http.ResponseWriter, r *http.Request) { c.clearQueue(w, r, id) }, body+`,"unanswered":true}`),
+		"abort": h.post(func(w http.ResponseWriter, r *http.Request) { c.abort(w, r, id) }, body+"}"),
+	} {
+		if w.Code != 409 || !strings.Contains(w.Body.String(), `"stop_target_changed"`) {
+			t.Fatalf("%s reached the next turn: %d %s", name, w.Code, w.Body.String())
+		}
+	}
+}
+
 // The same race before the held start has replaced the dead handle with a
 // child: taking the message back after the wake leaves the start running.
 func TestAWakeBeforeTheHeldChildExistsKeepsTheStart(t *testing.T) {
