@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -60,6 +61,20 @@ func cleanProcessDirectory(dir string) string {
 		}
 	}
 	return dir
+}
+
+func cleanProcessName(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if r < 32 || r == 127 {
+			return ' '
+		}
+		return r
+	}, name)
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "process"
+	}
+	return prefixBytes(name, 200)
 }
 
 func validArchiveProcessWire(p archiveProcessWire) bool {
@@ -212,7 +227,7 @@ type processStopOutcome struct {
 // stopProcessesForArchive lists the companion's exact instances, requires
 // agreement for every live work process, and stops all live instances
 // (work with SIGTERM, automatic waits with SIGKILL).
-func stopProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList []archiveProcessStop) processStopOutcome {
+func stopProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList []archiveProcessStop, includeDirectory bool) processStopOutcome {
 	pctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	records, ok := rpc.archiveProcesses(pctx)
 	cancel()
@@ -229,13 +244,23 @@ func stopProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList []archi
 			work = append(work, p)
 		}
 	}
+	clean := func(list []archiveProcessWire) []archiveProcessWire {
+		if includeDirectory {
+			return list
+		}
+		out := append([]archiveProcessWire{}, list...)
+		for i := range out {
+			out[i].Directory = ""
+		}
+		return out
+	}
 	agreed := map[string]string{}
 	for _, a := range agreedList {
 		agreed[a.ID] = a.Token
 	}
 	for _, p := range work {
 		if agreed[p.ID] != p.Token {
-			return processStopOutcome{kind: "refused", refused: archiveRecordsWire(work)}
+			return processStopOutcome{kind: "refused", refused: clean(archiveRecordsWire(work))}
 		}
 	}
 	if len(liveRecords) == 0 {
@@ -260,7 +285,7 @@ func stopProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList []archi
 				out = append(out, p)
 			}
 		}
-		return out
+		return clean(out)
 	}
 	switch reply.Result {
 	case "refused":
@@ -268,14 +293,14 @@ func stopProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList []archi
 		if !valid {
 			return processStopOutcome{kind: "unknown"}
 		}
-		return processStopOutcome{kind: "refused", refused: wire}
+		return processStopOutcome{kind: "refused", refused: clean(wire)}
 	case "failed":
 		stoppedWire, validStopped := archiveWireList(reply.Stopped)
 		remainingWire, validRemaining := archiveWireList(reply.Remaining)
 		if !validStopped || !validRemaining {
 			return processStopOutcome{kind: "unknown"}
 		}
-		return processStopOutcome{kind: "failed", stopped: workStopped(stoppedWire), remaining: remainingWire}
+		return processStopOutcome{kind: "failed", stopped: workStopped(stoppedWire), remaining: clean(remainingWire)}
 	case "stopped":
 		stoppedWire, valid := archiveWireList(reply.Stopped)
 		if !valid {

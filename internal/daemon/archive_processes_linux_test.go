@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http/httptest"
@@ -104,6 +105,9 @@ func TestArchiveStopsRealChildProcessOnlyAfterAgreement(t *testing.T) {
 	agreed := h.archiveAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}})
 	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_processes"`) {
 		t.Fatalf("agreed archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	if strings.Contains(agreed.Body.String(), `"directory"`) {
+		t.Fatalf("archive reply added a field older pages reject: %s", agreed.Body.String())
 	}
 	if h.live(c, id) {
 		t.Fatal("archived conversation kept its Pi")
@@ -379,5 +383,47 @@ func TestArchiveStopsOutsideWriterSoOtherConversationsContinue(t *testing.T) {
 	}
 	if w := <-done; w.Code != 200 {
 		t.Fatalf("first archive: %d %s", w.Code, w.Body.String())
+	}
+}
+
+// Once stopping began, a closed tab must not cancel the archive of what
+// already stopped.
+func TestArchiveCommitSurvivesACancelledRequestAfterStops(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-stop-delay", "0.4")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Käynnistä", activityCommand(1))
+	h.quiescent(c, id)
+	sessions, err := nativeSessions(c.nativeCfg())
+	if err != nil {
+		t.Fatal(err)
+	}
+	observation := ""
+	for _, n := range sessions {
+		if n.id == id {
+			observation = archiveObservation(n)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		w := httptest.NewRecorder()
+		c.archiveInput(ctx, w, id, archiveRequest{WorkspaceID: h.workspace, Archived: true, ObservationToken: observation, PreviousArchive: "active", StopProcesses: []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}}})
+		done <- w
+	}()
+	h.eventually("archive stop began", func() bool {
+		_, err := os.Stat(filepath.Join(h.root, "background-stop-started"))
+		return err == nil
+	})
+	cancel()
+	if w := <-done; w.Code != 200 {
+		t.Fatalf("archive cancelled during stop: %d %s", w.Code, w.Body.String())
+	}
+	state, err := loadVisibility(h.root)
+	if err != nil || archiveFact(state, nil, "pi:"+id) != "archived" {
+		t.Fatalf("cancelled request lost the archive: %v %v", state, err)
 	}
 }

@@ -383,7 +383,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 				liveNow := liveChild(session)
 				c.mu.Unlock()
 				if liveNow && rpc != nil {
-					out := stopProcessesForArchive(context.Background(), rpc, in.StopProcesses)
+					out := stopProcessesForArchive(context.Background(), rpc, in.StopProcesses, false)
 					switch out.kind {
 					case "unknown":
 						writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
@@ -447,10 +447,20 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			}
 		}
 	}
+	commitCtx := ctx
 	if !writerHeld {
-		// Stopping ran outside the writer; take it again for the commit and
-		// check what another operation may have changed meanwhile.
-		if code := cloneWriter.waitBriefly(ctx, "workspace_archive_running"); code != "" {
+		// Stopping ran outside the writer; once it began, a browser reload or
+		// closed tab must not cancel the commit of what already stopped.
+		commitCtx = context.WithoutCancel(ctx)
+		code := ""
+		if stoppedAnything {
+			waitCtx, cancel := context.WithTimeout(commitCtx, 15*time.Second)
+			code = cloneWriter.wait(waitCtx, "workspace_archive_running")
+			cancel()
+		} else {
+			code = cloneWriter.waitBriefly(commitCtx, "workspace_archive_running")
+		}
+		if code != "" {
 			if stoppedAnything {
 				writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), map[string]any{"stopped_processes": stoppedProcesses})
 			} else {
@@ -484,7 +494,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	}
 	if in.Archived && !permitHeld {
 		var ok bool
-		releasePermit, ok = c.proofPermit(ctx)
+		releasePermit, ok = c.proofPermit(commitCtx)
 		if !ok {
 			failCommit()
 			return

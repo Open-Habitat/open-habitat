@@ -513,12 +513,12 @@ func moveHandoffState(home string, now time.Time, link handoffLink, workers []na
 func (c *ConversationController) transferHandoffMove(source, dest *conversation, o *handoffAttempt, link handoffLink, workers []nativeSpinoff) bool {
 	runOwnersLock.Lock()
 	defer runOwnersLock.Unlock()
-	wakesLock.Lock()
-	defer wakesLock.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
+	wakesLock.Lock()
+	defer wakesLock.Unlock()
 	if c.closed || c.sessions[source.id] != source || !o.current(source) || c.sessions[dest.id] != dest ||
 		dest.handoff != nil && dest.handoff.starting || !handoffEnabled(c.home) || !handoffPersonal(c.home, source.id) || !handoffPersonal(c.home, dest.id) {
 		return false

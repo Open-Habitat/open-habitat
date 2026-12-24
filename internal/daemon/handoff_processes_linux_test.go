@@ -443,3 +443,39 @@ func TestHandoffNamesAProcessThatArrivedAfterTheQuestion(t *testing.T) {
 		t.Fatalf("agreed both: %d %s", third.Code, third.Body.String())
 	}
 }
+
+func TestHandoffRecoveryLeavesAKeptSourceAfterItsOfferRetired(t *testing.T) {
+	home := t.TempDir()
+	root := filepath.Join(home, ".pi", "agent", "sessions")
+	if err := os.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+		t.Fatal(err)
+	}
+	from := "11111111-1111-4111-8111-111111111112"
+	to := "22222222-2222-4222-8222-222222222223"
+	key := "33333333-3333-4333-8333-333333333334"
+	destPath := filepath.Join(root, "dest.jsonl")
+	destBody := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"cwd":%q}`+"\n", to, home) +
+		fmt.Sprintf(`{"type":"custom_message","id":"opening","parentId":null,"customType":"oh-conversation-handoff","display":true,"content":"Synthetic","details":{"id":%q}}`+"\n", key)
+	if err := os.WriteFile(destPath, []byte(destBody), 0600); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	link := handoffLink{From: from, To: to, Key: key, ContinuedTitle: "Kept open", Began: now.Format(time.RFC3339Nano)}
+	state, err := loadVisibility(home)
+	if err != nil || putHandoff(state, link) != nil || saveVisibility(home, state) != nil {
+		t.Fatal("persist kept handoff")
+	}
+	wake := scheduledWake{ID: "wk_1234567890abcdef", AgentID: "pi:" + from, At: stamp(now.Add(time.Hour)), SetAt: stamp(now.Add(-time.Hour)), SetBy: "agent", Status: "pending", Note: "Synthetic reminder"}
+	if err := saveWakes(home, wakesFile{SchemaVersion: 1, Wakes: []scheduledWake{wake}}, now); err != nil {
+		t.Fatal(err)
+	}
+	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}, sessions: map[string]*conversation{}}
+	c.recoverHandoffs(context.Background())
+	wakes, err := readWakes(home)
+	if err != nil || len(wakes.Wakes) != 1 || wakes.Wakes[0].AgentID != "pi:"+from {
+		t.Fatalf("recovery moved a kept source's wake: %+v %v", wakes.Wakes, err)
+	}
+}

@@ -768,9 +768,9 @@ func (c *ConversationController) handoffWork(ctx context.Context, s *conversatio
 func handoffStoppedPayload(stopped []archiveProcessWire) []map[string]any {
 	out := make([]map[string]any, 0, len(stopped))
 	for _, p := range stopped {
-		item := map[string]any{"name": p.Name, "command": p.CommandPreview}
-		if p.Directory != "" {
-			item["directory"] = p.Directory
+		item := map[string]any{"name": cleanProcessName(p.Name), "command": p.CommandPreview}
+		if dir := cleanProcessDirectory(p.Directory); dir != "" {
+			item["directory"] = dir
 		}
 		out = append(out, item)
 	}
@@ -785,11 +785,11 @@ func (p *piRPC) handoffProcessStopped(ctx context.Context, id, generation, key s
 	return err == nil && reply.Written
 }
 
-func (c *ConversationController) tellSourceStopped(ctx context.Context, s *conversation, key string, stopped []archiveProcessWire) {
+func (c *ConversationController) tellSourceStopped(s *conversation, key string, stopped []archiveProcessWire) {
 	if len(stopped) == 0 || s == nil || s.rpc == nil || s.dead {
 		return
 	}
-	tellCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	tellCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = s.rpc.handoffProcessStopped(tellCtx, s.id, s.rpc.processGeneration, key, stopped)
 }
@@ -1022,16 +1022,19 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	// is claimed or sent. The companion's archive_stop rechecks the exact
 	// instances atomically, so a process that arrived meanwhile is asked
 	// about again and nothing is stopped.
-	out := stopProcessesForArchive(ctx, s.rpc, stopProcesses)
+	out := stopProcessesForArchive(context.Background(), s.rpc, stopProcesses, true)
 	switch out.kind {
 	case "refused":
 		writeSnapshotProblem(w, 409, "process_stop_required", archiveFailureMessage("process_stop_required"), map[string]any{"processes": out.refused})
 		return
 	case "unknown":
+		if s.rpc != nil {
+			s.rpc.releaseArchive()
+		}
 		writeSnapshotProblem(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
 		return
 	case "failed":
-		c.tellSourceStopped(ctx, s, key, out.stopped)
+		c.tellSourceStopped(s, key, out.stopped)
 		if s.rpc != nil {
 			s.rpc.releaseArchive()
 		}
@@ -1042,7 +1045,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	link.Began = began.UTC().Format(time.RFC3339Nano)
 	link.StoppedProcesses = stopped
 	if len(stopped) > 0 {
-		c.tellSourceStopped(ctx, s, key, stopped)
+		c.tellSourceStopped(s, key, stopped)
 	}
 	runIDs := make([]string, 0, len(workers))
 	for _, worker := range workers {
@@ -1309,7 +1312,20 @@ func (c *ConversationController) recoverHandoff(ctx context.Context, link handof
 	}
 	defer c.wakeFire.Unlock()
 	state, err := loadVisibility(c.home)
-	if err != nil || !handoffAnnotation(state, link.From).same(link) || archiveFact(state, nil, "pi:"+link.To) != "active" {
+	if err != nil || !handoffAnnotation(state, link.From).same(link) || archiveFact(state, nil, "pi:"+link.To) != "active" || archiveFact(state, nil, "pi:"+link.From) != "active" {
+		return
+	}
+	if link.ContinuedTitle != "" {
+		return
+	}
+	stored, err := readHandoffOffers(state, link.From)
+	if err != nil || stored.Offer == nil || stored.Offer.Key != link.Key {
+		return
+	}
+	c.mu.Lock()
+	live := c.sessions[link.From] != nil && liveChild(c.sessions[link.From])
+	c.mu.Unlock()
+	if live {
 		return
 	}
 	workers, code := c.handoffRecoveryWorkers(ctx, link)
