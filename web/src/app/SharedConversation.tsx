@@ -50,7 +50,6 @@ import { loadedPrompts } from "./promptRecall";
 // is reachable from here; the workspace is a name, not a link.
 
 export const sharedPath = (share: string) => `/shared/${share}`;
-export const sharedRoute = /^\/shared\/(s[a-z2-7]{26})$/;
 
 const sharesPoll = 20000;
 

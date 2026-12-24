@@ -211,11 +211,7 @@ import {
   ServerBrowserRail,
   ServerBrowserRowMarks,
 } from "./ServerBrowser";
-import {
-  SharedPage,
-  SharedWithYouRail,
-  sharedRoute,
-} from "./SharedConversation";
+import { SharedPage, SharedWithYouRail } from "./SharedConversation";
 import { SharesPage, SharesRail } from "./SharesPage";
 import { SiteAPICapNotice } from "./SiteAPIOwnUse";
 import { SwitcherHost } from "./SwitcherHost";
@@ -226,6 +222,7 @@ import {
   settingsHref,
   settingsSection,
 } from "./settingsRoute";
+import { safeRoute, sharedRoute } from "./signInReturn";
 import {
   browserOwned,
   isListedWorkspace,
@@ -277,20 +274,6 @@ const CatalogPreview =
  * work that finishes meanwhile does not take the person out of Settings. */
 function Redirect({ held, ...props }: NavigateProps & { held: boolean }) {
   return held ? null : <Navigate {...props} />;
-}
-function safeRoute(path: string) {
-  return path === "/" ||
-    path === "/workspaces" ||
-    settingsSection(path) !== undefined ||
-    path === "/administration" ||
-    path === "/resources" ||
-    path === "/shares" ||
-    path === "/schedules" ||
-    sharedRoute.test(path) ||
-    /^\/workspaces\/ws_[A-Za-z0-9_-]{8,80}$/.test(path) ||
-    /^\/agents\/pi:[0-9a-fA-F-]{36}$/.test(path)
-    ? path
-    : "/workspaces";
 }
 // Two reads that run side by side. A 401 from either wins over the other's
 // failure; otherwise either failure fails both.

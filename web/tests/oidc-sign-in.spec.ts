@@ -5,6 +5,15 @@ const test = createHostTest(false, { BROWSER_HOST_OIDC_SIGN_IN: "1" });
 const host = hostOrigin.replace("127.0.0.1", "localhost");
 test.use({ baseURL: host, ignoreHTTPSErrors: true });
 
+test("organization sign-in from a new workspace returns to the workspace list", async ({
+  page,
+}) => {
+  await page.goto("/workspaces/new");
+  await page.getByTestId("oidc-sign-in").click();
+  await expect(page).toHaveURL("/workspaces");
+  await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
+});
+
 test("organization sign-in preserves the existing Habitat account", async ({
   page,
 }) => {

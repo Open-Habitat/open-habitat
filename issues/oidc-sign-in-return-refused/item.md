@@ -1,14 +1,15 @@
 ---
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 type: bug
-status: untriaged
+status: in-progress
 priority: low
 provenance: other
 provenance_detail: found while fixing the shared conversation's sign-in return
 source_ref: taskfleet:01majcaxkyjkzk2q428p86re8r/oidc-sign-in-return
 originating_run: 01majcaxkyjkzk2q428p86re8r
 originating_run_kind: spinoff
+preparation: ready
 ---
 
 # Organisation sign-in from the new-workspace page is refused

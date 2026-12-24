@@ -17,6 +17,7 @@ import {
 } from "./passkeys";
 import "./LocalSignIn.css";
 import { isLinkRoute, keepConversationLinkForSignIn } from "./conversationLink";
+import { safeRoute } from "./signInReturn";
 
 export function LocalFrame({ children }: { children: ReactNode }) {
   return (
@@ -117,7 +118,7 @@ export function PasskeySignIn({
               const path = window.location.pathname;
               keepConversationLinkForSignIn(path);
               window.location.assign(
-                `/auth/oidc/start?${new URLSearchParams({ return_to: isLinkRoute(path) ? "/workspaces" : path })}`,
+                `/auth/oidc/start?${new URLSearchParams({ return_to: safeRoute(path) })}`,
               );
             }}
           />
