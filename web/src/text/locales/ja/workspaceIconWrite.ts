@@ -6,7 +6,7 @@ export default locale("ja", workspaceIconWriteText, {
     icon_invalid:
       "アイコンを保存しませんでした。この値はアイコンとして使えません。",
     icon_config_unsupported:
-      "アイコンを保存しませんでした。.open-habitat.yamlの形式が、このページで行ごとに編集できるものではありません。iconの行を自分で編集してください。",
+      "アイコンを保存しませんでした。.open-habitat.yamlは、このページで1行ずつ編集できる形式ではありません。iconの行は自分で編集してください。",
     workspace_busy:
       "アイコンを保存しませんでした。ワークスペースで別の変更が進行中です。少し待ってから、もう一度お試しください。",
     workspace_changed:

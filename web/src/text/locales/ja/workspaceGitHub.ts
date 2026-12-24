@@ -6,7 +6,7 @@ export default locale("ja", workspaceGitHubText, {
     origin_conflict:
       "originが別のリポジトリを指しています。公開する前に、ローカルのGitを確認してください。",
     remote_conflict:
-      "GitHubのリポジトリがすでに使われているか、公開範囲が違うか、空であることを確認できませんでした。",
+      "GitHubのリポジトリがすでに使われているか、公開範囲が違います。または、空であることを確認できませんでした。",
     github_auth_unavailable:
       "ローカルのGitHubの認証が、このユーザーのものと一致しません。",
     workspace_changed:
