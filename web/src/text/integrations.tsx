@@ -98,6 +98,8 @@ const fi = {
     gitea: { git: "Git-repot työtiloiksi" },
     gitlab: { git: "gitlab.com tai yrityksen oma GitLab" },
   } as Record<string, Record<string, string>>,
+  firstSyncBackups:
+    "Ensimmäisen synkronoinnin korvaamat tai poistamat paikalliset tiedostot löytyvät päivämäärän mukaan kansiosta ~/.local/share/rclone/first-sync-backups/ tai vanhoista *-backups-kansioista samassa rclone-kansiossa.",
   cloudFolder:
     "Dropboxin synkronoitu kansio välittää tiedostoja oman koneesi ja agentin välillä. Jaa siellä esimerkiksi kuvakaappauksia, tai pyydä agenttia tallentamaan sinne sähköpostiliitteet, jotka haluat omalle koneellesi. Synkronoi sama kansio myös omalla koneellasi.",
   onDemandFiles:
@@ -801,6 +803,8 @@ export const integrationsText = catalog(
       gitea: { git: "Git repositories as workspaces" },
       gitlab: { git: "gitlab.com or a company's own GitLab" },
     },
+    firstSyncBackups:
+      "Local files replaced or removed by a first sync are saved by date in ~/.local/share/rclone/first-sync-backups/ or in the older *-backups folders in the same rclone directory.",
     cloudFolder:
       "A synchronized Dropbox folder passes files between your own computer and the agent. Share screenshots there, for example, or ask the agent to save email attachments you want on your own computer there. Synchronize the same folder on your own computer too.",
     onDemandFiles:

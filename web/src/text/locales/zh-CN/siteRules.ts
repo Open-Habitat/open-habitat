@@ -53,7 +53,7 @@ export default locale("zh-CN", siteRulesText, {
       "此规则只限制 Habitat。要限制 Microsoft 授予的权限，请只注册要允许的级别，并停用已有的较高级别应用。",
     above: "此级别超过了本站的 Microsoft 365 访问上限。",
     mirror:
-      "不会再上传。开始只读同步时，本地差异会备份到 ~/.local/share/rclone/microsoft-backups/。",
+      "不会再上传。开始只读同步时，本地差异会备份到 ~/.local/share/rclone/first-sync-backups/。",
   },
   cloud: {
     full: "完全访问",

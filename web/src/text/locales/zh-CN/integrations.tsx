@@ -90,6 +90,8 @@ locale("zh-CN", integrationsText, {
     gitea: { git: "将Git代码仓库用作工作区" },
     gitlab: { git: "gitlab.com或公司自有的GitLab" },
   },
+  firstSyncBackups:
+    "首次同步时被替换或移除的本地文件按日期保存在 ~/.local/share/rclone/first-sync-backups/ 中，旧版的备份仍在同一 rclone 目录下的 *-backups 文件夹中。",
   cloudFolder:
     "同步的Dropbox文件夹可以在你自己的电脑和智能体之间传递文件。例如，你可以在其中共享截图，或让智能体把你想存到自己电脑上的邮件附件保存到那里。请在自己的电脑上也同步同一个文件夹。",
   onDemandFiles:

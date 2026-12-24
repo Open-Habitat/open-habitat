@@ -255,6 +255,7 @@ export function StorageBreakdown({
           tabIndex={-1}
         >
           <h3>{t.freeable}</h3>
+          <p className="s-desc">{t.firstSyncBackups}</p>
           <div className="ah-sb-numbers" data-testid="numbers">
             <div>
               <span className="s-desc">{t.now}</span>

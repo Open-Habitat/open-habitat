@@ -2798,9 +2798,8 @@ cloud edit download and reconnect after a daemon restart before relying on it.
 The initial choice covers the **whole Dropbox**, not selected subfolders. Its
 files live under `~/cloud/dropbox/<lowercase-email>/`. The first import can take
 minutes or hours; the dialog stays open while it runs and can cancel it.
-A daemon restart, including a release upgrade, stops a running first import and
-does not resume it; the page then reports that the first sync is incomplete,
-and signing in again repeats the initial choice. The same holds for Google Drive.
+A daemon restart, including a release upgrade, stops a running first import;
+the daemon can resume a chosen pass whose work directory shows it was interrupted.
 Other integration writes are refused while the initial import is busy rather
 than queued to execute after a browser timeout. Normal bisync passes run about a
 minute apart and never automatically resync after loss of native state. If a
@@ -2809,8 +2808,12 @@ explicit recovery; do not add `--force` or automatically reinitialize. The
 native-default 50% deletion safeguard is retained. The current page reports
 restarts, not the specific native block; an operator may need to resolve it
 using rclone as the person after inspecting both copies. On
-reconnection, differing local files replaced during the initial cloud-preferred
-union are backed up under `~/.local/share/rclone/dropbox-backups/<account>/`.
+reconnection, the first sync of a Dropbox, Google Drive, OneDrive or SharePoint
+folder keeps the local files it replaces or removes in a dated folder under
+`~/.local/share/rclone/first-sync-backups/`, grouped by the local sync path. A
+retry of the same first sync saves into a separate subfolder of that dated
+folder. Backups count toward home storage; Habitat does not move or prune
+older backups, including those in the legacy rclone `*-backups/` folders.
 Removing a connection keeps local files unless the person chooses Trash, and
 does not revoke the app grant at Dropbox.
 
@@ -2977,8 +2980,7 @@ files. No desktop keyring service or additional operator password is needed.
 Both tools keep their own refresh token in the person's home, and refresh
 independently. Normal sync runs about a minute apart; all Dropbox bisync
 safeguards and explicit initial-union/recovery rules above apply to Drive too.
-Initial local conflicts are backed up under
-`~/.local/share/rclone/google-backups/<account>/`. Removing an account removes
+Removing an account removes
 both tools' native tokens; local files remain unless Trash is selected. Removal
 does not revoke Google's app grant; that is available in the person's Google
 Account security settings. A failed renewal can leave an existing account in
@@ -3148,9 +3150,8 @@ removed. A level change that turns a synced library to the other direction
 where needed and then runs its first pass in the new direction. OneDrive
 syncs under `~/cloud/onedrive/<account>/`; SharePoint under
 `~/cloud/sharepoint/<organisation>--<account>/<site>/<library>/`. Native
-listings determine readiness; restarts never resync implicitly. Initial
-cloud-preferred union conflicts are backed up under
-`~/.local/share/rclone/microsoft-backups/<account>/<remote>/`. Removal deletes
+listings determine readiness; ordinary sync never starts a new first pass
+implicitly. Removal deletes
 the native login and Pi entry; files remain unless the person selects Trash,
 and the Entra app grant is not revoked.
 

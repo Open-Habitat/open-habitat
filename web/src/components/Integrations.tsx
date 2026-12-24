@@ -177,7 +177,12 @@ export function serviceName(provider: ProviderId, id: ServiceId): string {
 }
 
 function CloudFolderHint() {
-  return <p className="ig-meta">{txt.cloudFolder}</p>;
+  return (
+    <>
+      <p className="ig-meta">{txt.cloudFolder}</p>
+      <p className="ig-meta">{txt.firstSyncBackups}</p>
+    </>
+  );
 }
 
 /** What a narrower grant lets agents do with a service, in the person's

@@ -34,6 +34,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 - A person without an AI account can open what others on the server have shared with them. Onboarding shows what was shared one press away and says that setup is needed for talking with an agent; the address of a shared output opens it directly, also after signing in. Shared conversations can be read, joined and written in the same way. A site text that new people must acknowledge comes first.
 - Conversation text stays in place when a status row above the message field closes on its own, including after an answer, a queued follow-up, or a scheduled wake.
+- A new first sync of Google Drive, Dropbox, OneDrive or SharePoint no longer overwrites earlier backups of local files; Settings → Integrations tells you where to find them.
 - Choosing Back when Server administration asks you to sign in again drops the pending change without reporting a failure.
 - Organization sign-in from the new-workspace page now returns to the workspace list.
 - Settings search can find and open the server's Site API keys row whenever it is visible to the administrator, including when a site rule pauses the experiment.

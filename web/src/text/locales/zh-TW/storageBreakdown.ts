@@ -39,6 +39,7 @@ export default locale("zh-TW", storageBreakdownText, {
   readFailed: "無法讀取使用明細。",
   remeasure: "重新計算",
   freeable: "可釋出",
+  firstSyncBackups: "雲端資料夾第一次同步產生的備份會占用你的儲存空間。",
   groups: {
     dropbox: "Dropbox",
     onedrive: "OneDrive",
