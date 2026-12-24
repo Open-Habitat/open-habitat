@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: task
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mak546ja0vkwf1zvgf0mqvze/slice:doctor
@@ -27,6 +27,6 @@ An agent must be able to diagnose an override without interrupting users. An omi
 ## Acceptance Criteria
 
 - [ ] Share host check findings with doctor --host, explicit repair and mandatory upgrade phase. Preserve personal doctor. Test read-only preview and structured redacted evidence, scope, serving state, impact, exact next and verification commands against CLI help. Give comparisons for local edits, not overwrites.
-- [ ] Stage prerequisites, preview work including unknown census/restart support and share effects. Require plan, outage and applicable interruption consent. Recheck drift after notice. Check space, mounts, quotas, identities, selectors and home gates while serving. Recheck under removal exclusion and reboot fence; prove socket and writer closure independently of service status. Interrupt standalone repair and prove journalled owner resume, not a competing repair.
-- [ ] Exercise known managed units, browser inventory and stopped iron move with distinct owners. Reject conflicting trees, lost required rules and UID ambiguity. Only broker allocates; compare exact binding/head deltas and preserved gateway credentials. Report separate host apply for rules.
-- [ ] Inject interruption, failed doctor, wrong running bytes, missing listeners and absent worker guard. No entry including on reboot or maintenance leave until acceptance. Verify same-owner retry, inactive source evidence, healthy no-op and explicit repair of same target.
+- [ ] Preview same-release repair before the stop with work census and restart uncertainty. Require plan, outage and applicable interruption consent; recheck drift after notice. Check space, mounts, quotas, identities, selectors and home gates while serving. Recheck under removal exclusion and the reboot fence; prove socket and writer closure independently of service status. Interrupt standalone repair and prove journalled owner resume, not a competing repair.
+- [ ] Exercise known managed units and optional browser findings. Reject conflicting iron paths, lost required rules and UID ambiguity. Reuse broker-only allocation, exact preservation checks and the separate host apply for rules. The installed stopped iron move with distinct owners, prerequisite staging and share effects are in @newest-release-cutover.
+- [ ] Inject interruption, failed doctor, wrong running bytes, missing listeners and absent worker guard in the trial. Verify same-owner retry, inactive source evidence, healthy no-op and explicit repair of the same target. Prove the installed reboot and maintenance-leave paths in @newest-release-cutover; prove direct target-home routing and continuity in @newest-release-writers.

@@ -1,0 +1,23 @@
+# Host doctor and the closed maintenance window
+
+`doctor` looks at my own setup; `doctor --host` looks at the server without changing it. The direct-upgrade trial runs the same repair logic before publication and does not open entry until acceptance; the shipped upgrade still requires its authenticated named predecessor.
+
+## What changed
+
+- Root can run `open-habitat doctor --host --json` while the site is serving. Findings name the condition, affected scope, observed entry state, effect, next command and readback. Unit differences get a comparison, not an overwrite; Chrome uses the existing optional browser finding and is not an entry prerequisite. Missing required rules block; a new catalogue calls for a separate approved `host apply`.
+- `newest_release_trial` adds `doctor --host --repair --site /etc/open-habitat/site.json --dry-run --json`. A live repair runs from the selected immutable owner, with plan, maintenance and applicable interruption consent. It repairs an exact recognised legacy gateway unit or reloads a pending managed unit; it does not switch releases, run package installs, apply pending rules or change homes. A healthy repeat does not enter maintenance.
+- Same-release repair rechecks observations after notice, stops native consumers under the existing operation lock and persistent fences, and checks kernel socket and cgroup observations before mutation. It reads back the managed unit before starting behind the fence, then requires preservation, authenticated installed routing bytes, matching running product bytes and listener readiness. A competing plan or owner cannot take over a running journal. The current administrator records are preserved; accepting a unit repair does not require applying a pending declaration.
+- The direct-switch fixture binds doctor observations to the existing trial approval, rejects post-notice drift and requires closure and the doctor readback before publishing either the site or selectors. This slice does not add a direct release delivery or operator entrypoint.
+
+## Proof and limits
+
+- On the rebased tree, the focused Go host and CLI packages passed with and without `GOFLAGS=-tags=newest_release_trial`: `scripts/test-focused.sh --area go --go-package ./internal/host` and `--go-package ./internal/cli` under `umask 077`. Fixtures cover closed socket and cgroup evidence, failed and interrupted repair, same-owner continuation, competing approvals, inert healthy repair, unavailable rules, conflicting iron paths, browser findings, plan drift, and refusal to open on missing listener, adoption or guard evidence in the direct trial. The latter failures are injected at the driver boundary, not measurements of running services.
+- Initial CLI runs found incorrect flag/help expectations; both final variants passed. The optional distinct-UID iron fixture could not complete: the local user namespace denied chown on the scratch filesystem, and the isolated tmpfs attempts were denied. The default Go runs skip that root fixture and the installed cold-fence fixture. No root installation, deployed service, cloud host or browser spec was used.
+- Independent review found four reopening risks: using old admission after acceptance, missing needrestart preflight, comparing a pending role declaration during a unit-only repair, and gating a unit-only reopen on a home that can change independently. The code now uses current admission for accepted recovery, refuses static blockers online, preserves current roles, and verifies immutable guard bytes rather than requalifying mutable homes after the stop. This is not a claim about a real reboot or a live writer.
+
+## Decisions for later review
+
+- Share one finding shape with the optional browser outcome, not a second Chrome check or an extra command that everyone must remember. Standalone repair stays tagged; ordinary `--host` only observes.
+- Repair exact known gateway policy and leave unknown local edits alone. Reuse the upgrade journal, preservation and entry fence rather than create a separate maintenance writer or reset a marker. Refuse an entry fence that a fresh repair does not own.
+- Move target-home admission and live worker continuity to @newest-release-writers. Same-release repair changes neither runtime nor home, so it checks selected guard bytes and does not keep a whole site closed because a user's unchanged home becomes unobservable after consent.
+- Move installed direct-driver wiring, full prerequisite staging and the real distinct-UID iron, cold reboot and maintenance-leave proofs to @newest-release-cutover. The direct switch derives no authority from the fixture, and a synthetic or skipped check must not qualify a published release.
