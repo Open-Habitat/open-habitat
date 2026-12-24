@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/siterules"
 )
@@ -48,7 +49,7 @@ func TestDropboxCeilingIntersectsReachScopesAndRegistrations(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for limit, allowed := range map[siterules.CloudLevel]bool{siterules.CloudFull: true, siterules.CloudRead: tc.read, siterules.CloudAppFolder: tc.appFolder, siterules.CloudOff: false} {
-				if got := dropboxRuleAllows(env, limit, tc.grant); got != allowed {
+				if got := dropboxRuleAllows(limit, tc.grant, env.dropboxRuleApps(limit)[Level(limit)]); got != allowed {
 					t.Errorf("%s: %t", limit, got)
 				}
 			}
@@ -63,6 +64,11 @@ func TestDropboxCeilingIntersectsReachScopesAndRegistrations(t *testing.T) {
 	rules.Store(siterules.CloudCeilings{Google: siterules.CloudFull, Dropbox: siterules.CloudRead})
 	if !cloudOffersPaused(siterules.CloudRead, d.Levels(env)) {
 		t.Fatal(d.Levels(env))
+	}
+	env.Config.Dropbox = env.Config.DropboxAppFolder
+	rules.Store(siterules.CloudCeilings{Google: siterules.CloudFull, Dropbox: siterules.CloudAppFolder})
+	if levelAvailable(d.Levels(env), LevelAppFolder) {
+		t.Fatal("same registration is not proof of folder-only reach")
 	}
 }
 
@@ -144,6 +150,120 @@ func TestGoogleCeilingPausesWholeAccountWithoutFinalUpload(t *testing.T) {
 	rule.Store(siterules.CloudCeilings{Google: siterules.CloudOff, Dropbox: siterules.CloudFull})
 	if _, err := g.Folders(ctx, env, email); !errors.Is(err, cloudRuleFailure) {
 		t.Fatal(err)
+	}
+}
+
+func TestGoogleCeilingChecksExistingGogOnlyGrantAndApplication(t *testing.T) {
+	ctx := t.Context()
+	env := googleEnv(t)
+	rules := cloudFixtureRules(&env)
+	email, scope := "reader@example.test", "openid email "+googleScope+"gmail.readonly"
+	g := syntheticGoogle(t, &email, googleScopes)
+	levelGoogle(t, g, &scope, &googleRevokes{})
+	if _, err := googleSignIn(t, g, env, "", LevelRead); err != nil {
+		t.Fatal(err)
+	}
+	rules.Store(siterules.CloudCeilings{Google: siterules.CloudRead, Dropbox: siterules.CloudFull})
+	if cloudRulePauses(ctx, env, Google, email) {
+		t.Fatal("read-only grant without Drive is permitted")
+	}
+	original := env.Config.Google
+	env.Config.Google = nil
+	if !cloudRulePauses(ctx, env, Google, email) {
+		t.Fatal("login with no registered application")
+	}
+	env.Config.Google = &GoogleApp{ClientID: "replacement.apps.googleusercontent.com", ClientSecret: "replacement-secret"}
+	if !cloudRulePauses(ctx, env, Google, email) {
+		t.Fatal("gog-only login used a replaced application")
+	}
+	kept := email
+	email = "other@example.test"
+	if _, err := googleSignIn(t, g, env, "", LevelRead); err != nil {
+		t.Fatal(err)
+	}
+	if !cloudRulePauses(ctx, env, Google, kept) || cloudRulePauses(ctx, env, Google, email) {
+		t.Fatal("one account's sign-in changed the other account's application binding")
+	}
+	env.Config.Google = original
+	files, err := filepath.Glob(filepath.Join(env.Home, googleGogHome, "data/imported-*"))
+	if err != nil || len(files) != 2 {
+		t.Fatal("fixture did not store both grants", err)
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), kept) {
+			continue
+		}
+		patched := strings.Replace(string(data), googleScope+"gmail.readonly", "provider.unknown", 1)
+		if err := os.WriteFile(f, []byte(patched), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !cloudRulePauses(ctx, env, Google, kept) {
+		t.Fatal("unclassified permission passed as a read grant")
+	}
+}
+
+func TestCloudPausedInitialMirrorResumesTheApprovedChoice(t *testing.T) {
+	for _, restart := range []bool{false, true} {
+		t.Run(fmt.Sprintf("restart=%t", restart), func(t *testing.T) {
+			ctx := t.Context()
+			env := dropboxEnv(t)
+			rules := cloudFixtureRules(&env)
+			set := func(limit siterules.CloudLevel) {
+				rules.Store(siterules.CloudCeilings{Google: siterules.CloudFull, Dropbox: limit})
+			}
+			set(siterules.CloudRead)
+			email := "reader@example.test"
+			var exchanges atomic.Int32
+			d := syntheticDropbox(t, &email, &exchanges)
+			start := func() *Catalog {
+				c := New(env, []Entry{d}, nil, WithQuota(func() Room { return Room{Free: 2048, OK: true} }), WithResumeTiming(25*time.Millisecond, time.Second, time.Minute))
+				c.Start(ctx)
+				return c
+			}
+			c := start()
+			defer func() { c.Stop() }()
+			h := c.Handler(allow)
+			call(t, h, "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "dropbox", "level": "read"})
+			view := waitState(t, h, ownerA, "open_url")
+			id := view["attempt_id"].(string)
+			call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "redirect", "attempt_id": id, "redirect_url": dropboxPaste(t, view)})
+			waitState(t, h, ownerA, "choose_folders")
+			hold := filepath.Join(env.Home, "hold-mirror")
+			if err := os.WriteFile(hold, nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+			call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "folders", "attempt_id": id, "folders": []string{"all"}})
+			args := filepath.Join(env.Home, "mirror-args")
+			waitFor(t, "initial mirror", func() bool { return exists(args) })
+			set(siterules.CloudOff)
+			// The native mirror stops before success without losing consent.
+			if result := waitState(t, h, ownerA, "failed"); result["failure"] != string(cloudRuleFailure) {
+				t.Fatal(result)
+			}
+			waitLoginWorker(t, c)
+			work := dropboxWork(testDropboxID)
+			if !mirrorInterrupted(env, work) || mirrorReady(env.Home, work) {
+				t.Fatal("lost the approved mirror choice")
+			}
+			if restart {
+				c.Stop()
+				c = start()
+			}
+			if err := os.Remove(hold); err != nil {
+				t.Fatal(err)
+			}
+			set(siterules.CloudRead)
+			waitFor(t, "resumed mirror", func() bool { return mirrorReady(env.Home, work) })
+			data, _ := os.ReadFile(args)
+			if !strings.Contains(string(data), "/resume-") || exchanges.Load() != 1 || exists(filepath.Join(env.Home, "bisync-args")) {
+				t.Fatal("resume lost original backup location, reauthorized, or ran an upload")
+			}
+		})
 	}
 }
 

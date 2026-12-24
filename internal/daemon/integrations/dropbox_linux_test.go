@@ -76,6 +76,8 @@ bisync)
  fi;;
 sync)
  echo "$1 $2" >> "$HOME/mirrors"
+ echo "$*" >> "$HOME/mirror-args"
+ while [ -f "$HOME/hold-mirror" ]; do sleep 0.02; done
  [ ! -f "$HOME/mirror-fail" ] || exit 7
  mkdir -p "$2";;
 *) exit 90;;

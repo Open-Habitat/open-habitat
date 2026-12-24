@@ -30,18 +30,22 @@ set -eu
 [ "$1" = --home ]; home=$2; shift 2
 [ "$GOG_KEYRING_BACKEND" = file ]; [ "$GOG_KEYRING_PASSWORD" = open-habitat ]
 [ "$1" = --no-input ]; [ "$2" = --json ]; shift 2
-if [ "$1" = --client ]; then [ "$2" = default ]; shift 2; fi
+client=default
+if [ "$1" = --client ]; then client=$2; shift 2; fi
 case "$1 $2 ${3:-}" in
- "auth credentials set") sed -e 's/^{"installed"://' -e 's/}$//' > "$home/data/credentials.json";;
+ "auth credentials set")
+ creds=credentials.json
+ if [ "$client" != default ]; then creds="credentials-$client.json"; fi
+ sed -e 's/^{"installed"://' -e 's/}$//' > "$home/data/$creds";;
  "auth tokens import")
  data=$(cat); email=$(printf '%s' "$data" | sed 's/.*"email":"\([^"]*\)".*/\1/')
- name=$(printf 'token:default:%s' "$email" | base64 -w0 | tr '+/' '-_' | tr -d '=')
+ name=$(printf 'token:%s:%s' "$client" "$email" | base64 -w0 | tr '+/' '-_' | tr -d '=')
  printf 'native-encrypted-token' >"$home/data/keyring/_gogcli_key_v1_$name"
  printf '%s' "$data" >"$home/data/imported-$name";;
  "auth tokens export")
  [ ! -f "$HOME/export-fail" ]
  [ "$5" = --out ] && [ "$6" = /dev/stdout ] && [ "$7" = --overwrite ]
- name=$(printf 'token:default:%s' "$4" | base64 -w0 | tr '+/' '-_' | tr -d '=')
+ name=$(printf 'token:%s:%s' "$client" "$4" | base64 -w0 | tr '+/' '-_' | tr -d '=')
  cat "$home/data/imported-$name"; printf '{"exported":true}';;
  "auth list ")
  [ ! -f "$HOME/gog-fail" ]

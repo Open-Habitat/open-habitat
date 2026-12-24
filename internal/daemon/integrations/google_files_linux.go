@@ -4,7 +4,6 @@ package integrations
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"path/filepath"
@@ -39,10 +38,7 @@ func (*google) Accounts(env Env) ([]string, error) {
 					continue
 				}
 			} else {
-				raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(name, "_gogcli_key_v1_"))
-				if err == nil {
-					address, _ = strings.CutPrefix(string(raw), "token:default:")
-				}
+				_, address = googleTokenKey(name)
 			}
 			if !ValidAddress(address) {
 				continue
@@ -498,7 +494,7 @@ func (d *google) initialPass(ctx context.Context, env Env, address string) (resu
 		if !ok {
 			return ToolFailed
 		}
-		return initialMirror(ctx, env, cmd, googleWork(address), ".local/share/rclone/google-backups/"+address, "drive")
+		return cloudInitialMirror(ctx, env, cmd, googleWork(address), ".local/share/rclone/google-backups/"+address, "drive")
 	case "drive":
 	default:
 		return ToolFailed
@@ -530,13 +526,18 @@ func (d *google) initialPass(ctx context.Context, env Env, address string) (resu
 // interruptedPasses names the work directory of a chosen first pass that a
 // stop interrupted; resumeInitial runs that same choice again.
 func (*google) interruptedPasses(env Env, address string) []string {
-	if work := googleWork(address); interruptedResync(env, work) {
+	work := googleWork(address)
+	if googleDriveMirror(env, address) {
+		if mirrorInterrupted(env, work) {
+			return []string{work}
+		}
+	} else if interruptedResync(env, work) {
 		return []string{work}
 	}
 	return nil
 }
 func (d *google) resumeInitial(ctx context.Context, env Env, address string, _ []string) error {
-	if !interruptedResync(env, googleWork(address)) {
+	if len(d.interruptedPasses(env, address)) == 0 {
 		return nil
 	}
 	return d.initialPass(ctx, env, address)

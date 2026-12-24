@@ -2707,7 +2707,7 @@ function FailedStep({
         <ServiceFailureRow
           announce="alert"
           status="info"
-          message={rules.cloud.above}
+          message={rules.cloud.denied}
         />
       );
     case "microsoft_site_rule":

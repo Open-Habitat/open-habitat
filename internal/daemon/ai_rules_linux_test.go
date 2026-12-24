@@ -75,6 +75,30 @@ func TestMicrosoftCeilingReadsAppliedRulesAtUse(t *testing.T) {
 	}
 }
 
+func TestCloudCeilingsReadTheSameAppliedRulesAtUse(t *testing.T) {
+	rules := &ruleSwitch{}
+	ceiling := siteRulesReader(rules.read).cloudCeilings
+	full := siterules.CloudCeilings{Google: siterules.CloudFull, Dropbox: siterules.CloudFull}
+	if got := ceiling(); got != full {
+		t.Fatal("earlier snapshot", got)
+	}
+	rules.now.Store(&siterules.Snapshot{Revision: 7, Entries: []siterules.Fact{
+		{Entry: siterules.Entry{Key: siterules.Key{ID: siterules.GoogleMaxLevel, For: siterules.Everyone}, Value: json.RawMessage(`"read"`)}},
+		{Entry: siterules.Entry{Key: siterules.Key{ID: siterules.DropboxMaxLevel, For: siterules.Everyone}, Value: json.RawMessage(`"app_folder"`)}},
+	}})
+	if got := ceiling(); got.Google != siterules.CloudRead || got.Dropbox != siterules.CloudAppFolder {
+		t.Fatal("updated rules", got)
+	}
+	rules.bad.Store(true)
+	if got := ceiling(); got.Google != siterules.CloudOff || got.Dropbox != siterules.CloudOff {
+		t.Fatal("unreadable rules", got)
+	}
+	legacy := siteRulesReader(func() (siterules.Snapshot, error) { return siterules.Snapshot{}, core.ErrOperatorFileMissing })
+	if got := legacy.cloudCeilings(); got != full {
+		t.Fatal("no rule file", got)
+	}
+}
+
 func modelProviders(r piModelsResponse) []string {
 	out := []string{}
 	for _, m := range r.Models {

@@ -146,7 +146,10 @@ type mirrorEntry interface{ mirrorsRead() }
 // its own, so after each successful pass the loop marks it in the work
 // directory, where bisync would keep its listings. The marker's time is the
 // end of the latest successful pass, read like bisync's listings.
-const mirrorDone = "mirror.done"
+const (
+	mirrorDone    = "mirror.done"
+	mirrorPending = "mirror.paused"
+)
 
 // mirrorCommand is one mirror pass from remote into the home-relative dir.
 func mirrorCommand(base Command, env Env, remote, dir string) Command {
@@ -187,6 +190,33 @@ func markMirrored(home, work string) error {
 // file the cloud lacks or has otherwise is moved to backup, never deleted:
 // before this choice the directory may hold the person's own files.
 func initialMirror(ctx context.Context, env Env, c Command, work, backup, service string) error {
+	return runInitialMirror(ctx, env, c, work, backup, service, false)
+}
+
+func cloudInitialMirror(ctx context.Context, env Env, c Command, work, backup, service string) error {
+	return runInitialMirror(ctx, env, c, work, backup, service, true)
+}
+
+func mirrorInterrupted(env Env, work string) bool {
+	if mirrorReady(env.Home, work) {
+		return false
+	}
+	fd, err := openHomeDir(env.Home, false, splitPath(work)...)
+	if err != nil {
+		return false
+	}
+	defer unix.Close(fd)
+	var st unix.Stat_t
+	return unix.Fstatat(fd, mirrorPending, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode&unix.S_IFMT == unix.S_IFREG
+}
+
+func runInitialMirror(ctx context.Context, env Env, c Command, work, backup, service string, mayPause bool) error {
+	resuming := mayPause && mirrorInterrupted(env, work)
+	if resuming {
+		// A retry must not overwrite backups already made by an interrupted
+		// mirror, even if the corresponding files changed in the meantime.
+		backup = filepath.Join(backup, "resume-"+time.Now().UTC().Format("20060102T150405.000000000"))
+	}
 	for _, rel := range []string{work, backup} {
 		fd, err := openHomeDir(env.Home, true, splitPath(rel)...)
 		if err != nil {
@@ -194,15 +224,34 @@ func initialMirror(ctx context.Context, env Env, c Command, work, backup, servic
 		}
 		unix.Close(fd)
 	}
-	// Whatever bisync left here describes the other direction.
-	if err := clearWork(env, work); err != nil {
-		return err
+	// Whatever bisync left here describes the other direction. Preserve
+	// the pending choice across interruptions of a resumed mirror.
+	if !resuming {
+		if err := clearWork(env, work); err != nil {
+			return err
+		}
 	}
 	c.Args = append(c.Args, "--backup-dir", filepath.Join(env.Home, backup))
 	if err := env.runInitialSync(ctx, c, service); err != nil {
+		if mayPause && errors.Is(cloudUseError(ctx, err), cloudRuleFailure) {
+			fd, openErr := openHomeDir(env.Home, false, splitPath(work)...)
+			if openErr == nil {
+				_ = writeFileAt(fd, mirrorPending, nil, 0600)
+				unix.Close(fd)
+			}
+		}
 		return err
 	}
-	return markMirrored(env.Home, work)
+	if err := markMirrored(env.Home, work); err != nil {
+		return err
+	}
+	if resuming {
+		if fd, err := openHomeDir(env.Home, false, splitPath(work)...); err == nil {
+			_ = unix.Unlinkat(fd, mirrorPending, 0)
+			unix.Close(fd)
+		}
+	}
+	return nil
 }
 
 // unmarkMirrored removes a mirror's marker before a two-way first pass, so

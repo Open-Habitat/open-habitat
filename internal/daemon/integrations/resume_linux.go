@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,8 +24,8 @@ import (
 // exception is a first pass whose own native trace shows that the person's
 // choice started it and that it never committed: there is no earlier sync
 // state for a union to override, and running the same choice again is what
-// the person already approved. Nothing is recorded by the host; the evidence
-// is rclone's work directory.
+// the person already approved. The evidence is in rclone's work directory:
+// an unfinished native listing pair, or an initial mirror paused by a rule.
 
 // InitialSyncResumeFailed is a sync_failed service whose interrupted first
 // pass the daemon started again after a stop, and that resumed pass failed.
@@ -229,8 +230,9 @@ var errLockChanged = errors.New("lock_changed")
 
 // forgetInterruptedPasses makes the account's stopped first passes
 // unresumable. A pass the person cancelled, or one that failed on its own,
-// waits for the person's next choice; only a daemon stop leaves a pass to
-// resume. The uncommitted new listings go, and a lock nobody holds with them.
+// waits for the person's next choice. A daemon stop or site pause can
+// resume. Here we discard the pending marker or uncommitted listings and a
+// lock nobody holds with them.
 func forgetInterruptedPasses(env Env, e resumableEntry, address string) {
 	for _, work := range e.interruptedPasses(env, address) {
 		name, data, state := bisyncLock(env, work, time.Now())
@@ -245,7 +247,7 @@ func forgetInterruptedPasses(env Env, e resumableEntry, address string) {
 			continue
 		}
 		for _, n := range names {
-			if strings.HasSuffix(n, ".lst-new") {
+			if strings.HasSuffix(n, ".lst-new") || n == mirrorPending {
 				_ = unix.Unlinkat(fd, n, 0)
 			}
 		}
@@ -445,8 +447,9 @@ func (c *Catalog) tryResume(ctx context.Context, e resumableEntry, address strin
 	}
 	// A process that finished the pass between the first look and the lock
 	// check has committed its listings: that pair is no longer a first pass.
+	pending := e.interruptedPasses(c.env, address)
 	for _, w := range works {
-		if !interruptedResync(c.env, w) {
+		if !slices.Contains(pending, w) {
 			c.write.Unlock()
 			return resumeWait
 		}

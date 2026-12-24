@@ -67,34 +67,43 @@ func scopesFit(granted map[string]bool, requested string, identity map[string]bo
 	return true
 }
 
-func googleRuleGrant(ctx context.Context, env Env, address string, app GoogleApp) (map[string]bool, bool) {
-	if !googleGogAppMatches(env, app) {
-		return nil, false
+func googleRuleAllows(ctx context.Context, env Env, address string, app GoogleApp) bool {
+	client, known := googleGogClient(env, address)
+	if !known || client != "default" && client != googleAppClient(app) || !googleGogAppMatches(env, app, client) {
+		return false
 	}
 	n, err := googleReadNative(env, address)
+	// The legacy shared client is not an account binding. It is only
+	// usable when the same sign-in also saved the app on its Drive remote.
+	if client == "default" && err != nil {
+		return false
+	}
 	// The Drive config is a second native credential store; don't infer its
 	// direction or application from gog, or let a stale rclone login upload.
 	if err == nil && (n.scope != "drive.readonly" || n.clientID != app.ClientID || n.clientSecret != app.ClientSecret) || err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, false
+		return false
 	}
 	grant, known := googleGrant(ctx, env, address)
-	return grant, known && scopesFit(grant, googleReadScopes, googleIdentity) && (err == nil) == grant[googleScope+"drive.readonly"]
+	return known && scopesFit(grant, googleReadScopes, googleIdentity) && (err == nil) == grant[googleScope+"drive.readonly"]
 }
 
-// gog imports all Habitat grants into its default OAuth client. Its native
-// credentials file is the only client record for accounts without Drive.
-func googleGogAppMatches(env Env, app GoogleApp) bool {
+// Look up the credentials of the token's own native gog client.
+func googleGogAppMatches(env Env, app GoogleApp, client string) bool {
 	fd, err := openHomeDir(env.Home, false, splitPath(googleGogHome+"/data")...)
 	if err != nil {
 		return false
 	}
 	defer unix.Close(fd)
-	data, err := readFileAt(fd, "credentials.json", 64<<10)
+	name := "credentials.json"
+	if client != "default" {
+		name = "credentials-" + client + ".json"
+	}
+	data, err := readFileAt(fd, name, 64<<10)
 	var saved GoogleApp
 	return err == nil && json.Unmarshal(data, &saved) == nil && saved == app
 }
 
-func dropboxRuleAllows(env Env, limit siterules.CloudLevel, n dropboxNative) bool {
+func dropboxRuleAllows(limit siterules.CloudLevel, n dropboxNative, app DropboxApp) bool {
 	if limit == siterules.CloudFull {
 		return true
 	}
@@ -103,8 +112,7 @@ func dropboxRuleAllows(env Env, limit siterules.CloudLevel, n dropboxNative) boo
 	}
 	// Reach is the issuing registration's, not what a path or a scope
 	// alone suggests. Don't inherit the reach of a replacement application.
-	app, ok := env.dropboxApps()[Level(limit)]
-	if !ok || n.clientID != app.ClientID || n.clientSecret != app.ClientSecret || n.appFolder() != (limit == siterules.CloudAppFolder) {
+	if app.ClientID == "" || n.clientID != app.ClientID || n.clientSecret != app.ClientSecret || n.appFolder() != (limit == siterules.CloudAppFolder) {
 		return false
 	}
 	scopes := dropboxReadScopes
@@ -114,24 +122,42 @@ func dropboxRuleAllows(env Env, limit siterules.CloudLevel, n dropboxNative) boo
 	return scopesFit(scopeSet(n.granted, func(s string) string { return s }), scopes, nil)
 }
 
-func cloudRulePauses(ctx context.Context, env Env, p Provider, address string) bool {
-	switch limit := env.cloudCeiling(p); limit {
-	case siterules.CloudFull:
-		return false
-	case siterules.CloudOff:
-		return true
-	default:
+type cloudRule struct {
+	limit   siterules.CloudLevel
+	google  GoogleApp
+	dropbox DropboxApp
+}
+
+func (env Env) cloudRule(p Provider) cloudRule {
+	r := cloudRule{limit: env.cloudCeiling(p)}
+	if r.limit != siterules.CloudFull && r.limit != siterules.CloudOff {
 		if p == Google {
-			app, ok := env.googleApp()
-			if !ok || limit != siterules.CloudRead {
-				return true
+			if app, ok := env.googleApp(); ok {
+				r.google = app
 			}
-			_, allowed := googleRuleGrant(ctx, env, address, app)
-			return !allowed
+		} else {
+			r.dropbox = env.dropboxRuleApps(r.limit)[Level(r.limit)]
 		}
-		n, err := dropboxReadNative(env, address)
-		return err != nil || !dropboxRuleAllows(env, limit, n)
 	}
+	return r
+}
+
+func (r cloudRule) allows(ctx context.Context, env Env, p Provider, address string) bool {
+	switch r.limit {
+	case siterules.CloudFull:
+		return true
+	case siterules.CloudOff:
+		return false
+	}
+	if p == Google {
+		return r.google.ClientID != "" && r.limit == siterules.CloudRead && googleRuleAllows(ctx, env, address, r.google)
+	}
+	n, err := dropboxReadNative(env, address)
+	return err == nil && dropboxRuleAllows(r.limit, n, r.dropbox)
+}
+
+func cloudRulePauses(ctx context.Context, env Env, p Provider, address string) bool {
+	return !env.cloudRule(p).allows(ctx, env, p, address)
 }
 
 // A managed transfer can run for hours. Don't rely on catalog reconciliation,
@@ -142,41 +168,10 @@ func (env Env) cloudUse(ctx context.Context, p Provider, address string) (contex
 	if env.CloudCeilings == nil || !cloudProvider(p) {
 		return ctx, func() {}
 	}
-	type rule struct {
-		limit   siterules.CloudLevel
-		google  GoogleApp
-		dropbox DropboxApp
-	}
-	read := func() rule {
-		r := rule{limit: env.cloudCeiling(p)}
-		if r.limit != siterules.CloudFull && r.limit != siterules.CloudOff {
-			if p == Google {
-				r.google, _ = env.googleApp()
-			} else {
-				r.dropbox = env.dropboxApps()[Level(r.limit)]
-			}
-		}
-		return r
-	}
 	ctx, cancel := context.WithCancelCause(ctx)
+	read := func() cloudRule { return env.cloudRule(p) }
+	allowed := func(r cloudRule) bool { return r.allows(ctx, env, p, address) }
 	before := read()
-	allowed := func(r rule) bool {
-		switch r.limit {
-		case siterules.CloudFull:
-			return true
-		case siterules.CloudOff:
-			return false
-		}
-		if p == Google {
-			if r.google.ClientID == "" || r.limit != siterules.CloudRead {
-				return false
-			}
-			_, ok := googleRuleGrant(ctx, env, address, r.google)
-			return ok
-		}
-		n, err := dropboxReadNative(env, address)
-		return err == nil && dropboxRuleAllows(env, r.limit, n)
-	}
 	if !allowed(before) || read() != before {
 		cancel(cloudRuleFailure)
 		return ctx, func() {}
@@ -219,21 +214,8 @@ func cloudPausedServices(ctx context.Context, env Env, e Entry, address string) 
 		services = append(services, Service{ID: id, State: StatePaused, Failure: string(cloudRuleFailure)})
 	}
 	if e.Provider() == Google {
-		// Use only local grant information even at Off. A broken or canceled
-		// metadata lookup must not advertise a Drive directory that never existed.
-		granted, known := googleGrant(ctx, env, address)
-		if known {
+		if granted, known := googleGrant(ctx, env, address); known {
 			applyAccess(googleRules, granted, services)
-		}
-		if services[0].Access == AccessNone || !known {
-			if fd, err := openHomeDir(env.Home, false, "cloud", "google-drive", address); err == nil {
-				unix.Close(fd)
-				services[0].Access = ""
-			} else if !known {
-				services[0].Access = AccessNone
-			}
-		}
-		if known {
 			return services, grantOf(granted, strings.Fields(googleLevelScopes(googleAskedLevel(granted))), googleIdentity)
 		}
 	} else if n, err := dropboxReadNative(env, address); err == nil && n.hasGrant {

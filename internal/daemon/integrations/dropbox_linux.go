@@ -131,10 +131,20 @@ func (d *dropbox) ToolsInstalled(env Env) bool { return MissingTools(d, env) == 
 func (*dropbox) AppConfigured(env Env) bool    { return len(env.dropboxApps()) > 0 }
 func (*dropbox) mirrorsRead()                  {}
 
+// If both slots name the same application, Habitat cannot establish that
+// the folder registration has different reach from the whole-account one.
+func (env Env) dropboxRuleApps(limit siterules.CloudLevel) map[Level]DropboxApp {
+	apps := env.dropboxApps()
+	if limit == siterules.CloudAppFolder && apps[LevelAppFolder].ClientID == apps[LevelFull].ClientID {
+		delete(apps, LevelAppFolder)
+	}
+	return apps
+}
+
 // Levels: Full Dropbox, the application's own folder, and reading only.
 func (*dropbox) Levels(env Env) []LevelOption {
-	apps := env.dropboxApps()
 	limit := env.cloudCeiling(Dropbox)
+	apps := env.dropboxRuleApps(limit)
 	var out []LevelOption
 	for _, l := range []Level{LevelFull, LevelAppFolder, LevelRead} {
 		_, ok := apps[l]
@@ -230,7 +240,9 @@ func (d *dropbox) check(ctx context.Context, env Env, address string) []Service 
 		return []Service{service}
 	}
 	if cmd, ok := n.command(env, "about", "dropbox:", "--json"); ok {
-		if err, expired := dropboxStatus(ctx, env, cmd); err == nil {
+		if err, expired := dropboxStatus(ctx, env, cmd); cloudUseError(ctx, nil) != nil {
+			service.State, service.Failure = StatePaused, string(cloudRuleFailure)
+		} else if err == nil {
 			if n.accountID == "" {
 				service.State = StateUnreachable
 				return []Service{service}
@@ -404,7 +416,7 @@ func (d *dropbox) ChooseFolders(ctx context.Context, env Env, address string, id
 		if !ok {
 			return ToolFailed
 		}
-		return initialMirror(ctx, env, mirrorCommand(cmd, env, "dropbox:", n.directory), n.work(), n.backups(), "dropbox")
+		return cloudInitialMirror(ctx, env, mirrorCommand(cmd, env, "dropbox:", n.directory), n.work(), n.backups(), "dropbox")
 	}
 	if n.access() != AccessFull {
 		return ToolFailed
@@ -437,8 +449,19 @@ func (d *dropbox) ChooseFolders(ctx context.Context, env Env, address string, id
 // stop interrupted; resumeInitial runs that same choice again.
 func (*dropbox) interruptedPasses(env Env, address string) []string {
 	n, err := dropboxReadNative(env, address)
-	if err == nil && n.accountID != "" && interruptedResync(env, n.work()) {
-		return []string{n.work()}
+	if err != nil || n.accountID == "" {
+		return nil
+	}
+	work := n.work()
+	switch n.access() {
+	case AccessRead:
+		if mirrorInterrupted(env, work) {
+			return []string{work}
+		}
+	case AccessFull:
+		if interruptedResync(env, work) {
+			return []string{work}
+		}
 	}
 	return nil
 }
@@ -516,10 +539,11 @@ func (d *dropbox) StartLevelLogin(ctx context.Context, env Env, address string, 
 	} else if level == "" {
 		level = firstLevel(d.Levels(env))
 	}
-	if level != "" && !env.cloudCeiling(Dropbox).Allows(siterules.CloudLevel(level)) {
+	limit := env.cloudCeiling(Dropbox)
+	if level != "" && !limit.Allows(siterules.CloudLevel(level)) {
 		return nil, cloudRuleFailure
 	}
-	app, ok := env.dropboxApps()[level]
+	app, ok := env.dropboxRuleApps(limit)[level]
 	if !ok {
 		return nil, ToolFailed
 	}
@@ -654,7 +678,7 @@ func (l *dropboxLogin) ruleAllows(granted []string) bool {
 	if limit == siterules.CloudFull {
 		return true
 	}
-	app, ok := l.env.dropboxApps()[l.level]
+	app, ok := l.env.dropboxRuleApps(limit)[l.level]
 	return ok && app == l.app && limit.Allows(siterules.CloudLevel(l.level)) &&
 		(granted == nil || scopesFit(scopeSet(granted, func(s string) string { return s }), strings.Join(l.requested, " "), nil))
 }
@@ -845,10 +869,25 @@ func (l *dropboxLogin) Cancel() {
 }
 
 func (l *dropboxLogin) revokeNew(ctx context.Context) {
-	if l.refresh != "" {
-		_ = l.entry.revoke(context.WithoutCancel(ctx), l.app, l.refresh)
-		l.refresh = ""
+	refresh := l.refresh
+	l.refresh = ""
+	if refresh == "" {
+		return
 	}
+	if l.env.cloudCeiling(Dropbox) != siterules.CloudFull {
+		// A refused or canceled exchange must not revoke a kept login if
+		// the provider returned its refresh token again.
+		accounts, err := dropboxInventory(l.env)
+		if err != nil {
+			return
+		}
+		for _, n := range accounts {
+			if old, _ := dropboxRefresh(n.token); old == refresh {
+				return
+			}
+		}
+	}
+	_ = l.entry.revoke(context.WithoutCancel(ctx), l.app, refresh)
 }
 
 var _ FolderEntry = (*dropbox)(nil)

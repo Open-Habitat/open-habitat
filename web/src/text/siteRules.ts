@@ -61,6 +61,8 @@ const fi = {
     app_folder: "Vain sovelluskansio",
     off: "Ei käytössä",
     above: "Sivuston käyttöraja ei salli tätä tasoa.",
+    denied:
+      "Tätä kirjautumista tai synkronointia ei voitu jatkaa sivuston käyttörajan ja nykyisten sovellusasetusten perusteella.",
     paused: (level: string) =>
       `Sivuston käyttöraja on ${level}. Yhteys ja sen synkronointi ovat tauolla. Kirjautuminen ja paikalliset tiedostot säilyvät.`,
     consequences:
@@ -203,6 +205,8 @@ export const siteRulesText = catalog(
       app_folder: "App folder only",
       off: "Off",
       above: "This level is not allowed by the site's access limit.",
+      denied:
+        "The site's access limit and current app settings did not allow this sign-in or sync to continue.",
       paused: (level) =>
         `The site's access limit is ${level}. This connection and its sync are paused. Your sign-in and local files are kept.`,
       consequences:

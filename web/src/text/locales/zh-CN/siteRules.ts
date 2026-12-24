@@ -61,6 +61,7 @@ export default locale("zh-CN", siteRulesText, {
     app_folder: "仅应用文件夹",
     off: "停用",
     above: "本站的访问限制不允许使用此级别。",
+    denied: "根据本站的访问限制和当前应用设置，此次登录或同步无法继续。",
     paused: (level) =>
       `本站的访问限制为「${level}」。此连接及其同步已暂停。登录和服务器上的文件会保留。`,
     consequences:

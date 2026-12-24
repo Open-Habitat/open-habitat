@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -140,38 +141,119 @@ func (*google) Level(_ Env, _ string, services []Service) Level {
 func (*google) Directories(_ Env, address string) []SyncDirectory {
 	return []SyncDirectory{{Service: "drive", Path: "cloud/google-drive/" + address, Work: googleWork(address)}}
 }
-func gogCommand(env Env, args ...string) (Command, bool) {
+func gogCommand(env Env, client string, args ...string) (Command, bool) {
 	tool, ok := env.Tool("gog")
 	if !ok {
 		return Command{}, false
 	}
 	base := []string{"--home", filepath.Join(env.Home, googleGogHome), "--no-input", "--json"}
-	if env.cloudCeiling(Google) != siterules.CloudFull {
-		base = append(base, "--client", "default")
+	if client != "" {
+		base = append(base, "--client", client)
 	}
 	return Command{Path: tool, Args: append(base, args...), Env: googleGogEnv}, true
 }
 
-// gog's pinned file keyring stores the default token under these two native
-// keys (the second is its legacy alias). No host connection record is needed.
+// Use gog's native named clients for Read logins. A token registered under
+// a previous application cannot become a token of the replacement when
+// someone else signs in and updates gog's credentials.
+func googleAppClient(app GoogleApp) string {
+	sum := sha256.Sum256([]byte(app.ClientID))
+	return "habitat-" + hex.EncodeToString(sum[:16])
+}
+
+const googleKeyPrefix = "_gogcli_key_v1_"
+
+var googleNamedClient = regexp.MustCompile(`^habitat-[0-9a-f]{32}$`)
+
+func googleTokenKey(name string) (client, address string) {
+	encoded, ok := strings.CutPrefix(name, googleKeyPrefix)
+	if !ok {
+		return "", ""
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(encoded)
+	key, ok := strings.CutPrefix(string(raw), "token:")
+	if err != nil || !ok {
+		return "", ""
+	}
+	client, address, ok = strings.Cut(key, ":")
+	if !ok {
+		client, address = "default", client
+	}
+	if !ValidAddress(address) || client != "default" && !googleNamedClient.MatchString(client) {
+		return "", ""
+	}
+	return client, address
+}
+
 func googleTokenNames(address string) []string {
 	var out []string
 	for _, key := range []string{"token:default:" + address, "token:" + address} {
-		out = append(out, "_gogcli_key_v1_"+base64.RawURLEncoding.EncodeToString([]byte(key)))
+		out = append(out, googleKeyPrefix+base64.RawURLEncoding.EncodeToString([]byte(key)))
 	}
 	return out
 }
+
 func googleKeyring(env Env, create bool) (int, error) {
 	return openHomeDir(env.Home, create, splitPath(googleGogHome+"/data/keyring")...)
 }
+
+func googleGogClient(env Env, address string) (string, bool) {
+	if !ValidAddress(address) {
+		return "", false
+	}
+	names, fd, err := listHomeDir(env.Home, googleGogHome+"/data/keyring")
+	if err != nil || fd < 0 {
+		return "", false
+	}
+	defer unix.Close(fd)
+	var client string
+	for _, name := range names {
+		c, a := googleTokenKey(name)
+		if a != address {
+			continue
+		}
+		if _, err := readFileAt(fd, name, 64<<10); err != nil {
+			return "", false
+		}
+		if client != "" && c != client {
+			return "", false
+		}
+		client = c
+	}
+	return client, client != ""
+}
+
 func googleHasToken(env Env, address string) bool {
-	fd, err := googleKeyring(env, false)
-	if err != nil {
+	if !ValidAddress(address) {
+		return false
+	}
+	names, fd, err := listHomeDir(env.Home, googleGogHome+"/data/keyring")
+	if err != nil || fd < 0 {
 		return false
 	}
 	defer unix.Close(fd)
-	_, err = readFileAt(fd, googleTokenNames(address)[0], 64<<10)
-	return err == nil
+	for _, name := range names {
+		if _, a := googleTokenKey(name); a == address {
+			return true
+		}
+	}
+	return false
+}
+
+func googleRemoveTokens(env Env, address, keepClient string) error {
+	names, fd, err := listHomeDir(env.Home, googleGogHome+"/data/keyring")
+	if err != nil || fd < 0 {
+		return err
+	}
+	defer unix.Close(fd)
+	for _, name := range names {
+		if client, a := googleTokenKey(name); a == address && client != keepClient {
+			if err := unix.Unlinkat(fd, name, 0); err != nil && !errors.Is(err, unix.ENOENT) {
+				return err
+			}
+		}
+	}
+	return nil
 }
 func (g *google) Check(ctx context.Context, env Env, address string) []Service {
 	out, _ := g.CheckGrant(ctx, env, address)
@@ -179,7 +261,7 @@ func (g *google) Check(ctx context.Context, env Env, address string) []Service {
 }
 
 // CheckGrant reads the services' states and the grant they run on.
-func (g *google) CheckGrant(ctx context.Context, env Env, address string) ([]Service, *Grant) {
+func (g *google) CheckGrant(ctx context.Context, env Env, address string) (out []Service, grant *Grant) {
 	// Checks of different accounts share the read lease; removal/replacement
 	// waits for every native process that could still use or refresh credentials.
 	g.native.RLock()
@@ -188,11 +270,17 @@ func (g *google) CheckGrant(ctx context.Context, env Env, address string) ([]Ser
 	check := lock.(*sync.Mutex)
 	check.Lock()
 	defer check.Unlock()
+	parent := ctx
 	ctx, stop := env.cloudUse(ctx, Google, address)
 	defer stop()
-	if ctx.Err() != nil && cloudUseError(ctx, nil) != nil {
-		return cloudPausedServices(ctx, env, g, address)
+	if cloudUseError(ctx, nil) != nil {
+		return cloudPausedServices(parent, env, g, address)
 	}
+	defer func() {
+		if cloudUseError(ctx, nil) != nil {
+			out, grant = cloudPausedServices(parent, env, g, address)
+		}
+	}()
 	granted, known := googleGrant(ctx, env, address)
 	reaches := func(service string) bool {
 		return !known || googleRules.access(service, granted) != AccessNone
@@ -211,8 +299,7 @@ func (g *google) CheckGrant(ctx context.Context, env Env, address string) ([]Ser
 			drive = StateUnreachable
 		}
 	}
-	out := []Service{{ID: "drive", State: drive, Failure: driveFailure}, {ID: "mail", State: StateUnknown}, {ID: "calendar", State: StateUnknown}, {ID: "contacts", State: StateUnknown}}
-	var grant *Grant
+	out = []Service{{ID: "drive", State: drive, Failure: driveFailure}, {ID: "mail", State: StateUnknown}, {ID: "calendar", State: StateUnknown}, {ID: "contacts", State: StateUnknown}}
 	if known {
 		defer applyAccess(googleRules, granted, out)
 		grant = grantOf(granted, strings.Fields(googleLevelScopes(googleAskedLevel(granted))), googleIdentity)
@@ -238,7 +325,11 @@ func (g *google) CheckGrant(ctx context.Context, env Env, address string) ([]Ser
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if c, ok := gogCommand(env, append([]string{"--account", address}, args...)...); ok {
+			client, known := googleGogClient(env, address)
+			if !known {
+				return
+			}
+			if c, ok := gogCommand(env, client, append([]string{"--account", address}, args...)...); ok {
 				if _, err := env.run(ctx, c, nil); err == nil {
 					out[i+1].State = StateOK
 				} else {
@@ -283,8 +374,9 @@ func googleGrantServices(granted map[string]bool) []string {
 // sign-in imported the scopes Google's token response named. gog answers
 // from its files without the network; false when it cannot be read.
 func googleGrant(ctx context.Context, env Env, address string) (map[string]bool, bool) {
-	c, ok := gogCommand(env, "auth", "list")
-	if !ok {
+	client, known := googleGogClient(env, address)
+	c, ok := gogCommand(env, client, "auth", "list")
+	if !ok || !known {
 		return nil, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -304,7 +396,11 @@ func googleGrant(ctx context.Context, env Env, address string) (map[string]bool,
 		return nil, false
 	}
 	for _, a := range list.Accounts {
-		if env.cloudCeiling(Google) != siterules.CloudFull && a.Client != "" && a.Client != "default" {
+		// Older gog versions omitted the default client name.
+		if a.Client == "" {
+			a.Client = "default"
+		}
+		if a.Client != client {
 			continue
 		}
 		if strings.EqualFold(a.Email, address) && len(a.Scopes) > 0 {
@@ -325,11 +421,11 @@ func (g *google) Skill(env Env, address string) SkillAccount {
 			services = append(services, Service{ID: id, Access: googleRules.access(id, granted)})
 		}
 	}
-	client := ""
-	if env.cloudCeiling(Google) != siterules.CloudFull {
-		client = " --client default"
+	flag := ""
+	if client, ok := googleGogClient(env, address); ok && client != "default" {
+		flag = " --client " + client
 	}
-	body := fmt.Sprintf("Gmail, Calendar, Contacts and Drive are reached with gog. Every command starts\n\n    GOG_KEYRING_BACKEND=file GOG_KEYRING_PASSWORD=open-habitat %s --home ~/.config/gog/open-habitat --account %s --no-input --json%s\n\nfollowed by the gog command: `gmail`, `calendar`, `contacts`, `drive` for Google-native documents online, and `sheets`, `docs` and `slides` to read and edit Google Sheets, Docs and Slides in place; `--help` has the syntax. The keyring password on that line is a fixed setting of gog's file backend and not a secret. The tokens in the keyring are, which is why `auth tokens export` is left alone.", mustTool(env, "gog"), address, client)
+	body := fmt.Sprintf("Gmail, Calendar, Contacts and Drive are reached with gog. Every command starts\n\n    GOG_KEYRING_BACKEND=file GOG_KEYRING_PASSWORD=open-habitat %s --home ~/.config/gog/open-habitat --account %s --no-input --json%s\n\nfollowed by the gog command: `gmail`, `calendar`, `contacts`, `drive` for Google-native documents online, and `sheets`, `docs` and `slides` to read and edit Google Sheets, Docs and Slides in place; `--help` has the syntax. The keyring password on that line is a fixed setting of gog's file backend and not a secret. The tokens in the keyring are, which is why `auth tokens export` is left alone.", mustTool(env, "gog"), address, flag)
 	body += "\n\nAn error saying an API \"has not been used in project\", \"is disabled\" or \"is not enabled for this OAuth project\" is not missing permission, and the person cannot fix it by signing in again: the server's administrator must enable that API in the Google Cloud project, at " + googleEnableURL(env) + " or the link Google's error names. Tell the person exactly that."
 	mirror := ready && googleDriveMirror(env, address)
 	backups := fmt.Sprintf(" Local files that the first sync replaced or removed are kept under `~/.local/share/rclone/google-backups/%s/`.", address)
@@ -385,19 +481,10 @@ func (g *google) remove(env Env, address string) error {
 	}
 	// Unlink native keys directly: removal must work even with an absent tool or
 	// expired grant, and must never need to decrypt/export a refresh token.
-	fd, err := googleKeyring(env, false)
-	if err == nil {
-		for _, n := range googleTokenNames(address) {
-			if e := unix.Unlinkat(fd, n, 0); e != nil && !errors.Is(e, unix.ENOENT) {
-				unix.Close(fd)
-				return e
-			}
-		}
-		unix.Close(fd)
-	} else if !errors.Is(err, os.ErrNotExist) {
+	if err := googleRemoveTokens(env, address, ""); err != nil {
 		return err
 	}
-	fd, err = openHomeDir(env.Home, false, splitPath(googleDir)...)
+	fd, err := openHomeDir(env.Home, false, splitPath(googleDir)...)
 	if err == nil {
 		for _, n := range []string{address + ".conf", googleFilter(address), googleFilter(address) + ".md5"} {
 			if e := unix.Unlinkat(fd, n, 0); e != nil && !errors.Is(e, unix.ENOENT) {
@@ -664,8 +751,12 @@ func (l *googleLogin) Commit(ctx context.Context, address string) (result error)
 		}
 		unix.Close(fd)
 	}
+	client := "default"
+	if l.level == LevelRead {
+		client = googleAppClient(l.app)
+	}
 	creds, _ := json.Marshal(map[string]any{"installed": map[string]string{"client_id": l.app.ClientID, "client_secret": l.app.ClientSecret}})
-	c, ok := gogCommand(l.env, "auth", "credentials", "set", "-", "--insecure")
+	c, ok := gogCommand(l.env, client, "auth", "credentials", "set", "-", "--insecure")
 	if !ok {
 		return ToolFailed
 	}
@@ -711,13 +802,15 @@ func (l *googleLogin) Commit(ctx context.Context, address string) (result error)
 	sort.Strings(scopes)
 	// gog keeps the grant's own scopes beside its token; googleGrant reads
 	// them back, so no other record of the grant exists.
-	data, _ := json.Marshal(map[string]any{"email": address, "refresh_token": l.refresh, "services": googleGrantServices(l.granted), "scopes": scopes})
-	c, ok = gogCommand(l.env, "auth", "tokens", "import", "-")
+	data, _ := json.Marshal(map[string]any{"email": address, "client": client, "refresh_token": l.refresh, "services": googleGrantServices(l.granted), "scopes": scopes})
+	c, ok = gogCommand(l.env, client, "auth", "tokens", "import", "-")
 	if !ok {
 		return ToolFailed
 	}
-	_, err = l.env.run(ctx, c, strings.NewReader(string(data)))
-	return err
+	if _, err := l.env.run(ctx, c, strings.NewReader(string(data))); err != nil {
+		return err
+	}
+	return googleRemoveTokens(l.env, address, client)
 }
 func (l *googleLogin) Cancel() { l.token = nil; l.refresh = "" }
 
@@ -810,8 +903,9 @@ func googleExportRefresh(ctx context.Context, env Env, address string) (string, 
 	if !googleHasToken(env, address) {
 		return "", nil
 	}
-	c, ok := gogCommand(env, "auth", "tokens", "export", address, "--out", "/dev/stdout", "--overwrite")
-	if !ok {
+	client, known := googleGogClient(env, address)
+	c, ok := gogCommand(env, client, "auth", "tokens", "export", address, "--out", "/dev/stdout", "--overwrite")
+	if !ok || !known {
 		return "", RevokeFailed
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)

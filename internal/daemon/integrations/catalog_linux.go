@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -1150,6 +1151,9 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 		// knows whether it is about to resume it or tried and failed.
 		resumeView(resume, services)
 	}
+	cloudPaused = cloudPaused || slices.ContainsFunc(services, func(s Service) bool {
+		return s.State == StatePaused && s.Failure == string(cloudRuleFailure)
+	})
 	if s, ok := e.(SyncEntry); ok {
 		_, mirrors := e.(mirrorEntry)
 		full := c.quota().Full
@@ -1160,13 +1164,21 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 			matched, synced, aborted := false, true, false
 			var oldest time.Time
 			var pass passState
-			if a := services[i].Access; a == AccessNone || a == AccessRead && !mirrors {
+			if a := services[i].Access; !cloudPaused && (a == AccessNone || a == AccessRead && !mirrors) {
 				// A read grant's files sync only where the entry mirrors them.
 				continue
 			}
 			for _, d := range dirs {
 				if d.Service != services[i].ID {
 					continue
+				}
+				if cloudPaused {
+					// Don't advertise an unchosen sync folder as kept local data.
+					fd, err := openHomeDir(c.env.Home, false, splitPath(d.Path)...)
+					if err != nil {
+						continue
+					}
+					unix.Close(fd)
 				}
 				matched = true
 				services[i].Directory = "~/" + d.Path

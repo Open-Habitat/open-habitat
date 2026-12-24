@@ -61,6 +61,7 @@ export default locale("zh-TW", siteRulesText, {
     app_folder: "只限應用程式資料夾",
     off: "停用",
     above: "本站的存取限制不允許使用這個等級。",
+    denied: "依照本站的存取限制和目前的應用程式設定，這次登入或同步無法繼續。",
     paused: (level) =>
       `本站的存取限制是「${level}」。這個連線與同步已暫停，登入和伺服器上的檔案都會保留。`,
     consequences:
