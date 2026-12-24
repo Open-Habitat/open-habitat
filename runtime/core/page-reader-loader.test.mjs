@@ -44,6 +44,7 @@ test('already registered page reader rechecks policy, refuses before browser wor
 	for (const [sequence, expected, error] of [
 		[[fact('on'), fact('on')], ['policy', 'chrome check', 'policy', 'fetch']],
 		[[fact('off', 'fi')], ['policy'], /capability_off: Ylläpitäjä/],
+		[[fact('off', 'ja-JP')], ['policy'], /capability_off: 管理者/],
 		[[new Error('socket unavailable')], ['policy'], /site_rules_unavailable:/],
 		[[fact('on'), fact('off', 'zh-TW')], ['policy', 'chrome check', 'policy'], /capability_off: 管理員/],
 		[[fact('on'), fact('on')], ['policy', 'chrome check', 'policy', 'fetch']],

@@ -55,6 +55,14 @@ func TestMicrosoftToolsAskOnlyWhatTheyList(t *testing.T) {
 			t.Errorf("%d: %s", code, got)
 		}
 	}
+	for _, refused := range []string{"capability_off", "paused_by_site_rule"} {
+		status, body = 423, `{"error":"`+refused+`"}`
+		got := microsoftSay(t, good)
+		if !strings.Contains(got, `"isError":true`) || !strings.Contains(got, "capability_off") ||
+			!strings.Contains(got, "administrator") || strings.Contains(got, "paused_by_site_rule") {
+			t.Errorf("%s: %s", refused, got)
+		}
+	}
 	status, body = 403, `{"error":"not_granted"}`
 	if got := microsoftSay(t, good); !strings.Contains(got, "microsoft_not_granted") || strings.Contains(got, "microsoft_not_allowed") {
 		t.Error("a missing grant was called the person's block:", got)
