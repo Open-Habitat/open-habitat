@@ -135,7 +135,7 @@ func agentSlackKey(args []string, stdin io.Reader, tr http.RoundTripper) (any, e
 				}
 			}
 			if len(names) > 0 {
-				message += "; extra scopes: " + strings.Join(names, ", ")
+				message += "; extra scopes include: " + strings.Join(names, ", ")
 			}
 			return nil, &cliError{code: fail.Error.Code, message: message, exit: 1}
 		case "slack_token_invalid", "slack_missing_scopes", "slack_identity_invalid", "slack_identity_changed", "slack_different_user", "slack_workspace_limit", "authentication_required", "origin_denied", "csrf_denied":

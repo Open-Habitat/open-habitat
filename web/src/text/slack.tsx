@@ -33,7 +33,8 @@ const fi = {
     "Slack ei hyväksynyt tunnistetta. Tarkista, että kopioit User OAuth Token -tunnisteen.",
   excess:
     "Tunnisteella on muita kuin sallittuja lukuoikeuksia. Poista ylimääräiset oikeudet Slackissa ja asenna sovellus uudelleen.",
-  excessNames: (scopes: string) => `Ylimääräiset oikeudet: ${scopes}.`,
+  excessNames: (scopes: string) =>
+    `Havaittuja ylimääräisiä oikeuksia: ${scopes}.`,
   missing:
     "Tunnisteella ei ole Slackin lukuoikeuksia. Tarkista sovelluksen oikeudet.",
   changed: "Työtila tai käyttäjä vaihtui. Tarkista tunniste uudelleen.",
@@ -74,7 +75,7 @@ export const slackText = catalog(fi, {
     "Slack didn’t accept the token. Check that you copied the User OAuth Token.",
   excess:
     "The token has permissions beyond the allowed read scopes. Remove the extra scopes in Slack and reinstall the app.",
-  excessNames: (scopes) => `Extra scopes: ${scopes}.`,
+  excessNames: (scopes) => `Extra scopes include: ${scopes}.`,
   missing: "The token has no Slack read permissions. Check the app’s scopes.",
   changed: "The workspace or user changed. Verify the token again.",
   different:

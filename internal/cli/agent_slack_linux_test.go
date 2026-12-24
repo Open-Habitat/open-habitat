@@ -53,7 +53,7 @@ func TestSlackKeyProtectedInputUsesTrustedSettings(t *testing.T) {
 	}
 	refusal <- `{"schema_version":1,"error":{"code":"slack_excess_scopes","message":"` + token + `","details":{"excess_scopes":["chat:write","files:write","` + token + `","<hidden>"]}}}`
 	if _, err := agentSlackKey(args, strings.NewReader(token), settings.Client().Transport); err == nil ||
-		!strings.Contains(err.Error(), "chat:write, files:write") || strings.Contains(err.Error(), token) || strings.Contains(err.Error(), "hidden") {
+		!strings.Contains(err.Error(), "extra scopes include: chat:write, files:write") || strings.Contains(err.Error(), token) || strings.Contains(err.Error(), "hidden") {
 		t.Fatal("CLI did not safely report rejected scopes")
 	}
 	if _, err := agentSlackKey(append(append([]string{}, args...), "--dry-run"), nil, nil); err == nil || !strings.Contains(err.Error(), "cannot be previewed") {

@@ -89,7 +89,7 @@ for (const viewport of [
       /extra scopes|ylimääräiset oikeudet/,
     );
     await expect(card.getByRole("alert")).toContainText(
-      "chat:write, files:write",
+      /(?:Extra scopes include|Havaittuja ylimääräisiä oikeuksia): chat:write, files:write/,
     );
     await expect(card.getByRole("alert")).not.toContainText(/xoxp-|hidden/);
     await expect(token).toHaveValue("");

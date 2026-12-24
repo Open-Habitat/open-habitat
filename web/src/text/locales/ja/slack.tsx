@@ -34,7 +34,7 @@ export default locale("ja", slackText, {
     "Slackがトークンを受け付けませんでした。コピーしたのがUser OAuth Tokenか確認してください。",
   excess:
     "トークンに、許可されている読み取りスコープ以外の権限があります。Slackで余分なスコープを外し、アプリをインストールし直してください。",
-  excessNames: (scopes) => `余分なスコープ：${scopes}。`,
+  excessNames: (scopes) => `余分なスコープには、${scopes}が含まれます。`,
   missing:
     "トークンにSlackの読み取り権限がありません。アプリのスコープを確認してください。",
   changed:

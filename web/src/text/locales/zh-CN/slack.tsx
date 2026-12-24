@@ -27,7 +27,7 @@ export default locale("zh-CN", slackText, {
   denied: "Slack不接受此令牌。请检查你复制的是否为User OAuth Token。",
   excess:
     "令牌的权限超出了允许的读取范围。请在Slack中移除多余的权限，然后重新安装应用。",
-  excessNames: (scopes) => `多余的权限：${scopes}。`,
+  excessNames: (scopes) => `多余的权限包括：${scopes}。`,
   missing: "令牌没有Slack读取权限。请检查应用的权限范围。",
   changed: "工作区或用户发生了变化。请重新验证令牌。",
   different: "此工作区已用另一个Slack用户连接。请先断开原有连接，再切换用户。",
