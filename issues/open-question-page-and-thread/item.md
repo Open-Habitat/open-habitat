@@ -3,12 +3,13 @@ created: 2026-12-24
 updated: 2026-12-24
 type: feature
 reporter: jari
-status: testing
+status: done
 priority: high
 related: ['@proto-open-question-answers']
 preparation: ready
 provenance: maintainer
 lane: open-questions
+closed: 2026-12-24
 ---
 
 # Open questions get their own page, answer buttons and a thread for asking more
@@ -24,9 +25,9 @@ Situation: the agent asks whether old backups may be deleted. The person opens t
 ## Acceptance Criteria
 
 - [x] The agent can give a question an explanation, an effect per option, a recommended option and at most three answers written in advance. Existing questions without them look and work as before.
-- [ ] The person can answer with a button or in their own words, and ask for clarification any number of times while the question stays open. Asking and answering have separate fields and buttons; Enter never sends an answer.
-- [ ] Every clarification and its reply is an ordinary part of the conversation and also shows on the question's page. Each has its own id, so that a reply reaches the right question.
-- [ ] After a clarification the agent may move the recommendation or withdraw the question with a reason, and the page always says so. The buttons keep their order and place.
-- [ ] Waiting while the agent is busy, a reply arriving while the person is elsewhere, a turn that ends without a reply, offline, reload, a second window and a phone behave as the round shows. No waiting time is estimated.
+- [x] The person can answer with a button or in their own words, and ask for clarification any number of times while the question stays open. Asking and answering have separate fields and buttons; Enter never sends an answer.
+- [x] Every clarification and its reply is an ordinary part of the conversation and also shows on the question's page. Each has its own id, so that a reply reaches the right question.
+- [x] After a clarification the agent may move the recommendation or withdraw the question with a reason, and the page always says so. The buttons keep their order and place.
+- [x] Waiting while the agent is busy, a reply arriving while the person is elsewhere, a turn that ends without a reply, offline, reload, a second window and a phone behave as the round shows. No waiting time is estimated.
 - [x] The agent can link up to three of this conversation’s offered views or files by ID. The card and page open them like their conversation offers, or say the offer is missing or withdrawn. The short question text makes web addresses pressable; the explanation uses Markdown links.
 - [x] Off by default behind its own experiment.
