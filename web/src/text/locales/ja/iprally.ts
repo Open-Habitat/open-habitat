@@ -3,7 +3,7 @@ import { iprallyText } from "../../iprally";
 
 export default locale("ja", iprallyText, {
   scope:
-    "エージェントは特許を検索し、IPRallyに保存した自分の作業内容を読み取れます。IPRallyの内容は一切変更できません。",
+    "エージェントは特許を検索し、あなたがIPRallyに保存した作業内容を読み取れます。IPRallyの内容は一切変更できません。",
   signIn: "IPRallyにサインイン",
   approve: "新しいタブでサインインし、リクエストを承認してください。",
   expected: "最後のページは読み込まれないことがありますが、問題ありません。",
