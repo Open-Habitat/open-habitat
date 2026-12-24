@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: in-progress
+status: fixed
 priority: low
 provenance: other
 provenance_detail: focused browser verification
@@ -10,6 +10,7 @@ source_ref: taskfleet:01majq7twpczbnkektmw6kptee/focused-browser-cancel-leaves-v
 originating_run: 01majq7twpczbnkektmw6kptee
 originating_run_kind: spinoff
 preparation: ready
+closed: 2026-12-24
 ---
 
 # Cancelling a focused browser run can leave Vite listening on its test port
@@ -33,5 +34,11 @@ Vite listener in `issues/dictation-phone-geometry-flake/result.md`.
 
 ## Acceptance Criteria
 
-- [ ] Cancelling a focused browser run shuts down its own Vite listener before releasing the run locks, without touching unrelated processes.
-- [ ] A subsequent run can use the same test ports without manual cleanup.
+- [x] Cancelling a focused browser run shuts down its own Vite listener before releasing the run locks, without touching unrelated processes.
+- [x] A subsequent run can use the same test ports without manual cleanup.
+
+## Resolution
+
+### 2026-12-24T04:51:31Z · @issuectl
+
+The detached-listener regression proves both locks stay held through teardown. In Chromium, TERM closed Vite, left an unrelated listener running, and a later check passed on the same ports without cleanup.
