@@ -170,6 +170,21 @@ describe("Dictation", () => {
     },
   );
 
+  it("hints Japanese in a Japanese interface", async () => {
+    const language = vi.spyOn(i18n, "currentLanguage").mockReturnValue("ja");
+    try {
+      const h = harness([session(1)]);
+      await h.d.start();
+      const ws = h.socket(0);
+      ws.open();
+      expect(JSON.parse(ws.texts()[0])).toMatchObject({
+        language_hints: ["ja", "en"],
+      });
+    } finally {
+      language.mockRestore();
+    }
+  });
+
   it("sends a keepalive when nothing has gone to Soniox for a while", async () => {
     const h = harness([session(1)]);
     await h.d.start();

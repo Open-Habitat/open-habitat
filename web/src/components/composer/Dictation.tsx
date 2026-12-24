@@ -402,7 +402,7 @@ export function useDictation(
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
-        event.isComposing ||
+        isImeKey(event) ||
         event.defaultPrevented
       )
         return;

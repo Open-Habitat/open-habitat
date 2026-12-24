@@ -91,6 +91,7 @@ import { useExplainEntry } from "./ExplainMode";
 import { GeneralFeedback } from "./GeneralFeedback";
 import { usePhone } from "./GitStatus";
 import { Icon } from "./Icon";
+import { isImeKey } from "./ime";
 import { MessagingSettings } from "./MessagingSettings";
 import { MicrosoftProtected } from "./MicrosoftProtected";
 import { Menu } from "./Overlays";
@@ -758,7 +759,7 @@ export function AccountSettings({
     else heading.current?.focus();
   };
   const searchKeys = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return;
+    if (isImeKey(event)) return;
     if (event.key === "Escape") {
       // Esc empties the search first and closes Settings only when empty.
       event.preventDefault();
@@ -821,7 +822,7 @@ export function AccountSettings({
       if (
         (event.key !== "Escape" && !slash) ||
         event.defaultPrevented ||
-        event.isComposing ||
+        isImeKey(event) ||
         event.altKey
       )
         return;

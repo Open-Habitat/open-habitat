@@ -6,6 +6,7 @@ test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
 // Pinyin composes in Han candidates; Zhuyin keeps its phonetic symbols in
 // the field until a candidate is taken, and opens the list with ArrowDown.
+// Japanese kana is converted with Space before Enter confirms it.
 for (const { tag, composing, text, keys } of [
   { tag: "zh-CN", composing: "你好，世界", text: "你好，世界", keys: [] },
   {
@@ -14,10 +15,16 @@ for (const { tag, composing, text, keys } of [
     text: "你好",
     keys: [{ key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 }],
   },
+  {
+    tag: "ja",
+    composing: "こんにちはせかい",
+    text: "こんにちは世界",
+    keys: [{ key: " ", code: "Space", windowsVirtualKeyCode: 32 }],
+  },
 ])
   test.describe(tag, () => {
     test.use({ locale: tag });
-    test("@composer-ime Enter belongs to Chinese composition until it commits", async ({
+    test("@composer-ime Enter belongs to the composition until it commits", async ({
       page,
       browserName,
     }) => {

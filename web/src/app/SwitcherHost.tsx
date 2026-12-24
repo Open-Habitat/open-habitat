@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { MarkState } from "../components/HabitatMark";
+import { isImeKey } from "../components/ime";
 import { Switcher, type SwitcherItem } from "../components/Switcher";
 import { useText } from "../i18n";
 import { switcherText } from "../text/switcher";
@@ -180,7 +181,7 @@ export function SwitcherHost({
   // biome-ignore lint/correctness/useExhaustiveDependencies: show/close read refs; bound once.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing) return;
+      if (e.defaultPrevented || isImeKey(e)) return;
       const target = e.target instanceof Element ? e.target : null;
       // The terminal keeps Ctrl+K (readline's kill-line), and the server
       // browser's picture every key, "/" and Ctrl+K included: they are

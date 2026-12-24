@@ -4,6 +4,7 @@ import controls from "./Controls.module.css";
 import { HabitatMark, type MarkState } from "./HabitatMark";
 import { Icon } from "./Icon";
 import "./Switcher.css";
+import { isImeKey } from "./ime";
 
 /** Splits text into plain and marked parts: every word that contains a term
  * is marked, as the person's daemon matched it. */
@@ -138,7 +139,7 @@ export function Switcher({
   // → and ← belong to the field's caret unless the list has something to
   // open or close: → only at the end of the text, ← only when open.
   const keys = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing) return;
+    if (isImeKey(e)) return;
     const plain = !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();

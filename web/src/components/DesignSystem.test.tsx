@@ -64,6 +64,7 @@ describe("production component semantics", () => {
     );
     const field = view.getByRole("textbox");
     fireEvent.keyDown(field, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(field, { key: "Enter", keyCode: 229 });
     expect(commit).not.toHaveBeenCalled();
     fireEvent.keyDown(field, { key: "Enter", isComposing: false });
     expect(commit).toHaveBeenCalledOnce();

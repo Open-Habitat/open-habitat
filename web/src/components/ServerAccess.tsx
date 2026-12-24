@@ -23,6 +23,7 @@ import "./ServerAccess.css";
 import { formatDate, liveText } from "../i18n";
 import { factSeparator, listComma } from "../i18n/facts";
 import { serverAccessText } from "../text/serverAccess";
+import { isImeKey } from "./ime";
 
 const txt = liveText(serverAccessText);
 
@@ -951,11 +952,7 @@ function AddLogin({
             onKeyDown={(e) => {
               // Enter checks and allows as in a one-line field; Shift+Enter
               // starts a new line for another name.
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
+              if (e.key === "Enter" && !e.shiftKey && !isImeKey(e)) {
                 e.preventDefault();
                 e.currentTarget.form?.requestSubmit();
               }

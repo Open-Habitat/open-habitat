@@ -88,6 +88,18 @@ function Harness({
   );
 }
 
+it("leaves the keys of an input method alone", () => {
+  const choose = vi.fn();
+  render(<Harness onChoose={choose} onExpandSpy={() => {}} />);
+  const input = screen.getByTestId("switcher-input");
+  fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+  // Safari ends a composition with keyCode 229 and isComposing false.
+  fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+  expect(choose).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(choose).toHaveBeenCalledOnce();
+});
+
 it("moves, opens and folds with the keys, → only at the end of the text", () => {
   const choose = vi.fn();
   const expand = vi.fn();

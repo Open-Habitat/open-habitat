@@ -1646,7 +1646,7 @@ export function Composer({
     send(e.altKey && canQueue && !shellOn);
   };
   const listKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!open || e.nativeEvent.isComposing) return;
+    if (!open || isImeKey(e)) return;
     const mod = isMac ? e.metaKey : e.ctrlKey;
     if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "p") {
       e.preventDefault();

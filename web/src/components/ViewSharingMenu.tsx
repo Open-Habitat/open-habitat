@@ -9,6 +9,7 @@ import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { PersonAvatar } from "./Multiplayer";
 import "./ViewSharingMenu.css";
+import { isImeKey } from "./ime";
 
 const menuHeight = 520;
 const edge = 12;
@@ -172,6 +173,7 @@ export function ViewSharingMenu({
     }
   }
   function keyboard(event: KeyboardEvent) {
+    if (isImeKey(event)) return;
     if (event.key === "Escape") {
       event.stopPropagation();
       event.preventDefault();
@@ -185,6 +187,7 @@ export function ViewSharingMenu({
     }
   }
   function searchKeys(event: KeyboardEvent<HTMLInputElement>) {
+    if (isImeKey(event)) return;
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && rows.length) {
       event.preventDefault();
       const next =

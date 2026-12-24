@@ -20,6 +20,7 @@ import {
   IconButton,
 } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
+import { isImeKey } from "./ime";
 import type { Availability, Option } from "./types";
 import { enabled, unavailableReason } from "./types";
 
@@ -260,7 +261,7 @@ export function TextArea({
             !event.defaultPrevented &&
             event.key === "Enter" &&
             !event.shiftKey &&
-            !event.nativeEvent.isComposing &&
+            !isImeKey(event) &&
             onCommit
           ) {
             event.preventDefault();
