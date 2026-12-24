@@ -41,14 +41,10 @@ test("Microsoft Settings keeps a paused account and offers an explicit Read sign
   await expect(card.getByTestId("integration-microsoft-paused")).toBeVisible();
   await expect(card.getByTestId("integration-remove-open")).toBeEnabled();
   await card.getByTestId("integration-change-level").click();
-  await expect(page.getByTestId("integration-level-full")).toHaveAttribute(
-    "data-disabled",
-    "true",
-  );
-  await expect(page.getByTestId("integration-level-read")).not.toHaveAttribute(
-    "data-disabled",
-    "true",
-  );
+  const read = page.getByTestId("integration-level-read");
+  await expect(read).toBeVisible();
+  await expect(read).not.toHaveAttribute("data-disabled", "true");
+  await expect(page.getByTestId("integration-level-full")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await set("off");
   await expect(card.getByTestId("integration-microsoft-paused")).toBeVisible();
