@@ -302,7 +302,7 @@ func installedBeforeNames(t *testing.T, env Env) {
 	if err := m.testChoose(context.Background(), env, name, []string{"onedrive"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, rel := range []string{microsoftMCPDir + "/.pending/" + name, microsoftMCPDir + "/.previous/" + name, ".local/share/rclone/microsoft-backups/" + name + "/onedrive"} {
+	for _, rel := range []string{microsoftMCPDir + "/.pending/" + name, microsoftMCPDir + "/.previous/" + name, ".local/share/rclone/microsoft-backups/" + microsoftAddressOf(name) + "/onedrive"} {
 		if err := os.MkdirAll(filepath.Join(env.Home, rel), 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -359,12 +359,16 @@ func TestMicrosoftNameMigrationAtUpgrade(t *testing.T) {
 		t.Fatal(logs.String())
 	}
 	after := snapshotHome(t, env)
-	synced := 0
+	synced, backups := 0, 0
 	for rel, data := range before {
-		if strings.HasPrefix(rel, "cloud/") {
-			synced++
+		if isBackup := strings.HasPrefix(rel, ".local/share/rclone/microsoft-backups/"); isBackup || strings.HasPrefix(rel, "cloud/") {
+			if isBackup {
+				backups++
+			} else {
+				synced++
+			}
 			if after[rel] != data {
-				t.Errorf("synced file %s moved", rel)
+				t.Errorf("synced file or backup %s moved", rel)
 			}
 			continue
 		}
@@ -376,11 +380,11 @@ func TestMicrosoftNameMigrationAtUpgrade(t *testing.T) {
 			t.Errorf("%s did not move to %s unchanged", rel, moved)
 		}
 	}
-	if synced == 0 {
-		t.Fatal("fixture: nothing synced")
+	if synced == 0 || backups == 0 {
+		t.Fatal("fixture: missing synced file or legacy backup")
 	}
 	for rel := range after {
-		if strings.Contains(rel, address+"/") && !strings.Contains(rel, testName) && !strings.HasPrefix(rel, "cloud/") {
+		if strings.Contains(rel, address+"/") && !strings.Contains(rel, testName) && !strings.HasPrefix(rel, "cloud/") && !strings.HasPrefix(rel, ".local/share/rclone/microsoft-backups/") {
 			t.Errorf("left under the address: %s", rel)
 		}
 	}

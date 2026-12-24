@@ -55,7 +55,7 @@ func renderSkill(accounts []SkillAccount) []byte {
 	var b strings.Builder
 	var described []string
 	kinds := map[string]bool{}
-	synced, mirrored := false, false
+	synced, mirrored, cloud := false, false, false
 	for _, a := range accounts {
 		described = append(described, fmt.Sprintf("%s (%s)", a.Address, strings.Join(a.Kinds, ", ")))
 		for _, k := range a.Kinds {
@@ -63,6 +63,7 @@ func renderSkill(accounts []SkillAccount) []byte {
 		}
 		synced = synced || a.Synced
 		mirrored = mirrored || a.Mirrored
+		cloud = cloud || a.Provider == Google || a.Provider == Dropbox || a.Provider == Microsoft
 	}
 	var what []string
 	for _, k := range personalDataKinds() {
@@ -149,6 +150,9 @@ A one-way mirror only follows the cloud. Nothing written there reaches the
 cloud, and the next pass overwrites or deletes whatever changed locally, so
 work on a copy somewhere else.
 `)
+	}
+	if cloud || synced || mirrored {
+		b.WriteString("\nLocal files replaced or removed by a first sync are kept by date under `~/" + firstSyncBackupRoot + "/`, or in the older `~/.local/share/rclone/*-backups/` folders.\n")
 	}
 	b.WriteString("\n## Accounts\n")
 	for _, a := range accounts {

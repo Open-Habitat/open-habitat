@@ -599,7 +599,7 @@ func microsoftPassStarted(env Env, address string, r microsoftRemote) bool {
 	if fd >= 0 {
 		unix.Close(fd)
 	}
-	return len(names) > 0
+	return slices.ContainsFunc(names, func(n string) bool { return n != firstSyncChoice })
 }
 
 // Directories are the roots that sync, and while none does yet, those whose
@@ -661,7 +661,7 @@ func (m *microsoft) restartPasses(ctx context.Context, env Env, address string, 
 		if !slices.Contains(names, r.Name) || microsoftReady(env, address, r) || listingsFailed(env.Home, microsoftWork(address, r.Name)) {
 			continue
 		}
-		if err := microsoftInitialPass(ctx, env, address, r); err != nil {
+		if err := microsoftInitialPass(ctx, env, address, r, false); err != nil {
 			return err
 		}
 	}
@@ -670,43 +670,35 @@ func (m *microsoft) restartPasses(ctx context.Context, env Env, address string, 
 
 // microsoftInitialPass is one library's explicitly chosen first pass: a
 // cloud-preferred union whose differing local files go to the backup directory.
-func microsoftInitialPass(ctx context.Context, env Env, address string, r microsoftRemote) error {
+func microsoftInitialPass(ctx context.Context, env Env, address string, r microsoftRemote, resume bool) error {
 	if microsoftRulePauses(env, address) {
 		return microsoftRuleFailure
 	}
-	backup := ".local/share/rclone/microsoft-backups/" + address + "/" + r.Name
+	fd, err := openHomeDir(env.Home, true, splitPath(r.Directory)...)
+	if err != nil {
+		return err
+	}
+	unix.Close(fd)
+	work := microsoftWork(address, r.Name)
 	if !r.Writable {
-		fd, err := openHomeDir(env.Home, true, splitPath(r.Directory)...)
-		if err != nil {
-			return err
-		}
-		unix.Close(fd)
 		c, ok := microsoftMirror(env, address, r)
 		if !ok {
 			return ToolFailed
 		}
-		return initialMirror(ctx, env, c, microsoftWork(address, r.Name), backup, r.service())
-	}
-	for _, rel := range []string{r.Directory, microsoftWork(address, r.Name), backup} {
-		fd, err := openHomeDir(env.Home, true, splitPath(rel)...)
-		if err != nil {
-			return err
-		}
-		unix.Close(fd)
-	}
-	if err := unmarkMirrored(env, microsoftWork(address, r.Name)); err != nil {
-		return err
+		return runInitialMirror(ctx, env, c, work, r.Directory, r.service(), resume)
 	}
 	c, ok := microsoftBisync(env, address, r)
 	if !ok {
 		return ToolFailed
 	}
-	c.Args = append(c.Args, "--resync", "--resync-mode", "path2", "--compare", "size,modtime,checksum", "--backup-dir1", filepath.Join(env.Home, backup))
-	service := "sharepoint"
-	if r.Name == "onedrive" {
-		service = "onedrive"
+	return runInitialBisync(ctx, env, c, work, r.Directory, r.service(), resume)
+}
+
+func microsoftInterrupted(env Env, work string, r microsoftRemote) bool {
+	if !r.Writable {
+		return mirrorInterrupted(env, work)
 	}
-	return env.runInitialSync(ctx, c, service)
+	return interruptedResync(env, work)
 }
 
 // interruptedPasses lists the libraries whose chosen first pass was stopped.
@@ -717,7 +709,7 @@ func (*microsoft) interruptedPasses(env Env, address string) []string {
 	}
 	var works []string
 	for _, r := range remotes {
-		if work := microsoftWork(address, r.Name); interruptedResync(env, work) {
+		if work := microsoftWork(address, r.Name); microsoftInterrupted(env, work, r) {
 			works = append(works, work)
 		}
 	}
@@ -735,10 +727,10 @@ func (m *microsoft) resumeInitial(ctx context.Context, env Env, address string, 
 	}
 	for _, r := range remotes {
 		work := microsoftWork(address, r.Name)
-		if !slices.Contains(works, work) || !interruptedResync(env, work) {
+		if !slices.Contains(works, work) || !microsoftInterrupted(env, work, r) {
 			continue
 		}
-		if err := microsoftInitialPass(ctx, env, address, r); err != nil {
+		if err := microsoftInitialPass(ctx, env, address, r, true); err != nil {
 			return err
 		}
 	}

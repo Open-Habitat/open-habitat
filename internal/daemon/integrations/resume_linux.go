@@ -25,7 +25,7 @@ import (
 // choice started it and that it never committed: there is no earlier sync
 // state for a union to override, and running the same choice again is what
 // the person already approved. The evidence is in rclone's work directory:
-// an unfinished native listing pair, or an initial mirror paused by a rule.
+// an unfinished native listing pair, or the pending first mirror marker.
 
 // InitialSyncResumeFailed is a sync_failed service whose interrupted first
 // pass the daemon started again after a stop, and that resumed pass failed.
@@ -74,6 +74,9 @@ func interruptedResync(env Env, work string) bool {
 	unix.Close(fd)
 	session := ""
 	for _, n := range names {
+		if n == firstSyncChoice {
+			continue // a backup ID alone does not establish resume eligibility
+		}
 		s := ""
 		for _, suffix := range []string{".path1.lst-new", ".path2.lst-new", ".lck"} {
 			if p, ok := strings.CutSuffix(n, suffix); ok {
@@ -247,7 +250,7 @@ func forgetInterruptedPasses(env Env, e resumableEntry, address string) {
 			continue
 		}
 		for _, n := range names {
-			if strings.HasSuffix(n, ".lst-new") || n == mirrorPending {
+			if strings.HasSuffix(n, ".lst-new") || n == mirrorPending || n == firstSyncChoice {
 				_ = unix.Unlinkat(fd, n, 0)
 			}
 		}

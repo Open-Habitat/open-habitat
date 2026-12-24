@@ -1834,7 +1834,7 @@ func (m *microsoft) Skill(env Env, key string) SkillAccount {
 		if mirror {
 			files = "The OneDrive folders and SharePoint libraries the person chose are one-way mirrors, because this account's access to files is read-only"
 		}
-		files += fmt.Sprintf(": OneDrive under `~/cloud/onedrive/%s/`, each library under `~/cloud/sharepoint/<organisation>/<site>/<library>/`. Only the directories listed at the end of this section are complete; anything else under those paths is not there yet. Local files that the first sync replaced or removed are kept under `~/.local/share/rclone/microsoft-backups/%s/`.", address, key)
+		files += fmt.Sprintf(": OneDrive under `~/cloud/onedrive/%s/`, each library under `~/cloud/sharepoint/<organisation>/<site>/<library>/`. Only the directories listed at the end of this section are complete; anything else under those paths is not there yet.", address)
 		list = "\n\nSynced directories:" + directories.String()
 		if !ready {
 			list = "\n\nThe first sync has not finished, so nothing under those paths can be relied on yet."

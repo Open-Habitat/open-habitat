@@ -179,7 +179,7 @@ func (m *microsoft) recoverLibraries(ctx context.Context, env Env, address strin
 		if listingsFailed(env.Home, work) {
 			return microsoftRecoveryPassFailed
 		}
-		if err := microsoftInitialPass(ctx, env, address, r); err != nil {
+		if err := microsoftInitialPass(ctx, env, address, r, false); err != nil {
 			return errors.Join(microsoftRecoveryPassFailed, err)
 		}
 	}

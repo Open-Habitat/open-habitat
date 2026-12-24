@@ -271,8 +271,15 @@ func TestCloudPausedInitialMirrorResumesTheApprovedChoice(t *testing.T) {
 			set(siterules.CloudRead)
 			waitFor(t, "resumed mirror", func() bool { return mirrorReady(env.Home, work) })
 			data, _ := os.ReadFile(args)
-			if !strings.Contains(string(data), "/resume-") || exchanges.Load() != 1 || exists(filepath.Join(env.Home, "bisync-args")) {
-				t.Fatal("resume lost original backup location, reauthorized, or ran an upload")
+			var paths []string
+			for _, line := range strings.Split(string(data), "\n") {
+				if _, after, ok := strings.Cut(line, " --backup-dir "); ok {
+					path, _, _ := strings.Cut(after, " ")
+					paths = append(paths, path)
+				}
+			}
+			if len(paths) != 2 || paths[0] == paths[1] || filepath.Dir(paths[0]) != filepath.Dir(paths[1]) || exchanges.Load() != 1 || exists(filepath.Join(env.Home, "bisync-args")) {
+				t.Fatal("resume did not use a fresh subfolder of the original backup, reauthorized, or ran an upload", paths)
 			}
 		})
 	}
@@ -467,7 +474,7 @@ func TestDropboxCeilingStopsRunningPassAndKeepsRootsApart(t *testing.T) {
 		t.Fatal(err)
 	}
 	new, err := dropboxReadNative(env, testDropboxID)
-	if err != nil || new.directory == old.directory || new.backups() == old.backups() || !new.appFolder() {
+	if err != nil || new.directory == old.directory || !new.appFolder() {
 		t.Fatal("app replacement did not pick a separate root and backup location", err)
 	}
 	if _, ready := d.SyncCommand(env, testDropboxID); ready {
@@ -480,7 +487,7 @@ func TestDropboxCeilingStopsRunningPassAndKeepsRootsApart(t *testing.T) {
 	set(siterules.CloudRead)
 	use(testDropboxID, LevelRead)
 	whole, _ := dropboxReadNative(env, testDropboxID)
-	if whole.directory != dropboxFullDir(testDropboxID) || whole.backups() == new.backups() || whole.access() != AccessRead {
+	if whole.directory != dropboxFullDir(testDropboxID) || whole.directory == new.directory || whole.access() != AccessRead {
 		t.Fatal("read is not a separate whole-account mirror")
 	}
 	set(siterules.CloudAppFolder)

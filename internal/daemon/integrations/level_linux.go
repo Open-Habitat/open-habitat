@@ -186,17 +186,6 @@ func markMirrored(home, work string) error {
 	return writeFileAt(fd, mirrorDone, nil, 0600)
 }
 
-// initialMirror is the person's explicitly chosen first mirror pass. A local
-// file the cloud lacks or has otherwise is moved to backup, never deleted:
-// before this choice the directory may hold the person's own files.
-func initialMirror(ctx context.Context, env Env, c Command, work, backup, service string) error {
-	return runInitialMirror(ctx, env, c, work, backup, service, false)
-}
-
-func cloudInitialMirror(ctx context.Context, env Env, c Command, work, backup, service string) error {
-	return runInitialMirror(ctx, env, c, work, backup, service, true)
-}
-
 func mirrorInterrupted(env Env, work string) bool {
 	if mirrorReady(env.Home, work) {
 		return false
@@ -210,48 +199,44 @@ func mirrorInterrupted(env Env, work string) bool {
 	return unix.Fstatat(fd, mirrorPending, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode&unix.S_IFMT == unix.S_IFREG
 }
 
-func runInitialMirror(ctx context.Context, env Env, c Command, work, backup, service string, mayPause bool) error {
-	resuming := mayPause && mirrorInterrupted(env, work)
-	if resuming {
-		// A retry must not overwrite backups already made by an interrupted
-		// mirror, even if the corresponding files changed in the meantime.
-		backup = filepath.Join(backup, "resume-"+time.Now().UTC().Format("20060102T150405.000000000"))
-	}
-	for _, rel := range []string{work, backup} {
-		fd, err := openHomeDir(env.Home, true, splitPath(rel)...)
-		if err != nil {
-			return err
-		}
-		unix.Close(fd)
-	}
-	// Whatever bisync left here describes the other direction. Preserve
-	// the pending choice across interruptions of a resumed mirror.
-	if !resuming {
+// A first mirror may replace files the person had before choosing sync.
+// Mark the choice before launching rclone, so a stopped mirror can retry it
+// with the same backup bucket even though sync has no native listings.
+func runInitialMirror(ctx context.Context, env Env, c Command, work, local, service string, resume bool) error {
+	// Listings left by a two-way pass describe the other direction.
+	if !resume {
 		if err := clearWork(env, work); err != nil {
 			return err
 		}
 	}
-	c.Args = append(c.Args, "--backup-dir", filepath.Join(env.Home, backup))
-	if err := env.runInitialSync(ctx, c, service); err != nil {
-		if mayPause && errors.Is(cloudUseError(ctx, err), cloudRuleFailure) {
-			fd, openErr := openHomeDir(env.Home, false, splitPath(work)...)
-			if openErr == nil {
-				_ = writeFileAt(fd, mirrorPending, nil, 0600)
-				unix.Close(fd)
-			}
-		}
+	backup, err := firstSyncBackup(env.Home, work, local, resume, time.Now())
+	if err != nil {
+		return err
+	}
+	fd, err := openHomeDir(env.Home, false, splitPath(work)...)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(fd)
+	if err := writeFileAt(fd, mirrorPending, nil, 0600); err != nil {
+		return err
+	}
+	if err := env.runInitialSync(ctx, initialMirrorCommand(c, backup), service); err != nil {
 		return err
 	}
 	if err := markMirrored(env.Home, work); err != nil {
 		return err
 	}
-	if resuming {
-		if fd, err := openHomeDir(env.Home, false, splitPath(work)...); err == nil {
-			_ = unix.Unlinkat(fd, mirrorPending, 0)
-			unix.Close(fd)
-		}
-	}
+	_ = unix.Unlinkat(fd, mirrorPending, 0)
+	_ = unix.Unlinkat(fd, firstSyncChoice, 0)
 	return nil
+}
+
+func initialMirrorCommand(c Command, backup string) Command {
+	// Never let an internal high-level retry reuse the same backup path;
+	// the local file may have changed again since the first attempt.
+	c.Args = append(c.Args, "--backup-dir", backup, "--retries", "1")
+	return c
 }
 
 // unmarkMirrored removes a mirror's marker before a two-way first pass, so

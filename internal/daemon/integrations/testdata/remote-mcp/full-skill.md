@@ -66,6 +66,8 @@ operator, with both sides left as they are. Forcing it with `--force` or
 `--resync`, or removing and reconnecting the account, approves nothing:
 reconnecting merges the two sides and can bring deleted files back.
 
+Local files replaced or removed by a first sync are kept by date under `~/.local/share/rclone/first-sync-backups/`, or in the older `~/.local/share/rclone/*-backups/` folders.
+
 ## Accounts
 
 ### person@icloud.com — mail (IMAP / SMTP)
@@ -164,7 +166,7 @@ Settings card: `/settings/agent-data#connection/carddav/person%40icloud.com`
 
 ### person@example.test — Dropbox
 
-Dropbox files are ordinary files under `~/cloud/dropbox/person@example.test/`, synced both ways. Local files that the first sync replaced or removed are kept under `~/.local/share/rclone/dropbox-backups/person@example.test/`.
+Dropbox files are ordinary files under `~/cloud/dropbox/person@example.test/`, synced both ways.
 
 Settings card: `/settings/agent-data#connection/dropbox/dbid%3ASynthetic_Account`
 
@@ -178,7 +180,7 @@ followed by the gog command: `gmail`, `calendar`, `contacts`, `drive` for Google
 
 An error saying an API "has not been used in project", "is disabled" or "is not enabled for this OAuth project" is not missing permission, and the person cannot fix it by signing in again: the server's administrator must enable that API in the Google Cloud project, at https://console.cloud.google.com/apis/enableflow?apiid=gmail.googleapis.com,calendar-json.googleapis.com,drive.googleapis.com,people.googleapis.com,sheets.googleapis.com,docs.googleapis.com,slides.googleapis.com or the link Google's error names. Tell the person exactly that.
 
-Ordinary Drive files sync both ways under `~/cloud/google-drive/person@example.test/`. Google-native documents and shortcuts are not ordinary files and are left out: reach those online with gog. Local files that the first sync replaced or removed are kept under `~/.local/share/rclone/google-backups/person@example.test/`.
+Ordinary Drive files sync both ways under `~/cloud/google-drive/person@example.test/`. Google-native documents and shortcuts are not ordinary files and are left out: reach those online with gog.
 
 Settings card: `/settings/agent-data#connection/google/person%40example.test`
 
@@ -186,7 +188,7 @@ Settings card: `/settings/agent-data#connection/google/person%40example.test`
 
 Outlook mail, calendars, contacts and Microsoft 365 files are reached through five Pi MCP areas, each signed in as this account only: `ms-mail` for mail, `ms-calendar` for the calendar, `ms-contacts` for contacts, `ms-files` for OneDrive and SharePoint files, and `ms-admin` for arranging the mailbox (mail folders, calendars and contact folders, calendar sharing, Focused Inbox) when the person asks for that. Pick the area first: `describeNamespace("ms-files")` lists its tools and `searchTools(query, {namespace: "ms-files"})` searches only that area; a mail folder is not a file folder. Their tool descriptions carry the syntax. For mail, `create-draft-email`, `create-reply-draft`, `create-reply-all-draft` and `create-forward-draft` prepare a draft; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Integrations. Connecting an account from another organisation may first need that organisation's administrator to approve the app.
 
-The OneDrive folders and SharePoint libraries the person chose sync both ways: OneDrive under `~/cloud/onedrive/person@example.test/`, each library under `~/cloud/sharepoint/<organisation>/<site>/<library>/`. Only the directories listed at the end of this section are complete; anything else under those paths is not there yet. Local files that the first sync replaced or removed are kept under `~/.local/share/rclone/microsoft-backups/person@example.test/`.
+The OneDrive folders and SharePoint libraries the person chose sync both ways: OneDrive under `~/cloud/onedrive/person@example.test/`, each library under `~/cloud/sharepoint/<organisation>/<site>/<library>/`. Only the directories listed at the end of this section are complete; anything else under those paths is not there yet.
 
 Do not assume that Microsoft files are on this machine: a full copy of every library would not fit the person's storage. Microsoft's search is how files are found. `search-query` with the entity type `driveItem` searches the names and contents of everything this account can open: OneDrive, every SharePoint site and team, followed or not, and files shared with the person. KQL narrows it, for example `filetype:pdf`, `path:"https://…"` or `LastModifiedTime>=2026-01-01`. `search-sharepoint-sites`, `list-sharepoint-site-drives`, `search-onedrive-files` and `list-folder-files` look inside one site, library or folder.
 

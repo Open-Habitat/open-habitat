@@ -162,7 +162,7 @@ func TestResumeRunsTheChosenCommand(t *testing.T) {
 	}
 	data, _ := os.ReadFile(log)
 	args := "\n" + string(data)
-	for _, want := range []string{"\n--resync\n--resync-mode\npath2\n", "\n--backup-dir1\n" + filepath.Join(env.Home, ".local/share/rclone/dropbox-backups", address) + "\n", "\n--max-delete\n50\n"} {
+	for _, want := range []string{"\n--resync\n--resync-mode\npath2\n", "\n--backup-dir1\n" + filepath.Join(env.Home, firstSyncBackupRoot, dropboxFullDir(address)) + "/", "\n--max-delete\n50\n"} {
 		if !strings.Contains(args, want) {
 			t.Fatalf("resume lacks %q: %s", want, data)
 		}
@@ -321,17 +321,30 @@ func resumeWithNativeRclone(t *testing.T, rclone string, expired bool) {
 	work := filepath.Join(env.Home, dropboxWork(address))
 	os.MkdirAll(work, 0700)
 
+	const name = "00 tärkeä tiedosto.txt"
+	writeFile(t, filepath.Join(remote, name), "cloud copy")
+	writeFile(t, filepath.Join(local, name), "earliest local copy")
+	backup, err := firstSyncBackup(env.Home, dropboxWork(address), dropboxFullDir(address), false, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
 	cmd, _ := dropboxBisync(env, address)
-	first := env.command(context.Background(), Command{Path: cmd.Path, Args: append(cmd.Args, "--resync", "--resync-mode", "path2", "--bwlimit", "200k", "--transfers", "1")})
+	cmd = initialBisyncCommand(cmd, backup)
+	cmd.Args = append(cmd.Args, "--bwlimit", "100k", "--transfers", "1", "--order-by", "name")
+	first := env.command(t.Context(), cmd)
 	if err := first.Start(); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "first pass copying", func() bool {
-		entries, _ := os.ReadDir(local)
-		return len(entries) > 2
-	})
-	syscall.Kill(-first.Process.Pid, syscall.SIGKILL)
-	first.Wait()
+	defer func() {
+		if first.ProcessState == nil {
+			killGroup(first)
+			_ = first.Wait()
+		}
+	}()
+	waitFor(t, "first pass backed up the local copy", func() bool { return exists(filepath.Join(backup, name)) })
+	killGroup(first)
+	_ = first.Wait()
+	writeFile(t, filepath.Join(local, name), "local copy edited after the stop")
 	if !interruptedResync(env, dropboxWork(address)) {
 		entries, _ := os.ReadDir(work)
 		t.Fatal("killed pass did not leave the live state", entries)
@@ -370,6 +383,19 @@ func resumeWithNativeRclone(t *testing.T, rclone string, expired bool) {
 	}
 	if data, _ := os.ReadFile(filepath.Join(remote, "local-only")); string(data) != "kept" {
 		t.Fatal("local-only file lost")
+	}
+	paths, err := filepath.Glob(filepath.Join(filepath.Dir(backup), "*", name))
+	if err != nil || len(paths) != 2 {
+		t.Fatalf("retry must keep both versions in the first backup bucket: %v, %v", paths, err)
+	}
+	for _, path := range paths {
+		want := "local copy edited after the stop"
+		if filepath.Dir(path) == backup {
+			want = "earliest local copy"
+		}
+		if data, err := os.ReadFile(path); err != nil || string(data) != want {
+			t.Fatalf("backup %s = %q, %v; want %q", path, data, err, want)
+		}
 	}
 	filepath.WalkDir(local, func(path string, d fs.DirEntry, _ error) error {
 		if strings.HasSuffix(path, ".partial") {

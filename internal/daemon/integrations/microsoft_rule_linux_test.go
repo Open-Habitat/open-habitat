@@ -228,8 +228,8 @@ func TestMicrosoftSiteRulePausesAndRestoresWithoutFinalUpload(t *testing.T) {
 	if err := m.restartPasses(t.Context(), env, name, l.restart); err != nil {
 		t.Fatal(err)
 	}
-	backup := filepath.Join(env.Home, ".local/share/rclone/microsoft-backups", name, "onedrive")
-	if !strings.Contains(string(read("mirror-args")), "\nsync\n") || !strings.Contains(string(read("mirror-args")), "\n--backup-dir\n"+backup+"\n") {
+	backup := filepath.Join(env.Home, firstSyncBackupRoot, "cloud/onedrive", microsoftAddressOf(name))
+	if !strings.Contains(string(read("mirror-args")), "\nsync\n") || !strings.Contains(string(read("mirror-args")), "\n--backup-dir\n"+backup+"/") {
 		t.Fatal("the first mirror didn't back up differing local files")
 	}
 	if b, err := microsoftBinding(env, key); err != nil || !strings.Contains(b.Key, env.Config.MicrosoftRead.ClientID) {

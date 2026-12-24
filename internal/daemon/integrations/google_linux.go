@@ -428,12 +428,11 @@ func (g *google) Skill(env Env, address string) SkillAccount {
 	body := fmt.Sprintf("Gmail, Calendar, Contacts and Drive are reached with gog. Every command starts\n\n    GOG_KEYRING_BACKEND=file GOG_KEYRING_PASSWORD=open-habitat %s --home ~/.config/gog/open-habitat --account %s --no-input --json%s\n\nfollowed by the gog command: `gmail`, `calendar`, `contacts`, `drive` for Google-native documents online, and `sheets`, `docs` and `slides` to read and edit Google Sheets, Docs and Slides in place; `--help` has the syntax. The keyring password on that line is a fixed setting of gog's file backend and not a secret. The tokens in the keyring are, which is why `auth tokens export` is left alone.", mustTool(env, "gog"), address, flag)
 	body += "\n\nAn error saying an API \"has not been used in project\", \"is disabled\" or \"is not enabled for this OAuth project\" is not missing permission, and the person cannot fix it by signing in again: the server's administrator must enable that API in the Google Cloud project, at " + googleEnableURL(env) + " or the link Google's error names. Tell the person exactly that."
 	mirror := ready && googleDriveMirror(env, address)
-	backups := fmt.Sprintf(" Local files that the first sync replaced or removed are kept under `~/.local/share/rclone/google-backups/%s/`.", address)
 	const native = " Google-native documents and shortcuts are not ordinary files and are left out: reach those online with gog."
 	if mirror {
-		body += fmt.Sprintf("\n\nOrdinary Drive files are under `~/cloud/google-drive/%s/`, a one-way mirror of Drive because Drive is read-only for this account.", address) + native + backups
+		body += fmt.Sprintf("\n\nOrdinary Drive files are under `~/cloud/google-drive/%s/`, a one-way mirror of Drive because Drive is read-only for this account.", address) + native
 	} else if ready {
-		body += fmt.Sprintf("\n\nOrdinary Drive files sync both ways under `~/cloud/google-drive/%s/`.", address) + native + backups
+		body += fmt.Sprintf("\n\nOrdinary Drive files sync both ways under `~/cloud/google-drive/%s/`.", address) + native
 	} else if driveAccess != AccessNone {
 		body += "\n\nDrive's initial sync is not ready, so local Drive files cannot be relied on yet. The person finishes the folder choice in Settings → Integrations."
 	} else {

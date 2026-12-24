@@ -92,7 +92,7 @@ func (m *microsoft) testChoose(ctx context.Context, env Env, address string, ids
 			// Choosing more libraries never resyncs a healthy existing pair.
 			continue
 		}
-		if err := microsoftInitialPass(ctx, env, address, r); err != nil {
+		if err := microsoftInitialPass(ctx, env, address, r, false); err != nil {
 			return err
 		}
 	}

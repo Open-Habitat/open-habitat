@@ -129,6 +129,22 @@ func TestBisyncConflictKeepsTheCloudName(t *testing.T) {
 			t.Fatalf("%s side after the conflict: %v", side, got)
 		}
 	}
+	// Two conflicts on the same day must not reuse the first numbered copy.
+	writeFile(t, filepath.Join(local, "Budget.docx"), "agent's second version")
+	writeFile(t, filepath.Join(remote, "Budget.docx"), "colleague's second version")
+	if _, err := env.run(ctx, cmd, nil); err != nil {
+		t.Fatal(err)
+	}
+	if time.Now().Format(time.DateOnly) != day.Format(time.DateOnly) {
+		t.Skip("the repeat conflict crossed midnight")
+	}
+	want["Budget.docx"] = "colleague's second version"
+	want[strings.Replace(conflictName("Budget", ".docx", day), "-1.docx", "-2.docx", 1)] = "agent's second version"
+	for side, dir := range map[string]string{"local": local, "cloud": remote} {
+		if got := tree(t, dir); !mapsEqual(got, want) {
+			t.Fatalf("%s side after the repeat conflict: %v", side, got)
+		}
+	}
 }
 
 // A conflict pass must retain the winner in its deletion baseline, not just

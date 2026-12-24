@@ -467,12 +467,12 @@ func (d *google) ChooseFolders(ctx context.Context, env Env, address string, ids
 	if err := googleSetFilter(env, address, names); err != nil {
 		return err
 	}
-	return d.initialPass(ctx, env, address)
+	return d.initialPass(ctx, env, address, false)
 }
 
 // initialPass is the first pass of the account's chosen files, the one a
 // daemon stop interrupted included (resumeInitial).
-func (d *google) initialPass(ctx context.Context, env Env, address string) (result error) {
+func (d *google) initialPass(ctx context.Context, env Env, address string, resume bool) (result error) {
 	ctx, stop := env.cloudUse(ctx, Google, address)
 	defer stop()
 	defer func() { result = cloudUseError(ctx, result) }()
@@ -483,44 +483,28 @@ func (d *google) initialPass(ctx context.Context, env Env, address string) (resu
 	if err != nil {
 		return err
 	}
+	local, work := "cloud/google-drive/"+address, googleWork(address)
+	fd, err := openHomeDir(env.Home, true, splitPath(local)...)
+	if err != nil {
+		return err
+	}
+	unix.Close(fd)
 	switch n.scope {
 	case "drive.readonly":
-		fd, err := openHomeDir(env.Home, true, splitPath("cloud/google-drive/"+address)...)
-		if err != nil {
-			return err
-		}
-		unix.Close(fd)
 		cmd, ok := googleMirror(env, address)
 		if !ok {
 			return ToolFailed
 		}
-		return cloudInitialMirror(ctx, env, cmd, googleWork(address), ".local/share/rclone/google-backups/"+address, "drive")
+		return runInitialMirror(ctx, env, cmd, work, local, "drive", resume)
 	case "drive":
+		cmd, ok := googleBisync(env, address)
+		if !ok {
+			return ToolFailed
+		}
+		return runInitialBisync(ctx, env, cmd, work, local, "drive", resume)
 	default:
 		return ToolFailed
 	}
-	for _, rel := range []string{"cloud/google-drive/" + address, googleWork(address), ".local/share/rclone/google-backups/" + address} {
-		fd, err := openHomeDir(env.Home, true, splitPath(rel)...)
-		if err != nil {
-			return err
-		}
-		unix.Close(fd)
-	}
-	if err := unmarkMirrored(env, googleWork(address)); err != nil {
-		return err
-	}
-	cmd, ok := googleBisync(env, address)
-	if !ok {
-		return ToolFailed
-	}
-	// Only an explicit first choice resyncs. Prefer cloud versions on the
-	// initial union. Differing local files go to the local backup directory.
-	// Ordinary restarts NEVER resync after a corrupt/missing listing.
-	// Initial copies can have equal size/time but different contents. Compare
-	// their hashes once; steady passes use native size/time change detection
-	// with rclone's default transfer verification, not a full local rehash each minute.
-	cmd.Args = append(cmd.Args, "--resync", "--resync-mode", "path2", "--compare", "size,modtime,checksum", "--backup-dir1", filepath.Join(env.Home, ".local/share/rclone/google-backups", address))
-	return env.runInitialSync(ctx, cmd, "drive")
 }
 
 // interruptedPasses names the work directory of a chosen first pass that a
@@ -540,7 +524,7 @@ func (d *google) resumeInitial(ctx context.Context, env Env, address string, _ [
 	if len(d.interruptedPasses(env, address)) == 0 {
 		return nil
 	}
-	return d.initialPass(ctx, env, address)
+	return d.initialPass(ctx, env, address, true)
 }
 func (*google) passService(string) string { return "drive" }
 func (d *google) SyncCommand(env Env, address string) (Command, bool) {

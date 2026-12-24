@@ -74,14 +74,7 @@ func (n dropboxNative) access() Access {
 	return dropboxRules.access("dropbox", scopeSet(n.granted, func(s string) string { return s }))
 }
 
-func (n dropboxNative) work() string { return dropboxWork(n.slot) }
-func (n dropboxNative) backups() string {
-	if n.appFolder() {
-		// A first pass must not move files into another root's backups.
-		return ".local/share/rclone/dropbox-app-folder-backups/" + filepath.Base(n.directory)
-	}
-	return ".local/share/rclone/dropbox-backups/" + n.slot
-}
+func (n dropboxNative) work() string    { return dropboxWork(n.slot) }
 func (n dropboxNative) appFolder() bool { return n.directory != dropboxFullDir(n.slot) }
 
 // A migrated config keeps its old slot: native bisync listings depend on the
@@ -308,14 +301,10 @@ func (d *dropbox) Skill(env Env, address string) SkillAccount {
 	if n.appFolder() {
 		scope = " The account reaches only this application's own folder in Dropbox (`Apps/<application>`), not the rest of the person's Dropbox."
 	}
-	backups := fmt.Sprintf(" Local files that the first sync replaced or removed are kept under `~/%s/`.", n.backups())
-	if n.appFolder() {
-		backups += fmt.Sprintf(" Older App folder backups can also remain under `~/.local/share/rclone/dropbox-backups/%s/`.", n.slot)
-	}
 	if n.access() != AccessFull {
-		return SkillAccount{Label: "Dropbox", Kinds: []string{"files"}, Mirrored: true, Body: fmt.Sprintf("Dropbox files are ordinary files under `~/%s/`, a one-way mirror of Dropbox because the account is read-only.%s%s", dir, scope, backups)}
+		return SkillAccount{Label: "Dropbox", Kinds: []string{"files"}, Mirrored: true, Body: fmt.Sprintf("Dropbox files are ordinary files under `~/%s/`, a one-way mirror of Dropbox because the account is read-only.%s", dir, scope)}
 	}
-	return SkillAccount{Label: "Dropbox", Kinds: []string{"files"}, Synced: true, Body: fmt.Sprintf("Dropbox files are ordinary files under `~/%s/`, synced both ways.%s%s", dir, scope, backups)}
+	return SkillAccount{Label: "Dropbox", Kinds: []string{"files"}, Synced: true, Body: fmt.Sprintf("Dropbox files are ordinary files under `~/%s/`, synced both ways.%s", dir, scope)}
 }
 func (d *dropbox) Remove(_ context.Context, env Env, address string) error {
 	d.native.Lock()
@@ -398,15 +387,19 @@ func (n dropboxNative) bisync(env Env) (Command, bool) {
 	}
 	return bisyncCommand(c, env, n.directory, "dropbox:", n.work()), true
 }
-func (d *dropbox) ChooseFolders(ctx context.Context, env Env, address string, ids []string) (result error) {
+func (d *dropbox) ChooseFolders(ctx context.Context, env Env, address string, ids []string) error {
+	if len(ids) != 1 || ids[0] != "all" {
+		return ToolFailed
+	}
+	return d.initialPass(ctx, env, address, false)
+}
+
+func (*dropbox) initialPass(ctx context.Context, env Env, address string, resume bool) (result error) {
 	ctx, stop := env.cloudUse(ctx, Dropbox, address)
 	defer stop()
 	defer func() { result = cloudUseError(ctx, result) }()
 	if ctx.Err() != nil {
 		return ctx.Err()
-	}
-	if len(ids) != 1 || ids[0] != "all" {
-		return ToolFailed
 	}
 	n, err := dropboxReadNative(env, address)
 	if err != nil {
@@ -415,43 +408,27 @@ func (d *dropbox) ChooseFolders(ctx context.Context, env Env, address string, id
 	if n.accountID == "" {
 		return AccountMismatch
 	}
-	if n.access() == AccessRead {
-		fd, err := openHomeDir(env.Home, true, splitPath(n.directory)...)
-		if err != nil {
-			return err
-		}
-		unix.Close(fd)
+	fd, err := openHomeDir(env.Home, true, splitPath(n.directory)...)
+	if err != nil {
+		return err
+	}
+	unix.Close(fd)
+	switch n.access() {
+	case AccessRead:
 		cmd, ok := n.command(env)
 		if !ok {
 			return ToolFailed
 		}
-		return cloudInitialMirror(ctx, env, mirrorCommand(cmd, env, "dropbox:", n.directory), n.work(), n.backups(), "dropbox")
-	}
-	if n.access() != AccessFull {
-		return ToolFailed
-	}
-	for _, rel := range []string{n.directory, n.work(), n.backups()} {
-		fd, err := openHomeDir(env.Home, true, splitPath(rel)...)
-		if err != nil {
-			return err
+		return runInitialMirror(ctx, env, mirrorCommand(cmd, env, "dropbox:", n.directory), n.work(), n.directory, "dropbox", resume)
+	case AccessFull:
+		cmd, ok := n.bisync(env)
+		if !ok {
+			return ToolFailed
 		}
-		unix.Close(fd)
-	}
-	if err := unmarkMirrored(env, n.work()); err != nil {
-		return err
-	}
-	cmd, ok := n.bisync(env)
-	if !ok {
+		return runInitialBisync(ctx, env, cmd, n.work(), n.directory, "dropbox", resume)
+	default:
 		return ToolFailed
 	}
-	// Only an explicit first choice resyncs. Prefer cloud versions on the
-	// initial union. Differing local files go to the local backup directory.
-	// Ordinary restarts NEVER resync after a corrupt/missing listing.
-	// Initial copies can have equal size/time but different contents. Compare
-	// their hashes once; steady passes use native size/time change detection
-	// with rclone's default transfer verification, not a full local rehash each minute.
-	cmd.Args = append(cmd.Args, "--resync", "--resync-mode", "path2", "--compare", "size,modtime,checksum", "--backup-dir1", filepath.Join(env.Home, n.backups()))
-	return env.runInitialSync(ctx, cmd, "dropbox")
 }
 
 // interruptedPasses names the work directory of a chosen first pass that a
@@ -478,7 +455,7 @@ func (d *dropbox) resumeInitial(ctx context.Context, env Env, address string, _ 
 	if len(d.interruptedPasses(env, address)) == 0 {
 		return nil
 	}
-	return d.ChooseFolders(ctx, env, address, []string{"all"})
+	return d.initialPass(ctx, env, address, true)
 }
 func (*dropbox) passService(string) string { return "dropbox" }
 func (d *dropbox) SyncCommand(env Env, address string) (Command, bool) {

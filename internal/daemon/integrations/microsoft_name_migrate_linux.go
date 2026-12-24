@@ -37,13 +37,13 @@ import (
 // directory entry named by the key, with a fixed prefix and suffix.
 type microsoftNameStore struct{ dir, prefix, suffix string }
 
-// microsoftNameStores in the order the migration renames them.
+// microsoftNameStores in the order the migration renames them. Backups are
+// not connection state: leave them at the user's original recovery path.
 var microsoftNameStores = []microsoftNameStore{
 	{dir: microsoftMCPDir},
 	{dir: microsoftMCPDir + "/.pending"},
 	{dir: microsoftMCPDir + "/.previous"},
 	{dir: microsoftDir + "/bisync"},
-	{dir: ".local/share/rclone/microsoft-backups"},
 	{dir: refusalDir, prefix: string(Microsoft) + "-", suffix: ".json"},
 	{dir: microsoftDir, suffix: ".conf"},
 }

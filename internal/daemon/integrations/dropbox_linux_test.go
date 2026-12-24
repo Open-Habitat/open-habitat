@@ -372,8 +372,8 @@ func TestDropboxNativeBisync(t *testing.T) {
 	if read(filepath.Join(local, "download.txt")) != "cloud file" || read(filepath.Join(local, "collision.txt")) != "original cloud" {
 		t.Fatal("initial download failed")
 	}
-	backup := filepath.Join(env.Home, ".local/share/rclone/dropbox-backups", address, "collision.txt")
-	if read(backup) != "original local" {
+	backups, err := filepath.Glob(filepath.Join(env.Home, firstSyncBackupRoot, dropboxFullDir(address), "*", "*", "collision.txt"))
+	if err != nil || len(backups) != 1 || read(backups[0]) != "original local" {
 		t.Fatal("initial union discarded a local version")
 	}
 	if _, ok := d.SyncCommand(env, address); !ok {
@@ -558,7 +558,7 @@ func TestDropboxNativeOAuthSecret(t *testing.T) {
 }
 
 func TestDropboxInitialSyncRefusesSymlinkedDataAndBackup(t *testing.T) {
-	for _, rel := range []string{"cloud/dropbox", dropboxDir + "/bisync", ".local/share/rclone/dropbox-backups"} {
+	for _, rel := range []string{"cloud/dropbox", dropboxDir + "/bisync", firstSyncBackupRoot} {
 		t.Run(rel, func(t *testing.T) {
 			env := dropboxEnv(t)
 			d := &dropbox{}
