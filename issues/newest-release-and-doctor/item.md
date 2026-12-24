@@ -12,7 +12,7 @@ originating_run_kind: technical-decision
 
 # Install the newest release directly and repair observed state with doctor
 
-**Asennetaan uusin julkaisu kerralla.** Ylläpitäjä käynnistää uuden julkaisun `open-habitat host upgrade` -komennon. Se näyttää muutokset ennen hyväksyntää. Doctor korjaa käynnistymisen esteet saman huoltokatkon aikana, ennen kuin ihmiset pääsevät sisään. Sitä ei tarvitse muistaa ajaa jälkikäteen.
+**Asennetaan uusin julkaisu kerralla.** Ihminen hyväksyy huoltokatkon ja työn keskeytykset. Ylläpito-oikeuksin toimiva agentti käynnistää uuden julkaisun `open-habitat host upgrade` -komennon. Se näyttää muutokset ennen hyväksyntää. Doctor korjaa käynnistymisen esteet saman huoltokatkon aikana, ennen kuin ihmiset pääsevät sisään. Sitä ei tarvitse muistaa ajaa jälkikäteen.
 
 1. Palvelin on kaksi kuukautta jäljessä. Asennetaan vain uusin. Jos jonkun vanhat taustatyöt tarvitsevat oman kirjoittajaohjelmansa, se säilytetään. Töitä ei siirretä eikä kopioida.
 2. Uusin julkaisu rikkoo keskustelujen aloituksen. Doctor ei korjaa ohjelmointivirhettä. Varoitetaan käyttäjiä ja julkaistaan korjattu uudempi versio. Siihen pääsee suoraan sekä viallisesta että sitä vanhemmasta versiosta.
@@ -22,21 +22,15 @@ originating_run_kind: technical-decision
 
 Poistuvat vaatimus yhdestä tietystä lähtöversiosta ja julkaisujen väliset sallittujen siirtymien luettelot. Tekemättä jäävät päivitysreittien suunnittelija, erillinen loki välivaiheille ja julkaisujen tilahaara. Säilyvät tiedostojen aitouden, tilien, keskeneräisten töiden ja käynnistyneen ohjelman tarkistukset. Suurin lisätyö on todistaa, että myös pitkään käyttämättä olleen tilin taustatyöt säilyvät.
 
-**Päätettäväksi:**
+**Hyväksytyt linjaukset:**
 
-- Riittävätkö varoitus ja nopea korjausjulkaisu, vaikka viallinen versio on yhä asennettavissa ja kesken jäänyt päivitys voi vaatia käsityötä? Suosittelen kyllä, jos korjaus julkaistaan heti. Erillinen estolista suojaisi uusia asennuksia, mutta ei avaisi jo sulkeutunutta palvelinta.
-- Saako muu palvelin avautua, jos yhden ihmisen uusien taustatöiden käynnistys jää odottamaan? Suosittelen kyllä vain, jos vanhat työt voivat jatkua turvallisesti ja esto näkyy kyseiselle ihmiselle sekä ylläpitäjälle. Keskeneräinen siirto pitää saada valmiiksi ennen seuraavaa päivitystä.
-- Säilytetäänkö korjaukset ilman aikarajaa? Suosittelen kyllä. Muuten harvoin päivittävä palvelin tai pitkän tauon pitänyt käyttäjä joutuu taas etsimään väliversiota.
+- Viallisesta julkaisusta varoitetaan ja julkaistaan korjaus heti. Estolistaa ei ylläpidetä. Kesken jäänyt päivitys voi vaatia agentilta selvitystyötä.
+- Muiden pääsy voidaan avata, jos yhden käyttäjän vanhat työt jatkuvat turvallisesti, uusien käynnistys on estetty ja esto näkyy sekä käyttäjälle että agentille. Siirto päätetään ennen seuraavaa päivitystä.
+- Korjaukset säilytetään ilman aikarajaa, jotta pitkäkään tauko ei pakota asentamaan väliversioita.
 
-## Delivery if approved
+## Delivery
 
-See [ADR 0053](../../docs/decisions/adr-0053-newest-release-and-doctor.md) and [the inventory and trials](evidence.md). Estimates are engineering days, not elapsed release time. Keep the existing release contract until the direct path passes; do not resume the paused chain work in parallel.
-
-1. **0.5–1 day, next cut:** add a focused release-preparation check running the existing metadata-only browser, iron ownership and nullable Taskfleet reply fixtures. Report which regression failed separately from the source-pin check. No live home reads and no relaxation yet.
-2. **2–3 days:** generate target-only inventory and independently verify observed source and writer pins. Resolve newest in delivery, preserve mirror separation and unrelated site settings. Bind source and release-only publication to the existing plan/journal; crash-test resume after selector change.
-3. **2–4 days:** share host findings with doctor, explicit repair and upgrade. Exercise closed proof, recognised managed files, broker and gateway preservation, key moves, sharing effects, rules and exact repeat. Keep existing authorities.
-4. **3–5 days:** package and qualify the compatibility writer, guarded admission by UID, old owner retry, retained links and interrupted mixed homes. Prove real continuations on both platforms. This is a release blocker, not a promise that a newer router understands every store.
-5. **2–4 days:** run direct candidate trials, include pre-floor supervised instructions, update delivery, guide, CLI help and gates together. Remove source coupling and retire the proposed chain work only after approval and proof. Total **9½–17 days**, excluding infrastructure waits and any upstream writer changes.
+[ADR 0053](../../docs/decisions/adr-0053-newest-release-and-doctor.md) is accepted. See [the state inventory and trials](evidence.md) and [the ordered slices and release boundary](result.md). Implementation and installed qualification remain open.
 
 ## Decisions
 
