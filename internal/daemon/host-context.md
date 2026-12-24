@@ -263,6 +263,16 @@ flag, tell the person this Taskfleet cannot use the workspace default. Do not
 edit global model settings. If the harness cannot use the saved model, report
 that to the person instead of silently substituting another model.
 
+Use a stable `--idempotency-key` for each intended worker launch and reuse it
+when checking or retrying the same create. If Taskfleet returns
+`model_interactive_only`, nothing started for that launch. In this browser
+conversation Habitat shows the refusal once, with the blocked task, route and
+any model replies. Do not paste the error, repeat its reason, or ask again for
+the choice already shown there. You can say what still runs or do work that
+was not blocked. Do not retry automatically, pick another billing route, or
+change a default. See *A worker's model was refused* in the agent skill for
+how to handle an explicit reply.
+
 Personal conversations and new terminals launched in managed workspaces set
 `TASKFLEET_PI_TRUST_DEFAULT=approve`. An unattended Pi worker uses it only
 when its source has no saved trust decision. Saved decisions still win and

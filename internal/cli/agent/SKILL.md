@@ -151,6 +151,35 @@ confirmed (waking while the daemon is stopped needs a working user manager;
 manage them; the person can move or cancel one too, and archiving the
 conversation cancels its wakes.
 
+**A worker's model was refused.** Taskfleet's `model_interactive_only`
+means the selected route is for chat only. No worker or next helper round
+started. Use one stable `run create --idempotency-key` for the same intended
+launch, even after a lost reply. In the owning Habitat conversation, let
+Habitat's line name the route and blocked action. Do not copy the sentence,
+raw error, or list of choices into your reply. Say only what is useful beyond
+the line, such as work already running or what you can do in chat. If there
+is no owning Habitat conversation, say what did not start in plain words and
+ask which allowed route to use. Never retry by silently using a different
+provider, profile, account, model, or billing route.
+
+A person's explicit reply naming a refused run and `PROVIDER/MODEL` is consent
+for that task alone. Check `taskfleet run show RUN --json`: the refusal must
+belong to this conversation and the original task must still be known and
+needed. A reply is not a launch receipt. For a fresh Pi worker on that exact
+route, use `run create --harness pi --model-fallback PROVIDER/MODEL` without
+a profile, retaining the requested kind, repository and trust constraints. Use a new
+stable create key derived from the refused run (and round for a helper), not
+from the chosen model, so repeating the reply does not launch a second worker.
+If you cannot honor the exact route and constraints, stop and say so; do not
+substitute another. Report a launch only once Taskfleet confirms it. Leave
+conversation, workspace and account defaults unchanged.
+
+A refused helper still has its earlier work. `run message` cannot override
+its recorded model for one round. Do not edit its native session, settings,
+profile or manifest to get around that check. If the person chooses a new
+worker, give it only the blocked task with the context it needs; leave the
+helper and its report alone. Do not present that as resuming the helper.
+
 **A scheduled run** (`schedule create`, *Ajastetut ajot*) is recurring work
 for the person: "check the README and screenshots every Monday morning". Make
 one only when they ask for recurring work, never on your own initiative. At
