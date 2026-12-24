@@ -503,7 +503,7 @@ function MachineCard({
           <summary>{txt.howToCut}</summary>
           <p className="s-desc">{txt.removeLine}</p>
           <RemoveCommands data={data} os={machine.os} onCopy={actions.copy} />
-          <p className="s-desc">{txt.orStop(os, node)}</p>
+          {!paused && <p className="s-desc">{txt.orStop(os, node)}</p>}
         </details>
       </div>
       {confirming === `remove:${machine.name}` ? (
@@ -687,32 +687,36 @@ export function OwnMachinesPage({
             <RemoveCommands data={data} os={removed.os} onCopy={actions.copy} />
           </div>
         )}
-        {data.machines.length > 0 && !data.ssh_include && (
-          <div className="om-note om-err" data-testid="own-machines-include">
-            <p>{txt.includeFailed(<code>~/.ssh/config</code>)}</p>
-            <CopyBox text={sshInclude} onCopy={actions.copy} />
-          </div>
+        {ts !== "site_paused" &&
+          data.machines.length > 0 &&
+          !data.ssh_include && (
+            <div className="om-note om-err" data-testid="own-machines-include">
+              <p>{txt.includeFailed(<code>~/.ssh/config</code>)}</p>
+              <CopyBox text={sshInclude} onCopy={actions.copy} />
+            </div>
+          )}
+        {(none || ts !== "site_paused") && (
+          <Surface pad="none" divided className="s-card om-card">
+            <div className="om-blk om-btns">
+              {none && <span className="om-muted">{txt.none}</span>}
+              {ts !== "site_paused" && (
+                <ControlButton
+                  data-testid="own-machines-add"
+                  size="row"
+                  variant={data.machines.length === 0 ? "primary" : "secondary"}
+                  isDisabled={ts === "unavailable"}
+                  onPress={actions.addMachine}
+                >
+                  <Icon name="plus" />
+                  {data.machines.length === 0 ? txt.add : txt.addAnother}
+                </ControlButton>
+              )}
+              {none && ts !== "site_paused" && (
+                <span className="s-desc">{txt.addTime}</span>
+              )}
+            </div>
+          </Surface>
         )}
-        <Surface pad="none" divided className="s-card om-card">
-          <div className="om-blk om-btns">
-            {none && <span className="om-muted">{txt.none}</span>}
-            {ts !== "site_paused" && (
-              <ControlButton
-                data-testid="own-machines-add"
-                size="row"
-                variant={data.machines.length === 0 ? "primary" : "secondary"}
-                isDisabled={ts === "unavailable"}
-                onPress={actions.addMachine}
-              >
-                <Icon name="plus" />
-                {data.machines.length === 0 ? txt.add : txt.addAnother}
-              </ControlButton>
-            )}
-            {none && ts !== "site_paused" && (
-              <span className="s-desc">{txt.addTime}</span>
-            )}
-          </div>
-        </Surface>
       </div>
       {config && <ConfigGroup state={config} />}
     </div>

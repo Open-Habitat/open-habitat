@@ -61,3 +61,25 @@ test("an older SSH check does not say the machine is online after an offline obs
   expect(row.textContent).toContain("Koneeseen example ei saatu yhteyttä.");
   expect(row.textContent).not.toContain("on verkossa");
 });
+
+test("a site pause leaves removal, not setup or connection actions", () => {
+  render(
+    <OwnMachinesPage
+      data={{
+        ...data(false),
+        tailscale: { state: "site_paused" },
+        ssh_include: false,
+        remove_command: "remove the synthetic SSH entry",
+      }}
+      checks={checks}
+      actions={actions}
+    />,
+  );
+  expect(screen.getByTestId("own-machine-cut")).toHaveProperty("open", true);
+  expect(screen.getByText("remove the synthetic SSH entry")).toBeTruthy();
+  expect(screen.getByTestId("own-machine-remove")).toBeTruthy();
+  for (const id of ["add", "include", "start"]) {
+    expect(screen.queryByTestId(`own-machines-${id}`)).toBeNull();
+  }
+  expect(screen.queryByTestId("own-machine-renew")).toBeNull();
+});
