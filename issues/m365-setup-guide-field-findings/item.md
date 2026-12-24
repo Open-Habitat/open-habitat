@@ -3,7 +3,7 @@ created: 2026-12-18
 updated: 2026-12-24
 type: improvement
 reporter: conductor
-status: open
+status: testing
 provenance: email
 source_ref: field-test/m365-multitenant-2026-12-17
 preparation: ready
@@ -37,7 +37,7 @@ Direction 1 (Rivillä): the Microsoft row names saved levels and their app kinds
 
 ## Next action
 
-The restricted-tenants item still lacks a synthetic Entra illustration. Verify the guide and the resulting sign-in with a second organisation on a pilot installation; the synthetic browser tests do not establish Entra consent or sign-in. The pending decision on who may edit the settings is outside this display change.
+Verify the illustrated guide, administrator consent and sign-in with a second organisation on a pilot installation. The synthetic browser tests do not establish Entra consent or sign-in. The pending decision on who may edit the settings is outside this display change.
 
 ## Comments
 
