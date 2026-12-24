@@ -2,7 +2,7 @@
 created: 2026-12-23
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: testing
 priority: low
 provenance: other
 provenance_detail: installed product trial
