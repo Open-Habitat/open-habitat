@@ -38,8 +38,9 @@ the binary and fixtures are never installed outside the disposable container.
 rootless networkless container whose PID 1 is systemd: the shipped daemon
 service and listener units, the product binary and the pinned Pi for one
 synthetic account, with stand-in units for the rest of the host. It is
-evidence of what a unit stop does to a running turn, not of an upgrade, a
-gateway or a live host.
+evidence of what a unit stop does to a running turn and, with `restart`, of
+whether a restarted or killed daemon comes back to a full request queue, not
+of an upgrade, a gateway or a live host.
 
 `scripts/test-pi-attempt-uids.sh` runs a focused Go integration test inside a
 networkless rootless Podman container with three actual synthetic UIDs. The

@@ -89,12 +89,70 @@ def native():
     files = list(pathlib.Path('/home', NAME, '.pi/agent/sessions').glob('*/*.jsonl'))
     return [json.loads(line) for f in files for line in f.read_text().splitlines() if line.strip()]
 
+# Requests of open browser windows while the daemon is down: more than it
+# serves at a time, all waiting in the listener systemd keeps open, and none
+# after them.
+BURST = """import os,socket,sys,time
+held=[]
+for _ in range(100):
+    s=socket.socket(socket.AF_UNIX); s.settimeout(20); s.connect(sys.argv[1])
+    s.sendall(b'GET /api/v1/snapshot HTTP/1.1\\r\\nHost: unix\\r\\n\\r\\n'); held.append(s)
+print(len(held),flush=True); sys.stdin.read()"""
+
+def show(unit, name):
+    return run('systemctl', 'show', '--value', '--property=' + name, unit).stdout.strip()
+
+def restarts():
+    """A restart and a hard kill, each with a slow stop and a full queue,
+    end with the person's daemon serving and nobody having repaired it."""
+    slow = pathlib.Path('/etc/systemd/system', SERVICE + '.d/slow-stop.conf')
+    def drop():
+        os.setgroups([]); os.setgid(GATEWAY); os.setuid(GATEWAY)
+    rounds = []
+    for how, command in (('restart', ('restart', '--no-block', SERVICE)), ('kill', ('kill', '--signal=KILL', '--kill-whom=main', SERVICE))):
+        put(slow, '[Service]\nExecStopPost=/bin/sleep 6\n')
+        check(run('systemctl', 'daemon-reload').returncode == 0, 'daemon-reload')
+        since = time.strftime('%Y-%m-%d %H:%M:%S')
+        before = show(SERVICE, 'MainPID')
+        check(run('systemctl', *command).returncode == 0, how)
+        wait(lambda: show(SERVICE, 'SubState') == 'stop-post', how + ': the slow part of the stop', 60)
+        burst = subprocess.Popen(['/usr/bin/python3', '-c', BURST, SOCKET], preexec_fn=drop, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        check(burst.stdout.readline().strip() == '100', how + ': requests queued')
+        # Only this stop is slow: a daemon that refuses to start then fails
+        # as fast as an installed one and reaches systemd's start limit.
+        slow.unlink()
+        check(run('systemctl', 'daemon-reload').returncode == 0, 'daemon-reload')
+        end = time.monotonic() + 60
+        while time.monotonic() < end and show(SERVICE, 'ActiveState') != 'failed':
+            if show(SERVICE, 'SubState') == 'running' and '"service_ready"' in journal(since):
+                break
+            time.sleep(.2)
+        burst.stdin.close(); burst.wait(timeout=20)
+        refused = journal(since).count('"activation_failed"')
+        states = {unit: show(unit, 'ActiveState') for unit in [SERVICE] + SOCKETS}
+        # The first requests may still hold every slot; a browser retries too.
+        def answers():
+            try:
+                return gateway('GET', '/api/v1/snapshot')[0] == 200
+            except RuntimeError:
+                return False
+        served = False
+        if set(states.values()) == {'active'}:
+            wait(answers, how + ': an answer after the start', 20)
+            served = show(SERVICE, 'MainPID') != before
+        rounds.append({'how': how, 'refused_starts': refused, 'states': states, 'serving': served})
+        if not served:
+            break
+    ok = len(rounds) == 2 and all(r['serving'] and r['refused_starts'] == 0 for r in rounds)
+    print('DAEMON_RESTART_PROOF ' + json.dumps({'scope': 'daemon-stop-units', 'pid1': 'systemd', 'rounds': rounds, 'status': 'passed' if ok else 'failed'}, sort_keys=True))
+    sys.exit(0 if ok else 1)
+
 def command_running():
     return run('pgrep', '-u', str(UID), '-x', '-a', 'sleep').stdout.count(COMMAND.split()[1]) > 0
 
 def main():
     expect = sys.argv[1]
-    check(expect in ('marked', 'unmarked'), 'usage: proof.py marked|unmarked')
+    check(expect in ('marked', 'unmarked', 'restart'), 'usage: proof.py marked|unmarked|restart')
     check(pathlib.Path('/proc/1/comm').read_text().strip() == 'systemd', 'requires systemd as PID 1')
     for name, uid, home in ((NAME, UID, '/home/' + NAME), ('open-habitat-gateway', GATEWAY, '/var/empty/open-habitat-gateway')):
         with open('/etc/passwd', 'a') as f: f.write(f'{name}:x:{uid}:{uid}::{home}:/bin/sh\n')
@@ -166,6 +224,9 @@ def main():
     send()
     wait(lambda: len(Model.calls) >= 1 and command_running(), 'the agent runs its long foreground command', 90)
     time.sleep(1)
+
+    if expect == 'restart':
+        restarts()
 
     # The upgrade's stop (internal/host quiesce): the gateway is already down,
     # so no connection is open, and the service and its listeners stop in one

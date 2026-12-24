@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Disposable rootless container with systemd as PID 1: what a daemon stop does
-# to a running turn under the shipped unit. Never mounts a real home.
+# to a running turn under the shipped unit, and (`restart`) whether a restart
+# or a hard kill ends with a serving daemon. Never mounts a real home.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 art=${OH_PI_ARTIFACT_DIR:?set OH_PI_ARTIFACT_DIR to the directory containing the pinned Node archive}
 expect=${1:-marked}
-[[ $expect == marked || $expect == unmarked ]] || { echo 'usage: test-daemon-stop-units.sh [marked|unmarked]' >&2; exit 2; }
+[[ $expect == marked || $expect == unmarked || $expect == restart ]] || { echo 'usage: test-daemon-stop-units.sh [marked|unmarked|restart]' >&2; exit 2; }
 [[ $(id -u) != 0 ]] || { echo 'rootless invocation required' >&2; exit 1; }
 command -v podman >/dev/null
 [[ $(podman info --format '{{.Host.Security.Rootless}}') == true ]]
