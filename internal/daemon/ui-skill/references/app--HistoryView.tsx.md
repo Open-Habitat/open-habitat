@@ -111,7 +111,6 @@ import { providerLimitResetDescription } from "./providerLimitReset";
 import { ChooseRewindContext, RewindEntryRow } from "./rewindView";
 import { ScheduleChangeLine, ScheduledRunLine } from "./ScheduleLines";
 import { SpinoffProvider } from "./SpinoffConversation";
-import { useWorkerRefusalRows } from "./WorkerRefusalRows";
 import { useStoragePressure } from "./StoragePressure";
 import { SearchJumpBand, useJumpToHit, useSearchJump } from "./searchJump";
 import { latestSettings } from "./sessionSettings";
@@ -131,6 +130,7 @@ import {
 } from "./useReadingPosition";
 import { useTranscriptOpening } from "./useTranscriptOpening";
 import { NoticeEntry, useAssetsControl } from "./ViewHost";
+import { useWorkerRefusalRows } from "./WorkerRefusalRows";
 import { EditorHeaderControls } from "./WorkspaceEditor";
 
 const txt = liveText(historyViewText);

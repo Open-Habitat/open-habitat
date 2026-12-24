@@ -273,7 +273,6 @@ import { replyExcerpt, replyText } from "./replyExcerpt";
 import { useRest } from "./rest";
 import { RewindProvider, useRewind } from "./rewindView";
 import { SpinoffProvider } from "./SpinoffConversation";
-import { useWorkerRefusalRows } from "./WorkerRefusalRows";
 import { StartPageRead } from "./StartPageRead";
 import { useStoragePressure } from "./StoragePressure";
 import {
@@ -316,6 +315,7 @@ import {
   useQuestionsSlot,
 } from "./ViewHost";
 import { WakeDock } from "./WakeDock";
+import { useWorkerRefusalRows } from "./WorkerRefusalRows";
 import {
   EditorHeaderControls,
   useEditorActivity,
