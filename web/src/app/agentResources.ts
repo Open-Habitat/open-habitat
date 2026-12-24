@@ -10,6 +10,7 @@ import {
 import { formatDate, liveText } from "../i18n";
 import { listComma } from "../i18n/facts";
 import { agentResourcesText } from "../text/agentResources";
+import { ownMachinesText } from "../text/ownMachines";
 import type { GiteaConnection } from "./gitea";
 import type { GitLabConnection } from "./gitlab";
 import {
@@ -24,7 +25,6 @@ import {
   syncedTime,
 } from "./integrations";
 import { LazyAjv } from "./lazyAjv";
-import { ownMachinesText } from "../text/ownMachines";
 import { machineState, type OwnMachines } from "./ownMachines";
 import { readJSON as bounded } from "./readJSON";
 import { settingsHref } from "./settingsRoute";
