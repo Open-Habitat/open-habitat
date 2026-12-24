@@ -107,13 +107,13 @@ for (const locale of ["fi-FI", "en-US"] as const)
           ).status(),
         ).toBe(200);
 
-        // Bob gets onboarding, with a way past it and nothing shared yet.
+        // Nothing shared yet: onboarding offers no empty Outputs action.
         const bob = await readers.newPage();
         await bob.goto("/workspaces");
         await signIn(bob, "43");
         const offer = bob.getByTestId("shared-before-onboarding");
-        await expect(offer).toHaveAttribute("data-state", "none");
         await expect(bob.getByTestId("onboarding-abort")).toBeVisible();
+        await expect(offer).toHaveCount(0);
 
         await alice.goto("/workspaces");
         await alice
@@ -146,7 +146,7 @@ for (const locale of ["fi-FI", "en-US"] as const)
         await shareWithBob(`[data-testid="view-offer"][data-view-id="${one}"]`);
 
         // The share appears while he sits in onboarding, one press away.
-        await expect(offer).toHaveAttribute("data-state", "shared", {
+        await expect(offer).toBeVisible({
           timeout: 30_000,
         });
         await expect(offer).toContainText(text.shared);

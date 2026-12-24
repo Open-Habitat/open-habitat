@@ -1054,8 +1054,9 @@ for (const width of [1440, 390]) {
       alice.locator('.ah-mp-band [data-presence="invited"]'),
     ).toHaveCount(1);
     await bob.goto("/workspaces");
-    await expect(bob.getByTestId("shared-before-onboarding")).toBeVisible();
     const item = bob.getByTestId("shared-with-you-item");
+    // A conversation invitation is not a shared output.
+    await expect(bob.getByTestId("shared-before-onboarding")).toHaveCount(0);
     await expect(item).toHaveAttribute("data-state", "invited");
     await expect(item).toContainText("Alice Example");
     await item.click();

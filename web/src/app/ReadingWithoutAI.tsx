@@ -25,31 +25,29 @@ export function SharedBeforeOnboarding() {
     return () => window.clearInterval(timer);
   }, [refresh]);
   const received = context?.list?.received ?? [];
+  if (!received.length) return null;
   const only = received.length === 1 ? received[0] : undefined;
   return (
     <Callout
-      tone={received.length ? "info" : "neutral"}
+      tone="info"
       icon="outputs"
       className="ah-shared-first"
       data-testid="shared-before-onboarding"
-      data-state={received.length ? "shared" : "none"}
       title={
         only
           ? t.sharedOne(only.owner, only.title)
-          : received.length
-            ? t.sharedMany(received.length)
-            : undefined
+          : t.sharedMany(received.length)
       }
       action={
         <ControlButton
           size="row"
-          variant={received.length ? "primary" : "secondary"}
+          variant="primary"
           data-testid="open-shared"
           onPress={() =>
             navigate(only ? `/shares?received=${only.id}` : "/shares")
           }
         >
-          {only ? t.openOne : received.length ? t.openMany : t.openPlace}
+          {only ? t.openOne : t.openMany}
         </ControlButton>
       }
     >

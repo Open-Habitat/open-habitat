@@ -8,7 +8,6 @@ export default locale("zh-TW", readingWithoutAIText, {
     "不必完成初始設定，就能開啟與你共用的內容。要與代理對話，需要先完成設定。",
   openOne: "開啟共用的產出",
   openMany: "查看共用內容",
-  openPlace: "開啟「產出」",
   purpose: "要與代理對話，需要先完成初始設定。",
   start: "前往初始設定",
 });

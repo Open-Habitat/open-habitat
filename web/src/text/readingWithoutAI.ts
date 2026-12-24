@@ -11,7 +11,6 @@ const fi = {
     "Sinulle jaetut tuotokset aukeavat ilman käyttöönottoa. Sitä tarvitset, kun haluat keskustella agentin kanssa.",
   openOne: "Avaa jaettu tuotos",
   openMany: "Näytä jaetut",
-  openPlace: "Avaa Tuotokset",
   purpose: "Käyttöönottoa tarvitset, kun haluat keskustella agentin kanssa.",
   start: "Siirry käyttöönottoon",
 };
@@ -25,7 +24,6 @@ export const readingWithoutAIText = catalog(fi, {
     "You can open what’s shared with you without setting anything up. You need setup to talk with an agent.",
   openOne: "Open shared output",
   openMany: "Show what’s shared",
-  openPlace: "Open Outputs",
   purpose: "You need setup to talk with an agent.",
   start: "Go to setup",
 });

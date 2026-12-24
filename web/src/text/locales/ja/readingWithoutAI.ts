@@ -8,7 +8,6 @@ export default locale("ja", readingWithoutAIText, {
     "共有されたものは、初期設定をしなくても開けます。初期設定が必要なのは、エージェントと会話するときです。",
   openOne: "共有された成果物を開く",
   openMany: "共有されたものを表示",
-  openPlace: "「成果物」を開く",
   purpose: "エージェントと会話するには初期設定が必要です。",
   start: "初期設定へ進む",
 });
