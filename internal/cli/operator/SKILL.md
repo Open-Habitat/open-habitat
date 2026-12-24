@@ -134,7 +134,7 @@ What particular signals mean:
 - A `server_browser` warning in a completed apply or upgrade means the site
   is serving, but optional Chrome needs attention. Inspect the condition and
   reason. To add or repair it on the running host, use the result's command,
-  `sudo /opt/open-habitat/current/open-habitat host browser install --json`.
+  `sudo /opt/open-habitat/current/open-habitat host browser install --output=jsonl`.
   Verify with `/opt/open-habitat/current/open-habitat host browser check --json`.
   Do not repeat maintenance just for Chrome.
 - Exit 2 is a system or native action failure, so the cause is on the host:

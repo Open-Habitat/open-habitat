@@ -137,6 +137,32 @@ func TestBrowserIsUnavailableWithoutItsProgramsAndRefusesOtherPeers(t *testing.T
 	}
 }
 
+func TestBrowserKeepsRunningWhenThePackageIsBeingReplaced(t *testing.T) {
+	h, handler, dir := browserTestHost(t, true)
+	h.self = "/usr/bin/true"
+	// Use the production branch with an executable temporarily unavailable,
+	// but preserve the previously launched browser's own control socket.
+	if h.available() {
+		t.Fatal("fixture must refuse new browser launches")
+	}
+	running := &standInHost{status: browserhost.Status{Control: "person", Windows: []browserhost.Window{}}}
+	running.serve(t, dir)
+	for _, tc := range []struct {
+		method, path, body string
+		handler            http.Handler
+	}{
+		{"GET", BrowserPath, "", handler},
+		{"GET", AgentBrowserPath, "", h.agentRoutes()[AgentBrowserPath]},
+		{"POST", AgentBrowserStartPath, "{}", h.agentRoutes()[AgentBrowserStartPath]},
+	} {
+		w := browserGet(t, tc.handler, tc.method, tc.path, tc.body)
+		var state struct{ State string }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &state) != nil || state.State != "running" {
+			t.Fatalf("%s: %d %s", tc.path, w.Code, w.Body)
+		}
+	}
+}
+
 func TestBrowserStatusPassesOnlyKnownShapesFromTheHost(t *testing.T) {
 	h, handler, dir := browserTestHost(t, true)
 	h.start = func(string) error { return nil }

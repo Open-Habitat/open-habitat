@@ -23,8 +23,8 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/browserhost"
+	"github.com/open-habitat/open-habitat/internal/chromeruntime"
 	"github.com/open-habitat/open-habitat/internal/deathsig"
-	"github.com/open-habitat/open-habitat/internal/host"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"github.com/open-habitat/open-habitat/internal/wsframe"
 	"golang.org/x/sys/unix"
@@ -52,7 +52,7 @@ const (
 
 	// TigerVNC is a core Ubuntu requirement; the operator can add Chrome later.
 	browserXvnc   = "/usr/bin/Xtigervnc"
-	browserChrome = host.ServerBrowserLauncher
+	browserChrome = chromeruntime.Launcher
 
 	browserUnit      = "open-habitat-browser"
 	browserStartTime = 40 * time.Second
@@ -131,11 +131,15 @@ func (h *browserHost) mount(mux *http.ServeMux, trusted func(*http.Request) bool
 	}
 }
 
-func (h *browserHost) available(ctx context.Context) bool {
+func (h *browserHost) available() bool {
 	if h.start != nil {
 		return h.installed == nil || h.installed()
 	}
-	return h.self != "" && h.trusted(h.xvnc) && host.ServerBrowserAvailable(ctx)
+	return h.self != "" && h.trusted(h.xvnc) && h.trusted(h.chrome) && h.trusted(chromeruntime.Binary)
+}
+
+func (h *browserHost) readyForLaunch(ctx context.Context) bool {
+	return h.available() && (h.start != nil || chromeruntime.Verified(ctx, h.self))
 }
 
 // survives is the editor's rule: a user service only when the person
@@ -245,7 +249,7 @@ func (h *browserHost) ensure(ctx context.Context) error {
 	startedAt := time.Now()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if !h.available(ctx) {
+	if h.start != nil && !h.available() {
 		return errBrowserUnavailable
 	}
 	if err := ctx.Err(); err != nil {
@@ -254,7 +258,7 @@ func (h *browserHost) ensure(ctx context.Context) error {
 	if h.running(ctx) {
 		return nil
 	}
-	if h.start == nil && host.ServerBrowserCheck(ctx).Status != "pass" {
+	if !h.readyForLaunch(ctx) {
 		return errBrowserUnavailable
 	}
 	// A host that answers slowly still holds the browser; only one that is
@@ -408,17 +412,21 @@ func clipRunes(s string, n int) string {
 
 func (h *browserHost) view(ctx context.Context) browserView {
 	v := browserView{SchemaVersion: 1, State: "stopped", SurvivesRestart: h.survives(), Windows: []browserWindow{}}
-	if !h.available(ctx) {
+	if h.start != nil && !h.available() {
 		v.State = "unavailable"
 		return v
 	}
 	cctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	st, err := h.hostStatus(cctx)
-	if err != nil {
-		return v
+	// The running process was verified at launch. A package replacement
+	// must not disconnect it while apt is still configuring the next one.
+	if st, err := h.hostStatus(cctx); err == nil {
+		return h.fromHost(st, v.SurvivesRestart)
 	}
-	return h.fromHost(st, v.SurvivesRestart)
+	if !h.available() {
+		v.State = "unavailable"
+	}
+	return v
 }
 
 func (h *browserHost) fromHost(st browserhost.Status, survives bool) browserView {
@@ -475,7 +483,7 @@ func (h *browserHost) handler(trusted func(*http.Request) bool) http.Handler {
 			defer cancel()
 			if err := h.ensure(ctx); err != nil {
 				if errors.Is(err, errBrowserUnavailable) {
-					snapshotError(w, 404, "browser_unavailable")
+					writeSnapshotProblem(w, 404, chromeruntime.Code, chromeruntime.Hint, nil)
 					return
 				}
 				snapshotError(w, 503, "browser_start_failed")
@@ -715,8 +723,8 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 		// An explicit agent status read should agree with start about an
 		// installed but unverified runtime. The UI's frequent polls don't
 		// rescan the package bytes; a refused start carries that condition.
-		if v.State == "unavailable" || (v.State == "stopped" && h.start == nil && host.ServerBrowserCheck(r.Context()).Status != "pass") {
-			writeSnapshotProblem(w, 404, host.BrowserUnavailableCode, host.BrowserUnavailableHint, nil)
+		if v.State == "unavailable" || (v.State == "stopped" && !h.readyForLaunch(r.Context())) {
+			writeSnapshotProblem(w, 404, chromeruntime.Code, chromeruntime.Hint, nil)
 			return
 		}
 		out := map[string]any{"schema_version": 1, "state": v.State, "agent_connected": v.AgentConnected, "windows": v.Windows,
@@ -750,7 +758,7 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 			defer cancel()
 			if err := h.ensure(ctx); err != nil {
 				if errors.Is(err, errBrowserUnavailable) {
-					snapshotError(w, 404, "browser_unavailable")
+					writeSnapshotProblem(w, 404, chromeruntime.Code, chromeruntime.Hint, nil)
 					return
 				}
 				snapshotError(w, 503, "browser_start_failed")
@@ -776,8 +784,8 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 			defer cancel()
-			if !h.available(ctx) {
-				snapshotError(w, 404, host.BrowserUnavailableCode)
+			if h.start != nil && !h.available() {
+				writeSnapshotProblem(w, 404, chromeruntime.Code, chromeruntime.Hint, nil)
 				return
 			}
 			_, code, err := h.hostPost(ctx, browserhost.RequestPath, body)
@@ -787,6 +795,9 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 				return
 			case code == 400:
 				snapshotError(w, 400, "invalid_arguments")
+				return
+			case err != nil && !h.available():
+				writeSnapshotProblem(w, 404, chromeruntime.Code, chromeruntime.Hint, nil)
 				return
 			case err != nil:
 				snapshotError(w, 409, "browser_not_running")
@@ -799,7 +810,7 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 
 // installBrowserSkill writes the agent's browser skill when the runtime is available.
 func (h *browserHost) installSkill(dir string) (string, bool) {
-	if h == nil || !h.available(h.ctx) {
+	if h == nil || !h.available() {
 		return "", false
 	}
 	path := filepath.Join(dir, "browser", "SKILL.md")

@@ -19,7 +19,7 @@ var helpSpecs = []helpSpec{
 	{"host config show", "Read the effective site and its provenance; protected references only, never secret contents", "host config show --site /etc/open-habitat/site.json --json", []string{"--site"}},
 	{"host check", "Read-only site/host checks; optional browser problems are warnings; blocked exit 1 has error.result.data", "host check --site /etc/open-habitat/site.json --json", []string{"--site"}},
 	{"host browser check", "Verify the optional server Chrome without writes or network; can run without root", "host browser check --json", nil},
-	{"host browser install", "As root, add or repair the optional server Chrome on the running host; no service restarts", "host browser install --json", nil},
+	{"host browser install", "As root, add or repair optional Chrome without restarting services; live uses --output=jsonl (SIGINT 130, SIGTERM 143)", "host browser install --dry-run --json", []string{"--dry-run", "--output=jsonl"}},
 	{"host audit show", "Root only: show retained gateway security events and anonymous public reads counted by UTC day and link ID", "host audit show --json", nil},
 	{"host owner revoke", "Root only: end the named local link owner's Habitat access, sessions and daemon without deleting their Linux account, home or native user processes. Ends outstanding recovery links. Retry the same subject after failure; the next sign-in-link can set up a new owner. Find the subject with admin access list --json", "host owner revoke local:aaaaaaaaaaaaaaaaaaaaaaaaaa --dry-run --json", []string{"--dry-run"}},
 	{"host plan", "Read-only observation fingerprint and typed qualification checks; approve only an approvable plan", "host plan --site /etc/open-habitat/site.json --json", []string{"--site"}},

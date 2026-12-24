@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/chromeruntime"
 	"golang.org/x/sys/unix"
 )
 
@@ -31,16 +32,16 @@ import (
 // and page reader are affected by its absence. Once Chrome is installed its
 // package owns the repository and key and keeps them identical to these.
 const (
-	ServerBrowserLauncher = "/opt/google/chrome/google-chrome"
-	serverBrowserBinary   = "/opt/google/chrome/chrome"
+	ServerBrowserLauncher = chromeruntime.Launcher
+	serverBrowserBinary   = chromeruntime.Binary
 	serverBrowserPackage  = "google-chrome-stable"
 
-	ServerBrowserInstallCommand = "sudo /opt/open-habitat/current/open-habitat host browser install --json"
-	ServerBrowserVerifyCommand  = "/opt/open-habitat/current/open-habitat host browser check --json"
-	BrowserUnavailableCode      = "browser_unavailable"
-	BrowserUnavailableHint      = "This server has no usable browser. Use an ordinary fetch for a public page, or tell the person that the administrator can install or repair the browser."
+	ServerBrowserInstallCommand = "sudo " + chromeruntime.Product + " host browser install --output=jsonl"
+	ServerBrowserVerifyCommand  = chromeruntime.Product + " host browser check --json"
 	serverBrowserEffect         = "Without verified Chrome, the server browser and agent page reading are unavailable."
-	serverBrowserAcquireBudget  = 45 * time.Second
+	serverBrowserIndexBudget    = 12 * time.Second
+	serverBrowserDownloadBudget = 45 * time.Second
+	serverBrowserSolveBudget    = 30 * time.Second
 	// The oldest Chrome the server browser was qualified with; Google's
 	// repository offers only its current stable release.
 	serverBrowserChromeMinimum = "157.0.8103.38-1"
@@ -229,6 +230,7 @@ var (
 	errServerBrowserObservation = errors.New("package_observation_unavailable")
 	errServerBrowserSource      = errors.New("google_source_unavailable")
 	errServerBrowserCandidate   = errors.New("apt_candidate_cannot_meet_minimum")
+	errServerBrowserPolicy      = errors.New("apt_candidate_observation_unavailable")
 	errServerBrowserSolve       = errors.New("apt_solution_refused")
 	errServerBrowserDownload    = errors.New("apt_download_failed")
 	errServerBrowserInstall     = errors.New("apt_install_failed")
@@ -250,6 +252,47 @@ func browserAfterTransition(ctx context.Context, dryRun bool, outcome string, er
 		}
 	}
 	return install(ctx), ctx.Err()
+}
+
+type ServerBrowserPlan struct {
+	DryRun            bool     `json:"dry_run"`
+	Blocked           bool     `json:"blocked"`
+	Checks            []Check  `json:"checks"`
+	Would             []Action `json:"would"`
+	UnknownUntilApply []string `json:"unknown_until_apply"`
+}
+
+// PreviewServerBrowserInstall reads only local state. A current signed APT
+// candidate and its dependencies cannot be qualified until the actual attempt.
+func PreviewServerBrowserInstall(ctx context.Context) ServerBrowserPlan {
+	status, reason := observeJournal(operationDir, 0)
+	parent, err := openDir(filepath.Dir(operationDir), 0, false)
+	if err != nil {
+		status, reason = "unavailable", "operation_lock_unavailable"
+	} else {
+		unix.Close(parent)
+	}
+	chrome := ServerBrowserCheck(ctx)
+	policy := ServerBrowserPolicyCheck()
+	p := ServerBrowserPlan{
+		DryRun: true, Blocked: status != "pass" || chrome.Status == "unavailable" || policy.Status == "unavailable" ||
+			policy.Reason == "chrome_policy_unsafe" || policy.Reason == "chrome_policy_unreadable",
+		Checks: []Check{{"operation.fence", status, reason}, chrome, policy},
+		Would:  []Action{}, UnknownUntilApply: []string{},
+	}
+	if !p.Blocked {
+		if policy.Status != "pass" {
+			p.Would = append(p.Would, Action{"server_browser.chrome_policy", "planned", "converge_managed_chrome_policy"})
+		}
+		if !chromeUpdatesPolicyMatches("/", 0) {
+			p.Would = append(p.Would, chromeUpdatesAction())
+		}
+		if chrome.Status != "pass" {
+			p.Would = append(p.Would, Action{"server_browser.chrome", "planned", "try_install_or_repair"})
+			p.UnknownUntilApply = append(p.UnknownUntilApply, "google_source_reachable", "apt_candidate", "apt_solution")
+		}
+	}
+	return p
 }
 
 // InstallServerBrowser is the same root-only package and policy convergence
@@ -315,12 +358,6 @@ func ServerBrowserCheck(ctx context.Context) Check {
 	return observeServerBrowser(ctx, "/", 0, runtime.GOARCH, queryRuntimePackages, nativeCommandTimeout)
 }
 
-// ServerBrowserAvailable omits the package content scan on polled status reads;
-// new browser processes must still do the full preflight before launch.
-func ServerBrowserAvailable(ctx context.Context) bool {
-	return observeServerBrowser(ctx, "/", 0, runtime.GOARCH, queryRuntimePackages, nil).Status == "pass"
-}
-
 // A stray executable or a partially configured package must not masquerade as
 // an installed browser. The full check asks dpkg to compare its package files
 // against the installed package's metadata, without executing any of them.
@@ -350,14 +387,12 @@ func observeServerBrowser(ctx context.Context, root string, owner uint32, arch s
 	case !trustedChromeExecutable(root, ServerBrowserLauncher, owner) || !trustedChromeExecutable(root, serverBrowserBinary, owner):
 		check.Reason = "google_chrome_executable_unverified"
 	default:
-		if verify != nil {
-			name := serverBrowserPackage + ":" + arch
-			manifest, manifestErr := verify(ctx, 5*time.Second, "/usr/bin/dpkg-query", "--control-show", name, "md5sums")
-			out, err := verify(ctx, 20*time.Second, "/usr/bin/dpkg", "--verify", name)
-			if manifestErr != nil || !chromeManifestHasExecutables(string(manifest)) || err != nil || !chromeFilesMatch(string(out)) {
-				check.Reason = "google_chrome_integrity_unverified"
-				return check
-			}
+		name := serverBrowserPackage + ":" + arch
+		manifest, manifestErr := verify(ctx, 5*time.Second, "/usr/bin/dpkg-query", "--control-show", name, "md5sums")
+		out, err := verify(ctx, 20*time.Second, "/usr/bin/dpkg", "--verify", name)
+		if manifestErr != nil || !chromeManifestHasExecutables(string(manifest)) || err != nil || !chromeFilesMatch(string(out)) {
+			check.Reason = "google_chrome_integrity_unverified"
+			return check
 		}
 		check.Status, check.Reason = "pass", "google_chrome_minimum_satisfied"
 	}
@@ -455,31 +490,32 @@ func installObservedServerBrowser(ctx context.Context, root string, owner uint32
 	// left exactly as the administrator's apt keeps them. apt reports a
 	// failed fetch as success unless told otherwise. HTTPS to Google needs
 	// ca-certificates, a core Ubuntu requirement.
-	acquire, stop := context.WithTimeout(ctx, serverBrowserAcquireBudget)
-	defer stop()
 	network := []string{"-o", "Acquire::Retries=0", "-o", "Acquire::https::Timeout=6", "-o", "Acquire::http::Timeout=6",
 		"-o", "Acquire::AllowInsecureRepositories=false", "-o", "Acquire::AllowDowngradeToInsecureRepositories=false"}
-	if _, err := run(acquire, 12*time.Second, "/usr/bin/apt-get", append([]string{"-q", "--error-on=any", "update",
+	if _, err := run(ctx, serverBrowserIndexBudget, "/usr/bin/apt-get", append([]string{"-q", "--error-on=any", "update",
 		"-o", "Dir::Etc::SourceList=" + source, "-o", "Dir::Etc::SourceParts=-",
 		"-o", "APT::Get::List-Cleanup=false"}, network...)...); err != nil {
 		return fail(errServerBrowserSource)
 	}
 	name := serverBrowserPackage + ":" + arch
-	output, err := run(acquire, 5*time.Second, "/usr/bin/apt-cache", "policy", name)
+	output, err := run(ctx, serverBrowserSolveBudget, "/usr/bin/apt-cache", "policy", name)
+	if err != nil {
+		return fail(errServerBrowserPolicy)
+	}
 	candidate, exact := ubuntuCandidate(output, RuntimePackage{Name: serverBrowserPackage, Architecture: arch})
-	if err != nil || !exact || compareDebVersions(candidate, serverBrowserChromeMinimum) < 0 || !googleChromeCandidate(string(output), candidate, arch) {
+	if !exact || compareDebVersions(candidate, serverBrowserChromeMinimum) < 0 || !googleChromeCandidate(string(output), candidate, arch) {
 		return fail(errServerBrowserCandidate)
 	}
 	args := append(aptInstallArgs([]string{name + "=" + candidate}), "-o", "DPkg::Lock::Timeout=3")
 	if check.Reason == "google_chrome_executable_unverified" || check.Reason == "google_chrome_integrity_unverified" {
 		args = append([]string{"--reinstall"}, args...)
 	}
-	if _, err := run(acquire, 5*time.Second, "/usr/bin/apt-get", append([]string{"--simulate"}, args...)...); err != nil {
+	if _, err := run(ctx, serverBrowserSolveBudget, "/usr/bin/apt-get", append([]string{"--simulate"}, args...)...); err != nil {
 		return fail(errServerBrowserSolve)
 	}
 	// Bound all package-server waiting without timing out dpkg mid-write.
 	// The install phase may configure dependencies but cannot fetch packages.
-	if _, err := run(acquire, serverBrowserAcquireBudget, "/usr/bin/apt-get", append(append([]string{"--download-only"}, network...), args...)...); err != nil || acquire.Err() != nil {
+	if _, err := run(ctx, serverBrowserDownloadBudget, "/usr/bin/apt-get", append(append([]string{"--download-only"}, network...), args...)...); err != nil || ctx.Err() != nil {
 		return fail(errServerBrowserDownload)
 	}
 	if _, err := run(ctx, 30*time.Minute, "/usr/bin/apt-get", append([]string{"--no-download"}, args...)...); err != nil {

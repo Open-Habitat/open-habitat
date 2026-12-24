@@ -89,6 +89,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	} else {
 		switch rest[0] {
 		case "host":
+			if len(rest) >= 3 && rest[1] == "browser" && rest[2] == "install" && !slices.Equal(rest[3:], []string{"--dry-run"}) {
+				return hostBrowserInstallCommand(rest[3:], opts, stdout, stderr)
+			}
 			if len(rest) >= 2 && rest[1] == "upgrade" {
 				return hostUpgradeCommand(rest[2:], opts, stdout, stderr)
 			}

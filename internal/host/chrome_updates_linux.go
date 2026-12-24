@@ -31,12 +31,18 @@ func chromeUpdatesAction() Action {
 	return Action{chromeUpdatesCode, "planned", "allow_google_chrome_origin_in_apt_drop_in"}
 }
 
-func ensureChromeUpdatesPolicy(root string, owner uint32) error {
+func chromeUpdatesPolicyMatches(root string, owner uint32) bool {
 	stage := policyFile{Path: chromeUpdatesPolicy.Path + ".next"}
-	if policiesMatch(root, []policyFile{chromeUpdatesPolicy}, owner) {
-		if _, err := policyBytes(root, stage, owner); errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
+	if !policiesMatch(root, []policyFile{chromeUpdatesPolicy}, owner) {
+		return false
+	}
+	_, err := policyBytes(root, stage, owner)
+	return errors.Is(err, os.ErrNotExist)
+}
+
+func ensureChromeUpdatesPolicy(root string, owner uint32) error {
+	if chromeUpdatesPolicyMatches(root, owner) {
+		return nil
 	}
 	return installPolicy(root, chromeUpdatesPolicy, owner)
 }

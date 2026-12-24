@@ -40,8 +40,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/chromeruntime"
 	"github.com/open-habitat/open-habitat/internal/deathsig"
-	hostruntime "github.com/open-habitat/open-habitat/internal/host"
 	"github.com/open-habitat/open-habitat/internal/wsframe"
 	"golang.org/x/sys/unix"
 )
@@ -315,7 +315,7 @@ func (h *host) relaunchIfDue(cur *chromeProcess, display, cookie string, opening
 	started := time.Now()
 	// Do not launch an unverified replacement, or close the verified process
 	// already serving the person just because apt is in the middle of a write.
-	if h.cfg.Chrome == hostruntime.ServerBrowserLauncher && hostruntime.ServerBrowserCheck(context.Background()).Status != "pass" {
+	if h.cfg.Chrome == chromeruntime.Launcher && !chromeruntime.Verified(context.Background(), chromeruntime.Product) {
 		h.log.Warn("browser_relaunch", "outcome", "refused", "reason", "chrome_unverified")
 		return cur, false
 	}

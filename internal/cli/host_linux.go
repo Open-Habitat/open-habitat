@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/anthropickey"
+	"github.com/open-habitat/open-habitat/internal/chromeruntime"
 	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/host"
 	"github.com/open-habitat/open-habitat/internal/securityaudit"
@@ -118,25 +119,26 @@ func hostCommand(args []string) (any, error) {
 	return envelope(p), nil
 }
 func hostBrowserCommand(args []string) (any, error) {
-	if len(args) != 1 || (args[0] != "check" && args[0] != "install") {
-		return nil, usage("expected host browser check|install [--json]")
+	preview := len(args) == 2 && args[0] == "install" && args[1] == "--dry-run"
+	if !preview && (len(args) != 1 || args[0] != "check") {
+		return nil, usage("expected host browser check [--json], host browser install --dry-run [--json], or host browser install --output=jsonl")
 	}
 	ctx := context.Background()
 	if args[0] == "check" {
 		check := host.ServerBrowserCheck(ctx)
 		if check.Status != "pass" {
-			return nil, hostBlocked(host.BrowserUnavailableCode, host.BrowserUnavailableHint, check)
+			return nil, hostBlocked(chromeruntime.Code, chromeruntime.Hint, check)
 		}
 		return envelope(check), nil
 	}
 	if os.Geteuid() != 0 {
 		return nil, &cliError{code: "root_required", message: "host browser install must be run as root on the Habitat host", exit: 1}
 	}
-	result := host.InstallServerBrowser(ctx)
-	if result.Condition != "" {
-		return nil, hostBlocked("server_browser_install_incomplete", result.Warning().Message+" Inspect error.result.data.reason before retrying.", result)
+	plan := host.PreviewServerBrowserInstall(ctx)
+	if plan.Blocked {
+		return nil, hostBlocked("server_browser_install_blocked", "browser repair preflight failed; inspect error.result.data.checks", plan)
 	}
-	return envelope(result), nil
+	return envelope(plan), nil
 }
 
 func hostCheckEnvelope(r host.Inspection) map[string]any {

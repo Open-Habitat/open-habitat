@@ -2448,9 +2448,9 @@ writes them, refreshes only that source's index, and checks that the
 candidate comes from Google's Chrome stable repository. It installs
 `google-chrome-stable` with the same authentication, no-removal and
 no-downgrade rules as Ubuntu requirements. An existing administrator
-`google-chrome.list` is not overwritten. The index refresh and package
-download share a 45-second budget; package configuration starts only once the
-archives are present. From then on Chrome's package owns its source and key
+`google-chrome.list` is not overwritten. The index refresh has a 12-second
+limit and package downloads a 45-second limit, separate from local APT
+computation. Package configuration starts only once the archives are present. From then on Chrome's package owns its source and key
 and APT updates Chrome. Apply, upgrade and `host browser install` install
 `/etc/apt/apt.conf.d/52open-habitat-google-chrome` to allow Google's Chrome
 stable repository in unattended-upgrades. This adds an origin; it does not
@@ -2527,12 +2527,15 @@ Once APT and the Google source are reachable, the administrator can repair or
 add Chrome on the running host, without a new apply plan or service restart:
 
 ```bash
-sudo /opt/open-habitat/current/open-habitat host browser install --json
+sudo /opt/open-habitat/current/open-habitat host browser install --output=jsonl
 /opt/open-habitat/current/open-habitat host browser check --json
 ```
 
-On an offline host it is fine to leave Chrome absent, or to install a qualifying
-package through the administrator's package distribution. Until it is
+Use `host browser install --dry-run --json` to see what it would attempt
+without changing files or contacting APT repositories. Candidate and dependency
+availability are resolved on the real attempt. On an offline host it is fine
+to leave Chrome absent, or to install a qualifying package through the
+administrator's package distribution. Until it is
 available, the Oma selain panel and account settings say the administrator can
 add it. Agent browser commands and `read_page` report `browser_unavailable`;
 ordinary public HTTP fetches do not need Chrome.

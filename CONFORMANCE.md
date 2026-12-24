@@ -283,6 +283,13 @@ always-refusing slice. Existing whole-surface partial rows remain unchanged.
 | 18–21 | Inherited doctor/clock completeness remains **partial**. The library injects the operation clock; there is no frozen-time CLI override. No native user-state registry or editable host record store is added. |
 | 22–24 | CLI delegates to the host library and fixed native adapters. Runtime authorities gain no installer capability. Neutral paths/examples; actual VM and final-review evidence belongs in the implementation result rather than inferred from a library test or signed inventory alone. |
 
+Optional Chrome repair has a distinct read-only `host browser install
+--dry-run --json` preview (§11); the network-dependent candidate and solution
+remain unknown until the real attempt. Live repair requires `--output=jsonl`
+and reports one terminal result, refusal or cancellation with the signal's
+exit code (§§2, 12; `TestBrowserInstallStream`). The unprivileged browser
+probe uses only `host browser check`, not the root install action (§22).
+
 The product archive must match GitHub's stated digest before root execution.
 The runtime manifest, pinned by its digest in the site, authenticates its exact
 closure and, for an upgrade, the successor's product files. Neither checksum-only

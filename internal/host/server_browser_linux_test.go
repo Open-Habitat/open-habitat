@@ -295,25 +295,28 @@ func TestBrowserWarningIsNotHostFailureOrBrowserPass(t *testing.T) {
 	}
 }
 
-func TestBrowserAcquisitionHasOneNetworkDeadlineAndNoDPKG(t *testing.T) {
+func TestBrowserAcquisitionBoundsTheNetworkWithoutMutatingDPKG(t *testing.T) {
 	for _, stage := range []string{"update", "--download-only"} {
 		t.Run(stage, func(t *testing.T) {
 			root, owner := operationFixture(t)
 			apt := &fakeApt{root: root, candidate: "158.0.8127.36-1"}
-			var deadline time.Time
 			run := func(ctx context.Context, budget time.Duration, path string, args ...string) ([]byte, error) {
 				if slices.Contains(args, "--no-download") {
 					t.Fatal("mutating apt phase reached after a failed download")
 				}
-				until, ok := ctx.Deadline()
-				if !ok || time.Until(until) > 45*time.Second || budget > 45*time.Second {
-					t.Fatalf("unbounded acquisition: %s %v", budget, args)
-				}
-				if deadline.IsZero() {
-					deadline = until
-				}
-				if !deadline.Equal(until) {
-					t.Fatalf("acquisition deadline reset: %s", stage)
+				switch {
+				case slices.Contains(args, "update"):
+					if budget <= 0 || budget > 12*time.Second {
+						t.Fatalf("unbounded index fetch: %s", budget)
+					}
+				case slices.Contains(args, "--download-only"):
+					if budget <= 0 || budget > 45*time.Second {
+						t.Fatalf("unbounded archive download: %s", budget)
+					}
+				default:
+					if budget <= 5*time.Second || budget > time.Minute {
+						t.Fatalf("local APT computation needs a separate finite budget: %s", budget)
+					}
 				}
 				if slices.Contains(args, stage) {
 					if !slices.Contains(args, "Acquire::Retries=0") || !slices.Contains(args, "Acquire::https::Timeout=6") {

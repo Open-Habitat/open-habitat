@@ -90,6 +90,7 @@ type hostMaintenanceEvent struct {
 	Component     string `json:"component"`
 	Phase         string `json:"phase"`
 	Code          string `json:"code,omitempty"`
+	Message       string `json:"message,omitempty"`
 	Data          any    `json:"data,omitempty"`
 }
 
