@@ -544,13 +544,16 @@ for (const width of [1440, 390]) {
         const row = viewer.getByTestId("participant-message").nth(index);
         await expect(row).toContainText("Bob Example", { timeout: 20000 });
         if (caption) await expect(row).toContainText(caption);
-        // The picture shows by itself, for the sender and the owner alike.
+        // History loads sent pictures when they enter view, not when the
+        // row first exists in the DOM. Neither viewer needs to press Load.
+        await row.scrollIntoViewIfNeeded();
         const picture = row.locator("img.ah-history-image");
         await expect(picture).toHaveAttribute(
           "src",
           `data:image/png;base64,${png}`,
           { timeout: 20000 },
         );
+        await expect(picture).toBeInViewport();
         await expect
           .poll(() =>
             picture.evaluate((img: HTMLImageElement) => img.naturalWidth),
