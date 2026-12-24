@@ -98,6 +98,7 @@ export default locale("zh-TW", statusText, {
   rail: {
     turnError: "這一回合因錯誤而結束",
     workerFailed: "工作代理執行失敗",
+    undelivered: "有訊息未送達",
     newReply: "新回覆",
     readReply: "已讀 · 等待你回覆",
     raised: "你已移到「輪到你」",

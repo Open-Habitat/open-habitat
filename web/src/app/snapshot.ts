@@ -218,7 +218,7 @@ export interface Agent {
   /** The work ended in a failure nobody has acted on: the last reply ended
    * in an error (read while Pi runs), or an own Taskfleet run failed after
    * the conversation last changed. */
-  failure?: "turn_error" | "worker_failed";
+  failure?: "turn_error" | "undelivered" | "worker_failed";
   waiting_on?: import("../components/agentPresentation").WaitingOn[];
   /** Running processes whose end does not wake the agent: not waited for,
    * so never in waiting_on. */

@@ -48,6 +48,13 @@ const validHeldOthers = heldValidator.compile({
   $ref: `${heldSchema.$id}#/$defs/heldOthersList`,
 });
 
+const validUndelivered = heldValidator.compile({
+  $ref: `${heldSchema.$id}#/$defs/undeliveredList`,
+});
+const validUndeliveredReply = heldValidator.compile({
+  $ref: `${heldSchema.$id}#/$defs/undeliveredReply`,
+});
+
 const validTurnMark = new LazyAjv({ strict: false, addFormats: true });
 validTurnMark.addSchema(common);
 validTurnMark.addSchema(turnMarkSchema);
@@ -107,6 +114,9 @@ export type Status = Session & {
    * run's): never drawn as theirs, but they make the conversation nonempty
    * and wait for the same start. */
   held_others?: HeldOther[];
+  /** What the person sent that did not reach the agent before it or Habitat
+   * stopped. Nothing sends these by itself; the daemon owns their text. */
+  undelivered?: Undelivered[];
   /** Fixed code of a failed Pi start; the held messages are kept. */
   start_problem?: string;
   /** Pi ended during a turn; whether that work finished is not known. */
@@ -123,7 +133,8 @@ export type Status = Session & {
     | "accepted"
     | "rejected"
     | "uncertain"
-    | "undelivered";
+    | "undelivered"
+    | "kept";
   turn_settled?: {
     state: "settled" | "no_reply" | "unknown";
     observed_at: string;
@@ -156,6 +167,17 @@ export type HeldOther = {
   source: "agent" | "schedule";
   from_agent_id?: string | null;
   text: string;
+};
+export type Undelivered = {
+  message_id: string;
+  kind: "message" | "answer" | "command";
+  source: "person" | "agent" | "schedule";
+  /** History proves the agent never got it; false when it cannot tell. */
+  certain: boolean;
+  sent_at: string;
+  text: string;
+  /** What an answer answered. */
+  question?: string;
 };
 /** The daemon's reasons a recap was not written (recap_linux.go). */
 export const recapFailureReasons = [
@@ -332,6 +354,7 @@ const writeCommands: [RegExp, MutationCommand][] = [
   [/\/send$/, "conversation.send"],
   [/\/(steer|follow_up)$/, "conversation.queue"],
   [/\/cancel_held$/, "conversation.cancel_held"],
+  [/\/undelivered$/, "conversation.undelivered"],
   [/\/clear_queue$/, "conversation.clear_queue"],
   [/\/abort$/, "conversation.abort"],
   [/\/bash$/, "conversation.bash"],
@@ -798,6 +821,7 @@ export function parseStatus(v: unknown, id: string): Status {
     v.history_query !== `/api/v1/agents/${id}/history` ||
     (v.held !== undefined && !validHeldList(v.held)) ||
     (v.held_others !== undefined && !validHeldOthers(v.held_others)) ||
+    (v.undelivered !== undefined && !validUndelivered(v.undelivered)) ||
     (v.bash !== undefined && !validBashStatus(v.bash)) ||
     (v.interrupted !== undefined && typeof v.interrupted !== "boolean") ||
     (v.recap_failure != null &&
@@ -817,6 +841,7 @@ export function parseStatus(v: unknown, id: string): Status {
         "rejected",
         "uncertain",
         "undelivered",
+        "kept",
       ].includes(String(v.send_receipt))) ||
     (v.turn_settled != null &&
       (!object(v.turn_settled) ||
@@ -925,9 +950,11 @@ const receipts = [
   "held",
   "cancelled",
   "undelivered",
+  "kept",
 ];
 /** held: the daemon keeps it until Pi runs. cancelled: taken back before Pi
- * ran. undelivered: Pi never received it whole; nothing of it ran. */
+ * ran. undelivered: Pi never received it whole; nothing of it ran.
+ * kept: it did not arrive, and the conversation shows it as not delivered. */
 export type Receipt =
   | "pending"
   | "accepted"
@@ -935,7 +962,8 @@ export type Receipt =
   | "uncertain"
   | "held"
   | "cancelled"
-  | "undelivered";
+  | "undelivered"
+  | "kept";
 // A 404 is absence of evidence, not rejection. Never re-issue the send.
 export async function sendReceipt(
   id: string,
@@ -1022,6 +1050,34 @@ export async function cancelHeld(
   )
     throw new Error("invalid cancel");
   return (v as { returned: HeldMessage[] }).returned;
+}
+/** The person's press on a message that did not arrive. False: another press
+ * already took it, so there is nothing left to do. */
+export async function resolveUndelivered(
+  id: string,
+  messageId: string,
+  action: "send" | "discard",
+  csrf: string,
+): Promise<boolean> {
+  if (!uuid.test(messageId)) throw new Error("invalid message");
+  let v: unknown;
+  try {
+    v = await request(
+      `${path(id)}/undelivered`,
+      undefined,
+      { message_id: messageId, action },
+      csrf,
+    );
+  } catch (error) {
+    if (error instanceof ConversationNotFound) return false;
+    throw error;
+  }
+  if (
+    !validUndeliveredReply(v) ||
+    (v as { message_id: string }).message_id !== messageId
+  )
+    throw new Error("invalid reply");
+  return true;
 }
 export async function continueConversation(
   id: string,

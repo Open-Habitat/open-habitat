@@ -8,7 +8,7 @@ export default locale("zh-TW", upgradeNoticeText, {
         ? `Habitat將於${at}更新，剩不到一分鐘`
         : `Habitat將於${at}更新，大約還有${minutes}分鐘`,
     detail:
-      "屆時代理會短暫停止，更新後再繼續。你的草稿會保留，現在仍可傳送訊息。",
+      "屆時代理會短暫停止，更新後再繼續。你的草稿會保留，已傳送但仍在等候的訊息會在更新後送達。",
     short: (at) => `${at}更新`,
   },
   starting: {

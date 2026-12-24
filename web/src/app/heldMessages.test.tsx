@@ -146,6 +146,27 @@ describe("an outcome learnt from the receipt", () => {
     expect(result.current.waiting).toEqual([]);
     expect(changeDraft).toHaveBeenCalledWith("isot liitteet");
   });
+  it("leaves one the conversation shows as not delivered to the daemon", async () => {
+    const { result, changeDraft } = setup("kept");
+    await waitFor(() => expect(result.current.local).toEqual([]));
+    expect(changeDraft).not.toHaveBeenCalled();
+  });
+  it("clears an untouched field once the conversation shows the message", async () => {
+    const { result, rerender, changeDraft, props } = setup(undefined);
+    await waitFor(() => expect(result.current.uncertain).toHaveLength(1));
+    changeDraft.mockClear();
+    rerender({
+      ...props,
+      draftNow: () => "isot liitteet",
+      current: {
+        state: "stopped",
+        held: [],
+        undelivered: [{ message_id: a, text: "isot liitteet" }],
+      } as unknown as conversations.Status,
+    });
+    await waitFor(() => expect(result.current.uncertain).toEqual([]));
+    expect(changeDraft).toHaveBeenCalledWith("");
+  });
   it("ends an unknown one the person sends again", async () => {
     const { result } = setup(undefined, "isot liitteet");
     await waitFor(() => expect(result.current.uncertain).toHaveLength(1));

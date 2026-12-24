@@ -827,6 +827,24 @@ describe("rail Nyt groups", () => {
     });
   });
 
+  it("a message that did not arrive waits for the person, also over a cut turn", () => {
+    const row = agent("cut", {
+      process: "not_observed",
+      run_active: false,
+      interrupted_turn: true,
+      rest: { cause: "restart", at: "2026-11-22T10:00:00Z", awake: false },
+      failure: "undelivered",
+    });
+    expect(ids(run([row]).yours)).toEqual(["cut"]);
+    const dismissed = run([
+      {
+        ...row,
+        turn_mark: { state: "not_now", at: "2026-11-22T10:01:00Z" },
+      },
+    ]);
+    expect(ids(dismissed.yours)).toEqual([]);
+  });
+
   it.each(["running", "quiet"] as const)(
     "a stopped worker needs the person despite the agent's %s choice",
     (section) => {

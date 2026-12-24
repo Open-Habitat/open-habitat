@@ -8,7 +8,7 @@ export default locale("zh-CN", upgradeNoticeText, {
         ? `Habitat将于${at}更新，还有不到一分钟`
         : `Habitat将于${at}更新，还有约${minutes}分钟`,
     detail:
-      "届时智能体会短暂停止，并在更新后继续工作。你的草稿会保留，你也仍然可以发送消息。",
+      "届时智能体会短暂停止，并在更新后继续工作。你的草稿会保留，已发送但仍在等待的消息会在更新后送达。",
     short: (at) => `${at}更新`,
   },
   starting: {

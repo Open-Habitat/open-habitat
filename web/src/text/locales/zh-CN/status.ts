@@ -98,6 +98,7 @@ export default locale("zh-CN", statusText, {
   rail: {
     turnError: "本轮因错误结束",
     workerFailed: "工作智能体失败",
+    undelivered: "有消息未送达",
     newReply: "新回复",
     readReply: "已读 · 等待你回复",
     raised: "你已将其移到“轮到你”",

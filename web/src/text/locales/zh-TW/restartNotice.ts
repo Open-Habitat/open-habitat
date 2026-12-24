@@ -12,6 +12,8 @@ export default locale("zh-TW", restartNoticeText, {
   },
   roundReported: (n) => `已回報第${n}輪，正在等待主代理`,
   turnCut: "代理當時正在進行的工作已中斷。",
+  queueUnsaved:
+    "停止時的舊版Habitat不會保留排隊等候的訊息。如果你當時傳送的訊息沒有出現在對話中，請重新傳送。",
   cutOff: (n) => `同時有${n}項背景工作中斷。`,
   nothingCut: "沒有任何工作中斷。",
   stop: {

@@ -112,6 +112,7 @@ export default locale("zh-TW", browserConversationText, {
       ? "因此也無法得知代理是否收到你的上一則訊息。系統不會自動重新傳送，訊息文字在輸入框中。"
       : "因此也無法得知代理是否收到你的上一則訊息。系統不會自動重新傳送。",
   wakePlaceholder: "輸入訊息來喚醒代理…",
+  undeliveredKept: "目前無法處理。訊息仍然保留。",
   keptNotSent: (reason) => `訊息未傳送：${reason}文字已放回輸入框。`,
   outboxFirst:
     "訊息未傳送：先前的訊息還在等待傳送，這則訊息不能插隊。請等佇列清空後再試。",

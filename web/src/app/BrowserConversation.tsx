@@ -25,6 +25,7 @@ import {
   PermissionLine,
   PermissionQuestion,
   SendObservation,
+  UndeliveredMessage,
   WaitingMessage,
   WorkingProgress,
 } from "../components";
@@ -177,10 +178,12 @@ import {
   readRecap,
   renameConversation,
   requestRecap,
+  resolveUndelivered,
   runBash,
   type Session,
   type Status,
   turnUnderway,
+  type Undelivered,
 } from "./conversations";
 import { messageFor } from "./editorChanges";
 import {
@@ -826,6 +829,16 @@ function BrowserConversationContent({
   const { get: draftNow, change: changeDraft } = draftSource;
   // Recap and waiting states need to know whether a draft exists, not its text.
   const drafting = useDraftValue(draftSource, (text) => !!text.trim());
+  // What the daemon holds or shows as not delivered is drawn from there, not
+  // from this tab's record of having sent it.
+  const daemonKey = [
+    ...(current?.held ?? []).map((h) => h.command_id),
+    ...(current?.undelivered ?? []).map((m) => m.message_id),
+  ].join(" ");
+  const daemonCommands = useMemo(
+    () => new Set(daemonKey ? daemonKey.split(" ") : []),
+    [daemonKey],
+  );
   const {
     own: ownMessage,
     onSent,
@@ -836,6 +849,7 @@ function BrowserConversationContent({
     scope: `${identity}:${id ?? ""}`,
     entries,
     queue: current?.queue,
+    daemonHas: daemonCommands,
     sendObservation,
     draftNow,
     changeDraft,
@@ -1293,6 +1307,44 @@ function BrowserConversationContent({
     onLogin,
     onSendOutcome: waitingOutcome,
   });
+  const notDelivered = current?.undelivered ?? [];
+  // Text this tab gave back to an untouched field while the outcome was
+  // unknown leaves it again: the conversation now shows the message.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new list, not a draft edit, moves the text.
+  useEffect(() => {
+    for (const m of notDelivered) retractRestored(m.message_id, m.text);
+  }, [daemonKey]);
+  const [resolving, setResolving] = useState("");
+  const settleUndelivered = async (
+    m: Undelivered,
+    how: "send" | "edit" | "discard",
+  ) => {
+    if (!id || !csrf || resolving) return;
+    setResolving(m.message_id);
+    held.setNotice("");
+    try {
+      const taken = await resolveUndelivered(
+        id,
+        m.message_id,
+        how === "send" ? "send" : "discard",
+        csrf,
+      );
+      // Only the press that took it out has its text to give to the field.
+      if (taken && how === "edit")
+        changeDraft(restoreToDraft([m.text], draftNow()));
+    } catch (error) {
+      if ((error as Error).message === "identity_lost") onLogin();
+      else
+        held.setNotice(
+          error instanceof NotAdmitted && error.code === "capability_off"
+            ? refusalReason(error.code, 409, error.rule)
+            : txt.undeliveredKept,
+        );
+    } finally {
+      setResolving("");
+      void refresh(false, true);
+    }
+  };
   // A message that carries the text of one whose outcome is unknown is that
   // message sent again by the person (Jari 9.11.2026): its record ends, so
   // no warning claims the text is still in the field and nothing gives it
@@ -3721,6 +3773,7 @@ function BrowserConversationContent({
     held.waiting.length ||
     keptItems.length ||
     outbox.length ||
+    notDelivered.length ||
     liveRow ||
     ownMessage
   );
@@ -3748,7 +3801,8 @@ function BrowserConversationContent({
   const notRunningNow =
     current?.state === "stopped" || current?.state === "start_failed";
   const undelivered =
-    notRunningNow && (held.waiting.length > 0 || heldOthers > 0);
+    notDelivered.length > 0 ||
+    (notRunningNow && (held.waiting.length > 0 || heldOthers > 0));
   const headerArchive: ArchiveControlsProps = {
     state: archive?.archive ?? "unknown",
     empty:
@@ -4519,6 +4573,33 @@ function BrowserConversationContent({
                                 },
                               ),
                             })),
+                          ...notDelivered.map((m) => ({
+                            id: `undelivered:${m.message_id}`,
+                            kind: "user",
+                            content: (
+                              <UndeliveredMessage
+                                text={m.text}
+                                kind={m.kind}
+                                source={m.source}
+                                question={m.question}
+                                certain={m.certain}
+                                busy={resolving === m.message_id}
+                                onSend={
+                                  m.kind === "command"
+                                    ? undefined
+                                    : () => void settleUndelivered(m, "send")
+                                }
+                                onEdit={
+                                  m.source === "person"
+                                    ? () => void settleUndelivered(m, "edit")
+                                    : undefined
+                                }
+                                onRemove={() =>
+                                  void settleUndelivered(m, "discard")
+                                }
+                              />
+                            ),
+                          })),
                           ...outbox.map((o) => ({
                             id: `outbox:${o.command_id}`,
                             kind: "user",

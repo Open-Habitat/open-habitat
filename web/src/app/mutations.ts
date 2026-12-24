@@ -37,6 +37,7 @@ export const mutationClasses = {
   "conversation.send": "pending",
   "conversation.queue": "pending",
   "conversation.cancel_held": "pending",
+  "conversation.undelivered": "pending",
   "conversation.clear_queue": "pending",
   "conversation.question": "pending",
   "conversation.create": "pending",

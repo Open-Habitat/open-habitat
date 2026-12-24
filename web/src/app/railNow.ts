@@ -302,6 +302,8 @@ export function railNow({
         !dismissed &&
         !parentDown &&
         (workerIdle || a.failure === "worker_failed")) ||
+      // The person's own words wait for their press.
+      (!dismissed && a.failure === "undelivered") ||
       (facts.pendingQuestion && observed.running);
     // Pi ended unasked: the conversation rests until the person writes, and
     // stays in Käynnissä as failed so it is not silently gone. The snapshot's
@@ -335,33 +337,35 @@ export function railNow({
     const name = w.display_name ?? w.name;
     const wait = presentation.backgroundWait;
     const state =
-      failure === "turn_error"
-        ? txt.rail.turnError
-        : failure === "worker_failed"
-          ? txt.rail.workerFailed
-          : attention && turn
-            ? txt.rail.newReply
-            : raised
-              ? txt.rail.raised
-              : read
-                ? txt.rail.readReply
-                : facts.pendingQuestion || openQuestion
-                  ? txt.rail.asks
-                  : unanswered
-                    ? txt.activity.waiting
-                    : crashed
-                      ? txt.rail.crashed
-                      : cut
-                        ? txt.rail.turnCut
-                        : observed.activity === "working"
-                          ? txt.rail.working
-                          : observed.activity === "waiting_background"
-                            ? (wait?.label ?? txt.rail.background)
-                            : workerBusy
-                              ? txt.rail.workerWorking
-                              : workerIdle
-                                ? txt.rail.workerWaiting
-                                : observed.activityLabel;
+      failure === "undelivered"
+        ? txt.rail.undelivered
+        : failure === "turn_error"
+          ? txt.rail.turnError
+          : failure === "worker_failed"
+            ? txt.rail.workerFailed
+            : attention && turn
+              ? txt.rail.newReply
+              : raised
+                ? txt.rail.raised
+                : read
+                  ? txt.rail.readReply
+                  : facts.pendingQuestion || openQuestion
+                    ? txt.rail.asks
+                    : unanswered
+                      ? txt.activity.waiting
+                      : crashed
+                        ? txt.rail.crashed
+                        : cut
+                          ? txt.rail.turnCut
+                          : observed.activity === "working"
+                            ? txt.rail.working
+                            : observed.activity === "waiting_background"
+                              ? (wait?.label ?? txt.rail.background)
+                              : workerBusy
+                                ? txt.rail.workerWorking
+                                : workerIdle
+                                  ? txt.rail.workerWaiting
+                                  : observed.activityLabel;
     const waitDetail = wait && state !== wait.label ? wait.label : undefined;
     // A process the agent left running behind an ended turn does not keep
     // the conversation in Käynnissä; the row still says it runs.

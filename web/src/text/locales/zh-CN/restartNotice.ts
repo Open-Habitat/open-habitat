@@ -12,6 +12,8 @@ export default locale("zh-CN", restartNoticeText, {
   },
   roundReported: (n) => `已报告第${n}轮，正在等待主智能体`,
   turnCut: "智能体当时正在进行的工作被中断。",
+  queueUnsaved:
+    "停止时的旧版Habitat不会保存排队等待的消息。如果你当时发送的消息没有出现在对话中，请重新发送。",
   cutOff: (n) => `同时有${n}个后台任务被中断。`,
   nothingCut: "没有工作被中断。",
   stop: {

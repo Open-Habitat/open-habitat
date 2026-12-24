@@ -13,6 +13,8 @@ export default locale("ja", restartNoticeText, {
   },
   roundReported: (n) => `ラウンド${n}を報告し、親エージェントを待っています`,
   turnCut: "エージェントの途中の作業は中断されました。",
+  queueUnsaved:
+    "この停止の前のバージョンのHabitatは、順番を待っていたメッセージを保存していませんでした。その時に送ったメッセージが会話にない場合は、もう一度送信してください。",
   cutOff: (n) => `同時に、バックグラウンド処理${n}件が中断されました。`,
   nothingCut: "中断された作業はありません。",
   stop: {

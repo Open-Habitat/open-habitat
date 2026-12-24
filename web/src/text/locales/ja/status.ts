@@ -99,6 +99,7 @@ export default locale("ja", statusText, {
   rail: {
     turnError: "ターンがエラーで終了しました",
     workerFailed: "ワーカーが失敗しました",
+    undelivered: "メッセージが届いていません",
     newReply: "新しい返信",
     readReply: "既読 · 返答待ち",
     raised: "自分で「あなたの番」に移しました",

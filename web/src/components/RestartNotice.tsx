@@ -25,6 +25,8 @@ export type RestartNotice = {
   woke?: "settled" | "cut_off" | "turn_cut";
   /** The turn Pi was working on never finished. */
   interrupted_turn?: boolean;
+  /** The release that stopped the turn did not keep queued messages. */
+  queue_unsaved?: boolean;
   processes: { process_id: string; name: string }[];
   runs: {
     run_id: string;
@@ -126,6 +128,11 @@ export function RestCard({
       <p className="ah-rest-text">
         {stopSentence(stop, cut.length, !!notice?.interrupted_turn)}
       </p>
+      {notice?.queue_unsaved ? (
+        <p className="ah-rest-text" data-testid="queue-unsaved">
+          {txt.queueUnsaved}
+        </p>
+      ) : null}
       {cut.length ? (
         <p className="ah-rest-text">
           {txt.cutList}

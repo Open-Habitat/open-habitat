@@ -13,6 +13,7 @@ import {
   SendObservation,
   SupportedQuestion,
   UncertainCommandCard,
+  UndeliveredMessage,
   UserMessage,
   WaitingMessage,
 } from "./Conversation";
@@ -428,6 +429,42 @@ export const V2WorkingLight: Story = {
 export const V2WorkingDark: Story = {
   render: v2Conversation,
   globals: { theme: "dark" },
+};
+export const Undelivered: Story = {
+  render: () => (
+    <>
+      <UndeliveredMessage
+        text="Use the blue colour in the header."
+        certain
+        onSend={noop}
+        onEdit={noop}
+        onRemove={noop}
+      />
+      <UndeliveredMessage
+        text="Deep blue"
+        kind="answer"
+        question="Which colour should the header have?"
+        certain={false}
+        onSend={noop}
+        onEdit={noop}
+        onRemove={noop}
+      />
+      <UndeliveredMessage
+        text="!make clean"
+        kind="command"
+        certain
+        onEdit={noop}
+        onRemove={noop}
+      />
+      <UndeliveredMessage
+        text="The build is ready for review."
+        source="agent"
+        certain
+        onSend={noop}
+        onRemove={noop}
+      />
+    </>
+  ),
 };
 export const PiStartFailed: Story = {
   render: () => (

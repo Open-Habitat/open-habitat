@@ -113,6 +113,7 @@ const fi = {
   rail: {
     turnError: "Vuoro päättyi virheeseen",
     workerFailed: "Worker epäonnistui",
+    undelivered: "Viesti jäi toimittamatta",
     newReply: "Uusi vastaus",
     readReply: "Luettu · odottaa vastaustasi",
     raised: "Nostit Sinun vuoroosi",
@@ -261,6 +262,7 @@ export const statusText = catalog(fi, {
   rail: {
     turnError: "The turn ended in an error",
     workerFailed: "Worker failed",
+    undelivered: "Message not delivered",
     newReply: "New reply",
     readReply: "Read · waiting for your reply",
     raised: "You raised it to Your turn",

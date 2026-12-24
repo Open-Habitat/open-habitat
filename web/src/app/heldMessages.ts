@@ -317,6 +317,15 @@ export function useHeldMessages({
   useEffect(() => {
     if (!id || !current) return;
     const held = new Set((current.held ?? []).map((h) => h.command_id));
+    // The conversation shows these as not delivered, from the daemon's own
+    // copy: no second one stays here or in an untouched field.
+    const kept = new Set((current.undelivered ?? []).map((m) => m.message_id));
+    const owned = readHeld(key).filter((l) => kept.has(l.command_id));
+    if (owned.length) {
+      const { draftNow, changeDraft: set } = latest.current;
+      if (owned.some((l) => l.uncertain && draftNow() === l.text)) set("");
+      update(key, (old) => old.filter((l) => !kept.has(l.command_id)));
+    }
     const open = readHeld(key).filter(
       (l) =>
         l.posted &&
@@ -361,6 +370,11 @@ export function useHeldMessages({
           if (outcome === "undelivered") setNotice(txt.undelivered, true);
           else
             setNotice(outcome === "rejected" ? txt.rejected : txt.notDelivered);
+        } else if (outcome === "kept") {
+          // Shown as not delivered from the next status on.
+          update(key, (old) =>
+            old.filter((l) => l.command_id !== entry.command_id),
+          );
         } else {
           // Unknown (a lost write, a restarted daemon): as for a direct send,
           // the text goes back to the field and one warning says the outcome

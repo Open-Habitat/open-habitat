@@ -227,6 +227,18 @@ describe("queued messages", () => {
     ).toEqual(["c2", "c3"]);
   });
 
+  it("leaves a message to the daemon that holds or shows it after a restart", () => {
+    const local: QueuedSend[] = [
+      { command: "c1", kind: "steer", text: "a", preexisting: [] },
+      { command: "c2", kind: "steer", text: "b", preexisting: [] },
+    ];
+    const empty = { steering: [], follow_up: [] };
+    expect(
+      reconcileQueued(local, empty, [], 0, new Set(["c1"])).map(
+        (m) => m.command,
+      ),
+    ).toEqual(["c2"]);
+  });
   it("an unacknowledged message is never dropped for being absent from Pi's queue", () => {
     const local = [message("c1", "matkalla")];
     expect(reconcileQueued(local, empty, [], 10 * DELIVERY_GRACE_MS)).toEqual(

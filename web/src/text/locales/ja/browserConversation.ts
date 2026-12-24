@@ -115,6 +115,7 @@ export default locale("ja", browserConversationText, {
   historyUnavailableSend: (inField) =>
     `そのため、エージェントが最後のメッセージを受け取ったかどうかも不明です。自動では再送信されません。${inField ? "テキストはメッセージ欄にあります。" : ""}`,
   wakePlaceholder: "入力するとエージェントが再開します…",
+  undeliveredKept: "現在、処理できませんでした。メッセージは残っています。",
   keptNotSent: (reason) =>
     `メッセージは送信していません：${reason}テキストはメッセージ欄に戻しました。`,
   outboxFirst:

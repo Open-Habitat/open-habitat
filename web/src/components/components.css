@@ -4566,6 +4566,13 @@ details[open] > summary:not([class])::before {
   font-family: var(--ah-mono);
   font-size: max(var(--ah-size-meta), 0.95em);
 }
+/* Why a message was not delivered, below it. */
+.ah-undelivered-note {
+  margin: var(--ah-s1) 0;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+  overflow-wrap: anywhere;
+}
 /* A failed Pi start: one line beside the kept message, as in the round. */
 .ah-held-failure {
   display: flex;

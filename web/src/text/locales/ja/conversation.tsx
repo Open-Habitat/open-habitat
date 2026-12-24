@@ -44,6 +44,19 @@ export default locale("ja", conversationText, {
   outboxWaiting: "送信待ち",
   outboxEdit: "編集",
   outboxCancel: "送信をキャンセル",
+  undelivered: "未配信",
+  undeliveredUnknown: "届いたか確認できません",
+  undeliveredWhy:
+    "届く前にエージェントが停止しました。自動で送信されることはありません。",
+  undeliveredCheck:
+    "送信中にエージェントが停止しました。再送信する前に、届いているかどうかを会話で確認してください。",
+  undeliveredSend: "送信",
+  undeliveredRemove: "削除",
+  undeliveredAnswerTo: (question) => `質問への回答：${question}`,
+  undeliveredFrom: {
+    agent: "別のエージェント",
+    schedule: "スケジュールの実行",
+  },
   heldFailed: (reason, _count) =>
     `エージェントが起動しませんでした。${reason ?? ""}メッセージは残っています。`,
   retry: "再試行",

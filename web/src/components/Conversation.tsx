@@ -394,7 +394,7 @@ export function UserMessage({
       state={
         waiting
           ? waiting === "failed"
-            ? txt.notSent
+            ? (waitingLabel ?? txt.notSent)
             : (waitingLabel ?? txt.waitingAgent)
           : deliveryState
       }
@@ -576,6 +576,90 @@ export function OutboxMessage({
         </>
       }
     />
+  );
+}
+/** Something the person sent that did not reach the agent before it or
+ * Habitat stopped. It stands where it was sent until they send it, take it
+ * back to the field or remove it; nothing sends it by itself. */
+export function UndeliveredMessage({
+  text,
+  kind = "message",
+  source = "person",
+  question,
+  certain,
+  busy = false,
+  onSend,
+  onEdit,
+  onRemove,
+}: {
+  text: string;
+  kind?: "message" | "answer" | "command";
+  source?: "person" | "agent" | "schedule";
+  /** What an answer answered: the agent that asked it is gone. */
+  question?: string;
+  /** False when the history cannot tell whether the agent got it. */
+  certain: boolean;
+  busy?: boolean;
+  /** Absent for a shell command, which is run only from the field. */
+  onSend?: () => void;
+  /** Absent for a message that is not the person's own words. */
+  onEdit?: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div
+      data-testid="undelivered-message"
+      data-kind={kind}
+      data-certain={certain}
+    >
+      <UserMessage
+        sourceText={text}
+        speaker={source === "person" ? undefined : txt.undeliveredFrom[source]}
+        waiting="failed"
+        waitingLabel={certain ? txt.undelivered : txt.undeliveredUnknown}
+        onCopy={() => void navigator.clipboard?.writeText(text)}
+        quote={
+          question ? (
+            <p className="ah-undelivered-note">
+              {txt.undeliveredAnswerTo(question)}
+            </p>
+          ) : undefined
+        }
+        actions={
+          <>
+            {onSend ? (
+              <Button
+                data-testid="undelivered-send"
+                label={txt.undeliveredSend}
+                variant="primary"
+                size="row"
+                pending={busy}
+                onPress={onSend}
+              />
+            ) : null}
+            {onEdit ? (
+              <Button
+                data-testid="undelivered-edit"
+                label={txt.edit}
+                variant="quiet"
+                size="row"
+                onPress={onEdit}
+              />
+            ) : null}
+            <Button
+              data-testid="undelivered-remove"
+              label={txt.undeliveredRemove}
+              variant="quiet"
+              size="row"
+              onPress={onRemove}
+            />
+          </>
+        }
+      />
+      <p className="ah-undelivered-note" role="status">
+        {certain ? txt.undeliveredWhy : txt.undeliveredCheck}
+      </p>
+    </div>
   );
 }
 /** Pi did not start: the held messages are kept, with one primary retry and

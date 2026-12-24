@@ -259,7 +259,11 @@ export function reconcileQueued(
   queue: Queue | undefined,
   entries: readonly HistoryEntry[],
   now: number,
+  daemonHas: ReadonlySet<string> = new Set(),
 ): QueuedSend[] {
+  // After a restart the daemon holds what waited in Pi's queue, or shows it
+  // as not delivered: it is drawn from there.
+  local = local.filter((m) => !daemonHas.has(m.command));
   if (!queue) return [...local];
   const queued = inQueue(local, queue);
   const users = entries.filter((e) => e.kind === "user");
@@ -294,6 +298,7 @@ export function useSentMessages({
   draftNow,
   changeDraft,
   restorationKey,
+  daemonHas,
 }: {
   /** The person and conversation; another scope starts empty. */
   scope: string;
@@ -301,6 +306,8 @@ export function useSentMessages({
   restorationKey?: string;
   entries: HistoryEntry[];
   queue: Queue | undefined;
+  /** Commands the daemon itself holds or shows as not delivered. */
+  daemonHas?: ReadonlySet<string>;
   sendObservation: SendObservationValue | undefined;
   /** The field as it is now, including typing not yet rendered: an outcome
    * effect must not clear or replace text the person typed meanwhile. */
@@ -345,9 +352,11 @@ export function useSentMessages({
   useEffect(() => {
     void tick; // a delivery grace ended
     update((old) =>
-      old.length ? reconcileQueued(old, queue, entries, Date.now()) : old,
+      old.length
+        ? reconcileQueued(old, queue, entries, Date.now(), daemonHas)
+        : old,
     );
-  }, [queue, entries, tick, update]);
+  }, [queue, entries, tick, update, daemonHas]);
   // The grace ends at an absolute deadline: re-renders do not extend it.
   useEffect(() => {
     const due = Math.min(
@@ -454,7 +463,9 @@ export function useSentMessages({
   }, [arrived, entries, scope]);
   // The bubble belongs to its own send, not to whichever send is latest.
   const own =
-    current.own && !sendArrived(entries, current.own.before)
+    current.own &&
+    !daemonHas?.has(current.own.command) &&
+    !sendArrived(entries, current.own.before)
       ? {
           ...current.own,
           pending:

@@ -30,11 +30,13 @@ it, and that path owns the outcome from then on; nothing is sent from the
 outbox and also from another record, so a message is never in two places.
 Delivery stays exactly-once because the daemon answers a repeated command ID
 as the same message: a second tab, a reload or a repeated request cannot
-double it. That answer lasts only as long as the daemon, which forgets IDs
-when it restarts, so a request that left and got no reply is repeated in
-place only while the same daemon incarnation is answering and the connection
+double it. A daemon that restarts remembers only the IDs of messages that
+had not reached the agent, so a request that left and got no reply is repeated
+in place only while the same daemon incarnation is answering and the connection
 looks fine; after anything else the receipt and history decide (the
-unknown-outcome path), never a blind second request.
+unknown-outcome path), never a blind second request. What the daemon holds or
+shows as not delivered is its own: the page draws it from the status and drops
+its own copy, so a message is never both in the field and in the conversation.
 
 The installable shell (`worker/shell-worker.js`, built into `/sw.js` by
 `scripts/shell-worker.mjs`, with `public/manifest.webmanifest`) exists so that

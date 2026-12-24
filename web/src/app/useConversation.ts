@@ -427,13 +427,14 @@ export function useConversation({
     const command = sessionStorage.getItem(sendKey);
     if (!localReady || !command || current?.command_id !== command) return;
     const outcome = current.send_receipt || current.ack;
+    if (outcome === "kept") endUnknown(command);
     if (
       outcome === "accepted" ||
       outcome === "rejected" ||
       outcome === "undelivered"
     )
       settleCommand(command, outcome);
-  }, [current, localReady, sendKey, settleCommand]);
+  }, [current, localReady, sendKey, settleCommand, endUnknown]);
   // A lost send the host does not know either: proven undelivered it is sent
   // again once (ConversationActions), after the conversation moved on its
   // text stays in the field, and otherwise the warning stays.
@@ -631,6 +632,7 @@ export function useConversation({
               outcome === "undelivered"
             )
               settleCommand(command, outcome);
+            else if (outcome === "kept") endUnknown(command);
             else {
               sessionStorage.setItem(uncertainKey, command);
               const state = outcome === "pending" ? "pending" : "uncertain";
@@ -752,6 +754,7 @@ export function useConversation({
       captureAnchor,
       store,
       settleCommand,
+      endUnknown,
       clearRetry,
       scheduleRetry,
       navigate,
