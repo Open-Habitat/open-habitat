@@ -47,3 +47,9 @@ Jari 23.12.2026: option 1. Ordinary owner sessions plus the shipped server-brows
 ### 2026-12-24T02:59:40Z · @jari
 
 (via conductor) Jari 24.12.2026: before this goes live for the people of a pilot installation it is tested very carefully in the test workspace reserved for that purpose there.
+
+## Comments
+
+### 2026-12-24T04:27:30Z · @conductor
+
+24.12.2026: the live trial waits until the customer's administrator is back from the holidays. Nothing is requested before that, and the protected connection stays off. trial.md has the order and the open mailbox question.
