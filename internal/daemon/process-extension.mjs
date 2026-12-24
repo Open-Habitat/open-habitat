@@ -143,7 +143,7 @@ export async function inventoryWaitRuns(records, known = []) {
 // A tool can finish while procfs is being read. Retry once rather than losing
 // a continuing wait to an unrelated parallel tool's completion. Additions do
 // not invalidate a read; repeated completions remain bounded and unknown.
-const processBrief = p => ({ id: p.id, name: String(p.name ?? '').slice(0, 200), command: String(p.command ?? ''), startTime: p.startTime, status: p.status });
+const processBrief = p => ({ id: p.id, name: String(p.name ?? '').slice(0, 200), command: String(p.command ?? '').slice(0, 8192), startTime: p.startTime, status: p.status });
 async function waitRecord(p) {
   if (typeof p.command !== 'string') return false;
   return waitOperands(p.command).length > 0;

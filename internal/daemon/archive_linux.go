@@ -216,16 +216,24 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		snapshotError(w, 409, "archive_stale")
 		return
 	}
+	var releasePermit func()
+	permitHeld := false
 	if in.Archived {
 		// Archive must be ordered against browser admission and native writers.
 		// Restore only changes presentation. A terminal Pi must not block it
 		// merely by being present; native proof still has to remain settled.
-		releasePermit, ok := c.proofPermit(ctx)
+		var ok bool
+		releasePermit, ok = c.proofPermit(ctx)
 		if !ok {
 			snapshotError(w, 503, "native_source_unavailable")
 			return
 		}
-		defer releasePermit()
+		permitHeld = true
+		defer func() {
+			if permitHeld {
+				releasePermit()
+			}
+		}()
 		c.mu.Lock()
 		live := false
 		old := c.sessions[id]
@@ -294,6 +302,15 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			restoreOnRelease := true
 			defer func() {
 				if archiveFenced {
+					c.mu.Lock()
+					var releaseRPC *piRPC
+					if restoreOnRelease && session != nil && c.sessions[id] == session && liveChild(session) {
+						releaseRPC = session.rpc
+					}
+					c.mu.Unlock()
+					if releaseRPC != nil {
+						releaseRPC.releaseArchive()
+					}
 					c.releaseArchiveFence(id, session, priorState, restoreOnRelease)
 				}
 			}()
@@ -333,6 +350,10 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			c.setArchivingLocked(id, true)
 			archiveFenced = true
 			c.mu.Unlock()
+			// The conversation is closed to starts by the fence; let other
+			// conversations use the proof permit while its processes stop.
+			releasePermit()
+			permitHeld = false
 
 			if session != nil {
 				c.mu.Lock()
@@ -443,7 +464,6 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 					if !channelClosed(rpc.exited) || !channelClosed(rpc.done) {
 						restoreOnRelease = err != nil && strings.Contains(err.Error(), "processes did not stop")
 						if restoreOnRelease {
-							rpc.releaseArchive()
 							c.mu.Lock()
 							if s := c.sessions[id]; s == session && liveChild(s) {
 								s.stopCause = priorStopCause
@@ -477,6 +497,15 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			return
 		}
 		snapshotError(w, 503, "native_source_unavailable")
+	}
+	if in.Archived && !permitHeld {
+		var ok bool
+		releasePermit, ok = c.proofPermit(ctx)
+		if !ok {
+			failCommit()
+			return
+		}
+		permitHeld = true
 	}
 	// Keep admission and the durable annotation commit ordered against sendKind.
 	// This is a short bounded state-file fsync under mu; releasing mu before
