@@ -20,7 +20,13 @@ const maxUnansweredQueue = 1024
 func noteQueueTaken(s *conversation, steering, followUp []string) {
 	old := append(append([]string{}, s.queueSteering...), s.queueFollowUp...)
 	next := append(append([]string{}, steering...), followUp...)
-	s.queueTaken = bounded(append(s.queueTaken, multisetMinus(old, next)...))
+	left := multisetMinus(old, next)
+	s.queueTaken = bounded(append(s.queueTaken, left...))
+	if !s.settled {
+		for _, text := range left {
+			s.keepQuestionHandoff(text)
+		}
+	}
 	// Queued again after a clear gave it back: a new message, tracked anew.
 	s.queueCleared = multisetMinus(s.queueCleared, multisetMinus(next, old))
 }
@@ -51,11 +57,14 @@ func noteQueueDelivery(s *conversation, frameType string, raw json.RawMessage) {
 		// Pi's whole run is over, follow-up runs included; a later run
 		// starts from its own prompt.
 		s.queueTaken, s.queueCleared, s.unanswered = nil, nil, nil
+		s.questionHandoffs = nil
 	case frameType == "message_start" && e.Message.Role == "user":
 		text, ok := piUserText(e.Message.Content)
 		if !ok {
 			return
 		}
+		s.nativeQuestionWriteSeen(text)
+		s.keepQuestionHandoff(text)
 		taken := multisetMinus(s.queueTaken, []string{text})
 		if len(taken) == len(s.queueTaken) {
 			return // the turn's own prompt, not a queued message

@@ -12,3 +12,7 @@ when you need a name, number or other answer in the owner's own words.
 Whenever the question refers to a prototype, view or file you offered, put
 its `view_id` or `offer_id` in `offers` (up to three from this conversation),
 so the owner can open it where they are deciding.
+
+The owner can send an answer while you work. If they change their mind,
+they can tell you in an ordinary message. If two answers to the same
+question reach you, follow the later one.

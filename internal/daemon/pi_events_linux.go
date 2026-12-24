@@ -242,7 +242,13 @@ func (c *ConversationController) drain(s *conversation) {
 		if frame.Type == "message_start" && callFrame.Message.Role == "assistant" {
 			s.runInitial = false
 		}
+		questionHandoffsSettled := frame.Type == "agent_settled" && len(s.questionHandoffs) > 0
 		noteQueueDelivery(s, frame.Type, raw)
+		if questionHandoffsSettled && c.journal != nil {
+			// Clearing the queue can reopen a question without a JSONL change
+			// of its own. Publish that the live answer projection changed.
+			c.journal.appendInvalidation("pi:" + s.id)
+		}
 		if frame.Type == "message_update" && callFrame.Assistant.Type == "toolcall_start" && callFrame.Assistant.Index >= 0 && callFrame.Assistant.Index < 128 {
 			toolNames[callFrame.Assistant.Index] = callFrame.Assistant.Name
 		}
@@ -328,6 +334,11 @@ func (c *ConversationController) drain(s *conversation) {
 					}
 				}
 				if valid {
+					for _, texts := range [][]string{q.Steering, q.FollowUp} {
+						for _, text := range texts {
+							s.nativeQuestionWriteSeen(text)
+						}
+					}
 					noteQueueTaken(s, q.Steering, q.FollowUp)
 					s.queueSteering, s.queueFollowUp = q.Steering, q.FollowUp
 					s.queueRevision++

@@ -135,7 +135,7 @@ func (c *ConversationController) heldFailed(s *conversation) {
 
 // holdLocked admits one message into the held queue and starts Pi when nothing
 // is starting it yet. Caller holds c.mu; holdLocked releases it.
-func (c *ConversationController) holdLocked(w http.ResponseWriter, s *conversation, message, commandID string, choice *piStartupChoice) {
+func (c *ConversationController) holdLocked(w http.ResponseWriter, s *conversation, message, commandID string, choice *piStartupChoice, questionReply bool) {
 	size := len(message)
 	for _, h := range s.held {
 		size += len(h.text) + 2
@@ -159,7 +159,7 @@ func (c *ConversationController) holdLocked(w http.ResponseWriter, s *conversati
 	}
 	s.commands[commandID] = true
 	s.recapOnly, s.autoWake = false, false
-	s.held = append(s.held, heldMessage{id: commandID, text: message, seq: s.nextHeldSeq()})
+	s.held = append(s.held, heldMessage{id: commandID, text: message, seq: s.nextHeldSeq(), questionReply: questionReply})
 	if choice != nil {
 		s.heldChoice = choice
 	}
@@ -474,6 +474,9 @@ func (c *ConversationController) takeHeldLocked(s *conversation) (heldBatch, boo
 		taken++
 	}
 	b.text = strings.Join(texts, "\n\n")
+	if s.held[0].questionReply {
+		s.beginQuestionWrite(b.ids[0], b.text)
+	}
 	s.held = append([]heldMessage(nil), s.held[taken:]...)
 	if len(s.held) == 0 {
 		s.held = nil

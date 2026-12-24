@@ -45,16 +45,27 @@ type replyOffer struct {
 // branch, an entry of another kind, a message without text, an offer that
 // was removed and a path the offer does not hold.
 func (c *ConversationController) replyBody(id, key, path string) (string, bool) {
+	text, ok, source := c.replyTarget(id, key, path)
+	if source != "" {
+		text = openQuestionExcerpt(source, c.cfg.UID, key)
+		return text, text != ""
+	}
+	return text, ok
+}
+
+// The source path is returned only for open questions: their admission must
+// check the current branch again at the same fence as Pi's queue.
+func (c *ConversationController) replyTarget(id, key, path string) (text string, ok bool, questionSource string) {
 	if !replyblock.ValidKey(key) || path != "" && !validViewPath(path) {
-		return "", false
+		return "", false, ""
 	}
 	s, ok := c.rewindSource(id)
 	if !ok {
-		return "", false
+		return "", false, ""
 	}
 	branch, ok := s.branch(s.leaf)
 	if !ok {
-		return "", false
+		return "", false, ""
 	}
 	for _, line := range branch {
 		if line.id != key {
@@ -64,47 +75,53 @@ func (c *ConversationController) replyBody(id, key, path string) (string, bool) 
 		case line.kind == "assistant" && line.text && path == "":
 			record, ok := readNativeRecord(s.path, s.uid, line.offset)
 			if !ok {
-				return "", false
+				return "", false, ""
 			}
 			text, ok := assistantText(record)
 			if !ok {
-				return "", false
+				return "", false, ""
 			}
 			excerpt := replyblock.Excerpt(text)
-			return excerpt, excerpt != ""
+			return excerpt, excerpt != "", ""
 		case line.kind == "custom" && line.customType == openQuestionType && path == "":
-			// Validate against the same active branch as the notice, including
-			// an answer or withdrawal that happened while the composer was open.
-			scan, ok := scanBranchFile(s.path, s.uid)
-			if !ok {
-				return "", false
-			}
-			for _, q := range scan.questions {
-				if q.EntryKey == key {
-					excerpt := replyblock.Excerpt(q.Text)
-					return excerpt, excerpt != ""
-				}
-			}
-			return "", false
+			return "", false, s.path
 		case line.kind == "custom" && line.customType == noticeType:
 			record, ok := readNativeRecord(s.path, s.uid, line.offset)
 			if !ok {
-				return "", false
+				return "", false, ""
 			}
 			var e nativeEntry
 			if json.Unmarshal(record, &e) != nil || e.ID != key {
-				return "", false
+				return "", false, ""
 			}
 			e.Raw = record
 			notice, ok := nativeNotice(e)
 			if !ok {
-				return "", false
+				return "", false, ""
 			}
-			return c.offerReplyBody(notice, path, s.cwd)
+			text, ok := c.offerReplyBody(notice, path, s.cwd)
+			return text, ok, ""
 		}
-		return "", false
+		return "", false, ""
 	}
-	return "", false
+	return "", false, ""
+}
+
+func questionVersionMatches(path string, read os.FileInfo) bool {
+	current, err := os.Lstat(path)
+	return err == nil && read != nil && os.SameFile(read, current) &&
+		read.Size() == current.Size() && read.ModTime().Equal(current.ModTime())
+}
+
+func openQuestionExcerpt(path string, uid int, key string) string {
+	if scan, ok := scanBranchFile(path, uid); ok {
+		for _, q := range scan.questions {
+			if q.EntryKey == key {
+				return replyblock.Excerpt(q.Text)
+			}
+		}
+	}
+	return ""
 }
 
 // readNativeRecord reads one native record at offset, with the same owner

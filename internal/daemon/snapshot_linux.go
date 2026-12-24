@@ -681,7 +681,11 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			if ok {
 				scans = append(scans, scan)
 				if len(scan.questions) > 0 && agent["archive"] == "active" {
-					agent["open_questions"] = snapshotQuestions(scan.questions, questionPages, &questionDetailBudget)
+					var pending map[string]string
+					if questionPages && controller != nil {
+						pending = controller.questionAnswers(session.id)
+					}
+					agent["open_questions"] = snapshotQuestions(scan.questions, questionPages, &questionDetailBudget, pending)
 				}
 			}
 			if ok && scan.turnError {

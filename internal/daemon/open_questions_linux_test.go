@@ -105,13 +105,55 @@ func TestQuestionPageProjectionKeepsNativeSummaryAndBoundsExtras(t *testing.T) {
 	branch := []openQuestion{q.openQuestion, q.openQuestion}
 	encoded, _ := json.Marshal(q.openQuestion)
 	budget := len(encoded)
-	off := snapshotQuestions(branch, false, &budget)
-	if off[0].Details != "" || off[0].Offers != nil || budget != len(encoded) {
+	pending := map[string]string{q.EntryKey: "Keep the backups."}
+	off := snapshotQuestions(branch, false, &budget, pending)
+	if off[0].Details != "" || off[0].Offers != nil || off[0].PendingAnswer != nil || budget != len(encoded) {
 		t.Fatalf("details leaked while off: %+v", off)
 	}
-	on := snapshotQuestions(branch, true, &budget)
-	if on[0].Details != q.Details || on[1].Details != "" || on[1].Text != q.Text || budget != 0 || branch[1].Details != q.Details {
+	on := snapshotQuestions(branch, true, &budget, pending)
+	if on[0].Details != q.Details || on[1].Details != "" || on[1].Text != q.Text || budget != 0 || branch[1].Details != q.Details || on[0].PendingAnswer == nil || *on[0].PendingAnswer != "" || branch[0].PendingAnswer != nil {
 		t.Fatalf("budget changed cached native facts or lost a summary: %+v", on)
+	}
+}
+
+func TestOpenQuestionAnswersFollowNativeQueueHandoffs(t *testing.T) {
+	s := &conversation{}
+	a := replyblock.Build("q1", "Delete the backups?", "Keep both.")
+	b := replyblock.Build("q2", "Verify the new backup?", "Check it.")
+	s.beginQuestionWrite("command1", a)
+	s.beginQuestionWrite("command2", b)
+	if pending := pendingReplies("", s); pending["q1"] != "Keep both." || pending["q2"] != "Check it." {
+		t.Fatalf("distinct writes not fenced: %v", pending)
+	}
+	s.nativeQuestionWriteSeen(a)
+	s.nativeQuestionWriteSeen(b)
+	s.queueFollowUp = []string{a, b}
+	noteQueueTaken(s, nil, nil)
+	s.queueFollowUp = nil
+	if restored := noteClear(s, []string{b}, true); len(restored) != 1 || restored[0] != a {
+		t.Fatalf("Stop must still give back an unanswered copy: %v", restored)
+	}
+	if pending := pendingReplies("", s); pending["q1"] != "Keep both." || pending["q2"] != "Check it." {
+		t.Fatalf("a clear receipt or Stop's copy reopened an unsettled answer: %v", pending)
+	}
+	// Pi can deliver b even though it listed b in the clear response.
+	answer := fmt.Sprintf(`{"type":"message","id":"u1","parentId":"q2","message":{"role":"user","content":%q}}`, b)
+	noteQueueDelivery(s, "message_start", json.RawMessage(answer))
+	noteQueueDelivery(s, "message_start", json.RawMessage(`{"message":{"role":"user","content":"Next topic."}}`))
+	if pending := pendingReplies("", s); pending["q2"] != "Check it." {
+		t.Fatalf("late delivery lost its fence before history caught up: %v", pending)
+	}
+
+	s.queueFollowUp = []string{replyblock.Build("q3", "Archive the report?", "Leave it here.")}
+	noteQueueDelivery(s, "agent_settled", nil)
+	if pending := pendingReplies("", s); len(pending) != 1 || pending["q3"] != "Leave it here." {
+		t.Fatalf("settlement should keep only the answer still on the native queue: %v", pending)
+	}
+	base := `{"type":"custom","id":"q1","parentId":null,"customType":"oh-open-question","timestamp":"2026-12-17T10:00:00Z","data":{"schema_version":1,"action":"open","text":"Delete the backups?"}}
+{"type":"custom","id":"q2","parentId":"q1","customType":"oh-open-question","timestamp":"2026-12-17T10:00:00Z","data":{"schema_version":1,"action":"open","text":"Verify the new backup?"}}
+`
+	if questions := scanBranch([]byte(base + answer + "\n")).questions; len(questions) != 1 || questions[0].EntryKey != "q1" {
+		t.Fatalf("history should close the delivered answer, not the undelivered one: %+v", questions)
 	}
 }
 

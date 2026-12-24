@@ -285,7 +285,7 @@ func (c *ConversationController) enqueueGuest(id string, item guestHeld) (int, s
 // holdBehindGuestLocked holds the owner's send behind a participant's
 // message or release that still waits for a live Pi, and lets the shared
 // order deliver both. Caller holds c.mu; it is released here.
-func (c *ConversationController) holdBehindGuestLocked(w http.ResponseWriter, s *conversation, message, commandID string) {
+func (c *ConversationController) holdBehindGuestLocked(w http.ResponseWriter, s *conversation, message, commandID string, questionReply bool) {
 	size := len(message)
 	for _, h := range s.held {
 		size += len(h.text) + 2
@@ -296,7 +296,7 @@ func (c *ConversationController) holdBehindGuestLocked(w http.ResponseWriter, s 
 		return
 	}
 	s.commands[commandID] = true
-	s.held = append(s.held, heldMessage{id: commandID, text: message, seq: s.nextHeldSeq()})
+	s.held = append(s.held, heldMessage{id: commandID, text: message, seq: s.nextHeldSeq(), questionReply: questionReply})
 	c.receipt(s, commandID, "held")
 	if c.journal != nil {
 		c.journal.appendInvalidation("pi:" + s.id)

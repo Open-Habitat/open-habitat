@@ -37,6 +37,7 @@ type questionDetails struct {
 type openQuestion struct {
 	questionSummary
 	questionDetails
+	PendingAnswer *string `json:"pending_answer,omitempty"` // live projection, never a native record
 }
 
 func (q *openQuestion) omitDetails() {
@@ -45,7 +46,7 @@ func (q *openQuestion) omitDetails() {
 
 // The branch scan may be cached and reused. Mask a copy, and budget the
 // encoded size so escaping agent text cannot turn the budget into a guess.
-func snapshotQuestions(list []openQuestion, expanded bool, budget *int) []openQuestion {
+func snapshotQuestions(list []openQuestion, expanded bool, budget *int, pending map[string]string) []openQuestion {
 	questions := append([]openQuestion(nil), list...)
 	for i := range questions {
 		q := &questions[i]
@@ -53,14 +54,23 @@ func snapshotQuestions(list []openQuestion, expanded bool, budget *int) []openQu
 			q.omitDetails()
 			continue
 		}
-		if q.Details == "" && len(q.Effects) == 0 && q.Recommended == nil && len(q.Ready) == 0 && len(q.Offers) == 0 {
-			continue
+		if q.Details != "" || len(q.Effects) != 0 || q.Recommended != nil || len(q.Ready) != 0 || len(q.Offers) != 0 {
+			encoded, _ := json.Marshal(q)
+			if len(encoded) > *budget {
+				q.omitDetails()
+			} else {
+				*budget -= len(encoded)
+			}
 		}
-		encoded, _ := json.Marshal(q)
-		if len(encoded) > *budget {
-			q.omitDetails()
-		} else {
-			*budget -= len(encoded)
+		if answer, exists := pending[q.EntryKey]; exists {
+			answer = prefixBytes(answer, 2048)
+			encoded, _ := json.Marshal(answer)
+			if len(encoded) > *budget {
+				answer = "" // Keep the answer fence visible even without a preview.
+			} else {
+				*budget -= len(encoded)
+			}
+			q.PendingAnswer = &answer
 		}
 	}
 	return questions
@@ -140,6 +150,83 @@ func readQuestionChange(e nativeEntry) (questionChange, bool) {
 		return questionChange{}, false
 	}
 	return q, true
+}
+
+func (c *ConversationController) questionAnswers(id string) map[string]string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s := c.sessions[id]; s != nil {
+		return pendingReplies(c.home, s)
+	}
+	return nil
+}
+
+// pendingReplies projects Pi's queue and delivery handoffs, not a second
+// record of answers. Caller holds the controller lock.
+func pendingReplies(home string, s *conversation) map[string]string {
+	pending := make(map[string]string)
+	add := func(text string) {
+		if key, _, answer, ok := replyblock.Parse(text); ok && strings.TrimSpace(answer) != "" {
+			pending[key] = writtenText(home, text)
+		}
+	}
+	for _, h := range s.held {
+		if h.questionReply {
+			add(h.text)
+		}
+	}
+	if !s.dead {
+		for _, text := range s.questionHandoffs {
+			add(text)
+		}
+		for _, write := range s.questionWrites {
+			add(write.text)
+		}
+		for _, texts := range [][]string{s.queueSteering, s.queueFollowUp} {
+			for _, text := range texts {
+				add(text)
+			}
+		}
+	}
+	return pending
+}
+
+func (s *conversation) beginQuestionWrite(id, text string) {
+	if key, _, _, ok := replyblock.Parse(text); ok {
+		if s.questionWrites == nil {
+			s.questionWrites = make(map[string]heldMessage)
+		}
+		s.questionWrites[key] = heldMessage{id: id, text: text}
+	}
+}
+
+func (s *conversation) nativeQuestionWriteSeen(text string) {
+	if len(s.questionWrites) != 0 {
+		if key, _, _, ok := replyblock.Parse(text); ok {
+			delete(s.questionWrites, key)
+		}
+	}
+}
+
+// Leaving the queue could mean Pi selected the answer, even if a clear
+// response lists it as removed. Only settlement ends the handoff; history
+// then decides whether the question was answered.
+func (s *conversation) keepQuestionHandoff(text string) {
+	if key, _, _, ok := replyblock.Parse(text); ok {
+		if s.questionHandoffs == nil {
+			s.questionHandoffs = make(map[string]string)
+		}
+		s.questionHandoffs[key] = text
+	}
+}
+
+func heldHasQuestionReply(list []heldMessage) bool {
+	for _, h := range list {
+		if h.questionReply {
+			return true
+		}
+	}
+	return false
 }
 
 func quotedQuestionAnswer(message json.RawMessage) string {

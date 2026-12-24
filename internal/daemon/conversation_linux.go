@@ -224,6 +224,8 @@ type conversation struct {
 	recordEvicted                        bool // under c.mu; a proved continuation may restore this handle's facts
 	startupCancelled                     bool // per-child fence: stop/cancel wins over late readiness publication
 	queueSteering, queueFollowUp         []string
+	questionWrites                       map[string]heldMessage // writes not yet seen in Pi's events, keyed by question
+	questionHandoffs                     map[string]string      // answers off the queue, until Pi settles
 	queueRevision                        uint64
 	queueTaken, queueCleared, unanswered []string // pi_unanswered_linux.go
 	clearStop                            bool     // the clear in flight is a Stop's
@@ -314,8 +316,9 @@ type conversation struct {
 }
 
 type heldMessage struct {
-	id, text string
-	seq      uint64 // shared order with guestHeld (turn_modes_linux.go)
+	id, text      string
+	seq           uint64 // shared order with guestHeld (turn_modes_linux.go)
+	questionReply bool
 }
 
 type pendingQuestion struct {
@@ -1266,7 +1269,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	}
 	// Never prepend a reply to a slash command, which Pi reads only at
 	// the very start of the text.
-	excerpt := ""
+	excerpt, questionSource := "", ""
 	if body.ReplyTo != nil {
 		if !replyblock.ValidKey(body.ReplyTo.EntryKey) || body.ReplyTo.Path != "" && !validViewPath(body.ReplyTo.Path) || strings.HasPrefix(body.Message, "/") {
 			snapshotError(w, 400, "invalid_request")
@@ -1274,7 +1277,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		}
 		// Read before taking the lock. Refuse a missing target only after
 		// answering a repeat as the message it already is.
-		excerpt, _ = c.replyBody(id, body.ReplyTo.EntryKey, body.ReplyTo.Path)
+		excerpt, _, questionSource = c.replyTarget(id, body.ReplyTo.EntryKey, body.ReplyTo.Path)
 	}
 	if strings.HasPrefix(body.Message, recapCommand) && c.aiLimits().Limited() {
 		// The daemon's own command, which names the paused routes with it.
@@ -1303,7 +1306,24 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			}
 		}
 	}
-	c.mu.Lock()
+	// The branch scan may read a long history. Keep it outside the controller
+	// lock, but don't admit against a version superseded during the read.
+	for attempt := 0; ; attempt++ {
+		var read os.FileInfo
+		if questionSource != "" {
+			read, _ = os.Lstat(questionSource)
+			excerpt = openQuestionExcerpt(questionSource, c.cfg.UID, body.ReplyTo.EntryKey)
+		}
+		c.mu.Lock()
+		if questionSource == "" || questionVersionMatches(questionSource, read) {
+			break
+		}
+		if attempt == 2 {
+			excerpt = "" // Refuse only after answering a repeated command.
+			break
+		}
+		c.mu.Unlock()
+	}
 	s := c.sessions[id]
 	if s == nil && origin != nil && !c.closed {
 		if !c.makeRecordRoom() {
@@ -1390,6 +1410,14 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	}
 	reply := body.ReplyTo != nil
 	if reply {
+		if questionSource != "" {
+			key := body.ReplyTo.EntryKey
+			if _, exists := pendingReplies(c.home, s)[key]; exists {
+				c.mu.Unlock()
+				snapshotError(w, 409, "reply_target_gone")
+				return
+			}
+		}
 		if excerpt == "" {
 			c.mu.Unlock()
 			snapshotError(w, 409, "reply_target_gone")
@@ -1453,7 +1481,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	// Held messages reach Pi joined as one prompt, and the block is read only
 	// at the start of a message: a reply never joins behind others. Checked
 	// after a browser steer may have become a send.
-	if reply && kind == "send" && len(s.held) > 0 {
+	if kind == "send" && len(s.held) > 0 && (reply || heldHasQuestionReply(s.held)) {
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
 		return
@@ -1496,7 +1524,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			snapshotError(w, 409, "control_uncertain")
 			return
 		}
-		c.holdLocked(w, s, body.Message, body.CommandID, body.FirstChoice)
+		c.holdLocked(w, s, body.Message, body.CommandID, body.FirstChoice, questionSource != "")
 		return
 	}
 	// A participant's message or a release still waits for this live Pi:
@@ -1508,7 +1536,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			snapshotError(w, 409, "control_uncertain")
 			return
 		}
-		c.holdBehindGuestLocked(w, s, body.Message, body.CommandID)
+		c.holdBehindGuestLocked(w, s, body.Message, body.CommandID, questionSource != "")
 		return
 	}
 	// A child whose input this daemon has closed (a cut-off write) is ending:
@@ -1560,6 +1588,9 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		s.held, s.heldChoice, s.lazy = nil, nil, false
 	}
 	s.commands[body.CommandID] = true
+	if questionSource != "" {
+		s.beginQuestionWrite(body.CommandID, message)
+	}
 	c.beginPrompt(s, kind, ids)
 	c.mu.Unlock()
 	// A disconnect must not cancel the native request. Never retry ambiguous writes.
@@ -1647,6 +1678,16 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if err == nil && !accepted {
+		for key, write := range s.questionWrites {
+			if write.id == ids[len(ids)-1] {
+				delete(s.questionWrites, key)
+				if c.journal != nil {
+					c.journal.appendInvalidation("pi:" + s.id)
+				}
+			}
+		}
+	}
 	// An agent's steer or follow-up keeps Pi's answer for a repeat of its
 	// key (a send's is its receipt).
 	if kind != "send" {
