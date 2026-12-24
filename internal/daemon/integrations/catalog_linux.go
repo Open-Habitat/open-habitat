@@ -1120,7 +1120,11 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 	// after it; the files it copies become syncing below.
 	microsoftPaused := e.Provider() == Microsoft && microsoftRulePauses(c.env, address)
 	if c.env.paused(e.Provider()) || microsoftPaused {
-		for _, id := range e.Services() {
+		ids := e.Services()
+		if microsoftPaused {
+			ids = microsoftPausedServices(c.env, address, ids)
+		}
+		for _, id := range ids {
 			s := Service{ID: id, State: StatePaused}
 			if microsoftPaused {
 				s.Failure = string(microsoftRuleFailure)

@@ -17,6 +17,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 const microsoftMailGrant = "User.Read Files.ReadWrite.All Sites.ReadWrite.All Mail.ReadWrite Mail.Send Calendars.ReadWrite Contacts.ReadWrite"
@@ -173,6 +175,11 @@ func TestMicrosoftNoMailboxRegistersFilesAlone(t *testing.T) {
 			}
 			if _, err := microsoftBinding(env, name); err != nil {
 				t.Fatal("files area does not run", err)
+			}
+			c := New(env, []Entry{m}, nil, WithMicrosoftCeiling(func() siterules.MicrosoftLevel { return siterules.MicrosoftOff }))
+			paused := c.check(t.Context(), m, name)
+			if !slices.Equal(serviceIDs(paused.Services), []string{"onedrive", "sharepoint"}) || paused.Services[0].State != StatePaused {
+				t.Fatal("pause invented a guest mailbox", paused.Services)
 			}
 		})
 	}

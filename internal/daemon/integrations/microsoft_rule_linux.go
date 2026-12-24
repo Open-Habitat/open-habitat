@@ -70,6 +70,20 @@ func microsoftRulePauses(env Env, key string) bool {
 	return false
 }
 
+// Show only the services known to belong to a guest account. A pause is
+// not evidence that the remote tenant supplied a personal mailbox.
+func microsoftPausedServices(env Env, key string, services []string) []string {
+	n, err := microsoftReadNative(env, key)
+	if err != nil || !n.mcpFilesOnly {
+		return services
+	}
+	out := []string{"onedrive", "sharepoint"}
+	if n.mcpGuestTeams {
+		out = append(out, "teams")
+	}
+	return out
+}
+
 func microsoftGrantPaused(limit siterules.MicrosoftLevel, level Level, n microsoftNative) bool {
 	return !limit.Allows(siterules.MicrosoftLevel(level)) ||
 		!microsoftPermitsGrant(limit, microsoftGranted(n.scopes)) ||

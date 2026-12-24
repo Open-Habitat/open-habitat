@@ -348,6 +348,10 @@ function gets(
   service: Service,
   grant?: Account["grant"],
 ): ReactNode {
+  if (service.state === "paused" && provider === "microsoft")
+    return service.directory
+      ? txt.folder(<code>{service.directory}</code>)
+      : null;
   if (service.id === "teams" && service.access && service.access !== "none") {
     const half = teamsHalf(grant);
     const what = service.access === "full" ? txt.teamsFull : txt.teamsRead;

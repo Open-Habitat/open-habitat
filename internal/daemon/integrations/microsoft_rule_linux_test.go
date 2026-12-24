@@ -145,7 +145,15 @@ func TestMicrosoftSiteRulePausesAndRestoresWithoutFinalUpload(t *testing.T) {
 		}
 		return b
 	}
-	files := []string{microsoftMCPDir + "/" + key + "/.token-cache.json", microsoftDir + "/" + key + ".conf", ".pi/agent/mcp.json"}
+	dirs := m.Directories(env, key)
+	if len(dirs) == 0 {
+		t.Fatal("fixture did not set up a sync root")
+	}
+	local := filepath.Join(dirs[0].Path, "local-only.txt")
+	if err := os.WriteFile(filepath.Join(env.Home, local), []byte("not uploaded"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	files := []string{microsoftMCPDir + "/" + key + "/.token-cache.json", microsoftDir + "/" + key + ".conf", ".pi/agent/mcp.json", local}
 	before := make([][]byte, len(files))
 	for i, f := range files {
 		before[i] = read(f)
