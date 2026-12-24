@@ -3,7 +3,8 @@
 // web/node_modules (PROTO_WEB=<dir with package.json and node_modules> borrows
 // another checkout's). At 1440 and 390 px with reduced motion:
 //   - nothing leaves the directory, the console is clean, the page does not
-//     scroll sideways;
+//     scroll sideways (--only notes missing assets of other blocks instead
+//     of failing them, because the page's templates still name them);
 //   - on load every agent turn is closed: every stage's work and every tool
 //     row's output is hidden;
 //   - for every step of every block: its screen follows it (on the desktop the
@@ -22,7 +23,7 @@
 //   - asset budget per block (BUDGET below), formats, nothing unused.
 // Exits 1 with the list of failures.
 import { createRequire } from 'node:module';
-import { dirname, resolve, join, extname } from 'node:path';
+import { dirname, resolve, join, extname, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readFileSync, mkdirSync } from 'node:fs';
 
@@ -41,6 +42,19 @@ if ((manifest.only || null) !== only) { console.error(`the build in ${dir} was m
 const url = pathToFileURL(join(dir, 'index.html')).href;
 const fails = [];
 const fail = (m) => { fails.push(m); console.log(`FAIL ${m}`); };
+// Missing files under assets/<other-block>/ in a --only build are expected:
+// sidebar templates rendered from the day model still reference their screens.
+const skippedAssets = new Set();
+const otherBlockAsset = (u) => {
+  if (!only || !u || !u.startsWith('file:')) return null;
+  let p;
+  try { p = fileURLToPath(u); } catch { return null; }
+  const rel = relative(join(dir, 'assets'), p);
+  if (!rel || rel.startsWith('..')) return null;
+  const [id, ...rest] = rel.split(sep);
+  if (!rest.length || id === only || id === 'fonts') return null;
+  return rel;
+};
 
 // ---------- Budget ----------
 // Per file and per block, in bytes. Images: WebP or AVIF (SVG for drawings);
@@ -64,7 +78,15 @@ async function open(width, js = true) {
   const ctx = await browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, reducedMotion: 'reduce', javaScriptEnabled: js, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   page.errors = [];
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') page.errors.push(m.text()); });
+  page.on('console', (m) => {
+    if (m.type() !== 'error' && m.type() !== 'warning') return;
+    const text = m.text();
+    if (text.startsWith('Failed to load resource: net::ERR_FILE_NOT_FOUND')) {
+      const skipped = otherBlockAsset(m.location().url);
+      if (skipped) { skippedAssets.add(skipped); return; }
+    }
+    page.errors.push(text);
+  });
   page.on('pageerror', (e) => page.errors.push(e.message));
   await page.route('**/*', (r) => { const u = r.request().url(); if (!u.startsWith('file:') && !u.startsWith('data:')) { page.errors.push(`request left the page: ${u}`); return r.abort(); } return r.continue(); });
   await page.goto(url);
@@ -240,5 +262,6 @@ for (const width of [1440, 390]) {
   await page.close();
 }
 await browser.close();
+if (skippedAssets.size) console.log(`note: --only ${only}: ignored missing assets of other blocks: ${[...skippedAssets].sort().join(', ')}`);
 console.log(fails.length ? `\n${fails.length} failures` : `ok: ${manifest.blocks.length} blocks, screenshots in ${shots}`);
 process.exit(fails.length ? 1 : 0);
