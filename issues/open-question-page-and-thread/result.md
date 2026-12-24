@@ -6,7 +6,7 @@ The agent can attach up to three view or file offer IDs from the conversation. T
 
 ## Proof and remaining work
 
-Focused Go and contract checks and the Pi device tool test passed. The web static, type, unit and component checks passed (2,814 tests). The full open-questions browser spec passed (10 tests), including the synthetic backup decision at 1440 and 390 CSS pixels: experiment off, related view beside the conversation, file in another tab, foreign and withdrawn offers, reload, a draft surviving an output change, and both answer styles. Explain mode describes the answer press and blocks it while the person explores.
+Focused Go and contract checks and the Pi device tool test passed. The web static, type, unit and component checks passed (2,815 tests). The full open-questions browser spec passed (10 tests), and the two question-page cases passed again after rebasing, including the synthetic backup decision at 1440 and 390 CSS pixels: experiment off, related view beside the conversation, file in another tab, foreign and withdrawn offers, reload, a draft surviving an output change, and both answer styles. Explain mode describes the answer press and blocks it while the person explores.
 
 The desktop and phone captures were compared with *Ketju*. The production panel keeps its shared header, and the back-to-list button is at the top of the page body. The explanation and prepared replies stay above the answer section. Unlike the prototype, this slice has no live clarification action to show there.
 
