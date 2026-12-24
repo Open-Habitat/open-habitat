@@ -398,3 +398,87 @@ joka viestille, funktioviestit keksityillä arvoilla.
   kankeaa. Uusi moduuli ilman nimeä ei kaada mitään, vaan jää viimeiseksi.
 - **`‹reason›`** ja vastaavat merkit jäävät, kun arvo on toinen lause, jota
   luettelo ei tunne. Vaihtoehto oli keksiä lauseita, jotka eivät ehkä esiinny.
+
+## Pyyntö äidinkielisille lukijoille
+
+Tarkastukseen voi osallistua kuka tahansa ilman Habitat-tiliä:
+
+- **Sivut** tulevat osoitteisiin `https://open-habitat.ai/translate/zh-CN.html`
+  ja `…/translate/zh-TW.html`. Ne ovat noin 5 Mt, pakattuna noin 0,6 Mt, joten
+  ne mahtuvat verkkosivustolle. Julkaisuajo (`pages.yml`) tekee ne uusimman
+  julkaisutagin luetteloista; sivu kertoo julkaisun numeron.
+- **Sivun teksti** kertoo nyt, mikä Open Habitat on, että käännös on tekoälyn
+  luonnos ja Beta ja että kymmenen minuuttia auttaa. Kopiointinapin vieressä
+  on linkki lomakkeeseen.
+- **Lomake** *Review a translation* ottaa kopioidun tekstin sekä lukijan kielen
+  ja alueen.
+- **Pyyntö** on README:ssä, CONTRIBUTING.md:ssä ja TRANSLATING.md:ssä
+  englanniksi ja molemmilla kiinoilla. Kiinnitettävän issuen teksti on
+  [call.md](call.md).
+
+### Julkaisujärjestys
+
+1. Julkaise versio, jossa kiinat ovat mukana. v0.1.24:ssä niitä ei ole, ja
+   siitä sivuja ei synny.
+2. Vie main GitHubiin ja julkaise verkkosivusto commitista, joka sisältää
+   uuden tagin.
+3. Avaa molemmat sivut ja lomake kerran, ja lähetä vasta sitten `call.md`:n
+   issue ja kiinnitä se.
+
+README:n linkit eivät toimi ennen kohtaa 2. Jatkossa verkkosivusto julkaistaan
+jokaisen käännöksiä muuttaneen julkaisun jälkeen (`OSS-RELEASE.md`).
+
+### Missä muualla pyytää
+
+Säännöt luettu 24.12.2026. Varmin paikka on **V2EX** (分享创造-osio): sen
+[about-sivu](https://www.v2ex.com/about) pyytää olemaan lähettämättä tekoälyn
+tekemää sisältöä, ja [ohjeen](https://www.v2ex.com/help/anti-flood) mukaan se
+koskee aloituksia ja vastauksia ja tuo tilille lukituksen. **LINUX DO** kieltää
+[säännöissään](https://linux.do/guidelines) sekä tekoälyn kirjoittaman että sen
+hiomaan tekstin muuten kuin kuvakaappauksena, rangaistuksena enimmillään
+pysyvä esto; sivu ei auennut suoraan, joten sääntö on hakutuloksesta, ja
+avoin rekisteröinti näyttää olevan suljettu. **Hacker News** on
+englanninkielinen ja tavoittaa vain osan lukijoista; sen
+[ohje](https://news.ycombinator.com/newsguidelines.html) kieltää generoidun
+tekstin julkaisuissa ja myös tekoälyn muokkaaman tekstin kommenteissa.
+Taiwanissa luontevin on vapaiden ohjelmien kääntäjien yhteisö
+[l10n-tw](https://l10n.tw/translate/) (Telegram ja postituslista), jolta ei
+löytynyt tekoälysääntöä: kysy ensin, sopiiko pyyntö. **PTT:n Soft_Job**-palstan
+nykyistä sääntöä ei saatu luettua; vanha versio vaatii ylläpitäjän luvan
+ilmoituksille, ja sisarpalsta Tech_Job vaatii tekoälytekstin oheen vähintään
+60 merkkiä omaa johtopäätöstä. Ruby Chinan sääntöjä ei saatu auki. Kaikkialla
+turvallisin on Jarin itse kirjoittama lyhyt viesti, joka kertoo käännöksen
+olevan tekoälyn luonnos ja linkittää sivulle. `call.md` on tekoälyn
+kirjoittama, joten sitä ei kopioida näille palstoille.
+
+### Tarkistukset
+
+- `native-review.test.mjs` läpi: jokaisen kielen jokainen viesti päätyy
+  sivulle, joten portti huomaa rikkoutuneen sivun ennen julkaisua.
+- `translation-pages.mjs` ajettiin v0.1.24:ää vasten (varoitus, ei sivuja) ja
+  väliaikaisessa kloonissa keksityllä uudemmalla tagilla (molemmat sivut).
+- Chromium, 390 px, molemmat kielet vaaleana ja tummana: vain sivun oma pyyntö,
+  ei evästeitä, konsolivirheitä eikä vaakavieritystä; korjaus säilyi
+  uudelleenlatauksessa ja kopioitui.
+- Avoinna: `pages.yml`:n uusi vaihe GitHubissa, lomakkeen ulkoasu GitHubissa ja
+  oikea puhelin. Mitään ei julkaistu eikä lähetetty. Uudet kiinankieliset
+  pyynnötkin ovat tekoälyn luonnoksia.
+
+### Decisions for later review
+
+- **Verkkosivusto, ei julkaisun liitteitä.** GitHub tarjoaa liitteen
+  ladattavaksi, joten se ei aukea puhelimessa suoraan.
+- **Sivut tehdään julkaisuajossa tagista**, eikä niitä tallenneta gitiin tai
+  tehdä `prepare-release.sh`:ssa. Tallennus toisi noin 10 Mt lisää jokaisessa
+  julkaisussa, ja julkaisupaketin sisältö olisi muuttunut kesken julkaisun.
+  Hinta: sivut vanhenevat, jos sivusto jää julkaisematta.
+- **Julkaisun sanat, mainin sivupohja.** Lukija korjaa sitä, mitä ihmisillä on
+  käytössä, ja sivun ohjeet voi korjata ilman uutta julkaisua.
+- **Korjaus unohtuu, kun käännös muuttuu.** Muuten palaava lukija lähettäisi jo
+  tehdyt korjaukset uudelleen. Vaihtoehto oli näyttää ne vanhentuneina.
+- **`noindex`** sivuilla: irralliset käyttöliittymälauseet eivät auta
+  hakutuloksissa.
+- **GitHub-tili tarvitaan lomakkeeseen.** Ilman tiliä teksti lähetetään sille,
+  jolta sivun sai. Julkista sähköpostiosoitetta ei lisätty.
+- **TRANSLATING.md:n sääntö** kieltää yhä mainostamasta Beta-kieltä, mutta
+  lukijoiden pyyntö saa nimetä sen.
