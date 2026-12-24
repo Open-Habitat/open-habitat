@@ -14,6 +14,27 @@ import (
 	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
+func TestMicrosoftCeilingChecksTheActualScopes(t *testing.T) {
+	for _, tc := range []struct {
+		limit  siterules.MicrosoftLevel
+		scopes string
+		allow  bool
+	}{
+		{siterules.MicrosoftRead, "User.Read Mail.Read.Shared Files.Read.All", true},
+		{siterules.MicrosoftRead, "User.Read Mail.ReadWrite", false},
+		{siterules.MicrosoftRead, "User.Read Mail.ReadWrite.Shared", false},
+		{siterules.MicrosoftDrafts, "User.Read Mail.Read Mail.ReadWrite", true},
+		{siterules.MicrosoftDrafts, "User.Read Files.ReadWrite.All", false},
+		{siterules.MicrosoftNoSend, "User.Read Files.Read.All Files.ReadWrite.All", true},
+		{siterules.MicrosoftNoSend, "User.Read ChatMessage.Send", false},
+		{siterules.MicrosoftOff, "User.Read", false},
+	} {
+		if got := microsoftPermitsGrant(tc.limit, microsoftGranted(strings.Fields(tc.scopes))); got != tc.allow {
+			t.Errorf("%s: %s allowed=%t", tc.limit, tc.scopes, got)
+		}
+	}
+}
+
 func TestMicrosoftSiteRuleIntersectsApplicationsByTenant(t *testing.T) {
 	env := sharedEnv(t)
 	env.Config.MicrosoftRead = &MicrosoftApp{ClientID: "00000000-0000-0000-0000-000000000002", TenantID: testTenant}

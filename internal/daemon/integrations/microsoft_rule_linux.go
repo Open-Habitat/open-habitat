@@ -3,6 +3,7 @@ package integrations
 import (
 	stdmaps "maps"
 	"slices"
+	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/msmcp"
 	"github.com/open-habitat/open-habitat/internal/siterules"
@@ -15,19 +16,31 @@ func (env Env) microsoftCeiling() siterules.MicrosoftLevel {
 	return env.MicrosoftCeiling()
 }
 
-// Check effects, not a displayed level (partial grants and guests may have no
-// displayed level). Shared mailbox read does not raise the personal grant.
+// Check the permission names themselves, not the displayed level (partial
+// grants and guests may have no displayed level). A grant can hold both the
+// read and read-write scope for a service. Shared mailbox read, when granted
+// separately, does not raise the personal grant or the tenant's eligibility.
 func microsoftPermitsGrant(limit siterules.MicrosoftLevel, scopes map[string]bool) bool {
-	switch {
-	case scopes["Mail.Send"] || scopes["ChatMessage.Send"] || scopes["ChannelMessage.Send"]:
-		return limit.Allows(siterules.MicrosoftFull)
-	case scopes["Files.ReadWrite.All"] || scopes["Sites.ReadWrite.All"] || scopes["Calendars.ReadWrite"] || scopes["Contacts.ReadWrite"]:
-		return limit.Allows(siterules.MicrosoftNoSend)
-	case scopes["Mail.ReadWrite"]:
-		return limit.Allows(siterules.MicrosoftDrafts)
-	default:
-		return limit.Allows(siterules.MicrosoftRead)
+	if limit == siterules.MicrosoftFull {
+		return true
 	}
+	if !limit.Allows(siterules.MicrosoftRead) {
+		return false
+	}
+	allowed := map[string]bool{msmcp.SharedMailScope: true}
+	for _, l := range microsoftLevels {
+		if limit.Allows(siterules.MicrosoftLevel(l)) {
+			for _, s := range strings.Fields(microsoftLevelScopes[l]) {
+				allowed[s] = true
+			}
+		}
+	}
+	for s := range scopes {
+		if !allowed[s] && !microsoftIdentity[s] {
+			return false
+		}
+	}
+	return true
 }
 
 func microsoftRulePauses(env Env, key string) bool {
