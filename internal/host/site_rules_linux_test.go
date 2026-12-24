@@ -59,8 +59,19 @@ func TestSiteRulesLegacyNormalizationAndBridge(t *testing.T) {
 	if got := string(gatewayConfiguration(site, "")); !strings.Contains(got, `"view_link_max_days":120`) {
 		t.Fatal(got)
 	}
-	if mode, ok := explicitSiteRule[siterules.ExtensionMode](site, siterules.EditorExtensions); !ok || mode != siterules.Builtin {
-		t.Fatalf("%s %v", mode, ok)
+	if declared, err := site.ruleDeclarations(); err != nil || len(declared.Entries) != 3 || declared.Entries[2].ID != siterules.EditorExtensions || string(declared.Entries[2].Value) != `"builtin"` {
+		t.Fatalf("%+v %v", declared, err)
+	}
+	const disabled = `{"version":1,"entries":[{"for":"everyone","id":"editor","value":false}]}`
+	if _, err := parse(base, disabled); err != nil {
+		t.Fatalf("editor with profile: %v", err)
+	}
+	without, err := ParseSite(example(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parse(without, disabled); err == nil {
+		t.Fatal("editor rule without profile")
 	}
 	for _, key := range []struct {
 		field string
@@ -76,7 +87,7 @@ func TestSiteRulesLegacyNormalizationAndBridge(t *testing.T) {
 			t.Fatalf("%s: %v", key.field, err)
 		}
 	}
-	for _, invalid := range []string{`null`, `{"version":1,"entries":[{"for":"everyone","id":"read_page","value":false}]}`, `{"version":1,"entries":[{"for":"everyone","id":"ai.providers","value":["example"]}]}`} {
+	for _, invalid := range []string{`null`, `{"version":1,"entries":[{"for":"everyone","id":"read_page","value":"off"}]}`, `{"version":1,"entries":[{"for":"everyone","id":"ai.providers","value":["example"]}]}`} {
 		if _, err := parse(base, invalid); err == nil {
 			t.Fatalf("accepted %s", invalid)
 		}

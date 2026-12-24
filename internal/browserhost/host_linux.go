@@ -52,6 +52,7 @@ const (
 	VNCSocket     = "vnc.sock"
 	CDPSocket     = "cdp.sock"
 	ControlSocket = "control.sock"
+	NoSaveRuntime = "open-habitat-browser-nosave"
 	lockFile      = "host.lock"
 	cookieFile    = "xauthority"
 )
@@ -68,6 +69,11 @@ type Config struct {
 	Xkbcomp string
 	// Profile and Cache are Chrome's data in the person's home.
 	Profile, Cache string
+	// NoSaveDir is the transient service's private RuntimeDirectory. The
+	// service manager reclaims it even if this process cannot run defers.
+	NoSaveDir string
+	// Allowed reports whether the mode this process started in still applies.
+	Allowed func() bool
 	// Idle stops a browser nobody has used.
 	Idle          time.Duration
 	Width, Height int
@@ -106,6 +112,14 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	for _, name := range []string{VNCSocket, CDPSocket, ControlSocket} {
 		_ = os.Remove(filepath.Join(cfg.Dir, name))
+	}
+	if cfg.Allowed != nil && !cfg.Allowed() {
+		return errors.New("browser mode no longer permitted")
+	}
+	if cfg.NoSaveDir != "" {
+		if err := prepareNoSave(&cfg); err != nil {
+			return err
+		}
 	}
 	for _, d := range []string{cfg.Profile, cfg.Cache} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -159,12 +173,23 @@ func Run(ctx context.Context, cfg Config) error {
 
 	idle := time.NewTicker(time.Minute)
 	defer idle.Stop()
+	var policy <-chan time.Time
+	if cfg.Allowed != nil {
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		policy = ticker.C
+	}
 	reason := "stopped"
 loop:
 	for {
 		select {
 		case <-ctx.Done():
 			break loop
+		case <-policy:
+			if !cfg.Allowed() {
+				reason = "site_rule_changed"
+				break loop
+			}
 		case <-chrome.done:
 			reason = "chrome_exited"
 			chrome.cmd = nil
@@ -192,12 +217,44 @@ loop:
 	// The control socket answers until Chrome has gone, so the daemon sees
 	// the browser stopped only when a new one can start.
 	_ = cdpServer.Close()
+	if reason == "site_rule_changed" {
+		m := h.cdp()
+		m.mu.Lock()
+		a := m.agent
+		m.mu.Unlock()
+		if a != nil {
+			a.disconnect(1008, "server_browser site rule changed")
+		}
+	}
 	chrome.close(log)
 	stopProcess(xvnc)
 	xvnc = nil
 	_ = unix.Flock(int(lock.Fd()), unix.LOCK_UN)
 	_ = controlServer.Close()
 	log.Info("browser_stop", "outcome", "closed", "reason", reason)
+	return nil
+}
+
+// Keep Chrome's profile, default downloads and incidental user files (such
+// as Crashpad data) under the service manager's disposable directory.
+func prepareNoSave(cfg *Config) error {
+	st, err := os.Lstat(cfg.NoSaveDir)
+	if err != nil || !st.IsDir() || st.Mode().Perm() != 0o700 || st.Sys().(*syscall.Stat_t).Uid != uint32(os.Getuid()) {
+		return errors.New("unsafe disposable browser directory")
+	}
+	root, err := os.MkdirTemp(cfg.NoSaveDir, "session-")
+	if err != nil {
+		return err
+	}
+	cfg.Profile, cfg.Cache = filepath.Join(root, "profile"), filepath.Join(root, "cache")
+	var env []string
+	for _, kv := range cfg.Env {
+		if key, _, _ := strings.Cut(kv, "="); key != "HOME" && key != "XDG_RUNTIME_DIR" {
+			env = append(env, kv)
+		}
+	}
+	cfg.Env = append(env, "HOME="+root, "TMPDIR="+root, "XDG_CONFIG_HOME="+root, "XDG_CACHE_HOME="+root,
+		"XDG_DATA_HOME="+root, "XDG_STATE_HOME="+root, "XDG_RUNTIME_DIR="+root)
 	return nil
 }
 
@@ -220,7 +277,11 @@ func startChrome(cfg Config, display, cookie string, log *slog.Logger) (*chromeP
 		chromeIn.Close()
 		return nil, err
 	}
-	cmd := exec.Command(cfg.Chrome, chromeArgs(cfg)...)
+	args := chromeArgs(cfg)
+	if cfg.NoSaveDir != "" {
+		args = append(args, "--disable-breakpad", "--disable-crash-reporter")
+	}
+	cmd := exec.Command(cfg.Chrome, args...)
 	cmd.Env = append(append([]string{}, cfg.Env...), "DISPLAY=:"+display, "XAUTHORITY="+cookie)
 	cmd.Dir = filepath.Dir(cfg.Profile)
 	// Chrome reads commands from fd 3 and writes to fd 4.
@@ -242,6 +303,9 @@ func startChrome(cfg Config, display, cookie string, log *slog.Logger) (*chromeP
 	}()
 	p.mux = newCDPMux(chromeIn, log, time.Now)
 	p.mux.blocked = normalHosts(cfg.BlockHosts)
+	if cfg.NoSaveDir != "" {
+		p.mux.disposableDownloads = DefaultDownloadDirectory(cfg.Profile)
+	}
 	go func() { _ = p.mux.readChrome(chromeOut) }()
 	return p, nil
 }
@@ -603,6 +667,10 @@ func (h *host) cdp() *cdpMux {
 // own endpoint does, so ordinary CDP clients connect to
 // ws+unix://<dir>/cdp.sock:/devtools/browser.
 func (h *host) serveCDP(w http.ResponseWriter, r *http.Request) {
+	if h.cfg.Allowed != nil && !h.cfg.Allowed() {
+		http.Error(w, "The site rule server_browser does not permit this browser session.", http.StatusForbidden)
+		return
+	}
 	if !wsframe.IsUpgrade(r) {
 		if r.URL.Path == "/json/version" && r.Method == http.MethodGet {
 			w.Header().Set("Content-Type", "application/json")
@@ -642,6 +710,10 @@ func (h *host) serveCDP(w http.ResponseWriter, r *http.Request) {
 		msg, err := ws.next()
 		if err != nil {
 			a.disconnect(1000, "")
+			return
+		}
+		if h.cfg.Allowed != nil && !h.cfg.Allowed() {
+			a.disconnect(1008, "server_browser site rule changed")
 			return
 		}
 		if err := m.fromAgent(a, msg); err != nil {

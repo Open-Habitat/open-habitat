@@ -18,6 +18,16 @@ import (
 // untrusted snapshot. Keep removal and repair independent of this read.
 func Read() (siterules.Snapshot, error) { return read(siterules.Path) }
 
+// ToolRules applies the catalog defaults only for a predecessor snapshot or
+// an installation that has never required a rule publication.
+func ToolRules() (siterules.BrowserMode, bool, bool, bool) {
+	facts, err := Read()
+	if errors.Is(err, core.ErrOperatorFileMissing) {
+		err = nil
+	}
+	return siterules.ToolRules(facts, err)
+}
+
 func read(path string) (siterules.Snapshot, error) {
 	return readWith(path, core.ReadOperatorFile)
 }

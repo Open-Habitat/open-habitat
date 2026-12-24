@@ -92,6 +92,11 @@ func main() {
 		}
 		return
 	}
+	// Private stdout protocol for the shipped page-reader adapter. The
+	// decision is read from the person's current daemon, not cached in Pi.
+	if len(os.Args) == 2 && os.Args[1] == "pi-page-reader-policy" {
+		os.Exit(cli.PiPageReaderPolicy(os.Stdout))
+	}
 	// The managed Pi's own check of the site's AI rules before a run it starts
 	// itself. Read-only, as the person; it grants nothing.
 	if len(os.Args) == 5 && os.Args[1] == "pi-turn-rule" {

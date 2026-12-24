@@ -431,11 +431,6 @@ func finishGenerationPolicies(s Site) error {
 			return e
 		}
 		operator := map[string]string{"code_server": editor + "/bin/code-server"}
-		if mode, ok := explicitSiteRule[siterules.ExtensionMode](s, siterules.EditorExtensions); ok {
-			operator["extensions"] = string(mode)
-		} else if s.Editor != nil && s.Editor.Extensions != nil {
-			operator["extensions"] = *s.Editor.Extensions
-		}
 		b, _ := json.Marshal(operator)
 		if e = installPolicy("/", policyFile{"/opt/open-habitat/editor.json", string(b)}, 0); e != nil {
 			return e

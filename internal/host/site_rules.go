@@ -58,8 +58,8 @@ func (s Site) ruleDeclarations() (siterules.Declarations, error) {
 		if e.ID == siterules.SharedConversations && s.Multiplayer == nil {
 			return d, siteError("$.rules", "shared_conversations requires the configured multiplayer key")
 		}
-		if e.ID == siterules.EditorExtensions && s.Editor == nil {
-			return d, siteError("$.rules", "editor.extensions requires the installed editor profile")
+		if (e.ID == siterules.EditorExtensions || e.ID == siterules.Editor) && s.Editor == nil {
+			return d, siteError("$.rules", string(e.ID)+" requires the installed editor profile")
 		}
 	}
 	return d, nil

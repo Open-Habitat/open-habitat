@@ -54,6 +54,7 @@ func agentHandlerAtFence(fencePath string, cfg transport.Config, controller *Con
 		clones = cloneSets[0]
 	}
 	routes := agentWorkspaceRoutes(cfg, controller, clones)
+	routes[AgentPageReaderPolicyPath] = pageReaderPolicy(cfg.Home)
 	routes[AgentExperimentalPath] = AgentExperimentalHandler(cfg)
 	if controller != nil {
 		routes[AgentExperimentalPath] = agentExperimentalHandler(cfg, controller.experimentsChanged)

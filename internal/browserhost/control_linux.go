@@ -33,11 +33,13 @@ var TargetPattern = regexp.MustCompile(`^[0-9A-F]{32}$`)
 
 // Status is what the control socket says about the browser.
 type Status struct {
-	Control string   `json:"control"`
-	Agent   bool     `json:"agent"`
-	Windows []Window `json:"windows"`
-	Pointer *Pointer `json:"pointer,omitempty"`
-	Request *Request `json:"request,omitempty"`
+	Control   string   `json:"control"`
+	NoSave    bool     `json:"nosave,omitempty"`
+	Downloads string   `json:"downloads,omitempty"`
+	Agent     bool     `json:"agent"`
+	Windows   []Window `json:"windows"`
+	Pointer   *Pointer `json:"pointer,omitempty"`
+	Request   *Request `json:"request,omitempty"`
 }
 
 // Window is one page target.
@@ -380,6 +382,10 @@ func (h *host) statusOf(windows []window) Status {
 	m := h.cdp()
 	m.mu.Lock()
 	st := Status{Control: "agent", Agent: m.agent != nil, Windows: []Window{}}
+	if h.cfg.NoSaveDir != "" {
+		st.NoSave = true
+		st.Downloads = DefaultDownloadDirectory(h.cfg.Profile)
+	}
 	if m.person {
 		st.Control = "person"
 	}

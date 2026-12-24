@@ -193,7 +193,7 @@ func (a *Auth) mintEditorHandoff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s, key, ok := a.currentSession(w, r, true)
-	if !ok {
+	if !ok || !a.checkEditorRule(w) {
 		return
 	}
 	token, err := a.secret()
@@ -308,6 +308,9 @@ func (a *Auth) editorServe(w http.ResponseWriter, r *http.Request) {
 			safe(w, 401, "authentication_required")
 			return
 		}
+		if !a.checkEditorRule(w) {
+			return
+		}
 		w.WriteHeader(http.StatusNoContent)
 		return
 	case "/_open-habitat/start", "/_open-habitat/workspace":
@@ -350,6 +353,7 @@ func (a *Auth) redeemEditorHandoff(w http.ResponseWriter, r *http.Request) {
 		safe(w, 503, "authentication_required")
 		return
 	}
+	code := a.editorRule()
 	a.mu.Lock()
 	a.pruneEditorSessions()
 	gk := editorKey("editor-grant", body.Token)
@@ -359,6 +363,11 @@ func (a *Auth) redeemEditorHandoff(w http.ResponseWriter, r *http.Request) {
 	if !ok || "https://"+r.Host != a.editorPersonOrigin(g.identity) || subtle.ConstantTimeCompare([]byte(g.accessEmail), []byte(accessEmail(r))) != 1 {
 		a.mu.Unlock()
 		safe(w, 401, "authentication_required")
+		return
+	}
+	if code != "" {
+		a.mu.Unlock()
+		a.refuseEditorRule(w, code)
 		return
 	}
 	if a.editors == nil {
@@ -405,6 +414,9 @@ func (a *Auth) redeemEditorHandoff(w http.ResponseWriter, r *http.Request) {
 // an allow-list of headers crosses, the editor cookie never does, and the
 // relay is registered with the app session so ending it closes the relay.
 func (a *Auth) editorRelay(w http.ResponseWriter, r *http.Request, e editorSession, key string, upgrade bool) {
+	if !a.checkEditorRule(w) {
+		return
+	}
 	target := e.identity
 	if a.snapshotDial == nil && udssecure.Mapped(target.Socket, target.UID) != nil {
 		safe(w, 503, "daemon_unavailable")
@@ -422,6 +434,11 @@ func (a *Auth) editorRelay(w http.ResponseWriter, r *http.Request, e editorSessi
 	})
 	a.mu.Unlock()
 	defer release()
+	if upgrade {
+		var end context.CancelFunc
+		ctx, end = a.editorRuleContext(ctx)
+		defer end()
+	}
 	path := strings.TrimSuffix("/editor-relay/", "/") + r.URL.Path
 	switch r.URL.Path {
 	case "/_open-habitat/start":
@@ -518,6 +535,9 @@ func (a *Auth) editorOpen(w http.ResponseWriter, r *http.Request) {
 	}
 	if denied := a.authorizeWrite(r, s); denied != "" {
 		safe(w, 403, denied)
+		return
+	}
+	if !a.checkEditorRule(w) {
 		return
 	}
 	a.proxy(w, r, s, false)

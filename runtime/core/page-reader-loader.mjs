@@ -3,10 +3,38 @@ import { promisify } from 'node:util';
 import { registerHostPageReader } from '@open-habitat/pi-page-reader/extension.mjs';
 
 const exec = promisify(execFile);
+const bin = '/opt/open-habitat/current/open-habitat';
+
+const refusals = {
+	en: ['The administrator has turned off the page reader (read_page). No page was requested.', 'The page reader could not check the site rule. No page was requested. Try again or ask the administrator to check the site rules.'],
+	fi: ['Ylläpitäjä on poistanut sivunlukijan käytöstä (read_page). Sivua ei haettu.', 'Sivunlukija ei voinut tarkistaa sääntöä. Sivua ei haettu. Yritä uudelleen tai pyydä ylläpitäjää tarkistamaan säännöt.'],
+	'zh-CN': ['管理员已关闭网页阅读器 (read_page)。未请求网页。', '网页阅读器无法检查站点规则。未请求网页。请重试或请管理员检查站点规则。'],
+	'zh-TW': ['管理員已關閉網頁閱讀器（read_page）。未要求載入網頁。', '網頁閱讀器無法檢查網站規則。未要求載入網頁。請重試或請管理員檢查網站規則。'],
+};
+
+async function checkPolicy(signal) {
+	let language = Intl.DateTimeFormat().resolvedOptions().locale;
+	let state = 'unknown';
+	try {
+		const { stdout } = await exec(bin, ['pi-page-reader-policy'], { cwd: '/', env: {}, signal, timeout: 5_000, maxBuffer: 8 * 1024 });
+		const fact = JSON.parse(stdout);
+		if (fact.schema_version === 1) {
+			language = fact.language || language;
+			state = fact.state;
+		}
+	} catch (error) {
+		if (signal?.aborted) throw error;
+	}
+	if (state === 'on') return;
+	const off = state === 'off';
+	const code = off ? 'read_page_site_off' : 'site_rules_unavailable';
+	const text = Object.hasOwn(refusals, language) ? refusals[language] : language?.startsWith('fi') ? refusals.fi : refusals.en;
+	throw Object.assign(new Error(`${code}: ${text[off ? 0 : 1]}`), { code });
+}
 
 async function checkBrowser(signal) {
 	try {
-		await exec('/opt/open-habitat/current/open-habitat', ['host', 'browser', 'check', '--json'], { signal, timeout: 38_000 });
+		await exec(bin, ['host', 'browser', 'check', '--json'], { signal, timeout: 38_000 });
 	} catch (error) {
 		if (signal?.aborted) throw error;
 		const code = 'browser_unavailable';
@@ -21,7 +49,9 @@ export default function (pi) {
 		on: pi.on.bind(pi),
 		registerTool(tool) {
 			pi.registerTool({ ...tool, async execute(id, params, signal, ...rest) {
+				await checkPolicy(signal);
 				await checkBrowser(signal);
+				await checkPolicy(signal);
 				return tool.execute(id, params, signal, ...rest);
 			} });
 		},

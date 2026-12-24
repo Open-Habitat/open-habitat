@@ -67,6 +67,7 @@
         "schema_version": {"const": 1},
         "state": {"enum": ["unavailable", "stopped", "running"]},
         "survives_restart": {"type": "boolean"},
+        "rule": {"enum": ["nosave", "browser_site_off", "site_rules_unavailable", "browser_nosave_unavailable"]},
         "control": {"$ref": "#/$defs/control"},
         "agent_connected": {"type": "boolean"},
         "windows": {"type": "array", "items": {"$ref": "#/$defs/window"}},

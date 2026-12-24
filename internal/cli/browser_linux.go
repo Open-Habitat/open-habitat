@@ -18,6 +18,8 @@ import (
 	"github.com/open-habitat/open-habitat/internal/browserhost"
 	"github.com/open-habitat/open-habitat/internal/daemon"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/siterules/installed"
 )
 
 // browserHostCommand runs the person's server browser. Their daemon starts
@@ -76,6 +78,15 @@ func browserHostCommand(args []string, stderr io.Writer) (any, error) {
 	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != "" {
 		cfg.Env = append(cfg.Env, "XDG_RUNTIME_DIR="+rt)
 	}
+	mode := siterules.BrowserFull
+	runtime := filepath.Join("/run/user", strconv.Itoa(os.Getuid()), browserhost.NoSaveRuntime)
+	if os.Getenv("RUNTIME_DIRECTORY") == runtime {
+		mode, cfg.NoSaveDir = siterules.BrowserNoSave, runtime
+	}
+	cfg.Allowed = func() bool {
+		current, _, _, ok := installed.ToolRules()
+		return ok && current == mode
+	}
 	cfg.Log = diagnostic.New(stderr, "browser")
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -83,6 +94,18 @@ func browserHostCommand(args []string, stderr io.Writer) (any, error) {
 		return nil, system("browser_failed", "the browser could not start")
 	}
 	return nil, nil
+}
+
+// PiPageReaderPolicy is the fixed private adapter for the core Pi runtime.
+func PiPageReaderPolicy(out io.Writer) int {
+	data, err := exchangeAgent(daemon.AgentPageReaderPolicyPath)
+	if err != nil {
+		return 2
+	}
+	if _, err := out.Write(data); err != nil {
+		return 2
+	}
+	return 0
 }
 
 // agentBrowserCommand is the agent's view of the person's server browser:

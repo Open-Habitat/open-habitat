@@ -43,6 +43,9 @@ type ID string
 const (
 	ScheduledRuns       ID = "scheduled_runs"
 	EditorExtensions    ID = "editor.extensions"
+	Editor              ID = "editor"
+	ServerBrowser       ID = "server_browser"
+	ReadPage            ID = "read_page"
 	PublicLinks         ID = "public_links"
 	FileOfferMaxBytes   ID = "file_offers.max_bytes"
 	AIProviders         ID = "ai.providers"
@@ -77,7 +80,7 @@ var fileOfferChoices = []int64{DefaultFileOfferBytes, 1 << 30, 2 << 30, MaxFileO
 // A release that adds rules raises generation, and every rule keeps the
 // generation it arrived in: a snapshot published by an earlier release lists
 // exactly the rules up to its own generation (parseSnapshot).
-const generation = 8
+const generation = 9
 
 var catalog = []spec{
 	{AIOwnKeys, 3, `true`, parseValue(func(bool) bool { return true })},
@@ -91,6 +94,9 @@ var catalog = []spec{
 	{MicrosoftMaxLevel, 7, `"full"`, parseValue(validMicrosoftLevel)},
 	{GoogleMaxLevel, 8, `"full"`, parseValue(func(v CloudLevel) bool { return slices.Contains(googleLevels, v) })},
 	{DropboxMaxLevel, 8, `"full"`, parseValue(func(v CloudLevel) bool { return slices.Contains(dropboxLevels, v) })},
+	{Editor, 9, `true`, parseValue(func(bool) bool { return true })},
+	{ReadPage, 9, `true`, parseValue(func(bool) bool { return true })},
+	{ServerBrowser, 9, `"full"`, parseValue(func(v BrowserMode) bool { return slices.Contains(browserModes, v) })},
 	{PublicLinks, 1, `0`, parseValue(func(v int) bool { return v >= 0 && v <= MaxPublicLinkDays })},
 	{ScheduledRuns, 1, `20`, parseValue(func(v int) bool { return v >= 0 && v <= MaxScheduleLimit })},
 	{SharedConversations, 5, `"full"`, parseValue(func(v SharedMode) bool { return slices.Contains(sharedModes, v) })},

@@ -29,7 +29,6 @@ import (
 	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/deathsig"
 	"github.com/open-habitat/open-habitat/internal/siterules"
-	"github.com/open-habitat/open-habitat/internal/siterules/installed"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
 )
@@ -142,6 +141,7 @@ type editorHost struct {
 	binary     string
 	idle       int
 	extensions string
+	rules      siteRulesReader
 	loadConfig func() (EditorConfig, error)
 	// runtimeDir is /run/user/<uid>. With lingering and a running user
 	// manager the editor is a user service there and outlives the daemon.
@@ -157,7 +157,10 @@ type editorHost struct {
 	// receives the directory whose code-server.sock it must serve.
 	start func(dir string) error
 
-	mu sync.Mutex
+	mu            sync.Mutex
+	ruleMu        sync.Mutex
+	relayEpoch    context.Context
+	endRelayEpoch context.CancelFunc
 	// framed is when a frame page last started the editor: a window that
 	// loads activates its extension after it. Memory only; it says which
 	// window a link should reach, not anything about the person's work.
@@ -173,6 +176,8 @@ func newEditorHost(ctx context.Context, cfg transport.Config, log *slog.Logger) 
 	}
 	h.systemdRun, _ = exec.LookPath("systemd-run")
 	h.loadConfig = LoadEditorConfig
+	h.rules = func() (siterules.Snapshot, error) { return installedSiteRules() }
+	go h.watchPolicy()
 	return h
 }
 
@@ -411,6 +416,9 @@ func (h *editorHost) ensure(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
+	if code := h.editorRule(); code != "" {
+		return false, editorRuleError(code)
+	}
 	switch h.probe(ctx) {
 	case editorAlive:
 		return h.survives(), nil
@@ -423,14 +431,18 @@ func (h *editorHost) ensure(ctx context.Context) (bool, error) {
 	if h.child != nil {
 		return false, errors.New("editor starting or stopping")
 	}
-	if h.loadConfig != nil {
-		facts, err := installed.Read()
+	if h.rules != nil {
+		facts, err := h.rules()
+		if code := editorRule(facts, err); code != "" {
+			return false, editorRuleError(code)
+		}
 		if !errors.Is(err, core.ErrOperatorFileMissing) {
 			mode, _, modeErr := siterules.Value[siterules.ExtensionMode](facts, siterules.EditorExtensions)
-			if err != nil || modeErr != nil {
-				return false, errEditorUnavailable
+			if modeErr == nil {
+				h.extensions = string(mode)
+			} else if facts.Version != 0 {
+				return false, editorRuleError("site_rules_unavailable")
 			}
-			h.extensions = string(mode)
 		}
 	}
 	survives := h.survives()
@@ -513,6 +525,9 @@ func (h *editorHost) ensure(ctx context.Context) (bool, error) {
 	}
 	deadline := time.Now().Add(editorStartTime)
 	for time.Now().Before(deadline) {
+		if code := h.editorRule(); code != "" {
+			return false, editorRuleError(code)
+		}
 		if h.running(ctx) {
 			h.log.Info("editor_start", "outcome", "accepted", "reason", map[bool]string{true: "user_service", false: "daemon_child"}[survives], "duration_ms", time.Since(startedAt).Milliseconds())
 			return survives, nil
@@ -653,10 +668,14 @@ func EditorHandler(ctx context.Context, cfg transport.Config, trusted func(*http
 // MountEditorFixture serves the editor routes in the synthetic browser host
 // with a stand-in code-server that start serves on dir/code-server.sock, or a
 // real one (codeServer) started under the operator's extension mode.
-func MountEditorFixture(ctx context.Context, mux *http.ServeMux, cfg transport.Config, trusted func(*http.Request) bool, dir, codeServer, extensions string, start func(dir string) error, log *slog.Logger) {
+func MountEditorFixture(ctx context.Context, mux *http.ServeMux, cfg transport.Config, trusted func(*http.Request) bool, dir, codeServer, extensions string, start func(dir string) error, log *slog.Logger, rules ...func() (siterules.Snapshot, error)) {
 	h := &editorHost{cfg: cfg, ctx: ctx, log: log, privateDir: dir, start: start}
 	if codeServer != "" {
 		h.binary, h.idle, h.start, h.extensions = codeServer, editorDefaultIdle, nil, extensions
+	}
+	if len(rules) > 0 && rules[0] != nil {
+		h.rules = rules[0]
+		go h.watchPolicy()
 	}
 	handler := h.handler(trusted)
 	for _, p := range []string{EditorPath, EditorStartPath, EditorWorkspacePath, EditorOpenPath, EditorStopPath, EditorRelayPrefix} {
@@ -685,6 +704,11 @@ func (h *editorHost) handler(trusted func(*http.Request) bool) http.Handler {
 			snapshotError(w, 403, "cross_user_denied")
 			return
 		}
+		code := h.editorRule()
+		if code != "" && r.URL.Path != EditorPath && r.URL.Path != EditorStopPath {
+			writeEditorRule(w, code)
+			return
+		}
 		switch {
 		case strings.HasPrefix(r.URL.Path, EditorRelayPrefix):
 			if !h.available() {
@@ -696,11 +720,17 @@ func (h *editorHost) handler(trusted func(*http.Request) bool) http.Handler {
 			rc := http.NewResponseController(w)
 			_ = rc.SetReadDeadline(time.Time{})
 			_ = rc.SetWriteDeadline(time.Time{})
-			relay.ServeHTTP(w, r)
+			ctx, cancel := h.editorRelayContext(r.Context())
+			defer cancel()
+			relay.ServeHTTP(w, r.WithContext(ctx))
 		case r.URL.Path == EditorPath && r.Method == http.MethodGet && r.URL.RawQuery == "":
 			state := "stopped"
 			if !h.available() {
 				state = "unavailable"
+			} else if code == "editor_site_off" {
+				state = "site_off"
+			} else if code != "" {
+				state = "rules_unavailable"
 			} else if h.running(r.Context()) {
 				state = "running"
 			}
@@ -726,6 +756,10 @@ func (h *editorHost) handler(trusted func(*http.Request) bool) http.Handler {
 				h.mu.Lock()
 				h.framed = time.Now()
 				h.mu.Unlock()
+			}
+			if ruleErr, ok := err.(editorRuleError); ok {
+				writeEditorRule(w, string(ruleErr))
+				return
 			}
 			if errors.Is(err, errEditorUnavailable) {
 				snapshotError(w, 404, "editor_unavailable")
@@ -791,6 +825,10 @@ func (h *editorHost) handler(trusted func(*http.Request) bool) http.Handler {
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(editorOpenWait + 2*editorOpenTime))
 			opened := false
 			for deadline := time.Now().Add(editorOpenWait); !opened; {
+				if code := h.editorRule(); code != "" {
+					writeEditorRule(w, code)
+					return
+				}
 				if opened = h.open(r.Context(), file, body.Line, body.EndLine); opened || time.Now().After(deadline) || r.Context().Err() != nil {
 					break
 				}
@@ -826,7 +864,9 @@ func editorJSON(w http.ResponseWriter, body any) {
 
 // Stop only the fixed product service or the child this host started, never a
 // browser-supplied PID. This stops all of the person's editor windows.
-func (h *editorHost) stop(ctx context.Context) error {
+func (h *editorHost) stop(ctx context.Context) error { return h.stopEditor(ctx, false) }
+
+func (h *editorHost) stopEditor(ctx context.Context, forRule bool) error {
 	// Do not queue an explicit stop behind startup's long health wait: it
 	// could otherwise act only after this request's response deadline.
 	if !h.mu.TryLock() {
@@ -835,6 +875,9 @@ func (h *editorHost) stop(ctx context.Context) error {
 	defer h.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, editorStopTime)
 	defer cancel()
+	if forRule && (h.editorRule() == "" || h.child == nil && h.probe(ctx) == editorGone) {
+		return nil
+	}
 	if h.survives() {
 		cmd := exec.CommandContext(ctx, "systemctl", "--user", "stop", editorUnit+".service")
 		cmd.Env = append(h.env(h.dir()), "DBUS_SESSION_BUS_ADDRESS=unix:path="+filepath.Join(h.runtimeDir, "bus"))

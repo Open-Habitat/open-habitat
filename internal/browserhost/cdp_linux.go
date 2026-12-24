@@ -130,6 +130,8 @@ type cdpMux struct {
 	// blocked are the host names the browser does not open; set once
 	// before the mux serves.
 	blocked []string
+	// A disposable session cannot set a persistent download destination.
+	disposableDownloads string
 	// Download notifications are browser-wide. A subscription belongs to
 	// the agent's current turn, not to the next person's clicks.
 	downloadEvents  bool
@@ -573,6 +575,16 @@ func (m *cdpMux) fromAgent(a *agentConn, msg []byte) error {
 		a.deliver(errorReply(fields, clipboardRefused))
 		return nil
 	}
+	if m.refusesDownloadPath(fields) {
+		m.mu.Lock()
+		own := m.agent == a
+		m.mu.Unlock()
+		if !own {
+			return io.EOF
+		}
+		a.deliver(errorReply(fields, "use the disposable session's default download directory"))
+		return nil
+	}
 	if m.refusesAddress(fields) {
 		m.mu.Lock()
 		own := m.agent == a
@@ -603,6 +615,25 @@ func (m *cdpMux) fromAgent(a *agentConn, msg []byte) error {
 	out := m.forwardLocked(a, fields)
 	m.mu.Unlock()
 	return m.writeChrome(out)
+}
+
+func (m *cdpMux) refusesDownloadPath(fields map[string]json.RawMessage) bool {
+	if m.disposableDownloads == "" {
+		return false
+	}
+	var method string
+	_ = json.Unmarshal(fields["method"], &method)
+	if method != "Browser.setDownloadBehavior" && method != "Page.setDownloadBehavior" {
+		return false
+	}
+	var params struct{ Behavior, DownloadPath string }
+	if json.Unmarshal(fields["params"], &params) != nil {
+		return true
+	}
+	if params.Behavior == "allow" || params.Behavior == "allowAndName" {
+		return params.DownloadPath != m.disposableDownloads
+	}
+	return params.DownloadPath != ""
 }
 
 func (m *cdpMux) forwardLocked(a *agentConn, fields map[string]json.RawMessage) []byte {

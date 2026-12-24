@@ -87,7 +87,7 @@ func Allowed(id ID) Bounds {
 		return Bounds{Min: &low, Max: &high}
 	case AIProviders:
 		return Bounds{Routes: aiRouteChoices()}
-	case AIOwnKeys, MailAccounts:
+	case AIOwnKeys, MailAccounts, Editor, ReadPage:
 		return Bounds{Choices: []json.RawMessage{json.RawMessage(`true`), json.RawMessage(`false`)}}
 	case GoogleMaxLevel, DropboxMaxLevel:
 		levels := googleLevels
@@ -107,6 +107,8 @@ func Allowed(id ID) Bounds {
 		return b
 	case ExperimentSet:
 		return Bounds{Members: experimentIDs()}
+	case ServerBrowser:
+		return Bounds{Choices: []json.RawMessage{json.RawMessage(`"full"`), json.RawMessage(`"nosave"`), json.RawMessage(`"off"`)}}
 	case SharedConversations:
 		return Bounds{Choices: []json.RawMessage{json.RawMessage(`"full"`), json.RawMessage(`"talk"`), json.RawMessage(`"off"`)}}
 	case EditorExtensions:
@@ -168,7 +170,7 @@ func (s AdminState) Preview(e Edit) (json.RawMessage, bool, error) {
 	switch e.ID {
 	case AIProviders:
 		return v, narrowerAIProviders(f.Value, v), nil
-	case AIOwnKeys, MailAccounts:
+	case AIOwnKeys, MailAccounts, Editor, ReadPage:
 		return v, string(f.Value) == "true" && string(v) == "false", nil
 	case MicrosoftMaxLevel:
 		return v, narrowerMicrosoft(f.Value, v), nil
@@ -176,6 +178,11 @@ func (s AdminState) Preview(e Edit) (json.RawMessage, bool, error) {
 		return v, narrowerCloud(f.Value, v), nil
 	case ExperimentSet:
 		return v, narrowerExperiments(f.Value, v), nil
+	case ServerBrowser:
+		rank := func(b json.RawMessage) int {
+			return slices.IndexFunc(browserModes, func(m BrowserMode) bool { return string(b) == fmt.Sprintf("%q", m) })
+		}
+		return v, rank(v) > rank(f.Value), nil
 	case SharedConversations:
 		return v, narrowerShared(f.Value, v), nil
 	case EditorExtensions:

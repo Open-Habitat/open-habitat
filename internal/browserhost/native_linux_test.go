@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -92,6 +93,11 @@ func (n *nativeCDP) close() { n.c.Close() }
 
 func nativeHost(t *testing.T, chrome string, args ...string) (dir string, stop func()) {
 	t.Helper()
+	return nativeHostConfig(t, chrome, nil, args...)
+}
+
+func nativeHostConfig(t *testing.T, chrome string, configure func(*Config), args ...string) (dir string, stop func()) {
+	t.Helper()
 	spec := os.Getenv("OH_BROWSER_NATIVE")
 	if spec == "" {
 		t.Skip("set OH_BROWSER_NATIVE=<Xvnc>:<Chrome> for native browser evidence")
@@ -109,11 +115,13 @@ func nativeHost(t *testing.T, chrome string, args ...string) (dir string, stop f
 	home := filepath.Join(root, "home")
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() {
-		done <- Run(ctx, Config{Dir: dir, Xvnc: xvnc, Chrome: chrome, Profile: filepath.Join(home, "profile"), Cache: filepath.Join(home, "cache"),
-			Idle: time.Hour, Width: 1280, Height: 800, Env: []string{"HOME=" + home, "LANG=C.UTF-8", "PATH=/usr/bin:/bin"}, ChromeArgs: args,
-			Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))})
-	}()
+	cfg := Config{Dir: dir, Xvnc: xvnc, Chrome: chrome, Profile: filepath.Join(home, "profile"), Cache: filepath.Join(home, "cache"),
+		Idle: time.Hour, Width: 1280, Height: 800, Env: []string{"HOME=" + home, "LANG=C.UTF-8", "PATH=/usr/bin:/bin"}, ChromeArgs: args,
+		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))}
+	if configure != nil {
+		configure(&cfg)
+	}
+	go func() { done <- Run(ctx, cfg) }()
 	deadline := time.Now().Add(40 * time.Second)
 	for {
 		if st, err := nativeStatus(dir); err == nil && len(st.Windows) > 0 {
@@ -133,6 +141,37 @@ func nativeHost(t *testing.T, chrome string, args ...string) (dir string, stop f
 			t.Error("the browser did not stop")
 		}
 	}
+}
+
+func TestNativeNoSaveUsesOnlyItsDisposableProfile(t *testing.T) {
+	var allowed atomic.Bool
+	allowed.Store(true)
+	runtime := t.TempDir()
+	var normal string
+	dir, stop := nativeHostConfig(t, "", func(cfg *Config) {
+		cfg.NoSaveDir, cfg.Allowed = runtime, allowed.Load
+		normal = cfg.Profile
+	}, "--disable-background-networking")
+	defer stop()
+	st, err := nativeStatus(dir)
+	if err != nil || !st.NoSave || !strings.HasPrefix(st.Downloads, runtime+"/session-") {
+		t.Fatalf("disposable host status: %+v %v", st, err)
+	}
+	if _, err := os.Stat(normal); !os.IsNotExist(err) {
+		t.Fatalf("ordinary profile was used: %v", err)
+	}
+	if _, err := os.Stat(st.Downloads); err != nil {
+		t.Fatalf("default download directory: %v", err)
+	}
+	allowed.Store(false)
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := nativeStatus(dir); err != nil {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatal("disposable host still serving after rule changed")
 }
 
 func nativeStatus(dir string) (Status, error) {

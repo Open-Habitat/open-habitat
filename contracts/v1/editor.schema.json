@@ -17,7 +17,7 @@
       "required": ["schema_version", "state", "survives_restart"],
       "properties": {
         "schema_version": {"const": 1},
-        "state": {"enum": ["unavailable", "stopped", "running"]},
+        "state": {"enum": ["unavailable", "stopped", "running", "site_off", "rules_unavailable"]},
         "survives_restart": {"type": "boolean"}
       }
     },

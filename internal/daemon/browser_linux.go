@@ -25,6 +25,8 @@ import (
 	"github.com/open-habitat/open-habitat/internal/browserhost"
 	"github.com/open-habitat/open-habitat/internal/chromeruntime"
 	"github.com/open-habitat/open-habitat/internal/deathsig"
+	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/siterules/installed"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"github.com/open-habitat/open-habitat/internal/wsframe"
 	"golang.org/x/sys/unix"
@@ -87,6 +89,7 @@ type browserHost struct {
 	extraArgs    []string
 	start        func(dir string) error
 	installed    func() bool
+	policy       func() (siterules.BrowserMode, bool)
 
 	mu    sync.Mutex
 	child *exec.Cmd
@@ -103,6 +106,11 @@ func newBrowserHost(ctx context.Context, cfg transport.Config, log *slog.Logger)
 	if exe, err := os.Executable(); err == nil {
 		h.self = launchedExecutable(exe, os.Args[0])
 	}
+	h.policy = func() (siterules.BrowserMode, bool) {
+		mode, _, _, ok := installed.ToolRules()
+		return mode, ok
+	}
+	go h.watchPolicy()
 	return h
 }
 
@@ -114,12 +122,16 @@ type BrowserFixture struct {
 	// Installed, when set, says whether the server has the browser's
 	// programs, so the app's explanation can be exercised.
 	Installed func() bool
+	Policy    func() (siterules.BrowserMode, bool)
 }
 
 // MountBrowserFixture serves the browser routes in the synthetic browser
 // host and returns its agent routes.
 func MountBrowserFixture(ctx context.Context, mux *http.ServeMux, cfg transport.Config, trusted func(*http.Request) bool, f BrowserFixture, log *slog.Logger) map[string]http.Handler {
-	h := &browserHost{cfg: cfg, ctx: ctx, log: log, privateDir: f.Dir, start: f.Start, installed: f.Installed, trusted: func(string) bool { return false }}
+	h := &browserHost{cfg: cfg, ctx: ctx, log: log, privateDir: f.Dir, start: f.Start, installed: f.Installed, policy: f.Policy, trusted: func(string) bool { return false }}
+	if h.policy != nil {
+		go h.watchPolicy()
+	}
 	h.mount(mux, trusted)
 	return h.agentRoutes()
 }
@@ -145,10 +157,17 @@ func (h *browserHost) readyForLaunch(ctx context.Context) bool {
 // survives is the editor's rule: a user service only when the person
 // lingers and their user manager runs.
 func (h *browserHost) survives() bool {
-	if h.start != nil || h.runtimeDir == "" || h.systemdRun == "" {
+	if !h.userManager() {
 		return false
 	}
 	if _, err := os.Stat(filepath.Join(h.lingerDir, h.cfg.Username)); err != nil {
+		return false
+	}
+	return true
+}
+
+func (h *browserHost) userManager() bool {
+	if h.start != nil || h.runtimeDir == "" || h.systemdRun == "" {
 		return false
 	}
 	info, err := os.Stat(filepath.Join(h.runtimeDir, "bus"))
@@ -156,19 +175,48 @@ func (h *browserHost) survives() bool {
 }
 
 func (h *browserHost) dir() string {
+	mode, err := h.allowedMode()
+	if err != nil {
+		return ""
+	}
+	return h.dirFor(mode)
+}
+
+func (h *browserHost) dirFor(mode siterules.BrowserMode) string {
+	if mode == siterules.BrowserNoSave && h.start == nil && h.runtimeDir != "" {
+		return filepath.Join(h.runtimeDir, browserhost.NoSaveRuntime, "sockets")
+	}
 	if h.survives() {
 		return filepath.Join(h.runtimeDir, "open-habitat", "browser")
 	}
 	return h.privateDir
 }
 
-func (h *browserHost) control() *http.Client { return browserhost.ControlClient(h.dir()) }
+func (h *browserHost) control() *http.Client { return browserControl(h.dir()) }
+
+func browserControl(dir string) *http.Client {
+	// Never dial a relative path after a policy read failed.
+	if dir == "" {
+		return &http.Client{Transport: closedBrowserTransport{}}
+	}
+	return browserhost.ControlClient(dir)
+}
+
+type closedBrowserTransport struct{}
+
+func (closedBrowserTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errBrowserModeChanged
+}
 
 // hostStatus asks the host; an error means it does not answer.
 func (h *browserHost) hostStatus(ctx context.Context) (browserhost.Status, error) {
+	return browserStatusAt(ctx, h.dir())
+}
+
+func browserStatusAt(ctx context.Context, dir string) (browserhost.Status, error) {
 	var st browserhost.Status
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://browser"+browserhost.StatusPath, nil)
-	res, err := h.control().Do(req)
+	res, err := browserControl(dir).Do(req)
 	if err != nil {
 		return st, err
 	}
@@ -249,34 +297,67 @@ func (h *browserHost) ensure(ctx context.Context) error {
 	startedAt := time.Now()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.start != nil && !h.available() {
-		return errBrowserUnavailable
-	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if h.running(ctx) {
-		return nil
+	mode, err := h.allowedMode()
+	if err != nil {
+		return err
+	}
+	if h.start != nil && !h.available() {
+		return errBrowserUnavailable
+	}
+	dir := h.dirFor(mode)
+	otherMode := siterules.BrowserFull
+	if mode == siterules.BrowserFull {
+		otherMode = siterules.BrowserNoSave
+	}
+	if other := h.dirFor(otherMode); other != dir && !h.sessionGone(other) {
+		if err := h.stopAt(ctx, other); err != nil {
+			return err
+		}
+	}
+	statusCtx, cancelStatus := context.WithTimeout(ctx, 3*time.Second)
+	currentHost, statusErr := browserStatusAt(statusCtx, dir)
+	cancelStatus()
+	if statusErr == nil {
+		if currentHost.NoSave == (mode == siterules.BrowserNoSave) {
+			return nil
+		}
+		if err := h.stopAt(ctx, dir); err != nil {
+			return err
+		}
 	}
 	if !h.readyForLaunch(ctx) {
 		return errBrowserUnavailable
 	}
 	// A host that answers slowly still holds the browser; only one that is
 	// gone may be replaced.
-	if !h.gone() {
+	if !browserGone(dir) {
 		return errors.New("browser state unknown")
 	}
 	if h.child != nil {
 		return errors.New("browser starting or stopping")
 	}
-	survives := h.survives()
-	dir := h.dir()
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
+	nosave := mode == siterules.BrowserNoSave
+	if nosave && h.start == nil && !h.userManager() {
+		return errNoSaveUnavailable
 	}
-	var st unix.Stat_t
-	if unix.Lstat(dir, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFDIR || int(st.Uid) != os.Getuid() || st.Mode&0o077 != 0 {
-		return errors.New("unsafe browser directory")
+	survives := h.survives() || nosave
+	// systemd creates and reclaims the disposable parent, including sockets.
+	if !nosave || h.start != nil {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+		var st unix.Stat_t
+		if unix.Lstat(dir, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFDIR || int(st.Uid) != os.Getuid() || st.Mode&0o077 != 0 {
+			return errors.New("unsafe browser directory")
+		}
+	}
+	if current, err := h.allowedMode(); err != nil {
+		return err
+	} else if current != mode {
+		return errBrowserModeChanged
 	}
 	switch {
 	case h.start != nil:
@@ -285,7 +366,14 @@ func (h *browserHost) ensure(ctx context.Context) error {
 		}
 	case survives:
 		// One renderer's OOM kill must not stop the whole browser.
-		args := []string{"--user", "--quiet", "--collect", "--unit=" + browserUnit, "--description=Open Habitat server browser", "-p", "WorkingDirectory=" + h.cfg.Home, "-p", "OOMPolicy=continue"}
+		unit := browserUnit
+		if nosave {
+			unit = browserhost.NoSaveRuntime
+		}
+		args := []string{"--user", "--quiet", "--collect", "--unit=" + unit, "--description=Open Habitat server browser", "-p", "WorkingDirectory=" + h.cfg.Home, "-p", "OOMPolicy=continue"}
+		if nosave {
+			args = append(args, "-p", "RuntimeDirectory="+browserhost.NoSaveRuntime, "-p", "RuntimeDirectoryMode=0700", "-p", "RuntimeDirectoryPreserve=no", "-p", "LimitCORE=0")
+		}
 		for _, kv := range h.env() {
 			args = append(args, "--setenv="+kv)
 		}
@@ -319,6 +407,11 @@ func (h *browserHost) ensure(ctx context.Context) error {
 	}
 	deadline := time.Now().Add(browserStartTime)
 	for time.Now().Before(deadline) {
+		if current, err := h.allowedMode(); err != nil {
+			return err
+		} else if current != mode {
+			return errBrowserModeChanged
+		}
 		if h.running(ctx) {
 			h.log.Info("browser_start", "outcome", "accepted", "reason", map[bool]string{true: "user_service", false: "daemon_child"}[survives], "duration_ms", time.Since(startedAt).Milliseconds())
 			return nil
@@ -335,8 +428,11 @@ func (h *browserHost) ensure(ctx context.Context) error {
 
 // gone reports whether nobody listens on the host's control socket: only
 // that proves the host has ended. A slow answer says nothing.
-func (h *browserHost) gone() bool {
-	c, err := net.DialTimeout("unix", filepath.Join(h.dir(), browserhost.ControlSocket), time.Second)
+func browserGone(dir string) bool {
+	if dir == "" {
+		return true
+	}
+	c, err := net.DialTimeout("unix", filepath.Join(dir, browserhost.ControlSocket), time.Second)
 	if err == nil {
 		c.Close()
 		return false
@@ -344,32 +440,59 @@ func (h *browserHost) gone() bool {
 	return errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ENOENT)
 }
 
+// The disposable session is not done while its service-managed data still
+// exists, even after the control socket has closed or before it opened.
+func (h *browserHost) sessionGone(dir string) bool {
+	if h.runtimeDir != "" && h.start == nil && dir == h.dirFor(siterules.BrowserNoSave) {
+		_, err := os.Lstat(filepath.Dir(dir))
+		return errors.Is(err, os.ErrNotExist)
+	}
+	return browserGone(dir)
+}
+
 // stop asks the host to close Chrome, which saves the session it restores;
 // the host keeps its control socket until Chrome and the display have
 // gone. A host that has not ended in time is stopped through its unit or
 // as the child.
 func (h *browserHost) stop(ctx context.Context) error {
+	if !h.mu.TryLock() {
+		return errBrowserModeChanged
+	}
+	defer h.mu.Unlock()
+	full, nosave := h.dirFor(siterules.BrowserFull), h.dirFor(siterules.BrowserNoSave)
+	err := h.stopAt(ctx, full)
+	if nosave != full && !h.sessionGone(nosave) {
+		err = errors.Join(err, h.stopAt(ctx, nosave))
+	}
+	return err
+}
+
+// stopAt runs with the launch lock held, so it cannot stop a replacement.
+func (h *browserHost) stopAt(ctx context.Context, dir string) error {
 	ctx, cancel := context.WithTimeout(ctx, browserStopTime)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://browser"+browserhost.StopPath, nil)
-	if res, err := h.control().Do(req); err == nil {
+	if res, err := browserControl(dir).Do(req); err == nil {
 		res.Body.Close()
 	}
-	for !h.gone() {
+	for !h.sessionGone(dir) {
 		select {
 		case <-ctx.Done():
-			h.mu.Lock()
-			child := h.child
-			h.mu.Unlock()
-			if h.survives() {
-				cmd := exec.Command("systemctl", "--user", "stop", browserUnit+".service")
+			child, unit := h.child, browserUnit
+			if h.start == nil && h.runtimeDir != "" && dir == h.dirFor(siterules.BrowserNoSave) {
+				child, unit = nil, browserhost.NoSaveRuntime
+			}
+			if child == nil && h.userManager() {
+				stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+				defer cancel()
+				cmd := exec.CommandContext(stopCtx, "systemctl", "--user", "stop", unit+".service")
 				cmd.Env = append(h.env(), "DBUS_SESSION_BUS_ADDRESS=unix:path="+filepath.Join(h.runtimeDir, "bus"))
 				_ = cmd.Run()
 			} else if child != nil {
 				_ = syscall.Kill(-child.Process.Pid, syscall.SIGKILL)
 			}
 			for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
-				if h.gone() {
+				if h.sessionGone(dir) {
 					return nil
 				}
 			}
@@ -387,6 +510,8 @@ type browserView struct {
 	State           string               `json:"state"`
 	SurvivesRestart bool                 `json:"survives_restart"`
 	Control         string               `json:"control,omitempty"`
+	Rule            string               `json:"rule,omitempty"`
+	Downloads       string               `json:"-"`
 	AgentConnected  bool                 `json:"agent_connected"`
 	Windows         []browserWindow      `json:"windows"`
 	Pointer         *browserhost.Pointer `json:"pointer,omitempty"`
@@ -412,25 +537,38 @@ func clipRunes(s string, n int) string {
 
 func (h *browserHost) view(ctx context.Context) browserView {
 	v := browserView{SchemaVersion: 1, State: "stopped", SurvivesRestart: h.survives(), Windows: []browserWindow{}}
+	mode, ruleErr := h.allowedMode()
+	if ruleErr != nil {
+		v.State, v.Rule = "unavailable", browserRuleCode(ruleErr)
+		return v
+	}
 	if h.start != nil && !h.available() {
 		v.State = "unavailable"
 		return v
+	}
+	if mode == siterules.BrowserNoSave {
+		v.Rule = "nosave"
 	}
 	cctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	// The running process was verified at launch. A package replacement
 	// must not disconnect it while apt is still configuring the next one.
-	if st, err := h.hostStatus(cctx); err == nil {
-		return h.fromHost(st, v.SurvivesRestart)
+	if st, err := h.hostStatus(cctx); err == nil && st.NoSave == (mode == siterules.BrowserNoSave) {
+		return h.fromHost(st, v.SurvivesRestart || st.NoSave)
 	}
 	if !h.available() {
-		v.State = "unavailable"
+		v.State, v.Rule = "unavailable", ""
+	} else if mode == siterules.BrowserNoSave && h.start == nil && !h.userManager() {
+		v.State, v.Rule = "unavailable", "browser_nosave_unavailable"
 	}
 	return v
 }
 
 func (h *browserHost) fromHost(st browserhost.Status, survives bool) browserView {
 	v := browserView{SchemaVersion: 1, State: "running", SurvivesRestart: survives, Control: "agent", AgentConnected: st.Agent, Windows: []browserWindow{}}
+	if st.NoSave {
+		v.Rule, v.Downloads = "nosave", st.Downloads
+	}
 	if st.Control == "person" {
 		v.Control = "person"
 	}
@@ -474,6 +612,9 @@ func (h *browserHost) handler(trusted func(*http.Request) bool) http.Handler {
 			snapshotError(w, 403, "cross_user_denied")
 			return
 		}
+		if r.URL.Path != BrowserPath && r.URL.Path != BrowserStopPath && r.URL.Path != BrowserStartPath && !h.allowHostRequest(w, r) {
+			return
+		}
 		switch {
 		case r.URL.Path == BrowserPath && r.Method == http.MethodGet && browserBodyless(r):
 			historyJSON(w, h.view(r.Context()))
@@ -482,6 +623,9 @@ func (h *browserHost) handler(trusted func(*http.Request) bool) http.Handler {
 			ctx, cancel := context.WithTimeout(r.Context(), browserStartTime+5*time.Second)
 			defer cancel()
 			if err := h.ensure(ctx); err != nil {
+				if writeBrowserRuleProblem(w, err) {
+					return
+				}
 				if errors.Is(err, errBrowserUnavailable) {
 					writeSnapshotProblem(w, 404, chromeruntime.Code, chromeruntime.Hint, nil)
 					return
@@ -602,7 +746,11 @@ func (h *browserHost) serveView(w http.ResponseWriter, r *http.Request) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
-	vnc, err := net.DialTimeout("unix", filepath.Join(h.dir(), browserhost.VNCSocket), 3*time.Second)
+	mode, err := h.allowedMode()
+	if writeBrowserRuleProblem(w, err) {
+		return
+	}
+	vnc, err := net.DialTimeout("unix", filepath.Join(h.dirFor(mode), browserhost.VNCSocket), 3*time.Second)
 	if err != nil {
 		snapshotError(w, 409, "browser_not_running")
 		return
@@ -691,10 +839,17 @@ func (h *browserHost) serveView(w http.ResponseWriter, r *http.Request) {
 		ping := time.NewTicker(browserViewPing)
 		defer ping.Stop()
 		last := time.Now()
+		policy := time.NewTicker(time.Second)
+		defer policy.Stop()
 		for {
 			select {
 			case <-stop:
 				return
+			case <-policy.C:
+				if current, err := h.allowedMode(); err != nil || current != mode {
+					done <- "site_rule_changed"
+					return
+				}
 			case <-ping.C:
 				if write(wsframe.OpPing, nil) != nil {
 					done <- "browser_write_failed"
@@ -720,6 +875,10 @@ func (h *browserHost) serveView(w http.ResponseWriter, r *http.Request) {
 func (h *browserHost) agentRoutes() map[string]http.Handler {
 	status := func(w http.ResponseWriter, r *http.Request) {
 		v := h.view(r.Context())
+		if v.State == "unavailable" && v.Rule != "" && v.Rule != "nosave" {
+			writeBrowserRuleCode(w, v.Rule)
+			return
+		}
 		// An explicit agent status read should agree with start about an
 		// installed but unverified runtime. The UI's frequent polls don't
 		// rescan the package bytes; a refused start carries that condition.
@@ -730,6 +889,9 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 		out := map[string]any{"schema_version": 1, "state": v.State, "agent_connected": v.AgentConnected, "windows": v.Windows,
 			"skill_command":              "open-habitat skill print browser",
 			"default_download_directory": browserhost.DefaultDownloadDirectory(filepath.Join(h.cfg.Home, ".local", "share", "open-habitat", "browser", "profile"))}
+		if v.Rule == "nosave" {
+			out["default_download_directory"] = v.Downloads
+		}
 		if v.State == "running" {
 			out["control"] = v.Control
 			out["socket_path"] = filepath.Join(h.dir(), browserhost.CDPSocket)
@@ -757,6 +919,9 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 			ctx, cancel := context.WithTimeout(r.Context(), browserStartTime+5*time.Second)
 			defer cancel()
 			if err := h.ensure(ctx); err != nil {
+				if writeBrowserRuleProblem(w, err) {
+					return
+				}
 				if errors.Is(err, errBrowserUnavailable) {
 					writeSnapshotProblem(w, 404, chromeruntime.Code, chromeruntime.Hint, nil)
 					return
@@ -780,6 +945,9 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 			dec.DisallowUnknownFields()
 			if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF || (body.Window != "" && !browserhost.TargetPattern.MatchString(body.Window)) || (body.Clear && (body.Text != "" || body.Window != "")) || (!body.Clear && (strings.TrimSpace(body.Text) == "" || len([]rune(body.Text)) > 300)) {
 				snapshotError(w, 400, "invalid_arguments")
+				return
+			}
+			if !h.allowHostRequest(w, r) {
 				return
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
