@@ -207,7 +207,9 @@ export function railNow({
     // the conversation shows it in Käynnissä meanwhile.
     const mark = (current ?? a).turn_mark;
     const dismissed = mark?.state === "not_now" && mark.reply_id === reply?.id;
-    const questions = (current ?? a).open_questions ?? [];
+    const questions = ((current ?? a).open_questions ?? []).filter(
+      (q) => !q.withdrawn,
+    );
     const questionSetAside =
       mark?.state === "not_now" &&
       questions.length > 0 &&

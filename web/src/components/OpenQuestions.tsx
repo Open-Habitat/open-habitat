@@ -1,9 +1,11 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import type { QuestionExchange } from "../app/snapshot";
 import { useText } from "../i18n";
 import { openQuestionsText } from "../text/openQuestions";
 import { ControlButton } from "./ControlElements";
 import { webAddress } from "./fileRefs";
 import { Icon } from "./Icon";
+import { isImeKey } from "./ime";
 import { Markdown } from "./Markdown";
 import { TextArea } from "./Primitives";
 import "./NextWaitingRow.css";
@@ -27,6 +29,14 @@ export type PanelQuestion = {
     recommended?: number;
     ready?: readonly { question: string; answer: string }[];
     send?: (answer: string) => void;
+    readOnly?: boolean;
+    thread?: readonly QuestionExchange[];
+    withdrawn?: string;
+    recommendationChanged?: boolean;
+    priorRecommendation?: number;
+    askDraft?: string;
+    changeAskDraft?: (text: string) => void;
+    ask?: (text: string) => void;
   };
 };
 
@@ -34,13 +44,19 @@ export function OpenQuestionsNotice({
   questions,
   pressed,
   onToggle,
+  keepClose = false,
 }: {
   questions: readonly PanelQuestion[];
   pressed: boolean;
+  keepClose?: boolean;
   onToggle: (opener: HTMLButtonElement) => void;
 }) {
   const t = useText(openQuestionsText);
-  if (!questions.length) return null;
+  questions = questions.filter((q) => !q.page?.withdrawn);
+  if (!questions.length && !(keepClose && pressed)) return null;
+  const hasReply = questions.some((q) =>
+    q.page?.thread?.some((exchange) => exchange.reply_id),
+  );
   const live = questions.find((q) => q.source === "live");
   const count = t.count(questions.length);
   return (
@@ -57,7 +73,9 @@ export function OpenQuestionsNotice({
         <span className="ah-next-title">
           {live ? t.blocked(live.text) : count}
         </span>
-        <span className="ah-next-det">{live ? count : ""}</span>
+        <span className="ah-next-det">
+          {live ? count : hasReply && !pressed ? t.clarificationReplied : ""}
+        </span>
         <span className="ah-next-go">
           {pressed ? t.close : t.show}{" "}
           <Icon name={pressed ? "cross" : "forward"} />
@@ -91,6 +109,7 @@ export function OpenQuestionsList({
         onBack={() => select(undefined)}
       />
     );
+  questions = questions.filter((q) => !q.page?.withdrawn);
   if (!questions.length) return <p className="ah-question-empty">{t.empty}</p>;
   return (
     <ul className="ah-question-list">
@@ -109,6 +128,11 @@ export function OpenQuestionsList({
           {question.page ? (
             <>
               {question.page.offers}
+              {question.page.thread?.some((exchange) => exchange.reply_id) && (
+                <p className="ah-question-thread-status">
+                  {t.clarificationReplied}
+                </p>
+              )}
               <QuestionChoices question={question} />
               <ControlButton
                 variant="quiet"
@@ -198,35 +222,64 @@ function QuestionText({ question }: { question: PanelQuestion }) {
 
 function QuestionChoices({ question }: { question: PanelQuestion }) {
   const t = useText(openQuestionsText);
+  const latest = question.page?.thread?.findLast(
+    (exchange) => exchange.reply_id,
+  )?.reply_id;
+  const old = useRef(latest);
+  const guard = useRef(0);
+  useLayoutEffect(() => {
+    if (old.current !== latest) guard.current = performance.now() + 500;
+    old.current = latest;
+  }, [latest]);
   if (!question.page || !question.options?.length) return null;
   return (
     <div className="ah-question-choices">
-      {question.options.map((label, index) => (
-        <ControlButton
-          // biome-ignore lint/suspicious/noArrayIndexKey: The native option's immutable position is its identity, even if labels repeat.
-          key={index}
-          size="row"
-          className="ah-question-choice"
-          data-testid="open-question-choice"
-          data-recommended={question.page?.recommended === index || undefined}
-          isDisabled={!question.page?.send}
-          onPress={() => question.page?.send?.(label)}
-        >
-          <span>
-            <strong>{label}</strong>{" "}
-            {question.page?.recommended === index && (
+      {question.options.map((label, index) =>
+        question.page?.readOnly ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: The native option position is stable.
+          <div className="ah-question-choice" key={index}>
+            <strong>{label}</strong>
+            {question.page.recommended === index && (
               <span className="ah-question-recommendation">
                 {t.recommended}
               </span>
             )}
-          </span>
-          {question.page?.effects?.[index] && (
-            <span className="ah-question-effect">
-              {question.page.effects[index]}
+            {question.page.effects?.[index] && (
+              <span className="ah-question-effect">
+                {question.page.effects[index]}
+              </span>
+            )}
+          </div>
+        ) : (
+          <ControlButton
+            // biome-ignore lint/suspicious/noArrayIndexKey: The native option's immutable position is its identity, even if labels repeat.
+            key={index}
+            size="row"
+            className="ah-question-choice"
+            data-testid="open-question-choice"
+            data-recommended={question.page?.recommended === index || undefined}
+            isDisabled={!question.page?.send}
+            onPress={() => {
+              if (performance.now() >= guard.current)
+                question.page?.send?.(label);
+            }}
+          >
+            <span>
+              <strong>{label}</strong>{" "}
+              {question.page?.recommended === index && (
+                <span className="ah-question-recommendation">
+                  {t.recommended}
+                </span>
+              )}
             </span>
-          )}
-        </ControlButton>
-      ))}
+            {question.page?.effects?.[index] && (
+              <span className="ah-question-effect">
+                {question.page.effects[index]}
+              </span>
+            )}
+          </ControlButton>
+        ),
+      )}
     </div>
   );
 }
@@ -254,7 +307,13 @@ function QuestionPage({
   onBack: () => void;
 }) {
   const t = useText(openQuestionsText);
-  const [answering, setAnswering] = useState(() => !!question.page?.draft);
+  const [field, setField] = useState<"ask" | "answer" | undefined>(() =>
+    question.page?.askDraft
+      ? "ask"
+      : question.page?.draft
+        ? "answer"
+        : undefined,
+  );
   const [checkQuestion, setCheckQuestion] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
@@ -295,57 +354,181 @@ function QuestionPage({
           ))}
         </section>
       )}
-      <section className="ah-question-answers">
-        <h3>{t.yourAnswer}</h3>
-        <PendingAnswer answer={question.pendingAnswer} />
-        {question.pendingAnswer === undefined && page.offline && (
-          <p role="status">{t.offline}</p>
-        )}
-        <QuestionChoices question={question} />
-        {question.pendingAnswer === undefined &&
-          !answering &&
-          !!question.options?.length && (
-            <ControlButton
-              size="row"
-              variant="quiet"
-              className="ah-question-own"
-              data-testid="open-question-own"
-              onPress={() => setAnswering(true)}
+      <QuestionThread thread={page.thread} />
+      {!page.withdrawn &&
+        question.pendingAnswer === undefined &&
+        page.changeAskDraft &&
+        (field === "ask" ? (
+          <ClarificationField page={page} />
+        ) : (
+          <ControlButton
+            variant="quiet"
+            size="row"
+            data-testid="open-question-ask"
+            onPress={() => setField("ask")}
+          >
+            <Icon name="question" /> {t.askClarification}
+          </ControlButton>
+        ))}
+      {page.withdrawn ? (
+        <div
+          className="ah-question-pending"
+          role="status"
+          data-testid="open-question-withdrawn"
+        >
+          <p>{t.withdrawn}</p>
+          <Markdown text={page.withdrawn} />
+        </div>
+      ) : (
+        <section className="ah-question-answers">
+          <h3>{t.yourAnswer}</h3>
+          <PendingAnswer answer={question.pendingAnswer} />
+          {question.pendingAnswer === undefined && page.offline && (
+            <p role="status">{t.offline}</p>
+          )}
+          {page.recommendationChanged && (
+            <p
+              className="ah-question-thread-status"
+              role="status"
+              data-testid="open-question-recommendation-changed"
             >
-              <Icon name="pencil" /> {t.ownAnswer}
-            </ControlButton>
+              {page.priorRecommendation !== undefined &&
+              question.options?.[page.priorRecommendation]
+                ? t.recommendationWas(
+                    question.options[page.priorRecommendation],
+                  )
+                : t.recommendationChanged}
+            </p>
           )}
-        {question.pendingAnswer === undefined &&
-          (answering || !question.options?.length) && (
-            <div className="ah-question-field">
-              <TextArea
-                data-testid="open-question-answer-input"
-                rows={3}
-                label={t.answerMeaning}
-                value={page.draft}
-                onChange={(text) => {
-                  page.changeDraft(text);
-                  setCheckQuestion(false);
-                }}
-              />
-              {checkQuestion && <p role="status">{t.checkQuestion}</p>}
+          <QuestionChoices question={question} />
+          {!page.readOnly &&
+            question.pendingAnswer === undefined &&
+            field !== "answer" &&
+            (!!question.options?.length || field === "ask") && (
               <ControlButton
-                variant="primary"
                 size="row"
-                data-testid="open-question-send-answer"
-                isDisabled={!page.draft.trim() || !page.send}
-                onPress={() => {
-                  const answer = page.draft.trim();
-                  if (/[?？]$/.test(answer) && !checkQuestion)
-                    setCheckQuestion(true);
-                  else page.send?.(answer);
-                }}
+                variant="quiet"
+                className="ah-question-own"
+                data-testid="open-question-own"
+                onPress={() => setField("answer")}
               >
-                {checkQuestion ? t.sendAnyway : t.sendAnswer}
+                <Icon name="pencil" /> {t.ownAnswer}
               </ControlButton>
-            </div>
+            )}
+          {!page.readOnly &&
+            question.pendingAnswer === undefined &&
+            (field === "answer" ||
+              (field !== "ask" && !question.options?.length)) && (
+              <div className="ah-question-field">
+                <TextArea
+                  data-testid="open-question-answer-input"
+                  rows={3}
+                  label={t.answerMeaning}
+                  value={page.draft}
+                  onChange={(text) => {
+                    page.changeDraft(text);
+                    setCheckQuestion(false);
+                  }}
+                />
+                {checkQuestion && <p role="status">{t.checkQuestion}</p>}
+                <ControlButton
+                  variant="primary"
+                  size="row"
+                  data-testid="open-question-send-answer"
+                  isDisabled={!page.draft.trim() || !page.send}
+                  onPress={() => {
+                    const answer = page.draft.trim();
+                    if (/[?？]$/.test(answer) && !checkQuestion)
+                      setCheckQuestion(true);
+                    else page.send?.(answer);
+                  }}
+                >
+                  {checkQuestion ? t.sendAnyway : t.sendAnswer}
+                </ControlButton>
+              </div>
+            )}
+        </section>
+      )}
+    </section>
+  );
+}
+
+function ClarificationField({
+  page,
+}: {
+  page: NonNullable<PanelQuestion["page"]>;
+}) {
+  const t = useText(openQuestionsText);
+  const input = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    input.current?.querySelector("textarea")?.focus();
+  }, []);
+  const text = page.askDraft?.trim() ?? "";
+  const tooLong = new TextEncoder().encode(text).length > 2000;
+  const slash = text.startsWith("/");
+  const enabled = !!(page.ask && text && !tooLong && !slash);
+  return (
+    <div className="ah-question-field ah-question-ask-field" ref={input}>
+      <TextArea
+        data-testid="open-question-clarification-input"
+        rows={3}
+        label={t.clarificationMeaning}
+        value={page.askDraft ?? ""}
+        error={
+          tooLong
+            ? t.clarificationTooLong
+            : slash
+              ? t.clarificationSlash
+              : undefined
+        }
+        onChange={(value) => page.changeAskDraft?.(value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.shiftKey || isImeKey(event))
+            return;
+          event.preventDefault();
+          if (!enabled) return;
+          input.current?.querySelector<HTMLButtonElement>("button")?.click();
+        }}
+      />
+      <ControlButton
+        variant="primary"
+        size="row"
+        data-testid="open-question-send-clarification"
+        isDisabled={!enabled}
+        onPress={() => page.ask?.(text)}
+      >
+        {t.ask}
+      </ControlButton>
+    </div>
+  );
+}
+
+function QuestionThread({ thread }: { thread?: readonly QuestionExchange[] }) {
+  const t = useText(openQuestionsText);
+  if (!thread?.length) return null;
+  return (
+    <section
+      className="ah-question-thread"
+      data-testid="open-question-thread"
+      aria-label={t.clarifications}
+    >
+      <h3>{t.clarifications}</h3>
+      {thread.map((exchange, index) => (
+        <details key={exchange.id} open={index === thread.length - 1}>
+          <summary>{exchange.text}</summary>
+          {exchange.reply ? (
+            <Markdown text={exchange.reply} />
+          ) : (
+            <p className="ah-question-thread-status" role="status">
+              {exchange.state === "queued"
+                ? t.clarificationQueued
+                : exchange.state === "unanswered"
+                  ? t.clarificationUnanswered
+                  : t.clarificationWorking}
+            </p>
           )}
-      </section>
+        </details>
+      ))}
     </section>
   );
 }

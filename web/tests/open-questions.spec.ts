@@ -282,6 +282,126 @@ for (const width of [1440, 390]) {
 }
 
 for (const width of [1440, 390]) {
+  test(`Ketju queues, replies and leaves the decision open (${width}px)`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await open(page, width === 390 ? "fi" : "en-US");
+    const url = page.url();
+    const session = await (await page.request.get("/auth/session")).json();
+    expect(
+      (
+        await page.request.put("/api/v1/account/preferences", {
+          headers: {
+            Origin: new URL(url).origin,
+            "X-Agent-Host-CSRF": session.csrf,
+          },
+          data: { experimental: { "open-question-pages": true } },
+        })
+      ).ok(),
+    ).toBe(true);
+    await page.reload();
+    await send(page, "Fixture: open backup clarification");
+    await expect(notice(page)).toBeVisible();
+    await page.request.get("/fixture/scenario?value=pi-visual-hold");
+    await page.getByTestId("message-input").fill("Hold before replying");
+    await page.getByTestId("send").click();
+    await expect(page.getByTestId("composer-stop")).toBeVisible();
+    const detail = (p: Page) => panel(p).getByTestId("open-question-details");
+    const thread = (p: Page) => panel(p).getByTestId("open-question-thread");
+    await notice(page).click();
+    await detail(page).click();
+    const questionPage = panel(page).getByTestId("open-question-page");
+    const first = "What is in the backups?";
+    await questionPage.getByTestId("open-question-ask").click();
+    const input = questionPage.getByTestId("open-question-clarification-input");
+    await input.fill(first);
+    await input.press("Enter");
+    await expect(thread(page)).toContainText(first);
+    await expect(thread(page)).toContainText(/Queued|Jonossa/);
+    await expect(
+      questionPage.getByTestId("open-question-choice").last(),
+    ).toHaveAttribute("data-recommended", "true");
+    await page.screenshot({
+      path: info.outputPath(`ketju-queued-${width}.png`),
+    });
+
+    const other = await page.context().newPage();
+    await other.setViewportSize({ width, height: 900 });
+    await other.goto(url);
+    await notice(other).click();
+    await detail(other).click();
+    await expect(thread(other)).toContainText(/Queued|Jonossa/);
+    await other.reload();
+    await detail(other).click();
+    await expect(thread(other)).toContainText(first);
+    // Leave the second window at the composer while the reply comes in.
+    if (width === 390) await other.getByTestId("slot-conversation").click();
+    else await notice(other).click();
+    await page.request.get("/fixture/scenario?value=ready");
+    const reply =
+      "They contain two versions of the sample catalog. One has the only copy of the index.";
+    await expect(thread(page)).toContainText(reply, { timeout: 15000 });
+    await expect(notice(other)).toContainText(
+      /replied to a clarification|vastasi selvennyspyyntöön/,
+    );
+    await expect(other.getByText(reply, { exact: true })).toBeVisible();
+    await expect(other.getByText(first, { exact: true })).toBeVisible();
+    await expect(
+      questionPage.getByTestId("open-question-recommendation-changed"),
+    ).toContainText("Delete the backups");
+    const choices = questionPage.getByTestId("open-question-choice");
+    await expect(choices.first()).toHaveAttribute("data-recommended", "true");
+    await expect(choices.last()).toContainText("Delete the backups");
+    await page.screenshot({
+      path: info.outputPath(`ketju-reply-${width}.png`),
+    });
+    await other.close();
+
+    const second = "Can we move them to cold storage?";
+    // No action or auto-send when disconnected; an existing page remains readable.
+    await page.context().setOffline(true);
+    const ask = questionPage.getByTestId("open-question-ask");
+    if (await ask.isVisible()) await ask.click();
+    await input.fill(second);
+    await expect(
+      questionPage.getByTestId("open-question-send-clarification"),
+    ).toBeDisabled();
+    await input.press("Enter");
+    await expect(thread(page)).not.toContainText(second);
+    await page.context().setOffline(false);
+    await expect(
+      questionPage.getByTestId("open-question-send-clarification"),
+    ).toBeEnabled({ timeout: 20000 });
+    await expect(thread(page)).not.toContainText(second);
+    await questionPage.getByTestId("open-question-send-clarification").click();
+    await expect(thread(page)).toContainText(
+      "Cold storage keeps both versions",
+    );
+    await expect(thread(page).locator("details").first()).not.toHaveAttribute(
+      "open",
+      "",
+    );
+    await expect(choices.first()).toBeEnabled();
+    // The test waits for the half-second safety window to pass by retrying the
+    // same physical press until the question closes, never by issuing a POST.
+    await expect(async () => {
+      if (
+        (await choices.first().isVisible()) &&
+        (await choices.first().isEnabled())
+      )
+        await choices.first().click();
+      await expect(questionPage).toHaveCount(0, { timeout: 750 });
+    }).toPass({ timeout: 12000 });
+    if (width === 390) await page.getByTestId("slot-conversation").click();
+    await expect(notice(page)).toHaveCount(0);
+    await expect(
+      page.getByText("Keep the backups", { exact: true }),
+    ).toBeVisible();
+  });
+}
+
+for (const width of [1440, 390]) {
   test(`busy answers are final on the page and follow the native queue (${width}px)`, async ({
     page,
   }, info) => {

@@ -136,6 +136,24 @@
 .ah-question-field textarea {
   border-width: 2px;
 }
+.ah-question-thread {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ah-question-thread details {
+  padding-inline: 10px;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+}
+.ah-question-thread-status {
+  margin: 0 0 8px;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.ah-question-field.ah-question-ask-field textarea {
+  border-width: 1px;
+}
 .ah-question-offer {
   display: flex;
   align-items: start;

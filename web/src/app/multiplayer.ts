@@ -34,6 +34,7 @@ import {
   writeOutcome,
 } from "./mutations";
 import { readJSON } from "./readJSON";
+import type { OpenQuestionFact } from "./snapshot";
 
 const ajv = new LazyAjv({ strict: false, addFormats: true });
 for (const schema of [
@@ -170,6 +171,7 @@ export type Invite = {
   state: "invited" | "joined";
 };
 export type GuestState = {
+  open_questions?: OpenQuestionFact[];
   agent_id: string;
   title: string;
   workspace_name: string;

@@ -2226,6 +2226,16 @@ const fi = {
       name: "Avaa välilehdessä",
       lead: "Avaa linkin tai tuotoksen uudessa välilehdessä. Kysymys jää auki.",
     },
+    P33: {
+      name: "Kysy selvennystä",
+      lead: "Avaa kentän, jossa voit kysyä agentilta lisää vastaamatta avoimeen kysymykseen.",
+    },
+    P34: {
+      name: "Kysy",
+      lead: "Lähettää selvennyspyynnön keskusteluun. Avoin kysymys jää auki.",
+      know: "Jos agentti tekee muuta, pyyntö odottaa vuoroaan. Lähetettyä pyyntöä ei voi ottaa takaisin.",
+      try: "Lähetä selvennyspyyntö",
+    },
     R01: {
       name: "Pääte",
       lead: "Tavallinen komentorivi työtilan kansiossa omana käyttäjänäsi.",
@@ -5563,6 +5573,16 @@ export const explainModeText = catalog(
       P32: {
         name: "Open in a new tab",
         lead: "Opens this link or output in a new tab. The question stays open.",
+      },
+      P33: {
+        name: "Ask for clarification",
+        lead: "Opens a field where you can ask the agent for more information without answering the open question.",
+      },
+      P34: {
+        name: "Ask",
+        lead: "Sends your clarification request to the conversation. The question stays open.",
+        know: "If the agent is busy, the request waits. You can’t take back a sent request.",
+        try: "Send clarification request",
       },
       R01: {
         name: "Terminal",

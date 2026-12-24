@@ -864,6 +864,11 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="open-question-offer-tab"], [data-testid="open-question-web-link"]',
     opens: true,
   },
+  P33: { kind: "nav", sel: '[data-testid="open-question-ask"]', opens: true },
+  P34: {
+    kind: "once",
+    sel: '[data-testid="open-question-send-clarification"], [data-testid="open-question-clarification-input"]',
+  },
   R01: {
     kind: "panel",
     sel: '[data-testid="terminal-panel"] .xterm, [data-testid="terminal-panel"] [class*="screen"]',
@@ -1343,6 +1348,7 @@ export const parts: Record<CardId, Part> = {
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "P27",
   "P29",
+  "P34",
   "TP02",
   "TP03",
   "TP04",

@@ -130,6 +130,31 @@ export function placeWorkspace(
 }
 /** raised: Nosta at `at`. not_now: Ei nyt at `at` to the reply `reply_id`
  * (none when the conversation had no reply). */
+export type QuestionExchange = {
+  id: string;
+  text: string;
+  state: "queued" | "working" | "unanswered" | "replied";
+  reply_id?: string;
+  reply?: string;
+};
+
+export type OpenQuestionFact = {
+  entry_key: string;
+  opened_at: string;
+  text: string;
+  options?: string[];
+  details?: string;
+  effects?: string[];
+  offers?: string[];
+  recommended?: number;
+  ready?: { question: string; answer: string }[];
+  pending_answer?: string;
+  thread?: QuestionExchange[];
+  withdrawn?: string;
+  recommendation_changed?: true;
+  prior_recommendation?: number;
+};
+
 export type TurnMark =
   | { state: "raised"; at: string }
   | { state: "not_now"; at: string; reply_id?: string };
@@ -167,18 +192,7 @@ export interface Agent {
     typing: boolean;
   }[];
   pending_question?: unknown;
-  open_questions?: {
-    entry_key: string;
-    opened_at: string;
-    text: string;
-    options?: string[];
-    details?: string;
-    effects?: string[];
-    offers?: string[];
-    recommended?: number;
-    ready?: { question: string; answer: string }[];
-    pending_answer?: string;
-  }[];
+  open_questions?: OpenQuestionFact[];
   run_active?: boolean;
   /** This conversation's own Taskfleet spinoffs working now, wait or no wait. */
   spinoffs_working?: number;

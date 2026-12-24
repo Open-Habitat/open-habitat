@@ -8,6 +8,11 @@ import {
   QueuedParticipantMessage,
   SharedViewer,
 } from "../components/Multiplayer";
+import {
+  OpenQuestionsList,
+  OpenQuestionsNotice,
+  type PanelQuestion,
+} from "../components/OpenQuestions";
 import { PageNotice } from "../components/PageNotice";
 import { useText } from "../i18n";
 import { multiplayerText } from "../text/multiplayer";
@@ -534,6 +539,7 @@ function SharedConversationView({
     if (el && atEnd.current) el.scrollTop = el.scrollHeight;
   }, [entries, live, state?.held.length]);
 
+  const [showQuestions, setShowQuestions] = useState(false);
   if (problem === "gone") return <SharedUnavailable />;
   if (problem === "paused") return <SharedPaused onRetry={reread} />;
   if (!state)
@@ -552,6 +558,26 @@ function SharedConversationView({
     );
 
   const running = state.run.state === "running";
+  const questions: PanelQuestion[] = (state.open_questions ?? []).map((q) => ({
+    id: q.entry_key,
+    text: q.text,
+    options: q.options,
+    source: "agent",
+    linkText: true,
+    page: {
+      details: q.details,
+      ready: q.ready,
+      effects: q.effects,
+      recommended: q.recommended,
+      priorRecommendation: q.prior_recommendation,
+      recommendationChanged: q.recommendation_changed,
+      withdrawn: q.withdrawn,
+      thread: q.thread,
+      readOnly: true,
+      draft: "",
+      changeDraft: () => {},
+    },
+  }));
   // The owner's views and file offers are theirs (ADR 0038 section 6): the
   // agent's notice text shows, never an open or download action, which here
   // would act on the participant's own account.
@@ -839,11 +865,15 @@ function SharedConversationView({
               />
             </div>
           ) : null}
-          <ol className="ah-feed" data-testid="shared-feed">
-            {items.map((item) => (
-              <li key={item.id}>{item.content}</li>
-            ))}
-          </ol>
+          {showQuestions ? (
+            <OpenQuestionsList questions={questions} />
+          ) : (
+            <ol className="ah-feed" data-testid="shared-feed">
+              {items.map((item) => (
+                <li key={item.id}>{item.content}</li>
+              ))}
+            </ol>
+          )}
         </div>
         <Composer
           readPrompt={loadedPrompts(all, state.you.subject)}
@@ -871,7 +901,17 @@ function SharedConversationView({
           }
           editorAvailability={{ state: "enabled" }}
           idlePlaceholder={t.placeholder}
-          beforeField={strip}
+          beforeField={
+            <>
+              <OpenQuestionsNotice
+                questions={questions}
+                pressed={showQuestions}
+                keepClose
+                onToggle={() => setShowQuestions(!showQuestions)}
+              />
+              {strip}
+            </>
+          }
           onSendNow={send}
           onSteer={send}
           onFollowUp={send}

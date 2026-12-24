@@ -31,7 +31,7 @@ import { readFetch, readTransport } from "./transportFailure";
 /** What a message answers (reply-to-message): an agent
  * message's or an offer notice's native entry, and for an offer optionally
  * one file of it. The daemon writes the quote from these. */
-export type ReplyTo = { entry_key: string; path?: string };
+export type ReplyTo = { entry_key: string; path?: string; clarify?: true };
 
 const validStartupChoice = new LazyAjv({
   strict: false,

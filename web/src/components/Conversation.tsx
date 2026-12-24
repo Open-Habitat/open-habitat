@@ -590,7 +590,7 @@ export function HeldStartFailure({
   /** Why, when the host said: four other conversations are working. */
   reason?: string;
   onRetry: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
 }) {
   return (
     <div
@@ -610,13 +610,15 @@ export function HeldStartFailure({
           size="row"
           onPress={onRetry}
         />
-        <Button
-          data-testid="take-back"
-          label={txt.edit}
-          variant="secondary"
-          size="row"
-          onPress={onEdit}
-        />
+        {onEdit && (
+          <Button
+            data-testid="take-back"
+            label={txt.edit}
+            variant="secondary"
+            size="row"
+            onPress={onEdit}
+          />
+        )}
       </span>
     </div>
   );

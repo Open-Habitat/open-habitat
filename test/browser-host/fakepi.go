@@ -876,6 +876,29 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 			s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": data})
 		}
 	}
+	if prompt == "Fixture: open backup clarification" {
+		s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": map[string]any{
+			"schema_version": 1, "action": "open", "text": "May I delete the old backups?",
+			"details": "Both archives can still be restored. Deleting them frees space but cannot be undone.",
+			"options": []string{"Keep the backups", "Delete the backups"}, "effects": []string{"Retain both archives.", "Free up 4 GB."}, "recommended": 1,
+			"ready": []map[string]string{{"question": "Can they be restored?", "answer": "Yes, both archives passed the restore check."}},
+		}})
+	}
+	if head, body, ok := strings.Cut(prompt, "\n</question-clarification>\n\n"); ok {
+		fields := regexp.MustCompile(`^<question-clarification question="([A-Za-z0-9_-]+)" request="([a-f0-9-]+)">`).FindStringSubmatch(head)
+		if len(fields) == 3 {
+			data := map[string]any{"schema_version": 1, "action": "clarify", "entry_key": fields[1], "clarification_id": fields[2]}
+			switch body {
+			case "What is in the backups?":
+				data["reply"], data["recommended"] = "They contain two versions of the sample catalog. One has the only copy of the index.", 0
+			case "Can we move them to cold storage?":
+				data["reply"] = "Yes. Cold storage keeps both versions without filling the local disk."
+			}
+			if data["reply"] != nil {
+				s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": data})
+			}
+		}
+	}
 	if prompt == "Fixture: open two backup questions" {
 		for _, data := range []map[string]any{
 			{"schema_version": 1, "action": "open", "text": "May I delete the old backups?", "details": "Both archives can still be restored.", "options": []string{"Keep the backups", "Delete the backups"}, "recommended": 0},

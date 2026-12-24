@@ -1918,6 +1918,36 @@ function BrowserConversationContent({
     scope: string;
     drafts: ReadonlyMap<string, string>;
   }>();
+  const [submittedClarification, setSubmittedClarification] = useState<{
+    scope: string;
+    draftKey: string;
+    command: string;
+    text: string;
+  }>();
+  const clarificationObserved = archive?.open_questions?.some((q) =>
+    q.thread?.some(
+      (exchange) => exchange.id === submittedClarification?.command,
+    ),
+  );
+  useEffect(() => {
+    if (
+      !clarificationObserved ||
+      submittedClarification?.scope !== questionDraftScope
+    )
+      return;
+    const { draftKey, text } = submittedClarification;
+    setSubmittedClarification(undefined);
+    setQuestionDrafts((old) => {
+      if (
+        old?.scope !== questionDraftScope ||
+        old.drafts.get(draftKey)?.trim() !== text
+      )
+        return old;
+      const drafts = new Map(old.drafts);
+      drafts.delete(draftKey);
+      return { scope: questionDraftScope, drafts };
+    });
+  }, [clarificationObserved, submittedClarification, questionDraftScope]);
   const questionText = useText(openQuestionsText);
   const panelQuestions: PanelQuestion[] = [];
   const liveQuestion =
@@ -1941,6 +1971,40 @@ function BrowserConversationContent({
   }
   for (const q of archive?.open_questions ?? []) {
     const pendingAnswer = questionPages ? q.pending_answer : undefined;
+    const draftKey = `clarify:${q.entry_key}`;
+    const draft = (key: string) =>
+      questionDrafts?.scope === questionDraftScope
+        ? (questionDrafts.drafts.get(key) ?? "")
+        : "";
+    const changeDraft = (key: string, text: string) => {
+      setQuestionDrafts((old) => {
+        const drafts = new Map(
+          old?.scope === questionDraftScope ? old.drafts : undefined,
+        );
+        drafts.delete(key);
+        if (text) drafts.set(key, text);
+        while (drafts.size > 24) {
+          const oldest = drafts.keys().next().value;
+          if (oldest === undefined) break;
+          drafts.delete(oldest);
+        }
+        return { scope: questionDraftScope, drafts };
+      });
+    };
+    const canRespond = !!(
+      id &&
+      csrf &&
+      controlled &&
+      !q.withdrawn &&
+      !offline &&
+      !permission.open &&
+      !tellBlocked &&
+      pendingAnswer === undefined &&
+      !held.waiting.length &&
+      !refusedHere &&
+      !keeps &&
+      !outbox.length
+    );
     panelQuestions.push({
       id: `agent:${q.entry_key}`,
       text: q.text,
@@ -1954,34 +2018,42 @@ function BrowserConversationContent({
           q.effects?.length ||
           q.recommended !== undefined ||
           q.ready?.length ||
-          q.offers?.length)
+          q.offers?.length ||
+          q.thread?.length ||
+          q.withdrawn)
           ? {
               details: q.details,
               effects: q.effects,
               recommended: q.recommended,
               ready: q.ready,
               offline,
-              draft:
-                questionDrafts?.scope === questionDraftScope
-                  ? (questionDrafts.drafts.get(q.entry_key) ?? "")
-                  : "",
-              changeDraft: (text) => {
-                setQuestionDrafts((old) => {
-                  const drafts = new Map(
-                    old?.scope === questionDraftScope ? old.drafts : undefined,
-                  );
-                  drafts.delete(q.entry_key);
-                  if (text) drafts.set(q.entry_key, text);
-                  // Keep drafts across changes of panel, but do not accumulate
-                  // text for every question this conversation ever had.
-                  while (drafts.size > 12) {
-                    const oldest = drafts.keys().next().value;
-                    if (oldest === undefined) break;
-                    drafts.delete(oldest);
+              draft: draft(q.entry_key),
+              changeDraft: (text) => changeDraft(q.entry_key, text),
+              thread: q.thread,
+              withdrawn: q.withdrawn,
+              recommendationChanged: q.recommendation_changed,
+              priorRecommendation: q.prior_recommendation,
+              askDraft: draft(draftKey),
+              changeAskDraft: controlled
+                ? (text) => changeDraft(draftKey, text)
+                : undefined,
+              ask: canRespond
+                ? (text) => {
+                    const command = crypto.randomUUID();
+                    setSubmittedClarification({
+                      scope: questionDraftScope,
+                      draftKey,
+                      text,
+                      command,
+                    });
+                    tell(
+                      text,
+                      { entry_key: q.entry_key, clarify: true },
+                      command,
+                      "follow_up",
+                    );
                   }
-                  return { scope: questionDraftScope, drafts };
-                });
-              },
+                : undefined,
               offers:
                 id &&
                 q.offers?.map((offer) => (
@@ -1991,20 +2063,9 @@ function BrowserConversationContent({
                     conversation={id}
                   />
                 )),
-              send:
-                id &&
-                csrf &&
-                controlled &&
-                !offline &&
-                !permission.open &&
-                !tellBlocked &&
-                pendingAnswer === undefined &&
-                !held.waiting.length &&
-                !refusedHere &&
-                !keeps &&
-                !outbox.length
-                  ? (answer) => tell(answer, { entry_key: q.entry_key })
-                  : undefined,
+              send: canRespond
+                ? (answer) => tell(answer, { entry_key: q.entry_key })
+                : undefined,
             }
           : undefined,
       act:
@@ -2140,7 +2201,11 @@ function BrowserConversationContent({
     (current.state === "idle" || current.state === "rejected")
       ? (nativeQueue?.steering.length ?? 0)
       : 0;
+  const hasQueuedClarification = !!archive?.open_questions?.some((q) =>
+    q.thread?.some((exchange) => exchange.state === "queued"),
+  );
   const queueRestoreAvailability =
+    !hasQueuedClarification &&
     !busy &&
     !ambiguous &&
     !statusStale &&
@@ -3608,7 +3673,10 @@ function BrowserConversationContent({
             : undefined,
         onStopWaiting: keptItems.length
           ? () => giveBackKept()
-          : waitingForPi && current?.state === "starting" && !statusStale
+          : waitingForPi &&
+              current?.state === "starting" &&
+              !statusStale &&
+              !hasQueuedClarification
             ? () => void held.cancel()
             : undefined,
         // Refreshing status suspends host actions, not the controls' place
@@ -4478,7 +4546,11 @@ function BrowserConversationContent({
                                       current?.start_problem,
                                     )}
                                     onRetry={() => void held.retry()}
-                                    onEdit={() => void held.cancel()}
+                                    onEdit={
+                                      hasQueuedClarification
+                                        ? undefined
+                                        : () => void held.cancel()
+                                    }
                                   />
                                 ),
                               },
