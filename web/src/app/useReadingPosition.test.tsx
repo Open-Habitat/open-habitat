@@ -1,4 +1,4 @@
-import { fireEvent, render, renderHook, waitFor } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { showMissedEvents } from "./BrowserConversation";
@@ -13,7 +13,6 @@ import {
   useReadingPosition,
   useReadingPositionLayout,
   useReturnToPlace,
-  useTurnEndHold,
 } from "./useReadingPosition";
 
 // Reading places persist in session storage; each case starts without them.
@@ -23,126 +22,6 @@ const entry = (key: string): HistoryEntry => ({
   entry_key: key,
   kind: "assistant",
   content: { media_type: "text/plain", text: key, complete: true },
-});
-
-it("does not hold a waiting offer below a first answer that still fits", () => {
-  const created = document.createElement("section");
-  created.setAttribute("data-created-here", "");
-  const viewport = created.appendChild(document.createElement("div"));
-  let content = 200;
-  Object.defineProperties(viewport, {
-    scrollHeight: { get: () => content },
-    clientHeight: { value: 200 },
-  });
-  const feed = { current: viewport };
-  const { result } = renderHook(() =>
-    useTurnEndHold({
-      feed,
-      scope: "new",
-      entries: [],
-      working: false,
-      wasAtBottom: { current: true },
-    }),
-  );
-  expect(result.current.prepare(45)).toBeUndefined();
-  content = 300;
-  const transfer = result.current.prepare(45);
-  expect(transfer).toBeTypeOf("function");
-  expect(viewport.style.getPropertyValue("--ah-waiting-hold")).toBe("");
-  transfer?.();
-  expect(viewport.style.getPropertyValue("--ah-waiting-hold")).toBe("45px");
-});
-
-it("keeps the offer's space through native settlement but not later content", () => {
-  const viewport = document.createElement("div");
-  const feed = { current: viewport };
-  const { result, rerender } = renderHook(
-    ({
-      entries,
-      settledKey,
-    }: {
-      entries: HistoryEntry[];
-      settledKey: string;
-    }) =>
-      useTurnEndHold({
-        feed,
-        scope: "thread",
-        entries,
-        working: false,
-        settledKey,
-        wasAtBottom: { current: true },
-      }),
-    { initialProps: { entries: [entry("older")], settledKey: "older" } },
-  );
-  result.current.prepare(49)?.("older");
-  const held = () => viewport.style.getPropertyValue("--ah-waiting-hold");
-  // The final answer may render after the row is gone, or the native tail
-  // may include more than just the assistant entry named by settlement.
-  rerender({
-    entries: [entry("older"), entry("answer"), entry("turn-tail")],
-    settledKey: "older",
-  });
-  expect(held()).toBe("49px");
-  rerender({
-    entries: [entry("older"), entry("answer"), entry("turn-tail")],
-    settledKey: "answer",
-  });
-  expect(held()).toBe("49px");
-  rerender({
-    entries: [
-      entry("older"),
-      entry("answer"),
-      entry("turn-tail"),
-      entry("later"),
-    ],
-    settledKey: "answer",
-  });
-  expect(held()).toBe("");
-});
-
-it("shares settlement and release between the offer and a disappearing work strip", () => {
-  const viewport = document.createElement("div");
-  const list = viewport.appendChild(document.createElement("ol"));
-  const prompt = list.appendChild(document.createElement("li"));
-  const row = list.appendChild(document.createElement("li"));
-  row.dataset.kind = "assistant";
-  const turn = row.appendChild(document.createElement("section"));
-  turn.className = "ah-agent-turn";
-  const strip = turn.appendChild(document.createElement("div"));
-  strip.className = "ah-turn-working";
-  strip.dataset.emptyWork = "true";
-  const reply = turn.appendChild(document.createElement("div"));
-  reply.dataset.replyRole = "streaming";
-  vi.spyOn(prompt, "getBoundingClientRect").mockReturnValue(
-    new DOMRect(0, 0, 60, 30),
-  );
-  vi.spyOn(reply, "getBoundingClientRect").mockImplementation(
-    () => new DOMRect(0, strip.parentElement ? 68 : 52, 60, 30),
-  );
-  const feed = { current: viewport };
-  const wasAtBottom = { current: true };
-  const { result, rerender } = renderHook(
-    ({ working }) =>
-      useTurnEndHold({
-        feed,
-        scope: "thread",
-        entries: [],
-        working,
-        wasAtBottom,
-      }),
-    { initialProps: { working: true } },
-  );
-  const workSpace = () => reply.style.getPropertyValue("--ah-work-hold");
-  expect(workSpace()).toBe("");
-  strip.remove();
-  reply.dataset.replyRole = "final";
-  result.current.prepare(45)?.();
-  rerender({ working: false });
-  expect(workSpace()).toBe("16px");
-  expect(viewport.style.getPropertyValue("--ah-waiting-hold")).toBe("45px");
-  result.current.clear();
-  expect(workSpace()).toBe("");
-  expect(viewport.style.getPropertyValue("--ah-waiting-hold")).toBe("");
 });
 
 function Reader({
@@ -170,13 +49,6 @@ function Reader({
   useReadingPositionLayout({
     entries,
     live: undefined,
-    queueOpen: false,
-    receipt: "",
-    problem: "",
-    details: false,
-    confirmStop: false,
-    currentState: undefined,
-    events: [],
     feed: position.feed,
     opening: position.opening,
     wasAtBottom: position.wasAtBottom,
@@ -278,13 +150,14 @@ function geometry(
       ? keys.indexOf(this as HTMLLIElement) * rowHeight() -
         (this.closest(".viewport, .ah-conversation-stream")?.scrollTop ?? 0)
       : 0;
+    const height = row ? rowHeight() : 300;
     return {
       top,
-      bottom: top + (row ? rowHeight() : 300),
+      bottom: top + height,
       left: 0,
       right: 0,
       width: 0,
-      height: 0,
+      height,
       x: 0,
       y: 0,
       toJSON: () => ({}),
@@ -348,6 +221,7 @@ it.each([
       vi.spyOn(timeline, "getBoundingClientRect").mockImplementation(() => ({
         ...rect,
         bottom: height,
+        height,
       }));
       for (const resize of resizes) resize();
       height = 200;

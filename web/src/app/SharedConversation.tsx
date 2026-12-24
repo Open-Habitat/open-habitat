@@ -41,6 +41,7 @@ import {
   Unavailable,
 } from "./multiplayer";
 import { loadedPrompts } from "./promptRecall";
+import { useReadingLayoutSpace } from "./readingLayoutSpace";
 
 // A participant's view of another person's conversation (ADR 0038 section
 // 6): the invitation under Jaettu kanssasi, and once joined, the
@@ -367,6 +368,12 @@ function SharedConversationView({
   const again = useRef(false);
   const feed = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  const { clear: clearLayoutSpace } = useReadingLayoutSpace({
+    feed,
+    scope: share,
+    following: atEnd,
+    contentKey: entries.findLast((entry) => entry.kind === "user")?.entry_key,
+  });
 
   const read = useCallback(async (): Promise<GuestState | undefined> => {
     try {
@@ -625,6 +632,7 @@ function SharedConversationView({
   const send = (text = draft) => {
     const body = text.trim();
     if (!csrf || (!body && !draftImage) || sendState === "pending") return;
+    clearLayoutSpace();
     setSendState("pending");
     void sendGuest(share, body, csrf, draftImage).then((outcome) => {
       if (outcome.kind === "ok") {
@@ -781,10 +789,33 @@ function SharedConversationView({
             </p>
           ) : null}
         </header>
+        {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: Release reserved space before a native scroll gesture. */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: Release reserved space before a native scroll gesture. */}
         <div
           className="ah-conversation-stream"
           ref={feed}
           tabIndex={-1}
+          onWheel={(event) => {
+            if (event.deltaY) clearLayoutSpace();
+          }}
+          onTouchMove={clearLayoutSpace}
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) clearLayoutSpace();
+          }}
+          onKeyDown={(event) => {
+            if (
+              [
+                "ArrowUp",
+                "ArrowDown",
+                "PageUp",
+                "PageDown",
+                "Home",
+                "End",
+                " ",
+              ].includes(event.key)
+            )
+              clearLayoutSpace();
+          }}
           // A picture gets its height when it loads, after the message.
           onLoadCapture={() => {
             const el = feed.current;

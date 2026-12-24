@@ -266,6 +266,7 @@ import { PiQuestion } from "./PiQuestion";
 import { usePermissionQuestion } from "./permissionQuestion";
 import { useBridgeExpected } from "./processWarmup";
 import { loadedPrompts } from "./promptRecall";
+import { useReadingLayoutSpace } from "./readingLayoutSpace";
 import { useRecapHold, useRecapPresentationHold } from "./recapHold";
 import { useReload } from "./reloadView";
 import { type ReplyDisplayHint, useReplyDisplay } from "./replyDisplay";
@@ -304,7 +305,6 @@ import {
   useOpeningPosition,
   useReadingPositionLayout,
   useReturnToPlace,
-  useTurnEndHold,
 } from "./useReadingPosition";
 import { useSettledWarning } from "./useSettledWarning";
 import { useTranscriptOpening } from "./useTranscriptOpening";
@@ -567,7 +567,6 @@ function BrowserConversationContent({
     continuation,
     events,
     live,
-    confirmStop,
     setConfirmStop,
     workingMode,
     setWorkingMode,
@@ -846,30 +845,17 @@ function BrowserConversationContent({
     current?.run_active ??
     (current?.state === "working" || current?.state === "accepted")
   );
-  const { prepare: prepareWaitingHold, clear: clearTurnEndHold } =
-    useTurnEndHold({
+  const { clear: clearLayoutSpace, retained: retainedLayoutSpace } =
+    useReadingLayoutSpace({
       feed,
       scope: `${identity}/${id ?? ""}/${contextOpen}`,
-      entries,
-      working: liveWorking,
-      settledKey: current?.turn_settled?.native_key,
-      wasAtBottom,
+      following: wasAtBottom,
+      opening: positioningHistory,
+      contentKey: entries.findLast((entry) => entry.kind === "user")?.entry_key,
     });
   useReadingPositionLayout({
     entries,
     live,
-    // The queue card above the field changes the reading area's height.
-    queueOpen:
-      (current?.queue?.steering.length ?? 0) +
-        (current?.queue?.follow_up.length ?? 0) +
-        queued.length >
-      0,
-    receipt,
-    problem,
-    details,
-    confirmStop,
-    currentState: current?.state,
-    events,
     feed,
     opening: positioningHistory,
     wasAtBottom,
@@ -886,7 +872,7 @@ function BrowserConversationContent({
   );
   const holdForJump = useCallback(
     (anchor: { key: string; offset: number }) => {
-      clearTurnEndHold();
+      clearLayoutSpace();
       wasAtBottom.current = false;
       readingAnchor.current = anchor;
       if (id) store.savePosition(id, anchor);
@@ -897,7 +883,7 @@ function BrowserConversationContent({
       id,
       store,
       entries,
-      clearTurnEndHold,
+      clearLayoutSpace,
       wasAtBottom,
       readingAnchor,
       restoreAnchor,
@@ -928,7 +914,8 @@ function BrowserConversationContent({
     wasAtBottom,
     readingAnchor,
     setAwayFromLatest,
-    clearTurnEndHold,
+    clearLayoutSpace,
+    retainedLayoutSpace,
   });
   useEffect(() => {
     if (!finishedInBackground) return;
@@ -1232,10 +1219,10 @@ function BrowserConversationContent({
   );
   const waitingOutcome = useCallback(
     (event: SendWindowEvent, command?: string) => {
-      if (event === "pending" || event === "direct-send") clearTurnEndHold();
+      if (event === "pending" || event === "direct-send") clearLayoutSpace();
       waitingWindow.outcome(event, command);
     },
-    [waitingWindow.outcome, clearTurnEndHold],
+    [waitingWindow.outcome, clearLayoutSpace],
   );
   const {
     start,
@@ -4615,7 +4602,7 @@ function BrowserConversationContent({
                       latestDuration={duration}
                       showJumpToLatest={awayFromLatest}
                       onJumpToLatest={() => {
-                        clearTurnEndHold();
+                        clearLayoutSpace();
                         wasAtBottom.current = true;
                         readingAnchor.current = undefined;
                         if (id) store.savePosition(id);
@@ -5119,8 +5106,6 @@ function BrowserConversationContent({
                               agentId={id}
                               open={waitingWindow.open}
                               reserve={waitingWindow.reserved}
-                              finished={waitingWindow.finished}
-                              prepareTail={prepareWaitingHold}
                             />
                           ) : null}
                           {permission.open ? null : questionsNotice}

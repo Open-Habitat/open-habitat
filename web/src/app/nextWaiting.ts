@@ -118,17 +118,6 @@ export function useNextWaitingWindow(
   const reserved = window?.visit === visit && !ended;
   return {
     reserved,
-    finished:
-      window?.visit === visit &&
-      ended &&
-      !working &&
-      !archived &&
-      !status?.pending_question &&
-      !status?.start_problem &&
-      !status?.interrupted &&
-      status?.state === "idle"
-        ? { previousSettlement: window.settled }
-        : undefined,
     direct: reserved && !!window.direct,
     open: reserved && window.accepted && !stale,
     outcome,

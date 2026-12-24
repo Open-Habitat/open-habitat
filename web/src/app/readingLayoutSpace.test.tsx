@@ -1,0 +1,124 @@
+import { act, fireEvent, render } from "@testing-library/react";
+import { useRef } from "react";
+import { afterEach, expect, it, vi } from "vitest";
+import { tailReadingSpace, useReadingLayoutSpace } from "./readingLayoutSpace";
+
+afterEach(() => vi.unstubAllGlobals());
+
+function layout() {
+  let resize = () => {};
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  function Reader({
+    first,
+    contentKey,
+  }: {
+    first?: boolean;
+    contentKey: string;
+  }) {
+    const feed = useRef<HTMLDivElement>(null);
+    const following = useRef(true);
+    useReadingLayoutSpace({ feed, scope: "test", contentKey, following });
+    return (
+      <section data-created-here={first || undefined}>
+        <div ref={feed} data-testid="reader">
+          <ol className="ah-feed">
+            <li>Prompt</li>
+            <li>
+              <div data-reply-role="streaming" data-testid="reply">
+                <div className="ah-prose">Answer</div>
+              </div>
+            </li>
+          </ol>
+        </div>
+        <textarea aria-label="Draft" />
+      </section>
+    );
+  }
+  const view = render(<Reader contentKey="one" />);
+  const reader = view.getByTestId("reader");
+  const list = reader.firstElementChild as HTMLElement;
+  const reply = view.getByTestId("reply");
+  const inlineSpace = "--ah-reading-inline-space";
+  const inline = () =>
+    parseFloat(reply.style.getPropertyValue(inlineSpace)) || 0;
+  const tail = () =>
+    parseFloat(reader.style.getPropertyValue(tailReadingSpace)) || 0;
+  let height = 400;
+  let replyTop = 90;
+  let content = 155;
+  vi.spyOn(reader, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(0, 0, 300, height),
+  );
+  vi.spyOn(list, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(0, 0, 300, content + inline()),
+  );
+  vi.spyOn(reply, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(0, replyTop + inline(), 300, content - replyTop),
+  );
+  act(resize);
+  return {
+    visualChange: (space: number, beforeReply: number) => {
+      height += space;
+      replyTop -= beforeReply;
+      content -= beforeReply;
+      act(resize);
+    },
+    view,
+    Reader,
+    appendReply: () => {
+      reply.querySelector(".ah-prose")?.append(" continues");
+      act(resize);
+    },
+    editDraft: (space: number) => {
+      height += space;
+      fireEvent.input(view.getByRole("textbox"));
+      act(resize);
+    },
+    space: () => [tail(), inline()],
+  };
+}
+
+it("retains only the space that vanished, in the place it was lost", () => {
+  const { visualChange, space } = layout();
+  visualChange(42, 18);
+  expect(space()).toEqual([42, 18]);
+  visualChange(0, 0); // ResizeObserver sees its own correction too.
+  expect(space()).toEqual([42, 18]);
+  visualChange(-42, 0); // Reopen the space below the transcript.
+  expect(space()).toEqual([0, 18]);
+  visualChange(0, -18);
+  expect(space()).toEqual([0, 0]);
+});
+
+it("does not hold a shrinking draft and releases on new reply text even on the same line", () => {
+  const { visualChange, space, appendReply, editDraft, view } = layout();
+  visualChange(42, 0);
+  expect(space()).toEqual([42, 0]);
+  appendReply();
+  expect(space()).toEqual([0, 0]);
+  editDraft(30);
+  expect(space()).toEqual([0, 0]);
+  view.unmount();
+});
+
+it("does not hold a fitting first conversation or keep the space after a new message", () => {
+  const { visualChange, space, Reader, view } = layout();
+  view.rerender(<Reader first contentKey="one" />);
+  visualChange(42, 18);
+  expect(space()).toEqual([0, 0]);
+  view.rerender(<Reader contentKey="two" />);
+  visualChange(40, 0);
+  expect(space()).toEqual([40, 0]);
+  view.rerender(<Reader contentKey="three" />);
+  expect(space()).toEqual([0, 0]);
+});
