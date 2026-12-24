@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: task
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mak546ja0vkwf1zvgf0mqvze/slice:pins

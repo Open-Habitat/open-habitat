@@ -250,6 +250,7 @@ func trialTargetInventory(m ReleaseManifest) ([]byte, trialWriterPin, error) {
 }
 
 type trialPins struct {
+	SelectedAt                   time.Time
 	Source, Target               Release
 	SourceBinary, TargetBinary   string
 	SourcePackage, TargetPackage trialAssetRef
@@ -282,7 +283,7 @@ func authenticateTrialObserved(ctx context.Context, h trialHandoff, arch string,
 }
 
 func authenticateTrial(ctx context.Context, h trialHandoff, arch string, now time.Time, observed Release, generation string, owner uint32, open trialOpenAsset) (trialPins, error) {
-	var pins trialPins
+	pins := trialPins{SelectedAt: h.SelectedAt}
 	if arch != "amd64" && arch != "arm64" || h.SelectedAt.IsZero() || h.SelectedAt.After(now) || h.InstalledTag != "v"+observed.Version || !trialStable.MatchString(h.InstalledTag) {
 		return pins, errTrialPublication
 	}

@@ -204,6 +204,9 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 				_, err := readTrialSwitch(l, o)
 				return err
 			}
+			d.beforeQuiescing = func(ctx context.Context, l *Lock, o Operation) (Operation, error) {
+				return checkTrialBeforeQuiescing(ctx, l, o, homes, run)
+			}
 			if scenario == "unfinished prior operation" || scenario == "completed operation with pending home" {
 				lock, err := openOperationLock(ctx, d.journal, d.owner, d.now)
 				mustSelector(t, err)
@@ -253,11 +256,25 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 				if !errors.Is(err, interrupted) || r.Operation == nil || r.Operation.Phase != "started" || strings.Join(*events, ",") != "stage" {
 					t.Fatalf("did not stop before quiescing: %+v %v %v", r, err, *events)
 				}
+				priorID := r.Operation.ID
 				draft = nil
 				homes[0].ActiveTurns++
 				*events = nil
-				if _, err := executeUpgrade(ctx, req, d); !errors.Is(err, ErrStalePlan) || len(*events) != 0 {
-					t.Fatalf("started operation did not refuse work drift: %v %v", err, *events)
+				d.prepare = func(_ context.Context, l *Lock, o Operation) error {
+					_, err := readTrialSwitch(l, o)
+					return err
+				}
+				r, err = executeUpgrade(ctx, req, d)
+				if !errors.Is(err, ErrStalePlan) || r.Operation == nil || r.Operation.ID != priorID || r.Operation.Status != "completed" || r.Operation.Reason != "precondition_changed" || r.Outcome != "replan_required" || len(*events) != 0 {
+					t.Fatalf("started operation did not close unchanged on work drift: %+v %v %v", r, err, *events)
+				}
+				s.WorkDigest = trialWorkDigest(homes)
+				s.Plan = s.approvalID()
+				req.ApprovedPlan, draft = s.Plan, &s
+				d.prepare = func(context.Context, *Lock, Operation) error { return interrupted }
+				r, err = executeUpgrade(ctx, req, d)
+				if !errors.Is(err, interrupted) || r.Operation == nil || r.Operation.ID == priorID || r.Operation.PlanID != s.Plan || r.Operation.Phase != "started" || strings.Join(*events, ",") != "stage" {
+					t.Fatalf("changed work did not permit a new approved plan: %+v %v %v", r, err, *events)
 				}
 				return
 			}

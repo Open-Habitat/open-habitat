@@ -222,6 +222,9 @@ func bindTrialSwitch(ctx context.Context, journal, approval, sitePath, machine s
 				return "", ErrRecovery
 			}
 			if o.Kind == "upgrade" && o.PlanID == approval {
+				if o.Status == "completed" && o.Reason == "precondition_changed" {
+					return "", ErrStalePlan
+				}
 				s, err := readTrialSwitch(l, o)
 				if err != nil {
 					return "", err
@@ -231,9 +234,6 @@ func bindTrialSwitch(ctx context.Context, journal, approval, sitePath, machine s
 				}
 				if o.Phase == "started" {
 					if err := validateTrialStart(s, owner); err != nil {
-						return "", err
-					}
-					if err := checkHomes(s); err != nil {
 						return "", err
 					}
 				}
@@ -264,6 +264,42 @@ func bindTrialSwitch(ctx context.Context, journal, approval, sitePath, machine s
 		return "", err
 	}
 	return draft.Plan, nil
+}
+
+// Recheck work under the recorded owner, lock and lease immediately before
+// quiescing. If only pre-outage observations have drifted, close the unchanged
+// intent durably so the operator can replan. Unknown endpoints or different
+// owner bytes are recovery cases, not permission to close or take over.
+func checkTrialBeforeQuiescing(ctx context.Context, l *Lock, o Operation, work []upgradeUser, run trialUserCommand) (Operation, error) {
+	if o.Phase != "started" || o.Status != "running" || l.matchReceipt(o) != nil {
+		return o, ErrRecovery
+	}
+	s, err := readTrialSwitch(l, o)
+	if err != nil {
+		return o, err
+	}
+	if err := validateTrialStart(s, l.owner); err != nil {
+		return o, err
+	}
+	if err := verifyTrialGeneration(s.TargetGeneration, s.TargetRuntime, s.Pins.TargetBinary, s.Pins.Target, s.Pins.Writer, l.owner); err != nil {
+		return o, err
+	}
+	if s.WorkDigest != trialWorkDigest(work) {
+		err = ErrStalePlan
+	} else {
+		err = trialPriorHomes(ctx, s.Pins.SourceWriter, s.SourceRuntime, l.owner, work, run)
+	}
+	if ctx.Err() != nil {
+		return o, ctx.Err()
+	}
+	if err == nil {
+		return o, nil
+	}
+	closed, closeErr := l.Advance(o, "completed", "completed", "precondition_changed")
+	if closeErr != nil {
+		return o, recoveryAs(closeErr, "publication_split")
+	}
+	return closed, err
 }
 
 // Verify the immutable staged inputs again, not a new release selection or a
