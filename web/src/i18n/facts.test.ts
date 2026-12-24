@@ -13,6 +13,7 @@ import { loadLanguage, resetLanguageForTests } from "./index";
 beforeAll(async () => {
   await loadLanguage("zh-CN");
   await loadLanguage("zh-TW");
+  await loadLanguage("ja");
 });
 
 // Chinese full-width punctuation carries its own space: a typed one after it
@@ -48,5 +49,7 @@ it("reads the marks around elements in the current language", () => {
   expect(marks()).toBe("a、b，“c”：d。");
   resetLanguageForTests("zh-TW");
   expect(marks()).toBe("a、b，「c」：d。");
+  resetLanguageForTests("ja");
+  expect(marks()).toBe("a、b、「c」：d。");
   resetLanguageForTests();
 });

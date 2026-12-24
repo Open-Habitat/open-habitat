@@ -186,6 +186,54 @@ it("uses Traditional Chinese and Taiwanese vocabulary in every zh-TW message", {
     }),
   ).toEqual([]);
 });
+
+const japanese =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー、。「」（）：？]/u;
+// What a Japanese text never holds here (locales/ja/GLOSSARY.md), each a
+// mechanical slip rather than a judgment of the prose: another character
+// width, Chinese quotation marks, a typed space beside a Latin word, and the
+// other spelling of a word the glossary settles.
+const japaneseSlips: Record<string, RegExp> = {
+  "full-width Latin or digits": /[Ａ-Ｚａ-ｚ０-９]/u,
+  "half-width kana": /[ｦ-ﾟ]/u,
+  punctuation: /[！，．；“”‘’]/u,
+  "space after full-width punctuation": /[、。「」（）：？] /u,
+  "typed space beside Latin":
+    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー] [A-Za-z]|[A-Za-z] [\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+  "a word the glossary writes otherwise":
+    /ログイン|ログアウト|ログオン|サーバ(?!ー)|ユーザ(?!ー)|エディタ(?!ー)|プロバイダ(?!ー)|ブラウザー|フォルダー|チャット(?!のみ|専用|だけ)|レポジトリ|ごみ箱|下さい|出来る|出来ません|全て|既に|致します|ございます/u,
+};
+// Every Han character of JIS X 0208, which holds the ordinary Japanese ones
+// and none of the simplified Chinese forms.
+const jisHan = new Set<string>();
+{
+  const decode = new TextDecoder("shift_jis");
+  for (let lead = 0x88; lead <= 0xfc; lead++)
+    for (let trail = 0x40; trail <= 0xfc; trail++)
+      for (const c of decode.decode(new Uint8Array([lead, trail])))
+        if (hasHan.test(c)) jisHan.add(c);
+}
+const notJapanese = (text: string) =>
+  [...text].filter((c) => hasHan.test(c) && !jisHan.has(c) && c !== "々");
+it("writes Japanese by the glossary's characters and settled words", {
+  timeout: 30_000,
+}, () => {
+  const messages = localeTexts(resolve("src/text"), "ja");
+  expect(messages.size).toBeGreaterThan(8000);
+  expect(
+    [...messages].flatMap(([key, parts]) => {
+      const text = parts.join("\n");
+      const found = Object.entries(japaneseSlips)
+        .filter(([, slip]) => slip.test(text))
+        .map(([name]) => `${key}: ${name}: ${text}`);
+      if (notJapanese(text).length)
+        found.push(`${key}: not Japanese characters: ${text}`);
+      if (!japanese.test(text) && !identifier(parts) && !excepted(key))
+        found.push(`${key}: no Japanese text: ${text}`);
+      return found;
+    }),
+  ).toEqual([]);
+});
 const further = languages.filter(
   (l) => (l.source as string) === "catalogs",
 ) as readonly { tag: LoadedLanguage }[];
@@ -203,7 +251,7 @@ it.each(further.map((l) => [l.tag] as const))(
           /\p{L}{3}/u.test(s) &&
           english.get(path) === s &&
           !excepted(`${name.replace("../text/", "")}${path}`) &&
-          !(tag.startsWith("zh-") && identifier([s])),
+          !identifier([s]),
       );
       expect(copied, name).toEqual([]);
     }
