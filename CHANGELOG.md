@@ -14,8 +14,18 @@ it carries. To upgrade, deliver the successor release and change only
 
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
+<!-- oss-changelog:unreleased-end -->
+
+## [0.1.25] - 2026-12-24
+
+### Upgrade from 0.1.24
+
+- Wait for active turns to finish before upgrading from 0.1.24. A turn interrupted by that upgrade does not resume automatically; write to the conversation to continue it. For subsequent upgrades, the daemon records the interruption so that the turn can resume.
+- Run `host apply` once after upgrading to publish the site rules. The Rules page, `admin rules list`, `host check`, and `host upgrade` report when this is still needed.
 
 ### Added
+
+- When handing off a conversation with Jatkumo, you can choose a different model for the continuation. The original model is still the default.
 
 - **Experiment: Protected Microsoft connection.** Sign in to Microsoft 365 without the agent seeing the sign-in, and choose what the agent may do. In this release it can find SharePoint files and download them, read and search mail, and write drafts; it cannot send. Each of these is its own choice, everything starts blocked, a change takes effect immediately, and a blocked call in a conversation links to the setting. An administrator must first approve the organization as the operator guide describes. Existing Microsoft connections do not change.
 - Choose 简体中文 (Simplified Chinese) or 繁體中文 (Traditional Chinese, Taiwanese vocabulary) in Settings › Appearance, or use a browser in that language with System selected. Browsers set to Hong Kong or Macao Chinese get 繁體中文. Both translations are marked Beta pending native-speaker review.
@@ -46,7 +56,7 @@ it carries. To upgrade, deliver the successor release and change only
 - A warning triangle marks subscriptions that can be used only in conversations.
 - The Microsoft 365 Settings row shows which setup details have been saved.
 - Conversation names update as soon as you rename them.
-- Conversations run on Pi 1.11.0. Claude Opus 5.6 and Sonnet 5.6 are available with an Anthropic API key, and Gemini Helium with Google. Pi no longer lists GPT-5, GPT-5 mini, nano and Pro, o3 or o3-pro with an OpenAI key, or GLM-4.7, GLM-5-Turbo, GLM-5.2 and the GLM Highspeed models on the GLM Coding Plan. If one of these was your default, choose another model.
+- Conversations run on Pi 1.11.0. Claude Opus 5.6 and Sonnet 5.6 are available with an Anthropic API key, and Gemini Helium with Google. Background work using an Anthropic key now uses Sonnet 5.6 rather than 5.5. Pi no longer lists `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-pro`, `o3`, or `o3-pro` for OpenAI API keys, or `glm-4.7`, `glm-5-turbo`, `glm-5.2`, `glm-5.2-highspeed`, or `glm-5.3-highspeed` for the GLM Coding Plan. Choose a different model if you used one of these as your default.
 - Google Workspace tools now use gog 0.50.1. After an unclear Gmail server error it does not send the message or create the draft again, and an empty account name is refused instead of using the default account.
 - GitLab tools now use glab 1.141.0 and keep existing GitLab logins.
 - Habitat bundles Taskfleet 0.34.0. Upgrades from 0.32.0 keep the same run stores and leave existing runs with their original launchers.
@@ -56,7 +66,6 @@ it carries. To upgrade, deliver the successor release and change only
 - A message sent right after opening a resting conversation is no longer refused with a notice that Habitat could not make sure the conversation is not being written elsewhere.
 - Opening Settings › Storage, or measuring again there, no longer kills an agent that is working. The same fault could end a terminal, the editor, the server browser or a sign-in in progress.
 - On a phone, a menu opened right after choosing a conversation stays open when the conversation appears, and a name being edited there is no longer hidden. Going back before the chosen page has appeared closes the menu.
-- Moving a public link to a newer version, or deleting an older version of a share that follows new versions, no longer makes the server refuse every view and file address after its next restart. A server left in that state reads its addresses again after the upgrade. A moved link also keeps its original start, so a site limit is counted from there.
 - Settings › Server administration › Integrations loads again after an administrator who signs in with a passkey or an organization account has saved an app. What was already saved is shown after the upgrade.
 - On a server without GitHub sign-in, onboarding and its administrator preview show the server's own sign-in instead of GitHub and repository steps.
 - A signed-out view or file link no longer offers GitHub sign-in on a server that does not have it.
@@ -82,14 +91,11 @@ it carries. To upgrade, deliver the successor release and change only
 - The status of a message an agent sent to another conversation no longer reads as still waiting after it has been answered.
 - The Workers panel clears stale attention and Handle actions after a worker lands and cleans up, even if the rest of the refresh is incomplete.
 - Claude’s web searches in multiplayer include clickable sources in the answer and when you reopen the conversation.
-- A turn that an upgrade cuts off continues by itself after the upgrade. Before, the server could stop before recording the cut, and the conversation rested until you wrote to it. The fix takes effect from the upgrade after the one that installs it, because the release being replaced does the stopping.
-- After an upgrade that brings new site rules, the Rules page, `admin rules list`, `host check` and the result of `host upgrade` say that `host apply` is needed and name the command.
-- **Experiment: Shares that follow new versions.** When you go back to an earlier version while a public link shows the newer one, the card says that anyone with the link still sees it, and offers to turn the link off or move it to the version others see.
+- **Experiment: Site API keys.** Paused keys stay visible to administrators so they can be removed, and the usage report checks dates before displaying them.
+- Settings search finds the private Pi trial and worktree cleanup advice.- **Experiment: Shares that follow new versions.** When you go back to an earlier version while a public link shows the newer one, the card says that anyone with the link still sees it, and offers to turn the link off or move it to the version others see.
 - Settings › Server administration › Integrations says that a site rule pauses mail, calendar and contacts accounts, with a way to the rule, instead of reporting a missing tool.
 - **Experiment: Rules settings page.** A rule names the administrator who last changed it, not their internal id.
 - When a site rule excludes the model of shared conversations, a message, a new shared conversation and a participant's message say that the rule stopped them and what to do next; the message stays in the field instead of reading as possibly sent. A suggested continuation on an excluded model names the rule too.
-
-<!-- oss-changelog:unreleased-end -->
 
 ## [0.1.24] - 2026-12-23
 
@@ -673,6 +679,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.1.25]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.25
 [0.1.24]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.24
 [0.1.22]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.22
 [0.1.15]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.15
