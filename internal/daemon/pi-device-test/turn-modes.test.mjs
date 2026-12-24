@@ -746,7 +746,8 @@ test('pure rules: messages, release lines, branch rebuild, waiting requests and 
 
 test('a site rule that limits shared conversations takes the tools of full rights', () => {
   const missing = () => { throw Object.assign(new Error('gone'), { code: 'ENOENT' }); };
-  const facts = (...entries) => () => JSON.stringify({ version: 1, revision: 2, entries });
+  const first = ['editor.extensions', 'public_links', 'scheduled_runs'].map(id => ({ for: 'everyone', id, value: 0, source: 'default' }));
+  const facts = (...entries) => () => JSON.stringify({ version: 1, revision: 2, entries: [...first, ...entries] });
   const rule = value => ({ for: 'everyone', id: 'shared_conversations', value, source: 'browser' });
   assert.equal(siteAllowsFullRights('/x', facts(rule('full'))), true);
   assert.equal(siteAllowsFullRights('/x', facts(rule('talk'))), false);
@@ -758,5 +759,8 @@ test('a site rule that limits shared conversations takes the tools of full right
   assert.equal(siteAllowsFullRights('/x', missing), true, 'a site where no rules were ever published');
   assert.equal(siteAllowsFullRights('/x', path => path.endsWith('.json') ? missing() : 'required'), false, 'a lost snapshot');
   assert.equal(siteAllowsFullRights('/x', () => 'not json'), false);
+  assert.equal(siteAllowsFullRights('/x', () => '{"entries":[]}'), false, 'parseable damage');
+  assert.equal(siteAllowsFullRights('/x', () => JSON.stringify({ version: 1, revision: 2, entries: [] })), false, 'no rules at all');
+  assert.equal(siteAllowsFullRights('/x', facts(left(['multiplayer']))), false, 'a rule lost from this catalog');
   assert.equal(siteAllowsFullRights('/x', () => { throw Object.assign(new Error('no'), { code: 'EACCES' }); }), false);
 });

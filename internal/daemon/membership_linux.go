@@ -871,10 +871,16 @@ func (c *ConversationController) joinMemberLocked(id string, p guestParticipant)
 // request is the join itself, and the conversation readable, in place and
 // not archived. The caller holds memberMu.
 func (c *ConversationController) authorizeGuestLocked(id, cwd string, p guestParticipant, invitedToo bool) (memberRecord, bool) {
+	return c.authorizeGuestUnderLocked(c.sharedMode(), id, cwd, p, invitedToo)
+}
+
+// authorizeGuestUnderLocked is the check under one reading of the site's rule,
+// for a caller that must tell a pause from a lost membership.
+func (c *ConversationController) authorizeGuestUnderLocked(mode siterules.SharedMode, id, cwd string, p guestParticipant, invitedToo bool) (memberRecord, bool) {
 	if model, err := readMultiplayerModel(c.home, id); err != nil || model == "" {
 		return memberRecord{}, false
 	}
-	if c.sharedMode() == siterules.SharedOff || !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || p.Subject == c.ownerSubject() {
+	if mode == siterules.SharedOff || !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || p.Subject == c.ownerSubject() {
 		return memberRecord{}, false
 	}
 	if archived, err := c.shareableArchive(id); err != nil || archived {
@@ -893,18 +899,22 @@ func (c *ConversationController) authorizeGuestLocked(id, cwd string, p guestPar
 		return memberRecord{}, false
 	}
 	member := conv.Members[at]
-	member.Role = c.effectiveRole(member.Role)
+	member.Role = roleUnder(mode, member.Role)
 	return member, true
 }
 
 func (c *ConversationController) authorizeGuest(id string, p guestParticipant, invitedToo bool) (memberRecord, bool) {
+	return c.authorizeGuestUnder(c.sharedMode(), id, p, invitedToo)
+}
+
+func (c *ConversationController) authorizeGuestUnder(mode siterules.SharedMode, id string, p guestParticipant, invitedToo bool) (memberRecord, bool) {
 	cwd, err := c.shareablePlace(id)
 	if err != nil {
 		return memberRecord{}, false
 	}
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
-	return c.authorizeGuestLocked(id, cwd, p, invitedToo)
+	return c.authorizeGuestUnderLocked(mode, id, cwd, p, invitedToo)
 }
 
 // joinedGuestRecordLocked rechecks the mutable record at a live queue

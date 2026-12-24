@@ -122,7 +122,9 @@ async function result(response: Response) {
     typeof data.error === "object" &&
     "code" in data.error &&
     typeof data.error.code === "string" &&
-    /^(acp_[a-z_]+|invalid_request|resource_not_found)$/.test(data.error.code)
+    /^(acp_[a-z_]+|capability_off|invalid_request|resource_not_found)$/.test(
+      data.error.code,
+    )
   )
     throw new Error(data.error.code);
   throw new Error("uncertain");
@@ -130,6 +132,8 @@ async function result(response: Response) {
 
 export const acpProblemCode = (error: unknown) =>
   error instanceof Error &&
-  /^(acp_[a-z_]+|invalid_request|resource_not_found)$/.test(error.message)
+  /^(acp_[a-z_]+|capability_off|invalid_request|resource_not_found)$/.test(
+    error.message,
+  )
     ? error.message
     : "uncertain";

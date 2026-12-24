@@ -35,6 +35,8 @@ export default locale("zh-TW", antigravityText, {
       "伺服器上沒有Antigravity。請安裝Google的agy，將daemon的OPEN_HABITAT_AGY設為agy的絕對路徑，然後重新啟動daemon。",
     acp_signed_out: "Antigravity尚未登入。",
     acp_session_missing: "Antigravity找不到這個對話。系統沒有另外建立新對話。",
+    capability_off:
+      "伺服器規則已暫停Antigravity。進行中的回合可以完成，但無法開始新的回合。對話會保留。",
     acp_unavailable: "Antigravity的回應不如預期。",
     acp_incompatible: "這個版本的Antigravity不提供Habitat所需的對話歷史記錄。",
     acp_workspace: "無法開啟這個對話的工作區。",

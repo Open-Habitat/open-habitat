@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/publication"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
 
@@ -502,6 +503,13 @@ func (a *Auth) experimentOn(w http.ResponseWriter, r *http.Request, s session, n
 	return true
 }
 
+// followHeldByRule: while a site rule leaves the experiments out, the owner may
+// still step back to a version that was already out, and nothing else goes out.
+func (a *Auth) followHeldByRule(follow bool, frozen string) bool {
+	limits := a.experiments()
+	return (follow || frozen == "") && !(limits.Allows(viewShareExperiment) && limits.Allows(viewFollowExperiment))
+}
+
 // chooseViewVersion is the owner's own press: go back, resume, or let a
 // frozen share follow its output.
 func (a *Auth) chooseViewVersion(w http.ResponseWriter, r *http.Request, s session, key string) {
@@ -565,6 +573,10 @@ func (a *Auth) chooseViewVersion(w http.ResponseWriter, r *http.Request, s sessi
 	} else {
 		known, _ = v.Follow.version(in.ItemID)
 	}
+	if !starting && a.followHeldByRule(*in.Follow, known.Frozen) {
+		safe(w, 409, siterules.CapabilityOff)
+		return
+	}
 	var rec *publication.Record
 	if target.Frozen = known.Frozen; target.Frozen == "" {
 		frozen, status := a.publications().Freeze(r.Context(), a.publicationDaemon(s.identity), v.at(in.ItemID, "").publicationKey())
@@ -610,6 +622,14 @@ func (a *Auth) saveViewVersion(s session, key, id string, starting bool, output 
 	// the agent is not a reason to refuse: the owner's choice wins over it.
 	if starting != (v.Follow == nil) || !starting && v.Follow.Output != output {
 		return v, 409, "view_share_changed"
+	}
+	// The rule may have come while the version was read.
+	known := ""
+	if rec == nil {
+		known = target.Frozen
+	}
+	if a.followHeldByRule(follow, known) {
+		return v, 409, siterules.CapabilityOff
 	}
 	now := a.now()
 	f := v.Follow

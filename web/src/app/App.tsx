@@ -2248,6 +2248,10 @@ export function App() {
   }, [identity, phase, defaultRefresh, defaultStart]);
   const antigravityEnabled =
     !syntheticDemo && !!confirmedPreferences.experimental[acpFeature];
+  // Paused by a site rule, a turn in progress still ends in its own page.
+  const antigravityShown =
+    antigravityEnabled ||
+    (!syntheticDemo && !!confirmedPreferences.experimentalPaused[acpFeature]);
   const canChooseACP = (workspaceId: string) =>
     antigravityEnabled &&
     !!csrf &&
@@ -2963,7 +2967,7 @@ export function App() {
         onNewInteractive={
           canChooseACP(ws.workspace_id) ? startInteractive : undefined
         }
-        antigravity={antigravityEnabled && phase === "authenticated"}
+        antigravity={antigravityShown && phase === "authenticated"}
         startCatalogUnavailable={
           createBlock(ws.workspace_id) === "modelsUnconfirmed"
         }
@@ -3694,7 +3698,7 @@ export function App() {
               const ws = selected.workspace_id;
               const acpID = acpRoute.exec(route)?.[1];
               if (acpID)
-                return antigravityEnabled ? (
+                return antigravityShown ? (
                   <AntigravityConversation
                     key={`${identity}:${ws}:${acpID}`}
                     id={acpID}

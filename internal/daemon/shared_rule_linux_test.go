@@ -153,6 +153,22 @@ func TestSharedRuleHoldsAcceptedMessages(t *testing.T) {
 		t.Fatalf("delivered %v", seen)
 	}
 
+	// Once more, from a person with full rights: an old request starts no tools.
+	busy(true)
+	memberCall(t, f.c, "POST", control("full_rights", ville.Subject, ""))
+	rule.mode.Store("full")
+	memberCall(t, f.c, "POST", control("full_rights", ville.Subject, ""))
+	f.c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Text: "old request"})
+	rule.mode.Store("off")
+	busy(false)
+	f.deliver(t)
+	rule.mode.Store("full")
+	f.c.resumeParked(memberConv)
+	f.deliver(t)
+	if seen := f.seen(); len(seen) != 2 || seen[1]["message"].(map[string]any)["role"] != roleParticipant {
+		t.Fatalf("delivered with %v", f.seen())
+	}
+
 	busy(true)
 	f.c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Text: "second"})
 	rule.mode.Store("off")
@@ -161,7 +177,43 @@ func TestSharedRuleHoldsAcceptedMessages(t *testing.T) {
 	memberCall(t, f.c, "POST", control("remove", ville.Subject, ""))
 	rule.mode.Store("full")
 	f.c.resumeParked(memberConv)
-	if len(f.held()) != 0 {
+	if len(f.held()) != 0 || len(f.seen()) != 2 {
 		t.Fatal("a person removed while paused is heard")
+	}
+}
+
+// A message that meets a Pi that is stopping when the rule is lifted, or a rule
+// that closes while it is being delivered, waits on.
+func TestSharedRuleKeepsMessagesThroughARestart(t *testing.T) {
+	f := newGuestTurnFixture(t)
+	rule := ruledBy(f.c)
+	set := func(change func()) { f.c.mu.Lock(); change(); f.c.mu.Unlock() }
+	set(func() { f.s.runActive = true })
+	if _, status, code := f.c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Text: "kept"}); status != 0 {
+		t.Fatal(status, code)
+	}
+	set(func() { f.s.runActive = false })
+	// Open at the first look of the delivery, closed at the next.
+	looks := 0
+	f.c.siteRules = func() (siterules.Snapshot, error) {
+		if looks++; looks > 1 {
+			rule.mode.Store("off")
+		}
+		return rule.read()
+	}
+	f.deliver(t)
+	f.c.siteRules = rule.read
+	parked := func() (n int) { set(func() { n = len(f.c.guestParked[memberConv]) }); return n }
+	if len(f.seen()) != 0 || parked() != 1 {
+		t.Fatalf("closed during delivery: seen %v, parked %d", f.seen(), parked())
+	}
+	rule.mode.Store("full")
+	set(func() { f.s.state = "stopping" })
+	if f.c.resumeParked(memberConv) || parked() != 1 {
+		t.Fatal("a stopping Pi lost the message")
+	}
+	set(func() { f.s.state = "idle"; f.s.runActive = true })
+	if !f.c.resumeParked(memberConv) || len(f.held()) != 1 || f.held()[0].text != "kept" {
+		t.Fatalf("held %v", f.held())
 	}
 }

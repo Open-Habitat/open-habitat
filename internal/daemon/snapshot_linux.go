@@ -583,7 +583,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			for _, raw := range agents {
 				referenced[raw.(map[string]any)["workspace_id"].(string)] = true
 			}
-			if controller != nil && controller.acpEnabled() {
+			if controller != nil && experimentChosen(nativeHome, acpFeature) {
 				bindings, _ := readACPBindings(nativeHome)
 				for _, binding := range bindings {
 					referenced[binding.Workspace] = true

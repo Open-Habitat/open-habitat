@@ -162,3 +162,27 @@ func TestExperimentRuleAndMicrosoftSignIn(t *testing.T) {
 		t.Fatalf("disconnect: %d %s", w.Code, w.Body.String())
 	}
 }
+
+// The owner's own press under the rule: an old tab cannot put a newer version
+// out or start updates again, and a step back from a mistake is still possible.
+func TestExperimentRuleRefusesANewVersionByHand(t *testing.T) {
+	d := newFollowDesk(t)
+	b := &peopleRuleBroker{peopleBroker: d.a.broker.(*peopleBroker), facts: without()}
+	d.a.broker = b
+	id := d.share("github:43")
+	d.offer(followV2, "second")
+	d.sync(id)
+	d.offer(followV3, "third")
+	for _, left := range []string{viewFollowExperiment, viewShareExperiment} {
+		b.facts = without(left)
+		d.choose(id, followV3, false, appWrite, 409)
+		d.choose(id, followV2, true, appWrite, 409)
+		if got, _ := d.shows(id); got != followV2 {
+			t.Fatalf("without %s: %q", left, got)
+		}
+	}
+	d.choose(id, followV1, false, appWrite, 200)
+	if got, paused := d.shows(id); got != followV1 || !paused {
+		t.Fatalf("stepping back under the rule: %q %v", got, paused)
+	}
+}

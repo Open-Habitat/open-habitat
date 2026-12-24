@@ -197,7 +197,8 @@ func (a *agyLogin) cancelActive() <-chan struct{} {
 }
 
 func (c *ConversationController) agyAccount(w http.ResponseWriter, r *http.Request) {
-	if !c.acpEnabled() || c.agyControllerClosed() {
+	// Under a site rule the sign-in can be read and removed, not started.
+	if !c.acpEnabled() && !(experimentChosen(c.home, acpFeature) && (r.Method == http.MethodGet || r.URL.Path == agyLogoutPath)) || c.agyControllerClosed() {
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
@@ -324,7 +325,7 @@ func (c *ConversationController) agyControllerClosed() bool {
 // reap these children before native logout, and fence new ones until it exits.
 func (c *ConversationController) agySignOut(parent context.Context) string {
 	c.mu.Lock()
-	if c.closed || !c.acpEnabled() {
+	if c.closed || !experimentChosen(c.home, acpFeature) {
 		c.mu.Unlock()
 		return "unavailable"
 	}

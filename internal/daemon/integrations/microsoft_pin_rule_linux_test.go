@@ -90,6 +90,7 @@ func microsoftPinUnderRule(t *testing.T, c *Catalog, env Env, key string, q micr
 	ended := &microsoftPinJob{cancel: func() {}, done: make(chan struct{}), copied: make(chan struct{}), err: errMicrosoftPinPaused}
 	close(ended.done)
 	c.pinJobs[key] = ended
+	c.pinsHeld = false // the pause came and went between two looks
 	c.write.Unlock()
 	paused.Store(false)
 	c.followPinRule(t.Context())

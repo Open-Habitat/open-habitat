@@ -34,6 +34,10 @@ An experiment that ends in a later release is dropped from a stored list instead
 - An experiment that ended has to be removed from a list in `site.json` before the next apply.
 - Real Microsoft, Antigravity and key proxy services were not used; their tests are synthetic.
 
+## Evidence
+
+The review is described in the result of @site-rules-sharing; it covered both. No installation was changed and no live trial has been run.
+
 ## Decisions for later review
 
 | Choice | Alternative | Why |

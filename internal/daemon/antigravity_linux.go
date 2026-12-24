@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 const acpPath = "/api/v1/conversations/antigravity"
@@ -65,22 +67,32 @@ func (c *ConversationController) stopACPIfDisabled() {
 }
 
 // acpEnding: while a site rule lets a turn in progress end, its own page still
-// follows it, answers its permission requests and stops it.
+// opens it, answers its permission requests and stops it. Signing out is always
+// possible. Reading is not asked about here: it starts nothing.
 func (c *ConversationController) acpEnding(r *http.Request) bool {
+	if r.URL.Path == agyLogoutPath {
+		return true
+	}
 	id, action, ok := strings.Cut(strings.TrimPrefix(r.URL.Path, acpPath+"/"), "/")
-	if !ok || !experimentChosen(c.home, acpFeature) {
+	if !ok {
 		return false
 	}
 	c.mu.Lock()
 	s := c.acpSessions[id]
 	c.mu.Unlock()
-	return s != nil && (action == "updates" || (action == "permission" || action == "cancel") && s.inTurn())
+	// Opening a session in its turn attaches to it and launches nothing.
+	return s != nil && (action == "open" || action == "permission" || action == "cancel") && s.inTurn()
 }
 
 // There is no agent or guest dispatch for this lane. In particular these IDs
 // never enter the Pi catalog, sharing, sleep/recap, or worker queues.
 func (c *ConversationController) antigravity(w http.ResponseWriter, r *http.Request) {
-	if !c.acpEnabled() && !c.acpEnding(r) {
+	ruled := !c.acpEnabled() && experimentChosen(c.home, acpFeature)
+	if ruled && !c.acpEnding(r) && r.Method == http.MethodPost {
+		snapshotError(w, 409, siterules.CapabilityOff)
+		return
+	}
+	if !ruled && !c.acpEnabled() {
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}

@@ -174,6 +174,14 @@ func TestAntigravityLoginNativeLifecycle(t *testing.T) {
 		t.Fatalf("clear credentials: %+v", v)
 	}
 
+	// A site rule: the sign-in can be read and removed, not started.
+	rule := experimentRule(t, h.root)
+	rule.Store(`[]`)
+	call("POST", agyLoginPath, owner, "", 409)
+	call("GET", agyLoginPath, owner, "", 200)
+	call("POST", agyLogoutPath, owner, "", 200)
+	rule.Store(`"all"`)
+
 	start()
 	await("code")
 	stateWrite(false)

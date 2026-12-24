@@ -35,6 +35,8 @@ export default locale("zh-CN", antigravityText, {
       "服务器上没有Antigravity。请安装Google的agy，在守护进程的OPEN_HABITAT_AGY中设置其绝对路径，然后重启守护进程。",
     acp_signed_out: "Antigravity未登录。",
     acp_session_missing: "Antigravity找不到此对话。系统没有新建对话来代替它。",
+    capability_off:
+      "服务器规则已暂停Antigravity。正在进行的轮次可以完成，但无法开始新的轮次。对话会保留。",
     acp_unavailable: "Antigravity未按预期响应。",
     acp_incompatible: "此版本的Antigravity不提供Habitat所需的对话历史记录。",
     acp_workspace: "无法打开此对话的工作区。",

@@ -35,6 +35,8 @@ const fi = {
     acp_signed_out: "Antigravity ei ole kirjautunut sisään.",
     acp_session_missing:
       "Antigravity ei löydä tätä keskustelua. Uutta keskustelua ei luotu sen tilalle.",
+    capability_off:
+      "Palvelimen sääntö on asettanut Antigravityn tauolle. Käynnissä oleva vuoro saa valmistua, mutta uutta ei voi aloittaa. Keskustelu säilyy.",
     acp_unavailable: "Antigravity ei vastannut odotetusti.",
     acp_incompatible:
       "Tämä Antigravity-versio ei tarjoa keskusteluhistoriaa, jota Habitat tarvitsee.",
@@ -94,6 +96,8 @@ export const antigravityText = catalog(fi, {
     acp_signed_out: "Antigravity is signed out.",
     acp_session_missing:
       "Antigravity can't find this conversation. No new conversation was created in its place.",
+    capability_off:
+      "A server rule has paused Antigravity. A turn in progress can finish, but you can't start a new one. The conversation is kept.",
     acp_unavailable: "Antigravity didn't respond as expected.",
     acp_incompatible:
       "This version of Antigravity doesn't provide the conversation history Habitat needs.",

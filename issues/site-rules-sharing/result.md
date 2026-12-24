@@ -13,7 +13,7 @@ Two rules, in `site.json` or on the default-off Rules page.
 
 - `off`: every participant operation is refused with `capability_off`, open streams end within about a second and the page says why. Inviting and starting a new shared conversation are refused. The owner goes on alone, sees who is kept and can remove people.
 - `talk`: people read and write. Full rights can't be given, and those already given act as a participant's, from the next tool call of a run in progress.
-- A message accepted before the rule waits for it without holding up the owner's own messages.
+- A message accepted before the rule waits for it without holding up the owner's own messages. When it is delivered the agent answers it without tools, also for a person with full rights, because it may be days old. The owner can let it continue.
 
 **Named sharing is another permission.** Turning public links off leaves shares with named people readable and following, and the reverse. A test covers each direction.
 
@@ -31,14 +31,21 @@ Moving a public link to a newer version left an address record that the gateway 
 
 - A download that has begun finishes.
 - A pause is told to anyone who has the exact link, so they learn that it exists. They could open it before.
-- Messages that wait for the rule live in the owner's running daemon, like other queued messages, and a restart loses them.
+- Messages that wait for the rule live in the owner's running daemon, like other queued messages, and a restart loses them. A host upgrade does not count them as work, so it does not warn of them.
 - The two people of the browser tests share one Unix user. Separate accounts and a live installation are untried.
+
+## Evidence
+
+GPT-6 Astra reported seven defects across both rules and an independent verifier, Claude Fable 5.2, confirmed all seven fixes and reported two more. One of those is fixed (old requests running with tools); the other is the upgrade limit above. The verifier did not see the last fix. Race-enabled Go suites, the web suite and the browser specs named in the commits pass, in Finnish and US or UK English at 1440 and 390 px.
+
+No installation was changed and no live trial has been run.
 
 ## Decisions for later review
 
 | Choice | Alternative | Why |
 | --- | --- | --- |
 | Under `talk`, the owner can still let the agent act on a participant's request | Refuse that too | It is the owner's own decision for one request, and writing "do it" would have the same effect |
+| Waiting messages are not counted as work in an upgrade | Count them, or store them on disk | Counting would hold every upgrade for as long as the rule lasts; storing them is a new store |
 | Unreadable rules close shared conversations | Leave them open | ADR 0050: a missing fact is not permission |
 | `capability_off` for a paused shared conversation only to people the invitation names | The same answer to everyone | Others must not learn that the conversation exists |
 | A paused public link answers 403 | 404, or 503 | It exists and is refused; the text says it is not removed |

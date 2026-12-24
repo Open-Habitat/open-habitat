@@ -1201,9 +1201,14 @@ export function siteAllowsFullRights(dir = '/opt/open-habitat', read = p => read
     try { read(`${dir}/site-rules-required`); return false; } catch (e) { return e?.code === 'ENOENT'; }
   }
   try {
-    const entries = JSON.parse(raw).entries;
-    if (!Array.isArray(entries)) return false;
-    const value = id => entries.find(e => e?.id === id)?.value;
+    const { version, revision, entries } = JSON.parse(raw);
+    if (version !== 1 || !Number.isSafeInteger(revision) || revision < 1 || !Array.isArray(entries)) return false;
+    const ids = entries.map(e => e?.for === 'everyone' && 'value' in e ? e.id : undefined);
+    // Every release's snapshot lists the first rules, and this one's lists each
+    // rule a later part of it does: anything else is damage, not an older file.
+    if (new Set(ids).size !== ids.length || ids.includes(undefined) || !['editor.extensions', 'public_links', 'scheduled_runs'].every(id => ids.includes(id)) ||
+        ids.includes('experiments') && !ids.includes('shared_conversations')) return false;
+    const value = id => entries.find(e => e.id === id)?.value;
     const experiments = value('experiments') ?? 'all';
     return (value('shared_conversations') ?? 'full') === 'full' &&
       (experiments === 'all' || Array.isArray(experiments) && experiments.includes('multiplayer'));

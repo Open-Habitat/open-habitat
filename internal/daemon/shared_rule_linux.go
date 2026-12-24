@@ -40,7 +40,11 @@ func (c *ConversationController) sharedMode() siterules.SharedMode {
 
 // effectiveRole is what a recorded role gives now.
 func (c *ConversationController) effectiveRole(role string) string {
-	if role == roleFullRights && c.sharedMode() != siterules.SharedFull {
+	return roleUnder(c.sharedMode(), role)
+}
+
+func roleUnder(mode siterules.SharedMode, role string) string {
+	if role == roleFullRights && mode != siterules.SharedFull {
 		return roleParticipant
 	}
 	return role
@@ -67,6 +71,7 @@ func (c *ConversationController) parkGuestsLocked(s *conversation) {
 		if h.kind != "participant" || h.delivering {
 			return false
 		}
+		h.waited = true
 		c.guestParked[id] = append(c.guestParked[id], h)
 		return true
 	})
@@ -105,8 +110,10 @@ func (c *ConversationController) resumeParked(id string) bool {
 	c.mu.Unlock()
 	for i, item := range parked {
 		if _, code := c.enqueueGuest(id, item); code != "" {
-			if c.guestsPaused() {
-				// Closed again meanwhile: the rest wait on, as they were.
+			if code != "resource_not_found" && code != "read_only_history" || c.guestsPaused() {
+				// Pi is stopping, the queue is full or the rule is back: the
+				// rest wait on. Only a person or a conversation that is gone
+				// loses a message.
 				c.mu.Lock()
 				c.guestParked[id] = append(parked[i:], c.guestParked[id]...)
 				c.mu.Unlock()

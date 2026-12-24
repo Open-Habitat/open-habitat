@@ -14,6 +14,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/guestmessage"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	_ "golang.org/x/image/webp"
 )
 
@@ -52,6 +53,9 @@ type guestHeld struct {
 	// delivering: handed to the companion and not yet known undelivered;
 	// it can no longer be cancelled.
 	delivering bool
+	// waited: a site rule held it back (parkGuestsLocked). It may be days old
+	// when the rule is lifted, so it starts no tools by itself.
+	waited bool
 }
 
 // nextHeldSeq orders owner and participant held items as they arrived.
@@ -147,6 +151,13 @@ func (c *ConversationController) cancelParticipantMessage(id string, p guestPart
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	// Between the rule's end and the next look it may still be parked.
+	for i, h := range c.guestParked[id] {
+		if h.id == messageID && h.subject == p.Subject {
+			c.guestParked[id] = slices.Delete(c.guestParked[id], i, i+1)
+			return map[string]any{"schema_version": 1, "message_id": messageID, "state": "cancelled", "text": h.text}, 0, ""
+		}
+	}
 	s := c.sessions[id]
 	if s == nil {
 		return nil, 404, "resource_not_found"
@@ -395,6 +406,7 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 	}
 	head := s.guestHeld[0]
 	batch := []string{head.id}
+	waited := head.waited
 	text := head.text
 	if head.kind == "participant" && head.image == nil {
 		// Keep an image with its own caption and message ID. Consecutive
@@ -406,6 +418,7 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 			}
 			text += "\n\n" + next.text
 			batch = append(batch, next.id)
+			waited = waited || next.waited
 		}
 	}
 	for i := range s.guestHeld {
@@ -440,12 +453,25 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 	var request map[string]any
 	if head.kind == "participant" {
 		// Checked against the record as it is now, not as it was sent.
-		member, ok := c.authorizeGuest(s.id, guestParticipant{Subject: head.subject, DisplayName: head.displayName}, false)
+		mode := c.sharedMode()
+		if mode == siterules.SharedOff {
+			// The rule closed since the look above: the messages wait.
+			release(false)
+			c.mu.Lock()
+			c.parkGuestsLocked(s)
+			c.mu.Unlock()
+			go c.deliverHeld(s)
+			return
+		}
+		member, ok := c.authorizeGuestUnder(mode, s.id, guestParticipant{Subject: head.subject, DisplayName: head.displayName}, false)
 		if !ok {
 			release(true)
 			diagnostic.New(os.Stderr, "daemon").Info("participant_message", "outcome", "dropped", "reason", "not_member", "agent_id", "pi:"+s.id)
 			go c.deliverHeld(s)
 			return
+		}
+		if waited {
+			member.Role = roleParticipant // the owner can still let it go on
 		}
 		message := map[string]any{"message_id": head.id, "subject": member.Subject, "display_name": member.DisplayName, "role": member.Role, "generation": member.Generation, "text": text, "at": head.at}
 		if head.image != nil {

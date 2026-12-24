@@ -55,14 +55,17 @@ func (c *Catalog) followPinRule(ctx context.Context) {
 		}
 		return
 	}
-	if !c.pinsHeld {
-		return
-	}
+	// A job can notice a pause that came and went between two looks here.
+	held := c.pinsHeld
 	c.pinsHeld = false
 	for account, job := range c.pinJobs {
 		if job.ended() && errors.Is(job.err, errMicrosoftPinPaused) {
 			delete(c.pinJobs, account)
+			held = true
 		}
+	}
+	if !held {
+		return
 	}
 	c.resumeMicrosoftPinsLocked(ctx)
 }

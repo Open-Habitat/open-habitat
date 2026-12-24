@@ -193,13 +193,15 @@ func TestExperimentRuleLetsAnAntigravityTurnEnd(t *testing.T) {
 
 	rule.Store(`["line-review"]`)
 	c.experimentsChanged()
-	acpPost(t, c, acpPath, workspace, 404)
-	acpPost(t, c, path+"/prompt", prompt(), 404)
+	acpPost(t, c, acpPath, workspace, 409)
+	acpPost(t, c, path+"/prompt", prompt(), 409)
+	acpPost(t, c, path+"/open", workspace, 200) // a reloaded page attaches
 	acpPost(t, c, path+"/permission", map[string]string{"token": asked.Permission.Token, "decision": "allow"}, 200)
 	blocks := len(awaitACP(t, s, "idle", "").Blocks)
 	c.stopACPIfDisabled()
 	awaitACP(t, s, "closed", "")
 	<-s.released
+	acpPost(t, c, path+"/open", workspace, 409)
 
 	rule.Store(`"all"`)
 	acpPost(t, c, path+"/open", workspace, 200)

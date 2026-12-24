@@ -591,6 +591,7 @@ export function AccountSettings({
   const antigravityEnabled = useExperimentalFeature(
     "antigravity-conversations",
   );
+  const antigravityPaused = useExperimentPaused("antigravity-conversations");
   // Usage also holds the person's own use of the site's API keys.
   const serviceUsageEnabled = useExperimentalFeature("site-api-keys");
   const usageShown = usageEnabled || serviceUsageEnabled;
@@ -1204,7 +1205,7 @@ export function AccountSettings({
               csrf={csrf}
               onPiSignIn={onPiSignIn}
               showMissingGoogle={row === "google-ai"}
-              antigravityEnabled={antigravityEnabled}
+              antigravityEnabled={antigravityEnabled || antigravityPaused}
             />
           </div>
         )}
