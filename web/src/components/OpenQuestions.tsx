@@ -3,6 +3,7 @@ import type { QuestionExchange } from "../app/snapshot";
 import { useText } from "../i18n";
 import { openQuestionsText } from "../text/openQuestions";
 import { ControlButton } from "./ControlElements";
+import { useExplainState } from "./explainModeState";
 import { webAddress } from "./fileRefs";
 import { Icon } from "./Icon";
 import { isImeKey } from "./ime";
@@ -35,6 +36,7 @@ export type PanelQuestion = {
     recommendationChanged?: boolean;
     priorRecommendation?: number;
     askDraft?: string;
+    askObserved?: boolean;
     changeAskDraft?: (text: string) => void;
     ask?: (text: string) => void;
   };
@@ -59,8 +61,12 @@ export function OpenQuestionsNotice({
   );
   const live = questions.find((q) => q.source === "live");
   const count = t.count(questions.length);
+  const showReply = hasReply && !pressed && !live;
   return (
-    <div className="ah-next-waiting ah-questions-notice">
+    <div
+      className="ah-next-waiting ah-questions-notice"
+      data-replied={showReply || undefined}
+    >
       <button
         type="button"
         className="ah-next-open"
@@ -73,8 +79,8 @@ export function OpenQuestionsNotice({
         <span className="ah-next-title">
           {live ? t.blocked(live.text) : count}
         </span>
-        <span className="ah-next-det">
-          {live ? count : hasReply && !pressed ? t.clarificationReplied : ""}
+        <span className="ah-next-det" aria-live="polite">
+          {live ? count : showReply ? t.clarificationReplied : ""}
         </span>
         <span className="ah-next-go">
           {pressed ? t.close : t.show}{" "}
@@ -316,11 +322,54 @@ function QuestionPage({
   );
   const [checkQuestion, setCheckQuestion] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const choices = useRef<HTMLElement>(null);
+  const scroller = useRef<HTMLElement | null>(null);
+  const position = useRef<number | undefined>(undefined);
+  const page = question.page;
+  const latest = page?.thread?.findLast(
+    (exchange) => exchange.reply_id,
+  )?.reply_id;
+  const previous = useRef(latest);
   useLayoutEffect(() => {
-    heading.current?.closest(".ah-question-panel-body")?.scrollTo(0, 0);
+    scroller.current =
+      heading.current?.closest<HTMLElement>(
+        ".ah-question-panel-body, .ah-conversation-stream",
+      ) ?? null;
+    scroller.current?.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
   }, []);
-  const page = question.page;
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const button = () =>
+      choices.current?.querySelector('[data-testid="open-question-choice"]');
+    const measure = () => {
+      const target = button()?.getBoundingClientRect();
+      const bounds = box.getBoundingClientRect();
+      position.current =
+        target && target.bottom > bounds.top && target.top < bounds.bottom
+          ? target.top - bounds.top
+          : undefined;
+    };
+    // If the person is looking at their choices, the arriving reply above
+    // them must not move those choices under the pointer.
+    if (previous.current !== latest && position.current !== undefined) {
+      const target = button();
+      if (target)
+        box.scrollTop +=
+          target.getBoundingClientRect().top -
+          box.getBoundingClientRect().top -
+          position.current;
+    }
+    previous.current = latest;
+    measure();
+    box.addEventListener("scroll", measure, { passive: true });
+    return () => box.removeEventListener("scroll", measure);
+  }, [latest]);
+  useLayoutEffect(() => {
+    if (page?.askObserved)
+      setField((prior) => (prior === "ask" ? undefined : prior));
+  }, [page?.askObserved]);
   if (!page) return null;
   return (
     <section
@@ -380,7 +429,7 @@ function QuestionPage({
           <Markdown text={page.withdrawn} />
         </div>
       ) : (
-        <section className="ah-question-answers">
+        <section className="ah-question-answers" ref={choices}>
           <h3>{t.yourAnswer}</h3>
           <PendingAnswer answer={question.pendingAnswer} />
           {question.pendingAnswer === undefined && page.offline && (
@@ -459,6 +508,7 @@ function ClarificationField({
   page: NonNullable<PanelQuestion["page"]>;
 }) {
   const t = useText(openQuestionsText);
+  const { on: explaining } = useExplainState();
   const input = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     input.current?.querySelector("textarea")?.focus();
@@ -486,8 +536,7 @@ function ClarificationField({
           if (event.key !== "Enter" || event.shiftKey || isImeKey(event))
             return;
           event.preventDefault();
-          if (!enabled) return;
-          input.current?.querySelector<HTMLButtonElement>("button")?.click();
+          if (enabled && !explaining) page.ask?.(text);
         }}
       />
       <ControlButton

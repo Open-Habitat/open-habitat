@@ -68,3 +68,36 @@ it("renders question text and options as plain text and routes only the selected
   fireEvent.click(view.getByTestId("open-question-jump"));
   expect(jump).toHaveBeenCalledOnce();
 });
+
+it("uses Enter only for clarification and lets an input method keep it", () => {
+  const ask = vi.fn();
+  const send = vi.fn();
+  const question: PanelQuestion = {
+    id: "q1",
+    source: "agent",
+    text: "Delete the sample backups?",
+    options: ["Keep", "Delete"],
+    page: {
+      ask,
+      send,
+      draft: "Keep the newest.",
+      askDraft: "What is inside?",
+      changeDraft: vi.fn(),
+      changeAskDraft: vi.fn(),
+    },
+  };
+  const view = render(<OpenQuestionsList questions={[question]} />);
+  fireEvent.click(view.getByTestId("open-question-details"));
+  const input = view.getByTestId("open-question-clarification-input");
+  fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+  fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+  expect(ask).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(ask).toHaveBeenCalledExactlyOnceWith("What is inside?");
+  fireEvent.click(view.getByTestId("open-question-own"));
+  expect(view.queryByTestId("open-question-clarification-input")).toBeNull();
+  const answer = view.getByTestId("open-question-answer-input");
+  expect((answer as HTMLTextAreaElement).value).toBe("Keep the newest.");
+  fireEvent.keyDown(answer, { key: "Enter" });
+  expect(send).not.toHaveBeenCalled();
+});

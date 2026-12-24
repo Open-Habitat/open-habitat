@@ -30,7 +30,7 @@ const fi = {
   clarificationWorking: "Agentti sai kysymyksesi.",
   clarificationUnanswered:
     "Agentti lopetti työnsä vastaamatta. Voit kysyä uudelleen.",
-  clarificationReplied: "Agentti vastasi selvennyspyyntöön",
+  clarificationReplied: "Selvennys saapui",
   recommendationChanged: "Suositus muuttui.",
   recommendationWas: (prior: string) =>
     `Suositus muuttui. Aiempi suositus: ${prior}.`,
@@ -82,7 +82,7 @@ export const openQuestionsText = catalog(fi, {
   clarificationWorking: "The agent received your question.",
   clarificationUnanswered:
     "The agent finished without replying. You can ask again.",
-  clarificationReplied: "The agent replied to a clarification",
+  clarificationReplied: "Clarification received",
   recommendationChanged: "The recommendation changed.",
   recommendationWas: (prior) =>
     `The recommendation changed. Previous recommendation: ${prior}.`,

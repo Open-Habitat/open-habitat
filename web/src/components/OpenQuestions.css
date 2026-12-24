@@ -18,6 +18,15 @@
   background: transparent;
   color: var(--ah-ink);
 }
+@media (max-width: 800px) {
+  .ah-questions-notice[data-replied] .ah-next-title {
+    flex: none;
+    max-width: 44%;
+  }
+  .ah-questions-notice[data-replied] .ah-next-det {
+    display: block;
+  }
+}
 .ah-question-panel-body {
   min-height: 0;
   overflow: auto;

@@ -285,6 +285,7 @@ for (const width of [1440, 390]) {
   test(`Ketju queues, replies and leaves the decision open (${width}px)`, async ({
     page,
   }, info) => {
+    test.setTimeout(90000);
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await open(page, width === 390 ? "fi" : "en-US");
     const url = page.url();
@@ -342,9 +343,9 @@ for (const width of [1440, 390]) {
     const reply =
       "They contain two versions of the sample catalog. One has the only copy of the index.";
     await expect(thread(page)).toContainText(reply, { timeout: 15000 });
-    await expect(notice(other)).toContainText(
-      /replied to a clarification|vastasi selvennyspyyntöön/,
-    );
+    await expect(
+      notice(other).getByText(/Clarification received|Selvennys saapui/),
+    ).toBeVisible();
     await expect(other.getByText(reply, { exact: true })).toBeVisible();
     await expect(other.getByText(first, { exact: true })).toBeVisible();
     await expect(
@@ -382,6 +383,14 @@ for (const width of [1440, 390]) {
       "open",
       "",
     );
+    await expect(ask).toBeVisible();
+    await ask.click();
+    await input.fill("Who made the archives?");
+    await input.press("Enter");
+    await expect(thread(page)).toContainText(
+      /finished without replying|lopetti työnsä vastaamatta/,
+    );
+    await expect(ask).toBeVisible();
     await expect(choices.first()).toBeEnabled();
     // The test waits for the half-second safety window to pass by retrying the
     // same physical press until the question closes, never by issuing a POST.
@@ -398,6 +407,50 @@ for (const width of [1440, 390]) {
     await expect(
       page.getByText("Keep the backups", { exact: true }),
     ).toBeVisible();
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`Explain maps Ketju asking and sending (${width}px)`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, width === 390 ? "fi" : "en-US");
+    const session = await (await page.request.get("/auth/session")).json();
+    expect(
+      (
+        await page.request.put("/api/v1/account/preferences", {
+          headers: {
+            Origin: new URL(page.url()).origin,
+            "X-Agent-Host-CSRF": session.csrf,
+          },
+          data: { experimental: { "open-question-pages": true } },
+        })
+      ).ok(),
+    ).toBe(true);
+    await page.reload();
+    await send(page, "Fixture: open backup clarification");
+    await notice(page).click();
+    const details = panel(page).getByTestId("open-question-details");
+    await details.click();
+    if (width === 390) await page.getByTestId("slot-conversation").click();
+    await pressHeaderRow(page, "explain");
+    if (width === 390) {
+      await notice(page).press("Enter");
+      await details.press("Enter");
+    }
+    const ask = panel(page).getByTestId("open-question-ask");
+    await ask.hover();
+    const card = page.getByTestId("explain-card");
+    await expect(card).toHaveAttribute("data-card", "P33");
+    await ask.press("Enter");
+    const input = panel(page).getByTestId("open-question-clarification-input");
+    await input.hover();
+    await expect(card).toHaveAttribute("data-card", "P34");
+    await expect(card).toBeInViewport();
+    await page.screenshot({
+      path: info.outputPath(`ketju-explain-${width}.png`),
+    });
   });
 }
 

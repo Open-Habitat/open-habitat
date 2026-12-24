@@ -194,6 +194,56 @@ async function expectBubble(
   expect(edges[side === "left" ? "right" : "left"]).toBeGreaterThan(2);
 }
 
+test("@ketju shared question threads show delivered exchanges without answer controls", async ({
+  page: alice,
+  browser,
+}) => {
+  test.setTimeout(90000);
+  const bob = await bobPage(browser);
+  await aliceConversation(alice);
+  await inviteAndJoin(alice, bob);
+  const session = await (await alice.request.get("/auth/session")).json();
+  expect(
+    (
+      await alice.request.put("/api/v1/account/preferences", {
+        headers: {
+          Origin: new URL(alice.url()).origin,
+          "X-Agent-Host-CSRF": session.csrf,
+        },
+        data: { experimental: { "open-question-pages": true } },
+      })
+    ).ok(),
+  ).toBe(true);
+  await alice.reload();
+  await alice
+    .getByTestId("message-input")
+    .fill("Fixture: open backup clarification");
+  await alice.getByTestId("send").click();
+  await alice.getByTestId("open-questions-notice").click();
+  await alice.getByTestId("open-question-details").click();
+  await alice.getByTestId("open-question-ask").click();
+  await alice
+    .getByTestId("open-question-clarification-input")
+    .fill("What is in the backups?");
+  await alice.getByTestId("open-question-send-clarification").click();
+  const reply =
+    "They contain two versions of the sample catalog. One has the only copy of the index.";
+  await expect(bob.getByTestId("shared-feed")).toContainText(reply);
+  await bob.getByTestId("open-questions-notice").click();
+  await bob.getByTestId("open-question-details").click();
+  const page = bob.getByTestId("open-question-page");
+  await expect(page.getByTestId("open-question-thread")).toContainText(reply);
+  for (const control of [
+    "open-question-choice",
+    "open-question-ask",
+    "open-question-own",
+    "open-question-send-answer",
+    "open-question-send-clarification",
+  ])
+    await expect(page.getByTestId(control)).toHaveCount(0);
+  await bob.context().close();
+});
+
 test("@multiplayer an invitation opens, joins and reloads before anybody has written", async ({
   page: alice,
   browser,

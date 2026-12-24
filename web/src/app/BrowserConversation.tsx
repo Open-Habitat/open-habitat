@@ -2034,6 +2034,12 @@ function BrowserConversationContent({
               recommendationChanged: q.recommendation_changed,
               priorRecommendation: q.prior_recommendation,
               askDraft: draft(draftKey),
+              askObserved: !!(
+                clarificationObserved &&
+                submittedClarification?.scope === questionDraftScope &&
+                submittedClarification.draftKey === draftKey &&
+                submittedClarification.text === draft(draftKey).trim()
+              ),
               changeAskDraft: controlled
                 ? (text) => changeDraft(draftKey, text)
                 : undefined,
