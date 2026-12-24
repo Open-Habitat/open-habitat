@@ -38,6 +38,17 @@ for (const width of [860, 1000, 1280, 1600]) {
         response,
         json: {
           ...body,
+          // Every model provider in a routed catalogue must have a route.
+          routes: [
+            ...body.routes,
+            {
+              provider: "synthetic",
+              service: "synthetic",
+              payment: "api_key",
+              region: "world",
+              key_shape: "sk",
+            },
+          ],
           models: [
             ...body.models,
             {
