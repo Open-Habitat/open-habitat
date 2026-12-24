@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: in-progress
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mam10zfczeb79akzvgvghe9t/slack-read-only-token-refused
