@@ -2781,8 +2781,10 @@ test("@browser-conversation snapshot transport failure leaves editor mounted and
   const editor = page.getByTestId("message-input");
   await expect(editor).toBeVisible();
   await editor.fill("säilyvä luonnos");
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  // Leave headroom for the browser clock to advance across the two RPCs.
+  const pauseTime = Date.now();
+  await page.clock.install({ time: pauseTime - 30_000 });
+  await page.clock.pauseAt(pauseTime);
   // Freeze backoff and keep both reads failing until the actual retry click.
   // Unrouting while Playwright waits to click lets automatic recovery win.
   await page.route(/\/api\/v1\/(events|snapshot)(\?|$)/, async (route) => {
