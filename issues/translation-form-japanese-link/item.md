@@ -2,10 +2,14 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: open
+status: fixed
 priority: normal
 preparation: ready
 lane: unlaned
+closed: 2026-12-24
+commits:
+- hash: 31935de00
+  summary: 'docs(i18n): link the Japanese translation review page'
 ---
 
 # The translation form does not link to the Japanese review page
@@ -13,3 +17,9 @@ lane: unlaned
 ## Description
 
 The page https://open-habitat.ai/translate/ja.html is published. The GitHub form for translation corrections links to both Chinese pages but only names Japanese. Link the Japanese page there and in every other public place that links to the Chinese review pages (README, CONTRIBUTING and similar).
+
+## Resolution
+
+### 2026-12-24T21:13:51Z · @issuectl
+
+Linked the Japanese review page in the translation form, README and CONTRIBUTING; verified YAML parsing and HTTP 200 on all three review pages and the form.
