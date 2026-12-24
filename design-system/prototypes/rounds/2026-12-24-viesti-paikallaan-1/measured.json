@@ -1,0 +1,422 @@
+{
+ "1440/short/quick/-1": {
+  "up": 59,
+  "down": 45,
+  "moves": 2,
+  "old": -166,
+  "end": -14
+ },
+ "1440/short/quick/0": {
+  "up": 103,
+  "down": 0,
+  "moves": 1,
+  "old": -77,
+  "end": -103
+ },
+ "1440/short/quick/1": {
+  "up": 0,
+  "down": 0,
+  "moves": 0,
+  "old": -272,
+  "end": 0
+ },
+ "1440/short/quick/2": {
+  "up": 0,
+  "down": 0,
+  "moves": 0,
+  "old": -524,
+  "end": 0
+ },
+ "1440/short/quick/3": {
+  "up": 59,
+  "down": 0,
+  "moves": 1,
+  "old": -121,
+  "end": -59
+ },
+ "1440/tall/quick/-1": {
+  "up": 59,
+  "down": 45,
+  "moves": 2,
+  "old": -166,
+  "end": -14
+ },
+ "1440/tall/quick/0": {
+  "up": 103,
+  "down": 0,
+  "moves": 1,
+  "old": -77,
+  "end": -103
+ },
+ "1440/tall/quick/1": {
+  "up": 0,
+  "down": 0,
+  "moves": 0,
+  "old": -272,
+  "end": 0
+ },
+ "1440/tall/quick/3": {
+  "up": 59,
+  "down": 0,
+  "moves": 1,
+  "old": -121,
+  "end": -59
+ },
+ "1440/tall/quick/2": {
+  "up": 0,
+  "down": 0,
+  "moves": 0,
+  "old": -500,
+  "end": 0
+ },
+ "390/short/quick/-1": {
+  "up": 68,
+  "down": 49,
+  "moves": 2,
+  "old": -179,
+  "end": -19
+ },
+ "390/short/quick/0": {
+  "up": 112,
+  "down": 0,
+  "moves": 1,
+  "old": -86,
+  "end": -112
+ },
+ "390/short/quick/1": {
+  "up": 0,
+  "down": 0,
+  "moves": 0,
+  "old": -285,
+  "end": 0
+ },
+ "390/short/quick/2": {
+  "up": 0,
+  "down": 0,
+  "moves": 0,
+  "old": -478,
+  "end": 0
+ },
+ "390/tall/quick/-1": {
+  "up": 68,
+  "down": 49,
+  "moves": 2,
+  "old": -179,
+  "end": -19
+ },
+ "390/short/quick/3": {
+  "up": 68,
+  "down": 0,
+  "moves": 1,
+  "old": -130,
+  "end": -68
+ },
+ "390/tall/quick/0": {
+  "up": 112,
+  "down": 0,
+  "moves": 1,
+  "old": -86,
+  "end": -112
+ },
+ "390/tall/quick/1": {
+  "up": 0,
+  "down": 0,
+  "moves": 0,
+  "old": -285,
+  "end": 0
+ },
+ "390/tall/quick/2": {
+  "up": 0,
+  "down": 0,
+  "moves": 0,
+  "old": -478,
+  "end": 0
+ },
+ "390/tall/quick/3": {
+  "up": 68,
+  "down": 0,
+  "moves": 1,
+  "old": -130,
+  "end": -68
+ },
+ "1440/short/medium/-1": {
+  "up": 166,
+  "down": 45,
+  "moves": 6,
+  "old": -166,
+  "end": -121
+ },
+ "1440/short/medium/0": {
+  "up": 255,
+  "down": 45,
+  "moves": 7,
+  "old": -77,
+  "end": -210
+ },
+ "1440/short/medium/1": {
+  "up": 60,
+  "down": 0,
+  "moves": 3,
+  "old": -272,
+  "end": -60
+ },
+ "1440/short/medium/2": {
+  "up": 0,
+  "down": 0,
+  "moves": 0,
+  "old": -524,
+  "end": 0
+ },
+ "1440/short/medium/3": {
+  "up": 166,
+  "down": 0,
+  "moves": 5,
+  "old": -121,
+  "end": -166
+ },
+ "1440/tall/medium/-1": {
+  "up": 166,
+  "down": 45,
+  "moves": 6,
+  "old": -166,
+  "end": -121
+ },
+ "1440/tall/medium/0": {
+  "up": 255,
+  "down": 45,
+  "moves": 7,
+  "old": -77,
+  "end": -210
+ },
+ "1440/tall/medium/1": {
+  "up": 60,
+  "down": 0,
+  "moves": 3,
+  "old": -272,
+  "end": -60
+ },
+ "1440/tall/medium/2": {
+  "up": 0,
+  "down": 0,
+  "moves": 0,
+  "old": -500,
+  "end": 0
+ },
+ "1440/tall/medium/3": {
+  "up": 166,
+  "down": 0,
+  "moves": 5,
+  "old": -121,
+  "end": -166
+ },
+ "390/short/medium/-1": {
+  "up": 274,
+  "down": 49,
+  "moves": 4,
+  "old": -179,
+  "end": -225
+ },
+ "390/short/medium/0": {
+  "up": 367,
+  "down": 49,
+  "moves": 5,
+  "old": -86,
+  "end": -318
+ },
+ "390/short/medium/1": {
+  "up": 168,
+  "down": 0,
+  "moves": 3,
+  "old": -285,
+  "end": -168
+ },
+ "390/short/medium/2": {
+  "up": 0,
+  "down": 0,
+  "moves": 0,
+  "old": -478,
+  "end": 0
+ },
+ "390/short/medium/3": {
+  "up": 274,
+  "down": 0,
+  "moves": 3,
+  "old": -130,
+  "end": -274
+ },
+ "390/tall/medium/-1": {
+  "up": 274,
+  "down": 49,
+  "moves": 4,
+  "old": -179,
+  "end": -225
+ },
+ "390/tall/medium/0": {
+  "up": 367,
+  "down": 49,
+  "moves": 5,
+  "old": -86,
+  "end": -318
+ },
+ "390/tall/medium/1": {
+  "up": 168,
+  "down": 0,
+  "moves": 3,
+  "old": -285,
+  "end": -168
+ },
+ "390/tall/medium/2": {
+  "up": 0,
+  "down": 0,
+  "moves": 0,
+  "old": -478,
+  "end": 0
+ },
+ "390/tall/medium/3": {
+  "up": 274,
+  "down": 0,
+  "moves": 3,
+  "old": -130,
+  "end": -274
+ },
+ "1440/short/long/-1": {
+  "up": 624,
+  "down": 45,
+  "moves": 16,
+  "old": -166,
+  "end": -579
+ },
+ "1440/short/long/0": {
+  "up": 713,
+  "down": 45,
+  "moves": 16,
+  "old": -77,
+  "end": -668
+ },
+ "1440/short/long/1": {
+  "up": 519,
+  "down": 0,
+  "moves": 13,
+  "old": -272,
+  "end": -519
+ },
+ "1440/short/long/2": {
+  "up": 267,
+  "down": 0,
+  "moves": 9,
+  "old": -524,
+  "end": -267
+ },
+ "1440/short/long/3": {
+  "up": 624,
+  "down": 0,
+  "moves": 15,
+  "old": -121,
+  "end": -624
+ },
+ "1440/tall/long/-1": {
+  "up": 624,
+  "down": 45,
+  "moves": 16,
+  "old": -166,
+  "end": -579
+ },
+ "1440/tall/long/0": {
+  "up": 713,
+  "down": 45,
+  "moves": 18,
+  "old": -77,
+  "end": -668
+ },
+ "1440/tall/long/1": {
+  "up": 518,
+  "down": 0,
+  "moves": 14,
+  "old": -272,
+  "end": -518
+ },
+ "1440/tall/long/2": {
+  "up": 290,
+  "down": 0,
+  "moves": 10,
+  "old": -500,
+  "end": -290
+ },
+ "1440/tall/long/3": {
+  "up": 624,
+  "down": 0,
+  "moves": 15,
+  "old": -121,
+  "end": -624
+ },
+ "390/short/long/-1": {
+  "up": 756,
+  "down": 49,
+  "moves": 19,
+  "old": -179,
+  "end": -707
+ },
+ "390/short/long/0": {
+  "up": 849,
+  "down": 49,
+  "moves": 19,
+  "old": -86,
+  "end": -800
+ },
+ "390/short/long/1": {
+  "up": 650,
+  "down": 0,
+  "moves": 16,
+  "old": -285,
+  "end": -650
+ },
+ "390/short/long/2": {
+  "up": 457,
+  "down": 0,
+  "moves": 12,
+  "old": -478,
+  "end": -457
+ },
+ "390/short/long/3": {
+  "up": 756,
+  "down": 0,
+  "moves": 18,
+  "old": -130,
+  "end": -756
+ },
+ "390/tall/long/-1": {
+  "up": 756,
+  "down": 49,
+  "moves": 19,
+  "old": -179,
+  "end": -707
+ },
+ "390/tall/long/0": {
+  "up": 849,
+  "down": 49,
+  "moves": 21,
+  "old": -86,
+  "end": -800
+ },
+ "390/tall/long/1": {
+  "up": 650,
+  "down": 0,
+  "moves": 17,
+  "old": -285,
+  "end": -650
+ },
+ "390/tall/long/2": {
+  "up": 457,
+  "down": 0,
+  "moves": 12,
+  "old": -478,
+  "end": -457
+ },
+ "390/tall/long/3": {
+  "up": 756,
+  "down": 0,
+  "moves": 18,
+  "old": -130,
+  "end": -756
+ }
+}
