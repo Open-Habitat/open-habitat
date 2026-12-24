@@ -49,7 +49,7 @@ func TestNewestReleaseTrialPlanBinding(t *testing.T) {
 }
 
 func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
-	for _, scenario := range []string{"before site rename", "after site rename", "before selector switch", "after selector switch", "unknown site", "unknown selector", "changed original binary", "other owner", "unfinished prior operation", "completed operation with pending home", "known target before fresh start", "changed source before fresh start", "changed target before journal", "changed writer before probe", "invalid site endpoint", "missing current switch", "stop before journal", "changed work before quiescing", "changed doctor before quiescing", "socket still open", "doctor failed", "wrong running bytes", "missing listeners", "worker guard missing"} {
+	for _, scenario := range []string{"before site rename", "after site rename", "before selector switch", "after selector switch", "unknown site", "unknown selector", "changed original binary", "other owner", "unfinished prior operation", "completed operation with pending home", "known target before fresh start", "changed source before fresh start", "changed target before journal", "changed writer before probe", "invalid site endpoint", "missing current switch", "stop before journal", "changed work before quiescing", "changed doctor before quiescing", "socket still open", "doctor failed", "wrong running bytes", "missing listeners", "worker guard missing", "inactive source"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := t.Context()
 			d, req, events, owner := upgradeTestDriver(t)
@@ -158,6 +158,9 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 			homes := []upgradeUser{{Name: "fixture", UID: 12345}}
 			s.WorkDigest = trialWorkDigest(homes)
 			doctor := DoctorReport{Serving: "gateway_active_unfenced", Ready: true, Findings: []Finding{}}
+			if scenario == "inactive source" {
+				doctor.Serving = "gateway_inactive"
+			}
 			doctor.add(Finding{Outcome: "repairable", Condition: "managed_policy_legacy"})
 			s.DoctorDigest = doctorDigest(doctor)
 			if scenario == "invalid site endpoint" {
@@ -288,7 +291,7 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 				return
 			}
 			boundary := scenario
-			if scenario == "unknown site" || scenario == "unknown selector" || scenario == "changed original binary" || scenario == "other owner" {
+			if scenario == "unknown site" || scenario == "unknown selector" || scenario == "changed original binary" || scenario == "other owner" || scenario == "inactive source" {
 				boundary = "after site rename"
 			}
 			stopped, repaired := false, false

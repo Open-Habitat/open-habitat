@@ -214,7 +214,7 @@ func doctorUnitCheck(ctx context.Context, s Site, path string) Finding {
 		}
 		f := Finding{Outcome: "blocked", Condition: "local_policy_difference", Scope: p.Path,
 			Effect:        "The managed file differs from the expected product file. Maintenance will not overwrite an unknown edit.",
-			FixSuggestion: fmt.Sprintf("/usr/bin/jq -r --arg file %s '.[] | select(.Path == $file) | .Content' /opt/open-habitat/current/unit-policies.json | /usr/bin/diff -u -- %s -", shellWord(p.Path), shellWord(p.Path))}
+			FixSuggestion: fmt.Sprintf("/usr/bin/python3 -c 'import json,sys; sys.stdout.write(next(p[\"Content\"] for p in json.load(open(sys.argv[1])) if p[\"Path\"] == sys.argv[2]))' /opt/open-habitat/current/unit-policies.json %s | /usr/bin/diff -u -- %s -", shellWord(p.Path), shellWord(p.Path))}
 		if errors.Is(err, os.ErrNotExist) {
 			f.Condition, f.Effect = "managed_policy_missing", "The product file is missing; a restart may not restore the affected service."
 		} else if err == nil && p.Path == applyUnitPolicies(s)[2].Path && repairableUnitPolicy(got, p) {
