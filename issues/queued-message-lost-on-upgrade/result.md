@@ -124,3 +124,12 @@ behind it.
   Before, its text went back to the field with a note about large attachments.
   The daemon had already taken the message, and it cannot know that a page is
   still there. A message sent straight to a running Pi keeps the old way.
+
+## Checks on the merged tree
+
+The whole `internal/daemon` and `internal/gateway` packages passed before the
+last rebase, and the affected daemon tests, the fast web checks and the
+contracts after it. `queued-upgrade`, `large-send`, `rail-now`, `rest-card`
+and `rail-interrupted-turn` passed after it. Two cases of `queued-send.spec.ts`
+fail now and then; the same two do on main without this change
+(@stop-press-lost-while-status-stale).
