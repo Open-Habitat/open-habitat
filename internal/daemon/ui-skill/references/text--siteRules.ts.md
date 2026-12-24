@@ -58,7 +58,7 @@ const fi = {
       "Raja koskee Habitatia. Jos haluat rajata myös Microsoftin myöntämiä oikeuksia, rekisteröi vain sallitut tasot ja poista käytöstä aiemmat laajemmat sovellukset.",
     above: "Sivuston Microsoft 365 -raja ei salli tätä tasoa.",
     mirror:
-      "Viimeistä lähetystä ei tehdä. Kun vain luku -synkronointi alkaa, paikalliset erot varmuuskopioidaan kansioon ~/.local/share/rclone/microsoft-backups/.",
+      "Viimeistä lähetystä ei tehdä. Kun vain luku -synkronointi alkaa, paikalliset erot varmuuskopioidaan kansioon ~/.local/share/rclone/first-sync-backups/.",
   },
   cloud: {
     full: "Täysi",
@@ -132,7 +132,7 @@ const fi = {
     browserRestart:
       "Avoin selain sulkeutuu. Tavallisen selainistunnon kirjautumiset säilyvät.",
     browserNoSave:
-      "Avoin selain sulkeutuu. Uusi istunto alkaa tyhjänä, ja sen tiedot häviävät istunnon päätyttyä. Tavallisen selainistunnon kirjautumiset säilyvät.",
+      "Avoin selain sulkeutuu. Uusi istunto alkaa tyhjänä. Vain sen omat selaustiedot ja oletuskansion lataukset poistuvat istunnon päättyessä. Tavallisen istunnon kirjautumiset ja muualle itse tallennetut tiedostot säilyvät.",
     experiments:
       "Pois jätetyt kokeilut menevät tauolle kaikilta seuraavassa turvallisessa kohdassa: käynnissä oleva vuoro saa valmistua, kansion synkronointi ei aloita uutta kierrosta, ja nimetyt jaot sekä palveluavaimet lakkaavat toimimasta. Mitään ei poisteta. Jokaisen oma valinta säilyy ja tulee taas voimaan, kun kokeilu sallitaan, eikä kokeilu kytkeydy päälle kenellekään, joka ei ole sitä valinnut. Myöhemmin tulevat kokeilut pysyvät pois, kunnes valitset ne. Tämän Säännöt-sivun kokeilua ei voi jättää pois.",
     linksOff:
@@ -211,7 +211,7 @@ export const siteRulesText = catalog(
         "This limits Habitat. To limit what Microsoft grants, register only the levels you intend to allow and retire any broader apps already in use.",
       above: "This level is above the site's Microsoft 365 limit.",
       mirror:
-        "There is no final upload. When read-only sync starts, local differences are backed up in ~/.local/share/rclone/microsoft-backups/.",
+        "There is no final upload. When read-only sync starts, local differences are backed up in ~/.local/share/rclone/first-sync-backups/.",
     },
     cloud: {
       full: "Full",
@@ -282,7 +282,7 @@ export const siteRulesText = catalog(
       browserRestart:
         "The open browser will close. Sign-ins from ordinary browser sessions stay in place.",
       browserNoSave:
-        "The open browser will close. Each new session starts clean and its data is discarded when it ends. Sign-ins from ordinary browser sessions stay in place.",
+        "The open browser will close. Each new session starts clean. Only its browsing data and default downloads are discarded at the end. Ordinary sign-ins and files explicitly saved elsewhere are kept.",
       editor:
         "The change applies the next time VS Code starts. Installed extensions are not removed.",
       experiments:

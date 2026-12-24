@@ -38,6 +38,10 @@ const fi = {
     "Ylläpitäjä on poistanut työtilan VS Coden käytöstä. Tallennetut tiedostot ja laajennukset säilyvät.",
   rules_unavailable:
     "VS Code suljettiin, koska sen sääntöä ei voitu tarkistaa.",
+  disconnectedTitle: "VS Coden yhteys katkesi",
+  disconnectedBody:
+    "Jos ikkunassa näkyy tallentamatonta tekstiä, kopioi se talteen ennen uudelleenkäynnistystä.",
+  restartDisconnected: "Käynnistä VS Code uudelleen",
   editor: "Editori",
   openEditor: "Avaa editori",
 };
@@ -71,6 +75,9 @@ export const workspaceEditorText = catalog(fi, {
     "The administrator has turned off workspace VS Code. Saved files and installed extensions stay in place.",
   rules_unavailable:
     "VS Code closed because its site rule could not be checked.",
+  disconnectedTitle: "VS Code disconnected",
+  disconnectedBody: "If you can see unsaved text, copy it before restarting.",
+  restartDisconnected: "Restart VS Code",
   editor: "Editor",
   openEditor: "Open editor",
 });

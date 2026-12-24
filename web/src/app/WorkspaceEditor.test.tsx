@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ViewHost } from "./ViewHost";
@@ -93,6 +94,43 @@ it("focuses the conversation after expanding it, without racing an animation fra
   expect(inertAtFocus).toEqual([false]);
   expect(document.activeElement).toBe(input);
 });
+
+it("keeps the disconnected workbench readable after the rule is restored, until an explicit restart", async () => {
+  const { editorStatus } = await import("./editor");
+  const status = vi.mocked(editorStatus);
+  try {
+    render(
+      <WorkspaceEditor
+        identity="wid-site-editor"
+        workspaceId="ws_synthetic"
+        csrf="rule-csrf"
+      >
+        <EditorHeaderControls />
+        <textarea data-testid="message-input" />
+      </WorkspaceEditor>,
+    );
+    fireEvent.click(await screen.findByTestId("toggle-editor"));
+    const frame = await screen.findByTestId("workspace-editor");
+    status.mockResolvedValue("site_off");
+    await waitFor(
+      () => expect(screen.queryByTestId("toggle-editor")).toBeNull(),
+      { timeout: 3500 },
+    );
+    expect(frame.isConnected).toBe(true);
+    status.mockResolvedValue("stopped");
+    fireEvent.click(
+      await screen.findByTestId("toggle-editor", undefined, { timeout: 10000 }),
+    );
+    const restart = await screen.findByTestId("editor-restart-disconnected");
+    expect(screen.getByTestId("workspace-editor")).toBe(frame);
+    fireEvent.click(restart);
+    await waitFor(() =>
+      expect(screen.getByTestId("workspace-editor")).not.toBe(frame),
+    );
+  } finally {
+    status.mockResolvedValue("running");
+  }
+}, 15000);
 
 it("keeps local close and size controls reachable while editor startup fails", async () => {
   const { mintEditorHandoff } = await import("./editor");

@@ -94,6 +94,53 @@ async function conversationWithFileLink(
   });
 }
 
+test("@site-tool-rules the editor closes for the site rule and keeps the disconnected frame until restart", async ({
+  page,
+}) => {
+  await conversationWithFileLink(page);
+  await openHeaderPanel(page, "toggle-editor");
+  const workbench = page.getByTestId("workspace-editor");
+  await expect(workbench).toBeVisible();
+  const original = await workbench.elementHandle();
+  const settings = await page.context().newPage();
+  await settings.goto(new URL("/settings/experimental", page.url()).href);
+  await settings
+    .getByTestId("experimental-site-rules-choice")
+    .getByTestId("segment-on")
+    .click();
+  await settings.goto(new URL("/settings/rules", page.url()).href);
+  const editor = settings.getByTestId("rule-vscode");
+  await editor.getByTestId("segment-false").click();
+  await editor.getByTestId("rule-save").click();
+  await expect(editor.getByTestId("segment-false")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.bringToFront();
+  await expect(workbench).toBeHidden();
+  expect(await original?.evaluate((el) => el.isConnected)).toBe(true);
+  await editor.getByTestId("rule-reset").click();
+  await editor.getByTestId("rule-save").click();
+  await expect(editor.getByTestId("segment-true")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.bringToFront();
+  await openHeaderPanel(page, "toggle-editor");
+  await expect(page.getByTestId("editor-restart-disconnected")).toBeVisible();
+  expect(
+    await original?.evaluate(
+      (el) => el === document.querySelector('[data-testid="workspace-editor"]'),
+    ),
+  ).toBe(true);
+  await page.getByTestId("editor-restart-disconnected").click();
+  await expect(workbench).toBeVisible();
+  await expect
+    .poll(async () => original?.evaluate((el) => el.isConnected))
+    .toBe(false);
+  await settings.close();
+});
+
 for (const phone of [false, true]) {
   test(`@file-view a read-only link uses the editor pane on ${phone ? "phone" : "desktop with VS Code"}`, async ({
     page,

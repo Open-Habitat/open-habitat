@@ -27,6 +27,9 @@ export default locale("zh-TW", workspaceEditorText, {
   closeEditor: "關閉編輯器",
   site_off: "管理員已停用工作區VS Code。已儲存的檔案和已安裝的擴充功能會保留。",
   rules_unavailable: "無法檢查VS Code的網站規則，已關閉VS Code。",
+  disconnectedTitle: "VS Code已中斷連線",
+  disconnectedBody: "如果仍看得到未儲存的文字，請先複製，再重新啟動VS Code。",
+  restartDisconnected: "重新啟動VS Code",
   editor: "編輯器",
   openEditor: "開啟編輯器",
 });
