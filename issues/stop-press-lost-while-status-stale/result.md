@@ -13,15 +13,42 @@ to start just for the send. Taking that message back then stopped Pi. The
 wake now adopts the competing start before releasing the proof permit, as if
 that start had already been there when the wake arrived.
 
-## Proof so far
+Pi can also take the message, or the first of several separate prompts, after
+the status was read and before the cancellation arrives. The cancellation’s
+answer says what came back; a status read after it decides whether the rest is
+a running turn to interrupt. The page no longer reports the Stop as done, or
+as impossible, while that turn runs.
 
-- Browser: hold the status read after a send while Pi is starting. Before the
-  fix, the visible Stop was disabled. The fixed path sends one cancellation;
-  dropping its HTTP reply still returns the text once via the message receipt.
-- Daemon: hold the process census after the wake acquires the owner fence and
-  publish the send before letting the proof continue. Before the fix, the wake
-  returned 409. With the fix, the wake answers successfully, taking the message
-  back prevents delivery, and Pi stays idle.
+## Proof
+
+- **The lost press.** Browser: hold the status read after a send while Pi is
+  starting, then press. Before the fix, Stop was disabled. Now one
+  cancellation goes out; dropping its HTTP reply still returns the text once,
+  through the message receipt.
+- **The typing wake.** Daemon: hold the process census after the wake acquires
+  the owner fence and publish the send. Before the fix, the wake returned 409.
+  The product was wrong, not the test.
+- **Pi overtakes the cancellation.** Browser: hold `cancel_held` until Pi has
+  the message; one message, one of two separate prompts, and leaving the view
+  meanwhile. All three fail without the second read.
+- **The target ends with its turn.** Daemon: a held turn that settles under a
+  pending steer, and a held prompt that Pi refuses, each followed by a turn Pi
+  starts itself. Without the guards, the delayed Stop reached that later turn.
+- **A split batch.** Daemon: with one message at work and one held, the same
+  target takes back the held one and interrupts the turn. An earlier browser
+  case relied on a reply being kept apart from the next message; the daemon
+  joins those two, so it passed only by timing. The second message is now a
+  stub in that case, and the daemon case carries the real split.
+
+Runs on the final web code: the two formerly flaky cases 40 times each with
+four browser workers (80 passed), the seven other Stop cases five times each
+(35 passed), then all of `queued-send`, `queued-upgrade` and `rail-now` once
+(32 passed). Web static, unit and component checks and the whole daemon
+package pass.
+
+An independent reviewer read the final diff and then the follow-up. Its first
+pass led to the second read, the refused-prompt guard and the notice on
+leaving; its second found those closed.
 
 ## Decisions for later review
 
@@ -33,11 +60,20 @@ that start had already been there when the wake arrived.
   back and both parts of the ordinary Stop. No new endpoint or store.
 - **Fix the typing wake in the daemon.** Serializing the browser’s requests
   would hold up the send and leave the same race between separate clients.
+- **Decide the rest from a new status, not from the first one.** Sending the
+  turn Stop straight after a refused cancellation would meet a prompt whose
+  receipt is still pending and be refused as well.
+- **A turn started by a finished extension command is not the waiting
+  message’s turn.** The delayed Stop then says it did not work, and the
+  ordinary Stop is at hand. The alternative could stop unrelated work.
 - **Keep the existing restart and lost-reply rules.** The new Stop still uses
   the existing write and receipts. No experiment flag or layout change.
 
 ## Limits
 
-No installation was changed. Closing or leaving the view drops a press that
+No installation was changed, and the timing was exercised only with a synthetic
+Pi. Between accepting a prompt and starting its run, Pi can briefly look idle;
+the page waits there, but no test holds that moment open. What remains is to
+press Stop during a real slow start. Closing or leaving the view drops a press that
 has not yet been dispatched; it is not replayed on return. A pressed Stop is
 not a guarantee that a turn already handed to Pi can be undone.
