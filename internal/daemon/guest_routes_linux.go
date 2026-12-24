@@ -225,7 +225,18 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 			}
 		}
 	}
+	var questions []openQuestion
 	if source != nil {
+		if experimentOn(c.home, questionPagesFeature) {
+			if branch, ok := scanBranchFile(source.path, c.cfg.UID); ok {
+				budget := 512 << 10
+				questions = snapshotQuestions(branch.questions, true, &budget, nil)
+				projectQuestionThreads(questions, branch.questions, nil, true, &budget)
+				for i := range questions {
+					questions[i].Offers = nil // Owner offer actions never cross the share.
+				}
+			}
+		}
 		read, ok := readSharedFacts(source.path, c.cfg.UID)
 		if !ok {
 			snapshotError(w, 503, "native_source_unavailable")
@@ -274,7 +285,10 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 			members = append(members, map[string]any{"subject": x.Subject, "display_name": x.DisplayName, "role": c.effectiveRole(x.Role)})
 		}
 	}
-	historyJSON(w, map[string]any{
+	if run["state"] != "running" {
+		settleQuestionThreads(questions)
+	}
+	response := map[string]any{
 		"schema_version":   1,
 		"agent_id":         agent,
 		"title":            title,
@@ -290,7 +304,11 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 		"present":          c.presentIn(id),
 		"journal_cursor":   cursor,
 		"live_tail":        tail,
-	})
+	}
+	if len(questions) != 0 {
+		response["open_questions"] = questions
+	}
+	historyJSON(w, response)
 }
 
 // guestHistory serves GET .../history with the owner's history query

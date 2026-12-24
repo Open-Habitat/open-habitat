@@ -1215,6 +1215,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		ReplyTo      *struct {
 			EntryKey string `json:"entry_key"`
 			Path     string `json:"path,omitempty"`
+			Clarify  bool   `json:"clarify,omitempty"`
 		} `json:"reply_to,omitempty"`
 		From  *agentFrom `json:"from,omitempty"`
 		Quote string     `json:"quote,omitempty"`
@@ -1270,6 +1271,11 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	// Never prepend a reply to a slash command, which Pi reads only at
 	// the very start of the text.
 	excerpt, questionSource := "", ""
+	clarify := body.ReplyTo != nil && body.ReplyTo.Clarify
+	if clarify && (!clarificationID.MatchString(body.CommandID) || body.ReplyTo.Path != "" || body.FirstChoice != nil || !boundedQuestionText(body.Message, clarificationLimit) || !experimentOn(c.home, questionPagesFeature)) {
+		snapshotError(w, 400, "invalid_request")
+		return
+	}
 	if body.ReplyTo != nil {
 		if !replyblock.ValidKey(body.ReplyTo.EntryKey) || body.ReplyTo.Path != "" && !validViewPath(body.ReplyTo.Path) || strings.HasPrefix(body.Message, "/") {
 			snapshotError(w, 400, "invalid_request")
@@ -1418,12 +1424,16 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 				return
 			}
 		}
-		if excerpt == "" {
+		if excerpt == "" || clarify && questionSource == "" {
 			c.mu.Unlock()
 			snapshotError(w, 409, "reply_target_gone")
 			return
 		}
-		body.Message = replyblock.Build(body.ReplyTo.EntryKey, excerpt, body.Message)
+		if clarify {
+			body.Message = clarificationPrompt(body.ReplyTo.EntryKey, body.CommandID, excerpt, body.Message)
+		} else {
+			body.Message = replyblock.Build(body.ReplyTo.EntryKey, excerpt, body.Message)
+		}
 	}
 	if agent != nil && agentStatus != 0 {
 		c.mu.Unlock()
@@ -2072,6 +2082,11 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if c.closed || s.aborting || s.state == "pending" || s.state == "uncertain" || s.state == "stopping" || s.rpc.overflow.Load() || s.commands[body.CommandID] || len(s.commands) >= maxConversationCommands {
+		c.mu.Unlock()
+		snapshotError(w, 409, "control_uncertain")
+		return
+	}
+	if !body.Unanswered && s.clarificationInPiQueue() {
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
 		return

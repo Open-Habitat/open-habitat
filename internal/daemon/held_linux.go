@@ -77,7 +77,11 @@ func heldView(held []heldMessage) []map[string]string {
 		if _, _, ok := scheduleblock.Parse(h.text); ok {
 			continue
 		}
-		view = append(view, map[string]string{"command_id": h.id, "text": replyblock.Strip(h.text)})
+		text, ok := clarificationBody(h.text)
+		if !ok {
+			text = replyblock.Strip(h.text)
+		}
+		view = append(view, map[string]string{"command_id": h.id, "text": text})
 	}
 	return view
 }
@@ -523,6 +527,13 @@ func (c *ConversationController) cancelHeld(w http.ResponseWriter, r *http.Reque
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
 		return
+	}
+	for _, h := range s.held {
+		if _, ok := clarificationBody(h.text); ok {
+			c.mu.Unlock()
+			snapshotError(w, 409, "control_uncertain")
+			return
+		}
 	}
 	s.commands[body.CommandID] = true
 	returned := heldView(s.held)

@@ -110,7 +110,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	if in.handoff != nil {
 		// A click on Continue is not consent to put unanswered questions
 		// away. Leave the source available if any remain on its branch.
-		if branch, ok := scanBranchFile(native.path, c.cfg.UID); !ok || len(branch.questions) != 0 {
+		if branch, ok := scanBranchFile(native.path, c.cfg.UID); !ok || hasOpenQuestion(branch.questions) {
 			snapshotError(w, 409, "handoff_work_unknown")
 			return
 		}

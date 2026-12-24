@@ -116,7 +116,7 @@ func questionVersionMatches(path string, read os.FileInfo) bool {
 func openQuestionExcerpt(path string, uid int, key string) string {
 	if scan, ok := scanBranchFile(path, uid); ok {
 		for _, q := range scan.questions {
-			if q.EntryKey == key {
+			if q.EntryKey == key && q.Withdrawn == "" {
 				return replyblock.Excerpt(q.Text)
 			}
 		}
@@ -217,6 +217,9 @@ func projectUserReply(message json.RawMessage) (*replyRef, bool) {
 	if !ok {
 		return nil, false
 	}
+	if key, excerpt, _, ok := parseClarification(text); ok {
+		return &replyRef{EntryKey: key, Excerpt: excerpt}, true
+	}
 	key, excerpt, _, ok := replyblock.Parse(text)
 	if !ok {
 		return nil, false
@@ -233,6 +236,9 @@ func projectUserReply(message json.RawMessage) (*replyRef, bool) {
 // exclusive, as in the history projection, so block reads and the preview
 // read the same text.
 func userText(text string) string {
+	if rest, ok := clarificationBody(text); ok {
+		return rest
+	}
 	if _, _, rest, ok := replyblock.Parse(text); ok {
 		return rest
 	}

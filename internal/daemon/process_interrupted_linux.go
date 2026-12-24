@@ -193,9 +193,17 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 				if change, ok := readQuestionChange(entry); ok {
 					f.question = &change
 				}
-			} else if e.Message != nil && e.Message.Role == "user" && bytes.Contains(entry.Message, []byte("reply-to entry=")) {
-				if key := quotedQuestionAnswer(entry.Message); key != "" {
-					f.question = &questionChange{Action: "close", openQuestion: openQuestion{EntryKey: key}}
+			} else if e.Message != nil && e.Message.Role == "user" {
+				if bytes.Contains(entry.Message, []byte("question-clarification")) {
+					text, _ := nativeUserText(entry.Message)
+					if key, _, ask, ok := parseClarification(text); ok {
+						f.question = &questionChange{Action: "ask", openQuestion: openQuestion{EntryKey: key}, ask: &ask}
+					}
+				}
+				if f.question == nil && bytes.Contains(entry.Message, []byte("reply-to entry=")) {
+					if key := quotedQuestionAnswer(entry.Message); key != "" {
+						f.question = &questionChange{Action: "close", openQuestion: openQuestion{EntryKey: key}}
+					}
 				}
 			}
 		}
@@ -360,6 +368,9 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		}
 		if f.question != nil {
 			scan.questions = applyQuestionChange(scan.questions, *f.question)
+		}
+		if f.answer || f.halted || f.personStop || f.catchUp {
+			settleQuestionThreads(scan.questions)
 		}
 		if silent.next(f.silent) {
 			initialTurnClosed = true

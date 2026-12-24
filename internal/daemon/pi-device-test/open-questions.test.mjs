@@ -72,6 +72,25 @@ test('question pages preserve legacy question keys while recording bounded optio
     assert.deepEqual(JSON.parse(await run({ action: 'list' })), [opened]);
     assert.deepEqual(JSON.parse(await run({ action: 'open', text: 'A legacy question', options: ['Now'] })),
       { entry_key: 'entry-1', text: 'A legacy question', options: ['Now'] });
+    const request = n => `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa${n}`;
+    const ask = (n, entry = opened.entry_key) => branch.push({ type: 'message', message: { role: 'user',
+      content: `<question-clarification question="${entry}" request="${request(n)}">\n${args.text}\n</question-clarification>\n\nWhat is inside?` } });
+    const clarify = (n, extra = {}) => run({ action: 'clarify', entry_key: opened.entry_key,
+      clarification_id: request(n), reply: 'Two sample archives.', ...extra });
+    ask(1);
+    assert.match(await clarify(2), /No unanswered clarification/);
+    assert.match(await clarify(1, { entry_key: 'entry-1' }), /No unanswered clarification/);
+    assert.match(await clarify(1, { recommended: 2 }), /existing option/);
+    assert.match(await clarify(1, { recommended: 1, withdrawal: 'No longer needed.' }), /Invalid/);
+    assert.match(await clarify(1, { recommended: 1 }), /question page/);
+    assert.equal(openOwnerQuestions(branch)[0].recommended, 1);
+    assert.match(await clarify(1), /No unanswered clarification/);
+    ask(2);
+    assert.match(await clarify(2, { withdrawal: 'They are already backed up elsewhere.' }), /question page/);
+    assert.equal(openOwnerQuestions(branch).some(q => q.entry_key === opened.entry_key), false);
+    ask(3);
+    assert.match(await clarify(3, { recommended: 0 }), /conversation only/);
+    assert.equal(branch.at(-1).data.recommended, undefined);
   } finally {
     if (previous === undefined) delete globalThis[key]; else globalThis[key] = previous;
     if (savedID === undefined) delete process.env.OPEN_HABITAT_CONVERSATION_ID; else process.env.OPEN_HABITAT_CONVERSATION_ID = savedID;

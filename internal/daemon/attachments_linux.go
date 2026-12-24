@@ -230,6 +230,9 @@ func writtenText(home, text string) string {
 	if named, ok := agentQueueText(text); ok {
 		return named
 	}
+	if body, ok := clarificationBody(text); ok {
+		return body
+	}
 	return replyblock.Strip(text)
 }
 
@@ -264,6 +267,11 @@ func promptAttachmentRefusal(err error) string {
 }
 
 func promptAttachments(home, message string, includeImages bool) (string, []piAttachmentImage, error) {
+	// A clarification is a text-only field. Neither its quote nor a pasted
+	// URL should attach a file or leak its expanded local path to the thread.
+	if _, ok := clarificationBody(message); ok {
+		return message, nil, nil
+	}
 	matches := attachmentRef.FindAllStringSubmatch(message, -1)
 	refs := make([]string, 0, len(matches))
 	seen := make(map[string]bool)

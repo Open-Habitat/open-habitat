@@ -37,6 +37,7 @@ type questionDetails struct {
 type openQuestion struct {
 	questionSummary
 	questionDetails
+	questionThread
 	PendingAnswer *string `json:"pending_answer,omitempty"` // live projection, never a native record
 }
 
@@ -51,9 +52,14 @@ func snapshotQuestions(list []openQuestion, expanded bool, budget *int, pending 
 	for i := range questions {
 		q := &questions[i]
 		if !expanded {
+			if q.Withdrawn != "" {
+				continue
+			}
+			q.questionThread = questionThread{}
 			q.omitDetails()
 			continue
 		}
+		q.questionThread = questionThread{Withdrawn: q.Withdrawn} // projected separately
 		if q.Details != "" || len(q.Effects) != 0 || q.Recommended != nil || len(q.Ready) != 0 || len(q.Offers) != 0 {
 			encoded, _ := json.Marshal(q)
 			if len(encoded) > *budget {
@@ -72,6 +78,15 @@ func snapshotQuestions(list []openQuestion, expanded bool, budget *int, pending 
 			}
 			q.PendingAnswer = &answer
 		}
+	}
+	if !expanded {
+		out := questions[:0]
+		for _, q := range questions {
+			if q.Withdrawn == "" {
+				out = append(out, q)
+			}
+		}
+		return out
 	}
 	return questions
 }
@@ -111,6 +126,8 @@ type questionChange struct {
 	Version int    `json:"schema_version"`
 	Action  string `json:"action"`
 	openQuestion
+	ask   *questionExchange
+	reply *clarificationReply
 }
 
 func readQuestionChange(e nativeEntry) (questionChange, bool) {
@@ -142,9 +159,16 @@ func readQuestionChange(e nativeEntry) (questionChange, bool) {
 		if json.Unmarshal(record.Data, &q.questionDetails) != nil || !q.openQuestion.validDetails() {
 			q.omitDetails()
 		}
-	case "close":
+	case "close", "clarify":
 		if !entryIDPattern.MatchString(q.EntryKey) {
 			return questionChange{}, false
+		}
+		if q.Action == "clarify" {
+			var ok bool
+			q.reply, ok = readClarificationReply(record.Data, e.ID)
+			if !ok {
+				return questionChange{}, false
+			}
 		}
 	default:
 		return questionChange{}, false
@@ -191,8 +215,13 @@ func pendingReplies(home string, s *conversation) map[string]string {
 	return pending
 }
 
+func answerWriteKey(text string) string {
+	key, _, _, _ := replyblock.Parse(text)
+	return key
+}
+
 func (s *conversation) beginQuestionWrite(id, text string) {
-	if key, _, _, ok := replyblock.Parse(text); ok {
+	if key := questionWriteKey(text); key != "" {
 		if s.questionWrites == nil {
 			s.questionWrites = make(map[string]heldMessage)
 		}
@@ -202,9 +231,7 @@ func (s *conversation) beginQuestionWrite(id, text string) {
 
 func (s *conversation) nativeQuestionWriteSeen(text string) {
 	if len(s.questionWrites) != 0 {
-		if key, _, _, ok := replyblock.Parse(text); ok {
-			delete(s.questionWrites, key)
-		}
+		delete(s.questionWrites, questionWriteKey(text))
 	}
 }
 
@@ -212,7 +239,7 @@ func (s *conversation) nativeQuestionWriteSeen(text string) {
 // response lists it as removed. Only settlement ends the handoff; history
 // then decides whether the question was answered.
 func (s *conversation) keepQuestionHandoff(text string) {
-	if key, _, _, ok := replyblock.Parse(text); ok {
+	if key := questionWriteKey(text); key != "" {
 		if s.questionHandoffs == nil {
 			s.questionHandoffs = make(map[string]string)
 		}
@@ -241,17 +268,46 @@ func quotedQuestionAnswer(message json.RawMessage) string {
 	return key
 }
 
+func hasOpenQuestion(list []openQuestion) bool {
+	for _, q := range list {
+		if q.Withdrawn == "" {
+			return true
+		}
+	}
+	return false
+}
+
 func applyQuestionChange(list []openQuestion, q questionChange) []openQuestion {
 	for i, item := range list {
 		if item.EntryKey == q.EntryKey {
 			if q.Action == "close" {
 				return append(list[:i], list[i+1:]...)
 			}
+			list[i].applyClarification(q)
+			if q.reply != nil && q.reply.Withdrawal != "" {
+				withdrawn := 0
+				for j := len(list) - 1; j >= 0; j-- {
+					if list[j].Withdrawn != "" {
+						withdrawn++
+					}
+					if withdrawn > maxOpenQuestions {
+						return append(list[:j], list[j+1:]...)
+					}
+				}
+			}
 			return list
 		}
 	}
-	if q.Action == "open" && len(list) < maxOpenQuestions {
-		return append(list, q.openQuestion)
+	if q.Action == "open" {
+		count := 0
+		for _, item := range list {
+			if item.Withdrawn == "" {
+				count++
+			}
+		}
+		if count < maxOpenQuestions {
+			return append(list, q.openQuestion)
+		}
 	}
 	return list
 }

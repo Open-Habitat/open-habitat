@@ -1433,6 +1433,27 @@ function questionChoices(choices, expanded) {
   return { options, effects };
 }
 
+const clarificationID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const clarificationHeader = /^<question-clarification question="([A-Za-z0-9_-]{1,128})" request="([a-f0-9-]{36})">\n([^]*?)\n<\/question-clarification>\n\n/;
+function ownerPromptText(entry) {
+  const content = entry.type === 'message' && entry.message?.role === 'user' ? entry.message.content : null;
+  return typeof content === 'string' ? content : content?.[0]?.type === 'text' ? content[0].text : '';
+}
+function clarificationOnBranch(branch, key, request) {
+  let foundQuestion = false, foundRequest = false;
+  for (const entry of branch) {
+    if (entry.type === 'custom' && entry.customType === openQuestionType && entry.data?.schema_version === 1) {
+      if (entry.id === key && entry.data.action === 'open') foundQuestion = true;
+      if (entry.data.action === 'clarify' && entry.data.entry_key === key && entry.data.clarification_id === request) return false;
+    } else if (foundQuestion && !foundRequest) {
+      const text = ownerPromptText(entry);
+      const head = clarificationHeader.exec(text);
+      foundRequest = !!head && head[1] === key && head[2] === request && questionText(head[3], 1024) && questionText(text.slice(head[0].length), 65536);
+    }
+  }
+  return foundRequest;
+}
+
 // A quoted owner reply is an explicit answer even while the agent continues
 // working. Unquoted messages don't close anything unless the agent says so.
 export function openOwnerQuestions(branch) {
@@ -1446,9 +1467,13 @@ export function openOwnerQuestions(branch) {
           ? questionDetails(entry.data, options, effects) : null;
         open.set(entry.id, { entry_key: entry.id, text, options, ...extra });
       } else if (action === 'close') open.delete(entry_key);
+      else if (action === 'clarify' && open.has(entry_key)) {
+        const q = open.get(entry_key);
+        if (questionText(entry.data.withdrawal, 1000)) open.delete(entry_key);
+        else if (Number.isInteger(entry.data.recommended) && entry.data.recommended >= 0 && entry.data.recommended < q.options.length) q.recommended = entry.data.recommended;
+      }
     } else if (entry.type === 'message' && entry.message?.role === 'user') {
-      const content = entry.message.content;
-      const text = typeof content === 'string' ? content : content?.[0]?.type === 'text' ? content[0].text : '';
+      const text = ownerPromptText(entry);
       const head = typeof text === 'string' && /^<reply-to entry="([A-Za-z0-9_-]{1,128})">\n/.exec(text);
       if (!head) continue;
       const end = '\n</reply-to>';
@@ -1568,14 +1593,17 @@ export default function (pi) {
     properties: { label: optionLabel, effect: { type: 'string', maxLength: 60 } } };
   pi.registerTool?.({
     name: 'open_questions', label: 'Open questions', exposure: 'model-only',
-    description: 'List, ask or close non-blocking questions for the conversation owner. Use open to ask once, with optional choices. Close when answered in ordinary text or withdrawn. An answer quoting the question in Habitat already closes it.',
+    description: 'List, ask or close non-blocking questions for the conversation owner. Use open to ask once, with optional choices. Close when answered in ordinary text. An answer quoting the question in Habitat already closes it.' + (questionPages ? ' Use clarify to answer a question-clarification request in the conversation and on the question page.' : ''),
     parameters: {
       type: 'object', additionalProperties: false, required: ['action'],
       properties: {
-        action: { type: 'string', enum: ['list', 'open', 'close'] },
+        action: { type: 'string', enum: ['list', 'open', 'close', ...(questionPages ? ['clarify'] : [])] },
         entry_key: { type: 'string', maxLength: 128 }, text: { type: 'string', maxLength: 480 },
         options: { type: 'array', maxItems: 6, items: questionPages ? { anyOf: [optionLabel, optionWithEffect] } : optionLabel },
         ...(questionPages ? {
+          clarification_id: { type: 'string', maxLength: 36, description: 'The request ID from the question-clarification message.' },
+          reply: { type: 'string', maxLength: 4000, description: 'Your Markdown reply to that request.' },
+          withdrawal: { type: 'string', maxLength: 1000, description: 'If withdrawing the question, give the reason instead of a recommendation.' },
           details: { type: 'string', maxLength: 4000, description: 'Free-form Markdown explaining the decision.' },
           recommended: { type: 'integer', minimum: 0, maximum: 5, description: 'Index of the recommended option (zero-based).' },
           offers: { type: 'array', maxItems: 3, uniqueItems: true, description: 'IDs of views or file offers from this conversation that the owner needs for this question.', items: { type: 'string', pattern: '^[fv][a-z2-7]{26}$' } },
@@ -1591,7 +1619,22 @@ export default function (pi) {
       if (signal?.aborted || turn.mode === 'text_only' || turn.subject || turn.by === 'participant' || process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${ctx.sessionManager.getSessionId()}`) {
         return result('Open questions belong to the owner in a Habitat conversation.');
       }
-      const open = openOwnerQuestions(ctx.sessionManager.getBranch());
+      const branch = ctx.sessionManager.getBranch();
+      const open = openOwnerQuestions(branch);
+      const { action, entry_key, clarification_id, reply, recommended, withdrawal } = args;
+      if (action === 'clarify') {
+        if (!questionPages || Object.keys(args).some(key => !['action', 'entry_key', 'clarification_id', 'reply', 'recommended', 'withdrawal'].includes(key)) ||
+            typeof entry_key !== 'string' || !questionKey.test(entry_key) || typeof clarification_id !== 'string' || !clarificationID.test(clarification_id) ||
+            !questionText(reply, 4000) || (withdrawal !== undefined && (!questionText(withdrawal, 1000) || recommended !== undefined)) ||
+            (recommended !== undefined && (!Number.isInteger(recommended) || recommended < 0 || recommended > 5))) return result('Invalid clarification reply.');
+        if (!clarificationOnBranch(branch, entry_key, clarification_id)) return result('No unanswered clarification with those IDs on this branch.');
+        const q = open.find(q => q.entry_key === entry_key);
+        if (q && recommended !== undefined && recommended >= q.options.length) return result('The recommendation must name an existing option.');
+        pi.appendEntry(openQuestionType, { schema_version: 1, action, entry_key, clarification_id, reply: reply.trim(),
+          ...(q && recommended !== undefined ? { recommended } : {}), ...(q && withdrawal !== undefined ? { withdrawal: withdrawal.trim() } : {}) });
+        return result(q ? 'Clarification posted to the conversation and question page.' : 'The question is closed. Clarification posted to the conversation only.');
+      }
+      if (clarification_id !== undefined || reply !== undefined || withdrawal !== undefined) return result('Invalid arguments for this action.');
       const hasDetails = ['details', 'recommended', 'ready', 'offers'].some(key => args[key] !== undefined);
       if (hasDetails && (!questionPages || args.action !== 'open')) return result('Invalid arguments for this action.');
       if (args.action === 'list' && args.text === undefined && args.options === undefined && args.entry_key === undefined) {

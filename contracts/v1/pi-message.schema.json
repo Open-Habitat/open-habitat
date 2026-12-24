@@ -40,6 +40,10 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{1,128}$"
         },
+        "clarify": {
+          "type": "boolean",
+          "description": "Ask for clarification instead of answering an open owner question. Requires the question pages experiment, an active question, and nonblank message text of at most 2,000 UTF-8 bytes. Cannot be combined with a path or first_choice. command_id also identifies the clarification in the native conversation."
+        },
         "path": {
           "description": "One file of a several-file offer, as the offer's file list names it.",
           "type": "string",

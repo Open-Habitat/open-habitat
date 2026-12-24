@@ -9,7 +9,6 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/agentblock"
 	"github.com/open-habitat/open-habitat/internal/anthropickey"
-	"github.com/open-habitat/open-habitat/internal/replyblock"
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
 
@@ -59,9 +58,19 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 	out.Key = e.ID
 	out.Timestamp = nativeTimestamp(e.Timestamp)
 	if e.Type == "custom" {
-		if q, ok := readQuestionChange(e); ok && q.Action == "open" {
-			out.Kind, out.EntryType, out.full = "unknown", "open_question", q.Text
-			return
+		if q, ok := readQuestionChange(e); ok {
+			if q.Action == "open" {
+				out.Kind, out.EntryType, out.full = "unknown", "open_question", q.Text
+				return
+			}
+			if q.reply != nil {
+				out.Kind, out.full = "assistant", q.reply.Reply
+				if q.reply.Withdrawal != "" {
+					out.full += "\n\n" + q.reply.Withdrawal
+				}
+				out.Blocks = []historyBlock{{Type: "text", Text: out.full}}
+				return
+			}
 		}
 		if _, limit := nativeUsageWarning(e.Raw); limit != nil {
 			out.Kind = "unknown"
@@ -118,7 +127,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 			out.full = skill.arguments
 		} else if reply, ok := projectUserReply(e.Message); ok {
 			out.ReplyTo = reply
-			out.full = replyblock.Strip(out.full)
+			out.full = userText(out.full)
 		} else if block, _, ok := receivedAgentMessage(e.Message); ok {
 			out.AgentMessage = agentMessageFactOf(block)
 			out.full = agentblock.Strip(out.full)
@@ -356,7 +365,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 				text = skillInstruction(text)
 			}
 			if out.ReplyTo != nil && index == 0 && b.Type == "text" {
-				text = replyblock.Strip(text)
+				text = userText(text)
 			}
 			if out.AgentMessage != nil && index == 0 && b.Type == "text" {
 				text = agentblock.Strip(text)

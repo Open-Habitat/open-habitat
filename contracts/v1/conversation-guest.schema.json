@@ -33,6 +33,7 @@
     "turn": { "$ref": "#/$defs/turnOrNull" },
     "waiting_requests": { "$ref": "#/$defs/waitingRequests" },
     "release": { "$ref": "#/$defs/releaseOrNull" },
+    "open_questions": { "$ref": "snapshot.schema.json#/$defs/agent/properties/open_questions", "description": "Read-only questions and delivered clarifications. No owner offer actions, answer receipts or undelivered prompts." },
     "pending_question": {
       "description": "The owner is being asked something in Pi: only its kind, never the prompt or an approval's detail. Only the owner answers.",
       "oneOf": [
