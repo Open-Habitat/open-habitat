@@ -133,3 +133,36 @@ contracts after it. `queued-upgrade`, `large-send`, `rail-now`, `rest-card`
 and `rail-interrupted-turn` passed after it. Two cases of `queued-send.spec.ts`
 fail now and then; the same two do on main without this change
 (@stop-press-lost-while-status-stale).
+
+## Release gate findings after landing
+
+Two checks failed on the first clean gate with this change.
+
+- **A lost acknowledgement, then a reload.** The product was right: a daemon
+  stopped before it had settled the message now keeps the outcome, so the
+  receipt says `accepted` where the browser case waited for a 404. The
+  expectation was corrected under `browser-specs-stale-before-0126`. That left
+  the 404 path without a case, so `forgotten` restarts twice: the second
+  restart drops the outcome, and the page settles from history after the
+  reload. The message shows once, with no notices, and one send.
+- **A record that stayed after its messages.** A waiting steer or follow-up
+  can reach Pi just after its turn settled. Pi then keeps it in its queue, and
+  the daemon takes it out with `clear_queue` and sends it as a prompt.
+  - The gate failure itself was the synthetic Pi: it acknowledged such a
+    message and threw it away. It now queues as Pi does.
+  - Repeating the native test under load showed a product fault beside it. A
+    follow-up written *behind* restored messages was not marked as Habitat's
+    own delivery, so it was not taken out. The person saw it waiting in the
+    queue with no turn running, and their next message went ahead of it. It
+    was neither lost nor sent twice: a planned stop sends it on, and after a
+    crash it stands as not delivered. `feedQueue` now marks everything it
+    writes. Such a message that Pi refuses is now also shown as not delivered;
+    before, its record was dropped.
+  - `TestAWaitingFollowUpThatMissesItsTurnKeepsItsPlace` forces the order and
+    failed every time before each of the two fixes.
+    `TestARestoredSteerStrandedAtSettlementStillGoesFirst` runs on the pinned
+    Pi, now for both kinds: 3 failures in 60 repeats before, none in 60 after.
+
+`TestGuestDeliveryReservesOrdersAndDoesNotWaitForAnAlreadyDeliveredItem` also
+failed now and then, because a message's record was written while the test's
+home was being removed. The fixture now closes its controller first.
