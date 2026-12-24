@@ -122,6 +122,11 @@ While editing, choose checks from the behavior and boundaries touched, not from 
 ./scripts/test-focused.sh --area contracts
 ```
 
+Focused web checks do not report drift in the checked-in agent UI reference.
+Release packaging regenerates the shipped copy. When testing the reference in
+a direct Go build, refresh it with `python3 scripts/generate-ui-reference.py`
+and verify it with `python3 scripts/generate-ui-reference.py --check`.
+
 Focused invocations queue themselves: one run at a time per checkout, where
 runners can write the same dependencies or test outputs. Ordinary Go runs in
 separate worktrees can overlap: they use private short TMPDIRs, private fixture

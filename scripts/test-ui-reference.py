@@ -67,6 +67,7 @@ class ReferenceTest(unittest.TestCase):
                     result = subprocess.run(command, env=env, capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertIn("npm-reached", result.stdout)
+                    self.assertNotIn("UI reference", result.stdout + result.stderr)
                     self.assertNotIn("changed", (root / generator.OUTPUT / "app--settingsIndex.ts.md").read_text())
                     generator.sync(root)
                     (src / "settingsIndex.ts").write_text("export {};")

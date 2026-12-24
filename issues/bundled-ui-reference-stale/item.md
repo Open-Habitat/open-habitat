@@ -1,8 +1,8 @@
 ---
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-24
 type: bug
-status: untriaged
+status: in-progress
 priority: normal
 provenance: other
 provenance_detail: Reproduced generated-reference check on a clean main snapshot
