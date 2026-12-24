@@ -672,6 +672,9 @@ func (a *Auth) listShared(w http.ResponseWriter, s session) {
 		return items[i].ShareID < items[j].ShareID
 	})
 	reply := map[string]any{"schema_version": 1, "shares": items}
+	if !a.multiplayer {
+		reply["start_configured"] = false
+	}
 	if mode != siterules.SharedFull {
 		reply["site_rule"] = mode
 	}

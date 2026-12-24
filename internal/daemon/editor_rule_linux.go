@@ -38,11 +38,11 @@ func (h *editorHost) editorRule() string {
 }
 
 func writeEditorRule(w http.ResponseWriter, code string) {
-	status := http.StatusForbidden
 	if code == "site_rules_unavailable" {
-		status = http.StatusServiceUnavailable
+		snapshotError(w, http.StatusServiceUnavailable, code)
+		return
 	}
-	snapshotError(w, status, code)
+	writeSnapshotProblem(w, http.StatusForbidden, siterules.CapabilityOff, "The administrator has turned off workspace VS Code; saved files and extensions are kept, and you can choose CodeMirror 6 in editor settings.", nil)
 }
 
 func (h *editorHost) editorRelayContext(parent context.Context) (context.Context, context.CancelFunc) {

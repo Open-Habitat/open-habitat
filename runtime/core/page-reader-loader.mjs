@@ -6,10 +6,10 @@ const exec = promisify(execFile);
 const bin = '/opt/open-habitat/current/open-habitat';
 
 const refusals = {
-	en: ['The administrator has turned off the page reader (read_page). No page was requested.', 'The page reader could not check the site rule. No page was requested. Try again or ask the administrator to check the site rules.'],
-	fi: ['Ylläpitäjä on poistanut sivunlukijan käytöstä (read_page). Sivua ei haettu.', 'Sivunlukija ei voinut tarkistaa sääntöä. Sivua ei haettu. Yritä uudelleen tai pyydä ylläpitäjää tarkistamaan säännöt.'],
-	'zh-CN': ['管理员已关闭网页阅读器 (read_page)。未请求网页。', '网页阅读器无法检查站点规则。未请求网页。请重试或请管理员检查站点规则。'],
-	'zh-TW': ['管理員已關閉網頁閱讀器（read_page）。未要求載入網頁。', '網頁閱讀器無法檢查網站規則。未要求載入網頁。請重試或請管理員檢查網站規則。'],
+	en: ['The administrator has paused the page reader; no page was requested, but you can open it in your own browser.', 'The page reader could not check the site rule. No page was requested. Try again or ask the administrator to check the site rules.'],
+	fi: ['Ylläpitäjä on keskeyttänyt sivunlukijan käytön; sivua ei haettu, mutta voit avata sen omassa selaimessasi.', 'Sivunlukija ei voinut tarkistaa sääntöä. Sivua ei haettu. Yritä uudelleen tai pyydä ylläpitäjää tarkistamaan säännöt.'],
+	'zh-CN': ['管理员已暂停网页阅读器，未请求网页；你仍可在自己的浏览器中打开它。', '网页阅读器无法检查站点规则。未请求网页。请重试或请管理员检查站点规则。'],
+	'zh-TW': ['管理員已暫停網頁閱讀器，未要求載入網頁；你仍可用自己的瀏覽器開啟它。', '網頁閱讀器無法檢查網站規則。未要求載入網頁。請重試或請管理員檢查網站規則。'],
 };
 
 async function checkPolicy(signal) {
@@ -27,7 +27,7 @@ async function checkPolicy(signal) {
 	}
 	if (state === 'on') return;
 	const off = state === 'off';
-	const code = off ? 'read_page_site_off' : 'site_rules_unavailable';
+	const code = off ? 'capability_off' : 'site_rules_unavailable';
 	const text = Object.hasOwn(refusals, language) ? refusals[language] : language?.startsWith('fi') ? refusals.fi : refusals.en;
 	throw Object.assign(new Error(`${code}: ${text[off ? 0 : 1]}`), { code });
 }

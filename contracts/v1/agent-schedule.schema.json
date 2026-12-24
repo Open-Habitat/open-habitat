@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/agent-schedule.schema.json",
   "title": "A person's scheduled agent runs",
-  "description": "Root: the reply of the agent socket's /agent/v1/schedules and /agent/v1/schedule-runs routes (open-habitat agent schedule create|list|show|update|delete|due, schedule-run list|create) and of the browser's GET /api/v1/schedules and POST /api/v1/schedules/<id> (personRequest). An agent makes a schedule from the conversation where the person asked for recurring work; at each due time the person's daemon starts a new conversation in the schedule's workspace whose first message is the prompt (history scheduled_run). Schedules belong to the person and live in their own state directory; any of their agents may change them, and every change records its conversation. Refusals: site_disabled when the administrator turned scheduled runs off, schedule_limit_reached at limits.max_active active schedules, idempotency_conflict for a reused key with another schedule, run_in_progress for a run now while the previous run still goes.",
+  "description": "Root: the reply of the agent socket's /agent/v1/schedules and /agent/v1/schedule-runs routes (open-habitat agent schedule create|list|show|update|delete|due, schedule-run list|create) and of the browser's GET /api/v1/schedules and POST /api/v1/schedules/<id> (personRequest). An agent makes a schedule from the conversation where the person asked for recurring work; at each due time the person's daemon starts a new conversation in the schedule's workspace whose first message is the prompt (history scheduled_run). Schedules belong to the person and live in their own state directory; any of their agents may change them, and every change records its conversation. Refusals: capability_off when the administrator turned scheduled runs off, site_rules_unavailable when the scheduled-run limit could not be checked, schedule_limit_reached at limits.max_active active schedules, idempotency_conflict for a reused key with another schedule, run_in_progress for a run now while the previous run still goes.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version"],
@@ -39,7 +39,7 @@
       "description": "Whether scheduled runs are available to the person now: the site's switch and the person's experimental switch. Existing schedules stay listed while off and no run starts.",
       "type": "boolean"
     },
-    "disabled_reason": { "enum": ["site_disabled"] },
+    "disabled_reason": { "enum": ["site_disabled", "site_rules_unavailable"] },
     "limits": {
       "type": "object",
       "additionalProperties": false,
@@ -102,7 +102,7 @@
       }
     },
     "run": {
-      "description": "One run. n is the run's number; a skipped run has none, no conversation, a reason (missed: Habitat could not start it on time, previous_running: the previous run still went, capability_off: a site rule pauses the model, site_disabled: scheduled runs were paused before the reserved run could start; the schedule stays active) and catch_up_run naming the late run made instead. state running while its conversation's turn goes on, asks while it waits on the person's answer, failed (reason start_failed, turn_error, interrupted, workspace_missing, model_unavailable, capacity, start_unavailable) or done when the model's answer ends the turn. late_seconds when it started more than two minutes after due_at. trigger person for the person's Aja nyt, agent for schedule-run create.",
+      "description": "One run. n is the run's number; a skipped run has none, no conversation, a reason (missed: Habitat could not start it on time, previous_running: the previous run still went, capability_off: a site rule pauses the model, site_disabled: scheduled runs were paused before the reserved run could start, site_rules_unavailable: the scheduled-run limit could not be checked; the schedule stays active) and catch_up_run naming the late run made instead. state running while its conversation's turn goes on, asks while it waits on the person's answer, failed (reason start_failed, turn_error, interrupted, workspace_missing, model_unavailable, capacity, start_unavailable) or done when the model's answer ends the turn. late_seconds when it started more than two minutes after due_at. trigger person for the person's Aja nyt, agent for schedule-run create.",
       "type": "object",
       "additionalProperties": false,
       "required": ["due_at", "state"],
@@ -112,7 +112,7 @@
         "started_at": { "$ref": "common.schema.json#/$defs/timestamp" },
         "ended_at": { "$ref": "common.schema.json#/$defs/timestamp" },
         "state": { "enum": ["running", "done", "asks", "failed", "skipped"] },
-        "reason": { "enum": ["missed", "previous_running", "start_failed", "turn_error", "interrupted", "workspace_missing", "model_unavailable", "schedule_model_required", "model_interactive_only", "capacity", "start_unavailable", "capability_off", "site_disabled"] },
+        "reason": { "enum": ["missed", "previous_running", "start_failed", "turn_error", "interrupted", "workspace_missing", "model_unavailable", "schedule_model_required", "model_interactive_only", "capacity", "start_unavailable", "capability_off", "site_disabled", "site_rules_unavailable"] },
         "refusal": { "$ref": "#/$defs/modelRefusal" },
         "failure_evidence": { "$ref": "#/$defs/failureEvidence" },
         "agent_id": { "$ref": "common.schema.json#/$defs/agentId" },

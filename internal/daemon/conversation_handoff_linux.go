@@ -15,6 +15,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 const AgentHandoffPath = "/agent/v1/handoff"
@@ -368,6 +370,10 @@ func (c *ConversationController) recordHandoffOffer(w http.ResponseWriter, q age
 		return nil
 	}
 	if reason == "disabled" || reason == "unavailable" {
+		if reason == "disabled" && experimentChosen(c.home, HandoffFeature) && !experimentAllowed(c.home, HandoffFeature) {
+			writeSnapshotProblem(w, 409, siterules.CapabilityOff, "The administrator has paused conversation handoff; you can continue in this conversation.", nil)
+			return nil
+		}
 		snapshotError(w, 409, "handoff_unavailable")
 		return nil
 	}

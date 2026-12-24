@@ -214,7 +214,7 @@ func TestScheduleAgentCommandsGateAndLimits(t *testing.T) {
 	// site's facts: let them end before the fixture changes.
 	c.wakeWork.Wait()
 	c.siteRules = func() (siterules.Snapshot, error) { return testScheduleRule(0), nil }
-	if code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Neljäs", nil)); code != 409 || errCode(out) != "site_disabled" {
+	if code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Neljäs", nil)); code != 409 || errCode(out) != siterules.CapabilityOff {
 		t.Fatalf("site off: %d %v", code, out)
 	}
 	if code, out := h.agentSchedule(c, "GET", "", "", ""); code != 200 || out["enabled"] != false || out["disabled_reason"] != "site_disabled" {

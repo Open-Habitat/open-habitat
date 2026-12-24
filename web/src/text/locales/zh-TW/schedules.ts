@@ -11,7 +11,9 @@ export default locale("zh-TW", schedulesText, {
     "還沒有排程。你可以在任何對話中請代理定期做某件事，例如「每週一早上檢查README和螢幕截圖是否仍與應用程式相符」。",
   disabled: {
     site_disabled:
-      "管理員已關閉這台伺服器的排程執行。你的排程會保留，但不會開始任何執行。",
+      "管理員已關閉這台伺服器的排程執行。你仍可檢視、暫停或移除自己的排程。",
+    site_rules_unavailable:
+      "無法檢查排程執行的限制。仍可檢視你的排程。請重試或聯絡管理員。",
   },
   loading: "正在讀取排程…",
   loadFailed: "無法讀取排程。",
@@ -90,6 +92,7 @@ export default locale("zh-TW", schedulesText, {
     capacity: "已有太多對話在工作中",
     capability_off: "本站規則已暫停使用此模型",
     site_disabled: "管理員在本次執行開始前暫停了排程執行",
+    site_rules_unavailable: "無法檢查排程執行的限制",
     start_unavailable: "無法開始對話",
   },
   noConversation: "沒有對話",

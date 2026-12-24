@@ -513,8 +513,8 @@ func (s schedule) failuresInARow() int {
 // ---- The site's and the person's switches ----
 
 // scheduleGate says whether scheduled runs are available to this person
-// now and their maximum: the site's switch and limit (site facts). reason
-// is site_disabled when not.
+// now and their maximum: a zero limit and an unreadable rule both stop
+// new runs, but only a known zero is a deliberate pause.
 func (c *ConversationController) scheduleGate() (bool, string, int) {
 	read := c.siteRules
 	if read == nil {
@@ -541,11 +541,14 @@ func (c *ConversationController) scheduleGate() (bool, string, int) {
 func scheduleRuleGate(facts siterules.Snapshot, err error) (bool, string, int) {
 	if err == nil {
 		limit, _, err := siterules.Value[int](facts, siterules.ScheduledRuns)
-		if err == nil && limit > 0 {
-			return true, "", limit
+		if err == nil {
+			if limit > 0 {
+				return true, "", limit
+			}
+			return false, "site_disabled", 0
 		}
 	}
-	return false, "site_disabled", 0
+	return false, "site_rules_unavailable", 0
 }
 
 // ---- Views ----

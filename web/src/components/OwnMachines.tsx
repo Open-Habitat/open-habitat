@@ -9,6 +9,7 @@ import {
   type Machine,
   type MachineState,
   machineState,
+  managedMachinesBlocked,
   type OwnMachines,
   osFamily,
   osLabel,
@@ -217,6 +218,7 @@ function TailscaleCard({
   const pill: Record<string, Tone> = {
     unavailable: "neutral",
     site_paused: "warning",
+    rules_unavailable: "warning",
     off: "neutral",
     stopped: "warning",
     login: "info",
@@ -254,10 +256,13 @@ function TailscaleCard({
           {txt.tsUnavailable}
         </p>
       )}
-      {ts.state === "site_paused" && (
+      {managedMachinesBlocked(ts.state) && (
         <div className="om-blk">
-          <p className="om-note" data-testid="own-machines-site-paused">
-            {txt.tsPaused}
+          <p
+            className="om-note"
+            data-testid={`own-machines-${ts.state.replaceAll("_", "-")}`}
+          >
+            {ts.state === "site_paused" ? txt.tsPaused : txt.tsRulesUnavailable}
           </p>
           {data.machines.length === 0 && (
             <details className="om-more" data-testid="own-machine-cut">
@@ -382,10 +387,11 @@ function MachineCard({
   setConfirming: (v: string) => void;
   busy: boolean;
 }) {
-  const paused = data.tailscale.state === "site_paused";
+  const ts = data.tailscale.state;
+  const paused = managedMachinesBlocked(ts);
   const state = machineState(machine, check?.result);
   const sshUnanswered = machine.online && check?.result === "no_ssh";
-  const label = paused ? txt.tsPill.site_paused : txt.pill[state];
+  const label = paused ? txt.tsPill[ts] : txt.pill[state];
   const tone = paused ? "warning" : machineTone[state];
   const os = osFamily(machine.os);
   const mac = os === "mac";
@@ -397,7 +403,7 @@ function MachineCard({
       className="s-card om-card om-machine"
       data-testid="own-machine"
       data-machine={machine.name}
-      data-state={paused ? "site_paused" : state}
+      data-state={paused ? ts : state}
     >
       <div className="om-head">
         <span className="om-mark">
@@ -687,7 +693,7 @@ export function OwnMachinesPage({
             <RemoveCommands data={data} os={removed.os} onCopy={actions.copy} />
           </div>
         )}
-        {ts !== "site_paused" &&
+        {!managedMachinesBlocked(ts) &&
           data.machines.length > 0 &&
           !data.ssh_include && (
             <div className="om-note om-err" data-testid="own-machines-include">
@@ -695,11 +701,11 @@ export function OwnMachinesPage({
               <CopyBox text={sshInclude} onCopy={actions.copy} />
             </div>
           )}
-        {(none || ts !== "site_paused") && (
+        {(none || !managedMachinesBlocked(ts)) && (
           <Surface pad="none" divided className="s-card om-card">
             <div className="om-blk om-btns">
               {none && <span className="om-muted">{txt.none}</span>}
-              {ts !== "site_paused" && (
+              {!managedMachinesBlocked(ts) && (
                 <ControlButton
                   data-testid="own-machines-add"
                   size="row"
@@ -711,7 +717,7 @@ export function OwnMachinesPage({
                   {data.machines.length === 0 ? txt.add : txt.addAnother}
                 </ControlButton>
               )}
-              {none && ts !== "site_paused" && (
+              {none && !managedMachinesBlocked(ts) && (
                 <span className="s-desc">{txt.addTime}</span>
               )}
             </div>

@@ -25,7 +25,11 @@ import {
   syncedTime,
 } from "./integrations";
 import { LazyAjv } from "./lazyAjv";
-import { machineState, type OwnMachines } from "./ownMachines";
+import {
+  machineState,
+  managedMachinesBlocked,
+  type OwnMachines,
+} from "./ownMachines";
 import { readJSON as bounded } from "./readJSON";
 import { settingsHref } from "./settingsRoute";
 
@@ -595,7 +599,12 @@ function dateOf(iso: string) {
 }
 
 function machineSources(machines: OwnMachines): Source[] {
-  const paused = machines.tailscale?.state === "site_paused";
+  const tailnet = machines.tailscale.state;
+  const paused = managedMachinesBlocked(tailnet);
+  const reason =
+    tailnet === "site_paused"
+      ? machineText.tsPaused
+      : machineText.tsRulesUnavailable;
   return machines.machines.map((m) => {
     const state = machineState(m);
     const ended = state === "expired" || m.expired;
@@ -613,7 +622,7 @@ function machineSources(machines: OwnMachines): Source[] {
       place: m.os,
       pill: {
         text: paused
-          ? machineText.tsPill.site_paused
+          ? machineText.tsPill[tailnet]
           : ended
             ? txt.pill.ended(ends)
             : ends
@@ -638,7 +647,7 @@ function machineSources(machines: OwnMachines): Source[] {
             ]
           : [],
       verbs: paused
-        ? [{ label: v.machine(m.user), yes: false, note: machineText.tsPaused }]
+        ? [{ label: v.machine(m.user), yes: false, note: reason }]
         : ended
           ? [{ label: v.machineEnded, yes: false, note: v.machineEndedNote }]
           : [
@@ -649,7 +658,7 @@ function machineSources(machines: OwnMachines): Source[] {
         {
           label: txt.machine.state,
           value: paused
-            ? machineText.tsPill.site_paused
+            ? machineText.tsPill[tailnet]
             : ended
               ? txt.machine.expired
               : m.online
@@ -795,7 +804,11 @@ export function buildResources(
       kinds: ["code"],
       href: settingsHref("koodipalvelut", "github"),
     });
-  if (machines?.tailscale?.state !== "site_paused")
+  if (
+    machines &&
+    machines.tailscale.state !== "unavailable" &&
+    !managedMachinesBlocked(machines.tailscale.state)
+  )
     offers.push({
       id: "machine",
       mark: "+",

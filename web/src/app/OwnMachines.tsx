@@ -16,6 +16,7 @@ import {
   type Check,
   type ConfigCheckResult,
   type OwnMachines as Data,
+  managedMachinesBlocked,
   type OwnMachinesRequest,
   ownMachinesPath,
   ownMachinesRefusal,
@@ -70,7 +71,7 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
         setData(d);
         // Re-read on opening too: another tab or native login may already
         // have connected this account's node. Never infer it from this browser.
-        if (d.tailscale.state === "site_paused") setWizard(undefined);
+        if (managedMachinesBlocked(d.tailscale.state)) setWizard(undefined);
         if (d.tailscale.state === "on")
           setWizard((w) =>
             w?.mode === "add" && w.step === 1 ? { ...w, step: 2 } : w,
@@ -116,7 +117,7 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
         );
         const reply = await readOwnMachines(response);
         setData(reply);
-        if (reply.tailscale.state === "site_paused") setWizard(undefined);
+        if (managedMachinesBlocked(reply.tailscale.state)) setWizard(undefined);
         return { ok: true as const, reply };
       } catch {
         const outcome = await writeOutcome(response?.ok ? undefined : response);

@@ -6,6 +6,7 @@ import { useText } from "../i18n";
 import { multiplayerText } from "../text/multiplayer";
 import { createTracked } from "./conversations";
 import { InviteDialog, useSharedOwner } from "./MultiplayerOwner";
+import { readShares, Unavailable } from "./multiplayer";
 import { refusalReason, WriteRefused } from "./mutations";
 
 type StartProblem = { reason: "unavailable" | "rule" | "failed"; text: string };
@@ -45,10 +46,49 @@ export function StartMultiplayer({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<StartProblem>();
   const [id, setId] = useState<string>();
+  const [site, setSite] = useState<"allowed" | "paused" | "missing">();
+  useEffect(() => {
+    const controller = new AbortController();
+    let pending = false;
+    const read = () => {
+      if (pending) return;
+      pending = true;
+      void readShares(controller.signal)
+        .then(
+          (view) => {
+            if (!controller.signal.aborted)
+              setSite(
+                view.start_configured === false
+                  ? "missing"
+                  : view.site_rule === "off"
+                    ? "paused"
+                    : "allowed",
+              );
+          },
+          (error) => {
+            if (!controller.signal.aborted)
+              setSite(
+                error instanceof Unavailable && error.reason === "gone"
+                  ? "missing"
+                  : undefined,
+              );
+          },
+        )
+        .finally(() => {
+          pending = false;
+        });
+    };
+    read();
+    window.addEventListener("focus", read);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", read);
+    };
+  }, []);
   const owner = useSharedOwner(id, csrf, !!id, null);
   useEffect(() => () => pending.current?.abort(), []);
   const start = async () => {
-    if (blocked || pending.current || id) return;
+    if (blocked || site !== "allowed" || pending.current || id) return;
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
@@ -74,7 +114,7 @@ export function StartMultiplayer({
   };
   return (
     <>
-      {(!blocked || busy || id) && (
+      {(!blocked || busy || id) && site === "allowed" && (
         <ControlButton
           variant="secondary"
           size="row"
@@ -86,6 +126,14 @@ export function StartMultiplayer({
           <Icon name="users" />
           <span>{t.start}</span>
         </ControlButton>
+      )}
+      {!problem && (site === "paused" || site === "missing") && (
+        <p
+          className="ah-c2a-problem"
+          data-testid="start-multiplayer-unavailable"
+        >
+          {site === "paused" ? t.startRule : t.startWithoutKey}
+        </p>
       )}
       {problem && (
         <p

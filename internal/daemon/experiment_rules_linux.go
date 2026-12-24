@@ -80,7 +80,7 @@ func maskExperiments(saved map[string]bool, limits siterules.Experiments) (on, p
 func refuseExperiment(w http.ResponseWriter, home string, change map[string]bool) bool {
 	for id, on := range change {
 		if on && !experimentAllowed(home, id) {
-			writeSnapshotProblem(w, http.StatusConflict, siterules.CapabilityOff, "A site rule doesn't allow this experiment here. Ask your administrator.", nil)
+			writeSnapshotProblem(w, http.StatusConflict, siterules.CapabilityOff, "The administrator has paused this experiment; your saved choice is kept, and ordinary features still work.", nil)
 			return true
 		}
 	}

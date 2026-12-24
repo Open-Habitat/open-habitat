@@ -179,7 +179,7 @@ export default locale("zh-TW", multiplayerText, {
   pausedTitle: "共用對話已暫停",
   pausedDetail:
     "管理員已在此伺服器上關閉共用對話。你的邀請和對話都會保留，重新允許後即可繼續參與。",
-  startRule: "管理員已在此伺服器上關閉共用對話。",
+  startRule: "管理員已關閉共用對話；你仍可在自己的對話中繼續工作。",
   ruleOff:
     "管理員已關閉共用對話。其他人目前看不到此對話，你也無法邀請任何人。參與者仍保留在清單中，你可以將其移除。你自己可以繼續此對話。",
   ruleTalk:

@@ -355,10 +355,22 @@ async function write(
     }
   }
   if (state.key !== key) return false;
+  const paused =
+    outcome.kind === "refused" && outcome.code === "capability_off";
+  if (paused) {
+    status = {
+      schema_version: 1,
+      state: "unavailable",
+      rule: "browser_site_off",
+      survives_restart: false,
+      agent_connected: false,
+      windows: [],
+    };
+  }
   set({
     busy: undefined,
     error:
-      outcome.kind === "ok"
+      outcome.kind === "ok" || paused
         ? undefined
         : {
             operation: kind,
@@ -371,7 +383,7 @@ async function write(
           },
     ...(status ? { status } : {}),
   });
-  if (!status) void read();
+  if (!status || paused) void read();
   schedule();
   return outcome.kind === "ok";
 }

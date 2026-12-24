@@ -6,9 +6,9 @@ export default locale("zh-TW", serverBrowserText, {
   ownBrowser: "你的\u200b瀏覽器",
   rule: {
     nosave:
-      "規則：不儲存。工作階段結束時，登入狀態、瀏覽記錄和預設資料夾中的下載檔案會清除。你特地儲存到其他位置的檔案會保留。",
+      "管理員只允許使用在結束時清除登入狀態、瀏覽記錄和預設資料夾下載內容的工作階段。要保留檔案，請另存到其他位置。",
     browser_site_off:
-      "管理員已停用伺服器瀏覽器。一般工作階段的登入狀態會保留。",
+      "管理員已停用伺服器瀏覽器；已儲存的登入狀態會保留，你仍可使用自己的瀏覽器。",
     site_rules_unavailable:
       "無法檢查伺服器瀏覽器的規則。請重試或請管理員檢查網站規則。",
     browser_nosave_unavailable:

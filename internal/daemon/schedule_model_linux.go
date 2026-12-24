@@ -149,6 +149,14 @@ func scheduleModelStatus(code string) int {
 }
 
 func scheduleHTTPError(w http.ResponseWriter, status int, code string, reply map[string]any) {
+	switch code {
+	case "site_disabled":
+		writeSnapshotProblem(w, status, siterules.CapabilityOff, "The administrator has paused scheduled runs; saved schedules can still be viewed, paused or removed.", nil)
+		return
+	case "site_rules_unavailable":
+		writeSnapshotProblem(w, http.StatusServiceUnavailable, code, "The scheduled-run limit could not be checked; saved schedules are still listed, and you can retry or ask the administrator for help.", nil)
+		return
+	}
 	refusal, _ := reply["refusal"].(*scheduleModelRefusal)
 	if code != ScheduleModelInteractiveOnly && code != siterules.CapabilityOff || refusal == nil {
 		snapshotError(w, status, code)

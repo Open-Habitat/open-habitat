@@ -734,7 +734,15 @@ func (h *editorHost) handler(trusted func(*http.Request) bool) http.Handler {
 			} else if h.running(r.Context()) {
 				state = "running"
 			}
-			editorJSON(w, map[string]any{"schema_version": 1, "state": state, "survives_restart": h.survives()})
+			view := map[string]any{"schema_version": 1, "state": state, "survives_restart": h.survives()}
+			if h.rules != nil && (state == "running" || state == "stopped") {
+				if facts, err := h.rules(); err == nil {
+					if mode, _, err := siterules.Value[siterules.ExtensionMode](facts, siterules.EditorExtensions); err == nil && mode == siterules.Builtin {
+						view["builtin_extensions_on_next_start"] = true
+					}
+				}
+			}
+			editorJSON(w, view)
 		case r.URL.Path == EditorStopPath && r.Method == http.MethodPost && r.URL.RawQuery == "" && r.ContentLength == 0 && len(r.TransferEncoding) == 0:
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(editorStopTime + 5*time.Second))
 			if err := h.stop(r.Context()); err != nil {

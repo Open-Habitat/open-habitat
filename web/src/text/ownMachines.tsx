@@ -57,6 +57,7 @@ const fi = {
   tsPill: {
     unavailable: "Ei saatavilla",
     site_paused: "Ylläpitäjä keskeytti",
+    rules_unavailable: "Käyttörajoja ei voitu tarkistaa",
     off: "Ei yhdistetty",
     stopped: "Pysähtynyt",
     login: "Odottaa kirjautumista",
@@ -69,7 +70,9 @@ const fi = {
   tsUnavailable:
     "Tämä palvelin ei vielä tarjoa Tailscalea. Palvelimen ylläpitäjä ottaa sen käyttöön; sinun ei tarvitse asentaa mitään.",
   tsPaused:
-    "Ylläpitäjä on laittanut Habitatin Tailscale-yhteyden tauolle. Koneesi säilyvät. Etäkoneiden SSH-avainrivit eivät poistu. Niiden poistokomento on alla.",
+    "Ylläpitäjä on keskeyttänyt Habitatin Tailscale-yhteyden. Tallennetut koneet ja etäkoneiden SSH-avainten poistokomennot ovat yhä käytettävissä.",
+  tsRulesUnavailable:
+    "Tailscalen käyttörajoja ei voitu tarkistaa. Tallennetut koneet ja SSH-avainten poistokomennot näkyvät yhä. Yritä uudelleen tai pyydä ylläpitäjältä apua.",
   tsStopped:
     "Habitatin Tailscale-laite on tililläsi, mutta se ei ole käynnissä.",
   start: "Käynnistä",
@@ -426,6 +429,7 @@ export const ownMachinesText = catalog(fi, {
   tsPill: {
     unavailable: "Unavailable",
     site_paused: "Paused by administrator",
+    rules_unavailable: "Could not check limits",
     off: "Not connected",
     stopped: "Stopped",
     login: "Waiting for sign-in",
@@ -438,7 +442,9 @@ export const ownMachinesText = catalog(fi, {
   tsUnavailable:
     "This server does not offer Tailscale yet. The server's administrator turns it on; you need not install anything.",
   tsPaused:
-    "The administrator has paused Habitat’s Tailscale connection. Your saved machines stay listed. The SSH key entries on the remote machines are not removed. You can find the removal command below.",
+    "The administrator has paused Habitat’s Tailscale connection. Saved machines and commands to remove remote SSH key entries are still available.",
+  tsRulesUnavailable:
+    "The Tailscale limits could not be checked. Saved machines and SSH key removal commands are still listed. Try again or ask the administrator for help.",
   tsStopped:
     "Habitat’s Tailscale device is on your account, but it is not running.",
   start: "Start",

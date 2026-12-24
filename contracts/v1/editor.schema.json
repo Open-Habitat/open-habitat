@@ -18,7 +18,8 @@
       "properties": {
         "schema_version": {"const": 1},
         "state": {"enum": ["unavailable", "stopped", "running", "site_off", "rules_unavailable"]},
-        "survives_restart": {"type": "boolean"}
+        "survives_restart": {"type": "boolean"},
+        "builtin_extensions_on_next_start": {"const": true, "description": "The site rule will only load built-in extensions at the next VS Code start; it does not describe the current process."}
       }
     },
     "handoff": {

@@ -25,8 +25,10 @@ export default locale("zh-CN", workspaceEditorText, {
   vscodeFrame: "VS Code：工作区编辑器",
   linkedWorkspace: (name) => `正在通过链接显示${name}的文件。`,
   closeEditor: "关闭编辑器",
-  site_off: "管理员已关闭工作区VS Code。已保存的文件和已安装的扩展会保留。",
-  rules_unavailable: "无法检查VS Code的站点规则，已关闭VS Code。",
+  site_off:
+    "管理员已关闭工作区的VS Code；已保存的文件和扩展会保留，你可以在编辑器设置中选择CodeMirror 6。",
+  rules_unavailable:
+    "无法检查VS Code的使用限制。你可以在编辑器设置中选择CodeMirror 6。",
   disconnectedTitle: "VS Code已断开连接",
   disconnectedBody: "如果仍能看到未保存的文本，请先复制，再重启VS Code。",
   restartDisconnected: "重新启动VS Code",

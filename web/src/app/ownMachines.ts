@@ -13,12 +13,18 @@ const configTxt = liveText(sshConfigMachinesText);
 export type TailscaleState =
   | "unavailable"
   | "site_paused"
+  | "rules_unavailable"
   | "off"
   | "stopped"
   | "login"
   | "approval"
   | "starting"
   | "on";
+export const managedMachinesBlocked = (
+  state: TailscaleState,
+): state is "site_paused" | "rules_unavailable" =>
+  state === "site_paused" || state === "rules_unavailable";
+
 export type TailnetNode = {
   name: string;
   dns_name?: string;
@@ -262,6 +268,8 @@ export function ownMachinesRefusal(code: string) {
   switch (code) {
     case "capability_off":
       return txt.tsPaused;
+    case "site_rules_unavailable":
+      return txt.tsRulesUnavailable;
     case "tailscale_unavailable":
       return txt.errors.tailscale_unavailable;
     case "user_manager_unavailable":

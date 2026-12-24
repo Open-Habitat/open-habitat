@@ -246,6 +246,15 @@ for (const width of [1440, 390]) {
         if (process.env.OH_VISUAL_CAPTURE === "1")
           await page.screenshot({ path: info.outputPath("owner-paused.png") });
 
+        const workspacePage = await page.context().newPage();
+        await workspacePage.goto(`/workspaces/${workspace.workspace_id}`);
+        await expect(
+          workspacePage.getByTestId("start-multiplayer-unavailable"),
+        ).toBeVisible();
+        await expect(
+          workspacePage.getByTestId("start-multiplayer"),
+        ).toHaveCount(0);
+        await workspacePage.close();
         await setRule(page, "shared_conversations", "talk");
         await bob.getByTestId("shared-paused-retry").click();
         await expect(bob.getByTestId("shared-conversation")).toBeVisible();

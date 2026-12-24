@@ -27,7 +27,7 @@ func TestSiteRuleScheduleAdmissionRechecksAfterModelValidation(t *testing.T) {
 		}
 		return testScheduleRule(20), nil
 	}
-	if status, reply := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Check notes", nil)); status != 409 || errCode(reply) != "site_disabled" {
+	if status, reply := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Check notes", nil)); status != 409 || errCode(reply) != siterules.CapabilityOff {
 		t.Fatalf("schedule was admitted against an obsolete rule: %d %v", status, reply)
 	}
 }
@@ -45,7 +45,7 @@ func TestSiteRuleScheduleGateUsesAppliedValue(t *testing.T) {
 	if on, reason, max := scheduleRuleGate(snapshot, nil); on || reason != "site_disabled" || max != 0 {
 		t.Fatalf("off: on=%v reason=%s max=%d", on, reason, max)
 	}
-	if on, _, _ := scheduleRuleGate(siterules.Snapshot{}, siterules.ErrUnavailable); on {
+	if on, reason, max := scheduleRuleGate(siterules.Snapshot{}, siterules.ErrUnavailable); on || reason != "site_rules_unavailable" || max != 0 {
 		t.Fatal("untrusted applied facts widened the policy")
 	}
 }

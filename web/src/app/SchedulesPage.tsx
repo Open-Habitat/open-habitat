@@ -156,7 +156,7 @@ export function SchedulesPage({
   return (
     <section className="sc-page" data-testid="schedules-page">
       <PlaceHeader title={t.title} onClose={() => navigatePlace("/schedules")}>
-        {list ? <p>{t.lead(active, attention)}</p> : null}
+        {list?.enabled ? <p>{t.lead(active, attention)}</p> : null}
       </PlaceHeader>
       {said ? (
         <p className="sc-said" role="status" data-testid="schedules-said">
@@ -180,9 +180,11 @@ export function SchedulesPage({
             </p>
           ) : null}
           {!list?.schedules.length ? (
-            <p className="sc-empty" data-testid="schedules-empty">
-              {t.empty}
-            </p>
+            list?.enabled ? (
+              <p className="sc-empty" data-testid="schedules-empty">
+                {t.empty}
+              </p>
+            ) : null
           ) : (
             <div className="sc-layout" data-detail={chosenId ? "" : undefined}>
               {!narrow || !chosenId ? (
@@ -414,7 +416,14 @@ function Detail({
       onSaid(
         outcome.code === "model_interactive_only" && outcome.model
           ? t.interactiveModel(outcome.model)
-          : (t.failed[outcome.code as keyof typeof t.failed] ?? t.failed.other),
+          : outcome.code === "capability_off"
+            ? outcome.model
+              ? t.reason.capability_off
+              : t.disabled.site_disabled
+            : outcome.code === "site_rules_unavailable"
+              ? t.disabled.site_rules_unavailable
+              : (t.failed[outcome.code as keyof typeof t.failed] ??
+                t.failed.other),
       );
       if (
         action === "resume" &&
@@ -478,17 +487,19 @@ function Detail({
           <StateBadges s={s} inDetail />
         </div>
         <div className="sc-actions" data-testid="schedule-actions">
-          <ControlButton
-            data-testid="schedule-run-now"
-            size="row"
-            variant="secondary"
-            isDisabled={!!running || busy || !list.enabled}
-            title={running ? t.runAlready : undefined}
-            onPress={() => void act("run_now")}
-          >
-            <Icon name="run" />
-            {t.runNow}
-          </ControlButton>
+          {list.enabled && (
+            <ControlButton
+              data-testid="schedule-run-now"
+              size="row"
+              variant="secondary"
+              isDisabled={!!running || busy}
+              title={running ? t.runAlready : undefined}
+              onPress={() => void act("run_now")}
+            >
+              <Icon name="run" />
+              {t.runNow}
+            </ControlButton>
+          )}
           {s.state === "active" ? (
             <ControlButton
               data-testid="schedule-pause"
@@ -500,7 +511,7 @@ function Detail({
               <Icon name="stop" />
               {t.pause}
             </ControlButton>
-          ) : (
+          ) : list.enabled ? (
             <ControlButton
               data-testid="schedule-resume"
               size="row"
@@ -511,7 +522,7 @@ function Detail({
               <Icon name="restore" />
               {t.resume}
             </ControlButton>
-          )}
+          ) : null}
           <Menu
             label={t.actions(s.name)}
             trigger={<Icon name="more" />}

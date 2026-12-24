@@ -43,11 +43,11 @@ func (a *Auth) checkEditorRule(w http.ResponseWriter) bool {
 
 func (a *Auth) refuseEditorRule(w http.ResponseWriter, code string) {
 	a.forgetEditorSessions()
-	status := http.StatusForbidden
 	if code == "site_rules_unavailable" {
-		status = http.StatusServiceUnavailable
+		safe(w, http.StatusServiceUnavailable, code)
+		return
 	}
-	safe(w, status, code)
+	safe(w, http.StatusForbidden, siterules.CapabilityOff)
 }
 
 // A gateway relay can outlive the daemon that accepted it (and can still

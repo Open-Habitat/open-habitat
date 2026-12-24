@@ -44,8 +44,8 @@ func TestEditorSiteRuleDeniesStaleHandoffAndRelay(t *testing.T) {
 			t.Fatalf("got %d %s, expected %d %s", res.StatusCode, data, status, code)
 		}
 	}
-	check(d.do("POST", editorTestHost, "/_open-habitat/handoff", `{"token":"`+grant+`"}`, editorWrite), 403, "editor_site_off")
-	check(d.do("POST", "host.test", "/auth/editor", "", appWrite), 403, "editor_site_off")
+	check(d.do("POST", editorTestHost, "/_open-habitat/handoff", `{"token":"`+grant+`"}`, editorWrite), 403, siterules.CapabilityOff)
+	check(d.do("POST", "host.test", "/auth/editor", "", appWrite), 403, siterules.CapabilityOff)
 	// The old relay cookie is cleared once off was observed; it cannot start
 	// a new workbench even after the site restores access.
 	b.state.Store(2)

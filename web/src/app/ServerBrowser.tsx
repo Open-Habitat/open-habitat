@@ -97,7 +97,8 @@ export function useServerBrowserRail({
   const browser = useServerBrowser(identity, csrf);
   useBrowserConversations();
   const summary = summarize(browser.status);
-  if (!browser.status) return undefined;
+  if (!browser.status || browser.status.rule === "browser_site_off")
+    return undefined;
   const asked =
     summary.kind === "ask" ? browser.status?.request?.window : undefined;
   const owner = asked ? ownerOfWindow(asked) : undefined;
@@ -168,6 +169,14 @@ export function ServerBrowserKeeper({
 export function ServerBrowserSettingsNotice() {
   const txt = useText(serverBrowserText);
   const browser = useServerBrowserState();
+  if (browser.status?.rule === "nosave")
+    return (
+      <ServiceFailureRow
+        status="info"
+        data-testid="browser-settings-nosave"
+        message={txt.rule.nosave}
+      />
+    );
   if (
     browser.status?.state !== "unavailable" &&
     !browser.error?.browserUnavailable

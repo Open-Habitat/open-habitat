@@ -219,8 +219,9 @@ command output, so in your reply say it too, with the first run's time from
 could not verify that line: tell the person, and do not repeat the mutation to
 repair history. The schedule is new for the
 person until they open it, and it runs whether or not they do. Refusals
-change nothing: `site_disabled`, `schedule_limit_reached` (20
-active by default). `schedule list` shows every schedule as the person's
+change nothing: `capability_off` when the administrator paused scheduled runs,
+`site_rules_unavailable` when the limit could not be checked, and
+`schedule_limit_reached` when the active-schedule limit is full. `schedule list` shows every schedule as the person's
 Ajastukset page does; any of their schedules can be changed from any
 conversation when they ask (`schedule update sch_… --time 07:00`, `--state
 paused|active`, `--prompt-file`, …) or deleted (`schedule delete`); runs stay

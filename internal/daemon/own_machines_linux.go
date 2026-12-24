@@ -30,6 +30,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
 )
@@ -99,9 +100,12 @@ var (
 	errTailnetUnavailable = errors.New("tailscale_unavailable")
 	errUserManager        = errors.New("user_manager_unavailable")
 	errTailnetOff         = errors.New("tailscale_not_connected")
-	errTailnetPaused      = errors.New("capability_off")
 	errAccountKey         = errors.New("account_key_unusable")
 )
+
+type ownMachinesRuleError string
+
+func (e ownMachinesRuleError) Error() string { return string(e) }
 
 // ownMachineEnv is everything the feature touches. Tests and the browser
 // host replace the programs and the user manager.
@@ -490,11 +494,14 @@ func (e ownMachineEnv) read(ctx context.Context) (ownMachinesView, error) {
 	view := ownMachinesView{Peers: []peerView{}, Machines: []machineView{}, RemoveCommand: removeCommand(e.comment),
 		WindowsRemoveCommand: windowsRemoveCommand(e.comment, false), WindowsAdminRemoveCommand: windowsRemoveCommand(e.comment, true)}
 	view.Tailscale.State = "off"
-	if !e.available() {
+	switch rule := e.rules.ownMachinesRule(); {
+	case !e.available():
 		view.Tailscale.State = "unavailable"
-	} else if !e.rules.ownMachines() {
+	case rule == "site_rules_unavailable":
+		view.Tailscale.State = "rules_unavailable"
+	case rule == siterules.CapabilityOff:
 		view.Tailscale.State = "site_paused"
-	} else if e.unitInstalled() {
+	case e.unitInstalled():
 		view.Tailscale.State = "stopped"
 		api := localAPI{e.socket()}
 		if st, err := api.status(ctx); err == nil {
@@ -868,8 +875,8 @@ func (e ownMachineEnv) ensureInclude() bool {
 // ---- The node: unit, config, start and stop ----
 
 func (e ownMachineEnv) connect(ctx context.Context) error {
-	if !e.rules.ownMachines() {
-		return errTailnetPaused
+	if code := e.rules.ownMachinesRule(); code != "" {
+		return ownMachinesRuleError(code)
 	}
 	if !e.available() {
 		return errTailnetUnavailable
@@ -902,8 +909,8 @@ func (e ownMachineEnv) connect(ctx context.Context) error {
 	if *cfgChanged || *unitChanged {
 		verb = "restart"
 	}
-	if !e.rules.ownMachines() {
-		return errTailnetPaused
+	if code := e.rules.ownMachinesRule(); code != "" {
+		return ownMachinesRuleError(code)
 	}
 	if err = e.userManager(ctx, "enable", tailnetUnit); err != nil {
 		return errUserManager
@@ -926,8 +933,8 @@ func (e ownMachineEnv) connect(ctx context.Context) error {
 	if st.BackendState != "NeedsLogin" {
 		return nil
 	}
-	if !e.rules.ownMachines() {
-		return errTailnetPaused
+	if code := e.rules.ownMachinesRule(); code != "" {
+		return ownMachinesRuleError(code)
 	}
 	if _, err = api.do(ctx, http.MethodPost, "login-interactive", 4096); err != nil {
 		return err
@@ -1507,7 +1514,14 @@ func ownMachinesHandler(cfg transport.Config, trusted func(*http.Request) bool, 
 			status, code := env.act(r.Context(), req, reply)
 			ownMachinesWriter.Unlock()
 			if code != "" {
-				snapshotError(w, status, code)
+				switch code {
+				case siterules.CapabilityOff:
+					writeSnapshotProblem(w, status, code, "The administrator has paused Habitat's Tailscale connection; saved machines and commands to remove remote SSH key entries are still available.", nil)
+				case "site_rules_unavailable":
+					writeSnapshotProblem(w, status, code, "The Tailscale limits could not be checked; saved machines and SSH key removal commands are still listed.", nil)
+				default:
+					snapshotError(w, status, code)
+				}
 				return
 			}
 		}
@@ -1540,14 +1554,17 @@ func ownMachinesHandler(cfg transport.Config, trusted func(*http.Request) bool, 
 func (e ownMachineEnv) act(ctx context.Context, req ownMachinesRequest, reply map[string]any) (int, string) {
 	// Files and SSH config cleanup stay available, but a stale client must
 	// not obtain a new grant, use the node, or finish a managed login.
-	if req.Action != "remove" && !strings.HasPrefix(req.Action, "config_") && !e.rules.ownMachines() {
-		return 409, "capability_off"
+	if req.Action != "remove" && !strings.HasPrefix(req.Action, "config_") {
+		if code := e.rules.ownMachinesRule(); code != "" {
+			return 409, code
+		}
 	}
 	switch req.Action {
 	case "connect":
+		var ruleErr ownMachinesRuleError
 		switch err := e.connect(ctx); {
-		case errors.Is(err, errTailnetPaused):
-			return 409, "capability_off"
+		case errors.As(err, &ruleErr):
+			return 409, string(ruleErr)
 		case errors.Is(err, errTailnetUnavailable):
 			return 409, "tailscale_unavailable"
 		case errors.Is(err, errUserManager):
@@ -1571,8 +1588,11 @@ func (e ownMachineEnv) act(ctx context.Context, req ownMachinesRequest, reply ma
 	}
 	// Removing a machine is local; everything else needs the node.
 	if view.Tailscale.Node == nil && req.Action != "remove" {
-		if view.Tailscale.State == "site_paused" {
-			return 409, "capability_off"
+		switch view.Tailscale.State {
+		case "site_paused":
+			return 409, siterules.CapabilityOff
+		case "rules_unavailable":
+			return 409, "site_rules_unavailable"
 		}
 		return 409, "tailscale_not_connected"
 	}
@@ -1640,8 +1660,8 @@ func (e ownMachineEnv) act(ctx context.Context, req ownMachinesRequest, reply ma
 		if req.Action == "extend" {
 			hostKeyLine = ""
 		}
-		if !e.rules.ownMachines() {
-			return 409, "capability_off"
+		if code := e.rules.ownMachinesRule(); code != "" {
+			return 409, code
 		}
 		e.closeControl(ctx, target.name)
 		if err := e.writeMachine(target, hostKeyLine); err != nil {

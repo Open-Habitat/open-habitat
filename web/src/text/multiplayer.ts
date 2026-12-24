@@ -206,7 +206,7 @@ const fi = {
   pausedDetail:
     "Ylläpitäjä on poistanut yhteiset keskustelut käytöstä tällä palvelimella. Kutsusi ja keskustelu ovat tallessa, ja pääset takaisin, kun ne sallitaan taas.",
   startRule:
-    "Ylläpitäjä on poistanut yhteiset keskustelut käytöstä tällä palvelimella.",
+    "Ylläpitäjä on poistanut yhteiset keskustelut käytöstä; voit silti jatkaa omassa keskustelussasi.",
   ruleOff:
     "Ylläpitäjä on poistanut yhteiset keskustelut käytöstä. Muut eivät nyt näe tätä keskustelua, eikä ketään voi kutsua. Osallistujat pysyvät listassa, ja voit poistaa heidät. Sinä voit jatkaa keskustelua.",
   ruleTalk:
@@ -407,7 +407,7 @@ export const multiplayerText = catalog(
     pausedDetail:
       "The administrator has turned off shared conversations on this server. Your invitation and the conversation are kept, and you can return once they are allowed again.",
     startRule:
-      "The administrator has turned off shared conversations on this server.",
+      "The administrator has turned off shared conversations; you can still work in your own conversation.",
     ruleOff:
       "The administrator has turned off shared conversations. Other people can't see this conversation now, and you can't invite anyone. Participants stay on the list, and you can remove them. You can keep working here yourself.",
     ruleTalk:

@@ -20,7 +20,9 @@ const fi = {
     "Ei vielä ajastuksia. Pyydä agenttia missä tahansa keskustelussa tekemään jotain toistuvasti, esimerkiksi ”tarkista joka maanantaiaamu, vastaavatko README ja kuvat sovellusta”.",
   disabled: {
     site_disabled:
-      "Ylläpitäjä on poistanut ajastetut ajot käytöstä tällä palvelimella. Ajastukset ovat tallessa, mutta ajoja ei tehdä.",
+      "Ylläpitäjä on poistanut ajastetut ajot käytöstä tällä palvelimella. Voit silti tarkastella, keskeyttää ja poistaa ajastuksiasi.",
+    site_rules_unavailable:
+      "Ajastettujen ajojen käyttörajaa ei voitu tarkistaa. Ajastukset näkyvät yhä. Yritä uudelleen tai pyydä ylläpitäjältä apua.",
   },
   loading: "Luetaan ajastuksia…",
   loadFailed: "Ajastuksia ei voitu lukea.",
@@ -117,6 +119,8 @@ const fi = {
     capacity: "Liian monta keskustelua oli jo käynnissä",
     capability_off: "Sivuston sääntö on asettanut mallin tauolle",
     site_disabled: "Ylläpitäjä keskeytti ajastetut ajot ennen tämän ajon alkua",
+    site_rules_unavailable:
+      "Ajastettujen ajojen käyttörajaa ei voitu tarkistaa",
     start_unavailable: "Keskustelua ei voitu aloittaa",
   } satisfies Record<Reason, string>,
   noConversation: "ei keskustelua",
@@ -293,7 +297,9 @@ export const schedulesText = catalog(
       "No schedules yet. Ask an agent in any conversation to do something on a schedule, for example “check every Monday morning whether the README and screenshots still match the app”.",
     disabled: {
       site_disabled:
-        "The administrator has turned scheduled runs off on this server. Your schedules are kept, but no run starts.",
+        "The administrator has turned scheduled runs off on this server. You can still view, pause or remove your schedules.",
+      site_rules_unavailable:
+        "The scheduled-run limit could not be checked. Your schedules are still listed. Try again or ask the administrator for help.",
     },
     loading: "Reading schedules…",
     loadFailed: "Schedules could not be read.",
@@ -384,6 +390,7 @@ export const schedulesText = catalog(
       capability_off: "A site rule has paused the model",
       site_disabled:
         "The administrator paused scheduled runs before this run started",
+      site_rules_unavailable: "The scheduled-run limit could not be checked",
       start_unavailable: "The conversation could not be started",
     },
     noConversation: "no conversation",

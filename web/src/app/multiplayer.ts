@@ -302,7 +302,7 @@ export async function releaseRequest(
 
 // The participant's reads and writes, through one share.
 export const readShares = (signal?: AbortSignal) =>
-  read<{ site_rule?: SharedRule; shares: Share[] }>(
+  read<{ site_rule?: SharedRule; start_configured?: false; shares: Share[] }>(
     "/api/v1/shared",
     validShares,
     4 << 20,

@@ -244,6 +244,9 @@ func agentJSONReply(method, path string, status int, retryAfter string, body []b
 			return nil, &cliError{code: "slack_rate_limited", message: "Slack limited reads; wait and tell the person, do not poll", details: details, exit: 1}
 		}
 		route, _, _ := strings.Cut(path, "?")
+		if scheduleAgentPath(route) && wire.Error.Code == "site_rules_unavailable" && wire.Error.Message != "" {
+			return nil, system(wire.Error.Code, wire.Error.Message)
+		}
 		if wire.Error.Code == siterules.CapabilityOff && wire.Error.Message != "" ||
 			scheduleAgentPath(route) && wire.Error.Code == daemon.ScheduleModelInteractiveOnly && wire.Error.Message != "" ||
 			method == "POST" && route == daemon.AgentFileOffersPath && wire.Error.Message != "" && fileOfferRefusal(wire.Error.Code) {
@@ -407,8 +410,6 @@ func agentResponseError(method, path string, status int, code string) error {
 		switch code {
 		case chromeruntime.Code:
 			return &cliError{code: code, message: chromeruntime.Hint, exit: 1}
-		case "browser_site_off":
-			return &cliError{code: code, message: "the administrator has turned off the server browser (server_browser)", exit: 1}
 		case "browser_mode_changed":
 			return &cliError{code: code, message: "the server browser rule changed; wait for the previous session to close before starting another", exit: 1}
 		case "browser_nosave_unavailable":

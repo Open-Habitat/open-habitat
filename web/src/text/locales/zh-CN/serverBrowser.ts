@@ -6,8 +6,9 @@ export default locale("zh-CN", serverBrowserText, {
   ownBrowser: "你的\u200b浏览器",
   rule: {
     nosave:
-      "规则：不保存。会话结束时，登录状态、浏览记录和默认文件夹中的下载文件会被清除。你明确保存到其他位置的文件会保留。",
-    browser_site_off: "管理员已关闭服务器浏览器。普通会话的登录状态会保留。",
+      "管理员只允许使用在结束时清除登录状态、历史记录和默认文件夹下载内容的会话。要保留文件，请另存到其他位置。",
+    browser_site_off:
+      "管理员已关闭服务器浏览器；已保存的登录状态会保留，你仍可使用自己的浏览器。",
     site_rules_unavailable:
       "无法检查服务器浏览器的规则。请重试或请管理员检查站点规则。",
     browser_nosave_unavailable:

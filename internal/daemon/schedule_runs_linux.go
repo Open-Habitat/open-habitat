@@ -235,7 +235,11 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 				switch *in.State {
 				case "active":
 					if s.State != "active" {
-						_, _, limit := c.scheduleGate()
+						ok, reason, limit := c.scheduleGate()
+						if !ok {
+							status, code = 409, reason
+							return false, nil
+						}
 						if activeSchedules(*value) >= limit {
 							status, code = 409, "schedule_limit_reached"
 							return false, nil
@@ -368,7 +372,11 @@ func (c *ConversationController) personSchedule(ctx context.Context, id, action 
 					out = *s
 					return false, nil
 				}
-				_, _, limit := c.scheduleGate()
+				ok, reason, limit := c.scheduleGate()
+				if !ok {
+					status, code = 409, reason
+					return false, nil
+				}
 				if activeSchedules(*value) >= limit {
 					status, code = 409, "schedule_limit_reached"
 					return false, nil
@@ -597,7 +605,7 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 			continue
 		}
 		agentID, problem := c.startRun(ctx, p.schedule, &p.run, p.previous)
-		if problem == "site_disabled" {
+		if problem == "site_disabled" || problem == "site_rules_unavailable" {
 			fired--
 		}
 		c.recordRunStart(p, agentID, problem)
@@ -664,7 +672,7 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 		return nil, 503, "native_source_unavailable"
 	}
 	switch problem {
-	case "site_disabled":
+	case "site_disabled", "site_rules_unavailable":
 		return nil, 409, problem
 	case ScheduleModelInteractiveOnly, siterules.CapabilityOff, "schedule_model_required", "model_unavailable":
 		return map[string]any{"refusal": plan.run.Refusal}, scheduleModelStatus(problem), problem
@@ -697,7 +705,7 @@ func (c *ConversationController) recordRunStart(plan plannedRun, agentID, proble
 				}
 				r.Model, r.Refusal = run.Model, run.Refusal
 				saved = true
-				if problem == siterules.CapabilityOff || problem == "site_disabled" {
+				if skippedBySiteRule(problem) {
 					// A rule stopped this reservation, not the schedule. It
 					// doesn't count as a run failure or pause the schedule.
 					*r = scheduleRun{DueAt: r.DueAt, State: "skipped", Reason: problem}
@@ -732,7 +740,7 @@ func (c *ConversationController) recordRunStart(plan plannedRun, agentID, proble
 	log := diagnostic.New(os.Stderr, "daemon")
 	if err != nil {
 		log.Warn("schedule_run", "outcome", "not_recorded", "reason", "schedules_unwritable", "schedule_id", id, "run", run.N)
-	} else if problem == siterules.CapabilityOff || problem == "site_disabled" {
+	} else if skippedBySiteRule(problem) {
 		log.Info("schedule_run", "outcome", "skipped", "reason", problem, "schedule_id", id)
 	} else if problem != "" {
 		log.Warn("schedule_run", "outcome", "failed", "reason", problem, "schedule_id", id, "run", run.N)
@@ -740,6 +748,10 @@ func (c *ConversationController) recordRunStart(plan plannedRun, agentID, proble
 		log.Info("schedule_run", "outcome", "started", "schedule_id", id, "run", run.N, "agent_id", agentID)
 	}
 	return err == nil && saved
+}
+
+func skippedBySiteRule(code string) bool {
+	return code == siterules.CapabilityOff || code == "site_disabled" || code == "site_rules_unavailable"
 }
 
 func (c *ConversationController) pauseAfterFailures(s *schedule, now time.Time) {

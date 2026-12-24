@@ -47,6 +47,7 @@ export default locale("zh-TW", ownMachinesText, {
   tsPill: {
     unavailable: "無法使用",
     site_paused: "管理員已暫停",
+    rules_unavailable: "無法檢查使用限制",
     off: "未連線",
     stopped: "已停止",
     login: "等待登入",
@@ -60,6 +61,8 @@ export default locale("zh-TW", ownMachinesText, {
     "此伺服器尚未提供Tailscale。它由伺服器管理員啟用，你不需要安裝任何東西。",
   tsPaused:
     "管理員已暫停 Habitat 的 Tailscale 連線。已儲存的電腦仍列在這裡。遠端電腦上的 SSH 金鑰項目不會被移除。請在下方查看移除指令。",
+  tsRulesUnavailable:
+    "無法檢查Tailscale的使用限制。仍可查看儲存的裝置和移除SSH金鑰的指令。請重試或聯絡管理員。",
   tsStopped: "Habitat的Tailscale裝置已在你的帳號中，但目前沒有執行。",
   start: "啟動",
   tsPending: "Tailscale登入正在進行中。",

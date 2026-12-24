@@ -8,9 +8,9 @@ const fi = {
   ownBrowser: "Oma selain",
   rule: {
     nosave:
-      "Sääntö: Ei tallennusta. Kirjautumiset, selaushistoria ja oletuskansioon ladatut tiedostot poistuvat istunnon päätyttyä. Muualle itse tallennetut tiedostot säilyvät.",
+      "Ylläpitäjä sallii vain istunnot, jotka eivät säilytä kirjautumisia, historiaa tai oletuskansion latauksia. Tallenna säilytettävät tiedostot muualle.",
     browser_site_off:
-      "Ylläpitäjä on poistanut palvelimen selaimen käytöstä. Tavallisen istunnon kirjautumiset säilyvät.",
+      "Ylläpitäjä on poistanut palvelimen selaimen käytöstä; tallennetut kirjautumiset säilyvät ja voit käyttää omaa selaintasi.",
     site_rules_unavailable:
       "Palvelimen selaimen sääntöä ei voitu tarkistaa. Yritä uudelleen tai pyydä ylläpitäjää tarkistamaan säännöt.",
     browser_nosave_unavailable:
@@ -213,9 +213,9 @@ export const serverBrowserText = catalog(fi, {
   ownBrowser: "Your browser",
   rule: {
     nosave:
-      "Rule: Don't save. Sign-ins, history and downloads in the default folder are discarded at the end of the session. Files you explicitly save elsewhere stay there.",
+      "The administrator only allows sessions that discard sign-ins, history and default-folder downloads when they end. Save files elsewhere to keep them.",
     browser_site_off:
-      "The administrator has turned off the server browser. Sign-ins from ordinary sessions are kept.",
+      "The administrator has turned off the server browser; saved sign-ins are kept, and you can browse on your own device.",
     site_rules_unavailable:
       "The server browser rule could not be checked. Try again or ask the administrator to check the site rules.",
     browser_nosave_unavailable:

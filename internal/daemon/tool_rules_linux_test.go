@@ -24,13 +24,13 @@ func TestBrowserSiteRuleRefusesAllPathsBeforeHostWork(t *testing.T) {
 	host.serve(t, dir)
 	for _, known := range []bool{false, true} {
 		h.policy = func() (siterules.BrowserMode, bool) { return siterules.BrowserOff, known }
-		code, status := "site_rules_unavailable", 503
+		rule, code, status := "site_rules_unavailable", "site_rules_unavailable", 503
 		if known {
-			code, status = "browser_site_off", 403
+			rule, code, status = "browser_site_off", siterules.CapabilityOff, 403
 		}
 		w := browserGet(t, handler, "GET", BrowserPath, "")
 		var state browserView
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &state) != nil || state.State != "unavailable" || state.Rule != code {
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &state) != nil || state.State != "unavailable" || state.Rule != rule {
 			t.Fatalf("status %d %s", w.Code, w.Body)
 		}
 		for _, req := range []struct{ method, path, body string }{
@@ -43,7 +43,8 @@ func TestBrowserSiteRuleRefusesAllPathsBeforeHostWork(t *testing.T) {
 				target = h.agentRoutes()[req.path]
 			}
 			w := browserGet(t, target, req.method, req.path, req.body)
-			if w.Code != status || !strings.Contains(w.Body.String(), code) {
+			if w.Code != status || !strings.Contains(w.Body.String(), code) ||
+				known && !strings.Contains(w.Body.String(), "The administrator has turned off the server browser") {
 				t.Fatalf("%s: %d %s", req.path, w.Code, w.Body)
 			}
 		}

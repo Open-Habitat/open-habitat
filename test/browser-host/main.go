@@ -2349,10 +2349,15 @@ func (b *fixtureBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) {
 			siterules.ServerBrowser, siterules.ReadPage, siterules.Editor, siterules.OwnMachines, siterules.ScheduledRuns:
 			s.Entries = append(s.Entries, row.Fact)
 		}
-		// A chosen limit on public links is enforced; until then the host's own
-		// configuration is the site's.
-		if row.ID == siterules.PublicLinks && row.Source == siterules.FromBrowser {
-			s.Entries, s.Revision = append(s.Entries, row.Fact), 1
+		// The fixture's own link and extension configuration wins until
+		// a test explicitly sets either rule through the gateway.
+		if row.Source == siterules.FromBrowser {
+			switch row.ID {
+			case siterules.PublicLinks:
+				s.Entries, s.Revision = append(s.Entries, row.Fact), 1
+			case siterules.EditorExtensions:
+				s.Entries = append(s.Entries, row.Fact)
+			}
 		}
 	}
 	return s, nil

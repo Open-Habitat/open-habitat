@@ -30,9 +30,10 @@ the server administrator can install or repair the browser. Don't retry or
 install a personal copy: it cannot take the place of their signed-in browser.
 `open-habitat skill print browser` prints this guidance even without Chrome.
 
-`browser_site_off` means the administrator has turned off the server browser;
-`read_page_site_off` is a separate rule about page reading. Explain which rule
-applies rather than treating it as a missing installation. A disposable browser
+`capability_off` means the administrator has paused the tool you called.
+Repeat the explanation from the refusal: the server browser and `read_page`
+have independent rules. Do not treat either pause as a missing installation.
+A disposable browser
 starts without the person's ordinary sign-ins. Its default downloads are deleted
 with the session, so only export a file when the person asks to keep it.
 

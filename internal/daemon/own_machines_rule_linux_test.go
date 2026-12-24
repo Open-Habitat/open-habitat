@@ -48,7 +48,11 @@ func TestOwnMachinesPausedViewAndStaleClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.manager = nil
+	unreadable := false
 	f.env.rules = func() (siterules.Snapshot, error) {
+		if unreadable {
+			return siterules.Snapshot{}, siterules.ErrUnavailable
+		}
 		return siterules.Snapshot{Revision: 2, Entries: []siterules.Fact{{Entry: siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.OwnMachines}, Value: []byte(`false`)}, Source: siterules.Declared}}}, nil
 	}
 	cfg := transport.Config{Home: f.home, UID: os.Geteuid(), Username: "alice", Provider: "github", Subject: "42"}
@@ -61,6 +65,14 @@ func TestOwnMachinesPausedViewAndStaleClient(t *testing.T) {
 		if code, reply := f.do(t, body); code != 409 || errCode(reply) != "capability_off" {
 			t.Fatalf("stale client %s: %d %v", body, code, reply)
 		}
+	}
+	unreadable = true
+	view = f.must(t, "")
+	if field(view, "tailscale", "state") != "rules_unavailable" || len(view["machines"].([]any)) != 1 {
+		t.Fatalf("unreadable rules view: %v", view)
+	}
+	if code, reply := f.do(t, `{"action":"connect"}`); code != 409 || errCode(reply) != "site_rules_unavailable" {
+		t.Fatalf("unreadable rules connect: %d %v", code, reply)
 	}
 	if reply := f.must(t, `{"action":"remove","machine":"atlas"}`); reply["removed"] != "atlas" {
 		t.Fatalf("remove: %v", reply)

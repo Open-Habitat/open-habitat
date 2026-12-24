@@ -9,6 +9,7 @@
   "properties": {
     "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
     "site_rule": { "$ref": "conversation-members.schema.json#/$defs/siteRule" },
+    "start_configured": { "const": false, "description": "The server has not configured starting new shared conversations. The person's existing invitations are listed independently." },
     "shares": {
       "type": "array",
       "maxItems": 32768,

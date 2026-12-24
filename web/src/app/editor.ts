@@ -27,12 +27,19 @@ async function smallJSON(response: Response): Promise<unknown> {
 /** Whether this person's daemon offers an editor; reading starts nothing.
  * "absent" means the installation has no editor origin at all. */
 export async function editorStatus(signal?: AbortSignal): Promise<EditorState> {
+  return (await readEditorStatus(signal)).state;
+}
+
+export async function readEditorStatus(signal?: AbortSignal): Promise<{
+  state: EditorState;
+  builtinExtensions?: boolean;
+}> {
   const response = await fetch("/api/v1/editor", {
     credentials: "same-origin",
     cache: "no-store",
     signal,
   });
-  if (response.status === 404) return "absent";
+  if (response.status === 404) return { state: "absent" };
   if (!response.ok) throw new Error("editor status unavailable");
   const value = await smallJSON(response);
   if (
@@ -50,7 +57,12 @@ export async function editorStatus(signal?: AbortSignal): Promise<EditorState> {
     state !== "rules_unavailable"
   )
     throw new Error("unexpected editor reply");
-  return state;
+  return {
+    state,
+    builtinExtensions:
+      (value as { builtin_extensions_on_next_start?: unknown })
+        .builtin_extensions_on_next_start === true,
+  };
 }
 
 export interface EditorHandoff {

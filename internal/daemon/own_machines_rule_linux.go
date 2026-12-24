@@ -20,19 +20,28 @@ import (
 )
 
 func (read siteRulesReader) ownMachines() bool {
+	return read.ownMachinesRule() == ""
+}
+
+// The readback distinguishes a deliberate pause from a failed rules read;
+// both still stop managed operations.
+func (read siteRulesReader) ownMachinesRule() string {
 	if read == nil {
 		read = installedSiteRules
 	}
 	facts, err := read()
 	if err != nil && !errors.Is(err, core.ErrOperatorFileMissing) {
-		return false
+		return "site_rules_unavailable"
 	}
 	for _, fact := range facts.Entries {
 		if fact.ID == siterules.OwnMachines {
-			return string(fact.Value) == "true"
+			if string(fact.Value) != "true" {
+				return siterules.CapabilityOff
+			}
+			break
 		}
 	}
-	return true // Own machines was not a rule in predecessor catalogs.
+	return "" // Own machines was not a rule in predecessor catalogs.
 }
 
 // The previous daemon could leave a node outside our control until

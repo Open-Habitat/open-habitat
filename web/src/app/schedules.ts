@@ -44,7 +44,8 @@ export type ScheduleRun = {
     | "capacity"
     | "start_unavailable"
     | "capability_off"
-    | "site_disabled";
+    | "site_disabled"
+    | "site_rules_unavailable";
   refusal?: ScheduleModelRefusal;
   failure_evidence?: {
     cause:
@@ -98,7 +99,7 @@ export type Schedule = Cadence & {
 export type ScheduleList = {
   schedules: Schedule[];
   enabled: boolean;
-  disabled_reason?: "site_disabled";
+  disabled_reason?: "site_disabled" | "site_rules_unavailable";
   limits: { active: number; max_active: number };
 };
 type Reply = ScheduleList & {

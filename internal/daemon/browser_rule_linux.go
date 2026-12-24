@@ -50,7 +50,7 @@ func browserRuleCode(err error) string {
 func writeBrowserRuleCode(w http.ResponseWriter, code string) {
 	switch code {
 	case "browser_site_off":
-		writeSnapshotProblem(w, 403, code, "The administrator has turned off the server browser (server_browser).", nil)
+		writeSnapshotProblem(w, 403, siterules.CapabilityOff, "The administrator has turned off the server browser; saved sign-ins are kept, and you can browse on your own device.", nil)
 	case "browser_mode_changed":
 		writeSnapshotProblem(w, 409, code, "The server browser rule changed. Wait for the previous session to close before starting another.", nil)
 	case "browser_nosave_unavailable":

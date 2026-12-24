@@ -10,6 +10,7 @@ const meta = {
     choice: "codemirror6",
     disabled: false,
     error: false,
+    server: "stopped",
     onChange: () => {},
     onReload: () => {},
   },

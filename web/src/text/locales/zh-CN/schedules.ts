@@ -11,7 +11,9 @@ export default locale("zh-CN", schedulesText, {
     "还没有计划。你可以在任意对话中让智能体按计划执行某项工作，例如“每周一早上检查README和截图是否仍与应用一致”。",
   disabled: {
     site_disabled:
-      "管理员已在此服务器上关闭计划运行。你的计划会保留，但不会启动任何运行。",
+      "管理员已在此服务器上关闭计划运行。你仍可查看、暂停或移除自己的计划。",
+    site_rules_unavailable:
+      "无法检查计划运行的限制。仍可查看你的计划。请重试或联系管理员。",
   },
   loading: "正在读取计划…",
   loadFailed: "无法读取计划。",
@@ -90,6 +92,7 @@ export default locale("zh-CN", schedulesText, {
     capacity: "已有过多对话正在运行",
     capability_off: "本站规则已暂停使用该模型",
     site_disabled: "管理员在本次运行开始前暂停了定时运行",
+    site_rules_unavailable: "无法检查计划运行的限制",
     start_unavailable: "无法启动对话",
   },
   noConversation: "没有对话",
