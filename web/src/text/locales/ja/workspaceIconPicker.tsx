@@ -1,0 +1,62 @@
+import { locale } from "../../../i18n";
+import { workspaceIconPickerText } from "../../workspaceIconPicker";
+
+export default locale("ja", workspaceIconPickerText, {
+  change: "アイコンを変更",
+  title: "ワークスペースのアイコン",
+  close: "閉じる",
+  auto: "自動",
+  autoLogo: (path) => <>リポジトリのロゴ{path}</>,
+  autoDerived: "名前から作る文字",
+  logo: "リポジトリのロゴ",
+  lettersNamed: (letters) => `文字 ${letters}`,
+  letters: "文字",
+  lettersHint: "1〜3文字",
+  lettersField: "文字",
+  emoji: "絵文字",
+  own: "自分で選ぶ絵文字",
+  ownPlaceholder: "好きな絵文字（例：🧮）",
+  use: "使う",
+  oneEmoji: "絵文字を1つだけ入力してください。",
+  quick: [
+    ["もっと遊び心のある感じ", "遊び心を足す"],
+    ["もっと落ち着いた、仕事向きの感じ", "仕事向きにする"],
+    ["文字", "文字"],
+    ["ほかの案", "ほかの案"],
+  ],
+  failure: {
+    model_unavailable: [
+      "提案に使える、サインイン済みのモデルが見つかりませんでした。",
+      "設定でモデルのサービスにサインインしてください。",
+    ],
+    model_timeout: [
+      "モデルから時間内に応答がありませんでした。",
+      "もう一度試せます。",
+    ],
+    model_invalid_response: [
+      "モデルの応答からアイコンを読み取れませんでした。",
+      "もう一度試せます。",
+    ],
+    image_not_usable: [
+      "この画像はアイコンに使えません。",
+      "256 KiB以下のPNG、JPEG、WebP、SVGの画像を添付してください。",
+    ],
+    request_failed: ["提案を取得できませんでした。", "もう一度試せます。"],
+  },
+  rowLabel: "アイコンの提案",
+  suggestion: "提案",
+  thinking: "モデルが考えています…",
+  reading: "モデルがワークスペースの情報を読んでいます…",
+  earlierKept: "前の提案はそのまま残っています。",
+  withoutModel: "下の候補は、モデルを使わずに作ったものです。",
+  openSettings: "設定を開く",
+  retry: "再試行",
+  suggestions: "提案：",
+  notNow: "今はしない",
+  wishLabel: "モデルへの要望",
+  wishHint: "参考として画像やテキストを添付できます。",
+  wishPlaceholder: "要望（例：キツネ、青、文字）",
+  suggest: "提案してもらう",
+  previous: "前の提案",
+  next: "次の提案",
+});
