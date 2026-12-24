@@ -1,5 +1,29 @@
 # Microsoft 365 setup: what the guide saves and what Entra allows
 
+## Implementation audit
+
+Read against the current guide and server integration row, after `46f02fa79` and `fd54cdb69`. The original field analysis follows below.
+
+| Gap | Current state before the illustration |
+| --- | --- |
+| 1. Find the page | The account guidance uses the visible Integrations / Integraatiot tab name; the guide shows an Entra page heading when entering a new page (`entraArrival`). |
+| 2. Choose levels | The shared picker has independent ticks, says Read is enough for a trial and explains separate administrator approval and adding levels later. |
+| 3. Resume | The settings row holds the interrupted walk in memory. Reopen restores kind, level, choices and position; the save facts name the level and audience, including when using an existing app. This is not a reload-persistent draft. |
+| 4. Allowed tenants | Both paths explain the restricted and unrestricted choices, show copyable directory IDs when available, and distinguish the Habitat list from Entra. The band still used an adjacent screen and the text omitted the Preview suffix and the reason Save can be disabled. |
+| 5. Name and publisher | An existing list name is reused; otherwise the guide requests it. It distinguishes Habitat's name from Entra branding and tells an unverified publisher to get separate administrator approval for each app used in another organisation. |
+| 6. See the result | `MicrosoftSavedFacts` names saved levels and audiences and counts listed organisations without claiming approval or sign-in. |
+
+Both shared setup paths now show the same synthetic tenant-choice band. It places **Allow all tenants** above the restricted option and shows where **Manage allowed tenants** opens the list with fictional entries. Conversion copy identifies an empty restricted list as a reason Save is disabled.
+
+[Microsoft's registration guide](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) and [Business Central walkthrough](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/ai/use-mcp-server-non-microsoft) confirm **Supported account types**, **Multiple Entra ID tenants**, and **Allow all tenants**. [Microsoft Graph's preview reference](https://learn.microsoft.com/en-us/graph/api/resources/allowedtenantsaudience?view=graph-rest-beta) confirms at least one entry is required; [Entra's policy guide](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/restrict-multitenant-apps) confirms policy can require restrictions. Microsoft's public docs consulted did not confirm the exact labels **Allow only certain tenants (Preview)**, **Manage allowed tenants**, or the pane title **Manage allowed tenants (Preview)**, nor a universal default or the exact Save-button behaviour. Those labels reflect the reported preview UI and publicly described examples, not a live check.
+
+### Decisions for later review
+
+| Choice | Alternative | Why |
+| --- | --- | --- |
+| Use one annotated synthetic crop for registration and conversion, with the pane inset below its link. | Separate full-screen facsimiles. | Both paths share the choices; the crop keeps both visible at 390 px and doesn't imply that the inset matches the portal layout. |
+| Show restriction selected only as an example; keep both choices and retain the policy caveat. | Treat unrestricted as a fix for Save, or document the observed preselection as universal. | The intended audience and administrator policy decide; the empty list can be fixed without widening access. |
+
 **Fix the silent restart and the missing tenant choice first.** A pilot administrator could save Read successfully in Habitat without enabling it for another organisation. The two systems make separate decisions. Neither a successful save nor the CLI listing verifies Entra.
 
 Scope: source trace on `main` at `7854fa44f`, compared with `v0.1.18` using `git log v0.1.18..main -- <paths>` and path diffs. The pilot's observations are in [item.md](item.md); no live tenant, sign-in or second organisation was tested here. Below, `Levels` means `web/src/components/MicrosoftLevels.tsx`, `copy` means `web/src/text/microsoftLevels.tsx`, and `row` means `web/src/components/ServerIntegrations.tsx`.
