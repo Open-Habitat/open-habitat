@@ -179,8 +179,14 @@ function Shell({
     () => window.matchMedia?.("(max-width: 800px)").matches ?? false,
   );
   const location = useLocation();
+  // The router moves first and React draws the new page after it, in a
+  // transition that can take seconds on a slow phone. The drawer belongs to
+  // where the router is: one opened while the page is still being drawn was
+  // opened after the choice, and must not close when the page appears.
+  const dataRouter = useContext(UNSAFE_DataRouterContext)?.router;
+  const currentKey = () => dataRouter?.state.location.key ?? location.key;
   const drawerActive =
-    mobileOpen && mobileLayout && openedAtKey === location.key;
+    mobileOpen && mobileLayout && openedAtKey === currentKey();
   useEffect(() => {
     const query = window.matchMedia?.("(max-width: 800px)");
     if (!query) return;
@@ -191,17 +197,18 @@ function Shell({
     query.addEventListener("change", change);
     return () => query.removeEventListener("change", change);
   }, []);
+  // Without a data router the rendered location is the only one there is.
   useEffect(() => {
-    if (location.key) setMobileOpen(false);
-  }, [location.key]);
-  // The router commits a navigation as a transition, so a quick Back can
-  // replace a navigation away before it ever renders: the shell then sees the
-  // drawer's own location again and the effect above never runs. The router
-  // itself reports every navigation, rendered or not. Back from an account
-  // sheet returns to the same location key, so the drawer under it stays.
-  const dataRouter = useContext(UNSAFE_DataRouterContext)?.router;
+    if (!dataRouter && location.key) setMobileOpen(false);
+  }, [dataRouter, location.key]);
+  // A quick Back can replace a navigation away before it ever renders, so
+  // the rendered location would never show it. The router itself reports
+  // every navigation, rendered or not. Back from an account sheet returns to
+  // the same location key, so the drawer under it stays.
   useEffect(() => {
     if (!dataRouter || !mobileOpen) return;
+    // It may have moved between the press and this effect.
+    if (dataRouter.state.location.key !== openedAtKey) setMobileOpen(false);
     return dataRouter.subscribe((state) => {
       if (state.location.key !== openedAtKey) setMobileOpen(false);
     });
@@ -323,7 +330,7 @@ function Shell({
                   aria-expanded={drawerActive}
                   className="ah-navigation-open"
                   onPress={() => {
-                    setOpenedAtKey(location.key);
+                    setOpenedAtKey(currentKey());
                     setMobileOpen(true);
                   }}
                 >
