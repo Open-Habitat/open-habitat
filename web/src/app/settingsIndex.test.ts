@@ -174,22 +174,25 @@ describe("settings search", () => {
         admin: boolean,
         scope: "personal" | "server",
         enabled: boolean,
+        paused?: boolean,
       ) =>
         searchSettings(query, {
           admin,
           scope,
           experiments: enabled ? experiments : undefined,
+          pausedExperiments: { "site-api-keys": paused ?? false },
           language,
         });
+      const serverRow = expect.objectContaining({
+        row: "server-site-api-keys",
+        section: "palvelin",
+        label: query,
+      });
       expect(result(true, "server", false)).toEqual([]);
       expect(result(false, "server", true)).toEqual([]);
-      expect(result(true, "server", true)).toEqual([
-        expect.objectContaining({
-          row: "server-site-api-keys",
-          section: "palvelin",
-          label: query,
-        }),
-      ]);
+      expect(result(false, "server", false, true)).toEqual([]);
+      expect(result(true, "server", true)).toEqual([serverRow]);
+      expect(result(true, "server", false, true)).toEqual([serverRow]);
       for (const admin of [true, false]) {
         for (const enabled of [true, false]) {
           expect(result(admin, "personal", enabled)).toEqual([

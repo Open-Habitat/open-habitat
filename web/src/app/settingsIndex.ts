@@ -30,6 +30,8 @@ type RowEntry = {
   readonly when?: string;
   /** Unlike `when`, an off experiment hides the row from search too. */
   readonly requiresExperiment?: ExperimentalFeatureId;
+  /** This row stays on the page to show its saved state when paused. */
+  readonly showWhenExperimentPaused?: true;
 };
 type SectionEntry = {
   readonly id: string;
@@ -907,6 +909,7 @@ export const settingsSections = [
         kw: ["api-avaimet", "service keys", "shared api"],
         desc: "Määritä yhteiset API-avaimet ja osoitteet, joissa niitä voi käyttää.",
         requiresExperiment: "site-api-keys",
+        showWhenExperimentPaused: true,
       },
     ],
   },
@@ -1311,12 +1314,14 @@ export function searchSettings(
     scope = "all",
     subscriptionUsage = false,
     experiments,
+    pausedExperiments,
     language = currentLanguage(),
   }: {
     admin: boolean;
     scope?: "all" | "personal" | "server";
     subscriptionUsage?: boolean;
     experiments?: Readonly<Record<string, true>>;
+    pausedExperiments?: Readonly<Record<string, boolean>>;
     language?: Language;
   },
 ): SettingsHit[] {
@@ -1347,7 +1352,10 @@ export function searchSettings(
         .filter(
           (row) =>
             (!row.admin || admin) &&
-            (!row.requiresExperiment || experiments?.[row.requiresExperiment]),
+            (!row.requiresExperiment ||
+              experiments?.[row.requiresExperiment] ||
+              (row.showWhenExperimentPaused &&
+                pausedExperiments?.[row.requiresExperiment])),
         )
         .map((row) => ({
           kind: "row" as const,

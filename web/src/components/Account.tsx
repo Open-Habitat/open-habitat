@@ -710,6 +710,7 @@ export function AccountSettings({
       scope: inServerArea ? "server" : "personal",
       subscriptionUsage: usageEnabled,
       experiments: preferences.experimental,
+      pausedExperiments: preferences.experimentalPaused,
       language,
     });
   const hits = searching ? findHits(query) : [];

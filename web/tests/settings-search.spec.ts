@@ -253,6 +253,33 @@ for (const width of [1440, 390]) {
   });
 }
 
+test("@settings-search finds the paused site API keys row while the administrator still sees it", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.route("**/api/v1/account/preferences", async (route) => {
+    const response = await route.fetch();
+    const preferences = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...preferences,
+        experimental_paused: {
+          ...preferences.experimental_paused,
+          "site-api-keys": true,
+        },
+      },
+    });
+  });
+  await page.goto("/settings/server");
+  await expect(page.getByTestId("site-api-keys-paused")).toBeVisible();
+  await field(page).fill("palveluavaimet");
+  await expect(option(page, "row-server-site-api-keys")).toBeVisible();
+  await field(page).press("Enter");
+  await expect(page).toHaveURL("/settings/server#server-site-api-keys");
+  await expect(row(page, "server-site-api-keys")).toBeFocused();
+});
+
 test("@settings-search enabling the site API keys experiment does not give a non-admin a server result", async ({
   page,
 }) => {
