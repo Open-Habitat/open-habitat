@@ -2346,7 +2346,7 @@ func (b *fixtureBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) {
 	for _, row := range b.ruleStateLocked().Rows {
 		switch row.ID {
 		case siterules.AIProviders, siterules.AIOwnKeys, siterules.MailAccounts, siterules.SharedConversations, siterules.ExperimentSet, siterules.MicrosoftMaxLevel,
-			siterules.ServerBrowser, siterules.ReadPage, siterules.Editor:
+			siterules.ServerBrowser, siterules.ReadPage, siterules.Editor, siterules.OwnMachines, siterules.ScheduledRuns:
 			s.Entries = append(s.Entries, row.Fact)
 		}
 		// A chosen limit on public links is enforced; until then the host's own
