@@ -38,3 +38,4 @@ questions and implementation work belong in issues.
 | [ADR 0050](adr-0050-site-rules.md) | Accepted 2026-12-17: operator declarations lock site rules; the broker publishes administrator choices for undeclared rules, and disabling a capability pauses use without deleting data |
 | [ADR 0051](adr-0051-upgrade-chain.md) | Accepted 2026-12-17: approve a named upgrade route once; skip withdrawn releases and qualify the fix from both starting points |
 | [ADR 0052](adr-0052-conversation-owns-what-runs.md) | Proposed 2026-12-24: everything a conversation has running has one owner; an archive names and stops its processes and working workers or refuses, a handoff moves workers and wakes and stops processes with a list for the successor; no registry and no restart by Habitat |
+| [ADR 0053](adr-0053-newest-release-and-doctor.md) | Proposed 2026-12-24: install the newest release directly and repair observed state before reopening |
