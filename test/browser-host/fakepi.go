@@ -1409,7 +1409,7 @@ func (s *fakeSession) positionReply(profile string, run chan struct{}, hold bool
 	emit(map[string]any{"type": "message_end", "message": entry["message"]})
 	emit(map[string]any{"type": "turn_end", "message": entry["message"]})
 	emit(map[string]any{"type": "agent_end", "willRetry": false})
-	emit(map[string]any{"type": "agent_settled", "aborted": aborted})
+	// The RPC loop sends agent_settled after delivering any follow-up.
 }
 
 func (s *fakeSession) longRun(run chan struct{}, emit func(any), interval time.Duration) {

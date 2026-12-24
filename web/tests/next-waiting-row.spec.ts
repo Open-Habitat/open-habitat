@@ -208,9 +208,11 @@ function tracePosition(page: Page, marker: { text: string; bubble?: boolean }) {
       bottom: number;
       scroll: number;
       work: number;
+      workAfterReply: boolean;
       reply: number | undefined;
       transcript: number;
       queued: boolean;
+      wakeChip: boolean;
     }[] = [];
     let raf = 0;
     const sample = () => {
@@ -222,22 +224,29 @@ function tracePosition(page: Page, marker: { text: string; bubble?: boolean }) {
       );
       const target = bubble ? match?.closest('[data-testid="message"]') : match;
       const feed = target?.closest(".ah-conversation-stream");
-      if (target && feed)
+      if (target && feed) {
+        const work = feed
+          .querySelector(".ah-turn-working")
+          ?.getBoundingClientRect();
+        const reply = [
+          ...feed.querySelectorAll('[data-testid="stage-reply"] p'),
+        ]
+          .at(-1)
+          ?.getBoundingClientRect();
         frames.push({
           top: target.getBoundingClientRect().top,
           offer: !!document.querySelector('[data-testid="next-waiting"]'),
           bottom: feed.getBoundingClientRect().bottom,
           scroll: feed.scrollTop,
-          work:
-            feed.querySelector(".ah-turn-working")?.getBoundingClientRect()
-              .height ?? 0,
-          reply: [...feed.querySelectorAll('[data-testid="stage-reply"] p')]
-            .at(-1)
-            ?.getBoundingClientRect().top,
+          work: work?.height ?? 0,
+          workAfterReply: !!(work && reply && work.top >= reply.bottom),
+          reply: reply?.top,
           transcript:
             feed.querySelector(".ah-feed")?.getBoundingClientRect().height ?? 0,
           queued: !!document.querySelector('[data-testid="composer-queue"]'),
+          wakeChip: !!document.querySelector('[data-testid="wake-chip"]'),
         });
+      }
     };
     const step = () => {
       sample();
@@ -591,6 +600,14 @@ for (const profile of [
         expect(frames.every((f) => f.bottom === frames[0].bottom)).toBe(true);
         expect(
           Math.max(...frames.map((f) => Math.abs(f.top - frames[0].top))),
+        ).toBeLessThan(2);
+      } else if (profile === "wake") {
+        // The wake chip has its own footer lifecycle. Check separately that
+        // the work strip does not shorten the transcript above that footer.
+        expect(
+          Math.max(
+            ...frames.map((f) => Math.abs(f.transcript - frames[0].transcript)),
+          ),
         ).toBeLessThan(2);
       }
     } finally {

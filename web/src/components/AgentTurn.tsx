@@ -576,9 +576,8 @@ export function AgentTurn({
                   </span>
                   <WorkClock activity={activity} duration={duration} />
                 </span>
-                {/* The strip above a reply becomes a one-row stage summary
-                    when the stage or turn ends, so it is that height by the
-                    time the reply arrives: the reply then never moves. */}
+                {/* Once text arrives, the strip is the height of the one-row
+                    summary that replaces it if the stage has work. */}
                 {stage.end ? null : <LiveWorkLine preview={workPreview} />}
               </div>
             ) : null}
