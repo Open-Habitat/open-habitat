@@ -79,7 +79,14 @@ const normalizedHosts = (value: string) =>
     .filter(Boolean)
     .map((host) => host.toLowerCase());
 
-export function SiteAPIKeys({ csrf }: { csrf?: string }) {
+export function SiteAPIKeys({
+  csrf,
+  paused = false,
+}: {
+  csrf?: string;
+  /** A site rule has paused site API keys: they can only be removed. */
+  paused?: boolean;
+}) {
   const t = useText(siteAPIKeysText);
   const [services, setServices] = useState<Key[]>();
   const [loadFailed, setLoadFailed] = useState(false);
@@ -287,7 +294,7 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
               variant="primary"
               size="row"
               data-testid="site-api-key-add"
-              isDisabled={!csrf}
+              isDisabled={!csrf || paused}
               onPress={() => open()}
             >
               {t.add}
@@ -297,6 +304,11 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
       >
         {t.title}
       </SectionSubhead>
+      {paused ? (
+        <Callout tone="info" data-testid="site-api-keys-paused">
+          <p>{t.pausedByRule}</p>
+        </Callout>
+      ) : null}
       {limitsOpen ? (
         <div className="s-stack" data-testid="site-api-limits-page">
           <div className="ah-dialog-actions">
@@ -465,7 +477,7 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
             <ControlButton
               size="row"
               data-testid="site-api-key-test"
-              isDisabled={!csrf || !filled || !!busy}
+              isDisabled={!csrf || !filled || !!busy || paused}
               onPress={() => void submit("test")}
             >
               {t.test}
@@ -474,7 +486,7 @@ export function SiteAPIKeys({ csrf }: { csrf?: string }) {
               variant="primary"
               size="row"
               data-testid="site-api-key-save"
-              isDisabled={!csrf || !passing || !!busy}
+              isDisabled={!csrf || !passing || !!busy || paused}
               onPress={() => void submit("save")}
             >
               {t.save}

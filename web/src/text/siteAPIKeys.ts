@@ -2,6 +2,8 @@ import { catalog } from "../i18n";
 
 const fi = {
   title: "Palveluavaimet",
+  pausedByRule:
+    "Palvelimen sääntö on asettanut palveluavaimet tauolle. Agenttien kutsut torjutaan, eikä uusia avaimia voi tallentaa. Avaimet, rajat ja käyttötiedot ovat tallessa, ja voit poistaa avaimen.",
   add: "Lisää avain",
   edit: "Avaa avain",
   empty: "Ei palveluavaimia.",
@@ -235,6 +237,8 @@ export type SiteAPIKeysText = typeof fi;
 
 export const siteAPIKeysText = catalog(fi, {
   title: "Site API keys",
+  pausedByRule:
+    "A server rule has paused site API keys. Calls from agents are refused and new keys can't be saved. Keys, limits and usage are kept, and you can remove a key.",
   add: "Add key",
   edit: "Open key",
   empty: "No site API keys.",

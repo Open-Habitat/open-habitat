@@ -3,6 +3,8 @@ import { siteAPIKeysText } from "../../siteAPIKeys";
 
 export default locale("zh-TW", siteAPIKeysText, {
   title: "網站API金鑰",
+  pausedByRule:
+    "伺服器規則已暫停網站API金鑰。代理的呼叫會被拒絕，也無法儲存新金鑰。金鑰、限額和用量記錄都會保留，你可以移除金鑰。",
   add: "新增金鑰",
   edit: "開啟金鑰",
   empty: "沒有網站API金鑰。",

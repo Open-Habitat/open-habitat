@@ -3,6 +3,8 @@ import { siteAPIKeysText } from "../../siteAPIKeys";
 
 export default locale("zh-CN", siteAPIKeysText, {
   title: "站点API密钥",
+  pausedByRule:
+    "服务器规则已暂停站点API密钥。智能体的调用会被拒绝，也无法保存新密钥。密钥、限额和用量记录都会保留，你可以移除密钥。",
   add: "添加密钥",
   edit: "打开密钥",
   empty: "没有站点API密钥。",
