@@ -1,6 +1,6 @@
 # ADR 0051: Approve the route once and skip withdrawn releases
 
-Accepted 2026-12-17 · @upgrade-chain
+Superseded in full 2026-12-24 by [ADR 0053](adr-0053-newest-release-and-doctor.md). The route, repair edges and withdrawal service below are historical, not implementation work.
 
 **Give the host administrator one `open-habitat host upgrade --to vX.Y.Z`
 command.** Show every stop before asking for approval. Run each successor's

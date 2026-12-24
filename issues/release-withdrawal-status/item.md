@@ -1,8 +1,8 @@
 ---
 created: 2026-12-17
-updated: 2026-12-23
+updated: 2026-12-24
 type: feature
-status: open
+status: obsolete
 priority: normal
 provenance: chat
 source_ref: taskfleet:01ma2173nz03ygmm9275qzjdp2/release-withdrawal-status
@@ -10,6 +10,7 @@ originating_run: 01ma2173nz03ygmm9275qzjdp2
 originating_run_kind: technical-decision
 lane: release-runtime
 preparation: pending
+closed: 2026-12-24
 ---
 
 # Tell operators which published releases must no longer be installed
@@ -35,3 +36,9 @@ Implementation is complete and verified offline but held back from main: it make
 ### 2026-12-23T19:14:38Z · @conductor
 
 Jari 23.12.2026: sounds odd; the starting point is that the newest version is installed. Asked how other software handles withdrawing a release. Conductor proposed a lighter yank-style design (see conversation); held branch stays held until he decides.
+
+## Resolution
+
+### 2026-12-24T04:34:02Z · @issuectl
+
+ADR 0053 (@newest-release-and-doctor) replaces the route and withdrawal mechanism with direct installation and repair of observed state.

@@ -1,8 +1,8 @@
 ---
 created: 2026-12-17
-updated: 2026-12-21
+updated: 2026-12-24
 type: feature
-status: open
+status: obsolete
 priority: normal
 provenance: chat
 source_ref: taskfleet:01ma2173nz03ygmm9275qzjdp2/upgrade-chain-plan
@@ -11,6 +11,7 @@ originating_run_kind: technical-decision
 blocked_by: ['@upgrade-repair-edges']
 lane: release-runtime
 preparation: pending
+closed: 2026-12-24
 ---
 
 # Preview and verify every step to a named release before maintenance
@@ -26,3 +27,9 @@ Test mixed protocols, both repair routes, gaps, cycles, wrong binaries, withdraw
 ### 2026-12-21T20:38:35Z · @jari
 
 Jari 21.12.2026: scheduled for implementation (triage).
+
+## Resolution
+
+### 2026-12-24T04:34:02Z · @issuectl
+
+ADR 0053 (@newest-release-and-doctor) replaces the route and withdrawal mechanism with direct installation and repair of observed state.

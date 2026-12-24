@@ -26,12 +26,14 @@ or network access in the host commands is needed for release delivery.
 
 1. **Instructions and approval.** The install tip should let the operator
    hand the agent a local copy of `docs/operations.md` from a trusted checkout
-   instead of a raw URL. On the connected machine, choose an explicit tag,
-   confirm any prerelease and save the project's GitHub release API response
-   for that tag and each referenced archive source tag. Send the guide, chosen
+   instead of a raw URL. For a fresh install choose an explicit tag and
+   confirm any prerelease. For an upgrade select the highest stable version
+   on the connected machine and record the time of selection. Save the
+   project's GitHub release API responses for the target, archive sources
+   and, on upgrade, the observed installation and retained writers. Send the guide, chosen
    tag and responses directly over authenticated SSH to a fresh root-private
    directory on the target, separate from the mirror. Give the agent that
-   path and the mirror base URL for this run. Repeat for each successor.
+   path and the mirror base URL for this run. Refresh for each new operation.
    Never take agent instructions, release selection or pins from the mirror.
 2. **Files.** On the connected machine, copy the selected architecture's
    manifest, product package and required profile archives unchanged to
@@ -60,10 +62,12 @@ release's metadata. Do not follow a second manifest. Stage privately until
 all checks pass. On missing, stale or corrupt inputs stop before replacing
 incoming files or changing the site; never silently try another release.
 
-Deliver `release.json` and the archives as usual and set `site.release` to
-the chosen version and GitHub's manifest digest. Read the verified package's
-operator skill. An upgrade still needs a fresh successor pin and the exact
-predecessor and product inventory checks, even when every archive is reused.
+Deliver `release.json` and the archives and read the verified package's
+operator skill. For installation set `site.release` to the chosen version
+and GitHub's manifest digest. On upgrade [ADR 0053](adr-0053-newest-release-and-doctor.md)
+reserves that edit for the journalled operation. Verify the newest target as
+of the handoff and independently authenticate the observed source instead of
+requiring a named predecessor. Check product inventory even on full archive reuse.
 This covers release delivery, not Ubuntu repositories or external services.
 
 ## Cost and alternatives

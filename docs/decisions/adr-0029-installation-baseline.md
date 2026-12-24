@@ -35,6 +35,6 @@ The four delivery issues carry the design detail (schema fields and ranges, comm
 | `deliver-install-initialization` | Site file, check/plan/apply, crash-safe broker initialization, idempotent convergence |
 | `deliver-install-host-preparation` | ext4 `/home` and quota baseline, explicit prepare, fail-closed boot gates |
 | `deliver-install-runtime-profile` | Signed manifest, pinned closure, profiles, operator guide |
-| `deliver-independent-upgrade` | Named-release upgrade, quiescence, adoption checks, fix-forward recovery |
+| `deliver-independent-upgrade` | Direct upgrade to the newest verified stable release ([ADR 0053](adr-0053-newest-release-and-doctor.md)), quiescence, adoption checks, fix-forward recovery |
 
-The installer CLI follows the AI-first CLI canon and is tracked in `CONFORMANCE.md` (Jari, 2026-10-22). Before a pilot is offered as a supported host, the independent-installation experiment installs it from shipped materials alone on a fresh VM and upgrades it to a second named release.
+The installer CLI follows the AI-first CLI canon and is tracked in `CONFORMANCE.md` (Jari, 2026-10-22). Before a pilot is offered as a supported host, the independent-installation experiment installs it from shipped materials alone on a fresh VM and upgrades it directly to the newest verified stable release. As amended by ADR 0053, the observed installation need not be a named predecessor. This changes new target selection only; a stopped upgrade still resumes its recorded target.
