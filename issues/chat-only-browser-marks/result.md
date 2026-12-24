@@ -12,7 +12,13 @@
 
 ## Outstanding: resume the same helper with a one-round model choice
 
-Taskfleet 0.34.0 `run message` resumes the recorded selection. It has no authenticated, per-round explicit model argument. It would need to accept a model for the next resident round only, bind it to that launch so a retry is idempotent, pass the exact selection through the existing pre-launch resolver, and launch the same native session with the checked selection. Refusal must still leave the previous report, branch and round unchanged; a successful choice must not become a default or silently leak into later rounds. Only then should Habitat offer “continue this helper using this model”. Keep this issue and `interactive-only-model-routes` open for that work.
+Taskfleet 0.34.0 `run message` resumes the recorded selection. It has no explicit per-round model argument. It would need to accept a model for the next resident round only, bind it to that launch so a retry is idempotent, pass the exact selection through the existing pre-launch resolver, and launch the same native session with the checked selection. Refusal must still leave the previous report, branch and round unchanged; a successful choice must not become a default or silently leak into later rounds. Only then should Habitat offer “continue this helper using this model”. Keep this issue and `interactive-only-model-routes` open for that work.
+
+## Round 3 verification
+
+- After rebasing, the web static and type checks passed along with 2,812 unit and component tests. The refusal projection test exercises a current refusal also present in history, then replaces it using the same round identity rather than adding a second row. Catalog parity, packaging's UI reference fixture and Project View validation passed. Full reference regeneration in scratch introduced no new stale paths against the source baseline; unrelated existing reference drift was not imported.
+- The focused daemon race tests passed for conversation ownership and refusal projection, resolver selection and viable alternatives, resident status, schedule checkpoints and host context. The first targeted invocation returned no alternatives under load; the same resolver test passed on retry. The earlier broad package run was interrupted in favour of the targeted run. No wire or daemon state changed, so the independent-review trigger did not apply.
+- No installation, account, subscription or default was changed. A live subscription trial, full Go and browser suites, and the optional pinned-core Taskfleet integration lane were not run for this browser delivery.
 
 ## Decisions for later review
 
