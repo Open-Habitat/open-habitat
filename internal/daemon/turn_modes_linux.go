@@ -28,8 +28,9 @@ import (
 // is speaking (the record, rechecked when the message is delivered, not when
 // it was sent) and when Pi is free to hear it.
 //
-// The queue lives in this daemon incarnation only, like the owner's held
-// messages: after a restart its outcome is unknown and nothing is resent.
+// The queue is kept on disk like the owner's held messages
+// (unsent_linux.go). The companion knows a delivered item by its ID, so one
+// that a restart left in doubt is handed over again and never written twice.
 
 const (
 	maxParticipantText       = guestmessage.MaxText
@@ -158,6 +159,9 @@ func (c *ConversationController) cancelParticipantMessage(id string, p guestPart
 	for i, h := range c.guestParked[id] {
 		if h.id == messageID && h.subject == p.Subject {
 			c.guestParked[id] = slices.Delete(c.guestParked[id], i, i+1)
+			if s := c.sessions[id]; s != nil {
+				c.dropUnsentLocked(s, messageID)
+			}
 			return map[string]any{"schema_version": 1, "message_id": messageID, "state": "cancelled", "text": h.text}, 0, ""
 		}
 	}
@@ -171,6 +175,7 @@ func (c *ConversationController) cancelParticipantMessage(id string, p guestPart
 				return nil, 409, "not_held"
 			}
 			s.guestHeld = slices.Delete(s.guestHeld, i, i+1)
+			c.dropUnsentLocked(s, messageID)
 			if c.journal != nil {
 				c.journal.appendInvalidation("pi:" + id)
 			}
@@ -189,6 +194,15 @@ func (c *ConversationController) dropGuestQueueLocked(id, subject string) {
 	s := c.sessions[id]
 	if s == nil {
 		return
+	}
+	if !s.unsent.empty() {
+		var gone []string
+		for _, m := range s.unsent.Messages {
+			if m.Kind == "participant" && m.Guest.Subject == subject && m.Sent == nil {
+				gone = append(gone, m.ID)
+			}
+		}
+		c.dropUnsentLocked(s, gone...)
 	}
 	before := len(s.guestHeld)
 	s.guestHeld = slices.DeleteFunc(s.guestHeld, func(h guestHeld) bool {
@@ -259,9 +273,16 @@ func (c *ConversationController) enqueueGuest(id string, item guestHeld) (int, s
 		item.displayName = member.DisplayName
 	}
 	item.seq = s.nextHeldSeq()
-	s.guestHeld = append(s.guestHeld, item)
+	err := c.keepUnsentLocked(s, unsentMessage{ID: item.id, Kind: item.kind, Text: item.text, Seq: item.seq, At: item.at, Guest: &unsentGuest{Kind: item.kind, Subject: item.subject, DisplayName: item.displayName, Image: item.image, At: item.at, Request: item.request, Action: item.action, Waited: item.waited}}, nil)
+	if err == nil {
+		s.guestHeld = append(s.guestHeld, item)
+	}
 	if item.kind == "participant" {
 		c.memberMu.Unlock()
+	}
+	if err != nil {
+		c.mu.Unlock()
+		return 503, "control_uncertain"
 	}
 	start := (s.state == "stopped" || s.state == "start_failed" || s.dead && s.state != "starting") && !s.waking && !s.compacting
 	if start {
@@ -285,7 +306,7 @@ func (c *ConversationController) enqueueGuest(id string, item guestHeld) (int, s
 // holdBehindGuestLocked holds the owner's send behind a participant's
 // message or release that still waits for a live Pi, and lets the shared
 // order deliver both. Caller holds c.mu; it is released here.
-func (c *ConversationController) holdBehindGuestLocked(w http.ResponseWriter, s *conversation, message, commandID string, questionReply bool) {
+func (c *ConversationController) holdBehindGuestLocked(w http.ResponseWriter, s *conversation, message, commandID string, questionReply bool, delivery string) {
 	size := len(message)
 	for _, h := range s.held {
 		size += len(h.text) + 2
@@ -295,8 +316,14 @@ func (c *ConversationController) holdBehindGuestLocked(w http.ResponseWriter, s 
 		snapshotError(w, 409, "control_uncertain")
 		return
 	}
+	h := heldMessage{id: commandID, text: message, seq: s.nextHeldSeq(), questionReply: questionReply}
+	if c.keepUnsentLocked(s, unsentMessage{ID: h.id, Kind: "send", Text: h.text, Seq: h.seq, QuestionReply: questionReply, Delivery: delivery}, nil) != nil {
+		c.mu.Unlock()
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
 	s.commands[commandID] = true
-	s.held = append(s.held, heldMessage{id: commandID, text: message, seq: s.nextHeldSeq(), questionReply: questionReply})
+	s.held = append(s.held, h)
 	c.receipt(s, commandID, "held")
 	if c.journal != nil {
 		c.journal.appendInvalidation("pi:" + s.id)
@@ -434,10 +461,14 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 		}
 	}
 	s.waking = true
+	c.markSentLocked(s, batch, text)
 	generation := s.rpc.processGeneration
 	c.mu.Unlock()
 	release := func(drop bool) {
 		c.mu.Lock()
+		if drop && !c.closed {
+			c.dropUnsentLocked(s, batch...)
+		}
 		s.waking = false
 		for i := range s.guestHeld {
 			s.guestHeld[i].delivering = false

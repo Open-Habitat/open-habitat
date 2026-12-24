@@ -1,0 +1,1157 @@
+//go:build linux
+
+package daemon
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/open-habitat/open-habitat/internal/agentblock"
+	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/guestmessage"
+	"github.com/open-habitat/open-habitat/internal/scheduleblock"
+)
+
+// What a person has sent is never lost silently. Between the moment the
+// daemon admits a message and the moment Pi's own history shows it, the words
+// used to live only in memory: held here for a Pi that starts, or in Pi's
+// steering and follow-up queue. The daemon therefore keeps them beside the
+// conversation's owner lock (pi-owners/<id>.unsent, 0600) until native
+// history has them, and nothing longer: the file goes when its last message
+// does.
+//
+// Native history decides delivery. Pi writes a user message before it asks
+// the model, so once the Pi that had a message is reaped, a message its
+// history lacks never reached the agent and one it has did. That is what lets
+// a planned stop hand the queue on without a double send. Where history
+// cannot tell (the person's own extension rewrote a text, a slash command
+// leaves no trace), the message is shown as not delivered and only the
+// person sends it.
+const (
+	unsentSuffix      = ".unsent"
+	maxUnsentFileSize = 32 << 20
+	maxUnsentSettled  = 64
+	unsentLockWait    = 2 * time.Second
+)
+
+// How an unsent message stands once nothing delivers it by itself.
+const (
+	unsentUndelivered = "undelivered" // the agent never got it
+	unsentUnknown     = "unknown"     // history cannot tell
+)
+
+type unsentRecord struct {
+	SchemaVersion int `json:"schema_version"`
+	// A conversation whose Pi has written no history yet has nothing else
+	// that remembers how it was created.
+	Launch    *piStartupChoice `json:"launch,omitempty"`
+	Scheduled bool             `json:"scheduled,omitempty"`
+	Name      string           `json:"name,omitempty"`
+	// Stopped is when a planned daemon stop finished with this record: every
+	// message was compared with history after Pi was reaped, and what waits
+	// goes on by itself. A crash leaves it empty.
+	Stopped  string          `json:"stopped,omitempty"`
+	Messages []unsentMessage `json:"messages"`
+	// Settled are messages history showed while others still waited: they
+	// explain its user messages, and tell a page that lost an answer what
+	// became of its command.
+	Settled []unsentMessage `json:"settled,omitempty"`
+}
+
+type unsentMessage struct {
+	ID            string           `json:"id"`
+	Kind          string           `json:"kind"` // send, steer, follow_up, bash, answer, participant, release
+	Text          string           `json:"text,omitempty"`
+	At            string           `json:"at"`
+	Seq           uint64           `json:"seq,omitempty"`
+	QuestionReply bool             `json:"question_reply,omitempty"`
+	Question      string           `json:"question,omitempty"` // what an answer answers
+	Delivery      string           `json:"delivery,omitempty"` // an agent message's own choice
+	Choice        *piStartupChoice `json:"choice,omitempty"`
+	Guest         *unsentGuest     `json:"guest,omitempty"`
+	// Sent is set before the message is handed to Pi.
+	Sent    *unsentWrite `json:"sent,omitempty"`
+	Problem string       `json:"problem,omitempty"`
+	// Taken: the person asked for it back; it never goes by itself again.
+	Taken bool `json:"taken,omitempty"`
+
+	acked    bool // Pi acknowledged the write
+	begun    bool // Pi's events showed that it has it
+	restored bool // delivered by Habitat after a restart: no page holds its text
+}
+
+// unsentWrite names one native write, so that history can show it. A held
+// prompt carries several messages in one.
+type unsentWrite struct {
+	Batch  string `json:"batch"`
+	Digest string `json:"digest"`
+	Bytes  int    `json:"bytes"`
+	// Pi may append its own notes about pictures after the text.
+	Images bool `json:"images,omitempty"`
+	// Offset is the history's size before the write, -1 when unknown.
+	Offset int64  `json:"offset"`
+	At     string `json:"at"`
+}
+
+type unsentGuest struct {
+	Kind        string              `json:"kind"`
+	Subject     string              `json:"subject"`
+	DisplayName string              `json:"display_name"`
+	Image       *guestmessage.Image `json:"image,omitempty"`
+	At          string              `json:"at"`
+	Request     string              `json:"request,omitempty"`
+	Action      string              `json:"action,omitempty"`
+	Waited      bool                `json:"waited,omitempty"`
+}
+
+func (r *unsentRecord) empty() bool { return r == nil || len(r.Messages) == 0 }
+
+func (r *unsentRecord) find(id string) *unsentMessage {
+	if r == nil {
+		return nil
+	}
+	for i := range r.Messages {
+		if r.Messages[i].ID == id {
+			return &r.Messages[i]
+		}
+	}
+	return nil
+}
+
+func (r *unsentRecord) clone() unsentRecord {
+	out := *r
+	out.Messages = append([]unsentMessage(nil), r.Messages...)
+	out.Settled = append([]unsentMessage(nil), r.Settled...)
+	return out
+}
+
+func newUnsentWrite(text string, images bool, offset int64) *unsentWrite {
+	batch, _ := uuid()
+	sum := sha256.Sum256([]byte(text))
+	return &unsentWrite{Batch: batch, Digest: hex.EncodeToString(sum[:]), Bytes: len(text), Images: images, Offset: offset, At: stamp(time.Now())}
+}
+
+func (w *unsentWrite) matches(text string) bool {
+	if len(text) < w.Bytes || len(text) > w.Bytes && !(w.Images && strings.HasPrefix(text[w.Bytes:], "\n\n")) {
+		return false
+	}
+	sum := sha256.Sum256([]byte(text[:w.Bytes]))
+	return hex.EncodeToString(sum[:]) == w.Digest
+}
+
+// after says whether a history record came after the write began. Either
+// proof is enough: taking an older record for this one is the smaller risk
+// only because an earlier message with the same text has its own write.
+func (w *unsentWrite) after(offset int64, at time.Time) bool {
+	if w.Offset >= 0 && offset >= w.Offset {
+		return true
+	}
+	began := parseStamp(w.At).Truncate(time.Millisecond)
+	return !at.IsZero() && !began.IsZero() && !at.Before(began)
+}
+
+// ---- The file ----
+
+func readUnsent(home, id string) (*unsentRecord, error) {
+	dir, err := personalDir(home, false, "pi-owners")
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	b, err := readOwnedFile(dir, id+unsentSuffix, maxUnsentFileSize)
+	if err != nil {
+		return nil, err
+	}
+	var rec unsentRecord
+	if json.Unmarshal(b, &rec) != nil || rec.SchemaVersion != 1 {
+		return nil, errors.New("invalid unsent record")
+	}
+	for _, m := range rec.Messages {
+		if !sessionIDPattern.MatchString(m.ID) || (m.Kind == "participant" || m.Kind == "release") != (m.Guest != nil) {
+			return nil, errors.New("invalid unsent record")
+		}
+	}
+	return &rec, nil
+}
+
+// saveUnsentLocked writes the record, or removes its file with its last
+// message. Caller holds c.mu: a write is one short bounded fsync, and a
+// message may not reach Pi before its record is on disk.
+func (c *ConversationController) saveUnsentLocked(s *conversation) (err error) {
+	if c.home == "" || s.unsent == nil {
+		return nil
+	}
+	defer func() { logStorageFailure("unsent_messages", err) }()
+	dir, err := personalDir(c.home, true, "pi-owners")
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	name := s.id + unsentSuffix
+	// A stop keeps what it settled, for the pages that lost an answer.
+	if len(s.unsent.Messages) == 0 && (s.unsent.Stopped == "" || len(s.unsent.Settled) == 0) {
+		s.unsent = nil
+		if err := unix.Unlinkat(int(dir.Fd()), name, 0); err != nil && !errors.Is(err, unix.ENOENT) {
+			return err
+		}
+		return nil
+	}
+	s.unsent.SchemaVersion = 1
+	b, err := json.Marshal(s.unsent)
+	if err != nil {
+		return err
+	}
+	if len(b) > maxUnsentFileSize {
+		return errors.New("unsent messages exceed their bound")
+	}
+	return writePersonalFile(dir, name, b)
+}
+
+// ---- Admission and hand-over (caller holds c.mu) ----
+
+// keepUnsentLocked records one admitted message before its sender is told it
+// was taken. An error refuses the message: its text stays where it was
+// written. sent is the native text when it goes to Pi at once, together with
+// the held messages named by with.
+func (c *ConversationController) keepUnsentLocked(s *conversation, m unsentMessage, sent *string, with ...string) error {
+	if c.home == "" {
+		return nil
+	}
+	if s.unsent == nil {
+		s.unsent = &unsentRecord{}
+	}
+	if s.created {
+		s.unsent.Launch, s.unsent.Scheduled = s.launchChoice, s.scheduledModel
+		if s.unsent.Name = s.pendingName; s.unsent.Name == "" {
+			s.unsent.Name = s.givenName
+		}
+	}
+	if m.At == "" {
+		m.At = stamp(time.Now())
+	}
+	before := s.unsent.clone()
+	if old := s.unsent.find(m.ID); old != nil {
+		*old = m
+	} else {
+		s.unsent.Messages = append(s.unsent.Messages, m)
+	}
+	if sent != nil {
+		c.stampSentLocked(s, append(with, m.ID), *sent)
+	}
+	if err := c.saveUnsentLocked(s); err != nil {
+		s.unsent = &before
+		return err
+	}
+	return nil
+}
+
+func (c *ConversationController) stampSentLocked(s *conversation, ids []string, text string) {
+	expanded, _, err := promptAttachments(c.home, text, false)
+	if err != nil {
+		expanded = text // refused before the write (finishPrompt)
+	}
+	w := newUnsentWrite(expanded, expanded != text, nativeSize(s.historyPath))
+	for _, id := range ids {
+		if m := s.unsent.find(id); m != nil {
+			m.Sent, m.Problem, m.acked, m.begun = w, "", false, false
+		}
+	}
+}
+
+// markSentLocked records that these messages now go to Pi as one text.
+func (c *ConversationController) markSentLocked(s *conversation, ids []string, text string) {
+	if s.unsent.empty() {
+		return
+	}
+	c.stampSentLocked(s, ids, text)
+	_ = c.saveUnsentLocked(s) // the record still has the text, as not handed over
+}
+
+func nativeSize(path string) int64 {
+	if path == "" {
+		return -1
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return -1
+	}
+	return info.Size()
+}
+
+// dropUnsentLocked forgets messages that were given back, refused to the
+// person's face, or finished.
+func (c *ConversationController) dropUnsentLocked(s *conversation, ids ...string) {
+	if s.unsent.empty() {
+		return
+	}
+	kept := s.unsent.Messages[:0:0]
+	for _, m := range s.unsent.Messages {
+		if !containsString(ids, m.ID) {
+			kept = append(kept, m)
+		}
+	}
+	if len(kept) == len(s.unsent.Messages) {
+		return
+	}
+	s.unsent.Messages = kept
+	_ = c.saveUnsentLocked(s)
+}
+
+// failUnsentLocked leaves a message in the conversation as not delivered.
+func (c *ConversationController) failUnsentLocked(s *conversation, m *unsentMessage, problem string) {
+	m.Problem, m.Sent, m.acked, m.restored = problem, nil, false, false
+	if m.Kind != "bash" && m.Kind != "answer" && s.commands[m.ID] {
+		c.receipt(s, m.ID, "kept")
+	}
+}
+
+// unsentOutcomeLocked follows Pi's answer to one write (finishPrompt).
+func (c *ConversationController) unsentOutcomeLocked(s *conversation, ids []string, accepted, handled bool, err error) {
+	if c.closed || s.unsent.empty() {
+		return // the stop compares every write with history itself
+	}
+	if err != nil {
+		return // unknown until this Pi has ended
+	}
+	if accepted && !handled {
+		for _, id := range ids {
+			if m := s.unsent.find(id); m != nil {
+				m.acked = true
+			}
+		}
+		if s.settled {
+			go c.settleUnsent(s, c.consumedLocked(s))
+		}
+		return
+	}
+	failed := false
+	for _, id := range ids {
+		// A refusal goes back to the field of the page that sent it. No page
+		// has the text of one Habitat delivered itself after a restart.
+		if m := s.unsent.find(id); m != nil && !accepted && m.restored {
+			c.failUnsentLocked(s, m, unsentUndelivered)
+			failed = true
+		}
+	}
+	var gone []string
+	for _, id := range ids {
+		if m := s.unsent.find(id); m != nil && m.Problem == "" {
+			gone = append(gone, id)
+		}
+	}
+	c.dropUnsentLocked(s, gone...)
+	if failed {
+		_ = c.saveUnsentLocked(s)
+		c.invalidateLocked(s)
+	}
+}
+
+// ---- Following Pi (caller holds c.mu) ----
+
+// noteUnsentEvent watches Pi's events for the moment a message is in
+// history. Pi publishes message_end just before it appends the message, so
+// the next event is the first that can be read against the file.
+func (c *ConversationController) noteUnsentEvent(s *conversation, typ string, raw json.RawMessage) {
+	if s.unsent.empty() || c.closed {
+		return
+	}
+	if s.unsentSeen {
+		s.unsentSeen = false
+		go c.settleUnsent(s, nil)
+	}
+	switch typ {
+	case "agent_settled":
+		go c.settleUnsent(s, c.consumedLocked(s))
+	case "message_end":
+		var e struct {
+			Message struct {
+				Role       string `json:"role"`
+				CustomType string `json:"customType"`
+			} `json:"message"`
+		}
+		_ = json.Unmarshal(raw, &e)
+		switch e.Message.Role {
+		case "user", "toolResult":
+			s.unsentSeen = true
+		case "custom":
+			s.unsentSeen = e.Message.CustomType == participantMessageType || e.Message.CustomType == conversationLineType
+		}
+	case "message_start":
+		var e struct {
+			Message struct {
+				Role    string          `json:"role"`
+				Content json.RawMessage `json:"content"`
+			} `json:"message"`
+		}
+		if json.Unmarshal(raw, &e) == nil && e.Message.Role == "user" {
+			if text, ok := piUserText(e.Message.Content); ok {
+				c.beginUnsentLocked(s, text, "send")
+			}
+		}
+	}
+}
+
+// beginUnsentLocked marks the write that Pi's event shows it has: text is a
+// queue entry or a user message, and kinds are the writes it can be. Pi's
+// events come in the order of the writes, unlike its acknowledgements, which
+// reach the daemon beside them. A slash command arrives as the text Pi made
+// of it (a skill, a prompt template), which is what history will show.
+func (c *ConversationController) beginUnsentLocked(s *conversation, text string, kinds ...string) {
+	var slash *unsentMessage
+	for i := range s.unsent.Messages {
+		m := &s.unsent.Messages[i]
+		if m.Sent == nil || m.begun || !containsString(kinds, m.Kind) {
+			continue
+		}
+		if m.Sent.matches(text) {
+			for j := range s.unsent.Messages {
+				if o := &s.unsent.Messages[j]; o.Sent != nil && o.Sent.Batch == m.Sent.Batch {
+					o.begun = true
+				}
+			}
+			return
+		}
+		if slash == nil && strings.HasPrefix(m.Text, "/") {
+			slash = m
+		}
+	}
+	if slash == nil {
+		return
+	}
+	for _, m := range s.unsent.Messages {
+		if m.Sent != nil && m.Sent.matches(text) {
+			return // another one, already known
+		}
+	}
+	sum := sha256.Sum256([]byte(text))
+	slash.begun = true
+	slash.Sent.Digest, slash.Sent.Bytes = hex.EncodeToString(sum[:]), len(text)
+	_ = c.saveUnsentLocked(s)
+}
+
+// noteUnsentQueued reads what a queue update added.
+func (c *ConversationController) noteUnsentQueued(s *conversation, steering, followUp []string) {
+	if s.unsent.empty() || c.closed {
+		return
+	}
+	for _, text := range multisetMinus(steering, s.queueSteering) {
+		c.beginUnsentLocked(s, text, "steer")
+	}
+	for _, text := range multisetMinus(followUp, s.queueFollowUp) {
+		c.beginUnsentLocked(s, text, "follow_up")
+	}
+}
+
+// consumedLocked names the writes a settled Pi has finished with whatever
+// history shows: seen among its events and no longer in its queue. An abort leaves
+// Pi's queue as it is, and those still wait.
+func (c *ConversationController) consumedLocked(s *conversation) map[string]bool {
+	out := map[string]bool{}
+	if s.unsent == nil {
+		return out
+	}
+	queued := append(append([]string{}, s.queueSteering...), s.queueFollowUp...)
+	for _, m := range s.unsent.Messages {
+		if m.Sent == nil || m.Problem != "" || !(m.acked && m.begun) && m.Kind != "answer" {
+			continue
+		}
+		waits := false
+		for _, text := range queued {
+			waits = waits || m.Sent.matches(text)
+		}
+		if !waits {
+			out[m.Sent.Batch] = true
+		}
+	}
+	return out
+}
+
+// ---- History as the proof ----
+
+type unsentDeliveries struct {
+	found map[string]bool // by batch
+	// unexplained are user messages no known write accounts for.
+	unexplained []struct {
+		offset int64
+		at     time.Time
+	}
+}
+
+func readUnsentDeliveries(path string, uid int, rec unsentRecord) (unsentDeliveries, bool) {
+	out := unsentDeliveries{found: map[string]bool{}}
+	if path == "" {
+		return out, true // Pi wrote nothing at all
+	}
+	// Oldest write first, so equal texts pair up in the order they went.
+	var writes []unsentMessage
+	seen := map[string]bool{}
+	for _, m := range append(append([]unsentMessage{}, rec.Settled...), rec.Messages...) {
+		if m.Sent == nil || m.Sent.Batch == "" || seen[m.Sent.Batch] {
+			continue
+		}
+		seen[m.Sent.Batch] = true
+		at := len(writes)
+		for at > 0 && parseStamp(writes[at-1].Sent.At).After(parseStamp(m.Sent.At)) {
+			at--
+		}
+		writes = append(writes[:at], append([]unsentMessage{m}, writes[at:]...)...)
+	}
+	f, info, ok := openNative(path, uid)
+	if !ok {
+		return out, false
+	}
+	defer f.Close()
+	offset := int64(0)
+	visit := func(line []byte) bool {
+		start := offset
+		offset += int64(len(line)) + 1
+		if !bytes.Contains(line, []byte(`user`)) && !bytes.Contains(line, []byte(`toolResult`)) && !bytes.Contains(line, []byte(`bashExecution`)) && !bytes.Contains(line, []byte(participantMessageType)) && !bytes.Contains(line, []byte(conversationLineType)) {
+			return true
+		}
+		var e struct {
+			Type       string `json:"type"`
+			Timestamp  string `json:"timestamp"`
+			CustomType string `json:"customType"`
+			Details    struct {
+				MessageID string `json:"message_id"`
+				LineID    string `json:"line_id"`
+			} `json:"details"`
+			Message struct {
+				Role    string          `json:"role"`
+				Content json.RawMessage `json:"content"`
+				IsError bool            `json:"isError"`
+				Command string          `json:"command"`
+			} `json:"message"`
+		}
+		if json.Unmarshal(line, &e) != nil {
+			return true
+		}
+		at, _ := time.Parse(time.RFC3339Nano, e.Timestamp)
+		text, isText := "", false
+		if e.Type == "message" && e.Message.Role == "user" {
+			text, isText = piUserText(e.Message.Content)
+		}
+		for _, m := range writes {
+			if out.found[m.Sent.Batch] {
+				continue
+			}
+			shown := false
+			switch m.Kind {
+			case "participant":
+				shown = e.CustomType == participantMessageType && e.Details.MessageID == m.ID
+			case "release":
+				shown = e.CustomType == conversationLineType && e.Details.LineID == m.ID
+			case "bash":
+				shown = e.Message.Role == "bashExecution" && strings.TrimLeft(m.Text, "!") == e.Message.Command && m.Sent.after(start, at)
+			case "answer":
+				shown = e.Message.Role == "toolResult" && !e.Message.IsError && m.Sent.after(start, at)
+			default:
+				shown = isText && m.Sent.matches(text) && m.Sent.after(start, at)
+			}
+			if shown {
+				out.found[m.Sent.Batch] = true
+				return true
+			}
+		}
+		if e.Type == "message" && e.Message.Role == "user" {
+			out.unexplained = append(out.unexplained, struct {
+				offset int64
+				at     time.Time
+			}{start, at})
+		}
+		return true
+	}
+	tail, err := eachNativeLine(io.LimitReader(f, info.Size()), visit)
+	if err != nil {
+		return out, false
+	}
+	if len(tail) > 0 {
+		visit(tail)
+	}
+	return out, true
+}
+
+// absent decides an undelivered write: unsentUndelivered when history proves
+// it, unsentUnknown when something else may have been this message.
+func (d unsentDeliveries) absent(m unsentMessage) string {
+	if m.Sent == nil {
+		return unsentUndelivered
+	}
+	switch m.Kind {
+	case "participant", "release":
+		return unsentUndelivered // named by its ID
+	case "bash", "answer":
+		return unsentUnknown
+	}
+	for _, u := range d.unexplained {
+		if m.Sent.after(u.offset, u.at) {
+			return unsentUnknown
+		}
+	}
+	// An extension's own command runs without a trace in history.
+	if m.Kind == "send" && strings.HasPrefix(m.Text, "/") && !m.acked {
+		return unsentUnknown
+	}
+	return unsentUndelivered
+}
+
+// applyDeliveriesLocked moves what history shows out of the waiting list.
+func (c *ConversationController) applyDeliveriesLocked(s *conversation, found map[string]bool) bool {
+	if s.unsent == nil || len(found) == 0 {
+		return false
+	}
+	kept := s.unsent.Messages[:0:0]
+	for _, m := range s.unsent.Messages {
+		if m.Sent == nil || !found[m.Sent.Batch] {
+			kept = append(kept, m)
+			continue
+		}
+		if r := s.receipts[m.ID]; r == "uncertain" || r == "kept" {
+			c.receipt(s, m.ID, "accepted")
+		}
+		s.unsent.Settled = append(s.unsent.Settled, unsentMessage{ID: m.ID, Kind: m.Kind, At: m.At, Sent: m.Sent})
+	}
+	if len(kept) == len(s.unsent.Messages) {
+		return false
+	}
+	s.unsent.Messages = kept
+	if over := len(s.unsent.Settled) - maxUnsentSettled; over > 0 {
+		s.unsent.Settled = s.unsent.Settled[over:]
+	}
+	return true
+}
+
+// settleUnsent reads history for a running Pi's messages. consumed are the
+// writes a settled Pi is done with even if history shows another text.
+func (c *ConversationController) settleUnsent(s *conversation, consumed map[string]bool) {
+	c.mu.Lock()
+	if c.closed || s.unsent.empty() {
+		c.mu.Unlock()
+		return
+	}
+	rec, path := s.unsent.clone(), s.historyPath
+	c.mu.Unlock()
+	if path == "" {
+		path, _ = c.rewindSessionPath(s.id)
+	}
+	seen, ok := readUnsentDeliveries(path, c.cfg.UID, rec)
+	if !ok {
+		return // the next event, or this Pi's end, reads it again
+	}
+	for batch := range consumed {
+		seen.found[batch] = true
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed || c.sessions[s.id] != s {
+		return
+	}
+	if c.applyDeliveriesLocked(s, seen.found) {
+		_ = c.saveUnsentLocked(s)
+	}
+}
+
+// unsentWritesLocked are the writes this Pi was given; its exit watcher
+// settles exactly those (endUnsent), never a successor's.
+func (s *conversation) unsentWritesLocked() map[string]bool {
+	out := map[string]bool{}
+	if s.unsent != nil {
+		for _, m := range s.unsent.Messages {
+			if m.Sent != nil {
+				out[m.Sent.Batch] = true
+			}
+		}
+	}
+	return out
+}
+
+// endUnsent compares an ended Pi's writes with its final history. The daemon
+// lives on, so nothing is sent again by itself: what did not arrive stands in
+// the conversation.
+func (c *ConversationController) endUnsent(id string, writes map[string]bool) {
+	if len(writes) == 0 {
+		return
+	}
+	c.mu.Lock()
+	s := c.sessions[id]
+	if c.closed || s == nil || s.unsent.empty() {
+		c.mu.Unlock()
+		return
+	}
+	rec, path := s.unsent.clone(), s.historyPath
+	c.mu.Unlock()
+	if path == "" {
+		path, _ = c.rewindSessionPath(id)
+	}
+	seen, ok := readUnsentDeliveries(path, c.cfg.UID, rec)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	// A start meanwhile passed the record on to its own handle.
+	if s = c.sessions[id]; c.closed || s == nil || s.unsent.empty() {
+		return
+	}
+	c.applyDeliveriesLocked(s, seen.found)
+	for i := range s.unsent.Messages {
+		m := &s.unsent.Messages[i]
+		if m.Sent == nil || !writes[m.Sent.Batch] {
+			continue
+		}
+		if m.Guest != nil {
+			// Handed to the companion, which knows it by its ID if it did
+			// arrive: it waits for the next Pi.
+			m.Sent = nil
+			waits := false
+			for _, h := range s.guestHeld {
+				waits = waits || h.id == m.ID
+			}
+			if !waits {
+				s.guestHeld = append([]guestHeld{m.guestItem()}, s.guestHeld...)
+			}
+			continue
+		}
+		problem := unsentUnknown
+		if ok {
+			problem = seen.absent(*m)
+		}
+		c.failUnsentLocked(s, m, problem)
+	}
+	_ = c.saveUnsentLocked(s)
+	c.invalidateLocked(s)
+}
+
+// ---- The daemon's own stop and start ----
+
+// stopUnsent is the last step of a planned stop for one conversation, after
+// its Pi was closed. personal: the person's own Stop was under way, which a
+// restart does not turn into a send.
+func (c *ConversationController) stopUnsent(s *conversation, personal bool) {
+	reaped := false
+	select {
+	case <-s.rpc.exited:
+		reaped = true
+	default:
+	}
+	c.mu.Lock()
+	if s.unsent.empty() {
+		c.mu.Unlock()
+		return
+	}
+	rec, path := s.unsent.clone(), s.historyPath
+	c.mu.Unlock()
+	if path == "" {
+		path, _ = c.rewindSessionPath(s.id)
+	}
+	seen, ok := readUnsentDeliveries(path, c.cfg.UID, rec)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s.unsent.empty() {
+		return
+	}
+	c.applyDeliveriesLocked(s, seen.found)
+	for i := range s.unsent.Messages {
+		m := &s.unsent.Messages[i]
+		if m.Problem != "" {
+			continue
+		}
+		problem := unsentUnknown
+		if reaped && ok {
+			problem = seen.absent(*m)
+		}
+		switch {
+		case m.Guest != nil:
+			m.Sent = nil // the companion knows a delivered one by its ID
+		case problem == unsentUndelivered && !personal && !m.Taken && m.Kind != "bash" && m.Kind != "answer":
+			m.Sent = nil // goes on by itself
+		default:
+			m.Problem, m.Sent = problem, nil
+		}
+	}
+	if s.unsent.empty() && len(s.unsent.Settled) == 0 {
+		return
+	}
+	s.unsent.Stopped = stamp(time.Now())
+	_ = c.saveUnsentLocked(s)
+}
+
+// restoreUnsent gives each conversation back what an earlier daemon had not
+// delivered, before this one answers anybody. After a planned stop the
+// messages wait and go on by themselves (wake_linux.go); after a crash they
+// stand as not delivered.
+func (c *ConversationController) restoreUnsent() {
+	if c.home == "" {
+		return
+	}
+	dir, err := personalDir(c.home, false, "pi-owners")
+	if err != nil {
+		return
+	}
+	defer dir.Close()
+	names, _ := dir.Readdirnames(-1)
+	for _, name := range names {
+		id, ok := strings.CutSuffix(name, unsentSuffix)
+		if !ok || !sessionIDPattern.MatchString(id) {
+			continue
+		}
+		rec, err := readUnsent(c.home, id)
+		if err != nil {
+			// Someone's words may be in it: set it aside, never over.
+			diagnostic.New(os.Stderr, "daemon").Warn("unsent_messages", "outcome", "unreadable", "agent_id", "pi:"+id)
+			_ = unix.Renameat(int(dir.Fd()), name, int(dir.Fd()), name+".damaged")
+			continue
+		}
+		c.restoreConversationUnsent(id, rec)
+	}
+}
+
+func (c *ConversationController) restoreConversationUnsent(id string, rec *unsentRecord) {
+	origin, err := peekBrowserOrigin(c.home, id)
+	if err != nil {
+		diagnostic.New(os.Stderr, "daemon").Warn("unsent_messages", "outcome", "no_origin", "agent_id", "pi:"+id)
+		return
+	}
+	path, native := c.rewindSessionPath(id)
+	stopped := parseStamp(rec.Stopped)
+	planned := !stopped.IsZero() && time.Since(stopped) <= wakeHorizon
+	seen, ok := unsentDeliveries{}, false
+	if stopped.IsZero() {
+		// A crash: the lock says that the Pi which had them is gone.
+		for deadline := time.Now().Add(unsentLockWait); ; time.Sleep(50 * time.Millisecond) {
+			if owner, err := acquirePiOwnership(c.home, id); err == nil {
+				seen, ok = readUnsentDeliveries(path, c.cfg.UID, *rec)
+				_ = owner.release()
+				break
+			}
+			if time.Now().After(deadline) {
+				break
+			}
+		}
+	}
+	s := &conversation{id: id, workspace: origin.Workspace, cwd: origin.Cwd, rpc: stoppedRPC(), state: "stopped", dead: true, historyPath: path, events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), unsent: rec}
+	if native {
+		s.acceptedMessages = 1
+	} else {
+		s.created, s.launchChoice, s.startupChoice, s.scheduledModel, s.pendingName = true, rec.Launch, rec.Launch, rec.Scheduled, rec.Name
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed || c.sessions[id] != nil {
+		return
+	}
+	for _, m := range rec.Messages {
+		s.commands[m.ID] = true
+		if m.Delivery != "" {
+			if block, rest, ok := agentblock.Parse(m.Text); ok {
+				quote := ""
+				if block.Quote != nil {
+					quote = block.Quote.Message
+				}
+				c.rememberAgentMessageLocked(s, m.ID, agentDigest(m.Delivery, rest, quote), block.Quote)
+			}
+		}
+	}
+	c.applyDeliveriesLocked(s, seen.found)
+	waiting := 0
+	for i := range rec.Messages {
+		m := &rec.Messages[i]
+		s.heldSeq = max(s.heldSeq, m.Seq)
+		if m.Problem == "" && !planned && m.Guest == nil {
+			m.Problem = unsentUnknown
+			if ok || m.Sent == nil {
+				m.Problem = seen.absent(*m)
+			}
+			m.Sent = nil
+		}
+		switch {
+		case m.Problem != "":
+			s.setReceipt(m.ID, "kept")
+		case m.Guest != nil:
+			// After a crash they may be days old, and start no tools.
+			m.Guest.Waited = m.Guest.Waited || !planned
+			s.guestHeld = append(s.guestHeld, m.guestItem())
+			waiting++
+		default:
+			m.restored = true
+			h := heldMessage{id: m.ID, text: m.Text, seq: m.Seq, questionReply: m.QuestionReply}
+			if m.Kind != "send" {
+				h.kind, h.alone = m.Kind, true
+			}
+			if h.seq == 0 {
+				h.seq = s.nextHeldSeq()
+			}
+			if m.Choice != nil && len(s.held) == 0 {
+				s.heldChoice = m.Choice
+			}
+			s.held = append(s.held, h)
+			s.setReceipt(m.ID, "held")
+			waiting++
+		}
+	}
+	for _, m := range rec.Settled {
+		s.commands[m.ID] = true
+		s.setReceipt(m.ID, "accepted")
+	}
+	s.restored = planned && waiting > 0
+	rec.Stopped, rec.Settled = "", nil
+	_ = c.saveUnsentLocked(s)
+	if len(s.commands) == 0 || !native && s.unsent == nil {
+		return
+	}
+	c.sessions[id] = s
+	diagnostic.New(os.Stderr, "daemon").Info("unsent_messages", "outcome", "restored", "agent_id", "pi:"+id, "waiting", waiting, "undelivered", len(s.undeliveredView(c.home)), "planned", planned)
+}
+
+func (m unsentMessage) guestItem() guestHeld {
+	g := m.Guest
+	return guestHeld{seq: m.Seq, kind: g.Kind, id: m.ID, subject: g.Subject, displayName: g.DisplayName, text: m.Text, image: g.Image, at: g.At, request: g.Request, action: g.Action, waited: g.Waited}
+}
+
+func (s *conversation) setReceipt(id, outcome string) {
+	if s.receipts == nil {
+		s.receipts = make(map[string]string)
+	}
+	s.receipts[id] = outcome
+}
+
+// ---- What the person sees and does ----
+
+// undeliveredView lists what stands in the conversation as not delivered, in
+// the order it was sent. Caller holds c.mu.
+func (s *conversation) undeliveredView(home string) []map[string]any {
+	out := []map[string]any{}
+	if s.unsent == nil {
+		return out
+	}
+	for _, m := range s.unsent.Messages {
+		if m.Problem == "" {
+			continue
+		}
+		view := map[string]any{"message_id": m.ID, "kind": "message", "source": "person", "certain": m.Problem == unsentUndelivered, "sent_at": m.At, "text": writtenText(home, m.Text)}
+		switch m.Kind {
+		case "bash":
+			view["kind"] = "command"
+		case "answer":
+			view["kind"], view["question"], view["text"] = "answer", m.Question, m.Text
+		}
+		if _, rest, ok := agentblock.Parse(m.Text); ok {
+			view["source"], view["text"] = "agent", rest
+		} else if _, rest, ok := scheduleblock.Parse(m.Text); ok {
+			view["source"], view["text"] = "schedule", rest
+		}
+		out = append(out, view)
+	}
+	return out
+}
+
+// answerMessage is an answer as a message: the question it was given to is
+// gone with the Pi that asked it.
+func answerMessage(m unsentMessage) string {
+	if m.Question == "" {
+		return m.Text
+	}
+	return "> " + strings.ReplaceAll(m.Question, "\n", "\n> ") + "\n\n" + m.Text
+}
+
+// resolveUndelivered is POST /api/v1/conversations/<id>/undelivered: the
+// person's own press on a message that did not arrive. The daemon owns the
+// text, so a second press, in this page or another, finds nothing to send.
+func (c *ConversationController) resolveUndelivered(w http.ResponseWriter, r *http.Request, id string) {
+	var body struct {
+		MessageID string `json:"message_id"`
+		Action    string `json:"action"`
+	}
+	if decodeControl(r, &body, 1024) != nil || !sessionIDPattern.MatchString(body.MessageID) || body.Action != "send" && body.Action != "discard" {
+		snapshotError(w, 400, "invalid_request")
+		return
+	}
+	if body.Action == "send" {
+		if refusal := c.turnRefusal(r.Context(), id, nil); refusal != nil {
+			writeAIRuleRefusal(w, refusal)
+			return
+		}
+	}
+	archive := "active"
+	if c.home != "" {
+		annotations, err := loadVisibility(c.home)
+		archive = archiveFact(annotations, err, "pi:"+id)
+	}
+	c.mu.Lock()
+	s := c.sessions[id]
+	var m *unsentMessage
+	if s != nil {
+		m = s.unsent.find(body.MessageID)
+	}
+	if m == nil || m.Problem == "" {
+		c.mu.Unlock()
+		snapshotError(w, 404, "resource_not_found")
+		return
+	}
+	reply := map[string]any{"schema_version": 1, "message_id": m.ID, "state": "discarded"}
+	if body.Action == "discard" {
+		c.dropUnsentLocked(s, m.ID)
+		if s.receipts[body.MessageID] == "kept" {
+			s.receipts[body.MessageID] = "cancelled"
+		}
+		c.invalidateLocked(s)
+		c.mu.Unlock()
+		historyJSON(w, reply)
+		return
+	}
+	if c.closed || c.runtime == nil || archive != "active" || m.Kind == "bash" || s.state == "stopping" || s.state == "uncertain" || s.aborting || len(s.held) >= maxHeldMessages || s.handoffOpening || s.handoff != nil && s.handoff.claimed {
+		c.mu.Unlock()
+		snapshotError(w, 409, "control_uncertain")
+		return
+	}
+	before := *m
+	if m.Kind == "answer" {
+		m.Text, m.Question = answerMessage(*m), ""
+	}
+	m.Kind, m.Problem, m.Taken, m.restored = "send", "", false, true
+	m.Seq = s.nextHeldSeq()
+	if err := c.saveUnsentLocked(s); err != nil {
+		*m = before
+		c.mu.Unlock()
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
+	s.commands[m.ID] = true
+	h := heldMessage{id: m.ID, text: m.Text, seq: m.Seq, questionReply: m.QuestionReply, alone: true}
+	if s.state == "accepted" && s.runActive {
+		h.kind = "steer" // as a message the person writes while the agent works
+	}
+	s.held = append(s.held, h)
+	c.receipt(s, m.ID, "held")
+	start := (s.state == "stopped" || s.state == "start_failed") && !s.waking && !s.compacting && !s.reloading
+	if start {
+		s.state, s.startProblem, s.lazy = "starting", "", true
+	}
+	c.invalidateLocked(s)
+	c.mu.Unlock()
+	if start {
+		go c.startHeld(s)
+	} else {
+		go c.deliverHeld(s)
+		go c.feedQueue(s)
+	}
+	reply["state"] = "held"
+	historyJSON(w, reply)
+}
+
+// feedQueue hands messages that waited in Pi's queue before a restart, or
+// that came while those did, to the running turn's queue again, one at a
+// time and in order.
+func (c *ConversationController) feedQueue(s *conversation) {
+	for {
+		c.mu.Lock()
+		if c.closed || c.sessions[s.id] != s || s.dead || s.waking || s.aborting || s.state != "accepted" || !s.runActive || len(s.held) == 0 || s.held[0].kind == "" || s.rpc.overflow.Load() || s.rpc.inputEndCause() != "" {
+			c.mu.Unlock()
+			return
+		}
+		h := s.held[0]
+		if s.held = s.held[1:]; len(s.held) == 0 {
+			s.held = nil
+		}
+		c.markSentLocked(s, []string{h.id}, h.text)
+		if h.questionReply {
+			s.beginQuestionWrite(h.id, h.text)
+		}
+		c.beginPrompt(s, h.kind, []string{h.id})
+		c.receipt(s, h.id, "pending")
+		c.mu.Unlock()
+		c.finishPrompt(s, h.kind, []string{h.id}, h.text, nil, "accepted", false, nil)
+		c.mu.Lock()
+		if s.receipts[h.id] == "pending" && s.ack == "accepted" {
+			c.receipt(s, h.id, "accepted")
+		}
+		c.mu.Unlock()
+	}
+}
+
+// startRestored starts Pi for messages a planned stop left waiting when no
+// turn was cut, as the person's send would have.
+func (c *ConversationController) startRestored(ctx context.Context, s *conversation) {
+	refusal := c.turnRefusal(ctx, s.id, nil)
+	visibility, err := loadVisibility(c.home)
+	active := archiveFact(visibility, err, "pi:"+s.id) == "active"
+	c.makeRoom(ctx)
+	c.mu.Lock()
+	if c.closed || c.sessions[s.id] != s || !s.restored || s.state != "stopped" || liveChild(s) || c.liveCount() >= c.liveLimit() {
+		// Every place busy: the next check tries again.
+		c.mu.Unlock()
+		return
+	}
+	s.restored = false
+	if refusal != nil || !active {
+		// A site rule pauses the model, or the conversation was put away:
+		// the person decides.
+		for _, h := range s.held {
+			if m := s.unsent.find(h.id); m != nil {
+				c.failUnsentLocked(s, m, unsentUndelivered)
+			}
+		}
+		s.held, s.heldChoice = nil, nil
+		_ = c.saveUnsentLocked(s)
+		c.invalidateLocked(s)
+		c.mu.Unlock()
+		return
+	}
+	s.state, s.startProblem, s.lazy = "starting", "", true
+	c.invalidateLocked(s)
+	c.mu.Unlock()
+	c.startHeld(s)
+}
+
+// FixtureCrash ends a synthetic daemon as SIGKILL does: its Pi goes with it
+// and nothing about the stop is recorded.
+func (c *ConversationController) FixtureCrash() {
+	if !c.fixture {
+		return
+	}
+	c.mu.Lock()
+	c.closed = true
+	list := make([]*piRPC, 0, len(c.sessions))
+	for _, s := range c.sessions {
+		if s.rpc.cmd != nil && s.rpc.cmd.Process != nil {
+			_ = s.rpc.cmd.Process.Kill()
+			list = append(list, s.rpc)
+		}
+	}
+	c.mu.Unlock()
+	for _, p := range list {
+		<-p.exited
+	}
+}
+
+// FixtureForgetUnsent keeps one browser case's messages out of the next.
+func (c *ConversationController) FixtureForgetUnsent() {
+	if !c.fixture {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, s := range c.sessions {
+		s.unsent = nil
+	}
+	files, _ := filepath.Glob(filepath.Join(c.home, "pi-owners", "*"+unsentSuffix))
+	for _, f := range files {
+		_ = os.Remove(f)
+	}
+}
+
+// FixtureWakeResting runs the periodic check of resting conversations once.
+func (c *ConversationController) FixtureWakeResting(ctx context.Context) {
+	if c.fixture {
+		c.wakeWaitingRests(ctx, time.Now())
+	}
+}

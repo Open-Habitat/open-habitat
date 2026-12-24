@@ -26,8 +26,8 @@ import (
 // Messages sent before Pi runs are held by the daemon, in order, under the
 // browser's command IDs. When Pi is ready it receives their joined text as one
 // prompt. Stop before that returns exactly the held texts. A failed start keeps
-// them for a retry. Like receipts, they exist only in this daemon incarnation:
-// after a restart their outcome is unknown and they are never resent.
+// them for a retry. unsent_linux.go keeps them on disk until Pi's history has
+// them, so that a restart neither loses one nor sends it twice.
 const (
 	maxHeldMessages = 32
 	// The joined text is one native prompt, so it shares the prompt limit.
@@ -127,6 +127,7 @@ func (c *ConversationController) heldFailed(s *conversation) {
 	// later, unasked, could act on a changed workspace.
 	if s.bash != nil && s.bash.state == "held" {
 		s.bash.state = "not_started"
+		c.dropUnsentLocked(s, s.bash.commandID)
 	}
 	if c.journal == nil {
 		return
@@ -139,7 +140,7 @@ func (c *ConversationController) heldFailed(s *conversation) {
 
 // holdLocked admits one message into the held queue and starts Pi when nothing
 // is starting it yet. Caller holds c.mu; holdLocked releases it.
-func (c *ConversationController) holdLocked(w http.ResponseWriter, s *conversation, message, commandID string, choice *piStartupChoice, questionReply bool) {
+func (c *ConversationController) holdLocked(w http.ResponseWriter, s *conversation, message, commandID string, choice *piStartupChoice, questionReply bool, delivery string) {
 	size := len(message)
 	for _, h := range s.held {
 		size += len(h.text) + 2
@@ -161,9 +162,15 @@ func (c *ConversationController) holdLocked(w http.ResponseWriter, s *conversati
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
+	h := heldMessage{id: commandID, text: message, seq: s.nextHeldSeq(), questionReply: questionReply}
+	if c.keepUnsentLocked(s, unsentMessage{ID: h.id, Kind: "send", Text: h.text, Seq: h.seq, QuestionReply: questionReply, Delivery: delivery, Choice: choice}, nil) != nil {
+		c.mu.Unlock()
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
 	s.commands[commandID] = true
 	s.recapOnly, s.autoWake = false, false
-	s.held = append(s.held, heldMessage{id: commandID, text: message, seq: s.nextHeldSeq(), questionReply: questionReply})
+	s.held = append(s.held, h)
 	if choice != nil {
 		s.heldChoice = choice
 	}
@@ -295,7 +302,7 @@ func (c *ConversationController) relaunchFresh(old *conversation) string {
 	if err != nil {
 		return "source_unavailable"
 	}
-	s := &conversation{id: old.id, workspace: old.workspace, cwd: cwd, rpc: p, owner: owner, state: "starting", created: true, lazy: old.lazy, lastUsed: time.Now(), launchChoice: old.launchChoice, startupChoice: old.launchChoice, scheduledModel: old.scheduledModel, goalModelUnavailable: old.goalModelUnavailable, events: make([]json.RawMessage, 0, 64), commands: old.commands, agentSent: old.agentSent, receipts: old.receipts, command: old.command, held: old.held, heldChoice: old.heldChoice, guestHeld: old.guestHeld, heldSeq: old.heldSeq, bash: old.bash, givenName: old.givenName, pendingName: old.pendingName}
+	s := &conversation{id: old.id, workspace: old.workspace, cwd: cwd, rpc: p, owner: owner, state: "starting", created: true, lazy: old.lazy, lastUsed: time.Now(), launchChoice: old.launchChoice, startupChoice: old.launchChoice, scheduledModel: old.scheduledModel, goalModelUnavailable: old.goalModelUnavailable, events: make([]json.RawMessage, 0, 64), commands: old.commands, agentSent: old.agentSent, receipts: old.receipts, command: old.command, held: old.held, heldChoice: old.heldChoice, guestHeld: old.guestHeld, heldSeq: old.heldSeq, unsent: old.unsent, bash: old.bash, givenName: old.givenName, pendingName: old.pendingName}
 	if chosen := policy.choice(); chosen != nil {
 		s.startupChoice = chosen
 	}
@@ -382,7 +389,12 @@ func (c *ConversationController) awaitReady(s *conversation) {
 		s.state = "accepted"
 	}
 	heldCommand := s.bash != nil && s.bash.state == "held"
-	unneeded := s.lazy && len(s.held) == 0 && len(s.guestHeld) == 0 && !heldCommand && s.state == "idle"
+	// Started to finish a turn a restart cut: that turn comes first, and the
+	// messages that waited go into it or after it (wakeRest).
+	if s.wakeFirst {
+		s.waking = true
+	}
+	unneeded := !s.wakeFirst && s.lazy && len(s.held) == 0 && len(s.guestHeld) == 0 && !heldCommand && s.state == "idle"
 	if unneeded {
 		s.state = "stopping"
 		stopFor(s, "person") // what it was started for was taken back
@@ -390,6 +402,7 @@ func (c *ConversationController) awaitReady(s *conversation) {
 	if heldCommand {
 		s.bash.state = "running"
 		s.bash.started = time.Now()
+		c.markSentLocked(s, []string{s.bash.commandID}, s.bash.command)
 		go c.runBash(s, s.bash)
 	}
 	// Take the held batch in the same critical section that makes the child
@@ -461,7 +474,7 @@ func (c *ConversationController) closeUnneeded(s *conversation) {
 // Their command IDs share that prompt's correlated receipt. Caller holds c.mu
 // and calls finishPrompt after unlocking when ok.
 func (c *ConversationController) takeHeldLocked(s *conversation) (heldBatch, bool) {
-	if c.sessions[s.id] != s || c.closed || len(s.held) == 0 || (s.state != "idle" && s.state != "rejected") || s.aborting || s.compacting || s.reloading || s.dead || s.rpc.overflow.Load() || participantFirst(s) {
+	if c.sessions[s.id] != s || c.closed || len(s.held) == 0 || (s.state != "idle" && s.state != "rejected") || s.wakeFirst && s.waking || s.aborting || s.compacting || s.reloading || s.dead || s.rpc.overflow.Load() || participantFirst(s) {
 		return heldBatch{}, false
 	}
 	b := heldBatch{choice: s.heldChoice, oldState: s.state, wasSettled: s.settled, previousSettlement: s.settlement}
@@ -472,6 +485,9 @@ func (c *ConversationController) takeHeldLocked(s *conversation) (heldBatch, boo
 	for _, h := range s.held {
 		if len(s.guestHeld) > 0 && h.seq > s.guestHeld[0].seq {
 			break
+		}
+		if taken > 0 && (!joinable(h) || !joinable(s.held[0])) {
+			break // its own prompt, after this one's turn
 		}
 		b.ids = append(b.ids, h.id)
 		texts = append(texts, h.text)
@@ -486,8 +502,35 @@ func (c *ConversationController) takeHeldLocked(s *conversation) (heldBatch, boo
 		s.held = nil
 	}
 	s.heldChoice, s.lazy = nil, false
+	c.markSentLocked(s, b.ids, b.text)
 	c.beginPrompt(s, "send", b.ids)
 	return b, true
+}
+
+// joinable says whether a held message may share one prompt with others: a
+// quote or a sender's block is read only at the start of a message, and what
+// was already queued as a message of its own stays one.
+func joinable(h heldMessage) bool {
+	if h.alone || h.questionReply {
+		return false
+	}
+	if _, _, ok := agentblock.Parse(h.text); ok {
+		return false
+	}
+	if _, _, ok := scheduleblock.Parse(h.text); ok {
+		return false
+	}
+	_, clarifies := clarificationBody(h.text)
+	return !clarifies
+}
+
+func heldAlone(held []heldMessage) bool {
+	for _, h := range held {
+		if h.alone {
+			return true
+		}
+	}
+	return false
 }
 
 // deliverHeld sends what is still held once Pi is idle again: the owner's
@@ -537,9 +580,12 @@ func (c *ConversationController) cancelHeld(w http.ResponseWriter, r *http.Reque
 	}
 	s.commands[body.CommandID] = true
 	returned := heldView(s.held)
+	back := make([]string, 0, len(s.held))
 	for _, h := range s.held {
 		c.receipt(s, h.id, "cancelled")
+		back = append(back, h.id)
 	}
+	c.dropUnsentLocked(s, back...)
 	s.held, s.heldChoice = nil, nil
 	stopChild := false
 	switch {
@@ -560,6 +606,7 @@ func (c *ConversationController) cancelHeld(w http.ResponseWriter, r *http.Reque
 	// The start is cancelled, so a `!` command waiting for it never runs.
 	if (s.startupCancelled || s.state == "stopped") && s.bash != nil && s.bash.state == "held" {
 		s.bash.state = "not_started"
+		c.dropUnsentLocked(s, s.bash.commandID)
 	}
 	// A lazy start still proving ownership has no child yet; awaitReady closes
 	// the child it launches because nothing is left to deliver.
@@ -664,5 +711,5 @@ func (c *ConversationController) stoppedStatus(w http.ResponseWriter, id, positi
 			revision = opaque("rev_", fmt.Sprintf("%d:%d:%d", info.Size(), info.ModTime().UnixNano(), info.Mode()))
 		}
 	}
-	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": origin.Workspace, "state": "stopped", "recap_failure": c.recapRecoveryFailure(id), "run_active": false, "startup_choice": nil, "continuation": "unproven", "command_id": "", "ack": "", "send_receipt": "", "turn_settled": nil, "auth_error": "", "pending_question": nil, "event_cursor": 0, "journal_cursor": position, "events": []json.RawMessage{}, "event_loss": false, "native_history": history, "native_revision": revision, "history_query": "/api/v1/agents/pi:" + id + "/history", "queue": map[string]any{"revision": 0, "steering": []string{}, "follow_up": []string{}}, "held": []map[string]string{}, "held_others": []map[string]any{}, "start_problem": "", "interrupted_turn": history == "present" && c.turnCut(path), "bash": nil})
+	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": origin.Workspace, "state": "stopped", "recap_failure": c.recapRecoveryFailure(id), "run_active": false, "startup_choice": nil, "continuation": "unproven", "command_id": "", "ack": "", "send_receipt": "", "turn_settled": nil, "auth_error": "", "pending_question": nil, "event_cursor": 0, "journal_cursor": position, "events": []json.RawMessage{}, "event_loss": false, "native_history": history, "native_revision": revision, "history_query": "/api/v1/agents/pi:" + id + "/history", "queue": map[string]any{"revision": 0, "steering": []string{}, "follow_up": []string{}}, "held": []map[string]string{}, "held_others": []map[string]any{}, "undelivered": []map[string]any{}, "start_problem": "", "interrupted_turn": history == "present" && c.turnCut(path), "bash": nil})
 }

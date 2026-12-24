@@ -115,12 +115,21 @@ The packages divide the work as follows.
 - `daemon/`: discovery, Pi history reads, the conversation controller
   (`conversation_linux.go` for HTTP control, `pi_events_linux.go` for Pi event
   translation, `continuation_linux.go` for the ownership proof before Pi
-  starts again, `held_linux.go` for messages held until Pi runs), the event
+  starts again, `held_linux.go` for messages held until Pi runs,
+  `unsent_linux.go` for what no history shows yet), the event
   journal (`events_linux.go`), GitHub and Pi onboarding, and the browser
   shell (`terminal_linux.go`: tmux sessions on a PTY, run as the person)
   and the workspace editor (`editor_linux.go`: code-server run as the
   person, its relay, and file links through `editor-extension/`).
   `search_linux.go` serves the ⌘K switcher's search from `searchindex/`.
+  What a person has sent is never lost silently: a new way to send, hold or
+  queue words records them before it answers and drops the record only when
+  native history has them or the person has them back. The record is no
+  message store: it holds nothing that history shows, and history, not the
+  record, decides what was delivered. Send again by itself only what history
+  proves undelivered after a planned stop; everything else waits for the
+  person's press. A shell command, an approval and a yes or no are never
+  repeated for them.
 - `searchindex/`: the person's conversation search index (ADR 0036), the one
   store the daemon derives from native history and keeps between requests.
   It is a cache in the person's state directory (0600): deleted and rebuilt

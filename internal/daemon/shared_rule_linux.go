@@ -58,7 +58,7 @@ const guestParkCheck = 5 * time.Second
 
 // parkGuestsLocked takes participants' accepted messages out of the shared
 // order, so that the owner's own do not wait behind them, and puts them back
-// when the rule allows. Like the queue itself they live in this daemon only.
+// when the rule allows.
 // Caller holds c.mu.
 func (c *ConversationController) parkGuestsLocked(s *conversation) {
 	id := s.id
@@ -71,6 +71,10 @@ func (c *ConversationController) parkGuestsLocked(s *conversation) {
 			return false
 		}
 		h.waited = true
+		if m := s.unsent.find(h.id); m != nil && m.Guest != nil {
+			m.Guest.Waited = true
+			_ = c.saveUnsentLocked(s)
+		}
 		c.guestParked[id] = append(c.guestParked[id], h)
 		return true
 	})

@@ -30,7 +30,8 @@ import (
 
 // ConversationController is scoped to one daemon incarnation. It is deliberately
 // not a gateway route or a durable command ledger. Native history and the
-// browser-origin owner lock permit explicit continuation after daemon restart.
+// browser-origin owner lock permit explicit continuation after daemon restart;
+// only words that no history shows yet are kept beside them (unsent_linux.go).
 type ConversationController struct {
 	// browser is the person's server browser, shared with the agent
 	// listener; nil where the daemon offers none (tests).
@@ -270,8 +271,16 @@ type conversation struct {
 	pendingName, givenName string
 	// Messages sent before Pi is ready. The daemon holds them in order, keyed by
 	// the browser's command ID, and gives Pi their joined text as one prompt.
-	// They live only in this daemon incarnation, like receipts.
+	// unsent has them on disk until Pi's history does.
 	held []heldMessage
+	// The words of this conversation that native history does not show yet, as
+	// they are on disk (unsent_linux.go), and that one of them may be there now.
+	unsent     *unsentRecord
+	unsentSeen bool
+	// restored: a planned stop left messages waiting here, which go on by
+	// themselves. wakeFirst: this Pi was started to finish a turn the stop
+	// cut, which comes before them.
+	restored, wakeFirst bool
 	// Participants' messages and the owner's releases held for an idle Pi
 	// (turn_modes_linux.go), in one order with held.
 	guestHeld    []guestHeld
@@ -319,6 +328,12 @@ type heldMessage struct {
 	id, text      string
 	seq           uint64 // shared order with guestHeld (turn_modes_linux.go)
 	questionReply bool
+	// kind is steer or follow_up for a message that waited in Pi's queue
+	// when a planned stop ended that Pi; it goes to the queue again while a
+	// turn runs (feedQueue). Empty is a send.
+	kind string
+	// alone is never joined with another message into one prompt.
+	alone bool
 }
 
 type pendingQuestion struct {
@@ -366,6 +381,7 @@ func ConversationHandlerWithFixtureRuntime(ctx context.Context, cfg transport.Co
 	// The browser-host exercises the controller's real event publisher. Without
 	// its journal the fake Pi RPC stream can never reach /api/v1/events.
 	c.journal = newEventJournal()
+	c.restoreUnsent()
 	watchCfg := c.nativeCfg()
 	go watchNativeHistory(ctx, watchCfg, c.journal, nil)
 	return c
@@ -529,7 +545,12 @@ func (c *ConversationController) shutdown() {
 		c.backgroundCancel()
 	}
 	list := make([]*conversation, 0, len(c.sessions))
+	personal := make(map[*conversation]bool)
 	for _, s := range c.sessions {
+		// So is a queue that outlived a stopped turn: Pi keeps it for the
+		// person's next message, and a restart is not one.
+		personal[s] = s.stopCause == "person" || s.aborting ||
+			s.state == "idle" && !s.runActive && len(s.queueSteering)+len(s.queueFollowUp) > 0
 		if s.recapTimer != nil {
 			s.recapTimer.Stop()
 		}
@@ -568,6 +589,8 @@ func (c *ConversationController) shutdown() {
 			defer wg.Done()
 			_ = s.rpc.close()
 			_ = s.owner.release()
+			// Pi writes nothing more: what its history lacks was not sent.
+			c.stopUnsent(s, personal[s])
 		}()
 	}
 	wg.Wait()
@@ -731,6 +754,8 @@ func (c *ConversationController) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		c.answerQuestion(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "abort":
 		c.abort(w, r, parts[0])
+	case r.Method == http.MethodPost && parts[1] == "undelivered":
+		c.resolveUndelivered(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "cancel_held":
 		c.cancelHeld(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "continue":
@@ -1147,12 +1172,14 @@ func (c *ConversationController) watch(s *conversation) {
 		s.ack = "uncertain"
 	}
 	c.uncertainPrompt(s)
+	writes := s.unsentWritesLocked()
 	if c.sessions[s.id] == s && c.journal != nil {
 		c.journal.reset("pi:"+s.id, "unknown")
 		c.journal.appendInvalidation("pi:" + s.id)
 	}
 	c.mu.Unlock()
 	_ = s.owner.release()
+	c.endUnsent(s.id, writes)
 }
 
 // uncertainPrompt resolves every still-pending command of the outstanding
@@ -1175,7 +1202,7 @@ func (c *ConversationController) receipt(s *conversation, id, outcome string) {
 	if c.journal != nil {
 		payload := map[string]string{"client_command_id": id, "acceptance": outcome, "execution": "unknown"}
 		switch outcome {
-		case "held": // the daemon holds it; Pi has not received it
+		case "held", "kept": // the daemon has it; Pi has not received it (kept: shown as not delivered)
 			payload["acceptance"], payload["execution"] = "pending", "not_started"
 		case "cancelled": // removed before Pi ran; its text went back to the person
 			payload["acceptance"], payload["execution"], payload["error_code"] = "rejected", "not_started", "cancelled_before_start"
@@ -1534,19 +1561,42 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			snapshotError(w, 409, "control_uncertain")
 			return
 		}
-		c.holdLocked(w, s, body.Message, body.CommandID, body.FirstChoice, questionSource != "")
+		c.holdLocked(w, s, body.Message, body.CommandID, body.FirstChoice, questionSource != "", agentDelivery(agent))
 		return
 	}
 	// A participant's message or a release still waits for this live Pi:
 	// the owner's send queues behind it, in arrival order, and is never
 	// joined with it (turn_modes_linux.go).
-	if kind == "send" && len(s.guestHeld) > 0 {
+	if kind == "send" && (len(s.guestHeld) > 0 || heldAlone(s.held)) {
 		if archiveState != "active" || body.FirstChoice != nil {
 			c.mu.Unlock()
 			snapshotError(w, 409, "control_uncertain")
 			return
 		}
-		c.holdBehindGuestLocked(w, s, body.Message, body.CommandID, questionSource != "")
+		c.holdBehindGuestLocked(w, s, body.Message, body.CommandID, questionSource != "", agentDelivery(agent))
+		return
+	}
+	// Messages from before a restart are on their way into Pi's queue again:
+	// a newer one does not overtake them.
+	if kind != "send" && (len(s.held) > 0 && s.held[0].kind != "") && (s.state == "accepted" || s.state == "pending") && archiveState == "active" && !c.closed && !s.aborting && len(s.commands) < maxConversationCommands && len(s.held) < maxHeldMessages {
+		h := heldMessage{id: body.CommandID, text: body.Message, seq: s.nextHeldSeq(), questionReply: questionSource != "", kind: kind, alone: true}
+		if c.keepUnsentLocked(s, unsentMessage{ID: h.id, Kind: kind, Text: h.text, Seq: h.seq, QuestionReply: h.questionReply, Delivery: agentDelivery(agent)}, nil) != nil {
+			c.mu.Unlock()
+			snapshotError(w, 503, "native_source_unavailable")
+			return
+		}
+		s.commands[h.id] = true
+		// Behind the ones that also go to the queue, ahead of later sends.
+		at := 0
+		for at < len(s.held) && s.held[at].kind != "" {
+			at++
+		}
+		s.held = append(s.held[:at:at], append([]heldMessage{h}, s.held[at:]...)...)
+		c.receipt(s, h.id, "held")
+		c.invalidateLocked(s)
+		c.mu.Unlock()
+		go c.feedQueue(s)
+		historyJSON(w, map[string]any{"schema_version": 1, "command_id": body.CommandID, "state": "pending"})
 		return
 	}
 	// A child whose input this daemon has closed (a cut-off write) is ending:
@@ -1595,6 +1645,14 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			snapshotError(w, 503, "native_source_unavailable")
 			return
 		}
+	}
+	kept := unsentMessage{ID: body.CommandID, Kind: kind, Text: body.Message, Seq: s.nextHeldSeq(), QuestionReply: questionSource != "", Delivery: agentDelivery(agent), Choice: body.FirstChoice}
+	if c.keepUnsentLocked(s, kept, &message, ids[:len(ids)-1]...) != nil {
+		c.mu.Unlock()
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
+	if kind == "send" {
 		s.held, s.heldChoice, s.lazy = nil, nil, false
 	}
 	s.commands[body.CommandID] = true
@@ -1688,6 +1746,7 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.unsentOutcomeLocked(s, ids, accepted, reply.Handled, err)
 	if err == nil && !accepted {
 		for key, write := range s.questionWrites {
 			if write.id == ids[len(ids)-1] {
@@ -1851,7 +1910,7 @@ func (c *ConversationController) observe(w http.ResponseWriter, r *http.Request,
 	// Pi may await a dialog in agent_start before publishing that event.
 	// An accepted turn waiting there still needs the browser's Stop control.
 	runActive := s.shownActive() || (s.state == "accepted" && (s.questionID != "" || s.aborting))
-	held, heldOthers := heldView(s.held), heldOthersView(s.held)
+	held, heldOthers, undelivered := heldView(s.held), heldOthersView(s.held), s.undeliveredView(c.home)
 	startProblem, interrupted := s.startProblem, s.interrupted
 	_, awake, resting := c.restOf(s)
 	var recapFailed map[string]string
@@ -1963,7 +2022,7 @@ func (c *ConversationController) observe(w http.ResponseWriter, r *http.Request,
 		continuation = "unproven"
 	}
 	c.mu.Unlock()
-	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": s.workspace, "state": state, "run_active": runActive, "presence_available": hasHandle, "startup_choice": startupChoice, "goal_model_unavailable": s.goalModelUnavailable, "continuation": continuation, "command_id": command, "ack": ack, "send_receipt": receipt, "turn_settled": settlement, "auth_error": authError, "pending_question": question, "event_cursor": cursor, "journal_cursor": position, "events": events, "event_loss": lost, "native_history": history, "native_revision": revision, "history_query": "/api/v1/agents/pi:" + id + "/history", "queue": map[string]any{"revision": queueRevision, "steering": queueSteering, "follow_up": queueFollowUp}, "held": held, "held_others": heldOthers, "start_problem": startProblem, "interrupted": interrupted, "interrupted_turn": interruptedTurn, "bash": bash, "recap_failure": recapFailed})
+	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": s.workspace, "state": state, "run_active": runActive, "presence_available": hasHandle, "startup_choice": startupChoice, "goal_model_unavailable": s.goalModelUnavailable, "continuation": continuation, "command_id": command, "ack": ack, "send_receipt": receipt, "turn_settled": settlement, "auth_error": authError, "pending_question": question, "event_cursor": cursor, "journal_cursor": position, "events": events, "event_loss": lost, "native_history": history, "native_revision": revision, "history_query": "/api/v1/agents/pi:" + id + "/history", "queue": map[string]any{"revision": queueRevision, "steering": queueSteering, "follow_up": queueFollowUp}, "held": held, "held_others": heldOthers, "undelivered": undelivered, "start_problem": startProblem, "interrupted": interrupted, "interrupted_turn": interruptedTurn, "bash": bash, "recap_failure": recapFailed})
 }
 
 // answerQuestion spends the native request ID before touching Pi. This uncorrelated
@@ -2045,6 +2104,15 @@ func (c *ConversationController) answerQuestion(w http.ResponseWriter, r *http.R
 			return
 		}
 	}
+	if text, ok := value.(string); ok && kind != "approval" && strings.TrimSpace(text) != "" {
+		// The tool that asked may be cut off before its result is in
+		// history; the words are the person's all the same. A yes or no, and
+		// an approval, are not kept: they are asked again.
+		prompt, _ := s.question["prompt"].(string)
+		if answerID, ok := uuid(); ok {
+			_ = c.keepUnsentLocked(s, unsentMessage{ID: answerID, Kind: "answer", Text: text, Question: prompt}, &text)
+		}
+	}
 	s.spentQuestions[body.RequestID] = true
 	s.questionID = ""
 	s.question = nil
@@ -2098,6 +2166,18 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 	s.ack = "pending"
 	s.command = body.CommandID
 	s.clearStop, s.clearReturn = body.Unanswered, nil
+	// Asked back: whatever happens to this request, they do not go by
+	// themselves after a restart.
+	taken := []string{}
+	if !s.unsent.empty() {
+		for i := range s.unsent.Messages {
+			if m := &s.unsent.Messages[i]; m.Sent != nil && (m.Kind == "steer" || m.Kind == "follow_up" || body.Unanswered) && m.Problem == "" && s.commands[m.ID] {
+				m.Taken = true
+				taken = append(taken, m.ID)
+			}
+		}
+		_ = c.saveUnsentLocked(s)
+	}
 	if c.journal != nil {
 		c.journal.appendInvalidation("pi:" + id)
 	}
@@ -2123,6 +2203,15 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 		c.journal.appendInvalidation("pi:" + id)
 	}
 	accepted := err == nil && reply.Accepted
+	if !c.closed && accepted {
+		c.dropUnsentLocked(s, taken...)
+	} else if !c.closed && err == nil {
+		for _, id := range taken {
+			if m := s.unsent.find(id); m != nil {
+				m.Taken = false
+			}
+		}
+	}
 	unanswered := s.clearReturn
 	s.clearStop, s.clearReturn = false, nil
 	// A correlated clear receipt remains valid even if Pi exits or a stop races

@@ -196,7 +196,7 @@ func runFakePi(args []string) {
 			mu.Lock()
 			if busy && s.run != nil {
 				if _, err := os.Stat(filepath.Join(filepath.Dir(home), "fakepi-restarting")); err == nil {
-					s.append(map[string]any{"type": "custom", "customType": "oh-restart-stop", "data": map[string]any{"schema_version": 1}})
+					s.append(map[string]any{"type": "custom", "customType": "oh-restart-stop", "data": map[string]any{"schema_version": 1, "queue": "kept"}})
 				}
 			}
 			idle := s.abortRun()
@@ -207,6 +207,47 @@ func runFakePi(args []string) {
 			}
 			os.Exit(0)
 		})
+	}
+	finishQueue := func(prompt string, run, idle chan struct{}) {
+		// Deliver steering at a turn boundary, then follow-ups after completion.
+		// Keep the synthetic work slow enough to exercise queue clear races.
+		for {
+			mu.Lock()
+			var next string
+			if s.aborted() {
+				busy = false
+				s.endRun()
+				mu.Unlock()
+				emit(map[string]any{"type": "agent_settled", "aborted": true})
+				close(idle)
+				break
+			}
+			if len(steering) > 0 {
+				next = steering[0]
+				steering = steering[1:]
+			} else if len(followUp) > 0 {
+				next = followUp[0]
+				followUp = followUp[1:]
+			}
+			if next != "" {
+				queueUpdate()
+			} else {
+				busy = false
+				s.endRun()
+			}
+			mu.Unlock()
+			if next == "" {
+				emit(map[string]any{"type": "agent_settled", "aborted": false})
+				close(idle)
+				break
+			}
+			// The queue update and the next native user entry are separate
+			// events. Give the browser a frame between them in the probe.
+			if prompt == "Synthetic position check: queued" && s.pause(run, 350*time.Millisecond) {
+				continue
+			}
+			s.turn(next, run, emit)
+		}
 	}
 	// The companion's bridge, for the multiplayer journeys (fakepi_bridge.go).
 	bridge := &fakeBridge{s: s, emit: emit, written: map[string]bool{},
@@ -223,13 +264,7 @@ func runFakePi(args []string) {
 			mu.Unlock()
 			go func() {
 				work(run)
-				mu.Lock()
-				aborted := s.aborted()
-				busy = false
-				s.endRun()
-				mu.Unlock()
-				emit(map[string]any{"type": "agent_settled", "aborted": aborted})
-				close(idle)
+				finishQueue("", run, idle)
 			}()
 			return true
 		}}
@@ -459,45 +494,7 @@ func runFakePi(args []string) {
 				if strings.Contains(prompt, "fixture jatkumo") {
 					syntheticHandoffOffer(args, home, prompt == "fixture jatkumo model")
 				}
-				// Deliver steering at a turn boundary, then follow-ups after completion.
-				// Keep the synthetic work slow enough to exercise queue clear races.
-				for {
-					mu.Lock()
-					var next string
-					if s.aborted() {
-						busy = false
-						s.endRun()
-						mu.Unlock()
-						emit(map[string]any{"type": "agent_settled", "aborted": true})
-						close(idle)
-						break
-					}
-					if len(steering) > 0 {
-						next = steering[0]
-						steering = steering[1:]
-					} else if len(followUp) > 0 {
-						next = followUp[0]
-						followUp = followUp[1:]
-					}
-					if next != "" {
-						queueUpdate()
-					} else {
-						busy = false
-						s.endRun()
-					}
-					mu.Unlock()
-					if next == "" {
-						emit(map[string]any{"type": "agent_settled", "aborted": false})
-						close(idle)
-						break
-					}
-					// The queue update and the next native user entry are separate
-					// events. Give the browser a frame between them in the probe.
-					if prompt == "Synthetic position check: queued" && s.pause(run, 350*time.Millisecond) {
-						continue
-					}
-					s.turn(next, run, emit)
-				}
+				finishQueue(prompt, run, idle)
 			}(req.Message)
 		}
 	}

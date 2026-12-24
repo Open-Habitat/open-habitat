@@ -1180,7 +1180,12 @@ esac
 					if r.URL.Query().Get("transport_only") != "1" {
 						// A restart receipt means the old native writers and
 						// ownership fences are gone, not just cancellation queued.
-						conversationHandlers[i].Load().(*daemon.ConversationController).FixtureShutdown()
+						old := conversationHandlers[i].Load().(*daemon.ConversationController)
+						if r.URL.Query().Get("crash") == "1" {
+							old.FixtureCrash()
+						} else {
+							old.FixtureShutdown()
+						}
 						conversations, cancel := conversationFactories[i]()
 						previous := conversationCancels[i]
 						conversationHandlers[i].Store(conversations)
@@ -1213,6 +1218,7 @@ esac
 				}
 				// Tests explicitly discard the previous synthetic daemon incarnation.
 				for i, current := range conversationHandlers {
+					current.Load().(*daemon.ConversationController).FixtureForgetUnsent()
 					conversations, cancel := conversationFactories[i]()
 					previous := conversationCancels[i]
 					current.Store(conversations)
@@ -1535,6 +1541,17 @@ esac
 					return
 				}
 				w.WriteHeader(204)
+				return
+			case "/fixture/wake-resting":
+				// The minute's check that continues cut turns and what waited.
+				waking := filepath.Join(tmp, "fakepi-waking")
+				if err := os.WriteFile(waking, nil, 0600); err != nil {
+					http.Error(w, "fixture failed", 500)
+					return
+				}
+				conversationHandlers[0].Load().(*daemon.ConversationController).FixtureWakeResting(r.Context())
+				_ = os.Remove(waking)
+				w.WriteHeader(http.StatusNoContent)
 				return
 			case "/fixture/due-wakes":
 				fired := conversationHandlers[0].Load().(*daemon.ConversationController).FixtureFireWakes(r.Context())

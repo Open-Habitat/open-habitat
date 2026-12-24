@@ -504,6 +504,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				}
 			}
 		}
+		undelivered := map[string]bool{}
 		if controller != nil {
 			for _, raw := range agents {
 				agent := raw.(map[string]any)
@@ -522,6 +523,9 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				if active := controller.sessions[id]; active != nil {
 					agent["run_active"] = active.shownActive()
 					agent["pending_question"] = active.question
+					if len(active.undeliveredView(nativeHome)) > 0 {
+						undelivered["pi:"+id] = true
+					}
 					if !active.dead && agent["process"] == "daemon_managed_live" {
 						agent["reply_wait"] = "none"
 						if active.runActive {
@@ -710,6 +714,9 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				if live {
 					agent["failure"] = "turn_error"
 				}
+			}
+			if undelivered[agent["agent_id"].(string)] && agent["archive"] == "active" {
+				agent["failure"] = "undelivered"
 			}
 			// Also while typing has woken Pi and the person's message has not
 			// reached it: the cut turn is still the last thing in history.

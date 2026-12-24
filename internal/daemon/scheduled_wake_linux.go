@@ -1303,7 +1303,7 @@ func (c *ConversationController) deliverWake(ctx context.Context, w scheduledWak
 		}
 		c.mu.Lock()
 		old := c.sessions[id]
-		if c.closed || old != nil && (liveChild(old) || old.state != "stopped" && old.state != "start_failed" || len(old.held) > 0) {
+		if c.closed || old != nil && (liveChild(old) || old.state != "stopped" && old.state != "start_failed" || len(old.held) > 0 || old.restored) {
 			c.mu.Unlock()
 			release()
 			return "busy", true
@@ -1403,7 +1403,38 @@ func (c *ConversationController) deliverWake(ctx context.Context, w scheduledWak
 		}
 		release()
 	}
+	// agent_start comes before Pi writes the wake to its history. Recorded as
+	// fired now, a stop in between would lose it; still pending, it is asked
+	// again and the companion answers that this Pi has it.
+	for deadline := time.Now().Add(3 * time.Second); !c.nativeCarries(s, w.ID); time.Sleep(50 * time.Millisecond) {
+		c.mu.Lock()
+		gone := c.closed || c.sessions[id] != s || s.dead
+		c.mu.Unlock()
+		if gone || time.Now().After(deadline) || ctx.Err() != nil {
+			return "unconfirmed", true
+		}
+	}
 	return "", false
+}
+
+// nativeCarries reports whether the end of a conversation's native history
+// names id, which Habitat gave to one entry.
+func (c *ConversationController) nativeCarries(s *conversation, id string) bool {
+	c.mu.Lock()
+	path := s.historyPath
+	c.mu.Unlock()
+	if path == "" {
+		path, _ = c.rewindSessionPath(s.id)
+	}
+	f, info, ok := openNative(path, c.cfg.UID)
+	if !ok {
+		return false
+	}
+	defer f.Close()
+	const tail = 4 << 20
+	b := make([]byte, min(info.Size(), tail))
+	n, _ := f.ReadAt(b, info.Size()-int64(len(b)))
+	return bytes.Contains(b[:n], []byte(id))
 }
 
 // FixtureFireWakes runs a real scheduler pass on the synthetic host.

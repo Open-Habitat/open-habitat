@@ -108,6 +108,19 @@ func (c *ConversationController) startCommand(w http.ResponseWriter, r *http.Req
 		snapshotError(w, 409, "control_uncertain")
 		return
 	}
+	typed := "!" + body.Command
+	if body.ExcludeFromContext {
+		typed = "!" + typed
+	}
+	var sent *string
+	if !notRunning(s) {
+		sent = &body.Command
+	}
+	if c.keepUnsentLocked(s, unsentMessage{ID: body.CommandID, Kind: "bash", Text: typed}, sent) != nil {
+		c.mu.Unlock()
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
 	s.commands[body.CommandID] = true
 	run := &bashRun{commandID: body.CommandID, command: body.Command, excludeFromContext: body.ExcludeFromContext, state: "held", wrote: make(chan struct{})}
 	s.bash = run
@@ -190,6 +203,9 @@ func (c *ConversationController) runBash(s *conversation, run *bashRun) {
 		run.aborting = false
 		if ok {
 			run.state, run.exitCode, run.truncated = outcome.State, outcome.ExitCode, outcome.Truncated
+			if !c.closed {
+				c.dropUnsentLocked(s, run.commandID)
+			}
 		} else {
 			run.state = "uncertain"
 		}
@@ -224,6 +240,7 @@ func (c *ConversationController) abortCommand(w http.ResponseWriter, r *http.Req
 	s.commands[body.CommandID] = true
 	if run.state == "held" {
 		run.state = "not_started"
+		c.dropUnsentLocked(s, run.commandID)
 		// A Pi started only for this command has nothing left to do.
 		stopChild := s.state == "starting" && s.lazy && len(s.held) == 0 && !s.dead
 		if stopChild {
@@ -242,6 +259,7 @@ func (c *ConversationController) abortCommand(w http.ResponseWriter, r *http.Req
 	if !run.writing {
 		// Dispatched but not yet written: it never reaches Pi.
 		run.state = "not_started"
+		c.dropUnsentLocked(s, run.commandID)
 		c.invalidateLocked(s)
 		c.mu.Unlock()
 		historyJSON(w, map[string]any{"schema_version": 1, "command_id": body.CommandID, "state": "accepted"})

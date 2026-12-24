@@ -69,6 +69,15 @@ type agentReplay struct {
 	quote                     *agentblock.Quote
 }
 
+// agentDelivery is how an agent asked for its message to go, "" for the
+// person's own.
+func agentDelivery(agent *agentMessage) string {
+	if agent == nil {
+		return ""
+	}
+	return agent.delivery
+}
+
 // agentDigest names an agent message's content: what the agent chose. The
 // sender is left out; it is the launch, which may have ended since.
 func agentDigest(delivery, text, quote string) [32]byte {
@@ -100,6 +109,9 @@ func (c *ConversationController) agentReplayLocked(s *conversation, id string, r
 	outcome := rec.outcome
 	if receipt := s.receipts[id]; receipt != "" {
 		outcome = receipt
+	}
+	if outcome == "kept" {
+		outcome = "undelivered" // the owner has it, with a press to send it
 	}
 	state := "pending"
 	if outcome == "held" {

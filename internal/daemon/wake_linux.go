@@ -31,6 +31,9 @@ import (
 // 2026-11-23). A crash leaves no mark; an idle conversation's turn was not
 // cut, and its cut-off waits keep the rule above.
 //
+// Messages a planned stop left waiting (unsent_linux.go) go on the same way:
+// after the cut turn has begun again, or as the start of a turn of their own.
+//
 // The facts are native: the branch says what was cut off and what the agent
 // was already told (the catch-up), Taskfleet says whether a run settled. The
 // wake starts Pi like typing does and asks the companion to give the agent
@@ -88,8 +91,16 @@ func (c *ConversationController) wakeWaitingRests(ctx context.Context, now time.
 		}
 		// A turn the daemon's own graceful stop cut is woken at once, whatever
 		// it waited for: the catch-up names its cut waits too, in one message.
+		// Messages that waited in its queue go on after it (unsent_linux.go).
 		if cut {
 			c.wakeRest(ctx, w, "turn_cut", now)
+			continue
+		}
+		c.mu.Lock()
+		restored := w.handle != nil && w.handle.restored
+		c.mu.Unlock()
+		if restored {
+			c.startRestored(ctx, w.handle)
 			continue
 		}
 		if len(waits) == 0 {
@@ -123,7 +134,7 @@ func (c *ConversationController) waitingRests(now time.Time) []waitingRest {
 	for id, s := range c.sessions {
 		// The person stopped this handle: even a rest kept from an
 		// earlier stop (an unused typing wake) is theirs now.
-		if s.waitChecked || s.stopCause == "person" || liveChild(s) || s.state != "stopped" || len(s.held) > 0 {
+		if s.waitChecked || s.stopCause == "person" || liveChild(s) || s.state != "stopped" || len(s.held) > 0 && !s.restored {
 			continue
 		}
 		if at, ok := c.autoWoke[id]; ok && now.Sub(at) < wakeCooldown {
@@ -342,7 +353,7 @@ func (c *ConversationController) wakeRest(ctx context.Context, w waitingRest, re
 	}
 	c.mu.Lock()
 	old := c.sessions[w.id]
-	if c.closed || old != w.handle || old != nil && (liveChild(old) || old.state != "stopped" || len(old.held) > 0) {
+	if c.closed || old != w.handle || old != nil && (liveChild(old) || old.state != "stopped" || len(old.held) > 0 && !old.restored) {
 		// Someone else started or controls it meanwhile.
 		c.mu.Unlock()
 		release()
@@ -368,6 +379,13 @@ func (c *ConversationController) wakeRest(ctx context.Context, w waitingRest, re
 			// Busy places or a passing failure: the next check tries again.
 		default:
 			c.waitSettledFor(waitingRest{id: w.id, handle: old})
+			c.mu.Lock()
+			restored := old.restored
+			c.mu.Unlock()
+			if restored {
+				// Messages wait too: their start says what is wrong.
+				c.startRestored(ctx, old)
+			}
 		}
 		skip(problem)
 		return
@@ -392,12 +410,21 @@ func (c *ConversationController) wakeRest(ctx context.Context, w waitingRest, re
 	// From here until the wake's turn begins, a message the person sends is
 	// held for after it (sendKind), so the two never race into Pi.
 	c.mu.Lock()
-	ready := !c.closed && c.sessions[w.id] == s && s.state == "idle" && !s.dead && liveChild(s) && !s.told && heldActivity(s) == ""
+	ready := !c.closed && c.sessions[w.id] == s && s.state == "idle" && !s.dead && liveChild(s) && !s.told && (heldActivity(s) == "" || s.wakeFirst && !s.runActive)
 	if ready {
 		s.waking = true
 	}
 	c.mu.Unlock()
 	if !ready {
+		c.mu.Lock()
+		held := s.wakeFirst
+		if held {
+			s.waking, s.wakeFirst = false, false
+		}
+		c.mu.Unlock()
+		if held {
+			c.deliverHeld(s)
+		}
 		skip("not_ready")
 		return
 	}
@@ -436,13 +463,14 @@ func (c *ConversationController) wakeRest(ctx context.Context, w waitingRest, re
 			time.Sleep(100 * time.Millisecond)
 		}
 		c.mu.Lock()
-		s.waking = false
+		s.waking, s.wakeFirst = false, false
 		c.mu.Unlock()
 		c.deliverHeld(s)
+		c.feedQueue(s)
 		return
 	}
 	c.mu.Lock()
-	s.waking = false
+	s.waking, s.wakeFirst = false, false
 	var marked []*conversation
 	// Declined once, this rest is not tried again: the next is a new handle.
 	s.waitChecked = true

@@ -975,6 +975,11 @@ func (c *ConversationController) runOutcome(agentID string, started, now time.Ti
 			c.mu.Unlock()
 			return scheduleOutcome{state: "asks", ended: stamp(now)}
 		}
+		if s.restored {
+			// Its prompt waited over a restart and goes on by itself.
+			c.mu.Unlock()
+			return scheduleOutcome{state: "running"}
+		}
 		if alive && (s.runActive || s.waking || len(s.held) > 0 || s.state == "starting" || s.state == "pending" || s.state == "accepted") {
 			c.mu.Unlock()
 			return scheduleOutcome{state: "running"}

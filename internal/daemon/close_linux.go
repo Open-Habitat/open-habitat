@@ -114,7 +114,7 @@ func (c *ConversationController) closeEmptyInput(w http.ResponseWriter, ctx cont
 		code := ""
 		working := s.state == "starting" || s.state == "stopping" || liveChild(s) && s.state != "idle"
 		switch {
-		case len(s.held) != 0:
+		case len(s.held) != 0 || !s.unsent.empty():
 			code = "undelivered_messages"
 		case s.acceptedMessages != 0 || (live && len(s.commands) != 0):
 			code = "not_empty"

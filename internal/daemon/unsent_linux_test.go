@@ -1,0 +1,338 @@
+//go:build linux
+
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/open-habitat/open-habitat/internal/testpython"
+)
+
+// restart is a planned stop and the next daemon.
+func (h *heldHarness) restart(stop func()) (*ConversationController, func()) {
+	stop()
+	c, next := h.daemon()
+	return c, next
+}
+
+// The first message of a new conversation is held while Pi starts, and no
+// history remembers the conversation yet. A restart then keeps both.
+func TestAMessageHeldForAFirstStartSurvivesARestart(t *testing.T) {
+	for _, crash := range []bool{false, true} {
+		h := newHeldHarness(t)
+		h.setFile("start-delay", "2")
+		first, stop := h.daemon()
+		id := h.create(first)
+		for _, m := range [][2]string{{"Ensimmäinen", heldA}, {"Toinen", heldB}} {
+			if w := h.send(first, id, m[0], m[1]); w.Code != 200 {
+				t.Fatalf("send: %d %s", w.Code, w.Body.String())
+			}
+		}
+		if crash {
+			h.daemonCrash(first)
+		} else {
+			stop()
+		}
+		h.setFile("start-delay", "")
+		c, stopSecond := h.daemon()
+		code, view := h.status(c, id)
+		if code != 200 || view.WorkspaceID != h.workspace {
+			t.Fatalf("crash=%v: the conversation is gone: %d %+v", crash, code, view)
+		}
+		if info, err := os.Stat(filepath.Join(h.root, "pi-owners", id+unsentSuffix)); err != nil || info.Mode().Perm() != 0600 {
+			t.Fatalf("record on disk: %v %v", info, err)
+		}
+		c.wakeWaitingRests(context.Background(), time.Now())
+		if crash {
+			if left := h.undelivered(c, id); len(left) != 2 || left[0].Text != "Ensimmäinen" || !left[1].Certain || len(h.prompts()) != 0 {
+				t.Fatalf("after a crash: %+v, prompts %q", left, h.prompts())
+			}
+			if w := h.resolve(c, id, heldA, "discard"); w.Code != 200 {
+				t.Fatalf("discard: %d %s", w.Code, w.Body.String())
+			}
+			if w := h.resolve(c, id, heldB, "send"); w.Code != 200 {
+				t.Fatalf("send: %d %s", w.Code, w.Body.String())
+			}
+		}
+		h.eventually("delivered", func() bool { return h.receipt(c, id, heldB) == "accepted" })
+		want := map[bool]string{false: "Ensimmäinen\n\nToinen", true: "Toinen"}[crash]
+		if got := h.prompts(); len(got) != 1 || got[0] != want {
+			t.Fatalf("crash=%v: prompts %q", crash, got)
+		}
+		stopSecond()
+	}
+}
+
+// A message from another conversation is never joined with the person's, and
+// its sender's key still answers after the restart.
+func TestAnAgentsMessageSurvivesARestartOnItsOwn(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("start-fail", "1")
+	first, stop := h.daemon()
+	id := h.create(first)
+	h.eventually("start failed", func() bool { _, v := h.status(first, id); return v.State == "start_failed" })
+	if code, reply := h.agentFollowUp(first, id, "Tee yhteenveto."); code != 200 {
+		t.Fatalf("agent message: %d %v", code, reply)
+	}
+	h.setFile("start-fail", "")
+	c, stopSecond := h.restart(stop)
+	defer stopSecond()
+	if code, reply := h.agentFollowUp(c, id, "Tee yhteenveto."); code != 200 || reply["outcome"] != "held" {
+		t.Fatalf("the sender's repeat after a restart: %d %v", code, reply)
+	}
+	if code, _ := h.agentFollowUp(c, id, "Jotain muuta."); code != 409 {
+		t.Fatalf("another text under the same key: %d", code)
+	}
+	c.wakeWaitingRests(context.Background(), time.Now())
+	h.eventually("delivered", func() bool { return h.receipt(c, id, neverStartedKey) == "accepted" })
+	if got := h.prompts(); len(got) != 1 || !strings.HasPrefix(got[0], "<agent-message ") || strings.Count(got[0], "Tee yhteenveto.") != 1 {
+		t.Fatalf("prompts %q", got)
+	}
+}
+
+// Messages that waited are separate prompts in their order, and one sent
+// before the check runs follows them.
+func TestRestoredMessagesKeepTheirOrderAndANewOneFollows(t *testing.T) {
+	h := newHeldHarness(t)
+	first, stop := h.daemon()
+	id := h.create(first)
+	h.send(first, id, "Alku", heldA)
+	h.eventually("settled", func() bool { _, v := h.status(first, id); return v.State == "idle" && len(h.prompts()) == 1 })
+	stop()
+	path, _ := first.rewindSessionPath(id)
+	rec := unsentRecord{SchemaVersion: 1, Stopped: stamp(time.Now()), Messages: []unsentMessage{
+		{ID: heldB, Kind: "follow_up", Text: "Jono yksi", At: stamp(time.Now()), Seq: 1},
+		{ID: heldC, Kind: "follow_up", Text: "Jono kaksi", At: stamp(time.Now()), Seq: 2},
+	}}
+	b, _ := json.Marshal(rec)
+	if err := os.WriteFile(filepath.Join(h.root, "pi-owners", id+unsentSuffix), b, 0600); err != nil || path == "" {
+		t.Fatal(err, path)
+	}
+	c, stopSecond := h.daemon()
+	defer stopSecond()
+	if w := h.send(c, id, "Uusi", heldD); w.Code != 200 {
+		t.Fatalf("send behind restored: %d %s", w.Code, w.Body.String())
+	}
+	// A repeat of a command from before the restart is that message.
+	if w := h.send(c, id, "Jono yksi", heldB); w.Code != 200 {
+		t.Fatalf("repeat: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("all delivered", func() bool { return h.receipt(c, id, heldD) == "accepted" })
+	h.eventually("record gone", func() bool {
+		_, err := os.Stat(filepath.Join(h.root, "pi-owners", id+unsentSuffix))
+		return os.IsNotExist(err)
+	})
+	var got []string
+	for _, p := range h.prompts() {
+		if strings.HasPrefix(p, "Jono") || p == "Uusi" {
+			got = append(got, p)
+		}
+	}
+	if strings.Join(got, "|") != "Jono yksi|Jono kaksi|Uusi" && len(h.lines("steered.log")) == 0 {
+		t.Fatalf("prompts %q", h.prompts())
+	}
+}
+
+// History decides, whatever a record says: a delivered text is not offered
+// again, an equal earlier one does not pass for it, and a message that could
+// be this one in other words makes the outcome unknown.
+func TestHistoryDecidesWhatWasDelivered(t *testing.T) {
+	at := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
+	line := func(minute int, text string) string {
+		b, _ := json.Marshal(map[string]any{"type": "message", "id": "e" + text[:1], "timestamp": stamp(at.Add(time.Duration(minute) * time.Minute)), "message": map[string]any{"role": "user", "content": []any{map[string]any{"type": "text", "text": text}}}})
+		return string(b) + "\n"
+	}
+	write := func(text string, minute int, offset int64) unsentMessage {
+		w := newUnsentWrite(text, false, offset)
+		w.At = stamp(at.Add(time.Duration(minute) * time.Minute))
+		return unsentMessage{ID: heldA, Kind: "follow_up", Text: text, Sent: w}
+	}
+	early := line(1, "jatka")
+	for _, tc := range []struct {
+		name, history string
+		m             unsentMessage
+		found         bool
+		absent        string
+	}{
+		{"delivered", early + line(3, "jatka"), write("jatka", 2, int64(len(early))), true, ""},
+		{"only an equal earlier one", early, write("jatka", 2, int64(len(early))), false, unsentUndelivered},
+		{"an earlier one, history size unknown", early, write("jatka", 2, -1), false, unsentUndelivered},
+		{"another message since", early + line(3, "Jatka vain"), write("jatka", 2, int64(len(early))), false, unsentUnknown},
+		// The clock was set back: the place in the file still tells.
+		{"delivered by a clock behind", early + line(0, "jatka"), write("jatka", 2, int64(len(early))), true, ""},
+	} {
+		path := filepath.Join(t.TempDir(), "s.jsonl")
+		if err := os.WriteFile(path, []byte(tc.history), 0600); err != nil {
+			t.Fatal(err)
+		}
+		seen, ok := readUnsentDeliveries(path, os.Geteuid(), unsentRecord{Messages: []unsentMessage{tc.m}})
+		if !ok || seen.found[tc.m.Sent.Batch] != tc.found {
+			t.Fatalf("%s: found %v (%v)", tc.name, seen.found, ok)
+		}
+		if !tc.found && seen.absent(tc.m) != tc.absent {
+			t.Fatalf("%s: %s, want %s", tc.name, seen.absent(tc.m), tc.absent)
+		}
+	}
+	// Two equal messages, one of them in history: one is left.
+	two := []unsentMessage{write("jatka", 2, 0), write("jatka", 3, 0)}
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	_ = os.WriteFile(path, []byte(line(4, "jatka")), 0600)
+	seen, _ := readUnsentDeliveries(path, os.Geteuid(), unsentRecord{Messages: two})
+	if !seen.found[two[0].Sent.Batch] || seen.found[two[1].Sent.Batch] {
+		t.Fatalf("equal texts: %v", seen.found)
+	}
+	// A slash command an extension may have run leaves no trace.
+	slash := write("/muistiinpano osta maitoa", 5, 0)
+	slash.Kind = "send"
+	if got := seen.absent(slash); got != unsentUnknown {
+		t.Fatalf("an extension's command: %s", got)
+	}
+}
+
+// A typed shell command is never run by a restart; its words are kept.
+func TestAHeldShellCommandIsKeptButNotRunAfterARestart(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("start-delay", "2")
+	first, stop := h.daemon()
+	id := h.create(first)
+	b, _ := json.Marshal(map[string]any{"command": "make puhdas", "command_id": heldA, "exclude_from_context": true})
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) { first.startCommand(w, r, id) }, string(b)); w.Code != 200 {
+		t.Fatalf("command: %d %s", w.Code, w.Body.String())
+	}
+	c, stopSecond := h.restart(stop)
+	defer stopSecond()
+	c.wakeWaitingRests(context.Background(), time.Now())
+	left := h.undelivered(c, id)
+	if len(left) != 1 || left[0].Kind != "command" || left[0].Text != "!!make puhdas" {
+		t.Fatalf("undelivered: %+v", left)
+	}
+	if w := h.resolve(c, id, heldA, "send"); w.Code != 409 {
+		t.Fatalf("a press ran a shell command: %d %s", w.Code, w.Body.String())
+	}
+	if w := h.resolve(c, id, heldA, "discard"); w.Code != 200 || len(h.undelivered(c, id)) != 0 {
+		t.Fatalf("take back: %d %s", w.Code, w.Body.String())
+	}
+	if ran := h.lines("bash.log"); len(ran) != 0 {
+		t.Fatalf("the command ran: %q", ran)
+	}
+}
+
+// What the person took back, or already has in the field, does not return.
+func TestTakenBackMessagesDoNotReturnAfterARestart(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("start-delay", "2")
+	first, stop := h.daemon()
+	id := h.create(first)
+	h.send(first, id, "Peruttava", heldA)
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) { first.cancelHeld(w, r, id) }, `{"command_id":"`+heldB+`"}`); w.Code != 200 {
+		t.Fatalf("cancel: %d %s", w.Code, w.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(h.root, "pi-owners", id+unsentSuffix)); !os.IsNotExist(err) {
+		t.Fatalf("a taken-back message is still on disk: %v", err)
+	}
+	c, stopSecond := h.restart(stop)
+	defer stopSecond()
+	if left := h.undelivered(c, id); len(left) != 0 {
+		t.Fatalf("undelivered: %+v", left)
+	}
+}
+
+// An unreadable record may hold someone's words: it is set aside, and the
+// next message does not write over it.
+func TestADamagedRecordIsSetAside(t *testing.T) {
+	h := newHeldHarness(t)
+	first, stop := h.daemon()
+	id := h.create(first)
+	h.send(first, id, "Alku", heldA)
+	h.eventually("settled", func() bool { _, v := h.status(first, id); return v.State == "idle" && len(h.prompts()) == 1 })
+	stop()
+	name := filepath.Join(h.root, "pi-owners", id+unsentSuffix)
+	if err := os.WriteFile(name, []byte(`{"schema_version":1,"messages":[{"text":"puolik`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c, stopSecond := h.daemon()
+	defer stopSecond()
+	h.send(c, id, "Seuraava", heldB)
+	h.eventually("settled", func() bool { return len(h.prompts()) == 2 })
+	if b, err := os.ReadFile(name + ".damaged"); err != nil || !strings.Contains(string(b), "puolik") {
+		t.Fatalf("damaged record: %q %v", b, err)
+	}
+}
+
+// The message is refused while its record cannot be written: the text stays
+// where the person wrote it.
+func TestAMessageThatCannotBeKeptIsRefused(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.eventually("idle", func() bool { _, v := h.status(c, id); return v.State == "idle" })
+	owners := filepath.Join(h.root, "pi-owners")
+	if err := os.Chmod(owners, 0500); err != nil {
+		t.Fatal(err)
+	}
+	w := h.send(c, id, "Ei talteen", heldA)
+	_ = os.Chmod(owners, 0700)
+	if w.Code != 503 || len(h.prompts()) != 0 {
+		t.Fatalf("send without a record: %d %s, prompts %q", w.Code, w.Body.String(), h.prompts())
+	}
+	if w := h.send(c, id, "Ei talteen", heldA); w.Code != 200 {
+		t.Fatalf("the same command again: %d %s", w.Code, w.Body.String())
+	}
+}
+
+// A Pi that ends while Habitat lives on gives its queue back to the
+// conversation too.
+func TestAPiThatEndsLeavesItsMessageInTheConversation(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("prompt-exit", "1")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.eventually("idle", func() bool { _, v := h.status(c, id); return v.State == "idle" })
+	h.send(c, id, "Katoava", heldA)
+	h.eventually("shown as undelivered", func() bool {
+		left := h.undelivered(c, id)
+		return len(left) == 1 && left[0].Text == "Katoava" && left[0].Certain
+	})
+	if got := h.receipt(c, id, heldA); got != "kept" {
+		t.Fatalf("receipt: %q", got)
+	}
+	h.setFile("prompt-exit", "")
+	if w := h.resolve(c, id, heldA, "send"); w.Code != 200 {
+		t.Fatalf("press: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("delivered", func() bool { return h.receipt(c, id, heldA) == "accepted" })
+}
+
+func TestUndeliveredStatusMatchesItsContract(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	s := &conversation{id: heldA, unsent: &unsentRecord{Messages: []unsentMessage{
+		{ID: heldB, Kind: "steer", Text: "Viesti", At: stamp(time.Now()), Problem: unsentUndelivered},
+		{ID: heldC, Kind: "answer", Text: "Sininen", Question: "Mikä väri?", At: stamp(time.Now()), Problem: unsentUnknown},
+		{ID: heldD, Kind: "bash", Text: "!ls", At: stamp(time.Now()), Problem: unsentUnknown},
+		{ID: heldE, Kind: "steer", Text: "Vielä matkalla", At: stamp(time.Now())},
+	}}}
+	list := s.undeliveredView(c.home)
+	if len(list) != 3 {
+		t.Fatalf("list: %v", list)
+	}
+	if got := answerMessage(s.unsent.Messages[1]); got != "> Mikä väri?\n\nSininen" {
+		t.Fatalf("answer as a message: %q", got)
+	}
+	cmd := exec.Command(testpython.Validator(t), "-c", `import sys,runpy,json; m=runpy.run_path('../../scripts/validate-contracts.py'); m['Draft202012Validator']({'$ref':m['schemas']['pi-held.schema.json']['$id']+'#/$defs/undeliveredList'},registry=m['registry'],format_checker=m['format_checker']).validate(json.load(sys.stdin))`)
+	cmd.Stdin = strings.NewReader(mustJSON(list))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("schema: %s: %v", out, err)
+	}
+}

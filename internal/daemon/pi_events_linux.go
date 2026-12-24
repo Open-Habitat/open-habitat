@@ -244,6 +244,7 @@ func (c *ConversationController) drain(s *conversation) {
 		}
 		questionHandoffsSettled := frame.Type == "agent_settled" && len(s.questionHandoffs) > 0
 		noteQueueDelivery(s, frame.Type, raw)
+		c.noteUnsentEvent(s, frame.Type, raw)
 		if questionHandoffsSettled && c.journal != nil {
 			// Clearing the queue can reopen a question without a JSONL change
 			// of its own. Publish that the live answer projection changed.
@@ -339,6 +340,7 @@ func (c *ConversationController) drain(s *conversation) {
 							s.nativeQuestionWriteSeen(text)
 						}
 					}
+					c.noteUnsentQueued(s, q.Steering, q.FollowUp)
 					noteQueueTaken(s, q.Steering, q.FollowUp)
 					s.queueSteering, s.queueFollowUp = q.Steering, q.FollowUp
 					s.queueRevision++
@@ -516,7 +518,7 @@ func (c *ConversationController) drain(s *conversation) {
 			// A new turn's reply is judged afresh: the agent's section choice
 			// belonged to the turn before it.
 			c.supersedeAgentSection(s.id, time.Now())
-			s.waking = false // the wake's turn, or another, has begun
+			s.waking, s.wakeFirst = false, false // the wake's turn, or another, has begun
 			s.runActive = true
 			s.handoffStarting = false
 			s.runInitial = s.state != "pending" && s.state != "accepted"
@@ -570,6 +572,9 @@ func (c *ConversationController) drain(s *conversation) {
 			if s.state == "accepted" {
 				s.state = "idle"
 			}
+		}
+		if frame.Type == "agent_start" && s.state == "accepted" && len(s.held) > 0 && s.held[0].kind != "" {
+			go c.feedQueue(s)
 		}
 		// Messages held while a native run was active go out once it settles.
 		drain := settled && !s.aborting && len(s.held)+len(s.guestHeld) > 0 && s.state == "idle"

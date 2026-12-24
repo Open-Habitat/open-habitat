@@ -386,8 +386,10 @@ and pending question. Sessions started in a terminal can be read through
   is never joined with them; the attempt starts Pi again if nothing was
   starting it, and a `follow-up` waits for that start and queues behind
   their turn.
-  A held message lives only as long as the daemon; after a restart its
-  outcome is unknown, so check before sending it again under a new key.
+  A held or queued message outlives a restart of the daemon. After an
+  upgrade it goes on by itself; after a crash the owner sees it as not
+  delivered and decides (`outcome: undelivered`; `conversation show` lists
+  it under `undelivered`). Ask with the same key, never with a new one.
 - `queue show|delete` (`delete --held` for messages the daemon still holds),
   `turn interrupt`, `conversation stop` (ends Pi and its managed background tools),
   `continuation show` and `conversation resume`.

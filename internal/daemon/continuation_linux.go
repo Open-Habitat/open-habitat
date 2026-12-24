@@ -388,6 +388,7 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 		s.command = old.command
 		s.held, s.heldChoice, s.lazy, s.interrupted = old.held, old.heldChoice, old.lazy, old.interrupted
 		s.guestHeld, s.heldSeq = old.guestHeld, old.heldSeq
+		s.unsent = old.unsent
 		old.guestHeld = nil
 		s.bash = old.bash
 		old.held, old.heldChoice, old.bash = nil, nil, nil
@@ -400,6 +401,7 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 	s.recapOnly = kind == startRecap
 	s.backgroundSlot = kind == startRecap
 	s.autoWake = kind == startAutoWake
+	s.wakeFirst = s.autoWake && old != nil && old.restored
 	c.sessions[id] = s
 	if c.journal != nil {
 		c.journal.reset("pi:"+id, "idle")

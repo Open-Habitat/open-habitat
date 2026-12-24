@@ -111,6 +111,7 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		Prompt     string         `json:"prompt"`
 		WorkerRuns []string       `json:"worker_run_ids"`
 		Wake       map[string]any `json:"wake"`
+		Reason     string         `json:"reason"`
 		fixtureDisplay
 	}
 	if json.Unmarshal(scanner.Bytes(), &q) != nil {
@@ -181,6 +182,20 @@ func (b *fakeBridge) handle(conn net.Conn) {
 			b.s.reply(b.emit, reply)
 		})
 		data = map[string]any{"delivered": delivered}
+	case "wake":
+		// Habitat's own wake after a restart cut the turn: the catch-up is the
+		// turn, and what waited in the queue follows in it. Only for the case
+		// that asks (/fixture/wake-resting): elsewhere the minute's check finds
+		// the bridge unavailable, as before.
+		if _, err := os.Stat(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-waking")); err != nil {
+			return
+		}
+		data = map[string]any{"woken": b.start(func(run chan struct{}) {
+			b.emit(map[string]any{"type": "agent_start"})
+			b.custom("Synthetic catch-up", map[string]any{"customType": "oh-resume-catch-up", "schema_version": 1, "woke": q.Reason, "interrupted_turn": true,
+				"stopped": map[string]any{"cause": "restart", "at": time.Now().UTC().Format(time.RFC3339Nano)}, "processes": []any{}, "spinoffs": []any{}, "rearm": []any{}})
+			b.s.reply(b.emit, "Jatkoin katkennutta työtä.")
+		})}
 	case "scheduled_wake":
 		id := bridgeText(q.Wake, "id")
 		woken := q.Session == b.s.id && q.Generation == os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") && b.idle() && id != ""
