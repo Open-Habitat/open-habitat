@@ -1,5 +1,6 @@
 import { wakeFull } from "../components/wakeTime";
 import { formatDate, liveText } from "../i18n";
+import { listComma } from "../i18n/facts";
 import { schedulesText } from "../text/schedules";
 import {
   type Cadence,
@@ -39,7 +40,7 @@ export function cadenceText(c: Cadence): string {
     .map((d) => txt.weekdaysLong[dayIndex(d)]);
   return days.length === 1
     ? txt.weeklyOne(days[0], t)
-    : txt.weeklyMany(days.join(", "), t);
+    : txt.weeklyMany(days.join(listComma()), t);
 }
 
 /** The cadence in the middle of a sentence. */
@@ -54,7 +55,10 @@ export const fullTime = (s: string) => wakeFull(ms(s));
 /** "ma 30.11." */
 export function shortDay(s: string): string {
   const d = new Date(ms(s));
-  return `${txt.weekdaysShort[d.getDay()]} ${txt.date(d.getDate(), d.getMonth() + 1)}`;
+  return txt.day(
+    txt.weekdaysShort[d.getDay()],
+    txt.date(d.getDate(), d.getMonth() + 1),
+  );
 }
 export const clockOf = (s: string) =>
   formatDate(new Date(ms(s)), { hour: "numeric", minute: "2-digit" });

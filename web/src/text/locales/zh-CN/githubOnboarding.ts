@@ -28,7 +28,7 @@ export default locale("zh-CN", githubOnboardingText, {
   inProgress: (n) => `正在获取${n}个代码仓库`,
   connected: "已连接",
   skipped: "已跳过",
-  abort: "中止入门设置并退出登录",
+  abort: "停止入门设置并退出登录",
   finishing: "正在完成入门设置…",
   sessionUnconfirmed: "尚未确认登录会话。",
   identityTitle: "Git身份",

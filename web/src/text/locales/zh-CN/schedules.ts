@@ -46,7 +46,8 @@ export default locale("zh-CN", schedulesText, {
   monthly: (d, t) => `每月${d}日${t}`,
   clock: (hh, mm) => `${hh}:${mm}`,
   full: (weekday, date, time) => `${date}（${weekday}）${time}`,
-  date: (d, m) => `${m}月${d}日`,
+  date: (d, m) => `${m}/${d}`,
+  day: (weekday, date) => `${date}（${weekday}）`,
   nextRun: "下次运行",
   noRuns: {
     person: (day) => `不会运行：你已于${day}暂停`,

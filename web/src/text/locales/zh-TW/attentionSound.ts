@@ -6,7 +6,7 @@ export default locale("zh-TW", attentionSoundText, {
     kalimba: ["卡林巴琴", "撥響拇指琴的三根琴鍵。"],
     marimba: ["馬林巴琴", "在木製琴鍵上敲三下。"],
     vibrafoni: ["顫音琴", "兩片金屬琴鍵，帶著柔和的顫音。"],
-    "tunnus-puu": ["主題旋律·木琴", "用馬林巴琴演奏的Habitat主題旋律。"],
+    "tunnus-puu": ["主題旋律（木琴）", "用馬林巴琴演奏的Habitat主題旋律。"],
     pisara: ["水滴", "水滴落入水中。"],
     lasit: ["玻璃杯", "兩個玻璃杯輕碰。"],
     tuulikello: ["風鈴", "五根音管隨風作響。"],
@@ -59,7 +59,7 @@ export default locale("zh-TW", attentionSoundText, {
   workspacesDesc:
     "每個工作區使用不同的提示音，一聽就知道是哪個完成了。同樣從這十種提示音中選擇。",
   noWorkspaces: "還沒有工作區。",
-  sameAsDefault: (name) => `與上方相同（${name}）`,
+  sameAsDefault: (name) => `同上（${name}）`,
   workspaceLabel: (workspace) => `工作區${workspace}的提示音`,
   listenWorkspace: (workspace) => `試聽工作區${workspace}的提示音`,
   device: "在此裝置上",

@@ -69,6 +69,8 @@ const fi = {
   full: (weekday: string, date: string, time: string) =>
     `${weekday} ${date} klo ${time}`,
   date: (d: number, m: number) => `${d}.${m}.`,
+  /** The weekday and date of a run, without its time. */
+  day: (weekday: string, date: string) => `${weekday} ${date}`,
   // The hero.
   nextRun: "Seuraava ajo",
   noRuns: {
@@ -334,6 +336,7 @@ export const schedulesText = catalog(
     clock: (hh, mm) => `${hh}:${mm}`,
     full: (weekday, date, time) => `${weekday} ${date} at ${time}`,
     date: (d, m) => `${m}/${d}`,
+    day: (weekday, date) => `${weekday} ${date}`,
     nextRun: "Next run",
     noRuns: {
       person: (day) => `No runs: you paused it ${day}`,

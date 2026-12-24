@@ -194,7 +194,7 @@ locale("zh-CN", integrationsText, {
   himalaya: (command) => <>智能体使用{command}获取和读取邮件，并撰写草稿</>,
   skill: "智能体通过personal-data技能使用此项",
   codeHosts: "代码托管服务",
-  dataForAgents: "供智能体使用的数据",
+  dataForAgents: "智能体可用数据",
   limitsLead: "对于你在此处连接的账号，智能体可以使用服务授予的一切权限。",
   limitsBody:
     "如果授权允许，它们可以用你的名义发送邮件、更改日历，以及编辑或删除文件；而且，已连接的消息或文件中可能包含智能体会尝试遵循的指令。授予的权限是服务自身设定的边界：即使智能体出错，或有人试图操纵它，这一边界仍然有效。但它无法防止以下情况：",
@@ -453,8 +453,7 @@ locale("zh-CN", integrationsText, {
   finalSyncFailed: (google) =>
     `更改前需要再次双向同步文件，但未能成功。该账号仍以原有级别工作${google ? "，旧登录未被撤销。" : "，新登录已被撤销。"}`,
 
-  checkFiles:
-    "请在“供智能体使用的数据”页面查看文件状态，待同步恢复正常后重试。",
+  checkFiles: "请在“智能体可用数据”页面查看文件状态，待同步恢复正常后重试。",
   alreadyConnected: () => (
     <>
       <b>该账号已以其他级别连接。</b>
@@ -594,7 +593,7 @@ locale("zh-CN", integrationsText, {
   background: "在后台继续",
   foldersContinue: "如果你选择了云端文件夹，关闭此页面后，它们仍会继续同步。",
   lostTools: (services) => `智能体将无法再访问${services}。`,
-  and: "和",
+  and: "、",
   lostSync: (ill) => `同步会停止，更改不再传到${ill}。`,
   removeQuestion: (address) => `移除${address}？`,
   removeTitle: (name, address) => `移除${name}账号${address}？`,

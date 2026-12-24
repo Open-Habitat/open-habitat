@@ -85,7 +85,7 @@ export default locale("zh-CN", siteAPIKeysText, {
   notInUse: "未启用",
   own: "单独",
   full: "已达限额",
-  perDay: "/天",
+  perDay: "次/天",
   noPeople: "没有例外。",
   cellLabel: (person, key, used, limit, own, full) =>
     `${person}，${key}：今日${used}次请求，限额${limit}${own ? "（单独）" : "（默认）"}${full ? "，已达限额" : ""}`,

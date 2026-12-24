@@ -6,7 +6,7 @@ export default locale("zh-TW", archiveNoticeText, {
   restore: "還原",
   hideOthers: "隱藏其他通知",
   showOthers: (n) => `顯示其他通知（${n}）`,
-  hide: "隱藏",
+  hide: "收合",
   close: "關閉通知",
   helpersWorking: (names) =>
     `還有一輪工作在進行中（${names}）；完成後的回報不會喚醒已封存的對話。`,

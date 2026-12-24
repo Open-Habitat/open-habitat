@@ -31,7 +31,7 @@ export default locale("zh-TW", experimentalFeaturesText, {
     "site-api-keys": {
       name: "網站API金鑰",
       desc: "讓網站的代理存取共用的API，但不讓它們看到金鑰。",
-      where: "設定 › 伺服器，以及設定 › 用量。",
+      where: "設定 › 伺服器管理 › 一般，以及設定 › 用量。",
       shows:
         "管理員看得到金鑰、允許的主機、每日上限和用量報告。每個人都看得到自己的用量和每日上限；達到上限時，對話中會顯示通知。",
       needs:

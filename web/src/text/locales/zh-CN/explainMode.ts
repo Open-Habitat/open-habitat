@@ -1000,7 +1000,7 @@ export default locale("zh-CN", explainModeText, {
     },
     T05: {
       name: "隐藏工作区",
-      lead: "将工作区移到侧栏的“隐藏”组。文件和对话会保留。",
+      lead: "将工作区移到侧栏的“已隐藏”分组。文件和对话会保留。",
       know: "在那里点击“恢复”即可重新显示。",
     },
     T06: {
@@ -2412,7 +2412,7 @@ export default locale("zh-CN", explainModeText, {
       lead: "GitHub、Gitea和GitLab：工作区从这里克隆，智能体也向这里推送。",
     },
     M10: {
-      name: "供智能体使用的数据",
+      name: "智能体可用数据",
       lead: "智能体可以使用的邮件、日历、联系人和文件。",
     },
     M11: {

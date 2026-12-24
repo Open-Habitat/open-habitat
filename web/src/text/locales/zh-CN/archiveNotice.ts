@@ -6,7 +6,7 @@ export default locale("zh-CN", archiveNoticeText, {
   restore: "恢复",
   hideOthers: "隐藏其他通知",
   showOthers: (n) => `显示其他通知（${n}）`,
-  hide: "隐藏",
+  hide: "收起",
   close: "关闭通知",
   helpersWorking: (names) =>
     `仍有一轮工作正在进行（${names}）；其报告不会唤醒已归档的对话。`,

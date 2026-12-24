@@ -30,7 +30,7 @@ export default locale("zh-CN", experimentalFeaturesText, {
     "site-api-keys": {
       name: "服务器API密钥",
       desc: "让服务器上的智能体访问共享API，而不向它们显示密钥。",
-      where: "设置 › 服务器，以及设置 › 用量。",
+      where: "设置 › 服务器管理 › 通用，以及设置 › 用量。",
       shows:
         "管理员可以看到密钥、允许访问的主机、每日限额和用量报告。每个人都能看到自己的用量和每日限额；达到限额时，对话中会显示提示。",
       needs:
@@ -122,7 +122,7 @@ export default locale("zh-CN", experimentalFeaturesText, {
     "microsoft-folder-pin": {
       name: "服务器上的Microsoft文件夹",
       desc: "每个Microsoft连接可在服务器上保留一个OneDrive或SharePoint文件夹。",
-      where: "设置 › 供智能体使用的数据 › Microsoft账号卡片。",
+      where: "设置 › 智能体可用数据 › Microsoft账号卡片。",
       shows:
         "选择文件夹、查看所需空间并跟踪复制进度。你可以停止同步，并保留服务器上的副本。",
       needs:

@@ -591,7 +591,7 @@ locale("zh-TW", integrationsText, {
   background: "在背景繼續",
   foldersContinue: "如果你選擇了雲端資料夾，關閉這個頁面後仍會繼續同步。",
   lostTools: (services) => `代理將無法再存取${services}。`,
-  and: "和",
+  and: "、",
   lostSync: (ill) => `同步會停止，變更不會再傳到${ill}。`,
   removeQuestion: (address) => `要移除${address}嗎？`,
   removeTitle: (name, address) => `要移除${name}帳號${address}嗎？`,

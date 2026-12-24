@@ -14,7 +14,7 @@ export default locale("zh-TW", onboardingFrameText, {
   route: "你的設定流程",
   now: "目前",
   required: "必要",
-  next: "下一步",
+  next: "尚未開始",
   skipped: "已略過",
   done: "已完成",
 });

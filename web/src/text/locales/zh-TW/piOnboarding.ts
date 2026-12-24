@@ -7,5 +7,5 @@ export default locale("zh-TW", piOnboardingText, {
   fetching: "正在取得選項…",
   back: "返回",
   backToRepos: "返回選擇儲存庫",
-  abort: "停止設定並登出",
+  abort: "停止初始設定並登出",
 });

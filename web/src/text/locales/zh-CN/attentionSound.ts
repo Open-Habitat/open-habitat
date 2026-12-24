@@ -6,7 +6,7 @@ export default locale("zh-CN", attentionSoundText, {
     kalimba: ["卡林巴琴", "拇指琴的三个琴键。"],
     marimba: ["马林巴琴", "在木质琴键上敲击三下。"],
     vibrafoni: ["颤音琴", "两根金属琴键，带有柔和的颤音。"],
-    "tunnus-puu": ["标志音·木质", "用马林巴琴演奏的Habitat标志旋律。"],
+    "tunnus-puu": ["标志音（木质）", "用马林巴琴演奏的Habitat标志旋律。"],
     pisara: ["水滴", "水滴落入水中。"],
     lasit: ["玻璃杯", "两只玻璃杯轻轻相碰。"],
     tuulikello: ["风铃", "五根音管在风中作响。"],
@@ -60,7 +60,7 @@ export default locale("zh-CN", attentionSoundText, {
   workspacesDesc:
     "为不同工作区设置不同的声音，一听就知道是哪个完成了。可从上面的十种声音中选择。",
   noWorkspaces: "还没有工作区。",
-  sameAsDefault: (name) => `与上方相同（${name}）`,
+  sameAsDefault: (name) => `同上（${name}）`,
   workspaceLabel: (workspace) => `工作区${workspace}的声音`,
   listenWorkspace: (workspace) => `试听工作区${workspace}的声音`,
   device: "在此设备上",
