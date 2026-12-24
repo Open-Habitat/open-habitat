@@ -116,7 +116,12 @@ const bar = (page: Page) => page.getByTestId("explain-bar");
  * does not emit the touch gesture that tells the feed the reader left its
  * tail, so a later lazy render would pull the view back to the end. */
 async function readerScrollsTo(page: Page, part: Locator) {
-  await page.getByTestId("conversation-stream").dispatchEvent("touchmove");
+  await page.getByTestId("conversation-stream").evaluate((el) => {
+    const start = new Touch({ identifier: 1, target: el, clientY: 100 });
+    const move = new Touch({ identifier: 1, target: el, clientY: 300 });
+    el.dispatchEvent(new TouchEvent("touchstart", { touches: [start] }));
+    el.dispatchEvent(new TouchEvent("touchmove", { touches: [move] }));
+  });
   await part.scrollIntoViewIfNeeded();
   // Let the scroll event record the reader's new place before any lazy
   // layout change can restore the old bottom.
