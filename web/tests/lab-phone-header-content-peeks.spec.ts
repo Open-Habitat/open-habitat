@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import type { Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { expect, test } from "./lab-host";
 
@@ -8,6 +9,62 @@ test.use({
   isMobile: true,
   hasTouch: true,
 });
+
+/** Scrolls main and expects no page content in the whole strip above the
+ * toolbar's bottom edge: a point there belongs to the toolbar, or in the
+ * gutters to main itself. */
+async function expectToolbarCovers(page: Page) {
+  const main = page.locator("main");
+  await main.evaluate((el) => {
+    el.scrollTop = 300;
+  });
+  await expect
+    .poll(() => main.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      page.locator(".ah-mobile-toolbar").evaluate((bar) => {
+        const bottom = bar.getBoundingClientRect().bottom;
+        return [1, 195, 389].every((x) =>
+          [1, 10, bottom - 1].every((y) => {
+            const hit = document.elementFromPoint(x, y);
+            return (
+              bar.contains(hit) || (x !== 195 && hit === bar.parentElement)
+            );
+          }),
+        );
+      }),
+    )
+    .toBe(true);
+}
+
+// Main has no padding on the second, so a wide cover would scroll sideways.
+for (const path of ["/settings/server", "/schedules"])
+  test(`the phone toolbar occludes scrolled content on ${path}`, async ({
+    page,
+  }) => {
+    await page.goto("/workspaces");
+    await page.getByTestId("github-sign-in").click();
+    await page
+      .getByRole("link")
+      .and(page.locator('a[href*="code=42"]'))
+      .click();
+    await expect(page.locator(".ah-mobile-toolbar")).toBeVisible();
+    await page.goto(path);
+    await expect(page.locator(".ah-mobile-toolbar")).toBeVisible();
+    await page.locator("main > .ah-state").evaluate((el) => {
+      const content = document.createElement("p");
+      content.textContent = "scrolling page content ".repeat(2000);
+      el.append(content);
+    });
+    await expectToolbarCovers(page);
+    // The cover does not widen the page.
+    expect(
+      await page
+        .locator("main")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+  });
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`phone headers occlude scrolled content (${colorScheme})`, async ({
@@ -31,27 +88,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       el.append(content);
     });
     const main = page.locator("main");
-    await main.evaluate((el) => {
-      el.scrollTop = 300;
-    });
-    await expect
-      .poll(() => main.evaluate((el) => el.scrollTop))
-      .toBeGreaterThan(0);
-    const toolbar = page.locator(".ah-mobile-toolbar");
-    await expect
-      .poll(() =>
-        toolbar.evaluate((bar) => {
-          const bottom = bar.getBoundingClientRect().bottom;
-          // Check the full strip, including both page gutters. The pseudo-element
-          // belongs to the toolbar in hit testing, unlike scrolled page content.
-          return [1, 195, 389].every((x) =>
-            [1, 10, bottom - 1].every((y) =>
-              bar.contains(document.elementFromPoint(x, y)),
-            ),
-          );
-        }),
-      )
-      .toBe(true);
+    await expectToolbarCovers(page);
 
     if (process.env.OH_VISUAL_CAPTURE === "1") {
       await snapshot(

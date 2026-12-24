@@ -1690,6 +1690,22 @@ details[open] > summary:not([class])::before {
     padding-inline: var(--ah-s3);
     border-bottom: 1px solid var(--ah-line);
   }
+  /* Sticky positioning stops at main's padding edge, but scrolled content can
+     paint in that padding. Cover it without moving the toolbar's controls.
+     The side gutters are painted by a shadow, which cannot add sideways
+     scroll on a page whose main has no padding. */
+  .ah-app-shell:has(.ah-rail)
+    > .ah-shell-body
+    > main:not(:has(.ah-conversation-frame))
+    > .ah-mobile-toolbar::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: calc(-1 * var(--ah-s6)) 0 -1px;
+    background: var(--ah-bg);
+    box-shadow: 0 0 0 var(--ah-s6) var(--ah-bg);
+    clip-path: inset(0 calc(-1 * var(--ah-s6)));
+  }
   /* The notice row continues the toolbar: one bar, one border below both. */
   .ah-mobile-toolbar + .ah-notice-area-page {
     top: var(--ah-touch);
