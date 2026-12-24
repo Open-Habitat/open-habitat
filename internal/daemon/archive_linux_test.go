@@ -165,6 +165,8 @@ func TestArchiveKeepsNativeHistoryAndRejectsUnknownWriters(t *testing.T) {
 		t.Fatal("pending handoff must leave the source active")
 	}
 	c.handoffFinished(source, attempt, "")
+	// No live child is needed for the settled annotation check below.
+	close(exited)
 	if status, code := requestDetail(true, "obs_stale123"); status != 409 || code != "archive_stale" {
 		t.Fatalf("stale view archive rejection: %d (%s)", status, code)
 	}

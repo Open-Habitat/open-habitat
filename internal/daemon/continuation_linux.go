@@ -340,7 +340,7 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 	c.mu.Lock()
 	// Another create or continuation may have run while history was read.
 	// The owner fence still excludes another native writer for this ID.
-	if c.closed || (c.sessions[id] != old && !(c.sessions[id] == nil && old != nil && old.recordEvicted)) {
+	if c.closed || c.archivingLocked(id) || (c.sessions[id] != old && !(c.sessions[id] == nil && old != nil && old.recordEvicted)) {
 		c.mu.Unlock()
 		return nil, "unproven"
 	}

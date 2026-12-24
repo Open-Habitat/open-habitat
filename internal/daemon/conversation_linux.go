@@ -57,6 +57,7 @@ type ConversationController struct {
 
 	mu            sync.Mutex
 	sessions      map[string]*conversation
+	archiving     map[string]bool        // conversations closed to new work for the length of an archive, under mu
 	helperPIDs    map[int]bool           // session-less Pi helpers, each while the kernel keeps its PID for our child (ownHelper), under mu
 	helperCensus  sync.RWMutex           // held for reading by a census that skips helperPIDs; a helper is forgotten and reaped only under it
 	acpSessions   map[string]*acpSession // owner-only; never published as Pi IDs
@@ -1370,6 +1371,11 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		c.mu.Unlock()
 	}
 	s := c.sessions[id]
+	if c.archivingLocked(id) {
+		c.mu.Unlock()
+		snapshotError(w, 409, "archive_in_progress")
+		return
+	}
 	if s == nil && origin != nil && !c.closed {
 		if !c.makeRecordRoom() {
 			c.mu.Unlock()

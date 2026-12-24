@@ -104,7 +104,7 @@ func TestWorkCensusSeesTurnsAndBackgroundProcesses(t *testing.T) {
 			t.Fatalf("background process of %s: %+v", id, v)
 		}
 	}
-	if p := v.Conversations[0].Processes; len(p) != 1 || p[0].ID != "proc_1" || p[0].Name != "kääntäjä" {
+	if p := v.Conversations[0].Processes; len(p) != 1 || p[0].ID != "proc_1a2b" || p[0].Name != "kääntäjä" {
 		t.Fatalf("process not named: %+v", v.Conversations[0])
 	}
 	h.setFile("background-state", "unknown")

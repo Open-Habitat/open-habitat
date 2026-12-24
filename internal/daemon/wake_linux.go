@@ -363,7 +363,7 @@ func (c *ConversationController) wakeRest(ctx context.Context, w waitingRest, re
 	}
 	c.mu.Lock()
 	old := c.sessions[w.id]
-	if c.closed || old != w.handle || old != nil && (liveChild(old) || old.state != "stopped" || len(old.held) > 0 && !old.restored) {
+	if c.closed || c.archivingLocked(w.id) || old != w.handle || old != nil && (liveChild(old) || old.state != "stopped" || len(old.held) > 0 && !old.restored) {
 		// Someone else started or controls it meanwhile.
 		c.mu.Unlock()
 		release()

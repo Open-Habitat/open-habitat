@@ -342,6 +342,9 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 	if c.staleLaunchLocked(q) {
 		return nil, 409, "current_context_stale"
 	}
+	if c.archivingLocked(me) {
+		return nil, 409, "archive_in_progress"
+	}
 	if s := c.sessions[me]; s != nil && s.handoff != nil && s.handoff.starting {
 		return nil, 409, "handoff_in_progress"
 	}

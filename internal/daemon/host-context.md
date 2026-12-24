@@ -231,9 +231,12 @@ acknowledge one.
 Process-tool work keeps running when the person starts another conversation
 or closes the browser, and while it runs Pi is not idle. An idle Pi can be
 stopped after ten minutes without work or browser presence, or sooner to make
-room for another conversation. A daemon restart or Habitat upgrade ends this
-Pi and its process-tool processes, waits included, but not the person's
-systemd user units.
+room for another conversation. Stopping or archiving a conversation ends its
+process-tool processes, but a process you detached from bash with `&`,
+`nohup`, `setsid` or `tmux` is not on that list and is not stopped with Pi;
+only a daemon stop, its crash cleanup or the tmux server ends it. A daemon
+restart or Habitat upgrade ends this Pi and its process-tool processes, waits
+included, but not the person's systemd user units.
 
 Work that has to survive this conversation therefore belongs in a Taskfleet
 worker, which runs in a user unit, or in a tmux session in the browser shell

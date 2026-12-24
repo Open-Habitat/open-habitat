@@ -215,7 +215,7 @@ func TestBusyConversationsHoldPlacesAndBlockDeletion(t *testing.T) {
 	}
 }
 
-func (h *heldHarness) archive(c *ConversationController, id string) {
+func (h *heldHarness) archiveAttempt(c *ConversationController, id string, stops []archiveProcessStop) *httptest.ResponseRecorder {
 	h.t.Helper()
 	sessions, err := nativeSessions(c.nativeCfg())
 	if err != nil {
@@ -228,16 +228,22 @@ func (h *heldHarness) archive(c *ConversationController, id string) {
 		}
 	}
 	w := httptest.NewRecorder()
-	c.archiveInput(context.Background(), w, id, archiveRequest{WorkspaceID: h.workspace, Archived: true, ObservationToken: token, PreviousArchive: "active"})
+	c.archiveInput(context.Background(), w, id, archiveRequest{WorkspaceID: h.workspace, Archived: true, ObservationToken: token, PreviousArchive: "active", StopProcesses: stops})
+	return w
+}
+
+func (h *heldHarness) archive(c *ConversationController, id string) {
+	h.t.Helper()
+	w := h.archiveAttempt(c, id, nil)
 	if w.Code != 200 {
 		h.t.Fatalf("archive: %d %s", w.Code, w.Body.String())
 	}
 }
 
 // An idle conversation's Pi holds no place once archived. A Pi whose
-// background process still runs is busy: archive, the limit and deletion
-// leave it running, since stopping Pi would stop the process too.
-func TestArchiveStopsIdlePiButNotBackgroundWork(t *testing.T) {
+// background process still runs is refused with the list until the person
+// agrees to those exact instances; then the process, Pi and archive finish.
+func TestArchiveStopsIdlePiAndNamesBackgroundWork(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
 	defer stop()
@@ -255,57 +261,66 @@ func TestArchiveStopsIdlePiButNotBackgroundWork(t *testing.T) {
 	h.setFile("background", "1")
 	working := h.create(c)
 	h.converse(c, working, "Käynnistä käännös taustalle", activityCommand(2))
-	h.setFile("background", "")
 	// Only background work may keep it: the finished turn's history and
 	// title are published before the check, or "turn" would answer for it.
 	h.quiescent(c, working)
-	h.archive(c, working)
-	c.stopIfIdle(context.Background(), working) // what archive started, done synchronously
+	refused := h.archiveAttempt(c, working, nil)
+	if refused.Code != 409 || !strings.Contains(refused.Body.String(), `"code":"process_stop_required"`) || !strings.Contains(refused.Body.String(), `"id":"proc_1a2b"`) {
+		t.Fatalf("unagreed background work: %d %s", refused.Code, refused.Body.String())
+	}
 	busy := c.busySessions(context.Background(), filepath.Join(h.root, "src", "project"))
 	if !h.live(c, working) || len(busy) != 1 || busy[0] != (busyConversation{"pi:" + working, "processes"}) {
 		t.Fatalf("background work: live %v, busy %v", h.live(c, working), busy)
 	}
+	// Wrong token is not agreement to the instance.
+	wrong := h.archiveAttempt(c, working, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_999"}})
+	if wrong.Code != 409 || !strings.Contains(wrong.Body.String(), `"code":"process_stop_required"`) || !h.live(c, working) {
+		t.Fatalf("wrong process token: %d %s", wrong.Code, wrong.Body.String())
+	}
+	// A start neither stopped the Pi nor the process that holds its place.
 	for i := 0; i < heldLiveLimit-1; i++ {
 		h.create(c)
 	}
 	if w := h.post(c.create, fmt.Sprintf(`{"workspace_id":%q}`, h.workspace)); !h.live(c, working) {
 		t.Fatalf("a start stopped a Pi with background work: %d", w.Code)
 	}
+	agreed := h.archiveAttempt(c, working, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}})
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_processes"`) {
+		t.Fatalf("agreed archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	if h.live(c, working) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+	c.mu.Lock()
+	cause = c.sessions[working].stopCause
+	c.mu.Unlock()
+	if cause != "person" {
+		t.Fatalf("archive stop reported as %q", cause)
+	}
+	for _, b := range c.busySessions(context.Background(), filepath.Join(h.root, "src", "project")) {
+		if b.agentID == "pi:"+working {
+			t.Fatalf("archived background work still busy: %v", b)
+		}
+	}
 }
 
-// An archive that lands while Habitat still uses the child itself (the
-// finished turn's history or a recap) stops the Pi once that work
-// ends, instead of leaving it in its place until the idle period.
-func TestArchiveStopWaitsForHabitatsOwnWork(t *testing.T) {
+// Archiving stops Pi even while Habitat's own recap is finishing, and a
+// restore never starts the stopped Pi or its processes again.
+func TestArchiveStopsPiEvenWhileRecapping(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
 	defer stop()
 	id := h.create(c)
 	h.converse(c, id, "Arkistoitava", activityCommand(1))
 	h.quiescent(c, id)
-	// Habitat is recapping it when the archive lands.
 	c.mu.Lock()
 	c.sessions[id].recapping = true
 	c.mu.Unlock()
 	h.archive(c, id)
-	done := make(chan struct{})
-	go func() { c.stopIfIdle(context.Background(), id); close(done) }()
-	select {
-	case <-done:
-		t.Fatal("the stop gave up while Habitat's own work ran")
-	case <-time.After(200 * time.Millisecond):
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its recapping Pi")
 	}
-	if !h.live(c, id) {
-		t.Fatal("stopped a Pi Habitat was using")
-	}
-	c.mu.Lock()
-	c.sessions[id].recapping = false
-	c.mu.Unlock()
-	<-done
-	// The archive's own stop waited beside this one; either may reap it.
-	h.eventually("archived Pi stopped", func() bool { return !h.live(c, id) })
 
-	// A restore during the wait keeps the child.
 	kept := h.create(c)
 	h.converse(c, kept, "Palautettava", activityCommand(2))
 	h.quiescent(c, kept)
@@ -314,12 +329,8 @@ func TestArchiveStopWaitsForHabitatsOwnWork(t *testing.T) {
 	c.mu.Unlock()
 	h.archive(c, kept)
 	h.unarchive(c, kept)
-	c.mu.Lock()
-	c.sessions[kept].recapping = false
-	c.mu.Unlock()
-	c.stopIfIdle(context.Background(), kept)
-	if !h.live(c, kept) {
-		t.Fatal("stopped the Pi of a conversation restored during the wait")
+	if h.live(c, kept) {
+		t.Fatal("restore restarted the stopped Pi")
 	}
 }
 

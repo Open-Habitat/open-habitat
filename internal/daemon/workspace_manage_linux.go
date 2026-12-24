@@ -25,18 +25,19 @@ import (
 const WorkspacePath = "/api/v1/workspaces"
 
 type workspaceRequest struct {
-	Action               string  `json:"action"`
-	AgentID              string  `json:"agent_id,omitempty"`
-	Archived             *bool   `json:"archived,omitempty"`
-	PreviousArchive      string  `json:"previous_archive,omitempty"`
-	RestoreWakes         bool    `json:"restore_wakes,omitempty"`
-	Name                 string  `json:"name,omitempty"`
-	WorkspaceID          string  `json:"workspace_id,omitempty"`
-	ObservationToken     string  `json:"observation_token,omitempty"`
-	UserObservationToken string  `json:"user_observation_token,omitempty"`
-	DisplayName          *string `json:"display_name,omitempty"`
-	Git                  *bool   `json:"git,omitempty"`
-	Hidden               *bool   `json:"hidden,omitempty"`
+	Action               string               `json:"action"`
+	AgentID              string               `json:"agent_id,omitempty"`
+	Archived             *bool                `json:"archived,omitempty"`
+	PreviousArchive      string               `json:"previous_archive,omitempty"`
+	RestoreWakes         bool                 `json:"restore_wakes,omitempty"`
+	StopProcesses        []archiveProcessStop `json:"stop_processes,omitempty"`
+	Name                 string               `json:"name,omitempty"`
+	WorkspaceID          string               `json:"workspace_id,omitempty"`
+	ObservationToken     string               `json:"observation_token,omitempty"`
+	UserObservationToken string               `json:"user_observation_token,omitempty"`
+	DisplayName          *string              `json:"display_name,omitempty"`
+	Git                  *bool                `json:"git,omitempty"`
+	Hidden               *bool                `json:"hidden,omitempty"`
 	// Icon is the `icon` value the page's picker or a suggestion chose, in
 	// the config's flat format (workspace_icon_write_linux.go).
 	Icon         *string `json:"icon,omitempty"`
@@ -210,11 +211,11 @@ func workspaceHandlerAt(cfg transport.Config, trusted func(*http.Request) bool, 
 			snapshotError(w, 403, "cross_user_denied")
 			return
 		}
-		if r.URL.Path != path || r.RequestURI != path || r.Method != "POST" || r.URL.RawQuery != "" || r.ContentLength < 2 || r.ContentLength > 2048 || len(r.TransferEncoding) != 0 || r.Header.Get("Content-Type") != "application/json" {
+		if r.URL.Path != path || r.RequestURI != path || r.Method != "POST" || r.URL.RawQuery != "" || r.ContentLength < 2 || r.ContentLength > 16384 || len(r.TransferEncoding) != 0 || r.Header.Get("Content-Type") != "application/json" {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
-		b, e := io.ReadAll(io.LimitReader(r.Body, 2049))
+		b, e := io.ReadAll(io.LimitReader(r.Body, 16385))
 		var in workspaceRequest
 		var extra any
 		dec := json.NewDecoder(bytes.NewReader(b))
@@ -249,14 +250,14 @@ func workspaceHandlerAt(cfg transport.Config, trusted func(*http.Request) bool, 
 			return
 		}
 		if in.Action == "conversation_archive" {
-			if controller == nil || in.Name != "" || in.UserObservationToken != "" || in.DisplayName != nil || in.Git != nil || in.Hidden != nil || in.Archived == nil || !strings.HasPrefix(in.AgentID, "pi:") {
+			if controller == nil || in.Name != "" || in.UserObservationToken != "" || in.DisplayName != nil || in.Git != nil || in.Hidden != nil || in.Archived == nil || !strings.HasPrefix(in.AgentID, "pi:") || *in.Archived == false && len(in.StopProcesses) > 0 || !validArchiveStopProcesses(in.StopProcesses) {
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
-			// The writer wait and the proof permit can each take up to 2 s
-			// before the work itself; keep the reply past the socket's 5 s.
-			extendReply(w, 15*time.Second)
-			controller.archiveInput(r.Context(), w, strings.TrimPrefix(in.AgentID, "pi:"), archiveRequest{WorkspaceID: in.WorkspaceID, Archived: *in.Archived, ObservationToken: in.ObservationToken, PreviousArchive: in.PreviousArchive, ClientCommandID: in.ClientCommandID, RestoreWakes: in.RestoreWakes})
+			// The writer wait, process stop and Pi reap can each take seconds;
+			// keep the reply past the socket's 5 s and inside the gateway's 60 s.
+			extendReply(w, 45*time.Second)
+			controller.archiveInput(r.Context(), w, strings.TrimPrefix(in.AgentID, "pi:"), archiveRequest{WorkspaceID: in.WorkspaceID, Archived: *in.Archived, ObservationToken: in.ObservationToken, PreviousArchive: in.PreviousArchive, ClientCommandID: in.ClientCommandID, RestoreWakes: in.RestoreWakes, StopProcesses: in.StopProcesses})
 			return
 		}
 		if in.AgentID != "" || in.Archived != nil || in.PreviousArchive != "" || in.RestoreWakes {

@@ -154,8 +154,9 @@ type processRecord struct {
 	Wakes     *bool            `json:"wakes_agent"`
 	RunIDs    []string         `json:"run_ids"`
 	// LastOutput says whether the process still prints (null: not seen).
-	LastOutput   *int64 `json:"last_output_at"`
-	verifiedWake bool
+	LastOutput    *int64 `json:"last_output_at"`
+	verifiedWake  bool
+	taskfleetWait bool
 }
 type processInventory struct {
 	ForegroundRunIDs []string        `json:"foreground_run_ids,omitempty"`
@@ -276,7 +277,7 @@ func (p *piRPC) inventory(ctx context.Context) processInventory {
 		// Neither an uncertain Taskfleet lookup nor a one-sided wake rule
 		// proves that the process will wake the agent when it exits.
 		verified := r.WakesOnExit && r.RunIDsKnown != nil && *r.RunIDsKnown
-		records = append(records, processRecord{nil, r.ID, prefixBytes(r.Name, 200), commandPreview(r.Command), "pt_" + strconv.FormatInt(r.Start, 10), r.Status, r.Start, r.End, r.ExitCode, signal, reason, r.Wakes, ids, last, verified})
+		records = append(records, processRecord{nil, r.ID, prefixBytes(r.Name, 200), commandPreview(r.Command), "pt_" + strconv.FormatInt(r.Start, 10), r.Status, r.Start, r.End, r.ExitCode, signal, reason, r.Wakes, ids, last, verified, len(ids) > 0 || len(taskfleetWait(r.Command)) > 0})
 	}
 	home, env := processRunHome(p)
 	for i := range records {

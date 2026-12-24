@@ -1,0 +1,294 @@
+//go:build linux
+
+package daemon
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+type archiveRefusalBody struct {
+	Error struct {
+		Code    string         `json:"code"`
+		Details map[string]any `json:"details"`
+	} `json:"error"`
+}
+
+func archiveRefusal(t *testing.T, body string) (string, map[string]any) {
+	t.Helper()
+	var out archiveRefusalBody
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatalf("refusal body %q: %v", body, err)
+	}
+	return out.Error.Code, out.Error.Details
+}
+
+func archiveProcessIDs(details map[string]any, field string) []string {
+	raw, _ := details[field].([]any)
+	ids := make([]string, 0, len(raw))
+	for _, item := range raw {
+		p, _ := item.(map[string]any)
+		if id, _ := p["id"].(string); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+func sortedStringContains(ids []string, want string) bool {
+	for _, id := range ids {
+		if id == want {
+			return true
+		}
+	}
+	return false
+}
+
+func TestArchiveStopsRealChildProcessOnlyAfterAgreement(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-real", "1")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Käynnistä palvelin", activityCommand(1))
+	h.quiescent(c, id)
+	var pid int
+	h.eventually("real background child started", func() bool {
+		b, err := os.ReadFile(filepath.Join(h.root, "background-child.pid"))
+		if err != nil {
+			return false
+		}
+		pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+		return pid > 0
+	})
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	if err := syscall.Kill(pid, 0); err != nil {
+		t.Fatalf("child not alive before archive: %v", err)
+	}
+
+	refused := h.archiveAttempt(c, id, nil)
+	code, details := archiveRefusal(t, refused.Body.String())
+	if refused.Code != 409 || code != "process_stop_required" || !sortedStringContains(archiveProcessIDs(details, "processes"), "proc_1a2b") {
+		t.Fatalf("unagreed archive: %d %s", refused.Code, refused.Body.String())
+	}
+	if !h.live(c, id) {
+		t.Fatal("refused archive stopped Pi")
+	}
+	if err := syscall.Kill(pid, 0); err != nil {
+		t.Fatalf("refused archive stopped the real child: %v", err)
+	}
+
+	agreed := h.archiveAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}})
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_processes"`) {
+		t.Fatalf("agreed archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+	if err := syscall.Kill(pid, 0); err == nil || !errors.Is(err, syscall.ESRCH) {
+		t.Fatalf("real child still present after archive: %v", err)
+	}
+	state, err := loadVisibility(h.root)
+	if err != nil || archiveFact(state, nil, "pi:"+id) != "archived" {
+		t.Fatalf("archive not committed: %v %v", state, err)
+	}
+}
+
+func TestArchiveRefusesAProcessStartedAfterTheQuestion(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Käynnistä kaksi", activityCommand(1))
+	h.quiescent(c, id)
+	first := h.archiveAttempt(c, id, nil)
+	code, details := archiveRefusal(t, first.Body.String())
+	if first.Code != 409 || code != "process_stop_required" || !sortedStringContains(archiveProcessIDs(details, "processes"), "proc_1a2b") {
+		t.Fatalf("first refusal: %d %s", first.Code, first.Body.String())
+	}
+	// A second process appears after the person saw the first list.
+	h.setFile("background-extra", "1")
+	second := h.archiveAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}})
+	code, details = archiveRefusal(t, second.Body.String())
+	ids := archiveProcessIDs(details, "processes")
+	if second.Code != 409 || code != "process_stop_required" || !sortedStringContains(ids, "proc_1a2b") || !sortedStringContains(ids, "proc_2b3c") {
+		t.Fatalf("new process not asked about: %d %s", second.Code, second.Body.String())
+	}
+	if !h.live(c, id) {
+		t.Fatal("refused archive stopped Pi")
+	}
+	// Agreeing to both exact instances stops them and commits.
+	third := h.archiveAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}, {ID: "proc_2b3c", Token: "pt_2"}})
+	if third.Code != 200 {
+		t.Fatalf("agreed both: %d %s", third.Code, third.Body.String())
+	}
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+}
+
+func TestArchiveCompanionRefusesAProcessThatArrivedBeforeStop(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Käynnistä palvelin", activityCommand(1))
+	h.quiescent(c, id)
+	// The daemon's preflight lists only proc_1a2b, then a new one exists at
+	// the companion's atomic stop decision.
+	h.setFile("background-arrives", "1")
+	w := h.archiveAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}})
+	code, details := archiveRefusal(t, w.Body.String())
+	ids := archiveProcessIDs(details, "processes")
+	if w.Code != 409 || code != "process_stop_required" || !sortedStringContains(ids, "proc_3c4d") {
+		t.Fatalf("companion arrival: %d %s", w.Code, w.Body.String())
+	}
+	if !h.live(c, id) {
+		t.Fatal("refused companion stop stopped Pi")
+	}
+	// Clearing the surprise lets the same agreement succeed.
+	h.setFile("background-arrives", "")
+	w = h.archiveAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}})
+	if w.Code != 200 {
+		t.Fatalf("retry after arrival: %d %s", w.Code, w.Body.String())
+	}
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+}
+
+func TestArchiveProcessStopFailureLeavesConversationActive(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-ignore", "1")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Käynnistä kestävä", activityCommand(1))
+	h.quiescent(c, id)
+	w := h.archiveAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}})
+	code, details := archiveRefusal(t, w.Body.String())
+	if w.Code != 409 || code != "archive_process_stop_failed" || !sortedStringContains(archiveProcessIDs(details, "remaining_processes"), "proc_1a2b") {
+		t.Fatalf("stop failure: %d %s", w.Code, w.Body.String())
+	}
+	if !h.live(c, id) {
+		t.Fatal("failed process stop still stopped Pi")
+	}
+	state, err := loadVisibility(h.root)
+	if err != nil || archiveFact(state, nil, "pi:"+id) != "active" {
+		t.Fatalf("failed stop archived the conversation: %v %v", state, err)
+	}
+	// Once it can stop, the same archive proceeds.
+	h.setFile("background-ignore", "")
+	w = h.archiveAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}})
+	if w.Code != 200 {
+		t.Fatalf("retry after stop failure: %d %s", w.Code, w.Body.String())
+	}
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+}
+
+func TestArchiveStopAndCommitFailureKeepsConversationActive(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-real", "1")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Käynnistä palvelin", activityCommand(1))
+	h.quiescent(c, id)
+	var pid int
+	h.eventually("real child started", func() bool {
+		b, err := os.ReadFile(filepath.Join(h.root, "background-child.pid"))
+		if err != nil {
+			return false
+		}
+		pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+		return pid > 0
+	})
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	previous := archiveSaveVisibility
+	archiveSaveVisibility = func(string, workspaceVisibility) error { return errors.New("synthetic commit failure") }
+	defer func() { archiveSaveVisibility = previous }()
+
+	w := h.archiveAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}})
+	code, details := archiveRefusal(t, w.Body.String())
+	if w.Code != 409 || code != "archive_commit_failed" || !sortedStringContains(archiveProcessIDs(details, "stopped_processes"), "proc_1a2b") {
+		t.Fatalf("commit failure: %d %s", w.Code, w.Body.String())
+	}
+	if h.live(c, id) {
+		t.Fatal("Pi was left running after processes stopped")
+	}
+	if err := syscall.Kill(pid, 0); err == nil || !errors.Is(err, syscall.ESRCH) {
+		t.Fatalf("child survived stopped-before-commit failure: %v", err)
+	}
+	state, err := loadVisibility(h.root)
+	if err != nil || archiveFact(state, nil, "pi:"+id) != "active" {
+		t.Fatalf("failed commit archived the conversation: %v %v", state, err)
+	}
+	// The conversation is still usable: the next message starts Pi again.
+	archiveSaveVisibility = previous
+	h.setFile("background", "")
+	h.setFile("background-real", "")
+	if w := h.send(c, id, "Jatka arkistoimatta", activityCommand(2)); w.Code != 200 {
+		t.Fatalf("send after failed commit: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("resumed turn settles", func() bool {
+		_, v := h.status(c, id)
+		return v.State == "idle" && h.receipt(c, id, activityCommand(2)) == "accepted"
+	})
+}
+
+func TestArchiveWithOnlyTaskfleetWaitArchivesWithoutQuestion(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-wait", "1")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Odota workeria", activityCommand(1))
+	h.quiescent(c, id)
+	w := h.archiveAttempt(c, id, nil)
+	if w.Code != 200 {
+		t.Fatalf("wait-only archive: %d %s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), `"stopped_processes"`) {
+		t.Fatalf("wait was named in the archive notice: %s", w.Body.String())
+	}
+	if h.live(c, id) {
+		t.Fatal("wait-only archive kept Pi")
+	}
+}
+
+func TestArchiveRefusesUnreadableProcessState(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-state", "unknown")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Tuntematon tila", activityCommand(1))
+	h.quiescent(c, id)
+	w := h.archiveAttempt(c, id, nil)
+	code, _ := archiveRefusal(t, w.Body.String())
+	if w.Code != 409 || code != "process_state_unknown" {
+		t.Fatalf("unknown process state: %d %s", w.Code, w.Body.String())
+	}
+	if !h.live(c, id) {
+		t.Fatal("unknown process state stopped Pi")
+	}
+	state, err := loadVisibility(h.root)
+	if err != nil || archiveFact(state, nil, "pi:"+id) != "active" {
+		t.Fatalf("unknown process state archived the conversation: %v %v", state, err)
+	}
+}

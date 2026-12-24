@@ -136,6 +136,14 @@ export async function inventoryWaitRuns(records, known = []) {
 // A tool can finish while procfs is being read. Retry once rather than losing
 // a continuing wait to an unrelated parallel tool's completion. Additions do
 // not invalidate a read; repeated completions remain bounded and unknown.
+const processBrief = p => ({ id: p.id, name: String(p.name ?? '').slice(0, 200), command: String(p.command ?? ''), startTime: p.startTime, status: p.status });
+async function waitRecord(p) {
+  if (typeof p.command !== 'string') return false;
+  if (waitRuns(p.command).length > 0) return true;
+  if (p.status !== 'running' || !/\btaskfleet\b/.test(p.command)) return false;
+  const ids = await processWaitRuns(p);
+  return ids !== null && ids.length > 0;
+}
 export async function foregroundWaitRuns(tools, records, scan = liveWaitRuns) {
   for (let attempt = 0; attempt < 2 && tools.size; attempt++) {
     const started = [...tools];
@@ -508,6 +516,7 @@ export function catchUpMessage(processes, spinoffs, stopped = null, turnCut = fa
   const lines = stopped
     ? [`[Open Habitat] This conversation's Pi stopped at ${stopped.at} ${stopCauses[stopped.cause]}${stopped.detail ? ` (${stopped.detail})` : ''}${woke ? '.' : ', and was started again for the message that follows.'} ${started}${cut ? ' The turn it was working on was cut off: its last step above never finished.' : ''}${news ? ' While it was stopped:' : spinoffs.available === false ? '' : ' Nothing settled meanwhile.'}`]
     : [woke ? `[Open Habitat] This conversation's Pi had stopped (for example a server restart). ${started} While it was stopped:` : '[Open Habitat] This conversation\'s Pi had stopped (for example a server restart) and was started again for the message that follows. While it was stopped:'];
+  if (stopped) lines.push('', 'A process you detached from bash (`&`, `nohup`, `setsid` or tmux) is not a process-tool process: stopping Pi does not end it, and only a daemon stop, its crash cleanup or the tmux server does.');
   if (processes.length) {
     lines.push('', 'Background processes that were cut off when Pi stopped (they are no longer running and their output is gone):');
     for (const p of processes) lines.push(`- ${p.id} "${p.name.slice(0, 200)}": ${p.command.slice(0, 300)}`);
@@ -1515,7 +1524,7 @@ export default function (pi) {
   // Registered at load, so a hook in an extension loaded before or after this
   // one finds it when its first tool call comes.
   globalThis[permissionApiKey] = Object.freeze({ ask: askPermission, block: permissionBlock });
-  let server, context, extensionVersion = null, shuttingDown = false, writeStop;
+  let server, context, extensionVersion = null, shuttingDown = false, archiving = false, writeStop;
   const { at: launchedAt, membersRecord } = launchFacts;
   const reloadState = globalThis[Symbol.for('open-habitat:companion-reload')] ??= { ready: null, catchUp: null };
   const microsoftGuard = Symbol.for('open-habitat:microsoft-guard');
@@ -2095,6 +2104,45 @@ export default function (pi) {
     // Refuse ambiguous managers before dispatching ANY browser control. Shutdown
     // is different: it intentionally stops every native owner in this Pi.
     const inventories = await ask('request:list', {}, q.op === 'shutdown');
+    if (q.op === 'archive_release') {
+      archiving = false;
+      return { result: 'released' };
+    }
+    if (q.op === 'archive_stop') {
+      if (!Array.isArray(q.processes) || q.processes.length > 200) throw new Error('invalid_request');
+      const agreed = new Map();
+      for (const item of q.processes) {
+        if (!item || typeof item.id !== 'string' || !/^proc_[a-f0-9]{4}$/.test(item.id) || typeof item.token !== 'string' || item.token.length < 1 || item.token.length > 200 || agreed.has(item.id)) throw new Error('invalid_request');
+        agreed.set(item.id, item.token);
+      }
+      if (!Array.isArray(inventories) || inventories.length > 200) throw new Error('inventory_unavailable');
+      const liveRecords = inventories.filter(live);
+      const work = [];
+      for (const p of liveRecords) if (!(await waitRecord(p))) work.push(p);
+      if (work.some(p => agreed.get(p.id) !== token(p))) {
+        return { result: 'refused', processes: work.map(processBrief) };
+      }
+      archiving = true;
+      const targets = liveRecords;
+      await Promise.all(targets.map(async p => {
+        try { await ask('command:kill', { id: p.id, signal: 'SIGKILL', timeoutMs: 3000 }); } catch { /* verified by the next list */ }
+      }));
+      let after;
+      try { after = await ask('request:list'); } catch { archiving = false; throw new Error('inventory_unavailable'); }
+      if (!Array.isArray(after) || after.length > 200) { archiving = false; throw new Error('inventory_unavailable'); }
+      const still = new Map(after.filter(live).map(p => [p.id, p]));
+      const stopped = [], remaining = [];
+      for (const p of targets) {
+        const now = still.get(p.id);
+        if (now && token(now) === token(p)) remaining.push(p);
+        else stopped.push(p);
+      }
+      if (remaining.length) {
+        archiving = false;
+        return { result: 'failed', stopped: stopped.map(processBrief), remaining: remaining.map(processBrief) };
+      }
+      return { result: 'stopped', stopped: stopped.map(processBrief) };
+    }
     if (q.op === 'list') {
       const records = inventories;
       if (!Array.isArray(records) || records.length > 200) throw new Error('inventory_unavailable');
@@ -2118,8 +2166,15 @@ export default function (pi) {
     if (q.op === 'shutdown') {
       shuttingDown = true;
       const records = inventories.flat();
-      await Promise.all(records.filter(live).map(p => ask('command:kill', { id: p.id, signal: 'SIGKILL', timeoutMs: 3000 })));
-      return { result: 'stopped' };
+      const liveRecords = records.filter(live);
+      const outcomes = await Promise.all(liveRecords.map(async p => {
+        try {
+          const r = await ask('command:kill', { id: p.id, signal: 'SIGKILL', timeoutMs: 3000 });
+          return r && r.ok === true;
+        } catch { return false; }
+      }));
+      const remaining = liveRecords.filter((_, i) => !outcomes[i]);
+      return remaining.length ? { result: 'failed', remaining: remaining.map(processBrief) } : { result: 'stopped' };
     }
     if (!/^proc_[a-f0-9]{4}$/.test(q.id ?? '') || typeof q.token !== 'string') throw new Error('invalid_request');
     const p = await ask('request:get', { id: q.id });
@@ -2176,7 +2231,7 @@ export default function (pi) {
     const verdict = await guardCall(event, ctx);
     if (verdict) return verdict;
     if (event.toolName === 'process' && event.input?.action === 'start') {
-      if (shuttingDown) return { block: true, reason: 'Pi is shutting down' };
+      if (shuttingDown || archiving) return { block: true, reason: 'Pi is shutting down' };
       // Match the native tool's cwd default. Node reports a missing cwd as an
       // error spawning bash, and the tool can already have returned “Started”.
       // Don't fall back to another directory: it could run a different command.

@@ -32,7 +32,7 @@ import (
 // reaches it settled. As in Pi, it stays in the queue until a clear returns it
 // or a later prompt's run takes it.
 const heldFakePi = `#!/usr/bin/env python3
-import datetime,json,os,sys,time,uuid
+import datetime,json,os,sys,time,uuid,subprocess
 home=os.environ["HOME"]; args=sys.argv[1:]
 sid=None; existing=None
 for i,a in enumerate(args[:-1]):
@@ -75,6 +75,24 @@ QUEUE=dict(steering=[],followUp=[])
 def queue_update(): out(dict(type="queue_update",**QUEUE))
 if os.path.exists(os.path.join(home,"background")):
     import socket,threading
+    proc_state={"child":None,"stopped":False}
+    def background_records():
+        statepath=os.path.join(home,"background-state")
+        state=open(statepath).read() if os.path.exists(statepath) else "running"
+        if state=="unknown": return None
+        if state=="finished" or proc_state["stopped"]: return []
+        command="make"
+        if os.path.exists(os.path.join(home,"background-wait")):
+            command="taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json"
+        records=[dict(id="proc_1a2b",name="kääntäjä",command=command,status="running",startTime=1)]
+        if os.path.exists(os.path.join(home,"background-extra")):
+            records.append(dict(id="proc_2b3c",name="testit",command="npm test",status="running",startTime=2))
+        return records
+    if os.path.exists(os.path.join(home,"background-real")):
+        proc_state["child"]=subprocess.Popen(["/bin/sleep","300"])
+        open(os.path.join(home,"background-child.pid"),"w").write(str(proc_state["child"].pid))
+    def brief(p):
+        return dict(id=p["id"],name=p["name"],command=p["command"],startTime=p["startTime"],status=p["status"])
     # Pi awaits the companion's session_start, which listens before it
     # returns, so the socket accepts before Pi reads its first command.
     srv=socket.socket(socket.AF_UNIX); srv.bind(os.environ["OH_PROCESS_SOCKET"]); srv.listen(4)
@@ -127,18 +145,54 @@ if os.path.exists(os.path.join(home,"background")):
                 open(os.path.join(home,"tell.log"),"a").write(json.dumps(q)+"\n")
                 conn.sendall((json.dumps(dict(ok=True,data=dict(told=True)))+"\n").encode()); conn.close()
                 continue
-            if q.get("op")=="shutdown" and q.get("person") is True:
-                append(dict(type="custom",customType="oh-person-stop",data=dict(schema_version=1)))
-            if q.get("op")=="shutdown" and q.get("restart") is True and os.path.exists(os.path.join(home,"prompt-hold")):
-                # The daemon's own stop under a running turn: the companion's
-                # restart mark, written stop-delay seconds into the stop.
-                sd=os.path.join(home,"stop-delay")
-                if os.path.exists(sd): time.sleep(float(open(sd).read()))
-                append(dict(type="custom",customType="oh-restart-stop",data=dict(schema_version=1)))
-            statepath=os.path.join(home,"background-state")
-            state=open(statepath).read() if os.path.exists(statepath) else "running"
-            data=dict(protocol=1,records=[] if state=="finished" else [dict(id="proc_1",name="kääntäjä",command="make",status="running",startTime=1)])
-            if state=="unknown": data=dict(protocol=99)
+            if q.get("op")=="archive_release":
+                conn.sendall((json.dumps(dict(ok=True,data=dict(result="released")))+"\n").encode()); conn.close()
+                continue
+            if q.get("op")=="shutdown":
+                if q.get("person") is True:
+                    append(dict(type="custom",customType="oh-person-stop",data=dict(schema_version=1)))
+                if q.get("restart") is True and os.path.exists(os.path.join(home,"prompt-hold")):
+                    # The daemon's own stop under a running turn: the companion's
+                    # restart mark, written stop-delay seconds into the stop.
+                    sd=os.path.join(home,"stop-delay")
+                    if os.path.exists(sd): time.sleep(float(open(sd).read()))
+                    append(dict(type="custom",customType="oh-restart-stop",data=dict(schema_version=1)))
+                child=proc_state["child"]
+                if child is not None and not proc_state["stopped"]:
+                    child.kill()
+                    try: child.wait(timeout=2)
+                    except Exception: pass
+                proc_state["stopped"]=True
+                conn.sendall((json.dumps(dict(ok=True,data=dict(result="stopped")))+"\n").encode()); conn.close()
+                continue
+            if q.get("op")=="archive_stop":
+                recs=background_records() or []
+                if os.path.exists(os.path.join(home,"background-arrives")):
+                    extra=dict(id="proc_3c4d",name="myöhäinen",command="sleep 99",status="running",startTime=3)
+                    recs=recs+[extra]
+                    conn.sendall((json.dumps(dict(ok=True,data=dict(result="refused",processes=[brief(p) for p in recs])))+"\n").encode()); conn.close()
+                    continue
+                if os.path.exists(os.path.join(home,"background-ignore")):
+                    conn.sendall((json.dumps(dict(ok=True,data=dict(result="failed",stopped=[],remaining=[brief(p) for p in recs])))+"\n").encode()); conn.close()
+                    continue
+                agreed={x["id"]:x["token"] for x in q.get("processes",[])}
+                work=[p for p in recs if not str(p["command"]).startswith("taskfleet run wait")]
+                if any(agreed.get(p["id"])!="pt_"+str(p["startTime"]) for p in work):
+                    conn.sendall((json.dumps(dict(ok=True,data=dict(result="refused",processes=[brief(p) for p in work])))+"\n").encode()); conn.close()
+                    continue
+                child=proc_state["child"]
+                if child is not None and not proc_state["stopped"]:
+                    child.kill()
+                    try: child.wait(timeout=2)
+                    except Exception: pass
+                proc_state["stopped"]=True
+                conn.sendall((json.dumps(dict(ok=True,data=dict(result="stopped",stopped=[brief(p) for p in recs])))+"\n").encode()); conn.close()
+                continue
+            recs=background_records()
+            if recs is None:
+                data=dict(protocol=99)
+            else:
+                data=dict(protocol=1,records=recs)
             conn.sendall((json.dumps(dict(ok=True,data=data))+"\n").encode()); conn.close()
     threading.Thread(target=bridge,daemon=True).start()
 for line in sys.stdin:

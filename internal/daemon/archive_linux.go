@@ -8,8 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 )
+
+// archiveSaveVisibility stands in for the atomic state commit in tests that
+// prove a stop is not undone by a failure between stopping and committing.
+var archiveSaveVisibility = saveVisibility
 
 // archive changes only the mapped user's presentation annotation, never Pi history.
 // The shared workspace writer serializes all updates of user-state.json.
@@ -21,8 +26,11 @@ type archiveRequest struct {
 	ClientCommandID  string `json:"client_command_id,omitempty"`
 	// RestoreWakes is the archive notice's undo: a restore that also brings
 	// back the scheduled wakes the archive cancelled.
-	RestoreWakes bool         `json:"restore_wakes,omitempty"`
-	handoff      *handoffLink // internal only, commits the link and archive together
+	RestoreWakes bool `json:"restore_wakes,omitempty"`
+	// StopProcesses names the exact process-tool instances the person agreed
+	// to stop before archiving.
+	StopProcesses []archiveProcessStop `json:"stop_processes,omitempty"`
+	handoff       *handoffLink         // internal only, commits the link and archive together
 }
 
 // Archive changes presentation, not history content. A completed turn or stop
@@ -35,14 +43,87 @@ func archiveObservation(s nativeSession) string {
 
 func (c *ConversationController) archive(w http.ResponseWriter, r *http.Request, id string) {
 	var in archiveRequest
-	if decodeControl(r, &in, 1024) != nil {
+	if decodeControl(r, &in, 16384) != nil {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
 	c.archiveInput(r.Context(), w, id, in)
 }
+
+// archivingLocked reports the in-memory archive fence that closes a
+// conversation to new work while its processes and Pi stop and the annotation
+// commits. Caller holds c.mu.
+func (c *ConversationController) archivingLocked(id string) bool {
+	return c.archiving != nil && c.archiving[id]
+}
+
+func (c *ConversationController) setArchivingLocked(id string, on bool) {
+	if on {
+		if c.archiving == nil {
+			c.archiving = map[string]bool{}
+		}
+		c.archiving[id] = true
+		return
+	}
+	delete(c.archiving, id)
+}
+
+// releaseArchiveFence unlocks a conversation after a refused or failed archive.
+// With restore, a still-live Pi returns to the state it had before the attempt;
+// a reaped Pi always shows stopped.
+func (c *ConversationController) releaseArchiveFence(id string, s *conversation, prior string, restore bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.setArchivingLocked(id, false)
+	if s == nil || c.sessions[id] != s || s.state != "stopping" {
+		return
+	}
+	if liveChild(s) {
+		if restore {
+			s.state = prior
+		}
+		return
+	}
+	s.state = stoppedState(s)
+}
+
+func archiveRecordsWire(records []processRecord) []archiveProcessWire {
+	out := make([]archiveProcessWire, 0, len(records))
+	for _, p := range records {
+		out = append(out, archiveProcessWire{
+			ID:             p.ID,
+			Name:           p.Name,
+			CommandPreview: p.Preview,
+			ProcessToken:   p.Token,
+			Status:         p.Status,
+		})
+	}
+	return out
+}
+
+func writeArchiveRefusal(w http.ResponseWriter, status int, code, message string, details any) {
+	writeSnapshotProblem(w, status, code, message, details)
+}
+
+func archiveFailureMessage(code string) string {
+	switch code {
+	case "process_state_unknown":
+		return "The conversation's process state could not be read; the conversation was not archived."
+	case "process_stop_required":
+		return "The conversation has running processes that need agreement before archiving."
+	case "archive_process_stop_failed":
+		return "Some processes did not stop; the conversation was not archived."
+	case "archive_pi_stop_failed":
+		return "Pi's stop could not be confirmed; the conversation was not archived."
+	case "archive_commit_failed":
+		return "The archive could not be saved after stopping; the conversation was not archived."
+	default:
+		return "The conversation was not archived."
+	}
+}
+
 func (c *ConversationController) archiveInput(ctx context.Context, w http.ResponseWriter, id string, in archiveRequest) {
-	if in.RestoreWakes && in.Archived {
+	if in.RestoreWakes && in.Archived || !in.Archived && len(in.StopProcesses) > 0 || !validArchiveStopProcesses(in.StopProcesses) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -115,6 +196,10 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			return
 		}
 	}
+	var session *conversation
+	var archiveFenced bool
+	var stoppedProcesses []archiveProcessWire
+	stoppedAnything := false
 	if in.Archived {
 		// Archive must be ordered against browser admission and native writers.
 		// Restore only changes presentation. A terminal Pi must not block it
@@ -127,7 +212,8 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		defer releasePermit()
 		c.mu.Lock()
 		live := false
-		if old := c.sessions[id]; old != nil && old.rpc != nil {
+		old := c.sessions[id]
+		if old != nil && old.rpc != nil {
 			select {
 			case <-old.rpc.exited:
 				if old.owner != nil {
@@ -136,6 +222,31 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			default:
 				live = true
 			}
+		}
+		if c.closed {
+			c.mu.Unlock()
+			snapshotError(w, 409, "control_uncertain")
+			return
+		}
+		if in.handoff == nil && old != nil && old.handoff != nil && old.handoff.starting {
+			c.mu.Unlock()
+			snapshotError(w, 409, "handoff_in_progress")
+			return
+		}
+		if old != nil && (old.workspace != in.WorkspaceID || old.cwd != cwd) {
+			c.mu.Unlock()
+			snapshotError(w, 409, "control_uncertain")
+			return
+		}
+		if old != nil && (len(old.held) > 0 || old.state == "starting" || old.waking || len(old.queueSteering)+len(old.queueFollowUp) > 0) {
+			c.mu.Unlock()
+			snapshotError(w, 409, "writer_conflict")
+			return
+		}
+		if old != nil && live && old.state != "idle" && old.state != "rejected" {
+			c.mu.Unlock()
+			snapshotError(w, 409, "writer_conflict")
+			return
 		}
 		c.mu.Unlock()
 		// A live daemon-owned child is already fenced and can be archived when
@@ -158,13 +269,175 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			snapshotError(w, 409, "control_uncertain")
 			return
 		}
+
+		if in.handoff == nil {
+			// Close the conversation to new work for the stop and the commit. The
+			// fence also keeps a process exit from starting a turn while it stops.
+			priorState := ""
+			restoreOnRelease := true
+			defer func() {
+				if archiveFenced {
+					c.releaseArchiveFence(id, session, priorState, restoreOnRelease)
+				}
+			}()
+			c.mu.Lock()
+			session = c.sessions[id]
+			if session != nil {
+				priorState = session.state
+				if liveChild(session) {
+					session.state = "stopping"
+				}
+			}
+			c.setArchivingLocked(id, true)
+			archiveFenced = true
+			c.mu.Unlock()
+
+			if session != nil {
+				c.mu.Lock()
+				rpc := session.rpc
+				liveNow := liveChild(session)
+				c.mu.Unlock()
+				if liveNow && rpc != nil {
+					pctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+					records, ok := rpc.archiveProcesses(pctx)
+					cancel()
+					if !ok {
+						writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
+						return
+					}
+					var liveRecords, work []processRecord
+					for _, p := range records {
+						if !archiveProcessLive(p.Status) {
+							continue
+						}
+						liveRecords = append(liveRecords, p)
+						if !p.taskfleetWait {
+							work = append(work, p)
+						}
+					}
+					agreed := map[string]string{}
+					for _, a := range in.StopProcesses {
+						agreed[a.ID] = a.Token
+					}
+					unagreed := false
+					for _, p := range work {
+						if agreed[p.ID] != p.Token {
+							unagreed = true
+							break
+						}
+					}
+					if unagreed {
+						writeArchiveRefusal(w, 409, "process_stop_required", archiveFailureMessage("process_stop_required"), map[string]any{"processes": archiveRecordsWire(work)})
+						return
+					}
+					if len(liveRecords) > 0 {
+						sctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+						reply, err := rpc.archiveStop(sctx, in.StopProcesses)
+						cancel()
+						if err != nil {
+							writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
+							return
+						}
+						waitIDs := map[string]bool{}
+						for _, p := range liveRecords {
+							if p.taskfleetWait {
+								waitIDs[p.ID] = true
+							}
+						}
+						switch reply.Result {
+						case "refused":
+							wire, valid := archiveWireList(reply.Processes)
+							if !valid {
+								writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
+								return
+							}
+							writeArchiveRefusal(w, 409, "process_stop_required", archiveFailureMessage("process_stop_required"), map[string]any{"processes": wire})
+							return
+						case "failed":
+							stoppedWire, validStopped := archiveWireList(reply.Stopped)
+							remainingWire, validRemaining := archiveWireList(reply.Remaining)
+							if !validStopped || !validRemaining {
+								writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
+								return
+							}
+							for _, p := range stoppedWire {
+								if !waitIDs[p.ID] {
+									stoppedProcesses = append(stoppedProcesses, p)
+								}
+							}
+							writeArchiveRefusal(w, 409, "archive_process_stop_failed", archiveFailureMessage("archive_process_stop_failed"), map[string]any{"stopped_processes": stoppedProcesses, "remaining_processes": remainingWire})
+							return
+						case "stopped":
+							stoppedWire, valid := archiveWireList(reply.Stopped)
+							if !valid {
+								writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
+								return
+							}
+							for _, p := range stoppedWire {
+								if !waitIDs[p.ID] {
+									stoppedProcesses = append(stoppedProcesses, p)
+								}
+							}
+							if len(stoppedProcesses) > 0 {
+								stoppedAnything = true
+							}
+						default:
+							writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
+							return
+						}
+					}
+				}
+				// Stop Pi only after its listed processes ended and wait until it
+				// is reaped; commit happens only after this proof.
+				c.mu.Lock()
+				rpc = session.rpc
+				liveNow = liveChild(session)
+				if liveNow && rpc != nil {
+					stopFor(session, "person")
+				}
+				c.mu.Unlock()
+				if liveNow && rpc != nil {
+					err := rpc.closeForArchive()
+					if !channelClosed(rpc.exited) || !channelClosed(rpc.done) {
+						restoreOnRelease = err != nil && strings.Contains(err.Error(), "processes did not stop")
+						if restoreOnRelease {
+							rpc.releaseArchive()
+							writeArchiveRefusal(w, 409, "archive_process_stop_failed", archiveFailureMessage("archive_process_stop_failed"), map[string]any{"stopped_processes": stoppedProcesses})
+						} else {
+							writeArchiveRefusal(w, 409, "archive_pi_stop_failed", archiveFailureMessage("archive_pi_stop_failed"), map[string]any{"stopped_processes": stoppedProcesses})
+						}
+						return
+					}
+					restoreOnRelease = false
+					stoppedAnything = true
+					c.mu.Lock()
+					if c.sessions[id] == session && session.state == "stopping" && !liveChild(session) {
+						session.state = "stopped"
+					}
+					c.mu.Unlock()
+				} else {
+					restoreOnRelease = false
+				}
+			}
+		}
+	}
+	failCommit := func() {
+		if stoppedAnything {
+			writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), map[string]any{"stopped_processes": stoppedProcesses})
+			return
+		}
+		snapshotError(w, 503, "native_source_unavailable")
 	}
 	// Keep admission and the durable annotation commit ordered against sendKind.
 	// This is a short bounded state-file fsync under mu; releasing mu before
 	// fsync would permit a new Pi turn to start while the archive lands.
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	session := c.sessions[id]
+	if in.Archived && session == nil {
+		session = c.sessions[id]
+	} else if !in.Archived {
+		session = c.sessions[id]
+	}
 	if c.closed {
 		snapshotError(w, 409, "control_uncertain")
 		return
@@ -201,12 +474,12 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	defer visibilityWriter.Unlock()
 	state, err := loadVisibility(c.home)
 	if err != nil {
-		snapshotError(w, 503, "native_source_unavailable")
+		failCommit()
 		return
 	}
 	actual := archiveFact(state, nil, "pi:"+id)
 	if actual == "unknown" {
-		snapshotError(w, 503, "native_source_unavailable")
+		failCommit()
 		return
 	}
 	var handoffWakes wakesFile
@@ -243,7 +516,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	var annotation map[string]json.RawMessage
 	if raw, ok := state.Conversations[key]; ok {
 		if json.Unmarshal(raw, &annotation) != nil || annotation == nil {
-			snapshotError(w, 503, "native_source_unavailable")
+			failCommit()
 			return
 		}
 	} else {
@@ -273,7 +546,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	// cannot be written refuses the archive; memberships it already ended
 	// stay ended.
 	if in.handoff == nil && in.Archived && c.endConversationMemberships(key) != nil {
-		snapshotError(w, 503, "native_source_unavailable")
+		failCommit()
 		return
 	}
 	undoWakes := func() {}
@@ -285,7 +558,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		}
 	} else if in.Archived {
 		if err := c.archiveCancelsWakes(key, archivedAt); err != nil && !errors.Is(err, errWakesUnreadable) {
-			snapshotError(w, 503, "native_source_unavailable")
+			failCommit()
 			return
 		}
 		undoWakes = func() { _, _ = c.restoreWakes(key, archivedAt, true) }
@@ -297,10 +570,10 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		}
 		undoWakes = undo
 	}
-	if saveVisibility(c.home, state) != nil {
+	if archiveSaveVisibility(c.home, state) != nil {
 		if in.handoff == nil {
 			undoWakes()
-			snapshotError(w, 503, "native_source_unavailable")
+			failCommit()
 			return
 		}
 		// A failed directory sync does not undo a rename. Roll back only
@@ -338,12 +611,17 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	if in.ClientCommandID != "" {
 		reply["client_command_id"] = in.ClientCommandID
 	}
-	if in.Archived && session != nil && liveChild(session) {
-		// An archived conversation keeps no idle Pi: it would hold a place
-		// under the limit for a conversation the person has put away. A busy
-		// one keeps running; native history is untouched either way, and a
-		// send after restoring resumes it.
+	if len(stoppedProcesses) > 0 {
+		reply["stopped_processes"] = stoppedProcesses
+	}
+	if in.handoff != nil && in.Archived && session != nil && liveChild(session) {
+		// A handoff archive keeps its existing deferred stop; process stops in
+		// a handoff are the next slice, and handoffWork refused live processes.
 		go c.stopIfIdle(context.Background(), id)
+	}
+	if archiveFenced {
+		c.setArchivingLocked(id, false)
+		archiveFenced = false
 	}
 	historyJSON(w, reply)
 }

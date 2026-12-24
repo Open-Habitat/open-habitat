@@ -1282,9 +1282,13 @@ func (c *ConversationController) deliverWake(ctx context.Context, w scheduledWak
 		return archiveFact(visibility, err, w.AgentID) == "active"
 	}
 	c.mu.Lock()
+	archiving := c.archivingLocked(id)
 	s := c.sessions[id]
 	live := s != nil && liveChild(s) && !s.dead
 	c.mu.Unlock()
+	if archiving {
+		return "busy", true
+	}
 	if !live {
 		origin, err := c.resumableOrigin(id)
 		if err != nil {
@@ -1338,7 +1342,7 @@ func (c *ConversationController) deliverWake(ctx context.Context, w scheduledWak
 	// While the wake's turn begins, a message the person sends is held for
 	// after it (sendKind), so the two never race into Pi.
 	c.mu.Lock()
-	if c.closed || c.sessions[id] != s || s.dead || !liveChild(s) || s.state == "starting" || s.state == "stopping" || s.waking || len(s.held) > 0 || s.compacting || s.reloading || s.rewinding {
+	if c.closed || c.archivingLocked(id) || c.sessions[id] != s || s.dead || !liveChild(s) || s.state == "starting" || s.state == "stopping" || s.waking || len(s.held) > 0 || s.compacting || s.reloading || s.rewinding {
 		c.mu.Unlock()
 		return "not_ready", true
 	}

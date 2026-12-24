@@ -1063,17 +1063,40 @@ func (p *piRPC) writeRequest(kind string, b []byte, deadline time.Time) error {
 // close is bounded even if a detached tool inherited stdout. It does not
 // claim that the tool stopped, nor that Pi settled its native history. The
 // service's cgroup cleanup handles remaining processes on daemon stop/crash.
-func (p *piRPC) close() error {
+func (p *piRPC) close() error { return p.closeMode(false) }
+
+// closeForArchive refuses to end Pi while its companion reports that a
+// process-tool process did not stop. Archive has already stopped the agreed
+// instances and needs Pi reaped only after its manager confirms them ended.
+func (p *piRPC) closeForArchive() error { return p.closeMode(true) }
+
+func (p *piRPC) closeMode(requireProcessesStopped bool) error {
+	processesStopped := true
 	// Stop detached groups through their native owner before closing RPC.
 	if !p.closing.Load() && p.processSocket != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		_ = p.processRequest(ctx, map[string]any{"op": "shutdown", "person": p.personStop.Load(), "restart": p.restartStop.Load()}, nil)
+		var reply struct {
+			Result    string            `json:"result"`
+			Remaining []json.RawMessage `json:"remaining"`
+		}
+		err := p.processRequest(ctx, map[string]any{"op": "shutdown", "person": p.personStop.Load(), "restart": p.restartStop.Load()}, &reply)
 		cancel()
+		noCompanion := err != nil && (errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED) || err.Error() == "extension_missing")
+		if err != nil && !noCompanion || reply.Result != "" && reply.Result != "stopped" {
+			processesStopped = false
+			if requireProcessesStopped {
+				return errors.New("Pi termination unknown: processes did not stop")
+			}
+		}
 	}
 	p.closing.Store(true)
 	defer os.RemoveAll(p.processDir)
-	_ = p.in.Close()
-	_ = p.out.Close()
+	if p.in != nil {
+		_ = p.in.Close()
+	}
+	if p.out != nil {
+		_ = p.out.Close()
+	}
 	// A negative PID could name a recycled, unrelated group once Pi has
 	// been reaped. Signal only the identity-safe direct child handle.
 	if p.cmd != nil && p.cmd.Process != nil {
@@ -1095,6 +1118,9 @@ func (p *piRPC) close() error {
 	case <-p.done:
 	case <-time.After(100 * time.Millisecond):
 		return errors.New("Pi termination unknown: output reader not stopped")
+	}
+	if !processesStopped {
+		return errors.New("Pi termination unknown: processes did not stop")
 	}
 	return errors.New("Pi termination unknown: native tools and history not reconciled")
 }
