@@ -153,6 +153,15 @@ func TestNativeNoSaveUsesOnlyItsDisposableProfile(t *testing.T) {
 			t.Fatal(err)
 		}
 		cfg.NoSaveDir, cfg.Allowed = runtime, allowed.Load
+		logFile := filepath.Join(runtime, "chrome.log")
+		cfg.ChromeArgs = append(cfg.ChromeArgs, "--enable-logging", "--log-file="+logFile)
+		t.Cleanup(func() {
+			if t.Failed() {
+				if log, err := os.ReadFile(logFile); err == nil {
+					t.Logf("Chrome diagnostic: %.4096s", log)
+				}
+			}
+		})
 		normal = cfg.Profile
 	}, "--disable-background-networking")
 	defer stop()
