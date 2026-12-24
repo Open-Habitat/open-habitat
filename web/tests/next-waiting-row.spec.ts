@@ -766,9 +766,21 @@ for (const viewport of sizes) {
         const close = await mountRows();
         await expect(page.getByText("Synthetic row")).toHaveCount(2);
         const trace = await tracePosition(page, marker);
-        await close.evaluate((remove) => setTimeout(remove, 70));
+        // DOM removal is visible to the locator before ResizeObserver can
+        // retain space. Remove during a rendering update and collect just
+        // after that update, not in an unrelated Playwright task.
+        const frames = await close.evaluate(
+          (remove, stop) =>
+            new Promise<ReturnType<typeof stop>>((resolve) => {
+              requestAnimationFrame(() => {
+                remove();
+                setTimeout(() => resolve(stop()), 0);
+              });
+            }),
+          trace,
+        );
         await expect(page.getByText("Synthetic row")).toHaveCount(0);
-        return trace.evaluate((stop) => stop());
+        return frames;
       };
       const frames = await autoClose();
       await recordFrames(info, "unregistered-row", frames);
