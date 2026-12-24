@@ -3,7 +3,7 @@ created: 2026-12-23
 updated: 2026-12-24
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@rail-open-questions-yours']
 lane: proto-open-question-answers
