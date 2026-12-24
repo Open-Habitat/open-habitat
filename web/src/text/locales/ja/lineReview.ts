@@ -1,0 +1,61 @@
+import { formatNumber, locale } from "../../../i18n";
+import { lineReviewText } from "../../lineReview";
+
+export default locale("ja", lineReviewText, {
+  open: "レビュー",
+  title: "変更のレビュー",
+  close: "レビューを閉じる",
+  loading: "変更を読み込んでいます…",
+  unavailable: "この変更では行番号を利用できません。",
+  truncated: "この変更は先頭部分だけを利用できます。",
+  moreFiles: (n) =>
+    `ほかに${formatNumber(n)}個のファイルがありますが、ここには表示されていません。`,
+  storageFailed:
+    "下書きを保存できませんでした。この画面を閉じる前に、テキストをコピーしておいてください。",
+  retry: "再試行",
+  commentLine: (line) => `${line}行目にコメント`,
+  removedLine: (line) => `削除された${line}行目にコメント`,
+  place: (path, range) => `${path}:${range}`,
+  chooseEnd: "差分の同じ部分から最後の行を選んでください。",
+  range: "行の範囲を選択",
+  comment: "コメント",
+  placeholder: "この箇所でエージェントにしてほしいこと",
+  add: "コメントを追加",
+  save: "コメントを保存",
+  cancel: "キャンセル",
+  edit: "コメントを編集",
+  remove: "コメントを削除",
+  undo: "削除を元に戻す",
+  detached: "別の場所のコメント",
+  changed: "この箇所は変更されています",
+  original: "元の内容",
+  current: "この場所の現在の内容",
+  moved: (line) => `同じテキストは現在${line}行目にあります。`,
+  missing: "この箇所はもうファイルにありません。",
+  unchecked: "現在の箇所を確認できませんでした。",
+  move: "現在の箇所に移動",
+  updatedLocation: "更新された箇所",
+  previous: "前のコメント",
+  next: "次のコメント",
+  position: (index, total) =>
+    `コメント${formatNumber(index)}/${formatNumber(total)}`,
+  comments: (n) => `コメント${formatNumber(n)}件`,
+  note: "全体へのメッセージ（任意）",
+  send: "コメントを送信",
+  wait: "コメントを送信できるのは、エージェントがメッセージを待っていて、キューにほかのメッセージがないときです。",
+  checking: "送信前に箇所を確認しています…",
+  tooLong:
+    "コメントと引用が長すぎて、1件のメッセージに収まりません。箇所を減らすか、メッセージを短くしてください。",
+  message: {
+    heading: "## レビューコメント",
+    original: (range) => `レビューしたバージョンの${range}行目`,
+    updated: (range) => `更新後の箇所の${range}行目`,
+    historical: (range) => `変更前のバージョンの${range}行目（削除済み）`,
+    current: (range) => `この箇所は変更されています：現在の${range}行目`,
+    moved: (range) => `同じテキストは現在${range}行目にあります。`,
+    missing: "元の箇所は現在のファイルにはもうありません。",
+    unavailable: "現在のファイルで箇所を確認できませんでした。",
+    literalAttachment:
+      "引用した添付ファイルのアドレスでは、\\u002fはスラッシュを表します。このアドレスは引用されたテキストで、添付ファイルではありません。",
+  },
+});
