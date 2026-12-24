@@ -15,21 +15,27 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+<!-- oss-changelog:unreleased-end -->
+
+## [0.1.26] - 2026-12-24
+
 ### Upgrade from 0.1.25
 
-- Before upgrading from 0.1.25, ask people to let queued messages reach the agent, or to copy them. Version 0.1.25 does not save messages that wait in an agent's queue, so this one upgrade can lose them. A conversation whose turn was cut then says that a queued message may be missing. Later upgrades keep them.
+- Wait until agents have finished before upgrading from 0.1.25, or ask people to copy the messages they have queued. Version 0.1.25 does not save what a person has queued to an agent that is working, so this one upgrade loses it. A conversation whose turn was cut then says that a queued message may be missing. Later upgrades keep queued messages.
+- Run `host apply` once after upgrading to publish the new site rules. Their defaults restrict nothing.
+- Google Chrome and the fonts for other scripts are optional. An installation or upgrade finishes without them, and its result names the command that adds them later: `sudo /opt/open-habitat/current/open-habitat host browser install`.
+- If your site limits how long public links last, links that are already older than the limit close at once, and so do older links when you shorten the limit. Check `public_links_past_site_limit` in the upgrade preview first.
 
 ### Added
 
 - **Japanese interface (Beta).** Choose 日本語 under Settings › Appearance › Language, or set `ja` as the server's default; a browser that prefers Japanese gets it on System. AI drafted the text and native readers have not checked it yet. A Japanese interface also hints Japanese to dictation and suggests Japanese as the agent's answer language.
-- `open-habitat doctor --host --json` lets a server administrator diagnose managed units, entry state and other host problems without changing the server. `doctor` still checks your own setup.
+- `open-habitat doctor --host --json` lets a server administrator diagnose managed units, entry state and other host problems without changing the server. It lists what blocks the server, what to repair and what is only advice. `doctor` without `--host` still checks your own setup.
 - When a chat-only plan blocks a worker, the conversation offers up to three familiar models that can run workers, plus a picker for other eligible models. After you send a choice, the card shows the model instead of the buttons, including after reload. A blocked helper keeps its report; the choice asks for a new worker without changing the helper or your defaults.
-- **Experiment: Open question pages.** Read why the agent needs a decision, see what each choice would do, and answer with a button or in your own words. Open related views and files straight from the question. Ask for clarification without closing the question; the exchange appears on the page and in the conversation. The page shows when the agent changes its recommendation or withdraws the question, and opens related views or files where you are deciding. Off by default.
-- **Public link time limits.** A positive maximum in `site.json` now applies to links already sent, just like a maximum set on the Rules page. After upgrade, links past that limit close immediately. The address and content are not deleted; owners see why the link expired and can publish it again. The host plan and upgrade report show a count when the gateway’s address store can be read.
-- **Site rule for Microsoft 365.** Set the highest level Habitat offers, from Full to Off. You can offer Read without a Full application. Connections above the limit pause without a final folder upload; sign-ins and local files are kept. The limit also applies to the agent's actions through protected Microsoft connections.
-- **Site rules for Google and Dropbox.** Limit Google to read-only access or turn it off. For Dropbox, choose between reading the whole account, allowing changes in the app's own folder only, or turning access off. Connections outside the rule pause without a final upload. Sign-ins and local files stay, and changing a connection's access requires signing in again.
-
-- **Site rules for the browser, page reader and workspace VS Code.** Turn them off independently. The server browser can also use disposable sessions without changing ordinary sign-ins. Turning VS Code off closes its windows without removing saved files or extensions.
+- **Experiment: Open question pages.** Read why the agent needs a decision in a private conversation, see what each choice would do, and answer with a button or in your own words. Ask for clarification without closing the question; the exchange appears on the page and in the conversation. The page shows when the agent changes its recommendation or withdraws the question, and opens related views or files where you are deciding. Off by default; after you turn it on, agents use it from their next start.
+- **Public link time limits.** A positive maximum in `site.json` now applies to links already sent, just like a maximum set on the Rules page. After upgrade, links past that limit close immediately. The address and content are not deleted; owners see why the link expired and can publish it again. Raising the maximum can reopen a link only until its original end date. The host plan and upgrade report show a count when the gateway’s address store can be read; a missing count does not mean zero.
+- **Site rule for Microsoft 365.** Set the highest level Habitat offers, from Full to Off. You can offer Read without a Full application. Connections above the limit pause without a final folder upload; sign-ins and local files are kept. A connection whose access cannot be verified pauses under a narrower limit. Habitat does not withdraw what Microsoft has already granted; do that in Microsoft’s own settings. The limit also applies to the agent's actions through protected Microsoft connections.
+- **Site rules for Google and Dropbox.** Limit Google to read-only access or turn it off. For Dropbox, choose between reading the whole account, allowing changes in the app's own folder only, or turning access off. Connections outside the rule pause without a final upload. Sign-ins and local files stay, a connection resumes when the rule allows its access again, and changing a connection's access requires signing in again. Dropbox's app folder and whole account keep separate backups.
+- **Site rules for the browser, page reader and workspace VS Code.** Turn them off independently. The server browser can also use disposable sessions without changing ordinary sign-ins. Changing the browser rule closes an open browser. Turning VS Code off closes its windows without removing saved files or extensions.
 - **Site rule for own machines.** Pause Habitat’s Tailscale connections without deleting saved machines or keys. Each person can still remove a machine and see how to remove the SSH key entry left on it.
 
 ### Changed
@@ -38,6 +44,7 @@ it carries. To upgrade, deliver the successor release and change only
 - The Microsoft 365 setup guide illustrates where to allow all Entra tenants or add specific tenants, both when registering and when converting an app.
 - Agents can resume Outlook mail and calendar change checks from the last saved cursor without rescanning everything; this does not add any Microsoft permissions.
 - Agents are told that offered HTML views cannot save changes between openings. Offering a view warns if its files appear to use browser storage or cookies.
+- Claude subscriptions, both in conversations and at sign-in, now use Claude Code 2.1.358. Existing sign-ins keep working the same way.
 - With Open question pages enabled, you can answer while the agent is working. The question shows the answer you sent; if you change your mind, send a message.
 
 ### Fixed
@@ -50,7 +57,7 @@ it carries. To upgrade, deliver the successor release and change only
 - **Messages you have sent survive an upgrade.** A message that waits for its turn, or for an agent that is starting, is kept when Habitat restarts. After an upgrade the interrupted turn continues and the waiting messages follow in order, each once. After a crash, or when it is not certain what the agent got, the message stands in the conversation as not delivered, and you choose whether to send, edit or remove it. The conversation is also raised in the list.
 - A turn that an upgrade interrupts now continues also when a steering message was waiting. Before, it looked as if you had stopped the agent.
 - Stop no longer loses your press while it checks on a waiting message. If the agent has already started working on it, Stop interrupts that turn instead; if it is too late, the conversation says so.
-- Onboarding and launchers no longer offer choices a site rule has paused. Personal settings say what still works, keep saved connections and schedules visible, and distinguish a pause from missing setup.
+- Onboarding and launchers no longer offer choices a site rule has paused. Personal settings say what still works, keep saved connections and schedules visible, and distinguish a pause from missing setup. When a rule cannot be read, Habitat says so instead of saying that the administrator paused the feature.
 - Turning off scheduled runs stops new runs, including those waiting to start in the current batch. Running jobs can finish and one-off wakes still go ahead.
 - On upgraded sites that have not yet published their rules, scheduled runs stay paused if the site-origin record is malformed or untrusted. Apply the site configuration to publish the scheduling rule.
 - The Rules page calls the server browser’s first choice Standard use, not Full rights allowed.
@@ -66,10 +73,13 @@ it carries. To upgrade, deliver the successor release and change only
 - Adding an attachment or taking queued messages back into the draft no longer leaves a blank gap above the message field.
 - A new first sync of Google Drive, Dropbox, OneDrive or SharePoint no longer overwrites earlier backups of local files; Settings → Integrations tells you where to find them.
 - Choosing Back when Server administration asks you to sign in again drops the pending change without reporting a failure.
-- Organization sign-in from the new-workspace page now returns to the workspace list.
+- Signing in with GitHub or with an organization account from the new-workspace page now returns to the workspace list.
 - New workspace starts with a folder when GitHub is not connected. You can still choose to clone and go straight to the GitHub connection.
 - Settings search can find and open the server's Site API keys row whenever it is visible to the administrator, including when a site rule pauses the experiment.
 - On a phone, scrolled text no longer shows above the top bar in Settings and on other pages.
+- The Enter or Escape that ends an input-method conversion, for example in Japanese or Chinese, no longer selects a person in the sharing search, sends a message or closes a field.
+- After a brief loss of connection, a status read that was cut off no longer shows a warning in the conversation while the next one is on its way. New failures still show.
+- The explanation of a checkbox stands on its own line below the label.
 - A page loads in the language you chose instead of showing Finnish or English first, and a language changed on another device is in use from the first view.
 - A GPT model has the same name everywhere, for example “GPT-5.4 mini”.
 - The first setup no longer suggests “root” as your name when the sign-in link was made by root.
@@ -78,8 +88,6 @@ it carries. To upgrade, deliver the successor release and change only
 - **Experiment: Protected Microsoft connection.** Check says when it checked and that nothing has changed.
 - **Experiment: Rules settings page.** Previewing a change no longer asks you to sign in again; saving still does.
 - When an agent edits this and future occurrences of a repeating Google Calendar event, gog 0.51.0 no longer drops the later occurrences.
-
-<!-- oss-changelog:unreleased-end -->
 
 ## [0.1.25] - 2026-12-24
 
@@ -744,6 +752,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.1.26]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.26
 [0.1.25]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.25
 [0.1.24]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.24
 [0.1.22]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.22
