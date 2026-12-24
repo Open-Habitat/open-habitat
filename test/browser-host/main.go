@@ -445,6 +445,9 @@ esac
 		}
 		return siterules.Snapshot{}, nil
 	}
+	newAttemptDevice := func() *daemon.PiDevice {
+		return &daemon.PiDevice{Home: tmp, Node: fakeNode, Entry: "/synthetic/entry", Manifest: "/synthetic/manifest", SiteRules: readRules}
+	}
 	var pinCatalog *integrations.Catalog
 	for _, m := range identities {
 		home := filepath.Join(tmp, m.Username)
@@ -577,7 +580,7 @@ esac
 		}
 		mux := http.NewServeMux()
 		trusted := func(r *http.Request) bool { return r.Context().Value("peer") == uid }
-		device := &daemon.PiDevice{Home: tmp, Node: fakeNode, Entry: "/synthetic/entry", Manifest: "/synthetic/manifest"}
+		device := newAttemptDevice()
 		status := func(ctx context.Context) string {
 			if scenario.Load() == "pi-onboarding" {
 				return device.StatusContext(ctx)
@@ -1890,8 +1893,7 @@ esac
 						// helper running; its lease must not affect the next case.
 						clock.Add(1)
 						for i, attempt := range attempts {
-							previous := devices[i]
-							devices[i] = &daemon.PiDevice{Home: previous.Home, Node: previous.Node, Entry: previous.Entry, Manifest: previous.Manifest, FixtureHome: previous.FixtureHome}
+							devices[i] = newAttemptDevice()
 							attempt.Store(daemon.PiAttemptHandler(configs[i], trusters[i], devices[i], clearAuth[i]))
 						}
 					}
