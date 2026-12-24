@@ -1063,7 +1063,8 @@ function BrowserConversationContent({
   const recapHold = useRecapHold({
     id,
     csrf,
-    controlled,
+    controlled:
+      controlled && !statusStale && current.presence_available === true,
     drafting,
     feed,
     opened,

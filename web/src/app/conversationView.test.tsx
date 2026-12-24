@@ -448,6 +448,22 @@ describe("the conversation view while it becomes ready", () => {
     ).toBeTruthy();
   });
 
+  it.each([undefined, true])(
+    "reports presence in a stopped conversation only with a daemon handle (%s)",
+    async (presenceAvailable) => {
+      const presence = vi.spyOn(conversations, "notePresence");
+      vi.mocked(conversations.status).mockResolvedValue(
+        status({ state: "stopped", presence_available: presenceAvailable }),
+      );
+      await act(async () => {
+        render(view({ id: agent, archive: conversation({}) }));
+      });
+      fireEvent.change(field(), { target: { value: "An unfinished draft" } });
+      expect(store.status(agent)?.state).toBe("stopped");
+      expect(presence).toHaveBeenCalledTimes(presenceAvailable ? 1 : 0);
+    },
+  );
+
   it("wakes a resting agent for what was typed before the view knew it rests", async () => {
     vi.mocked(conversations.status).mockImplementation(() =>
       transport.reply("status", status({ state: "stopped" })),

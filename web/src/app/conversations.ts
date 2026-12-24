@@ -80,6 +80,8 @@ export type Session = {
 };
 export type Status = Session & {
   run_active?: boolean;
+  /** This daemon retains a handle that accepts activity reports. */
+  presence_available?: boolean;
   command_id: string;
   ack: string;
   event_cursor: number;
@@ -749,6 +751,8 @@ export function parseStatus(v: unknown, id: string): Status {
     !object(v) ||
     v.schema_version !== 1 ||
     v.agent_id !== id ||
+    (v.presence_available !== undefined &&
+      typeof v.presence_available !== "boolean") ||
     typeof v.command_id !== "string" ||
     (v.command_id !== "" && !uuid.test(v.command_id)) ||
     typeof v.ack !== "string" ||
