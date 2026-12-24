@@ -179,7 +179,9 @@ func (m *microsoft) recoverLibraries(ctx context.Context, env Env, address strin
 		if listingsFailed(env.Home, work) {
 			return microsoftRecoveryPassFailed
 		}
-		if err := microsoftInitialPass(ctx, env, address, r, false); err != nil {
+		// Recovery can retry a saved selection even if rclone stopped
+		// before leaving listings. Keep that retry in the original bucket.
+		if err := microsoftInitialPass(ctx, env, address, r, hasFirstSyncChoice(env.Home, work)); err != nil {
 			return errors.Join(microsoftRecoveryPassFailed, err)
 		}
 	}

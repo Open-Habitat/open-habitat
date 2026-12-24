@@ -49,6 +49,18 @@ func freshBackupName(home, parent, prefix string) (string, error) {
 	}
 }
 
+// hasFirstSyncChoice is used by the Microsoft recovery path, whose saved
+// library selection is already permission to retry even without listings.
+func hasFirstSyncChoice(home, work string) bool {
+	fd, err := openHomeDir(home, false, splitPath(work)...)
+	if err != nil {
+		return false
+	}
+	defer unix.Close(fd)
+	var st unix.Stat_t
+	return unix.Fstatat(fd, firstSyncChoice, &st, unix.AT_SYMLINK_NOFOLLOW) == nil
+}
+
 // firstSyncBackup keeps the choice beside rclone's resume evidence, not in
 // the backups. Each invocation gets a fresh child of the choice: an edit
 // made between a stop and its retry can have the same relative filename.
