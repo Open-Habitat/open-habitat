@@ -59,3 +59,9 @@ Each slice is its own issue once ADR 0052 is accepted.
 
 - [ ] Jari has accepted, changed or rejected ADR 0052 and answered the four questions.
 - [ ] The slices are filed as issues in the accepted order.
+
+## Decisions
+
+### 2026-12-24T04:15:06Z · @jari
+
+(via conductor) Jari 24.12.2026: the fix ships to everyone directly, not as an experiment (question 4). Question 3 is changed: refusing to archive because the workers' state cannot be read needs a way past it, some kind of force option. Idea to work out: an agent could archive its own conversation. Questions 1 and 2 are not answered yet.
