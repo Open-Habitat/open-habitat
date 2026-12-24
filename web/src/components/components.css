@@ -483,6 +483,7 @@ code,
 .ah-radio-dot {
   border-radius: 50%;
 }
+.ah-checkbox small,
 .ah-radio-group label small {
   display: block;
 }
