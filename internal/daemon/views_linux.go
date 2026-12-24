@@ -90,6 +90,7 @@ type viewManifest struct {
 	// MissingFiles are the files the entry refers to that the export does
 	// not hold (missingViewFiles), kept so a repeated offer says so again.
 	MissingFiles []string `json:"missing_files,omitempty"`
+	StorageAPIs  []string `json:"storage_apis,omitempty"`
 }
 
 type viewRequest struct {
@@ -416,7 +417,7 @@ func walkView(dirfd int, prefix string, depth int, plan *viewPlan, limits viewLi
 // exportView copies the planned files into a staging directory and publishes
 // it under its ID with one rename, so a reader sees a whole export or none.
 // A source file that changes size meanwhile refuses the offer.
-func exportView(home string, root int, req viewRequest, plan viewPlan, summary viewSummary) error {
+func exportView(home string, root int, req viewRequest, plan viewPlan, summary viewSummary, storage *[]string) error {
 	views, err := personalDir(home, true, viewsDirParts...)
 	if err != nil {
 		return viewFail(503, "view_store_unavailable")
@@ -455,6 +456,12 @@ func exportView(home string, root int, req viewRequest, plan viewPlan, summary v
 		}
 	}
 	m := viewManifest{SchemaVersion: 1, viewSummary: summary, IdempotencyKey: req.Key, WorkspaceID: req.WorkspaceID, Path: req.Path, SkippedHidden: plan.skipped, Change: req.Change, MissingFiles: plan.missing}
+	if storage != nil {
+		*storage = viewStorageAPIs(plan.files, func(rel string) (int, error) {
+			return open(unix.Openat2, files, rel, unix.O_RDONLY|unix.O_NONBLOCK, true)
+		})
+		m.StorageAPIs = *storage
+	}
 	b, _ := json.Marshal(m)
 	if err := writeViewFile(stage, "manifest.json", b); err != nil {
 		return err
@@ -1071,8 +1078,13 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 	}
 	var summary viewSummary
 	skipped, missing := 0, []string{}
+	var storage []string
+	dryReply := func() {
+		historyJSON(w, map[string]any{"schema_version": 1, "dry_run": true, "plan": map[string]any{"title": summary.Title, "entry": summary.Entry, "files": summary.Files, "bytes": summary.Bytes, "skipped_hidden": skipped, "missing_files": missing, "storage_apis": storage, "conversation_id": q.id}})
+	}
 	if existing != nil {
 		summary, skipped, missing = existing.viewSummary, existing.SkippedHidden, append(missing, existing.MissingFiles...)
+		storage = existing.StorageAPIs
 	} else {
 		target, _, status, code := composerTarget(c.viewCfg(), req.WorkspaceID)
 		if target == nil {
@@ -1105,7 +1117,13 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 		summary = viewSummary{Title: title, Entry: plan.entry, Files: len(plan.files), Bytes: plan.bytes, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano), ConversationID: q.id, Source: offeredSource(root, req.Path)}
 		skipped, missing = plan.skipped, append(missing, plan.missing...)
 		if req.DryRun {
-			historyJSON(w, map[string]any{"schema_version": 1, "dry_run": true, "plan": map[string]any{"title": summary.Title, "entry": summary.Entry, "files": summary.Files, "bytes": summary.Bytes, "skipped_hidden": skipped, "missing_files": missing, "conversation_id": q.id}})
+			storage = viewStorageAPIs(plan.files, func(rel string) (int, error) {
+				if plan.single {
+					rel = ""
+				}
+				return openOfferSource(root, req.Path, rel)
+			})
+			dryReply()
 			return
 		}
 		if summary.ID, err = newViewID(); err != nil {
@@ -1117,7 +1135,7 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 			snapshotError(w, 400, "invalid_view_title")
 			return
 		}
-		if err := exportView(c.viewCfg().Home, root, req, plan, summary); err != nil {
+		if err := exportView(c.viewCfg().Home, root, req, plan, summary, &storage); err != nil {
 			viewErrorReply(w, err)
 			return
 		}
@@ -1128,7 +1146,7 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	if req.DryRun {
-		historyJSON(w, map[string]any{"schema_version": 1, "dry_run": true, "plan": map[string]any{"title": summary.Title, "entry": summary.Entry, "files": summary.Files, "bytes": summary.Bytes, "skipped_hidden": skipped, "missing_files": missing, "conversation_id": q.id}})
+		dryReply()
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -1142,7 +1160,7 @@ func (c *ConversationController) agentViews(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	offer := map[string]any{"agent_id": q.id, "persistence": n.Persistence}
-	reply := map[string]any{"schema_version": 1, "dry_run": false, "reused": existing != nil, "view": summary, "skipped_hidden": skipped, "missing_files": missing, "offer": offer}
+	reply := map[string]any{"schema_version": 1, "dry_run": false, "reused": existing != nil, "view": summary, "skipped_hidden": skipped, "missing_files": missing, "storage_apis": storage, "offer": offer}
 	unlock()
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(outputShareTime + 5*time.Second))
 	if share := c.outputs.offered(r.Context(), summary.ID, outputShareTime); share != nil {
@@ -1266,7 +1284,7 @@ func (c *ConversationController) fixtureOfferNoted(target, workspace, dir, entry
 		return "", false
 	}
 	summary := viewSummary{Title: title, Entry: plan.entry, Files: len(plan.files), Bytes: plan.bytes, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano), ConversationID: target, Source: offeredSource(root, req.Path)}
-	if summary.ID, err = newViewID(); err != nil || exportView(home, root, req, plan, summary) != nil {
+	if summary.ID, err = newViewID(); err != nil || exportView(home, root, req, plan, summary, nil) != nil {
 		return "", false
 	}
 	n := agentNotice{ID: key, Origin: "agent", Timestamp: time.Now().UTC().Format(time.RFC3339Nano), Text: summary.Title, Persistence: "not_persisted", View: &summary}

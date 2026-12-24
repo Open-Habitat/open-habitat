@@ -171,6 +171,7 @@ func viewOfferWarnings(data []byte, dry bool) ([]string, error) {
 	type facts struct {
 		SkippedHidden int      `json:"skipped_hidden"`
 		MissingFiles  []string `json:"missing_files"`
+		StorageAPIs   []string `json:"storage_apis"`
 	}
 	var reply struct {
 		facts
@@ -185,9 +186,10 @@ func viewOfferWarnings(data []byte, dry bool) ([]string, error) {
 	if json.Unmarshal(data, &reply) != nil {
 		return nil, system("invalid_agent_response", "invalid view offer result")
 	}
-	warnings, missing := []string{}, reply.MissingFiles
+	warnings := []string{"offered views have no storage of any kind, in the panel or in their own tab; if something must be remembered, tell the person and use a file you keep up to date, or another method verified to work here"}
+	missing, storage := reply.MissingFiles, reply.StorageAPIs
 	if dry {
-		missing = reply.Plan.MissingFiles
+		missing, storage = reply.Plan.MissingFiles, reply.Plan.StorageAPIs
 	} else {
 		warnings = append(warnings, "the offer was published to the person's open browsers; that is not proof anyone opened or saw it")
 		if reply.Offer.Persistence != "persisted" {
@@ -199,6 +201,9 @@ func viewOfferWarnings(data []byte, dry bool) ([]string, error) {
 		if reply.SkippedHidden > 0 {
 			warnings = append(warnings, fmt.Sprintf("%d hidden entries (names starting with a dot) were not exported", reply.SkippedHidden))
 		}
+	}
+	if len(storage) > 0 {
+		warnings = append(warnings, fmt.Sprintf("the offered files appear to use unavailable storage APIs: %s", strings.Join(storage, ", ")))
 	}
 	if len(missing) > 0 {
 		warnings = append(warnings, fmt.Sprintf("the page refers to files the view does not hold, so they will not open: %s; inline them, or offer the directory that holds them with --entry-file", strings.Join(missing, ", ")))

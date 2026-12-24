@@ -245,7 +245,13 @@ card in the conversation and they open it beside the conversation or in a tab.
 The view is a frozen copy: later edits do not reach it, so offer again with a
 new key after a change. It runs sandboxed on its own origin with scripts but
 without network, so everything it needs is inline or in the offered directory
-and referenced by relative path (no CDN, `fetch`, forms, popups or storage).
+and referenced by relative path (no CDN, `fetch`, forms or popups).
+There is no storage of any kind, in the panel or in the view's own tab:
+changes in the page are lost on reload or reopening. If something must be
+remembered, tell the person and use a file you keep up to date (and re-offer
+its updated view when needed), or another method verified to work here.
+The offer warns when the files appear to use `localStorage`, `sessionStorage`,
+`indexedDB` or cookies; silence is not proof that state will survive.
 A single `--source` file takes nothing beside it along: `missing_files` in the
 reply names what the page refers to but the view does not hold. If it is not
 empty, offer the directory with `--entry-file`, or inline the files.

@@ -351,8 +351,11 @@ open-habitat agent view offer --current --source report.html --title "Quarterly 
 A directory needs `--entry-file index.html`. The person gets a card and opens
 the view beside the conversation or in a new tab. It is a frozen copy that
 runs sandboxed without network access, so inline or bundle its assets and
-offer again after a change. A frame inside it may show another file of the same
-view (`<iframe src="part.html">`) or be `<iframe srcdoc=…>`; a frame of
+offer again after a change. It has no storage of any kind, even in its own
+tab. If something must be remembered, tell the person and use a file you
+keep up to date, or another method verified to work here. The offer warns
+when it detects apparent use of browser storage. A frame inside it may
+show another file of the same view (`<iframe src="part.html">`) or be `<iframe srcdoc=…>`; a frame of
 anything else (Habitat, another view, an outside address, `data:` or `blob:`)
 makes the view fail, and so does framing the view's entry page. It opens
 with `#ah-theme=light` or `#ah-theme=dark` in its URL fragment, Habitat's

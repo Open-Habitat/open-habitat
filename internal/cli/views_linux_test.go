@@ -91,16 +91,33 @@ func TestViewOfferViewsUnavailableIsRelayable(t *testing.T) {
 	}
 }
 
+func TestViewOfferExplainsStorage(t *testing.T) {
+	for _, tc := range []struct {
+		data string
+		dry  bool
+	}{
+		{`{"dry_run":true,"plan":{"storage_apis":["localStorage","sessionStorage","indexedDB","cookies"]}}`, true},
+		{`{"storage_apis":["localStorage","sessionStorage","indexedDB","cookies"],"offer":{"persistence":"persisted"}}`, false},
+	} {
+		got, err := viewOfferWarnings([]byte(tc.data), tc.dry)
+		for _, text := range []string{"no storage of any kind", "localStorage, sessionStorage, indexedDB, cookies", "tell the person", "file"} {
+			if err != nil || !strings.Contains(strings.Join(got, "\n"), text) {
+				t.Fatalf("missing %q: %q %v", text, got, err)
+			}
+		}
+	}
+}
+
 func TestViewOfferWarnsOfMissingFiles(t *testing.T) {
 	for _, tc := range []struct {
 		data string
 		dry  bool
 		want int
 	}{
-		{`{"dry_run":true,"plan":{"missing_files":["kuva.png"]}}`, true, 1},
-		{`{"dry_run":true,"plan":{"missing_files":[]}}`, true, 0},
-		{`{"missing_files":["kuva.png"],"offer":{"persistence":"persisted"}}`, false, 2},
-		{`{"missing_files":[],"offer":{"persistence":"persisted"}}`, false, 1},
+		{`{"dry_run":true,"plan":{"missing_files":["kuva.png"]}}`, true, 2},
+		{`{"dry_run":true,"plan":{"missing_files":[]}}`, true, 1},
+		{`{"missing_files":["kuva.png"],"offer":{"persistence":"persisted"}}`, false, 3},
+		{`{"missing_files":[],"offer":{"persistence":"persisted"}}`, false, 2},
 	} {
 		got, err := viewOfferWarnings([]byte(tc.data), tc.dry)
 		if err != nil || len(got) != tc.want || strings.Contains(strings.Join(got, "\n"), "kuva.png") != strings.Contains(tc.data, "kuva.png") {

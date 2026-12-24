@@ -33,6 +33,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Installation and upgrades finish without Google Chrome. The server browser and agent page reading stay unavailable until an administrator adds or repairs Chrome; the host result gives a command that needs no service restart.
 - The Microsoft 365 setup guide illustrates where to allow all Entra tenants or add specific tenants, both when registering and when converting an app.
 - Agents can resume Outlook mail and calendar change checks from the last saved cursor without rescanning everything; this does not add any Microsoft permissions.
+- Agents are told that offered HTML views cannot save changes between openings. Offering a view warns if its files appear to use browser storage or cookies.
 - With Open question pages enabled, you can answer while the agent is working. The question shows the answer you sent; if you change your mind, send a message.
 
 ### Fixed

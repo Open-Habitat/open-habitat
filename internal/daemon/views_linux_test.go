@@ -28,8 +28,12 @@ type viewReply struct {
 	View          viewSummary `json:"view"`
 	SkippedHidden int         `json:"skipped_hidden"`
 	MissingFiles  []string    `json:"missing_files"`
-	Offer         offerCard   `json:"offer"`
-	Error         struct {
+	StorageAPIs   []string    `json:"storage_apis"`
+	Plan          struct {
+		StorageAPIs []string `json:"storage_apis"`
+	} `json:"plan"`
+	Offer offerCard `json:"offer"`
+	Error struct {
 		Code string `json:"code"`
 	} `json:"error"`
 }
@@ -281,6 +285,44 @@ func TestViewOfferNamesFilesThePageLacks(t *testing.T) {
 	whole := map[string]any{"idempotency_key": "00000000-0000-4000-8000-000000000032", "workspace_id": h.ws, "path": "sivusto", "entry": "index.html"}
 	if code, v := offerView(t, h.c, h.q, whole); code != 200 || strings.Join(v.MissingFiles, "|") != "muu.html" {
 		t.Fatalf("directory: %d %q", code, v.MissingFiles)
+	}
+}
+
+func TestViewOfferReportsVisibleStorageUse(t *testing.T) {
+	h := viewFixture(t)
+	dir := filepath.Join(h.root, "src", "project", "checklist")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		"intro.html": `<p>About localStorage, sessionStorage, indexedDB and cookies.</p>`,
+		"index.html": `<p>About localStorage</p><script>window.localStorage.setItem('x', 'y'); document.cookie = 'x=y'</script><script src="main.js"></script>`,
+		"main.js":    `window['sessionStorage'].clear(); const db = indexedDB; db.open('list');`,
+		"notes.txt":  `cookieStore.set('irrelevant', 'x');`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plain := map[string]any{"idempotency_key": "00000000-0000-4000-8000-000000000034", "workspace_id": h.ws, "path": "checklist/intro.html"}
+	if code, v := offerView(t, h.c, h.q, plain); code != 200 || len(v.StorageAPIs) != 0 {
+		t.Fatalf("plain text: %d %+v", code, v)
+	}
+	req := map[string]any{"idempotency_key": "00000000-0000-4000-8000-000000000033", "workspace_id": h.ws, "path": "checklist", "entry": "index.html", "dry_run": true}
+	const want = "localStorage,sessionStorage,indexedDB,cookies"
+	if code, v := offerView(t, h.c, h.q, req); code != 200 || !v.DryRun || strings.Join(v.Plan.StorageAPIs, ",") != want {
+		t.Fatalf("dry run: %d %+v", code, v)
+	}
+	req["dry_run"] = false
+	for _, reused := range []bool{false, true} {
+		if code, v := offerView(t, h.c, h.q, req); code != 200 || v.Reused != reused || strings.Join(v.StorageAPIs, ",") != want {
+			t.Fatalf("offer (reused %v): %d %+v", reused, code, v)
+		}
+		if !reused {
+			if err := os.WriteFile(filepath.Join(dir, "main.js"), nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }
 
