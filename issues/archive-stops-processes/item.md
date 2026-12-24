@@ -1,8 +1,8 @@
 ---
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 type: improvement
-status: in-progress
+status: testing
 priority: normal
 related: ['@conversation-owns-what-runs']
 preparation: ready
