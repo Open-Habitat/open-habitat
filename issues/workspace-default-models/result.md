@@ -1,5 +1,10 @@
 # Workspace default model: result
 
+**Worker follow-up delivered:** 93e2f900a added the managed Taskfleet
+fallback that was missing at the checkpoint below. An explicit profile wins,
+then the workspace choice, then the person's default. A temporary choice in
+the spawning conversation does not change those defaults.
+
 ## Kierros 1: missä oletus asetetaan, mihin se tallentuu ja minkä mallin työntekijä saa
 
 **Lyhyesti:** sivu näyttää ensin nykytilan ja sitten kolme suuntaa. Suunnat

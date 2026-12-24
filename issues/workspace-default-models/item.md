@@ -1,14 +1,16 @@
 ---
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-24
 type: feature
 reporter: conductor
-status: open
+status: done
 priority: high
 provenance: chat
 source_ref: chat:conductor-0812/workspace-default-models
 lane: unlaned
 preparation: ready
+closed: 2026-12-24
+closed_by: audit
 ---
 
 # Default model per workspace, carried into workers
@@ -28,3 +30,9 @@ Round 1 choice: direction 1 · Ruutu (the Model tile on the workspace header). T
 ### 2026-12-08T19:03:40Z · @agent
 
 Implemented the Habitat workspace preference and shared conversation/scheduled launch path in the worker branch. The Taskfleet launch fallback is separate intake unreasonably-kind-jump (Taskfleet v0.21.0 has no per-run fallback input).
+
+## Resolution
+
+### 2026-12-24T03:20:30Z · @audit
+
+dc3fb17b1 implements personal workspace defaults; 93e2f900a adds managed worker fallback. workspace_model_linux.go and worker_model_linux.go cover both launch paths.

@@ -1,15 +1,17 @@
 ---
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-24
 type: bug
 reporter: conductor
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: lab layout audit
 source_ref: lab:visual/D4D8
 lane: unlaned
 preparation: ready
+closed: 2026-12-24
+closed_by: audit
 ---
 
 # Rail tiles break words and the phone drawer and menu icon misalign
@@ -24,3 +26,9 @@ Found by an automated layout audit of a test installation (product main c096a8ef
 
 **D8 (L) – Two alignment faults (F7, F8).** At 390 the conversation menu's icon sits 11 px left of the centre of its 40×40 button
 (also at 1280/1600 with a panel open); in the 390 drawer the *Home* row overlaps *Close navigation* by 178 px².
+
+## Resolution
+
+### 2026-12-24T03:20:30Z · @audit
+
+17404c3c5 fixes tile minimum word widths, menu centring and drawer clearance in AdaptiveRail.css and components.css with adaptive-rail regression cases.
