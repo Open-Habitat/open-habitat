@@ -100,7 +100,7 @@ test("site ceiling pauses a protected login without removing it", async ({
   await set("off");
   await expect(id(page, "-limit")).toBeVisible();
   await expect(id(page, "-card")).toHaveAttribute("data-state", "paused");
-  await expect(id(page, "-agent")).toBeDisabled();
+  await expect(id(page, "-agent")).toHaveCount(0);
   await expect(id(page, "-disconnect")).toBeEnabled();
   await set("read");
   await expect(id(page, "-card")).toHaveAttribute("data-state", "ready");
