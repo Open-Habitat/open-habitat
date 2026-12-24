@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
@@ -111,6 +111,22 @@ test("@lab explain mode suppresses hover and focus help and restores it on exit"
 
 const card = (page: Page) => page.getByTestId("explain-card");
 const bar = (page: Page) => page.getByTestId("explain-bar");
+
+/** Scroll a part into view as a reader does. Programmatic scrolling alone
+ * does not emit the touch gesture that tells the feed the reader left its
+ * tail, so a later lazy render would pull the view back to the end. */
+async function readerScrollsTo(page: Page, part: Locator) {
+  await page.getByTestId("conversation-stream").dispatchEvent("touchmove");
+  await part.scrollIntoViewIfNeeded();
+  // Let the scroll event record the reader's new place before any lazy
+  // layout change can restore the old bottom.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
 
 for (const width of [1440, 390]) {
   for (const locale of ["fi-FI", "en-US"]) {
@@ -663,7 +679,7 @@ test.describe("phone", () => {
     await expect(page.getByTestId("explain-state-card")).toBeVisible();
 
     const work = page.getByTestId("history-stage-toggle").last();
-    await work.scrollIntoViewIfNeeded();
+    await readerScrollsTo(page, work);
     await work.tap();
     await expect(card(page)).toHaveAttribute("data-card", "K04");
     await expect(card(page)).toHaveAttribute("data-touch", "true");
@@ -675,7 +691,7 @@ test.describe("phone", () => {
     const mine = page
       .locator('.ah-feed > li[data-kind="user"] [data-testid="message"]')
       .first();
-    await mine.scrollIntoViewIfNeeded();
+    await readerScrollsTo(page, mine);
     await mine.tap();
     await expect(card(page)).toHaveAttribute("data-card", "K01");
     // The card's report works with taps, and the F hint is not shown.
