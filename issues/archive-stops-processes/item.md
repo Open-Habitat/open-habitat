@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: improvement
-status: open
+status: in-progress
 priority: normal
 related: ['@conversation-owns-what-runs']
 preparation: ready

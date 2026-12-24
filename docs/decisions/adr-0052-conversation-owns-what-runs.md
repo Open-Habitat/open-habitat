@@ -1,6 +1,6 @@
 # ADR 0052: Everything a conversation has running has exactly one owner
 
-**Status:** Proposed. **Date:** 2026-12-24. **Decider:** Jari.
+**Status:** Accepted. **Date:** 2026-12-24. **Decider:** Jari.
 
 ## What it has to achieve
 
@@ -61,6 +61,13 @@ What happens to each on each event today:
 | Removing the person | The broker ends the user manager, lingering, shells, workers and timers. | None. |
 
 ## Decision
+
+Accepted by Jari on 24 December 2026. His answers to the open questions:
+
+- Archiving a conversation without a successor stops its unfinished worker, after naming it; the work stays in its branch. Workers move in a handoff. This is slice 5.
+- The change ships to everyone directly, not as an experiment.
+- When workers' state cannot be read, the worker slice is refused and needs a way past the refusal.
+- The public-share question is not confirmed yet; it stays as the recommendation above.
 
 ### 1. Three owners, one record each
 
