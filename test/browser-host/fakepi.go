@@ -912,7 +912,7 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	}
 	if refs, ok := strings.CutPrefix(prompt, "Fixture: ask about backups "); ok {
 		s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": map[string]any{
-			"schema_version": 1, "action": "open", "text": "May I delete the old backups from example.com/backups?",
+			"schema_version": 1, "action": "open", "text": "May I delete the old backups from example.com/backups?\n\n- `weekly-a`\n- `weekly-b`",
 			"details": "The weekly images include **two archives**. Deleting them frees space but cannot be undone.",
 			"options": []string{"Keep the backups", "Delete the backups"},
 			"effects": []string{"Keep both archives.", "Free up 4 GB."}, "recommended": 0,

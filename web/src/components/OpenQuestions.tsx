@@ -1,4 +1,10 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { QuestionExchange } from "../app/snapshot";
 import { useText } from "../i18n";
 import { openQuestionsText } from "../text/openQuestions";
@@ -185,12 +191,42 @@ export function OpenQuestionsList({
   );
 }
 
-// Keep the short question plain text; only recognised web addresses become links.
+// Titles stay plain (the details field supports full Markdown). Keep list
+// markers and line breaks; remove common inline markup without touching code content.
+function plainQuestionTitle(text: string): string {
+  return text
+    .replace(/^ {0,3}#{1,6}[\t ]+/gm, "")
+    .replace(
+      /(`+)([^`\n]+)\1|\[([^\]\n]+)\]\([^\s)]+\)|(?<![\w*])(?:\*\*\*([^*\n]+)\*\*\*|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*)|(?<!\w)(?:__([^_\n]+)__|_([^_\n]+)_)(?!\w)/g,
+      (
+        _match,
+        _ticks,
+        code,
+        label,
+        strongEm,
+        strong,
+        em,
+        underscoreStrong,
+        underscoreEm,
+      ) =>
+        code ??
+        label ??
+        strongEm ??
+        strong ??
+        em ??
+        underscoreStrong ??
+        underscoreEm,
+    );
+}
+
 function QuestionText({ question }: { question: PanelQuestion }) {
-  if (!question.linkText) return question.text;
+  const text = question.page
+    ? plainQuestionTitle(question.text)
+    : question.text;
+  if (!question.linkText) return text;
   const parts: ReactNode[] = [];
   let offset = 0;
-  for (const match of question.text.matchAll(/\S+/g)) {
+  for (const match of text.matchAll(/\S+/g)) {
     const leading = match[0].match(/^[([“"']*/)?.[0].length ?? 0;
     const label = match[0].slice(leading).replace(/[)\],;.!?“”"']+$/, "");
     const address = webAddress(label);
@@ -208,7 +244,7 @@ function QuestionText({ question }: { question: PanelQuestion }) {
     )
       continue;
     const start = match.index + leading;
-    parts.push(question.text.slice(offset, start));
+    parts.push(text.slice(offset, start));
     parts.push(
       <a
         data-testid="open-question-web-link"
@@ -222,7 +258,7 @@ function QuestionText({ question }: { question: PanelQuestion }) {
     );
     offset = start + label.length;
   }
-  parts.push(question.text.slice(offset));
+  parts.push(text.slice(offset));
   return parts;
 }
 
@@ -323,6 +359,7 @@ function QuestionPage({
   );
   const [checkQuestion, setCheckQuestion] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const headingId = useId();
   const choices = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLElement | null>(null);
   const position = useRef<number | undefined>(undefined);
@@ -381,7 +418,7 @@ function QuestionPage({
     <section
       className="ah-question-page"
       data-testid="open-question-page"
-      aria-label={question.text}
+      aria-labelledby={headingId}
     >
       <ControlButton
         size="row"
@@ -390,7 +427,7 @@ function QuestionPage({
       >
         <Icon name="back" /> {t.list}
       </ControlButton>
-      <h2 ref={heading} tabIndex={-1}>
+      <h2 id={headingId} ref={heading} tabIndex={-1}>
         <QuestionText question={question} />
       </h2>
       {page.offers}

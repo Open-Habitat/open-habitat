@@ -203,7 +203,10 @@ for (const width of [1440, 390]) {
       panel(page).getByTestId("open-question-web-link"),
     ).toHaveAttribute("href", "https://example.com/backups");
     await detail.click();
-    await expect(questionPage.getByRole("heading", { level: 2 })).toBeFocused();
+    const heading = questionPage.getByRole("heading", { level: 2 });
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveText(/backups\?\s+- weekly-a\s+- weekly-b/);
+    await expect(heading).toHaveCSS("white-space", "pre-wrap");
     await expect(
       questionPage.locator("strong").filter({ hasText: "two archives" }),
     ).toBeVisible();

@@ -80,6 +80,9 @@
   margin: 0;
   font-size: inherit;
 }
+.ah-question-page > h2 {
+  white-space: pre-wrap;
+}
 .ah-question-page summary {
   padding-block: 8px;
   cursor: pointer;

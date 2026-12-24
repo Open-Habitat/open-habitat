@@ -90,6 +90,24 @@ it("tells participants that only the owner answers a shared question", () => {
   expect(view.queryByTestId("open-question-answer-input")).toBeNull();
 });
 
+it("shows Markdown question headings as readable text with line breaks", () => {
+  const question: PanelQuestion = {
+    id: "markdown",
+    source: "agent",
+    text: "**Where** should we store `index.json`?\n\n- In `cache`\n- In `data`",
+    page: { draft: "", changeDraft: vi.fn() },
+  };
+  const view = render(<OpenQuestionsList questions={[question]} />);
+  fireEvent.click(view.getByTestId("open-question-details"));
+  const heading = view.getByRole("heading", { level: 2 });
+  expect(heading.textContent).toBe(
+    "Where should we store index.json?\n\n- In cache\n- In data",
+  );
+  expect(
+    view.getByTestId("open-question-page").getAttribute("aria-labelledby"),
+  ).toBe(heading.id);
+});
+
 it("uses Enter only for clarification and lets an input method keep it", () => {
   const ask = vi.fn();
   const send = vi.fn();
