@@ -17,6 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- **Japanese interface (Beta).** Choose 日本語 under Settings › Appearance › Language, or set `ja` as the server's default; a browser that prefers Japanese gets it on System. AI drafted the text and native readers have not checked it yet. A Japanese interface also hints Japanese to dictation and suggests Japanese as the agent's answer language.
 - `open-habitat doctor --host --json` lets a server administrator diagnose managed units, entry state and other host problems without changing the server. `doctor` still checks your own setup.
 - When a chat-only plan blocks a worker, the owning conversation shows why once and lets you reply with an eligible model for that task. A blocked helper keeps its report and links to the reason; any model reply asks for a new worker, not a change to the helper or your defaults.
 - **Experiment: Open question pages.** Read why the agent needs a decision, see what each choice would do, and answer with a button or in your own words. Open related views and files straight from the question. Ask for clarification without closing the question; the exchange appears on the page and in the conversation. The page shows when the agent changes its recommendation or withdraws the question, and opens related views or files where you are deciding. Off by default.

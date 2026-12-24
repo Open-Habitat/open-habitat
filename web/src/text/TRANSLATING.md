@@ -91,9 +91,12 @@ readers names it earlier, because it says what is missing.
 
 The reviewer need not program or read this repository. Native readers are
 wanted for every Beta language, and the request to them is public: the
-README, `CONTRIBUTING.md` and the website's pages
-<https://open-habitat.ai/translate/zh-CN.html> and
-<https://open-habitat.ai/translate/zh-TW.html>. Wherever we ask, we say that
+website's pages <https://open-habitat.ai/translate/zh-CN.html>,
+<https://open-habitat.ai/translate/zh-TW.html> and, from the first release
+that has the language, <https://open-habitat.ai/translate/ja.html>. The README
+and `CONTRIBUTING.md` ask for Chinese readers; a language is added there when
+its readers are asked for, which for Japanese waits for the first feedback on
+the Chinese versions. Wherever we ask, we say that
 AI drafted the translation and that it is marked Beta, that the first parts
 matter most and that ten minutes help. Corrections come back through the
 GitHub issue form "Review a translation", with the reader's language and
@@ -102,6 +105,8 @@ region, because a word that is right in Taiwan may be wrong in Hong Kong.
 **简体中文：** 这份译文由AI起草，目前标为Beta，欢迎母语读者帮忙检查。前面的部分最重要，花十分钟就很有帮助。
 
 **繁體中文：** 這份譯文由AI起草，目前標示為Beta，歡迎母語讀者幫忙檢查。前面的部分最重要，花十分鐘就很有幫助。
+
+**日本語：** この翻訳はAIが下書きしたもので、現在はBetaと表示しています。日本語を母語とする方の確認を歓迎します。最初のほうが最も重要で、10分だけでも助かります。
 
 The website's pages show the newest release (`website/AGENTS.md`). For the
 words of your own checkout, make the pages yourself:

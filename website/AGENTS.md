@@ -187,7 +187,7 @@ the browser locally.
 
 ## Translation review pages
 
-`/translate/<tag>.html` (today `zh-CN` and `zh-TW`) is where a native reader
+`/translate/<tag>.html` (today `zh-CN`, `zh-TW` and `ja`) is where a native reader
 checks a drafted interface language, on a phone if they like, without an
 account on a Habitat. The README, CONTRIBUTING.md and posts elsewhere link to
 these addresses, so they do not change.
