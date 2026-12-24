@@ -516,7 +516,18 @@ export function App() {
     undone?: boolean;
   }>();
   const noticeSeq = useRef(0);
+  // The route a confirmed restore is taking the person back to. A newer
+  // archive cancels that return even while the router is still rendering it.
+  const restoreReturn = useRef<{ from: string; route: string } | undefined>(
+    undefined,
+  );
   const archiveText = useText(archiveNoticeText);
+  useLayoutEffect(() => {
+    const pending = restoreReturn.current;
+    if (!pending) return;
+    if (`${location.pathname}${location.search}` !== pending.from)
+      restoreReturn.current = undefined;
+  }, [location.pathname, location.search]);
   // An undo offer travels with the person into the next view's top bar until
   // it expires; a refusal belongs to the view it was raised in, and leaving
   // that view clears it.
@@ -605,7 +616,6 @@ export function App() {
       rememberIdentity(identity);
   }, [identity, phase]);
   const readArchiveHelpers = useArchiveHelperRead(csrf);
-  const archiveInFlight = useRef(new Set<string>());
   const [helperRestores, setHelperRestores] = useState<{
     binding?: string;
     ids: ReadonlySet<string>;
@@ -2096,43 +2106,33 @@ export function App() {
     // The row leaves the list now: once any question is answered yes.
     onLeave?: () => void,
   ) => {
-    // Repeated presses share one preflight/write; the inverse (Undo) must
-    // still enter MutationLayer's queue while the first write is pending.
-    const key = `${csrf}:${agent.agent_id}:${archived}`;
-    if (archiveInFlight.current.has(key)) return false;
-    archiveInFlight.current.add(key);
-    try {
-      return await performArchive(
-        agent,
-        archived,
-        origin,
-        onConfirmed,
-        restoreWakes,
-        onLeave,
-      );
-    } finally {
-      archiveInFlight.current.delete(key);
-    }
-  };
-  const performArchive = async (
-    agent: Agent,
-    archived: boolean,
-    // The rail archives in place unless the conversation is the open one.
-    origin: "conversation" | "home" | "rail" | "foot" = "conversation",
-    onConfirmed?: () => void,
-    restoreWakes = false,
-    onLeave?: () => void,
-  ) => {
     const token = agent.observation_token;
+    const pending = mutations?.get<Agent["archive"]>(
+      archiveKey(agent.agent_id),
+    )?.value;
+    const current = pending ?? agent.archive;
     if (
       !csrf ||
       !mutations ||
       phase !== "authenticated" ||
       !token ||
       agent.archive === "unknown" ||
-      (agent.archive === "archived") === archived
+      current === "unknown" ||
+      // A repeated press in the same direction shares the pending write;
+      // the inverse enters the queue while the first write is pending.
+      (current === "archived") === archived
     )
       return false;
+    // A newer archive cancels a confirmed restore's return, even when the
+    // route change is already under way. Each direction is sent in order, so
+    // the host's previous_archive fence agrees with the earlier reply.
+    if (archived && restoreReturn.current) {
+      const { from, route } = restoreReturn.current;
+      restoreReturn.current = undefined;
+      const here = currentView();
+      if (here === route || here === from)
+        void navigate(from, { replace: true, flushSync: true });
+    }
     const writeCSRF = csrf;
     const generation = identityGeneration.current;
     // A restore ends the notices of archives before it, not one made after.
@@ -2194,6 +2194,7 @@ export function App() {
     const result = await mutations.run({
       command: "conversation.archive",
       key: archiveKey(agent.agent_id),
+      queue: "all",
       value: archived ? "archived" : "active",
       send: (commandId, signal) =>
         sendArchive(
@@ -3460,8 +3461,11 @@ export function App() {
                   }
                   // Not back to where an archive began once the person has
                   // moved on, nor after a newer archive of anything.
-                  if (noticeSeq.current === seq && currentView() === from)
-                    navigate(route);
+                  if (noticeSeq.current !== seq || currentView() !== from)
+                    return;
+                  if (route === from) return;
+                  restoreReturn.current = { from, route };
+                  void navigate(route);
                 });
               }
         }

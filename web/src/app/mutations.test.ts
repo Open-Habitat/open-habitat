@@ -237,6 +237,41 @@ describe("MutationLayer", () => {
     await expect(second).resolves.toMatchObject({ outcome: "confirmed" });
     expect(sent).toEqual(["hidden", "visible"]);
   });
+  it("keeps every queued command in order when the caller asks and shows the newest", async () => {
+    const layer = new MutationLayer();
+    const sent: string[] = [];
+    const answers: ((r: Response) => void)[] = [];
+    const run = (value: string) =>
+      layer.run({
+        command: "conversation.archive",
+        key: "conversation:pi:x:archive",
+        queue: "all",
+        value,
+        send: () => {
+          sent.push(value);
+          return new Promise((r) => {
+            answers.push(r);
+          });
+        },
+        read: async () => ({}),
+        refused: () => "",
+      });
+    const first = run("archived");
+    const second = run("active");
+    const third = run("archived");
+    expect(layer.get("conversation:pi:x:archive")?.value).toBe("archived");
+    expect(sent).toEqual(["archived"]);
+    answers[0](json(200, {}));
+    await expect(first).resolves.toEqual({ outcome: "superseded" });
+    expect(sent).toEqual(["archived", "active"]);
+    expect(layer.get("conversation:pi:x:archive")?.value).toBe("archived");
+    answers[1](json(200, {}));
+    await expect(second).resolves.toEqual({ outcome: "superseded" });
+    expect(sent).toEqual(["archived", "active", "archived"]);
+    answers[2](json(200, {}));
+    await expect(third).resolves.toMatchObject({ outcome: "confirmed" });
+    expect(layer.get("conversation:pi:x:archive")).toBeUndefined();
+  });
   it("sends each command with its own id and drops everything on dispose", async () => {
     const layer = new MutationLayer();
     const ids: string[] = [];

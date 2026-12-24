@@ -603,6 +603,9 @@ export type MutationSpec<V, R> = {
   /** The target, e.g. `workspace:<id>:visibility`. One command per key is in
    * flight; a newer one queues behind it and replaces any older queued one. */
   key: string;
+  /** `all` keeps every queued command in order (an archive and restore
+   * alternate on the host); the default replaces an older queued one. */
+  queue?: "latest" | "all";
   /** What the person sees while the command is unconfirmed. */
   value: V;
   /** Sends the write with this command's id. A thrown error is a lost reply. */
@@ -635,7 +638,7 @@ type Live<V, R> = {
 /** One per identity and tab, in memory only. */
 export class MutationLayer {
   private readonly inflight = new Map<string, Live<unknown, unknown>>();
-  private readonly queued = new Map<string, Live<unknown, unknown>>();
+  private readonly queued = new Map<string, Live<unknown, unknown>[]>();
   private readonly uncertain = new Map<string, Live<unknown, unknown>>();
   private readonly problems = new Map<
     string,
@@ -661,7 +664,8 @@ export class MutationLayer {
 
   /** The newest unconfirmed command on this key, if any. */
   get<V>(key: string): PendingEntry<V> | undefined {
-    const live = this.queued.get(key) ?? this.inflight.get(key);
+    const queue = this.queued.get(key);
+    const live = queue?.[queue.length - 1] ?? this.inflight.get(key);
     const current = live ?? this.uncertain.get(key);
     if (!current) return;
     return {
@@ -724,12 +728,15 @@ export class MutationLayer {
         }
       }, slowConfirmationMs);
       if (this.inflight.has(spec.key)) {
-        const older = this.queued.get(spec.key);
-        if (older) {
-          clearTimeout(older.timer);
-          older.resolve({ outcome: "superseded" });
+        const older = this.queued.get(spec.key) ?? [];
+        if (older.length && spec.queue !== "all") {
+          for (const entry of older) {
+            clearTimeout(entry.timer);
+            entry.resolve({ outcome: "superseded" });
+          }
+          older.length = 0;
         }
-        this.queued.set(spec.key, any);
+        this.queued.set(spec.key, [...older, any]);
         this.changed();
         return;
       }
@@ -795,12 +802,13 @@ export class MutationLayer {
     if (this.disposed) return;
     this.inflight.delete(spec.key);
     clearTimeout(live.timer);
-    const next = this.queued.get(spec.key);
+    const queue = this.queued.get(spec.key);
+    const next = queue?.shift();
+    if (queue && !queue.length) this.queued.delete(spec.key);
     if (settled.outcome === "confirmed") spec.confirmed?.(settled.reply);
     if (next) {
       // Only the newest command's outcome is shown; this one's reply has
       // still been applied when it carried a host fact.
-      this.queued.delete(spec.key);
       this.inflight.set(spec.key, next);
       live.resolve(
         settled.outcome === "login" ? settled : { outcome: "superseded" },
@@ -877,7 +885,7 @@ export class MutationLayer {
     for (const c of this.controllers) c.abort();
     for (const live of [
       ...this.inflight.values(),
-      ...this.queued.values(),
+      ...[...this.queued.values()].flat(),
       ...this.uncertain.values(),
     ]) {
       clearTimeout(live.timer);
