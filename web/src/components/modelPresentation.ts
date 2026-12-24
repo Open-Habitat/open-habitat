@@ -107,8 +107,11 @@ function knownModelName(model?: string, models: ModelChoice[] = []) {
     (m) =>
       m.id === id && (!provider || (m.provider ?? "openai-codex") === provider),
   );
-  if (metadata?.name.trim())
-    return metadata.name.replace(/^Claude\s+/, "").replace(/\s+1M$/, "");
+  // A model listed by its bare id has no name of its own there; the id is
+  // then shown only if no name can be read from it.
+  const listed = metadata?.name.trim() ? metadata.name : undefined;
+  if (listed && listed !== id)
+    return listed.replace(/^Claude\s+/, "").replace(/\s+1M$/, "");
   // Native history may outlive its catalog. Recognized ids retain readable names.
   // A site names its multiplayer model itself, often by its dated id.
   const claude =
@@ -117,10 +120,24 @@ function knownModelName(model?: string, models: ModelChoice[] = []) {
     );
   if (claude)
     return `${claude[1][0].toUpperCase()}${claude[1].slice(1)} ${claude[2]}${claude[3] ? `.${claude[3]}` : ""}`;
-  // Pi's own names for OpenAI's families: "GPT-6.1 Terra".
-  const gpt = /^gpt-([\d.]+)-(astra|sol|terra|luna)$/.exec(id ?? "");
-  if (gpt) return `GPT-${gpt[1]} ${gpt[2][0].toUpperCase()}${gpt[2].slice(1)}`;
-  if (id && /^gpt-/i.test(id)) return id.replace(/^gpt-/i, "GPT ");
+  // Pi's own names for OpenAI's models: "GPT-6.1 Terra", "GPT-5.4 mini",
+  // "GPT-4o (2024-08-06)", so a model reads the same before its catalog does.
+  const gpt = /^gpt-(\d[\da-z.]*)((?:-[a-z]+)*)(?:-(\d{4}-\d\d-\d\d))?$/.exec(
+    id ?? "",
+  );
+  if (gpt) {
+    const words = gpt[2]
+      .split("-")
+      .filter(Boolean)
+      .map((w) =>
+        w === "mini" || w === "nano" ? w : `${w[0].toUpperCase()}${w.slice(1)}`,
+      );
+    return [`GPT-${gpt[1]}`, ...words, ...(gpt[3] ? [`(${gpt[3]})`] : [])].join(
+      " ",
+    );
+  }
+  if (id && /^gpt-/i.test(id)) return id.replace(/^gpt-/i, "GPT-");
+  return listed;
 }
 
 export function modelDisplayName(model?: string, models: ModelChoice[] = []) {

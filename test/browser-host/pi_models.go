@@ -109,8 +109,8 @@ func piModelsFixture(home string, trusted func(*http.Request) bool, readRules fu
 			{"id": "gpt-6.1-sol", "name": "GPT-6.1 Sol", "thinking_levels": []string{"off", "low", "medium", "high"}},
 			{"id": "gpt-6-nova", "name": "GPT-6 Nova", "thinking_levels": []string{"off", "high"}},
 			{"id": "gpt-6-sol", "name": "GPT-6 Sol", "older": true, "thinking_levels": []string{"off", "high"}},
-			{"id": "gpt-5.5", "name": "GPT 5.5", "outcome": "refused", "observed_at": time.Now().UTC().Add(-2 * time.Hour).Format(time.RFC3339), "older": true, "thinking_levels": []string{"off", "high"}},
-			{"id": "gpt-5.4", "name": "GPT 5.4", "older": true, "thinking_levels": []string{"off", "high"}},
+			{"id": "gpt-5.5", "name": "GPT-5.5", "outcome": "refused", "observed_at": time.Now().UTC().Add(-2 * time.Hour).Format(time.RFC3339), "older": true, "thinking_levels": []string{"off", "high"}},
+			{"id": "gpt-5.4", "name": "GPT-5.4", "older": true, "thinking_levels": []string{"off", "high"}},
 		}}
 		models := response["models"].([]map[string]any)
 		for _, m := range models {

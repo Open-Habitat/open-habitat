@@ -51,7 +51,6 @@ it("uses the matching provider's metadata rather than guessing from the id", () 
   expect(modelDisplayName("claude-bridge/claude-fable-5-1")).toBe("Fable 5.1");
   expect(modelDisplayName("openai-codex/gpt-6.1-terra")).toBe("GPT-6.1 Terra");
   expect(modelDisplayName("openai-codex/gpt-6-astra")).toBe("GPT-6 Astra");
-  expect(modelDisplayName("openai-codex/gpt-5.5")).toBe("GPT 5.5");
   // A site may name its multiplayer model by the dated id.
   expect(modelDisplayName("anthropic/claude-haiku-4-5-20251001")).toBe(
     "Haiku 4.5",
@@ -60,6 +59,33 @@ it("uses the matching provider's metadata rather than guessing from the id", () 
     "Sonnet 4",
   );
   expect(modelDisplayName("custom/unknown-id")).not.toContain("unknown-id");
+});
+it("gives an OpenAI model the same name with and without its catalog entry", () => {
+  // Pi's own names, as its catalogs of OpenAI's routes give them.
+  for (const [id, name] of [
+    ["gpt-4o", "GPT-4o"],
+    ["gpt-4o-2024-08-06", "GPT-4o (2024-08-06)"],
+    ["gpt-5.3-codex", "GPT-5.3 Codex"],
+    ["gpt-5.4-mini", "GPT-5.4 mini"],
+    ["gpt-5.4-nano", "GPT-5.4 nano"],
+    ["gpt-5.5", "GPT-5.5"],
+    ["gpt-5.5-pro", "GPT-5.5 Pro"],
+    ["gpt-6.1-terra", "GPT-6.1 Terra"],
+    ["gpt-6.3-astra-healthcare", "GPT-6.3 Astra Healthcare"],
+  ]) {
+    const listed = [{ provider: "openai", id, name }];
+    expect(modelDisplayName(`openai/${id}`, listed)).toBe(name);
+    expect(modelDisplayName(`openai/${id}`)).toBe(name);
+    // Without a readable catalog the daemon lists a used model by its id.
+    expect(
+      modelDisplayName(`openai/${id}`, [{ provider: "openai", id, name: id }]),
+    ).toBe(name);
+  }
+  expect(
+    modelDisplayName("own/my-model", [
+      { provider: "own", id: "my-model", name: "my-model" },
+    ]),
+  ).toBe("my-model");
 });
 it("ranks OpenAI families by capability and describes only known families", () => {
   const ids = ["gpt-6-luna", "gpt-6.1-terra", "gpt-6-astra", "gpt-6.1-sol"];
