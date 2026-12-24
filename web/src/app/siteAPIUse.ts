@@ -54,7 +54,7 @@ export type OwnUse = {
   hidden: number;
 };
 
-const ajv = new LazyAjv({ strict: false }).addSchema(schema);
+const ajv = new LazyAjv({ strict: false, addFormats: true }).addSchema(schema);
 const report = ajv.getSchema<Report>(`${schema.$id}#/$defs/report`);
 const health = ajv.getSchema<Health>(`${schema.$id}#/$defs/health`);
 const own = ajv.getSchema<OwnUse>(`${schema.$id}#/$defs/own`);

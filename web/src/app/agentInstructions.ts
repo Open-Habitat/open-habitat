@@ -23,7 +23,10 @@ type Reply = AgentInstructions & {
   schema_version: 1;
   web_identity_id: string;
 };
-const validate = new LazyAjv({ strict: false }).compile<Reply>(schema);
+const validate = new LazyAjv({
+  strict: false,
+  addFormats: true,
+}).compile<Reply>(schema);
 const url = "/api/v1/account/agent-instructions";
 // 256 KiB of text JSON-escaped, with room for the envelope.
 const replyLimit = 2 << 20;

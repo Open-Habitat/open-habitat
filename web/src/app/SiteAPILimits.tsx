@@ -35,7 +35,7 @@ export type LimitsTable = {
   services: { id: string; name: string; limit: number | null }[];
   people: { id: string; name: string; cells: Cell[] }[];
 };
-const ajv = new LazyAjv({ strict: false }).addSchema(schema);
+const ajv = new LazyAjv({ strict: false, addFormats: true }).addSchema(schema);
 const table = ajv.getSchema<LimitsTable>(`${schema.$id}#/$defs/table`);
 const changed = ajv.getSchema(`${schema.$id}#/$defs/changed`);
 
