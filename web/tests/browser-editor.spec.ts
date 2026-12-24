@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot as captureSnapshot } from "../lab/session.mjs";
-import { hostOrigin } from "../test-ports.mjs";
+import { hostOrigin, workerHostPort } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
 import {
   browseEditorFolder,
@@ -25,6 +25,11 @@ import { createHostTest, expect, type Page } from "./worker-host";
 const test = createHostTest(false, {
   BROWSER_HOST_LAB: process.env.OH_VISUAL_CAPTURE === "1" ? "1" : "0",
 });
+const withEditor = createHostTest(false, {
+  BROWSER_HOST_EDITOR: "1",
+  BROWSER_HOST_CODE_SERVER: "",
+});
+const editorApp = `https://app.oh.localhost:${workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0))}`;
 
 test.use({
   baseURL: hostOrigin,
@@ -524,93 +529,97 @@ for (const engine of ["codemirror6"])
       });
     }
 
-test("@browser-editor @a11y editor preference follows a person across browsers and compact settings edit desktop without loading an engine", async ({
-  page,
-  browser,
-}) => {
-  await login(page);
-  await page.goto("/settings/editor");
-  await expect(page.getByTestId("segment-codemirror6")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.getByTestId("segment-vscode")).toBeEnabled();
-  await page.getByTestId("segment-vscode").focus();
-  await page.keyboard.press("Space");
-  await expect(page.getByTestId("segment-vscode")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  const other = await browser.newContext({
-    baseURL: hostOrigin,
-    ignoreHTTPSErrors: true,
-  });
-  try {
-    const second = await other.newPage();
-    await login(second);
-    await second.goto("/settings/editor");
-    await expect(second.getByTestId("segment-vscode")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(
-      await second.evaluate(() =>
-        Object.keys(localStorage).filter((key) =>
-          key.startsWith("nah:editor:"),
+withEditor.describe("managed editor preference", () => {
+  withEditor.use({ baseURL: editorApp });
+  withEditor(
+    "@browser-editor @a11y editor preference follows a person across browsers and compact settings edit desktop without loading an engine",
+    async ({ page, browser }) => {
+      await login(page);
+      await page.goto("/settings/editor");
+      await expect(page.getByTestId("segment-codemirror6")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(page.getByTestId("segment-vscode")).toBeEnabled();
+      await page.getByTestId("segment-vscode").focus();
+      await page.keyboard.press("Space");
+      await expect(page.getByTestId("segment-vscode")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      const other = await browser.newContext({
+        baseURL: editorApp,
+        ignoreHTTPSErrors: true,
+      });
+      try {
+        const second = await other.newPage();
+        await login(second);
+        await second.goto("/settings/editor");
+        await expect(second.getByTestId("segment-vscode")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        expect(
+          await second.evaluate(() =>
+            Object.keys(localStorage).filter((key) =>
+              key.startsWith("nah:editor:"),
+            ),
+          ),
+        ).toEqual([]);
+      } finally {
+        await other.close();
+      }
+      expect(
+        await page.evaluate(() =>
+          performance
+            .getEntriesByType("resource")
+            .some((entry) => /CodeMirrorEditor|VSCodeEditor/i.test(entry.name)),
         ),
-      ),
-    ).toEqual([]);
-  } finally {
-    await other.close();
-  }
-  expect(
-    await page.evaluate(() =>
-      performance
-        .getEntriesByType("resource")
-        .some((entry) => /CodeMirrorEditor|VSCodeEditor/.test(entry.name)),
-    ),
-  ).toBe(false);
-  await page.reload();
-  await expect(page.getByTestId("segment-vscode")).toHaveAttribute(
-    "aria-pressed",
-    "true",
+      ).toBe(false);
+      await expect(page.getByTestId("workspace-editor")).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByTestId("segment-vscode")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(page.getByTestId("segment-vscode")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(page.getByTestId("segment-vscode")).toBeEnabled();
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      await page.getByTestId("segment-codemirror6").focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByTestId("segment-codemirror6")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await page.getByTestId("segment-vscode").click();
+      await expect(page.getByTestId("segment-vscode")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await page.setViewportSize({ width: 1366, height: 844 });
+      await expect(page.getByTestId("segment-vscode")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      const session = await (await page.request.get("/auth/session")).json();
+      await page.request.post("/auth/logout", {
+        headers: { Origin: editorApp, "X-Agent-Host-CSRF": session.csrf },
+      });
+      await page.goto("/");
+      await page.getByTestId("github-sign-in").click();
+      await page.locator('a[href*="code=43"]').click();
+      await page.goto("/settings/editor");
+      await expect(page.getByTestId("segment-codemirror6")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    },
   );
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByTestId("segment-vscode")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.getByTestId("segment-vscode")).toBeEnabled();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await page.getByTestId("segment-codemirror6").focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("segment-codemirror6")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await page.getByTestId("segment-vscode").click();
-  await expect(page.getByTestId("segment-vscode")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await page.setViewportSize({ width: 1366, height: 844 });
-  await expect(page.getByTestId("segment-vscode")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  const session = await (await page.request.get("/auth/session")).json();
-  await page.request.post("/auth/logout", {
-    headers: { Origin: hostOrigin, "X-Agent-Host-CSRF": session.csrf },
-  });
-  await page.goto("/");
-  await page.getByTestId("github-sign-in").click();
-  await page.locator('a[href*="code=43"]').click();
-  await page.goto("/settings/editor");
-  await expect(page.getByTestId("segment-codemirror6")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
 for (const engine of ["codemirror6"])
@@ -827,41 +836,44 @@ test("@browser-editor observed worktree history opens files under its place, not
   expect(openedWorkspace).toBe(placeId);
 });
 
-test("@browser-editor a refreshed host preference never interrupts dirty typing", async ({
-  page,
-  context,
-}) => {
-  await openFile(page, false);
-  await edit(page, "retained across preference refresh");
-  let dialogs = 0;
-  page.on("dialog", async (dialog) => {
-    dialogs++;
-    await dialog.dismiss();
-  });
-  const settings = await context.newPage();
-  try {
-    await settings.goto("/settings/editor");
-    await settings.getByTestId("segment-vscode").click();
-    await expect(settings.getByTestId("segment-vscode")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    const read = page.waitForResponse(
-      (response) =>
-        response.url().endsWith("/api/v1/account/preferences") &&
-        response.request().method() === "GET",
-    );
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await read;
-    await expect(page.getByTestId("codemirror-editor")).toBeVisible();
-    await expect(page.getByTestId("editor-document")).toContainText(
-      "retained across preference refresh",
-    );
-    await expect(page.getByTestId("editor-save")).toBeEnabled();
-    expect(dialogs).toBe(0);
-  } finally {
-    await settings.close();
-  }
+withEditor.describe("managed editor preference refresh", () => {
+  withEditor.use({ baseURL: editorApp });
+  withEditor(
+    "@browser-editor a refreshed host preference never interrupts dirty typing",
+    async ({ page, context }) => {
+      await openFile(page, false);
+      await edit(page, "retained across preference refresh");
+      let dialogs = 0;
+      page.on("dialog", async (dialog) => {
+        dialogs++;
+        await dialog.dismiss();
+      });
+      const settings = await context.newPage();
+      try {
+        await settings.goto("/settings/editor");
+        await settings.getByTestId("segment-vscode").click();
+        await expect(settings.getByTestId("segment-vscode")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        const read = page.waitForResponse(
+          (response) =>
+            response.url().endsWith("/api/v1/account/preferences") &&
+            response.request().method() === "GET",
+        );
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await read;
+        await expect(page.getByTestId("codemirror-editor")).toBeVisible();
+        await expect(page.getByTestId("editor-document")).toContainText(
+          "retained across preference refresh",
+        );
+        await expect(page.getByTestId("editor-save")).toBeEnabled();
+        expect(dialogs).toBe(0);
+      } finally {
+        await settings.close();
+      }
+    },
+  );
 });
 
 for (const width of [1440, 390])

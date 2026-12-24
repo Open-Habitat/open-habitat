@@ -1,26 +1,40 @@
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
-import { labOrigin } from "../test-ports.mjs";
-import { expect, test } from "./lab-host";
+import { labOrigin, labWorkerHostPort } from "../test-ports.mjs";
+import { createHostTest, expect, type Page } from "./worker-host";
 
-test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
+const test = createHostTest(true, {
+  BROWSER_HOST_EDITOR: "1",
+  BROWSER_HOST_CODE_SERVER: "",
+});
+const withoutEditor = createHostTest(true, { BROWSER_HOST_EDITOR: "0" });
+const port = labWorkerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
+test.use({
+  baseURL: `https://app.oh.localhost:${port}`,
+  ignoreHTTPSErrors: true,
+});
+
+async function openEditorSettings(page: Page) {
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.locator('a[href*="code=42"]').click();
+  await page.goto("/settings/editor");
+}
+
 for (const width of [1440, 390])
   for (const theme of ["light", "dark"]) {
     test(`@a11y editor settings keyboard and layout ${width} ${theme}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto("/workspaces");
-      await page.getByTestId("github-sign-in").click();
-      await page.locator('a[href*="code=42"]').click();
-      await page.goto("/settings/editor");
+      await openEditorSettings(page);
       await page.locator("html").evaluate((el, theme) => {
         el.dataset.theme = theme;
       }, theme);
       const cm = page.getByTestId("segment-codemirror6");
       const vs = page.getByTestId("segment-vscode");
-      await expect(cm).toBeEnabled();
+      await expect(vs).toBeEnabled();
       await cm.focus();
       await page.keyboard.press("Tab");
       await expect(vs).toBeFocused();
@@ -32,6 +46,7 @@ for (const width of [1440, 390])
       await page.locator("html").evaluate((el, theme) => {
         el.dataset.theme = theme;
       }, theme);
+      await expect(cm).toBeEnabled();
       await cm.focus();
       await page.keyboard.press("Enter");
       await expect(cm).toHaveAttribute("aria-pressed", "true");
@@ -58,3 +73,17 @@ for (const width of [1440, 390])
       }
     });
   }
+
+withoutEditor.describe("without managed VS Code", () => {
+  withoutEditor.use({ baseURL: labOrigin });
+  withoutEditor("editor settings offer only CodeMirror", async ({ page }) => {
+    await openEditorSettings(page);
+    const settings = page.getByTestId("editor-settings");
+    // Wait for the host's unavailable state, not the initial pending probe.
+    await expect(settings.getByText(/ei ole toimivaa VS Codea/)).toBeVisible();
+    const cm = settings.getByTestId("segment-codemirror6");
+    await expect(cm).toBeEnabled();
+    await expect(cm).toHaveAttribute("aria-pressed", "true");
+    await expect(settings.getByTestId("segment-vscode")).toHaveCount(0);
+  });
+});
