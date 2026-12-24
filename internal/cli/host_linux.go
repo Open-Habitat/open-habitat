@@ -105,7 +105,11 @@ func hostCommand(args []string) (any, error) {
 		r.Warnings = append(r.Warnings, host.BindingWarnings(ctx)...)
 		r.Warnings = append(r.Warnings, host.SiteRulesWarnings(args[2])...)
 		if !r.Ready {
-			return nil, hostBlocked("host_check_blocked", "host checks failed or are unavailable; inspect error.result.data.checks", r)
+			message := "host checks failed or are unavailable; inspect error.result.data.checks"
+			if len(r.ServiceFindings) != 0 {
+				message += " and error.result.data.service_findings"
+			}
+			return nil, hostBlocked("host_check_blocked", message, r)
 		}
 		return hostCheckEnvelope(r), nil
 	}

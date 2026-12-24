@@ -37,12 +37,14 @@ type Action struct {
 type Inspection struct {
 	Warnings        []Warning `json:"-"`
 	gatewayUID      uint32
+	gateway         Gateway
 	SiteID          string                `json:"site_id"`
 	Target          Release               `json:"target"`
 	Inputs          map[string]string     `json:"inputs"`
 	Checks          []Check               `json:"checks"`
 	Ready           bool                  `json:"ready"`
 	ServerBrowser   *ServerBrowserOutcome `json:"server_browser,omitempty"`
+	ServiceFindings []Finding             `json:"service_findings,omitempty"`
 	storageIdentity string
 	// userQuota is the site's storage mode, carried for preparation planning.
 	userQuota bool
@@ -134,6 +136,9 @@ func Inspect(ctx context.Context, sitePath string) (Inspection, error) {
 	}
 	r, err := inspect(ctx, sitePath, productionSources())
 	if err == nil {
+		for _, f := range installedServiceFindings(ctx, sitePath, r.gateway) {
+			r.addServiceFinding(f)
+		}
 		inspectGitHubExpiry(&r)
 		chrome := ServerBrowserCheck(ctx)
 		addBrowserInspection(&r, chrome)
@@ -162,7 +167,7 @@ func inspect(ctx context.Context, sitePath string, src inspectSources) (Inspecti
 	if e != nil {
 		return Inspection{}, e
 	}
-	r := Inspection{gatewayUID: s.Gateway.UID, SiteID: s.SiteID, Target: s.Release, Inputs: map[string]string{"site": "flag", "environment": "ignored", "policy": "release"}, Checks: []Check{}, Ready: true, userQuota: s.Storage.EnforceUserQuota}
+	r := Inspection{gatewayUID: s.Gateway.UID, gateway: s.Gateway, SiteID: s.SiteID, Target: s.Release, Inputs: map[string]string{"site": "flag", "environment": "ignored", "policy": "release"}, Checks: []Check{}, Ready: true, userQuota: s.Storage.EnforceUserQuota}
 	add := func(code, status, reason string) {
 		r.Checks = append(r.Checks, Check{code, status, reason})
 		if status != "pass" {

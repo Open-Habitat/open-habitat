@@ -64,7 +64,11 @@ func Doctor(ctx context.Context, path string) (DoctorReport, error) {
 	if err != nil {
 		return DoctorReport{}, err
 	}
-	return inspectDoctor(ctx, s, path, hostServing(ctx)), ctx.Err()
+	r := inspectDoctor(ctx, s, path, hostServing(ctx))
+	for _, f := range installedServiceFindings(ctx, path, s.Gateway) {
+		r.add(f)
+	}
+	return r, ctx.Err()
 }
 
 func hostServing(ctx context.Context) string {
