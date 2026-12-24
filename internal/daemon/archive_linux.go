@@ -29,8 +29,9 @@ type archiveRequest struct {
 	RestoreWakes bool `json:"restore_wakes,omitempty"`
 	// StopProcesses names the exact process-tool instances the person agreed
 	// to stop before archiving.
-	StopProcesses []archiveProcessStop `json:"stop_processes,omitempty"`
-	handoff       *handoffLink         // internal only, commits the link and archive together
+	StopProcesses  []archiveProcessStop `json:"stop_processes,omitempty"`
+	handoff        *handoffLink         // internal only, commits the link and archive together
+	recoverHandoff bool                 // internal recovery of an opening proven before a crash
 }
 
 // Archive changes presentation, not history content. A completed turn or stop
@@ -382,92 +383,26 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 				liveNow := liveChild(session)
 				c.mu.Unlock()
 				if liveNow && rpc != nil {
-					pctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-					records, ok := rpc.archiveProcesses(pctx)
-					cancel()
-					if !ok {
+					out := stopProcessesForArchive(context.Background(), rpc, in.StopProcesses)
+					switch out.kind {
+					case "unknown":
 						writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
 						return
-					}
-					var liveRecords, work []processRecord
-					for _, p := range records {
-						if !archiveProcessLive(p.Status) {
-							continue
-						}
-						liveRecords = append(liveRecords, p)
-						if !p.taskfleetWait {
-							work = append(work, p)
-						}
-					}
-					agreed := map[string]string{}
-					for _, a := range in.StopProcesses {
-						agreed[a.ID] = a.Token
-					}
-					unagreed := false
-					for _, p := range work {
-						if agreed[p.ID] != p.Token {
-							unagreed = true
-							break
-						}
-					}
-					if unagreed {
-						writeArchiveRefusal(w, 409, "process_stop_required", archiveFailureMessage("process_stop_required"), map[string]any{"processes": archiveRecordsWire(work)})
+					case "refused":
+						writeArchiveRefusal(w, 409, "process_stop_required", archiveFailureMessage("process_stop_required"), map[string]any{"processes": out.refused})
 						return
-					}
-					if len(liveRecords) > 0 {
-						sctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-						reply, err := rpc.archiveStop(sctx, in.StopProcesses)
-						cancel()
-						if err != nil {
-							writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
-							return
+					case "failed":
+						for _, p := range out.stopped {
+							stoppedProcesses = append(stoppedProcesses, p)
 						}
-						waitIDs := map[string]bool{}
-						for _, p := range liveRecords {
-							if p.taskfleetWait {
-								waitIDs[p.ID] = true
-							}
+						writeArchiveRefusal(w, 409, "archive_process_stop_failed", archiveFailureMessage("archive_process_stop_failed"), map[string]any{"stopped_processes": stoppedProcesses, "remaining_processes": out.remaining})
+						return
+					case "stopped":
+						for _, p := range out.stopped {
+							stoppedProcesses = append(stoppedProcesses, p)
 						}
-						switch reply.Result {
-						case "refused":
-							wire, valid := archiveWireList(reply.Processes)
-							if !valid {
-								writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
-								return
-							}
-							writeArchiveRefusal(w, 409, "process_stop_required", archiveFailureMessage("process_stop_required"), map[string]any{"processes": wire})
-							return
-						case "failed":
-							stoppedWire, validStopped := archiveWireList(reply.Stopped)
-							remainingWire, validRemaining := archiveWireList(reply.Remaining)
-							if !validStopped || !validRemaining {
-								writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
-								return
-							}
-							for _, p := range stoppedWire {
-								if !waitIDs[p.ID] {
-									stoppedProcesses = append(stoppedProcesses, p)
-								}
-							}
-							writeArchiveRefusal(w, 409, "archive_process_stop_failed", archiveFailureMessage("archive_process_stop_failed"), map[string]any{"stopped_processes": stoppedProcesses, "remaining_processes": remainingWire})
-							return
-						case "stopped":
-							stoppedWire, valid := archiveWireList(reply.Stopped)
-							if !valid {
-								writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
-								return
-							}
-							for _, p := range stoppedWire {
-								if !waitIDs[p.ID] {
-									stoppedProcesses = append(stoppedProcesses, p)
-								}
-							}
-							if len(stoppedProcesses) > 0 {
-								stoppedAnything = true
-							}
-						default:
-							writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
-							return
+						if len(out.stopped) > 0 {
+							stoppedAnything = true
 						}
 					}
 				}
@@ -616,7 +551,28 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		c.memberMu.Lock()
 		defer c.memberMu.Unlock()
 		stored, err := readHandoffOffers(state, id)
-		if err != nil || stored.Offer == nil || stored.Offer.Key != link.Key || link != *in.handoff || session == nil || !session.handoff.current(session) || session.handoff.Key != link.Key || !handoffIdle(session) || session.question != nil || len(session.queuedQuestions) != 0 || !handoffPersonal(c.home, id) || !handoffPersonal(c.home, link.To) {
+		valid := err == nil && stored.Offer != nil && stored.Offer.Key == link.Key && link.same(*in.handoff) &&
+			handoffPersonal(c.home, id) && handoffPersonal(c.home, link.To)
+		began := time.Time{}
+		if in.recoverHandoff {
+			// After a crash the source session is a stand-in or absent; the
+			// stored link and the proved opening are the authority. A live
+			// source is not recovered from underneath its person.
+			if live := c.sessions[id]; live != nil && liveChild(live) {
+				valid = false
+			}
+			began = link.beganTime()
+			if began.IsZero() {
+				began = c.wakeNow()
+			}
+		} else {
+			valid = valid && session != nil && session.handoff.current(session) && session.handoff.Key == link.Key &&
+				handoffIdle(session) && session.question == nil && len(session.queuedQuestions) == 0
+			if session != nil && session.handoff != nil {
+				began = session.handoff.began
+			}
+		}
+		if !valid {
 			snapshotError(w, 409, "handoff_stale")
 			return
 		}
@@ -625,7 +581,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		wakesLock.Lock()
 		defer wakesLock.Unlock()
 		handoffWakes, err = readWakes(c.home)
-		if err != nil || !wakesCanFollow(handoffWakes, "pi:"+id, session.handoff.began) {
+		if err != nil || !wakesCanFollow(handoffWakes, "pi:"+id, began) {
 			snapshotError(w, 409, "handoff_wake_pending")
 			return
 		}

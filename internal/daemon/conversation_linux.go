@@ -387,6 +387,7 @@ func ConversationHandlerWithFixtureRuntime(ctx context.Context, cfg transport.Co
 	// its journal the fake Pi RPC stream can never reach /api/v1/events.
 	c.journal = newEventJournal()
 	c.restoreUnsent()
+	go c.recoverHandoffs(ctx)
 	watchCfg := c.nativeCfg()
 	go watchNativeHistory(ctx, watchCfg, c.journal, nil)
 	return c

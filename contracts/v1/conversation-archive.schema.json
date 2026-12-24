@@ -39,6 +39,11 @@
           "type": "string",
           "maxLength": 1000
         },
+        "directory": {
+          "description": "Working directory of a stopped process, when the operation carries it (handoff).",
+          "type": "string",
+          "maxLength": 4096
+        },
         "process_token": {
           "type": "string",
           "minLength": 1,

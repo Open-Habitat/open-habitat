@@ -313,7 +313,7 @@ func TestHandoffLinkCanShareArchiveAnnotation(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, err := loadVisibility(home)
-	if err != nil || archiveFact(after, err, "pi:"+from) != "active" || handoffAnnotation(after, from) != link {
+	if err != nil || archiveFact(after, err, "pi:"+from) != "active" || !handoffAnnotation(after, from).same(link) {
 		t.Fatalf("claim broke archive visibility: %v", err)
 	}
 	raw := map[string]any{"archived_at": "2026-01-01T12:00:00Z"}
@@ -324,7 +324,7 @@ func TestHandoffLinkCanShareArchiveAnnotation(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, err = loadVisibility(home)
-	if err != nil || archiveFact(after, err, "pi:"+from) != "archived" || handoffAnnotation(after, from) != link {
+	if err != nil || archiveFact(after, err, "pi:"+from) != "archived" || !handoffAnnotation(after, from).same(link) {
 		t.Fatalf("completed archive and link disagree: %v", err)
 	}
 }

@@ -11,6 +11,26 @@
   "$defs": {
     "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
     "conversation": { "type": "string", "pattern": "^pi:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "stopProcess": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "process_token"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^proc_[a-f0-9]{4}$" },
+        "process_token": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
+    },
+    "processInstance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "command_preview", "process_token", "status"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^proc_[a-f0-9]{4}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "command_preview": { "type": "string", "maxLength": 1000 },
+        "directory": { "type": "string", "maxLength": 4096 },
+        "process_token": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "status": { "enum": ["running", "terminating", "terminate_timeout", "exited", "killed"] }
+      }
+    },
     "phase": { "description": "Observed transition phase; an independently archived source also counts as archived.", "enum": ["opening", "archived", "source_kept", "continued"] },
     "model_choice": {
       "description": "A concrete model on the person's native Pi route. Omit thinking to use Pi's level for the chosen model.",
@@ -52,7 +72,12 @@
         "to": { "$ref": "#/$defs/uuid" },
         "key": { "$ref": "#/$defs/uuid" },
         "archived": { "type": "boolean", "description": "The handoff itself completed the source archive; this is not the current archive observation." },
-        "continued_title": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Initial title of the proved successor when the source was kept open." }
+        "continued_title": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Initial title of the proved successor when the source was kept open." },
+        "stopped_processes": {
+          "description": "Work processes stopped when the person agreed to the handoff.",
+          "type": "array", "maxItems": 200,
+          "items": { "$ref": "#/$defs/processInstance" }
+        }
       }
     },
     "read": {
@@ -65,6 +90,11 @@
         "offer": { "$ref": "#/$defs/offer" },
         "previous": { "$ref": "#/$defs/conversation" },
         "previous_state": { "$ref": "#/$defs/phase" },
+        "previous_stopped_processes": {
+          "description": "Work processes stopped before the successor opened, so the person reads what stopped if the opening was not proven.",
+          "type": "array", "maxItems": 200,
+          "items": { "$ref": "#/$defs/processInstance" }
+        },
         "opening": { "$ref": "#/$defs/opening" },
         "transition": { "$ref": "#/$defs/transition" },
         "transition_state": { "$ref": "#/$defs/phase" },
@@ -76,8 +106,19 @@
       "required": ["offer_id", "action"],
       "properties": {
         "offer_id": { "$ref": "#/$defs/uuid" },
-        "action": { "enum": ["start", "dismiss"] }
-      }
+        "action": { "enum": ["start", "dismiss"] },
+        "stop_processes": {
+          "description": "Exact running process-tool instances the person agreed to stop before the successor opens; absent means agreement to nothing.",
+          "type": "array", "maxItems": 200, "uniqueItems": true,
+          "items": { "$ref": "#/$defs/stopProcess" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "action": { "const": "dismiss" } }, "required": ["action"] },
+          "then": { "not": { "required": ["stop_processes"] } }
+        }
+      ]
     },
     "result": {
       "type": "object", "additionalProperties": false,
@@ -86,7 +127,12 @@
         "schema_version": { "const": 1 },
         "state": { "enum": ["dismissed", "opening", "archived", "source_kept", "continued", "unconfirmed"] },
         "transition": { "$ref": "#/$defs/transition" },
-        "opening": { "$ref": "#/$defs/opening" }
+        "opening": { "$ref": "#/$defs/opening" },
+        "stopped_processes": {
+          "description": "Work processes stopped before this opening was sent.",
+          "type": "array", "maxItems": 200,
+          "items": { "$ref": "#/$defs/processInstance" }
+        }
       },
       "if": { "properties": { "state": { "const": "dismissed" } } },
       "then": { "not": { "required": ["transition"] } },

@@ -84,15 +84,15 @@ if os.path.exists(os.path.join(home,"background")):
         command="make"
         if os.path.exists(os.path.join(home,"background-wait")):
             command="taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json"
-        records=[dict(id="proc_1a2b",name="kääntäjä",command=command,status="running",startTime=1)]
+        records=[dict(id="proc_1a2b",name="kääntäjä",command=command,cwd=cwd,status="running",startTime=1)]
         if os.path.exists(os.path.join(home,"background-extra")):
-            records.append(dict(id="proc_2b3c",name="testit",command="npm test",status="running",startTime=2))
+            records.append(dict(id="proc_2b3c",name="testit",command="npm test",cwd=cwd,status="running",startTime=2))
         return records
     if os.path.exists(os.path.join(home,"background-real")):
         proc_state["child"]=subprocess.Popen(["/bin/sleep","300"])
         open(os.path.join(home,"background-child.pid"),"w").write(str(proc_state["child"].pid))
     def brief(p):
-        return dict(id=p["id"],name=p["name"],command=p["command"],startTime=p["startTime"],status=p["status"])
+        return dict(id=p["id"],name=p["name"],command=p["command"],cwd=p.get("cwd",""),startTime=p["startTime"],status=p["status"])
     # Pi awaits the companion's session_start, which listens before it
     # returns, so the socket accepts before Pi reads its first command.
     srv=socket.socket(socket.AF_UNIX); srv.bind(os.environ["OH_PROCESS_SOCKET"]); srv.listen(4)
@@ -115,10 +115,26 @@ if os.path.exists(os.path.join(home,"background")):
                 append(dict(type="custom_message",customType="oh-resume-catch-up",display=True,content="woken",details=dict(schema_version=1,woke=q["reason"],processes=[],spinoffs=[])))
                 out(dict(type="agent_end")); out(dict(type="agent_settled"))
                 continue
+            if q.get("op")=="handoff_process_stopped":
+                open(os.path.join(home,"handoff-stopped-source.log"),"a").write(json.dumps(q)+"\n")
+                append(dict(type="custom_message",customType="oh-handoff-process-stop",display=True,
+                    content="[Open Habitat] Synthetic source stop notice",details=dict(schema_version=1,handoff_id=q["handoff_id"],processes=q.get("stopped_processes",[]))))
+                conn.sendall((json.dumps(dict(ok=True,data=dict(written=True,told=True)))+"\n").encode()); conn.close()
+                continue
             if q.get("op")=="conversation_handoff":
+                open(os.path.join(home,"handoff-opening.log"),"a").write(json.dumps(q)+"\n")
+                if os.path.exists(os.path.join(home,"handoff-deliver-false")):
+                    conn.sendall((json.dumps(dict(ok=True,data=dict(delivered=False)))+"\n").encode()); conn.close()
+                    continue
+                if os.path.exists(os.path.join(home,"handoff-no-proof")):
+                    conn.sendall((json.dumps(dict(ok=True,data=dict(delivered=True)))+"\n").encode()); conn.close()
+                    continue
                 out(dict(type="agent_start"))
+                content="[Open Habitat] Synthetic handoff\n\n"+q["prompt"]
+                if q.get("stopped_processes"):
+                    content="[Open Habitat] Synthetic handoff stopped "+json.dumps(q["stopped_processes"])+"\n\n"+q["prompt"]
                 append(dict(type="custom_message",customType="oh-conversation-handoff",display=True,
-                    content="[Open Habitat] Synthetic handoff\n\n"+q["prompt"],details=dict(id=q["handoff_id"])))
+                    content=content,details=dict(id=q["handoff_id"])))
                 out(dict(type="agent_end")); out(dict(type="agent_settled"))
                 conn.sendall((json.dumps(dict(ok=True,data=dict(delivered=True)))+"\n").encode()); conn.close()
                 continue

@@ -476,14 +476,45 @@ func handoffRunOwners(home string, link handoffLink, workers []nativeSpinoff) (r
 }
 
 // The caller proved the successor's native opening. Check that the claim and
-// private conversations are still current, then move even if an independent
-// problem (e.g. a due wake) will keep the source from archiving.
-func (c *ConversationController) transferHandoffWorkers(source, dest *conversation, o *handoffAttempt, link handoffLink, workers []nativeSpinoff) bool {
-	if len(workers) == 0 {
-		return true
+// private conversations are still current, then move the workers and pending
+// wakes in one step even if an independent problem (e.g. a due wake) will keep
+// the source from archiving.
+//
+// Each file is replaced atomically; a crash between the two writes leaves
+// every run and wake with exactly one owner, and recovery finishes the move.
+var handoffMoveAfterStep = func(string) bool { return false }
+
+func moveHandoffState(home string, now time.Time, link handoffLink, workers []nativeSpinoff, began time.Time) bool {
+	wakes, err := readWakes(home)
+	if err != nil || !wakesCanFollow(wakes, "pi:"+link.From, began) {
+		return false
 	}
+	owners, changed, code := handoffRunOwners(home, link, workers)
+	if code != "" {
+		return false
+	}
+	undo, err := transferPendingWakes(home, now, wakes, "pi:"+link.From, "pi:"+link.To)
+	if err != nil {
+		return false
+	}
+	if handoffMoveAfterStep("wakes") {
+		return false
+	}
+	if changed && saveRunOwners(home, owners) != nil {
+		undo()
+		return false
+	}
+	if handoffMoveAfterStep("workers") {
+		return false
+	}
+	return true
+}
+
+func (c *ConversationController) transferHandoffMove(source, dest *conversation, o *handoffAttempt, link handoffLink, workers []nativeSpinoff) bool {
 	runOwnersLock.Lock()
 	defer runOwnersLock.Unlock()
+	wakesLock.Lock()
+	defer wakesLock.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.memberMu.Lock()
@@ -493,18 +524,21 @@ func (c *ConversationController) transferHandoffWorkers(source, dest *conversati
 		return false
 	}
 	state, err := loadVisibility(c.home)
-	if err != nil || handoffAnnotation(state, link.From) != link || archiveFact(state, nil, "pi:"+link.To) != "active" {
+	if err != nil || !handoffAnnotation(state, link.From).same(link) || archiveFact(state, nil, "pi:"+link.To) != "active" {
 		return false
 	}
-	owners, changed, code := handoffRunOwners(c.home, link, workers)
-	if code != "" || changed && saveRunOwners(c.home, owners) != nil {
+	if !moveHandoffState(c.home, c.wakeNow(), link, workers, o.began) {
 		return false
 	}
-	if changed {
-		c.handoffChanged(link.From)
-		c.handoffChanged(link.To)
-	}
+	c.handoffChanged(link.From)
+	c.handoffChanged(link.To)
 	return true
+}
+
+// transferHandoffWorkers is the older name used by focused unit tests; the
+// move includes pending wakes.
+func (c *ConversationController) transferHandoffWorkers(source, dest *conversation, o *handoffAttempt, link handoffLink, workers []nativeSpinoff) bool {
+	return c.transferHandoffMove(source, dest, o, link, workers)
 }
 
 // FixtureTakeOverRuns makes the conversation's live launch take runs over,

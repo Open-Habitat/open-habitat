@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rmSync } from 'node:fs';
-import { handoffOpeningMessage, hasHandoffOffer } from '../process-extension.mjs';
+import { handoffOpeningMessage, handoffStoppedMessage, hasHandoffOffer } from '../process-extension.mjs';
 
 const run = '01m53wnktnxb4w2xgdd79a66de';
 const offer = { handoff_id: '33333333-3333-4333-8333-333333333333', prompt: 'Check the next phase.' };
@@ -19,6 +19,23 @@ test('the first model input names inherited workers apart from the prepared prom
   assert.match(preamble, /Start your own waits and handle open questions for workers you own/);
   assert.equal(prompt, offer.prompt);
   assert.doesNotMatch(handoffOpeningMessage({ ...offer, worker_run_ids: [] }).content, /Taskfleet/);
+});
+
+test('the opening names stopped processes with command and directory as information', () => {
+  const stopped = [{ name: 'preview', command: 'npm run dev', directory: '/home/example/src/project' }];
+  const message = handoffOpeningMessage({ ...offer, worker_run_ids: [], stopped_processes: stopped });
+  const [preamble, prompt] = message.content.split('\n\n');
+  assert.match(preamble, /preview/);
+  assert.match(preamble, /npm run dev/);
+  assert.match(preamble, /\/home\/example\/src\/project/);
+  assert.match(preamble, /not an instruction to start them again/);
+  assert.equal(prompt, offer.prompt);
+  assert.doesNotMatch(handoffOpeningMessage({ ...offer, worker_run_ids: [] }).content, /stopped before this conversation/);
+  const source = handoffStoppedMessage({ handoff_id: offer.handoff_id, stopped_processes: stopped });
+  assert.equal(source.customType, 'oh-handoff-process-stop');
+  assert.match(source.content, /preview/);
+  assert.match(source.content, /npm run dev/);
+  assert.match(source.content, /\/home\/example\/src\/project/);
 });
 
 test('only an outstanding offer suppresses the source wait reminder', async t => {

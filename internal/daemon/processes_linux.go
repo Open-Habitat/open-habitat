@@ -124,6 +124,7 @@ type nativeProcess struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Command  string `json:"command"`
+	Cwd      string `json:"cwd"`
 	Start    int64  `json:"startTime"`
 	End      *int64 `json:"endTime"`
 	Status   string `json:"status"`

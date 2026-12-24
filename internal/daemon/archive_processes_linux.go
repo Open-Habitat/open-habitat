@@ -24,6 +24,7 @@ type archiveProcessWire struct {
 	ID             string `json:"id"`
 	Name           string `json:"name"`
 	CommandPreview string `json:"command_preview"`
+	Directory      string `json:"directory,omitempty"`
 	ProcessToken   string `json:"process_token"`
 	Status         string `json:"status"`
 }
@@ -33,6 +34,7 @@ type archiveProcessNative struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Command   string `json:"command"`
+	Cwd       string `json:"cwd"`
 	StartTime int64  `json:"startTime"`
 	Status    string `json:"status"`
 }
@@ -48,9 +50,22 @@ func archiveProcessLive(status string) bool {
 	return status == "running" || status == "terminating" || status == "terminate_timeout"
 }
 
+func cleanProcessDirectory(dir string) string {
+	if len(dir) > 4096 || !utf8.ValidString(dir) {
+		return ""
+	}
+	for _, r := range dir {
+		if r < 32 || r == 127 {
+			return ""
+		}
+	}
+	return dir
+}
+
 func validArchiveProcessWire(p archiveProcessWire) bool {
 	if !processIDPattern.MatchString(p.ID) || !utf8.ValidString(p.Name) || p.Name == "" || len(p.Name) > 200 ||
-		len(p.CommandPreview) > 1000 || !utf8.ValidString(p.CommandPreview) || p.ProcessToken == "" || len(p.ProcessToken) > 200 {
+		len(p.CommandPreview) > 1000 || !utf8.ValidString(p.CommandPreview) || len(p.Directory) > 4096 || !utf8.ValidString(p.Directory) ||
+		p.ProcessToken == "" || len(p.ProcessToken) > 200 {
 		return false
 	}
 	switch p.Status {
@@ -83,6 +98,7 @@ func nativeArchiveProcessWire(r archiveProcessNative) archiveProcessWire {
 		ID:             r.ID,
 		Name:           prefixBytes(r.Name, 200),
 		CommandPreview: commandPreview(r.Command),
+		Directory:      cleanProcessDirectory(r.Cwd),
 		ProcessToken:   "pt_" + strconv.FormatInt(r.StartTime, 10),
 		Status:         status,
 	}
@@ -182,4 +198,91 @@ func (p *piRPC) releaseArchive() {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	_ = p.processRequest(ctx, map[string]string{"op": "archive_release"}, nil)
 	cancel()
+}
+
+// processStopOutcome is the common result of stopping a conversation's live
+// process-tool instances, shared by archive and handoff.
+type processStopOutcome struct {
+	kind      string // stopped, refused, failed, unknown
+	refused   []archiveProcessWire
+	stopped   []archiveProcessWire // work processes only, named to the person
+	remaining []archiveProcessWire
+}
+
+// stopProcessesForArchive lists the companion's exact instances, requires
+// agreement for every live work process, and stops all live instances
+// (work with SIGTERM, automatic waits with SIGKILL).
+func stopProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList []archiveProcessStop) processStopOutcome {
+	pctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	records, ok := rpc.archiveProcesses(pctx)
+	cancel()
+	if !ok {
+		return processStopOutcome{kind: "unknown"}
+	}
+	var liveRecords, work []processRecord
+	for _, p := range records {
+		if !archiveProcessLive(p.Status) {
+			continue
+		}
+		liveRecords = append(liveRecords, p)
+		if !p.taskfleetWait {
+			work = append(work, p)
+		}
+	}
+	agreed := map[string]string{}
+	for _, a := range agreedList {
+		agreed[a.ID] = a.Token
+	}
+	for _, p := range work {
+		if agreed[p.ID] != p.Token {
+			return processStopOutcome{kind: "refused", refused: archiveRecordsWire(work)}
+		}
+	}
+	if len(liveRecords) == 0 {
+		return processStopOutcome{kind: "stopped", stopped: []archiveProcessWire{}}
+	}
+	sctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	reply, err := rpc.archiveStop(sctx, agreedList)
+	cancel()
+	if err != nil {
+		return processStopOutcome{kind: "unknown"}
+	}
+	waitIDs := map[string]bool{}
+	for _, p := range liveRecords {
+		if p.taskfleetWait {
+			waitIDs[p.ID] = true
+		}
+	}
+	workStopped := func(list []archiveProcessWire) []archiveProcessWire {
+		out := make([]archiveProcessWire, 0, len(list))
+		for _, p := range list {
+			if !waitIDs[p.ID] {
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	switch reply.Result {
+	case "refused":
+		wire, valid := archiveWireList(reply.Processes)
+		if !valid {
+			return processStopOutcome{kind: "unknown"}
+		}
+		return processStopOutcome{kind: "refused", refused: wire}
+	case "failed":
+		stoppedWire, validStopped := archiveWireList(reply.Stopped)
+		remainingWire, validRemaining := archiveWireList(reply.Remaining)
+		if !validStopped || !validRemaining {
+			return processStopOutcome{kind: "unknown"}
+		}
+		return processStopOutcome{kind: "failed", stopped: workStopped(stoppedWire), remaining: remainingWire}
+	case "stopped":
+		stoppedWire, valid := archiveWireList(reply.Stopped)
+		if !valid {
+			return processStopOutcome{kind: "unknown"}
+		}
+		return processStopOutcome{kind: "stopped", stopped: workStopped(stoppedWire)}
+	default:
+		return processStopOutcome{kind: "unknown"}
+	}
 }

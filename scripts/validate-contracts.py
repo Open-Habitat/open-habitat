@@ -425,6 +425,20 @@ for choice in (None, {"provider": "anthropic"}, {"model": "example"}, {**handoff
     must_reject("agent-handoff.schema.json", {**handoff_offer, "model_choice": choice})
 must_reject("agent-handoff.schema.json", handoff_read["offer"])
 must_reject("conversation-handoff.schema.json", {**handoff_read, "offer": {**handoff_offer, "model_name": "Synthetic Example"}})
+handoff_uuid = "00000000-0000-4000-8000-000000000004"
+stopped_instance = {"id": "proc_a11a", "name": "preview", "command_preview": "npm run dev", "directory": "/home/example/src/project", "process_token": "pt_1780000000000", "status": "killed"}
+handoff_write = {"offer_id": handoff_offer["idempotency_key"], "action": "start", "stop_processes": [{"id": "proc_a11a", "process_token": "pt_1780000000000"}]}
+handoff_result = {"schema_version": 1, "state": "opening", "transition": {"from": handoff_uuid, "to": handoff_uuid, "key": handoff_offer["idempotency_key"], "archived": False, "stopped_processes": [stopped_instance]}, "opening": {"title": "Review", "prompt": "Check the examples."}, "stopped_processes": [stopped_instance]}
+handoff_read_prev = {**handoff_read, "previous": "pi:" + handoff_uuid, "previous_state": "source_kept", "previous_stopped_processes": [stopped_instance]}
+for data in (handoff_write, handoff_result, handoff_read_prev):
+    Draft202012Validator(schemas["conversation-handoff.schema.json"], registry=registry).validate(data)
+for bad in (
+    {"offer_id": handoff_offer["idempotency_key"], "action": "dismiss", "stop_processes": handoff_write["stop_processes"]},
+    {"offer_id": handoff_offer["idempotency_key"], "action": "start", "stop_processes": [{"id": "proc_a11a", "process_token": ""}]},
+    {"offer_id": handoff_offer["idempotency_key"], "action": "start", "stop_processes": [{"id": "proc_a11a", "token": "pt_1"}]},
+):
+    must_reject("conversation-handoff.schema.json", bad)
+must_reject("conversation-handoff.schema.json", {**handoff_result, "stopped_processes": [{**stopped_instance, "directory": "x" * 4097}]})
 
 work = json.loads((BASE / "examples/agent-work.json").read_text())
 work_row = work["conversations"][1]

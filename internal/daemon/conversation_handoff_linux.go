@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -159,11 +160,45 @@ func (c *ConversationController) retireHandoffLocked(id string) (err error) {
 }
 
 type handoffLink struct {
-	From           string `json:"from"`
-	To             string `json:"to"`
-	Key            string `json:"key"`
-	Archived       bool   `json:"archived"`
-	ContinuedTitle string `json:"continued_title,omitempty"` // proved and transferred, but left open
+	From             string               `json:"from"`
+	To               string               `json:"to"`
+	Key              string               `json:"key"`
+	Archived         bool                 `json:"archived"`
+	ContinuedTitle   string               `json:"continued_title,omitempty"` // proved and transferred, but left open
+	StoppedProcesses []archiveProcessWire `json:"stopped_processes,omitempty"`
+	Began            string               `json:"began,omitempty"`
+	WorkerRunIDs     []string             `json:"worker_run_ids,omitempty"`
+}
+
+// handoffLinkView is the browser-facing transition, keeping recovery-only
+// fields (the wake fence time and worker ids) out of the contract.
+func handoffLinkView(link handoffLink) map[string]any {
+	v := map[string]any{"from": link.From, "to": link.To, "key": link.Key, "archived": link.Archived}
+	if link.ContinuedTitle != "" {
+		v["continued_title"] = link.ContinuedTitle
+	}
+	if len(link.StoppedProcesses) > 0 {
+		v["stopped_processes"] = link.StoppedProcesses
+	}
+	return v
+}
+
+func (l handoffLink) same(other handoffLink) bool {
+	if l.From != other.From || l.To != other.To || l.Key != other.Key || l.Archived != other.Archived || l.ContinuedTitle != other.ContinuedTitle || l.Began != other.Began || !slices.Equal(l.StoppedProcesses, other.StoppedProcesses) || !slices.Equal(l.WorkerRunIDs, other.WorkerRunIDs) {
+		return false
+	}
+	return true
+}
+
+func (l handoffLink) beganTime() time.Time {
+	if l.Began == "" {
+		return time.Time{}
+	}
+	at, err := time.Parse(time.RFC3339Nano, l.Began)
+	if err != nil {
+		return time.Time{}
+	}
+	return at
 }
 
 func ValidHandoffText(preview, prompt string) bool {
@@ -498,10 +533,12 @@ func (c *ConversationController) browserHandoff(w http.ResponseWriter, r *http.R
 		return
 	}
 	var in struct {
-		Key    string `json:"offer_id"`
-		Action string `json:"action"`
+		Key           string               `json:"offer_id"`
+		Action        string               `json:"action"`
+		StopProcesses []archiveProcessStop `json:"stop_processes"`
 	}
-	if decodeControl(r, &in, 256) != nil || !attachmentID.MatchString(in.Key) || (in.Action != "start" && in.Action != "dismiss") {
+	if decodeControl(r, &in, 32768) != nil || !attachmentID.MatchString(in.Key) || (in.Action != "start" && in.Action != "dismiss") ||
+		in.Action == "dismiss" && len(in.StopProcesses) > 0 || !validArchiveStopProcesses(in.StopProcesses) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -535,7 +572,7 @@ func (c *ConversationController) browserHandoff(w http.ResponseWriter, r *http.R
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(54 * time.Second))
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 47*time.Second)
 	defer cancel()
-	c.startHandoff(w, ctx, id, in.Key)
+	c.startHandoffFrom(w, ctx, id, in.Key, true, in.StopProcesses)
 }
 
 func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
@@ -583,7 +620,7 @@ func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
 		}
 	}
 	if link := handoffAnnotation(state, id); link.To != "" {
-		view["transition"] = link
+		view["transition"] = handoffLinkView(link)
 		phase := c.handoffStatus(state, link)
 		view["transition_state"] = phase
 		view["next_available"] = phase != "source_kept" || c.handoffDestinationExists(link)
@@ -614,6 +651,9 @@ func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
 			view["previous"] = "pi:" + found.From
 			phase := c.handoffStatus(state, found)
 			view["previous_state"] = phase
+			if len(found.StoppedProcesses) > 0 {
+				view["previous_stopped_processes"] = found.StoppedProcesses
+			}
 			if opening, ok := c.handoffOpeningOf(found); ok && phase == "opening" {
 				view["opening"] = opening
 			}
@@ -662,20 +702,58 @@ func handoffIdle(s *conversation) bool {
 	return s.state == "idle" && heldActivity(s) == "" && !s.compacting && !s.reloading && !s.rewinding && !s.recapping && !s.waking && len(s.queueSteering) == 0 && len(s.queueFollowUp) == 0
 }
 
-func (c *ConversationController) handoffWork(ctx context.Context, s *conversation, began time.Time) string {
-	processCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	inv := s.rpc.inventory(processCtx)
+// handoffPreflight reads the source's live work processes and the wake fence
+// before anything is created or stopped. Automatic taskfleet run waits are
+// not work: they stop with the switch without a question.
+func (c *ConversationController) handoffPreflight(ctx context.Context, s *conversation, began time.Time) ([]archiveProcessWire, string) {
+	processCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	records, ok := s.rpc.archiveProcesses(processCtx)
 	cancel()
-	if inv.Availability != "available" {
-		return "handoff_work_unknown"
+	if !ok {
+		return nil, "handoff_work_unknown"
 	}
-	for _, p := range inv.Processes {
-		if p.Status != "exited" && p.Status != "killed" {
-			return "handoff_process_active"
+	var work []processRecord
+	for _, p := range records {
+		if archiveProcessLive(p.Status) && !p.taskfleetWait {
+			work = append(work, p)
 		}
 	}
-	if len(inv.ForegroundRunIDs) != 0 {
-		return "handoff_process_active"
+	wakes, err := readWakes(c.home)
+	if err != nil {
+		return nil, "handoff_work_unknown"
+	}
+	if !wakesCanFollow(wakes, "pi:"+s.id, began) {
+		return nil, "handoff_wake_pending"
+	}
+	return archiveRecordsWire(work), ""
+}
+
+func handoffAgreed(list []archiveProcessStop, work []archiveProcessWire) bool {
+	agreed := map[string]string{}
+	for _, a := range list {
+		agreed[a.ID] = a.Token
+	}
+	for _, p := range work {
+		if agreed[p.ID] != p.ProcessToken {
+			return false
+		}
+	}
+	return true
+}
+
+// handoffWork refuses the final switch while anything still runs after the
+// agreed stops, or while an immediate wake may have reached the source.
+func (c *ConversationController) handoffWork(ctx context.Context, s *conversation, began time.Time) string {
+	processCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	records, ok := s.rpc.archiveProcesses(processCtx)
+	cancel()
+	if !ok {
+		return "handoff_work_unknown"
+	}
+	for _, p := range records {
+		if archiveProcessLive(p.Status) {
+			return "handoff_process_active"
+		}
 	}
 	wakes, err := readWakes(c.home)
 	if err != nil {
@@ -687,11 +765,47 @@ func (c *ConversationController) handoffWork(ctx context.Context, s *conversatio
 	return ""
 }
 
-func (c *ConversationController) startHandoff(w http.ResponseWriter, ctx context.Context, id, key string) {
-	c.startHandoffFrom(w, ctx, id, key, true)
+func handoffStoppedPayload(stopped []archiveProcessWire) []map[string]any {
+	out := make([]map[string]any, 0, len(stopped))
+	for _, p := range stopped {
+		item := map[string]any{"name": p.Name, "command": p.CommandPreview}
+		if p.Directory != "" {
+			item["directory"] = p.Directory
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
-func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx context.Context, id, key string, mayResume bool) {
+func (p *piRPC) handoffProcessStopped(ctx context.Context, id, generation, key string, stopped []archiveProcessWire) bool {
+	var reply struct {
+		Written bool `json:"written"`
+	}
+	err := p.processRequest(ctx, map[string]any{"op": "handoff_process_stopped", "session_id": id, "generation": generation, "handoff_id": key, "stopped_processes": handoffStoppedPayload(stopped)}, &reply)
+	return err == nil && reply.Written
+}
+
+func (c *ConversationController) tellSourceStopped(ctx context.Context, s *conversation, key string, stopped []archiveProcessWire) {
+	if len(stopped) == 0 || s == nil || s.rpc == nil || s.dead {
+		return
+	}
+	tellCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_ = s.rpc.handoffProcessStopped(tellCtx, s.id, s.rpc.processGeneration, key, stopped)
+}
+
+func handoffErrorDetails(stopped []archiveProcessWire) map[string]any {
+	if len(stopped) == 0 {
+		return nil
+	}
+	return map[string]any{"stopped_processes": stopped}
+}
+
+func (c *ConversationController) startHandoff(w http.ResponseWriter, ctx context.Context, id, key string) {
+	c.startHandoffFrom(w, ctx, id, key, true, nil)
+}
+
+func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx context.Context, id, key string, mayResume bool, stopProcesses []archiveProcessStop) {
 	// Do not start the switch while a scheduler delivery is in flight.
 	// It may have already sent a wake but not saved its receipt.
 	if !c.wakeFire.TryLock() {
@@ -765,7 +879,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 					break
 				}
 			}
-			c.startHandoffFrom(w, ctx, id, key, false)
+			c.startHandoffFrom(w, ctx, id, key, false, stopProcesses)
 			return
 		}
 		code := "handoff_history_unavailable"
@@ -803,8 +917,13 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		snapshotError(w, 409, "handoff_history_unavailable")
 		return
 	}
-	if code := c.handoffWork(ctx, s, began); code != "" {
+	work, code := c.handoffPreflight(ctx, s, began)
+	if code != "" {
 		snapshotError(w, 409, code)
+		return
+	}
+	if !handoffAgreed(stopProcesses, work) {
+		writeSnapshotProblem(w, 409, "process_stop_required", "The conversation has running processes that need agreement before the handoff.", map[string]any{"processes": work})
 		return
 	}
 	var model *piStartupChoice
@@ -895,29 +1014,59 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		snapshotError(w, 409, "handoff_start_failed")
 		return
 	}
-	if code := c.handoffWork(ctx, s, began); code != "" {
+	if _, code := c.handoffPreflight(ctx, s, began); code != "" {
 		snapshotError(w, 409, code)
 		return
 	}
-	// A durable, non-replayable dispatch claim is written first. A crash or
-	// lost reply after this point never sends another opening prompt.
-	preferencesLock.Lock()
-	if code := c.claimHandoff(ctx, s, dest, offer, link); code != "" {
-		preferencesLock.Unlock()
-		snapshotError(w, 409, code)
+	// Stop the agreed work processes and automatic waits before the opening
+	// is claimed or sent. The companion's archive_stop rechecks the exact
+	// instances atomically, so a process that arrived meanwhile is asked
+	// about again and nothing is stopped.
+	out := stopProcessesForArchive(ctx, s.rpc, stopProcesses)
+	switch out.kind {
+	case "refused":
+		writeSnapshotProblem(w, 409, "process_stop_required", archiveFailureMessage("process_stop_required"), map[string]any{"processes": out.refused})
+		return
+	case "unknown":
+		writeSnapshotProblem(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
+		return
+	case "failed":
+		c.tellSourceStopped(ctx, s, key, out.stopped)
+		if s.rpc != nil {
+			s.rpc.releaseArchive()
+		}
+		writeSnapshotProblem(w, 409, "archive_process_stop_failed", archiveFailureMessage("archive_process_stop_failed"), map[string]any{"stopped_processes": out.stopped, "remaining_processes": out.remaining})
 		return
 	}
-	sent = true
-	var outcome struct {
-		Delivered bool `json:"delivered"`
+	stopped := out.stopped
+	link.Began = began.UTC().Format(time.RFC3339Nano)
+	link.StoppedProcesses = stopped
+	if len(stopped) > 0 {
+		c.tellSourceStopped(ctx, s, key, stopped)
 	}
 	runIDs := make([]string, 0, len(workers))
 	for _, worker := range workers {
 		runIDs = append(runIDs, worker.ID)
 	}
 	sort.Strings(runIDs)
+	link.WorkerRunIDs = runIDs
+	// A durable, non-replayable dispatch claim is written first. A crash or
+	// lost reply after this point never sends another opening prompt.
+	preferencesLock.Lock()
+	if code := c.claimHandoff(ctx, s, dest, offer, link); code != "" {
+		preferencesLock.Unlock()
+		if s.rpc != nil {
+			s.rpc.releaseArchive()
+		}
+		writeSnapshotProblem(w, 409, code, "The handoff could not be started; the conversation was not archived.", handoffErrorDetails(stopped))
+		return
+	}
+	sent = true
+	var outcome struct {
+		Delivered bool `json:"delivered"`
+	}
 	dispatch, cancel := context.WithTimeout(ctx, 5*time.Second)
-	err = dest.rpc.processRequest(dispatch, map[string]any{"op": "conversation_handoff", "session_id": to, "generation": dest.rpc.processGeneration, "handoff_id": key, "title": offer.Title, "prompt": offer.Prompt, "worker_run_ids": runIDs}, &outcome)
+	err = dest.rpc.processRequest(dispatch, map[string]any{"op": "conversation_handoff", "session_id": to, "generation": dest.rpc.processGeneration, "handoff_id": key, "title": offer.Title, "prompt": offer.Prompt, "worker_run_ids": runIDs, "stopped_processes": handoffStoppedPayload(stopped)}, &outcome)
 	cancel()
 	preferencesLock.Unlock() // ordered with disabling the experiment at dispatch
 	if err == nil && !outcome.Delivered {
@@ -925,7 +1074,10 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		// Retire the claim only if the write succeeds; otherwise never replay.
 		if c.unclaimHandoff(ctx, link) {
 			sent = false
-			snapshotError(w, 409, "handoff_start_failed")
+			if s.rpc != nil {
+				s.rpc.releaseArchive()
+			}
+			writeSnapshotProblem(w, 409, "handoff_start_failed", "The continuation did not start; the conversation was not archived.", handoffErrorDetails(stopped))
 			return
 		}
 	}
@@ -933,11 +1085,15 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	// Finish on native evidence independently of the browser and its deadline.
 	async = true
 	go c.finishHandoff(s, dest, offer, link, native, began, workers)
+	reply := map[string]any{"schema_version": 1, "state": "unconfirmed", "transition": handoffLinkView(link)}
 	if err == nil && outcome.Delivered {
-		historyJSON(w, map[string]any{"schema_version": 1, "state": "opening", "transition": link, "opening": handoffOpeningView(offer.handoffOffer)})
-		return
+		reply["state"] = "opening"
+		reply["opening"] = handoffOpeningView(offer.handoffOffer)
 	}
-	historyJSON(w, map[string]any{"schema_version": 1, "state": "unconfirmed", "transition": link})
+	if len(stopped) > 0 {
+		reply["stopped_processes"] = stopped
+	}
+	historyJSON(w, reply)
 }
 
 func handoffPause(ctx context.Context) bool {
@@ -1021,7 +1177,10 @@ func (c *ConversationController) handoffFinished(s *conversation, o *handoffAtte
 	c.scheduleWakes()
 }
 
+var handoffProofTimeout = 45 * time.Second
+
 func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoffAttempt, link handoffLink, native nativeSession, began time.Time, workers []nativeSpinoff) {
+	archived := false
 	defer c.handoffFinished(s, o, link.To)
 	// The opening's turn either began (agent_start cleared this) or will not
 	// be awaited any longer: an undelivered dispatch must not stay working.
@@ -1029,12 +1188,15 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 		c.mu.Lock()
 		dest.handoffStarting = false // handoffFinished republishes it
 		c.mu.Unlock()
+		if !archived && s.rpc != nil && liveChild(s) {
+			s.rpc.releaseArchive()
+		}
 	}()
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), handoffProofTimeout)
 	defer cancel()
 	ticker := time.NewTicker(700 * time.Millisecond)
 	defer ticker.Stop()
-	transferred, archived := false, false
+	transferred := false
 	defer func() {
 		if transferred && !archived {
 			c.quietHandoffSource(s, o, link)
@@ -1049,23 +1211,25 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 		}
 		// A positive bridge receipt alone can leave no native successor after
 		// a crash. Once the opening exists, its agent has the run IDs and may
-		// already be acting on them. The ownership move must not depend on
-		// whether the source can subsequently be archived.
+		// already be acting on them. The move and the archive must not depend
+		// on whether the source can be archived.
 		if !transferred && confirmedHandoff(c.handoffNativePath(dest), c.cfg.UID, link.To, link.Key) {
-			transferred = c.transferHandoffWorkers(s, dest, o, link, workers)
-		}
-		if transferred && c.wakeFire.TryLock() {
-			res := new(handoffResponse)
-			if c.handoffWork(ctx, s, began) == "" {
-				// Check again after transfer: a worker not in the opening
-				// (for example one adopted since dispatch) must not be hidden.
-				if remaining, code := c.handoffWorkers(ctx, link); code == "" && len(remaining) == 0 {
-					c.archiveInput(ctx, res, s.id, archiveRequest{WorkspaceID: s.workspace, Archived: true, ObservationToken: archiveObservation(native), PreviousArchive: "active", handoff: &link})
+			if c.wakeFire.TryLock() {
+				res := new(handoffResponse)
+				if c.handoffWork(ctx, s, began) == "" && c.transferHandoffMove(s, dest, o, link, workers) {
+					transferred = true
+					// Check again after transfer: a worker not in the opening
+					// (for example one adopted since dispatch) must not be hidden.
+					if remaining, code := c.handoffWorkers(ctx, link); code == "" && len(remaining) == 0 {
+						c.archiveInput(ctx, res, s.id, archiveRequest{WorkspaceID: s.workspace, Archived: true, ObservationToken: archiveObservation(native), PreviousArchive: "active", handoff: &link})
+					}
+				}
+				c.wakeFire.Unlock()
+				if transferred {
+					archived = res.code == http.StatusOK
+					return
 				}
 			}
-			c.wakeFire.Unlock()
-			archived = res.code == http.StatusOK
-			return
 		}
 		select {
 		case <-ctx.Done():
@@ -1073,6 +1237,129 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 		case <-ticker.C:
 		}
 	}
+}
+
+// recoverHandoffs finishes or reports an unfinished handoff left by a crash.
+// The link is the durable record; the successor's native opening is the proof
+// that the move may finish. A source whose opening is not proven stays open.
+func (c *ConversationController) recoverHandoffs(ctx context.Context) {
+	if c.home == "" || !handoffEnabled(c.home) {
+		return
+	}
+	state, err := loadVisibility(c.home)
+	if err != nil {
+		return
+	}
+	for key := range state.Conversations {
+		id, ok := strings.CutPrefix(key, "pi:")
+		if !ok || !sessionIDPattern.MatchString(id) {
+			continue
+		}
+		link := handoffAnnotation(state, id)
+		if link.To == "" || link.Archived {
+			continue
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		c.recoverHandoff(ctx, link)
+	}
+}
+
+func (c *ConversationController) handoffConfirmed(link handoffLink) bool {
+	histories, err := nativeSessions(c.nativeCfg())
+	if err != nil {
+		return false
+	}
+	for _, native := range histories {
+		if native.id == link.To && native.state == "readable" {
+			return confirmedHandoff(native.path, c.cfg.UID, link.To, link.Key)
+		}
+	}
+	return false
+}
+
+func (c *ConversationController) handoffRecoveryWorkers(ctx context.Context, link handoffLink) ([]nativeSpinoff, string) {
+	if len(link.WorkerRunIDs) == 0 {
+		return c.handoffWorkers(ctx, link)
+	}
+	if taskfleetAbsent(c.home) {
+		return nil, ""
+	}
+	runs, warnings, missed, ok := listParentRuns(ctx, c.home, nativeSession{id: link.From})
+	if !ok || warnings || missed {
+		return nil, "handoff_work_unknown"
+	}
+	wanted := map[string]bool{}
+	for _, id := range link.WorkerRunIDs {
+		wanted[id] = true
+	}
+	var workers []nativeSpinoff
+	for _, run := range runs {
+		if wanted[run.ID] && belongsSpinoff(run, nativeSession{id: link.From}) {
+			workers = append(workers, run)
+		}
+	}
+	return workers, ""
+}
+
+func (c *ConversationController) recoverHandoff(ctx context.Context, link handoffLink) {
+	if !c.handoffConfirmed(link) || !c.wakeFire.TryLock() {
+		return
+	}
+	defer c.wakeFire.Unlock()
+	state, err := loadVisibility(c.home)
+	if err != nil || !handoffAnnotation(state, link.From).same(link) || archiveFact(state, nil, "pi:"+link.To) != "active" {
+		return
+	}
+	workers, code := c.handoffRecoveryWorkers(ctx, link)
+	if code != "" {
+		return
+	}
+	began := link.beganTime()
+	if began.IsZero() {
+		began = c.wakeNow()
+	}
+	runOwnersLock.Lock()
+	wakesLock.Lock()
+	moved := moveHandoffState(c.home, c.wakeNow(), link, workers, began)
+	runOwnersLock.Unlock()
+	wakesLock.Unlock()
+	if !moved {
+		return
+	}
+	c.handoffChanged(link.From)
+	c.handoffChanged(link.To)
+	origin, err := peekBrowserOrigin(c.home, link.From)
+	if err != nil {
+		return
+	}
+	ws, cwd, err := c.workspaceFD(origin.Workspace)
+	if err != nil || cwd != origin.Cwd {
+		if ws != nil {
+			_ = ws.Close()
+		}
+		return
+	}
+	_ = ws.Close()
+	histories, err := nativeSessions(c.nativeCfg())
+	if err != nil {
+		return
+	}
+	var native *nativeSession
+	for i := range histories {
+		if histories[i].id == link.From {
+			if native != nil || histories[i].cwd != cwd || histories[i].state != "readable" {
+				return
+			}
+			native = &histories[i]
+		}
+	}
+	if native == nil {
+		return
+	}
+	res := new(handoffResponse)
+	c.archiveInput(ctx, res, link.From, archiveRequest{WorkspaceID: origin.Workspace, Archived: true, ObservationToken: archiveObservation(*native), PreviousArchive: "active", handoff: &link, recoverHandoff: true})
 }
 
 // Continuing retires the source's old reply, not whatever new turn the
@@ -1088,7 +1375,7 @@ func (c *ConversationController) quietHandoffSource(source *conversation, o *han
 	key := "pi:" + link.From
 	if err != nil || c.closed || c.sessions[source.id] != source || !o.current(source) || !handoffIdle(source) ||
 		!handoffEnabled(c.home) || !handoffPersonal(c.home, link.From) || !handoffPersonal(c.home, link.To) ||
-		archiveFact(state, nil, key) != "active" || handoffAnnotation(state, link.From) != link {
+		archiveFact(state, nil, key) != "active" || !handoffAnnotation(state, link.From).same(link) {
 		return
 	}
 	stored, err := readHandoffOffers(state, link.From)
@@ -1112,7 +1399,7 @@ func (c *ConversationController) unclaimHandoff(ctx context.Context, link handof
 	visibilityWriter.Lock()
 	defer visibilityWriter.Unlock()
 	state, err := loadVisibility(c.home)
-	if err != nil || handoffAnnotation(state, link.From) != link {
+	if err != nil || !handoffAnnotation(state, link.From).same(link) {
 		return false
 	}
 	return putHandoff(state, handoffLink{From: link.From}) == nil && saveVisibility(c.home, state) == nil
@@ -1177,7 +1464,7 @@ func (c *ConversationController) handoffResult(w http.ResponseWriter, link hando
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
-	historyJSON(w, map[string]any{"schema_version": 1, "state": c.handoffStatus(state, link), "transition": link})
+	historyJSON(w, map[string]any{"schema_version": 1, "state": c.handoffStatus(state, link), "transition": handoffLinkView(link)})
 }
 
 // Internal uses of existing control paths keep the status, not another
