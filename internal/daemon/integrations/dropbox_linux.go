@@ -524,7 +524,9 @@ func (d *dropbox) StartLogin(ctx context.Context, env Env, address string) (Logi
 // StartLevelLogin asks the level's application for the level's scopes. A
 // renewal without a level keeps the account's own: its root and its grant.
 func (d *dropbox) StartLevelLogin(ctx context.Context, env Env, address string, level Level) (Login, error) {
-	if env.cloudCeiling(Dropbox) == siterules.CloudOff || level == "" && address != "" && cloudRulePauses(ctx, env, Dropbox, address) {
+	rule := env.cloudRule(Dropbox)
+	wasPaused := address != "" && !rule.allows(ctx, env, Dropbox, address)
+	if rule.limit == siterules.CloudOff || level == "" && wasPaused {
 		return nil, cloudRuleFailure
 	}
 	if address != "" && !validDropboxID(address) {
@@ -575,7 +577,7 @@ func (d *dropbox) StartLevelLogin(ctx context.Context, env Env, address string, 
 	}
 	hash := sha256.Sum256([]byte(verifier))
 	q := url.Values{"client_id": {app.ClientID}, "response_type": {"code"}, "redirect_uri": {dropboxRedirect}, "token_access_type": {"offline"}, "scope": {scopes}, "state": {state}, "code_challenge": {base64.RawURLEncoding.EncodeToString(hash[:])}, "code_challenge_method": {"S256"}}
-	return &dropboxLogin{entry: d, env: env, app: app, level: level, requested: strings.Fields(scopes), expected: address, state: state, verifier: verifier, auth: "https://www.dropbox.com/oauth2/authorize?" + q.Encode(), redirect: make(chan string, 1)}, nil
+	return &dropboxLogin{entry: d, env: env, app: app, level: level, wasPaused: wasPaused, requested: strings.Fields(scopes), expected: address, state: state, verifier: verifier, auth: "https://www.dropbox.com/oauth2/authorize?" + q.Encode(), redirect: make(chan string, 1)}, nil
 }
 
 type dropboxLogin struct {
@@ -583,6 +585,7 @@ type dropboxLogin struct {
 	env                             Env
 	app                             DropboxApp
 	level                           Level
+	wasPaused                       bool // this sign-in was offered without a last write pass
 	requested, granted              []string
 	expected, state, verifier, auth string
 	redirect                        chan string
@@ -777,7 +780,7 @@ func (l *dropboxLogin) Commit(ctx context.Context, address string) (result error
 		return oldErr
 	}
 	slot := address
-	paused := replaced && cloudRulePauses(ctx, l.env, Dropbox, address)
+	paused := replaced && (l.wasPaused || cloudRulePauses(ctx, l.env, Dropbox, address))
 	if paused && l.expected == "" {
 		return AlreadyConnected
 	}

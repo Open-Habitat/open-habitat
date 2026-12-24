@@ -393,7 +393,24 @@ func TestDropboxCeilingStopsRunningPassAndKeepsRootsApart(t *testing.T) {
 		t.Fatal("implicit app replacement", err)
 	}
 	args, _ := os.ReadFile(filepath.Join(env.Home, "bisync-args"))
-	use(testDropboxID, LevelAppFolder)
+	login, err := d.StartLevelLogin(ctx, env, testDropboxID, LevelAppFolder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := login.(*dropboxLogin)
+	// Consent started with the old app paused and no final upload offered.
+	// Do not change that choice even if the administrator restores Full here.
+	set(siterules.CloudFull)
+	if err := l.Redirect(ctx, dropboxRedirect+"?"+url.Values{"state": {l.state}, "code": {"synthetic-code"}}.Encode()); err != nil {
+		t.Fatal(err)
+	}
+	id, err := l.Wait(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Commit(ctx, id); err != nil {
+		t.Fatal(err)
+	}
 	new, err := dropboxReadNative(env, testDropboxID)
 	if err != nil || new.directory == old.directory || new.backups() == old.backups() || !new.appFolder() {
 		t.Fatal("app replacement did not pick a separate root and backup location", err)
