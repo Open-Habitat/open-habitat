@@ -1,6 +1,9 @@
-import { hostOrigin } from "../test-ports.mjs";
+import { workerHostPort } from "../test-ports.mjs";
 import { openHeaderPanel, pressHeaderRow } from "./conversation-view";
-import { expect, type Page, test } from "./worker-host";
+import { createHostTest, expect, type Page } from "./worker-host";
+
+const test = createHostTest(false, { BROWSER_HOST_VIEWS: "1" });
+const port = workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
 
 const notice = (page: Page) => page.getByTestId("open-questions-notice");
 const panel = (page: Page) => page.getByTestId("open-questions-panel");
@@ -44,7 +47,10 @@ async function send(page: Page, text: string) {
 }
 
 test.use({
-  baseURL: hostOrigin,
+  baseURL: `https://app.oh.localhost:${port}`,
+  launchOptions: {
+    args: [`--host-resolver-rules=MAP *.oh.localhost:443 127.0.0.1:${port}`],
+  },
   ignoreHTTPSErrors: true,
   reducedMotion: "reduce",
 });
