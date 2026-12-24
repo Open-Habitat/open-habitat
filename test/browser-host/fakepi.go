@@ -897,6 +897,9 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 			if data["reply"] != nil {
 				s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": data})
 			}
+			// The generic fixture's acknowledgement is conversational, not
+			// an echo of the host's clarification envelope.
+			prompt = body
 		}
 	}
 	if prompt == "Fixture: open two backup questions" {

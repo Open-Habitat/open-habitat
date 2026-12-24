@@ -317,7 +317,17 @@ for (const width of [1440, 390]) {
     await questionPage.getByTestId("open-question-ask").click();
     const input = questionPage.getByTestId("open-question-clarification-input");
     await input.fill(first);
+    await expect(
+      questionPage.getByTestId("open-question-send-clarification"),
+    ).toBeEnabled();
+    const queued = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/follow_up") &&
+        response.request().method() === "POST",
+      { timeout: 10000 },
+    );
     await input.press("Enter");
+    expect((await queued).ok()).toBe(true);
     await expect(thread(page)).toContainText(first);
     await expect(thread(page)).toContainText(/Queued|Jonossa/);
     await expect(
@@ -387,6 +397,9 @@ for (const width of [1440, 390]) {
     await expect(ask).toBeVisible();
     await ask.click();
     await input.fill("Who made the archives?");
+    await expect(
+      questionPage.getByTestId("open-question-send-clarification"),
+    ).toBeEnabled();
     await input.press("Enter");
     await expect(thread(page)).toContainText(
       /finished without replying|lopetti työnsä vastaamatta/,
