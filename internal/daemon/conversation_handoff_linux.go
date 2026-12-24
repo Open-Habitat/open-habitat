@@ -1306,28 +1306,33 @@ func (c *ConversationController) handoffRecoveryWorkers(ctx context.Context, lin
 	return workers, ""
 }
 
-func (c *ConversationController) recoverHandoff(ctx context.Context, link handoffLink) {
-	if !c.handoffConfirmed(link) || !c.wakeFire.TryLock() {
-		return
-	}
-	defer c.wakeFire.Unlock()
+func (c *ConversationController) markRecoveryKept(link handoffLink) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	visibilityWriter.Lock()
+	defer visibilityWriter.Unlock()
+	c.memberMu.Lock()
+	defer c.memberMu.Unlock()
 	state, err := loadVisibility(c.home)
-	if err != nil || !handoffAnnotation(state, link.From).same(link) || archiveFact(state, nil, "pi:"+link.To) != "active" || archiveFact(state, nil, "pi:"+link.From) != "active" {
-		return
-	}
-	if link.ContinuedTitle != "" {
+	if err != nil || archiveFact(state, nil, "pi:"+link.From) != "active" || !handoffAnnotation(state, link.From).same(link) {
 		return
 	}
 	stored, err := readHandoffOffers(state, link.From)
 	if err != nil || stored.Offer == nil || stored.Offer.Key != link.Key {
 		return
 	}
-	c.mu.Lock()
-	live := c.sessions[link.From] != nil && liveChild(c.sessions[link.From])
-	c.mu.Unlock()
-	if live {
+	link.ContinuedTitle = stored.Offer.Title
+	stored.Offer, stored.Reason = nil, "started"
+	if putHandoff(state, link) == nil && putHandoffOffers(state, link.From, stored) == nil && saveVisibility(c.home, state) == nil {
+		_, _, _ = setAgentSection(c.home, "pi:"+link.From, "quiet", time.Now())
+	}
+}
+
+func (c *ConversationController) recoverHandoff(ctx context.Context, link handoffLink) {
+	if !c.handoffConfirmed(link) || !c.wakeFire.TryLock() {
 		return
 	}
+	defer c.wakeFire.Unlock()
 	workers, code := c.handoffRecoveryWorkers(ctx, link)
 	if code != "" {
 		return
@@ -1336,11 +1341,31 @@ func (c *ConversationController) recoverHandoff(ctx context.Context, link handof
 	if began.IsZero() {
 		began = c.wakeNow()
 	}
+	// Take the same locks in the same order as the move and archive, then
+	// recheck what may have changed while Taskfleet was read.
 	runOwnersLock.Lock()
+	c.mu.Lock()
+	visibilityWriter.Lock()
+	c.memberMu.Lock()
 	wakesLock.Lock()
-	moved := moveHandoffState(c.home, c.wakeNow(), link, workers, began)
-	runOwnersLock.Unlock()
+	state, err := loadVisibility(c.home)
+	valid := err == nil && handoffAnnotation(state, link.From).same(link) &&
+		archiveFact(state, nil, "pi:"+link.To) == "active" && archiveFact(state, nil, "pi:"+link.From) == "active" &&
+		link.ContinuedTitle == "" && handoffEnabled(c.home) && handoffPersonal(c.home, link.From) && handoffPersonal(c.home, link.To) &&
+		(c.sessions[link.From] == nil || !liveChild(c.sessions[link.From]))
+	if valid {
+		stored, readErr := readHandoffOffers(state, link.From)
+		valid = readErr == nil && stored.Offer != nil && stored.Offer.Key == link.Key
+	}
+	moved := false
+	if valid {
+		moved = moveHandoffState(c.home, c.wakeNow(), link, workers, began)
+	}
 	wakesLock.Unlock()
+	c.memberMu.Unlock()
+	visibilityWriter.Unlock()
+	c.mu.Unlock()
+	runOwnersLock.Unlock()
 	if !moved {
 		return
 	}
@@ -1348,6 +1373,7 @@ func (c *ConversationController) recoverHandoff(ctx context.Context, link handof
 	c.handoffChanged(link.To)
 	origin, err := peekBrowserOrigin(c.home, link.From)
 	if err != nil {
+		c.markRecoveryKept(link)
 		return
 	}
 	ws, cwd, err := c.workspaceFD(origin.Workspace)
@@ -1355,27 +1381,34 @@ func (c *ConversationController) recoverHandoff(ctx context.Context, link handof
 		if ws != nil {
 			_ = ws.Close()
 		}
+		c.markRecoveryKept(link)
 		return
 	}
 	_ = ws.Close()
 	histories, err := nativeSessions(c.nativeCfg())
 	if err != nil {
+		c.markRecoveryKept(link)
 		return
 	}
 	var native *nativeSession
 	for i := range histories {
 		if histories[i].id == link.From {
 			if native != nil || histories[i].cwd != cwd || histories[i].state != "readable" {
+				c.markRecoveryKept(link)
 				return
 			}
 			native = &histories[i]
 		}
 	}
 	if native == nil {
+		c.markRecoveryKept(link)
 		return
 	}
 	res := new(handoffResponse)
 	c.archiveInput(ctx, res, link.From, archiveRequest{WorkspaceID: origin.Workspace, Archived: true, ObservationToken: archiveObservation(*native), PreviousArchive: "active", handoff: &link, recoverHandoff: true})
+	if res.code != http.StatusOK {
+		c.markRecoveryKept(link)
+	}
 }
 
 // Continuing retires the source's old reply, not whatever new turn the

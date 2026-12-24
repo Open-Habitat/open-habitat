@@ -45,7 +45,7 @@ test('process start rejects an invalid cwd before the native shell spawn', async
 function request(path, q) {
   return new Promise((resolve, reject) => {
     const socket = net.createConnection(path);
-    socket.setTimeout(6000, () => socket.destroy(new Error('timeout')));
+    socket.setTimeout(15000, () => socket.destroy(new Error('timeout')));
     let input = '';
     socket.on('connect', () => socket.write(JSON.stringify(q) + '\n'));
     socket.on('error', reject);
@@ -324,13 +324,13 @@ test('archive_stop gives a stopping process about ten seconds, and a quick one e
   const now = Date.now();
   const records = [{ id: 'proc_a11a', name: 'slow', command: 'npm run dev', startTime: now, status: 'running' }];
   const kills = [];
-  const child = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => setTimeout(() => process.exit(0), 1200)); console.log('ready'); setInterval(() => {}, 1000);"], { stdio: ['ignore', 'pipe', 'ignore'] });
+  const child = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => setTimeout(() => process.exit(0), 6500)); console.log('ready'); setInterval(() => {}, 1000);"], { stdio: ['ignore', 'pipe', 'ignore'] });
   await once(child.stdout, 'data');
   api.events.on('processes:request:list', q => q.reply(records));
   api.events.on('processes:command:kill', q => {
     kills.push(q);
     try { process.kill(child.pid, q.signal); } catch { /* already gone */ }
-    const deadline = Date.now() + Math.min(q.timeoutMs ?? 3000, 1400);
+    const deadline = Date.now() + (q.timeoutMs ?? 3000);
     const poll = () => {
       if (child.exitCode !== null || child.signalCode !== null) {
         records[0] = { ...records[0], status: 'exited' };
@@ -349,7 +349,7 @@ test('archive_stop gives a stopping process about ten seconds, and a quick one e
     assert.equal(kills.length, 1);
     assert.equal(kills[0].signal, 'SIGTERM');
     assert.ok(kills[0].timeoutMs >= 10000, `grace was ${kills[0].timeoutMs}ms`);
-    assert.ok(Date.now() - began < 5000, 'the slow child did not get its grace');
+    assert.ok(Date.now() - began >= 6400 && Date.now() - began < 9000, 'the slow child did not get its grace over the socket');
     assert.throws(() => process.kill(child.pid, 0), /ESRCH/);
   } finally {
     if (child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await once(child, 'exit'); }
@@ -379,12 +379,14 @@ test('archive_stop leaves a process that ignores SIGTERM in remaining instead of
   api.events.on('processes:command:kill', q => {
     kills.push(q);
     try { process.kill(child.pid, q.signal); } catch { /* already gone */ }
-    setTimeout(() => q.reply({ ok: false, reason: 'timeout' }), 100);
+    setTimeout(() => q.reply({ ok: false, reason: 'timeout' }), q.timeoutMs ?? 10000);
   });
   try {
     await hooks.get('session_start')({}, { sessionManager: { _persist() {}, getBranch: () => [] } });
+    const began = Date.now();
     const failed = await request(path, { op: 'archive_stop', processes: [{ id: 'proc_a11a', token: `pt_${now}` }] });
     assert.equal(failed.data.result, 'failed');
+    assert.ok(Date.now() - began >= 9500, 'the stubborn process was not given the full grace');
     assert.equal(failed.data.remaining[0].id, 'proc_a11a');
     assert.deepEqual(kills.map(k => k.signal), ['SIGTERM']);
     assert.doesNotThrow(() => process.kill(child.pid, 0));

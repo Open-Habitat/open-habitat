@@ -9,6 +9,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -56,7 +57,7 @@ func cleanProcessDirectory(dir string) string {
 		return ""
 	}
 	for _, r := range dir {
-		if r < 32 || r == 127 {
+		if unicode.IsControl(r) {
 			return ""
 		}
 	}
@@ -65,7 +66,7 @@ func cleanProcessDirectory(dir string) string {
 
 func cleanProcessName(name string) string {
 	name = strings.Map(func(r rune) rune {
-		if r < 32 || r == 127 {
+		if unicode.IsControl(r) {
 			return ' '
 		}
 		return r

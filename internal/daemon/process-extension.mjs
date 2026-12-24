@@ -2550,6 +2550,9 @@ export default function (pi) {
         if (q?.op === 'watch') {
           watchers.add(socket); socket.setTimeout(0); send(socket, { kind: 'process.changed' }); return;
         }
+        // A work process may get about ten seconds to end; the generic six
+        // seconds would close this socket mid-stop and lose the result.
+        if (q?.op === 'archive_stop') socket.setTimeout(15000, () => socket.destroy());
         operation(q).then(data => { send(socket, { ok: true, data }); socket.end(); }, e => {
           send(socket, { ok: false, error: ['stale_process', 'invalid_request', 'extension_missing', 'duplicate_owner'].includes(e.message) ? e.message : 'bridge_unavailable' }); socket.end();
         });

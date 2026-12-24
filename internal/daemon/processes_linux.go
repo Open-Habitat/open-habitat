@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -40,7 +41,7 @@ func commandPreview(command string) string {
 	command = previewOption.ReplaceAllString(command, "${1}•••")
 	command = previewCredential.ReplaceAllString(command, "•••")
 	command = strings.Map(func(r rune) rune {
-		if r < 32 || r == 127 {
+		if unicode.IsControl(r) {
 			return ' '
 		}
 		return r
