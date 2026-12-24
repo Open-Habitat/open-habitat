@@ -20,7 +20,7 @@ const fi = {
   } as Record<string, string>,
   unconfirmed: "GitHubin tai Gitin tilaa ei voitu vahvistaa.",
   invalidObservation: "Havainto ei kelpaa.",
-  catalogFailed: "Repojen hakua ei voitu vahvistaa. Yritä myöhemmin uudelleen.",
+  catalogFailed: "GitHub-repoja ei saatu luettua.",
   importing: "Tuonti käynnissä…",
   notFree: "Kohde ei ole vahvistetusti vapaa. Tarkista työtilat.",
   progress: (stage: string, percent?: number, bytes?: number) =>
@@ -31,15 +31,12 @@ const fi = {
   observationFailed: "Havainto epäonnistui. Mitään ei muutettu.",
   stageRunning: "Vaihe käynnissä…",
   stageUncertain:
-    "Vaiheen tulos on epävarma. Älä toista kirjoitusta; tarkista GitHub ja Git uudella havainnolla.",
-  replyUnconfirmed:
-    "Vastausta ei voitu vahvistaa. Tarkista tila ennen jatkamista.",
+    "Julkaisuvaihetta ei voitu vahvistaa. Tarkista GitHub ja paikallinen Git ennen jatkamista.",
   stageDone: {
     create: "GitHub-repo luotu. Tarkista seuraava vaihe uudella havainnolla.",
     origin: "Origin asetettu. Tarkista seuraava vaihe uudella havainnolla.",
     push: "Push vahvistettu. Tarkista seuraava vaihe uudella havainnolla.",
   },
-  uncertain: "Tulos on epävarma.",
   label: "GitHub-työtilat",
   importTitle: "Tuo GitHub-repo",
   showRepos: "Näytä repot",
@@ -88,8 +85,7 @@ export const workspaceGitHubText = catalog(
     },
     unconfirmed: "The state of GitHub or Git could not be confirmed.",
     invalidObservation: "The observation is not valid.",
-    catalogFailed:
-      "Fetching the repositories could not be confirmed. Try again later.",
+    catalogFailed: "The GitHub repositories could not be read.",
     importing: "Import in progress…",
     notFree:
       "The destination is not confirmed to be free. Check the workspaces.",
@@ -101,16 +97,13 @@ export const workspaceGitHubText = catalog(
     observationFailed: "The observation failed. Nothing was changed.",
     stageRunning: "Step in progress…",
     stageUncertain:
-      "The step's result is uncertain. Do not repeat the write; check GitHub and Git with a new observation.",
-    replyUnconfirmed:
-      "The reply could not be confirmed. Check the state before continuing.",
+      "The publishing step could not be confirmed. Check GitHub and local Git before continuing.",
     stageDone: {
       create:
         "GitHub repository created. Check the next step with a new observation.",
       origin: "Origin set. Check the next step with a new observation.",
       push: "Push confirmed. Check the next step with a new observation.",
     },
-    uncertain: "The result is uncertain.",
     label: "GitHub workspaces",
     importTitle: "Import a GitHub repository",
     showRepos: "Show repositories",

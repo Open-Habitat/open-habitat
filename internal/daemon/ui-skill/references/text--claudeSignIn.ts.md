@@ -54,7 +54,6 @@ const fi = {
   cancel: "Peruuta",
   refusedRow:
     "Claude hylkäsi tallennetun kirjautumisen, eikä palvelin voi uusia sitä itse. Kirjaudu uudelleen.",
-  refused: "Hylätty",
 };
 
 export const claudeSignInText = catalog(fi, {
@@ -104,7 +103,6 @@ export const claudeSignInText = catalog(fi, {
   cancel: "Cancel",
   refusedRow:
     "Claude refused the stored sign-in, and the server cannot renew it by itself. Sign in again.",
-  refused: "Refused",
 });
 
 ```

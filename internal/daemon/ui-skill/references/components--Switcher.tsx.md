@@ -5,9 +5,11 @@ Generated from web/src/components/Switcher.tsx; do not edit.
 ```tsx
 import { type KeyboardEvent, useEffect, useId, useRef } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
+import controls from "./Controls.module.css";
 import { HabitatMark, type MarkState } from "./HabitatMark";
 import { Icon } from "./Icon";
 import "./Switcher.css";
+import { isImeKey } from "./ime";
 
 /** Splits text into plain and marked parts: every word that contains a term
  * is marked, as the person's daemon matched it. */
@@ -142,7 +144,7 @@ export function Switcher({
   // → and ← belong to the field's caret unless the list has something to
   // open or close: → only at the end of the text, ← only when open.
   const keys = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing) return;
+    if (isImeKey(e)) return;
     const plain = !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -373,25 +375,66 @@ export function SearchDoor({
   label,
   keyHint,
   onOpen,
-  testId = "search-door",
+  iconOnly = false,
+  measure = false,
 }: {
   label: string;
   keyHint: string;
   onOpen: () => void;
-  /** None for a copy drawn only to be measured (the adaptive rail). */
-  testId?: string | null;
+  iconOnly?: boolean;
+  /** Inert copy drawn only to be measured by the adaptive rail. */
+  measure?: boolean;
 }) {
+  const name = `${label} (${keyHint})`;
   return (
     <button
       type="button"
-      className="ah-search-door"
-      data-testid={testId ?? undefined}
+      className={
+        iconOnly
+          ? `${controls.link} ${controls.home} ah-rail-home ah-place ah-place-icon`
+          : "ah-search-door"
+      }
+      data-testid={measure ? undefined : "search-door"}
+      aria-label={iconOnly ? name : undefined}
+      title={iconOnly && !measure ? name : undefined}
       aria-keyshortcuts="Meta+K Control+K /"
-      onClick={onOpen}
+      onMouseDown={
+        measure
+          ? undefined
+          : (event) => {
+              // The browser would focus this button before click, hiding where
+              // the person was working from the switcher's focus restoration.
+              if (event.button === 0) event.preventDefault();
+            }
+      }
+      onClick={
+        measure
+          ? undefined
+          : (event) => {
+              const { activeElement, body } = event.currentTarget.ownerDocument;
+              // The phone drawer starts on the nav itself, not on a control.
+              if (
+                !activeElement ||
+                activeElement === body ||
+                activeElement.matches("nav[tabindex='-1']")
+              ) {
+                event.currentTarget.focus({ preventScroll: true });
+              }
+              onOpen();
+            }
+      }
     >
-      <Icon name="search" />
-      <span>{label}</span>
-      <kbd>{keyHint}</kbd>
+      {iconOnly ? (
+        <span className="ah-place-mark">
+          <Icon name="search" />
+        </span>
+      ) : (
+        <>
+          <Icon name="search" />
+          <span>{label}</span>
+          <kbd>{keyHint}</kbd>
+        </>
+      )}
     </button>
   );
 }

@@ -12,7 +12,7 @@ const fi = {
     changed_after_check:
       "se muuttui tarkistuksen jälkeen, joten se jäi roskakoriin",
     process_inside: "prosessi käytti sitä, joten se jäi roskakoriin",
-    fetch_failed: "etärepoa ei voitu hakea, joten se jäi roskakoriin",
+    fetch_failed: "Etärepoa ei saatu haettua. Työtila jäi roskakoriin.",
   },
   deleted: "Poistettu pysyvästi",
   cloneBack: (remote: string) => `Sen saa takaisin kloonaamalla ${remote}.`,
@@ -33,7 +33,8 @@ export const trashNoticeText = catalog(fi, {
     changed_after_check:
       "it changed after the check, so it stayed in the Trash",
     process_inside: "a process was using it, so it stayed in the Trash",
-    fetch_failed: "the remote could not be fetched, so it stayed in the Trash",
+    fetch_failed:
+      "The remote could not be fetched. The workspace stayed in the Trash.",
   },
   deleted: "Deleted permanently",
   cloneBack: (remote) => `You can get it back by cloning ${remote}.`,

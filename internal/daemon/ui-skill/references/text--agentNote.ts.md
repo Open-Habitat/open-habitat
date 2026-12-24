@@ -3,6 +3,7 @@
 Generated from web/src/text/agentNote.ts; do not edit.
 
 ```tsx
+import type { AnswerLanguage } from "../app/answerLanguage";
 import { catalog } from "../i18n";
 
 // The note conversation (components/NoteConversationStep.tsx and
@@ -10,8 +11,6 @@ import { catalog } from "../i18n";
 // agentin kanssa". The person sends the instruction to their own agent, so
 // the instruction speaks in their voice. Accepted direction: issue
 // admin-onboarding-note-questions, round 2, direction 3 (Jari 29.11.2026).
-type Answer = { fi: string; en: string; sv: string };
-
 const fi = {
   eyebrow: "Viimeinen vaihe",
   title: "Muistilappu agentille",
@@ -53,7 +52,13 @@ const fi = {
     siteLead:
       "Tämän palvelimen ylläpitäjä on lisännyt seuraavan ohjeen. Noudata sitä tässä keskustelussa.",
   },
-  langName: { fi: "suomi", en: "englanti", sv: "ruotsi" } as Answer,
+  langName: {
+    fi: "suomi",
+    en: "englanti",
+    sv: "ruotsi",
+    zh: "kiina",
+    ja: "japani",
+  } satisfies Record<AnswerLanguage, string>,
 };
 
 export const agentNoteText = catalog(fi, {
@@ -95,7 +100,13 @@ export const agentNoteText = catalog(fi, {
     siteLead:
       "The administrator of this server has added the following instruction. Follow it in this conversation.",
   },
-  langName: { fi: "Finnish", en: "English", sv: "Swedish" },
+  langName: {
+    fi: "Finnish",
+    en: "English",
+    sv: "Swedish",
+    zh: "Chinese",
+    ja: "Japanese",
+  },
 });
 
 ```

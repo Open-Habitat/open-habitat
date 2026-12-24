@@ -4,7 +4,9 @@ Generated from web/src/text/microsoftLevels.tsx; do not edit.
 
 ```tsx
 import type { ReactNode } from "react";
-import { catalog, plural } from "../i18n";
+import { catalog, formatNumber, plural } from "../i18n";
+
+const count = (n: number) => formatNumber(n);
 
 // Palvelinintegraatiot: what each account level allows (the comparison
 // table) and Microsoft 365's guided setup of its four Entra applications
@@ -12,6 +14,51 @@ import { catalog, plural } from "../i18n";
 // both languages, since the administrator finds them on Entra's pages.
 const fi = {
   title: "Microsoft 365: tasojen sovellukset",
+  result: {
+    own: "oma organisaatio",
+    shared: "useita organisaatioita",
+    both: "oma organisaatio + useita organisaatioita",
+    level: (name: string, kind: string) => `${name} (${kind})`,
+    rowSaved: "Tallennettu:",
+    listed: (n: number) =>
+      `${count(n)} ${plural("fi", n, { one: "organisaatio listalla", other: "organisaatiota listalla" })}`,
+    approval: (names: string) =>
+      `Pääkäyttäjän hyväksyntä tarvitaan: ${names}. Habitat ei näe, onko se annettu.`,
+    approvalMany: (n: number) =>
+      `Pääkäyttäjän hyväksyntä tarvitaan ${count(n)} organisaatiossa. Habitat ei näe, onko se annettu.`,
+    untested: "Habitat ei ole kokeillut kirjautumista.",
+    ownMissing: "Oma organisaatio puuttuu organisaatiolistalta.",
+    resume: (level: string, step: string) =>
+      `Kesken, ei tallennettu: ${level}, ${step}. Tasot jatkaa samasta kohdasta.`,
+    cost: "Pelkkä Vain luku riittää kokeiluun. Jokainen taso on oma sovelluksensa, jonka toisen organisaation pääkäyttäjä hyväksyy erikseen. Tasoja voi lisätä myöhemmin.",
+    picked: (n: number, kind: string) =>
+      `Valittu, ei tallennettu: ${count(n)} ${plural("fi", n, { one: "taso", other: "tasoa" })}, ${kind}.`,
+    costNow: (n: number, a: number) =>
+      `Listalla ${count(n)} ${plural("fi", n, { one: "muu organisaatio", other: "muuta organisaatiota" })}: ${count(a)} ${plural("fi", a, { one: "hyväksyntä", other: "hyväksyntää" })}.`,
+    heading: (h: ReactNode) => (
+      <>Olet oikeassa paikassa, kun Entran otsikko on {h}.</>
+    ),
+    entraOnly:
+      "Tässä kohdassa Habitat ei tallenna mitään. Muutokset tehdään Entrassa.",
+    clientLater:
+      "Tunnus tallentuu Habitatiin vasta, kun tallennat sovelluksen.",
+    nameKnown:
+      "Nimi on jo Habitatin organisaatiolistalla. Entran nimeä Habitat ei muuta eikä näe.",
+    nameNew:
+      "Tallennus lisää nimen Habitatin organisaatiolistalle. Entran nimeä Habitat ei muuta eikä näe.",
+    tenantsLead:
+      "Habitatin organisaatiolistalla ovat nämä hakemistot. Entra ei saa niitä Habitatista.",
+    directoryOf: (name: string) => `Hakemistotunnus: ${name}`,
+    whenSaved: "Kun tallennat",
+    savedNow: "Tallessa nyt",
+    stored: (level: string, kind: string) => `${level}, ${kind}: tallennettu.`,
+    willSave: (level: string, kind: string) =>
+      `Habitatiin tallentuu ${level}, ${kind}.`,
+    willList: (name: string) => `${name} lisätään organisaatiolistalle.`,
+    willListUnnamed: "Oman organisaation nimi lisätään organisaatiolistalle.",
+    onList: (name: string) => `${name} on jo organisaatiolistalla.`,
+    after: "Tallennuksen jälkeen",
+  },
   /** A level's short name, where four of them sit in one row. */
   short: {
     full: "Täysi",
@@ -126,20 +173,10 @@ const fi = {
       <strong>Valmis, kun</strong> {rest}
     </>
   ),
-  missing: (what: string) => (
-    <>
-      <strong>Kuva puuttuu:</strong> {what}.
-    </>
-  ),
-  missingFrom: "Kuvassa sivu, josta se avautuu.",
-  missingPlatform:
-    "Add Redirect URI › Mobile and desktop applications -paneeli",
-  missingRequest:
-    "Request API permissions -paneeli (Microsoft Graph › Delegated permissions)",
-  missingSelect: "Select permissions -haku ja Add permissions",
-  missingConsent: "Grant admin consent -vahvistus (Yes)",
   alt: {
     register: "Entra: Register an application",
+    allowedTenants:
+      "Entra: kaikki hakemistot voi sallia tai lisätä halutut hakemistot sallittujen listaan.",
     list: "Entra: App registrations, All applications",
     overview: "Entra: sovelluksen Overview",
     auth: "Entra: sovelluksen Authentication (Preview)",
@@ -278,43 +315,57 @@ const fi = {
     </>
   ),
   unverified:
-    "Julkaisijan vahvistus (Publisher verification) on vapaaehtoinen. Ilman sitä hyväksyntäsivu näyttää julkaisijan vahvistamattomana (unverified).",
-  missingPublisher:
-    "hyväksyntäsivu, jonka toisen organisaation pääkäyttäjä näkee",
-  missingBranding: "Branding & properties -sivu",
+    "Jos julkaisija on vahvistamaton (unverified), lähetä Organisaatiot-kohdan hyväksyntälinkit jokaisen muun organisaation pääkäyttäjälle. Hänen pitää hyväksyä jokainen sovellus, jota organisaatio käyttää. Oman organisaation hyväksyntä ei päde muualla. Osa oikeuksista vaatii pääkäyttäjän hyväksynnän myös vahvistetulta julkaisijalta.",
   chooseMulti: "Avaa valikko ja valitse",
   multiTenant: "Multiple Entra ID tenants",
   multiNote:
     "Ei vaihtoehtoa, jossa ovat mukana henkilökohtaiset Microsoft-tilit. Vanhemmassa näkymässä sama vaihtoehto on Accounts in any organizational directory.",
-  missingMulti:
-    "Supported account types -valikon vaihtoehto Multiple Entra ID tenants",
   findApp: "Hae listasta sovelluksen tunnuksella ja avaa sovellus.",
-  missingSupported: "Authentication (Preview) › Supported accounts -välilehti",
-  convertAccounts: (
-    auth: ReactNode,
-    tab: ReactNode,
-    multi: ReactNode,
-    save: ReactNode,
-  ) => (
+  convertAccounts: (auth: ReactNode, tab: ReactNode, multi: ReactNode) => (
     <>
       Valitse sovelluksen vasemmasta valikosta {auth} ja välilehti {tab}.
-      Valitse {multi} ja {save}.
+      Valitse {multi}.
+    </>
+  ),
+  allowedTenantsItem: "Sallitut hakemistot",
+  tenantsIllustration: "Havainnekuva, jossa on kuvitteellisia hakemistoja.",
+  restrictTenants: (only: ReactNode, manage: ReactNode) => (
+    <>
+      Jos {only} on valittu tai organisaatiosi käytäntö vaatii rajausta, valitse
+      se. Avaa {manage} ja lisää vähintään yksi hakemistotunnus. Lisää niiden
+      muiden organisaatioiden hakemistot, joiden on tarkoitus käyttää tätä
+      sovellusta. Omaan kokeiluun voit lisätä oman hakemistosi.
+    </>
+  ),
+  allowAllTenants: (all: ReactNode) => (
+    <>
+      Valitse {all} vain, jos haluat sallia kaikki hakemistot ja organisaatiosi
+      käytäntö sallii sen. Älä poista rajausta vain saadaksesi tallennettua.
+    </>
+  ),
+  noTenantChoice:
+    "Jos vanhemmassa Entra-näkymässä ei ole tätä valintaa eikä käytäntö vaadi rajausta, jatka. Habitatin Organisaatiot-lista on erillinen: lisää uudet organisaatiot tarvittaessa sekä sinne että jokaisen käyttämänsä sovelluksen sallittuihin hakemistoihin Entrassa.",
+  saveAudience: (save: ReactNode) => (
+    <>
+      Jos käytät rajausta, tyhjä lista estää tallentamisen. Valitse sitten{" "}
+      {save}.
     </>
   ),
   cannotSee:
     "Tämä sivu ei näe Entraa eikä tiedä, onko muutos tehty. Sen kertoo ensimmäinen kirjautuminen toisesta organisaatiosta.",
   uriConflict:
-    "Jos Entra ei tallenna muutosta, syy on yleensä sovelluksen Application ID URI, jonka pitää olla yksilöllinen kaikissa organisaatioissa. Luo silloin uusi sovellus tämän sijaan.",
-  convertDone: (tab: ReactNode, multi: ReactNode) => (
+    "Jos Entra ei tallenna muutosta, tarkista ensin tilityyppi ja sallitut hakemistot. Jos Entra ilmoittaa, ettei Application ID URI ole yksilöllinen, voit luoda uuden sovelluksen tämän sijaan.",
+  confirmAudience: (multi: ReactNode) => (
     <>
-      {tab}-välilehdellä on valittuna {multi}.
+      Entra on tallentanut tilityypiksi {multi} ja hakemistorajauksen, jos
+      valinta on käytettävissä. Tarkista, että rajaus vastaa tarkoitustasi.
     </>
   ),
   idsItem: "Tunnukset",
   sameIds:
     "Usean organisaation sovellus tallennetaan samoilla tunnuksilla. Oman organisaation yhteydet jatkuvat ilman uutta kirjautumista.",
   widens:
-    "Muutos laajentaa sitä, kuka voi hyväksyä ja käyttää sovellusta: minkä tahansa organisaation pääkäyttäjä voi hyväksyä sen, ja sen jälkeen organisaation ihmiset voivat kirjautua sillä. Habitat palvelee vain organisaatiolistan organisaatioita, mutta lista ei ole tietoturvaraja.",
+    "Entran hakemistorajaus määrää, mitkä muut organisaatiot voivat hyväksyä sovelluksen ja käyttää sitä. Jos sallit kaikki hakemistot, Entra ei rajaa niitä. Habitat palvelee vain Organisaatiot-listan organisaatioita, mutta lista ei korvaa Entran rajausta.",
   notListed: (reason: string) =>
     `Sovellus on tallennettu, mutta omaa organisaatiota ei lisätty organisaatiolistalle. ${reason} Tallenna yrittää uudelleen.`,
   listUncertain:
@@ -325,6 +376,51 @@ export const microsoftLevelsText = catalog(
   fi,
   {
     title: "Microsoft 365: the levels' apps",
+    result: {
+      own: "own organization",
+      shared: "several organizations",
+      both: "own organization + several organizations",
+      level: (name, kind) => `${name} (${kind})`,
+      rowSaved: "Saved:",
+      listed: (n) =>
+        `${count(n)} ${plural("en", n, { one: "organization listed", other: "organizations listed" })}`,
+      approval: (names) =>
+        `Administrator approval needed: ${names}. Habitat cannot see whether it has been given.`,
+      approvalMany: (n) =>
+        `Administrator approval needed in ${count(n)} organizations. Habitat cannot see whether it has been given.`,
+      untested: "Habitat has not tried a sign-in.",
+      ownMissing:
+        "Your own organization is missing from the organization list.",
+      resume: (level, step) =>
+        `Under way, not saved: ${level}, ${step}. Levels continues from the same point.`,
+      cost: "Read only is enough for a trial. Each level is its own app, which another organization's administrator approves separately. You can add levels later.",
+      picked: (n, kind) =>
+        `Chosen, not saved: ${count(n)} ${plural("en", n, { one: "level", other: "levels" })}, ${kind}.`,
+      costNow: (n, a) =>
+        `${count(n)} ${plural("en", n, { one: "other organization", other: "other organizations" })} listed: ${count(a)} ${plural("en", a, { one: "approval", other: "approvals" })}.`,
+      heading: (h) => (
+        <>You are in the right place when Entra's heading is {h}.</>
+      ),
+      entraOnly:
+        "Habitat saves nothing at this point. Make the changes in Entra.",
+      clientLater: "Habitat stores the ID only when you save the app.",
+      nameKnown:
+        "The name is already on Habitat's organization list. Habitat neither changes nor sees the name in Entra.",
+      nameNew:
+        "Saving adds the name to Habitat's organization list. Habitat neither changes nor sees the name in Entra.",
+      tenantsLead:
+        "These directories are on Habitat's organization list. Entra does not get them from Habitat.",
+      directoryOf: (name) => `Directory ID: ${name}`,
+      whenSaved: "When you save",
+      savedNow: "Saved now",
+      stored: (level, kind) => `${level}, ${kind}: saved.`,
+      willSave: (level, kind) => `Habitat saves ${level}, ${kind}.`,
+      willList: (name) => `${name} is added to the organization list.`,
+      willListUnnamed:
+        "Your organization's name is added to the organization list.",
+      onList: (name) => `${name} is already on the organization list.`,
+      after: "After saving",
+    },
     short: {
       full: "Full",
       nosend: "No sending",
@@ -429,20 +525,10 @@ export const microsoftLevelsText = catalog(
         <strong>Done when</strong> {rest}
       </>
     ),
-    missing: (what) => (
-      <>
-        <strong>No picture:</strong> {what}.
-      </>
-    ),
-    missingFrom: "The picture shows the page it opens from.",
-    missingPlatform:
-      "the Add Redirect URI › Mobile and desktop applications panel",
-    missingRequest:
-      "the Request API permissions panel (Microsoft Graph › Delegated permissions)",
-    missingSelect: "the Select permissions search and Add permissions",
-    missingConsent: "the Grant admin consent confirmation (Yes)",
     alt: {
       register: "Entra: Register an application",
+      allowedTenants:
+        "Entra: allow all tenants or list the tenants you want to allow.",
       list: "Entra: App registrations, All applications",
       overview: "Entra: the app's Overview",
       auth: "Entra: the app's Authentication (Preview)",
@@ -569,38 +655,57 @@ export const microsoftLevelsText = catalog(
       </>
     ),
     unverified:
-      "Publisher verification is optional. Without it the consent page shows the publisher as unverified.",
-    missingPublisher:
-      "the consent page another organization's administrator sees",
-    missingBranding: "the Branding & properties page",
+      "If the publisher is unverified, send the consent links from Organizations to an administrator in each other organization. They must approve each app their organization will use. Approval in your own organization does not carry over. Some permissions still need administrator consent with a verified publisher.",
     chooseMulti: "Open the menu and choose",
     multiTenant: "Multiple Entra ID tenants",
     multiNote:
       "Not the option that includes personal Microsoft accounts. In the older view the same option is Accounts in any organizational directory.",
-    missingMulti:
-      "the Multiple Entra ID tenants option of Supported account types",
     findApp: "Search the list by the app's id and open the app.",
-    missingSupported: "the Authentication (Preview) › Supported accounts tab",
-    convertAccounts: (auth, tab, multi, save) => (
+    convertAccounts: (auth, tab, multi) => (
       <>
-        Choose {auth} in the app's left menu and the {tab} tab. Choose {multi}
-        and {save}.
+        Choose {auth} in the app's left menu and the {tab} tab. Choose {multi}.
+      </>
+    ),
+    allowedTenantsItem: "Allowed tenants",
+    tenantsIllustration: "Illustration with fictional tenants.",
+    restrictTenants: (only, manage) => (
+      <>
+        If {only} is selected or your organization's policy requires a
+        restriction, use that option. Open {manage} and add at least one tenant
+        ID. Include the other organizations that will use this app. For a trial
+        in your own organization, you can list your own tenant.
+      </>
+    ),
+    allowAllTenants: (all) => (
+      <>
+        Choose {all} only if you intend to allow every tenant and your
+        organization's policy permits it. Don't remove a restriction just to
+        enable saving.
+      </>
+    ),
+    noTenantChoice:
+      "If an older Entra screen doesn't show this choice and policy doesn't require a restriction, continue. Habitat's Organizations list is separate: when adding an organization, update both that list and the allowed tenants in Entra for each app it will use, as needed.",
+    saveAudience: (save) => (
+      <>
+        If you restrict access, an empty list prevents saving. Then choose{" "}
+        {save}.
       </>
     ),
     cannotSee:
       "This page cannot see Entra and does not know whether the change was made. The first sign-in from another organization shows it.",
     uriConflict:
-      "If Entra does not save the change, the usual cause is the app's Application ID URI, which must be unique across all organizations. Then create a new app instead.",
-    convertDone: (tab, multi) => (
+      "If Entra doesn't save, check the account type and allowed tenants first. If Entra reports that the Application ID URI isn't unique, you can create a new app instead.",
+    confirmAudience: (multi) => (
       <>
-        the {tab} tab has {multi} chosen.
+        Entra has saved the {multi} account type and, where the choice is
+        available, your intended tenant restriction. Check both in Entra.
       </>
     ),
     idsItem: "Credentials",
     sameIds:
       "The multi-organization app is saved with the same ids. Your own organization's connections go on without a new sign-in.",
     widens:
-      "The change widens who can approve and use the app: any organization's administrator can approve it, and after that the organization's people can sign in with it. Habitat serves only the organizations on the list, but the list is not a security boundary.",
+      "Entra's tenant restriction controls which other organizations can approve and use the app. If you allow all tenants, Entra doesn't limit them by tenant. Habitat serves only the organizations on its list, but that list doesn't replace the Entra restriction.",
     notListed: (reason) =>
       `The app is saved, but your own organization was not added to the organization list. ${reason} Save tries again.`,
     listUncertain:
@@ -614,6 +719,30 @@ export const microsoftLevelsText = catalog(
       "<organisation> is your organisation's name; it is masked in the pictures.",
     grantFor: "Grant admin consent for <organisation>",
     grantedFor: "Granted for <organisation>",
+    result: {
+      own: "own organisation",
+      shared: "several organisations",
+      both: "own organisation + several organisations",
+      listed: (n) =>
+        `${count(n)} ${plural("en-GB", n, { one: "organisation listed", other: "organisations listed" })}`,
+      approvalMany: (n) =>
+        `Administrator approval needed in ${count(n)} organisations. Habitat cannot see whether it has been given.`,
+      ownMissing:
+        "Your own organisation is missing from the organisation list.",
+      cost: "Read only is enough for a trial. Each level is its own app, which another organisation's administrator approves separately. You can add levels later.",
+      costNow: (n, a) =>
+        `${count(n)} ${plural("en-GB", n, { one: "other organisation", other: "other organisations" })} listed: ${count(a)} ${plural("en-GB", a, { one: "approval", other: "approvals" })}.`,
+      nameKnown:
+        "The name is already on Habitat's organisation list. Habitat neither changes nor sees the name in Entra.",
+      nameNew:
+        "Saving adds the name to Habitat's organisation list. Habitat neither changes nor sees the name in Entra.",
+      tenantsLead:
+        "These directories are on Habitat's organisation list. Entra does not get them from Habitat.",
+      willList: (name) => `${name} is added to the organisation list.`,
+      willListUnnamed:
+        "Your organisation's name is added to the organisation list.",
+      onList: (name) => `${name} is already on the organisation list.`,
+    },
     kindOwn: "Own organisation only",
     kindShared: "Several organisations",
     kindOwnNote: "The apps serve only your own organisation's accounts.",
@@ -629,16 +758,31 @@ export const microsoftLevelsText = catalog(
     orgHint:
       "Goes into the apps' names and onto the organisation list as your own organisation's name. Visible to this server's users.",
     errOrg: "Enter the organisation's name (at most 64 characters).",
-    missingPublisher:
-      "the consent page another organisation's administrator sees",
+    unverified:
+      "If the publisher is unverified, send the consent links from Organisations to an administrator in each other organisation. They must approve each app their organisation will use. Approval in your own organisation does not carry over. Some permissions still need administrator consent with a verified publisher.",
+    restrictTenants: (only, manage) => (
+      <>
+        If {only} is selected or your organisation's policy requires a
+        restriction, use that option. Open {manage} and add at least one tenant
+        ID. Include the other organisations that will use this app. For a trial
+        in your own organisation, you can list your own tenant.
+      </>
+    ),
+    allowAllTenants: (all) => (
+      <>
+        Choose {all} only if you intend to allow every tenant and your
+        organisation's policy permits it. Don't remove a restriction just to
+        enable saving.
+      </>
+    ),
+    noTenantChoice:
+      "If an older Entra screen doesn't show this choice and policy doesn't require a restriction, continue. Habitat's Organisations list is separate: when adding an organisation, update both that list and the allowed tenants in Entra for each app it will use, as needed.",
     cannotSee:
       "This page cannot see Entra and does not know whether the change was made. The first sign-in from another organisation shows it.",
-    uriConflict:
-      "If Entra does not save the change, the usual cause is the app's Application ID URI, which must be unique across all organisations. Then create a new app instead.",
     sameIds:
       "The multi-organisation app is saved with the same ids. Your own organisation's connections go on without a new sign-in.",
     widens:
-      "The change widens who can approve and use the app: any organisation's administrator can approve it, and after that the organisation's people can sign in with it. Habitat serves only the organisations on the list, but the list is not a security boundary.",
+      "Entra's tenant restriction controls which other organisations can approve and use the app. If you allow all tenants, Entra doesn't limit them by tenant. Habitat serves only the organisations on its list, but that list doesn't replace the Entra restriction.",
     notListed: (reason) =>
       `The app is saved, but your own organisation was not added to the organisation list. ${reason} Save tries again.`,
     listUncertain:

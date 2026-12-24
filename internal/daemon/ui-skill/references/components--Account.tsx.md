@@ -23,11 +23,13 @@ import { AgentInstructionsSettings } from "../app/AgentInstructionsSettings";
 import { AIConnections } from "../app/AIConnections";
 import {
   useExperimentalFeature,
+  useExperimentPaused,
   useSessionPreferences,
 } from "../app/accountPreferences";
 import { EditorSettings } from "../app/EditorSettings";
 import { ExperimentalFeatures } from "../app/ExperimentalFeatures";
 import { OwnMachines } from "../app/OwnMachines";
+import { ServerBrowserSettingsNotice } from "../app/ServerBrowser";
 import { SoundSummary } from "../app/SoundStatus";
 import { modelsText } from "../text/models";
 import { serverSettingsText } from "../text/serverSettings";
@@ -66,6 +68,7 @@ import { ServerAdministration } from "../app/ServerAdministration";
 import { ServerConversations } from "../app/ServerConversations";
 import { ServerIntegrationsSettings } from "../app/ServerIntegrationsSettings";
 import { ServerVersionLine } from "../app/ServerVersion";
+import { SiteAPIOwnUse } from "../app/SiteAPIOwnUse";
 import { SiteKeyAdministration } from "../app/SiteKeyAdministration";
 import { SiteRulesSettings } from "../app/SiteRulesSettings";
 import { SlackSettings } from "../app/SlackSettings";
@@ -93,7 +96,9 @@ import { useExplainEntry } from "./ExplainMode";
 import { GeneralFeedback } from "./GeneralFeedback";
 import { usePhone } from "./GitStatus";
 import { Icon } from "./Icon";
+import { isImeKey } from "./ime";
 import { MessagingSettings } from "./MessagingSettings";
+import { MicrosoftProtected } from "./MicrosoftProtected";
 import { Menu } from "./Overlays";
 import { Button } from "./Primitives";
 import {
@@ -593,14 +598,22 @@ export function AccountSettings({
   const antigravityEnabled = useExperimentalFeature(
     "antigravity-conversations",
   );
+  const antigravityPaused = useExperimentPaused("antigravity-conversations");
+  // Usage also holds the person's own use of the site's API keys.
+  const serviceUsageEnabled = useExperimentalFeature("site-api-keys");
+  const usageShown = usageEnabled || serviceUsageEnabled;
   const usagePreferenceReadFailed = preferences.error === "read";
   const usageDisabled =
-    preferences.loaded && !usagePreferenceReadFailed && !usageEnabled;
+    preferences.loaded && !usagePreferenceReadFailed && !usageShown;
   const rulesEnabled = useExperimentalFeature("site-rules");
+  const microsoftProtectedEnabled = useExperimentalFeature(
+    "microsoft-protected",
+  );
+  const microsoftProtectedPaused = useExperimentPaused("microsoft-protected");
   const allSettingsSections = shownSettingsSections(language);
   const settingsSections = allSettingsSections.filter(
     ({ id }) =>
-      (usageEnabled || id !== "kaytto") && (rulesEnabled || id !== "saannot"),
+      (usageShown || id !== "kaytto") && (rulesEnabled || id !== "saannot"),
   );
   useEffect(() => {
     // A failed read is not a confirmed opt-out. Keep the requested route
@@ -704,6 +717,7 @@ export function AccountSettings({
       scope: inServerArea ? "server" : "personal",
       subscriptionUsage: usageEnabled,
       experiments: preferences.experimental,
+      pausedExperiments: preferences.experimentalPaused,
       language,
     });
   const hits = searching ? findHits(query) : [];
@@ -750,7 +764,7 @@ export function AccountSettings({
     else heading.current?.focus();
   };
   const searchKeys = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return;
+    if (isImeKey(event)) return;
     if (event.key === "Escape") {
       // Esc empties the search first and closes Settings only when empty.
       event.preventDefault();
@@ -813,7 +827,7 @@ export function AccountSettings({
       if (
         (event.key !== "Escape" && !slash) ||
         event.defaultPrevented ||
-        event.isComposing ||
+        isImeKey(event) ||
         event.altKey
       )
         return;
@@ -1129,6 +1143,7 @@ export function AccountSettings({
             </Surface>
           </>
         )}
+        {section === "tili" && <ServerBrowserSettingsNotice />}
         {section === "laitteet" && <Devices csrf={csrf} onLogout={onLogout} />}
         {section === "avaimet" && <AccountKeys csrf={csrf} />}
         {section === "vaaralliset" && (
@@ -1145,6 +1160,7 @@ export function AccountSettings({
                 thinking={piModels?.default_thinking}
                 models={piModels?.models}
                 chatOnly={chatOnlyDefault}
+                paused={piModels?.paused_default}
                 saveProblem={
                   defaultRefusal ? (
                     <p
@@ -1198,13 +1214,16 @@ export function AccountSettings({
               csrf={csrf}
               onPiSignIn={onPiSignIn}
               showMissingGoogle={row === "google-ai"}
-              antigravityEnabled={antigravityEnabled}
+              antigravityEnabled={antigravityEnabled || antigravityPaused}
             />
           </div>
         )}
         {section === "kaytto" &&
-          (usageEnabled ? (
-            <SubscriptionUsage onSignIn={() => go("tekoaly", "claude")} />
+          (usageShown ? (
+            <div className="s-stack">
+              {usageEnabled && <SubscriptionUsage />}
+              {serviceUsageEnabled && <SiteAPIOwnUse />}
+            </div>
           ) : usagePreferenceReadFailed ? (
             <p
               className="s-bad"
@@ -1234,6 +1253,14 @@ export function AccountSettings({
         {section === "tiedot" && (
           <>
             <IntegrationsSettings csrf={csrf} except={codeHosts} webSearch />
+            {csrf &&
+              (microsoftProtectedEnabled || microsoftProtectedPaused) && (
+                <MicrosoftProtected
+                  key={`microsoft-${csrf}`}
+                  csrf={csrf}
+                  paused={microsoftProtectedPaused}
+                />
+              )}
             {csrf && <SlackSettings key={`slack-${csrf}`} csrf={csrf} />}
             {csrf && <MessagingSettings key={csrf} csrf={csrf} />}
           </>
@@ -1297,6 +1324,7 @@ export function AccountSettings({
         {adminSections.some(({ id }) => id === section) &&
           (admin && section === "kayttoonotto" ? (
             <OnboardingAdministration
+              signIn={signInProvider}
               csrf={csrf}
               nativeState={nativeState}
               onReconnect={onReconnect}

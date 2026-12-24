@@ -26,10 +26,9 @@ const fi = {
   },
   unreachable: {
     title: "GitHub ei vastaa",
-    text: "Palvelin ei ole saanut GitHubiin yhteyttä. Valtuutuksesi on tallessa, eikä sinun tarvitse tehdä mitään: palvelin yrittää puolen minuutin välein, ja ilmoitus poistuu itsestään. Push, kloonaus ja gh odottavat; paikallinen työ toimii.",
-    short: "Push ja gh odottavat. Palvelin yrittää itse uudelleen.",
-    place:
-      "GitHub ei juuri nyt vastaa palvelimelle. Palvelin yrittää itse uudelleen; repolista tulee, kun yhteys palaa.",
+    text: "Valtuutuksesi on tallessa. Habitat tarkistaa yhteyden uudelleen. Voit jatkaa paikallista työtä.",
+    short: "Habitat tarkistaa yhteyden uudelleen.",
+    place: "Habitat tarkistaa yhteyden uudelleen. Repolistaa ei saatu haettua.",
   },
   oauthTitle: (owner: string) =>
     `Organisaatio ${owner} ei ole hyväksynyt palvelimen GitHub-sovellusta`,
@@ -73,10 +72,10 @@ export const githubText = catalog(
     },
     unreachable: {
       title: "GitHub does not answer",
-      text: "The server has not reached GitHub. Your authorization is kept, and you need not do anything: the server tries every half minute, and the notice goes away by itself. Push, cloning and gh wait; local work works.",
-      short: "Push and gh wait. The server tries again by itself.",
+      text: "Your authorization is still saved. Habitat will check the connection again. You can keep working locally.",
+      short: "Habitat will check the connection again.",
       place:
-        "GitHub does not answer the server just now. The server tries again by itself; the repository list comes when the connection returns.",
+        "Habitat will check the connection again. The repository list couldn't be loaded.",
     },
     oauthTitle: (owner) =>
       `The organization ${owner} has not approved the server's GitHub app`,
@@ -105,7 +104,7 @@ export const githubText = catalog(
         "GitHub no longer accepts the authorisation saved on the server: it has expired or been revoked. The repository list cannot be fetched and repositories cannot be cloned.",
     },
     unreachable: {
-      text: "The server has not reached GitHub. Your authorisation is kept, and you need not do anything: the server tries every half minute, and the notice goes away by itself. Push, cloning and gh wait; local work works.",
+      text: "Your authorisation is still saved. Habitat will check the connection again. You can keep working locally.",
     },
     oauthTitle: (owner) =>
       `The organisation ${owner} has not approved the server's GitHub app`,

@@ -38,6 +38,7 @@ import {
 } from "@codemirror/state";
 import {
   Decoration,
+  drawSelection,
   EditorView,
   highlightActiveLine,
   keymap,
@@ -306,6 +307,40 @@ const theme = EditorView.theme({
     color: "var(--ah-ink-2)",
   },
 });
+
+// Draw the fill behind whitespace, and on the text itself so it stays visible
+// over merge-line backgrounds and on iOS, where CM leaves the main range native.
+const selectedText = Decoration.mark({ class: "ah-cm-selected" });
+const contrastSelection = [
+  EditorState.allowMultipleSelections.of(true),
+  drawSelection(),
+  EditorView.decorations.compute(["selection"], ({ selection }) =>
+    Decoration.set(
+      selection.ranges.flatMap(({ from, to }) =>
+        from === to ? [] : [selectedText.range(from, to)],
+      ),
+    ),
+  ),
+  EditorView.theme({
+    "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .ah-cm-selected":
+      { backgroundColor: "var(--ah-editor-selection)" },
+    ".ah-cm-selected, .ah-cm-selected *": {
+      color: "var(--ah-editor-selection-ink)",
+    },
+    // CM makes the native fill transparent where it draws the primary range;
+    // the native highlight that remains on iOS uses the same palette.
+    ".cm-content .cm-line::selection, .cm-content .cm-line ::selection": {
+      backgroundColor: "var(--ah-editor-selection)",
+      color: "var(--ah-editor-selection-ink)",
+    },
+    // A solid active-line fill would cover the selection's background layer.
+    ".cm-activeLine": { boxShadow: "inset 2px 0 var(--ah-current-line)" },
+    ".cm-activeLine:not(.ah-merge-incoming, .ah-merge-mine)": {
+      backgroundColor: "transparent",
+    },
+  }),
+];
+
 // CodeMirror's own words for fold markers, in the language of the moment
 // the document opens.
 const phrases = () =>
@@ -372,11 +407,16 @@ export default function CodeMirrorEditor({
   useEffect(() => {
     if (!parent.current) return;
     const language = new Compartment();
+    const selectionTheme = new Compartment();
+    const root = document.documentElement;
+    const highContrast = () => root.dataset.theme === "contrast";
+    let contrast = highContrast();
     const editor = new EditorView({
       parent: parent.current,
       state: EditorState.create({
         doc: content,
         extensions: [
+          selectionTheme.of(contrast ? contrastSelection : []),
           theme,
           EditorView.lineWrapping,
           syntax,
@@ -431,6 +471,18 @@ export default function CodeMirrorEditor({
           }),
         ],
       }),
+    });
+    const themeObserver = new MutationObserver(() => {
+      const next = highContrast();
+      if (next === contrast) return;
+      contrast = next;
+      editor.dispatch({
+        effects: selectionTheme.reconfigure(contrast ? contrastSelection : []),
+      });
+    });
+    themeObserver.observe(root, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
     });
     view.current = editor;
     if (mergeApi)
@@ -553,6 +605,7 @@ export default function CodeMirrorEditor({
       .catch(() => {});
     return () => {
       active = false;
+      themeObserver.disconnect();
       view.current = undefined;
       if (mergeApi) mergeApi.current = undefined;
       if (place) place.current = undefined;
@@ -577,8 +630,13 @@ export default function CodeMirrorEditor({
         Math.min(selection.end ?? start.number, editor.state.doc.lines),
       ),
     );
+    // The active-line marker identifies a single line without making
+    // the first drag move preselected text. Explicit multi-line ranges still select.
     editor.dispatch({
-      selection: { anchor: start.from, head: end.to },
+      selection: {
+        anchor: start.from,
+        head: end.number > start.number ? end.to : start.from,
+      },
       scrollIntoView: true,
     });
     // This lazily loaded view can mount well after the file was read. By

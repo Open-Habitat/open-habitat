@@ -16,6 +16,8 @@ const fi = {
   themeContrast: "Korkea kontrasti",
   accountMenu: "Tilivalikko",
   accountMenuOf: (name: string) => `${name}, Tilivalikko`,
+  integrationAttention: (label: string) =>
+    `${label}. Yhteyden kirjautuminen on vanhentunut tai vanhenemassa.`,
   theme: "Teema",
   agentWork: "Agentin työ",
   hidden: "Piilossa",
@@ -38,9 +40,6 @@ const fi = {
   agentInstructions: "Ohjeet agentille",
   chatgpt: "ChatGPT-tilaus",
   chatgptSignedIn: (models: string) => `Kirjautunut. ${models}`,
-  chatgptRefused:
-    "OpenAI hylkäsi tallennetun kirjautumisen, eikä palvelin voi uusia sitä itse. Kirjaudu uudelleen.",
-  refused: "Hylätty",
   chatgptChecking: "Tarkistetaan ChatGPT-kirjautumista…",
   chatgptUnknown: "ChatGPT-kirjautumista ei voitu vahvistaa.",
   chatgptSignedOut:
@@ -74,6 +73,8 @@ export const accountText = catalog(fi, {
   themeContrast: "High contrast",
   accountMenu: "Account menu",
   accountMenuOf: (name) => `${name}, Account menu`,
+  integrationAttention: (label) =>
+    `${label}. A connected service’s sign-in has expired or will expire soon.`,
   theme: "Theme",
   agentWork: "Agent's work",
   hidden: "Hidden",
@@ -96,9 +97,6 @@ export const accountText = catalog(fi, {
   agentInstructions: "Agent instructions",
   chatgpt: "ChatGPT subscription",
   chatgptSignedIn: (models) => `Signed in. ${models}`,
-  chatgptRefused:
-    "OpenAI refused the stored sign-in, and the server cannot renew it by itself. Sign in again.",
-  refused: "Refused",
   chatgptChecking: "Checking the ChatGPT sign-in…",
   chatgptUnknown: "The ChatGPT sign-in could not be confirmed.",
   chatgptSignedOut:

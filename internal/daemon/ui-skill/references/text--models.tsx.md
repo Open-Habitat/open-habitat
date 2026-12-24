@@ -46,17 +46,14 @@ const fi = {
   older: (n: number) => `Vanhemmat mallit (${n})`,
   thinking: "Ajattelutaso",
   supportedLevel: (level: string) => `Mallin tukema taso: ${level}`,
-  catalogUnavailable: (link: ReactNode): ReactNode => (
-    <>
-      Agentin malliluetteloa ei saatu. Alla ovat vain keskusteluista tutut
-      mallit. Tarkista kirjautumiset kohdassa {link}.
-    </>
-  ),
+  catalogUnavailable:
+    "Agentin malliluetteloa ei saatu. Alla ovat vain keskusteluista tutut mallit. Tarkista kirjautumiset asetuksista.",
   ai: "Tekoäly",
   provider: "Palveluntarjoaja",
   claudeUnavailable:
     "Claude-tilaus ei ole käytettävissä: kirjautumista ei ole vahvistettu.",
   aiSettings: "Tekoäly-asetukset",
+  savedDefault: (route: string) => `Tallennettu oletusmalli: ${route}.`,
   currentDefault: (route: string) =>
     `Nykyinen agentin oletus: ${route}. Sitä ei muuteta automaattisesti.`,
   notForBackground: "Ei taustatöihin",
@@ -76,7 +73,7 @@ const fi = {
   startWith: (model: string) => `Aloita uusi keskustelu mallilla ${model}`,
   savedToPi:
     "Tallentuu Pi:n omaan oletukseen (~/.pi/agent/settings.json), joten sama malli on käytössä myös SSH:lla. Avoimet keskustelut eivät vaihdu.",
-  noModels: "Agentin malleja ei saada. Tarkista kirjautuminen.",
+  noModels: "Agentin malliluetteloa ei saatu. Tarkista kirjautuminen.",
   loadingModels: "Ladataan agentin malleja…",
   saving: "Tallennetaan valintaa…",
   confirming: "Agentti vahvistaa valintaa…",
@@ -89,6 +86,8 @@ const fi = {
   notSaved: "Agentti ei tallentanut valintaa oletukseksi.",
   defaultModel: "Oletusmalli",
   forNew: "Uusille keskusteluille",
+  defaultPaused: (name: string, standIn: boolean) =>
+    `Sivuston sääntö on asettanut oletusmallisi ${name} tauolle. ${standIn ? "Uudet keskustelut alkavat sillä välin yllä olevalla mallilla. Oletuksesi palaa, kun sääntö poistuu." : "Mikään muu kytketty malli ei ole sallittu. Kytke sallittu palvelu tai kysy ylläpitäjältä."}`,
   defaultBroken: (name: string, route: string, signIn: boolean) =>
     `${name} (${route}) ei vastannut viimeksi. Valitse toinen oletus tai korjaa ${signIn ? "kirjautuminen" : "avain"} alla.`,
   thinkingLevelHidden: "· ajattelutaso",
@@ -142,17 +141,14 @@ export const modelsText = catalog(fi, {
   older: (n) => `Older models (${n})`,
   thinking: "Thinking level",
   supportedLevel: (level) => `Level the model supports: ${level}`,
-  catalogUnavailable: (link) => (
-    <>
-      The agent's model list did not arrive. Below are only the models known
-      from conversations. Check the sign-ins under {link}.
-    </>
-  ),
+  catalogUnavailable:
+    "The agent’s model list could not be read. Only models known from conversations are shown. Check your sign-ins in Settings.",
   ai: "AI",
   provider: "Provider",
   claudeUnavailable:
     "The Claude subscription is not available: the sign-in has not been confirmed.",
   aiSettings: "AI settings",
+  savedDefault: (route) => `Saved default model: ${route}.`,
   currentDefault: (route) =>
     `The agent's current default: ${route}. It is not changed automatically.`,
   notForBackground: "Not for background work",
@@ -172,7 +168,7 @@ export const modelsText = catalog(fi, {
   startWith: (model) => `Start a new conversation with ${model}`,
   savedToPi:
     "Saved to Pi's own default (~/.pi/agent/settings.json), so the same model is used over SSH too. Open conversations do not change.",
-  noModels: "The agent's models cannot be fetched. Check the sign-in.",
+  noModels: "The agent’s model list could not be read. Check your sign-in.",
   loadingModels: "Loading the agent's models…",
   saving: "Saving the choice…",
   confirming: "The agent is confirming the choice…",
@@ -185,6 +181,8 @@ export const modelsText = catalog(fi, {
   notSaved: "The agent did not save the choice as the default.",
   defaultModel: "Default model",
   forNew: "For new conversations",
+  defaultPaused: (name, standIn) =>
+    `A site rule has paused your default model ${name}. ${standIn ? "Until it is lifted, new conversations start with the model above. Your default then returns." : "No other connected model is allowed. Connect an allowed service or ask your administrator."}`,
   defaultBroken: (name, route, signIn) =>
     `${name} (${route}) did not answer last time. Choose another default or fix the ${signIn ? "sign-in" : "key"} below.`,
   thinkingLevelHidden: "· thinking level",

@@ -13,13 +13,18 @@ const fi = {
     provider_transcript_damaged:
       "Claude-yhteyden oma kopio keskustelusta oli vioittunut, esimerkiksi koska levy täyttyi kesken kirjoituksen. Viestiäsi ei käsitelty. Lähetä se uudelleen: kopio rakennetaan keskusteluhistoriasta, joka on tallessa.",
     key_proxy_down:
-      "Tilin tekoälyavain on palvelimen avainpalvelussa, eikä se ole käynnissä. Viestiäsi ei käsitelty. Pyydä palvelimen ylläpitäjää käynnistämään se (open-habitat-iron.service) ja lähetä viesti uudelleen.",
+      "Palvelimen avainpalvelu ei ole käytössä. Viestiäsi ei käsitelty. Pyydä ylläpitäjää käynnistämään avainpalvelu ja lähetä viesti sitten uudelleen.",
     server_model_key_refused:
       "Tekoälypalvelu ei hyväksynyt palvelimella säilytettävää malliavainta. Jos käytät tässä keskustelussa omaa Anthropic-avaintasi, vaihda se asetuksissa työtilaan rajattuun avaimeen. Muussa tapauksessa ota yhteyttä ylläpitäjään.",
   },
+  unclassifiedFailure: "Vuoro päättyi virheeseen.",
   providerLimit: (route: string) => `Käyttöraja täyttyi: ${route}`,
   unknownProviderLimit: "Tekoälypalvelun käyttöraja täyttyi",
   providerLimitReset: (at: string) => `Käyttöraja nollautuu: ${at}`,
+  providerLimitClockReset: (time: string, zone?: string) =>
+    zone
+      ? `Käyttöraja nollautuu klo ${time} (${zone}). Päivämäärä ei ole tiedossa.`
+      : `Käyttöraja nollautuu klo ${time}. Päivämäärä ja aikavyöhyke eivät ole tiedossa.`,
   providerUsageWarning: (route: string, window: string, percent: number) =>
     `${route} · ${window} · ${percent} % käyttörajasta käytetty`,
   usageWindow: (window: string) =>
@@ -111,13 +116,18 @@ export const historyViewText = catalog(fi, {
     provider_transcript_damaged:
       "The Claude connection's own copy of the conversation was damaged, for example because the disk filled up during a write. Your message was not handled. Send it again: the copy is rebuilt from the conversation history, which is intact.",
     key_proxy_down:
-      "This account's AI key is kept by the server's key proxy, and the proxy is not running. Your message was not handled. Ask the server's administrator to start it (open-habitat-iron.service), then send the message again.",
+      "The server's key service is not running. Your message was not processed. Ask the administrator to start the key service, then send the message again.",
     server_model_key_refused:
       "The AI provider refused the model key kept on this server. If you use your own Anthropic key in this conversation, replace it in Settings > AI with a workspace-scoped key. Otherwise, contact your administrator.",
   },
+  unclassifiedFailure: "The turn ended in an error.",
   providerLimit: (route) => `Usage limit reached: ${route}`,
   unknownProviderLimit: "The AI provider’s usage limit was reached",
   providerLimitReset: (at) => `Usage limit resets: ${at}`,
+  providerLimitClockReset: (time, zone) =>
+    zone
+      ? `Usage limit resets at ${time} (${zone}). The date is unknown.`
+      : `Usage limit resets at ${time}. The date and time zone are unknown.`,
   providerUsageWarning: (route, window, percent) =>
     `${route} · ${window} · ${percent}% of usage limit used`,
   usageWindow: (window) =>

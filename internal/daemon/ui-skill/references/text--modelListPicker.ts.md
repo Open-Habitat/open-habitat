@@ -28,6 +28,14 @@ const fi = {
   emptyTitle: "Agentilla ei ole vielä malleja.",
   emptyText:
     "Kytke tilaus tai API-avain Tekoäly-asetuksissa, niin sen mallit tulevat tähän.",
+  emptyReason: {
+    paused:
+      "Ylläpitäjä on keskeyttänyt käytettävissä olevat AI-palvelut. Pyydä ylläpitäjää sallimaan jokin niistä.",
+    unknown:
+      "AI-palveluiden käyttörajoja ei voitu tarkistaa. Yritä uudelleen tai pyydä ylläpitäjältä apua.",
+    not_set_up:
+      "Tähän käyttöön ei ole määritetty sopivaa AI-palvelua. Pyydä ylläpitäjää tarkistamaan palvelut.",
+  },
   allOptions: "Kaikki vaihtoehdot Tekoäly-asetuksissa",
   // The route a disabled section belongs to cannot be used right now.
   claudeUnconfirmed:
@@ -52,6 +60,14 @@ export const modelListPickerText = catalog(fi, {
   emptyTitle: "The agent has no models yet.",
   emptyText:
     "Connect a subscription or an API key in AI settings and its models appear here.",
+  emptyReason: {
+    paused:
+      "The administrator has paused the available AI services. Ask them to allow one.",
+    unknown:
+      "The AI service limits could not be checked. Try again or ask the administrator for help.",
+    not_set_up:
+      "No AI service is set up for this use. Ask the administrator to check the services.",
+  },
   allOptions: "All options in the AI settings",
   claudeUnconfirmed:
     "The sign-in has not been confirmed. Sign in again in the AI settings.",

@@ -63,6 +63,8 @@ const fi = {
   readFailed: "Erittelyä ei voitu lukea.",
   remeasure: "Mittaa uudelleen",
   freeable: "Vapautettavissa",
+  firstSyncBackups:
+    "Pilvikansioiden ensimmäisten synkronointien varmuuskopiot vievät tallennustilaasi.",
   groups: {
     dropbox: "Dropbox",
     onedrive: "OneDrive",
@@ -182,6 +184,8 @@ export const storageBreakdownText = catalog(fi, {
   readFailed: "The breakdown could not be read.",
   remeasure: "Measure again",
   freeable: "Freeable",
+  firstSyncBackups:
+    "Backups from first syncs of cloud folders count toward your storage use.",
   groups: {
     dropbox: "Dropbox",
     onedrive: "OneDrive",

@@ -142,6 +142,7 @@ function RecoverableViewFrame({
  * (publish, own tab, download) are the same row its card carries. */
 export function ViewHeader({
   kind = "view",
+  mark,
   title,
   facts,
   expanded,
@@ -152,6 +153,7 @@ export function ViewHeader({
   onClose,
 }: {
   kind?: OfferKind;
+  mark?: ReactNode;
   title: string;
   /** Kind, size and who sees it, under the title. */
   facts?: ReactNode;
@@ -167,7 +169,7 @@ export function ViewHeader({
       className="ah-editor-header ah-offer-pane-head"
       data-testid="view-header"
     >
-      <OfferMark kind={kind} size="s" />
+      {mark ?? <OfferMark kind={kind} size="s" />}
       <span className="ah-offer-pane-title">
         <h2 ref={titleRef} tabIndex={-1} className="ah-view-title">
           {title}
@@ -214,10 +216,13 @@ export function ViewPanel({
   titleRef,
   onToggleExpanded,
   actions,
+  versions,
   onClose,
 }: {
   title: string;
   facts?: ReactNode;
+  /** The shared output's versions, above the content. */
+  versions?: ReactNode;
   /** The one-time URL on the view's host; absent while it is being minted. */
   src?: string;
   failed?: boolean;
@@ -251,6 +256,7 @@ export function ViewPanel({
         actions={actions}
         onClose={onClose}
       />
+      {versions}
       <div className="ah-view-frame">
         {src && !failed ? (
           <ViewFrame key={src} src={src} title={title} onReopen={onReopen} />
@@ -281,6 +287,7 @@ export function ViewSplit({
   editorActivity,
   children,
   onMeasure,
+  measureWhenClosed,
   onResize,
   onReset,
   onShowConversation,
@@ -300,6 +307,7 @@ export function ViewSplit({
   /** The room the split has, in pixels: the window less the rail, which is
    * what the panel and the conversation share. */
   onMeasure?: (total: number) => void;
+  measureWhenClosed?: boolean;
   onResize: (width: number, commit: boolean) => void;
   onReset: () => void;
   onShowConversation: () => void;
@@ -310,13 +318,26 @@ export function ViewSplit({
   const drag = useRef<{ x: number; width: number; next?: number } | null>(null);
   useEffect(() => {
     const element = root.current;
-    if (!element || !onMeasure || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (element.clientWidth) onMeasure(element.clientWidth);
+    const parent = element?.parentElement;
+    if (
+      !element ||
+      !parent ||
+      !onMeasure ||
+      typeof ResizeObserver === "undefined"
+    )
+      return;
+    // The closed split uses display: contents. Its parent still reports the
+    // available width, so a foreground page can reveal the split on resize.
+    const observer = new ResizeObserver((entries) => {
+      const width =
+        element.clientWidth ||
+        entries.find((entry) => entry.target === parent)?.contentRect.width;
+      if (width) onMeasure(width);
     });
     observer.observe(element);
+    if (measureWhenClosed) observer.observe(parent);
     return () => observer.disconnect();
-  }, [onMeasure]);
+  }, [measureWhenClosed, onMeasure]);
   const pointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
@@ -359,7 +380,7 @@ export function ViewSplit({
         className="ah-view-conversation"
         inert={open && expanded}
       >
-        {children}
+        <div className="ah-view-page">{children}</div>
       </div>
       {open && expanded ? (
         <button
@@ -418,6 +439,7 @@ export function ViewSplit({
         <section
           ref={editorHost}
           className="ah-editor-pane"
+          data-testid="editor-pane"
           aria-label={txt.editor}
           tabIndex={-1}
           hidden={!editorActive}

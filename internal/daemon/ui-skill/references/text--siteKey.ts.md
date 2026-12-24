@@ -9,6 +9,14 @@ import { catalog, plural } from "../i18n";
 // to people who joined earlier (components/SiteKeySettings.tsx,
 // components/SiteKeyCopies.tsx, app/SiteKeyAdministration.tsx).
 const fi = {
+  ruleConflict: {
+    site_key:
+      "Sivuston sääntö sulkee pois palvelun, jonka avain on tallennettu tänne. Avainta ei anneta kenellekään, ja annetut kopiot ovat tauolla. Vaihda tai poista avain, tai muuta sääntöä.",
+    offer:
+      "Sivuston sääntö sulkee pois palvelun, jota käyttöönotto ehdottaa. Uusille ihmisille tarjotaan sen sijaan kaikkia sallittuja palveluja. Vaihda ehdotus tai muuta sääntöä.",
+    rules_unavailable:
+      "Sivuston sääntöjä ei voi lukea, joten tekoälypalvelut ovat tauolla eikä avainta anneta kenellekään.",
+  },
   and: " ja ",
   github: (id: string) => `GitHub ${id}`,
   apiKey: (name: string, replacing: boolean) =>
@@ -112,6 +120,14 @@ const fi = {
 };
 
 export const siteKeyText = catalog(fi, {
+  ruleConflict: {
+    site_key:
+      "A site rule excludes the service whose key is stored here. The key is not given to anyone, and copies already given are paused. Replace or remove the key, or change the rule.",
+    offer:
+      "A site rule excludes the service that onboarding suggests. New people are offered every allowed service instead. Change the suggestion or the rule.",
+    rules_unavailable:
+      "The site rules can't be read, so AI services are paused and the key is not given to anyone.",
+  },
   and: " and ",
   github: (id) => `GitHub ${id}`,
   apiKey: (name, replacing) => `${replacing ? "New " : ""}${name} API key`,

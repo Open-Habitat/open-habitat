@@ -198,7 +198,7 @@ export function EditorPath({
             data-testid={index === 0 ? "editor-picker" : "editor-path-segment"}
             data-path={key}
             data-editor-file={index > 0 && key === path ? "true" : undefined}
-            aria-label={t.browse(index === 0 ? label : key)}
+            aria-label={index === 0 ? t.root : t.browse(key)}
             aria-haspopup="dialog"
             aria-expanded={visit?.trigger === key}
             aria-controls={visit?.trigger === key ? id : undefined}
@@ -208,7 +208,16 @@ export function EditorPath({
               else browse(folder, key, event.currentTarget);
             }}
           >
-            {index === 0 && parts.length > 0 ? <Icon name="folder" /> : label}
+            {index !== 0 ? (
+              label
+            ) : parts.length > 0 ? (
+              <Icon name="folder" />
+            ) : (
+              <>
+                {label}
+                <Icon name="down" />
+              </>
+            )}
           </button>
         ))}
       </nav>
@@ -229,7 +238,7 @@ export function EditorPath({
       >
         <Dialog
           id={id}
-          aria-label={t.browse(folderLabel)}
+          aria-label={folder ? t.browse(folder) : t.root}
           data-testid="editor-file-picker"
         >
           <h2 tabIndex={-1} ref={heading}>

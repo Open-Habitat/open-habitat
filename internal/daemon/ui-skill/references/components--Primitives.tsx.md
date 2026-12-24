@@ -16,6 +16,7 @@ import {
   Text,
 } from "react-aria-components";
 import { liveText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { statusText } from "../text/status";
 import {
   ControlButton,
@@ -24,6 +25,7 @@ import {
   IconButton,
 } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
+import { isImeKey } from "./ime";
 import type { Availability, Option } from "./types";
 import { enabled, unavailableReason } from "./types";
 
@@ -178,7 +180,12 @@ export function TextField({
   availability = enabled,
   name,
   autoComplete = "off",
-}: Omit<FieldProps, "error"> & { error?: ReactNode; autoFocus?: boolean }) {
+  type,
+}: Omit<FieldProps, "error"> & {
+  error?: ReactNode;
+  autoFocus?: boolean;
+  type?: "text" | "password";
+}) {
   const reason = unavailableReason(availability);
   const readOnly = availability.state === "read_only";
   return (
@@ -197,6 +204,7 @@ export function TextField({
       <Input
         data-testid={testId}
         autoFocus={autoFocus}
+        type={type}
         className={`${controlStyles.fieldInput} ${mono ? "ah-mono" : ""}`}
       />
       {hint || reason ? (
@@ -258,7 +266,7 @@ export function TextArea({
             !event.defaultPrevented &&
             event.key === "Enter" &&
             !event.shiftKey &&
-            !event.nativeEvent.isComposing &&
+            !isImeKey(event) &&
             onCommit
           ) {
             event.preventDefault();
@@ -423,7 +431,9 @@ export function ControlReason({
 }) {
   return (
     <div className="ah-control-reason">
-      <strong>{txt.unavailableAction}</strong> {reason}
+      <strong>{txt.unavailableAction}</strong>
+      {gapAfter(txt.unavailableAction)}
+      {reason}
       {relatedAction}
     </div>
   );

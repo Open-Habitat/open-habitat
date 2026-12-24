@@ -16,6 +16,8 @@ const fi = {
     "Kehitystila: kun 50 henkilöä on yhdistänyt, hae tuotantotilaa kahden viikon kuluessa.",
   offered: "Tarjolla",
   notOffered: "Ei tarjolla",
+  ruled: "Ei tarjolla · sivuston sääntö",
+  openRule: "Avaa sääntö",
   toolMissing: (tools: string) =>
     tools ? `Ei tarjolla · ${tools} puuttuu` : "Ei tarjolla · työkalu puuttuu",
   waiting: "Odottaa palvelinta",
@@ -201,6 +203,8 @@ export const serverIntegrationsText = catalog(
       "Development mode: once 50 people have connected, apply for production within two weeks.",
     offered: "Offered",
     notOffered: "Not offered",
+    ruled: "Not offered · site rule",
+    openRule: "Open the rule",
     toolMissing: (tools) =>
       tools ? `Not offered · ${tools} missing` : "Not offered · tool missing",
     waiting: "Waiting for the server",

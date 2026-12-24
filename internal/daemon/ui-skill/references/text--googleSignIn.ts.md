@@ -3,7 +3,15 @@
 Generated from web/src/text/googleSignIn.ts; do not edit.
 
 ```tsx
-import { catalog } from "../i18n";
+import { catalog, formatDate } from "../i18n";
+
+const pilotEnd = () =>
+  formatDate(new Date("2027-01-09"), {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 
 // The Google AI Ultra plan sign-in: its Settings › Tekoäly row
 // (app/GoogleSignIn.tsx). Google sends the person's browser to an address on
@@ -16,14 +24,14 @@ const fi = {
     "Kirjaudu Google AI Ultra -tilauksella, niin Gemini-mallit tulevat mallivalitsimeen. Kirjautuminen tallentuu vain omalle käyttäjällesi tällä palvelimella.",
   signedInModels: (models: string) =>
     `Kirjautunut. ${models ? `${models} ` : ""}Google päättää kirjautumisen 7 päivän kuluttua; silloin kirjaudutaan uudelleen.`,
-  terms:
-    "Tilauksen pyynnöissä Google voi kirjata ja tarkastaa kehotteet ja vastaukset (Googlen Unpaid Services -ehdot).",
+  terms: () =>
+    `Googlen kokeilu kestää ${pilotEnd()} asti. Googlen ohje viittaa maksuttomien palvelujen dataehtoihin, joiden mukaan Google voi käyttää lähettämääsi sisältöä ja mallin vastauksia palvelujensa kehittämiseen.`,
   pending: "Google-kirjautuminen kesken.",
   unavailableLong:
     "Google-kirjautuminen ei ole käytettävissä. Tarkista palvelimen runtime ja oman ~/.pi-hakemiston oikeudet.",
   refusedRow:
     "Google hylkäsi tallennetun kirjautumisen, eikä palvelin voi uusia sitä itse. Kirjaudu uudelleen.",
-  refused: "Hylätty",
+  signInUnknown: "Google-kirjautumisen tilaa ei saatu varmistettua.",
   signedIn: "Kirjautunut",
   notAvailable: "Ei käytettävissä",
   signIn: "Kirjaudu Googlella",
@@ -60,14 +68,14 @@ export const googleSignInText = catalog(fi, {
     "Sign in with a Google AI Ultra plan to bring the Gemini models into the model picker. The sign-in is saved only for your own user on this server.",
   signedInModels: (models) =>
     `Signed in. ${models ? `${models} ` : ""}Google ends the sign-in after 7 days; sign in again then.`,
-  terms:
-    "Requests on the plan follow Google's Unpaid Services terms: Google may log and review prompts and responses.",
+  terms: () =>
+    `Google’s pilot runs through ${pilotEnd()}. Google’s guide refers to its Unpaid Services data terms, which allow Google to use what you send and the model’s responses to improve its services.`,
   pending: "Google sign-in under way.",
   unavailableLong:
     "Google sign-in is not available. Check the server's runtime and the permissions of your own ~/.pi directory.",
   refusedRow:
     "Google refused the stored sign-in, and the server cannot renew it by itself. Sign in again.",
-  refused: "Refused",
+  signInUnknown: "The Google sign-in could not be verified.",
   signedIn: "Signed in",
   notAvailable: "Not available",
   signIn: "Sign in with Google",

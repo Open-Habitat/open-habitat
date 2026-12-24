@@ -7,11 +7,14 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Dialog, DialogTrigger, Popover } from "react-aria-components";
 import type { ItemSharing, SharePerson } from "../app/internalShares";
 import { useText } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { internalSharesText } from "../text/internalShares";
+import { shareFollowText } from "../text/shareFollow";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { PersonAvatar } from "./Multiplayer";
 import "./ViewSharingMenu.css";
+import { isImeKey } from "./ime";
 
 const menuHeight = 520;
 const edge = 12;
@@ -31,17 +34,21 @@ export function sharePersonMatches(person: SharePerson, query: string) {
 export function ViewSharingMenu({
   sharing,
   isPublic,
+  paused = false,
   publicAvailable,
   disabled,
   onPublic,
 }: {
   sharing: ItemSharing;
   isPublic: boolean;
+  /** Published, and closed only by the site's rule. */
+  paused?: boolean;
   publicAvailable: boolean;
   disabled?: boolean;
   onPublic: () => void;
 }) {
   const t = useText(internalSharesText);
+  const follow = useText(shareFollowText);
   const trigger = useRef<HTMLButtonElement>(null);
   const original = useRef(sharing);
   const search = useRef<HTMLInputElement>(null);
@@ -171,6 +178,7 @@ export function ViewSharingMenu({
     }
   }
   function keyboard(event: KeyboardEvent) {
+    if (isImeKey(event)) return;
     if (event.key === "Escape") {
       event.stopPropagation();
       event.preventDefault();
@@ -184,6 +192,7 @@ export function ViewSharingMenu({
     }
   }
   function searchKeys(event: KeyboardEvent<HTMLInputElement>) {
+    if (isImeKey(event)) return;
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && rows.length) {
       event.preventDefault();
       const next =
@@ -194,7 +203,7 @@ export function ViewSharingMenu({
             : active - 1;
       setActive(next);
       requestAnimationFrame(() =>
-        activeRow.current?.scrollIntoView({ block: "nearest" }),
+        activeRow.current?.scrollIntoView?.({ block: "nearest" }),
       );
     } else if (event.key === "Enter" && rows[active]) {
       event.preventDefault();
@@ -248,7 +257,7 @@ export function ViewSharingMenu({
                     data-testid="view-sharing-private"
                     autoFocus
                     onPress={() =>
-                      isPublic || baseline.length
+                      isPublic || paused || baseline.length
                         ? void save([], true)
                         : closeToTrigger()
                     }
@@ -259,6 +268,7 @@ export function ViewSharingMenu({
                   </ControlButton>
                   <ControlButton
                     ref={namedLevel}
+                    data-testid="view-sharing-named"
                     size="row"
                     variant="quiet"
                     onPress={() => setStep("people")}
@@ -294,7 +304,9 @@ export function ViewSharingMenu({
                   </ControlButton>
                 </div>
                 {failed && <p role="alert">{t.failed}</p>}
-                <p className="ah-share-level-note">{t.frozen}</p>
+                <p className="ah-share-level-note">
+                  {sharing.follows ? follow.promise : t.frozen}
+                </p>
               </>
             ) : (
               <>
@@ -310,10 +322,7 @@ export function ViewSharingMenu({
                   </ControlButton>
                   <h2>{t.named}</h2>
                 </div>
-                <p>
-                  {t.namedHelp}
-                  {isPublic ? ` ${t.publicStays}` : ""}
-                </p>
+                <p>{sentences(t.namedHelp, isPublic && t.publicStays)}</p>
                 <div className="ah-share-chip-field">
                   {(allChips ? selected : selected.slice(-chipLimit)).map(
                     (id) => {

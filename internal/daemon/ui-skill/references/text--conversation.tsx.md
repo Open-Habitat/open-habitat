@@ -21,7 +21,7 @@ const fi = {
   jumpReply: (count: number) => `● Uusi vastaus (${count})`,
   jumpLatest: "Viimeisimpään",
   sinceAway: (total: number, left: number) =>
-    `Uutta, kun olit poissa · ${left ? `${formatNumber(left)}/${formatNumber(total)} lukematta` : `${formatNumber(total)} viestiä, luettu`}`,
+    `Uutta, kun olit poissa · ${left ? `${formatNumber(left)}/${formatNumber(total)} lukematta` : `${formatNumber(total)} ${plural("fi", total, { one: "viesti", other: "viestiä" })}, luettu`}`,
   jumpSinceAway: (seen: boolean, left: number) =>
     `${seen ? "Seuraava lukematon" : "Uutta alempana"} · ${formatNumber(left)}`,
   jumpWorkingLabel: (count: number) =>

@@ -50,6 +50,15 @@ export const parts: Record<CardId, Part> = {
   SA03: { kind: "once", sel: '[data-testid="site-api-key-test"]' },
   SA04: { kind: "once", sel: '[data-testid="site-api-key-save"]' },
   SA05: { kind: "once", sel: '[data-testid="site-api-key-remove"]' },
+  SA06: {
+    kind: "nav",
+    sel: '[data-testid="site-api-limits-open"], [data-testid="site-api-key-limits"]',
+    opens: true,
+  },
+  SA07: {
+    kind: "once",
+    sel: '[data-testid="site-api-limit-save"], [data-testid="site-api-limit-off"], [data-testid="site-api-limit-reset"]',
+  },
   ST01: { kind: "nav", sel: '[data-testid="onboarding-route-site-text"]' },
   ST02: {
     kind: "info",
@@ -62,7 +71,7 @@ export const parts: Record<CardId, Part> = {
   RU01: { kind: "nav", sel: '[data-testid="settings-saannot"]' },
   RU02: {
     kind: "info",
-    sel: '[data-testid="rule-value-choices"], [data-testid="rule-schedules-limit"], [data-testid="rule-links-limit"], [data-testid="rule-off"]',
+    sel: '[data-testid="rule-value-choices"], [data-testid="rule-route-mode"], .sr-routes, [data-testid="rule-schedules-limit"], [data-testid="rule-links-limit"], [data-testid="rule-off"]',
   },
   RU03: { kind: "once", sel: '[data-testid="rule-reset"]', opens: true },
   RU04: { kind: "once", sel: '[data-testid="rule-save"]' },
@@ -261,6 +270,12 @@ export const parts: Record<CardId, Part> = {
   Y32: { kind: "once", sel: '[data-testid="server-release-ask-notice"]' },
   Y33: { kind: "once", sel: '[data-testid="server-release-ask-unreachable"]' },
   Y34: { kind: "nav", sel: '[data-testid="server-release-advice-back"]' },
+  Y35: { kind: "info", sel: '[data-testid="name-wait"]' },
+  Y36: { kind: "panel", sel: '[data-testid="name-refusal"]', opens: true },
+  Y37: { kind: "once", sel: '[data-testid="name-retry"]' },
+  Y38: { kind: "input", sel: '[data-testid="name-edit"]' },
+  Y39: { kind: "once", sel: '[data-testid="name-dismiss"]' },
+  Y40: { kind: "once", sel: '[data-testid="name-undo"]' },
   S01: { kind: "nav", sel: '[data-testid="server-home"]', opens: true },
   S02: {
     kind: "info",
@@ -639,6 +654,8 @@ export const parts: Record<CardId, Part> = {
   V58: { kind: "once", sel: '[data-testid="view-sharing-public"]' },
   V59: { kind: "once", sel: '[data-testid="worker-refusal-reply"]' },
   V60: { kind: "nav", sel: '[data-testid="helper-refusal-link"]', opens: true },
+  V61: { kind: "nav", sel: '[data-testid="open-shared"]', opens: true },
+  V62: { kind: "nav", sel: '[data-testid="start-onboarding"]', opens: true },
   V21: { kind: "menu", sel: '[data-testid="view-public-until"]', opens: true },
   V22: { kind: "once", sel: '[data-testid^="view-duration-"]' },
   V23: { kind: "once", sel: '[data-testid="view-copy-link"]' },
@@ -829,6 +846,34 @@ export const parts: Record<CardId, Part> = {
   P22: { kind: "panel", sel: '[data-testid="open-questions-panel"]' },
   P23: { kind: "nav", sel: '[data-testid="open-question-reply"]' },
   P24: { kind: "nav", sel: '[data-testid="open-question-jump"]' },
+  P25: {
+    kind: "nav",
+    sel: '[data-testid="open-question-details"]',
+    opens: true,
+  },
+  P26: { kind: "nav", sel: '[data-testid="open-question-list-back"]' },
+  P27: { kind: "once", sel: '[data-testid="open-question-choice"]' },
+  P28: { kind: "nav", sel: '[data-testid="open-question-own"]', opens: true },
+  P29: {
+    kind: "once",
+    sel: '[data-testid="open-question-send-answer"], [data-testid="open-question-answer-input"]',
+  },
+  P30: {
+    kind: "nav",
+    sel: '[data-testid="open-question-prepared"]',
+    opens: true,
+  },
+  P31: { kind: "nav", sel: '[data-testid="open-question-offer"]', opens: true },
+  P32: {
+    kind: "nav",
+    sel: '[data-testid="open-question-offer-tab"], [data-testid="open-question-web-link"]',
+    opens: true,
+  },
+  P33: { kind: "nav", sel: '[data-testid="open-question-ask"]', opens: true },
+  P34: {
+    kind: "once",
+    sel: '[data-testid="open-question-send-clarification"], [data-testid="open-question-clarification-input"]',
+  },
   R01: {
     kind: "panel",
     sel: '[data-testid="terminal-panel"] .xterm, [data-testid="terminal-panel"] [class*="screen"]',
@@ -1083,6 +1128,51 @@ export const parts: Record<CardId, Part> = {
   SL02: { kind: "once", sel: '[data-testid="slack-verify"]' },
   SL03: { kind: "once", sel: '[data-testid="slack-save"]' },
   SL04: { kind: "once", sel: '[data-testid="slack-remove"]' },
+  PM01: {
+    kind: "panel",
+    sel: '[data-testid="microsoft-protected"], [data-testid="microsoft-protected-card"]',
+  },
+  PM02: {
+    kind: "panel",
+    sel: '[data-testid="microsoft-protected-connect"], [data-testid="microsoft-protected-sign-in-retry"]',
+    opens: true,
+  },
+  PM03: {
+    kind: "once",
+    sel: '[data-testid="microsoft-protected-continue"], [data-testid="microsoft-protected-sign-in-again"]',
+  },
+  PM04: {
+    kind: "panel",
+    sel: '[data-testid^="microsoft-protected-service-"], [data-testid="microsoft-protected-detail"]',
+    opens: true,
+  },
+  PM05: {
+    kind: "panel",
+    sel: '[data-testid="microsoft-protected-agent"], [data-testid="microsoft-protected-choose"], [data-testid="microsoft-protected-choose-again"]',
+    opens: true,
+  },
+  PM06: {
+    kind: "once",
+    sel: '[data-testid^="microsoft-protected-allow-"], [data-testid^="microsoft-protected-switch-"]',
+  },
+  PM07: {
+    kind: "panel",
+    sel: '[data-testid="microsoft-protected-disconnect"]',
+    opens: true,
+  },
+  PM08: {
+    kind: "once",
+    sel: '[data-testid="microsoft-protected-disconnect-confirm"]',
+  },
+  PM09: {
+    kind: "once",
+    sel: '[data-testid="microsoft-protected-refresh"], [data-testid="microsoft-protected-check"], [data-testid="microsoft-protected-retry"]',
+  },
+  PM10: {
+    kind: "panel",
+    sel: '[data-testid="microsoft-protected-window"], [data-testid="microsoft-protected-connect-dialog"], [data-testid="microsoft-protected-disconnect-dialog"]',
+  },
+  PM11: { kind: "panel", sel: '[data-testid="tool-outcome-settings"]' },
   MG01: { kind: "panel", sel: '[data-testid^="messaging-tile-"]' },
   MG02: {
     kind: "once",
@@ -1142,6 +1232,12 @@ export const parts: Record<CardId, Part> = {
   },
   MS09: { kind: "menu", sel: '[data-testid="integration-organisations"]' },
   MS10: { kind: "menu", sel: '[data-testid="mo-teams"]' },
+  MS11: { kind: "info", sel: '[data-testid="si-microsoft-saved"]' },
+  MS12: { kind: "info", sel: '[data-testid="ml-save-facts"]' },
+  MS13: {
+    kind: "once",
+    sel: '[data-testid="ml-directories"] [data-testid="ml-copy"]',
+  },
   N01: {
     kind: "menu",
     sel: 'fieldset[data-testid="segmented-choice"]:has([data-testid="segment-directory"])',
@@ -1255,6 +1351,9 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "P27",
+  "P29",
+  "P34",
   "TP02",
   "TP03",
   "TP04",
@@ -1265,6 +1364,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "SA03",
   "SA04",
   "SA05",
+  "SA07",
   "ST03",
   "ST05",
   "ST06",
@@ -1275,6 +1375,8 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "Y28",
   "Y29",
   "Y30",
+  "Y37",
+  "Y40",
   "M55",
   "M56",
   "WM02",
@@ -1396,6 +1498,9 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "MP07",
   "MP11",
   "MP12",
+  "PM03",
+  "PM06",
+  "PM08",
 ]);
 
 /** Controls that production shows only under the pointer. */

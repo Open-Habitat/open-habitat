@@ -31,6 +31,8 @@ export const serverAIText = catalog(
     loading: "Ladataan tekoälyasetuksia…",
     unavailable:
       "Tekoälyasetuksia ei saatu. Lue asetukset uudelleen ennen muutoksia.",
+    saveUnknown:
+      "Ei saatu varmistettua, tallentuivatko tekoälyasetukset. Tarkista asetusten tila.",
     retry: "Lue uudelleen",
     refused: "Palvelin ei hyväksynyt muutosta.",
     conflict:
@@ -68,6 +70,8 @@ export const serverAIText = catalog(
     loading: "Loading AI settings…",
     unavailable:
       "AI settings are unavailable. Read them again before making changes.",
+    saveUnknown:
+      "It’s not clear whether the AI settings were saved. Read the current settings to check.",
     retry: "Read again",
     refused: "The server refused the change.",
     conflict:

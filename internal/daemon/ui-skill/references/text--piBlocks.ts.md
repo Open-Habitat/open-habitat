@@ -18,6 +18,8 @@ const fi = {
     unknown: "tila ei tiedossa",
   },
   failed: "Agentti ilmoitti työkalun virheestä.",
+  announcement: (name: string, state: string, duration: string) =>
+    `${name}: ${state}. Kesto ${duration}.`,
 };
 
 export const piBlocksText = catalog(fi, {
@@ -31,6 +33,8 @@ export const piBlocksText = catalog(fi, {
     unknown: "status unknown",
   },
   failed: "The agent reported a tool error.",
+  announcement: (name, state, duration) =>
+    `${name}: ${state}. Duration ${duration}.`,
 });
 
 ```

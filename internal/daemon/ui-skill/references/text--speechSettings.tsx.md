@@ -43,7 +43,7 @@ const fi = {
   remove: "Poista",
   saveNote:
     "Tallennus tarkistaa avaimen Sonioxilta ja tunnistaa sen alueen. Tallennettua avainta ei näytetä uudelleen.",
-  uncertain: "Muutoksen tulos ei varmistunut. Tila luettiin uudelleen.",
+  uncertain: "Soniox-avaimen muutosta ei vahvistettu. Tarkista avaimen tila.",
   stored: (file: ReactNode): ReactNode => (
     <>Avain tallentuu tiedostoon {file}, ja agenttisi voivat käyttää sitä.</>
   ),
@@ -107,7 +107,7 @@ export const speechSettingsText = catalog(fi, {
   saveNote:
     "Saving checks the key with Soniox and finds its region. A saved key is not shown again.",
   uncertain:
-    "The result of the change was not confirmed. The state was read again.",
+    "The change to the Soniox key wasn't confirmed. Check the key's status.",
   stored: (file) => (
     <>The key is saved in the file {file}, and your agents can use it.</>
   ),

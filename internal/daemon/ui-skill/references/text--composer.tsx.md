@@ -13,11 +13,13 @@ const fi = {
   modes: {
     steer: {
       label: "Ohjaa",
+      shortcutLabel: "ohjaa",
       queued: "Ohjaus",
       long: "Agentti saa viestin työn välivaiheessa",
     },
     follow_up: {
       label: "Työn jälkeen",
+      shortcutLabel: "työn jälkeen",
       queued: "Työn jälkeen",
       long: "viesti lähtee, kun agentin vuoro päättyy",
     },
@@ -99,6 +101,8 @@ const fi = {
   file: "Tiedosto",
   steerPlaceholder: "Ohjaa agenttia",
   followUpPlaceholder: "Kirjoita, mitä agentti tekee työn jälkeen",
+  workingPlaceholder: (instruction: string, alt: string, mode: string) =>
+    `${instruction}… · ${alt}+Enter: ${mode}`,
   modeLabel: (mode: string, other: string) =>
     `Viestin tapa: ${mode}. Vaihda: ${other}`,
   modeTip: (mode: string, long: string, alt: string) =>
@@ -121,11 +125,13 @@ export const composerText = catalog(fi, {
   modes: {
     steer: {
       label: "Steer",
+      shortcutLabel: "steer",
       queued: "Steer",
       long: "the agent gets the message between steps of its work",
     },
     follow_up: {
       label: "Follow-up",
+      shortcutLabel: "follow-up",
       queued: "Follow-up",
       long: "the message goes when the agent's turn ends",
     },
@@ -209,6 +215,8 @@ export const composerText = catalog(fi, {
   file: "File",
   steerPlaceholder: "Steer the agent",
   followUpPlaceholder: "Write what the agent does once its work is done",
+  workingPlaceholder: (instruction, alt, mode) =>
+    `${instruction}… · ${alt}+Enter: ${mode}`,
   modeLabel: (mode, other) => `Message mode: ${mode}. Switch to: ${other}`,
   modeTip: (mode, long, alt) =>
     `${mode}: ${long}. Click to switch; ${alt}+Enter sends once the other way.`,

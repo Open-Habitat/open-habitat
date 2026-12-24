@@ -577,6 +577,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Server browser",
         desc: "Allow ordinary browser sessions, use disposable sessions, or turn the server browser off.",
       },
+      "rule-own-machines": {
+        label: "Own machines",
+        desc: "Whether people can use Habitat’s Tailscale connection to reach their own machines.",
+      },
       "rule-read-page": {
         label: "Page reader",
         desc: "Whether agents can use the separate tool that reads web pages.",

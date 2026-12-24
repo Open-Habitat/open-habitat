@@ -19,6 +19,9 @@ const fi = {
     fi: "Suomenkielinen käyttöliittymä.",
     "en-US": "Amerikanenglannin kirjoitusasu ja lukumuodot.",
     "en-GB": "Brittienglannin kirjoitusasu ja lukumuodot.",
+    "zh-CN": "Yksinkertaistettu kiina.",
+    "zh-TW": "Perinteinen kiina, Taiwanin sanasto.",
+    ja: "Japaninkielinen käyttöliittymä.",
   } satisfies Record<SelectableLanguage, string>,
   /** A language whose messages native speakers have not yet reviewed. */
   beta: (note: string) =>
@@ -28,7 +31,7 @@ const fi = {
   reload: "Lue tallennettu valinta",
   serverLabel: "Oletuskieli",
   serverDesc:
-    "Kieli niille, jotka eivät ole valinneet omaansa, ja kirjautumissivu. Järjestelmä seuraa kunkin selaimen kieltä: suomenkielinen selain saa suomen, muut englannin.",
+    "Kieli niille, jotka eivät ole valinneet omaansa, ja kirjautumissivu. Järjestelmä seuraa kunkin selaimen kieltä.",
   serverError: "Oletuskieltä ei voitu tallentaa. Yritä uudelleen.",
 };
 
@@ -42,6 +45,9 @@ export const languageSettingsText = catalog(fi, {
     fi: "Finnish interface.",
     "en-US": "US English spelling and number formats.",
     "en-GB": "UK English spelling and number formats.",
+    "zh-CN": "Simplified Chinese.",
+    "zh-TW": "Traditional Chinese, Taiwanese vocabulary.",
+    ja: "Japanese interface.",
   },
   beta: (note) => `${note} Beta: an AI draft, native review in progress.`,
   error:
@@ -49,7 +55,7 @@ export const languageSettingsText = catalog(fi, {
   reload: "Read the saved choice",
   serverLabel: "Default language",
   serverDesc:
-    "The language for people who have not chosen their own, and for the sign-in page. System follows each browser's language: a Finnish browser gets Finnish, others English.",
+    "The language for people who have not chosen their own, and for the sign-in page. System follows each browser's language.",
   serverError: "The default language could not be saved. Try again.",
 });
 

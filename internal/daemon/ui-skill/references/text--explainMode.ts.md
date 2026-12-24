@@ -193,6 +193,16 @@ const fi = {
       lead: "Katkaisee agenttien pääsyn palveluun tällä avaimella.",
       know: "Poistoa ei voi perua. Voit lisätä avaimen myöhemmin uudelleen.",
     },
+    SA06: {
+      name: "Rajat",
+      lead: "Avaa taulukon, jossa näet jokaisen henkilön tämän päivän käytön ja päivärajan avaimittain.",
+      know: "Rajat ovat pyyntöjä vuorokaudessa ja uusiutuvat keskiyöllä.",
+    },
+    SA07: {
+      name: "Muuta rajaa",
+      lead: "Tallentaa valitun solun päivärajan.",
+      know: "Raja tulee voimaan heti. Raja 0 ottaa palvelun pois henkilöltä.",
+    },
     ST01: {
       name: "Palvelimen säännöt",
       lead: "Avaa yhteisen sääntötekstin asetukset.",
@@ -707,6 +717,30 @@ const fi = {
       name: "Takaisin julkaisutietoihin",
       lead: "Palaa saman julkaisun tietoihin sulkematta ikkunaa.",
       try: "Palaa julkaisutietoihin",
+    },
+    Y35: {
+      name: "Nimen vahvistus viipyy",
+      lead: "Kello kertoo, että Habitat odottaa vielä vahvistusta uudelle nimelle.",
+    },
+    Y36: {
+      name: "Nimeä ei vahvistettu",
+      lead: "Katkoviivalla merkitty nimi on se, jonka kirjoitit. Avaa varoitus nähdäksesi syyn ja vaihtoehdot.",
+    },
+    Y37: {
+      name: "Yritä uudelleen",
+      lead: "Yrittää tallentaa saman nimen uudelleen.",
+    },
+    Y38: {
+      name: "Muokkaa nimeä",
+      lead: "Avaa kentän, jossa kirjoittamasi nimi on valmiina. Enter yrittää tallentaa nimen.",
+    },
+    Y39: {
+      name: "Näytä nykyinen nimi",
+      lead: "Poistaa näkyvistä nimen, jota ei vahvistettu, ja näyttää keskustelun nykyisen nimen.",
+    },
+    Y40: {
+      name: "Kumoa nimen vaihto",
+      lead: "Palauttaa keskustelun edellisen vahvistetun nimen.",
     },
     S01: {
       name: "Palvelimen nimi",
@@ -1719,6 +1753,16 @@ const fi = {
       lead: "Julkaisee tuotoksen. Linkin saanut voi avata sen kirjautumatta.",
       try: "Julkaise",
     },
+    V61: {
+      name: "Sinulle jaetut",
+      lead: "Avaa sen, mitä muut palvelimen käyttäjät ovat jakaneet sinulle.",
+      know: "Käyttöönotto jää odottamaan. Pääset siihen takaisin Tuotoksista.",
+    },
+    V62: {
+      name: "Käyttöönotto",
+      lead: "Vie käyttöönottoon, jossa yhdistät AI-tilin.",
+      know: "Sinulle jaetut tuotokset pysyvät Tuotoksissa, teitpä käyttöönoton tai et.",
+    },
     V40: {
       name: "Salli",
       lead: "Antaa agentin tehdä kysytyn toimen.",
@@ -2186,6 +2230,16 @@ const fi = {
     P32: {
       name: "Avaa välilehdessä",
       lead: "Avaa linkin tai tuotoksen uudessa välilehdessä. Kysymys jää auki.",
+    },
+    P33: {
+      name: "Kysy selvennystä",
+      lead: "Avaa kentän, jossa voit kysyä agentilta lisää vastaamatta avoimeen kysymykseen.",
+    },
+    P34: {
+      name: "Kysy",
+      lead: "Lähettää selvennyspyynnön keskusteluun. Avoin kysymys jää auki.",
+      know: "Jos agentti tekee muuta, pyyntö odottaa vuoroaan. Lähetettyä pyyntöä ei voi ottaa takaisin.",
+      try: "Lähetä selvennyspyyntö",
     },
     R01: {
       name: "Pääte",
@@ -2991,6 +3045,54 @@ const fi = {
       lead: "Estää agenttia lukemasta tätä työtilaa Habitatissa.",
       know: "Jos haluat mitätöidä tunnisteen, tee se erikseen Slackissa.",
     },
+    PM01: {
+      name: "Suojattu Microsoft-yhteys",
+      lead: "Microsoft-tili, jonka kirjautumista agentti ei näe. Se saa vain ne toiminnot, jotka olet sallinut.",
+      know: "Rajaus koskee kaikkia käyttäjätunnuksellasi toimivia ohjelmia: keskusteluja, työntekijöitä ja komentotulkkia.",
+    },
+    PM02: {
+      name: "Yhdistäminen",
+      lead: "Avaa ikkunan, josta jatkat Microsoftin kirjautumissivulle. Aluksi agentti ei saa tehdä mitään.",
+    },
+    PM03: {
+      name: "Kirjautuminen Microsoftiin",
+      lead: "Vie sinut Microsoftin omalle sivulle ja tuo sieltä takaisin tähän.",
+      know: "Saman tilin uusi kirjautuminen säilyttää valintasi.",
+    },
+    PM04: {
+      name: "Palvelun tila",
+      lead: "Oikomerkki: sallittu. Vinoviiva: estetty. Lukko: Microsoft ei myönnä. Kolmio: ei käytössä. Painallus näyttää, mitä agentti palvelussa saa.",
+    },
+    PM05: {
+      name: "Agentin käyttö",
+      lead: "Kertoo, montako toimintoa on sallittu. Painallus avaa valinnat.",
+    },
+    PM06: {
+      name: "Salli tai estä",
+      lead: "Muutos tulee voimaan heti. Kun estät toiminnon, myös kesken olevat kutsut keskeytyvät.",
+      know: "Microsoftin jo vastaanottamaa pyyntöä ei voi perua, ja keskusteluun jo haetut tiedot jäävät siihen.",
+    },
+    PM07: {
+      name: "Katkaise yhteys",
+      lead: "Avaa vahvistuksen yhteyden katkaisemiselle.",
+    },
+    PM08: {
+      name: "Vahvista katkaisu",
+      lead: "Poistaa kirjautumisen ja valinnat tältä palvelimelta. Tiedostoihisi se ei koske.",
+      know: "Sovellus voi yhä näkyä Microsoft-tilisi sovelluksissa. Voit poistaa sen sieltä.",
+    },
+    PM09: {
+      name: "Tarkista tila",
+      lead: "Lukee yhteyden tilan uudelleen.",
+    },
+    PM10: {
+      name: "Microsoft-yhteyden ikkuna",
+      lead: "Yhdistäminen, agentin valinnat tai yhteyden katkaisu. Sulkeminen ei peru jo tehtyjä valintoja.",
+    },
+    PM11: {
+      name: "Asetukset estetystä kutsusta",
+      lead: "Vie yhteyden asetuksiin, joissa voit muuttaa valintaa tai kirjautua uudelleen.",
+    },
     MG01: {
       name: "Viestisovellus",
       lead: "Signal tai WhatsApp linkitettynä laitteena: agentti voi lukea valitsemiasi keskusteluja ja lähettää niihin viestejä nimissäsi.",
@@ -3108,6 +3210,22 @@ const fi = {
       name: "Teams-viestit",
       lead: "Valitse, pyytävätkö hyväksyntälinkit myös Teams-keskustelujen ja -kanavien lukuoikeuden.",
       know: "Ilman sitä posti ja tiedostot toimivat, ja ihmisten korteilla Teams näkyy hyväksymättömänä.",
+    },
+    MS11: {
+      name: "Tallennettu",
+      lead: "Näyttää tallennetut tasot ja sen, ovatko ne omia vai jaettuja.",
+      know: "Habitat ei näe Entran hyväksyntöjä eikä kokeile kirjautumista. Kesken jäänyt ohje jatkuu Tasot-painikkeesta.",
+    },
+    MS12: {
+      name: "Kun tallennat",
+      lead: "Kertoo, minkä sovelluksen ja organisaatiotiedon Habitat tallentaa tai on jo tallentanut.",
+      know: "Tallennus ei muuta Entran asetuksia eikä anna pääkäyttäjän hyväksyntää.",
+    },
+    MS13: {
+      name: "Kopioi hakemistotunnus",
+      lead: "Kopioi hakemistotunnuksen Entran sallittujen hakemistojen listaa varten.",
+      know: "Kopiointi ei muuta Habitatin eikä Entran listaa.",
+      try: "Kopioi hakemistotunnus",
     },
     N01: {
       name: "Työtilan lähde",
@@ -3425,6 +3543,16 @@ export const explainModeText = catalog(
         name: "Remove key",
         lead: "Stops agents from using this key to access the service.",
         know: "You can't undo removal. You can add the key again later.",
+      },
+      SA06: {
+        name: "Limits",
+        lead: "Opens the table showing each person's use today and their daily limit for every key.",
+        know: "Limits are requests per day and renew at midnight.",
+      },
+      SA07: {
+        name: "Change limit",
+        lead: "Saves the daily limit of the selected cell.",
+        know: "The limit applies at once. A limit of 0 takes the service away from the person.",
       },
       ST01: {
         name: "Site rules",
@@ -3940,6 +4068,30 @@ export const explainModeText = catalog(
         name: "Back to release details",
         lead: "Returns to the same release without closing the dialog.",
         try: "Go back to release details",
+      },
+      Y35: {
+        name: "Waiting for the name to be confirmed",
+        lead: "The clock means Habitat is still waiting for confirmation of the new name.",
+      },
+      Y36: {
+        name: "The name wasn’t confirmed",
+        lead: "The dashed underline marks the name you typed. Open the warning to see why and what you can do next.",
+      },
+      Y37: {
+        name: "Try again",
+        lead: "Tries to save the same name again.",
+      },
+      Y38: {
+        name: "Edit name",
+        lead: "Opens the field with the name you typed. Press Enter to try to save the name.",
+      },
+      Y39: {
+        name: "Show current name",
+        lead: "Dismisses the unconfirmed name and shows the conversation’s current name.",
+      },
+      Y40: {
+        name: "Undo rename",
+        lead: "Restores the last confirmed name of this conversation.",
       },
       S01: {
         name: "Server name",
@@ -4949,6 +5101,16 @@ export const explainModeText = catalog(
         lead: "Publishes the output. Anyone with the link can open it without signing in.",
         try: "Publish",
       },
+      V61: {
+        name: "Shared with you",
+        lead: "Opens what other people on this server have shared with you.",
+        know: "Setup waits for you. You can go back to it from Outputs.",
+      },
+      V62: {
+        name: "Setup",
+        lead: "Takes you to setup, where you connect an AI account.",
+        know: "What’s shared with you stays in Outputs whether or not you finish setup.",
+      },
       V40: {
         name: "Allow",
         lead: "Lets the agent take the action it asked about.",
@@ -5416,6 +5578,16 @@ export const explainModeText = catalog(
       P32: {
         name: "Open in a new tab",
         lead: "Opens this link or output in a new tab. The question stays open.",
+      },
+      P33: {
+        name: "Ask for clarification",
+        lead: "Opens a field where you can ask the agent for more information without answering the open question.",
+      },
+      P34: {
+        name: "Ask",
+        lead: "Sends your clarification request to the conversation. The question stays open.",
+        know: "If the agent is busy, the request waits. You can’t take back a sent request.",
+        try: "Send clarification request",
       },
       R01: {
         name: "Terminal",
@@ -6221,6 +6393,54 @@ export const explainModeText = catalog(
         lead: "Stops your agent from reading this workspace through Habitat.",
         know: "To revoke the token itself, do that separately in Slack.",
       },
+      PM01: {
+        name: "Protected Microsoft connection",
+        lead: "A Microsoft account whose sign-in the agent never sees. The agent gets only what you have allowed.",
+        know: "This applies to every program running under your user account: conversations, workers and the shell.",
+      },
+      PM02: {
+        name: "Connecting",
+        lead: "Opens a window that takes you on to Microsoft's sign-in page. At first the agent may not do anything.",
+      },
+      PM03: {
+        name: "Signing in to Microsoft",
+        lead: "Takes you to Microsoft's own page and brings you back here.",
+        know: "Signing in again with the same account keeps your choices.",
+      },
+      PM04: {
+        name: "Service status",
+        lead: "Check mark: allowed. Slash: blocked. Lock: not granted by Microsoft. Triangle: not in use. Press to see what the agent gets from the service.",
+      },
+      PM05: {
+        name: "Agent access",
+        lead: "Shows how many operations are allowed. Press to open the choices.",
+      },
+      PM06: {
+        name: "Allow or block",
+        lead: "The change takes effect immediately. Blocking also stops calls already under way.",
+        know: "A request Microsoft has already received can't be taken back, and what was already fetched into a conversation stays there.",
+      },
+      PM07: {
+        name: "Disconnect",
+        lead: "Opens the confirmation to disconnect.",
+      },
+      PM08: {
+        name: "Confirm disconnect",
+        lead: "Removes the sign-in and your choices from this server. Your files are not touched.",
+        know: "The app may still be listed among your Microsoft account's apps. You can remove it there.",
+      },
+      PM09: {
+        name: "Check status",
+        lead: "Reads the connection's status again.",
+      },
+      PM10: {
+        name: "Microsoft connection window",
+        lead: "Connecting, the agent's choices, or disconnecting. Closing it doesn't undo choices already made.",
+      },
+      PM11: {
+        name: "Settings for a blocked call",
+        lead: "Takes you to the connection's settings, where you can change the choice or sign in again.",
+      },
       MG01: {
         name: "Messaging app",
         lead: "Signal or WhatsApp as a linked device: the agent can read the chats you choose and send messages to them in your name.",
@@ -6338,6 +6558,22 @@ export const explainModeText = catalog(
         name: "Teams messages",
         lead: "Choose whether the approval links also ask to read Teams chats and channels.",
         know: "Without it mail and files work, and Teams shows as not approved on people's cards.",
+      },
+      MS11: {
+        name: "Saved",
+        lead: "Shows the saved levels and whether they are own or shared apps.",
+        know: "Habitat cannot see Entra approvals and does not try to sign in. Use Levels to resume an interrupted guide.",
+      },
+      MS12: {
+        name: "When you save",
+        lead: "Shows the app and organization details Habitat will save or has already saved.",
+        know: "Saving does not change Entra settings or grant administrator approval.",
+      },
+      MS13: {
+        name: "Copy directory ID",
+        lead: "Copies the directory ID for Entra's allowed tenants list.",
+        know: "Copying does not change either the Habitat or Entra list.",
+        try: "Copy directory ID",
       },
       N01: {
         name: "Workspace source",
@@ -6537,6 +6773,9 @@ export const explainModeText = catalog(
         name: "Connect organisation",
         lead: "Connects Microsoft 365 to this organisation's data.",
         know: "As a guest, you sign in with your own work account. Each organisation is its own connection and card.",
+      },
+      MS12: {
+        lead: "Shows the app and organisation details Habitat will save or has already saved.",
       },
       MS09: {
         name: "Organisation",

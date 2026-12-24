@@ -25,7 +25,9 @@ const fi = {
     "Ei vielä ajastuksia. Pyydä agenttia missä tahansa keskustelussa tekemään jotain toistuvasti, esimerkiksi ”tarkista joka maanantaiaamu, vastaavatko README ja kuvat sovellusta”.",
   disabled: {
     site_disabled:
-      "Ylläpitäjä on poistanut ajastetut ajot käytöstä tällä palvelimella. Ajastukset ovat tallessa, mutta ajoja ei tehdä.",
+      "Ylläpitäjä on poistanut ajastetut ajot käytöstä tällä palvelimella. Voit silti tarkastella, keskeyttää ja poistaa ajastuksiasi.",
+    site_rules_unavailable:
+      "Ajastettujen ajojen käyttörajaa ei voitu tarkistaa. Ajastukset näkyvät yhä. Yritä uudelleen tai pyydä ylläpitäjältä apua.",
   },
   loading: "Luetaan ajastuksia…",
   loadFailed: "Ajastuksia ei voitu lukea.",
@@ -74,6 +76,8 @@ const fi = {
   full: (weekday: string, date: string, time: string) =>
     `${weekday} ${date} klo ${time}`,
   date: (d: number, m: number) => `${d}.${m}.`,
+  /** The weekday and date of a run, without its time. */
+  day: (weekday: string, date: string) => `${weekday} ${date}`,
   // The hero.
   nextRun: "Seuraava ajo",
   noRuns: {
@@ -118,6 +122,10 @@ const fi = {
       "Valitse ajastukselle oma malli, koska oletusmallia ei saatu selville",
     model_interactive_only: "Ajastuksen malli käy vain keskusteluihin",
     capacity: "Liian monta keskustelua oli jo käynnissä",
+    capability_off: "Sivuston sääntö on asettanut mallin tauolle",
+    site_disabled: "Ylläpitäjä keskeytti ajastetut ajot ennen tämän ajon alkua",
+    site_rules_unavailable:
+      "Ajastettujen ajojen käyttörajaa ei voitu tarkistaa",
     start_unavailable: "Keskustelua ei voitu aloittaa",
   } satisfies Record<Reason, string>,
   noConversation: "ei keskustelua",
@@ -198,9 +206,12 @@ const fi = {
   },
   defaultModel: "oletusmalli",
   chooseModel: "Valitse ajastukselle malli",
+  changeModel: "Vaihda ajastuksen malli",
   modelOnlyHere:
     "Valinta koskee vain tätä ajastusta. Keskustelujen malli ei vaihdu.",
   modelPaused: "Jatka ajastusta erikseen. Väliin jääneitä ajoja ei tehdä.",
+  interactiveModel: (model: string) =>
+    `${model} käy vain keskusteluihin; valitse malli, joka tukee ajastettuja ajoja.`,
   modelSaved: "Ajastuksen malli tallennettu.",
   saveModel: "Tallenna malli",
   closeModel: "Sulje mallivalinta",
@@ -291,7 +302,9 @@ export const schedulesText = catalog(
       "No schedules yet. Ask an agent in any conversation to do something on a schedule, for example “check every Monday morning whether the README and screenshots still match the app”.",
     disabled: {
       site_disabled:
-        "The administrator has turned scheduled runs off on this server. Your schedules are kept, but no run starts.",
+        "The administrator has turned scheduled runs off on this server. You can still view, pause or remove your schedules.",
+      site_rules_unavailable:
+        "The scheduled-run limit could not be checked. Your schedules are still listed. Try again or ask the administrator for help.",
     },
     loading: "Reading schedules…",
     loadFailed: "Schedules could not be read.",
@@ -335,6 +348,7 @@ export const schedulesText = catalog(
     clock: (hh, mm) => `${hh}:${mm}`,
     full: (weekday, date, time) => `${weekday} ${date} at ${time}`,
     date: (d, m) => `${m}/${d}`,
+    day: (weekday, date) => `${weekday} ${date}`,
     nextRun: "Next run",
     noRuns: {
       person: (day) => `No runs: you paused it ${day}`,
@@ -378,6 +392,10 @@ export const schedulesText = catalog(
       model_interactive_only:
         "The schedule's model is for interactive chat only",
       capacity: "Too many conversations were already working",
+      capability_off: "A site rule has paused the model",
+      site_disabled:
+        "The administrator paused scheduled runs before this run started",
+      site_rules_unavailable: "The scheduled-run limit could not be checked",
       start_unavailable: "The conversation could not be started",
     },
     noConversation: "no conversation",
@@ -456,6 +474,7 @@ export const schedulesText = catalog(
     },
     defaultModel: "default model",
     chooseModel: "Choose a model for this schedule",
+    changeModel: "Change this schedule’s model",
     modelOnlyHere:
       "This choice is only for this schedule. It does not change your chat model.",
     modelPaused:
@@ -489,6 +508,8 @@ export const schedulesText = catalog(
     resumed: (name) => `${name} resumed.`,
     runStarted:
       "Run started as a new conversation. It shows in Runs and in Running.",
+    interactiveModel: (model) =>
+      `${model} is for interactive chat only; choose a model that supports scheduled runs.`,
     runFailed: (reason) => `The run could not start: ${reason}.`,
     deleted: (name) => `${name} deleted. Its runs stay as conversations.`,
     copied: (id) => `Id ${id} copied.`,

@@ -64,14 +64,14 @@ export function useRecapHold({
   id,
   csrf,
   controlled,
-  draft,
+  drafting,
   feed,
   opened,
 }: {
   id: string | undefined;
   csrf: string | undefined;
   controlled: boolean;
-  draft: string;
+  drafting: boolean;
   feed: RefObject<HTMLElement | null>;
   opened: boolean;
 }): {
@@ -105,7 +105,6 @@ export function useRecapHold({
     setRecent(false);
   }, [id]);
   useEffect(() => () => window.clearTimeout(quiet.current), []);
-  const drafting = draft.trim() !== "";
   useEffect(() => {
     if (!drafting) return;
     report();

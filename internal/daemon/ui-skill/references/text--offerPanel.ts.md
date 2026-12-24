@@ -18,7 +18,7 @@ const fi = {
   failed:
     "Tiedostoa ei voitu avata. Se on ehkä poistettu, tai olet kirjautunut ulos. Avaa se uudelleen Habitatista.",
   signIn: "Kirjaudu sisään avataksesi tiedoston.",
-  signInAction: "Kirjaudu GitHubilla",
+  signInAction: "Kirjaudu sisään",
   show: "Näytä",
   page: "Sivu",
   source: "Lähdekoodi ja tiedot",
@@ -37,7 +37,7 @@ export const offerPanelText = catalog(fi, {
   failed:
     "The file could not be opened. It may have been removed, or you have signed out. Open it again from Habitat.",
   signIn: "Sign in to open the file.",
-  signInAction: "Sign in with GitHub",
+  signInAction: "Sign in",
   show: "Show",
   page: "Page",
   source: "Source and details",

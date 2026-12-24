@@ -23,6 +23,7 @@ const fi = {
   unknown: "Tila ei tiedossa",
   // A named worker (avustaja) between and during its rounds.
   roundWorking: (n: number) => `Avustaja · kierros ${n} työn alla`,
+  roundRefused: (n: number) => `Avustaja · kierros ${n} ei käynnistynyt`,
   roundWaiting: (n: number) =>
     `Avustaja · ${n} ${n === 1 ? "kierros" : "kierrosta"} · odottaa pääagenttia`,
   roundDormant: (n: number) =>
@@ -41,6 +42,7 @@ export const spinoffStateText = catalog(fi, {
   failedKept: "Failed · work kept",
   unknown: "State unknown",
   roundWorking: (n) => `Helper · round ${n} under way`,
+  roundRefused: (n) => `Helper · round ${n} did not start`,
   roundWaiting: (n) =>
     `Helper · ${n} ${n === 1 ? "round" : "rounds"} · waiting for the main agent`,
   roundDormant: (n) =>

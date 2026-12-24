@@ -27,7 +27,7 @@ import {
   useNavigate,
 } from "react-router";
 import { textNow, useText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma } from "../i18n/facts";
 import { explainModeText } from "../text/explainMode";
 import { navigationText } from "../text/navigation";
 import { scheduledWakeText } from "../text/scheduledWake";
@@ -45,6 +45,12 @@ import {
 import { type ArchiveControlsProps, archiveAction } from "./ArchiveControls";
 import { type AgentPresentation, waitSinceCaption } from "./agentPresentation";
 import { ControlButton, ExternalLink, LinkRow } from "./ControlElements";
+import {
+  type ConversationNamePresentation,
+  ConversationNameState,
+  hasNameMark,
+  namePhase,
+} from "./ConversationNameState";
 import { useExplainMode } from "./ExplainMode";
 import { HabitatMark, type MarkAsk, type MarkState } from "./HabitatMark";
 import { HeaderActivity, useHeaderLayout } from "./HeaderLayout";
@@ -178,8 +184,14 @@ function Shell({
     () => window.matchMedia?.("(max-width: 800px)").matches ?? false,
   );
   const location = useLocation();
+  // The router moves first and React draws the new page after it, in a
+  // transition that can take seconds on a slow phone. The drawer belongs to
+  // where the router is: one opened while the page is still being drawn was
+  // opened after the choice, and must not close when the page appears.
+  const dataRouter = useContext(UNSAFE_DataRouterContext)?.router;
+  const currentKey = () => dataRouter?.state.location.key ?? location.key;
   const drawerActive =
-    mobileOpen && mobileLayout && openedAtKey === location.key;
+    mobileOpen && mobileLayout && openedAtKey === currentKey();
   useEffect(() => {
     const query = window.matchMedia?.("(max-width: 800px)");
     if (!query) return;
@@ -190,17 +202,18 @@ function Shell({
     query.addEventListener("change", change);
     return () => query.removeEventListener("change", change);
   }, []);
+  // Without a data router the rendered location is the only one there is.
   useEffect(() => {
-    if (location.key) setMobileOpen(false);
-  }, [location.key]);
-  // The router commits a navigation as a transition, so a quick Back can
-  // replace a navigation away before it ever renders: the shell then sees the
-  // drawer's own location again and the effect above never runs. The router
-  // itself reports every navigation, rendered or not. Back from an account
-  // sheet returns to the same location key, so the drawer under it stays.
-  const dataRouter = useContext(UNSAFE_DataRouterContext)?.router;
+    if (!dataRouter && location.key) setMobileOpen(false);
+  }, [dataRouter, location.key]);
+  // A quick Back can replace a navigation away before it ever renders, so
+  // the rendered location would never show it. The router itself reports
+  // every navigation, rendered or not. Back from an account sheet returns to
+  // the same location key, so the drawer under it stays.
   useEffect(() => {
     if (!dataRouter || !mobileOpen) return;
+    // It may have moved between the press and this effect.
+    if (dataRouter.state.location.key !== openedAtKey) setMobileOpen(false);
     return dataRouter.subscribe((state) => {
       if (state.location.key !== openedAtKey) setMobileOpen(false);
     });
@@ -322,7 +335,7 @@ function Shell({
                   aria-expanded={drawerActive}
                   className="ah-navigation-open"
                   onPress={() => {
-                    setOpenedAtKey(location.key);
+                    setOpenedAtKey(currentKey());
                     setMobileOpen(true);
                   }}
                 >
@@ -635,19 +648,25 @@ export interface AgentNavModel {
    * leads with the icon's button and Käynnissä drops its group headings. */
   workspaceIcon?: WorkspaceIconModel;
 }
-/** Naming a conversation by hand. `onSave` resolves once the host has the
- * name and rejects when that is not known. */
+/** Naming a conversation by hand. With shared state, close on submit and
+ * let it present the outcome. Without it, `onSave` settles in the field. */
 export interface ConversationRename {
   availability?: Availability;
   /** Keep the title button mounted while its availability is rechecked. */
   keepVisible?: boolean;
   onSave: (name: string) => Promise<void>;
+  state?: ConversationNamePresentation;
+  focusComposer?: () => boolean;
 }
 /** The rail rows' rename: why a row cannot be renamed now ("" when it can)
  * and the save itself. */
 export interface RailRename {
   reason: (agentId: string) => string;
-  save: (agentId: string, name: string) => Promise<void>;
+  save: (agentId: string, name: string, workspaceId?: string) => Promise<void>;
+  state?: (
+    agentId: string,
+    workspaceId?: string,
+  ) => ConversationNamePresentation;
 }
 /** The name being typed into a rail row, held by the rail rather than the
  * row. A row changes section when its conversation's state does (opening a
@@ -848,7 +867,25 @@ export function AgentNavItem({
   // A saved name shows at once, until the snapshot's title changes.
   const [saved, setSaved] = useState<{ name: string; over: string }>();
   if (saved && saved.over !== title) setSaved(undefined);
-  const shownTitle = saved && saved.over === title ? saved.name : title;
+  const nameState = rename?.state?.(agentId);
+  const shownTitle = nameState
+    ? (nameState.rejected?.name ??
+      nameState.pending?.value ??
+      nameState.confirmedName ??
+      title)
+    : saved && saved.over === title
+      ? saved.name
+      : title;
+  const row = useRef<HTMLLIElement>(null);
+  const focusRow = useRef(false);
+  useLayoutEffect(() => {
+    if (!editing && focusRow.current) {
+      focusRow.current = false;
+      row.current
+        ?.querySelector<HTMLElement>(".ah-nav-link")
+        ?.focus({ preventScroll: true });
+    }
+  }, [editing]);
   const ball = ballOf({
     failed,
     attentionLabel,
@@ -909,7 +946,9 @@ export function AgentNavItem({
     .join(factSeparator());
   return (
     <li
+      ref={row}
       data-testid={`agent-item-${agentId}`}
+      data-name-phase={editing ? undefined : namePhase(nameState)}
       data-ball={ball}
       data-kept={kept || undefined}
       title={`${shownTitle} · ${said}`}
@@ -949,108 +988,122 @@ export function AgentNavItem({
           </>
         }
         trailing={
-          !editing && (archive || rename || turnRow) ? (
-            archive || rename || turnRow ? (
-              <span
-                className="ah-nav-archive"
-                // The row's own description is a native title; over its
-                // buttons it would open below them, on the next row.
-                title=""
-                data-actions={[archive, rename, turnRow].filter(Boolean).length}
-              >
-                {turn && turnRow ? (
-                  <span>
-                    <ControlButton
-                      title={
-                        turnRow === "raise"
-                          ? t.raise
-                          : turnRow === "lower"
-                            ? t.lower
-                            : t.notNow
-                      }
-                      data-testid={`rail-${turnRow === "not_now" ? "not-now" : turnRow}-conversation`}
-                      variant="quiet"
-                      size="inline"
-                      aria-label={
-                        turnRow === "raise"
-                          ? t.raiseNamed(shownTitle)
-                          : turnRow === "lower"
-                            ? t.lowerNamed(shownTitle)
-                            : t.notNowNamed(shownTitle)
-                      }
-                      onPress={() => turn.run(agentId, turnRow)}
-                    >
-                      <Icon name={turnRow === "raise" ? "top" : "bottom"} />
-                    </ControlButton>
-                  </span>
-                ) : null}
-                {rename ? (
-                  <span>
-                    <ControlButton
-                      title={renameReason || t.rename}
-                      data-testid="rail-rename-conversation"
-                      variant="quiet"
-                      size="inline"
-                      aria-label={t.renameNamed(shownTitle)}
-                      isDisabled={!!renameReason}
-                      onPress={() => setDraft(shownTitle)}
-                    >
-                      <Icon name="pencil" />
-                    </ControlButton>
-                  </span>
-                ) : null}
-                {archive ? (
-                  <span>
-                    <ControlButton
-                      title={archiveReason || (closes ? t.close : t.archive)}
-                      data-testid={
-                        closes
-                          ? "rail-close-conversation"
-                          : "rail-archive-conversation"
-                      }
-                      data-archive-agent={agentId}
-                      variant="quiet"
-                      size="inline"
-                      aria-label={
-                        closes
-                          ? t.closeNamed(shownTitle)
-                          : t.archiveNamed(shownTitle)
-                      }
-                      aria-describedby={
-                        archiveReason ? archiveReasonId : undefined
-                      }
-                      isDisabled={!!archiveReason}
-                      onPress={(event) => {
-                        // The row leaves the list at once; keep the keyboard in
-                        // the rail on the next row rather than on the page.
-                        const row = (event.target as HTMLElement).closest("li");
-                        const rows = [
-                          ...(row
-                            ?.closest(".ah-now")
-                            ?.querySelectorAll<HTMLElement>(
-                              ".ah-agent-item .ah-nav-link",
-                            ) ?? []),
-                        ];
-                        const here = rows.findIndex((r) => row?.contains(r));
-                        const next = row?.contains(document.activeElement)
-                          ? (rows[here + 1] ?? rows[here - 1])
-                          : undefined;
-                        // Only once the row really leaves: an archive that
-                        // asks first keeps focus here until it is answered.
-                        archive.run(agentId, () => next?.focus());
-                      }}
-                    >
-                      <Icon name={closes ? "cross" : "archive"} />
-                    </ControlButton>
-                  </span>
-                ) : null}
-                {archiveReason ? (
-                  <span id={archiveReasonId} className="ah-visually-hidden">
-                    {archiveReason}
-                  </span>
-                ) : null}
-              </span>
-            ) : null
+          !editing &&
+          (archive || rename || turnRow || hasNameMark(nameState)) ? (
+            <>
+              {archive || rename || turnRow ? (
+                <span
+                  className="ah-nav-archive"
+                  // The row's own description is a native title; over its
+                  // buttons it would open below them, on the next row.
+                  title=""
+                  data-actions={
+                    [archive, rename, turnRow].filter(Boolean).length
+                  }
+                >
+                  {turn && turnRow ? (
+                    <span>
+                      <ControlButton
+                        title={
+                          turnRow === "raise"
+                            ? t.raise
+                            : turnRow === "lower"
+                              ? t.lower
+                              : t.notNow
+                        }
+                        data-testid={`rail-${turnRow === "not_now" ? "not-now" : turnRow}-conversation`}
+                        variant="quiet"
+                        size="inline"
+                        aria-label={
+                          turnRow === "raise"
+                            ? t.raiseNamed(shownTitle)
+                            : turnRow === "lower"
+                              ? t.lowerNamed(shownTitle)
+                              : t.notNowNamed(shownTitle)
+                        }
+                        onPress={() => turn.run(agentId, turnRow)}
+                      >
+                        <Icon name={turnRow === "raise" ? "top" : "bottom"} />
+                      </ControlButton>
+                    </span>
+                  ) : null}
+                  {rename ? (
+                    <span>
+                      <ControlButton
+                        title={renameReason || t.rename}
+                        data-testid="rail-rename-conversation"
+                        variant="quiet"
+                        size="inline"
+                        aria-label={t.renameNamed(shownTitle)}
+                        isDisabled={!!renameReason}
+                        onPress={() => setDraft(shownTitle)}
+                      >
+                        <Icon name="pencil" />
+                      </ControlButton>
+                    </span>
+                  ) : null}
+                  {archive ? (
+                    <span>
+                      <ControlButton
+                        title={archiveReason || (closes ? t.close : t.archive)}
+                        data-testid={
+                          closes
+                            ? "rail-close-conversation"
+                            : "rail-archive-conversation"
+                        }
+                        data-archive-agent={agentId}
+                        variant="quiet"
+                        size="inline"
+                        aria-label={
+                          closes
+                            ? t.closeNamed(shownTitle)
+                            : t.archiveNamed(shownTitle)
+                        }
+                        aria-describedby={
+                          archiveReason ? archiveReasonId : undefined
+                        }
+                        isDisabled={!!archiveReason}
+                        onPress={(event) => {
+                          // The row leaves the list at once; keep the keyboard in
+                          // the rail on the next row rather than on the page.
+                          const row = (event.target as HTMLElement).closest(
+                            "li",
+                          );
+                          const rows = [
+                            ...(row
+                              ?.closest(".ah-now")
+                              ?.querySelectorAll<HTMLElement>(
+                                ".ah-agent-item .ah-nav-link",
+                              ) ?? []),
+                          ];
+                          const here = rows.findIndex((r) => row?.contains(r));
+                          const next = row?.contains(document.activeElement)
+                            ? (rows[here + 1] ?? rows[here - 1])
+                            : undefined;
+                          // Only once the row really leaves: an archive that
+                          // asks first keeps focus here until it is answered.
+                          archive.run(agentId, () => next?.focus());
+                        }}
+                      >
+                        <Icon name={closes ? "cross" : "archive"} />
+                      </ControlButton>
+                    </span>
+                  ) : null}
+                  {archiveReason ? (
+                    <span id={archiveReasonId} className="ah-visually-hidden">
+                      {archiveReason}
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
+              {nameState && (
+                <ConversationNameState
+                  state={nameState}
+                  disabled={!!renameReason}
+                  edit={() => setDraft(shownTitle)}
+                />
+              )}
+            </>
           ) : undefined
         }
       >
@@ -1061,9 +1114,11 @@ export function AgentNavItem({
             onDraft={setDraft}
             label={t.conversationName}
             onSave={(name) => rename.save(agentId, name)}
-            onClose={(name) => {
+            immediate={!!nameState}
+            onClose={(name, enter) => {
+              focusRow.current = !!enter;
               setDraft(undefined);
-              if (name) setSaved({ name, over: title });
+              if (name && !nameState) setSaved({ name, over: title });
             }}
           />
         ) : (
@@ -1112,7 +1167,7 @@ export function AgentNavItem({
                   {people ? <RowFaces people={people} /> : null}
                   {browser ? (
                     <BrowserRowMark state={browser} />
-                  ) : wake ? (
+                  ) : hasNameMark(nameState) ? null : wake ? (
                     <time
                       className="ah-nav-time ah-nav-wake"
                       data-testid="rail-wake-time"
@@ -2100,7 +2155,15 @@ export function AgentHeader({
   // it was when the name was saved.
   const [saved, setSaved] = useState<{ name: string; over: string }>();
   if (saved && saved.over !== title) setSaved(undefined);
-  const shownTitle = saved && saved.over === title ? saved.name : title;
+  const nameState = rename?.state;
+  const shownTitle = nameState
+    ? (nameState.rejected?.name ??
+      nameState.pending?.value ??
+      nameState.confirmedName ??
+      title)
+    : saved && saved.over === title
+      ? saved.name
+      : title;
   const renameReason =
     rename?.availability && "reason" in rename.availability
       ? rename.availability.reason
@@ -2128,6 +2191,15 @@ export function AgentHeader({
   }, []);
   const { phone, narrow, words } = useHeaderLayout(frame, onCompactChange);
   const compact = phone || narrow;
+  const focusTitle = useRef(false);
+  useLayoutEffect(() => {
+    if (!editing && focusTitle.current) {
+      focusTitle.current = false;
+      frame.current
+        ?.querySelector<HTMLElement>(".ah-title-rename")
+        ?.focus({ preventScroll: true });
+    }
+  }, [editing]);
   const { panel: detailsPanel, toggleFrom: toggleDetailsFrom } =
     useDetailsPopover(
       detailsExpanded,
@@ -2227,9 +2299,12 @@ export function AgentHeader({
               value={shownTitle}
               label={t.conversationName}
               onSave={rename.onSave}
-              onClose={(name) => {
+              immediate={!!nameState}
+              onClose={(name, enter) => {
+                if (enter)
+                  focusTitle.current = phone || !rename.focusComposer?.();
                 setEditing(false);
-                if (name) setSaved({ name, over: title });
+                if (name && !nameState) setSaved({ name, over: title });
               }}
             />
           ) : (
@@ -2246,19 +2321,27 @@ export function AgentHeader({
                   aria-disabled={!canRename || undefined}
                   onClick={canRename ? () => setEditing(true) : undefined}
                 >
-                  {compact ? (
-                    shownTitle
-                  ) : (
-                    <>
-                      <span className="ah-title-rename-text">{shownTitle}</span>
-                      <Icon name="pencil" className="ah-title-pencil" />
-                    </>
+                  <span
+                    className={compact ? undefined : "ah-title-rename-text"}
+                    data-name-phase={namePhase(nameState)}
+                  >
+                    {shownTitle}
+                  </span>
+                  {compact ? null : (
+                    <Icon name="pencil" className="ah-title-pencil" />
                   )}
                 </TooltipButton>
               ) : (
-                shownTitle
+                <span data-name-phase={namePhase(nameState)}>{shownTitle}</span>
               )}
             </h1>
+          )}
+          {!editing && nameState && (
+            <ConversationNameState
+              state={nameState}
+              disabled={!canRename}
+              edit={() => setEditing(true)}
+            />
           )}
           <PhoneHeaderFacts
             row={topline}
@@ -2366,12 +2449,12 @@ export function AgentHeader({
             <span
               className="ah-machine-open"
               data-testid="machine-open"
-              title={t.machineOpen(openMachines.join(", "))}
+              title={t.machineOpen(openMachines.join(listComma()))}
             >
               <i className="ah-machine-open-dot" aria-hidden="true" />
               <span className="ah-visually-hidden">{t.machineOpenPrefix}</span>
               <span className="ah-machine-open-name">
-                {openMachines.join(", ")}
+                {openMachines.join(listComma())}
               </span>
             </span>
           ) : null}

@@ -125,6 +125,8 @@ const fi = {
     mail: "IMAP-, CalDAV- ja CardDAV-tilit, myös iCloud, menevät tauolle, eikä uusia voi yhdistää. Habitat ei enää kerro niistä agenteille. Tilit ja salasanat säilyvät, ja jokainen voi poistaa omansa. Agentti, joka jo tuntee komennon, voi silti ajaa sen komentorivillä.",
     editor:
       "Muutos tulee voimaan, kun VS Code käynnistetään seuraavan kerran. Asennettuja laajennuksia ei poisteta.",
+    ownMachines:
+      "Habitatin Tailscale-yhteydet katkeavat. Koneet ja avaimet säilyvät. Etäkoneen SSH-avainrivi ei poistu: jokainen näkee poistokomennon Omat koneet -asetuksissaan.",
     stopEditor:
       "Avoimet VS Code -ikkunat sulkeutuvat. Tallenna keskeneräiset muutokset ensin. Tiedostot ja laajennukset säilyvät.",
     pageReader:
@@ -275,6 +277,8 @@ export const siteRulesText = catalog(
       ownKeys:
         "People's own API keys are paused and new ones can't be added. Subscriptions and the key this site provides keep working. No keys are removed.",
       mail: "IMAP, CalDAV and CardDAV accounts, including iCloud, are paused and new ones can't be connected. Habitat stops telling agents about them. Accounts and passwords are kept, and people can remove their own. An agent that already knows a command can still run it from a shell.",
+      ownMachines:
+        "Habitat’s Tailscale connections close. Saved machines and keys are kept. The SSH key entry on each remote machine is not removed. People can find the removal command in their own machine settings.",
       stopEditor:
         "Open VS Code windows will close. Save any unsaved changes first. Files and installed extensions stay in place.",
       pageReader:

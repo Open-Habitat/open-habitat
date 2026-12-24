@@ -76,7 +76,6 @@ const fi = {
   callDetails: "Kutsun tiedot",
   processFallback: "prosessi",
   started_: "Käynnistetty",
-  showWaited: "Näytä mitä agentti odottaa",
 };
 
 export const processTrayText = catalog(fi, {
@@ -148,7 +147,6 @@ export const processTrayText = catalog(fi, {
   callDetails: "Call details",
   processFallback: "process",
   started_: "Started",
-  showWaited: "Show what the agent is waiting for",
 });
 
 ```

@@ -14,6 +14,7 @@ import {
   useState,
 } from "react";
 import { textNow, useText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { terminalPanelText } from "../text/terminalPanel";
 import { ControlButton, controlClassName, IconButton } from "./ControlElements";
 import { Icon } from "./Icon";
@@ -128,7 +129,9 @@ function UrlOffer({ url, onDismiss }: { url: string; onDismiss?: () => void }) {
       <p>
         <Icon name="globe" />
         <span>
-          <strong>{txt.urlQuestion(host)}</strong> {txt.urlWhy}
+          <strong>{txt.urlQuestion(host)}</strong>
+          {gapAfter(txt.urlQuestion(host))}
+          {txt.urlWhy}
         </span>
       </p>
       <p className="ah-terminal-url-full ah-mono" data-testid="terminal-url">
@@ -578,7 +581,8 @@ export function TerminalPanel({
             <p>
               <Icon name="copy" />
               <span>
-                <strong>{txt.pasteQuestion(paste.length)}</strong>{" "}
+                <strong>{txt.pasteQuestion(paste.length)}</strong>
+                {gapAfter(txt.pasteQuestion(paste.length))}
                 {txt.pasteWhy}
               </span>
             </p>

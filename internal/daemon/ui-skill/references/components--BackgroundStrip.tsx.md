@@ -22,6 +22,7 @@ import {
 import { checksWord, prName, workClause } from "../app/workSentence";
 import { formatDate, textNow, useText } from "../i18n";
 import { backgroundStripText } from "../text/backgroundStrip";
+import { factsText } from "../text/facts";
 import { workerRefusalText } from "../text/workerRefusal";
 import { ControlButton, LinkRow } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
@@ -31,11 +32,12 @@ import {
   ProcessMark,
   useProcessView,
 } from "./ProcessTray";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import { SpinoffContext } from "./Spinoffs";
 import { WarningBanner } from "./WarningBanner";
 import { WorkerMark } from "./WorkerMark";
 import "./BackgroundStrip.css";
-import { factSeparator } from "../i18n/facts";
+import { clauseComma, factSeparator, listComma } from "../i18n/facts";
 import { isImeKey } from "./ime";
 
 // Merkit (Jari 16.10.2026, round 2026-10-16-taustatyo-riff): two small pills
@@ -87,11 +89,12 @@ const LEAVE_MS = 1500;
 
 const duration = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
+  const t = textNow(factsText);
   return s < 60
-    ? `${s} s`
+    ? t.seconds(s)
     : s < 3600
-      ? `${Math.floor(s / 60)} min`
-      : `${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min`;
+      ? t.minutes(Math.floor(s / 60))
+      : t.hoursMinutes(Math.floor(s / 3600), Math.floor(s / 60) % 60);
 };
 const clock = (ms: number) =>
   formatDate(ms, { hour: "2-digit", minute: "2-digit" });
@@ -262,7 +265,10 @@ export function BackgroundStrip({
   piNotRunning,
   ask,
   assets,
+  reserveWorkerRow = false,
 }: {
+  /** Keep the composer's badge row steady while the first worker read runs. */
+  reserveWorkerRow?: boolean;
   /** The conversation's views and files chip, beside the workers; the strip
    * stays for it when nothing runs in the background. */
   assets?: ReactNode;
@@ -469,6 +475,12 @@ export function BackgroundStrip({
           </div>
         </div>
       </section>
+    ) : reserveWorkerRow && spinoffs && !data && !spinoffs.stale ? (
+      <div className="ah-bg-strip" aria-hidden="true">
+        <div className="ah-bg-wrap">
+          <div className="ah-bg-badges" />
+        </div>
+      </div>
     ) : null;
   const reason = inventory?.unavailable_reason;
   const unavailable =
@@ -485,7 +497,7 @@ export function BackgroundStrip({
             helperWord(i).text,
           ),
         ),
-      ].join(", ");
+      ].join(clauseComma());
     if (kind === "spin") {
       const f = facts.spin;
       return [
@@ -500,7 +512,7 @@ export function BackgroundStrip({
                     f.marks
                       .filter((i) => i.waited)
                       .map((i) => i.run.title || i.run.run_id)
-                      .join(", "),
+                      .join(listComma()),
                   )
                 : "",
               unwaited(f.marks).length
@@ -508,14 +520,14 @@ export function BackgroundStrip({
                 : "",
             ]
               .filter(Boolean)
-              .join(", ")
+              .join(clauseComma())
           : "",
         f.attention ? txt.spin.unfinished(f.attention) : "",
         handled.length ? txt.spin.handled(handled.length) : "",
         f.ended.length ? txt.ended(f.ended.length) : "",
       ]
         .filter(Boolean)
-        .join(", ");
+        .join(clauseComma());
     }
     const f = facts.proc;
     if (!f.known)
@@ -529,14 +541,14 @@ export function BackgroundStrip({
             f.live
               .filter((p) => p.wakes_agent)
               .map((p) => p.name)
-              .join(", "),
+              .join(listComma()),
           )
         : "",
       f.ended.length ? txt.ended(f.ended.length) : "",
       interrupted.length ? txt.proc.cut(interrupted.length) : "",
     ]
       .filter(Boolean)
-      .join(", ");
+      .join(clauseComma());
   };
   const icon: Record<BackgroundKind, IconName> = {
     spin: "branch",
@@ -925,9 +937,11 @@ export function BackgroundStrip({
   const helpPanel = (
     <>
       {facts.spin.stale ? (
-        <p className="ah-bg-unavail" role="status">
-          {txt.stale}
-        </p>
+        <ServiceFailureRow
+          status="handling"
+          announce="status"
+          message={txt.taskfleetRead}
+        />
       ) : null}
       {/* biome-ignore lint/a11y/useSemanticElements: A labelled group of rows, not a form fieldset. */}
       <div className="ah-bg-group" role="group" aria-label={txt.help.running}>
@@ -1015,24 +1029,26 @@ export function BackgroundStrip({
   const spinPanel = (
     <>
       {spinoffs?.workNote ? (
-        <p data-testid="spinoff-work-note" className="ah-bg-note">
-          <Icon name="info" />
-          <span>{spinoffs.workNote.text}</span>
-          {spinoffs.workNote.href ? (
-            <LinkRow kind="inline" href={spinoffs.workNote.href}>
-              {txt.connectGitHub}
-            </LinkRow>
-          ) : null}
-        </p>
+        <ServiceFailureRow
+          data-testid="spinoff-work-note"
+          status={spinoffs.workNote.href ? "waiting" : "info"}
+          message={spinoffs.workNote.text}
+          action={
+            spinoffs.workNote.href ? (
+              <LinkRow kind="inline" href={spinoffs.workNote.href}>
+                {txt.connectGitHub}
+              </LinkRow>
+            ) : undefined
+          }
+        />
       ) : null}
       {facts.spin.stale ? (
-        <p
+        <ServiceFailureRow
           data-testid="background-stale"
-          className="ah-bg-unavail"
-          role="status"
-        >
-          {txt.stale}
-        </p>
+          status="handling"
+          announce="status"
+          message={txt.taskfleetRead}
+        />
       ) : null}
       {facts.spin.live.length ? (
         // biome-ignore lint/a11y/useSemanticElements: A labelled group of rows, not a form fieldset.
@@ -1433,6 +1449,8 @@ export function helperWord(i: SpinoffItem): {
     word = { text: t.state.unknown, tone: "muted" };
   else if (r.round_state === "working")
     word = { text: t.help.working(r.rounds + 1), tone: "busy" };
+  else if (r.round_state === "refused")
+    word = { text: t.help.refused(r.rounds + 1), tone: "wait" };
   else if (i.unseen) word = { text: t.help.reported(r.rounds), tone: "wait" };
   else if (r.round_state === "dormant")
     word = { text: t.help.dormant, tone: "muted" };

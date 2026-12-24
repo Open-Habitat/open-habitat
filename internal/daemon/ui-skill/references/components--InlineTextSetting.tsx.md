@@ -43,7 +43,8 @@ export function InlineTextSetting({
   normalize?: (draft: string) => string;
   /** A short reason when the draft cannot be saved, otherwise undefined. */
   invalid?: (draft: string) => string | undefined;
-  onSave: (next: string) => Promise<void>;
+  /** False means the person dropped the change while it was waiting. */
+  onSave: (next: string) => Promise<boolean>;
 }) {
   const id = useId();
   const [draft, setDraft] = useState(value);
@@ -76,8 +77,10 @@ export function InlineTextSetting({
     saving.current = true;
     setStatus("saving");
     try {
-      await onSave(next);
-      setStatus("saved");
+      if ((await onSave(next)) === false) {
+        setDraft(value);
+        setStatus("idle");
+      } else setStatus("saved");
     } catch {
       setReason(txt.unconfirmed);
       setStatus("failed");

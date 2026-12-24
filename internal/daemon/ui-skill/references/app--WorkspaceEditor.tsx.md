@@ -59,7 +59,13 @@ const FileViewer = lazy(() =>
   import("../components/FileViewer").then((m) => ({ default: m.FileViewer })),
 );
 
-type Phase = "idle" | "starting" | "loading" | "ready" | "failed";
+type Phase =
+  | "idle"
+  | "starting"
+  | "loading"
+  | "ready"
+  | "failed"
+  | "disconnected";
 
 interface EditorControls {
   open: boolean;
@@ -152,6 +158,7 @@ function WorkspaceEditorInner({
     origin: string;
     workspace: string;
     src: string;
+    attempt: number;
   }>();
   const [vsPath, setVsPath] = useState<{
     workspace: string;
@@ -397,31 +404,36 @@ function WorkspaceEditorInner({
 
   // The first open mints the hand-off, which also names the editor origin;
   // the frame page asks for it when it has no editor session.
-  const start = useCallback(async () => {
-    if (!csrf || !workspaceId || browser) return;
-    if (frame?.workspace === workspaceId && phaseRef.current !== "failed")
-      return;
-    const attempt = ++startAttempt.current;
-    setPhase("starting");
-    setNote(undefined);
-    try {
-      lastMint.current = Date.now();
-      const handoff = await mintEditorHandoff(csrf);
-      if (attempt !== startAttempt.current) return;
-      if (latest.current.workspaceId !== workspaceId) {
-        setPhase("idle");
-        return;
+  const start = useCallback(
+    async (restart = false) => {
+      if (!csrf || !workspaceId || browser || !available) return;
+      if (!restart && frame?.workspace === workspaceId) return;
+      const previousPhase = phaseRef.current;
+      const attempt = ++startAttempt.current;
+      setPhase("starting");
+      setNote(undefined);
+      try {
+        lastMint.current = Date.now();
+        const handoff = await mintEditorHandoff(csrf);
+        if (attempt !== startAttempt.current) return;
+        if (latest.current.workspaceId !== workspaceId) {
+          setPhase("idle");
+          return;
+        }
+        pendingToken.current = { token: handoff.token, at: Date.now() };
+        setFrame({
+          origin: handoff.origin,
+          workspace: workspaceId,
+          src: editorFrameURL(handoff.origin, workspaceId),
+          attempt,
+        });
+      } catch {
+        if (attempt === startAttempt.current)
+          setPhase(previousPhase === "disconnected" ? previousPhase : "failed");
       }
-      pendingToken.current = { token: handoff.token, at: Date.now() };
-      setFrame({
-        origin: handoff.origin,
-        workspace: workspaceId,
-        src: editorFrameURL(handoff.origin, workspaceId),
-      });
-    } catch {
-      if (attempt === startAttempt.current) setPhase("failed");
-    }
-  }, [csrf, workspaceId, frame, browser]);
+    },
+    [csrf, workspaceId, frame, browser, available],
+  );
 
   const close = useCallback(() => {
     openGeneration.current++;
@@ -455,7 +467,7 @@ function WorkspaceEditorInner({
     // The site rule disconnects the server, but unmounting the workbench
     // here could also discard client-side buffers the server never received.
     // Keep an existing frame until the person chooses to restart it.
-    setPhase(frame ? "failed" : "idle");
+    setPhase(frame ? "disconnected" : "idle");
   }, [state, browser, open, viewing, frame, close]);
   useEffect(() => {
     if (!ruleNotice) return;
@@ -727,7 +739,7 @@ function WorkspaceEditorInner({
       )
         return;
       const message = editorFrameMessage(event.data);
-      if (!message) return;
+      if (!message || phaseRef.current === "disconnected") return;
       switch (message.type) {
         case "need-token": {
           let token = pendingToken.current;
@@ -837,11 +849,11 @@ function WorkspaceEditorInner({
   useEffect(() => () => onShownChange?.(false), [onShownChange]);
   const retry = () => {
     setVsPath(undefined);
-    setFrame(undefined);
-    void start();
+    void start(true);
   };
   const overlay =
-    phase === "ready" && frame ? null : phase === "failed" ? (
+    phase === "disconnected" || (phase === "ready" && frame) ? null : phase ===
+      "failed" ? (
       <div className="ah-editor-overlay" role="status">
         <div>
           <strong>{txt.vscodeFailed}</strong>
@@ -914,6 +926,23 @@ function WorkspaceEditorInner({
             )}
           </EditorHeader>
         )}
+        {phase === "disconnected" && (
+          <WarningBanner
+            tone="neutral"
+            title={txt.disconnectedTitle}
+            actions={
+              <ControlButton
+                data-testid="editor-restart-disconnected"
+                size="row"
+                onPress={retry}
+              >
+                {txt.restartDisconnected}
+              </ControlButton>
+            }
+          >
+            {txt.disconnectedBody}
+          </WarningBanner>
+        )}
         {browser && browserWorkspace && csrf ? (
           <Suspense
             fallback={
@@ -964,7 +993,7 @@ function WorkspaceEditorInner({
               <iframe
                 data-testid="workspace-editor"
                 ref={iframe}
-                key={frame.src}
+                key={frame.attempt}
                 src={frame.src}
                 title={txt.vscodeFrame}
                 allow="clipboard-read; clipboard-write"

@@ -8,6 +8,8 @@ import { catalog, formatNumber, plural } from "../i18n";
 export const microsoftPinText = catalog(
   {
     row: "Kansio palvelimella",
+    pausedByRule:
+      "Sivuston sääntö on asettanut kansion synkronoinnin tauolle. Palvelimella oleva kopio säilyy, eikä muutoksia siirretä kumpaankaan suuntaan. Jos poistat Microsoft-tilin, synkronointi loppuu ja kopio jää.",
     none: "Ei kiinnitettyä kansiota",
     add: "Lisää kansio…",
     stop: "Lopeta…",
@@ -123,6 +125,8 @@ export const microsoftPinText = catalog(
   },
   {
     row: "Folder on the server",
+    pausedByRule:
+      "A site rule has paused folder sync. The copy on the server stays, and changes aren't transferred in either direction. Removing the Microsoft account ends syncing and keeps the copy.",
     none: "No pinned folder",
     add: "Add folder…",
     stop: "Stop…",

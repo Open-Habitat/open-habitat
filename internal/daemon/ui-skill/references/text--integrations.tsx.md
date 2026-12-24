@@ -103,6 +103,8 @@ const fi = {
     gitea: { git: "Git-repot työtiloiksi" },
     gitlab: { git: "gitlab.com tai yrityksen oma GitLab" },
   } as Record<string, Record<string, string>>,
+  firstSyncBackups:
+    "Ensimmäisen synkronoinnin korvaamat tai poistamat paikalliset tiedostot löytyvät päivämäärän mukaan kansiosta ~/.local/share/rclone/first-sync-backups/ tai vanhoista *-backups-kansioista samassa rclone-kansiossa.",
   cloudFolder:
     "Dropboxin synkronoitu kansio välittää tiedostoja oman koneesi ja agentin välillä. Jaa siellä esimerkiksi kuvakaappauksia, tai pyydä agenttia tallentamaan sinne sähköpostiliitteet, jotka haluat omalle koneellesi. Synkronoi sama kansio myös omalla koneellasi.",
   onDemandFiles:
@@ -260,6 +262,7 @@ const fi = {
     sync_restarting: "Synkronointi pysähtyi, käynnistetään uudelleen",
     quota_full: "Kiintiö täynnä, synkronointi pysähtyi",
     unknown: "Tilaa ei saatu selville",
+    paused: "Tauolla",
     pending_first_sync: "Tarkistetaan ensimmäisen synkronoinnin jälkeen",
   } as Record<string, string>,
   failure: {
@@ -306,8 +309,10 @@ const fi = {
   changeLevel: "Vaihda taso…",
   check: "Tarkista",
   remove: "Poista…",
+  dropboxIdentityPending:
+    "Habitat ei vielä pystynyt tunnistamaan aiemmin yhdistettyä Dropbox-tiliä. Kokeile Tarkista-painiketta. Jos kirjautuminen on vanhentunut, poista yhteys, valitse tiedostojen säilytys ja yhdistä tili uudelleen.",
   appCredentialsMissing: (name: string) =>
-    `Palvelimen ${name}-sovellusasetukset puuttuvat tai eivät enää kelpaa, joten agentit eivät nyt pääse tähän tiliin eikä synkronointi etene. Kirjautumisesi on tallessa. Pyydä palvelimen ylläpitäjää asettamaan tunnukset (Asetukset › Palvelimen ylläpito › Palvelinintegraatiot); sen jälkeen tili jatkaa.`,
+    `Palvelimen ${name}-sovellusasetukset puuttuvat tai eivät enää kelpaa, joten agentit eivät nyt pääse tähän tiliin eikä synkronointi etene. Kirjautumisesi on tallessa. Pyydä palvelimen ylläpitäjää asettamaan tunnukset (Asetukset › Palvelimen ylläpito › Integraatiot); sen jälkeen tili jatkaa.`,
   toolMissing: (name: string) =>
     `${name} ei ole käytettävissä tällä palvelimella, koska työkalu puuttuu. Kirjautumisesi on tallessa; tili jatkaa, kun ylläpitäjä on korjannut asennuksen.`,
   stopSync: "Keskeytä synkronointi",
@@ -315,6 +320,7 @@ const fi = {
     "Kirjaudu uudelleen ja valitse synkronointi, niin ensimmäinen synkronointi tehdään loppuun. Jo kopioidut tiedostot säilyvät.",
   quotaHelp:
     "Mitään ei kopioitu. Kirjaudu uudelleen ja valitse vähemmän kansioita, tai vapauta tilaa tai pyydä ylläpitäjältä lisää ja yritä uudelleen.",
+  quotaRetry: "Kirjaudu uudelleen ja valitse synkronoitavat kansiot.",
   quotaNeeded: (needed: string, free: string) =>
     `Valitut tiedostot eivät mahdu tilaasi: tarvitaan ${needed}, vapaana ${free}`,
   retryHelp:
@@ -341,8 +347,15 @@ const fi = {
   skillFailed:
     "Agenttien tietokarttaa (~/.agents/skills/personal-data) ei saatu ajan tasalle. Se korjautuu, kun lisäät tai poistat tilin.",
 
-  waitingAdmin: "Odottaa palvelimen ylläpitäjän sovellusasetuksia",
-  unavailableHere: "Ei käytettävissä tällä palvelimella",
+  waitingAdmin: "Yhdistämiseen tarvitaan ylläpitäjän sovellusasetukset.",
+  ruleOffersNone: "Ylläpitäjä ei salli näiden tilien yhdistämistä.",
+  ruleNoRegisteredLevel:
+    "Ylläpitäjän sallimille tasoille ei ole rekisteröity sovellusta. Pyydä ylläpitäjältä apua.",
+  ruleLevelChoices:
+    "Ylläpitäjä on rajannut käyttöoikeuksia. Valitse käytettävissä oleva taso.",
+  rulePausesAccount:
+    "Ylläpitäjä on laittanut tilin tauolle. Tili ja salasana ovat tallella ja toimivat taas, kun sääntö poistuu. Voit myös poistaa tilin.",
+  unavailableHere: "Tähän palveluun ei voi yhdistää tältä palvelimelta.",
   connect: "Yhdistä…",
   intro:
     "Liitä muiden palvelujen tilisi, niin agenttisi voivat käyttää niiden tiedostoja, postia ja kalentereita.",
@@ -467,7 +480,11 @@ const fi = {
   close: "Sulje",
   restart: "Aloita alusta",
   quotaInsufficient: "Valitut tiedostot eivät mahdu kotihakemistosi kiintiöön.",
-  quotaUnknown: "Kotihakemiston vapaata tilaa ei voitu tarkistaa.",
+  quotaUnknown: "Vapaata tilaa ei saatu tarkistettua.",
+  quotaCheckFailed: (others: boolean): string =>
+    others
+      ? "Mitään ei kopioitu. Kirjautuminen säilyi: voit jatkaa ilman tiedostoja tai aloittaa valinnan alusta."
+      : "Mitään ei kopioitu. Kirjautuminen säilyi. Aloita alusta ja valitse kansiot uudelleen.",
   nothingCopied: "Mitään ei kopioitu.",
   keptOthers:
     "Kirjautuminen säilyi, joten tilin muut palvelut toimivat jo. Voit sulkea tämän ja jatkaa ilman tiedostoja, tai aloittaa alusta ja valita vähemmän kansioita.",
@@ -563,7 +580,7 @@ const fi = {
   notOffered: (site: string) => `${site} ei tarjoa tätä tasoa.`,
   level: "Taso",
   levelNeedsApp: (name: string) =>
-    `Ei käytössä tällä palvelimella. Taso vaatii palvelimelle oman ${name}-sovelluksen, jonka palvelimen ylläpitäjä lisää (Asetukset › Palvelimen ylläpito › Palvelinintegraatiot).`,
+    `Ei käytössä tällä palvelimella. Taso vaatii palvelimelle oman ${name}-sovelluksen, jonka palvelimen ylläpitäjä lisää (Asetukset › Palvelimen ylläpito › Integraatiot).`,
   signInAgainAt: (gen: string) =>
     `Kirjaudut uudelleen ${gen} sivulla. Uusi kirjautuminen korvaa vanhan.`,
   dropboxRevokes:
@@ -795,6 +812,8 @@ export const integrationsText = catalog(
       gitea: { git: "Git repositories as workspaces" },
       gitlab: { git: "gitlab.com or a company's own GitLab" },
     },
+    firstSyncBackups:
+      "Local files replaced or removed by a first sync are saved by date in ~/.local/share/rclone/first-sync-backups/ or in the older *-backups folders in the same rclone directory.",
     cloudFolder:
       "A synchronized Dropbox folder passes files between your own computer and the agent. Share screenshots there, for example, or ask the agent to save email attachments you want on your own computer there. Synchronize the same folder on your own computer too.",
     onDemandFiles:
@@ -948,6 +967,7 @@ export const integrationsText = catalog(
       sync_restarting: "Synchronization stopped, restarting",
       quota_full: "Quota full, synchronization stopped",
       unknown: "The state could not be found out",
+      paused: "Paused",
       pending_first_sync: "Checked after the first sync",
     },
     failure: {
@@ -992,8 +1012,10 @@ export const integrationsText = catalog(
     changeLevel: "Change level…",
     check: "Check",
     remove: "Remove…",
+    dropboxIdentityPending:
+      "Habitat could not identify this existing Dropbox account yet. Try Check again. If the sign-in has expired, remove the connection, choose to keep its files, and connect the account again.",
     appCredentialsMissing: (name) =>
-      `The server's ${name} app settings are missing or no longer valid, so agents cannot reach this account now and synchronization does not proceed. Your sign-in is kept. Ask the server's administrator to set the credentials (Settings › Server administration › Server integrations); after that the account continues.`,
+      `The server's ${name} app settings are missing or no longer valid, so agents cannot reach this account now and synchronization does not proceed. Your sign-in is kept. Ask the server's administrator to set the credentials (Settings › Server administration › Integrations); after that the account continues.`,
     toolMissing: (name) =>
       `${name} is not available on this server because the tool is missing. Your sign-in is kept; the account continues once the administrator has fixed the installation.`,
     stopSync: "Stop synchronization",
@@ -1001,6 +1023,7 @@ export const integrationsText = catalog(
       "Sign in again and choose synchronization, and the first synchronization is completed. Files already copied stay.",
     quotaHelp:
       "Nothing was copied. Sign in again and choose fewer folders, or free some space or ask the administrator for more and try again.",
+    quotaRetry: "Sign in again and choose the folders to sync.",
     quotaNeeded: (needed, free) =>
       `The chosen files do not fit in your space: ${needed} needed, ${free} free`,
     retryHelp:
@@ -1026,8 +1049,17 @@ export const integrationsText = catalog(
     skillFailed:
       "The agents' data map (~/.agents/skills/personal-data) could not be brought up to date. It is fixed when you add or remove an account.",
 
-    waitingAdmin: "Waiting for the server administrator's app settings",
-    unavailableHere: "Not available on this server",
+    waitingAdmin:
+      "The administrator needs to configure the app before you can connect.",
+    ruleOffersNone:
+      "The administrator has paused connections for this service.",
+    ruleNoRegisteredLevel:
+      "No application is registered for the levels the administrator allows. Ask the administrator for help.",
+    ruleLevelChoices:
+      "The administrator has limited access. Choose an available level.",
+    rulePausesAccount:
+      "The administrator has paused this account. The account and its password are kept and work again once the rule is lifted. You can also remove it.",
+    unavailableHere: "You can't connect to this service from this server.",
     connect: "Connect…",
     intro:
       "Connect your accounts on other services, and your agents can use their files, mail and calendars.",
@@ -1148,7 +1180,11 @@ export const integrationsText = catalog(
     restart: "Start over",
     quotaInsufficient:
       "The chosen files do not fit in your home directory's quota.",
-    quotaUnknown: "The home directory's free space could not be checked.",
+    quotaUnknown: "We couldn't check how much space is available.",
+    quotaCheckFailed: (others) =>
+      others
+        ? "Nothing was copied. You're still signed in: you can continue without files or start the selection over."
+        : "Nothing was copied. You're still signed in. Start over to choose folders again.",
     nothingCopied: "Nothing was copied.",
     keptOthers:
       "The sign-in was kept, so the account's other services already work. You can close this and continue without files, or start over and choose fewer folders.",
@@ -1242,7 +1278,7 @@ export const integrationsText = catalog(
     notOffered: (site) => `${site} does not offer this level.`,
     level: "Level",
     levelNeedsApp: (name) =>
-      `Not in use on this server. The level needs the server's own ${name} app, which the server's administrator adds (Settings › Server administration › Server integrations).`,
+      `Not in use on this server. The level needs the server's own ${name} app, which the server's administrator adds (Settings › Server administration › Integrations).`,
     signInAgainAt: (gen) =>
       `You sign in again on the ${gen} page. The new sign-in replaces the old one.`,
     dropboxRevokes:

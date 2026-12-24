@@ -3,9 +3,10 @@
 Generated from web/src/app/placeNavigation.ts; do not edit.
 
 ```tsx
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef } from "react";
 import {
   type Location,
+  UNSAFE_DataRouterContext,
   useLocation,
   useNavigate,
   useSearchParams,
@@ -35,12 +36,23 @@ export function usePlaceSearchParams() {
   return [params, set] as const;
 }
 
-export function usePlaceNavigation(origin?: Location) {
+export function usePlaceNavigation(
+  backdrop?: (route: Location) => Location | undefined,
+) {
   const route = useLocation();
-  const location = origin ?? route;
+  const rendered = backdrop?.(route) ?? route;
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
   const navigate = useNavigate();
   return (href: string) => {
-    if (location.pathname === href) {
+    // A transition can commit in the router before the rail rerenders. Read
+    // the whole committed entry (including its state) when the action runs.
+    const active = router?.state.location ?? route;
+    const location = backdrop?.(active) ?? active;
+    // Don't reverse the click's intent while the control still shows the
+    // previous route: a stale open must not close, or a stale close reopen.
+    const closing = location.pathname === href;
+    if (closing !== (rendered.pathname === href)) return;
+    if (closing) {
       const background = placeBackground(location);
       // Resolve the return explicitly: Settings or a linked detail may have
       // added history entries since this place opened. Back could reopen them.

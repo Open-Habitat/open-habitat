@@ -6,15 +6,17 @@ Generated from web/src/text/agentMessage.ts; do not edit.
 import { catalog } from "../i18n";
 
 // A received message is a letter; a sent message is a work row that opens
-// to show its text. The status on the row is what was known at send time.
+// to show its text. Its status is what the send did, in the past tense: the
+// row does not follow the other conversation, so "waiting" would stay on it
+// after the message was read and answered.
 const fi = {
   from: (name: string) => `Viesti keskustelusta ${name}`,
   to: (name: string) => `Viesti keskusteluun ${name}`,
   sentAction: "Lähetti viestin",
   status: {
     sent: "Lähetetty",
-    queued: "Jonossa",
-    held: "Odottaa toimitusta",
+    queued: "Meni jonoon",
+    held: "Jäi odottamaan toimitusta",
   },
   quote: (who?: string, time?: string) =>
     who && time
@@ -37,7 +39,7 @@ export const agentMessageText = catalog(fi, {
   status: {
     sent: "Sent",
     queued: "Queued",
-    held: "Awaiting delivery",
+    held: "Held for delivery",
   },
   quote: (who, time) =>
     who && time

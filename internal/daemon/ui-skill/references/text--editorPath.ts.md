@@ -7,7 +7,7 @@ import { catalog } from "../i18n";
 
 export const editorPathText = catalog(
   {
-    root: "Työtila",
+    root: "Tiedostot",
     path: "Polku",
     lastOpened: "Habitatissa viimeksi avatun tiedoston polku",
     lastOpenedHint: (path: string) => `Avattu viimeksi Habitatissa: ${path}`,
@@ -36,7 +36,7 @@ export const editorPathText = catalog(
       "Luontia ei voitu vahvistaa. Tarkista kansion sisältö ennen kuin yrität uudelleen.",
   },
   {
-    root: "Workspace",
+    root: "Files",
     path: "Path",
     lastOpened: "Path of the file last opened through Habitat",
     lastOpenedHint: (path: string) => `Last opened through Habitat: ${path}`,

@@ -71,6 +71,8 @@ export const signInText = catalog(
     logoutRetry: "Try signing out again",
   },
   {
+    verifiedEmailDetail:
+      "Ask your administrator to check the email address on your organisation account.",
     deniedDetail:
       "Your account may not have access to this server. Ask the server's administrator to allow it. If your access comes through a GitHub organisation, check that you signed in with the right GitHub account.",
     membershipDetail:

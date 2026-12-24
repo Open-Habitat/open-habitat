@@ -9,9 +9,12 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "workspace-header-c2a", "landed": true },
     { "id": "conversation-handoff", "landed": true },
     { "id": "microsoft-folder-pin", "landed": true },
+    { "id": "microsoft-protected", "landed": true },
     { "id": "reply-display-hint", "landed": true },
+    { "id": "open-question-pages", "landed": true },
     { "id": "subscription-usage", "landed": true },
     { "id": "internal-sharing", "landed": true },
+    { "id": "following-shares", "landed": true },
     { "id": "antigravity-conversations", "landed": true },
     { "id": "site-text", "landed": true },
     { "id": "site-rules", "landed": true },
@@ -49,9 +52,9 @@ Generated from internal/experimental/catalog.json; do not edit.
       "site-api-keys": {
         "name": "Palveluavaimet",
         "desc": "Jaa palvelimen agenteille pääsy yhteisiin rajapintoihin näyttämättä niille avainta.",
-        "where": "Asetukset › Palvelin.",
-        "shows": "Avaimet ja niiden sallitut osoitteet. Testaa yhteys ennen tallennusta.",
-        "needs": "Ylläpitäjän oikeudet. Kokeilun sammuttaminen piilottaa asetukset, mutta ei poista tallennettuja avaimia käytöstä.",
+        "where": "Asetukset › Palvelin ja Asetukset › Käyttö.",
+        "shows": "Ylläpitäjälle avaimet, niiden sallitut osoitteet, päivärajat ja käyttöraportti. Jokaiselle oma käyttö ja päiväraja sekä ilmoitus keskustelussa, kun raja on täynnä.",
+        "needs": "Avainten ja rajojen hallintaan ylläpitäjän oikeudet. Kokeilun sammuttaminen piilottaa näkymät, mutta ei poista tallennettuja avaimia tai rajoja käytöstä.",
         "caption": "Palveluavaimet"
       },
       "site-rules": {
@@ -94,6 +97,22 @@ Generated from internal/experimental/catalog.json; do not edit.
         "needs": "Vihje välittyy mallipalvelulle viestisi yhteydessä. Claude-tilausyhteydessä vihjettä ei käytetä. Pelkkä lukeminen ei lähetä vihjettä eikä käynnistä agenttia.",
         "caption": "Vihje seuraavan viestin mukana"
       },
+      "open-question-pages": {
+        "name": "Avoimen kysymyksen sivu",
+        "desc": "Lue, miksi agentti kysyy ja mitä vaihtoehdoista seuraa.",
+        "where": "Viestikentän yläpuolella: Avoimet kysymykset.",
+        "shows": "Agentin selitys ja vastausnapit. Voit vastata myös omin sanoin.",
+        "needs": "Agentti saa uudet kentät seuraavan kerran, kun sen Pi käynnistyy.",
+        "caption": "Lisätietoa"
+      },
+      "following-shares": {
+        "name": "Jako seuraa uusia versioita",
+        "desc": "Jaa tuotos kerran. Kun agenttisi tekee siitä uuden version samassa keskustelussa, valitut henkilöt näkevät sen heti.",
+        "where": "Tuotoksen kortissa ja jakovalikossa, kun jaat palvelimen sisällä.",
+        "shows": "Kortti kertoo, mikä versio muilla näkyy, ja yksi painallus palauttaa aiemman ja pysäyttää päivitykset. Vastaanottaja näkee päivityksen ajan ja agentin yhden rivin muutoksesta.",
+        "needs": "Kytke päälle myös Jakaminen palvelimen sisällä. Agentti voi näin vaihtaa sisällön, jonka muut jo näkevät, mutta se ei voi muuttaa saajia. Julkinen linkki ja aiemmat jaot eivät ala päivittyä itsestään. Sammuttaminen ei pysäytä jo seuraavia jakoja: pysäytä ne kortista.",
+        "caption": "Palauta aiempi versio"
+      },
       "internal-sharing": {
         "name": "Jakaminen palvelimen sisällä",
         "desc": "Jaa näkymä tai tiedostot valitsemillesi palvelimen käyttäjille ilman julkista linkkiä.",
@@ -101,6 +120,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Vastaanottaja näkee vain jaetun version. Voit perua jaon samasta valikosta.",
         "needs": "Ylläpitäjän pitää sallia sisäinen jakaminen. Vastaanottajan ei tarvitse kytkeä kokeilua päälle. Kokeilun sammuttaminen ei peru jakoja.",
         "caption": "Valitut henkilöt"
+      },
+      "microsoft-protected": {
+        "name": "Suojattu Microsoft-yhteys",
+        "desc": "Kirjaudu Microsoftiin niin, ettei agentti näe kirjautumista, ja päätä itse, mitä se saa tehdä.",
+        "where": "Asetukset › Tiedot agenteille › Suojattu Microsoft-yhteys.",
+        "shows": "Tässä versiossa agentti voi etsiä SharePoint-tiedostoja ja ladata niitä, lukea sähköpostia ja kirjoittaa luonnoksia. Se ei voi lähettää viestejä. Sallit jokaisen erikseen, ja aluksi kaikki on estetty.",
+        "needs": "Ylläpitäjän hyväksymä organisaatio. Nykyiset Microsoft-yhteydet eivät muutu. Kokeilun sammuttaminen piilottaa yhteyden mutta ei katkaise sitä.",
+        "caption": "Mitä agentti saa"
       },
       "microsoft-folder-pin": {
         "name": "Microsoft-kansio palvelimella",
@@ -156,7 +183,8 @@ Generated from internal/experimental/catalog.json; do not edit.
     "where": "Missä",
     "shows": "Mitä näkyy",
     "needs": "Edellyttää",
-    "coming": "Tulossa. Tämä versio ei vielä näytä ominaisuutta; valintasi tulee voimaan, kun se on valmis."
+    "coming": "Tulossa. Tämä versio ei vielä näytä ominaisuutta; valintasi tulee voimaan, kun se on valmis.",
+    "pausedByRule": "Ylläpitäjä on jättänyt tämän kokeilun pois tältä palvelimelta, joten se on tauolla. Valintasi on tallessa ja tulee taas voimaan, kun kokeilu sallitaan."
   },
   "en": {
     "features": {
@@ -187,9 +215,9 @@ Generated from internal/experimental/catalog.json; do not edit.
       "site-api-keys": {
         "name": "Site API keys",
         "desc": "Give the site's agents access to shared APIs without showing them the keys.",
-        "where": "Settings › Server.",
-        "shows": "Keys and their allowed hosts. Test the connection before saving.",
-        "needs": "Administrator rights. Turning off the experiment hides the settings, but saved keys still work.",
+        "where": "Settings › Server and Settings › Usage.",
+        "shows": "For administrators, the keys, their allowed hosts, daily limits and a usage report. For everyone, their own use and daily limit, and a notice in the conversation when the limit is reached.",
+        "needs": "Administrator rights to manage keys and limits. Turning off the experiment hides these views, but saved keys and limits still apply.",
         "caption": "Site API keys"
       },
       "site-rules": {
@@ -232,6 +260,22 @@ Generated from internal/experimental/catalog.json; do not edit.
         "needs": "The hint goes to the model provider with your message. It isn't used with a Claude subscription connection. Reading alone doesn't send a hint or start the agent.",
         "caption": "Hint with your next message"
       },
+      "open-question-pages": {
+        "name": "Open question pages",
+        "desc": "Read why the agent is asking and what each choice would mean.",
+        "where": "Above the message field: Open questions.",
+        "shows": "The agent’s explanation and answer buttons. You can also answer in your own words.",
+        "needs": "The agent gets the new fields the next time its Pi starts.",
+        "caption": "More details"
+      },
+      "following-shares": {
+        "name": "Shares that follow new versions",
+        "desc": "Share an output once. When your agent makes a new version in the same conversation, the people you selected see it right away.",
+        "where": "On the output’s card and in its sharing menu when you share within the server.",
+        "shows": "The card says which version others see, and one press goes back to an earlier one and pauses updates. Recipients see when it was updated and your agent’s one-line note on what changed.",
+        "needs": "Also turn on Sharing within the server. Your agent can then replace content others already see, but can’t change who sees it. Public links and existing shares don’t start updating by themselves. Turning this off doesn’t pause shares that already follow: pause them from the card.",
+        "caption": "Go back to a version"
+      },
       "internal-sharing": {
         "name": "Sharing within the server",
         "desc": "Share a view or files with selected people on this server without making a public link.",
@@ -239,6 +283,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Recipients see only the version you shared. You can withdraw access from the same menu.",
         "needs": "Your administrator must allow internal sharing. Recipients don’t need to turn on the experiment. Turning it off doesn’t withdraw existing shares.",
         "caption": "Selected people"
+      },
+      "microsoft-protected": {
+        "name": "Protected Microsoft connection",
+        "desc": "Sign in to Microsoft without the agent ever seeing the sign-in, and decide what it may do.",
+        "where": "Settings › Data for agents › Protected Microsoft connection.",
+        "shows": "In this version the agent can find and download SharePoint files, read mail and write drafts. It cannot send messages. You allow each one separately, and at first everything is blocked.",
+        "needs": "Your administrator must have approved your workplace. Your current Microsoft connections don't change. Turning the experiment off hides the connection but does not disconnect it.",
+        "caption": "What the agent may do"
       },
       "microsoft-folder-pin": {
         "name": "Microsoft folder on the server",
@@ -294,7 +346,8 @@ Generated from internal/experimental/catalog.json; do not edit.
     "where": "Where",
     "shows": "What shows",
     "needs": "Needs",
-    "coming": "Coming. This version does not show the feature yet; your choice takes effect when it is ready."
+    "coming": "Coming. This version does not show the feature yet; your choice takes effect when it is ready.",
+    "pausedByRule": "Your administrator has left this experiment out on this server, so it is paused. Your choice is kept and applies again once the experiment is allowed."
   }
 }
 ```

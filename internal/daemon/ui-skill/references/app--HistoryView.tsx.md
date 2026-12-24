@@ -4,6 +4,7 @@ Generated from web/src/app/HistoryView.tsx; do not edit.
 
 ```tsx
 import {
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
@@ -21,6 +22,7 @@ import {
   ConversationTimeline,
   InlineNotice,
   Markdown,
+  type RailRename,
   UnknownEvent,
   UserMessage,
 } from "../components";
@@ -128,6 +130,7 @@ import {
   useReturnToPlace,
   visibleEntryKeys,
 } from "./useReadingPosition";
+import { useSettledWarning } from "./useSettledWarning";
 import { useTranscriptOpening } from "./useTranscriptOpening";
 import { NoticeEntry, useAssetsControl } from "./ViewHost";
 import { useWorkerRefusalRows } from "./WorkerRefusalRows";
@@ -199,6 +202,25 @@ const scheduler = () => scheduleWords.scheduler;
 
 // A tab-local preference changes presentation only, never the native block.
 const resultEdge = new Map<string, "head" | "tail">();
+
+/** Whether the element has come into view; it stays true after that. */
+function useSeen(place: RefObject<HTMLElement | null>, wanted: boolean) {
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!wanted || seen || !place.current) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setSeen(true);
+      return;
+    }
+    const observer = new IntersectionObserver((rows) => {
+      if (rows.some((row) => row.isIntersecting)) setSeen(true);
+    });
+    observer.observe(place.current);
+    return () => observer.disconnect();
+  }, [place, wanted, seen]);
+  return seen;
+}
+
 function ReadableBlock({
   block,
   index,
@@ -211,8 +233,12 @@ function ReadableBlock({
   hasImage = false,
   part,
   loadMissingPreview = false,
+  picture = false,
 }: {
   loadMissingPreview?: boolean;
+  /** An image somebody sent: it is read when it comes into view and
+   * shows as the picture alone. Other image blocks wait for a press. */
+  picture?: boolean;
   hasImage?: boolean;
   part?: "skill_arguments";
   plainText?: boolean | "user" | "command";
@@ -249,9 +275,13 @@ function ReadableBlock({
   const [loadedFor, setLoadedFor] = useState(source);
   const current = useRef(source);
   current.current = source;
+  const place = useRef<HTMLDivElement>(null);
+  const seen = useSeen(place, picture);
   if (loadedFor !== source) {
     setLoadedFor(source);
-    setLoaded(undefined);
+    // A sent message does not change when the conversation goes on, so its
+    // picture stays instead of being read again for every new revision.
+    if (!picture || !loaded?.complete) setLoaded(undefined);
     setPending(false);
     setFailed(false);
   }
@@ -322,8 +352,11 @@ function ReadableBlock({
       if ((error as Error).message === "identity_lost") onLogin?.();
       else setFailed(true);
     } finally {
-      request.current = null;
-      setPending(false);
+      // A read that a newer source replaced leaves that one's state alone.
+      if (request.current === controller) {
+        request.current = null;
+        setPending(false);
+      }
     }
   };
   // Thinking can consume the entry's entire preview budget. A saved reply
@@ -341,6 +374,13 @@ function ReadableBlock({
     agentId,
     revision,
   ]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: as above; a failed read waits for the next revision or a press.
+  useEffect(() => {
+    if (picture && seen && block.readable && !loaded?.complete) void more();
+  }, [picture, seen, source, block.readable]);
+  // A read of a revision the conversation has just passed is refused, and
+  // the next revision reads again: that is not a failure to show.
+  const pictureFailed = useSettledWarning(picture && failed, source);
   const control =
     block.readable && agentId && revision && !loaded?.complete ? (
       <Button
@@ -423,25 +463,30 @@ function ReadableBlock({
           {warning}
         </div>
       );
-    case "image":
+    case "image": {
+      const shown =
+        loaded?.complete &&
+        loaded.data &&
+        ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(
+          loaded.mediaType,
+        ) ? (
+          <img
+            className="ah-history-image"
+            alt={txt.imageAlt}
+            src={`data:${loaded.mediaType};base64,${loaded.data}`}
+          />
+        ) : null;
       return (
-        <div>
-          <p>{txt.image(block.mime_type || txt.unknownFormat)}</p>
-          {loaded?.complete &&
-          loaded.data &&
-          ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(
-            loaded.mediaType,
-          ) ? (
-            <img
-              className="ah-history-image"
-              alt={txt.imageAlt}
-              src={`data:${loaded.mediaType};base64,${loaded.data}`}
-            />
-          ) : null}
-          {control}
-          {warning}
+        <div ref={place}>
+          {picture && shown ? null : (
+            <p>{txt.image(block.mime_type || txt.unknownFormat)}</p>
+          )}
+          {shown}
+          {!picture || pictureFailed ? control : null}
+          {!picture || pictureFailed ? warning : null}
         </div>
       );
+    }
     case "toolCall":
       return (
         <details>
@@ -1932,7 +1977,23 @@ export function prepareSavedTimeline(
           <ParticipantMessage
             fact={entry.participant_message}
             at={at === undefined ? undefined : messageClock(at)}
-          />
+          >
+            {entry.blocks?.map((block, index) =>
+              block.type === "image" ? (
+                <ReadableBlock
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the native block index is its address.
+                  key={`${entry.entry_key}:${index}`}
+                  picture
+                  block={block}
+                  index={index}
+                  entryKey={entry.entry_key}
+                  agentId={agentId}
+                  revision={revision}
+                  onLogin={onLogin}
+                />
+              ) : null,
+            )}
+          </ParticipantMessage>
         ),
       });
       lastDay = dayOf(entry) ?? lastDay;
@@ -2199,7 +2260,7 @@ function HistoryViewContent({
   archiveNotice?: React.ReactNode;
   onArchive?: () => void;
   onTitleComplete?: () => void;
-  onRename?: (id: string, name: string) => Promise<void>;
+  onRename?: Pick<RailRename, "save" | "state">;
   csrf?: string;
   restoreBlockedReason?: string;
   archiveBusy?: boolean;
@@ -2402,8 +2463,10 @@ function HistoryViewContent({
     if (Math.abs(shift) >= 1) viewport.scrollTop += shift;
     if (row) anchoredAt.current = viewport.scrollTop;
   }, [entries, agent.agent_id, recapAfter]);
+  // Opening can reveal deferred rows in this commit. Install the observer
+  // and input handlers before those rows can paint, not afterward.
   // biome-ignore lint/correctness/useExhaustiveDependencies: observe the timeline children mounted by this history window.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const viewport = stream.current;
     if (!viewport) return;
     const readerInput = () => {
@@ -2579,6 +2642,10 @@ function HistoryViewContent({
       setBusy(false);
     }
   };
+  const turnChangesScope = useMemo(
+    () => ({ path: workspacePath }),
+    [workspacePath],
+  );
   return (
     <ConversationFrame terminalDock={shell.dock}>
       <AgentHeader
@@ -2634,9 +2701,18 @@ function HistoryViewContent({
                 availability: mayWrite
                   ? { state: "enabled" }
                   : { state: "disabled", reason: blockedReason },
+                state: onRename?.state?.(
+                  agent.agent_id,
+                  agent.worktree_id ?? workspaceId,
+                ),
                 onSave: async (name) => {
                   try {
-                    if (onRename) await onRename(agent.agent_id, name);
+                    if (onRename)
+                      await onRename.save(
+                        agent.agent_id,
+                        name,
+                        agent.worktree_id ?? workspaceId,
+                      );
                     else
                       await renameConversation(
                         agent.agent_id,
@@ -2707,7 +2783,7 @@ function HistoryViewContent({
             description={txt.cutOffDetail}
           />
         )}
-        <TurnChangesRoot.Provider value={workspacePath}>
+        <TurnChangesRoot.Provider value={turnChangesScope}>
           <AgentMessageContext.Provider value={agentMessageControls}>
             <ConversationTimeline
               state={

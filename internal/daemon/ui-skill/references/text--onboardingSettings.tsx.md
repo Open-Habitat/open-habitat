@@ -202,6 +202,10 @@ const fi = {
     invalid_key: "Avain ei kelpaa valitulle palvelulle.",
     anthropic_workspace_key_required:
       "Anthropic-avain on organisaatiokohtainen. Valitse Claude Consolessa työtila ja käytä siihen rajattua avainta.",
+    onboarding_rules_conflict:
+      "Sivuston sääntö sulkee tämän palvelun pois. Valitse sallittu palvelu tai muuta sääntöä.",
+    site_rules_unavailable:
+      "Sivuston sääntöjä ei voi lukea, joten tekoälypalvelut ovat tauolla.",
     onboarding_world_conflict:
       "Tämä palvelu ei kuulu palvelimen mallien maailmaan. Tarkista Palvelin-asetus ja valitse siihen kuuluva palvelu.",
     admin_required: "Ylläpito-oikeutesi on poistettu.",
@@ -438,6 +442,10 @@ export const onboardingSettingsText = catalog(fi, {
     invalid_key: "The key is not valid for the chosen service.",
     anthropic_workspace_key_required:
       "This Anthropic key is not scoped to one workspace. Select a workspace in the Claude Console and use a key scoped to it.",
+    onboarding_rules_conflict:
+      "A site rule excludes this service. Choose an allowed service or change the rule.",
+    site_rules_unavailable:
+      "The site rules can't be read, so AI services are paused.",
     onboarding_world_conflict:
       "This service is outside the server's model world. Check the Server settings and choose a service in that world.",
     admin_required: "Your administrator rights have been removed.",

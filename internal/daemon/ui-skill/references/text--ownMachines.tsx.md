@@ -61,6 +61,8 @@ const fi = {
     "Jos käyttäjäsi on järjestelmänvalvoja, PowerShellissä, joka on avattu järjestelmänvalvojana:",
   tsPill: {
     unavailable: "Ei saatavilla",
+    site_paused: "Ylläpitäjä keskeytti",
+    rules_unavailable: "Käyttörajoja ei voitu tarkistaa",
     off: "Ei yhdistetty",
     stopped: "Pysähtynyt",
     login: "Odottaa kirjautumista",
@@ -72,6 +74,10 @@ const fi = {
   tsDesc: "Habitatin yhteys omaan verkkoosi",
   tsUnavailable:
     "Tämä palvelin ei vielä tarjoa Tailscalea. Palvelimen ylläpitäjä ottaa sen käyttöön; sinun ei tarvitse asentaa mitään.",
+  tsPaused:
+    "Ylläpitäjä on keskeyttänyt Habitatin Tailscale-yhteyden. Tallennetut koneet ja etäkoneiden SSH-avainten poistokomennot ovat yhä käytettävissä.",
+  tsRulesUnavailable:
+    "Tailscalen käyttörajoja ei voitu tarkistaa. Tallennetut koneet ja SSH-avainten poistokomennot näkyvät yhä. Yritä uudelleen tai pyydä ylläpitäjältä apua.",
   tsStopped:
     "Habitatin Tailscale-laite on tililläsi, mutta se ei ole käynnissä.",
   start: "Käynnistä",
@@ -117,12 +123,10 @@ const fi = {
       Muuten osoitteessa vastaa jokin muu kuin koneesi.
     </>
   ),
-  asleep: (name: string): ReactNode => (
-    <>
-      <b>{name} ei vastaa.</b> Kone on luultavasti unessa tai Tailscale on
-      suljettu. Agentti yrittää uudelleen, kun pyydät.
-    </>
-  ),
+  machineUnreachable: (name: string) => `Koneeseen ${name} ei saatu yhteyttä.`,
+  sshUnreachable: (name: string) => `${name} on verkossa, mutta SSH ei vastaa.`,
+  asleep:
+    "Kone voi olla unessa tai Tailscale suljettuna. Agentti yrittää uudelleen, kun pyydät.",
   gone: (name: string): ReactNode => (
     <>
       <b>{name} ei ole enää Tailscale-verkossasi.</b> Agentti ei pääse siihen,
@@ -354,8 +358,9 @@ const fi = {
   matches: "Täsmää, tallenna",
   next: "Seuraava",
   signInAgain: "Kirjaudu uudelleen.",
-  uncertain: "Tulosta ei saatu varmistettua. Tiedot luettiin uudelleen.",
-  readFailed: "Koneiden tietoja ei voitu lukea. Yritä uudelleen.",
+  uncertain: "Muutoksen tulosta ei saatu. Tarkista koneen tiedot.",
+  checkUnread: "Yhteyden tarkistuksen tulosta ei saatu.",
+  readFailed: "Koneiden tietoja ei voitu lukea.",
   retry: "Yritä uudelleen",
   reading: "Luetaan koneita…",
   unknown: "ei tiedossa",
@@ -428,6 +433,8 @@ export const ownMachinesText = catalog(fi, {
     "If your user is an administrator, in PowerShell opened as administrator:",
   tsPill: {
     unavailable: "Unavailable",
+    site_paused: "Paused by administrator",
+    rules_unavailable: "Could not check limits",
     off: "Not connected",
     stopped: "Stopped",
     login: "Waiting for sign-in",
@@ -439,8 +446,12 @@ export const ownMachinesText = catalog(fi, {
   tsDesc: "Habitat's connection to your own network",
   tsUnavailable:
     "This server does not offer Tailscale yet. The server's administrator turns it on; you need not install anything.",
+  tsPaused:
+    "The administrator has paused Habitat’s Tailscale connection. Saved machines and commands to remove remote SSH key entries are still available.",
+  tsRulesUnavailable:
+    "The Tailscale limits could not be checked. Saved machines and SSH key removal commands are still listed. Try again or ask the administrator for help.",
   tsStopped:
-    "Habitat's Tailscale device is on your account, but it is not running.",
+    "Habitat’s Tailscale device is on your account, but it is not running.",
   start: "Start",
   tsPending: "Signing in to Tailscale is under way.",
   continue: "Continue",
@@ -485,12 +496,10 @@ export const ownMachinesText = catalog(fi, {
       again. Otherwise something other than your machine answers at the address.
     </>
   ),
-  asleep: (name) => (
-    <>
-      <b>{name} does not answer.</b> The machine is probably asleep or Tailscale
-      is closed. The agent tries again when you ask.
-    </>
-  ),
+  machineUnreachable: (name) => `Could not connect to ${name}.`,
+  sshUnreachable: (name) => `${name} is online, but SSH did not answer.`,
+  asleep:
+    "The machine may be asleep or Tailscale may be closed. The agent tries again when you ask.",
   gone: (name) => (
     <>
       <b>{name} is no longer in your Tailscale network.</b> The agent cannot
@@ -725,9 +734,9 @@ export const ownMachinesText = catalog(fi, {
   matches: "Matches, save",
   next: "Next",
   signInAgain: "Sign in again.",
-  uncertain:
-    "The result could not be confirmed. The information was read again.",
-  readFailed: "The machines could not be read. Try again.",
+  uncertain: "Could not confirm the change. Check the machine’s details.",
+  checkUnread: "Could not read the result of the connection check.",
+  readFailed: "Could not read the machine list.",
   retry: "Try again",
   reading: "Reading machines…",
   unknown: "unknown",

@@ -24,9 +24,10 @@ import controls from "./Controls.module.css";
 import { Icon } from "./Icon";
 import { Surface } from "./Surface";
 import "./Multiplayer.css";
+import { ServiceFailureRow } from "./ServiceFailureRow";
 import "./ServerBrowser.css";
 import "./TurnChanges.css";
-import { factSeparator } from "../i18n/facts";
+import { colon, factSeparator, listComma } from "../i18n/facts";
 import { isImeKey } from "./ime";
 
 type Text = typeof serverBrowserText.fi;
@@ -53,6 +54,8 @@ export function browserRailWords(
 ): { shown: ReactNode; said: string } {
   const count = txt.windows(windows);
   switch (summary.kind) {
+    case "unavailable":
+      return { shown: txt.rail.unavailable, said: txt.rail.said.unavailable };
     case "stopped":
       return busy === "start"
         ? { shown: txt.rail.starting, said: txt.rail.said.starting }
@@ -302,7 +305,7 @@ function VisitDetail({
                 <time>{a.at !== undefined ? clock(a.at) : ""}</time>
                 <span className="sb-card-title">{txt.card.action[a.kind]}</span>
                 <code className="sb-card-path">
-                  {a.files?.join(", ") ??
+                  {a.files?.join(listComma()) ??
                     a.selector ??
                     (a.page ? host(a.page.origin) + a.page.path : "")}
                 </code>
@@ -530,6 +533,7 @@ export type FrameAgent = "idle" | "busy" | "waits";
  * that could not be typed, or a copy the browser did not let through). */
 export type FrameToast = {
   text: string;
+  notSent?: boolean;
   action?: { label: string; run: () => void };
 };
 
@@ -567,7 +571,11 @@ export function BrowserPanel({
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the bounded request region must be keyboard-scrollable
           tabIndex={0}
         >
-          <b>{txt.frame.says}:</b> <span>{says}</span>
+          <b>
+            {txt.frame.says}
+            {colon()}
+          </b>
+          <span>{says}</span>
         </section>
       ) : null}
       {children}
@@ -929,24 +937,34 @@ export function BrowserFrame({
               </ControlButton>
             </div>
           ) : null}
-          <p
-            className="sb-toast"
-            role="status"
-            aria-live="polite"
-            data-testid="browser-toast"
-          >
-            {toast?.text ?? ""}
-            {toast?.action ? (
-              <button
-                type="button"
-                className="sb-toast-action"
-                data-testid="browser-toast-action"
-                onClick={toast.action.run}
-              >
-                {toast.action.label}
-              </button>
-            ) : null}
-          </p>
+          {toast?.notSent ? (
+            <ServiceFailureRow
+              className="sb-failure-toast"
+              status="info"
+              announce="status"
+              data-testid="browser-toast"
+              message={toast.text}
+            />
+          ) : (
+            <p
+              className="sb-toast"
+              role="status"
+              aria-live="polite"
+              data-testid="browser-toast"
+            >
+              {toast?.text ?? ""}
+              {toast?.action ? (
+                <button
+                  type="button"
+                  className="sb-toast-action"
+                  data-testid="browser-toast-action"
+                  onClick={toast.action.run}
+                >
+                  {toast.action.label}
+                </button>
+              ) : null}
+            </p>
+          )}
         </div>
       </div>
     </div>

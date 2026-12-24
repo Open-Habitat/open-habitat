@@ -22,7 +22,7 @@ const fi = {
   previewEmpty: "Tyhjää tekstiä ei näytetä.",
   editor: "Sääntöteksti",
   effect:
-    "Uusi henkilö kuittaa tekstin ennen Ohjeet agentille -vaihetta. Jo liittyneet näkevät sen kohdassa Asetukset › Tili › Ohjeet agentille ilman uutta kuittausta.",
+    "Uusi henkilö kuittaa tekstin ennen Ohjeet agentille -vaihetta tai ennen kuin avaa ensimmäisen hänelle jaetun tuotoksen. Jo liittyneet näkevät sen kohdassa Asetukset › Tili › Ohjeet agentille ilman uutta kuittausta.",
   reach:
     "Teksti tulee uusiin ja uudelleen käynnistettyihin Pi-keskusteluihin sekä päätteen ja Taskfleetin käynnistämiin istuntoihin, kun ne käyttävät Habitatin mukana toimitettua Pi-käynnistintä. Itse asennetut Pi-versiot ja muut agenttiohjelmat eivät saa tekstiä automaattisesti.",
   save: "Tallenna teksti",
@@ -62,7 +62,7 @@ export const siteTextCopy = catalog(fi, {
   previewEmpty: "Empty text is not shown.",
   editor: "Rules text",
   effect:
-    "New people acknowledge this just before Agent instructions. People who have already joined see it in Settings › Account › Agent instructions without acknowledging it again.",
+    "New people acknowledge this just before Agent instructions, or before they first open something shared with them. People who have already joined see it in Settings › Account › Agent instructions without acknowledging it again.",
   reach:
     "New or restarted Habitat Pi conversations get the text, as do terminal sessions and Taskfleet workers that use Habitat’s shipped Pi launcher. Separately installed Pi versions and other agent programs don’t get it automatically.",
   save: "Save text",

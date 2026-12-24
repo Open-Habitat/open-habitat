@@ -110,108 +110,116 @@ const fi = {
     "Vastausta ei saatu. Tarkista pääsyavaimet ennen uutta yritystä.",
   saved: "Pääsyavain tallennettu. Kirjaudu sillä sisään.",
 };
-export const localSignInText = catalog(fi, {
-  title: "Sign-in",
-  keys: "Devices and passkeys",
-  welcome: "Welcome back",
-  signIn: "Sign in with a passkey",
-  signInIntro: (host: string) => `Sign in to ${host} with a passkey.`,
-  organisationIntro: "Sign in with your organization account.",
-  organisationSignIn: "Sign in with your organization",
-  ownerSignIn: "Owner’s passkey",
-  ownerRecovery: (command: ReactNode) => (
-    <>The owner can recover access with {command}.</>
-  ),
-  recoveryHelp: (command: ReactNode) => (
-    <>
-      Lost your passkey? The operator can recover the owner’s account with{" "}
-      {command}. If you joined by invitation, try a passkey saved on another
-      device.
-    </>
-  ),
-  setup: "First setup",
-  invite: "Invitation",
-  inviteTitle: "Create your Habitat account",
-  signInLinkTitle: "Sign-in link",
-  inviteIntro: (host: string, inviter?: string) =>
-    inviter
-      ? `${inviter} invited you to ${host}. Choose an account name and create a passkey.`
-      : `You’ve been invited to ${host}. Choose an account name and create a passkey.`,
-  revoked: "An administrator revoked this invitation.",
-  invitesDisabled: "This server isn’t accepting invitations right now.",
-  setupTitle: "Set up the server as its owner",
-  setupIntro: (host: string) =>
-    `This link makes you the owner of ${host}. No password: you sign in with a passkey.`,
-  display: "Your name",
-  displayHint: "Shown in Habitat and to people you invite.",
-  account: "Linux account name",
-  taken: "This name is already in use.",
-  invalidName:
-    "Start with a lowercase letter; use lowercase letters, numbers, hyphens or underscores.",
-  ssh: "The suggestion is your SSH account. Habitat needs a separate account so browser agents do not inherit its sudo rights.",
-  create: "Create a passkey",
-  recoverCreate: "Create a new passkey",
-  freeFirst: "Choose an available account name first.",
-  nameFirst: "Enter your name first.",
-  expires: (at: string) =>
-    `The link works until ${at} and is used only when the passkey is created.`,
-  sync: "Synced passkeys follow you to devices using the same Apple or Google account.",
-  recovery: "Recover access",
-  recoveryTitle: "Add a new passkey for the owner",
-  oldTitle: "Remove the old passkeys?",
-  oldHint:
-    "If a passkey was lost or a device stolen, remove it so it can no longer sign in.",
-  oldNext:
-    "Your old passkeys still work. You can remove lost ones in the next step.",
-  keep: "Keep all",
-  finish: "Remove selected and continue",
-  continue: "Continue",
-  loading: "Loading…",
-  retry: "Try again",
-  add: "Add a passkey",
-  rename: "Rename",
-  remove: "Remove",
-  save: "Save",
-  cancel: "Cancel",
-  keyName: "Passkey name",
-  unnamed: "Passkey",
-  current: "this session",
-  currentLink: "this session · via device link",
-  synced: "Can sync to your other devices",
-  deviceBound: "Only on this device",
-  never: "Not used yet",
-  dates: (created: string, used: string) =>
-    `Added ${created} · last used ${used}`,
-  last: "You cannot remove your last passkey. Add another passkey first.",
-  verifyTitle: "Confirm with a passkey first",
-  verify: "Confirm and continue",
-  verifyRemove: "Confirm and remove",
-  why: "It has been over 10 minutes since you last used a passkey in this browser, so Habitat checks that it is you, not someone using a browser left open.",
-  verifyStep: "Confirm with a passkey you already have.",
-  createStep: "Choose where to save the new passkey.",
-  removeTitle: (name: string) => `Remove ${name}?`,
-  removeHint:
-    "This passkey will no longer work, and browsers signed in with it will be signed out. You can remove the key left on your device in its settings.",
-  removeSelf:
-    "This browser signed in with that key, so you will be signed out here too.",
-  oneLeft: "You will have only one passkey left.",
-  linkTitle: "This browser signed in via a device link",
-  linkHint:
-    "A sign-in transferred from another device cannot add or remove passkeys.",
-  signedOut: "You have signed out",
-  signedOutHint:
-    "The key may still be in your device’s keychain, but Habitat no longer accepts it.",
-  unsupported: "This browser does not support passkeys",
-  unsupportedHint:
-    "Open the link in an up-to-date browser. A password cannot be used instead.",
-  expired: "The link has expired",
-  used: "The link has already been used",
-  invalid: "This link does not work",
-  cancelled: "Confirmation was interrupted. You can try again.",
-  rejected: "Confirmation failed. Try again with the same or another passkey.",
-  unavailable:
-    "No reply was received. Check your passkeys before trying again.",
-  saved: "Passkey saved. Sign in with it.",
-});
+export const localSignInText = catalog(
+  fi,
+  {
+    title: "Sign-in",
+    keys: "Devices and passkeys",
+    welcome: "Welcome back",
+    signIn: "Sign in with a passkey",
+    signInIntro: (host: string) => `Sign in to ${host} with a passkey.`,
+    organisationIntro: "Sign in with your organization account.",
+    organisationSignIn: "Sign in with your organization",
+    ownerSignIn: "Owner’s passkey",
+    ownerRecovery: (command: ReactNode) => (
+      <>The owner can recover access with {command}.</>
+    ),
+    recoveryHelp: (command: ReactNode) => (
+      <>
+        Lost your passkey? The operator can recover the owner’s account with{" "}
+        {command}. If you joined by invitation, try a passkey saved on another
+        device.
+      </>
+    ),
+    setup: "First setup",
+    invite: "Invitation",
+    inviteTitle: "Create your Habitat account",
+    signInLinkTitle: "Sign-in link",
+    inviteIntro: (host: string, inviter?: string) =>
+      inviter
+        ? `${inviter} invited you to ${host}. Choose an account name and create a passkey.`
+        : `You’ve been invited to ${host}. Choose an account name and create a passkey.`,
+    revoked: "An administrator revoked this invitation.",
+    invitesDisabled: "This server isn’t accepting invitations right now.",
+    setupTitle: "Set up the server as its owner",
+    setupIntro: (host: string) =>
+      `This link makes you the owner of ${host}. No password: you sign in with a passkey.`,
+    display: "Your name",
+    displayHint: "Shown in Habitat and to people you invite.",
+    account: "Linux account name",
+    taken: "This name is already in use.",
+    invalidName:
+      "Start with a lowercase letter; use lowercase letters, numbers, hyphens or underscores.",
+    ssh: "The suggestion is your SSH account. Habitat needs a separate account so browser agents do not inherit its sudo rights.",
+    create: "Create a passkey",
+    recoverCreate: "Create a new passkey",
+    freeFirst: "Choose an available account name first.",
+    nameFirst: "Enter your name first.",
+    expires: (at: string) =>
+      `The link works until ${at} and is used only when the passkey is created.`,
+    sync: "Synced passkeys follow you to devices using the same Apple or Google account.",
+    recovery: "Recover access",
+    recoveryTitle: "Add a new passkey for the owner",
+    oldTitle: "Remove the old passkeys?",
+    oldHint:
+      "If a passkey was lost or a device stolen, remove it so it can no longer sign in.",
+    oldNext:
+      "Your old passkeys still work. You can remove lost ones in the next step.",
+    keep: "Keep all",
+    finish: "Remove selected and continue",
+    continue: "Continue",
+    loading: "Loading…",
+    retry: "Try again",
+    add: "Add a passkey",
+    rename: "Rename",
+    remove: "Remove",
+    save: "Save",
+    cancel: "Cancel",
+    keyName: "Passkey name",
+    unnamed: "Passkey",
+    current: "this session",
+    currentLink: "this session · via device link",
+    synced: "Can sync to your other devices",
+    deviceBound: "Only on this device",
+    never: "Not used yet",
+    dates: (created: string, used: string) =>
+      `Added ${created} · last used ${used}`,
+    last: "You cannot remove your last passkey. Add another passkey first.",
+    verifyTitle: "Confirm with a passkey first",
+    verify: "Confirm and continue",
+    verifyRemove: "Confirm and remove",
+    why: "It has been over 10 minutes since you last used a passkey in this browser, so Habitat checks that it is you, not someone using a browser left open.",
+    verifyStep: "Confirm with a passkey you already have.",
+    createStep: "Choose where to save the new passkey.",
+    removeTitle: (name: string) => `Remove ${name}?`,
+    removeHint:
+      "This passkey will no longer work, and browsers signed in with it will be signed out. You can remove the key left on your device in its settings.",
+    removeSelf:
+      "This browser signed in with that key, so you will be signed out here too.",
+    oneLeft: "You will have only one passkey left.",
+    linkTitle: "This browser signed in via a device link",
+    linkHint:
+      "A sign-in transferred from another device cannot add or remove passkeys.",
+    signedOut: "You have signed out",
+    signedOutHint:
+      "The key may still be in your device’s keychain, but Habitat no longer accepts it.",
+    unsupported: "This browser does not support passkeys",
+    unsupportedHint:
+      "Open the link in an up-to-date browser. A password cannot be used instead.",
+    expired: "The link has expired",
+    used: "The link has already been used",
+    invalid: "This link does not work",
+    cancelled: "Confirmation was interrupted. You can try again.",
+    rejected:
+      "Confirmation failed. Try again with the same or another passkey.",
+    unavailable:
+      "No reply was received. Check your passkeys before trying again.",
+    saved: "Passkey saved. Sign in with it.",
+  },
+  {
+    organisationIntro: "Sign in with your organisation account.",
+    organisationSignIn: "Sign in with your organisation",
+  },
+);
 
 ```

@@ -547,6 +547,7 @@ export function Composer({
   sendWhenReady = false,
   allowQueue = true,
   attachmentAccept,
+  inlineImage,
   suppressAvailabilityReason = false,
   refusalSubject,
   queue,
@@ -599,6 +600,13 @@ export function Composer({
   allowQueue?: boolean;
   /** Browser file-picker filter. null hides uploads; the host checks bytes. */
   attachmentAccept?: string | null;
+  /** Keep one image in the browser until Send. Never use the owner's upload route or parse attachment references. */
+  inlineImage?: {
+    file?: File;
+    onChange?: (file: File | undefined) => void;
+    types: readonly string[];
+    maxBytes: number;
+  };
   suppressAvailabilityReason?: boolean;
   refusalSubject?: string;
   /** Pi's queue while it works: shown as a card above the field. */
@@ -658,7 +666,33 @@ export function Composer({
   useLayoutEffect(() => {
     draft.current = { value: draftValue, onChange: onDraftChange, goals };
   }, [draftValue, onDraftChange, goals]);
-  const { text: whole, attachments } = splitAttachments(draftValue);
+  const inline = !!inlineImage;
+  const split = useCallback(
+    (value: string) =>
+      inline ? { text: value, attachments: [] } : splitAttachments(value),
+    [inline],
+  );
+  const { text: whole, attachments } = split(draftValue);
+  const localFile = inlineImage?.file;
+  const onLocalFile = inlineImage?.onChange;
+  const localTypes = inlineImage?.types;
+  const localLimit = inlineImage?.maxBytes;
+  const canAttach = inline
+    ? !!onLocalFile
+    : !!csrf && attachmentAccept !== null;
+  const [localPreview, setLocalPreview] = useState<{
+    file: File;
+    url: string;
+  }>();
+  useEffect(() => {
+    if (!localFile) {
+      setLocalPreview(undefined);
+      return;
+    }
+    const url = URL.createObjectURL(localFile);
+    setLocalPreview({ file: localFile, url });
+    return () => URL.revokeObjectURL(url);
+  }, [localFile]);
   const sizes = useText(largeContentText);
   const [pendingFiles, setPendingFiles] = useState<
     { id: string; file: File; focus: boolean }[]
@@ -669,7 +703,7 @@ export function Composer({
     setPendingFiles(next);
   }, []);
   const selection = attachmentSelection(
-    attachmentsIn(draftValue).map((a) => a.url),
+    attachments.map((a) => a.url),
     pendingFiles.map((item) => item.file),
   );
   const overflow = selection.overflow;
@@ -691,17 +725,20 @@ export function Composer({
     ? joinAttachments(joinGoal(goal, value), attachments)
     : draftValue;
   // The field's text with the draft's goal chip and attachments kept.
-  const setText = useCallback((text: string, keepGoal = true) => {
-    setRecall(undefined);
-    const current = draft.current;
-    const parts = splitAttachments(current.value);
-    const kept = keepGoal
-      ? splitGoal(parts.text, current.goals).goal
-      : undefined;
-    const next = joinAttachments(joinGoal(kept, text), parts.attachments);
-    draft.current = { ...current, value: next };
-    current.onChange(next);
-  }, []);
+  const setText = useCallback(
+    (text: string, keepGoal = true) => {
+      setRecall(undefined);
+      const current = draft.current;
+      const parts = split(current.value);
+      const kept = keepGoal
+        ? splitGoal(parts.text, current.goals).goal
+        : undefined;
+      const next = joinAttachments(joinGoal(kept, text), parts.attachments);
+      draft.current = { ...current, value: next };
+      current.onChange(next);
+    },
+    [split],
+  );
   const onChange = useCallback((text: string) => setText(text), [setText]);
   const removeAttachment = (index: number) => {
     const current = draft.current;
@@ -772,11 +809,34 @@ export function Composer({
   // could be kept; a paperclip disabled while the view opens would also drop
   // the focus of a person using it.
   const attachable =
-    attachmentAccept !== null &&
-    (availability.state === "enabled" || sendWhenReady);
+    canAttach && (availability.state === "enabled" || sendWhenReady);
   const addFiles = useCallback(
-    async (files: File[], focus: boolean, keep: RefusedAttachment[] = []) => {
-      if (!files.length || !csrf || !attachable) return;
+    (files: File[], focus: boolean, keep: RefusedAttachment[] = []) => {
+      if (!files.length || !attachable) return;
+      if (onLocalFile && localTypes && localLimit) {
+        let next = localFile;
+        const refused: RefusedAttachment[] = [];
+        for (const file of files) {
+          const reason = !file.size
+            ? "empty"
+            : !localTypes.includes(file.type)
+              ? "imageType"
+              : file.size > localLimit
+                ? "imageLarge"
+                : next
+                  ? "imageCount"
+                  : undefined;
+          if (reason) refused.push({ id: crypto.randomUUID(), file, reason });
+          else next = file;
+        }
+        if (next !== localFile) {
+          onLocalFile(next);
+          if (focus) field.current?.focus();
+        }
+        setRefusedFiles(refused);
+        return;
+      }
+      if (inline || !csrf) return;
       const next = [...pending.current];
       const refused: RefusedAttachment[] = [];
       const urls = attachmentsIn(draft.current.value).map((a) => a.url);
@@ -809,10 +869,11 @@ export function Composer({
       setRefusedFiles([...keep, ...refused]);
       setDismissedOverflow(undefined);
     },
-    [csrf, attachable],
+    [csrf, attachable, inline, localFile, onLocalFile, localTypes, localLimit],
   );
   useEffect(() => {
     if (
+      inline ||
       !csrf ||
       !attachable ||
       uploading ||
@@ -896,6 +957,7 @@ export function Composer({
     })();
   }, [
     csrf,
+    inline,
     attachable,
     pendingFiles,
     draftValue,
@@ -917,7 +979,7 @@ export function Composer({
     };
   }, [csrf, updatePending]);
   useEffect(() => {
-    if (!csrf) return;
+    if (!canAttach) return;
     const drag = (event: DragEvent) => {
       if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
     };
@@ -936,7 +998,7 @@ export function Composer({
       document.removeEventListener("dragover", drag);
       document.removeEventListener("drop", drop);
     };
-  }, [csrf, addFiles]);
+  }, [canAttach, addFiles]);
   const box = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
   useRowFit(row);
@@ -1111,7 +1173,8 @@ export function Composer({
     : "";
   const sendReady = shellOn
     ? !runBlocked
-    : !!(dictating ? dictatedText : shownDraft).trim() && !sendBlocked;
+    : (!!(dictating ? dictatedText : shownDraft).trim() || !!localFile) &&
+      !sendBlocked;
 
   // ---- inserting text ----
   const replaceRange = useCallback(
@@ -1396,7 +1459,7 @@ export function Composer({
       }
       return;
     }
-    if (!content.trim() || resolution.current) return;
+    if ((!content.trim() && !localFile) || resolution.current) return;
     if (overflow) setDismissedOverflow(undefined);
     if (sendBlocked) {
       // A send the view cannot take says why rather than doing nothing.
@@ -1412,10 +1475,13 @@ export function Composer({
     setNotice("");
     // Attachments that cannot go in one message are refused here, before
     // anything is sent, with the numbers that did not fit.
-    if (attachmentOverflow(attachmentsIn(content).map((a) => a.url))) {
+    if (
+      !inline &&
+      attachmentOverflow(attachmentsIn(content).map((a) => a.url))
+    ) {
       return;
     }
-    const parts = splitAttachments(content);
+    const parts = split(content);
     const selected = splitGoal(parts.text, goals).goal;
     const command = /^\/([^\s]+)(?:\s+([\s\S]*))?$/.exec(parts.text.trim());
     const action =
@@ -1481,7 +1547,7 @@ export function Composer({
           MODE[selectedWorkingMode].label,
           MODE[selectedWorkingMode].long,
           ALT,
-          MODE[other(selectedWorkingMode)].label.toLowerCase(),
+          MODE[other(selectedWorkingMode)].shortcutLabel,
         )
       : dictating
         ? t.dictateAndSend
@@ -1585,7 +1651,7 @@ export function Composer({
     send(e.altKey && canQueue && !shellOn);
   };
   const listKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!open || e.nativeEvent.isComposing) return;
+    if (!open || isImeKey(e)) return;
     const mod = isMac ? e.metaKey : e.ctrlKey;
     if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "p") {
       e.preventDefault();
@@ -1921,11 +1987,17 @@ export function Composer({
     ? ""
     : !canQueue
       ? (idlePlaceholder ?? t.idlePlaceholder)
-      : `${selectedWorkingMode === "steer" ? t.steerPlaceholder : t.followUpPlaceholder}… · ${ALT}+Enter: ${MODE[other(selectedWorkingMode)].label.toLowerCase()}`;
+      : t.workingPlaceholder(
+          selectedWorkingMode === "steer"
+            ? t.steerPlaceholder
+            : t.followUpPlaceholder,
+          ALT,
+          MODE[other(selectedWorkingMode)].shortcutLabel,
+        );
 
   const rowAids = (
     <>
-      {csrf && attachmentAccept !== null ? (
+      {canAttach ? (
         <span
           className="ah-crow-attach"
           // The paperclip takes the focus as it is pressed; whether the
@@ -2105,52 +2177,13 @@ export function Composer({
             : sizes.overBytes(overflow.count, sizes.size(overflow.bytes))}
         </WarningBanner>
       ) : null}
-      <AttachmentChips
-        attachments={[
-          ...attachments.map((item) =>
-            justSaved.includes(item.source) ? { ...item, saved: true } : item,
-          ),
-          ...pendingFiles.map((item, index) => ({
-            image: false,
-            name: item.file.name,
-            url: item.id,
-            source: "",
-            pending: true,
-            progress:
-              uploadProgress?.id === item.id
-                ? uploadProgress.loaded / item.file.size
-                : 0,
-            failed: uploadFailure?.id === item.id,
-            waiting:
-              uploadProgress?.id !== item.id && uploadFailure?.id !== item.id,
-            blocked: selection.blocked[index],
-          })),
-        ]}
-        onRemove={
-          fieldDisabled
-            ? undefined
-            : (index) => {
-                if (index < attachments.length) removeAttachment(index);
-                else {
-                  const item = pending.current[index - attachments.length];
-                  if (uploadProgress?.id === item?.id)
-                    uploadController.current?.abort();
-                  if (uploadFailure?.id === item?.id)
-                    setUploadFailure(undefined);
-                  updatePending(
-                    pending.current.filter((entry) => entry.id !== item?.id),
-                  );
-                }
-              }
-        }
-      />
-      {csrf ? (
+      {canAttach ? (
         <>
           <input
             ref={picker}
             type="file"
-            accept={attachmentAccept ?? undefined}
-            multiple
+            accept={localTypes?.join(",") ?? attachmentAccept ?? undefined}
+            multiple={!inline}
             hidden
             onChange={(event) => {
               void addFiles(
@@ -2185,6 +2218,57 @@ export function Composer({
         </>
       ) : null}
       {beforeField}
+      <AttachmentChips
+        attachments={[
+          ...attachments.map((item) =>
+            justSaved.includes(item.source) ? { ...item, saved: true } : item,
+          ),
+          ...(localPreview && localPreview.file === localFile
+            ? [
+                {
+                  image: true,
+                  local: true,
+                  url: localPreview.url,
+                  name: localFile.name,
+                  source: "",
+                },
+              ]
+            : []),
+          ...pendingFiles.map((item, index) => ({
+            image: false,
+            name: item.file.name,
+            url: item.id,
+            source: "",
+            pending: true,
+            progress:
+              uploadProgress?.id === item.id
+                ? uploadProgress.loaded / item.file.size
+                : 0,
+            failed: uploadFailure?.id === item.id,
+            waiting:
+              uploadProgress?.id !== item.id && uploadFailure?.id !== item.id,
+            blocked: selection.blocked[index],
+          })),
+        ]}
+        onRemove={
+          fieldDisabled
+            ? undefined
+            : (index) => {
+                if (inline) onLocalFile?.(undefined);
+                else if (index < attachments.length) removeAttachment(index);
+                else {
+                  const item = pending.current[index - attachments.length];
+                  if (uploadProgress?.id === item?.id)
+                    uploadController.current?.abort();
+                  if (uploadFailure?.id === item?.id)
+                    setUploadFailure(undefined);
+                  updatePending(
+                    pending.current.filter((entry) => entry.id !== item?.id),
+                  );
+                }
+              }
+        }
+      />
       <div
         ref={box}
         className={`ah-cbox${shellOn ? " ah-cbox-shell" : ""}${fieldDisabled ? " ah-cbox-disabled" : ""}${dictating ? " ah-cbox-dictating" : ""}${fieldList ? " ah-cbox-listing" : ""}`}
@@ -2228,7 +2312,7 @@ export function Composer({
             const images = Array.from(event.clipboardData.files).filter(
               (file) => file.type.startsWith("image/"),
             );
-            if (csrf && images.length) {
+            if (canAttach && images.length) {
               event.preventDefault();
               void addFiles(images, true);
             }

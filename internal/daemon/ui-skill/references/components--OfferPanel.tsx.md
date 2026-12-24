@@ -288,9 +288,12 @@ export function OfferPanel({
   visibility,
   problem,
   rowReply,
+  versions,
 }: {
   offer: FileOfferSummary;
   state: OfferState;
+  /** The shared output's versions, above the content. */
+  versions?: ReactNode;
   /** Absent where the site shares nothing publicly. The whole offer is
    * published, so a folder's file shows its state but no switch. */
   visibility?: ViewVisibility;
@@ -376,6 +379,8 @@ export function OfferPanel({
             <OfferSeen
               words
               until={shown ? visibility?.until : undefined}
+              paused={visibility?.paused}
+              expiredByRule={!visibility?.unknown && visibility?.expiredByRule}
               named={
                 visibility?.sharing?.available
                   ? activeShareNames(visibility.sharing).length
@@ -406,6 +411,7 @@ export function OfferPanel({
         closeLabel={txt.close}
         onClose={onClose}
       />
+      {versions}
       <div className="ah-offer-pane-body">{body}</div>
     </section>
   );

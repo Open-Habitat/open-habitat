@@ -16,7 +16,8 @@ import {
 import type { LiveTurn } from "./conversationEvents";
 import type { ConversationStore, ReadingPlace } from "./conversationStore";
 import type { HistoryEntry } from "./history";
-import { hiddenSessionEntry, sessionMarkers } from "./sessionSettings";
+import { historyWork } from "./historyWork";
+import { readingContentBounds, tailReadingSpace } from "./readingLayoutSpace";
 
 /** An authored reading page is not a conversation tail. Derive this from the
  * mounted view rather than duplicating its local guide-selection state. */
@@ -43,51 +44,35 @@ function overscrolled(viewport: HTMLElement) {
 
 /** Match the native call/result rows used by timelineItems, including orphan results. */
 export function visibleEntryKeys(entries: HistoryEntry[]): string[] {
-  const calls = new Set(
-    entries.flatMap((entry) =>
-      entry.kind === "assistant"
-        ? (entry.blocks ?? []).flatMap((block) =>
-            block.type === "toolCall" && block.tool_call_id
-              ? [block.tool_call_id]
-              : [],
-          )
-        : [],
-    ),
-  );
-  const joined = new Map<string, HistoryEntry>();
-  for (const entry of entries)
-    if (
-      entry.kind === "tool" &&
-      entry.tool_call_id &&
-      calls.has(entry.tool_call_id)
-    )
-      joined.set(entry.tool_call_id, entry);
-  const markers = sessionMarkers(entries);
+  return readingRows(entries).keys;
+}
+
+function readingRows(entries: HistoryEntry[]) {
+  const { calls, results, markers, visible, attachedTo, deferred } =
+    historyWork(entries);
   const keys: string[] = [];
+  const owners = new Map<string, string>();
   let first: string | undefined;
   let lastText = false;
-  let scheduleChanges: string[] = [];
+  const afterTurn: string[] = [];
   const flush = () => {
     if (first) keys.push(first);
-    keys.push(...scheduleChanges);
-    scheduleChanges = [];
+    keys.push(...afterTurn);
+    afterTurn.length = 0;
     first = undefined;
     lastText = false;
   };
-  for (const entry of entries) {
-    if (
-      hiddenSessionEntry(entry, markers) ||
-      (entry.tool_call_id && joined.get(entry.tool_call_id) === entry)
-    )
-      continue;
-    if (entry.schedule_change) {
-      scheduleChanges.push(entry.entry_key);
+  for (const entry of visible) {
+    if (attachedTo.has(entry)) continue;
+    if (deferred.has(entry)) {
+      afterTurn.push(entry.entry_key);
       if (!first) flush();
       continue;
     }
-    if (entry.kind === "assistant") {
+    if (entry.kind === "assistant" || entry.provider_limit?.warning) {
       if (first && lastText) flush();
       first ??= entry.entry_key;
+      owners.set(entry.entry_key, first);
       lastText =
         entry.blocks?.at(-1)?.type === "text" ||
         (!entry.blocks?.length && !!entry.content.text);
@@ -95,7 +80,10 @@ export function visibleEntryKeys(entries: HistoryEntry[]): string[] {
       if (
         entry.kind === "user" ||
         entry.kind === "bash" ||
-        entry.kind === "unknown"
+        entry.kind === "unknown" ||
+        entry.kind === "rewind" ||
+        markers.has(entry.entry_key) ||
+        entry.conversation_line
       )
         flush();
       if (
@@ -107,47 +95,33 @@ export function visibleEntryKeys(entries: HistoryEntry[]): string[] {
     }
   }
   flush();
-  return keys;
+  for (const [entry, call] of attachedTo)
+    owners.set(entry.entry_key, owners.get(call.entry_key) ?? call.entry_key);
+  for (const [id, result] of results) {
+    const call = calls.get(id);
+    if (call)
+      owners.set(
+        result.entry_key,
+        owners.get(call.entry_key) ?? call.entry_key,
+      );
+  }
+  return { keys, owners };
 }
 
-/** Date separators have no entry key and must not shift reading anchors. */
+/** Separators and recaps have no message key and must not shift reading anchors. */
 export function feedRows(viewport: Element) {
   return viewport.querySelectorAll<HTMLElement>(
-    '.ah-feed > li:not([data-kind="day"])',
+    '.ah-feed > li:not([data-kind="day"], [data-kind="since-away"], [data-kind="recap"])',
   );
 }
 
-/** An orphan result can become a child of its call when older pages arrive. */
+/** A result or attachment can join its call's row when older pages arrive. */
 export function rowIndexOf(entries: HistoryEntry[], key: string): number {
-  const keys = visibleEntryKeys(entries);
-  const direct = keys.indexOf(key);
-  if (direct >= 0) return direct;
-  const position = entries.findIndex((entry) => entry.entry_key === key);
-  if (position >= 0 && entries[position].kind === "assistant") {
-    for (let i = position - 1; i >= 0; i--) {
-      if (entries[i].schedule_change) continue;
-      if (keys.includes(entries[i].entry_key))
-        return keys.indexOf(entries[i].entry_key);
-      if (entries[i].kind !== "assistant" && entries[i].kind !== "tool") break;
-    }
-  }
-  const result = entries.find(
-    (entry) => entry.entry_key === key && entry.kind === "tool",
-  );
-  if (!result?.tool_call_id) return -1;
-  const call = entries.find(
-    (entry) =>
-      entry.kind === "assistant" &&
-      entry.blocks?.some(
-        (block) =>
-          block.type === "toolCall" &&
-          block.tool_call_id === result.tool_call_id,
-      ),
-  );
-  return call ? keys.indexOf(call.entry_key) : -1;
+  const { keys, owners } = readingRows(entries);
+  return keys.indexOf(owners.get(key) ?? key);
 }
 
-type Anchor = { key: string; offset: number };
+type Anchor = { key: string; offset: number; scrollTop?: number };
 export function useReadingPosition(
   entries: HistoryEntry[],
   next: string | undefined,
@@ -182,8 +156,8 @@ export function useReadingPosition(
   const feed = useRef<HTMLElement>(null);
   const latest = useRef({ entries, next, unseen });
   latest.current = { entries, next, unseen };
-  // A route opening starts at latest; a return to a place left mid-history
-  // is brought back by useReturnToPlace, which hands it to adoptPlace.
+  // Follow and restore only after the opening has picked its destination.
+  const opening = useRef(!!id);
   const readingAnchor = useRef<Anchor | undefined>(undefined);
   const followingPress = useRef<Element | undefined>(undefined);
   const selected = useRef(id);
@@ -193,7 +167,8 @@ export function useReadingPosition(
     followingPress.current = undefined;
     readingAnchor.current = undefined;
     wasAtBottom.current = true;
-    if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
+    // A conversation created in this view already has a positioned feed.
+    opening.current = false;
     setUnseen(0);
     setAwayFromLatest(false);
   }, [id, setUnseen]);
@@ -241,13 +216,11 @@ export function useReadingPosition(
     for (let i = 0; i < rows.length; i++) {
       const rect = rows[i].getBoundingClientRect();
       if (rect.bottom > top && keys[i]) {
-        readingAnchor.current = {
-          key: keys[i],
-          offset: rect.top - top,
-        };
+        const place = { key: keys[i], offset: rect.top - top };
+        readingAnchor.current = { ...place, scrollTop: viewport.scrollTop };
         if (id)
           store.savePosition(id, {
-            ...readingAnchor.current,
+            ...place,
             tail: latest.current.entries.at(-1)?.entry_key,
           });
         return;
@@ -255,22 +228,33 @@ export function useReadingPosition(
     }
   }, [id, store]);
   const restoreAnchor = useCallback(
-    (
-      anchor: { key: string; offset: number } | undefined,
-      pages: HistoryEntry[],
-    ) => {
+    (anchor: Anchor | undefined, pages: HistoryEntry[]) => {
       const viewport = feed.current;
       if (!viewport || !anchor) return false;
-      const index = rowIndexOf(pages, anchor.key);
-      const row = feedRows(viewport)[index];
-      if (!row) return false;
       // The reader's own overscroll returns by itself; a write would cut it.
       if (overscrolled(viewport)) return true;
+      if (anchor.scrollTop !== undefined) {
+        // Layout can see the new scroll offset before onScroll has saved it.
+        // Only compensate for layout at the saved offset (or where the
+        // browser clamped it after a shrink), never for that newer scroll.
+        const clamped = Math.min(
+          anchor.scrollTop,
+          Math.max(0, viewport.scrollHeight - viewport.clientHeight),
+        );
+        if (Math.abs(viewport.scrollTop - clamped) >= 1) return true;
+      }
+      const row = feedRows(viewport)[rowIndexOf(pages, anchor.key)];
+      if (!row) return false;
       const shift =
         row.getBoundingClientRect().top -
         viewport.getBoundingClientRect().top -
         anchor.offset;
       if (Math.abs(shift) >= 1) viewport.scrollTop += shift;
+      if (
+        readingAnchor.current === anchor &&
+        viewport.scrollTop !== anchor.scrollTop
+      )
+        readingAnchor.current = { ...anchor, scrollTop: viewport.scrollTop };
       return true;
     },
     [],
@@ -291,7 +275,6 @@ export function useReadingPosition(
       for (const reply of newReplies(pages.slice(tail + 1)))
         unseenReplies.current.add(reply.entry_key);
     wasAtBottom.current = false;
-    readingAnchor.current = { key: place.key, offset: place.offset };
     updateUnseen(unseenReplies.current.size);
     setAwayFromLatest(true);
     // Unlike restoreAnchor, an opening is no reader gesture to protect:
@@ -300,6 +283,11 @@ export function useReadingPosition(
       row.getBoundingClientRect().top -
       viewport.getBoundingClientRect().top -
       place.offset;
+    readingAnchor.current = {
+      key: place.key,
+      offset: place.offset,
+      scrollTop: viewport.scrollTop,
+    };
     return true;
   }, []);
   // Protect every pointer press from host renders/resizes until activation.
@@ -377,7 +365,7 @@ export function useReadingPosition(
     const viewport = feed.current;
     if (!viewport) return;
     const observer = new ResizeObserver(() => {
-      if (!wasAtBottom.current)
+      if (!opening.current && !wasAtBottom.current)
         restoreAnchor(readingAnchor.current, latest.current.entries);
     });
     observer.observe(viewport);
@@ -386,6 +374,7 @@ export function useReadingPosition(
   }, [id, entries, restoreAnchor]);
   return {
     feed,
+    opening,
     wasAtBottom,
     readingAnchor,
     latest,
@@ -412,13 +401,25 @@ function newReplies(entries: HistoryEntry[]) {
 /** How far back a return reads for its place, as a search hit does. */
 const maxReturnPages = 60;
 
+export function isReadingScrollKey(key: string) {
+  return [
+    "ArrowUp",
+    "PageUp",
+    "Home",
+    "ArrowDown",
+    "PageDown",
+    "End",
+    " ",
+  ].includes(key);
+}
+
 /**
  * Brings a conversation back to where its reader left it when they return
  * to it, reading older pages first if the place is no longer in the window.
  * A conversation left at its end has no place and opens at latest, still
  * following. An explicit target (a search hit) wins: `skip` holds it.
- * While the place is being read back the view behaves as a fresh opening;
- * the reader's own scroll in that time cancels the return.
+ * While the place is being read back, following must not choose intermediate
+ * tails. The reader's own navigation in that time cancels the return.
  */
 export function useReturnToPlace({
   id,
@@ -427,7 +428,9 @@ export function useReturnToPlace({
   next,
   feed,
   skip,
+  ready,
   adopt,
+  onCancel,
 }: {
   id: string | undefined;
   store: ConversationStore;
@@ -435,9 +438,10 @@ export function useReturnToPlace({
   next: string | undefined;
   feed: RefObject<HTMLElement | null>;
   skip: boolean;
-  /** Takes the place as the view's reading anchor; false if its row is not
-   * laid out yet. */
-  adopt: (place: ReadingPlace) => boolean;
+  ready: boolean;
+  /** Takes the place as the view's reading anchor if its row was rendered. */
+  adopt: (place: ReadingPlace) => void;
+  onCancel: (viewport: HTMLElement) => void;
 }) {
   const pending = useRef<
     | { id: string; place: ReadingPlace; pages: number; stalls: number }
@@ -448,6 +452,8 @@ export function useReturnToPlace({
   const [retry, setRetry] = useState(0);
   const latestEntries = useRef(entries);
   latestEntries.current = entries;
+  const cancelOpening = useRef(onCancel);
+  cancelOpening.current = onCancel;
   // Read on every opening of a conversation, including this view's mount.
   useLayoutEffect(() => {
     if (opened.current === id) return;
@@ -462,11 +468,17 @@ export function useReturnToPlace({
   useLayoutEffect(() => {
     void retry;
     const wanted = pending.current;
-    if (!wanted || wanted.id !== id || !entries.length) return;
+    if (!wanted || wanted.id !== id) return;
     if (rowIndexOf(entries, wanted.place.key) >= 0) {
-      if (adopt(wanted.place)) pending.current = undefined;
+      if (ready && feed.current) {
+        adopt(wanted.place);
+        // If a committed view does not render this native row, fall back
+        // for this visit without erasing the saved place from disk.
+        pending.current = undefined;
+      }
       return;
     }
+    if (!entries.length && !ready) return;
     if (!next || wanted.pages >= maxReturnPages || wanted.stalls >= 3) {
       // The place is gone (a rewritten or cut history): open at latest.
       pending.current = undefined;
@@ -491,37 +503,93 @@ export function useReturnToPlace({
           setRetry((n) => n + 1);
         }, 250);
       });
-  }, [id, entries, next, adopt, store, retry]);
+  }, [id, entries, next, feed, adopt, store, retry, ready]);
   // The reader's own scroll while the place is read back is their choice.
   // biome-ignore lint/correctness/useExhaustiveDependencies: entries binds when history mounts the stream.
   useEffect(() => {
     const viewport = feed.current;
     if (!viewport || !pending.current) return;
     const cancel = () => {
+      if (!pending.current) return;
       pending.current = undefined;
+      cancelOpening.current(viewport);
+      setRetry((n) => n + 1);
+    };
+    const keys = (event: KeyboardEvent) => {
+      if (isReadingScrollKey(event.key)) cancel();
+    };
+    const scrollbar = (event: PointerEvent) => {
+      if (event.target === viewport) cancel();
     };
     viewport.addEventListener("wheel", cancel, { passive: true });
     viewport.addEventListener("touchmove", cancel, { passive: true });
-    viewport.addEventListener("keydown", cancel);
+    viewport.addEventListener("keydown", keys);
+    viewport.addEventListener("pointerdown", scrollbar);
     return () => {
       viewport.removeEventListener("wheel", cancel);
       viewport.removeEventListener("touchmove", cancel);
-      viewport.removeEventListener("keydown", cancel);
+      viewport.removeEventListener("keydown", keys);
+      viewport.removeEventListener("pointerdown", scrollbar);
     };
   }, [feed, id, entries]);
+  return pending;
+}
+
+/** The reader can take over before history has found the saved place. */
+export function giveOpeningToReader(
+  viewport: HTMLElement,
+  opening: RefObject<boolean>,
+  following: RefObject<boolean>,
+) {
+  opening.current = false;
+  following.current = false;
+  viewport.removeAttribute("data-positioning-history");
+}
+
+/** Pick the first visible position before followers or anchors take over.
+ * Returning to a saved native row runs first; only a view still following
+ * can be placed at the new-since-away divider instead of the tail. */
+export function useOpeningPosition({
+  feed,
+  opening,
+  following,
+  historyReady,
+  returning,
+  findingHit,
+  sinceAway,
+}: {
+  feed: RefObject<HTMLElement | null>;
+  opening: RefObject<boolean>;
+  following: RefObject<boolean>;
+  historyReady: boolean;
+  returning: RefObject<unknown>;
+  findingHit: boolean;
+  sinceAway: { ready: boolean; place: () => void };
+}) {
+  useLayoutEffect(() => {
+    const viewport = feed.current;
+    if (!viewport) return;
+    const waiting =
+      !historyReady || !!returning.current || !sinceAway.ready || findingHit;
+    const intro = isReadingIntro(viewport);
+    // Lay out intermediate pages without painting their unchosen position.
+    viewport.toggleAttribute(
+      "data-positioning-history",
+      opening.current && waiting && !intro,
+    );
+    if (waiting || intro) return;
+    sinceAway.place();
+    if (!opening.current) return;
+    opening.current = false;
+    if (following.current) scrollToEnd(viewport);
+  });
 }
 
 export function useReadingPositionLayout({
   entries,
   live,
-  queueOpen,
-  receipt,
-  problem,
-  details,
-  confirmStop,
-  currentState,
-  events,
   feed,
+  opening,
   wasAtBottom,
   readingAnchor,
   restoreAnchor,
@@ -529,14 +597,8 @@ export function useReadingPositionLayout({
 }: {
   entries: HistoryEntry[];
   live: LiveTurn | undefined;
-  queueOpen: boolean;
-  receipt: string;
-  problem: string;
-  details: boolean;
-  confirmStop: boolean;
-  currentState: string | undefined;
-  events: unknown[];
   feed: RefObject<HTMLElement | null>;
+  opening: RefObject<boolean>;
   wasAtBottom: RefObject<boolean>;
   readingAnchor: RefObject<Anchor | undefined>;
   restoreAnchor: (anchor: Anchor | undefined, pages: HistoryEntry[]) => boolean;
@@ -544,7 +606,7 @@ export function useReadingPositionLayout({
 }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a live fragment changes the feed height without changing native entries.
   useLayoutEffect(() => {
-    if (isReadingIntro(feed.current)) return;
+    if (opening.current || isReadingIntro(feed.current)) return;
     if (wasAtBottom.current && feed.current) {
       scrollToEnd(feed.current);
       setUnseen(0);
@@ -552,25 +614,6 @@ export function useReadingPositionLayout({
       restoreAnchor(readingAnchor.current, entries);
     }
   }, [entries, live, restoreAnchor]);
-  // Footer controls can change the stream height without changing history.
-  // Keep the native reading anchor for readers, or follow the latest turn.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: footer state changes are the layout-only trigger.
-  useLayoutEffect(() => {
-    const viewport = feed.current;
-    if (!viewport || isReadingIntro(viewport)) return;
-    if (wasAtBottom.current) scrollToEnd(viewport);
-    else restoreAnchor(readingAnchor.current, entries);
-  }, [
-    queueOpen,
-    receipt,
-    problem,
-    details,
-    confirmStop,
-    currentState,
-    events,
-    restoreAnchor,
-    entries,
-  ]);
 }
 
 /** How long a reader gesture owns the view before following may move it. */
@@ -588,15 +631,23 @@ export function useFollowLatest({
   id,
   opened,
   rows,
+  opening,
   wasAtBottom,
+  readingAnchor,
   setAwayFromLatest,
+  clearLayoutSpace,
+  retainedLayoutSpace,
 }: {
   feed: RefObject<HTMLElement | null>;
   id: string | undefined;
   opened: boolean;
   rows: number;
+  opening: RefObject<boolean>;
   wasAtBottom: RefObject<boolean>;
+  readingAnchor: RefObject<Anchor | undefined>;
   setAwayFromLatest: Dispatch<SetStateAction<boolean>>;
+  clearLayoutSpace?: () => void;
+  retainedLayoutSpace?: () => number;
 }) {
   const userScrollIntent = useRef(0);
   // Growth that arrived during a reader gesture and still has to be followed.
@@ -609,7 +660,14 @@ export function useFollowLatest({
   // the end) until the content regrows or the hold expires. The expiry is
   // set when the hold starts: a live turn resizes its tail all the time, and
   // restarting the expiry on each resize kept the hold for the whole turn.
-  const hold = useRef({ id, px: 0, floor: 0, timer: 0 });
+  const hold = useRef({
+    id,
+    px: 0,
+    floor: 0,
+    floorWasScrollable: false,
+    retained: 0,
+    timer: 0,
+  });
   // biome-ignore lint/correctness/useExhaustiveDependencies: opened binds listeners when the stream mounts.
   useEffect(() => {
     const viewport = feed.current;
@@ -624,6 +682,7 @@ export function useFollowLatest({
         // view that is merely near the end would undo the reader's scroll.
         if (
           missedFollow.current &&
+          !opening.current &&
           wasAtBottom.current &&
           !isReadingIntro(viewport)
         )
@@ -635,6 +694,7 @@ export function useFollowLatest({
       viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 1;
     const wheel = (event: WheelEvent) => {
       if (event.deltaY < 0 || !atEnd()) intent();
+      if (event.deltaY) clearLayoutSpace?.();
     };
     let touchY = 0;
     const touchstart = (event: TouchEvent) => {
@@ -643,14 +703,14 @@ export function useFollowLatest({
     const touchmove = (event: TouchEvent) => {
       const y = event.touches[0]?.clientY ?? 0;
       if (y > touchY || !atEnd()) intent();
+      if (y !== touchY) clearLayoutSpace?.();
       touchY = y;
     };
     const keys = (event: KeyboardEvent) => {
-      if (
-        ["ArrowUp", "PageUp", "Home"].includes(event.key) ||
-        (["ArrowDown", "PageDown", "End", " "].includes(event.key) && !atEnd())
-      )
-        intent();
+      const up = ["ArrowUp", "PageUp", "Home"].includes(event.key);
+      const down = ["ArrowDown", "PageDown", "End", " "].includes(event.key);
+      if (up || (down && !atEnd())) intent();
+      if (up || down) clearLayoutSpace?.();
     };
     const toggle = () => {
       userScrollIntent.current = 0;
@@ -661,7 +721,9 @@ export function useFollowLatest({
       );
     };
     const scrollbar = (event: PointerEvent) => {
-      if (event.target === viewport) intent();
+      if (event.target !== viewport) return;
+      intent();
+      clearLayoutSpace?.();
     };
     viewport.addEventListener("wheel", wheel, { passive: true });
     viewport.addEventListener("touchstart", touchstart, { passive: true });
@@ -678,7 +740,15 @@ export function useFollowLatest({
       viewport.removeEventListener("keydown", keys);
       viewport.removeEventListener("ah:work-toggle", toggle);
     };
-  }, [feed, id, opened, wasAtBottom, setAwayFromLatest]);
+  }, [
+    feed,
+    id,
+    opened,
+    opening,
+    wasAtBottom,
+    setAwayFromLatest,
+    clearLayoutSpace,
+  ]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Rebind when native rows mount the stream; the ref itself is stable.
   useEffect(() => {
     const viewport = feed.current;
@@ -693,11 +763,13 @@ export function useFollowLatest({
     // on the composer and would move down without changing it, and the
     // message field resizing the stream is not a shrinking tail.
     const content = () => {
-      const first = viewport.firstElementChild;
-      const last = viewport.lastElementChild;
-      return first && last
-        ? last.getBoundingClientRect().bottom -
-            first.getBoundingClientRect().top
+      const bounds = readingContentBounds(viewport);
+      return bounds
+        ? bounds.bottom -
+            bounds.top +
+            (Number.parseFloat(
+              viewport.style.getPropertyValue(tailReadingSpace),
+            ) || 0)
         : 0;
     };
     // Without a reader at the end there is nothing to hold; following starts
@@ -706,6 +778,8 @@ export function useFollowLatest({
       window.clearTimeout(state.timer);
       state.timer = 0;
       state.floor = 0;
+      state.floorWasScrollable = false;
+      state.retained = 0;
       if (state.px) setHold(0);
     };
     if (state.id !== id) {
@@ -713,15 +787,28 @@ export function useFollowLatest({
       release();
     }
     const update = () => {
-      if (isReadingIntro(viewport)) {
+      if (opening.current || isReadingIntro(viewport)) {
         release();
         return;
       }
-      if (!wasAtBottom.current) release();
+      // If the thread fit both before and after the change, padding its
+      // tail would move the entire bottom-aligned conversation. Still hold
+      // when a scrollable tail briefly shrinks enough to fit.
+      if (
+        !wasAtBottom.current ||
+        (!state.floorWasScrollable &&
+          viewport.scrollHeight <= viewport.clientHeight)
+      )
+        release();
       else if (Date.now() - userScrollIntent.current < intentWindow)
         missedFollow.current = true;
       else {
         const height = content();
+        // Releasing space already retained by the reading layout is not a
+        // disappearing row. Don't give it back as a transient stream hold.
+        const retained = retainedLayoutSpace?.() ?? 0;
+        state.floor -= Math.max(0, state.retained - retained);
+        state.retained = retained;
         // A larger drop is the thread being replaced (a paged native window
         // for a long live turn), not a row being rebuilt; follow it at once.
         if (
@@ -732,6 +819,8 @@ export function useFollowLatest({
           state.timer = 0;
           state.floor = height;
           if (state.px) setHold(0);
+          state.floorWasScrollable =
+            viewport.scrollHeight > viewport.clientHeight;
         } else {
           setHold(state.floor - height);
           // A held view that never regrows lets go gently, not with a jump.
@@ -739,6 +828,8 @@ export function useFollowLatest({
             state.timer = window.setTimeout(() => {
               state.timer = 0;
               state.floor = content();
+              state.floorWasScrollable =
+                viewport.scrollHeight - viewport.clientHeight > state.px;
               setHold(0, true);
             }, holdWindow);
         }
@@ -754,28 +845,46 @@ export function useFollowLatest({
     for (const child of viewport.children) observer.observe(child);
     update();
     return () => observer.disconnect();
-  }, [feed, id, opened, rows, wasAtBottom]);
+  }, [
+    feed,
+    id,
+    opened,
+    rows,
+    opening,
+    wasAtBottom,
+    setAwayFromLatest,
+    retainedLayoutSpace,
+  ]);
   // Unmounting the conversation drops a pending hold with it.
   useEffect(() => () => window.clearTimeout(hold.current.timer), []);
-  /** What a scroll event means for following: back at the end, a reader
-   * leaving it, or neither (layout moved the view). */
-  const scrolled = useCallback((viewport: HTMLElement) => {
-    const gap =
-      viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
-    const down = viewport.scrollTop >= lastTop.current;
-    lastTop.current = viewport.scrollTop;
-    // Reaching near the end resumes following, but a reader moving up from
-    // it is reading: snapping them back to the end later is the jump.
-    if (gap < 2 || (gap < 60 && down)) {
-      userScrollIntent.current = 0;
-      return "end";
-    }
-    if (Date.now() - userScrollIntent.current < intentWindow) {
-      userScrollIntent.current = 0;
-      return "left";
-    }
-    return undefined;
-  }, []);
+  /** Tell the caller which scrolls can update the saved reading place. */
+  const scrolled = useCallback(
+    (viewport: HTMLElement) => {
+      const gap =
+        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+      const previousTop = lastTop.current;
+      const top = viewport.scrollTop;
+      lastTop.current = top;
+      // A shrinking transcript can clamp to its new end before ResizeObserver
+      // repairs the anchor. A return to latest moves *down* from the reading
+      // position, even when a scrollbar drag outlasts the intent timer.
+      if (
+        gap < 2 &&
+        !wasAtBottom.current &&
+        top <= (readingAnchor.current?.scrollTop ?? previousTop)
+      )
+        return "layout-end";
+      const reader = Date.now() - userScrollIntent.current < intentWindow;
+      const down = top >= previousTop;
+      if (gap < 2 || (reader && gap < 60 && down)) {
+        userScrollIntent.current = 0;
+        return "end";
+      }
+      if (reader) return "left";
+      return undefined;
+    },
+    [readingAnchor, wasAtBottom],
+  );
   return { scrolled };
 }
 

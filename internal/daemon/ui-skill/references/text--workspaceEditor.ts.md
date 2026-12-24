@@ -35,9 +35,9 @@ const fi = {
     `Näytetään työtilan ${name} tiedostoja linkin kautta.`,
   closeEditor: "Sulje editori",
   site_off:
-    "Ylläpitäjä on poistanut työtilan VS Coden käytöstä. Tallennetut tiedostot ja laajennukset säilyvät.",
+    "Ylläpitäjä on poistanut työtilan VS Coden käytöstä; tallennetut tiedostot ja laajennukset säilyvät, ja voit valita CodeMirror 6:n editorin asetuksista.",
   rules_unavailable:
-    "VS Code suljettiin, koska sen sääntöä ei voitu tarkistaa.",
+    "VS Coden käyttörajaa ei voitu tarkistaa. Voit valita CodeMirror 6:n editorin asetuksista.",
   disconnectedTitle: "VS Coden yhteys katkesi",
   disconnectedBody:
     "Jos ikkunassa näkyy tallentamatonta tekstiä, kopioi se talteen ennen uudelleenkäynnistystä.",
@@ -72,9 +72,9 @@ export const workspaceEditorText = catalog(fi, {
   linkedWorkspace: (name) => `Showing files of ${name}, from a link.`,
   closeEditor: "Close editor",
   site_off:
-    "The administrator has turned off workspace VS Code. Saved files and installed extensions stay in place.",
+    "The administrator has turned off workspace VS Code; saved files and extensions are kept, and you can choose CodeMirror 6 in editor settings.",
   rules_unavailable:
-    "VS Code closed because its site rule could not be checked.",
+    "The VS Code limit could not be checked. You can choose CodeMirror 6 in editor settings.",
   disconnectedTitle: "VS Code disconnected",
   disconnectedBody: "If you can see unsaved text, copy it before restarting.",
   restartDisconnected: "Restart VS Code",

@@ -26,8 +26,9 @@ import { ServiceFailureRow } from "./ServiceFailureRow";
 import { InlineNotice, StatusMark } from "./Status";
 import "./ServerAccess.css";
 import { formatDate, liveText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma } from "../i18n/facts";
 import { serverAccessText } from "../text/serverAccess";
+import { isImeKey } from "./ime";
 
 const txt = liveText(serverAccessText);
 
@@ -653,6 +654,7 @@ type Check =
 /** What the host settled for one sent addition, in the administrator's words
  * when it was refused. */
 export type AddOutcome =
+  | { kind: "declined" }
   | { kind: "changed" }
   | { kind: "refused"; text: string }
   | { kind: "uncertain" };
@@ -844,6 +846,10 @@ function AddLogin({
       next[i] = { ...item, kind: "sending" };
       setCheck({ kind: "batch", items: [...next], sending: true });
       const outcome = await onAdd(item.user, restore);
+      if (outcome.kind === "declined") {
+        next[i] = item;
+        break;
+      }
       next[i] =
         outcome.kind === "changed"
           ? { ...item, kind: restore ? "restored" : "added" }
@@ -866,7 +872,7 @@ function AddLogin({
       setCheck({ kind: "teamSending", name: check.name });
       const outcome = await onAddTeam(check.name);
       if (n !== asked.current) return;
-      if (outcome.kind === "changed") {
+      if (outcome.kind === "changed" || outcome.kind === "declined") {
         setRaw("");
         setCheck({ kind: "idle" });
       } else
@@ -951,11 +957,7 @@ function AddLogin({
             onKeyDown={(e) => {
               // Enter checks and allows as in a one-line field; Shift+Enter
               // starts a new line for another name.
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
+              if (e.key === "Enter" && !e.shiftKey && !isImeKey(e)) {
                 e.preventDefault();
                 e.currentTarget.form?.requestSubmit();
               }
@@ -1550,7 +1552,10 @@ export function ServerAccess({
                 key={r.id}
                 data-testid={`access-leaver-${r.id}`}
                 tone="warning"
-                title={txt.leaverTitle(who(r), (r.teams ?? []).join(", "))}
+                title={txt.leaverTitle(
+                  who(r),
+                  (r.teams ?? []).join(listComma()),
+                )}
                 description={txt.leaverDetail(day(r.at))}
                 actions={[
                   ...(canAllow
