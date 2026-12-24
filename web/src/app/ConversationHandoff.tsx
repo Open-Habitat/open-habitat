@@ -5,7 +5,12 @@ import { ControlButton } from "../components/ControlElements";
 import { useText } from "../i18n";
 import { conversationHandoffText as copy } from "../text/conversationHandoff";
 import { useExperimentalFeature } from "./accountPreferences";
-import { mutationFetch } from "./mutations";
+import {
+  type AIRuleRefusal,
+  aiRule,
+  mutationFetch,
+  refusalReason,
+} from "./mutations";
 import { readJSON } from "./readJSON";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -293,6 +298,7 @@ export function HandoffCard({
   const root = useRef<HTMLElement>(null);
   const [dismissed, setDismissed] = useState<string>();
   const [problem, setProblem] = useState<Problem>();
+  const [rule, setRule] = useState<AIRuleRefusal>();
   const last = useRef({ id, csrf, onStarted });
   last.current = { id, csrf, onStarted };
   const mounted = useRef(false);
@@ -306,6 +312,7 @@ export function HandoffCard({
     setPending(action);
     if (action === "start") setHeight(root.current?.offsetHeight);
     setProblem(undefined);
+    setRule(undefined);
     let started = false;
     try {
       const response = await mutationFetch(
@@ -331,7 +338,12 @@ export function HandoffCard({
       )
         return;
       if (!response.ok) {
-        const code = record(body.error).code;
+        const { code, details } = record(body.error);
+        const refused = code === "capability_off" ? aiRule(details) : undefined;
+        if (refused) {
+          setRule(refused);
+          return;
+        }
         setProblem(
           typeof code === "string" &&
             code.startsWith("handoff_") &&
@@ -380,7 +392,7 @@ export function HandoffCard({
     }
   }
   const visible = offer && dismissed !== offer.idempotency_key;
-  if (!enabled || (!visible && !pending && !problem)) return null;
+  if (!enabled || (!visible && !pending && !problem && !rule)) return null;
   if (pending === "start")
     return (
       <section
@@ -438,6 +450,11 @@ export function HandoffCard({
       ) : null}
       {pending ? <p role="status">{t.starting}</p> : null}
       {problem ? <p role="status">{t[problem]}</p> : null}
+      {rule ? (
+        <p role="status" data-testid="handoff-rule">
+          {t.ruled(refusalReason("capability_off", 409, rule))}
+        </p>
+      ) : null}
     </section>
   );
 }

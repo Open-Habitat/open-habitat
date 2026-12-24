@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
+	"github.com/open-habitat/open-habitat/internal/guestmessage"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
@@ -446,5 +447,65 @@ func TestClaudeWorkerChecksEveryEndpointSource(t *testing.T) {
 	got := resolveClaudeWorkerModel(home, cwd, t.TempDir(), req, workerModelReply{Code: "worker_model_required"}, func() {}, siteRulesReader(rules.read).limits())
 	if got.Code != siterules.CapabilityOff || got.Detail.Provider != "zai" {
 		t.Fatalf("one of two endpoints is paused: %+v", got)
+	}
+}
+
+// A shared conversation runs on the site's own key. When a rule leaves its
+// route out, a new one and a message to one are refused by that name, like an
+// ordinary conversation's, not as a missing key whose outcome is unknown.
+func TestSharedConversationNamesTheRuleThatStopsIt(t *testing.T) {
+	c, _ := membershipFixture(t)
+	c.runtime = &core.PiRuntimeConfig{Node: "/bin/false"}
+	c.sessions[memberConv] = &conversation{id: memberConv, workspace: "ws_12345678", cwd: c.home, rpc: stoppedRPC(), state: "stopped", dead: true, commands: map[string]bool{}}
+	if code, _, raw := memberCall(t, c, "POST", control("invite", ville.Subject, ville.DisplayName)); code != 200 {
+		t.Fatalf("invite: %d %s", code, raw)
+	}
+	if _, ok := c.joinMember(memberConv, ville); !ok {
+		t.Fatal("join")
+	}
+	rules := &ruleSwitch{}
+	rules.set(t, `["openai-codex"]`, `true`)
+	c.siteRules = rules.read
+	refused := func(name string, w *httptest.ResponseRecorder) {
+		t.Helper()
+		var body struct {
+			Error struct {
+				Code    string `json:"code"`
+				Details struct {
+					Reason string `json:"reason"`
+					Shared bool   `json:"shared"`
+				} `json:"details"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || w.Code != 409 || body.Error.Code != siterules.CapabilityOff || body.Error.Details.Reason != siterules.RouteOff || !body.Error.Details.Shared {
+			t.Fatalf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+	post := func(call func(http.ResponseWriter, *http.Request), body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "http://unix/", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		call(w, r)
+		return w
+	}
+	refused("new", post(c.create, `{"workspace_id":"ws_12345678","multiplayer":true}`))
+	send := func(w http.ResponseWriter, r *http.Request) { c.admitMessage(w, r, memberConv, "send", true, nil) }
+	const message = `{"message":"example","command_id":"99999999-2222-4333-8444-555555555555"}`
+	refused("message", post(send, message))
+	if s := c.sessions[memberConv]; len(s.held) != 0 || len(s.commands) != 0 {
+		t.Fatalf("a refused message was taken: %+v", s)
+	}
+	if _, status, code := c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Text: "example"}); status != 409 || code != siterules.CapabilityOff {
+		t.Fatalf("participant: %d %s", status, code)
+	}
+	// A message already taken stays what it was.
+	c.sessions[memberConv].commands["99999999-2222-4333-8444-555555555555"] = true
+	if w := post(send, message); w.Code != 200 {
+		t.Fatalf("repeat: %d %s", w.Code, w.Body)
+	}
+	// A missing key is still not a rule.
+	c.fixtureMultiplayer = func(string) (string, string) { return "", multiplayerUnavailable }
+	if w := post(c.create, `{"workspace_id":"ws_12345678","multiplayer":true}`); w.Code != 503 || !strings.Contains(w.Body.String(), multiplayerUnavailable) {
+		t.Fatalf("missing key: %d %s", w.Code, w.Body)
 	}
 }

@@ -139,7 +139,9 @@ type aiRuleRefusal struct {
 	Model       string `json:"model,omitempty"`
 	Reason      string `json:"reason"`
 	Alternative string `json:"alternative,omitempty"`
-	Message     string `json:"-"`
+	// Shared: the model is the one the site pays for in shared conversations.
+	Shared  bool   `json:"shared,omitempty"`
+	Message string `json:"-"`
 }
 
 func aiRuleMessage(r aiRuleRefusal, finnish bool) string {
@@ -167,6 +169,16 @@ func aiRuleMessage(r aiRuleRefusal, finnish bool) string {
 	}
 	return why + pick(" You have no other model available. Connect an allowed service in Settings > AI or ask your administrator.",
 		" Muuta mallia ei ole käytettävissä. Kytke sallittu palvelu kohdassa Asetukset > Tekoäly tai kysy ylläpitäjältä.")
+}
+
+func sharedRuleMessage(reason string, finnish bool) string {
+	switch {
+	case reason == siterules.RulesUnknown:
+		return aiRuleMessage(aiRuleRefusal{Reason: reason}, finnish)
+	case finnish:
+		return "Sivuston sääntö on asettanut yhteisten keskustelujen mallin tauolle. Jatka tavallisessa keskustelussa tai kysy ylläpitäjältä."
+	}
+	return "A site rule has paused the model of shared conversations. Continue in an ordinary conversation or ask your administrator."
 }
 
 // aiRuleRefusalFor completes a refusal with an alternative and the person's
@@ -407,10 +419,10 @@ func (c *ConversationController) turnRefusal(ctx context.Context, id string, fir
 	if model, err := readMultiplayerModel(c.home, id); err != nil || model != "" {
 		// Its own policy checks the route against the operator's key.
 		launch, problem := c.multiplayerContinuation(ctx, id)
-		if problem == "" || launch.provider == "" {
-			return nil // Not a rule: the turn reports its own problem.
+		if problem == "" {
+			return nil
 		}
-		return &aiRuleRefusal{Provider: launch.provider, Model: model, Reason: c.aiLimits().Off(launch.provider, false), Message: "The model of this shared conversation is not available. Ask your administrator."}
+		return launch.refusal(c.home) // nil: not a rule, and the turn reports its own problem.
 	}
 	route := first
 	if route == nil {
@@ -469,12 +481,8 @@ func piTurnRule(ctx context.Context, rules siteRulesReader, home, key, provider,
 		if reason == "" {
 			return json.NewEncoder(out).Encode(struct{}{})
 		}
-		p, err := readPreferences(home)
-		message := "A site rule has paused the model of shared conversations. Ask your administrator."
-		if err == nil && p.Language == "fi" {
-			message = "Sivuston sääntö on asettanut yhteisten keskustelujen mallin tauolle. Kysy ylläpitäjältä."
-		}
-		return json.NewEncoder(out).Encode(map[string]any{"message": message, "refusal": &aiRuleRefusal{Provider: provider, Model: model, Reason: reason}})
+		r := multiplayerLaunch{model: model, provider: provider, rule: reason}.refusal(home)
+		return json.NewEncoder(out).Encode(map[string]any{"message": r.Message, "refusal": r})
 	}
 	reason := ""
 	if limits.Limited() {

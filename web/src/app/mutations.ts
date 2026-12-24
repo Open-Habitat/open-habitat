@@ -278,6 +278,8 @@ export type AIRuleRefusal = {
   model?: string;
   reason: "provider" | "own_key" | "unavailable";
   alternative?: string;
+  /** The site's own model for shared conversations: nothing stands in. */
+  shared?: boolean;
 };
 export type WriteOutcome =
   | { kind: "ok"; response: Response }
@@ -293,9 +295,9 @@ const modelPair = (value: unknown) =>
     ? value
     : undefined;
 
-function aiRule(details: unknown): AIRuleRefusal | undefined {
+export function aiRule(details: unknown): AIRuleRefusal | undefined {
   if (!details || typeof details !== "object") return undefined;
-  const { provider, model, reason, alternative } = details as Record<
+  const { provider, model, reason, alternative, shared } = details as Record<
     string,
     unknown
   >;
@@ -305,6 +307,7 @@ function aiRule(details: unknown): AIRuleRefusal | undefined {
     reason,
     model: modelPair(`${provider}/${model}`),
     alternative: modelPair(alternative),
+    ...(shared === true ? { shared } : {}),
   };
 }
 
@@ -444,6 +447,7 @@ export const writerHolder = (code: string | undefined) =>
 function ruleReason(rule?: AIRuleRefusal) {
   if (!rule) return txt.rule.off;
   if (rule.reason === "unavailable") return txt.rule.unread;
+  if (rule.shared) return txt.rule.shared;
   const why =
     rule.reason === "own_key" ? txt.rule.ownKey : txt.rule.model(rule.model);
   return `${why} ${rule.alternative ? txt.rule.use(rule.alternative) : txt.rule.none}`;

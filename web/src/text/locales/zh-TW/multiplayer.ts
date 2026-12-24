@@ -173,6 +173,8 @@ export default locale("zh-TW", multiplayerText, {
   placeholder: "寫訊息給代理",
   loadOlder: "顯示較早的訊息",
   sendFailed: "無法傳送訊息。文字仍在輸入框中。",
+  sendRule:
+    "本站規則已暫停這個對話，訊息沒有傳送。文字仍在輸入框中。你可以聯絡管理員。",
   pausedBadge: "已暫停",
   pausedTitle: "共用對話已暫停",
   pausedDetail:

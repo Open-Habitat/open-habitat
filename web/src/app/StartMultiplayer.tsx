@@ -6,7 +6,27 @@ import { useText } from "../i18n";
 import { multiplayerText } from "../text/multiplayer";
 import { createTracked } from "./conversations";
 import { InviteDialog, useSharedOwner } from "./MultiplayerOwner";
-import { WriteRefused } from "./mutations";
+import { refusalReason, WriteRefused } from "./mutations";
+
+type StartProblem = { reason: "unavailable" | "rule" | "failed"; text: string };
+
+function startProblem(
+  error: unknown,
+  t: typeof multiplayerText.en,
+): StartProblem {
+  const refused = error instanceof WriteRefused ? error : undefined;
+  if (refused?.code === "multiplayer_unavailable")
+    return { reason: "unavailable", text: t.startWithoutKey };
+  if (refused?.code !== "capability_off")
+    return { reason: "failed", text: t.startFailed };
+  // The rule is the site's AI services or shared conversations as a whole.
+  return {
+    reason: "rule",
+    text: refused.rule
+      ? refusalReason(refused.code, 409, refused.rule)
+      : t.startRule,
+  };
+}
 
 export function StartMultiplayer({
   workspace,
@@ -23,7 +43,7 @@ export function StartMultiplayer({
   const navigate = useNavigate();
   const pending = useRef<AbortController | undefined>(undefined);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState<StartProblem>();
   const [id, setId] = useState<string>();
   const owner = useSharedOwner(id, csrf, !!id, null);
   useEffect(() => () => pending.current?.abort(), []);
@@ -32,7 +52,7 @@ export function StartMultiplayer({
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
-    setProblem("");
+    setProblem(undefined);
     try {
       const created = await createTracked(
         workspace,
@@ -46,16 +66,7 @@ export function StartMultiplayer({
       );
       if (created) setId(created.agent_id);
     } catch (error) {
-      if (!controller.signal.aborted)
-        setProblem(
-          error instanceof WriteRefused
-            ? error.code === "multiplayer_unavailable"
-              ? "unavailable"
-              : error.code === "capability_off"
-                ? "rule"
-                : "failed"
-            : "failed",
-        );
+      if (!controller.signal.aborted) setProblem(startProblem(error, t));
     } finally {
       pending.current = undefined;
       if (!controller.signal.aborted) setBusy(false);
@@ -77,12 +88,13 @@ export function StartMultiplayer({
         </ControlButton>
       )}
       {problem && (
-        <p role="alert" className="ah-c2a-problem">
-          {problem === "unavailable"
-            ? t.startWithoutKey
-            : problem === "rule"
-              ? t.startRule
-              : t.startFailed}
+        <p
+          role="alert"
+          className="ah-c2a-problem"
+          data-testid="start-multiplayer-problem"
+          data-reason={problem.reason}
+        >
+          {problem.text}
         </p>
       )}
       {id && (

@@ -198,6 +198,8 @@ const fi = {
   placeholder: "Kirjoita viesti agentille",
   loadOlder: "Näytä aiemmat viestit",
   sendFailed: "Viestiä ei voitu lähettää. Teksti on yhä kentässä.",
+  sendRule:
+    "Viestiä ei lähetetty: sivuston sääntö on asettanut tämän keskustelun tauolle. Teksti on yhä kentässä. Kysy ylläpitäjältä.",
   // The site's shared_conversations rule.
   pausedBadge: "Tauolla",
   pausedTitle: "Yhteiset keskustelut ovat tauolla",
@@ -398,6 +400,8 @@ export const multiplayerText = catalog(
     loadOlder: "Show earlier messages",
     sendFailed:
       "The message could not be sent. The text is still in the field.",
+    sendRule:
+      "The message was not sent: a site rule has paused this conversation. The text is still in the field. Ask your administrator.",
     pausedBadge: "Paused",
     pausedTitle: "Shared conversations are paused",
     pausedDetail:

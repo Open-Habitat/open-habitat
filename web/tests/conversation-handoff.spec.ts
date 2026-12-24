@@ -914,3 +914,31 @@ for (const width of [1440, 390]) {
     expect(seq.at(-1)?.id).toBe(dest);
   });
 }
+
+test("@handoff names the rule that excludes the continuation's model", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  const source = await setup(page);
+  await send(page, "fixture jatkumo model");
+  await expect(start(page)).toBeEnabled();
+  const rules = "/api/v1/server/site-rules";
+  const { revision } = await (await page.request.get(rules)).json();
+  const saved = await page.request.put(rules, {
+    headers: await headers(page),
+    data: {
+      revision,
+      for: "everyone",
+      id: "ai.providers",
+      value: ["anthropic"],
+    },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await start(page).click();
+  // The model is the host's data, not wording.
+  await expect(card(page).getByTestId("handoff-rule")).toContainText(
+    "openai-codex/gpt-6-astra",
+  );
+  expect(idOf(page)).toBe(source);
+  expect((await state(page, source)).transition).toBeUndefined();
+});

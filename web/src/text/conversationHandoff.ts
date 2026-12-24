@@ -38,6 +38,7 @@ export const conversationHandoffText = catalog(
       "Jatkon malli tai päättelytaso ei ole käytettävissä. Voit jatkaa tässä keskustelussa.",
     handoff_model_catalog_unavailable:
       "Käytettävissä olevia malleja ei voitu tarkistaa. Jatkoa ei aloitettu. Yritä myöhemmin uudelleen.",
+    ruled: (why: string) => `${why} Jatkoa ei aloitettu.`,
     handoff_stale: "Ehdotus ei ole enää ajantasainen. Jatka tässä.",
     handoff_unavailable: "Jatkumo ei ole käytössä tässä keskustelussa.",
     handoff_in_progress:
@@ -82,6 +83,7 @@ export const conversationHandoffText = catalog(
       "The continuation’s model or thinking level is unavailable. You can continue here.",
     handoff_model_catalog_unavailable:
       "Available models couldn't be checked. No continuation was started. Try again later.",
+    ruled: (why: string) => `${why} No continuation was started.`,
     handoff_stale: "The offer is no longer current. Continue here.",
     handoff_unavailable: "Conversation handoff is not available here.",
     handoff_in_progress:

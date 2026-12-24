@@ -126,7 +126,10 @@ func (c *ConversationController) holdParticipantMessage(id string, p guestPartic
 	if !in.ValidText() || in.Image != nil && !validGuestImage(in.Image) {
 		return nil, 400, "invalid_request"
 	}
-	if model, problem := c.multiplayerReady(context.Background(), id); problem != "" || model == "" {
+	if shared, problem := c.multiplayerContinuation(context.Background(), id); problem != "" || shared.model == "" {
+		if shared.rule != "" {
+			return nil, 409, siterules.CapabilityOff
+		}
 		if problem == "" {
 			problem = multiplayerUnavailable
 		}
@@ -324,7 +327,11 @@ func (c *ConversationController) releaseRequest(w http.ResponseWriter, r *http.R
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
-	if _, problem := c.multiplayerReady(r.Context(), id); problem != "" {
+	if shared, problem := c.multiplayerContinuation(r.Context(), id); problem != "" {
+		if refusal := shared.refusal(c.home); refusal != nil {
+			writeAIRuleRefusal(w, refusal)
+			return
+		}
 		snapshotError(w, 503, problem)
 		return
 	}

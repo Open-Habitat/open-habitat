@@ -68,6 +68,8 @@ const fi = {
         : "Sivuston sääntö on asettanut tämän mallin tauolle.",
     ownKey: "Sivuston sääntö on asettanut omat API-avaimet tauolle.",
     use: (name: string) => `Voit aloittaa uuden keskustelun mallilla ${name}.`,
+    shared:
+      "Sivuston sääntö on asettanut yhteisten keskustelujen mallin tauolle. Jatka tavallisessa keskustelussa tai kysy ylläpitäjältä.",
     none: "Muuta mallia ei ole käytettävissä. Kytke sallittu palvelu kohdassa Asetukset › Tekoäly tai kysy ylläpitäjältä.",
   },
   workspaceExists: "Samanniminen työtila on jo olemassa.",
@@ -153,6 +155,8 @@ export const refusalsText = catalog(fi, {
         : "A site rule has paused this model.",
     ownKey: "A site rule has paused personal API keys.",
     use: (name) => `You can start a new conversation with ${name}.`,
+    shared:
+      "A site rule has paused the model of shared conversations. Continue in an ordinary conversation or ask your administrator.",
     none: "No other model is available. Connect an allowed service in Settings › AI or ask your administrator.",
   },
   workspaceExists: "A workspace with the same name already exists.",

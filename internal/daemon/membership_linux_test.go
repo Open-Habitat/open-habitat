@@ -95,8 +95,8 @@ func TestLegacyOrdinaryShareIsNotAValidMultiplayerConversation(t *testing.T) {
 	if _, ok := c.joinMember(memberConv, ville); ok {
 		t.Fatal("legacy guest could join an ordinary conversation")
 	}
-	if model, problem := c.multiplayerReady(context.Background(), memberConv); model != "" || problem != "" {
-		t.Fatalf("ordinary owner session was changed: model=%q problem=%q", model, problem)
+	if shared, problem := c.multiplayerContinuation(context.Background(), memberConv); shared.model != "" || problem != "" {
+		t.Fatalf("ordinary owner session was changed: model=%q problem=%q", shared.model, problem)
 	}
 }
 

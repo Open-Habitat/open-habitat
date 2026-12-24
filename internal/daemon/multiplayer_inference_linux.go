@@ -30,6 +30,20 @@ var multiplayerBootstrap []byte
 
 type multiplayerLaunch struct {
 	model, provider string
+	// rule is the site rule's reason for pausing the provider. The start is
+	// refused with multiplayerUnavailable either way; callers that answer a
+	// person name the rule (refusal).
+	rule string
+}
+
+// refusal names the rule that pauses the site's shared model, nil when none
+// does. No other model stands in for it: the key is the site's.
+func (l multiplayerLaunch) refusal(home string) *aiRuleRefusal {
+	if l.rule == "" {
+		return nil
+	}
+	p, err := readPreferences(home)
+	return &aiRuleRefusal{Provider: l.provider, Model: l.model, Reason: l.rule, Shared: true, Message: sharedRuleMessage(l.rule, err == nil && p.Language == "fi")}
 }
 
 // choice is what the conversation's state says of the model from its start,
@@ -103,27 +117,26 @@ func (c *ConversationController) FixtureSetMultiplayerModel(model string) {
 }
 
 func (c *ConversationController) multiplayerPolicy(ctx context.Context, requested string) (multiplayerLaunch, string) {
+	var launch multiplayerLaunch
+	var problem string
 	if c.fixtureMultiplayer != nil {
-		model, problem := c.fixtureMultiplayer(requested)
-		return multiplayerLaunch{model: model, provider: "openai"}, problem
+		launch.provider = "openai"
+		launch.model, problem = c.fixtureMultiplayer(requested)
+	} else {
+		launch.model, launch.provider, problem = resolveMultiplayerModel(ctx, requested, c.cfg.GatewayUID, multiplayerSocket)
 	}
-	model, provider, problem := resolveMultiplayerModel(ctx, requested, c.cfg.GatewayUID, multiplayerSocket)
 	// The operator's key, never the person's, but still one of the site's routes.
-	if problem == "" && c.aiLimits().Off(provider, false) != "" {
-		// The provider tells a rule from a missing holder.
-		return multiplayerLaunch{provider: provider}, multiplayerUnavailable
+	if problem == "" {
+		if launch.rule = c.aiLimits().Off(launch.provider, false); launch.rule != "" {
+			problem = multiplayerUnavailable
+		}
 	}
-	return multiplayerLaunch{model: model, provider: provider}, problem
+	return launch, problem
 }
 
-// multiplayerReady never guesses another model or an ordinary credential.
-// A real inference request is still checked by the holder, including after
-// policy changes between this preflight and delivery.
-func (c *ConversationController) multiplayerReady(ctx context.Context, id string) (string, string) {
-	policy, problem := c.multiplayerContinuation(ctx, id)
-	return policy.model, problem
-}
-
+// multiplayerContinuation never guesses another model or an ordinary
+// credential. A real inference request is still checked by the holder,
+// including after policy changes between this preflight and delivery.
 func (c *ConversationController) multiplayerContinuation(ctx context.Context, id string) (multiplayerLaunch, string) {
 	model, err := readMultiplayerModel(c.home, id)
 	if err != nil {

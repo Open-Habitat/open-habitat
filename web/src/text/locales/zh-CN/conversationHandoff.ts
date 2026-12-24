@@ -30,6 +30,7 @@ export default locale("zh-CN", conversationHandoffText, {
     "后续对话所选的模型或推理强度不可用。你可以在此对话中继续。",
   handoff_model_catalog_unavailable:
     "无法确认有哪些模型可用。未启动后续对话，请稍后重试。",
+  ruled: (why) => `${why}新对话未开始。`,
   handoff_stale: "此建议已过时。请在此继续。",
   handoff_unavailable: "此对话不支持转到新对话继续。",
   handoff_in_progress:

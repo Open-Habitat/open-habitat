@@ -358,6 +358,7 @@ function SharedConversationView({
     setDraft((d) => ({ ...d, file }));
     setSendState((s) => (s === "rejected" ? "idle" : s));
   }, []);
+  const [sendRule, setSendRule] = useState(false);
   const [sendState, setSendState] = useState<"idle" | "pending" | "rejected">(
     "idle",
   );
@@ -637,6 +638,9 @@ function SharedConversationView({
         reread();
       } else {
         if (outcome.kind === "login") onLogin();
+        setSendRule(
+          outcome.kind === "refused" && outcome.code === "capability_off",
+        );
         setSendState("rejected");
       }
     });
@@ -728,7 +732,11 @@ function SharedConversationView({
           ))}
         </div>
       ) : null}
-      {sendState === "rejected" ? <p role="alert">{t.sendFailed}</p> : null}
+      {sendState === "rejected" ? (
+        <p role="alert" data-testid={sendRule ? "shared-send-rule" : undefined}>
+          {sendRule ? t.sendRule : t.sendFailed}
+        </p>
+      ) : null}
     </div>
   );
   return (

@@ -174,6 +174,8 @@ export default locale("zh-CN", multiplayerText, {
   placeholder: "给智能体写消息",
   loadOlder: "显示更早的消息",
   sendFailed: "未能发送消息。文本仍在输入框中。",
+  sendRule:
+    "此对话已被本站规则暂停，消息未发送。文本仍在输入框中。你可以联系管理员。",
   pausedBadge: "已暂停",
   pausedTitle: "共享对话已暂停",
   pausedDetail:

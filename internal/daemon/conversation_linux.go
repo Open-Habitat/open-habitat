@@ -878,6 +878,10 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 	if multiplayer {
 		var problem string
 		multiplayerSelected, problem = c.multiplayerPolicy(ctx, body.Model)
+		if refusal := multiplayerSelected.refusal(c.home); refusal != nil {
+			writeAIRuleRefusal(w, refusal)
+			return
+		}
 		if problem != "" {
 			snapshotError(w, 503, problem)
 			return
@@ -1218,8 +1222,12 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	}
 	var agentStatus int
 	var agentCode string
-	model, problem := c.multiplayerReady(r.Context(), id)
-	if problem != "" {
+	shared, problem := c.multiplayerContinuation(r.Context(), id)
+	model := shared.model
+	// Read before the lock, answered after a repeat: a message that was already
+	// taken stays what it was, whatever the rules say now.
+	paused := shared.refusal(c.home)
+	if problem != "" && paused == nil {
 		snapshotError(w, 503, problem)
 		return
 	}
@@ -1268,9 +1276,6 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		// answering a repeat as the message it already is.
 		excerpt, _ = c.replyBody(id, body.ReplyTo.EntryKey, body.ReplyTo.Path)
 	}
-	// Read before the lock, answered after a repeat: a message that was already
-	// taken stays what it was, whatever the rules say now.
-	var paused *aiRuleRefusal
 	if strings.HasPrefix(body.Message, recapCommand) && c.aiLimits().Limited() {
 		// The daemon's own command, which names the paused routes with it.
 		snapshotError(w, 400, "invalid_request")

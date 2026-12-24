@@ -47,6 +47,8 @@ export default locale("zh-CN", refusalsText, {
       name ? `本站规则已暂停使用${name}。` : "本站规则已暂停使用此模型。",
     ownKey: "本站规则已暂停使用个人API密钥。",
     use: (name) => `你可以使用${name}新建对话。`,
+    shared:
+      "本站规则已暂停使用共享对话的模型。请在普通对话中继续，或联系管理员。",
     none: "没有其他可用的模型。请在“设置 › AI”中连接允许的服务，或联系管理员。",
   },
   workspaceExists: "已存在同名工作区。",

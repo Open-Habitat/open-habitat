@@ -867,3 +867,63 @@ test("@multiplayer @rail-faces a shared conversation's row shows its people as f
   ).toBe(true);
   await bob.context().close();
 });
+
+test("@multiplayer a rule that pauses the shared model is named to everyone, and nothing they wrote is lost", async ({
+  page: alice,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  await aliceConversation(alice);
+  const bob = await bobPage(browser);
+  try {
+    await inviteAndJoin(alice, bob);
+    const session = await (await alice.request.get("/auth/session")).json();
+    const headers = {
+      Origin: hostOrigin,
+      "X-Agent-Host-CSRF": session.csrf,
+    };
+    const rules = "/api/v1/server/site-rules";
+    const { revision } = await (await alice.request.get(rules)).json();
+    const saved = await alice.request.put(rules, {
+      headers,
+      data: {
+        revision,
+        for: "everyone",
+        id: "ai.providers",
+        value: ["openai-codex"],
+      },
+    });
+    expect(saved.ok(), await saved.text()).toBe(true);
+
+    const field = alice.getByTestId("message-input");
+    await field.fill("Owner's question");
+    const refused = alice.waitForResponse(
+      (r) => r.request().method() === "POST" && r.status() === 409,
+    );
+    await alice.getByTestId("send").click();
+    expect((await (await refused).json()).error).toMatchObject({
+      code: "capability_off",
+      details: { shared: true, reason: "provider" },
+    });
+    // It was not sent, so it is back in the field and no receipt is owed.
+    await expect(field).toHaveValue("Owner's question");
+    await expect(alice.locator('[data-receipt="uncertain"]')).toHaveCount(0);
+
+    const strip = bob.getByTestId("shared-strip");
+    await bob.getByTestId("message-input").fill("Guest's question");
+    await bob.getByTestId("send").click();
+    await expect(strip.getByTestId("shared-send-rule")).toBeVisible();
+    await expect(bob.getByTestId("message-input")).toHaveValue(
+      "Guest's question",
+    );
+
+    // A new one is refused by the same name.
+    await alice.goto(new URL(alice.url()).pathname);
+    await alice.getByTestId("start-multiplayer").click();
+    await expect(
+      alice.getByTestId("start-multiplayer-problem"),
+    ).toHaveAttribute("data-reason", "rule");
+  } finally {
+    await bob.context().close();
+  }
+});
