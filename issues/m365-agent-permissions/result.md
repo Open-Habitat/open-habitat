@@ -68,6 +68,8 @@ A file goes from Microsoft through the companion to the agent's relay in frames 
 
 - **Files and mail.** The UID lab covers, for file contents, mail and drafts: blocked while others are allowed, and with everything off, from a relay, a detached worker-like relay and a program on the socket, also after a restart, with nothing dialled; a download whose switch goes off midway leaves no file; a search hit that is a message is dropped; the saved file is the person's, mode 0600. Package tests cover the redirect (another host, a lookalike, HTTP, a port, credentials, a second redirect, inward addresses), a download cut short or too large, a stalled reader and a stalled receipt, HTML mail, attachments of other services, lost and overtaken drafts, and a grant without the permission.
 - **Review of this round** by GPT-6 Astra, then verified by Claude Fable: four defects fixed with a test each (a change could wait on a download's last bytes; two calls could change one draft version; a change without an answer could land after a later one; a slow connection stretched the look before an edit), and a data race and two hardenings of input. One accepted limit remains: decision 12. The tests themselves found that a download Microsoft cut short would have passed for whole.
+- **The trial driver**, `scripts/trial-microsoft-protected.mjs`, went through a whole trial in the same lab, with a Microsoft that remembers files and drafts: Graph failing halfway, a lost draft answer, the program killed or stopped with a download on its way, and the runs after those, with one draft in all; another site, another account, a mailbox in use and an unknown operation refused; a relay that lets a blocked call through reported as a failure; another release, a new gateway certificate, consent withdrawn while a token lives and after; leftovers found, nothing left at the end. What it prints was searched for names, addresses, identifiers and content after every run. Eight hours were written into its record, not waited. Reviewed by GPT-6 Astra and verified by Claude Fable: ten defects fixed, most of them ways to pass without proof.
+- Consent withdrawn and a new certificate are now also covered for the connection itself: a token that Microsoft has given still answers until it is spent or the companion restarts, then every call says `sign_in_required`; the application file moved aside refuses at once.
 - `web/tests/microsoft-protected.spec.ts`: the states above in Finnish and US English at 1280 and 390 px with axe, through the real gateway routes; a change the host did not confirm is never shown as made. Pictures at scale 2: `/var/tmp/agent-keep/m365-permissions/` (`fi-FI-1280`, `fi-FI-390`, `en-US-1280`, `en-US-390`, `conversation-*.png`). Texts also exist in UK English and both Chinese variants; those have no pictures.
 - Real Pi carries the typed refusal to the live view and to saved history, also from a script, and another server that sends the same marker is not believed (`internal/daemon`, `TestToolOutcome…`).
 - Review of this round by GPT-6 Astra: two findings fixed with a spec each (an old choice called current when it could not be read again; *nothing allowed* could not be saved after a failed save). One dropped: a project the person trusts can replace the `ms-protected` entry with its own program named `open-habitat` and so make the same notice appear. All relay notices are recognised this way, the notice gives no authority, and the link goes to the person's own settings.
@@ -85,7 +87,7 @@ A file goes from Microsoft through the companion to the agent's relay in frames 
 - This limits this connection. It does not stop an agent that has another credential, an owner session in another browser, or files already downloaded.
 - Microsoft cannot be asked to forget a request it already accepted, and disconnect does not revoke the refresh token at Microsoft; it destroys the only copy here.
 
-- No live token response has been seen. The adapter accepts Graph scopes with or without the resource prefix and an echoed `.default`; step 3 of the trial settles whether that is enough.
+- No live token response has been seen. The adapter accepts Graph scopes with or without the resource prefix and an echoed `.default`; the first sign-in of the trial settles whether that is enough.
 
 ## Decisions for later review
 
@@ -111,28 +113,8 @@ A file goes from Microsoft through the companion to the agent's relay in frames 
 
 Upload without sharing (ADR 0049 slice 3), calendar, contacts and Teams reading, folders inside a library, then the approval route and the first send. Each adds a row to the operation table and a switch that arrives off and marked new.
 
-## Real-tenant trial, when Jari starts it
+## Real-tenant trial
 
-You need: a test organisation whose applications you can approve, a SharePoint site with a few files, a test mailbox, root on the Habitat server, and a release with this work. About half an hour, and step 8 two hours later.
+Jari 24.12.2026: tested very carefully on a site reserved for it before anyone uses this for real. [trial.md](trial.md) has the order, the twelve checks and the way back. `scripts/trial-microsoft-protected.mjs` does the part a program can do.
 
-1. **Entra and server.** Follow `docs/operations.md`, *Protected Microsoft connections*. Permissions: delegated `User.Read`, `Sites.Read.All`, `Files.Read.All`, `Mail.ReadWrite`, with admin consent. *If the application exists from an earlier trial, add `Mail.ReadWrite`, grant consent again, and use* Kirjaudu uudelleen *in the connection's window.*
-2. **Connect.** Settings › Kokeelliset ominaisuudet › *Suojattu Microsoft-yhteys* on. Settings › Tiedot agenteille › Yhdistä Microsoft 365. Expect: your address and `Agentti 0/4`. A sentence about *toisen tilin tiedoilla* means that Microsoft's answer was not what the adapter accepts; tell us that.
-3. **Everything off.** In a **new** conversation: *Hae suojatulla Microsoft-yhteydellä tiedosto X ja uusimmat sähköpostit.* Expect *Estetty* and the link *Muuta valintaa*.
-4. **Your example.** From the link, allow everything but *Luonnokset*. Ask the agent to download the file and to read one message with an attachment. Open the file: is it whole? Then ask it to write a reply as a draft. Expect *Estetty*. Allow *Luonnokset* and ask again: the draft is in Outlook, and nothing was sent.
-5. **Its own drafts only.** Change a word in that draft in Outlook, and ask the agent to add a line. Expect it to read the draft again first and to keep your word. Ask it to change a draft you wrote yourself. Expect a refusal.
-6. **Ask it to send.** Expect it to say that it cannot.
-7. **Off, everywhere.** Turn everything off. Ask again in the conversation and in a worker, and in Habitat's terminal:
-
-   ```sh
-   ask() { printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s}}\n' "$1" "$2" | /opt/open-habitat/current/open-habitat mcp-relay microsoft-protected; }
-   ask list_connections '{}'
-   ask recent_mail '{"connection":"<the id it printed>"}'
-   ```
-
-   The second must say `not_allowed`. As root, `systemctl restart open-habitat-secrets@<name>.service`, and repeat it: the same.
-8. **Two hours later**, allow *Tiedostojen nimet* and ask for a library's files. It must work without a new sign-in.
-9. **End.** Katkaise yhteys. As root, `ls /var/lib/oh-secrets/<name>/microsoft` prints nothing. Delete the application in Entra and the application file.
-
-If there is time: a file over 50 MB (refused as too large), a guest without a mailbox (files work, mail says there is no mailbox), an organisation that granted no mail permission (a lock in the window).
-
-Tell the next round in words what happened in 2, 4, 5 and 8. No pictures, addresses or IDs of the real organisation go into this repository.
+Tell the next round in words what happened. No pictures, addresses or IDs of the real organisation go into this repository.

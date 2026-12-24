@@ -145,6 +145,9 @@ type entra struct {
 	t      *testing.T
 	public *rsa.PublicKey
 	dials  atomic.Int32
+	// world, when set, answers for Graph and storage instead of the fixed
+	// replies below.
+	world http.Handler
 
 	mu       sync.Mutex
 	codes    map[string]url.Values // code → the authorize request it answers
@@ -158,6 +161,12 @@ type entra struct {
 	streaming chan struct{}
 	hold      chan struct{} // a refresh waits for it after rotating
 	held      chan struct{}
+	// renewed is a second registered certificate, and byRenewed how many
+	// assertions it made. withdrawn is an administrator taking consent back.
+	renewed   *rsa.PublicKey
+	byRenewed int
+	withdrawn bool
+	noMail    bool // the application has no mail permission
 }
 
 func (e *entra) approve(q url.Values) string {
@@ -188,8 +197,14 @@ func (e *entra) assertion(form url.Values) bool {
 		Aud, Iss string
 		Exp      int64
 	}
-	return json.Unmarshal(raw, &claims) == nil && claims.Iss == labClient && claims.Aud == "https://login.microsoftonline.com/"+labTenant+"/oauth2/v2.0/token" &&
-		claims.Exp > time.Now().Unix() && rsa.VerifyPSS(e.public, crypto.SHA256, sum[:], sig, nil) == nil
+	if json.Unmarshal(raw, &claims) != nil || claims.Iss != labClient || claims.Aud != "https://login.microsoftonline.com/"+labTenant+"/oauth2/v2.0/token" || claims.Exp <= time.Now().Unix() {
+		return false
+	}
+	if e.renewed != nil && rsa.VerifyPSS(e.renewed, crypto.SHA256, sum[:], sig, nil) == nil {
+		e.byRenewed++
+		return true
+	}
+	return rsa.VerifyPSS(e.public, crypto.SHA256, sum[:], sig, nil) == nil
 }
 
 func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -200,6 +215,17 @@ func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.requests = append(e.requests, r.Method+" "+r.Host+r.URL.Path)
+	if e.world != nil && r.Host != "login.microsoftonline.com" {
+		authorized := r.Host == labStorage || r.Header.Get("Authorization") == "Bearer "+e.bearer
+		e.mu.Unlock()
+		defer e.mu.Lock() // before the deferred unlock
+		if !authorized {
+			w.WriteHeader(401)
+			return
+		}
+		e.world.ServeHTTP(w, r)
+		return
+	}
 	if r.Host == "graph.microsoft.com" {
 		if r.Method == "POST" && r.URL.Path == "/v1.0/me/messages" && r.Header.Get("Authorization") == "Bearer "+e.bearer {
 			w.WriteHeader(201)
@@ -277,7 +303,7 @@ func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		e.codes[r.PostForm.Get("code")] = nil
 		nonce = q.Get("nonce")
 	case "refresh_token":
-		if r.PostForm.Get("refresh_token") != e.refresh {
+		if e.withdrawn || r.PostForm.Get("refresh_token") != e.refresh {
 			refuse("invalid_grant")
 			return
 		}
@@ -297,8 +323,12 @@ func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	b64 := func(v any) string { b, _ := json.Marshal(v); return base64.RawURLEncoding.EncodeToString(b) }
 	now := time.Now().Unix()
 	uid, utid, _ := strings.Cut(labHome, ".")
+	mail := "https://graph.microsoft.com/Mail.ReadWrite "
+	if e.noMail {
+		mail = ""
+	}
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"token_type": "Bearer", "scope": "openid profile offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Files.Read.All https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Sites.Read.All",
+		"token_type": "Bearer", "scope": "openid profile offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Files.Read.All " + mail + "https://graph.microsoft.com/Sites.Read.All",
 		"expires_in": e.lifetime, "ext_expires_in": e.lifetime, "access_token": e.bearer, "refresh_token": e.refresh, "client_info": b64(map[string]string{"uid": uid, "utid": utid}),
 		"id_token": b64(map[string]string{"alg": "none"}) + "." + b64(map[string]any{"aud": labClient, "iss": "https://login.microsoftonline.com/" + labTenant + "/v2.0", "iat": now, "nbf": now, "exp": now + 3600,
 			"tid": labTenant, "oid": labObject, "sub": "s", "preferred_username": "aino@example.test", "nonce": nonce}) + ".c2ln",
@@ -435,6 +465,131 @@ func (b *browser) connect(e *entra) string {
 	return b.view().SignIn
 }
 
+// microsoftLab is one host with one connected-to-be person: the gateway and
+// the companion as their own processes, and a synthetic Microsoft.
+type microsoftLab struct {
+	e             *entra
+	b             *browser
+	log           bytes.Buffer
+	apps          []byte // the operator's file as first written
+	gw, companion *exec.Cmd
+
+	startGateway, startCompanion, signInBrowser func()
+	stop                                        func(syscall.Signal) // the companion
+}
+
+func (l *microsoftLab) end() {
+	l.stop(syscall.SIGKILL)
+	l.gw.Process.Kill()
+	l.gw.Wait()
+}
+
+func newMicrosoftLab(t *testing.T) *microsoftLab {
+	t.Helper()
+	// The host as activation leaves it.
+	labDir(t, "/run/oh-lab", 0, 0, 0755)
+	labDir(t, "/run/open-habitat", 0, labGateway, 0710)
+	labDir(t, "/run/open-habitat/users", 0, labGateway, 0710)
+	labDir(t, "/run/open-habitat/users/alice", 0, labGateway, 0710)
+	labDir(t, "/run/open-habitat-site-services", labGateway, labGateway, 0755)
+	labDir(t, gateway.StateDir, labGateway, labGateway, 0700)
+	labDir(t, "/var/lib/oh-secrets", 0, 0, 0755)
+	labDir(t, labState, labCompanion, labCompanion, 0700)
+	labDir(t, "/run/oh-egress", 0, 0, 0711)
+	labDir(t, "/run/oh-egress/alice", labCompanion, labAlice, 02750)
+	labDir(t, "/home/alice", labAlice, labAlice, 0700)
+
+	labAddress(t, labStorageIP)
+	webCert, webKey, _ := labKeyPair(t, "login.microsoftonline.com", "graph.microsoft.com", labStorage, "habitat.example.test")
+	labFile(t, "/run/oh-lab/tls.pem", webCert, 0, 0644)
+	labFile(t, "/run/oh-lab/tls.key", webKey, labGateway, 0600)
+	labDir(t, "/etc/ssl/certs", 0, 0, 0755)
+	labFile(t, "/etc/ssl/certs/ca-certificates.crt", webCert, 0, 0644)
+	appCert, appKey, appPublic := labKeyPair(t)
+	apps, _ := json.Marshal(map[string]any{"version": 1, "apps": []map[string]string{{"tenant_id": labTenant, "label": "Example Oy", "client_id": labClient, "certificate": string(appCert), "private_key": string(appKey)}}})
+	labFile(t, gateway.MicrosoftAppsFile, apps, labGateway, 0600)
+	labFile(t, "/opt/open-habitat/integrations.json", []byte(`{"tools":{"microsoft-protected":"/opt/lab/microsoft-protected"}}`), 0, 0644)
+
+	e := &entra{t: t, public: appPublic, codes: map[string]url.Values{}, lifetime: 3600}
+	pair, err := tls.X509KeyPair(webCert, webKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tcp, err := net.Listen("tcp", "0.0.0.0:443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go http.Serve(tls.NewListener(countingListener{tcp, &e.dials}, &tls.Config{Certificates: []tls.Certificate{pair}}), e)
+
+	l := &microsoftLab{e: e, apps: apps}
+	l.startGateway = func() {
+		t.Helper()
+		os.Remove(secrets.MicrosoftAppsSocket)
+		l.gw = labRole(labGateway, "gateway")
+		l.gw.Stdout, l.gw.Stderr = &l.log, &l.log
+		if err := l.gw.Start(); err != nil {
+			t.Fatal(err)
+		}
+		labEventually(t, "gateway", func() bool {
+			c, err := net.Dial("tcp", "127.0.0.1:8443")
+			if err == nil {
+				c.Close()
+			}
+			return err == nil
+		})
+	}
+	l.startCompanion = func() {
+		t.Helper()
+		path := secrets.SocketPath("alice")
+		os.Remove(path)
+		os.Remove(labUse)
+		ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ln.SetUnlinkOnClose(false)
+		os.Chown(path, labCompanion, labGateway)
+		os.Chmod(path, 0660)
+		f, _ := ln.File()
+		// systemd's activation: the listener as fd 3, named, for this PID.
+		l.companion = labUser(labCompanion, "/bin/sh", "-c", `LISTEN_PID=$$ exec "$0" secrets exec --person alice`, labBinary)
+		l.companion.Env = append(l.companion.Env, "LISTEN_FDS=1", "LISTEN_FDNAMES=secrets", "OH_SECRETS_PERSON_UID="+strconv.Itoa(labAlice))
+		l.companion.ExtraFiles = []*os.File{f}
+		l.companion.Stdout, l.companion.Stderr = &l.log, &l.log
+		if err := l.companion.Start(); err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+		ln.Close()
+		labEventually(t, "use socket", func() bool { _, err := os.Lstat(labUse); return err == nil })
+	}
+	l.stop = func(sig syscall.Signal) { t.Helper(); l.companion.Process.Signal(sig); l.companion.Wait() }
+	b := &browser{t: t, client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "tcp", "127.0.0.1:8443")
+		}}}}
+	l.b = b
+	l.signInBrowser = func() {
+		t.Helper()
+		b.cookies = nil
+		resp, _ := b.do("GET", "/auth/github/start", "")
+		at, _ := url.Parse(resp.Header.Get("Location"))
+		b.cookies = resp.Cookies()
+		resp, _ = b.do("GET", "/auth/github/callback?state="+url.QueryEscape(at.Query().Get("state"))+"&code=x", "")
+		b.cookies = resp.Cookies()
+		_, session := b.do("GET", "/auth/session", "")
+		m := regexp.MustCompile(`"csrf":"([^"]+)"`).FindStringSubmatch(session)
+		if m == nil {
+			t.Fatal("session", session)
+		}
+		b.csrf = m[1]
+	}
+	l.startGateway()
+	l.startCompanion()
+	l.signInBrowser()
+	return l
+}
+
 func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
 	if os.Getenv("MICROSOFT_UID_CONTAINER") != "1" {
 		t.Skip("requires scripts/test-microsoft-protected-uids.sh disposable container")
@@ -478,112 +633,10 @@ func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
 		t.Fatal("container root required")
 	}
 
-	// The host as activation leaves it.
-	labDir(t, "/run/oh-lab", 0, 0, 0755)
-	labDir(t, "/run/open-habitat", 0, labGateway, 0710)
-	labDir(t, "/run/open-habitat/users", 0, labGateway, 0710)
-	labDir(t, "/run/open-habitat/users/alice", 0, labGateway, 0710)
-	labDir(t, "/run/open-habitat-site-services", labGateway, labGateway, 0755)
-	labDir(t, gateway.StateDir, labGateway, labGateway, 0700)
-	labDir(t, "/var/lib/oh-secrets", 0, 0, 0755)
-	labDir(t, labState, labCompanion, labCompanion, 0700)
-	labDir(t, "/run/oh-egress", 0, 0, 0711)
-	labDir(t, "/run/oh-egress/alice", labCompanion, labAlice, 02750)
-	labDir(t, "/home/alice", labAlice, labAlice, 0700)
-
-	labAddress(t, labStorageIP)
-	webCert, webKey, _ := labKeyPair(t, "login.microsoftonline.com", "graph.microsoft.com", labStorage, "habitat.example.test")
-	labFile(t, "/run/oh-lab/tls.pem", webCert, 0, 0644)
-	labFile(t, "/run/oh-lab/tls.key", webKey, labGateway, 0600)
-	labDir(t, "/etc/ssl/certs", 0, 0, 0755)
-	labFile(t, "/etc/ssl/certs/ca-certificates.crt", webCert, 0, 0644)
-	appCert, appKey, appPublic := labKeyPair(t)
-	apps, _ := json.Marshal(map[string]any{"version": 1, "apps": []map[string]string{{"tenant_id": labTenant, "label": "Example Oy", "client_id": labClient, "certificate": string(appCert), "private_key": string(appKey)}}})
-	labFile(t, gateway.MicrosoftAppsFile, apps, labGateway, 0600)
-	labFile(t, "/opt/open-habitat/integrations.json", []byte(`{"tools":{"microsoft-protected":"/opt/lab/microsoft-protected"}}`), 0, 0644)
-
-	e := &entra{t: t, public: appPublic, codes: map[string]url.Values{}, lifetime: 3600}
-	pair, err := tls.X509KeyPair(webCert, webKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tcp, err := net.Listen("tcp", "0.0.0.0:443")
-	if err != nil {
-		t.Fatal(err)
-	}
-	go http.Serve(tls.NewListener(countingListener{tcp, &e.dials}, &tls.Config{Certificates: []tls.Certificate{pair}}), e)
-
-	var log bytes.Buffer
-	var gw *exec.Cmd
-	startGateway := func() {
-		t.Helper()
-		os.Remove(secrets.MicrosoftAppsSocket)
-		gw = labRole(labGateway, "gateway")
-		gw.Stdout, gw.Stderr = &log, &log
-		if err := gw.Start(); err != nil {
-			t.Fatal(err)
-		}
-		labEventually(t, "gateway", func() bool {
-			c, err := net.Dial("tcp", "127.0.0.1:8443")
-			if err == nil {
-				c.Close()
-			}
-			return err == nil
-		})
-	}
-	startGateway()
-	defer func() { gw.Process.Kill(); gw.Wait() }()
-
-	var companion *exec.Cmd
-	startCompanion := func() {
-		t.Helper()
-		path := secrets.SocketPath("alice")
-		os.Remove(path)
-		os.Remove(labUse)
-		ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		ln.SetUnlinkOnClose(false)
-		os.Chown(path, labCompanion, labGateway)
-		os.Chmod(path, 0660)
-		f, _ := ln.File()
-		// systemd's activation: the listener as fd 3, named, for this PID.
-		companion = labUser(labCompanion, "/bin/sh", "-c", `LISTEN_PID=$$ exec "$0" secrets exec --person alice`, labBinary)
-		companion.Env = append(companion.Env, "LISTEN_FDS=1", "LISTEN_FDNAMES=secrets", "OH_SECRETS_PERSON_UID="+strconv.Itoa(labAlice))
-		companion.ExtraFiles = []*os.File{f}
-		companion.Stdout, companion.Stderr = &log, &log
-		if err := companion.Start(); err != nil {
-			t.Fatal(err)
-		}
-		f.Close()
-		ln.Close()
-		labEventually(t, "use socket", func() bool { _, err := os.Lstat(labUse); return err == nil })
-	}
-	stop := func(sig syscall.Signal) { t.Helper(); companion.Process.Signal(sig); companion.Wait() }
-	startCompanion()
-	defer func() { stop(syscall.SIGKILL) }()
-
-	b := &browser{t: t, client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, Transport: &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "tcp", "127.0.0.1:8443")
-		}}}}
-	signInBrowser := func() {
-		t.Helper()
-		b.cookies = nil
-		resp, _ := b.do("GET", "/auth/github/start", "")
-		at, _ := url.Parse(resp.Header.Get("Location"))
-		b.cookies = resp.Cookies()
-		resp, _ = b.do("GET", "/auth/github/callback?state="+url.QueryEscape(at.Query().Get("state"))+"&code=x", "")
-		b.cookies = resp.Cookies()
-		_, session := b.do("GET", "/auth/session", "")
-		m := regexp.MustCompile(`"csrf":"([^"]+)"`).FindStringSubmatch(session)
-		if m == nil {
-			t.Fatal("session", session)
-		}
-		b.csrf = m[1]
-	}
-	signInBrowser()
+	l := newMicrosoftLab(t)
+	defer l.end()
+	e, b, apps := l.e, l.b, l.apps
+	startGateway, startCompanion, stop, signInBrowser := l.startGateway, l.startCompanion, l.stop, l.signInBrowser
 
 	// The three callers of the brief. The kernel sees one UID for all.
 	rpc := func(tool, args string) string {
@@ -630,7 +683,7 @@ func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
 	}
 
 	if out := b.connect(e); out != "connected" {
-		t.Fatalf("sign-in: %s\n%s", out, log.String())
+		t.Fatalf("sign-in: %s\n%s", out, l.log.String())
 	}
 	id := field(relay(labAlice, "list_connections", "{}"), "connections", "id")
 	search := fmt.Sprintf(`{"connection":%q,"search":"Projects"}`, id)
@@ -767,7 +820,7 @@ func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
 		t.Fatal("the gateway reached the use socket:", got)
 	}
 	for _, uid := range []int{labAlice, labBob} {
-		out, err := labRole(uid, "reach", "LAB_PID="+strconv.Itoa(companion.Process.Pid)).Output()
+		out, err := labRole(uid, "reach", "LAB_PID="+strconv.Itoa(l.companion.Process.Pid)).Output()
 		if err != nil || strings.Count(string(out), `"none"`) != 2 || strings.Count(string(out), "denied=true") != 5 {
 			t.Errorf("uid %d reached more than the use socket:\n%s", uid, out)
 		}
@@ -798,8 +851,8 @@ func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
 	labFile(t, gateway.MicrosoftAppsFile, []byte(`{"version":1,"apps":[]}`), labGateway, 0600)
 	refused("application removed", "unavailable")
 	labFile(t, gateway.MicrosoftAppsFile, apps, labGateway, 0600)
-	gw.Process.Kill()
-	gw.Wait()
+	l.gw.Process.Kill()
+	l.gw.Wait()
 	refused("gateway stopped", "unavailable")
 	startGateway()
 	signInBrowser()
@@ -850,7 +903,7 @@ func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
 	if entries, _ := os.ReadDir("/home/alice"); len(entries) != 0 {
 		t.Fatal("something was written in the home", entries)
 	}
-	if s := log.String(); strings.Contains(s, "synthetic-") || strings.Contains(s, labObject) {
+	if s := l.log.String(); strings.Contains(s, "synthetic-") || strings.Contains(s, labObject) {
 		t.Fatal("a credential or provider identity in the logs:\n" + s)
 	}
 	for _, r := range e.seen() {

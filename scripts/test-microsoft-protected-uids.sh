@@ -6,7 +6,9 @@
 # account or network is involved: NET_ADMIN only gives the container's own
 # loopback the public address the companion insists on for file storage. Needs npm's cache or registry for the locked
 # modules, or OH_TEST_MICROSOFT_RUNTIME naming a directory that already has
-# the integrations profile's node_modules.
+# the integrations profile's node_modules. The second test runs the trial
+# driver for real installations, trial-microsoft-protected.mjs, in the same lab.
+# OH_MICROSOFT_LAB names one of the two.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 umask 077
@@ -24,6 +26,7 @@ timeout 300 go build -race -o "$lab/open-habitat" ./cmd/open-habitat
 CGO_ENABLED=0 timeout 180 go build -o "$lab/open-habitat-mcp-relay" ./cmd/open-habitat-mcp-relay
 timeout 300 go test -c -o "$lab/lab.test" ./internal/cli
 cp runtime/profiles/integrations/{package.json,package-lock.json,microsoft-protected.mjs,microsoft-protected-cli.mjs,microsoft-protected.test.mjs} "$lab/"
+cp scripts/trial-microsoft-protected.mjs "$lab/"
 if [[ -n ${OH_TEST_MICROSOFT_RUNTIME:-} ]]; then
   cp -R "$OH_TEST_MICROSOFT_RUNTIME/node_modules" "$lab/node_modules"
 else
@@ -39,11 +42,15 @@ WRAPPER
 chmod -R a+rX "$scratch"
 chmod 755 "$lab/microsoft-protected"
 timeout 60 "$lab/node" "$lab/microsoft-protected.test.mjs"
-timeout 600 podman run --rm --network none --cap-add NET_ADMIN --tmpfs /home \
-  --add-host login.microsoftonline.com:127.0.0.1 --add-host graph.microsoft.com:127.0.0.1 --add-host contoso.sharepoint.com:13.107.136.10 \
-  -v "$lab:/opt/lab:ro" docker.io/library/ubuntu:24.04 /bin/sh -ec '
-    printf "alice:x:21001:21001::/home/alice:/bin/sh\nbob:x:21002:21002::/nonexistent:/bin/sh\nalice-secrets:x:21101:21101::/nonexistent:/usr/sbin/nologin\nopen-habitat-gateway:x:21900:21900::/nonexistent:/usr/sbin/nologin\n" >> /etc/passwd
-    printf "alice:x:21001:\nbob:x:21002:\nalice-secrets:x:21101:\nopen-habitat-gateway:x:21900:\n" >> /etc/group
-    mkdir -p /opt/open-habitat
-    MICROSOFT_UID_CONTAINER=1 /opt/lab/lab.test -test.run "^TestMicrosoftProtectedDistinctUIDs$" -test.v -test.count=1 -test.timeout 300s
-  '
+# Each test has the fixed paths of a whole host, so each gets its own.
+in_container() {
+  timeout 600 podman run --rm --network none --cap-add NET_ADMIN --tmpfs /home \
+    --add-host login.microsoftonline.com:127.0.0.1 --add-host graph.microsoft.com:127.0.0.1 --add-host contoso.sharepoint.com:13.107.136.10 \
+    -v "$lab:/opt/lab:ro" docker.io/library/ubuntu:24.04 /bin/sh -ec '
+      printf "alice:x:21001:21001::/home/alice:/bin/sh\nbob:x:21002:21002::/nonexistent:/bin/sh\nalice-secrets:x:21101:21101::/nonexistent:/usr/sbin/nologin\nopen-habitat-gateway:x:21900:21900::/nonexistent:/usr/sbin/nologin\n" >> /etc/passwd
+      printf "alice:x:21001:\nbob:x:21002:\nalice-secrets:x:21101:\nopen-habitat-gateway:x:21900:\n" >> /etc/group
+      mkdir -p /opt/open-habitat
+      MICROSOFT_UID_CONTAINER=1 /opt/lab/lab.test -test.run "^$1\$" -test.v -test.count=1 -test.timeout 540s
+    ' sh "$1"
+}
+for name in ${OH_MICROSOFT_LAB:-TestMicrosoftProtectedDistinctUIDs TestMicrosoftTrialDriver}; do in_container "$name"; done

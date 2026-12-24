@@ -191,6 +191,15 @@ preset: Pi does not record it. The rate-limit patches carry structured warnings
 and reset timestamps for the companion; a bridge update must preserve that
 delivery. Never relax the lookup to accommodate a reordered prompt.
 
+## Trial against a real tenant
+
+`trial-microsoft-protected.mjs` is the one program here made for a real
+installation. It runs as the test person, through the agent's relay, and prints
+only its own words: a table that may carry a name or an identifier cannot be
+sent to anybody. No answer proves nothing, so it is `OPEN` and never a pass. A
+new operation in the relay needs its row here in the same change, allowed and
+blocked, because the program refuses a relay it does not know.
+
 ## The rest
 
 `bootstrap-tools.sh` fetches a checksum-pinned Go into `.tools/` and prints the

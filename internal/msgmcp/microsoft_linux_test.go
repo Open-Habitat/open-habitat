@@ -135,3 +135,22 @@ func TestMicrosoftLostDraftIsNotCalledUnmade(t *testing.T) {
 		}
 	}
 }
+
+// The trial program for real installations refuses a relay whose operations
+// it does not know, so a new one is added to both.
+func TestMicrosoftTrialKnowsEveryTool(t *testing.T) {
+	script, err := os.ReadFile("../../scripts/trial-microsoft-protected.mjs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, list, _ := strings.Cut(string(script), "const TOOLS = [")
+	list, _, _ = strings.Cut(list, "]")
+	if n := strings.Count(list, "'") / 2; n != len(microsoftTools) {
+		t.Errorf("the trial knows %d tools, the relay has %d", n, len(microsoftTools))
+	}
+	for _, tool := range microsoftTools {
+		if !strings.Contains(list, "'"+tool.name+"'") {
+			t.Errorf("the trial does not know %s", tool.name)
+		}
+	}
+}

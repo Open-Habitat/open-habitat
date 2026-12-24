@@ -3621,7 +3621,8 @@ and its own redirect.
 2. Leave *Allow public client flows* at **No**.
 3. API permissions › Microsoft Graph › **Delegated**: `User.Read`,
    `Sites.Read.All`, `Files.Read.All` and `Mail.ReadWrite`. Then *Grant admin
-   consent*. `Mail.ReadWrite` is what drafts need; Microsoft has no narrower
+   consent*; to begin with one person, first read *Start with one person*
+   below. `Mail.ReadWrite` is what drafts need; Microsoft has no narrower
    permission for them. Use `Mail.Read` instead to allow reading mail without
    drafts, or neither to leave mail out. Never add `Mail.Send`. People see what
    was left out as not granted by Microsoft. After adding a permission later,
@@ -3667,6 +3668,28 @@ later. To withdraw an organisation, remove its entry: the next call from any
 agent is refused, and people are asked to disconnect. To remove a person's
 access at Microsoft as well, revoke their sessions in Entra; disconnecting in
 Habitat deletes the sign-in from the server but does not tell Microsoft.
+
+**Start with one person.** Before you grant consent in step 1, open Entra ›
+Enterprise applications › the application › Properties and set *Assignment
+required?* to **Yes**. Then assign only that person under *Users and groups*.
+Microsoft refuses the sign-in of everyone else, with one exception it
+documents: a Global Administrator does not need an assignment. Add people there
+one at a time. In Habitat every person still has their own switch, off until
+they turn it on.
+
+**Stop everything at once.** As root:
+
+```sh
+mv /var/lib/open-habitat-gateway/microsoft-apps.json{,.stopped}
+```
+
+The next call of every agent is refused, on every connection. Move the file
+back to continue. The site rule `experiments` without `microsoft-protected`
+does the same and tells agents that the administrator has paused it. To close
+Microsoft's side as well, set *Enabled for users to sign-in?* to **No** in the
+application's Properties, and revoke the consent under *Permissions* and the
+people's sessions under *Users*. A token Microsoft has already given can live
+for an hour or more, and only the first command stops its use here at once.
 
 A person's sign-in is in `/var/lib/oh-secrets/<name>/microsoft`, readable only
 by their companion. Leave it, and `microsoft-apps.json`, out of ordinary
