@@ -2,13 +2,14 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: in-progress
+status: fixed
 priority: normal
 provenance: other
 source_ref: taskfleet:01majx3vbfcava6czfhmb5v72j/finding:site-rules-spec-title-race
 originating_run: 01majx3vbfcava6czfhmb5v72j
 originating_run_kind: spinoff
 preparation: ready
+closed: 2026-12-24
 ---
 
 # The AI services rule test fails when the conversation title arrives early
@@ -26,3 +27,9 @@ The case "AI services: a paused subscription stays, its next turn is refused, an
 ## Done when
 
 - The case looks for the message in the conversation itself, for example inside `user-content`, and passes repeated runs of the whole spec.
+
+## Resolution
+
+### 2026-12-24T04:48:55Z · @issuectl
+
+The exact text is checked in the visible user message, not in the title. All 23 cases passed ten repetitions with two Chromium workers.
