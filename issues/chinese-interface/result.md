@@ -482,3 +482,99 @@ kirjoittama, joten sitä ei kopioida näille palstoille.
   jolta sivun sai. Julkista sähköpostiosoitetta ei lisätty.
 - **TRANSLATING.md:n sääntö** kieltää yhä mainostamasta Beta-kieltä, mutta
   lukijoiden pyyntö saa nimetä sen.
+
+## Kuvien katselmointi
+
+Molemmat kiinat käytiin läpi kuvina keksityllä kiinankielisellä sisällöllä.
+Skripti ajoi 185 selaintestitiedoston tilat ja jokaisen Asetusten ja palvelimen
+ylläpidon osion, vaihtoi kielen elävällä sivulla ja otti samasta tilasta
+zh-CN-, zh-TW- ja suomenkielisen kuvan leveyksillä 1440 ja 390. Tiloja kertyi
+noin 3 000. Avasin niistä **361 kuvaa yksi kerrallaan**; jokaisella on rivi
+taulukossa. Loput tarkisti koneellinen asettelutarkistus, joka lukee sivun
+tekstin rivit: yksin jäävä merkki, välimerkki rivin alussa, väli leveän
+välimerkin jälkeen, alle 12 px:n teksti, harvennus, kursiivi, lainausmerkit ja
+leikkautuminen. Useimpia tiloja ei siis ole katsottu silmin, ja taulukossa on
+vain avatut kuvat. Avattu kuva on yleensä toinen kieli toisella leveydellä, ei
+kaikki neljä yhdistelmää. Yö- ja kontrastiteemasta avattiin 13 kuvaa.
+
+Kuvat, taulukko, kymmenen tärkeintä (`top/`) ja skriptit:
+`/var/tmp/agent-keep/chinese-visual-review/`. Fontit olivat Noto Sans CJK SC ja
+TC (tagi Sans2.004), tarkistettu tagin git-tiivisteisiin ja vain kuvausselaimen
+omassa fontconfigissa.
+
+### Korjattu
+
+- **Yksi merkki viimeisellä rivillä.** Kappaleissa `text-wrap: pretty`,
+  otsikoissa ja painikkeissa `balance`, vain `:lang(zh)`.
+- **Sivupalkin kapeat laatat** katkesivat sanan sisältä (你的浏/览器); nyt
+  sanojen välistä.
+- **Reikä leveän välimerkin jälkeen.** Komponentit panivat välilyönnin kahden
+  virkkeen, selitteen ja arvon väliin. `sentences()`, `gapAfter()` ja
+  kielikohtaiset merkit (`listComma`, `clauseComma`, `fullStop`, `colon`,
+  `quoted`) ovat `i18n/facts.ts`:ssä; niitä käyttävät komponentit ovat haaran muutoksissa.
+  Luetteloissa on 、 ja lauseen osien välissä ，.
+- **Isot kirjaimet osion otsikossa** muuttivat vain tuotenimiä ja polkuja
+  (GITHUB, ~/.SSH/CONFIG). `--ah-caps` on pois päältä kielissä, joissa ei ole
+  kirjainkokoa. Otsikoiden tiivistys on samoin pois kiinasta.
+- **Vanhaan kieleen jäävät tekstit** kielen vaihdon jälkeen: workerin
+  keskustelun puhujat ja vastauksen sisäiset kuvatekstit.
+- **Sanat, jotka eivät sopineet paikkaansa:** 智能体可用数据 on sama nimi
+  kaikkialla, tuleva vaihe on 待完成 / 尚未開始 eikä 下一步, ilmoitusten lista
+  suljetaan sanalla 收起 / 收合, asetuspolut osoittavat olemassa olevaan osioon,
+  viikonpäivä on päivän jälkeen, 50次/天.
+- **Pienet:** pystyteksti ei kosketa itseään, selaimen oma `small` on
+  luettavan kokoinen, selitystilan kortin kaksi painiketta pysyvät yhdessä
+  puhelimessa (tämä näkyy kaikilla kielillä).
+
+Suomi ja englanti: 728 kuvaa samoista testeistä mainin ja tämän haaran
+versiosta. 590 on samanlaisia, 52 eroaa kellonajan verran ja 86 enemmän.
+Avasin viimeisistä seitsemän paria: niissä oli eri hetki testistä tai eri
+kellonaika, ja yhdessä korjattu workerin puhujan nimi. Loput 79 eivät ole
+silmin tarkistettuja. Tarkoitettu ero kaikilla kielillä on selitystilan kortin
+painikkeet puhelimessa.
+
+### Tarkistukset
+
+- Web-yksikkötestit: 2 827 läpi. Tyypit, Biome ja tuotantobuild läpi.
+- Kohdennetut selaintestit: ensin 91 + 53 läpi, rebasen jälkeen 87 + 13 läpi.
+  `lab-explain-mode`n puhelintesti kaatui kahdessa ajossa. Rinnakkain toistettuna
+  se kaatui mainin versiolla 4/9 ja tällä haaralla 1/9 kertaa.
+
+### Jäljellä
+
+- `schedule-model-refusal-one-character-wide`: ajoituksen mallikieltäytyminen
+  on merkin levyinen kaikilla kielillä. Kirjattu, ei korjattu.
+- `explain-report-closes-on-phone`: selitystilan raportti sulkeutuu
+  puhelimessa itsestään. Toistuu ilman tätä muutosta (4/9 ajosta).
+- Ajoituksen aloitusrivillä voi yhä jäädä yksi merkki viimeiselle riville, koska
+  rivi koostuu useasta elementistä.
+- Kuvien viestisisällössä on paikoin testipalvelimen suomea.
+- Palvelimen suomeksi lähettämät tekstit (esimerkiksi osa keskeytysten
+  selitteistä) näkyvät kiinan seassa, kuten vaiheen 2 rajaus kertoo.
+- Mallin ruutu työtilan sivulla alkaa pisteellä (· 个人默认), kun mallia ei
+  ole. Sama suomeksi.
+- Osa kaapatuista testeistä kaatui, koska kuvaus vaihtoi leveyttä kesken
+  testin; niiden loppupään tilat jäivät kuvaamatta.
+
+### Mitä PingFangin tai YaHein käyttäjä näkee toisin
+
+- **Windows (YaHei, JhengHei):** painot ovat Regular ja Bold. 500 piirtyy
+  tavallisena ja 600 lihavana, joten keskivahvat nimet näyttävät kevyemmiltä
+  ja otsikot raskaammilta kuin kuvissa. YaHein rivi on korkeampi.
+- **macOS ja iOS (PingFang):** 500 ja 600 ovat oikeita painoja; Noton 600 on
+  kuvissa Bold, joten otsikot ovat laitteella hiukan kevyempiä.
+- Taiwanin välimerkit ovat keskellä ruutua vain TC-fontilla. Han-merkkien ja
+  latinan väli (`text-autospace`) puuttuu vanhemmista selaimista, ja `pretty`
+  puuttuu Firefoxista, jolloin yksi merkki voi jäädä riville.
+
+### Decisions for later review
+
+- **Merkit luettelossa, väli funktiossa.** Vaihtoehto oli kirjoittaa jokainen
+  yhdistelmä omaksi viestikseen kaikille kielille. Funktio korjasi
+  paikat muuttamatta suomen tai englannin merkkejä.
+- **Nollan levyinen väli nimessä** kertoo laatalle, mistä sana saa katketa.
+  Vaihtoehto, lyhyempi nimi, olisi muuttanut paikan nimeä.
+- **Isot kirjaimet tokeniksi** eikä kielikohtaisiksi poikkeuksiksi 39
+  säännössä.
+- **Kuvausskripti ei ole repossa.** Se tarvitsee paikatun version tuotteesta,
+  jotta kieli vaihtuu kesken testin; se on kuvien vieressä.
