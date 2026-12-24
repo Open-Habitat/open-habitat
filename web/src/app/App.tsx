@@ -64,6 +64,7 @@ import { AgentResourcesPage } from "./AgentResourcesPage";
 import { AISignInProvider } from "./AISignIn";
 import { AntigravityConversation } from "./AntigravityConversation";
 import {
+  adoptLanguage,
   chooseQuietSort,
   chooseQuietWorkspace,
   chooseSectionWorkspace,
@@ -434,6 +435,12 @@ export function App() {
   // The cookie is HttpOnly. Its session-bound CSRF is the browser's observable
   // fence across a logout/login in another tab, including while Pi is missing.
   const sessionBinding = useRef<string | undefined>(undefined);
+  // The person's language, asked for once per session beside the first
+  // reads. The first account data waits for it, but not for long: a slow
+  // answer changes the language when it comes, as any later change does.
+  const personLanguage = useRef<
+    { csrf: string; adopted: Promise<unknown> } | undefined
+  >(undefined);
   const identityMismatches = useRef(0);
   const loadDiagnostic = useRef(new LoadDiagnostic());
   // Consecutive snapshot refreshes that failed while the event stream stayed
@@ -708,6 +715,7 @@ export function App() {
     setSignInProvider(undefined);
     setProfileSkipped(false);
     piChecked.current = false;
+    personLanguage.current = undefined;
   }, []);
   useLayoutEffect(() => {
     if (priorIdentity.current && identity !== priorIdentity.current) {
@@ -1170,8 +1178,21 @@ export function App() {
         // failed read to bothReads rather than rejecting this detached observer.
         void sessionRead.then(
           (session) => {
-            if (session && session !== "login" && ready())
-              rememberIdentity(session.webIdentityId);
+            if (!session || session === "login" || !ready()) return;
+            rememberIdentity(session.webIdentityId);
+            if (personLanguage.current?.csrf === session.csrf) return;
+            const asked: { csrf: string; adopted: Promise<unknown> } = {
+              csrf: session.csrf,
+              adopted: Promise.race([
+                adoptLanguage(
+                  session.webIdentityId,
+                  session.csrf,
+                  () => personLanguage.current === asked,
+                ),
+                new Promise((resolve) => window.setTimeout(resolve, 1000)),
+              ]),
+            };
+            personLanguage.current = asked;
           },
           () => {},
         );
@@ -1324,6 +1345,8 @@ export function App() {
           setRefreshKey((n) => n + 1);
           return;
         }
+        await personLanguage.current?.adopted;
+        if (!ready()) return;
         if (session) loadDiagnostic.current.recovered(session.csrf);
         identityMismatches.current = 0;
         quietRetry.current.failures = 0;

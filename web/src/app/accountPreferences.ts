@@ -10,7 +10,11 @@ import {
 import schema from "../../../contracts/v1/account-preferences.schema.json";
 import common from "../../../contracts/v1/common.schema.json";
 import experimentalCatalog from "../../../internal/experimental/catalog.json";
-import { type LanguageChoice, setPersonalLanguage } from "../i18n";
+import {
+  type LanguageChoice,
+  languageReady,
+  setPersonalLanguage,
+} from "../i18n";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite } from "./mutations";
 import type { SoundId, SoundLength } from "./soundSynth";
@@ -254,6 +258,23 @@ async function readPreferences(
       readingNow.delete(k);
     }
   }
+}
+
+/** Reads the preferences and shows the interface in the person's language:
+ * the page asks for it beside its first account data, so that a choice made
+ * on another device is in force when that data first shows. `current` says
+ * whether the page is still this person's when the answer comes. A read
+ * that fails leaves the language of the last load. */
+export async function adoptLanguage(
+  identity: string,
+  csrf: string,
+  current: () => boolean,
+): Promise<void> {
+  await loadAccountPreferences(identity, csrf);
+  const state = states.get(key(identity, csrf));
+  if (!current() || !state?.loaded || state.error === "read") return;
+  setPersonalLanguage(state.language);
+  await languageReady();
 }
 
 /** The attention sound's choices as the daemon has them now: read again

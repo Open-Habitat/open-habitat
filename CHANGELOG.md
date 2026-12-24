@@ -89,6 +89,7 @@ it carries. To upgrade, deliver the successor release and change only
 - **Experiment: Rules settings page.** A rule names the administrator who last changed it, not their internal id.
 - When a site rule excludes the model of shared conversations, a message, a new shared conversation and a participant's message say that the rule stopped them and what to do next; the message stays in the field instead of reading as possibly sent. A suggested continuation on an excluded model names the rule too.
 - On a phone, scrolled text no longer shows above the top bar in Settings and on other pages.
+- A page loads in the language you chose instead of showing Finnish or English first, and a language changed on another device is in use from the first view.
 
 <!-- oss-changelog:unreleased-end -->
 

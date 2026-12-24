@@ -168,6 +168,80 @@ for (const [locale, language] of [
   });
 }
 
+/** Notes every language the page shows from its first paint on: the tag, the
+ * landing's line, and the tag at the moment the account's own frame appears. */
+async function watchLanguages(page: Page) {
+  await page.addInitScript(() => {
+    const seen = { lines: [] as string[], frame: "" };
+    Object.assign(window, { ohLanguages: seen });
+    new MutationObserver(() => {
+      const say = document.querySelector(".ah-landing-say");
+      const line = say?.textContent?.trim();
+      if (line && seen.lines.at(-1) !== line) seen.lines.push(line);
+      if (!seen.frame && document.querySelector(".ah-rail"))
+        seen.frame = document.documentElement.lang;
+    }).observe(document, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+  });
+  return () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            ohLanguages: { lines: string[]; frame: string };
+          }
+        ).ohLanguages,
+    );
+}
+
+test("@ui-language a load shows only the language this device remembers", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/settings/appearance");
+  await choose(page, "language-choice", "zh-TW");
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW");
+  // Its messages are a file of their own, here slower than the rest.
+  await page.route("**/assets/zh-TW-*.js", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
+  const seen = await watchLanguages(page);
+  await page.reload();
+  await expect(page.getByTestId("language-choice")).toBeVisible();
+  const { lines, frame } = await seen();
+  expect(frame).toBe("zh-TW");
+  expect(lines.length).toBeGreaterThan(0);
+  for (const line of lines) expect(line).toMatch(/\p{Script=Han}/u);
+});
+
+test("@ui-language a language chosen on another device shows with the first account data", async ({
+  page,
+}) => {
+  await signIn(page);
+  await expect(page.locator("html")).toHaveAttribute("lang", "fi");
+  const session = await (await page.request.get("/auth/session")).json();
+  // Not through this page, whose own reads would notice the change.
+  await page.goto("about:blank");
+  const reply = await page.request.put("/api/v1/account/preferences", {
+    headers: { Origin: hostOrigin, "X-Agent-Host-CSRF": session.csrf },
+    data: { language: "zh-TW" },
+  });
+  expect(reply.ok()).toBe(true);
+  await page.route("**/api/v1/account/preferences", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.continue();
+  });
+  const seen = await watchLanguages(page);
+  await page.goto("/workspaces");
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW");
+  await expect.poll(async () => (await seen()).frame).toBe("zh-TW");
+});
+
 test("@ui-language the pseudo-locale loads its own chunk, is local and never offered", async ({
   page,
 }) => {

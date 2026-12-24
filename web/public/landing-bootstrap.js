@@ -4,10 +4,10 @@
 // A bundle still loading after 8 s gets the same slow line as the app's
 // landing. components/Landing.tsx takes over once the bundle runs.
 // The landing speaks the language of the last load (src/i18n remembers it
-// as nah:language), else the browser's: Finnish for fi*, else English. The
-// texts match text/landing.ts. A remembered selectable language that is not
-// bundled (source "catalogs" in src/i18n/languages.ts, listed in `later` and
-// kept equal by languages.test.ts) paints in English until its chunk loads.
+// as nah:language), else the browser's. The markup says nothing before this
+// script has chosen, so no other language shows first. The languages, their
+// browser patterns and the texts match src/i18n/languages.ts and
+// text/landing.ts and its locales; languages.test.tsx keeps them equal.
 (() => {
   let language;
   try {
@@ -15,27 +15,40 @@
   } catch {
     /* Storage may be disabled. */
   }
-  const later = ["zh-CN", "zh-TW"];
+  const english = {
+    connecting: "Connecting to the server…",
+    slow: "Connecting is taking longer than usual. Still waiting; you can leave the page open.",
+  };
+  const texts = {
+    fi: {
+      connecting: "Yhdistetään palvelimeen…",
+      slow: "Yhdistäminen kestää tavallista pidempään. Odotetaan yhä; voit jättää sivun auki.",
+    },
+    "en-US": english,
+    "en-GB": english,
+    "zh-CN": {
+      connecting: "正在连接服务器…",
+      slow: "连接时间比平时长。仍在等待；你可以让此页面保持打开。",
+    },
+    "zh-TW": {
+      connecting: "正在連線到伺服器…",
+      slow: "連線時間比平常久。仍在等待中，你可以讓這個頁面保持開啟。",
+    },
+  };
   if (language === "en") language = "en-GB";
-  if (later.includes(language)) language = "en-US";
-  if (!["fi", "en-US", "en-GB"].includes(language)) {
+  if (!Object.hasOwn(texts, language ?? "")) {
     const first = navigator.languages?.[0] || navigator.language || "";
     language = /^fi(-|$)/i.test(first)
       ? "fi"
       : /^en-GB(-|$)/i.test(first)
         ? "en-GB"
-        : "en-US";
+        : /^zh-(Hant|TW|HK|MO)(-|$)/i.test(first)
+          ? "zh-TW"
+          : /^zh(-|$)/i.test(first)
+            ? "zh-CN"
+            : "en-US";
   }
-  const text = {
-    fi: {
-      connecting: "Yhdistetään palvelimeen…",
-      slow: "Yhdistäminen kestää tavallista pidempään. Odotetaan yhä; voit jättää sivun auki.",
-    },
-    en: {
-      connecting: "Connecting to the server…",
-      slow: "Connecting is taking longer than usual. Still waiting; you can leave the page open.",
-    },
-  }[language === "fi" ? "fi" : "en"];
+  const text = texts[language];
   document.documentElement.lang = language;
   const say = document.querySelector(
     '.ah-landing[data-landing="static"] .ah-landing-say',

@@ -65,6 +65,8 @@ export function localeOf(language: Language): string {
 // The resolved language is a browser observation. Only the language itself
 // is remembered, under `nah:language`, so the static landing of the next
 // load (public/landing-bootstrap.js) paints in it before the bundle runs.
+// main.tsx then renders only once that language's messages are there
+// (languageReady), and the static landing stays until it does.
 const storageKey = "nah:language";
 const events = new EventTarget();
 // "pending" while it is not yet known whether, or as whom, the browser is
@@ -193,6 +195,23 @@ export function loadLanguage(language: Language): Promise<void> {
     loading.set(language, pending);
   }
   return pending;
+}
+
+/** Resolves once the language resolution asks for is the one shown, or its
+ * messages could not be loaded and the page stays in the language it has.
+ * The page waits for it before its first render and before it first shows a
+ * person's account, so that neither starts in another language; after
+ * `limit` milliseconds it does not wait any longer. */
+export async function languageReady(limit = 3000): Promise<void> {
+  if (isLoaded(wanted)) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    loadLanguage(wanted).catch(() => undefined),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, limit);
+    }),
+  ]);
+  clearTimeout(timer);
 }
 
 /** Registers a generated language: `make` builds its messages from US

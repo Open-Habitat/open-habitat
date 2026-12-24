@@ -26,6 +26,7 @@ import {
 import { registerShellWorker } from "./app/shellWorker";
 import { store } from "./app/store";
 import { atViewEntry, ViewOpenPage } from "./app/ViewOpenPage";
+import { languageReady } from "./i18n";
 import { loadSiteLanguage } from "./i18n/siteLanguage";
 
 void loadSiteLanguage();
@@ -62,14 +63,19 @@ const router = page
     );
 const root = document.getElementById("root");
 if (!root) throw new Error("missing #root application mount");
-ReactDOM.createRoot(root).render(
-  <React.StrictMode>
-    <AppErrorBoundary>
-      {page ?? (
-        <Provider store={store}>
-          {router && <RouterProvider router={router} />}
-        </Provider>
-      )}
-    </AppErrorBoundary>
-  </React.StrictMode>,
+// The static landing stays up while a language that is not bundled loads. Not
+// a top-level await: that language's chunk imports this one and would wait
+// for it in turn.
+void languageReady().then(() =>
+  ReactDOM.createRoot(root).render(
+    <React.StrictMode>
+      <AppErrorBoundary>
+        {page ?? (
+          <Provider store={store}>
+            {router && <RouterProvider router={router} />}
+          </Provider>
+        )}
+      </AppErrorBoundary>
+    </React.StrictMode>,
+  ),
 );
