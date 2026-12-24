@@ -14,12 +14,15 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 // Dropbox uses a daemon-completed PKCE exchange (ADR 0026), not rclone's
@@ -48,7 +51,7 @@ func dropboxFullDir(address string) string      { return "cloud/dropbox/" + addr
 func dropboxAppFolderDir(address string) string { return "cloud/dropbox-app-folder/" + address }
 func dropboxAppFolderDirOf(address, clientID string) string {
 	h := sha256.Sum256([]byte(clientID))
-	return dropboxAppFolderDir(address) + "." + hex.EncodeToString(h[:4])
+	return dropboxAppFolderDir(address) + "." + hex.EncodeToString(h[:16])
 }
 
 // dropboxNative is what an account's rclone config says: its application,
@@ -111,7 +114,9 @@ func dropboxParse(slot string, data []byte) (dropboxNative, error) {
 	if validDropboxID(slot) && n.accountID != slot {
 		return n, AccountMismatch
 	}
-	if d := n.directory; d != dropboxFullDir(slot) && d != dropboxAppFolderDir(slot) && d != dropboxAppFolderDirOf(slot, n.clientID) {
+	appRoot := dropboxAppFolderDirOf(slot, n.clientID)
+	legacyRoot := appRoot[:len(dropboxAppFolderDir(slot))+1+8]
+	if d := n.directory; d != dropboxFullDir(slot) && d != dropboxAppFolderDir(slot) && d != appRoot && d != legacyRoot {
 		return n, ToolFailed
 	}
 	return n, nil
@@ -129,10 +134,11 @@ func (*dropbox) mirrorsRead()                  {}
 // Levels: Full Dropbox, the application's own folder, and reading only.
 func (*dropbox) Levels(env Env) []LevelOption {
 	apps := env.dropboxApps()
+	limit := env.cloudCeiling(Dropbox)
 	var out []LevelOption
 	for _, l := range []Level{LevelFull, LevelAppFolder, LevelRead} {
 		_, ok := apps[l]
-		out = append(out, appLevel(l, ok))
+		out = append(out, cloudLevelOption(limit, l, ok))
 	}
 	return out
 }
@@ -215,6 +221,12 @@ func (d *dropbox) check(ctx context.Context, env Env, address string) []Service 
 	service := Service{ID: "dropbox", State: StateUnknown}
 	n, err := dropboxReadNative(env, address)
 	if err != nil {
+		return []Service{service}
+	}
+	ctx, stop := env.cloudUse(ctx, Dropbox, address)
+	defer stop()
+	if cloudUseError(ctx, nil) != nil {
+		service.State, service.Failure = StatePaused, string(cloudRuleFailure)
 		return []Service{service}
 	}
 	if cmd, ok := n.command(env, "about", "dropbox:", "--json"); ok {
@@ -317,7 +329,10 @@ func (d *dropbox) Remove(_ context.Context, env Env, address string) error {
 	}
 	return nil
 }
-func (d *dropbox) Folders(_ context.Context, env Env, address string) ([]Folder, error) {
+func (d *dropbox) Folders(ctx context.Context, env Env, address string) ([]Folder, error) {
+	if cloudRulePauses(ctx, env, Dropbox, address) {
+		return nil, cloudRuleFailure
+	}
 	// The existing choice is the drive root, not its recursive contents.
 	name := "Dropbox"
 	if n, err := dropboxReadNative(env, address); err == nil && n.appFolder() {
@@ -339,7 +354,13 @@ func (d *dropbox) MeasureFolders(ctx context.Context, env Env, address string, i
 	if !ok {
 		return 0, ToolFailed
 	}
-	return env.measureSize(ctx, c, "dropbox")
+	ctx, stop := env.cloudUse(ctx, Dropbox, address)
+	defer stop()
+	if err := cloudUseError(ctx, ctx.Err()); err != nil {
+		return 0, err
+	}
+	bytes, err := env.measureSize(ctx, c, "dropbox")
+	return bytes, cloudUseError(ctx, err)
 }
 func dropboxBisync(env Env, address string) (Command, bool) {
 	n, err := dropboxReadNative(env, address)
@@ -356,7 +377,13 @@ func (n dropboxNative) bisync(env Env) (Command, bool) {
 	}
 	return bisyncCommand(c, env, n.directory, "dropbox:", n.work()), true
 }
-func (d *dropbox) ChooseFolders(ctx context.Context, env Env, address string, ids []string) error {
+func (d *dropbox) ChooseFolders(ctx context.Context, env Env, address string, ids []string) (result error) {
+	ctx, stop := env.cloudUse(ctx, Dropbox, address)
+	defer stop()
+	defer func() { result = cloudUseError(ctx, result) }()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if len(ids) != 1 || ids[0] != "all" {
 		return ToolFailed
 	}
@@ -433,7 +460,7 @@ func (d *dropbox) SyncCommand(env Env, address string) (Command, bool) {
 		if !ok || !mirrorReady(env.Home, n.work()) {
 			return Command{}, false
 		}
-		return syncLoop([]syncPass{{Work: n.work(), Cmd: mirrorCommand(cmd, env, "dropbox:", n.directory), Done: filepath.Join(env.Home, n.work(), mirrorDone)}}), true
+		return env.cloudSyncLoop([]syncPass{{Work: n.work(), Cmd: mirrorCommand(cmd, env, "dropbox:", n.directory), Done: filepath.Join(env.Home, n.work(), mirrorDone)}}), true
 	case AccessFull:
 	default:
 		return Command{}, false
@@ -455,7 +482,7 @@ func (d *dropbox) SyncCommand(env Env, address string) (Command, bool) {
 	if !ok {
 		return Command{}, false
 	}
-	return syncLoop([]syncPass{{Work: n.work(), Cmd: cmd}}), true
+	return env.cloudSyncLoop([]syncPass{{Work: n.work(), Cmd: cmd}}), true
 }
 
 func (d *dropbox) StartLogin(ctx context.Context, env Env, address string) (Login, error) {
@@ -465,6 +492,9 @@ func (d *dropbox) StartLogin(ctx context.Context, env Env, address string) (Logi
 // StartLevelLogin asks the level's application for the level's scopes. A
 // renewal without a level keeps the account's own: its root and its grant.
 func (d *dropbox) StartLevelLogin(ctx context.Context, env Env, address string, level Level) (Login, error) {
+	if env.cloudCeiling(Dropbox) == siterules.CloudOff || level == "" && address != "" && cloudRulePauses(ctx, env, Dropbox, address) {
+		return nil, cloudRuleFailure
+	}
 	if address != "" && !validDropboxID(address) {
 		// An unbound legacy grant cannot be renewed safely: entering the
 		// same email wouldn't prove it is the same account.
@@ -485,6 +515,9 @@ func (d *dropbox) StartLevelLogin(ctx context.Context, env Env, address string, 
 		}
 	} else if level == "" {
 		level = firstLevel(d.Levels(env))
+	}
+	if level != "" && !env.cloudCeiling(Dropbox).Allows(siterules.CloudLevel(level)) {
+		return nil, cloudRuleFailure
 	}
 	app, ok := env.dropboxApps()[level]
 	if !ok {
@@ -616,12 +649,25 @@ func (d *dropbox) revoke(ctx context.Context, app DropboxApp, refresh string) er
 	}
 	return d.request(ctx, "https://api.dropboxapi.com/2/auth/token/revoke", nil, fresh.AccessToken, nil)
 }
+func (l *dropboxLogin) ruleAllows(granted []string) bool {
+	limit := l.env.cloudCeiling(Dropbox)
+	if limit == siterules.CloudFull {
+		return true
+	}
+	app, ok := l.env.dropboxApps()[l.level]
+	return ok && app == l.app && limit.Allows(siterules.CloudLevel(l.level)) &&
+		(granted == nil || scopesFit(scopeSet(granted, func(s string) string { return s }), strings.Join(l.requested, " "), nil))
+}
+
 func (l *dropboxLogin) Wait(ctx context.Context) (string, error) {
 	var code string
 	select {
 	case code = <-l.redirect:
 	case <-ctx.Done():
 		return "", ctx.Err()
+	}
+	if !l.ruleAllows(nil) {
+		return "", cloudRuleFailure
 	}
 	var token struct {
 		AccessToken  string `json:"access_token"`
@@ -641,6 +687,10 @@ func (l *dropboxLogin) Wait(ctx context.Context) (string, error) {
 	l.refresh, l.granted = token.RefreshToken, l.requested
 	if token.Scope != "" {
 		l.granted = strings.Fields(token.Scope)
+	}
+	if !l.ruleAllows(l.granted) {
+		l.revokeNew(ctx)
+		return "", cloudRuleFailure
 	}
 	if a := dropboxRules.access("dropbox", scopeSet(l.granted, func(s string) string { return s })); a != AccessFull && a != AccessRead {
 		l.revokeNew(ctx)
@@ -681,6 +731,9 @@ func (l *dropboxLogin) Commit(ctx context.Context, address string) (result error
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if !l.ruleAllows(l.granted) {
+		return cloudRuleFailure
+	}
 	if _, ok := l.env.Tool("rclone"); !ok {
 		return ToolFailed
 	}
@@ -691,6 +744,10 @@ func (l *dropboxLogin) Commit(ctx context.Context, address string) (result error
 		return oldErr
 	}
 	slot := address
+	paused := replaced && cloudRulePauses(ctx, l.env, Dropbox, address)
+	if paused && l.expected == "" {
+		return AlreadyConnected
+	}
 	if replaced {
 		slot = old.slot
 	}
@@ -699,27 +756,43 @@ func (l *dropboxLogin) Commit(ctx context.Context, address string) (result error
 	// folder is another root, and the old one may no longer exist.
 	appReplaced := false
 	if l.level == LevelAppFolder {
-		directory = dropboxAppFolderDir(slot)
+		directory = dropboxAppFolderDirOf(slot, l.app.ClientID)
 		switch {
-		case replaced && old.appFolder() && strings.EqualFold(old.clientID, l.app.ClientID):
+		case replaced && old.appFolder() && old.clientID == l.app.ClientID:
 			directory = old.directory
 		case replaced && old.appFolder():
-			directory, appReplaced = dropboxAppFolderDirOf(slot, l.app.ClientID), true
+			appReplaced = true
+		default:
+			// An unqualified legacy directory may belong to a prior app
+			// after a whole-account sign-in or removal. Never reuse it.
+			legacy := dropboxAppFolderDir(slot)
+			if _, err := os.Lstat(filepath.Join(l.env.Home, legacy)); errors.Is(err, os.ErrNotExist) && l.env.cloudCeiling(Dropbox) == siterules.CloudFull {
+				directory = legacy
+			}
 		}
 	}
 	changed := replaced && (old.directory != directory || (old.access() == AccessFull) != writable)
-	if changed && !appReplaced && old.access() == AccessFull && listingsFailed(l.env.Home, old.work()) {
+	if changed && !paused && !appReplaced && old.access() == AccessFull && listingsFailed(l.env.Home, old.work()) {
 		// A critical abort set the pair aside; no pass can run without an
 		// explicit resync, and changing now would skip the last two-way one.
 		return FinalSyncFailed
 	}
-	if _, syncing := l.entry.SyncCommand(l.env, address); changed && syncing && old.access() == AccessFull {
+	if _, syncing := l.entry.SyncCommand(l.env, address); changed && !paused && syncing && old.access() == AccessFull {
 		cmd, ok := old.bisync(l.env)
-		// A replaced application's last pass is attempted, not required: its
-		// directory stays as it is, and the application may be gone.
-		if (!ok || l.env.runInitialSync(ctx, cmd, "dropbox") != nil) && !appReplaced {
+		// Preserve the ordinary level-change behavior only while the old
+		// grant is permitted; never run one last pass for a paused grant.
+		passCtx, stop := l.env.cloudUse(ctx, Dropbox, address)
+		defer stop()
+		var err error = ToolFailed
+		if ok && passCtx.Err() == nil {
+			err = l.env.runInitialSync(passCtx, cmd, "dropbox")
+		}
+		if err = cloudUseError(passCtx, err); err != nil && !errors.Is(err, cloudRuleFailure) && !appReplaced {
 			return FinalSyncFailed
 		}
+	}
+	if !l.ruleAllows(l.granted) {
+		return cloudRuleFailure
 	}
 	// rclone's OAuth client_secret is Sensitive, not IsPassword: unlike
 	// password fields it is stored verbatim (oauthutil.OverrideCredentials).
@@ -733,11 +806,6 @@ func (l *dropboxLogin) Commit(ctx context.Context, address string) (result error
 		config += "description = " + directory + "\n"
 	}
 	config += grantLine(l.granted) + l.identity.config()
-	if err := writeFileAt(fd, slot+".conf", []byte(config), 0600); err != nil {
-		return err
-	}
-	newRefresh := l.refresh
-	l.refresh = ""
 	if changed {
 		// The pair's listings, or the mirror's marker, describe the old
 		// direction and root; the person's next choice starts the new one.
@@ -745,6 +813,14 @@ func (l *dropboxLogin) Commit(ctx context.Context, address string) (result error
 			return err
 		}
 	}
+	if !l.ruleAllows(l.granted) {
+		return cloudRuleFailure
+	}
+	if err := writeFileAt(fd, slot+".conf", []byte(config), 0600); err != nil {
+		return err
+	}
+	newRefresh := l.refresh
+	l.refresh = ""
 	if replaced {
 		var t struct {
 			Refresh string `json:"refresh_token"`

@@ -142,6 +142,9 @@ func (d *dropbox) migrate(ctx context.Context, env Env) []string {
 			break
 		}
 		n := accounts[slot]
+		if !dropboxRuleAllows(env, env.cloudCeiling(Dropbox), n) {
+			continue
+		}
 		a, err := d.legacyIdentity(ctx, n)
 		if _, exists := accounts[a.ID]; err != nil || exists {
 			continue

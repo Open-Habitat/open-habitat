@@ -25,6 +25,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/open-habitat/open-habitat/internal/integrationapps"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 // GoogleApp is the operator's installed/desktop OAuth client, not a user grant.
@@ -112,7 +113,8 @@ func (*google) AppConfigured(env Env) bool {
 // shown as one Google does not offer.
 func (g *google) Levels(env Env) []LevelOption {
 	ok := g.AppConfigured(env)
-	return []LevelOption{appLevel(LevelFull, ok), {ID: LevelDrafts, Reason: LevelNotOffered}, appLevel(LevelRead, ok)}
+	limit := env.cloudCeiling(Google)
+	return []LevelOption{cloudLevelOption(limit, LevelFull, ok), {ID: LevelDrafts, Reason: LevelNotOffered}, cloudLevelOption(limit, LevelRead, ok)}
 }
 
 // Level is the level every service's access amounts to, or "" when the
@@ -143,7 +145,11 @@ func gogCommand(env Env, args ...string) (Command, bool) {
 	if !ok {
 		return Command{}, false
 	}
-	return Command{Path: tool, Args: append([]string{"--home", filepath.Join(env.Home, googleGogHome), "--no-input", "--json"}, args...), Env: googleGogEnv}, true
+	base := []string{"--home", filepath.Join(env.Home, googleGogHome), "--no-input", "--json"}
+	if env.cloudCeiling(Google) != siterules.CloudFull {
+		base = append(base, "--client", "default")
+	}
+	return Command{Path: tool, Args: append(base, args...), Env: googleGogEnv}, true
 }
 
 // gog's pinned file keyring stores the default token under these two native
@@ -182,6 +188,11 @@ func (g *google) CheckGrant(ctx context.Context, env Env, address string) ([]Ser
 	check := lock.(*sync.Mutex)
 	check.Lock()
 	defer check.Unlock()
+	ctx, stop := env.cloudUse(ctx, Google, address)
+	defer stop()
+	if ctx.Err() != nil && cloudUseError(ctx, nil) != nil {
+		return cloudPausedServices(ctx, env, g, address)
+	}
 	granted, known := googleGrant(ctx, env, address)
 	reaches := func(service string) bool {
 		return !known || googleRules.access(service, granted) != AccessNone
@@ -286,12 +297,16 @@ func googleGrant(ctx context.Context, env Env, address string) (map[string]bool,
 		Accounts []struct {
 			Email  string   `json:"email"`
 			Scopes []string `json:"scopes"`
+			Client string   `json:"client"`
 		} `json:"accounts"`
 	}
 	if json.Unmarshal(data, &list) != nil {
 		return nil, false
 	}
 	for _, a := range list.Accounts {
+		if env.cloudCeiling(Google) != siterules.CloudFull && a.Client != "" && a.Client != "default" {
+			continue
+		}
 		if strings.EqualFold(a.Email, address) && len(a.Scopes) > 0 {
 			return scopeSet(a.Scopes, func(s string) string { return s }), true
 		}
@@ -310,7 +325,11 @@ func (g *google) Skill(env Env, address string) SkillAccount {
 			services = append(services, Service{ID: id, Access: googleRules.access(id, granted)})
 		}
 	}
-	body := fmt.Sprintf("Gmail, Calendar, Contacts and Drive are reached with gog. Every command starts\n\n    GOG_KEYRING_BACKEND=file GOG_KEYRING_PASSWORD=open-habitat %s --home ~/.config/gog/open-habitat --account %s --no-input --json\n\nfollowed by the gog command: `gmail`, `calendar`, `contacts`, `drive` for Google-native documents online, and `sheets`, `docs` and `slides` to read and edit Google Sheets, Docs and Slides in place; `--help` has the syntax. The keyring password on that line is a fixed setting of gog's file backend and not a secret. The tokens in the keyring are, which is why `auth tokens export` is left alone.", mustTool(env, "gog"), address)
+	client := ""
+	if env.cloudCeiling(Google) != siterules.CloudFull {
+		client = " --client default"
+	}
+	body := fmt.Sprintf("Gmail, Calendar, Contacts and Drive are reached with gog. Every command starts\n\n    GOG_KEYRING_BACKEND=file GOG_KEYRING_PASSWORD=open-habitat %s --home ~/.config/gog/open-habitat --account %s --no-input --json%s\n\nfollowed by the gog command: `gmail`, `calendar`, `contacts`, `drive` for Google-native documents online, and `sheets`, `docs` and `slides` to read and edit Google Sheets, Docs and Slides in place; `--help` has the syntax. The keyring password on that line is a fixed setting of gog's file backend and not a secret. The tokens in the keyring are, which is why `auth tokens export` is left alone.", mustTool(env, "gog"), address, client)
 	body += "\n\nAn error saying an API \"has not been used in project\", \"is disabled\" or \"is not enabled for this OAuth project\" is not missing permission, and the person cannot fix it by signing in again: the server's administrator must enable that API in the Google Cloud project, at " + googleEnableURL(env) + " or the link Google's error names. Tell the person exactly that."
 	mirror := ready && googleDriveMirror(env, address)
 	backups := fmt.Sprintf(" Local files that the first sync replaced or removed are kept under `~/.local/share/rclone/google-backups/%s/`.", address)
@@ -413,6 +432,10 @@ func (g *google) StartLogin(ctx context.Context, env Env, address string) (Login
 // asks for the set the account's grant came from.
 func (g *google) StartLevelLogin(ctx context.Context, env Env, address string, level Level) (Login, error) {
 	app, ok := env.googleApp()
+	limit := env.cloudCeiling(Google)
+	if limit == siterules.CloudOff || level == "" && address != "" && cloudRulePauses(ctx, env, Google, address) {
+		return nil, cloudRuleFailure
+	}
 	if !ok || !g.Available(env) {
 		return nil, ToolFailed
 	}
@@ -429,10 +452,13 @@ func (g *google) StartLevelLogin(ctx context.Context, env Env, address string, l
 			level = LevelFull
 		}
 	} else if level == "" {
-		level = LevelFull
+		level = firstLevel(g.Levels(env))
 	}
 	if level != LevelFull && level != LevelRead {
 		return nil, ToolFailed
+	}
+	if !env.cloudCeiling(Google).Allows(siterules.CloudLevel(level)) {
+		return nil, cloudRuleFailure
 	}
 	random := func() (string, error) {
 		var b [32]byte
@@ -532,6 +558,16 @@ func (g *google) request(ctx context.Context, endpoint string, form url.Values, 
 	}
 	return nil
 }
+func (l *googleLogin) ruleAllows(granted map[string]bool) bool {
+	limit := l.env.cloudCeiling(Google)
+	if limit == siterules.CloudFull {
+		return true
+	}
+	app, ok := l.env.googleApp()
+	return ok && app == l.app && limit.Allows(siterules.CloudLevel(l.level)) &&
+		(granted == nil || scopesFit(granted, googleReadScopes, googleIdentity))
+}
+
 func (l *googleLogin) Wait(ctx context.Context) (string, error) {
 	var code string
 	select {
@@ -541,6 +577,9 @@ func (l *googleLogin) Wait(ctx context.Context) (string, error) {
 	}
 	if code == "" {
 		return "", Cancelled
+	}
+	if !l.ruleAllows(nil) {
+		return "", cloudRuleFailure
 	}
 	var token struct {
 		AccessToken  string `json:"access_token"`
@@ -555,6 +594,9 @@ func (l *googleLogin) Wait(ctx context.Context) (string, error) {
 	// account is connected with what was granted and its services show the
 	// rest as not granted; a grant that reaches no service connects nothing.
 	granted := scopeSet(strings.Fields(token.Scope), func(s string) string { return s })
+	if !l.ruleAllows(granted) {
+		return "", cloudRuleFailure
+	}
 	if len(googleGrantServices(granted)) == 0 {
 		return "", NothingGranted
 	}
@@ -597,6 +639,9 @@ func (l *googleLogin) Commit(ctx context.Context, address string) (result error)
 	if len(l.token) == 0 || l.refresh == "" || !ValidAddress(address) || ctx.Err() != nil {
 		return ToolFailed
 	}
+	if !l.ruleAllows(l.granted) {
+		return cloudRuleFailure
+	}
 	accounts, err := l.entry.Accounts(l.env)
 	if err != nil {
 		return err
@@ -626,6 +671,9 @@ func (l *googleLogin) Commit(ctx context.Context, address string) (result error)
 	}
 	if _, err := l.env.run(ctx, c, strings.NewReader(string(creds))); err != nil {
 		return ToolFailed
+	}
+	if !l.ruleAllows(l.granted) {
+		return cloudRuleFailure
 	}
 	// Publish both native stores under the catalog lock. Roll back a new account
 	// on failure/cancellation; an existing account remains visible for repair.
@@ -694,8 +742,12 @@ func (g *google) endLevel(ctx context.Context, env Env, address string, level Le
 	if !ValidAddress(address) || (level != LevelFull && level != LevelRead) {
 		return ToolFailed
 	}
+	if !env.cloudCeiling(Google).Allows(siterules.CloudLevel(level)) {
+		return cloudRuleFailure
+	}
+	paused := cloudRulePauses(ctx, env, Google, address)
 	granted, known := googleGrant(ctx, env, address)
-	if known {
+	if known && !paused {
 		services := make([]Service, 0, 4)
 		for _, id := range g.Services() {
 			services = append(services, Service{ID: id, Access: googleRules.access(id, granted)})
@@ -705,7 +757,7 @@ func (g *google) endLevel(ctx context.Context, env Env, address string, level Le
 		}
 	}
 	native, _ := googleReadNative(env, address)
-	if native.scope == "drive" && level != LevelFull {
+	if !paused && native.scope == "drive" && level != LevelFull {
 		// Drive stops syncing both ways: what was made locally reaches
 		// Drive once more with the old grant, or nothing changes.
 		if listingsFailed(env.Home, googleWork(address)) {
@@ -713,7 +765,12 @@ func (g *google) endLevel(ctx context.Context, env Env, address string, level Le
 		}
 		if _, syncing := g.SyncCommand(env, address); syncing {
 			cmd, ok := googleBisync(env, address)
-			if !ok || env.runInitialSync(ctx, cmd, "drive") != nil {
+			if !ok {
+				return FinalSyncFailed
+			}
+			passCtx, stop := env.cloudUse(ctx, Google, address)
+			defer stop()
+			if err := cloudUseError(passCtx, env.runInitialSync(passCtx, cmd, "drive")); err != nil && !errors.Is(err, cloudRuleFailure) {
 				return FinalSyncFailed
 			}
 		}
@@ -724,6 +781,9 @@ func (g *google) endLevel(ctx context.Context, env Env, address string, level Le
 		if refresh, err = googleExportRefresh(ctx, env, address); err != nil {
 			return err
 		}
+	}
+	if !env.cloudCeiling(Google).Allows(siterules.CloudLevel(level)) {
+		return cloudRuleFailure
 	}
 	return g.revoke(ctx, refresh)
 }

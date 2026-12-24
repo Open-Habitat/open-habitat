@@ -57,6 +57,7 @@ const (
 	// LevelNotOffered is a level the provider has no boundary for, such as
 	// Gmail drafts without sending: shown so the choice is honest.
 	LevelNotOffered LevelReason = "not_offered"
+	LevelSiteRule   LevelReason = "site_rule"
 )
 
 // appLevel is a level that needs an operator's application.

@@ -171,6 +171,7 @@ type Env struct {
 	MailAccounts func() bool
 	// MicrosoftCeiling reads the applied site limit; nil uses the default.
 	MicrosoftCeiling func() siterules.MicrosoftLevel
+	CloudCeilings    func() siterules.CloudCeilings
 	// PinsPaused reports a site rule that leaves the folder experiment out.
 	PinsPaused func() bool
 	// FixtureTools admits tools that root does not own. Only same-UID tests
@@ -321,8 +322,8 @@ type Command struct {
 	Env  []string
 	// Passes names the working directories of a syncLoop's passes in the
 	// order of its stderr markers; empty for any other command.
-	Passes          []string
-	microsoftPasses []syncPass // run individually so the site rule is read before each pass
+	Passes        []string
+	checkedPasses []syncPass // run individually so the site rule is read before each pass
 }
 
 // SyncEntry keeps an account's files in a directory under ~/cloud with a
@@ -648,7 +649,9 @@ type Catalog struct {
 	mailPaused     bool                     // guarded by write; the rule the skill was last written under
 	microsoftLimit siterules.MicrosoftLevel // last reconciled ceiling, guarded by write
 	microsoftHeld  map[string]bool          // accounts the last reconcile paused
-	stopping       bool                     // guarded by write; shutdown must not restart retained clients
+	cloudLimits    siterules.CloudCeilings  // guarded by write
+	cloudHeld      map[key]bool
+	stopping       bool // guarded by write; shutdown must not restart retained clients
 	// background counts Start's work and the login drivers, which Stop
 	// waits for; cancelStart ends Start's context.
 	background  sync.WaitGroup
@@ -848,7 +851,7 @@ func (c *Catalog) Start(ctx context.Context) {
 			c.resumeMicrosoftPins(ctx, serving)
 		}()
 	}
-	if c.env.MailAccounts != nil || c.env.PinsPaused != nil || c.env.MicrosoftCeiling != nil {
+	if c.env.MailAccounts != nil || c.env.PinsPaused != nil || c.env.MicrosoftCeiling != nil || c.env.CloudCeilings != nil {
 		c.background.Add(1)
 		go func() {
 			defer c.background.Done()
@@ -1119,7 +1122,10 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 	// While it runs, the services it does not copy say they are checked
 	// after it; the files it copies become syncing below.
 	microsoftPaused := e.Provider() == Microsoft && microsoftRulePauses(c.env, address)
-	if c.env.paused(e.Provider()) || microsoftPaused {
+	cloudPaused := cloudProvider(e.Provider()) && cloudRulePauses(ctx, c.env, e.Provider(), address)
+	if cloudPaused {
+		services, grant = cloudPausedServices(ctx, c.env, e, address)
+	} else if c.env.paused(e.Provider()) || microsoftPaused {
 		ids := e.Services()
 		if microsoftPaused {
 			ids = microsoftPausedServices(c.env, address, ids)
@@ -1226,7 +1232,7 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 	// A just-selected Microsoft library may not have native listing pairs yet,
 	// so Directories deliberately omits it. Attribute native counters to the
 	// command's actual service, never the already-ready sibling directory.
-	if !microsoftPaused && initial && progress != nil {
+	if !microsoftPaused && !cloudPaused && initial && progress != nil {
 		for i := range services {
 			if services[i].ID == progress.Service {
 				services[i].State, services[i].Progress = StateSyncing, progress
@@ -1285,6 +1291,11 @@ func (c *Catalog) reconcile() SkillState {
 	accounts, unread := c.accounts()
 	limit := c.env.microsoftCeiling()
 	held := c.microsoftPausedAccounts(accounts)
+	var cloudLimits siterules.CloudCeilings
+	if c.env.CloudCeilings != nil {
+		cloudLimits = c.env.CloudCeilings()
+	}
+	cloudHeld := c.cloudPausedAccounts(accounts)
 	// A provider whose files cannot be read keeps the clients it has. An
 	// account in its first pass gets no client beside the pass.
 	c.relay.mu.Lock()
@@ -1297,7 +1308,7 @@ func (c *Catalog) reconcile() SkillState {
 	c.relay.mu.Unlock()
 	desired := c.sync.running(unread)
 	for k := range desired {
-		if k.provider == Microsoft && microsoftRulePauses(c.env, k.address) {
+		if k.provider == Microsoft && microsoftRulePauses(c.env, k.address) || cloudProvider(k.provider) && cloudRulePauses(context.Background(), c.env, k.provider, k.address) {
 			delete(desired, k)
 		}
 	}
@@ -1306,6 +1317,14 @@ func (c *Catalog) reconcile() SkillState {
 		delete(desired, k)
 	}
 	for _, a := range accounts {
+		if cloudHeld[key{a.entry.Provider(), a.address}] {
+			// A paused sync still needs its owner after a host restart so
+			// restoring the limit can resume it without a browser visit.
+			if _, ok := a.entry.(SyncEntry); ok {
+				pausedSync = true
+			}
+			continue
+		}
 		if blocked[key{a.entry.Provider(), a.address}] {
 			continue
 		}
@@ -1341,6 +1360,7 @@ func (c *Catalog) reconcile() SkillState {
 	if state == SkillCurrent || state == SkillNone {
 		c.mailPaused = paused
 		c.microsoftLimit, c.microsoftHeld = limit, held
+		c.cloudLimits, c.cloudHeld = cloudLimits, cloudHeld
 	}
 	if state != SkillCurrent && state != SkillNone {
 		c.log.Warn("integration_skill", "outcome", string(state), "reason", "skill_not_written")

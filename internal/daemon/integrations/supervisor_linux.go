@@ -85,15 +85,25 @@ func (s *Supervisor) run(ctx context.Context, k key, c *child) {
 	delay := s.first
 	for ctx.Err() == nil {
 		started := time.Now()
-		if len(c.cmd.microsoftPasses) == 0 {
+		if len(c.cmd.checkedPasses) == 0 {
 			s.runSyncCommand(ctx, k, c, c.cmd)
 		} else {
 			failed := false
-			for i, pass := range c.cmd.microsoftPasses {
-				if ctx.Err() != nil || microsoftRulePauses(s.env, k.address) {
+			for i, pass := range c.cmd.checkedPasses {
+				if ctx.Err() != nil || k.provider == Microsoft && microsoftRulePauses(s.env, k.address) {
 					break
 				}
-				failed = s.runSyncCommand(ctx, k, c, syncScript([]syncPass{pass}, i, false)) != nil || failed
+				passCtx, stop := s.env.cloudUse(ctx, k.provider, k.address)
+				if passCtx.Err() != nil {
+					stop()
+					break
+				}
+				err := cloudUseError(passCtx, s.runSyncCommand(passCtx, k, c, syncScript([]syncPass{pass}, i, false)))
+				stop()
+				if err == cloudRuleFailure {
+					break
+				}
+				failed = err != nil || failed
 			}
 			if !failed {
 				delay = s.first

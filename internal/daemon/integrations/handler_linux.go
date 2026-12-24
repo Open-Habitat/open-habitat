@@ -148,6 +148,7 @@ type providerView struct {
 	// OrganisationEntry only.
 	Organisations     []MicrosoftOrganisation  `json:"organisations,omitempty"`
 	MicrosoftMaxLevel siterules.MicrosoftLevel `json:"microsoft_max_level,omitempty"`
+	CloudMaxLevel     siterules.CloudLevel     `json:"cloud_max_level,omitempty"`
 }
 
 type listView struct {
@@ -171,6 +172,7 @@ func (c *Catalog) list(w http.ResponseWriter, r *http.Request) {
 	c.retryDropboxMigration(r.Context())
 	c.followMailRule()
 	c.followMicrosoftRule()
+	c.followCloudRules()
 	view := listView{SchemaVersion: 1, Providers: []providerView{}, Accounts: []Account{}}
 	accounts, unread := c.accounts()
 	for _, p := range providerOrder {
@@ -187,19 +189,29 @@ func (c *Catalog) list(w http.ResponseWriter, r *http.Request) {
 				limit != "" && reason == "app_credentials_required" && len(c.env.microsoftTable().cells) != 0) {
 				reason = siteRule
 			}
-			var missing []string
-			if reason == "tool_unavailable" {
-				missing = MissingTools(e, c.env)
-			}
 			var levels []LevelOption
 			if le, ok := e.(LevelEntry); ok {
 				levels = le.Levels(c.env)
+			}
+			var cloudLimit siterules.CloudLevel
+			if cloudProvider(p) {
+				cloudLimit = c.env.cloudCeiling(p)
+				if cloudOffersPaused(cloudLimit, levels) {
+					reason = siteRule
+				}
+				if cloudLimit == siterules.CloudFull {
+					cloudLimit = ""
+				}
+			}
+			var missing []string
+			if reason == "tool_unavailable" {
+				missing = MissingTools(e, c.env)
 			}
 			var orgs []MicrosoftOrganisation
 			if oe, ok := e.(OrganisationEntry); ok && reason == "" {
 				orgs = oe.Organisations(c.env)
 			}
-			view.Providers = append(view.Providers, providerView{ID: p, Available: reason == "", UnavailableReason: reason, MissingTools: missing, AccountsUnreadable: unread[p], Login: e.Login(), Services: e.Services(), Levels: levels, Organisations: orgs, MicrosoftMaxLevel: limit})
+			view.Providers = append(view.Providers, providerView{ID: p, Available: reason == "", UnavailableReason: reason, MissingTools: missing, AccountsUnreadable: unread[p], Login: e.Login(), Services: e.Services(), Levels: levels, Organisations: orgs, MicrosoftMaxLevel: limit, CloudMaxLevel: cloudLimit})
 		}
 		// The Apple tile follows Microsoft's, before the generic forms.
 		if p == Microsoft {
@@ -591,6 +603,13 @@ func (c *Catalog) loginRequestOwned(w http.ResponseWriter, r *http.Request, owne
 			c.env.microsoftCeiling() != siterules.MicrosoftFull && len(c.env.microsoftTable().cells) != 0 && len(c.env.microsoftOffers().cells) == 0) {
 			failWith(w, 409, siterules.CapabilityOff, "The site's Microsoft 365 access limit does not allow this sign-in.")
 			return
+		}
+		if levels && cloudProvider(in.Provider) {
+			limit := c.env.cloudCeiling(in.Provider)
+			if cloudOffersPaused(limit, le.Levels(c.env)) || in.Level != "" && limit != siterules.CloudFull && !limit.Allows(siterules.CloudLevel(in.Level)) {
+				failWith(w, 409, siterules.CapabilityOff, "The site's access limit does not allow this sign-in.")
+				return
+			}
 		}
 		if !e.Available(c.env) {
 			c.refuseStart(w, owner, in.Provider, "provider_unavailable")

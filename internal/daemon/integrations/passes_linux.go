@@ -87,8 +87,8 @@ var syncInterval = 60 * time.Second
 // sides is a conflict (bisyncCommand) and a changed file is never deleted.
 func syncLoop(passes []syncPass) Command { return syncScript(passes, 0, true) }
 
-// Microsoft uses the same native pass and safety checks, but the daemon
-// authorizes each pass before starting it instead of looping in a shell.
+// With a live access rule, the daemon authorizes each pass before starting
+// it instead of looping in a shell. The native pass and safety checks are the same.
 func syncScript(passes []syncPass, offset int, repeat bool) Command {
 	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
 	var script strings.Builder

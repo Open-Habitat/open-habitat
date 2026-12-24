@@ -89,6 +89,16 @@ func Allowed(id ID) Bounds {
 		return Bounds{Routes: aiRouteChoices()}
 	case AIOwnKeys, MailAccounts:
 		return Bounds{Choices: []json.RawMessage{json.RawMessage(`true`), json.RawMessage(`false`)}}
+	case GoogleMaxLevel, DropboxMaxLevel:
+		levels := googleLevels
+		if id == DropboxMaxLevel {
+			levels = dropboxLevels
+		}
+		b := Bounds{}
+		for _, v := range levels {
+			b.Choices = append(b.Choices, json.RawMessage(fmt.Sprintf("%q", v)))
+		}
+		return b
 	case MicrosoftMaxLevel:
 		b := Bounds{}
 		for _, v := range microsoftLevels {
@@ -162,6 +172,8 @@ func (s AdminState) Preview(e Edit) (json.RawMessage, bool, error) {
 		return v, string(f.Value) == "true" && string(v) == "false", nil
 	case MicrosoftMaxLevel:
 		return v, narrowerMicrosoft(f.Value, v), nil
+	case GoogleMaxLevel, DropboxMaxLevel:
+		return v, narrowerCloud(f.Value, v), nil
 	case ExperimentSet:
 		return v, narrowerExperiments(f.Value, v), nil
 	case SharedConversations:

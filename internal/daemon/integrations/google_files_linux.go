@@ -67,7 +67,7 @@ func googleWork(address string) string { return googleDir + "/bisync/" + address
 // googleNative is what an account's rclone config says: the Drive scope it
 // signed in with, rclone's own choice of drive or drive.readonly, and the
 // grant's refresh token.
-type googleNative struct{ scope, refresh string }
+type googleNative struct{ scope, refresh, clientID, clientSecret string }
 
 func googleReadNative(env Env, address string) (googleNative, error) {
 	var n googleNative
@@ -91,6 +91,10 @@ func googleReadNative(env Env, address string) (googleNative, error) {
 		switch value = strings.TrimSpace(value); strings.TrimSpace(key) {
 		case "scope":
 			n.scope = value
+		case "client_id":
+			n.clientID = value
+		case "client_secret":
+			n.clientSecret = value
 		case "token":
 			var t struct {
 				Refresh string `json:"refresh_token"`
@@ -204,7 +208,13 @@ func googleEstimate(ctx context.Context, env Env, address string) (uint64, bool)
 // each top-level folder on its own, so a drive that does not fit the home
 // can still sync the folders that do. Their sizes are counted while the
 // person chooses (SizeFolders).
-func (d *google) Folders(ctx context.Context, env Env, address string) ([]Folder, error) {
+func (d *google) Folders(ctx context.Context, env Env, address string) (folders []Folder, result error) {
+	ctx, stop := env.cloudUse(ctx, Google, address)
+	defer stop()
+	defer func() { result = cloudUseError(ctx, result) }()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	d.native.RLock()
 	defer d.native.RUnlock()
 	whole := Folder{ID: googleWhole, Name: "Koko Google Drive", Whole: true, Suggested: true, UnknownSize: true}
@@ -231,6 +241,11 @@ func (d *google) Folders(ctx context.Context, env Env, address string) ([]Folder
 // sum with the files at its root once every count succeeded. Three counts
 // run at a time; each is rclone's own recursive size.
 func (d *google) SizeFolders(ctx context.Context, env Env, address string, report func(string, uint64)) {
+	ctx, stop := env.cloudUse(ctx, Google, address)
+	defer stop()
+	if ctx.Err() != nil {
+		return
+	}
 	d.native.RLock()
 	defer d.native.RUnlock()
 	top, err := googleTop(ctx, env, address)
@@ -287,7 +302,13 @@ func (d *google) SizeFolders(ctx context.Context, env Env, address string, repor
 
 // MeasureFolders counts the chosen folders now, for a choice made before
 // SizeFolders had counted them.
-func (d *google) MeasureFolders(ctx context.Context, env Env, address string, ids []string) (uint64, error) {
+func (d *google) MeasureFolders(ctx context.Context, env Env, address string, ids []string) (bytes uint64, result error) {
+	ctx, stop := env.cloudUse(ctx, Google, address)
+	defer stop()
+	defer func() { result = cloudUseError(ctx, result) }()
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
 	d.native.Lock()
 	defer d.native.Unlock()
 	if len(ids) == 1 && ids[0] == googleWhole {
@@ -433,7 +454,13 @@ func googleNotChosen(env Env, address string) bool {
 	return len(names) == 0
 }
 
-func (d *google) ChooseFolders(ctx context.Context, env Env, address string, ids []string) error {
+func (d *google) ChooseFolders(ctx context.Context, env Env, address string, ids []string) (result error) {
+	ctx, stop := env.cloudUse(ctx, Google, address)
+	defer stop()
+	defer func() { result = cloudUseError(ctx, result) }()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	var names []string
 	if len(ids) != 1 || ids[0] != googleWhole {
 		var err error
@@ -449,7 +476,13 @@ func (d *google) ChooseFolders(ctx context.Context, env Env, address string, ids
 
 // initialPass is the first pass of the account's chosen files, the one a
 // daemon stop interrupted included (resumeInitial).
-func (d *google) initialPass(ctx context.Context, env Env, address string) error {
+func (d *google) initialPass(ctx context.Context, env Env, address string) (result error) {
+	ctx, stop := env.cloudUse(ctx, Google, address)
+	defer stop()
+	defer func() { result = cloudUseError(ctx, result) }()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	n, err := googleReadNative(env, address)
 	if err != nil {
 		return err
@@ -520,7 +553,7 @@ func (d *google) SyncCommand(env Env, address string) (Command, bool) {
 		if !ok || !mirrorReady(env.Home, googleWork(address)) {
 			return Command{}, false
 		}
-		return syncLoop([]syncPass{{Work: googleWork(address), Cmd: cmd, Done: filepath.Join(env.Home, googleWork(address), mirrorDone)}}), true
+		return env.cloudSyncLoop([]syncPass{{Work: googleWork(address), Cmd: cmd, Done: filepath.Join(env.Home, googleWork(address), mirrorDone)}}), true
 	case "drive":
 	default:
 		return Command{}, false
@@ -542,5 +575,5 @@ func (d *google) SyncCommand(env Env, address string) (Command, bool) {
 	if !ok {
 		return Command{}, false
 	}
-	return syncLoop([]syncPass{{Work: googleWork(address), Cmd: cmd}}), true
+	return env.cloudSyncLoop([]syncPass{{Work: googleWork(address), Cmd: cmd}}), true
 }

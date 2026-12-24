@@ -281,7 +281,8 @@ func (c *Catalog) interruptedQueue() []*pendingResume {
 // queueInterrupted also admits a Dropbox account identified after startup.
 // The caller holds c.write.
 func (c *Catalog) queueInterrupted(queue []*pendingResume, e resumableEntry, address string) []*pendingResume {
-	if !e.Available(c.env) && !(e.Provider() == Microsoft && microsoftRulePauses(c.env, address)) {
+	if !e.Available(c.env) && !(e.Provider() == Microsoft && microsoftRulePauses(c.env, address)) &&
+		!(cloudProvider(e.Provider()) && cloudRulePauses(context.Background(), c.env, e.Provider(), address)) {
 		return queue
 	}
 	services := map[string]bool{}
@@ -394,7 +395,8 @@ func (c *Catalog) tryResume(ctx context.Context, e resumableEntry, address strin
 		c.write.Unlock()
 		return resumeDone
 	}
-	if k.provider == Microsoft && microsoftRulePauses(c.env, address) {
+	if k.provider == Microsoft && microsoftRulePauses(c.env, address) ||
+		cloudProvider(k.provider) && cloudRulePauses(ctx, c.env, k.provider, address) {
 		c.write.Unlock()
 		return resumeWait
 	}
@@ -491,7 +493,9 @@ func (c *Catalog) tryResume(ctx context.Context, e resumableEntry, address strin
 		log("completed", "interrupted_initial_sync")
 		return resumeDone
 	}
-	if errors.Is(err, microsoftRuleFailure) || k.provider == Microsoft && microsoftRulePauses(c.env, address) {
+	if errors.Is(err, microsoftRuleFailure) || errors.Is(err, cloudRuleFailure) ||
+		k.provider == Microsoft && microsoftRulePauses(c.env, address) ||
+		cloudProvider(k.provider) && cloudRulePauses(ctx, c.env, k.provider, address) {
 		c.markResume(k, resumeQueued)
 		return resumeWait
 	}

@@ -787,7 +787,7 @@ func (m *microsoft) SyncCommand(env Env, address string) (Command, bool) {
 	}
 	cmd := syncLoop(passes)
 	if env.MicrosoftCeiling != nil {
-		cmd.microsoftPasses = passes
+		cmd.checkedPasses = passes
 	}
 	return cmd, true
 }

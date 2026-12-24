@@ -34,7 +34,7 @@ func TestSiteRulesSayWhenHostApplyIsNeeded(t *testing.T) {
 		t.Fatal(err)
 	}
 	earlier.Entries = slices.DeleteFunc(earlier.Entries, func(f siterules.Fact) bool {
-		return f.ID == siterules.ExperimentSet || f.ID == siterules.MicrosoftMaxLevel
+		return f.ID == siterules.GoogleMaxLevel || f.ID == siterules.DropboxMaxLevel
 	})
 	write := func(b []byte) {
 		t.Helper()

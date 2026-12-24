@@ -73,6 +73,17 @@ func (read siteRulesReader) microsoftCeiling() siterules.MicrosoftLevel {
 	return siterules.MicrosoftCeiling(facts, err)
 }
 
+func (read siteRulesReader) cloudCeilings() siterules.CloudCeilings {
+	if read == nil {
+		read = installedSiteRules
+	}
+	facts, err := read()
+	if errors.Is(err, core.ErrOperatorFileMissing) {
+		return siterules.CloudLimits(siterules.Snapshot{}, nil)
+	}
+	return siterules.CloudLimits(facts, err)
+}
+
 func (p *PiDevice) aiLimits() siterules.AI {
 	if p.SiteRules == nil && p.FixtureHome {
 		return siterules.Unlimited()

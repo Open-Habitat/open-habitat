@@ -60,6 +60,7 @@ func (c *Catalog) watchMailRule(ctx context.Context) {
 		case <-tick.C:
 			c.followMailRule()
 			c.followMicrosoftRule()
+			c.followCloudRules()
 			c.followPinRule(ctx)
 		}
 	}
@@ -76,7 +77,8 @@ func (c *Catalog) active(accounts []listed) []listed {
 	out := []listed{}
 	for _, a := range accounts {
 		p := a.entry.Provider()
-		if !(mailPaused && mailProvider(p)) && !(p == Microsoft && microsoftRulePauses(c.env, a.address)) {
+		if !(mailPaused && mailProvider(p)) && !(p == Microsoft && microsoftRulePauses(c.env, a.address)) &&
+			!(cloudProvider(p) && cloudRulePauses(context.Background(), c.env, p, a.address)) {
 			out = append(out, a)
 		}
 	}

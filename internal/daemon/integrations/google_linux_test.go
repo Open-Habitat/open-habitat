@@ -30,8 +30,9 @@ set -eu
 [ "$1" = --home ]; home=$2; shift 2
 [ "$GOG_KEYRING_BACKEND" = file ]; [ "$GOG_KEYRING_PASSWORD" = open-habitat ]
 [ "$1" = --no-input ]; [ "$2" = --json ]; shift 2
+if [ "$1" = --client ]; then [ "$2" = default ]; shift 2; fi
 case "$1 $2 ${3:-}" in
- "auth credentials set") cat >/dev/null;;
+ "auth credentials set") sed -e 's/^{"installed"://' -e 's/}$//' > "$home/data/credentials.json";;
  "auth tokens import")
  data=$(cat); email=$(printf '%s' "$data" | sed 's/.*"email":"\([^"]*\)".*/\1/')
  name=$(printf 'token:default:%s' "$email" | base64 -w0 | tr '+/' '-_' | tr -d '=')

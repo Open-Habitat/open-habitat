@@ -268,7 +268,7 @@ func loginFailure(err error) string {
 	var f Failure
 	if errors.As(err, &f) {
 		switch f {
-		case Expired, PermissionRefused, RedirectRejected, DeviceCodeBlocked, AccountMismatch, Cancelled, NothingGranted, FinalSyncFailed, RevokeFailed, AlreadyConnected, AuthorizationUnavailable, NotInOrganisation, MicrosoftSetupFailed, MicrosoftIdentityPermissionMissing:
+		case Expired, PermissionRefused, RedirectRejected, DeviceCodeBlocked, AccountMismatch, Cancelled, NothingGranted, FinalSyncFailed, RevokeFailed, AlreadyConnected, AuthorizationUnavailable, NotInOrganisation, MicrosoftSetupFailed, MicrosoftIdentityPermissionMissing, cloudRuleFailure:
 			return string(f)
 		}
 	}
@@ -577,7 +577,7 @@ func (c *Catalog) driveLogin(ctx context.Context, e LoginEntry, a *attempt) {
 		c.reconcile()
 		c.write.Unlock()
 		if err != nil {
-			if !errors.Is(err, FinalSyncFailed) && !errors.Is(err, RevokeFailed) {
+			if !errors.Is(err, FinalSyncFailed) && !errors.Is(err, RevokeFailed) && !errors.Is(err, cloudRuleFailure) {
 				err = ToolFailed
 			}
 			c.failAttempt(a, loginPhaseError{phase: "level_change", err: err})
@@ -736,7 +736,7 @@ func (c *Catalog) driveLogin(ctx context.Context, e LoginEntry, a *attempt) {
 		}
 		c.write.Unlock()
 		if err != nil {
-			if !errors.Is(err, FinalSyncFailed) && !errors.Is(err, microsoftRuleFailure) {
+			if !errors.Is(err, FinalSyncFailed) && !errors.Is(err, microsoftRuleFailure) && !errors.Is(err, cloudRuleFailure) && !errors.Is(err, AlreadyConnected) {
 				err = ToolFailed
 			}
 			c.failAttempt(a, loginPhaseError{phase: "native_commit", err: err})
@@ -821,7 +821,9 @@ func (c *Catalog) driveLogin(ctx context.Context, e LoginEntry, a *attempt) {
 		listingCancel()
 		room := c.quota()
 		if err != nil {
-			c.discardUnfinished(e, a, address)
+			if !errors.Is(err, cloudRuleFailure) {
+				c.discardUnfinished(e, a, address)
+			}
 			c.failAttempt(a, err)
 			return
 		}
@@ -949,14 +951,23 @@ func (c *Catalog) driveLogin(ctx context.Context, e LoginEntry, a *attempt) {
 				// No automatic resync: another initial choice must be explicit.
 				// Only a daemon stop (the attempt still live, its context ended)
 				// leaves the pass for the daemon to resume at its next start.
-				if r, ok := fe.(resumableEntry); ok && (!c.live(a) || ctx.Err() == nil) {
+				if r, ok := fe.(resumableEntry); ok && (!c.live(a) || ctx.Err() == nil) && !errors.Is(syncErr, cloudRuleFailure) {
 					forgetInterruptedPasses(c.env, r, address)
 				}
 				// A refusal before the copy is said again after a restart.
 				c.recordRefusal(key{e.Provider(), address}, syncErr)
 				c.reconcile()
-				c.write.Unlock()
+				if errors.Is(syncErr, cloudRuleFailure) && c.live(a) && !c.stopping && c.pinContext != nil {
+					if r, ok := fe.(resumableEntry); ok {
+						if queue := c.queueInterrupted(nil, r, address); len(queue) != 0 {
+							resumeCtx := c.pinContext
+							c.background.Add(1)
+							go func() { defer c.background.Done(); c.resumeInterrupted(resumeCtx, queue) }()
+						}
+					}
+				}
 				c.failAttempt(a, syncErr)
+				c.write.Unlock()
 				return
 			}
 			if !c.live(a) || ctx.Err() != nil {
