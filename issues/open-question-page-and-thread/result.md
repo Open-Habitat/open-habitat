@@ -6,7 +6,11 @@ The agent can attach up to three view or file offer IDs from the conversation. T
 
 ## Proof and remaining work
 
-Native branch/host projection tests, the Pi device tool test, and focused contract checks cover the format, bounds and compatibility. The browser spec covers both desktop and phone with a synthetic backup decision, including experiment-off, linked outputs, a foreign and withdrawn offer, reload, and answer controls. See the run report for executed checks and results.
+Focused Go and contract checks and the Pi device tool test passed. The web static, type, unit and component checks passed (2,814 tests). The full open-questions browser spec passed (10 tests), including the synthetic backup decision at 1440 and 390 CSS pixels: experiment off, related view beside the conversation, file in another tab, foreign and withdrawn offers, reload, a draft surviving an output change, and both answer styles. Explain mode describes the answer press and blocks it while the person explores.
+
+The desktop and phone captures were compared with *Ketju*. The production panel keeps its shared header, and the back-to-list button is at the top of the page body. The explanation and prepared replies stay above the answer section. Unlike the prototype, this slice has no live clarification action to show there.
+
+Independent review checked the native record, experiment masking, reply path and offer resolution. It caught an unmasked duplicate-open result, wrong-typed details hiding the base question, repeatable queued answers, missing send guards, and draft loss on panel changes. Those were addressed in this slice. Status is `testing` for the first part, not completion of the thread.
 
 The live clarification thread is not in this slice. Remaining: distinct clarification send/reply identities and native transcript projection, queued and no-reply states, notifications away from the page, recommendation changes and withdrawal with a reason, read-only questions for shared participants, and the busy/second-window clarification scenarios. There are no unfinished clarification controls. Reopening the panel after following an output or after reload starts from the list. An unsent answer survives panel changes in the open conversation, but not a reload.
 
